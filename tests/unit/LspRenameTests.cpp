@@ -39,6 +39,7 @@
 #include "OperationKey.hpp"
 #include "PlaceCaret.hpp"
 #include "PointExplorer.hpp"
+#include "PreviewPlacement.hpp"
 #include "QueryLanguage.hpp"
 #include "SaveDocument.hpp"
 #include "SaveState.hpp"
@@ -49,6 +50,7 @@
 #include "ServerMessage.hpp"
 #include "ServerStarted.hpp"
 #include "Session.hpp"
+#include "SetPreviewPlacement.hpp"
 #include "SettleRecentTab.hpp"
 #include "SubmitCommand.hpp"
 #include "SwitchTab.hpp"
@@ -753,6 +755,75 @@ void verify_busy_and_deferred()
                !deferred.reads().cancels().empty() && frame.tabs.size() == 2 &&
                whole_vim_body(deferred.controller()) == main_text,
            "a file the reading port moves to the background is cancelled and refused");
+}
+
+// 頼んでから全面のプレビューに入った答え（#2057）。変えられる所の答えは「新しい名前:」の入力行を
+// 開かずに断り、名前の変更の答えは本文とタブを変えずに断る（どちらも「入力の途中」の 1 行）。
+// 全面の間は frame が本文を描かないので、本文は controller の text で比べる。
+void verify_full_preview_refusals()
+{
+    Editing target(lsp_on());
+    started(target, prepared);
+    static_cast<void>(asked(target));
+    applied(target.controller(), app::SetPreviewPlacement{app::PreviewPlacement::full});
+    const auto opened = answered(target, prepare_method, add_target);
+    expect(!opened.command_line.has_value() && opened.full_preview.has_value() &&
+               message_of(opened) == notice(target, core::UiMessage::notice_server_edit_busy),
+           "a rename target answer in the full preview opens no new name line");
+
+    Editing renamed(lsp_on());
+    started(renamed, prepared);
+    renamed_to_sum(renamed);
+    const std::size_t tabs = renamed.controller().frame().tabs.size();
+    applied(renamed.controller(), app::SetPreviewPlacement{app::PreviewPlacement::full});
+    const auto arrived = answered(renamed, rename_method, clangd_changes());
+    expect(message_of(arrived) == notice(renamed, core::UiMessage::notice_server_edit_busy) &&
+               renamed.controller().text().text() == main_text && arrived.tabs.size() == tabs &&
+               arrived.full_preview.has_value(),
+           "a rename answer in the full preview changes no text and no tab");
+}
+
+// 「新しい名前:」の入力行が開いている間にも全面へ入れる（入力行は残る・#2057 の確かめ）。全面の間の
+// Enter は、答えが必ず断られるので頼まずに同じ 1 行を出して入力行を閉じる（#2060 のレビュー R1）。
+// 全面を抜けて F2 を押し直せば通る（待ちの状態が残らない）。
+void verify_full_preview_over_rename_line()
+{
+    Editing editing(lsp_on());
+    started(editing, prepared);
+    static_cast<void>(asked(editing));
+    static_cast<void>(answered(editing, prepare_method, add_target));
+    const auto entered =
+        editing.controller().apply_frame(app::SetPreviewPlacement{app::PreviewPlacement::full});
+    expect(entered.full_preview.has_value() && entered.command_line.has_value(),
+           "the full preview opens over the new name line and the line stays");
+    const auto submitted = typed_name(editing, "sum");
+    expect(editing.language_server().requests(rename_method).empty() &&
+               !submitted.command_line.has_value() &&
+               message_of(submitted) == notice(editing, core::UiMessage::notice_server_edit_busy) &&
+               editing.controller().text().text() == main_text,
+           "Enter on the new name line in the full preview asks nothing and says so");
+    applied(editing.controller(), app::SetPreviewPlacement{app::PreviewPlacement::off});
+    renamed_to_sum(editing);
+    static_cast<void>(answered(editing, rename_method, clangd_changes()));
+    expect(editing.language_server().requests(rename_method).size() == 1 &&
+               whole_vim_body(editing.controller()) == renamed_main,
+           "after leaving the full preview F2 asks again and the rename applies");
+}
+
+// Ctrl+Tab の歩きが元のタブへ戻った所に届いた変えられる所の答えは、入力行を開かずに 1 行で断り、
+// 歩きはそのまま（文脈の照合は通るので server_edit_interrupts の分岐に入る・#2060 のレビュー）。
+void verify_tab_walk_back_target()
+{
+    Editing editing(lsp_on());
+    started(editing, prepared);
+    static_cast<void>(asked(editing));
+    static_cast<void>(editing.controller().apply(app::WalkRecentTab{core::TabStep::next}));
+    static_cast<void>(editing.controller().apply(app::WalkRecentTab{core::TabStep::next}));
+    const auto frame = answered(editing, prepare_method, add_target);
+    expect(!frame.command_line.has_value() && frame.active_tab == 1 &&
+               editing.controller().tab_walking() &&
+               message_of(frame) == notice(editing, core::UiMessage::notice_server_edit_busy),
+           "a rename target answer when a Ctrl+Tab walk comes back opens no line and says so");
 }
 
 // 1 回目の名前の変更で開いた lib.cpp と書き換えた lib.hpp は、当てる前に頼んだ席へ `didOpen` され、
@@ -1704,5 +1775,8 @@ void verify_lsp_rename_scope()
     verify_preview_tab_replaced();
     verify_opened_after_closing();
     verify_unread_after_closing();
+    verify_full_preview_refusals();
+    verify_full_preview_over_rename_line();
+    verify_tab_walk_back_target();
 }
 } // namespace nenenib::tests
