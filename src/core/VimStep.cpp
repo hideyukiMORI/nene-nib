@@ -2667,23 +2667,36 @@ VimViewport vim_viewport_of(const VimEditorView &view) noexcept
 
 namespace
 {
-// `:N` の行番号を `{N}G` の回数として置いた状態（回数なしは最後の行・回数 0 は無いので 1 行目）。
-// 跳ぶ `:N` とオペレータ待ちの `:N`（#1549）が同じ着地を引く。
-[[nodiscard]] VimState line_counted(const VimState &state, std::optional<std::size_t> line)
+// 範囲だけの行が解いた行（1 始まり・本文の中）を `{N}G` の回数として置いた状態。跳ぶ `:N` と
+// オペレータ待ちの `:N`（#1549）が同じ着地を引く。
+[[nodiscard]] VimState line_counted(const VimState &state, std::size_t line)
 {
     VimState counted = state;
     counted.pending = std::nullopt;
-    counted.count = line.has_value() ? std::optional{VimCount{std::max(line.value(), single_step)}}
-                                     : std::nullopt;
+    counted.count = VimCount{std::max(line, single_step)};
     return counted;
+}
+
+// 範囲だけの行の断り（E16・E20）の報せ。
+[[nodiscard]] VimSearchNotice line_refusal(VimSearchNoticeKind kind)
+{
+    return VimSearchNotice{kind, {}, std::nullopt};
 }
 } // namespace
 
 VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
-                        std::optional<std::size_t> line)
+                        const ExLineRequest &request)
 {
+    const auto line = detail::ex_line_resolved(view, request.range);
+    if (!line)
+    {
+        return detail::ex_noticed(state, line_refusal(line.error()), VimRepeatFailure::refused);
+    }
     // Vim 9.1 の `:N` は jump ではない（`:help jump-motions` に無い）ので `''` は置かない。
-    return landed_step(line_counted(state, line), view, VimMotion::document_last);
+    VimStep step = landed_step(line_counted(state, line.value()), view, VimMotion::document_last);
+    // 鍵ではないので `.` の直前の変更は保つ（`x:+2<CR>.` `x:7<CR>.` は `x` を繰り返す・実測 #2048）。
+    step.next.last_change = state.last_change;
+    return step;
 }
 
 namespace detail
@@ -2819,11 +2832,20 @@ VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
     // `d:s/a/b/` は置換が先にキャレットを動かすので、範囲は置換の前のキャレット（origin）から今の
     // キャレットまで（ADR 0168 の追補 16・実測）。
     const Offset caret = motion.origin.value_or(view.selection.caret);
-    const Offset destination = motion.line.has_value()
-                                   ? landing_of(view, line_counted(state, motion.line.value().line),
-                                                VimMotion::document_last)
-                                         .offset
-                                   : view.selection.caret;
+    const auto line = motion.line.has_value()
+                          ? detail::ex_line_resolved(view, motion.line.value().range)
+                          : std::expected<std::size_t, VimSearchNoticeKind>{std::size_t{0}};
+    if (!line)
+    {
+        // 行に解けない番地（`d:'a` のマークが無い・`d:-9`）はオペレータを捨てて断る（Vim の
+        // clearopbeep・実測 #2048）。
+        return detail::ex_noticed(vim_operator_cleared(state), line_refusal(line.error()),
+                                  VimRepeatFailure::refused);
+    }
+    const Offset destination =
+        motion.line.has_value()
+            ? landing_of(view, line_counted(state, line.value()), VimMotion::document_last).offset
+            : view.selection.caret;
     VimStep step = performed(state, view, operator_start(caret, destination),
                              exclusive_range(view.text, characters_between(caret, destination)));
     // INSERT の `Ctrl-o` の印は鍵の出口と同じ 1 本で進める（ADR 0182 の決定 2・4）。確定の鍵は

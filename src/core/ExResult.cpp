@@ -20,7 +20,6 @@
 #include "ExMapCommand.hpp"
 #include "ExPaletteName.hpp"
 #include "ExRange.hpp"
-#include "ExRelativeLineRequest.hpp"
 #include "ExSubstituteCommand.hpp"
 #include "ExTabName.hpp"
 #include "ExTabRequest.hpp"
@@ -1744,11 +1743,10 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
 // 引数でだけ受ける（#1561）。
 [[nodiscard]] bool carries_request(const ExResult &result) noexcept
 {
-    const bool command = result.tab.has_value() || result.palette.has_value() ||
-                         result.document.has_value() || result.window.has_value() ||
-                         result.line.has_value() || result.relative_line.has_value() ||
-                         result.substitute.has_value() || result.print.has_value() ||
-                         result.lines.has_value() || result.global.has_value();
+    const bool command =
+        result.tab.has_value() || result.palette.has_value() || result.document.has_value() ||
+        result.window.has_value() || result.line.has_value() || result.substitute.has_value() ||
+        result.print.has_value() || result.lines.has_value() || result.global.has_value();
     const bool answered = result.language.has_value() || result.syntax.has_value() ||
                           result.clipboard.has_value() || result.root.has_value() ||
                           result.lsp.has_value() || result.map.has_value();
@@ -2393,29 +2391,6 @@ document_command(std::string_view text)
                     std::move(request).value()};
 }
 
-// 行番号だけの命令（ADR 0022 の追補・Issue #847）。全体が 10 進の数字だけか `$` だけのときに
-// 当たり、ほかの形（`:3,5` `:+3` `:'a` `:3d`）は値なし（今までどおりほかの命令として扱う）。
-// 数字は先頭の 0 を許し（`:007`）、size_t に収まらなければ最大に飽和する（Vim も最後の行）。
-[[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
-line_command(std::string_view text)
-{
-    const bool last = text == "$";
-    if (!last && (text.empty() || leading(text, is_digit) != text.size()))
-    {
-        return std::nullopt;
-    }
-    std::optional<std::size_t> line;
-    if (!last)
-    {
-        std::size_t number = 0;
-        const auto parsed = std::from_chars(text.data(), text.data() + text.size(), number);
-        line = parsed.ec == std::errc{} ? number : std::numeric_limits<std::size_t>::max();
-    }
-    ExResult result{std::nullopt, std::nullopt, std::nullopt, clipped_display_text(text).value()};
-    result.line = ExLineRequest{line};
-    return result;
-}
-
 // `:nohlsearch` と短縮形の `:noh` `:nohl` … は次の検索まで強調を止めるだけで、設定は変えない。
 // 引数があれば値なし（ほかの命令として扱う）。名前と引数の切り出しは evaluate_ex と同じ最初の空白。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
@@ -2433,15 +2408,15 @@ nohlsearch_command(std::string_view text)
 }
 
 // colorscheme と set のほかの命令の解析関数の表（Issue #1199・CPP-012・ADR 0022 の追補）。上から
-// 見て最初に値を返した行が勝つ。`line_command` が先頭（数字だけ・`$` だけの行は名前を持たない）、
+// 見て最初に値を返した行が勝つ（数字だけ・`$` だけの行は範囲だけの行で、ここへ来ない・#2048）。
 // `print_command`（`:ha[rdcopy]`）は `document_command` の前。行を足すときは解析関数を 1 つ書いて
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 14> command_parsers{
-    line_command,  nohlsearch_command, map_command,     syntax_command,  preview_command,
-    tab_command,   window_command,     resize_command,  palette_command, grep_command,
-    print_command, version_command,    lsp_log_command, document_command};
+constexpr std::array<ExCommandParser, 13> command_parsers{
+    nohlsearch_command, map_command,     syntax_command,  preview_command, tab_command,
+    window_command,     resize_command,  palette_command, grep_command,    print_command,
+    version_command,    lsp_log_command, document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)
@@ -2563,8 +2538,6 @@ unranged_command(std::string_view text, const EditorSettings &settings, const Ex
 
 // VISUAL の `:` が入力行の先に置く範囲（Vim の op_colon）。
 constexpr std::string_view visual_range = "'<,'>";
-// 回数の `N:` が置く範囲の頭（Vim の nv_colon の `.,.+(N-1)`）。
-constexpr std::string_view relative_range = ".,.+";
 
 // 行の先の範囲の長さ（範囲を読むのは parsed_ex_range の 1 本・ADR 0168 の決定 1）。
 [[nodiscard]] std::size_t range_length(std::string_view text)
@@ -2572,38 +2545,38 @@ constexpr std::string_view relative_range = ".,.+";
     return parsed_ex_range(text).second;
 }
 
-// `.`（0）と `.,.+N`（N）の N。ほかの形は値なし。大きすぎる数は size_t の最大に飽和する。
-[[nodiscard]] std::optional<std::size_t> relative_lines(std::string_view text)
+// `%` の直後に区切りでない字が続くか。Vim は `%` の直後で番地を終え、続きを命令として読んで断る
+// （`:% 2` `:%+1` `:%%` は E492・`:%,5` `:1,%` は受ける・実測 #2048）。マークの名前の `%`
+// は数えない。
+[[nodiscard]] bool percent_followed(std::string_view text) noexcept
 {
-    if (text == ".")
+    for (std::size_t at = 0; at + 1 < text.size(); ++at)
     {
-        return std::size_t{0};
+        if (text[at] == '\'')
+        {
+            ++at;
+            continue;
+        }
+        if (text[at] == '%' && text[at + 1] != ',' && text[at + 1] != ';')
+        {
+            return true;
+        }
     }
-    if (!text.starts_with(relative_range))
-    {
-        return std::nullopt;
-    }
-    const auto digits = text.substr(relative_range.size());
-    if (digits.empty() || leading(digits, is_digit) != digits.size())
-    {
-        return std::nullopt;
-    }
-    std::size_t below = 0;
-    const auto parsed = std::from_chars(digits.data(), digits.data() + digits.size(), below);
-    return parsed.ec == std::errc{} ? below : std::numeric_limits<std::size_t>::max();
+    return false;
 }
 
-// 範囲だけの行。`'<,'>` は何もしない（Vim は VISUAL の `:` の確定でキャレットを選択の先の端に
-// 残す・実測）。`.` と `.,.+N` はキャレットの行から N 行下へ。ほかの形はまだ受けない。
+// 範囲だけの行（`:N` `:$` `:+2` `:'a` `:1,3` `:1 2` `:.,.+N`・ADR 0022 の追補 #847 / #1526 /
+// #2048）。番地の列をそのまま要求に置き、行に解くのは engine（Vim の ex_range_without_command）。
+// `'<,'>` だけの行は何もしない（Vim は VISUAL の `:` の確定でキャレットを選択の先の端に残し、
+// VISUAL の外で打ってもマークを見ない・実測）ので、番地の無い要求を置く。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> range_only(std::string_view text)
 {
-    const auto below = relative_lines(text);
-    if (text != visual_range && !below.has_value())
+    if (percent_followed(text))
     {
-        return std::unexpected(ExFailure::unsupported_argument);
+        return std::unexpected(ExFailure::unknown_command);
     }
     ExResult result{std::nullopt, std::nullopt, std::nullopt, clipped_display_text(text).value()};
-    result.relative_line = ExRelativeLineRequest{below};
+    result.line = ExLineRequest{text == visual_range ? ExRange{} : parsed_ex_range(text).first};
     return result;
 }
 
@@ -2614,7 +2587,7 @@ constexpr std::string_view relative_range = ".,.+";
            result.map.has_value() || result.syntax.has_value();
 }
 
-// 範囲つきの行（ADR 0022 の追補 #1526）。範囲が無いか数字だけ・`$` だけ（`:N`）なら値なし。
+// 範囲つきの行（ADR 0022 の追補 #1526）。範囲が無ければ値なし。範囲だけなら range_only。
 // 範囲の後ろの命令は範囲なしで評価し、失敗ならその失敗、範囲を取らない命令なら
 // no_range_allowed、ほかは Nib がまだ範囲つきの形を持たないので unsupported_argument。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
@@ -2622,7 +2595,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
                const ThemeCatalog &themes)
 {
     const std::size_t range = range_length(text);
-    if (range == 0 || line_command(text).has_value())
+    if (range == 0)
     {
         return std::nullopt;
     }

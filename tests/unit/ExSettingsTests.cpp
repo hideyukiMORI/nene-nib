@@ -80,6 +80,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <functional>
 #include <initializer_list>
@@ -735,8 +736,8 @@ void verify_ex_ranges()
     expect(core::ex_failure_message(core::ExFailure::no_range_allowed).text() ==
                "E481: No range allowed",
            "E481 keeps Vim's number and words");
-    for (const std::string_view text : {"'<,'>w", "'<,'>tabnext 2", "'<,'>only", "'<,'>hardcopy",
-                                        "4tabnext", "'<,'>3", "1,5", "%", "'a", ".,.+x", "'<,'>,"})
+    for (const std::string_view text :
+         {"'<,'>w", "'<,'>tabnext 2", "'<,'>only", "'<,'>hardcopy", "4tabnext", ".,.+x"})
     {
         expect(ex_fails_with(text, core::ExFailure::unsupported_argument),
                "ranges Nib does not run yet are closed failures");
@@ -751,26 +752,39 @@ void verify_ex_ranges()
         core::evaluate_ex("'<,'>s", core::default_editor_settings(), Appearance::dark);
     expect(ranged_substitute.has_value() && ranged_substitute.value().substitute.has_value(),
            "`:'<,'>s` repeats the substitute on the VISUAL lines (ADR 0168)");
-    const auto below = [](std::string_view text) -> std::optional<std::optional<std::size_t>>
+}
+
+// 範囲だけの行の要求の形（#2048）。値は番地の数と最後の番地の足しで、値が無いのは要求でない行。
+std::optional<std::pair<std::size_t, std::int64_t>> below(std::string_view text)
+{
+    const auto result = core::evaluate_ex(text, core::default_editor_settings(), Appearance::dark);
+    if (!result.has_value())
     {
-        const auto result =
-            core::evaluate_ex(text, core::default_editor_settings(), Appearance::dark);
-        if (!result.has_value() || !result.value().relative_line.has_value())
-        {
-            return std::nullopt;
-        }
-        return std::optional<std::optional<std::size_t>>{
-            std::in_place, result.value().relative_line.value().below};
-    };
-    expect(below("'<,'>") == std::optional<std::optional<std::size_t>>{std::in_place},
-           "the VISUAL range alone keeps the caret");
-    expect(
-        below(".") == std::optional{std::optional<std::size_t>{0}} &&
-            below(".,.+2") == std::optional{std::optional<std::size_t>{2}} &&
-            below(".,.+99999999999999999999999") ==
-                std::optional{std::optional<std::size_t>{std::numeric_limits<std::size_t>::max()}},
-        "the count range goes N lines below the caret");
-    expect(!below("3").has_value() && !below("$").has_value(), ":N and :$ stay line requests");
+        return std::nullopt;
+    }
+    const auto &line = result.value().line;
+    if (!line.has_value())
+    {
+        return std::nullopt;
+    }
+    const auto &addresses = line.value().range.addresses;
+    return std::pair{addresses.size(), addresses.empty() ? 0 : addresses.back().offset};
+}
+
+// 範囲だけの行は番地の列の要求（#2048）。`'<,'>` だけの行は番地の無い要求。
+void verify_ex_range_only_requests()
+{
+    expect(below("'<,'>") == std::optional{std::pair{std::size_t{0}, std::int64_t{0}}},
+           "the VISUAL range alone keeps the caret (a request without addresses)");
+    expect(below(".") == std::optional{std::pair{std::size_t{1}, std::int64_t{0}}} &&
+               below(".,.+2") == std::optional{std::pair{std::size_t{2}, std::int64_t{2}}} &&
+               below(".,.+99999999999999999999999") ==
+                   std::optional{std::pair{std::size_t{2}, std::int64_t{1} << 62}},
+           "the count range goes N lines below the caret");
+    expect(below("'<,'>3") == std::optional{std::pair{std::size_t{2}, std::int64_t{3}}} &&
+               below("'<,'>,") == std::optional{std::pair{std::size_t{3}, std::int64_t{0}}} &&
+               below("1,5").has_value() && below("%").has_value() && below("'a").has_value(),
+           "other range-only lines are line requests too");
 }
 
 constexpr std::string_view four_lines = "one\ntwo\nthree\nfour";
@@ -815,6 +829,49 @@ void verify_ex_visual_range_cancel_and_count()
            "a count before : opens the line with .,.+(count-1)");
     static_cast<void>(controller.apply_frame(app::SubmitCommand{}));
     expect(caret_at(controller.frame(), 4, 1), ":.,.+2 lands on the last line of the range");
+}
+
+// 範囲だけの行を窓の鍵の道で打つ（#2048・Vim の ex_range_without_command）。行き先は最後の番地の
+// 行で、行に解けない番地は Vim の番号の報せで断り、キャレットは動かない。
+void verify_ex_range_only_lines()
+{
+    Editing editor;
+    open_vim_document(editor, std::string(four_lines));
+    auto &controller = editor.controller();
+    const auto typed = [&controller](std::string_view line)
+    {
+        static_cast<void>(controller.apply_frame(app::VimKeyPress{core::VimCharacter{U':'}}));
+        static_cast<void>(controller.apply_frame(app::CommandText{std::string(line)}));
+        return controller.apply_frame(app::SubmitCommand{});
+    };
+    const auto message = [](const app::EditorFrame &frame)
+    {
+        return frame.command_message.has_value() ? std::string(frame.command_message.value().text())
+                                                 : std::string{};
+    };
+    expect(caret_at(typed("+2"), 3, 1) && caret_at(typed("-1"), 2, 1) &&
+               caret_at(typed("1,3"), 3, 1) && caret_at(typed("3,1"), 1, 1) &&
+               caret_at(typed("1 2"), 3, 1) && caret_at(typed("+99"), 4, 1) &&
+               caret_at(typed("-3"), 1, 1) && caret_at(typed("%"), 4, 1),
+           "a range-only line lands on the line of its last address");
+    const auto unset = typed("'a");
+    expect(caret_at(unset, 4, 1) && message(unset) == "E20: Mark not set",
+           "a mark that is not set is refused with E20 and the caret stays");
+    const auto negative = typed("-9");
+    expect(caret_at(negative, 4, 1) && message(negative) == "E16: Invalid range",
+           "a negative line is refused with E16 and the caret stays");
+    vim_replay(controller, "ggjma");
+    expect(caret_at(typed("$"), 4, 1) && caret_at(typed("'a"), 2, 1) &&
+               caret_at(typed("'a+1"), 3, 1),
+           "a mark and an offset from it are lines");
+    vim_replay(controller, "ggd");
+    const auto refused = typed("'b");
+    expect(whole_vim_body(controller) == four_lines && message(refused) == "E20: Mark not set",
+           "an operator waiting for a line that cannot be resolved is dropped");
+    vim_replay(controller, "d");
+    static_cast<void>(typed("+1"));
+    expect(whole_vim_body(controller) == "two\nthree\nfour",
+           "d:+1 deletes up to the start of the next line");
 }
 
 // オペレータ待ちの `:` を窓の鍵の道で打つ（#1549・Vim の nv_colon）。`d:` は空の入力行を開き、
@@ -2665,8 +2722,10 @@ void verify_ex_settings()
     verify_ex_command_table();
     verify_ex_window_recheck();
     verify_ex_ranges();
+    verify_ex_range_only_requests();
     verify_ex_spaced_ranges();
     verify_ex_visual_range_refusal();
+    verify_ex_range_only_lines();
     verify_ex_visual_range_cancel_and_count();
     verify_ex_operator_colon_typed();
     verify_ex_operator_colon_motion_and_cancel();
