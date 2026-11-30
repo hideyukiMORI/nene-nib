@@ -174,7 +174,7 @@ Ex の失敗は再生（`.`・マクロ・`map` の右辺）を打ち切るの�
 
 ## 追補（2026-11-25・#2048）範囲だけの行は番地の列のまま engine へ渡し、最後の番地の行へ置く
 
-#1526 の決定 4 が残した違い（範囲だけの行の跳び・`:+2` `:'a` `:1,3` `:1 2` `:%`）を塞いだ。Vim 9.1 の実測は `D:/NeNeNib/temp/x8-2048/`（`result.txt` `result2.txt` `result3.txt`・`-es` と `--not-a-term` の両方）、fixture は接頭辞 `ex-range-only-` の 74 件（うち viewport つき 33 件）。
+#1526 の決定 4 が残した違い（範囲だけの行の跳び・`:+2` `:'a` `:1,3` `:1 2` `:%`）を塞いだ。Vim 9.1 の実測は `D:/NeNeNib/temp/x8-2048/`（`result.txt` `result2.txt` `result3.txt`・`-es` と `--not-a-term` の両方）、fixture は接頭辞 `ex-range-only-` の 75 件（うち viewport つき 34 件・VISUAL の `:` の後に打った数 `'<,'>3` は `'>` の 3 行下・#1540）。
 
 1. **入口は 1 本。** 範囲の後ろが空の行は `range_only` が受け、`ExResult::line`（`ExLineRequest{ExRange}`）に番地の列を書いたまま置く。`line_command`（数字だけ・`$` だけ）と `ExRelativeLineRequest`（`.` `.,.+N`・controller がキャレットの行から足していた）は消した。`'<,'>` だけの行は番地の無い要求で、controller の `jump_to_line` が動かさない（#1526 の決定 4 のまま）。通常モードの「行: 」も番地 1 つの同じ要求を渡す。
 2. **行に解くのは engine の 1 か所。** `vim_line_jumped` が `detail::ex_line_resolved`（`VimStepSubstitute.cpp` の `landing_line`・番地の基点は `:s` `:d` と同じ `address_base`）で行に解き、`{N}G` と同じ着地（`document_last`・最初の非空白・欲しい列）へ置く。規則は Vim の `ex_range_without_command` の実測のとおり: 行き先は最後の番地の行（`:1,3` は 3・`:1,3,7` は 7・`:2,` はキャレットの行）・本文の行数を超えたら最後の行（`:+99` `:$+1` `:1,99`）・0 は 1 行目（`:-5` `:0,0`）・負で断るのは最後の番地だけ（`:-9` `:1-2` `:3,-9` は E16・`:-9,3` は 3 行目）・マークが無ければ E20・**逆向きは問わない**（`:3,1` は 1 行目・`:'b,'a`）・`;` の後ろは前の番地の行を本文の中へ寄せた行から（`:99;+1` は最後の行）。`''` は置かない（`:+2` `:'a` `:1,3` の後の `''` と `<C-o>` は前のまま・実測）。`.` と録画と undo には関わらない（`x:+2<CR>.` は `x` を繰り返す。前の版は `:N` の着地が `.` の直前の変更を捨てていて `x:7<CR>.` が何もしなかったので、`vim_line_jumped` が `last_change` を保つ形に直した・fixture `ex-range-only-number-then-dot` ほか 3 件）。

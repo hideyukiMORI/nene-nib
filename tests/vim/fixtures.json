@@ -6982,5 +6982,6 @@
   {"name":"ex-range-only-operator-negative-refused","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"5Glld:-9<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1}},
   {"name":"ex-range-only-number-then-dot","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2Gx5Gll:7<CR>."},
   {"name":"ex-range-only-last-then-dot","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2Gx5Gll:$<CR>."},
-  {"name":"ex-range-only-minus-then-dot-count","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2Gx5Gll:-2<CR>2."}
+  {"name":"ex-range-only-minus-then-dot-count","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2Gx5Gll:-2<CR>2."},
+  {"name":"ex-range-only-visual-typed-number","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2GVj:3<CR>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1}}
 ]

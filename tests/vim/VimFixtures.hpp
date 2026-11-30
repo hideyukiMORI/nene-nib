@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 2b8fe5f2da2a889ef3368e2f49a057fbe12c57741dee3c13ed56da6396b59fdb / 6984 fixtures
+// fixtures.json: sha256 57ff43d572da965aedece472cc84c490bd5c34812b29245a4b7357dc1108d3c3 / 6985 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 6984> vim_fixtures{{
+constexpr std::array<VimFixture, 6985> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -6996,6 +6996,7 @@ constexpr std::array<VimFixture, 6984> vim_fixtures{{
     {"ex-range-only-number-then-dot", "one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten", "2Gx5Gll:7<CR>.", "one\n  wo\nthree foo\n\tfour\nfive\n  six foo\neven\neight\n  nine foo\nten", 7, 1, "s", "v", std::nullopt},
     {"ex-range-only-last-then-dot", "one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten", "2Gx5Gll:$<CR>.", "one\n  wo\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nen", 10, 1, "t", "v", std::nullopt},
     {"ex-range-only-minus-then-dot-count", "one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten", "2Gx5Gll:-2<CR>2.", "one\n  wo\nree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten", 3, 1, "th", "v", std::nullopt},
+    {"ex-range-only-visual-typed-number", "one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten", "2GVj:3<CR>", "one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten", 6, 3, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
 }};
 } // namespace nenenib::tests
 // clang-format on

@@ -2694,7 +2694,8 @@ VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
     }
     // Vim 9.1 の `:N` は jump ではない（`:help jump-motions` に無い）ので `''` は置かない。
     VimStep step = landed_step(line_counted(state, line.value()), view, VimMotion::document_last);
-    // 鍵ではないので `.` の直前の変更は保つ（`x:+2<CR>.` `x:7<CR>.` は `x` を繰り返す・実測 #2048）。
+    // 鍵ではないので `.` の直前の変更は保つ（`x:+2<CR>.` `x:7<CR>.` は `x` を繰り返す・
+    // 実測 #2048）。
     step.next.last_change = state.last_change;
     return step;
 }
