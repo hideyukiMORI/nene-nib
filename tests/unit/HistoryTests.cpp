@@ -432,17 +432,18 @@ void verify_quiet_start_with_files()
     // 最初の frame の合図でも、起動画面が出ていなければ起動画面の読みを頼まない（ADR 0172 の決定
     // 3）。
     applied(controller, nenenib::application::FirstFramePresented{});
-    expect(
-        controller.frame().tabs.size() == 2 && history.reads() == 0 && history.writes() == 0 &&
-            folders.requests().empty() && folders.collects() == 0 && autosave.touches() == 0 &&
-            fonts.lists() == 0 && bell.rings() == 0 && markdown.requests().empty() &&
-            markdown.collects() == 0 && language_server.touches() == 0 && wall_clock.calls() == 0 &&
-            printer.jobs().empty() && shell_registration.touches() == 0 && images.touches() == 0 &&
-            start_lists.touches() == 0 && previews.touches() == 0 && links.touches() == 0 &&
-            language_roots.touches() == 0 && searches.touches() == 0 && folder_marks.touches() == 0,
-        "starting with file arguments never touches the history, the folder, autosave, the "
-        "bell, the clock, the printer, the shell registration, the preview images nor the "
-        "start screen lists");
+    expect(controller.frame().tabs.size() == 2 && history.reads() == 0 && history.writes() == 0 &&
+               folders.requests().empty() && folders.collects() == 0 && autosave.touches() == 0 &&
+               fonts.lists() == 0 && bell.rings() == 0 && markdown.requests().empty() &&
+               markdown.collects() == 0 && language_server.touches() == 0 &&
+               wall_clock.calls() == 0 && printer.jobs().empty() &&
+               shell_registration.touches() == 0 && images.touches() == 0 &&
+               start_lists.touches() == 0 && previews.touches() == 0 && links.touches() == 0 &&
+               language_roots.touches() == 0 && searches.touches() == 0 &&
+               folder_marks.touches() == 0 && files.folder_checks() == 0,
+           "starting with file arguments never touches the history, the folder, autosave, the "
+           "bell, the clock, the printer, the shell registration, the preview images nor the "
+           "start screen lists");
 }
 
 // 面が出ていても、開く・切り替え・新しいタブ・打鍵・保存はフォルダの entries を頼まない

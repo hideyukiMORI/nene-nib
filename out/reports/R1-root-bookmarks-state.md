@@ -24,3 +24,12 @@
 
 - フォルダを候補の列の先頭に置いたので、`*` を打たない Ctrl+P の空の一覧でもフォルダが先頭（選択 0 がフォルダ）になる。ADR は `*` の並びしか書いていない。
 - `FilePort` に `folder_exists` を足した（ADR の「FilePort の 1 回」に当たる既存の口が無かった）。
+
+## 2026-12-01 の 2 回目（設計席の答えの後）
+
+- 答え 1 は案 A にした: `scored_positions` の点に出どころの段 `origin_tier` を足した（`*` はフォルダ以外に段、files はフォルダに段）。並べ替えは `in_score_order` の 1 回のまま。
+  `location_only_penalty` は max/2 → max/4、段は max/2。空の Ctrl+P の最初の行はタブのまま（試験 `verify_folder_candidates`）。ADR の追補は要らない（`*` はフォルダが先のまま）。
+- 答え 2: `verify_quiet_paths` の 3 つの道すべてで `folder_checks() == 0` を縛った。
+- `tests/performance/OperationChoiceProbe.cpp` は commit していない: expected_2 / 3 に行を足し、checksum と expected_4 の位置を出す `DBG-REMOVE` の一時の印字を入れてある。
+  ビルドして `nib_perf_probes --expectations` の標準エラーから値を写し、印字を消してから commit する。
+- まだ gate-hold の間で、ビルドも試験も回していない。

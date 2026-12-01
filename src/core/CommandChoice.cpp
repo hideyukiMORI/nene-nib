@@ -211,7 +211,22 @@ namespace
 
 // 名前だけに当たった候補より後ろに置く罰点（ADR 0060 の決定 4）。名前の点は名前の長さと飛ばし量の
 // 和で、DisplayText の上限（256 バイト）の数倍にしかならないので、この大きさなら必ず後ろになる。
-constexpr std::size_t location_only_penalty = std::numeric_limits<std::size_t>::max() / 2;
+constexpr std::size_t location_only_penalty = std::numeric_limits<std::size_t>::max() / 4;
+// 出どころの段（ADR 0198 の決定 2 と 2026-12-01 の追補）。`*` ではフォルダの候補を先に、files の
+// 検索ではフォルダの候補を後ろに置く（空の Ctrl+P の最初の行を変えない）。場所だけの罰点より大きい
+// ので段が先に効き、同じ段の中は今までの点と列の順。並べ替えは in_score_order の 1 回のまま。
+constexpr std::size_t origin_tier_penalty = std::numeric_limits<std::size_t>::max() / 2;
+
+[[nodiscard]] std::size_t origin_tier(const std::optional<PaletteOrigin> &origin,
+                                      PaletteScope scope) noexcept
+{
+    const bool folder = origin == std::optional{PaletteOrigin::folder_bookmark};
+    if (scope == PaletteScope::bookmarks)
+    {
+        return folder ? 0 : origin_tier_penalty;
+    }
+    return scope == PaletteScope::files && folder ? origin_tier_penalty : 0;
+}
 
 // 名前を先に照合し、不一致のときだけ場所・区切り・名前を借りて同じ点を付ける。
 [[nodiscard]] std::optional<std::size_t> listed_score(std::string_view query,
@@ -277,7 +292,7 @@ template <std::ranges::sized_range Positions>
             query.empty() ? std::optional<std::size_t>{0} : listed_score(query, entry);
         if (score.has_value())
         {
-            scored.emplace_back(position, score.value());
+            scored.emplace_back(position, score.value() + origin_tier(entry.origin, scope));
         }
     }
     return in_score_order(std::move(scored));

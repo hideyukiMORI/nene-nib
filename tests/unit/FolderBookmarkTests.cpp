@@ -172,8 +172,12 @@ void verify_folder_candidates()
     expect(core::palette_origin_label(core::PaletteOrigin::folder_bookmark,
                                       core::DisplayLanguage::japanese) == "フォルダ",
            "the folder rows are labelled フォルダ");
-    expect(rows(palette(editing, "")) == "C:\\proj|D:\\other|C:\\work\\a.txt|C:\\work\\b.txt|",
-           "the files search shows the folders too");
+    frame = palette(editing, "");
+    expect(rows(frame) == "C:\\work\\a.txt|C:\\work\\b.txt|C:\\proj|D:\\other|" &&
+               frame.command_palette.value_or(app::CommandPaletteView{}).selected == 0,
+           "the files search shows the folders after the files, so the first row stays the tab");
+    expect(rows(palette(editing, "p")).ends_with("C:\\proj|"),
+           "a typed files search still ranks the folders last");
     expect(rows(palette(editing, "*oth")) == "D:\\other|", "the folder name is matched");
     expect(rows(palette(editing, "#")) == "C:\\work\\a.txt|", "tabs never list folders");
     expect(rows(palette(editing, "@")).empty(), "history never lists folders");

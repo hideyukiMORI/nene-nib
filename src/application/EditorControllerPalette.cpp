@@ -445,7 +445,8 @@ void EditorController::append_folder_bookmark_choices(
     }
 }
 
-// フォルダが先、次にファイル（ADR 0198 の決定 2）。`*` も `*` を打たない files の検索も同じ列。
+// フォルダを列の先頭に置く。`*` ではフォルダが先、files の検索ではフォルダが後ろになるのは
+// listed_positions の出どころの段（ADR 0198 の 2026-12-01 の追補）。
 std::vector<core::CommandChoice>
 EditorController::palette_entries(const FileBookmarks &bookmarks,
                                   const FolderBookmarks &folders) const
