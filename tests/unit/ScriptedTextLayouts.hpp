@@ -196,6 +196,16 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
     {
         return std::get<1>(style_);
     }
+    // forget_asked から後に文字組みを問われた字の大きさ（pt）の集合（ADR 0150 の 2026-12-01
+    // の追補・ R19 の R3: 位置解決の読み手がどれも同じ字で問うか）。
+    [[nodiscard]] const std::set<float> &asked_sizes() const noexcept
+    {
+        return asked_sizes_;
+    }
+    void forget_asked() noexcept
+    {
+        asked_sizes_.clear();
+    }
 
   private:
     using LayoutStyle = std::tuple<float, std::string, nenenib::core::LineWrapping,
@@ -203,6 +213,7 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
 
     void note(const nenenib::application::TextLayoutRequest &request)
     {
+        asked_sizes_.insert(request.settings.font_size.points());
         LayoutStyle style{request.settings.font_size.points(),
                           std::string(request.settings.font_family.text()),
                           request.settings.wrapping, request.geometry};
@@ -269,6 +280,7 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
     std::size_t made_ = 0;
     LayoutStyle style_{};
     std::vector<std::string> made_texts_;
+    std::set<float> asked_sizes_;
     bool rejected_ = false;
     std::size_t misplaced_ = 0;
     bool misnumbered_ = false;

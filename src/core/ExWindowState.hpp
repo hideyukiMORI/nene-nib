@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Appearance.hpp"
+#include "FontFamilies.hpp"
 #include "VimSearchHighlight.hpp"
 
 namespace nenenib::core
@@ -15,5 +16,8 @@ struct ExWindowState
     bool incsearch = vim_default_incsearch;
     // 'wrapscan'（#1561・Vim と同じく既定は真）。`ws!` `invws` の反転が今の値を読む。
     bool wrapscan = true;
+    // 窓が読んだ字体の一覧（読んでいなければ空）。`:set guifont=<名前>` の `:h`
+    // を省いた形は、名前が この一覧にあるときだけ受ける（ADR 0150 の 2026-12-01 の追補の決定 7）。
+    FontFamilies fonts = FontFamilies::none();
 };
 } // namespace nenenib::core

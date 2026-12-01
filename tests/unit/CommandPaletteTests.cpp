@@ -34,6 +34,7 @@
 #include "FontFamilies.hpp"
 #include "FontFamilyFailure.hpp"
 #include "FontSize.hpp"
+#include "FontValueCandidates.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "InputLineView.hpp"
@@ -2088,10 +2089,9 @@ void verify_font_size_choices()
                steps.back().points() == 40.0F,
            "the font size steps run from 8 to 40 by half points");
     const auto every = core::command_completions("set fontsize=");
-    expect(every.size() == 66 && every.front() == "set fontsize=" &&
-               every.at(1) == "set fontsize=8" && every.at(2) == "set fontsize=8.5" &&
-               every.back() == "set fontsize=40",
-           "the fontsize completion lists the steps after the command");
+    expect(every.size() == 65 && every.front() == "set fontsize=8" &&
+               every.at(1) == "set fontsize=8.5" && every.back() == "set fontsize=40",
+           "the fontsize completion lists the steps without the bare command");
     expect(core::command_completions("set fontsize=3") ==
                std::vector<std::string>{
                    "set fontsize=30", "set fontsize=30.5", "set fontsize=31", "set fontsize=31.5",
@@ -2121,6 +2121,36 @@ void verify_font_size_choices()
     expect(exact.size() == 2 && exact.front().command == "set fontsize=12" &&
                exact.at(1).command == "set fontsize=12.5",
            "the typed step is not listed twice");
+}
+
+// 見せるのは一覧の候補だけで、`:set fontsize=<Tab>` は今の値から段を巡回する（ADR 0150 の
+// 2026-12-01 の追補の決定 3・4・R19 の M1・R4）。
+void verify_font_value_preview_choices()
+{
+    // 見せるのは一覧の候補だけ（ADR 0150 の 2026-12-01 の追補の決定 3・R19 の M1）。
+    const auto fonts = core::FontFamilies::from({"Consolas", "Arial"});
+    expect(core::listed_font_value("set fontsize=12.5", fonts) &&
+               !core::listed_font_value("set fontsize=12.", fonts) &&
+               !core::listed_font_value("set fontsize=13.3", fonts) &&
+               core::listed_font_value("set guifont=Consolas", fonts) &&
+               !core::listed_font_value("set guifont=Cons", fonts) &&
+               !core::listed_font_value("set guifont=Consolas:h12", fonts) &&
+               core::font_value_command("set guifont=") &&
+               !core::font_value_command("colorscheme dracula"),
+           "only listed steps and families are previewable values");
+    // `:set fontsize=<Tab>` は今の値を入れ、次の Tab から段を巡回する（決定 4・R19 の R4）。
+    const auto staged = core::CommandLine::empty().inserted("set fontsize=").value();
+    const auto current = staged.with_font_size(core::FontSize::from_points(13.5F).value())
+                             .edited(core::CommandEdit::complete_next);
+    const auto above = current.with_font_size(core::FontSize::from_points(13.5F).value())
+                           .edited(core::CommandEdit::complete_next);
+    expect(current.text() == "set fontsize=13.5" && current.completion_index() == 11U &&
+               above.text() == "set fontsize=14",
+           "the first Tab shows the current size and the next Tab steps up");
+    const auto between = staged.with_font_size(core::FontSize::from_points(13.3F).value())
+                             .edited(core::CommandEdit::complete_next)
+                             .edited(core::CommandEdit::complete_next);
+    expect(between.text() == "set fontsize=13.5", "a size between steps steps up to the next");
 }
 
 [[nodiscard]] std::vector<std::string> shown_completions(const app::EditorFrame &frame)
@@ -2233,6 +2263,7 @@ void verify_command_palette()
     verify_operation_request();
     verify_font_family_choices();
     verify_font_size_choices();
+    verify_font_value_preview_choices();
     verify_font_family_reading();
     verify_font_family_locales();
 }

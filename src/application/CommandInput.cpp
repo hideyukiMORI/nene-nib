@@ -7,6 +7,7 @@
 
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace nenenib::application
@@ -375,8 +376,14 @@ std::expected<CommandInput, core::ExFailure> inserted_command(const CommandInput
         input);
 }
 
-CommandInput edited_command(const CommandInput &input, core::CommandEdit edit)
+CommandInput edited_command(const CommandInput &input, core::CommandEdit edit,
+                            core::FontSize font_size)
 {
+    // `:` の行は今の字の大きさを持って編集する（`set fontsize=` の最初の Tab・追補の決定 4）。
+    if (const auto *line = std::get_if<core::CommandLine>(&input))
+    {
+        return line->with_font_size(font_size).edited(edit);
+    }
     return std::visit([edit](const auto &value) -> CommandInput { return edited_of(value, edit); },
                       input);
 }

@@ -41,7 +41,7 @@ If you are not sure which to pick, try one of these eight.
 
 You can set the size between 8 and 40 pt. The size you set is saved.
 
-- On the `:` line in Vim mode, press `Tab` after `:set fontsize=` to step through the sizes. While a size is selected, the text takes that size; press `Enter` to confirm.
+- On the `:` line in Vim mode, press `Tab` after `:set fontsize=` to insert the current size, then press `Tab` again to step through the sizes in 0.5 pt steps. While a size is selected, the text takes that size; press `Enter` to confirm.
 
 ## Change the font
 
@@ -53,7 +53,7 @@ By default, the text font is Cascadia Code. To change it, type the font name. To
 | Change the font and size | `:set guifont=Consolas:h14` | Sets the text font to Consolas at 14 pt. |
 | Compare fonts as you choose | Press `Ctrl+P` and type `:set guifont=` | Font names are listed. As you move with `↑` / `↓`, the text temporarily takes that font. Press `Enter` to confirm or `Esc` to go back. |
 
-- After `:h`, write the font size in pt. If you leave out `:h`, the size stays as it is.
+- After `:h`, write the font size in pt. If you leave out `:h`, the size stays as it is (the name must be a font installed in Windows; other names are refused).
 - You can write a font name that contains spaces as it is.
 - **Font** in the **Text** section of **Settings** shows the name of the current font. You cannot change the font in **Settings**, so use `:set guifont=`.
 

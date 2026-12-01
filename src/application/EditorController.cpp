@@ -15,6 +15,7 @@
 #include "ExResult.hpp"
 #include "FolderBatch.hpp"
 #include "FolderProgress.hpp"
+#include "FontValueCandidates.hpp"
 #include "GiantLine.hpp"
 #include "GridLineRows.hpp"
 #include "GridLineSource.hpp"
@@ -631,6 +632,7 @@ EditorDelivery EditorController::apply(const EditorIntent &intent)
     ask_display();
     forget_closed_formatted_units();
     reconcile_language_server();
+    refresh_preview();
     auto delivered = timed(delivery());
     // 契約の破れは配達に 1 回だけ載せ、ここで消す（ADR 0133 の追補 2026-10-18）。次の apply の
     // 消去に頼らない。layout を作れない失敗は作り直しの apply で消えるまで frame に載る。
@@ -1112,7 +1114,7 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
     // text の表示の frame なので、構築は 1 升を port から読まない（格子でない）。見せている字の
     // 大きさと字体は frame の 1 回だけ導いて、位置解決と行の数えの両方へ渡す（ADR 0150 の
     // 2026-12-01 の追補の決定 2）。
-    const auto previewed = previewed_settings();
+    const auto &previewed = previewed_settings();
     const auto &settings = previewed.has_value() ? previewed.value() : state_.settings();
     const VisualTextView visual(state, ports_.text_layouts, source.geometry, previewed);
     auto row = -static_cast<std::int64_t>(scroll.first_row);
@@ -1275,24 +1277,59 @@ core::GuideContext EditorController::guide_context() const noexcept
 
 core::EditorSettings EditorController::shown_settings() const
 {
-    auto previewed = previewed_settings();
-    return previewed.has_value() ? std::move(previewed).value() : state_.settings();
+    const auto &previewed = previewed_settings();
+    return previewed.has_value() ? previewed.value() : state_.settings();
 }
 
-std::optional<core::EditorSettings> EditorController::previewed_settings() const
+const std::optional<core::EditorSettings> &EditorController::previewed_settings() const noexcept
 {
-    const auto &input = state_.command_input();
-    if (!input.has_value())
+    return previewed_;
+}
+
+// 覚えの鍵（焦点の候補の命令・保存した設定・字体の一覧を読んだか）が同じなら何もしない（R19 の
+// R2・時計は読まない）。入力行が閉じていれば覚えを捨てるだけ。作り直すのはいちばん外の意図の出口と
+// frame
+// の入口だけで、入れ子の意図の出口では作り直さない（外の意図が借りている値を消さない）。意図の
+// 途中の位置解決は前の配達の字と行高の組で解く（窓が新しい行高を送ってから新しい字で組む）。
+void EditorController::refresh_preview()
+{
+    if (intent_depth_ > 1)
     {
-        return std::nullopt;
+        return;
     }
-    const auto focused = focused_command_of(input.value());
+    const auto &input = state_.command_input();
+    auto focused =
+        input.has_value() ? focused_command_of(input.value()) : std::optional<std::string>{};
     if (!focused.has_value())
+    {
+        preview_focus_.reset();
+        preview_base_.reset();
+        previewed_.reset();
+        return;
+    }
+    const bool listed = font_families_.has_value();
+    if (preview_focus_ == focused && preview_base_.has_value() && preview_fonts_listed_ == listed &&
+        core::same_settings(preview_base_.value(), state_.settings()))
+    {
+        return;
+    }
+    previewed_ = computed_preview(focused.value());
+    preview_focus_ = std::move(focused);
+    preview_base_ = state_.settings();
+    preview_fonts_listed_ = listed;
+}
+
+std::optional<core::EditorSettings>
+EditorController::computed_preview(const std::string &focused) const
+{
+    // 字の値は一覧の候補（段の格子・字体の一覧の名前）だけを見せる。打っている途中の値では組み
+    // 直さない（ADR 0150 の 2026-12-01 の追補の決定 3）。
+    if (core::font_value_command(focused) && !core::listed_font_value(focused, given_fonts()))
     {
         return std::nullopt;
     }
     // 評価は Ex の行と同じ 1 本（窓の状態を渡す evaluated_ex・#1569 の L3）。
-    const auto evaluated = evaluated_ex(focused.value());
+    const auto evaluated = evaluated_ex(focused);
     if (!evaluated)
     {
         return std::nullopt;

@@ -29,6 +29,7 @@
 #include "FeatureStorage.hpp"
 #include "FinderPreview.hpp"
 #include "FontSize.hpp"
+#include "FontValueCandidates.hpp"
 #include "IndentGuide.hpp"
 #include "IndentGuideStyle.hpp"
 #include "InputText.hpp"
@@ -42,6 +43,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
@@ -124,23 +126,32 @@ using detail::switch_request;
                     clipped_display_text("fontsize=" + std::string(value)).value()};
 }
 
-[[nodiscard]] std::expected<ExResult, ExEvaluationFailure> set_gui_font(std::string_view value,
-                                                                        EditorSettings settings)
+// `:h<pt>` を省いた名前だけの形は、名前が窓の読んだ字体の一覧にあるときだけ今の大きさで受ける
+// （ADR 0150 の 2026-12-01 の追補の決定 7・一覧の候補 `set guifont=<名前>` の確定とプレビューが
+// 同じ評価を通る）。字体は一覧の綴りで置く（ASCII の大小は区別しない）。一覧に無い名前は断る。
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+listed_gui_font(std::string_view value, EditorSettings settings, const FontFamilies &fonts)
+{
+    const auto name = trimmed(value);
+    const auto names = fonts.names();
+    const auto found = std::ranges::find_if(names, [name](const std::string &listed)
+                                            { return ascii_equal_ignoring_case(listed, name); });
+    if (found == names.end())
+    {
+        return std::unexpected(ExFailure::invalid_font_family);
+    }
+    settings.font_family = DisplayText::parse(*found).value();
+    return ExResult{settings, std::nullopt, std::nullopt,
+                    clipped_display_text("guifont=" + std::string(value)).value()};
+}
+
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+set_gui_font(std::string_view value, EditorSettings settings, const FontFamilies &fonts)
 {
     const auto separator = value.rfind(":h");
-    // `:h<pt>` を省いた名前だけの形は今の大きさで受ける（ADR 0150 の 2026-12-01 の追補の決定 7・
-    // 一覧の候補 `set guifont=<名前>` の確定とプレビューが同じ評価を通る）。`:` を含むのに `:h`
-    // が無い形は今までどおり断る。
     if (separator == std::string_view::npos)
     {
-        const auto named = DisplayText::parse(trimmed(value));
-        if (value.find(':') != std::string_view::npos || !named)
-        {
-            return std::unexpected(ExFailure::invalid_font_family);
-        }
-        settings.font_family = named.value();
-        return ExResult{settings, std::nullopt, std::nullopt,
-                        clipped_display_text("guifont=" + std::string(value)).value()};
+        return listed_gui_font(value, std::move(settings), fonts);
     }
     const auto family = DisplayText::parse(trimmed(value.substr(0, separator)));
     if (!family)
@@ -1270,7 +1281,8 @@ answered_option(std::string_view option)
 }
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
-read_set_option(std::string_view option, const EditorSettings &settings)
+read_set_option(std::string_view option, const EditorSettings &settings,
+                const ExWindowState &window)
 {
     auto view = view_option(option, settings);
     if (view.has_value())
@@ -1304,7 +1316,7 @@ read_set_option(std::string_view option, const EditorSettings &settings)
     }
     if (option.starts_with("guifont="))
     {
-        return set_gui_font(option.substr(8), settings);
+        return set_gui_font(option.substr(8), settings, window.fonts);
     }
     auto explorer = explorer_option(option, settings);
     if (explorer.has_value())
@@ -1695,7 +1707,7 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
     // 窓の決め直し（#1524）は書き換えた後の形で見る（`so&` `hls!` `invwrap` も値を置く・Vim の
     // do_set は反転と既定値でも check_redraw を通る）。
     const std::string read = rewritten.has_value() ? std::move(rewritten).value().value() : option;
-    auto result = read_set_option(read, settings);
+    auto result = read_set_option(read, settings, window);
     if (!result && is_unknown_option(result.error()))
     {
         auto fallback = unknown_fallback(read, settings, window);
@@ -2774,41 +2786,6 @@ void append_theme_candidates(std::vector<std::string> &candidates, const ThemeCa
     }
 }
 
-// 字体の候補は字体の命令を打ち始めたときだけ（全件の一覧には出さない・D58）。
-void append_font_candidates(std::vector<std::string> &candidates, const FontFamilies &fonts,
-                            std::string_view prefix)
-{
-    if (!prefix.starts_with(guifont_command))
-    {
-        return;
-    }
-    for (const auto &name : fonts.names())
-    {
-        if (argument_matches(prefix, guifont_command, name))
-        {
-            candidates.push_back(std::string(guifont_command) + name);
-        }
-    }
-}
-
-// 字の大きさの候補も字の大きさの命令を打ち始めたときだけ（全件の一覧には出さない・字体の候補と
-// 同じ形・ADR 0150 の 2026-12-01 の追補の決定 4）。値は段の格子を小さい順に、打った値で前方一致。
-void append_font_size_candidates(std::vector<std::string> &candidates, std::string_view prefix)
-{
-    if (!prefix.starts_with(fontsize_command))
-    {
-        return;
-    }
-    for (const auto size : font_size_steps())
-    {
-        const auto value = font_size_text(size);
-        if (prefix_matches(prefix, fontsize_command, value))
-        {
-            candidates.push_back(std::string(fontsize_command) + value);
-        }
-    }
-}
-
 // 言語の名前の候補は言語の命令の `=` まで打ったときだけ（全件の一覧には出さない・ADR 0154 の
 // 決定 4・字体の候補と同じ形）。名前は language_name の表の順。
 void append_language_names(std::vector<std::string> &candidates, std::string_view prefix,
@@ -2938,9 +2915,16 @@ std::vector<std::string> command_completions(std::string_view prefix, const Them
                                              const FontFamilies &fonts)
 {
     auto candidates = matching_candidates(themes, prefix);
-    append_font_candidates(candidates, fonts, prefix);
-    append_font_size_candidates(candidates, prefix);
+    // 字体と字の大きさの値は FontValueCandidates の 1 本（ADR 0150 の 2026-12-01 の追補の決定 4）。
+    auto values = font_value_candidates(prefix, fonts);
+    candidates.insert(candidates.end(), std::make_move_iterator(values.begin()),
+                      std::make_move_iterator(values.end()));
     append_language_candidates(candidates, prefix);
+    // 字の大きさの値を並べるときは、値の無い命令そのものを並べない（巡回は 65 段・追補の決定 4）。
+    if (prefix.starts_with(fontsize_command))
+    {
+        std::erase(candidates, std::string(fontsize_command));
+    }
     return candidates;
 }
 

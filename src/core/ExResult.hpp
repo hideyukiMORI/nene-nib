@@ -25,6 +25,7 @@
 #include "ExWindowCommand.hpp"
 #include "ExWindowState.hpp"
 #include "FontFamilies.hpp"
+#include "FontValueCandidates.hpp"
 #include "PaneSizing.hpp"
 #include "ThemeCatalog.hpp"
 #include "VimSearchHighlight.hpp"
@@ -37,12 +38,6 @@
 
 namespace nenenib::core
 {
-// 字体を変える Ex の命令の頭。補完・候補・字体の一覧を読む時機はこの 1
-// つの文字列から決める（#597）。
-inline constexpr std::string_view guifont_command = "set guifont=";
-// 字の大きさを変える Ex の命令の頭。値の候補（0.5 pt の段・D121）と面の候補はこの 1 つの文字列
-// から決める（ADR 0150 の 2026-12-01 の追補の決定 4）。
-inline constexpr std::string_view fontsize_command = "set fontsize=";
 
 // Ex の 1 命令の答え（ADR 0022）。settings は保存する設定、highlight は検索の当たりの強調、
 // incsearch は入力中の当たりの preview の有無（ADR 0041 の決定 6）、tab はタブの命令（ADR 0057 の

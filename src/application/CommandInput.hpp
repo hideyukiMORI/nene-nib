@@ -3,6 +3,7 @@
 #include "CommandLine.hpp"
 #include "CommandPalette.hpp"
 #include "FontFamilies.hpp"
+#include "FontSize.hpp"
 #include "InputHistory.hpp"
 #include "InputLinePrompt.hpp"
 #include "InputLineView.hpp"
@@ -28,7 +29,8 @@ using CommandInput = std::variant<core::CommandLine, core::CommandPalette, core:
 [[nodiscard]] core::InputLinePrompt input_line_prompt_of(const CommandInput &input);
 [[nodiscard]] std::expected<CommandInput, core::ExFailure>
 inserted_command(const CommandInput &input, std::string_view text);
-[[nodiscard]] CommandInput edited_command(const CommandInput &input, core::CommandEdit edit);
+[[nodiscard]] CommandInput edited_command(const CommandInput &input, core::CommandEdit edit,
+                                          core::FontSize font_size);
 // 入力があふれているか（上限 core::input_line_limit を超えた・差し込みを捨てた・#1568）。`:` の
 // 行・検索の行・面の入力のどれも同じ InputText の規則で、あふれた入力の確定は丸ごと断る。
 [[nodiscard]] bool overflows_command(const CommandInput &input);

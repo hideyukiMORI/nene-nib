@@ -29,6 +29,7 @@
 #include "ExTabVerb.hpp"
 #include "ExWindowState.hpp"
 #include "FilePath.hpp"
+#include "FontFamilies.hpp"
 #include "FontSize.hpp"
 #include "FontSizeAdjustment.hpp"
 #include "GuideVisibility.hpp"
@@ -338,22 +339,31 @@ void verify_ex_rejections()
     expect(!core::evaluate_ex("\xFF", settings, Appearance::dark), "invalid UTF-8 is rejected");
     expect(!core::evaluate_ex("set guifont=Consolas|q:h12", settings, Appearance::dark),
            "a pipe cannot be stored as part of the font name");
-    // ADR 0150 の 2026-12-01 の追補の決定 7: `:h` を省くと今の大きさのまま字体だけ変わる。
+    // ADR 0150 の 2026-12-01 の追補の決定 7: `:h`
+    // を省くと、名前が窓の読んだ字体の一覧にあるときだけ
+    // 今の大きさのまま字体だけ変わる（一覧の綴りで置く）。一覧に無い名前は断る。
     auto sized = settings;
     sized.font_size = core::FontSize::from_points(17.5F).value();
-    const auto named = core::evaluate_ex("set guifont=MS Gothic", sized, Appearance::dark)
-                           .transform([](const core::ExResult &result) { return result.settings; })
-                           .value_or(std::nullopt)
-                           .value_or(settings);
-    expect(named.font_family.text() == "MS Gothic" && named.font_size.points() == 17.5F,
-           "guifont without :h keeps the current size");
-    const auto pointed =
-        core::evaluate_ex("set guifont=MS Gothic:h12", sized, Appearance::dark)
-            .transform([](const core::ExResult &result) { return result.settings; })
+    const core::ExWindowState listed{Appearance::dark, core::vim_default_highlight,
+                                     core::vim_default_incsearch, true,
+                                     core::FontFamilies::from({"MS Gothic", "Consolas"})};
+    const auto settings_of_result = [&settings](const auto &result)
+    {
+        return result.transform([](const core::ExResult &value) { return value.settings; })
             .value_or(std::nullopt)
             .value_or(settings);
-    expect(pointed.font_family.text() == "MS Gothic" && pointed.font_size.points() == 12.0F,
-           "guifont with :h still sets the size");
+    };
+    const auto named =
+        settings_of_result(core::evaluate_ex("set guifont=ms gothic", sized, listed));
+    expect(named.font_family.text() == "MS Gothic" && named.font_size.points() == 17.5F,
+           "a listed guifont without :h keeps the current size");
+    expect(!core::evaluate_ex("set guifont=Cons", sized, listed) &&
+               !core::evaluate_ex("set guifont=MS Gothic", sized, Appearance::dark),
+           "a guifont without :h outside the listed families is refused");
+    const auto pointed =
+        settings_of_result(core::evaluate_ex("set guifont=Unlisted:h12", sized, listed));
+    expect(pointed.font_family.text() == "Unlisted" && pointed.font_size.points() == 12.0F,
+           "guifont with :h is read as before");
 }
 
 [[nodiscard]] std::string repeated(std::string_view unit, std::size_t count)

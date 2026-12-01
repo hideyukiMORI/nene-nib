@@ -507,9 +507,10 @@ void EditorController::accept(const EditCommand &intent)
         }
     }
     const bool overflowed = overflows_command(input.value());
-    CommandInput next = recalls_history(edit) ? recalled_command(input.value(), state_.ex_history(),
-                                                                 state_.search_history(), edit)
-                                              : edited_command(input.value(), edit);
+    CommandInput next =
+        recalls_history(edit)
+            ? recalled_command(input.value(), state_.ex_history(), state_.search_history(), edit)
+            : edited_command(input.value(), edit, state_.settings().font_size);
     const bool fits = !overflows_command(next);
     state_ = state_.with_command_input(std::move(next));
     // Backspace などで上限の内へ戻れば、あふれの知らせを消す（そのまま確定できる・#1568）。
@@ -1098,7 +1099,8 @@ EditorController::evaluated_ex(std::string_view text) const
 {
     return core::evaluate_ex(text, state_.settings(),
                              core::ExWindowState{state_.appearance(), state_.vim().highlight,
-                                                 state_.vim().incsearch, state_.vim().wrapscan},
+                                                 state_.vim().incsearch, state_.vim().wrapscan,
+                                                 given_fonts()},
                              state_.themes());
 }
 

@@ -1532,10 +1532,15 @@ class EditorController final
     // 無い・評価できなければ保存した設定。delivery と frame はこれを読み、保存と Ex
     // の評価の比較元は state_.settings() のまま。
     [[nodiscard]] core::EditorSettings shown_settings() const;
-    // 焦点の候補が見せる設定（shown_settings の重ねた値）。見せる候補が無ければ値なし（写しを
-    // 作らない）。文字組みの問い（visible_lines・visual_view）と字の大きさの口がこれを読む
-    // （追補の決定 2）。
-    [[nodiscard]] std::optional<core::EditorSettings> previewed_settings() const;
+    // 焦点の候補が見せる設定（shown_settings の重ねた値）。見せる候補が無ければ値なし。文字組みの
+    // 問い（visible_lines・visual_view）と字の大きさの口がこれを借りる（追補の決定 2）。値は
+    // refresh_preview が意図の出口と frame の入口で 1 回だけ作る覚え（R19 の R2）。
+    [[nodiscard]] const std::optional<core::EditorSettings> &previewed_settings() const noexcept;
+    // 覚えを焦点の候補・保存した設定・字体の一覧に合わせる（鍵が同じなら何もしない）。
+    void refresh_preview();
+    // 焦点の候補の命令から見せる設定を作る（一覧に無い字の値・評価できない命令は値なし）。
+    [[nodiscard]] std::optional<core::EditorSettings>
+    computed_preview(const std::string &focused) const;
     // frame の知らせ（ADR 0062 の決定 17）。状態の知らせが先で、無ければ面が開いていて今の券が
     // 打ち切られたときの 1 行。判断はここだけ（ARC-001）。
     [[nodiscard]] std::optional<core::DisplayText> command_message() const;
@@ -2265,6 +2270,12 @@ class EditorController final
     std::optional<std::int32_t> explorer_dragged_;
     // 字体の一覧（#597・D58）。補完が求めた最初の 1 回だけ読み、読めなくても再読しない。
     std::optional<core::FontFamilies> font_families_;
+    // 見せる設定の覚え（previewed_settings）とその鍵（焦点の候補の命令・作ったときの保存した設定・
+    // 字体の一覧を読んでいたか）。
+    std::optional<core::EditorSettings> previewed_;
+    std::optional<std::string> preview_focus_;
+    std::optional<core::EditorSettings> preview_base_;
+    bool preview_fonts_listed_ = false;
     // プレビューの券（ADR 0155 の決定 6）。要求ごとに 1 つ進み、閉じて開き直しても戻さない
     // （閉じる前の要求の結果を開き直した後の券と取り違えない）。
     std::uint64_t preview_tickets_ = 0;

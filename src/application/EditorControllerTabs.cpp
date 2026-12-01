@@ -373,7 +373,7 @@ core::PaneSplit EditorController::pane_split() const noexcept
 
 core::FontSize EditorController::font_size() const
 {
-    const auto previewed = previewed_settings();
+    const auto &previewed = previewed_settings();
     return previewed.has_value() ? previewed.value().font_size : state_.settings().font_size;
 }
 

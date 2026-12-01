@@ -7,6 +7,7 @@
 #include "DisplayLanguageNames.hpp"
 #include "EditorSettings.hpp"
 #include "ExResult.hpp"
+#include "FontValueCandidates.hpp"
 #include "KeyChord.hpp"
 #include "OperationBindings.hpp"
 #include "OperationDistribution.hpp"
