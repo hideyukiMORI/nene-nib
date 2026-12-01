@@ -1,16 +1,16 @@
 #pragma once
 
-#include <cstddef>
-#include <optional>
+#include "ExRange.hpp"
 
 namespace nenenib::core
 {
-// Ex の行番号だけの命令 `:N` `:$`（ADR 0022 の追補・Issue #847）。line は書いたままの N（`:0` は
-// 0・先頭の 0 は読み飛ばす・大きすぎる数は size_t の最大に飽和）で、`:$` は空（最後の行）。
-// 範囲の外かどうかは本文を知っている engine が `{N}G` と同じ着地で決める（`:0` は 1 行目・行数を
-// 超えたら最後の行）。
+// 範囲だけの Ex の行（`:N` `:$` `:+2` `:'a` `:1,3` `:1 2` `:.,.+N`・ADR 0022 の追補 #847 / #1526 /
+// #2048）。range は書いたままの番地の列で、行に解くのは本文とマークを知っている engine
+// （vim_line_jumped・Vim の ex_range_without_command）。行き先は最後の番地の行で、本文の行数を
+// 超えたら最後の行・0 は 1 行目・負とマークが無いのは断り（E16・E20）。番地の無い range は
+// 「動かさない」（VISUAL の `:` が置く `:'<,'>` だけの行・Vim は選択の先の端に残す・実測）。
 struct ExLineRequest
 {
-    std::optional<std::size_t> line;
+    ExRange range;
 };
 } // namespace nenenib::core

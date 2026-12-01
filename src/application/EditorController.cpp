@@ -21,8 +21,11 @@
 #include "ImeStance.hpp"
 #include "IndentGuideLines.hpp"
 #include "InsertCompletion.hpp"
+#include "InvisibleLines.hpp"
+#include "Language.hpp"
 #include "LastResortPlan.hpp"
 #include "LineSpanEvaluation.hpp"
+#include "LineWalk.hpp"
 #include "MatchParen.hpp"
 #include "ModeLabel.hpp"
 #include "Offset.hpp"
@@ -1102,13 +1105,16 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
     {
         lines.reserve(last - first + 1);
     }
-    // 字句器を持つ言語だけ、見えている最初の行の行頭の状態を覚えか遡りから求める（ADR 0156 の
-    // 決定 8・9・14）。持たない言語と `:syntax off` の文書（追補）は字句器も覚えも触らない。
-    const SyntaxStateCache key{source.tab, state.language(), core::LineNumber{first},
-                               core::LexState{}};
-    auto lex = first <= last && state.syntax_enabled()
-                   ? syntax_begin(state.text(), key, cache, lexed)
-                   : std::nullopt;
+    // 見えている最初の行の行頭の字句の状態と括弧の深さ（ADR 0156 の決定 8・9・14・ADR 0193 の
+    // 決定 6・11）。
+    const core::Language language = walked_language(state);
+    auto walk =
+        first <= last
+            ? visible_walk_begin(
+                  state,
+                  SyntaxStateCache{source.tab, language, core::LineNumber{first}, core::LexState{}},
+                  cache, lexed)
+            : LineWalk{};
     // text の表示の frame なので、構築は 1 升を port から読まない（格子でない）。
     const VisualTextView visual(state, ports_.text_layouts, source.geometry);
     auto row = -static_cast<std::int64_t>(scroll.first_row);
@@ -1118,7 +1124,7 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
         const core::LineNumber line{number};
         auto shown = line_view(source, visual.line(line),
                                block_row(source.block, line, source.range), caret);
-        lex = colored_line(key.language, lex, shown, lexed);
+        walk = walked_line(language, walk, shown, lexed);
         diagnosed_line(state, shown);
         const auto count = screen_rows_of(shown, source.geometry);
         if (!count)
@@ -1131,6 +1137,7 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
         lines.push_back(std::move(shown));
     }
     mark_indent_guides(state, scroll.visible_lines, lines);
+    mark_invisibles(state, lines);
     return lines;
 }
 

@@ -127,6 +127,11 @@ void verify_indent_guides_scope();
 // IndentGuidePathTests.cpp（ADR 0193・#1975 のレビュー・推し当ての道と窓の上限・--indent-guides
 // の続き）
 void verify_indent_guide_paths();
+// InvisiblesTests.cpp（ADR 0193 の段 2・#1977・不可視文字の区間と印・`:set list`・設定の行・frame）
+void verify_invisibles_scope();
+// BracketColorsTests.cpp（ADR 0193 の段 3 の前半・#2093・括弧の深さ・遡りの相乗り・`:set
+// bracketcolors`・設定の行・frame）
+void verify_bracket_colors_scope();
 void verify_settings_modal_scope();
 void verify_settings_panel_scope();
 // SettingsChoiceTests.cpp（#1926・選ぶ欄の一覧・`--settings-panel` から呼ぶ）
@@ -183,6 +188,8 @@ void verify_lsp_signature_scope();
 void verify_lsp_formatting_scope();
 // LspRenameTests.cpp（#2004・ADR 0194 の S7 a・WorkspaceEdit の土台と名前の変更）
 void verify_lsp_rename_scope();
+// LspCodeActionTests.cpp（#2005・ADR 0194 の S7 b・クイックフィックスと workspace/applyEdit）
+void verify_lsp_code_action_scope();
 // LspAnswersTests.cpp（#1825・ADR 0190 の決定 4・答えの読み 3 本と URI → パス）
 void verify_lsp_answers_scope();
 void verify_lsp_sync_property_scope();

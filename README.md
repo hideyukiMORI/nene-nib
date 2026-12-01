@@ -138,7 +138,8 @@ records in `docs/quality/`.
   a word and triple-click a line (VISUAL in Vim mode). Arrow keys and Delete group combining accents, Japanese
   voicing marks and common variation selectors; Backspace removes accents individually and a selector with its
   preceding code point ([ADR 0065](docs/adr/0065-ordinary-combining-character-boundaries.md)). Ctrl+V pastes HTML
-  from the clipboard as Markdown into a Markdown document and as HTML into an HTML document; Ctrl+Shift+V always
+  from the clipboard as Markdown into a Markdown document and as HTML into an HTML, JavaScript or TypeScript
+  document; Ctrl+Shift+V always
   pastes plain text ([ADR 0157](docs/adr/0157-clipboard-html-pastes-by-document-language-through-one-core-converter.md)).
   Ordinary mode follows the Windows standard (decision D82): ↓ on the last screen row goes to the end of the
   text and ↑ on the first screen row to its start. Ctrl+← → stop at word boundaries measured on Notepad, and
@@ -176,8 +177,9 @@ records in `docs/quality/`.
     character on the search line); matchparen highlights
     the partner bracket (on by default); patterns (shared by search and `:s`) take a `magic` subset with `*`
     and the multis on one atom `\+ \= \? \{n} \{n,} \{,m} \{n,m}` and the shortest `\{-n,m}`
-    ([ADR 0184](docs/adr/0184-vim-pattern-syntax-grows-in-stages.md) stage 1) and *new in 1.1.0* `\zs` `\ze`
-    (stage 3); `\|`, a multi on a group, `\v` and patterns across lines come in the next stages;
+    ([ADR 0184](docs/adr/0184-vim-pattern-syntax-grows-in-stages.md) stage 1), the alternation `\|`, a multi
+    on a group and `\%(\)` (stage 2), and *new in 1.1.0* `\zs` `\ze` (stage 3); `\v` and patterns across lines
+    come in the next stages;
   - substitute `:[range]s/pat/rep/[g i I n e &] [count]` (ranges `%` `N,M` `.` `$` `'<,'>` `'a,'b` `.,.+N`,
     any non-letter delimiter, `&` `\0`-`\9` with `\( \)` groups, `~` `\r` `\u` `\U` `\l` `\L` `\e`),
     `:&` `:&&` `:~` and NORMAL `&` `g&`, one undo step each
@@ -185,6 +187,10 @@ records in `docs/quality/`.
     `c` flag asks `y n a q l` per match, and `:[range]d` `:[range]y`, `:g/pat/d` `:v/pat/d` and
     `:g/pat/s//rep/` work (a `c` flag inside `:g` is refused with a notice for now); the typing preview, the
     other `:g` commands and `:sort` are planned;
+  - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
+    `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
+    to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
+    addresses (`:/pat/` `:?pat?` `:\/` `:\?` `:\&`) are not read yet;
   - marks `m{a-z}` with `'{a-z}` `` `{a-z} ``, `''`, `'.` and `'^` `` `^ `` (where INSERT was last left)
     ([ADR 0152](docs/adr/0152-vim-marks-are-document-values-adjusted-by-edits.md)), the jump list `Ctrl-o`
     `Ctrl-i` and the change list `g;` `g,` (in Vim mode Ctrl+O is the jump list, so opening a file is Ctrl+Shift+O);
@@ -324,7 +330,7 @@ records in `docs/quality/`.
   the IME is composing (#1979).
 - **FR-012 Japanese IME** — IMM32; the composition is drawn in place and committed as one intent; Vim NORMAL turns the
   IME off, INSERT turns it back on. The Ctrl+P palette and the Vim `:` and search lines take a composition: they
-  open with the IME off and leave it to the user (D32, D57). The explorer filter also takes Japanese input. Done.
+  open with the IME off and leave it to the user (D32, D57). Done.
 - **FR-013 1 GB files** — UTF-8 files up to 1 GiB are read on the background worker with a one-line "loading"
   notice, so other tabs stay usable; Shift_JIS and UTF-16 open up to 64 MiB
   ([ADR 0159](docs/adr/0159-documents-open-through-one-read-port-that-completes-on-the-worker.md)). Saving and
@@ -415,8 +421,9 @@ records in `docs/quality/`.
   an answer that spans more than 32 files, creates, renames or deletes files, or reaches a file the server has not
   opened that is not UTF-8 without a BOM (or is over 4 MiB) is refused in one line. Known limits: a server that has not read the other files
   of the project yet may rename the name only in the open files; and if a tab that the server has not opened
-  has unsaved changes, the whole rename is refused (save it and try again). If a tab is closed while the answer
-  is on its way, an answer that also reaches a file without a tab is refused as out of date (ask again).
+  has unsaved changes, the whole rename is refused (save it and try again). If a file that was open
+  in a tab is closed, reopened or saved under another name while the answer is on its way, an answer that
+  reaches that file is refused as out of date (ask again).
   In Vim INSERT mode, typing a trigger character also opens the completion list (decision D109). *New in 1.2.0*: while that
   list is open in Vim INSERT mode, ↑ ↓ PageUp PageDown choose a row instead of moving the caret (decision D111). In a list
   opened by a trigger character (ordinary and Vim modes), clicking a row accepts it, Tab accepts the chosen row
@@ -428,8 +435,8 @@ records in `docs/quality/`.
   sends diagnostics. A diagnostic message under the caret is now written after the Basic | Vim switch and the
   mode label instead of replacing them, so the switch stays visible and clickable (decision D119).
 - **FR-022 file explorer** — Ctrl+Shift+E or `:set explorer` / `:set noexplorer` show a folder tree left of the
-  body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys, mouse
-  and a filter work; a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
+  body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys and the
+  mouse work (a filter inside the panel is a later step, ADR 0162 decision 10); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
   the body, and dragging the boundary changes the width, which is remembered (D78)
   ([ADR 0162](docs/adr/0162-file-explorer-is-a-side-panel-fed-by-the-folder-port.md)).
   The panel joins the tab band, uses the UI font and marks files with a dot in their syntax color (D81). A tab
@@ -455,6 +462,19 @@ records in `docs/quality/`.
   stronger (`:set indentguidehighlightcurrent`, on by default). A wrapped line shows them on its first screen
   row only; both split panes show them (the stronger level only in the active pane), and the preview, a line
   being composed with the IME, giant lines and the grid display do not.
+  *In review*: invisible characters (#1977, off by default, ADR 0193 stage 2): `:set list` or the settings
+  drawer shows line breaks (`↵`, with a small `←` before it on a CRLF line), Tabs (`→` across the Tab),
+  ideographic spaces (a square outline) and spaces (`·`) as marks drawn over the text, so columns, the
+  caret and wrapping do not move. Each kind has its own switch (`:set listeol`, `listtab`,
+  `listwidespace`, on by default) and spaces show at the line end only (`:set listspace=trail`, the
+  default, drawn stronger), everywhere (`all`) or not at all (`none`). `listchars` is not supported.
+  Both split panes show them; the preview, a line being composed with the IME, giant lines and the grid
+  display do not, and the Vim mode's hidden final line break has no mark.
+  *In review*: bracket colors (#2093, off by default, ADR 0193 stage 3): `:set bracketcolors` or the
+  settings drawer colors `( ) [ ] { }` by nesting depth in the indent guides' rainbow colors; brackets in
+  strings and comments are not counted (as matchparen), a bracket opened more than 200 lines above the
+  first visible line is not seen, and the preview, a line being composed with the IME, giant lines and
+  the grid display are not colored. Bracket pair guides are planned (#1976).
   Planned: commentary, surround and autopairs (FR-024), changed-line markers
   and a yank flash (FR-025), replacing in search results and `.gitignore` (FR-026) and the rest of the `:s`
   family (FR-027: the typing preview, the other `:g` `:v` commands and `:sort`; `:s` itself is under FR-003,
@@ -531,7 +551,11 @@ forms, `set ignorecase` / `smartcase` / `relativenumber` / `scrolloff=` / `autoi
 `preview full|side|off`, `hardcopy`, `only` and the tab commands.
 Use `set noguide` to hide shortcut hints and `set guide` to show them again (the default).
 
-Settings are saved in `settings.v6`. If it is absent, the editor reads `settings.v5` (the file 1.1.0 reads and writes; `caret_motion` starts off, `caret_motion_time` starts at 120 ms, `caret_sparks` starts off, `pane_resize_step` starts at 5 and `pane_resize_step_vim` starts off), then `settings.v4` (the file 1.0.0 reads and writes; `autoindent` starts off and `finder_preview` starts `auto`), then `settings.v3`, then `settings.v2`, then `settings.v1`
+Settings are saved in `settings.v6`. *In review* (#1977): the next version saves them in `settings.v7`
+(the keys of `settings.v6` and the invisible character kinds `list_eol`, `list_tab`, `list_wide_space` and
+`list_space`); if it is absent it reads `settings.v6` (the file 1.2.0 reads and writes; the kinds start on,
+on, on and `trail`) and leaves it as it is; a settings change made in 1.2.0 after `settings.v7` exists goes to
+`settings.v6` and is not seen by the next version, and the other way round. If `settings.v6` is absent, the editor reads `settings.v5` (the file 1.1.0 reads and writes; `caret_motion` starts off, `caret_motion_time` starts at 120 ms, `caret_sparks` starts off, `pane_resize_step` starts at 5 and `pane_resize_step_vim` starts off), then `settings.v4` (the file 1.0.0 reads and writes; `autoindent` starts off and `finder_preview` starts `auto`), then `settings.v3`, then `settings.v2`, then `settings.v1`
 only when v2 is also absent; older versions enable wrapping. The first actual settings change writes the new file; the older files are left intact for older
 versions. A settings change made in 1.0.0 after `settings.v5` exists goes to `settings.v4` and is not seen by later versions, and the other way round (ADR 0170); in the same way, a change made in 1.1.0 after `settings.v6` exists goes to `settings.v5` and is not seen by later versions, and the other way round (ADR 0192). A broken new file is reported and blocks settings writes until repaired and restarted.
 

@@ -267,7 +267,7 @@ constexpr std::string_view too_long_notice = "E1240: Resulting text too long";
                                         const core::VimEditorView &view,
                                         const core::ExLineRequest &request)
 {
-    return core::vim_line_jumped(state, view, request.line);
+    return core::vim_line_jumped(state, view, request);
 }
 
 [[nodiscard]] core::VimStep engine_step(const core::VimState &state,

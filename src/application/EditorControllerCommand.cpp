@@ -12,11 +12,14 @@
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
 #include "EditorSettings.hpp"
+#include "ExAddress.hpp"
+#include "ExAddressBase.hpp"
 #include "ExEvaluationFailure.hpp"
 #include "ExLineRequest.hpp"
 #include "ExMapCommand.hpp"
 #include "ExMapRequest.hpp"
 #include "ExMapVerb.hpp"
+#include "ExRange.hpp"
 #include "ExResult.hpp"
 #include "ExTabRequest.hpp"
 #include "ExTabVerb.hpp"
@@ -61,7 +64,6 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <limits>
 #include <optional>
 #include <span>
 #include <string>
@@ -331,6 +333,28 @@ constexpr std::array<std::pair<char32_t, core::SubstituteReply>, 5> substitute_r
     }
     return result.global.has_value() ? std::optional{VimStepSource{result.global.value()}}
                                      : std::nullopt;
+}
+
+// Ex の答えがキャレットを跳ばす行（範囲だけの行 `:N` `:$` `:+2` `:'a` `:1,3` `:.,.+N`・#2048）。
+// 跳ばない命令は値なし。`:'<,'>`（番地の無い要求）も engine へ渡し、動かさないのは engine の
+// vim_line_jumped と vim_command_operated の 1 か所（R16 の R1）。
+[[nodiscard]] std::optional<core::ExLineRequest> jumped_line(const core::ExResult &result)
+{
+    return result.line;
+}
+
+// Ex の答えが engine の 1 歩（行を書き換える命令か、範囲だけの行の跳び）なら、その出どころ。
+// 跳びも engine が番地を行に解き、E16・E20 の断りは再生を打ち切る（#2048）。
+[[nodiscard]] std::optional<VimStepSource> engine_source(const core::ExResult &result)
+{
+    auto edit = line_edit_source(result);
+    if (edit.has_value())
+    {
+        return edit;
+    }
+    const auto line = jumped_line(result);
+    return line.has_value() ? std::optional{VimStepSource{line.value_or(core::ExLineRequest{})}}
+                            : std::nullopt;
 }
 } // namespace
 
@@ -672,7 +696,8 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Comma
 }
 
 // オペレータ待ちの `:` の確定（ADR 0022 の追補 #1549・Vim の nv_colon）。Ex は 1 回だけ評価する。
-// 行へ跳ぶ命令（`:N` `:$`・`:.` `:.,.+N`）はキャレットを動かさずに行き先を engine へ渡し、
+// 行へ跳ぶ命令（範囲だけの行 `:N` `:$` `:+2` `:'a` `:.,.+N`）はキャレットを動かさずに行き先を
+// engine へ渡し、
 // オペレータの移動にする。ほかの命令は評価の答えの写し（ran_ex_result）を通し、断られたら
 // （refused_operator_command）オペレータを捨てて refused を返す（再生も打ち切る）。成功なら
 // operator_closed_in_place が動かないキャレットまでの空の範囲で閉じる。
@@ -775,17 +800,11 @@ EditorController::operator_closed_in_place(const std::string &text)
     return stepped_vim(VimStepSource{core::VimCommandMotion{text, std::nullopt}});
 }
 
-// Ex の答えがキャレットを跳ばす行（`:N` `:$` と範囲だけの `:.` `:.,.+N`）。`:'<,'>`
-// と跳ばない命令は 値なし。
+// オペレータ待ちの `:` の行き先（jumped_line の 1 本）。
 std::optional<core::ExLineRequest>
 EditorController::landing_line(const core::ExResult &result) const
 {
-    if (result.line.has_value())
-    {
-        return result.line;
-    }
-    return result.relative_line.has_value() ? line_below_caret(result.relative_line.value())
-                                            : std::nullopt;
+    return jumped_line(result);
 }
 
 std::optional<core::VimRepeatFailure> EditorController::submit(const core::CommandPalette &palette)
@@ -1096,9 +1115,9 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
         reject(core::ex_failure_message(result.error(), text));
         return core::VimRepeatFailure::refused;
     }
-    // `:s` の族と `:d` `:y` `:g` は engine の 1 歩（ADR 0168 の決定 1・段 3a）。E486 などの失敗は
-    // 再生を打ち切る。
-    const auto edit = line_edit_source(result.value());
+    // `:s` の族と `:d` `:y` `:g`、範囲だけの行の跳びは engine の 1 歩（ADR 0168 の決定 1・段 3a・
+    // #2048）。E486 などの失敗は再生を打ち切る。
+    const auto edit = engine_source(result.value());
     if (edit.has_value())
     {
         return stepped_vim(edit.value());
@@ -1154,16 +1173,7 @@ bool EditorController::ran_ex_request(const core::ExResult &result)
         run_tab_request(result.tab.value());
         return true;
     }
-    if (result.line.has_value())
-    {
-        jump_to_line(result.line.value());
-        return true;
-    }
-    if (result.relative_line.has_value())
-    {
-        jump_below_caret(result.relative_line.value());
-        return true;
-    }
+    // 範囲だけの行（`:'<,'>` だけの行も）は ran_ex_result が先に engine へ流すので、ここへ来ない。
     if (result.window.has_value())
     {
         run_window_command(result.window.value());
@@ -1312,38 +1322,12 @@ void EditorController::answer_display_language(const core::ExDisplayLanguageRequ
     state_ = state_.with_command_message(core::DisplayText::parse(shown).value());
 }
 
-// `:N` は鍵の `{N}G` と同じ engine の着地を同じ写しの道で写す（2 本にしない）。着地は必ず本文の中で
-// 失敗しないので、断りの知らせも警告音も無い（Vim も `:8000` は黙って最後の行へ）。
+// 「行: 」の数は鍵の `{N}G` と同じ engine の着地を `:N` と同じ写しの道で写す（2 本にしない）。
+// 番地 1 つの数は必ず本文の中へ寄るので、断りの知らせも警告音も無い（Vim も `:8000` は黙って
+// 最後の行へ）。
 void EditorController::jump_to_line(const core::ExLineRequest &request)
 {
     static_cast<void>(stepped_vim(VimStepSource{request}));
-}
-
-// 範囲だけの `:.` `:.,.+N` はキャレットの行から N 行下へ `:N` と同じ着地（Vim の
-// ex_range_without_command）。`:'<,'>`（below が空）は動かさず、知らせも出さない（ADR 0022 の
-// 追補 #1526）。行の番号は size_t の最大に飽和し、本文の外は engine が最後の行へ寄せる。
-void EditorController::jump_below_caret(const core::ExRelativeLineRequest &request)
-{
-    const auto line = line_below_caret(request);
-    if (line.has_value())
-    {
-        jump_to_line(line.value());
-    }
-}
-
-// `:.,.+N` の行き先（キャレットの行の N 行下・`'<,'>` は値なし）。跳ぶ道とオペレータ待ちの `:`
-// （#1549）が同じ行を引く。
-std::optional<core::ExLineRequest>
-EditorController::line_below_caret(const core::ExRelativeLineRequest &request) const
-{
-    if (!request.below.has_value())
-    {
-        return std::nullopt;
-    }
-    const std::size_t line = state_.text().position_of(state_.selection().caret).line.value;
-    const std::size_t below = request.below.value();
-    constexpr std::size_t most = std::numeric_limits<std::size_t>::max();
-    return core::ExLineRequest{below > most - line ? most : line + below};
 }
 
 // 行き先は gt / gT と同じ tab_destination の 1 本。範囲の外の数は Vim の実測の文言（決定 4・5）。
@@ -1660,7 +1644,8 @@ void EditorController::go_to_line(const core::SearchLine &line)
         reject(ui_notice(core::UiMessage::notice_go_to_line_invalid));
         return;
     }
-    jump_to_line(core::ExLineRequest{target.value().line});
+    jump_to_line(core::ExLineRequest{core::ExRange{
+        {core::ExAddress{core::ExAddressBase::number, target.value().line, '\0', 0, false}}}});
     const auto column = target.value().column;
     if (!column.has_value())
     {
