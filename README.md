@@ -444,6 +444,11 @@ records in `docs/quality/`.
   default, drawn stronger), everywhere (`all`) or not at all (`none`). `listchars` is not supported.
   Both split panes show them; the preview, a line being composed with the IME, giant lines and the grid
   display do not, and the Vim mode's hidden final line break has no mark.
+  *In review*: bracket colors (#2093, off by default, ADR 0193 stage 3): `:set bracketcolors` or the
+  settings drawer colors `( ) [ ] { }` by nesting depth in the indent guides' rainbow colors; brackets in
+  strings and comments are not counted (as matchparen), a bracket opened more than 200 lines above the
+  first visible line is not seen, and the preview, a line being composed with the IME, giant lines and
+  the grid display are not colored. Bracket pair guides are planned (#1976).
   Planned: commentary, surround and autopairs (FR-024), changed-line markers
   and a yank flash (FR-025), replacing in search results and `.gitignore` (FR-026) and the rest of the `:s`
   family (FR-027: the typing preview, the other `:g` `:v` commands and `:sort`; `:s` itself is under FR-003,

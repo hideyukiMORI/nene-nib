@@ -557,5 +557,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_list_space_none, "出さない"},
     {UiMessage::settings_list_space_trail, "行末だけ"},
     {UiMessage::settings_list_space_all, "全部"},
+    {UiMessage::settings_bracket_colors_name, "括弧の色分け"},
+    {UiMessage::settings_bracket_colors_description,
+     "括弧 ( ) [ ] { } を深さごとに虹の色で塗る。文字列とコメントの中は数えない"},
 }};
 } // namespace nenenib::core

@@ -513,5 +513,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::settings_list_space_none, "不显示"},
     {UiMessage::settings_list_space_trail, "仅行尾"},
     {UiMessage::settings_list_space_all, "全部"},
+    {UiMessage::settings_bracket_colors_name, "括号着色"},
+    {UiMessage::settings_bracket_colors_description,
+     "按嵌套深度用彩虹色为括号 ( ) [ ] { } 着色，字符串和注释中的括号不计入"},
 }};
 } // namespace nenenib::core
