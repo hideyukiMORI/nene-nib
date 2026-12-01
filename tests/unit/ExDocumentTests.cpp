@@ -1,6 +1,8 @@
 // Issue #284 / ADR 0066。Ex の保存・終了と既存の文書操作との境界。
 #include "CommandText.hpp"
 #include "Editing.hpp"
+#include "ExAddress.hpp"
+#include "ExAddressBase.hpp"
 #include "ExResult.hpp"
 #include "HistoryAction.hpp"
 #include "InsertText.hpp"
@@ -17,6 +19,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
@@ -321,8 +324,9 @@ void verify_palette_write()
                !frame.closing,
            "the shared command palette executes the same write operation");
 }
-// 行番号だけの命令の答え（ADR 0022 の追補・Issue #847）。値が無いのは「当たらなかった」。
-std::optional<std::optional<std::size_t>> line_request(std::string_view text)
+// 範囲だけの行の答えの番地の列（ADR 0022 の追補・Issue #847 / #2048）。値が無いのは
+// 「当たらなかった」。
+std::optional<std::vector<core::ExAddress>> line_addresses(std::string_view text)
 {
     const auto result =
         core::evaluate_ex(text, core::default_editor_settings(), core::Appearance::dark);
@@ -335,7 +339,39 @@ std::optional<std::optional<std::size_t>> line_request(std::string_view text)
     {
         return std::nullopt;
     }
-    return line.value().line;
+    return line.value().range.addresses;
+}
+
+// 番地 1 つの数（`:N`）か `$`（空）だけの行の答え。ほかの形は「当たらなかった」。
+std::optional<std::optional<std::size_t>> line_request(std::string_view text)
+{
+    const auto addresses = line_addresses(text);
+    if (!addresses.has_value() || addresses.value().size() != 1 ||
+        addresses.value().front().offset != 0)
+    {
+        return std::nullopt;
+    }
+    const core::ExAddress &address = addresses.value().front();
+    switch (address.base)
+    {
+    case core::ExAddressBase::number:
+        return std::optional<std::size_t>{address.number};
+    case core::ExAddressBase::last:
+        return std::optional<std::size_t>{};
+    case core::ExAddressBase::current:
+    case core::ExAddressBase::mark:
+        break;
+    }
+    return std::nullopt;
+}
+
+// 範囲だけの行の最後の番地が base と offset か。
+bool line_ends_with(std::string_view text, std::size_t count, core::ExAddressBase base,
+                    std::int64_t offset)
+{
+    const auto addresses = line_addresses(text);
+    return addresses.has_value() && addresses.value().size() == count &&
+           addresses.value().back().base == base && addresses.value().back().offset == offset;
 }
 
 void verify_line_numbers()
@@ -354,21 +390,26 @@ void verify_line_numbers()
     expect(line_request("99999999999999999999999") ==
                std::optional{std::optional<std::size_t>{std::numeric_limits<std::size_t>::max()}},
            "a number beyond size_t saturates (the engine clamps to the last line)");
-    for (const std::string_view input : {"3,5", "+3", "-3", "'a", "3m", "3 4", "$$", "3$", "%"})
+    // 範囲だけの行は番地の列のまま engine へ渡す（#2048）。行に解くのは engine。
+    expect(line_ends_with("3,5", 2, core::ExAddressBase::number, 0) &&
+               line_ends_with("+3", 1, core::ExAddressBase::current, 3) &&
+               line_ends_with("-3", 1, core::ExAddressBase::current, -3) &&
+               line_ends_with("'a", 1, core::ExAddressBase::mark, 0) &&
+               line_ends_with("3 4", 1, core::ExAddressBase::number, 4) &&
+               line_ends_with("1,3,7", 3, core::ExAddressBase::number, 0) &&
+               line_ends_with("%", 2, core::ExAddressBase::last, 0) &&
+               line_ends_with("%,5", 3, core::ExAddressBase::number, 0),
+           "a range-only line carries its addresses as written");
+    for (const std::string_view input : {"3m", "$$", "3$", "% 2", "%+1", "%%", "%2"})
     {
         const auto before =
             core::evaluate_ex(input, core::default_editor_settings(), core::Appearance::dark);
-        expect(!before.has_value(), "ranges, offsets, marks and line commands stay unsupported");
+        expect(!before.has_value(),
+               "an unknown command after a range and text right after % are refused");
     }
     // `:.` は回数の `1:` が置く範囲だけの行で、キャレットの行（ADR 0022 の追補 #1526）。
-    const auto current =
-        core::evaluate_ex(".", core::default_editor_settings(), core::Appearance::dark);
-    const std::optional<core::ExRelativeLineRequest> relative =
-        current.has_value() && !current.value().line.has_value() ? current.value().relative_line
-                                                                 : std::nullopt;
-    expect(relative.has_value() &&
-               relative.value_or(core::ExRelativeLineRequest{std::nullopt}).below ==
-                   std::optional<std::size_t>{0},
+    expect(line_ends_with(".", 1, core::ExAddressBase::current, 0) &&
+               !line_request(".").has_value(),
            ":. is the caret's line, not a line number");
     expect(!line_request("tabnext 3").has_value() && !line_request("set fontsize=12").has_value(),
            "other commands never carry a line request");

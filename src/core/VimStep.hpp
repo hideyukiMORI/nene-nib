@@ -2,6 +2,7 @@
 
 #include "CompletionDirection.hpp"
 #include "ExGlobalRequest.hpp"
+#include "ExLineRequest.hpp"
 #include "ExLinesRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "Offset.hpp"
@@ -228,18 +229,22 @@ vim_completion_reoffered(const VimState &state,
 // 無ければ viewport_request を立てて返るので、読む所へ来るときは値がある。無い値は読まれない。
 [[nodiscard]] VimViewport vim_viewport_of(const VimEditorView &view) noexcept;
 
-// Ex の行番号だけの命令 `:N` `:$` の着地（ADR 0022 の追補・Issue #847）。鍵の `{N}G` と同じ
-// 着地の 1 本（document_last）を通るので、最後の行への切り詰め・最初の非空白・欲しい列は `G` と
-// 同じに決まる。Vim 9.1 の `:N` は jump ではないので、`G` と違って `''` に前の位置を置かない。
-// line が空なら最後の行（回数なしの `G`）、0 は 1 行目。
-// 鍵ではないので `.` とマクロの記録には積まない。controller は鍵と同じ写しの道で結果を写す。
+// 範囲だけの Ex の行（`:N` `:$` `:+2` `:'a` `:1,3` `:1 2` `:.,.+N`）の着地（ADR 0022 の追補・
+// Issue #847 / #2048）。番地を行に解き（最後の番地の行・本文の行数を超えたら最後の行・0 は 1 行目・
+// 負は E16・マークが無ければ E20・逆向きは問わない・Vim の ex_range_without_command）、鍵の
+// `{N}G` と同じ着地の 1 本（document_last）を通るので、最初の非空白・欲しい列は `G`
+// と同じに決まる。 Vim 9.1 の `:N` は jump ではないので、`G` と違って `''`
+// に前の位置を置かない（`:+2` `:'a` `:1,3` も同じ・実測）。断りは報せと
+// refused（再生を打ち切る）で、キャレットは動かない。 鍵ではないので `.`
+// とマクロの記録には積まない。controller は鍵と同じ写しの道で結果を写す。
 [[nodiscard]] VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
-                                      std::optional<std::size_t> line);
+                                      const ExLineRequest &request);
 
 // オペレータ待ちの `:` の確定（ADR 0022 の追補 #1549・Vim の nv_colon）。Ex
 // の命令が動かしたキャレット までを文字単位の exclusive
 // な移動として保留のオペレータを閉じる。行き先は motion.line があれば
-// `:N` と同じ着地（vim_line_jumped と同じ document_last）、無ければ今のキャレット（空の範囲・`d` は
+// `:N` と同じ着地（vim_line_jumped と同じ document_last・行に解けなければオペレータを捨てて
+// 断る）、無ければ今のキャレット（空の範囲・`d` は
 // 何も消さず `c` は INSERT へ入り `y` は空を取る・Vim の実測）。範囲は exclusive の言い換え（行頭で
 // 終わる範囲は行単位か前の行の末尾まで）を検索の後ろのオペレータと同じ 1 本で通る。`.` の記録は
 // `:` までの記録に motion.typed の文字と `<CR>` を足した鍵の列（Vim の repeat_cmdline）で、再生は

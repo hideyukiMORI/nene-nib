@@ -154,6 +154,11 @@ using ExLineSpan = std::pair<std::size_t, std::size_t>;
 // 本文の外は E16、マークが無ければ E20。
 [[nodiscard]] std::expected<ExLineSpan, VimSearchNoticeKind>
 ex_lines_resolved(const VimEditorView &view, const std::optional<ExRange> &range);
+// 範囲だけの行（`:+2` `:'a` `:1,3`）の行き先の行（1 始まり・Vim の ex_range_without_command・
+// #2048）。最後の番地の行で、本文の行数を超えたら最後の行・0 は 1 行目。最後の番地が負なら E16、
+// マークが無ければ E20。逆向きは問わない。
+[[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
+ex_line_resolved(const VimEditorView &view, const ExRange &range);
 // Ex の命令の後の状態（鍵を食べ終えた NORMAL・`.`
 // の直前の変更は保つ・オペレータ待ちならそのまま）。
 [[nodiscard]] VimState ex_rested(const VimState &state);
