@@ -29,7 +29,9 @@ enum class PaletteOrigin : std::uint8_t
     // 言語サーバーの記号の答え（#1955）。
     symbol,
     // 言語サーバーのクイックフィックスの答え（#2005）。
-    code_action
+    code_action,
+    // 今の文書の Vim のマーク（#1932・ADR 0197 の決定 2）。
+    mark
 };
 
 // 行の右に添える補足の文言（ADR 0060 の決定 3）。文は表示言語の文の表（#1019）。

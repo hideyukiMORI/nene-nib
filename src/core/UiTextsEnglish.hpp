@@ -589,5 +589,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::palette_empty_code_actions, "No fixes yet. Ask with {0} at the caret (Vim: {1})"},
     {UiMessage::notice_code_action_waiting,
      "The language server has not answered the previous fix yet, so this fix was not applied"},
+    {UiMessage::palette_mark_marks, "Marks"},
+    {UiMessage::notice_mark_deleted, "Deleted mark {0}"},
 }};
 } // namespace nenenib::core

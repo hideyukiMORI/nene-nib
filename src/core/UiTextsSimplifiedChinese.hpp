@@ -508,5 +508,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::palette_empty_code_actions, "还没有修复。在光标处按 {0}（Vim 为 {1}）即可请求"},
     {UiMessage::notice_code_action_waiting,
      "仍在等待语言服务器对上一个修复的答复，因此未应用所选修复"},
+    {UiMessage::palette_mark_marks, "标记"},
+    {UiMessage::notice_mark_deleted, "已删除标记 {0}"},
 }};
 } // namespace nenenib::core

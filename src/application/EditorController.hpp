@@ -49,6 +49,7 @@
 #include "EditorPorts.hpp"
 #include "EditorState.hpp"
 #include "ExClipboardRequest.hpp"
+#include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
 #include "ExDocumentRequest.hpp"
 #include "ExFormatRequest.hpp"
@@ -144,6 +145,7 @@
 #include "PaletteOrigin.hpp"
 #include "PaletteProjectSearch.hpp"
 #include "PaletteReference.hpp"
+#include "PaletteVimMark.hpp"
 #include "PaneSide.hpp"
 #include "PaneSizing.hpp"
 #include "PaneSource.hpp"
@@ -1262,6 +1264,18 @@ class EditorController final
     [[nodiscard]] std::optional<PaletteDiagnostic>
     palette_diagnostic_of(const core::CommandChoice &choice) const;
     void land_palette_diagnostic(const core::CommandChoice &choice);
+    // Vim のマークの一覧と `:delmarks`（#1932・ADR 0197 の決定 1〜5・EditorControllerMarks.cpp）。
+    // 一覧は面を開くときに append_mark_choices が候補と palette_vim_marks_ を 1 回作る。選ぶと
+    // land_palette_mark が `''` を置いて桁まで跳ぶ。一覧の上の toggle_bookmark は
+    // delete_listed_mark がマークを消す。`:marks {字}` の当たりの無い要求は marks_requested が E283
+    // で断る。
+    void append_mark_choices(std::vector<core::CommandChoice> &entries);
+    [[nodiscard]] std::optional<PaletteVimMark>
+    palette_vim_mark_of(const core::CommandChoice &choice) const;
+    void land_palette_mark(const core::CommandChoice &choice);
+    void delete_listed_mark();
+    void run_delmarks_request(const core::ExDelmarksRequest &request);
+    [[nodiscard]] bool marks_requested(const core::ExPaletteRequest &request);
     // 参照の一覧（#1947・ADR 0191 の決定 4・EditorControllerReferences.cpp）。答えは
     // held_references_ に控えて Ctrl+P の一覧を記号 `&` で開き、`&` を見せるときに
     // append_reference_choices が候補と palette_references_ を 1 回作る。選ぶと定義と同じ着地の 1
@@ -2221,6 +2235,9 @@ class EditorController final
     std::optional<ProjectHitLanding> project_landing_;
     // 面を開いたときに控えた診断の候補の指す所（#1939）。候補の command がこの列の位置。
     std::vector<PaletteDiagnostic> palette_diagnostics_;
+    // 面を開いたときに控えた今の文書のマークの候補の指す所（#1932）。候補の command
+    // がこの列の位置。
+    std::vector<PaletteVimMark> palette_vim_marks_;
     // 最後に届いた参照の答え（#1947・次の答えまで `&` の一覧に出す）と、面を開いたときに控えた
     // 参照の候補の指す所（候補の command がこの列の位置）。
     std::optional<LanguageDefinition> held_references_;

@@ -6988,5 +6988,17 @@
   {"name":"ex-range-only-operator-negative-before-semicolon-refused","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"1Glld:-9;+1<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1}},
   {"name":"ex-range-only-visual-marks-typed-in-normal","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2GVj<Esc>5Gll:'<,'><CR>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1}},
   {"name":"ex-range-only-visual-marks-unset-in-normal","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"5Gll:'<,'><CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1}},
-  {"name":"ex-range-only-operator-visual-marks-in-normal","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2GVj<Esc>5Glld:'<,'><CR>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1}}
+  {"name":"ex-range-only-operator-visual-marks-in-normal","text":"one\n  two\nthree foo\n\tfour\nfive\n  six foo\nseven\neight\n  nine foo\nten","keys":"2GVj<Esc>5Glld:'<,'><CR>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1}},
+  {"name":"mark-delmarks-one","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks b<CR>`bx","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
+  {"name":"mark-delmarks-keeps-other","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks a<CR>`bx"},
+  {"name":"mark-delmarks-range","text":"one\n  two\nthree\nfour\nfive","keys":"jmb3Gmcggma:delmarks a-c<CR>`cx","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
+  {"name":"mark-delmarks-range-outside","text":"one\n  two\nthree\nfour\nfive","keys":"jmb3Gmc5Gmzgg:delmarks a-c<CR>`zx"},
+  {"name":"mark-delmarks-abbrev","text":"one\n  two\nthree\nfour\nfive","keys":"jmbgg:delm b<CR>'bx","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
+  {"name":"mark-delmarks-spaces","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma3Gmc:delmarks a c<CR>`bx"},
+  {"name":"mark-delmarks-upper-keeps-lower","text":"one\n  two\nthree\nfour\nfive","keys":"jmb:delmarks B<CR>gg`bx"},
+  {"name":"mark-delmarks-bang","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks!<CR>`ax","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
+  {"name":"mark-delmarks-bang-keeps-pcmark","text":"one\n  two\nthree\nfour\nfive","keys":"jmbG:delmarks!<CR>``x"},
+  {"name":"mark-delmarks-dot","text":"one\n  two\nthree\nfour\nfive","keys":"3Gix<Esc>gg:delmarks .<CR>`.x","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
+  {"name":"mark-delmarks-bang-change-list","text":"one\n  two\nthree\nfour\nfive","keys":"3Gix<Esc>gg:delmarks!<CR>g;x","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
+  {"name":"mark-delmarks-caret-gi","text":"one\n  two\nthree\nfour\nfive","keys":"3Giab<Esc>gg:delmarks ^<CR>gix<Esc>"}
 ]

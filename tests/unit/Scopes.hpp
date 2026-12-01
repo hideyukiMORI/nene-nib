@@ -322,6 +322,8 @@ void verify_vim_text_object_scope();
 
 // VimMarkTests.cpp
 void verify_vim_mark_contracts();
+// VimMarkListTests.cpp（#1932・ADR 0197 の段 M1・マークの一覧と :delmarks）
+void verify_vim_mark_list_contracts();
 void verify_vim_mark_scope();
 
 // VimEasyMotionTests.cpp

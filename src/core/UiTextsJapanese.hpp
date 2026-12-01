@@ -555,5 +555,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "直し方はまだありません。キャレットの所で {0}（Vim は {1}）で頼めます"},
     {UiMessage::notice_code_action_waiting,
      "前の直しの言語サーバーの答えを待っているので、選んだ直しは当てませんでした"},
+    {UiMessage::palette_mark_marks, "マーク"},
+    {UiMessage::notice_mark_deleted, "マーク {0} を消しました"},
 }};
 } // namespace nenenib::core

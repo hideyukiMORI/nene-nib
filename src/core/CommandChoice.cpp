@@ -77,11 +77,13 @@ namespace
     [[maybe_unused]] const auto &[settings, highlight, incsearch, message, tab, palette, document,
                                   display, window, resize, language, syntax, line, clipboard, root,
                                   lsp, map, format, preview, print, rechecks_window, substitute,
-                                  lines, global, display_language, wrapscan, stopped] = result;
+                                  lines, global, display_language, wrapscan, stopped, delmarks] =
+        result;
     return !tab.has_value() && !palette.has_value() && !document.has_value() &&
            !window.has_value() && !resize.has_value() && !line.has_value() && !map.has_value() &&
            !preview.has_value() && !print.has_value() && !substitute.has_value() &&
-           !lines.has_value() && !global.has_value() && !stopped.has_value();
+           !lines.has_value() && !global.has_value() && !stopped.has_value() &&
+           !delmarks.has_value();
 }
 
 // 面が打った行を候補として出すか（#1527）。Ex の入力行と同じ評価が受け、答えが設定の族だけのとき。
@@ -169,6 +171,8 @@ namespace
         return PaletteScope::symbols;
     case PaletteOrigin::code_action:
         return PaletteScope::code_actions;
+    case PaletteOrigin::mark:
+        return PaletteScope::marks;
     }
     std::unreachable();
 }
@@ -188,7 +192,8 @@ namespace
         return origin.value() != PaletteOrigin::diagnostic &&
                origin.value() != PaletteOrigin::reference &&
                origin.value() != PaletteOrigin::symbol &&
-               origin.value() != PaletteOrigin::code_action;
+               origin.value() != PaletteOrigin::code_action &&
+               origin.value() != PaletteOrigin::mark;
     case PaletteScope::bookmarks:
         return origin.value() == PaletteOrigin::bookmark ||
                origin.value() == PaletteOrigin::bookmarked_tab;
@@ -202,6 +207,7 @@ namespace
     case PaletteScope::references:
     case PaletteScope::symbols:
     case PaletteScope::code_actions:
+    case PaletteScope::marks:
         return scope_of(origin.value()) == scope;
     }
     std::unreachable();
@@ -510,6 +516,8 @@ namespace
         return UiMessage::palette_mark_symbols;
     case PaletteOrigin::code_action:
         return UiMessage::palette_mark_code_actions;
+    case PaletteOrigin::mark:
+        return UiMessage::palette_mark_marks;
     }
     std::unreachable();
 }

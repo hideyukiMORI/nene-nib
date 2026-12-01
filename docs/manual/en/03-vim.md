@@ -209,6 +209,8 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 
 When you delete or add lines above a mark, the mark moves with them.
 
+`:marks` (or `'` in `Ctrl+P`) lists the marks of the current file with a preview. Choosing one jumps to it, and `Ctrl+Shift+D` on a row deletes that mark. `:delmarks {names}` (for example `:delmarks a-c`) and `:delmarks!` delete marks.
+
 ### easymotion
 
 In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, and small labels appear at the upper left of the places on screen you can jump to. Type the letters of a label to move there. Press `Esc` to cancel.
@@ -257,7 +259,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 
 The following are not available in the current version.
 
-- Uppercase marks (`'A` to `'Z`) and `:marks`
+- Uppercase marks (`'A` to `'Z`)
 - `:sort`, and `:g` `:v` with commands other than `d` and `s`
 - Read-only registers (`".` `":` `"/` `"%`)
 - `R` in NORMAL and `S` in VISUAL

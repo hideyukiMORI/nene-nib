@@ -1188,6 +1188,12 @@ bool EditorController::ran_ex_request(const core::ExResult &result)
         run_palette_request(result.palette.value());
         return true;
     }
+    // `:delmarks`（#1932・ADR 0197 の決定 5）。
+    if (result.delmarks.has_value())
+    {
+        run_delmarks_request(result.delmarks.value());
+        return true;
+    }
     if (result.document.has_value())
     {
         run_document_request(result.document.value());
@@ -1250,6 +1256,11 @@ void EditorController::apply_unsaved_ex(const core::ExResult &result)
 
 void EditorController::run_palette_request(const core::ExPaletteRequest &request)
 {
+    // `:marks {字}` の当たりが無ければ E283 で断って開かない（#1932・ADR 0197 の決定 1）。
+    if (!marks_requested(request))
+    {
+        return;
+    }
     const bool active = request.scope == core::PaletteScope::tabs && request.query.empty();
     open_palette(core::palette_input_for(core::PaletteQuery{request.scope, request.query}),
                  active ? state_.active_tab() : 0);

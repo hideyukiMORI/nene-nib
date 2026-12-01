@@ -538,7 +538,7 @@ void verify_palette_marks()
            "LSP on adds the diagnostics group last");
     expect(core::palette_mark_hint(nenenib::core::DisplayLanguage::japanese, true).text() ==
                "# タブ\u3000* ブックマーク\u3000@ 履歴\u3000/ フォルダ\u3000: 設定　? 操作　! "
-               "全文　^ 診断",
+               "全文　' マーク　^ 診断",
            "the hint is built from the hinted rows of the table");
     expect(core::palette_origin_label(core::PaletteOrigin::tab,
                                       nenenib::core::DisplayLanguage::japanese) == "開いているタブ",
@@ -1004,8 +1004,8 @@ void verify_palette_hint_groups(nenenib::core::DisplayLanguage language, bool la
     }
     expect(marked, "every group of the mark hint starts at its mark after the separator");
     expect(!text.contains("& ") && !text.contains("% ") && text.contains("^ ") == language_server &&
-               starts.size() == (language_server ? 8U : 7U),
-           "the mark hint shows 7 groups, and diagnostics only with LSP on");
+               text.contains("' ") && starts.size() == (language_server ? 9U : 8U),
+           "the mark hint shows 8 groups with the marks, and diagnostics only with LSP on");
 }
 
 // 記号の案内の組の境目（#1640）。各組は記号で始まり、前は表の区切り。3 言語 × LSP のオン・オフ。

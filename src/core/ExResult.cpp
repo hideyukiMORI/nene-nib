@@ -15,6 +15,7 @@
 #include "DisplayLanguageNames.hpp"
 #include "DocumentFormat.hpp"
 #include "DocumentFormatKind.hpp"
+#include "ExDelmarksCommand.hpp"
 #include "ExLineCommand.hpp"
 #include "ExLineRequest.hpp"
 #include "ExMapCommand.hpp"
@@ -2210,12 +2211,14 @@ preview_command(std::string_view text)
     return result;
 }
 
-constexpr std::array<ExPaletteName, 5> palette_names{{
+constexpr std::array<ExPaletteName, 6> palette_names{{
     {"edit", 1, PaletteScope::files},
     {"buffer", 1, PaletteScope::tabs},
     {"ls", 2, PaletteScope::tabs},
     {"files", 5, PaletteScope::tabs},
     {"buffers", 7, PaletteScope::tabs},
+    // `:marks [字の列]`（#1932・ADR 0197 の決定 1）。引数は `'` の一覧の検索の文字。
+    {"marks", 5, PaletteScope::marks},
 }};
 
 // !・範囲・+cmd を普通の名前として消費しない。引数の直接実行はせず、共通の一覧へ渡す。
@@ -2413,10 +2416,10 @@ nohlsearch_command(std::string_view text)
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 13> command_parsers{
-    nohlsearch_command, map_command,     syntax_command,  preview_command, tab_command,
-    window_command,     resize_command,  palette_command, grep_command,    print_command,
-    version_command,    lsp_log_command, document_command};
+constexpr std::array<ExCommandParser, 14> command_parsers{
+    nohlsearch_command, map_command,     syntax_command,   preview_command, tab_command,
+    window_command,     resize_command,  palette_command,  grep_command,    print_command,
+    version_command,    lsp_log_command, delmarks_command, document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)
@@ -2584,7 +2587,7 @@ constexpr std::string_view visual_range = "'<,'>";
 [[nodiscard]] bool takes_no_range(std::string_view name, const ExResult &result) noexcept
 {
     return is_set_command(name) || name == "colorscheme" || result.highlight.has_value() ||
-           result.map.has_value() || result.syntax.has_value();
+           result.map.has_value() || result.syntax.has_value() || result.delmarks.has_value();
 }
 
 // 範囲つきの行（ADR 0022 の追補 #1526）。範囲が無ければ値なし。範囲だけなら range_only。
@@ -2953,6 +2956,8 @@ DisplayText ex_failure_message(ExFailure failure)
         return DisplayText::parse("E477: No ! allowed").value();
     case ExFailure::global_pattern_missing:
         return DisplayText::parse("E148: Regular expression missing from :global").value();
+    case ExFailure::argument_required:
+        return DisplayText::parse("E471: Argument required").value();
     }
     std::unreachable();
 }

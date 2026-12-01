@@ -191,7 +191,10 @@ records in `docs/quality/`.
     to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
     addresses (`:/pat/` `:?pat?` `:\/` `:\?` `:\&`) are not read yet;
   - marks `m{a-z}` with `'{a-z}` `` `{a-z} ``, `''`, `'.` and `'^` `` `^ `` (where INSERT was last left)
-    ([ADR 0152](docs/adr/0152-vim-marks-are-document-values-adjusted-by-edits.md)), the jump list `Ctrl-o`
+    ([ADR 0152](docs/adr/0152-vim-marks-are-document-values-adjusted-by-edits.md)); `:marks [names]` and `'`
+    in Ctrl+P list the marks of the current document with a preview (choosing one jumps to its column and
+    sets `''`, Ctrl+D / Ctrl+Shift+D on a row deletes that mark), and `:delm[arks] {names}` / `:delmarks!`
+    delete them ([ADR 0197](docs/adr/0197-vim-marks-list-in-palette-gutter-letter-and-marks-file.md)); the jump list `Ctrl-o`
     `Ctrl-i` and the change list `g;` `g,` (in Vim mode Ctrl+O is the jump list, so opening a file is Ctrl+Shift+O);
   - `:set relativenumber`, `:set scrolloff=`, virtual columns (Tab = 8, wide = 2), literal CR in LF files,
     Esc everywhere;
