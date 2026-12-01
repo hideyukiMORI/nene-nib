@@ -26,6 +26,8 @@ enum class EditorFeature : std::uint8_t
     // インデントガイド（ADR 0193 の決定 3・#1975・`features=indentguides`）。
     indent_guides,
     // 不可視文字（ADR 0193 の決定 3・#1977・`features=list`・`:set list`）。
-    list
+    list,
+    // 括弧の色分け（ADR 0193 の決定 3・11・#2093・`features=bracketcolors`）。
+    bracket_colors
 };
 } // namespace nenenib::core

@@ -1827,6 +1827,8 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noindentguides",
                                                           "set list",
                                                           "set nolist",
+                                                          "set bracketcolors",
+                                                          "set nobracketcolors",
                                                           "edit",
                                                           "buffer",
                                                           "ls",
@@ -2201,7 +2203,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 33> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 34> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2233,7 +2235,8 @@ constexpr std::array<std::string_view, 33> window_keeping_options{"fontsize",
                                                                   "listeol",
                                                                   "listtab",
                                                                   "listwidespace",
-                                                                  "listspace"};
+                                                                  "listspace",
+                                                                  "bracketcolors"};
 
 [[nodiscard]] bool listed_in(const auto &rows, std::string_view name)
 {

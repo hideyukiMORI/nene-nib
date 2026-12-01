@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BracketDepthMark.hpp"
 #include "ColorSpan.hpp"
 #include "ComposedLine.hpp"
 #include "DiagnosticSpan.hpp"
@@ -62,6 +63,10 @@ struct LineView
     // 不可視文字（ADR 0193 の決定 1・10）。`features=list` がオフの frame・巨大な行の窓・IME の
     // 差し込み行・格子では値なし（オフでは作らない・決定 6）。
     std::optional<LineInvisibles> invisibles{};
+    // 括弧の色分け（ADR 0193 の決定 1・11・#2093）。桁は colors と同じ本文の桁で昇順。文字列と
+    // コメントの区間の外の括弧ごとに虹の色の段（深さ）を持つ。`features=bracketcolors` がオフの
+    // frame・巨大な行の窓・IME の差し込み行・格子では空（オフでは作らない・決定 6・14）。
+    std::vector<core::BracketDepthMark> bracket_depths{};
 };
 
 [[nodiscard]] inline std::string_view presented_text(const LineView &line) noexcept

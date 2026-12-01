@@ -1006,7 +1006,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
 // wrapscan も Vim の状態（#1561）。magic と expandtab は Nib の振る舞いが固定（照合器は magic・
 // ADR 0015 の決定 9〜11 の noexpandtab）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 23> switch_options{{
+constexpr std::array<SwitchOption, 24> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1048,7 +1048,7 @@ constexpr std::array<SwitchOption, 23> switch_options{{
      false},
     {"expandtab", "et",
      [](const EditorSettings &, const ExWindowState &) noexcept { return false; }, false},
-    // 不可視文字の全体と種類（ADR 0193 の決定 3・4・#1977）。
+    // 不可視文字の全体と種類・括弧の色分け（ADR 0193 の決定 3・4・#1977・#2093）。
     {feature_cost(EditorFeature::list).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::list); }, true},
@@ -1059,6 +1059,9 @@ constexpr std::array<SwitchOption, 23> switch_options{{
     {list_wide_space_option_name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.list_wide_space; }, true},
+    {feature_cost(EditorFeature::bracket_colors).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::bracket_colors); }, true},
 }};
 
 // 表の真偽の option の行。表に無ければ空。

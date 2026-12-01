@@ -117,6 +117,15 @@ One more optional bench records the invisible characters (#1977, ADR 0193 decisi
                             (out/speed/profile-list), so every frame walks the visible lines for
                             spaces, Tabs and line breaks and draws their marks over the text
 
+One more optional bench records the bracket colors (#2093, ADR 0193 decisions 6 and 11) the same way:
+
+  bracketcolors-single-key  the matchparen-single-key trial over matchparen-1000.cpp (the C++
+                            document full of `( ) [ ] { }`, checked by SHA-256) with settings.v7
+                            features=bracketcolors written into its own profile
+                            (out/speed/profile-bracketcolors), so every frame counts the bracket
+                            depth of the visible lines and cuts the glyph runs at each bracket;
+                            the A/B against matchparen-single-key is the increment of the colors
+
 Five more optional benches measure split (ADR 0120 decisions 2-7, ADR 0148 decision 14) and are
 never compared with the reference: split-single-key-100 (S, one pane) and
 split-pane-key-100-{same,other}-{vertical,horizontal} (P, two panes made with Ctrl+backslash or
@@ -338,9 +347,15 @@ INDENT_GUIDES_PROFILE = "profile-indentguides"
 LIST_BENCH = "list-single-key"
 # 道具の profile を分ける。features=list の settings.v7 がほかのベンチの profile に残らないように。
 LIST_PROFILE = "profile-list"
+# 括弧の色分けをオンにした括弧の多い C++ の文書の 1 打鍵（#2093・ADR 0193 の決定 6・11）。--bench で
+# 名指ししたときだけ測り、基準値に載せない（オンの費用は別の基準・D60 と同じ考え）。文書と試行は
+# matchparen-single-key と同じで、その差が色分けの増分。
+BRACKET_COLORS_BENCH = "bracketcolors-single-key"
+# 道具の profile を分ける。features=bracketcolors の settings.v7 がほかのベンチの profile に残らないように。
+BRACKET_COLORS_PROFILE = "profile-bracketcolors"
 OPTIONAL_BENCHES = (*GIANT_BENCHES, *SPLIT_BENCHES, PREVIEW_BENCH, CPP_BENCH,
                     *LARGE_FILE_BENCHES, *LSP_BENCHES, MATCHPAREN_BENCH, MINIMAP_BENCH,
-                    MINIMAP_BURST_BENCH, INDENT_GUIDES_BENCH, LIST_BENCH)
+                    MINIMAP_BURST_BENCH, INDENT_GUIDES_BENCH, LIST_BENCH, BRACKET_COLORS_BENCH)
 # 替え玉のサーバーは測る exe と同じ build の中のもの（tests/adapters/FakeLanguageServerMain.cpp）。
 LSP_SERVER = "nib_fake_language_server.exe"
 LSP_DIAGNOSTICS = 100
@@ -396,7 +411,7 @@ STARTUP_BENCHES = ("startup-first-frame", "open-large-file-16mib", GIANT_OPEN_BE
 KEY_MILESTONES = ("frame_built", "frame_drawn", "frame_presented")
 SINGLE_BENCHES = ("key-to-frame-single", LONG_LINE_BENCH, CPP_BENCH, PREVIEW_BENCH,
                   GIANT_SINGLE_BENCH, LSP_SINGLE_BENCH, MATCHPAREN_BENCH, MINIMAP_BENCH,
-                  INDENT_GUIDES_BENCH, LIST_BENCH)
+                  INDENT_GUIDES_BENCH, LIST_BENCH, BRACKET_COLORS_BENCH)
 # 記録の breakdown には 16 MiB の打鍵の到着の幅（ARRIVAL_SEGMENT）も同じ形で載せる（#179）。
 BREAKDOWN_BENCHES = (*STARTUP_BENCHES, LARGE_BURST_BENCH, *SINGLE_BENCHES, *LARGE_FILE_BENCHES)
 
@@ -969,6 +984,20 @@ def bench_list(executable: Path, environment: dict, folder: Path,
     marks = dict(environment, LOCALAPPDATA=str(profile), APPDATA=str(profile))
     write_settings(marks, {"features": "list"})
     return bench_long_line(executable, marks, folder, document, LIST_BENCH)
+
+
+def bench_bracket_colors(executable: Path, environment: dict, folder: Path,
+                         document: Path) -> tuple[dict, dict]:
+    """key-to-frame-single over the bracket document with the bracket colors on (#2093, ADR 0193).
+
+    The trial is bench_matchparen's over its own profile, whose settings.v7 turns the colors on; every
+    frame counts the bracket depth of the visible lines and cuts the glyph runs at each bracket.
+    """
+    profile = OUTPUT / BRACKET_COLORS_PROFILE
+    profile.mkdir(parents=True, exist_ok=True)
+    colors = dict(environment, LOCALAPPDATA=str(profile), APPDATA=str(profile))
+    write_settings(colors, {"features": "bracketcolors"})
+    return bench_long_line(executable, colors, folder, document, BRACKET_COLORS_BENCH)
 
 
 def bench_minimap_burst(executable: Path, environment: dict, folder: Path,
@@ -1908,6 +1937,8 @@ def run_benches(executable: Path, environment: dict, folder: Path, names: tuple,
         yield bench_indent_guides(executable, environment, folder, cpp)
     if LIST_BENCH in names:
         yield bench_list(executable, environment, folder, cpp)
+    if BRACKET_COLORS_BENCH in names:
+        yield bench_bracket_colors(executable, environment, folder, matchparen)
     for bench, path in (large_files or {}).items():
         yield bench_large_file_async(executable, environment, folder, path, bench)
 
@@ -1932,7 +1963,8 @@ def measure(build: Path, repetitions: int, bench: str | None = None, grid: bool 
     guides = INDENT_GUIDES_BENCH in names or LIST_BENCH in names
     cpp = cpp_document(folder) if CPP_BENCH in names or minimap or lsp or guides else None
     server = language_server_of(build) if lsp else None
-    matchparen = matchparen_document(folder) if MATCHPAREN_BENCH in names else None
+    matchparen = (matchparen_document(folder)
+                  if MATCHPAREN_BENCH in names or BRACKET_COLORS_BENCH in names else None)
     # 512 MiB と 1 GiB の文書は大きいので、置き場を --large-folder で選べる（既定は out/speed）。
     large_files = {name: large_file_document(large_folder or folder, name)
                    for name in names if name in LARGE_FILE_BENCHES}
@@ -2255,6 +2287,10 @@ def main() -> int:
                      " (#1975)")
     if arguments.bench == LIST_BENCH and (arguments.adopt or arguments.check or arguments.values):
         parser.error(f"{LIST_BENCH} is recorded with --record only; it has no reference (#1977)")
+    if arguments.bench == BRACKET_COLORS_BENCH and (arguments.adopt or arguments.check
+                                                    or arguments.values):
+        parser.error(f"{BRACKET_COLORS_BENCH} is recorded with --record only; it has no reference"
+                     " (#2093)")
     if arguments.bench == MATCHPAREN_BENCH and (arguments.adopt or arguments.check
                                                 or arguments.values):
         parser.error(f"{MATCHPAREN_BENCH} is recorded with --record only; it has no reference"
