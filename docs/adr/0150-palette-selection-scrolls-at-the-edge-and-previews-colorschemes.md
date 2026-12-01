@@ -47,3 +47,18 @@
 ## 追補（2026-10-29・#1048・D71）: Ctrl を押したホイールは字の大きさ
 
 Ctrl を押したままのホイールは、`wheel_turned` の累積（#499 / #737 の形・1 刻み = `WHEEL_DELTA`）を操作 `font_larger` / `font_smaller` に写し、`EditorWindow::run_operation` の 1 本で実行する（1 刻みで 1 段・通常 / Vim の全モード・面（Ctrl+P）とプレビューと帯の上でも同じ）。Ctrl の無いホイールの意味（本文・面・帯・プレビューの送り）は変えない。Vim の鍵の表は通らない（ホイールは鍵ではない）。累積の変数は Ctrl の有無で 1 つのまま（Ctrl を離した瞬間に残りは捨てる）。契約 `--wheel` に Ctrl つきの 2 checks（上で 1 段大きく・下で 1 段小さく・刻みの途中では変わらない）。見た目の判断は要らない（段は Ctrl+＋ / − と同じ）。
+
+## 追補（2026-12-01・#1731・D93・D121）: 字の大きさと字体も同じ 1 か所で見せる
+
+決定 4 の「最初の段は `colorscheme` と `fontsize` だけ」「`guifont=` は次の段」と #707 の注の保留を、施主決定 D93（大きさと字体の両方にプレビューを入れる）で閉じる。真似るのは決定 4 の形そのもの（焦点の候補から導く・状態を足さない・Enter のときだけ `SettingsPort` に書く）で、違うのは「字の幾何を読む application の読み手」も見えている設定を読むことだけ。
+
+1. **重ねる欄を 3 つにする。** `shown_settings()` は焦点の候補を `evaluated_ex` で評価した設定から、配色 `theme` に加えて字の大きさ `font_size` と字体 `font_family` を保存した設定に重ねる。重ねた値を作る所は `previewed_settings()`（見せる候補が無ければ値なし・写しを作らない）の 1 本で、`shown_settings()` はそれか保存した設定。プレビュー用の状態は今までどおり足さない（却下の表の 1 行目）。設定の版と鍵は触らない（保存しない）。
+2. **字の幾何を読む application の読み手も見えている設定を読む（#707 の注の保留を解く）。** 文字組みの問い（`visible_lines` の `screen_rows_of`・`VisualTextView` の `request` と格子の `cell`）とミニマップの配置と ui へ出す口 `font_size()` は `previewed_settings()` を読む。`visible_lines` は frame の 1 回だけ導いて位置解決と行の数えの両方へ渡し、`visual_view()` は構築のときに 1 回だけ導いて `VisualTextView` が持つ（入力行が閉じている間は評価もせず値なし）。行高は今日どおり ui が delivery の字の大きさから `body_view` を作って `VisibleLines` で送る（決定 5 の `follow_look` が字体の鍵の変化を見て送り直す）。保存と Ex の評価の比較元（`evaluated_ex`・`persist_settings`・`affects_line_height`）は `state_.settings()` のまま。こうして frame の行・application の位置解決・renderer の書式・`BodyTextLayouts` の書式（ADR 0114）が同じ字で組む。
+3. **効かせる時は配色と同じ「焦点が動いた時」。止まるまで待たない。** `key-to-frame-palette-5000` の道（`files` の出どころで 1 文字打つ）は焦点の候補が `open` の種類で `focused_of` が値なしを返し、評価もせず字も変わらない。`BodyTextLayouts` を捨てて組み直すのは `:` の出どころで字の候補の間を動いた 1 打鍵だけで、その 1 回の費用は Ctrl＋ホイールの 1 段（追補 #1048・1 刻みで 1 段の組み直し）と同じ大きさ。描くのは今日どおり `WM_PAINT` で、続けて来た鍵の間の描画は 1 frame に畳まれる。時計も合図も足さない（ARC-007）。速さのゲート（QLT-014）は設計席が回す。
+4. **字の大きさの候補は段の格子。** `set fontsize=` を打つと、Ex の補完（`command_completions`）と面の候補に 8〜40 pt の 0.5 pt 刻み（D121・`core::font_size_steps` の 65 段・段の数え方は `adjusted_font_size` と同じ）を `set fontsize=<値>` の形で小さい順に並べ、打った値で前方一致に絞る（`set fontsize=1` は 10〜19.5）。面では打った値が先頭（字体の候補と同じ `font_choices` の形）。全件の一覧には出さない（字体の候補と同じ・D58）。字体の候補の出し方は変えない。
+5. **描画を失った時・DPI が変わった時に特別な戻しを置かない。** 見えている設定は焦点の候補から毎回導くので、作り直した renderer は frame の設定（見えている値）で書式を作り（`set_font`）、`body_view` も同じ delivery を読む。配色のプレビューと同じ形で、保存した値へ戻してから作り直す道は要らない。
+6. **契約**: core（`set fontsize=` の補完が段の格子で前方一致・面の候補は打った値が先頭）・application（候補で delivery の字の大きさと字体と文字組みの問いの字が変わる・Esc と面の外のクリック（どちらも `CancelCommand`）で保存した値に戻る・面の Ctrl+P は前の候補へ動いて見せ直す・Enter で 1 回だけ書く・候補の移動と取消では `SettingsPort` を呼ばない・`:` の行の巡回でも同じ）。
+
+### 限界（この追補の時点）
+
+- `:set guifont=` の一覧の候補（`set guifont=<名前>`）は `:h<pt>` を持たないので Ex の評価が断り（今日も Enter で `Use set guifont=<name>:h<pt>`）、見せない。見せるのは評価が受ける形（`set guifont=<名前>:h<pt>` と打った値）だけ。一覧の候補も見せるかは、評価で `:h` を省いたら今の大きさにする・候補に今の大きさの `:h` を付ける・プレビューだけ補う、のどれにするかを設計席が決める（#1731 の報告）。

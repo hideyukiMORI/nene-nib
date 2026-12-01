@@ -393,9 +393,10 @@ class EditorController final
     // 配置と境界の比を畳んだ値（pane_layouts の引数・ADR 0148 の 2026-11-22 の追補）。状態の 2 欄を
     // 読むだけ。
     [[nodiscard]] core::PaneSplit pane_split() const noexcept;
-    // 保存した字の大きさ（入力行の評価も字の大きさは重ねない・shown_settings と同じ値）。窓がマウス
-    // の動くたびに本文の枠の配置を引く口で、delivery も frame も作らない。
-    [[nodiscard]] core::FontSize font_size() const noexcept;
+    // 見えている字の大きさ（shown_settings と同じ値・焦点の候補が見せていればその値・ADR 0150 の
+    // 2026-12-01 の追補の決定 2）。窓がマウスの動くたびに本文の枠の配置を引く口で、delivery も
+    // frame も作らない（入力行が閉じていれば保存した値を読むだけ）。
+    [[nodiscard]] core::FontSize font_size() const;
     // 枠の「広げる / 狭める」の 1 回分の升の数（設定の `pane_resize_step`・#1972）。窓が F1 の操作
     // widen_pane / narrow_pane の PaneSizing を作る口で、状態の 1 欄を読むだけ。
     [[nodiscard]] std::int32_t pane_resize_step() const noexcept;
@@ -1526,10 +1527,15 @@ class EditorController final
     // アクティブな文書の表示値。frame と一覧の候補が同じ 1 本を使う。
     [[nodiscard]] DocumentView active_document_view() const;
     [[nodiscard]] std::optional<core::InputLineView> command_line_view() const;
-    // 見えている設定（ADR 0150 の決定 4）。焦点の候補の命令を evaluate_ex で評価した配色を保存した
-    // 設定に重ねた値で、保存はしない。焦点が無い・評価できなければ保存した設定。delivery と frame
-    // はこれを読み、保存と Ex の評価の比較元は state_.settings() のまま。
+    // 見えている設定（ADR 0150 の決定 4）。焦点の候補の命令を evaluate_ex で評価した配色と字の
+    // 大きさと字体を保存した設定に重ねた値で、保存はしない（2026-12-01 の追補の決定 1）。焦点が
+    // 無い・評価できなければ保存した設定。delivery と frame はこれを読み、保存と Ex
+    // の評価の比較元は state_.settings() のまま。
     [[nodiscard]] core::EditorSettings shown_settings() const;
+    // 焦点の候補が見せる設定（shown_settings の重ねた値）。見せる候補が無ければ値なし（写しを
+    // 作らない）。文字組みの問い（visible_lines・visual_view）と字の大きさの口がこれを読む
+    // （追補の決定 2）。
+    [[nodiscard]] std::optional<core::EditorSettings> previewed_settings() const;
     // frame の知らせ（ADR 0062 の決定 17）。状態の知らせが先で、無ければ面が開いていて今の券が
     // 打ち切られたときの 1 行。判断はここだけ（ARC-001）。
     [[nodiscard]] std::optional<core::DisplayText> command_message() const;
@@ -1984,8 +1990,11 @@ class EditorController final
     [[nodiscard]] std::expected<std::vector<LineView>, TextLayoutFailure>
     visible_lines(const PaneSource &source, std::optional<SyntaxStateCache> &cache,
                   std::size_t &lexed) const;
+    // settings は文字組みの問いに渡す設定（見せている設定か保存した設定・visible_lines が 1 回
+    // 導く）。
     [[nodiscard]] std::expected<std::size_t, TextLayoutFailure>
-    screen_rows_of(const LineView &shown, const core::TextViewGeometry &geometry) const;
+    screen_rows_of(const LineView &shown, const core::TextViewGeometry &geometry,
+                   const core::EditorSettings &settings) const;
     // 格子の見えている画面行（ADR 0140 の決定 5）を frame の grid と grid_scanned に書く。
     // 位置解決と同じ GridCells（本文の索引を借りる）を 1 frame に 1 つ作って切り出す。
     // 失敗は升を読めないとき。構文の色は visible_lines と同じ遡りと覚えで付ける（#839）。

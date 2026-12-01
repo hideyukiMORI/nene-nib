@@ -187,6 +187,16 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
         return made_;
     }
 
+    // 最後に問われた文字組みの字の大きさ（pt）と字体（ADR 0150 の 2026-12-01 の追補の決定 2）。
+    [[nodiscard]] float asked_points() const noexcept
+    {
+        return std::get<0>(style_);
+    }
+    [[nodiscard]] const std::string &asked_family() const noexcept
+    {
+        return std::get<1>(style_);
+    }
+
   private:
     using LayoutStyle = std::tuple<float, std::string, nenenib::core::LineWrapping,
                                    nenenib::core::TextViewGeometry>;

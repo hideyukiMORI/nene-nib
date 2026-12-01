@@ -1109,8 +1109,12 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
     auto lex = first <= last && state.syntax_enabled()
                    ? syntax_begin(state.text(), key, cache, lexed)
                    : std::nullopt;
-    // text の表示の frame なので、構築は 1 升を port から読まない（格子でない）。
-    const VisualTextView visual(state, ports_.text_layouts, source.geometry);
+    // text の表示の frame なので、構築は 1 升を port から読まない（格子でない）。見せている字の
+    // 大きさと字体は frame の 1 回だけ導いて、位置解決と行の数えの両方へ渡す（ADR 0150 の
+    // 2026-12-01 の追補の決定 2）。
+    const auto previewed = previewed_settings();
+    const auto &settings = previewed.has_value() ? previewed.value() : state_.settings();
+    const VisualTextView visual(state, ports_.text_layouts, source.geometry, previewed);
     auto row = -static_cast<std::int64_t>(scroll.first_row);
     for (std::size_t number = first;
          number <= last && row < static_cast<std::int64_t>(scroll.visible_lines); ++number)
@@ -1120,7 +1124,7 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
                                block_row(source.block, line, source.range), caret);
         lex = colored_line(key.language, lex, shown, lexed);
         diagnosed_line(state, shown);
-        const auto count = screen_rows_of(shown, source.geometry);
+        const auto count = screen_rows_of(shown, source.geometry, settings);
         if (!count)
         {
             return std::unexpected(count.error());
@@ -1136,20 +1140,15 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
 
 // 巨大な行は折り返さないので 1 画面行（ADR 0139 の決定 2）。
 std::expected<std::size_t, TextLayoutFailure>
-EditorController::screen_rows_of(const LineView &shown,
-                                 const core::TextViewGeometry &geometry) const
+EditorController::screen_rows_of(const LineView &shown, const core::TextViewGeometry &geometry,
+                                 const core::EditorSettings &settings) const
 {
     if (geometry.width <= 0 || shown.window.active)
     {
         return 1;
     }
-    return ports_.text_layouts.rows(TextLayoutRequest{presented_text(shown),
-                                                      state_.settings(),
-                                                      geometry,
-                                                      core::DisplayForm::text,
-                                                      {},
-                                                      {},
-                                                      shown.number});
+    return ports_.text_layouts.rows(TextLayoutRequest{
+        presented_text(shown), settings, geometry, core::DisplayForm::text, {}, {}, shown.number});
 }
 
 GridLineMarks EditorController::grid_marks(const PaneSource &source, core::LineNumber line,
@@ -1204,7 +1203,7 @@ EditorController::grid_visible_rows(const PaneSource &source,
                                     std::vector<GridRowView> &grid, GridTally &tally) const
 {
     const EditorState &state = source.state;
-    const VisualTextView view(state, ports_.text_layouts, source.geometry);
+    const VisualTextView view(state, ports_.text_layouts, source.geometry, previewed_settings());
     auto cells = view.grid_cells();
     if (!cells)
     {
@@ -1276,27 +1275,39 @@ core::GuideContext EditorController::guide_context() const noexcept
 
 core::EditorSettings EditorController::shown_settings() const
 {
+    auto previewed = previewed_settings();
+    return previewed.has_value() ? std::move(previewed).value() : state_.settings();
+}
+
+std::optional<core::EditorSettings> EditorController::previewed_settings() const
+{
     const auto &input = state_.command_input();
-    const auto focused =
-        input.has_value() ? focused_command_of(input.value()) : std::optional<std::string>{};
+    if (!input.has_value())
+    {
+        return std::nullopt;
+    }
+    const auto focused = focused_command_of(input.value());
     if (!focused.has_value())
     {
-        return state_.settings();
+        return std::nullopt;
     }
     // 評価は Ex の行と同じ 1 本（窓の状態を渡す evaluated_ex・#1569 の L3）。
     const auto evaluated = evaluated_ex(focused.value());
     if (!evaluated)
     {
-        return state_.settings();
+        return std::nullopt;
     }
     const auto &changed = evaluated.value().settings;
     if (!changed.has_value())
     {
-        return state_.settings();
+        return std::nullopt;
     }
-    // 最初の段は配色だけを重ねる（ADR 0150 の決定 4）。字体と字の大きさは保存した値のまま。
+    // 重ねるのは配色と字の大きさと字体の 3 欄（ADR 0150 の決定 4 と 2026-12-01 の追補の決定 1）。
+    // ほかの欄は保存した値のまま。
     auto shown = state_.settings();
     shown.theme = changed.value().theme;
+    shown.font_size = changed.value().font_size;
+    shown.font_family = changed.value().font_family;
     return shown;
 }
 

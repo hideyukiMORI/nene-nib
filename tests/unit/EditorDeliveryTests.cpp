@@ -26,6 +26,7 @@
 #include "SubmitCommand.hpp"
 #include "TabStep.hpp"
 #include "TestSupport.hpp"
+#include "TextViewGeometry.hpp"
 #include "ThemeChoice.hpp"
 #include "VimCharacter.hpp"
 #include "VimKeyPress.hpp"
@@ -244,6 +245,76 @@ void verify_delivery_preview()
     expect(shown_theme(chosen) == "solarized-dark" && editing.settings().writes() == 1,
            "submitting writes the previewed scheme once");
 }
+
+[[nodiscard]] float shown_points(const app::EditorDelivery &delivered)
+{
+    return delivered.settings.font_size.points();
+}
+
+[[nodiscard]] std::string shown_family(const app::EditorDelivery &delivered)
+{
+    return std::string(delivered.settings.font_family.text());
+}
+
+// 焦点の候補の字の大きさと字体も保存せずに見せる（ADR 0150 の 2026-12-01 の追補・D93）。delivery
+// と文字組みの問いと字の大きさの口が同じ値を読み、Esc・面の外のクリック（どちらも CancelCommand）で
+// 保存した値に戻る。Enter のときだけ 1 回書く。
+void verify_delivery_font_preview()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    static_cast<void>(checked_apply(controller, app::InsertText{"preview"}));
+    static_cast<void>(
+        checked_apply(controller, app::VisibleLines{4, core::TextViewGeometry{400, 20, 96}}));
+    const float saved = controller.delivery().settings.font_size.points();
+    const auto saved_family = shown_family(controller.delivery());
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    const auto typed = checked_apply(controller, app::CommandText{":set fontsize=2"});
+    expect(shown_points(typed) == saved, "the typed prefix alone is not a size to preview");
+    const auto focused =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    static_cast<void>(controller.frame());
+    expect(shown_points(focused) == 20.0F && controller.font_size().points() == 20.0F &&
+               editing.text_layouts().asked_points() == 20.0F,
+           "the focused size reaches the delivery, the size query and the text layouts");
+    const auto moved =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_points(moved) == 20.5F, "moving the focus previews the next size");
+    const auto previous = checked_apply(controller, app::OpenCommandPalette{});
+    expect(shown_points(previous) == 20.0F && previous.input_line.has_value(),
+           "Ctrl+P in the open palette moves back and previews that size");
+    const auto cancelled = checked_apply(controller, app::CancelCommand{});
+    static_cast<void>(controller.frame());
+    expect(shown_points(cancelled) == saved && controller.font_size().points() == saved &&
+               editing.text_layouts().asked_points() == saved && editing.settings().writes() == 0,
+           "cancelling returns to the saved size without writing");
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    const auto font = checked_apply(controller, app::CommandText{":set guifont=MS Gothic:h17"});
+    static_cast<void>(controller.frame());
+    expect(shown_family(font) == "MS Gothic" && shown_points(font) == 17.0F &&
+               editing.text_layouts().asked_family() == "MS Gothic" &&
+               editing.settings().writes() == 0,
+           "a focused guifont previews the family and the size");
+    const auto closed = checked_apply(controller, app::CancelCommand{});
+    expect(shown_family(closed) == saved_family && shown_points(closed) == saved,
+           "closing the palette returns to the saved font");
+    static_cast<void>(checked_apply(controller, app::SelectEditMode{core::EditMode::vim}));
+    static_cast<void>(checked_apply(controller, app::VimKeyPress{core::VimCharacter{U':'}}));
+    const auto line = checked_apply(controller, app::CommandText{"set fontsize=3"});
+    expect(shown_points(line) == saved, "the typed colon line is not a candidate to preview");
+    // 共通の接頭辞が入力と同じなので、最初の Tab で巡回に入る（ADR 0150 の決定 3）。
+    const auto cycled =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_points(cycled) == 30.0F && editing.settings().writes() == 0,
+           "the cycled colon candidate previews its size without writing");
+    const auto next = checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_points(next) == 30.5F, "cycling again previews the next size");
+    const auto chosen = checked_apply(controller, app::SubmitCommand{});
+    const auto &written = editing.settings().written();
+    expect(shown_points(chosen) == 30.5F && written.has_value() &&
+               written.value().font_size.points() == 30.5F && editing.settings().writes() == 1,
+           "submitting writes the previewed size once");
+}
 } // namespace
 
 void verify_delivery_contracts()
@@ -252,5 +323,6 @@ void verify_delivery_contracts()
     verify_delivery_requests();
     verify_delivery_settings_and_worker();
     verify_delivery_preview();
+    verify_delivery_font_preview();
 }
 } // namespace nenenib::tests

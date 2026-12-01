@@ -86,8 +86,9 @@ constexpr std::size_t shown_margin = 4;
 } // namespace
 
 VisualTextView::VisualTextView(const EditorState &state, TextLayoutPort &layouts,
-                               core::TextViewGeometry geometry)
-    : state_(state), layouts_(layouts), geometry_(geometry),
+                               core::TextViewGeometry geometry,
+                               std::optional<core::EditorSettings> previewed)
+    : state_(state), layouts_(layouts), geometry_(geometry), previewed_(std::move(previewed)),
       caret_(state.vim_text().position_of(state.selection().caret)),
       advance_(window_advance(geometry))
 {
@@ -98,7 +99,7 @@ VisualTextView::VisualTextView(const EditorState &state, TextLayoutPort &layouts
     }
     // 1 升の幅は ui の事実なので port から読む（ADR 0140・試作の D）。升の数は窓の幅に入る数。
     const auto cell =
-        layouts_.cell(TextLayoutRequest{{}, state_.settings(), geometry_, core::DisplayForm::grid});
+        layouts_.cell(TextLayoutRequest{{}, layout_settings(), geometry_, core::DisplayForm::grid});
     if (!cell)
     {
         grid_failure_ = cell.error();
@@ -291,8 +292,13 @@ VisualTextView::SharedLine VisualTextView::shown(core::LineNumber number)
 TextLayoutRequest VisualTextView::request(const LineView &line) const
 {
     return TextLayoutRequest{
-        presented_text(line), state_.settings(), geometry_, core::DisplayForm::text, {},
+        presented_text(line), layout_settings(), geometry_, core::DisplayForm::text, {},
         line.window,          line.number};
+}
+
+const core::EditorSettings &VisualTextView::layout_settings() const noexcept
+{
+    return previewed_.has_value() ? previewed_.value() : state_.settings();
 }
 
 // 巨大な行は折り返さないので 1 画面行（ADR 0139 の決定 2）。行の全体を読まない。

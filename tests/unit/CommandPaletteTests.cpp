@@ -33,6 +33,7 @@
 #include "FilePath.hpp"
 #include "FontFamilies.hpp"
 #include "FontFamilyFailure.hpp"
+#include "FontSize.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "InputLineView.hpp"
@@ -2078,6 +2079,50 @@ void verify_font_family_choices()
            "without families the palette offers the typed value alone");
 }
 
+// ADR 0150 の 2026-12-01 の追補の決定 4: `set fontsize=` の候補は 8〜40 の 0.5 pt 刻みで、打った
+// 値で前方一致。全件の一覧には出さず、面では打った値が先頭。
+void verify_font_size_choices()
+{
+    const auto steps = core::font_size_steps();
+    expect(steps.size() == 65 && steps.front().points() == 8.0F && steps.at(1).points() == 8.5F &&
+               steps.back().points() == 40.0F,
+           "the font size steps run from 8 to 40 by half points");
+    const auto every = core::command_completions("set fontsize=");
+    expect(every.size() == 66 && every.front() == "set fontsize=" &&
+               every.at(1) == "set fontsize=8" && every.at(2) == "set fontsize=8.5" &&
+               every.back() == "set fontsize=40",
+           "the fontsize completion lists the steps after the command");
+    expect(core::command_completions("set fontsize=3") ==
+               std::vector<std::string>{
+                   "set fontsize=30", "set fontsize=30.5", "set fontsize=31", "set fontsize=31.5",
+                   "set fontsize=32", "set fontsize=32.5", "set fontsize=33", "set fontsize=33.5",
+                   "set fontsize=34", "set fontsize=34.5", "set fontsize=35", "set fontsize=35.5",
+                   "set fontsize=36", "set fontsize=36.5", "set fontsize=37", "set fontsize=37.5",
+                   "set fontsize=38", "set fontsize=38.5", "set fontsize=39", "set fontsize=39.5"},
+           "the fontsize completion narrows by the typed value");
+    expect(core::command_completions("set fontsize=13.") ==
+                   std::vector<std::string>{"set fontsize=13.5"} &&
+               core::command_completions("set fontsize=7").empty(),
+           "a value outside the steps completes nothing");
+    const auto short_prefix = core::command_completions("set f");
+    expect(std::ranges::count(short_prefix, std::string("set fontsize=")) == 1 &&
+               std::ranges::none_of(short_prefix, [](const std::string &command)
+                                    { return command.starts_with("set fontsize=8"); }),
+           "the steps appear only once the command is typed");
+    const auto typed = core::CommandLine::empty().inserted(":set fontsize=1");
+    const auto choices = core::palette_choices(typed.value());
+    expect(choices.size() == 21 && choices.front().command == "set fontsize=1" &&
+               choices.at(1).command == "set fontsize=10" &&
+               choices.at(1).kind == core::CommandChoiceKind::execute &&
+               choices.back().command == "set fontsize=19.5",
+           "the palette keeps the typed value first and adds the steps");
+    const auto exact =
+        core::palette_choices(core::CommandLine::empty().inserted(":set fontsize=12").value());
+    expect(exact.size() == 2 && exact.front().command == "set fontsize=12" &&
+               exact.at(1).command == "set fontsize=12.5",
+           "the typed step is not listed twice");
+}
+
 [[nodiscard]] std::vector<std::string> shown_completions(const app::EditorFrame &frame)
 {
     return frame.command_line.value_or(core::InputLineView{}).completions;
@@ -2187,6 +2232,7 @@ void verify_command_palette()
     verify_operation_list_opens();
     verify_operation_request();
     verify_font_family_choices();
+    verify_font_size_choices();
     verify_font_family_reading();
     verify_font_family_locales();
 }

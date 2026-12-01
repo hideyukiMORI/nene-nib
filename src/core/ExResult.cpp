@@ -28,6 +28,7 @@
 #include "FeatureCosts.hpp"
 #include "FeatureStorage.hpp"
 #include "FinderPreview.hpp"
+#include "FontSize.hpp"
 #include "IndentGuide.hpp"
 #include "IndentGuideStyle.hpp"
 #include "InputText.hpp"
@@ -2622,7 +2623,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
 constexpr std::array<std::string_view, 71> fixed_candidates{"colorscheme",
-                                                            "set fontsize=",
+                                                            fontsize_command,
                                                             guifont_command,
                                                             "set incsearch",
                                                             "set noincsearch",
@@ -2780,6 +2781,24 @@ void append_font_candidates(std::vector<std::string> &candidates, const FontFami
     }
 }
 
+// 字の大きさの候補も字の大きさの命令を打ち始めたときだけ（全件の一覧には出さない・字体の候補と
+// 同じ形・ADR 0150 の 2026-12-01 の追補の決定 4）。値は段の格子を小さい順に、打った値で前方一致。
+void append_font_size_candidates(std::vector<std::string> &candidates, std::string_view prefix)
+{
+    if (!prefix.starts_with(fontsize_command))
+    {
+        return;
+    }
+    for (const auto size : font_size_steps())
+    {
+        const auto value = font_size_text(size);
+        if (prefix_matches(prefix, fontsize_command, value))
+        {
+            candidates.push_back(std::string(fontsize_command) + value);
+        }
+    }
+}
+
 // 言語の名前の候補は言語の命令の `=` まで打ったときだけ（全件の一覧には出さない・ADR 0154 の
 // 決定 4・字体の候補と同じ形）。名前は language_name の表の順。
 void append_language_names(std::vector<std::string> &candidates, std::string_view prefix,
@@ -2910,6 +2929,7 @@ std::vector<std::string> command_completions(std::string_view prefix, const Them
 {
     auto candidates = matching_candidates(themes, prefix);
     append_font_candidates(candidates, fonts, prefix);
+    append_font_size_candidates(candidates, prefix);
     append_language_candidates(candidates, prefix);
     return candidates;
 }

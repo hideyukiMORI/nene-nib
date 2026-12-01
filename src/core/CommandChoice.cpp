@@ -109,6 +109,7 @@ namespace
 }
 
 // 打った値を先頭に、Ex の補完と同じ字体の候補を後ろに（D58）。字体の一覧が無ければ打った値だけ。
+// 字の大きさも同じ形で、後ろは段の格子（ADR 0150 の 2026-12-01 の追補の決定 4）。
 [[nodiscard]] std::vector<CommandChoice> font_choices(std::string_view query,
                                                       const CommandLine &input)
 {
@@ -404,11 +405,7 @@ std::vector<CommandChoice> palette_choices(const CommandLine &input)
         query.remove_prefix(1);
     }
     // 値を直接打った場合も候補の実行文字列になり、同じEx評価が妥当性を決める。
-    if (query.starts_with("set fontsize="))
-    {
-        return {choice_of(std::string(query))};
-    }
-    if (query.starts_with(guifont_command))
+    if (query.starts_with(fontsize_command) || query.starts_with(guifont_command))
     {
         return font_choices(query, input);
     }

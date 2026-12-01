@@ -15,6 +15,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -310,7 +311,7 @@ void check_positions_held(app::VisualTextView &view, const core::TextBuffer &tex
     }
     const core::LineNumber number{2};
     const auto start = state.text().line_start(number);
-    app::VisualTextView view{state, layouts, core::TextViewGeometry{width, 29, 96}};
+    app::VisualTextView view{state, layouts, core::TextViewGeometry{width, 29, 96}, std::nullopt};
     const auto spans = numbered_rows(view, state.text(), number);
     const auto line = flat.text;
     const bool hung = std::ranges::any_of(spans, [line, start](const auto &span)
@@ -461,7 +462,7 @@ void check_row_spans(BodyTextLayouts &layouts)
     }
     check_rows_direct(layouts, app::TextLayoutRequest{line, state.settings(),
                                                       core::TextViewGeometry{width, 29, 96}});
-    app::VisualTextView view{state, layouts, core::TextViewGeometry{width, 29, 96}};
+    app::VisualTextView view{state, layouts, core::TextViewGeometry{width, 29, 96}, std::nullopt};
     const auto spans = numbered_rows(view, state.text(), number);
     expect(spans.size() >= 2, "#664 the hanging line wraps into several screen rows");
     check_positions_held(view, state.text(), number, spans);
@@ -473,7 +474,7 @@ void check_row_spans(BodyTextLayouts &layouts)
     layouts.begin_frame();
     static_cast<void>(view.rows(number));
     layouts.end_frame();
-    app::VisualTextView narrower{state, layouts, core::TextViewGeometry{700, 29, 96}};
+    app::VisualTextView narrower{state, layouts, core::TextViewGeometry{700, 29, 96}, std::nullopt};
     const auto narrowed = numbered_rows(narrower, state.text(), number);
     expect(narrowed.size() > spans.size(),
            "#664 a narrower width right after a drawn frame wraps into more rows");
