@@ -260,6 +260,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 The following are not available in the current version.
 
 - Uppercase marks (`'A` to `'Z`)
+- `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`, and `:g` `:v` with commands other than `d` and `s`
 - Read-only registers (`".` `":` `"/` `"%`)
 - `R` in NORMAL and `S` in VISUAL
