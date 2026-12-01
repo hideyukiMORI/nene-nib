@@ -59,7 +59,6 @@
 #include "ExPaletteRequest.hpp"
 #include "ExPreviewRequest.hpp"
 #include "ExPrintRequest.hpp"
-#include "ExRelativeLineRequest.hpp"
 #include "ExResult.hpp"
 #include "ExRootRequest.hpp"
 #include "ExSyntaxRequest.hpp"
@@ -1504,11 +1503,9 @@ class EditorController final
     void run_map_request(const core::ExMapRequest &request);
     // Ex のタブの命令の写し先（ADR 0057 の決定 5・6）。命令が増えたら switch が落ちる（CPP-002）。
     void run_tab_request(const core::ExTabRequest &request);
-    // Ex の `:N` `:$` の写し先（ADR 0022 の追補・Issue #847）。engine の `{N}G` と同じ着地。
+    // 通常モードの「行: 」の写し先（ADR 0174 の決定 3）。`:N` と同じ engine の着地（ADR 0022 の
+    // 追補・Issue #847 / #2048）。
     void jump_to_line(const core::ExLineRequest &request);
-    void jump_below_caret(const core::ExRelativeLineRequest &request);
-    [[nodiscard]] std::optional<core::ExLineRequest>
-    line_below_caret(const core::ExRelativeLineRequest &request) const;
     void run_window_command(core::ExWindowCommand command);
     // Ex のファイル命令も Ctrl+P と同じ面へ渡す（ADR 0064）。
     // 断りの知らせを立てて OS の警告音を 1 回鳴らす。鳴らすかを決める唯一の口で、呼ぶのは入力行の

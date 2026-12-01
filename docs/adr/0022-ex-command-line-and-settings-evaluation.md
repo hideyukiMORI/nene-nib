@@ -40,7 +40,7 @@ Vim 9.1 の実測（`-u NONE`・`:normal!` と `feedkeys(…, 'tx')`・窓のあ
 2. NORMAL の回数つき `N:` は行の先に `.,.+(N-1)`（`1:` は `.`）を置く（Vim の `nv_colon`）。
 3. 効果は `VimOpenCommandLine` の 1 つで、`range`（置く文字・空なら何も置かない）と `caret`（VISUAL を抜けて置くキャレット・NORMAL では値なし）を持つ。controller の `perform` がキャレットを置いてから同じ `CommandLine` を開き、`inserted` で範囲を入れる。IME の構え（D57）と入力行の写しは `:` と同じ道のまま。
 4. 範囲の解析は `evaluate_ex` の入口の 1 か所（`ranged_command`）。範囲は Vim の番地の部分集合（`.` `$` `%` 10 進・`'` と ASCII の 1 文字・`+N` `-N` と数字の足し・`,` `;` の区切り）で、数字だけ・`$` だけの行は今までどおり `line_command`（`:N`）。範囲の後ろが空の行は次のとおり。
-   - `'<,'>` だけ: 何もしない（成功・知らせなし）。Vim は VISUAL の `:` で開いた行の `'<,'>` の確定でキャレットを選択の先の端に残す（桁も保つ・実測。NORMAL で打った `:'<,'>` は `'>` の行へ飛ぶが、その形は残す違い）。
+   - `'<,'>` だけ: 何もしない（成功・知らせなし）。Vim は VISUAL の `:` で開いた行の `'<,'>` の確定でキャレットを選択の先の端に残す（桁も保つ・実測。NORMAL で打った `:'<,'>` も窓の Vim は動かない・#2048 の追補 5 で訂正）。
    - `.` と `.,.+N`: キャレットの行から N 行下へ `{N}G` と同じ着地（`ExRelativeLineRequest`・controller が `:N` の `jump_to_line` へ渡す・本文の外は最後の行）。
    - ほかの範囲だけの行（`'<,'>3` `1,5` `%` `'a` など）: `unsupported_argument`（「Not supported: <入力>」）。Vim は `line2` へ飛ぶ（残す違い）。
 5. 範囲の後ろに命令がある行は、後ろを今の評価に通して、失敗ならその失敗（未知の命令は `Unknown command`）。成功した命令が Vim で範囲を取らない種類（設定・強調・incsearch・表示形式・言語・構文・クリップボード・ルート・LSP・`map`・保存の形＝ `:set` `:colorscheme` `:noh` `:nmap` 系・`:syntax`）なら新しい `ExFailure::no_range_allowed`（「E481: No range allowed」・Vim と同じ番号）、ほか（`:w` `:q` `:e` `:tabnext` `:only` `:hardcopy` `:tabs` など）は範囲つきの形を Nib がまだ持たないので `unsupported_argument`（Vim は E140 / E16 / E481 / 範囲の実行・残す違い）。`:s` `:d` など範囲を取る Vim の命令は Nib に無いので `Unknown command`（#1007 が範囲の命令を足すまで）。どの失敗も本文・選択・レジスタを変えない。
@@ -52,7 +52,7 @@ Vim 9.1 の実測（`-u NONE`・`:normal!` と `feedkeys(…, 'tx')`・窓のあ
    |---|---|---|
    | 範囲つきで実行する命令（`:'<,'>s` `:'<,'>d` `:3d`） | 範囲に実行 | `Unknown command`（#1007） |
    | 範囲だけの行の跳び（`:'<,'>3` `:1,5` `:%` `:'a`） | `line2` へ飛ぶ | `Not supported: <入力>`（#1540） |
-   | NORMAL で打った `:'<,'>` | `'>` の行へ飛ぶ | 動かない（VISUAL の `:` の確定と同じ扱い） |
+   | NORMAL で打った `:'<,'>` | 動かない（#2048 の追補 5 で訂正・窓の Vim の実測） | 動かない（VISUAL の `:` の確定と同じ扱い） |
    | `:'<,'>w` `:'<,'>q` `:'<,'>e` `:'<,'>tabnext` | E140 / E16 / E481 / E16 | `Not supported`（番号が違う） |
 
 9. fixture は接頭辞 `visual-colon-`（20 件）。fixture にしない形が 3 つある。マクロの中の VISUAL の `:`（fixture の再生がマクロを `q` で録って置くので、録画が `:` の行を録らない間・#1528）、`` `< `` `` `> `` `'<` `'>` の移動（ADR 0152 の限界のまま・置く値は前の選択 `gv` で確かめる）、再生の中の入力行の `<Esc>`（Vim の `:normal!` は行を実行するが、fixture の道は打った鍵の取消・ADR 0048 の決定 8）。Ex が失敗する鍵列は `-es` の Vim が終了コード 1 で終わり oracle が測れないので、窓のある形（`viewport`）で測る。窓のある形にしたのは、`-es` の Ex モードでは範囲だけの行が `'<,'>+`（`'>` の次の行）になる別の規則（`ex_docmd.c` の `use_plus_cmd`）だから。
@@ -87,7 +87,7 @@ Vim 9.1 の実測（窓のある形 `viewport`・`set scrolloff=0`）と source�
    | 形 | Vim 9.1 | Nib |
    |---|---|---|
    | 範囲だけの跳び（`d:'a` `d:.+2` `d:1,5` `d:%` `d:'<,'>3`） | `line2` までの移動 | `Not supported`・オペレータを捨てる（#1540） |
-   | NORMAL で打った `d:'<,'>` | `'>` の行までの移動 | 跳ばない・空の範囲（#1526 の決定 8 の表のまま） |
+   | NORMAL で打った `d:'<,'>` | 跳ばない・消さない（#2048 の追補 5 で訂正・窓の Vim の実測） | 跳ばない・空の範囲（#1526 の決定 8 の表のまま） |
    | 録画中の `d:5<CR>` の後の `@a`（#1552 を積むまで） | `d:5<CR>` を流す | 録画は `d` だけ（`:` の行を録らない）で、`@a` の後に `d` が待つ（#1528・#1552 を積めば消える・決定 6） |
    | タブや文書を替える命令（`c:tabnew<CR>` `d:tabnext<CR>`（タブが 2 つ以上）・`d:e x<CR>`） | 新しい窓の位置が本文の中なら閉じる（`1Gc:tabnew<CR>X` は新しいタブで INSERT・`2G` からは `clearopbeep`・実測） | 待ちが消え、何もしない（入力行の文字は本文に入らない） |
    | `c:tabs<CR>` | 一覧を出し、空の範囲で INSERT | Nib の `:tabs` はタブの一覧の面を開くので、決定 5 でオペレータを捨てる |
@@ -171,3 +171,14 @@ Ex の失敗は再生（`.`・マクロ・`map` の右辺）を打ち切るの�
 8. 契約: `--ex-settings` の `verify_ex_set_form_table`（362 形の受ける / 断るが実測の表と方針の表の通り）・`verify_ex_set_arguments`・`verify_ex_set_short_names`（短い名前はどの形でも長い名前と同じ答え）・`verify_ex_set_fixed_options`・`verify_ex_set_arguments_controller`（2 つ変えても保存 1 回）。fixture は `ex-set-form-` の 113 件（`register` 欄 9 件・`nows` × 行末の幅の無い当たり `ex-set-form-nows-eol-` の 8 件は #1606 の着地 `searched_landing` `first_match_past` と合わせて Vim と一致）。`--vim-search` の `verify_vim_search_messages` が E385 / E384 の文言を、`--vim-search-incremental` の `verify_incsearch_nowrapscan` が preview と Ctrl-G / Ctrl-T を守る。補完と Ctrl+P の `:` の候補に `set wrapscan` `set nowrapscan`。
 
 あわせて #1607 の 1 つ目: `:s///n`（数えるだけ）の後、キャレットは今の行の最初の非空白へ（範囲がほかの行でも行は動かない・Vim の do_sub の末尾は `old_cursor` へ戻してから置き換えた道と同じ着地: `$` の後のパターンを省いた繰り返し（`:&&` `:~&` `:%&&` `:s`・`endcolumn`）なら `coladvance(MAXCOL)` で行末へ着いて欲しい列も行末、ほかは `beginline(BL_WHITE | BL_FIX)`。`g&` は `:%s//~/&` でパターンを持つので最初の非空白・#1622 のレビュー M1・fixture `ex-subn-caret-` の 22 件）。`;` の番地の 2 つ目は番地の解析（#1566）で扱う。
+
+## 追補（2026-11-25・#2048）範囲だけの行は番地の列のまま engine へ渡し、最後の番地の行へ置く
+
+#1526 の決定 4 が残した違い（範囲だけの行の跳び・`:+2` `:'a` `:1,3` `:1 2` `:%`）を塞いだ。Vim 9.1 の実測は `D:/NeNeNib/temp/x8-2048/`（`result.txt` `result2.txt` `result3.txt`・`-es` と `--not-a-term` の両方）、fixture は接頭辞 `ex-range-only-` の 80 件（うち viewport つき 39 件・VISUAL の `:` の後に打った数 `'<,'>3` は `'>` の 3 行下・#1540）。
+
+1. **入口は 1 本。** 範囲の後ろが空の行は `range_only` が受け、`ExResult::line`（`ExLineRequest{ExRange}`）に番地の列を書いたまま置く。`line_command`（数字だけ・`$` だけ）と `ExRelativeLineRequest`（`.` `.,.+N`・controller がキャレットの行から足していた）は消した。`'<,'>` だけの行は番地の無い要求で、ほかの範囲だけの行と同じく `ran_ex_result` → `engine_source` → `stepped_vim` の道で engine へ渡り、engine の `vim_line_jumped`（オペレータ待ちは `vim_command_operated`）が番地の無い要求を動かさない 1 か所（#1526 の決定 4 のまま・R16 の R1）。`jump_to_line` は通常モードの「行: 」の口だけで、番地 1 つの同じ要求を渡す。
+2. **行に解くのは engine の 1 か所。** `vim_line_jumped` が `detail::ex_line_resolved`（`VimStepSubstitute.cpp` の `landing_line`・番地の基点は `:s` `:d` と同じ `address_base`）で行に解き、`{N}G` と同じ着地（`document_last`・最初の非空白・欲しい列）へ置く。規則は Vim の `ex_range_without_command` の実測のとおり: 行き先は最後の番地の行（`:1,3` は 3・`:1,3,7` は 7・`:2,` はキャレットの行）・本文の行数を超えたら最後の行（`:+99` `:$+1` `:1,99`）・0 は 1 行目（`:-5` `:0,0`）・負で断るのは最後の番地だけ（`:-9` `:1-2` `:3,-9` は E16・`:-9,3` は 3 行目）・マークが無ければ E20・**逆向きは問わない**（`:3,1` は 1 行目・`:'b,'a`）・`;` の後ろは前の番地の行の上だけを本文の中へ寄せた行から（`:99;+1` は最後の行・`:-9;+1` は -3 なので E16・`d:-9;+1` も断る・Vim の `parse_cmd_range` は行が 0 より大きいときだけ `check_cursor` する・R16 の M1）。`''` は置かない（`:+2` `:'a` `:1,3` の後の `''` と `<C-o>` は前のまま・実測）。`.` と録画と undo には関わらない（`x:+2<CR>.` は `x` を繰り返す。前の版は `:N` の着地が `.` の直前の変更を捨てていて `x:7<CR>.` が何もしなかったので、`vim_line_jumped` が `last_change` を保つ形に直した・fixture `ex-range-only-number-then-dot` ほか 3 件）。
+3. **断りは engine の報せと `refused`。** `E16: Invalid range` と `E20: Mark not set`（`:d` と同じ `VimSearchNoticeKind`）で、キャレットは動かず、再生を打ち切る（`ran_ex_result` が `stepped_vim` の答えを返す）。`%` の直後に区切りでない字が続く行（`:% 2` `:%+1` `:%%`）は Vim が命令として読んで E492 にするので、`range_only` が `unknown_command` で断る（`:%,5` `:1,%` は受ける・`percent_followed`）。
+4. **オペレータ待ちの `:` も同じ要求。** `d:+2` `d:'a` `d:1,3` `d:3,1` は `VimCommandMotion.line` に同じ要求を渡し、`vim_command_operated` が同じ 1 本で行に解く。解けなければオペレータを捨てて断る（`d:'a` のマークが無い・`d:-9`）。#1549 の表の「範囲だけの跳び」の行はこれで消える。
+5. **`-es` の Vim は Ex モードなので、2 つの行が違う範囲だけの行を `:print` として流す**（逆向きと本文の外は E16・`''` を置く）。本物の窓の Vim はそうしないので、番地が 2 つ以上の fixture と断りの fixture は viewport つき（`--not-a-term`）で測った。**NORMAL で打った `:'<,'>`（と `d:'<,'>` `y:'<,'>`）は、窓の Vim では動かない**（入力行がちょうど `'<,'>` のときは番地を評価せず、マークが無くても E20 を出さない・`d:'<,'>` は何も消さない・鍵の流し方と初期化を変えても同じ・R16 の実測 `D:/NeNeNib/temp/r16-2089/`）。`-es` は Ex モードの print で `'>` の次の行へ行く（決定 9 の `use_plus_cmd` の `'<,'>+`）ので、どちらも `'>` の行ではない。#1526 の決定 4・決定 8 の表と #1549 の表の「`'>` の行へ飛ぶ」「`'>` の行までの移動」はどの足場の Vim の答えとも合わないので訂正した（Nib の「動かない」が Vim と同じ・fixture `ex-range-only-visual-marks-typed-in-normal` ほか 2 件）。前に空白・Tab・`:` が付く（`: '<,'>`）か後ろに番地の字が続くと、Vim は普通の範囲として動く（Nib は評価の前に前後の空白を落とすので ` '<,'>` は動かない・残す違い）。
+6. **入れなかった形**: 検索の番地（`:/pat/` `:?pat?` `:/pat/+1` `:\/` `:\?` `:\&`）。Vim は番地の中で `do_search` を丸ごと流し、直前の検索のパターン・向き・行の足し（`:/foo/+1` の後の `n` は当たりの 1 行下へ着く）・検索の履歴を書き換え、`wrapscan` と E486 / E385 / E384 / E35 / E33 に従う（実測）。番地の読み（`parsed_ex_range`）は `:s` `:d` `:g` と共用の 1 本なので、検索の番地は範囲を取る命令の全部に同時に効き、行に解く口が検索の状態を返す形に変わる。ADR 0168 の決定 1 の設計の判断が要るので、この段では足さず（今までどおり `Unknown command`）、別の Issue にする。ほかに残した違い: `;` の後ろの番地で断ったとき Vim はキャレットを前の番地の行に残す（`:8;-9` は 8 行目で E16・Nib は動かない）・大きすぎる足し（`:+99999999999999999999999`）は Vim が E1247、Nib は最後の行・先頭に空白のある ` '<,'>` は Vim が `'>` の行へ、Nib は動かない・`:+2|` は Vim が受け、Nib は `|` を断る。
