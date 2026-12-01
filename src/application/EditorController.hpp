@@ -1466,6 +1466,9 @@ class EditorController final
     [[nodiscard]] std::optional<core::VimRepeatFailure> evaluate_command(std::string_view text);
     [[nodiscard]] std::expected<core::ExResult, core::ExEvaluationFailure>
     evaluated_ex(std::string_view text) const;
+    [[nodiscard]] std::expected<core::ExResult, core::ExEvaluationFailure>
+    executed_ex(std::string_view text);
+    void list_font_families();
     // オペレータ待ちの `:` の確定（ADR 0022 の追補 #1549）。
     [[nodiscard]] std::optional<core::VimRepeatFailure> operator_command(const std::string &text);
     [[nodiscard]] bool refused_operator_command(
@@ -1538,9 +1541,10 @@ class EditorController final
     [[nodiscard]] const std::optional<core::EditorSettings> &previewed_settings() const noexcept;
     // 覚えを焦点の候補・保存した設定・字体の一覧に合わせる（鍵が同じなら何もしない）。
     void refresh_preview();
-    // 焦点の候補の命令から見せる設定を作る（一覧に無い字の値・評価できない命令は値なし）。
-    [[nodiscard]] std::optional<core::EditorSettings>
-    computed_preview(const std::string &focused) const;
+    // 焦点の候補の命令から見せる設定を作る（評価できない命令は値なし）。字の大きさと字体は font
+    // （焦点が生成した字の値の候補か）のときだけ重ねる。
+    [[nodiscard]] std::optional<core::EditorSettings> computed_preview(const std::string &focused,
+                                                                       bool font) const;
     // frame の知らせ（ADR 0062 の決定 17）。状態の知らせが先で、無ければ面が開いていて今の券が
     // 打ち切られたときの 1 行。判断はここだけ（ARC-001）。
     [[nodiscard]] std::optional<core::DisplayText> command_message() const;
@@ -2270,12 +2274,13 @@ class EditorController final
     std::optional<std::int32_t> explorer_dragged_;
     // 字体の一覧（#597・D58）。補完が求めた最初の 1 回だけ読み、読めなくても再読しない。
     std::optional<core::FontFamilies> font_families_;
-    // 見せる設定の覚え（previewed_settings）とその鍵（焦点の候補の命令・作ったときの保存した設定・
-    // 字体の一覧を読んでいたか）。
+    // 見せる設定の覚え（previewed_settings）とその鍵（焦点の候補の命令・焦点が生成した字の値の
+    // 候補か・作ったときの保存した設定）。字体の一覧を読んだかは鍵に要らない（生成した字体の候補に
+    // 焦点があるのは一覧を読んだ後だけ）。
     std::optional<core::EditorSettings> previewed_;
     std::optional<std::string> preview_focus_;
+    bool preview_font_ = false;
     std::optional<core::EditorSettings> preview_base_;
-    bool preview_fonts_listed_ = false;
     // プレビューの券（ADR 0155 の決定 6）。要求ごとに 1 つ進み、閉じて開き直しても戻さない
     // （閉じる前の要求の結果を開き直した後の券と取り違えない）。
     std::uint64_t preview_tickets_ = 0;

@@ -709,7 +709,7 @@ std::optional<core::VimRepeatFailure> EditorController::operator_command(const s
     {
         return operator_closed_in_place(text);
     }
-    const auto result = evaluated_ex(text);
+    const auto result = executed_ex(text);
     const auto edit = result.has_value() ? line_edit_source(result.value()) : std::nullopt;
     if (edit.has_value())
     {
@@ -1090,7 +1090,25 @@ std::optional<core::VimRepeatFailure> EditorController::evaluate_command(std::st
     {
         return std::nullopt;
     }
-    return ran_ex_result(text, evaluated_ex(text));
+    return ran_ex_result(text, executed_ex(text));
+}
+
+// 実行する Ex の評価（evaluate_command とオペレータ待ちの `:` が共用）。`:h` を省いた guifont= が
+// 字体の一覧を読む前で断られたら、補完と同じ読み口で一覧を 1 回だけ読んでから評価し直す（使う人が
+// 確定した命令の道だけ・起動・開く・打鍵・プレビューの道では読まない・ADR 0150 の 2026-12-01 の
+// 追補の決定 7・R19-2 の N2）。命令の形は読まず、Ex の評価の答えで決める。
+std::expected<core::ExResult, core::ExEvaluationFailure>
+EditorController::executed_ex(std::string_view text)
+{
+    auto result = evaluated_ex(text);
+    const auto *failure = result ? nullptr : std::get_if<core::ExFailure>(&result.error());
+    if (failure == nullptr || *failure != core::ExFailure::invalid_font_family ||
+        font_families_.has_value())
+    {
+        return result;
+    }
+    list_font_families();
+    return evaluated_ex(text);
 }
 
 // Ex の評価の 1 本（Ex の行とオペレータ待ちの `:` が同じ窓の状態を渡す・#1525・#1549）。
@@ -1373,10 +1391,16 @@ void EditorController::reach_font_families()
     {
         return;
     }
+    list_font_families();
+    state_ = state_.with_command_input(with_font_families(input.value(), given_fonts()));
+}
+
+// 字体の一覧を読む 1 本（補完と、`:h` を省いた guifont= の確定・#597・N2）。読めなければ空の列。
+void EditorController::list_font_families()
+{
     auto listed = ports_.fonts.list();
     font_families_ = listed.has_value() ? core::FontFamilies::from(std::move(listed).value())
                                         : core::FontFamilies::none();
-    state_ = state_.with_command_input(with_font_families(input.value(), font_families_.value()));
 }
 
 // ------------------------------------------------------- 通常モードの検索と行へ移動（ADR 0174）

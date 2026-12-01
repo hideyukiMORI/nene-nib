@@ -115,11 +115,18 @@ namespace
                                                       const CommandLine &input)
 {
     std::vector<CommandChoice> choices{choice_of(std::string(query))};
+    // 生成した字の値（FontValueCandidates）の行に見せる印を付ける。補完の列はその値を同じ順で
+    // 後ろに持つので、並べて照らす（ADR 0150 の 2026-12-01 の追補の決定 3）。
+    const auto generated = font_value_candidates(query, input.fonts());
+    std::size_t next = 0;
     for (auto &command : command_completions(query, input.catalog(), input.fonts()))
     {
+        const bool previews = next < generated.size() && command == generated.at(next);
+        next += previews ? 1 : 0;
         if (command != query)
         {
             choices.push_back(choice_of(std::move(command)));
+            choices.back().previews = previews;
         }
     }
     return choices;

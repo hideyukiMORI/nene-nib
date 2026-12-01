@@ -84,6 +84,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -2123,6 +2124,29 @@ void verify_font_size_choices()
            "the typed step is not listed twice");
 }
 
+// 面の行の印は生成した字の値の行だけ（ADR 0150 の 2026-12-01 の追補の決定 3・R19-2 の N1）。
+void verify_font_choice_marks()
+{
+    const auto marked = [](std::string_view typed)
+    {
+        std::vector<bool> marks;
+        for (const auto &choice :
+             core::palette_choices(core::CommandLine::empty().inserted(typed).value()))
+        {
+            marks.push_back(choice.previews);
+        }
+        return marks;
+    };
+    const auto steps_marks = marked(":set fontsize=1");
+    expect(!steps_marks.front() && std::ranges::all_of(steps_marks | std::views::drop(1),
+                                                       [](bool mark) { return mark; }),
+           "the generated steps are marked and the typed row is not");
+    expect(std::ranges::none_of(marked(":se fontsize=12.5"), [](bool mark) { return mark; }) &&
+               std::ranges::none_of(marked(":set gfn=Consolas"), [](bool mark) { return mark; }) &&
+               !marked(":set fontsize=12").front() && marked(":set fontsize=12").back(),
+           "typed and abbreviated forms are never marked");
+}
+
 // 見せるのは一覧の候補だけで、`:set fontsize=<Tab>` は今の値から段を巡回する（ADR 0150 の
 // 2026-12-01 の追補の決定 3・4・R19 の M1・R4）。
 void verify_font_value_preview_choices()
@@ -2135,9 +2159,11 @@ void verify_font_value_preview_choices()
                core::listed_font_value("set guifont=Consolas", fonts) &&
                !core::listed_font_value("set guifont=Cons", fonts) &&
                !core::listed_font_value("set guifont=Consolas:h12", fonts) &&
-               core::font_value_command("set guifont=") &&
-               !core::font_value_command("colorscheme dracula"),
-           "only listed steps and families are previewable values");
+               core::listed_font_value("set guifont=consolas", fonts) &&
+               !core::listed_font_value("se fontsize=12.5", fonts) &&
+               !core::listed_font_value("set gfn=Consolas", fonts),
+           "only generated steps and families are previewable values");
+
     // `:set fontsize=<Tab>` は今の値を入れ、次の Tab から段を巡回する（決定 4・R19 の R4）。
     const auto staged = core::CommandLine::empty().inserted("set fontsize=").value();
     const auto current = staged.with_font_size(core::FontSize::from_points(13.5F).value())
@@ -2264,6 +2290,7 @@ void verify_command_palette()
     verify_font_family_choices();
     verify_font_size_choices();
     verify_font_value_preview_choices();
+    verify_font_choice_marks();
     verify_font_family_reading();
     verify_font_family_locales();
 }

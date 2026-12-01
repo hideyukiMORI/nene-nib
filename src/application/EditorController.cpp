@@ -1286,11 +1286,10 @@ const std::optional<core::EditorSettings> &EditorController::previewed_settings(
     return previewed_;
 }
 
-// 覚えの鍵（焦点の候補の命令・保存した設定・字体の一覧を読んだか）が同じなら何もしない（R19 の
-// R2・時計は読まない）。入力行が閉じていれば覚えを捨てるだけ。作り直すのはいちばん外の意図の出口と
-// frame
-// の入口だけで、入れ子の意図の出口では作り直さない（外の意図が借りている値を消さない）。意図の
-// 途中の位置解決は前の配達の字と行高の組で解く（窓が新しい行高を送ってから新しい字で組む）。
+// 覚えの鍵（焦点の候補の命令・焦点が生成した字の値の候補か・保存した設定）が同じなら何もしない
+// （R19 の R2・時計は読まない）。入力行が閉じていれば覚えを捨てるだけ。作り直すのはいちばん外の
+// 意図の出口と frame の入口だけで、入れ子の意図の出口では作り直さない（外の意図が借りている値を
+// 消さない）。意図の途中の位置解決は前の配達の字と行高の組で解く。
 void EditorController::refresh_preview()
 {
     if (intent_depth_ > 1)
@@ -1307,27 +1306,24 @@ void EditorController::refresh_preview()
         previewed_.reset();
         return;
     }
-    const bool listed = font_families_.has_value();
-    if (preview_focus_ == focused && preview_base_.has_value() && preview_fonts_listed_ == listed &&
+    const bool font = input.has_value() && focused_font_candidate(input.value());
+    if (preview_focus_ == focused && preview_font_ == font && preview_base_.has_value() &&
         core::same_settings(preview_base_.value(), state_.settings()))
     {
         return;
     }
-    previewed_ = computed_preview(focused.value());
+    previewed_ = computed_preview(focused.value(), font);
     preview_focus_ = std::move(focused);
+    preview_font_ = font;
     preview_base_ = state_.settings();
-    preview_fonts_listed_ = listed;
 }
 
-std::optional<core::EditorSettings>
-EditorController::computed_preview(const std::string &focused) const
+// 字の大きさと字体を重ねるのは、焦点が生成した字の値の候補のときだけ（打った値の行・`:se`・`gfn`・
+// 引数を並べた形では重ねない・ADR 0150 の 2026-12-01 の追補の決定 3・R19-2 の N1）。命令の形は
+// 読まず、候補の出どころで決める。配色は今までどおり評価した値を重ねる（決定 4）。
+std::optional<core::EditorSettings> EditorController::computed_preview(const std::string &focused,
+                                                                       bool font) const
 {
-    // 字の値は一覧の候補（段の格子・字体の一覧の名前）だけを見せる。打っている途中の値では組み
-    // 直さない（ADR 0150 の 2026-12-01 の追補の決定 3）。
-    if (core::font_value_command(focused) && !core::listed_font_value(focused, given_fonts()))
-    {
-        return std::nullopt;
-    }
     // 評価は Ex の行と同じ 1 本（窓の状態を渡す evaluated_ex・#1569 の L3）。
     const auto evaluated = evaluated_ex(focused);
     if (!evaluated)
@@ -1343,8 +1339,11 @@ EditorController::computed_preview(const std::string &focused) const
     // ほかの欄は保存した値のまま。
     auto shown = state_.settings();
     shown.theme = changed.value().theme;
-    shown.font_size = changed.value().font_size;
-    shown.font_family = changed.value().font_family;
+    if (font)
+    {
+        shown.font_size = changed.value().font_size;
+        shown.font_family = changed.value().font_family;
+    }
     return shown;
 }
 

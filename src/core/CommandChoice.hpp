@@ -33,6 +33,9 @@ struct CommandChoice
     std::optional<EditorOperation> operation;
     // 行の右端に見せる鍵の表示名（`Ctrl+S`）。鍵の無い操作とほかの候補は空。作る所は必ず書く。
     std::string key;
+    // 焦点のとき字の大きさと字体を決める前に本文で見せる行か（生成した字の値の候補の行だけ・打った
+    // 値の行は見せない・ADR 0150 の 2026-12-01 の追補の決定 3）。
+    bool previews = false;
 };
 
 [[nodiscard]] std::vector<CommandChoice> palette_choices(const CommandLine &input);

@@ -50,6 +50,9 @@ inserted_command(const CommandInput &input, std::string_view text);
 // では巡回で選ばれている候補（入力欄の全文）。検索の行・巡回していない `:` の行・ファイルや
 // 操作の候補は無し。
 [[nodiscard]] std::optional<std::string> focused_command_of(const CommandInput &input);
+// 焦点が生成した字の値の候補か（面の印 `previews` の行・`:` の行の巡回の生成した値）。字の大きさと
+// 字体を見せるのはこのときだけ（ADR 0150 の 2026-12-01 の追補の決定 3）。
+[[nodiscard]] bool focused_font_candidate(const CommandInput &input);
 // 同じ入力に字体の一覧を入れた値（検索の行はそのまま）。
 [[nodiscard]] CommandInput with_font_families(const CommandInput &input,
                                               const core::FontFamilies &fonts);

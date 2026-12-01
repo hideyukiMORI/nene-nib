@@ -22,10 +22,8 @@ inline constexpr std::string_view fontsize_command = "set fontsize=";
 // の追補の決定 4）。ほかは空。
 [[nodiscard]] std::vector<std::string> font_value_candidates(std::string_view prefix,
                                                              const FontFamilies &fonts);
-// 字の値の命令（`set fontsize=` `set guifont=` で始まる）か。
-[[nodiscard]] bool font_value_command(std::string_view command) noexcept;
-// 字の値の命令が、補完の一覧にちょうどある候補か（段の格子の大きさ・字体の一覧の名前）。焦点の
-// 候補のプレビューを一覧の候補に限る（打っている途中の値では組み直さない・ADR 0150 の 2026-12-01
-// の追補の決定 3）。
+// 命令が生成した字の値の候補（段の格子の大きさ・字体の一覧の名前）のどれかと同じか（ASCII の大小は
+// 区別しない）。`:` の行の巡回の焦点が生成した候補かを決める（ADR 0150 の 2026-12-01 の追補の
+// 決定 3）。命令の形は読まず、生成した列と照らすだけ。
 [[nodiscard]] bool listed_font_value(std::string_view command, const FontFamilies &fonts);
 } // namespace nenenib::core

@@ -3,6 +3,7 @@
 #include "CommandChoice.hpp"
 #include "CommandChoiceKind.hpp"
 #include "FontFamilies.hpp"
+#include "FontValueCandidates.hpp"
 #include "PaletteScope.hpp"
 
 #include <string>
@@ -405,6 +406,41 @@ bool recalls_command(const CommandInput &input, const core::InputHistory &ex,
 {
     return std::visit([&ex, &search, direction](const auto &value)
                       { return recalls_of(value, ex, search, direction); }, input);
+}
+
+namespace
+{
+[[nodiscard]] bool font_candidate_of(const core::CommandLine &line)
+{
+    return line.completion_index().has_value() &&
+           core::listed_font_value(line.text(), line.fonts());
+}
+
+[[nodiscard]] bool font_candidate_of(const core::CommandPalette &palette)
+{
+    const auto chosen = palette.choice_at(palette.selected());
+    return chosen.has_value() && chosen.value().previews;
+}
+
+[[nodiscard]] bool font_candidate_of(const core::SearchLine & /*line*/)
+{
+    return false;
+}
+
+[[nodiscard]] bool font_candidate_of(const SubstituteQuestion & /*question*/)
+{
+    return false;
+}
+
+[[nodiscard]] bool font_candidate_of(const JumpCharacter & /*line*/)
+{
+    return false;
+}
+} // namespace
+
+bool focused_font_candidate(const CommandInput &input)
+{
+    return std::visit([](const auto &value) { return font_candidate_of(value); }, input);
 }
 
 std::optional<std::string> focused_command_of(const CommandInput &input)
