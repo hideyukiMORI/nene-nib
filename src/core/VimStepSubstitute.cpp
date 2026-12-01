@@ -194,6 +194,37 @@ resolved_lines(const VimEditorView &view, const std::optional<ExRange> &range)
                     std::max<std::size_t>(static_cast<std::size_t>(last), 1)};
 }
 
+// 範囲だけの行の行き先（Vim の ex_range_without_command・実測 #2048）。最後の番地の行で、本文の
+// 行数を超えたら最後の行・0 は 1 行目。負で断るのは最後の番地だけ（`:-9,3` は 3 行目・`:3,-9` は
+// E16）で、逆向きも問わない（`:3,1` は 1 行目）。`;` の後ろの番地は前の番地の行の上だけを本文の
+// 中へ寄せた行から数える（`:99;+1` は最後の行・`:-9;+1` は -3 で E16・Vim の parse_cmd_range は
+// `;` でカーソルを置き、行が 0 より大きいときだけ check_cursor する・実測 #2048 の R16）。
+[[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
+landing_line(const VimEditorView &view, const ExRange &range)
+{
+    const std::int64_t last = std::max<std::int64_t>(clamped_line(view.text.line_count()), 1);
+    const std::size_t caret = view.text.position_of(view.selection.caret).line.value;
+    std::int64_t line = clamped_line(caret);
+    for (const ExAddress &address : range.addresses)
+    {
+        const std::int64_t from =
+            address.after_semicolon ? std::min(line, last) : clamped_line(caret);
+        const auto base = address.base == ExAddressBase::current
+                              ? std::expected<std::int64_t, VimSearchNoticeKind>{from}
+                              : address_base(view, address, caret);
+        if (!base)
+        {
+            return std::unexpected(base.error());
+        }
+        line = base.value() + address.offset;
+    }
+    if (line < 0)
+    {
+        return std::unexpected(VimSearchNoticeKind::invalid_range);
+    }
+    return static_cast<std::size_t>(std::clamp<std::int64_t>(line, 1, last));
+}
+
 // `[...]` の中か（区切りを逃がさない所）。
 [[nodiscard]] bool in_collection(bool inside, char letter) noexcept
 {
@@ -737,6 +768,12 @@ std::expected<ExLineSpan, VimSearchNoticeKind>
 ex_lines_resolved(const VimEditorView &view, const std::optional<ExRange> &range)
 {
     return resolved_lines(view, range);
+}
+
+std::expected<std::size_t, VimSearchNoticeKind> ex_line_resolved(const VimEditorView &view,
+                                                                 const ExRange &range)
+{
+    return landing_line(view, range);
 }
 
 VimState ex_rested(const VimState &state)

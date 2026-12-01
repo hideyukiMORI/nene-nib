@@ -186,6 +186,10 @@ records in `docs/quality/`.
     `c` flag asks `y n a q l` per match, and `:[range]d` `:[range]y`, `:g/pat/d` `:v/pat/d` and
     `:g/pat/s//rep/` work (a `c` flag inside `:g` is refused with a notice for now); the typing preview, the
     other `:g` commands and `:sort` are planned;
+  - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
+    `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
+    to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
+    addresses (`:/pat/` `:?pat?` `:\/` `:\?` `:\&`) are not read yet;
   - marks `m{a-z}` with `'{a-z}` `` `{a-z} ``, `''`, `'.` and `'^` `` `^ `` (where INSERT was last left)
     ([ADR 0152](docs/adr/0152-vim-marks-are-document-values-adjusted-by-edits.md)), the jump list `Ctrl-o`
     `Ctrl-i` and the change list `g;` `g,` (in Vim mode Ctrl+O is the jump list, so opening a file is Ctrl+Shift+O);
