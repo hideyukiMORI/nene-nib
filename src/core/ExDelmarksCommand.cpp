@@ -3,6 +3,7 @@
 #include "DisplayText.hpp"
 #include "ExDelmarksRequest.hpp"
 #include "ExFailure.hpp"
+#include "VimMarkList.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -50,23 +51,41 @@ constexpr char other_kind = '\0';
     return length;
 }
 
-// Nib が持たないので何もせずに受ける記号（Vim の ex_delmarks の `"` `[` `]` と区切りの空白）。
-constexpr std::string_view kept_symbols = "\"[] ";
+// Nib が持たないので何もせずに受ける記号（Vim の ex_delmarks の `[` `]` と区切りの空白）。`"`
+// の印は
+// `\"` と書いたときだけ届く（uncommented）。
+constexpr std::string_view kept_symbols = "[] ";
 
-// 名前でない字（Vim の switch）。a〜z の外で Nib が持つのは `.` と `^` だけ。受けない字は偽。
-[[nodiscard]] bool symbol_deleted(char letter, ExDelmarksRequest &request) noexcept
+// 名前でない字 1 つ（Vim の switch）。`.` `^` は vim_mark_deletion_marked の 1 本で置き、`\"` は
+// 2 字で読んで何もしない。読んだ長さ、受けない字は 0。
+[[nodiscard]] std::size_t symbol_deleted(std::string_view argument, std::size_t at,
+                                         ExDelmarksRequest &request)
 {
-    if (letter == '.')
+    const char letter = argument[at];
+    if (letter == '\\' && at + 1 < argument.size() && argument[at + 1] == '"')
     {
-        request.last_change = true;
-        return true;
+        return 2;
     }
-    if (letter == '^')
+    return vim_mark_deletion_marked(letter, request) || std::ranges::contains(kept_symbols, letter)
+               ? 1
+               : 0;
+}
+
+// 引数の注釈を落とす（Vim の `:delmarks` は EX_NOTRLCOM を持たないので、`\` の付かない `"` から
+// 後ろは注釈・実測 `delmarks a"b` は a だけを消し、`delmarks "a` は E471）。末尾の空白も落とす。
+[[nodiscard]] std::string_view uncommented(std::string_view argument) noexcept
+{
+    std::size_t at = 0;
+    while (at < argument.size() && argument[at] != '"')
     {
-        request.last_insert = true;
-        return true;
+        at += argument[at] == '\\' && at + 1 < argument.size() && argument[at + 1] == '"' ? 2 : 1;
     }
-    return std::ranges::contains(kept_symbols, letter);
+    std::string_view kept = argument.substr(0, at);
+    while (kept.ends_with(' '))
+    {
+        kept.remove_suffix(1);
+    }
+    return kept;
 }
 
 // at の字から始まる範囲の終わりの字（範囲でなければ同じ字・`-` の後ろが同じ種類で手前でない字で
@@ -94,7 +113,7 @@ constexpr std::string_view kept_symbols = "\"[] ";
     const char kind = kind_of(from);
     if (kind == other_kind)
     {
-        return symbol_deleted(from, request) ? 1 : 0;
+        return symbol_deleted(argument, at, request);
     }
     const auto end = range_end(argument, at);
     if (!end.has_value())
@@ -104,12 +123,9 @@ constexpr std::string_view kept_symbols = "\"[] ";
     const char to = end.value();
     const std::size_t length =
         to == from && (at + 1 >= argument.size() || argument[at + 1] != '-') ? 1 : 3;
-    if (kind == 'a')
+    for (char letter = from; kind == 'a' && letter <= to; ++letter)
     {
-        for (char letter = from; letter <= to; ++letter)
-        {
-            request.named.at(static_cast<std::size_t>(letter - 'a')) = true;
-        }
+        static_cast<void>(vim_mark_deletion_marked(letter, request));
     }
     return length;
 }
@@ -161,7 +177,7 @@ std::optional<std::expected<ExResult, ExEvaluationFailure>> delmarks_command(std
     std::string_view rest = text.substr(length);
     const bool bang = rest.starts_with('!');
     rest.remove_prefix(bang ? 1 : 0);
-    if (!rest.empty() && rest.front() != ' ')
+    if (!rest.empty() && rest.front() != ' ' && rest.front() != '"')
     {
         return std::unexpected(ExFailure::unknown_command);
     }
@@ -169,7 +185,7 @@ std::optional<std::expected<ExResult, ExEvaluationFailure>> delmarks_command(std
     {
         rest.remove_prefix(1);
     }
-    auto request = delmarks_of(rest, bang);
+    auto request = delmarks_of(uncommented(rest), bang);
     if (!request)
     {
         return std::unexpected(request.error());

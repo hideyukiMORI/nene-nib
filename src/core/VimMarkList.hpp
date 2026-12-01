@@ -5,6 +5,7 @@
 #include "VimMarkEntry.hpp"
 #include "VimMarks.hpp"
 
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -26,6 +27,15 @@ namespace nenenib::core
 
 // 一覧に出す行の中身（Vim の `:marks` と同じく先頭の空白と Tab を飛ばす・実測 `tab-line`）。
 [[nodiscard]] std::string_view vim_mark_line_text(std::string_view line) noexcept;
+
+// 字 1 つのマークを消す要求 request に置く（a〜z は named・`.` は last_change・`^` は
+// last_insert）。 字 → 消すマークの対応はこの 1 本で、`:delmarks` の字面と一覧の上の Ctrl+D
+// の両方が通る（ARC-001）。 ほかの字は何も置かずに偽。
+[[nodiscard]] bool vim_mark_deletion_marked(char name, ExDelmarksRequest &request);
+
+// 一覧の上の Ctrl+D で字 1 つのマークを消す要求（決定 4）。消せない字（`'` など）は値なし（Vim
+// と同じく E475）。
+[[nodiscard]] std::optional<ExDelmarksRequest> vim_delmarks_request_of(char name);
 
 // `:delmarks` の要求を写したマーク（決定 5）。every は a〜z・`.`・`^`・変更の列を消し、`''` と
 // ジャンプの列と前の選択は残す（Vim の clrallmarks・実測 `bang-gv` `bang-gsemi`）。

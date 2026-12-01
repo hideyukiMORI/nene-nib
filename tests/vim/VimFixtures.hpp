@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 00ba3b747d304faa031154849dedb7856186aaf770f3fee0919186781c6bdbda / 7002 fixtures
+// fixtures.json: sha256 7568aa1708c37141c6e94f6b00418ecb538c0339369668862c60f6c998bcc741 / 7008 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7002> vim_fixtures{{
+constexpr std::array<VimFixture, 7008> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7014,6 +7014,12 @@ constexpr std::array<VimFixture, 7002> vim_fixtures{{
     {"mark-delmarks-dot", "one\n  two\nthree\nfour\nfive", "3Gix<Esc>gg:delmarks .<CR>`.x", "one\n  two\nxthree\nfour\nfive", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"mark-delmarks-bang-change-list", "one\n  two\nthree\nfour\nfive", "3Gix<Esc>gg:delmarks!<CR>g;x", "one\n  two\nxthree\nfour\nfive", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"mark-delmarks-caret-gi", "one\n  two\nthree\nfour\nfive", "3Giab<Esc>gg:delmarks ^<CR>gix<Esc>", "xone\n  two\nabthree\nfour\nfive", 1, 1, "", "", std::nullopt},
+    {"mark-delmarks-spaces-deletes-second", "one\n  two\nthree\nfour\nfive", "jmbggma3Gmc:delmarks a c<CR>`cx", "one\n  two\nthree\nfour\nfive", 3, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"mark-delmarks-range-inside", "one\n  two\nthree\nfour\nfive", "jmb3Gmcggma:delmarks a-c<CR>`bx", "one\n  two\nthree\nfour\nfive", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"mark-delmarks-comment-keeps-after", "one\n  two\nthree\nfour\nfive", "jmbggma:delmarks a\"b<CR>`bx", "one\n two\nthree\nfour\nfive", 2, 1, " ", "v", std::nullopt},
+    {"mark-delmarks-comment-deletes-before", "one\n  two\nthree\nfour\nfive", "jmbggma:delmarks a\"b<CR>`ax", "one\n  two\nthree\nfour\nfive", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"mark-delmarks-comment-only", "one\n  two\nthree\nfour\nfive", "jmbggma:delmarks \"a<CR>`ax", "one\n  two\nthree\nfour\nfive", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"mark-delmarks-escaped-quote", "one\n  two\nthree\nfour\nfive", "jmbggma:delmarks \\\"a<CR>`ax", "one\n  two\nthree\nfour\nfive", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
 }};
 } // namespace nenenib::tests
 // clang-format on

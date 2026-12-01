@@ -246,7 +246,7 @@ void verify_delmarks_words()
                !ranged.value().refused.has_value() && spaced.has_value() &&
                named_of(spaced.value()) == "ac",
            ":delm is the shortest name; ranges, . and spaces are read (abbrev spaces)");
-    const auto unheld = delmarks_of("delmarks A 1 \"[]^");
+    const auto unheld = delmarks_of("delmarks A 1 []^");
     expect(unheld.has_value() && named_of(unheld.value()).empty() && unheld.value().last_insert &&
                !unheld.value().refused.has_value(),
            "marks Nib does not hold are accepted and do nothing (upper digit)");
@@ -273,6 +273,22 @@ void verify_delmarks_words()
                listed.value().palette.value().query == "abc" &&
                failure_of("mark") == core::ExFailure::unknown_command,
            ":marks {names} opens the ' list with the names as the search text");
+}
+
+// `:delmarks` の注釈（Vim は `\` の付かない `"` から後ろを注釈にする・#2101 のレビュー R1）。
+void verify_delmarks_comments()
+{
+    const auto commented = delmarks_of("delmarks A 1 \"[]^");
+    const auto mid = delmarks_of("delmarks a\"b");
+    const auto escaped = delmarks_of("delmarks \\\"a");
+    const auto bang_comment = delmarks_of("delmarks! \"x");
+    expect(commented.has_value() && !commented.value().last_insert && mid.has_value() &&
+               named_of(mid.value()) == "a" && escaped.has_value() &&
+               named_of(escaped.value()) == "a" && !escaped.value().refused.has_value() &&
+               bang_comment.has_value() && bang_comment.value().every &&
+               failure_of("delmarks \"a") == core::ExFailure::argument_required,
+           "an unescaped \" starts a comment and \\\" is the \" mark (quote-mid quote-first "
+           "escaped-then-a quote-then-caret)");
 }
 
 // ---------------------------------------------------------------- controller の道
@@ -370,6 +386,7 @@ void verify_vim_mark_list_contracts()
     verify_palette_mark();
     verify_deleted_values();
     verify_delmarks_words();
+    verify_delmarks_comments();
     verify_list_rows();
     verify_unmatched_and_filtered();
     verify_delete_from_list();

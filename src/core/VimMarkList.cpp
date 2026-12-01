@@ -74,6 +74,32 @@ std::string_view vim_mark_line_text(std::string_view line) noexcept
     return line;
 }
 
+bool vim_mark_deletion_marked(char name, ExDelmarksRequest &request)
+{
+    if (name >= 'a' && name <= 'z')
+    {
+        request.named.at(static_cast<std::size_t>(name - 'a')) = true;
+        return true;
+    }
+    if (name == '.')
+    {
+        request.last_change = true;
+        return true;
+    }
+    if (name == '^')
+    {
+        request.last_insert = true;
+        return true;
+    }
+    return false;
+}
+
+std::optional<ExDelmarksRequest> vim_delmarks_request_of(char name)
+{
+    ExDelmarksRequest request;
+    return vim_mark_deletion_marked(name, request) ? std::optional{request} : std::nullopt;
+}
+
 VimMarks vim_marks_deleted(const VimMarks &marks, const ExDelmarksRequest &request)
 {
     VimMarks deleted = marks;

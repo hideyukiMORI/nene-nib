@@ -98,28 +98,6 @@ constexpr std::size_t mark_character_window = 64;
     return PreviewAnchor{line, begin, begin + width};
 }
 
-// 一覧で消す字の要求（決定 4）。a〜z と `.` `^` は `:delmarks` と同じ要求、`'` は Vim と同じく
-// 消せない（値なし）。
-[[nodiscard]] std::optional<core::ExDelmarksRequest> deletion_of(char name)
-{
-    core::ExDelmarksRequest request;
-    if (name >= 'a' && name <= 'z')
-    {
-        request.named.at(static_cast<std::size_t>(name - 'a')) = true;
-        return request;
-    }
-    if (name == '.')
-    {
-        request.last_change = true;
-        return request;
-    }
-    if (name == '^')
-    {
-        request.last_insert = true;
-        return request;
-    }
-    return std::nullopt;
-}
 } // namespace
 
 // 面を開くときに 1 回だけ作るマークの候補（決定 2・ADR 0062 の決定 15）。今の文書だけを Vim の
@@ -201,7 +179,7 @@ void EditorController::delete_listed_mark()
         return;
     }
     const char name = target.value().name;
-    const auto request = deletion_of(name);
+    const auto request = core::vim_delmarks_request_of(name);
     if (!request.has_value())
     {
         reject(core::vim_delmarks_refusal_message(std::string(1, name)));
