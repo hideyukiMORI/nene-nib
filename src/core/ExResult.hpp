@@ -18,7 +18,6 @@
 #include "ExPaletteRequest.hpp"
 #include "ExPreviewRequest.hpp"
 #include "ExPrintRequest.hpp"
-#include "ExRelativeLineRequest.hpp"
 #include "ExRootRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "ExSyntaxRequest.hpp"
@@ -50,8 +49,9 @@ inline constexpr std::string_view guifont_command = "set guifont=";
 // document は現在の文書への保存・終了（ADR 0066）。display は現在の文書の表示形式（ADR 0140 の
 // 決定 3・設定に保存しない）。language は現在の文書の言語の選択か問い（ADR 0154 の決定 4・設定にも
 // セッションにも保存しない）。syntax は現在の文書の構文の色の切り替えか問い（ADR 0156 の追補・
-// 設定にもセッションにも保存しない）。line は行番号だけの命令 `:N` `:$`（ADR 0022 の追補・
-// Issue #847）で、controller が engine の `{N}G` と同じ着地へ渡す。clipboard は
+// 設定にもセッションにも保存しない）。line は範囲だけの行（`:N` `:$` `:+2` `:'a` `:1,3` `:.,.+N`
+// `:'<,'>`・ ADR 0022 の追補 #847 / #1526 / #2048）で、番地を行に解いて `{N}G` と同じ着地へ置くのは
+// engine。 clipboard は
 // `:set clipboard=` の切り替えか問い（ADR 0051 の追補（#848）の決定 A・設定にもセッションにも
 // 保存しない）。root は `:set root=.` の「アクティブな文書のフォルダをルートにする」
 // 要求（ADR 0162 の決定 7）で、経路を解いて設定に載せるのは controller。lsp は `:set lsp`
@@ -69,8 +69,6 @@ inline constexpr std::string_view guifont_command = "set guifont=";
 // `check_redraw` → `changed_window_setting` が `VALID_TOPLINE` を落とす。問い（`set rnu?`）は
 // 値を置かないので偽。表は ExResult.cpp の window_setting_names の 1 つで、Vim のモードで今の
 // キャレットの決め直しを頼むのは controller。
-// relative_line は範囲だけの `:.` `:.,.+N` `:'<,'>`（ADR 0022 の追補 #1526）で、キャレットの行から
-// 着地を決めるのは controller。
 // substitute は `:s` の族の 1 命令（ADR 0168 の決定 1）で、範囲を解いて本文を置き換えるのは engine
 // の vim_substituted（controller は鍵と同じ写しの道で結果を写す）。lines は `:d` `:y` の 1 命令、
 // global は `:g` `:g!` `:v` の 1 命令（ADR 0168 の段 3a）で、どちらも同じ写しの道で engine の
@@ -105,7 +103,6 @@ struct ExResult
     std::optional<ExPreviewRequest> preview = std::nullopt;
     std::optional<ExPrintRequest> print = std::nullopt;
     bool rechecks_window = false;
-    std::optional<ExRelativeLineRequest> relative_line = std::nullopt;
     std::optional<ExSubstituteRequest> substitute = std::nullopt;
     std::optional<ExLinesRequest> lines = std::nullopt;
     std::optional<ExGlobalRequest> global = std::nullopt;

@@ -25,6 +25,7 @@
 #include "SaveState.hpp"
 #include "SearchLine.hpp"
 #include "ServerAbilities.hpp"
+#include "ServerEditOrigin.hpp"
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 
@@ -110,7 +111,8 @@ std::string EditorController::rename_word() const
 }
 
 // 変えられる所の答え（決定 7）。文書・改訂番号・キャレットが頼んだときと同じで、入力行・面・変換が
-// 開いておらず何も待っていないときだけ使う（ほかは知らせずに捨てる・ADR 0190 の追補 3）。null は
+// 開いておらず何も待っていないときだけ使う（ほかは知らせずに捨てる・ADR 0190 の追補 3）。全面の
+// プレビューの間など server_edit_interrupts が真なら 1 行知らせて断る（#2057）。null は
 // 「ここは名前を変えられません」、誤りの答えはサーバーの message を訳さずに 1 行で出す。
 void EditorController::settle_rename_target_answer()
 {
@@ -124,6 +126,13 @@ void EditorController::settle_rename_target_answer()
     state_ = state_.with_language_answers(std::move(answers));
     if (!(answered.context == request_context()) || !faces_closed() || !awaits_nothing())
     {
+        return;
+    }
+    // 頼んでから全面のプレビューに入った（ほかの入力の途中も同じ）答えは、「新しい名前:」の入力行を
+    // 開かずに断る（WorkspaceEdit の当てと同じ server_edit_interrupts の 1 本・#2057）。
+    if (server_edit_interrupts())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_server_edit_busy));
         return;
     }
     auto initial = rename_initial(answered);
@@ -179,7 +188,8 @@ void EditorController::open_rename_line(std::string initial, const LspRequestCon
 }
 
 // Enter（決定 7）。入力行を閉じ、空・初めの文字と同じ名前なら頼まない。開いた後に文書が変わって
-// いたら頼まずに 1 行知らせる。
+// いたら頼まずに 1 行知らせる。全面のプレビューの間（入力行は全面の間も Enter を通す）など
+// server_edit_interrupts が真なら、答えは必ず断られるので頼まずに同じ 1 行（#2060 のレビュー R1）。
 void EditorController::submit_rename(const core::SearchLine &line)
 {
     const std::string name(line.text());
@@ -187,6 +197,11 @@ void EditorController::submit_rename(const core::SearchLine &line)
     const auto asked = std::exchange(rename_asked_, std::nullopt);
     if (!asked.has_value() || name.empty() || name == asked.value().initial)
     {
+        return;
+    }
+    if (server_edit_interrupts())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_server_edit_busy));
         return;
     }
     if (server_edit_stale(asked.value().context))
@@ -219,35 +234,46 @@ void EditorController::request_rename(const std::string &name, const LspRequestC
                                          .slot = slot.value()});
 }
 
-// 帯の読み込み済みのタブごとの今の改訂番号と、頼んだ席 slot が `didOpen` しているか（決定 4・#2011
-// のレビュー
-// M1）。アクティブは状態の欄、脇は読み込み済みの束から引く。まだ読んでいないタブはディスクの
-// 本文なので写さない。
+// 帯の読み込み済みのタブごとの今のパス・改訂番号と、頼んだ席 slot が `didOpen` しているか
+// （決定 4・#2011 のレビュー M1・パスは #2042）。アクティブは状態の欄、脇は読み込み済みの束から
+// 引く。まだ読んでいないタブはディスクの本文なので写さない。
 std::vector<OpenedRevision> EditorController::opened_revisions(LanguageServerSlot slot) const
 {
-    const auto &documents = language_servers_.links.at(slot_index(slot)).documents;
     const auto &ids = state_.autosave_ids();
     std::vector<OpenedRevision> opened;
     opened.reserve(ids.size());
     for (std::size_t position = 0; position < ids.size(); ++position)
     {
-        const DocumentState *bundle = state_.parked_bundle_at(position);
-        if (bundle == nullptr && position != state_.active_tab())
+        auto revision = opened_revision_at(slot, position);
+        if (revision.has_value())
         {
-            continue;
+            opened.push_back(std::move(revision).value());
         }
-        const core::EditHistory &history = bundle != nullptr ? bundle->history : state_.history();
-        const Document &document = bundle != nullptr ? bundle->document : state_.document();
-        const AutosaveId tab = ids.at(position);
-        opened.push_back(OpenedRevision{
-            .tab = tab,
-            .revision = static_cast<std::uint64_t>(history.revision()),
-            .sent = std::ranges::any_of(documents, [tab](const LanguageServerDocument &sent)
-                                        { return sent.tab == tab; }),
-            .saved =
-                save_state_of(document, history.content_position()) == core::SaveState::saved});
     }
     return opened;
+}
+
+// 帯の position 番目のタブの今の写し（まだ読んでいないタブは値なし・#2022 のレビュー M1 で 1 タブ
+// ずつ進めるために分けた）。
+std::optional<OpenedRevision> EditorController::opened_revision_at(LanguageServerSlot slot,
+                                                                   std::size_t position) const
+{
+    const auto &documents = language_servers_.links.at(slot_index(slot)).documents;
+    const DocumentState *bundle = state_.parked_bundle_at(position);
+    if (bundle == nullptr && position != state_.active_tab())
+    {
+        return std::nullopt;
+    }
+    const core::EditHistory &history = bundle != nullptr ? bundle->history : state_.history();
+    const Document &document = bundle != nullptr ? bundle->document : state_.document();
+    const AutosaveId tab = state_.autosave_ids().at(position);
+    return OpenedRevision{
+        .tab = tab,
+        .path = document.path,
+        .revision = static_cast<std::uint64_t>(history.revision()),
+        .sent = std::ranges::any_of(documents, [tab](const LanguageServerDocument &sent)
+                                    { return sent.tab == tab; }),
+        .saved = save_state_of(document, history.content_position()) == core::SaveState::saved};
 }
 
 // 名前の変更の答え（決定 7）。誤りの答えはサーバーの message を 1 行で、null・空の答えは「名前を
@@ -280,6 +306,7 @@ void EditorController::settle_rename_answer()
         state_ = state_.with_command_message(server_edit_refusal(answered.edit.error()));
         return;
     }
-    apply_workspace_edit(answered.edit.value(), answered.context, answered.encoding);
+    static_cast<void>(apply_workspace_edit(answered.edit.value(), answered.context,
+                                           answered.encoding, ServerEditOrigin::answer));
 }
 } // namespace nenenib::application
