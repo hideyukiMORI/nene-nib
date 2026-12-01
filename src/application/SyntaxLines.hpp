@@ -25,16 +25,16 @@ namespace nenenib::application
 inline constexpr std::size_t syntax_cache_reach = 4096;
 
 // 見えている最初の行 key.line の行頭の字句の状態と括弧の深さ。key.language は歩く
-// 言語（構文の色がオフの文書は呼び手が plain にする）、key.depth に値があれば括弧を
+// 言語（構文の色がオフの文書は呼び手が plain にする）、key.brackets に値があれば括弧を
 // 数える（値は使わない）。字句器を持たない言語で括弧を数えないなら何もせず値なしで、
 // cache にも触れない。cache が key と同じ文書・言語で、手前の syntax_cache_reach 行
-// 以内にあり、括弧を数えるなら深さも持つときはそこから続ける。無ければ遡りの行数
-// （字句器を持つ言語は core::syntax_backfill_lines(言語)、括弧を数えるならそれと
-// core::bracket_backfill_lines の大きい方）前から歩く。字句器は区間を作らずに状態
-// だけを進め、括弧を数えるなら区間を作って文字列とコメントの外の括弧を数える
-// （これより前で開いたブロックコメントと括弧は見えている行に届かない・限界）。
-// cache を (key.line の行頭の状態と深さ) で置き換える。lexed に字句器へ通した行の
-// 数を足す。
+// 以内にあり、括弧を数えるなら錨の合う数え（BracketAnchors）を持つときはそこから続ける。
+// 無ければ字句器の遡り（core::syntax_backfill_lines(言語)）の始まりと、括弧を数えるなら
+// 錨（core::bracket_anchor(key.line)）の早い方から 1 本で歩く。字句器は区間を作らずに
+// 状態だけを進め、括弧を数えるなら区間を作って文字列とコメントの外の括弧を錨から 0 で
+// 数える（深さは本文と key.line だけで決まり、どう来たかに依らない・ADR 0193 の決定 11
+// の 2026-12-01 の追補。錨より前で開いた括弧は数えない・限界）。cache を (key.line の
+// 行頭の状態と数え) で置き換える。lexed に字句器へ通した行の数を足す。
 [[nodiscard]] LineWalk line_walk_begin(const core::TextBuffer &text, const SyntaxStateCache &key,
                                        std::optional<SyntaxStateCache> &cache, std::size_t &lexed);
 

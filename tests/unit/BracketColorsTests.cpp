@@ -279,7 +279,7 @@ void scrolled(app::EditorController &controller, std::int32_t lines)
 
 void verify_random_window()
 {
-    const auto lines = random_lines(420);
+    const auto lines = random_lines(700);
     const auto full = naive_marks(lines, 1);
     Editing editing(std::optional<core::EditorSettings>{colors_on()});
     auto &controller = editing.controller();
@@ -297,11 +297,12 @@ void verify_random_window()
     Editing fresh(std::optional<core::EditorSettings>{colors_on()});
     sent(fresh.controller(), app::VisibleLines{shown_lines});
     open_text(fresh, code_path, joined(lines));
-    scrolled(fresh.controller(), 349);
+    scrolled(fresh.controller(), 599);
     const auto far = fresh.controller().frame();
-    expect(far.first_visible.value == 350 && frame_matches(far, naive_marks(lines, 150)) &&
-               far.syntax_lexed == 200 + shown_lines,
-           "a fresh window far down counts from 200 lines above it (the limit)");
+    expect(core::bracket_anchor(600) == 257 && far.first_visible.value == 600 &&
+               frame_matches(far, naive_marks(lines, 257)) &&
+               far.syntax_lexed == (600 - 257) + shown_lines,
+           "a fresh window far down counts from its anchor in one walk (the limit)");
 }
 
 // frame の行 number の括弧の印（見えていなければ番兵の 1 つ）。
@@ -312,30 +313,139 @@ void verify_random_window()
     return found == frame.lines.end() ? Marks{mark(0, 999)} : found->bracket_depths;
 }
 
-void verify_backfill_limit()
+// 2026-12-01 の追補: 同じ本文・同じ見えている最初の行なら、下へ送る・上へ戻す・跳ぶ・split の
+// どちらの枠でも同じ深さ（錨から数えた値）。
+void verify_path_independence()
+{
+    expect(core::bracket_anchor(1) == 1 && core::bracket_anchor(201) == 1 &&
+               core::bracket_anchor(202) == 1 && core::bracket_anchor(456) == 1 &&
+               core::bracket_anchor(457) == 257 && core::bracket_anchor(713) == 513,
+           "the anchor is 200 to 455 lines above the first visible line in steps of 256");
+    const auto lines = random_lines(1200);
+    Editing walking(std::optional<core::EditorSettings>{colors_on()});
+    auto &down = walking.controller();
+    sent(down, app::VisibleLines{shown_lines, core::TextViewGeometry{400, 20, 96}});
+    open_text(walking, code_path, joined(lines));
+    std::size_t first = 1;
+    bool same = true;
+    for (const std::size_t wanted : {300U, 456U, 457U, 458U, 712U, 713U, 980U})
+    {
+        const auto expected = naive_marks(lines, core::bracket_anchor(wanted));
+        // 下へ 37 行ずつ送って着く（覚えの鎖が続く）。
+        while (first + 37 < wanted)
+        {
+            scrolled(down, 37);
+            first += 37;
+            static_cast<void>(down.frame());
+        }
+        scrolled(down, static_cast<std::int32_t>(wanted - first));
+        first = wanted;
+        same = same && frame_matches(down.frame(), expected);
+        // 下へ 5 行行ってから上へ戻す（覚えより上へ戻る）。
+        scrolled(down, 5);
+        static_cast<void>(down.frame());
+        scrolled(down, -5);
+        same = same && frame_matches(down.frame(), expected);
+        // 新しい controller で跳ぶ。
+        Editing jumping(std::optional<core::EditorSettings>{colors_on()});
+        sent(jumping.controller(), app::VisibleLines{shown_lines});
+        open_text(jumping, code_path, joined(lines));
+        scrolled(jumping.controller(), static_cast<std::int32_t>(wanted - 1));
+        same = same && frame_matches(jumping.controller().frame(), expected);
+    }
+    expect(same, "scrolling down, coming back up and jumping give the same depths");
+    const auto both = down.apply_frame(app::SplitPane{core::SplitLayout::vertical});
+    const auto *other =
+        both.other.has_value() ? std::get_if<app::PaneFrame>(&both.other.value()) : nullptr;
+    expect(other != nullptr && frame_matches(both, naive_marks(lines, core::bracket_anchor(980))) &&
+               std::ranges::equal(other->lines, both.lines, {}, &app::LineView::bracket_depths,
+                                  &app::LineView::bracket_depths),
+           "the two split panes show the same depths for the same lines");
+}
+
+// 1 行目に `{`、305 行目に `(b)`、505 行目に `(a)`、ほかは `x` の 700 行。
+[[nodiscard]] std::string anchor_document()
+{
+    std::string text;
+    for (std::size_t line = 1; line <= 700; ++line)
+    {
+        if (line == 1)
+        {
+            text += "{\n";
+            continue;
+        }
+        text += line == 305 ? "(b)\n" : (line == 505 ? "(a)\n" : "x\n");
+    }
+    return text;
+}
+
+// 錨より前で開いた括弧は数えない（限界）。どう来ても同じ答え。
+void verify_anchor_limit()
+{
+    const std::string text = anchor_document();
+    Editing near(std::optional<core::EditorSettings>{colors_on()});
+    sent(near.controller(), app::VisibleLines{shown_lines});
+    open_text(near, code_path, text);
+    scrolled(near.controller(), 299);
+    expect(depths_at(near.controller().frame(), 305) == Marks{mark(1, 1), mark(3, 1)},
+           "a bracket opened after the anchor counts");
+    Editing jumped(std::optional<core::EditorSettings>{colors_on()});
+    sent(jumped.controller(), app::VisibleLines{shown_lines});
+    open_text(jumped, code_path, text);
+    scrolled(jumped.controller(), 499);
+    const auto far = jumped.controller().frame();
+    Editing walked(std::optional<core::EditorSettings>{colors_on()});
+    auto &steps = walked.controller();
+    sent(steps, app::VisibleLines{shown_lines});
+    open_text(walked, code_path, text);
+    for (std::size_t step = 0; step < 9; ++step)
+    {
+        scrolled(steps, 50);
+        static_cast<void>(steps.frame());
+    }
+    scrolled(steps, 49);
+    const auto down = steps.frame();
+    scrolled(steps, 100);
+    static_cast<void>(steps.frame());
+    scrolled(steps, -100);
+    const auto back = steps.frame();
+    const Marks limited{mark(1, 0), mark(3, 0)};
+    expect(far.first_visible.value == 500 && down.first_visible.value == 500 &&
+               back.first_visible.value == 500 && core::bracket_anchor(500) == 257 &&
+               depths_at(far, 505) == limited && depths_at(down, 505) == limited &&
+               depths_at(back, 505) == limited,
+           "a bracket opened before the anchor does not count, whichever way the window came "
+           "(limit)");
+}
+
+// 推奨 2: 字句器の遡りが 200 より短い文書（plain・`:syntax off`・JSON）も、錨から数える。
+void verify_short_backfill_languages()
 {
     std::string text = "{\n";
-    for (std::size_t index = 0; index < 299; ++index)
+    for (std::size_t index = 2; index < 300; ++index)
     {
-        text += "x\n";
+        text += index == 260 ? "(a)\n" : "x\n";
     }
-    text += "(a)\n";
-    Editing fresh(std::optional<core::EditorSettings>{colors_on()});
-    sent(fresh.controller(), app::VisibleLines{shown_lines});
-    open_text(fresh, code_path, text);
-    scrolled(fresh.controller(), 300);
-    const auto far = fresh.controller().frame();
-    expect(far.first_visible.value > 101 && depths_at(far, 301) == Marks{mark(1, 0), mark(3, 0)},
-           "a bracket opened beyond the 200 line backfill does not reach the window (limit)");
-    Editing walked(std::optional<core::EditorSettings>{colors_on()});
-    sent(walked.controller(), app::VisibleLines{shown_lines});
-    open_text(walked, code_path, text);
-    scrolled(walked.controller(), 150);
-    static_cast<void>(walked.controller().frame());
-    scrolled(walked.controller(), 150);
-    const auto kept = walked.controller().frame();
-    expect(depths_at(kept, 301) == Marks{mark(1, 1), mark(3, 1)},
-           "the cache carries the depth from where it was counted");
+    const auto check = [&text](std::string_view path, bool syntax_off, const char *what)
+    {
+        Editing editing(std::optional<core::EditorSettings>{colors_on()});
+        sent(editing.controller(), app::VisibleLines{shown_lines});
+        open_text(editing, path, text);
+        if (syntax_off)
+        {
+            static_cast<void>(run_ex(editing.controller(), "syntax off"));
+        }
+        scrolled(editing.controller(), 254);
+        const auto frame = editing.controller().frame();
+        expect(frame.first_visible.value == 255 &&
+                   depths_at(frame, 260) == Marks{mark(1, 1), mark(3, 1)} &&
+                   (syntax_off || path.ends_with(".json") || frame.syntax_lexed == 0),
+               what);
+    };
+    check(text_path, false, "a plain document counts from the anchor without lexing");
+    check(code_path, true, ":syntax off counts from the anchor");
+    check("C:\\work\\brackets.json", false,
+          "JSON counts from the anchor, not its one line backfill");
 }
 
 // 決定 11: 覚えの捨ては構文の色と同じ所（見えている最初の行より前の編集）。
@@ -504,7 +614,9 @@ void verify_bracket_colors_scope()
 {
     verify_depths();
     verify_random_window();
-    verify_backfill_limit();
+    verify_path_independence();
+    verify_anchor_limit();
+    verify_short_backfill_languages();
     verify_edit_forgets();
     verify_frame_off_and_kinds();
     verify_frame_split();
