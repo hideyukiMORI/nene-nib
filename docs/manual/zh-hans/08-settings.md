@@ -118,7 +118,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 更改界面语言 | `:set language=ja`、`en`、`zh-hans`、`system` | 显示语言 | 跟随 Windows |
 | 更改主题 | `:colorscheme 名称` | 配色 | 跟随 Windows |
 | 更改字号 | `:set fontsize=18` | 字号 | 13.5 pt |
-| 更改字体 | `:set guifont=名称:h字号` | 无（“字体”仅显示） | Cascadia Code |
+| 更改字体 | `:set guifont=名称`（同时更改字号时加 `:h字号`） | 无（“字体”仅显示） | Cascadia Code |
 | 在左侧显示资源管理器 | `:set explorer`、`:set noexplorer` | 资源管理器 | 关闭 |
 
 ### 编辑与功能

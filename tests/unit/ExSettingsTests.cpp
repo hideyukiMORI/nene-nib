@@ -319,11 +319,11 @@ void verify_ex_evaluation()
 void verify_ex_rejections()
 {
     const auto settings = core::default_editor_settings();
-    for (const auto text :
-         {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme", "set",
-          "set number", "set fontsize=41", "set fontsize=12|q", "colorscheme DRACULA",
-          "colorscheme missing", "set guifont=:h12", "set guifont=Consolas",
-          "set guifont=Consolas:h12x", "set guifont=Consolas:hNaN", "colorscheme\n"})
+    for (const auto text : {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme",
+                            "set", "set number", "set fontsize=41", "set fontsize=12|q",
+                            "colorscheme DRACULA", "colorscheme missing", "set guifont=:h12",
+                            "set guifont=Consolas:b", "set guifont=", "set guifont=Consolas:h12x",
+                            "set guifont=Consolas:hNaN", "colorscheme\n"})
     {
         const auto result = core::evaluate_ex(text, settings, Appearance::dark);
         expect(!result, "unsupported Ex must not partially execute");
@@ -338,6 +338,22 @@ void verify_ex_rejections()
     expect(!core::evaluate_ex("\xFF", settings, Appearance::dark), "invalid UTF-8 is rejected");
     expect(!core::evaluate_ex("set guifont=Consolas|q:h12", settings, Appearance::dark),
            "a pipe cannot be stored as part of the font name");
+    // ADR 0150 の 2026-12-01 の追補の決定 7: `:h` を省くと今の大きさのまま字体だけ変わる。
+    auto sized = settings;
+    sized.font_size = core::FontSize::from_points(17.5F).value();
+    const auto named = core::evaluate_ex("set guifont=MS Gothic", sized, Appearance::dark)
+                           .transform([](const core::ExResult &result) { return result.settings; })
+                           .value_or(std::nullopt)
+                           .value_or(settings);
+    expect(named.font_family.text() == "MS Gothic" && named.font_size.points() == 17.5F,
+           "guifont without :h keeps the current size");
+    const auto pointed =
+        core::evaluate_ex("set guifont=MS Gothic:h12", sized, Appearance::dark)
+            .transform([](const core::ExResult &result) { return result.settings; })
+            .value_or(std::nullopt)
+            .value_or(settings);
+    expect(pointed.font_family.text() == "MS Gothic" && pointed.font_size.points() == 12.0F,
+           "guifont with :h still sets the size");
 }
 
 [[nodiscard]] std::string repeated(std::string_view unit, std::size_t count)

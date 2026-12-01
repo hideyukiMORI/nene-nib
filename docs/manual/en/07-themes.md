@@ -45,16 +45,16 @@ You can set the size between 8 and 40 pt. The size you set is saved.
 
 ## Change the font
 
-By default, the text font is Cascadia Code. To change it, type the font name and the size together.
+By default, the text font is Cascadia Code. To change it, type the font name. To change the size as well, add `:h` and the size after the name.
 
 | To do this | Do this | What happens |
 |---|---|---|
-| Change the font | `:set guifont=Consolas:h14` | Sets the text font to Consolas at 14 pt. |
-| See it before you confirm | Press `Ctrl+P` and type `:set guifont=Consolas:h14` | Before you press `Enter`, the text temporarily takes that font and size. Press `Esc` to go back. |
+| Change the font | `:set guifont=Consolas` | Sets the text font to Consolas. The size stays as it is. |
+| Change the font and size | `:set guifont=Consolas:h14` | Sets the text font to Consolas at 14 pt. |
+| Compare fonts as you choose | Press `Ctrl+P` and type `:set guifont=` | Font names are listed. As you move with `↑` / `↓`, the text temporarily takes that font. Press `Enter` to confirm or `Esc` to go back. |
 
-- After `:h`, write the font size in pt. You cannot leave it out.
+- After `:h`, write the font size in pt. If you leave out `:h`, the size stays as it is.
 - You can write a font name that contains spaces as it is.
-- In `Ctrl+P`, typing `:set guifont=` lists the font names. Add `:h` and a size after a name to see it in the text before you confirm.
 - **Font** in the **Text** section of **Settings** shows the name of the current font. You cannot change the font in **Settings**, so use `:set guifont=`.
 
 ## Show relative line numbers

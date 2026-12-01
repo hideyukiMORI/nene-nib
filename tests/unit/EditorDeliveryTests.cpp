@@ -315,6 +315,33 @@ void verify_delivery_font_preview()
                written.value().font_size.points() == 30.5F && editing.settings().writes() == 1,
            "submitting writes the previewed size once");
 }
+
+// 一覧の字体の候補（`:h` なし）は今の大きさで見せ、確定は字体だけを変える（ADR 0150 の
+// 2026-12-01 の追補の決定 7）。
+void verify_delivery_listed_font_preview()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    static_cast<void>(checked_apply(controller, app::InsertText{"preview"}));
+    static_cast<void>(
+        checked_apply(controller, app::VisibleLines{4, core::TextViewGeometry{400, 20, 96}}));
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    static_cast<void>(checked_apply(controller, app::CommandText{":set fontsize=30.5"}));
+    static_cast<void>(checked_apply(controller, app::SubmitCommand{}));
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    static_cast<void>(checked_apply(controller, app::CommandText{":set guifont=Cons"}));
+    const auto listed =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_family(listed) == "Consolas" && shown_points(listed) == 30.5F &&
+               editing.settings().writes() == 1,
+           "a listed family previews at the current size without writing");
+    const auto picked = checked_apply(controller, app::SubmitCommand{});
+    const auto &stored = editing.settings().written();
+    expect(shown_family(picked) == "Consolas" && stored.has_value() &&
+               stored.value().font_family.text() == "Consolas" &&
+               stored.value().font_size.points() == 30.5F && editing.settings().writes() == 2,
+           "submitting a listed family keeps the size and writes once");
+}
 } // namespace
 
 void verify_delivery_contracts()
@@ -324,5 +351,6 @@ void verify_delivery_contracts()
     verify_delivery_settings_and_worker();
     verify_delivery_preview();
     verify_delivery_font_preview();
+    verify_delivery_listed_font_preview();
 }
 } // namespace nenenib::tests

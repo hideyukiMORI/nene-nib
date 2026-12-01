@@ -359,8 +359,8 @@ records in `docs/quality/`.
   ([ADR 0156](docs/adr/0156-syntax-colors-are-column-spans-lexed-from-200-lines-above-and-drawn-by-cutting-glyph-runs.md)).
 - **FR-017 font size** — `Ctrl` + `+` / `-` / `0`, Ctrl + wheel (8–40 pt; *new in 1.2.0*, in steps of 0.5 pt
   from the keys, the wheel, F1 and the settings drawer), `:set fontsize=` and `:set guifont=`
-  (in Ctrl+P and on the `:` line the focused size or `guifont=<name>:h<pt>` previews in the text before `Enter`;
-  `set fontsize=` lists the 0.5 pt steps; [ADR 0150](docs/adr/0150-palette-selection-scrolls-at-the-edge-and-previews-colorschemes.md)),
+  (`:set guifont=<name>` without `:h<pt>` keeps the current size; in Ctrl+P and on the `:` line the focused size or font
+  previews in the text before `Enter`; `set fontsize=` lists the 0.5 pt steps; [ADR 0150](docs/adr/0150-palette-selection-scrolls-at-the-edge-and-previews-colorschemes.md)),
   persisted in `%LOCALAPPDATA%/NeNeNib/settings.v6` (v4 added `ui_language`, `lsp`, `explorer`, `root`, `features` and optional `lsp.<language>.command` lines; *new in 1.1.0*, v5 keeps every v4 key and adds `autoindent` and `finder_preview`; *new in 1.2.0*, v6 keeps every v5 key and adds `caret_motion`, `caret_motion_time`, `caret_sparks`, `pane_resize_step`, `pane_resize_step_vim` and the indent guide keys `indent_guide_style`, `indent_guide_color_count`, `indent_guide_highlight_current` and `indent_guide_width`; limit 16 KiB). The previous v5/v4/v3/v2/v1 files are read only when newer versions are absent and are preserved; `settings.v5` is the file 1.1.0 reads and writes, `settings.v4` the file 1.0.0 reads and writes. Done.
 - **FR-018 operation list and hints** — F1 (or `?` in Ctrl+P) lists available operations with their names,
   descriptions and shortcuts; type to filter, then press Enter to run one. Operations without a key in a mode,

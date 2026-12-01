@@ -128,9 +128,19 @@ using detail::switch_request;
                                                                         EditorSettings settings)
 {
     const auto separator = value.rfind(":h");
+    // `:h<pt>` を省いた名前だけの形は今の大きさで受ける（ADR 0150 の 2026-12-01 の追補の決定 7・
+    // 一覧の候補 `set guifont=<名前>` の確定とプレビューが同じ評価を通る）。`:` を含むのに `:h`
+    // が無い形は今までどおり断る。
     if (separator == std::string_view::npos)
     {
-        return std::unexpected(ExFailure::invalid_font_family);
+        const auto named = DisplayText::parse(trimmed(value));
+        if (value.find(':') != std::string_view::npos || !named)
+        {
+            return std::unexpected(ExFailure::invalid_font_family);
+        }
+        settings.font_family = named.value();
+        return ExResult{settings, std::nullopt, std::nullopt,
+                        clipped_display_text("guifont=" + std::string(value)).value()};
     }
     const auto family = DisplayText::parse(trimmed(value.substr(0, separator)));
     if (!family)
