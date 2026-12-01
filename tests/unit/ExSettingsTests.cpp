@@ -2137,7 +2137,8 @@ void verify_command_history_controller()
 }
 
 // Ex の解析関数の表（Issue #1199）。候補の命令はどれも表のどれかの行に当たり、表の各行は境目の
-// 入力 1 つで当たる欄を返す（`line_command` が先頭・`hardcopy` は `document` の前）。
+// 入力 1 つで当たる欄を返す（`hardcopy` は `document` の前・数字だけの行は範囲だけの行で
+// 表の外・#2048）。
 [[nodiscard]] bool ex_result_has(std::string_view text, auto field)
 {
     const auto result = core::evaluate_ex(text, core::default_editor_settings(), Appearance::dark);

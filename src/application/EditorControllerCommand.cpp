@@ -336,13 +336,11 @@ constexpr std::array<std::pair<char32_t, core::SubstituteReply>, 5> substitute_r
 }
 
 // Ex の答えがキャレットを跳ばす行（範囲だけの行 `:N` `:$` `:+2` `:'a` `:1,3` `:.,.+N`・#2048）。
-// `:'<,'>`（番地の無い要求）と跳ばない命令は値なし。
+// 跳ばない命令は値なし。`:'<,'>`（番地の無い要求）も engine へ渡し、動かさないのは engine の
+// vim_line_jumped と vim_command_operated の 1 か所（R16 の R1）。
 [[nodiscard]] std::optional<core::ExLineRequest> jumped_line(const core::ExResult &result)
 {
-    return result.line.has_value() &&
-                   !result.line.value_or(core::ExLineRequest{}).range.addresses.empty()
-               ? result.line
-               : std::nullopt;
+    return result.line;
 }
 
 // Ex の答えが engine の 1 歩（行を書き換える命令か、範囲だけの行の跳び）なら、その出どころ。
@@ -1174,12 +1172,7 @@ bool EditorController::ran_ex_request(const core::ExResult &result)
         run_tab_request(result.tab.value());
         return true;
     }
-    // `:'<,'>` だけの行（番地の無い要求）は動かさず、知らせも出さない（ADR 0022 の追補 #1526）。
-    // 跳ぶ行は ran_ex_result が先に engine へ流す。
-    if (result.line.has_value())
-    {
-        return true;
-    }
+    // 範囲だけの行（`:'<,'>` だけの行も）は ran_ex_result が先に engine へ流すので、ここへ来ない。
     if (result.window.has_value())
     {
         run_window_command(result.window.value());

@@ -2687,6 +2687,12 @@ namespace
 VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
                         const ExLineRequest &request)
 {
+    // 番地の無い要求（VISUAL の `:` が置く `'<,'>` だけの行）は動かさない（ADR 0022 の追補
+    // #1526 / #2048・窓の Vim の実測）。
+    if (request.range.addresses.empty())
+    {
+        return VimStep{detail::ex_rested(state), VimNoEffect{}};
+    }
     const auto line = detail::ex_line_resolved(view, request.range);
     if (!line)
     {
@@ -2833,9 +2839,11 @@ VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
     // `d:s/a/b/` は置換が先にキャレットを動かすので、範囲は置換の前のキャレット（origin）から今の
     // キャレットまで（ADR 0168 の追補 16・実測）。
     const Offset caret = motion.origin.value_or(view.selection.caret);
-    const auto line = motion.line.has_value()
-                          ? detail::ex_line_resolved(view, motion.line.value().range)
-                          : std::expected<std::size_t, VimSearchNoticeKind>{std::size_t{0}};
+    // 番地の無い要求（`d:'<,'>`）は跳ばない（今のキャレットまでの空の範囲・窓の Vim の
+    // 実測 #2048）。
+    const bool jumps = motion.line.has_value() && !motion.line.value().range.addresses.empty();
+    const auto line = jumps ? detail::ex_line_resolved(view, motion.line.value().range)
+                            : std::expected<std::size_t, VimSearchNoticeKind>{std::size_t{0}};
     if (!line)
     {
         // 行に解けない番地（`d:'a` のマークが無い・`d:-9`）はオペレータを捨てて断る（Vim の
@@ -2844,9 +2852,8 @@ VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
                                   VimRepeatFailure::refused);
     }
     const Offset destination =
-        motion.line.has_value()
-            ? landing_of(view, line_counted(state, line.value()), VimMotion::document_last).offset
-            : view.selection.caret;
+        jumps ? landing_of(view, line_counted(state, line.value()), VimMotion::document_last).offset
+              : view.selection.caret;
     VimStep step = performed(state, view, operator_start(caret, destination),
                              exclusive_range(view.text, characters_between(caret, destination)));
     // INSERT の `Ctrl-o` の印は鍵の出口と同じ 1 本で進める（ADR 0182 の決定 2・4）。確定の鍵は
