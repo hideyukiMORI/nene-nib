@@ -6,6 +6,7 @@
 
 #include "ExDocumentName.hpp"
 #include "ExFeatureOptions.hpp"
+#include "ExNumberValue.hpp"
 #include "ExWindowOptions.hpp"
 #include "Minimap.hpp"
 
@@ -61,6 +62,9 @@ using detail::indent_guide_option;
 using detail::indent_guide_style_option_name;
 using detail::indent_guide_width_option_name;
 using detail::listed_feature_option;
+using detail::number_value;
+using detail::operated;
+using detail::shift_width_refusal;
 using detail::switch_message;
 using detail::switch_request;
 using detail::window_option;
@@ -1130,8 +1134,8 @@ using NumberReader = std::size_t (*)(const EditorSettings &, const ExWindowState
 // 同じ値を置く形だけを受けて何もしない（真偽の表と同じ・#1561）。
 using NumberOption = std::tuple<std::string_view, std::string_view, NumberReader, bool>;
 
-// `:set` の数の option（#1561）。scrolloff は設定、shiftwidth は窓の記憶（#2088・ADR
-// 0196）、tabstop は 固定の値（ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
+// `:set` の数の option（#1561）。scrolloff は設定、shiftwidth は窓の記憶（#2088・ADR 0196）、
+// tabstop は固定の値（ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
 constexpr std::array<NumberOption, 5> number_options{{
     {"scrolloff", "so", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.scrolloff; }, true},
@@ -1402,76 +1406,6 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_ali
     return text;
 }
 
-// 数の値の基数（Vim の do_set の vim_str2nr(STR2NR_ALL)・#1561）。`0x` `0X` は 16 進、`0b` `0B` は
-// 2 進（数字はその後ろ）、0 で始まり 8 と 9 を含まない 2 桁以上は 8 進（`08` は 10 進の 8・実測）。
-[[nodiscard]] std::pair<std::string_view, int> number_base(std::string_view text) noexcept
-{
-    constexpr int hexadecimal = 16;
-    constexpr int octal = 8;
-    constexpr int binary = 2;
-    constexpr int decimal = 10;
-    if (text.size() > 2 && text.front() == '0' && (text[1] == 'x' || text[1] == 'X'))
-    {
-        return {text.substr(2), hexadecimal};
-    }
-    if (text.size() > 2 && text.front() == '0' && (text[1] == 'b' || text[1] == 'B'))
-    {
-        return {text.substr(2), binary};
-    }
-    if (text.size() > 1 && text.front() == '0' &&
-        std::ranges::none_of(text, [](char letter) { return letter == '8' || letter == '9'; }))
-    {
-        return {text.substr(1), octal};
-    }
-    return {text, decimal};
-}
-
-// 数の値（#1561）。Vim の long（32 ビット）に収まる 0〜2147483647。符号と余りの字は受けない
-// （Vim の E521・E487）。
-[[nodiscard]] std::optional<std::uint64_t> number_value(std::string_view text) noexcept
-{
-    constexpr std::uint64_t value_limit = 2147483647;
-    const auto [digits, base] = number_base(text);
-    std::uint64_t value = 0;
-    const auto parsed = std::from_chars(digits.data(), digits.data() + digits.size(), value, base);
-    if (digits.empty() || parsed.ec != std::errc{} || parsed.ptr != digits.data() + digits.size() ||
-        digits.front() == '+' || digits.front() == '-')
-    {
-        return std::nullopt;
-    }
-    return value <= value_limit ? std::optional{value} : std::nullopt;
-}
-
-// `+=` `-=` `^=` の計算（Vim の do_set_option_numeric の OP_ADDING・OP_REMOVING・
-// OP_PREPENDING）。負と 32 ビットを超える値は Vim の端末で E487 になる形なので値なし。
-[[nodiscard]] std::optional<std::uint64_t> operated(char operation, std::uint64_t current,
-                                                    std::uint64_t value) noexcept
-{
-    constexpr std::uint64_t value_limit = 2147483647;
-    std::uint64_t result = value;
-    if (operation == '+')
-    {
-        result = current + value;
-    }
-    if (operation == '-')
-    {
-        if (value > current)
-        {
-            return std::nullopt;
-        }
-        result = current - value;
-    }
-    if (operation == '^')
-    {
-        if (value != 0 && current > value_limit / value)
-        {
-            return std::nullopt;
-        }
-        result = current * value;
-    }
-    return result <= value_limit ? std::optional{result} : std::nullopt;
-}
-
 // 数の option の `=` `+=` `-=` `^=` を `name=<値>` へ（#1561）。値は今の値から計算し、負と範囲の
 // 外は E474 と同じ失敗（Vim の端末は E487・`-es` は負を受けるが窓のある Vim に揃える）。
 // scrolloff の上限を超える値は上限に畳む（Vim は画面の半分で切り詰めるので振る舞いは同じ）。
@@ -1684,7 +1618,7 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
     auto rewritten = rewritten_option(option, settings, window);
     if (rewritten.has_value() && !rewritten.value().has_value())
     {
-        return std::unexpected(rewritten.value().error());
+        return shift_width_refusal(option, window, rewritten.value().error());
     }
     // 窓の決め直し（#1524）は書き換えた後の形で見る（`so&` `hls!` `invwrap` も値を置く・Vim の
     // do_set は反転と既定値でも check_redraw を通る）。
@@ -1773,7 +1707,7 @@ refusal_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     {
         return ExFailure::unsupported_argument;
     }
-    return std::nullopt;
+    return answer.value().stopped;
 }
 
 // 前の引数の答えに次の引数の答えを重ねる。次の引数は重ねた設定と窓の状態で読む（`:set ic ic!` は
@@ -1817,6 +1751,23 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
 // 重ね、知らせは並べる。誤りの引数（受けない形・命令の要求を持つ答え）で止まり、最初の引数なら
 // その失敗、2 つ目より後なら前の分の答えに止まった理由（stopped）を添える（Vim の do_set は誤りの
 // 引数で止まり、前に置いた値は残す・実測）。設定は重ねた 1 つなので保存は 1 回。
+// 重ねている設定と窓の状態（次の引数はこれで読む）。
+using SetPlace = std::pair<EditorSettings, ExWindowState>;
+
+// 次の引数の答えを重ねられれば重ねて知らせを並べる（止まった引数の答えでも、`sw=-1` の sw=8 の
+// ように値を持つなら写す・Vim の do_set は誤りの前に値を置く）。重ねたら真。
+[[nodiscard]] bool stacked(ExResult &combined, std::string &message,
+                           std::expected<ExResult, ExEvaluationFailure> next, SetPlace &place)
+{
+    if (!next.has_value() || carries_request(next.value()))
+    {
+        return false;
+    }
+    message += (message.empty() ? "" : " ") + std::string(next.value().message.text());
+    merge_set_result(combined, std::move(next).value(), place.first, place.second);
+    return true;
+}
+
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
 set_command(std::string_view argument, const EditorSettings &settings, const ExWindowState &window)
 {
@@ -1825,27 +1776,23 @@ set_command(std::string_view argument, const EditorSettings &settings, const ExW
     {
         return set_option(arguments.empty() ? argument : arguments.front(), settings, window);
     }
-    auto first = set_option(arguments.front(), settings, window);
-    const auto refused = refusal_of(first);
-    if (refused.has_value())
+    SetPlace place{settings, window};
+    // 知らせは最後に並べた文で置き換える（最初の引数を重ねられなければ断るので空にならない）。
+    ExResult combined{std::nullopt, std::nullopt, std::nullopt, DisplayText::parse("set").value()};
+    std::string message;
+    for (std::size_t index = 0; index < arguments.size(); ++index)
     {
-        return std::unexpected(refused.value());
-    }
-    EditorSettings current = settings;
-    ExWindowState state = window;
-    ExResult combined{std::nullopt, std::nullopt, std::nullopt, first.value().message};
-    std::string message(first.value().message.text());
-    merge_set_result(combined, std::move(first).value(), current, state);
-    for (const std::string_view typed : std::span{arguments}.subspan(1))
-    {
-        auto next = set_option(typed, current, state);
+        auto next = set_option(arguments[index], place.first, place.second);
         combined.stopped = refusal_of(next);
+        const bool placed = stacked(combined, message, std::move(next), place);
+        if (combined.stopped.has_value() && index == 0 && !placed)
+        {
+            return std::unexpected(combined.stopped.value());
+        }
         if (combined.stopped.has_value())
         {
             break;
         }
-        message += " " + std::string(next.value().message.text());
-        merge_set_result(combined, std::move(next).value(), current, state);
     }
     combined.message = clipped_display_text(message).value();
     return combined;

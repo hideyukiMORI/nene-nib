@@ -241,13 +241,14 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 // （Vim の op_shift の amount）。
 using ShiftBy = std::pair<VimOperator, std::size_t>;
 [[nodiscard]] std::optional<std::string> shifted_line(std::string_view line, ShiftBy shift,
-                                                      const VimIndent &indent);
+                                                      const VimIndent &indent, std::size_t limit);
 [[nodiscard]] VimStep shifted(const VimState &state, const VimEditorView &view,
                               const VimMotionRange &range, ShiftBy shift);
-// `>` が lines 行（または range の覆う行）の字下げを作り直す前に、文書が limit に収まる見込みが
-// あるか（#1341）。1 行に足すのは noexpandtab で多くとも shiftwidth × 回数 / tabstop + tabstop + 1
-// バイト、expandtab で shiftwidth × 回数 + 1 バイト（元の Tab を空白に開く分は作りながら数える・
-// #2088）で、`<` は本文を増やさない。NORMAL の `>>` は 1 段だけなので見ない。
+// VISUAL と矩形の `>` が lines 行（または range の覆う行）の字下げを作り直す前に、文書が limit に
+// 収まる見込みがあるか（#1341）。1 行に足すのは noexpandtab で多くとも
+// shiftwidth × 回数 / tabstop + tabstop + 1 バイト、expandtab で shiftwidth × 回数 + 1 バイト。
+// 元の Tab を空白に開く分（expandtab は `<` でも増える）と NORMAL の `>>` は、shifted が行ごとに
+// 作る前に数える（#2088）。
 [[nodiscard]] bool shift_fits(const VimEditorView &view, std::size_t lines, ShiftBy shift) noexcept;
 [[nodiscard]] bool range_shift_fits(const VimEditorView &view, const VimMotionRange &range,
                                     ShiftBy shift) noexcept;
@@ -362,8 +363,8 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
                                        VimCharacter key);
 // autoindent の字下げ（VimStepInsert.cpp・#1086）。[from, limit) の頭の空白と Tab のバイト数と、
 // その桁の数から作り直した字下げ（Vim の get_indent_str と set_indent・作り直しは vim_indent_text
-// の 1 本で、noexpandtab は Tab と残りの空白、expandtab は全部空白・#2088）。`o` `O` と INSERT
-// の改行は 作り直し、行単位の `c` は元の字下げを残す。
+// の 1 本で、noexpandtab は Tab と残りの空白、expandtab は全部空白・#2088）。`o` `O` と
+// INSERT の改行は作り直し、行単位の `c` は元の字下げを残す。
 [[nodiscard]] std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limit);
 [[nodiscard]] std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
                                          const VimIndent &indent);

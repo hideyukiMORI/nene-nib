@@ -903,9 +903,10 @@ namespace detail
 {
 // 1 行の字下げを動かして作り直す（決定 11・Vim の shift_line と set_indent・#2088）。空行は動かさ
 // ない（Vim の op_shift）。作り直す字下げは vim_indent_text の 1 本（noexpandtab は tabstop ごとの
-// Tab と残りの空白、expandtab は全部空白）。大きすぎる字下げは書かない。
+// Tab と残りの空白、expandtab は全部空白）。作った行が limit バイトを超えるなら、作る前に値なし
+// （#1341・ADR 0159 の決定 7。NORMAL の `>>` も `<<` の expandtab も同じ道で断る）。
 [[nodiscard]] std::optional<std::string> shifted_line(std::string_view line, ShiftBy shift,
-                                                      const VimIndent &indent)
+                                                      const VimIndent &indent, std::size_t limit)
 {
     if (line.empty())
     {
@@ -913,13 +914,13 @@ namespace detail
     }
     const auto [columns, bytes] = indent_of(line);
     const auto moved = shifted_columns(columns, shift, indent);
-    std::string result;
-    if (!moved.has_value() ||
-        vim_indent_size(moved.value(), indent) > result.max_size() - line.size())
+    const std::size_t rest = line.size() - bytes;
+    if (!moved.has_value() || vim_indent_size(moved.value(), indent) > limit ||
+        rest > limit - vim_indent_size(moved.value(), indent))
     {
         return std::nullopt;
     }
-    result = vim_indent_text(moved.value(), indent);
+    std::string result = vim_indent_text(moved.value(), indent);
     result.append(line.substr(bytes));
     return result;
 }
@@ -978,7 +979,9 @@ namespace detail
 // までを 1 つの置き換えにする（undo 1 単位）。キャレットは最初の行の最初の非空白、u の戻り先は
 // 範囲の戻り先。
 // 作り直した字下げが文書を増やす量は、文書の上限の残り（count_room）までにする（#1341・#2088）。
-// expandtab は元の Tab を空白に開くので、行ごとに増えた分を足しながら見る。
+// 行ごとに、作る前に「元の行 + 残り」を上限として shifted_line に渡す（NORMAL の `>>` は
+// 前の見積もりを通らないので、ここが確保の前の断り。expandtab は `<` でも元の Tab を空白に
+// 開いて増える）。
 [[nodiscard]] VimStep shifted(const VimState &state, const VimEditorView &view,
                               const VimMotionRange &range, ShiftBy shift)
 {
@@ -991,8 +994,8 @@ namespace detail
     for (std::size_t line = first.value; line <= last.value; ++line)
     {
         const std::string before = text.line_text(LineNumber{line});
-        const auto moved = shifted_line(before, shift, view.indent);
-        if (!moved.has_value() || moved.value().size() > before.size() + (room - grown))
+        const auto moved = shifted_line(before, shift, view.indent, before.size() + (room - grown));
+        if (!moved.has_value())
         {
             return failed(cancelled(state), VimRepeatFailure::too_large);
         }

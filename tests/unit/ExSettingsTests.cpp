@@ -2648,10 +2648,20 @@ void verify_ex_set_indent_options()
                message_of(core::evaluate_ex("set nosr?", defaults, four)) == "shiftround=on" &&
                !core::evaluate_ex("set sw?", defaults, four).value().indent.has_value(),
            "a question answers the current value and places nothing");
-    for (const auto text : {"set sw=-1", "set sw=abc", "set sw=", "set et=1", "set sw-=9"})
+    for (const auto text : {"set sw=abc", "set sw=", "set sw=4x", "set et=1", "set so=-1"})
     {
         expect(!core::evaluate_ex(text, defaults, four).has_value(),
                (std::string(text) + " is refused").c_str());
+    }
+    // 負・範囲の外の sw は Vim 9.1 と同じく E487 で断ったうえで sw を tabstop の 8 に戻す（R17 の
+    // R3・実測 D:/NeNeNib/temp/r17-2091/measured.md）。答えは値と止まった理由の両方を持つ。
+    for (const auto text :
+         {"set sw=-1", "set sw-=100", "set sw=2147483648", "set ic sw=-1", "set sw=-1 sr!"})
+    {
+        const auto reset = core::evaluate_ex(text, defaults, four);
+        expect(reset.has_value() && reset.value().stopped.has_value() &&
+                   reset.value().indent == std::optional{core::VimIndent{8, true, true}},
+               (std::string(text) + " is refused and puts shiftwidth back to 8").c_str());
     }
 }
 
@@ -2670,6 +2680,11 @@ void verify_ex_set_indent_controller()
            "set sw=4 et stays in the window and is not saved");
     vim_replay(controller, ">>");
     expect(whole_vim_body(controller) == "    a\nb", ">> moves four spaces after set sw=4 et");
+    const auto refused = run_ex(controller, "set sw=-1");
+    const auto after = run_ex(controller, "set sw?");
+    expect(refused.command_message.has_value() && after.command_message.has_value() &&
+               after.command_message.value().text() == "shiftwidth=8",
+           "a refused negative shiftwidth tells the failure and leaves shiftwidth at 8");
 }
 
 // 複数の引数で 2 つ変えても保存は 1 回、止まった行は前の分を写してから断る（#1561）。

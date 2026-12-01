@@ -2,14 +2,14 @@
 
 #include "DisplayText.hpp"
 #include "ExFeatureOptions.hpp"
+#include "ExNumberValue.hpp"
 #include "VimIndent.hpp"
 
-#include <charconv>
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 
 namespace nenenib::core::detail
 {
@@ -29,19 +29,6 @@ namespace
     return result;
 }
 
-// `shiftwidth=N` の N。数の形（基数・負・範囲の外）は前の読み（ExResult.cpp の number_assigned）が
-// 10 進の `shiftwidth=N` へ写してあるので、ここは 10 進だけを読む。読めなければ値なし。
-[[nodiscard]] std::optional<std::size_t> decimal_value(std::string_view text) noexcept
-{
-    std::size_t value = 0;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
-    if (text.empty() || parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size())
-    {
-        return std::nullopt;
-    }
-    return value;
-}
-
 // 字下げの値（ADR 0196 の段 1）。文言は `set wrap` と同じ `name=on` の形と、数は問いと同じ
 // `shiftwidth=N`。字下げの形でなければ値なし。
 [[nodiscard]] std::optional<ExResult> indent_option(std::string_view option,
@@ -52,12 +39,12 @@ namespace
     constexpr std::string_view width_head = "shiftwidth=";
     if (option.starts_with(width_head))
     {
-        const auto width = decimal_value(option.substr(width_head.size()));
+        const auto width = number_value(option.substr(width_head.size()));
         if (!width.has_value())
         {
             return std::nullopt;
         }
-        indent.shift_width = width.value();
+        indent.shift_width = static_cast<std::size_t>(width.value());
         message = std::string(option);
     }
     else if (option == "expandtab" || option == "noexpandtab")
@@ -88,5 +75,28 @@ std::optional<ExResult> window_option(std::string_view option, const ExWindowSta
         return wrapscan;
     }
     return indent_option(option, window);
+}
+
+std::expected<ExResult, ExEvaluationFailure> shift_width_refusal(std::string_view option,
+                                                                 const ExWindowState &window,
+                                                                 ExEvaluationFailure failure)
+{
+    constexpr std::string_view name = "shiftwidth";
+    const std::size_t equals = option.find('=');
+    const std::string_view head = option.substr(0, equals);
+    const bool named =
+        head == name || (head.size() == name.size() + 1 && head.starts_with(name) &&
+                         (head.back() == '+' || head.back() == '-' || head.back() == '^'));
+    if (equals == std::string_view::npos || !named || !numeric_text(option.substr(equals + 1)))
+    {
+        return std::unexpected(failure);
+    }
+    VimIndent indent = window.indent;
+    indent.shift_width = vim_tab_stop;
+    ExResult result{std::nullopt, std::nullopt, std::nullopt,
+                    DisplayText::parse("shiftwidth=" + std::to_string(vim_tab_stop)).value()};
+    result.indent = indent;
+    result.stopped = failure;
+    return result;
 }
 } // namespace nenenib::core::detail

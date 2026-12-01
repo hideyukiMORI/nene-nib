@@ -666,6 +666,7 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
             VimEditorView replay_view{text, here, view.viewport};
             replay_view.document_limit = view.document_limit;
             replay_view.autoindent = view.autoindent;
+            replay_view.indent = view.indent;
             VimStep keyed = detail::auto_indent_noted(
                 replaying, text, replayed_key(replaying, replay_view, key), key);
             replaying = std::move(keyed.next);

@@ -135,9 +135,9 @@ class EditorState final
     // `:set language=` だけ（どちらも T1b）。
     [[nodiscard]] core::DisplayLanguage display_language() const noexcept;
     [[nodiscard]] EditorState with_display_language(core::DisplayLanguage language) const;
-    // Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。窓に 1
-    // つで、
-    // タブの切り替えでは変わらない。保存しない（設定にもセッションにも入れない・起動し直すと既定）。
+    // Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。
+    // 窓に 1 つで、タブの切り替えでは変わらない。保存しない（設定にもセッションにも入れない・
+    // 起動し直すと既定）。
     // 置くのは `:set` の答えを写す 1 か所、読むのは engine の view を作る所と整形の値。
     [[nodiscard]] const core::VimIndent &vim_indent() const noexcept;
     [[nodiscard]] EditorState with_vim_indent(core::VimIndent indent) const;

@@ -6978,5 +6978,10 @@
   {"name":"indent-ai-sw4-et-sr-o-spaces","text":"        x\n\t  y\n  \tz\n    \tw\nv","keys":"ox<Esc>","settings":["set autoindent","set shiftwidth=4 expandtab sr"]},
   {"name":"indent-ai-sw4-et-sr-o-tab-spaces","text":"        x\n\t  y\n  \tz\n    \tw\nv","keys":"jox<Esc>","settings":["set autoindent","set shiftwidth=4 expandtab sr"]},
   {"name":"indent-ai-sw4-et-sr-O-space-tab","text":"        x\n\t  y\n  \tz\n    \tw\nv","keys":"jjOx<Esc>","settings":["set autoindent","set shiftwidth=4 expandtab sr"]},
-  {"name":"indent-ai-sw4-et-sr-enter-mixed","text":"        x\n\t  y\n  \tz\n    \tw\nv","keys":"3jA<CR>x<Esc>","settings":["set autoindent","set shiftwidth=4 expandtab sr"]}
+  {"name":"indent-ai-sw4-et-sr-enter-mixed","text":"        x\n\t  y\n  \tz\n    \tw\nv","keys":"3jA<CR>x<Esc>","settings":["set autoindent","set shiftwidth=4 expandtab sr"]},
+  {"name":"indent-ai-sw4-et-counted-o","text":"\t  ab","keys":"3ox<Esc>","settings":["set autoindent","set sw=4 et"]},
+  {"name":"indent-ai-sw4-noet-counted-o","text":"        ab","keys":"3ox<Esc>","settings":["set autoindent","set sw=4 noet"]},
+  {"name":"indent-ai-sw2-et-counted-enter","text":"\tab","keys":"3A<CR>x<Esc>","settings":["set autoindent","set sw=2 et"]},
+  {"name":"indent-sw4-et-counted-lines","text":"a\n  b\n    c\n\td\n\n      e\n   f","keys":"j3>>","settings":["set sw=4 et"]},
+  {"name":"indent-sw4-et-multibyte","text":"  あいう\n\t全角","keys":">>j>>","settings":["set sw=4 et"]}
 ]

@@ -34,8 +34,8 @@ struct VirtualColumn
 inline constexpr std::size_t vim_tab_stop = 8;
 
 // Vim の shiftwidth の既定値（8・ADR 0015 の決定 11）。値は窓の記憶の VimIndent が持ち（#2088・
-// ADR 0196 の段 1・保存しない）、engine はこの定数ではなく VimEditorView.indent
-// を読む。ここは既定値 の名前だけ。
+// ADR 0196 の段 1・保存しない）、engine はこの定数ではなく VimEditorView.indent を読む。
+// ここは既定値の名前だけ。
 inline constexpr std::size_t vim_shift_width = 8;
 
 // 1 つの code point の表示幅（表は DisplayWidthRange.hpp・Tab はここに来ない）。

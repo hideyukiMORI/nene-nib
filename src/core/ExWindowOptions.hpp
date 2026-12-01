@@ -1,14 +1,16 @@
 #pragma once
 
+#include "ExEvaluationFailure.hpp"
 #include "ExResult.hpp"
 #include "ExWindowState.hpp"
 
+#include <expected>
 #include <optional>
 #include <string_view>
 
 // `:set` の option のうち、値を設定に載せずに窓の記憶に持つもの（'wrapscan'・#1561 と、字下げの
-// 'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。読むのは ExResult.cpp の `:set`
-// の 読みだけ。
+// 'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。読むのは ExResult.cpp の
+// `:set` の読みだけ。
 namespace nenenib::core::detail
 {
 // 長い名前の今の読みの形へ写した後の 1 つの引数（`wrapscan` `nowrapscan`・`shiftwidth=N`・
@@ -16,4 +18,11 @@ namespace nenenib::core::detail
 // 保存しない。当たらなければ空。
 [[nodiscard]] std::optional<ExResult> window_option(std::string_view option,
                                                     const ExWindowState &window);
+// 数の option の値の形が断られた引数（failure）。'shiftwidth' を負・範囲の外の数にする形（`sw=-1`
+// `sw-=100` `sw=2147483648`）は、Vim 9.1 と同じく E487 で断ったうえで sw を tabstop（8）に戻す
+// （check_num_option_bounds・#2088 のレビュー R3）。答えは sw=8 の indent と、止まった理由の
+// failure。ほかの形は failure のまま。
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+shift_width_refusal(std::string_view option, const ExWindowState &window,
+                    ExEvaluationFailure failure);
 } // namespace nenenib::core::detail

@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 7fb37b4f7faaf5286ba6f92c644782965934db36d3f16692b74a5e821e8cbcc9 / 6980 fixtures
+// fixtures.json: sha256 2f10e3427800d1cd026969813ec6edfbbbdfe79b42cc9033a3af86bf1c93e37d / 6985 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 6980> vim_fixtures{{
+constexpr std::array<VimFixture, 6985> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -6992,6 +6992,11 @@ constexpr std::array<VimFixture, 6980> vim_fixtures{{
     {"indent-ai-sw4-et-sr-o-tab-spaces", "        x\n\t  y\n  \tz\n    \tw\nv", "jox<Esc>", "        x\n\t  y\n          x\n  \tz\n    \tw\nv", 3, 11, "", "", std::nullopt, std::nullopt, std::nullopt, "set autoindent\nset shiftwidth=4 expandtab sr"},
     {"indent-ai-sw4-et-sr-O-space-tab", "        x\n\t  y\n  \tz\n    \tw\nv", "jjOx<Esc>", "        x\n\t  y\n        x\n  \tz\n    \tw\nv", 3, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set autoindent\nset shiftwidth=4 expandtab sr"},
     {"indent-ai-sw4-et-sr-enter-mixed", "        x\n\t  y\n  \tz\n    \tw\nv", "3jA<CR>x<Esc>", "        x\n\t  y\n  \tz\n    \tw\n        x\nv", 5, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set autoindent\nset shiftwidth=4 expandtab sr"},
+    {"indent-ai-sw4-et-counted-o", "\t  ab", "3ox<Esc>", "\t  ab\n          x\n          x\n          x", 4, 11, "", "", std::nullopt, std::nullopt, std::nullopt, "set autoindent\nset sw=4 et"},
+    {"indent-ai-sw4-noet-counted-o", "        ab", "3ox<Esc>", "        ab\n\tx\n\tx\n\tx", 4, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set autoindent\nset sw=4 noet"},
+    {"indent-ai-sw2-et-counted-enter", "\tab", "3A<CR>x<Esc>", "\tab\n        x\n        x\n        x", 4, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set autoindent\nset sw=2 et"},
+    {"indent-sw4-et-counted-lines", "a\n  b\n    c\n\td\n\n      e\n   f", "j3>>", "a\n      b\n        c\n            d\n\n      e\n   f", 2, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set sw=4 et"},
+    {"indent-sw4-et-multibyte", "  あいう\n\t全角", ">>j>>", "      あいう\n            全角", 2, 13, "", "", std::nullopt, std::nullopt, std::nullopt, "set sw=4 et"},
 }};
 } // namespace nenenib::tests
 // clang-format on

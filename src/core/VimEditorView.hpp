@@ -55,9 +55,9 @@ struct VimEditorView
     // 改行・`o` `O`・行単位の `c` と、写した字下げを消す鍵（Esc・上下・`Ctrl-o`）と `Ctrl-u` の
     // 止まりで読む。偽なら INSERT の道は今のまま（分岐 1 つ）。
     bool autoindent = false;
-    // 字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。controller
-    // が窓の 記憶（EditorState::vim_indent）から写し、engine は `>` `<`（行・VISUAL・矩形）と
-    // autoindent の 字下げを作り直すときだけ読む。既定は本物の Vim の既定（sw=8・noet・nosr）。
+    // 字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。controller が
+    // 窓の記憶（EditorState::vim_indent）から写し、engine は `>` `<`（行・VISUAL・矩形）と
+    // autoindent の字下げを作り直すときだけ読む。既定は本物の Vim の既定（sw=8・noet・nosr）。
     VimIndent indent{};
     // 回数なしの `Ctrl-w > < + -` の升の数（設定の `pane_resize_step` と `pane_resize_step_vim`・
     // #1972）。controller が vim_uncounted_pane_cells で置き、既定は本物の Vim と同じ 1。

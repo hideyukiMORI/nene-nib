@@ -1538,6 +1538,17 @@ void verify_huge_count_shift_refused_with_expandtab()
     expect(ruled_failure(rest, {"a\nb", Offset{0}}, "V999999999>", LimitedRule{103, spaces}) ==
                refused,
            "Vj999999999> with expandtab is refused before it is built");
+    // NORMAL の `>>` は前の見積もりを通らない。sw=2147483647 et の `>>` は約 2 GiB の空白を作る前に
+    // 断る（R17 の M1）。
+    const nenenib::core::VimIndent widest{2147483647, true, false};
+    expect(ruled_failure(rest, {"a\nb", Offset{0}}, ">>", LimitedRule{103, widest}) == refused &&
+               ruled_failure(rest, {"a\nb", Offset{0}}, "3>>", LimitedRule{103, widest}) == refused,
+           ">> with a huge shiftwidth is refused before the indent is built");
+    // expandtab の `<<` も元の Tab を空白に開いて増える（`\t\t\tx` は sw=4 で空白 20 個 + x の
+    // 21 バイト・増えは 17・R17 の R1）。
+    expect(!ruled_failure(rest, {"\t\t\tx", Offset{0}}, "<<", LimitedRule{21, four}).has_value() &&
+               ruled_failure(rest, {"\t\t\tx", Offset{0}}, "<<", LimitedRule{20, four}) == refused,
+           "<< with expandtab counts the spaces of the old Tabs against the document limit");
 }
 
 // VISUAL の回数つきの `>` と矩形の `>` も同じ上限（#1341）。1 行に足すのは多くとも回数 + 9 バイト
