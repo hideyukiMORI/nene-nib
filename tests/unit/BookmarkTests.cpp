@@ -101,7 +101,7 @@ app::EditorFrame palette(Editing &editing, std::string_view query)
 void verify_editing()
 {
     ScriptedFiles files;
-    const auto first = app::bookmarks_toggled({}, path_of("C:\\a.txt"), files);
+    const auto first = app::bookmarks_toggled(app::FileBookmarks{}, path_of("C:\\a.txt"), files);
     expect(first.has_value() && joined(first.value()) == "C:\\a.txt|",
            "the first file is appended");
     const auto next =
@@ -354,6 +354,7 @@ void verify_bookmarks_contracts()
     verify_ignored_inputs();
     verify_operation_list_ignored();
     verify_vim_pending();
+    verify_folder_bookmarks_contracts();
 }
 
 void verify_bookmarks_scope()

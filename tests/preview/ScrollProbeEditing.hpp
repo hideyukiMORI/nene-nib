@@ -14,6 +14,7 @@
 #include "ScriptedCodePages.hpp"
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFiles.hpp"
+#include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
 #include "ScriptedFonts.hpp"
 #include "ScriptedHistory.hpp"
@@ -72,6 +73,7 @@ class ScrollProbeEditing final
                                         history_,
                                         folders_,
                                         bookmarks_,
+                                        folder_bookmarks_,
                                         layouts_,
                                         autosave_,
                                         fonts_,
@@ -103,6 +105,7 @@ class ScrollProbeEditing final
     ScriptedHistory history_;
     ScriptedFolders folders_;
     ScriptedBookmarks bookmarks_;
+    ScriptedFolderBookmarks folder_bookmarks_;
     ui::win32::BodyTextLayouts layouts_;
     ScriptedAutosave autosave_;
     ScriptedFonts fonts_;

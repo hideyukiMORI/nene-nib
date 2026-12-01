@@ -41,6 +41,7 @@
 #include "ScriptedClock.hpp"
 #include "ScriptedCodePages.hpp"
 #include "ScriptedFiles.hpp"
+#include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
 #include "ScriptedFonts.hpp"
 #include "ScriptedHistory.hpp"
@@ -553,41 +554,23 @@ void verify_recency_ranked()
     ScriptedReveal reveal;
     ScriptedLinkOpen links;
     ScriptedLanguageRoots language_roots;
-    ScriptedLanguageServerSearch language_server_search;
+    ScriptedLanguageServerSearch searches;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
+    ScriptedFolderBookmarks folder_marks;
     ScriptedTextLayouts text_layouts;
     ScriptedDocumentReads reads{files, code_pages};
     ScriptedLanguageServer language_server;
-    EditorController controller(EditorPorts{appearance,
-                                            clipboard,
-                                            files,
-                                            code_pages,
-                                            settings,
-                                            themes,
-                                            session,
-                                            history,
-                                            folders,
-                                            bookmarks,
-                                            text_layouts,
-                                            autosave,
-                                            fonts,
-                                            bell,
-                                            markdown,
-                                            reads,
-                                            language_server,
-                                            wall_clock,
-                                            printer,
-                                            shell_registration,
-                                            images,
-                                            start_lists,
-                                            ui_language,
-                                            project_search,
-                                            previews,
-                                            reveal,
-                                            links,
-                                            language_roots,
-                                            language_server_search},
+    EditorController controller(EditorPorts{appearance,     clipboard,      files,
+                                            code_pages,     settings,       themes,
+                                            session,        history,        folders,
+                                            bookmarks,      folder_marks,   text_layouts,
+                                            autosave,       fonts,          bell,
+                                            markdown,       reads,          language_server,
+                                            wall_clock,     printer,        shell_registration,
+                                            images,         start_lists,    ui_language,
+                                            project_search, previews,       reveal,
+                                            links,          language_roots, searches},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }

@@ -589,5 +589,14 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::palette_empty_code_actions, "No fixes yet. Ask with {0} at the caret (Vim: {1})"},
     {UiMessage::notice_code_action_waiting,
      "The language server has not answered the previous fix yet, so this fix was not applied"},
+    {UiMessage::operation_toggle_root_bookmark_name, "Bookmark Current Folder"},
+    {UiMessage::operation_toggle_root_bookmark_description,
+     "Add the root folder to the bookmarks or remove it (choose it with * in Ctrl+P to switch "
+     "the root)"},
+    {UiMessage::palette_origin_folder_bookmark, "Folder"},
+    {UiMessage::notice_root_bookmark_needs_root, "There is no root folder. Set it with :set root="},
+    {UiMessage::notice_folder_bookmark_added, "Folder bookmark added"},
+    {UiMessage::notice_folder_bookmark_removed, "Folder bookmark removed"},
+    {UiMessage::notice_folder_bookmark_missing, "Folder not found: {0}"},
 }};
 } // namespace nenenib::core

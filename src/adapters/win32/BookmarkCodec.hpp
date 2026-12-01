@@ -8,6 +8,7 @@
 #include <expected>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace nenenib::adapters::win32
 {
@@ -18,8 +19,14 @@ inline constexpr std::size_t maximum_bookmark_lines = application::bookmark_limi
 
 // 形式（UTF-8・書きは LF・読みは CRLF と BOM も受ける）:
 //   version=1
-//   <パス>   ← 1 行 1 ファイル・登録順
+//   <パス>   ← 1 行 1 つ・登録順
 // 空行・絶対でないパス・FilePath が拒むものは、一部だけ返さず全体を拒む。
+// bookmarks.v1（ファイル）と folders.v1（フォルダ・ADR 0198 の決定 1）は同じ形で、読み書きは
+// この経路の列の 1 本。
+[[nodiscard]] std::expected<std::vector<core::FilePath>, application::FileBookmarksFailure>
+decode_bookmark_paths(std::string_view bytes);
+[[nodiscard]] std::expected<std::string, application::FileBookmarksFailure>
+encode_bookmark_paths(const std::vector<core::FilePath> &paths);
 [[nodiscard]] std::expected<application::FileBookmarks, application::FileBookmarksFailure>
 decode_bookmarks(std::string_view bytes);
 [[nodiscard]] std::expected<std::string, application::FileBookmarksFailure>

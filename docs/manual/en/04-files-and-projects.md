@@ -118,6 +118,8 @@ In Nib, you choose a project folder as the root: the top folder for the Explorer
 - You can also use settings commands by pressing `Ctrl+P` and typing them after `:`.
 - The root you choose is saved in the settings and stays the same the next time you start Nib.
 - The folder dialog box also shows the installed WSL (Windows Subsystem for Linux) distributions, at the location `\\wsl.localhost\<name>`.
+- To keep a root you use often, choose **Bookmark Current Folder** in **All Commands** (`F1`). It appears at the top of `*` in **Files and Tabs** (`Ctrl+P`) as a **Folder**; choosing it makes that folder the root (the open tabs stay as they are). To remove it, select it in the list and press `Ctrl+D` (`Ctrl+Shift+D` in Vim mode).
+- If a bookmarked folder cannot be found, "Folder not found" appears and the root does not change. The bookmark stays.
 
 ## Use the Explorer
 

@@ -68,6 +68,7 @@
 #include "TextEncoding.hpp"
 #include "ToggleBookmark.hpp"
 #include "ToggleExplorer.hpp"
+#include "ToggleRootBookmark.hpp"
 #include "UiMessage.hpp"
 #include "UnregisterShell.hpp"
 #include "UnsavedTab.hpp"
@@ -524,6 +525,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::format_selection, &EditorWindow::run_format_selection},
         {core::EditorOperation::rename_symbol, &EditorWindow::run_rename_symbol},
         {core::EditorOperation::quick_fix, &EditorWindow::run_quick_fix},
+        {core::EditorOperation::toggle_root_bookmark, &EditorWindow::run_toggle_root_bookmark},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -577,6 +579,13 @@ void EditorWindow::run_list_operations()
 void EditorWindow::run_toggle_bookmark()
 {
     send(application::ToggleBookmark{});
+}
+
+// 今のフォルダのブックマーク（#1978 の段 R1・ADR 0198 の決定 3）。root が空かは controller が
+// 決める。
+void EditorWindow::run_toggle_root_bookmark()
+{
+    send(application::ToggleRootBookmark{});
 }
 
 void EditorWindow::run_find()

@@ -74,6 +74,7 @@
 #include "ScriptedClock.hpp"
 #include "ScriptedCodePages.hpp"
 #include "ScriptedFiles.hpp"
+#include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
 #include "ScriptedFonts.hpp"
 #include "ScriptedHistory.hpp"
@@ -420,35 +421,17 @@ class AppearanceFakes final
     [[nodiscard]] nenenib::application::EditorPorts
     ports(const nenenib::application::AppearancePort &appearance)
     {
-        return nenenib::application::EditorPorts{appearance,
-                                                 board,
-                                                 files,
-                                                 code_pages,
-                                                 settings,
-                                                 themes,
-                                                 session,
-                                                 history,
-                                                 folders,
-                                                 bookmarks,
-                                                 text_layouts,
-                                                 autosave,
-                                                 fonts,
-                                                 bell,
-                                                 markdown,
-                                                 reads,
-                                                 language_server,
-                                                 wall_clock,
-                                                 printer,
-                                                 shell_registration,
-                                                 images,
-                                                 start_lists,
-                                                 ui_language,
-                                                 project_search,
-                                                 previews,
-                                                 reveal,
-                                                 links,
-                                                 language_roots,
-                                                 language_server_search};
+        return nenenib::application::EditorPorts{
+            appearance,     board,          files,
+            code_pages,     settings,       themes,
+            session,        history,        folders,
+            bookmarks,      folder_marks,   text_layouts,
+            autosave,       fonts,          bell,
+            markdown,       reads,          language_server,
+            wall_clock,     printer,        shell_registration,
+            images,         start_lists,    ui_language,
+            project_search, previews,       reveal,
+            links,          language_roots, language_server_search};
     }
 
   private:
@@ -477,6 +460,7 @@ class AppearanceFakes final
     ScriptedLanguageServerSearch language_server_search;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
+    ScriptedFolderBookmarks folder_marks;
     ScriptedTextLayouts text_layouts;
     ScriptedDocumentReads reads{files, code_pages};
     ScriptedLanguageServer language_server;

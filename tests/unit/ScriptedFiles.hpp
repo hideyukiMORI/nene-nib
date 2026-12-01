@@ -70,6 +70,18 @@ class ScriptedFiles final : public FilePort
         same_.emplace_back(std::move(left), std::move(right));
     }
 
+    // 在るフォルダとして答える経路（root のブックマーク・ADR 0198 の決定 5）。ほかは無い。
+    void hold_folder(std::string folder)
+    {
+        folders_.push_back(std::move(folder));
+    }
+
+    // folder_exists が呼ばれた回数（選んだときの 1 回だけ・一覧を作るときは呼ばない）。
+    [[nodiscard]] std::size_t folder_checks() const noexcept
+    {
+        return folder_checks_;
+    }
+
     // read が呼ばれた回数（同じファイルを開き直しても読み直さないことを見る）。
     [[nodiscard]] std::size_t reads() const noexcept
     {
@@ -180,7 +192,15 @@ class ScriptedFiles final : public FilePort
                                    });
     }
 
+    [[nodiscard]] bool folder_exists(const FilePath &folder) const override
+    {
+        ++folder_checks_;
+        return std::ranges::find(folders_, folder.text()) != folders_.end();
+    }
+
   private:
+    std::vector<std::string> folders_;
+    mutable std::size_t folder_checks_ = 0;
     Bytes content_{std::unexpected(FileFailure::not_found)};
     bool throws_on_write_ = false;
     std::optional<std::expected<FilePath, FileFailure>> resolved_;

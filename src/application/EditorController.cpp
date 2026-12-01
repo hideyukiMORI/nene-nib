@@ -223,7 +223,8 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // の追補 24）と全面プレビューのマウス（PointPreview・改訂 18）は使う人の操作なので、ここにも
 // begin_intent にも書かない。
 // エクスプローラーの意図（ToggleExplorer・ExplorerKey・PointExplorer・ScrollExplorer・
-// ExplorerRootChosen）も使う人の操作なので、どちらにも書かない（ADR 0162 の決定 4）。面の幅の
+// ExplorerRootChosen）も使う人の操作なので、どちらにも書かない（ADR 0162 の決定 4）。root の
+// ブックマークの付け外し（ToggleRootBookmark・ADR 0198 の決定 3）も同じ側。面の幅の
 // ドラッグ（ResizeExplorer・ADR 0162 の追補 D78）も使う人の操作の側で、どちらにも書かない。2 枠の
 // 境界のドラッグ（ResizeSplit）と鍵（ResizePane・ADR 0148 の 2026-11-22 の追補）も同じ側。
 // 面の上のマウスを載せた行（HoverExplorer・#1390）は帯の hover と同じく使う人の操作ではなく、

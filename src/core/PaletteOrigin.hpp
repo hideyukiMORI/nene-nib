@@ -29,7 +29,10 @@ enum class PaletteOrigin : std::uint8_t
     // 言語サーバーの記号の答え（#1955）。
     symbol,
     // 言語サーバーのクイックフィックスの答え（#2005）。
-    code_action
+    code_action,
+    // 登録したフォルダ（root のブックマーク・ADR 0198 の決定 2）。`*` の出どころ（bookmarks）に
+    // 混ぜ、files の検索にも出す。選ぶと root を切り替える。
+    folder_bookmark
 };
 
 // 行の右に添える補足の文言（ADR 0060 の決定 3）。文は表示言語の文の表（#1019）。

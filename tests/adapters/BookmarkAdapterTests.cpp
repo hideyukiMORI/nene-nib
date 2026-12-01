@@ -1,4 +1,5 @@
-// Issue #278: 明示登録（bookmarks.v1）のコーデックと adapter
+// Issue #278: 明示登録（bookmarks.v1）のコーデックと adapter、#1978 の段 R1 のフォルダの登録
+// （folders.v1・ADR 0198 の決定 1・同じコーデックと読み書きの 1 本）
 // を、temporary_test_directory（#1103）の中の一時フォルダで測る（QLT-013 / ADR 0063 の決定
 // 4）。使う人の %LOCALAPPDATA% には触れない。
 // 一時フォルダの名前は固定で、冒頭で消して作り直す。時刻も乱数も使わない（ARC-007）。
@@ -9,6 +10,7 @@
 #include "TemporaryTestDirectory.hpp"
 #include "Win32BookmarkAdapter.hpp"
 #include "Win32FileAdapter.hpp"
+#include "Win32FolderBookmarkAdapter.hpp"
 
 #include <windows.h>
 
@@ -24,11 +26,13 @@ namespace
 namespace core = nenenib::core;
 namespace adapters = nenenib::adapters::win32;
 using nenenib::application::FileBookmarks;
+using nenenib::application::FolderBookmarks;
 using Failure = nenenib::application::FileBookmarksFailure;
 
 constexpr wchar_t folder[] = L"nib-bookmark-files";
 constexpr wchar_t profile[] = L"nib-bookmark-files/profile";
 constexpr wchar_t listed[] = L"nib-bookmark-files/profile/bookmarks.v1";
+constexpr wchar_t folders_listed[] = L"nib-bookmark-files/profile/folders.v1";
 constexpr wchar_t large[] = L"nib-bookmark-files/large.v1";
 
 std::size_t &failures()
@@ -62,6 +66,7 @@ void remove_file(const std::wstring &name)
 void reset_folder()
 {
     remove_file(listed);
+    remove_file(folders_listed);
     remove_file(large);
     RemoveDirectoryW(profile);
     RemoveDirectoryW(folder);
@@ -71,6 +76,7 @@ void reset_folder()
 void clean_folder()
 {
     remove_file(listed);
+    remove_file(folders_listed);
     remove_file(large);
     RemoveDirectoryW(profile);
     expect(RemoveDirectoryW(folder) != 0, "the temporary folder is removed");
@@ -278,6 +284,74 @@ void verify_adapter_failures(adapters::Win32FileAdapter &files)
     expect(!unsaved && unsaved.error() == Failure::location_unavailable,
            "an unavailable location cannot be written");
 }
+// folders.v1 は bookmarks.v1 と同じ形で、同じ置き場の別のファイル（ADR 0198 の決定 1）。
+FolderBookmarks three_folders()
+{
+    return FolderBookmarks{{path_of("C:\\work\\a b\\日本語"), path_of("D:/notes"),
+                            path_of("\\\\server\\share\\proj, 2026=09")}};
+}
+
+bool same_folders(const FolderBookmarks &left, const FolderBookmarks &right)
+{
+    return same_bookmarks(FileBookmarks{left.folders}, FileBookmarks{right.folders});
+}
+
+void verify_folder_adapter(adapters::Win32FileAdapter &files)
+{
+    adapters::Win32FolderBookmarkAdapter folders(files,
+                                                 path_of("nib-bookmark-files/profile/folders.v1"));
+    const auto missing = folders.read();
+    expect(missing.has_value() && missing.value().folders.empty(),
+           "a missing folders.v1 reads as an empty list");
+    expect(folders.write(three_folders()).has_value(), "the folder list is written");
+    adapters::Win32FolderBookmarkAdapter restarted(
+        files, path_of("nib-bookmark-files/profile/folders.v1"));
+    const auto restored = restarted.read();
+    expect(restored.has_value() && same_folders(restored.value(), three_folders()),
+           "the written folder list is read back");
+    adapters::Win32BookmarkAdapter bookmarks(files,
+                                             path_of("nib-bookmark-files/profile/bookmarks.v1"));
+    const auto files_list = bookmarks.read();
+    expect(files_list.has_value() && files_list.value().files.empty(),
+           "writing folders.v1 never touches bookmarks.v1");
+    const auto stored = files.read(path_of("nib-bookmark-files/profile/folders.v1"), 4096);
+    expect(stored.has_value() &&
+               stored.value().view() ==
+                   adapters::encode_bookmarks(FileBookmarks{three_folders().folders})
+                       .value_or(std::string{}),
+           "folders.v1 has the same bytes as a bookmarks.v1 of the same paths");
+    expect(files.write(path_of("nib-bookmark-files/profile/folders.v1"), "version=1\nrelative\n")
+               .has_value(),
+           "a broken folder list is written");
+    const auto broken = folders.read();
+    expect(!broken && broken.error() == Failure::malformed,
+           "the adapter reports a broken folder list");
+    const auto kept = files.read(path_of("nib-bookmark-files/profile/folders.v1"), 4096);
+    expect(kept.has_value() && kept.value().view() == "version=1\nrelative\n",
+           "reading a broken folder list never rewrites it");
+    adapters::Win32FolderBookmarkAdapter unavailable(
+        files, std::unexpected(Failure::location_unavailable));
+    const auto nowhere = unavailable.read();
+    expect(!nowhere && nowhere.error() == Failure::location_unavailable,
+           "an unavailable folder location is distinct from a missing list");
+    const auto unsaved = unavailable.write(three_folders());
+    expect(!unsaved && unsaved.error() == Failure::location_unavailable,
+           "an unavailable folder location cannot be written");
+    const auto local = adapters::local_folder_bookmark_path();
+    expect(!local.has_value() || local.value().file_name() == "folders.v1",
+           "the folder list sits beside the settings as folders.v1");
+}
+
+// FilePort::folder_exists（ADR 0198 の決定 5）。フォルダだけが「在る」。
+void verify_folder_exists(adapters::Win32FileAdapter &files)
+{
+    expect(files.folder_exists(path_of("nib-bookmark-files/profile")), "an existing folder exists");
+    expect(!files.folder_exists(path_of("nib-bookmark-files/profile/folders.v1")),
+           "a file is not a folder");
+    expect(!files.folder_exists(path_of("nib-bookmark-files/missing")),
+           "a missing folder does not exist");
+}
+
 int run_tests()
 {
     verify_round_trips();
@@ -288,6 +362,8 @@ int run_tests()
     adapters::Win32FileAdapter files;
     verify_adapter_round_trip(files);
     verify_adapter_failures(files);
+    verify_folder_adapter(files);
+    verify_folder_exists(files);
     clean_folder();
     std::printf("Bookmark adapter: %zu checks, %zu failures\n", checks(), failures());
     return failures() == 0 ? 0 : 1;

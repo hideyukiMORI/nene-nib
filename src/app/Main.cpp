@@ -27,6 +27,7 @@
 #include "Win32DocumentReader.hpp"
 #include "Win32FileAdapter.hpp"
 #include "Win32FolderAdapter.hpp"
+#include "Win32FolderBookmarkAdapter.hpp"
 #include "Win32FontCollationAdapter.hpp"
 #include "Win32HistoryAdapter.hpp"
 #include "Win32ImageAdapter.hpp"
@@ -341,6 +342,8 @@ int run(HINSTANCE instance)
     nib_adapters::Win32SessionAdapter session(files, nib_adapters::local_session_paths());
     nib_adapters::Win32HistoryAdapter history(files, nib_adapters::local_history_path());
     nib_adapters::Win32BookmarkAdapter bookmarks(files, nib_adapters::local_bookmark_path());
+    nib_adapters::Win32FolderBookmarkAdapter folder_bookmarks(
+        files, nib_adapters::local_folder_bookmark_path());
     nenenib::ui::win32::DeviceWarmup warmup;
     nenenib::adapters::win32::Win32Worker worker;
     make_device_first(worker, warmup);
@@ -366,13 +369,36 @@ int run(HINSTANCE instance)
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
     nenenib::application::EditorController controller(
-        nenenib::application::EditorPorts{
-            appearance,   clipboard,       files,          code_pages,     settings,
-            themes,       session,         history,        folders,        bookmarks,
-            text_layouts, autosave,        fonts,          bell,           markdown,
-            reads,        language_server, wall_clock,     printer,        shell_registration,
-            images,       start_lists,     ui_language,    project_search, previews,
-            reveal,       links,           language_roots, servers},
+        nenenib::application::EditorPorts{appearance,
+                                          clipboard,
+                                          files,
+                                          code_pages,
+                                          settings,
+                                          themes,
+                                          session,
+                                          history,
+                                          folders,
+                                          bookmarks,
+                                          folder_bookmarks,
+                                          text_layouts,
+                                          autosave,
+                                          fonts,
+                                          bell,
+                                          markdown,
+                                          reads,
+                                          language_server,
+                                          wall_clock,
+                                          printer,
+                                          shell_registration,
+                                          images,
+                                          start_lists,
+                                          ui_language,
+                                          project_search,
+                                          previews,
+                                          reveal,
+                                          links,
+                                          language_roots,
+                                          servers},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     timing.mark(nenenib::core::Milestone::document_opened);

@@ -307,7 +307,10 @@ records in `docs/quality/`.
   bookmark for the current named file or the file selected in Ctrl+P. Vim `Ctrl+D` keeps its half-page motion.
   `*` in Ctrl+P shows bookmarks, including open tabs, without duplicate rows. Up to 1024 registrations are
   persisted in `%LOCALAPPDATA%/NeNeNib/bookmarks.v1`; missing files remain registered and can be removed from
-  the list. Read/write failures leave the previous list intact and show a one-line notice. The taskbar jump
+  the list. Read/write failures leave the previous list intact and show a one-line notice. The root folder can
+  be bookmarked too (**Bookmark Current Folder** in F1, kept in `folders.v1`): folders come first in `*`, and
+  choosing one switches the root; a missing folder stays registered with a one-line notice (#1978 stage R1,
+  [ADR 0198](docs/adr/0198-root-folder-bookmarks-in-palette-with-folder-listing-preview.md)). The taskbar jump
   list is planned.
 - **FR-011 look** — frameless window with an opaque tab band as its title bar, follows the OS light / dark theme (aubergine dark, orange
   accent), one paint per frame. The window asks for square corners and no Mica backdrop is applied (decision D86; a rounding of about 4 px

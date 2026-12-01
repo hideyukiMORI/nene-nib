@@ -324,4 +324,15 @@ bool Win32FileAdapter::same_file(const core::FilePath &left, const core::FilePat
     return CompareStringOrdinal(first.c_str(), static_cast<int>(first.size()), second.c_str(),
                                 static_cast<int>(second.size()), TRUE) == CSTR_EQUAL;
 }
+
+bool Win32FileAdapter::folder_exists(const core::FilePath &folder) const
+{
+    const std::wstring wide = widen(folder.text());
+    if (wide.empty())
+    {
+        return false;
+    }
+    const DWORD attributes = GetFileAttributesW(wide.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
 } // namespace nenenib::adapters::win32

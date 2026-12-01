@@ -150,6 +150,7 @@ namespace
     case PaletteOrigin::bookmarked_tab:
         return PaletteScope::tabs;
     case PaletteOrigin::bookmark:
+    case PaletteOrigin::folder_bookmark:
         return PaletteScope::bookmarks;
     case PaletteOrigin::history:
         return PaletteScope::history;
@@ -191,7 +192,8 @@ namespace
                origin.value() != PaletteOrigin::code_action;
     case PaletteScope::bookmarks:
         return origin.value() == PaletteOrigin::bookmark ||
-               origin.value() == PaletteOrigin::bookmarked_tab;
+               origin.value() == PaletteOrigin::bookmarked_tab ||
+               origin.value() == PaletteOrigin::folder_bookmark;
     case PaletteScope::tabs:
     case PaletteScope::history:
     case PaletteScope::folder:
@@ -510,6 +512,8 @@ namespace
         return UiMessage::palette_mark_symbols;
     case PaletteOrigin::code_action:
         return UiMessage::palette_mark_code_actions;
+    case PaletteOrigin::folder_bookmark:
+        return UiMessage::palette_origin_folder_bookmark;
     }
     std::unreachable();
 }

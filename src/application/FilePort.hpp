@@ -52,5 +52,8 @@ class FilePort
     // 決める（Windows は大文字と小文字を区別しない序数比較）。
     [[nodiscard]] virtual bool same_file(const core::FilePath &left,
                                          const core::FilePath &right) const = 0;
+    // 経路がいまフォルダとして在るか（ADR 0198 の決定 5）。root のブックマークを選んだときの 1 回
+    // だけが呼ぶ（一覧を作るとき・起動・開く・打鍵の道では呼ばない）。見えない・拒まれたも「無い」。
+    [[nodiscard]] virtual bool folder_exists(const core::FilePath &folder) const = 0;
 };
 } // namespace nenenib::application

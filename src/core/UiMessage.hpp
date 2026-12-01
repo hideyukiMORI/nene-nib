@@ -524,10 +524,19 @@ enum class UiMessage : std::uint16_t
     palette_empty_code_actions,
     // 前の直しの命令の答えを待つ間に選んだ項目を断る 1 行（#2022 のレビュー R1）。
     notice_code_action_waiting,
+    // root のブックマーク（#1978 の段 R1・ADR 0198 の決定 2・3・5）。操作の名前と説明・`*` の
+    // フォルダの候補の補足・root が空・付けた・外した・無いフォルダ（{0} はフォルダ）。
+    operation_toggle_root_bookmark_name,
+    operation_toggle_root_bookmark_description,
+    palette_origin_folder_bookmark,
+    notice_root_bookmark_needs_root,
+    notice_folder_bookmark_added,
+    notice_folder_bookmark_removed,
+    notice_folder_bookmark_missing,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_code_action_waiting) + 1U;
+    std::to_underlying(UiMessage::notice_folder_bookmark_missing) + 1U;
 } // namespace nenenib::core

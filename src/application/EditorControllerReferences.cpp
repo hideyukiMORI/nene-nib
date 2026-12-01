@@ -679,6 +679,7 @@ EditorController::listed_references_of(core::PaletteOrigin origin) const noexcep
     case core::PaletteOrigin::document_format:
     case core::PaletteOrigin::project_hit:
     case core::PaletteOrigin::diagnostic:
+    case core::PaletteOrigin::folder_bookmark:
         return nullptr;
     }
     std::unreachable();
@@ -704,6 +705,10 @@ void EditorController::land_palette_choice(const core::CommandChoice &choice)
     // クイックフィックス（#2005）は跳ばずに当てる。
     case core::PaletteOrigin::code_action:
         choose_code_action(choice);
+        return;
+    // フォルダのブックマークは root を切り替える（ADR 0198 の決定 4）。
+    case core::PaletteOrigin::folder_bookmark:
+        choose_folder_bookmark(choice);
         return;
     case core::PaletteOrigin::tab:
     case core::PaletteOrigin::bookmarked_tab:

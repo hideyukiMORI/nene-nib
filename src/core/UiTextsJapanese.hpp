@@ -555,5 +555,14 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "直し方はまだありません。キャレットの所で {0}（Vim は {1}）で頼めます"},
     {UiMessage::notice_code_action_waiting,
      "前の直しの言語サーバーの答えを待っているので、選んだ直しは当てませんでした"},
+    {UiMessage::operation_toggle_root_bookmark_name, "今のフォルダのブックマーク"},
+    {UiMessage::operation_toggle_root_bookmark_description,
+     "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）"},
+    {UiMessage::palette_origin_folder_bookmark, "フォルダ"},
+    {UiMessage::notice_root_bookmark_needs_root,
+     "ルートのフォルダがありません。:set root= で決めてください"},
+    {UiMessage::notice_folder_bookmark_added, "フォルダをブックマークに追加しました"},
+    {UiMessage::notice_folder_bookmark_removed, "フォルダのブックマークを解除しました"},
+    {UiMessage::notice_folder_bookmark_missing, "フォルダが見つかりません: {0}"},
 }};
 } // namespace nenenib::core

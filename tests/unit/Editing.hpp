@@ -14,6 +14,7 @@
 #include "ScriptedCodePages.hpp"
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFiles.hpp"
+#include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
 #include "ScriptedFonts.hpp"
 #include "ScriptedHistory.hpp"
@@ -133,6 +134,11 @@ class Editing final
     [[nodiscard]] ScriptedBookmarks &bookmarks() noexcept
     {
         return bookmarks_;
+    }
+
+    [[nodiscard]] ScriptedFolderBookmarks &folder_bookmarks() noexcept
+    {
+        return folder_bookmarks_;
     }
 
     [[nodiscard]] ScriptedDocumentReads &reads() noexcept
@@ -259,6 +265,7 @@ class Editing final
                                                  history_,
                                                  folders_,
                                                  bookmarks_,
+                                                 folder_bookmarks_,
                                                  text_layouts_,
                                                  autosave_,
                                                  fonts_,
@@ -290,6 +297,7 @@ class Editing final
     ScriptedHistory history_;
     ScriptedFolders folders_;
     ScriptedBookmarks bookmarks_;
+    ScriptedFolderBookmarks folder_bookmarks_;
     ScriptedTextLayouts text_layouts_;
     ScriptedAutosave autosave_;
     ScriptedFonts fonts_;
