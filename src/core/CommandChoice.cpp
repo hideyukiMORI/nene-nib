@@ -77,8 +77,8 @@ namespace
     [[maybe_unused]] const auto &[settings, highlight, incsearch, message, tab, palette, document,
                                   display, window, resize, language, syntax, line, clipboard, root,
                                   lsp, map, format, preview, print, rechecks_window, relative_line,
-                                  substitute, lines, global, display_language, wrapscan, stopped] =
-        result;
+                                  substitute, lines, global, display_language, wrapscan, stopped,
+                                  indent] = result;
     return !tab.has_value() && !palette.has_value() && !document.has_value() &&
            !window.has_value() && !resize.has_value() && !line.has_value() && !map.has_value() &&
            !preview.has_value() && !print.has_value() && !relative_line.has_value() &&

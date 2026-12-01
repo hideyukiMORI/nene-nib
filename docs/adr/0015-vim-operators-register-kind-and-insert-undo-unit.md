@@ -193,3 +193,10 @@ VISUAL の `y` は触らない。`d` `c` の後のキャレットは別の規則
 ## 関連
 
 ADR 0005（自前 Vim・oracle）・ADR 0009（`Edit`・undo の区切り）・ADR 0010（改行の形は文書の性質）・ADR 0012（エンジンの形・oracle の限界）。
+
+## 追補（2026-12-01・#2088・ADR 0196）
+
+決定 11 の「`shiftwidth=8` `noexpandtab` `noshiftround` を固定する（設定にはしない）」は、ADR 0196 の段 1 で
+`shiftwidth` `expandtab` `shiftround` を窓の記憶の値（保存しない・既定は今と同じ）にした。engine は
+`VimEditorView.indent` で受け、作り直しは `vim_indent_text` の 1 本（noet は `tabstop` ごとの Tab と残りの
+空白・et は全部空白）。`shiftround` は行単位の `>` `<` だけに効き、矩形には効かない。`tabstop` は 8 のまま。

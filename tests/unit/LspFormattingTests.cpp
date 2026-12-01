@@ -304,6 +304,28 @@ void verify_document_formatting()
     expect(body(editing) == formatted_text, "Ctrl+Y applies the formatting again");
 }
 
+// `:set sw=4 et` の後の整形は insertSpaces true・tabSize 4（窓の記憶の字下げの値・#2088・ADR 0196
+// の決定 7）。noexpandtab に戻すと tabSize は Tab の幅の 8。
+void verify_formatting_follows_vim_indent()
+{
+    Editing editing(lsp_on());
+    started(editing, both_providers);
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    vim_replay(editing.controller(), ":set sw=4 et<CR>");
+    static_cast<void>(asked(editing, core::LanguageQueryKind::format_document));
+    const auto spaces = editing.language_server().notifications(formatting_method);
+    expect(spaces.size() == 1 && contains(spaces.front(), R"("tabSize":4)") &&
+               contains(spaces.front(), R"("insertSpaces":true)"),
+           "format document sends the shiftwidth and expandtab of the window");
+    static_cast<void>(answered(editing, formatting_method, "[]"));
+    vim_replay(editing.controller(), ":set noet<CR>");
+    static_cast<void>(asked(editing, core::LanguageQueryKind::format_document));
+    const auto tabs = editing.language_server().notifications(formatting_method);
+    expect(tabs.size() == 2 && contains(tabs.back(), R"("tabSize":8)") &&
+               contains(tabs.back(), R"("insertSpaces":false)"),
+           "with noexpandtab the tab size is the tab width");
+}
+
 // Vim の `u` は 1 回で元の本文と当てる前のキャレットへ戻る（ADR 0191 の強制）。
 void verify_vim_undo()
 {
@@ -1143,6 +1165,7 @@ void verify_lsp_formatting_scope()
     verify_span();
     verify_document_formatting();
     verify_vim_undo();
+    verify_formatting_follows_vim_indent();
     verify_range_formatting();
     verify_stale_and_unreadable();
     verify_unsupported();

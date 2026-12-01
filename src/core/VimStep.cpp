@@ -933,12 +933,13 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
 // autoindent の `o` `O`（Vim の n_opencmd → open_line・#1086）。新しい行の字下げは今の行の全体の
 // 頭の空白と Tab の桁から Tab と空白で作り直し（`O` も今の行・どちらも実測）、字下げを写した印を
 // 立てる（did_ai）。回数の残りは INSERT の改行の鍵として流れ、同じ規則を通る。
-[[nodiscard]] VimStep opened_with_indent(const TextBuffer &text, LineNumber line, bool below,
+[[nodiscard]] VimStep opened_with_indent(const VimEditorView &view, LineNumber line, bool below,
                                          VimState next)
 {
+    const TextBuffer &text = view.text;
     const Offset start = text.line_start(line);
     const Offset end = text.line_end(line);
-    std::string indent = auto_indent_of(text, start, end);
+    std::string indent = auto_indent_of(text, start, end, view.indent);
     next.auto_indented = true;
     const Offset at = below ? end : start;
     const Offset caret{at.value + indent.size() + (below ? single_step : 0)};
@@ -973,7 +974,7 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
     }
     if (view.autoindent)
     {
-        return opened_with_indent(view.text, line, below, std::move(next));
+        return opened_with_indent(view, line, below, std::move(next));
     }
     return VimStep{
         std::move(next),

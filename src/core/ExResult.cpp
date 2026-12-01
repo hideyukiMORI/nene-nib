@@ -6,6 +6,7 @@
 
 #include "ExDocumentName.hpp"
 #include "ExFeatureOptions.hpp"
+#include "ExWindowOptions.hpp"
 #include "Minimap.hpp"
 
 #include "AppIdentity.hpp"
@@ -62,6 +63,7 @@ using detail::indent_guide_width_option_name;
 using detail::listed_feature_option;
 using detail::switch_message;
 using detail::switch_request;
+using detail::window_option;
 [[nodiscard]] std::string_view trimmed(std::string_view text)
 {
     const auto first = text.find_first_not_of(' ');
@@ -1019,9 +1021,9 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // `:set` の真偽の option（長い名前と Vim の短い名前・#1525）。`{name}!` `no{name}!` `inv{name}` の
 // 反転と `{name}&` の既定値はこの表の 1 か所から引く（名前と値を同じ行に置く・レビュー L3）。
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
-// wrapscan も Vim の状態（#1561）。magic と expandtab は Nib の振る舞いが固定（照合器は magic・
-// ADR 0015 の決定 9〜11 の noexpandtab）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 19> switch_options{{
+// wrapscan と字下げの expandtab・shiftround（#2088・ADR 0196）も保存しない窓の記憶。magic は Nib の
+// 振る舞いが固定（照合器は magic）なので、変えられない行（#1561）。
+constexpr std::array<SwitchOption, 20> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1061,8 +1063,10 @@ constexpr std::array<SwitchOption, 19> switch_options{{
      { return window.wrapscan; }, true},
     {"magic", "", [](const EditorSettings &, const ExWindowState &) noexcept { return true; },
      false},
-    {"expandtab", "et",
-     [](const EditorSettings &, const ExWindowState &) noexcept { return false; }, false},
+    {"expandtab", "et", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.indent.expand_tab; }, true},
+    {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.indent.shift_round; }, true},
 }};
 
 // 表の真偽の option の行。表に無ければ空。
@@ -1120,24 +1124,36 @@ toggled_text(std::string_view option, const EditorSettings &settings, const ExWi
     return switch_text(found.value(), !switch_value(found.value(), settings, window));
 }
 
-// 数の option の今の値を読む関数（#1561）。
-using NumberReader = std::size_t (*)(const EditorSettings &) noexcept;
+// 数の option の今の値を読む関数（設定の正本の欄か、設定に載せない窓の記憶から・#1561・#2088）。
+using NumberReader = std::size_t (*)(const EditorSettings &, const ExWindowState &) noexcept;
 // 表の 1 行: 長い名前・Vim の短い名前・今の値・Nib が値を変えられるか。変えられない行は今の値と
 // 同じ値を置く形だけを受けて何もしない（真偽の表と同じ・#1561）。
 using NumberOption = std::tuple<std::string_view, std::string_view, NumberReader, bool>;
 
-// `:set` の数の option（#1561）。scrolloff は設定の正本、shiftwidth と tabstop は Nib の固定の値
-// （ADR 0015 の決定 9〜11・ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
+// `:set` の数の option（#1561）。scrolloff は設定、shiftwidth は窓の記憶（#2088・ADR
+// 0196）、tabstop は 固定の値（ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
 constexpr std::array<NumberOption, 5> number_options{{
-    {"scrolloff", "so", [](const EditorSettings &settings) noexcept { return settings.scrolloff; },
-     true},
-    {"shiftwidth", "sw", [](const EditorSettings &) noexcept { return vim_shift_width; }, false},
-    {"tabstop", "ts", [](const EditorSettings &) noexcept { return vim_tab_stop; }, false},
-    {indent_guide_color_count_option_name, "", [](const EditorSettings &settings) noexcept
+    {"scrolloff", "so", [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return settings.scrolloff; }, true},
+    {"shiftwidth", "sw", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.indent.shift_width; }, true},
+    {"tabstop", "ts",
+     [](const EditorSettings &, const ExWindowState &) noexcept { return vim_tab_stop; }, false},
+    {indent_guide_color_count_option_name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return std::size_t{settings.indent_guide_color_count}; }, true},
-    {indent_guide_width_option_name, "", [](const EditorSettings &settings) noexcept
+    {indent_guide_width_option_name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return std::size_t{settings.indent_guide_width}; }, true},
 }};
+
+// 表の数の option の今の値。
+[[nodiscard]] std::size_t number_value_of(const NumberOption &option,
+                                          const EditorSettings &settings,
+                                          const ExWindowState &window) noexcept
+{
+    return std::get<2>(option)(settings, window);
+}
 
 // 表の数の option の行。表に無ければ空。
 [[nodiscard]] std::optional<NumberOption> number_named(std::string_view name) noexcept
@@ -1216,7 +1232,8 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&vim", "&vi", "&"};
     const auto number = number_named(name);
     if (number.has_value())
     {
-        return number_text(number.value(), std::get<2>(number.value())(defaults));
+        return number_text(number.value(), number_value_of(number.value(), defaults,
+                                                           ExWindowState{Appearance::dark}));
     }
     if (name == "clipboard")
     {
@@ -1460,7 +1477,8 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_ali
 // scrolloff の上限を超える値は上限に畳む（Vim は画面の半分で切り詰めるので振る舞いは同じ）。
 // 数の option の値の形でなければ値なし。
 [[nodiscard]] std::optional<std::expected<std::string, ExEvaluationFailure>>
-number_assigned(std::string_view option, const EditorSettings &settings)
+number_assigned(std::string_view option, const EditorSettings &settings,
+                const ExWindowState &window)
 {
     const std::size_t equals = option.find('=');
     if (equals == std::string_view::npos || equals == 0)
@@ -1475,7 +1493,7 @@ number_assigned(std::string_view option, const EditorSettings &settings)
         return std::nullopt;
     }
     const auto value = number_value(option.substr(equals + 1));
-    const auto current = static_cast<std::uint64_t>(std::get<2>(row.value())(settings));
+    const auto current = static_cast<std::uint64_t>(number_value_of(row.value(), settings, window));
     const auto result = value.has_value()
                             ? operated(operating ? operation : '=', current, value.value())
                             : std::nullopt;
@@ -1529,7 +1547,7 @@ clipboard_assigned(std::string_view option)
     const auto number = number_named(name);
     if (number.has_value())
     {
-        return number_text(number.value(), std::get<2>(number.value())(settings));
+        return number_text(number.value(), number_value_of(number.value(), settings, window));
     }
     return std::nullopt;
 }
@@ -1552,7 +1570,7 @@ clipboard_assigned(std::string_view option)
 rewritten_option(std::string_view option, const EditorSettings &settings,
                  const ExWindowState &window)
 {
-    auto assigned = number_assigned(option, settings);
+    auto assigned = number_assigned(option, settings, window);
     if (assigned.has_value())
     {
         return assigned;
@@ -1594,11 +1612,12 @@ asked_option(std::string_view option, const EditorSettings &settings, const ExWi
     }
     return ExResult{
         std::nullopt, std::nullopt, std::nullopt,
-        DisplayText::parse(number_text(number.value(), std::get<2>(number.value())(settings)))
+        DisplayText::parse(
+            number_text(number.value(), number_value_of(number.value(), settings, window)))
             .value()};
 }
 
-// 値を変えられない行（magic・expandtab・shiftwidth・tabstop・#1561）の置く形。今の値と同じなら受けて
+// 値を変えられない行（magic・tabstop・#1561）の置く形。今の値と同じなら受けて
 // 何もしない（文言は問いと同じ）、違えば unsupported_argument（後ろの鍵を予期しない状態で流す
 // より、断って再生を打ち切るほうが安全）。表の行でなければ値なし。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
@@ -1623,7 +1642,7 @@ fixed_option(std::string_view option, const EditorSettings &settings, const ExWi
     {
         return std::nullopt;
     }
-    const std::size_t current = std::get<2>(number.value())(settings);
+    const std::size_t current = number_value_of(number.value(), settings, window);
     if (option != number_text(number.value(), current))
     {
         return std::unexpected(ExFailure::unsupported_argument);
@@ -1632,22 +1651,7 @@ fixed_option(std::string_view option, const EditorSettings &settings, const ExWi
                     DisplayText::parse(number_text(number.value(), current)).value()};
 }
 
-// `wrapscan` `nowrapscan`（#1561）。incsearch と同じく保存しない Vim の状態で、文言は
-// `wrapscan=on` の形。wrapscan の形でなければ値なし。
-[[nodiscard]] std::optional<ExResult> wrapscan_option(std::string_view option)
-{
-    if (option != "wrapscan" && option != "nowrapscan")
-    {
-        return std::nullopt;
-    }
-    const bool wanted = option == "wrapscan";
-    ExResult result{std::nullopt, std::nullopt, std::nullopt, switch_message("wrapscan", wanted)};
-    result.wrapscan = wanted;
-    return result;
-}
-
-// 今までの読み（read_set_option）が名前を知らなかった形（#1561）。問い・wrapscan・値を変えられない
-// 行。どれでもなければ値なし。
+// 今までの読み（read_set_option）が名前を知らなかった形（#1561）。問い・窓の記憶・変えられない行。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 unknown_fallback(std::string_view option, const EditorSettings &settings,
                  const ExWindowState &window)
@@ -1657,10 +1661,10 @@ unknown_fallback(std::string_view option, const EditorSettings &settings,
     {
         return std::move(asked).value();
     }
-    auto wrapscan = wrapscan_option(option);
-    if (wrapscan.has_value())
+    auto remembered = window_option(option, window);
+    if (remembered.has_value())
     {
-        return std::move(wrapscan).value();
+        return std::move(remembered).value();
     }
     return fixed_option(option, settings, window);
 }
@@ -1796,6 +1800,11 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     {
         combined.wrapscan = next.wrapscan;
         window.wrapscan = next.wrapscan.value();
+    }
+    if (next.indent.has_value())
+    {
+        combined.indent = next.indent;
+        window.indent = next.indent.value();
     }
     if (next.display.has_value())
     {
@@ -2648,7 +2657,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
-constexpr std::array<std::string_view, 71> fixed_candidates{"colorscheme",
+constexpr std::array<std::string_view, 76> fixed_candidates{"colorscheme",
                                                             "set fontsize=",
                                                             guifont_command,
                                                             "set incsearch",
@@ -2690,6 +2699,11 @@ constexpr std::array<std::string_view, 71> fixed_candidates{"colorscheme",
                                                             "set norelativenumber",
                                                             "set autoindent",
                                                             "set noautoindent",
+                                                            "set shiftwidth=",
+                                                            "set expandtab",
+                                                            "set noexpandtab",
+                                                            "set shiftround",
+                                                            "set noshiftround",
                                                             "set caretmotion",
                                                             "set nocaretmotion",
                                                             "set caretmotiontime=",

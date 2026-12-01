@@ -155,7 +155,8 @@ records in `docs/quality/`.
   - scrolling Ctrl-d/u/f/b, PgUp / PgDn, `zt zz zb z<CR> z. z- z+ z^`, horizontal `zl zh zL zH zs ze` without
     wrapping; `Ctrl-e` `Ctrl-y`;
   - operators `d c y` + motion, `dd cc yy`, `D C Y`, `x X r` (and *new in 1.1.0* `s` `S`), `J gJ`, `~ g~ gu gU` (including non-ASCII letters),
-    `> <` (shiftwidth 8, noexpandtab), `p P`, `Ctrl-a Ctrl-x` and VISUAL `g Ctrl-a`; counts multiply
+    `> <` (shiftwidth 8 and noexpandtab by default; `:set sw=4 et` and `shiftround` change them, see below),
+    `p P`, `Ctrl-a Ctrl-x` and VISUAL `g Ctrl-a`; counts multiply
     (operator × motion);
   - text objects `iw aw iW aW`, quotes, brackets (with the `b` / `B` aliases), `ip ap is as` and `it at`;
   - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r, `.` (also in VISUAL);
@@ -203,8 +204,12 @@ records in `docs/quality/`.
   - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
-    of the text; `magic`, `noexpandtab`, `sw=8` and `ts=8` (the values Nib always has) are accepted and other
-    values of them, `number` and `all&` are refused (#1561).
+    of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
+    `number` and `all&` are refused (#1561);
+  - `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
+    `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). This first stage keeps
+    them only until the window closes (not saved; Nib starts with `sw=8 noet nosr`), and the INSERT `Tab` key
+    still types a tab character (`softtabstop` and the `Tab` key are the next stage).
 
   Basic Ex `:w`, `:q`, `:q!`, `:wq`, `:x` and `:{N}` work on the current tab. `:q` refuses unsaved changes;
   `:wq` always writes, while `:x` writes only changes. These saves accept filenames: `:w name` names an

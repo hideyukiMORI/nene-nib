@@ -403,27 +403,12 @@ inline constexpr std::array<std::pair<std::string_view, bool>, 388> vim_set_form
 
 // Vim は流すが Nib が断る形（値を変えられない option の違う値・Nib に無い機能・
 // 今の値を知らない `-=`）。断って再生を打ち切るほうが、後ろの鍵を予期しない状態で
-// 流すより安全（#1561 の方針）。
-inline constexpr std::array<std::string_view, 37> nib_refused_set_forms{
+// 流すより安全（#1561 の方針）。expandtab と shiftwidth は窓の記憶に値を持つので外した（#2088・
+// D:/NeNeNib/scripts/20261201/v9/drop_policy.py）。
+inline constexpr std::array<std::string_view, 21> nib_refused_set_forms{
     "set nomagic",
     "set magic!",
     "set invmagic",
-    "set expandtab",
-    "set expandtab!",
-    "set invexpandtab",
-    "set et",
-    "set et!",
-    "set invet",
-    "set shiftwidth=3",
-    "set shiftwidth+=1",
-    "set shiftwidth-=1",
-    "set shiftwidth^=2",
-    "set shiftwidth=1000",
-    "set sw=3",
-    "set sw+=1",
-    "set sw-=1",
-    "set sw^=2",
-    "set sw=1000",
     "set tabstop=3",
     "set tabstop+=1",
     "set tabstop-=1",

@@ -1453,19 +1453,29 @@ void verify_huge_count_insert_refused()
 // 本文とキャレット。
 using LimitedText = std::pair<std::string_view, Offset>;
 
+// 文書の上限と字下げの値（#2088）。
+using LimitedRule = std::pair<std::size_t, nenenib::core::VimIndent>;
+
 [[nodiscard]] std::optional<nenenib::core::VimRepeatFailure>
-limited_failure(const VimState &state, LimitedText text, std::string_view keys, std::size_t limit)
+ruled_failure(const VimState &state, LimitedText text, std::string_view keys, LimitedRule rule)
 {
     const TextBuffer buffer = buffer_of(text.first);
     const Selection selection = collapsed_at(text.second);
     VimEditorView view{buffer, selection, VimViewport{LineNumber{1}, vim_visible_lines, 0}};
-    view.document_limit = limit;
+    view.document_limit = rule.first;
+    view.indent = rule.second;
     VimStep step{state, VimNoEffect{}};
     for (const VimKey &key : vim_keys_of(keys))
     {
         step = vim_step(step.next, view, key);
     }
     return step.failure;
+}
+
+[[nodiscard]] std::optional<nenenib::core::VimRepeatFailure>
+limited_failure(const VimState &state, LimitedText text, std::string_view keys, std::size_t limit)
+{
+    return ruled_failure(state, text, keys, LimitedRule{limit, {}});
 }
 
 // 効果の本文は LF で数え controller が判定の後で文書の改行へ写すので、CRLF の文書では改行を
@@ -1501,6 +1511,35 @@ void verify_huge_count_crlf_boundary()
            "a block put counts the newline of the document for each line");
 }
 
+// expandtab の `>` も同じ上限（#2088）。作る前の見積もりは 1 行に shiftwidth × 回数 + 1 バイトで、
+// 上限 103 の 3 バイトの文書（残り 100）は sw=8 で 12 段まで。元の Tab を空白に開く分は作りながら
+// 数える（`>>` の 1 段でも、Tab 12 個（96 桁）の行は sw=4 で 88 バイト増え、上限 100 の残り 87 を
+// 超える）。
+void verify_huge_count_shift_refused_with_expandtab()
+{
+    const std::optional<nenenib::core::VimRepeatFailure> refused{
+        nenenib::core::VimRepeatFailure::too_large};
+    const VimState rest = empty_vim_state();
+    const nenenib::core::VimIndent spaces{8, true, false};
+    expect(
+        !ruled_failure(rest, {"a\nb", Offset{0}}, "V12>", LimitedRule{103, spaces}).has_value() &&
+            ruled_failure(rest, {"a\nb", Offset{0}}, "V13>", LimitedRule{103, spaces}) == refused,
+        "a counted visual > with expandtab past the document limit is refused");
+    expect(!ruled_failure(rest, {"a\nb", Offset{0}}, "<C-v>12>", LimitedRule{103, spaces})
+                   .has_value() &&
+               ruled_failure(rest, {"a\nb", Offset{0}}, "<C-v>13>", LimitedRule{103, spaces}) ==
+                   refused,
+           "a counted block > with expandtab past the document limit is refused");
+    const nenenib::core::VimIndent four{4, true, false};
+    const std::string tabs = std::string(12, '\t') + "a";
+    expect(!ruled_failure(rest, {tabs, Offset{0}}, ">>", LimitedRule{200, four}).has_value() &&
+               ruled_failure(rest, {tabs, Offset{0}}, ">>", LimitedRule{100, four}) == refused,
+           "spaces that expand the old Tabs count against the document limit");
+    expect(ruled_failure(rest, {"a\nb", Offset{0}}, "V999999999>", LimitedRule{103, spaces}) ==
+               refused,
+           "Vj999999999> with expandtab is refused before it is built");
+}
+
 // VISUAL の回数つきの `>` と矩形の `>` も同じ上限（#1341）。1 行に足すのは多くとも回数 + 9 バイト
 // （shiftwidth 8・tabstop 8）で、上限 103 の 3 バイトの文書は 91 段まで。`<` は増やさない。
 void verify_huge_count_shift_refused()
@@ -1516,6 +1555,7 @@ void verify_huge_count_shift_refused()
            "a counted block > past the document limit is refused");
     expect(!limited_failure(rest, {"\ta\nb", Offset{1}}, "V92<", 103).has_value(),
            "a counted visual < never grows the document");
+    verify_huge_count_shift_refused_with_expandtab();
 }
 
 // 小さな上限の試験の中で効果を本文と選択へ写す（controller の写しの小さな替え玉・#1341）。矩形の

@@ -128,3 +128,9 @@ hide は 2026-11-23 の朝に 3 つの飾りを頼み（#1975 インデントガ
 1. **鍵の名前を 2 つ変える。** `indent_guide_active` → `indent_guide_highlight_current`（キャレットのいる段を強く描く。表示のオン・オフの `features=indentguides` と読み違えない名前）、`indent_guide_colors` → `indent_guide_color_count`（値は色ではなく色の数 3〜6）。`:set` は鍵から下線を落とした形の決まりのまま `indentguidehighlightcurrent` `noindentguidehighlightcurrent` `indentguidehighlightcurrent?` と `indentguidecolorcount=N` `indentguidecolorcount?`。既定値・範囲・鍵の順は変えない。v6 は未公開なので古い名前の読みの互換は持たず、古い名前は未知の鍵として拒む（古い名前を持つ v6 は壊れた新版として読めず、v5 へ戻らず、既定の見た目で始めて保存を断る・ADR 0114）。古い 2 つの `:set` の名前も残さない。設定の画面の名前と説明は意味が合っているので変えない。
 2. **不可視文字の 4 つの鍵は `settings.v7` で足す。** 段 2（#1977）は 1.2.0 に間に合わないので、`list_eol` `list_tab` `list_wide_space` `list_space` は v6 に足さず、段 2 の PR が `settings.v7` を作って足す（`SettingsVersion` に 1 値・`reading_order` の先頭に v7・道具 `eng/window_driver.py` の `SETTINGS_FILE` も同じ PR で上げる）。名前・値・既定は決定 4 の表のまま。`features=list` は開いた族なので版を上げずに足せる。
 3. **1.2.0 が書く v6 の見本。** `nib_adapter_tests` の `released_v6_settings`（`tests/adapters/SettingsReleasedSixTests.hpp`）が、v6 で足した 9 つの鍵が全部既定でない値の見本を縛る（読む・バイト列のまま書き戻す・未知の鍵と古い 2 つの名前を拒む・v5 と取り違えない・欠けた鍵に既定を補う）。公開元の SHA は公開の記録に書く。
+
+## 追補（2026-12-01・#2088・ADR 0196）
+
+決定 8 の「`vim_shift_width`（8 固定）は変えない」は、ADR 0196 の段 1 で `>>` `<<`・autoindent の幅が窓の記憶の
+`shiftwidth`（既定 8・保存しない）になった。ガイドの段の幅（推し当ての `indent_unit`）は表示だけの値のまま
+で、`shiftwidth` とは結ばない。推し当てを `>>` に効かせるかは ADR 0196 の未決 3。

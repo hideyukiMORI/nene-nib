@@ -8,6 +8,7 @@
 #include "VimCase.hpp"
 #include "VimCharacterBoundary.hpp"
 #include "VimCharacterSearchInvocation.hpp"
+#include "VimIndent.hpp"
 #include "VimKeyTable.hpp"
 #include "VimMotionRange.hpp"
 #include "VimNumberedRule.hpp"
@@ -37,6 +38,7 @@ using detail::characters_between;
 using detail::column_one_yank;
 using detail::completed_character_search;
 using detail::count_of;
+using detail::count_room;
 using detail::failed;
 using detail::finished_input_wait;
 using detail::forward_characters;
@@ -851,34 +853,73 @@ namespace
 }
 } // namespace
 
+namespace
+{
+// 'shiftround' の字下げの桁（Vim の shift_line の round）。今の桁を shiftwidth の倍数へ丸めてから
+// 残りの回数ぶん動かす（`<` は端数があれば丸めが 1 段に数える）。左は 0 で止まる。
+[[nodiscard]] std::optional<std::size_t> rounded_columns(std::size_t columns, ShiftBy shift,
+                                                         std::size_t width) noexcept
+{
+    const auto [operation, amount] = shift;
+    const std::size_t steps = columns / width;
+    if (operation == VimOperator::shift_left)
+    {
+        const std::size_t moved = columns % width != 0 ? amount - single_step : amount;
+        return (steps > moved ? steps - moved : 0) * width;
+    }
+    const std::size_t largest = std::numeric_limits<std::size_t>::max();
+    if (amount > largest - steps || steps + amount > largest / width)
+    {
+        return std::nullopt;
+    }
+    return (steps + amount) * width;
+}
+
+// 動かした後の字下げの桁（Vim の shift_line）。noshiftround は shiftwidth × amount だけ動かし、左は
+// 0 で止まる。大きすぎる桁は値なし。
+[[nodiscard]] std::optional<std::size_t> shifted_columns(std::size_t columns, ShiftBy shift,
+                                                         const VimIndent &indent) noexcept
+{
+    const std::size_t width = vim_shift_columns(indent);
+    if (indent.shift_round)
+    {
+        return rounded_columns(columns, shift, width);
+    }
+    const auto [operation, amount] = shift;
+    if (amount > (std::numeric_limits<std::size_t>::max() - columns) / width)
+    {
+        return std::nullopt;
+    }
+    const std::size_t moved = width * amount;
+    if (operation == VimOperator::shift_left)
+    {
+        return columns < moved ? 0 : columns - moved;
+    }
+    return columns + moved;
+}
+} // namespace
+
 namespace detail
 {
-// 1 行の字下げを shiftwidth × amount だけ動かして作り直す（決定 11・Vim の shift_line と
-// set_indent。noshiftround・noexpandtab）。空行は動かさない（Vim の op_shift）。左は 0 で止まる。
-// 作り直す字下げは vim_tab_stop ごとの Tab と残りの空白。大きすぎる字下げは書かない。
-[[nodiscard]] std::optional<std::string> shifted_line(std::string_view line, VimOperator operation,
-                                                      std::size_t amount)
+// 1 行の字下げを動かして作り直す（決定 11・Vim の shift_line と set_indent・#2088）。空行は動かさ
+// ない（Vim の op_shift）。作り直す字下げは vim_indent_text の 1 本（noexpandtab は tabstop ごとの
+// Tab と残りの空白、expandtab は全部空白）。大きすぎる字下げは書かない。
+[[nodiscard]] std::optional<std::string> shifted_line(std::string_view line, ShiftBy shift,
+                                                      const VimIndent &indent)
 {
     if (line.empty())
     {
         return std::string{};
     }
     const auto [columns, bytes] = indent_of(line);
-    const std::size_t largest = std::numeric_limits<std::size_t>::max();
-    if (amount > (largest - columns) / vim_shift_width)
-    {
-        return std::nullopt;
-    }
-    const std::size_t width = vim_shift_width * amount;
-    const bool left = operation == VimOperator::shift_left;
-    const std::size_t indent = left ? (columns < width ? 0 : columns - width) : columns + width;
+    const auto moved = shifted_columns(columns, shift, indent);
     std::string result;
-    if (indent / vim_tab_stop + indent % vim_tab_stop > result.max_size() - line.size())
+    if (!moved.has_value() ||
+        vim_indent_size(moved.value(), indent) > result.max_size() - line.size())
     {
         return std::nullopt;
     }
-    result.append(indent / vim_tab_stop, '\t');
-    result.append(indent % vim_tab_stop, ' ');
+    result = vim_indent_text(moved.value(), indent);
     result.append(line.substr(bytes));
     return result;
 }
@@ -898,53 +939,64 @@ namespace
 
 namespace detail
 {
-// 1 行に足すのは多くとも shiftwidth × 回数 / tabstop + tabstop + 1 バイト（shiftwidth と
-// tabstop が 8 なので回数 + 9）。行単位の `>` は回数ぶんの Tab しか増やさず、矩形の `>` は割った
-// 空白（1 バイト・多くとも tabstop 桁）を Tab と tabstop 未満の空白に作り直す（Vim の set_indent と
-// 同じ noexpandtab）。`Vj999999999>` は 2 行に約 1 GB ずつの Tab を作るので、作る前に
-// 断る（#1341）。
-[[nodiscard]] bool shift_fits(const TextBuffer &text, std::size_t lines, ShiftBy shift,
-                              std::size_t limit) noexcept
+// noexpandtab で 1 行に足すのは多くとも shiftwidth × 回数 / tabstop + tabstop + 1 バイト（既定の
+// shiftwidth と tabstop が 8 なら回数 + 9）。行単位の `>` は回数ぶんの Tab しか増やさず、矩形の `>`
+// は割った空白（1 バイト・多くとも tabstop 桁）を Tab と tabstop 未満の空白に作り直す（Vim の
+// set_indent）。expandtab は shiftwidth × 回数 + 1 バイト（shiftround は丸めで増やさない）。元の
+// Tab を空白に開く分は行に依るので、作る道（shifted と shifted_block）が作りながら数える（#2088）。
+// `Vj999999999>` は 2 行に約 1 GB ずつの字下げを作るので、作る前に断る（#1341）。
+[[nodiscard]] bool shift_fits(const VimEditorView &view, std::size_t lines, ShiftBy shift) noexcept
 {
+    const VimIndent &indent = view.indent;
     const auto [operation, amount] = shift;
     if (operation != VimOperator::shift_right)
     {
         return true;
     }
-    if (amount > std::numeric_limits<std::size_t>::max() / vim_shift_width)
+    const std::size_t width = vim_shift_columns(indent);
+    if (amount > (std::numeric_limits<std::size_t>::max() - vim_tab_stop) / width - single_step)
     {
         return false;
     }
-    const std::size_t growth = amount * vim_shift_width / vim_tab_stop + vim_tab_stop + single_step;
-    return fits_repeated(growth, lines, count_room(text, limit));
+    const std::size_t growth = indent.expand_tab
+                                   ? amount * width + single_step
+                                   : amount * width / vim_tab_stop + vim_tab_stop + single_step;
+    return fits_repeated(growth, lines, count_room(view.text, view.document_limit));
 }
 
 // VISUAL の `>` が覆う行の数で shift_fits を引く（#1341）。
-[[nodiscard]] bool range_shift_fits(const TextBuffer &text, const VimMotionRange &range,
-                                    ShiftBy shift, std::size_t limit) noexcept
+[[nodiscard]] bool range_shift_fits(const VimEditorView &view, const VimMotionRange &range,
+                                    ShiftBy shift) noexcept
 {
+    const TextBuffer &text = view.text;
     const std::size_t lines =
         last_covered_line(text, range).value - line_of(text, range.range.begin).value + single_step;
-    return shift_fits(text, lines, shift, limit);
+    return shift_fits(view, lines, shift);
 }
 
 // > < の置き換え（決定 11）。範囲が覆う行を 1 行ずつ作り直し、最初の行から最後の行の内容の終わり
 // までを 1 つの置き換えにする（undo 1 単位）。キャレットは最初の行の最初の非空白、u の戻り先は
 // 範囲の戻り先。
-[[nodiscard]] VimStep shifted(const VimState &state, const TextBuffer &text,
+// 作り直した字下げが文書を増やす量は、文書の上限の残り（count_room）までにする（#1341・#2088）。
+// expandtab は元の Tab を空白に開くので、行ごとに増えた分を足しながら見る。
+[[nodiscard]] VimStep shifted(const VimState &state, const VimEditorView &view,
                               const VimMotionRange &range, ShiftBy shift)
 {
-    const auto [operation, amount] = shift;
+    const TextBuffer &text = view.text;
     const LineNumber first = line_of(text, range.range.begin);
     const LineNumber last = last_covered_line(text, range);
+    const std::size_t room = count_room(text, view.document_limit);
+    std::size_t grown = 0;
     std::string body;
     for (std::size_t line = first.value; line <= last.value; ++line)
     {
-        const auto moved = shifted_line(text.line_text(LineNumber{line}), operation, amount);
-        if (!moved.has_value())
+        const std::string before = text.line_text(LineNumber{line});
+        const auto moved = shifted_line(before, shift, view.indent);
+        if (!moved.has_value() || moved.value().size() > before.size() + (room - grown))
         {
             return failed(cancelled(state), VimRepeatFailure::too_large);
         }
+        grown += moved.value().size() > before.size() ? moved.value().size() - before.size() : 0;
         if (line != first.value)
         {
             body.push_back('\n');
@@ -973,10 +1025,14 @@ namespace
     return value == U' ' || value == U'\t';
 }
 
-// 桁 `from` から `to` まで（どちらも 0 始まり）を noexpandtab で埋める空白。止まりを越えるたびに
-// Tab、残りを空白（Vim の tabstop_fromto）。
-[[nodiscard]] std::string blank_between(std::size_t from, std::size_t to)
+// 桁 `from` から `to` まで（どちらも 0 始まり）を埋める空白。noexpandtab は止まりを越えるたびに
+// Tab、残りを空白（Vim の tabstop_fromto）。expandtab は全部空白（#2088・実測）。
+[[nodiscard]] std::string blank_between(std::size_t from, std::size_t to, bool expand_tab)
 {
+    if (expand_tab)
+    {
+        return std::string(to - from, ' ');
+    }
     std::string blank;
     std::size_t at = from;
     while ((at / vim_tab_stop + single_step) * vim_tab_stop <= to)
@@ -1035,21 +1091,32 @@ using BlockWalk = std::pair<std::size_t, std::size_t>;
 // 後ろの空白までをまとめ、shiftwidth × 回数を足した幅で作り直す。全角が端に掛かればその前に、桁 0
 // から数えた shiftwidth × 回数の空白を入れる（固定 Vim は多バイト文字を割らずに ws_vcol を 0 に
 // する・#1042 で実測）。
+// 矩形の `>` の幅（shiftwidth × 回数）と expandtab か（#2088）。
+using BlockShift = std::pair<std::size_t, bool>;
+
 [[nodiscard]] VimBlockEdit right_shifted(std::string_view line, Offset start, std::size_t left,
-                                         std::size_t width)
+                                         BlockShift shift)
 {
+    const auto [width, expand_tab] = shift;
     const auto [at, run] = before_block(line, left);
     if (at.first < line.size() && at.second < left &&
         !is_blank(code_point_at(line, Offset{at.first})))
     {
         const Offset before{start.value + at.first};
-        return VimBlockEdit{OffsetRange{before, before}, blank_between(0, width)};
+        return VimBlockEdit{OffsetRange{before, before}, blank_between(0, width, expand_tab)};
     }
     const BlockWalk text = past_blanks(line, at);
     const std::size_t total = width + text.second - run.second;
     return VimBlockEdit{
         OffsetRange{Offset{start.value + run.first}, Offset{start.value + text.first}},
-        blank_between(run.second, run.second + total)};
+        blank_between(run.second, run.second + total, expand_tab)};
+}
+
+// 矩形の `>` の置き換えが文書を増やす量（作った空白 − 置き換えた範囲）。
+[[nodiscard]] std::size_t block_growth(const VimBlockEdit &edit) noexcept
+{
+    const std::size_t removed = edit.range.end.value - edit.range.begin.value;
+    return edit.utf8.size() > removed ? edit.utf8.size() - removed : 0;
 }
 
 // `<` の 1 行（Vim の shift_block の左）。矩形の左の桁から続く空白の幅だけ（多くても shiftwidth ×
@@ -1076,51 +1143,66 @@ using BlockWalk = std::pair<std::size_t, std::size_t>;
         OffsetRange{Offset{start.value + kept.first}, Offset{start.value + text.first}},
         std::string(destination - kept.second, ' ')};
 }
+// 矩形の `>` `<` の行ごとの置き換え。空行と左の桁に届かない行は飛ばす（Vim の op_shift は空行を
+// 飛ばす・実測）。`>` が増やした分が文書の上限の残りを超えたら値なし（#1341・#2088）。
+[[nodiscard]] std::optional<std::vector<VimBlockEdit>>
+block_shift_edits(const VimEditorView &view, const VimBlockRange &block, ShiftBy shift)
+{
+    const bool right = shift.first == VimOperator::shift_right;
+    const std::size_t left = block.left.value - single_step;
+    const BlockShift moved{vim_shift_columns(view.indent) * shift.second, view.indent.expand_tab};
+    const std::size_t room = count_room(view.text, view.document_limit);
+    std::size_t grown = 0;
+    std::vector<VimBlockEdit> edits;
+    for (std::size_t index = 0; index < block.lines.size(); ++index)
+    {
+        const LineNumber number{block.first.value + index};
+        const std::string line = view.text.line_text(number);
+        if (line.empty() || left > virtual_width(line))
+        {
+            continue;
+        }
+        const Offset start = view.text.line_start(number);
+        auto edit = right ? std::optional{right_shifted(line, start, left, moved)}
+                          : left_shifted(line, start, left, moved.first);
+        if (edit.has_value())
+        {
+            grown += block_growth(edit.value());
+            edits.push_back(std::move(edit).value());
+        }
+        if (grown > room)
+        {
+            return std::nullopt;
+        }
+    }
+    return edits;
+}
 } // namespace
 
 namespace detail
 {
 // 矩形の `>` `<`（ADR 0035 の追補 #1042・ADR 0015 の決定 11）。行の頭ではなく矩形の左の桁から
 // 字下げを動かし、左の桁に届かない行は飛ばす。キャレットも u の戻り先も矩形の左上（実測）。
+// 'shiftround' は効かない（Vim の shift_block は丸めない・#2088 の実測）。expandtab は作り直す
+// 空白を全部空白にし、増えた分を文書の上限の残りまでにする。
 [[nodiscard]] VimStep shifted_block(const VimState &state, const VimEditorView &view, ShiftBy shift)
 {
-    const auto [operation, amount] = shift;
-    if (amount > std::numeric_limits<std::size_t>::max() / vim_shift_width / vim_tab_stop)
+    const std::size_t step = vim_shift_columns(view.indent);
+    if (shift.second > std::numeric_limits<std::size_t>::max() / step / vim_tab_stop)
     {
         return failed(cancelled(state), VimRepeatFailure::too_large);
     }
     const VimBlockRange block = block_of(state, view);
-    if (!shift_fits(view.text, block.lines.size(), shift, view.document_limit))
+    auto edits = shift_fits(view, block.lines.size(), shift) ? block_shift_edits(view, block, shift)
+                                                             : std::nullopt;
+    if (!edits.has_value())
     {
         return failed(cancelled(state), VimRepeatFailure::too_large);
-    }
-    const std::size_t left = block.left.value - single_step;
-    const std::size_t width = vim_shift_width * amount;
-    std::vector<VimBlockEdit> edits;
-    for (std::size_t index = 0; index < block.lines.size(); ++index)
-    {
-        const LineNumber number{block.first.value + index};
-        const std::string line = view.text.line_text(number);
-        // 空行は動かさない（Vim の op_shift は空行を飛ばす・実測）。
-        if (line.empty() || left > virtual_width(line))
-        {
-            continue;
-        }
-        const Offset start = view.text.line_start(number);
-        if (operation == VimOperator::shift_right)
-        {
-            edits.push_back(right_shifted(line, start, left, width));
-            continue;
-        }
-        if (auto moved = left_shifted(line, start, left, width))
-        {
-            edits.push_back(std::move(moved).value());
-        }
     }
     const Offset caret = block.lines.front().range.begin;
     // 動いた行が無くても Vim の op_shift は changed_lines を呼ぶ（ADR 0181）。
     return change_noted(restored_at(VimStep{vim_resting_from(state, state.unnamed_register),
-                                            VimReplaceBlock{std::move(edits), caret}},
+                                            VimReplaceBlock{std::move(edits).value(), caret}},
                                     caret),
                         VimChange::changed);
 }
@@ -1277,7 +1359,7 @@ namespace detail
         return case_changed(state, text, range, operation_of(state));
     case VimOperator::shift_right:
     case VimOperator::shift_left:
-        return shifted(state, text, range, ShiftBy{operation_of(state), single_step});
+        return shifted(state, view, range, ShiftBy{operation_of(state), single_step});
     }
     std::unreachable();
 }

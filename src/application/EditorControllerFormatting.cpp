@@ -30,6 +30,7 @@
 #include "ServerAbilities.hpp"
 #include "UiMessage.hpp"
 #include "VimBlockEdit.hpp"
+#include "VimIndent.hpp"
 #include "VimMode.hpp"
 #include "VimState.hpp"
 #include "VirtualColumn.hpp"
@@ -52,14 +53,17 @@ namespace nenenib::application
 {
 namespace
 {
-// `FormattingOptions`。Nib の固定の値（tabstop 8・noexpandtab）をそのまま渡す（可変にするのは
-// #1991・設計席の決め 2026-11-23）。
-[[nodiscard]] core::JsonValue formatting_options()
+// `FormattingOptions`。Vim の字下げの値（窓の記憶・#2088・ADR 0196 の段 1）を渡す。insertSpaces は
+// expandtab、tabSize は expandtab なら 1 段の桁（shiftwidth・0 なら tabstop）、そうでなければ
+// tabstop （Tab の見た目の幅・今は 8 固定）。
+[[nodiscard]] core::JsonValue formatting_options(const core::VimIndent &indent)
 {
+    const std::size_t size =
+        indent.expand_tab ? core::vim_shift_columns(indent) : core::vim_tab_stop;
     core::JsonObject options;
-    options.emplace_back("tabSize", core::JsonValue{core::json_integer(
-                                        static_cast<std::int64_t>(core::vim_tab_stop))});
-    options.emplace_back("insertSpaces", core::JsonValue{false});
+    options.emplace_back("tabSize",
+                         core::JsonValue{core::json_integer(static_cast<std::int64_t>(size))});
+    options.emplace_back("insertSpaces", core::JsonValue{indent.expand_tab});
     return core::JsonValue{std::move(options)};
 }
 
@@ -140,7 +144,7 @@ bool EditorController::request_formatting(bool selection)
     document.emplace_back("uri", core::JsonValue{active_document_of(slot.value()).uri});
     core::JsonObject params;
     params.emplace_back("textDocument", core::JsonValue{std::move(document)});
-    params.emplace_back("options", formatting_options());
+    params.emplace_back("options", formatting_options(state_.vim_indent()));
     if (selection)
     {
         const core::OffsetRange range = formatting_range();
