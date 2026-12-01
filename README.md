@@ -138,7 +138,8 @@ records in `docs/quality/`.
   a word and triple-click a line (VISUAL in Vim mode). Arrow keys and Delete group combining accents, Japanese
   voicing marks and common variation selectors; Backspace removes accents individually and a selector with its
   preceding code point ([ADR 0065](docs/adr/0065-ordinary-combining-character-boundaries.md)). Ctrl+V pastes HTML
-  from the clipboard as Markdown into a Markdown document and as HTML into an HTML document; Ctrl+Shift+V always
+  from the clipboard as Markdown into a Markdown document and as HTML into an HTML, JavaScript or TypeScript
+  document; Ctrl+Shift+V always
   pastes plain text ([ADR 0157](docs/adr/0157-clipboard-html-pastes-by-document-language-through-one-core-converter.md)).
   Ordinary mode follows the Windows standard (decision D82): ↓ on the last screen row goes to the end of the
   text and ↑ on the first screen row to its start. Ctrl+← → stop at word boundaries measured on Notepad, and
@@ -175,8 +176,9 @@ records in `docs/quality/`.
     character on the search line); matchparen highlights
     the partner bracket (on by default); patterns (shared by search and `:s`) take a `magic` subset with `*`
     and the multis on one atom `\+ \= \? \{n} \{n,} \{,m} \{n,m}` and the shortest `\{-n,m}`
-    ([ADR 0184](docs/adr/0184-vim-pattern-syntax-grows-in-stages.md) stage 1) and *new in 1.1.0* `\zs` `\ze`
-    (stage 3); `\|`, a multi on a group, `\v` and patterns across lines come in the next stages;
+    ([ADR 0184](docs/adr/0184-vim-pattern-syntax-grows-in-stages.md) stage 1), the alternation `\|`, a multi
+    on a group and `\%(\)` (stage 2), and *new in 1.1.0* `\zs` `\ze` (stage 3); `\v` and patterns across lines
+    come in the next stages;
   - substitute `:[range]s/pat/rep/[g i I n e &] [count]` (ranges `%` `N,M` `.` `$` `'<,'>` `'a,'b` `.,.+N`,
     any non-letter delimiter, `&` `\0`-`\9` with `\( \)` groups, `~` `\r` `\u` `\U` `\l` `\L` `\e`),
     `:&` `:&&` `:~` and NORMAL `&` `g&`, one undo step each
@@ -323,7 +325,7 @@ records in `docs/quality/`.
   the IME is composing (#1979).
 - **FR-012 Japanese IME** — IMM32; the composition is drawn in place and committed as one intent; Vim NORMAL turns the
   IME off, INSERT turns it back on. The Ctrl+P palette and the Vim `:` and search lines take a composition: they
-  open with the IME off and leave it to the user (D32, D57). The explorer filter also takes Japanese input. Done.
+  open with the IME off and leave it to the user (D32, D57). Done.
 - **FR-013 1 GB files** — UTF-8 files up to 1 GiB are read on the background worker with a one-line "loading"
   notice, so other tabs stay usable; Shift_JIS and UTF-16 open up to 64 MiB
   ([ADR 0159](docs/adr/0159-documents-open-through-one-read-port-that-completes-on-the-worker.md)). Saving and
@@ -414,8 +416,9 @@ records in `docs/quality/`.
   an answer that spans more than 32 files, creates, renames or deletes files, or reaches a file the server has not
   opened that is not UTF-8 without a BOM (or is over 4 MiB) is refused in one line. Known limits: a server that has not read the other files
   of the project yet may rename the name only in the open files; and if a tab that the server has not opened
-  has unsaved changes, the whole rename is refused (save it and try again). If a tab is closed while the answer
-  is on its way, an answer that also reaches a file without a tab is refused as out of date (ask again).
+  has unsaved changes, the whole rename is refused (save it and try again). If a file that was open
+  in a tab is closed, reopened or saved under another name while the answer is on its way, an answer that
+  reaches that file is refused as out of date (ask again).
   In Vim INSERT mode, typing a trigger character also opens the completion list (decision D109). *New in 1.2.0*: while that
   list is open in Vim INSERT mode, ↑ ↓ PageUp PageDown choose a row instead of moving the caret (decision D111). In a list
   opened by a trigger character (ordinary and Vim modes), clicking a row accepts it, Tab accepts the chosen row
@@ -427,8 +430,8 @@ records in `docs/quality/`.
   sends diagnostics. A diagnostic message under the caret is now written after the Basic | Vim switch and the
   mode label instead of replacing them, so the switch stays visible and clickable (decision D119).
 - **FR-022 file explorer** — Ctrl+Shift+E or `:set explorer` / `:set noexplorer` show a folder tree left of the
-  body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys, mouse
-  and a filter work; a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
+  body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys and the
+  mouse work (a filter inside the panel is a later step, ADR 0162 decision 10); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
   the body, and dragging the boundary changes the width, which is remembered (D78)
   ([ADR 0162](docs/adr/0162-file-explorer-is-a-side-panel-fed-by-the-folder-port.md)).
   The panel joins the tab band, uses the UI font and marks files with a dot in their syntax color (D81). A tab
