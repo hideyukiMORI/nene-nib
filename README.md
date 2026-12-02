@@ -127,7 +127,7 @@ All 125 themes are included in the published v1.0.0.
 
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
-*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0)
+*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0)
 or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
@@ -192,7 +192,7 @@ records in `docs/quality/`.
     to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
     addresses (`:/pat/` `:?pat?` `:\/` `:\?` `:\&`) are not read yet;
   - marks `m{a-z}` with `'{a-z}` `` `{a-z} ``, `''`, `'.` and `'^` `` `^ `` (where INSERT was last left)
-    ([ADR 0152](docs/adr/0152-vim-marks-are-document-values-adjusted-by-edits.md)); `:marks [names]` and `'`
+    ([ADR 0152](docs/adr/0152-vim-marks-are-document-values-adjusted-by-edits.md)); (*new in 1.3.0*) `:marks [names]` and `'`
     in Ctrl+P list the marks of the current document with a preview (choosing one jumps to its column and
     sets `''`, Ctrl+D / Ctrl+Shift+D on a row deletes that mark), and `:delm[arks] {names}` / `:delmarks!`
     delete them ([ADR 0197](docs/adr/0197-vim-marks-list-in-palette-gutter-letter-and-marks-file.md)); the jump list `Ctrl-o`
@@ -215,7 +215,7 @@ records in `docs/quality/`.
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
     of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
     `number` and `all&` are refused (#1561);
-  - `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
+  - *New in 1.3.0*: `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). This first stage keeps
     them only until the window closes (not saved; Nib starts with `sw=8 noet nosr`), and the INSERT `Tab` key
     still types a tab character (`softtabstop` and the `Tab` key are the next stage).
@@ -227,7 +227,7 @@ records in `docs/quality/`.
   `:saveas! name` is used. Japanese names, spaces and relative paths (from the process working folder) work;
   filename expansion is planned. Failed writes keep the old name and tab open (D39). See
   [ADR 0067](docs/adr/0067-ex-filenames-share-atomic-save-policy.md).
-  Not yet: uppercase marks `'A`-`'Z` and `:marks`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
+  Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
   commentary and surround (FR-024).
 - **FR-004 one toggle** — the status bar switches "通常 | Vim" ("Basic | Vim" in English and "标准 | Vim" in
@@ -369,7 +369,7 @@ records in `docs/quality/`.
   from the keys, the wheel, F1 and the settings drawer), `:set fontsize=` and `:set guifont=`
   (`:set guifont=<name>` without `:h<pt>` keeps the current size for an installed font name; in Ctrl+P and on the `:` line the focused size or font
   previews in the text before `Enter`; `set fontsize=` lists the 0.5 pt steps; [ADR 0150](docs/adr/0150-palette-selection-scrolls-at-the-edge-and-previews-colorschemes.md)),
-  persisted in `%LOCALAPPDATA%/NeNeNib/settings.v6` (v4 added `ui_language`, `lsp`, `explorer`, `root`, `features` and optional `lsp.<language>.command` lines; *new in 1.1.0*, v5 keeps every v4 key and adds `autoindent` and `finder_preview`; *new in 1.2.0*, v6 keeps every v5 key and adds `caret_motion`, `caret_motion_time`, `caret_sparks`, `pane_resize_step`, `pane_resize_step_vim` and the indent guide keys `indent_guide_style`, `indent_guide_color_count`, `indent_guide_highlight_current` and `indent_guide_width`; limit 16 KiB). The previous v5/v4/v3/v2/v1 files are read only when newer versions are absent and are preserved; `settings.v5` is the file 1.1.0 reads and writes, `settings.v4` the file 1.0.0 reads and writes. Done.
+  persisted in `%LOCALAPPDATA%/NeNeNib/settings.v7` (v4 added `ui_language`, `lsp`, `explorer`, `root`, `features` and optional `lsp.<language>.command` lines; *new in 1.1.0*, v5 keeps every v4 key and adds `autoindent` and `finder_preview`; *new in 1.2.0*, v6 keeps every v5 key and adds `caret_motion`, `caret_motion_time`, `caret_sparks`, `pane_resize_step`, `pane_resize_step_vim` and the indent guide keys `indent_guide_style`, `indent_guide_color_count`, `indent_guide_highlight_current` and `indent_guide_width`; *new in 1.3.0*, v7 keeps every v6 key and adds the invisible character keys `list_eol`, `list_tab`, `list_wide_space` and `list_space`; limit 16 KiB). The previous v6/v5/v4/v3/v2/v1 files are read only when newer versions are absent and are preserved; `settings.v6` is the file 1.2.0 reads and writes, `settings.v5` the file 1.1.0 reads and writes, `settings.v4` the file 1.0.0 reads and writes. Done.
 - **FR-018 operation list and hints** — F1 (or `?` in Ctrl+P) lists available operations with their names,
   descriptions and shortcuts; type to filter, then press Enter to run one. Operations without a key in a mode,
   such as find and replace in Vim mode or printing, run from here. An untouched untitled document
@@ -386,7 +386,7 @@ records in `docs/quality/`.
   instead of twice.
 - **FR-020 file drop** — drop one or more files from Explorer onto the window to open them in tabs, in either editing mode. Unsaved tabs are kept; a file already open selects its existing tab. A file that cannot be read reports the existing error and the remaining files are still opened. Directories are not opened as documents.
 - **FR-021 language server** — off by default (D60). With `lsp=on` and a `lsp.<language>.command=` line in
-  `settings.v6`, the editor starts that server (tried with clangd) and shows its diagnostics: wavy underlines, an
+  `settings.v7`, the editor starts that server (tried with clangd) and shows its diagnostics: wavy underlines, an
   `E2 W1` count at the right of the status bar and the message under the caret. `:set lsp` / `:set nolsp`
   switches it, and untitled documents are not sent
   ([ADR 0160](docs/adr/0160-language-server-io-is-one-port-with-overlapped-pipes-and-a-core-json-rpc-framer.md),
@@ -403,7 +403,7 @@ records in `docs/quality/`.
   for, a server that asks for saves is told after each save so its diagnostics update, and diagnostics are
   matched to the file even when the drive letter or the percent-encoding of the URI differs. A command whose
   executable is missing or not written as an absolute path, or a `.cmd` / `.bat` (write `node.exe` and the script
-  instead), is reported in one line and not started. In `settings.v6`, a `lsp.<name>.command` line for a language
+  instead), is reported in one line and not started. In `settings.v7`, a `lsp.<name>.command` line for a language
   this version does not know is kept when the settings are written back.
   *New in 1.2.0* (also tried with rust-analyzer, gopls and pyright): each language
   keeps its own server, and switching tabs does not stop it; languages written with the same command line
@@ -467,7 +467,7 @@ records in `docs/quality/`.
   stronger (`:set indentguidehighlightcurrent`, on by default). A wrapped line shows them on its first screen
   row only; both split panes show them (the stronger level only in the active pane), and the preview, a line
   being composed with the IME, giant lines and the grid display do not.
-  *In review*: invisible characters (#1977, off by default, ADR 0193 stage 2): `:set list` or the settings
+  *New in 1.3.0*: invisible characters (#1977, off by default, ADR 0193 stage 2): `:set list` or the settings
   drawer shows line breaks (`↵`, with a small `←` before it on a CRLF line), Tabs (`→` across the Tab),
   ideographic spaces (a square outline) and spaces (`·`) as marks drawn over the text, so columns, the
   caret and wrapping do not move. Each kind has its own switch (`:set listeol`, `listtab`,
@@ -475,7 +475,7 @@ records in `docs/quality/`.
   default, drawn stronger), everywhere (`all`) or not at all (`none`). `listchars` is not supported.
   Both split panes show them; the preview, a line being composed with the IME, giant lines and the grid
   display do not, and the Vim mode's hidden final line break has no mark.
-  *In review*: bracket colors (#2093, off by default, ADR 0193 stage 3): `:set bracketcolors` or the
+  *New in 1.3.0*: bracket colors (#2093, off by default, ADR 0193 stage 3): `:set bracketcolors` or the
   settings drawer colors `( ) [ ] { }` by nesting depth in the indent guides' rainbow colors; brackets in
   strings and comments are not counted (as matchparen), a bracket opened more than 200 lines above the
   first visible line is not seen, and the preview, a line being composed with the IME, giant lines and
@@ -487,7 +487,7 @@ records in `docs/quality/`.
 - **FR-029 display language** — the screen text is shown in Japanese, English or Simplified Chinese
   (Korean, Spanish and German come in a later version, decision D100, and show English until then). The default follows the Windows
   display language; `:set language=ja`, `en`, `zh-hans` or `system` (also from Ctrl+P `:`, or the F1
-  operation "Choose Display Language" / 「表示言語を選ぶ」) switches at once and is saved in `settings.v6`;
+  operation "Choose Display Language" / 「表示言語を選ぶ」) switches at once and is saved in `settings.v7`;
   `:set language?` shows the choice and what it resolved to. Vim messages, mode names, key names and theme
   names stay as they are. Every screen string comes from one table per language, and string literals with
   Japanese or Chinese text outside those tables fail the conformance check CNF-016
@@ -527,7 +527,7 @@ records in `docs/quality/`.
   menu with Cut, Copy, Paste, Delete, Select all, Find and Replace (decision D97); in ordinary mode it runs the
   usual operations, and in Vim NORMAL and VISUAL it runs Vim's keys for them (`"+y` `"+d` `"+p` and so on).
 - **FR-032 Vim `map`** — `:map`, `:nmap`, `:imap`, `:vmap`, `:xmap`, `:omap`, the `noremap` and `unmap` forms and
-  `:let mapleader=` are stored as `map.<mode>.<lhs>=` and `mapleader` lines in `settings.v6` and applied at the
+  `:let mapleader=` are stored as `map.<mode>.<lhs>=` and `mapleader` lines in `settings.v7` and applied at the
   window entry, in Vim mode only
   ([ADR 0176](docs/adr/0176-vim-map-is-a-settings-row-applied-by-one-key-table-at-the-window-entry.md)).
 - **FR-033 Windows right-click registration** — the F1 operation "Add to Windows Right-Click Menu"
@@ -556,13 +556,13 @@ forms, `set ignorecase` / `smartcase` / `relativenumber` / `scrolloff=` / `autoi
 `preview full|side|off`, `hardcopy`, `only` and the tab commands.
 Use `set noguide` to hide shortcut hints and `set guide` to show them again (the default).
 
-Settings are saved in `settings.v6`. *In review* (#1977): the next version saves them in `settings.v7`
-(the keys of `settings.v6` and the invisible character kinds `list_eol`, `list_tab`, `list_wide_space` and
-`list_space`); if it is absent it reads `settings.v6` (the file 1.2.0 reads and writes; the kinds start on,
-on, on and `trail`) and leaves it as it is; a settings change made in 1.2.0 after `settings.v7` exists goes to
-`settings.v6` and is not seen by the next version, and the other way round. If `settings.v6` is absent, the editor reads `settings.v5` (the file 1.1.0 reads and writes; `caret_motion` starts off, `caret_motion_time` starts at 120 ms, `caret_sparks` starts off, `pane_resize_step` starts at 5 and `pane_resize_step_vim` starts off), then `settings.v4` (the file 1.0.0 reads and writes; `autoindent` starts off and `finder_preview` starts `auto`), then `settings.v3`, then `settings.v2`, then `settings.v1`
+Settings are saved in `settings.v7` (*new in 1.3.0*, #1977: the keys of `settings.v6` and the invisible character
+kinds `list_eol`, `list_tab`, `list_wide_space` and `list_space`); if it is absent it reads `settings.v6` (the file
+1.2.0 reads and writes; the kinds start on, on, on and `trail`) and leaves it as it is; a settings change made in
+1.2.0 after `settings.v7` exists goes to `settings.v6` and is not seen by 1.3.0, and the other way round. If
+`settings.v7` and `settings.v6` are absent, the editor reads `settings.v5` (the file 1.1.0 reads and writes; `caret_motion` starts off, `caret_motion_time` starts at 120 ms, `caret_sparks` starts off, `pane_resize_step` starts at 5 and `pane_resize_step_vim` starts off), then `settings.v4` (the file 1.0.0 reads and writes; `autoindent` starts off and `finder_preview` starts `auto`), then `settings.v3`, then `settings.v2`, then `settings.v1`
 only when v2 is also absent; older versions enable wrapping. The first actual settings change writes the new file; the older files are left intact for older
-versions. A settings change made in 1.0.0 after `settings.v5` exists goes to `settings.v4` and is not seen by later versions, and the other way round (ADR 0170); in the same way, a change made in 1.1.0 after `settings.v6` exists goes to `settings.v5` and is not seen by later versions, and the other way round (ADR 0192). A broken new file is reported and blocks settings writes until repaired and restarted.
+versions. A settings change made in 1.0.0 after `settings.v5` exists goes to `settings.v4` and is not seen by later versions, and the other way round (ADR 0170); in the same way, a change made in 1.1.0 after `settings.v6` exists goes to `settings.v5` and is not seen by later versions, and the other way round (ADR 0192), and a change made in 1.2.0 after `settings.v7` exists goes to `settings.v6` (ADR 0193). A broken new file is reported and blocks settings writes until repaired and restarted.
 
 The settings file format and failure behavior are specified in
 [ADR 0020](docs/adr/0020-versioned-editor-settings-and-point-font-size.md) and the migration in

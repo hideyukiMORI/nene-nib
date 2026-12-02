@@ -149,7 +149,7 @@ You can undo the formatting with one `Ctrl+Z` (`u` in Vim mode). In Vim mode, fo
 
 ## Going further: Set up language servers in the settings file
 
-Clicking **Use** in **Settings** writes lines like these to the settings file `settings.v6` (see the end of the [Installing and first start](01-install.md) chapter). You can also write them by hand.
+Clicking **Use** in **Settings** writes lines like these to the settings file `settings.v7` (see the end of the [Installing and first start](01-install.md) chapter). You can also write them by hand.
 
 ```
 lsp=on
