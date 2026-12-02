@@ -345,8 +345,11 @@ void verify_ex_rejections()
     // 今の大きさのまま字体だけ変わる（一覧の綴りで置く）。一覧に無い名前は断る。
     auto sized = settings;
     sized.font_size = core::FontSize::from_points(17.5F).value();
-    const core::ExWindowState listed{Appearance::dark, core::vim_default_highlight,
-                                     core::vim_default_incsearch, true,
+    const core::ExWindowState listed{Appearance::dark,
+                                     core::vim_default_highlight,
+                                     core::vim_default_incsearch,
+                                     true,
+                                     core::VimIndent{},
                                      core::FontFamilies::from({"MS Gothic", "Consolas"})};
     const auto settings_of_result = [&settings](const auto &result)
     {
