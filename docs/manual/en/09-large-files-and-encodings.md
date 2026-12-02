@@ -101,7 +101,7 @@ There are two line ending formats: `CRLF`, the standard on Windows, and `LF`, th
 
 ## Going further: Compare how fast files open
 
-These are the results of comparing NeNe Nib and Notepad (Notepad 11.2609 on Windows 11) under the same conditions on the developer's PC. The version measured was NeNe Nib 1.1.0, not the current 1.2.0.
+These are the results of comparing NeNe Nib and Notepad (Notepad 11.2609 on Windows 11) under the same conditions on the developer's PC. The version measured was NeNe Nib 1.1.0, not the current 1.3.0.
 
 | Measurement | NeNe Nib 1.1.0 | Notepad |
 |---|---:|---:|
