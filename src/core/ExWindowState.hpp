@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Appearance.hpp"
+#include "FontFamilies.hpp"
 #include "VimIndent.hpp"
 #include "VimSearchHighlight.hpp"
 
@@ -19,5 +20,8 @@ struct ExWindowState
     // 'shiftwidth' 'expandtab' 'shiftround'（#2088・ADR 0196 の段 1）。設定に載せない窓の記憶で、
     // `:set sw?` の問い・`sw+=` の計算・`et!` の反転が今の値を読む。
     VimIndent indent{};
+    // 窓が読んだ字体の一覧（読んでいなければ空）。`:set guifont=<名前>` の `:h`
+    // を省いた形は、名前が この一覧にあるときだけ受ける（ADR 0150 の 2026-12-01 の追補の決定 7）。
+    FontFamilies fonts = FontFamilies::none();
 };
 } // namespace nenenib::core

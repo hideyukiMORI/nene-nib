@@ -18,14 +18,20 @@
 #include "OpenDocument.hpp"
 #include "OpenOperationList.hpp"
 #include "Palette.hpp"
+#include "PaneDimension.hpp"
 #include "RefreshAppearance.hpp"
 #include "Scopes.hpp"
 #include "ScrollPaletteList.hpp"
+#include "ScrollPane.hpp"
 #include "SelectEditMode.hpp"
 #include "SettingsFailure.hpp"
+#include "SplitExtent.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
 #include "SubmitCommand.hpp"
 #include "TabStep.hpp"
 #include "TestSupport.hpp"
+#include "TextViewGeometry.hpp"
 #include "ThemeChoice.hpp"
 #include "VimCharacter.hpp"
 #include "VimKeyPress.hpp"
@@ -36,6 +42,7 @@
 #include <concepts>
 #include <expected>
 #include <optional>
+#include <set>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -244,6 +251,217 @@ void verify_delivery_preview()
     expect(shown_theme(chosen) == "solarized-dark" && editing.settings().writes() == 1,
            "submitting writes the previewed scheme once");
 }
+
+[[nodiscard]] float shown_points(const app::EditorDelivery &delivered)
+{
+    return delivered.settings.font_size.points();
+}
+
+[[nodiscard]] std::string shown_family(const app::EditorDelivery &delivered)
+{
+    return std::string(delivered.settings.font_family.text());
+}
+
+// 見せる候補の窓（幅 400・4 行・100 字の行が折り返すので、位置解決は文字組みを問う）。
+void open_font_window(app::EditorController &controller)
+{
+    static_cast<void>(checked_apply(controller, app::InsertText{std::string(100, 'x') + "\n" +
+                                                                std::string(100, 'y') + "\n" +
+                                                                std::string(100, 'z')}));
+    static_cast<void>(
+        checked_apply(controller, app::VisibleLines{4, core::TextViewGeometry{400, 20, 96}}));
+}
+
+// 焦点の候補の字の大きさと字体も保存せずに見せる（ADR 0150 の 2026-12-01 の追補・D93）。delivery
+// と文字組みの問いと字の大きさの口が同じ値を読み、Esc・面の外のクリック（どちらも CancelCommand）で
+// 保存した値に戻る。Enter のときだけ 1 回書く。
+void verify_delivery_font_preview()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_font_window(controller);
+    const float saved = controller.delivery().settings.font_size.points();
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    const auto typed = checked_apply(controller, app::CommandText{":set fontsize=2"});
+    expect(shown_points(typed) == saved, "the typed prefix alone is not a size to preview");
+    const auto focused =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    static_cast<void>(controller.frame());
+    expect(shown_points(focused) == 20.0F && controller.font_size().points() == 20.0F &&
+               editing.text_layouts().asked_points() == 20.0F,
+           "the focused size reaches the delivery, the size query and the text layouts");
+    const auto moved =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_points(moved) == 20.5F, "moving the focus previews the next size");
+    const auto previous = checked_apply(controller, app::OpenCommandPalette{});
+    expect(shown_points(previous) == 20.0F && previous.input_line.has_value(),
+           "Ctrl+P in the open palette moves back and previews that size");
+    const auto cancelled = checked_apply(controller, app::CancelCommand{});
+    static_cast<void>(controller.frame());
+    expect(shown_points(cancelled) == saved && controller.font_size().points() == saved &&
+               editing.text_layouts().asked_points() == saved && editing.settings().writes() == 0,
+           "cancelling returns to the saved size without writing");
+    static_cast<void>(checked_apply(controller, app::SelectEditMode{core::EditMode::vim}));
+    static_cast<void>(checked_apply(controller, app::VimKeyPress{core::VimCharacter{U':'}}));
+    const auto line = checked_apply(controller, app::CommandText{"set fontsize=3"});
+    expect(shown_points(line) == saved, "the typed colon line is not a candidate to preview");
+    // 共通の接頭辞が入力と同じなので、最初の Tab で巡回に入る（ADR 0150 の決定 3）。
+    const auto cycled =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_points(cycled) == 30.0F && editing.settings().writes() == 0,
+           "the cycled colon candidate previews its size without writing");
+    const auto next = checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_points(next) == 30.5F, "cycling again previews the next size");
+    const auto chosen = checked_apply(controller, app::SubmitCommand{});
+    const auto &written = editing.settings().written();
+    expect(shown_points(chosen) == 30.5F && written.has_value() &&
+               written.value().font_size.points() == 30.5F && editing.settings().writes() == 1,
+           "submitting writes the previewed size once");
+}
+
+// 打っている途中の値は見せない。打った値がちょうど一覧の候補なら、その候補として見せる（追補の
+// 決定 3・R19 の M1）。`:set fontsize=<Tab>` は今の値を入れてから段を巡回する（決定 4・R4）。
+void verify_delivery_typed_font_preview()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_font_window(controller);
+    const float saved = controller.delivery().settings.font_size.points();
+    const auto saved_family = shown_family(controller.delivery());
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    const auto one = checked_apply(controller, app::CommandText{":set fontsize=1"});
+    const auto twelve = checked_apply(controller, app::CommandText{"2"});
+    const auto half = checked_apply(controller, app::CommandText{".5"});
+    expect(shown_points(one) == saved && shown_points(twelve) == saved &&
+               shown_points(half) == saved,
+           "typing 1, 12 and 12.5 keeps the saved size (the typed row never previews)");
+    static_cast<void>(checked_apply(controller, app::CancelCommand{}));
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    const auto abbreviated = checked_apply(controller, app::CommandText{":se fontsize=12.5"});
+    static_cast<void>(checked_apply(controller, app::CancelCommand{}));
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    const auto short_name = checked_apply(controller, app::CommandText{":set gfn=Consolas:h17"});
+    expect(shown_points(abbreviated) == saved && shown_points(short_name) == saved &&
+               shown_family(short_name) == saved_family,
+           "abbreviated forms (se, gfn) are not previewed");
+    static_cast<void>(checked_apply(controller, app::CancelCommand{}));
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    const auto partial = checked_apply(controller, app::CommandText{":set guifont=Cons"});
+    const auto pointed = checked_apply(controller, app::CommandText{"olas:h17"});
+    expect(shown_family(partial) == saved_family && shown_family(pointed) == saved_family &&
+               shown_points(pointed) == saved,
+           "a family being typed is not previewed");
+    static_cast<void>(checked_apply(controller, app::CancelCommand{}));
+    static_cast<void>(checked_apply(controller, app::SelectEditMode{core::EditMode::vim}));
+    static_cast<void>(checked_apply(controller, app::VimKeyPress{core::VimCharacter{U':'}}));
+    static_cast<void>(checked_apply(controller, app::CommandText{"set fontsize="}));
+    const auto current =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    const auto stepped =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_points(current) == saved && current.input_line.has_value() &&
+               shown_points(stepped) == saved + 0.5F,
+           "the first Tab shows the current size and the next Tab steps from it");
+}
+
+// 一覧の字体の候補（`:h` なし）は今の大きさで見せ、確定は字体だけを変える（ADR 0150 の
+// 2026-12-01 の追補の決定 7）。
+void verify_delivery_listed_font_preview()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_font_window(controller);
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    static_cast<void>(checked_apply(controller, app::CommandText{":set fontsize=30.5"}));
+    static_cast<void>(checked_apply(controller, app::SubmitCommand{}));
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    static_cast<void>(checked_apply(controller, app::CommandText{":set guifont=Cons"}));
+    const auto listed =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    expect(shown_family(listed) == "Consolas" && shown_points(listed) == 30.5F &&
+               editing.settings().writes() == 1,
+           "a listed family previews at the current size without writing");
+    const auto picked = checked_apply(controller, app::SubmitCommand{});
+    const auto &stored = editing.settings().written();
+    expect(shown_family(picked) == "Consolas" && stored.has_value() &&
+               stored.value().font_family.text() == "Consolas" &&
+               stored.value().font_size.points() == 30.5F && editing.settings().writes() == 2,
+           "submitting a listed family keeps the size and writes once");
+}
+
+// 覚えの鍵の保存した設定（R19-2 の N3）。字体の候補を見せている間に
+// Ctrl＋ホイールで保存した大きさを 変えると、見せる設定もその大きさに作り直す。
+void verify_delivery_font_preview_base()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_font_window(controller);
+    const float saved = controller.delivery().settings.font_size.points();
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    static_cast<void>(checked_apply(controller, app::CommandText{":set guifont=Cons"}));
+    const auto listed =
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next});
+    const auto larger =
+        checked_apply(controller, app::AdjustFontSize{core::FontSizeAdjustment::increase, 1});
+    expect(shown_family(listed) == "Consolas" && shown_points(listed) == saved &&
+               shown_family(larger) == "Consolas" && shown_points(larger) == saved + 0.5F,
+           "changing the saved size rebuilds the previewed font at the new size");
+}
+
+// `:h` を省いた guifont= は、字体の一覧を読む前なら確定のときに 1 回だけ読んでから受ける（R19-2 の
+// N2）。起動・打鍵・面の打鍵の道では読まない。
+void verify_delivery_font_listing_on_submit()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_font_window(controller);
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    static_cast<void>(checked_apply(controller, app::CommandText{":se fontsize=12"}));
+    static_cast<void>(checked_apply(controller, app::CancelCommand{}));
+    expect(editing.fonts().lists() == 0, "starting, typing and the palette do not list the fonts");
+    static_cast<void>(checked_apply(controller, app::SelectEditMode{core::EditMode::vim}));
+    static_cast<void>(checked_apply(controller, app::VimKeyPress{core::VimCharacter{U':'}}));
+    static_cast<void>(checked_apply(controller, app::CommandText{"set gfn=Consolas"}));
+    expect(editing.fonts().lists() == 0, "typing the short name does not list the fonts");
+    const auto chosen = checked_apply(controller, app::SubmitCommand{});
+    const auto &stored = editing.settings().written();
+    expect(editing.fonts().lists() == 1 && shown_family(chosen) == "Consolas" &&
+               stored.has_value() && stored.value().font_family.text() == "Consolas",
+           "submitting a guifont without :h lists the fonts once and accepts the name");
+}
+
+// 位置解決の読み手（visual_view・ScrollPane・clamp_other_scroll）も見せる字で問う（R19 の R3）。
+// どれかが保存した設定で問えば、問われた大きさの集合に保存した値が混じる。
+void verify_delivery_font_preview_readers()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_font_window(controller);
+    static_cast<void>(checked_apply(controller, app::SplitPane{core::SplitLayout::vertical}));
+    app::VisibleLines view{4, core::TextViewGeometry{400, 20, 96}};
+    view.split = core::SplitExtent{core::PaneDimension::width, 0, 1000, 500, 100};
+    view.other_geometry = core::TextViewGeometry{400, 20, 96};
+    view.other_lines = 4;
+    static_cast<void>(checked_apply(controller, view));
+    static_cast<void>(checked_apply(controller, app::OpenCommandPalette{}));
+    static_cast<void>(checked_apply(controller, app::CommandText{":set fontsize=2"}));
+    static_cast<void>(
+        checked_apply(controller, app::EditCommand{core::CommandEdit::complete_next}));
+    auto &layouts = editing.text_layouts();
+    layouts.forget_asked();
+    static_cast<void>(checked_apply(controller, app::VisibleLines{view}));
+    expect(layouts.asked_sizes() == std::set<float>{20.0F},
+           "the window geometry resolves positions with the previewed size");
+    layouts.forget_asked();
+    static_cast<void>(checked_apply(controller, app::ScrollPane{1}));
+    expect(layouts.asked_sizes() == std::set<float>{20.0F},
+           "scrolling the other pane resolves rows with the previewed size");
+    layouts.forget_asked();
+    view.split = core::SplitExtent{core::PaneDimension::width, 0, 1000, 450, 100};
+    static_cast<void>(checked_apply(controller, view));
+    expect(layouts.asked_sizes() == std::set<float>{20.0F},
+           "moving the divider clamps the other pane with the previewed size");
+}
 } // namespace
 
 void verify_delivery_contracts()
@@ -252,5 +470,11 @@ void verify_delivery_contracts()
     verify_delivery_requests();
     verify_delivery_settings_and_worker();
     verify_delivery_preview();
+    verify_delivery_font_preview();
+    verify_delivery_typed_font_preview();
+    verify_delivery_listed_font_preview();
+    verify_delivery_font_preview_readers();
+    verify_delivery_font_preview_base();
+    verify_delivery_font_listing_on_submit();
 }
 } // namespace nenenib::tests

@@ -118,7 +118,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 画面の言語を変える | `:set language=ja`・`en`・`zh-hans`・`system` | 表示言語 | Windows に合わせる |
 | テーマを変える | `:colorscheme 名前` | 配色 | Windows に合わせる |
 | 文字の大きさを変える | `:set fontsize=18` | 文字の大きさ | 13.5 pt |
-| フォントを変える | `:set guifont=名前:h大きさ` | なし（「字体」は表示だけ） | Cascadia Code |
+| フォントを変える | `:set guifont=名前`（大きさも変えるときは `:h大きさ`） | なし（「字体」は表示だけ） | Cascadia Code |
 | 左にエクスプローラーを出す | `:set explorer`・`:set noexplorer` | エクスプローラー | オフ |
 
 ### 編集と機能
