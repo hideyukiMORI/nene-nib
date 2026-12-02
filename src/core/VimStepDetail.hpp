@@ -242,20 +242,21 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 [[nodiscard]] std::string cased_text(std::string_view text, VimOperator operation);
 [[nodiscard]] VimStep case_changed(const VimState &state, const TextBuffer &text,
                                    const VimMotionRange &range, VimOperator operation);
-[[nodiscard]] std::optional<std::string> shifted_line(std::string_view line, VimOperator operation,
-                                                      std::size_t amount);
 // 字下げを動かす向き（shift_right / shift_left）と回数。回数は VISUAL の回数で、NORMAL は 1
 // （Vim の op_shift の amount）。
 using ShiftBy = std::pair<VimOperator, std::size_t>;
-[[nodiscard]] VimStep shifted(const VimState &state, const TextBuffer &text,
+[[nodiscard]] std::optional<std::string> shifted_line(std::string_view line, ShiftBy shift,
+                                                      const VimIndent &indent, std::size_t limit);
+[[nodiscard]] VimStep shifted(const VimState &state, const VimEditorView &view,
                               const VimMotionRange &range, ShiftBy shift);
-// `>` が lines 行（または range の覆う行）の字下げを作り直した後も文書が limit に収まるか
-// （#1341）。1 行に足すのは多くとも回数 + 9 バイト（shiftwidth × 回数 / tabstop + tabstop + 1）で、
-// `<` は本文を増やさない。NORMAL の `>>` は 1 段だけなので見ない。
-[[nodiscard]] bool shift_fits(const TextBuffer &text, std::size_t lines, ShiftBy shift,
-                              std::size_t limit) noexcept;
-[[nodiscard]] bool range_shift_fits(const TextBuffer &text, const VimMotionRange &range,
-                                    ShiftBy shift, std::size_t limit) noexcept;
+// VISUAL と矩形の `>` が lines 行（または range の覆う行）の字下げを作り直す前に、文書が limit に
+// 収まる見込みがあるか（#1341）。1 行に足すのは noexpandtab で多くとも
+// shiftwidth × 回数 / tabstop + tabstop + 1 バイト、expandtab で shiftwidth × 回数 + 1 バイト。
+// 元の Tab を空白に開く分（expandtab は `<` でも増える）と NORMAL の `>>` は、shifted が行ごとに
+// 作る前に数える（#2088）。
+[[nodiscard]] bool shift_fits(const VimEditorView &view, std::size_t lines, ShiftBy shift) noexcept;
+[[nodiscard]] bool range_shift_fits(const VimEditorView &view, const VimMotionRange &range,
+                                    ShiftBy shift) noexcept;
 [[nodiscard]] VimStep joined(const VimState &state, const VimEditorView &view, bool inserts_space);
 // つなぐ最初の行と最後の行（J と gJ・NORMAL は回数から・VISUAL は選択の行から・#1417）。
 using JoinedLines = std::pair<LineNumber, LineNumber>;
@@ -366,10 +367,12 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
 [[nodiscard]] VimStep insert_character(const VimState &state, const VimEditorView &view,
                                        VimCharacter key);
 // autoindent の字下げ（VimStepInsert.cpp・#1086）。[from, limit) の頭の空白と Tab のバイト数と、
-// その桁の数から Tab（vim_tab_stop ごと）と残りの空白で作り直した字下げ（Vim の get_indent_str と
-// set_indent・noexpandtab）。`o` `O` と INSERT の改行は作り直し、行単位の `c` は元の字下げを残す。
+// その桁の数から作り直した字下げ（Vim の get_indent_str と set_indent・作り直しは vim_indent_text
+// の 1 本で、noexpandtab は Tab と残りの空白、expandtab は全部空白・#2088）。`o` `O` と
+// INSERT の改行は作り直し、行単位の `c` は元の字下げを残す。
 [[nodiscard]] std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limit);
-[[nodiscard]] std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit);
+[[nodiscard]] std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
+                                         const VimIndent &indent);
 // 字下げを写した印（VimState.auto_indented）を鍵の後に保つか消す 1 か所（#1086）。
 [[nodiscard]] VimStep auto_indent_noted(const VimState &before, const TextBuffer &text,
                                         VimStep step, const VimKey &key);

@@ -45,6 +45,10 @@ void verify_matchparen_outline();
 // CaretMotionPaintTests.cpp（ADR 0192・#1933・動いているキャレットの 1 frame）
 void verify_caret_motion_paint();
 void verify_indent_guide_paint();
+// InvisibleMarkPaintTests.cpp（ADR 0193 の段 2・#1977・不可視文字の印の升と画素）
+void verify_invisible_mark_paint();
+// BracketColorPaintTests.cpp（ADR 0193 の段 3 の前半・#2093・括弧の色の区間の重ね方と虹の色の覚え）
+void verify_bracket_color_paint();
 // CaretMotionPaintTests.cpp（ADR 0192・#1956・キャレットが見えない frame で止まる・作り直しで番号が
 // 当たらない）
 void verify_caret_motion_follow();

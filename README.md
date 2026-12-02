@@ -156,7 +156,8 @@ records in `docs/quality/`.
   - scrolling Ctrl-d/u/f/b, PgUp / PgDn, `zt zz zb z<CR> z. z- z+ z^`, horizontal `zl zh zL zH zs ze` without
     wrapping; `Ctrl-e` `Ctrl-y`;
   - operators `d c y` + motion, `dd cc yy`, `D C Y`, `x X r` (and *new in 1.1.0* `s` `S`), `J gJ`, `~ g~ gu gU` (including non-ASCII letters),
-    `> <` (shiftwidth 8, noexpandtab), `p P`, `Ctrl-a Ctrl-x` and VISUAL `g Ctrl-a`; counts multiply
+    `> <` (shiftwidth 8 and noexpandtab by default; `:set sw=4 et` and `shiftround` change them, see below),
+    `p P`, `Ctrl-a Ctrl-x` and VISUAL `g Ctrl-a`; counts multiply
     (operator × motion);
   - text objects `iw aw iW aW`, quotes, brackets (with the `b` / `B` aliases), `ip ap is as` and `it at`;
   - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r, `.` (also in VISUAL);
@@ -209,8 +210,12 @@ records in `docs/quality/`.
   - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
-    of the text; `magic`, `noexpandtab`, `sw=8` and `ts=8` (the values Nib always has) are accepted and other
-    values of them, `number` and `all&` are refused (#1561).
+    of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
+    `number` and `all&` are refused (#1561);
+  - `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
+    `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). This first stage keeps
+    them only until the window closes (not saved; Nib starts with `sw=8 noet nosr`), and the INSERT `Tab` key
+    still types a tab character (`softtabstop` and the `Tab` key are the next stage).
 
   Basic Ex `:w`, `:q`, `:q!`, `:wq`, `:x` and `:{N}` work on the current tab. `:q` refuses unsaved changes;
   `:wq` always writes, while `:x` writes only changes. These saves accept filenames: `:w name` names an
@@ -459,6 +464,19 @@ records in `docs/quality/`.
   stronger (`:set indentguidehighlightcurrent`, on by default). A wrapped line shows them on its first screen
   row only; both split panes show them (the stronger level only in the active pane), and the preview, a line
   being composed with the IME, giant lines and the grid display do not.
+  *In review*: invisible characters (#1977, off by default, ADR 0193 stage 2): `:set list` or the settings
+  drawer shows line breaks (`↵`, with a small `←` before it on a CRLF line), Tabs (`→` across the Tab),
+  ideographic spaces (a square outline) and spaces (`·`) as marks drawn over the text, so columns, the
+  caret and wrapping do not move. Each kind has its own switch (`:set listeol`, `listtab`,
+  `listwidespace`, on by default) and spaces show at the line end only (`:set listspace=trail`, the
+  default, drawn stronger), everywhere (`all`) or not at all (`none`). `listchars` is not supported.
+  Both split panes show them; the preview, a line being composed with the IME, giant lines and the grid
+  display do not, and the Vim mode's hidden final line break has no mark.
+  *In review*: bracket colors (#2093, off by default, ADR 0193 stage 3): `:set bracketcolors` or the
+  settings drawer colors `( ) [ ] { }` by nesting depth in the indent guides' rainbow colors; brackets in
+  strings and comments are not counted (as matchparen), a bracket opened more than 200 lines above the
+  first visible line is not seen, and the preview, a line being composed with the IME, giant lines and
+  the grid display are not colored. Bracket pair guides are planned (#1976).
   Planned: commentary, surround and autopairs (FR-024), changed-line markers
   and a yank flash (FR-025), replacing in search results and `.gitignore` (FR-026) and the rest of the `:s`
   family (FR-027: the typing preview, the other `:g` `:v` commands and `:sort`; `:s` itself is under FR-003,
@@ -535,7 +553,11 @@ forms, `set ignorecase` / `smartcase` / `relativenumber` / `scrolloff=` / `autoi
 `preview full|side|off`, `hardcopy`, `only` and the tab commands.
 Use `set noguide` to hide shortcut hints and `set guide` to show them again (the default).
 
-Settings are saved in `settings.v6`. If it is absent, the editor reads `settings.v5` (the file 1.1.0 reads and writes; `caret_motion` starts off, `caret_motion_time` starts at 120 ms, `caret_sparks` starts off, `pane_resize_step` starts at 5 and `pane_resize_step_vim` starts off), then `settings.v4` (the file 1.0.0 reads and writes; `autoindent` starts off and `finder_preview` starts `auto`), then `settings.v3`, then `settings.v2`, then `settings.v1`
+Settings are saved in `settings.v6`. *In review* (#1977): the next version saves them in `settings.v7`
+(the keys of `settings.v6` and the invisible character kinds `list_eol`, `list_tab`, `list_wide_space` and
+`list_space`); if it is absent it reads `settings.v6` (the file 1.2.0 reads and writes; the kinds start on,
+on, on and `trail`) and leaves it as it is; a settings change made in 1.2.0 after `settings.v7` exists goes to
+`settings.v6` and is not seen by the next version, and the other way round. If `settings.v6` is absent, the editor reads `settings.v5` (the file 1.1.0 reads and writes; `caret_motion` starts off, `caret_motion_time` starts at 120 ms, `caret_sparks` starts off, `pane_resize_step` starts at 5 and `pane_resize_step_vim` starts off), then `settings.v4` (the file 1.0.0 reads and writes; `autoindent` starts off and `finder_preview` starts `auto`), then `settings.v3`, then `settings.v2`, then `settings.v1`
 only when v2 is also absent; older versions enable wrapping. The first actual settings change writes the new file; the older files are left intact for older
 versions. A settings change made in 1.0.0 after `settings.v5` exists goes to `settings.v4` and is not seen by later versions, and the other way round (ADR 0170); in the same way, a change made in 1.1.0 after `settings.v6` exists goes to `settings.v5` and is not seen by later versions, and the other way round (ADR 0192). A broken new file is reported and blocks settings writes until repaired and restarted.
 

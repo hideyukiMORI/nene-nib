@@ -524,10 +524,30 @@ enum class UiMessage : std::uint16_t
     palette_empty_code_actions,
     // 前の直しの命令の答えを待つ間に選んだ項目を断る 1 行（#2022 のレビュー R1）。
     notice_code_action_waiting,
+    // 不可視文字の設定の行（ADR 0193 の決定 4・#1977）。全体のスイッチ・種類ごとの 4 つの行・2 つの
+    // 選択肢（出す / 出さない）・空白の 3 つの選択肢。
+    settings_list_name,
+    settings_list_description,
+    settings_list_eol_name,
+    settings_list_eol_description,
+    settings_list_tab_name,
+    settings_list_tab_description,
+    settings_list_wide_space_name,
+    settings_list_wide_space_description,
+    settings_list_space_name,
+    settings_list_space_description,
+    settings_list_mark_shown,
+    settings_list_mark_hidden,
+    settings_list_space_none,
+    settings_list_space_trail,
+    settings_list_space_all,
+    // 括弧の色分けの設定の行（ADR 0193 の決定 3・#2093）。
+    settings_bracket_colors_name,
+    settings_bracket_colors_description,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_code_action_waiting) + 1U;
+    std::to_underlying(UiMessage::settings_bracket_colors_description) + 1U;
 } // namespace nenenib::core

@@ -1,0 +1,52 @@
+#pragma once
+
+#include "VirtualColumn.hpp"
+
+#include <cstddef>
+#include <string>
+
+namespace nenenib::core
+{
+// Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。既定は本物の
+// Vim の既定（sw=8・noexpandtab・noshiftround）と同じで、今までの固定の振る舞いのまま。
+// 持つのは application の窓の記憶の 1 組（保存しない）で、controller が VimEditorView.indent に
+// 写す。engine は読むだけ。shift_width の 0 は Vim と同じく tabstop に従う（vim_shift_columns）。
+struct VimIndent
+{
+    std::size_t shift_width = vim_shift_width;
+    bool expand_tab = false;
+    bool shift_round = false;
+};
+
+[[nodiscard]] constexpr bool operator==(const VimIndent &left, const VimIndent &right) noexcept
+{
+    return left.shift_width == right.shift_width && left.expand_tab == right.expand_tab &&
+           left.shift_round == right.shift_round;
+}
+
+// `>` `<` の 1 段の桁（Vim の get_sw_value）。'shiftwidth' が 0 なら tabstop。
+[[nodiscard]] constexpr std::size_t vim_shift_columns(const VimIndent &indent) noexcept
+{
+    return indent.shift_width == 0 ? vim_tab_stop : indent.shift_width;
+}
+
+// 桁 columns の字下げを作り直したバイト数（Vim の set_indent）。noexpandtab は tabstop ごとの
+// Tab と残りの空白、expandtab は全部空白。
+[[nodiscard]] constexpr std::size_t vim_indent_size(std::size_t columns,
+                                                    const VimIndent &indent) noexcept
+{
+    return indent.expand_tab ? columns : columns / vim_tab_stop + columns % vim_tab_stop;
+}
+
+// 桁 columns の字下げのバイト列（`>` `<` と autoindent が共用する 1 本・ADR 0196 の決定 4）。
+[[nodiscard]] inline std::string vim_indent_text(std::size_t columns, const VimIndent &indent)
+{
+    if (indent.expand_tab)
+    {
+        return std::string(columns, ' ');
+    }
+    std::string text(columns / vim_tab_stop, '\t');
+    text.append(columns % vim_tab_stop, ' ');
+    return text;
+}
+} // namespace nenenib::core
