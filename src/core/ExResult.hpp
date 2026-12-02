@@ -4,6 +4,7 @@
 #include "DisplayText.hpp"
 #include "EditorSettings.hpp"
 #include "ExClipboardRequest.hpp"
+#include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
 #include "ExDocumentRequest.hpp"
 #include "ExEvaluationFailure.hpp"
@@ -110,6 +111,8 @@ struct ExResult
     std::optional<bool> wrapscan = std::nullopt;
     std::optional<ExEvaluationFailure> stopped = std::nullopt;
     std::optional<VimIndent> indent = std::nullopt;
+    // `:delmarks` の要求（#1932・ADR 0197 の決定 5）。マークを消すのは controller。
+    std::optional<ExDelmarksRequest> delmarks = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

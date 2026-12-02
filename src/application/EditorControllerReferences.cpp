@@ -156,6 +156,7 @@ refusal_of(core::PaletteScope scope)
     case core::PaletteScope::operations:
     case core::PaletteScope::project_hits:
     case core::PaletteScope::diagnostics:
+    case core::PaletteScope::marks:
         return std::nullopt;
     }
     std::unreachable();
@@ -605,6 +606,7 @@ std::optional<bool> EditorController::palette_listed_empty(core::PaletteScope sc
     case core::PaletteScope::commands:
     case core::PaletteScope::operations:
     case core::PaletteScope::project_hits:
+    case core::PaletteScope::marks:
         return std::nullopt;
     }
     std::unreachable();
@@ -679,6 +681,7 @@ EditorController::listed_references_of(core::PaletteOrigin origin) const noexcep
     case core::PaletteOrigin::document_format:
     case core::PaletteOrigin::project_hit:
     case core::PaletteOrigin::diagnostic:
+    case core::PaletteOrigin::mark:
         return nullptr;
     }
     std::unreachable();
@@ -704,6 +707,10 @@ void EditorController::land_palette_choice(const core::CommandChoice &choice)
     // クイックフィックス（#2005）は跳ばずに当てる。
     case core::PaletteOrigin::code_action:
         choose_code_action(choice);
+        return;
+    // マーク（#1932）は今の文書の桁へ。
+    case core::PaletteOrigin::mark:
+        land_palette_mark(choice);
         return;
     case core::PaletteOrigin::tab:
     case core::PaletteOrigin::bookmarked_tab:

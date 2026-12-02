@@ -544,10 +544,14 @@ enum class UiMessage : std::uint16_t
     // 括弧の色分けの設定の行（ADR 0193 の決定 3・#2093）。
     settings_bracket_colors_name,
     settings_bracket_colors_description,
+    // Vim のマークの一覧（#1932・ADR 0197 の決定 1・4）。Ctrl+P の一覧の記号 `'`
+    // の名前と、一覧の上の Ctrl+D / Ctrl+Shift+D でマークを消した 1 行（{0} はマークの字）。
+    palette_mark_marks,
+    notice_mark_deleted,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::settings_bracket_colors_description) + 1U;
+    std::to_underlying(UiMessage::notice_mark_deleted) + 1U;
 } // namespace nenenib::core

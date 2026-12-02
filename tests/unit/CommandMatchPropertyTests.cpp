@@ -100,6 +100,9 @@ constexpr std::array<Letter, 9> other_letters{{{U'é', "\xC3\xA9"},
 constexpr std::array<PaletteOrigin, 5> origins{{PaletteOrigin::tab, PaletteOrigin::bookmarked_tab,
                                                 PaletteOrigin::bookmark, PaletteOrigin::history,
                                                 PaletteOrigin::folder}};
+// マーク（#1932）は入れない。乱数の候補の印は files の族だけで、空の出どころを 1 つ足すと固定 seed
+// の列の出どころの割り当てが変わり、当たりの網羅の下限を割る。マークの出どころの絞り込みは
+// VimMarkListTests の契約が縛る（scope_of の同値は診断と同じ形）。
 constexpr std::array<PaletteScope, 12> all_scopes{
     {PaletteScope::files, PaletteScope::tabs, PaletteScope::bookmarks, PaletteScope::history,
      PaletteScope::folder, PaletteScope::commands, PaletteScope::operations,
@@ -304,7 +307,8 @@ constexpr char32_t widening = U'日';
     {
     case PaletteScope::files:
         return mark != PaletteOrigin::diagnostic && mark != PaletteOrigin::reference &&
-               mark != PaletteOrigin::symbol && mark != PaletteOrigin::code_action;
+               mark != PaletteOrigin::symbol && mark != PaletteOrigin::code_action &&
+               mark != PaletteOrigin::mark;
     case PaletteScope::tabs:
         return mark == PaletteOrigin::tab || mark == PaletteOrigin::bookmarked_tab;
     case PaletteScope::bookmarks:
@@ -323,6 +327,8 @@ constexpr char32_t widening = U'日';
         return mark == PaletteOrigin::symbol;
     case PaletteScope::code_actions:
         return mark == PaletteOrigin::code_action;
+    case PaletteScope::marks:
+        return mark == PaletteOrigin::mark;
     case PaletteScope::commands:
     case PaletteScope::operations:
         return false;

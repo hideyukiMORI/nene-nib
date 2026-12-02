@@ -612,5 +612,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_bracket_colors_description,
      "Color brackets ( ) [ ] { } by depth in rainbow colors; brackets in strings and comments "
      "are not counted"},
+    {UiMessage::palette_mark_marks, "Marks"},
+    {UiMessage::notice_mark_deleted, "Deleted mark {0}"},
 }};
 } // namespace nenenib::core

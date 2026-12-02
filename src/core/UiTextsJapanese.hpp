@@ -574,5 +574,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_bracket_colors_name, "括弧の色分け"},
     {UiMessage::settings_bracket_colors_description,
      "括弧 ( ) [ ] { } を深さごとに虹の色で塗る。文字列とコメントの中は数えない"},
+    {UiMessage::palette_mark_marks, "マーク"},
+    {UiMessage::notice_mark_deleted, "マーク {0} を消しました"},
 }};
 } // namespace nenenib::core

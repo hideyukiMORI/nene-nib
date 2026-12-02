@@ -51,3 +51,14 @@ hide の願い（2026-11-21・11-23）: Vim の `ma` などのマークを teles
 | 開くたびに同期で読む | 開く道でファイルに触れない約束（ADR 0060 の決定 8・ADR 0159 の決定 10） |
 | 行番号の左に札 | 5 桁の行で欄に入らず、欄を広げると本文が横にずれる |
 | `:marks` を Vim の表の形で出す | 画面の文の表が 1 つ増える。Ctrl+P の一覧が同じ情報を持つ |
+
+## 2026-12-01 の追補（実装での実測）
+
+段 M1（#2100・PR #2101）の実装で Vim 9.1 を oracle と同じ起動で測り直した（`D:/NeNeNib/temp/marks-list/delmarks-results.txt`・道具 `D:/NeNeNib/scripts/20261201/marks-list/measure_delmarks.py`）。決定の本文は書き換えず、実装は次の実測に合わせた（設計席が受理）。
+
+1. **`:delmarks` の誤りは 3 つ。** 引数の無い `:delmarks` は E471: Argument required、`!` と引数の両方（`:delmarks! a`）は E474: Invalid argument、範囲の逆・両端の種類の違い・端の無い範囲・表に無い字は E475: Invalid argument: {そこから後ろの字面}。E475 は左から読んで止まり、止まる前の字はもう消してある（実測 `:delmarks b x-a` は b を消して E475）。範囲つきの `:1delmarks` は E481。決定 5 の「字の無い・範囲の逆は E475」は、この 3 つに読み替える。
+2. **`:delmarks!` は Vim の clrallmarks と同じ範囲。** a〜z・`.`・`^`・変更の列（`g;` は E664 になる）を消し、`''` と `gv`（前の選択）は残す（実測 `bang` `bang-gsemi` `bang-gv`）。決定 5 の「a〜z を全部」より広い。
+3. **限界: `:delmarks <` `>` は断る（unsupported_argument）。** Vim は前の選択の片方の端だけを消すが、Nib は前の選択を 1 つの値で持つため、片方だけは消せない。
+4. **限界: `:marks {字の列}` の引数は `'` の一覧の検索の文字のまま（決定 1）。** Vim の `:marks abc` は「a・b・c の字のマーク」という字の集合だが、Nib の絞り込みは題名と行の中身の部分列なので、`abc` が a の行に当たらないなど Vim と結果がずれることがある。当たりが無いときの E283 だけは Vim の意味（引数の字の集合に置いてあるマークが 1 つも無い）で判定し、一覧を開かずに断る。
+5. **決定 4 の分け方の読み替え。** 一覧の上の `toggle_bookmark` は、ui が今までどおり `ToggleBookmark` を送り（`press_bookmark_key` と `run_toggle_bookmark`）、controller の `accept(const ToggleBookmark &)` の入口が「一覧が `'`（marks）ならマークを消す（`delete_listed_mark`）」と分ける。`mark_target` は置かず、`run_operation` でも分けない。ui に判断を置かない分この形を正とし、段 M3 の `toggle_line_mark` もこの入口の形に合わせる（#2101 のレビュー R3）。
+6. **`:delmarks` の注釈（#2101 のレビュー R1・実測 `quote-mid` `quote-first` `quote-escaped` `escaped-then-a` `quote-then-caret`）。** Vim の `:delmarks` は `\` の付かない `"` から後ろを注釈として捨てる（`:delmarks a"b` は a だけを消す・`:delmarks "a` は引数が空で E471・`:delmarks A 1 "[]^` の `^` は残る）。`\"` は `"` の印で、Nib は持たないので何もしない。字 → 消すマークの対応は core の `vim_mark_deletion_marked` の 1 本で、`:delmarks` の字面と一覧の上の Ctrl+D の両方が通る（ARC-001・レビュー R4）。`:delmarks a|b` の `|` は Vim では命令の区切りだが、Nib の Ex は `|` で続けて流さない（今までどおり断る）ので限界のまま。
