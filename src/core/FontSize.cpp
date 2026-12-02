@@ -6,6 +6,7 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -83,6 +84,17 @@ FontSize adjusted_font_size(FontSize current, FontSizeAdjustment adjustment, std
         return default_font_size();
     }
     std::unreachable();
+}
+
+std::vector<FontSize> font_size_steps()
+{
+    std::vector<FontSize> steps;
+    steps.reserve(widest_walk + 1);
+    for (auto half_points = lowest_half_points; half_points <= highest_half_points; ++half_points)
+    {
+        steps.push_back(half_points_size(half_points));
+    }
+    return steps;
 }
 
 std::string font_size_text(FontSize size)

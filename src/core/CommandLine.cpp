@@ -3,11 +3,15 @@
 #include "AsciiCase.hpp"
 #include "CommandLayout.hpp"
 #include "ExResult.hpp"
+#include "FontValueCandidates.hpp"
 #include "InputText.hpp"
 #include "ListWindow.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -78,6 +82,13 @@ CommandLine CommandLine::with_fonts(FontFamilies fonts) const
 {
     CommandLine next = *this;
     next.fonts_ = std::move(fonts);
+    return next;
+}
+
+CommandLine CommandLine::with_font_size(FontSize size) const
+{
+    CommandLine next = *this;
+    next.font_size_ = size;
     return next;
 }
 
@@ -183,6 +194,10 @@ CommandLine CommandLine::completed(CommandEdit direction) const
     {
         return cycled(candidates, direction);
     }
+    if (text_ == fontsize_command && font_size_.has_value())
+    {
+        return current_font_size(candidates, font_size_.value());
+    }
     const auto common = common_prefix_size(candidates);
     if (common <= text_.size())
     {
@@ -193,6 +208,29 @@ CommandLine CommandLine::completed(CommandEdit direction) const
     CommandLine next(std::move(filled), caret, themes_, fonts_, language_);
     next.completion_rows_ = completion_rows_;
     next.lost_ = lost_;
+    return next;
+}
+
+// 候補は段の格子を小さい順に並べた列（command_completions）。今の値より小さい段の数が、今の値の段
+// （あれば）の位置。段の上に無い値（`:set fontsize=13.3`）は、その下の段に置いて次の Tab が上の段へ
+// 着く。
+CommandLine CommandLine::current_font_size(const std::vector<std::string> &candidates,
+                                           FontSize size) const
+{
+    const auto steps = font_size_steps();
+    const auto below = static_cast<std::size_t>(std::ranges::count_if(
+        steps, [size](FontSize step) { return step.points() < size.points(); }));
+    const bool on_step = below < steps.size() && steps.at(below).points() == size.points();
+    const std::size_t at = on_step || below == 0 ? below : below - 1;
+    std::string shown = std::string(fontsize_command) + font_size_text(size);
+    const Offset caret{shown.size()};
+    CommandLine next(std::move(shown), caret, themes_, fonts_, language_);
+    next.completion_seed_ = text_;
+    next.completion_index_ = std::min(at, candidates.size() - 1);
+    next.completion_rows_ = completion_rows_;
+    next.lost_ = lost_;
+    next.completion_first_ = list_window_first(completion_first_, next.completion_index_.value(),
+                                               completion_rows_, candidates.size());
     return next;
 }
 

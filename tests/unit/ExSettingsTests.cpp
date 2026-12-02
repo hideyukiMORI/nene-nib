@@ -29,6 +29,7 @@
 #include "ExTabVerb.hpp"
 #include "ExWindowState.hpp"
 #include "FilePath.hpp"
+#include "FontFamilies.hpp"
 #include "FontSize.hpp"
 #include "FontSizeAdjustment.hpp"
 #include "GuideVisibility.hpp"
@@ -70,6 +71,7 @@
 #include "ThemeChoice.hpp"
 #include "ThemeExpectations.hpp"
 #include "VimCharacter.hpp"
+#include "VimIndent.hpp"
 #include "VimKeyPress.hpp"
 #include "VimMode.hpp"
 #include "VimSearchHighlight.hpp"
@@ -319,11 +321,11 @@ void verify_ex_evaluation()
 void verify_ex_rejections()
 {
     const auto settings = core::default_editor_settings();
-    for (const auto text :
-         {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme", "set",
-          "set number", "set fontsize=41", "set fontsize=12|q", "colorscheme DRACULA",
-          "colorscheme missing", "set guifont=:h12", "set guifont=Consolas",
-          "set guifont=Consolas:h12x", "set guifont=Consolas:hNaN", "colorscheme\n"})
+    for (const auto text : {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme",
+                            "set", "set number", "set fontsize=41", "set fontsize=12|q",
+                            "colorscheme DRACULA", "colorscheme missing", "set guifont=:h12",
+                            "set guifont=Consolas:b", "set guifont=", "set guifont=Consolas:h12x",
+                            "set guifont=Consolas:hNaN", "colorscheme\n"})
     {
         const auto result = core::evaluate_ex(text, settings, Appearance::dark);
         expect(!result, "unsupported Ex must not partially execute");
@@ -338,6 +340,34 @@ void verify_ex_rejections()
     expect(!core::evaluate_ex("\xFF", settings, Appearance::dark), "invalid UTF-8 is rejected");
     expect(!core::evaluate_ex("set guifont=Consolas|q:h12", settings, Appearance::dark),
            "a pipe cannot be stored as part of the font name");
+    // ADR 0150 の 2026-12-01 の追補の決定 7: `:h`
+    // を省くと、名前が窓の読んだ字体の一覧にあるときだけ
+    // 今の大きさのまま字体だけ変わる（一覧の綴りで置く）。一覧に無い名前は断る。
+    auto sized = settings;
+    sized.font_size = core::FontSize::from_points(17.5F).value();
+    const core::ExWindowState listed{Appearance::dark,
+                                     core::vim_default_highlight,
+                                     core::vim_default_incsearch,
+                                     true,
+                                     core::VimIndent{},
+                                     core::FontFamilies::from({"MS Gothic", "Consolas"})};
+    const auto settings_of_result = [&settings](const auto &result)
+    {
+        return result.transform([](const core::ExResult &value) { return value.settings; })
+            .value_or(std::nullopt)
+            .value_or(settings);
+    };
+    const auto named =
+        settings_of_result(core::evaluate_ex("set guifont=ms gothic", sized, listed));
+    expect(named.font_family.text() == "MS Gothic" && named.font_size.points() == 17.5F,
+           "a listed guifont without :h keeps the current size");
+    expect(!core::evaluate_ex("set guifont=Cons", sized, listed) &&
+               !core::evaluate_ex("set guifont=MS Gothic", sized, Appearance::dark),
+           "a guifont without :h outside the listed families is refused");
+    const auto pointed =
+        settings_of_result(core::evaluate_ex("set guifont=Unlisted:h12", sized, listed));
+    expect(pointed.font_family.text() == "Unlisted" && pointed.font_size.points() == 12.0F,
+           "guifont with :h is read as before");
 }
 
 [[nodiscard]] std::string repeated(std::string_view unit, std::size_t count)
@@ -1783,6 +1813,11 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set norelativenumber",
                                                           "set autoindent",
                                                           "set noautoindent",
+                                                          "set shiftwidth=",
+                                                          "set expandtab",
+                                                          "set noexpandtab",
+                                                          "set shiftround",
+                                                          "set noshiftround",
                                                           "set caretmotion",
                                                           "set nocaretmotion",
                                                           "set caretmotiontime=",
@@ -1812,15 +1847,29 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "hardcopy",
                                                           "version",
                                                           "LspLog",
+                                                          "set listeol",
+                                                          "set nolisteol",
+                                                          "set listtab",
+                                                          "set nolisttab",
+                                                          "set listwidespace",
+                                                          "set nolistwidespace",
+                                                          "set listspace=none",
+                                                          "set listspace=trail",
+                                                          "set listspace=all",
                                                           "set minimap",
                                                           "set nominimap",
                                                           "set indentguides",
                                                           "set noindentguides",
+                                                          "set list",
+                                                          "set nolist",
+                                                          "set bracketcolors",
+                                                          "set nobracketcolors",
                                                           "edit",
                                                           "buffer",
                                                           "ls",
                                                           "files",
                                                           "buffers",
+                                                          "marks",
                                                           "map",
                                                           "noremap",
                                                           "nmap",
@@ -2190,7 +2239,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 28> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 37> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2217,7 +2266,16 @@ constexpr std::array<std::string_view, 28> window_keeping_options{"fontsize",
                                                                   "indentguidestyle",
                                                                   "indentguidecolorcount",
                                                                   "indentguidehighlightcurrent",
-                                                                  "indentguidewidth"};
+                                                                  "indentguidewidth",
+                                                                  "list",
+                                                                  "listeol",
+                                                                  "listtab",
+                                                                  "listwidespace",
+                                                                  "listspace",
+                                                                  "bracketcolors",
+                                                                  "shiftwidth",
+                                                                  "expandtab",
+                                                                  "shiftround"};
 
 [[nodiscard]] bool listed_in(const auto &rows, std::string_view name)
 {
@@ -2571,6 +2629,12 @@ std::string set_signature(const std::expected<core::ExResult, core::ExEvaluation
     text += " is=" + (answer.incsearch.has_value() ? number(answer.incsearch.value()) : "-");
     text += " ws=" + (answer.wrapscan.has_value() ? number(answer.wrapscan.value()) : "-");
     text += " cb=" + (answer.clipboard.has_value() ? number(answer.clipboard.value()) : "-");
+    if (answer.indent.has_value())
+    {
+        const core::VimIndent &indent = answer.indent.value();
+        text += " sw=" + std::to_string(indent.shift_width) + " et=" + number(indent.expand_tab) +
+                " sr=" + number(indent.shift_round);
+    }
     return text + (answer.stopped.has_value() ? " stopped" : "");
 }
 
@@ -2640,7 +2704,7 @@ void verify_ex_set_fixed_options()
         expect(kept.has_value() && !carries_settings(kept) && message_of(kept) == message,
                (std::string(text) + " is accepted without changing anything").c_str());
     }
-    for (const auto text : {"set nomagic", "set et", "set sw=4", "set ts=2", "set sw+=1"})
+    for (const auto text : {"set nomagic", "set ts=2", "set ts+=1"})
     {
         const auto refused = core::evaluate_ex(text, defaults, Appearance::dark);
         expect(!refused.has_value() && std::holds_alternative<core::ExFailure>(refused.error()) &&
@@ -2658,6 +2722,76 @@ void verify_ex_set_fixed_options()
                    std::optional{true} &&
                message_of(core::evaluate_ex("set ws?", defaults, unwrapped)) == "wrapscan=off",
            "wrapscan is a Vim state option toggled, reset and asked like incsearch");
+}
+
+// 字下げの値（#2088・ADR 0196 の段 1）。`sw` `et` `sr` は窓の記憶の値で、設定を載せずに答えの
+// indent に置く。計算・反転・既定値・問いは窓の今の値を読み、負の値と数でない値は断る。
+void verify_ex_set_indent_options()
+{
+    const auto defaults = core::default_editor_settings();
+    const auto indent_of = [&](std::string_view text, const core::ExWindowState &window)
+    {
+        const auto answer = core::evaluate_ex(text, defaults, window);
+        return answer.has_value() && !carries_settings(answer) ? answer.value().indent
+                                                               : std::optional<core::VimIndent>{};
+    };
+    const core::ExWindowState plain{Appearance::dark};
+    expect(indent_of("set sw=4 et", plain) == std::optional{core::VimIndent{4, true, false}} &&
+               indent_of("set shiftwidth=2 expandtab sr", plain) ==
+                   std::optional{core::VimIndent{2, true, true}} &&
+               indent_of("set sw=0", plain) == std::optional{core::VimIndent{0, false, false}},
+           "set sw= et sr place the indent values without the saved settings");
+    core::ExWindowState four{Appearance::dark};
+    four.indent = core::VimIndent{4, true, true};
+    expect(indent_of("set sw+=2", four) == std::optional{core::VimIndent{6, true, true}} &&
+               indent_of("set et!", four) == std::optional{core::VimIndent{4, false, true}} &&
+               indent_of("set invsr", four) == std::optional{core::VimIndent{4, true, false}} &&
+               indent_of("set sw&", four) == std::optional{core::VimIndent{8, true, true}} &&
+               indent_of("set et&", four) == std::optional{core::VimIndent{4, false, true}},
+           "+= ! inv and & read the current indent values of the window");
+    expect(message_of(core::evaluate_ex("set sw?", defaults, four)) == "shiftwidth=4" &&
+               message_of(core::evaluate_ex("set sw", defaults, four)) == "shiftwidth=4" &&
+               message_of(core::evaluate_ex("set et?", defaults, four)) == "expandtab=on" &&
+               message_of(core::evaluate_ex("set nosr?", defaults, four)) == "shiftround=on" &&
+               !core::evaluate_ex("set sw?", defaults, four).value().indent.has_value(),
+           "a question answers the current value and places nothing");
+    for (const auto text : {"set sw=abc", "set sw=", "set sw=4x", "set et=1", "set so=-1"})
+    {
+        expect(!core::evaluate_ex(text, defaults, four).has_value(),
+               (std::string(text) + " is refused").c_str());
+    }
+    // 負・範囲の外の sw は Vim 9.1 と同じく E487 で断ったうえで sw を tabstop の 8 に戻す（R17 の
+    // R3・実測 D:/NeNeNib/temp/r17-2091/measured.md）。答えは値と止まった理由の両方を持つ。
+    for (const auto text :
+         {"set sw=-1", "set sw-=100", "set sw=2147483648", "set ic sw=-1", "set sw=-1 sr!"})
+    {
+        const auto reset = core::evaluate_ex(text, defaults, four);
+        expect(reset.has_value() && reset.value().stopped.has_value() &&
+                   reset.value().indent == std::optional{core::VimIndent{8, true, true}},
+               (std::string(text) + " is refused and puts shiftwidth back to 8").c_str());
+    }
+}
+
+// `:set sw=4 et` は窓の記憶に残り、保存しない。問いは置いた値を答え、>> が 4 桁の空白で動く
+// （#2088・ADR 0196 の決定 2）。
+void verify_ex_set_indent_controller()
+{
+    Editing editor;
+    auto &controller = editor.controller();
+    open_vim_document(editor, "a\nb");
+    const auto writes = editor.settings().writes();
+    static_cast<void>(run_ex(controller, "set sw=4 et"));
+    const auto asked = run_ex(controller, "set sw? et?");
+    expect(editor.settings().writes() == writes && asked.command_message.has_value() &&
+               asked.command_message.value().text() == "shiftwidth=4 expandtab=on",
+           "set sw=4 et stays in the window and is not saved");
+    vim_replay(controller, ">>");
+    expect(whole_vim_body(controller) == "    a\nb", ">> moves four spaces after set sw=4 et");
+    const auto refused = run_ex(controller, "set sw=-1");
+    const auto after = run_ex(controller, "set sw?");
+    expect(refused.command_message.has_value() && after.command_message.has_value() &&
+               after.command_message.value().text() == "shiftwidth=8",
+           "a refused negative shiftwidth tells the failure and leaves shiftwidth at 8");
 }
 
 // 複数の引数で 2 つ変えても保存は 1 回、止まった行は前の分を写してから断る（#1561）。
@@ -2686,6 +2820,8 @@ void verify_ex_settings()
     verify_palette_margin_in_ordinary_mode();
     verify_ex_set_arguments();
     verify_ex_set_short_names();
+    verify_ex_set_indent_options();
+    verify_ex_set_indent_controller();
     verify_ex_set_fixed_options();
     verify_ex_set_arguments_controller();
     verify_font_sizes();

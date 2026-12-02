@@ -588,6 +588,9 @@ void EditorController::collect_preview_images()
 
 ScrollState EditorController::framed_scroll()
 {
+    // frame の入口で見せる設定の覚えを合わせる（ADR 0150 の 2026-12-01 の追補の決定 1・R19 の
+    // R2）。
+    refresh_preview();
     const ScrollState scroll = settled_scroll();
     follow_preview_on_scroll(scroll.first_visible);
     return scroll;

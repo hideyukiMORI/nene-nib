@@ -1,5 +1,6 @@
 #include "MatchParen.hpp"
 
+#include "BracketDepth.hpp"
 #include "GiantLineWindow.hpp"
 #include "Utf8.hpp"
 #include "VimMatchingPair.hpp"
@@ -49,26 +50,6 @@ constexpr std::string_view bracket_bytes{"()[]{}"};
 [[nodiscard]] bool bracket_byte(char byte) noexcept
 {
     return bracket_bytes.find(byte) != std::string_view::npos;
-}
-
-[[nodiscard]] bool excluded_role(core::SyntaxRole role) noexcept
-{
-    switch (role)
-    {
-    case core::SyntaxRole::comment:
-    case core::SyntaxRole::string:
-        return true;
-    case core::SyntaxRole::keyword:
-    case core::SyntaxRole::number:
-    case core::SyntaxRole::type:
-    case core::SyntaxRole::function:
-    case core::SyntaxRole::constant:
-    case core::SyntaxRole::operators:
-    case core::SyntaxRole::error:
-    case core::SyntaxRole::warning:
-        return false;
-    }
-    std::unreachable();
 }
 
 // INSERT と通常モード（棒のキャレット）はキャレットの直前の文字も見る（決定 1）。
@@ -138,7 +119,7 @@ void add_excluded(const core::TextBuffer &text, const LineView &line, Ranges &ra
     const auto bytes = color_span_bytes(line.text, line.colors);
     for (std::size_t index = 0; index < bytes.size(); ++index)
     {
-        if (excluded_role(line.colors.at(index).role))
+        if (core::bracket_skipped_role(line.colors.at(index).role))
         {
             ranges.push_back(core::OffsetRange{core::Offset{start + bytes.at(index).begin.value},
                                                core::Offset{start + bytes.at(index).end.value}});

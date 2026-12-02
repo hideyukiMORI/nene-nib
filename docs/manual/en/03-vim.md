@@ -209,6 +209,8 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 
 When you delete or add lines above a mark, the mark moves with them.
 
+`:marks` (or `'` in `Ctrl+P`) lists the marks of the current file with a preview. Choosing one jumps to it, and `Ctrl+Shift+D` on a row deletes that mark. `:delmarks {names}` (for example `:delmarks a-c`) and `:delmarks!` delete marks.
+
 ### easymotion
 
 In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, and small labels appear at the upper left of the places on screen you can jump to. Type the letters of a label to move there. Press `Esc` to cancel.
@@ -251,13 +253,17 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 | `relativenumber` | Show line numbers as the distance from the caret line | Off |
 | `scrolloff=` | The number of lines to keep above and below the caret | 0 |
 | `autoindent` | Give the next line the same indent when you start a new line | Off |
+| `shiftwidth=` (`sw`) | How many columns `>` and `<` move an indent (`0` uses the tab width, 8) | 8 |
+| `expandtab` (`et`) | Write the indents of `>` `<` and `autoindent` with spaces instead of tab characters | Off |
+| `shiftround` (`sr`) | Round the indent to a multiple of `shiftwidth` with `>` and `<` | Off |
 | `clipboard=unnamed` | Share the unnamed register with the Windows clipboard | Off |
 
 ### Not available yet
 
 The following are not available in the current version.
 
-- Uppercase marks (`'A` to `'Z`) and `:marks`
+- Uppercase marks (`'A` to `'Z`)
+- `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`, and `:g` `:v` with commands other than `d` and `s`
 - Read-only registers (`".` `":` `"/` `"%`)
 - `R` in NORMAL and `S` in VISUAL
@@ -290,7 +296,9 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 
 ### Settings whose values cannot be changed
 
-In Nib, indents are always tab characters, with a width of 8. `:set` accepts values that are the same as the current ones (`noet` `sw=8` `ts=8` `magic`), but rejects different values (such as `et` `sw=4` `nomagic`). `:set number` and `:set all&` are also rejected. A rejected line stops a macro or a `.` repeat at that point.
+In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set number` and `:set all&` are also rejected. A rejected line stops a macro or a `.` repeat at that point.
+
+`shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. In this version they are not saved: they last until you close the window, and Nib starts again with `sw=8` `noet` `nosr`. The `Tab` key in INSERT still types a tab character even with `expandtab` (`softtabstop` and the `Tab` key come in a later version).
 
 ### Other differences
 

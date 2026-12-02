@@ -4,6 +4,7 @@
 #include "DisplayText.hpp"
 #include "EditorSettings.hpp"
 #include "ExClipboardRequest.hpp"
+#include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
 #include "ExDocumentRequest.hpp"
 #include "ExEvaluationFailure.hpp"
@@ -25,6 +26,7 @@
 #include "ExWindowCommand.hpp"
 #include "ExWindowState.hpp"
 #include "FontFamilies.hpp"
+#include "FontValueCandidates.hpp"
 #include "PaneSizing.hpp"
 #include "ThemeCatalog.hpp"
 #include "VimSearchHighlight.hpp"
@@ -37,9 +39,6 @@
 
 namespace nenenib::core
 {
-// 字体を変える Ex の命令の頭。補完・候補・字体の一覧を読む時機はこの 1
-// つの文字列から決める（#597）。
-inline constexpr std::string_view guifont_command = "set guifont=";
 
 // Ex の 1 命令の答え（ADR 0022）。settings は保存する設定、highlight は検索の当たりの強調、
 // incsearch は入力中の当たりの preview の有無（ADR 0041 の決定 6）、tab はタブの命令（ADR 0057 の
@@ -76,6 +75,8 @@ inline constexpr std::string_view guifont_command = "set guifont=";
 // display_language は `:set language=` と `:set language?` の要求（ADR 0123 の追補 2026-11-13 の
 // 決定 8）で、設定の保存と OS の観測と解決は controller。
 // wrapscan は `:set (no)wrapscan` の値（#1561・incsearch と同じく保存しない Vim の状態）。
+// indent は `:set sw=` `et` `sr`（と長い名前）が置いた字下げの値（#2088・ADR 0196 の段 1）。
+// wrapscan と同じく保存しない窓の記憶で、写すのは controller。
 // stopped は複数の引数の `:set` が途中で止まった理由（#1561）。Vim の do_set は左から順に置き、
 // 誤りの引数で止まって前の分は残すので、ここまでの答えを写した後に controller が知らせて断る
 // （再生を打ち切る）。1 つの引数の失敗は今までどおり expected の失敗。
@@ -109,6 +110,9 @@ struct ExResult
     std::optional<ExDisplayLanguageRequest> display_language = std::nullopt;
     std::optional<bool> wrapscan = std::nullopt;
     std::optional<ExEvaluationFailure> stopped = std::nullopt;
+    std::optional<VimIndent> indent = std::nullopt;
+    // `:delmarks` の要求（#1932・ADR 0197 の決定 5）。マークを消すのは controller。
+    std::optional<ExDelmarksRequest> delmarks = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
@@ -120,8 +124,9 @@ evaluate_ex(std::string_view text, const EditorSettings &settings, Appearance sy
 evaluate_ex(std::string_view text, const EditorSettings &settings, const ExWindowState &window,
             const ThemeCatalog &themes = ThemeCatalog::builtins());
 // prefix が `set guifont=` で始まるときだけ、fonts の名前を `set guifont=<名前>`
-// の候補として後ろに足す （施主決定 D58）。`set filetype=` `set ft=` で始まるときは言語の名前を
-// 同じ形で足す（ADR 0154 の決定 4）。
+// の候補として後ろに足す （施主決定 D58）。`set fontsize=` で始まるときは段の格子（8〜40 の
+// 0.5 pt 刻み・D121）を `set fontsize=<値>` の形で足す（ADR 0150 の 2026-12-01 の追補）。`set
+// filetype=` `set ft=` で始まるときは言語の名前を 同じ形で足す（ADR 0154 の決定 4）。
 [[nodiscard]] std::vector<std::string>
 command_completions(std::string_view prefix, const ThemeCatalog &themes = ThemeCatalog::builtins(),
                     const FontFamilies &fonts = FontFamilies::none());

@@ -79,6 +79,7 @@ Type one symbol at the start of the input box to show only one kind of item.
 | `!` | Full-text search of the project (see [Search the whole project](#search-the-whole-project) below) |
 | `:` | Settings commands (described in the [Settings](08-settings.md) chapter) |
 | `?` | **All Commands** (the same as `F1`) |
+| `'` | Vim marks of the current document (the same as `:marks`) |
 
 `^`, `&`, and `%` are language server lists. They are described in the [Language servers](06-language-servers.md) chapter.
 

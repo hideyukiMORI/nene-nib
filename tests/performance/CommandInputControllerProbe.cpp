@@ -5,6 +5,7 @@
 #include "EditCommand.hpp"
 #include "Editing.hpp"
 #include "EditorFrame.hpp"
+#include "FontSize.hpp"
 #include "Milestone.hpp"
 #include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
@@ -17,6 +18,7 @@
 
 #include <array>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -140,8 +142,33 @@ const std::array<ControllerCase, 4> controller_cases{{
            choice.label.text() == "set fontsize=";
 }
 
-[[nodiscard]] bool frame_equal(const application::EditorFrame &frame, const ControllerCase &sample,
-                               std::string_view input)
+// 埋めた後の面は `set fontsize=` を先頭に、字の大きさの段を小さい順に実行の候補として並べる
+// （決める前に本文で見せる・#1731）。
+[[nodiscard]] bool filled_palette_equal(const application::EditorFrame &frame)
+{
+    if (!frame.command_palette.has_value())
+    {
+        return false;
+    }
+    const auto &palette = frame.command_palette.value();
+    const auto steps = core::font_size_steps();
+    if (steps.empty() || palette.total != steps.size() + 1U || palette.selected != 0U ||
+        palette.first != 0U || palette.rows.size() < 2U)
+    {
+        return false;
+    }
+    const auto &head = palette.rows.at(0U);
+    const auto &smallest = palette.rows.at(1U);
+    const std::string step = "set fontsize=" + core::font_size_text(steps.front());
+    return head.kind == core::CommandChoiceKind::fill && head.command == "set fontsize=" &&
+           head.label.text() == "set fontsize=" &&
+           smallest.kind == core::CommandChoiceKind::execute && smallest.command == step &&
+           smallest.label.text() == step;
+}
+
+// 面の欄を除いた照合（埋める前と後で共用する）。
+[[nodiscard]] bool line_equal(const application::EditorFrame &frame, const ControllerCase &sample,
+                              std::string_view input)
 {
     if (!frame.command_line.has_value())
     {
@@ -152,13 +179,19 @@ const std::array<ControllerCase, 4> controller_cases{{
            document_equal(frame.tabs.at(0U)) && frame.active_tab == 0U && line.text == input &&
            line.caret.value == input.size() && core::code_point_count(line.text) == input.size() &&
            line.prompt == sample.prompt && !line.completion_index.has_value() &&
-           line.completions.empty() && palette_equal(frame, sample) &&
-           !frame.composition.has_value() && !frame.command_composition.has_value() &&
-           !frame.command_message.has_value() && !frame.settings_failure.has_value() &&
+           line.completions.empty() && !frame.composition.has_value() &&
+           !frame.command_composition.has_value() && !frame.command_message.has_value() &&
+           !frame.settings_failure.has_value() &&
            core::same_settings(frame.settings, core::default_editor_settings()) &&
            frame.status_items.at(0U).text() == "行 1, 桁 1" &&
            frame.status_items.at(1U).text() == "UTF-8" &&
            frame.status_items.at(2U).text() == "CRLF";
+}
+
+[[nodiscard]] bool frame_equal(const application::EditorFrame &frame, const ControllerCase &sample,
+                               std::string_view input)
+{
+    return line_equal(frame, sample, input) && palette_equal(frame, sample);
 }
 
 void prepare_controller(Editing &editing, const ControllerCase &sample, const std::string &input)
@@ -179,7 +212,8 @@ void prepare_controller(Editing &editing, const ControllerCase &sample, const st
     auto &controller = editing.controller();
     static_cast<void>(controller.apply(application::SubmitCommand{}));
     const auto filled = controller.frame();
-    if (!frame_equal(filled, sample, ":set fontsize=") || editing.settings().writes() != 0U)
+    if (!line_equal(filled, sample, ":set fontsize=") || !filled_palette_equal(filled) ||
+        editing.settings().writes() != 0U)
     {
         return false;
     }

@@ -281,6 +281,8 @@ void EditorController::open_palette(std::string_view input, std::size_t selected
     auto entries =
         palette_entries(bookmarks.value_or(FileBookmarks{}), folders.value_or(FolderBookmarks{}));
     append_diagnostic_choices(entries);
+    // 今の文書のマーク（#1932・ADR 0197 の決定 2）。
+    append_mark_choices(entries);
     // 参照と記号の候補は `&` `%` を見せるときにだけ作る（settle_listed_answers・#1958 の R1）。
     reset_listed_answers();
     request_folder(entries);
@@ -536,11 +538,19 @@ bool EditorController::bookmark_toggle_allowed() const
            palette->scope() != core::PaletteScope::diagnostics &&
            palette->scope() != core::PaletteScope::references &&
            palette->scope() != core::PaletteScope::symbols &&
-           palette->scope() != core::PaletteScope::code_actions;
+           palette->scope() != core::PaletteScope::code_actions &&
+           palette->scope() != core::PaletteScope::marks;
 }
 
 void EditorController::accept(const ToggleBookmark &)
 {
+    // マークの一覧（`'`）の上ではブックマークではなく選んだマークを消す（#1932・ADR 0197 の決定
+    // 4）。
+    if (palette_scope_is(core::PaletteScope::marks))
+    {
+        delete_listed_mark();
+        return;
+    }
     if (!bookmark_toggle_allowed())
     {
         return;

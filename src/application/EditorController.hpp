@@ -50,6 +50,7 @@
 #include "EditorPorts.hpp"
 #include "EditorState.hpp"
 #include "ExClipboardRequest.hpp"
+#include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
 #include "ExDocumentRequest.hpp"
 #include "ExFormatRequest.hpp"
@@ -146,6 +147,7 @@
 #include "PaletteOrigin.hpp"
 #include "PaletteProjectSearch.hpp"
 #include "PaletteReference.hpp"
+#include "PaletteVimMark.hpp"
 #include "PaneSide.hpp"
 #include "PaneSizing.hpp"
 #include "PaneSource.hpp"
@@ -396,9 +398,10 @@ class EditorController final
     // 配置と境界の比を畳んだ値（pane_layouts の引数・ADR 0148 の 2026-11-22 の追補）。状態の 2 欄を
     // 読むだけ。
     [[nodiscard]] core::PaneSplit pane_split() const noexcept;
-    // 保存した字の大きさ（入力行の評価も字の大きさは重ねない・shown_settings と同じ値）。窓がマウス
-    // の動くたびに本文の枠の配置を引く口で、delivery も frame も作らない。
-    [[nodiscard]] core::FontSize font_size() const noexcept;
+    // 見えている字の大きさ（shown_settings と同じ値・焦点の候補が見せていればその値・ADR 0150 の
+    // 2026-12-01 の追補の決定 2）。窓がマウスの動くたびに本文の枠の配置を引く口で、delivery も
+    // frame も作らない（入力行が閉じていれば保存した値を読むだけ）。
+    [[nodiscard]] core::FontSize font_size() const;
     // 枠の「広げる / 狭める」の 1 回分の升の数（設定の `pane_resize_step`・#1972）。窓が F1 の操作
     // widen_pane / narrow_pane の PaneSizing を作る口で、状態の 1 欄を読むだけ。
     [[nodiscard]] std::int32_t pane_resize_step() const noexcept;
@@ -1278,6 +1281,18 @@ class EditorController final
     [[nodiscard]] std::optional<PaletteDiagnostic>
     palette_diagnostic_of(const core::CommandChoice &choice) const;
     void land_palette_diagnostic(const core::CommandChoice &choice);
+    // Vim のマークの一覧と `:delmarks`（#1932・ADR 0197 の決定 1〜5・EditorControllerMarks.cpp）。
+    // 一覧は面を開くときに append_mark_choices が候補と palette_vim_marks_ を 1 回作る。選ぶと
+    // land_palette_mark が `''` を置いて桁まで跳ぶ。一覧の上の toggle_bookmark は
+    // delete_listed_mark がマークを消す。`:marks {字}` の当たりの無い要求は marks_requested が E283
+    // で断る。
+    void append_mark_choices(std::vector<core::CommandChoice> &entries);
+    [[nodiscard]] std::optional<PaletteVimMark>
+    palette_vim_mark_of(const core::CommandChoice &choice) const;
+    void land_palette_mark(const core::CommandChoice &choice);
+    void delete_listed_mark();
+    void run_delmarks_request(const core::ExDelmarksRequest &request);
+    [[nodiscard]] bool marks_requested(const core::ExPaletteRequest &request);
     // 参照の一覧（#1947・ADR 0191 の決定 4・EditorControllerReferences.cpp）。答えは
     // held_references_ に控えて Ctrl+P の一覧を記号 `&` で開き、`&` を見せるときに
     // append_reference_choices が候補と palette_references_ を 1 回作る。選ぶと定義と同じ着地の 1
@@ -1481,6 +1496,9 @@ class EditorController final
     [[nodiscard]] std::optional<core::VimRepeatFailure> evaluate_command(std::string_view text);
     [[nodiscard]] std::expected<core::ExResult, core::ExEvaluationFailure>
     evaluated_ex(std::string_view text) const;
+    [[nodiscard]] std::expected<core::ExResult, core::ExEvaluationFailure>
+    executed_ex(std::string_view text);
+    void list_font_families();
     // オペレータ待ちの `:` の確定（ADR 0022 の追補 #1549）。
     [[nodiscard]] std::optional<core::VimRepeatFailure> operator_command(const std::string &text);
     [[nodiscard]] bool refused_operator_command(
@@ -1542,10 +1560,21 @@ class EditorController final
     // アクティブな文書の表示値。frame と一覧の候補が同じ 1 本を使う。
     [[nodiscard]] DocumentView active_document_view() const;
     [[nodiscard]] std::optional<core::InputLineView> command_line_view() const;
-    // 見えている設定（ADR 0150 の決定 4）。焦点の候補の命令を evaluate_ex で評価した配色を保存した
-    // 設定に重ねた値で、保存はしない。焦点が無い・評価できなければ保存した設定。delivery と frame
-    // はこれを読み、保存と Ex の評価の比較元は state_.settings() のまま。
+    // 見えている設定（ADR 0150 の決定 4）。焦点の候補の命令を evaluate_ex で評価した配色と字の
+    // 大きさと字体を保存した設定に重ねた値で、保存はしない（2026-12-01 の追補の決定 1）。焦点が
+    // 無い・評価できなければ保存した設定。delivery と frame はこれを読み、保存と Ex
+    // の評価の比較元は state_.settings() のまま。
     [[nodiscard]] core::EditorSettings shown_settings() const;
+    // 焦点の候補が見せる設定（shown_settings の重ねた値）。見せる候補が無ければ値なし。文字組みの
+    // 問い（visible_lines・visual_view）と字の大きさの口がこれを借りる（追補の決定 2）。値は
+    // refresh_preview が意図の出口と frame の入口で 1 回だけ作る覚え（R19 の R2）。
+    [[nodiscard]] const std::optional<core::EditorSettings> &previewed_settings() const noexcept;
+    // 覚えを焦点の候補・保存した設定・字体の一覧に合わせる（鍵が同じなら何もしない）。
+    void refresh_preview();
+    // 焦点の候補の命令から見せる設定を作る（評価できない命令は値なし）。字の大きさと字体は font
+    // （焦点が生成した字の値の候補か）のときだけ重ねる。
+    [[nodiscard]] std::optional<core::EditorSettings> computed_preview(const std::string &focused,
+                                                                       bool font) const;
     // frame の知らせ（ADR 0062 の決定 17）。状態の知らせが先で、無ければ面が開いていて今の券が
     // 打ち切られたときの 1 行。判断はここだけ（ARC-001）。
     [[nodiscard]] std::optional<core::DisplayText> command_message() const;
@@ -2000,8 +2029,11 @@ class EditorController final
     [[nodiscard]] std::expected<std::vector<LineView>, TextLayoutFailure>
     visible_lines(const PaneSource &source, std::optional<SyntaxStateCache> &cache,
                   std::size_t &lexed) const;
+    // settings は文字組みの問いに渡す設定（見せている設定か保存した設定・visible_lines が 1 回
+    // 導く）。
     [[nodiscard]] std::expected<std::size_t, TextLayoutFailure>
-    screen_rows_of(const LineView &shown, const core::TextViewGeometry &geometry) const;
+    screen_rows_of(const LineView &shown, const core::TextViewGeometry &geometry,
+                   const core::EditorSettings &settings) const;
     // 格子の見えている画面行（ADR 0140 の決定 5）を frame の grid と grid_scanned に書く。
     // 位置解決と同じ GridCells（本文の索引を借りる）を 1 frame に 1 つ作って切り出す。
     // 失敗は升を読めないとき。構文の色は visible_lines と同じ遡りと覚えで付ける（#839）。
@@ -2237,6 +2269,9 @@ class EditorController final
     std::optional<ProjectHitLanding> project_landing_;
     // 面を開いたときに控えた診断の候補の指す所（#1939）。候補の command がこの列の位置。
     std::vector<PaletteDiagnostic> palette_diagnostics_;
+    // 面を開いたときに控えた今の文書のマークの候補の指す所（#1932）。候補の command
+    // がこの列の位置。
+    std::vector<PaletteVimMark> palette_vim_marks_;
     // 最後に届いた参照の答え（#1947・次の答えまで `&` の一覧に出す）と、面を開いたときに控えた
     // 参照の候補の指す所（候補の command がこの列の位置）。
     std::optional<LanguageDefinition> held_references_;
@@ -2272,6 +2307,13 @@ class EditorController final
     std::optional<std::int32_t> explorer_dragged_;
     // 字体の一覧（#597・D58）。補完が求めた最初の 1 回だけ読み、読めなくても再読しない。
     std::optional<core::FontFamilies> font_families_;
+    // 見せる設定の覚え（previewed_settings）とその鍵（焦点の候補の命令・焦点が生成した字の値の
+    // 候補か・作ったときの保存した設定）。字体の一覧を読んだかは鍵に要らない（生成した字体の候補に
+    // 焦点があるのは一覧を読んだ後だけ）。
+    std::optional<core::EditorSettings> previewed_;
+    std::optional<std::string> preview_focus_;
+    bool preview_font_ = false;
+    std::optional<core::EditorSettings> preview_base_;
     // プレビューの券（ADR 0155 の決定 6）。要求ごとに 1 つ進み、閉じて開き直しても戻さない
     // （閉じる前の要求の結果を開き直した後の券と取り違えない）。
     std::uint64_t preview_tickets_ = 0;

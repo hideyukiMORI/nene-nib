@@ -5,6 +5,7 @@
 #include "BodyTextLayout.hpp"
 #include "BodyTextLayouts.hpp"
 #include "BodyTextPainter.hpp"
+#include "BracketPaintMemo.hpp"
 #include "CaretMotionFollower.hpp"
 #include "CaretSparksFollower.hpp"
 #include "ClauseEmphasis.hpp"
@@ -27,6 +28,8 @@
 #include "GutterTextLayouts.hpp"
 #include "HoverTipLayout.hpp"
 #include "IndentGuidePaintMemo.hpp"
+#include "InvisibleBox.hpp"
+#include "InvisibleMark.hpp"
 #include "KeycapStyle.hpp"
 #include "LayoutRect.hpp"
 #include "LineUtf16Evaluation.hpp"
@@ -49,6 +52,7 @@
 #include "PreviewTableHit.hpp"
 #include "ProjectHitRow.hpp"
 #include "ProjectHitText.hpp"
+#include "RainbowColors.hpp"
 #include "RenderFailure.hpp"
 #include "RendererSources.hpp"
 #include "RgbColor.hpp"
@@ -350,8 +354,12 @@ class Direct2DRenderer final
     [[nodiscard]] static std::vector<DWRITE_TEXT_RANGE>
     span_ranges(const application::LineView &line, const std::vector<Span> &spans);
     // 色の区間を描く layout の UTF-16 の範囲へ写す（ADR 0156 の決定 11・IME の差し込み行は #839）。
+    // brackets が在れば、括弧の色分けの 1 字の区間（line.bracket_depths・深さ mod
+    // 取れた数の虹の色）を構文の区間の上に重ねる（ADR 0193 の決定 11・括弧の色は
+    // 構文の色より上・置き換えより下）。
     [[nodiscard]] static std::vector<ColoredRun> colored_runs(const application::EditorFrame &frame,
-                                                              const application::LineView &line);
+                                                              const application::LineView &line,
+                                                              const core::RainbowColors *brackets);
     // 本文の字（ADR 0156 の決定 11）。色の区間が無ければ text の色で 1 回、あれば区間ごとの
     // 構文の色（core::syntax_color）と区間の外の text の色で描く。brush は 1 本のまま色を替える。
     // IME の差し込み行も同じ道（差し込んだ文字列は区間の外なので text の色・#839）。
@@ -410,6 +418,20 @@ class Direct2DRenderer final
                                 const application::LineView &line);
     void draw_indent_guides(const BodyPane &pane, const core::LayoutRect &area,
                             const application::LineView &line);
+    // 本文の「上の飾り」（ADR 0193 の決定
+    // 2）。置き換えの後・診断の波線の前に、不可視文字の印を描く。 順を知るのはこの 1 本。
+    void draw_decorations_over(const BodyPane &pane, IDWriteTextLayout *text,
+                               const core::LayoutRect &area, const application::LineView &line);
+    // 不可視文字の印（決定 10）。行の欄が無ければ何もしない（オフの道は欄の有無の読み 1 つ）。
+    void draw_invisibles(const BodyPane &pane, IDWriteTextLayout *text,
+                         const core::LayoutRect &area, const application::LineView &line);
+    // 行の終わりの改行の印（決定 10・行の終わりの x を 1 回求める）。
+    void draw_line_break(const BodyPane &pane, IDWriteTextLayout *text,
+                         const core::LayoutRect &area, const application::LineView &line);
+    // 印を描く升（描く先の座標）。保持した字形から引き、引けない行だけ字ごとの HitTestTextRange。
+    [[nodiscard]] std::vector<InvisibleBox>
+    invisible_boxes_of(IDWriteTextLayout *text, const core::LayoutRect &area,
+                       const std::vector<InvisibleMark> &marks);
     // frame の初めに飾りの色の材料を覚えから引く（オフなら真偽 1 つ・ADR 0193 の決定 6）。
     void begin_decorations(const application::EditorFrame &frame);
     void draw_line(const application::EditorFrame &frame, const BodyPane &pane,
@@ -695,6 +717,11 @@ class Direct2DRenderer final
     // インデントガイドの色の材料の覚え（ADR 0193 の決定 5・6）。`features=indentguides` が
     // オフの frame では描かない印だけ。テーマ・単色 / 虹・色の数が変わった frame で作り直す。
     IndentGuidePaintMemo guide_paint_{};
+    // 括弧の色分けの虹の色の覚え（ADR 0193 の決定 5・6・11・#2093）。`features=bracketcolors` が
+    // オフの frame では塗らない印だけ。テーマ・色の数が変わった frame で作り直す。
+    BracketPaintMemo bracket_paint_{};
+    // 不可視文字の印の色の材料（frame の初めに begin_decorations が置く・ADR 0193 の決定 5）。
+    core::Palette decoration_palette_{};
     std::int32_t caret_width_ = 2;
     std::int32_t body_line_height_ = 1;
     // 格子の 1 升の幅（物理画素）。draw_grid_rows がその frame の書式で測る。

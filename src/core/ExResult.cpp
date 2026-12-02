@@ -6,6 +6,8 @@
 
 #include "ExDocumentName.hpp"
 #include "ExFeatureOptions.hpp"
+#include "ExNumberValue.hpp"
+#include "ExWindowOptions.hpp"
 #include "Minimap.hpp"
 
 #include "AppIdentity.hpp"
@@ -15,6 +17,7 @@
 #include "DisplayLanguageNames.hpp"
 #include "DocumentFormat.hpp"
 #include "DocumentFormatKind.hpp"
+#include "ExDelmarksCommand.hpp"
 #include "ExLineCommand.hpp"
 #include "ExLineRequest.hpp"
 #include "ExMapCommand.hpp"
@@ -28,9 +31,12 @@
 #include "FeatureCosts.hpp"
 #include "FeatureStorage.hpp"
 #include "FinderPreview.hpp"
+#include "FontSize.hpp"
+#include "FontValueCandidates.hpp"
 #include "IndentGuide.hpp"
 #include "IndentGuideStyle.hpp"
 #include "InputText.hpp"
+#include "Invisibles.hpp"
 #include "LanguageTable.hpp"
 #include "Utf8.hpp"
 #include "VimSearchHighlight.hpp"
@@ -41,6 +47,7 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <span>
@@ -58,9 +65,18 @@ using detail::indent_guide_highlight_current_option_name;
 using detail::indent_guide_option;
 using detail::indent_guide_style_option_name;
 using detail::indent_guide_width_option_name;
+using detail::list_eol_option_name;
+using detail::list_option;
+using detail::list_space_option_name;
+using detail::list_tab_option_name;
+using detail::list_wide_space_option_name;
 using detail::listed_feature_option;
+using detail::number_value;
+using detail::operated;
+using detail::shift_width_refusal;
 using detail::switch_message;
 using detail::switch_request;
+using detail::window_option;
 [[nodiscard]] std::string_view trimmed(std::string_view text)
 {
     const auto first = text.find_first_not_of(' ');
@@ -123,13 +139,32 @@ using detail::switch_request;
                     clipped_display_text("fontsize=" + std::string(value)).value()};
 }
 
-[[nodiscard]] std::expected<ExResult, ExEvaluationFailure> set_gui_font(std::string_view value,
-                                                                        EditorSettings settings)
+// `:h<pt>` を省いた名前だけの形は、名前が窓の読んだ字体の一覧にあるときだけ今の大きさで受ける
+// （ADR 0150 の 2026-12-01 の追補の決定 7・一覧の候補 `set guifont=<名前>` の確定とプレビューが
+// 同じ評価を通る）。字体は一覧の綴りで置く（ASCII の大小は区別しない）。一覧に無い名前は断る。
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+listed_gui_font(std::string_view value, EditorSettings settings, const FontFamilies &fonts)
+{
+    const auto name = trimmed(value);
+    const auto names = fonts.names();
+    const auto found = std::ranges::find_if(names, [name](const std::string &listed)
+                                            { return ascii_equal_ignoring_case(listed, name); });
+    if (found == names.end())
+    {
+        return std::unexpected(ExFailure::invalid_font_family);
+    }
+    settings.font_family = DisplayText::parse(*found).value();
+    return ExResult{settings, std::nullopt, std::nullopt,
+                    clipped_display_text("guifont=" + std::string(value)).value()};
+}
+
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+set_gui_font(std::string_view value, EditorSettings settings, const FontFamilies &fonts)
 {
     const auto separator = value.rfind(":h");
     if (separator == std::string_view::npos)
     {
-        return std::unexpected(ExFailure::invalid_font_family);
+        return listed_gui_font(value, std::move(settings), fonts);
     }
     const auto family = DisplayText::parse(trimmed(value.substr(0, separator)));
     if (!family)
@@ -712,33 +747,8 @@ constexpr std::string_view finder_preview_option_name = "finderpreview";
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 finder_preview_option(std::string_view option, const EditorSettings &settings)
 {
-    if (!option.starts_with(finder_preview_option_name))
-    {
-        return std::nullopt;
-    }
-    const std::string_view rest = option.substr(finder_preview_option_name.size());
-    const auto message = [](FinderPreview preview)
-    {
-        return DisplayText::parse(std::string(finder_preview_option_name) + "=" +
-                                  std::string(finder_preview_name(preview)))
-            .value();
-    };
-    if (rest.empty() || rest == "?")
-    {
-        return ExResult{std::nullopt, std::nullopt, std::nullopt, message(settings.finder_preview)};
-    }
-    if (!rest.starts_with('='))
-    {
-        return std::nullopt;
-    }
-    const auto wanted = finder_preview_named(rest.substr(1));
-    if (!wanted.has_value())
-    {
-        return std::unexpected(ExFailure::invalid_argument);
-    }
-    EditorSettings changed = settings;
-    changed.finder_preview = wanted.value();
-    return ExResult{std::move(changed), std::nullopt, std::nullopt, message(wanted.value())};
+    return detail::chosen_option<&EditorSettings::finder_preview, finder_preview_named,
+                                 finder_preview_name>(option, finder_preview_option_name, settings);
 }
 
 // 追従の余白の名前（#1041）。`set so=N` `set so?` `set so`（数の option の名前だけは問い・
@@ -953,6 +963,11 @@ view_option(std::string_view option, const EditorSettings &settings)
     {
         return std::move(guides).value();
     }
+    auto invisibles = list_option(option, settings);
+    if (invisibles.has_value())
+    {
+        return std::move(invisibles).value();
+    }
     auto indent = autoindent_option(option, settings);
     if (indent.has_value())
     {
@@ -1018,9 +1033,9 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // `:set` の真偽の option（長い名前と Vim の短い名前・#1525）。`{name}!` `no{name}!` `inv{name}` の
 // 反転と `{name}&` の既定値はこの表の 1 か所から引く（名前と値を同じ行に置く・レビュー L3）。
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
-// wrapscan も Vim の状態（#1561）。magic と expandtab は Nib の振る舞いが固定（照合器は magic・
-// ADR 0015 の決定 9〜11 の noexpandtab）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 19> switch_options{{
+// wrapscan と字下げの expandtab・shiftround（#2088・ADR 0196）も保存しない窓の記憶。magic は Nib の
+// 振る舞いが固定（照合器は magic）なので、変えられない行（#1561）。
+constexpr std::array<SwitchOption, 25> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1060,8 +1075,24 @@ constexpr std::array<SwitchOption, 19> switch_options{{
      { return window.wrapscan; }, true},
     {"magic", "", [](const EditorSettings &, const ExWindowState &) noexcept { return true; },
      false},
-    {"expandtab", "et",
-     [](const EditorSettings &, const ExWindowState &) noexcept { return false; }, false},
+    {"expandtab", "et", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.indent.expand_tab; }, true},
+    // 不可視文字の全体と種類・括弧の色分け（ADR 0193 の決定 3・4・#1977・#2093）。
+    {feature_cost(EditorFeature::list).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::list); }, true},
+    {list_eol_option_name, "", [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return settings.list_eol; }, true},
+    {list_tab_option_name, "", [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return settings.list_tab; }, true},
+    {list_wide_space_option_name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return settings.list_wide_space; }, true},
+    {feature_cost(EditorFeature::bracket_colors).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::bracket_colors); }, true},
+    {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.indent.shift_round; }, true},
 }};
 
 // 表の真偽の option の行。表に無ければ空。
@@ -1119,24 +1150,36 @@ toggled_text(std::string_view option, const EditorSettings &settings, const ExWi
     return switch_text(found.value(), !switch_value(found.value(), settings, window));
 }
 
-// 数の option の今の値を読む関数（#1561）。
-using NumberReader = std::size_t (*)(const EditorSettings &) noexcept;
+// 数の option の今の値を読む関数（設定の正本の欄か、設定に載せない窓の記憶から・#1561・#2088）。
+using NumberReader = std::size_t (*)(const EditorSettings &, const ExWindowState &) noexcept;
 // 表の 1 行: 長い名前・Vim の短い名前・今の値・Nib が値を変えられるか。変えられない行は今の値と
 // 同じ値を置く形だけを受けて何もしない（真偽の表と同じ・#1561）。
 using NumberOption = std::tuple<std::string_view, std::string_view, NumberReader, bool>;
 
-// `:set` の数の option（#1561）。scrolloff は設定の正本、shiftwidth と tabstop は Nib の固定の値
-// （ADR 0015 の決定 9〜11・ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
+// `:set` の数の option（#1561）。scrolloff は設定、shiftwidth は窓の記憶（#2088・ADR 0196）、
+// tabstop は固定の値（ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
 constexpr std::array<NumberOption, 5> number_options{{
-    {"scrolloff", "so", [](const EditorSettings &settings) noexcept { return settings.scrolloff; },
-     true},
-    {"shiftwidth", "sw", [](const EditorSettings &) noexcept { return vim_shift_width; }, false},
-    {"tabstop", "ts", [](const EditorSettings &) noexcept { return vim_tab_stop; }, false},
-    {indent_guide_color_count_option_name, "", [](const EditorSettings &settings) noexcept
+    {"scrolloff", "so", [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return settings.scrolloff; }, true},
+    {"shiftwidth", "sw", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.indent.shift_width; }, true},
+    {"tabstop", "ts",
+     [](const EditorSettings &, const ExWindowState &) noexcept { return vim_tab_stop; }, false},
+    {indent_guide_color_count_option_name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return std::size_t{settings.indent_guide_color_count}; }, true},
-    {indent_guide_width_option_name, "", [](const EditorSettings &settings) noexcept
+    {indent_guide_width_option_name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return std::size_t{settings.indent_guide_width}; }, true},
 }};
+
+// 表の数の option の今の値。
+[[nodiscard]] std::size_t number_value_of(const NumberOption &option,
+                                          const EditorSettings &settings,
+                                          const ExWindowState &window) noexcept
+{
+    return std::get<2>(option)(settings, window);
+}
 
 // 表の数の option の行。表に無ければ空。
 [[nodiscard]] std::optional<NumberOption> number_named(std::string_view name) noexcept
@@ -1173,8 +1216,8 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&vim", "&vi", "&"};
     return name;
 }
 
-// 名前の表から選ぶ文字列の option（`finderpreview` `indentguidestyle`）の既定値の書き方。どちらでも
-// なければ値なし。
+// 名前の表から選ぶ文字列の option（`finderpreview` `indentguidestyle`
+// `listspace`）の既定値の書き方。 どれでもなければ値なし。
 [[nodiscard]] std::optional<std::string> chosen_default_text(std::string_view name,
                                                              const EditorSettings &defaults)
 {
@@ -1187,6 +1230,11 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&vim", "&vi", "&"};
     {
         return std::string(indent_guide_style_option_name) + "=" +
                std::string(indent_guide_style_name(defaults.indent_guide_style));
+    }
+    if (name == list_space_option_name)
+    {
+        return std::string(list_space_option_name) + "=" +
+               std::string(list_space_name(defaults.list_space));
     }
     return std::nullopt;
 }
@@ -1215,7 +1263,8 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&vim", "&vi", "&"};
     const auto number = number_named(name);
     if (number.has_value())
     {
-        return number_text(number.value(), std::get<2>(number.value())(defaults));
+        return number_text(number.value(), number_value_of(number.value(), defaults,
+                                                           ExWindowState{Appearance::dark}));
     }
     if (name == "clipboard")
     {
@@ -1259,7 +1308,8 @@ answered_option(std::string_view option)
 }
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
-read_set_option(std::string_view option, const EditorSettings &settings)
+read_set_option(std::string_view option, const EditorSettings &settings,
+                const ExWindowState &window)
 {
     auto view = view_option(option, settings);
     if (view.has_value())
@@ -1293,7 +1343,7 @@ read_set_option(std::string_view option, const EditorSettings &settings)
     }
     if (option.starts_with("guifont="))
     {
-        return set_gui_font(option.substr(8), settings);
+        return set_gui_font(option.substr(8), settings, window.fonts);
     }
     auto explorer = explorer_option(option, settings);
     if (explorer.has_value())
@@ -1384,82 +1434,13 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_ali
     return text;
 }
 
-// 数の値の基数（Vim の do_set の vim_str2nr(STR2NR_ALL)・#1561）。`0x` `0X` は 16 進、`0b` `0B` は
-// 2 進（数字はその後ろ）、0 で始まり 8 と 9 を含まない 2 桁以上は 8 進（`08` は 10 進の 8・実測）。
-[[nodiscard]] std::pair<std::string_view, int> number_base(std::string_view text) noexcept
-{
-    constexpr int hexadecimal = 16;
-    constexpr int octal = 8;
-    constexpr int binary = 2;
-    constexpr int decimal = 10;
-    if (text.size() > 2 && text.front() == '0' && (text[1] == 'x' || text[1] == 'X'))
-    {
-        return {text.substr(2), hexadecimal};
-    }
-    if (text.size() > 2 && text.front() == '0' && (text[1] == 'b' || text[1] == 'B'))
-    {
-        return {text.substr(2), binary};
-    }
-    if (text.size() > 1 && text.front() == '0' &&
-        std::ranges::none_of(text, [](char letter) { return letter == '8' || letter == '9'; }))
-    {
-        return {text.substr(1), octal};
-    }
-    return {text, decimal};
-}
-
-// 数の値（#1561）。Vim の long（32 ビット）に収まる 0〜2147483647。符号と余りの字は受けない
-// （Vim の E521・E487）。
-[[nodiscard]] std::optional<std::uint64_t> number_value(std::string_view text) noexcept
-{
-    constexpr std::uint64_t value_limit = 2147483647;
-    const auto [digits, base] = number_base(text);
-    std::uint64_t value = 0;
-    const auto parsed = std::from_chars(digits.data(), digits.data() + digits.size(), value, base);
-    if (digits.empty() || parsed.ec != std::errc{} || parsed.ptr != digits.data() + digits.size() ||
-        digits.front() == '+' || digits.front() == '-')
-    {
-        return std::nullopt;
-    }
-    return value <= value_limit ? std::optional{value} : std::nullopt;
-}
-
-// `+=` `-=` `^=` の計算（Vim の do_set_option_numeric の OP_ADDING・OP_REMOVING・
-// OP_PREPENDING）。負と 32 ビットを超える値は Vim の端末で E487 になる形なので値なし。
-[[nodiscard]] std::optional<std::uint64_t> operated(char operation, std::uint64_t current,
-                                                    std::uint64_t value) noexcept
-{
-    constexpr std::uint64_t value_limit = 2147483647;
-    std::uint64_t result = value;
-    if (operation == '+')
-    {
-        result = current + value;
-    }
-    if (operation == '-')
-    {
-        if (value > current)
-        {
-            return std::nullopt;
-        }
-        result = current - value;
-    }
-    if (operation == '^')
-    {
-        if (value != 0 && current > value_limit / value)
-        {
-            return std::nullopt;
-        }
-        result = current * value;
-    }
-    return result <= value_limit ? std::optional{result} : std::nullopt;
-}
-
 // 数の option の `=` `+=` `-=` `^=` を `name=<値>` へ（#1561）。値は今の値から計算し、負と範囲の
 // 外は E474 と同じ失敗（Vim の端末は E487・`-es` は負を受けるが窓のある Vim に揃える）。
 // scrolloff の上限を超える値は上限に畳む（Vim は画面の半分で切り詰めるので振る舞いは同じ）。
 // 数の option の値の形でなければ値なし。
 [[nodiscard]] std::optional<std::expected<std::string, ExEvaluationFailure>>
-number_assigned(std::string_view option, const EditorSettings &settings)
+number_assigned(std::string_view option, const EditorSettings &settings,
+                const ExWindowState &window)
 {
     const std::size_t equals = option.find('=');
     if (equals == std::string_view::npos || equals == 0)
@@ -1474,7 +1455,7 @@ number_assigned(std::string_view option, const EditorSettings &settings)
         return std::nullopt;
     }
     const auto value = number_value(option.substr(equals + 1));
-    const auto current = static_cast<std::uint64_t>(std::get<2>(row.value())(settings));
+    const auto current = static_cast<std::uint64_t>(number_value_of(row.value(), settings, window));
     const auto result = value.has_value()
                             ? operated(operating ? operation : '=', current, value.value())
                             : std::nullopt;
@@ -1528,7 +1509,7 @@ clipboard_assigned(std::string_view option)
     const auto number = number_named(name);
     if (number.has_value())
     {
-        return number_text(number.value(), std::get<2>(number.value())(settings));
+        return number_text(number.value(), number_value_of(number.value(), settings, window));
     }
     return std::nullopt;
 }
@@ -1551,7 +1532,7 @@ clipboard_assigned(std::string_view option)
 rewritten_option(std::string_view option, const EditorSettings &settings,
                  const ExWindowState &window)
 {
-    auto assigned = number_assigned(option, settings);
+    auto assigned = number_assigned(option, settings, window);
     if (assigned.has_value())
     {
         return assigned;
@@ -1593,11 +1574,12 @@ asked_option(std::string_view option, const EditorSettings &settings, const ExWi
     }
     return ExResult{
         std::nullopt, std::nullopt, std::nullopt,
-        DisplayText::parse(number_text(number.value(), std::get<2>(number.value())(settings)))
+        DisplayText::parse(
+            number_text(number.value(), number_value_of(number.value(), settings, window)))
             .value()};
 }
 
-// 値を変えられない行（magic・expandtab・shiftwidth・tabstop・#1561）の置く形。今の値と同じなら受けて
+// 値を変えられない行（magic・tabstop・#1561）の置く形。今の値と同じなら受けて
 // 何もしない（文言は問いと同じ）、違えば unsupported_argument（後ろの鍵を予期しない状態で流す
 // より、断って再生を打ち切るほうが安全）。表の行でなければ値なし。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
@@ -1622,7 +1604,7 @@ fixed_option(std::string_view option, const EditorSettings &settings, const ExWi
     {
         return std::nullopt;
     }
-    const std::size_t current = std::get<2>(number.value())(settings);
+    const std::size_t current = number_value_of(number.value(), settings, window);
     if (option != number_text(number.value(), current))
     {
         return std::unexpected(ExFailure::unsupported_argument);
@@ -1631,22 +1613,7 @@ fixed_option(std::string_view option, const EditorSettings &settings, const ExWi
                     DisplayText::parse(number_text(number.value(), current)).value()};
 }
 
-// `wrapscan` `nowrapscan`（#1561）。incsearch と同じく保存しない Vim の状態で、文言は
-// `wrapscan=on` の形。wrapscan の形でなければ値なし。
-[[nodiscard]] std::optional<ExResult> wrapscan_option(std::string_view option)
-{
-    if (option != "wrapscan" && option != "nowrapscan")
-    {
-        return std::nullopt;
-    }
-    const bool wanted = option == "wrapscan";
-    ExResult result{std::nullopt, std::nullopt, std::nullopt, switch_message("wrapscan", wanted)};
-    result.wrapscan = wanted;
-    return result;
-}
-
-// 今までの読み（read_set_option）が名前を知らなかった形（#1561）。問い・wrapscan・値を変えられない
-// 行。どれでもなければ値なし。
+// 今までの読み（read_set_option）が名前を知らなかった形（#1561）。問い・窓の記憶・変えられない行。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 unknown_fallback(std::string_view option, const EditorSettings &settings,
                  const ExWindowState &window)
@@ -1656,10 +1623,10 @@ unknown_fallback(std::string_view option, const EditorSettings &settings,
     {
         return std::move(asked).value();
     }
-    auto wrapscan = wrapscan_option(option);
-    if (wrapscan.has_value())
+    auto remembered = window_option(option, window);
+    if (remembered.has_value())
     {
-        return std::move(wrapscan).value();
+        return std::move(remembered).value();
     }
     return fixed_option(option, settings, window);
 }
@@ -1679,12 +1646,12 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
     auto rewritten = rewritten_option(option, settings, window);
     if (rewritten.has_value() && !rewritten.value().has_value())
     {
-        return std::unexpected(rewritten.value().error());
+        return shift_width_refusal(option, window, rewritten.value().error());
     }
     // 窓の決め直し（#1524）は書き換えた後の形で見る（`so&` `hls!` `invwrap` も値を置く・Vim の
     // do_set は反転と既定値でも check_redraw を通る）。
     const std::string read = rewritten.has_value() ? std::move(rewritten).value().value() : option;
-    auto result = read_set_option(read, settings);
+    auto result = read_set_option(read, settings, window);
     if (!result && is_unknown_option(result.error()))
     {
         auto fallback = unknown_fallback(read, settings, window);
@@ -1767,7 +1734,7 @@ refusal_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     {
         return ExFailure::unsupported_argument;
     }
-    return std::nullopt;
+    return answer.value().stopped;
 }
 
 // 前の引数の答えに次の引数の答えを重ねる。次の引数は重ねた設定と窓の状態で読む（`:set ic ic!` は
@@ -1795,6 +1762,11 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
         combined.wrapscan = next.wrapscan;
         window.wrapscan = next.wrapscan.value();
     }
+    if (next.indent.has_value())
+    {
+        combined.indent = next.indent;
+        window.indent = next.indent.value();
+    }
     if (next.display.has_value())
     {
         combined.display = next.display;
@@ -1806,6 +1778,23 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
 // 重ね、知らせは並べる。誤りの引数（受けない形・命令の要求を持つ答え）で止まり、最初の引数なら
 // その失敗、2 つ目より後なら前の分の答えに止まった理由（stopped）を添える（Vim の do_set は誤りの
 // 引数で止まり、前に置いた値は残す・実測）。設定は重ねた 1 つなので保存は 1 回。
+// 重ねている設定と窓の状態（次の引数はこれで読む）。
+using SetPlace = std::pair<EditorSettings, ExWindowState>;
+
+// 次の引数の答えを重ねられれば重ねて知らせを並べる（止まった引数の答えでも、`sw=-1` の sw=8 の
+// ように値を持つなら写す・Vim の do_set は誤りの前に値を置く）。重ねたら真。
+[[nodiscard]] bool stacked(ExResult &combined, std::string &message,
+                           std::expected<ExResult, ExEvaluationFailure> next, SetPlace &place)
+{
+    if (!next.has_value() || carries_request(next.value()))
+    {
+        return false;
+    }
+    message += (message.empty() ? "" : " ") + std::string(next.value().message.text());
+    merge_set_result(combined, std::move(next).value(), place.first, place.second);
+    return true;
+}
+
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
 set_command(std::string_view argument, const EditorSettings &settings, const ExWindowState &window)
 {
@@ -1814,27 +1803,23 @@ set_command(std::string_view argument, const EditorSettings &settings, const ExW
     {
         return set_option(arguments.empty() ? argument : arguments.front(), settings, window);
     }
-    auto first = set_option(arguments.front(), settings, window);
-    const auto refused = refusal_of(first);
-    if (refused.has_value())
+    SetPlace place{settings, window};
+    // 知らせは最後に並べた文で置き換える（最初の引数を重ねられなければ断るので空にならない）。
+    ExResult combined{std::nullopt, std::nullopt, std::nullopt, DisplayText::parse("set").value()};
+    std::string message;
+    for (std::size_t index = 0; index < arguments.size(); ++index)
     {
-        return std::unexpected(refused.value());
-    }
-    EditorSettings current = settings;
-    ExWindowState state = window;
-    ExResult combined{std::nullopt, std::nullopt, std::nullopt, first.value().message};
-    std::string message(first.value().message.text());
-    merge_set_result(combined, std::move(first).value(), current, state);
-    for (const std::string_view typed : std::span{arguments}.subspan(1))
-    {
-        auto next = set_option(typed, current, state);
+        auto next = set_option(arguments[index], place.first, place.second);
         combined.stopped = refusal_of(next);
+        const bool placed = stacked(combined, message, std::move(next), place);
+        if (combined.stopped.has_value() && index == 0 && !placed)
+        {
+            return std::unexpected(combined.stopped.value());
+        }
         if (combined.stopped.has_value())
         {
             break;
         }
-        message += " " + std::string(next.value().message.text());
-        merge_set_result(combined, std::move(next).value(), current, state);
     }
     combined.message = clipped_display_text(message).value();
     return combined;
@@ -2210,12 +2195,14 @@ preview_command(std::string_view text)
     return result;
 }
 
-constexpr std::array<ExPaletteName, 5> palette_names{{
+constexpr std::array<ExPaletteName, 6> palette_names{{
     {"edit", 1, PaletteScope::files},
     {"buffer", 1, PaletteScope::tabs},
     {"ls", 2, PaletteScope::tabs},
     {"files", 5, PaletteScope::tabs},
     {"buffers", 7, PaletteScope::tabs},
+    // `:marks [字の列]`（#1932・ADR 0197 の決定 1）。引数は `'` の一覧の検索の文字。
+    {"marks", 5, PaletteScope::marks},
 }};
 
 // !・範囲・+cmd を普通の名前として消費しない。引数の直接実行はせず、共通の一覧へ渡す。
@@ -2413,10 +2400,10 @@ nohlsearch_command(std::string_view text)
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 13> command_parsers{
-    nohlsearch_command, map_command,     syntax_command,  preview_command, tab_command,
-    window_command,     resize_command,  palette_command, grep_command,    print_command,
-    version_command,    lsp_log_command, document_command};
+constexpr std::array<ExCommandParser, 14> command_parsers{
+    nohlsearch_command, map_command,     syntax_command,   preview_command, tab_command,
+    window_command,     resize_command,  palette_command,  grep_command,    print_command,
+    version_command,    lsp_log_command, delmarks_command, document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)
@@ -2584,7 +2571,7 @@ constexpr std::string_view visual_range = "'<,'>";
 [[nodiscard]] bool takes_no_range(std::string_view name, const ExResult &result) noexcept
 {
     return is_set_command(name) || name == "colorscheme" || result.highlight.has_value() ||
-           result.map.has_value() || result.syntax.has_value();
+           result.map.has_value() || result.syntax.has_value() || result.delmarks.has_value();
 }
 
 // 範囲つきの行（ADR 0022 の追補 #1526）。範囲が無ければ値なし。範囲だけなら range_only。
@@ -2621,8 +2608,8 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
-constexpr std::array<std::string_view, 71> fixed_candidates{"colorscheme",
-                                                            "set fontsize=",
+constexpr std::array<std::string_view, 85> fixed_candidates{"colorscheme",
+                                                            fontsize_command,
                                                             guifont_command,
                                                             "set incsearch",
                                                             "set noincsearch",
@@ -2663,6 +2650,11 @@ constexpr std::array<std::string_view, 71> fixed_candidates{"colorscheme",
                                                             "set norelativenumber",
                                                             "set autoindent",
                                                             "set noautoindent",
+                                                            "set shiftwidth=",
+                                                            "set expandtab",
+                                                            "set noexpandtab",
+                                                            "set shiftround",
+                                                            "set noshiftround",
                                                             "set caretmotion",
                                                             "set nocaretmotion",
                                                             "set caretmotiontime=",
@@ -2691,7 +2683,16 @@ constexpr std::array<std::string_view, 71> fixed_candidates{"colorscheme",
                                                             "preview off",
                                                             hardcopy_name,
                                                             version_name,
-                                                            lsp_log_name};
+                                                            lsp_log_name,
+                                                            "set listeol",
+                                                            "set nolisteol",
+                                                            "set listtab",
+                                                            "set nolisttab",
+                                                            "set listwidespace",
+                                                            "set nolistwidespace",
+                                                            "set listspace=none",
+                                                            "set listspace=trail",
+                                                            "set listspace=all"};
 
 [[nodiscard]] bool prefix_matches(std::optional<std::string_view> prefix, std::string_view stem,
                                   std::string_view suffix = {})
@@ -2760,23 +2761,6 @@ void append_theme_candidates(std::vector<std::string> &candidates, const ThemeCa
     if (argument_matches(prefix, "colorscheme ", "system"))
     {
         candidates.emplace_back("colorscheme system");
-    }
-}
-
-// 字体の候補は字体の命令を打ち始めたときだけ（全件の一覧には出さない・D58）。
-void append_font_candidates(std::vector<std::string> &candidates, const FontFamilies &fonts,
-                            std::string_view prefix)
-{
-    if (!prefix.starts_with(guifont_command))
-    {
-        return;
-    }
-    for (const auto &name : fonts.names())
-    {
-        if (argument_matches(prefix, guifont_command, name))
-        {
-            candidates.push_back(std::string(guifont_command) + name);
-        }
     }
 }
 
@@ -2909,8 +2893,16 @@ std::vector<std::string> command_completions(std::string_view prefix, const Them
                                              const FontFamilies &fonts)
 {
     auto candidates = matching_candidates(themes, prefix);
-    append_font_candidates(candidates, fonts, prefix);
+    // 字体と字の大きさの値は FontValueCandidates の 1 本（ADR 0150 の 2026-12-01 の追補の決定 4）。
+    auto values = font_value_candidates(prefix, fonts);
+    candidates.insert(candidates.end(), std::make_move_iterator(values.begin()),
+                      std::make_move_iterator(values.end()));
     append_language_candidates(candidates, prefix);
+    // 字の大きさの値を並べるときは、値の無い命令そのものを並べない（巡回は 65 段・追補の決定 4）。
+    if (prefix.starts_with(fontsize_command))
+    {
+        std::erase(candidates, std::string(fontsize_command));
+    }
     return candidates;
 }
 
@@ -2953,6 +2945,8 @@ DisplayText ex_failure_message(ExFailure failure)
         return DisplayText::parse("E477: No ! allowed").value();
     case ExFailure::global_pattern_missing:
         return DisplayText::parse("E148: Regular expression missing from :global").value();
+    case ExFailure::argument_required:
+        return DisplayText::parse("E471: Argument required").value();
     }
     std::unreachable();
 }

@@ -11,6 +11,7 @@
 #include "VimBlockInsert.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacterBoundary.hpp"
+#include "VimIndent.hpp"
 #include "VimInsertStart.hpp"
 #include "VimRepeatFailure.hpp"
 #include "VimScrollDirection.hpp"
@@ -665,6 +666,7 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
             VimEditorView replay_view{text, here, view.viewport};
             replay_view.document_limit = view.document_limit;
             replay_view.autoindent = view.autoindent;
+            replay_view.indent = view.indent;
             VimStep keyed = detail::auto_indent_noted(
                 replaying, text, replayed_key(replaying, replay_view, key), key);
             replaying = std::move(keyed.next);
@@ -1059,7 +1061,7 @@ first_line_growth(const VimBlockInsert &insert, const TextBuffer &text, const Vi
     const Offset caret = view.selection.caret;
     const LineNumber line = line_of(text, caret);
     const Offset start = text.line_start(line);
-    const std::string indent = detail::auto_indent_of(text, start, caret);
+    const std::string indent = detail::auto_indent_of(text, start, caret, view.indent);
     const std::size_t trimmed = state.auto_indented ? trailing_blank_bytes(text, start, caret) : 0;
     const std::size_t skipped = detail::leading_blank_bytes(text, caret, text.line_end(line));
     const Offset begin{caret.value - trimmed};
@@ -1096,15 +1098,14 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
     return count;
 }
 
-std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit)
+std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
+                           const VimIndent &indent)
 {
     const std::size_t blanks = leading_blank_bytes(text, from, limit);
     // 空白と Tab の列の桁の数（Vim の get_indent_str）は core の indent_cells の 1 本（ADR 0193 の
-    // 決定 7）。
+    // 決定 7）。作り直しは `>` `<` と同じ vim_indent_text（ADR 0196 の決定 4・#2088）。
     const std::size_t width = indent_cells(text.text_range(from, Offset{from.value + blanks}));
-    std::string indent(width / vim_tab_stop, '\t');
-    indent.append(width % vim_tab_stop, ' ');
-    return indent;
+    return vim_indent_text(width, indent);
 }
 
 [[nodiscard]] VimStep insert_special(const VimState &state, const VimEditorView &view,

@@ -33,6 +33,8 @@
 #include "FilePath.hpp"
 #include "FontFamilies.hpp"
 #include "FontFamilyFailure.hpp"
+#include "FontSize.hpp"
+#include "FontValueCandidates.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "InputLineView.hpp"
@@ -82,6 +84,7 @@
 #include <cstdint>
 #include <expected>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -538,7 +541,7 @@ void verify_palette_marks()
            "LSP on adds the diagnostics group last");
     expect(core::palette_mark_hint(nenenib::core::DisplayLanguage::japanese, true).text() ==
                "# タブ\u3000* ブックマーク\u3000@ 履歴\u3000/ フォルダ\u3000: 設定　? 操作　! "
-               "全文　^ 診断",
+               "全文　' マーク　^ 診断",
            "the hint is built from the hinted rows of the table");
     expect(core::palette_origin_label(core::PaletteOrigin::tab,
                                       nenenib::core::DisplayLanguage::japanese) == "開いているタブ",
@@ -1004,8 +1007,8 @@ void verify_palette_hint_groups(nenenib::core::DisplayLanguage language, bool la
     }
     expect(marked, "every group of the mark hint starts at its mark after the separator");
     expect(!text.contains("& ") && !text.contains("% ") && text.contains("^ ") == language_server &&
-               starts.size() == (language_server ? 8U : 7U),
-           "the mark hint shows 7 groups, and diagnostics only with LSP on");
+               text.contains("' ") && starts.size() == (language_server ? 9U : 8U),
+           "the mark hint shows 8 groups with the marks, and diagnostics only with LSP on");
 }
 
 // 記号の案内の組の境目（#1640）。各組は記号で始まり、前は表の区切り。3 言語 × LSP のオン・オフ。
@@ -2078,6 +2081,104 @@ void verify_font_family_choices()
            "without families the palette offers the typed value alone");
 }
 
+// ADR 0150 の 2026-12-01 の追補の決定 4: `set fontsize=` の候補は 8〜40 の 0.5 pt 刻みで、打った
+// 値で前方一致。全件の一覧には出さず、面では打った値が先頭。
+void verify_font_size_choices()
+{
+    const auto steps = core::font_size_steps();
+    expect(steps.size() == 65 && steps.front().points() == 8.0F && steps.at(1).points() == 8.5F &&
+               steps.back().points() == 40.0F,
+           "the font size steps run from 8 to 40 by half points");
+    const auto every = core::command_completions("set fontsize=");
+    expect(every.size() == 65 && every.front() == "set fontsize=8" &&
+               every.at(1) == "set fontsize=8.5" && every.back() == "set fontsize=40",
+           "the fontsize completion lists the steps without the bare command");
+    expect(core::command_completions("set fontsize=3") ==
+               std::vector<std::string>{
+                   "set fontsize=30", "set fontsize=30.5", "set fontsize=31", "set fontsize=31.5",
+                   "set fontsize=32", "set fontsize=32.5", "set fontsize=33", "set fontsize=33.5",
+                   "set fontsize=34", "set fontsize=34.5", "set fontsize=35", "set fontsize=35.5",
+                   "set fontsize=36", "set fontsize=36.5", "set fontsize=37", "set fontsize=37.5",
+                   "set fontsize=38", "set fontsize=38.5", "set fontsize=39", "set fontsize=39.5"},
+           "the fontsize completion narrows by the typed value");
+    expect(core::command_completions("set fontsize=13.") ==
+                   std::vector<std::string>{"set fontsize=13.5"} &&
+               core::command_completions("set fontsize=7").empty(),
+           "a value outside the steps completes nothing");
+    const auto short_prefix = core::command_completions("set f");
+    expect(std::ranges::count(short_prefix, std::string("set fontsize=")) == 1 &&
+               std::ranges::none_of(short_prefix, [](const std::string &command)
+                                    { return command.starts_with("set fontsize=8"); }),
+           "the steps appear only once the command is typed");
+    const auto typed = core::CommandLine::empty().inserted(":set fontsize=1");
+    const auto choices = core::palette_choices(typed.value());
+    expect(choices.size() == 21 && choices.front().command == "set fontsize=1" &&
+               choices.at(1).command == "set fontsize=10" &&
+               choices.at(1).kind == core::CommandChoiceKind::execute &&
+               choices.back().command == "set fontsize=19.5",
+           "the palette keeps the typed value first and adds the steps");
+    const auto exact =
+        core::palette_choices(core::CommandLine::empty().inserted(":set fontsize=12").value());
+    expect(exact.size() == 2 && exact.front().command == "set fontsize=12" &&
+               exact.at(1).command == "set fontsize=12.5",
+           "the typed step is not listed twice");
+}
+
+// 面の行の印は生成した字の値の行だけ（ADR 0150 の 2026-12-01 の追補の決定 3・R19-2 の N1）。
+void verify_font_choice_marks()
+{
+    const auto marked = [](std::string_view typed)
+    {
+        std::vector<bool> marks;
+        for (const auto &choice :
+             core::palette_choices(core::CommandLine::empty().inserted(typed).value()))
+        {
+            marks.push_back(choice.previews);
+        }
+        return marks;
+    };
+    const auto steps_marks = marked(":set fontsize=1");
+    expect(!steps_marks.front() && std::ranges::all_of(steps_marks | std::views::drop(1),
+                                                       [](bool mark) { return mark; }),
+           "the generated steps are marked and the typed row is not");
+    expect(std::ranges::none_of(marked(":se fontsize=12.5"), [](bool mark) { return mark; }) &&
+               std::ranges::none_of(marked(":set gfn=Consolas"), [](bool mark) { return mark; }) &&
+               !marked(":set fontsize=12").front() && marked(":set fontsize=12").back(),
+           "typed and abbreviated forms are never marked");
+}
+
+// 見せるのは一覧の候補だけで、`:set fontsize=<Tab>` は今の値から段を巡回する（ADR 0150 の
+// 2026-12-01 の追補の決定 3・4・R19 の M1・R4）。
+void verify_font_value_preview_choices()
+{
+    // 見せるのは一覧の候補だけ（ADR 0150 の 2026-12-01 の追補の決定 3・R19 の M1）。
+    const auto fonts = core::FontFamilies::from({"Consolas", "Arial"});
+    expect(core::listed_font_value("set fontsize=12.5", fonts) &&
+               !core::listed_font_value("set fontsize=12.", fonts) &&
+               !core::listed_font_value("set fontsize=13.3", fonts) &&
+               core::listed_font_value("set guifont=Consolas", fonts) &&
+               !core::listed_font_value("set guifont=Cons", fonts) &&
+               !core::listed_font_value("set guifont=Consolas:h12", fonts) &&
+               core::listed_font_value("set guifont=consolas", fonts) &&
+               !core::listed_font_value("se fontsize=12.5", fonts) &&
+               !core::listed_font_value("set gfn=Consolas", fonts),
+           "only generated steps and families are previewable values");
+
+    // `:set fontsize=<Tab>` は今の値を入れ、次の Tab から段を巡回する（決定 4・R19 の R4）。
+    const auto staged = core::CommandLine::empty().inserted("set fontsize=").value();
+    const auto current = staged.with_font_size(core::FontSize::from_points(13.5F).value())
+                             .edited(core::CommandEdit::complete_next);
+    const auto above = current.with_font_size(core::FontSize::from_points(13.5F).value())
+                           .edited(core::CommandEdit::complete_next);
+    expect(current.text() == "set fontsize=13.5" && current.completion_index() == 11U &&
+               above.text() == "set fontsize=14",
+           "the first Tab shows the current size and the next Tab steps up");
+    const auto between = staged.with_font_size(core::FontSize::from_points(13.3F).value())
+                             .edited(core::CommandEdit::complete_next)
+                             .edited(core::CommandEdit::complete_next);
+    expect(between.text() == "set fontsize=13.5", "a size between steps steps up to the next");
+}
+
 [[nodiscard]] std::vector<std::string> shown_completions(const app::EditorFrame &frame)
 {
     return frame.command_line.value_or(core::InputLineView{}).completions;
@@ -2188,6 +2289,9 @@ void verify_command_palette()
     verify_operation_list_opens();
     verify_operation_request();
     verify_font_family_choices();
+    verify_font_size_choices();
+    verify_font_value_preview_choices();
+    verify_font_choice_marks();
     verify_font_family_reading();
     verify_font_family_locales();
 }

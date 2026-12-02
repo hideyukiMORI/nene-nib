@@ -209,6 +209,8 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 删除或添加上方的行时，标记的位置会随之移动。
 
+使用 `:marks`（或 `Ctrl+P` 中的 `'`）可以带预览列出当前文件的标记。选择后会跳转到该处，在某一行上按 `Ctrl+Shift+D` 会删除该标记。`:delmarks {字母}`（例如 `:delmarks a-c`）和 `:delmarks!` 也可以删除标记。
+
 ### easymotion
 
 在 NORMAL 和 VISUAL 中按 `\\`（按两次 `\`），再按下面的键，屏幕上可见的目标位置左上角会显示小标签。输入标签上的字符，即可移到该位置。按 `Esc` 取消。
@@ -251,13 +253,17 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | `relativenumber` | 以距光标所在行的距离显示行号 | 关闭 |
 | `scrolloff=` | 光标上下保留的行数 | 0 |
 | `autoindent` | 换行时把缩进应用到下一行 | 关闭 |
+| `shiftwidth=`（`sw`） | `>` `<` 移动缩进的列数（`0` 表示使用制表符宽度 8） | 8 |
+| `expandtab`（`et`） | `>` `<` 和 `autoindent` 用空格而不是制表符写缩进 | 关闭 |
+| `shiftround`（`sr`） | `>` `<` 把缩进对齐到 `shiftwidth` 的倍数 | 关闭 |
 | `clipboard=unnamed` | 无名寄存器与 Windows 剪贴板共用 | 关闭 |
 
 ### 尚不支持的功能
 
 当前版本还不支持以下操作。
 
-- 大写标记（`'A`～`'Z`）和 `:marks`
+- 大写标记（`'A`～`'Z`）
+- `:delmarks <` 和 `:delmarks >`（上一次选择作为一个值保存，因此无法只删除其中一端）
 - `:sort`，以及使用 `d` 和 `s` 以外命令的 `:g` `:v`
 - 只读寄存器（`".` `":` `"/` `"%`）
 - NORMAL 中的 `R`，以及 VISUAL 中的 `S`
@@ -290,7 +296,9 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 ### 无法更改值的设置
 
-NeNe Nib 的缩进始终是制表符，宽度为 8。`:set` 接受与当前相同的值（`noet` `sw=8` `ts=8` `magic`），但拒绝不同的值（如 `et` `sw=4` `nomagic`）。`:set number` 和 `:set all&` 也会拒绝。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
+NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`ts=8` `magic`），但拒绝不同的值（如 `ts=4` `nomagic`）。`:set number` 和 `:set all&` 也会拒绝。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
+
+`shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。此版本不会保存这些值：在关闭窗口之前有效，下次启动时恢复为 `sw=8` `noet` `nosr`。即使开启 `expandtab`，INSERT 中的 `Tab` 键仍会输入制表符（`softtabstop` 和 `Tab` 键将在以后的版本中加入）。
 
 ### 其他
 

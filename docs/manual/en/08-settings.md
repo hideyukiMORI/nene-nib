@@ -118,7 +118,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Change the display language | `:set language=ja`, `en`, `zh-hans`, `system` | **Display Language** | **Match Windows** |
 | Change the theme | `:colorscheme <name>` | **Color Scheme** | **Match Windows** |
 | Change the font size | `:set fontsize=18` | **Font Size** | 13.5 pt |
-| Change the font | `:set guifont=<name>:h<size>` | None (**Font** is display only) | Cascadia Code |
+| Change the font | `:set guifont=<name>` (add `:h<size>` to change the size too) | None (**Font** is display only) | Cascadia Code |
 | Show the Explorer on the left | `:set explorer`, `:set noexplorer` | **Explorer** | Off |
 
 ### Editing and features
