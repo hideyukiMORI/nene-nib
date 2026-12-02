@@ -94,4 +94,10 @@ bool same_folder(const FilePath &left, const FilePath &right) noexcept
     const std::string_view other = folder_spelling(right);
     return one.size() == other.size() && spelled_alike(one, other);
 }
+
+bool rooted_path_text(std::string_view text) noexcept
+{
+    const bool drive = text.size() >= 3 && text[1] == ':' && separator_of(text[2]);
+    return drive || text.starts_with("\\\\");
+}
 } // namespace nenenib::core

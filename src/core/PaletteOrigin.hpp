@@ -31,7 +31,10 @@ enum class PaletteOrigin : std::uint8_t
     // 言語サーバーのクイックフィックスの答え（#2005）。
     code_action,
     // 今の文書の Vim のマーク（#1932・ADR 0197 の決定 2）。
-    mark
+    mark,
+    // 登録したフォルダ（root のブックマーク・ADR 0198 の決定 2）。`*` の出どころ（bookmarks）に
+    // 混ぜ、files の検索にも出す。選ぶと root を切り替える。
+    folder_bookmark
 };
 
 // 行の右に添える補足の文言（ADR 0060 の決定 3）。文は表示言語の文の表（#1019）。

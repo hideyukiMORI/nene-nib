@@ -173,6 +173,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::operation_quick_fix_name, "快速修复"},
     {UiMessage::operation_quick_fix_description,
      "向语言服务器请求光标处或所选范围的修复和重构，并应用从列表中选择的一项"},
+    {UiMessage::operation_toggle_root_bookmark_name, "当前文件夹书签"},
+    {UiMessage::operation_toggle_root_bookmark_description,
+     "将根文件夹添加到书签或从书签中移除（在 Ctrl+P 的 * 中选择即可切换根文件夹）"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
@@ -528,5 +531,11 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
      "按嵌套深度用彩虹色为括号 ( ) [ ] { } 着色，字符串和注释中的括号不计入"},
     {UiMessage::palette_mark_marks, "标记"},
     {UiMessage::notice_mark_deleted, "已删除标记 {0}"},
+    {UiMessage::palette_origin_folder_bookmark, "文件夹"},
+    {UiMessage::notice_root_bookmark_needs_root, "没有根文件夹。请用 :set root= 设置"},
+    {UiMessage::notice_folder_bookmark_added, "已添加文件夹书签"},
+    {UiMessage::notice_folder_bookmark_removed, "已移除文件夹书签"},
+    {UiMessage::notice_folder_bookmark_missing, "找不到文件夹：{0}"},
+    {UiMessage::notice_root_bookmark_not_absolute, "根文件夹不是绝对路径，无法添加书签：{0}"},
 }};
 } // namespace nenenib::core

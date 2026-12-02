@@ -682,6 +682,7 @@ EditorController::listed_references_of(core::PaletteOrigin origin) const noexcep
     case core::PaletteOrigin::project_hit:
     case core::PaletteOrigin::diagnostic:
     case core::PaletteOrigin::mark:
+    case core::PaletteOrigin::folder_bookmark:
         return nullptr;
     }
     std::unreachable();
@@ -711,6 +712,10 @@ void EditorController::land_palette_choice(const core::CommandChoice &choice)
     // マーク（#1932）は今の文書の桁へ。
     case core::PaletteOrigin::mark:
         land_palette_mark(choice);
+        return;
+    // フォルダのブックマークは root を切り替える（ADR 0198 の決定 4）。
+    case core::PaletteOrigin::folder_bookmark:
+        choose_folder_bookmark(choice);
         return;
     case core::PaletteOrigin::tab:
     case core::PaletteOrigin::bookmarked_tab:

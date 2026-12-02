@@ -34,5 +34,7 @@ class Win32FileAdapter final : public application::FilePort
     // 短い名前（8.3）とリンクは解かない（ADR 0056 の「残る穴」）。
     [[nodiscard]] bool same_file(const core::FilePath &left,
                                  const core::FilePath &right) const override;
+    // GetFileAttributesW の 1 回。失敗（無い・拒まれた・経路が変換できない）は「無い」。
+    [[nodiscard]] bool folder_exists(const core::FilePath &folder) const override;
 };
 } // namespace nenenib::adapters::win32

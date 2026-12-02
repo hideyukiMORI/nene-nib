@@ -9,6 +9,7 @@
 #include "CodePagePort.hpp"
 #include "DocumentReadPort.hpp"
 #include "FilePort.hpp"
+#include "FolderBookmarkPort.hpp"
 #include "FolderPort.hpp"
 #include "FontFamilyPort.hpp"
 #include "HistoryPort.hpp"
@@ -46,6 +47,9 @@ struct EditorPorts
     // 同じフォルダを裏で読む（ADR 0062 の決定 10）。
     FolderPort &folders;
     BookmarkPort &bookmarks;
+    // フォルダの明示登録 folders.v1（ADR 0198 の決定 1）。Ctrl+P の面を開くときと付け外しのとき
+    // だけ呼ぶ。
+    FolderBookmarkPort &folder_bookmarks;
     TextLayoutPort &text_layouts;
     // 未保存の編集を裏で退避する（ADR 0137 の決定 4）。
     AutosavePort &autosave;

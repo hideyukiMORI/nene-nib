@@ -172,6 +172,9 @@ enum class UiMessage : std::uint16_t
     // クイックフィックス（#2005・ADR 0194 の決定 8）。
     operation_quick_fix_name,
     operation_quick_fix_description,
+    // root のブックマーク（#1978 の段 R1・ADR 0198 の決定 3）。
+    operation_toggle_root_bookmark_name,
+    operation_toggle_root_bookmark_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -548,10 +551,20 @@ enum class UiMessage : std::uint16_t
     // の名前と、一覧の上の Ctrl+D / Ctrl+Shift+D でマークを消した 1 行（{0} はマークの字）。
     palette_mark_marks,
     notice_mark_deleted,
+    // root のブックマーク（#1978 の段 R1・ADR 0198 の決定 2・3・5）。`*` のフォルダの候補の
+    // 補足・root が空・付けた・外した・無いフォルダ（{0} はフォルダ）。操作の名前と説明は
+    // 操作の群（operation_quick_fix_description の後ろ）。
+    palette_origin_folder_bookmark,
+    notice_root_bookmark_needs_root,
+    notice_folder_bookmark_added,
+    notice_folder_bookmark_removed,
+    notice_folder_bookmark_missing,
+    // 絶対パスでない root は登録できない（{0} は root・ADR 0198 の 2026-12-02 の追補）。
+    notice_root_bookmark_not_absolute,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_mark_deleted) + 1U;
+    std::to_underlying(UiMessage::notice_root_bookmark_not_absolute) + 1U;
 } // namespace nenenib::core

@@ -43,6 +43,7 @@
 #include "ScriptedCodePages.hpp"
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFiles.hpp"
+#include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
 #include "ScriptedFonts.hpp"
 #include "ScriptedHistory.hpp"
@@ -596,18 +597,21 @@ void verify_open_failure_adds_no_tab()
     ScriptedLanguageServerSearch searches;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
+    ScriptedFolderBookmarks folder_marks;
     ScriptedTextLayouts text_layouts;
     ScriptedDocumentReads reads{files, code_pages};
     ScriptedLanguageServer language_server;
-    EditorController controller(
-        EditorPorts{
-            appearance,   clipboard,       files,          code_pages,     settings,
-            themes,       session,         history,        folders,        bookmarks,
-            text_layouts, autosave,        fonts,          bell,           markdown,
-            reads,        language_server, wall_clock,     printer,        shell_registration,
-            images,       start_lists,     ui_language,    project_search, previews,
-            reveal,       links,           language_roots, searches},
-        nenenib::core::Distribution::unpackaged, initial);
+    EditorController controller(EditorPorts{appearance,     clipboard,      files,
+                                            code_pages,     settings,       themes,
+                                            session,        history,        folders,
+                                            bookmarks,      folder_marks,   text_layouts,
+                                            autosave,       fonts,          bell,
+                                            markdown,       reads,          language_server,
+                                            wall_clock,     printer,        shell_registration,
+                                            images,         start_lists,    ui_language,
+                                            project_search, previews,       reveal,
+                                            links,          language_roots, searches},
+                                nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }
 
@@ -1237,17 +1241,21 @@ void verify_recent_after_startup()
     ScriptedLanguageServerSearch searches;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
+    ScriptedFolderBookmarks folder_marks;
     ScriptedTextLayouts text_layouts;
     ScriptedDocumentReads reads{files, code_pages};
     ScriptedLanguageServer language_server;
     EditorController controller(
-        EditorPorts{
-            appearance,   clipboard,       files,          code_pages,     settings,
-            themes,       session,         history,        folders,        bookmarks,
-            text_layouts, autosave,        fonts,          bell,           markdown,
-            reads,        language_server, wall_clock,     printer,        shell_registration,
-            images,       start_lists,     ui_language,    project_search, previews,
-            reveal,       links,           language_roots, searches},
+        EditorPorts{appearance,     clipboard,      files,
+                    code_pages,     settings,       themes,
+                    session,        history,        folders,
+                    bookmarks,      folder_marks,   text_layouts,
+                    autosave,       fonts,          bell,
+                    markdown,       reads,          language_server,
+                    wall_clock,     printer,        shell_registration,
+                    images,         start_lists,    ui_language,
+                    project_search, previews,       reveal,
+                    links,          language_roots, searches},
         nenenib::core::Distribution::unpackaged,
         {open_at("C:\\work\\a.txt"), open_at("C:\\work\\b.txt"), open_at("C:\\work\\c.txt")});
     applied(controller, VisibleLines{10});

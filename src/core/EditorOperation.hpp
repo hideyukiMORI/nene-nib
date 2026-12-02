@@ -128,6 +128,9 @@ enum class EditorOperation : std::uint8_t
     rename_symbol,
     // クイックフィックス（#2005・ADR 0194 の決定 8）。Ctrl+. で両モード（VS Code と同じ・Vim の
     // NORMAL の `gra` と同じ問い）。答えは Ctrl+P の一覧の記号 `=` に出る。
-    quick_fix
+    quick_fix,
+    // 今のフォルダ（設定の root）のブックマークを付け外しする（#1978 の段 R1・ADR 0198 の決定 3）。
+    // 鍵なし（両方のモードの F1 の一覧から）。登録は Ctrl+P の `*` に出る。
+    toggle_root_bookmark
 };
 } // namespace nenenib::core

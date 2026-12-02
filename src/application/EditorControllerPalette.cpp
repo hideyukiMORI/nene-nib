@@ -1,6 +1,7 @@
 #include "EditorController.hpp"
 #include "EditorControllerDetail.hpp"
 
+#include "BookmarkPlace.hpp"
 #include "CommandChoice.hpp"
 #include "CommandChoiceKind.hpp"
 #include "CommandEdit.hpp"
@@ -27,6 +28,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -273,8 +275,11 @@ void EditorController::open_palette(std::string_view input, std::size_t selected
 {
     static_cast<void>(receive_folders());
     focus_explorer(false);
+    // ファイルとフォルダの登録は面を開くときに 1 回ずつ同期で読む（ADR 0063・ADR 0198 の決定 2）。
     const auto bookmarks = ports_.bookmarks.read();
-    auto entries = palette_entries(bookmarks.value_or(FileBookmarks{}));
+    const auto folders = ports_.folder_bookmarks.read();
+    auto entries =
+        palette_entries(bookmarks.value_or(FileBookmarks{}), folders.value_or(FolderBookmarks{}));
     append_diagnostic_choices(entries);
     // 今の文書のマーク（#1932・ADR 0197 の決定 2）。
     append_mark_choices(entries);
@@ -289,7 +294,7 @@ void EditorController::open_palette(std::string_view input, std::size_t selected
                 .with_fonts(given_fonts())
                 .with_language(state_.display_language()))
             .selected_at(selected));
-    if (!bookmarks)
+    if (!bookmarks || !folders)
     {
         state_ =
             state_.with_command_message(ui_notice(core::UiMessage::notice_bookmarks_unreadable));
@@ -419,10 +424,40 @@ void EditorController::append_bookmark_choices(const FileBookmarks &bookmarks,
     }
 }
 
-std::vector<core::CommandChoice>
-EditorController::palette_entries(const FileBookmarks &bookmarks) const
+// 名前はフォルダの名前（ドライブの根なら経路）、場所は親のフォルダ、確定は経路の文字列
+// （choose_folder_bookmark へ写す）。同じフォルダの別の綴りは最初の 1 つ。
+void EditorController::append_folder_bookmark_choices(
+    const FolderBookmarks &folders, std::vector<core::CommandChoice> &entries) const
 {
-    auto entries = palette_tabs(bookmarks);
+    FolderBookmarks listed;
+    for (const core::FilePath &folder : folders.folders)
+    {
+        if (bookmarks_contain(listed, folder))
+        {
+            continue;
+        }
+        entries.push_back(core::CommandChoice{core::tab_title_for(folder, core::SaveState::saved),
+                                              std::string(folder.text()),
+                                              core::CommandChoiceKind::land,
+                                              core::tab_folder_for(folder),
+                                              core::PaletteOrigin::folder_bookmark,
+                                              std::nullopt,
+                                              {}});
+        listed.folders.push_back(folder);
+    }
+}
+
+// フォルダを列の先頭に置く。`*` ではフォルダが先、files の検索ではフォルダが後ろになるのは
+// listed_positions の出どころの段（ADR 0198 の 2026-12-02 の追補）。
+std::vector<core::CommandChoice>
+EditorController::palette_entries(const FileBookmarks &bookmarks,
+                                  const FolderBookmarks &folders) const
+{
+    std::vector<core::CommandChoice> entries;
+    append_folder_bookmark_choices(folders, entries);
+    auto tabs = palette_tabs(bookmarks);
+    entries.insert(entries.end(), std::make_move_iterator(tabs.begin()),
+                   std::make_move_iterator(tabs.end()));
     append_bookmark_choices(bookmarks, entries);
     const auto history = ports_.history.read();
     if (!history)
@@ -445,13 +480,16 @@ EditorController::palette_entries(const FileBookmarks &bookmarks) const
     return entries;
 }
 
-// 保存済みの文書か、面で選んだファイルだけ。設定/Ex/検索の文字列をパスとして解釈しない。
-std::optional<core::FilePath> EditorController::bookmark_target() const
+// 保存済みの文書か、面で選んだファイルかフォルダだけ。設定/Ex/検索の文字列をパスとして解釈
+// しない。フォルダは `*` のフォルダの候補（ADR 0198 の決定 3）。
+std::optional<BookmarkTarget> EditorController::bookmark_target() const
 {
     const auto &input = state_.command_input();
     if (!input.has_value())
     {
-        return state_.document().path;
+        const auto &path = state_.document().path;
+        return path.has_value() ? std::optional{BookmarkTarget{path.value(), BookmarkPlace::file}}
+                                : std::nullopt;
     }
     const auto *palette = std::get_if<core::CommandPalette>(&input.value());
     if (palette == nullptr)
@@ -459,12 +497,23 @@ std::optional<core::FilePath> EditorController::bookmark_target() const
         return std::nullopt;
     }
     const auto choice = palette->choice_at(palette->selected());
-    if (!choice.has_value() || choice.value().kind != core::CommandChoiceKind::open)
+    if (!choice.has_value())
+    {
+        return std::nullopt;
+    }
+    const bool folder =
+        choice.value().kind == core::CommandChoiceKind::land &&
+        choice.value().origin == std::optional{core::PaletteOrigin::folder_bookmark};
+    if (choice.value().kind != core::CommandChoiceKind::open && !folder)
     {
         return std::nullopt;
     }
     const auto path = core::FilePath::parse(choice.value().command);
-    return path.has_value() ? std::optional{path.value()} : std::nullopt;
+    if (!path.has_value())
+    {
+        return std::nullopt;
+    }
+    return BookmarkTarget{path.value(), folder ? BookmarkPlace::folder : BookmarkPlace::file};
 }
 
 bool EditorController::bookmark_toggle_allowed() const
@@ -506,13 +555,52 @@ void EditorController::accept(const ToggleBookmark &)
     {
         return;
     }
-    const auto path = bookmark_target();
-    if (!path.has_value())
+    const auto target = bookmark_target();
+    if (!target.has_value())
     {
         state_ = state_.with_command_message(
             ui_notice(core::UiMessage::notice_bookmark_needs_saved_file));
         return;
     }
+    switch (target.value().place)
+    {
+    case BookmarkPlace::file:
+        toggle_file_bookmark(target.value().path);
+        return;
+    case BookmarkPlace::folder:
+        toggle_folder_bookmark(target.value().path);
+        return;
+    }
+}
+
+// 操作の一覧から（面は閉じてから届く）。変換の間は何もしない（ToggleBookmark と同じ）。
+void EditorController::accept(const ToggleRootBookmark &)
+{
+    if (state_.composition().has_value())
+    {
+        return;
+    }
+    const auto &root = state_.settings().root;
+    if (!root.has_value())
+    {
+        state_ = state_.with_command_message(
+            ui_notice(core::UiMessage::notice_root_bookmark_needs_root));
+        return;
+    }
+    // 相対の root（`:set root=src`）は一覧の codec が書けないので、読み書きの前に断る（ADR 0198 の
+    // 2026-12-02 の追補）。
+    if (!core::rooted_path_text(root.value().text()))
+    {
+        state_ = state_.with_command_message(
+            ui_notice(core::UiMessage::notice_root_bookmark_not_absolute,
+                      {std::string(root.value().text())}));
+        return;
+    }
+    toggle_folder_bookmark(root.value());
+}
+
+void EditorController::toggle_file_bookmark(const core::FilePath &path)
+{
     const auto before = ports_.bookmarks.read();
     if (!before)
     {
@@ -520,8 +608,8 @@ void EditorController::accept(const ToggleBookmark &)
             state_.with_command_message(ui_notice(core::UiMessage::notice_bookmarks_unreadable));
         return;
     }
-    const bool removing = bookmarks_contain(before.value(), path.value(), ports_.files);
-    const auto after = bookmarks_toggled(before.value(), path.value(), ports_.files);
+    const bool removing = bookmarks_contain(before.value(), path, ports_.files);
+    const auto after = bookmarks_toggled(before.value(), path, ports_.files);
     if (!after)
     {
         state_ = state_.with_command_message(
@@ -539,6 +627,53 @@ void EditorController::accept(const ToggleBookmark &)
     state_ =
         state_.with_command_message(ui_notice(removing ? core::UiMessage::notice_bookmark_removed
                                                        : core::UiMessage::notice_bookmark_added));
+}
+
+// ファイルと同じ「読む → 付け外し → 書く」（ほかの窓の分を失わない・読めなければ上書きしない）。
+// 起動画面の一覧はフォルダを持たないので読み直しの印は立てない。
+void EditorController::toggle_folder_bookmark(const core::FilePath &folder)
+{
+    const auto before = ports_.folder_bookmarks.read();
+    if (!before)
+    {
+        state_ =
+            state_.with_command_message(ui_notice(core::UiMessage::notice_bookmarks_unreadable));
+        return;
+    }
+    const bool removing = bookmarks_contain(before.value(), folder);
+    const auto after = bookmarks_toggled(before.value(), folder);
+    if (!after)
+    {
+        state_ = state_.with_command_message(
+            ui_notice(core::UiMessage::notice_bookmark_limit, {std::to_string(bookmark_limit)}));
+        return;
+    }
+    if (!ports_.folder_bookmarks.write(after.value()))
+    {
+        reject(ui_notice(core::UiMessage::notice_bookmarks_unsaved));
+        return;
+    }
+    close_command_input();
+    state_ = state_.with_command_message(
+        ui_notice(removing ? core::UiMessage::notice_folder_bookmark_removed
+                           : core::UiMessage::notice_folder_bookmark_added));
+}
+
+void EditorController::choose_folder_bookmark(const core::CommandChoice &choice)
+{
+    close_command_input();
+    const auto folder = core::FilePath::parse(choice.command);
+    if (!folder.has_value())
+    {
+        return;
+    }
+    if (!ports_.files.folder_exists(folder.value()))
+    {
+        state_ = state_.with_command_message(ui_notice(
+            core::UiMessage::notice_folder_bookmark_missing, {std::string(folder.value().text())}));
+        return;
+    }
+    set_explorer_root(folder.value());
 }
 
 void EditorController::accept(const ActivateCommandChoice &intent)

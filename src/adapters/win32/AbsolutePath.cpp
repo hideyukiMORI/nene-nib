@@ -1,5 +1,6 @@
 #include "AbsolutePath.hpp"
 
+#include "FileFolder.hpp"
 #include "NativePath.hpp"
 #include "Utf16.hpp"
 
@@ -25,9 +26,10 @@ std::optional<core::FilePath> absolute_file_path(const std::wstring &path)
     return std::move(parsed).value();
 }
 
+// 規則は core の rooted_path_text の 1 本（root を付ける前の確かめと同じ・ADR 0198 の
+// 2026-12-02 の追補）。
 bool rooted_path_text(std::string_view text) noexcept
 {
-    const bool drive = text.size() >= 3 && text[1] == ':' && (text[2] == '\\' || text[2] == '/');
-    return drive || text.starts_with("\\\\");
+    return core::rooted_path_text(text);
 }
 } // namespace nenenib::adapters::win32

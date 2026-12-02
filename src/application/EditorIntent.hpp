@@ -121,6 +121,7 @@
 #include "ToggleExplorer.hpp"
 #include "TogglePreview.hpp"
 #include "TogglePreviewTask.hpp"
+#include "ToggleRootBookmark.hpp"
 #include "TypeSettingsChoice.hpp"
 #include "UnregisterShell.hpp"
 #include "VimKeyPress.hpp"
@@ -159,5 +160,6 @@ using EditorIntent = std::variant<
     RevealTab, ClickPreviewLink, ActOnLinkCard, ScrollPreviewTable, HoverPreviewTable,
     PreviewScrollSettled, RunDiagnosticCommand, ResizeSplit, ResizePane, OpenLanguageServerLog,
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
-    ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout>;
+    ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
+    ToggleRootBookmark>;
 } // namespace nenenib::application

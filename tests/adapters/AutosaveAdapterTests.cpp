@@ -833,6 +833,11 @@ class LimitRecordingFiles final : public nenenib::application::FilePort
         return files_.same_file(left, right);
     }
 
+    [[nodiscard]] bool folder_exists(const core::FilePath &folder) const override
+    {
+        return files_.folder_exists(folder);
+    }
+
   private:
     adapters::Win32FileAdapter &files_;
     std::size_t limit_ = 0;

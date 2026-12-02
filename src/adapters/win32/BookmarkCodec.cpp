@@ -14,11 +14,12 @@ namespace
 using Failure = application::FileBookmarksFailure;
 using application::FileBookmarks;
 using Lines = std::vector<std::string_view>;
+using Paths = std::vector<core::FilePath>;
 
-[[nodiscard]] std::expected<FileBookmarks, Failure> paths_from(const Lines &lines)
+[[nodiscard]] std::expected<Paths, Failure> paths_from(const Lines &lines)
 {
-    FileBookmarks bookmarks;
-    bookmarks.files.reserve(lines.size() - 1);
+    Paths paths;
+    paths.reserve(lines.size() - 1);
     for (std::size_t index = 1; index < lines.size(); ++index)
     {
         const std::string_view line = lines.at(index);
@@ -27,13 +28,28 @@ using Lines = std::vector<std::string_view>;
         {
             return std::unexpected(Failure::malformed);
         }
-        bookmarks.files.push_back(std::move(path).value());
+        paths.push_back(std::move(path).value());
     }
-    return bookmarks;
+    return paths;
 }
 } // namespace
 
 std::expected<FileBookmarks, Failure> decode_bookmarks(std::string_view bytes)
+{
+    auto paths = decode_bookmark_paths(bytes);
+    if (!paths)
+    {
+        return std::unexpected(paths.error());
+    }
+    return FileBookmarks{std::move(paths).value()};
+}
+
+std::expected<std::string, Failure> encode_bookmarks(const FileBookmarks &bookmarks)
+{
+    return encode_bookmark_paths(bookmarks.files);
+}
+
+std::expected<Paths, Failure> decode_bookmark_paths(std::string_view bytes)
 {
     if (bytes.size() > maximum_bookmark_bytes)
     {
@@ -64,14 +80,14 @@ std::expected<FileBookmarks, Failure> decode_bookmarks(std::string_view bytes)
     return paths_from(lines);
 }
 
-std::expected<std::string, Failure> encode_bookmarks(const FileBookmarks &bookmarks)
+std::expected<std::string, Failure> encode_bookmark_paths(const Paths &paths)
 {
-    if (bookmarks.files.size() > maximum_bookmark_lines)
+    if (paths.size() > maximum_bookmark_lines)
     {
         return std::unexpected(Failure::too_large);
     }
     std::string bytes = "version=1\n";
-    for (const core::FilePath &path : bookmarks.files)
+    for (const core::FilePath &path : paths)
     {
         if (!rooted_path_text(path.text()))
         {

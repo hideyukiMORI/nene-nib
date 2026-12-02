@@ -1968,7 +1968,7 @@ void verify_operation_list_opens()
     auto frame = controller.apply_frame(app::OpenOperationList{});
     expect(frame.command_line.value_or(core::InputLineView{}).text == "?" &&
                frame.command_palette.value_or(app::CommandPaletteView{}).selected == 0 &&
-               frame.command_palette.value_or(app::CommandPaletteView{}).total == 70 &&
+               frame.command_palette.value_or(app::CommandPaletteView{}).total == 71 &&
                operation_row(frame, 0) == core::EditorOperation::open_file,
            "the operation list opens behind the question mark on the first row");
     expect(!frame.command_message.has_value(), "the operation list clears the one-line message");
@@ -1993,7 +1993,7 @@ void verify_operation_list_opens()
     frame = controller.apply_frame(app::OpenOperationList{});
     const auto vim_list = frame.command_palette.value_or(app::CommandPaletteView{});
     const auto &vim_rows = vim_list.rows;
-    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 65 &&
+    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 66 &&
                std::ranges::none_of(vim_rows, [](const core::CommandChoice &row)
                                     { return row.operation == core::EditorOperation::undo; }),
            "the Ex line gives way to the vim operation list without undo");
@@ -2274,6 +2274,7 @@ void verify_command_palette()
     verify_tab_folders();
     verify_palette_window_covers_rows();
     verify_palette_scrolling_wraps();
+    verify_folder_bookmark_palette();
     verify_palette_paging();
     verify_palette_wheel();
     verify_palette_view_window();

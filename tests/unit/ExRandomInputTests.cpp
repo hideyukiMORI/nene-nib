@@ -118,6 +118,11 @@ class CountedFiles final : public app::FilePort
         return inner_->same_file(left, right);
     }
 
+    [[nodiscard]] bool folder_exists(const FilePath &folder) const override
+    {
+        return inner_->folder_exists(folder);
+    }
+
   private:
     ScriptedFiles *inner_;
     std::size_t writes_ = 0;
@@ -648,6 +653,7 @@ void typed_steps(EditorController &controller, const std::vector<Step> &steps)
                                                  editing.history(),
                                                  editing.folders(),
                                                  editing.bookmarks(),
+                                                 editing.folder_bookmarks(),
                                                  editing.text_layouts(),
                                                  editing.autosave(),
                                                  editing.fonts(),

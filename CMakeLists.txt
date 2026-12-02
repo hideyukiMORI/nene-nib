@@ -207,7 +207,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/SavedStatePropertyTests.cpp
     tests/unit/SplitTests.cpp tests/unit/SplitResizeTests.cpp
     tests/unit/SessionTests.cpp
-    tests/unit/BookmarkTests.cpp
+    tests/unit/BookmarkTests.cpp tests/unit/FolderBookmarkTests.cpp
     tests/unit/InsertCompletionTests.cpp
     tests/unit/CompletionFaceTests.cpp tests/unit/VimInsertCompletionTests.cpp
     tests/unit/CompletionConfirmTests.cpp
@@ -296,7 +296,8 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/NativePath.cpp src/adapters/win32/ParentDirectory.cpp
     src/adapters/win32/SessionCodec.cpp
     src/adapters/win32/Win32SessionAdapter.cpp src/adapters/win32/TextLines.cpp
-    src/adapters/win32/BookmarkCodec.cpp src/adapters/win32/Win32BookmarkAdapter.cpp
+    src/adapters/win32/BookmarkCodec.cpp src/adapters/win32/BookmarkFile.cpp
+    src/adapters/win32/Win32BookmarkAdapter.cpp src/adapters/win32/Win32FolderBookmarkAdapter.cpp
     src/adapters/win32/SynchronousDocumentReader.cpp src/adapters/win32/Win32DocumentReader.cpp
     src/adapters/win32/DocumentReadShelf.cpp src/adapters/win32/DocumentChunkRead.cpp
     src/adapters/win32/HistoryCodec.cpp src/adapters/win32/Win32HistoryAdapter.cpp

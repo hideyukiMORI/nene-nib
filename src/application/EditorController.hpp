@@ -5,6 +5,7 @@
 #include "AutosaveLedger.hpp"
 #include "AutosaveRemnant.hpp"
 #include "AutosaveStep.hpp"
+#include "BookmarkTarget.hpp"
 #include "CaretMotion.hpp"
 #include "ClipboardPort.hpp"
 #include "CodePagePort.hpp"
@@ -79,6 +80,7 @@
 #include "FinderPreview.hpp"
 #include "FinderPreviews.hpp"
 #include "FolderBatch.hpp"
+#include "FolderBookmarks.hpp"
 #include "FontFamilies.hpp"
 #include "FontSize.hpp"
 #include "FormattedSpan.hpp"
@@ -200,6 +202,7 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TitleBarInput.hpp"
+#include "ToggleRootBookmark.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
 #include "VimBlockEdit.hpp"
@@ -796,16 +799,29 @@ class EditorController final
     // OS が返した順のまま）。
     void append_folder_choices(const std::vector<core::FilePath> &files,
                                std::vector<core::CommandChoice> &choices) const;
-    // Ctrl+P の面の候補の列を作る 1 本（ADR 0060 の決定 6）。開いているタブ（帯の順）→ 履歴
-    // （新しい順・タブと登録を除く）。タブの直後へ登録順のブックマークを合流する（ADR 0063）。
+    // Ctrl+P の面の候補の列を作る 1 本（ADR 0060 の決定 6）。登録順のフォルダのブックマーク
+    // （ADR 0198 の決定 2）→ 開いているタブ（帯の順）→ 履歴（新しい順・タブと登録を除く）。タブの
+    // 直後へ登録順のブックマークを合流する（ADR 0063）。
     [[nodiscard]] std::vector<core::CommandChoice>
-    palette_entries(const FileBookmarks &bookmarks) const;
+    palette_entries(const FileBookmarks &bookmarks, const FolderBookmarks &folders) const;
     [[nodiscard]] std::vector<core::CommandChoice>
     palette_tabs(const FileBookmarks &bookmarks) const;
     void append_bookmark_choices(const FileBookmarks &bookmarks,
                                  std::vector<core::CommandChoice> &entries) const;
+    // フォルダの候補（出どころ folder_bookmark・選ぶと root を切り替える land・同じフォルダの重複は
+    // 1 つ）。有るかは見ない（選んだときの 1 回だけ・ADR 0198 の決定 5）。
+    void append_folder_bookmark_choices(const FolderBookmarks &folders,
+                                        std::vector<core::CommandChoice> &entries) const;
     void accept(const ToggleBookmark &);
-    [[nodiscard]] std::optional<core::FilePath> bookmark_target() const;
+    // 今の root のフォルダの付け外し（ADR 0198 の決定 3）。root が空なら 1 行知らせる。
+    void accept(const ToggleRootBookmark &);
+    // 付け外しの読み → 付け外し → 書きの 1 本（ファイルは bookmarks.v1、フォルダは folders.v1）。
+    void toggle_file_bookmark(const core::FilePath &path);
+    void toggle_folder_bookmark(const core::FilePath &folder);
+    // `*` のフォルダの候補を選ぶ（ADR 0198 の決定 4・5）。無ければ切り替えずに 1 行・登録は残す。
+    // 有れば set_explorer_root の 1 本。
+    void choose_folder_bookmark(const core::CommandChoice &choice);
+    [[nodiscard]] std::optional<BookmarkTarget> bookmark_target() const;
     [[nodiscard]] bool bookmark_toggle_allowed() const;
     void accept(const ActivateCommandChoice &intent);
     void accept(const SearchHop &intent);

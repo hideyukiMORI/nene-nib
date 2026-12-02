@@ -63,6 +63,10 @@ void verify_session_scope();
 // BookmarkTests.cpp
 void verify_bookmarks_contracts();
 void verify_bookmarks_scope();
+// FolderBookmarkTests.cpp（#1978 の段 R1・ADR 0198）。候補と Ctrl+D は --command-palette、
+// 付け外し・選ぶ・失敗・静かな道は --bookmarks が呼ぶ。
+void verify_folder_bookmark_palette();
+void verify_folder_bookmarks_contracts();
 void verify_insert_completion_contracts();
 void verify_insert_completion_scope();
 // CompletionFaceTests.cpp（#1833・ADR 0190 の決定 5・補完の面の表と通常モードの道）

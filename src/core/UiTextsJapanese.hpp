@@ -187,6 +187,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::operation_quick_fix_description,
      "キャレットの所か選択の範囲の直し方とリファクタリングを言語サーバーに聞き、一覧から選んで当て"
      "ます"},
+    {UiMessage::operation_toggle_root_bookmark_name, "今のフォルダのブックマーク"},
+    {UiMessage::operation_toggle_root_bookmark_description,
+     "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},
@@ -576,5 +579,13 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "括弧 ( ) [ ] { } を深さごとに虹の色で塗る。文字列とコメントの中は数えない"},
     {UiMessage::palette_mark_marks, "マーク"},
     {UiMessage::notice_mark_deleted, "マーク {0} を消しました"},
+    {UiMessage::palette_origin_folder_bookmark, "フォルダ"},
+    {UiMessage::notice_root_bookmark_needs_root,
+     "ルートのフォルダがありません。:set root= で決めてください"},
+    {UiMessage::notice_folder_bookmark_added, "フォルダをブックマークに追加しました"},
+    {UiMessage::notice_folder_bookmark_removed, "フォルダのブックマークを解除しました"},
+    {UiMessage::notice_folder_bookmark_missing, "フォルダが見つかりません: {0}"},
+    {UiMessage::notice_root_bookmark_not_absolute,
+     "ルートのフォルダが絶対パスでないので、ブックマークに登録できません: {0}"},
 }};
 } // namespace nenenib::core

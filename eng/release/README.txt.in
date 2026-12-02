@@ -56,7 +56,7 @@ ZIPを展開し、NeNeNib.exeを起動してください。追加ランタイム
 保存先
   設定: %LOCALAPPDATA%\NeNeNib\settings.v7（1.2.0 の settings.v6・1.1.0 の settings.v5・1.0.0 の settings.v4 は新しい版が無いときだけ読みます）
   タブと表示位置: 同フォルダのsession.v2。保存済みファイルだけ復元します。
-  ブックマーク: bookmarks.v1、閉じたファイルの履歴: history.v1
+  ブックマーク: bookmarks.v1（フォルダは folders.v1）、閉じたファイルの履歴: history.v1
   利用者の配色: themes\<name>.v1.theme、自動退避: autosave\<プロセスIDと起動時刻>\
   新形式が無い場合だけ旧形式を読みます。旧ファイルは変更せずに残します。
   引数なしの起動で前回のタブを復元します。窓位置・サイズの復元は未対応です。
