@@ -936,10 +936,9 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
 [[nodiscard]] VimStep opened_with_indent(const VimEditorView &view, LineNumber line, bool below,
                                          VimState next)
 {
-    const TextBuffer &text = view.text;
-    const Offset start = text.line_start(line);
-    const Offset end = text.line_end(line);
-    std::string indent = auto_indent_of(text, start, end, view.indent);
+    const Offset start = view.text.line_start(line);
+    const Offset end = view.text.line_end(line);
+    std::string indent = auto_indent_of(view.text, start, end, view.indent);
     next.auto_indented = true;
     const Offset at = below ? end : start;
     const Offset caret{at.value + indent.size() + (below ? single_step : 0)};
