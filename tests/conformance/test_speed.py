@@ -241,7 +241,7 @@ class KeySegmentTests(unittest.TestCase):
         self.assertEqual(("key-to-frame-single", speed.LONG_LINE_BENCH, speed.CPP_BENCH,
                           speed.PREVIEW_BENCH, speed.GIANT_SINGLE_BENCH, speed.LSP_SINGLE_BENCH,
                           speed.MATCHPAREN_BENCH, speed.MINIMAP_BENCH, speed.INDENT_GUIDES_BENCH,
-                          speed.LIST_BENCH),
+                          speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH),
                          speed.SINGLE_BENCHES)
         self.assertTrue(set(speed.SINGLE_BENCHES) <= set(speed.BREAKDOWN_BENCHES))
         written = record({})
@@ -817,7 +817,7 @@ class GiantLineTests(unittest.TestCase):
         self.assertEqual((*speed.GIANT_BENCHES, *speed.SPLIT_BENCHES, speed.PREVIEW_BENCH, speed.CPP_BENCH,
                           *speed.LARGE_FILE_BENCHES, *speed.LSP_BENCHES,
                           speed.MATCHPAREN_BENCH, speed.MINIMAP_BENCH, speed.MINIMAP_BURST_BENCH,
-                          speed.INDENT_GUIDES_BENCH, speed.LIST_BENCH),
+                          speed.INDENT_GUIDES_BENCH, speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH),
                          speed.OPTIONAL_BENCHES)
         self.assertFalse(set(speed.OPTIONAL_BENCHES) & set(speed.BENCHES))
         self.assertIn(speed.GIANT_OPEN_BENCH, speed.BREAKDOWN_BENCHES)
@@ -897,6 +897,36 @@ class GiantLineTests(unittest.TestCase):
         self.assertEqual(speed.LIST_BENCH, seen["name"])
         self.assertIn("features=list\n", written)
         self.assertTrue(seen["environment"]["LOCALAPPDATA"].endswith(speed.LIST_PROFILE))
+
+    def test_the_bracket_colors_bench_is_optional_and_writes_its_own_profile(self):
+        """#2093 / ADR 0193 decision 6: recorded only, over the bracket document with the colors on."""
+        self.assertEqual("bracketcolors-single-key", speed.BRACKET_COLORS_BENCH)
+        self.assertIn(speed.BRACKET_COLORS_BENCH, speed.OPTIONAL_BENCHES)
+        self.assertIn(speed.BRACKET_COLORS_BENCH, speed.SINGLE_BENCHES)
+        self.assertNotIn(speed.BRACKET_COLORS_BENCH, speed.BENCHES)
+        self.assertNotIn(speed.BRACKET_COLORS_PROFILE,
+                         (speed.LSP_PROFILE, speed.MINIMAP_PROFILE, speed.INDENT_GUIDES_PROFILE,
+                          speed.LIST_PROFILE))
+        seen = {}
+
+        def trial(executable, environment, folder, document, name):
+            seen.update(environment=environment, document=document, name=name)
+            return {name: 1.0}, {}
+
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(speed, "OUTPUT", Path(folder)), \
+                mock.patch.object(speed, "bench_long_line", trial), \
+                mock.patch.dict(os.environ, {"LOCALAPPDATA": str(Path(folder) / "own")}):
+            values, _ = speed.bench_bracket_colors(Path("NeNeNib.exe"), {}, Path(folder),
+                                                   Path("matchparen-1000.cpp"))
+            written = (Path(folder) / speed.BRACKET_COLORS_PROFILE / "NeNeNib" /
+                       "settings.v7").read_text(encoding="utf-8")
+        self.assertEqual({speed.BRACKET_COLORS_BENCH: 1.0}, values)
+        self.assertEqual(speed.BRACKET_COLORS_BENCH, seen["name"])
+        self.assertEqual(Path("matchparen-1000.cpp"), seen["document"])
+        self.assertIn("features=bracketcolors\n", written)
+        self.assertTrue(
+            seen["environment"]["LOCALAPPDATA"].endswith(speed.BRACKET_COLORS_PROFILE))
 
     def test_the_minimap_burst_is_optional_and_uses_the_minimap_profile(self):
         """#1017 / ADR 0171 decision 6: 200 keystrokes over the C++ document with the minimap on."""

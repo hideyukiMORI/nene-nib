@@ -83,6 +83,7 @@ constexpr std::string_view off_prefix = "no_";
     case EditorFeature::syntax:
     case EditorFeature::indent_guides:
     case EditorFeature::list:
+    case EditorFeature::bracket_colors:
         return feature_cost(feature).default_on;
     }
     std::unreachable();
@@ -121,6 +122,7 @@ void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexc
     case EditorFeature::syntax:
     case EditorFeature::indent_guides:
     case EditorFeature::list:
+    case EditorFeature::bracket_colors:
         return;
     }
     std::unreachable();

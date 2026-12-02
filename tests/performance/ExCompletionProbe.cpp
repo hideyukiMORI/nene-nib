@@ -143,6 +143,8 @@ constexpr auto fixed_candidates =
                                      "set noindentguides",
                                      "set list",
                                      "set nolist",
+                                     "set bracketcolors",
+                                     "set nobracketcolors",
                                      "edit",
                                      "buffer",
                                      "ls",
