@@ -62,6 +62,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -327,6 +328,33 @@ nenenib::ui::win32::WindowPorts window_ports(nenenib::application::TimingPort &t
     return {timing, wsl, motion};
 }
 
+// 窓が借りる合成の部品（節目の受け手・本文の文字組み・device の箱・クリップボード・言語サーバー）。
+using WindowParts =
+    std::tuple<nenenib::application::TimingPort &, nenenib::ui::win32::BodyTextLayouts &,
+               nenenib::ui::win32::DeviceWarmup &,
+               nenenib::adapters::win32::Win32ClipboardAdapter &,
+               nenenib::adapters::win32::Win32LanguageServer &>;
+
+// 窓を作って見せ、合図を結んでメッセージを回す（run の後半・順は前と同じ）。窓は controller より
+// 後に作り、先に壊す（この関数の終わり）。work は窓ができてから「届いた」の合図を結ぶ adapter。
+template <typename... Adapters>
+int run_window(HINSTANCE instance, nenenib::application::EditorController &controller,
+               const WindowParts &parts, Adapters &...work)
+{
+    const auto &[timing, text_layouts, warmup, clipboard, language_server] = parts;
+    const auto window = nenenib::ui::win32::EditorWindow::create(
+        instance, controller, window_ports(timing),
+        {text_layouts, warmup, controller.display_language()});
+    if (!window)
+    {
+        return report(reason_of(window.error()));
+    }
+    bind_window_handle(*window.value(), clipboard, language_server);
+    bind_work_signal(*window.value(), work...);
+    pump_messages(*window.value(), warmup, language_server);
+    return window.value()->rendering_failed() ? 1 : 0;
+}
+
 // 節目の受け手は常に居る。--measure が無ければ何も積まない状態のまま（決定 2）。
 int run(HINSTANCE instance)
 {
@@ -342,7 +370,7 @@ int run(HINSTANCE instance)
     nib_adapters::Win32SessionAdapter session(files, nib_adapters::local_session_paths());
     nib_adapters::Win32HistoryAdapter history(files, nib_adapters::local_history_path());
     nib_adapters::Win32BookmarkAdapter bookmarks(files, nib_adapters::local_bookmark_path());
-    nib_adapters::Win32FolderBookmarkAdapter folder_bookmarks(
+    nib_adapters::Win32FolderBookmarkAdapter folder_marks(
         files, nib_adapters::local_folder_bookmark_path());
     nenenib::ui::win32::DeviceWarmup warmup;
     nenenib::adapters::win32::Win32Worker worker;
@@ -369,51 +397,23 @@ int run(HINSTANCE instance)
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
     nenenib::application::EditorController controller(
-        nenenib::application::EditorPorts{appearance,
-                                          clipboard,
-                                          files,
-                                          code_pages,
-                                          settings,
-                                          themes,
-                                          session,
-                                          history,
-                                          folders,
-                                          bookmarks,
-                                          folder_bookmarks,
-                                          text_layouts,
-                                          autosave,
-                                          fonts,
-                                          bell,
-                                          markdown,
-                                          reads,
-                                          language_server,
-                                          wall_clock,
-                                          printer,
-                                          shell_registration,
-                                          images,
-                                          start_lists,
-                                          ui_language,
-                                          project_search,
-                                          previews,
-                                          reveal,
-                                          links,
-                                          language_roots,
-                                          servers},
+        nenenib::application::EditorPorts{appearance,     clipboard,      files,
+                                          code_pages,     settings,       themes,
+                                          session,        history,        folders,
+                                          bookmarks,      folder_marks,   text_layouts,
+                                          autosave,       fonts,          bell,
+                                          markdown,       reads,          language_server,
+                                          wall_clock,     printer,        shell_registration,
+                                          images,         start_lists,    ui_language,
+                                          project_search, previews,       reveal,
+                                          links,          language_roots, servers},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     timing.mark(nenenib::core::Milestone::document_opened);
-    const auto window = nenenib::ui::win32::EditorWindow::create(
-        instance, controller, window_ports(timing),
-        {text_layouts, warmup, controller.display_language()});
-    if (!window)
-    {
-        return report(reason_of(window.error()));
-    }
-    bind_window_handle(*window.value(), clipboard, language_server);
-    bind_work_signal(*window.value(), folders, autosave, markdown, reads, images, start_lists,
-                     project_search, previews, reveal, links, language_roots, servers);
-    pump_messages(*window.value(), warmup, language_server);
-    return window.value()->rendering_failed() ? 1 : 0;
+    return run_window(instance, controller,
+                      {timing, text_layouts, warmup, clipboard, language_server}, folders, autosave,
+                      markdown, reads, images, start_lists, project_search, previews, reveal, links,
+                      language_roots, servers);
 }
 } // namespace
 
