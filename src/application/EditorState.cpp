@@ -368,6 +368,18 @@ EditorState EditorState::with_display_language(core::DisplayLanguage language) c
     return next;
 }
 
+const core::VimIndent &EditorState::vim_indent() const noexcept
+{
+    return vim_indent_;
+}
+
+EditorState EditorState::with_vim_indent(core::VimIndent indent) const
+{
+    EditorState next(*this);
+    next.vim_indent_ = indent;
+    return next;
+}
+
 const std::optional<CommandInput> &EditorState::command_input() const noexcept
 {
     return command_input_;
