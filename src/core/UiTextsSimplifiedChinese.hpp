@@ -516,5 +516,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_folder_bookmark_added, "已添加文件夹书签"},
     {UiMessage::notice_folder_bookmark_removed, "已移除文件夹书签"},
     {UiMessage::notice_folder_bookmark_missing, "找不到文件夹：{0}"},
+    {UiMessage::notice_root_bookmark_not_absolute, "根文件夹不是绝对路径，无法添加书签：{0}"},
 }};
 } // namespace nenenib::core

@@ -598,5 +598,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_folder_bookmark_added, "Folder bookmark added"},
     {UiMessage::notice_folder_bookmark_removed, "Folder bookmark removed"},
     {UiMessage::notice_folder_bookmark_missing, "Folder not found: {0}"},
+    {UiMessage::notice_root_bookmark_not_absolute,
+     "The root folder is not an absolute path, so it cannot be bookmarked: {0}"},
 }};
 } // namespace nenenib::core

@@ -430,7 +430,7 @@ void EditorController::append_folder_bookmark_choices(
     FolderBookmarks listed;
     for (const core::FilePath &folder : folders.folders)
     {
-        if (bookmarks_contain(listed, folder, ports_.files))
+        if (bookmarks_contain(listed, folder))
         {
             continue;
         }
@@ -446,7 +446,7 @@ void EditorController::append_folder_bookmark_choices(
 }
 
 // フォルダを列の先頭に置く。`*` ではフォルダが先、files の検索ではフォルダが後ろになるのは
-// listed_positions の出どころの段（ADR 0198 の 2026-12-01 の追補）。
+// listed_positions の出どころの段（ADR 0198 の 2026-12-02 の追補）。
 std::vector<core::CommandChoice>
 EditorController::palette_entries(const FileBookmarks &bookmarks,
                                   const FolderBookmarks &folders) const
@@ -577,6 +577,15 @@ void EditorController::accept(const ToggleRootBookmark &)
             ui_notice(core::UiMessage::notice_root_bookmark_needs_root));
         return;
     }
+    // 相対の root（`:set root=src`）は一覧の codec が書けないので、読み書きの前に断る（ADR 0198 の
+    // 2026-12-02 の追補）。
+    if (!core::rooted_path_text(root.value().text()))
+    {
+        state_ = state_.with_command_message(
+            ui_notice(core::UiMessage::notice_root_bookmark_not_absolute,
+                      {std::string(root.value().text())}));
+        return;
+    }
     toggle_folder_bookmark(root.value());
 }
 
@@ -621,8 +630,8 @@ void EditorController::toggle_folder_bookmark(const core::FilePath &folder)
             state_.with_command_message(ui_notice(core::UiMessage::notice_bookmarks_unreadable));
         return;
     }
-    const bool removing = bookmarks_contain(before.value(), folder, ports_.files);
-    const auto after = bookmarks_toggled(before.value(), folder, ports_.files);
+    const bool removing = bookmarks_contain(before.value(), folder);
+    const auto after = bookmarks_toggled(before.value(), folder);
     if (!after)
     {
         state_ = state_.with_command_message(

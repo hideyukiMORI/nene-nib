@@ -535,10 +535,12 @@ enum class UiMessage : std::uint16_t
     notice_folder_bookmark_added,
     notice_folder_bookmark_removed,
     notice_folder_bookmark_missing,
+    // 絶対パスでない root は登録できない（{0} は root・ADR 0198 の 2026-12-02 の追補）。
+    notice_root_bookmark_not_absolute,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_folder_bookmark_missing) + 1U;
+    std::to_underlying(UiMessage::notice_root_bookmark_not_absolute) + 1U;
 } // namespace nenenib::core

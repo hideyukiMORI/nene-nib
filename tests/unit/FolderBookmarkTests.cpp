@@ -18,6 +18,8 @@
 #include "TestSupport.hpp"
 #include "ToggleBookmark.hpp"
 #include "ToggleRootBookmark.hpp"
+#include "UiMessage.hpp"
+#include "UiTexts.hpp"
 #include "VisibleLines.hpp"
 
 #include <initializer_list>
@@ -110,22 +112,59 @@ app::EditorFrame palette(Editing &editing, std::string_view query)
 // 決定 1: 付け外しはファイルの登録と同じ 1 本（paths_toggled）。上限も同じ。
 void verify_folder_editing()
 {
-    ScriptedFiles files;
-    files.treat_as_same("C:\\Proj", "C:\\proj");
-    const auto added = app::bookmarks_toggled(folders_of({"C:\\proj"}), path_of("D:\\x"), files);
+    const auto added = app::bookmarks_toggled(folders_of({"C:\\proj"}), path_of("D:\\x"));
     expect(added.has_value() && joined(added.value()) == "C:\\proj|D:\\x|",
            "a new folder is appended in registration order");
-    const auto removed = app::bookmarks_toggled(folders_of({"C:\\proj", "D:\\x", "C:\\Proj"}),
-                                                path_of("C:\\Proj"), files);
+    const auto removed =
+        app::bookmarks_toggled(folders_of({"C:\\proj", "D:\\x", "C:\\Proj"}), path_of("C:\\Proj"));
     expect(joined(removed.value()) == "D:\\x|", "removing erases every spelling of that folder");
     app::FolderBookmarks full;
     for (std::size_t index = 0; index < app::bookmark_limit; ++index)
     {
         full.folders.push_back(path_of("C:\\f" + std::to_string(index)));
     }
-    const auto refused = app::bookmarks_toggled(full, path_of("C:\\new"), files);
+    const auto refused = app::bookmarks_toggled(full, path_of("C:\\new"));
     expect(!refused && refused.error() == app::FileBookmarksFailure::too_large,
            "a full folder list refuses a new folder like the file list");
+}
+
+// 2026-12-02 の追補: フォルダは core の same_folder で比べる（末尾の区切り・`\` `/`・ASCII の
+// 大小を畳む）。保存する綴りは最初に登録した時のまま。
+void verify_folder_spellings()
+{
+    for (const std::string_view spelling : {"C:\\work\\", "C:/work", "c:\\WORK", "C:/Work/"})
+    {
+        expect(
+            app::bookmarks_contain(folders_of({"C:\\work"}), path_of(spelling)) &&
+                joined(app::bookmarks_toggled(folders_of({"C:\\work", "D:\\x"}), path_of(spelling))
+                           .value()) == "D:\\x|",
+            "another spelling of the same folder is the same bookmark and removes it");
+    }
+    expect(!app::bookmarks_contain(folders_of({"C:\\work"}), path_of("C:\\workshop")),
+           "a longer folder name is a different folder");
+    Editing editing(rooted_at("C:\\work\\"));
+    open_file(editing);
+    editing.folder_bookmarks().serve(folders_of({"C:\\work", "D:\\other"}));
+    applied(editing.controller(), app::ToggleRootBookmark{});
+    expect(stored(editing) == "D:\\other|",
+           "a root with a trailing separator removes the folder registered without it");
+    editing.folder_bookmarks().serve(
+        folders_of({"C:/work/", "C:\\work", "c:\\WORK\\", "D:\\other"}));
+    expect(rows(palette(editing, "*")) == "C:/work/|D:\\other|",
+           "star lists one row per folder in the first spelling");
+}
+
+// 2026-12-02 の追補: 絶対パスでない root は読み書きの前に専用の 1 行で断る。
+void verify_relative_root()
+{
+    Editing editing(rooted_at("src"));
+    open_file(editing);
+    const auto frame = editing.controller().apply_frame(app::ToggleRootBookmark{});
+    expect(editing.folder_bookmarks().touches() == 0 &&
+               message_of(frame) ==
+                   core::ui_text_filled(core::UiMessage::notice_root_bookmark_not_absolute,
+                                        core::DisplayLanguage::japanese, {"src"}),
+           "a relative root tells why it cannot be bookmarked and touches no list");
 }
 
 // 決定 3: 操作 toggle_root_bookmark は今の root を付け外しする。root が空なら I/O なしで 1 行。
@@ -276,7 +315,9 @@ void verify_folder_bookmark_palette()
 void verify_folder_bookmarks_contracts()
 {
     verify_folder_editing();
+    verify_folder_spellings();
     verify_root_toggle();
+    verify_relative_root();
     verify_choose_folder();
     verify_folder_failures();
     verify_quiet_folders();

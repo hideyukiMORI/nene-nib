@@ -212,7 +212,7 @@ namespace
 // 名前だけに当たった候補より後ろに置く罰点（ADR 0060 の決定 4）。名前の点は名前の長さと飛ばし量の
 // 和で、DisplayText の上限（256 バイト）の数倍にしかならないので、この大きさなら必ず後ろになる。
 constexpr std::size_t location_only_penalty = std::numeric_limits<std::size_t>::max() / 4;
-// 出どころの段（ADR 0198 の決定 2 と 2026-12-01 の追補）。`*` ではフォルダの候補を先に、files の
+// 出どころの段（ADR 0198 の決定 2 と 2026-12-02 の追補）。`*` ではフォルダの候補を先に、files の
 // 検索ではフォルダの候補を後ろに置く（空の Ctrl+P の最初の行を変えない）。場所だけの罰点より大きい
 // ので段が先に効き、同じ段の中は今までの点と列の順。並べ替えは in_score_order の 1 回のまま。
 constexpr std::size_t origin_tier_penalty = std::numeric_limits<std::size_t>::max() / 2;

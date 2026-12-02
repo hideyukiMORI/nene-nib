@@ -564,5 +564,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_folder_bookmark_added, "フォルダをブックマークに追加しました"},
     {UiMessage::notice_folder_bookmark_removed, "フォルダのブックマークを解除しました"},
     {UiMessage::notice_folder_bookmark_missing, "フォルダが見つかりません: {0}"},
+    {UiMessage::notice_root_bookmark_not_absolute,
+     "ルートのフォルダが絶対パスでないので、ブックマークに登録できません: {0}"},
 }};
 } // namespace nenenib::core

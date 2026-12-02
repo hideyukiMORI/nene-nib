@@ -27,6 +27,11 @@ namespace nenenib::core
 
 // left と right が同じフォルダか（folder_contains と同じ畳み方: ASCII の大小・`\` `/`・末尾の
 // 区切り・#1963 のレビュー M1 / R1）。言語サーバーの root の席の鍵と覚えの鍵、設定の root の直下の
-// 判定が使う。ファイルに触れない。
+// 判定、フォルダのブックマークの照合（ADR 0198 の 2026-12-02 の追補）が使う。ファイルに触れない。
 [[nodiscard]] bool same_folder(const FilePath &left, const FilePath &right) noexcept;
+
+// 経路の文字がドライブの絶対（`C:\` `C:/`）か UNC（`\\`）で始まるか。文字だけを見てファイルに
+// 触れない。登録の一覧の codec（adapters の rooted_path_text が委ねる）と、root を付ける前の
+// 確かめ（ADR 0198 の 2026-12-02 の追補）が同じ規則を使う 1 本。
+[[nodiscard]] bool rooted_path_text(std::string_view text) noexcept;
 } // namespace nenenib::core
