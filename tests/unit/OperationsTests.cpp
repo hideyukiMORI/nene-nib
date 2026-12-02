@@ -531,8 +531,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{70, 67, 65, 67} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{68, 65, 63, 65},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{71, 68, 66, 68} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{69, 66, 64, 66},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},

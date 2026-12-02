@@ -237,7 +237,8 @@ void verify_folder_failures()
     auto frame = editing.controller().apply_frame(app::ToggleRootBookmark{});
     expect(editing.folder_bookmarks().writes() == 0 && frame.command_message.has_value(),
            "a read failure warns and never overwrites folders.v1");
-    frame = palette(editing, "");
+    applied(editing.controller(), app::CancelCommand{});
+    frame = editing.controller().apply_frame(app::OpenCommandPalette{});
     expect(rows(frame) == "C:\\work\\a.txt|" && frame.command_message.has_value(),
            "a broken folder list still allows other candidates with a warning");
     editing.folder_bookmarks().serve(folders_of({"D:\\other"}));

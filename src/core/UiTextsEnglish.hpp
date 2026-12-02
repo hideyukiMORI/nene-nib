@@ -198,6 +198,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_quick_fix_description,
      "Ask the language server for fixes and refactorings at the caret or the selection, and apply "
      "the one chosen from the list"},
+    {UiMessage::operation_toggle_root_bookmark_name, "Bookmark Current Folder"},
+    {UiMessage::operation_toggle_root_bookmark_description,
+     "Add the root folder to the bookmarks or remove it (choose it with * in Ctrl+P to switch "
+     "the root)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -589,10 +593,6 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::palette_empty_code_actions, "No fixes yet. Ask with {0} at the caret (Vim: {1})"},
     {UiMessage::notice_code_action_waiting,
      "The language server has not answered the previous fix yet, so this fix was not applied"},
-    {UiMessage::operation_toggle_root_bookmark_name, "Bookmark Current Folder"},
-    {UiMessage::operation_toggle_root_bookmark_description,
-     "Add the root folder to the bookmarks or remove it (choose it with * in Ctrl+P to switch "
-     "the root)"},
     {UiMessage::palette_origin_folder_bookmark, "Folder"},
     {UiMessage::notice_root_bookmark_needs_root, "There is no root folder. Set it with :set root="},
     {UiMessage::notice_folder_bookmark_added, "Folder bookmark added"},

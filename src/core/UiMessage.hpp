@@ -172,6 +172,9 @@ enum class UiMessage : std::uint16_t
     // クイックフィックス（#2005・ADR 0194 の決定 8）。
     operation_quick_fix_name,
     operation_quick_fix_description,
+    // root のブックマーク（#1978 の段 R1・ADR 0198 の決定 3）。
+    operation_toggle_root_bookmark_name,
+    operation_toggle_root_bookmark_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -524,10 +527,9 @@ enum class UiMessage : std::uint16_t
     palette_empty_code_actions,
     // 前の直しの命令の答えを待つ間に選んだ項目を断る 1 行（#2022 のレビュー R1）。
     notice_code_action_waiting,
-    // root のブックマーク（#1978 の段 R1・ADR 0198 の決定 2・3・5）。操作の名前と説明・`*` の
-    // フォルダの候補の補足・root が空・付けた・外した・無いフォルダ（{0} はフォルダ）。
-    operation_toggle_root_bookmark_name,
-    operation_toggle_root_bookmark_description,
+    // root のブックマーク（#1978 の段 R1・ADR 0198 の決定 2・3・5）。`*` のフォルダの候補の
+    // 補足・root が空・付けた・外した・無いフォルダ（{0} はフォルダ）。操作の名前と説明は
+    // 操作の群（operation_quick_fix_description の後ろ）。
     palette_origin_folder_bookmark,
     notice_root_bookmark_needs_root,
     notice_folder_bookmark_added,
