@@ -318,7 +318,8 @@ void EditorController::accept(const ScrollPane &intent)
     const EditorState &state = pane.value();
     VisualTextView view(state, ports_.text_layouts,
                         display_pending(state.display_inquiry()) ? core::TextViewGeometry{}
-                                                                 : other_geometry());
+                                                                 : other_geometry(),
+                        previewed_settings());
     const ScrollState &scroll = state.scroll();
     const auto moved =
         view.shifted(core::VisualPosition{scroll.first_visible, scroll.first_row}, intent.lines)
@@ -344,7 +345,7 @@ void EditorController::clamp_other_scroll()
         return;
     }
     const EditorState &state = pane.value();
-    VisualTextView view(state, ports_.text_layouts, other_geometry());
+    VisualTextView view(state, ports_.text_layouts, other_geometry(), previewed_settings());
     const ScrollState &scroll = state.scroll();
     const auto within =
         view.constrained(core::VisualPosition{scroll.first_visible, scroll.first_row},
@@ -370,9 +371,10 @@ core::PaneSplit EditorController::pane_split() const noexcept
     return core::PaneSplit{state_.split().layout, state_.split().share};
 }
 
-core::FontSize EditorController::font_size() const noexcept
+core::FontSize EditorController::font_size() const
 {
-    return state_.settings().font_size;
+    const auto &previewed = previewed_settings();
+    return previewed.has_value() ? previewed.value().font_size : state_.settings().font_size;
 }
 
 std::int32_t EditorController::pane_resize_step() const noexcept

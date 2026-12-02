@@ -86,8 +86,10 @@ constexpr std::size_t shown_margin = 4;
 } // namespace
 
 VisualTextView::VisualTextView(const EditorState &state, TextLayoutPort &layouts,
-                               core::TextViewGeometry geometry)
+                               core::TextViewGeometry geometry,
+                               const std::optional<core::EditorSettings> &previewed)
     : state_(state), layouts_(layouts), geometry_(geometry),
+      layout_settings_(previewed.has_value() ? previewed.value() : state.settings()),
       caret_(state.vim_text().position_of(state.selection().caret)),
       advance_(window_advance(geometry))
 {
@@ -98,7 +100,7 @@ VisualTextView::VisualTextView(const EditorState &state, TextLayoutPort &layouts
     }
     // 1 升の幅は ui の事実なので port から読む（ADR 0140・試作の D）。升の数は窓の幅に入る数。
     const auto cell =
-        layouts_.cell(TextLayoutRequest{{}, state_.settings(), geometry_, core::DisplayForm::grid});
+        layouts_.cell(TextLayoutRequest{{}, layout_settings_, geometry_, core::DisplayForm::grid});
     if (!cell)
     {
         grid_failure_ = cell.error();
@@ -291,7 +293,7 @@ VisualTextView::SharedLine VisualTextView::shown(core::LineNumber number)
 TextLayoutRequest VisualTextView::request(const LineView &line) const
 {
     return TextLayoutRequest{
-        presented_text(line), state_.settings(), geometry_, core::DisplayForm::text, {},
+        presented_text(line), layout_settings_, geometry_, core::DisplayForm::text, {},
         line.window,          line.number};
 }
 

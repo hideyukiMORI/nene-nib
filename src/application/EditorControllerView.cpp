@@ -263,7 +263,8 @@ VisualTextView EditorController::visual_view()
     settle_follow();
     return VisualTextView{state_, ports_.text_layouts,
                           display_pending(state_.display_inquiry()) ? core::TextViewGeometry{}
-                                                                    : view_geometry_};
+                                                                    : view_geometry_,
+                          previewed_settings()};
 }
 
 bool EditorController::move_visual(const MoveCaret &intent, core::Offset origin)
