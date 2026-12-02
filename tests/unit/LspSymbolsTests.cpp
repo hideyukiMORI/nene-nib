@@ -549,8 +549,8 @@ void verify_empty_lines()
     const auto hint = off.controller().frame().command_palette;
     expect(hint.has_value() && hint.value().hint.has_value() &&
                !contains(hint.value().hint.value().text(), "^ ") &&
-               hint.value().hint_starts.size() == 7,
-           "the hint with LSP off has seven groups and no diagnostics");
+               hint.value().hint_starts.size() == 8,
+           "the hint with LSP off has eight groups (with the marks of #1932) and no diagnostics");
     applied(off.controller(), app::CancelCommand{});
 
     Editing able(lsp_on());

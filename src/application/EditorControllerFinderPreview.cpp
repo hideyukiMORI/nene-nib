@@ -187,6 +187,11 @@ EditorController::preview_target(const core::CommandChoice &choice) const
         {
             return diagnostic_preview_target(choice);
         }
+        // マークの候補は今の文書（手元の本文から窓を作る・port を呼ばない・#1932 の決定 3）。
+        if (palette_vim_mark_of(choice).has_value())
+        {
+            return {state_.document().path, state_.active_tab()};
+        }
         // 参照の候補はファイルと、同じファイルを開いているタブ（#1947）。
         if (const auto target = palette_reference_of(choice); target.has_value())
         {
@@ -223,6 +228,10 @@ EditorController::preview_anchor_of(const core::CommandPalette &palette,
                                     const core::CommandChoice &choice) const
 {
     if (const auto target = palette_diagnostic_of(choice); target.has_value())
+    {
+        return target.value().anchor;
+    }
+    if (const auto target = palette_vim_mark_of(choice); target.has_value())
     {
         return target.value().anchor;
     }

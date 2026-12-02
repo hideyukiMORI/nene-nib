@@ -34,7 +34,9 @@ enum class ExFailure : std::uint8_t
     // `!` を取らない命令の `!`（`:d!` `:y!` `:v!`・ADR 0168 の段 3a）。文言は Vim の E477。
     no_bang_allowed,
     // パターンの無い `:g`（ADR 0168 の段 3a）。文言は Vim の E148。
-    global_pattern_missing
+    global_pattern_missing,
+    // 引数の要る命令に引数が無い（`:delmarks`・#1932・ADR 0197 の決定 5）。文言は Vim の E471。
+    argument_required
 };
 
 [[nodiscard]] DisplayText ex_failure_message(ExFailure failure);

@@ -65,6 +65,8 @@ bool palette_previews(PaletteScope scope) noexcept
     case PaletteScope::diagnostics:
     case PaletteScope::references:
     case PaletteScope::symbols:
+    // マークは今の文書の手元の窓（#1932・ADR 0197 の決定 3）。
+    case PaletteScope::marks:
         return true;
     case PaletteScope::commands:
     case PaletteScope::operations:

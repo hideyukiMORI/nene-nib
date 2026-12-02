@@ -18,7 +18,7 @@ namespace nenenib::core
 // 出どころの記号の表（ADR 0060 の決定 2）。載せるのは実装した出どころだけで、出どころを足すときは
 // ここに 1 行を足す。表に無い記号で始まる入力は files のただの検索の文字。最後の欄は検索欄の案内に
 // 出すか（ADR 0060 の 2026-11-22 の追補）。
-inline constexpr std::array<PaletteMark, 11> palette_marks{{
+inline constexpr std::array<PaletteMark, 12> palette_marks{{
     {'#', PaletteScope::tabs, UiMessage::palette_mark_tabs, PaletteMarkHint::always},
     {'*', PaletteScope::bookmarks, UiMessage::label_bookmarks, PaletteMarkHint::always},
     {'@', PaletteScope::history, UiMessage::label_history, PaletteMarkHint::always},
@@ -26,6 +26,9 @@ inline constexpr std::array<PaletteMark, 11> palette_marks{{
     {':', PaletteScope::commands, UiMessage::palette_mark_settings, PaletteMarkHint::always},
     {'?', PaletteScope::operations, UiMessage::palette_mark_operations, PaletteMarkHint::always},
     {'!', PaletteScope::project_hits, UiMessage::palette_mark_project, PaletteMarkHint::always},
+    // 今の文書の Vim のマーク（#1932・ADR 0197 の決定 1）。Vim の跳ぶ鍵と同じ `'`。
+    // いつも案内に出し、LSP の `^` より前に置く（LSP をオンにすると `^` が最後に足される）。
+    {'\'', PaletteScope::marks, UiMessage::palette_mark_marks, PaletteMarkHint::always},
     // 開いているタブの診断（#1939）。`!` は全文検索が使っているので、警告の三角に見える `^`。
     // 頼まなくても中身があるので、LSP がオンなら案内に出す。
     {'^', PaletteScope::diagnostics, UiMessage::palette_mark_diagnostics,

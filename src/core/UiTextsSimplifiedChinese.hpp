@@ -526,5 +526,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::settings_bracket_colors_name, "括号着色"},
     {UiMessage::settings_bracket_colors_description,
      "按嵌套深度用彩虹色为括号 ( ) [ ] { } 着色，字符串和注释中的括号不计入"},
+    {UiMessage::palette_mark_marks, "标记"},
+    {UiMessage::notice_mark_deleted, "已删除标记 {0}"},
 }};
 } // namespace nenenib::core
