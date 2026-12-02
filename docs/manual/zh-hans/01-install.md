@@ -26,7 +26,7 @@ NeNe Nib 是一款适用于 Windows 11 的文本编辑器。平时使用“标�
 
 ### 使用 GitHub 上的 ZIP
 
-1. 从 [GitHub 的 Release 页面](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0)下载 `NeNeNib-1.2.0-windows-x64.zip`。
+1. 从 [GitHub 的 Release 页面](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0)下载 `NeNeNib-1.3.0-windows-x64.zip`。
 2. 解压到任意文件夹。
 3. 启动 `NeNeNib.exe`。
 
@@ -136,7 +136,7 @@ NeNe Nib 不收集个人信息，应用本身不会连接网络。
 
 | 文件 | 内容 |
 |---|---|
-| `settings.v6` | 设置 |
+| `settings.v7` | 设置 |
 | `session.v2` | 上次打开的标签页及其位置 |
 | `history.v1` | 最近关闭的文件（最多 100 个） |
 | `bookmarks.v1` | 书签（最多 1,024 个） |

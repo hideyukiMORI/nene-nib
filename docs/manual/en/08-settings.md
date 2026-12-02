@@ -29,7 +29,7 @@ You can change NeNe Nib's settings in two ways. You can use the **Settings** pan
 
 | Section | Items |
 |---|---|
-| **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width |
+| **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width, **Invisible Characters** and the marks for each kind |
 | **Text** | **Font** (the font name; display only), **Font Size** |
 | **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks** |
 | **Panes** | **Explorer** (the file tree pane), **Finder Preview** (the preview in **Files and Tabs**), **Pane Resize Step**, **Vim Pane Resize Step** |
@@ -120,6 +120,9 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Change the font size | `:set fontsize=18` | **Font Size** | 13.5 pt |
 | Change the font | `:set guifont=<name>` (add `:h<size>` to change the size too) | None (**Font** is display only) | Cascadia Code |
 | Show the Explorer on the left | `:set explorer`, `:set noexplorer` | **Explorer** | Off |
+| Show line breaks, Tabs, ideographic spaces and spaces as marks over the text (version 1.3.0 and later) | `:set list`, `:set nolist` | **Invisible Characters** | Off |
+| Choose which kinds of marks to show | `:set listeol` (line breaks), `:set listtab` (Tabs), `:set listwidespace` (ideographic spaces), each with a `no` form such as `:set nolisttab` | **Line Break Marks**, **Tab Marks**, **Ideographic Space Marks** | On |
+| Choose where spaces get a mark | `:set listspace=trail`, `all` or `none` | **Space Marks** | Line end only (`trail`) |
 
 ### Editing and features
 
@@ -147,14 +150,14 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - Settings you change in **Settings** are saved when you close **Settings**.
 - Settings you change with `:set` or `:colorscheme` are saved at that moment.
 - If settings cannot be saved, a one-line message appears. If they cannot be saved when you close **Settings**, Nib tries again when you close the window.
-- Settings are saved in `settings.v6` in `%LOCALAPPDATA%\NeNeNib`. The location is explained at the end of the [Installing and first start](01-install.md) chapter.
+- Settings are saved in `settings.v7` in `%LOCALAPPDATA%\NeNeNib`. The location is explained at the end of the [Installing and first start](01-install.md) chapter.
 
 ## Going further: Use settings files from older versions
 
-- If there is no `settings.v6`, Nib reads the settings file of an older version, in this order: `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v6` the first time you change a setting.
-- If you change settings in 1.1.0 after `settings.v6` has been created, the change goes into `settings.v5` and does not reach 1.2.0. The same is true the other way around.
+- If there is no `settings.v7`, Nib reads the settings file of an older version, in this order: `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v7` the first time you change a setting. The four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" in that case.
+- If you change settings in 1.2.0 after `settings.v7` has been created, the change goes into `settings.v6` and does not reach 1.3.0. The same is true the other way around, and likewise between 1.1.0 and the later versions.
 - The settings file can be up to 16 KiB.
 - If the settings file is broken, Nib shows a message and starts with the settings left unchanged, and it does not save settings until you fix the file and restart.
-- Key mappings you create with `:map` in Vim mode are also saved in `settings.v6`.
+- Key mappings you create with `:map` in Vim mode are also saved in `settings.v7`.
 
 Next: [Large files and encodings](09-large-files-and-encodings.md) covers how Nib handles large files and encodings such as Shift_JIS.

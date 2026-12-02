@@ -26,7 +26,7 @@ NeNe Nib は Windows 11 用のテキストエディタです。ふだんは「�
 
 ### GitHub の ZIP を使う
 
-1. [GitHub の Release のページ](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0)から `NeNeNib-1.2.0-windows-x64.zip` を保存します。
+1. [GitHub の Release のページ](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0)から `NeNeNib-1.3.0-windows-x64.zip` を保存します。
 2. 好きなフォルダに展開します。
 3. `NeNeNib.exe` を起動します。
 
@@ -136,7 +136,7 @@ NeNe Nib は個人の情報を集めず、アプリ自身はネットワーク�
 
 | ファイル | 中身 |
 |---|---|
-| `settings.v6` | 設定 |
+| `settings.v7` | 設定 |
 | `session.v2` | 前回開いていたタブと、その位置 |
 | `history.v1` | 最近閉じたファイル（100 件まで） |
 | `bookmarks.v1` | ブックマーク（1,024 件まで） |

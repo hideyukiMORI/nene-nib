@@ -9,6 +9,7 @@
 #include "ListSpace.hpp"
 #include "SettingsCodec.hpp"
 #include "SettingsFailure.hpp"
+#include "SettingsReleasedSevenTests.hpp"
 #include "SettingsReleasedSixTests.hpp"
 #include "SettingsVersion.hpp"
 #include "Win32SettingsAdapter.hpp"
@@ -151,6 +152,8 @@ void verify_settings_v7_codec(Expect expect)
 {
     verify_older_written_as_v7(expect);
     verify_list_keys(expect);
+    // 1.3.0 が書く v7 の見本（#2111・SettingsReleasedSevenTests.cpp）。
+    verify_released_v7_codec(expect);
 }
 
 void verify_settings_v7_files(Expect expect, Win32FileAdapter &files, const SettingsPaths &paths)

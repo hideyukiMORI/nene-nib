@@ -26,7 +26,7 @@ The Store updates Nib to new versions automatically.
 
 ### Use the ZIP from GitHub
 
-1. Download `NeNeNib-1.2.0-windows-x64.zip` from the [Release page on GitHub](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0).
+1. Download `NeNeNib-1.3.0-windows-x64.zip` from the [Release page on GitHub](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0).
 2. Extract it to any folder you like.
 3. Run `NeNeNib.exe`.
 
@@ -137,7 +137,7 @@ Settings, the tabs from your last session, recently closed files, bookmarks, and
 
 | File | Contents |
 |---|---|
-| `settings.v6` | Settings |
+| `settings.v7` | Settings |
 | `session.v2` | The tabs from your last session, and their positions |
 | `history.v1` | Recently closed files (up to 100) |
 | `bookmarks.v1` | Bookmarks (up to 1,024) |
