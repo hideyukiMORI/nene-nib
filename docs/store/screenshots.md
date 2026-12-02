@@ -1,4 +1,4 @@
-# Microsoft Store のスクリーンショットの撮り方 — NeNe Nib 1.0.0（1.1.0 で 3 枚目を差し替え・1.2.0 は同じ 5 枚）
+# Microsoft Store のスクリーンショットの撮り方 — NeNe Nib 1.0.0（1.1.0 で 3 枚目を差し替え・1.2.0 は同じ 5 枚・1.3.0 は撮り直して 6 枚目を足す）
 
 > Issue #1582・施主決定 D88。**撮影はまだしていない。** 撮影は窓を最前面に出して鍵を送るので、
 > 設計席が hide の了承を得てから回す（CLAUDE.md §2「窓を最前面に出す確認と計測は、施主に確かめてから回す」）。
@@ -7,6 +7,8 @@
 **1.1.0（#1815）**: 3 枚目だけを、全文検索とプレビュー欄の画面に撮り直す（施主の決め 2026-11-17 夜）。1・2・4・5 枚目と、その説明は 1.0.0 の物のまま。撮った物と道具は `D:/NeNeNib/evidence/store-1.1.0/`（`manifest.json`）と `D:/NeNeNib/scripts/20261117/1815/shot3/`。
 
 **1.2.0（#2050）**: 差し替えない。1.1.0 の 5 枚と説明をそのまま使う（施主の決め 2026-11-24・SPECIFICATION の D120）。
+
+**1.3.0（#2122）**: 公開元 main `e4679381` の Release の exe で、5 枚 × 3 言語を同じ構図のまま撮り直した（施主決定 D129）。1.3.0 の既定のままでは 1・2・4・5 枚目は 1.0.0 と画素まで同じ、3 枚目もプレビュー欄の見出しのパスだけが違った（1.3.0 で増えた見た目は既定でオフ）。そこで hide の決め（2026-12-02 夜）で、括弧の色分け・インデントガイド・不可視文字を点けた **6 枚目**を足した（下の表の 6）。撮った物と道具は `D:/NeNeNib/evidence/store-1.3.0/`（`manifest.json`・18 枚）と `D:/NeNeNib/scripts/20261202/shot130/`。
 
 ## Store の要件（Microsoft の文書・2026-11-13 に読んだ）
 
@@ -60,6 +62,7 @@ showcase-2026-10-12 と同じ隔離の形にする。
 | 3 | 全文検索とプレビュー欄（**1.1.0 で差し替え**・#1815） | 1 と同じタブ。エクスプローラーの起点を撮影用の `documents\` に | `ubuntu-aubergine` | 通常 | Ctrl+Shift+F で `the` と打つ（当たり 10 件・4 ファイル。見える 8 行は `README.md` の当たりで、選んだ 1 行目の前後が右のプレビュー欄に出る・2026-11-17 に 3 言語で撮った・exe はまとめ枝 41 `27ce4009` の Release）。窓の幅 1600 px・120 DPI は 1280 DIP で、右に置く条件（792 DIP 以上）を満たす。1.0.0 の 3 枚目は Ctrl+P を開いて何も打たない形（タブ・ブックマーク・履歴・同じフォルダの 4 種） |
 | 4 | エクスプローラーとタブ | 起点を撮影用の `documents\` にして Ctrl+Shift+E。タブ 3〜4 つ | `ubuntu-aubergine` | 通常 | 木を 1 段開いた状態。1 クリックのプレビューのタブ（斜体）は写さない |
 | 5 | 別のテーマ | `旅のメモ.md`（日本語の文章・長い段落が折り返す） | 下の候補から 1 つ | 通常 | 折り返しと日本語の表示が見える。ステータスバーに文字コードと改行 |
+| 6 | 本文の飾り（**1.3.0 で追加**・#2122） | `TextBuffer.cpp`（1 と同じ 3 タブ） | `ubuntu-aubergine` | 通常 | `features=bracketcolors,indentguides,list`（どれも既定はオフ・`list_*` は v7 の既定）。キャレットは 50 行目（`starts_.push_back`）で、class・関数・`for`・`if` の 4 段の括弧とガイドが見える 35〜59 行 |
 
 ### 5 枚目のテーマの候補（README の「Find your theme」の 8 つから）
 
@@ -80,6 +83,7 @@ showcase-2026-10-12 と同じ隔離の形にする。
 | 3 | `Ctrl+Shift+F でフォルダの下のファイルを全文検索。選んだ当たりの前後を隣のプレビュー欄に表示。` | `Ctrl+Shift+F searches the files under a folder, and the preview pane shows the text around the chosen match.` | `按 Ctrl+Shift+F 搜索文件夹下的文件，预览窗格显示所选匹配项前后的内容。` |
 | 4 | `左のファイルエクスプローラーとタイトルバーのタブ。` | `A file explorer on the left and tabs in the title bar.` | `左侧的文件资源管理器和标题栏中的标签页。` |
 | 5 | `125 種類のテーマ。日本語の文章も読みやすく折り返す。` | `125 themes. Japanese text wraps cleanly.` | `125 种主题。日文文本也能整齐地自动换行。` |
+| 6 | `括弧の色分け・インデントガイド・不可視文字の表示。どれも既定はオフで、:set bracketcolors などで点けられる。` | `Bracket colors, indent guides, and invisible characters. All are off by default; turn them on with :set bracketcolors and the like.` | `括号着色、缩进参考线和不可见字符显示。默认均为关闭，可用 :set bracketcolors 等命令开启。` |
 
 ## 撮影に使う見本の文書（`docs/store/samples/`）
 
