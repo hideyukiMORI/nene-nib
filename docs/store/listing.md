@@ -1,11 +1,11 @@
-# Microsoft Store の掲載文 — NeNe Nib 1.2.0
+# Microsoft Store の掲載文 — NeNe Nib 1.3.0
 
 > Issue #1582・施主決定 D88。Partner Center への入力は hide が行う。ここは入力する文面の正本である。
 > 欄の上限は [Microsoft の文書](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info)
 > （2026-11-13 に読んだ）と、NeNe Loupe の入力で分かったこと（Loupe の `docs/release/store-listing.md`）に合わせた。
 > 申請の手順と申告の答えは [submission.md](submission.md)、スクリーンショットは [screenshots.md](screenshots.md)。
 
-製品名 `NeNe Nib`・Store ID `9NCLGDTFQ529`・発行者の表示名 `Hideyuki Mori`・版 1.2.0（Store の版は `1.2.0.0`。1.0.0 は 2026-11-15 に初回の申請をして公開済み、1.1.0 は「更新」の申請（#1815）をして 2026-11-23 に公開済みで、1.2.0 は 2 回目の「更新」の申請・#2050。GitHub の ZIP も同じ素の版 `1.2.0`）。
+製品名 `NeNe Nib`・Store ID `9NCLGDTFQ529`・発行者の表示名 `Hideyuki Mori`・版 1.3.0（Store の版は `1.3.0.0`。1.0.0 は 2026-11-15 に初回の申請をして公開済み、1.1.0 は「更新」の申請（#1815）をして 2026-11-23 に、1.2.0 は 2 回目の「更新」の申請（#2050）をして 2026-11-27 に公開済みで、1.3.0 は 3 回目の「更新」の申請。GitHub の ZIP も同じ素の版 `1.3.0`）。
 掲載の言語は日本語・英語・中国語（簡体字）の 3 つ（D88）。
 
 ## 書き方の約束
@@ -24,6 +24,11 @@
   引数の情報・整形・名前の変更）、インデントガイド・キャレットの動き・打ったときの粒の 1 行を足した。製品の機能は 20 項目の
   ままで、欄 7（2 分割）と欄 19（言語サーバー）の文を直した。「新機能」は 1.2.0 の文に置き換えた（1.1.0 の文は git の履歴と
   `D:/NeNeNib/evidence/v1.1.0-release/store-listing/`）。クイックフィックス・不可視文字・括弧の色分けは次の版なので書かない。
+  1.3.0（#2117）では、説明の「そのほかの機能」の 4 行（Ctrl+P の出どころ・言語サーバー・既定オフの飾り・Vim の字下げ）を直し、
+  欄 19（言語サーバー）の末尾にクイックフィックスを足した。製品の機能は 20 項目のまま。不可視文字と括弧の色分けは既定オフの飾りなので、
+  1.2.0 のインデントガイドと同じく製品の機能の欄には足さない。「新機能」は 1.3.0 の文に置き換えた（1.2.0 の文は git の履歴と
+  `D:/NeNeNib/evidence/v1.2.0-release/store-listing/`）。フォルダのブックマークの行は #2109（R1・#2102）が main に入った後に貼る。
+  速さの文と脚注 [^speed] は 1.3.0 でも変えない（照合は脚注の末尾・#2117）。
   速さの文と脚注 [^speed] は 1.1.0 のままで、1.2.0 でも変えない（設計席の決め 2026-11-25: まとめ枝 52 の速さのゲートは起動 42.025 ms・単打 0.582 ms・16 MiB を開く 52.375 ms で、1.1.0 のまとめ枝の値（起動 45〜46 ms）より大きくない・公開の記録 `release-1.2.0-2026-11-25.md`）。
 - F1「Windows の右クリックに登録する」は掲載文に書かない。Store 版（MSIX）ではエクスプローラーに出ないことを 1.0.0 で
   実機で確かめ（submission.md の「packaged の実機の確かめ」）、1.1.0 から Store 版の F1 の一覧に出さない（#1809）。
@@ -37,6 +42,9 @@
   1.2.0 で足した文（言語サーバーの参照・記号・引数の情報・整形・名前の変更と言語ごとのサーバー・補完の一覧の確定・
   2 分割の大きさ・インデントガイド・キャレットの動きと粒・設定の選ぶ欄の一覧）は、申請する 1.2.0 の exe で動くことを
   施主の試用（`D:/NeNeNib/evidence/v1.2.0-release/hide-checklist.md`）で確かめてから貼る。
+  1.3.0 で足した文（クイックフィックス・不可視文字・括弧の色分け・Vim の字下げの幅・字の大きさと字体のプレビュー・マークの一覧・
+  フォルダのブックマーク・範囲だけの Ex の行）は、申請する 1.3.0 の exe で動くことを施主の試用
+  （`D:/NeNeNib/evidence/v1.3.0-release/hide-checklist.md`）で確かめてから貼る。
 - 「通常」の言い方は施主決定 D89（画面の名前は英語 `Basic`・中国語 `标准`）。中国語の文は画面と同じ `标准编辑` と書き、`普通` を使わない（Vim の「普通模式」と紛れる）。英語の説明の文は画面の名前を引かない所なので ordinary editing のまま。
 - 端末の表示からではなく、このファイルをエディタで開いてコピーする（端末からは折り返しの位置に改行が入る）。
 
@@ -44,7 +52,7 @@
 
 | 欄 | 上限 | この原稿 |
 | --- | --- | --- |
-| 説明 | 10,000 文字・必須・平文 | 各言語 10,000 文字未満。貼り付け用のファイルと道具の数えた値は、掲載文が main に入った後に設計席が道具で作る `D:/NeNeNib/evidence/v1.2.0-release/store-listing/counts.md`（1.1.0 の値は `v1.1.0-release/store-listing/counts.md`・#1815） |
+| 説明 | 10,000 文字・必須・平文 | 各言語 10,000 文字未満。貼り付け用のファイルと道具の数えた値は、掲載文が main に入った後に設計席が道具で作る `D:/NeNeNib/evidence/v1.3.0-release/store-listing/counts.md`（1.2.0 の値は `v1.2.0-release/store-listing/counts.md`、1.1.0 の値は `v1.1.0-release/store-listing/counts.md`・#1815） |
 | 短い説明 | 1,000 文字（表示は最初の 270 文字。270 未満を推奨） | 各言語 270 文字未満 |
 | 製品の機能 | 1 項目 200 文字・20 項目まで | 各言語 20 項目（1.1.0 で 6 項目足して上限に届いた・1.2.0 は数を変えず欄 7 と 19 の文を直した） |
 | 検索語 | 7 個・各 40 文字・全体で 21 単語（Loupe の入力画面の表示） | 各言語 7 個 |
@@ -86,7 +94,7 @@ Ctrl+Shift+F で、エクスプローラーの起点のフォルダ（無けれ�
 
 ■ そのほかの機能
 ・タイトルバーのタブ。次の起動で前回のタブが戻ります
-・Ctrl+P で、開いているタブ・ブックマーク・最近閉じたファイル・同じフォルダのファイルをまとめて探せます
+・Ctrl+P で、開いているタブ・ファイルとフォルダのブックマーク・最近閉じたファイル・同じフォルダのファイル・Vim のマークをまとめて探せます
 ・左側のファイルエクスプローラー（Ctrl+Shift+E）
 ・左右・上下の 2 分割。境界線をドラッグして大きさを変えられます
 ・125 種類の組み込みのテーマ。Windows のライト／ダークに従います
@@ -101,9 +109,9 @@ Ctrl+Shift+F で、エクスプローラーの起点のフォルダ（無けれ�
 ・補完（通常の操作は Ctrl+Space・Vim の INSERT は Ctrl-n）。開いている文書の語から候補を出します
 ・タブにマウスを載せると、そのファイルのフルパスを小さな札で表示
 ・Vim のイージーモーション: バックスラッシュを 2 回打ってから w・b・e・j・k・l や f・F・s と文字を打つと、見えている跳び先に小さな札が出て、札の文字を打つとそこへ跳びます
-・Vim の自動の字下げ（:set autoindent）
-・言語サーバーの診断・補完・情報の表示・定義へ移動・参照と記号の一覧・引数の情報・整形・名前の変更（既定はオフ。設定で選んだサーバーだけを起動します）
-・インデントガイド・キャレットの動き・打ったときの粒（どれも既定はオフ）
+・Vim の自動の字下げと字下げの幅（:set autoindent・shiftwidth・expandtab）
+・言語サーバーの診断・補完・情報の表示・定義へ移動・参照と記号の一覧・引数の情報・整形・名前の変更・クイックフィックス（既定はオフ。設定で選んだサーバーだけを起動します）
+・インデントガイド・不可視文字・括弧の色分け・キャレットの動き・打ったときの粒（どれも既定はオフ）
 
 ■ プライバシー
 アカウントは不要です。利用状況を送らず、アプリ自身はネットワークに接続しません。Markdown プレビューのリンクは、札で確かめた後に既定のブラウザかメールに渡すだけです。設定と履歴は端末の中に保存します。
@@ -137,7 +145,7 @@ Ctrl+Shift+F でフォルダの下のファイルを全文検索。選んだ候�
 本文の右クリックのメニュー（切り取り・コピー・貼り付けなど）。Vim のモードでも使える
 Vim のイージーモーション。見えている跳び先に小さな札を出して、札の文字で跳ぶ
 設定（Ctrl+,）。切り替えはその場で本文に効き、閉じると保存
-補完（Ctrl+Space・Vim の INSERT の Ctrl-n）と、言語サーバーの定義へ移動・参照・整形・名前の変更
+補完（Ctrl+Space・Vim の INSERT の Ctrl-n）と、言語サーバーの定義へ移動・参照・整形・名前の変更・クイックフィックス
 Markdown の表・alert・囲みのコードの色。リンクは宛先を札で確かめてから開く
 ```
 
@@ -155,18 +163,18 @@ Markdown
 
 ### このバージョンの新機能
 
-1.0.0 の初回の申請では空欄にした。1.2.0 の文（1,500 文字以内）:
+1.0.0 の初回の申請では空欄にした。1.3.0 の文（1,500 文字以内）:
 
 ```text
-・言語サーバー（既定はオフ）: 言語ごとにサーバーが動き、タブを切り替えても止まりません。C と C++ のように同じサーバーで動く言語は 1 本を共有します。設定の「言語サーバー」の節に PC で見つかったサーバーが並び、「使う」で設定に書きます。
-・言語サーバーの新しい操作: 診断の間を F8 / Shift+F8 で移動、参照の一覧（Shift+F12・Vim の grr）、記号の一覧（Vim の gO）、挿入中の引数の情報、文書と選択範囲の整形、名前の変更（F2・Vim の grn）。参照と記号は Ctrl+P の一覧に出て、選ぶとそこへ跳びます。
-・補完の一覧: 打った文字で開いた一覧は、クリックか Tab で確定し、Enter は ↑↓ で選んだときだけ確定します。Vim の INSERT でも . などを打つと一覧が開き、↑↓ で候補を選べます。
-・2 分割: 境界線のドラッグ・Vim の Ctrl-w > < + - ・F1 の操作で、枠の幅と高さを変えられます。
-・インデントガイド（既定はオフ）: 字下げの段ごとに縦の線を引きます。虹の色か 1 色を選べ、キャレットのいる段を強めます。
-・キャレットの動きと打ったときの粒（どちらも既定はオフ）: キャレットが尾を引いて移り、打った所から小さな粒が散ります。
-・設定: 配色などの選ぶ欄を一覧から選べるようにしました（クリック・Enter・Alt+↓）。焦点のある行が、どのテーマでも枠で分かります。
-・言語の名前: Java・Kotlin・Ruby・Swift など 16 言語を見分けます（構文の色はまだ付きません）。
-・直し: 文字の大きさを 0.5 pt ずつ変えるようにしました。日本語の画面の言葉を分かりやすくしました。診断の文が出ている間も、モードの表示が見えるようにしました。
+・クイックフィックス（言語サーバーが要ります）: Ctrl+.（Vim の gra）で、キャレットの所の直し方とリファクタリングを言語サーバーに聞き、Ctrl+P の一覧から選んで当てます。
+・不可視文字（既定はオフ）: :set list で、改行・Tab・全角空白・行末の空白を印で見せます。種類ごとに切り替えられます。
+・括弧の色分け（既定はオフ）: :set bracketcolors で、( ) [ ] { } を深さごとに虹の色で塗ります。文字列とコメントの中は数えません。
+・Vim の字下げの幅: :set sw=4 et のように shiftwidth・expandtab・shiftround を変えると、> < と自動の字下げがその幅で字下げします。
+・字の大きさと字体のプレビュー: Ctrl+P で set fontsize= や set guifont= の候補を動かすと、決める前に本文で見せます。Esc で戻ります。
+・マークの一覧: Vim のマークを Ctrl+P の ' と :marks で一覧にし、プレビューを見ながら跳べます。:delmarks も使えます。
+・フォルダのブックマーク: 今のフォルダをブックマークし、Ctrl+P の * から選んでフォルダを切り替えます。
+・Vim の :+2 や :1,3 のような番地だけの行で、その行へ動くようにしました。
+・直し: 言語サーバーの古い答えを当てないようにしました。日本語の画面で「鍵」を「キー」にしました。
 ```
 
 ---
@@ -204,7 +212,7 @@ Press Ctrl+Shift+F to search the files under the explorer's root folder, or unde
 
 Also included
 • Tabs in the title bar, restored the next time you start
-• Ctrl+P finds open tabs, bookmarks, recently closed files and files in the current folder in one list
+• Ctrl+P finds open tabs, file and folder bookmarks, recently closed files, files in the same folder and Vim marks in one list
 • A file explorer on the left (Ctrl+Shift+E)
 • Two split panes, side by side or one above the other; drag the border to resize them
 • 125 built-in themes that follow the Windows light or dark setting
@@ -219,9 +227,9 @@ Also included
 • Completion (Ctrl+Space in ordinary editing, Ctrl-n in Vim INSERT) from the words of the open documents
 • Rest the pointer on a tab to see the file's full path in a small tip
 • Vim easymotion: type backslash twice and then w, b, e, j, k or l, or f, F or s and a character, and every visible target gets a small label; type the label to jump there
-• Vim autoindent (:set autoindent)
-• Language-server diagnostics, completion, information, go-to-definition, references, symbols, parameter info, formatting and rename (off by default; starts only the servers you choose in the settings)
-• Indent guides, caret motion and typing sparks (all off by default)
+• Vim autoindent and indent width (:set autoindent, shiftwidth, expandtab)
+• Language-server diagnostics, completion, information, go-to-definition, references, symbols, parameter info, formatting, rename and quick fixes (off by default; starts only the servers you choose in the settings)
+• Indent guides, invisible characters, bracket colors, caret motion and typing sparks (all off by default)
 
 Privacy
 No account is needed. The app sends no usage data and makes no network connections of its own. A link in the Markdown preview is only handed to the default browser or mail app after you confirm it in a small card. Settings and history stay on your device.
@@ -255,7 +263,7 @@ Project-wide search with Ctrl+Shift+F, and a preview pane for the chosen entry
 A right-click menu in the text (cut, copy, paste and more), also in Vim editing
 Vim easymotion: small labels on the visible targets, type one to jump there
 A settings drawer (Ctrl+,): changes apply at once and are saved on closing
-Completion (Ctrl+Space, Vim INSERT Ctrl-n), and language-server go-to-definition, references, formatting and rename
+Completion (Ctrl+Space, Vim INSERT Ctrl-n), and language-server go-to-definition, references, formatting, rename and quick fixes
 Markdown tables, alerts and colored code blocks; a link shows its real destination before it opens
 ```
 
@@ -273,18 +281,18 @@ Markdown preview
 
 ### What's new in this version
 
-Left blank for the first submission (1.0.0, Microsoft's guidance). The text for 1.2.0 (up to 1,500 characters):
+Left blank for the first submission (1.0.0, Microsoft's guidance). The text for 1.3.0 (up to 1,500 characters):
 
 ```text
-• Language servers (off by default): one server per language, kept running across tab switches; C and C++ share one. Settings lists the servers found on the PC; Use writes the command line.
-• New language server operations: F8 / Shift+F8 between diagnostics, references (Shift+F12, Vim grr), document symbols (Vim gO), parameter info while typing, format document or selection, rename (F2, Vim grn). References and symbols open in the Ctrl+P list; choose one to jump.
-• Completion: in a list opened by typing, click or Tab accepts; Enter accepts only a row chosen with the arrows. Typing . and the like also opens it in Vim INSERT, where the arrows now choose a row.
-• Split panes: drag the border, use Vim Ctrl-w > < + - or the F1 operations to resize.
-• Indent guides (off by default): a line per indent level, rainbow or one color, with the caret's level highlighted.
-• Caret motion and typing sparks (both off by default).
-• Settings: choose values such as the color scheme from a list (click, Enter, Alt+Down); the focused row is outlined in every theme.
-• 16 more languages recognized, such as Java, Kotlin, Ruby and Swift (no syntax colors yet).
-• Fixes: font size steps of 0.5 pt; clearer Japanese UI wording; the mode label stays visible while a diagnostic is shown.
+• Quick fixes (needs a language server): Ctrl+. (Vim gra) asks the server for fixes and refactorings at the caret; choose one from the Ctrl+P list to apply it.
+• Invisible characters (off by default): :set list marks line breaks, Tabs, ideographic spaces and trailing spaces; each kind can be switched.
+• Bracket colors (off by default): :set bracketcolors colors ( ) [ ] { } by depth; brackets in strings and comments are not counted.
+• Vim indent width: :set sw=4 et and the like (shiftwidth, expandtab, shiftround) set the indent made by > < and autoindent.
+• Font preview: moving over set fontsize= or set guifont= candidates in Ctrl+P shows the text before you choose; Esc goes back.
+• Marks list: Vim marks in Ctrl+P (') and :marks, with a preview; :delmarks too.
+• Folder bookmarks: bookmark the current folder and switch to it from * in Ctrl+P.
+• Vim address-only lines such as :+2 or :1,3 now move to that line.
+• Fixes: old language server answers are no longer applied; Japanese UI wording.
 ```
 
 ---
@@ -325,7 +333,7 @@ Markdown 预览
 
 其他功能
 • 标题栏中的标签页，下次启动时自动恢复
-• 按 Ctrl+P 在一个列表中查找打开的标签页、书签、最近关闭的文件和当前文件夹中的文件
+• 用 Ctrl+P 可同时查找打开的标签页、文件和文件夹书签、最近关闭的文件、同一文件夹中的文件和 Vim 的标记
 • 左侧的文件资源管理器（Ctrl+Shift+E）
 • 左右或上下两个分割窗格，拖动分隔线即可调整大小
 • 125 种内置主题，跟随 Windows 的浅色或深色设置
@@ -340,9 +348,9 @@ Markdown 预览
 • 补全（标准编辑中按 Ctrl+Space，Vim 的 INSERT 中按 Ctrl-n），从打开的文档的单词中显示候选
 • 鼠标停在标签页上时，以小提示显示文件的完整路径
 • Vim 的 easymotion：连按两次反斜杠后输入 w、b、e、j、k、l，或输入 f、F、s 加一个字符，可见的跳转目标上会出现小标签，输入标签即可跳到该处
-• Vim 的自动缩进（:set autoindent）
-• 语言服务器的诊断、补全、信息显示、转到定义、引用和符号列表、参数信息、格式化和重命名（默认关闭，只启动您在设置中选择的服务器）
-• 缩进参考线、光标动画和输入火花（默认均关闭）
+• Vim 的自动缩进和缩进宽度（:set autoindent、shiftwidth、expandtab）
+• 语言服务器的诊断、补全、信息显示、转到定义、引用和符号列表、参数信息、格式化、重命名和快速修复（默认关闭，只启动您在设置中选择的服务器）
+• 缩进参考线、不可见字符、括号着色、光标动画和输入火花（默认均关闭）
 
 隐私
 无需账号。不发送使用情况数据，应用本身不连接网络。Markdown 预览中的链接，只在您于小卡片中确认后交给默认的浏览器或邮件应用。设置和历史记录保存在您的设备上。
@@ -376,7 +384,7 @@ Markdown 预览（旁边的窗格或全屏），支持本地图片和可点击�
 正文的右键菜单（剪切、复制、粘贴等），Vim 编辑中也可使用
 Vim 的 easymotion：在可见的跳转目标上显示小标签，输入标签即可跳转
 设置面板（Ctrl+,），切换立即生效，关闭时保存
-补全（Ctrl+Space、Vim 的 INSERT 中的 Ctrl-n），以及语言服务器的转到定义、引用、格式化和重命名
+补全（Ctrl+Space、Vim 的 INSERT 中的 Ctrl-n），以及语言服务器的转到定义、引用、格式化、重命名和快速修复
 Markdown 的表格、alert 和代码块着色；链接先在小卡片中确认目标再打开
 ```
 
@@ -394,18 +402,18 @@ Markdown 预览
 
 ### 此版本中的新增功能
 
-首次提交（1.0.0）时留空（Microsoft 的说明）。1.2.0 的文字（1,500 字以内）：
+首次提交（1.0.0）时留空（Microsoft 的说明）。1.3.0 的文字（1,500 字以内）：
 
 ```text
-• 语言服务器（默认关闭）：每种语言各有自己的服务器，切换标签页时不会停止。C 和 C++ 等由同一服务器处理的语言共用一个。设置面板的「语言服务器」部分会列出在电脑上找到的服务器，按「使用」即可写入设置。
-• 语言服务器的新操作：用 F8 / Shift+F8 在诊断之间移动、引用列表（Shift+F12，Vim 中为 grr）、符号列表（Vim 中为 gO）、插入时显示参数信息、格式化文档和选定内容、重命名（F2，Vim 中为 grn）。引用和符号显示在 Ctrl+P 的列表中，选择即可跳转。
-• 补全列表：输入字符时自动打开的列表，可点击或按 Tab 确定；Enter 仅在用 ↑↓ 选择后才确定。在 Vim 的 INSERT 中输入 . 等字符也会打开列表，并可用 ↑↓ 选择候选。
-• 分割窗格：拖动分隔线、使用 Vim 的 Ctrl-w > < + - 或 F1 列表中的操作，可调整窗格的宽度和高度。
-• 缩进参考线（默认关闭）：为每一级缩进绘制竖线。可选彩虹色或单色，并突出显示光标所在的级别。
-• 光标动画和输入火花（默认均关闭）：光标移动时带有拖尾，输入处会散出小火花。
-• 设置：配色等选项现在可从列表中选择（点击、Enter、Alt+↓）。在任何主题中，焦点所在的行都会显示边框。
-• 新识别 Java、Kotlin、Ruby、Swift 等 16 种语言（尚无语法高亮）。
-• 修复：字号按 0.5 pt 调整；显示诊断信息时仍显示模式标记。
+• 快速修复（需要语言服务器）：按 Ctrl+.（Vim 中为 gra）向语言服务器请求光标处的修复和重构，从 Ctrl+P 列表中选择即可应用。
+• 不可见字符（默认关闭）：用 :set list 以标记显示换行、Tab、全角空格和行尾空格，可按种类切换。
+• 括号着色（默认关闭）：用 :set bracketcolors 按深度为 ( ) [ ] { } 着色，字符串和注释中的括号不计入。
+• Vim 的缩进宽度：用 :set sw=4 et 等更改 shiftwidth、expandtab、shiftround 后，> < 和自动缩进按该宽度缩进。
+• 字号和字体预览：在 Ctrl+P 中移动 set fontsize= 或 set guifont= 的候选项时，会在确定前显示正文，按 Esc 恢复。
+• 标记列表：在 Ctrl+P 的 ' 和 :marks 中列出 Vim 的标记，可边预览边跳转。也可使用 :delmarks。
+• 文件夹书签：为当前文件夹添加书签，并从 Ctrl+P 的 * 中选择以切换文件夹。
+• Vim 中 :+2、:1,3 这样只有地址的行现在会移到该行。
+• 修复：不再应用语言服务器的旧答复；改进日语界面的用词。
 ```
 
 ---
@@ -427,4 +435,4 @@ Markdown 预览
     （`startup-first-frame` 41.886 ms・`key-to-frame-single` 0.641 ms・`open-large-file-16mib` 49.789 ms）。
     測った機械は施主の PC（Intel Core i9-10850K・NVIDIA GeForce RTX 3090・表示の倍率 125%）、
     Release の exe（main `b3e6f01`）、道具は `eng/measure-speed.py`。速さのゲートはこの値を基準に退行を落とす（QLT-014）。
-    ほかの機械では違う値になる。申請する版の exe で値が大きく変わったら、この文を測り直した値に直す（1.1.0 のまとめ枝のゲートは、44 の起動と 16 MiB を開くの 2 本が上限を越えて同じ時間帯の main との A/B で機械の状態と示したほかは 8 本とも 0 regression・46 は起動 44.991 ms・16 MiB を開く 51.071 ms・47 は起動 45.726 ms・16 MiB を開く 52.242 ms・公開の記録 `release-1.1.0-2026-11-17.md`）。
+    ほかの機械では違う値になる。1.3.0 の照合（#2117・2026-12-02）: 有効なゲートの値は起動 41.9〜44.6 ms・単打 0.63 ms・palette-5000 1.12 ms・16 MiB を開く 48〜52 ms で、文の「約 40 ms」「1 ms 未満」「約 50 ms」と食い違わない（目標の起動 50 ms・単打 1 ms・16 MiB を開く 60 ms の内）。任意のベンチ（`list-single-key` `bracketcolors-single-key`）の値は掲載に使わない。申請する版の exe で値が大きく変わったら、この文を測り直した値に直す（1.1.0 のまとめ枝のゲートは、44 の起動と 16 MiB を開くの 2 本が上限を越えて同じ時間帯の main との A/B で機械の状態と示したほかは 8 本とも 0 regression・46 は起動 44.991 ms・16 MiB を開く 51.071 ms・47 は起動 45.726 ms・16 MiB を開く 52.242 ms・公開の記録 `release-1.1.0-2026-11-17.md`）。

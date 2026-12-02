@@ -429,6 +429,10 @@ records in `docs/quality/`.
   has unsaved changes, the whole rename is refused (save it and try again). If a file that was open
   in a tab is closed, reopened or saved under another name while the answer is on its way, an answer that
   reaches that file is refused as out of date (ask again).
+  *New in 1.3.0*: quick fixes. Ctrl+. or the F1 operation "Quick fix" (Vim NORMAL `gra`; not in VISUAL) asks the server for the
+  code actions (fixes and refactorings) at the caret or the selection and lists their titles in Ctrl+P; choosing one applies its edit
+  the same checked, tab-by-tab way as rename, and an answer that no longer matches the text is not applied
+  ([ADR 0194](docs/adr/0194-language-server-rename-and-code-actions-apply-workspace-edits-tab-by-tab.md)).
   In Vim INSERT mode, typing a trigger character also opens the completion list (decision D109). *New in 1.2.0*: while that
   list is open in Vim INSERT mode, ↑ ↓ PageUp PageDown choose a row instead of moving the caret (decision D111). In a list
   opened by a trigger character (ordinary and Vim modes), clicking a row accepts it, Tab accepts the chosen row
