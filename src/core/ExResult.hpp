@@ -25,6 +25,7 @@
 #include "ExWindowCommand.hpp"
 #include "ExWindowState.hpp"
 #include "FontFamilies.hpp"
+#include "FontValueCandidates.hpp"
 #include "PaneSizing.hpp"
 #include "ThemeCatalog.hpp"
 #include "VimSearchHighlight.hpp"
@@ -37,9 +38,6 @@
 
 namespace nenenib::core
 {
-// 字体を変える Ex の命令の頭。補完・候補・字体の一覧を読む時機はこの 1
-// つの文字列から決める（#597）。
-inline constexpr std::string_view guifont_command = "set guifont=";
 
 // Ex の 1 命令の答え（ADR 0022）。settings は保存する設定、highlight は検索の当たりの強調、
 // incsearch は入力中の当たりの preview の有無（ADR 0041 の決定 6）、tab はタブの命令（ADR 0057 の
@@ -123,8 +121,9 @@ evaluate_ex(std::string_view text, const EditorSettings &settings, Appearance sy
 evaluate_ex(std::string_view text, const EditorSettings &settings, const ExWindowState &window,
             const ThemeCatalog &themes = ThemeCatalog::builtins());
 // prefix が `set guifont=` で始まるときだけ、fonts の名前を `set guifont=<名前>`
-// の候補として後ろに足す （施主決定 D58）。`set filetype=` `set ft=` で始まるときは言語の名前を
-// 同じ形で足す（ADR 0154 の決定 4）。
+// の候補として後ろに足す （施主決定 D58）。`set fontsize=` で始まるときは段の格子（8〜40 の
+// 0.5 pt 刻み・D121）を `set fontsize=<値>` の形で足す（ADR 0150 の 2026-12-01 の追補）。`set
+// filetype=` `set ft=` で始まるときは言語の名前を 同じ形で足す（ADR 0154 の決定 4）。
 [[nodiscard]] std::vector<std::string>
 command_completions(std::string_view prefix, const ThemeCatalog &themes = ThemeCatalog::builtins(),
                     const FontFamilies &fonts = FontFamilies::none());

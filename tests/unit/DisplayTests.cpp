@@ -452,7 +452,7 @@ void verify_grid_resolution()
                                                             std::size_t{0}})
                            .with_display(DisplayForm::grid);
     ScriptedTextLayouts layouts;
-    app::VisualTextView view(state, layouts, grid_geometry);
+    app::VisualTextView view(state, layouts, grid_geometry, std::nullopt);
     const auto index = core::VirtualColumnIndex::for_grid(text, grid_columns);
     expect(rows_match(view, index, text), "grid rows equal grid_rows of the line's cells");
     expect(locations_match(view, index, text),
@@ -465,11 +465,11 @@ void verify_grid_resolution()
             .with_opened(buffer_of(body),
                          app::Document{std::nullopt, core::TextEncoding::utf8, std::size_t{0}})
             .with_display(DisplayForm::grid);
-    app::VisualTextView borrowed(unheld, layouts, grid_geometry);
+    app::VisualTextView borrowed(unheld, layouts, grid_geometry, std::nullopt);
     expect(!borrowed.rows(core::LineNumber{1}).has_value(),
            "the grid view never builds an index for a text that holds none");
     const auto shown_as_text = state.with_display(DisplayForm::text);
-    app::VisualTextView text_view(shown_as_text, layouts, grid_geometry);
+    app::VisualTextView text_view(shown_as_text, layouts, grid_geometry, std::nullopt);
     static_cast<void>(text_view.rows(core::LineNumber{1}));
     expect(layouts.requests() == 1 && layouts.cells() == 2,
            "the text display keeps using the layout and never reads the cell");

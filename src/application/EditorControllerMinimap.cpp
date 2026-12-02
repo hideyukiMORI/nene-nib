@@ -95,7 +95,7 @@ void EditorController::add_minimap(EditorFrame &result)
                                state_.syntax_enabled() && core::has_lexer(language)};
     const std::size_t rows =
         core::minimap_layout(core::LayoutRect{0, 0, window_width_, window_height_},
-                             view_geometry_.dpi, state_.settings().font_size, true)
+                             view_geometry_.dpi, font_size(), true)
             .rows;
     const std::size_t total = text.line_count();
     const std::size_t visible = visible_line_count(result, state_.scroll().visible_lines);
@@ -156,7 +156,7 @@ void EditorController::accept(const PointMinimap &intent)
     }
     const std::size_t rows =
         core::minimap_layout(core::LayoutRect{0, 0, window_width_, window_height_},
-                             view_geometry_.dpi, state_.settings().font_size, true)
+                             view_geometry_.dpi, font_size(), true)
             .rows;
     const std::size_t total = state_.text().line_count();
     const auto first = core::minimap_pointed_first(intent.row, minimap_grab_visible_, total, rows);

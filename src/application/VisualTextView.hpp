@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EditorSettings.hpp"
 #include "EditorState.hpp"
 #include "GridCells.hpp"
 #include "GridPoint.hpp"
@@ -40,8 +41,11 @@ namespace nenenib::application
 class VisualTextView final
 {
   public:
+    // previewed は焦点の候補が見せる設定（ADR 0150 の 2026-12-01 の追補の決定 2）。値があれば
+    // 文字組みの問いはその字の大きさと字体で組み、無ければ保存した設定で組む。
     VisualTextView(const EditorState &state, TextLayoutPort &layouts,
-                   core::TextViewGeometry geometry);
+                   core::TextViewGeometry geometry,
+                   const std::optional<core::EditorSettings> &previewed);
     // 見えている 1 行の表示値（変換中の文字列はキャレットの行に差し込む）。巨大な行の錨は
     // キャレットがその行にあればキャレット、無ければ横の送りから見積もった位置（決定 3）。
     // 呼び手が選択と当たりを書き足す写し。保持を通さずに作る（巨大な行を複製しない）。
@@ -177,6 +181,9 @@ class VisualTextView final
     const EditorState &state_;
     TextLayoutPort &layouts_;
     core::TextViewGeometry geometry_;
+    // 文字組みの問いに渡す設定（見せている設定があればその借り・無ければ保存した設定）。写さない
+    // （R19 の R2）。
+    const core::EditorSettings &layout_settings_;
     core::TextPosition caret_;
     // キャレットの行の窓の始まりの仮想桁（キャレットが巨大な行に無ければ 0）と見積もりの字幅。
     std::size_t origin_ = 0;

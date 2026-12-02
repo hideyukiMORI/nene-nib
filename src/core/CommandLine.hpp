@@ -4,6 +4,7 @@
 #include "DisplayLanguage.hpp"
 #include "ExFailure.hpp"
 #include "FontFamilies.hpp"
+#include "FontSize.hpp"
 #include "HistoryWalk.hpp"
 #include "InputHistory.hpp"
 #include "InputText.hpp"
@@ -29,6 +30,10 @@ class CommandLine final
     const FontFamilies &fonts() const && = delete;
     // 同じ入力・キャレット・補完の位置で、字体の一覧だけを入れた行（#597・D58）。
     [[nodiscard]] CommandLine with_fonts(FontFamilies fonts) const;
+    // 今の字の大きさ。`set fontsize=` の最初の Tab が今の値を入れ、次の Tab から段を巡回する
+    // （Vim の数の option の `=<Tab>` と同じ・ADR 0150 の 2026-12-01 の追補の決定 4）。編集の直前に
+    // controller が置く。
+    [[nodiscard]] CommandLine with_font_size(FontSize size) const;
     // 同じ入力で、候補の説明と操作の一覧の文の言語だけを替えた行（ADR 0123 の追補 2026-11-13）。
     // 既定は日本語。
     [[nodiscard]] CommandLine with_language(DisplayLanguage language) const;
@@ -65,6 +70,9 @@ class CommandLine final
     [[nodiscard]] CommandLine completed(CommandEdit direction) const;
     [[nodiscard]] CommandLine cycled(const std::vector<std::string> &candidates,
                                      CommandEdit direction) const;
+    // `set fontsize=` の最初の Tab（今の値を見せ、巡回の位置を今の値の段か、その下の段に置く）。
+    [[nodiscard]] CommandLine current_font_size(const std::vector<std::string> &candidates,
+                                                FontSize size) const;
 
     [[nodiscard]] InputText input() const;
 
@@ -82,5 +90,6 @@ class CommandLine final
     ThemeCatalog themes_;
     FontFamilies fonts_;
     DisplayLanguage language_;
+    std::optional<FontSize> font_size_;
 };
 } // namespace nenenib::core

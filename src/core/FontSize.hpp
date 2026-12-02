@@ -7,6 +7,7 @@
 #include <expected>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -33,6 +34,9 @@ class FontSize final
 // 字の大きさの 10 進（小数 1 桁まで・FontSize::parse が読める形）。`:set fontsize?` と設定の面の
 // 値の行が共用する 1 本。core は libm を呼ばないので 0.1 pt の整数で丸める。
 [[nodiscard]] std::string font_size_text(FontSize size);
+// 段の格子（0.5 pt 刻み・下限 8 から上限 40 まで・D121）を小さい順に。`set fontsize=` の候補
+// （ADR 0150 の 2026-12-01 の追補の決定 4）が読む。段の数え方は adjusted_font_size と同じ 1 本。
+[[nodiscard]] std::vector<FontSize> font_size_steps();
 [[nodiscard]] float font_size_dips(FontSize size) noexcept;
 [[nodiscard]] float font_size_ratio(FontSize size) noexcept;
 } // namespace nenenib::core
