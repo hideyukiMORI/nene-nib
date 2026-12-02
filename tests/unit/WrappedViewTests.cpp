@@ -25,6 +25,7 @@
 #include "VisualTextView.hpp"
 
 #include <limits>
+#include <optional>
 #include <string>
 
 namespace nenenib::tests
@@ -277,7 +278,7 @@ void verify_line_view_made_once()
             .with_edit(buffer_of("abcdefghij\nkl\tmnop\n"), Selection{Offset{0}, Offset{0}},
                        EditHistory::empty(), Document{std::nullopt, TextEncoding::utf8, 0});
     ScriptedTextLayouts layouts;
-    VisualTextView view{state, layouts, TextViewGeometry{40, 20, 96}};
+    VisualTextView view{state, layouts, TextViewGeometry{40, 20, 96}, std::nullopt};
     bool counted = true;
     for (int repeat = 0; repeat < 8; ++repeat)
     {
@@ -314,7 +315,7 @@ void verify_unwrapped_rows_skip_layout()
 {
     ScriptedTextLayouts layouts;
     const auto state = unwrapped_state(false);
-    VisualTextView view{state, layouts, TextViewGeometry{40, 20, 96}};
+    VisualTextView view{state, layouts, TextViewGeometry{40, 20, 96}, std::nullopt};
     const auto plain = view.rows(LineNumber{1});
     const auto caret_line = view.rows(LineNumber{4});
     expect(plain.has_value() && plain.value() == 1 && caret_line.has_value() &&
@@ -328,7 +329,7 @@ void verify_unwrapped_rows_skip_layout()
            "#1899 an unwrapped line with a paragraph separator still asks the text layout");
     ScriptedTextLayouts composed;
     const auto composing = unwrapped_state(true);
-    VisualTextView composing_view{composing, composed, TextViewGeometry{40, 20, 96}};
+    VisualTextView composing_view{composing, composed, TextViewGeometry{40, 20, 96}, std::nullopt};
     static_cast<void>(composing_view.rows(LineNumber{1}));
     static_cast<void>(composing_view.rows(LineNumber{4}));
     expect(composed.requests() == 1,
@@ -339,7 +340,7 @@ void verify_unwrapped_rows_skip_layout()
 // 文字組みが位置の問いに隣の段を答えても、隣の段を番号で引き直して含む段を返す。
 [[nodiscard]] bool rows_hold_positions(const EditorState &state, ScriptedTextLayouts &layouts)
 {
-    VisualTextView view{state, layouts, TextViewGeometry{100, 20, 96}};
+    VisualTextView view{state, layouts, TextViewGeometry{100, 20, 96}, std::nullopt};
     bool held = true;
     for (std::size_t at = 0; at <= 25; ++at)
     {

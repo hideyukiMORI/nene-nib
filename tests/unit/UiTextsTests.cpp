@@ -85,8 +85,8 @@ void verify_columns()
         }
     }
     expect(
-        core::ui_message_count == 461,
-        "the table has 461 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+        core::ui_message_count == 478,
+        "the table has 478 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
         "project search mark 1 of #1003, the project search face 8 of #1763, the "
         "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
         "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -103,8 +103,9 @@ void verify_columns()
         "the references subject of #1958, the signature operation 2 and notices 2 of "
         "#1959, the typing sparks rows 2 of #1979, the indent guide rows and values 14 of #1975, "
         "the pane resize rows 6 of #1972, the formatting operations 4 and notices 6 of "
-        "#1993, the rename operation 2, prompt 1 and notices 17 of #2004, the quick fix op 2, "
-        "the mark 1 and notices 5 of #2005 and the marks list mark 1 and notice 1 of #1932)");
+        "#1993, rename op 2, prompt 1 and notices 17 of #2004, quick fix op 2, mark 1 and "
+        "notices 5 of #2005, invisible rows 15 of #1977, bracket colors rows 2 of #2093 and "
+        "the marks list mark 1 and notice 1 of #1932)");
     expect(placed == 58,
            "58 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

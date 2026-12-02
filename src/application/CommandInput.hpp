@@ -3,6 +3,7 @@
 #include "CommandLine.hpp"
 #include "CommandPalette.hpp"
 #include "FontFamilies.hpp"
+#include "FontSize.hpp"
 #include "InputHistory.hpp"
 #include "InputLinePrompt.hpp"
 #include "InputLineView.hpp"
@@ -28,7 +29,8 @@ using CommandInput = std::variant<core::CommandLine, core::CommandPalette, core:
 [[nodiscard]] core::InputLinePrompt input_line_prompt_of(const CommandInput &input);
 [[nodiscard]] std::expected<CommandInput, core::ExFailure>
 inserted_command(const CommandInput &input, std::string_view text);
-[[nodiscard]] CommandInput edited_command(const CommandInput &input, core::CommandEdit edit);
+[[nodiscard]] CommandInput edited_command(const CommandInput &input, core::CommandEdit edit,
+                                          core::FontSize font_size);
 // 入力があふれているか（上限 core::input_line_limit を超えた・差し込みを捨てた・#1568）。`:` の
 // 行・検索の行・面の入力のどれも同じ InputText の規則で、あふれた入力の確定は丸ごと断る。
 [[nodiscard]] bool overflows_command(const CommandInput &input);
@@ -48,6 +50,9 @@ inserted_command(const CommandInput &input, std::string_view text);
 // では巡回で選ばれている候補（入力欄の全文）。検索の行・巡回していない `:` の行・ファイルや
 // 操作の候補は無し。
 [[nodiscard]] std::optional<std::string> focused_command_of(const CommandInput &input);
+// 焦点が生成した字の値の候補か（面の印 `previews` の行・`:` の行の巡回の生成した値）。字の大きさと
+// 字体を見せるのはこのときだけ（ADR 0150 の 2026-12-01 の追補の決定 3）。
+[[nodiscard]] bool focused_font_candidate(const CommandInput &input);
 // 同じ入力に字体の一覧を入れた値（検索の行はそのまま）。
 [[nodiscard]] CommandInput with_font_families(const CommandInput &input,
                                               const core::FontFamilies &fonts);

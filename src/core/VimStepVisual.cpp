@@ -221,12 +221,11 @@ namespace
     case VimOperator::shift_left:
         // VISUAL の回数は字下げを動かす回数（Vim の op_shift の amount）。文書の上限を超えるなら
         // 作る前に断る（#1341）。
-        if (!range_shift_fits(view.text, range, ShiftBy{operation, count_of(state.count)},
-                              view.document_limit))
+        if (!range_shift_fits(view, range, ShiftBy{operation, count_of(state.count)}))
         {
             return failed(cancelled(state), VimRepeatFailure::too_large);
         }
-        return shifted(state, view.text, range, ShiftBy{operation, count_of(state.count)});
+        return shifted(state, view, range, ShiftBy{operation, count_of(state.count)});
     }
     std::unreachable();
 }

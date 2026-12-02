@@ -37,18 +37,23 @@ If you are not sure which to pick, try one of these eight.
 | Restore the default size | `Ctrl+0` | Returns to 13.5 pt. |
 | Change it in **Settings** | `←` or `→` on **Font Size** in the **Text** section of **Settings** | Changes the size in 0.5 pt steps. |
 | Set the size as a number | `:set fontsize=18` | Sets the text to 18 pt. |
+| Compare sizes as you choose | Press `Ctrl+P` and type `:set fontsize=` | Sizes from 8 to 40 pt are listed in 0.5 pt steps. As you move with `↑` / `↓`, the text temporarily takes that size. Press `Enter` to confirm or `Esc` to go back. |
 
 You can set the size between 8 and 40 pt. The size you set is saved.
 
+- On the `:` line in Vim mode, press `Tab` after `:set fontsize=` to insert the current size, then press `Tab` again to step through the sizes in 0.5 pt steps. While a size is selected, the text takes that size; press `Enter` to confirm.
+
 ## Change the font
 
-By default, the text font is Cascadia Code. To change it, type the font name and the size together.
+By default, the text font is Cascadia Code. To change it, type the font name. To change the size as well, add `:h` and the size after the name.
 
 | To do this | Do this | What happens |
 |---|---|---|
-| Change the font | `:set guifont=Consolas:h14` | Sets the text font to Consolas at 14 pt. |
+| Change the font | `:set guifont=Consolas` | Sets the text font to Consolas. The size stays as it is. |
+| Change the font and size | `:set guifont=Consolas:h14` | Sets the text font to Consolas at 14 pt. |
+| Compare fonts as you choose | Press `Ctrl+P` and type `:set guifont=` | Font names are listed. As you move with `↑` / `↓`, the text temporarily takes that font. Press `Enter` to confirm or `Esc` to go back. |
 
-- After `:h`, write the font size in pt. You cannot leave it out.
+- After `:h`, write the font size in pt. If you leave out `:h`, the size stays as it is (the name must be a font installed in Windows; other names are refused).
 - You can write a font name that contains spaces as it is.
 - **Font** in the **Text** section of **Settings** shows the name of the current font. You cannot change the font in **Settings**, so use `:set guifont=`.
 

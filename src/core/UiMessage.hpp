@@ -524,6 +524,26 @@ enum class UiMessage : std::uint16_t
     palette_empty_code_actions,
     // 前の直しの命令の答えを待つ間に選んだ項目を断る 1 行（#2022 のレビュー R1）。
     notice_code_action_waiting,
+    // 不可視文字の設定の行（ADR 0193 の決定 4・#1977）。全体のスイッチ・種類ごとの 4 つの行・2 つの
+    // 選択肢（出す / 出さない）・空白の 3 つの選択肢。
+    settings_list_name,
+    settings_list_description,
+    settings_list_eol_name,
+    settings_list_eol_description,
+    settings_list_tab_name,
+    settings_list_tab_description,
+    settings_list_wide_space_name,
+    settings_list_wide_space_description,
+    settings_list_space_name,
+    settings_list_space_description,
+    settings_list_mark_shown,
+    settings_list_mark_hidden,
+    settings_list_space_none,
+    settings_list_space_trail,
+    settings_list_space_all,
+    // 括弧の色分けの設定の行（ADR 0193 の決定 3・#2093）。
+    settings_bracket_colors_name,
+    settings_bracket_colors_description,
     // Vim のマークの一覧（#1932・ADR 0197 の決定 1・4）。Ctrl+P の一覧の記号 `'`
     // の名前と、一覧の上の Ctrl+D / Ctrl+Shift+D でマークを消した 1 行（{0} はマークの字）。
     palette_mark_marks,

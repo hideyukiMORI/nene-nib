@@ -7,6 +7,7 @@
 #include "DisplayLanguageNames.hpp"
 #include "EditorSettings.hpp"
 #include "ExResult.hpp"
+#include "FontValueCandidates.hpp"
 #include "KeyChord.hpp"
 #include "OperationBindings.hpp"
 #include "OperationDistribution.hpp"
@@ -77,8 +78,8 @@ namespace
     [[maybe_unused]] const auto &[settings, highlight, incsearch, message, tab, palette, document,
                                   display, window, resize, language, syntax, line, clipboard, root,
                                   lsp, map, format, preview, print, rechecks_window, substitute,
-                                  lines, global, display_language, wrapscan, stopped, delmarks] =
-        result;
+                                  lines, global, display_language, wrapscan, stopped, indent,
+                                  delmarks] = result;
     return !tab.has_value() && !palette.has_value() && !document.has_value() &&
            !window.has_value() && !resize.has_value() && !line.has_value() && !map.has_value() &&
            !preview.has_value() && !print.has_value() && !substitute.has_value() &&
@@ -111,15 +112,23 @@ namespace
 }
 
 // 打った値を先頭に、Ex の補完と同じ字体の候補を後ろに（D58）。字体の一覧が無ければ打った値だけ。
+// 字の大きさも同じ形で、後ろは段の格子（ADR 0150 の 2026-12-01 の追補の決定 4）。
 [[nodiscard]] std::vector<CommandChoice> font_choices(std::string_view query,
                                                       const CommandLine &input)
 {
     std::vector<CommandChoice> choices{choice_of(std::string(query))};
+    // 生成した字の値（FontValueCandidates）の行に見せる印を付ける。補完の列はその値を同じ順で
+    // 後ろに持つので、並べて照らす（ADR 0150 の 2026-12-01 の追補の決定 3）。
+    const auto generated = font_value_candidates(query, input.fonts());
+    std::size_t next = 0;
     for (auto &command : command_completions(query, input.catalog(), input.fonts()))
     {
+        const bool previews = next < generated.size() && command == generated.at(next);
+        next += previews ? 1 : 0;
         if (command != query)
         {
             choices.push_back(choice_of(std::move(command)));
+            choices.back().previews = previews;
         }
     }
     return choices;
@@ -410,11 +419,7 @@ std::vector<CommandChoice> palette_choices(const CommandLine &input)
         query.remove_prefix(1);
     }
     // 値を直接打った場合も候補の実行文字列になり、同じEx評価が妥当性を決める。
-    if (query.starts_with("set fontsize="))
-    {
-        return {choice_of(std::string(query))};
-    }
-    if (query.starts_with(guifont_command))
+    if (query.starts_with(fontsize_command) || query.starts_with(guifont_command))
     {
         return font_choices(query, input);
     }

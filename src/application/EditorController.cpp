@@ -15,14 +15,18 @@
 #include "ExResult.hpp"
 #include "FolderBatch.hpp"
 #include "FolderProgress.hpp"
+#include "FontValueCandidates.hpp"
 #include "GiantLine.hpp"
 #include "GridLineRows.hpp"
 #include "GridLineSource.hpp"
 #include "ImeStance.hpp"
 #include "IndentGuideLines.hpp"
 #include "InsertCompletion.hpp"
+#include "InvisibleLines.hpp"
+#include "Language.hpp"
 #include "LastResortPlan.hpp"
 #include "LineSpanEvaluation.hpp"
+#include "LineWalk.hpp"
 #include "MatchParen.hpp"
 #include "ModeLabel.hpp"
 #include "Offset.hpp"
@@ -631,6 +635,7 @@ EditorDelivery EditorController::apply(const EditorIntent &intent)
     ask_display();
     forget_closed_formatted_units();
     reconcile_language_server();
+    refresh_preview();
     auto delivered = timed(delivery());
     // 契約の破れは配達に 1 回だけ載せ、ここで消す（ADR 0133 の追補 2026-10-18）。次の apply の
     // 消去に頼らない。layout を作れない失敗は作り直しの apply で消えるまで frame に載る。
@@ -1102,15 +1107,22 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
     {
         lines.reserve(last - first + 1);
     }
-    // 字句器を持つ言語だけ、見えている最初の行の行頭の状態を覚えか遡りから求める（ADR 0156 の
-    // 決定 8・9・14）。持たない言語と `:syntax off` の文書（追補）は字句器も覚えも触らない。
-    const SyntaxStateCache key{source.tab, state.language(), core::LineNumber{first},
-                               core::LexState{}};
-    auto lex = first <= last && state.syntax_enabled()
-                   ? syntax_begin(state.text(), key, cache, lexed)
-                   : std::nullopt;
-    // text の表示の frame なので、構築は 1 升を port から読まない（格子でない）。
-    const VisualTextView visual(state, ports_.text_layouts, source.geometry);
+    // 見えている最初の行の行頭の字句の状態と括弧の深さ（ADR 0156 の決定 8・9・14・ADR 0193 の
+    // 決定 6・11）。
+    const core::Language language = walked_language(state);
+    auto walk =
+        first <= last
+            ? visible_walk_begin(
+                  state,
+                  SyntaxStateCache{source.tab, language, core::LineNumber{first}, core::LexState{}},
+                  cache, lexed)
+            : LineWalk{};
+    // text の表示の frame なので、構築は 1 升を port から読まない（格子でない）。見せている字の
+    // 大きさと字体は frame の 1 回だけ導いて、位置解決と行の数えの両方へ渡す（ADR 0150 の
+    // 2026-12-01 の追補の決定 2）。
+    const auto &previewed = previewed_settings();
+    const auto &settings = previewed.has_value() ? previewed.value() : state_.settings();
+    const VisualTextView visual(state, ports_.text_layouts, source.geometry, previewed);
     auto row = -static_cast<std::int64_t>(scroll.first_row);
     for (std::size_t number = first;
          number <= last && row < static_cast<std::int64_t>(scroll.visible_lines); ++number)
@@ -1118,9 +1130,9 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
         const core::LineNumber line{number};
         auto shown = line_view(source, visual.line(line),
                                block_row(source.block, line, source.range), caret);
-        lex = colored_line(key.language, lex, shown, lexed);
+        walk = walked_line(language, walk, shown, lexed);
         diagnosed_line(state, shown);
-        const auto count = screen_rows_of(shown, source.geometry);
+        const auto count = screen_rows_of(shown, source.geometry, settings);
         if (!count)
         {
             return std::unexpected(count.error());
@@ -1131,25 +1143,21 @@ EditorController::visible_lines(const PaneSource &source, std::optional<SyntaxSt
         lines.push_back(std::move(shown));
     }
     mark_indent_guides(state, scroll.visible_lines, lines);
+    mark_invisibles(state, lines);
     return lines;
 }
 
 // 巨大な行は折り返さないので 1 画面行（ADR 0139 の決定 2）。
 std::expected<std::size_t, TextLayoutFailure>
-EditorController::screen_rows_of(const LineView &shown,
-                                 const core::TextViewGeometry &geometry) const
+EditorController::screen_rows_of(const LineView &shown, const core::TextViewGeometry &geometry,
+                                 const core::EditorSettings &settings) const
 {
     if (geometry.width <= 0 || shown.window.active)
     {
         return 1;
     }
-    return ports_.text_layouts.rows(TextLayoutRequest{presented_text(shown),
-                                                      state_.settings(),
-                                                      geometry,
-                                                      core::DisplayForm::text,
-                                                      {},
-                                                      {},
-                                                      shown.number});
+    return ports_.text_layouts.rows(TextLayoutRequest{
+        presented_text(shown), settings, geometry, core::DisplayForm::text, {}, {}, shown.number});
 }
 
 GridLineMarks EditorController::grid_marks(const PaneSource &source, core::LineNumber line,
@@ -1204,7 +1212,7 @@ EditorController::grid_visible_rows(const PaneSource &source,
                                     std::vector<GridRowView> &grid, GridTally &tally) const
 {
     const EditorState &state = source.state;
-    const VisualTextView view(state, ports_.text_layouts, source.geometry);
+    const VisualTextView view(state, ports_.text_layouts, source.geometry, previewed_settings());
     auto cells = view.grid_cells();
     if (!cells)
     {
@@ -1276,27 +1284,73 @@ core::GuideContext EditorController::guide_context() const noexcept
 
 core::EditorSettings EditorController::shown_settings() const
 {
+    const auto &previewed = previewed_settings();
+    return previewed.has_value() ? previewed.value() : state_.settings();
+}
+
+const std::optional<core::EditorSettings> &EditorController::previewed_settings() const noexcept
+{
+    return previewed_;
+}
+
+// 覚えの鍵（焦点の候補の命令・焦点が生成した字の値の候補か・保存した設定）が同じなら何もしない
+// （R19 の R2・時計は読まない）。入力行が閉じていれば覚えを捨てるだけ。作り直すのはいちばん外の
+// 意図の出口と frame の入口だけで、入れ子の意図の出口では作り直さない（外の意図が借りている値を
+// 消さない）。意図の途中の位置解決は前の配達の字と行高の組で解く。
+void EditorController::refresh_preview()
+{
+    if (intent_depth_ > 1)
+    {
+        return;
+    }
     const auto &input = state_.command_input();
-    const auto focused =
+    auto focused =
         input.has_value() ? focused_command_of(input.value()) : std::optional<std::string>{};
     if (!focused.has_value())
     {
-        return state_.settings();
+        preview_focus_.reset();
+        preview_base_.reset();
+        previewed_.reset();
+        return;
     }
+    const bool font = input.has_value() && focused_font_candidate(input.value());
+    if (preview_focus_ == focused && preview_font_ == font && preview_base_.has_value() &&
+        core::same_settings(preview_base_.value(), state_.settings()))
+    {
+        return;
+    }
+    previewed_ = computed_preview(focused.value(), font);
+    preview_focus_ = std::move(focused);
+    preview_font_ = font;
+    preview_base_ = state_.settings();
+}
+
+// 字の大きさと字体を重ねるのは、焦点が生成した字の値の候補のときだけ（打った値の行・`:se`・`gfn`・
+// 引数を並べた形では重ねない・ADR 0150 の 2026-12-01 の追補の決定 3・R19-2 の N1）。命令の形は
+// 読まず、候補の出どころで決める。配色は今までどおり評価した値を重ねる（決定 4）。
+std::optional<core::EditorSettings> EditorController::computed_preview(const std::string &focused,
+                                                                       bool font) const
+{
     // 評価は Ex の行と同じ 1 本（窓の状態を渡す evaluated_ex・#1569 の L3）。
-    const auto evaluated = evaluated_ex(focused.value());
+    const auto evaluated = evaluated_ex(focused);
     if (!evaluated)
     {
-        return state_.settings();
+        return std::nullopt;
     }
     const auto &changed = evaluated.value().settings;
     if (!changed.has_value())
     {
-        return state_.settings();
+        return std::nullopt;
     }
-    // 最初の段は配色だけを重ねる（ADR 0150 の決定 4）。字体と字の大きさは保存した値のまま。
+    // 重ねるのは配色と字の大きさと字体の 3 欄（ADR 0150 の決定 4 と 2026-12-01 の追補の決定 1）。
+    // ほかの欄は保存した値のまま。
     auto shown = state_.settings();
     shown.theme = changed.value().theme;
+    if (font)
+    {
+        shown.font_size = changed.value().font_size;
+        shown.font_family = changed.value().font_family;
+    }
     return shown;
 }
 
