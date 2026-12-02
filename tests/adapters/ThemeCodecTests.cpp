@@ -420,6 +420,7 @@ void verify_catalog_restore(adapters::Win32FileAdapter &files, const core::Theme
     }
     remove_fixture("settings.v7");
     remove_fixture("settings.v7.lock");
+    remove_fixture("settings.v6.lock");
     remove_fixture("settings.v5.lock");
     remove_fixture("settings.v4.lock");
     remove_fixture("settings.v3.lock");
