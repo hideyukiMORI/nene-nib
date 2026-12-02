@@ -104,8 +104,7 @@ void verify_columns()
         "#1959, the typing sparks rows 2 of #1979, the indent guide rows and values 14 of #1975, "
         "the pane resize rows 6 of #1972, the formatting operations 4 and notices 6 of "
         "#1993, rename 2+1+17 of #2004, quick fix 2+1+5 of #2005, invisible rows 15 of #1977, "
-        "bracket colors rows 2 of #2093, the marks list mark 1 and notice 1 of #1932 and the "
-        "root bookmark 8 of #2102)");
+        "bracket colors 2 of #2093, marks list 1+1 of #1932 and root bookmark 8 of #2102)");
     expect(placed == 60,
            "60 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
@@ -114,8 +113,7 @@ void verify_columns()
            "server starting 1, the references count 1 and the symbols count, "
            "the 2 empty lines and the subject of #1958, the file limit, the 2 "
            "file names and the 2 applied counts and the 2 refused file names of #2004, the "
-           "quick fix empty line of #2005, the deleted mark of #1932 and the 2 folder notices "
-           "of #2102)");
+           "quick fix empty of #2005, the deleted mark of #1932 and 2 folder notices of #2102)");
     expect(core::ui_text(core::UiMessage::tab_untitled, core::DisplayLanguage::english) ==
                "Untitled",
            "the English column is read for english");
