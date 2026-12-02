@@ -16,6 +16,8 @@ ROOT = Path(__file__).resolve().parents[2]
 EX_RESULT = ROOT / "src/core/ExResult.cpp"
 EX_RESULT_HEADER = ROOT / "src/core/ExResult.hpp"
 EX_MAP = ROOT / "src/core/ExMapCommand.cpp"
+# The font value commands (`set fontsize=` `set guifont=`) are named in their own header (#1731).
+FONT_VALUE_CANDIDATES = ROOT / "src/core/FontValueCandidates.hpp"
 FEATURE_COSTS = ROOT / "src/core/FeatureCosts.hpp"
 PROBE = ROOT / "tests/performance/ExCompletionProbe.cpp"
 
@@ -97,7 +99,7 @@ def listed_feature_candidates():
 
 def product_candidates():
     result = read(EX_RESULT)
-    names = named_strings(result, read(EX_RESULT_HEADER))
+    names = named_strings(result, read(EX_RESULT_HEADER), read(FONT_VALUE_CANDIDATES))
     fixed = items(block(result, "fixed_candidates{"), names)
     mapped = items(block(read(EX_MAP), "candidates{"), {})
     return (fixed + listed_feature_candidates() + palette_candidates(result) + mapped +
