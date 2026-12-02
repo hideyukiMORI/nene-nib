@@ -608,5 +608,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_list_space_none, "None"},
     {UiMessage::settings_list_space_trail, "Line end only"},
     {UiMessage::settings_list_space_all, "All"},
+    {UiMessage::settings_bracket_colors_name, "Bracket Colors"},
+    {UiMessage::settings_bracket_colors_description,
+     "Color brackets ( ) [ ] { } by depth in rainbow colors; brackets in strings and comments "
+     "are not counted"},
 }};
 } // namespace nenenib::core

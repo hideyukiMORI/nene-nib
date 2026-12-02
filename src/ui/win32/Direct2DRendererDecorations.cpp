@@ -42,6 +42,7 @@ void moved(std::vector<InvisibleBox> &boxes, const core::LayoutRect &area) noexc
 void Direct2DRenderer::begin_decorations(const application::EditorFrame &frame)
 {
     guide_paint_.begin(frame.settings, frame.body, frame.palette);
+    bracket_paint_.begin(frame.settings, frame.body, frame.palette);
     decoration_palette_ = frame.palette;
 }
 

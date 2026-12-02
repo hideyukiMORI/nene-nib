@@ -1,10 +1,10 @@
 #include "VimMatchingPair.hpp"
 
 #include "LineNumber.hpp"
+#include "MatchPairs.hpp"
 #include "VimPairScan.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <iterator>
 #include <optional>
@@ -17,47 +17,12 @@ namespace nenenib::core
 {
 namespace
 {
-// 始まりの括弧と探す相手の 1 組（first が始まり）。
-using BracketPair = std::pair<char, char>;
-
 constexpr char no_character = '\0';
 constexpr unsigned char continuation_mask = 0xC0;
 constexpr unsigned char continuation_bits = 0x80;
 constexpr std::size_t one_byte = 1;
 constexpr std::size_t literal_span = 2;
 constexpr std::size_t escaped_literal_span = 3;
-
-// 'matchpairs' の既定（開き, 閉じ）。この版は設定を持たない（ADR 0152 の限界）。
-constexpr std::array<BracketPair, 3> match_pairs{{{'(', ')'}, {'[', ']'}, {'{', '}'}}};
-
-// 括弧 → （始まり, 相手）。括弧でなければ nullopt。
-[[nodiscard]] std::optional<BracketPair> bracket_of(char byte) noexcept
-{
-    for (const BracketPair pair : match_pairs)
-    {
-        if (pair.first == byte)
-        {
-            return pair;
-        }
-        if (pair.second == byte)
-        {
-            return BracketPair{pair.second, pair.first};
-        }
-    }
-    return std::nullopt;
-}
-
-[[nodiscard]] bool opens(char byte) noexcept
-{
-    for (const BracketPair pair : match_pairs)
-    {
-        if (pair.first == byte)
-        {
-            return true;
-        }
-    }
-    return false;
-}
 
 [[nodiscard]] bool continues(char byte) noexcept
 {
@@ -300,7 +265,7 @@ std::optional<Offset> matched_bracket(const TextBuffer &text, Offset bracket, Of
         return std::nullopt;
     }
     const BracketPair pair = found.value();
-    const bool backwards = !opens(pair.first);
+    const bool backwards = !bracket_opens(pair.first);
     const bool escaped = odd_backslashes(scan.content, scan.index);
     while (backwards ? stepped_back(text, scan, window.begin.value)
                      : stepped_forward(text, scan, window.end.value))

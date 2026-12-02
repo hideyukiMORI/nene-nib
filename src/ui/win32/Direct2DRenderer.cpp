@@ -4,7 +4,10 @@
 
 #include "BlockCaretOutline.hpp"
 #include "BodyColors.hpp"
+#include "BracketDepthMark.hpp"
 #include "ColoredRun.hpp"
+#include "ColoredRunOverlay.hpp"
+#include "Column.hpp"
 #include "ComposedLine.hpp"
 #include "DevicePixels.hpp"
 #include "DiagnosticColor.hpp"
@@ -44,9 +47,12 @@
 #include "ProjectHitPainter.hpp"
 #include "ProjectHitText.hpp"
 #include "ProjectSearchStatus.hpp"
+#include "RainbowColors.hpp"
 #include "RenderFailureOf.hpp"
 #include "ReplacedTints.hpp"
 #include "RgbaColor.hpp"
+#include "SelectionPresence.hpp"
+#include "SelectionSpan.hpp"
 #include "StartScreenLayout.hpp"
 #include "StartScreenText.hpp"
 #include "SyntaxColor.hpp"
@@ -1218,7 +1224,8 @@ std::vector<DWRITE_TEXT_RANGE> Direct2DRenderer::span_ranges(const application::
 }
 
 std::vector<ColoredRun> Direct2DRenderer::colored_runs(const application::EditorFrame &frame,
-                                                       const application::LineView &line)
+                                                       const application::LineView &line,
+                                                       const core::RainbowColors *brackets)
 {
     const auto ranges = span_ranges(line, line.colors);
     std::vector<ColoredRun> colored;
@@ -1232,20 +1239,41 @@ std::vector<ColoredRun> Direct2DRenderer::colored_runs(const application::Editor
                            to_color(core::syntax_color(frame.body, line.colors.at(index).role))});
         }
     }
-    return colored;
+    if (brackets == nullptr || line.bracket_depths.empty())
+    {
+        return colored;
+    }
+    std::vector<core::SelectionSpan> marks;
+    marks.reserve(line.bracket_depths.size());
+    for (const auto &mark : line.bracket_depths)
+    {
+        marks.push_back(core::SelectionSpan{core::SelectionPresence::present, mark.column,
+                                            core::Column{mark.column.value + 1}});
+    }
+    const auto places = span_ranges(line, marks);
+    std::vector<ColoredRun> over;
+    over.reserve(places.size());
+    for (std::size_t index = 0; index < places.size(); ++index)
+    {
+        const auto depth = line.bracket_depths.at(index).depth;
+        over.push_back(
+            ColoredRun{places.at(index), to_color(brackets->colors.at(depth % brackets->count))});
+    }
+    return overlaid_runs(colored, over);
 }
 
 void Direct2DRenderer::draw_line_text(const application::EditorFrame &frame,
                                       IDWriteTextLayout *text, const core::LayoutRect &area,
                                       const application::LineView &line)
 {
-    if (line.colors.empty())
+    const core::RainbowColors *brackets = bracket_paint_.shown();
+    if (line.colors.empty() && (brackets == nullptr || line.bracket_depths.empty()))
     {
         brush_->SetColor(to_color(frame.palette.text));
         draw_body_text(text, area);
         return;
     }
-    const auto colored = colored_runs(frame, line);
+    const auto colored = colored_runs(frame, line, brackets);
     body_painter().draw_colored_body_text(
         text, area, BodyColors{colored, to_color(frame.palette.text)},
         [this](const D2D1_COLOR_F &color) { brush_->SetColor(color); });
