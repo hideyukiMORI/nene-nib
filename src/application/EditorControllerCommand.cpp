@@ -1098,7 +1098,8 @@ EditorController::evaluated_ex(std::string_view text) const
 {
     return core::evaluate_ex(text, state_.settings(),
                              core::ExWindowState{state_.appearance(), state_.vim().highlight,
-                                                 state_.vim().incsearch, state_.vim().wrapscan},
+                                                 state_.vim().incsearch, state_.vim().wrapscan,
+                                                 state_.vim_indent()},
                              state_.themes());
 }
 
@@ -1245,6 +1246,12 @@ void EditorController::apply_unsaved_ex(const core::ExResult &result)
         core::VimState vim = state_.vim();
         vim.wrapscan = wrapscan.value();
         state_ = state_.with_vim(std::move(vim));
+    }
+    // 字下げの値も保存しない窓の記憶（#2088・ADR 0196 の段 1）。
+    const auto &indent = result.indent;
+    if (indent.has_value())
+    {
+        state_ = state_.with_vim_indent(indent.value());
     }
 }
 

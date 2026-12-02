@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Appearance.hpp"
+#include "VimIndent.hpp"
 #include "VimSearchHighlight.hpp"
 
 namespace nenenib::core
@@ -15,5 +16,8 @@ struct ExWindowState
     bool incsearch = vim_default_incsearch;
     // 'wrapscan'（#1561・Vim と同じく既定は真）。`ws!` `invws` の反転が今の値を読む。
     bool wrapscan = true;
+    // 'shiftwidth' 'expandtab' 'shiftround'（#2088・ADR 0196 の段 1）。設定に載せない窓の記憶で、
+    // `:set sw?` の問い・`sw+=` の計算・`et!` の反転が今の値を読む。
+    VimIndent indent{};
 };
 } // namespace nenenib::core

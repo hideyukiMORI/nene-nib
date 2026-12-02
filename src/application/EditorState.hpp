@@ -44,6 +44,7 @@
 #include "UnloadedDocument.hpp"
 #include "VimEmptyText.hpp"
 #include "VimEndOfLine.hpp"
+#include "VimIndent.hpp"
 #include "VimKey.hpp"
 #include "VimMarks.hpp"
 #include "VimState.hpp"
@@ -134,6 +135,12 @@ class EditorState final
     // `:set language=` だけ（どちらも T1b）。
     [[nodiscard]] core::DisplayLanguage display_language() const noexcept;
     [[nodiscard]] EditorState with_display_language(core::DisplayLanguage language) const;
+    // Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。
+    // 窓に 1 つで、タブの切り替えでは変わらない。保存しない（設定にもセッションにも入れない・
+    // 起動し直すと既定）。
+    // 置くのは `:set` の答えを写す 1 か所、読むのは engine の view を作る所と整形の値。
+    [[nodiscard]] const core::VimIndent &vim_indent() const noexcept;
+    [[nodiscard]] EditorState with_vim_indent(core::VimIndent indent) const;
     // lvalue は元を保ち、所有権を渡した一時値は同じ更新経路で消費する（ADR 0081）。
     [[nodiscard]] EditorState with_vim(core::VimState vim) const &;
     [[nodiscard]] EditorState with_vim(core::VimState vim) &&;
@@ -457,6 +464,7 @@ class EditorState final
     core::Appearance appearance_;
     core::EditMode mode_;
     core::DisplayLanguage display_language_ = core::DisplayLanguage::japanese;
+    core::VimIndent vim_indent_{};
     core::VimState vim_;
     Document document_;
     core::VimMarks vim_marks_{};

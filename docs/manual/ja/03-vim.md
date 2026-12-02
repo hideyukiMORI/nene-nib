@@ -251,6 +251,9 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 | `relativenumber` | 行番号を、キャレットの行からの距離で表示する | 無効 |
 | `scrolloff=` | キャレットの上下に残す行の数 | 0 |
 | `autoindent` | 改行で字下げを次の行にも付ける | 無効 |
+| `shiftwidth=`（`sw`） | `>` `<` で字下げを動かす桁の数（`0` はタブの幅の 8） | 8 |
+| `expandtab`（`et`） | `>` `<` と `autoindent` の字下げを、タブ文字ではなく空白で書く | 無効 |
+| `shiftround`（`sr`） | `>` `<` で、字下げを `shiftwidth` の倍数にそろえる | 無効 |
 | `clipboard=unnamed` | 無名レジスタを Windows のクリップボードと共有する | 無効 |
 
 ### まだできないこと
@@ -290,7 +293,9 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 
 ### 値を変えられない設定
 
-NeNe Nib の字下げは、いつもタブ文字で、幅は 8 です。`:set` で今と同じ値（`noet` `sw=8` `ts=8` `magic`）を置くのは受け付けますが、違う値（`et` `sw=4` `nomagic` など）は断ります。`:set number` と `:set all&` も断ります。断った行は、マクロや `.` の繰り返しの中では、そこで繰り返しを打ち切ります。
+NeNe Nib のタブ文字の幅は、いつも 8 です。`:set` で今と同じ値（`ts=8` `magic`）を置くのは受け付けますが、違う値（`ts=4` `nomagic` など）は断ります。`:set number` と `:set all&` も断ります。断った行は、マクロや `.` の繰り返しの中では、そこで繰り返しを打ち切ります。
+
+`shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `sw=8` `noet` `nosr` に戻ります。`expandtab` でも、INSERT の `Tab` キーはタブ文字を入れます（`softtabstop` と `Tab` キーは後の版で入れます）。
 
 ### そのほか
 
