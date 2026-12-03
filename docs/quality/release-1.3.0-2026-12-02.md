@@ -136,18 +136,36 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,101 件（1.2.0 の公開元
 
 ## 残るリスク（公開の前）
 
-- **まとめ枝 53 の言語サーバーの物は hide の実機の目視を通っていない**（クイックフィックスの一覧と当てる形・Ctrl+Z の回数・clangd が出す直し方）。手順書の 6-E-8 と、P4 が残した「hide の確かめ」の行（`open-questions.md` の「残す」の表）で、本番の MSIX で見る。
+- **まとめ枝 53 の言語サーバーの物は hide の実機の目視を通っていない**（クイックフィックスの一覧と当てる形・Ctrl+Z の回数・clangd が出す直し方）。手順書の 6-E-8 と、P4 が残した「hide の確かめ」の行（`open-questions.md` の「残す」の表）で、本番の MSIX で見る。→ 2026-12-03 に全部 OK（下の「Microsoft Store の提出」）。
 - `nib_autosave` の flush の試験がディスクの混んだ機械で落ちる件（Issue #2049）は開いたまま。まとめ枝 53 と 54 の手元の全件では ctest が 26 / 26 で通り、CI でも通った。ゲートは弱めていない。
 - 速さのゲートの 2 本（まとめ枝 54 の 1 回目・PR #2097 の 1 回）が、ビルドの process 0 の有効な測りの中で 1 本ずつ落ち、同じ exe の 1 回だけの測り直しで合格した。どちらも同じ回のほかのベンチにも外れ値があり、設計席は機械の揺れと見た（上の (a)）。ほかのプロダクトの席が同じ機械で動いている日が続いている。
 - 網羅率の余裕が 0.24 ポイント（90.24%・application 単独は 87.50%）。次の版で試験の薄い分岐を足すと割り得るので、まとめ枝の全件で網羅率を回す（1.2.0 の前は 2 週間判定できず 88.55% まで落ちていた・#1921）。
 - `VimStep.cpp` がちょうど 3,000 行（CNF-014・PR #2110 の「残るリスク」）。次に足す PR は移し先を先に決める。
-- WACK（Windows App Certification Kit）は未実施（梱包の後・hide の手）。1.2.0 は `PASS`。1.3.0 は通信・購入・広告を足していない（クイックフィックスは言語サーバーとの stdio・`folders.v1` は端末の中）。
+- WACK（Windows App Certification Kit）は 2026-12-03 に `PASS`（下の「Microsoft Store の提出」）。言語サーバーの物の目視も同じ日の手順書の 6-E-7〜6-E-9 で全部 OK（clangd が出した直し方は 1 種類だけで、`;` を足す直し方は見ていない）。
 - Store の掲載文の「フォルダのブックマーク」の行は PR #2109 が main に入ったので残す（PR #2118 の「残るリスク」の条件を満たした）。スクリーンショット 6 枚目の説明の欄は Partner Center に 3 言語とも新しく貼る（PR #2123）。
-- 1.2.0 の申請の持ち越し（Partner Center のボタンの名前・貼れなかった欄・年齢区分のアンケート・`open-questions.md` の H-1〜H-3）は hide の確かめ。
+- 1.2.0 の申請の持ち越し（Partner Center のボタンの名前・貼れなかった欄・年齢区分のアンケート・`open-questions.md` の H-1〜H-3）は hide の確かめ。→ 2026-12-03: 貼れなかった欄は無し・年齢区分は触っていない・`runFullTrust` の理由の欄は空で出て貼り直した。ボタンの名前は紙に残っていない。
 
 ## 梱包
 
-未実施（設計席が公開元の Release の exe で梱包した後に、物・bytes・SHA-256 と照合の欄を埋める）。
+本番の物（公開元 `6ca9b4be36d26797bbf0c9fb3bd6795d4e81daf6`・作業木 `D:/NeNeNib/worktrees/v1.3.0`（detached・変更 0）・置き場 `D:/NeNeNib/releases/v1.3.0/`・2026-12-02 22:38）。ログ `D:/NeNeNib/outputs/20261202/package-zip-130.log`・`package-msix-130.log`。値は設計席の照合 `D:/NeNeNib/evidence/v1.3.0-release/final-verification.md` と `package.json`・`msix.json` から写し、2026-12-03 に `stat` と `sha256sum` で読み直して同じ値。
+
+| 物 | 名前 | bytes | SHA-256 |
+| --- | --- | --- | --- |
+| exe | `NeNeNib.exe` | 5,253,120 | `dd97fe55554df4572d4c43f9be5d3d305bef965c53bddb8a41a1e19b630cf657` |
+| ZIP | `NeNeNib-1.3.0-windows-x64.zip` | 2,147,318 | `607266ff5bf4e4e1f0619f4b8c2d5c13c125bd73134746a78710d31fedb858ec` |
+| ZIP の `SHA256SUMS` | `SHA256SUMS`（1 行） | 97 | `2b09f288e567183c7c3afacdf56be49726ae64c8c4a6e368d577c5e55b2aa486` |
+| MSIX（Store 用・署名なし） | `NeNeNib-1.3.0.0-windows-x64-store.msix` | 2,287,427 | `252352d0aead169d569a3a6659e29c4b33623a279d4b19ee3992ecb32d5a73d8` |
+| MSIX の `SHA256SUMS` | `SHA256SUMS`（1 行） | 106 | `e5b0806b3a05e1151dfb5b0c8c9bc4fb9d8baeb1efe1f8c00ae5a1dbc65dc5d8` |
+
+照合:
+
+- [x] `package.json` と `msix.json` の `commit` が公開元（`builtFromWorktree` false）
+- [x] `version` `1.3.0`・`fileVersion` `1.3.0.0`・`packageVersion` `1.3.0.0`・`store` true・`AppxManifest.xml` の `Identity` が `HideyukiMori.NeNeNib`・`Version="1.3.0.0"`・x64
+- [x] ZIP の中と MSIX の中の `NeNeNib.exe` の SHA-256 がどちらも上の exe の値（`extractedBytesMatch` true・`zip.executableMatches` true）
+- [x] manifest の `Resources` が `en-US` `ja-JP` `zh-Hans` の順
+- [x] `msix.json` の `entries` が 32 個（1.2.0 と同じ数・`unpackedMatches` true）。ZIP は `NeNeNib.exe` `README.txt` `LICENSE` `THIRD_PARTY_NOTICES.txt` の 4 個。Release のビルドの warning 0（`zip/build.log`）・import は 15 個
+- [x] 展開した exe の短い起動（`release-smoke.py`・hide の了承の後に 1 回）: 2026-12-02 22:58 JST・`result` pass・本文は不変・終了コード 0・120 DPI・結果 `D:/NeNeNib/evidence/v1.3.0-smoke-6ca9b4be/result.json`
+- [x] 製品の入力は速さのゲートを測った木と同じ（`git diff 8fb82c03 6ca9b4be -- src eng third_party` が空・`tests` と `CMakeLists.txt` の差は版の 1 行と `released_v7_settings` の試験）
 
 ## GitHub の公開
 
@@ -155,7 +173,17 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,101 件（1.2.0 の公開元
 
 ## Microsoft Store の提出
 
-未実施（WACK と更新の申請は hide の手）。
+提出した物は MSIX `NeNeNib-1.3.0.0-windows-x64-store.msix`（2,287,427 bytes・SHA-256 `252352d0aead169d569a3a6659e29c4b33623a279d4b19ee3992ecb32d5a73d8`・`D:/NeNeNib/releases/v1.3.0/msix/SHA256SUMS` と同じ・hide が手順書の手順 1 と 4 で読み直して同じ値）。
+
+| 順 | 誰 | 状態 | 日時・記録 |
+| --- | --- | --- | --- |
+| 手順書（`hide-checklist.md`） | hide | 手順 1〜11 まで進んだ | 2026-12-03 21:30〜23:12。結果は設計席の控え `D:/NeNeNib/outputs/20261203/hide-checklist-results.md`。NG は 0。6-E-6 の 7（名前を変えたフォルダを選んだときの知らせ）は打たずに進んだ見込みで未確認 |
+| 実機の確かめ（手順 5・6） | hide | 全部 OK | Store の 1.2.0.0 の上に自己署名の 1.3.0.0 を外さずに入れた。1.2.0 の設定とタブをそのまま読み、読むだけでは `settings.v7` と `folders.v1` を作らない（`settings.v6` の指紋は不変）。1.2.0 と 1.3.0 を行き来しても壊れず、互いの変えた設定は見えない（6-D）。言語サーバー（clangd）: クイックフィックスの一覧は「remove #include directive」の 1 つ（`;` を足す直し方は clangd が出さなかった）・当てた後は Ctrl+Z も `u` も 1 回で戻る（ADR 0194 の決定 9）・名前の変更は 3 ファイル 3 か所でディスクは不変・`grn` で戻すと「there is no symbol at the given location」（#2061 と同じ） |
+| WACK（手順 8） | hide | `OVERALL_RESULT="PASS"` | 報告の生成 2026-12-03 22:50:51・`APP_NAME="HideyukiMori.NeNeNib"`・`APP_VERSION="1.3.0.0"`・`APP_TYPE="Centennial"`・`PARTIAL_RUN="FALSE"`・WACK `10.0.26100.7705`・OS `10.0.26300.0`・報告 `D:/NeNeNib/releases/v1.3.0/wack/report.xml`（ID `0ba669ce03e991680f4648a9f7c98fe4`） |
+| 更新の申請（Submission 5） | hide | 提出・Pre-processing | 2026-12-03 23:12 ごろ（JST・hide の画面の写し）・Partner Center。価格と提供・プロパティ・申請オプションは Unchanged、年齢区分は Complete（アンケートは触っていない）、パッケージは Validated、掲載は 3 言語とも新機能・説明・スクリーンショット 6 枚と説明を差し替えた。`runFullTrust` の理由の欄は空で出たので同じ文を貼った（[submission.md](../store/submission.md) の「1.3.0 の更新の申請」） |
+| 認定・Store で公開 | Microsoft | 待ち | |
+
+GitHub の tag `v1.3.0` と Release は Store の認定の後に出す（D129 の (2)・1.2.0 と同じ順）。
 
 ## 公開の結果
 
