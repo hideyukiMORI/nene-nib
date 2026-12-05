@@ -9,17 +9,16 @@ GitHub Issue が正で、ここは 1 画面の要約。日ごとの経緯は書�
 - 性能改善と新機能の main 統合は、独立レビュー・速さのゲート・CI・hide の試用で決める（D41）。レビュー済みの PR が並んだら、まとめ枝で CI 1 回（ADR 0021 追補）。
 - リポジトリの外の作業場所は `D:/NeNeNib/`。席のモデルは設計席が仕事ごとに決める（ADR 0038 の 2026-11-15 の追補）。
 
-## いまの状態（2026-12-03）
+## いまの状態（2026-12-05）
 
-- **公開版は 1.2.0**: Microsoft Store と [GitHub の v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0)（2026-11-27）。公開元は main `b8f0a919`。記録は [release-1.2.0-2026-11-25.md](../quality/release-1.2.0-2026-11-25.md)、手順と道具は `D:/NeNeNib/evidence/v1.2.0-release/`（12-01 に手順書の穴を直した）。
-- **1.3.0 の公開元は main `6ca9b4be`**（公開の記録 [release-1.3.0-2026-12-02.md](../quality/release-1.3.0-2026-12-02.md)・PR #2125）。**main は公開まで凍結**（文書と公開の作業だけ）。ZIP と MSIX は `D:/NeNeNib/releases/v1.3.0/`、照合は `D:/NeNeNib/evidence/v1.3.0-release/final-verification.md`（8 項目合格・短い起動も pass）。網羅率 90.24%（余裕 0.24）。
-- **1.3.0 は Store の認定待ち**: 2026-12-03 に hide の手順書 1〜11 が NG 0・WACK `PASS`（22:50:51）で、23:12 ごろ Submission 5 を提出した（[submission.md](../store/submission.md) の「1.3.0 の更新の申請」・#2129）。
-- 1.3.0 の中身: まとめ枝 53・54（#2047 #2096 #2091 #2097 #2101）・#2080・root のブックマーク #2109。`settings.v7` は 1.3.0 の公開で閉じる（D129・見本 `released_v7_settings`）。
-- Store のスクリーンショットは 6 枚 × 3 言語（6 枚目は本文の飾り・`D:/NeNeNib/evidence/store-1.3.0/`）。掲載文は #2118 で 1.3.0。
+- **公開版は 1.3.0**: Microsoft Store（Submission 5・2026-12-03 に申請・hide が 2026-12-05 に認定を知らせた）と [GitHub の v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0)（2026-12-05 22:57 JST・`verify-publication.py` は pass）。公開元は main `6ca9b4be`。記録は [release-1.3.0-2026-12-02.md](../quality/release-1.3.0-2026-12-02.md)、手順と道具は `D:/NeNeNib/evidence/v1.3.0-release/`。前の版 1.2.0 の公開元は main `b8f0a919`（[記録](../quality/release-1.2.0-2026-11-25.md)）。
+- **main の凍結は 2026-12-05 に解いた**（#2139）。`settings.v7` の鍵の集合は 1.3.0 の公開で閉じた（D129・見本 `released_v7_settings`）。値の鍵を足すなら `settings.v8`。
+- 1.3.0 の中身: まとめ枝 53・54（#2047 #2096 #2091 #2097 #2101）・#2080・root のブックマーク #2109。
+- **次の版の作業（2026-12-05 夜に席を出した・hide の依頼）**: 言語サーバーの表に PowerShell（#2136）・窓の位置と大きさを覚える（#2108・ADR 0199 の下書き）・インライン補完とゴーストテキストの設計（#2137・ADR 0200 の下書き・hide が範囲を決める）・Emmet の展開（#2138・ADR 0201 の下書き・段 1 は鍵なしの F1 の操作）。依頼書は `D:/NeNeNib/briefs/20261205/`。
 
 ## 次の順
 
-1. **公開**: 認定の後に Release の本文の WACK と Store の状態を埋める → `publish.ps1` → `verify-publication.py` → 公開の結果の文書 PR（README の Status と Get it・凍結を解く）。
+1. **公開の片付け**: 梱包の作業木 `D:/NeNeNib/worktrees/v1.3.0` を外す・手順書の直し（引き継ぎ 12-03 の 4）を次の版の手順書の元に入れる・`lessons-for-next.md`。
 2. **次の版の候補**: エクスプローラーをキーボードだけで操作する（D130・#2119・段 1 の鍵から・#1014 を含む）・窓の位置と大きさを覚える（#2108）・字下げの幅の保存（`settings.v8`・D124 の段 2）・網羅率の余裕を厚くする（application 87.50%）・HTML / XML の閉じタグの自動挿入（#2128・hide の願い 2026-12-03・決める点は Issue）。
 3. **本文の飾りの残り**: ペアガイド（#1976）・字下げの段 2（`sts` と INSERT の Tab・#1991）・構文の色の役割と semantic tokens（#1974・ADR 0195）。
 4. **マークの残りの段**（#1932 の M2〜M4）・root のブックマークのプレビュー（#1978 の R2）・Ex の番地の検索（#2084）。
