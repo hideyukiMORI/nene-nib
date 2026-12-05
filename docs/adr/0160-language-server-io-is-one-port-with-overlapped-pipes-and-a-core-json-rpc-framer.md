@@ -122,3 +122,16 @@ clangd の索引中や jedi の起動の数秒は、使う人から見ると何�
 - **決定 1 は変えない**: port・席の番号・worker・取り消しの表の形はそのまま。controller が席を引く鍵だけを（言語・root）から（命令の行・root）に改め、同じ命令の行の言語は 1 本の子を共有する。
 - **決定 6 の失敗**: 自動の再起動の回数（3 回）と `given_up` は 2026-11-20 の追補の「言語ごと」から**席の鍵（命令の行・root）ごと**（`LanguageServerTrouble.command` と `.root`・`server_command_key` の形と `same_folder`）に改める（同じ命令でも root の違う席は別の控え・#2007 のレビュー M1）。
 - **記録**: 席ごとのまま。行の頭の言語は子を起こした文書の言語（共有の席では最初の言語）。
+
+## 追補（2026-12-05・#2136・設計席の決め）: 表に PowerShell（PowerShell Editor Services）を足し、VS Code の拡張を 1 つの置き場として探す
+
+PowerShell Editor Services（PSES）は 1 つの exe ではなく、`pwsh` から `<拡張>\modules\PowerShellEditorServices\Start-EditorServices.ps1` を起こす。2026-11-22 の #1945 の追補の候補の形（PATH の exe・npm の bin）では、置き場も引数の位置も書けなかった（probe の実測は `D:/NeNeNib/temp/pses/probe.py`）。
+
+1. **候補の形に 3 つの欄を足す**: `LanguageServerCandidate` に `leading`（実行ファイルとスクリプトの間の引数）・`extension`（VS Code の拡張の名前）・`script`（拡張のフォルダからのスクリプトの相対パス）。既定は空で、今までの行は変わらない。命令の行は `language_server_command_text(executable, leading, script, arguments)` の 1 本（`"<pwsh.exe>" <leading> <スクリプト> <arguments>`）。
+2. **PowerShell の行**: 候補は `pwsh` の 1 つ。前の引数は `-NoLogo -NoProfile -NonInteractive -File`（`-NoProfile` が無いと使う人の profile が読まれ、profile が標準出力に書けば LSP の流れが壊れる）。後ろの引数は実測の最小の形 `-HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly`。`-SessionDetailsPath` を省くと PSES は作業フォルダ（＝ root・使う人のプロジェクト）に `PowerShellEditorServices.json` を書くので `NUL` に向ける。`-BundledModulesPath` は無くても PSScriptAnalyzer の診断まで動く。Windows PowerShell 5.1（`powershell.exe`）は .NET Framework が `NUL` を開けずに起動で落ちる（実測）ので候補にしない。
+3. **置き場は `%USERPROFILE%\.vscode\extensions` の 1 つだけ**（`ServerSearchPlaces.extension_roots`・`system_search_places` が作る・UNC とネットワークのドライブは除く）。直下の `<extension>-<版>` のフォルダのうち `script` のファイルが在る物から、版のいちばん新しい物を選ぶ。版の比べは core の純関数 `newest_extension_folder`（数字の段を `.` でつないだ形だけ・段ごとに数として比べる・`-preview` などの別の拡張と形の違う名前は数えない・桁あふれしない）。拡張のフォルダの中はファイルが在るかを見るだけで何も読まない。探す時点は今までと同じ（設定の面を開いたとき）。PSModulePath・VS Code Insiders・Cursor などの置き場は足さない（手で `lsp.powershell.command=` を書けば起こせる）。
+4. **ログは Nib が決めない**: PSES は引数に関係なく `%TEMP%\PowerShellEditorServices\StartEditorServices-<pid>.log` を作る（`-LogLevel None` でも作る・`-LogPath NUL` を渡すと起動が止まる）。PSES の既定の置き場なので Nib は向け先を決めない。
+5. **見つからないときの案内**は `winget install Microsoft.PowerShell && code --install-extension ms-vscode.powershell`。
+6. **契約**: `nib_tests --language-server-candidates` の `verify_powershell_row`（前と後ろの引数の位置を `server_launch_of` で読み戻す）と `verify_newest_extension_folder`。`nib_server_search_tests` に拡張の置き場（スクリプトの在る版のうち最も新しい物・実行ファイルが無ければ当たらない・`..` のスクリプトは当たらない・置き場が無ければ当たらない）。
+
+限界: VS Code の拡張のフォルダを読むことは、使う人の PC の別のアプリの置き場を見ることになる（読むのはフォルダの名前とファイルが在るかだけ・通信しない）。`PRIVACY.md` の言語サーバーの段に置き場として書いた。
