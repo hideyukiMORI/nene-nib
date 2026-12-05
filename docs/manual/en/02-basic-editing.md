@@ -148,6 +148,19 @@ In Vim mode, `Ctrl+F`, `Ctrl+H`, and `Ctrl+G` keep their Vim functions. To do th
 
 Printing has no key. In Notepad, `Ctrl+P` prints, but in Nib, `Ctrl+P` opens **Files and Tabs**.
 
+## Expand HTML abbreviations (Emmet)
+
+In HTML, XML, PHP, and Markdown documents, a short form such as `ul>li.item*3` (an Emmet abbreviation) can be expanded into real tags. Type the abbreviation left of the caret, then choose **Expand Emmet Abbreviation** from the `F1` list.
+
+| You type | It becomes |
+|---|---|
+| `ul>li.item*3` | a `<ul>` with three `<li class="item"></li>` |
+| `a` | `<a href=""></a>` |
+| `div#main>p{Hello}` | a `<div id="main">` with `<p>Hello</p>` inside |
+| `!` | an HTML5 skeleton |
+
+After the expansion, the caret stops in the first empty attribute or empty tag. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. It has no key yet.
+
 ## Going further: Characters with accents and dakuten
 
 Some characters are written with an accent added after them as a separate character. Japanese text can do the same with dakuten (the voicing mark on kana): for example, "が" can be written as "か" followed by a combining dakuten. Variation selectors, which choose the glyph of a kanji such as one in a person's name, are also added after the preceding character in the same way.

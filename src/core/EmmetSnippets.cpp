@@ -1,0 +1,150 @@
+#include "EmmetSnippets.hpp"
+
+#include "EmmetSnippet.hpp"
+
+#include <algorithm>
+#include <array>
+
+namespace nenenib::core
+{
+namespace
+{
+// 値は上流の emmet（emmetio/emmet 2.4.11・MIT）の markup の snippets（html.json）から、段 1 で使う
+// 主な物を写した（ADR 0201 の決定 2）。`a|b` の別名は 1 行ずつに開き、変数 `${lang}` `${charset}` は
+// 上流の既定の値（en・UTF-8）に置いた。真偽の印 `[disabled.]` を使う行（select:d・btn:d など）は
+// 段 2。
+constexpr std::array snippets{
+    EmmetSnippet{"a", "a[href]"},
+    EmmetSnippet{"a:blank", "a[href='http://${0}' target='_blank' rel='noopener noreferrer']"},
+    EmmetSnippet{"a:link", "a[href='http://${0}']"},
+    EmmetSnippet{"a:mail", "a[href='mailto:${0}']"},
+    EmmetSnippet{"a:tel", "a[href='tel:+${0}']"},
+    EmmetSnippet{"abbr", "abbr[title]"},
+    EmmetSnippet{"base", "base[href]/"},
+    EmmetSnippet{"br", "br/"},
+    EmmetSnippet{"hr", "hr/"},
+    EmmetSnippet{"col", "col/"},
+    EmmetSnippet{"link", "link[rel=stylesheet href]/"},
+    EmmetSnippet{"link:css", "link[href='${1:style}.css']"},
+    EmmetSnippet{"link:favicon",
+                 "link[rel='shortcut icon' type=image/x-icon href='${1:favicon.ico}']"},
+    EmmetSnippet{"meta", "meta/"},
+    EmmetSnippet{"meta:utf", "meta[http-equiv=Content-Type content='text/html;charset=UTF-8']"},
+    EmmetSnippet{"meta:vp",
+                 "meta[name=viewport content='width=${1:device-width}, initial-scale=${2:1.0}']"},
+    EmmetSnippet{"meta:compat", "meta[http-equiv=X-UA-Compatible content='${1:IE=7}']"},
+    EmmetSnippet{"meta:edge", "meta:compat[content='${1:ie=edge}']"},
+    EmmetSnippet{"meta:kw", "meta[name=keywords content]"},
+    EmmetSnippet{"meta:desc", "meta[name=description content]"},
+    EmmetSnippet{"style", "style"},
+    EmmetSnippet{"script", "script"},
+    EmmetSnippet{"script:src", "script[src]"},
+    EmmetSnippet{"script:module", "script[type=module src]"},
+    EmmetSnippet{"img", "img[src alt]/"},
+    EmmetSnippet{"src", "source/"},
+    EmmetSnippet{"source", "source/"},
+    EmmetSnippet{"iframe", "iframe[src frameborder=0]"},
+    EmmetSnippet{"embed", "embed[src type]/"},
+    EmmetSnippet{"object", "object[data type]"},
+    EmmetSnippet{"param", "param[name value]/"},
+    EmmetSnippet{"map", "map[name]"},
+    EmmetSnippet{"area", "area[shape coords href alt]/"},
+    EmmetSnippet{"form", "form[action]"},
+    EmmetSnippet{"form:get", "form[method=get]"},
+    EmmetSnippet{"form:post", "form[method=post]"},
+    EmmetSnippet{"label", "label[for]"},
+    EmmetSnippet{"input", "input[type=${1:text}]/"},
+    EmmetSnippet{"inp", "input[name=${1} id=${1}]"},
+    EmmetSnippet{"input:h", "input[type=hidden name]"},
+    EmmetSnippet{"input:hidden", "input[type=hidden name]"},
+    EmmetSnippet{"input:t", "inp[type=text]"},
+    EmmetSnippet{"input:text", "inp[type=text]"},
+    EmmetSnippet{"input:search", "inp[type=search]"},
+    EmmetSnippet{"input:email", "inp[type=email]"},
+    EmmetSnippet{"input:url", "inp[type=url]"},
+    EmmetSnippet{"input:p", "inp[type=password]"},
+    EmmetSnippet{"input:password", "inp[type=password]"},
+    EmmetSnippet{"input:date", "inp[type=date]"},
+    EmmetSnippet{"input:time", "inp[type=time]"},
+    EmmetSnippet{"input:tel", "inp[type=tel]"},
+    EmmetSnippet{"input:number", "inp[type=number]"},
+    EmmetSnippet{"input:c", "inp[type=checkbox]"},
+    EmmetSnippet{"input:checkbox", "inp[type=checkbox]"},
+    EmmetSnippet{"input:r", "inp[type=radio]"},
+    EmmetSnippet{"input:radio", "inp[type=radio]"},
+    EmmetSnippet{"input:range", "inp[type=range]"},
+    EmmetSnippet{"input:f", "inp[type=file]"},
+    EmmetSnippet{"input:file", "inp[type=file]"},
+    EmmetSnippet{"input:s", "input[type=submit value]"},
+    EmmetSnippet{"input:submit", "input[type=submit value]"},
+    EmmetSnippet{"input:i", "input[type=image src alt]"},
+    EmmetSnippet{"input:image", "input[type=image src alt]"},
+    EmmetSnippet{"input:b", "input[type=button value]"},
+    EmmetSnippet{"input:btn", "input[type=button value]"},
+    EmmetSnippet{"input:button", "input[type=button value]"},
+    EmmetSnippet{"input:reset", "input:button[type=reset]"},
+    EmmetSnippet{"select", "select[name=${1} id=${1}]"},
+    EmmetSnippet{"opt", "option[value]"},
+    EmmetSnippet{"option", "option[value]"},
+    EmmetSnippet{"textarea", "textarea[name=${1} id=${1}]"},
+    EmmetSnippet{"video", "video[src]"},
+    EmmetSnippet{"audio", "audio[src]"},
+    EmmetSnippet{"btn:s", "button[type=submit]"},
+    EmmetSnippet{"button:s", "button[type=submit]"},
+    EmmetSnippet{"button:submit", "button[type=submit]"},
+    EmmetSnippet{"btn:r", "button[type=reset]"},
+    EmmetSnippet{"button:r", "button[type=reset]"},
+    EmmetSnippet{"button:reset", "button[type=reset]"},
+    EmmetSnippet{"btn:b", "button[type=button]"},
+    EmmetSnippet{"button:b", "button[type=button]"},
+    EmmetSnippet{"button:button", "button[type=button]"},
+    EmmetSnippet{"bq", "blockquote"},
+    EmmetSnippet{"fig", "figure"},
+    EmmetSnippet{"figc", "figcaption"},
+    EmmetSnippet{"pic", "picture"},
+    EmmetSnippet{"ifr", "iframe"},
+    EmmetSnippet{"emb", "embed"},
+    EmmetSnippet{"obj", "object"},
+    EmmetSnippet{"cap", "caption"},
+    EmmetSnippet{"colg", "colgroup"},
+    EmmetSnippet{"fst", "fieldset"},
+    EmmetSnippet{"btn", "button"},
+    EmmetSnippet{"optg", "optgroup"},
+    EmmetSnippet{"tarea", "textarea"},
+    EmmetSnippet{"leg", "legend"},
+    EmmetSnippet{"sect", "section"},
+    EmmetSnippet{"art", "article"},
+    EmmetSnippet{"hdr", "header"},
+    EmmetSnippet{"ftr", "footer"},
+    EmmetSnippet{"adr", "address"},
+    EmmetSnippet{"dlg", "dialog"},
+    EmmetSnippet{"str", "strong"},
+    EmmetSnippet{"prog", "progress"},
+    EmmetSnippet{"mn", "main"},
+    EmmetSnippet{"tem", "template"},
+    EmmetSnippet{"fset", "fieldset"},
+    EmmetSnippet{"datal", "datalist"},
+    EmmetSnippet{"out", "output"},
+    EmmetSnippet{"det", "details"},
+    EmmetSnippet{"sum", "summary"},
+    EmmetSnippet{"data", "data[value]"},
+    EmmetSnippet{"meter", "meter[value]"},
+    EmmetSnippet{"time", "time[datetime]"},
+    EmmetSnippet{"!!!", "{<!DOCTYPE html>}"},
+    EmmetSnippet{"doc", "html[lang=en]>(head>meta[charset=UTF-8]+meta:vp+title{${1:Document}})+body"},
+    EmmetSnippet{"!", "!!!+doc"},
+    EmmetSnippet{"html:5", "!!!+doc"},
+    EmmetSnippet{"c", "{<!-- ${0} -->}"},
+};
+} // namespace
+
+std::optional<std::string_view> emmet_snippet(std::string_view name) noexcept
+{
+    const auto found = std::ranges::find(snippets, name, &EmmetSnippet::name);
+    if (found == snippets.end())
+    {
+        return std::nullopt;
+    }
+    return found->abbreviation;
+}
+} // namespace nenenib::core

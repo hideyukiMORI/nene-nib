@@ -16,7 +16,7 @@ constexpr std::array<OperationChoiceExpected, 2> expected_0{
 constexpr std::array<OperationChoiceExpected, 0> expected_1{{
 
 }};
-constexpr std::array<OperationChoiceExpected, 71> expected_2{
+constexpr std::array<OperationChoiceExpected, 72> expected_2{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -209,8 +209,11 @@ constexpr std::array<OperationChoiceExpected, 71> expected_2{
       48U, "Ctrl+.", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_root_bookmark, 70U, "今のフォルダのブックマーク", 13U,
       "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）",
-      49U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 68> expected_3{
+      49U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::expand_abbreviation, 71U, "Emmet の省略記法を展開", 14U,
+      "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt}}};
+constexpr std::array<OperationChoiceExpected, 69> expected_3{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+Shift+O", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -396,7 +399,10 @@ constexpr std::array<OperationChoiceExpected, 68> expected_3{
       48U, "Ctrl+.", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_root_bookmark, 70U, "今のフォルダのブックマーク", 13U,
       "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）",
-      49U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
+      49U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::expand_abbreviation, 71U, "Emmet の省略記法を展開", 14U,
+      "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt}}};
 constexpr std::array<OperationChoiceExpected, 71> expected_4{
     {{core::EditorOperation::paste_html, 22U, "HTML のまま貼り付け", 12U,
       "クリップボードの HTML をタグごと貼ります", 23U, "", "", core::CommandChoiceKind::operate,
@@ -667,11 +673,11 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nmiss-"
       "ordinary\nordinary\nqqq\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820"
       "d98\n"},
-     {"", core::EditMode::ordinary, 256U, 2936576U, expected_2,
+     {"", core::EditMode::ordinary, 256U, 2997248U, expected_2,
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
-     {"", core::EditMode::vim, 256U, 2829568U, expected_3,
+     {"", core::EditMode::vim, 256U, 2890240U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {" ", core::EditMode::ordinary, 256U, 2936576U, expected_4,

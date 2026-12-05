@@ -210,3 +210,4 @@ ADR は「なぜそう決めたか」「何を却下したか」を書く。
 | [0196](0196-vim-indent-shiftwidth-expandtab-shiftround-from-the-window.md) | Vim の字下げの値（shiftwidth・expandtab・shiftround）は窓の記憶の 1 組を engine が view で受け、`>` `<` と autoindent は「桁 → 作り直し」の 1 本を共用する（段 1 は保存しない・置き場と保存と推し当ては hide が決めて次の段） | 提案（実装席・2026-12-01）・#1991 / #2088 |
 | [0197](0197-vim-marks-list-in-palette-gutter-letter-and-marks-file.md) | Vim のマークは Ctrl+P の `'` で一覧にし、行番号の右の余白に字を見せ、閉じた後は `marks.v1` に残す。通常モードの行のブックマークは同じ表の空いている字 | 提案（2026-12-01・見本の 5 問は施主が決めた・D128） |
 | [0198](0198-root-folder-bookmarks-in-palette-with-folder-listing-preview.md) | root（開いたフォルダ）をブックマークし、Ctrl+P の `*` で選ぶ。プレビュー欄はフォルダの直下の一覧を出す | 提案（2026-12-01・見本の 5 問は施主が決めた・D128） |
+| [0201](0201-emmet-abbreviation-expands-through-one-pure-function.md) | Emmet の省略記法は core の純関数 1 本で展開し、段 1 は鍵なしの F1 の操作で入れる | 提案（2026-12-05・鍵は施主が決める） |
