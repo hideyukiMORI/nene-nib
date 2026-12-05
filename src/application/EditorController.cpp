@@ -425,6 +425,9 @@ EditorController::EditorController(EditorPorts ports, core::Distribution distrib
 {
     const auto inventory = ports_.themes.read();
     state_ = state_.with_themes(inventory.catalog);
+    // 窓の位置と大きさの記録は窓を作る前の 1 回だけ読む（ADR 0199 の決定 1・6）。読めなければ
+    // 既定（覚える・記録なし）で、起動を止めない。
+    window_memory_ = ports_.window_placement.read().value_or(WindowMemory{});
     const auto loaded = ports_.settings.read(state_.themes());
     if (!loaded)
     {

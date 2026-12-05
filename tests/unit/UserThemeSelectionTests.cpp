@@ -273,6 +273,7 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
     ScriptedLinkOpen links;
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
+    ScriptedWindowPlacement windows;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -288,7 +289,7 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
                                                  wall_clock,     printer,        shell_registration,
                                                  images,         start_lists,    ui_language,
                                                  project_search, previews,       reveal,
-                                                 links,          language_roots, searches},
+                                                 links,          language_roots, searches, windows},
                                 nenenib::core::Distribution::unpackaged,
                                 {app::OpenDocument{FilePath::parse("initial.txt").value()}}};
     check(controller);

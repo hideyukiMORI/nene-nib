@@ -555,6 +555,7 @@ void verify_recency_ranked()
     ScriptedLinkOpen links;
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
+    ScriptedWindowPlacement windows;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -570,7 +571,7 @@ void verify_recency_ranked()
                                             wall_clock,     printer,        shell_registration,
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
-                                            links,          language_roots, searches},
+                                            links,          language_roots, searches, windows},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }
@@ -933,6 +934,8 @@ void verify_session_contracts()
     verify_switch_unreadable();
     verify_close_reaches();
     verify_list_after_reaching();
+    // 窓の位置と大きさ（#2108・ADR 0199）。閉じるときに書く記録で、一覧の隣の契約。
+    verify_window_placement_contracts();
 }
 
 void verify_session_scope()

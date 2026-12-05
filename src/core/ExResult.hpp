@@ -113,6 +113,9 @@ struct ExResult
     std::optional<VimIndent> indent = std::nullopt;
     // `:delmarks` の要求（#1932・ADR 0197 の決定 5）。マークを消すのは controller。
     std::optional<ExDelmarksRequest> delmarks = std::nullopt;
+    // `:set restorewindow` `norestorewindow` の値（ADR 0199 の決定 10）。設定に載せず、window.v1 に
+    // 書くのは controller。
+    std::optional<bool> restore_window = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

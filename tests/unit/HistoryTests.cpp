@@ -411,6 +411,7 @@ void verify_quiet_start_with_files()
     ScriptedLinkOpen links;
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
+    ScriptedWindowPlacement windows;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -426,7 +427,7 @@ void verify_quiet_start_with_files()
                                             wall_clock,     printer,        shell_registration,
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
-                                            links,          language_roots, searches},
+                                            links,          language_roots, searches, windows},
                                 nenenib::core::Distribution::unpackaged,
                                 {work_open('a'), work_open('b')});
     // 最初の frame の合図でも、起動画面が出ていなければ起動画面の読みを頼まない（ADR 0172 の決定
@@ -568,7 +569,9 @@ void verify_quiet_restore()
                restored.previews().touches() == 0 && restored.reveal().touches() == 0 &&
                restored.links().touches() == 0 && restored.language_roots().touches() == 0 &&
                restored.language_server_search().touches() == 0 &&
-               restored.folder_bookmarks().touches() == 0,
+               restored.folder_bookmarks().touches() == 0 &&
+               restored.window_placement().reads() == 1 &&
+               restored.window_placement().writes() == 0,
            "restoring the last tabs never touches the history, the folder, autosave, the bell, "
            "the clock, the printer, the shell registration nor the preview images");
 }
@@ -619,7 +622,8 @@ void verify_quiet_paths()
                editing.previews().touches() == 0 && editing.reveal().touches() == 0 &&
                editing.links().touches() == 0 && editing.language_roots().touches() == 0 &&
                editing.language_server_search().touches() == 0 &&
-               editing.folder_bookmarks().touches() == 0 && editing.files().folder_checks() == 0,
+               editing.folder_bookmarks().touches() == 0 && editing.files().folder_checks() == 0 &&
+               editing.window_placement().reads() == 1 && editing.window_placement().writes() == 0,
            "opening, switching, new tabs, saving and typing never touch the history, the folder, "
            "autosave, the bell, the clipboard, the language server (lsp off), the clock, the "
            "printer, the preview images nor the explorer reveal, and only opening asks the read "

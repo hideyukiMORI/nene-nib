@@ -431,7 +431,7 @@ class AppearanceFakes final
             wall_clock,     printer,        shell_registration,
             images,         start_lists,    ui_language,
             project_search, previews,       reveal,
-            links,          language_roots, language_server_search};
+            links,          language_roots, language_server_search, window_placement};
     }
 
   private:
@@ -458,6 +458,7 @@ class AppearanceFakes final
     ScriptedLinkOpen links;
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch language_server_search;
+    ScriptedWindowPlacement window_placement;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;

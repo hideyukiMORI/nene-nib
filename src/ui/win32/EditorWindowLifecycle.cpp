@@ -9,6 +9,7 @@
 #include "ExitCause.hpp"
 #include "ExitPlan.hpp"
 #include "FirstFramePresented.hpp"
+#include "LayoutRect.hpp"
 #include "Milestone.hpp"
 #include "PointerPress.hpp"
 #include "PreviewScrollSettled.hpp"
@@ -20,6 +21,8 @@
 #include "WideUiText.hpp"
 #include "WindowBackdrop.hpp"
 #include "WindowCorners.hpp"
+#include "WindowFit.hpp"
+#include "WindowPlacementCalls.hpp"
 
 #include <dwmapi.h>
 
@@ -93,6 +96,21 @@ constexpr std::array<UINT, 5> key_messages{WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP, 
     registration.style = CS_DBLCLKS; // 面のダブルクリック（ADR 0162）。面の外は押しと同じ。
     return RegisterClassExW(&registration);
 }
+
+// 本窓を作る（ADR 0199 の決定 6）。記録どおりなら記録の矩形で、初期値なら今日の既定で作る
+// （置き直すのは place_window）。
+[[nodiscard]] HWND create_editor_window(HINSTANCE instance, const core::WindowFit &fit) noexcept
+{
+    const auto fitted = fitted_window(fit);
+    const core::LayoutRect bounds =
+        fitted.has_value()
+            ? fitted.value().bounds
+            : core::LayoutRect{CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT + design_width_dips,
+                               CW_USEDEFAULT + design_height_dips};
+    return CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_ACCEPTFILES, class_name, L"NeNe Nib",
+                           WS_OVERLAPPEDWINDOW, bounds.left, bounds.top, core::width_of(bounds),
+                           core::height_of(bounds), nullptr, nullptr, instance, nullptr);
+}
 } // namespace
 
 EditorWindow::EditorWindow(HINSTANCE instance, application::EditorController &controller,
@@ -139,10 +157,9 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     // 枠は WM_NCCALCSIZE で消すが、Snap・影・最小化の動きのために WS_THICKFRAME を残す（ADR
     // 0008）。 WS_EX_NOREDIRECTIONBITMAP: 再描画面を持たないので DirectComposition
     // のアルファがそのまま通る。
-    window_ =
-        CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_ACCEPTFILES, class_name, L"NeNe Nib",
-                        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, design_width_dips,
-                        design_height_dips, nullptr, nullptr, instance_, nullptr);
+    // 置き場は window.v1 の記録と画面の列から core の 1 本が決める（ADR 0199 の決定 4・6）。
+    const auto fit = core::window_fit(controller_.window_placement(), screen_areas());
+    window_ = create_editor_window(instance_, fit);
     if (window_ == nullptr)
     {
         return std::unexpected(WindowFailure::creation);
@@ -154,7 +171,7 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     read_wheel_setting();
     read_hover_setting();
     read_animation_setting();
-    place_at_screen_centre();
+    place_window(fit);
     // 起動引数の結果を先に控える。最初の描画が出す VisibleLines の意図で last_failure は消える
     // （ADR 0010 の決定 9）。
     const auto opened = controller_.delivery();
@@ -163,7 +180,7 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     timing_.mark(core::Milestone::backdrop_applied);
     // 配置してから見せる。生成時に (0,0) で見せない（ADR 0008 の決定 7）。device の生成は
     // ドライバの初期化で 160 ms 掛かるので、その前に窓を見せる（ADR 0013 と追補 #1488）。
-    ShowWindow(window_, SW_SHOW);
+    ShowWindow(window_, shown_maximized(fit) ? SW_SHOWMAXIMIZED : SW_SHOW);
     timing_.mark(core::Milestone::window_shown);
     // 最初のフレームまで renderer_ は無い。来た入力は門が捨てる（ADR 0013 の決定 5）。
     const auto rendering = start_rendering();
@@ -264,6 +281,22 @@ std::expected<Direct2DRenderer, RenderFailure> EditorWindow::create_provisional_
     }
     return Direct2DRenderer::create_provisional(
         cover_->handle(), dpi_, timing_, {text_layouts_, warmup_, controller_.display_language()});
+}
+
+void EditorWindow::place_window(const core::WindowFit &fit)
+{
+    const auto fitted = fitted_window(fit);
+    if (!fitted.has_value())
+    {
+        place_at_screen_centre();
+        return;
+    }
+    const core::LayoutRect &bounds = fitted.value().bounds;
+    const auto from = static_cast<int>(fitted.value().dpi);
+    const auto to = static_cast<int>(dpi_);
+    SetWindowPos(window_, nullptr, bounds.left, bounds.top,
+                 MulDiv(core::width_of(bounds), to, from), MulDiv(core::height_of(bounds), to, from),
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
 void EditorWindow::place_at_screen_centre()
@@ -386,7 +419,8 @@ LRESULT EditorWindow::lifetime_message(UINT message, WPARAM word, LPARAM data)
             // 窓は隠さない。見える窓の無いアプリは 5 秒で OS に終わらされ、書く時間が縮む
             // （ADR 0133 の追補 #1340）。
             close_through(ClosingRoute::session_ends,
-                          application::EndSession{application::SessionEnd::window_closed});
+                          application::EndSession{.reason = application::SessionEnd::window_closed,
+                                                  .placement = window_placement_of(window_)});
         }
         return 0;
     case WM_DESTROY:
@@ -541,7 +575,9 @@ void EditorWindow::leave(application::SessionEnd reason)
                       .reason = reason,
                       .unsaved_discarded =
                           !unsaved_kept_ &&
-                          application::next_unsaved_tab(controller_.documents(), 0).has_value()});
+                          application::next_unsaved_tab(controller_.documents(), 0).has_value(),
+                      // 隠す段の前に読む（ADR 0199 の決定 7）。
+                      .placement = window_placement_of(window_)});
 }
 
 void EditorWindow::close_through(ClosingRoute route, const application::EndSession &intent)

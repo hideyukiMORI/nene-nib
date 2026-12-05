@@ -1035,7 +1035,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
 // wrapscan と字下げの expandtab・shiftround（#2088・ADR 0196）も保存しない窓の記憶。magic は Nib の
 // 振る舞いが固定（照合器は magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 25> switch_options{{
+constexpr std::array<SwitchOption, 26> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1093,6 +1093,9 @@ constexpr std::array<SwitchOption, 25> switch_options{{
      { return feature_enabled(settings, EditorFeature::bracket_colors); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.shift_round; }, true},
+    // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10・Vim に無い Nib だけの option）。
+    {"restorewindow", "rsw", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.restore_window; }, true},
 }};
 
 // 表の真偽の option の行。表に無ければ空。
@@ -1766,6 +1769,11 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     {
         combined.indent = next.indent;
         window.indent = next.indent.value();
+    }
+    if (next.restore_window.has_value())
+    {
+        combined.restore_window = next.restore_window;
+        window.restore_window = next.restore_window.value();
     }
     if (next.display.has_value())
     {
@@ -2608,7 +2616,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
-constexpr std::array<std::string_view, 85> fixed_candidates{"colorscheme",
+constexpr std::array<std::string_view, 87> fixed_candidates{"colorscheme",
                                                             fontsize_command,
                                                             guifont_command,
                                                             "set incsearch",
@@ -2655,6 +2663,8 @@ constexpr std::array<std::string_view, 85> fixed_candidates{"colorscheme",
                                                             "set noexpandtab",
                                                             "set shiftround",
                                                             "set noshiftround",
+                                                            "set restorewindow",
+                                                            "set norestorewindow",
                                                             "set caretmotion",
                                                             "set nocaretmotion",
                                                             "set caretmotiontime=",

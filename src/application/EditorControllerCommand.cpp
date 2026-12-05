@@ -1118,7 +1118,8 @@ EditorController::evaluated_ex(std::string_view text) const
     return core::evaluate_ex(text, state_.settings(),
                              core::ExWindowState{state_.appearance(), state_.vim().highlight,
                                                  state_.vim().incsearch, state_.vim().wrapscan,
-                                                 state_.vim_indent(), given_fonts()},
+                                                 state_.vim_indent(), given_fonts(),
+                                                 window_memory_.restore},
                              state_.themes());
 }
 
@@ -1277,6 +1278,12 @@ void EditorController::apply_unsaved_ex(const core::ExResult &result)
     if (indent.has_value())
     {
         state_ = state_.with_vim_indent(indent.value());
+    }
+    // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10）。設定に載せず window.v1 へその場で書く。
+    const auto &restore_window = result.restore_window;
+    if (restore_window.has_value())
+    {
+        set_restore_window(restore_window.value());
     }
 }
 

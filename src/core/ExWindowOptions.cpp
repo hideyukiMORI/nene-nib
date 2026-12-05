@@ -65,6 +65,21 @@ namespace
     result.indent = indent;
     return result;
 }
+
+// `restorewindow` `norestorewindow`（ADR 0199 の決定 10）。wrapscan と同じ `restorewindow=on` の
+// 文言。値を window.v1 に書くのは controller。
+[[nodiscard]] std::optional<ExResult> restore_window_option(std::string_view option)
+{
+    if (option != "restorewindow" && option != "norestorewindow")
+    {
+        return std::nullopt;
+    }
+    const bool wanted = option == "restorewindow";
+    ExResult result{std::nullopt, std::nullopt, std::nullopt,
+                    switch_message("restorewindow", wanted)};
+    result.restore_window = wanted;
+    return result;
+}
 } // namespace
 
 std::optional<ExResult> window_option(std::string_view option, const ExWindowState &window)
@@ -73,6 +88,11 @@ std::optional<ExResult> window_option(std::string_view option, const ExWindowSta
     if (wrapscan.has_value())
     {
         return wrapscan;
+    }
+    auto restore = restore_window_option(option);
+    if (restore.has_value())
+    {
+        return restore;
     }
     return indent_option(option, window);
 }
