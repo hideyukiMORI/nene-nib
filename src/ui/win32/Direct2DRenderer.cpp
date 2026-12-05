@@ -1464,6 +1464,8 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
     switch (pane.role)
     {
     case PaneRole::active:
+        // ゴーストはキャレットの下（縦棒が字の頭に重なって見える・ADR 0200 の決定 3）。
+        draw_ghost(frame, pane.body, text.Get(), area, line);
         // 印が出ている間のキャレットは印の 1 パス（draw_label_pass）が札の後に描く。
         if (!body_caret_hidden(frame) && !motion_labels_shown(pane.lines))
         {
@@ -1476,6 +1478,32 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
         return;
     }
     std::unreachable();
+}
+
+// ゴーストテキスト（ADR 0200 の決定 3・4・#2137）。キャレットの位置から muted の字組みを 1 つ
+// 重ねる。字組みは本文の書式で作って保持せず（BodyTextLayouts::unretained）、折り返さず、本文の欄の
+// 右端で切る（BodyTextPainter::draw_ghost）。値の有無と行は application が決める（ARC-011）。
+void Direct2DRenderer::draw_ghost(const application::EditorFrame &frame,
+                                  const core::BodyLayout &body, IDWriteTextLayout *text,
+                                  const core::LayoutRect &area, const application::LineView &line)
+{
+    if (!frame.ghost.has_value() || frame.ghost.value().line != line.number)
+    {
+        return;
+    }
+    const auto ghost = body_text_.unretained(application::TextLayoutRequest{
+        frame.ghost.value().text, frame.settings,
+        core::TextViewGeometry{std::max(core::width_of(body.content), 1), body.line_height, dpi_},
+        core::DisplayForm::text});
+    LineUtf16Evaluation positions(line.display.text);
+    brush_->SetColor(to_color(frame.palette.muted));
+    if (!ghost ||
+        !body_painter().draw_ghost(
+            text, area, positions.units_of(displayed(line.display, windowed_column(frame.caret, line))),
+            frame.caret.affinity, ghost.value().Get(), body.content.right))
+    {
+        text_failure_ = RenderFailure::directwrite;
+    }
 }
 
 // 現在行の面と行番号の強調は操作中の枠だけ（採用案の案 A）。もう 1 つの枠は同じ関数を通り、

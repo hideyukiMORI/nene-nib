@@ -765,6 +765,7 @@ void verify_completion_face_contracts()
     verify_commits();
     verify_vim_insert_completion();
     verify_completion_confirm();
+    verify_ghost_text();
 }
 
 void verify_completion_face_scope()

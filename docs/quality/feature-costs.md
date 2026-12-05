@@ -23,5 +23,6 @@
 | indentguides | オフの道は `features=` の真偽を 1 つ読むだけで欄を作らない（ADR 0193 の決定 6）。オンの費用は任意のベンチ `indentguides-single-key` で設計席が測ってから、この表に行を足す（測るまで段の印なし・ADR 0170 の追補 3） |
 | list | オフの道は `features=` の真偽を 1 つ読むだけで欄を作らない（ADR 0193 の決定 6）。オンの費用は任意のベンチ `list-single-key` で設計席が測ってから、この表に行を足す（測るまで段の印なし・ADR 0170 の追補 3） |
 | bracketcolors | オフの道は `features=` の真偽を 1 つ読むだけで欄を作らない（ADR 0193 の決定 6）。オンの費用は任意のベンチ `bracketcolors-single-key`（`matchparen-single-key` と同じ文書と試行で、その差が増分）で設計席が測ってから、この表に行を足す（測るまで段の印なし・ADR 0170 の追補 3） |
+| ghosttext | 補完の面が閉じている間は何も読まない（ADR 0200 の決定 10）。面が出ている frame だけが `features=` の真偽を 1 つ読み、オンなら行末に字組みを 1 つ重ねる。オンの費用は任意のベンチ `completion-ghost-single-key`（替え玉のサーバーで面を出した 1 打鍵）で設計席が測ってから、この表に行を足す（測るまで段の印なし・ADR 0170 の追補 3） |
 
 行を足すときは、任意のベンチ（`OPTIONAL_BENCHES`）で測った A/B の記録（日・機械・数字）を品質の記録に残し、その行をここに写して `feature_costs` の同じ行の `single_key_delta_us` と `bench` を埋める。

@@ -1505,6 +1505,8 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.start_screen = start_screen_view();
     result.context_menu = context_menu_view();
     result.completion = completion_view();
+    // ゴーストテキスト（ADR 0200 の決定 2・#2137）。出さないときの分岐は shown_ghost の入口。
+    result.ghost = shown_ghost(result);
     result.settings_panel = settings_view();
     result.caret_motion = caret_motion_clock_;
     result.caret_sparks = caret_sparks_clock_;

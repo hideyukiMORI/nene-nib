@@ -76,6 +76,8 @@ void verify_completion_face_scope();
 void verify_vim_insert_completion();
 // 契約 --completion-face の自動で開いた面の確定（#1971・CompletionConfirmTests.cpp）。
 void verify_completion_confirm();
+// 契約 --completion-face のゴーストテキスト（#2137・GhostTextTests.cpp）。
+void verify_ghost_text();
 
 // HistoryTests.cpp
 void verify_history_contracts();

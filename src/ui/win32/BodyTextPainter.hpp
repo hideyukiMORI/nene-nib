@@ -3,11 +3,13 @@
 #include "BodyGlyphRun.hpp"
 #include "BodyTextLayout.hpp"
 #include "BodyTextLayouts.hpp"
+#include "CaretAffinity.hpp"
 #include "GlyphPieces.hpp"
 #include "LayoutRect.hpp"
 #include "RenderFailure.hpp"
 #include "ReplacedTint.hpp"
 #include "ReplacedTints.hpp"
+#include "TextLayoutPoint.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -198,6 +200,28 @@ template <typename Target, typename Layouts = BodyTextLayouts> class BodyTextPai
             draw_glyph_runs(runs.subspan(tint.first, tint.last - tint.first), origin);
             target_.PopAxisAlignedClip();
         }
+    }
+
+    // ゴーストテキスト（ADR 0200 の決定 3・#2137）。行の layout text の units（キャレット）の位置から、
+    // 保持しない字組み ghost を 1 つ重ね、x が right より右の字を切る（本文の欄の右端）。色は呼び手が
+    // 置く。位置を引けなければ偽。
+    [[nodiscard]] bool draw_ghost(IDWriteTextLayout *text, const core::LayoutRect &area,
+                                  UINT32 units, core::CaretAffinity affinity,
+                                  IDWriteTextLayout *ghost, std::int32_t right)
+    {
+        const auto point = text_layout_point(text, units, affinity);
+        if (!point)
+        {
+            return false;
+        }
+        const auto origin = D2D1::Point2F(static_cast<float>(area.left) + point.value().x,
+                                          static_cast<float>(area.top) + point.value().y);
+        target_.PushAxisAlignedClip(D2D1::RectF(origin.x, origin.y, static_cast<float>(right),
+                                                origin.y + ghost->GetMaxHeight()),
+                                    D2D1_ANTIALIAS_MODE_ALIASED);
+        target_.DrawTextLayout(origin, ghost, brush_);
+        target_.PopAxisAlignedClip();
+        return true;
     }
 
   private:

@@ -19,6 +19,7 @@
 #include "CompletionEntries.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionFace.hpp"
+#include "CompletionGhost.hpp"
 #include "CompletionRowView.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionSource.hpp"
@@ -29,12 +30,18 @@
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
 #include "EditorControllerDetail.hpp"
+#include "EditorFeature.hpp"
+#include "EditorFrame.hpp"
+#include "FeatureCosts.hpp"
+#include "GhostText.hpp"
 #include "InsertText.hpp"
 #include "LanguageAnswers.hpp"
 #include "LanguageCompletion.hpp"
 #include "LanguageServerPhase.hpp"
 #include "LanguageServerSlot.hpp"
 #include "LineEnding.hpp"
+#include "LineNumber.hpp"
+#include "LineView.hpp"
 #include "LspCompletionList.hpp"
 #include "LspDiagnostics.hpp"
 #include "LspPosition.hpp"
@@ -657,7 +664,13 @@ bool EditorController::completion_commits(CompletionCommitKey key) const
         }
         break;
     case CompletionCommitKey::tab:
-        break;
+    {
+        // Tab の行はゴーストと同じ 1 本（ADR 0200 の決定 1）。
+        const auto edit = completion_tab_edit();
+        return edit.has_value() &&
+               state_.text().text_range(edit.value().first.begin, edit.value().first.end) !=
+                   edit.value().second;
+    }
     }
     const auto [range, text] = completion_edit(completion_.value(), completion_.value().selected);
     return state_.text().text_range(range.begin, range.end) != text;
@@ -946,13 +959,18 @@ bool EditorController::triggered_confirm_took(const core::VimKey &key)
     {
         return false;
     }
-    // ↑↓ で選んでいれば（#2024）、Enter も Tab もその行で確定する。
+    // Tab は completion_tab_row の行（選んでいればその行・選んでいなければ直せるいちばん上・
+    // ADR 0200 の決定 1）。↑↓ で選んでいれば（#2024）、Enter もその行で確定する。
+    if (tab)
+    {
+        return auto_tab_took();
+    }
     if (completion_.value().stepped)
     {
         choose_auto_vim_row(completion_.value().selected);
         return true;
     }
-    return tab && auto_tab_took();
+    return false;
 }
 
 // engine の補完へ移った面の Enter と Tab。選んでいる候補があればそれで確定し、元の接頭辞を選んで
@@ -1021,17 +1039,15 @@ bool EditorController::completion_takes_arrows() const noexcept
            !state_.composition().has_value() && !state_.command_input().has_value();
 }
 
-// engine の外の面の Tab。engine の語に直せる候補のいちばん上で確定する（無ければ偽・Vim のまま）。
+// engine の外の面の Tab。completion_tab_row の行で確定する（無ければ偽・Vim のまま）。
 bool EditorController::auto_tab_took()
 {
-    const auto rows = auto_vim_rows();
-    const auto top = std::ranges::find_if(rows, [](const std::optional<core::CompletionEntry> &row)
-                                          { return row.has_value(); });
-    if (top == rows.end())
+    const auto row = completion_tab_row();
+    if (!row.has_value())
     {
         return false;
     }
-    choose_auto_vim_row(static_cast<std::size_t>(top - rows.begin()));
+    choose_auto_vim_row(row.value());
     return true;
 }
 
@@ -1301,23 +1317,154 @@ std::vector<std::optional<core::CompletionEntry>> EditorController::auto_vim_row
         return rows;
     }
     const CompletionSession &session = completion_.value();
-    const auto typed = vim_completion_span(session.origin, session.requested);
     rows.reserve(session.shown.size());
-    for (const std::size_t position : session.shown)
+    for (std::size_t index = 0; index < session.shown.size(); ++index)
     {
-        core::CompletionEntry entry = session.entries.at(position);
-        auto text = typed.has_value() ? vim_completion_text(typed.value(), session.origin, entry)
-                                      : std::nullopt;
-        if (!text.has_value())
-        {
-            rows.emplace_back(std::nullopt);
-            continue;
-        }
-        entry.insert = std::move(text).value();
-        entry.range.reset();
-        rows.emplace_back(std::move(entry));
+        rows.push_back(auto_vim_row(session, index));
     }
     return rows;
+}
+
+std::optional<core::CompletionEntry>
+EditorController::auto_vim_row(const CompletionSession &session, std::size_t index) const
+{
+    const auto typed = vim_completion_span(session.origin, session.requested);
+    core::CompletionEntry entry = session.entries.at(session.shown.at(index));
+    auto text = typed.has_value() ? vim_completion_text(typed.value(), session.origin, entry)
+                                  : std::nullopt;
+    if (!text.has_value())
+    {
+        return std::nullopt;
+    }
+    entry.insert = std::move(text).value();
+    entry.range.reset();
+    return entry;
+}
+
+// ------------------------------------------------- Tab で入る候補とゴーストテキスト（#2137）
+
+std::optional<std::size_t> EditorController::completion_tab_row() const
+{
+    if (!completion_.has_value() || !has_rows(completion_.value()))
+    {
+        return std::nullopt;
+    }
+    const CompletionSession &session = completion_.value();
+    switch (state_.mode())
+    {
+    case core::EditMode::ordinary:
+        return session.selected < session.shown.size() ? std::optional{session.selected}
+                                                       : std::nullopt;
+    case core::EditMode::vim:
+        break;
+    }
+    if (session.by_hand || state_.vim().insert_completion != nullptr)
+    {
+        return std::nullopt;
+    }
+    return auto_tab_row(session);
+}
+
+// Vim の engine の外の自動の面の Tab の行（選んでいればその行・選んでいなければ直せるいちばん上）。
+std::optional<std::size_t> EditorController::auto_tab_row(const CompletionSession &session) const
+{
+    if (session.stepped)
+    {
+        return session.selected < session.shown.size() ? std::optional{session.selected}
+                                                       : std::nullopt;
+    }
+    for (std::size_t index = 0; index < session.shown.size(); ++index)
+    {
+        if (auto_vim_row(session, index).has_value())
+        {
+            return index;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::pair<core::OffsetRange, std::string>>
+EditorController::completion_tab_edit() const
+{
+    const auto row = completion_tab_row();
+    if (!completion_.has_value() || !row.has_value())
+    {
+        return std::nullopt;
+    }
+    const CompletionSession &session = completion_.value();
+    switch (state_.mode())
+    {
+    case core::EditMode::ordinary:
+        return completion_edit(session, row.value());
+    case core::EditMode::vim:
+        break;
+    }
+    const auto entry = auto_vim_row(session, row.value());
+    if (!entry.has_value())
+    {
+        return std::nullopt;
+    }
+    return std::pair{core::OffsetRange{session.origin, state_.selection().caret},
+                     entry.value().insert};
+}
+
+namespace
+{
+// キャレットの行が lines に載っていて、巨大な行の窓でないか（ADR 0200 の決定 3・ADR 0140）。
+[[nodiscard]] bool plain_caret_line(const EditorFrame &frame, core::LineNumber line)
+{
+    const auto shown = std::ranges::find_if(frame.lines, [line](const LineView &view)
+                                            { return view.number == line; });
+    return shown != frame.lines.end() && !shown->window.active;
+}
+} // namespace
+
+// 出す条件（ADR 0200 の決定 1・3）: 機能がオン・面が見えている・本文の行がある（格子・全面の
+// プレビュー・問いの間は lines が空）・変換中でない・Vim なら INSERT で左辺の待ちが無い・
+// キャレットが行末・Tab の確定が語の頭より前を置き換えない・入る字が打った字で始まる。
+std::optional<GhostText> EditorController::shown_ghost(const EditorFrame &frame) const
+{
+    if (!frame.completion.has_value() || !completion_.has_value() ||
+        !core::feature_enabled(state_.settings(), core::EditorFeature::ghost_text) ||
+        frame.lines.empty() || frame.composition.has_value() ||
+        (state_.mode() == core::EditMode::vim &&
+         (state_.vim().mode != core::VimMode::insert || !state_.key_map_pending().empty())))
+    {
+        return std::nullopt;
+    }
+    const CompletionSession &session = completion_.value();
+    const core::Offset caret = state_.selection().caret;
+    const core::LineNumber line = state_.text().line_containing(caret);
+    const auto row = completion_tab_row();
+    const auto edit = completion_tab_edit();
+    if (caret.value != state_.text().line_end(line).value || !plain_caret_line(frame, line) ||
+        !row.has_value() || !edit.has_value() || edit.value().first.begin < session.origin ||
+        replaces_before_origin(session, row.value()))
+    {
+        return std::nullopt;
+    }
+    auto rest = ghost_remainder(state_.text().text_range(edit.value().first.begin, caret),
+                                edit.value().second);
+    if (!rest.has_value())
+    {
+        return std::nullopt;
+    }
+    return GhostText{line, std::move(rest).value()};
+}
+
+// Vim の自動の面の row 番目の候補の `textEdit` が語の頭より前から始まるか（engine の語に直すときに
+// 前の本文を外した候補・依頼書の決め: ゴーストを出さない）。通常モードは偽（範囲の始まりで比べる）。
+bool EditorController::replaces_before_origin(const CompletionSession &session,
+                                              std::size_t row) const
+{
+    if (state_.mode() == core::EditMode::ordinary)
+    {
+        return false;
+    }
+    const core::CompletionEntry &raw = session.entries.at(session.shown.at(row));
+    const auto entry = auto_vim_row(session, row);
+    return raw.range.has_value() && entry.has_value() &&
+           entry.value().insert != inserted_text(raw.insert, "\n");
 }
 
 std::optional<CompletionView> EditorController::completion_view() const
