@@ -59,19 +59,42 @@ constexpr std::int32_t grab_dips = 160;
     return LayoutRect{recorded.x, recorded.y, recorded.x + width, recorded.y + height};
 }
 
-// 最大化の記録の帯が掛かる画面（大きさは問わない・2026-12-06 の追補）。無ければ空。
-[[nodiscard]] std::optional<ScreenArea> band_screen(const WindowPlacement &recorded,
-                                                    std::span<const ScreenArea> screens) noexcept
+// 記録をこの画面に置けるか（大きさも帯も見る）。
+[[nodiscard]] bool fits_whole(const WindowPlacement &recorded, const ScreenArea &screen) noexcept
 {
+    return placed_on(recorded, screen).has_value();
+}
+
+// 最大化の記録の帯がこの画面に掛かるか（大きさは問わない・2026-12-06 の追補）。
+[[nodiscard]] bool band_only(const WindowPlacement &recorded, const ScreenArea &screen) noexcept
+{
+    return screen.dpi != 0 &&
+           band_grabbable(recorded, scaled(recorded.width, recorded.dpi, screen.dpi), screen);
+}
+
+// 置ける画面が 2 つ以上あるときの選び方の 1 本（#2207・ADR 0199 の 2026-12-06 の追補 2）:
+// DPI が記録の DPI と同じ画面を先に採り、無ければ列の順で最初。無ければ空。
+[[nodiscard]] std::optional<ScreenArea>
+chosen_screen(const WindowPlacement &recorded, std::span<const ScreenArea> screens,
+              bool (*fits)(const WindowPlacement &, const ScreenArea &) noexcept) noexcept
+{
+    std::optional<ScreenArea> first;
     for (const ScreenArea &screen : screens)
     {
-        if (screen.dpi != 0 &&
-            band_grabbable(recorded, scaled(recorded.width, recorded.dpi, screen.dpi), screen))
+        if (!fits(recorded, screen))
+        {
+            continue;
+        }
+        if (screen.dpi == recorded.dpi)
         {
             return screen;
         }
+        if (!first.has_value())
+        {
+            first = screen;
+        }
     }
-    return std::nullopt;
+    return first;
 }
 } // namespace
 
@@ -97,17 +120,16 @@ WindowFit window_fit(const std::optional<WindowPlacement> &recorded,
     {
         return DefaultWindow{false};
     }
-    for (const ScreenArea &screen : screens)
+    const auto screen = chosen_screen(placement, screens, fits_whole);
+    const auto bounds = screen.has_value() ? placed_on(placement, screen.value()) : std::nullopt;
+    if (screen.has_value() && bounds.has_value())
     {
-        const auto bounds = placed_on(placement, screen);
-        if (bounds.has_value())
-        {
-            return FittedWindow{bounds.value(), screen.dpi, placement.maximized};
-        }
+        return FittedWindow{bounds.value(), screen.value().dpi, placement.maximized};
     }
     // 最大化の記録は、通常時の大きさが収まらなくても帯の掛かる画面で最大化する（通常時の矩形は
     // その画面の既定・ADR 0199 の 2026-12-06 の追補）。
-    const auto zoomed = placement.maximized ? band_screen(placement, screens) : std::nullopt;
+    const auto zoomed =
+        placement.maximized ? chosen_screen(placement, screens, band_only) : std::nullopt;
     if (zoomed.has_value())
     {
         return FittedWindow{default_window_bounds(zoomed.value()), zoomed.value().dpi, true};

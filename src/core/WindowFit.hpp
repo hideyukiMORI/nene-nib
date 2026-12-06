@@ -26,6 +26,8 @@ using WindowFit = std::variant<FittedWindow, DefaultWindow>;
 // そのまま戻す。整数演算だけ（std::lround を呼ばない）。
 // 例外は最大化の記録だけ（2026-12-06 の追補）: 大きさが収まらなくても帯が掛かる画面があれば、
 // その画面で最大化する（通常時の矩形はその画面の default_window_bounds）。無ければ初期値で最大化。
+// 置ける画面が 2 つ以上あれば（拡大率の違う画面をまたいだ窓）、DPI が記録の DPI と同じ画面を
+// 先に採り、無ければ列の順で最初（#2207）。最大化の例外の画面も同じ選び方。
 [[nodiscard]] WindowFit window_fit(const std::optional<WindowPlacement> &recorded,
                                    std::span<const ScreenArea> screens) noexcept;
 
