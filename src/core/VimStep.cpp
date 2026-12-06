@@ -1128,7 +1128,7 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
 // nullopt（`\` は回数と名指しも捨てる leader_started・ADR 0163）。
 [[nodiscard]] std::optional<VimPrefix> prefix_of(VimAction action) noexcept
 {
-    constexpr std::array<std::pair<VimAction, VimPrefix>, 9> prefixes{
+    constexpr std::array<std::pair<VimAction, VimPrefix>, 10> prefixes{
         {{VimAction::prefix_g, VimPrefix::g},
          {VimAction::prefix_z, VimPrefix::z},
          {VimAction::replay_macro, VimPrefix::at},
@@ -1137,7 +1137,8 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
          {VimAction::prefix_mark_line, VimPrefix::mark_line},
          {VimAction::prefix_mark_exact, VimPrefix::mark_exact},
          {VimAction::prefix_bracket_back, VimPrefix::bracket_back},
-         {VimAction::prefix_bracket_forward, VimPrefix::bracket_forward}}};
+         {VimAction::prefix_bracket_forward, VimPrefix::bracket_forward},
+         {VimAction::prefix_zet, VimPrefix::zet}}};
     for (const auto &[from, prefix] : prefixes)
     {
         if (from == action)
@@ -2360,6 +2361,8 @@ namespace
         return detail::leader_leader_step(state, view, key);
     case VimPrefix::g_references:
         return g_references_step(state, key);
+    case VimPrefix::zet:
+        return detail::zet_step(state, key);
     }
     std::unreachable();
 }
@@ -2882,119 +2885,5 @@ VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
         state, view,
         change_marked(view, command_motion_recorded(state, view, std::move(step), motion.typed)),
         VimKey{VimSpecialKey::enter});
-}
-
-namespace
-{
-[[nodiscard]] bool replaces_block(const std::vector<VimBlockEdit> &edits) noexcept
-{
-    return std::ranges::any_of(edits, [](const VimBlockEdit &edit)
-                               { return !is_empty(edit.range) || !edit.utf8.empty(); });
-}
-
-[[nodiscard]] bool replaces(const VimNoEffect &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimMoveTo &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimNavigate &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimSelect &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimRemoveRange &effect) noexcept
-{
-    return !is_empty(effect.range);
-}
-[[nodiscard]] bool replaces(const VimRemoveLines &effect) noexcept
-{
-    return !is_empty(effect.range);
-}
-[[nodiscard]] bool replaces(const VimInsertString &effect) noexcept
-{
-    return !effect.utf8.empty();
-}
-[[nodiscard]] bool replaces(const VimNewLine &) noexcept
-{
-    return true;
-}
-[[nodiscard]] bool replaces(const VimInsertAt &effect) noexcept
-{
-    return !effect.utf8.empty();
-}
-[[nodiscard]] bool replaces(const VimReplaceRange &effect) noexcept
-{
-    return !is_empty(effect.range) || !effect.utf8.empty();
-}
-[[nodiscard]] bool replaces(const VimRemoveBlock &effect) noexcept
-{
-    return replaces_block(effect.edits);
-}
-[[nodiscard]] bool replaces(const VimReplaceBlock &effect) noexcept
-{
-    return replaces_block(effect.edits);
-}
-[[nodiscard]] bool replaces(const VimInsertBlock &effect) noexcept
-{
-    return replaces_block(effect.edits);
-}
-[[nodiscard]] bool replaces(const VimUndo &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimRedo &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimOpenCommandLine &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimOpenSearch &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimReplay &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimSwitchTab &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimWindowCommand &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const PaneSizing &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimLanguageQuery &) noexcept
-{
-    return false;
-}
-[[nodiscard]] bool replaces(const VimDiagnosticCommand &) noexcept
-{
-    return false;
-}
-// `:s///c` は置いた当たりがあるときだけ本文を置き換える（`n` `q` は動くだけ）。
-[[nodiscard]] bool replaces(const VimConfirmSubstitute &effect) noexcept
-{
-    return !effect.edits.empty();
-}
-} // namespace
-
-// u と Ctrl-r は Vim の u_save を呼ばない（undo の単位を作らない）ので本文を置き換えても数えない。
-// 効果の種類が増えたら上の多重定義が足りずにコンパイルが落ちる（CPP-002）。
-bool vim_replaces_text(const VimEffect &effect) noexcept
-{
-    return std::visit([](const auto &chosen) { return replaces(chosen); }, effect);
 }
 } // namespace nenenib::core

@@ -54,7 +54,7 @@ constexpr char32_t tab_character = 0x09;
 // NORMAL の鍵 → 動作の表（ADR 0012 の決定 5 / ADR 0015 の決定 6 / CPP-012）。分岐で書くと
 // 関数長で落ちる（T8）。数字は表に無い。回数として積むほうが先で、'0' だけは回数が空のときに
 // 行頭として引かれる。
-constexpr std::array<VimBinding, 85> normal_bindings{
+constexpr std::array<VimBinding, 86> normal_bindings{
     {{U'h', VimAction::move_left},
      {U'j', VimAction::move_down},
      {line_feed, VimAction::move_down},
@@ -138,6 +138,7 @@ constexpr std::array<VimBinding, 85> normal_bindings{
      {U'R', VimAction::replace_mode},
      {U'&', VimAction::repeat_substitute},
      {U'S', VimAction::substitute_line},
+     {U'Z', VimAction::prefix_zet},
      {backslash_character, VimAction::prefix_leader},
      {U'K', VimAction::language_hover}}};
 
@@ -287,7 +288,8 @@ constexpr std::array<VimActionBinding, vim_action_count> action_groups{
      {VimAction::prefix_bracket_forward, VimActionGroup::input_wait},
      {VimAction::language_diagnostic, VimActionGroup::language},
      {VimAction::prefix_g_references, VimActionGroup::input_wait},
-     {VimAction::language_symbols, VimActionGroup::language}}};
+     {VimAction::language_symbols, VimActionGroup::language},
+     {VimAction::prefix_zet, VimActionGroup::input_wait}}};
 
 // オペレータの後ろで範囲になる動作。ここに無い鍵（x i a …）は保留中のオペレータを打ち消す。
 constexpr std::array<VimMotionBinding, 42> motion_bindings{
