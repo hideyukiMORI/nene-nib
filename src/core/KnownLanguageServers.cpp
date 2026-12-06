@@ -299,12 +299,12 @@ void append_segment(std::string &joined, std::string_view segment)
     std::size_t at_right = 0;
     while (at_left < left.size() || at_right < right.size())
     {
-        const auto [part_left, next_left] =
-            at_left < left.size() ? version_part(left, at_left)
-                                  : std::pair{std::string_view{"0"}, left.size()};
-        const auto [part_right, next_right] =
-            at_right < right.size() ? version_part(right, at_right)
-                                    : std::pair{std::string_view{"0"}, right.size()};
+        const auto [part_left, next_left] = at_left < left.size()
+                                                ? version_part(left, at_left)
+                                                : std::pair{std::string_view{"0"}, left.size()};
+        const auto [part_right, next_right] = at_right < right.size()
+                                                  ? version_part(right, at_right)
+                                                  : std::pair{std::string_view{"0"}, right.size()};
         if (part_left.size() != part_right.size())
         {
             return part_left.size() > part_right.size();

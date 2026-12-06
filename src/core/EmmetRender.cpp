@@ -59,8 +59,8 @@ constexpr std::size_t field_digit_limit = 6;
            has_newline(text) || (has_field(text) && !node.children.empty());
 }
 
-// 前後に続く行内の節の数（自分を含む）。比べるのは inline_break_count 以上かだけなので、そこで数える
-// のを打ち切る（`span*10000` の各節が並びの全部を歩かない）。
+// 前後に続く行内の節の数（自分を含む）。比べるのは inline_break_count 以上かだけなので、そこで数え
+// るのを打ち切る（`span*10000` の各節が並びの全部を歩かない）。
 constexpr std::size_t inline_break_count = 3;
 
 [[nodiscard]] std::size_t adjacent_inline(Siblings items, std::size_t index) noexcept
@@ -88,10 +88,9 @@ constexpr std::size_t inline_break_count = 3;
 [[nodiscard]] bool inline_breaks(const EmmetNode &node, Siblings items, std::size_t index,
                                  const EmmetNode *parent)
 {
-    const bool after_block = index == 0
-                                 ? !std::ranges::all_of(items, [](const EmmetNode &item)
-                                                        { return is_inline(item); })
-                                 : !is_inline(items[index - 1]);
+    const bool after_block = index == 0 ? !std::ranges::all_of(items, [](const EmmetNode &item)
+                                                               { return is_inline(item); })
+                                        : !is_inline(items[index - 1]);
     if (after_block || adjacent_inline(items, index) >= inline_break_count)
     {
         return true;
@@ -273,7 +272,8 @@ void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
     out.text += "=\"";
     const std::string_view empty =
         emmet_boolean_attribute(attribute.name) ? std::string_view{attribute.name} : "${0}";
-    write_value(out, attribute.value.has_value() ? std::string_view{attribute.value.value()} : empty);
+    write_value(out,
+                attribute.value.has_value() ? std::string_view{attribute.value.value()} : empty);
     out.text += '"';
 }
 
@@ -293,8 +293,7 @@ void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
 }
 
 // 改行を挟んで 1 段深く書く（inner が真のとき）。
-template <typename Write>
-void write_inner(EmmetOutput &out, bool inner, Write write)
+template <typename Write> void write_inner(EmmetOutput &out, bool inner, Write write)
 {
     if (inner)
     {
@@ -355,7 +354,8 @@ void write_element(EmmetOutput &out, const EmmetNode &node)
 }
 
 // 1 つの節を書く（上流の element）。行を分ける節は前で改行し、並びの最後なら親の閉じるタグの前でも
-// 改行する。出力が emmet_output_limit を越えたら、残りの節は書かない（越えた分は節 1 つの大きさまで）。
+// 改行する。出力が emmet_output_limit を越えたら、残りの節は書かない（越えた分は節 1 つの大きさま
+// で）。
 void render_node(EmmetOutput &out, Siblings items, std::size_t index, const EmmetNode *parent)
 {
     if (out.text.size() > emmet_output_limit)

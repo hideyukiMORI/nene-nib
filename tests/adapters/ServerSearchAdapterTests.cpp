@@ -1,10 +1,9 @@
 // Issue #1945（LSP 段 S4）: 言語サーバーの探し（find_language_servers と
-// Win32LanguageServerSearch）を、 作った一時のフォルダを置き場にして確かめる（本物の PATH
-// に依らない）。一時フォルダは
-// temporary_test_directory（#1103）の中に作る。時刻は読まず、待つのは合図の受け皿（セマフォ）だけで、
-// 止まらないときは CTest の制限時間で落ちる。`--system`
-// はこの機械の置き場（system_search_places）で 表の候補を探して見つかった物を出す道具で、CTest
-// に載せない（何も起こさず、窓も出さない）。
+// Win32LanguageServerSearch）を、 作った一時のフォルダを置き場にして確かめる（本物の PATH に依らな
+// い）。一時フォルダは temporary_test_directory（#1103）の中に作る。時刻は読まず、待つのは合図の受
+// け皿（セマフォ）だけで、止まらないときは CTest の制限時間で落ちる。`--system` はこの機械の置き場
+// （system_search_places）で 表の候補を探して見つかった物を出す道具で、CTest に載せない（何も起こさ
+// ず、窓も出さない）。
 #include "FoundLanguageServer.hpp"
 #include "KnownLanguageServers.hpp"
 #include "LanguageServerCandidate.hpp"
@@ -219,15 +218,15 @@ void verify_found(const Places &made)
            "without an extension place the extension script is not found");
     auto missing_extension = made.places;
     missing_extension.extension_roots = {under(made.root, L"absent-ext")};
-    expect(!adapters::find_language_servers(sample_probes(), missing_extension, {})
-                .at(9)
-                .has_value(),
-           "an extension place whose folder does not exist finds nothing");
+    expect(
+        !adapters::find_language_servers(sample_probes(), missing_extension, {}).at(9).has_value(),
+        "an extension place whose folder does not exist finds nothing");
     missing_extension.extension_roots.push_back(under(made.root, L"ext"));
-    expect(script_of(adapters::find_language_servers(sample_probes(), missing_extension, {})
-                         .at(9)) == utf8_of(under(made.root, L"ext\\ms-vscode.powershell-2025.10.0"
-                                                             L"\\modules\\Start-EditorServices.ps1")),
-           "a missing extension place is skipped and the next place is searched");
+    expect(
+        script_of(adapters::find_language_servers(sample_probes(), missing_extension, {}).at(9)) ==
+            utf8_of(under(made.root, L"ext\\ms-vscode.powershell-2025.10.0"
+                                     L"\\modules\\Start-EditorServices.ps1")),
+        "a missing extension place is skipped and the next place is searched");
     auto no_node = made.places;
     no_node.folders = {under(made.root, L"bin")};
     const auto without = adapters::find_language_servers(sample_probes(), no_node, {});
@@ -310,10 +309,10 @@ int print_system()
         std::printf("%-30s %s %s\n", probes.at(index).program.c_str(),
                     executable.empty() ? "-" : executable.c_str(), script.c_str());
         const auto &candidate = candidates.at(index);
-        const auto line =
-            executable.empty() ? std::nullopt
-                               : core::language_server_command_text(executable, candidate.leading,
-                                                                    script, candidate.arguments);
+        const auto line = executable.empty()
+                              ? std::nullopt
+                              : core::language_server_command_text(executable, candidate.leading,
+                                                                   script, candidate.arguments);
         if (line.has_value())
         {
             std::printf("%-30s command: %s\n", "", line.value().c_str());

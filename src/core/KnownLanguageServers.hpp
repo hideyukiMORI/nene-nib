@@ -37,8 +37,8 @@ npm_bin_script(std::string_view manifest, std::string_view package, std::string_
 // 物）のうち、版がいちばん新しい物の添字（#2136）。版は段ごとに数として比べる（`2025.10.0` は
 // `2025.4.0` より新しい）。形の違う名前（別の拡張・`-preview`・版の無い物）は数えない。1 つも
 // 無ければ値なし。同じ版が 2 つあれば先の物。
-[[nodiscard]] std::optional<std::size_t> newest_extension_folder(std::span<const std::string> folders,
-                                                                 std::string_view extension) noexcept;
+[[nodiscard]] std::optional<std::size_t>
+newest_extension_folder(std::span<const std::string> folders, std::string_view extension) noexcept;
 
 // 設定の `lsp.<name>.command` に書く 1 行（application の server_launch_of が読み戻す形）。
 // executable と script（空なら無し）は空白を含めば `"` で囲み、leading（スクリプトの前の引数・
