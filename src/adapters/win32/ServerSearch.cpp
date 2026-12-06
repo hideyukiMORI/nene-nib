@@ -295,7 +295,9 @@ found_program(const ServerSearchPlaces &places, const application::LanguageServe
 }
 
 // 拡張の置き場 root の直下の `<extension>-<版>` のフォルダのうち、script のファイルが在って版の
-// いちばん新しい物の script の絶対パス（版の比べは core::newest_extension_folder・#2136）。
+// いちばん新しい物の script の絶対パス（版の比べは core::newest_extension_folder・#2136）。名前を
+// 先に core::extension_folder で振り分け、当たったフォルダの中だけを見る（ほかの拡張を覗かない・
+// D132 は `ms-vscode.powershell-<版>` を読む事だけ）。
 [[nodiscard]] std::optional<std::wstring>
 extension_script(const std::wstring &root, const application::LanguageServerProbe &probe,
                  const std::wstring &script)
@@ -304,9 +306,13 @@ extension_script(const std::wstring &root, const application::LanguageServerProb
     std::vector<std::wstring> files;
     for (const auto &folder : subfolders(root))
     {
-        std::wstring file = joined(folder, script);
         const auto name = core::to_utf8(folder.substr(folder.find_last_of(L'\\') + 1));
-        if (name.has_value() && plain_file(file))
+        if (!name.has_value() || !core::extension_folder(name.value(), probe.extension))
+        {
+            continue;
+        }
+        std::wstring file = joined(folder, script);
+        if (plain_file(file))
         {
             names.push_back(name.value());
             files.push_back(std::move(file));

@@ -106,15 +106,19 @@ struct Places
 };
 
 // 拡張の置き場 root: 2025.4.0 と 2025.10.0 はスクリプトが在り、2026.1.0 は無い（新しい版でも
-// 選ばない）。
+// 選ばない）。関係の無い拡張と `-preview-<版>` は同じ相対パスのスクリプトを持つが、名前で外れる
+// （#2144 のレビュー）。
 void make_extensions(const std::wstring &root)
 {
-    for (const std::wstring_view version : {L"2025.4.0", L"2025.10.0", L"2026.1.0"})
+    for (const std::wstring_view name :
+         {L"ms-vscode.powershell-2025.4.0", L"ms-vscode.powershell-2025.10.0",
+          L"ms-vscode.powershell-2026.1.0", L"other.ext-9999.0.0",
+          L"ms-vscode.powershell-preview-2027.1.0"})
     {
-        const std::wstring folder = under(root, L"ms-vscode.powershell-" + std::wstring{version});
+        const std::wstring folder = under(root, name);
         make_folder(folder);
         make_folder(under(folder, L"modules"));
-        if (version != L"2026.1.0")
+        if (name != L"ms-vscode.powershell-2026.1.0")
         {
             make_file(under(folder, L"modules\\Start-EditorServices.ps1"), "#");
         }
@@ -205,13 +209,25 @@ void verify_found(const Places &made)
                script_of(found.at(9)) ==
                    utf8_of(under(made.root, L"ext\\ms-vscode.powershell-2025.10.0\\modules\\"
                                             L"Start-EditorServices.ps1")),
-           "an extension script is the newest version that has it, paired with its program");
+           "an extension script is the newest version that has it, paired with its program, and "
+           "an unrelated extension or the preview extension with the same script is not chosen");
     expect(!found.at(10).has_value() && !found.at(11).has_value(),
            "without the program or with a script outside the extension nothing is found");
     auto no_extension = made.places;
     no_extension.extension_roots.clear();
     expect(!adapters::find_language_servers(sample_probes(), no_extension, {}).at(9).has_value(),
            "without an extension place the extension script is not found");
+    auto missing_extension = made.places;
+    missing_extension.extension_roots = {under(made.root, L"absent-ext")};
+    expect(!adapters::find_language_servers(sample_probes(), missing_extension, {})
+                .at(9)
+                .has_value(),
+           "an extension place whose folder does not exist finds nothing");
+    missing_extension.extension_roots.push_back(under(made.root, L"ext"));
+    expect(script_of(adapters::find_language_servers(sample_probes(), missing_extension, {})
+                         .at(9)) == utf8_of(under(made.root, L"ext\\ms-vscode.powershell-2025.10.0"
+                                                             L"\\modules\\Start-EditorServices.ps1")),
+           "a missing extension place is skipped and the next place is searched");
     auto no_node = made.places;
     no_node.folders = {under(made.root, L"bin")};
     const auto without = adapters::find_language_servers(sample_probes(), no_node, {});

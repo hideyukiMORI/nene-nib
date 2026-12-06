@@ -16,6 +16,7 @@
 #include "JumpSettingsSection.hpp"
 #include "KnownLanguageServers.hpp"
 #include "Language.hpp"
+#include "LanguageServerCandidate.hpp"
 #include "LanguageServerRowAction.hpp"
 #include "LanguageServerRowState.hpp"
 #include "LanguageServerRowView.hpp"
@@ -191,6 +192,26 @@ void verify_command_text()
            "an empty executable, a quote and a line break are not written");
 }
 
+// PowerShell の候補 candidate の命令の行をスクリプト script で書き、server_launch_of で読み戻す。
+void verify_powershell_launch(const core::LanguageServerCandidate &candidate,
+                              std::string_view script)
+{
+    constexpr std::string_view pwsh = R"(C:\Program Files\PowerShell\7\pwsh.exe)";
+    const auto line =
+        core::language_server_command_text(pwsh, candidate.leading, script, candidate.arguments);
+    const auto launch = line.has_value()
+                            ? app::server_launch_of(line.value(), path_of(R"(C:\work)"))
+                            : std::nullopt;
+    expect(launch.has_value() && launch.value().executable == path_of(pwsh) &&
+               launch.value().arguments ==
+                   std::vector<std::string>{"-NoLogo", "-NoProfile", "-NonInteractive", "-File",
+                                            std::string{script}, "-HostName", "Nib",
+                                            "-SessionDetailsPath", "NUL", "-Stdio",
+                                            "-LanguageServiceOnly"},
+           "the pwsh options come before the script, which reads back as one word, and the PSES "
+           "options after it");
+}
+
 // PowerShell の行（core・#2136）: pwsh の引数はスクリプトの前、PSES の引数は後ろ。読み戻すと
 // `-NoProfile -File <スクリプト>` の順で、session のファイルは `NUL` へ。
 void verify_powershell_row()
@@ -209,21 +230,17 @@ void verify_powershell_row()
         return;
     }
     const auto &candidate = row->candidates.front();
-    constexpr std::string_view pwsh = R"(C:\Program Files\PowerShell\7\pwsh.exe)";
-    constexpr std::string_view script =
-        R"(C:\Users\u\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)";
-    const auto line =
-        core::language_server_command_text(pwsh, candidate.leading, script, candidate.arguments);
-    const auto launch = line.has_value()
-                            ? app::server_launch_of(line.value(), path_of(R"(C:\work)"))
-                            : std::nullopt;
-    expect(launch.has_value() && launch.value().executable == path_of(pwsh) &&
-               launch.value().arguments ==
-                   std::vector<std::string>{"-NoLogo", "-NoProfile", "-NonInteractive", "-File",
-                                            std::string{script}, "-HostName", "Nib",
-                                            "-SessionDetailsPath", "NUL", "-Stdio",
-                                            "-LanguageServiceOnly"},
-           "the pwsh options come before the script and the PSES options after it");
+    // 空白・`'`・`&`・`[` を含むスクリプトのパスも 1 語に読み戻る（#2144 のレビュー）。
+    for (const std::string_view script : {
+             R"(C:\Users\u\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+             R"(C:\Users\John Smith\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+             R"(C:\Users\o'brien\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+             R"(C:\Users\a&b\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+             R"(C:\Users\[x]\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+             R"(C:\Users\O'Brien & Co [x]\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)"})
+    {
+        verify_powershell_launch(candidate, script);
+    }
 }
 
 // 拡張のフォルダの版（core・#2136）: 段ごとに数で比べ、形の違う名前は数えない。
@@ -251,6 +268,20 @@ void verify_newest_extension_folder()
     const std::vector<std::string> huge{"a.b-99999999999999999999.0", "a.b-100000000000000000000.0"};
     expect(core::newest_extension_folder(huge, "a.b") == std::optional<std::size_t>{1},
            "a part longer than any integer type still compares by its digits");
+    const std::vector<std::string> deeper{"a.b-1.0", "a.b-1.0.1"};
+    const std::vector<std::string> shallower{"a.b-1.0.1", "a.b-1.0"};
+    expect(core::newest_extension_folder(deeper, "a.b") == std::optional<std::size_t>{1} &&
+               core::newest_extension_folder(shallower, "a.b") == std::optional<std::size_t>{0},
+           "1.0.1 is newer than 1.0 in either order");
+    expect(!core::newest_extension_folder(std::vector<std::string>{}, "a.b").has_value(),
+           "an empty list has no newest folder");
+    expect(core::extension_folder("ms-vscode.powershell-2025.4.0", "ms-vscode.powershell") &&
+               !core::extension_folder("ms-vscode.powershell-preview-2026.1.0",
+                                       "ms-vscode.powershell") &&
+               !core::extension_folder("ms-vscode.powershell", "ms-vscode.powershell") &&
+               !core::extension_folder("other.ext-9999.0.0", "ms-vscode.powershell") &&
+               !core::extension_folder("ms-vscode.powershell-2025.4.0", ""),
+           "only <extension>-<numeric version> is a folder of the extension");
 }
 
 // 面を開いたときだけ探す。走っている間は重ねて頼まない。合図の道は頼んだときだけ採る。

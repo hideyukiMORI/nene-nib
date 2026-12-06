@@ -100,7 +100,7 @@ constexpr std::array table{
     KnownLanguageServer{"PHP", php_only, intelephense, "npm i -g intelephense"},
     KnownLanguageServer{"Markdown", markdown_only, marksman, ""},
     KnownLanguageServer{"PowerShell", powershell_only, powershell_editor_services,
-                        "winget install Microsoft.PowerShell && code --install-extension "
+                        "winget install Microsoft.PowerShell; code --install-extension "
                         "ms-vscode.powershell"}};
 
 // 1 つの言語が 2 つの行に現れない（「使う」が同じ命令の行を 2 つの行から書き合わない）。
@@ -351,6 +351,11 @@ std::optional<std::string> npm_bin_script(std::string_view manifest, std::string
     const auto *bins = std::get_if<JsonObject>(&value);
     const std::string *script = bins != nullptr ? json_text_member(*bins, bin) : nullptr;
     return script != nullptr ? contained_relative(*script) : std::nullopt;
+}
+
+bool extension_folder(std::string_view folder, std::string_view extension) noexcept
+{
+    return extension_version(folder, extension).has_value();
 }
 
 std::optional<std::size_t> newest_extension_folder(std::span<const std::string> folders,

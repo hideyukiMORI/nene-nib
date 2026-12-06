@@ -53,7 +53,8 @@ Three things can still reach a network because you chose them, not because the a
   program; the application does not start any server you have not configured. When the settings panel is opened,
   its language-server section looks for known servers on your device only, in the folders of `PATH` and a fixed
   set of places (the global npm folders, `.cargo\bin`, `go\bin`, `.dotnet\tools`, `LLVM\bin`, the LLVM inside
-  Visual Studio and the PowerShell extension folders under `.vscode\extensions`); it reads file and folder names
+  Visual Studio and the PowerShell extension folders under `.vscode\extensions`, which are the folders named
+  `ms-vscode.powershell-<version>`; no other extension folder is looked into); it reads file and folder names
   and npm `package.json` files there, skips network drives and `\\` paths, and makes no network connection.
 - **Links in the Markdown preview.** When you click a link in the preview, the application first shows its real
   destination in a small card and does nothing until you confirm. If you confirm, an `http` / `https` link is handed
@@ -119,7 +120,8 @@ Markdown プレビューが表示する画像はファイルとして読める�
   名前のある文書の本文を標準入出力でやり取りします。無題の文書は送りません。そのプログラムが何をするかはそのプログラムしだいです。
   設定に書いていないサーバーをアプリが起動することはありません。設定を開いたとき、「言語サーバー」の節は、知っているサーバーを
   端末の中だけで探します。探すのは `PATH` のフォルダと決まった置き場（npm のグローバルの置き場・`.cargo\bin`・`go\bin`・
-  `.dotnet\tools`・`LLVM\bin`・Visual Studio の中の LLVM・`.vscode\extensions` の下の PowerShell の拡張のフォルダ）で、
+  `.dotnet\tools`・`LLVM\bin`・Visual Studio の中の LLVM・`.vscode\extensions` の下の PowerShell の拡張のフォルダ
+  （名前が `ms-vscode.powershell-<版>` のフォルダ・ほかの拡張のフォルダの中は見ません））で、
   そこのファイルとフォルダの名前と npm の `package.json` を読むだけです。
   ネットワークのドライブと `\\` の場所は探さず、通信はしません。
 - **Markdown プレビューのリンク。** プレビューのリンクをクリックすると、アプリはまず本当の宛先を小さな札で見せ、確かめるまで何もしません。

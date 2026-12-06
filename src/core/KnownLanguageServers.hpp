@@ -28,6 +28,11 @@ inline constexpr std::size_t known_language_servers_leading = 5;
 [[nodiscard]] std::optional<std::string>
 npm_bin_script(std::string_view manifest, std::string_view package, std::string_view bin);
 
+// フォルダの名前 folder が拡張 extension の `<extension>-<版>`（版は数字の段を `.` でつないだ
+// 物）の形か（#2136 のレビュー）。adapters は拡張の置き場の直下のフォルダをこれで先に振り分け、
+// 当たったフォルダの中だけを見る。`-preview-<版>` などの別の拡張・版の無い物・extension が空は偽。
+[[nodiscard]] bool extension_folder(std::string_view folder, std::string_view extension) noexcept;
+
 // VS Code の拡張のフォルダの名前の列 folders（`<extension>-<版>`・版は数字の段を `.` でつないだ
 // 物）のうち、版がいちばん新しい物の添字（#2136）。版は段ごとに数として比べる（`2025.10.0` は
 // `2025.4.0` より新しい）。形の違う名前（別の拡張・`-preview`・版の無い物）は数えない。1 つも

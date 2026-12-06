@@ -165,7 +165,9 @@ lsp.cpp.command=C:\llvm\bin\clangd.exe
 
 「設定」の「言語サーバー」の節に並ぶのは、C / C++・Python・TypeScript / JavaScript・Rust・Go・C#・Lua・シェル・JSON・CSS・HTML・YAML・Dockerfile・PHP・Markdown・PowerShell（1.4.0 から）の言語サーバーです。確かめたのは clangd・rust-analyzer・gopls・pyright です。PowerShell Editor Services は、NeNe Nib が作る命令の行をそのまま手で起こして、initialize・診断・hover に答えるところまで確かめました。
 
-PowerShell（1.4.0 から）は、PowerShell 7（`pwsh`）と VS Code の PowerShell 拡張に入っている PowerShell Editor Services を使います。NeNe Nib が探すのは `%USERPROFILE%\.vscode\extensions` の拡張だけで、ほかの場所に入れたときは `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <フォルダ>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly` の形で手で書きます。
+PowerShell（1.4.0 から）は、PowerShell 7（`pwsh`）と VS Code の PowerShell 拡張に入っている PowerShell Editor Services を使います。見つからないときに出る入れ方の命令のうち `code --install-extension` は VS Code の命令なので、先に VS Code を入れておいてください。NeNe Nib が探すのは `%USERPROFILE%\.vscode\extensions` の下の、名前が `ms-vscode.powershell-<版>` のフォルダだけで、ほかの場所に入れたときは `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <フォルダ>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly` の形で手で書きます。`<フォルダ>` が空白を含むときは、`"<フォルダ>\PowerShellEditorServices\Start-EditorServices.ps1"` のように `"` で囲みます。
+
+「使う」が設定に書く行は、版の入ったフォルダ（`ms-vscode.powershell-2025.4.0` など）を指します。VS Code が拡張を更新して古い版のフォルダが消えると起こせなくなるので、そのときは「設定」の「言語サーバー」の節でもう一度「使う」を選んでください。
 
 言語サーバーは言語ごとに 1 つずつ動き、タブを切り替えても止まりません。同じ命令で動く C と C++、TypeScript と JavaScript は、同じプロジェクトなら 1 つの言語サーバーを共用します。プロジェクトの範囲は、文書のフォルダから上へ `.git` や `Cargo.toml` のような目印のファイルを探して決めます。
 
