@@ -176,6 +176,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::operation_toggle_root_bookmark_name, "当前文件夹书签"},
     {UiMessage::operation_toggle_root_bookmark_description,
      "将根文件夹添加到书签或从书签中移除（在 Ctrl+P 的 * 中选择即可切换根文件夹）"},
+    {UiMessage::operation_expand_abbreviation_name, "展开 Emmet 缩写"},
+    {UiMessage::operation_expand_abbreviation_description,
+     "将光标左侧的缩写（如 ul>li*3）展开为 HTML"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
@@ -537,5 +540,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_folder_bookmark_removed, "已移除文件夹书签"},
     {UiMessage::notice_folder_bookmark_missing, "找不到文件夹：{0}"},
     {UiMessage::notice_root_bookmark_not_absolute, "根文件夹不是绝对路径，无法添加书签：{0}"},
+    {UiMessage::notice_emmet_language, "此语言无法展开 Emmet 缩写"},
+    {UiMessage::notice_emmet_unreadable, "光标左侧没有可展开的缩写"},
+    {UiMessage::notice_emmet_selection, "请先取消选择再展开"},
+    {UiMessage::notice_emmet_insert_only, "请在 INSERT 模式下选择"},
 }};
 } // namespace nenenib::core
