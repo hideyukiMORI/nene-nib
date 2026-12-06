@@ -28,6 +28,7 @@
 #include "FileFailure.hpp"
 #include "FileFailureText.hpp"
 #include "FontSizeAdjustment.hpp"
+#include "ExpandAbbreviation.hpp"
 #include "InsertDateTime.hpp"
 #include "LanguageQueryKind.hpp"
 #include "Milestone.hpp"
@@ -527,6 +528,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::rename_symbol, &EditorWindow::run_rename_symbol},
         {core::EditorOperation::quick_fix, &EditorWindow::run_quick_fix},
         {core::EditorOperation::toggle_root_bookmark, &EditorWindow::run_toggle_root_bookmark},
+        {core::EditorOperation::expand_abbreviation, &EditorWindow::run_expand_abbreviation},
         {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
     }};
 
@@ -736,6 +738,12 @@ void EditorWindow::run_toggle_explorer()
 void EditorWindow::run_insert_date_time()
 {
     send(application::InsertDateTime{});
+}
+
+// Emmet の省略記法の展開（#2138・ADR 0201 の決定 6）。断る理由と知らせは controller が決める。
+void EditorWindow::run_expand_abbreviation()
+{
+    send(application::ExpandAbbreviation{});
 }
 
 // 保存の形の面はステータスバーのクリックと同じ意図（ADR 0010 の追補 #1049 の決定 2）。

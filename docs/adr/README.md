@@ -212,3 +212,5 @@ ADR は「なぜそう決めたか」「何を却下したか」を書く。
 | [0198](0198-root-folder-bookmarks-in-palette-with-folder-listing-preview.md) | root（開いたフォルダ）をブックマークし、Ctrl+P の `*` で選ぶ。プレビュー欄はフォルダの直下の一覧を出す | 提案（2026-12-01・見本の 5 問は施主が決めた・D128） |
 | [0199](0199-window-placement-is-recorded-on-close-and-fitted-by-one-pure-function.md) | 窓の位置と大きさは閉じるときに `window.v1` へ記録し、起動で core の純関数 `window_fit` 1 本が「記録どおり」か「初期値」かを決める（覚えるかも `window.v1`・画面の列挙は ui/win32） | 提案（実装席・2026-12-05・段 1 は `:set restorewindow` と F1 の操作・設定の面は段 2）・#2108 |
 | [0200](0200-inline-completion-ghost-text-and-typed-completion.md) | ゴーストテキストは補完の面の「Tab で入る候補」の残りを行末に重ねて描き、名前の打ち始めで開く面は `typed_for_language` の 1 本に足す（AI のサーバーの `inlineCompletion` は保留） | 提案（2026-12-05・順と範囲と切り替えは施主が決めた・D131）・#2137 |
+| [0201](0201-emmet-abbreviation-expands-through-one-pure-function.md) | Emmet の省略記法は core の純関数 1 本で展開し、段 1 は鍵なしの F1 の操作で入れる | 提案（2026-12-05・鍵は施主が決める） |
+| [0202](0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) | 外で書き換わったファイルは「大きさと更新の時刻」の印 `FileStamp` で気付き、中身を比べてから `replace` の 1 回の編集で読み直し、保存の直前の 1 回の読み（`guarded_save`）で黙って上書きしない（`features=` の `autoread` `watchfiles`・保存の守りは切れない） | 提案（2026-12-06・振る舞いは施主が決めた・D134）・#2166 |

@@ -602,6 +602,7 @@ class EditorWindow final
     void run_quick_fix();
     // 今のフォルダのブックマーク（#1978 の段 R1）。
     void run_toggle_root_bookmark();
+    void run_expand_abbreviation();
     void run_toggle_restore_window();
     void run_choose_line_ending();
     void run_print();

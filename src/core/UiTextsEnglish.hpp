@@ -202,6 +202,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_toggle_root_bookmark_description,
      "Add the root folder to the bookmarks or remove it (choose it with * in Ctrl+P to switch "
      "the root)"},
+    {UiMessage::operation_expand_abbreviation_name, "Expand Emmet Abbreviation"},
+    {UiMessage::operation_expand_abbreviation_description,
+     "Expand the abbreviation left of the caret (such as ul>li*3) into HTML"},
     {UiMessage::operation_toggle_restore_window_name, "Remember Window Position and Size"},
     {UiMessage::operation_toggle_restore_window_description,
      "Turn on or off reopening the window where it was last closed (same as :set "
@@ -629,5 +632,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_folder_bookmark_missing, "Folder not found: {0}"},
     {UiMessage::notice_root_bookmark_not_absolute,
      "The root folder is not an absolute path, so it cannot be bookmarked: {0}"},
+    {UiMessage::notice_emmet_language, "Emmet abbreviations cannot be expanded in this language"},
+    {UiMessage::notice_emmet_unreadable, "No abbreviation to expand left of the caret"},
+    {UiMessage::notice_emmet_selection, "Clear the selection before expanding"},
+    {UiMessage::notice_emmet_insert_only, "Choose it in INSERT mode"},
 }};
 } // namespace nenenib::core

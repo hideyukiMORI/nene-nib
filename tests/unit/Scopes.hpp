@@ -499,6 +499,9 @@ void verify_bell_contracts();
 // ClockTests.cpp（ADR 0175・F5 の日時の挿入）
 void verify_clock_contracts();
 
+// EmmetTests.cpp（#2138・ADR 0201・Emmet の省略記法の展開）
+void verify_emmet_contracts();
+
 // DocumentFormatTests.cpp（ADR 0010 の追補 #1049・保存の文字コードと改行を選ぶ）
 void verify_document_format_contracts();
 // PrintTests.cpp（ADR 0177・印刷の頁割りと PrintPort と :hardcopy）

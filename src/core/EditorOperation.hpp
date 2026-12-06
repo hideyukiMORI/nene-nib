@@ -132,6 +132,9 @@ enum class EditorOperation : std::uint8_t
     // 今のフォルダ（設定の root）のブックマークを付け外しする（#1978 の段 R1・ADR 0198 の決定 3）。
     // 鍵なし（両方のモードの F1 の一覧から）。登録は Ctrl+P の `*` に出る。
     toggle_root_bookmark,
+    // Emmet の省略記法を展開（#2138・ADR 0201 の決定 6）。段 1 は鍵なし（両方のモードの F1 の一覧
+    // から・鍵は hide が決める）。
+    expand_abbreviation,
     // 窓の位置と大きさを覚えるかを反転する（#2108・ADR 0199 の決定 10）。鍵なし（両方のモードの F1
     // の一覧から）。`:set restorewindow!` と同じ。
     toggle_restore_window

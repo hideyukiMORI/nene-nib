@@ -134,8 +134,8 @@ All 125 themes are included in the published v1.0.0.
 
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
-*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0), *new in 1.4.0* (on main for the next version, not in 1.3.0)
-or *in review* (an open pull request, not on main). The current
+*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0),
+*new in 1.4.0* (on main for the next version 1.4.0, not in 1.3.0) or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
 
@@ -458,6 +458,9 @@ records in `docs/quality/`.
   now tells servers that it takes diagnostics and save notices, which typescript-language-server needs before it
   sends diagnostics. A diagnostic message under the caret is now written after the Basic | Vim switch and the
   mode label instead of replacing them, so the switch stays visible and clickable (decision D119).
+  *New in 1.4.0*: the language-server section also lists PowerShell, found as PowerShell 7 (`pwsh.exe`) and the newest
+  PowerShell extension under `%USERPROFILE%\.vscode\extensions` (PowerShell Editor Services, started with its session file sent to `NUL`);
+  known issue: PowerShell Editor Services itself leaves a small log file in `%TEMP%\PowerShellEditorServices\` on each start, which Nib does not choose.
 - **FR-022 file explorer** — Ctrl+Shift+E or `:set explorer` / `:set noexplorer` show a folder tree left of the
   body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys and the
   mouse work (a filter inside the panel is a later step, ADR 0162 decision 10); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
@@ -540,7 +543,12 @@ records in `docs/quality/`.
   ([ADR 0174](docs/adr/0174-ordinary-mode-find-replace-and-go-to-line-share-the-input-line-and-the-vim-matcher.md)).
   Printing from F1 or `:hardcopy` draws the body layout
   ([ADR 0177](docs/adr/0177-printing-is-one-port-that-draws-the-body-layout-into-an-xps-print-control.md)).
-  F5 inserts the date and time. Ctrl + wheel, the encoding choice and the full Markdown preview are listed
+  F5 inserts the date and time. *New in 1.4.0*: in HTML, XML, PHP and Markdown documents, **Expand Emmet
+  Abbreviation** in the F1 list expands the Emmet abbreviation left of the caret (`ul>li.item*3`, `a`, `!` and
+  so on, including every upstream HTML snippet name) with the same output as upstream Emmet 2.4.11, in one
+  undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
+  the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
+  Ctrl + wheel, the encoding choice and the full Markdown preview are listed
   above. Ordinary mode also takes Ctrl+N (new tab), Ctrl+Insert / Shift+Insert / Shift+Delete (copy / paste /
   cut) and Ctrl+Shift+Z (redo). *New in 1.1.0*: a right-click in the text, Shift+F10 or the menu key opens a
   menu with Cut, Copy, Paste, Delete, Select all, Find and Replace (decision D97); in ordinary mode it runs the
