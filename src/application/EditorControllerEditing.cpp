@@ -11,8 +11,12 @@
 #include "DisplayInquiry.hpp"
 #include "DisplayText.hpp"
 #include "Edit.hpp"
+#include "EmmetExpand.hpp"
+#include "EmmetExtract.hpp"
+#include "EmmetRequest.hpp"
 #include "HtmlToMarkdown.hpp"
 #include "Language.hpp"
+#include "LineEnding.hpp"
 #include "OrdinaryCharacterBoundary.hpp"
 #include "OrdinaryWordBoundary.hpp"
 #include "PasteKind.hpp"
@@ -23,6 +27,7 @@
 #include "VimBlockRange.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacter.hpp"
+#include "VimIndent.hpp"
 #include "VimJumpLists.hpp"
 #include "VimKey.hpp"
 #include "VimLineMarks.hpp"
@@ -35,6 +40,7 @@
 #include "VisualPosition.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -233,6 +239,85 @@ constexpr std::size_t single_page_line = 1;
         return keyed;
     }
     std::unreachable();
+}
+
+// 文書の言語 → Emmet の出力の形（ADR 0201 の決定 3）。表に無い言語は展開しない（JSX・TSX・Vue・
+// Svelte は段 2）。
+using EmmetLanguage = std::pair<core::Language, core::EmmetSyntax>;
+
+constexpr std::array emmet_languages{EmmetLanguage{core::Language::html, core::EmmetSyntax::html},
+                                     EmmetLanguage{core::Language::php, core::EmmetSyntax::html},
+                                     EmmetLanguage{core::Language::markdown, core::EmmetSyntax::html},
+                                     EmmetLanguage{core::Language::xml, core::EmmetSyntax::xml}};
+
+[[nodiscard]] std::optional<core::EmmetSyntax> emmet_syntax_of(core::Language language) noexcept
+{
+    const auto found = std::ranges::find(emmet_languages, language, &EmmetLanguage::first);
+    if (found == emmet_languages.end())
+    {
+        return std::nullopt;
+    }
+    return found->second;
+}
+
+// 展開を断る理由（ADR 0201 の決定 6）。Vim は INSERT だけ（NORMAL と VISUAL の鍵の意味を黙って変え
+// ない・F5 と同じ）、選択があれば段 1 では断る（選択を包むのは段 2）。
+[[nodiscard]] std::optional<core::UiMessage> emmet_refusal(const EditorState &state) noexcept
+{
+    if (state.mode() == core::EditMode::vim && state.vim().mode != core::VimMode::insert)
+    {
+        return core::UiMessage::notice_emmet_insert_only;
+    }
+    if (core::has_selection(state.selection()))
+    {
+        return core::UiMessage::notice_emmet_selection;
+    }
+    return std::nullopt;
+}
+
+// 展開した所の行の字下げ（行頭の空白と Tab・ADR 0201 の決定 4）。読むのは行頭から最大
+// emmet_abbreviation_limit バイト。
+[[nodiscard]] std::string emmet_base_indent(const core::TextBuffer &text, core::Offset line_start,
+                                            core::Offset caret)
+{
+    const std::size_t end =
+        std::min(caret.value, line_start.value + core::emmet_abbreviation_limit);
+    std::string head = text.text_range(line_start, core::Offset{end});
+    head.resize(std::min(head.find_first_not_of(" \t"), head.size()));
+    return head;
+}
+
+// 置き換える区間と展開（ADR 0201 の決定 4）。省略記法はキャレットの左の最大
+// emmet_abbreviation_limit バイトの窓から切り出し、窓の頭まで続く列（窓より長いかもしれない）は断る。
+// 字下げの 1 段は Vim の字下げの値（:set shiftwidth expandtab・通常モードも同じ値・整形と同じ）。
+using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
+
+[[nodiscard]] std::optional<EmmetSpan> emmet_span(const EditorState &state,
+                                                  core::EmmetSyntax syntax)
+{
+    const core::TextBuffer &text = state.text();
+    const core::Offset caret = state.selection().caret;
+    const core::Offset line_start = text.line_start(text.line_containing(caret));
+    const std::size_t from =
+        caret.value - std::min(caret.value - line_start.value, core::emmet_abbreviation_limit);
+    const std::string before = text.text_range(core::Offset{from}, caret);
+    const auto start = core::emmet_abbreviation_start(before);
+    if (!start.has_value() || (start.value() == 0 && from > line_start.value))
+    {
+        return std::nullopt;
+    }
+    const std::string base = emmet_base_indent(text, line_start, caret);
+    const core::VimIndent &indent = state.vim_indent();
+    const std::string unit = core::vim_indent_text(core::vim_shift_columns(indent), indent);
+    auto expansion = core::emmet_expanded(core::EmmetRequest{
+        std::string_view{before}.substr(start.value()), syntax, unit, base,
+        core::newline_of(state.line_ending())});
+    if (!expansion.has_value())
+    {
+        return std::nullopt;
+    }
+    return EmmetSpan{core::OffsetRange{core::Offset{from + start.value()}, caret},
+                     std::move(expansion).value()};
 }
 
 // 編集で行がずれたマーク（ADR 0152 の決定 6）の選択肢ごとの 1 つ。行をその場で書き換えた置き換え
@@ -1118,6 +1203,57 @@ void EditorController::accept(const InsertDateTime &)
         return;
     }
     std::unreachable();
+}
+
+void EditorController::accept(const ExpandAbbreviation &)
+{
+    // 変換中は IME の確定を待つ。入力行が開いていれば本文に触れない（一覧から選んだ後は閉じている）。
+    if (state_.composition().has_value() || command_line_active())
+    {
+        return;
+    }
+    const auto refusal = emmet_refusal(state_);
+    if (refusal.has_value())
+    {
+        // NORMAL の待ちの途中なら、F5 と同じく Esc の道で待ちを取り消す（#1120 の R3-1）。
+        if (state_.mode() == core::EditMode::vim && vim_waiting(state_.vim()))
+        {
+            static_cast<void>(step_vim(core::VimKey{core::VimSpecialKey::escape}));
+        }
+        state_ = state_.with_command_message(ui_notice(refusal.value()));
+        return;
+    }
+    const auto syntax = emmet_syntax_of(state_.language());
+    if (!syntax.has_value())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_emmet_language));
+        return;
+    }
+    expand_abbreviation(syntax.value());
+}
+
+// 1 回の編集で置き換え（undo 1 回で戻る・戻り先は replace が書く）、最初の跳び先へ移る。仮の値が
+// あれば通常モードでは選んで打てば置き換わる形にし、Vim の INSERT では仮の値の頭に置く（ADR 0201 の
+// 決定 5）。
+void EditorController::expand_abbreviation(core::EmmetSyntax syntax)
+{
+    const auto span = emmet_span(state_, syntax);
+    if (!span.has_value())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_emmet_unreadable));
+        return;
+    }
+    const auto &[range, expansion] = span.value();
+    replace(range, expansion.text, core::EditBoundary::separate);
+    const core::Offset begin{range.begin.value + expansion.jump_begin};
+    const core::Offset end{range.begin.value + expansion.jump_end};
+    if (state_.mode() == core::EditMode::ordinary && begin != end)
+    {
+        state_ = state_.with_selection(core::Selection{begin, end});
+        follow_caret();
+        return;
+    }
+    move_caret_to(begin, core::SelectionAnchoring::collapse);
 }
 
 void EditorController::accept(const CancelComposition &)

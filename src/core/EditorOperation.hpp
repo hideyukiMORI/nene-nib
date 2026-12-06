@@ -131,6 +131,9 @@ enum class EditorOperation : std::uint8_t
     quick_fix,
     // 今のフォルダ（設定の root）のブックマークを付け外しする（#1978 の段 R1・ADR 0198 の決定 3）。
     // 鍵なし（両方のモードの F1 の一覧から）。登録は Ctrl+P の `*` に出る。
-    toggle_root_bookmark
+    toggle_root_bookmark,
+    // Emmet の省略記法を展開（#2138・ADR 0201 の決定 6）。段 1 は鍵なし（両方のモードの F1 の一覧
+    // から・鍵は hide が決める）。
+    expand_abbreviation
 };
 } // namespace nenenib::core

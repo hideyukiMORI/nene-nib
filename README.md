@@ -538,7 +538,12 @@ records in `docs/quality/`.
   ([ADR 0174](docs/adr/0174-ordinary-mode-find-replace-and-go-to-line-share-the-input-line-and-the-vim-matcher.md)).
   Printing from F1 or `:hardcopy` draws the body layout
   ([ADR 0177](docs/adr/0177-printing-is-one-port-that-draws-the-body-layout-into-an-xps-print-control.md)).
-  F5 inserts the date and time. Ctrl + wheel, the encoding choice and the full Markdown preview are listed
+  F5 inserts the date and time. *New in 1.4.0*: in HTML, XML, PHP and Markdown documents, **Expand Emmet
+  Abbreviation** in the F1 list expands the Emmet abbreviation left of the caret (`ul>li.item*3`, `a`, `!` and
+  so on, including every upstream HTML snippet name) with the same output as upstream Emmet 2.4.11, in one
+  undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
+  the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
+  Ctrl + wheel, the encoding choice and the full Markdown preview are listed
   above. Ordinary mode also takes Ctrl+N (new tab), Ctrl+Insert / Shift+Insert / Shift+Delete (copy / paste /
   cut) and Ctrl+Shift+Z (redo). *New in 1.1.0*: a right-click in the text, Shift+F10 or the menu key opens a
   menu with Cut, Copy, Paste, Delete, Select all, Find and Replace (decision D97); in ordinary mode it runs the
