@@ -623,6 +623,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_bracket_colors_description,
      "Color brackets ( ) [ ] { } by depth in rainbow colors; brackets in strings and comments "
      "are not counted"},
+    {UiMessage::settings_ghost_text_name, "Ghost Text"},
+    {UiMessage::settings_ghost_text_description,
+     "Show faintly at the line end what Tab would put in from the completion list"},
     {UiMessage::palette_mark_marks, "Marks"},
     {UiMessage::notice_mark_deleted, "Deleted mark {0}"},
     {UiMessage::palette_origin_folder_bookmark, "Folder"},

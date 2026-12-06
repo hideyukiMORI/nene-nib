@@ -87,6 +87,7 @@
 #include "FormattedSpan.hpp"
 #include "FormattedUnit.hpp"
 #include "FoundLanguageServer.hpp"
+#include "GhostText.hpp"
 #include "GridLineMarks.hpp"
 #include "GridRowView.hpp"
 #include "GridTally.hpp"
@@ -1728,6 +1729,22 @@ class EditorController final
     [[nodiscard]] core::OffsetRange completion_range(core::Offset origin,
                                                      const core::CompletionEntry &entry) const;
     [[nodiscard]] std::optional<CompletionView> completion_view() const;
+    // いま Tab を押したら確定する面の行（shown の中の位置・ADR 0200 の決定 1・#2137）。通常モードは
+    // 選んでいる行（選んでいない自動の面と手で開いた面は先頭）、Vim の INSERT の engine
+    // の外の自動の 面は選んでいればその行・選んでいなければ engine
+    // の語に直せるいちばん上の行。面が見えていない・ Vim の engine の補完の中（手で開いた面・Ctrl-n
+    // で移った面）は値なし。Tab の確定と ゴーストが読む 1 本。
+    [[nodiscard]] std::optional<std::size_t> completion_tab_row() const;
+    // Tab の行 row（completion_tab_row の値）の確定の編集（置き換える範囲と入れる平文）。Vim の
+    // 自動の面は engine の語（語の頭からキャレットまでを置き換える）。確定が何も入れない（engine の
+    // 語に直せない）なら値なし。
+    [[nodiscard]] std::optional<std::pair<core::OffsetRange, std::string>>
+    completion_tab_edit(std::size_t row) const;
+    // frame のゴーストテキスト（ADR 0200 の決定 1〜3・#2137）。出さない条件の分岐はこの 1 本。
+    [[nodiscard]] std::optional<GhostText> shown_ghost(const EditorFrame &frame) const;
+    [[nodiscard]] bool replaces_before_origin(const CompletionSession &session, std::size_t row,
+                                              std::string_view inserted) const;
+    [[nodiscard]] std::optional<std::size_t> auto_tab_row(const CompletionSession &session) const;
     // Vim の INSERT の補完（#1845・ADR 0169 の決定 3）。engine が形を持ち、controller は補完を
     // 始める鍵の直前に候補の写しを置き（offer）、鍵の後に engine の状態を面へ写す（follow）。
     void offer_vim_completion(const core::VimKey &key);
@@ -1736,6 +1753,15 @@ class EditorController final
     [[nodiscard]] bool offer_auto_vim_completion();
     // 自動で開いた面に出ている行ごとの、engine の語に直した候補（直せない行は空・#1962）。
     [[nodiscard]] std::vector<std::optional<core::CompletionEntry>> auto_vim_rows() const;
+    // 自動で開いた面の「要求を出したときの語の頭からキャレットまで」の LSP の範囲（行ごとに作らず、
+    // 1 回作って auto_vim_text に渡す）。
+    [[nodiscard]] std::optional<core::LspRange>
+    auto_vim_span(const CompletionSession &session) const;
+    // 自動で開いた面の index 番目の行を engine の語に直した平文（auto_vim_rows の 1
+    // 行分の字・候補を 写さない）。typed は auto_vim_span の値。直せなければ値なし。
+    [[nodiscard]] std::optional<std::string>
+    auto_vim_text(const std::optional<core::LspRange> &typed, const CompletionSession &session,
+                  std::size_t index) const;
     // 打鍵で自動に開いた面が出ている間の engine へ流す鍵（step_vim から・#1971）。engine の補完へ
     // 移った面は、補完の鍵でない鍵の前に確定してマクロに語を積み、Ctrl-y は確定して閉じる。補完の
     // 鍵はマクロに積まない。
