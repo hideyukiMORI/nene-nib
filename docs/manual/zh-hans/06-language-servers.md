@@ -163,7 +163,7 @@ lsp.cpp.command=C:\llvm\bin\clangd.exe
 - 手动编写时，请先关闭 NeNe Nib。如果在 NeNe Nib 打开期间改写，NeNe Nib 会显示“设置文件已被其他进程更改”，并且不会覆盖该文件。
 - 如果写法有误，会显示“设置文件的格式不正确”，在改正之前将无法保存设置。
 
-“设置”的“语言服务器”一节列出的是以下语言的语言服务器：C / C++、Python、TypeScript / JavaScript、Rust、Go、C#、Lua、Shell、JSON、CSS、HTML、YAML、Dockerfile、PHP、Markdown、PowerShell（1.4.0 起）。经过验证的是 clangd、rust-analyzer、gopls、pyright 和 PowerShell Editor Services。
+“设置”的“语言服务器”一节列出的是以下语言的语言服务器：C / C++、Python、TypeScript / JavaScript、Rust、Go、C#、Lua、Shell、JSON、CSS、HTML、YAML、Dockerfile、PHP、Markdown、PowerShell（1.4.0 起）。经过验证的是 clangd、rust-analyzer、gopls 和 pyright。PowerShell Editor Services 则是按 NeNe Nib 生成的命令行原样手动启动，验证到它能响应 initialize、诊断和 hover 为止。
 
 PowerShell（1.4.0 起）使用 PowerShell 7（`pwsh`）和 VS Code 的 PowerShell 扩展中的 PowerShell Editor Services。NeNe Nib 只查找 `%USERPROFILE%\.vscode\extensions` 下的扩展；如果安装在其他位置，请按 `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <文件夹>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly` 的形式手动填写。
 

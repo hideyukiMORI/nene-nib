@@ -163,7 +163,7 @@ lsp.cpp.command=C:\llvm\bin\clangd.exe
 - 手で書くときは、NeNe Nib を閉じてから書いてください。開いている間に書き換えると、NeNe Nib は「別の処理で設定ファイルが変更されました」と出して、そのファイルに上書きしません。
 - 書き方を間違えると「設定ファイルの形式が正しくありません」と出て、直すまで設定を保存できなくなります。
 
-「設定」の「言語サーバー」の節に並ぶのは、C / C++・Python・TypeScript / JavaScript・Rust・Go・C#・Lua・シェル・JSON・CSS・HTML・YAML・Dockerfile・PHP・Markdown・PowerShell（1.4.0 から）の言語サーバーです。確かめたのは clangd・rust-analyzer・gopls・pyright・PowerShell Editor Services です。
+「設定」の「言語サーバー」の節に並ぶのは、C / C++・Python・TypeScript / JavaScript・Rust・Go・C#・Lua・シェル・JSON・CSS・HTML・YAML・Dockerfile・PHP・Markdown・PowerShell（1.4.0 から）の言語サーバーです。確かめたのは clangd・rust-analyzer・gopls・pyright です。PowerShell Editor Services は、NeNe Nib が作る命令の行をそのまま手で起こして、initialize・診断・hover に答えるところまで確かめました。
 
 PowerShell（1.4.0 から）は、PowerShell 7（`pwsh`）と VS Code の PowerShell 拡張に入っている PowerShell Editor Services を使います。NeNe Nib が探すのは `%USERPROFILE%\.vscode\extensions` の拡張だけで、ほかの場所に入れたときは `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <フォルダ>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly` の形で手で書きます。
 

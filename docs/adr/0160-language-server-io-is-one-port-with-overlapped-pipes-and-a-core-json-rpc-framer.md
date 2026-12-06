@@ -134,4 +134,4 @@ PowerShell Editor Services（PSES）は 1 つの exe ではなく、`pwsh` か�
 5. **見つからないときの案内**は `winget install Microsoft.PowerShell && code --install-extension ms-vscode.powershell`。
 6. **契約**: `nib_tests --language-server-candidates` の `verify_powershell_row`（前と後ろの引数の位置を `server_launch_of` で読み戻す）と `verify_newest_extension_folder`。`nib_server_search_tests` に拡張の置き場（スクリプトの在る版のうち最も新しい物・実行ファイルが無ければ当たらない・`..` のスクリプトは当たらない・置き場が無ければ当たらない）。
 
-限界: VS Code の拡張のフォルダを読むことは、使う人の PC の別のアプリの置き場を見ることになる（読むのはフォルダの名前とファイルが在るかだけ・通信しない）。`PRIVACY.md` の言語サーバーの段に置き場として書いた。
+限界: VS Code の拡張のフォルダを読むことは、使う人の PC の別のアプリの置き場を見ることになる（読むのはフォルダの名前とファイルが在るかだけ・通信しない）。この置き場を読むことは hide が決めた（D132・2026-12-06）。`PRIVACY.md` の言語サーバーの段に置き場として書いた。

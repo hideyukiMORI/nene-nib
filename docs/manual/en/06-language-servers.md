@@ -163,7 +163,7 @@ lsp.cpp.command=C:\llvm\bin\clangd.exe
 - Close Nib before you edit the file by hand. If you change it while Nib is open, Nib shows "The settings file was changed by another process" and does not overwrite the file.
 - If you make a mistake in the format, Nib shows "The settings file format is not valid", and you cannot save settings until you fix it.
 
-The **Language Server** section of **Settings** lists language servers for C / C++, Python, TypeScript / JavaScript, Rust, Go, C#, Lua, shell, JSON, CSS, HTML, YAML, Dockerfile, PHP, Markdown, and PowerShell (since 1.4.0). The ones that have been tested are clangd, rust-analyzer, gopls, pyright, and PowerShell Editor Services.
+The **Language Server** section of **Settings** lists language servers for C / C++, Python, TypeScript / JavaScript, Rust, Go, C#, Lua, shell, JSON, CSS, HTML, YAML, Dockerfile, PHP, Markdown, and PowerShell (since 1.4.0). The ones that have been tested are clangd, rust-analyzer, gopls, and pyright. For PowerShell Editor Services, the command line that Nib builds was started by hand exactly as written, and it was checked as far as answering initialize, diagnostics, and hover.
 
 PowerShell (since 1.4.0) uses PowerShell 7 (`pwsh`) and the PowerShell Editor Services inside the PowerShell extension for VS Code. NeNe Nib looks only for the extension under `%USERPROFILE%\.vscode\extensions`; if it is somewhere else, write the line by hand in the form `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <folder>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly`.
 
