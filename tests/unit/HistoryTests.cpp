@@ -427,11 +427,11 @@ void verify_quiet_start_with_files()
                                             wall_clock,     printer,        shell_registration,
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
-                                            links,          language_roots, searches, windows},
+                                            links,          language_roots, searches,
+                                            windows},
                                 nenenib::core::Distribution::unpackaged,
                                 {work_open('a'), work_open('b')});
-    // 最初の frame の合図でも、起動画面が出ていなければ起動画面の読みを頼まない（ADR 0172 の決定
-    // 3）。
+    // 起動画面が無ければ最初の frame の合図でも読みを頼まない（ADR 0172 の決定 3）。
     applied(controller, nenenib::application::FirstFramePresented{});
     expect(controller.frame().tabs.size() == 2 && history.reads() == 0 && history.writes() == 0 &&
                folders.requests().empty() && folders.collects() == 0 && autosave.touches() == 0 &&

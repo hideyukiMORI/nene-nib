@@ -374,7 +374,7 @@ int run(HINSTANCE instance)
     nib_adapters::Win32FolderBookmarkAdapter folder_marks(
         files, nib_adapters::local_folder_bookmark_path());
     nib_adapters::Win32WindowPlacementAdapter windows(files,
-                                                     nib_adapters::local_window_placement_path());
+                                                      nib_adapters::local_window_placement_path());
     nenenib::ui::win32::DeviceWarmup warmup;
     nenenib::adapters::win32::Win32Worker worker;
     make_device_first(worker, warmup);

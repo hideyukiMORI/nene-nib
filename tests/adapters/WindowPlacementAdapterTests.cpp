@@ -91,8 +91,8 @@ void verify_codec()
         "\xEF\xBB\xBFversion=1\r\nrestore=off\r\nplaced=yes\r\nx=10\r\ny=20\r\nwidth=800\r\n"
         "height=600\r\ndpi=96\r\nmaximized=no\r\n");
     expect(crlf.has_value() &&
-               crlf.value() == WindowMemory{false, core::WindowPlacement{10, 20, 800, 600, 96,
-                                                                         false}},
+               crlf.value() ==
+                   WindowMemory{false, core::WindowPlacement{10, 20, 800, 600, 96, false}},
            "CRLF and the BOM are read");
     rejected("version=2\nrestore=on\nplaced=no\n", Failure::unsupported_version,
              "an unknown version is refused");
@@ -103,8 +103,7 @@ void verify_codec()
              "an unknown key is refused");
     rejected("version=1\nrestore=on\nplaced=yes\nx=1\ny=2\nwidth=800\nheight=600\ndpi=96\n",
              Failure::malformed, "a missing key is refused");
-    rejected("version=1\nrestore=yes\nplaced=no\n", Failure::malformed,
-             "restore takes on or off");
+    rejected("version=1\nrestore=yes\nplaced=no\n", Failure::malformed, "restore takes on or off");
     rejected("version=1\nrestore=on\nplaced=yes\nx=1\ny=2\nwidth=0\nheight=600\ndpi=96\n"
              "maximized=no\n",
              Failure::malformed, "a zero width is out of range");
@@ -133,8 +132,8 @@ void verify_adapter(adapters::Win32FileAdapter &files)
            "a broken window.v1 is written");
     const auto broken = windows.read();
     expect(!broken && broken.error() == Failure::malformed, "a broken window.v1 is reported");
-    adapters::Win32WindowPlacementAdapter unavailable(files,
-                                                      std::unexpected(Failure::location_unavailable));
+    adapters::Win32WindowPlacementAdapter unavailable(
+        files, std::unexpected(Failure::location_unavailable));
     const auto nowhere = unavailable.read();
     expect(!nowhere && nowhere.error() == Failure::location_unavailable,
            "an unavailable location is distinct from a missing file");

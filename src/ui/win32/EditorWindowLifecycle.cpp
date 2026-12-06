@@ -295,7 +295,8 @@ void EditorWindow::place_window(const core::WindowFit &fit)
     const auto from = static_cast<int>(fitted.value().dpi);
     const auto to = static_cast<int>(dpi_);
     SetWindowPos(window_, nullptr, bounds.left, bounds.top,
-                 MulDiv(core::width_of(bounds), to, from), MulDiv(core::height_of(bounds), to, from),
+                 MulDiv(core::width_of(bounds), to, from),
+                 MulDiv(core::height_of(bounds), to, from),
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 

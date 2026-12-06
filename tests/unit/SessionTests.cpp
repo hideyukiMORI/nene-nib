@@ -571,7 +571,8 @@ void verify_recency_ranked()
                                             wall_clock,     printer,        shell_registration,
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
-                                            links,          language_roots, searches, windows},
+                                            links,          language_roots, searches,
+                                            windows},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }

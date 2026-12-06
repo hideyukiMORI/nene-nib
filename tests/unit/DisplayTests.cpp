@@ -267,7 +267,8 @@ void verify_startup_question()
                          wall_clock,     printer,        shell_registration,
                          images,         start_lists,    ui_language,
                          project_search, previews,       reveal,
-                         links,          language_roots, searches, windows},
+                         links,          language_roots, searches,
+                         windows},
         nenenib::core::Distribution::unpackaged, {open_of(giant_path), open_of(small_path)});
     expect(!controller.delivery().display_question,
            "starting with a small file last does not ask about the giant one yet");
@@ -689,7 +690,8 @@ void verify_startup_before_layout()
                                  wall_clock,     printer,        shell_registration,
                                  images,         start_lists,    ui_language,
                                  project_search, previews,       reveal,
-                                 links,          language_roots, searches, windows};
+                                 links,          language_roots, searches,
+                                 windows};
     app::EditorController started(ports, nenenib::core::Distribution::unpackaged,
                                   {open_of(giant_path)});
     expect(started.delivery().display_question, "starting with a giant line asks");

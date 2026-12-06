@@ -1818,6 +1818,8 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noexpandtab",
                                                           "set shiftround",
                                                           "set noshiftround",
+                                                          "set restorewindow",
+                                                          "set norestorewindow",
                                                           "set caretmotion",
                                                           "set nocaretmotion",
                                                           "set caretmotiontime=",
@@ -2239,7 +2241,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 37> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 38> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2275,7 +2277,8 @@ constexpr std::array<std::string_view, 37> window_keeping_options{"fontsize",
                                                                   "bracketcolors",
                                                                   "shiftwidth",
                                                                   "expandtab",
-                                                                  "shiftround"};
+                                                                  "shiftround",
+                                                                  "restorewindow"};
 
 [[nodiscard]] bool listed_in(const auto &rows, std::string_view name)
 {

@@ -17,7 +17,8 @@ inline constexpr std::size_t maximum_window_placement_bytes = 1024U;
 //   version=1
 //   restore=on|off
 //   placed=yes|no
-//   x=<十進> y=<十進> width=<十進> height=<十進> dpi=<十進> maximized=yes|no  ← placed=yes のときだけ
+//   x=<十進> y=<十進> width=<十進> height=<十進> dpi=<十進> maximized=yes|no  ← placed=yes
+//   のときだけ
 //                                                                                （1 行 1 鍵）
 // 未知の版・未知の鍵・重複・欠落・範囲外（core::window_placement_valid）は全体を拒む。
 [[nodiscard]] std::expected<application::WindowMemory, application::WindowPlacementFailure>

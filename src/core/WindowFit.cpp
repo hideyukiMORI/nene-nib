@@ -20,7 +20,8 @@ constexpr std::uint32_t dpi_maximum = 2'400;
 constexpr std::int32_t grab_dips = 160;
 
 // 大きさを記録の DPI から画面の DPI へ比で合わせる（64 bit で掛けてから割る・切り捨て）。
-[[nodiscard]] std::int32_t scaled(std::int32_t pixels, std::uint32_t from, std::uint32_t to) noexcept
+[[nodiscard]] std::int32_t scaled(std::int32_t pixels, std::uint32_t from,
+                                  std::uint32_t to) noexcept
 {
     return static_cast<std::int32_t>(static_cast<std::int64_t>(pixels) * to / from);
 }

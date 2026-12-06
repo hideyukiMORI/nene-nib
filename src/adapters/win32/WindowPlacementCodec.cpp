@@ -148,9 +148,9 @@ std::expected<application::WindowMemory, Failure> decode_window_memory(std::stri
 
 std::string encode_window_memory(const application::WindowMemory &memory)
 {
-    std::string text = std::format("version=1\nrestore={}\nplaced={}\n",
-                                   memory.restore ? "on" : "off",
-                                   memory.placement.has_value() ? "yes" : "no");
+    std::string text =
+        std::format("version=1\nrestore={}\nplaced={}\n", memory.restore ? "on" : "off",
+                    memory.placement.has_value() ? "yes" : "no");
     if (memory.placement.has_value())
     {
         const auto &placement = memory.placement.value();

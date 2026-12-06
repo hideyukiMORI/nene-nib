@@ -15,7 +15,8 @@ struct WindowMemory
     std::optional<core::WindowPlacement> placement = std::nullopt;
 };
 
-[[nodiscard]] constexpr bool operator==(const WindowMemory &left, const WindowMemory &right) noexcept
+[[nodiscard]] constexpr bool operator==(const WindowMemory &left,
+                                        const WindowMemory &right) noexcept
 {
     return left.restore == right.restore && left.placement == right.placement;
 }

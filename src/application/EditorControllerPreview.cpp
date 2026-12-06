@@ -102,8 +102,8 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
 // CPP-012 の関数の長さで分ける）。起動の問いの答え（RestoreAutosave は新しいタブを足して切り替える
 // だけ・DiscardAutosave は残骸を forget するだけ）と ToggleBookmark（bookmarks のファイルだけを
 // 書く）は本文を書かないので通す（ADR 0155 の 2026-11-25 の追補・#2031）。ToggleRootBookmark
-// （folders.v1 だけを書く・ADR 0198 の決定 3）と ToggleRestoreWindow（window.v1 だけを書く・ADR 0199）も
-// 同じ。
+// （folders.v1 だけを書く・ADR 0198 の決定 3）と ToggleRestoreWindow（window.v1 だけを書く・ADR
+// 0199）も 同じ。
 [[nodiscard]] bool passes_full_preview_window(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<NewTab>(intent) || std::holds_alternative<SwitchTab>(intent) ||

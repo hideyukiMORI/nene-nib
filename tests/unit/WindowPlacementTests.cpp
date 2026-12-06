@@ -8,8 +8,8 @@
 #include "EndSession.hpp"
 #include "FittedWindow.hpp"
 #include "LayoutRect.hpp"
-#include "ScreenArea.hpp"
 #include "Scopes.hpp"
+#include "ScreenArea.hpp"
 #include "ScriptedWindowPlacement.hpp"
 #include "SessionEnd.hpp"
 #include "TestSupport.hpp"
@@ -90,11 +90,10 @@ void verify_fit_edges()
            "window_fit: the band at the top edge is inside");
     expect(is_default(fit_on({200, 1001, 800, 600, 96, false}, screens), false),
            "window_fit: the band must fit above the bottom of the work area (40 DIP)");
-    expect(is_fitted(fit_on({200, 1000, 800, 600, 96, false}, screens), {200, 1000, 1000, 1600},
-                     96),
-           "window_fit: hanging below the screen while the band is grabbable is kept");
-    expect(is_fitted(fit_on({1760, 100, 800, 600, 96, false}, screens), {1760, 100, 2560, 700},
-                     96),
+    expect(
+        is_fitted(fit_on({200, 1000, 800, 600, 96, false}, screens), {200, 1000, 1000, 1600}, 96),
+        "window_fit: hanging below the screen while the band is grabbable is kept");
+    expect(is_fitted(fit_on({1760, 100, 800, 600, 96, false}, screens), {1760, 100, 2560, 700}, 96),
            "window_fit: 160 DIP of the band on the screen is enough (sideways overhang kept)");
     expect(is_default(fit_on({1761, 100, 800, 600, 96, false}, screens), false),
            "window_fit: 159 px of the band is not enough");
@@ -127,25 +126,40 @@ void verify_fit_screens()
 }
 
 // 替え玉の window.v1 を持つ controller（ほかの port は editing のもの）。
-[[nodiscard]] std::unique_ptr<app::EditorController> controller_with(Editing &editing,
-                                                                     ScriptedWindowPlacement &windows)
+[[nodiscard]] std::unique_ptr<app::EditorController>
+controller_with(Editing &editing, ScriptedWindowPlacement &windows)
 {
     return std::make_unique<app::EditorController>(
-        app::EditorPorts{editing.appearance(),     editing.clipboard(),
-                         editing.files(),          editing.code_pages(),
-                         editing.settings(),       editing.themes(),
-                         editing.session(),        editing.history(),
-                         editing.folders(),        editing.bookmarks(),
-                         editing.folder_bookmarks(), editing.text_layouts(),
-                         editing.autosave(),       editing.fonts(),
-                         editing.bell(),           editing.markdown(),
-                         editing.reads(),          editing.language_server(),
-                         editing.wall_clock(),     editing.printer(),
-                         editing.shell_registration(), editing.images(),
-                         editing.start_lists(),    editing.ui_language(),
-                         editing.project_search(), editing.previews(),
-                         editing.reveal(),         editing.links(),
-                         editing.language_roots(), editing.language_server_search(),
+        app::EditorPorts{editing.appearance(),
+                         editing.clipboard(),
+                         editing.files(),
+                         editing.code_pages(),
+                         editing.settings(),
+                         editing.themes(),
+                         editing.session(),
+                         editing.history(),
+                         editing.folders(),
+                         editing.bookmarks(),
+                         editing.folder_bookmarks(),
+                         editing.text_layouts(),
+                         editing.autosave(),
+                         editing.fonts(),
+                         editing.bell(),
+                         editing.markdown(),
+                         editing.reads(),
+                         editing.language_server(),
+                         editing.wall_clock(),
+                         editing.printer(),
+                         editing.shell_registration(),
+                         editing.images(),
+                         editing.start_lists(),
+                         editing.ui_language(),
+                         editing.project_search(),
+                         editing.previews(),
+                         editing.reveal(),
+                         editing.links(),
+                         editing.language_roots(),
+                         editing.language_server_search(),
                          windows},
         core::Distribution::unpackaged);
 }
@@ -176,8 +190,8 @@ void verify_close_records()
     Editing editing;
     ScriptedWindowPlacement windows{std::unexpected(app::WindowPlacementFailure::malformed)};
     const auto controller = controller_with(editing, windows);
-    applied(*controller, app::EndSession{.reason = app::SessionEnd::window_closed,
-                                         .placement = middle});
+    applied(*controller,
+            app::EndSession{.reason = app::SessionEnd::window_closed, .placement = middle});
     expect(windows.written() == std::optional{app::WindowMemory{true, middle}},
            "closing writes the record (a broken file is written again in the right form)");
     ScriptedWindowPlacement off{app::WindowMemory{false, std::nullopt}};

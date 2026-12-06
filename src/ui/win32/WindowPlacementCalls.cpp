@@ -66,8 +66,8 @@ BOOL CALLBACK collect_screen(HMONITOR monitor, HDC, LPRECT, LPARAM data)
 std::vector<core::ScreenArea> screen_areas()
 {
     std::vector<core::ScreenArea> screens;
-    static_cast<void>(EnumDisplayMonitors(nullptr, nullptr, collect_screen,
-                                          std::bit_cast<LPARAM>(&screens)));
+    static_cast<void>(
+        EnumDisplayMonitors(nullptr, nullptr, collect_screen, std::bit_cast<LPARAM>(&screens)));
     return screens;
 }
 
@@ -80,8 +80,8 @@ std::optional<core::WindowPlacement> window_placement_of(HWND window)
         return std::nullopt;
     }
     const bool minimized = IsIconic(window) != 0;
-    const bool maximized = IsZoomed(window) != 0 ||
-                           (minimized && (placement.flags & WPF_RESTORETOMAXIMIZED) != 0U);
+    const bool maximized =
+        IsZoomed(window) != 0 || (minimized && (placement.flags & WPF_RESTORETOMAXIMIZED) != 0U);
     RECT bounds{};
     if (minimized || maximized)
     {
