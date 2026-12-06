@@ -9,6 +9,7 @@
 #include "VimCursorCorrect.hpp"
 #include "VimCursorWindow.hpp"
 #include "VimDiagnosticCommand.hpp"
+#include "VimDocumentCommand.hpp"
 #include "VimJumpLists.hpp"
 #include "VimJumpMove.hpp"
 #include "VimKeyTable.hpp"
@@ -972,6 +973,40 @@ namespace detail
     }
     unbound.effect = VimDiagnosticCommand{
         .command = command, .count = state.count.has_value() ? state.count.value().value : 1};
+    return unbound;
+}
+
+// `Z` の後ろの 1 鍵（#2190・Vim の nv_Zet）。`Z` は `:x`、`Q` は `:q!`
+// と同じ条件。ほかの鍵は値なし。
+namespace
+{
+[[nodiscard]] std::optional<ExDocumentVerb> zet_verb(const VimKey &key) noexcept
+{
+    const auto *const character = std::get_if<VimCharacter>(&key);
+    if (character == nullptr)
+    {
+        return std::nullopt;
+    }
+    if (character->code == U'Z')
+    {
+        return ExDocumentVerb::update_quit;
+    }
+    return character->code == U'Q' ? std::optional{ExDocumentVerb::quit_force} : std::nullopt;
+}
+} // namespace
+
+// 表に行が無かったときと同じ失敗の歩に、NORMAL のときだけ保存と終了の効果を添える（流すのは
+// controller・`gd` と同じ形）。VISUAL は Vim の checkclearopq と同じく鳴らすだけで、オペレータの
+// 後ろの `Z` は待たずに打ち消す（pending_step・Vim の NV_NCH_NOP）。回数とレジスタの名指しは
+// 読まない（Vim は do_cmdline_cmd へ渡さない）。Esc は鳴らさずに打ち消すだけ。
+[[nodiscard]] VimStep zet_step(const VimState &state, const VimKey &key)
+{
+    VimStep unbound = escaped_or_refused(state, key);
+    const auto verb = zet_verb(key);
+    if (verb.has_value() && state.mode == VimMode::normal)
+    {
+        unbound.effect = VimDocumentCommand{verb.value()};
+    }
     return unbound;
 }
 } // namespace detail

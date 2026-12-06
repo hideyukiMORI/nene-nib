@@ -36,6 +36,7 @@
 #include "VimCaret.hpp"
 #include "VimCharacter.hpp"
 #include "VimClipboardText.hpp"
+#include "VimDocumentCommand.hpp"
 #include "VimInsertBlock.hpp"
 #include "VimJumpLists.hpp"
 #include "VimKey.hpp"
@@ -432,8 +433,9 @@ measured_span(std::vector<core::VimRowSpan> &spans, const core::VimRowRequest &r
     return std::holds_alternative<core::VimReplay>(step.effect) && replayed_top_kept;
 }
 
-// 鍵が窓を動かすことを頼んだか（engine の置いた先頭が鍵の前と違う・タブや枠を替える・再生は中の
-// 鍵が動かしうる）。頼んだ鍵は行が同じでも鍵の前の窓へ戻さない（#1374）。
+// 鍵が窓を動かすことを頼んだか（engine の置いた先頭が鍵の前と違う・タブや枠を替える・`ZZ` `ZQ`
+// はタブを閉じて隣へ替わりうる・再生は中の鍵が動かしうる）。頼んだ鍵は行が同じでも鍵の前の窓へ
+// 戻さない（#1374・#2201 のレビュー R1）。
 [[nodiscard]] bool requests_window(const core::VimStep &step, const ScrollState &before)
 {
     if (const auto *const navigate = std::get_if<core::VimNavigate>(&step.effect))
@@ -444,6 +446,7 @@ measured_span(std::vector<core::VimRowSpan> &spans, const core::VimRowRequest &r
     return std::holds_alternative<core::VimSwitchTab>(step.effect) ||
            std::holds_alternative<core::VimWindowCommand>(step.effect) ||
            std::holds_alternative<core::PaneSizing>(step.effect) ||
+           std::holds_alternative<core::VimDocumentCommand>(step.effect) ||
            std::holds_alternative<core::VimReplay>(step.effect);
 }
 

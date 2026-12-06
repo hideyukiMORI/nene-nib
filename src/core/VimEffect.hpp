@@ -3,6 +3,7 @@
 #include "PaneSizing.hpp"
 #include "VimConfirmSubstitute.hpp"
 #include "VimDiagnosticCommand.hpp"
+#include "VimDocumentCommand.hpp"
 #include "VimInsertAt.hpp"
 #include "VimInsertBlock.hpp"
 #include "VimInsertString.hpp"
@@ -37,5 +38,5 @@ using VimEffect =
                  VimInsertString, VimNewLine, VimInsertAt, VimReplaceRange, VimRemoveBlock,
                  VimReplaceBlock, VimInsertBlock, VimUndo, VimRedo, VimOpenCommandLine,
                  VimOpenSearch, VimReplay, VimSwitchTab, VimWindowCommand, VimConfirmSubstitute,
-                 VimLanguageQuery, VimDiagnosticCommand, PaneSizing>;
+                 VimLanguageQuery, VimDiagnosticCommand, VimDocumentCommand, PaneSizing>;
 } // namespace nenenib::core
