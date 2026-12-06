@@ -2261,12 +2261,15 @@ grep_command(std::string_view text)
         std::nullopt, ExPaletteRequest{PaletteScope::project_hits, std::string(pattern)}};
 }
 
-constexpr std::array<ExDocumentName, 6> document_names{{
+constexpr std::array<ExDocumentName, 9> document_names{{
     {"write", 1, ExDocumentVerb::write, ExDocumentVerb::write},
     {"quit", 1, ExDocumentVerb::quit, ExDocumentVerb::quit_force},
+    {"qall", 2, ExDocumentVerb::quit_all, ExDocumentVerb::quit_all_force},
+    {"quitall", 5, ExDocumentVerb::quit_all, ExDocumentVerb::quit_all_force},
     {"wq", 2, ExDocumentVerb::write_quit, ExDocumentVerb::write_quit},
     {"xit", 1, ExDocumentVerb::update_quit, ExDocumentVerb::update_quit},
     {"exit", 3, ExDocumentVerb::update_quit, ExDocumentVerb::update_quit},
+    {"update", 2, ExDocumentVerb::update, ExDocumentVerb::update},
     {"saveas", 3, ExDocumentVerb::save_as, ExDocumentVerb::save_as},
 }};
 
@@ -2301,23 +2304,33 @@ constexpr std::array<ExDocumentName, 6> document_names{{
     return std::move(parsed).value();
 }
 
-// `!` と引数の両方を受けるのは `:w! <file>` と `:saveas! <file>` だけで、既存のファイルを置き換える
-// 印 overwrite を立てる（Issue #738）。`:wq! file` `:x! file` は黙って `!` を捨てず
-// unsupported_argument のまま（Issue #501）。
+// `!` と引数の両方を受けるのは `:w! <file>` と `:saveas! <file>` と `:up! <file>`（#2190）だけで、
+// 既存のファイルを置き換える印 overwrite を立てる（Issue #738）。`:wq! file` `:x! file` は黙って
+// `!` を捨てず unsupported_argument のまま（Issue #501）。
 [[nodiscard]] bool overwrites(ExDocumentVerb verb) noexcept
 {
     switch (verb)
     {
     case ExDocumentVerb::write:
     case ExDocumentVerb::save_as:
+    case ExDocumentVerb::update:
         return true;
     case ExDocumentVerb::quit:
     case ExDocumentVerb::quit_force:
     case ExDocumentVerb::write_quit:
     case ExDocumentVerb::update_quit:
+    case ExDocumentVerb::quit_all:
+    case ExDocumentVerb::quit_all_force:
         return false;
     }
     std::unreachable();
+}
+
+// ファイル名の引数を受けない条件（`:q file` `:qa file`）。`:q! file` `:qa! file` は overwrites
+// の側で断る。
+[[nodiscard]] bool refuses_path(ExDocumentVerb verb) noexcept
+{
+    return verb == ExDocumentVerb::quit || verb == ExDocumentVerb::quit_all;
 }
 
 [[nodiscard]] std::expected<ExDocumentRequest, ExFailure>
@@ -2332,7 +2345,7 @@ document_request(ExDocumentVerb verb, std::string_view suffix, bool forced)
         }
         return ExDocumentRequest{verb, std::nullopt, false};
     }
-    if ((forced && !overwrites(verb)) || !suffix.starts_with(' ') || verb == ExDocumentVerb::quit)
+    if ((forced && !overwrites(verb)) || !suffix.starts_with(' ') || refuses_path(verb))
     {
         return std::unexpected(ExFailure::unsupported_argument);
     }

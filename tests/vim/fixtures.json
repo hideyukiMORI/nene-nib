@@ -7099,5 +7099,9 @@
   {"name":"mark-delmarks-comment-keeps-after","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks a\"b<CR>`bx"},
   {"name":"mark-delmarks-comment-deletes-before","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks a\"b<CR>`ax","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
   {"name":"mark-delmarks-comment-only","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks \"a<CR>`ax","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
-  {"name":"mark-delmarks-escaped-quote","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks \\\"a<CR>`ax","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}}
+  {"name":"mark-delmarks-escaped-quote","text":"one\n  two\nthree\nfour\nfive","keys":"jmbggma:delmarks \\\"a<CR>`ax","settings":["set scrolloff=0"],"viewport":{"visible_lines":10,"first_visible":1,"line":1,"column":1}},
+  {"name":"zet-unknown-key-is-taken","text":"abc","keys":"Zx"},
+  {"name":"zet-escape-cancels-quietly","text":"abc","keys":"Z<Esc>x"},
+  {"name":"zet-after-an-operator-does-not-wait","text":"abc","keys":"dZx"},
+  {"name":"zet-in-visual-beeps-and-keeps-the-selection","text":"abc","keys":"vlZZd"}
 ]

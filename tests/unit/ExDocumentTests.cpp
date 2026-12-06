@@ -96,7 +96,8 @@ void verify_names()
     {
         expect(request_is(name, Verb::update_quit), "a forced xit is the same update and quit");
     }
-    expect(core::command_completions("q") == std::vector<std::string>{"quit", "quit!"},
+    expect(core::command_completions("q") ==
+               std::vector<std::string>{"quit", "quit!", "qall", "qall!", "quitall", "quitall!"},
            "quit and forced quit share the command catalog");
     expect(core::command_completions("w") == std::vector<std::string>{"write", "wq"},
            "the same table produces save completion");
@@ -324,6 +325,132 @@ void verify_palette_write()
                !frame.closing,
            "the shared command palette executes the same write operation");
 }
+// `:qa[ll]` `:quita[ll]` `:up[date]` の名前（#2190）。`:wa` `:wqa` `:xa` はまだ無い。
+void verify_all_tab_names()
+{
+    for (const std::string_view name : {"qa", "qal", "qall", "quita", "quital", "quitall"})
+    {
+        expect(request_is(name, Verb::quit_all), "qall and quitall accept Vim's prefixes");
+        expect(request_is(std::string(name) + "!", Verb::quit_all_force),
+               "a bang turns qall into a forced quit of every tab");
+    }
+    for (const std::string_view name : {"up", "upd", "upda", "updat", "update", "up!"})
+    {
+        expect(request_is(name, Verb::update), "update accepts Vim's prefixes and a bang");
+    }
+    for (const std::string_view input : {"qa other", "qa! other", "qa!!", "2qa", "quit all"})
+    {
+        expect(!core::evaluate_ex(input, core::default_editor_settings(), core::Appearance::dark),
+               "qall takes no file name and no range");
+    }
+}
+
+// `:qa` は未保存のタブが 1 つでもあれば断り（`:q` の E37 と同じ形・Vim の E162）、`:qa!` は捨てて
+// 全部のタブを閉じる。最後のタブは `:q` と同じく closing の印だけ（D22）。
+void verify_quit_all()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_named(editing);
+    vim_replay(controller, "A!<Esc>");
+    applied(controller, app::NewTab{});
+    const auto refused = run_ex(controller, "qa");
+    expect(message(refused) == "E162: No write since last change for buffer \"" +
+                                   std::string(sample_path().text()) + "\"" &&
+               !refused.closing && refused.tabs.size() == 2 && refused.active_tab == 1 &&
+               editing.bell().rings() == 1,
+           "qall names the other unsaved tab and closes nothing");
+    vim_replay(controller, "itext<Esc>");
+    expect(message(run_ex(controller, "quitall")) ==
+               "E162: No write since last change for buffer \"[No Name]\"",
+           "qall names the current unsaved tab first");
+    const auto forced = run_ex(controller, "qa!");
+    expect(forced.closing && forced.tabs.size() == 1 && editing.files().written_path().empty(),
+           "a forced qall closes every tab without writing");
+    Editing clean;
+    open_named(clean);
+    applied(clean.controller(), app::NewTab{});
+    applied(clean.controller(), app::SwitchTab{0});
+    const auto quit = run_ex(clean.controller(), "qa");
+    expect(quit.closing && quit.tabs.size() == 1 && message(quit).empty(),
+           "qall closes every saved tab and marks the window closing");
+}
+
+// `:up[date]` は変わっているときだけ `:w`。
+void verify_update()
+{
+    Editing changed;
+    open_named(changed);
+    vim_replay(changed.controller(), "A!<Esc>");
+    const auto written = run_ex(changed.controller(), "up");
+    expect(changed.files().written() == "alpha!" && message(written) == "Written" &&
+               written.document.save_state == core::SaveState::saved && !written.closing,
+           "update writes a modified document");
+    Editing unchanged;
+    open_named(unchanged);
+    const auto kept = run_ex(unchanged.controller(), "update");
+    expect(unchanged.files().written_path().empty() && message(kept).empty() && !kept.closing,
+           "update leaves an unchanged document alone");
+    Editing untitled;
+    prepare(untitled);
+    vim_replay(untitled.controller(), "ibody<Esc>");
+    expect(message(run_ex(untitled.controller(), "up")) == "E32: No file name",
+           "update needs a name like write");
+}
+
+// `ZZ` は `:x`、`ZQ` は `:q!` と同じ道（#2190）。回数は読まない。
+void verify_zet_keys()
+{
+    for (const std::string_view keys : {"ZZ", "3ZZ"})
+    {
+        Editing editing;
+        open_named(editing);
+        vim_replay(editing.controller(), "A!<Esc>");
+        vim_replay(editing.controller(), keys);
+        const auto frame = editing.controller().frame();
+        expect(frame.closing && editing.files().written() == "alpha!" &&
+                   frame.document.save_state == core::SaveState::saved,
+               "ZZ writes a modified document and closes like :x");
+    }
+    Editing unchanged;
+    open_named(unchanged);
+    unchanged.files().refuse_writes(FileFailure::unwritable);
+    vim_replay(unchanged.controller(), "ZZ");
+    expect(unchanged.controller().frame().closing, "ZZ skips writing an unchanged document");
+    Editing untitled;
+    prepare(untitled);
+    vim_replay(untitled.controller(), "ibody<Esc>ZZ");
+    const auto refused = untitled.controller().frame();
+    expect(message(refused) == "E32: No file name" && !refused.closing &&
+               vim_body(refused) == "body",
+           "ZZ keeps a modified untitled document like :x");
+    Editing tabs;
+    open_named(tabs);
+    applied(tabs.controller(), app::NewTab{});
+    vim_replay(tabs.controller(), "isecond<Esc>ZQ");
+    const auto closed = tabs.controller().frame();
+    expect(closed.tabs.size() == 1 && vim_body(closed) == "alpha" && !closed.closing &&
+               tabs.files().written_path().empty(),
+           "ZQ discards the current tab like :q!");
+}
+
+// 再生の中の `ZZ` は `:x` を `:` の行から流したのと同じ形で打ち切る（断り・窓の要求）。
+void verify_zet_in_macro()
+{
+    Editing closing;
+    open_named(closing, "ZZx");
+    vim_replay(closing.controller(), "0\"ay$@a");
+    const auto closed = closing.controller().frame();
+    expect(closed.closing && vim_body(closed) == "ZZx",
+           "ZZ in a macro marks the window closing and drops the rest");
+    Editing refused;
+    prepare(refused);
+    vim_replay(refused.controller(), "iZZx<Esc>0\"ay$@a");
+    const auto kept = refused.controller().frame();
+    expect(!kept.closing && vim_body(kept) == "ZZx" && message(kept) == "E32: No file name",
+           "a refused ZZ in a macro drops the rest");
+}
+
 // 範囲だけの行の答えの番地の列（ADR 0022 の追補・Issue #847 / #2048）。値が無いのは
 // 「当たらなかった」。
 std::optional<std::vector<core::ExAddress>> line_addresses(std::string_view text)
@@ -464,6 +591,11 @@ void verify_ex_document_contracts()
     verify_encodings();
     verify_only_current_tab();
     verify_palette_write();
+    verify_all_tab_names();
+    verify_quit_all();
+    verify_update();
+    verify_zet_keys();
+    verify_zet_in_macro();
     verify_line_numbers();
     verify_line_jump();
 }

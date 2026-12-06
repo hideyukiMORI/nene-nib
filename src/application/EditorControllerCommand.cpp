@@ -14,6 +14,7 @@
 #include "EditorSettings.hpp"
 #include "ExAddress.hpp"
 #include "ExAddressBase.hpp"
+#include "ExDocumentRequest.hpp"
 #include "ExEvaluationFailure.hpp"
 #include "ExLineRequest.hpp"
 #include "ExMapCommand.hpp"
@@ -51,6 +52,7 @@
 #include "Utf8.hpp"
 #include "VimCharacter.hpp"
 #include "VimCommandMotion.hpp"
+#include "VimDocumentCommand.hpp"
 #include "VimKey.hpp"
 #include "VimKeySource.hpp"
 #include "VimMode.hpp"
@@ -627,6 +629,24 @@ bool EditorController::window_request_pending() const noexcept
            state_.tab_sweep_request().has_value() || state_.closing();
 }
 
+// refusals と requested は命令の前の断りの数と窓の要求。打った鍵は窓の要求で後ろを捨てない。
+bool EditorController::request_cuts_replay(std::size_t refusals, bool requested) const
+{
+    const bool deferred = !keys_typed() && !requested && window_request_pending();
+    return refusals_ != refusals || deferred;
+}
+
+// `ZZ` `ZQ`（#2190）。engine の歩は表に行が無かったときと同じ失敗のまま返り、Ex と同じく断らず、
+// 再生の中で窓の要求も立てなかったときだけ成功の歩に読み替える（`:x` `:q!` を `:` の行から流した
+// ときと同じ再生の打ち切り・Vim の nv_Zet の do_cmdline_cmd）。
+void EditorController::perform(const core::VimDocumentCommand &effect)
+{
+    const std::size_t refusals = refusals_;
+    const bool requested = window_request_pending();
+    run_document_request(core::ExDocumentRequest{effect.verb, std::nullopt, false});
+    vim_effect_landed_ = !request_cuts_replay(refusals, requested);
+}
+
 // engine が開いた Vim の入力行（`:` `/` `?`・#1549・#1569）。確定（vim_command_operated と検索の
 // 鍵）が閉じればオペレータの待ちは消え、INSERT の `Ctrl-o` の印は始め直しで進んでいる。待ちか、
 // 始め直していない印が残ったまま Vim の入力行が開いていなければ、取消（Esc・Ctrl+C・空の行の
@@ -1148,9 +1168,9 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
         // 再生の中で窓の要求（閉じる・操作）を立てた命令は、要求を残したまま再生を打ち切る。要求は
         // 鍵の列の後で窓が行うので、後ろの鍵が閉じる前の文書を変えない（#1569 の M2・Vim の
         // `:tabclose` は E784 で打ち切る）。打った鍵は今までどおり後ろを捨てない。
-        const bool deferred = !keys_typed() && !requested && window_request_pending();
-        return refusals_ == refusals && !deferred ? std::nullopt
-                                                  : std::optional{core::VimRepeatFailure::refused};
+        return request_cuts_replay(refusals, requested)
+                   ? std::optional{core::VimRepeatFailure::refused}
+                   : std::nullopt;
     }
     // Vim が窓を決め直す option は、設定を写す前に今のキャレットの決め直しを頼む（#1524）。幅の
     // ある窓では続く persist_settings の clamp_scroll が新しい設定でその場で解く。

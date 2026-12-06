@@ -211,6 +211,7 @@
 #include "VimCharacter.hpp"
 #include "VimConfirmSubstitute.hpp"
 #include "VimDiagnosticCommand.hpp"
+#include "VimDocumentCommand.hpp"
 #include "VimEditorView.hpp"
 #include "VimEffect.hpp"
 #include "VimKey.hpp"
@@ -1552,7 +1553,14 @@ class EditorController final
     [[nodiscard]] bool write_ex_path(const core::FilePath &path,
                                      const core::ExDocumentRequest &request);
     [[nodiscard]] bool refuse_modified_quit();
+    [[nodiscard]] bool refuse_unsaved_tabs();
+    void close_every_tab();
+    [[nodiscard]] bool document_request_closes(const core::ExDocumentRequest &request);
     void run_document_request(const core::ExDocumentRequest &request);
+    // `ZZ` `ZQ`（#2190）。Ex の `:x` `:q!` と同じ run_document_request へ流す。
+    void perform(const core::VimDocumentCommand &effect);
+    // 窓の要求を立て得る命令の後で、再生を打ち切るか（断った・再生の中で窓の要求を立てた・#1569）。
+    [[nodiscard]] bool request_cuts_replay(std::size_t refusals, bool requested) const;
     // 印刷（ADR 0177 の決定 1・2・7）。PrintPort を呼ぶのはこの意図の 1 か所だけで、`:hardcopy` も
     // 同じ道へ渡す。取り消しは黙り、失敗と大きすぎる本文は 1 行知らせる（鳴らさない）。
     void accept(const PrintDocument &);
