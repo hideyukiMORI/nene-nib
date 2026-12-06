@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 96d9b65c1aea3e71daf45957fd96dbeaf60ac59a5237e2f23db75aa0406e660f / 7105 fixtures
+// fixtures.json: sha256 2a14be94ceff990e1af1b69283d717b004ee671d58fe553688a1c40f5ab3b79a / 7105 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -7116,7 +7116,7 @@ constexpr std::array<VimFixture, 7105> vim_fixtures{{
     {"zet-unknown-key-is-taken", "abc", "Zx", "abc", 1, 1, "", "", std::nullopt},
     {"zet-escape-cancels-quietly", "abc", "Z<Esc>x", "bc", 1, 1, "a", "v", std::nullopt},
     {"zet-after-an-operator-does-not-wait", "abc", "dZx", "abc", 1, 1, "", "", std::nullopt},
-    {"zet-in-visual-beeps-and-keeps-the-selection", "abc", "vlZZd", "abc", 1, 2, "", "", std::nullopt},
+    {"zet-in-visual-beeps-and-drops-the-rest", "abc", "vlZZd", "abc", 1, 2, "", "", std::nullopt},
 }};
 } // namespace nenenib::tests
 // clang-format on

@@ -111,7 +111,8 @@ void verify_syntax()
          {"sav",      "saveas",  "sa file",    "saveas!file", "w!file",  "wq! file",
           "x! file",  "q file",  "q! file",    "1w file",     "%w file", "w ++enc=utf8 file",
           "w >>file", "w !cmd",  "w *.txt",    "w %",         "w #",     "w $HOME/file",
-          "w ~/file", "w `cmd`", "w \"file\"", "w foo|q"})
+          "w ~/file", "w `cmd`", "w \"file\"", "w foo|q",     "2up",     "%up",
+          "1up file"})
     {
         expect(!core::evaluate_ex(text, core::default_editor_settings(), core::Appearance::dark),
                "unsupported syntax cannot become a literal write target");
@@ -148,6 +149,30 @@ void verify_copy_and_same_file()
     expect(frame.document.save_state == core::SaveState::saved &&
                editing.files().write_mode() == app::FileWriteMode::replace,
            "an explicit name resolving to the current file saves normally");
+}
+
+// `:up 名前` は変わっているときだけ `:w 名前`（今の文書は modified のまま）、`:up! 名前` は
+// `:w! 名前` と同じ置き換え。変わっていなければ書かない（#2190・#2201 のレビュー）。
+void verify_update_with_name()
+{
+    Editing changed;
+    prepare(changed, true);
+    vim_replay(changed.controller(), "A!<Esc>");
+    const auto copied = run_ex(changed.controller(), "up copy.txt");
+    expect(changed.files().written_path() == target_path().text() &&
+               changed.files().written() == "alpha!\n" &&
+               changed.files().write_mode() == app::FileWriteMode::create_new &&
+               copied.document.path == sample_path() &&
+               copied.document.save_state == core::SaveState::modified,
+           "update with a name writes a copy of a modified document like w with a name");
+    static_cast<void>(run_ex(changed.controller(), "up! copy.txt"));
+    expect(changed.files().write_mode() == app::FileWriteMode::replace,
+           "update! with a name overwrites like w! with a name");
+    Editing unchanged;
+    prepare(unchanged, true);
+    const auto kept = run_ex(unchanged.controller(), "up copy.txt");
+    expect(unchanged.files().written_path().empty() && message(kept).empty(),
+           "update with a name leaves an unchanged document alone");
 }
 
 void verify_adopt()
@@ -375,6 +400,7 @@ void verify_ex_write_path_contracts()
 {
     verify_syntax();
     verify_copy_and_same_file();
+    verify_update_with_name();
     verify_adopt();
     verify_overwrite();
     verify_failures();

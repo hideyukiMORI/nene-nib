@@ -7103,5 +7103,5 @@
   {"name":"zet-unknown-key-is-taken","text":"abc","keys":"Zx"},
   {"name":"zet-escape-cancels-quietly","text":"abc","keys":"Z<Esc>x"},
   {"name":"zet-after-an-operator-does-not-wait","text":"abc","keys":"dZx"},
-  {"name":"zet-in-visual-beeps-and-keeps-the-selection","text":"abc","keys":"vlZZd"}
+  {"name":"zet-in-visual-beeps-and-drops-the-rest","text":"abc","keys":"vlZZd"}
 ]
