@@ -49,6 +49,7 @@
 #include "EditorOperation.hpp"
 #include "EditorPorts.hpp"
 #include "EditorState.hpp"
+#include "EmmetSyntax.hpp"
 #include "ExClipboardRequest.hpp"
 #include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
@@ -86,6 +87,7 @@
 #include "FormattedSpan.hpp"
 #include "FormattedUnit.hpp"
 #include "FoundLanguageServer.hpp"
+#include "GhostText.hpp"
 #include "GridLineMarks.hpp"
 #include "GridRowView.hpp"
 #include "GridTally.hpp"
@@ -202,6 +204,7 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TitleBarInput.hpp"
+#include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
@@ -211,6 +214,7 @@
 #include "VimCharacter.hpp"
 #include "VimConfirmSubstitute.hpp"
 #include "VimDiagnosticCommand.hpp"
+#include "VimDocumentCommand.hpp"
 #include "VimEditorView.hpp"
 #include "VimEffect.hpp"
 #include "VimKey.hpp"
@@ -232,6 +236,7 @@
 #include "VimStep.hpp"
 #include "VimStepSource.hpp"
 #include "VisualTextView.hpp"
+#include "WindowMemory.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -414,6 +419,9 @@ class EditorController final
     [[nodiscard]] bool minimap_shown() const noexcept;
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
     // （MessageBox・ShutdownBlockReason・ファイルの選択）を引く口で、frame を作らずに読む。
+    // 起動で窓を置く記録（ADR 0199 の決定 6）。「覚える」で記録があるときだけ値を持ち、ui が
+    // 画面の列と一緒に core::window_fit へ渡す。window.v1 は構築の中で 1 回だけ読んである。
+    [[nodiscard]] std::optional<core::WindowPlacement> window_placement() const noexcept;
     [[nodiscard]] core::DisplayLanguage display_language() const noexcept
     {
         return state_.display_language();
@@ -482,6 +490,8 @@ class EditorController final
     // 本文に文字列を入れる 1 本（打った文字と F5 の日時が共用・言語サーバーの照合もここ）。打ったと
     // きの粒の通し番号は進めない（進めるのは accept(InsertText) だけ・#1979）。
     void insert_text(const std::string &utf8);
+    // 省略記法を展開して置き換える（#2138・ADR 0201 の決定 4・5）。展開できなければ 1 行知らせる。
+    void expand_abbreviation(core::EmmetSyntax syntax);
     void accept(const MoveCaret &intent);
     void accept(const PlaceCaret &intent);
     void accept(const DeleteText &intent);
@@ -815,6 +825,19 @@ class EditorController final
     void accept(const ToggleBookmark &);
     // 今の root のフォルダの付け外し（ADR 0198 の決定 3）。root が空なら 1 行知らせる。
     void accept(const ToggleRootBookmark &);
+    // 窓の位置と大きさを覚えるかの反転（ADR 0199 の決定 10）。`:set restorewindow!` と同じ 1 本。
+    void accept(const ToggleRestoreWindow &);
+    // 「覚えるか」を置いて window.v1 をその場で書く（読む → restore を変える → 書く・決定 3）。
+    // 書けなければ 1 行知らせる（settings_unsaved）。
+    void set_restore_window(bool restore);
+    // window.v1 を読む 1 本（起動の構築と、閉じるとき・切り替えのときの読み直し・決定 1 と
+    // 2026-12-06 の追補）。読めれば持つ値を替え、読めなければ持つ値のまま。持つ値を返す。
+    [[nodiscard]] WindowMemory reread_window_memory();
+    // 持つ値を替えて window.v1 へ書く。書けなければ 1 行知らせる（settings_unsaved）。
+    void write_window_memory(const WindowMemory &memory);
+    // 窓が閉じるときの記録（決定 1・3・7）。覚えるなら読み直した restore を保って記録を書き、
+    // 覚えないなら書かない。書けなくても何も出さない。
+    void remember_window(const std::optional<core::WindowPlacement> &placement);
     // 付け外しの読み → 付け外し → 書きの 1 本（ファイルは bookmarks.v1、フォルダは folders.v1）。
     void toggle_file_bookmark(const core::FilePath &path);
     void toggle_folder_bookmark(const core::FilePath &folder);
@@ -1552,7 +1575,14 @@ class EditorController final
     [[nodiscard]] bool write_ex_path(const core::FilePath &path,
                                      const core::ExDocumentRequest &request);
     [[nodiscard]] bool refuse_modified_quit();
+    [[nodiscard]] bool refuse_unsaved_tabs();
+    void close_every_tab();
+    [[nodiscard]] bool document_request_closes(const core::ExDocumentRequest &request);
     void run_document_request(const core::ExDocumentRequest &request);
+    // `ZZ` `ZQ`（#2190）。Ex の `:x` `:q!` と同じ run_document_request へ流す。
+    void perform(const core::VimDocumentCommand &effect);
+    // 窓の要求を立て得る命令の後で、再生を打ち切るか（断った・再生の中で窓の要求を立てた・#1569）。
+    [[nodiscard]] bool request_cuts_replay(std::size_t refusals, bool requested) const;
     // 印刷（ADR 0177 の決定 1・2・7）。PrintPort を呼ぶのはこの意図の 1 か所だけで、`:hardcopy` も
     // 同じ道へ渡す。取り消しは黙り、失敗と大きすぎる本文は 1 行知らせる（鳴らさない）。
     void accept(const PrintDocument &);
@@ -1598,6 +1628,10 @@ class EditorController final
     // F5 の日時の挿入（ADR 0175 の決定 3）。時刻はここだけで ClockPort から読む（決定 4）。入力行・
     // 通常モード・Vim INSERT は IME の確定と同じ道で入れ、Vim のほかのモードは 1 行知らせる。
     void accept(const InsertDateTime &);
+    // Emmet の省略記法の展開（#2138・ADR 0201 の決定 4〜7）。キャレットの左の省略記法を core の
+    // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
+    // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
+    void accept(const ExpandAbbreviation &);
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);
@@ -1703,6 +1737,22 @@ class EditorController final
     [[nodiscard]] core::OffsetRange completion_range(core::Offset origin,
                                                      const core::CompletionEntry &entry) const;
     [[nodiscard]] std::optional<CompletionView> completion_view() const;
+    // いま Tab を押したら確定する面の行（shown の中の位置・ADR 0200 の決定 1・#2137）。通常モードは
+    // 選んでいる行（選んでいない自動の面と手で開いた面は先頭）、Vim の INSERT の engine
+    // の外の自動の 面は選んでいればその行・選んでいなければ engine
+    // の語に直せるいちばん上の行。面が見えていない・ Vim の engine の補完の中（手で開いた面・Ctrl-n
+    // で移った面）は値なし。Tab の確定と ゴーストが読む 1 本。
+    [[nodiscard]] std::optional<std::size_t> completion_tab_row() const;
+    // Tab の行 row（completion_tab_row の値）の確定の編集（置き換える範囲と入れる平文）。Vim の
+    // 自動の面は engine の語（語の頭からキャレットまでを置き換える）。確定が何も入れない（engine の
+    // 語に直せない）なら値なし。
+    [[nodiscard]] std::optional<std::pair<core::OffsetRange, std::string>>
+    completion_tab_edit(std::size_t row) const;
+    // frame のゴーストテキスト（ADR 0200 の決定 1〜3・#2137）。出さない条件の分岐はこの 1 本。
+    [[nodiscard]] std::optional<GhostText> shown_ghost(const EditorFrame &frame) const;
+    [[nodiscard]] bool replaces_before_origin(const CompletionSession &session, std::size_t row,
+                                              std::string_view inserted) const;
+    [[nodiscard]] std::optional<std::size_t> auto_tab_row(const CompletionSession &session) const;
     // Vim の INSERT の補完（#1845・ADR 0169 の決定 3）。engine が形を持ち、controller は補完を
     // 始める鍵の直前に候補の写しを置き（offer）、鍵の後に engine の状態を面へ写す（follow）。
     void offer_vim_completion(const core::VimKey &key);
@@ -1711,6 +1761,15 @@ class EditorController final
     [[nodiscard]] bool offer_auto_vim_completion();
     // 自動で開いた面に出ている行ごとの、engine の語に直した候補（直せない行は空・#1962）。
     [[nodiscard]] std::vector<std::optional<core::CompletionEntry>> auto_vim_rows() const;
+    // 自動で開いた面の「要求を出したときの語の頭からキャレットまで」の LSP の範囲（行ごとに作らず、
+    // 1 回作って auto_vim_text に渡す）。
+    [[nodiscard]] std::optional<core::LspRange>
+    auto_vim_span(const CompletionSession &session) const;
+    // 自動で開いた面の index 番目の行を engine の語に直した平文（auto_vim_rows の 1
+    // 行分の字・候補を 写さない）。typed は auto_vim_span の値。直せなければ値なし。
+    [[nodiscard]] std::optional<std::string>
+    auto_vim_text(const std::optional<core::LspRange> &typed, const CompletionSession &session,
+                  std::size_t index) const;
     // 打鍵で自動に開いた面が出ている間の engine へ流す鍵（step_vim から・#1971）。engine の補完へ
     // 移った面は、補完の鍵でない鍵の前に確定してマクロに語を積み、Ctrl-y は確定して閉じる。補完の
     // 鍵はマクロに積まない。
@@ -2370,6 +2429,9 @@ class EditorController final
     // 面を閉じたときの書き込みが失敗し、状態の設定がまだファイルに無い（R1）。書けたとき・窓を
     // 閉じるときの書き直しの後に落とす。
     bool settings_unsaved_ = false;
+    // window.v1 の中身（ADR 0199 の決定 3）。構築の中で 1 回だけ読み、読めなければ既定（覚える・
+    // 記録なし）。「覚えるか」を切り替えたときに restore を写す。
+    WindowMemory window_memory_{};
     // いまの意図の入口（close_settings_before）で面を閉じて書けなかった。同じ意図の中の
     // retry_unsaved_settings を飛ばす（書き込みは 1 回だけ・#1835 の再確認 R-b1）。
     bool settings_write_failed_now_ = false;

@@ -104,6 +104,8 @@ constexpr auto fixed_candidates =
                                      "set noexpandtab",
                                      "set shiftround",
                                      "set noshiftround",
+                                     "set restorewindow",
+                                     "set norestorewindow",
                                      "set caretmotion",
                                      "set nocaretmotion",
                                      "set caretmotiontime=",
@@ -150,6 +152,8 @@ constexpr auto fixed_candidates =
                                      "set nolist",
                                      "set bracketcolors",
                                      "set nobracketcolors",
+                                     "set ghosttext",
+                                     "set noghosttext",
                                      "edit",
                                      "buffer",
                                      "ls",
@@ -178,9 +182,14 @@ constexpr auto fixed_candidates =
                                      "write",
                                      "quit",
                                      "quit!",
+                                     "qall",
+                                     "qall!",
+                                     "quitall",
+                                     "quitall!",
                                      "wq",
                                      "xit",
                                      "exit",
+                                     "update",
                                      "saveas"});
 constexpr std::string_view theme_command = "colorscheme ";
 const std::array<ExCompletionSample, 12> samples{

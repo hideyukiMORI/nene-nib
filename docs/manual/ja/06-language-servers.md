@@ -72,6 +72,7 @@
 - 言語サーバーが動いているときは、`.` のような決まった文字を打つと、一覧が自動で開きます。
 - 自動で開いた一覧では、`Tab` で選んでいる候補か一番上の候補を入れます。`Enter` で入るのは、`↑`・`↓` で選んだ候補だけです。選ばずに `Enter` を押すと、ふつうの改行になります。候補をクリックしても入れられます。
 - 日本語入力が `Ctrl+Space` を使う設定になっているときは、`Ctrl+I` を使ってください。
+- 一覧が開いている間、`Tab` を押したら入る字が、キャレットの後ろに薄い字で見えます（ゴーストテキスト）。キャレットが行の終わりにあるときだけ出ます。見えている字は入っていないので、`Tab` を押すまで本文は変わりません。要らなければ、「設定」（`Ctrl+,`）の「ゴーストテキスト」か `:set noghosttext` で消せます。
 
 ### 「Vim」モード
 
@@ -86,6 +87,7 @@ INSERT で次のキーを使います。
 
 - INSERT でも、言語サーバーの決まった文字を打つと一覧が自動で開きます。開いている間は、`↑`・`↓`・`PgUp`・`PgDn` で候補を選べます。
 - 一覧が開いている間の `Ctrl+P` は、候補を選ぶキーです。ファイルとタブの一覧は開きません。
+- 自動で開いた一覧では、「通常」モードと同じく、`Tab` で入る字が薄い字で見えます。`Ctrl+N` で開いた一覧では出ません。
 
 <!-- 画面: 補完の候補の一覧の写真（あとで入れる） -->
 
@@ -163,7 +165,11 @@ lsp.cpp.command=C:\llvm\bin\clangd.exe
 - 手で書くときは、NeNe Nib を閉じてから書いてください。開いている間に書き換えると、NeNe Nib は「別の処理で設定ファイルが変更されました」と出して、そのファイルに上書きしません。
 - 書き方を間違えると「設定ファイルの形式が正しくありません」と出て、直すまで設定を保存できなくなります。
 
-「設定」の「言語サーバー」の節に並ぶのは、C / C++・Python・TypeScript / JavaScript・Rust・Go・C#・Lua・シェル・JSON・CSS・HTML・YAML・Dockerfile・PHP・Markdown の言語サーバーです。確かめたのは clangd・rust-analyzer・gopls・pyright です。
+「設定」の「言語サーバー」の節に並ぶのは、C / C++・Python・TypeScript / JavaScript・Rust・Go・C#・Lua・シェル・JSON・CSS・HTML・YAML・Dockerfile・PHP・Markdown・PowerShell（1.4.0 から）の言語サーバーです。確かめたのは clangd・rust-analyzer・gopls・pyright です。PowerShell Editor Services は、NeNe Nib が作る命令の行をそのまま手で起こして、initialize・診断・hover に答えるところまで確かめました。
+
+PowerShell（1.4.0 から）は、PowerShell 7（`pwsh`）と VS Code の PowerShell 拡張に入っている PowerShell Editor Services を使います。見つからないときに出る入れ方の命令のうち `code --install-extension` は VS Code の命令なので、先に VS Code を入れておいてください。NeNe Nib が探すのは `%USERPROFILE%\.vscode\extensions` の下の、名前が `ms-vscode.powershell-<版>` のフォルダだけで、ほかの場所に入れたときは `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <フォルダ>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly` の形で手で書きます。`<フォルダ>` が空白を含むときは、`"<フォルダ>\PowerShellEditorServices\Start-EditorServices.ps1"` のように `"` で囲みます。
+
+「使う」が設定に書く行は、版の入ったフォルダ（`ms-vscode.powershell-2025.4.0` など）を指します。VS Code が拡張を更新して古い版のフォルダが消えると起こせなくなるので、そのときは「設定」の「言語サーバー」の節でもう一度「使う」を選んでください。
 
 言語サーバーは言語ごとに 1 つずつ動き、タブを切り替えても止まりません。同じ命令で動く C と C++、TypeScript と JavaScript は、同じプロジェクトなら 1 つの言語サーバーを共用します。プロジェクトの範囲は、文書のフォルダから上へ `.git` や `Cargo.toml` のような目印のファイルを探して決めます。
 

@@ -13,9 +13,12 @@
 #include "DocumentReadRequest.hpp"
 #include "DocumentReading.hpp"
 #include "DocumentState.hpp"
+#include "DocumentView.hpp"
 #include "EditMode.hpp"
 #include "EditorOperation.hpp"
 #include "EditorState.hpp"
+#include "ExDocumentRequest.hpp"
+#include "ExDocumentVerb.hpp"
 #include "ExFormatRequest.hpp"
 #include "ExLanguageRequest.hpp"
 #include "ExResult.hpp"
@@ -49,6 +52,7 @@
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "UnloadedDocument.hpp"
+#include "UnsavedTab.hpp"
 #include "Utf16.hpp"
 #include "VimMarkEdits.hpp"
 #include "VimState.hpp"
@@ -613,7 +617,47 @@ bool EditorController::refuse_modified_quit()
     return true;
 }
 
-void EditorController::run_document_request(const core::ExDocumentRequest &request)
+// `:qa` は未保存のタブが 1 つでもあれば閉じずに断る（`:q` が未保存の今のタブで断るのと同じ形・
+// #2190）。名指すのは Vim の check_changed_any と同じく今のタブを先に、無ければ帯の左から最初の
+// 未保存のタブで、文は Vim の E162（名前の無いタブは Vim の buf_spname と同じ `[No Name]`）。
+bool EditorController::refuse_unsaved_tabs()
+{
+    const std::vector<DocumentView> tabs = documents();
+    const auto unsaved = tab_unsaved(tabs, state_.active_tab())
+                             ? std::optional<std::size_t>{state_.active_tab()}
+                             : next_unsaved_tab(tabs, 0);
+    if (!unsaved.has_value())
+    {
+        return false;
+    }
+    const auto &path = tabs.at(unsaved.value()).path;
+    const std::string name = path.has_value() ? std::string(path.value().text()) : "[No Name]";
+    reject(core::DisplayText::parse("E162: No write since last change for buffer \"" + name + "\"")
+               .value());
+    return true;
+}
+
+// `:qa` `:qa!`（#2190）。脇のタブを右から閉じ（アクティブな文書は動かず、まだ読んでいないタブも
+// 読まない）、残ったアクティブなタブは窓を閉じる印を立てる（`:q` を最後のタブまで続けたのと同じ
+// CloseTab の道・D22）。全面プレビューと 2 枠も一緒に閉じる。
+void EditorController::close_every_tab()
+{
+    while (state_.tab_count() > 1)
+    {
+        const std::size_t count = state_.tab_count();
+        const std::size_t last = count - 1;
+        accept(CloseTab{state_.active_tab() == last ? last - 1 : last});
+        if (state_.tab_count() == count)
+        {
+            return;
+        }
+    }
+    accept(CloseTab{state_.active_tab()});
+}
+
+// 保存・終了の命令の今のタブを閉じる前の段（ADR 0066）。今のタブを閉じに進むときだけ真で、保存の
+// 失敗・保存だけの命令・全部のタブの命令（#2190）は偽。
+bool EditorController::document_request_closes(const core::ExDocumentRequest &request)
 {
     const bool changed = active_document_view().save_state == core::SaveState::modified;
     switch (request.verb)
@@ -621,23 +665,40 @@ void EditorController::run_document_request(const core::ExDocumentRequest &reque
     case core::ExDocumentVerb::write:
     case core::ExDocumentVerb::save_as:
         static_cast<void>(write_ex_document(request));
-        return;
+        return false;
+    // `:up[date]` は変わっているときだけ `:w`（#2190）。変わっていなければ何も出さない（Vim
+    // と同じ）。
+    case core::ExDocumentVerb::update:
+        if (changed)
+        {
+            static_cast<void>(write_ex_document(request));
+        }
+        return false;
+    case core::ExDocumentVerb::quit_all:
+        if (!refuse_unsaved_tabs())
+        {
+            close_every_tab();
+        }
+        return false;
+    case core::ExDocumentVerb::quit_all_force:
+        close_every_tab();
+        return false;
     case core::ExDocumentVerb::quit:
-        break;
     case core::ExDocumentVerb::quit_force:
-        break;
+        return true;
     case core::ExDocumentVerb::write_quit:
-        if (!write_ex_document(request))
-        {
-            return;
-        }
-        break;
+        return write_ex_document(request);
     case core::ExDocumentVerb::update_quit:
-        if (changed && !write_ex_document(request))
-        {
-            return;
-        }
-        break;
+        return !changed || write_ex_document(request);
+    }
+    std::unreachable();
+}
+
+void EditorController::run_document_request(const core::ExDocumentRequest &request)
+{
+    if (!document_request_closes(request))
+    {
+        return;
     }
     // 全面プレビューの間は全面を抜けるだけ（側の「プレビューだけを閉じる」と同じ・ADR 0155 の
     // 追補 33）。タブも隠した枠も閉じず、未保存も捨てない（`:wq` `:x` は上で保存してから）。
@@ -1408,6 +1469,8 @@ void EditorController::accept(const EndSession &intent)
     static_cast<void>(ports_.session.write(ended_session(state_, intent.reason)));
     // 閉じたファイルを履歴に記録する（ADR 0060 の決定 8）。一覧の書きの後。
     remember(ended_paths(state_, intent.reason));
+    // 窓の位置と大きさ（ADR 0199 の決定 1）。覚えないなら書かない。
+    remember_window(intent.placement);
     // 未保存のタブが残らないか、使う人が「いいえ」と答えて捨てた終わり方だけ退避を消す（ADR 0137
     // の決定 5）。確かめずに残る終わり方では消さず、次の起動で問う。進行中の store の終わりは
     // adapter が待つ。

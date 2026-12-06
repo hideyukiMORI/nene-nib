@@ -73,6 +73,7 @@ using detail::list_wide_space_option_name;
 using detail::listed_feature_option;
 using detail::number_value;
 using detail::operated;
+using detail::reads_restore_window;
 using detail::shift_width_refusal;
 using detail::switch_message;
 using detail::switch_request;
@@ -1035,7 +1036,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
 // wrapscan と字下げの expandtab・shiftround（#2088・ADR 0196）も保存しない窓の記憶。magic は Nib の
 // 振る舞いが固定（照合器は magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 25> switch_options{{
+constexpr std::array<SwitchOption, 27> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1091,8 +1092,15 @@ constexpr std::array<SwitchOption, 25> switch_options{{
     {feature_cost(EditorFeature::bracket_colors).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::bracket_colors); }, true},
+    // ゴーストテキスト（ADR 0200 の決定 8・#2137）。
+    {feature_cost(EditorFeature::ghost_text).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::ghost_text); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.shift_round; }, true},
+    // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10・Vim に無い Nib だけの option）。
+    {"restorewindow", "rsw", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.restore_window; }, true},
 }};
 
 // 表の真偽の option の行。表に無ければ空。
@@ -1660,8 +1668,13 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
             result = std::move(fallback).value();
         }
     }
-    return std::move(result).transform([&read](ExResult value)
-                                       { return with_window_recheck(std::move(value), read); });
+    const bool reads = reads_restore_window(option);
+    return std::move(result).transform(
+        [&read, reads](ExResult value)
+        {
+            value.reads_restore_window = reads;
+            return with_window_recheck(std::move(value), read);
+        });
 }
 
 // `:set` の引数を空白で区切った列（Vim の do_set・`\ ` は区切らない）。`guifont=` と `root=` は
@@ -1767,11 +1780,17 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
         combined.indent = next.indent;
         window.indent = next.indent.value();
     }
+    if (next.restore_window.has_value())
+    {
+        combined.restore_window = next.restore_window;
+        window.restore_window = next.restore_window.value();
+    }
     if (next.display.has_value())
     {
         combined.display = next.display;
     }
     combined.rechecks_window = combined.rechecks_window || next.rechecks_window;
+    combined.reads_restore_window = combined.reads_restore_window || next.reads_restore_window;
 }
 
 // `:set` の 1 行（#1561）。引数が 1 つなら今までどおりの答え。複数なら左から順に読んで答えを
@@ -2261,12 +2280,15 @@ grep_command(std::string_view text)
         std::nullopt, ExPaletteRequest{PaletteScope::project_hits, std::string(pattern)}};
 }
 
-constexpr std::array<ExDocumentName, 6> document_names{{
+constexpr std::array<ExDocumentName, 9> document_names{{
     {"write", 1, ExDocumentVerb::write, ExDocumentVerb::write},
     {"quit", 1, ExDocumentVerb::quit, ExDocumentVerb::quit_force},
+    {"qall", 2, ExDocumentVerb::quit_all, ExDocumentVerb::quit_all_force},
+    {"quitall", 5, ExDocumentVerb::quit_all, ExDocumentVerb::quit_all_force},
     {"wq", 2, ExDocumentVerb::write_quit, ExDocumentVerb::write_quit},
     {"xit", 1, ExDocumentVerb::update_quit, ExDocumentVerb::update_quit},
     {"exit", 3, ExDocumentVerb::update_quit, ExDocumentVerb::update_quit},
+    {"update", 2, ExDocumentVerb::update, ExDocumentVerb::update},
     {"saveas", 3, ExDocumentVerb::save_as, ExDocumentVerb::save_as},
 }};
 
@@ -2301,23 +2323,33 @@ constexpr std::array<ExDocumentName, 6> document_names{{
     return std::move(parsed).value();
 }
 
-// `!` と引数の両方を受けるのは `:w! <file>` と `:saveas! <file>` だけで、既存のファイルを置き換える
-// 印 overwrite を立てる（Issue #738）。`:wq! file` `:x! file` は黙って `!` を捨てず
-// unsupported_argument のまま（Issue #501）。
+// `!` と引数の両方を受けるのは `:w! <file>` と `:saveas! <file>` と `:up! <file>`（#2190）だけで、
+// 既存のファイルを置き換える印 overwrite を立てる（Issue #738）。`:wq! file` `:x! file` は黙って
+// `!` を捨てず unsupported_argument のまま（Issue #501）。
 [[nodiscard]] bool overwrites(ExDocumentVerb verb) noexcept
 {
     switch (verb)
     {
     case ExDocumentVerb::write:
     case ExDocumentVerb::save_as:
+    case ExDocumentVerb::update:
         return true;
     case ExDocumentVerb::quit:
     case ExDocumentVerb::quit_force:
     case ExDocumentVerb::write_quit:
     case ExDocumentVerb::update_quit:
+    case ExDocumentVerb::quit_all:
+    case ExDocumentVerb::quit_all_force:
         return false;
     }
     std::unreachable();
+}
+
+// ファイル名の引数を受けない条件（`:q file` `:qa file`）。`:q! file` `:qa! file` は overwrites
+// の側で断る。
+[[nodiscard]] bool refuses_path(ExDocumentVerb verb) noexcept
+{
+    return verb == ExDocumentVerb::quit || verb == ExDocumentVerb::quit_all;
 }
 
 [[nodiscard]] std::expected<ExDocumentRequest, ExFailure>
@@ -2332,7 +2364,7 @@ document_request(ExDocumentVerb verb, std::string_view suffix, bool forced)
         }
         return ExDocumentRequest{verb, std::nullopt, false};
     }
-    if ((forced && !overwrites(verb)) || !suffix.starts_with(' ') || verb == ExDocumentVerb::quit)
+    if ((forced && !overwrites(verb)) || !suffix.starts_with(' ') || refuses_path(verb))
     {
         return std::unexpected(ExFailure::unsupported_argument);
     }
@@ -2608,7 +2640,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
-constexpr std::array<std::string_view, 85> fixed_candidates{"colorscheme",
+constexpr std::array<std::string_view, 87> fixed_candidates{"colorscheme",
                                                             fontsize_command,
                                                             guifont_command,
                                                             "set incsearch",
@@ -2655,6 +2687,8 @@ constexpr std::array<std::string_view, 85> fixed_candidates{"colorscheme",
                                                             "set noexpandtab",
                                                             "set shiftround",
                                                             "set noshiftround",
+                                                            "set restorewindow",
+                                                            "set norestorewindow",
                                                             "set caretmotion",
                                                             "set nocaretmotion",
                                                             "set caretmotiontime=",

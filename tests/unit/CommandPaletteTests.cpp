@@ -1968,7 +1968,7 @@ void verify_operation_list_opens()
     auto frame = controller.apply_frame(app::OpenOperationList{});
     expect(frame.command_line.value_or(core::InputLineView{}).text == "?" &&
                frame.command_palette.value_or(app::CommandPaletteView{}).selected == 0 &&
-               frame.command_palette.value_or(app::CommandPaletteView{}).total == 71 &&
+               frame.command_palette.value_or(app::CommandPaletteView{}).total == 73 &&
                operation_row(frame, 0) == core::EditorOperation::open_file,
            "the operation list opens behind the question mark on the first row");
     expect(!frame.command_message.has_value(), "the operation list clears the one-line message");
@@ -1993,7 +1993,7 @@ void verify_operation_list_opens()
     frame = controller.apply_frame(app::OpenOperationList{});
     const auto vim_list = frame.command_palette.value_or(app::CommandPaletteView{});
     const auto &vim_rows = vim_list.rows;
-    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 66 &&
+    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 68 &&
                std::ranges::none_of(vim_rows, [](const core::CommandChoice &row)
                                     { return row.operation == core::EditorOperation::undo; }),
            "the Ex line gives way to the vim operation list without undo");
@@ -2064,7 +2064,7 @@ void verify_font_family_choices()
     expect(core::command_completions("set guifont=") == std::vector<std::string>{"set guifont="},
            "without families the completion is the command alone");
     expect(core::command_completions("set g", themes, fonts) ==
-               std::vector<std::string>{"set guifont=", "set guide"},
+               std::vector<std::string>{"set guifont=", "set guide", "set ghosttext"},
            "families appear only once the command is typed");
     const auto typed = core::CommandLine::empty().with_fonts(fonts).inserted(":set guifont=Co");
     const auto choices = core::palette_choices(typed.value());

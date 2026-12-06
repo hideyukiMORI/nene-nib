@@ -175,6 +175,12 @@ enum class UiMessage : std::uint16_t
     // root のブックマーク（#1978 の段 R1・ADR 0198 の決定 3）。
     operation_toggle_root_bookmark_name,
     operation_toggle_root_bookmark_description,
+    // Emmet の省略記法の展開（#2138・ADR 0201 の決定 6）。
+    operation_expand_abbreviation_name,
+    operation_expand_abbreviation_description,
+    // 窓の位置と大きさを覚える（#2108・ADR 0199 の決定 10）。
+    operation_toggle_restore_window_name,
+    operation_toggle_restore_window_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -547,6 +553,9 @@ enum class UiMessage : std::uint16_t
     // 括弧の色分けの設定の行（ADR 0193 の決定 3・#2093）。
     settings_bracket_colors_name,
     settings_bracket_colors_description,
+    // ゴーストテキストの設定の行（ADR 0200 の決定 8・#2137）。
+    settings_ghost_text_name,
+    settings_ghost_text_description,
     // Vim のマークの一覧（#1932・ADR 0197 の決定 1・4）。Ctrl+P の一覧の記号 `'`
     // の名前と、一覧の上の Ctrl+D / Ctrl+Shift+D でマークを消した 1 行（{0} はマークの字）。
     palette_mark_marks,
@@ -561,10 +570,17 @@ enum class UiMessage : std::uint16_t
     notice_folder_bookmark_missing,
     // 絶対パスでない root は登録できない（{0} は root・ADR 0198 の 2026-12-02 の追補）。
     notice_root_bookmark_not_absolute,
+    // Emmet の省略記法の展開（#2138・ADR 0201 の決定 6・7）。対象でない言語・キャレットの左に
+    // 展開できる省略記法が無い（読めない・大きすぎるも同じ文）・選択がある・Vim の INSERT でない。
+    // 操作の名前と説明は操作の群（operation_toggle_root_bookmark_description の後ろ）。
+    notice_emmet_language,
+    notice_emmet_unreadable,
+    notice_emmet_selection,
+    notice_emmet_insert_only,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_root_bookmark_not_absolute) + 1U;
+    std::to_underlying(UiMessage::notice_emmet_insert_only) + 1U;
 } // namespace nenenib::core

@@ -665,8 +665,9 @@ void verify_guide_settings()
     expect(applied(controller, HistoryAction{HistoryDirection::undo}).empty(),
            "guide commands add no body undo entries");
     expect(core::command_completions("set g") ==
-                   std::vector<std::string>{"set guifont=", "set guide"} &&
-               core::command_completions("set nog") == std::vector<std::string>{"set noguide"},
+                   std::vector<std::string>{"set guifont=", "set guide", "set ghosttext"} &&
+               core::command_completions("set nog") ==
+                   std::vector<std::string>{"set noguide", "set noghosttext"},
            "guide commands are in shared Ex completion catalog");
     auto saved = core::default_editor_settings();
     saved.guide = core::GuideVisibility::hidden;
@@ -1818,6 +1819,8 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noexpandtab",
                                                           "set shiftround",
                                                           "set noshiftround",
+                                                          "set restorewindow",
+                                                          "set norestorewindow",
                                                           "set caretmotion",
                                                           "set nocaretmotion",
                                                           "set caretmotiontime=",
@@ -1864,6 +1867,8 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set nolist",
                                                           "set bracketcolors",
                                                           "set nobracketcolors",
+                                                          "set ghosttext",
+                                                          "set noghosttext",
                                                           "edit",
                                                           "buffer",
                                                           "ls",
@@ -1892,9 +1897,14 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "write",
                                                           "quit",
                                                           "quit!",
+                                                          "qall",
+                                                          "qall!",
+                                                          "quitall",
+                                                          "quitall!",
                                                           "wq",
                                                           "xit",
                                                           "exit",
+                                                          "update",
                                                           "saveas"};
 const auto completion_themes = expected_theme_commands();
 
@@ -1949,7 +1959,8 @@ void verify_completion_candidate_boundaries()
            "raw prefix boundary  colorscheme");
     expect(core::command_completions(":colorscheme") == std::vector<std::string>{},
            "raw prefix boundary :colorscheme");
-    expect(core::command_completions("q") == std::vector<std::string>{"quit", "quit!"},
+    expect(core::command_completions("q") ==
+               std::vector<std::string>{"quit", "quit!", "qall", "qall!", "quitall", "quitall!"},
            "raw prefix boundary q");
     expect(core::command_completions("quit!") == std::vector<std::string>{"quit!"},
            "raw prefix boundary quit!");
@@ -2239,7 +2250,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 37> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 39> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2273,9 +2284,11 @@ constexpr std::array<std::string_view, 37> window_keeping_options{"fontsize",
                                                                   "listwidespace",
                                                                   "listspace",
                                                                   "bracketcolors",
+                                                                  "ghosttext",
                                                                   "shiftwidth",
                                                                   "expandtab",
-                                                                  "shiftround"};
+                                                                  "shiftround",
+                                                                  "restorewindow"};
 
 [[nodiscard]] bool listed_in(const auto &rows, std::string_view name)
 {

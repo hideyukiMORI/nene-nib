@@ -34,6 +34,7 @@
 #include "DiscardAutosave.hpp"
 #include "EditCommand.hpp"
 #include "EndSession.hpp"
+#include "ExpandAbbreviation.hpp"
 #include "ExplorerKey.hpp"
 #include "ExplorerRootChosen.hpp"
 #include "FilterSettings.hpp"
@@ -121,6 +122,7 @@
 #include "ToggleExplorer.hpp"
 #include "TogglePreview.hpp"
 #include "TogglePreviewTask.hpp"
+#include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "TypeSettingsChoice.hpp"
 #include "UnregisterShell.hpp"
@@ -161,5 +163,5 @@ using EditorIntent = std::variant<
     PreviewScrollSettled, RunDiagnosticCommand, ResizeSplit, ResizePane, OpenLanguageServerLog,
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
-    ToggleRootBookmark>;
+    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow>;
 } // namespace nenenib::application

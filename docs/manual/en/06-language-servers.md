@@ -72,6 +72,7 @@ You can choose the rest of a name you have started typing from a list of suggest
 - While a language server is running, typing certain characters, such as `.`, opens the list automatically.
 - In a list that opened automatically, `Tab` inserts the chosen suggestion or the top one. `Enter` inserts only a suggestion you chose with `↑` / `↓`. If you press `Enter` without choosing one, you get a normal line break. You can also click a suggestion to insert it.
 - If your input method (IME) uses `Ctrl+Space`, use `Ctrl+I` instead.
+- While the list is open, the text that `Tab` would insert is shown in faint letters after the caret (ghost text). It appears only when the caret is at the end of a line. The faint text is not inserted, so the text does not change until you press `Tab`. If you do not want it, turn it off with **Ghost Text** in **Settings** (`Ctrl+,`) or `:set noghosttext`.
 
 ### Vim mode
 
@@ -86,6 +87,7 @@ Use these keys in INSERT.
 
 - In INSERT, too, typing one of the language server's trigger characters opens the list automatically. While the list is open, you can choose suggestions with `↑` / `↓`, `PgUp`, and `PgDn`.
 - While the list is open, `Ctrl+P` chooses suggestions. It does not open **Files and Tabs**.
+- In a list that opened automatically, the text that `Tab` would insert is shown in faint letters, as in Basic mode. It is not shown in a list opened with `Ctrl+N`.
 
 <!-- Screenshot: the list of completion suggestions (to be added) -->
 
@@ -163,7 +165,11 @@ lsp.cpp.command=C:\llvm\bin\clangd.exe
 - Close Nib before you edit the file by hand. If you change it while Nib is open, Nib shows "The settings file was changed by another process" and does not overwrite the file.
 - If you make a mistake in the format, Nib shows "The settings file format is not valid", and you cannot save settings until you fix it.
 
-The **Language Server** section of **Settings** lists language servers for C / C++, Python, TypeScript / JavaScript, Rust, Go, C#, Lua, shell, JSON, CSS, HTML, YAML, Dockerfile, PHP, and Markdown. The ones that have been tested are clangd, rust-analyzer, gopls, and pyright.
+The **Language Server** section of **Settings** lists language servers for C / C++, Python, TypeScript / JavaScript, Rust, Go, C#, Lua, shell, JSON, CSS, HTML, YAML, Dockerfile, PHP, Markdown, and PowerShell (since 1.4.0). The ones that have been tested are clangd, rust-analyzer, gopls, and pyright. For PowerShell Editor Services, the command line that Nib builds was started by hand exactly as written, and it was checked as far as answering initialize, diagnostics, and hover.
+
+PowerShell (since 1.4.0) uses PowerShell 7 (`pwsh`) and the PowerShell Editor Services inside the PowerShell extension for VS Code. The install command shown when it is not found includes `code --install-extension`, which is a VS Code command, so install VS Code first. NeNe Nib looks only in the folders named `ms-vscode.powershell-<version>` under `%USERPROFILE%\.vscode\extensions`; if the extension is somewhere else, write the line by hand in the form `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <folder>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly`. If `<folder>` contains a space, enclose the script path in `"`, as in `"<folder>\PowerShellEditorServices\Start-EditorServices.ps1"`.
+
+The line that **Use** writes points to a folder that includes the extension's version (such as `ms-vscode.powershell-2025.4.0`). When VS Code updates the extension and the old version's folder is removed, the server can no longer start; choose **Use** again in the **Language Server** section of **Settings**.
 
 One language server runs for each language, and it keeps running when you switch tabs. C and C++, and TypeScript and JavaScript, which run with the same command, share one language server within the same project. The extent of a project is decided by searching upward from the document's folder for a marker file such as `.git` or `Cargo.toml`.
 

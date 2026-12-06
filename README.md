@@ -134,8 +134,8 @@ All 125 themes are included in the published v1.0.0.
 
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
-*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0)
-or *in review* (an open pull request, not on main). The current
+*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0),
+*new in 1.4.0* (on main for the next version 1.4.0, not in 1.3.0) or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
 
@@ -234,6 +234,10 @@ records in `docs/quality/`.
   `:saveas! name` is used. Japanese names, spaces and relative paths (from the process working folder) work;
   filename expansion is planned. Failed writes keep the old name and tab open (D39). See
   [ADR 0067](docs/adr/0067-ex-filenames-share-atomic-save-policy.md).
+  *new in 1.4.0*: NORMAL `ZZ` is `:x` and `ZQ` is `:q!` (the same path; counts are ignored as in Vim),
+  `:up[date]` writes only when the document changed, `:qa[ll]` / `:quita[ll]` close every tab and the window but
+  refuse with Vim's E162 while any tab is unsaved, and `:qa!` closes them all without saving (#2190).
+  `:wa` `:wqa` `:xa` are not there yet.
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
   commentary and surround (FR-024).
@@ -333,6 +337,11 @@ records in `docs/quality/`.
   window that is not maximized resizes from all edges and corners, including the top-right corner and a 4 DIP
   strip along the top of × □ ＿, while a maximized window and edges touching the monitor's edge leave those
   pixels to the buttons, so a pointer thrown into the screen corner still hits ×. Done.
+  *New in 1.4.0*: the window opens where it was last closed, with the same size and maximized state
+  (kept in `window.v1`, on by default). `:set norestorewindow` (`rsw`) or "Remember Window Position and Size" in
+  F1 turns it off; a record that no longer has a grabbable title band on any screen (a monitor removed, a
+  smaller work area) opens at the default place instead
+  ([ADR 0199](docs/adr/0199-window-placement-is-recorded-on-close-and-fitted-by-one-pure-function.md)).
   *New in 1.2.0*: `:set caretmotion` (off by default, also in the settings drawer) lets the caret trail
   behind as it moves, with a soft edge; `:set caretmotiontime=` sets the time (120 ms by default, 40–300). It
   does not move while Windows animation effects are off or the IME is composing (decision D108,
@@ -446,13 +455,20 @@ records in `docs/quality/`.
   In Vim INSERT mode, typing a trigger character also opens the completion list (decision D109). *New in 1.2.0*: while that
   list is open in Vim INSERT mode, ↑ ↓ PageUp PageDown choose a row instead of moving the caret (decision D111). In a list
   opened by a trigger character (ordinary and Vim modes), clicking a row accepts it, Tab accepts the chosen row
-  or the top one, and Enter accepts only a row chosen with the arrow keys or Ctrl-n / Ctrl-p. The settings
+  or the top one, and Enter accepts only a row chosen with the arrow keys or Ctrl-n / Ctrl-p.
+  *New in 1.4.0*: ghost text (#2137, on by default, ADR 0200 stage 1): while the completion list is open, the
+  part of the completion that Tab would put in is shown faintly at the line end (not in the middle of a line,
+  giant lines, the grid display or Vim's own Ctrl-n completion); turn it off with `:set noghosttext`, the
+  settings drawer or `features=no_ghosttext`. The settings
   drawer's language-server section lists the servers found on the PC and writes the command line when one is
   chosen. `:LspLog` or the F1 operation "Open Language Server Log" opens the servers' error output and messages
   in an untitled tab, and the status bar shows a server's progress next to the diagnostics count. The editor
   now tells servers that it takes diagnostics and save notices, which typescript-language-server needs before it
   sends diagnostics. A diagnostic message under the caret is now written after the Basic | Vim switch and the
   mode label instead of replacing them, so the switch stays visible and clickable (decision D119).
+  *New in 1.4.0*: the language-server section also lists PowerShell, found as PowerShell 7 (`pwsh.exe`) and the newest
+  PowerShell extension under `%USERPROFILE%\.vscode\extensions` (PowerShell Editor Services, started with its session file sent to `NUL`);
+  known issue: PowerShell Editor Services itself leaves a small log file in `%TEMP%\PowerShellEditorServices\` on each start, which Nib does not choose.
 - **FR-022 file explorer** — Ctrl+Shift+E or `:set explorer` / `:set noexplorer` show a folder tree left of the
   body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys and the
   mouse work (a filter inside the panel is a later step, ADR 0162 decision 10); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
@@ -535,7 +551,12 @@ records in `docs/quality/`.
   ([ADR 0174](docs/adr/0174-ordinary-mode-find-replace-and-go-to-line-share-the-input-line-and-the-vim-matcher.md)).
   Printing from F1 or `:hardcopy` draws the body layout
   ([ADR 0177](docs/adr/0177-printing-is-one-port-that-draws-the-body-layout-into-an-xps-print-control.md)).
-  F5 inserts the date and time. Ctrl + wheel, the encoding choice and the full Markdown preview are listed
+  F5 inserts the date and time. *New in 1.4.0*: in HTML, XML, PHP and Markdown documents, **Expand Emmet
+  Abbreviation** in the F1 list expands the Emmet abbreviation left of the caret (`ul>li.item*3`, `a`, `!` and
+  so on, including every upstream HTML snippet name) with the same output as upstream Emmet 2.4.11, in one
+  undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
+  the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
+  Ctrl + wheel, the encoding choice and the full Markdown preview are listed
   above. Ordinary mode also takes Ctrl+N (new tab), Ctrl+Insert / Shift+Insert / Shift+Delete (copy / paste /
   cut) and Ctrl+Shift+Z (redo). *New in 1.1.0*: a right-click in the text, Shift+F10 or the menu key opens a
   menu with Cut, Copy, Paste, Delete, Select all, Find and Replace (decision D97); in ordinary mode it runs the

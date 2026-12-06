@@ -90,6 +90,11 @@ In NORMAL, type `:` to show a line at the bottom of the screen where you type co
 | Save and close the tab | `:wq` | Saves, and then closes the current tab. |
 | Close the tab | `:q` | Closes the current tab. If there are unsaved changes, the tab does not close. |
 | Close the tab without saving | `:q!` | Discards the changes and closes the current tab. |
+| Save and close the tab (keys) | `ZZ` | Same as `:x`: saves only if there are changes, and then closes the current tab. *new in 1.4.0* |
+| Close the tab without saving (keys) | `ZQ` | Same as `:q!`. *new in 1.4.0* |
+| Save only if changed | `:up` | Saves like `:w`, but only when there are changes. *new in 1.4.0* |
+| Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes and the name of that tab is shown. *new in 1.4.0* |
+| Close every tab without saving | `:qa!` | Discards the changes and closes every tab and the window. *new in 1.4.0* |
 | Cancel the command | `Esc` | Closes the command line. |
 
 ### Return to Basic mode
@@ -233,7 +238,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 
 | Category | Commands |
 |---|---|
-| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x` |
+| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) and NORMAL `ZZ` `ZQ` |
 | Go to a line | `:{N}` |
 | Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v` (see [Search and substitute](#search-and-substitute) above) |
 | Clear the search highlighting | `:noh` |
@@ -270,6 +275,7 @@ The following are not available in the current version.
 - Entering VISUAL by dragging the mouse in Vim mode
 - commentary and surround
 - Expanding `%` and `*` in file names for `:w` and similar commands
+- `:wa` `:wqa` `:xa`, which save every tab
 
 ## Going further: Detailed differences from Vim
 

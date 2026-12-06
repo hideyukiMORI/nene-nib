@@ -1138,6 +1138,15 @@ namespace
     const auto &first = runs.front();
     return D2D1::RectF(first.left, first.top, first.left + first.width, first.top + first.height);
 }
+
+// ゴーストを重ねる行か（操作中の枠の frame.ghost の行だけ・受け身の枠は描かない・ADR 0200 の決定
+// 3）。
+[[nodiscard]] bool ghost_line(const application::EditorFrame &frame, const BodyPane &pane,
+                              const application::LineView &line)
+{
+    return pane.role == PaneRole::active && frame.ghost.has_value() &&
+           frame.ghost.value().line == line.number;
+}
 } // namespace
 
 // キャレットの行き先の矩形（ADR 0192）。縦棒は draw_bar_caret と同じ bar_of、ブロックは
@@ -1451,10 +1460,17 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
     {
         draw_line_selection(frame, text.Get(), area, line);
     }
+    // ゴーストを重ねる行（操作中の枠の ghost の行・ADR 0200 の決定 3）。改行の印は描かない（行末の
+    // 同じ所に重なる・#2184 のレビュー 2）。
+    const bool ghosted = ghost_line(frame, pane, line);
     draw_decorations_under(pane, area, line);
     draw_line_text(frame, text.Get(), area, line);
     draw_replaced(frame, text.Get(), area, replaced_ranges(line.display, DWRITE_TEXT_RANGE{0, 0}));
     draw_decorations_over(pane, text.Get(), area, line);
+    if (!ghosted)
+    {
+        draw_line_break(pane, text.Get(), area, line);
+    }
     draw_line_diagnostics(frame, text.Get(), area, line);
     draw_current_match(frame, text.Get(), area, line);
     if (line.number != pane.caret.position.line)
@@ -1464,6 +1480,11 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
     switch (pane.role)
     {
     case PaneRole::active:
+        // ゴーストはキャレットの下（縦棒が字の頭に重なって見える・ADR 0200 の決定 3）。
+        if (ghosted)
+        {
+            draw_ghost(frame, pane.body, area, ghost_point(frame, text.Get(), line));
+        }
         // 印が出ている間のキャレットは印の 1 パス（draw_label_pass）が札の後に描く。
         if (!body_caret_hidden(frame) && !motion_labels_shown(pane.lines))
         {
@@ -1476,6 +1497,44 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
         return;
     }
     std::unreachable();
+}
+
+// ゴーストテキスト（ADR 0200 の決定 3・4・#2137）。キャレットの位置から muted の字組みを 1 つ
+// 重ねる。字組みは本文の書式で作って保持せず（BodyTextLayouts::unretained）、折り返さず、本文の欄の
+// 右端で切る（BodyTextPainter::draw_ghost）。値の有無と行は application が決める（ARC-011）。
+void Direct2DRenderer::draw_ghost(
+    const application::EditorFrame &frame, const core::BodyLayout &body,
+    const core::LayoutRect &area,
+    std::expected<TextLayoutPoint, application::TextLayoutFailure> point)
+{
+    if (!frame.ghost.has_value())
+    {
+        return;
+    }
+    const auto ghost = body_text_.unretained(application::TextLayoutRequest{
+        frame.ghost.value().text, frame.settings,
+        core::TextViewGeometry{std::max(core::width_of(body.content), 1), body.line_height, dpi_},
+        core::DisplayForm::text});
+    if (!ghost || !point)
+    {
+        text_failure_ = RenderFailure::directwrite;
+        return;
+    }
+    brush_->SetColor(to_color(ghost_text_color(frame.palette)));
+    body_painter().draw_ghost(D2D1::Point2F(static_cast<float>(area.left) + point.value().x,
+                                            static_cast<float>(area.top) + point.value().y),
+                              ghost.value().Get(), body.content);
+}
+
+// ゴーストを重ねる所（行の layout のキャレットの位置・巨大な行の窓は application が外している）。
+std::expected<TextLayoutPoint, application::TextLayoutFailure>
+Direct2DRenderer::ghost_point(const application::EditorFrame &frame, IDWriteTextLayout *text,
+                              const application::LineView &line)
+{
+    LineUtf16Evaluation positions(line.display.text);
+    return text_layout_point(
+        text, positions.units_of(displayed(line.display, windowed_column(frame.caret, line))),
+        frame.caret.affinity);
 }
 
 // 現在行の面と行番号の強調は操作中の枠だけ（採用案の案 A）。もう 1 つの枠は同じ関数を通り、

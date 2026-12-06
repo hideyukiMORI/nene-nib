@@ -155,8 +155,8 @@ using Commands = std::vector<std::pair<std::string, std::string>>;
 found_command(const core::LanguageServerCandidate &candidate, const FoundLanguageServer &found)
 {
     return core::language_server_command_text(
-        found.executable.text(), found.script.has_value() ? found.script.value().text() : "",
-        candidate.arguments);
+        found.executable.text(), candidate.leading,
+        found.script.has_value() ? found.script.value().text() : "", candidate.arguments);
 }
 
 // 見つかった候補のパス（2 行目・npm の物はスクリプト）。
@@ -412,8 +412,9 @@ void EditorController::request_language_server_search()
     {
         for (const auto &candidate : row.candidates)
         {
-            probes.push_back(LanguageServerProbe{std::string{candidate.program},
-                                                 std::string{candidate.package}});
+            probes.push_back(LanguageServerProbe{
+                std::string{candidate.program}, std::string{candidate.package},
+                std::string{candidate.extension}, std::string{candidate.script}});
         }
     }
     language_server_search_reading_ = true;
