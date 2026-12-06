@@ -211,3 +211,4 @@ ADR は「なぜそう決めたか」「何を却下したか」を書く。
 | [0197](0197-vim-marks-list-in-palette-gutter-letter-and-marks-file.md) | Vim のマークは Ctrl+P の `'` で一覧にし、行番号の右の余白に字を見せ、閉じた後は `marks.v1` に残す。通常モードの行のブックマークは同じ表の空いている字 | 提案（2026-12-01・見本の 5 問は施主が決めた・D128） |
 | [0198](0198-root-folder-bookmarks-in-palette-with-folder-listing-preview.md) | root（開いたフォルダ）をブックマークし、Ctrl+P の `*` で選ぶ。プレビュー欄はフォルダの直下の一覧を出す | 提案（2026-12-01・見本の 5 問は施主が決めた・D128） |
 | [0200](0200-inline-completion-ghost-text-and-typed-completion.md) | ゴーストテキストは補完の面の「Tab で入る候補」の残りを行末に重ねて描き、名前の打ち始めで開く面は `typed_for_language` の 1 本に足す（AI のサーバーの `inlineCompletion` は保留） | 提案（2026-12-05・順と範囲と切り替えは施主が決めた・D131）・#2137 |
+| [0201](0201-emmet-abbreviation-expands-through-one-pure-function.md) | Emmet の省略記法は core の純関数 1 本で展開し、段 1 は鍵なしの F1 の操作で入れる | 提案（2026-12-05・鍵は施主が決める） |

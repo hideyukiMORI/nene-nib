@@ -163,7 +163,7 @@ constexpr std::array<ChordRow, 69> chord_rows{{
 // 操作 → 通常モードで見せる鍵・Vim で見せる鍵（空は鍵なし）・通常で使えるか・Vim で使えるか。
 // EditorOperation の順。
 using ShownRow = std::tuple<EditorOperation, std::string_view, std::string_view, bool, bool>;
-constexpr std::array<ShownRow, 71> shown_rows{{
+constexpr std::array<ShownRow, 72> shown_rows{{
     {EditorOperation::open_file, "Ctrl+O", "Ctrl+Shift+O", true, true},
     {EditorOperation::save, "Ctrl+S", "Ctrl+S", true, true},
     {EditorOperation::save_as, "Ctrl+Shift+S", "Ctrl+Shift+S", true, true},
@@ -263,6 +263,8 @@ constexpr std::array<ShownRow, 71> shown_rows{{
     {EditorOperation::quick_fix, "Ctrl+.", "Ctrl+.", true, true},
     // 今のフォルダのブックマーク（#1978 の段 R1）。鍵なしで両方のモード。
     {EditorOperation::toggle_root_bookmark, "", "", true, true},
+    // Emmet の省略記法を展開（#2138）。鍵なしで両方のモード。
+    {EditorOperation::expand_abbreviation, "", "", true, true},
 }};
 
 // 鍵の表示名。全 OperationKey と、Ctrl → Shift → 鍵の並び。
@@ -453,7 +455,7 @@ void verify_operation_choices()
 {
     const auto ordinary = japanese_choices("", EditMode::ordinary);
     const auto vim = japanese_choices("", EditMode::vim);
-    expect(ordinary.size() == 71 && vim.size() == 68,
+    expect(ordinary.size() == 72 && vim.size() == 69,
            "an empty query lists every operation available in the mode");
     std::vector<Operation> in_order;
     for (const auto &text : nenenib::core::operation_texts)
@@ -531,8 +533,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{71, 68, 66, 68} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{69, 66, 64, 66},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{72, 69, 67, 69} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{70, 67, 65, 67},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},

@@ -56,4 +56,4 @@ GitHub Issue が正で、ここは 1 画面の要約。日ごとの経緯は書�
 
 - 速さの基準値は `eng/perf-reference.json`、既定のベンチは `eng/measure-speed.py` の `BENCHES`。最後に有効なゲートは引き継ぎの「いまの状態」。
 - fixture は `tests/vim/fixtures.json`（折り返す窓は `wrap-fixtures.json`）。規則の状態は [QUALITY_GATES.md](../QUALITY_GATES.md) の表。
-- 施主決定は [SPECIFICATION.md](../../SPECIFICATION.md) の D 番号（最新は D132）。
+- 施主決定は [SPECIFICATION.md](../../SPECIFICATION.md) の D 番号（最新は D133）。
