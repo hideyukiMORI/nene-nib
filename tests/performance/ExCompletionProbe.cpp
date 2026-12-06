@@ -104,6 +104,8 @@ constexpr auto fixed_candidates =
                                      "set noexpandtab",
                                      "set shiftround",
                                      "set noshiftround",
+                                     "set restorewindow",
+                                     "set norestorewindow",
                                      "set caretmotion",
                                      "set nocaretmotion",
                                      "set caretmotiontime=",

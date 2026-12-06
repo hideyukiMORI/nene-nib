@@ -49,6 +49,7 @@
 #include "EditorOperation.hpp"
 #include "EditorPorts.hpp"
 #include "EditorState.hpp"
+#include "EmmetSyntax.hpp"
 #include "ExClipboardRequest.hpp"
 #include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
@@ -203,6 +204,7 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TitleBarInput.hpp"
+#include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
@@ -233,6 +235,7 @@
 #include "VimStep.hpp"
 #include "VimStepSource.hpp"
 #include "VisualTextView.hpp"
+#include "WindowMemory.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -415,6 +418,9 @@ class EditorController final
     [[nodiscard]] bool minimap_shown() const noexcept;
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
     // （MessageBox・ShutdownBlockReason・ファイルの選択）を引く口で、frame を作らずに読む。
+    // 起動で窓を置く記録（ADR 0199 の決定 6）。「覚える」で記録があるときだけ値を持ち、ui が
+    // 画面の列と一緒に core::window_fit へ渡す。window.v1 は構築の中で 1 回だけ読んである。
+    [[nodiscard]] std::optional<core::WindowPlacement> window_placement() const noexcept;
     [[nodiscard]] core::DisplayLanguage display_language() const noexcept
     {
         return state_.display_language();
@@ -483,6 +489,8 @@ class EditorController final
     // 本文に文字列を入れる 1 本（打った文字と F5 の日時が共用・言語サーバーの照合もここ）。打ったと
     // きの粒の通し番号は進めない（進めるのは accept(InsertText) だけ・#1979）。
     void insert_text(const std::string &utf8);
+    // 省略記法を展開して置き換える（#2138・ADR 0201 の決定 4・5）。展開できなければ 1 行知らせる。
+    void expand_abbreviation(core::EmmetSyntax syntax);
     void accept(const MoveCaret &intent);
     void accept(const PlaceCaret &intent);
     void accept(const DeleteText &intent);
@@ -816,6 +824,19 @@ class EditorController final
     void accept(const ToggleBookmark &);
     // 今の root のフォルダの付け外し（ADR 0198 の決定 3）。root が空なら 1 行知らせる。
     void accept(const ToggleRootBookmark &);
+    // 窓の位置と大きさを覚えるかの反転（ADR 0199 の決定 10）。`:set restorewindow!` と同じ 1 本。
+    void accept(const ToggleRestoreWindow &);
+    // 「覚えるか」を置いて window.v1 をその場で書く（読む → restore を変える → 書く・決定 3）。
+    // 書けなければ 1 行知らせる（settings_unsaved）。
+    void set_restore_window(bool restore);
+    // window.v1 を読む 1 本（起動の構築と、閉じるとき・切り替えのときの読み直し・決定 1 と
+    // 2026-12-06 の追補）。読めれば持つ値を替え、読めなければ持つ値のまま。持つ値を返す。
+    [[nodiscard]] WindowMemory reread_window_memory();
+    // 持つ値を替えて window.v1 へ書く。書けなければ 1 行知らせる（settings_unsaved）。
+    void write_window_memory(const WindowMemory &memory);
+    // 窓が閉じるときの記録（決定 1・3・7）。覚えるなら読み直した restore を保って記録を書き、
+    // 覚えないなら書かない。書けなくても何も出さない。
+    void remember_window(const std::optional<core::WindowPlacement> &placement);
     // 付け外しの読み → 付け外し → 書きの 1 本（ファイルは bookmarks.v1、フォルダは folders.v1）。
     void toggle_file_bookmark(const core::FilePath &path);
     void toggle_folder_bookmark(const core::FilePath &folder);
@@ -1599,6 +1620,10 @@ class EditorController final
     // F5 の日時の挿入（ADR 0175 の決定 3）。時刻はここだけで ClockPort から読む（決定 4）。入力行・
     // 通常モード・Vim INSERT は IME の確定と同じ道で入れ、Vim のほかのモードは 1 行知らせる。
     void accept(const InsertDateTime &);
+    // Emmet の省略記法の展開（#2138・ADR 0201 の決定 4〜7）。キャレットの左の省略記法を core の
+    // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
+    // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
+    void accept(const ExpandAbbreviation &);
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);
@@ -2396,6 +2421,9 @@ class EditorController final
     // 面を閉じたときの書き込みが失敗し、状態の設定がまだファイルに無い（R1）。書けたとき・窓を
     // 閉じるときの書き直しの後に落とす。
     bool settings_unsaved_ = false;
+    // window.v1 の中身（ADR 0199 の決定 3）。構築の中で 1 回だけ読み、読めなければ既定（覚える・
+    // 記録なし）。「覚えるか」を切り替えたときに restore を写す。
+    WindowMemory window_memory_{};
     // いまの意図の入口（close_settings_before）で面を閉じて書けなかった。同じ意図の中の
     // retry_unsaved_settings を飛ばす（書き込みは 1 回だけ・#1835 の再確認 R-b1）。
     bool settings_write_failed_now_ = false;

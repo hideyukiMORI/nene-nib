@@ -190,6 +190,12 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::operation_toggle_root_bookmark_name, "今のフォルダのブックマーク"},
     {UiMessage::operation_toggle_root_bookmark_description,
      "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）"},
+    {UiMessage::operation_expand_abbreviation_name, "Emmet の省略記法を展開"},
+    {UiMessage::operation_expand_abbreviation_description,
+     "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します"},
+    {UiMessage::operation_toggle_restore_window_name, "窓の位置と大きさを覚える"},
+    {UiMessage::operation_toggle_restore_window_description,
+     "前回閉じた位置と大きさで窓を開くかを切り替えます（:set restorewindow! と同じ）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},
@@ -590,5 +596,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_folder_bookmark_missing, "フォルダが見つかりません: {0}"},
     {UiMessage::notice_root_bookmark_not_absolute,
      "ルートのフォルダが絶対パスでないので、ブックマークに登録できません: {0}"},
+    {UiMessage::notice_emmet_language, "この言語では Emmet の省略記法を展開できません"},
+    {UiMessage::notice_emmet_unreadable, "キャレットの左に展開できる省略記法がありません"},
+    {UiMessage::notice_emmet_selection, "選択を外してから展開してください"},
+    {UiMessage::notice_emmet_insert_only, "INSERT モードで選んでください"},
 }};
 } // namespace nenenib::core

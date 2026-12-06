@@ -165,7 +165,11 @@ lsp.cpp.command=C:\llvm\bin\clangd.exe
 - 手动编写时，请先关闭 NeNe Nib。如果在 NeNe Nib 打开期间改写，NeNe Nib 会显示“设置文件已被其他进程更改”，并且不会覆盖该文件。
 - 如果写法有误，会显示“设置文件的格式不正确”，在改正之前将无法保存设置。
 
-“设置”的“语言服务器”一节列出的是以下语言的语言服务器：C / C++、Python、TypeScript / JavaScript、Rust、Go、C#、Lua、Shell、JSON、CSS、HTML、YAML、Dockerfile、PHP、Markdown。经过验证的是 clangd、rust-analyzer、gopls 和 pyright。
+“设置”的“语言服务器”一节列出的是以下语言的语言服务器：C / C++、Python、TypeScript / JavaScript、Rust、Go、C#、Lua、Shell、JSON、CSS、HTML、YAML、Dockerfile、PHP、Markdown、PowerShell（1.4.0 起）。经过验证的是 clangd、rust-analyzer、gopls 和 pyright。PowerShell Editor Services 则是按 NeNe Nib 生成的命令行原样手动启动，验证到它能响应 initialize、诊断和 hover 为止。
+
+PowerShell（1.4.0 起）使用 PowerShell 7（`pwsh`）和 VS Code 的 PowerShell 扩展中的 PowerShell Editor Services。未找到时显示的安装命令中，`code --install-extension` 是 VS Code 的命令，请先安装 VS Code。NeNe Nib 只查找 `%USERPROFILE%\.vscode\extensions` 下名称为 `ms-vscode.powershell-<版本>` 的文件夹；如果安装在其他位置，请按 `lsp.powershell.command="C:\Program Files\PowerShell\7\pwsh.exe" -NoLogo -NoProfile -NonInteractive -File <文件夹>\PowerShellEditorServices\Start-EditorServices.ps1 -HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly` 的形式手动填写。如果 `<文件夹>` 含有空格，请像 `"<文件夹>\PowerShellEditorServices\Start-EditorServices.ps1"` 这样用 `"` 括起来。
+
+“使用”写入设置的那一行指向带版本号的文件夹（例如 `ms-vscode.powershell-2025.4.0`）。VS Code 更新扩展并删除旧版本的文件夹后，服务器将无法启动，此时请在“设置”的“语言服务器”一节中再次选择“使用”。
 
 每种语言各运行一个语言服务器，切换标签页时不会停止。使用同一命令运行的 C 和 C++、TypeScript 和 JavaScript，在同一项目中共用一个语言服务器。项目的范围是从文档所在的文件夹向上查找 `.git`、`Cargo.toml` 等标记文件来确定的。
 
