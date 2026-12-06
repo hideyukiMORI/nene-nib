@@ -140,7 +140,6 @@ void Direct2DRenderer::draw_invisibles(const BodyPane &pane, IDWriteTextLayout *
             detail::to_color(core::invisible_mark_color(decoration_palette_, placed.kind)));
         InvisibleMarkPainter::paint(*context_.Get(), brush_.Get(), placed, height);
     }
-    draw_line_break(pane, text, area, line);
 }
 
 void Direct2DRenderer::draw_line_break(const BodyPane &pane, IDWriteTextLayout *text,

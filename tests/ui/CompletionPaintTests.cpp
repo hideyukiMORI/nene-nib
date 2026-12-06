@@ -262,6 +262,7 @@ void verify_completion_paint()
     verify_completion_pointer_guards();
     verify_second_completion_key();
     verify_vim_completion_keys();
+    verify_ghost_text_paint();
     SoftwareTarget target;
     const auto factory = directwrite_factory();
     if (!target.ready() || factory == nullptr)

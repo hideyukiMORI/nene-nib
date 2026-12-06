@@ -28,6 +28,8 @@ enum class EditorFeature : std::uint8_t
     // 不可視文字（ADR 0193 の決定 3・#1977・`features=list`・`:set list`）。
     list,
     // 括弧の色分け（ADR 0193 の決定 3・11・#2093・`features=bracketcolors`）。
-    bracket_colors
+    bracket_colors,
+    // ゴーストテキスト（ADR 0200 の決定 1〜3・8・#2137・`features=ghosttext`）。
+    ghost_text
 };
 } // namespace nenenib::core

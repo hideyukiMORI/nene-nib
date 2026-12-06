@@ -152,6 +152,8 @@ constexpr auto fixed_candidates =
                                      "set nolist",
                                      "set bracketcolors",
                                      "set nobracketcolors",
+                                     "set ghosttext",
+                                     "set noghosttext",
                                      "edit",
                                      "buffer",
                                      "ls",

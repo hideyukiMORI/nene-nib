@@ -241,7 +241,8 @@ class KeySegmentTests(unittest.TestCase):
         self.assertEqual(("key-to-frame-single", speed.LONG_LINE_BENCH, speed.CPP_BENCH,
                           speed.PREVIEW_BENCH, speed.GIANT_SINGLE_BENCH, speed.LSP_SINGLE_BENCH,
                           speed.MATCHPAREN_BENCH, speed.MINIMAP_BENCH, speed.INDENT_GUIDES_BENCH,
-                          speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH),
+                          speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH,
+                          *speed.COMPLETION_BENCHES),
                          speed.SINGLE_BENCHES)
         self.assertTrue(set(speed.SINGLE_BENCHES) <= set(speed.BREAKDOWN_BENCHES))
         written = record({})
@@ -817,7 +818,8 @@ class GiantLineTests(unittest.TestCase):
         self.assertEqual((*speed.GIANT_BENCHES, *speed.SPLIT_BENCHES, speed.PREVIEW_BENCH, speed.CPP_BENCH,
                           *speed.LARGE_FILE_BENCHES, *speed.LSP_BENCHES,
                           speed.MATCHPAREN_BENCH, speed.MINIMAP_BENCH, speed.MINIMAP_BURST_BENCH,
-                          speed.INDENT_GUIDES_BENCH, speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH),
+                          speed.INDENT_GUIDES_BENCH, speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH,
+                          *speed.COMPLETION_BENCHES),
                          speed.OPTIONAL_BENCHES)
         self.assertFalse(set(speed.OPTIONAL_BENCHES) & set(speed.BENCHES))
         self.assertIn(speed.GIANT_OPEN_BENCH, speed.BREAKDOWN_BENCHES)
@@ -1600,6 +1602,133 @@ class LanguageServerBenchTests(unittest.TestCase):
                 speed.main()
             self.assertEqual(2, stopped.exception.code)
             self.assertIn("--record only", printed.getvalue())
+
+
+class CompletionGhostBenchTests(unittest.TestCase):
+    """#2137 (ADR 0200, D131): the face and ghost A/B, optional and recorded only."""
+
+    def test_the_two_benches_are_optional_single_keys_and_never_compared(self):
+        self.assertEqual(("completion-face-single-key", "completion-ghost-single-key"),
+                         speed.COMPLETION_BENCHES)
+        for name in speed.COMPLETION_BENCHES:
+            with self.subTest(name=name):
+                self.assertIn(name, speed.OPTIONAL_BENCHES)
+                self.assertIn(name, speed.SINGLE_BENCHES)
+                self.assertNotIn(name, speed.BENCHES)
+        values = {name: {"medianMs": 9000.0} for name in speed.COMPLETION_BENCHES}
+        recorded = {name: {"medianMs": 1.0} for name in speed.COMPLETION_BENCHES}
+        self.assertEqual(([], []), speed.compare(REFERENCE, values, recorded))
+        self.assertTrue(all(label.startswith(speed.COMPLETION_WARMUP + speed.COMPLETION_MEASURED)
+                            for label in (f"fake{index}" for index in
+                                          range(speed.COMPLETION_ITEMS))),
+                        "the warmup and the measured character keep every fake candidate")
+
+    def test_each_bench_writes_its_own_profile_and_only_the_ghost_turns_it_on(self):
+        server = Path("C:/b") / speed.LSP_SERVER
+        written = {}
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(speed, "OUTPUT", Path(folder)), \
+                mock.patch.dict(os.environ, {"LOCALAPPDATA": str(Path(folder) / "own")}):
+            for name in speed.COMPLETION_BENCHES:
+                environment = speed.completion_environment({}, server, name)
+                self.assertTrue(environment["LOCALAPPDATA"].endswith(
+                    speed.COMPLETION_PROFILES[name]))
+                written[name] = (Path(environment["LOCALAPPDATA"]) / "NeNeNib" /
+                                 "settings.v7").read_text(encoding="utf-8")
+        self.assertNotEqual(*speed.COMPLETION_PROFILES.values())
+        self.assertFalse(set(speed.COMPLETION_PROFILES.values()) & {
+            speed.LSP_PROFILE, speed.MINIMAP_PROFILE, speed.INDENT_GUIDES_PROFILE,
+            speed.LIST_PROFILE, speed.BRACKET_COLORS_PROFILE})
+        for name, text in written.items():
+            with self.subTest(name=name):
+                self.assertIn("\nlsp=on\n", text)
+                self.assertIn(f'lsp.cpp.command="{server}" --completion 100\n', text)
+        self.assertIn("\nfeatures=ghosttext\n", written[speed.COMPLETION_GHOST_BENCH])
+        self.assertIn("\nfeatures=no_ghosttext\n", written[speed.COMPLETION_FACE_BENCH])
+
+    def trial(self, entries, snapshot=None):
+        process = mock.Mock()
+        order = mock.Mock()
+        boundaries = {name: mock.Mock() for name in
+                      ("start", "report_path", "raise_window", "take_foreground", "covered_by",
+                       "await_language_server", "await_quiet", "press_chord", "close",
+                       "dismiss_dialog", "stop", "observed_marks", "time")}
+        for name in ("write_text", "capture_png"):
+            boundaries[name] = getattr(order, name)
+        boundaries["capture_png"].side_effect = snapshot
+        boundaries["start"].return_value = process, 123, []
+        boundaries["take_foreground"].return_value = True
+        boundaries["covered_by"].return_value = None
+        boundaries["await_quiet"].return_value = True
+        boundaries["press_chord"].return_value = True
+        boundaries["dismiss_dialog"].return_value = True
+        boundaries["observed_marks"].return_value = entries
+        with mock.patch.multiple(speed, **boundaries), contextlib.redirect_stdout(io.StringIO()):
+            result = speed.completion_trial(Path("exe"), {}, Path("folder"), Path("c.cpp"),
+                                            speed.LSP_SERVER)
+        boundaries["await_language_server"].assert_called_once_with(process, 123, speed.LSP_SERVER)
+        boundaries["press_chord"].assert_called_once_with(123, speed.VK_CONTROL, speed.VK_END)
+        self.assertEqual([".", "f", "a"], [call.args[1] for call in
+                                           boundaries["write_text"].call_args_list])
+        boundaries["stop"].assert_called_once_with(process)
+        self.assertEqual(["write_text", "write_text", "capture_png", "write_text"],
+                         [name for name, _, _ in order.mock_calls],
+                         "the snapshot is taken after the warmup, before the measured keystroke")
+        return result
+
+    def test_a_trial_whose_snapshot_fails_is_not_observed(self):
+        with self.assertRaises(speed.TrialNotObserved):
+            self.trial([], snapshot=OSError("the screen could not be read"))
+
+    def test_the_record_names_the_server_argument_of_each_bench(self):
+        self.assertEqual({speed.LSP_SINGLE_BENCH: "--silent",
+                          speed.LSP_READY_BENCH: "--diagnostics 100",
+                          speed.COMPLETION_GHOST_BENCH: "--completion 100"},
+                         speed.server_arguments((speed.LSP_SINGLE_BENCH, speed.LSP_READY_BENCH,
+                                                 speed.COMPLETION_GHOST_BENCH, "startup")))
+        self.assertEqual({}, speed.server_arguments(("startup",)))
+
+    def test_the_value_is_the_last_input_after_the_warmup_frame(self):
+        entries = [{"milestone": "input_received", "qpcMicroseconds": 500},
+                   {"milestone": "frame_presented", "qpcMicroseconds": 700},
+                   {"milestone": "input_received", "qpcMicroseconds": 1000},
+                   {"milestone": "frame_presented", "qpcMicroseconds": 1500},
+                   {"milestone": "input_received", "qpcMicroseconds": 5000},
+                   {"milestone": "frame_presented", "qpcMicroseconds": 5600},
+                   {"milestone": "input_received", "qpcMicroseconds": 9000},
+                   {"milestone": "frame_presented", "qpcMicroseconds": 9800}]
+        single, _ = self.trial(entries)
+        self.assertEqual(0.8, round(single, 4))
+
+    def test_a_trial_without_the_warmup_frame_or_enough_inputs_is_missing(self):
+        early = [{"milestone": "input_received", "qpcMicroseconds": 500},
+                 {"milestone": "input_received", "qpcMicroseconds": 1000},
+                 {"milestone": "input_received", "qpcMicroseconds": 1200},
+                 {"milestone": "frame_presented", "qpcMicroseconds": 1500}]
+        self.assertEqual((None, {}), self.trial(early))
+        self.assertEqual((None, {}), self.trial(early[1:]))
+
+    def test_an_unobserved_trial_is_repeated_then_missing(self):
+        with mock.patch.object(speed, "completion_environment", return_value={}), \
+                mock.patch.object(speed, "completion_trial",
+                                  side_effect=speed.TrialNotObserved("gone")) as trial, \
+                contextlib.redirect_stdout(io.StringIO()):
+            values, parts = speed.bench_completion(Path("exe"), {}, Path("folder"),
+                                                   Path("c.cpp"), Path("bin") / speed.LSP_SERVER,
+                                                   speed.COMPLETION_GHOST_BENCH)
+        self.assertEqual({speed.COMPLETION_GHOST_BENCH: None}, values)
+        self.assertEqual({}, parts)
+        self.assertEqual(speed.BURST_ATTEMPTS, trial.call_count)
+
+    def test_the_completion_benches_are_recorded_only(self):
+        for name in speed.COMPLETION_BENCHES:
+            for flag in ("--adopt", "--check"):
+                with self.subTest(name=name, flag=flag), \
+                        mock.patch.object(sys, "argv", ["measure-speed.py", flag, "--bench", name]), \
+                        contextlib.redirect_stderr(io.StringIO()), \
+                        self.assertRaises(SystemExit) as stopped:
+                    speed.main()
+                self.assertEqual(2, stopped.exception.code)
 
 
 if __name__ == "__main__":

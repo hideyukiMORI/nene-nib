@@ -451,7 +451,11 @@ records in `docs/quality/`.
   In Vim INSERT mode, typing a trigger character also opens the completion list (decision D109). *New in 1.2.0*: while that
   list is open in Vim INSERT mode, ↑ ↓ PageUp PageDown choose a row instead of moving the caret (decision D111). In a list
   opened by a trigger character (ordinary and Vim modes), clicking a row accepts it, Tab accepts the chosen row
-  or the top one, and Enter accepts only a row chosen with the arrow keys or Ctrl-n / Ctrl-p. The settings
+  or the top one, and Enter accepts only a row chosen with the arrow keys or Ctrl-n / Ctrl-p.
+  *New in 1.4.0*: ghost text (#2137, on by default, ADR 0200 stage 1): while the completion list is open, the
+  part of the completion that Tab would put in is shown faintly at the line end (not in the middle of a line,
+  giant lines, the grid display or Vim's own Ctrl-n completion); turn it off with `:set noghosttext`, the
+  settings drawer or `features=no_ghosttext`. The settings
   drawer's language-server section lists the servers found on the PC and writes the command line when one is
   chosen. `:LspLog` or the F1 operation "Open Language Server Log" opens the servers' error output and messages
   in an untitled tab, and the status bar shows a server's progress next to the diagnostics count. The editor
