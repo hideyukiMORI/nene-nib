@@ -38,7 +38,7 @@ NeNe Nib は、Windows 11 用の約 5 MB の軽くて速いテキストエディ
 ## Get it
 
 - **[Microsoft Store](https://apps.microsoft.com/detail/9nclgdtfq529)**: version 1.3.0, updated by the Store.
-- **ZIP**: [v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0) on GitHub; the ZIP of 1.3.0 comes next.
+- **ZIP**: [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) on GitHub.
 
 Requires Windows 11 x64. Built with C++23, plain Win32, Direct2D and DirectWrite, with no UI library. MIT licensed.
 
@@ -58,7 +58,7 @@ Screenshots of version 1.2.0 with the default font and size; [capture details](d
 <details>
 <summary>Full status of the published versions</summary>
 
-> **Status (2026-12-05):** version 1.3.0 is the build in the Microsoft Store for Windows 11 x64 (the update passed certification); its ZIP on GitHub comes next, and until then the newest ZIP is [v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0) (2026-11-27). The one before it was [v1.1.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.1.0) (2026-11-23).
+> **Status (2026-12-05):** [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) (GitHub and the Microsoft Store) is the published build for Windows 11 x64; the ones before it were [v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0) (2026-11-27) and [v1.1.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.1.0) (2026-11-23).
 > The first version, [v1.0.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.0.0) (a GitHub pre-release, published 2026-11-17), has ordinary editing with Notepad-style find,
 > replace, go to line, printing and date insertion; UTF-8, Shift_JIS and UTF-16 files (UTF-8 up to 1 GiB, read
 > in the background); Japanese IME; 125 built-in themes; syntax colors for 25 languages; a Markdown preview with
