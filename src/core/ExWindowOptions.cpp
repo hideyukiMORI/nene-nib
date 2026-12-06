@@ -119,4 +119,24 @@ std::expected<ExResult, ExEvaluationFailure> shift_width_refusal(std::string_vie
     result.stopped = failure;
     return result;
 }
+
+bool reads_restore_window(std::string_view option) noexcept
+{
+    constexpr std::string_view name = "restorewindow";
+    const bool inverted = option.starts_with("inv");
+    if (inverted)
+    {
+        option.remove_prefix(3);
+    }
+    else if (option.starts_with("no"))
+    {
+        option.remove_prefix(2);
+    }
+    if (inverted)
+    {
+        return option == name;
+    }
+    return option.size() == name.size() + 1 && option.starts_with(name) &&
+           (option.back() == '!' || option.back() == '?' || option.back() == '<');
+}
 } // namespace nenenib::core::detail

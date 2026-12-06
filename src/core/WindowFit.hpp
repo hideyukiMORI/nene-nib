@@ -2,6 +2,7 @@
 
 #include "DefaultWindow.hpp"
 #include "FittedWindow.hpp"
+#include "LayoutRect.hpp"
 #include "ScreenArea.hpp"
 #include "WindowPlacement.hpp"
 
@@ -23,6 +24,12 @@ using WindowFit = std::variant<FittedWindow, DefaultWindow>;
 // 最小の大きさ（minimum_window）以上で作業領域に収まり、かつ上端の帯（title_bar_band_height）が
 // 縦に作業領域へ入って横に 160 DIP 以上重なる画面が 1 つも無い。帯をつかめる範囲のはみ出しは
 // そのまま戻す。整数演算だけ（std::lround を呼ばない）。
+// 例外は最大化の記録だけ（2026-12-06 の追補）: 大きさが収まらなくても帯が掛かる画面があれば、
+// その画面で最大化する（通常時の矩形はその画面の default_window_bounds）。無ければ初期値で最大化。
 [[nodiscard]] WindowFit window_fit(const std::optional<WindowPlacement> &recorded,
                                    std::span<const ScreenArea> screens) noexcept;
+
+// 今日の既定の窓（640 × 360 DIP を画面の DPI に合わせ、作業領域の中央・作業領域より大きければ
+// 左上を作業領域の左上に揃える）。初期値の窓を置く ui と、最大化の記録の例外が同じ 1 本を読む。
+[[nodiscard]] LayoutRect default_window_bounds(const ScreenArea &screen) noexcept;
 } // namespace nenenib::core

@@ -116,6 +116,9 @@ struct ExResult
     // `:set restorewindow` `norestorewindow` の値（ADR 0199 の決定 10）。設定に載せず、window.v1 に
     // 書くのは controller。
     std::optional<bool> restore_window = std::nullopt;
+    // 答えが 'restorewindow' の今の値を読んだか（`!` `inv` `?` `<` の形・ADR 0199 の 2026-12-06 の
+    // 追補）。今の値は window.v1 にあるので、命令を実行する道の controller が読み直して評価し直す。
+    bool reads_restore_window = false;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

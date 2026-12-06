@@ -441,10 +441,10 @@ void verify_quiet_start_with_files()
                shell_registration.touches() == 0 && images.touches() == 0 &&
                start_lists.touches() == 0 && previews.touches() == 0 && links.touches() == 0 &&
                language_roots.touches() == 0 && searches.touches() == 0 &&
-               folder_marks.touches() == 0 && files.folder_checks() == 0,
-           "starting with file arguments never touches the history, the folder, autosave, the "
-           "bell, the clock, the printer, the shell registration, the preview images nor the "
-           "start screen lists");
+               folder_marks.touches() == 0 && files.folder_checks() == 0 && windows.reads() == 1 &&
+               windows.writes() == 0,
+           "starting with files touches no history, folder, autosave, bell, clock, printer, shell "
+           "registration, preview images nor start lists, and reads window.v1 only once");
 }
 
 // 面が出ていても、開く・切り替え・新しいタブ・打鍵・保存はフォルダの entries を頼まない

@@ -149,7 +149,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 
 - When you close the window, NeNe Nib remembers its position, size, and maximized state, and opens there the next time. This is on from the start.
 - `:set norestorewindow` (or `:set norsw`) stops remembering, and `:set restorewindow` turns it back on. You can also switch it with **Remember Window Position and Size** in **All Commands** (`F1`). The change is saved at once.
-- If no part of the title bar would be reachable at the old place, for example after you disconnect a monitor, the window opens in the middle of the screen.
+- If the window cannot be placed at its old position or size, for example after you disconnect a monitor or change the screen resolution, it opens in the middle of the screen (maximized if it was maximized).
 - The record is saved in `window.v1` in `%LOCALAPPDATA%\NeNeNib`. When two windows are open, the one closed last is remembered.
 
 ## Save settings

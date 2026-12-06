@@ -22,7 +22,7 @@ probe で分かった現物の形:
 
 ## 決定（依頼書の答え 1〜6 と probe から）
 
-1. **置き場は設定の隣の別ファイル `window.v1`。** `session.v2` に入れない。読むのは起動の 1 回（controller の構築の中・窓を作る前）、書くのは閉じるとき（`EndSession` を受けたとき）と「覚えるか」を切り替えたとき。開く・切り替え・保存・打鍵では読まない書かない（`verify_quiet_paths` に port の回数を足す）。`WM_ENDSESSION` の道でも書く（今の `session_ending_steps` は `remember_session` を持ち、同じ `EndSession` を受けるので形がそろう）。書けなくても終了を妨げず、何も出さない（ADR 0059 の決定 3 と同じ）。
+1. **置き場は設定の隣の別ファイル `window.v1`。** `session.v2` に入れない。起動の読みは 1 回（controller の構築の中・窓を作る前）。閉じるときと「覚えるか」を切り替えるときは読み直す（ほかの窓が書いた値に従う・2026-12-06 の追補）。書くのは閉じるとき（`EndSession` を受けたとき）と「覚えるか」を切り替えたとき。開く・切り替え・保存・打鍵では読まない書かない（`verify_quiet_paths` に port の回数を足す）。`WM_ENDSESSION` の道でも書く（今の `session_ending_steps` は `remember_session` を持ち、同じ `EndSession` を受けるので形がそろう）。書けなくても終了を妨げず、何も出さない（ADR 0059 の決定 3 と同じ）。
 2. **形（UTF-8・書きは LF・読みは CRLF と BOM も受ける・鍵は閉じる）**:
    ```
    version=1
@@ -49,10 +49,18 @@ probe で分かった現物の形:
 1. codec の置き場（依頼書は core・現物と ADR 0020 は adapters）→ adapters。依頼書の「codec は core」は取り消し。
 2. 設定の面のスイッチ（面の行は `settings.v7` の値だけ）→ 段 1 は `:set` と F1 の操作だけ。面は段 2（決定 11）。
 
+## 2026-12-06 の追補（レビュー）
+
+独立レビューは「直すべき不具合なし」。設計席が受けた直しのうち、決定を変えるものを書く。
+
+1. **反転と問いはファイルの今の値から（決定 1・3・10）。** `:set restorewindow!`（`invrestorewindow` `norestorewindow!`）・`:set restorewindow?`・`restorewindow<` と F1 の操作 `toggle_restore_window` は、起動で読んだ値ではなく `window.v1` を読み直した値を反転する・答える（窓 A で `:set norestorewindow` の後の窓 B の反転が「off を書き直す」にならない）。読む所は controller の `reread_window_memory` の 1 本（起動の構築・閉じるとき・切り替えのとき）。Ex の評価は命令の形を読まず、答えの印 `ExResult.reads_restore_window`（core が長い名前へ写した引数で立てる）を見て、命令を実行する道だけが 1 回読み直してから評価し直す（`guifont=` の字体の一覧と同じ形・ADR 0150 の 2026-12-01 の追補の決定 7）。入力中のプレビューの評価は読まない。値を置くだけの `restorewindow` / `norestorewindow` は今のまま。静かな道（起動・開く・切り替え・保存・打鍵）の読みは増えない（`verify_quiet_paths`）。
+2. **決定 4 の例外: 最大化の記録は、帯の掛かる画面があればその画面で最大化する。** 最大化したまま閉じた画面の解像度や拡大率が変わって通常時の大きさが収まらなくても、上端の帯が縦に作業領域へ入り横に 160 DIP 以上重なる画面が繋がっていれば、その画面で最大化して始める。答えは `FittedWindow{その画面の既定の矩形, その画面の DPI, maximized=true}`（既定の矩形は core の `default_window_bounds`・640 × 360 DIP を作業領域の中央）で、和型は 2 つのまま、ui は今の `FittedWindow` の道（矩形で作って最大化で見せる）を通るだけで判定を持たない。帯の掛かる画面が無いときは今のまま `DefaultWindow{maximized=true}`（主画面で最大化）。最大化でない記録に例外は無い。
+3. ui の「初期値」の置き方（`place_at_screen_centre`）も `default_window_bounds` の 1 本を読む（既定の大きさの定数は core の `DefaultWindow.hpp`）。作業領域が既定の大きさより小さいときは左上を作業領域の左上に揃える（中央に置くと帯が作業領域の上へ出るため）。
+
 ## 強制
 
 - `window_fit` の出力は閉じた和型で、読む所は `std::visit`（CPP-002）。
-- 契約: 判定の全分岐と controller の読み書き（`nib_tests --session` の `verify_window_placement_contracts`）・`verify_quiet_paths`（起動の読み 1 回のほかに port を呼ばない）・codec と adapter（CTest `nib_window_placements`）。
+- 契約: 判定の全分岐と controller の読み書き（`nib_tests --session` の `verify_window_placement_contracts`・ほかの窓が書き換えた後の反転と問い・閉じるときの読み直し・最大化の例外）・`verify_quiet_paths` と `verify_quiet_start_with_files`（起動の読み 1 回のほかに port を呼ばない）・codec と adapter（CTest `nib_window_placements`）。
 - ARC-002: `shcore` は `ui_win32` だけ（`eng/targets.cmake` の `nenenib_system_link` が表の外を構成で落とす）。
 - `eng/window_driver.py` の `start` が自分の profile の `window.v1` を消す（試験の窓が前の位置を継がない）。
 

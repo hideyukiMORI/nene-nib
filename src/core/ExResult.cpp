@@ -73,6 +73,7 @@ using detail::list_wide_space_option_name;
 using detail::listed_feature_option;
 using detail::number_value;
 using detail::operated;
+using detail::reads_restore_window;
 using detail::shift_width_refusal;
 using detail::switch_message;
 using detail::switch_request;
@@ -1663,8 +1664,13 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
             result = std::move(fallback).value();
         }
     }
-    return std::move(result).transform([&read](ExResult value)
-                                       { return with_window_recheck(std::move(value), read); });
+    const bool reads = reads_restore_window(option);
+    return std::move(result).transform(
+        [&read, reads](ExResult value)
+        {
+            value.reads_restore_window = reads;
+            return with_window_recheck(std::move(value), read);
+        });
 }
 
 // `:set` の引数を空白で区切った列（Vim の do_set・`\ ` は区切らない）。`guifont=` と `root=` は
@@ -1780,6 +1786,7 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
         combined.display = next.display;
     }
     combined.rechecks_window = combined.rechecks_window || next.rechecks_window;
+    combined.reads_restore_window = combined.reads_restore_window || next.reads_restore_window;
 }
 
 // `:set` の 1 行（#1561）。引数が 1 つなら今までどおりの答え。複数なら左から順に読んで答えを

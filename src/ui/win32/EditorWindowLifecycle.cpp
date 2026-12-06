@@ -3,7 +3,6 @@
 
 #include "AppIconResource.hpp"
 #include "ClosingSteps.hpp"
-#include "DevicePixels.hpp"
 #include "EditorSettings.hpp"
 #include "EndSession.hpp"
 #include "ExitCause.hpp"
@@ -54,9 +53,6 @@ constexpr wchar_t class_name[] = L"NeNeNib.Editor";
 
 constexpr wchar_t title_suffix[] = L" - NeNe Nib";
 
-constexpr std::int32_t design_width_dips = 640;
-constexpr std::int32_t design_height_dips = 360;
-
 // 裏の仕事の「届いた」の合図（ADR 0062 の決定 7）。番号を持つのはここだけ。
 constexpr UINT work_message = WM_APP + 1;
 
@@ -103,10 +99,10 @@ constexpr std::array<UINT, 5> key_messages{WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP, 
 {
     const auto fitted = fitted_window(fit);
     const core::LayoutRect bounds =
-        fitted.has_value()
-            ? fitted.value().bounds
-            : core::LayoutRect{CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT + design_width_dips,
-                               CW_USEDEFAULT + design_height_dips};
+        fitted.has_value() ? fitted.value().bounds
+                           : core::LayoutRect{CW_USEDEFAULT, CW_USEDEFAULT,
+                                              CW_USEDEFAULT + core::default_window_width_dips,
+                                              CW_USEDEFAULT + core::default_window_height_dips};
     return CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_ACCEPTFILES, class_name, L"NeNe Nib",
                            WS_OVERLAPPEDWINDOW, bounds.left, bounds.top, core::width_of(bounds),
                            core::height_of(bounds), nullptr, nullptr, instance, nullptr);
@@ -302,19 +298,18 @@ void EditorWindow::place_window(const core::WindowFit &fit)
 
 void EditorWindow::place_at_screen_centre()
 {
-    const auto width = core::to_pixels(design_width_dips, dpi_);
-    const auto height = core::to_pixels(design_height_dips, dpi_);
+    // 大きさと位置は core の既定の 1 本（ADR 0199 の 2026-12-06 の追補）。画面を読めなければ原点。
     MONITORINFO monitor{};
     monitor.cbSize = static_cast<DWORD>(sizeof(monitor));
-    RECT work{0, 0, width, height};
+    core::LayoutRect work{0, 0, 0, 0};
     if (GetMonitorInfoW(MonitorFromWindow(window_, MONITOR_DEFAULTTONEAREST), &monitor) != 0)
     {
-        work = monitor.rcWork;
+        const RECT &area = monitor.rcWork;
+        work = core::LayoutRect{area.left, area.top, area.right, area.bottom};
     }
-    const LONG left = work.left + (work.right - work.left - width) / 2;
-    const LONG top = work.top + (work.bottom - work.top - height) / 2;
-    SetWindowPos(window_, nullptr, left, top, width, height,
-                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    const auto bounds = core::default_window_bounds(core::ScreenArea{work, dpi_});
+    SetWindowPos(window_, nullptr, bounds.left, bounds.top, core::width_of(bounds),
+                 core::height_of(bounds), SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
 LRESULT CALLBACK EditorWindow::procedure(HWND window, UINT message, WPARAM word,

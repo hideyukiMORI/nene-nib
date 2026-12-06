@@ -36,7 +36,8 @@ constexpr std::array<std::string_view, 6> placement_keys{"x",      "y",   "width
     return std::nullopt;
 }
 
-// 符号つきの十進（先頭の `+` と空白は受けない）。
+// 符号つきの十進（先頭の `+` と数の間の空白は受けない。値の周りの空白は KeyValueFields が先に
+// 削るので、`x = 10` は受ける）。
 template <typename Integer> [[nodiscard]] std::optional<Integer> number(std::string_view text)
 {
     Integer value{};

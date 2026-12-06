@@ -125,6 +125,74 @@ void verify_fit_screens()
            "window_fit: scaled to 192 DPI the size doubles");
 }
 
+// 最大化の記録の例外（ADR 0199 の 2026-12-06 の追補）。画面 B で最大化して閉じた後に B の作業領域が
+// 小さくなった・拡大率が上がった・B が外れた。
+void verify_fit_maximized_exception()
+{
+    constexpr core::WindowPlacement zoomed{2000, 100, 1800, 1000, 96, true};
+    const std::array before{primary, right_screen};
+    expect(is_fitted(fit_on(zoomed, before), {2000, 100, 3800, 1100}, 96),
+           "window_fit: the maximized record on B keeps its normal place while it fits");
+    const std::array smaller{primary, core::ScreenArea{core::LayoutRect{1920, 0, 3200, 720}, 96}};
+    const auto shrunk = fit_on(zoomed, smaller);
+    expect(is_fitted(shrunk, {2240, 180, 2880, 540}, 96) &&
+               std::get<core::FittedWindow>(shrunk).maximized,
+           "window_fit: B got smaller, so maximize on B with B's default normal place");
+    const std::array scaled{primary, core::ScreenArea{core::LayoutRect{1920, 0, 3840, 1040}, 192}};
+    const auto enlarged = fit_on(zoomed, scaled);
+    expect(is_fitted(enlarged, {2240, 160, 3520, 880}, 192) &&
+               std::get<core::FittedWindow>(enlarged).maximized,
+           "window_fit: B's scale went up, so maximize on B with B's default at B's DPI");
+    const std::array alone{primary};
+    expect(is_default(fit_on(zoomed, alone), true),
+           "window_fit: without B the maximized record opens maximized at the default");
+    auto normal = zoomed;
+    normal.maximized = false;
+    expect(is_default(fit_on(normal, smaller), false),
+           "window_fit: a normal record that no longer fits has no exception");
+}
+
+// 縦に並べた画面（主画面の上に負の y）と、帯が上下の画面の境に掛かる記録。
+void verify_fit_stacked()
+{
+    const std::array stacked{primary, core::ScreenArea{core::LayoutRect{0, -1080, 1920, 0}, 96}};
+    expect(
+        is_fitted(fit_on({200, -1000, 800, 600, 96, false}, stacked), {200, -1000, 1000, -400}, 96),
+        "window_fit: a screen above the primary (negative y) is a screen");
+    expect(is_fitted(fit_on({200, -40, 800, 600, 96, false}, stacked), {200, -40, 1000, 560}, 96),
+           "window_fit: the band at the bottom of the upper screen is kept (window hangs below)");
+    expect(is_default(fit_on({200, -20, 800, 600, 96, false}, stacked), false),
+           "window_fit: a band across the border of the two screens is on neither");
+    expect(is_fitted(fit_on({200, 0, 800, 600, 96, false}, stacked), {200, 0, 1000, 600}, 96),
+           "window_fit: the band at the top of the lower screen is kept");
+}
+
+// 欄の範囲の端（座標 ±1,000,000・大きさ 100,000・DPI 24 と 2,400）。
+void verify_fit_extremes()
+{
+    const std::array screens{primary};
+    expect(is_default(fit_on({1'000'000, 100, 800, 600, 96, true}, screens), true),
+           "window_fit: x=1,000,000 is a record but off every screen");
+    expect(is_default(fit_on({1'000'001, 100, 800, 600, 96, true}, screens), false),
+           "window_fit: x beyond 1,000,000 is not a record");
+    expect(is_default(fit_on({200, 100, 100'000, 600, 96, false}, screens), false),
+           "window_fit: a width of 100,000 does not fit the work area");
+    const auto huge = fit_on({200, 100, 100'000, 600, 96, true}, screens);
+    expect(is_fitted(huge, {640, 340, 1280, 700}, 96) &&
+               std::get<core::FittedWindow>(huge).maximized,
+           "window_fit: a maximized record 100,000 wide maximizes on the screen holding its band");
+    expect(is_default(fit_on({200, 100, 100'001, 600, 96, false}, screens), false),
+           "window_fit: a width beyond 100,000 is not a record");
+    expect(is_fitted(fit_on({200, 100, 200, 150, 24, false}, screens), {200, 100, 1000, 700}, 96),
+           "window_fit: a record from 24 DPI is scaled up four times");
+    expect(is_fitted(fit_on({200, 100, 20'000, 15'000, 2'400, false}, screens),
+                     {200, 100, 1000, 700}, 96),
+           "window_fit: a record from 2,400 DPI is scaled down without overflow");
+    expect(is_default(fit_on({200, 100, 200, 150, 23, false}, screens), false) &&
+               is_default(fit_on({200, 100, 800, 600, 2'401, false}, screens), false),
+           "window_fit: a DPI outside 24 to 2,400 is not a record");
+}
+
 // 替え玉の window.v1 を持つ controller（ほかの port は editing のもの）。
 [[nodiscard]] std::unique_ptr<app::EditorController>
 controller_with(Editing &editing, ScriptedWindowPlacement &windows)
@@ -212,6 +280,55 @@ void verify_close_records()
     expect(failing.writes() == 1, "a failed write is tried once and does not stop the closing");
 }
 
+// 閉じるときは window.v1 を読み直し、その restore に従う（ほかの窓が切り替えた後）。
+void verify_close_follows_file()
+{
+    Editing editing;
+    ScriptedWindowPlacement turned_off{app::WindowMemory{true, std::nullopt}};
+    const auto remembering = controller_with(editing, turned_off);
+    turned_off.serve(app::WindowMemory{false, std::nullopt});
+    applied(*remembering,
+            app::EndSession{.reason = app::SessionEnd::window_closed, .placement = middle});
+    expect(turned_off.writes() == 0,
+           "closing does not write when another window turned remembering off");
+    ScriptedWindowPlacement turned_on{app::WindowMemory{false, std::nullopt}};
+    const auto forgetting = controller_with(editing, turned_on);
+    turned_on.serve(app::WindowMemory{true, std::nullopt});
+    applied(*forgetting,
+            app::EndSession{.reason = app::SessionEnd::window_closed, .placement = middle});
+    expect(turned_on.written() == std::optional{app::WindowMemory{true, middle}},
+           "closing writes when another window turned remembering on");
+}
+
+// 反転と問いはファイルの今の値から（ADR 0199 の 2026-12-06 の追補）。値を置く形は読みを 1 回だけ。
+void verify_switching_follows_file()
+{
+    Editing editing;
+    ScriptedWindowPlacement windows{app::WindowMemory{true, middle}};
+    const auto controller = controller_with(editing, windows);
+    windows.serve(app::WindowMemory{false, middle});
+    auto frame = run_ex(*controller, "set rsw?");
+    expect(frame.command_message.has_value() &&
+               frame.command_message.value().text() == "restorewindow=off" && windows.writes() == 0,
+           ":set rsw? answers the value another window wrote");
+    windows.serve(app::WindowMemory{false, middle});
+    applied(*controller, app::ToggleRestoreWindow{});
+    frame = controller->frame();
+    expect(windows.written() == std::optional{app::WindowMemory{true, middle}} &&
+               frame.command_message.has_value() &&
+               frame.command_message.value().text() == "restorewindow=on",
+           "the operation flips the value in the file, not the one read at the start");
+    windows.serve(app::WindowMemory{false, middle});
+    frame = run_ex(*controller, "set rsw!");
+    expect(windows.written() == std::optional{app::WindowMemory{true, middle}},
+           ":set rsw! flips the value in the file");
+    const auto reads = windows.reads();
+    frame = run_ex(*controller, "set norestorewindow");
+    expect(windows.reads() == reads + 1 &&
+               windows.written() == std::optional{app::WindowMemory{false, middle}},
+           ":set norestorewindow reads once before writing (no second reading)");
+}
+
 void verify_switching()
 {
     Editing editing;
@@ -248,8 +365,13 @@ void verify_window_placement_contracts()
     verify_fit_basics();
     verify_fit_edges();
     verify_fit_screens();
+    verify_fit_maximized_exception();
+    verify_fit_stacked();
+    verify_fit_extremes();
     verify_start_reads_once();
     verify_close_records();
+    verify_close_follows_file();
     verify_switching();
+    verify_switching_follows_file();
 }
 } // namespace nenenib::tests

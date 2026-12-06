@@ -825,6 +825,11 @@ class EditorController final
     // 「覚えるか」を置いて window.v1 をその場で書く（読む → restore を変える → 書く・決定 3）。
     // 書けなければ 1 行知らせる（settings_unsaved）。
     void set_restore_window(bool restore);
+    // window.v1 を読む 1 本（起動の構築と、閉じるとき・切り替えのときの読み直し・決定 1 と
+    // 2026-12-06 の追補）。読めれば持つ値を替え、読めなければ持つ値のまま。持つ値を返す。
+    [[nodiscard]] WindowMemory reread_window_memory();
+    // 持つ値を替えて window.v1 へ書く。書けなければ 1 行知らせる（settings_unsaved）。
+    void write_window_memory(const WindowMemory &memory);
     // 窓が閉じるときの記録（決定 1・3・7）。覚えるなら読み直した restore を保って記録を書き、
     // 覚えないなら書かない。書けなくても何も出さない。
     void remember_window(const std::optional<core::WindowPlacement> &placement);
