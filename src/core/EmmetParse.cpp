@@ -149,8 +149,8 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     return NameExtent{size, last};
 }
 
-// `[` の中の 1 つの属性（`name` か `name=value`）。名前の終わりの逃がしていない `.`（上流の真偽の
-// 属性の印 `[disabled.]`）は段 1 に無い記法なので読めない（別名の表の `select:d` なども同じく断る）。
+// `[` の中の 1 つの属性（`name` か `name=value`）。名前の終わりの逃がしていない `.`（上流の真偽の属
+// 性の印 `[disabled.]`）は段 1 に無い記法なので読めない（別名の表の `select:d` なども同じく断る）。
 [[nodiscard]] std::expected<EmmetAttribute, EmmetFailure> attribute(std::string_view &rest)
 {
     const auto [size, last] = attribute_name_extent(rest);
@@ -310,8 +310,8 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     return repeat_and_close(rest, group).transform([&group] { return std::move(group); });
 }
 
-// 要素の後の演算子。続きを読むなら true、列の終わりなら false。`>` は今の要素を親にし、`^` は 1 つに
-// つき 1 段上る（根より上へは上らない）。
+// 要素の後の演算子。続きを読むなら true、列の終わりなら false。`>` は今の要素を親にし、`^` は 1 つ
+// につき 1 段上る（根より上へは上らない）。
 [[nodiscard]] std::expected<bool, EmmetFailure>
 operator_step(std::string_view &rest, std::vector<EmmetNode *> &contexts, EmmetNode *last)
 {

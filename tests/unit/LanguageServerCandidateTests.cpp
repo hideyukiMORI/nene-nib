@@ -231,13 +231,14 @@ void verify_powershell_row()
     }
     const auto &candidate = row->candidates.front();
     // 空白・`'`・`&`・`[` を含むスクリプトのパスも 1 語に読み戻る（#2144 のレビュー）。
-    for (const std::string_view script : {
-             R"(C:\Users\u\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
-             R"(C:\Users\John Smith\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
-             R"(C:\Users\o'brien\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
-             R"(C:\Users\a&b\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
-             R"(C:\Users\[x]\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
-             R"(C:\Users\O'Brien & Co [x]\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)"})
+    for (
+        const std::string_view script :
+        {R"(C:\Users\u\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+         R"(C:\Users\John Smith\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+         R"(C:\Users\o'brien\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+         R"(C:\Users\a&b\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+         R"(C:\Users\[x]\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)",
+         R"(C:\Users\O'Brien & Co [x]\.vscode\extensions\ms-vscode.powershell-2025.4.0\modules\PowerShellEditorServices\Start-EditorServices.ps1)"})
     {
         verify_powershell_launch(candidate, script);
     }
@@ -265,7 +266,8 @@ void verify_newest_extension_folder()
     expect(!core::newest_extension_folder(none, "a.b").has_value() &&
                !core::newest_extension_folder(folders, "").has_value(),
            "no folder of the extension means no answer");
-    const std::vector<std::string> huge{"a.b-99999999999999999999.0", "a.b-100000000000000000000.0"};
+    const std::vector<std::string> huge{"a.b-99999999999999999999.0",
+                                        "a.b-100000000000000000000.0"};
     expect(core::newest_extension_folder(huge, "a.b") == std::optional<std::size_t>{1},
            "a part longer than any integer type still compares by its digits");
     const std::vector<std::string> deeper{"a.b-1.0", "a.b-1.0.1"};

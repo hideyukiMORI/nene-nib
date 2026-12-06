@@ -245,10 +245,11 @@ constexpr std::size_t single_page_line = 1;
 // Svelte は段 2）。
 using EmmetLanguage = std::pair<core::Language, core::EmmetSyntax>;
 
-constexpr std::array emmet_languages{EmmetLanguage{core::Language::html, core::EmmetSyntax::html},
-                                     EmmetLanguage{core::Language::php, core::EmmetSyntax::html},
-                                     EmmetLanguage{core::Language::markdown, core::EmmetSyntax::html},
-                                     EmmetLanguage{core::Language::xml, core::EmmetSyntax::xml}};
+constexpr std::array emmet_languages{
+    EmmetLanguage{core::Language::html, core::EmmetSyntax::html},
+    EmmetLanguage{core::Language::php, core::EmmetSyntax::html},
+    EmmetLanguage{core::Language::markdown, core::EmmetSyntax::html},
+    EmmetLanguage{core::Language::xml, core::EmmetSyntax::xml}};
 
 [[nodiscard]] std::optional<core::EmmetSyntax> emmet_syntax_of(core::Language language) noexcept
 {
@@ -288,8 +289,9 @@ constexpr std::array emmet_languages{EmmetLanguage{core::Language::html, core::E
 }
 
 // 置き換える区間と展開（ADR 0201 の決定 4）。省略記法はキャレットの左の最大
-// emmet_abbreviation_limit バイトの窓から切り出し、窓の頭まで続く列（窓より長いかもしれない）は断る。
-// 字下げの 1 段は Vim の字下げの値（:set shiftwidth expandtab・通常モードも同じ値・整形と同じ）。
+// emmet_abbreviation_limit バイトの窓から切り出し、窓の頭まで続く列（窓より長いかもしれない）は断
+// る。字下げの 1 段は Vim の字下げの値（:set shiftwidth expandtab・通常モードも同じ値・整形と同
+// じ）。
 using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
 
 [[nodiscard]] std::optional<EmmetSpan> emmet_span(const EditorState &state,
@@ -309,9 +311,9 @@ using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
     const std::string base = emmet_base_indent(text, line_start, caret);
     const core::VimIndent &indent = state.vim_indent();
     const std::string unit = core::vim_indent_text(core::vim_shift_columns(indent), indent);
-    auto expansion = core::emmet_expanded(core::EmmetRequest{
-        std::string_view{before}.substr(start.value()), syntax, unit, base,
-        core::newline_of(state.line_ending())});
+    auto expansion = core::emmet_expanded(
+        core::EmmetRequest{std::string_view{before}.substr(start.value()), syntax, unit, base,
+                           core::newline_of(state.line_ending())});
     if (!expansion.has_value())
     {
         return std::nullopt;
@@ -1207,7 +1209,8 @@ void EditorController::accept(const InsertDateTime &)
 
 void EditorController::accept(const ExpandAbbreviation &)
 {
-    // 変換中は IME の確定を待つ。入力行が開いていれば本文に触れない（一覧から選んだ後は閉じている）。
+    // 変換中は IME の確定を待つ。入力行が開いていれば本文に触れない（一覧から選んだ後は閉じてい
+    // る）。
     if (state_.composition().has_value() || command_line_active())
     {
         return;

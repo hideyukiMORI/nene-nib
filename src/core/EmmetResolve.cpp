@@ -110,10 +110,10 @@ using SnippetStack = std::vector<std::string_view>;
     return {};
 }
 
-[[nodiscard]] Unrolled unrolled_children(const Nodes &nodes, std::size_t index,
-                                         std::size_t &count);
+[[nodiscard]] Unrolled unrolled_children(const Nodes &nodes, std::size_t index, std::size_t &count);
 
-// 回数を広げる。回数を持つ節は自分の番号（1 から）、持たない節は最も近い回数を持つ祖先の番号を使う。
+// 回数を広げる。回数を持つ節は自分の番号（1 から）、持たない節は最も近い回数を持つ祖先の番号を使
+// う。
 [[nodiscard]] Step unrolled_into(const EmmetNode &node, std::size_t inherited, Nodes &out,
                                  std::size_t &count)
 {
@@ -157,8 +157,9 @@ Unrolled unrolled_children(const Nodes &nodes, std::size_t index, std::size_t &c
 [[nodiscard]] Unrolled snippet_nodes(std::string_view abbreviation, SnippetStack &stack)
 {
     std::size_t count = 0;
-    auto unrolled = emmet_parsed(abbreviation).and_then(
-        [&count](const EmmetNode &parsed) { return unrolled_children(parsed.children, 1, count); });
+    auto unrolled = emmet_parsed(abbreviation)
+                        .and_then([&count](const EmmetNode &parsed)
+                                  { return unrolled_children(parsed.children, 1, count); });
     if (!unrolled.has_value())
     {
         return unrolled;
@@ -225,7 +226,8 @@ void merged_into(const EmmetNode &from, EmmetNode &top)
     {
         merged_into(node, top);
     }
-    std::ranges::move(children.value(), std::back_inserter(deepest_of(tops.value().back()).children));
+    std::ranges::move(children.value(),
+                      std::back_inserter(deepest_of(tops.value().back()).children));
     std::ranges::move(tops.value(), std::back_inserter(out));
     return {};
 }
