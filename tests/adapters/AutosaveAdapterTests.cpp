@@ -2,8 +2,10 @@
 // （ADR 0137 の決定 4〜6・8）。置き場は
 // temporary_test_directory（#1103）の中の固定の名前のフォルダで、
 // 冒頭で前回の残りを消して終わりに消す。時刻は読まない（Sleep・時計・タイムアウトの待ちを書かない）。
-// 待つのは合図の受け皿（セマフォ）だけで、止まらないときは CTest の制限時間で落ちる。上限の
-// ある待ちは adapter の flush の中にだけあり、塞がったワーカーで 1 回（約 3 秒）使う（#735）。
+// 待つのは合図の受け皿（セマフォ）だけで、止まらないときは CTest の制限時間で落ちる。flush の
+// 上限は構築の引数で渡す（#2049）。片付くのを待つ adapter は上限なし（INFINITE）で、ディスクの
+// 混んだ機械でも書き終わるまで待つ。上限で戻る道は、塞がったワーカーと上限 0 の別の adapter で
+// 縛る（#735）。製品の上限（3 秒）を待つ試験は無い。
 #include "AutosaveCodec.hpp"
 #include "AutosaveEntry.hpp"
 #include "AutosaveFailure.hpp"
@@ -379,7 +381,8 @@ void verify_failure(adapters::Win32Worker &worker, adapters::Win32FileAdapter &f
 }
 
 // (e) flush は頼んだ store と discard（順番待ちと走っているもの）が片付いてから戻る。閉じないので
-// 以後の仕事も受ける（ADR 0137 の決定 9）。待ちの後に drain しないで本文を読む。
+// 以後の仕事も受ける（ADR 0137 の決定 9）。待ちの後に drain しないで本文を読む。autosave は上限
+// なしで作ってあるので、書き手の速さに依らず「片付いてから true」を縛る（#2049）。
 void verify_flush(adapters::Win32Worker &worker, adapters::Win32FileAdapter &files,
                   adapters::Win32AutosaveAdapter &autosave)
 {
@@ -400,10 +403,11 @@ void verify_flush(adapters::Win32Worker &worker, adapters::Win32FileAdapter &fil
 }
 
 // (e) flush の待ちには上限がある。ワーカーが別の仕事で塞がっていても、上限で戻って止まらない
-// （止まれば CTest の制限時間で落ちる）。塞いだ仕事はセマフォで放す。
-void verify_flush_limit(adapters::Win32Worker &worker, adapters::Win32FileAdapter &files,
-                        adapters::Win32AutosaveAdapter &autosave)
+// （止まれば CTest の制限時間で落ちる）。上限 0 の adapter で、塞いだ仕事はセマフォで放す。
+// 順番待ちのまま上限が来るので、機械の速さに依らず false になる（#2049）。
+void verify_flush_limit(adapters::Win32Worker &worker, adapters::Win32FileAdapter &files)
 {
+    adapters::Win32AutosaveAdapter autosave(worker, files, root_path(root_text), 0);
     Signals gate{0};
     worker.post([&gate](const std::stop_token &) { gate.acquire(); });
     autosave.store(snapshot(10, std::nullopt, "無題", "blocked"));
@@ -1009,11 +1013,11 @@ void verify_autosave()
     adapters::Win32Worker worker;
     adapters::Win32FileAdapter files;
     {
-        adapters::Win32AutosaveAdapter autosave(worker, files, root_path(root_text));
+        adapters::Win32AutosaveAdapter autosave(worker, files, root_path(root_text), INFINITE);
         verify_store(worker, files, autosave);
         verify_discard(worker, files, autosave);
         verify_flush(worker, files, autosave);
-        verify_flush_limit(worker, files, autosave);
+        verify_flush_limit(worker, files);
         verify_clear(worker, autosave);
     }
     verify_signals(worker, files);

@@ -20,9 +20,6 @@ using Failure = application::AutosaveFailure;
 
 // 窓が閉じていくときに走っている仕事を待つ上限（ADR 0137 の決定 5）。超えたら消せるものだけ消す。
 constexpr DWORD clear_wait_milliseconds = 5000;
-// 確かめずに未保存が残る終わり方で、頼んだ退避が片付くのを待つ上限（ADR 0137 の決定 9）。
-// OS の WM_ENDSESSION の猶予の内。超えたら待たずに終わる（前回の退避が残る）。
-constexpr DWORD flush_wait_milliseconds = 3000;
 
 // 仕事の外枠。閉じた後と止める合図の後は何もしない。終われば成否を id つきで棚に積む。
 // 走っても走らなくても、最後に頼まれた数を 1 減らす（flush の待ち）。
@@ -47,8 +44,8 @@ std::optional<core::FilePath> local_autosave_root()
 }
 
 Win32AutosaveAdapter::Win32AutosaveAdapter(Win32Worker &worker, application::FilePort &files,
-                                           std::optional<core::FilePath> root)
-    : worker_(worker), files_(files), root_(std::move(root)),
+                                           std::optional<core::FilePath> root, DWORD flush_limit)
+    : worker_(worker), files_(files), root_(std::move(root)), flush_limit_(flush_limit),
       shelf_(std::make_shared<AutosaveShelf>())
 {
 }
@@ -129,7 +126,7 @@ void Win32AutosaveAdapter::clear()
 // 閉じない。合図と結果は今までどおりで、置き場は消さない。
 bool Win32AutosaveAdapter::flush()
 {
-    return shelf_->drain(flush_wait_milliseconds);
+    return shelf_->drain(flush_limit_);
 }
 
 std::expected<std::vector<application::AutosaveRemnant>, Failure> Win32AutosaveAdapter::remnants()
