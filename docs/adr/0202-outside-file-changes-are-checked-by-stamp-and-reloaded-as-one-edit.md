@@ -1,6 +1,6 @@
 # ADR 0202 — 外で書き換わったファイルは「大きさと更新の時刻」の印で気付き、中身を比べてから 1 回の編集で読み直し、保存の直前の 1 回の読みで黙って上書きしない
 
-- 状態: 提案（設計の下ごしらえの席・2026-12-06。振る舞いは hide が決めた・D134・[採用案](../design/2026-12-06-external-file-changes.md)。保存の時の守りを設定で切れない事と、保存の道に属性の読みを 1 回足す事（D67 の例外）は hide が了承した・2026-12-06）
+- 状態: 提案（設計の下ごしらえの席・2026-12-06。振る舞いは hide が決めた・D134・[採用案](../design/2026-12-06-external-file-changes.md)。保存の時の守りを設定で切れない事と、保存の道に属性の読みを 1 回足す事（D67 の例外）は hide が了承した・2026-12-06。`:w!` は問いを飛ばす・消えたファイルの問いの既定は「元の場所に作り直す」・保存の直前に印が違ったときだけ中身を同期で 1 回読んで比べる事（D67 の例外に含める）も hide が決めた・同日・D134 の (6)）
 - 日付: 2026-12-06
 - Issue: #2166
 - 前提: ADR 0004 / 0062（worker 1 本と仕事の種類ごとの port・合図）/ 0010（FilePort・置き換えの保存・未保存の判定・決定 12 の同期の保存）/ 0056（脇の束）/ 0059（見るときに読む・決定 9 で本件を範囲の外にしていた）/ 0060 の決定 8（静かな道）/ 0133 と追補 #1282（`ask_save`・`save_step`）/ 0135（一時ファイル）/ 0137 と追補 #1634（OS の属性の時刻を等しいかだけで比べる）/ 0159（読みの port 1 本）/ 0170 の 2026-11-18 の追補 1（`features=` の名前）/ 0181（`content_position`）/ 0190 の決定 6（`WindowDeactivated`）/ 0191 の決定 7（整形は 1 回の置き換え）
@@ -73,12 +73,12 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
   - `not_found` → 問い `OutsideQuestion::missing` を立てて書かない。
   - 印が `stamp` と違う、または `disk` が `diverged` → 中身を比べる（`DocumentReadPort` を `caller_when_small` で同期に 1 回・相手は決定 4）。同じなら印を新しくして保存を続ける。違えば問い `OutsideQuestion::changed` を立てて書かない。64 MiB を超えるファイルは比べずに問う。
   - 印が同じで `disk` が `agreed` → そのまま保存（増えるのは属性の読み 1 回だけ）。読めない（拒否など）→ 保存を続ける（今の失敗の道が拒否を知らせる）。
-- `SaveDocument` に `SaveGuard guard = SaveGuard::check` を足す（`check` / `overwrite`）。`overwrite` を立てるのは問いの答え「上書きして保存」「元の場所に作り直す」と `:w!`（引数なし・決定の案。hide に聞く）だけ。
+- `SaveDocument` に `SaveGuard guard = SaveGuard::check` を足す（`check` / `overwrite`）。`overwrite` を立てるのは問いの答え「上書きして保存」「元の場所に作り直す」と `:w!`（引数なし）だけ。`:w!` は Vim と同じく問いを飛ばして上書きする（hide の決め 2026-12-06・D134 の (6)）。Ctrl+S とふつうの `:w` は必ず確かめる。
 - **問いの値:** 状態の 1 意図だけの印 `outside_question`（`std::optional<OutsideQuestion>`・`display_question` と同じく `begin_intent` で消える）を `EditorDelivery` に載せ、ui は `deliver` の `announce` の後で読んで聞く（`finish_display_question` と並ぶ `finish_outside_question`）。
 - **箱は `ask_save` の 1 本:** `SaveQuestion` に `changed_outside`・`changed_outside_closing`・`missing_outside` を足し、ボタンの表を並べる（`save_buttons` と `save_message` の `switch` が落ちた所を直す・CPP-002）。
   - `changed_outside`: 上書きして保存 / **別の名前で保存…**（既定のボタン・先頭）/ 外の版を読み直す / キャンセル。
   - `changed_outside_closing`（窓やタブを閉じる確認の中から保存に入ったとき）: 読み直すのボタンを除いた 3 つ。閉じる道で読み直すと、読み直した本文が「保存済み」になって確認が通り、自分の変更が undo ごと消えるため。
-  - `missing_outside`: 元の場所に作り直す / 別の名前で保存… / キャンセル。
+  - `missing_outside`: **元の場所に作り直す**（既定のボタン・先頭・hide の決め 2026-12-06・D134 の (6)）/ 別の名前で保存… / キャンセル。
 - `SaveAnswer` に `save_elsewhere` と `reload` を足し、答えの後の一歩は `SaveStep.hpp` の隣の純関数 `outside_step(SaveQuestion, SaveAnswer) -> OutsideStep`（`overwrite` / `save_elsewhere` / `reload` / `stay`）。`save_step` は新しい答えを `cancel` と同じ側へ倒す（その問いでは出ない）。ui は一歩に従って `SaveDocument{…, SaveGuard::overwrite}`・`save_document_as()`・`ReloadDocument{}` を送るだけ。
 - **文:** 問いの文とボタンは `SaveQuestionText` に値を足し、`ui_text` の `UiMessage` に 1 値ずつと 3 列に 1 行ずつ（CNF-016）。差し込みはファイル名（`ui_text_filled` の `{0}`）。1 行の知らせ（読み直した・外でも変わっている・消えた・戻った）も同じ表。
 - **`exit_plan` からの順:** 閉じる確認（`confirm_discard`）の「保存する」→ `save_document()` → `send(SaveDocument)` → `guarded_save` が問いを立てる → 同じ `send` の `deliver` で `changed_outside_closing` か `missing_outside` を聞く → 答えの `SaveDocument{overwrite}` か名前を付けて保存が入れ子で済む → `confirm_discard` は今のまま「保存済みになったか」を見る（キャンセルなら未保存のままなので閉じない）。`confirm_lost_tab`（描画を失った後）も同じ順で、キャンセルは今の繰り返し（もう一度「保存しますか」）。
