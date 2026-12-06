@@ -1,0 +1,15 @@
+#pragma once
+
+#include "EmmetFailure.hpp"
+#include "EmmetNode.hpp"
+
+#include <expected>
+
+namespace nenenib::core
+{
+// 読んだ木を出力する形へ解く（ADR 0201 の決定 2）。上流の emmet と同じ順で、(1) 回数 `*N` を広げて
+// 番号 `$`（`$$` は 0 で埋めた 2 桁）を置き、組を親へ開く、(2) 別名（EmmetSnippets の表）を解く、
+// (3) 名前を省いた要素に名前を付け（EmmetTags）、同じ名前の属性を 1 つにまとめる（class は空白で
+// つなぎ、ほかは後の値）。要素の数が emmet_node_limit を越えれば too_large。
+[[nodiscard]] std::expected<EmmetNode, EmmetFailure> emmet_resolved(const EmmetNode &root);
+} // namespace nenenib::core
