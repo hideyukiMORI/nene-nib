@@ -123,6 +123,8 @@ character_search_position(const VimEditorView &view, const VimState &state,
                                        VimStep unbound);
 [[nodiscard]] VimStep diagnostic_commanded(const VimState &state, DiagnosticCommand command,
                                            VimStep unbound);
+// `Z` の後ろの 1 鍵（#2190・VimStepMotions.cpp）。
+[[nodiscard]] VimStep zet_step(const VimState &state, const VimKey &key);
 [[nodiscard]] VimStep moved_or_failed(VimStep step, VimMotion motion, Offset from,
                                       const VimMotionLanding &landing);
 [[nodiscard]] VimStep context_marked(VimStep step, const VimEditorView &view);

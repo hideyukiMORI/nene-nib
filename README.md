@@ -234,6 +234,10 @@ records in `docs/quality/`.
   `:saveas! name` is used. Japanese names, spaces and relative paths (from the process working folder) work;
   filename expansion is planned. Failed writes keep the old name and tab open (D39). See
   [ADR 0067](docs/adr/0067-ex-filenames-share-atomic-save-policy.md).
+  *new in 1.4.0*: NORMAL `ZZ` is `:x` and `ZQ` is `:q!` (the same path; counts are ignored as in Vim),
+  `:up[date]` writes only when the document changed, `:qa[ll]` / `:quita[ll]` close every tab and the window but
+  refuse with Vim's E162 while any tab is unsaved, and `:qa!` closes them all without saving (#2190).
+  `:wa` `:wqa` `:xa` are not there yet.
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
   commentary and surround (FR-024).

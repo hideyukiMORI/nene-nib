@@ -1,17 +1,22 @@
 // 変更の印（ADR 0181・追補 #1374）。効果ごとの既定の位置 change_position と、印を立てる 1 か所
 // change_marked をこの翻訳単位に置く（ADR 0158 の決定 3 の群・#1845 で VimStep.cpp から移した）。
+// 効果が本文を置き換えるか（vim_replaces_text）も同じ群で、#2190 で VimStep.cpp から移した。
 // 呼ぶのは vim_step の出口・オペレータ待ちの `:` の確定・補完の面の行のクリックの 1 歩。
 #include "VimStepDetail.hpp"
 
+#include "OffsetRange.hpp"
 #include "TextPosition.hpp"
+#include "VimBlockEdit.hpp"
 #include "VimChange.hpp"
 #include "VimChangeMark.hpp"
 #include "VimEditorView.hpp"
 #include "VimEffect.hpp"
 #include "VimLinesLeft.hpp"
 
+#include <algorithm>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -144,6 +149,10 @@ namespace
 {
     return caret_position(view);
 }
+[[nodiscard]] TextPosition change_position(const VimEditorView &view, const VimDocumentCommand &)
+{
+    return caret_position(view);
+}
 // `:s///c` の答えは置いた当たりの行頭を印に書いて返す（VimStepSubstituteConfirm.cpp）。
 [[nodiscard]] TextPosition change_position(const VimEditorView &view,
                                            const VimConfirmSubstitute &effect)
@@ -200,4 +209,122 @@ VimStep change_marked(const VimEditorView &view, VimStep step)
     return step;
 }
 } // namespace detail
+
+namespace
+{
+[[nodiscard]] bool replaces_block(const std::vector<VimBlockEdit> &edits) noexcept
+{
+    return std::ranges::any_of(edits, [](const VimBlockEdit &edit)
+                               { return !is_empty(edit.range) || !edit.utf8.empty(); });
+}
+
+[[nodiscard]] bool replaces(const VimNoEffect &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimMoveTo &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimNavigate &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimSelect &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimRemoveRange &effect) noexcept
+{
+    return !is_empty(effect.range);
+}
+[[nodiscard]] bool replaces(const VimRemoveLines &effect) noexcept
+{
+    return !is_empty(effect.range);
+}
+[[nodiscard]] bool replaces(const VimInsertString &effect) noexcept
+{
+    return !effect.utf8.empty();
+}
+[[nodiscard]] bool replaces(const VimNewLine &) noexcept
+{
+    return true;
+}
+[[nodiscard]] bool replaces(const VimInsertAt &effect) noexcept
+{
+    return !effect.utf8.empty();
+}
+[[nodiscard]] bool replaces(const VimReplaceRange &effect) noexcept
+{
+    return !is_empty(effect.range) || !effect.utf8.empty();
+}
+[[nodiscard]] bool replaces(const VimRemoveBlock &effect) noexcept
+{
+    return replaces_block(effect.edits);
+}
+[[nodiscard]] bool replaces(const VimReplaceBlock &effect) noexcept
+{
+    return replaces_block(effect.edits);
+}
+[[nodiscard]] bool replaces(const VimInsertBlock &effect) noexcept
+{
+    return replaces_block(effect.edits);
+}
+[[nodiscard]] bool replaces(const VimUndo &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimRedo &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimOpenCommandLine &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimOpenSearch &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimReplay &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimSwitchTab &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimWindowCommand &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const PaneSizing &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimLanguageQuery &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimDiagnosticCommand &) noexcept
+{
+    return false;
+}
+[[nodiscard]] bool replaces(const VimDocumentCommand &) noexcept
+{
+    return false;
+}
+// `:s///c` は置いた当たりがあるときだけ本文を置き換える（`n` `q` は動くだけ）。
+[[nodiscard]] bool replaces(const VimConfirmSubstitute &effect) noexcept
+{
+    return !effect.edits.empty();
+}
+} // namespace
+
+// u と Ctrl-r は Vim の u_save を呼ばない（undo の単位を作らない）ので本文を置き換えても数えない。
+// 効果の種類が増えたら上の多重定義が足りずにコンパイルが落ちる（CPP-002）。
+bool vim_replaces_text(const VimEffect &effect) noexcept
+{
+    return std::visit([](const auto &chosen) { return replaces(chosen); }, effect);
+}
 } // namespace nenenib::core

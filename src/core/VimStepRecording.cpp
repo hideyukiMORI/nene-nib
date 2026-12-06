@@ -488,6 +488,12 @@ namespace
     return false;
 }
 
+// `ZZ` `ZQ` も本文を変えない（#2190・Vim の nv_Zet は redo を書かない）。
+[[nodiscard]] bool changes_text(const VimDocumentCommand &) noexcept
+{
+    return false;
+}
+
 // `:s` の族は `.` の記録に積まない（ADR 0168 の追補 6）。`c` の問いの答えも同じ。
 [[nodiscard]] bool changes_text(const VimConfirmSubstitute &) noexcept
 {
