@@ -1,8 +1,9 @@
-// scope `--emmet` の契約（#2138・ADR 0201）。省略記法の展開は core の emmet_expanded の 1 本で、期待値は
-// 上流の emmet（emmetio/emmet 2.4.11・MIT・VS Code に入っているもの）の expand の出力を写した物
-// （D:/NeNeNib/scripts/20261205/emmet-expectations.mjs で上流に打って作った・最初の跳び先を ‹ › で
-// 囲む・跳び先の無い展開は終わりに ‹›）。切り出しの期待値は上流の extract（lookAhead なし）の答え
-// （位置はバイト）。controller の道は通常モードと Vim の INSERT で 1 回の編集にし、ほかは 1 行知らせる。
+// scope `--emmet` の契約（#2138・ADR 0201）。省略記法の展開は core の emmet_expanded の 1 本で、期
+// 待値は上流の emmet（emmetio/emmet 2.4.11・MIT・VS Code に入っているもの）の expand の出力を写した
+// 物（D:/NeNeNib/scripts/20261205/emmet-expectations.mjs で上流に打って作った・最初の跳び先を ‹ ›
+// で囲む・跳び先の無い展開は終わりに ‹›）。切り出しの期待値は上流の extract（lookAhead なし）の答え
+// （位置はバイト）。controller の道は通常モードと Vim の INSERT で 1 回の編集にし、ほかは 1 行知ら
+// せる。
 #include "Editing.hpp"
 #include "EmmetExpand.hpp"
 #include "EmmetExtract.hpp"
@@ -47,34 +48,49 @@ constexpr std::string_view jump_close = "\u203a";
 using UpstreamCase = std::tuple<std::string_view, core::EmmetSyntax, std::string_view>;
 
 constexpr std::array<UpstreamCase, 190> upstream_cases{{
-    {"ul>li.item*3", core::EmmetSyntax::html, "<ul>\n\t<li class=\"item\">‹›</li>\n\t<li class=\"item\"></li>\n\t<li class=\"item\"></li>\n</ul>"},
+    {"ul>li.item*3", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"item\">‹›</li>\n\t<li class=\"item\"></li>\n\t<li "
+     "class=\"item\"></li>\n</ul>"},
     {"a", core::EmmetSyntax::html, "<a href=\"‹›\"></a>"},
     {"img", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\">"},
     {"br", core::EmmetSyntax::html, "<br>‹›"},
     {"input", core::EmmetSyntax::html, "<input type=\"‹text›\">"},
     {"inp", core::EmmetSyntax::html, "<input type=\"‹text›\" name=\"\" id=\"\">"},
     {"input:text", core::EmmetSyntax::html, "<input type=\"text\" name=\"‹›\" id=\"\">"},
-    {"!", core::EmmetSyntax::html, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
-    {"html:5", core::EmmetSyntax::html, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"!", core::EmmetSyntax::html,
+     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta "
+     "name=\"viewport\" content=\"width=‹device-width›, "
+     "initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"html:5", core::EmmetSyntax::html,
+     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta "
+     "name=\"viewport\" content=\"width=‹device-width›, "
+     "initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
     {".a", core::EmmetSyntax::html, "<div class=\"a\">‹›</div>"},
     {"ul>.a", core::EmmetSyntax::html, "<ul>\n\t<li class=\"a\">‹›</li>\n</ul>"},
-    {"div>p+p^span", core::EmmetSyntax::html, "<div>\n\t<p>‹›</p>\n\t<p></p>\n</div>\n<span></span>"},
+    {"div>p+p^span", core::EmmetSyntax::html,
+     "<div>\n\t<p>‹›</p>\n\t<p></p>\n</div>\n<span></span>"},
     {"a*2", core::EmmetSyntax::html, "<a href=\"‹›\"></a><a href=\"\"></a>"},
     {"a*3", core::EmmetSyntax::html, "<a href=\"‹›\"></a>\n<a href=\"\"></a>\n<a href=\"\"></a>"},
     {"span+span", core::EmmetSyntax::html, "<span>‹›</span><span></span>"},
     {"p{hi}", core::EmmetSyntax::html, "<p>hi</p>‹›"},
-    {"li.item$*3", core::EmmetSyntax::html, "<li class=\"item1\">‹›</li>\n<li class=\"item2\"></li>\n<li class=\"item3\"></li>"},
-    {"li.item$$*3", core::EmmetSyntax::html, "<li class=\"item01\">‹›</li>\n<li class=\"item02\"></li>\n<li class=\"item03\"></li>"},
-    {"#x.a.b[title=t data-x]", core::EmmetSyntax::html, "<div id=\"x\" class=\"a b\" title=\"t\" data-x=\"‹›\"></div>"},
+    {"li.item$*3", core::EmmetSyntax::html,
+     "<li class=\"item1\">‹›</li>\n<li class=\"item2\"></li>\n<li class=\"item3\"></li>"},
+    {"li.item$$*3", core::EmmetSyntax::html,
+     "<li class=\"item01\">‹›</li>\n<li class=\"item02\"></li>\n<li class=\"item03\"></li>"},
+    {"#x.a.b[title=t data-x]", core::EmmetSyntax::html,
+     "<div id=\"x\" class=\"a b\" title=\"t\" data-x=\"‹›\"></div>"},
     {"(div>p)+footer", core::EmmetSyntax::html, "<div>\n\t<p>‹›</p>\n</div>\n<footer></footer>"},
     {"link:css", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹style›.css\">"},
     {"script:src", core::EmmetSyntax::html, "<script src=\"‹›\"></script>"},
-    {"table>.r>.c", core::EmmetSyntax::html, "<table>\n\t<tr class=\"r\">\n\t\t<td class=\"c\">‹›</td>\n\t</tr>\n</table>"},
-    {"select>.o", core::EmmetSyntax::html, "<select name=\"‹›\" id=\"\">\n\t<option class=\"o\"></option>\n</select>"},
+    {"table>.r>.c", core::EmmetSyntax::html,
+     "<table>\n\t<tr class=\"r\">\n\t\t<td class=\"c\">‹›</td>\n\t</tr>\n</table>"},
+    {"select>.o", core::EmmetSyntax::html,
+     "<select name=\"‹›\" id=\"\">\n\t<option class=\"o\"></option>\n</select>"},
     {"em>.x", core::EmmetSyntax::html, "<em><span class=\"x\">‹›</span></em>"},
     {"p>a", core::EmmetSyntax::html, "<p><a href=\"‹›\"></a></p>"},
     {"div>a+div", core::EmmetSyntax::html, "<div>\n\t<a href=\"‹›\"></a>\n\t<div></div>\n</div>"},
-    {"ul*2>li.x$", core::EmmetSyntax::html, "<ul>\n\t<li class=\"x1\">‹›</li>\n</ul>\n<ul>\n\t<li class=\"x2\"></li>\n</ul>"},
+    {"ul*2>li.x$", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x1\">‹›</li>\n</ul>\n<ul>\n\t<li class=\"x2\"></li>\n</ul>"},
     {"li$", core::EmmetSyntax::html, "<li1>‹›</li1>"},
     {"(a)>b", core::EmmetSyntax::html, "<a href=\"‹›\"></a><b></b>"},
     {"div[title=\"\"]", core::EmmetSyntax::html, "<div title=\"\">‹›</div>"},
@@ -84,7 +100,8 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"div^p", core::EmmetSyntax::html, "<div>‹›</div>\n<p></p>"},
     {"p>span^^div", core::EmmetSyntax::html, "<p><span>‹›</span></p>\n<div></div>"},
     {"a{text}", core::EmmetSyntax::html, "<a href=\"‹›\">text</a>"},
-    {"ul>li*2>a", core::EmmetSyntax::html, "<ul>\n\t<li><a href=\"‹›\"></a></li>\n\t<li><a href=\"\"></a></li>\n</ul>"},
+    {"ul>li*2>a", core::EmmetSyntax::html,
+     "<ul>\n\t<li><a href=\"‹›\"></a></li>\n\t<li><a href=\"\"></a></li>\n</ul>"},
     {"div+", core::EmmetSyntax::html, "<div>‹›</div>"},
     {"div>", core::EmmetSyntax::html, "<div>‹›</div>"},
     {".", core::EmmetSyntax::html, "<div class=\"‹›\"></div>"},
@@ -93,11 +110,16 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"{text}", core::EmmetSyntax::html, "text‹›"},
     {"{a}+{b}", core::EmmetSyntax::html, "a\nb‹›"},
     {"p{x}+p{y}", core::EmmetSyntax::html, "<p>x</p>\n<p>y</p>‹›"},
-    {"nav>ul>li*3>a{Item $}", core::EmmetSyntax::html, "<nav>\n\t<ul>\n\t\t<li><a href=\"‹›\">Item 1</a></li>\n\t\t<li><a href=\"\">Item 2</a></li>\n\t\t<li><a href=\"\">Item 3</a></li>\n\t</ul>\n</nav>"},
+    {"nav>ul>li*3>a{Item $}", core::EmmetSyntax::html,
+     "<nav>\n\t<ul>\n\t\t<li><a href=\"‹›\">Item 1</a></li>\n\t\t<li><a href=\"\">Item "
+     "2</a></li>\n\t\t<li><a href=\"\">Item 3</a></li>\n\t</ul>\n</nav>"},
     {"b+i+u", core::EmmetSyntax::html, "<b>‹›</b>\n<i></i>\n<u></u>"},
-    {"(li>a)*2", core::EmmetSyntax::html, "<li><a href=\"‹›\"></a></li>\n<li><a href=\"\"></a></li>"},
-    {"div>(header>h1)+main", core::EmmetSyntax::html, "<div>\n\t<header>\n\t\t<h1>‹›</h1>\n\t</header>\n\t<main></main>\n</div>"},
-    {"ul>(li>a)*2+li", core::EmmetSyntax::html, "<ul>\n\t<li><a href=\"‹›\"></a></li>\n\t<li><a href=\"\"></a></li>\n\t<li></li>\n</ul>"},
+    {"(li>a)*2", core::EmmetSyntax::html,
+     "<li><a href=\"‹›\"></a></li>\n<li><a href=\"\"></a></li>"},
+    {"div>(header>h1)+main", core::EmmetSyntax::html,
+     "<div>\n\t<header>\n\t\t<h1>‹›</h1>\n\t</header>\n\t<main></main>\n</div>"},
+    {"ul>(li>a)*2+li", core::EmmetSyntax::html,
+     "<ul>\n\t<li><a href=\"‹›\"></a></li>\n\t<li><a href=\"\"></a></li>\n\t<li></li>\n</ul>"},
     {"a[href=x target=_blank]", core::EmmetSyntax::html, "<a href=\"x\" target=\"_blank\">‹›</a>"},
     {"a[title='a b']", core::EmmetSyntax::html, "<a href=\"‹›\" title=\"a b\"></a>"},
     {"div#a#b", core::EmmetSyntax::html, "<div id=\"b\">‹›</div>"},
@@ -112,17 +134,22 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"my-el.x", core::EmmetSyntax::html, "<my-el class=\"x\">‹›</my-el>"},
     {"ns:el", core::EmmetSyntax::html, "<ns:el>‹›</ns:el>"},
     {"p{こんにちは 世界}", core::EmmetSyntax::html, "<p>こんにちは 世界</p>‹›"},
-    {"a:blank", core::EmmetSyntax::html, "<a href=\"http://‹›\" target=\"_blank\" rel=\"noopener noreferrer\"></a>"},
+    {"a:blank", core::EmmetSyntax::html,
+     "<a href=\"http://‹›\" target=\"_blank\" rel=\"noopener noreferrer\"></a>"},
     {"a:mail", core::EmmetSyntax::html, "<a href=\"mailto:‹›\"></a>"},
     {"abbr", core::EmmetSyntax::html, "<abbr title=\"‹›\"></abbr>"},
     {"base", core::EmmetSyntax::html, "<base href=\"‹›\">"},
     {"hr", core::EmmetSyntax::html, "<hr>‹›"},
     {"link", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹›\">"},
-    {"link:favicon", core::EmmetSyntax::html, "<link rel=\"shortcut icon\" href=\"‹favicon.ico›\" type=\"image/x-icon\">"},
+    {"link:favicon", core::EmmetSyntax::html,
+     "<link rel=\"shortcut icon\" href=\"‹favicon.ico›\" type=\"image/x-icon\">"},
     {"meta", core::EmmetSyntax::html, "<meta>‹›"},
-    {"meta:utf", core::EmmetSyntax::html, "<meta http-equiv=\"Content-Type\" content=\"text/html;charset=UTF-8\">‹›"},
-    {"meta:vp", core::EmmetSyntax::html, "<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">"},
-    {"meta:edge", core::EmmetSyntax::html, "<meta http-equiv=\"X-UA-Compatible\" content=\"‹ie=edge›\">"},
+    {"meta:utf", core::EmmetSyntax::html,
+     "<meta http-equiv=\"Content-Type\" content=\"text/html;charset=UTF-8\">‹›"},
+    {"meta:vp", core::EmmetSyntax::html,
+     "<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">"},
+    {"meta:edge", core::EmmetSyntax::html,
+     "<meta http-equiv=\"X-UA-Compatible\" content=\"‹ie=edge›\">"},
     {"style", core::EmmetSyntax::html, "<style>‹›</style>"},
     {"script", core::EmmetSyntax::html, "<script>‹›</script>"},
     {"script:module", core::EmmetSyntax::html, "<script type=\"module\" src=\"‹›\"></script>"},
@@ -163,12 +190,24 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"time", core::EmmetSyntax::html, "<time datetime=\"‹›\"></time>"},
     {"c", core::EmmetSyntax::html, "<!-- ‹› -->"},
     {"!!!", core::EmmetSyntax::html, "<!DOCTYPE html>‹›"},
-    {"!>p", core::EmmetSyntax::html, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t<p></p>\n</body>\n</html>"},
-    {"form>label+input:text", core::EmmetSyntax::html, "<form action=\"‹›\"><label for=\"\"></label><input type=\"text\" name=\"\" id=\"\"></form>"},
-    {"select>option*2", core::EmmetSyntax::html, "<select name=\"‹›\" id=\"\">\n\t<option value=\"\"></option>\n\t<option value=\"\"></option>\n</select>"},
-    {"table>tr*2>td*2", core::EmmetSyntax::html, "<table>\n\t<tr>\n\t\t<td>‹›</td>\n\t\t<td></td>\n\t</tr>\n\t<tr>\n\t\t<td></td>\n\t\t<td></td>\n\t</tr>\n</table>"},
-    {"section>header+main+footer", core::EmmetSyntax::html, "<section>\n\t<header>‹›</header>\n\t<main></main>\n\t<footer></footer>\n</section>"},
-    {"ul>li*3>a", core::EmmetSyntax::html, "<ul>\n\t<li><a href=\"‹›\"></a></li>\n\t<li><a href=\"\"></a></li>\n\t<li><a href=\"\"></a></li>\n</ul>"},
+    {"!>p", core::EmmetSyntax::html,
+     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta "
+     "name=\"viewport\" content=\"width=‹device-width›, "
+     "initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t<p></p>\n</body>\n</"
+     "html>"},
+    {"form>label+input:text", core::EmmetSyntax::html,
+     "<form action=\"‹›\"><label for=\"\"></label><input type=\"text\" name=\"\" id=\"\"></form>"},
+    {"select>option*2", core::EmmetSyntax::html,
+     "<select name=\"‹›\" id=\"\">\n\t<option value=\"\"></option>\n\t<option "
+     "value=\"\"></option>\n</select>"},
+    {"table>tr*2>td*2", core::EmmetSyntax::html,
+     "<table>\n\t<tr>\n\t\t<td>‹›</td>\n\t\t<td></td>\n\t</tr>\n\t<tr>\n\t\t<td></td>\n\t\t<td></"
+     "td>\n\t</tr>\n</table>"},
+    {"section>header+main+footer", core::EmmetSyntax::html,
+     "<section>\n\t<header>‹›</header>\n\t<main></main>\n\t<footer></footer>\n</section>"},
+    {"ul>li*3>a", core::EmmetSyntax::html,
+     "<ul>\n\t<li><a href=\"‹›\"></a></li>\n\t<li><a href=\"\"></a></li>\n\t<li><a "
+     "href=\"\"></a></li>\n</ul>"},
     {"img*2", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\"><img src=\"\" alt=\"\">"},
     {"wbr", core::EmmetSyntax::html, "<wbr>‹›</wbr>"},
     {"a>img", core::EmmetSyntax::html, "<a href=\"‹›\"><img src=\"\" alt=\"\"></a>"},
@@ -179,7 +218,8 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"a:tel", core::EmmetSyntax::html, "<a href=\"tel:+‹›\"></a>"},
     {"meta:kw", core::EmmetSyntax::html, "<meta name=\"keywords\" content=\"‹›\">"},
     {"meta:desc", core::EmmetSyntax::html, "<meta name=\"description\" content=\"‹›\">"},
-    {"meta:compat", core::EmmetSyntax::html, "<meta http-equiv=\"X-UA-Compatible\" content=\"‹IE=7›\">"},
+    {"meta:compat", core::EmmetSyntax::html,
+     "<meta http-equiv=\"X-UA-Compatible\" content=\"‹IE=7›\">"},
     {"form:get", core::EmmetSyntax::html, "<form action=\"‹›\" method=\"get\"></form>"},
     {"input:url", core::EmmetSyntax::html, "<input type=\"url\" name=\"‹›\" id=\"\">"},
     {"input:search", core::EmmetSyntax::html, "<input type=\"search\" name=\"‹›\" id=\"\">"},
@@ -232,15 +272,18 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"sum", core::EmmetSyntax::html, "<summary>‹›</summary>"},
     {"data", core::EmmetSyntax::html, "<data value=\"‹›\"></data>"},
     {"meter", core::EmmetSyntax::html, "<meter value=\"‹›\"></meter>"},
-    {"doc", core::EmmetSyntax::html, "<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"doc", core::EmmetSyntax::html,
+     "<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" "
+     "content=\"width=‹device-width›, "
+     "initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
     {"br", core::EmmetSyntax::xml, "<br/>‹›"},
     {"img", core::EmmetSyntax::xml, "<img src=\"‹›\" alt=\"\"/>"},
     {"item>sub*2", core::EmmetSyntax::xml, "<item><sub>‹›</sub><sub></sub></item>"},
     {"ul>.x", core::EmmetSyntax::xml, "<ul>\n\t<li class=\"x\">‹›</li>\n</ul>"},
 }};
 
-// 逃がし `\x`（上流は `x` の字として読み、番号 `$` と `{ }` の数えから外す・列の終わりの `\` は捨てる）。
-// 期待値は上流の出力（同じ道具・入力は D:/NeNeNib/temp/2138-fixes/esc-final.txt）。
+// 逃がし `\x`（上流は `x` の字として読み、番号 `$` と `{ }` の数えから外す・列の終わりの `\` は捨て
+// る）。期待値は上流の出力（同じ道具・入力は D:/NeNeNib/temp/2138-fixes/esc-final.txt）。
 constexpr std::array<UpstreamCase, 23> escape_cases{{
     {"li*3>{\\$10}", core::EmmetSyntax::html, "<li>$10</li>\n<li>$10</li>\n<li>$10</li>‹›"},
     {"p{C:\\path}", core::EmmetSyntax::html, "<p>C:path</p>‹›"},
@@ -253,7 +296,8 @@ constexpr std::array<UpstreamCase, 23> escape_cases{{
     {"a[x=\\]]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"]\"></a>"},
     {"a[x=\\{]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"{\"></a>"},
     {"a[x=a\\ b]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"a b\"></a>"},
-    {"a[t=x\\$]*2", core::EmmetSyntax::html, "<a href=\"‹›\" t=\"x$\"></a><a href=\"\" t=\"x$\"></a>"},
+    {"a[t=x\\$]*2", core::EmmetSyntax::html,
+     "<a href=\"‹›\" t=\"x$\"></a><a href=\"\" t=\"x$\"></a>"},
     {"li.i\\$*2", core::EmmetSyntax::html, "<li class=\"i$\">‹›</li>\n<li class=\"i$\"></li>"},
     {"p.a\\$b", core::EmmetSyntax::html, "<p class=\"a$b\">‹›</p>"},
     {"div\\.x", core::EmmetSyntax::html, "<div.x>‹›</div.x>"},
@@ -267,11 +311,12 @@ constexpr std::array<UpstreamCase, 23> escape_cases{{
     {"\\", core::EmmetSyntax::html, "‹›"},
 }};
 
-// 別名の表（EmmetSnippets.cpp）の全部の名前のうち、段 1 の記法で書ける物の上流の出力（同じ道具・名前は
-// 上流の markupSnippets の並び）。値が `[disabled.]` を使う名前は refused_snippets で断る。
+// 別名の表（EmmetSnippets.cpp）の全部の名前のうち、段 1 の記法で書ける物の上流の出力（同じ道具・名
+// 前は上流の markupSnippets の並び）。値が `[disabled.]` を使う名前は refused_snippets で断る。
 constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"a", core::EmmetSyntax::html, "<a href=\"‹›\"></a>"},
-    {"a:blank", core::EmmetSyntax::html, "<a href=\"http://‹›\" target=\"_blank\" rel=\"noopener noreferrer\"></a>"},
+    {"a:blank", core::EmmetSyntax::html,
+     "<a href=\"http://‹›\" target=\"_blank\" rel=\"noopener noreferrer\"></a>"},
     {"a:link", core::EmmetSyntax::html, "<a href=\"http://‹›\"></a>"},
     {"a:mail", core::EmmetSyntax::html, "<a href=\"mailto:‹›\"></a>"},
     {"a:tel", core::EmmetSyntax::html, "<a href=\"tel:+‹›\"></a>"},
@@ -289,21 +334,31 @@ constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"col", core::EmmetSyntax::html, "<col>‹›"},
     {"link", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹›\">"},
     {"link:css", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹style›.css\">"},
-    {"link:print", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹print›.css\" media=\"print\">"},
-    {"link:favicon", core::EmmetSyntax::html, "<link rel=\"shortcut icon\" href=\"‹favicon.ico›\" type=\"image/x-icon\">"},
+    {"link:print", core::EmmetSyntax::html,
+     "<link rel=\"stylesheet\" href=\"‹print›.css\" media=\"print\">"},
+    {"link:favicon", core::EmmetSyntax::html,
+     "<link rel=\"shortcut icon\" href=\"‹favicon.ico›\" type=\"image/x-icon\">"},
     {"link:mf", core::EmmetSyntax::html, "<link rel=\"manifest\" href=\"‹manifest.json›\">"},
     {"link:manifest", core::EmmetSyntax::html, "<link rel=\"manifest\" href=\"‹manifest.json›\">"},
-    {"link:touch", core::EmmetSyntax::html, "<link rel=\"apple-touch-icon\" href=\"‹favicon.png›\">"},
-    {"link:rss", core::EmmetSyntax::html, "<link rel=\"alternate\" href=\"‹rss.xml›\" type=\"application/rss+xml\" title=\"RSS\">"},
-    {"link:atom", core::EmmetSyntax::html, "<link rel=\"alternate\" href=\"‹atom.xml›\" type=\"application/atom+xml\" title=\"Atom\">"},
+    {"link:touch", core::EmmetSyntax::html,
+     "<link rel=\"apple-touch-icon\" href=\"‹favicon.png›\">"},
+    {"link:rss", core::EmmetSyntax::html,
+     "<link rel=\"alternate\" href=\"‹rss.xml›\" type=\"application/rss+xml\" title=\"RSS\">"},
+    {"link:atom", core::EmmetSyntax::html,
+     "<link rel=\"alternate\" href=\"‹atom.xml›\" type=\"application/atom+xml\" title=\"Atom\">"},
     {"link:im", core::EmmetSyntax::html, "<link rel=\"import\" href=\"‹component›.html\">"},
     {"link:import", core::EmmetSyntax::html, "<link rel=\"import\" href=\"‹component›.html\">"},
     {"meta", core::EmmetSyntax::html, "<meta>‹›"},
-    {"meta:utf", core::EmmetSyntax::html, "<meta http-equiv=\"Content-Type\" content=\"text/html;charset=UTF-8\">‹›"},
-    {"meta:vp", core::EmmetSyntax::html, "<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">"},
-    {"meta:compat", core::EmmetSyntax::html, "<meta http-equiv=\"X-UA-Compatible\" content=\"‹IE=7›\">"},
-    {"meta:edge", core::EmmetSyntax::html, "<meta http-equiv=\"X-UA-Compatible\" content=\"‹ie=edge›\">"},
-    {"meta:redirect", core::EmmetSyntax::html, "<meta http-equiv=\"refresh\" content=\"0; url=‹http://example.com›\">"},
+    {"meta:utf", core::EmmetSyntax::html,
+     "<meta http-equiv=\"Content-Type\" content=\"text/html;charset=UTF-8\">‹›"},
+    {"meta:vp", core::EmmetSyntax::html,
+     "<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">"},
+    {"meta:compat", core::EmmetSyntax::html,
+     "<meta http-equiv=\"X-UA-Compatible\" content=\"‹IE=7›\">"},
+    {"meta:edge", core::EmmetSyntax::html,
+     "<meta http-equiv=\"X-UA-Compatible\" content=\"‹ie=edge›\">"},
+    {"meta:redirect", core::EmmetSyntax::html,
+     "<meta http-equiv=\"refresh\" content=\"0; url=‹http://example.com›\">"},
     {"meta:refresh", core::EmmetSyntax::html, "<meta http-equiv=\"refresh\" content=\"‹5›\">"},
     {"meta:kw", core::EmmetSyntax::html, "<meta name=\"keywords\" content=\"‹›\">"},
     {"meta:desc", core::EmmetSyntax::html, "<meta name=\"description\" content=\"‹›\">"},
@@ -329,19 +384,25 @@ constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"source:sizes", core::EmmetSyntax::html, "<source sizes=\"‹›\" srcset=\"\">"},
     {"src:m", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\">"},
     {"source:media", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\">"},
-    {"src:mt", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" type=\"image/\">"},
-    {"source:media:type", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" type=\"image/\">"},
-    {"src:mz", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" sizes=\"\">"},
-    {"source:media:sizes", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" sizes=\"\">"},
+    {"src:mt", core::EmmetSyntax::html,
+     "<source media=\"(‹min-width: ›)\" srcset=\"\" type=\"image/\">"},
+    {"source:media:type", core::EmmetSyntax::html,
+     "<source media=\"(‹min-width: ›)\" srcset=\"\" type=\"image/\">"},
+    {"src:mz", core::EmmetSyntax::html,
+     "<source media=\"(‹min-width: ›)\" srcset=\"\" sizes=\"\">"},
+    {"source:media:sizes", core::EmmetSyntax::html,
+     "<source media=\"(‹min-width: ›)\" srcset=\"\" sizes=\"\">"},
     {"src:zt", core::EmmetSyntax::html, "<source sizes=\"‹›\" srcset=\"\" type=\"image/\">"},
-    {"source:sizes:type", core::EmmetSyntax::html, "<source sizes=\"‹›\" srcset=\"\" type=\"image/\">"},
+    {"source:sizes:type", core::EmmetSyntax::html,
+     "<source sizes=\"‹›\" srcset=\"\" type=\"image/\">"},
     {"iframe", core::EmmetSyntax::html, "<iframe src=\"‹›\" frameborder=\"0\"></iframe>"},
     {"embed", core::EmmetSyntax::html, "<embed src=\"‹›\" type=\"\">"},
     {"object", core::EmmetSyntax::html, "<object data=\"‹›\" type=\"\"></object>"},
     {"param", core::EmmetSyntax::html, "<param name=\"‹›\" value=\"\">"},
     {"map", core::EmmetSyntax::html, "<map name=\"‹›\"></map>"},
     {"area", core::EmmetSyntax::html, "<area shape=\"‹›\" coords=\"\" href=\"\" alt=\"\">"},
-    {"area:d", core::EmmetSyntax::html, "<area shape=\"default\" coords=\"‹›\" href=\"\" alt=\"\">"},
+    {"area:d", core::EmmetSyntax::html,
+     "<area shape=\"default\" coords=\"‹›\" href=\"\" alt=\"\">"},
     {"area:c", core::EmmetSyntax::html, "<area shape=\"circle\" coords=\"‹›\" href=\"\" alt=\"\">"},
     {"area:r", core::EmmetSyntax::html, "<area shape=\"rect\" coords=\"‹›\" href=\"\" alt=\"\">"},
     {"area:p", core::EmmetSyntax::html, "<area shape=\"poly\" coords=\"‹›\" href=\"\" alt=\"\">"},
@@ -362,7 +423,8 @@ constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"input:password", core::EmmetSyntax::html, "<input type=\"password\" name=\"‹›\" id=\"\">"},
     {"input:datetime", core::EmmetSyntax::html, "<input type=\"datetime\" name=\"‹›\" id=\"\">"},
     {"input:date", core::EmmetSyntax::html, "<input type=\"date\" name=\"‹›\" id=\"\">"},
-    {"input:datetime-local", core::EmmetSyntax::html, "<input type=\"datetime-local\" name=\"‹›\" id=\"\">"},
+    {"input:datetime-local", core::EmmetSyntax::html,
+     "<input type=\"datetime-local\" name=\"‹›\" id=\"\">"},
     {"input:month", core::EmmetSyntax::html, "<input type=\"month\" name=\"‹›\" id=\"\">"},
     {"input:week", core::EmmetSyntax::html, "<input type=\"week\" name=\"‹›\" id=\"\">"},
     {"input:time", core::EmmetSyntax::html, "<input type=\"time\" name=\"‹›\" id=\"\">"},
@@ -390,11 +452,15 @@ constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"option", core::EmmetSyntax::html, "<option value=\"‹›\"></option>"},
     {"textarea", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\"></textarea>"},
     {"tarea:c", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\"></textarea>"},
-    {"textarea:cols", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\"></textarea>"},
+    {"textarea:cols", core::EmmetSyntax::html,
+     "<textarea name=\"‹›\" id=\"\" cols=\"30\"></textarea>"},
     {"tarea:r", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" rows=\"10\"></textarea>"},
-    {"textarea:rows", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" rows=\"10\"></textarea>"},
-    {"tarea:cr", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\" rows=\"10\"></textarea>"},
-    {"textarea:cols:rows", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\" rows=\"10\"></textarea>"},
+    {"textarea:rows", core::EmmetSyntax::html,
+     "<textarea name=\"‹›\" id=\"\" rows=\"10\"></textarea>"},
+    {"tarea:cr", core::EmmetSyntax::html,
+     "<textarea name=\"‹›\" id=\"\" cols=\"30\" rows=\"10\"></textarea>"},
+    {"textarea:cols:rows", core::EmmetSyntax::html,
+     "<textarea name=\"‹›\" id=\"\" cols=\"30\" rows=\"10\"></textarea>"},
     {"marquee", core::EmmetSyntax::html, "<marquee behavior=\"‹›\" direction=\"\"></marquee>"},
     {"menu:c", core::EmmetSyntax::html, "<menu type=\"context\">‹›</menu>"},
     {"menu:context", core::EmmetSyntax::html, "<menu type=\"context\">‹›</menu>"},
@@ -452,14 +518,29 @@ constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"ri:dpr", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" srcset=\"\">"},
     {"ri:v", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" sizes=\"\" srcset=\"\">"},
     {"ri:viewport", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" sizes=\"\" srcset=\"\">"},
-    {"ri:a", core::EmmetSyntax::html, "<picture>\n\t<source media=\"(‹min-width: ›)\" srcset=\"\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
-    {"ri:art", core::EmmetSyntax::html, "<picture>\n\t<source media=\"(‹min-width: ›)\" srcset=\"\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
-    {"ri:t", core::EmmetSyntax::html, "<picture>\n\t<source srcset=\"‹›\" type=\"image/\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
-    {"ri:type", core::EmmetSyntax::html, "<picture>\n\t<source srcset=\"‹›\" type=\"image/\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
+    {"ri:a", core::EmmetSyntax::html,
+     "<picture>\n\t<source media=\"(‹min-width: ›)\" srcset=\"\">\n\t<img src=\"\" "
+     "alt=\"\">\n</picture>"},
+    {"ri:art", core::EmmetSyntax::html,
+     "<picture>\n\t<source media=\"(‹min-width: ›)\" srcset=\"\">\n\t<img src=\"\" "
+     "alt=\"\">\n</picture>"},
+    {"ri:t", core::EmmetSyntax::html,
+     "<picture>\n\t<source srcset=\"‹›\" type=\"image/\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
+    {"ri:type", core::EmmetSyntax::html,
+     "<picture>\n\t<source srcset=\"‹›\" type=\"image/\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
     {"!!!", core::EmmetSyntax::html, "<!DOCTYPE html>‹›"},
-    {"doc", core::EmmetSyntax::html, "<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
-    {"!", core::EmmetSyntax::html, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
-    {"html:5", core::EmmetSyntax::html, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"doc", core::EmmetSyntax::html,
+     "<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" "
+     "content=\"width=‹device-width›, "
+     "initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"!", core::EmmetSyntax::html,
+     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta "
+     "name=\"viewport\" content=\"width=‹device-width›, "
+     "initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"html:5", core::EmmetSyntax::html,
+     "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta "
+     "name=\"viewport\" content=\"width=‹device-width›, "
+     "initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
     {"c", core::EmmetSyntax::html, "<!-- ‹› -->"},
     {"cc:ie", core::EmmetSyntax::html, "<!--[if IE]>‹›<![endif]-->"},
     {"cc:noie", core::EmmetSyntax::html, "<!--[if !IE]><!-->‹›<!--<![endif]-->"},
@@ -471,14 +552,22 @@ constexpr std::array<std::string_view, 9> refused_snippets{
     "select:d", "select:disabled", "btn:d",      "button:d",         "button:disabled",
     "fst:d",    "fset:d",          "fieldset:d", "fieldset:disabled"};
 
-// 字下げ・基準の字下げ・改行を変えた上流の出力（output.indent・output.baseIndent・output.newline）。
+// 字下げ・基準の字下げ・改行を変えた上流の出力（output.indent・output.baseIndent・
+// output.newline）。
 using LayoutCase = std::tuple<std::string_view, core::EmmetSyntax, std::string_view,
                               std::string_view, std::string_view, std::string_view>;
 
 constexpr std::array<LayoutCase, 3> layout_cases{{
-    {"ul>li*2", core::EmmetSyntax::html, "<ul>\r\n      <li>‹›</li>\r\n      <li></li>\r\n  </ul>", "    ", "  ", "\r\n"},
-    {"!", core::EmmetSyntax::html, "<!DOCTYPE html>\r\n\t<html lang=\"en\">\r\n\t<head>\r\n\t  <meta charset=\"UTF-8\">\r\n\t  <meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\r\n\t  <title>Document</title>\r\n\t</head>\r\n\t<body>\r\n\t  \r\n\t</body>\r\n\t</html>", "  ", "\t", "\r\n"},
-    {"div>p>span+div", core::EmmetSyntax::html, "<div>\n\t\t<p>\n\t\t\t\t<span>‹›</span>\n\t\t\t\t<div></div>\n\t\t</p>\n</div>", "\t\t", "", "\n"},
+    {"ul>li*2", core::EmmetSyntax::html, "<ul>\r\n      <li>‹›</li>\r\n      <li></li>\r\n  </ul>",
+     "    ", "  ", "\r\n"},
+    {"!", core::EmmetSyntax::html,
+     "<!DOCTYPE html>\r\n\t<html lang=\"en\">\r\n\t<head>\r\n\t  <meta charset=\"UTF-8\">\r\n\t  "
+     "<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\r\n\t  "
+     "<title>Document</title>\r\n\t</head>\r\n\t<body>\r\n\t  \r\n\t</body>\r\n\t</html>",
+     "  ", "\t", "\r\n"},
+    {"div>p>span+div", core::EmmetSyntax::html,
+     "<div>\n\t\t<p>\n\t\t\t\t<span>‹›</span>\n\t\t\t\t<div></div>\n\t\t</p>\n</div>", "\t\t", "",
+     "\n"},
 }};
 
 // 行頭からキャレットまでの文字 → 省略記法の始まり（上流の extract の start）。
@@ -583,15 +672,16 @@ void verify_extract_cases()
 
 [[nodiscard]] std::optional<core::EmmetFailure> failure_of(std::string_view abbreviation)
 {
-    const auto expansion =
-        core::emmet_expanded(core::EmmetRequest{abbreviation, core::EmmetSyntax::html, "\t", "", "\n"});
+    const auto expansion = core::emmet_expanded(
+        core::EmmetRequest{abbreviation, core::EmmetSyntax::html, "\t", "", "\n"});
     return expansion.has_value() ? std::nullopt : std::optional{expansion.error()};
 }
 
 // 読めない列（上流でも誤り: `div)` `*3`）と上限（要素の数・深さ・長さ・決定 1）。
 void verify_failures()
 {
-    for (const std::string_view abbreviation : {"div)", "*3", "a[b", "p{x", "", "()", "a b", "a[x='y]"})
+    for (const std::string_view abbreviation :
+         {"div)", "*3", "a[b", "p{x", "", "()", "a b", "a[x='y]"})
     {
         expect(failure_of(abbreviation) == core::EmmetFailure::unreadable,
                "an abbreviation that does not read is refused as unreadable");
@@ -623,7 +713,8 @@ void verify_snippet_table()
 {
     for (const auto &[name, syntax, expected] : snippet_cases)
     {
-        expect(core::emmet_snippet(name).has_value(), "every upstream snippet name is in the table");
+        expect(core::emmet_snippet(name).has_value(),
+               "every upstream snippet name is in the table");
     }
     for (const std::string_view name : refused_snippets)
     {
@@ -641,8 +732,8 @@ void verify_snippet_table()
     return core::emmet_output_floor(core::emmet_parsed(abbreviation).value());
 }
 
-// 解く段の前の下限（emmet_output_floor）: 通る列では実際の本文より大きくならず、`p{4,000 字}*9999` は
-// 写しを作る前に越える。境は文字だけの節の 1024 回（上流の長さは 1024 × 字数 + 1023: 1,023 字で
+// 解く段の前の下限（emmet_output_floor）: 通る列では実際の本文より大きくならず、`p{4,000 字}*9999`
+// は写しを作る前に越える。境は文字だけの節の 1024 回（上流の長さは 1024 × 字数 + 1023: 1,023 字で
 // 1,048,575 が通り、1,024 字で 1,049,599 が書く段で断られ、1,025 字は下限で断られる）。
 void verify_output_floor()
 {
@@ -654,14 +745,13 @@ void verify_output_floor()
         {
             const auto expansion =
                 core::emmet_expanded(core::EmmetRequest{abbreviation, syntax, "\t", "", "\n"});
-            expect(expansion.has_value() &&
-                       floor_of(abbreviation) <= expansion.value().text.size(),
+            expect(expansion.has_value() && floor_of(abbreviation) <= expansion.value().text.size(),
                    "the output floor never exceeds the written expansion");
         }
     }
     const std::string under = "{" + std::string(1023, 'x') + "}*1024";
-    const auto written = core::emmet_expanded(
-        core::EmmetRequest{under, core::EmmetSyntax::html, "\t", "", "\n"});
+    const auto written =
+        core::emmet_expanded(core::EmmetRequest{under, core::EmmetSyntax::html, "\t", "", "\n"});
     expect(floor_of(under) == 1023U * 1024U && written.has_value() &&
                written.value().text.size() == core::emmet_output_limit - 1U,
            "an expansion just under the limit passes the floor and is written");
@@ -677,7 +767,8 @@ void verify_output_floor()
            "a floor over the limit is refused before the repeats are copied");
 }
 
-// 出力の大きさ（決定 1）: 書く段が 1 MiB を越えたら断り、すぐ下は通る。行内の要素の数えは 3 で打ち切る。
+// 出力の大きさ（決定 1）: 書く段が 1 MiB を越えたら断り、すぐ下は通る。行内の要素の数えは 3 で打ち
+// 切る。
 void verify_output_limits()
 {
     // 上流の出力の長さは 256 × (8 + 字数) − 1（4,088 字で 1,048,575・4,089 字で 1,048,831）。
@@ -699,7 +790,8 @@ void verify_output_limits()
     {
         spans += "\n<span></span>";
     }
-    const auto text = expanded(core::EmmetRequest{"span*10000", core::EmmetSyntax::html, "\t", "", "\n"});
+    const auto text =
+        expanded(core::EmmetRequest{"span*10000", core::EmmetSyntax::html, "\t", "", "\n"});
     expect(text.has_value() && text.value() == spans,
            "ten thousand inline elements break one per line like upstream");
 }
@@ -722,8 +814,7 @@ void open_at(Editing &editing, std::string_view path, std::string body)
 
 [[nodiscard]] std::string saved(Editing &editing, std::string_view path)
 {
-    applied(editing.controller(),
-            app::SaveDocument{path_of(path), core::TextEncoding::utf8});
+    applied(editing.controller(), app::SaveDocument{path_of(path), core::TextEncoding::utf8});
     return editing.files().written();
 }
 
@@ -733,8 +824,8 @@ void open_at(Editing &editing, std::string_view path, std::string body)
     return message.has_value() ? std::string(message.value().text()) : std::string{};
 }
 
-// 決定 4・5: 通常モードはキャレットの左を 1 回の編集で置き換え、最初の跳び先（空の要素の中）へ移る。
-// undo 1 回で省略記法に戻る。
+// 決定 4・5: 通常モードはキャレットの左を 1 回の編集で置き換え、最初の跳び先（空の要素の中）へ移
+// る。undo 1 回で省略記法に戻る。
 void verify_ordinary_expansion()
 {
     Editing editing;
@@ -804,8 +895,8 @@ void verify_vim_insert_undo()
            "one u in Vim NORMAL brings back the abbreviation expanded in INSERT");
 }
 
-// 決定 4: controller はキャレットの左の emmet_abbreviation_limit バイトの窓だけを読む。窓の頭まで続く
-// 列（窓より長いかもしれない）は断り、行頭から始まって窓に収まる列は展開する。
+// 決定 4: controller はキャレットの左の emmet_abbreviation_limit バイトの窓だけを読む。窓の頭まで続
+// く列（窓より長いかもしれない）は断り、行頭から始まって窓に収まる列は展開する。
 void verify_window_head()
 {
     const std::string whole(core::emmet_abbreviation_limit, 'a');
@@ -826,7 +917,8 @@ void verify_window_head()
            "a run that starts at the line start and fits the window expands");
 }
 
-// 決定 6・7: 断る道は本文を変えずに 1 行知らせる（保存は知らせを置き換えるので、知らせを先に読む）。
+// 決定 6・7: 断る道は本文を変えずに 1 行知らせる（保存は知らせを置き換えるので、知らせを先に読
+// む）。
 void verify_refusals()
 {
     Editing vim;

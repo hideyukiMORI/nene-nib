@@ -8,8 +8,8 @@ namespace nenenib::core
 {
 namespace
 {
-// 書けば必ず emmet_output_limit を越える木は、解く段（回数を広げた写し）の前に断る。下限で断るので、
-// 通る列の出力は変わらず、断る列は書く段でも断られる列だけ。
+// 書けば必ず emmet_output_limit を越える木は、解く段（回数を広げた写し）の前に断る。下限で断るの
+// で、通る列の出力は変わらず、断る列は書く段でも断られる列だけ。
 [[nodiscard]] std::expected<EmmetNode, EmmetFailure> within_output_limit(EmmetNode root)
 {
     if (emmet_output_floor(root) > emmet_output_limit)
