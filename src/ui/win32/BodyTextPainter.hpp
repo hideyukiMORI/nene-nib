@@ -6,6 +6,7 @@
 #include "CaretAffinity.hpp"
 #include "GlyphPieces.hpp"
 #include "LayoutRect.hpp"
+#include "Palette.hpp"
 #include "RenderFailure.hpp"
 #include "ReplacedTint.hpp"
 #include "ReplacedTints.hpp"
@@ -24,6 +25,13 @@
 
 namespace nenenib::ui::win32
 {
+// ゴーストテキストの字の色（ADR 0200 の決定 11・控えめな字の muted）。renderer と tests/ui が
+// 読む 1 か所。
+[[nodiscard]] constexpr core::RgbColor ghost_text_color(const core::Palette &palette) noexcept
+{
+    return palette.muted;
+}
+
 // 本文の layout を保持した字形で描く経路（ADR 0073）と、その上に範囲の字を描き直す経路
 // （tint_runs と置き換えの draw_replaced・ADR 0040 の決定 4・#531）を 1 つに持つ。
 // Target は製品では Direct2DRenderer の device context（ID2D1RenderTarget）で、tests/ui は
@@ -203,13 +211,15 @@ template <typename Target, typename Layouts = BodyTextLayouts> class BodyTextPai
     }
 
     // ゴーストテキスト（ADR 0200 の決定 3・#2137）。キャレットの所 origin（呼び手が行の layout の
-    // text_layout_point から引く）から保持しない字組み ghost を 1 つ重ね、x が right より右の字を
-    // 切る（本文の欄の右端）。色は呼び手が置く。
-    void draw_ghost(D2D1_POINT_2F origin, IDWriteTextLayout *ghost, std::int32_t right)
+    // text_layout_point から引く）から保持しない字組み ghost を 1 つ重ね、本文の欄 content の左右の
+    // 外の字を切る（左は origin と欄の左のどちらか右・横に送った行のキャレットが欄の左の外でも
+    // gutter に描かない）。色は呼び手が ghost_text_color で置く。
+    void draw_ghost(D2D1_POINT_2F origin, IDWriteTextLayout *ghost, const core::LayoutRect &content)
     {
-        target_.PushAxisAlignedClip(D2D1::RectF(origin.x, origin.y, static_cast<float>(right),
-                                                origin.y + ghost->GetMaxHeight()),
-                                    D2D1_ANTIALIAS_MODE_ALIASED);
+        target_.PushAxisAlignedClip(
+            D2D1::RectF(std::max(origin.x, static_cast<float>(content.left)), origin.y,
+                        static_cast<float>(content.right), origin.y + ghost->GetMaxHeight()),
+            D2D1_ANTIALIAS_MODE_ALIASED);
         target_.DrawTextLayout(origin, ghost, brush_);
         target_.PopAxisAlignedClip();
     }

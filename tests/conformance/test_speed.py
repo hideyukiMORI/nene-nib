@@ -1644,14 +1644,18 @@ class CompletionGhostBenchTests(unittest.TestCase):
                 self.assertIn("\nlsp=on\n", text)
                 self.assertIn(f'lsp.cpp.command="{server}" --completion 100\n', text)
         self.assertIn("\nfeatures=ghosttext\n", written[speed.COMPLETION_GHOST_BENCH])
-        self.assertNotIn("ghosttext", written[speed.COMPLETION_FACE_BENCH])
+        self.assertIn("\nfeatures=no_ghosttext\n", written[speed.COMPLETION_FACE_BENCH])
 
-    def trial(self, entries):
+    def trial(self, entries, snapshot=None):
         process = mock.Mock()
+        order = mock.Mock()
         boundaries = {name: mock.Mock() for name in
                       ("start", "report_path", "raise_window", "take_foreground", "covered_by",
-                       "await_language_server", "await_quiet", "press_chord", "write_text",
-                       "close", "dismiss_dialog", "stop", "observed_marks", "time")}
+                       "await_language_server", "await_quiet", "press_chord", "close",
+                       "dismiss_dialog", "stop", "observed_marks", "time")}
+        for name in ("write_text", "capture_png"):
+            boundaries[name] = getattr(order, name)
+        boundaries["capture_png"].side_effect = snapshot
         boundaries["start"].return_value = process, 123, []
         boundaries["take_foreground"].return_value = True
         boundaries["covered_by"].return_value = None
@@ -1667,7 +1671,22 @@ class CompletionGhostBenchTests(unittest.TestCase):
         self.assertEqual([".", "f", "a"], [call.args[1] for call in
                                            boundaries["write_text"].call_args_list])
         boundaries["stop"].assert_called_once_with(process)
+        self.assertEqual(["write_text", "write_text", "capture_png", "write_text"],
+                         [name for name, _, _ in order.mock_calls],
+                         "the snapshot is taken after the warmup, before the measured keystroke")
         return result
+
+    def test_a_trial_whose_snapshot_fails_is_not_observed(self):
+        with self.assertRaises(speed.TrialNotObserved):
+            self.trial([], snapshot=OSError("the screen could not be read"))
+
+    def test_the_record_names_the_server_argument_of_each_bench(self):
+        self.assertEqual({speed.LSP_SINGLE_BENCH: "--silent",
+                          speed.LSP_READY_BENCH: "--diagnostics 100",
+                          speed.COMPLETION_GHOST_BENCH: "--completion 100"},
+                         speed.server_arguments((speed.LSP_SINGLE_BENCH, speed.LSP_READY_BENCH,
+                                                 speed.COMPLETION_GHOST_BENCH, "startup")))
+        self.assertEqual({}, speed.server_arguments(("startup",)))
 
     def test_the_value_is_the_last_input_after_the_warmup_frame(self):
         entries = [{"milestone": "input_received", "qpcMicroseconds": 500},

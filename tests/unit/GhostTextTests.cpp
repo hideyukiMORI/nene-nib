@@ -11,13 +11,14 @@
 #include "CompletionStep.hpp"
 #include "DisplayForm.hpp"
 #include "EditMode.hpp"
+#include "Editing.hpp"
 #include "EditorFeature.hpp"
 #include "EditorFrame.hpp"
 #include "EditorSettings.hpp"
-#include "Editing.hpp"
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
 #include "GhostText.hpp"
+#include "GhostTextSupport.hpp"
 #include "GiantLine.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
@@ -47,50 +48,45 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
-namespace nenenib::tests
-{
-namespace
+namespace nenenib::tests::ghost
 {
 namespace app = nenenib::application;
 namespace core = nenenib::core;
 
-constexpr std::string_view source_path = "C:\\work\\main.cpp";
+namespace
+{
 constexpr std::string_view clangd_command = R"("C:\LLVM\bin\clangd.exe" --log=error)";
 constexpr std::string_view capable_answer =
     R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":[".","->"]}}}})";
-constexpr std::string_view completion_method = "textDocument/completion";
-constexpr std::string_view three_items = R"([{"label":"empty"},{"label":"size"},{"label":"swap"}])";
-// 2 行目の頭（文字 0）から置き換える候補。語の頭（`x.` の後ろ）より前から始まる。
-constexpr std::string_view before_origin_item =
-    R"([{"label":"good","textEdit":{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":2}},"newText":"x.good"}}])";
-constexpr std::size_t shown_lines = 4;
 
 [[nodiscard]] core::EditorSettings ghost_on(core::EditorSettings settings)
 {
     return core::feature_set(std::move(settings), core::EditorFeature::ghost_text, true);
 }
+} // namespace
 
-[[nodiscard]] SettingsReading plain_settings(bool ghost)
+SettingsReading plain_settings(bool ghost)
 {
     auto settings = core::default_editor_settings();
     return SettingsReading{
         std::optional<core::EditorSettings>{ghost ? ghost_on(std::move(settings)) : settings}};
 }
 
-[[nodiscard]] SettingsReading lsp_settings(bool ghost)
+SettingsReading lsp_settings(bool ghost, std::vector<core::MapRow> maps)
 {
     auto settings = core::default_editor_settings();
     settings.lsp = true;
     settings.lsp_commands = {{"cpp", std::string{clangd_command}}};
+    settings.maps = std::move(maps);
     return SettingsReading{
         std::optional<core::EditorSettings>{ghost ? ghost_on(std::move(settings)) : settings}};
 }
 
-// main.cpp を開いて補完の能力つきで `initialize` に答え、キャレットを本文の終わりへ置く。
-void capable(Editing &editing, bool vim)
+void capable(Editing &editing, bool vim, std::string_view content)
 {
-    editing.files().hold_at(std::string(source_path), Bytes{std::string("int main() {}\n")});
+    editing.files().hold_at(std::string(source_path), Bytes{std::string(content)});
     applied(editing.controller(), app::OpenDocument{core::FilePath::parse(source_path).value()});
     editing.language_server().serve(app::ServerStarted{});
     static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
@@ -105,7 +101,7 @@ void capable(Editing &editing, bool vim)
     }
 }
 
-[[nodiscard]] app::EditorFrame answered(Editing &editing, std::string_view result)
+app::EditorFrame answered(Editing &editing, std::string_view result)
 {
     auto &server = editing.language_server();
     server.answer(server.requests(completion_method).back(), result);
@@ -132,30 +128,27 @@ app::EditorFrame pressed(Editing &editing, std::string_view keys)
     return frame;
 }
 
-[[nodiscard]] app::EditorFrame opened(Editing &editing)
+app::EditorFrame opened(Editing &editing)
 {
     return editing.controller().apply_frame(app::OpenCompletion{});
 }
 
-[[nodiscard]] app::EditorFrame stepped(Editing &editing, app::CompletionStep step)
+app::EditorFrame stepped(Editing &editing, app::CompletionStep step)
 {
     return editing.controller().apply_frame(app::StepCompletion{step});
 }
 
-// ゴーストの字（無ければ "<none>"）。
-[[nodiscard]] std::string ghost_of(const app::EditorFrame &frame)
+std::string ghost_of(const app::EditorFrame &frame)
 {
     return frame.ghost.has_value() ? frame.ghost.value().text : "<none>";
 }
 
-[[nodiscard]] std::string text_of(Editing &editing)
+std::string text_of(Editing &editing)
 {
     return applied(editing.controller(), app::WorkCompleted{});
 }
 
-// 性質: 通常モードで Tab（窓は completion_commits が真のとき ChooseCompletion を送る）を押すと、
-// 本文の終わりにゴーストの字がそのまま増える（キャレットは本文の終わり）。押した後に undo で戻す。
-[[nodiscard]] bool ordinary_tab_adds_ghost(Editing &editing, const app::EditorFrame &frame)
+bool ordinary_tab_adds_ghost(Editing &editing, const app::EditorFrame &frame)
 {
     const std::string before = text_of(editing);
     if (!frame.ghost.has_value() ||
@@ -169,6 +162,12 @@ app::EditorFrame pressed(Editing &editing, std::string_view keys)
     return added && text_of(editing) == before;
 }
 
+namespace
+{
+// 2 行目の頭（文字 0）から置き換える候補。語の頭（`x.` の後ろ）より前から始まる。
+constexpr std::string_view before_origin_item =
+    R"([{"label":"good","textEdit":{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":2}},"newText":"x.good"}}])";
+
 void verify_remainder()
 {
     expect(app::ghost_remainder("em", "empty") == std::optional<std::string>{"pty"} &&
@@ -180,6 +179,11 @@ void verify_remainder()
                !app::ghost_remainder("x", "x\nmore").has_value() &&
                !app::ghost_remainder("abc", "ab").has_value(),
            "no ghost for a case difference, an empty rest or text that does not start with it");
+    expect(app::ghost_remainder("", "a\tb") == std::optional<std::string>{"a"} &&
+               app::ghost_remainder("f", "fo\x01o") == std::optional<std::string>{"o"} &&
+               !app::ghost_remainder("", "\tb").has_value() &&
+               !app::ghost_remainder("x", "x\x7Fy").has_value(),
+           "the ghost stops before a Tab or a control character and is empty before one");
 }
 
 // 通常モードの手で開いた面: 先頭の残りを出し、↓ で選んだ行の残りに変わる。どちらも Tab で増える
@@ -225,8 +229,8 @@ void verify_not_line_end()
     Editing editing(plain_settings(true));
     static_cast<void>(editing.controller().apply(app::VisibleLines{shown_lines}));
     static_cast<void>(typed(editing, "alpha al)"));
-    applied(editing.controller(),
-            app::MoveCaret{core::CaretMotion::previous_character, core::SelectionAnchoring::collapse});
+    applied(editing.controller(), app::MoveCaret{core::CaretMotion::previous_character,
+                                                 core::SelectionAnchoring::collapse});
     const auto face = opened(editing);
     expect(face.completion.has_value() && !face.ghost.has_value(),
            "no ghost when the caret is not at the line end");
@@ -335,14 +339,18 @@ void verify_vim()
            "a Vim candidate whose text edit starts before the word start shows no ghost");
 }
 } // namespace
+} // namespace nenenib::tests::ghost
 
+namespace nenenib::tests
+{
 void verify_ghost_text()
 {
-    verify_remainder();
-    verify_ordinary_by_hand();
-    verify_not_line_end();
-    verify_ordinary_triggered();
-    verify_grid_and_giant();
-    verify_vim();
+    ghost::verify_remainder();
+    ghost::verify_ordinary_by_hand();
+    ghost::verify_not_line_end();
+    ghost::verify_ordinary_triggered();
+    ghost::verify_grid_and_giant();
+    ghost::verify_vim();
+    verify_ghost_text_cases();
 }
 } // namespace nenenib::tests

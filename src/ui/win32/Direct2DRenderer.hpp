@@ -430,6 +430,8 @@ class Direct2DRenderer final
                             const application::LineView &line);
     // 本文の「上の飾り」（ADR 0193 の決定
     // 2）。置き換えの後・診断の波線の前に、不可視文字の印を描く。 順を知るのはこの 1 本。
+    // 改行の印（draw_line_break）は draw_plain_line
+    // がこの直後に描く（ゴーストを重ねる行は描かない・ ADR 0200 の決定 3・#2184 のレビュー 2）。
     void draw_decorations_over(const BodyPane &pane, IDWriteTextLayout *text,
                                const core::LayoutRect &area, const application::LineView &line);
     // 不可視文字の印（決定 10）。行の欄が無ければ何もしない（オフの道は欄の有無の読み 1 つ）。

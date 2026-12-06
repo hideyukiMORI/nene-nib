@@ -211,8 +211,8 @@ struct EditorFrame
     std::uint32_t typed = 0;
     // ゴーストテキスト（ADR 0200 の決定 2・3・#2137）。`features=ghosttext` がオンで、補完の面が
     // 見えていて Tab の確定が字を足し、キャレットが行末にある間だけ値を持つ（格子・巨大な行の窓・
-    // 変換中・Vim の engine の補完の中では値なし）。renderer は lines の枠（操作中の枠）のキャレット
-    // の行にだけ描く。
+    // 変換中・Vim の engine の補完の中では値なし）。renderer は lines
+    // の枠（操作中の枠）のキャレット の行にだけ描く。
     std::optional<GhostText> ghost{};
 };
 

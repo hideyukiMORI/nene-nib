@@ -133,10 +133,12 @@ textDocument/completion with --completion 100 (labels fake0 ... fake99) in their
 for the server as the lsp- benches do, press Ctrl+End (the ghost shows at the line end only), type
 the trigger `.` and wait until the window thread went quiet (the answer arrived and the face is
 open), then send the warmup `f` and the measured `a`, each after the window thread went quiet; both
-characters are the heads of every candidate, so the face stays open and the ghost keeps showing:
+characters are the heads of every candidate, so the face stays open and the ghost keeps showing.
+No milestone tells whether the face is open, so each trial keeps a picture of the window taken
+before the measured keystroke (outside its span) for review, as the palette bench does:
 
   completion-face-single-key
-                            that trial without ghosttext in features= (the face alone)
+                            that trial with features=no_ghosttext (the face alone)
   completion-ghost-single-key
                             that trial with features=ghosttext; the A/B against
                             completion-face-single-key is the increment of the ghost text
@@ -377,9 +379,11 @@ COMPLETION_BENCHES = (COMPLETION_FACE_BENCH, COMPLETION_GHOST_BENCH)
 # 道具の profile を分ける（ベンチごと）。lsp=on と features=ghosttext がほかの profile に残らないように。
 COMPLETION_PROFILES = {COMPLETION_FACE_BENCH: "profile-completion-face",
                        COMPLETION_GHOST_BENCH: "profile-completion-ghost"}
-COMPLETION_FEATURES = {COMPLETION_FACE_BENCH: None, COMPLETION_GHOST_BENCH: "ghosttext"}
+# face の側も no_ghosttext をはっきり書く（ghosttext の既定が変わっても A/B が崩れない・#2184 のレビュー 3）。
+COMPLETION_FEATURES = {COMPLETION_FACE_BENCH: "no_ghosttext", COMPLETION_GHOST_BENCH: "ghosttext"}
 # 替え玉の --completion の件数（label は fake0 … fake99）。補完のベンチの既存の値が無いので 100。
 COMPLETION_ITEMS = 100
+COMPLETION_ARGUMENT = f"--completion {COMPLETION_ITEMS}"
 # 合図の字（替え玉の triggerCharacters）と、ならしと測る字（どの候補の頭の字でもあり、打った後も
 # 面が閉じずにゴーストが出続ける）。
 COMPLETION_TRIGGER = "."
@@ -393,6 +397,9 @@ OPTIONAL_BENCHES = (*GIANT_BENCHES, *SPLIT_BENCHES, PREVIEW_BENCH, CPP_BENCH,
 # 替え玉のサーバーは測る exe と同じ build の中のもの（tests/adapters/FakeLanguageServerMain.cpp）。
 LSP_SERVER = "nib_fake_language_server.exe"
 LSP_DIAGNOSTICS = 100
+# 替え玉に渡す引数（ベンチごと・記録の languageServer.arguments もここから書く・#2184 のレビュー 3）。
+LSP_KEYS_ARGUMENT = "--silent"
+LSP_READY_ARGUMENT = f"--diagnostics {LSP_DIAGNOSTICS}"
 # 打鍵の frame と診断の frame の間隔の上限（#1217 のレビュー R3-1）。替え玉はマイクロ秒で答え、席の
 # 確認では診断の frame は打鍵の frame の約 1 ms 後、無関係な frame（閉じる・タイマー）は 300 ms 以上後
 # だった。これを越えた 2 枚目は打鍵と下線が 1 枚に重なった試行の別の frame なので欠測にする。
@@ -1271,7 +1278,7 @@ def bench_lsp_keys(executable: Path, environment: dict, folder: Path, document: 
     The trial is keys_trial with the server awaited first; it is repeated and recorded missing the
     way bench_keys repeats key-to-frame-burst-200 (Issue #30 / #36), with the same arrival span.
     """
-    lsp = lsp_environment(environment, server, "--silent")
+    lsp = lsp_environment(environment, server, LSP_KEYS_ARGUMENT)
     single = None
     for attempt in range(BURST_ATTEMPTS):
         try:
@@ -1370,7 +1377,7 @@ def lsp_ready_trial(executable: Path, environment: dict, folder: Path, document:
 def bench_lsp_ready(executable: Path, environment: dict, folder: Path, document: Path,
                     server: Path) -> tuple[dict, dict]:
     """lsp-diagnostics-ready; a trial not observed is repeated as bench_keys does."""
-    lsp = lsp_environment(environment, server, f"--diagnostics {LSP_DIAGNOSTICS}")
+    lsp = lsp_environment(environment, server, LSP_READY_ARGUMENT)
     for attempt in range(BURST_ATTEMPTS):
         try:
             value = lsp_ready_trial(executable, lsp, folder, document, server.name)
@@ -1386,16 +1393,14 @@ def bench_lsp_ready(executable: Path, environment: dict, folder: Path, document:
 def completion_environment(environment: dict, server: Path, name: str) -> dict:
     """That completion bench's own profile, its settings.v7 written for this trial (#2137).
 
-    lsp=on with the fake --completion server for cpp, and features=ghosttext for the ghost bench
-    only; the face bench writes the features= an editor without a settings file uses.
+    lsp=on with the fake --completion server for cpp; features=ghosttext for the ghost bench and
+    features=no_ghosttext for the face bench, so the A/B holds whatever the default becomes.
     """
     profile = OUTPUT / COMPLETION_PROFILES[name]
     profile.mkdir(parents=True, exist_ok=True)
     completion = dict(environment, LOCALAPPDATA=str(profile), APPDATA=str(profile))
-    changed = {"lsp": "on"}
-    if COMPLETION_FEATURES[name] is not None:
-        changed["features"] = COMPLETION_FEATURES[name]
-    write_settings(completion, changed, {"cpp": f'"{server}" --completion {COMPLETION_ITEMS}'})
+    write_settings(completion, {"lsp": "on", "features": COMPLETION_FEATURES[name]},
+                   {"cpp": f'"{server}" {COMPLETION_ARGUMENT}'})
     return completion
 
 
@@ -1415,6 +1420,21 @@ def completion_single(marks: list, inputs: list) -> tuple[float | None, dict]:
         print("Speed: the measured keystroke was read before the warmup's frame was presented")
         return None, {}
     return measured_single(marks, pair), single_segments(marks, pair)
+
+
+def completion_snapshot(window, folder: Path, pid: int) -> None:
+    """Keep the window before the measured keystroke for review, outside its span (#2184).
+
+    No milestone or state port tells whether the face is open (the palette bench says the same of
+    its candidates), so the trial cannot prove it; the picture lets a reviewer see the face and the
+    ghost. A picture that cannot be taken makes the trial unobserved.
+    """
+    snapshot = folder / f"completion-{stamp()}-{pid}.png"
+    try:
+        capture_png(window, snapshot)
+    except (WindowCovered, AssertionError, OSError) as unobserved:
+        raise TrialNotObserved(f"face snapshot failed ({unobserved})") from unobserved
+    print(f"Speed: completion face snapshot for review: {snapshot}")
 
 
 def completion_trial(executable: Path, environment: dict, folder: Path, document: Path,
@@ -1439,6 +1459,8 @@ def completion_trial(executable: Path, environment: dict, folder: Path, document
                            (COMPLETION_MEASURED, "the measured keystroke")):
             if not await_quiet(window):
                 print(f"Speed: the window thread did not go quiet before {after}")
+            if key == COMPLETION_MEASURED:
+                completion_snapshot(window, folder, process.pid)
             write_text(window, key)
         if not await_quiet(window):
             print("Speed: the window thread did not go quiet after the measured keystroke")
@@ -2159,12 +2181,19 @@ def measure(build: Path, repetitions: int, bench: str | None = None, grid: bool 
         ready = LSP_READY_BENCH in names
         record["languageServer"] = {
             "executable": server.name, "sha256": file_sha256(server),
-            "argument": (f"--diagnostics {LSP_DIAGNOSTICS}" if ready
-                         else f"--completion {COMPLETION_ITEMS}" if completion else "--silent"),
+            "arguments": server_arguments(names),
             "readyFrame": "the second frame_presented after the keystroke (approximation)"
                           if ready else None,
             "readyGapLimitMs": LSP_READY_GAP_MS if ready else None}
     return record
+
+
+def server_arguments(names) -> dict:
+    """The fake server's argument of each bench in names that starts it (#2184 review 3)."""
+    arguments = {LSP_SINGLE_BENCH: LSP_KEYS_ARGUMENT, LSP_BURST_BENCH: LSP_KEYS_ARGUMENT,
+                 LSP_READY_BENCH: LSP_READY_ARGUMENT,
+                 **{name: COMPLETION_ARGUMENT for name in COMPLETION_BENCHES}}
+    return {name: argument for name, argument in arguments.items() if name in names}
 
 
 def write_record(record: dict) -> Path:
