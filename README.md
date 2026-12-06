@@ -134,7 +134,7 @@ All 125 themes are included in the published v1.0.0.
 
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
-*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0)
+*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0), *new in 1.4.0* (on main for the next version, not in 1.3.0)
 or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
@@ -333,6 +333,11 @@ records in `docs/quality/`.
   window that is not maximized resizes from all edges and corners, including the top-right corner and a 4 DIP
   strip along the top of × □ ＿, while a maximized window and edges touching the monitor's edge leave those
   pixels to the buttons, so a pointer thrown into the screen corner still hits ×. Done.
+  *New in 1.4.0*: the window opens where it was last closed, with the same size and maximized state
+  (kept in `window.v1`, on by default). `:set norestorewindow` (`rsw`) or "Remember Window Position and Size" in
+  F1 turns it off; a record that no longer has a grabbable title band on any screen (a monitor removed, a
+  smaller work area) opens at the default place instead
+  ([ADR 0199](docs/adr/0199-window-placement-is-recorded-on-close-and-fitted-by-one-pure-function.md)).
   *New in 1.2.0*: `:set caretmotion` (off by default, also in the settings drawer) lets the caret trail
   behind as it moves, with a soft edge; `:set caretmotiontime=` sets the time (120 ms by default, 40–300). It
   does not move while Windows animation effects are off or the IME is composing (decision D108,

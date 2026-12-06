@@ -34,6 +34,7 @@
 #include "ScriptedStartLists.hpp"
 #include "ScriptedThemes.hpp"
 #include "ScriptedUiLanguage.hpp"
+#include "ScriptedWindowPlacement.hpp"
 
 namespace nenenib::tests::preview
 {
@@ -92,7 +93,8 @@ class ScrollProbeEditing final
                                         reveal_,
                                         links_,
                                         language_roots_,
-                                        language_server_search_};
+                                        language_server_search_,
+                                        window_placement_};
     }
 
     ScriptedAppearance appearance_{Reading{core::Appearance::dark}};
@@ -125,6 +127,7 @@ class ScrollProbeEditing final
     ScriptedLinkOpen links_;
     ScriptedLanguageRoots language_roots_;
     ScriptedLanguageServerSearch language_server_search_;
+    ScriptedWindowPlacement window_placement_;
     application::EditorController controller_;
 };
 } // namespace nenenib::tests::preview

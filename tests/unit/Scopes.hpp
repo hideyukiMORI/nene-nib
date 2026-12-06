@@ -59,6 +59,8 @@ void verify_split_resize_contracts();
 // SessionTests.cpp
 void verify_session_contracts();
 void verify_session_scope();
+// WindowPlacementTests.cpp（#2108・ADR 0199）。--session が呼ぶ。
+void verify_window_placement_contracts();
 
 // BookmarkTests.cpp
 void verify_bookmarks_contracts();

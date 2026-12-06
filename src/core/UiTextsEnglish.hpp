@@ -202,6 +202,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_toggle_root_bookmark_description,
      "Add the root folder to the bookmarks or remove it (choose it with * in Ctrl+P to switch "
      "the root)"},
+    {UiMessage::operation_toggle_restore_window_name, "Remember Window Position and Size"},
+    {UiMessage::operation_toggle_restore_window_description,
+     "Turn on or off reopening the window where it was last closed (same as :set "
+     "restorewindow!)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
