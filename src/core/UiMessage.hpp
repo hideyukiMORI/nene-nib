@@ -553,6 +553,9 @@ enum class UiMessage : std::uint16_t
     // 括弧の色分けの設定の行（ADR 0193 の決定 3・#2093）。
     settings_bracket_colors_name,
     settings_bracket_colors_description,
+    // ゴーストテキストの設定の行（ADR 0200 の決定 8・#2137）。
+    settings_ghost_text_name,
+    settings_ghost_text_description,
     // Vim のマークの一覧（#1932・ADR 0197 の決定 1・4）。Ctrl+P の一覧の記号 `'`
     // の名前と、一覧の上の Ctrl+D / Ctrl+Shift+D でマークを消した 1 行（{0} はマークの字）。
     palette_mark_marks,

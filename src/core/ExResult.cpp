@@ -1036,7 +1036,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
 // wrapscan と字下げの expandtab・shiftround（#2088・ADR 0196）も保存しない窓の記憶。magic は Nib の
 // 振る舞いが固定（照合器は magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 26> switch_options{{
+constexpr std::array<SwitchOption, 27> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1092,6 +1092,10 @@ constexpr std::array<SwitchOption, 26> switch_options{{
     {feature_cost(EditorFeature::bracket_colors).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::bracket_colors); }, true},
+    // ゴーストテキスト（ADR 0200 の決定 8・#2137）。
+    {feature_cost(EditorFeature::ghost_text).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::ghost_text); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.shift_round; }, true},
     // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10・Vim に無い Nib だけの option）。

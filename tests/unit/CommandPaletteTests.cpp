@@ -2064,7 +2064,7 @@ void verify_font_family_choices()
     expect(core::command_completions("set guifont=") == std::vector<std::string>{"set guifont="},
            "without families the completion is the command alone");
     expect(core::command_completions("set g", themes, fonts) ==
-               std::vector<std::string>{"set guifont=", "set guide"},
+               std::vector<std::string>{"set guifont=", "set guide", "set ghosttext"},
            "families appear only once the command is typed");
     const auto typed = core::CommandLine::empty().with_fonts(fonts).inserted(":set guifont=Co");
     const auto choices = core::palette_choices(typed.value());

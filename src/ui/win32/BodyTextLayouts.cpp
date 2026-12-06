@@ -464,6 +464,27 @@ BodyTextLayouts::get(const application::TextLayoutRequest &request)
     return retain(std::move(made).value());
 }
 
+std::expected<BodyTextLayouts::TextLayout, application::TextLayoutFailure>
+BodyTextLayouts::unretained(const application::TextLayoutRequest &request)
+{
+    const auto ready = prepare(request);
+    if (!ready)
+    {
+        return std::unexpected(ready.error());
+    }
+    auto made = make_layout(request);
+    if (!made)
+    {
+        return std::unexpected(made.error());
+    }
+    TextLayout layout = std::move(made).value().layout;
+    if (FAILED(layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)))
+    {
+        return std::unexpected(unavailable);
+    }
+    return layout;
+}
+
 BodyTextLayouts::TextLayout BodyTextLayouts::retain(BodyTextLayout entry)
 {
     if (collecting_)
