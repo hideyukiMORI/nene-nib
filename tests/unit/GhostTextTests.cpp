@@ -61,17 +61,17 @@ constexpr std::string_view clangd_command = R"("C:\LLVM\bin\clangd.exe" --log=er
 constexpr std::string_view capable_answer =
     R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":[".","->"]}}}})";
 
-[[nodiscard]] core::EditorSettings ghost_on(core::EditorSettings settings)
+// 機能を名指しで置く（既定はオン・オフの側は `features=no_ghosttext`・D131 の (2)）。
+[[nodiscard]] core::EditorSettings ghost_switched(core::EditorSettings settings, bool ghost)
 {
-    return core::feature_set(std::move(settings), core::EditorFeature::ghost_text, true);
+    return core::feature_set(std::move(settings), core::EditorFeature::ghost_text, ghost);
 }
 } // namespace
 
 SettingsReading plain_settings(bool ghost)
 {
-    auto settings = core::default_editor_settings();
-    return SettingsReading{
-        std::optional<core::EditorSettings>{ghost ? ghost_on(std::move(settings)) : settings}};
+    return SettingsReading{std::optional<core::EditorSettings>{
+        ghost_switched(core::default_editor_settings(), ghost)}};
 }
 
 SettingsReading lsp_settings(bool ghost, std::vector<core::MapRow> maps)
@@ -81,7 +81,7 @@ SettingsReading lsp_settings(bool ghost, std::vector<core::MapRow> maps)
     settings.lsp_commands = {{"cpp", std::string{clangd_command}}};
     settings.maps = std::move(maps);
     return SettingsReading{
-        std::optional<core::EditorSettings>{ghost ? ghost_on(std::move(settings)) : settings}};
+        std::optional<core::EditorSettings>{ghost_switched(std::move(settings), ghost)}};
 }
 
 void capable(Editing &editing, bool vim, std::string_view content)
@@ -187,16 +187,23 @@ void verify_remainder()
 }
 
 // 通常モードの手で開いた面: 先頭の残りを出し、↓ で選んだ行の残りに変わる。どちらも Tab で増える
-// 字と同じ。機能がオフ（既定）では出さない。
+// 字と同じ。既定の設定では出し（D131 の (2)・既定オン）、機能を切ると出さない。
 void verify_ordinary_by_hand()
 {
     Editing off(plain_settings(false));
     static_cast<void>(off.controller().apply(app::VisibleLines{shown_lines}));
     static_cast<void>(typed(off, "alpha beta alto al"));
     const auto plain = opened(off);
-    expect(plain.completion.has_value() && !plain.ghost.has_value() &&
-               !core::feature_cost(core::EditorFeature::ghost_text).default_on,
-           "the ghost is off by default and shows nothing with the feature off");
+    expect(plain.completion.has_value() && !plain.ghost.has_value(),
+           "the face shows no ghost with the feature off");
+
+    Editing defaults(
+        SettingsReading{std::optional<core::EditorSettings>{core::default_editor_settings()}});
+    static_cast<void>(defaults.controller().apply(app::VisibleLines{shown_lines}));
+    static_cast<void>(typed(defaults, "alpha beta alto al"));
+    expect(core::feature_cost(core::EditorFeature::ghost_text).default_on &&
+               ghost_of(opened(defaults)) == "pha",
+           "the ghost is on by default and shows with the default settings");
 
     Editing editing(plain_settings(true));
     static_cast<void>(editing.controller().apply(app::VisibleLines{shown_lines}));

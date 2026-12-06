@@ -59,9 +59,9 @@ inline constexpr std::array<FeatureCost, 16> feature_costs{{
      UiMessage::settings_list_name, UiMessage::settings_list_description},
     {EditorFeature::bracket_colors, "bracketcolors", false, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_bracket_colors_name, UiMessage::settings_bracket_colors_description},
-    // 既定（3 つ目の欄）はこの 1 か所。オンにすると `features=` の書き方は `no_ghosttext` に変わる
-    // （設計席の仮の決め: オフ・hide が PR の試用で決める・#2137）。
-    {EditorFeature::ghost_text, "ghosttext", false, FeatureStorage::listed, 0, "", false,
+    // 既定（3 つ目の欄）はこの 1 か所。既定オンなので、切るときの `features=` の書き方は
+    // `no_ghosttext`（D131 の (2)・2026-12-06 の hide の決め・測った増分 0.012〜0.020 ms・#2137）。
+    {EditorFeature::ghost_text, "ghosttext", true, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_ghost_text_name, UiMessage::settings_ghost_text_description},
 }};
 
