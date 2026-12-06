@@ -403,7 +403,7 @@ constexpr std::array<OperationChoiceExpected, 69> expected_3{
      {core::EditorOperation::expand_abbreviation, 71U, "Emmet の省略記法を展開", 14U,
       "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "", "",
       core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 71> expected_4{
+constexpr std::array<OperationChoiceExpected, 72> expected_4{
     {{core::EditorOperation::paste_html, 22U, "HTML のまま貼り付け", 12U,
       "クリップボードの HTML をタグごと貼ります", 23U, "", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -483,6 +483,9 @@ constexpr std::array<OperationChoiceExpected, 71> expected_4{
      {core::EditorOperation::toggle_root_bookmark, 70U, "今のフォルダのブックマーク", 13U,
       "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）",
       49U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::expand_abbreviation, 71U, "Emmet の省略記法を展開", 14U,
+      "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::list_operations, 8U, "操作の一覧", 5U, "この一覧を開きます", 9U, "F1",
       "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::next_pane, 18U, "隣の枠へ", 4U, "もう 1 つの枠へ移ります", 13U, "F6",
@@ -680,7 +683,7 @@ constexpr std::array<OperationChoiceSample, 10> samples{
      {"", core::EditMode::vim, 256U, 2890240U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {" ", core::EditMode::ordinary, 256U, 2936576U, expected_4,
+     {" ", core::EditMode::ordinary, 256U, 2997248U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"cTrL+s", core::EditMode::vim, 1024U, 2013184U, expected_5,

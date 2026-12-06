@@ -392,7 +392,8 @@ void verify_ordinary_expansion()
     expect(saved(editing, html_path) == "<ul>\n\t<li>x</li>\n\t<li></li>\n</ul>\n",
            "the abbreviation becomes the HTML and the caret stops inside the first empty element");
     applied(controller, app::HistoryAction{core::HistoryDirection::undo});
-    expect(applied(controller, app::HistoryAction{core::HistoryDirection::undo}) == "ul>li*2",
+    // applied は見えている行を | で繋ぐ（本文 "ul>li*2\n" は 2 行）。
+    expect(applied(controller, app::HistoryAction{core::HistoryDirection::undo}) == "ul>li*2|",
            "one undo brings the abbreviation back");
 }
 
@@ -433,7 +434,7 @@ void verify_vim_insert_layout()
            "newline");
 }
 
-// 決定 6・7: 断る道は本文を変えずに 1 行知らせる。
+// 決定 6・7: 断る道は本文を変えずに 1 行知らせる（保存は知らせを置き換えるので、知らせを先に読む）。
 void verify_refusals()
 {
     Editing vim;
@@ -450,22 +451,22 @@ void verify_refusals()
     applied(selected.controller(), app::InsertText{"ul>li"});
     applied(selected.controller(), app::SelectAll{});
     applied(selected.controller(), app::ExpandAbbreviation{});
-    expect(saved(selected, html_path) == "ul>li\n" &&
-               notice(selected) == "選択を外してから展開してください",
+    expect(notice(selected) == "選択を外してから展開してください" &&
+               saved(selected, html_path) == "ul>li\n",
            "a selection is refused in stage 1");
     Editing plain;
     open_at(plain, text_path, "\n");
     applied(plain.controller(), app::InsertText{"ul>li"});
     applied(plain.controller(), app::ExpandAbbreviation{});
-    expect(saved(plain, text_path) == "ul>li\n" &&
-               notice(plain) == "この言語では Emmet の省略記法を展開できません",
+    expect(notice(plain) == "この言語では Emmet の省略記法を展開できません" &&
+               saved(plain, text_path) == "ul>li\n",
            "a language outside the table is refused");
     Editing unreadable;
     open_at(unreadable, html_path, "\n");
     applied(unreadable.controller(), app::InsertText{"div) "});
     applied(unreadable.controller(), app::ExpandAbbreviation{});
-    expect(saved(unreadable, html_path) == "div) \n" &&
-               notice(unreadable) == "キャレットの左に展開できる省略記法がありません",
+    expect(notice(unreadable) == "キャレットの左に展開できる省略記法がありません" &&
+               saved(unreadable, html_path) == "div) \n",
            "nothing to expand left of the caret is said in one line");
 }
 } // namespace
