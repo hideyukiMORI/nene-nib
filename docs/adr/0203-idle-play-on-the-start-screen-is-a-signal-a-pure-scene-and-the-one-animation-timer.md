@@ -1,6 +1,6 @@
 # ADR 0203 — 起動画面を放置したときの遊びの演出は、30 秒おきの合図が「入力の番号が変わらない回数」を数えて始め、絵は種と frame の番号から core の純関数が作り、進みは今のキャレットの動きの合図の 1 本が運ぶ
 
-- 状態: 提案（設計の文書の席・2026-12-07。振る舞いは hide が決めた・D135・[採用案](../design/2026-12-07-idle-play.md)。設計席の裁定 2026-12-07 を書き込んだ: 組の決まりは改めない・種は入力の番号から作ってよい・段 1 は split の間は数えない・`GetLastInputInfo` は段 1 で `nondeterministicNames` に足す。設定の持ち方（採用案 §3 の甲か乙か）・ペン先の最後の大きさ・「速さ優先」の組の扱いは hide に聞く）
+- 状態: 提案（設計の文書の席・2026-12-07。振る舞いは hide が決めた・D135・[採用案](../design/2026-12-07-idle-play.md)。設計席の裁定 2026-12-07 を書き込んだ: 組の決まりは改めない・種は入力の番号から作ってよい・段 1 は split の間は数えない・`GetLastInputInfo` は段 1 で `nondeterministicNames` に足す。hide の答え 2026-12-07 を書き込んだ: 設定の持ち方は甲・ペン先は 1 行の高さの 1.0 倍・組は `idleplay` を触らない・上限は置かない。起動画面の薄さと動きの速さの細部は段 1 の試用で hide が見る）
 - 日付: 2026-12-07
 - Issue: #2205
 - 前提: ADR 0004 / 0062（合図と `is_signal`）/ 0137（`AutosaveTick`・ui のタイマーの合図）/ 0170 の 2026-11-18 の追補 1・3（`features=` の名前・段と組）/ 0172 とその追補（起動画面・`start_screen_shown`・`settle_start_screen`）/ 0176 の決定 4 と #1789（controller が頼むタイマー `MapTimer` `TabTipTimer`）/ 0189 の決定 6（「解読」・P3 は未実装）/ 0192 とその追補（キャレットの動きと粒・`CaretMotionTick`・`MotionClockPort`・`WindowTimer::caret_motion`）
@@ -24,7 +24,7 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 ### 1. 放置の合図は `IdlePlayTick`。30 秒おきの 1 本のタイマーが「入力の番号」を運び、application が変わらない回数を数える
 
 - **意図 `IdlePlayTick{std::uint32_t input; core::IdlePlayGate gate;}`**（application）。`detail::is_signal` に足す（`AutosaveTick` と同じ側・`not_user_operation` を経て `keeps_tab_walk` と `begin_intent` の合図の側に自動で入る。名指しで書かない）。Ctrl+Tab の歩き・知らせ・変換・Vim の待ちと録画・`.`・undo を動かさない。
-- **タイマーは `WindowTimer::idle_play`（値 9）の 1 本。** 間隔は core の定数から作る: `idle_play_wait_seconds = 300`（D135 の 5 分・この 1 つが正本）と `idle_play_tick_seconds = 30`。ui の間隔は `idle_play_tick_seconds × 1000`、始めるのに要る回数は `idle_play_wait_seconds / idle_play_tick_seconds`（10 回）。放置してから始まるまでは 5 分〜5 分 30 秒になる（残る穴）。
+- **タイマーは `WindowTimer::idle_play`（値 9）の 1 本。** 間隔は core の定数から作る: `idle_play_wait_seconds = 300`（D135 の 5 分・この 1 つが正本）と `idle_play_tick_seconds = 30`。ui の間隔は `idle_play_tick_seconds × 1000`、始めるのに要る回数は `idle_play_wait_seconds / idle_play_tick_seconds`（10 回）。放置してから始まるまでは 5 分〜5 分 30 秒になる（残る穴・hide の了承 2026-12-07）。
 - **掛ける・外すのは controller の頼み。** `IdlePlayTimer`（`start` / `stop`・`TabTipTimer` と同じ形）を controller が 1 意図だけ立て、ui の `follow_idle_play_timer`（`WindowTimer.hpp`）が張る・外す。頼みを立てるのは意図の出口 `settle_start_screen()` の 1 か所で、「数える場面か」（決定 3 の `idle_play_ground()`）が変わったときだけ。`idleplay` がオフなら `start` を 1 回も立てない。`WM_DESTROY` は今の 3 つと並べて外す。
 - **入力を数え直す所を、打鍵とマウスの道に作らない。** 「最後の入力から何も来ていないか」は OS が既に数えている（`GetLastInputInfo` の `dwTime`）。これを**番号として等しいかだけで比べる**（大小・差・今の時刻とは比べない。ADR 0137 の追補 #1634 と ADR 0202 の決定 1 が OS の属性の時刻を等しいかだけで見るのと同じ言い方）。読むのは application の port `IdleWatchPort`（実装は `src/adapters/win32` の `Win32IdleWatch`・ARC-007。`dwTime` は `GetTickCount` と同じ出どころなので ui に置かない）の `[[nodiscard]] std::uint32_t input_serial() noexcept`。ui は 30 秒の合図のたびに 1 回読んで `IdlePlayTick.input` に載せる。Nib の窓が前に出ている間（決定 2 の `hidden` でない間）は、OS 全体の最後の入力は Nib への鍵とマウス（動き・クリック・ホイール）を含む。
 - **数えるのは core の純関数 `idle_wait_followed(IdleWait, IdleWatch) -> IdleWaitStep`。** `IdleWait{std::uint32_t input; std::uint16_t quiet;}` は controller の覚え、`IdleWatch` は合図の 2 つの値と「数える場面か」。場面でない・`gate` が `open` でない・`input` が前と違う → `quiet` を 0 にする（演出の最中なら止める）。同じなら `quiet` を 1 つ進め、要る回数に達したら始める。採用案 §2.1 の「数え直すもの」のうち、窓の大きさの変更・タブの切り替え・前に出た / 後ろへ回ったは、使う人の入力を伴うので入力の番号が変わり、後ろへ回った間は `gate` が `hidden` で 0 に戻る。
@@ -90,20 +90,22 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
   2. `scene.strokes` を `DrawLine`、`scene.glyphs` を 1 字ずつ、`scene.nib` を最後に描く。色は `frame.palette` の `text` と `accent` だけ（トークンは足さない・ui に色のリテラルを書かない）。
 - **格子と字の列を作るのは renderer**: 格子は本文の欄の大きさ ÷ 本文の升（幅は本文の字体の半角の送り・高さは本文の行の高さ）。`IdlePlayLine` は `frame.start_screen.entries` の名前（`tab_title_for` と同じ出どころ・起動画面の一覧にいま出ている行だけ）と題で、`home` は `core::start_screen_layout` の行の矩形を升の固定小数へ割って作る。新しく履歴を読まない。
 - **字の描き方**: `IdlePlayPainter` が「1 コードポイント（と後ろの幅 0 の字）→ 本文の書式の `IDWriteTextLayout`」の小さな保持を自分で持つ（上限 256・演出が終わった frame で全部捨てる）。字体の fallback は DirectWrite に任せる（日本語の名前がそのまま出る）。**`BodyTextLayouts` と `PaletteRowLayouts` と `write_status` の保持には入れない。**
-- **ペン先の形**: アイコン（D87・`docs/design/app-icon.svg`）のペン先の輪郭を、core の `IdleNibShape.hpp` の `constexpr` の点の表（先端を原点・長さ 1 の単位の多角形）として 1 つ持つ。renderer はその表から path geometry を作り（`CaretMotionPainter` と同じ作り方）、`heading` の単位ベクトルで回して置く。大きさは core の定数 `idle_nib_height_percent`（本文の行の高さに対する百分率・**仮の値 135**。採用案の 1.2〜1.5 倍の内で hide が選ぶ）。
+- **ペン先の形**: アイコン（D87・`docs/design/app-icon.svg`）のペン先の輪郭を、core の `IdleNibShape.hpp` の `constexpr` の点の表（先端を原点・長さ 1 の単位の多角形）として 1 つ持つ。renderer はその表から path geometry を作り（`CaretMotionPainter` と同じ作り方）、`heading` の単位ベクトルで回して置く。大きさは core の定数 `idle_nib_height_percent`（本文の行の高さに対する百分率・**100**。hide の決め 2026-12-07:「ペン先はもっと小より少し小さく」・動く案のページの「もっと小」は 1.2 倍）。橙の線は 2 DIP。
 - **止まった後の費用**: `frame.idle_play` が空になった frame の後、`follow_caret_motion()` がタイマーを外す。renderer が読むのは `frame.idle_play.has_value()` の 1 つ。
 
-### 7. 設定は `features=` の名前（甲）。乙に替えるときに変わる所は 7.2
+### 7. 設定は `features=` の名前（甲・hide の決め 2026-12-07）
 
-#### 7.1 甲（主）
+#### 7.1 甲（hide の決め・2026-12-07）
 
 - `EditorFeature` の末尾に 4 値: `idle_play`・`idle_play_ink`・`idle_play_pen`・`idle_play_unravel`。`feature_costs` に 4 行（`FeatureStorage::listed`・**既定オン**・名前は `idleplay` `idleplay_ink` `idleplay_pen` `idleplay_unravel`・測った数字なし・`background` は偽）。オフにすると `features=` に `no_idleplay` などを書く（ADR 0170 の 2026-11-18 の追補 1 のまま・設定の版は上げない・D91 / D129）。段 1 が足すのは `idle_play` の 1 行だけで、案ごとの 3 行は段 2。
 - 読むのは `feature_enabled` の 1 本。オンの案の集合は `idle_play_kinds(settings)`（core・3 つの真偽を `IdlePlayKind` の集合にする）。3 つともオフなら、`idleplay` がオンでも始めない。
 - `:set idleplay` / `:set noidleplay` / `:set idleplay?` は listed の行から引く今の道（`switch_request`・名前の別表を書かない）。案ごとの名前も同じ道。
 - 設定の面は `SettingsRows.hpp` の表に行を足す（節は「表示」・`idleplay` の下に案の 3 行）。文は `UiMessage` に名前と説明の 2 値 × 行の数、3 列に 1 行ずつ（CNF-016）。`docs/quality/feature-costs.md` の「行の無い機能」に同じ行を書く（打鍵の増分は入口の真偽 1 つ・演出の最中だけ frame を出す）。
-- **組（速さ優先 / おすすめ / 全部オン）は `idleplay` を触らない**（設計席の裁定 2026-12-07）。組が触るのは段の印（測ったベンチの行）がある機能だけで、段は 1 打鍵の増分から決まる（ADR 0170 の決定 5 と追補 3・改めない）。`idleplay` は打鍵に何も足さないので印が無く、どの組も触らない。切りたい人は `:set noidleplay` か設定の面で切る。D135 の「『速さ優先』の組では切る」は今の組の決まりでは書けないので、この形でよいかを hide に聞く（「hide に聞く事」の 5）。
+- **組（速さ優先 / おすすめ / 全部オン）は `idleplay` を触らない**（設計席の裁定 2026-12-07）。組が触るのは段の印（測ったベンチの行）がある機能だけで、段は 1 打鍵の増分から決まる（ADR 0170 の決定 5 と追補 3・改めない）。`idleplay` は打鍵に何も足さないので印が無く、どの組も触らない。切りたい人は `:set noidleplay` か設定の面で切る。D135 の「『速さ優先』の組では切る」は今の組の決まりでは書けないので、この形にした（hide の了承 2026-12-07）。
 
-#### 7.2 乙に替えるとき
+#### 7.2 採らなかった形（乙・hide は甲を選んだ）
+
+乙は記録として残す。採るなら次のように変わる。
 
 - `EditorFeature` と `feature_costs` に足すのは `idle_play` の 1 行だけ。
 - 「どれを出すか」は `settings.v8` の値の鍵 `idle_play=ink|pen|unravel|random`（既定 `random`）。`EditorSettings` に欄 `IdlePlayChoice idle_play_choice`、`SettingsVersion::v8` と `reading_order` の先頭、v7 以前は `random` を補う、`released_v7_settings` を見本に残す（ADR 0114 の形）。`:set idleplaykind=` は `chosen_option` の 1 本、設定の面は選ぶ欄。
@@ -122,7 +124,7 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 | 段 | 中身 | 受け入れの筋（試験の名前の案） |
 |---|---|---|
 | **1** | 決定 1（`IdlePlayTick`・`WindowTimer::idle_play`・`IdlePlayTimer`・`IdleWatchPort`・`idle_wait_followed`）・決定 2（`IdlePlayGate`・`idle_play_gate`）・決定 3・決定 4 の型と `mixed32` と **B `idle_pen_scene`**・決定 5・決定 6・決定 7.1 の `idle_play` の 1 行・決定 8 | `nib_tests --idle-play-scene`（core）: 同じ種と frame で同じ列・種が違えば違う列・任意の frame を直に問える・字と線が格子の外に出ない・上限・明滅の周期・一覧が空なら題だけ。`nib_tests --idle-play`（application）: 同じ番号の合図 10 回で始まる・9 回では始まらない・番号が変われば数え直す・`gate` が `open` でない値のそれぞれで始まらない / 途中なら止まる・本文の在るタブ / 面 / 入力行 / 変換 / split / オフで始まらない・止めた鍵が入力として届く（字なら無題の文書に入る・Ctrl+P なら面が開く）・`WorkCompleted` と `AutosaveTick` では止まらない・止めた後は 0 から数える・頼みは場面の変わり目だけ。`--background-work` の行。`nib_tests --idle-play-gate`: 表のとおりの 1 値。`nib_adapter_tests --idle-watch`: `input_serial` が続けて読んで同じ値・`surroundings` が落ちずに返る（時計を読まない・値そのものは縛らない）。`nib_window_tests --idle-play`: 演出の frame の画素（線が `accent`・字が `text`）・クリックが捨てられる（押した行が開かない）・戻りの間の押しも捨てる・タイマーの張り外し（決定 8）。 |
-| **2** | **A `idle_ink_scene`**・どれを出すかの選び（決定 7 の甲か乙）・`idle_play_kind_chosen` | `--idle-play-scene` に A の行（溜まった行が古い物から薄れる・途中の frame から問える）。`--idle-play` に: オンの案が 1 つならその案・2 つ以上なら同じ案が 2 回続かない・0 なら始まらない。`--feature-costs` の行。 |
+| **2** | **A `idle_ink_scene`**・どれを出すかの選び（決定 7 の甲）・`idle_play_kind_chosen` | `--idle-play-scene` に A の行（溜まった行が古い物から薄れる・途中の frame から問える）。`--idle-play` に: オンの案が 1 つならその案・2 つ以上なら同じ案が 2 回続かない・0 なら始まらない。`--feature-costs` の行。 |
 | **3** | **C `idle_unravel_scene`**。先に「解読」（ADR 0189 の決定 6・`finder_noise`・未実装）と部品を分け合えるかを見る: 分け合えるのは「乱れた字の表」と「左から戻る順の閾値」で、先に入る側が core の 1 か所に置き、後の側が同じ物を読む | `--idle-play-scene` に C の行（全部の字が `home` へ戻る frame が在る・戻る順は左から・先頭だけ `accent`）。`nib_window_tests --idle-play` に `veil` が 100 の frame。 |
 
 ### 10. 残る穴（正直に）
@@ -131,7 +133,7 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 - **複数の Nib の窓。** 窓ごとに自分で数える。前に出ている窓だけが `hidden` でないので、同時に始まるのは 1 つ。種は窓ごとに違う。
 - **始まるまでの幅と、止まるまでの遅れ。** 始まるのは放置から 5 分〜5 分 30 秒。電池に替わった・リモートに繋いだ・全画面のアプリが出た（Nib が焦点を失わない形）は、次の 30 秒の合図まで続く。
 - **高い refresh rate。** frame の番号は時計の経過から作るので速さは揃う。描く回数は OS のタイマー（10 ms・実際は 15.6 ms のことがある）に縛られ、144 Hz の画面でも毎秒 64〜100 回で、ペン先は 144 Hz ほど滑らかではない。
-- **長く出したままの消費電力。** 演出は終わらない（採用案 §2.3）ので、電源に繋いだ机で放置すると、止めるまで毎秒 64〜100 回描き続ける。モニターが消えても（OS の省電力）窓は「見えている」ままなので止まらない。設計席の推しは「上限の時間は置かない。モニターの電源が切れた合図（`WM_POWERBROADCAST` の `GUID_CONSOLE_DISPLAY_STATE`）で止める事を、段 1 の始めない条件（決定 2 の値に 1 つ）に足せるかを実装の席が確かめる」（「hide に聞く事」の 3）。
+- **長く出したままの消費電力。** 演出は終わらない（採用案 §2.3）ので、電源に繋いだ机で放置すると、止めるまで毎秒 64〜100 回描き続ける。モニターが消えても（OS の省電力）窓は「見えている」ままなので止まらない。hide の決めは「上限の時間は置かない」（2026-12-07）。モニターの電源が切れた合図（`WM_POWERBROADCAST` の `GUID_CONSOLE_DISPLAY_STATE`）で止める事を、段 1 の始めない条件（決定 2 の値に 1 つ）に足せるかは、段 1 の実装の席が確かめる。
 - **両方の枠が起動画面の split。** 段 1 は split の間は数えないので、始まらない。数えるかは後の段で決める。
 - **OS が動かす帯のドラッグ。** 題名の帯を掴む押しは OS の窓の移動で、捨てられない（入力の番号が変わって止まるだけ）。
 - **入力の番号の出どころ。** `GetLastInputInfo` は鍵・マウス・タッチの入力だけを数える。道具（`SendInput`）の入力も数える。入力を伴わない出来事（ほかのアプリが勝手に前へ出て戻る）は数え直さない。
@@ -154,13 +156,20 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 | 演出の色は `Palette` のトークンだけ（ui に色のリテラルを書かない） | **planned**（段 1 の `nib_window_tests --idle-play` の画素が配色の値と一致・字句の検査は無い） |
 | 8 本のゲートの不変 | **active**（QLT-014・速さに関わる PR） |
 
-## hide に聞く事
+## hide の答え（2026-12-07）
 
-1. 採用案 §3 の甲か乙か（設計席の推しは甲）。
-2. ペン先の最後の大きさ（`idle_nib_height_percent` の仮の値 135）と、起動画面の薄さ（`idle_play_veil_percent` の仮の値 75）。
-3. 長く出したままのときに止める上限を置くか。設計席の推し: 置かない。ただしモニターの電源が切れた合図（`WM_POWERBROADCAST` の `GUID_CONSOLE_DISPLAY_STATE`）で止める事を段 1 の始めない条件に足せるかを、実装の席が確かめる。
-4. 始まるまでが 5 分〜5 分 30 秒になる事と、電池・リモート・全画面に替わってから止まるまで最大 30 秒かかる事。設計席の推し: これでよい（30 秒おきの 1 本のタイマーにして、打鍵とマウスの道に処理を足さないための幅）。
-5. 「速さ優先」の組で `idleplay` を切る、は今の組の決まり（打鍵の増分で決まる）では書けない。組は触らず、切りたい人は `:set noidleplay` か設定の面で切る、でよいか。
+hide の言葉:「ペン先はもっと小より少し小さく。あとは全部推しで」。
+
+1. 設定の持ち方は**甲**（`features=` の名前 4 つ・決定 7）。乙は採らない（却下した選択肢）。
+2. ペン先の大きさは**本文の 1 行の高さの 1.0 倍**（`idle_nib_height_percent` は 100・動く案のページの「もっと小」の 1.2 倍より少し小さく）。橙の線は 2 DIP。
+3. 長く出したままの上限は**置かない**。モニターの電源が切れた合図（`WM_POWERBROADCAST` の `GUID_CONSOLE_DISPLAY_STATE`）で止める事を段 1 の始めない条件に足せるかは、段 1 の実装の席が確かめる。
+4. 始まるまでが 5 分〜5 分 30 秒になる事と、電池・リモート・全画面に替わってから止まるまで最大 30 秒かかる事は**これでよい**（30 秒おきの 1 本のタイマー）。
+5. 組（速さ優先 / おすすめ / 全部オン）は `idleplay` を触らない。切りたい人は `:set noidleplay` か設定の面で切る。
+
+### まだ決まっていない事
+
+- 起動画面を薄くする濃さ（`idle_play_veil_percent` の仮の値 75）。段 1 の実機の試用で hide が見る。
+- 動きの速さの細部（段 1 の実機の試用で hide が見る）。
 
 ## 設計席の裁定（2026-12-07）
 
