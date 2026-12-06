@@ -13,10 +13,10 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 
 ## 決定
 
-1. **展開は core の純関数 1 本。** 入口は `core::emmet_expanded(EmmetRequest) -> std::expected<EmmetExpansion, EmmetFailure>`。中は読む（`emmet_parsed`）→ 解く（`emmet_resolved`）→ 書く（`emmet_rendered`）の 3 段で、時刻・OS・スレッド・ロケールに触れない。失敗は閉じた enum `EmmetFailure{unreadable, too_large}`。上限は省略記法 4,096 バイト（`emmet_abbreviation_limit`）・要素 10,000（`emmet_node_limit`）・深さ 64（`emmet_depth_limit`。`>` と組 `( )` の入れ子を 1 段ずつ数える。木を再帰で歩くので呼び出しの積み上げを有界にする）・展開した本文 1 MiB（`emmet_output_limit`。書く段が書きながら数え、越えたら残りを書かずに断る）。
+1. **展開は core の純関数 1 本。** 入口は `core::emmet_expanded(EmmetRequest) -> std::expected<EmmetExpansion, EmmetFailure>`。中は読む（`emmet_parsed`）→ 解く（`emmet_resolved`）→ 書く（`emmet_rendered`）の 3 段で、時刻・OS・スレッド・ロケールに触れない。失敗は閉じた enum `EmmetFailure{unreadable, too_large}`。上限は省略記法 4,096 バイト（`emmet_abbreviation_limit`）・要素 10,000（`emmet_node_limit`）・深さ 64（`emmet_depth_limit`。`>` と組 `( )` の入れ子を 1 段ずつ数える。木を再帰で歩くので呼び出しの積み上げを有界にする）・展開した本文 1 MiB（`emmet_output_limit`。書く段が書きながら数え、越えたら残りを書かずに断る。その前に、読んだ木から必ず書かれるバイト数の下限 `emmet_output_floor`（文字のうち跳び先・番号・逃がしで変わり得る字を除いた字の数 × 回数）が同じ上限を越えれば、解く段が回数を広げた写しを作る前に断る。下限なので通る列の出力は変わらない）。
 2. **段 1 の記法と期待値。** 子 `>`・兄弟 `+`・上る `^`・回数 `*N`・組 `( )`・`#id`・`.class`・`[attr=value]`・`{text}`・番号 `$` `$$`・閉じる印 `/`・省いたタグ（`.a` → `div`・`ul>.a` → `li`・行内の親の下は `span`）・別名（`a` `img` `input:text` `link:css` `!` など。表は `EmmetSnippets.cpp` の 1 つで、値は上流の `snippets/html.json` の全部の行の写し・名前 202）・逃がし `\x`（上流と同じく `x` の字として読み、番号 `$` と `{ }` の数えから外す。名前は番号を置いた後、値と文字は書く段で外す）。**期待値は上流の出力**: `emmet` 2.4.11 の `expand` に打って写した物を試験（`--emmet`）に置き、出どころを試験の頭に書く。上流のコードは入れない（`third_party` の決まりの外・同じ振る舞いを自分で書いた）。
 3. **出力の形は上流の HTML の書き方と同じ。** 行内の要素（上流の `inlineElements`）は同じ行に並べ、3 つ以上続けば行を分ける（`output.inlineBreak`）。`html` の子は字下げしない（`formatSkip`）。空の `body` は中に空の行を置く（`formatForce`）。値の無い真偽の属性は名前を値にする。出力の形 `EmmetSyntax` は `html`（HTML・PHP・Markdown）と `xml`（XML・空要素を `<br/>`）の 2 つ。
-4. **切り出しと字下げ。** 省略記法はキャレットの左から、上流の `extract` と同じ考えで切る（使える文字と対応の取れた括弧が続く限り・`[ ]` `{ }` の中はどの文字でも・HTML のタグの終わりの `>` で止まる・頭の演算子は外す）。controller は左の 4,096 バイトの窓だけを読み、窓の頭まで続く列は断る。2 行目からの各行に展開した行の字下げを付け、1 段は Vim の字下げの値（`state.vim_indent()`・`:set shiftwidth` `expandtab`。整形と同じく通常モードも同じ値で、既定は Tab 1 つ＝上流の既定 `\t` と同じ）。改行は本文の形（`TextBuffer` の `LineEnding`）。
+4. **切り出しと字下げ。** 省略記法はキャレットの左から、上流の `extract` と同じ考えで切る（使える文字と対応の取れた括弧が続く限り・`[ ]` `{ }` の中はどの文字でも・HTML のタグの終わりの `>` で止まる（タグは `<` の次が上流の `isIdent` と同じ英字・数字・`-`・`:` か `/` の物・`<2>` `<:a>` もタグ）・頭の演算子は外す）。controller は左の 4,096 バイトの窓だけを読み、窓の頭まで続く列は断る。2 行目からの各行に展開した行の字下げを付け、1 段は Vim の字下げの値（`state.vim_indent()`・`:set shiftwidth` `expandtab`。整形と同じく通常モードも同じ値で、既定は Tab 1 つ＝上流の既定 `\t` と同じ）。改行は本文の形（`TextBuffer` の `LineEnding`）。
 5. **適用は 1 回の編集。** `replace(区間, 展開, EditBoundary::separate)` の 1 回で、undo 1 回で省略記法に戻る（戻り先は `replace` が書く `Edit.restore`）。キャレットは最初の跳び先（上流の番号が最も小さいタブ止まり）: 空の属性の値か空の要素の中は空の区間、仮の値（`input` の `text`・`!` の `device-width`）はその文字の区間。通常モードは仮の値を選んだ形（打てば置き換わる）、Vim の INSERT は仮の値の頭。跳び先の無い展開（`br`）は終わり。Tab で次の跳び先へ巡るのは段 2。
 6. **操作 `expand_abbreviation`「Emmet の省略記法を展開」。** `EditorOperation` の末尾に 1 値・鍵なし（両方のモードの F1 の一覧）・意図 `ExpandAbbreviation`（使う人の操作・本文を書くので全面のプレビューの間は通さない）。通常モードと Vim の INSERT で展開し、Vim の INSERT では F1 の一覧から選ぶ貼り付け（ADR 0157）と同じく engine を通さない（`.` と録画には載らない）。Vim の NORMAL / VISUAL は F5（ADR 0175）と同じく展開せず 1 行知らせ、待ちの途中なら Esc の道で取り消す。選択があれば段 1 では断る（選択を包むのは段 2）。
 7. **知らせは 4 つ。** 対象でない言語・展開できる省略記法が無い（読めない・大きすぎるも同じ文）・選択がある・INSERT でない。どれも本文を変えない（ARC-010）。
@@ -29,7 +29,7 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 ## 強制
 
 - 網羅: 出力の形と失敗の enum は `switch` を通る所が無い（表と `==`）。言語 → 形は表 `emmet_languages` の 4 行。
-- 契約: `nib_tests --emmet`（上流の出力 190 件・逃がし 23 件・別名の表の全部の名前 193 件と断る 9 件・字下げ / 基準の字下げ / 改行 3 件・切り出し 32 件・失敗と上限（要素・深さ・組の入れ子・長さ・本文 1 MiB の前後・`span*10000`）・controller の通常モード / Vim の INSERT と `u` / 窓の頭 / 断る道）。
+- 契約: `nib_tests --emmet`（上流の出力 190 件・逃がし 23 件・別名の表の全部の名前 193 件と断る 9 件・字下げ / 基準の字下げ / 改行 3 件・切り出し 44 件・失敗と上限（要素・深さ・組の入れ子・長さ・本文 1 MiB の前後・下限が上流の全部の通る列で本文を越えない事と 1 MiB の境・`span*10000`）・controller の通常モード / Vim の INSERT と `u` / 窓の頭 / 断る道）。
 - 文: `UiMessage` の 6 値（CNF-016）。操作の表の行（`operation_texts` `operation_bindings` `operation_readings` `runner_of`）。
 
 ## 結果

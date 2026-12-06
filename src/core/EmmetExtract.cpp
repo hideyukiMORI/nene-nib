@@ -18,8 +18,15 @@ namespace
     return closing == ')' ? '(' : closing == ']' ? '[' : '{';
 }
 
+// HTML の名前の 1 字（上流の extract の isIdent と同じ集合: 英字・数字・`-`・`:`）。
+[[nodiscard]] constexpr bool is_tag_name_character(char letter) noexcept
+{
+    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
+           (letter >= '0' && letter <= '9') || letter == '-' || letter == ':';
+}
+
 // end の手前の `>` が HTML のタグを閉じるか（同じ窓の最後の `<` から `>` までに `>` が無く、`<` の
-// 次が英字か `/`）。
+// 次が名前の 1 字か `/`・`<2>` `<->` `<:a>` も上流と同じくタグ）。
 [[nodiscard]] bool closes_tag(std::string_view before, std::size_t end) noexcept
 {
     const std::size_t angle = before.rfind('<', end - 1);
@@ -28,8 +35,7 @@ namespace
         return false;
     }
     const char first = before[angle + 1];
-    const bool named = (first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z');
-    return (named || first == '/') &&
+    return (is_tag_name_character(first) || first == '/') &&
            before.substr(angle + 1, end - angle - 2).find('>') == std::string_view::npos;
 }
 

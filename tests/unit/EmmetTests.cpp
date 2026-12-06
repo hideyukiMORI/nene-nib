@@ -484,7 +484,19 @@ constexpr std::array<LayoutCase, 3> layout_cases{{
 // 行頭からキャレットまでの文字 → 省略記法の始まり（上流の extract の start）。
 using ExtractCase = std::tuple<std::string_view, std::optional<std::size_t>>;
 
-const std::array<ExtractCase, 32> extract_cases{{
+const std::array<ExtractCase, 44> extract_cases{{
+    {"<2>", std::nullopt},
+    {"<1x>", std::nullopt},
+    {"<->", std::nullopt},
+    {"<:a>", std::nullopt},
+    {"<2>ul", 3U},
+    {"<1x>ul", 4U},
+    {"<->ul", 3U},
+    {"<:a>ul", 4U},
+    {"<div>ul>li", 5U},
+    {"</p>ul", 4U},
+    {"<br/>ul", 5U},
+    {"x<y>ul", 4U},
     {"li.i\\$*2", 5U},
     {"div\\.x", 4U},
     {"p{C:\\path}", 0U},
@@ -624,6 +636,47 @@ void verify_snippet_table()
     }
 }
 
+[[nodiscard]] std::size_t floor_of(std::string_view abbreviation)
+{
+    return core::emmet_output_floor(core::emmet_parsed(abbreviation).value());
+}
+
+// 解く段の前の下限（emmet_output_floor）: 通る列では実際の本文より大きくならず、`p{4,000 字}*9999` は
+// 写しを作る前に越える。境は文字だけの節の 1024 回（上流の長さは 1024 × 字数 + 1023: 1,023 字で
+// 1,048,575 が通り、1,024 字で 1,049,599 が書く段で断られ、1,025 字は下限で断られる）。
+void verify_output_floor()
+{
+    for (const auto &cases : {std::span<const UpstreamCase>{upstream_cases},
+                              std::span<const UpstreamCase>{escape_cases},
+                              std::span<const UpstreamCase>{snippet_cases}})
+    {
+        for (const auto &[abbreviation, syntax, expected] : cases)
+        {
+            const auto expansion =
+                core::emmet_expanded(core::EmmetRequest{abbreviation, syntax, "\t", "", "\n"});
+            expect(expansion.has_value() &&
+                       floor_of(abbreviation) <= expansion.value().text.size(),
+                   "the output floor never exceeds the written expansion");
+        }
+    }
+    const std::string under = "{" + std::string(1023, 'x') + "}*1024";
+    const auto written = core::emmet_expanded(
+        core::EmmetRequest{under, core::EmmetSyntax::html, "\t", "", "\n"});
+    expect(floor_of(under) == 1023U * 1024U && written.has_value() &&
+               written.value().text.size() == core::emmet_output_limit - 1U,
+           "an expansion just under the limit passes the floor and is written");
+    const std::string at_limit = "{" + std::string(1024, 'x') + "}*1024";
+    expect(floor_of(at_limit) == core::emmet_output_limit &&
+               failure_of(at_limit) == core::EmmetFailure::too_large,
+           "a floor at the limit is left to the writing stage, which refuses it");
+    const std::string over = "{" + std::string(1025, 'x') + "}*1024";
+    expect(floor_of(over) > core::emmet_output_limit &&
+               failure_of(over) == core::EmmetFailure::too_large &&
+               floor_of("p{" + std::string(4000, 'x') + "}*9999") > core::emmet_output_limit &&
+               floor_of("p{" + std::string(4088, 'x') + "}*256") <= core::emmet_output_limit,
+           "a floor over the limit is refused before the repeats are copied");
+}
+
 // 出力の大きさ（決定 1）: 書く段が 1 MiB を越えたら断り、すぐ下は通る。行内の要素の数えは 3 で打ち切る。
 void verify_output_limits()
 {
@@ -636,6 +689,7 @@ void verify_output_limits()
                failure_of("p{" + std::string(4000, 'x') + "}*9999") ==
                    core::EmmetFailure::too_large,
            "an expansion over the output limit is refused as too large");
+    verify_output_floor();
     // 上流の span*10000 は `<span></span>` を改行で 10,000 個並べた物（道具で確かめた）。
     std::string spans = "<span>";
     spans += jump_open;

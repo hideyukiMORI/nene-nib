@@ -385,7 +385,49 @@ void render_node(EmmetOutput &out, Siblings items, std::size_t index, const Emme
     }
     out.level -= step;
 }
+// emmet_output_floor の頭打ち。足す 2 つがどちらもこれ以下なので和は溢れない。
+constexpr std::size_t floor_cap = emmet_output_limit + 1U;
+
+// 書く段が必ず 1 字ずつ書く字か（write_value で消えたり変わったりし得る字を除く）。
+[[nodiscard]] constexpr bool always_written(char letter) noexcept
+{
+    constexpr std::string_view changed = "\\${}:";
+    return !is_digit(letter) && changed.find(letter) == std::string_view::npos;
+}
+
+[[nodiscard]] std::size_t floor_of(const EmmetNode &node) noexcept;
+
+[[nodiscard]] std::size_t floor_of(Siblings nodes) noexcept
+{
+    std::size_t sum = 0;
+    for (const EmmetNode &node : nodes)
+    {
+        sum = std::min(sum + floor_of(node), floor_cap);
+    }
+    return sum;
+}
+
+// 節 1 つの下限。組の文字は数えない（組を開くと組の文字は残らない）。
+std::size_t floor_of(const EmmetNode &node) noexcept
+{
+    const std::size_t own =
+        node.group || !node.text.has_value()
+            ? 0U
+            : static_cast<std::size_t>(std::ranges::count_if(node.text.value(), always_written));
+    const std::size_t once =
+        std::min(std::min(own, floor_cap) + floor_of(Siblings{node.children}), floor_cap);
+    if (once == 0)
+    {
+        return 0;
+    }
+    return node.repeat > floor_cap / once ? floor_cap : std::min(once * node.repeat, floor_cap);
+}
 } // namespace
+
+std::size_t emmet_output_floor(const EmmetNode &parsed) noexcept
+{
+    return floor_of(parsed);
+}
 
 std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root,
                                                            const EmmetRequest &request)
