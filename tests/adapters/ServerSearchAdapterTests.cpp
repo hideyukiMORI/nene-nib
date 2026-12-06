@@ -7,6 +7,7 @@
 // に載せない（何も起こさず、窓も出さない）。
 #include "FoundLanguageServer.hpp"
 #include "KnownLanguageServers.hpp"
+#include "LanguageServerCandidate.hpp"
 #include "LanguageServerProbe.hpp"
 #include "ServerSearch.hpp"
 #include "ServerSearchPlaces.hpp"
@@ -104,17 +105,39 @@ struct Places
     adapters::ServerSearchPlaces places;
 };
 
+// 拡張の置き場 root: 2025.4.0 と 2025.10.0 はスクリプトが在り、2026.1.0 は無い（新しい版でも
+// 選ばない）。関係の無い拡張と `-preview-<版>` は同じ相対パスのスクリプトを持つが、名前で外れる
+// （#2144 のレビュー）。
+void make_extensions(const std::wstring &root)
+{
+    for (const std::wstring_view name :
+         {L"ms-vscode.powershell-2025.4.0", L"ms-vscode.powershell-2025.10.0",
+          L"ms-vscode.powershell-2026.1.0", L"other.ext-9999.0.0",
+          L"ms-vscode.powershell-preview-2027.1.0"})
+    {
+        const std::wstring folder = under(root, name);
+        make_folder(folder);
+        make_folder(under(folder, L"modules"));
+        if (name != L"ms-vscode.powershell-2026.1.0")
+        {
+            make_file(under(folder, L"modules\\Start-EditorServices.ps1"), "#");
+        }
+    }
+}
+
 [[nodiscard]] Places made_places()
 {
     const std::wstring root = current_folder();
     for (const std::wstring_view folder :
          {L"bin", L"tools", L"node", L"npm", L"npm\\node_modules", L"npm\\node_modules\\pyright",
           L"npm\\node_modules\\pyright\\dist", L"npm\\node_modules\\evil",
-          L"npm\\node_modules\\hollow", L"bin\\lua-language-server.exe"})
+          L"npm\\node_modules\\hollow", L"bin\\lua-language-server.exe", L"ext"})
     {
         make_folder(under(root, folder));
     }
     make_file(under(root, L"bin\\clangd.exe"), "MZ");
+    make_file(under(root, L"bin\\pwsh.exe"), "MZ");
+    make_extensions(under(root, L"ext"));
     make_file(under(root, L"bin\\gopls.cmd"), "@echo off");
     make_file(under(root, L"tools\\rust-analyzer.exe"), "MZ");
     make_file(under(root, L"node\\node.exe"), "MZ");
@@ -127,7 +150,8 @@ struct Places
               R"({"name":"hollow","bin":{"hollow":"cli.js"}})");
     return Places{root, adapters::ServerSearchPlaces{
                             {under(root, L"bin"), under(root, L"tools"), under(root, L"node")},
-                            {under(root, L"npm")}}};
+                            {under(root, L"npm")},
+                            {under(root, L"ext")}}};
 }
 
 [[nodiscard]] std::vector<app::LanguageServerProbe> sample_probes()
@@ -140,7 +164,10 @@ struct Places
             {"evil", "evil"},
             {"hollow", "hollow"},
             {"x", "../npm"},
-            {"node", ""}};
+            {"node", ""},
+            {"pwsh", "", "ms-vscode.powershell", "modules\\Start-EditorServices.ps1"},
+            {"absent", "", "ms-vscode.powershell", "modules\\Start-EditorServices.ps1"},
+            {"pwsh", "", "ms-vscode.powershell", "..\\Start-EditorServices.ps1"}};
 }
 
 // 見つかった物の実行ファイルとスクリプトのパス（無ければ空）。
@@ -178,6 +205,29 @@ void verify_found(const Places &made)
         "an npm server is node.exe and the script its package.json names");
     expect(!found.at(5).has_value() && !found.at(6).has_value() && !found.at(7).has_value(),
            "a bin outside its package, a missing script and a bad package name are not found");
+    expect(executable_of(found.at(9)) == utf8_of(under(made.root, L"bin\\pwsh.exe")) &&
+               script_of(found.at(9)) ==
+                   utf8_of(under(made.root, L"ext\\ms-vscode.powershell-2025.10.0\\modules\\"
+                                            L"Start-EditorServices.ps1")),
+           "an extension script is the newest version that has it, paired with its program, and "
+           "an unrelated extension or the preview extension with the same script is not chosen");
+    expect(!found.at(10).has_value() && !found.at(11).has_value(),
+           "without the program or with a script outside the extension nothing is found");
+    auto no_extension = made.places;
+    no_extension.extension_roots.clear();
+    expect(!adapters::find_language_servers(sample_probes(), no_extension, {}).at(9).has_value(),
+           "without an extension place the extension script is not found");
+    auto missing_extension = made.places;
+    missing_extension.extension_roots = {under(made.root, L"absent-ext")};
+    expect(!adapters::find_language_servers(sample_probes(), missing_extension, {})
+                .at(9)
+                .has_value(),
+           "an extension place whose folder does not exist finds nothing");
+    missing_extension.extension_roots.push_back(under(made.root, L"ext"));
+    expect(script_of(adapters::find_language_servers(sample_probes(), missing_extension, {})
+                         .at(9)) == utf8_of(under(made.root, L"ext\\ms-vscode.powershell-2025.10.0"
+                                                             L"\\modules\\Start-EditorServices.ps1")),
+           "a missing extension place is skipped and the next place is searched");
     auto no_node = made.places;
     no_node.folders = {under(made.root, L"bin")};
     const auto without = adapters::find_language_servers(sample_probes(), no_node, {});
@@ -233,20 +283,25 @@ void verify_worker(const Places &made)
     expect(!search.collect().has_value(), "the result is taken once");
 }
 
-// この機械の置き場で表の候補を探して出す（`--system`・CTest に載せない）。
+// この機械の置き場で表の候補を探して出す（`--system`・CTest に載せない）。見つかった物は「使う」が
+// 書く命令の行も出す（#2136）。
 int print_system()
 {
     std::vector<app::LanguageServerProbe> probes;
+    std::vector<core::LanguageServerCandidate> candidates;
     for (const auto &row : core::known_language_servers())
     {
         for (const auto &candidate : row.candidates)
         {
-            probes.push_back(app::LanguageServerProbe{std::string{candidate.program},
-                                                      std::string{candidate.package}});
+            probes.push_back(app::LanguageServerProbe{
+                std::string{candidate.program}, std::string{candidate.package},
+                std::string{candidate.extension}, std::string{candidate.script}});
+            candidates.push_back(candidate);
         }
     }
     const auto places = adapters::system_search_places();
-    std::printf("%zu folders, %zu npm roots\n", places.folders.size(), places.npm_roots.size());
+    std::printf("%zu folders, %zu npm roots, %zu extension roots\n", places.folders.size(),
+                places.npm_roots.size(), places.extension_roots.size());
     const auto found = adapters::find_language_servers(probes, places, {});
     for (std::size_t index = 0; index < probes.size(); ++index)
     {
@@ -254,6 +309,15 @@ int print_system()
         const std::string script = script_of(found.at(index));
         std::printf("%-30s %s %s\n", probes.at(index).program.c_str(),
                     executable.empty() ? "-" : executable.c_str(), script.c_str());
+        const auto &candidate = candidates.at(index);
+        const auto line =
+            executable.empty() ? std::nullopt
+                               : core::language_server_command_text(executable, candidate.leading,
+                                                                    script, candidate.arguments);
+        if (line.has_value())
+        {
+            std::printf("%-30s command: %s\n", "", line.value().c_str());
+        }
     }
     return 0;
 }

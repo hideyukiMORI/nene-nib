@@ -294,6 +294,64 @@ found_program(const ServerSearchPlaces &places, const application::LanguageServe
     return found;
 }
 
+// 拡張の置き場 root の直下の `<extension>-<版>` のフォルダのうち、script のファイルが在って版の
+// いちばん新しい物の script の絶対パス（版の比べは core::newest_extension_folder・#2136）。名前を
+// 先に core::extension_folder で振り分け、当たったフォルダの中だけを見る（ほかの拡張を覗かない・
+// D132 は `ms-vscode.powershell-<版>` を読む事だけ）。
+[[nodiscard]] std::optional<std::wstring>
+extension_script(const std::wstring &root, const application::LanguageServerProbe &probe,
+                 const std::wstring &script)
+{
+    std::vector<std::string> names;
+    std::vector<std::wstring> files;
+    for (const auto &folder : subfolders(root))
+    {
+        const auto name = core::to_utf8(folder.substr(folder.find_last_of(L'\\') + 1));
+        if (!name.has_value() || !core::extension_folder(name.value(), probe.extension))
+        {
+            continue;
+        }
+        std::wstring file = joined(folder, script);
+        if (plain_file(file))
+        {
+            names.push_back(name.value());
+            files.push_back(std::move(file));
+        }
+    }
+    const auto newest = core::newest_extension_folder(names, probe.extension);
+    return newest.has_value() ? std::optional{files.at(newest.value())} : std::nullopt;
+}
+
+// VS Code の拡張に入ったスクリプトの候補（置き場を順に見て最初に見つかった物と、folders から
+// 探した program の実行ファイルの組・#2136）。script が空・`..` を含めば見つからない。
+[[nodiscard]] std::optional<application::FoundLanguageServer>
+found_extension(const ServerSearchPlaces &places, const application::LanguageServerProbe &probe)
+{
+    const auto script = core::to_utf16(probe.script);
+    if (!script.has_value() || script.value().empty() ||
+        script.value().find(L"..") != std::wstring::npos)
+    {
+        return std::nullopt;
+    }
+    std::optional<std::wstring> file;
+    for (const auto &root : places.extension_roots)
+    {
+        file = extension_script(root, probe, script.value());
+        if (file.has_value())
+        {
+            break;
+        }
+    }
+    auto found = file.has_value() ? found_program(places, probe) : std::nullopt;
+    auto path = file.has_value() ? path_of(file.value()) : std::nullopt;
+    if (!found.has_value() || !path.has_value())
+    {
+        return std::nullopt;
+    }
+    found.value().script = std::move(path);
+    return found;
+}
+
 // folder が探してよい置き場か（UNC の段と、割り当てたネットワークのドライブの段は探さない）。
 [[nodiscard]] bool local_place(const std::wstring &folder)
 {
@@ -386,6 +444,11 @@ find_language_servers(const std::vector<application::LanguageServerProbe> &probe
             found.emplace_back(std::nullopt);
             continue;
         }
+        if (!probe.extension.empty())
+        {
+            found.push_back(found_extension(places, probe));
+            continue;
+        }
         found.push_back(probe.package.empty() ? found_program(places, probe)
                                               : found_npm(places, probe, node_search));
     }
@@ -413,8 +476,10 @@ ServerSearchPlaces system_search_places()
     push_visual_studio(places.folders, environment(L"ProgramFiles(x86)"));
     places.npm_roots = path;
     push_beneath(places.npm_roots, environment(L"APPDATA"), L"npm");
+    push_beneath(places.extension_roots, profile, L".vscode\\extensions");
     places.folders = local_places(std::move(places.folders));
     places.npm_roots = local_places(std::move(places.npm_roots));
+    places.extension_roots = local_places(std::move(places.extension_roots));
     return places;
 }
 } // namespace nenenib::adapters::win32
