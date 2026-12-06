@@ -1,6 +1,7 @@
 # 1.3.0 の公開（2026-12-02・公開の記録の前半）
 
 公開の記録の前半（席 P6・#2124・節立ては [release-1.2.0-2026-11-25.md](release-1.2.0-2026-11-25.md) と同じ）。この PR で書いたのは「決め」・「範囲」と表・「中身の一覧」・「この版が書く設定の版と鍵の集合」・「公開元」の分かる所・「根拠」・「既知の限界」・「残るリスク」で、**「梱包」「GitHub の公開」「Microsoft Store の提出」「公開の結果」は設計席が本番の梱包と公開の後に埋める**。**この記録を置いた時点では、1.3.0 はまだ梱包も公開も申請もしていない**（公開版は 1.2.0・公開元 `b8f0a919`）。
+**追記（2026-12-05・#2139）**: 梱包・Store の申請と認定・GitHub の公開まで済み、下の 4 節を埋めた。公開版は 1.3.0。
 この文書 PR（#2124）の merge の commit が 1.3.0 の公開元になる（1.0.0 / 1.1.0 / 1.2.0 と同じ形）。1.3.0 は Microsoft Store の 4 回目の申請（3 回目の「更新」）。手順の正本は [DEVELOPMENT_WORKFLOW.md](../DEVELOPMENT_WORKFLOW.md) の公開の節、Store の欄は [submission.md](../store/submission.md) と [msix.md](../store/msix.md)、掲載文は [listing.md](../store/listing.md)（PR #2118）、スクリーンショットは [screenshots.md](../store/screenshots.md)（PR #2123）、リポジトリの外の手順と道具は `D:/NeNeNib/evidence/v1.3.0-release/`（手順書 `README.md` `hide-checklist.md`・決めの一覧 `open-questions.md`・公開の文の下書き `release-notes.md`）。
 
 ## 決め（2026-12-01〜12-02・施主 hide）
@@ -169,7 +170,7 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,101 件（1.2.0 の公開元
 
 ## GitHub の公開
 
-未実施（Store の認定の後に、日本語・英語・簡体中文の 3 段の本文で出す・D129 の (2)・1.2.0 の H-10 と同じ順）。
+tag `v1.3.0` → 公開元 `6ca9b4be36d26797bbf0c9fb3bd6795d4e81daf6`・題 `NeNe Nib 1.3.0`（draft でも pre-release でもない）・2026-12-05 22:57:21 JST・https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0 ・添付は `NeNeNib-1.3.0-windows-x64.zip`（SHA-256 `607266ff5bf4e4e1f0619f4b8c2d5c13c125bd73134746a78710d31fedb858ec`）と `SHA256SUMS`。本文は日本語・英語・簡体中文の 3 段（D129 の (2)）。再取得の照合 `verify-publication.py` は `"result": "pass"`（`downloadedBytesMatch` true・`zipContentsMatch` true・release id 470366240）。公開は Store の認定を hide が知らせた後（2026-12-05）に、hide の「GitHub に 1.3.0 を出して」を受けて設計席が `publish.ps1` で行った。本文の Store の欄は「2026-12-03 に更新を申請し、認定されました」（公開された日付は書いていない）。
 
 ## Microsoft Store の提出
 
@@ -181,10 +182,10 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,101 件（1.2.0 の公開元
 | 実機の確かめ（手順 5・6） | hide | 全部 OK | Store の 1.2.0.0 の上に自己署名の 1.3.0.0 を外さずに入れた。1.2.0 の設定とタブをそのまま読み、読むだけでは `settings.v7` と `folders.v1` を作らない（`settings.v6` の指紋は不変）。1.2.0 と 1.3.0 を行き来しても壊れず、互いの変えた設定は見えない（6-D）。言語サーバー（clangd）: クイックフィックスの一覧は「remove #include directive」の 1 つ（`;` を足す直し方は clangd が出さなかった）・当てた後は Ctrl+Z も `u` も 1 回で戻る（ADR 0194 の決定 9）・名前の変更は 3 ファイル 3 か所でディスクは不変・`grn` で戻すと「there is no symbol at the given location」（#2061 と同じ） |
 | WACK（手順 8） | hide | `OVERALL_RESULT="PASS"` | 報告の生成 2026-12-03 22:50:51・`APP_NAME="HideyukiMori.NeNeNib"`・`APP_VERSION="1.3.0.0"`・`APP_TYPE="Centennial"`・`PARTIAL_RUN="FALSE"`・WACK `10.0.26100.7705`・OS `10.0.26300.0`・報告 `D:/NeNeNib/releases/v1.3.0/wack/report.xml`（ID `0ba669ce03e991680f4648a9f7c98fe4`） |
 | 更新の申請（Submission 5） | hide | 提出・Pre-processing | 2026-12-03 23:12 ごろ（JST・hide の画面の写し）・Partner Center。価格と提供・プロパティ・申請オプションは Unchanged、年齢区分は Complete（アンケートは触っていない）、パッケージは Validated、掲載は 3 言語とも新機能・説明・スクリーンショット 6 枚と説明を差し替えた。`runFullTrust` の理由の欄は空で出たので同じ文を貼った（[submission.md](../store/submission.md) の「1.3.0 の更新の申請」） |
-| 認定・Store で公開 | Microsoft | 待ち | |
+| 認定・Store で公開 | Microsoft | 認定（hide の知らせ）・この PC に配られた | 2026-12-05 に hide が認定を知らせた（認定と公開の時刻は紙に無い）。同じ日に設計席が照合: この PC の Store 版は `1.3.0.0`（`SignatureKind Store`）で、`NeNeNib.exe` の SHA-256 が ZIP の exe と同じ `dd97fe55554df4572d4c43f9be5d3d305bef965c53bddb8a41a1e19b630cf657` |
 
-GitHub の tag `v1.3.0` と Release は Store の認定の後に出す（D129 の (2)・1.2.0 と同じ順）。
+GitHub の tag `v1.3.0` と Release は Store の認定の後に出した（D129 の (2)・1.2.0 と同じ順・上の「GitHub の公開」）。
 
 ## 公開の結果
 
-未実施。
+公開版は 1.3.0（Microsoft Store と GitHub）。公開元は main `6ca9b4be`。GitHub の再取得の照合は pass で、Store 版と ZIP の exe は同じ。`settings.v7` の鍵の集合はこの版で閉じた（足すなら `settings.v8`・見本 `released_v7_settings`）。main の凍結（2026-12-02 夜から）はここで解き、次の版の PR を入れる。
