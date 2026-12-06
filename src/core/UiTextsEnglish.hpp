@@ -205,6 +205,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_expand_abbreviation_name, "Expand Emmet Abbreviation"},
     {UiMessage::operation_expand_abbreviation_description,
      "Expand the abbreviation left of the caret (such as ul>li*3) into HTML"},
+    {UiMessage::operation_toggle_restore_window_name, "Remember Window Position and Size"},
+    {UiMessage::operation_toggle_restore_window_description,
+     "Turn on or off reopening the window where it was last closed (same as :set "
+     "restorewindow!)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},

@@ -1096,11 +1096,18 @@ std::optional<core::VimRepeatFailure> EditorController::evaluate_command(std::st
 // 実行する Ex の評価（evaluate_command とオペレータ待ちの `:` が共用）。`:h` を省いた guifont= が
 // 字体の一覧を読む前で断られたら、補完と同じ読み口で一覧を 1 回だけ読んでから評価し直す（使う人が
 // 確定した命令の道だけ・起動・開く・打鍵・プレビューの道では読まない・ADR 0150 の 2026-12-01 の
-// 追補の決定 7・R19-2 の N2）。命令の形は読まず、Ex の評価の答えで決める。
+// 追補の決定 7・R19-2 の N2）。命令の形は読まず、Ex の評価の答えで決める。'restorewindow' の今の
+// 値を読む形（`rsw!` `rsw?`）も同じく、答えの印を見て window.v1 を 1 回読み直してから評価し直す
+// （ほかの窓が切り替えた後の値に従う・ADR 0199 の 2026-12-06 の追補）。
 std::expected<core::ExResult, core::ExEvaluationFailure>
 EditorController::executed_ex(std::string_view text)
 {
     auto result = evaluated_ex(text);
+    if (result && result.value().reads_restore_window)
+    {
+        static_cast<void>(reread_window_memory());
+        result = evaluated_ex(text);
+    }
     const auto *failure = result ? nullptr : std::get_if<core::ExFailure>(&result.error());
     if (failure == nullptr || *failure != core::ExFailure::invalid_font_family ||
         font_families_.has_value())
@@ -1118,7 +1125,8 @@ EditorController::evaluated_ex(std::string_view text) const
     return core::evaluate_ex(text, state_.settings(),
                              core::ExWindowState{state_.appearance(), state_.vim().highlight,
                                                  state_.vim().incsearch, state_.vim().wrapscan,
-                                                 state_.vim_indent(), given_fonts()},
+                                                 state_.vim_indent(), given_fonts(),
+                                                 window_memory_.restore},
                              state_.themes());
 }
 
@@ -1277,6 +1285,12 @@ void EditorController::apply_unsaved_ex(const core::ExResult &result)
     if (indent.has_value())
     {
         state_ = state_.with_vim_indent(indent.value());
+    }
+    // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10）。設定に載せず window.v1 へその場で書く。
+    const auto &restore_window = result.restore_window;
+    if (restore_window.has_value())
+    {
+        set_restore_window(restore_window.value());
     }
 }
 

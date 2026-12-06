@@ -122,6 +122,7 @@
 #include "ToggleExplorer.hpp"
 #include "TogglePreview.hpp"
 #include "TogglePreviewTask.hpp"
+#include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "TypeSettingsChoice.hpp"
 #include "UnregisterShell.hpp"
@@ -162,5 +163,5 @@ using EditorIntent = std::variant<
     PreviewScrollSettled, RunDiagnosticCommand, ResizeSplit, ResizePane, OpenLanguageServerLog,
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
-    ToggleRootBookmark, ExpandAbbreviation>;
+    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow>;
 } // namespace nenenib::application
