@@ -202,26 +202,16 @@ template <typename Target, typename Layouts = BodyTextLayouts> class BodyTextPai
         }
     }
 
-    // ゴーストテキスト（ADR 0200 の決定 3・#2137）。行の layout text の units（キャレット）の位置から、
-    // 保持しない字組み ghost を 1 つ重ね、x が right より右の字を切る（本文の欄の右端）。色は呼び手が
-    // 置く。位置を引けなければ偽。
-    [[nodiscard]] bool draw_ghost(IDWriteTextLayout *text, const core::LayoutRect &area,
-                                  UINT32 units, core::CaretAffinity affinity,
-                                  IDWriteTextLayout *ghost, std::int32_t right)
+    // ゴーストテキスト（ADR 0200 の決定 3・#2137）。キャレットの所 origin（呼び手が行の layout の
+    // text_layout_point から引く）から保持しない字組み ghost を 1 つ重ね、x が right より右の字を
+    // 切る（本文の欄の右端）。色は呼び手が置く。
+    void draw_ghost(D2D1_POINT_2F origin, IDWriteTextLayout *ghost, std::int32_t right)
     {
-        const auto point = text_layout_point(text, units, affinity);
-        if (!point)
-        {
-            return false;
-        }
-        const auto origin = D2D1::Point2F(static_cast<float>(area.left) + point.value().x,
-                                          static_cast<float>(area.top) + point.value().y);
         target_.PushAxisAlignedClip(D2D1::RectF(origin.x, origin.y, static_cast<float>(right),
                                                 origin.y + ghost->GetMaxHeight()),
                                     D2D1_ANTIALIAS_MODE_ALIASED);
         target_.DrawTextLayout(origin, ghost, brush_);
         target_.PopAxisAlignedClip();
-        return true;
     }
 
   private:

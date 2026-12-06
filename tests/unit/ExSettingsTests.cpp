@@ -665,8 +665,9 @@ void verify_guide_settings()
     expect(applied(controller, HistoryAction{HistoryDirection::undo}).empty(),
            "guide commands add no body undo entries");
     expect(core::command_completions("set g") ==
-                   std::vector<std::string>{"set guifont=", "set guide"} &&
-               core::command_completions("set nog") == std::vector<std::string>{"set noguide"},
+                   std::vector<std::string>{"set guifont=", "set guide", "set ghosttext"} &&
+               core::command_completions("set nog") ==
+                   std::vector<std::string>{"set noguide", "set noghosttext"},
            "guide commands are in shared Ex completion catalog");
     auto saved = core::default_editor_settings();
     saved.guide = core::GuideVisibility::hidden;

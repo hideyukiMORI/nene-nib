@@ -69,6 +69,8 @@
 #include "StatusLayoutDemand.hpp"
 #include "StatusTextLayout.hpp"
 #include "TabTipLayout.hpp"
+#include "TextLayoutFailure.hpp"
+#include "TextLayoutPoint.hpp"
 #include "TimingPort.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
@@ -413,9 +415,13 @@ class Direct2DRenderer final
     void draw_plain_line(const application::EditorFrame &frame, const BodyPane &pane,
                          const core::LayoutRect &area, const application::LineView &line);
     // ゴーストテキスト（ADR 0200 の決定 3・#2137）。frame の ghost の行のキャレットの所に重ねる。
+    // 位置は ghost_point（行の layout のキャレットの所）で引き、area の原点に足して描く。
     void draw_ghost(const application::EditorFrame &frame, const core::BodyLayout &body,
-                    IDWriteTextLayout *text, const core::LayoutRect &area,
-                    const application::LineView &line);
+                    const core::LayoutRect &area,
+                    std::expected<TextLayoutPoint, application::TextLayoutFailure> point);
+    [[nodiscard]] static std::expected<TextLayoutPoint, application::TextLayoutFailure>
+    ghost_point(const application::EditorFrame &frame, IDWriteTextLayout *text,
+                const application::LineView &line);
     // 本文の「下の飾り」（ADR 0193 の決定 2）。選択の面の後・本文の字の前に、インデントガイド →
     // （段 3 の）ペアガイドの順で描く。順を知るのはこの 1 本で、段 2・3 の飾りもここに足す。
     void draw_decorations_under(const BodyPane &pane, const core::LayoutRect &area,

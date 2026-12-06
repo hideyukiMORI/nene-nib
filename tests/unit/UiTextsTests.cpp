@@ -102,10 +102,9 @@ void verify_columns()
         "the mark and notices 3 of #1955, the symbols cut notice, the 3 empty lines and "
         "the references subject of #1958, the signature operation 2 and notices 2 of "
         "#1959, the typing sparks rows 2 of #1979, the indent guide rows and values 14 of #1975, "
-        "the pane resize rows 6 of #1972, the formatting operations 4 and notices 6 of "
-        "#1993, rename 2+1+17 of #2004, quick fix 2+1+5 of #2005, invisible rows 15 of #1977, "
-        "bracket colors 2 of #2093, marks list 1+1 of #1932, root bookmark 8 of #2102 and "
-        "ghost text 2 of #2137)");
+        "the pane resize rows 6 of #1972, formatting 4+6 of #1993, rename 2+1+17 of #2004, "
+        "quick fix 2+1+5 of #2005, invisible rows 15 of #1977, bracket colors 2 of #2093, "
+        "marks list 1+1 of #1932, root bookmark 8 of #2102 and ghost text 2 of #2137)");
     expect(placed == 60,
            "60 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

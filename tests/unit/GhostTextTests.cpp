@@ -198,7 +198,8 @@ void verify_ordinary_by_hand()
     static_cast<void>(editing.controller().apply(app::VisibleLines{shown_lines}));
     static_cast<void>(typed(editing, "alpha beta alto al"));
     const auto face = opened(editing);
-    expect(ghost_of(face) == "pha" && face.ghost.value().line == face.caret.position.line,
+    expect(ghost_of(face) == "pha" &&
+               face.ghost.value_or(app::GhostText{}).line == face.caret.position.line,
            "a face opened by hand shows the rest of the first row on the caret line");
     expect(ordinary_tab_adds_ghost(editing, face), "Tab adds exactly the ghost text");
     static_cast<void>(opened(editing));
@@ -211,11 +212,6 @@ void verify_ordinary_by_hand()
     const auto closed = editing.controller().apply_frame(app::CloseCompletion{});
     expect(!closed.ghost.has_value(), "a closed face shows no ghost");
 
-    Editing folded(plain_settings(true));
-    static_cast<void>(typed(folded, "Alpha al"));
-    const auto upper = opened(folded);
-    expect(upper.completion.has_value() && !upper.ghost.has_value(),
-           "a candidate that differs in case from the typed word shows no ghost");
     Editing same(plain_settings(true));
     static_cast<void>(typed(same, "ab ab"));
     const auto spelled = opened(same);
@@ -230,7 +226,7 @@ void verify_not_line_end()
     static_cast<void>(editing.controller().apply(app::VisibleLines{shown_lines}));
     static_cast<void>(typed(editing, "alpha al)"));
     applied(editing.controller(),
-            app::MoveCaret{core::CaretMotion::left, core::SelectionAnchoring::collapse});
+            app::MoveCaret{core::CaretMotion::previous_character, core::SelectionAnchoring::collapse});
     const auto face = opened(editing);
     expect(face.completion.has_value() && !face.ghost.has_value(),
            "no ghost when the caret is not at the line end");
@@ -244,11 +240,20 @@ void verify_ordinary_triggered()
     capable(editing, false);
     static_cast<void>(typed(editing, "x."));
     const auto shown = answered(editing, three_items);
-    expect(ghost_of(shown) == "empty" && ordinary_tab_adds_ghost(editing, shown),
-           "an automatic face shows the whole top candidate and Tab adds it");
-    static_cast<void>(typed(editing, "s"));
+    expect(ghost_of(shown) == "empty", "an automatic face shows the whole top candidate");
+    const auto first = typed(editing, "s");
     const auto narrowed = typed(editing, "w");
-    expect(ghost_of(narrowed) == "ap", "typing on an automatic face narrows the ghost");
+    expect(ghost_of(first) == "ize" && ghost_of(narrowed) == "ap" &&
+               ordinary_tab_adds_ghost(editing, narrowed),
+           "typing on an automatic face narrows the ghost and Tab adds it");
+
+    Editing folded(lsp_settings(true));
+    capable(folded, false);
+    static_cast<void>(typed(folded, "x."));
+    static_cast<void>(answered(folded, R"([{"label":"Size"}])"));
+    const auto upper = typed(folded, "s");
+    expect(upper.completion.has_value() && !upper.ghost.has_value(),
+           "a candidate that differs in case from the typed word shows no ghost");
 
     Editing before(lsp_settings(true));
     capable(before, false);
@@ -272,9 +277,14 @@ void verify_grid_and_giant()
            "no ghost in the grid display");
 
     Editing giant(plain_settings(true));
-    static_cast<void>(giant.controller().apply(app::VisibleLines{shown_lines}));
-    static_cast<void>(giant.controller().apply_frame(
-        app::InsertText{std::string(core::giant_line_threshold + 10, 'q') + " alpha al"}));
+    static_cast<void>(giant.controller().apply(
+        app::VisibleLines{shown_lines, core::TextViewGeometry{400, 20, 96}}));
+    giant.files().hold_at(std::string(source_path),
+                          Bytes{std::string(core::giant_line_threshold + 10, 'q') + " alpha al"});
+    applied(giant.controller(), app::OpenDocument{core::FilePath::parse(source_path).value()});
+    static_cast<void>(giant.controller().apply(app::SelectDisplay{core::DisplayForm::text}));
+    applied(giant.controller(),
+            app::MoveCaret{core::CaretMotion::document_end, core::SelectionAnchoring::collapse});
     const auto windowed = opened(giant);
     const bool active = std::ranges::any_of(windowed.lines, [](const app::LineView &line)
                                             { return line.window.active; });

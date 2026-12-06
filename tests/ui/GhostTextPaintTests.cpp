@@ -87,8 +87,10 @@ void check_ghost(SoftwareTarget &target, win32::BodyTextLayouts &layouts, IDWrit
         [&](ID2D1RenderTarget &context, ID2D1SolidColorBrush *brush)
         {
             win32::BodyTextPainter<ID2D1RenderTarget> painter(context, brush, layouts, failure);
-            drawn = painter.draw_ghost(line, area, line_end, core::CaretAffinity::leading, ghost,
-                                       right);
+            painter.draw_ghost(D2D1::Point2F(static_cast<float>(area.left) + end.value().x,
+                                             static_cast<float>(area.top) + end.value().y),
+                               ghost, right);
+            drawn = true;
         });
     expect(!pixels.empty() && drawn && !failure.has_value(), "the ghost text is drawn");
     expect(any_lit(pixels, caret, right), "the ghost text inks the row after the line end");
