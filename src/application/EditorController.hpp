@@ -203,6 +203,7 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TitleBarInput.hpp"
+#include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
@@ -233,6 +234,7 @@
 #include "VimStep.hpp"
 #include "VimStepSource.hpp"
 #include "VisualTextView.hpp"
+#include "WindowMemory.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -415,6 +417,9 @@ class EditorController final
     [[nodiscard]] bool minimap_shown() const noexcept;
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
     // （MessageBox・ShutdownBlockReason・ファイルの選択）を引く口で、frame を作らずに読む。
+    // 起動で窓を置く記録（ADR 0199 の決定 6）。「覚える」で記録があるときだけ値を持ち、ui が
+    // 画面の列と一緒に core::window_fit へ渡す。window.v1 は構築の中で 1 回だけ読んである。
+    [[nodiscard]] std::optional<core::WindowPlacement> window_placement() const noexcept;
     [[nodiscard]] core::DisplayLanguage display_language() const noexcept
     {
         return state_.display_language();
@@ -818,6 +823,19 @@ class EditorController final
     void accept(const ToggleBookmark &);
     // 今の root のフォルダの付け外し（ADR 0198 の決定 3）。root が空なら 1 行知らせる。
     void accept(const ToggleRootBookmark &);
+    // 窓の位置と大きさを覚えるかの反転（ADR 0199 の決定 10）。`:set restorewindow!` と同じ 1 本。
+    void accept(const ToggleRestoreWindow &);
+    // 「覚えるか」を置いて window.v1 をその場で書く（読む → restore を変える → 書く・決定 3）。
+    // 書けなければ 1 行知らせる（settings_unsaved）。
+    void set_restore_window(bool restore);
+    // window.v1 を読む 1 本（起動の構築と、閉じるとき・切り替えのときの読み直し・決定 1 と
+    // 2026-12-06 の追補）。読めれば持つ値を替え、読めなければ持つ値のまま。持つ値を返す。
+    [[nodiscard]] WindowMemory reread_window_memory();
+    // 持つ値を替えて window.v1 へ書く。書けなければ 1 行知らせる（settings_unsaved）。
+    void write_window_memory(const WindowMemory &memory);
+    // 窓が閉じるときの記録（決定 1・3・7）。覚えるなら読み直した restore を保って記録を書き、
+    // 覚えないなら書かない。書けなくても何も出さない。
+    void remember_window(const std::optional<core::WindowPlacement> &placement);
     // 付け外しの読み → 付け外し → 書きの 1 本（ファイルは bookmarks.v1、フォルダは folders.v1）。
     void toggle_file_bookmark(const core::FilePath &path);
     void toggle_folder_bookmark(const core::FilePath &folder);
@@ -2377,6 +2395,9 @@ class EditorController final
     // 面を閉じたときの書き込みが失敗し、状態の設定がまだファイルに無い（R1）。書けたとき・窓を
     // 閉じるときの書き直しの後に落とす。
     bool settings_unsaved_ = false;
+    // window.v1 の中身（ADR 0199 の決定 3）。構築の中で 1 回だけ読み、読めなければ既定（覚える・
+    // 記録なし）。「覚えるか」を切り替えたときに restore を写す。
+    WindowMemory window_memory_{};
     // いまの意図の入口（close_settings_before）で面を閉じて書けなかった。同じ意図の中の
     // retry_unsaved_settings を飛ばす（書き込みは 1 回だけ・#1835 の再確認 R-b1）。
     bool settings_write_failed_now_ = false;

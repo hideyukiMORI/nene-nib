@@ -30,6 +30,7 @@
 #include "TextLayoutPort.hpp"
 #include "ThemePort.hpp"
 #include "UiLanguagePort.hpp"
+#include "WindowPlacementPort.hpp"
 
 namespace nenenib::application
 {
@@ -99,5 +100,8 @@ struct EditorPorts
     // PC の中の言語サーバーを裏で探す（LSP 段 S4・#1945）。設定の面を開いたときと、頼んだ後の合図の
     // ときだけ呼び、起動・開く・切り替え・保存・打鍵の道では呼ばない。
     LanguageServerSearchPort &language_server_search;
+    // 窓の位置と大きさの記録 window.v1（ADR 0199 の決定 1）。起動の 1 回・窓が閉じるとき・
+    // 「覚えるか」を切り替えたときだけ呼ぶ。
+    WindowPlacementPort &window_placement;
 };
 } // namespace nenenib::application

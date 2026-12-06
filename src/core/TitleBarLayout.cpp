@@ -260,6 +260,11 @@ std::optional<TitleBarTarget> title_bar_released(const std::optional<TitleBarTar
     return released;
 }
 
+std::int32_t title_bar_band_height(std::uint32_t dpi) noexcept
+{
+    return to_pixels(band_height_dips, dpi);
+}
+
 LayoutRect minimum_window(std::uint32_t dpi) noexcept
 {
     return LayoutRect{0, 0, to_pixels(minimum_window_width_dips, dpi),

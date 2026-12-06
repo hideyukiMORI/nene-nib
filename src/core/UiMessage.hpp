@@ -178,6 +178,9 @@ enum class UiMessage : std::uint16_t
     // Emmet の省略記法の展開（#2138・ADR 0201 の決定 6）。
     operation_expand_abbreviation_name,
     operation_expand_abbreviation_description,
+    // 窓の位置と大きさを覚える（#2108・ADR 0199 の決定 10）。
+    operation_toggle_restore_window_name,
+    operation_toggle_restore_window_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,

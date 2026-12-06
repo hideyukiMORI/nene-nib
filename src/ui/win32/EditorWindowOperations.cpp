@@ -69,6 +69,7 @@
 #include "TextEncoding.hpp"
 #include "ToggleBookmark.hpp"
 #include "ToggleExplorer.hpp"
+#include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "UiMessage.hpp"
 #include "UnregisterShell.hpp"
@@ -528,6 +529,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::quick_fix, &EditorWindow::run_quick_fix},
         {core::EditorOperation::toggle_root_bookmark, &EditorWindow::run_toggle_root_bookmark},
         {core::EditorOperation::expand_abbreviation, &EditorWindow::run_expand_abbreviation},
+        {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -588,6 +590,12 @@ void EditorWindow::run_toggle_bookmark()
 void EditorWindow::run_toggle_root_bookmark()
 {
     send(application::ToggleRootBookmark{});
+}
+
+// 窓の位置と大きさを覚えるか（#2108・ADR 0199 の決定 10）。`:set restorewindow!` と同じ。
+void EditorWindow::run_toggle_restore_window()
+{
+    send(application::ToggleRestoreWindow{});
 }
 
 void EditorWindow::run_find()

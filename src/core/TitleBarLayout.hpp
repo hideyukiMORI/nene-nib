@@ -82,6 +82,9 @@ title_bar_released(const std::optional<TitleBarTarget> &pressed,
 // で返す。ui は WM_GETMINMAXINFO の ptMinTrackSize に写すだけ。
 [[nodiscard]] LayoutRect minimum_window(std::uint32_t dpi) noexcept;
 
+// タイトルバーの帯の高さ（40 DIP）の物理画素。窓の位置の判定（window_fit）がつかめる帯に使う。
+[[nodiscard]] std::int32_t title_bar_band_height(std::uint32_t dpi) noexcept;
+
 // アクティブなタブの全体がタブの領域に入る最小の動きで直した送り量（DIP）。あふれていなければ
 // 0。application は 96 DPI の入力で呼ぶ（その DPI では物理画素と DIP が一致する）。
 [[nodiscard]] std::int32_t tabs_scrolled_into_view(const TitleBarInput &input) noexcept;
