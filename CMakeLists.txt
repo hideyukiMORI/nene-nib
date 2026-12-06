@@ -98,7 +98,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerTabs.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
     src/application/EditorControllerAutosave.cpp src/application/EditorControllerPreview.cpp src/application/PreviewAnchoredBlock.cpp src/application/EditorControllerDetail.cpp
     src/application/PreviewImages.cpp
-    src/application/EditorControllerExplorer.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
+    src/application/EditorControllerExplorer.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
     src/application/DisplayQuestion.cpp src/application/GridCells.cpp src/application/GridLineRows.cpp
     src/application/AutosavePlan.cpp src/application/PasteKind.cpp src/application/VimEndOfLine.cpp
     src/application/AutosavePlan.cpp src/application/SyntaxLines.cpp src/application/DocumentDecoding.cpp
@@ -224,7 +224,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/UiLanguageTests.cpp
     tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp
-    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
+    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
     tests/unit/GuideTests.cpp
     tests/unit/ExitPlanTests.cpp
     tests/unit/DisplayTests.cpp
@@ -582,7 +582,7 @@ nenenib_target(nib_window_tests window_tests EXECUTABLE
     tests/ui/PaletteLayoutTests.cpp tests/ui/ExplorerPaintTests.cpp tests/ui/PointerPressTests.cpp tests/ui/GuideKeyWidthTests.cpp
     tests/ui/CaptionPressTests.cpp tests/ui/WindowHitTests.cpp
     tests/ui/PrintRenderTests.cpp tests/ui/MemoryXpsTarget.cpp tests/ui/MemoryPackageTarget.cpp
-    tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
+    tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/GhostTextPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
     tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp
     tests/ui/PreviewCycleKeyTests.cpp tests/ui/MinimapPaintTests.cpp tests/ui/MinimapPressTests.cpp
     tests/ui/StandardKeyTests.cpp

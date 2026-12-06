@@ -72,6 +72,7 @@ You can choose the rest of a name you have started typing from a list of suggest
 - While a language server is running, typing certain characters, such as `.`, opens the list automatically.
 - In a list that opened automatically, `Tab` inserts the chosen suggestion or the top one. `Enter` inserts only a suggestion you chose with `↑` / `↓`. If you press `Enter` without choosing one, you get a normal line break. You can also click a suggestion to insert it.
 - If your input method (IME) uses `Ctrl+Space`, use `Ctrl+I` instead.
+- While the list is open, the text that `Tab` would insert is shown in faint letters after the caret (ghost text). It appears only when the caret is at the end of a line. The faint text is not inserted, so the text does not change until you press `Tab`. If you do not want it, turn it off with **Ghost Text** in **Settings** (`Ctrl+,`) or `:set noghosttext`.
 
 ### Vim mode
 
@@ -86,6 +87,7 @@ Use these keys in INSERT.
 
 - In INSERT, too, typing one of the language server's trigger characters opens the list automatically. While the list is open, you can choose suggestions with `↑` / `↓`, `PgUp`, and `PgDn`.
 - While the list is open, `Ctrl+P` chooses suggestions. It does not open **Files and Tabs**.
+- In a list that opened automatically, the text that `Tab` would insert is shown in faint letters, as in Basic mode. It is not shown in a list opened with `Ctrl+N`.
 
 <!-- Screenshot: the list of completion suggestions (to be added) -->
 

@@ -76,6 +76,11 @@ void verify_completion_face_scope();
 void verify_vim_insert_completion();
 // 契約 --completion-face の自動で開いた面の確定（#1971・CompletionConfirmTests.cpp）。
 void verify_completion_confirm();
+// 契約 --completion-face のゴーストテキスト（#2137・GhostTextTests.cpp）。
+void verify_ghost_text();
+// ゴーストテキストの個別の場合（#2184 のレビュー 7・GhostTextCasesTests.cpp）。verify_ghost_text
+// が呼ぶ。
+void verify_ghost_text_cases();
 
 // HistoryTests.cpp
 void verify_history_contracts();
