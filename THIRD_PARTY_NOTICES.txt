@@ -52,13 +52,15 @@ github-slugger (the code points a GitHub heading anchor removes)
   CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN
   CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Emmet (the HTML abbreviation snippet values)
+Emmet (the HTML abbreviation snippet values and HTML tables)
   Version: 2.4.11
   Source: https://github.com/emmetio/emmet
-  Files: src/core/EmmetSnippets.cpp
-  (the alias table copies the values of the main rows of the upstream
-  snippets/html.json; the upstream code is not included, the expansion is
-  written independently; see docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md)
+  Files: src/core/EmmetSnippets.cpp, src/core/EmmetTags.cpp
+  (the alias table copies the values of all rows of the upstream
+  snippets/html.json; the HTML tables copy the upstream output.inlineElements,
+  output.booleanAttributes and elementMap; the upstream code is not included,
+  the expansion is written independently;
+  see docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md)
 
   MIT License
 

@@ -159,7 +159,7 @@ In HTML, XML, PHP, and Markdown documents, a short form such as `ul>li.item*3` (
 | `div#main>p{Hello}` | a `<div id="main">` with `<p>Hello</p>` inside |
 | `!` | an HTML5 skeleton |
 
-After the expansion, the caret stops in the first empty attribute or empty tag. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. It has no key yet.
+After the expansion, the caret stops in the first empty attribute or empty tag. When there is a placeholder value, such as `text` in `input`, the value is selected, so typing replaces it (in Vim mode's INSERT, the caret stops at the start of the value). For something with no place to stop, such as `br`, the caret stops at the end of the expansion. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. It has no key yet.
 
 ## Going further: Characters with accents and dakuten
 
