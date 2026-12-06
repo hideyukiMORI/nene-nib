@@ -104,8 +104,7 @@ void verify_columns()
         "#1959, the typing sparks rows 2 of #1979, the indent guide rows and values 14 of #1975, "
         "the pane resize rows 6 of #1972, the formatting operations 4 and notices 6 of "
         "#1993, rename 2+1+17 of #2004, quick fix 2+1+5 of #2005, invisible rows 15 of #1977, "
-        "bracket colors 2 of #2093, marks 2 of #1932, root marks 8 of #2102, emmet 6 of #2138, "
-        "window 2 of #2108)");
+        "brackets 2 #2093, marks 2 #1932, root 8 #2102, emmet 6 #2138, window 2 #2108)");
     expect(placed == 60,
            "60 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
