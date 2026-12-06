@@ -16,7 +16,8 @@ inline constexpr std::size_t emmet_depth_limit = 64;
 inline constexpr std::size_t emmet_node_limit = 10000;
 
 // 省略記法を読んだ木（ADR 0201 の決定 2）。根は名前の無い組で、子が読んだ並び。記法は子 `>`・
-// 兄弟 `+`・上る `^`・回数 `*N`・組 `( )`・`#id`・`.class`・`[attr=value]`・`{text}`・閉じる印 `/`。
-// 終わりの演算子（`div>`）と閉じない組（`(div`）は上流と同じく許す。読めない列は unreadable。
+// 兄弟 `+`・上る `^`・回数 `*N`・組 `( )`・`#id`・`.class`・`[attr=value]`・`{text}`・閉じる印 `/`・
+// 逃がし `\x`（木には `\x` のまま置く・EmmetEscape）。終わりの演算子（`div>`）と閉じない組（`(div`）
+// は上流と同じく許す。読めない列（真偽の印 `[x.]` を含む）は unreadable。
 [[nodiscard]] std::expected<EmmetNode, EmmetFailure> emmet_parsed(std::string_view abbreviation);
 } // namespace nenenib::core

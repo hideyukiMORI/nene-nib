@@ -7,7 +7,9 @@
 #include "EmmetExpand.hpp"
 #include "EmmetExtract.hpp"
 #include "EmmetParse.hpp"
+#include "EmmetRender.hpp"
 #include "EmmetRequest.hpp"
+#include "EmmetSnippets.hpp"
 #include "EmmetSyntax.hpp"
 #include "ExpandAbbreviation.hpp"
 #include "HistoryAction.hpp"
@@ -26,6 +28,7 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -236,6 +239,238 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"ul>.x", core::EmmetSyntax::xml, "<ul>\n\t<li class=\"x\">‹›</li>\n</ul>"},
 }};
 
+// 逃がし `\x`（上流は `x` の字として読み、番号 `$` と `{ }` の数えから外す・列の終わりの `\` は捨てる）。
+// 期待値は上流の出力（同じ道具・入力は D:/NeNeNib/temp/2138-fixes/esc-final.txt）。
+constexpr std::array<UpstreamCase, 23> escape_cases{{
+    {"li*3>{\\$10}", core::EmmetSyntax::html, "<li>$10</li>\n<li>$10</li>\n<li>$10</li>‹›"},
+    {"p{C:\\path}", core::EmmetSyntax::html, "<p>C:path</p>‹›"},
+    {"a[title=a\\\"b]", core::EmmetSyntax::html, "<a href=\"‹›\" title=\"a\"b\"></a>"},
+    {"p{a\\{b\\}c}", core::EmmetSyntax::html, "<p>a{b}c</p>‹›"},
+    {"p{\\}}", core::EmmetSyntax::html, "<p>}</p>‹›"},
+    {"p{x\\\\y}", core::EmmetSyntax::html, "<p>x\\y</p>‹›"},
+    {"a[title=\"a\\\"b\"]", core::EmmetSyntax::html, "<a href=\"‹›\" title=\"a\"b\"></a>"},
+    {"a[title='it\\'s']", core::EmmetSyntax::html, "<a href=\"‹›\" title=\"it's\"></a>"},
+    {"a[x=\\]]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"]\"></a>"},
+    {"a[x=\\{]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"{\"></a>"},
+    {"a[x=a\\ b]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"a b\"></a>"},
+    {"a[t=x\\$]*2", core::EmmetSyntax::html, "<a href=\"‹›\" t=\"x$\"></a><a href=\"\" t=\"x$\"></a>"},
+    {"li.i\\$*2", core::EmmetSyntax::html, "<li class=\"i$\">‹›</li>\n<li class=\"i$\"></li>"},
+    {"p.a\\$b", core::EmmetSyntax::html, "<p class=\"a$b\">‹›</p>"},
+    {"div\\.x", core::EmmetSyntax::html, "<div.x>‹›</div.x>"},
+    {"a\\*3", core::EmmetSyntax::html, "<a*3>‹›</a*3>"},
+    {"p{\\${1:x}}", core::EmmetSyntax::html, "<p>${1:x}</p>‹›"},
+    {"span*2>{\\$$}", core::EmmetSyntax::html, "<span>$1</span><span>$2</span>‹›"},
+    {"li*2>{a\\$$b}", core::EmmetSyntax::html, "<li>a$1b</li>\n<li>a$2b</li>‹›"},
+    {"p\\", core::EmmetSyntax::html, "<p>‹›</p>"},
+    {"ul>li\\", core::EmmetSyntax::html, "<ul>\n\t<li>‹›</li>\n</ul>"},
+    {"a\\", core::EmmetSyntax::html, "<a href=\"‹›\"></a>"},
+    {"\\", core::EmmetSyntax::html, "‹›"},
+}};
+
+// 別名の表（EmmetSnippets.cpp）の全部の名前のうち、段 1 の記法で書ける物の上流の出力（同じ道具・名前は
+// 上流の markupSnippets の並び）。値が `[disabled.]` を使う名前は refused_snippets で断る。
+constexpr std::array<UpstreamCase, 193> snippet_cases{{
+    {"a", core::EmmetSyntax::html, "<a href=\"‹›\"></a>"},
+    {"a:blank", core::EmmetSyntax::html, "<a href=\"http://‹›\" target=\"_blank\" rel=\"noopener noreferrer\"></a>"},
+    {"a:link", core::EmmetSyntax::html, "<a href=\"http://‹›\"></a>"},
+    {"a:mail", core::EmmetSyntax::html, "<a href=\"mailto:‹›\"></a>"},
+    {"a:tel", core::EmmetSyntax::html, "<a href=\"tel:+‹›\"></a>"},
+    {"abbr", core::EmmetSyntax::html, "<abbr title=\"‹›\"></abbr>"},
+    {"acr", core::EmmetSyntax::html, "<acronym title=\"‹›\"></acronym>"},
+    {"acronym", core::EmmetSyntax::html, "<acronym title=\"‹›\"></acronym>"},
+    {"base", core::EmmetSyntax::html, "<base href=\"‹›\">"},
+    {"basefont", core::EmmetSyntax::html, "<basefont>‹›"},
+    {"br", core::EmmetSyntax::html, "<br>‹›"},
+    {"frame", core::EmmetSyntax::html, "<frame>‹›"},
+    {"hr", core::EmmetSyntax::html, "<hr>‹›"},
+    {"bdo", core::EmmetSyntax::html, "<bdo dir=\"‹›\"></bdo>"},
+    {"bdo:r", core::EmmetSyntax::html, "<bdo dir=\"rtl\">‹›</bdo>"},
+    {"bdo:l", core::EmmetSyntax::html, "<bdo dir=\"ltr\">‹›</bdo>"},
+    {"col", core::EmmetSyntax::html, "<col>‹›"},
+    {"link", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹›\">"},
+    {"link:css", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹style›.css\">"},
+    {"link:print", core::EmmetSyntax::html, "<link rel=\"stylesheet\" href=\"‹print›.css\" media=\"print\">"},
+    {"link:favicon", core::EmmetSyntax::html, "<link rel=\"shortcut icon\" href=\"‹favicon.ico›\" type=\"image/x-icon\">"},
+    {"link:mf", core::EmmetSyntax::html, "<link rel=\"manifest\" href=\"‹manifest.json›\">"},
+    {"link:manifest", core::EmmetSyntax::html, "<link rel=\"manifest\" href=\"‹manifest.json›\">"},
+    {"link:touch", core::EmmetSyntax::html, "<link rel=\"apple-touch-icon\" href=\"‹favicon.png›\">"},
+    {"link:rss", core::EmmetSyntax::html, "<link rel=\"alternate\" href=\"‹rss.xml›\" type=\"application/rss+xml\" title=\"RSS\">"},
+    {"link:atom", core::EmmetSyntax::html, "<link rel=\"alternate\" href=\"‹atom.xml›\" type=\"application/atom+xml\" title=\"Atom\">"},
+    {"link:im", core::EmmetSyntax::html, "<link rel=\"import\" href=\"‹component›.html\">"},
+    {"link:import", core::EmmetSyntax::html, "<link rel=\"import\" href=\"‹component›.html\">"},
+    {"meta", core::EmmetSyntax::html, "<meta>‹›"},
+    {"meta:utf", core::EmmetSyntax::html, "<meta http-equiv=\"Content-Type\" content=\"text/html;charset=UTF-8\">‹›"},
+    {"meta:vp", core::EmmetSyntax::html, "<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">"},
+    {"meta:compat", core::EmmetSyntax::html, "<meta http-equiv=\"X-UA-Compatible\" content=\"‹IE=7›\">"},
+    {"meta:edge", core::EmmetSyntax::html, "<meta http-equiv=\"X-UA-Compatible\" content=\"‹ie=edge›\">"},
+    {"meta:redirect", core::EmmetSyntax::html, "<meta http-equiv=\"refresh\" content=\"0; url=‹http://example.com›\">"},
+    {"meta:refresh", core::EmmetSyntax::html, "<meta http-equiv=\"refresh\" content=\"‹5›\">"},
+    {"meta:kw", core::EmmetSyntax::html, "<meta name=\"keywords\" content=\"‹›\">"},
+    {"meta:desc", core::EmmetSyntax::html, "<meta name=\"description\" content=\"‹›\">"},
+    {"style", core::EmmetSyntax::html, "<style>‹›</style>"},
+    {"script", core::EmmetSyntax::html, "<script>‹›</script>"},
+    {"script:src", core::EmmetSyntax::html, "<script src=\"‹›\"></script>"},
+    {"script:module", core::EmmetSyntax::html, "<script type=\"module\" src=\"‹›\"></script>"},
+    {"img", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\">"},
+    {"img:s", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" srcset=\"\">"},
+    {"img:srcset", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" srcset=\"\">"},
+    {"img:z", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" sizes=\"\" srcset=\"\">"},
+    {"img:sizes", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" sizes=\"\" srcset=\"\">"},
+    {"picture", core::EmmetSyntax::html, "<picture>‹›</picture>"},
+    {"src", core::EmmetSyntax::html, "<source>‹›"},
+    {"source", core::EmmetSyntax::html, "<source>‹›"},
+    {"src:sc", core::EmmetSyntax::html, "<source src=\"‹›\" type=\"\">"},
+    {"source:src", core::EmmetSyntax::html, "<source src=\"‹›\" type=\"\">"},
+    {"src:s", core::EmmetSyntax::html, "<source srcset=\"‹›\">"},
+    {"source:srcset", core::EmmetSyntax::html, "<source srcset=\"‹›\">"},
+    {"src:t", core::EmmetSyntax::html, "<source srcset=\"‹›\" type=\"image/\">"},
+    {"source:type", core::EmmetSyntax::html, "<source srcset=\"‹›\" type=\"image/\">"},
+    {"src:z", core::EmmetSyntax::html, "<source sizes=\"‹›\" srcset=\"\">"},
+    {"source:sizes", core::EmmetSyntax::html, "<source sizes=\"‹›\" srcset=\"\">"},
+    {"src:m", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\">"},
+    {"source:media", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\">"},
+    {"src:mt", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" type=\"image/\">"},
+    {"source:media:type", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" type=\"image/\">"},
+    {"src:mz", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" sizes=\"\">"},
+    {"source:media:sizes", core::EmmetSyntax::html, "<source media=\"(‹min-width: ›)\" srcset=\"\" sizes=\"\">"},
+    {"src:zt", core::EmmetSyntax::html, "<source sizes=\"‹›\" srcset=\"\" type=\"image/\">"},
+    {"source:sizes:type", core::EmmetSyntax::html, "<source sizes=\"‹›\" srcset=\"\" type=\"image/\">"},
+    {"iframe", core::EmmetSyntax::html, "<iframe src=\"‹›\" frameborder=\"0\"></iframe>"},
+    {"embed", core::EmmetSyntax::html, "<embed src=\"‹›\" type=\"\">"},
+    {"object", core::EmmetSyntax::html, "<object data=\"‹›\" type=\"\"></object>"},
+    {"param", core::EmmetSyntax::html, "<param name=\"‹›\" value=\"\">"},
+    {"map", core::EmmetSyntax::html, "<map name=\"‹›\"></map>"},
+    {"area", core::EmmetSyntax::html, "<area shape=\"‹›\" coords=\"\" href=\"\" alt=\"\">"},
+    {"area:d", core::EmmetSyntax::html, "<area shape=\"default\" coords=\"‹›\" href=\"\" alt=\"\">"},
+    {"area:c", core::EmmetSyntax::html, "<area shape=\"circle\" coords=\"‹›\" href=\"\" alt=\"\">"},
+    {"area:r", core::EmmetSyntax::html, "<area shape=\"rect\" coords=\"‹›\" href=\"\" alt=\"\">"},
+    {"area:p", core::EmmetSyntax::html, "<area shape=\"poly\" coords=\"‹›\" href=\"\" alt=\"\">"},
+    {"form", core::EmmetSyntax::html, "<form action=\"‹›\"></form>"},
+    {"form:get", core::EmmetSyntax::html, "<form action=\"‹›\" method=\"get\"></form>"},
+    {"form:post", core::EmmetSyntax::html, "<form action=\"‹›\" method=\"post\"></form>"},
+    {"label", core::EmmetSyntax::html, "<label for=\"‹›\"></label>"},
+    {"input", core::EmmetSyntax::html, "<input type=\"‹text›\">"},
+    {"inp", core::EmmetSyntax::html, "<input type=\"‹text›\" name=\"\" id=\"\">"},
+    {"input:h", core::EmmetSyntax::html, "<input type=\"hidden\" name=\"‹›\">"},
+    {"input:hidden", core::EmmetSyntax::html, "<input type=\"hidden\" name=\"‹›\">"},
+    {"input:t", core::EmmetSyntax::html, "<input type=\"text\" name=\"‹›\" id=\"\">"},
+    {"input:text", core::EmmetSyntax::html, "<input type=\"text\" name=\"‹›\" id=\"\">"},
+    {"input:search", core::EmmetSyntax::html, "<input type=\"search\" name=\"‹›\" id=\"\">"},
+    {"input:email", core::EmmetSyntax::html, "<input type=\"email\" name=\"‹›\" id=\"\">"},
+    {"input:url", core::EmmetSyntax::html, "<input type=\"url\" name=\"‹›\" id=\"\">"},
+    {"input:p", core::EmmetSyntax::html, "<input type=\"password\" name=\"‹›\" id=\"\">"},
+    {"input:password", core::EmmetSyntax::html, "<input type=\"password\" name=\"‹›\" id=\"\">"},
+    {"input:datetime", core::EmmetSyntax::html, "<input type=\"datetime\" name=\"‹›\" id=\"\">"},
+    {"input:date", core::EmmetSyntax::html, "<input type=\"date\" name=\"‹›\" id=\"\">"},
+    {"input:datetime-local", core::EmmetSyntax::html, "<input type=\"datetime-local\" name=\"‹›\" id=\"\">"},
+    {"input:month", core::EmmetSyntax::html, "<input type=\"month\" name=\"‹›\" id=\"\">"},
+    {"input:week", core::EmmetSyntax::html, "<input type=\"week\" name=\"‹›\" id=\"\">"},
+    {"input:time", core::EmmetSyntax::html, "<input type=\"time\" name=\"‹›\" id=\"\">"},
+    {"input:tel", core::EmmetSyntax::html, "<input type=\"tel\" name=\"‹›\" id=\"\">"},
+    {"input:number", core::EmmetSyntax::html, "<input type=\"number\" name=\"‹›\" id=\"\">"},
+    {"input:color", core::EmmetSyntax::html, "<input type=\"color\" name=\"‹›\" id=\"\">"},
+    {"input:c", core::EmmetSyntax::html, "<input type=\"checkbox\" name=\"‹›\" id=\"\">"},
+    {"input:checkbox", core::EmmetSyntax::html, "<input type=\"checkbox\" name=\"‹›\" id=\"\">"},
+    {"input:r", core::EmmetSyntax::html, "<input type=\"radio\" name=\"‹›\" id=\"\">"},
+    {"input:radio", core::EmmetSyntax::html, "<input type=\"radio\" name=\"‹›\" id=\"\">"},
+    {"input:range", core::EmmetSyntax::html, "<input type=\"range\" name=\"‹›\" id=\"\">"},
+    {"input:f", core::EmmetSyntax::html, "<input type=\"file\" name=\"‹›\" id=\"\">"},
+    {"input:file", core::EmmetSyntax::html, "<input type=\"file\" name=\"‹›\" id=\"\">"},
+    {"input:s", core::EmmetSyntax::html, "<input type=\"submit\" value=\"‹›\">"},
+    {"input:submit", core::EmmetSyntax::html, "<input type=\"submit\" value=\"‹›\">"},
+    {"input:i", core::EmmetSyntax::html, "<input type=\"image\" src=\"‹›\" alt=\"\">"},
+    {"input:image", core::EmmetSyntax::html, "<input type=\"image\" src=\"‹›\" alt=\"\">"},
+    {"input:b", core::EmmetSyntax::html, "<input type=\"button\" value=\"‹›\">"},
+    {"input:btn", core::EmmetSyntax::html, "<input type=\"button\" value=\"‹›\">"},
+    {"input:button", core::EmmetSyntax::html, "<input type=\"button\" value=\"‹›\">"},
+    {"input:reset", core::EmmetSyntax::html, "<input type=\"reset\" value=\"‹›\">"},
+    {"isindex", core::EmmetSyntax::html, "<isindex>‹›"},
+    {"select", core::EmmetSyntax::html, "<select name=\"‹›\" id=\"\"></select>"},
+    {"opt", core::EmmetSyntax::html, "<option value=\"‹›\"></option>"},
+    {"option", core::EmmetSyntax::html, "<option value=\"‹›\"></option>"},
+    {"textarea", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\"></textarea>"},
+    {"tarea:c", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\"></textarea>"},
+    {"textarea:cols", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\"></textarea>"},
+    {"tarea:r", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" rows=\"10\"></textarea>"},
+    {"textarea:rows", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" rows=\"10\"></textarea>"},
+    {"tarea:cr", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\" rows=\"10\"></textarea>"},
+    {"textarea:cols:rows", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\" cols=\"30\" rows=\"10\"></textarea>"},
+    {"marquee", core::EmmetSyntax::html, "<marquee behavior=\"‹›\" direction=\"\"></marquee>"},
+    {"menu:c", core::EmmetSyntax::html, "<menu type=\"context\">‹›</menu>"},
+    {"menu:context", core::EmmetSyntax::html, "<menu type=\"context\">‹›</menu>"},
+    {"menu:t", core::EmmetSyntax::html, "<menu type=\"toolbar\">‹›</menu>"},
+    {"menu:toolbar", core::EmmetSyntax::html, "<menu type=\"toolbar\">‹›</menu>"},
+    {"video", core::EmmetSyntax::html, "<video src=\"‹›\"></video>"},
+    {"audio", core::EmmetSyntax::html, "<audio src=\"‹›\"></audio>"},
+    {"html:xml", core::EmmetSyntax::html, "<html xmlns=\"http://www.w3.org/1999/xhtml\">‹›</html>"},
+    {"keygen", core::EmmetSyntax::html, "<keygen>‹›"},
+    {"command", core::EmmetSyntax::html, "<command>‹›"},
+    {"btn:s", core::EmmetSyntax::html, "<button type=\"submit\">‹›</button>"},
+    {"button:s", core::EmmetSyntax::html, "<button type=\"submit\">‹›</button>"},
+    {"button:submit", core::EmmetSyntax::html, "<button type=\"submit\">‹›</button>"},
+    {"btn:r", core::EmmetSyntax::html, "<button type=\"reset\">‹›</button>"},
+    {"button:r", core::EmmetSyntax::html, "<button type=\"reset\">‹›</button>"},
+    {"button:reset", core::EmmetSyntax::html, "<button type=\"reset\">‹›</button>"},
+    {"btn:b", core::EmmetSyntax::html, "<button type=\"button\">‹›</button>"},
+    {"button:b", core::EmmetSyntax::html, "<button type=\"button\">‹›</button>"},
+    {"button:button", core::EmmetSyntax::html, "<button type=\"button\">‹›</button>"},
+    {"bq", core::EmmetSyntax::html, "<blockquote>‹›</blockquote>"},
+    {"fig", core::EmmetSyntax::html, "<figure>‹›</figure>"},
+    {"figc", core::EmmetSyntax::html, "<figcaption>‹›</figcaption>"},
+    {"pic", core::EmmetSyntax::html, "<picture>‹›</picture>"},
+    {"ifr", core::EmmetSyntax::html, "<iframe src=\"‹›\" frameborder=\"0\"></iframe>"},
+    {"emb", core::EmmetSyntax::html, "<embed src=\"‹›\" type=\"\">"},
+    {"obj", core::EmmetSyntax::html, "<object data=\"‹›\" type=\"\"></object>"},
+    {"cap", core::EmmetSyntax::html, "<caption>‹›</caption>"},
+    {"colg", core::EmmetSyntax::html, "<colgroup>‹›</colgroup>"},
+    {"fst", core::EmmetSyntax::html, "<fieldset>‹›</fieldset>"},
+    {"btn", core::EmmetSyntax::html, "<button>‹›</button>"},
+    {"optg", core::EmmetSyntax::html, "<optgroup>‹›</optgroup>"},
+    {"tarea", core::EmmetSyntax::html, "<textarea name=\"‹›\" id=\"\"></textarea>"},
+    {"leg", core::EmmetSyntax::html, "<legend>‹›</legend>"},
+    {"sect", core::EmmetSyntax::html, "<section>‹›</section>"},
+    {"art", core::EmmetSyntax::html, "<article>‹›</article>"},
+    {"hdr", core::EmmetSyntax::html, "<header>‹›</header>"},
+    {"ftr", core::EmmetSyntax::html, "<footer>‹›</footer>"},
+    {"adr", core::EmmetSyntax::html, "<address>‹›</address>"},
+    {"dlg", core::EmmetSyntax::html, "<dialog>‹›</dialog>"},
+    {"str", core::EmmetSyntax::html, "<strong>‹›</strong>"},
+    {"prog", core::EmmetSyntax::html, "<progress>‹›</progress>"},
+    {"mn", core::EmmetSyntax::html, "<main>‹›</main>"},
+    {"tem", core::EmmetSyntax::html, "<template>‹›</template>"},
+    {"fset", core::EmmetSyntax::html, "<fieldset>‹›</fieldset>"},
+    {"datal", core::EmmetSyntax::html, "<datalist>‹›</datalist>"},
+    {"kg", core::EmmetSyntax::html, "<keygen>‹›"},
+    {"out", core::EmmetSyntax::html, "<output>‹›</output>"},
+    {"det", core::EmmetSyntax::html, "<details>‹›</details>"},
+    {"sum", core::EmmetSyntax::html, "<summary>‹›</summary>"},
+    {"cmd", core::EmmetSyntax::html, "<command>‹›"},
+    {"data", core::EmmetSyntax::html, "<data value=\"‹›\"></data>"},
+    {"meter", core::EmmetSyntax::html, "<meter value=\"‹›\"></meter>"},
+    {"time", core::EmmetSyntax::html, "<time datetime=\"‹›\"></time>"},
+    {"ri:d", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" srcset=\"\">"},
+    {"ri:dpr", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" srcset=\"\">"},
+    {"ri:v", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" sizes=\"\" srcset=\"\">"},
+    {"ri:viewport", core::EmmetSyntax::html, "<img src=\"‹›\" alt=\"\" sizes=\"\" srcset=\"\">"},
+    {"ri:a", core::EmmetSyntax::html, "<picture>\n\t<source media=\"(‹min-width: ›)\" srcset=\"\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
+    {"ri:art", core::EmmetSyntax::html, "<picture>\n\t<source media=\"(‹min-width: ›)\" srcset=\"\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
+    {"ri:t", core::EmmetSyntax::html, "<picture>\n\t<source srcset=\"‹›\" type=\"image/\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
+    {"ri:type", core::EmmetSyntax::html, "<picture>\n\t<source srcset=\"‹›\" type=\"image/\">\n\t<img src=\"\" alt=\"\">\n</picture>"},
+    {"!!!", core::EmmetSyntax::html, "<!DOCTYPE html>‹›"},
+    {"doc", core::EmmetSyntax::html, "<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"!", core::EmmetSyntax::html, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"html:5", core::EmmetSyntax::html, "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n\t<meta charset=\"UTF-8\">\n\t<meta name=\"viewport\" content=\"width=‹device-width›, initial-scale=1.0\">\n\t<title>Document</title>\n</head>\n<body>\n\t\n</body>\n</html>"},
+    {"c", core::EmmetSyntax::html, "<!-- ‹› -->"},
+    {"cc:ie", core::EmmetSyntax::html, "<!--[if IE]>‹›<![endif]-->"},
+    {"cc:noie", core::EmmetSyntax::html, "<!--[if !IE]><!-->‹›<!--<![endif]-->"},
+}};
+
+// 値が段 1 に無い記法（真偽の印 `[disabled.]`）を使う別名。黙って別のタグにせず読めないで断る
+// （ADR 0201 の結果の限界）。
+constexpr std::array<std::string_view, 9> refused_snippets{
+    "select:d", "select:disabled", "btn:d",      "button:d",         "button:disabled",
+    "fst:d",    "fset:d",          "fieldset:d", "fieldset:disabled"};
+
 // 字下げ・基準の字下げ・改行を変えた上流の出力（output.indent・output.baseIndent・output.newline）。
 using LayoutCase = std::tuple<std::string_view, core::EmmetSyntax, std::string_view,
                               std::string_view, std::string_view, std::string_view>;
@@ -249,7 +484,15 @@ constexpr std::array<LayoutCase, 3> layout_cases{{
 // 行頭からキャレットまでの文字 → 省略記法の始まり（上流の extract の start）。
 using ExtractCase = std::tuple<std::string_view, std::optional<std::size_t>>;
 
-const std::array<ExtractCase, 24> extract_cases{{
+const std::array<ExtractCase, 32> extract_cases{{
+    {"li.i\\$*2", 5U},
+    {"div\\.x", 4U},
+    {"p{C:\\path}", 0U},
+    {"a[x=\\]]", std::nullopt},
+    {"p{\\}}", std::nullopt},
+    {"p\\", std::nullopt},
+    {"x \\ul>li", 3U},
+    {"a\\>b", 3U},
     {"hello ul>li", 6U},
     {"<div>ul>li*2", 5U},
     {"foo bar", 4U},
@@ -290,14 +533,21 @@ const std::array<ExtractCase, 24> extract_cases{{
     return expansion.has_value() ? std::optional{marked(expansion.value())} : std::nullopt;
 }
 
-void verify_upstream_cases()
+void verify_upstream(std::span<const UpstreamCase> cases)
 {
-    for (const auto &[abbreviation, syntax, expected] : upstream_cases)
+    for (const auto &[abbreviation, syntax, expected] : cases)
     {
         const auto text = expanded(core::EmmetRequest{abbreviation, syntax, "\t", "", "\n"});
         expect(text.has_value() && text.value() == expected,
                "the expansion matches the upstream emmet output and its first tab stop");
     }
+}
+
+void verify_upstream_cases()
+{
+    verify_upstream(upstream_cases);
+    verify_upstream(escape_cases);
+    verify_upstream(snippet_cases);
 }
 
 void verify_layout_cases()
@@ -348,6 +598,56 @@ void verify_failures()
     expect(failure_of(std::string(core::emmet_abbreviation_limit + 1, 'a')) ==
                core::EmmetFailure::too_large,
            "an abbreviation longer than the limit is refused as too large");
+    expect(failure_of("a*999999999") == core::EmmetFailure::too_large,
+           "a repeat count far beyond the limit is refused as too large");
+    expect(failure_of(std::string(core::emmet_depth_limit, '(') + "a") ==
+                   core::EmmetFailure::too_large &&
+               !failure_of(std::string(core::emmet_depth_limit - 1, '(') + "a").has_value(),
+           "groups nested deeper than the limit are refused as too large");
+}
+
+// 別名の表: 書ける名前は全部 snippet_cases で上流と比べ、`[disabled.]` を使う名前は読めないで断る。
+void verify_snippet_table()
+{
+    for (const auto &[name, syntax, expected] : snippet_cases)
+    {
+        expect(core::emmet_snippet(name).has_value(), "every upstream snippet name is in the table");
+    }
+    for (const std::string_view name : refused_snippets)
+    {
+        expect(core::emmet_snippet(name).has_value() &&
+                   failure_of(name) == core::EmmetFailure::unreadable &&
+                   failure_of(std::string("div>") + std::string(name)) ==
+                       core::EmmetFailure::unreadable,
+               "a snippet whose value uses a notation outside stage 1 is refused, not turned into "
+               "another tag");
+    }
+}
+
+// 出力の大きさ（決定 1）: 書く段が 1 MiB を越えたら断り、すぐ下は通る。行内の要素の数えは 3 で打ち切る。
+void verify_output_limits()
+{
+    // 上流の出力の長さは 256 × (8 + 字数) − 1（4,088 字で 1,048,575・4,089 字で 1,048,831）。
+    const auto under = core::emmet_expanded(core::EmmetRequest{
+        "p{" + std::string(4088, 'x') + "}*256", core::EmmetSyntax::html, "\t", "", "\n"});
+    expect(under.has_value() && under.value().text.size() == core::emmet_output_limit - 1U,
+           "an expansion just under the output limit is written");
+    expect(failure_of("p{" + std::string(4089, 'x') + "}*256") == core::EmmetFailure::too_large &&
+               failure_of("p{" + std::string(4000, 'x') + "}*9999") ==
+                   core::EmmetFailure::too_large,
+           "an expansion over the output limit is refused as too large");
+    // 上流の span*10000 は `<span></span>` を改行で 10,000 個並べた物（道具で確かめた）。
+    std::string spans = "<span>";
+    spans += jump_open;
+    spans += jump_close;
+    spans += "</span>";
+    for (std::size_t index = 1; index < 10000; ++index)
+    {
+        spans += "\n<span></span>";
+    }
+    const auto text = expanded(core::EmmetRequest{"span*10000", core::EmmetSyntax::html, "\t", "", "\n"});
+    expect(text.has_value() && text.value() == spans,
+           "ten thousand inline elements break one per line like upstream");
 }
 
 constexpr std::string_view html_path = "C:\\work\\page.html";
@@ -434,6 +734,44 @@ void verify_vim_insert_layout()
            "newline");
 }
 
+// 決定 5: Vim の INSERT で展開した後、NORMAL の `u` 1 回で元の省略記法に戻る。
+void verify_vim_insert_undo()
+{
+    Editing editing;
+    open_at(editing, html_path, "ul>li\n");
+    auto &controller = editing.controller();
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    vim_replay(controller, "A");
+    applied(controller, app::ExpandAbbreviation{});
+    vim_replay(controller, "<Esc>");
+    const bool expanded_first = vim_body(controller.frame()) == "<ul>\n\t<li></li>\n</ul>\n";
+    vim_replay(controller, "u");
+    expect(expanded_first && vim_body(controller.frame()) == "ul>li\n",
+           "one u in Vim NORMAL brings back the abbreviation expanded in INSERT");
+}
+
+// 決定 4: controller はキャレットの左の emmet_abbreviation_limit バイトの窓だけを読む。窓の頭まで続く
+// 列（窓より長いかもしれない）は断り、行頭から始まって窓に収まる列は展開する。
+void verify_window_head()
+{
+    const std::string whole(core::emmet_abbreviation_limit, 'a');
+    Editing longer;
+    open_at(longer, html_path, "b" + whole + "\n");
+    applied(longer.controller(), app::SelectEditMode{core::EditMode::vim});
+    vim_replay(longer.controller(), "A");
+    applied(longer.controller(), app::ExpandAbbreviation{});
+    expect(vim_body(longer.controller().frame()) == "b" + whole + "\n" &&
+               notice(longer) == "キャレットの左に展開できる省略記法がありません",
+           "a run that reaches the head of the window is refused");
+    Editing fitting;
+    open_at(fitting, html_path, whole + "\n");
+    applied(fitting.controller(), app::SelectEditMode{core::EditMode::vim});
+    vim_replay(fitting.controller(), "A");
+    applied(fitting.controller(), app::ExpandAbbreviation{});
+    expect(vim_body(fitting.controller().frame()) == "<" + whole + "></" + whole + ">\n",
+           "a run that starts at the line start and fits the window expands");
+}
+
 // 決定 6・7: 断る道は本文を変えずに 1 行知らせる（保存は知らせを置き換えるので、知らせを先に読む）。
 void verify_refusals()
 {
@@ -477,9 +815,13 @@ void verify_emmet_contracts()
     verify_layout_cases();
     verify_extract_cases();
     verify_failures();
+    verify_snippet_table();
+    verify_output_limits();
     verify_ordinary_expansion();
     verify_placeholder_and_end();
     verify_vim_insert_layout();
+    verify_vim_insert_undo();
+    verify_window_head();
     verify_refusals();
 }
 } // namespace nenenib::tests

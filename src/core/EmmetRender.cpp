@@ -1,5 +1,6 @@
 #include "EmmetRender.hpp"
 
+#include "EmmetEscape.hpp"
 #include "EmmetOutput.hpp"
 #include "EmmetTags.hpp"
 
@@ -48,24 +49,30 @@ constexpr std::size_t field_digit_limit = 6;
     return text.find_first_of("\r\n") != std::string_view::npos;
 }
 
+[[nodiscard]] bool has_field(std::string_view text);
+
 // 文字だけの節を行に分けるか（隣も文字だけの節・改行を含む・跳び先の印と子を持つ）。
 [[nodiscard]] bool snippet_breaks(const EmmetNode &node, Siblings items, std::size_t index)
 {
     const std::string_view text = node.text.has_value() ? node.text.value() : std::string_view{};
     return is_snippet(sibling_at(items, index, -1)) || is_snippet(sibling_at(items, index, 1)) ||
-           has_newline(text) ||
-           (text.find("${") != std::string_view::npos && !node.children.empty());
+           has_newline(text) || (has_field(text) && !node.children.empty());
 }
 
-// 前後に続く行内の節の数（自分を含む）。
+// 前後に続く行内の節の数（自分を含む）。比べるのは inline_break_count 以上かだけなので、そこで数える
+// のを打ち切る（`span*10000` の各節が並びの全部を歩かない）。
+constexpr std::size_t inline_break_count = 3;
+
 [[nodiscard]] std::size_t adjacent_inline(Siblings items, std::size_t index) noexcept
 {
     std::size_t count = 1;
-    for (std::size_t before = index; before > 0 && is_inline(items[before - 1]); --before)
+    for (std::size_t before = index;
+         count < inline_break_count && before > 0 && is_inline(items[before - 1]); --before)
     {
         ++count;
     }
-    for (std::size_t after = index + 1; after < items.size() && is_inline(items[after]); ++after)
+    for (std::size_t after = index + 1;
+         count < inline_break_count && after < items.size() && is_inline(items[after]); ++after)
     {
         ++count;
     }
@@ -85,7 +92,7 @@ constexpr std::size_t field_digit_limit = 6;
                                  ? !std::ranges::all_of(items, [](const EmmetNode &item)
                                                         { return is_inline(item); })
                                  : !is_inline(items[index - 1]);
-    if (after_block || adjacent_inline(items, index) >= 3)
+    if (after_block || adjacent_inline(items, index) >= inline_break_count)
     {
         return true;
     }
@@ -141,11 +148,17 @@ void newline(EmmetOutput &out, std::ptrdiff_t level)
     return letter >= '0' && letter <= '9';
 }
 
-// from から数えて、入れ子の `{ }` を数えた閉じる `}` の位置。
+// at からの 1 字の長さ（逃がし `\x` は 2 字）。
+[[nodiscard]] std::size_t letter_size(std::string_view text, std::size_t at) noexcept
+{
+    return text[at] == '\\' && at + 1 < text.size() ? 2U : 1U;
+}
+
+// from から数えて、入れ子の `{ }` を数えた閉じる `}` の位置。逃がした `\{` `\}` は数えない。
 [[nodiscard]] std::size_t closing_brace(std::string_view text, std::size_t from) noexcept
 {
     std::size_t depth = 1;
-    for (std::size_t at = from; at < text.size(); ++at)
+    for (std::size_t at = from; at < text.size(); at += letter_size(text, at))
     {
         depth += text[at] == '{' ? 1U : 0U;
         depth -= text[at] == '}' ? 1U : 0U;
@@ -157,9 +170,13 @@ void newline(EmmetOutput &out, std::ptrdiff_t level)
     return std::string_view::npos;
 }
 
-// mark（`${` の位置）からの跳び先の印。印でなければ値なし。
+// mark（`$` の位置）からの跳び先の印（`${N}` `${N:仮の値}`）。印でなければ値なし。
 [[nodiscard]] std::optional<FieldMark> field_at(std::string_view text, std::size_t mark)
 {
+    if (mark + 1 >= text.size() || text[mark + 1] != '{')
+    {
+        return std::nullopt;
+    }
     std::size_t at = mark + 2;
     std::size_t index = 0;
     while (at < text.size() && is_digit(text[at]) && at - mark - 2 < field_digit_limit)
@@ -179,6 +196,20 @@ void newline(EmmetOutput &out, std::ptrdiff_t level)
     return FieldMark{index, close};
 }
 
+// 逃がしていない跳び先の印を含むか。
+bool has_field(std::string_view text)
+{
+    for (std::size_t at = text.find_first_of("\\$"); at != std::string_view::npos;
+         at = text.find_first_of("\\$", at + letter_size(text, at)))
+    {
+        if (text[at] == '$' && field_at(text, at).has_value())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // 跳び先を 1 つ書く。仮の値（`:` の後）を書き、番号が今までより小さければ跳び先に残す。
 void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, const FieldMark &field)
 {
@@ -186,7 +217,7 @@ void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, cons
     const std::size_t begin = out.text.size();
     if (colon != std::string_view::npos && colon < field.second)
     {
-        out.text.append(text.substr(colon + 1, field.second - colon - 1));
+        out.text.append(emmet_unescaped(text.substr(colon + 1, field.second - colon - 1)));
     }
     const std::size_t index = out.field + field.first;
     if (index < out.jump_index)
@@ -197,25 +228,34 @@ void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, cons
     }
 }
 
+// mark の印でない 1 字（逃がし `\x` の `x`・印でない `$`）を書き、次に読む位置を返す。列の終わりの
+// `\` は捨てる。
+[[nodiscard]] std::size_t plain_letter_written(EmmetOutput &out, std::string_view text,
+                                               std::size_t mark)
+{
+    const std::size_t letter = text[mark] == '\\' ? mark + 1 : mark;
+    out.text.append(text.substr(letter, letter < text.size() ? 1U : 0U));
+    return letter + 1;
+}
+
 // 値（属性の値・文字）を書く。跳び先の印は仮の値にし、番号は今の起点に足す。書いた後は起点を
-// 一番大きな番号の次へ進める（上流の pushTokens）。
+// 一番大きな番号の次へ進める（上流の pushTokens）。逃がし `\x` は `x` の字（`\${` は印にしない）。
 void write_value(EmmetOutput &out, std::string_view text)
 {
     std::optional<std::size_t> largest;
     std::size_t at = 0;
     while (at < text.size())
     {
-        const std::size_t mark = text.find("${", at);
+        const std::size_t mark = text.find_first_of("\\$", at);
         out.text.append(text.substr(at, mark - at));
         if (mark == std::string_view::npos)
         {
             break;
         }
-        const auto field = field_at(text, mark);
+        const auto field = text[mark] == '$' ? field_at(text, mark) : std::nullopt;
         if (!field.has_value())
         {
-            out.text.append("${");
-            at = mark + 2;
+            at = plain_letter_written(out, text, mark);
             continue;
         }
         write_field(out, text, mark, field.value());
@@ -315,9 +355,13 @@ void write_element(EmmetOutput &out, const EmmetNode &node)
 }
 
 // 1 つの節を書く（上流の element）。行を分ける節は前で改行し、並びの最後なら親の閉じるタグの前でも
-// 改行する。
+// 改行する。出力が emmet_output_limit を越えたら、残りの節は書かない（越えた分は節 1 つの大きさまで）。
 void render_node(EmmetOutput &out, Siblings items, std::size_t index, const EmmetNode *parent)
 {
+    if (out.text.size() > emmet_output_limit)
+    {
+        return;
+    }
     const EmmetNode &node = items[index];
     const bool format = should_format(node, items, index, parent);
     const std::ptrdiff_t step = indent_step(parent);
@@ -343,13 +387,18 @@ void render_node(EmmetOutput &out, Siblings items, std::size_t index, const Emme
 }
 } // namespace
 
-EmmetExpansion emmet_rendered(const EmmetNode &root, const EmmetRequest &request)
+std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root,
+                                                           const EmmetRequest &request)
 {
     EmmetOutput out{request, std::string{}, 0, 1, std::numeric_limits<std::size_t>::max(), 0, 0};
     const Siblings items{root.children};
     for (std::size_t index = 0; index < items.size(); ++index)
     {
         render_node(out, items, index, nullptr);
+    }
+    if (out.text.size() > emmet_output_limit)
+    {
+        return std::unexpected(EmmetFailure::too_large);
     }
     if (out.jump_index == std::numeric_limits<std::size_t>::max())
     {

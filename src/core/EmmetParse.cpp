@@ -42,10 +42,21 @@ using Text = std::expected<std::string, EmmetFailure>;
     return rest.empty() || rest.front() == ')';
 }
 
+// at からの 1 字の長さ。逃がし `\x` は 2 字（列の終わりの `\` は 1 字）で、ほかは 1 字。
+[[nodiscard]] std::size_t letter_size(std::string_view text, std::size_t at) noexcept
+{
+    return text[at] == '\\' && at + 1 < text.size() ? 2U : 1U;
+}
+
+// 名前の文字の並び。逃がし `\x` は `x` が何でも名前に含め、`\x` のまま残す（emmet_unescaped が
+// 後で外す・`div\.x` → `div.x`）。
 [[nodiscard]] std::string read_name(std::string_view &rest)
 {
-    const auto end = std::ranges::find_if_not(rest, is_name_character);
-    const auto size = static_cast<std::size_t>(end - rest.begin());
+    std::size_t size = 0;
+    while (size < rest.size() && (rest[size] == '\\' || is_name_character(rest[size])))
+    {
+        size += letter_size(rest, size);
+    }
     std::string name(rest.substr(0, size));
     rest.remove_prefix(size);
     return name;
@@ -58,11 +69,12 @@ using Text = std::expected<std::string, EmmetFailure>;
     return name.empty() ? std::nullopt : std::optional{std::move(name)};
 }
 
-// `{` の後から対応する `}` までの文字。入れ子の `{ }`（跳び先の印 `${1:Document}`）を数える。
+// `{` の後から対応する `}` までの文字。入れ子の `{ }`（跳び先の印 `${1:Document}`）を数え、逃がし
+// `\{` `\}` は数えない（`\x` のまま残す）。
 [[nodiscard]] Text braced_text(std::string_view &rest)
 {
     std::size_t depth = 1;
-    for (std::size_t at = 0; at < rest.size(); ++at)
+    for (std::size_t at = 0; at < rest.size(); at += letter_size(rest, at))
     {
         depth += rest[at] == '{' ? 1U : 0U;
         depth -= rest[at] == '}' ? 1U : 0U;
@@ -76,26 +88,28 @@ using Text = std::expected<std::string, EmmetFailure>;
     return std::unexpected(EmmetFailure::unreadable);
 }
 
-// 引用符で囲んだ値（`'a b'` `"a b"`）。閉じなければ読めない。
+// 引用符で囲んだ値（`'a b'` `"a b"`）。逃がした引用符 `\"` は閉じない。閉じなければ読めない。
 [[nodiscard]] Text quoted_value(std::string_view &rest)
 {
     const char quote = rest.front();
-    const std::size_t end = rest.find(quote, 1);
-    if (end == std::string_view::npos)
+    for (std::size_t at = 1; at < rest.size(); at += letter_size(rest, at))
     {
-        return std::unexpected(EmmetFailure::unreadable);
+        if (rest[at] == quote)
+        {
+            std::string value(rest.substr(1, at - 1));
+            rest.remove_prefix(at + 1);
+            return value;
+        }
     }
-    std::string value(rest.substr(1, end - 1));
-    rest.remove_prefix(end + 1);
-    return value;
+    return std::unexpected(EmmetFailure::unreadable);
 }
 
-// 引用符の無い値。空白か `]` で終わる。跳び先の印の `{ }` の中の文字は値に含める。
+// 引用符の無い値。空白か `]` で終わる。跳び先の印の `{ }` の中の文字と逃がし `\x` は値に含める。
 [[nodiscard]] std::string bare_value(std::string_view &rest)
 {
     std::size_t depth = 0;
     std::size_t at = 0;
-    for (; at < rest.size(); ++at)
+    for (; at < rest.size(); at += letter_size(rest, at))
     {
         const char letter = rest[at];
         if (depth == 0 && (letter == ' ' || letter == '\t' || letter == ']'))
@@ -119,12 +133,28 @@ using Text = std::expected<std::string, EmmetFailure>;
     return bare_value(rest);
 }
 
-// `[` の中の 1 つの属性（`name` か `name=value`）。
+// 属性の名前の長さと、最後の字の位置。空白・`=`・`]` で終わり、逃がし `\x` は名前に含める。
+using NameExtent = std::pair<std::size_t, std::size_t>;
+
+[[nodiscard]] NameExtent attribute_name_extent(std::string_view rest) noexcept
+{
+    constexpr std::string_view stops = " \t=]";
+    std::size_t size = 0;
+    std::size_t last = 0;
+    while (size < rest.size() && stops.find(rest[size]) == std::string_view::npos)
+    {
+        last = size;
+        size += letter_size(rest, size);
+    }
+    return NameExtent{size, last};
+}
+
+// `[` の中の 1 つの属性（`name` か `name=value`）。名前の終わりの逃がしていない `.`（上流の真偽の
+// 属性の印 `[disabled.]`）は段 1 に無い記法なので読めない（別名の表の `select:d` なども同じく断る）。
 [[nodiscard]] std::expected<EmmetAttribute, EmmetFailure> attribute(std::string_view &rest)
 {
-    const std::size_t end = rest.find_first_of(" \t=]");
-    const std::size_t size = end == std::string_view::npos ? rest.size() : end;
-    if (size == 0)
+    const auto [size, last] = attribute_name_extent(rest);
+    if (size == 0 || (size == last + 1 && rest[last] == '.'))
     {
         return std::unexpected(EmmetFailure::unreadable);
     }
@@ -271,7 +301,7 @@ using Text = std::expected<std::string, EmmetFailure>;
     }
     EmmetNode group;
     group.group = true;
-    const auto inner = sequence(rest, group, depth + 1U);
+    const auto inner = sequence(rest, group, depth);
     if (!inner.has_value())
     {
         return std::unexpected(inner.error());
