@@ -35,6 +35,7 @@
 #include "ScriptedTextLayouts.hpp"
 #include "ScriptedThemes.hpp"
 #include "ScriptedUiLanguage.hpp"
+#include "ScriptedWindowPlacement.hpp"
 #include "ThemeCatalog.hpp"
 
 #include <functional>
@@ -237,6 +238,14 @@ class Editing final
     {
         return language_server_search_;
     }
+    [[nodiscard]] ScriptedThemes &themes() noexcept
+    {
+        return themes_;
+    }
+    [[nodiscard]] ScriptedWindowPlacement &window_placement() noexcept
+    {
+        return window_placement_;
+    }
 
   private:
     [[nodiscard]] nenenib::application::EditorPorts
@@ -284,7 +293,8 @@ class Editing final
                                                  reveal_,
                                                  links_,
                                                  language_roots_,
-                                                 language_server_search_};
+                                                 language_server_search_,
+                                                 window_placement_};
     }
 
     ScriptedAppearance appearance_{Reading{Appearance::dark}};
@@ -317,6 +327,7 @@ class Editing final
     ScriptedLinkOpen links_;
     ScriptedLanguageRoots language_roots_;
     ScriptedLanguageServerSearch language_server_search_;
+    ScriptedWindowPlacement window_placement_;
     EditorController controller_;
 };
 } // namespace nenenib::tests

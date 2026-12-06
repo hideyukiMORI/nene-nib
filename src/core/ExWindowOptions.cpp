@@ -65,6 +65,21 @@ namespace
     result.indent = indent;
     return result;
 }
+
+// `restorewindow` `norestorewindow`（ADR 0199 の決定 10）。wrapscan と同じ `restorewindow=on` の
+// 文言。値を window.v1 に書くのは controller。
+[[nodiscard]] std::optional<ExResult> restore_window_option(std::string_view option)
+{
+    if (option != "restorewindow" && option != "norestorewindow")
+    {
+        return std::nullopt;
+    }
+    const bool wanted = option == "restorewindow";
+    ExResult result{std::nullopt, std::nullopt, std::nullopt,
+                    switch_message("restorewindow", wanted)};
+    result.restore_window = wanted;
+    return result;
+}
 } // namespace
 
 std::optional<ExResult> window_option(std::string_view option, const ExWindowState &window)
@@ -73,6 +88,11 @@ std::optional<ExResult> window_option(std::string_view option, const ExWindowSta
     if (wrapscan.has_value())
     {
         return wrapscan;
+    }
+    auto restore = restore_window_option(option);
+    if (restore.has_value())
+    {
+        return restore;
     }
     return indent_option(option, window);
 }
@@ -98,5 +118,25 @@ std::expected<ExResult, ExEvaluationFailure> shift_width_refusal(std::string_vie
     result.indent = indent;
     result.stopped = failure;
     return result;
+}
+
+bool reads_restore_window(std::string_view option) noexcept
+{
+    constexpr std::string_view name = "restorewindow";
+    const bool inverted = option.starts_with("inv");
+    if (inverted)
+    {
+        option.remove_prefix(3);
+    }
+    else if (option.starts_with("no"))
+    {
+        option.remove_prefix(2);
+    }
+    if (inverted)
+    {
+        return option == name;
+    }
+    return option.size() == name.size() + 1 && option.starts_with(name) &&
+           (option.back() == '!' || option.back() == '?' || option.back() == '<');
 }
 } // namespace nenenib::core::detail
