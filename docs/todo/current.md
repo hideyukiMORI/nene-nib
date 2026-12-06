@@ -14,7 +14,7 @@ GitHub Issue が正で、ここは 1 画面の要約。日ごとの経緯は書�
 - **公開版は 1.3.0**: Microsoft Store（Submission 5・2026-12-03 に申請・hide が 2026-12-05 に認定を知らせた）と [GitHub の v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0)（2026-12-05 22:57 JST・`verify-publication.py` は pass）。公開元は main `6ca9b4be`。記録は [release-1.3.0-2026-12-02.md](../quality/release-1.3.0-2026-12-02.md)、手順と道具は `D:/NeNeNib/evidence/v1.3.0-release/`。前の版 1.2.0 の公開元は main `b8f0a919`（[記録](../quality/release-1.2.0-2026-11-25.md)）。
 - **main の凍結は 2026-12-05 に解いた**（#2139）。`settings.v7` の鍵の集合は 1.3.0 の公開で閉じた（D129・見本 `released_v7_settings`）。値の鍵を足すなら `settings.v8`。
 - 1.3.0 の中身: まとめ枝 53・54（#2047 #2096 #2091 #2097 #2101）・#2080・root のブックマーク #2109。
-- **次の版の作業（2026-12-05 夜に席を出した・hide の依頼）**: 言語サーバーの表に PowerShell（#2136）・窓の位置と大きさを覚える（#2108・ADR 0199 の下書き）・インライン補完とゴーストテキストの設計（#2137・ADR 0200 の下書き・hide が範囲を決める）・Emmet の展開（#2138・ADR 0201 の下書き・段 1 は鍵なしの F1 の操作）。依頼書は `D:/NeNeNib/briefs/20261205/`。
+- **次の版は 1.4.0**（D132）。**次の版の作業（2026-12-05 夜に席を出した・hide の依頼）**: 言語サーバーの表に PowerShell（#2136）・窓の位置と大きさを覚える（#2108・ADR 0199 の下書き）・インライン補完とゴーストテキスト（#2137・ADR 0200・順と切り替えは D131・段 1 の枝は `feat/2137-ghost-text`）・Emmet の展開（#2138・ADR 0201 の下書き・段 1 は鍵なしの F1 の操作）。依頼書は `D:/NeNeNib/briefs/20261205/`。
 
 ## 次の順
 
@@ -56,4 +56,4 @@ GitHub Issue が正で、ここは 1 画面の要約。日ごとの経緯は書�
 
 - 速さの基準値は `eng/perf-reference.json`、既定のベンチは `eng/measure-speed.py` の `BENCHES`。最後に有効なゲートは引き継ぎの「いまの状態」。
 - fixture は `tests/vim/fixtures.json`（折り返す窓は `wrap-fixtures.json`）。規則の状態は [QUALITY_GATES.md](../QUALITY_GATES.md) の表。
-- 施主決定は [SPECIFICATION.md](../../SPECIFICATION.md) の D 番号（最新は D128）。
+- 施主決定は [SPECIFICATION.md](../../SPECIFICATION.md) の D 番号（最新は D132）。
