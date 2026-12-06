@@ -1892,9 +1892,14 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "write",
                                                           "quit",
                                                           "quit!",
+                                                          "qall",
+                                                          "qall!",
+                                                          "quitall",
+                                                          "quitall!",
                                                           "wq",
                                                           "xit",
                                                           "exit",
+                                                          "update",
                                                           "saveas"};
 const auto completion_themes = expected_theme_commands();
 
@@ -1949,7 +1954,8 @@ void verify_completion_candidate_boundaries()
            "raw prefix boundary  colorscheme");
     expect(core::command_completions(":colorscheme") == std::vector<std::string>{},
            "raw prefix boundary :colorscheme");
-    expect(core::command_completions("q") == std::vector<std::string>{"quit", "quit!"},
+    expect(core::command_completions("q") ==
+               std::vector<std::string>{"quit", "quit!", "qall", "qall!", "quitall", "quitall!"},
            "raw prefix boundary q");
     expect(core::command_completions("quit!") == std::vector<std::string>{"quit!"},
            "raw prefix boundary quit!");

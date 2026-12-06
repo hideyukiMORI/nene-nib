@@ -512,6 +512,26 @@ void verify_quiet_paths_full()
            "after leaving full the port is quiet again");
 }
 
+// 全面の間の `:qa` は全面を抜けるだけでなく、`:q` と違って全部のタブを閉じる。未保存があれば
+// 断る（#2190・#2201 のレビュー）。
+void verify_quit_all_in_full()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    open_text(editing, "text");
+    applied(controller, app::InsertText{"a"});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    applied(controller, app::SetPreviewPlacement{PreviewPlacement::full});
+    const EditorFrame unsaved = run_ex(controller, "qa");
+    expect(!unsaved.closing && unsaved.tabs.size() == 1 &&
+               unsaved.document.save_state == core::SaveState::modified,
+           ":qa in full refuses an unsaved tab");
+    static_cast<void>(run_ex(controller, "w"));
+    applied(controller, app::SetPreviewPlacement{PreviewPlacement::full});
+    const EditorFrame closed = run_ex(controller, "qa");
+    expect(closed.closing && closed.tabs.size() == 1, ":qa in full closes every saved tab");
+}
+
 // 10. 全面の間の `:q` `:q!` `:wq` `:x`・枠を閉じる・`:only` は全面を抜けて off にするだけ（ADR 0155
 // の追補 33）。タブも隠した枠も閉じず、未保存を捨てない。`:wq` `:x` は保存してから抜ける。
 void verify_quit_leaves_full()
@@ -1250,6 +1270,7 @@ void verify_preview_full_scope()
     verify_passing_keys();
     verify_quiet_paths_full();
     verify_quit_leaves_full();
+    verify_quit_all_in_full();
     verify_hidden_panes_return();
     verify_selection_text();
     verify_front_matter_selection_text();

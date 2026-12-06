@@ -134,8 +134,8 @@ All 125 themes are included in the published v1.0.0.
 
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
-*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0)
-or *in review* (an open pull request, not on main). The current
+*new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0),
+*new in 1.4.0* (on main for the next version and not in 1.3.0) or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
 
@@ -234,6 +234,10 @@ records in `docs/quality/`.
   `:saveas! name` is used. Japanese names, spaces and relative paths (from the process working folder) work;
   filename expansion is planned. Failed writes keep the old name and tab open (D39). See
   [ADR 0067](docs/adr/0067-ex-filenames-share-atomic-save-policy.md).
+  *new in 1.4.0*: NORMAL `ZZ` is `:x` and `ZQ` is `:q!` (the same path; counts are ignored as in Vim),
+  `:up[date]` writes only when the document changed, `:qa[ll]` / `:quita[ll]` close every tab and the window but
+  refuse with Vim's E162 while any tab is unsaved, and `:qa!` closes them all without saving (#2190).
+  `:wa` `:wqa` `:xa` are not there yet.
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
   commentary and surround (FR-024).
