@@ -38,6 +38,11 @@ class BodyTextLayouts final : public application::TextLayoutPort
     cell(const application::TextLayoutRequest &request) override;
     [[nodiscard]] std::expected<TextLayout, application::TextLayoutFailure>
     get(const application::TextLayoutRequest &request);
+    // 本文の書式の字組みを 1 つ作って返し、保持しない（現在 / 直前の frame の枠を食わない）。
+    // 折り返さない（幅を越えた字は描く側が欄の右端で切る）。ゴーストテキスト（ADR 0200 の決定 3）
+    // のように frame ごとに文字列が変わる重ね描き用で、位置の解決には使わない。
+    [[nodiscard]] std::expected<TextLayout, application::TextLayoutFailure>
+    unretained(const application::TextLayoutRequest &request);
     // 描画時だけ字形を保持する。位置を調べただけの画面外の行には字形を複製しない。
     // top / bottom は描く範囲の縦（layout の座標）。その外の run は集めない（#528）。
     [[nodiscard]] const BodyTextLayout *glyphs_of(IDWriteTextLayout *layout, float left = 0,

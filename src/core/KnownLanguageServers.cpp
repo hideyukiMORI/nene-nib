@@ -38,6 +38,7 @@ constexpr std::array yaml_only{Language::yaml};
 constexpr std::array dockerfile_only{Language::dockerfile};
 constexpr std::array php_only{Language::php};
 constexpr std::array markdown_only{Language::markdown};
+constexpr std::array powershell_only{Language::powershell};
 
 // 候補（探す順）。npm の物は包みの名前と bin の名前。
 constexpr std::array clangd{LanguageServerCandidate{"clangd", "", ""}};
@@ -68,6 +69,17 @@ constexpr std::array docker_server{
 constexpr std::array intelephense{
     LanguageServerCandidate{"intelephense", "intelephense", "--stdio"}};
 constexpr std::array marksman{LanguageServerCandidate{"marksman", "", "server"}};
+// PowerShell Editor Services は VS Code の PowerShell 拡張の modules の下のスクリプトを pwsh で
+// 起こす（#2136）。`-NoProfile` は使う人の profile が標準出力に書いて流れを壊さないため、
+// `-SessionDetailsPath NUL` は作業フォルダ（root）に session のファイルを書かせないため。
+// Windows PowerShell 5.1 は `NUL` を書けずに起動で落ちるので候補にしない（probe の実測）。
+constexpr std::array powershell_editor_services{LanguageServerCandidate{
+    .program = "pwsh",
+    .package = "",
+    .arguments = "-HostName Nib -SessionDetailsPath NUL -Stdio -LanguageServiceOnly",
+    .leading = "-NoLogo -NoProfile -NonInteractive -File",
+    .extension = "ms-vscode.powershell",
+    .script = "modules\\PowerShellEditorServices\\Start-EditorServices.ps1"}};
 
 constexpr std::array table{
     KnownLanguageServer{"C / C++", c_family, clangd, "winget install LLVM.LLVM"},
@@ -86,7 +98,10 @@ constexpr std::array table{
     KnownLanguageServer{"Dockerfile", dockerfile_only, docker_server,
                         "npm i -g dockerfile-language-server-nodejs"},
     KnownLanguageServer{"PHP", php_only, intelephense, "npm i -g intelephense"},
-    KnownLanguageServer{"Markdown", markdown_only, marksman, ""}};
+    KnownLanguageServer{"Markdown", markdown_only, marksman, ""},
+    KnownLanguageServer{"PowerShell", powershell_only, powershell_editor_services,
+                        "winget install Microsoft.PowerShell; code --install-extension "
+                        "ms-vscode.powershell"}};
 
 // 1 つの言語が 2 つの行に現れない（「使う」が同じ命令の行を 2 つの行から書き合わない）。
 [[nodiscard]] consteval bool languages_listed_once()
@@ -226,6 +241,83 @@ void append_segment(std::string &joined, std::string_view segment)
     }
     return joined.empty() ? std::nullopt : std::optional{joined};
 }
+
+[[nodiscard]] constexpr bool digit(char character) noexcept
+{
+    return character >= '0' && character <= '9';
+}
+
+// 拡張のフォルダの名前 folder が `<extension>-<版>` の形なら版の所（数字の段を `.` でつないだ物・
+// 段は 1 つ以上・空の段なし）。形が違えば値なし（`-preview-1.0` などの別の拡張も外れる）。
+[[nodiscard]] std::optional<std::string_view> extension_version(std::string_view folder,
+                                                                std::string_view extension) noexcept
+{
+    if (extension.empty() || folder.size() <= extension.size() + 1 ||
+        !folder.starts_with(extension) || folder.at(extension.size()) != '-')
+    {
+        return std::nullopt;
+    }
+    const std::string_view version = folder.substr(extension.size() + 1);
+    bool previous_dot = true;
+    for (const char character : version)
+    {
+        if (character == '.' && previous_dot)
+        {
+            return std::nullopt;
+        }
+        if (character != '.' && !digit(character))
+        {
+            return std::nullopt;
+        }
+        previous_dot = character == '.';
+    }
+    return previous_dot ? std::nullopt : std::optional{version};
+}
+
+// 版の at から始まる段（数字の列）と、その次の段の始まり。
+[[nodiscard]] std::pair<std::string_view, std::size_t> version_part(std::string_view version,
+                                                                    std::size_t at) noexcept
+{
+    std::size_t end = at;
+    while (end < version.size() && version.at(end) != '.')
+    {
+        ++end;
+    }
+    std::string_view part = version.substr(at, end - at);
+    while (part.size() > 1 && part.front() == '0')
+    {
+        part.remove_prefix(1);
+    }
+    return {part, end + 1};
+}
+
+// 版 left が right より新しいか（段ごとに数として比べる・桁あふれしないよう先頭の 0 を落として
+// 長さ → 文字の順で比べる・段の足りない方は 0 とみなす）。
+[[nodiscard]] bool newer_version(std::string_view left, std::string_view right) noexcept
+{
+    std::size_t at_left = 0;
+    std::size_t at_right = 0;
+    while (at_left < left.size() || at_right < right.size())
+    {
+        const auto [part_left, next_left] = at_left < left.size()
+                                                ? version_part(left, at_left)
+                                                : std::pair{std::string_view{"0"}, left.size()};
+        const auto [part_right, next_right] = at_right < right.size()
+                                                  ? version_part(right, at_right)
+                                                  : std::pair{std::string_view{"0"}, right.size()};
+        if (part_left.size() != part_right.size())
+        {
+            return part_left.size() > part_right.size();
+        }
+        if (part_left != part_right)
+        {
+            return part_left > part_right;
+        }
+        at_left = next_left;
+        at_right = next_right;
+    }
+    return false;
+}
 } // namespace
 
 std::span<const KnownLanguageServer> known_language_servers() noexcept
@@ -261,16 +353,46 @@ std::optional<std::string> npm_bin_script(std::string_view manifest, std::string
     return script != nullptr ? contained_relative(*script) : std::nullopt;
 }
 
+bool extension_folder(std::string_view folder, std::string_view extension) noexcept
+{
+    return extension_version(folder, extension).has_value();
+}
+
+std::optional<std::size_t> newest_extension_folder(std::span<const std::string> folders,
+                                                   std::string_view extension) noexcept
+{
+    std::optional<std::size_t> newest;
+    std::string_view newest_version;
+    for (std::size_t index = 0; index < folders.size(); ++index)
+    {
+        const auto version = extension_version(folders[index], extension);
+        if (version.has_value() &&
+            (!newest.has_value() || newer_version(version.value(), newest_version)))
+        {
+            newest = index;
+            newest_version = version.value();
+        }
+    }
+    return newest;
+}
+
 std::optional<std::string> language_server_command_text(std::string_view executable,
+                                                        std::string_view leading,
                                                         std::string_view script,
                                                         std::string_view arguments)
 {
-    if (executable.empty() || unwritable(executable) || unwritable(script) || unwritable(arguments))
+    if (executable.empty() || unwritable(executable) || unwritable(leading) || unwritable(script) ||
+        unwritable(arguments))
     {
         return std::nullopt;
     }
     std::string line;
     append_word(line, executable);
+    if (!leading.empty())
+    {
+        line.push_back(' ');
+        line.append(leading);
+    }
     if (!script.empty())
     {
         append_word(line, script);

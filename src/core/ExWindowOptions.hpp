@@ -25,4 +25,9 @@ namespace nenenib::core::detail
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
 shift_width_refusal(std::string_view option, const ExWindowState &window,
                     ExEvaluationFailure failure);
+// 長い名前へ写した 1 つの引数が 'restorewindow' の今の値を読む形か（`restorewindow!`
+// `norestorewindow!` `invrestorewindow` `restorewindow?` `norestorewindow?` `restorewindow<`・
+// ADR 0199 の 2026-12-06 の追補）。値を置くだけの `restorewindow` `norestorewindow` と既定値の
+// `restorewindow&` は読まない。
+[[nodiscard]] bool reads_restore_window(std::string_view option) noexcept;
 } // namespace nenenib::core::detail

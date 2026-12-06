@@ -28,10 +28,24 @@ inline constexpr std::size_t known_language_servers_leading = 5;
 [[nodiscard]] std::optional<std::string>
 npm_bin_script(std::string_view manifest, std::string_view package, std::string_view bin);
 
+// フォルダの名前 folder が拡張 extension の `<extension>-<版>`（版は数字の段を `.` でつないだ
+// 物）の形か（#2136 のレビュー）。adapters は拡張の置き場の直下のフォルダをこれで先に振り分け、
+// 当たったフォルダの中だけを見る。`-preview-<版>` などの別の拡張・版の無い物・extension が空は偽。
+[[nodiscard]] bool extension_folder(std::string_view folder, std::string_view extension) noexcept;
+
+// VS Code の拡張のフォルダの名前の列 folders（`<extension>-<版>`・版は数字の段を `.` でつないだ
+// 物）のうち、版がいちばん新しい物の添字（#2136）。版は段ごとに数として比べる（`2025.10.0` は
+// `2025.4.0` より新しい）。形の違う名前（別の拡張・`-preview`・版の無い物）は数えない。1 つも
+// 無ければ値なし。同じ版が 2 つあれば先の物。
+[[nodiscard]] std::optional<std::size_t>
+newest_extension_folder(std::span<const std::string> folders, std::string_view extension) noexcept;
+
 // 設定の `lsp.<name>.command` に書く 1 行（application の server_launch_of が読み戻す形）。
-// executable と script（空なら無し）は空白を含めば `"` で囲み、arguments（表の引数・空なら無し）
-// を後ろに続ける。どれかが `"` か改行を含む・executable が空なら値なし。
+// executable と script（空なら無し）は空白を含めば `"` で囲み、leading（スクリプトの前の引数・
+// 空なら無し）を executable の後ろに、arguments（表の引数・空なら無し）を最後に続ける。どれかが
+// `"` か改行を含む・executable が空なら値なし。
 [[nodiscard]] std::optional<std::string> language_server_command_text(std::string_view executable,
+                                                                      std::string_view leading,
                                                                       std::string_view script,
                                                                       std::string_view arguments);
 } // namespace nenenib::core

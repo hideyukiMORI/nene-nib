@@ -48,6 +48,7 @@
 #include "Win32ThemeAdapter.hpp"
 #include "Win32TimingAdapter.hpp"
 #include "Win32UiLanguage.hpp"
+#include "Win32WindowPlacementAdapter.hpp"
 #include "Win32Worker.hpp"
 #include "Win32WslDistributions.hpp"
 #include "WindowFailure.hpp"
@@ -372,6 +373,8 @@ int run(HINSTANCE instance)
     nib_adapters::Win32BookmarkAdapter bookmarks(files, nib_adapters::local_bookmark_path());
     nib_adapters::Win32FolderBookmarkAdapter folder_marks(
         files, nib_adapters::local_folder_bookmark_path());
+    nib_adapters::Win32WindowPlacementAdapter windows(files,
+                                                      nib_adapters::local_window_placement_path());
     nenenib::ui::win32::DeviceWarmup warmup;
     nenenib::adapters::win32::Win32Worker worker;
     make_device_first(worker, warmup);
@@ -406,7 +409,8 @@ int run(HINSTANCE instance)
                                           wall_clock,     printer,        shell_registration,
                                           images,         start_lists,    ui_language,
                                           project_search, previews,       reveal,
-                                          links,          language_roots, servers},
+                                          links,          language_roots, servers,
+                                          windows},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     timing.mark(nenenib::core::Milestone::document_opened);

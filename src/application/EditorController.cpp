@@ -247,6 +247,8 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // なので、ここにも begin_intent にも書かない。プレビューの表の横の送り（ScrollPreviewTable・#1883）
 // ももう 1 つの枠の縦の送り ScrollPane と同じく使う人の操作なので、どちらにも書かない（歩きを
 // 確定し、告知を消す）。棒に載せたマウス（HoverPreviewTable）は not_user_operation の 1 本を経る。
+// 窓の位置と大きさを覚えるかの反転（ToggleRestoreWindow・ADR 0199）も使う人の操作の側で、どちらにも
+// 書かない。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||
@@ -425,6 +427,9 @@ EditorController::EditorController(EditorPorts ports, core::Distribution distrib
 {
     const auto inventory = ports_.themes.read();
     state_ = state_.with_themes(inventory.catalog);
+    // 窓の位置と大きさの記録は窓を作る前に 1 回だけ読む（ADR 0199 の決定 1・6）。読めなければ
+    // 既定（覚える・記録なし）で、起動を止めない。
+    static_cast<void>(reread_window_memory());
     const auto loaded = ports_.settings.read(state_.themes());
     if (!loaded)
     {
@@ -1505,6 +1510,8 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.start_screen = start_screen_view();
     result.context_menu = context_menu_view();
     result.completion = completion_view();
+    // ゴーストテキスト（ADR 0200 の決定 2・#2137）。出さないときの分岐は shown_ghost の入口。
+    result.ghost = shown_ghost(result);
     result.settings_panel = settings_view();
     result.caret_motion = caret_motion_clock_;
     result.caret_sparks = caret_sparks_clock_;

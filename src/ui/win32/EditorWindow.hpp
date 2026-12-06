@@ -64,6 +64,7 @@
 #include "VimMode.hpp"
 #include "WheelTurn.hpp"
 #include "WindowFailure.hpp"
+#include "WindowFit.hpp"
 #include "WindowPorts.hpp"
 #include "WindowTimer.hpp"
 
@@ -125,6 +126,9 @@ class EditorWindow final
     void apply_backdrop(const application::EditorDelivery &frame);
     [[nodiscard]] application::EditorDelivery follow_look(application::EditorDelivery delivery);
     void place_at_screen_centre();
+    // 判定の答えどおりに置く（ADR 0199 の決定 6）。記録どおりなら記録の位置に、実際の DPI が判定の
+    // 画面と違えば大きさだけを比で合わせ直す。初期値なら place_at_screen_centre。
+    void place_window(const core::WindowFit &fit);
     static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM word, LPARAM data) noexcept;
     LRESULT dispatch(UINT message, WPARAM word, LPARAM data) noexcept;
     [[nodiscard]] LRESULT calculate_client(WPARAM word, LPARAM data) noexcept;
@@ -598,6 +602,8 @@ class EditorWindow final
     void run_quick_fix();
     // 今のフォルダのブックマーク（#1978 の段 R1）。
     void run_toggle_root_bookmark();
+    void run_expand_abbreviation();
+    void run_toggle_restore_window();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

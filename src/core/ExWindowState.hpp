@@ -23,5 +23,8 @@ struct ExWindowState
     // 窓が読んだ字体の一覧（読んでいなければ空）。`:set guifont=<名前>` の `:h`
     // を省いた形は、名前が この一覧にあるときだけ受ける（ADR 0150 の 2026-12-01 の追補の決定 7）。
     FontFamilies fonts = FontFamilies::none();
+    // 'restorewindow'（Nib だけの option・ADR 0199 の決定 10）。値は window.v1 の restore で、
+    // `rsw!` の反転と `rsw?` の問いが今の値を読む。既定は覚える。
+    bool restore_window = true;
 };
 } // namespace nenenib::core
