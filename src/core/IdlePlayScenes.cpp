@@ -22,6 +22,8 @@ constexpr std::uint32_t percent = 100;
 {
     switch (view.kind)
     {
+    case IdlePlayKind::ink:
+        return idle_ink_scene(view.seed, view.frame, grid, lines);
     case IdlePlayKind::pen:
         return idle_pen_scene(view.seed, view.frame, grid, lines);
     }

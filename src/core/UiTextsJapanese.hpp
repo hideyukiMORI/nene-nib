@@ -602,6 +602,15 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_emmet_insert_only, "INSERT モードで選んでください"},
     {UiMessage::settings_idle_play_name, "放置したときの演出"},
     {UiMessage::settings_idle_play_description,
-     "起動画面を 5 分さわらずにいると、ペン先が名前を書く演出を出す（鍵・マウスで止まる）"},
+     "起動画面を 5 分さわらずにいると、下のオンの案から 1 つを出す（鍵・マウスで止まる）"},
+    {UiMessage::settings_idle_play_ink_name, "演出: インクの雫"},
+    {UiMessage::settings_idle_play_ink_description,
+     "名前の字が 1 字ずつ雫になって落ち、底に行として溜まる"},
+    {UiMessage::settings_idle_play_pen_name, "演出: ペン先が走る"},
+    {UiMessage::settings_idle_play_pen_description,
+     "ペン先が橙の線を引きながら名前を 1 行ずつ書く"},
+    {UiMessage::settings_idle_play_unravel_name, "演出: ほどけて組み直る"},
+    {UiMessage::settings_idle_play_unravel_description,
+     "起動画面の字がほどけて漂い、元の位置へ戻る（準備中・オンでもまだ出ない）"},
 }};
 } // namespace nenenib::core

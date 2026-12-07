@@ -1,9 +1,11 @@
-// 起動画面を放置したときの遊びの演出（ADR 0203 の段 1・#2205）。
-// --idle-play-gate: 始めない条件の畳み方・放置の数え方・経過 → frame・種（core の純関数）。
-// --idle-play-scene: B「ペン先が走る」と入口の純関数（同じ引数は同じ絵・格子の中・上限・濃くなりと
-// 戻り・全角・幅 0 の字）。
+// 起動画面を放置したときの遊びの演出（ADR 0203 の段 1・2・#2205）。
+// --idle-play-gate: 始めない条件の畳み方・放置の数え方・経過 → frame・種・案の選び（core
+// の純関数）。
+// --idle-play-scene: B「ペン先が走る」と
+// A「インクの雫」と入口の純関数（同じ引数は同じ絵・格子の中・ 上限・濃くなりと戻り・全角・幅 0
+// の字・溜まった行の薄れ・格子の大きさ）。
 // --idle-play: controller の数え・始め・止め（使う人の操作は止めて今の道へ流す・合図は止めない・
-// タイマーの頼みは場面が変わったときだけ・動きの合図の番号・設定でオフ）。
+// タイマーの頼みは場面が変わったときだけ・動きの合図の番号・設定でオフ・オンの案から選ぶ）。
 #include "AutosaveTick.hpp"
 #include "BeginFind.hpp"
 #include "CaretMotion.hpp"
@@ -20,6 +22,7 @@
 #include "FeatureCosts.hpp"
 #include "FirstFramePresented.hpp"
 #include "IdlePlay.hpp"
+#include "IdlePlayChoice.hpp"
 #include "IdlePlayGate.hpp"
 #include "IdlePlayGrid.hpp"
 #include "IdlePlayKind.hpp"
@@ -50,6 +53,7 @@
 #include "VimKeyPress.hpp"
 #include "WorkCompleted.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -59,6 +63,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nenenib::tests
 {
@@ -131,6 +136,71 @@ void verify_frame_and_seed()
            "mixed32 is the lowbias32 mix");
     expect(core::idle_play_seed(input, 1) != core::idle_play_seed(input, 2),
            "each run of the same input gets another seed");
+}
+
+using Kinds = std::vector<core::IdlePlayKind>;
+
+// 案ごとの名前を置いた設定（全体の idleplay はオンのまま）。
+[[nodiscard]] core::EditorSettings kinds_set(bool ink, bool pen, bool unravel)
+{
+    auto settings = core::default_editor_settings();
+    settings = core::feature_set(settings, core::EditorFeature::idle_play_ink, ink);
+    settings = core::feature_set(settings, core::EditorFeature::idle_play_pen, pen);
+    return core::feature_set(settings, core::EditorFeature::idle_play_unravel, unravel);
+}
+
+// オンの案の集合（段 2・決定 7.1 の甲）。C は絵が入る段 3 まで、名前がオンでも集合に入らない。
+void verify_kind_sets()
+{
+    expect(core::idle_play_kinds(core::default_editor_settings()) ==
+               Kinds{core::IdlePlayKind::ink, core::IdlePlayKind::pen},
+           "by default A and B are on (C waits for its scene)");
+    expect(core::idle_play_kinds(kinds_set(false, true, true)) == Kinds{core::IdlePlayKind::pen} &&
+               core::idle_play_kinds(kinds_set(true, false, true)) ==
+                   Kinds{core::IdlePlayKind::ink},
+           "turning a kind off leaves the others");
+    expect(core::idle_play_kinds(kinds_set(false, false, false)).empty() &&
+               !core::idle_play_any_kind(kinds_set(false, false, false)) &&
+               core::idle_play_any_kind(core::default_editor_settings()),
+           "all three off is the empty set");
+    expect(core::idle_play_kinds(kinds_set(false, false, true)).empty() &&
+               !core::idle_play_any_kind(kinds_set(false, false, true)),
+           "C alone is not chosen before its scene exists");
+    expect(core::idle_play_feature(core::IdlePlayKind::ink) == core::EditorFeature::idle_play_ink &&
+               core::idle_play_feature(core::IdlePlayKind::pen) ==
+                   core::EditorFeature::idle_play_pen,
+           "each kind reads its own features= name");
+}
+
+// オンの案の集合 → 選ぶ案（1 つならその案・2 つ以上なら前と違う案・0 なら無い・種で決まる）。
+void verify_kind_choice()
+{
+    const Kinds both{core::IdlePlayKind::ink, core::IdlePlayKind::pen};
+    const Kinds pen{core::IdlePlayKind::pen};
+    expect(!core::idle_play_kind_chosen({}, 3, std::nullopt).has_value(),
+           "no kind on chooses nothing");
+    expect(core::idle_play_kind_chosen(pen, 3, std::nullopt) == pen.front() &&
+               core::idle_play_kind_chosen(pen, 3, core::IdlePlayKind::pen) == pen.front() &&
+               core::idle_play_kind_chosen(pen, 4, core::IdlePlayKind::ink) == pen.front(),
+           "one kind on is chosen every time, even after itself");
+    expect(core::idle_play_kind_chosen(both, 3, core::IdlePlayKind::pen) ==
+                   std::optional{core::IdlePlayKind::ink} &&
+               core::idle_play_kind_chosen(both, 3, core::IdlePlayKind::ink) ==
+                   std::optional{core::IdlePlayKind::pen},
+           "with two kinds on the same kind does not come twice in a row");
+    // 前の回が無いとき、種 0 は A・種 2 は B（mixed32(0) は 0・mixed32(2) は奇数）。
+    expect(core::idle_play_kind_chosen(both, 0, std::nullopt) ==
+                   std::optional{core::IdlePlayKind::ink} &&
+               core::idle_play_kind_chosen(both, 2, std::nullopt) ==
+                   std::optional{core::IdlePlayKind::pen},
+           "another seed chooses another kind");
+    bool same = true;
+    for (std::uint32_t seed = 0; seed < 64; ++seed)
+    {
+        same = same && core::idle_play_kind_chosen(both, seed, std::nullopt) ==
+                           core::idle_play_kind_chosen(both, seed, std::nullopt);
+    }
+    expect(same, "the same seed chooses the same kind");
 }
 
 // ---- --idle-play-scene ----
@@ -280,6 +350,172 @@ void verify_pen_cells()
            "a zero width joiner is a character of its own as in Vim and nothing is dropped");
 }
 
+// ---- A「インクの雫」 ----
+
+constexpr core::IdlePlayGrid tall_grid{120, 40};
+// 80 × 24 の格子の A の形: 行の幅 44 升・左の余白 18 升・ペン先の行 2.2 行・底の行 22 行目。
+constexpr std::int32_t ink_left = 18 * 256;
+constexpr std::int32_t ink_top = 563;
+constexpr std::int32_t ink_bottom = 22 * 256;
+
+[[nodiscard]] bool point_in(core::IdlePoint point, core::IdlePlayGrid grid, bool edge)
+{
+    const std::int32_t right = std::int32_t{grid.columns} * 256;
+    const std::int32_t bottom = std::int32_t{grid.rows} * 256;
+    const bool before =
+        edge ? point.x <= right && point.y <= bottom : point.x < right && point.y < bottom;
+    return point.x >= 0 && point.y >= 0 && before;
+}
+
+// 字・尾と底の線・ペン先が格子の中にあり、上限を越えない（A のペン先は格子の外へ出ない）。
+[[nodiscard]] bool ink_inside(const core::IdlePlayScene &scene, core::IdlePlayGrid grid)
+{
+    const bool glyphs = std::ranges::all_of(scene.glyphs, [grid](const core::IdleGlyph &glyph)
+                                            { return point_in(glyph.at, grid, false); });
+    const bool strokes = std::ranges::all_of(scene.strokes,
+                                             [grid](const core::IdleStroke &stroke)
+                                             {
+                                                 return stroke.tint == core::IdleTint::accent &&
+                                                        point_in(stroke.from, grid, true) &&
+                                                        point_in(stroke.to, grid, true);
+                                             });
+    const bool nib = !scene.nib.has_value() || point_in(scene.nib.value().at, grid, true);
+    return glyphs && strokes && nib &&
+           scene.glyphs.size() <= std::size_t{grid.columns} * std::size_t{grid.rows} &&
+           scene.strokes.size() <= core::idle_play_stroke_limit;
+}
+
+void verify_ink_bounds()
+{
+    for (const auto grid : {wide_grid, tall_grid, core::IdlePlayGrid{20, 8},
+                            core::IdlePlayGrid{6, 3}, core::IdlePlayGrid{1, 1}})
+    {
+        bool ok = true;
+        bool drew = false;
+        for (std::uint32_t frame = 0; frame < 6'000; frame += 7)
+        {
+            const auto scene = core::idle_ink_scene(0xC0FFEEU, frame, grid, lines);
+            ok = ok && ink_inside(scene, grid);
+            drew = drew || (!scene.glyphs.empty() && scene.nib.has_value());
+        }
+        expect(ok, "the ink scene stays inside the grid and under its limits");
+        expect(drew, "the ink scene draws drops and the nib");
+    }
+    // 10 時間（60 × 60 × 60 × 10 frame）たっても、名前の詰め方を割り算で畳んで同じに落ちる。
+    const auto late = core::idle_ink_scene(0xC0FFEEU, 2'160'000, wide_grid, lines);
+    expect(ink_inside(late, wide_grid) && !late.glyphs.empty() && late.nib.has_value(),
+           "ten hours in the drops still fall inside the grid");
+    constexpr std::array<core::IdlePlayLine, 1> blank{{{"", {}}}};
+    expect(core::idle_ink_scene(1, 100, {0, 24}, lines).glyphs.empty() &&
+               core::idle_ink_scene(1, 100, wide_grid, {}).glyphs.empty() &&
+               !core::idle_ink_scene(1, 100, wide_grid, blank).nib.has_value(),
+           "an empty grid, no lines or only empty names draw nothing");
+}
+
+// 始まり: ペン先が上の行の左の端で真下を向き、最初の雫がその下に生まれる。途中: 落ちている雫は
+// accent で上に accent の尾、溜まると text に替わる。底の線は埋まった分だけ伸びる。
+void verify_ink_motion()
+{
+    const auto first = core::idle_ink_scene(7, 0, wide_grid, lines);
+    expect(first.nib.has_value() && first.nib.value().at.x == ink_left + 128 &&
+               first.nib.value().at.y == ink_top && first.nib.value().heading.x == 0 &&
+               first.nib.value().heading.y == 256 && first.nib.value().opacity == 255,
+           "the nib starts at the left end of the top line and points down");
+    expect(first.glyphs.size() == 1 && first.glyphs.front().text == "N" &&
+               first.glyphs.front().tint == core::IdleTint::accent &&
+               first.glyphs.front().at.x == ink_left && first.glyphs.front().at.y == ink_top,
+           "the first drop is born under the nib");
+    const auto falling = core::idle_ink_scene(7, 20, wide_grid, lines);
+    const auto &drop = falling.glyphs.front();
+    expect(drop.tint == core::IdleTint::accent && drop.at.y > ink_top && drop.at.y < ink_bottom &&
+               std::ranges::any_of(
+                   falling.strokes,
+                   [&drop](const core::IdleStroke &stroke)
+                   {
+                       return stroke.from.x == drop.at.x + 128 && stroke.to.y == drop.at.y &&
+                              stroke.from.y < stroke.to.y;
+                   }),
+           "a falling drop is accent with an accent trail above it");
+    const auto landed = core::idle_ink_scene(7, 72, wide_grid, lines);
+    expect(landed.glyphs.front().tint == core::IdleTint::text &&
+               landed.glyphs.front().at.y == ink_bottom && landed.glyphs.front().opacity == 255,
+           "a landed drop turns to text on the bottom row");
+    const auto line = core::idle_ink_scene(7, 96, wide_grid, lines);
+    expect(std::ranges::any_of(line.strokes,
+                               [](const core::IdleStroke &stroke)
+                               {
+                                   return stroke.from.x == ink_left &&
+                                          stroke.to.x == ink_left + 2'560 &&
+                                          stroke.from.y == ink_bottom + 256 + 36;
+                               }),
+           "the bottom line grows by the landed drops of the current row");
+    expect(same_scene(core::idle_ink_scene(7, 500, wide_grid, lines),
+                      core::idle_ink_scene(7, 500, wide_grid, lines)),
+           "the same seed and frame draw the same ink scene");
+    expect(!same_scene(core::idle_ink_scene(7, 500, wide_grid, lines),
+                       core::idle_ink_scene(8, 500, wide_grid, lines)),
+           "another seed starts from another name");
+}
+
+// 溜まった行は上がるほど薄い（古い行から薄れる・底の行の上の行どうしで比べる）。
+void verify_ink_rows_fade()
+{
+    const auto scene = core::idle_ink_scene(7, 3'000, wide_grid, lines);
+    std::vector<std::pair<std::int32_t, std::uint8_t>> risen;
+    for (const auto &glyph : scene.glyphs)
+    {
+        if (glyph.tint == core::IdleTint::text && glyph.at.y < ink_bottom)
+        {
+            risen.emplace_back(glyph.at.y, glyph.opacity);
+        }
+    }
+    std::ranges::sort(risen);
+    bool older_fainter = true;
+    for (std::size_t index = 1; index < risen.size(); ++index)
+    {
+        const auto &[above, faint] = risen.at(index - 1);
+        const auto &[below, strong] = risen.at(index);
+        older_fainter = older_fainter && (above == below ? faint == strong : faint < strong);
+    }
+    const auto rows = std::ranges::unique(risen, {}, &std::pair<std::int32_t, std::uint8_t>::first);
+    expect(older_fainter && risen.size() - rows.size() >= 3,
+           "the gathered rows fade the higher (older) they are");
+    expect(
+        std::ranges::none_of(
+            scene.glyphs, [](const core::IdleGlyph &glyph)
+            { return glyph.tint == core::IdleTint::text && glyph.at.y < ink_bottom - (6 * 256); }),
+        "rows that rose more than 5.5 rows are gone");
+}
+
+// 窓の大きさや DPI が替わると格子の大きさが替わり、同じ種と frame でも新しい格子の形で描く。
+void verify_ink_grids()
+{
+    constexpr core::IdlePlayGrid narrow{30, 12};
+    const auto wide = core::idle_ink_scene(7, 3'000, wide_grid, lines);
+    const auto tall = core::idle_ink_scene(7, 3'000, tall_grid, lines);
+    const auto small = core::idle_ink_scene(7, 3'000, narrow, lines);
+    const auto within = [](const core::IdlePlayScene &scene, std::int32_t left, std::int32_t width)
+    {
+        return std::ranges::all_of(
+            scene.glyphs, [left, width](const core::IdleGlyph &glyph)
+            { return glyph.at.x >= left * 256 && glyph.at.x < (left + width) * 256; });
+    };
+    // 120 × 40 は幅 44 升・左 38 升・底 38 行目。30 × 12 は幅 26 升・左 2 升・底 10 行目。
+    expect(within(wide, 18, 44) && within(tall, 38, 44) && within(small, 2, 26),
+           "the row width and margin follow the grid");
+    const auto on_bottom = [](const core::IdlePlayScene &scene, std::int32_t row)
+    {
+        return std::ranges::any_of(scene.glyphs, [row](const core::IdleGlyph &glyph)
+                                   { return glyph.at.y == row * 256; });
+    };
+    expect(on_bottom(wide, 22) && on_bottom(tall, 38) && on_bottom(small, 10),
+           "the drops gather on the row above the last one of each grid");
+    expect(tall.nib.value_or(core::IdleNib{}).at.y == ink_top &&
+               small.nib.value_or(core::IdleNib{}).at.y == ink_top && ink_inside(tall, tall_grid) &&
+               ink_inside(small, narrow),
+           "the nib keeps to the top line and everything stays inside");
+}
+
 void verify_scene_fades()
 {
     const core::IdlePlayView start{core::IdlePlayKind::pen, 7, 1, 0, std::nullopt};
@@ -304,6 +540,23 @@ void verify_scene_fades()
     const auto gone = core::idle_play_scene(leaving, wide_grid, lines);
     expect(gone.veil == 0 && gone.glyphs.empty() && gone.strokes.empty() && !gone.nib.has_value(),
            "about 0.15 seconds after the stop nothing is left");
+    // A も同じ入口で濃くなり、止めた後に消える。
+    const core::IdlePlayView ink{core::IdlePlayKind::ink, 7, 1, 0, std::nullopt};
+    const auto ink_none = core::idle_play_scene(ink, wide_grid, lines);
+    auto ink_shown = ink;
+    ink_shown.frame = 200;
+    const auto ink_full = core::idle_play_scene(ink_shown, wide_grid, lines);
+    auto ink_left_view = ink_shown;
+    ink_left_view.left_frame = 200;
+    ink_left_view.frame = 200 + core::idle_play_leave_frames;
+    const auto ink_gone = core::idle_play_scene(ink_left_view, wide_grid, lines);
+    expect(ink_none.veil == 0 && ink_none.glyphs.empty() && !ink_none.nib.has_value() &&
+               ink_full.veil == full.veil && !ink_full.glyphs.empty() && ink_full.nib.has_value() &&
+               ink_gone.veil == 0 && ink_gone.glyphs.empty() && ink_gone.strokes.empty() &&
+               !ink_gone.nib.has_value(),
+           "the ink play fades in and out through the same entrance");
+    expect(!same_scene(ink_full, core::idle_play_scene(shown, wide_grid, lines)),
+           "the kind chooses the scene");
 }
 
 // ---- --idle-play ----
@@ -531,6 +784,52 @@ void verify_no_flashing()
     expect(titled, "with an empty list only the title is written");
 }
 
+// 設定 settings の窓で、演出を runs 回始めて、それぞれの案を返す（始まらなければ空）。回の間は
+// 違う入力の番号の合図で止める。
+[[nodiscard]] std::vector<std::optional<core::IdlePlayKind>>
+kinds_played(const core::EditorSettings &settings, std::size_t runs)
+{
+    Editing editing(SettingsReading{std::optional<core::EditorSettings>{settings}});
+    auto &controller = editing.controller();
+    applied(controller, app::FirstFramePresented{});
+    std::vector<std::optional<core::IdlePlayKind>> kinds;
+    for (std::size_t run = 0; run < runs; ++run)
+    {
+        static_cast<void>(controller.apply(tick_of(input + 1)));
+        reach(controller);
+        kinds.push_back(controller.frame().idle_play.transform([](const core::IdlePlayView &view)
+                                                               { return view.kind; }));
+    }
+    return kinds;
+}
+
+// 段 2 の受け入れの筋: オンの案が 1 つならその案・2 つ以上なら同じ案が 2 回続かない・0 なら始まら
+// ない（idleplay がオンでも）。同じ合図の列なら同じ案。
+void verify_kinds_played()
+{
+    const auto both = kinds_played(core::default_editor_settings(), 4);
+    bool alternating = std::ranges::all_of(both, [](const auto &kind) { return kind.has_value(); });
+    for (std::size_t index = 1; index < both.size(); ++index)
+    {
+        alternating = alternating && both.at(index) != both.at(index - 1);
+    }
+    expect(alternating, "with A and B on the same kind never plays twice in a row");
+    expect(both == kinds_played(core::default_editor_settings(), 4),
+           "the same signals choose the same kinds");
+    using Played = std::vector<std::optional<core::IdlePlayKind>>;
+    expect(kinds_played(kinds_set(true, false, false), 3) == Played(3, core::IdlePlayKind::ink) &&
+               kinds_played(kinds_set(false, true, true), 3) == Played(3, core::IdlePlayKind::pen),
+           "with one kind on that kind plays every time");
+    for (const auto &settings : {kinds_set(false, false, false), kinds_set(false, false, true)})
+    {
+        Editing editing(SettingsReading{std::optional<core::EditorSettings>{settings}});
+        const auto presented = editing.controller().apply(app::FirstFramePresented{});
+        reach(editing.controller());
+        expect(!presented.idle_play_timer.has_value() && !editing.controller().idle_play_running(),
+               "with no kind on (or only C before its scene) no timer is asked and nothing plays");
+    }
+}
+
 void verify_feature_off()
 {
     expect(
@@ -552,6 +851,8 @@ void verify_idle_play_gate_scope()
     verify_gate_order();
     verify_wait_counting();
     verify_frame_and_seed();
+    verify_kind_sets();
+    verify_kind_choice();
 }
 
 void verify_idle_play_scene_scope()
@@ -559,6 +860,10 @@ void verify_idle_play_scene_scope()
     verify_pen_bounds();
     verify_pen_motion();
     verify_pen_cells();
+    verify_ink_bounds();
+    verify_ink_motion();
+    verify_ink_rows_fade();
+    verify_ink_grids();
     verify_scene_fades();
     verify_no_flashing();
 }
@@ -571,6 +876,7 @@ void verify_idle_play_scope()
     verify_ticks_stop();
     verify_grounds_and_keys();
     verify_not_grounds();
+    verify_kinds_played();
     verify_feature_off();
 }
 } // namespace nenenib::tests

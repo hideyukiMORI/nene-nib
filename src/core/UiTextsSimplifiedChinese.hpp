@@ -551,6 +551,13 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_emmet_insert_only, "请在 INSERT 模式下选择"},
     {UiMessage::settings_idle_play_name, "闲置动画"},
     {UiMessage::settings_idle_play_description,
-     "在启动画面 5 分钟无操作时，笔尖会书写名称（按键或鼠标即停止）"},
+     "在启动画面 5 分钟无操作时，从下方已打开的动画中显示一种（按键或鼠标即停止）"},
+    {UiMessage::settings_idle_play_ink_name, "动画：墨滴"},
+    {UiMessage::settings_idle_play_ink_description, "名称的文字逐个化作墨滴落下，在底部积成一行行"},
+    {UiMessage::settings_idle_play_pen_name, "动画：笔尖疾书"},
+    {UiMessage::settings_idle_play_pen_description, "笔尖一边画出橙色的线一边逐行书写名称"},
+    {UiMessage::settings_idle_play_unravel_name, "动画：散开与重组"},
+    {UiMessage::settings_idle_play_unravel_description,
+     "启动画面的文字散开漂浮后回到原位（准备中，打开也暂不显示）"},
 }};
 } // namespace nenenib::core

@@ -580,10 +580,17 @@ enum class UiMessage : std::uint16_t
     // 起動画面を放置したときの遊びの演出の設定の行（ADR 0203 の決定 7.1・#2205）。
     settings_idle_play_name,
     settings_idle_play_description,
+    // 演出の案ごとの行（ADR 0203 の決定 7.1・#2205 段 2）。
+    settings_idle_play_ink_name,
+    settings_idle_play_ink_description,
+    settings_idle_play_pen_name,
+    settings_idle_play_pen_description,
+    settings_idle_play_unravel_name,
+    settings_idle_play_unravel_description,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::settings_idle_play_description) + 1U;
+    std::to_underlying(UiMessage::settings_idle_play_unravel_description) + 1U;
 } // namespace nenenib::core

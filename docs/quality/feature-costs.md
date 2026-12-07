@@ -25,5 +25,6 @@
 | bracketcolors | オフの道は `features=` の真偽を 1 つ読むだけで欄を作らない（ADR 0193 の決定 6）。オンの費用は任意のベンチ `bracketcolors-single-key`（`matchparen-single-key` と同じ文書と試行で、その差が増分）で設計席が測ってから、この表に行を足す（測るまで段の印なし・ADR 0170 の追補 3） |
 | ghosttext | 補完の面が閉じている間は何も読まない（ADR 0200 の決定 10）。面が出ている frame だけが `features=` の真偽を 1 つ読み、オンなら行末に字組みを 1 つ重ねる。オンの費用は任意のベンチ `completion-ghost-single-key`（替え玉のサーバーで面を出した 1 打鍵・同じ試行でオフの `completion-face-single-key` との差が増分）で設計席が測ってから、この表に行を足す（測るまで段の印なし・ADR 0170 の追補 3） |
 | idleplay | 打鍵の道には何も足さない（起動画面を出していない間はタイマーも張らない）。起動画面が出ている間だけ 30 秒おきの合図が `features=` の真偽と OS の最後の入力の番号を読み、演出の最中だけ 10 ms の動きの合図で frame を出す（ADR 0203 の決定 7.1・#2205）。費用は打鍵の基準ではなく CPU 時間で見る（`eng/idle-play-cpu.py`・測るのは設計席）ので、この表に行を足さない |
+| idleplay_ink・idleplay_pen・idleplay_unravel | どれを出すかの選び（ADR 0203 の決定 7.1 の甲・#2205 段 2）。読むのは演出を始める 30 秒の合図の 1 回と、起動画面が出ている間の意図の出口（`idleplay` と同じ所で真偽を読む）だけで、打鍵の道には何も足さない。費用は `idleplay` の行のとおりで、この表に行を足さない |
 
 行を足すときは、任意のベンチ（`OPTIONAL_BENCHES`）で測った A/B の記録（日・機械・数字）を品質の記録に残し、その行をここに写して `feature_costs` の同じ行の `single_key_delta_us` と `bench` を埋める。

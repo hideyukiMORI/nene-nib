@@ -641,7 +641,17 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_emmet_insert_only, "Choose it in INSERT mode"},
     {UiMessage::settings_idle_play_name, "Idle Play"},
     {UiMessage::settings_idle_play_description,
-     "After 5 minutes untouched on the start screen, a pen nib writes the names (a key or the "
-     "mouse stops it)"},
+     "After 5 minutes untouched on the start screen, one of the plays turned on below appears (a "
+     "key or the mouse stops it)"},
+    {UiMessage::settings_idle_play_ink_name, "Play: Ink Drops"},
+    {UiMessage::settings_idle_play_ink_description,
+     "The letters of the names fall one by one as drops and gather into lines at the bottom"},
+    {UiMessage::settings_idle_play_pen_name, "Play: Running Nib"},
+    {UiMessage::settings_idle_play_pen_description,
+     "A pen nib writes the names line by line with an orange line"},
+    {UiMessage::settings_idle_play_unravel_name, "Play: Unravel and Rejoin"},
+    {UiMessage::settings_idle_play_unravel_description,
+     "The start screen letters unravel, drift and return to their places (not ready yet; "
+     "it does not appear even when on)"},
 }};
 } // namespace nenenib::core

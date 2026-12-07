@@ -32,8 +32,12 @@ enum class EditorFeature : std::uint8_t
     // ゴーストテキスト（ADR 0200 の決定 1〜3・8・#2137・`features=ghosttext`）。
     ghost_text,
     // 起動画面を放置したときの遊びの演出（ADR 0203
-    // の決定 7.1・#2205・`features=idleplay`）。案ごとの 3
-    // つ（idle_play_ink・idle_play_pen・idle_play_unravel）は段 2 が足す。
-    idle_play
+    // の決定 7.1・#2205・`features=idleplay`）。
+    idle_play,
+    // 演出の案ごとの名前（ADR 0203 の決定 7.1 の甲・#2205 段 2・`features=idleplay_ink` など）。
+    // A「インクの雫」・B「ペン先が走る」・C「ほどけて組み直る」（C の絵は段 3）。
+    idle_play_ink,
+    idle_play_pen,
+    idle_play_unravel
 };
 } // namespace nenenib::core

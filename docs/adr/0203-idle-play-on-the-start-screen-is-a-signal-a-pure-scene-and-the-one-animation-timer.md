@@ -154,11 +154,22 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 5. **決定 4・6 の `home`**: 段 1（B）は行の起動画面の位置を使わないので、renderer は `home` を作らず `{}` を入れる。`home` を作るのは、それを使う C（段 3）を入れるとき。
 6. **決定 5 の捨てる範囲**: 押しで演出を止めるのは窓の左・中・右の押しの全部。**押しを捨てるのは、演出で薄くしている所（本文の帯 `body.band`）の押しだけ。** 薄くなっていない所（タブの帯のタブ・×・「＋」・「∨」、エクスプローラーの面、窓の枠）の押しは、演出を止めて、そのまま普通に効く。規則は「薄い所を押すと起きるだけ・見えている部品は押せば効く」の 1 つ。点 → 捨てるかを決めるのは ui の `idle_play_swallows(message, x, y, band)` の 1 か所（`IdlePlayPress.hpp`）。`EditorWindow::swallow_idle_press(message, data)` は、演出の最中の押しなら必ず `IdlePlayTick` を送って止め、捨てるかはこの関数に問う。右の押しを捨てるときは、本文の押しとタブの押しの両方の覚え（`right_pressed_` `tab_right_pressed_`）を消す（窓の外で離した古いタブの押しで、離しがタブのメニューを開かない・独立レビュー m1・m2・設計席の決め 2026-12-07）。
 
+## 追補（2026-12-07・#2205 段 2 の現物）
+
+段 2（A「インクの雫」と案の選び）で、元の文に書いていなかった形を 4 つ決めた。元の決定は改めない。
+
+1. **案の並びと名前の写し**: core の `IdlePlayChoice.hpp` に、案の並び `idle_play_kind_order`（`IdlePlayKind` の宣言の順・全部の値）と、案 → `features=` の行の写し `idle_play_feature`（閉じた `switch`・`default` なし）を置く。`static_assert` が「並びが宣言の順に全部の値を持つ（並びの次の値は案ではない）」を見るので、段 3 が `unravel` を足すと、入口の `switch`・`idle_play_feature` の `switch`・この `static_assert` の 3 か所が落ちる。`idle_play_kinds(settings)` と `idle_play_kind_chosen` は並びを歩くだけで、案の名前を別に書かない。
+2. **C の名前は段 2 で足し、段 3 までは選ばれない**: 決定 7.1 のとおり案ごとの 3 行（`idleplay_ink` `idleplay_pen` `idleplay_unravel`）を段 2 で `feature_costs` と設定の面に足した。`idleplay_unravel` は `IdlePlayKind` に値が無い間はどの案にも写らないので、オンでも集合に入らない（設定の面の説明に「準備中・オンでもまだ出ない」と書いた・段 3 が文を替える）。
+3. **オンの案が 0 なら数えない**: 決定 7.1 の「3 つともオフなら始めない」を、決定 3 の数える場面 `idle_play_ground()` の条件に 1 つ足して満たす（`idle_play_any_kind`・集合を作らない読み）。`idleplay` がオフのときと同じく、タイマーの頼みを 1 つも立てない。C だけがオンの間も同じ。
+4. **案の絵が分け合う部品**: 乱数の引き方・字の升（Vim の 1 文字）・進みの割り算を `IdlePlayParts.hpp` の 1 か所に置き、B と A が同じ物を読む（ARC-001）。A の絵は `IdlePlayInk.cpp`。名前を行に詰めた並び（行の始まりの名前の番号）は名前の数 ＋ 1 行のうちに繰り返すので、その周期で割って任意の frame の行を閉じた式で引く（10 時間後の frame も直に問える）。
+
 ## 強制
 
 | 対象 | 状態 |
 |---|---|
-| 絵が種と frame の番号から決定的に決まる・格子の外に出ない・上限 | **active**（B は `nib_tests --idle-play-scene`・#2205。A と C は段 2・3 で同じ scope に行を足す） |
+| 絵が種と frame の番号から決定的に決まる・格子の外に出ない・上限 | **active**（B と A は `nib_tests --idle-play-scene`・#2205。A は始まり・途中・溜まった行の薄れ・10 時間後の frame・格子の大きさの違い・入口の濃くなりと戻りの行がある。C は段 3 で同じ scope に行を足す） |
+| オンの案の集合 → 選ぶ案（1 つならその案・2 つ以上なら同じ案を続けない・0 なら始めない・同じ種なら同じ案） | **active**（core は `nib_tests --idle-play-gate`、controller は `nib_tests --idle-play`・#2205 段 2。C だけがオンの設定でタイマーを頼まない行もある） |
+| A の色が配色のトークンに従う | **active**（`nib_window_tests --idle-play` の雫の尾の画素が、明るい配色と暗い配色のそれぞれの `accent` と一致・#2205 段 2） |
 | 同じ番号の合図 10 回で始まり、`open` でない値・場面でない所・オフでは始まらない | **active**（`nib_tests --idle-play` `--idle-play-gate`・#2205。場面でない所は、本文の在るタブ・split（縦・横）・設定の面・右クリックのメニュー・`:` と `/` の入力行・通常モードの検索の行・Ctrl+P の面（印なし・`#` `@` `/` `:` `?`）の行がある。比べの相手として、何もしない起動画面が通常と Vim の両方で始まる行もある。変換・録画・全面プレビューは `start_screen_shown` の 1 本に載り、演出の試験には行が無い） |
 | 止めた鍵が入力として届く・本文の帯の押しは捨て、ほかの所の押しは効く | 鍵は **active**（`nib_tests --idle-play`）。点 → 捨てるかの規則は **active**（`nib_window_tests --idle-play` の `idle_play_swallows`・帯の中と縁・タブの帯・エクスプローラーの面・帯の外・離しと動きとホイール）、窓の押しの入口がそれを呼ぶことは **planned**（窓を作る試験が無い・#2205） |
 | `IdlePlayTick` が歩き・知らせ・変換・録画・undo を動かさない | **active**（`is_signal` の 1 本に載る・`nib_tests --background-work` の歩きの行と、`WorkCompleted` と同じ場面（知らせ・Vim の報せ・面の入力と選び・変換・Vim の待ち・録画・`.`・undo の単位）で表示値を変えない行・#2205） |

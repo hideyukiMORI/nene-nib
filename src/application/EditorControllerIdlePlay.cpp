@@ -10,6 +10,7 @@
 #include "EditorFeature.hpp"
 #include "FeatureCosts.hpp"
 #include "IdlePlay.hpp"
+#include "IdlePlayChoice.hpp"
 #include "IdlePlayKind.hpp"
 #include "IdleWait.hpp"
 #include "IdleWatch.hpp"
@@ -58,13 +59,21 @@ void EditorController::accept(const IdlePlayTick &intent)
 }
 
 // 決定 3。種は始めた合図の入力の番号と始まりの番号を混ぜる（core も application も時計と乱数を読ま
-// ない）。段 1 の案は B だけ。
+// ない）。案はオンの案の集合から種で選び、前の回と同じ案を続けない（段 2・決定 7.1）。オンの案が
+// 無ければ始めない（数える場面が先に外すので、ここへは来ない）。
 void EditorController::begin_idle_play(std::uint32_t input)
 {
-    ++idle_play_serial_;
-    idle_play_ =
-        core::IdlePlayRun{core::IdlePlayKind::pen, core::idle_play_seed(input, idle_play_serial_),
-                          idle_play_serial_, 0, std::nullopt};
+    const std::uint32_t serial = idle_play_serial_ + 1U;
+    const std::uint32_t seed = core::idle_play_seed(input, serial);
+    const auto kinds = core::idle_play_kinds(state_.settings());
+    const auto kind = core::idle_play_kind_chosen(kinds, seed, idle_last_kind_);
+    if (!kind.has_value())
+    {
+        return;
+    }
+    idle_play_serial_ = serial;
+    idle_last_kind_ = kind;
+    idle_play_ = core::IdlePlayRun{kind.value(), seed, serial, 0, std::nullopt};
 }
 
 // 止めた時点を覚え、放置を 0 から数え直す（番号を忘れ、次の合図を新しい番号として数える・次は
@@ -91,12 +100,14 @@ void EditorController::settle_idle_play_before(const EditorIntent &intent)
 
 // 決定 3 の「数える場面」。起動画面が出ていることは呼び手（settle_start_screen の
 // shown）が先に見る。 Ctrl+P の面・設定の面・右クリックのメニューが閉じている間だけ。段 1 は split
-// の間は数えない（設計 席の裁定 2026-12-07）。
+// の間は数えない（設計 席の裁定 2026-12-07）。オンの案が 1 つも無ければ、idleplay
+// がオンでも数えない （決定 7.1 の「3 つともオフなら始めない」をタイマーの頼みごと外す・段 2）。
 bool EditorController::idle_play_ground() const noexcept
 {
     return !command_palette_active() && !settings_open() && !context_menu_.has_value() &&
            state_.split().layout == core::SplitLayout::none &&
-           core::feature_enabled(state_.settings(), core::EditorFeature::idle_play);
+           core::feature_enabled(state_.settings(), core::EditorFeature::idle_play) &&
+           core::idle_play_any_kind(state_.settings());
 }
 
 // 決定 1。意図の出口（settle_start_screen）の 1 か所。起動画面が出ていない間は shown が偽で、設定を

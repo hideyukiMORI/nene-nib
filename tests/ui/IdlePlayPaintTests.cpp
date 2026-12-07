@@ -1,14 +1,17 @@
-// 起動画面を放置したときの遊びの演出の窓の側（ADR 0203 の段 1・#2205）。core の絵を IdlePlayPainter
-// でメモリの bitmap に描き、薄さ・線・ペン先・字がそれぞれの色で塗られることと、字の文字組みの
+// 起動画面を放置したときの遊びの演出の窓の側（ADR 0203 の段 1・2・#2205）。core の絵を
+// IdlePlayPainter でメモリの bitmap
+// に描き、薄さ・線・ペン先・字がそれぞれの色で塗られることと、字の文字組みの
 // 保持（同じ字は作り直さない・clear で捨てる）を確かめる。押しを捨てる集合・タイマーの写し・
 // 間隔も確かめる（窓・device・時計は使わない）。
 #include "Appearance.hpp"
 #include "DirectWriteFactory.hpp"
 #include "IdlePlay.hpp"
 #include "IdlePlayCanvas.hpp"
+#include "IdlePlayLine.hpp"
 #include "IdlePlayPainter.hpp"
 #include "IdlePlayPress.hpp"
 #include "IdlePlayScene.hpp"
+#include "IdlePlayScenes.hpp"
 #include "IdlePlayTimer.hpp"
 #include "LayoutRect.hpp"
 #include "Palette.hpp"
@@ -18,6 +21,7 @@
 
 #include <windows.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -73,7 +77,8 @@ constexpr float cell_height = 20.0F;
 }
 
 [[nodiscard]] win32::IdlePlayCanvas canvas_of(ID2D1RenderTarget &target,
-                                              ID2D1SolidColorBrush *brush)
+                                              ID2D1SolidColorBrush *brush,
+                                              core::Appearance appearance = core::Appearance::dark)
 {
     return win32::IdlePlayCanvas{
         &target,
@@ -85,16 +90,17 @@ constexpr float cell_height = 20.0F;
         cell_height,
         2.0F,
         cell_height,
-        core::palette_for(core::Appearance::dark)};
+        core::palette_for(appearance)};
 }
 
 [[nodiscard]] Pixels painted_scene(SoftwareTarget &target, win32::IdlePlayPainter &painter,
-                                   const core::IdlePlayScene &scene)
+                                   const core::IdlePlayScene &scene,
+                                   core::Appearance appearance = core::Appearance::dark)
 {
     return target.painted(
         [&](ID2D1RenderTarget &context, ID2D1SolidColorBrush *brush)
         {
-            painter.paint(scene, canvas_of(context, brush),
+            painter.paint(scene, canvas_of(context, brush, appearance),
                           [](const std::string &) { return Layout{}; });
         });
 }
@@ -126,6 +132,28 @@ void verify_veil_stroke_nib()
     faint.nib.value().opacity = 0;
     expect(lit(painted_scene(target, painter, faint), {590, 40, 610, 60}) == 0,
            "a transparent nib draws nothing");
+}
+
+// A「インクの雫」の雫の尾は、明るい配色でも暗い配色でもその配色の accent で塗る（色は配色の
+// トークンだけ・段 2）。130 × 4 の升の格子で frame 20 の最初の雫の尾（升 43
+// の真ん中・上の端から）。
+void verify_ink_themes()
+{
+    SoftwareTarget target;
+    constexpr std::array<core::IdlePlayLine, 1> title{{{"NeNe Nib", {}}}};
+    auto scene = core::idle_ink_scene(7, 20, {130, 4}, title);
+    for (auto &stroke : scene.strokes)
+    {
+        stroke.opacity = 255;
+    }
+    win32::IdlePlayPainter painter;
+    bool themed = !scene.strokes.empty();
+    for (const auto appearance : {core::Appearance::light, core::Appearance::dark})
+    {
+        const auto pixels = painted_scene(target, painter, scene, appearance);
+        themed = themed && near_color(pixels, 435, 3, core::palette_for(appearance).accent);
+    }
+    expect(themed, "the ink trail takes the accent of the light and the dark scheme");
 }
 
 void verify_glyph_layouts()
@@ -238,6 +266,7 @@ void verify_idle_play_timers()
 void verify_idle_play_paint()
 {
     verify_veil_stroke_nib();
+    verify_ink_themes();
     verify_glyph_layouts();
     verify_window_parts();
     verify_idle_play_timers();

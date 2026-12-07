@@ -86,6 +86,9 @@ constexpr std::string_view off_prefix = "no_";
     case EditorFeature::bracket_colors:
     case EditorFeature::ghost_text:
     case EditorFeature::idle_play:
+    case EditorFeature::idle_play_ink:
+    case EditorFeature::idle_play_pen:
+    case EditorFeature::idle_play_unravel:
         return feature_cost(feature).default_on;
     }
     std::unreachable();
@@ -127,6 +130,9 @@ void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexc
     case EditorFeature::bracket_colors:
     case EditorFeature::ghost_text:
     case EditorFeature::idle_play:
+    case EditorFeature::idle_play_ink:
+    case EditorFeature::idle_play_pen:
+    case EditorFeature::idle_play_unravel:
         return;
     }
     std::unreachable();

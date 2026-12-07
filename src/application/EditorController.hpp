@@ -92,6 +92,7 @@
 #include "GridRowView.hpp"
 #include "GridTally.hpp"
 #include "HistoryDirection.hpp"
+#include "IdlePlayKind.hpp"
 #include "IdlePlayRun.hpp"
 #include "IdlePlayTick.hpp"
 #include "IdlePlayTimer.hpp"
@@ -2517,11 +2518,13 @@ class EditorController final
     // む）。accept(InsertText) と typed_vim_character の 2 か所だけが進め、frame が写す。
     std::uint32_t typed_serial_ = 0;
     // 起動画面の遊びの演出の覚え（ADR 0203 の決定 1・3）。idle_wait_ は放置の数え、idle_play_ は
-    // 演出の 1 回（最中と戻りの間だけ値）、idle_play_serial_ は始まるたびに進む番号、idle_ground_
+    // 演出の 1 回（最中と戻りの間だけ値）、idle_last_kind_ は前の回の案（同じ案を 2 回続けない・
+    // 段 2）、idle_play_serial_ は始まるたびに進む番号、idle_ground_
     // は 前の意図の出口で「数える場面」だったか、idle_play_timer_ はこの意図が頼むタイマー（出口の
     // settle_idle_play だけが置く・EditorDelivery.idle_play_timer）。
     core::IdleWait idle_wait_{};
     std::optional<core::IdlePlayRun> idle_play_;
+    std::optional<core::IdlePlayKind> idle_last_kind_;
     std::uint32_t idle_play_serial_ = 0;
     bool idle_ground_ = false;
     std::optional<IdlePlayTimer> idle_play_timer_;

@@ -3,12 +3,7 @@
 // （ARC-003 / ARC-007）。
 #include "IdlePlayScenes.hpp"
 
-#include "DisplayWidth.hpp"
-#include "IntegerHash.hpp"
-#include "Offset.hpp"
-#include "Utf8.hpp"
-#include "VimCharacterBoundary.hpp"
-#include "VirtualColumn.hpp"
+#include "IdlePlayParts.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -24,8 +19,8 @@ namespace nenenib::core
 namespace
 {
 // 升の固定小数の 1（ADR 0203 の決定 4）。
-constexpr std::int32_t unit = 256;
-constexpr std::uint32_t opaque = 255;
+constexpr std::int32_t unit = idle_unit;
+constexpr std::uint32_t opaque = idle_opaque;
 // 時の表（frame・1 秒に 60）。1 行の周期・飛んで来る・1 字を書く・去る・書き終えてから消し始める
 // まで・1 字を消す。動く案のページ（D:/NeNeNib/outputs/20261207/idle-play/）の B の値。
 constexpr std::uint32_t pen_period = 118;
@@ -57,60 +52,12 @@ constexpr std::uint32_t pick_row = 1;
 constexpr std::uint32_t pick_column = 2;
 constexpr std::uint32_t picks_per_word = 4;
 
-// 1 字（Vim の 1 文字の UTF-8・行の文字列を指す）と、行の始まりからの升（全角は 2 升）。
-using PenCell = std::pair<std::string_view, std::int32_t>;
-// 字の列と、全部の升の幅。
-using PenCells = std::pair<std::vector<PenCell>, std::int32_t>;
 // 1 行の線の始まりと終わりの x（升の固定小数）。
 using PenSpan = std::pair<std::int32_t, std::int32_t>;
 // 行の番号と、その行が始まってからの frame。
 using PenTurn = std::pair<std::uint32_t, std::uint32_t>;
 // 行が始まってからの frame と、線の尾の x。
 using PenMoment = std::pair<std::uint32_t, std::int32_t>;
-
-// 種 seed の i 番目の乱数（ADR 0203 の決定 4 の形）。
-[[nodiscard]] std::uint32_t random_of(std::uint32_t seed, std::uint32_t index) noexcept
-{
-    constexpr std::uint32_t golden = 0x9E3779B9U;
-    return mixed32(seed ^ (index * golden));
-}
-
-[[nodiscard]] std::int32_t cells_of(char32_t character) noexcept
-{
-    switch (display_width(character))
-    {
-    case DisplayWidth::zero:
-        return 0;
-    case DisplayWidth::wide:
-        return 2;
-    case DisplayWidth::single:
-    case DisplayWidth::unprintable:
-    case DisplayWidth::hex:
-        return 1;
-    }
-    std::unreachable();
-}
-
-// text の字を limit 升まで並べる。1 字は Vim の 1 文字（幅 0 の字は前の字に付く・ADR 0053 の
-// vim_character_end の 1 本・結合文字の表を別に持たない）で、升は先頭の code point の幅。行頭の
-// 孤立した幅 0 の字は 1 升に置く（重ねない）。
-[[nodiscard]] PenCells pen_cells(std::string_view text, std::int32_t limit)
-{
-    PenCells cells;
-    for (Offset at{0}; at.value < text.size();)
-    {
-        const Offset end = vim_character_end(text, at);
-        const std::int32_t width = std::max(cells_of(code_point_at(text, at)), 1);
-        if (cells.second + width > limit)
-        {
-            break;
-        }
-        cells.first.emplace_back(text.substr(at.value, end.value - at.value), cells.second);
-        cells.second += width;
-        at = end;
-    }
-    return cells;
-}
 
 // k 番目の行の位置（升・x は列・y は行）。格子が 5 行以上なら上の 2 行を空け、縦を 3 つの帯に分けて
 // 順に使う。列は左右に 2 升以上を残す。入らない格子では寄せる。
@@ -125,7 +72,7 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
     {
         const std::int32_t band = std::max(1, (rows - (2 * pen_top_rows)) / pen_bands);
         const auto lane = static_cast<std::int32_t>(k % static_cast<std::uint32_t>(pen_bands));
-        const auto inside = static_cast<std::int32_t>(random_of(seed, base + pick_row) %
+        const auto inside = static_cast<std::int32_t>(idle_random(seed, base + pick_row) %
                                                       static_cast<std::uint32_t>(band));
         row = std::min(pen_top_rows + (lane * band) + inside, rows - 1);
     }
@@ -134,7 +81,7 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
     {
         const auto spread = static_cast<std::uint32_t>(room - (2 * pen_side_cells));
         column = pen_side_cells +
-                 static_cast<std::int32_t>(random_of(seed, base + pick_column) % spread);
+                 static_cast<std::int32_t>(idle_random(seed, base + pick_column) % spread);
     }
     return IdlePoint{column, row};
 }
@@ -145,16 +92,6 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
     const std::int32_t right = std::int32_t{grid.columns} * unit;
     return {std::clamp((place.x * unit) - pen_start_before, 0, right),
             std::clamp(((place.x + width) * unit) + pen_end_after, 0, right)};
-}
-
-// 0〜256 の進み（t / span・span が 0 なら 256）。
-[[nodiscard]] std::int32_t progress_of(std::uint32_t t, std::uint32_t span) noexcept
-{
-    if (span == 0 || t >= span)
-    {
-        return unit;
-    }
-    return static_cast<std::int32_t>((t * static_cast<std::uint32_t>(unit)) / span);
 }
 
 // 出だしが速く着く手前で緩む進み（1 − (1 − u)³・0〜256）。
@@ -178,7 +115,7 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
     {
         return span.first;
     }
-    return between(span, progress_of(t - pen_arrive, count * pen_per_glyph));
+    return between(span, idle_progress(t - pen_arrive, count * pen_per_glyph));
 }
 
 [[nodiscard]] std::int32_t pen_tail(std::uint32_t t, std::uint32_t count, PenSpan span) noexcept
@@ -188,7 +125,7 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
     {
         return span.first;
     }
-    return between(span, progress_of(t - erasing, count * pen_erase_per_glyph));
+    return between(span, idle_progress(t - erasing, count * pen_erase_per_glyph));
 }
 
 // ペン先（飛んで来る・書いている・去る）。去り終えたら値なし。
@@ -197,7 +134,7 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
 {
     if (t < pen_arrive)
     {
-        const auto eased = eased_of(progress_of(t, pen_arrive));
+        const auto eased = eased_of(idle_progress(t, pen_arrive));
         const std::int32_t away = unit - eased;
         return IdleNib{
             {span.first + ((pen_arrive_from.x * away) / unit),
@@ -214,7 +151,7 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
     {
         return std::nullopt;
     }
-    const auto gone = progress_of(t - written, pen_leave);
+    const auto gone = idle_progress(t - written, pen_leave);
     return IdleNib{
         {span.second + ((pen_leave_to.x * gone * gone) / (unit * unit)),
          line + ((pen_leave_to.y * gone) / unit)},
@@ -224,7 +161,7 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
 }
 
 // 書いた字（線の尾が過ぎた字は薄れて消える）。
-void add_glyphs(IdlePlayScene &scene, const PenCells &cells, PenMoment moment, IdlePoint place)
+void add_glyphs(IdlePlayScene &scene, const IdleCells &cells, PenMoment moment, IdlePoint place)
 {
     const auto [t, tail] = moment;
     for (std::size_t index = 0; index < cells.first.size(); ++index)
@@ -259,7 +196,7 @@ void add_glyphs(IdlePlayScene &scene, const PenCells &cells, PenMoment moment, I
 {
     IdlePlayScene word;
     const auto [k, t] = turn;
-    const auto cells = pen_cells(text, pen_room(grid));
+    const auto cells = idle_cells(text, pen_room(grid));
     const auto count = static_cast<std::uint32_t>(cells.first.size());
     if (count == 0 || t > pen_arrive + (count * (pen_per_glyph + pen_erase_per_glyph)) + pen_hold)
     {
@@ -312,7 +249,7 @@ IdlePlayScene idle_pen_scene(std::uint32_t seed, std::uint32_t frame, IdlePlayGr
     }
     const std::uint32_t newest = frame / pen_period;
     const std::uint32_t oldest = newest >= pen_words_alive - 1 ? newest - (pen_words_alive - 1) : 0;
-    const std::uint32_t first_line = random_of(seed, 0);
+    const std::uint32_t first_line = idle_random(seed, 0);
     for (std::uint32_t k = oldest; k <= newest; ++k)
     {
         const auto &line = lines.subspan((first_line + k) % lines.size(), 1).front();
