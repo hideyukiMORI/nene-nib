@@ -342,6 +342,12 @@ records in `docs/quality/`.
   F1 turns it off; a record that no longer has a grabbable title band on any screen (a monitor removed, a
   smaller work area) opens at the default place instead
   ([ADR 0199](docs/adr/0199-window-placement-is-recorded-on-close-and-fitted-by-one-pure-function.md)).
+  *New in 1.4.0*: idle play — after about 5 minutes untouched on the start screen, a pen nib writes the
+  title and the listed names with an orange line (on by default; `:set noidleplay` or "Idle Play" in the
+  settings drawer turns it off). Any key, mouse move or click stops it and the key still reaches the start
+  screen; it does not start on battery, under a full screen app or a remote session, or while Windows
+  animation effects are off (decision D135,
+  [ADR 0203](docs/adr/0203-idle-play-on-the-start-screen-is-a-signal-a-pure-scene-and-the-one-animation-timer.md)).
   *New in 1.2.0*: `:set caretmotion` (off by default, also in the settings drawer) lets the caret trail
   behind as it moves, with a soft edge; `:set caretmotiontime=` sets the time (120 ms by default, 40–300). It
   does not move while Windows animation effects are off or the IME is composing (decision D108,

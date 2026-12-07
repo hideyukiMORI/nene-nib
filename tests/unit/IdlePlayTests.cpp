@@ -1,5 +1,7 @@
 // 起動画面を放置したときの遊びの演出（ADR 0203 の段 1・#2205）。
 // --idle-play-gate: 始めない条件の畳み方・放置の数え方・経過 → frame・種（core の純関数）。
+// --idle-play-scene: B「ペン先が走る」と入口の純関数（同じ引数は同じ絵・格子の中・上限・濃くなりと
+// 戻り・全角・幅 0 の字）。
 // --idle-play: controller の数え・始め・止め（使う人の操作は止めて今の道へ流す・合図は止めない・
 // タイマーの頼みは場面が変わったときだけ・動きの合図の番号・設定でオフ）。
 #include "AutosaveTick.hpp"
@@ -15,11 +17,16 @@
 #include "FirstFramePresented.hpp"
 #include "IdlePlay.hpp"
 #include "IdlePlayGate.hpp"
+#include "IdlePlayGrid.hpp"
 #include "IdlePlayKind.hpp"
+#include "IdlePlayLine.hpp"
+#include "IdlePlayScene.hpp"
+#include "IdlePlayScenes.hpp"
 #include "IdlePlayTick.hpp"
 #include "IdlePlayTimer.hpp"
 #include "IdlePlayView.hpp"
 #include "IdleSurroundings.hpp"
+#include "IdleTint.hpp"
 #include "IdleWait.hpp"
 #include "IdleWatch.hpp"
 #include "InsertText.hpp"
@@ -110,6 +117,144 @@ void verify_frame_and_seed()
            "mixed32 is the lowbias32 mix");
     expect(core::idle_play_seed(input, 1) != core::idle_play_seed(input, 2),
            "each run of the same input gets another seed");
+}
+
+// ---- --idle-play-scene ----
+
+constexpr std::array<core::IdlePlayLine, 3> lines{{
+    {"NeNe Nib", {}},
+    {"notes.md", {}},
+    {"日本語.txt", {}},
+}};
+constexpr core::IdlePlayGrid wide_grid{80, 24};
+
+[[nodiscard]] bool same_scene(const core::IdlePlayScene &left, const core::IdlePlayScene &right)
+{
+    if (left.glyphs.size() != right.glyphs.size() || left.strokes.size() != right.strokes.size() ||
+        left.nib.has_value() != right.nib.has_value() || left.veil != right.veil)
+    {
+        return false;
+    }
+    for (std::size_t index = 0; index < left.glyphs.size(); ++index)
+    {
+        const auto &a = left.glyphs.at(index);
+        const auto &b = right.glyphs.at(index);
+        if (a.character != b.character || a.at.x != b.at.x || a.at.y != b.at.y ||
+            a.opacity != b.opacity)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 字と線が格子の中にあり、上限を越えない。
+[[nodiscard]] bool inside(const core::IdlePlayScene &scene, core::IdlePlayGrid grid)
+{
+    const std::int32_t right = std::int32_t{grid.columns} * 256;
+    const std::int32_t bottom = std::int32_t{grid.rows} * 256;
+    if (scene.glyphs.size() > std::size_t{grid.columns} * std::size_t{grid.rows} ||
+        scene.strokes.size() > core::idle_play_stroke_limit)
+    {
+        return false;
+    }
+    for (const auto &glyph : scene.glyphs)
+    {
+        if (glyph.at.x < 0 || glyph.at.x >= right || glyph.at.y < 0 || glyph.at.y >= bottom ||
+            glyph.tint != core::IdleTint::text)
+        {
+            return false;
+        }
+    }
+    for (const auto &stroke : scene.strokes)
+    {
+        if (stroke.from.x < 0 || stroke.to.x > right || stroke.from.y > bottom ||
+            stroke.from.x > stroke.to.x || stroke.tint != core::IdleTint::accent)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void verify_pen_bounds()
+{
+    for (const auto grid : {wide_grid, core::IdlePlayGrid{6, 3}, core::IdlePlayGrid{1, 1}})
+    {
+        bool ok = true;
+        bool drew = false;
+        for (std::uint32_t frame = 0; frame < 3'000; frame += 7)
+        {
+            const auto scene = core::idle_pen_scene(0xC0FFEEU, frame, grid, lines);
+            ok = ok && inside(scene, grid);
+            drew = drew || (!scene.glyphs.empty() && !scene.strokes.empty());
+        }
+        expect(ok, "the pen scene stays inside the grid and under its limits");
+        expect(drew || grid.columns < 2, "the pen scene writes glyphs and strokes");
+    }
+    expect(core::idle_pen_scene(1, 100, {0, 24}, lines).glyphs.empty() &&
+               core::idle_pen_scene(1, 100, wide_grid, {}).glyphs.empty(),
+           "an empty grid or no lines draws nothing");
+}
+
+void verify_pen_motion()
+{
+    const auto first = core::idle_pen_scene(7, 0, wide_grid, lines);
+    expect(first.glyphs.empty() && first.nib.has_value() && first.nib.value().opacity == 0,
+           "the first frame has only the arriving nib, still transparent");
+    // 飛んで来た後は書き始め、ペン先は線の頭に乗る。
+    const auto writing = core::idle_pen_scene(7, 40, wide_grid, lines);
+    expect(writing.nib.has_value() && writing.nib.value().opacity == 255 &&
+               writing.strokes.size() == 1 &&
+               writing.nib.value().at.x == writing.strokes.front().to.x,
+           "while writing the nib rides on the stroke's head");
+    expect(same_scene(core::idle_pen_scene(7, 500, wide_grid, lines),
+                      core::idle_pen_scene(7, 500, wide_grid, lines)),
+           "the same seed and frame draw the same scene");
+    expect(!same_scene(core::idle_pen_scene(7, 500, wide_grid, lines),
+                       core::idle_pen_scene(8, 500, wide_grid, lines)),
+           "another seed draws another scene");
+}
+
+// 全角は 2 升進み、幅 0 の字は描かない。
+void verify_pen_cells()
+{
+    constexpr std::array<core::IdlePlayLine, 1> wide{{{"日本", {}}}};
+    const auto scene = core::idle_pen_scene(3, 60, wide_grid, wide);
+    expect(scene.glyphs.size() == 2 && scene.glyphs.at(1).at.x - scene.glyphs.at(0).at.x == 512,
+           "a wide character takes two cells");
+    constexpr std::array<core::IdlePlayLine, 1> combined{{{"e\xCC\x81x", {}}}};
+    const auto marks = core::idle_pen_scene(3, 60, wide_grid, combined);
+    expect(marks.glyphs.size() == 2 && marks.glyphs.at(0).character == U'e' &&
+               marks.glyphs.at(1).character == U'x' &&
+               marks.glyphs.at(1).at.x - marks.glyphs.at(0).at.x == 256,
+           "a zero-width character is not drawn and takes no cell");
+}
+
+void verify_scene_fades()
+{
+    const core::IdlePlayView start{core::IdlePlayKind::pen, 7, 1, 0, std::nullopt};
+    const auto none = core::idle_play_scene(start, wide_grid, lines);
+    expect(none.veil == 0 && none.glyphs.empty() && !none.nib.has_value(),
+           "the first frame is fully transparent");
+    auto shown = start;
+    shown.frame = 200;
+    const auto full = core::idle_play_scene(shown, wide_grid, lines);
+    expect(full.veil == (255 * core::idle_play_veil_percent) / 100 && !full.glyphs.empty(),
+           "after the fade the veil is the provisional 75 percent");
+    auto half = start;
+    half.frame = 30;
+    const auto rising = core::idle_play_scene(half, wide_grid, lines);
+    expect(rising.veil > 0 && rising.veil < full.veil, "the veil rises during the first second");
+    auto leaving = shown;
+    leaving.left_frame = 200;
+    leaving.frame = 204;
+    const auto going = core::idle_play_scene(leaving, wide_grid, lines);
+    expect(going.veil > 0 && going.veil < full.veil, "the veil falls after the stop");
+    leaving.frame = 200 + core::idle_play_leave_frames;
+    const auto gone = core::idle_play_scene(leaving, wide_grid, lines);
+    expect(gone.veil == 0 && gone.glyphs.empty() && gone.strokes.empty() && !gone.nib.has_value(),
+           "about 0.15 seconds after the stop nothing is left");
 }
 
 // ---- --idle-play ----
@@ -269,6 +414,33 @@ void verify_grounds_and_keys()
            "a character that stops the play goes into the untitled document");
 }
 
+// 濃さは始まりの 1 秒で増えるだけで、20 frame より短い周期で折り返さない（決定 4 の明滅）。
+void verify_no_flashing()
+{
+    bool rising = true;
+    std::uint8_t last = 0;
+    for (std::uint32_t frame = 0; frame <= 120; ++frame)
+    {
+        const auto scene = core::idle_play_scene(
+            core::IdlePlayView{core::IdlePlayKind::pen, 9, 1, frame, std::nullopt}, wide_grid,
+            lines);
+        rising = rising && scene.veil >= last;
+        last = scene.veil;
+    }
+    expect(rising, "the veil only rises while the play goes on");
+    constexpr std::array<core::IdlePlayLine, 1> title{{{"NeNe Nib", {}}}};
+    bool titled = true;
+    for (std::uint32_t frame = 0; frame < 600; frame += 11)
+    {
+        for (const auto &glyph : core::idle_pen_scene(4, frame, wide_grid, title).glyphs)
+        {
+            titled = titled && std::u32string_view{U"NeNe Nib"}.find(glyph.character) !=
+                                   std::u32string_view::npos;
+        }
+    }
+    expect(titled, "with an empty list only the title is written");
+}
+
 void verify_feature_off()
 {
     expect(
@@ -290,6 +462,15 @@ void verify_idle_play_gate_scope()
     verify_gate_order();
     verify_wait_counting();
     verify_frame_and_seed();
+}
+
+void verify_idle_play_scene_scope()
+{
+    verify_pen_bounds();
+    verify_pen_motion();
+    verify_pen_cells();
+    verify_scene_fades();
+    verify_no_flashing();
 }
 
 void verify_idle_play_scope()

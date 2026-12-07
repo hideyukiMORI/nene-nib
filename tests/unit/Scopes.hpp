@@ -145,6 +145,7 @@ void verify_invisibles_scope();
 void verify_bracket_colors_scope();
 // IdlePlayTests.cpp（ADR 0203 の段 1・#2205・起動画面を放置したときの遊びの演出）
 void verify_idle_play_gate_scope();
+void verify_idle_play_scene_scope();
 void verify_idle_play_scope();
 void verify_settings_modal_scope();
 void verify_settings_panel_scope();

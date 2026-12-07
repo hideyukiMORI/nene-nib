@@ -1900,6 +1900,7 @@ void Direct2DRenderer::draw_start_screen(const application::EditorFrame &frame,
     {
         // 消えたら文字組みを捨てる。また出たら作り直す（Ctrl+P の面と同じ・#900）。
         start_layouts_.clear();
+        idle_play_painter_.clear();
         return;
     }
     const auto &view = frame.start_screen.value();
@@ -1928,6 +1929,7 @@ void Direct2DRenderer::draw_start_screen(const application::EditorFrame &frame,
                                                folder_key, dpi_, frame.language},
                                start_layouts_);
     painter.paint(view, layout.value(), frame.palette, body.band);
+    draw_idle_play(frame, body, view);
 }
 
 void Direct2DRenderer::draw_status_guide(const application::EditorFrame &frame,

@@ -134,6 +134,8 @@ You can add small effects to caret movement and to typing. Both are off by defau
 
 <!-- Screenshot: caret motion and typing sparks (to be added) -->
 
+When the start screen is left untouched for about 5 minutes, a pen nib flies in and writes the title and the names of recent files with an orange line (on by default). A key, a mouse move or a click stops it; the key still reaches the start screen (a click only stops it). To turn it off, turn off **Idle Play** in the **Display** section of **Settings**, or type `:set noidleplay`. It does not appear on battery power, while a full screen app or a remote desktop session is running, or while Windows animation effects are off.
+
 - You can change how long the caret takes to move with **Caret Motion Time** in **Settings**, or with a command such as `:set caretmotiontime=200`. The range is 40 to 300 ms (default: 120 ms).
 - Sparks fade in about 0.4 seconds. They do not appear when you paste, undo, or move the caret.
 - Neither effect appears when Windows **Animation effects** is off, or while the input method (IME) is composing text.

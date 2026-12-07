@@ -1,4 +1,5 @@
-// キャレットの動き（尾を引く・ADR 0192・#1933）。frame の入口と出口（draw の 1 本・本文を描かない
+// キャレットの動き（尾を引く・ADR 0192・#1933）と、起動画面を放置したときの遊びの演出（ADR 0203 の
+// 決定 6・#2205・同じ動きのタイマーが運ぶ層）。frame の入口と出口（draw の 1 本・本文を描かない
 // 全面のプレビューの frame も通る）で覚え（CaretMotionFollower）を進め、本文の行と格子の行が
 // キャレットの行き先の矩形を渡すと core の純関数で四隅を進め、動いている間は本文の上に多角形を
 // 重ねる。オフの道は設定の欄を 1 つ読むだけ（決定 3）。
@@ -12,8 +13,21 @@
 #include "CaretSparksPainter.hpp"
 #include "Direct2DRendererDetail.hpp"
 
+#include "AppIdentity.hpp"
+#include "DisplayText.hpp"
+#include "IdlePlay.hpp"
+#include "IdlePlayCanvas.hpp"
+#include "IdlePlayGrid.hpp"
+#include "IdlePlayLine.hpp"
+#include "IdlePlayScenes.hpp"
+#include "SaveState.hpp"
+#include "TabTitle.hpp"
+
+#include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace nenenib::ui::win32
 {
@@ -144,5 +158,62 @@ void Direct2DRenderer::paint_caret_sparks(const application::EditorFrame &frame,
                               CaretSparksPaint{to_color(frame.palette.accent),
                                                to_color(frame.palette.ime), scaled(1.0F)});
     context_->PopAxisAlignedClip();
+}
+
+// 字は題と一覧の名前（起動画面に出ている名前を書き直す・採用案 §3.2）。格子は本文の欄を本文の書式の
+// 1 升で割る。字組みは本文の書式で 1 字ずつ作る（保持は painter・BodyTextLayouts の枠を食わない）。
+void Direct2DRenderer::draw_idle_play(const application::EditorFrame &frame,
+                                      const core::BodyLayout &body,
+                                      const application::StartScreenView &view)
+{
+    if (!frame.idle_play.has_value())
+    {
+        idle_play_painter_.clear();
+        return;
+    }
+    const core::TextViewGeometry geometry{std::max(core::width_of(body.content), 1),
+                                          body.line_height, dpi_};
+    const auto cell = body_text_.cell(
+        application::TextLayoutRequest{{}, frame.settings, geometry, core::DisplayForm::text});
+    if (!cell || cell.value().width <= 0.0F || body.line_height <= 0)
+    {
+        return;
+    }
+    std::vector<core::DisplayText> names;
+    std::vector<core::IdlePlayLine> lines{core::IdlePlayLine{core::app_name, {}}};
+    for (const auto &entry : view.entries)
+    {
+        if (entry.path.has_value())
+        {
+            names.push_back(core::tab_title_for(entry.path.value(), core::SaveState::saved));
+        }
+    }
+    for (const auto &name : names)
+    {
+        lines.push_back(core::IdlePlayLine{name.text(), {}});
+    }
+    const auto columns = static_cast<float>(core::width_of(body.content)) / cell.value().width;
+    const core::IdlePlayGrid grid{static_cast<std::uint16_t>(std::clamp(columns, 0.0F, 4096.0F)),
+                                  static_cast<std::uint16_t>(std::clamp(
+                                      core::height_of(body.content) / body.line_height, 0, 4096))};
+    const auto scene = core::idle_play_scene(frame.idle_play.value(), grid, lines);
+    const IdlePlayCanvas canvas{
+        context_.Get(),
+        brush_.Get(),
+        body.band,
+        D2D1::Point2F(static_cast<float>(body.content.left), static_cast<float>(body.content.top)),
+        cell.value().width,
+        static_cast<float>(body.line_height),
+        scaled(core::idle_pen_stroke_dips),
+        static_cast<float>(body.line_height) * static_cast<float>(core::idle_nib_height_percent) /
+            100.0F,
+        frame.palette};
+    idle_play_painter_.paint(scene, canvas,
+                             [this, &frame, geometry](const std::string &text)
+                             {
+                                 auto made = body_text_.unretained(application::TextLayoutRequest{
+                                     text, frame.settings, geometry, core::DisplayForm::text});
+                                 return made ? made.value() : IdlePlayPainter::TextLayout{};
+                             });
 }
 } // namespace nenenib::ui::win32

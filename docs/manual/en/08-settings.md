@@ -29,7 +29,7 @@ You can change NeNe Nib's settings in two ways. You can use the **Settings** pan
 
 | Section | Items |
 |---|---|
-| **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width, **Invisible Characters** and the marks for each kind |
+| **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width, **Invisible Characters** and the marks for each kind, **Idle Play** |
 | **Text** | **Font** (the font name; display only), **Font Size** |
 | **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks** |
 | **Panes** | **Explorer** (the file tree pane), **Finder Preview** (the preview in **Files and Tabs**), **Pane Resize Step**, **Vim Pane Resize Step** |

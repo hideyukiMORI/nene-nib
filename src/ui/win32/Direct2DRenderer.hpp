@@ -27,6 +27,7 @@
 #include "GuideRequest.hpp"
 #include "GutterTextLayouts.hpp"
 #include "HoverTipLayout.hpp"
+#include "IdlePlayPainter.hpp"
 #include "IndentGuidePaintMemo.hpp"
 #include "InvisibleBox.hpp"
 #include "InvisibleMark.hpp"
@@ -497,6 +498,11 @@ class Direct2DRenderer final
     // 起動画面（ADR 0172 の決定 5）。frame に値があれば本文の案内の代わりに操作中の枠 body に描く。
     // 値が無い frame は保持を捨てるだけ。
     void draw_start_screen(const application::EditorFrame &frame, const core::BodyLayout &body);
+    // 起動画面を放置したときの遊びの演出（ADR 0203 の決定 4・6）。起動画面を描いた後に、frame に
+    // 演出があるときだけ絵を重ねる。無ければ字の文字組みを捨てる。
+    // 翻訳単位は Direct2DRendererCaretMotion.cpp（動きの層と同じ所）。
+    void draw_idle_play(const application::EditorFrame &frame, const core::BodyLayout &body,
+                        const application::StartScreenView &view);
     // 起動画面の鍵の枠の列の幅（物理画素）。鍵 3 本の文字列が前と同じなら測り直さない。
     [[nodiscard]] std::int32_t start_key_width(const std::array<core::GuideEntry, 3> &keys);
     void draw_status_guide(const application::EditorFrame &frame,
@@ -685,6 +691,8 @@ class Direct2DRenderer final
     // 起動画面の文字組み。同じ型で、書式の作り直しと起動画面が消えたときに捨てる（ADR 0172 の
     // 決定 5）。
     PaletteRowLayouts start_layouts_{StartScreenPainter::retained};
+    // 起動画面の遊びの演出の字の文字組みの保持（ADR 0203 の決定 6・演出が終われば捨てる）。
+    IdlePlayPainter idle_play_painter_;
     // 右クリックのメニューの文字組みと、最後に描いた配置（#1051）。捨てる時は start_layouts_ と同じ
     // （メニューを閉じたときも）。
     PaletteRowLayouts context_menu_layouts_{ContextMenuPainter::retained};

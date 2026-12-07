@@ -143,17 +143,18 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 
 | 対象 | 状態 |
 |---|---|
-| 絵が種と frame の番号から決定的に決まる・格子の外に出ない・上限 | **planned**（段 1 の `nib_tests --idle-play-scene`） |
-| 同じ番号の合図 10 回で始まり、`open` でない値・場面でない所・オフでは始まらない | **planned**（段 1 の `--idle-play` `--idle-play-gate`） |
-| 止めた鍵が入力として届く・クリックは捨てる | **planned**（段 1 の `--idle-play` と `nib_window_tests --idle-play`） |
-| `IdlePlayTick` が歩き・知らせ・変換・録画・undo を動かさない | **planned**（段 1 の `--background-work`） |
-| オフならタイマーを 1 つも張らない・止まった後に動きのタイマーが外れている | **planned**（段 1 の `nib_window_tests --idle-play`） |
-| 待機の CPU が今と同じ（数字） | **planned**（測る道具は段 1 の PR で作る・決定 8） |
+| 絵が種と frame の番号から決定的に決まる・格子の外に出ない・上限 | **active**（B は `nib_tests --idle-play-scene`・#2205。A と C は段 2・3 で同じ scope に行を足す） |
+| 同じ番号の合図 10 回で始まり、`open` でない値・場面でない所・オフでは始まらない | **active**（`nib_tests --idle-play` `--idle-play-gate`・#2205） |
+| 止めた鍵が入力として届く・クリックは捨てる | 鍵は **active**（`nib_tests --idle-play`）。捨てる押しの集合は **active**（`nib_window_tests --idle-play` の `idle_play_swallows`）、窓の押しの入口がそれを呼ぶことは **planned**（窓を作る試験が無い・#2205） |
+| `IdlePlayTick` が歩き・知らせ・変換・録画・undo を動かさない | **active**（`is_signal` の 1 本に載る・`nib_tests --background-work` の歩きの行・#2205） |
+| オフならタイマーの頼みを 1 つも立てない | **active**（`nib_tests --idle-play`・#2205） |
+| 窓がオフのときタイマーを張らない・止まった後に動きのタイマーが外れている | **planned**（窓を作る試験が無い。替え玉の port で窓を回す試験は後の段・#2205） |
+| 待機の CPU が今と同じ（数字） | **planned**（道具 `eng/idle-play-cpu.py` は #2205 で作った・測るのは設計席で、窓を最前面に出すので施主の了承の後） |
 | core と application が時計・乱数・OS に触れない | **active**（ARC-003 / ARC-007・`eng/symbols.py --require core application`） |
-| `GetLastInputInfo` を `src/adapters/win32` の外に書くと落ちる | **planned**（段 1 の実装の PR で `eng/conformance-rules.json` の `nondeterministicNames` に足す・設計席の裁定 2026-12-07。今は名前が表に無く、機械は落とさない） |
+| `GetLastInputInfo` を `src/adapters/win32` の外に書くと落ちる | **active**（`eng/conformance-rules.json` の `nondeterministicNames`・ARC-007・#2205） |
 | 閉じた選択肢（`IdlePlayKind`・`IdlePlayGate`・`IdleTint`・`IdlePlayTimer`・`WindowTimer`・`EditorFeature`）の分岐に `default` を書かない | **active**（CPP-002・`-Wswitch` と conformance） |
 | 設定の面の文は `ui_text` の 3 列 | **active**（CNF-016） |
-| 演出の色は `Palette` のトークンだけ（ui に色のリテラルを書かない） | **planned**（段 1 の `nib_window_tests --idle-play` の画素が配色の値と一致・字句の検査は無い） |
+| 演出の色は `Palette` のトークンだけ（ui に色のリテラルを書かない） | **active**（`nib_window_tests --idle-play` の画素が配色の `background` と `accent` の値と一致・#2205。字句の検査は無い） |
 | 8 本のゲートの不変 | **active**（QLT-014・速さに関わる PR） |
 
 ## hide の答え（2026-12-07）
