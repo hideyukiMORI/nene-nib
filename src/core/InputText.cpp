@@ -55,6 +55,38 @@ inserted_checked(const InputText &input, std::string_view text, bool tab_kept)
     next.caret = Offset{begin};
     return next;
 }
+
+// 空白で切る語の左（Vim の c_<S-Left> c_<C-Left>・ex_getln.c・#2192）。少なくとも 1 文字戻り、
+// 手前が空白になるか行頭まで戻る。行頭では動かない。
+[[nodiscard]] Offset word_left_of(std::string_view text, Offset caret)
+{
+    if (caret.value == 0)
+    {
+        return caret;
+    }
+    Offset at = previous_code_point(text, caret);
+    while (at.value > 0 && text[at.value - 1] != ' ')
+    {
+        at = previous_code_point(text, at);
+    }
+    return at;
+}
+
+// 空白で切る語の右（Vim の c_<S-Right> c_<C-Right>）。少なくとも 1 文字進み、空白の上か行末で
+// 止まる。行末では動かない。
+[[nodiscard]] Offset word_right_of(std::string_view text, Offset caret)
+{
+    if (caret.value >= text.size())
+    {
+        return caret;
+    }
+    Offset at = next_code_point(text, caret);
+    while (at.value < text.size() && text[at.value] != ' ')
+    {
+        at = next_code_point(text, at);
+    }
+    return at;
+}
 } // namespace
 
 std::expected<InputText, ExFailure> inserted_input(const InputText &input, std::string_view text)
@@ -99,10 +131,18 @@ InputText edited_input(const InputText &input, CommandEdit edit)
         next.caret = after;
         return next;
     case CommandEdit::home:
+    case CommandEdit::line_start:
         next.caret = Offset{0};
         return next;
     case CommandEdit::end:
+    case CommandEdit::line_end:
         next.caret = Offset{input.text.size()};
+        return next;
+    case CommandEdit::word_left:
+        next.caret = word_left_of(input.text, input.caret);
+        return next;
+    case CommandEdit::word_right:
+        next.caret = word_right_of(input.text, input.caret);
         return next;
     case CommandEdit::backspace:
         next.text.erase(before.value, input.caret.value - before.value);
@@ -126,6 +166,11 @@ InputText edited_input(const InputText &input, CommandEdit edit)
     case CommandEdit::list_last:
     case CommandEdit::history_previous:
     case CommandEdit::history_next:
+    case CommandEdit::history_older:
+    case CommandEdit::history_newer:
+    // レジスタの差し込みの待ちは application が持つ（入力行の文字は変えない・#2192）。
+    case CommandEdit::register_paste:
+    case CommandEdit::cursor_big_word:
         // 補完と一覧の送りと履歴は候補・履歴を持つ型だけの動作。文字列とキャレットの規則としては何もしない。
         return next;
     }

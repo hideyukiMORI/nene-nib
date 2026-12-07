@@ -47,6 +47,9 @@ class CommandLine final
     // 巡回で選ばれている候補（ADR 0150 の決定 3）。巡回していない・巡回が打った元の文字に
     // 戻っている間は空。
     [[nodiscard]] std::optional<std::size_t> completion_index() const noexcept;
+    // Tab の巡回の途中で、候補が 2 つ以上あるか（Vim の c_CTRL-P / c_CTRL-N が履歴でなく前・次の
+    // 候補を選ぶ間・#2192 の実測）。
+    [[nodiscard]] bool cycles_completions() const;
     // 補完の面の見えている窓の先頭（ADR 0150 の決定 1・Ctrl+P の面と同じ list_window_first）。
     [[nodiscard]] std::size_t completion_first() const noexcept;
     [[nodiscard]] std::size_t completion_rows() const noexcept;

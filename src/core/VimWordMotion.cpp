@@ -595,25 +595,60 @@ std::optional<OffsetRange> vim_word_at(const TextBuffer &text, Offset caret)
     return line_range(text, point.line, begin, end);
 }
 
-std::optional<OffsetRange> vim_string_at(const TextBuffer &text, Offset caret)
+namespace
 {
-    VimScanPoint point = scan_point(text, caret, VimWordClass::word);
-    // 空白の上では同じ行の後ろの最初の空白でない文字まで進む（行はまたがない）。
+// 空白の上では同じ行の後ろの最初の空白でない文字まで進む（行はまたがない）。行の後ろが空白
+// だけなら偽（E348）。
+[[nodiscard]] bool past_blanks(VimScanPoint &point)
+{
     while (class_at(point) == blank_group)
     {
         if (point.index >= point.content.size())
         {
-            return std::nullopt;
+            return false;
         }
         point.index = next_code_point(point.content, Offset{point.index}).value;
     }
-    const std::size_t begin = run_begin(point.content, point.index, class_at(point));
-    std::size_t end = point.index;
-    while (end < point.content.size() && word_class_at(point.content, end) != blank_group)
+    return true;
+}
+
+// at から空白の手前まで（Vim の find_ident_at_pos の 3. の FIND_STRING の周）。
+[[nodiscard]] std::size_t string_end(std::string_view content, std::size_t at)
+{
+    while (at < content.size() && word_class_at(content, at) != blank_group)
     {
-        end = vim_character_end(point.content, Offset{end}).value;
+        at = vim_character_end(content, Offset{at}).value;
     }
-    return line_range(text, point.line, begin, end);
+    return at;
+}
+} // namespace
+
+std::optional<OffsetRange> vim_string_at(const TextBuffer &text, Offset caret)
+{
+    VimScanPoint point = scan_point(text, caret, VimWordClass::word);
+    if (!past_blanks(point))
+    {
+        return std::nullopt;
+    }
+    const std::size_t begin = run_begin(point.content, point.index, class_at(point));
+    return line_range(text, point.line, begin, string_end(point.content, point.index));
+}
+
+std::optional<OffsetRange> vim_big_string_at(const TextBuffer &text, Offset caret)
+{
+    VimScanPoint point = scan_point(text, caret, VimWordClass::word);
+    if (!past_blanks(point))
+    {
+        return std::nullopt;
+    }
+    std::size_t begin = point.index;
+    while (begin > 0 &&
+           word_class_at(point.content, vim_character_start(point.content, Offset{begin}).value) !=
+               blank_group)
+    {
+        begin = vim_character_start(point.content, Offset{begin}).value;
+    }
+    return line_range(text, point.line, begin, string_end(point.content, point.index));
 }
 
 VimMotionLanding vim_previous_word(const TextBuffer &text, Offset caret, VimWordWalk walk)

@@ -30,6 +30,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 namespace nenenib::core
@@ -147,6 +148,11 @@ struct VimState
     // completion_settled の 1 か所）・組み立て中の入力を捨てる input_discarded。INSERT の外では
     // 値を持たない（vim_resting_from は持ち越さない）。
     std::shared_ptr<const VimInsertCompletion> insert_completion = nullptr;
+    // `":` の本文（最後に打って確定した Ex の行・Vim の last_cmdline・#2192）。書くのは controller
+    // が Ex の行を履歴に足す 1 か所（vim_command_line_remembered）だけで、再生・`map` の右辺・`@:`
+    // が 確定した行は書かない（打った鍵が無い）。鍵を食べ終わっても（vim_resting_from でも）保つ。
+    // 空なら `":` は空のレジスタ。
+    std::shared_ptr<const std::string> last_command_line = nullptr;
 };
 
 // 鍵を 1 つ食べ終わったあとの NORMAL。回数・オペレータ・欲しい列は空で、無名レジスタだけ残る。
@@ -212,6 +218,7 @@ struct VimState
     }
     next.change_before_insert = state.change_before_insert;
     next.last_substitute = state.last_substitute;
+    next.last_command_line = state.last_command_line;
     return next;
 }
 
