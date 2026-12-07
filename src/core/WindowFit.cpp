@@ -72,29 +72,46 @@ constexpr std::int32_t grab_dips = 160;
            band_grabbable(recorded, scaled(recorded.width, recorded.dpi, screen.dpi), screen);
 }
 
-// 置ける画面が 2 つ以上あるときの選び方の 1 本（#2207・ADR 0199 の 2026-12-06 の追補 2）:
-// DPI が記録の DPI と同じ画面を先に採り、無ければ列の順で最初。無ければ空。
+// 記録の矩形（閉じたときの物理画素の矩形）がこの画面の作業領域に重なる面積。64 bit で掛ける。
+[[nodiscard]] std::int64_t overlap_area(const WindowPlacement &recorded,
+                                        const ScreenArea &screen) noexcept
+{
+    const LayoutRect &work = screen.work;
+    const std::int64_t across = std::max<std::int64_t>(
+        0, std::min(recorded.x + recorded.width, work.right) - std::max(recorded.x, work.left));
+    const std::int64_t down = std::max<std::int64_t>(
+        0, std::min(recorded.y + recorded.height, work.bottom) - std::max(recorded.y, work.top));
+    return across * down;
+}
+
+// 置ける画面が 2 つ以上あるときの選び方の 1 本（#2207・ADR 0199 の 2026-12-07 の追補 3）:
+// 置ける画面のうち、DPI が記録の DPI と同じ画面を先に採り（2 つ以上なら記録の矩形が最も広く
+// 重なる画面）、無ければ記録の矩形が最も広く重なる画面。広さが同じなら列の順で先。無ければ空。
 [[nodiscard]] std::optional<ScreenArea>
 chosen_screen(const WindowPlacement &recorded, std::span<const ScreenArea> screens,
               bool (*fits)(const WindowPlacement &, const ScreenArea &) noexcept) noexcept
 {
-    std::optional<ScreenArea> first;
+    std::optional<ScreenArea> best;
+    bool best_same_dpi = false;
+    std::int64_t best_area = 0;
     for (const ScreenArea &screen : screens)
     {
         if (!fits(recorded, screen))
         {
             continue;
         }
-        if (screen.dpi == recorded.dpi)
+        const bool same_dpi = screen.dpi == recorded.dpi;
+        const std::int64_t area = overlap_area(recorded, screen);
+        const bool better = !best.has_value() || (same_dpi && !best_same_dpi) ||
+                            (same_dpi == best_same_dpi && area > best_area);
+        if (better)
         {
-            return screen;
-        }
-        if (!first.has_value())
-        {
-            first = screen;
+            best = screen;
+            best_same_dpi = same_dpi;
+            best_area = area;
         }
     }
-    return first;
+    return best;
 }
 } // namespace
 
