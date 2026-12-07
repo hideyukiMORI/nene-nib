@@ -928,6 +928,22 @@ class EditorController final
     void open_explorer_folder(std::optional<std::size_t> row);
     void enter_explorer_row(std::optional<std::size_t> row);
     void collapse_explorer_row();
+    // 面の鍵の段 1（#2119・ADR 0162 の 2026-12-07 の追補）。本体は
+    // EditorControllerExplorerKeys.cpp。 g の 2 打（g_pending）・先頭か末尾（last）・1
+    // 画面（down）・`/` `?` の入力行を開く・`n` `N` （reverse は
+    // N）・入力行の確定・打っている間の当たり（update_search_preview の 1 か所から）・
+    // 取消の戻し（cancel_command_input の 1 か所から）。
+    [[nodiscard]] bool take_explorer_g();
+    void press_explorer_g(bool pending);
+    void jump_explorer_edge(bool last);
+    void page_explorer(bool down);
+    void open_explorer_search(core::VimSearchDirection direction);
+    void repeat_explorer_search(bool reverse);
+    [[nodiscard]] bool found_explorer_row(const std::string &pattern,
+                                          core::VimSearchDirection direction);
+    void submit_explorer_search(const core::SearchLine &line);
+    void preview_explorer_search();
+    void restore_explorer_origin();
     // 設定が変わった後（persist_settings）と起動の 1 か所。木をルートに揃え、読むものを頼む。
     void sync_explorer();
     // ミニマップ（ADR 0171 の決定 1 と追補）。設定が変わった後（persist_settings）と起動の 1 か所

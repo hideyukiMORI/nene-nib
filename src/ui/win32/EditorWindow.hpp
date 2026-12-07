@@ -459,6 +459,7 @@ class EditorWindow final
     void scroll_explorer(std::int32_t delta);
     [[nodiscard]] bool over_explorer(LPARAM data) const;
     void press_explorer_key(WPARAM word);
+    void type_explorer_character(WPARAM word);
     [[nodiscard]] std::optional<std::size_t> explorer_row_at(LPARAM data) const;
     [[nodiscard]] bool point_explorer(UINT message, LPARAM data);
     // マウスを載せた面の行（#1390）。点の下の画面の行を送り、窓を出たら値なしを送る。

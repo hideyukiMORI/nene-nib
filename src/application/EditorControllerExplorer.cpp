@@ -172,13 +172,16 @@ void EditorController::accept(const ToggleExplorer &)
 
 // 面の鍵（決定 4）。j / k / ↓ / ↑ は選ぶ、l / → はフォルダを開く、Enter はフォルダを開くか
 // ファイルを開いて本文へ焦点を戻す、h / ← は閉じる（閉じていれば親へ）、Esc は焦点だけ戻す。
-// ルートの無い面では行が無いので、Esc のほかは何も動かさない。
+// ルートの無い面では行が無いので、Esc のほかは何も動かさない。段 1 の鍵（#2119・2026-12-07 の
+// 追補）: gg と Home は先頭、G と End は末尾、PageUp / PageDown は 1 画面、`/` `?` は名前を探す
+// 入力行、n / N は次・前の当たり。g の 1 打目の印はどの鍵でも読んで消す。
 void EditorController::accept(const ExplorerKey &intent)
 {
     if (!state_.settings().explorer)
     {
         return;
     }
+    const bool pending = take_explorer_g();
     switch (intent.key)
     {
     case ExplorerKeyKind::j:
@@ -203,6 +206,28 @@ void EditorController::accept(const ExplorerKey &intent)
     case ExplorerKeyKind::esc:
         focus_explorer(false);
         return;
+    case ExplorerKeyKind::g:
+        press_explorer_g(pending);
+        return;
+    case ExplorerKeyKind::home:
+    case ExplorerKeyKind::capital_g:
+    case ExplorerKeyKind::end:
+        jump_explorer_edge(intent.key != ExplorerKeyKind::home);
+        return;
+    case ExplorerKeyKind::page_up:
+    case ExplorerKeyKind::page_down:
+        page_explorer(intent.key == ExplorerKeyKind::page_down);
+        return;
+    case ExplorerKeyKind::slash:
+        open_explorer_search(core::VimSearchDirection::forward);
+        return;
+    case ExplorerKeyKind::question:
+        open_explorer_search(core::VimSearchDirection::backward);
+        return;
+    case ExplorerKeyKind::n:
+    case ExplorerKeyKind::capital_n:
+        repeat_explorer_search(intent.key == ExplorerKeyKind::capital_n);
+        return;
     }
 }
 
@@ -224,6 +249,8 @@ void EditorController::accept(const PointExplorer &intent)
         // 新しい押しは前のクリックの印を消す。2 打目と組むのは直前のクリックだけ。
         explorer_pressed_ = path_at(tree, rows, intent.row);
         explorer_clicked_.reset();
+        // 押しは g の 1 打目の印も消す（#2119 の段 1・押してから g を打っても先頭へ行かない）。
+        static_cast<void>(take_explorer_g());
         focus_explorer(true);
         return;
     case ExplorerPointing::released:

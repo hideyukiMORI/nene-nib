@@ -24,6 +24,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 namespace nenenib::ui::win32
@@ -34,25 +35,42 @@ using application::ExplorerKeyKind;
 using detail::high_word_of;
 using detail::low_word_of;
 
-// 面に焦点があるときの鍵の表（決定 4）。表にない鍵は捨てる（Vim の表と `map` の表を通さない）。
-constexpr std::array<std::pair<WPARAM, ExplorerKeyKind>, 10> explorer_keys{{
-    {'J', ExplorerKeyKind::j},
-    {'K', ExplorerKeyKind::k},
-    {'H', ExplorerKeyKind::h},
-    {'L', ExplorerKeyKind::l},
-    {VK_RETURN, ExplorerKeyKind::enter},
-    {VK_ESCAPE, ExplorerKeyKind::esc},
-    {VK_DOWN, ExplorerKeyKind::down},
-    {VK_UP, ExplorerKeyKind::up},
-    {VK_LEFT, ExplorerKeyKind::left},
-    {VK_RIGHT, ExplorerKeyKind::right},
+// 表の 2 欄目: WM_KEYDOWN の仮想キーで引く行か、WM_CHAR の文字で引く行か。
+constexpr bool pressed = false;
+constexpr bool typed = true;
+
+// 面に焦点があるときの鍵の表（決定 4・#2119 の段 1）。表にない鍵と文字は捨てる（Vim の表と `map`
+// の表を通さない）。j k h l と特別な鍵は仮想キー（Shift を見ない・今までのまま）、大小で意味の
+// 違う g G n N と、配列で鍵の場所が変わる / ? は WM_CHAR の文字で引く（1 打鍵が両方の行に当たら
+// ない）。
+constexpr std::array<std::tuple<WPARAM, bool, ExplorerKeyKind>, 20> explorer_keys{{
+    {'J', pressed, ExplorerKeyKind::j},
+    {'K', pressed, ExplorerKeyKind::k},
+    {'H', pressed, ExplorerKeyKind::h},
+    {'L', pressed, ExplorerKeyKind::l},
+    {VK_RETURN, pressed, ExplorerKeyKind::enter},
+    {VK_ESCAPE, pressed, ExplorerKeyKind::esc},
+    {VK_DOWN, pressed, ExplorerKeyKind::down},
+    {VK_UP, pressed, ExplorerKeyKind::up},
+    {VK_LEFT, pressed, ExplorerKeyKind::left},
+    {VK_RIGHT, pressed, ExplorerKeyKind::right},
+    {VK_HOME, pressed, ExplorerKeyKind::home},
+    {VK_END, pressed, ExplorerKeyKind::end},
+    {VK_PRIOR, pressed, ExplorerKeyKind::page_up},
+    {VK_NEXT, pressed, ExplorerKeyKind::page_down},
+    {L'g', typed, ExplorerKeyKind::g},
+    {L'G', typed, ExplorerKeyKind::capital_g},
+    {L'n', typed, ExplorerKeyKind::n},
+    {L'N', typed, ExplorerKeyKind::capital_n},
+    {L'/', typed, ExplorerKeyKind::slash},
+    {L'?', typed, ExplorerKeyKind::question},
 }};
 
-[[nodiscard]] std::optional<ExplorerKeyKind> explorer_key_for(WPARAM key) noexcept
+[[nodiscard]] std::optional<ExplorerKeyKind> explorer_key_for(WPARAM key, bool character) noexcept
 {
-    for (const auto &[virtual_key, kind] : explorer_keys)
+    for (const auto &[code, from_character, kind] : explorer_keys)
     {
-        if (virtual_key == key)
+        if (code == key && from_character == character)
         {
             return kind;
         }
@@ -65,7 +83,18 @@ constexpr std::array<std::pair<WPARAM, ExplorerKeyKind>, 10> explorer_keys{{
 // 先に受けるので、ここへ来るのはそれ以外の鍵だけ。文字の鍵の WM_CHAR は type_character が捨てる。
 void EditorWindow::press_explorer_key(WPARAM word)
 {
-    const auto kind = explorer_key_for(word);
+    const auto kind = explorer_key_for(word, pressed);
+    if (kind.has_value())
+    {
+        send(application::ExplorerKey{kind.value()});
+    }
+}
+
+// 面に焦点があり入力行が無いときの文字（WM_CHAR・#2119 の段 1）。表の文字の行だけを送り、ほかの
+// 文字は捨てる（本文へ入れない）。
+void EditorWindow::type_explorer_character(WPARAM word)
+{
+    const auto kind = explorer_key_for(word, typed);
     if (kind.has_value())
     {
         send(application::ExplorerKey{kind.value()});

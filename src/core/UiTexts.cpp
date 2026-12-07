@@ -125,10 +125,12 @@ constexpr std::size_t placeholder_size = 3; // `{` 数字 `}`
     return true;
 }
 
-// どの言語の文も、同じ値では同じ置き場の集合を持つ（決定 5）。
-[[nodiscard]] consteval bool same_placeholders() noexcept
+// どの言語の文も、同じ値では同じ置き場の集合を持つ（決定 5）。値の範囲 [first, last) を見る。
+// 1 回の定数評価の歩数には上限（clang の -fconstexpr-steps の既定）があり、全部を 1 回で見ると
+// 行が増えて上限に当たる（#2119 で 1 行足して当たった）。範囲を分けて別の static_assert で見る。
+[[nodiscard]] consteval bool same_placeholders(std::size_t first, std::size_t last) noexcept
 {
-    for (std::size_t index = 0; index < ui_message_count; ++index)
+    for (std::size_t index = first; index < last; ++index)
     {
         const std::uint16_t japanese = placeholder_mask(ui_texts_japanese[index].text);
         if (placeholder_mask(ui_texts_english[index].text) != japanese ||
@@ -162,7 +164,10 @@ static_assert(column_complete(ui_texts_english),
 static_assert(
     column_complete(ui_texts_simplified_chinese),
     "ui_texts_simplified_chinese has one non-empty UTF-8 row for every UiMessage in order");
-static_assert(same_placeholders(), "every language has the same placeholders for a UiMessage");
+static_assert(same_placeholders(0, ui_message_count / 2),
+              "every language has the same placeholders for a UiMessage (first half)");
+static_assert(same_placeholders(ui_message_count / 2, ui_message_count),
+              "every language has the same placeholders for a UiMessage (second half)");
 
 std::string_view ui_text(UiMessage message, DisplayLanguage language) noexcept
 {

@@ -176,10 +176,11 @@ namespace
                                        core::CommandEdit direction)
 {
     // 「行: 」と「置換後: 」と「新しい名前: 」は検索ではないので検索の履歴を歩かない（ADR 0174 の
-    // 決定 3・8・#2004）。
+    // 決定 3・8・#2004）。面の `/` `?` も本文の検索の履歴を歩かない（#2119）。
     if (line.prompt() == core::InputLinePrompt::go_to_line ||
         line.prompt() == core::InputLinePrompt::replace_with ||
-        line.prompt() == core::InputLinePrompt::rename)
+        line.prompt() == core::InputLinePrompt::rename ||
+        core::explorer_search_prompt(line.prompt()))
     {
         return line;
     }
@@ -220,7 +221,8 @@ namespace
 {
     return line.prompt() == core::InputLinePrompt::go_to_line ||
            line.prompt() == core::InputLinePrompt::replace_with ||
-           line.prompt() == core::InputLinePrompt::rename || line.recalls(search, direction);
+           line.prompt() == core::InputLinePrompt::rename ||
+           core::explorer_search_prompt(line.prompt()) || line.recalls(search, direction);
 }
 
 [[nodiscard]] bool recalls_of(const core::CommandPalette & /*palette*/,

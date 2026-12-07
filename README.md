@@ -471,7 +471,8 @@ records in `docs/quality/`.
   known issue: PowerShell Editor Services itself leaves a small log file in `%TEMP%\PowerShellEditorServices\` on each start, which Nib does not choose.
 - **FR-022 file explorer** — Ctrl+Shift+E or `:set explorer` / `:set noexplorer` show a folder tree left of the
   body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys and the
-  mouse work (a filter inside the panel is a later step, ADR 0162 decision 10); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
+  mouse work: `j` `k` and the arrows, `gg` `G` / Home End, PageUp PageDown, and `/` `?` with `n` `N` to find a name among
+  the visible rows (case ignored, collapsed folders are not searched, D130 · #2119); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
   the body, and dragging the boundary changes the width, which is remembered (D78)
   ([ADR 0162](docs/adr/0162-file-explorer-is-a-side-panel-fed-by-the-folder-port.md)).
   The panel joins the tab band, uses the UI font and marks files with a dot in their syntax color (D81). A tab
