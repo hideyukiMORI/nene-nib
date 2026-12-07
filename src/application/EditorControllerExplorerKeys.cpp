@@ -89,6 +89,8 @@ void EditorController::open_explorer_search(core::VimSearchDirection direction)
 {
     ExplorerState explorer = state_.explorer();
     explorer.search_origin = explorer.selected;
+    explorer.search_origin_path =
+        detail::explorer_path_at(explorer.tree, explorer.tree.visible_rows(), explorer.selected);
     explorer.search_origin_first = explorer.first_visible;
     state_ = state_.with_explorer(std::move(explorer));
     state_ = state_.with_command_input(core::SearchLine::opened_explorer(direction));
@@ -104,28 +106,41 @@ void EditorController::preview_explorer_search()
     {
         return;
     }
-    const auto found = state_.explorer().tree.searched_row(
-        line->text(), state_.explorer().search_origin, line->direction());
+    const std::string pattern(line->text());
+    const auto direction = line->direction();
     restore_explorer_origin();
+    const auto found =
+        state_.explorer().tree.searched_row(pattern, state_.explorer().selected, direction);
     if (found.has_value())
     {
         select_explorer_row(found.value());
     }
 }
 
-// 開いたときの選択と先頭へ戻す（取消と確定の前）。行が減っていれば範囲へ寄せる。
+// 開いたときの選択と先頭へ戻す（取消・確定・打っている間の当たりの起点）。選択は経路で引き直す
+// （入力行の間に裏でフォルダが届いて行がずれても同じ項目へ戻る・selected と同じ名指し・レビューの
+// m1）。経路が無い（「…」の行）か見えなくなったときだけ開いたときの行の番号を範囲へ寄せて使う。
 void EditorController::restore_explorer_origin()
 {
     ExplorerState explorer = state_.explorer();
-    const std::size_t rows = explorer.tree.visible_rows().size();
+    const auto rows = explorer.tree.visible_rows();
     const std::size_t page = explorer_page();
-    explorer.first_visible = std::min(explorer.search_origin_first, rows > page ? rows - page : 0);
-    explorer.selected = std::nullopt;
-    if (explorer.search_origin.has_value() && rows > 0)
+    explorer.first_visible =
+        std::min(explorer.search_origin_first, rows.size() > page ? rows.size() - page : 0);
+    std::optional<std::size_t> row =
+        explorer.search_origin_path.has_value()
+            ? detail::explorer_row_of(explorer.tree, rows, explorer.search_origin_path.value())
+            : std::nullopt;
+    if (!row.has_value() && explorer.search_origin.has_value() && !rows.empty())
     {
-        explorer.selected = std::min(explorer.search_origin.value(), rows - 1);
+        row = std::min(explorer.search_origin.value(), rows.size() - 1);
     }
+    explorer.selected.reset();
     state_ = state_.with_explorer(std::move(explorer));
+    if (row.has_value())
+    {
+        select_explorer_row(row.value());
+    }
 }
 
 // Enter。開いたときの行から探して当たりを選ぶ（当たりが無ければ動かず 1 行知らせて鳴らす・入力行の
