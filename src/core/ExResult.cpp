@@ -7,6 +7,7 @@
 #include "ExDocumentName.hpp"
 #include "ExFeatureOptions.hpp"
 #include "ExNumberValue.hpp"
+#include "ExOptionLetter.hpp"
 #include "ExWhichWrapOption.hpp"
 #include "ExWindowOptions.hpp"
 #include "Minimap.hpp"
@@ -1396,20 +1397,13 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 4> value_ali
     return std::nullopt;
 }
 
-// Vim の option の名前の字（do_set の名前は英数字の並び）。
-[[nodiscard]] bool option_letter(char letter) noexcept
-{
-    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
-           (letter >= '0' && letter <= '9');
-}
-
 // 引数を長い名前の形へ（#1561）。名前（`no` `inv` の後ろも）の短い名前を長い名前に、名前の直後の
 // `:` を `=` に（Vim の do_set は `name:value` を `name=value` と同じに読む）。表に無い名前は
 // そのまま（後の読みが今までどおり受けるか断る）。
 [[nodiscard]] std::string canonical_option(std::string_view option)
 {
     std::size_t length = 0;
-    while (length < option.size() && option_letter(option[length]))
+    while (length < option.size() && detail::ex_option_letter(option[length]))
     {
         ++length;
     }
@@ -2650,7 +2644,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
-constexpr std::array<std::string_view, 87> fixed_candidates{"colorscheme",
+constexpr std::array<std::string_view, 88> fixed_candidates{"colorscheme",
                                                             fontsize_command,
                                                             guifont_command,
                                                             "set incsearch",
@@ -2714,6 +2708,7 @@ constexpr std::array<std::string_view, 87> fixed_candidates{"colorscheme",
                                                             "set noindentguidehighlightcurrent",
                                                             "set indentguidewidth=",
                                                             "set scrolloff=",
+                                                            "set whichwrap=",
                                                             "set language=ja",
                                                             "set language=en",
                                                             "set language=zh-hans",

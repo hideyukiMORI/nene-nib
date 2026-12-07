@@ -14,12 +14,6 @@
 // （`D:/NeNeNib/scripts/20261207/2213/p1.vim` `p2.vim`）に合わせる。
 namespace nenenib::core::detail
 {
-// 'whichwrap' の値の書き方（Vim の stropt_get_newval）。operation は `=` `+` `-` `^`。value は
-// `\` を外した後の値。`+=` `^=` はコンマで足し（`+=` は前の値の末尾のコンマを 1 つ畳む）、`-=` は
-// コンマで区切った項目として一致した所を 1 つ消し、最後に重なった旗を消す（Vim の
-// stropt_remove_dupflags・P_ONECOMMA の形）。字の検査はしない（呼び手が vim_which_wrap_illegal）。
-[[nodiscard]] std::string which_wrap_text(std::string_view current, char operation,
-                                          std::string_view value);
 // 長い名前の今の読みの形へ写した後の 1 つの引数（`whichwrap` `whichwrap?` `whichwrap=…`
 // `whichwrap+=…` `whichwrap-=…` `whichwrap^=…` `whichwrap&` `whichwrap&vim` `whichwrap&vi`
 // `whichwrap<` と、Vim が断る `whichwrap!` `nowhichwrap` `invwhichwrap` など）。値は答えの

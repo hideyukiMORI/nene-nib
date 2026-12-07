@@ -2,7 +2,9 @@
 
 #include "DisplayText.hpp"
 #include "ExFailure.hpp"
+#include "ExOptionLetter.hpp"
 #include "VimWhichWrap.hpp"
+#include "WhichWrapOperation.hpp"
 
 #include <array>
 #include <cstddef>
@@ -20,12 +22,12 @@ constexpr std::string_view which_wrap_name = "whichwrap";
 // 真偽の option の形の頭（'whichwrap' は文字列なので Vim は E474 で断る）。
 constexpr std::array<std::string_view, 2> which_wrap_negations{"no", "inv"};
 
-// 値を変える書き方の接尾辞と、which_wrap_text へ渡す字。
-constexpr std::array<std::pair<std::string_view, char>, 4> which_wrap_operations{{
-    {"=", '='},
-    {"+=", '+'},
-    {"-=", '-'},
-    {"^=", '^'},
+// 値を変える書き方の接尾辞。
+constexpr std::array<std::pair<std::string_view, WhichWrapOperation>, 4> which_wrap_operations{{
+    {"=", WhichWrapOperation::assign},
+    {"+=", WhichWrapOperation::add},
+    {"-=", WhichWrapOperation::remove},
+    {"^=", WhichWrapOperation::prepend},
 }};
 
 // `-=` の値と同じ項目の位置（Vim の find_dup_item・P_COMMA）。項目は値の頭かコンマの直後に始まり、
@@ -101,38 +103,6 @@ void remove_duplicate_flags(std::string &text)
     return result;
 }
 
-// `whichwrap` の後ろ（suffix）の形の答え。
-[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
-which_wrap_suffixed(std::string_view suffix, const ExWindowState &window)
-{
-    if (suffix.empty() || suffix == "?")
-    {
-        return which_wrap_asked(window);
-    }
-    if (suffix == "&" || suffix == "&vim")
-    {
-        return which_wrap_placed(std::string(vim_default_which_wrap_text));
-    }
-    if (suffix == "&vi")
-    {
-        return which_wrap_placed(std::string(vi_default_which_wrap_text));
-    }
-    if (suffix == "<")
-    {
-        return which_wrap_placed(window.whichwrap);
-    }
-    for (const auto &[written, operation] : which_wrap_operations)
-    {
-        if (suffix.starts_with(written))
-        {
-            return which_wrap_placed(which_wrap_text(window.whichwrap, operation,
-                                                     unescaped(suffix.substr(written.size()))));
-        }
-    }
-    // `whichwrap!` `whichwrap?x` `whichwrap&x` は Vim の E488。
-    return std::unexpected(ExFailure::trailing_characters);
-}
-
 // `+=`（Vim の OP_ADDING）。前の値の末尾のコンマは 1 つ畳む（2 つ並ばないように）。
 [[nodiscard]] std::string added_text(std::string_view current, std::string_view value)
 {
@@ -170,11 +140,64 @@ which_wrap_suffixed(std::string_view suffix, const ExWindowState &window)
     return text;
 }
 
-// Vim の option の名前の字（名前が `whichwrap` で終わるかを見る）。
-[[nodiscard]] bool option_letter(char letter) noexcept
+// 'whichwrap' の値の書き方（Vim の stropt_get_newval）。value は `\` を外した後の値。`+=` `^=` は
+// コンマで足し（`+=` は前の値の末尾のコンマを 1 つ畳む）、`-=` はコンマで区切った項目として一致した
+// 所を 1 つ消し、最後に重なった旗を消す（Vim の stropt_remove_dupflags・P_ONECOMMA
+// の形）。字の検査は しない（呼び手が vim_which_wrap_illegal）。
+[[nodiscard]] std::string which_wrap_text(std::string_view current, WhichWrapOperation operation,
+                                          std::string_view value)
 {
-    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
-           (letter >= '0' && letter <= '9');
+    std::string text;
+    switch (operation)
+    {
+    case WhichWrapOperation::assign:
+        text = value;
+        break;
+    case WhichWrapOperation::add:
+        text = added_text(current, value);
+        break;
+    case WhichWrapOperation::remove:
+        text = removed_text(current, value);
+        break;
+    case WhichWrapOperation::prepend:
+        text = std::string(value) + (!current.empty() && !value.empty() ? "," : "") +
+               std::string(current);
+        break;
+    }
+    remove_duplicate_flags(text);
+    return text;
+}
+
+// `whichwrap` の後ろ（suffix）の形の答え。
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+which_wrap_suffixed(std::string_view suffix, const ExWindowState &window)
+{
+    if (suffix.empty() || suffix == "?")
+    {
+        return which_wrap_asked(window);
+    }
+    if (suffix == "&" || suffix == "&vim")
+    {
+        return which_wrap_placed(std::string(vim_default_which_wrap_text));
+    }
+    if (suffix == "&vi")
+    {
+        return which_wrap_placed(std::string(vi_default_which_wrap_text));
+    }
+    if (suffix == "<")
+    {
+        return which_wrap_placed(window.whichwrap);
+    }
+    for (const auto &[written, operation] : which_wrap_operations)
+    {
+        if (suffix.starts_with(written))
+        {
+            return which_wrap_placed(which_wrap_text(window.whichwrap, operation,
+                                                     unescaped(suffix.substr(written.size()))));
+        }
+    }
+    // `whichwrap!` `whichwrap?x` `whichwrap&x` は Vim の E488。
+    return std::unexpected(ExFailure::trailing_characters);
 }
 
 // `no` `inv` の形は Vim の E474（問いの `?` だけは今の値を答える・実測）。当たらなければ空。
@@ -198,30 +221,6 @@ which_wrap_negated(std::string_view option, const ExWindowState &window)
 }
 } // namespace
 
-std::string which_wrap_text(std::string_view current, char operation, std::string_view value)
-{
-    std::string text;
-    if (operation == '+')
-    {
-        text = added_text(current, value);
-    }
-    else if (operation == '^')
-    {
-        const bool comma = !current.empty() && !value.empty();
-        text = std::string(value) + (comma ? "," : "") + std::string(current);
-    }
-    else if (operation == '-')
-    {
-        text = removed_text(current, value);
-    }
-    else
-    {
-        text = value;
-    }
-    remove_duplicate_flags(text);
-    return text;
-}
-
 std::optional<std::expected<ExResult, ExEvaluationFailure>>
 which_wrap_option(std::string_view option, const ExWindowState &window)
 {
@@ -235,7 +234,7 @@ which_wrap_option(std::string_view option, const ExWindowState &window)
         return std::nullopt;
     }
     const std::string_view suffix = option.substr(which_wrap_name.size());
-    if (!suffix.empty() && option_letter(suffix.front()))
+    if (!suffix.empty() && ex_option_letter(suffix.front()))
     {
         return std::nullopt;
     }

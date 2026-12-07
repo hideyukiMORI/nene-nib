@@ -180,22 +180,42 @@ namespace detail
 
 namespace
 {
-// x。保留中のオペレータの無い削除なので、範囲を作って同じ 1 本（performed）に流す。
+// x X s が Vim の nv_optrans で流す `dl` `dh` `cl` の移動（#2213）。'whichwrap' の `l` `h` があれば
+// 行をまたぐ移動（`<Space>` `<BS>` と同じ）で、旗 → またぐかは鍵 `l` `h` の行を引く 1 本。
+[[nodiscard]] VimMotion character_motion(const VimEditorView &view, char32_t key, VimMotion plain)
+{
+    return vim_horizontal_action_for(VimKey{VimCharacter{key}}, view.whichwrap)
+        .and_then(vim_motion_for)
+        .value_or(plain);
+}
+
+// x。保留中のオペレータの無い削除なので、範囲を作って同じ 1 本（performed）に流す。'whichwrap'
+// の `l` があれば `dl` と同じ道で行をまたぐ（#2213）。
 [[nodiscard]] VimStep removed_character(const VimState &state, const VimEditorView &view)
 {
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
-    return performed(
-        state, view, caret,
-        characters_between(caret, forward_characters(text, caret, count_of(state.count))));
+    const VimMotion motion = character_motion(view, U'l', VimMotion::right);
+    if (motion == VimMotion::right)
+    {
+        return performed(
+            state, view, caret,
+            characters_between(caret, forward_characters(text, caret, count_of(state.count))));
+    }
+    // 旗があれば `s` と同じく保留の `d` を立てて `dl` の道へ流す（exclusive
+    // の言い換え・行の単位への 読み替え・レジスタは `dl` と同じ）。
+    VimState with = state;
+    with.pending = VimPendingOperator{VimOperator::remove, std::nullopt};
+    return operated(with, view, motion);
 }
 
 // X。`dh` の範囲（行頭で止まる・行をまたがない）を x と同じ 1 本（performed）に流す。行頭では
 // 空の範囲で、`dh` と同じく失敗の印は付けずレジスタも書かない（Vim 9.1 で実測・Issue #206）。
+// 'whichwrap' の `h` があれば `dh` と同じく前の行へまたぐ（#2213）。
 [[nodiscard]] VimStep removed_character_before(const VimState &state, const VimEditorView &view)
 {
-    const auto range =
-        motion_range(view, VimMotion::left, count_of(state.count), VimOperator::remove);
+    const auto range = motion_range(view, character_motion(view, U'h', VimMotion::left),
+                                    count_of(state.count), VimOperator::remove);
     if (!range.has_value())
     {
         return failed(cancelled(state), VimRepeatFailure::not_moved);
@@ -1090,7 +1110,7 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
     {
         VimState with = state;
         with.pending = VimPendingOperator{VimOperator::change, std::nullopt};
-        return operated(with, view, VimMotion::right);
+        return operated(with, view, character_motion(view, U'l', VimMotion::right));
     }
     // 行に効く動作を足して normal_line_action に枝を書き忘れたら、黙って `cl` にせずここで止める
     // （CPP-002 の趣旨）。

@@ -685,6 +685,8 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
             replay_view.document_limit = view.document_limit;
             replay_view.autoindent = view.autoindent;
             replay_view.indent = view.indent;
+            // whichwrap は写さない: 矢印で入力の記録が切れるので、繰り返す鍵に `<Left>` `<Right>`
+            // は 無い（fixture `ww-insert-count-with-left-*`・#2213 のレビュー n2）。
             VimStep keyed = detail::auto_indent_noted(
                 replaying, text, replayed_key(replaying, replay_view, key), key);
             replaying = std::move(keyed.next);

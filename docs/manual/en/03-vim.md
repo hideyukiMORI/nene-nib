@@ -305,7 +305,7 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 
 In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set number` and `:set all&` are also rejected. A rejected line stops a macro or a `.` repeat at that point.
 
-`whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). In this version it is not saved: it lasts until you close the window, and Nib starts again with `b,s`.
+`whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). In this version it is not saved: it lasts until you close the window, and Nib starts again with `b,s`. As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
 
 `shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. In this version they are not saved: they last until you close the window, and Nib starts again with `sw=8` `noet` `nosr`. The `Tab` key in INSERT still types a tab character even with `expandtab` (`softtabstop` and the `Tab` key come in a later version).
 

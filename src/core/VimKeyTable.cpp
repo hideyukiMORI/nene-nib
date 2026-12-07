@@ -608,34 +608,65 @@ static_assert(
     every_alignment_has_one_row(),
     "only the vertical alignment actions have exactly one row in the meaning table (CPP-012)");
 
-// 'whichwrap' が名指す NORMAL / VISUAL の左右の鍵（#2213）:
-// 鍵・旗の鍵・またがない動作・またぐ動作。
-template <typename Key> using HorizontalBinding = std::tuple<Key, VimWrapKey, VimAction, VimAction>;
-
-constexpr std::array<HorizontalBinding<char32_t>, 3> horizontal_characters{{
-    {U'h', VimWrapKey::h, VimAction::move_left, VimAction::space_left},
-    {U'l', VimWrapKey::l, VimAction::move_right, VimAction::space_right},
-    {U' ', VimWrapKey::space, VimAction::move_right, VimAction::space_right},
+// 'whichwrap' の左右の動作の組（#2213）: 行の端で止まる動作・行をまたぐ動作。Vim の nv_left /
+// nv_right は鍵によらず同じ道で、違うのは端で隣の行へ移るかだけ。
+constexpr std::array<std::pair<VimAction, VimAction>, 2> horizontal_pairs{{
+    {VimAction::move_left, VimAction::space_left},
+    {VimAction::move_right, VimAction::space_right},
 }};
 
-constexpr std::array<HorizontalBinding<VimSpecialKey>, 3> horizontal_specials{{
-    {VimSpecialKey::backspace, VimWrapKey::backspace, VimAction::move_left, VimAction::space_left},
-    {VimSpecialKey::arrow_left, VimWrapKey::arrow_left, VimAction::move_left,
-     VimAction::space_left},
-    {VimSpecialKey::arrow_right, VimWrapKey::arrow_right, VimAction::move_right,
-     VimAction::space_right},
+// 'whichwrap' が名指す NORMAL / VISUAL の左右の文字の鍵（#2213）:
+// 鍵・旗の鍵。向き（どちらの組か）は normal_bindings
+// の行（vim_action_for）から引き、ここに動作を書かない（レビュー m3）。
+constexpr std::array<std::pair<char32_t, VimWrapKey>, 3> horizontal_characters{{
+    {U'h', VimWrapKey::h},
+    {U'l', VimWrapKey::l},
+    {U' ', VimWrapKey::space},
 }};
 
-template <typename Key, std::size_t Size>
-[[nodiscard]] std::optional<VimAction>
-horizontal_in(const std::array<HorizontalBinding<Key>, Size> &table, Key key,
-              VimWhichWrap wraps) noexcept
+// 特別な鍵: 鍵・旗の鍵・向き。特別な鍵の動作の行はここだけ（normal_special と visual_special は
+// この表を引く）。
+constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizontal_specials{{
+    {VimSpecialKey::backspace, VimWrapKey::backspace, VimAction::move_left},
+    {VimSpecialKey::arrow_left, VimWrapKey::arrow_left, VimAction::move_left},
+    {VimSpecialKey::arrow_right, VimWrapKey::arrow_right, VimAction::move_right},
+}};
+
+// 向きの動作（組のどちらでも）を、旗があればまたぐ側・無ければ止まる側へ。
+[[nodiscard]] std::optional<VimAction> wrapped_or_stopped(std::optional<VimAction> action,
+                                                          bool wraps) noexcept
 {
-    for (const auto &[bound, wrap_key, plain, wrapping] : table)
+    for (const auto &[stopped, wrapping] : horizontal_pairs)
+    {
+        if (action == stopped || action == wrapping)
+        {
+            return wraps ? wrapping : stopped;
+        }
+    }
+    return action;
+}
+
+[[nodiscard]] std::optional<VimAction> horizontal_character(char32_t key,
+                                                            VimWhichWrap wraps) noexcept
+{
+    for (const auto &[bound, wrap_key] : horizontal_characters)
     {
         if (bound == key)
         {
-            return vim_wraps(wraps, wrap_key) ? wrapping : plain;
+            return wrapped_or_stopped(vim_action_for(key), vim_wraps(wraps, wrap_key));
+        }
+    }
+    return std::nullopt;
+}
+
+[[nodiscard]] std::optional<VimAction> horizontal_special(VimSpecialKey key,
+                                                          VimWhichWrap wraps) noexcept
+{
+    for (const auto &[bound, wrap_key, direction] : horizontal_specials)
+    {
+        if (bound == key)
+        {
+            return wrapped_or_stopped(direction, vim_wraps(wraps, wrap_key));
         }
     }
     return std::nullopt;
@@ -647,11 +678,11 @@ horizontal_in(const std::array<HorizontalBinding<Key>, Size> &table, Key key,
 {
     if (const auto *const character = std::get_if<VimCharacter>(&key))
     {
-        return horizontal_in(horizontal_characters, character->code, wraps);
+        return horizontal_character(character->code, wraps);
     }
     if (const auto *const special = std::get_if<VimSpecialKey>(&key))
     {
-        return horizontal_in(horizontal_specials, *special, wraps);
+        return horizontal_special(*special, wraps);
     }
     return std::nullopt;
 }

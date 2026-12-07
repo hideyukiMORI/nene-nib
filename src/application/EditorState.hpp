@@ -145,8 +145,10 @@ class EditorState final
     [[nodiscard]] EditorState with_vim_indent(core::VimIndent indent) const;
     // 'whichwrap' の Vim の文字列（#2213 の段 1）。字下げの値と同じく窓に 1
     // つで保存しない。置くのは
-    // `:set` の答えを写す 1 か所、読むのは engine の view を作る所（旗へ写す）と Ex の窓の状態。
+    // `:set` の答えを写す 1 か所、読むのは Ex の窓の状態。engine の view には置いたときに 1 回だけ
+    // 解いた旗の組（vim_which_wrap_flags）を渡し、打鍵のたびに文字列を読み直さない（レビュー n1）。
     [[nodiscard]] const std::string &vim_whichwrap() const noexcept;
+    [[nodiscard]] core::VimWhichWrap vim_which_wrap_flags() const noexcept;
     [[nodiscard]] EditorState with_vim_whichwrap(std::string whichwrap) const;
     // lvalue は元を保ち、所有権を渡した一時値は同じ更新経路で消費する（ADR 0081）。
     [[nodiscard]] EditorState with_vim(core::VimState vim) const &;
@@ -473,6 +475,7 @@ class EditorState final
     core::DisplayLanguage display_language_ = core::DisplayLanguage::japanese;
     core::VimIndent vim_indent_{};
     std::string vim_whichwrap_{core::vim_default_which_wrap_text};
+    core::VimWhichWrap vim_which_wrap_flags_ = core::vim_default_which_wrap;
     core::VimState vim_;
     Document document_;
     core::VimMarks vim_marks_{};

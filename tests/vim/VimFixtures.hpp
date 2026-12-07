@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 8b834b57d06c90555b3cdc5f71255b3912176a05e1d75772c0be846fe94e366e / 7183 fixtures
+// fixtures.json: sha256 c488139bf31ad360ccad6ff5ee814fdf5cfe4e79d2e67b1261bf4660157965d5 / 7221 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7183> vim_fixtures{{
+constexpr std::array<VimFixture, 7221> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7146,12 +7146,12 @@ constexpr std::array<VimFixture, 7183> vim_fixtures{{
     {"ww-d-backspace-without-b", "abc\ndef\nghi", "jd<BS>x", "abc\nef\nghi", 2, 1, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap="},
     {"ww-d3h-across-a-line", "abc\nde", "jld3h", "abe", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
     {"ww-dl-on-the-last-char-keeps-the-line", "abc\ndef\nghi", "$dl", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
-    {"ww-2dl-on-the-last-char-joins", "abc\ndef\nghi", "$2dl", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
-    {"ww-3dl-before-the-last-char", "abc\ndef\nghi", "l3dl", "a\ndef\nghi", 1, 1, "bc", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
-    {"ww-d-right-arrow-twice-joins", "abc\ndef\nghi", "$2d<Right>", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=>"},
+    {"ww-2dl-on-the-last-char-stops-at-column-one", "abc\ndef\nghi", "$2dl", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-3dl-before-the-last-char-stops-at-column-one", "abc\ndef\nghi", "l3dl", "a\ndef\nghi", 1, 1, "bc", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-d-right-arrow-twice-stops-at-column-one", "abc\ndef\nghi", "$2d<Right>", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=>"},
     {"ww-d-space-without-s", "abc\ndef\nghi", "$2d<Space>", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap="},
-    {"ww-2yl-takes-the-newline", "abc\ndef\nghi", "$2ylP", "abcc\ndef\nghi", 1, 3, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
-    {"ww-2cl-changes-the-newline", "abc\ndef\nghi", "$2clX<Esc>", "abX\ndef\nghi", 1, 3, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-2yl-on-the-last-char-stops-at-column-one", "abc\ndef\nghi", "$2ylP", "abcc\ndef\nghi", 1, 3, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-2cl-on-the-last-char-stops-at-column-one", "abc\ndef\nghi", "$2clX<Esc>", "abX\ndef\nghi", 1, 3, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
     {"ww-dl-on-an-empty-line-joins", "ab\n\ncd", "jdl", "ab\ncd", 2, 1, "\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
     {"ww-2dl-on-the-last-line", "ab\ncd", "j$2dl", "ab\nc", 2, 1, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
     {"ww-dh-repeated-with-dot", "ab\ncd\nef", "2jdh.", "ab\ncef", 2, 2, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
@@ -7194,6 +7194,44 @@ constexpr std::array<VimFixture, 7183> vim_fixtures{{
     {"ww-dh-joins-after-a-combining-character", "aé\nxy", "jdh", "aéxy", 1, 5, "\n", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
     {"ww-tilde-wraps-from-a-combining-character", "aé\nxy", "$~~", "aÉ\nXy", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=~"},
     {"ww-insert-left-wraps-after-a-wide-character", "あい\nxy", "ji<Left>X<Esc>", "あいX\nxy", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=["},
+    {"ww-3dl-on-the-last-char-joins", "abc\ndef\nghi", "$3dl", "abef\nghi", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-3d-right-arrow-joins", "abc\ndef\nghi", "$3d<Right>", "abef\nghi", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=>"},
+    {"ww-3d-right-arrow-without-the-flag", "abc\ndef\nghi", "$3d<Right>", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-3yl-takes-the-newline", "abc\ndef\nghi", "$3ylP", "abc\ndc\ndef\nghi", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-3cl-changes-the-newline", "abc\ndef\nghi", "$3clX<Esc>", "abXef\nghi", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-ch-at-the-line-start", "abc\ndef\nghi", "jchX<Esc>", "abcXdef\nghi", 1, 4, "\n", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-yh-at-the-line-start", "abc\ndef\nghi", "jyhP", "abcc\ndef\nghi", 1, 3, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-3x-on-the-last-char-joins", "abc\ndef\nghi", "$3x", "abef\nghi", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h,l"},
+    {"ww-3x-without-the-flag", "abc\ndef\nghi", "$3x", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=b,s"},
+    {"ww-2x-on-the-last-char", "abc\ndef\nghi", "$2x", "ab\ndef\nghi", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h,l"},
+    {"ww-x-count-over-an-empty-line", "ab\n\ncd", "$4x", "ad", 1, 2, "b\n\nc", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-on-an-empty-line", "ab\n\ncd", "jx", "ab\ncd", 2, 1, "\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-at-the-document-end", "ab\ncd", "j$3x", "ab\nc", 2, 1, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-into-a-register", "abc\ndef\nghi", "$3\"ax\"aP", "abc\ndef\nghi", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-repeated-with-dot", "ab\ncd\nef", "$2x.", "cd\nef", 1, 1, "a\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-capital-x-at-the-line-start-joins", "abc\ndef\nghi", "jX", "abcdef\nghi", 1, 4, "\n", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h,l"},
+    {"ww-capital-x-without-the-flag", "abc\ndef\nghi", "jXx", "abc\nef\nghi", 2, 1, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=b,s"},
+    {"ww-capital-x-repeated-with-dot", "ab\ncd\nef", "2j0X.", "ab\ncef", 2, 2, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-count-across-a-line", "abc\nde", "jl3X", "abe", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-at-the-document-start", "ab\ncd", "Xx", "b\ncd", 1, 1, "a", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-on-an-empty-line", "ab\n\ncd", "jX", "ab\ncd", 1, 2, "\n", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-s-on-the-last-char-joins", "abc\ndef\nghi", "$3sX<Esc>", "abXef\nghi", 1, 3, "c\nd", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h,l"},
+    {"ww-s-without-the-flag", "abc\ndef\nghi", "$3sX<Esc>", "abX\ndef\nghi", 1, 3, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=b,s"},
+    {"ww-del-on-an-empty-line-with-l", "ab\n\ncd", "j<Del>", "ab\ncd", 2, 1, "\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-del-on-an-empty-line-with-space-only", "ab\n\ncd", "j<Del>", "ab\n\ncd", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=s"},
+    {"ww-del-on-an-empty-line-with-greater-than-only", "ab\n\ncd", "j<Del>", "ab\n\ncd", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=>"},
+    {"ww-left-arrow-count-crosses-lines", "abc\nde\nfgh", "2j3<Left>x", "ab\nde\nfgh", 1, 2, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=<"},
+    {"ww-right-arrow-count-crosses-lines", "ab\ncd\nef", "3<Right>x", "ab\nc\nef", 2, 1, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=>"},
+    {"ww-visual-h-at-the-document-start", "abc\ndef\nghi", "vhhd", "abc\ndef\nghi", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-visual-l-at-the-document-end", "abc\ndef\nghi", "G$vlld", "abc\ndef\nghi", 3, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-visual-block-h-wraps", "abc\ndef\nghi", "j<C-v>hd", "\n\nghi", 1, 1, "abc\ndef", "\0264", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-tilde-on-a-wide-character-wraps", "aあ\nxy", "$~~", "aあ\nXy", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=~"},
+    {"ww-insert-right-after-a-combining-character", "aé\nxy", "A<Left><Right><Right>X<Esc>", "aé\nXxy", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=]"},
+    {"ww-insert-count-with-left-at-the-line-start", "ab\ncd", "j3i<Left>Y<Esc>", "abY\ncd", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=["},
+    {"ww-insert-count-with-left-after-a-character", "ab\ncd", "j3iX<Left><Left>Y<Esc>", "abY\nXcd", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=["},
+    {"ww-l-on-the-last-line-with-a-final-newline", "abc\ndef\n", "G$lx", "abc\ndef\n", 2, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-insert-right-on-the-last-line-with-a-final-newline", "abc\ndef\n", "GA<Right>X<Esc>", "abc\ndefX\n", 2, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=]"},
+    {"ww-tilde-on-the-last-line-with-a-final-newline", "abc\ndef\n", "G$~~", "abc\ndef\n", 2, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=~"},
     {"ww-macro-replays-h-with-the-flag", "abc\ndef\nghi", "2j2@a", "abc\ne\nghi", 2, 1, "d", "v", std::nullopt, VimMacroFixture{'a', "hx"}, std::nullopt, "set whichwrap=h"},
 }};
 } // namespace nenenib::tests

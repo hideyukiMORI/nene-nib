@@ -117,6 +117,8 @@ void verify_ex_which_wrap()
 {
     verify_ex_set_which_wrap_forms();
     const auto defaults = core::default_editor_settings();
+    // Vim 9.1 は `E539: Illegal character <z>: ww=b,z`。字と打った形を添えないのは残す違い
+    // （ExFailure は値を持たない・ADR 0022 の 2026-12-07 の追補の決定 5・手引きの 03-vim）。
     const auto illegal = core::evaluate_ex("set ww=b,z", defaults, Appearance::dark);
     expect(!illegal.has_value() &&
                core::ex_failure_message(illegal.error()).text() == "E539: Illegal character",
