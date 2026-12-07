@@ -11,6 +11,9 @@ namespace nenenib::core
 // 語の前を消す・行頭まで消す（Vim の c_CTRL-W / c_CTRL-U・#1550）は文字列の規則として動くが、
 // 送るのは Vim の `:` `/` `?` の行だけ（application の vim_line_edit が決める・ほかの入力行は
 // Windows の標準のまま何もしない・D82）。
+// 行頭・行末（c_CTRL-B / c_CTRL-E）・空白で切る語の左右（c_<S-Left> c_<C-Left> / c_<S-Right>
+// c_<C-Right>）・接頭辞で絞らない履歴の前・次（c_CTRL-P / c_CTRL-N）・レジスタの差し込みの待ち
+// （c_CTRL-R）も Vim の `:` `/` `?` の行だけ（#2192）。
 enum class CommandEdit : std::uint8_t
 {
     left,
@@ -28,6 +31,16 @@ enum class CommandEdit : std::uint8_t
     list_first,
     list_last,
     history_previous,
-    history_next
+    history_next,
+    line_start,
+    line_end,
+    word_left,
+    word_right,
+    history_older,
+    history_newer,
+    register_paste,
+    // c_CTRL-R の後の Ctrl-A（カーソルの下の WORD・#2192）。待ちの外では何もしない（Vim の c_CTRL-A
+    // の全候補の差し込みは無い）。
+    cursor_big_word
 };
 } // namespace nenenib::core

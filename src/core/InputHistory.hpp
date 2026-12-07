@@ -26,7 +26,8 @@ class InputHistory final
     // index 番目（古い方から 0・範囲の中であること）。
     [[nodiscard]] std::string_view at(std::size_t index) const;
     [[nodiscard]] InputHistory remembered(std::string_view entry) const;
-    // 上下の 1 歩（history_previous / history_next）。walk が空なら typed から歩きを始める。
+    // 上下の 1 歩（history_previous / history_next）と Ctrl-P / Ctrl-N の 1 歩（history_older /
+    // history_newer・接頭辞で絞らない・#2192）。walk が空なら typed から歩きを始める。
     // 前は origin の文字で始まる 1 つ前の履歴、次は 1 つ次で、次が無ければ origin に戻る（回り
     // 込まない）。動かない（前が無い・歩いていないときの次・ほかの編集）なら空。
     [[nodiscard]] std::optional<HistoryWalk> stepped(const InputText &typed,

@@ -153,6 +153,14 @@ void vim_macro_typed(VimState &state, std::span<const VimKey> keys);
 // 真なら 1 回読んで写しを置く。何が読む状態かを決めるのは engine の側である（ARC-004）。
 [[nodiscard]] bool vim_reads_clipboard(const VimState &state, const VimKey &key) noexcept;
 
+// 名前が `+` か `*`（OS のクリップボード・ADR 0051 の決定 1）か。入力行の `Ctrl-R {name}`
+// （#2192）では、真なら controller が読む直前に vim_clipboard_loaded で写しを置く。
+[[nodiscard]] bool vim_register_names_clipboard(char32_t name) noexcept;
+// 入力行の `Ctrl-R {name}`（Vim の c_CTRL-R・#2192）が差し込む本文。名前 → 選択は INSERT の
+// `Ctrl-r` と同じ register_selection_of、読みは register_read の 1 本（ADR 0050）。名前に
+// ならない鍵は値なし、空のレジスタは空の文字列。
+[[nodiscard]] std::optional<std::string> vim_register_text_of(const VimState &state, char32_t name);
+
 // 鍵 key を engine が回数の続きの桁として読む `0` か（Vim の no_zero_mapping・ADR 0176 の追補 30・
 // #1311）。NORMAL・VISUAL・オペレータ待ちで 1 鍵の引数を待たず、回数が値を持つ間の `0` だけが
 // 真（回数の先頭の `0` は行頭へ・オペレータの後の回数は別に数える）。表を引く側
@@ -169,6 +177,11 @@ void vim_macro_typed(VimState &state, std::span<const VimKey> keys);
 // `"+` `"*` の写しを置いたあとの状態（ADR 0051 の決定 3）。写しを置くだけで、ほかは変えない。
 // 写しを置く口はこの 1 本（vim_register_stored は `+` `*` を受けない）。
 [[nodiscard]] VimState vim_clipboard_loaded(const VimState &state, VimRegister value);
+
+// 打って確定した Ex の行を `":` に置いた後の状態（Vim の last_cmdline・#2192）。controller が Ex の
+// 行を履歴に足す 1 か所（打った鍵があるときだけ）から呼ぶ。空の行は置かない（Vim も空の行では
+// 変えない）。
+[[nodiscard]] VimState vim_command_line_remembered(const VimState &state, std::string line);
 
 // OS の本文で無名レジスタの写しを置き換えたあとの状態（追補（#848）の決定 D・G）。読んだ本文が
 // 今の無名の OS

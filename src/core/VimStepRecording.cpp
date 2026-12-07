@@ -4,6 +4,7 @@
 #include "VimCount.hpp"
 #include "VimInsertRestartPhase.hpp"
 #include "VimRegisterSelection.hpp"
+#include "VimRegisterTarget.hpp"
 #include "VimRegisterText.hpp"
 
 #include <cstddef>
@@ -189,6 +190,30 @@ namespace
 }
 } // namespace
 
+namespace
+{
+// 再生する鍵の列。`@:` は `":` の本文を `:` の行として流す（Vim の do_execreg は `:` と本文と改行を
+// 先読みの列に積む・#2192）ので、Ex を実行する道は打った `:` の行と同じ 1 本のまま。ほかの名前は
+// 本文をそのまま鍵にする。空・未使用のレジスタは空の列（呼ぶ側がビープ）。
+[[nodiscard]] std::vector<VimKey> replayed_register_keys(const VimRegister &source,
+                                                         VimRegisterTarget target)
+{
+    if (source.kind == VimRegisterKind::uninitialized || source.text.empty())
+    {
+        return {};
+    }
+    if (target != VimRegisterTarget::last_command_line)
+    {
+        return vim_keys_of_text(source.text);
+    }
+    std::vector<VimKey> keys{VimKey{VimCharacter{U':'}}};
+    const std::vector<VimKey> line = vim_keys_of_text(source.text);
+    keys.insert(keys.end(), line.begin(), line.end());
+    keys.emplace_back(VimSpecialKey::enter);
+    return keys;
+}
+} // namespace
+
 namespace detail
 {
 // `[count]@{a-z}` と `@"` と `@@`（ADR 0046 の決定 3・ADR 0048 の決定 6）。レジスタの本文を
@@ -208,10 +233,8 @@ namespace detail
         return escaped_or_refused(state, key);
     }
     next.last_macro = selection.value().name;
-    const VimRegister source = register_read(state, selection);
-    std::vector<VimKey> keys = source.kind == VimRegisterKind::uninitialized
-                                   ? std::vector<VimKey>{}
-                                   : vim_keys_of_text(source.text);
+    std::vector<VimKey> keys =
+        replayed_register_keys(register_read(state, selection), selection.value().target);
     if (keys.empty())
     {
         return failed(VimStep{std::move(next), VimNoEffect{}}, VimRepeatFailure::refused);

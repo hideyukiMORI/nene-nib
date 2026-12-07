@@ -295,6 +295,9 @@ class EditorController final
     // 通常モードの「検索: 」が開いているか（F3 / Shift+F3 を当たりへの移動にする・ADR 0174 の
     // 決定 6）。
     [[nodiscard]] bool find_line_active() const noexcept;
+    // Vim の `:` `/` `?` の行が開いているか（#2192）。窓の Shift+← / Shift+→ を語の左右にし、
+    // Ctrl+J を Enter にするのはこの行だけ（通常モードの入力行は Windows の標準のまま・D82）。
+    [[nodiscard]] bool vim_command_line_active() const noexcept;
     [[nodiscard]] bool command_palette_active() const noexcept;
     // 本文の右クリックのメニューが開いているか（ADR 0078 の追補 #1051）。窓が鍵とマウスの行き先を
     // 決めるための安い読みで、frame を作らない。
@@ -575,9 +578,19 @@ class EditorController final
     // 入力行の鍵の `<Up>` `<Down>`。履歴を動けなければ not_moved（Vim の beep_flush が先読みを
     // 捨てる・ex_getln.c・#1528）で、再生と :normal! の残りを打ち切る。
     [[nodiscard]] std::optional<core::VimRepeatFailure> recalled_key(core::CommandEdit direction);
-    // 入力行の種類で読み替える編集（#1550・#1643）。Vim の行でない入力の Ctrl+U / Ctrl+W は捨て、
-    // Vim の `/` `?` の Tab は文字の Tab として入れる。読み替えたら真。
+    // 入力行の種類で読み替える編集（#1550・#1643・#2192）。Vim の行でない入力の Vim の行だけの
+    // 編集は捨て、Vim の `/` `?` の Tab は文字の Tab として入れ、`Ctrl-R` は名前の待ちを立て、
+    // 待ちの間の編集はレジスタの名前の側（register_key）へ渡す。読み替えたら真。
     [[nodiscard]] bool rerouted_edit(const EditCommand &intent);
+    // `Ctrl-R` の後の 1 鍵（Vim の c_CTRL-R・#2192）。名前の鍵はレジスタ、`Ctrl-W` `Ctrl-A` は
+    // キャレットの語を差し込み、ほかの鍵は何もしない（鍵の無い編集は値なし）。語が無ければ E348 で
+    // refused（再生の残りを打ち切る）。
+    [[nodiscard]] std::optional<core::VimRepeatFailure>
+    register_key(const std::optional<core::VimKey> &key);
+    [[nodiscard]] std::optional<core::VimRepeatFailure> cursor_text_pasted(core::VimSpecialKey key);
+    void register_pasted(char32_t name);
+    // 入力行へ文字列を差し込む（打った文字と `Ctrl-R` の本文の 1 本・録画はしない）。
+    void inserted_command_text(std::string_view utf8);
     // 1 鍵を engine へ流して効果を写す唯一の経路（ADR 0030 の決定 7）。打った鍵も再生の鍵も
     // ここを通り、鍵が閉じた失敗で終わったら理由を返す（ADR 0046 の決定 3）。
     [[nodiscard]] std::optional<core::VimRepeatFailure> step_vim(const core::VimKey &key);
@@ -601,6 +614,8 @@ class EditorController final
                          std::vector<core::VimLineRows> &rows,
                          std::vector<core::VimRowSpan> &spans);
     void load_vim_clipboard(const core::VimKey &key);
+    // OS の本文を読んで写しを置く（unnamed なら無名へ・ほかは `"+` の写しへ・ADR 0051 の決定 3）。
+    void place_vim_clipboard(bool unnamed);
     void send_vim_clipboard(const std::optional<core::VimRegister> &written);
     // 再生のあいだに積んだ編集を 1 つの undo 単位に畳む（ADR 0046 の決定 3）。
     void merge_replayed_edits(const core::EditHistory &before, const core::TextBuffer &text);

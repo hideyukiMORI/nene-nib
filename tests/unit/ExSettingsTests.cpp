@@ -1997,7 +1997,7 @@ void verify_input_history_entries()
 
 // 入力欄の編集の数と、履歴の歩きか。編集を足すとこの switch がコンパイルで落ちる（-Wswitch-enum・
 // CPP-002）ので、数と最後の値を直してから下の試験を見直す（#2016 のレビュー 推奨 2）。
-constexpr std::size_t command_edit_count = 16;
+constexpr std::size_t command_edit_count = 24;
 
 [[nodiscard]] constexpr bool history_edit(core::CommandEdit edit) noexcept
 {
@@ -2005,7 +2005,15 @@ constexpr std::size_t command_edit_count = 16;
     {
     case core::CommandEdit::history_previous:
     case core::CommandEdit::history_next:
+    case core::CommandEdit::history_older:
+    case core::CommandEdit::history_newer:
         return true;
+    case core::CommandEdit::line_start:
+    case core::CommandEdit::line_end:
+    case core::CommandEdit::word_left:
+    case core::CommandEdit::word_right:
+    case core::CommandEdit::register_paste:
+    case core::CommandEdit::cursor_big_word:
     case core::CommandEdit::left:
     case core::CommandEdit::right:
     case core::CommandEdit::home:
@@ -2025,8 +2033,8 @@ constexpr std::size_t command_edit_count = 16;
     std::unreachable();
 }
 
-static_assert(history_edit(core::CommandEdit::history_next) &&
-                  std::to_underlying(core::CommandEdit::history_next) + 1U == command_edit_count,
+static_assert(!history_edit(core::CommandEdit::cursor_big_word) &&
+                  std::to_underlying(core::CommandEdit::cursor_big_word) + 1U == command_edit_count,
               "the command edits are counted to their last value");
 
 [[nodiscard]] constexpr std::array<bool, command_edit_count> history_edits_table()
@@ -2069,7 +2077,7 @@ void verify_input_history_walk()
                history.shown(walk.value()).text == "set" &&
                history.shown(walk.value()).caret.value == 3,
            "Down past the newest returns to the input typed before the walk");
-    // 上下のほかの編集は 14 種類とも歩かない（歩きの途中でも・#2013）。
+    // 上下と Ctrl-P / Ctrl-N のほかの編集は 20 種類とも歩かない（歩きの途中でも・#2013・#2192）。
     std::size_t others = 0;
     for (std::size_t value = 0; value < command_edit_count; ++value)
     {
@@ -2083,7 +2091,7 @@ void verify_input_history_walk()
                    !history.stepped(typed, walk, edit).has_value(),
                "other edits are not history steps");
     }
-    expect(others == 14, "the fourteen other edits are all tried");
+    expect(others == 20, "the twenty other edits are all tried");
     const core::InputText none{"zz", core::Offset{2}};
     expect(!history.stepped(none, std::nullopt, CommandEdit::history_previous).has_value(),
            "no entry with the prefix leaves the input");
