@@ -57,6 +57,8 @@ If another app changes or deletes a file you have open, Nib asks before it saves
 - To overwrite without being asked, type `:w!` (or `:wq!`, `:x!`, `:up!`) in Vim mode.
 - Nib notices the change only when you save. It does not tell you yet when you come back to the window.
 - Files larger than 64 MiB cannot be reloaded yet; Nib shows a one-line notice instead.
+- A document restored from autosave after a crash is not checked yet; its first save overwrites without asking (a later version will check it).
+- If `:wq`, `:x` or `ZZ` asks and you choose Overwrite, Nib saves but keeps the tab open. Close it again.
 
 ## Find files and tabs with `Ctrl+P`
 

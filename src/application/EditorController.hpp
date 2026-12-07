@@ -145,6 +145,7 @@
 #include "OpenedAs.hpp"
 #include "OpenedDocument.hpp"
 #include "OpenedRevision.hpp"
+#include "OutsideChange.hpp"
 #include "PaletteDiagnostic.hpp"
 #include "PaletteFolder.hpp"
 #include "PaletteOrigin.hpp"
@@ -1579,9 +1580,13 @@ class EditorController final
     // save_document の前に通す 1
     // か所。書いてよければ真、外の変更か消えたファイルの問いを立てたら偽。
     [[nodiscard]] bool guarded_save(const SaveDocument &intent);
-    // 印が違ったときの中身の比べ（決定 6）。同じなら印を新しくして真、違えば changed
-    // の問いを立てて偽。
+    // 印が違ったときの中身の比べ（決定 6）。同じなら印を新しくして真、違えば偽（問いは
+    // guarded_save が立てる）。
     [[nodiscard]] bool agreed_on_disk(const core::FilePath &path, FileStamp stamp);
+    // 問いを立てる 1 か所（立てた文書と止めた保存を運ぶ・再生を打ち切る・#2166 のレビュー m1）。
+    void ask_outside(OutsideChange change, const SaveDocument &intent);
+    // 問いの答えが別のタブに届いたら 1 行知らせて真（何もしない・m1）。
+    [[nodiscard]] bool answers_other_tab(const std::optional<AutosaveId> &answering);
     // ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（決定 4 の比べ方）。
     [[nodiscard]] bool same_as_saved(const OpenedDocument &disk) const;
     // 読みの port で呼んだスレッドに揃う読み（ADR 0159）。裏へ回る大きなファイルは頼みを取り消して

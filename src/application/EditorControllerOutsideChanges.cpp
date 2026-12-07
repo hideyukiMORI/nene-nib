@@ -9,14 +9,17 @@
 #include "DocumentReadRequest.hpp"
 #include "EditBoundary.hpp"
 #include "FileFailure.hpp"
+#include "LineEnding.hpp"
+#include "LineEndingConversion.hpp"
+#include "OutsideChange.hpp"
 #include "OutsideQuestion.hpp"
 #include "ReloadSpan.hpp"
+#include "ReloadedBytes.hpp"
 #include "SaveGuard.hpp"
 #include "SaveIdentity.hpp"
 #include "SavedText.hpp"
 #include "Selection.hpp"
 #include "UiMessage.hpp"
-#include "VimLineMarks.hpp"
 
 #include <cstdint>
 #include <string>
@@ -46,15 +49,42 @@ bool EditorController::guarded_save(const SaveDocument &intent)
         }
         Document missing = document;
         missing.disk = DiskState::missing;
-        state_ = state_.with_document(std::move(missing))
-                     .with_outside_question(OutsideQuestion::missing);
+        state_ = state_.with_document(std::move(missing));
+        ask_outside(OutsideChange::missing, intent);
         return false;
     }
     if (stamp.value() == document.stamp.value() && document.disk != DiskState::diverged)
     {
         return true;
     }
-    return agreed_on_disk(intent.path, stamp.value());
+    if (agreed_on_disk(intent.path, stamp.value()))
+    {
+        return true;
+    }
+    ask_outside(OutsideChange::changed, intent);
+    return false;
+}
+
+// 問いは立てた文書と止めた保存を運ぶ（#2166 のレビュー m1）。再生（マクロ・map・`.`）の中なら
+// Ex の失敗と同じく断りの数を進めて残りの鍵を打ち切る（`:w<CR>gt` の `gt` を走らせない）。
+void EditorController::ask_outside(OutsideChange change, const SaveDocument &intent)
+{
+    state_ = state_.with_outside_question(
+        OutsideQuestion{change, state_.autosave_ids().at(state_.active_tab()), intent});
+    ++refusals_;
+}
+
+// 問いの答え（answering）が、問いを立てた文書と違う文書に届いた（間にタブが替わった）。何もせず
+// 1 行知らせる（#2166 のレビュー m1）。
+bool EditorController::answers_other_tab(const std::optional<AutosaveId> &answering)
+{
+    if (!answering.has_value() ||
+        answering.value() == state_.autosave_ids().at(state_.active_tab()))
+    {
+        return false;
+    }
+    state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_outside_tab_changed));
+    return true;
 }
 
 bool EditorController::agreed_on_disk(const core::FilePath &path, FileStamp stamp)
@@ -72,7 +102,6 @@ bool EditorController::agreed_on_disk(const core::FilePath &path, FileStamp stam
             return true;
         }
     }
-    state_ = state_.with_outside_question(OutsideQuestion::changed);
     return false;
 }
 
@@ -83,14 +112,21 @@ bool EditorController::same_as_saved(const OpenedDocument &disk) const
     {
         return false;
     }
+    // 比べる相手は「保存したら書かれる形」: 保存時点の本文を保存時点の改行の形へ写した物（写し方は
+    // encoded_parts と同じ line_endings_converted の 1 本・#2166 のレビュー m2）。
+    const core::LineEnding body = state_.text().line_ending();
+    const core::LineEnding written =
+        document.saved_line_ending.value_or(save_line_ending_of(document, body));
+    const auto as_written = [body, written](const core::TextBuffer &text)
+    { return written == body ? text.text() : core::line_endings_converted(text.text(), written); };
     const std::string after = disk.text.text();
     const std::size_t position = state_.history().content_position();
     if (document.saved_position.has_value() && document.saved_position.value() == position)
     {
-        return state_.text().text() == after;
+        return as_written(state_.text()) == after;
     }
     const auto saved = saved_text_of(state_.text(), state_.history(), document.saved_position);
-    return saved.has_value() && saved.value().text() == after;
+    return saved.has_value() && as_written(saved.value()) == after;
 }
 
 std::optional<std::expected<OpenedDocument, FileFailure>>
@@ -110,8 +146,12 @@ EditorController::read_now(const core::FilePath &path)
 }
 
 // 未保存の変更を捨てるかは ui が先に聞いている（`:e!` と F1 の操作・問いの答えは undo で戻せる）。
-void EditorController::accept(const ReloadDocument & /*intent*/)
+void EditorController::accept(const ReloadDocument &intent)
 {
+    if (answers_other_tab(intent.answering))
+    {
+        return;
+    }
     const auto path = state_.document().path;
     if (!path.has_value())
     {
@@ -136,15 +176,19 @@ void EditorController::accept(const ReloadDocument & /*intent*/)
 
 // 差分は頭と尻の共通の部分を除いた 1 区間で、replace の 1 回の編集（undo の 1 歩・言語サーバーへ
 // 1 通・マークは区間の外ならずれるだけ）。当て方は整形の前例と同じく、置き換えてからキャレットを
-// 置き直す。保存時点・文字コード・印は reloaded_document の 1 本で、本文の改行の形は読んだ本文の
-// 形へ置き直す（どちらも undo に載せない）。
+// 置き直す。replace は ReloadedBytes で読んだバイトの通りに当て（Vim の eol
+// の足し引きを通さない）、 eol の旗と本文の改行の形は読んだ本文から決め直す（どちらも undo
+// に載せない・2026-12-07 の追補 2）。保存時点・文字コード・印は reloaded_document の 1
+// 本で、当てた後の本文が読んだ本文と
+// バイトで同じときだけ置く（違えば未保存のまま・印は古いままで、次の保存がもう一度聞く）。
 void EditorController::reload_from(OpenedDocument opened)
 {
+    leave_visual_for_formatting();
     const auto span =
         core::reload_span(state_.text().text(), opened.text.text(), state_.selection().caret);
     if (span.range.begin != span.range.end || !span.text.empty())
     {
-        replace(span.range, span.text, core::EditBoundary::separate, core::VimLineMarks::shifted);
+        replace(span.range, span.text, core::EditBoundary::separate, ReloadedBytes{});
         move_caret_to(span.caret, core::SelectionAnchoring::collapse);
     }
     // 続く入力が読み直しの単位に混ざらない（保存の直後と同じ）。
@@ -152,9 +196,14 @@ void EditorController::reload_from(OpenedDocument opened)
     auto text = state_.text().line_ending() == opened.text.line_ending()
                     ? state_.text()
                     : state_.text().with_line_ending(opened.text.line_ending());
-    auto document = reloaded_document(state_.document(), opened.encoding,
-                                      history.content_position(), opened.stamp);
-    state_ = state_.with_edit(std::move(text), state_.selection(), history, std::move(document));
+    const bool exact = text.text() == opened.text.text();
+    auto document = exact ? reloaded_document(state_.document(), opened.encoding,
+                                              history.content_position(), opened.stamp)
+                          : state_.document();
+    state_ = state_.with_edit(std::move(text), state_.selection(), history, std::move(document))
+                 .with_vim_end_of_line_redecided();
+    // 再生の前の単位を戻した後の読み直しも、保存と同じく保存時点を確かでないと覚える（#1672）。
+    replay_save_unsure_ = replay_undone_;
     state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reloaded));
 }
 } // namespace nenenib::application

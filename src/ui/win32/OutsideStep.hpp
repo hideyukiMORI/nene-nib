@@ -1,6 +1,10 @@
 #pragma once
 
+#include "OutsideChange.hpp"
+#include "OutsideQuestion.hpp"
 #include "SaveAnswer.hpp"
+#include "SaveDocument.hpp"
+#include "SaveGuard.hpp"
 #include "SaveQuestion.hpp"
 
 #include <utility>
@@ -39,5 +43,32 @@ enum class OutsideStep
         return OutsideStep::stay;
     }
     std::unreachable();
+}
+
+// どの形で聞くか（#2166 のレビュー m4）。消えたファイルは missing_outside、閉じる確認の中から入った
+// 保存は読み直すを除いた形（読み直した本文が保存済みになって確認が通り、自分の変更が消える事故を
+// 避ける・決定 6）。
+[[nodiscard]] constexpr SaveQuestion outside_question_shown(application::OutsideChange change,
+                                                            bool closing) noexcept
+{
+    switch (change)
+    {
+    case application::OutsideChange::missing:
+        return SaveQuestion::missing_outside;
+    case application::OutsideChange::changed:
+        return closing ? SaveQuestion::changed_outside_closing : SaveQuestion::changed_outside;
+    }
+    std::unreachable();
+}
+
+// 答え「上書きして保存」が送り直す意図: 止めた保存を、確かめを飛ばす印と立てた文書を添えて
+// （#2166 のレビュー m1）。
+[[nodiscard]] inline application::SaveDocument
+outside_overwrite(const application::OutsideQuestion &question)
+{
+    application::SaveDocument again = question.save;
+    again.guard = application::SaveGuard::overwrite;
+    again.answering = question.document;
+    return again;
 }
 } // namespace nenenib::ui::win32

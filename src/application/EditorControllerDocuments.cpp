@@ -1320,7 +1320,8 @@ void EditorController::forget(const core::FilePath &path)
 void EditorController::accept(const SaveDocument &intent)
 {
     // 外の変更の確かめ（ADR 0202 の決定 6）。問いを立てたら書かない（ui が聞いて答えを送る）。
-    if (!guarded_save(intent))
+    // 問いの答えが別のタブに届いたら何もしない（#2166 のレビュー m1）。
+    if (answers_other_tab(intent.answering) || !guarded_save(intent))
     {
         return;
     }
@@ -1348,9 +1349,12 @@ std::expected<void, FileFailure> EditorController::save_document(const SaveDocum
     // 保存の直後に単位を閉じる。続く入力が保存時点の単位に混ざらない（決定 7）。
     const auto history = state_.history().sealed();
     const std::size_t position = history.content_position();
-    state_ = state_.with_history(history).with_document(
-        stamped_as(saved_document(state_.document(), intent.path, intent.encoding, position),
-                   written.value()));
+    // 同じ意図の中で先に立った問いは、保存が通ったので消す（#2166 のレビュー m1）。
+    state_ = state_.with_history(history)
+                 .with_document(stamped_as(
+                     saved_document(state_.document(), intent.path, intent.encoding, position),
+                     written.value()))
+                 .with_outside_question(std::nullopt);
     // 再生の中で再生の前の単位を戻した後の保存は、畳んだ後の同じ位置が別の本文を指し得る
     // （#1672・after_units_folded の unsure）。
     replay_save_unsure_ = replay_undone_;

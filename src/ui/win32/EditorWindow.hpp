@@ -422,9 +422,9 @@ class EditorWindow final
     void open_dropped_files(WPARAM word);
     void save_document();
     void save_document_as();
-    // ui が組んだ保存の意図を送る 1 本（ADR 0202 の決定 6）。送っている間だけ意図を覚え、外の変更の
-    // 問いの「上書きして保存」が同じ経路と文字コードで送り直す（UTF-8 で保存し直す道を崩さない）。
-    void send_save(const application::SaveDocument &intent);
+    // 名前を付けて保存の箱から保存する。answering は外の変更の問いの答え「別の名前で保存...」の
+    // ときの、問いを立てた文書（ADR 0202 の決定 6・#2166 のレビュー m1）。
+    void save_chosen(std::optional<application::AutosaveId> answering);
     // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存する（closing_save_
     // を立てる間だけ）。
     void save_while_closing();
@@ -816,8 +816,6 @@ class EditorWindow final
     // 描画を失った後の「保存しますか」を出せなかった印。leave は未保存を捨てたことにしない
     // （自動退避を残す・ADR 0133 の追補 #1282）。
     bool unsaved_kept_ = false;
-    // ui が送っている保存の意図（send_save の間だけ・ADR 0202 の決定 6）。
-    std::optional<application::SaveDocument> sending_save_;
     // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存に入った間だけ立つ印。外の変更の
     // 問いは読み直すを除いた形（changed_outside_closing）で聞く。
     bool closing_save_ = false;

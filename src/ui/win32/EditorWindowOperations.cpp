@@ -299,7 +299,7 @@ void EditorWindow::offer_utf8(const core::FilePath &path)
     {
         return;
     }
-    send_save(application::SaveDocument{path, core::TextEncoding::utf8});
+    send(application::SaveDocument{path, core::TextEncoding::utf8});
 }
 
 void EditorWindow::open_document()
@@ -343,11 +343,15 @@ void EditorWindow::save_document()
         save_document_as();
         return;
     }
-    send_save(
-        application::SaveDocument{delivery.document.path.value(), delivery.document.encoding});
+    send(application::SaveDocument{delivery.document.path.value(), delivery.document.encoding});
 }
 
 void EditorWindow::save_document_as()
+{
+    save_chosen(std::nullopt);
+}
+
+void EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
 {
     const auto delivery = controller_.delivery();
     const std::wstring suggested =
@@ -359,51 +363,35 @@ void EditorWindow::save_document_as()
     {
         return;
     }
-    send_save(application::SaveDocument{chosen.value(), delivery.document.encoding});
-}
-
-void EditorWindow::send_save(const application::SaveDocument &intent)
-{
-    const auto outer = std::exchange(sending_save_, intent);
+    application::SaveDocument intent{chosen.value(), delivery.document.encoding};
+    intent.answering = answering;
     send(intent);
-    sending_save_ = outer;
 }
 
-// 外の変更の問い（ADR 0202 の決定 6）。上書きは送っている保存の意図（無ければ今の文書の経路と文字
-// コード・Ex の `:w`）を、確かめを飛ばす印つきで送り直す。
+// 外の変更の問い（ADR 0202 の決定 6）。問いは立てた文書と止めた保存の意図を運ぶ（#2166 のレビュー
+// m1）。名前は問いの保存の経路から出し、答えの意図には立てた文書を添える（間にタブが替わっていたら
+// controller が何もしない）。上書きは止めた保存を確かめを飛ばす印つきで送り直す。
 void EditorWindow::finish_outside_question(std::optional<application::OutsideQuestion> question)
 {
     if (!question.has_value())
     {
         return;
     }
-    const auto document = controller_.delivery().document;
-    if (!document.path.has_value())
-    {
-        return;
-    }
-    const SaveQuestion shown = question.value() == application::OutsideQuestion::missing
-                                   ? SaveQuestion::missing_outside
-                               : closing_save_ ? SaveQuestion::changed_outside_closing
-                                               : SaveQuestion::changed_outside;
+    const auto &asked = question.value();
+    const SaveQuestion shown = outside_question_shown(asked.change, closing_save_);
     const auto answer =
         ask_save(window_, product_name, shown,
-                 SaveSubject{controller_.display_language(), document.path.value().file_name()});
+                 SaveSubject{controller_.display_language(), asked.save.path.file_name()});
     switch (outside_step(shown, answer))
     {
     case OutsideStep::overwrite:
-    {
-        auto again = sending_save_.value_or(
-            application::SaveDocument{document.path.value(), document.encoding});
-        again.guard = application::SaveGuard::overwrite;
-        send(again);
+        send(outside_overwrite(asked));
         return;
-    }
     case OutsideStep::save_elsewhere:
-        save_document_as();
+        save_chosen(asked.document);
         return;
     case OutsideStep::reload:
-        send(application::ReloadDocument{});
+        send(application::ReloadDocument{asked.document});
         return;
     case OutsideStep::stay:
         return;

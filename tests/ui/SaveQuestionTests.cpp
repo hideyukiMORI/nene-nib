@@ -1,9 +1,16 @@
+#include "AutosaveId.hpp"
 #include "DisplayLanguage.hpp"
+#include "FilePath.hpp"
+#include "OutsideChange.hpp"
+#include "OutsideQuestion.hpp"
 #include "OutsideStep.hpp"
 #include "SaveAnswer.hpp"
+#include "SaveDocument.hpp"
+#include "SaveGuard.hpp"
 #include "SaveQuestion.hpp"
 #include "SaveQuestionText.hpp"
 #include "SaveStep.hpp"
+#include "TextEncoding.hpp"
 #include "WindowChecks.hpp"
 
 #include <windows.h>
@@ -151,6 +158,33 @@ void verify_outside_steps()
            "the closing questions treat the outside answers as cancel");
 }
 
+// どの形で聞くか（#2166 のレビュー m4）。閉じる確認の中から入った保存の問いに読み直すは出ない
+// （読み直した本文が保存済みになって確認が通り、自分の変更が消える事故を避ける・決定 6）。上書きの
+// 答えは止めた保存を確かめを飛ばす印と立てた文書を添えて送り直す（m1）。
+void verify_outside_wiring()
+{
+    namespace app = nenenib::application;
+    using nenenib::ui::win32::outside_overwrite;
+    using nenenib::ui::win32::outside_question_shown;
+    expect(outside_question_shown(app::OutsideChange::changed, false) ==
+                   SaveQuestion::changed_outside &&
+               outside_question_shown(app::OutsideChange::changed, true) ==
+                   SaveQuestion::changed_outside_closing &&
+               outside_question_shown(app::OutsideChange::missing, false) ==
+                   SaveQuestion::missing_outside &&
+               outside_question_shown(app::OutsideChange::missing, true) ==
+                   SaveQuestion::missing_outside,
+           "a question raised while closing never offers reload");
+    const app::SaveDocument stopped{nenenib::core::FilePath::parse("C:\\work\\note.txt").value(),
+                                    nenenib::core::TextEncoding::utf8};
+    const app::OutsideQuestion question{app::OutsideChange::changed, app::AutosaveId{7}, stopped};
+    const auto again = outside_overwrite(question);
+    expect(again.path.text() == stopped.path.text() && again.encoding == stopped.encoding &&
+               again.guard == app::SaveGuard::overwrite && again.answering.has_value() &&
+               again.answering.value() == app::AutosaveId{7},
+           "overwrite sends the stopped save again past the check, naming the tab that asked");
+}
+
 // 答えの後の一歩（ADR 0133 の追補 #1282）。キャンセル（箱を出せなかったも含む）は閉じる確認では
 // 閉じず、描画を失った後では閉じるが捨てたことにしない（自動退避を残す・ADR 0137 の決定 5）。
 void verify_steps()
@@ -198,5 +232,6 @@ void verify_save_question()
     verify_texts();
     verify_outside_buttons();
     verify_outside_steps();
+    verify_outside_wiring();
 }
 } // namespace nenenib::tests::ui

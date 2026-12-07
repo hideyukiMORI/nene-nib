@@ -592,10 +592,11 @@ enum class UiMessage : std::uint16_t
     notice_reloaded,
     notice_reload_untitled,
     notice_reload_too_large,
+    notice_outside_tab_changed,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_reload_too_large) + 1U;
+    std::to_underlying(UiMessage::notice_outside_tab_changed) + 1U;
 } // namespace nenenib::core

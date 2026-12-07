@@ -563,5 +563,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_reloaded, "已从文件重新载入（按 Ctrl+Z 或 u 可恢复之前的内容）"},
     {UiMessage::notice_reload_untitled, "无法重新载入没有名称的文档"},
     {UiMessage::notice_reload_too_large, "暂时无法重新载入超过 64 MiB 的文件"},
+    {UiMessage::notice_outside_tab_changed, "询问期间标签页已切换，因此未保存也未重新载入"},
 }};
 } // namespace nenenib::core

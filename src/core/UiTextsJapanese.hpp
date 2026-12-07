@@ -615,5 +615,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_reloaded, "ファイルから読み直しました（Ctrl+Z か u で前の本文に戻せます）"},
     {UiMessage::notice_reload_untitled, "名前の無い文書は読み直せません"},
     {UiMessage::notice_reload_too_large, "64 MiB を超えるファイルは、いまは読み直せません"},
+    {UiMessage::notice_outside_tab_changed,
+     "問いの間にタブが替わったので、保存も読み直しもしませんでした"},
 }};
 } // namespace nenenib::core

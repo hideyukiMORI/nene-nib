@@ -840,10 +840,18 @@ const std::optional<OutsideQuestion> &EditorState::outside_question() const noex
     return outside_question_;
 }
 
-EditorState EditorState::with_outside_question(OutsideQuestion question) const
+EditorState EditorState::with_outside_question(std::optional<OutsideQuestion> question) const
 {
     EditorState next(*this);
-    next.outside_question_ = question;
+    next.outside_question_ = std::move(question);
+    return next;
+}
+
+EditorState EditorState::with_vim_end_of_line_redecided() const
+{
+    EditorState next(*this);
+    next.vim_eol_ = vim_end_of_line_decided(text_, vim_entries_);
+    next.refresh_vim_text(true);
     return next;
 }
 

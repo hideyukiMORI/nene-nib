@@ -5,11 +5,22 @@
 //   3. 置き換えた後のキャレットは読み直した本文の中のコードポイントの頭。区間より前のキャレットは
 //      動かず、区間より後ろのキャレットは長さの差だけずれる。
 //   4. 2 つの本文が同じなら range も text も空で、キャレットは動かない。
+//   5. controller の読み直しの後の本文は読んだ本文とバイトで同じで、保存済み（Vim と通常の両方の
+//      モード・eol の旗の両方・Vim で全部の行を消した後を含む・#2166 のレビュー M1）。
 // 生成器は std::mt19937_64 の剰余だけを使い、分布の型は使わない。時計と環境変数は読まない。
+#include "EditMode.hpp"
+#include "Editing.hpp"
+#include "InputText.hpp"
 #include "Offset.hpp"
+#include "OpenDocument.hpp"
+#include "ReloadDocument.hpp"
 #include "ReloadSpan.hpp"
+#include "SaveState.hpp"
 #include "Scopes.hpp"
+#include "SelectEditMode.hpp"
 #include "TestSupport.hpp"
+#include "VimTestSupport.hpp"
+#include "VisibleLines.hpp"
 
 #include <array>
 #include <cstddef>
@@ -24,10 +35,13 @@ namespace nenenib::tests
 namespace
 {
 namespace core = nenenib::core;
+namespace application = nenenib::application;
 using Random = std::mt19937_64;
 
 constexpr std::uint64_t reload_seed = 0x2166'0202U;
 constexpr std::size_t reload_rounds = 4000;
+// controller を通す回数（1 回ごとに Editing を作るので少なく）。
+constexpr std::size_t controller_rounds = 400;
 
 // 本文の部品。共通の頭と尻が長く残るように、短い本文を書き換えて 2 つ目を作る。
 constexpr std::array<std::string_view, 10> pieces{
@@ -141,6 +155,52 @@ void check_round(std::string_view before, std::string_view after, std::size_t ca
         ++broken;
     }
 }
+// before を開き（vim なら Vim のモード）、1 回編集し（Vim で消し尽くすときは ggdG）、after を
+// 読み直す。読み直した後の本文が after とバイトで同じで、保存済みか。
+[[nodiscard]] bool reloaded_exactly(const std::string &before, const std::string &after, bool vim,
+                                    bool emptied)
+{
+    Editing editing;
+    editing.files().hold(Bytes{before});
+    applied(editing.controller(), application::VisibleLines{vim_visible_lines});
+    applied(editing.controller(), application::OpenDocument{sample_path()});
+    if (vim)
+    {
+        applied(editing.controller(), application::SelectEditMode{core::EditMode::vim});
+        vim_normal(editing.controller(), emptied ? "ggdG" : "x");
+    }
+    else
+    {
+        applied(editing.controller(), application::InsertText{"z"});
+    }
+    editing.files().hold(Bytes{after});
+    applied(editing.controller(), application::ReloadDocument{});
+    return editing.controller().text().text() == after &&
+           editing.controller().delivery().document.save_state == core::SaveState::saved;
+}
+
+void check_controller_rounds(Random &random)
+{
+    std::size_t broken = 0;
+    for (std::size_t round = 0; round < controller_rounds; ++round)
+    {
+        const auto made = random_pieces(random);
+        std::string before = joined_pieces(made);
+        // 旗の両方: 半分は最後を改行で終える。
+        if (round % 2 == 0)
+        {
+            before += "\n";
+        }
+        const std::string after = joined_pieces(mutated(random, made));
+        const bool vim = round % 4 < 2;
+        if (!reloaded_exactly(before, after, vim, vim && round % 8 == 0))
+        {
+            ++broken;
+        }
+    }
+    expect(broken == 0, "a reload leaves exactly the bytes it read and counts as saved in both "
+                        "modes, with and without a final line break, and after ggdG");
+}
 } // namespace
 
 void verify_reload_span_property_scope()
@@ -156,6 +216,7 @@ void verify_reload_span_property_scope()
     }
     expect(broken == 0, "every reload span rebuilds the file at clean cuts and moves the caret "
                         "only by the length difference past the span");
+    check_controller_rounds(random);
     // 名指しの例: 真ん中の 1 文字だけが替わる・CRLF の LF の後ろに足す・同じ本文。
     const auto middle = core::reload_span("abc\r\ndef", "abc\r\nxef", core::Offset{8});
     expect(middle.range.begin.value == 5 && middle.range.end.value == 6 && middle.text == "x" &&

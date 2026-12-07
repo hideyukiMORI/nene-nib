@@ -656,5 +656,7 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Reloaded from the file (Ctrl+Z or u brings back the previous text)"},
     {UiMessage::notice_reload_untitled, "A document without a name cannot be reloaded"},
     {UiMessage::notice_reload_too_large, "Files larger than 64 MiB cannot be reloaded yet"},
+    {UiMessage::notice_outside_tab_changed,
+     "The tab changed while asking, so nothing was saved or reloaded"},
 }};
 } // namespace nenenib::core
