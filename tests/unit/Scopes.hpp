@@ -432,6 +432,9 @@ void verify_command_palette();
 // ExSettingsTests.cpp
 void verify_ex_settings();
 
+// ExWhichWrapTests.cpp（verify_ex_settings が呼ぶ・#2213）
+void verify_ex_which_wrap();
+
 // ExFileTests.cpp
 void verify_ex_files_contracts();
 void verify_ex_files_scope();

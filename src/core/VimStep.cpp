@@ -1065,7 +1065,7 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
     }
     if (action == VimAction::toggle_case_character)
     {
-        return swapped_characters(state, view.text, view.selection.caret);
+        return swapped_characters(state, view);
     }
     return pending_action(state, action);
 }
@@ -1775,7 +1775,9 @@ namespace
     {
         return counted(state, key.code);
     }
-    const auto action = vim_action_for(key.code);
+    // `h` `l` `<Space>` は 'whichwrap' の旗で行をまたぐかを選ぶ（#2213）。
+    const auto action = vim_horizontal_action_for(VimKey{key}, view.whichwrap)
+                            .or_else([&key] { return vim_action_for(key.code); });
     if (!action.has_value())
     {
         return failed(cancelled(state), VimRepeatFailure::refused);
@@ -1822,9 +1824,18 @@ namespace
     return normal_character(unnamed, view, VimCharacter{U'x'});
 }
 
+// NORMAL の `<BS>` `<Left>` `<Right>`（'whichwrap' の旗で行をまたぐかを選ぶ・#2213）。
+[[nodiscard]] VimStep horizontal_acted(const VimState &state, const VimEditorView &view,
+                                       VimSpecialKey key)
+{
+    const auto action = vim_horizontal_action_for(VimKey{key}, view.whichwrap);
+    return action.has_value() ? acted(state, view, action.value()) : cancelled(state);
+}
+
 // NORMAL の特別な鍵。矢印は h j k l と同じ動作で、Home は回数を捨てた `1|`、End は `$`（ADR 0015 の
 // 決定 6 と追補 #1505）。
-// Esc は保留を捨てるだけ（ADR 0012 の決定 5）。Backspace は行をまたぐ h（ADR 0049 の決定 1）。
+// Esc は保留を捨てるだけ（ADR 0012 の決定 5）。Backspace と矢印の左右は 'whichwrap' の旗で行を
+// またぐかを選ぶ（既定の b,s は Backspace だけまたぐ・ADR 0049 の決定 1・#2213）。
 [[nodiscard]] VimStep normal_special(const VimState &state, const VimEditorView &view,
                                      VimSpecialKey key)
 {
@@ -1833,13 +1844,11 @@ namespace
     case VimSpecialKey::escape:
         return cancelled(state);
     case VimSpecialKey::backspace:
-        return acted(state, view, VimAction::space_left);
+    case VimSpecialKey::arrow_left:
+    case VimSpecialKey::arrow_right:
+        return horizontal_acted(state, view, key);
     case VimSpecialKey::enter:
         return acted(state, view, VimAction::move_next_line);
-    case VimSpecialKey::arrow_left:
-        return acted(state, view, VimAction::move_left);
-    case VimSpecialKey::arrow_right:
-        return acted(state, view, VimAction::move_right);
     case VimSpecialKey::arrow_up: // `Ctrl-p` `Ctrl-n` は `k` `j`（Vim の nv_up / nv_down・#1845）
     case VimSpecialKey::control_p:
         return acted(state, view, VimAction::move_up);

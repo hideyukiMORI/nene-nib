@@ -48,6 +48,7 @@
 #include "VimKey.hpp"
 #include "VimMarks.hpp"
 #include "VimState.hpp"
+#include "VimWhichWrap.hpp"
 #include "WordTable.hpp"
 
 #include <cstddef>
@@ -55,6 +56,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace nenenib::application
@@ -141,6 +143,11 @@ class EditorState final
     // 置くのは `:set` の答えを写す 1 か所、読むのは engine の view を作る所と整形の値。
     [[nodiscard]] const core::VimIndent &vim_indent() const noexcept;
     [[nodiscard]] EditorState with_vim_indent(core::VimIndent indent) const;
+    // 'whichwrap' の Vim の文字列（#2213 の段 1）。字下げの値と同じく窓に 1
+    // つで保存しない。置くのは
+    // `:set` の答えを写す 1 か所、読むのは engine の view を作る所（旗へ写す）と Ex の窓の状態。
+    [[nodiscard]] const std::string &vim_whichwrap() const noexcept;
+    [[nodiscard]] EditorState with_vim_whichwrap(std::string whichwrap) const;
     // lvalue は元を保ち、所有権を渡した一時値は同じ更新経路で消費する（ADR 0081）。
     [[nodiscard]] EditorState with_vim(core::VimState vim) const &;
     [[nodiscard]] EditorState with_vim(core::VimState vim) &&;
@@ -465,6 +472,7 @@ class EditorState final
     core::EditMode mode_;
     core::DisplayLanguage display_language_ = core::DisplayLanguage::japanese;
     core::VimIndent vim_indent_{};
+    std::string vim_whichwrap_{core::vim_default_which_wrap_text};
     core::VimState vim_;
     Document document_;
     core::VimMarks vim_marks_{};

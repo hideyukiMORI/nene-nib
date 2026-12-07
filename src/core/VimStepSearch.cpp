@@ -314,7 +314,7 @@ namespace
     // （足した欄を黙って既定値にしない・#1617 のレビュー L3）。
     const auto &[text, selection, viewport, source, tabs, layout, navigation, row_landing,
                  view_marks, mark_landing, search_case, scroll_margin, autoindent, indent,
-                 uncounted_pane_cells, document_limit, capture_limit, empty_text] = view;
+                 whichwrap, uncounted_pane_cells, document_limit, capture_limit, empty_text] = view;
     static_cast<void>(selection);
     const VimEditorView over{.text = text,
                              .selection = selected,
@@ -330,6 +330,7 @@ namespace
                              .scroll_margin = scroll_margin,
                              .autoindent = autoindent,
                              .indent = indent,
+                             .whichwrap = whichwrap,
                              .uncounted_pane_cells = uncounted_pane_cells,
                              .document_limit = document_limit,
                              .capture_limit = capture_limit,

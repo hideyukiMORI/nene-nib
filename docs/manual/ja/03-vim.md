@@ -248,7 +248,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 
 `:map` で決めた割り当ては、設定ファイルに保存され、次に起動したときも「Vim」モードで使えます。
 
-`:set` は、Vim の短い名前（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts`）と、Vim と同じ書き方（`:set ic scs` のように 1 行に複数・`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`・`:se` `:setl` `:setg`）を受け付けます。Vim の操作にかかわる主な設定は次のとおりです。
+`:set` は、Vim の短い名前（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww`）と、Vim と同じ書き方（`:set ic scs` のように 1 行に複数・`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`・`:se` `:setl` `:setg`）を受け付けます。Vim の操作にかかわる主な設定は次のとおりです。
 
 | 設定 | 働き | 既定値 |
 |---|---|---|
@@ -261,6 +261,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 | `shiftwidth=`（`sw`） | `>` `<` で字下げを動かす桁の数（`0` はタブの幅の 8） | 8 |
 | `expandtab`（`et`） | `>` `<` と `autoindent` の字下げを、タブ文字ではなく空白で書く | 無効 |
 | `shiftround`（`sr`） | `>` `<` で、字下げを `shiftwidth` の倍数にそろえる | 無効 |
+| `whichwrap=`（`ww`） | 行頭・行末で隣の行へ移るキー（`b` `<BS>`・`s` `<Space>`・`h` `l`・`<` `>` が NORMAL と VISUAL の `<Left>` `<Right>`・`~`・`[` `]` が INSERT の `<Left>` `<Right>`） | `b,s` |
 | `clipboard=unnamed` | 無名レジスタを Windows のクリップボードと共有する | 無効 |
 
 ### まだできないこと
@@ -303,6 +304,8 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 ### 値を変えられない設定
 
 NeNe Nib のタブ文字の幅は、いつも 8 です。`:set` で今と同じ値（`ts=8` `magic`）を置くのは受け付けますが、違う値（`ts=4` `nomagic` など）は断ります。`:set number` と `:set all&` も断ります。断った行は、マクロや `.` の繰り返しの中では、そこで繰り返しを打ち切ります。
+
+`whichwrap` も Vim と同じ書き方で変えられます（たとえば `:set ww+=h,l,<,>,[,]` で、矢印と `h` `l` が行をまたぎます）。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `b,s` に戻ります。
 
 `shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `sw=8` `noet` `nosr` に戻ります。`expandtab` でも、INSERT の `Tab` キーはタブ文字を入れます（`softtabstop` と `Tab` キーは後の版で入れます）。
 

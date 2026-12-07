@@ -7,6 +7,7 @@
 #include "ExDocumentName.hpp"
 #include "ExFeatureOptions.hpp"
 #include "ExNumberValue.hpp"
+#include "ExWhichWrapOption.hpp"
 #include "ExWindowOptions.hpp"
 #include "Minimap.hpp"
 
@@ -1369,8 +1370,8 @@ read_set_option(std::string_view option, const EditorSettings &settings,
 // ------------------------------------------------ `:set` の形（#1561・ADR 0022 の追補）
 
 // 文字列の option の Vim の短い名前（真偽と数は表の列が持つ）。
-constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_aliases{
-    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}}};
+constexpr std::array<std::pair<std::string_view, std::string_view>, 4> value_aliases{
+    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}, {"whichwrap", "ww"}}};
 
 // 表のどれかの名前（長い名前か短い名前）なら長い名前。どれでもなければ空。
 [[nodiscard]] std::optional<std::string_view> long_name_of(std::string_view name) noexcept
@@ -1636,6 +1637,10 @@ unknown_fallback(std::string_view option, const EditorSettings &settings,
     {
         return std::move(remembered).value();
     }
+    if (auto wrapping = detail::which_wrap_option(option, window); wrapping.has_value())
+    {
+        return std::move(wrapping).value();
+    }
     return fixed_option(option, settings, window);
 }
 
@@ -1784,6 +1789,11 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     {
         combined.restore_window = next.restore_window;
         window.restore_window = next.restore_window.value();
+    }
+    if (next.whichwrap.has_value())
+    {
+        combined.whichwrap = next.whichwrap;
+        window.whichwrap = next.whichwrap.value();
     }
     if (next.display.has_value())
     {
@@ -2981,6 +2991,8 @@ DisplayText ex_failure_message(ExFailure failure)
         return DisplayText::parse("E148: Regular expression missing from :global").value();
     case ExFailure::argument_required:
         return DisplayText::parse("E471: Argument required").value();
+    case ExFailure::illegal_character:
+        return DisplayText::parse("E539: Illegal character").value();
     }
     std::unreachable();
 }
