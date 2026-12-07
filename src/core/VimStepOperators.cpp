@@ -246,6 +246,8 @@ named_written(VimState state, const VimRegisterSnapshot &value, VimOperator oper
         state.small_delete = value;
         return state;
     case VimRegisterTarget::clipboard:
+    // `":` は読むだけ（書く命令は performed が先に断る・#2192）。
+    case VimRegisterTarget::last_command_line:
         return state;
     case VimRegisterTarget::named:
         break;
@@ -1343,9 +1345,40 @@ namespace detail
     return state.pending.has_value() ? state.pending.value().operation : VimOperator::remove;
 }
 
+// 読むだけの `":` へ書く命令か（`":yy` `":dd` `":x`・#2192）。Vim の op_yank / op_delete は
+// valid_yank_reg(…, TRUE) が偽でビープし、本文もレジスタも変えない（Vim 9.1 の実測）。`":cw` の
+// Vim は消さずに INSERT へ入るが、Nib は同じく断る（差として手引きに書く）。大小と字下げは
+// レジスタを使わないので通す。
+[[nodiscard]] bool writes_read_only_register(const VimState &state) noexcept
+{
+    if (!state.selected_register.has_value() ||
+        state.selected_register.value().target != VimRegisterTarget::last_command_line)
+    {
+        return false;
+    }
+    switch (operation_of(state))
+    {
+    case VimOperator::remove:
+    case VimOperator::change:
+    case VimOperator::yank:
+        return true;
+    case VimOperator::toggle_case:
+    case VimOperator::lower_case:
+    case VimOperator::upper_case:
+    case VimOperator::shift_right:
+    case VimOperator::shift_left:
+        return false;
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] VimStep performed(const VimState &state, const VimEditorView &view, Offset caret,
                                 const VimMotionRange &range)
 {
+    if (writes_read_only_register(state))
+    {
+        return refused_register(state);
+    }
     const TextBuffer &text = view.text;
     switch (operation_of(state))
     {

@@ -389,6 +389,8 @@ class EditorWindow final
     // Vim の `:` `/` `?` の行の Shift+← / Shift+→（語の左右・#2192）。扱ったら true。
     [[nodiscard]] bool press_vim_word_arrow(WPARAM word);
     void press_command_control_key(WPARAM word);
+    // 入力行の Ctrl+P（面の前の候補・Ctrl+Shift+P・Vim の行の c_CTRL-P・ほかは面を開く・#2192）。
+    void press_command_control_p();
     // Vim の行だけで効く Ctrl の鍵の表と Ctrl+J（#1550・#2192・#1696）。扱ったら true。
     [[nodiscard]] bool press_vim_line_control_key(WPARAM word);
     [[nodiscard]] bool press_palette_key(WPARAM word);

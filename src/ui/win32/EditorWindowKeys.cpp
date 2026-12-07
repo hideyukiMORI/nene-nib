@@ -552,17 +552,13 @@ void EditorWindow::press_command_control_key(WPARAM word)
         send(application::CancelCommand{});
         return;
     // 面が開いていれば Ctrl+P は前の候補（ADR 0150 の決定 2）、Ctrl+Shift+P はプレビュー欄の置き方
-    // を次へ（ADR 0189 の決定 3・操作の 1 本 run_operation）。`:` と検索の行では面を開く。
+    // を次へ（ADR 0189 の決定 3・操作の 1 本 run_operation）。Vim の `:` `/` `?` の行では Vim の
+    // c_CTRL-P（接頭辞で絞らない履歴の前・D71 の「被る鍵は Vim を優先」・#2192）。ほかの入力行
+    // （通常モードの「検索: 」など）では今までどおり面を開く（D82）。
     case 'P':
-        if (held(VK_SHIFT) && controller_.command_palette_active())
-        {
-            run_operation(core::EditorOperation::cycle_finder_preview);
-            return;
-        }
-        send_palette_or(core::CommandEdit::complete_previous, application::OpenCommandPalette{});
+        press_command_control_p();
         return;
     // 面の外の Ctrl+N は Vim の c_CTRL-N（接頭辞で絞らない履歴の次・Vim の行だけ・#2192）。
-    // Ctrl+P は上のとおり面を開くまま（Vim の c_CTRL-P は再生の鍵だけ）。
     case 'N':
         send_palette_or(core::CommandEdit::complete_next,
                         application::EditCommand{core::CommandEdit::history_newer});
@@ -589,6 +585,21 @@ void EditorWindow::press_command_control_key(WPARAM word)
     default:
         break;
     }
+}
+
+void EditorWindow::press_command_control_p()
+{
+    if (held(VK_SHIFT) && controller_.command_palette_active())
+    {
+        run_operation(core::EditorOperation::cycle_finder_preview);
+        return;
+    }
+    if (!held(VK_SHIFT) && controller_.vim_command_line_active())
+    {
+        send(application::EditCommand{core::CommandEdit::history_older});
+        return;
+    }
+    send_palette_or(core::CommandEdit::complete_previous, application::OpenCommandPalette{});
 }
 
 void EditorWindow::send_palette_or(core::CommandEdit edit,

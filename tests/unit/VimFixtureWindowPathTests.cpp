@@ -158,9 +158,10 @@ constexpr std::array<std::string_view, 3> skip_reasons{
         return app::EditorIntent{app::EditCommand{core::CommandEdit::line_end}};
     case core::VimSpecialKey::control_n:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::history_newer}};
-    // 入力行の Ctrl+P は面を開く（Vim の c_CTRL-P は engine の道だけ）。
+    // Vim の行の Ctrl+P は面を開かず c_CTRL-P（press_command_control_p・D71・#2192）。fixture の
+    // 入力行は Vim の行。
     case core::VimSpecialKey::control_p:
-        return std::unexpected(completion_unsent);
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::history_older}};
     case core::VimSpecialKey::page_up:
     case core::VimSpecialKey::page_down:
     case core::VimSpecialKey::control_d:

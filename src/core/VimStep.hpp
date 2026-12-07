@@ -178,6 +178,11 @@ void vim_macro_typed(VimState &state, std::span<const VimKey> keys);
 // 写しを置く口はこの 1 本（vim_register_stored は `+` `*` を受けない）。
 [[nodiscard]] VimState vim_clipboard_loaded(const VimState &state, VimRegister value);
 
+// 打って確定した Ex の行を `":` に置いた後の状態（Vim の last_cmdline・#2192）。controller が Ex の
+// 行を履歴に足す 1 か所（打った鍵があるときだけ）から呼ぶ。空の行は置かない（Vim も空の行では
+// 変えない）。
+[[nodiscard]] VimState vim_command_line_remembered(const VimState &state, std::string line);
+
 // OS の本文で無名レジスタの写しを置き換えたあとの状態（追補（#848）の決定 D・G）。読んだ本文が
 // 今の無名の OS
 // の形（vim_clipboard_text_of）と同じなら、自分が書いた本文として無名を種類ごと残す。`"0`〜`"9`

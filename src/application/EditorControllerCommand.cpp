@@ -1160,6 +1160,10 @@ void EditorController::remember(const core::CommandLine &line)
         return;
     }
     state_ = state_.with_ex_history(state_.ex_history().remembered(line.text()));
+    // `":` も同じ条件で置く（Vim の getcmdline の new_last_cmdline は some_key_typed
+    // のとき・失敗した 行でも置く・#2192 の実測）。
+    state_ =
+        state_.with_vim(core::vim_command_line_remembered(state_.vim(), std::string{line.text()}));
 }
 
 // 「検索: 」の語も検索の履歴の 1 本へ（入力行の履歴は共用・ADR 0174 の決定 3）。

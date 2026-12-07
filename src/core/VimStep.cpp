@@ -42,6 +42,7 @@
 #include <cstddef>
 #include <expected>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -2668,6 +2669,17 @@ bool vim_continues_count(const VimState &state, const VimKey &key) noexcept
     }
     const auto *const character = std::get_if<VimCharacter>(&key);
     return character != nullptr && character->code == U'0' && counts_as_digit(state, U'0');
+}
+
+VimState vim_command_line_remembered(const VimState &state, std::string line)
+{
+    if (line.empty())
+    {
+        return state;
+    }
+    VimState next = state;
+    next.last_command_line = std::make_shared<const std::string>(std::move(line));
+    return next;
 }
 
 VimState vim_clipboard_loaded(const VimState &state, VimRegister value)
