@@ -144,6 +144,11 @@ std::optional<std::size_t> CommandLine::completion_index() const noexcept
     return completion_index_;
 }
 
+bool CommandLine::cycles_completions() const
+{
+    return completion_seed_.has_value() && completions().size() > 1;
+}
+
 std::size_t CommandLine::completion_first() const noexcept
 {
     return completion_first_;

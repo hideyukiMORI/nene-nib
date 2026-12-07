@@ -2077,7 +2077,7 @@ void verify_input_history_walk()
                history.shown(walk.value()).text == "set" &&
                history.shown(walk.value()).caret.value == 3,
            "Down past the newest returns to the input typed before the walk");
-    // 上下と Ctrl-P / Ctrl-N のほかの編集は 19 種類とも歩かない（歩きの途中でも・#2013・#2192）。
+    // 上下と Ctrl-P / Ctrl-N のほかの編集は 20 種類とも歩かない（歩きの途中でも・#2013・#2192）。
     std::size_t others = 0;
     for (std::size_t value = 0; value < command_edit_count; ++value)
     {

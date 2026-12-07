@@ -70,6 +70,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -247,65 +248,185 @@ fitted_rows(const core::CommandLine &line, CommandWindow window, core::FinderPre
     return edit;
 }
 
+// Tab の巡回の途中の Ctrl-P / Ctrl-N は前・次の候補（Vim 9.1 の c_CTRL-P c_CTRL-N は 'wildchar' で
+// 候補が 2 つ以上出た後なら候補を選ぶ・wildmenu の有無に依らない・候補が 1 つなら履歴・#2192 の
+// 実測）。ほかの行と巡回の外は履歴のまま。
+[[nodiscard]] core::CommandEdit cycled_history_edit(const CommandInput &input,
+                                                    core::CommandEdit edit)
+{
+    const bool older = edit == core::CommandEdit::history_older;
+    if (!older && edit != core::CommandEdit::history_newer)
+    {
+        return edit;
+    }
+    const auto *const line = std::get_if<core::CommandLine>(&input);
+    if (line == nullptr || !line->cycles_completions())
+    {
+        return edit;
+    }
+    return older ? core::CommandEdit::complete_previous : core::CommandEdit::complete_next;
+}
+
 // Vim モードで一覧から「置換」を選んだときの `:` の前置き（ADR 0174 の決定 2）。
 constexpr std::string_view vim_replace_prefix = "%s/";
 // 置換の起点を戻す幅・字の途中の起点の先を読む幅（UTF-8 の 1 コードポイントの最大のバイト数）。
 constexpr std::size_t code_point_bytes = 4;
 
-// 入力行の編集と、それを打つ Vim の特殊鍵（ADR 0048 の決定 8・#1528・#2192）。1 行が 1 つの対で、
-// 録画（recorded_edit_key）は編集 → 鍵、再生（command_key）は鍵 → 編集にこの表の 1 本を引く。
-// Vim は入力行の鍵もそのまま録り、上下は `<Up>` `<Down>`（再生でも履歴を引く）。
-constexpr std::array<std::pair<core::CommandEdit, core::VimSpecialKey>, 16> command_edit_keys{{
-    {core::CommandEdit::left, core::VimSpecialKey::arrow_left},
-    {core::CommandEdit::right, core::VimSpecialKey::arrow_right},
-    {core::CommandEdit::home, core::VimSpecialKey::home},
-    {core::CommandEdit::end, core::VimSpecialKey::end},
-    {core::CommandEdit::backspace, core::VimSpecialKey::backspace},
-    // `<Del>` は窓の Delete と同じ写し（Vim の c_<Del> は accept(EditCommand) が決める・#1325）。
-    {core::CommandEdit::erase, core::VimSpecialKey::delete_key},
-    {core::CommandEdit::erase_word, core::VimSpecialKey::control_w},
-    {core::CommandEdit::erase_to_start, core::VimSpecialKey::control_u},
-    {core::CommandEdit::history_previous, core::VimSpecialKey::arrow_up},
-    {core::CommandEdit::history_next, core::VimSpecialKey::arrow_down},
-    {core::CommandEdit::line_start, core::VimSpecialKey::control_b},
-    {core::CommandEdit::line_end, core::VimSpecialKey::control_e},
-    {core::CommandEdit::history_older, core::VimSpecialKey::control_p},
-    {core::CommandEdit::history_newer, core::VimSpecialKey::control_n},
-    {core::CommandEdit::register_paste, core::VimSpecialKey::control_r},
-    {core::CommandEdit::cursor_big_word, core::VimSpecialKey::control_a},
-}};
+// 入力行の編集を打つ Vim の特殊鍵（ADR 0048 の決定 8・#1528・#2192）。録画（recorded_edit_key）は
+// 編集 → 鍵、再生（command_key）は鍵 → 編集（command_edit_of）を引く。どちらも default の無い
+// switch で、CommandEdit か VimSpecialKey に値を足すとコンパイルが落ちる（CPP-002）。2 つが同じ
+// 対を書いていることは下の static_assert が縛る。Vim は入力行の鍵もそのまま録り、上下は `<Up>`
+// `<Down>`（再生でも履歴を引く）。`<Del>` は窓の Delete と同じ写し（Vim の c_<Del> は
+// accept(EditCommand) が決める・#1325）。Tab（complete_next）は文字の Tab として録り（再生では
+// 'wildchar' が効かず Tab が入る）、Shift+Tab と語の左右（`<S-Left>` `<C-Left>` など）は Nib の鍵の
+// 表に無いので録らない。一覧の頁と端は面だけの編集で、`:` の行には届かない。
+[[nodiscard]] constexpr std::optional<core::VimSpecialKey>
+edit_key_of(core::CommandEdit edit) noexcept
+{
+    using core::CommandEdit;
+    using core::VimSpecialKey;
+    switch (edit)
+    {
+    case CommandEdit::left:
+        return VimSpecialKey::arrow_left;
+    case CommandEdit::right:
+        return VimSpecialKey::arrow_right;
+    case CommandEdit::home:
+        return VimSpecialKey::home;
+    case CommandEdit::end:
+        return VimSpecialKey::end;
+    case CommandEdit::backspace:
+        return VimSpecialKey::backspace;
+    case CommandEdit::erase:
+        return VimSpecialKey::delete_key;
+    case CommandEdit::erase_word:
+        return VimSpecialKey::control_w;
+    case CommandEdit::erase_to_start:
+        return VimSpecialKey::control_u;
+    case CommandEdit::history_previous:
+        return VimSpecialKey::arrow_up;
+    case CommandEdit::history_next:
+        return VimSpecialKey::arrow_down;
+    case CommandEdit::line_start:
+        return VimSpecialKey::control_b;
+    case CommandEdit::line_end:
+        return VimSpecialKey::control_e;
+    case CommandEdit::history_older:
+        return VimSpecialKey::control_p;
+    case CommandEdit::history_newer:
+        return VimSpecialKey::control_n;
+    case CommandEdit::register_paste:
+        return VimSpecialKey::control_r;
+    case CommandEdit::cursor_big_word:
+        return VimSpecialKey::control_a;
+    case CommandEdit::complete_next:
+    case CommandEdit::complete_previous:
+    case CommandEdit::page_previous:
+    case CommandEdit::page_next:
+    case CommandEdit::list_first:
+    case CommandEdit::list_last:
+    case CommandEdit::word_left:
+    case CommandEdit::word_right:
+        return std::nullopt;
+    }
+    std::unreachable();
+}
 
-// 入力行の 1 つの編集を Vim が録る打った鍵へ（#1528・Vim 9.1 の feedkeys の実測）。`<Tab>` は文字の
-// Tab（再生では 'wildchar' が効かず Tab が入る）。Shift+Tab（`<S-Tab>`）と語の左右（`<S-Left>`
-// `<C-Left>` など・#2192）は Nib の鍵の表に無いので録らない。一覧の頁と端は面だけの編集で、`:` の
-// 行には届かない。
+// 再生の特殊鍵が入力行でする編集（edit_key_of の逆）。入力行に意味の無い鍵は値なし。Enter と Esc は
+// command_key が先に受け、`Ctrl-O` は `Ctrl-R` の待ちの中でだけ意味を持つ（register_key）。
+[[nodiscard]] constexpr std::optional<core::CommandEdit>
+command_edit_of(core::VimSpecialKey key) noexcept
+{
+    using core::CommandEdit;
+    using core::VimSpecialKey;
+    switch (key)
+    {
+    case VimSpecialKey::arrow_left:
+        return CommandEdit::left;
+    case VimSpecialKey::arrow_right:
+        return CommandEdit::right;
+    case VimSpecialKey::home:
+        return CommandEdit::home;
+    case VimSpecialKey::end:
+        return CommandEdit::end;
+    case VimSpecialKey::backspace:
+        return CommandEdit::backspace;
+    case VimSpecialKey::delete_key:
+        return CommandEdit::erase;
+    case VimSpecialKey::control_w:
+        return CommandEdit::erase_word;
+    case VimSpecialKey::control_u:
+        return CommandEdit::erase_to_start;
+    case VimSpecialKey::arrow_up:
+        return CommandEdit::history_previous;
+    case VimSpecialKey::arrow_down:
+        return CommandEdit::history_next;
+    case VimSpecialKey::control_b:
+        return CommandEdit::line_start;
+    case VimSpecialKey::control_e:
+        return CommandEdit::line_end;
+    case VimSpecialKey::control_p:
+        return CommandEdit::history_older;
+    case VimSpecialKey::control_n:
+        return CommandEdit::history_newer;
+    case VimSpecialKey::control_r:
+        return CommandEdit::register_paste;
+    case VimSpecialKey::control_a:
+        return CommandEdit::cursor_big_word;
+    case VimSpecialKey::escape:
+    case VimSpecialKey::enter:
+    case VimSpecialKey::page_up:
+    case VimSpecialKey::page_down:
+    case VimSpecialKey::control_d:
+    case VimSpecialKey::control_f:
+    case VimSpecialKey::control_v:
+    case VimSpecialKey::control_x:
+    case VimSpecialKey::control_o:
+    case VimSpecialKey::control_y:
+        return std::nullopt;
+    }
+    std::unreachable();
+}
+
+// 2 つの switch が同じ対を書いているか（片方だけに行を足すと落ちる）。数え上げの端は最後の値。
+[[nodiscard]] constexpr bool edit_keys_agree() noexcept
+{
+    for (std::uint8_t value = 0; value <= std::to_underlying(core::CommandEdit::cursor_big_word);
+         ++value)
+    {
+        const auto edit = static_cast<core::CommandEdit>(value);
+        const auto key = edit_key_of(edit);
+        if (key.has_value() && command_edit_of(key.value()) != std::optional{edit})
+        {
+            return false;
+        }
+    }
+    for (std::uint8_t value = 0; value <= std::to_underlying(core::VimSpecialKey::control_p);
+         ++value)
+    {
+        const auto key = static_cast<core::VimSpecialKey>(value);
+        const auto edit = command_edit_of(key);
+        if (edit.has_value() && edit_key_of(edit.value()) != std::optional{key})
+        {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(edit_keys_agree(), "edit_key_of and command_edit_of write the same pairs");
+
 [[nodiscard]] std::optional<core::VimKey> recorded_edit_key(core::CommandEdit edit) noexcept
 {
     if (edit == core::CommandEdit::complete_next)
     {
         return core::VimKey{core::VimCharacter{U'\t'}};
     }
-    for (const auto &[listed, key] : command_edit_keys)
+    const auto key = edit_key_of(edit);
+    if (!key.has_value())
     {
-        if (listed == edit)
-        {
-            return core::VimKey{key};
-        }
+        return std::nullopt;
     }
-    return std::nullopt;
-}
-
-// 再生の特殊鍵が入力行でする編集（表 command_edit_keys の逆引き）。入力行に意味の無い鍵は値なし。
-[[nodiscard]] std::optional<core::CommandEdit> command_edit_of(core::VimSpecialKey key) noexcept
-{
-    for (const auto &[edit, listed] : command_edit_keys)
-    {
-        if (listed == key)
-        {
-            return edit;
-        }
-    }
-    return std::nullopt;
+    return core::VimKey{key.value()};
 }
 
 // 入力行へ入った文字列（打った文字・IME の確定・Ctrl+V の貼り付け）を 1 コードポイント 1 鍵に。
@@ -570,7 +691,7 @@ void EditorController::accept(const EditCommand &intent)
     if (!palette)
     {
         const auto line = input_line_of(input.value());
-        edit = vim_line_edit(line, intent.edit);
+        edit = cycled_history_edit(input.value(), vim_line_edit(line, intent.edit));
         if (line.text.empty() && edit == core::CommandEdit::backspace)
         {
             recorded_line_.reset();
@@ -635,6 +756,11 @@ bool EditorController::rerouted_edit(const EditCommand &intent)
 std::optional<core::VimRepeatFailure> EditorController::recalled_key(core::CommandEdit direction)
 {
     const auto &input = state_.command_input();
+    if (input.has_value() && cycled_history_edit(input.value(), direction) != direction)
+    {
+        accept(EditCommand{direction});
+        return std::nullopt;
+    }
     const bool moves = input.has_value() && recalls_command(input.value(), state_.ex_history(),
                                                             state_.search_history(), direction);
     accept(EditCommand{direction});
@@ -645,8 +771,8 @@ std::optional<core::VimRepeatFailure> EditorController::recalled_key(core::Comma
     return core::VimRepeatFailure::not_moved;
 }
 
-// 入力行での特殊鍵の写し（ADR 0048 の決定 8）。窓と同じ EditCommand の写しで、編集は表
-// command_edit_keys の 1 本から引き、入力行に意味の無い鍵は捨てる。再生の中の <Esc> は Vim の
+// 入力行での特殊鍵の写し（ADR 0048 の決定 8）。窓と同じ EditCommand の写しで、編集は
+// command_edit_of から引き、入力行に意味の無い鍵は捨てる。再生の中の <Esc> は Vim の
 // c_<Esc> と同じに確定する。`Ctrl-R` の後の鍵はレジスタの名前の側（#2192）。
 std::optional<core::VimRepeatFailure> EditorController::command_key(core::VimSpecialKey key)
 {
@@ -682,9 +808,14 @@ std::optional<core::VimRepeatFailure> EditorController::command_key(core::VimSpe
     return std::nullopt;
 }
 
-// `Ctrl-R` の後の 1 鍵（Vim の c_CTRL-R・ex_getln.c の cmdline_paste・#2192 の実測）。`Ctrl-R` は
-// 文字どおりの形（c_CTRL-R_CTRL-R）の待ちを続ける（Nib の入力行は制御文字を持たないので、差し込む
-// 本文は同じ）。名前の鍵はレジスタ、`Ctrl-W` はキャレットの語、`Ctrl-A` は空白で切る WORD。ほかの
+// `Ctrl-R` の後の 1 鍵（Vim の c_CTRL-R・ex_getln.c の cmdline_paste・#2192 の実測）。`Ctrl-R` と
+// `Ctrl-O` は文字どおりの形（c_CTRL-R_CTRL-R・c_CTRL-R_CTRL-O）の待ちを続ける（Nib の入力行は制御
+// 文字を持たないので、差し込む本文は同じ）。`Ctrl-F` `Ctrl-P`（カーソルの下のファイル名・'path' で
+// 探した名前）は Nib がファイル名を探さないので、Vim の「見つからない」（E446 / E447）と同じく
+// 何も入れずに断る（打った鍵では待ちだけが終わり、再生では残りの鍵を捨てる・Vim 9.1 の実測
+// D:/NeNeNib/scripts/20261207/2192-at-colon/results2.txt と fixture
+// cmdline-keys-ctrl-r-ctrl-p-not-a-name）。名前の鍵はレジスタ、`Ctrl-W` はキャレットの語、`Ctrl-A`
+// は空白で切る WORD。ほかの
 // 鍵（Esc・Enter・<NL>・矢印・Backspace・名前にならない文字）は何もせず、行も閉じない。
 std::optional<core::VimRepeatFailure>
 EditorController::register_key(const std::optional<core::VimKey> &key)
@@ -697,7 +828,8 @@ EditorController::register_key(const std::optional<core::VimKey> &key)
     }
     record_command_keys(std::span<const core::VimKey>{&key.value(), 1U});
     const auto *const special = std::get_if<core::VimSpecialKey>(&key.value());
-    if (special != nullptr && *special == core::VimSpecialKey::control_r)
+    if (special != nullptr &&
+        (*special == core::VimSpecialKey::control_r || *special == core::VimSpecialKey::control_o))
     {
         return std::nullopt;
     }
@@ -719,6 +851,10 @@ EditorController::register_key(const std::optional<core::VimKey> &key)
 // を知らせ、再生の残りを打ち切る（Vim の emsg）。
 std::optional<core::VimRepeatFailure> EditorController::cursor_text_pasted(core::VimSpecialKey key)
 {
+    if (key == core::VimSpecialKey::control_f || key == core::VimSpecialKey::control_p)
+    {
+        return core::VimRepeatFailure::refused;
+    }
     const bool word = key == core::VimSpecialKey::control_w;
     if (!word && key != core::VimSpecialKey::control_a)
     {

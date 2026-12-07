@@ -282,6 +282,52 @@ void verify_ordinary_lines_unchanged()
     return held.value().text;
 }
 
+// Tab の巡回の途中の Ctrl-P / Ctrl-N は前・次の候補、候補が 1 つか巡回の外なら履歴（Vim 9.1 の
+// feedkeys の実測・wildmenu の有無に依らない・D:/NeNeNib/scripts/20261207/2192-at-colon/
+// results2.txt の tab-ctrl-*）。
+void verify_completion_cycle()
+{
+    Editing editing;
+    open_vim_document(editing, "abc");
+    auto &controller = editing.controller();
+    vim_replay(controller, ":set ws<CR>:tab");
+    const auto first = shown_text(edited(controller, CommandEdit::complete_next));
+    const auto second = shown_text(edited(controller, CommandEdit::complete_next));
+    expect(first != second, "two Tabs on :tab walk two different candidates");
+    auto frame = edited(controller, CommandEdit::history_older);
+    expect(shown_text(frame) == first, "Ctrl-P while cycling goes to the previous candidate");
+    frame = edited(controller, CommandEdit::history_newer);
+    expect(shown_text(frame) == second, "Ctrl-N while cycling goes to the next candidate");
+    static_cast<void>(controller.apply_frame(app::CancelCommand{}));
+
+    vim_replay(controller, ":colorsch");
+    frame = edited(controller, CommandEdit::complete_next);
+    expect(shown_text(frame) == "colorscheme", "one candidate is filled in without cycling");
+    frame = edited(controller, CommandEdit::history_older);
+    expect(shown_text(frame) == "set ws", "Ctrl-P after a single candidate recalls the history");
+    static_cast<void>(controller.apply_frame(app::CancelCommand{}));
+}
+
+// `Ctrl-R Ctrl-O {reg}` は `Ctrl-R Ctrl-R` と同じくもう 1 鍵待つ。`Ctrl-R Ctrl-P` は 'path' で探す
+// ファイル名で、Nib は探さないので「見つからない」と同じく断る（打った鍵では待ちだけが終わる・
+// Vim 9.1 の feedkeys の実測。再生の形は fixture cmdline-keys-ctrl-r-ctrl-o-named と
+// cmdline-keys-ctrl-r-ctrl-p-not-a-name）。
+void verify_register_literally()
+{
+    Editing editing;
+    open_vim_document(editing, "foo bar foo");
+    auto &controller = editing.controller();
+    vim_replay(controller, "\"ayiw:s/<C-r><C-o>a/X/g<CR>");
+    expect(whole_vim_body(controller) == "X bar X", "Ctrl-R Ctrl-O a inserts the register");
+    vim_replay(controller, "u:s/");
+    static_cast<void>(edited(controller, CommandEdit::register_paste));
+    static_cast<void>(edited(controller, CommandEdit::history_older));
+    auto frame = typed(controller, "a/X/g");
+    expect(shown_text(frame) == "s/a/X/g",
+           "typed Ctrl+R Ctrl+P ends the wait without a file name and a is typed as text");
+    static_cast<void>(controller.apply_frame(app::CancelCommand{}));
+}
+
 // 録画は打った鍵（`^R` と名前）で、`@a` の再生は同じ待ちを engine の鍵の道で通る。
 void verify_recording()
 {
@@ -311,5 +357,7 @@ void verify_command_line_keys()
     verify_window_moves();
     verify_ordinary_lines_unchanged();
     verify_recording();
+    verify_completion_cycle();
+    verify_register_literally();
 }
 } // namespace nenenib::tests

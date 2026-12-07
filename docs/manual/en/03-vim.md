@@ -273,7 +273,7 @@ The following are not available in the current version.
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`, and `:g` `:v` with commands other than `d` and `s`
 - The read-only registers `".` `"/` `"%` (without `"/`, `Ctrl+R /` on the `:` and search lines inserts nothing)
-- `Ctrl+D` (the list of candidates), `Ctrl+R Ctrl+L` and `Ctrl+R =` on the `:` and search lines, the `"` mark while `Ctrl+R` waits for a register name, and `Ctrl+R Ctrl+W` taking the word from the position of an ongoing search
+- `Ctrl+D` (the list of candidates), `Ctrl+R Ctrl+L`, `Ctrl+R =` and the file-name keys `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P` (they insert nothing) on the `:` and search lines, the `"` mark while `Ctrl+R` waits for a register name, and `Ctrl+R Ctrl+W` taking the word from the position of an ongoing search
 - Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
 - `R` in NORMAL and `S` in VISUAL
 - Entering VISUAL by dragging the mouse in Vim mode
@@ -318,6 +318,6 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - While you press `Ctrl+O` in INSERT and Nib is waiting for a NORMAL command, the status bar shows `(insert)`.
 - Vim messages appear in English, whatever the display language.
 - When `Ctrl+R` on the `:` or search line names a register of several lines, Vim inserts the line breaks as `^M`. Nib does not insert it and shows a one-line message instead (the input line holds a single line).
-- A command that writes into the read-only register `":`, such as `":cw`, does nothing in Nib and beeps (Vim enters INSERT without deleting).
+- A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 
 Next: [Files and projects](04-files-and-projects.md) covers tabs, **Files and Tabs** (`Ctrl+P`), the Explorer, and searching a project.

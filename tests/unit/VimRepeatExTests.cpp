@@ -10,7 +10,9 @@
 #include "EditorController.hpp"
 #include "Scopes.hpp"
 #include "TestSupport.hpp"
+#include "VimMode.hpp"
 #include "VimNamedRegisters.hpp"
+#include "VimNumberedRegisters.hpp"
 #include "VimRegister.hpp"
 #include "VimState.hpp"
 #include "VimStep.hpp"
@@ -21,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 namespace nenenib::tests
 {
@@ -139,11 +142,73 @@ void verify_measured_registers()
                (std::string{"a write into \": is refused: "} + std::string{write}).c_str());
     }
 }
+// VISUAL と矩形の書く命令（Vim 9.1・手で測った・cases2.txt の v-* V-* ctrl-v-*・レビュー M1）。
+// Vim は VISUAL を終えてからオペレータを断る: 本文も無名・`"-`・`"1`・`"a` も変えず、`":` は
+// 残り、NORMAL へ戻る。v-d-empty は `":` が空でも断る形。
+constexpr std::array<std::pair<std::string_view, std::string_view>, 11> visual_writes{{
+    {"v-d", ":s/a/X/<CR>v\":d"},
+    {"v-d-empty", "v\":d"},
+    {"v-y", ":s/a/X/<CR>vl\":y"},
+    {"V-y", ":s/a/X/<CR>V\":y"},
+    {"V-d", ":s/a/X/<CR>V\":d"},
+    {"ctrl-v-d", ":s/a/X/<CR><C-v>j\":d"},
+    {"ctrl-v-y", ":s/a/X/<CR><C-v>j\":y"},
+    {"v-D", ":s/a/X/<CR>v\":D"},
+    {"v-X", ":s/a/X/<CR>v\":X"},
+    {"v-Y", ":s/a/X/<CR>v\":Y"},
+    {"v-x", ":s/a/X/<CR>v\":x"},
+}};
+
+// VISUAL の `":c` `":C` と矩形の `":c`（cases2.txt の v-c v-C ctrl-v-c）。Vim は消さずに INSERT へ
+// 入るが、Nib は書く命令として断る（手引きの「Vim との細かい違い」の `":cw` と同じ差）。
+constexpr std::array<std::string_view, 3> visual_changes{":s/a/X/<CR>v\":c", ":s/a/X/<CR>v\":C",
+                                                         ":s/a/X/<CR><C-v>j\":c"};
+
+[[nodiscard]] bool registers_untouched(const EditorController &controller)
+{
+    const auto &vim = controller.vim_state();
+    return vim.unnamed_register.value().text.empty() && vim.small_delete.value().text.empty() &&
+           vim.numbered.registers.at(1).value().text.empty() &&
+           named_register(controller, U'a').empty();
+}
+
+void verify_visual_writes()
+{
+    for (const auto &[name, keys] : visual_writes)
+    {
+        Editing editing;
+        open_vim_document(editing, std::string{three});
+        auto &controller = editing.controller();
+        vim_replay(controller, keys);
+        const bool emptied = name == "v-d-empty";
+        const std::string what = std::string{"--vim-repeat-ex "} + std::string{name};
+        expect(whole_vim_body(controller) == (emptied ? three : "X1 a\na2 a\na3 a"),
+               (what + ": body").c_str());
+        expect(registers_untouched(controller) &&
+                   colon_register(controller) == (emptied ? "" : "s/a/X/"),
+               (what + ": registers").c_str());
+        expect(controller.vim_state().mode == core::VimMode::normal, (what + ": mode").c_str());
+    }
+    for (const std::string_view keys : visual_changes)
+    {
+        Editing editing;
+        open_vim_document(editing, std::string{three});
+        auto &controller = editing.controller();
+        vim_replay(controller, keys);
+        expect(whole_vim_body(controller) == "X1 a\na2 a\na3 a" &&
+                   registers_untouched(controller) &&
+                   controller.vim_state().mode == core::VimMode::normal,
+               (std::string{"a VISUAL change into \": is refused (Vim enters INSERT): "} +
+                std::string{keys})
+                   .c_str());
+    }
+}
 } // namespace
 
 void verify_vim_repeat_ex_scope()
 {
     verify_measured_cases();
     verify_measured_registers();
+    verify_visual_writes();
 }
 } // namespace nenenib::tests

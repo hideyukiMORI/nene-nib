@@ -267,8 +267,6 @@ using JoinedLines = std::pair<LineNumber, LineNumber>;
 [[nodiscard]] VimStep swapped_characters(const VimState &state, const TextBuffer &text,
                                          Offset caret);
 [[nodiscard]] VimOperator operation_of(const VimState &state) noexcept;
-// 読むだけの `":` へ書くオペレータか（performed が断る・#2192）。
-[[nodiscard]] bool writes_read_only_register(const VimState &state) noexcept;
 // オペレータを範囲に効かせる 1 本。本文は view.text、行単位の `c` は view.autoindent を読む。
 [[nodiscard]] VimStep performed(const VimState &state, const VimEditorView &view, Offset caret,
                                 const VimMotionRange &range);

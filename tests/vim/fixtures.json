@@ -7117,6 +7117,8 @@
   {"name":"cmdline-keys-ctrl-r-left-is-taken","text":"abx axb","keys":"/ab<C-r><Left>x<CR>"},
   {"name":"cmdline-keys-ctrl-r-nl-is-taken","text":"a1 a\na2 a","keys":":s/a/X/<C-r><NL>g<CR>"},
   {"name":"cmdline-keys-ctrl-r-ctrl-r-named","text":"foo bar foo","keys":"\"ayiww/<C-r><C-r>a<CR>"},
+  {"name":"cmdline-keys-ctrl-r-ctrl-o-named","text":"foo bar foo","keys":"\"ayiw:s/<C-r><C-o>a/X/g<CR>"},
+  {"name":"cmdline-keys-ctrl-r-ctrl-p-not-a-name","text":"foo bar foo","keys":"\"ayiw:s/<C-r><C-p>a/X/g<CR>","settings":["set scrolloff=0"],"viewport":{"visible_lines":3,"first_visible":1,"line":1,"column":1}},
   {"name":"cmdline-keys-ctrl-r-ctrl-w-word","text":"foo bar foo","keys":"w:s/<C-r><C-w>/X/<CR>"},
   {"name":"cmdline-keys-ctrl-r-ctrl-w-after-blanks","text":"foo  bar","keys":"3l:s/<C-r><C-w>/X/<CR>"},
   {"name":"cmdline-keys-ctrl-r-ctrl-w-on-a-symbol","text":"a.b","keys":"l:s/<C-r><C-w>/X/<CR>"},

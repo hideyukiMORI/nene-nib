@@ -246,9 +246,12 @@ named_written(VimState state, const VimRegisterSnapshot &value, VimOperator oper
         state.small_delete = value;
         return state;
     case VimRegisterTarget::clipboard:
-    // `":` は読むだけ（書く命令は performed が先に断る・#2192）。
-    case VimRegisterTarget::last_command_line:
         return state;
+    // `":` は読むだけ（Vim の op_yank / op_delete は valid_yank_reg(…, TRUE) が偽でビープし、本文も
+    // レジスタも変えない・#2192 の実測）。書き手のこの 1 か所で断るので、NORMAL・VISUAL・矩形・
+    // Ex の行のどの道も呼び出し元の refused_register で止まる。
+    case VimRegisterTarget::last_command_line:
+        return std::unexpected(VimRepeatFailure::refused);
     case VimRegisterTarget::named:
         break;
     }
@@ -384,10 +387,17 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 }
 
 // 書けなかった命令（矩形が絡む追記・決定 4）と名前にならない鍵（決定 2）。回数と保留と選んだ
-// レジスタを捨ててビープする。VISUAL は選択を保ったまま残る（ほかの効かない鍵と同じ）。
+// レジスタを捨ててビープする。VISUAL は選択を保ったまま残る（ほかの効かない鍵と同じ）。ただし
+// 読むだけの `":` へ書いた VISUAL のオペレータは、Vim が VISUAL を終えてからオペレータを断るので
+// NORMAL へ戻る（#2192 の実測・キャレットは動かさない）。
 [[nodiscard]] VimStep refused_register(const VimState &state)
 {
     VimState next = vim_resting_from(state, state.unnamed_register);
+    if (state.selected_register.has_value() &&
+        state.selected_register.value().target == VimRegisterTarget::last_command_line)
+    {
+        return failed(VimStep{std::move(next), VimNoEffect{}}, VimRepeatFailure::refused);
+    }
     switch (state.mode)
     {
     case VimMode::normal:
@@ -1345,40 +1355,9 @@ namespace detail
     return state.pending.has_value() ? state.pending.value().operation : VimOperator::remove;
 }
 
-// 読むだけの `":` へ書く命令か（`":yy` `":dd` `":x`・#2192）。Vim の op_yank / op_delete は
-// valid_yank_reg(…, TRUE) が偽でビープし、本文もレジスタも変えない（Vim 9.1 の実測）。`":cw` の
-// Vim は消さずに INSERT へ入るが、Nib は同じく断る（差として手引きに書く）。大小と字下げは
-// レジスタを使わないので通す。
-[[nodiscard]] bool writes_read_only_register(const VimState &state) noexcept
-{
-    if (!state.selected_register.has_value() ||
-        state.selected_register.value().target != VimRegisterTarget::last_command_line)
-    {
-        return false;
-    }
-    switch (operation_of(state))
-    {
-    case VimOperator::remove:
-    case VimOperator::change:
-    case VimOperator::yank:
-        return true;
-    case VimOperator::toggle_case:
-    case VimOperator::lower_case:
-    case VimOperator::upper_case:
-    case VimOperator::shift_right:
-    case VimOperator::shift_left:
-        return false;
-    }
-    std::unreachable();
-}
-
 [[nodiscard]] VimStep performed(const VimState &state, const VimEditorView &view, Offset caret,
                                 const VimMotionRange &range)
 {
-    if (writes_read_only_register(state))
-    {
-        return refused_register(state);
-    }
     const TextBuffer &text = view.text;
     switch (operation_of(state))
     {
