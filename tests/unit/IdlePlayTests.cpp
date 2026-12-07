@@ -5,13 +5,17 @@
 // --idle-play: controller の数え・始め・止め（使う人の操作は止めて今の道へ流す・合図は止めない・
 // タイマーの頼みは場面が変わったときだけ・動きの合図の番号・設定でオフ）。
 #include "AutosaveTick.hpp"
+#include "BeginFind.hpp"
 #include "CaretMotion.hpp"
 #include "CaretMotionTick.hpp"
+#include "CommandText.hpp"
+#include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorDelivery.hpp"
 #include "EditorFeature.hpp"
 #include "EditorFrame.hpp"
+#include "EditorIntent.hpp"
 #include "EditorSettings.hpp"
 #include "FeatureCosts.hpp"
 #include "FirstFramePresented.hpp"
@@ -33,16 +37,26 @@
 #include "IntegerHash.hpp"
 #include "MoveCaret.hpp"
 #include "OpenCommandPalette.hpp"
+#include "OpenContextMenu.hpp"
+#include "OpenSettings.hpp"
 #include "Scopes.hpp"
+#include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
 #include "TestSupport.hpp"
+#include "VimCharacter.hpp"
+#include "VimKey.hpp"
+#include "VimKeyPress.hpp"
 #include "WorkCompleted.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -139,8 +153,7 @@ constexpr core::IdlePlayGrid wide_grid{80, 24};
     {
         const auto &a = left.glyphs.at(index);
         const auto &b = right.glyphs.at(index);
-        if (a.character != b.character || a.at.x != b.at.x || a.at.y != b.at.y ||
-            a.opacity != b.opacity)
+        if (a.text != b.text || a.at.x != b.at.x || a.at.y != b.at.y || a.opacity != b.opacity)
         {
             return false;
         }
@@ -216,19 +229,55 @@ void verify_pen_motion()
            "another seed draws another scene");
 }
 
-// 全角は 2 升進み、幅 0 の字は描かない。
+// 字を書いた順につないだ文字列（1 行だけの絵）。
+[[nodiscard]] std::string joined(const core::IdlePlayScene &scene)
+{
+    std::string text;
+    for (const auto &glyph : scene.glyphs)
+    {
+        text += glyph.text;
+    }
+    return text;
+}
+
+// 1 行だけの絵（frame 60 は飛んで来て 8 字までを書いた所）。
+[[nodiscard]] core::IdlePlayScene written(std::string_view text)
+{
+    const std::array<core::IdlePlayLine, 1> line{{{text, {}}}};
+    return core::idle_pen_scene(3, 60, wide_grid, line);
+}
+
+// 全角は 2 升進み、幅 0 の字は前の字に付いて升を取らない（Vim の 1 文字・ADR 0203 の 2026-12-07 の
+// 追補）。NFD の名前（macOS から来たファイル）と絵文字の並びの字を落とさない。
 void verify_pen_cells()
 {
-    constexpr std::array<core::IdlePlayLine, 1> wide{{{"日本", {}}}};
-    const auto scene = core::idle_pen_scene(3, 60, wide_grid, wide);
+    const auto scene = written("日本");
     expect(scene.glyphs.size() == 2 && scene.glyphs.at(1).at.x - scene.glyphs.at(0).at.x == 512,
            "a wide character takes two cells");
-    constexpr std::array<core::IdlePlayLine, 1> combined{{{"e\xCC\x81x", {}}}};
-    const auto marks = core::idle_pen_scene(3, 60, wide_grid, combined);
-    expect(marks.glyphs.size() == 2 && marks.glyphs.at(0).character == U'e' &&
-               marks.glyphs.at(1).character == U'x' &&
+    const auto marks = written("e\xCC\x81x");
+    expect(marks.glyphs.size() == 2 && marks.glyphs.at(0).text == "e\xCC\x81" &&
+               marks.glyphs.at(1).text == "x" &&
                marks.glyphs.at(1).at.x - marks.glyphs.at(0).at.x == 256,
-           "a zero-width character is not drawn and takes no cell");
+           "a combining mark goes with the character before it and takes no cell");
+    // NFD の「データ.txt」（テ ＋ U+3099 の濁点）。
+    constexpr std::string_view nfd = "\xE3\x83\x86\xE3\x82\x99\xE3\x83\xBC\xE3\x82\xBF.txt";
+    const auto data = written(nfd);
+    expect(data.glyphs.size() == 7 && data.glyphs.at(0).text == "\xE3\x83\x86\xE3\x82\x99" &&
+               data.glyphs.at(1).at.x - data.glyphs.at(0).at.x == 512 && joined(data) == nfd,
+           "a decomposed voiced mark stays on its kana and nothing is dropped");
+    // 異体字の選び（U+FE0F）は前の絵文字に付く。
+    const auto heart = written("\xE2\x9D\xA4\xEF\xB8\x8Fx");
+    expect(heart.glyphs.size() == 2 && heart.glyphs.at(0).text == "\xE2\x9D\xA4\xEF\xB8\x8F",
+           "a variation selector goes with its emoji");
+    // 家族の絵文字（ZWJ の並び）は Vim の 1 文字ずつ書き、どのバイトも落とさない。ZWJ（U+200D）は
+    // 仮想桁の表で幅 0 ではなく表示できない字（Vim は <200d> と出す）なので、前に付かず 1
+    // 字になる。
+    constexpr std::string_view family =
+        "\xF0\x9F\x91\xA8\xE2\x80\x8D\xF0\x9F\x91\xA9\xE2\x80\x8D\xF0\x9F\x91\xA7";
+    const auto people = written(family);
+    expect(people.glyphs.size() == 5 && people.glyphs.at(0).text == "\xF0\x9F\x91\xA8" &&
+               people.glyphs.at(1).text == "\xE2\x80\x8D" && joined(people) == family,
+           "a zero width joiner is a character of its own as in Vim and nothing is dropped");
 }
 
 void verify_scene_fades()
@@ -414,6 +463,47 @@ void verify_grounds_and_keys()
            "a character that stops the play goes into the untitled document");
 }
 
+// 起動画面で intents を流してから静かな合図を 11 回送り、演出が始まったか。
+[[nodiscard]] bool plays_after(std::initializer_list<app::EditorIntent> intents)
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::FirstFramePresented{});
+    for (const auto &intent : intents)
+    {
+        static_cast<void>(controller.apply(intent));
+    }
+    reach(controller);
+    return controller.idle_play_running();
+}
+
+// 数える場面でない所では始まらない（ADR 0203 の決定 3・§9 の受け入れの筋・レビュー m5）。比べの
+// 相手（何もしない・Vim の NORMAL・面を閉じた後）が始まることも確かめ、否定の行が空振りでないことを
+// 縛る。
+void verify_not_grounds()
+{
+    expect(plays_after({}) && plays_after({app::SelectEditMode{core::EditMode::vim}}),
+           "the untouched start screen plays in the ordinary and the Vim mode");
+    expect(!plays_after({app::SplitPane{core::SplitLayout::vertical}}) &&
+               !plays_after({app::SplitPane{core::SplitLayout::horizontal}}),
+           "a split body does not play");
+    expect(!plays_after({app::OpenSettings{}}), "the settings face does not play");
+    expect(!plays_after({app::OpenContextMenu{40, 40, std::nullopt}}),
+           "the right-click menu does not play");
+    expect(!plays_after({app::SelectEditMode{core::EditMode::vim},
+                         app::VimKeyPress{core::VimKey{core::VimCharacter{U':'}}}}),
+           "the : input line does not play");
+    expect(!plays_after({app::SelectEditMode{core::EditMode::vim},
+                         app::VimKeyPress{core::VimKey{core::VimCharacter{U'/'}}}}),
+           "the / search line does not play");
+    expect(!plays_after({app::BeginFind{}}), "the search line of the ordinary mode does not play");
+    for (const std::string_view mark : {"", "#", "@", "/", ":", "?"})
+    {
+        expect(!plays_after({app::OpenCommandPalette{}, app::CommandText{std::string{mark}}}),
+               "the Ctrl+P face does not play under any mark");
+    }
+}
+
 // 濃さは始まりの 1 秒で増えるだけで、20 frame より短い周期で折り返さない（決定 4 の明滅）。
 void verify_no_flashing()
 {
@@ -434,8 +524,8 @@ void verify_no_flashing()
     {
         for (const auto &glyph : core::idle_pen_scene(4, frame, wide_grid, title).glyphs)
         {
-            titled = titled && std::u32string_view{U"NeNe Nib"}.find(glyph.character) !=
-                                   std::u32string_view::npos;
+            titled =
+                titled && std::string_view{"NeNe Nib"}.find(glyph.text) != std::string_view::npos;
         }
     }
     expect(titled, "with an empty list only the title is written");
@@ -480,6 +570,7 @@ void verify_idle_play_scope()
     verify_key_stops_and_passes();
     verify_ticks_stop();
     verify_grounds_and_keys();
+    verify_not_grounds();
     verify_feature_off();
 }
 } // namespace nenenib::tests

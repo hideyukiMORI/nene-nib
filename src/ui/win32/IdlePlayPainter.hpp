@@ -16,9 +16,10 @@
 namespace nenenib::ui::win32
 {
 // 起動画面の遊びの演出を描く（ADR 0203 の決定 4・6・#2205）。core の純関数が作った絵
-// （IdlePlayScene）を、薄さ（background）・線（accent）・字（text）・ペン先（text・切れ目は
-// background）の順に重ねる。どれも本文の帯で切る。字の文字組みは 1 字ずつ作って最大 retained 個
-// 保持し、演出が終われば clear で捨てる（あふれたら全部を捨てて作り直す）。字組みの作り方は呼び手が
+// （IdlePlayScene）を、薄さ（background）・線（accent）・字（text）・ペン先（text・切れ目は交互の
+// 塗りで穴を抜き、下の幕と起動画面が透ける）の順に重ねる。どれも本文の帯で切る。字の文字組みは
+// 1 字（Vim の 1 文字の UTF-8）ずつ作って最大 retained 個保持し、演出が終われば clear で捨てる
+// （あふれたら全部を捨てて作り直す・升の高さが変われば字の大きさが変わったので捨てる）。字組みの作り方は呼び手が
 // 渡す（製品は本文の書式の BodyTextLayouts::unretained・試験は WIC の描画先の書式）。
 class IdlePlayPainter final
 {
@@ -34,10 +35,15 @@ class IdlePlayPainter final
         {
             return;
         }
+        if (canvas.cell_height != layout_height_)
+        {
+            layouts_.clear();
+            layout_height_ = canvas.cell_height;
+        }
         begin(scene, canvas);
         for (const auto &glyph : scene.glyphs)
         {
-            const auto &layout = layout_of(glyph.character, make);
+            const auto &layout = layout_of(glyph.text, make);
             draw_glyph(glyph, layout.Get(), canvas);
         }
         finish(scene, canvas);
@@ -59,11 +65,11 @@ class IdlePlayPainter final
                            const IdlePlayCanvas &canvas);
     static void draw_nib(const core::IdleNib &nib, const IdlePlayCanvas &canvas);
 
-    template <typename Make> const TextLayout &layout_of(char32_t character, const Make &make)
+    template <typename Make> const TextLayout &layout_of(const std::string &text, const Make &make)
     {
         for (const auto &held : layouts_)
         {
-            if (held.first == character)
+            if (held.first == text)
             {
                 return held.second;
             }
@@ -72,11 +78,11 @@ class IdlePlayPainter final
         {
             layouts_.clear();
         }
-        layouts_.emplace_back(character, make(utf8_of(character)));
+        layouts_.emplace_back(text, make(text));
         return layouts_.back().second;
     }
-    [[nodiscard]] static std::string utf8_of(char32_t character);
 
-    std::vector<std::pair<char32_t, TextLayout>> layouts_;
+    std::vector<std::pair<std::string, TextLayout>> layouts_;
+    float layout_height_ = 0.0F;
 };
 } // namespace nenenib::ui::win32

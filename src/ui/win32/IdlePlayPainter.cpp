@@ -4,14 +4,12 @@
 #include "IdleNibShape.hpp"
 #include "IdleTint.hpp"
 #include "RgbaColor.hpp"
-#include "Utf8.hpp"
 
 #include <d2d1.h>
 #include <wrl/client.h>
 
 #include <cstdint>
 #include <span>
-#include <string>
 #include <utility>
 
 namespace nenenib::ui::win32
@@ -70,13 +68,6 @@ D2D1_POINT_2F IdlePlayPainter::point_of(core::IdlePoint at, const IdlePlayCanvas
     return D2D1::Point2F(canvas.origin.x + ((static_cast<float>(at.x) / unit) * canvas.cell_width),
                          canvas.origin.y +
                              ((static_cast<float>(at.y) / unit) * canvas.cell_height));
-}
-
-std::string IdlePlayPainter::utf8_of(char32_t character)
-{
-    std::string text;
-    core::append_utf8(text, character);
-    return text;
 }
 
 void IdlePlayPainter::begin(const core::IdlePlayScene &scene, const IdlePlayCanvas &canvas)

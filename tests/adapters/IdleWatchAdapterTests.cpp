@@ -11,11 +11,11 @@ void verify_idle_watch(Expect expect)
 {
     nenenib::adapters::win32::Win32IdleWatch watch;
     // 試験の間は誰も触らないとは限らないので、番号は「同じ読みを 2 回したら後の方が前より小さく
-    // ならない（32 bit の一周を除く）」だけを見る。
+    // ならない（32 bit の一周を除く）」だけを見る。値そのもの（0 か・今の時刻に近いか）は縛らない
+    // （ADR 0203 §9・CI の runner のセッションは入力を持たず 0 を返し得る）。
     const auto first = watch.input_serial();
     const auto second = watch.input_serial();
-    expect(first != 0 && second - first < 0x8000'0000U,
-           "the last input number is read and does not go back");
+    expect(second - first < 0x8000'0000U, "the last input number does not go back");
     const auto around = watch.surroundings();
     expect(around.remote == (GetSystemMetrics(SM_REMOTESESSION) != 0),
            "the remote flag follows SM_REMOTESESSION");

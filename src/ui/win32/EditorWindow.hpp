@@ -631,9 +631,9 @@ class EditorWindow final
     void send_caret_motion();
     // 起動画面の遊びの演出（ADR 0203 の決定 1・2・5・翻訳単位は EditorWindowIdlePlay.cpp）。
     // send_idle_play_tick は OS の最後の入力の番号と始めない条件を IdlePlayTick で送る（30
-    // 秒の合図・ 演出の最中に入力の番号が変わった・窓が隠れた）。swallow_idle_press
-    // は演出の最中の押しを止める
-    // だけにする（真なら押しを捨てた）。画面の消灯（GUID_CONSOLE_DISPLAY_STATE）は最初に演出が
+    // 秒の合図・ 演出の最中に入力の番号が変わった・窓が隠れた）。swallow_idle_press は演出の最中
+    // の押しで演出を止め、薄くしている本文の帯の押しなら捨てる（真なら押しを捨てた・ほかの所の押しは
+    // そのまま効く）。画面の消灯（GUID_CONSOLE_DISPLAY_STATE）は最初に演出が
     // 始まったときに登録し、窓が壊れるまで持つ。
     void send_idle_play_tick();
     // 動きの合図の側（決定 5・6）。follow_idle_play_clock は描いた frame の演出の番号が変わったか
@@ -642,7 +642,7 @@ class EditorWindow final
     void follow_idle_play_clock();
     void watch_idle_play_input();
     [[nodiscard]] core::IdlePlayGate idle_play_gate() const;
-    [[nodiscard]] bool swallow_idle_press(UINT message);
+    [[nodiscard]] bool swallow_idle_press(UINT message, LPARAM data);
     void watch_display_state();
     [[nodiscard]] LRESULT read_display_state(WPARAM word, LPARAM data);
     void forget_display_state() noexcept;

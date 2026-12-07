@@ -65,6 +65,15 @@ inline constexpr UINT caret_motion_interval_milliseconds = 10;
 // のタイマーに数えさせる。
 inline constexpr UINT idle_play_interval_milliseconds = core::idle_play_tick_seconds * 1'000U;
 
+// 動きの合図のタイマーを張っておくか（ADR 0192 の決定 3・ADR 0203 の決定 6）。キャレットの動き・
+// 火花・起動画面の遊びの演出のどれかを描いている間だけ。演出は戻りが終わって frame に載らなくなった
+// ら外れる。
+[[nodiscard]] constexpr bool caret_motion_wanted(bool moving, bool sparking,
+                                                 bool idle_play_shown) noexcept
+{
+    return moving || sparking || idle_play_shown;
+}
+
 // WM_TIMER の wParam を窓のタイマーへ写す。窓が張っていない番号は値なし。
 [[nodiscard]] constexpr std::optional<WindowTimer> window_timer_of(WPARAM id) noexcept
 {

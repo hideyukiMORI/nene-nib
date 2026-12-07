@@ -134,9 +134,9 @@ LRESULT EditorWindow::pointer_message(UINT message, WPARAM word, LPARAM data)
 // 左の押し（1 回目と、OS が数えた 2 回目）。
 void EditorWindow::press_left_button(UINT message, LPARAM data)
 {
-    // 起動画面の遊びの演出の最中の押しは止めるだけで、押した所の行を実行しない（ADR 0203 の決定
-    // 5）。
-    if (swallow_idle_press(message))
+    // 起動画面の遊びの演出の最中の本文の帯の押しは止めるだけで、押した所の行を実行しない（ADR 0203
+    // の決定 5）。
+    if (swallow_idle_press(message, data))
     {
         return;
     }
@@ -432,7 +432,7 @@ void EditorWindow::release_title_bar(LPARAM data)
 void EditorWindow::press_middle(LPARAM data)
 {
     middle_pressed_ = std::nullopt;
-    if (swallow_idle_press(WM_MBUTTONDOWN))
+    if (swallow_idle_press(WM_MBUTTONDOWN, data))
     {
         return;
     }

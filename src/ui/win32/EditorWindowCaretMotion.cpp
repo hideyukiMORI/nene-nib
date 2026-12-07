@@ -32,7 +32,8 @@ void EditorWindow::follow_caret_motion()
     const auto moving = renderer_->caret_motion_generation();
     const auto sparking = renderer_->caret_sparks_generation();
     // 起動画面の遊びの演出も同じタイマーが運ぶ（ADR 0203 の決定 6・loop は 1 本）。
-    if (!moving.has_value() && !sparking.has_value() && !idle_play_shown_.has_value())
+    if (!caret_motion_wanted(moving.has_value(), sparking.has_value(),
+                             idle_play_shown_.has_value()))
     {
         stop_caret_motion();
         return;

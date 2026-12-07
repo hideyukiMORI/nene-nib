@@ -73,11 +73,13 @@ bool EditorWindow::in_other_text_body(POINT point) const
 // レビューの推奨 1）。
 void EditorWindow::press_right(LPARAM data)
 {
-    // 起動画面の遊びの演出の最中の右の押しは止めるだけ（離してもメニューを開かない・ADR 0203 の
-    // 決定 5）。
-    if (swallow_idle_press(WM_RBUTTONDOWN))
+    // 起動画面の遊びの演出の最中の本文の帯の右の押しは止めるだけ（離してもメニューを開かない・
+    // ADR 0203 の決定
+    // 5）。本文とタブの両方の覚えを消す（古いタブの押しで離しがメニューを開かない）。
+    if (swallow_idle_press(WM_RBUTTONDOWN, data))
     {
         right_pressed_ = std::nullopt;
+        tab_right_pressed_ = std::nullopt;
         return;
     }
     const auto point = point_of(data);

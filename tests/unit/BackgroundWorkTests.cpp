@@ -153,13 +153,17 @@ constexpr std::string_view vim_text = "one two three four";
 
 // WorkCompleted を 1 つ送り、前後の表示値が同じで、合図 1 回につき collect が 1 回・list が 0 回
 // であることを見る（ADR 0062 の決定 15）。届いた分が無いので、面が開いていても何も変わらない。
+// 起動画面の放置の合図 IdlePlayTick（ADR 0203 の決定 1）も同じ場面で 1 つ送り、表示値を変えない
+// ことを見る（レビュー n4・知らせ・変換・Vim の待ちと録画・`.`・undo の単位を同じ行で縛る）。
 void expect_unmoved(Editing &editing, const char *description)
 {
     const std::string before = printed(editing.controller().frame());
     const auto requests = editing.folders().requests().size();
     const auto collects = editing.folders().collects();
     const std::string after = printed(editing.controller().apply_frame(WorkCompleted{}));
-    expect(before == after && editing.folders().requests().size() == requests &&
+    const std::string idle =
+        printed(editing.controller().apply_frame(app::IdlePlayTick{7, core::IdlePlayGate::open}));
+    expect(before == after && after == idle && editing.folders().requests().size() == requests &&
                editing.folders().collects() == collects + 1,
            description);
 }

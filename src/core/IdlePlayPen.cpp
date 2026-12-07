@@ -7,12 +7,14 @@
 #include "IntegerHash.hpp"
 #include "Offset.hpp"
 #include "Utf8.hpp"
+#include "VimCharacterBoundary.hpp"
 #include "VirtualColumn.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -55,8 +57,8 @@ constexpr std::uint32_t pick_row = 1;
 constexpr std::uint32_t pick_column = 2;
 constexpr std::uint32_t picks_per_word = 4;
 
-// 1 字と、行の始まりからの升（全角は 2 升）。
-using PenCell = std::pair<char32_t, std::int32_t>;
+// 1 字（Vim の 1 文字の UTF-8・行の文字列を指す）と、行の始まりからの升（全角は 2 升）。
+using PenCell = std::pair<std::string_view, std::int32_t>;
 // 字の列と、全部の升の幅。
 using PenCells = std::pair<std::vector<PenCell>, std::int32_t>;
 // 1 行の線の始まりと終わりの x（升の固定小数）。
@@ -89,24 +91,23 @@ using PenMoment = std::pair<std::uint32_t, std::int32_t>;
     std::unreachable();
 }
 
-// text の字を limit 升まで並べる（幅 0 の字は描かない）。
+// text の字を limit 升まで並べる。1 字は Vim の 1 文字（幅 0 の字は前の字に付く・ADR 0053 の
+// vim_character_end の 1 本・結合文字の表を別に持たない）で、升は先頭の code point の幅。行頭の
+// 孤立した幅 0 の字は 1 升に置く（重ねない）。
 [[nodiscard]] PenCells pen_cells(std::string_view text, std::int32_t limit)
 {
     PenCells cells;
-    for (Offset at{0}; at.value < text.size(); at = next_code_point(text, at))
+    for (Offset at{0}; at.value < text.size();)
     {
-        const char32_t character = code_point_at(text, at);
-        const std::int32_t width = cells_of(character);
-        if (width == 0)
-        {
-            continue;
-        }
+        const Offset end = vim_character_end(text, at);
+        const std::int32_t width = std::max(cells_of(code_point_at(text, at)), 1);
         if (cells.second + width > limit)
         {
             break;
         }
-        cells.first.emplace_back(character, cells.second);
+        cells.first.emplace_back(text.substr(at.value, end.value - at.value), cells.second);
         cells.second += width;
+        at = end;
     }
     return cells;
 }
@@ -233,12 +234,12 @@ void add_glyphs(IdlePlayScene &scene, const PenCells &cells, PenMoment moment, I
         const std::int32_t x = (place.x + offset) * unit;
         const std::int32_t gone =
             tail > x ? (std::min(tail - x, unit) * static_cast<std::int32_t>(opaque)) / unit : 0;
-        if (t < shown || character == U' ' || gone >= static_cast<std::int32_t>(opaque))
+        if (t < shown || character == " " || gone >= static_cast<std::int32_t>(opaque))
         {
             continue;
         }
         scene.glyphs.push_back(
-            IdleGlyph{character,
+            IdleGlyph{std::string{character},
                       {x, place.y * unit},
                       IdleTint::text,
                       static_cast<std::uint8_t>(opaque - static_cast<std::uint32_t>(gone))});

@@ -9,6 +9,8 @@
 #include "IdlePlayPainter.hpp"
 #include "IdlePlayPress.hpp"
 #include "IdlePlayScene.hpp"
+#include "IdlePlayTimer.hpp"
+#include "LayoutRect.hpp"
 #include "Palette.hpp"
 #include "SoftwareTarget.hpp"
 #include "WindowChecks.hpp"
@@ -21,12 +23,14 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace nenenib::tests::ui
 {
 namespace
 {
 namespace win32 = nenenib::ui::win32;
+namespace application = nenenib::application;
 using Pixels = SoftwareTarget::Pixels;
 using Layout = win32::IdlePlayPainter::TextLayout;
 
@@ -151,34 +155,83 @@ void verify_glyph_layouts()
     };
     win32::IdlePlayPainter painter;
     core::IdlePlayScene scene;
-    scene.glyphs.push_back(core::IdleGlyph{U'A', {10 * 256, 0}, core::IdleTint::text, 255});
-    scene.glyphs.push_back(core::IdleGlyph{U'A', {20 * 256, 0}, core::IdleTint::text, 255});
+    scene.glyphs.push_back(core::IdleGlyph{"A", {10 * 256, 0}, core::IdleTint::text, 255});
+    scene.glyphs.push_back(core::IdleGlyph{"A", {20 * 256, 0}, core::IdleTint::text, 255});
     const auto pixels = target.painted([&](ID2D1RenderTarget &context, ID2D1SolidColorBrush *brush)
                                        { painter.paint(scene, canvas_of(context, brush), make); });
     expect(lit(pixels, {100, 0, 114, 22}) > 0 && lit(pixels, {200, 0, 214, 22}) > 0 &&
                lit(pixels, {150, 0, 190, 22}) == 0,
            "each glyph is drawn at its cell");
     expect(made == 1 && painter.held() == 1, "the same character is laid out once");
-    scene.glyphs.push_back(core::IdleGlyph{U'B', {30 * 256, 0}, core::IdleTint::text, 255});
+    scene.glyphs.push_back(core::IdleGlyph{"B", {30 * 256, 0}, core::IdleTint::text, 255});
     static_cast<void>(target.painted([&](ID2D1RenderTarget &context, ID2D1SolidColorBrush *brush)
                                      { painter.paint(scene, canvas_of(context, brush), make); }));
     expect(made == 2 && painter.held() == 2, "a new character adds one layout");
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &context, ID2D1SolidColorBrush *brush)
+        {
+            auto taller = canvas_of(context, brush);
+            taller.cell_height += 2.0F;
+            painter.paint(scene, taller, make);
+        }));
+    expect(made == 4 && painter.held() == 2,
+           "a new cell height (another font size or DPI) lays the characters out again");
     painter.clear();
     expect(painter.held() == 0, "clear drops the held layouts");
 }
 
 void verify_window_parts()
 {
-    expect(
-        win32::idle_play_swallows(WM_LBUTTONDOWN) && win32::idle_play_swallows(WM_LBUTTONDBLCLK) &&
-            win32::idle_play_swallows(WM_MBUTTONDOWN) && win32::idle_play_swallows(WM_RBUTTONDOWN),
-        "the left, middle and right presses are swallowed during the play");
-    expect(!win32::idle_play_swallows(WM_LBUTTONUP) && !win32::idle_play_swallows(WM_MOUSEMOVE) &&
-               !win32::idle_play_swallows(WM_MOUSEWHEEL) && !win32::idle_play_swallows(WM_KEYDOWN),
-           "releases, moves, the wheel and keys are not swallowed");
+    // 本文の帯（演出が薄くする所）。上のタブの帯・左のエクスプローラーの面は帯の外。
+    constexpr core::LayoutRect band{240, 40, 1'200, 760};
+    const auto swallowed = [&](UINT message, std::int32_t x, std::int32_t y)
+    { return win32::idle_play_swallows(message, x, y, band); };
+    expect(swallowed(WM_LBUTTONDOWN, 600, 300) && swallowed(WM_LBUTTONDBLCLK, 600, 300) &&
+               swallowed(WM_MBUTTONDOWN, 240, 40) && swallowed(WM_RBUTTONDOWN, 1'199, 759),
+           "the left, middle and right presses on the veiled body band are swallowed");
+    expect(!swallowed(WM_LBUTTONDOWN, 600, 20) && !swallowed(WM_MBUTTONDOWN, 600, 39) &&
+               !swallowed(WM_RBUTTONDOWN, 100, 300) && !swallowed(WM_LBUTTONDBLCLK, 239, 300) &&
+               !swallowed(WM_LBUTTONDOWN, 1'200, 300) && !swallowed(WM_LBUTTONDOWN, 600, 760),
+           "presses on the tab band, the explorer and outside the band are not swallowed");
+    expect(win32::idle_play_press(WM_LBUTTONDOWN) && win32::idle_play_press(WM_RBUTTONDBLCLK) &&
+               win32::idle_play_press(WM_MBUTTONDBLCLK),
+           "every press stops the play, swallowed or not");
+    expect(!swallowed(WM_LBUTTONUP, 600, 300) && !swallowed(WM_MOUSEMOVE, 600, 300) &&
+               !swallowed(WM_MOUSEWHEEL, 600, 300) && !swallowed(WM_KEYDOWN, 600, 300) &&
+               !win32::idle_play_press(WM_LBUTTONUP) && !win32::idle_play_press(WM_MOUSEMOVE),
+           "releases, moves, the wheel and keys are not presses");
     expect(win32::window_timer_of(9) == std::optional{win32::WindowTimer::idle_play} &&
                win32::idle_play_interval_milliseconds == 30'000,
            "the idle timer is window timer 9 at 30 seconds");
+}
+
+// 窓の段のタイマーの約束（ADR 0203 の決定 1・6）。表に出ない message-only の窓（前に出ず、鍵も
+// 送らない）に、controller の頼みのとおりに張る・外すかを KillTimer
+// の戻り（張ってあれば真）で見る。 動きのタイマーは、動き・火花・演出のどれも描いていなければ外す。
+void verify_idle_play_timers()
+{
+    const HWND window = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                        GetModuleHandleW(nullptr), nullptr);
+    expect(window != nullptr, "the message-only window is made");
+    if (window == nullptr)
+    {
+        return;
+    }
+    const auto idle = static_cast<UINT_PTR>(std::to_underlying(win32::WindowTimer::idle_play));
+    win32::follow_idle_play_timer(window, std::nullopt);
+    expect(KillTimer(window, idle) == FALSE,
+           "no request (idleplay off or a tab with text) sets no idle timer");
+    win32::follow_idle_play_timer(window, application::IdlePlayTimer::start);
+    expect(KillTimer(window, idle) != FALSE, "a start request sets the idle timer");
+    win32::follow_idle_play_timer(window, application::IdlePlayTimer::start);
+    win32::follow_idle_play_timer(window, application::IdlePlayTimer::stop);
+    expect(KillTimer(window, idle) == FALSE, "a stop request removes the idle timer");
+    static_cast<void>(DestroyWindow(window));
+    expect(win32::caret_motion_wanted(false, false, true) &&
+               !win32::caret_motion_wanted(false, false, false) &&
+               win32::caret_motion_wanted(true, false, false) &&
+               win32::caret_motion_wanted(false, true, false),
+           "the motion timer stays while the play is drawn and goes once nothing moves");
 }
 } // namespace
 
@@ -187,5 +240,6 @@ void verify_idle_play_paint()
     verify_veil_stroke_nib();
     verify_glyph_layouts();
     verify_window_parts();
+    verify_idle_play_timers();
 }
 } // namespace nenenib::tests::ui

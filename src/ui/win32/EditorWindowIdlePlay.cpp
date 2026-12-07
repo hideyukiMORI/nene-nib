@@ -3,6 +3,7 @@
 // 決める。OS を読むのは 30 秒の合図と、演出の最中の動きの合図と押しを捨てるときだけで、打鍵と
 // マウスの動きの道では読まない。
 #include "EditorWindow.hpp"
+#include "EditorWindowDetail.hpp"
 
 #include "IdlePlay.hpp"
 #include "IdlePlayPress.hpp"
@@ -69,14 +70,15 @@ void EditorWindow::watch_idle_play_input()
 }
 
 // 押しの前に合図を送り（押しで OS の入力の番号が変わっているので止まる）、押しは捨てる。
-bool EditorWindow::swallow_idle_press(UINT message)
+bool EditorWindow::swallow_idle_press(UINT message, LPARAM data)
 {
-    if (!idle_play_swallows(message) || !controller_.idle_play_running())
+    if (!idle_play_press(message) || !controller_.idle_play_running())
     {
         return false;
     }
     send_idle_play_tick();
-    return true;
+    return idle_play_swallows(message, detail::low_word_of(data), detail::high_word_of(data),
+                              active_body(controller_.delivery().settings).band);
 }
 
 // 消灯の知らせは演出が最初に始まったときに 1 回だけ登録する（起動と打鍵の道に何も足さない）。
