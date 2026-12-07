@@ -1,4 +1,4 @@
-// 起動画面を放置したときの遊びの演出の窓の側（ADR 0203 の段 1・2・#2205）。core の絵を
+// 起動画面を放置したときの遊びの演出の窓の側（ADR 0203 の段 1・2・3・#2205）。core の絵を
 // IdlePlayPainter でメモリの bitmap
 // に描き、薄さ・線・ペン先・字がそれぞれの色で塗られることと、字の文字組みの
 // 保持（同じ字は作り直さない・clear で捨てる）を確かめる。押しを捨てる集合・タイマーの写し・
@@ -7,12 +7,15 @@
 #include "DirectWriteFactory.hpp"
 #include "IdlePlay.hpp"
 #include "IdlePlayCanvas.hpp"
+#include "IdlePlayHome.hpp"
+#include "IdlePlayKind.hpp"
 #include "IdlePlayLine.hpp"
 #include "IdlePlayPainter.hpp"
 #include "IdlePlayPress.hpp"
 #include "IdlePlayScene.hpp"
 #include "IdlePlayScenes.hpp"
 #include "IdlePlayTimer.hpp"
+#include "IdlePlayView.hpp"
 #include "LayoutRect.hpp"
 #include "Palette.hpp"
 #include "SoftwareTarget.hpp"
@@ -156,6 +159,68 @@ void verify_ink_themes()
     expect(themed, "the ink trail takes the accent of the light and the dark scheme");
 }
 
+[[nodiscard]] Layout no_layout(const std::string & /*text*/)
+{
+    return Layout{};
+}
+
+// 起動画面に見立てた accent の塗りの上に scene を描く。
+[[nodiscard]] Pixels painted_over_accent(SoftwareTarget &target, win32::IdlePlayPainter &painter,
+                                         const core::IdlePlayScene &scene,
+                                         core::Appearance appearance)
+{
+    const auto accent = core::palette_for(appearance).accent;
+    const auto paint = [&](ID2D1RenderTarget &context, ID2D1SolidColorBrush *brush)
+    {
+        brush->SetColor(D2D1::ColorF(static_cast<float>(accent.red) / 255.0F,
+                                     static_cast<float>(accent.green) / 255.0F,
+                                     static_cast<float>(accent.blue) / 255.0F));
+        context.FillRectangle(D2D1::RectF(0.0F, 0.0F, 400.0F, 80.0F), brush);
+        painter.paint(scene, canvas_of(context, brush, appearance), no_layout);
+    };
+    return target.painted(paint);
+}
+
+// C「ほどけて組み直る」の途中の frame は veil が 100%（段 3）。起動画面に見立てた accent の塗りを
+// 本文の地の色で隠し切る（明るい配色と暗い配色のそれぞれ）。
+void verify_unravel_veil()
+{
+    SoftwareTarget target;
+    constexpr std::array<core::IdlePlayLine, 1> title{{{"NeNe Nib", {10 * 256, 2 * 256}}}};
+    const auto scene = core::idle_play_scene(
+        core::IdlePlayView{core::IdlePlayKind::unravel, 7, 1, 300, std::nullopt}, {130, 40}, title);
+    expect(scene.veil == 255, "the unravel play covers the start screen fully");
+    win32::IdlePlayPainter painter;
+    bool covered = true;
+    for (const auto appearance : {core::Appearance::light, core::Appearance::dark})
+    {
+        const auto palette = core::palette_for(appearance);
+        const auto pixels = painted_over_accent(target, painter, scene, appearance);
+        covered = covered && near_color(pixels, 5, 5, palette.background) &&
+                  near_color(pixels, 390, 75, palette.background);
+    }
+    expect(covered, "the start screen under the unravel play is hidden by the background color");
+}
+
+// 起動画面の欄から行の home（升の固定小数）を作る（段 3）。本文の欄の左上が原点で、縦は行の高さの
+// 1 行を欄の上下の中央に置く。升の大きさ（窓の大きさや DPI）が替われば home も替わる。
+void verify_unravel_homes()
+{
+    constexpr core::LayoutRect content{100, 50, 1'100, 850};
+    const auto row = win32::idle_play_home({300, 250, 700, 270}, content, 10.0F, 20);
+    expect(row.x == 20 * 256 && row.y == 10 * 256, "a row's home is its label corner in cells");
+    const auto title = win32::idle_play_home({300, 90, 700, 120}, content, 10.0F, 20);
+    expect(title.x == 20 * 256 && title.y == (2 * 256) + 64,
+           "the taller title is centred on one line height");
+    const auto doubled = win32::idle_play_home({300, 250, 700, 270}, content, 20.0F, 40);
+    expect(doubled.x == 10 * 256 && doubled.y == (5 * 256) - 64,
+           "a larger cell (another DPI) gives another home");
+    const auto above = win32::idle_play_home({50, 10, 90, 30}, content, 10.0F, 20);
+    expect(above.x < 0 && above.y < 0 &&
+               win32::idle_play_home({300, 250, 700, 270}, content, 0.0F, 20).x == 0,
+           "a home above or left of the body stays outside and a missing cell gives the origin");
+}
+
 void verify_glyph_layouts()
 {
     SoftwareTarget target;
@@ -267,6 +332,8 @@ void verify_idle_play_paint()
 {
     verify_veil_stroke_nib();
     verify_ink_themes();
+    verify_unravel_veil();
+    verify_unravel_homes();
     verify_glyph_layouts();
     verify_window_parts();
     verify_idle_play_timers();

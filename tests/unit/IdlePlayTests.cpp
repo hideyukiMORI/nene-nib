@@ -11,6 +11,7 @@
 #include "CaretMotion.hpp"
 #include "CaretMotionTick.hpp"
 #include "CommandText.hpp"
+#include "DecodeNoise.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
@@ -149,26 +150,32 @@ using Kinds = std::vector<core::IdlePlayKind>;
     return core::feature_set(settings, core::EditorFeature::idle_play_unravel, unravel);
 }
 
-// オンの案の集合（段 2・決定 7.1 の甲）。C は絵が入る段 3 まで、名前がオンでも集合に入らない。
+// オンの案の集合（段 2・決定 7.1 の甲）。段 3 で C も集合に入る。
 void verify_kind_sets()
 {
     expect(core::idle_play_kinds(core::default_editor_settings()) ==
-               Kinds{core::IdlePlayKind::ink, core::IdlePlayKind::pen},
-           "by default A and B are on (C waits for its scene)");
-    expect(core::idle_play_kinds(kinds_set(false, true, true)) == Kinds{core::IdlePlayKind::pen} &&
+               Kinds{core::IdlePlayKind::ink, core::IdlePlayKind::pen, core::IdlePlayKind::unravel},
+           "by default A, B and C are on");
+    expect(core::idle_play_kinds(kinds_set(false, true, true)) ==
+                   Kinds{core::IdlePlayKind::pen, core::IdlePlayKind::unravel} &&
                core::idle_play_kinds(kinds_set(true, false, true)) ==
-                   Kinds{core::IdlePlayKind::ink},
+                   Kinds{core::IdlePlayKind::ink, core::IdlePlayKind::unravel} &&
+               core::idle_play_kinds(kinds_set(true, true, false)) ==
+                   Kinds{core::IdlePlayKind::ink, core::IdlePlayKind::pen},
            "turning a kind off leaves the others");
     expect(core::idle_play_kinds(kinds_set(false, false, false)).empty() &&
                !core::idle_play_any_kind(kinds_set(false, false, false)) &&
                core::idle_play_any_kind(core::default_editor_settings()),
            "all three off is the empty set");
-    expect(core::idle_play_kinds(kinds_set(false, false, true)).empty() &&
-               !core::idle_play_any_kind(kinds_set(false, false, true)),
-           "C alone is not chosen before its scene exists");
+    expect(core::idle_play_kinds(kinds_set(false, false, true)) ==
+                   Kinds{core::IdlePlayKind::unravel} &&
+               core::idle_play_any_kind(kinds_set(false, false, true)),
+           "C alone is the set of C (its scene exists from stage 3)");
     expect(core::idle_play_feature(core::IdlePlayKind::ink) == core::EditorFeature::idle_play_ink &&
                core::idle_play_feature(core::IdlePlayKind::pen) ==
-                   core::EditorFeature::idle_play_pen,
+                   core::EditorFeature::idle_play_pen &&
+               core::idle_play_feature(core::IdlePlayKind::unravel) ==
+                   core::EditorFeature::idle_play_unravel,
            "each kind reads its own features= name");
 }
 
@@ -201,6 +208,29 @@ void verify_kind_choice()
                            core::idle_play_kind_chosen(both, seed, std::nullopt);
     }
     expect(same, "the same seed chooses the same kind");
+}
+
+void verify_three_kind_choice()
+{
+    // 3 つともオンなら、前の回の案を除いた 2 つから選び、種によって 3 つのどれもが出る。
+    const Kinds all{core::IdlePlayKind::ink, core::IdlePlayKind::pen, core::IdlePlayKind::unravel};
+    bool fresh = true;
+    std::array<bool, 3> seen{};
+    for (std::uint32_t seed = 0; seed < 64; ++seed)
+    {
+        for (const auto last : all)
+        {
+            const auto chosen = core::idle_play_kind_chosen(all, seed, last);
+            fresh = fresh && chosen.has_value() && chosen != std::optional{last};
+        }
+        const auto first = core::idle_play_kind_chosen(all, seed, std::nullopt);
+        if (first.has_value())
+        {
+            seen.at(static_cast<std::size_t>(first.value())) = true;
+        }
+    }
+    expect(fresh && std::ranges::all_of(seen, [](bool shown) { return shown; }),
+           "with three kinds on the last kind is never chosen again and every kind comes");
 }
 
 // ---- --idle-play-scene ----
@@ -559,6 +589,242 @@ void verify_scene_fades()
            "the kind chooses the scene");
 }
 
+// ---- C「ほどけて組み直る」 ----
+
+// 起動画面の行の home（題は 2 行目・一覧は 5 行目から・左は 10 升と 12 升・縦は行の 1/4 下がる）。
+// 最後の行は左上の升（1 × 1 の格子にも入る）。
+constexpr std::array<core::IdlePlayLine, 4> homed{{
+    {"NeNe Nib", {10 * 256, 2 * 256}},
+    {"notes.md", {12 * 256, (5 * 256) + 64}},
+    {"日本語.txt", {12 * 256, (6 * 256) + 64}},
+    {"N", {0, 0}},
+}};
+// 1 周の frame の数と、home の字だけが見える frame（離れ始める前）・漂う frame・全部が戻った
+// frame・起動画面だけに戻った frame。
+constexpr std::uint32_t unravel_cycle = 760;
+constexpr std::uint32_t unravel_resting = 15;
+constexpr std::uint32_t unravel_drifting = 300;
+constexpr std::uint32_t unravel_returned = 690;
+constexpr std::uint32_t unravel_cleared = 700;
+
+// 40 字の 'a' の 1 行（home は 80 × 24 の格子の左の端・10 行目）。
+constexpr std::string_view row_text = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+constexpr std::int32_t row_y = 10 * 256;
+constexpr std::array<core::IdlePlayLine, 1> row{{{row_text, {0, row_y}}}};
+
+[[nodiscard]] core::IdlePlayScene unravel_row(std::uint32_t frame)
+{
+    return core::idle_unravel_scene(7, frame, wide_grid, row);
+}
+
+// 'a' が home に着いている列（字の升の番号）。
+[[nodiscard]] std::vector<std::int32_t> arrived_columns(const core::IdlePlayScene &scene)
+{
+    std::vector<std::int32_t> columns;
+    for (const auto &glyph : scene.glyphs)
+    {
+        if (glyph.text == "a" && glyph.at.y == row_y && glyph.at.x % 256 == 0)
+        {
+            columns.push_back(glyph.at.x / 256);
+        }
+    }
+    std::ranges::sort(columns);
+    const auto repeated = std::ranges::unique(columns);
+    columns.erase(repeated.begin(), repeated.end());
+    return columns;
+}
+
+[[nodiscard]] bool empty_scene(const core::IdlePlayScene &scene)
+{
+    return scene.veil == 0 && scene.glyphs.empty() && scene.strokes.empty() &&
+           !scene.nib.has_value();
+}
+
+void verify_unravel_bounds()
+{
+    for (const auto grid : {wide_grid, tall_grid, core::IdlePlayGrid{20, 8},
+                            core::IdlePlayGrid{6, 3}, core::IdlePlayGrid{1, 1}})
+    {
+        bool ok = true;
+        bool drew = false;
+        for (std::uint32_t frame = 0; frame < 3'000; frame += 7)
+        {
+            const auto scene = core::idle_unravel_scene(0xC0FFEEU, frame, grid, homed);
+            ok = ok && ink_inside(scene, grid) && scene.strokes.empty() && !scene.nib.has_value();
+            drew = drew || !scene.glyphs.empty();
+        }
+        expect(ok, "the unravel scene stays inside the grid and under its limits");
+        expect(drew, "the unravel scene draws the start screen letters");
+    }
+    const auto late =
+        core::idle_unravel_scene(0xC0FFEEU, 2'160'000 + unravel_drifting, wide_grid, homed);
+    expect(ink_inside(late, wide_grid) && !late.glyphs.empty() && late.veil == 255,
+           "ten hours in the letters still drift inside the grid");
+    constexpr std::array<core::IdlePlayLine, 1> blank{{{"", {}}}};
+    constexpr std::array<core::IdlePlayLine, 1> away{{{"NeNe Nib", {-256, 30 * 256}}}};
+    expect(empty_scene(core::idle_unravel_scene(1, unravel_drifting, {0, 24}, homed)) &&
+               empty_scene(core::idle_unravel_scene(1, unravel_drifting, wide_grid, {})) &&
+               empty_scene(core::idle_unravel_scene(1, unravel_drifting, wide_grid, blank)) &&
+               empty_scene(core::idle_unravel_scene(1, unravel_drifting, wide_grid, away)),
+           "an empty grid, no lines, only empty names or lines outside the grid draw nothing and "
+           "keep the start screen");
+}
+
+// 始まり: 周の頭は何も描かず、離れ始める前は home の字だけ。途中: 起動画面を隠し切り、字は漂う。
+// 終わり: 全部の字が home に戻り、周の終わりは演出の無い起動画面と同じ（veil 0・字 0）。
+void verify_unravel_cycle()
+{
+    expect(empty_scene(unravel_row(0)), "the first frame of a cycle draws nothing");
+    const auto resting = unravel_row(unravel_resting);
+    bool at_home = resting.glyphs.size() == row_text.size() && resting.veil > 0;
+    for (std::size_t index = 0; index < resting.glyphs.size(); ++index)
+    {
+        const auto &glyph = resting.glyphs.at(index);
+        at_home = at_home && glyph.text == "a" && glyph.tint == core::IdleTint::text &&
+                  glyph.at.x == static_cast<std::int32_t>(index) * 256 && glyph.at.y == row_y;
+    }
+    expect(at_home, "before they leave the letters sit at their home cells");
+    const auto drifting = unravel_row(unravel_drifting);
+    expect(drifting.veil == 255 && drifting.glyphs.size() == row_text.size() &&
+               arrived_columns(drifting).size() < row_text.size() / 2,
+           "in the middle the start screen is covered and the letters drift away");
+    const auto returned = unravel_row(unravel_returned);
+    bool back = returned.glyphs.size() == row_text.size();
+    for (std::size_t index = 0; index < returned.glyphs.size(); ++index)
+    {
+        const auto &glyph = returned.glyphs.at(index);
+        back = back && glyph.text == "a" && glyph.tint == core::IdleTint::text &&
+               glyph.at.x == static_cast<std::int32_t>(index) * 256 && glyph.at.y == row_y;
+    }
+    expect(back, "every letter comes back exactly to its home cell");
+    bool cleared = true;
+    for (std::uint32_t frame = unravel_cleared; frame < unravel_cycle; ++frame)
+    {
+        cleared = cleared && empty_scene(unravel_row(frame)) &&
+                  empty_scene(unravel_row(frame + (unravel_cycle * 3)));
+    }
+    expect(cleared, "the end of every cycle is the start screen without the play");
+    expect(empty_scene(unravel_row(unravel_cycle)) &&
+               same_scene(unravel_row(unravel_cycle + unravel_resting), resting),
+           "the next cycle starts again from the home cells");
+}
+
+// 戻る順は左から（20 升より左の字は先に着く）・着いた先頭の字だけ accent・戻る途中は乱れた字。
+// 着いた列があれば、その列より 20 升以上左の列は全部着いている。
+[[nodiscard]] bool arrived_from_left(const std::vector<std::int32_t> &columns)
+{
+    // columns は昇順で重ならない。いちばん右の列の 20 升左までが 0 から欠けずに並んでいればよい
+    // （その位置の値が位置と同じ）。
+    if (columns.empty() || columns.back() < 20)
+    {
+        return true;
+    }
+    const auto needed = static_cast<std::size_t>(columns.back() - 20);
+    return needed < columns.size() && columns.at(needed) == static_cast<std::int32_t>(needed);
+}
+
+// accent の字は home に着いた本物の 'a' だけ。
+[[nodiscard]] bool accent_at_home(const core::IdleGlyph &glyph)
+{
+    return glyph.tint != core::IdleTint::accent ||
+           (glyph.text == "a" && glyph.at.y == row_y && glyph.at.x % 256 == 0);
+}
+
+[[nodiscard]] bool accented(const core::IdleGlyph &glyph)
+{
+    return glyph.tint == core::IdleTint::accent;
+}
+
+[[nodiscard]] bool scrambled(const core::IdleGlyph &glyph)
+{
+    return std::ranges::find(core::decode_noise_glyphs, glyph.text) !=
+           core::decode_noise_glyphs.end();
+}
+
+void verify_unravel_return()
+{
+    bool leftward = true;
+    bool headed = false;
+    bool accent_home = true;
+    bool noisy = false;
+    for (std::uint32_t frame = 440; frame < unravel_cleared; ++frame)
+    {
+        const auto scene = unravel_row(frame);
+        leftward = leftward && arrived_from_left(arrived_columns(scene));
+        headed = headed || std::ranges::any_of(scene.glyphs, accented);
+        accent_home = accent_home && std::ranges::all_of(scene.glyphs, accent_at_home);
+        noisy = noisy || std::ranges::any_of(scene.glyphs, scrambled);
+    }
+    expect(leftward, "the letters come back from the left");
+    expect(headed && accent_home, "only the letters that just arrived home are accent");
+    expect(noisy, "a returning letter is scrambled with the decode noise first");
+}
+
+// 幅 0 の字は前の字に付いたまま動き、全角は 2 升。同じ種と frame なら同じ絵、種が違えば違う絵。
+// 格子が替わる（窓の大きさや DPI）と、入らなくなった行は描かず、残りは新しい格子の中。
+void verify_unravel_cells_and_seeds()
+{
+    constexpr std::array<core::IdlePlayLine, 1> marked{{{"\xE6\x97\xA5"
+                                                         "e\xCC\x81",
+                                                         {0, 0}}}};
+    const auto cells = core::idle_unravel_scene(3, unravel_resting, wide_grid, marked);
+    expect(cells.glyphs.size() == 2 && cells.glyphs.at(0).text == "\xE6\x97\xA5" &&
+               cells.glyphs.at(1).text == "e\xCC\x81" && cells.glyphs.at(1).at.x == 512,
+           "a wide letter takes two cells and a combining mark moves with its letter");
+    bool joined_marks = true;
+    for (std::uint32_t frame = 0; frame < unravel_cycle; frame += 5)
+    {
+        for (const auto &glyph : core::idle_unravel_scene(3, frame, wide_grid, marked).glyphs)
+        {
+            joined_marks = joined_marks && glyph.text != "\xCC\x81";
+        }
+    }
+    expect(joined_marks, "the combining mark never drifts alone");
+    expect(same_scene(core::idle_unravel_scene(7, 500, wide_grid, homed),
+                      core::idle_unravel_scene(7, 500, wide_grid, homed)),
+           "the same seed and frame draw the same unravel scene");
+    expect(!same_scene(core::idle_unravel_scene(7, unravel_drifting, wide_grid, homed),
+                       core::idle_unravel_scene(8, unravel_drifting, wide_grid, homed)),
+           "another seed sends the letters elsewhere");
+    constexpr core::IdlePlayGrid shrunk{12, 4};
+    const auto small = core::idle_unravel_scene(7, unravel_returned, shrunk, homed);
+    expect(ink_inside(small, shrunk) && small.glyphs.size() == 3,
+           "a smaller grid keeps the rows whose home still fits (NeNe Nib cut at the edge and N)");
+}
+
+// 1 周の veil の上がり下がりが折り返した回数。
+[[nodiscard]] int unravel_veil_turns()
+{
+    int turns = 0;
+    int last_step = 0;
+    std::uint8_t last = 0;
+    for (std::uint32_t frame = 0; frame < unravel_cycle; ++frame)
+    {
+        const auto veil = core::idle_unravel_scene(7, frame, wide_grid, homed).veil;
+        const int step = static_cast<int>(veil > last) - static_cast<int>(veil < last);
+        turns += (step != 0 && last_step != 0 && step != last_step) ? 1 : 0;
+        last_step = step != 0 ? step : last_step;
+        last = veil;
+    }
+    return turns;
+}
+
+// C は入口でも起動画面を隠し切る（veil 100%）。止めると同じ入口で薄れて消える。veil は 1 周に 1 回
+// 上がって 1 回下がるだけ（20 frame より短い周期で折り返さない）。
+void verify_unravel_entrance()
+{
+    const core::IdlePlayView view{core::IdlePlayKind::unravel, 7, 1, unravel_drifting,
+                                  std::nullopt};
+    const auto shown = core::idle_play_scene(view, wide_grid, homed);
+    expect(shown.veil == 255 && !shown.glyphs.empty(), "C covers the start screen fully");
+    auto left = view;
+    left.left_frame = unravel_drifting;
+    left.frame = unravel_drifting + core::idle_play_leave_frames;
+    expect(empty_scene(core::idle_play_scene(left, wide_grid, homed)),
+           "about 0.15 seconds after the stop C is gone");
+    expect(unravel_veil_turns() == 1, "the veil of C rises once and falls once in a cycle");
+}
+
 // ---- --idle-play ----
 
 [[nodiscard]] app::IdlePlayTick tick_of(std::uint32_t number,
@@ -604,10 +870,15 @@ void verify_start_and_signal()
            "nine quiet checks after the first do not start the play");
     const auto started = controller.apply(tick_of(input));
     const auto view = controller.frame().idle_play;
+    // 案は既定でオンの 3 つから種で選ぶ（段 3 で C が入り、段 1 の種 5・回 1 は B
+    // ではなくなった）。
+    const auto chosen =
+        core::idle_play_kind_chosen(core::idle_play_kinds(core::default_editor_settings()),
+                                    view.value_or(core::IdlePlayView{}).seed, std::nullopt);
     expect(started.repaint && view.has_value() && controller.idle_play_running() &&
-               view.value().kind == core::IdlePlayKind::pen && view.value().frame == 0 &&
+               std::optional{view.value().kind} == chosen && view.value().frame == 0 &&
                !view.value().left_frame.has_value(),
-           "the tenth quiet check starts the pen play");
+           "the tenth quiet check starts the play chosen by its seed");
     const auto serial = view.value_or(core::IdlePlayView{}).serial;
     applied(controller, app::CaretMotionTick{{}, {}, {serial, 1'000}});
     expect(controller.frame().idle_play.value_or(core::IdlePlayView{}).frame == 60,
@@ -807,27 +1078,34 @@ kinds_played(const core::EditorSettings &settings, std::size_t runs)
 // ない（idleplay がオンでも）。同じ合図の列なら同じ案。
 void verify_kinds_played()
 {
-    const auto both = kinds_played(core::default_editor_settings(), 4);
-    bool alternating = std::ranges::all_of(both, [](const auto &kind) { return kind.has_value(); });
-    for (std::size_t index = 1; index < both.size(); ++index)
+    const auto changing = [](const std::vector<std::optional<core::IdlePlayKind>> &played)
     {
-        alternating = alternating && both.at(index) != both.at(index - 1);
-    }
-    expect(alternating, "with A and B on the same kind never plays twice in a row");
-    expect(both == kinds_played(core::default_editor_settings(), 4),
+        bool fresh = std::ranges::all_of(played, [](const auto &kind) { return kind.has_value(); });
+        for (std::size_t index = 1; index < played.size(); ++index)
+        {
+            fresh = fresh && played.at(index) != played.at(index - 1);
+        }
+        return fresh;
+    };
+    const auto all = kinds_played(core::default_editor_settings(), 6);
+    expect(changing(all), "with A, B and C on the same kind never plays twice in a row");
+    expect(changing(kinds_played(kinds_set(true, true, false), 4)),
+           "with A and B on the same kind never plays twice in a row");
+    expect(all == kinds_played(core::default_editor_settings(), 6),
            "the same signals choose the same kinds");
     using Played = std::vector<std::optional<core::IdlePlayKind>>;
     expect(kinds_played(kinds_set(true, false, false), 3) == Played(3, core::IdlePlayKind::ink) &&
-               kinds_played(kinds_set(false, true, true), 3) == Played(3, core::IdlePlayKind::pen),
+               kinds_played(kinds_set(false, true, false), 3) ==
+                   Played(3, core::IdlePlayKind::pen) &&
+               kinds_played(kinds_set(false, false, true), 3) ==
+                   Played(3, core::IdlePlayKind::unravel),
            "with one kind on that kind plays every time");
-    for (const auto &settings : {kinds_set(false, false, false), kinds_set(false, false, true)})
-    {
-        Editing editing(SettingsReading{std::optional<core::EditorSettings>{settings}});
-        const auto presented = editing.controller().apply(app::FirstFramePresented{});
-        reach(editing.controller());
-        expect(!presented.idle_play_timer.has_value() && !editing.controller().idle_play_running(),
-               "with no kind on (or only C before its scene) no timer is asked and nothing plays");
-    }
+    Editing editing(
+        SettingsReading{std::optional<core::EditorSettings>{kinds_set(false, false, false)}});
+    const auto presented = editing.controller().apply(app::FirstFramePresented{});
+    reach(editing.controller());
+    expect(!presented.idle_play_timer.has_value() && !editing.controller().idle_play_running(),
+           "with no kind on no timer is asked and nothing plays");
 }
 
 void verify_feature_off()
@@ -853,6 +1131,7 @@ void verify_idle_play_gate_scope()
     verify_frame_and_seed();
     verify_kind_sets();
     verify_kind_choice();
+    verify_three_kind_choice();
 }
 
 void verify_idle_play_scene_scope()
@@ -866,6 +1145,11 @@ void verify_idle_play_scene_scope()
     verify_ink_grids();
     verify_scene_fades();
     verify_no_flashing();
+    verify_unravel_bounds();
+    verify_unravel_cycle();
+    verify_unravel_return();
+    verify_unravel_cells_and_seeds();
+    verify_unravel_entrance();
 }
 
 void verify_idle_play_scope()

@@ -32,4 +32,8 @@ using IdleCells = std::pair<std::vector<IdleCell>, std::int32_t>;
 
 // 0〜256 の進みを、出だしと終わりで緩む進みにする（3u² − 2u³・端は 0 と 256 のまま）。
 [[nodiscard]] std::int32_t idle_smoothed(std::int32_t progress) noexcept;
+
+// 波（正弦）の値 −256〜256。turn は 1 周を 65,536 とする角度（下位 16 ビットだけを読む）。三角関数
+// （libm）を使わず、4 分の 1 周の 17 点の表を線形に補う（決定 4 の「表の線形補間」・C の漂い）。
+[[nodiscard]] std::int32_t idle_wave(std::uint32_t turn) noexcept;
 } // namespace nenenib::core

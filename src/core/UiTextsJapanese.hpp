@@ -611,6 +611,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "ペン先が橙の線を引きながら名前を 1 行ずつ書く"},
     {UiMessage::settings_idle_play_unravel_name, "演出: ほどけて組み直る"},
     {UiMessage::settings_idle_play_unravel_description,
-     "起動画面の字がほどけて漂い、元の位置へ戻る（準備中・オンでもまだ出ない）"},
+     "起動画面の字がほどけて漂い、左から読み解かれるように元の位置へ戻る"},
 }};
 } // namespace nenenib::core

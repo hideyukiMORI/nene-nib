@@ -558,6 +558,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::settings_idle_play_pen_description, "笔尖一边画出橙色的线一边逐行书写名称"},
     {UiMessage::settings_idle_play_unravel_name, "动画：散开与重组"},
     {UiMessage::settings_idle_play_unravel_description,
-     "启动画面的文字散开漂浮后回到原位（准备中，打开也暂不显示）"},
+     "启动画面的文字散开漂浮，再从左往右像被解读一样回到原位"},
 }};
 } // namespace nenenib::core

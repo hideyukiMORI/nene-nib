@@ -69,7 +69,7 @@ inline constexpr std::array<FeatureCost, 20> feature_costs{{
      UiMessage::settings_idle_play_name, UiMessage::settings_idle_play_description},
     // 案ごとの名前（甲・hide の決め 2026-12-07）。どれも既定オンで、切るときは `no_idleplay_ink`
     // など。オンの案が 1 つならその案、2 つ以上ならその中から選ぶ（ADR 0203 の決定 7.1・#2205 段
-    // 2）。C の絵は段 3 で、それまでは名前がオンでも選ばれない。
+    // 2・C の絵は段 3）。
     {EditorFeature::idle_play_ink, "idleplay_ink", true, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_idle_play_ink_name, UiMessage::settings_idle_play_ink_description},
     {EditorFeature::idle_play_pen, "idleplay_pen", true, FeatureStorage::listed, 0, "", false,

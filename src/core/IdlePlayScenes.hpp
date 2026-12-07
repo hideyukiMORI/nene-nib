@@ -40,9 +40,24 @@ inline constexpr std::size_t idle_play_stroke_limit = 64;
 [[nodiscard]] IdlePlayScene idle_ink_scene(std::uint32_t seed, std::uint32_t frame,
                                            IdlePlayGrid grid, std::span<const IdlePlayLine> lines);
 
-// 入口（決定 4）。view.kind の閉じた switch が案の関数へ振り、起動画面に掛ける薄さ veil（上限は
-// idle_play_veil_percent）と、始まりの約 1 秒の濃くなり（idle_play_fade_frames）と、止めた後の
-// 薄れ（left_frame から idle_play_leave_frames）を全部の字・線・ペン先の不透明度に掛ける。
+// C「ほどけて組み直る」（段 3）。lines の 1 行ずつを、その home（起動画面で行が在る位置）から 1 字
+// （Vim の 1 文字）ずつ升に並べた字が、760 frame の 1
+// 周で、ほどけて格子の升へ漂い（上の行ほど早く・ 100 frame
+// で離れる）、左から順に（左の端から右の端まで 110 frame の遅れ）乱れた字（DecodeNoise） を経て 76
+// frame で home へ戻り、戻った先頭の字は 22 frame だけ accent。字はどれも text。1 周の始め の 60
+// frame で veil（起動画面を隠す本文の地・上限は 100%）と home の字が濃くなり、650 frame から 50
+// frame で両方が薄れ、700 frame から周の終わりまでは何も描かない（veil 0・字 0 ＝ 演出の無い起動
+// 画面のまま）。home が格子の外の行と、格子の右に入らない字は描かない。漂う字は格子の中に留まる。
+// lines が空（どの名前も空）か格子が空なら何も描かない（veil
+// 0）。終わらない（止めるまで繰り返す）。
+[[nodiscard]] IdlePlayScene idle_unravel_scene(std::uint32_t seed, std::uint32_t frame,
+                                               IdlePlayGrid grid,
+                                               std::span<const IdlePlayLine> lines);
+
+// 入口（決定 4）。view.kind の閉じた switch が案の関数へ振り、起動画面に掛ける薄さ veil（A と B は
+// idle_play_veil_percent・C は C の絵が決めた値で上限 100%）と、始まりの約 1
+// 秒の濃くなり（idle_play_fade_frames）と、止めた後の 薄れ（left_frame から
+// idle_play_leave_frames）を全部の字・線・ペン先の不透明度に掛ける。
 [[nodiscard]] IdlePlayScene idle_play_scene(const IdlePlayView &view, IdlePlayGrid grid,
                                             std::span<const IdlePlayLine> lines);
 } // namespace nenenib::core

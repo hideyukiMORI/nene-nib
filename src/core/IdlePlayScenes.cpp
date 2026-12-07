@@ -17,15 +17,28 @@ namespace
 constexpr std::uint32_t opaque = 255;
 constexpr std::uint32_t percent = 100;
 
+// A と B が起動画面に掛ける薄さ（上限・仮の値 75%）。C は起動画面の字そのものを絵が描くので、薄さ
+// （上限 100%）も C の絵が決める。
+constexpr std::uint8_t veil_most =
+    static_cast<std::uint8_t>((opaque * idle_play_veil_percent) / percent);
+
+[[nodiscard]] IdlePlayScene veiled(IdlePlayScene scene)
+{
+    scene.veil = veil_most;
+    return scene;
+}
+
 [[nodiscard]] IdlePlayScene drawn(const IdlePlayView &view, IdlePlayGrid grid,
                                   std::span<const IdlePlayLine> lines)
 {
     switch (view.kind)
     {
     case IdlePlayKind::ink:
-        return idle_ink_scene(view.seed, view.frame, grid, lines);
+        return veiled(idle_ink_scene(view.seed, view.frame, grid, lines));
     case IdlePlayKind::pen:
-        return idle_pen_scene(view.seed, view.frame, grid, lines);
+        return veiled(idle_pen_scene(view.seed, view.frame, grid, lines));
+    case IdlePlayKind::unravel:
+        return idle_unravel_scene(view.seed, view.frame, grid, lines);
     }
     std::unreachable();
 }
@@ -85,8 +98,7 @@ IdlePlayScene idle_play_scene(const IdlePlayView &view, IdlePlayGrid grid,
     auto scene = drawn(view, grid, lines);
     const std::uint32_t strength = strength_of(view);
     faded(scene, strength);
-    const std::uint32_t veil = (opaque * idle_play_veil_percent) / percent;
-    scene.veil = static_cast<std::uint8_t>((veil * strength) / opaque);
+    scene.veil = static_cast<std::uint8_t>((std::uint32_t{scene.veil} * strength) / opaque);
     return scene;
 }
 } // namespace nenenib::core

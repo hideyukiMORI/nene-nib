@@ -115,6 +115,11 @@ void verify_columns()
            "the 2 empty lines and the subject of #1958, the file limit, the 2 "
            "file names and the 2 applied counts and the 2 refused file names of #2004, the "
            "quick fix empty of #2005, the deleted mark of #1932 and 2 folder notices of #2102)");
+}
+
+// 言語ごとの列を、その言語で読む。
+void verify_column_reads()
+{
     expect(core::ui_text(core::UiMessage::tab_untitled, core::DisplayLanguage::english) ==
                "Untitled",
            "the English column is read for english");
@@ -312,6 +317,7 @@ void verify_chinese_translated()
 void verify_ui_texts_scope()
 {
     verify_columns();
+    verify_column_reads();
     verify_filling();
     verify_resolution();
     verify_japanese_save_and_palette();

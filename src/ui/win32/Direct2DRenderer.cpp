@@ -1929,7 +1929,7 @@ void Direct2DRenderer::draw_start_screen(const application::EditorFrame &frame,
                                                folder_key, dpi_, frame.language},
                                start_layouts_);
     painter.paint(view, layout.value(), frame.palette, body.band);
-    draw_idle_play(frame, body, view);
+    draw_idle_play(frame, body, view, layout.value());
 }
 
 void Direct2DRenderer::draw_status_guide(const application::EditorFrame &frame,

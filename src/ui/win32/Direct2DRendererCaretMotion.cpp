@@ -18,15 +18,21 @@
 #include "IdlePlay.hpp"
 #include "IdlePlayCanvas.hpp"
 #include "IdlePlayGrid.hpp"
+#include "IdlePlayHome.hpp"
 #include "IdlePlayLine.hpp"
 #include "IdlePlayScenes.hpp"
+#include "IdlePoint.hpp"
+#include "LayoutRect.hpp"
 #include "SaveState.hpp"
+#include "StartScreenLayout.hpp"
 #include "TabTitle.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace nenenib::ui::win32
@@ -35,6 +41,16 @@ namespace
 {
 // にじみの広がり（DIP）。
 constexpr float caret_glow_dips = 6.0F;
+
+// 演出の格子: 本文の欄を本文の書式の 1 升（幅 cell_width・高さは本文の行の高さ）で割った列と行。
+[[nodiscard]] core::IdlePlayGrid idle_play_grid(const core::BodyLayout &body,
+                                                float cell_width) noexcept
+{
+    const auto columns = static_cast<float>(core::width_of(body.content)) / cell_width;
+    return core::IdlePlayGrid{static_cast<std::uint16_t>(std::clamp(columns, 0.0F, 4096.0F)),
+                              static_cast<std::uint16_t>(std::clamp(
+                                  core::height_of(body.content) / body.line_height, 0, 4096))};
+}
 } // namespace
 
 using detail::to_color;
@@ -161,10 +177,12 @@ void Direct2DRenderer::paint_caret_sparks(const application::EditorFrame &frame,
 }
 
 // 字は題と一覧の名前（起動画面に出ている名前を書き直す・採用案 §3.2）。格子は本文の欄を本文の書式の
-// 1 升で割る。字組みは本文の書式で 1 字ずつ作る（保持は painter・BodyTextLayouts の枠を食わない）。
+// 1 升で割る。行の home は起動画面の配置の題の欄と行の項目の欄から作る（C が使う・段 3）。字組みは
+// 本文の書式で 1 字ずつ作る（保持は painter・BodyTextLayouts の枠を食わない）。
 void Direct2DRenderer::draw_idle_play(const application::EditorFrame &frame,
                                       const core::BodyLayout &body,
-                                      const application::StartScreenView &view)
+                                      const application::StartScreenView &view,
+                                      const core::StartScreenLayout &layout)
 {
     if (!frame.idle_play.has_value())
     {
@@ -179,23 +197,24 @@ void Direct2DRenderer::draw_idle_play(const application::EditorFrame &frame,
     {
         return;
     }
-    std::vector<core::DisplayText> names;
-    std::vector<core::IdlePlayLine> lines{core::IdlePlayLine{core::app_name, {}}};
-    for (const auto &entry : view.entries)
+    const auto home = [&body, width = cell.value().width](const core::LayoutRect &area)
+    { return idle_play_home(area, body.content, width, body.line_height); };
+    std::vector<std::pair<core::DisplayText, core::IdlePoint>> names;
+    for (std::size_t index = 0; index < view.entries.size() && index < layout.rows.size(); ++index)
     {
-        if (entry.path.has_value())
+        const auto &path = view.entries.at(index).path;
+        if (path.has_value())
         {
-            names.push_back(core::tab_title_for(entry.path.value(), core::SaveState::saved));
+            names.emplace_back(core::tab_title_for(path.value(), core::SaveState::saved),
+                               home(layout.rows.at(index).label));
         }
     }
-    for (const auto &name : names)
+    std::vector<core::IdlePlayLine> lines{core::IdlePlayLine{core::app_name, home(layout.title)}};
+    for (const auto &[name, at] : names)
     {
-        lines.push_back(core::IdlePlayLine{name.text(), {}});
+        lines.push_back(core::IdlePlayLine{name.text(), at});
     }
-    const auto columns = static_cast<float>(core::width_of(body.content)) / cell.value().width;
-    const core::IdlePlayGrid grid{static_cast<std::uint16_t>(std::clamp(columns, 0.0F, 4096.0F)),
-                                  static_cast<std::uint16_t>(std::clamp(
-                                      core::height_of(body.content) / body.line_height, 0, 4096))};
+    const auto grid = idle_play_grid(body, cell.value().width);
     const auto scene = core::idle_play_scene(frame.idle_play.value(), grid, lines);
     const IdlePlayCanvas canvas{
         context_.Get(),

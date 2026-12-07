@@ -18,11 +18,10 @@ namespace nenenib::core
 // （ARC-007・種は合図が運ぶ）。
 
 // 案の並び（IdlePlayKind の宣言の順・全部の値）。値を足すと下の static_assert が落ちる。
-inline constexpr std::array<IdlePlayKind, 2> idle_play_kind_order{IdlePlayKind::ink,
-                                                                  IdlePlayKind::pen};
+inline constexpr std::array<IdlePlayKind, 3> idle_play_kind_order{
+    IdlePlayKind::ink, IdlePlayKind::pen, IdlePlayKind::unravel};
 
-// 案の機能の名前（`features=` の行）。C の idle_play_unravel は段 3 が unravel
-// を足すまで、どの案にも 当たらない（名前がオンでも選ばれない）。
+// 案の機能の名前（`features=` の行）。
 [[nodiscard]] constexpr EditorFeature idle_play_feature(IdlePlayKind kind) noexcept
 {
     switch (kind)
@@ -31,6 +30,8 @@ inline constexpr std::array<IdlePlayKind, 2> idle_play_kind_order{IdlePlayKind::
         return EditorFeature::idle_play_ink;
     case IdlePlayKind::pen:
         return EditorFeature::idle_play_pen;
+    case IdlePlayKind::unravel:
+        return EditorFeature::idle_play_unravel;
     }
     return EditorFeature::idle_play;
 }

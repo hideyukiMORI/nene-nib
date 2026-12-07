@@ -651,7 +651,7 @@ inline constexpr UiTextColumn ui_texts_english{{
      "A pen nib writes the names line by line with an orange line"},
     {UiMessage::settings_idle_play_unravel_name, "Play: Unravel and Rejoin"},
     {UiMessage::settings_idle_play_unravel_description,
-     "The start screen letters unravel, drift and return to their places (not ready yet; "
-     "it does not appear even when on)"},
+     "The start screen letters unravel, drift across the grid and return to their places "
+     "from the left as if decoded"},
 }};
 } // namespace nenenib::core
