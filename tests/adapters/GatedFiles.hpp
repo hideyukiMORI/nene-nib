@@ -3,11 +3,13 @@
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
+#include "FileStamp.hpp"
 #include "FileWriteMode.hpp"
 #include "SealedBytes.hpp"
 
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <semaphore>
 #include <span>
 #include <string_view>
@@ -41,7 +43,7 @@ class GatedFiles final : public application::FilePort
         return files_.read(path, maximum_bytes);
     }
 
-    [[nodiscard]] std::expected<void, application::FileFailure>
+    [[nodiscard]] std::expected<std::optional<application::FileStamp>, application::FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           application::FileWriteMode mode) override
     {
@@ -65,6 +67,12 @@ class GatedFiles final : public application::FilePort
     [[nodiscard]] bool folder_exists(const core::FilePath &folder) const override
     {
         return files_.folder_exists(folder);
+    }
+
+    [[nodiscard]] std::expected<application::FileStamp, application::FileFailure>
+    stamp(const core::FilePath &path) const override
+    {
+        return files_.stamp(path);
     }
 
   private:
