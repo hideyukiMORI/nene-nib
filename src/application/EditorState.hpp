@@ -23,6 +23,7 @@
 #include "LanguageAnswers.hpp"
 #include "LineEnding.hpp"
 #include "LinkCardView.hpp"
+#include "OutsideQuestion.hpp"
 #include "ParkedTab.hpp"
 #include "PreviewPlacement.hpp"
 #include "PreviewTableGrip.hpp"
@@ -237,6 +238,15 @@ class EditorState final
     // が消す。
     [[nodiscard]] bool display_question() const noexcept;
     [[nodiscard]] EditorState with_display_question(bool question) const;
+    // 保存の前の確かめが立てた問い（ADR 0202 の決定 6）。display_question と同じく 1 意図だけ立ち、
+    // with_intent_cleared が消す。
+    [[nodiscard]] const std::optional<OutsideQuestion> &outside_question() const noexcept;
+    // 消すのは with_intent_cleared と、同じ意図の中で保存が通ったとき（値なし・#2166 のレビュー
+    // m1）。
+    [[nodiscard]] EditorState with_outside_question(std::optional<OutsideQuestion> question) const;
+    // 読み直した本文から eol の旗を決め直す（ADR 0188 の決定 1 の口・ADR 0202 の 2026-12-07 の
+    // 追補 2）。undo に載せない値で、改行の形の置き直しと同じく読み直しの道だけが使う。
+    [[nodiscard]] EditorState with_vim_end_of_line_redecided() const;
 
     // タブ（ADR 0056 の決定 1・2）。上の欄と関数はどれも「アクティブな文書」のもので、ほかの
     // タブは不変の束として脇に置く。タブの本数は脇の束の数 + 1。
@@ -467,6 +477,7 @@ class EditorState final
     bool syntax_enabled_ = true;
     DisplayInquiry display_inquiry_ = DisplayInquiry::unjudged;
     bool display_question_ = false;
+    std::optional<OutsideQuestion> outside_question_;
     core::Appearance appearance_;
     core::EditMode mode_;
     core::DisplayLanguage display_language_ = core::DisplayLanguage::japanese;

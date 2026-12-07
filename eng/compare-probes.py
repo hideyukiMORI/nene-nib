@@ -212,7 +212,8 @@ WORKLOADS = ("controller-open-utf8-16mib", "buffer-from-utf8-16mib",
              'controller-word-table-rebuilt-ascii-1mib',
              'controller-word-table-first-japanese-1mib',
              'controller-word-table-second-japanese-1mib',
-             'controller-word-table-rebuilt-japanese-1mib')
+             'controller-word-table-rebuilt-japanese-1mib',
+             'controller-save-stamped-utf8-16mib')
 ORDER = ("before", "after", "after", "before")
 
 
@@ -551,7 +552,7 @@ def fixed_input(workload: str) -> bytes:
         return b"x" * 200
     if workload == "controller-vim-record-insert-2000":
         return b"x" * 2000
-    if workload in WORKLOADS[24:26]:
+    if workload in (*WORKLOADS[24:26], "controller-save-stamped-utf8-16mib"):
         return fixed_input("controller-open-utf8-16mib")
     if workload in WORKLOADS[26:31]:
         return (b"a" * 78 + b"\r\n") * 4096

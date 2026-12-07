@@ -2,6 +2,7 @@
 #include "EditorControllerDetail.hpp"
 #include "FormattingPieces.hpp"
 #include "PaneView.hpp"
+#include "ReloadedBytes.hpp"
 
 #include "CaretMove.hpp"
 #include "ClipboardText.hpp"
@@ -345,6 +346,13 @@ using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
     return core::marks_block_adjusted(marks, before, block_lines);
 }
 
+// 読み直しは行の規則 shifted と同じ（ADR 0202 の 2026-12-07 の追補 2）。
+[[nodiscard]] core::VimMarks marks_by(const core::VimMarks &marks, const core::TextBuffer &before,
+                                      const core::Edit &edit, ReloadedBytes /*reloaded*/)
+{
+    return core::marks_adjusted(marks, before, edit);
+}
+
 // 整形の編集の列も編集ごとに直す（#1997 のレビュー R1）。
 [[nodiscard]] core::VimMarks marks_by(const core::VimMarks &marks, const core::TextBuffer &before,
                                       const core::Edit & /*edit*/,
@@ -370,6 +378,11 @@ other_pane_pieces(std::span<const core::VimBlockEdit> /*block_lines*/)
 other_pane_pieces(const FormattingPieces &formatted)
 {
     return formatted.pieces;
+}
+
+[[nodiscard]] std::span<const core::VimBlockEdit> other_pane_pieces(ReloadedBytes /*reloaded*/)
+{
+    return {};
 }
 
 // 境界が動いたか（同じ向き・同じ帯の長さで first の長さが違う）。帯の長さが違えば窓の大きさ・面の
@@ -423,7 +436,10 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     // 決定 2）。
     const core::Offset restore = state_.selection().caret;
     // eol の旗が立つ文書の最後の改行（ADR 0188 の決定 3 (a)）。範囲と本文を直すのはここの 1 か所。
-    const auto [range, text] = vim_end_of_line_kept(asked, typed);
+    // 読み直しは読んだバイトの通りに当てる（ADR 0202 の 2026-12-07 の追補 2）。
+    const auto [range, text] = std::holds_alternative<ReloadedBytes>(lines)
+                                   ? std::pair{asked, std::string(typed)}
+                                   : vim_end_of_line_kept(asked, typed);
     std::string removed = state_.text().text_range(range.begin, range.end);
     // 空の置き換えは本文に触れない。engine の印があれば鍵の終わりに push_empty_unit が空の単位を
     // 積む（ADR 0181 の決定 3）。

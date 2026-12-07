@@ -30,10 +30,16 @@ enum class SaveStep
         return SaveStep::save;
     case SaveAnswer::discard:
         return SaveStep::close_discarding;
+    // 外の変更の問いの答え（ADR 0202 の決定 6）はこの問いでは出ないので、キャンセルと同じ側へ倒す。
+    case SaveAnswer::save_elsewhere:
+    case SaveAnswer::reload:
     case SaveAnswer::cancel:
         switch (question)
         {
         case SaveQuestion::unsaved:
+        case SaveQuestion::changed_outside:
+        case SaveQuestion::changed_outside_closing:
+        case SaveQuestion::missing_outside:
             return SaveStep::stay;
         case SaveQuestion::rendering_lost:
             return SaveStep::close_keeping;

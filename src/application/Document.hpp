@@ -1,6 +1,8 @@
 #pragma once
 
+#include "DiskState.hpp"
 #include "FilePath.hpp"
+#include "FileStamp.hpp"
 #include "IndentGuide.hpp"
 #include "IndentUnit.hpp"
 #include "Language.hpp"
@@ -36,6 +38,12 @@ struct Document
     // indent_guide_width を使う）。表示だけの値で、編集・保存では推し当て直さず、設定にもタブの
     // 一覧にも入れない。
     std::optional<core::IndentUnit> indent_unit = std::nullopt;
+    // 読んだとき・保存したときのファイルの印（ADR 0202 の決定 1）。値なしは「知らない」（無題・印を
+    // 読めなかった・自動退避から戻した文書）で、保存の前の確かめをしない。書くのは opened_record・
+    // saved_document・reloaded_document と、保存の前の確かめで中身が同じだったときの 4 か所だけ。
+    std::optional<FileStamp> stamp = std::nullopt;
+    // 外の様子（決定 1）。段 1 で立てるのは agreed と missing（保存の直前にファイルが無かった）。
+    DiskState disk = DiskState::agreed;
 };
 // saved_position は保存時点の EditHistory::content_position（本文を変えたと
 // 数える単位の数・ADR 0181 の決定 4）。履歴の位置ではないので、本文を変えない
@@ -98,13 +106,34 @@ struct Document
 }
 
 // 保存が成功した文書（ADR 0010 の決定 7・追補 #1049 の決定 1）。保存の改行の形は保ち、保存時点の
-// 形は今の形になる。
+// 形は今の形になる。印は書いた後の印（ADR 0202 の決定 1・読めなければ値なし）で、外の様子は合う。
+// 書いた後の印は stamped_as で添える（引数を 4 つまでに保つ）。
 [[nodiscard]] inline Document saved_document(const Document &document, core::FilePath path,
                                              core::TextEncoding encoding, std::size_t position)
 {
     return Document{std::move(path),      encoding,     position,
                     document.line_ending, std::nullopt, std::nullopt,
-                    document.indent_unit};
+                    document.indent_unit, std::nullopt, DiskState::agreed};
+}
+
+// ファイルと合った文書に、そのときの印を添える（ADR 0202 の決定 1・保存の後）。
+[[nodiscard]] inline Document stamped_as(Document document, std::optional<FileStamp> stamp)
+{
+    document.stamp = stamp;
+    document.disk = DiskState::agreed;
+    return document;
+}
+
+// 読み直した文書（ADR 0202 の決定 5）。保存時点は読み直した後の本文の位置、文字コードは読んだ値、
+// 保存の改行の形と保存時点の形は値なし（本文の形のまま）、印は読んだ印で、外の様子は合う。未保存の
+// 判定は save_state_of の 1 か所のまま（undo で戻すと位置が変わって未保存になる）。
+[[nodiscard]] inline Document reloaded_document(const Document &document,
+                                                core::TextEncoding encoding, std::size_t position,
+                                                std::optional<FileStamp> stamp)
+{
+    return Document{document.path,        encoding,     position,
+                    std::nullopt,         std::nullopt, std::nullopt,
+                    document.indent_unit, stamp,        DiskState::agreed};
 }
 
 // 段の幅の推し当ての入口（ADR 0193 の決定 7 と 2026-11-23 の追補）。名前のある文書だけが本文の
@@ -118,12 +147,14 @@ guessed_unit_of(const std::optional<core::FilePath> &path, const core::TextBuffe
 }
 
 // 開いた本文から作る文書（ADR 0193 の決定 7）。開く道（open_read）とまだ読んでいない文書を読む道
-// （loaded_tab）はどちらもここを通る。
+// （loaded_tab）はどちらもここを通る。印は読みの結果の印（ADR 0202 の決定 1）。
 [[nodiscard]] inline Document opened_record(core::FilePath path, core::TextEncoding encoding,
-                                            const core::TextBuffer &text)
+                                            const core::TextBuffer &text,
+                                            std::optional<FileStamp> stamp)
 {
     Document document{std::move(path), encoding, std::size_t{0}};
     document.indent_unit = guessed_unit_of(document.path, text);
+    document.stamp = stamp;
     return document;
 }
 
