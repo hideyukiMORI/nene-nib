@@ -47,8 +47,9 @@ struct InputText
 // 入れて探す・#1643）。ほかの制御文字は同じく閉じた失敗。
 [[nodiscard]] std::expected<InputText, ExFailure> inserted_tab_input(const InputText &input,
                                                                      std::string_view text);
-// 左右・Home / End・Backspace / Delete・語の前と行頭までの削除（#1550）。補完と一覧の送りは
-// ここでは動かない（持つ型が決める）。
+// 左右・Home / End・Backspace / Delete・語の前と行頭までの削除（#1550）・Vim の行頭行末と
+// 空白で切る語の左右（#2192）。補完と一覧の送りと履歴とレジスタの待ちはここでは動かない（持つ型
+// が決める）。
 [[nodiscard]] InputText edited_input(const InputText &input, CommandEdit edit);
 // 行があふれているか（上限を超えている・差し込みを捨てた）。あふれた行の確定は断る（#1568）。
 [[nodiscard]] bool overflows(const InputText &input) noexcept;

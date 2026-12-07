@@ -900,6 +900,11 @@ namespace detail
         return state.small_delete.value();
     case VimRegisterTarget::clipboard:
         return state.clipboard.value();
+    // `":` は文字単位（Vim の get_spec_reg の last_cmdline・#2192）。
+    case VimRegisterTarget::last_command_line:
+        return state.last_command_line == nullptr
+                   ? VimRegister{"", VimRegisterKind::uninitialized}
+                   : VimRegister{*state.last_command_line, VimRegisterKind::characters};
     }
     std::unreachable();
 }

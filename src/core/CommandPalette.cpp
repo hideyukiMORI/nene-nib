@@ -312,6 +312,14 @@ CommandPalette CommandPalette::paged(CommandEdit direction) const
     case CommandEdit::complete_previous:
     case CommandEdit::history_previous:
     case CommandEdit::history_next:
+    case CommandEdit::line_start:
+    case CommandEdit::line_end:
+    case CommandEdit::word_left:
+    case CommandEdit::word_right:
+    case CommandEdit::history_older:
+    case CommandEdit::history_newer:
+    case CommandEdit::register_paste:
+    case CommandEdit::cursor_big_word:
         return *this;
     }
     std::unreachable();
@@ -334,7 +342,16 @@ CommandPalette CommandPalette::edited(CommandEdit edit) const
         // 面の上下は候補の選択（ADR 0150 の決定 2）。入力の履歴は持たない（#725）。
     case CommandEdit::erase_word:
     case CommandEdit::erase_to_start:
-        // 面の Ctrl+W / Ctrl+U は Windows の標準のまま何もしない（D82・#1550）。
+        // 面の Ctrl+W / Ctrl+U は Windows の標準のまま何もしない（D82・#1550）。Vim の行だけの
+        // 行頭行末・語の左右・履歴・レジスタの待ち（#2192）も面では何もしない。
+    case CommandEdit::line_start:
+    case CommandEdit::line_end:
+    case CommandEdit::word_left:
+    case CommandEdit::word_right:
+    case CommandEdit::history_older:
+    case CommandEdit::history_newer:
+    case CommandEdit::register_paste:
+    case CommandEdit::cursor_big_word:
         return *this;
     case CommandEdit::left:
     case CommandEdit::right:

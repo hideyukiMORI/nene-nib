@@ -862,75 +862,16 @@ std::optional<core::VimRepeatFailure> EditorController::deliver_vim_key(const co
 
 std::optional<core::VimRepeatFailure> EditorController::command_key(const core::VimCharacter &key)
 {
+    // `<NL>`（Ctrl-J）は Vim の `:` `/` `?` の行では Enter と同じ（c_<NL>・`"ayy@a` で Ex の行が
+    // 流れる・#1696）。`Ctrl-R` の後ならレジスタの名前の側（何もしない）。
+    if (key.code == U'\n' && vim_command_line_active() && !state_.command_register_wait())
+    {
+        return confirmed_command();
+    }
     std::string utf8;
     core::append_utf8(utf8, key.code);
     accept(CommandText{std::move(utf8)});
     return std::nullopt;
-}
-
-// 入力行での特殊鍵の写し（ADR 0048 の決定 8）。窓と同じ EditCommand の写しで、入力行に意味の
-// 無い鍵は捨てる。再生の中の <Esc> は Vim の c_<Esc> と同じに確定する。
-std::optional<core::VimRepeatFailure> EditorController::command_key(core::VimSpecialKey key)
-{
-    switch (key)
-    {
-    case core::VimSpecialKey::enter:
-        return confirmed_command();
-    case core::VimSpecialKey::escape:
-        if (replay_depth_.has_value())
-        {
-            return submitted_command();
-        }
-        accept(CancelCommand{});
-        return std::nullopt;
-    case core::VimSpecialKey::backspace:
-        accept(EditCommand{core::CommandEdit::backspace});
-        return std::nullopt;
-    // `<Del>` は窓の Delete と同じ写し（Vim の c_<Del> は accept(EditCommand) が決める・#1325）。
-    case core::VimSpecialKey::delete_key:
-        accept(EditCommand{core::CommandEdit::erase});
-        return std::nullopt;
-    case core::VimSpecialKey::arrow_left:
-        accept(EditCommand{core::CommandEdit::left});
-        return std::nullopt;
-    case core::VimSpecialKey::arrow_right:
-        accept(EditCommand{core::CommandEdit::right});
-        return std::nullopt;
-    case core::VimSpecialKey::home:
-        accept(EditCommand{core::CommandEdit::home});
-        return std::nullopt;
-    case core::VimSpecialKey::end:
-        accept(EditCommand{core::CommandEdit::end});
-        return std::nullopt;
-    // 上下は窓と同じ履歴の前・次（Vim の再生の `<Up>` も履歴を引く・#1528 の実測）。
-    case core::VimSpecialKey::arrow_up:
-        return recalled_key(core::CommandEdit::history_previous);
-    case core::VimSpecialKey::arrow_down:
-        return recalled_key(core::CommandEdit::history_next);
-    // Vim の c_CTRL-U（行頭まで）と c_CTRL-W（語の前）。窓の Ctrl+U / Ctrl+W と同じ写し（#1550）。
-    case core::VimSpecialKey::control_u:
-        accept(EditCommand{core::CommandEdit::erase_to_start});
-        return std::nullopt;
-    case core::VimSpecialKey::control_w:
-        accept(EditCommand{core::CommandEdit::erase_word});
-        return std::nullopt;
-    case core::VimSpecialKey::control_r:
-    case core::VimSpecialKey::page_up:
-    case core::VimSpecialKey::page_down:
-    case core::VimSpecialKey::control_d:
-    case core::VimSpecialKey::control_f:
-    case core::VimSpecialKey::control_b:
-    case core::VimSpecialKey::control_v:
-    case core::VimSpecialKey::control_a:
-    case core::VimSpecialKey::control_x:
-    case core::VimSpecialKey::control_o:
-    case core::VimSpecialKey::control_e:
-    case core::VimSpecialKey::control_y:
-    case core::VimSpecialKey::control_n:
-    case core::VimSpecialKey::control_p:
-        return std::nullopt;
-    }
-    std::unreachable();
 }
 
 std::optional<core::VimRepeatFailure>
@@ -948,12 +889,16 @@ void EditorController::load_vim_clipboard(const core::VimKey &key)
     {
         return;
     }
+    place_vim_clipboard(core::vim_reads_unnamed_clipboard(state_.vim(), key));
+}
+
+void EditorController::place_vim_clipboard(bool unnamed)
+{
     const auto pasted = ports_.clipboard.read();
     auto value = pasted ? core::vim_register_of_clipboard(pasted.value())
                         : core::VimRegister{std::string{}, core::VimRegisterKind::uninitialized};
-    state_ = state_.with_vim(core::vim_reads_unnamed_clipboard(state_.vim(), key)
-                                 ? core::vim_unnamed_loaded(state_.vim(), std::move(value))
-                                 : core::vim_clipboard_loaded(state_.vim(), std::move(value)));
+    state_ = state_.with_vim(unnamed ? core::vim_unnamed_loaded(state_.vim(), std::move(value))
+                                     : core::vim_clipboard_loaded(state_.vim(), std::move(value)));
 }
 
 // `"+` へ書いた本文は文書の改行で OS へ出す（ADR 0051 の決定 7・Ctrl+C と同じ形）。書けなくても
