@@ -411,6 +411,18 @@ static_assert(adapters::autosave_flush_wait_milliseconds == 3000,
 static_assert(adapters::autosave_clear_wait_milliseconds == 5000,
               "the product clear waits 5,000 ms (ADR 0137 decision 5)");
 
+// (e) 引数を渡さずに作った adapter（製品の合成ルートと同じ作り方）は、flush 3,000 ms・clear
+// 5,000 ms の上限を持つ。既定引数が別の値（INFINITE など）に変わったら落ちる（#2049 のレビュー
+// m1）。
+void verify_product_limits(adapters::Win32Worker &worker, adapters::Win32FileAdapter &files)
+{
+    const adapters::Win32AutosaveAdapter autosave(worker, files, root_path(root_text));
+    expect(autosave.flush_limit() == 3000,
+           "an adapter made without limits waits 3,000 ms in flush (ADR 0137 decision 9)");
+    expect(autosave.clear_limit() == 5000,
+           "an adapter made without limits waits 5,000 ms in clear (ADR 0137 decision 5)");
+}
+
 // (e) flush の待ちには上限がある。ワーカーが別の仕事で塞がっていても、上限で戻って止まらない
 // （止まれば CTest の制限時間で落ちる）。上限 0 の adapter で、塞いだ仕事はセマフォで放す。
 // 順番待ちのまま上限が来るので、機械の速さに依らず false になる（#2049）。
@@ -458,8 +470,10 @@ void verify_clear_limit(adapters::Win32Worker &worker, adapters::Win32FileAdapte
     autosave.store(snapshot(13, std::nullopt, "無題", "writing"));
     gated.wait_entered();
     autosave.clear();
-    expect(gated.written() == 0,
-           "clear returns at its limit while a store is still writing (#2049)");
+    // 書きは門の前で止まっているので、フォルダは空のまま。上限で戻った clear が消せるものを消す。
+    expect(!exists(std::format(L"nib-autosave-files/gated/{}", own_hex())),
+           "clear returns at its limit while a store is still writing and removes what it can "
+           "(#2049)");
     gated.open(8);
     drain(worker);
     expect(signals == 0, "the store that finishes after clear does not signal");
@@ -1043,6 +1057,7 @@ void verify_autosave()
     expect(CreateDirectoryW(base, nullptr) != 0, "the temporary folder is made");
     adapters::Win32Worker worker;
     adapters::Win32FileAdapter files;
+    verify_product_limits(worker, files);
     {
         adapters::Win32AutosaveAdapter autosave(worker, files, root_path(root_text), INFINITE,
                                                 INFINITE);

@@ -35,12 +35,6 @@ class GatedFiles final : public application::FilePort
         gate_.release(count);
     }
 
-    // 門を通った write の数（門を開ける前に読めば、開いた後の書きと競合しない）。
-    [[nodiscard]] std::size_t written() const noexcept
-    {
-        return written_;
-    }
-
     [[nodiscard]] std::expected<core::SealedBytes, application::FileFailure>
     read(const core::FilePath &path, std::size_t maximum_bytes) override
     {
@@ -53,7 +47,6 @@ class GatedFiles final : public application::FilePort
     {
         entered_.release();
         gate_.acquire();
-        ++written_;
         return files_.write(path, parts, mode);
     }
 
@@ -78,6 +71,5 @@ class GatedFiles final : public application::FilePort
     application::FilePort &files_;
     std::counting_semaphore<> entered_{0};
     std::counting_semaphore<> gate_{0};
-    std::size_t written_ = 0;
 };
 } // namespace nenenib::tests

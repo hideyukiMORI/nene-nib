@@ -73,6 +73,16 @@ class Win32AutosaveAdapter final : public application::AutosavePort
     [[nodiscard]] std::expected<std::vector<std::byte>, application::AutosaveFailure>
     read(const application::AutosaveRemnant &remnant) override;
     void forget(const application::AutosaveRemnant &remnant) override;
+    // 構築で決まった flush と clear の待ちの上限（ミリ秒）。引数を渡さずに作った adapter が製品の
+    // 上限を持つことを試験が縛るための読み口（#2049 のレビュー m1）。
+    [[nodiscard]] DWORD flush_limit() const noexcept
+    {
+        return flush_limit_;
+    }
+    [[nodiscard]] DWORD clear_limit() const noexcept
+    {
+        return clear_limit_;
+    }
 
   private:
     Win32Worker &worker_;
