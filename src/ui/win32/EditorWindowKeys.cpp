@@ -242,16 +242,11 @@ void EditorWindow::settle_tab_walk()
 
 void EditorWindow::type_character(WPARAM word)
 {
-    if (held(VK_CONTROL) && !held(VK_MENU))
-    {
-        return;
-    }
     // 面に焦点がある間の文字は面の鍵の表の文字の行（g G n N / ?）だけで、本文へ入れない（ADR 0162
     // の決定 4・#2119 の段 1）。入力行（面の `/` `?`・Ctrl+P の面）が開いていれば入力行へ入れる
-    // （press_key と同じく入力行が先）。
-    if (controller_.explorer_focused() && !controller_.command_line_active())
+    // （press_key と同じく入力行が先・type_explorer_character が偽を返す）。
+    if ((held(VK_CONTROL) && !held(VK_MENU)) || type_explorer_character(word))
     {
-        type_explorer_character(word);
         return;
     }
     const auto unit = static_cast<wchar_t>(word);

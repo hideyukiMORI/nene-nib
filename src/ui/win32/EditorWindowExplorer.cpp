@@ -91,14 +91,19 @@ void EditorWindow::press_explorer_key(WPARAM word)
 }
 
 // 面に焦点があり入力行が無いときの文字（WM_CHAR・#2119 の段 1）。表の文字の行だけを送り、ほかの
-// 文字は捨てる（本文へ入れない）。
-void EditorWindow::type_explorer_character(WPARAM word)
+// 文字は捨てる（本文へ入れない）。面が受けた（焦点があり入力行が無い）なら真。
+bool EditorWindow::type_explorer_character(WPARAM word)
 {
+    if (!controller_.explorer_focused() || controller_.command_line_active())
+    {
+        return false;
+    }
     const auto kind = explorer_key_for(word, typed);
     if (kind.has_value())
     {
         send(application::ExplorerKey{kind.value()});
     }
+    return true;
 }
 
 // 点の下の面の行（木の行の位置）。面の外なら値なし。面の先頭の行（ルート名）と行の無い所は
