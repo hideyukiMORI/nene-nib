@@ -30,6 +30,13 @@ namespace nenenib::core
     return left.size() == right.size() && ascii_prefix_ignoring_case(left, right);
 }
 
+// text が part を含むか（ASCII の大文字小文字を区別しない部分一致・空の part は含む・#2119）。
+[[nodiscard]] constexpr bool ascii_contains_ignoring_case(std::string_view text,
+                                                          std::string_view part) noexcept
+{
+    return part.empty() || !std::ranges::search(text, part, {}, ascii_folded, ascii_folded).empty();
+}
+
 // 名前順: ASCII の大文字小文字を畳んで比べ、同じならバイト順（全順序）。
 [[nodiscard]] constexpr bool ascii_folded_before(std::string_view left,
                                                  std::string_view right) noexcept

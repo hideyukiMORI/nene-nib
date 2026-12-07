@@ -31,6 +31,18 @@ enum class InputLinePrompt : std::uint8_t
     jump_character,
     // 言語サーバーの名前の変更の「新しい名前: 」（#2004・ADR 0194 の決定 7）。初めの文字は今の
     // 名前で、Enter で頼み Esc でやめる。照合器へも履歴へも渡らない。
-    rename
+    rename,
+    // エクスプローラーの面の `/` `?`（#2119 の段 1・ADR 0162 の 2026-12-07 の追補）。プロンプトの
+    // 文字は Vim の `/` `?` と同じ。語は面の見えている行の名前の部分一致で、照合器へも履歴へも
+    // 渡らない。
+    explorer_forward,
+    explorer_backward
 };
+
+// エクスプローラーの面の `/` `?` の入力行か（#2119 の段 1）。
+[[nodiscard]] constexpr bool explorer_search_prompt(InputLinePrompt prompt) noexcept
+{
+    return prompt == InputLinePrompt::explorer_forward ||
+           prompt == InputLinePrompt::explorer_backward;
+}
 } // namespace nenenib::core

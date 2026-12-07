@@ -145,6 +145,13 @@ While focus is in the Explorer, you can use the following keys. They are the sam
 | `←` (or `h`) | Collapses a folder. On a collapsed folder or a file, moves to the folder above it. |
 | `Enter` | For a file, opens it and moves focus to the text. For a folder, expands it. |
 | `Esc` | Returns focus to the text and keeps the pane shown. |
+| `Home` (or `gg`) | Moves to the top row. |
+| `End` (or `G`) | Moves to the bottom row. |
+| `PageUp` / `PageDown` | Moves up or down by the pane's height. |
+| `/` / `?` | Shows an input line at the bottom. As you type part of a name, the selection moves to a matching row (the case of ASCII letters A–Z is ignored). `Enter` confirms; `Esc` goes back to the row you started on. `/` searches down and `?` searches up. |
+| `n` / `N` | Moves to the next or previous row matching the last search. At the end, it continues from the other end. |
+
+Only the names of the rows you can see are searched. The contents of collapsed folders are not. When no row matches, the selection stays and Nib shows "No visible row matches "…"".
 
 ### Preview tabs
 
