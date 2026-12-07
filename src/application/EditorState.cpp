@@ -405,6 +405,10 @@ EditorState EditorState::with_command_input(std::optional<CommandInput> command)
     const auto is_ex = [](const std::optional<CommandInput> &input)
     { return input.has_value() && std::holds_alternative<core::CommandLine>(input.value()); };
     next.visual_command_line_ = visual_command_line_ && is_ex(command_input_) && is_ex(command);
+    // `Ctrl-R` の待ちは同じ種類の入力行が書き換わる間だけ残る（#2192）。
+    next.command_register_wait_ = command_register_wait_ && command_input_.has_value() &&
+                                  command.has_value() &&
+                                  command_input_.value().index() == command.value().index();
     next.command_input_ = std::move(command);
     return next;
 }
@@ -420,6 +424,18 @@ EditorState EditorState::with_visual_command_line(bool from_visual) const
     const bool ex = command_input_.has_value() &&
                     std::holds_alternative<core::CommandLine>(command_input_.value());
     next.visual_command_line_ = from_visual && ex;
+    return next;
+}
+
+bool EditorState::command_register_wait() const noexcept
+{
+    return command_register_wait_;
+}
+
+EditorState EditorState::with_command_register_wait(bool waiting) const
+{
+    EditorState next(*this);
+    next.command_register_wait_ = waiting && command_input_.has_value();
     return next;
 }
 
@@ -1688,6 +1704,7 @@ std::optional<EditorState> EditorState::other_pane_state() const
     pane.command_input_.reset();
     pane.search_preview_.reset();
     pane.visual_command_line_ = false;
+    pane.command_register_wait_ = false;
     return pane;
 }
 } // namespace nenenib::application

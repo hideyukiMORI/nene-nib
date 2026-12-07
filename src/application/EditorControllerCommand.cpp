@@ -58,10 +58,14 @@
 #include "VimMode.hpp"
 #include "VimPattern.hpp"
 #include "VimRecordedKeys.hpp"
+#include "VimRepeatFailure.hpp"
+#include "VimSearchNotice.hpp"
+#include "VimSearchNoticeKind.hpp"
 #include "VimSearchPattern.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimStep.hpp"
 #include "VimStepSource.hpp"
+#include "VimWordMotion.hpp"
 
 #include <algorithm>
 #include <array>
@@ -88,6 +92,8 @@ namespace
     {
     case core::CommandEdit::history_previous:
     case core::CommandEdit::history_next:
+    case core::CommandEdit::history_older:
+    case core::CommandEdit::history_newer:
         return true;
     case core::CommandEdit::left:
     case core::CommandEdit::right:
@@ -103,19 +109,34 @@ namespace
     case core::CommandEdit::page_next:
     case core::CommandEdit::list_first:
     case core::CommandEdit::list_last:
+    case core::CommandEdit::line_start:
+    case core::CommandEdit::line_end:
+    case core::CommandEdit::word_left:
+    case core::CommandEdit::word_right:
+    case core::CommandEdit::register_paste:
+    case core::CommandEdit::cursor_big_word:
         return false;
     }
     std::unreachable();
 }
 
-// Vim の入力行（`:` `/` `?`）だけの編集（c_CTRL-W と c_CTRL-U・#1550）。通常モードの「検索: 」
-// 「置換後: 」「行: 」と Ctrl+P の面は Windows の標準のまま、この鍵で何もしない（D82）。
+// Vim の入力行（`:` `/` `?`）だけの編集（c_CTRL-W と c_CTRL-U・#1550、c_CTRL-B c_CTRL-E・語の
+// 左右・c_CTRL-P c_CTRL-N・c_CTRL-R・#2192）。通常モードの「検索: 」「置換後: 」「行: 」と Ctrl+P
+// の面は Windows の標準のまま、この鍵で何もしない（D82）。
 [[nodiscard]] constexpr bool vim_line_only(core::CommandEdit edit) noexcept
 {
     switch (edit)
     {
     case core::CommandEdit::erase_word:
     case core::CommandEdit::erase_to_start:
+    case core::CommandEdit::line_start:
+    case core::CommandEdit::line_end:
+    case core::CommandEdit::word_left:
+    case core::CommandEdit::word_right:
+    case core::CommandEdit::history_older:
+    case core::CommandEdit::history_newer:
+    case core::CommandEdit::register_paste:
+    case core::CommandEdit::cursor_big_word:
         return true;
     case core::CommandEdit::left:
     case core::CommandEdit::right:
@@ -231,44 +252,60 @@ constexpr std::string_view vim_replace_prefix = "%s/";
 // 置換の起点を戻す幅・字の途中の起点の先を読む幅（UTF-8 の 1 コードポイントの最大のバイト数）。
 constexpr std::size_t code_point_bytes = 4;
 
-// 入力行の 1 つの編集を Vim が録る打った鍵へ（#1528・Vim 9.1 の feedkeys の実測）。Vim は
-// 入力行の鍵もそのまま録り、`<Tab>` は文字の Tab（再生では 'wildchar' が効かず Tab が入る）、
-// 上下は `<Up>` `<Down>`（再生でも履歴を引く）。Shift+Tab（`<S-Tab>`）は Nib の鍵の表に無いので
-// 録らない。一覧の頁と端は面だけの編集で、`:` の行には届かない。
+// 入力行の編集と、それを打つ Vim の特殊鍵（ADR 0048 の決定 8・#1528・#2192）。1 行が 1 つの対で、
+// 録画（recorded_edit_key）は編集 → 鍵、再生（command_key）は鍵 → 編集にこの表の 1 本を引く。
+// Vim は入力行の鍵もそのまま録り、上下は `<Up>` `<Down>`（再生でも履歴を引く）。
+constexpr std::array<std::pair<core::CommandEdit, core::VimSpecialKey>, 16> command_edit_keys{{
+    {core::CommandEdit::left, core::VimSpecialKey::arrow_left},
+    {core::CommandEdit::right, core::VimSpecialKey::arrow_right},
+    {core::CommandEdit::home, core::VimSpecialKey::home},
+    {core::CommandEdit::end, core::VimSpecialKey::end},
+    {core::CommandEdit::backspace, core::VimSpecialKey::backspace},
+    // `<Del>` は窓の Delete と同じ写し（Vim の c_<Del> は accept(EditCommand) が決める・#1325）。
+    {core::CommandEdit::erase, core::VimSpecialKey::delete_key},
+    {core::CommandEdit::erase_word, core::VimSpecialKey::control_w},
+    {core::CommandEdit::erase_to_start, core::VimSpecialKey::control_u},
+    {core::CommandEdit::history_previous, core::VimSpecialKey::arrow_up},
+    {core::CommandEdit::history_next, core::VimSpecialKey::arrow_down},
+    {core::CommandEdit::line_start, core::VimSpecialKey::control_b},
+    {core::CommandEdit::line_end, core::VimSpecialKey::control_e},
+    {core::CommandEdit::history_older, core::VimSpecialKey::control_p},
+    {core::CommandEdit::history_newer, core::VimSpecialKey::control_n},
+    {core::CommandEdit::register_paste, core::VimSpecialKey::control_r},
+    {core::CommandEdit::cursor_big_word, core::VimSpecialKey::control_a},
+}};
+
+// 入力行の 1 つの編集を Vim が録る打った鍵へ（#1528・Vim 9.1 の feedkeys の実測）。`<Tab>` は文字の
+// Tab（再生では 'wildchar' が効かず Tab が入る）。Shift+Tab（`<S-Tab>`）と語の左右（`<S-Left>`
+// `<C-Left>` など・#2192）は Nib の鍵の表に無いので録らない。一覧の頁と端は面だけの編集で、`:` の
+// 行には届かない。
 [[nodiscard]] std::optional<core::VimKey> recorded_edit_key(core::CommandEdit edit) noexcept
 {
-    switch (edit)
+    if (edit == core::CommandEdit::complete_next)
     {
-    case core::CommandEdit::left:
-        return core::VimKey{core::VimSpecialKey::arrow_left};
-    case core::CommandEdit::right:
-        return core::VimKey{core::VimSpecialKey::arrow_right};
-    case core::CommandEdit::home:
-        return core::VimKey{core::VimSpecialKey::home};
-    case core::CommandEdit::end:
-        return core::VimKey{core::VimSpecialKey::end};
-    case core::CommandEdit::backspace:
-        return core::VimKey{core::VimSpecialKey::backspace};
-    case core::CommandEdit::erase:
-        return core::VimKey{core::VimSpecialKey::delete_key};
-    case core::CommandEdit::erase_word:
-        return core::VimKey{core::VimSpecialKey::control_w};
-    case core::CommandEdit::erase_to_start:
-        return core::VimKey{core::VimSpecialKey::control_u};
-    case core::CommandEdit::complete_next:
         return core::VimKey{core::VimCharacter{U'\t'}};
-    case core::CommandEdit::history_previous:
-        return core::VimKey{core::VimSpecialKey::arrow_up};
-    case core::CommandEdit::history_next:
-        return core::VimKey{core::VimSpecialKey::arrow_down};
-    case core::CommandEdit::complete_previous:
-    case core::CommandEdit::page_previous:
-    case core::CommandEdit::page_next:
-    case core::CommandEdit::list_first:
-    case core::CommandEdit::list_last:
-        return std::nullopt;
     }
-    std::unreachable();
+    for (const auto &[listed, key] : command_edit_keys)
+    {
+        if (listed == edit)
+        {
+            return core::VimKey{key};
+        }
+    }
+    return std::nullopt;
+}
+
+// 再生の特殊鍵が入力行でする編集（表 command_edit_keys の逆引き）。入力行に意味の無い鍵は値なし。
+[[nodiscard]] std::optional<core::CommandEdit> command_edit_of(core::VimSpecialKey key) noexcept
+{
+    for (const auto &[edit, listed] : command_edit_keys)
+    {
+        if (listed == key)
+        {
+            return edit;
+        }
+    }
+    return std::nullopt;
 }
 
 // 入力行へ入った文字列（打った文字・IME の確定・Ctrl+V の貼り付け）を 1 コードポイント 1 鍵に。
@@ -448,11 +485,34 @@ std::optional<core::InputLineView> EditorController::command_line_view() const
     return view;
 }
 
+bool EditorController::vim_command_line_active() const noexcept
+{
+    const auto &input = state_.command_input();
+    if (!input.has_value())
+    {
+        return false;
+    }
+    const auto prompt = input_line_prompt_of(input.value());
+    return prompt == core::InputLinePrompt::ex || vim_search_prompt(prompt);
+}
+
 void EditorController::accept(const CommandText &intent)
 {
     const auto &input = state_.command_input();
     if (!input.has_value() || answered_question(intent.utf8) || answered_jump(intent.utf8))
     {
+        return;
+    }
+    // `Ctrl-R` の後の最初の文字はレジスタの名前で、残りはふつうに打った文字（#2192）。
+    if (state_.command_register_wait() && !intent.utf8.empty())
+    {
+        const auto rest = core::next_code_point(intent.utf8, core::Offset{0});
+        static_cast<void>(register_key(
+            core::VimKey{core::VimCharacter{core::code_point_at(intent.utf8, core::Offset{0})}}));
+        if (rest.value < intent.utf8.size())
+        {
+            accept(CommandText{intent.utf8.substr(rest.value)});
+        }
         return;
     }
     note_command_key();
@@ -461,7 +521,17 @@ void EditorController::accept(const CommandText &intent)
     {
         record_command_keys(typed_character_keys(intent.utf8));
     }
-    auto next = inserted_command(input.value(), intent.utf8);
+    inserted_command_text(intent.utf8);
+}
+
+void EditorController::inserted_command_text(std::string_view utf8)
+{
+    const auto &input = state_.command_input();
+    if (!input.has_value())
+    {
+        return;
+    }
+    auto next = inserted_command(input.value(), utf8);
     if (!next)
     {
         state_ = state_.with_command_message(core::ex_failure_message(next.error()));
@@ -531,10 +601,25 @@ bool EditorController::rerouted_edit(const EditCommand &intent)
     {
         return false;
     }
+    // `Ctrl-R` の後の編集の鍵はレジスタの名前の側（Ctrl+W は語・Ctrl+R は待ちを続ける・#2192）。
+    if (state_.command_register_wait())
+    {
+        static_cast<void>(register_key(recorded_edit_key(intent.edit)));
+        return true;
+    }
     const auto prompt = input_line_prompt_of(input.value());
     const bool vim_line = prompt == core::InputLinePrompt::ex || vim_search_prompt(prompt);
     if (vim_line_only(intent.edit) && !vim_line)
     {
+        return true;
+    }
+    // `Ctrl-R` は次の鍵（レジスタの名前）を待つ（Vim の c_CTRL-R・#2192）。行の文字は変えない。
+    if (intent.edit == core::CommandEdit::register_paste)
+    {
+        note_command_key();
+        constexpr core::VimKey control_r{core::VimSpecialKey::control_r};
+        record_command_keys(std::span<const core::VimKey>{&control_r, 1U});
+        state_ = state_.with_command_register_wait(true);
         return true;
     }
     // Vim の `/` `?` の Tab は文字の Tab（Vim の nextwild は検索の行に補完が無く、Tab をふつうの
@@ -560,6 +645,120 @@ std::optional<core::VimRepeatFailure> EditorController::recalled_key(core::Comma
     return core::VimRepeatFailure::not_moved;
 }
 
+// 入力行での特殊鍵の写し（ADR 0048 の決定 8）。窓と同じ EditCommand の写しで、編集は表
+// command_edit_keys の 1 本から引き、入力行に意味の無い鍵は捨てる。再生の中の <Esc> は Vim の
+// c_<Esc> と同じに確定する。`Ctrl-R` の後の鍵はレジスタの名前の側（#2192）。
+std::optional<core::VimRepeatFailure> EditorController::command_key(core::VimSpecialKey key)
+{
+    if (state_.command_register_wait())
+    {
+        return register_key(core::VimKey{key});
+    }
+    if (key == core::VimSpecialKey::enter)
+    {
+        return confirmed_command();
+    }
+    if (key == core::VimSpecialKey::escape)
+    {
+        if (replay_depth_.has_value())
+        {
+            return submitted_command();
+        }
+        accept(CancelCommand{});
+        return std::nullopt;
+    }
+    const auto edit = command_edit_of(key);
+    if (!edit.has_value())
+    {
+        return std::nullopt;
+    }
+    // 上下と Ctrl-P / Ctrl-N は窓と同じ履歴の前・次（Vim の再生の `<Up>` も履歴を引く・#1528 の
+    // 実測）。
+    if (recalls_history(edit.value()))
+    {
+        return recalled_key(edit.value());
+    }
+    accept(EditCommand{edit.value()});
+    return std::nullopt;
+}
+
+// `Ctrl-R` の後の 1 鍵（Vim の c_CTRL-R・ex_getln.c の cmdline_paste・#2192 の実測）。`Ctrl-R` は
+// 文字どおりの形（c_CTRL-R_CTRL-R）の待ちを続ける（Nib の入力行は制御文字を持たないので、差し込む
+// 本文は同じ）。名前の鍵はレジスタ、`Ctrl-W` はキャレットの語、`Ctrl-A` は空白で切る WORD。ほかの
+// 鍵（Esc・Enter・<NL>・矢印・Backspace・名前にならない文字）は何もせず、行も閉じない。
+std::optional<core::VimRepeatFailure>
+EditorController::register_key(const std::optional<core::VimKey> &key)
+{
+    note_command_key();
+    if (!key.has_value())
+    {
+        state_ = state_.with_command_register_wait(false);
+        return std::nullopt;
+    }
+    record_command_keys(std::span<const core::VimKey>{&key.value(), 1U});
+    const auto *const special = std::get_if<core::VimSpecialKey>(&key.value());
+    if (special != nullptr && *special == core::VimSpecialKey::control_r)
+    {
+        return std::nullopt;
+    }
+    state_ = state_.with_command_register_wait(false);
+    if (special != nullptr)
+    {
+        return cursor_text_pasted(*special);
+    }
+    const auto *const character = std::get_if<core::VimCharacter>(&key.value());
+    if (character != nullptr)
+    {
+        register_pasted(character->code);
+    }
+    return std::nullopt;
+}
+
+// `Ctrl-R Ctrl-W`（語・Vim の find_ident_under_cursor の FIND_IDENT | FIND_STRING で `*` と同じ
+// 1 本）と `Ctrl-R Ctrl-A`（FIND_STRING だけの WORD）。キャレットの下か同じ行の後ろに無ければ E348
+// を知らせ、再生の残りを打ち切る（Vim の emsg）。
+std::optional<core::VimRepeatFailure> EditorController::cursor_text_pasted(core::VimSpecialKey key)
+{
+    const bool word = key == core::VimSpecialKey::control_w;
+    if (!word && key != core::VimSpecialKey::control_a)
+    {
+        return std::nullopt;
+    }
+    const auto &text = state_.text();
+    const auto caret = state_.selection().caret;
+    auto range = word ? core::vim_word_at(text, caret) : core::vim_big_string_at(text, caret);
+    if (word && !range.has_value())
+    {
+        range = core::vim_string_at(text, caret);
+    }
+    if (!range.has_value())
+    {
+        state_ = state_.with_command_message(core::vim_search_message(
+            core::VimSearchNotice{core::VimSearchNoticeKind::no_word_under_cursor, {}, {}}));
+        return core::VimRepeatFailure::refused;
+    }
+    inserted_command_text(text.text_range(range.value().begin, range.value().end));
+    return std::nullopt;
+}
+
+// `Ctrl-R {name}`。名前 → 本文は engine の vim_register_text_of の 1 本（INSERT の `Ctrl-r` と同じ
+// register_read）。`"+` `"*` は読む直前に OS の本文の写しを置く（ADR 0051）。名前にならない鍵と
+// 空のレジスタは何も入れない。複数行の本文は改行を断る今の差し込みの規則のまま（Vim は ^M
+// を入れる）。
+void EditorController::register_pasted(char32_t name)
+{
+    if (core::vim_register_names_clipboard(name))
+    {
+        place_vim_clipboard(false);
+    }
+    const auto body = core::vim_register_text_of(state_.vim(), name);
+    if (!body.has_value() || body.value().empty())
+    {
+        return;
+    }
+    inserted_command_text(body.value());
+}
+
 void EditorController::fit_command_rows()
 {
     const auto &input = state_.command_input();
@@ -579,6 +778,12 @@ void EditorController::fit_command_rows()
 
 void EditorController::accept(const CancelCommand &)
 {
+    // `Ctrl-R` の後の Esc は待ちだけを終え、行は開いたまま（Vim の c_CTRL-R・#2192 の実測）。
+    if (state_.command_register_wait())
+    {
+        static_cast<void>(register_key(core::VimKey{core::VimSpecialKey::escape}));
+        return;
+    }
     // `:s///c` の問いの Esc は `q` と同じ（Vim の do_sub・ADR 0168 の決定 6）。
     if (substitute_question() != nullptr)
     {
@@ -690,6 +895,12 @@ void EditorController::accept(const PasteCommand &)
     // `:s///c` の問いは貼り付けを答えにしない。
     if (!state_.command_input().has_value() || substitute_question() != nullptr)
     {
+        return;
+    }
+    // `Ctrl-R` の後の Ctrl+V は名前にならない鍵（何も入れずに待ちを終える・#2192）。
+    if (state_.command_register_wait())
+    {
+        static_cast<void>(register_key(std::nullopt));
         return;
     }
     const auto text = ports_.clipboard.read();
@@ -896,6 +1107,12 @@ void EditorController::accept(const SubmitCommand &intent)
     // `:s///c` の問いの Enter と Ctrl+Enter は答えではない（Vim は無視する）。
     if (substitute_question() != nullptr)
     {
+        return;
+    }
+    // `Ctrl-R` の後の Enter は名前にならない鍵で、行を確定しない（#2192 の実測）。
+    if (state_.command_register_wait())
+    {
+        static_cast<void>(register_key(core::VimKey{core::VimSpecialKey::enter}));
         return;
     }
     // Ctrl+Enter は「置換後: 」の全件だけ（ADR 0174 の決定 3・7）。

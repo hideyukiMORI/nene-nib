@@ -497,6 +497,9 @@ void verify_finder_preview_contracts();
 
 // CommandLineEditTests.cpp（#1550・#1643・Vim の入力行の c_CTRL-U / c_CTRL-W と `/` の Tab）
 void verify_command_line_edit_scope();
+// CommandLineKeysTests.cpp（#2192・Ctrl-R・Ctrl-B Ctrl-E・Ctrl-P Ctrl-N・語の左右。上の scope
+// が呼ぶ）
+void verify_command_line_keys();
 
 // BellTests.cpp
 void verify_bell_contracts();

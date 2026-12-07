@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 2a14be94ceff990e1af1b69283d717b004ee671d58fe553688a1c40f5ab3b79a / 7105 fixtures
+// fixtures.json: sha256 18df0f8598b696cb97cb2c6bcc354846eb629670554b7f74d0909b256d1105c6 / 7138 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7105> vim_fixtures{{
+constexpr std::array<VimFixture, 7138> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7117,6 +7117,39 @@ constexpr std::array<VimFixture, 7105> vim_fixtures{{
     {"zet-escape-cancels-quietly", "abc", "Z<Esc>x", "bc", 1, 1, "a", "v", std::nullopt},
     {"zet-after-an-operator-does-not-wait", "abc", "dZx", "abc", 1, 1, "", "", std::nullopt},
     {"zet-in-visual-beeps-and-drops-the-rest", "abc", "vlZZd", "abc", 1, 2, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-named-register", "foo bar foo", "\"ayiw:s/<C-r>a/X/g<CR>", "X bar X", 1, 1, "foo", "v", std::nullopt},
+    {"cmdline-keys-ctrl-r-unnamed-register", "foo bar", "wyiw0:s/<C-r>\"/X/<CR>", "foo X", 1, 1, "bar", "v", std::nullopt},
+    {"cmdline-keys-ctrl-r-yank-register", "foo bar", "yiw:s/<C-r>0/X/<CR>", "X bar", 1, 1, "foo", "v", std::nullopt},
+    {"cmdline-keys-ctrl-r-small-delete-register", "foo bar", "wdiwu:s/<C-r>-/X/<CR>", "foo X", 1, 1, "bar", "v", std::nullopt},
+    {"cmdline-keys-ctrl-r-numbered-register", "aa bb aa bb", "d/b<CR>:s/<C-r>1/X/<CR>", "bb Xbb", 1, 1, "aa ", "v", std::nullopt},
+    {"cmdline-keys-ctrl-r-empty-register-inserts-nothing", "ab ab", "/<C-r>qb<CR>", "ab ab", 1, 2, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-not-a-name-is-taken", "ab ab", "/<C-r>!b<CR>", "ab ab", 1, 2, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-escape-keeps-the-line", "ab ab", "/<C-r><Esc>b<CR>", "ab ab", 1, 2, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-enter-is-taken", "ab ab", "/b<C-r><CR><CR>", "ab ab", 1, 2, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-backspace-is-taken", "ab bxb", "/bx<C-r><BS><CR>", "ab bxb", 1, 4, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-left-is-taken", "abx axb", "/ab<C-r><Left>x<CR>", "abx axb", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-nl-is-taken", "a1 a\na2 a", ":s/a/X/<C-r><NL>g<CR>", "X1 X\na2 a", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-ctrl-r-named", "foo bar foo", "\"ayiww/<C-r><C-r>a<CR>", "foo bar foo", 1, 9, "foo", "v", std::nullopt},
+    {"cmdline-keys-ctrl-r-ctrl-w-word", "foo bar foo", "w:s/<C-r><C-w>/X/<CR>", "foo X foo", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-ctrl-w-after-blanks", "foo  bar", "3l:s/<C-r><C-w>/X/<CR>", "foo  X", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-ctrl-w-on-a-symbol", "a.b", "l:s/<C-r><C-w>/X/<CR>", "a.X", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-ctrl-w-search-line", "foo bar", "/<C-r><C-w><CR>", "foo bar", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-ctrl-a-big-word", "x foo.bar baz foo.bar", "w:s/<C-r><C-a>/X/g<CR>", "x X baz X", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-search-line", "foo bar foo", "\"ayiww/<C-r>a<CR>", "foo bar foo", 1, 9, "foo", "v", std::nullopt},
+    {"cmdline-keys-ctrl-b-line-start", "a1 a\na2 a", ":s/a/X/<C-b>%<CR>", "X1 a\nX2 a", 2, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-e-line-end", "a1 a\na2 a", ":s/a/X<C-b>%<C-e>/g<CR>", "X1 X\nX2 X", 2, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-b-ctrl-e-search-line", "a1 a\na2 a", "/2<C-b>a<C-e> <CR>", "a1 a\na2 a", 2, 1, "", "", std::nullopt},
+    {"cmdline-keys-nl-runs-the-ex-line", "a1 a\na2 a", ":%s/a/X/g<NL>", "X1 X\nX2 X", 2, 1, "", "", std::nullopt},
+    {"cmdline-keys-nl-runs-the-search", "a b x", "/x<NL>", "a b x", 1, 5, "", "", std::nullopt},
+    {"cmdline-keys-nl-in-a-yanked-macro", "aaaa\n:s/a/X/", "j\"ayyk@a", "Xaaa\n:s/a/X/", 1, 1, ":s/a/X/\n", "V", std::nullopt},
+    {"cmdline-keys-ctrl-p-recalls-without-the-prefix", "b c b c b", "/c<CR>0/b<C-p><CR>", "b c b c b", 1, 3, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-p-empty-line", "b c b c b", "/c<CR>0/<C-p><CR>", "b c b c b", 1, 3, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-p-ctrl-n-returns-to-the-typed", "b c b c b", "/c<CR>0/b<C-p><C-n><CR>", "b c b c b", 1, 5, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-p-without-history-drops-the-rest", "a b x", "/<C-p>x<CR>", "a b x", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-n-without-a-walk-drops-the-rest", "a b x", "/<C-n>x<CR>", "a b x", 1, 1, "", "", std::nullopt},
+    {"cmdline-keys-ex-ctrl-p-no-replayed-history", "a1 a\na2 a", ":s/a/X/<CR>j:<C-p><CR>", "X1 a\na2 a", 2, 1, "", "", std::nullopt},
+    {"cmdline-keys-ctrl-r-ctrl-w-no-word-drops-the-rest", "\nfoo\nbar", "/<C-r><C-w>o<CR>x", "\nfoo\nbar", 1, 1, "", "", VimViewportFixture{3, 1, 1, 1, 1, 1}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"cmdline-keys-ctrl-r-ctrl-a-no-word-drops-the-rest", "\nfoo\nbar", ":s/<C-r><C-a>/X/<CR>jx", "\nfoo\nbar", 1, 1, "", "", VimViewportFixture{3, 1, 1, 1, 1, 1}, std::nullopt, std::nullopt, "set scrolloff=0"},
 }};
 } // namespace nenenib::tests
 // clang-format on

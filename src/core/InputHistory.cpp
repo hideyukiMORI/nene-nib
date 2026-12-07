@@ -1,5 +1,7 @@
 #include "InputHistory.hpp"
 
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace nenenib::core
@@ -34,11 +36,13 @@ namespace
     return std::nullopt;
 }
 
-// Up の 1 歩。前が無ければ空（動かない・回り込まない）。
+// Up の 1 歩（prefix は歩きを始めたときの入力）と Ctrl-P の 1 歩（prefix は空・Vim の
+// cmdline_browse_history は K_UP / K_DOWN だけを接頭辞で絞る・#2192 の実測）。前が無ければ空
+// （動かない・回り込まない）。
 [[nodiscard]] std::optional<HistoryWalk> walked_back(const std::vector<std::string> &entries,
-                                                     HistoryWalk walk)
+                                                     HistoryWalk walk, std::string_view prefix)
 {
-    const auto found = previous_match(entries, walk.origin.text, walk.at.value_or(entries.size()));
+    const auto found = previous_match(entries, prefix, walk.at.value_or(entries.size()));
     if (!found.has_value())
     {
         return std::nullopt;
@@ -49,13 +53,13 @@ namespace
 
 // Down の 1 歩。歩いていなければ空。次が無ければ位置を空にする（歩きを始めたときの入力に戻る）。
 [[nodiscard]] std::optional<HistoryWalk> walked_forward(const std::vector<std::string> &entries,
-                                                        HistoryWalk walk)
+                                                        HistoryWalk walk, std::string_view prefix)
 {
     if (!walk.at.has_value())
     {
         return std::nullopt;
     }
-    walk.at = next_match(entries, walk.origin.text, walk.at.value() + 1);
+    walk.at = next_match(entries, prefix, walk.at.value() + 1);
     return walk;
 }
 } // namespace
@@ -99,12 +103,23 @@ std::optional<HistoryWalk> InputHistory::stepped(const InputText &typed,
                                                  CommandEdit direction) const
 {
     HistoryWalk next = walk.value_or(HistoryWalk{typed, std::nullopt});
+    const std::string prefix = next.origin.text;
     switch (direction)
     {
     case CommandEdit::history_previous:
-        return walked_back(*entries_, std::move(next));
+        return walked_back(*entries_, std::move(next), prefix);
     case CommandEdit::history_next:
-        return walked_forward(*entries_, std::move(next));
+        return walked_forward(*entries_, std::move(next), prefix);
+    case CommandEdit::history_older:
+        return walked_back(*entries_, std::move(next), {});
+    case CommandEdit::history_newer:
+        return walked_forward(*entries_, std::move(next), {});
+    case CommandEdit::line_start:
+    case CommandEdit::line_end:
+    case CommandEdit::word_left:
+    case CommandEdit::word_right:
+    case CommandEdit::register_paste:
+    case CommandEdit::cursor_big_word:
     case CommandEdit::left:
     case CommandEdit::right:
     case CommandEdit::home:

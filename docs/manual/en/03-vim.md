@@ -198,6 +198,7 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 
 - `hlsearch` (colors the matches) and `incsearch` (searches while you type) are on by default.
 - On the `:` line and the search line, `↑` `↓` bring back commands and text you typed before.
+- On the `:` line and the search line, `Ctrl+R {register}` inserts a register and `Ctrl+R Ctrl+W` inserts the word under the cursor. `Ctrl+B` `Ctrl+E` move to the start and end of the line, `Ctrl+←` `Ctrl+→` (also `Shift+←` `Shift+→`) move by words, `Ctrl+N` brings back the next history entry, and `Ctrl+J` works like `Enter`.
 - For the substitute range, you can use `%` `N,M` `.` `$` `'<,'>` `'a,'b` `.,.+N`; for the flags, you can use `g` `i` `I` `n` `e` `&` `c`. Besides `/`, any character that is not a letter can be used as the separator.
 - In the replacement, you can use `&`, `\0` to `\9` (groups from `\(` `\)`), `~` `\r` `\u` `\U` `\l` `\L` `\e`.
 - A substitution made by one command is undone with one `u`.
@@ -270,7 +271,8 @@ The following are not available in the current version.
 - Uppercase marks (`'A` to `'Z`)
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`, and `:g` `:v` with commands other than `d` and `s`
-- Read-only registers (`".` `":` `"/` `"%`)
+- Read-only registers (`".` `":` `"/` `"%`) and `@:`, which repeats the last `:` command
+- `Ctrl+D` (the list of candidates) and `Ctrl+R Ctrl+L` on the `:` and search lines, and `Ctrl+R` with a register of several lines (it holds line breaks, so it cannot be inserted)
 - `R` in NORMAL and `S` in VISUAL
 - Entering VISUAL by dragging the mouse in Vim mode
 - commentary and surround

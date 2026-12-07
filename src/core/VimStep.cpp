@@ -108,6 +108,7 @@ using detail::page_step;
 using detail::pending_operator;
 using detail::performed;
 using detail::put_step;
+using detail::register_read;
 using detail::register_selection_of;
 using detail::repeated_change;
 using detail::repeated_character_search;
@@ -2615,14 +2616,25 @@ namespace
 [[nodiscard]] bool names_clipboard(const VimKey &key) noexcept
 {
     const auto *const character = std::get_if<VimCharacter>(&key);
-    if (character == nullptr)
-    {
-        return false;
-    }
-    const auto selection = register_selection_of(character->code);
-    return selection.has_value() && selection.value().target == VimRegisterTarget::clipboard;
+    return character != nullptr && vim_register_names_clipboard(character->code);
 }
 } // namespace
+
+bool vim_register_names_clipboard(char32_t name) noexcept
+{
+    const auto selection = register_selection_of(name);
+    return selection.has_value() && selection.value().target == VimRegisterTarget::clipboard;
+}
+
+std::optional<std::string> vim_register_text_of(const VimState &state, char32_t name)
+{
+    const auto selection = register_selection_of(name);
+    if (!selection.has_value())
+    {
+        return std::nullopt;
+    }
+    return register_read(state, selection).text;
+}
 
 bool vim_reads_clipboard(const VimState &state, const VimKey &key) noexcept
 {

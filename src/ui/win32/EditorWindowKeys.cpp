@@ -497,8 +497,52 @@ void EditorWindow::run_tab_command(core::TabCommand command)
     std::unreachable();
 }
 
+namespace
+{
+// Vim の `:` `/` `?` の行だけで効く Ctrl の鍵（c_CTRL-U / c_CTRL-W・#1550、c_CTRL-R（レジスタの
+// 名前を待つ）とその後の Ctrl-A（WORD）・c_CTRL-B / c_CTRL-E（行頭・行末）・c_<C-Left>
+// c_<C-Right>（空白で切る語の左右）・ #2192）。ほかの入力行と面では controller
+// が何もしない（D82）。
+constexpr std::array<std::pair<WPARAM, core::CommandEdit>, 8> vim_line_control_edits{{
+    {'U', core::CommandEdit::erase_to_start},
+    {'W', core::CommandEdit::erase_word},
+    {'R', core::CommandEdit::register_paste},
+    {'A', core::CommandEdit::cursor_big_word},
+    {'B', core::CommandEdit::line_start},
+    {'E', core::CommandEdit::line_end},
+    {VK_LEFT, core::CommandEdit::word_left},
+    {VK_RIGHT, core::CommandEdit::word_right},
+}};
+} // namespace
+
+bool EditorWindow::press_vim_line_control_key(WPARAM word)
+{
+    for (const auto &[key, edit] : vim_line_control_edits)
+    {
+        if (key == word)
+        {
+            send(application::EditCommand{edit});
+            return true;
+        }
+    }
+    // c_<NL>（Ctrl-J は Enter と同じ・#1696）。ほかの入力行では何もしない（D82）。
+    if (word == 'J')
+    {
+        if (controller_.vim_command_line_active())
+        {
+            send(application::SubmitCommand{});
+        }
+        return true;
+    }
+    return false;
+}
+
 void EditorWindow::press_command_control_key(WPARAM word)
 {
+    if (press_vim_line_control_key(word))
+    {
+        return;
+    }
     switch (word)
     {
     case 'V':
@@ -506,14 +550,6 @@ void EditorWindow::press_command_control_key(WPARAM word)
         return;
     case 'C':
         send(application::CancelCommand{});
-        return;
-    // Vim の c_CTRL-U / c_CTRL-W（#1550）。効くのは Vim の `:` `/` `?` の行だけで、ほかの入力行と
-    // 面では controller が何もしない（D82）。
-    case 'U':
-        send(application::EditCommand{core::CommandEdit::erase_to_start});
-        return;
-    case 'W':
-        send(application::EditCommand{core::CommandEdit::erase_word});
         return;
     // 面が開いていれば Ctrl+P は前の候補（ADR 0150 の決定 2）、Ctrl+Shift+P はプレビュー欄の置き方
     // を次へ（ADR 0189 の決定 3・操作の 1 本 run_operation）。`:` と検索の行では面を開く。
@@ -525,8 +561,11 @@ void EditorWindow::press_command_control_key(WPARAM word)
         }
         send_palette_or(core::CommandEdit::complete_previous, application::OpenCommandPalette{});
         return;
+    // 面の外の Ctrl+N は Vim の c_CTRL-N（接頭辞で絞らない履歴の次・Vim の行だけ・#2192）。
+    // Ctrl+P は上のとおり面を開くまま（Vim の c_CTRL-P は再生の鍵だけ）。
     case 'N':
-        send_palette_or(core::CommandEdit::complete_next, std::nullopt);
+        send_palette_or(core::CommandEdit::complete_next,
+                        application::EditCommand{core::CommandEdit::history_newer});
         return;
     case VK_HOME:
         send_palette_or(core::CommandEdit::list_first, std::nullopt);
@@ -606,6 +645,20 @@ bool EditorWindow::press_find_key(WPARAM word)
     return true;
 }
 
+// Vim の行の Shift+← / Shift+→ は c_<S-Left> c_<S-Right>（空白で切る語の左右・#2192）。ほかの
+// 入力行は下の表の 1 文字のまま（D82）。
+bool EditorWindow::press_vim_word_arrow(WPARAM word)
+{
+    if ((word != VK_LEFT && word != VK_RIGHT) || !held(VK_SHIFT) ||
+        !controller_.vim_command_line_active())
+    {
+        return false;
+    }
+    send(application::EditCommand{word == VK_LEFT ? core::CommandEdit::word_left
+                                                  : core::CommandEdit::word_right});
+    return true;
+}
+
 void EditorWindow::press_command_key(WPARAM word)
 {
     if (held(VK_CONTROL) && !held(VK_MENU))
@@ -613,7 +666,7 @@ void EditorWindow::press_command_key(WPARAM word)
         press_command_control_key(word);
         return;
     }
-    if (press_palette_key(word) || press_find_key(word))
+    if (press_palette_key(word) || press_find_key(word) || press_vim_word_arrow(word))
     {
         return;
     }

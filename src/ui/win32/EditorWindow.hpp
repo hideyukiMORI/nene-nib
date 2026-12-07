@@ -386,7 +386,11 @@ class EditorWindow final
     [[nodiscard]] bool press_vim_completion_key(WPARAM word);
     void run_tab_command(core::TabCommand command);
     void press_command_key(WPARAM word);
+    // Vim の `:` `/` `?` の行の Shift+← / Shift+→（語の左右・#2192）。扱ったら true。
+    [[nodiscard]] bool press_vim_word_arrow(WPARAM word);
     void press_command_control_key(WPARAM word);
+    // Vim の行だけで効く Ctrl の鍵の表と Ctrl+J（#1550・#2192・#1696）。扱ったら true。
+    [[nodiscard]] bool press_vim_line_control_key(WPARAM word);
     [[nodiscard]] bool press_palette_key(WPARAM word);
     [[nodiscard]] bool press_find_key(WPARAM word);
     void send_palette_or(core::CommandEdit edit,

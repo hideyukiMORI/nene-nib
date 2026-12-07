@@ -267,12 +267,21 @@ CommandLine CommandLine::edited(CommandEdit edit) const
         // `:` の行の一覧の送りは無い（ADR 0150 の決定 3）。
     case CommandEdit::history_previous:
     case CommandEdit::history_next:
+    case CommandEdit::history_older:
+    case CommandEdit::history_newer:
         // 履歴は recalled が歩く（履歴を持つのは application の状態・#725）。
+    case CommandEdit::register_paste:
+    case CommandEdit::cursor_big_word:
+        // レジスタの待ちは application が持つ（#2192）。
         return *this;
     case CommandEdit::left:
     case CommandEdit::right:
     case CommandEdit::home:
     case CommandEdit::end:
+    case CommandEdit::line_start:
+    case CommandEdit::line_end:
+    case CommandEdit::word_left:
+    case CommandEdit::word_right:
     case CommandEdit::backspace:
     case CommandEdit::erase:
     case CommandEdit::erase_word:

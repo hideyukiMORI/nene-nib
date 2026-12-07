@@ -148,6 +148,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/FinderLayoutTests.cpp
     tests/unit/FinderPreviewTests.cpp
     tests/unit/CommandLineEditTests.cpp
+    tests/unit/CommandLineKeysTests.cpp
     tests/unit/InputLinePropertyTests.cpp
     tests/unit/VimWindowTests.cpp
     tests/unit/VimClipboardTests.cpp
