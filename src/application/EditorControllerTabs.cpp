@@ -516,6 +516,8 @@ void EditorController::accept(const CaretMotionTick &intent)
 {
     caret_motion_clock_ = intent.progress;
     caret_sparks_clock_ = intent.sparks;
+    // 起動画面の遊びの演出の経過も同じ合図が運ぶ（ADR 0203 の決定 6・loop は 1 本）。
+    follow_idle_play(intent.play);
 }
 
 // 札を消す意図を決める 1 か所（#1789）。使う人の操作（押す・鍵・ホイール・面や入力行を開く…・

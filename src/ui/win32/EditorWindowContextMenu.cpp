@@ -73,6 +73,13 @@ bool EditorWindow::in_other_text_body(POINT point) const
 // レビューの推奨 1）。
 void EditorWindow::press_right(LPARAM data)
 {
+    // 起動画面の遊びの演出の最中の右の押しは止めるだけ（離してもメニューを開かない・ADR 0203 の
+    // 決定 5）。
+    if (swallow_idle_press(WM_RBUTTONDOWN))
+    {
+        right_pressed_ = std::nullopt;
+        return;
+    }
     const auto point = point_of(data);
     const bool taken =
         press_settings_right(data) || close_completion_under(data) || press_right_on_menu(point);

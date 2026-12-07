@@ -92,6 +92,11 @@
 #include "GridRowView.hpp"
 #include "GridTally.hpp"
 #include "HistoryDirection.hpp"
+#include "IdlePlayRun.hpp"
+#include "IdlePlayTick.hpp"
+#include "IdlePlayTimer.hpp"
+#include "IdlePlayView.hpp"
+#include "IdleWait.hpp"
 #include "ImageOutcome.hpp"
 #include "IntentMark.hpp"
 #include "JsonValue.hpp"
@@ -306,6 +311,9 @@ class EditorController final
     // 設定の面が開いているか（ADR 0170 の 2026-11-18 の追補 2）。窓が鍵の行き先を決めるための安い
     // 読みで、frame を作らない（鍵の振り分けは ui の工程）。
     [[nodiscard]] bool settings_open() const noexcept;
+    // 起動画面の遊びの演出が出ているか（止めてから戻る約 0.15 秒も含む・ADR 0203 の決定 5）。窓が
+    // 押しを捨てるかを決める安い読みで、frame を作らない。
+    [[nodiscard]] bool idle_play_running() const noexcept;
     // 設定の面の選ぶ欄の一覧が開いているか（#1926・レビュー
     // R1）。右クリック・ホイール・窓の大きさ・
     // マウスの動きの行き先を、最後に描いた配置ではなく状態から決めるための安い読み。
@@ -1447,6 +1455,20 @@ class EditorController final
     // キャレットの動きの合図（ADR 0192 の決定 3）。進みを覚えて frame に載せるだけで、状態を
     // 変えない。
     void accept(const CaretMotionTick &intent);
+    // 起動画面の遊びの演出（ADR 0203 の決定 1〜5・翻訳単位は EditorControllerIdlePlay.cpp）。合図
+    // IdlePlayTick を数えて始め・止める。入口の settle_idle_play_before
+    // は使う人の操作の意図（is_signal でない意図）で止め、意図はそのまま今の道へ流す。出口の
+    // settle_idle_play は「数える場面か」が
+    // 変わったときだけタイマーの頼みを立てる。follow_idle_play は動きの合図が運ぶ経過を置き、戻りの
+    // 約 0.15 秒を過ぎたら演出を消す。
+    void accept(const IdlePlayTick &intent);
+    void settle_idle_play_before(const EditorIntent &intent);
+    void settle_idle_play(bool shown);
+    [[nodiscard]] bool idle_play_ground() const noexcept;
+    void follow_idle_play(core::CaretMotionClock play);
+    void begin_idle_play(std::uint32_t input);
+    void leave_idle_play() noexcept;
+    [[nodiscard]] std::optional<core::IdlePlayView> idle_play_view() const;
     void settle_tab_tip(const EditorIntent &intent);
     void hide_tab_tip();
     [[nodiscard]] std::optional<std::size_t> shown_tab_tip() const;
@@ -2494,5 +2516,14 @@ class EditorController final
     // 使う人が打った文字が本文に入った打鍵の通し番号（#1979・設定の caret_sparks がオンの間だけ進
     // む）。accept(InsertText) と typed_vim_character の 2 か所だけが進め、frame が写す。
     std::uint32_t typed_serial_ = 0;
+    // 起動画面の遊びの演出の覚え（ADR 0203 の決定 1・3）。idle_wait_ は放置の数え、idle_play_ は
+    // 演出の 1 回（最中と戻りの間だけ値）、idle_play_serial_ は始まるたびに進む番号、idle_ground_
+    // は 前の意図の出口で「数える場面」だったか、idle_play_timer_ はこの意図が頼むタイマー（出口の
+    // settle_idle_play だけが置く・EditorDelivery.idle_play_timer）。
+    core::IdleWait idle_wait_{};
+    std::optional<core::IdlePlayRun> idle_play_;
+    std::uint32_t idle_play_serial_ = 0;
+    bool idle_ground_ = false;
+    std::optional<IdlePlayTimer> idle_play_timer_;
 };
 } // namespace nenenib::application

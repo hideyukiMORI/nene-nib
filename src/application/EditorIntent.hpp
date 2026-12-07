@@ -43,6 +43,7 @@
 #include "HistoryAction.hpp"
 #include "HoverExplorer.hpp"
 #include "HoverPreviewTable.hpp"
+#include "IdlePlayTick.hpp"
 #include "InsertDateTime.hpp"
 #include "InsertText.hpp"
 #include "JumpSettingsSection.hpp"
@@ -163,5 +164,5 @@ using EditorIntent = std::variant<
     PreviewScrollSettled, RunDiagnosticCommand, ResizeSplit, ResizePane, OpenLanguageServerLog,
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
-    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow>;
+    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, IdlePlayTick>;
 } // namespace nenenib::application

@@ -25,6 +25,7 @@
 #include "FontSize.hpp"
 #include "FontSizeAdjustment.hpp"
 #include "HistoryDirection.hpp"
+#include "IdlePlayGate.hpp"
 #include "ImeOpenState.hpp"
 #include "ImeStance.hpp"
 #include "InputLinePrompt.hpp"
@@ -628,6 +629,23 @@ class EditorWindow final
     // 合図のタイマーが切れたら、今の動きの番号と経過を CaretMotionTick で送る。窓が最小化されて
     // いるか見えなければ送らずにタイマーを外し、renderer の覚えを捨てる（#1956 の R1）。
     void send_caret_motion();
+    // 起動画面の遊びの演出（ADR 0203 の決定 1・2・5・翻訳単位は EditorWindowIdlePlay.cpp）。
+    // send_idle_play_tick は OS の最後の入力の番号と始めない条件を IdlePlayTick で送る（30
+    // 秒の合図・ 演出の最中に入力の番号が変わった・窓が隠れた）。swallow_idle_press
+    // は演出の最中の押しを止める
+    // だけにする（真なら押しを捨てた）。画面の消灯（GUID_CONSOLE_DISPLAY_STATE）は最初に演出が
+    // 始まったときに登録し、窓が壊れるまで持つ。
+    void send_idle_play_tick();
+    // 動きの合図の側（決定 5・6）。follow_idle_play_clock は描いた frame の演出の番号が変わったか
+    // タイマーを張り直すときに経過の起点を測り直す。watch_idle_play_input は演出の最中だけ、窓が
+    // 隠れたか OS の入力の番号が変わったら（マウスが動いた）IdlePlayTick を送る。
+    void follow_idle_play_clock();
+    void watch_idle_play_input();
+    [[nodiscard]] core::IdlePlayGate idle_play_gate() const;
+    [[nodiscard]] bool swallow_idle_press(UINT message);
+    void watch_display_state();
+    [[nodiscard]] LRESULT read_display_state(WPARAM word, LPARAM data);
+    void forget_display_state() noexcept;
     [[nodiscard]] application::VisibleLines body_view() const;
     [[nodiscard]] core::PaneLayouts body_panes(core::FontSize font_size) const;
     // 本文の枠を置く client（面とミニマップを除いた所・body_panes と境界のドラッグが共用）。
@@ -642,6 +660,8 @@ class EditorWindow final
     application::WslDistributionPort &wsl_;
     // キャレットの動きの経過を測る時計（ADR 0192 の決定 3）。動いている間だけ読む。
     application::MotionClockPort &clock_;
+    // 起動画面の放置を見る OS の口（ADR 0203 の決定 1・2）。30 秒の合図と演出の最中だけ読む。
+    application::IdleWatchPort &idle_watch_;
     BodyTextLayouts &text_layouts_;
     DeviceWarmup &warmup_;
     // present が返った frame の節目（frame_presented と本文の最初の body_presented・#546）。
@@ -711,6 +731,16 @@ class EditorWindow final
     // イマーは動きと共用（caret_motion_timing_）。番号は描く前に renderer へ下限として渡す。
     std::uint32_t caret_sparks_generation_ = 0;
     std::uint64_t caret_sparks_start_ = 0;
+    // 起動画面の遊びの演出（ADR 0203）。idle_play_shown_ は最後に描いた frame の演出の番号（値が
+    // あれば動きの合図を張る）、idle_play_generation_ と idle_play_start_ は動きの合図が運ぶ演出の
+    // 番号とその始まりの時計の値、idle_input_ は最後に送った入力の番号、display_on_ は画面が点いて
+    // いるか（消灯の知らせを登録してからだけ偽になる）、display_notify_ は消灯の知らせの登録。
+    std::optional<std::uint32_t> idle_play_shown_;
+    std::uint32_t idle_play_generation_ = 0;
+    std::uint64_t idle_play_start_ = 0;
+    std::uint32_t idle_input_ = 0;
+    bool display_on_ = true;
+    HPOWERNOTIFY display_notify_ = nullptr;
     // 帯で押した要素（左ボタンと中ボタンで 1 つずつ）。離した要素と同じときだけ動かし、離したら
     // 消す（ADR 0056 の決定 9）。
     std::optional<core::TitleBarTarget> left_pressed_;

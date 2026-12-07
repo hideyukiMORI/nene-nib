@@ -156,6 +156,7 @@ void verify_order()
                                   DeliveryStep::cancel_settings_composition,
                                   DeliveryStep::follow_key_map_timer,
                                   DeliveryStep::follow_tab_tip_timer,
+                                  DeliveryStep::follow_idle_play_timer,
                                   DeliveryStep::announce_font_size,
                                   DeliveryStep::follow_look,
                                   DeliveryStep::follow_split,

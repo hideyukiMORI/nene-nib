@@ -600,5 +600,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_emmet_unreadable, "キャレットの左に展開できる省略記法がありません"},
     {UiMessage::notice_emmet_selection, "選択を外してから展開してください"},
     {UiMessage::notice_emmet_insert_only, "INSERT モードで選んでください"},
+    {UiMessage::settings_idle_play_name, "放置したときの演出"},
+    {UiMessage::settings_idle_play_description,
+     "起動画面を 5 分さわらずにいると、ペン先が名前を書く演出を出す（鍵・マウスで止まる）"},
 }};
 } // namespace nenenib::core

@@ -639,5 +639,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_emmet_unreadable, "No abbreviation to expand left of the caret"},
     {UiMessage::notice_emmet_selection, "Clear the selection before expanding"},
     {UiMessage::notice_emmet_insert_only, "Choose it in INSERT mode"},
+    {UiMessage::settings_idle_play_name, "Idle Play"},
+    {UiMessage::settings_idle_play_description,
+     "After 5 minutes untouched on the start screen, a pen nib writes the names (a key or the "
+     "mouse stops it)"},
 }};
 } // namespace nenenib::core

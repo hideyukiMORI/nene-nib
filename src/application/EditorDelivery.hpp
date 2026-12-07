@@ -8,6 +8,7 @@
 #include "EditMode.hpp"
 #include "EditorOperation.hpp"
 #include "EditorSettings.hpp"
+#include "IdlePlayTimer.hpp"
 #include "ImeStance.hpp"
 #include "InputLinePrompt.hpp"
 #include "MapTimer.hpp"
@@ -55,6 +56,9 @@ struct EditorDelivery
     // タブの札の待ちのタイマー（#1789）。この意図が載せたタブを変えて待ちを始めたら start、待ちを
     // 終えた（離れた・消す意図・札を出した）ら stop、変えなかったら空。
     std::optional<TabTipTimer> tab_tip_timer = std::nullopt;
+    // 起動画面の放置の合図のタイマー（ADR 0203 の決定 1）。この意図で「数える場面か」が変わったら
+    // start か stop、変わらなかったら空。
+    std::optional<IdlePlayTimer> idle_play_timer = std::nullopt;
     // タブのメニューの「ほかのタブを閉じる」「右のタブを閉じる」（ADR 0078 の追補 #1790）。
     // close_request と同じく 1 意図の 1 回だけ立ち、ui は意図を送った結果を受ける 1 か所でこれを
     // 見て、帯の順に 1 つずつ × と同じ閉じる流れを呼ぶ。controller はタブを閉じない。

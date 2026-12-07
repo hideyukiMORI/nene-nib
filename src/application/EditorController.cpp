@@ -663,11 +663,14 @@ void EditorController::settle_before(const EditorIntent &intent)
 // 写す前に、意図をまたいで覚えた印のうち、この意図が保たないものを捨てる。上下の移動の狙いの
 // 横位置（keeps_wanted_x）と、エクスプローラーのダブルクリックの 2 打目と組む節
 // （keeps_explorer_click・#1388）と、開いている右クリックのメニュー（#1051）と、タブの札
-// （settle_tab_tip・#1789）と、hover の札（settle_hover・ADR 0190 の決定 6）。
+// （settle_tab_tip・#1789）と、hover の札（settle_hover・ADR 0190 の決定 6）と、起動画面の遊びの
+// 演出（settle_idle_play_before・ADR 0203 の決定 5）。
 void EditorController::forget_unkept_marks(const EditorIntent &intent)
 {
     settle_tab_tip(intent);
     settle_hover(intent);
+    // 起動画面の遊びの演出も使う人の操作で止め、意図はそのまま流す（ADR 0203 の決定 5）。
+    settle_idle_play_before(intent);
     // リンクの札も、札の意図と使う人の操作でない意図のほかで閉じる（#1869 の段 L2）。
     close_link_card_before(intent);
     if (!keeps_wanted_x(intent))
@@ -711,6 +714,7 @@ EditorDelivery EditorController::timed(EditorDelivery delivered) const
     delivered.repaint = repaint_;
     delivered.map_timer = map_timer_;
     delivered.tab_tip_timer = tab_tip_timer_;
+    delivered.idle_play_timer = idle_play_timer_;
     return delivered;
 }
 
@@ -1516,6 +1520,7 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.caret_motion = caret_motion_clock_;
     result.caret_sparks = caret_sparks_clock_;
     result.typed = typed_serial_;
+    result.idle_play = idle_play_view();
 }
 
 std::optional<SyntaxStateCache> &EditorController::syntax_cache(core::PaneSide side) noexcept

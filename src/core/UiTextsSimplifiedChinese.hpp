@@ -549,5 +549,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_emmet_unreadable, "光标左侧没有可展开的缩写"},
     {UiMessage::notice_emmet_selection, "请先取消选择再展开"},
     {UiMessage::notice_emmet_insert_only, "请在 INSERT 模式下选择"},
+    {UiMessage::settings_idle_play_name, "闲置动画"},
+    {UiMessage::settings_idle_play_description,
+     "在启动画面 5 分钟无操作时，笔尖会书写名称（按键或鼠标即停止）"},
 }};
 } // namespace nenenib::core

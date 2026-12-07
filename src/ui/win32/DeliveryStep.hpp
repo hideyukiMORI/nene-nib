@@ -19,6 +19,8 @@ enum class DeliveryStep : std::uint8_t
     follow_key_map_timer,
     // タブの札のタイマー。
     follow_tab_tip_timer,
+    // 起動画面の放置の合図のタイマー（ADR 0203 の決定 1）。delivery を作り直す follow_look より前。
+    follow_idle_play_timer,
     // 字の大きさを変えた意図の後の知らせ。
     announce_font_size,
     // 外観と字体（字体が変われば body_view を送り直す）。

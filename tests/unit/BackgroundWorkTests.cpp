@@ -22,6 +22,8 @@
 #include "FolderProgress.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
+#include "IdlePlayGate.hpp"
+#include "IdlePlayTick.hpp"
 #include "InputText.hpp"
 #include "InsertText.hpp"
 #include "NewTab.hpp"
@@ -258,6 +260,36 @@ void verify_autosave_keeps_tab_walk()
     const auto third = controller.apply_frame(app::WalkRecentTab{core::TabStep::next});
     expect(!third.lines.empty() && third.lines.front().text == "b" && controller.tab_walking(),
            "the next walk after the autosave tick reaches the third tab in the order");
+    applied(controller, app::SettleRecentTab{});
+}
+
+// 起動画面の放置の合図（ADR 0203 の決定 1）も歩きの途中に届いて歩きを切らず、表示値も変えない。
+// 起動画面の外なので数えもしない（演出は出ない）。
+void verify_idle_play_keeps_tab_walk()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{10});
+    applied(controller, app::InsertText{"a"});
+    for (const std::string_view body : {"b", "c", "d"})
+    {
+        applied(controller, app::NewTab{});
+        applied(controller, app::InsertText{std::string(body)});
+    }
+    applied(controller, app::WalkRecentTab{core::TabStep::next});
+    const std::string before = printed(controller.frame());
+    for (int tick = 0; tick < 12; ++tick)
+    {
+        const auto delivered = controller.apply(app::IdlePlayTick{7, core::IdlePlayGate::open});
+        expect(!delivered.repaint && !delivered.idle_play_timer.has_value(),
+               "the idle play tick outside the start screen neither repaints nor asks a timer");
+    }
+    expect(before == printed(controller.frame()) && !controller.frame().idle_play.has_value(),
+           "the idle play ticks during the walk keep the frame and start nothing");
+    expect(controller.tab_walking(), "the idle play tick does not settle the walk");
+    const auto third = controller.apply_frame(app::WalkRecentTab{core::TabStep::next});
+    expect(!third.lines.empty() && third.lines.front().text == "b" && controller.tab_walking(),
+           "the next walk after the idle play tick reaches the third tab in the order");
     applied(controller, app::SettleRecentTab{});
 }
 
@@ -711,6 +743,7 @@ void verify_background_work_contracts()
     verify_work_keeps_idle_and_notice();
     verify_work_keeps_tab_walk();
     verify_autosave_keeps_tab_walk();
+    verify_idle_play_keeps_tab_walk();
     verify_work_keeps_palette_and_composition();
     verify_work_keeps_vim_state();
     verify_folder_quiet_paths();
