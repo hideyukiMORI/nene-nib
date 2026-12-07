@@ -17,10 +17,18 @@ enum class SaveQuestionText
     save_button,
     discard_button,
     cancel_button,
+    // 保存の前の確かめの問い（ADR 0202 の決定 6）。{0} はファイル名。開いた後に外で書き換わった
+    // （閉じる確認の中からも同じ文）・外で消えた。
+    outside_changed_question,
+    outside_missing_question,
+    save_elsewhere_button,
+    overwrite_button,
+    reload_button,
+    recreate_button,
 };
 
 // 文は表示言語の文の表（UiTexts・#1019）から引く。ボタンの `&` は箱のアクセスキー（MessageBox の
-// Y / N と同じ）。
+// Y / N と同じ）。置き場 {0} は埋めずに返す（埋めるのは ask_save）。
 [[nodiscard]] std::string_view save_question_text(SaveQuestionText text,
                                                   DisplayLanguage language) noexcept;
 } // namespace nenenib::core

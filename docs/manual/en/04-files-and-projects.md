@@ -42,6 +42,22 @@ Right-click a tab (or the × on it) to open the following menu. It is the same i
 
 When you start Nib without specifying a file, the tabs from your last session (saved files only) are restored, with their order, the tab you were viewing, and the caret and scroll positions. For details, see the [Installing and first start](01-install.md) chapter.
 
+### Files changed by another app *new in 1.4.0*
+
+If another app changes or deletes a file you have open, Nib asks before it saves (the same for `Ctrl+S`, `:w`, `ZZ` and Save when closing). It never silently overwrites the other changes or silently recreates a deleted file.
+
+| What happened to the file | What you can choose |
+|---|---|
+| Changed after you opened it | Save As... (default), Overwrite, Reload the Outside Version, Cancel |
+| Deleted or renamed | Recreate It Where It Was (default), Save As..., Cancel |
+
+- Reload the Outside Version gives you what the file holds now. `Ctrl+Z` (`u` in Vim mode) brings back your own text from before the reload.
+- When the question comes from Save while closing a tab or the window, Reload the Outside Version is not offered.
+- To reload yourself, choose Reload in the `F1` list, or type `:e!` in Vim mode. If there are unsaved changes, Nib first asks whether to discard them.
+- To overwrite without being asked, type `:w!` in Vim mode.
+- Nib notices the change only when you save. It does not tell you yet when you come back to the window.
+- Files larger than 64 MiB cannot be reloaded yet.
+
 ## Find files and tabs with `Ctrl+P`
 
 Press `Ctrl+P` to open **Files and Tabs**. The input box is empty, and the following appear together in one list.

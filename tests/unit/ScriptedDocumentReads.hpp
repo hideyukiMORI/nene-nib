@@ -7,14 +7,17 @@
 #include "DocumentReadPort.hpp"
 #include "DocumentReadRequest.hpp"
 #include "FilePort.hpp"
+#include "FileStamp.hpp"
 #include "OpenedDocument.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <functional>
 #include <limits>
 #include <map>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -39,6 +42,11 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         requests_.push_back(request);
         auto document = nenenib::application::read_opened_document(
             files_, code_pages_, request.path, request.maximum_bytes);
+        const auto stamp = stamps_.find(request.path.text());
+        if (document.has_value() && stamp != stamps_.end())
+        {
+            document.value().stamp = stamp->second;
+        }
         if (document.has_value() && document.value().text.size_bytes() > defer_above_)
         {
             held_.insert_or_assign(request.ticket, std::move(document));
@@ -58,6 +66,12 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         return std::exchange(outcomes_, {});
     }
 
+    // この経路の読みに添える印（ADR 0202 の決定 1）。時計は読まず、印は試験が決めた値。決めて
+    // いない経路の読みは印なし（保存の前の確かめをしない）。
+    void stamp_at(std::string path, nenenib::application::FileStamp stamp)
+    {
+        stamps_.insert_or_assign(std::move(path), stamp);
+    }
     // 本文がこの大きさ（バイト）を超える要求を裏へ回す。
     void defer_above(std::size_t bytes) noexcept
     {
@@ -101,5 +115,6 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
              std::expected<nenenib::application::OpenedDocument, nenenib::application::FileFailure>>
         held_;
     std::size_t collects_ = 0;
+    std::map<std::string, nenenib::application::FileStamp, std::less<>> stamps_;
 };
 } // namespace nenenib::tests

@@ -124,11 +124,12 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 
 | 対象 | 状態 |
 |---|---|
-| 印のある文書の保存が置き換えの前に印を 1 回読み、違えば書かない | **planned**（段 1 の `--outside-changes`） |
-| 外で消えたファイルを黙って作り直さない | **planned**（段 1 の `--outside-changes`） |
-| 読み直しは 1 回の undo で戻る・区間の外のキャレットを保つ | **planned**（段 1 の `--outside-changes` と `--reload-span-property`） |
-| 書いた後の印・開いたときの印・`file_stamp_at` が同じ値 | **planned**（段 1 の `nib_adapter_tests --files`） |
-| 起動・開く・切り替え・打鍵で新しい口を呼ばない・保存で `stamp` 1 回 | **planned**（段 1・2 の `verify_quiet_paths` の行） |
+| 印のある文書の保存が置き換えの前に印を 1 回読み、違えば書かない | **active**（段 1・`nib_tests --outside-changes`・#2166） |
+| 外で消えたファイルを黙って作り直さない | **active**（段 1・`nib_tests --outside-changes`・#2166） |
+| 読み直しは 1 回の undo で戻る・区間の外のキャレットを保つ | **active**（段 1・`nib_tests --outside-changes` と `--reload-span-property`・#2166） |
+| 書いた後の印・開いたときの印・`file_stamp_at` が同じ値 | **active**（段 1・`nib_adapter_tests --files` と `nib_adapters_document_reader` の印の行・#2166） |
+| 起動・開く・切り替え・打鍵・名前を付けた保存・枠で `stamp` を呼ばない・印のある文書の保存で `stamp` 1 回 | **active**（段 1・`verify_quiet_paths`（`--history`）の `stamp_checks() == 0` と `--outside-changes` の 1 回・#2166） |
+| 起動・開く・切り替え・打鍵で段 2 の `FileStampPort` を呼ばない | **planned**（段 2 の `verify_quiet_paths` の行） |
 | `WindowActivated` と `FileStampTick` が歩き・知らせ・録画・undo を動かさない | **planned**（段 2・3） |
 | 保存の確かめが `autoread` と `watchfiles` に依らない | **planned**（段 2 の `--outside-changes`） |
 | 閉じた選択肢（`DiskState`・`OutsideQuestion`・`SaveQuestion`・`SaveAnswer`）の分岐に `default` を書かない | **active**（CPP-002・clang の `-Wswitch` と conformance） |

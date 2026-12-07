@@ -40,16 +40,21 @@
 #include "OpenOperationList.hpp"
 #include "OpenProjectSearch.hpp"
 #include "OperationTexts.hpp"
+#include "OutsideStep.hpp"
 #include "PrintDialog.hpp"
 #include "PrintDocument.hpp"
 #include "QueryLanguage.hpp"
 #include "RegisterShell.hpp"
+#include "ReloadDocument.hpp"
 #include "RevealTab.hpp"
 #include "RunDiagnosticCommand.hpp"
 #include "SaveDocument.hpp"
+#include "SaveGuard.hpp"
+#include "SaveIdentity.hpp"
 #include "SaveQuestion.hpp"
 #include "SaveState.hpp"
 #include "SaveStep.hpp"
+#include "SaveSubject.hpp"
 #include "SearchHop.hpp"
 #include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
@@ -294,7 +299,7 @@ void EditorWindow::offer_utf8(const core::FilePath &path)
     {
         return;
     }
-    send(application::SaveDocument{path, core::TextEncoding::utf8});
+    send_save(application::SaveDocument{path, core::TextEncoding::utf8});
 }
 
 void EditorWindow::open_document()
@@ -338,7 +343,8 @@ void EditorWindow::save_document()
         save_document_as();
         return;
     }
-    send(application::SaveDocument{delivery.document.path.value(), delivery.document.encoding});
+    send_save(
+        application::SaveDocument{delivery.document.path.value(), delivery.document.encoding});
 }
 
 void EditorWindow::save_document_as()
@@ -353,7 +359,56 @@ void EditorWindow::save_document_as()
     {
         return;
     }
-    send(application::SaveDocument{chosen.value(), delivery.document.encoding});
+    send_save(application::SaveDocument{chosen.value(), delivery.document.encoding});
+}
+
+void EditorWindow::send_save(const application::SaveDocument &intent)
+{
+    const auto outer = std::exchange(sending_save_, intent);
+    send(intent);
+    sending_save_ = outer;
+}
+
+// 外の変更の問い（ADR 0202 の決定 6）。上書きは送っている保存の意図（無ければ今の文書の経路と文字
+// コード・Ex の `:w`）を、確かめを飛ばす印つきで送り直す。
+void EditorWindow::finish_outside_question(std::optional<application::OutsideQuestion> question)
+{
+    if (!question.has_value())
+    {
+        return;
+    }
+    const auto document = controller_.delivery().document;
+    if (!document.path.has_value())
+    {
+        return;
+    }
+    const SaveQuestion shown = question.value() == application::OutsideQuestion::missing
+                                   ? SaveQuestion::missing_outside
+                               : closing_save_ ? SaveQuestion::changed_outside_closing
+                                               : SaveQuestion::changed_outside;
+    const auto answer =
+        ask_save(window_, product_name, shown,
+                 SaveSubject{controller_.display_language(), document.path.value().file_name()});
+    switch (outside_step(shown, answer))
+    {
+    case OutsideStep::overwrite:
+    {
+        auto again = sending_save_.value_or(
+            application::SaveDocument{document.path.value(), document.encoding});
+        again.guard = application::SaveGuard::overwrite;
+        send(again);
+        return;
+    }
+    case OutsideStep::save_elsewhere:
+        save_document_as();
+        return;
+    case OutsideStep::reload:
+        send(application::ReloadDocument{});
+        return;
+    case OutsideStep::stay:
+        return;
+    }
+    std::unreachable();
 }
 
 bool EditorWindow::confirm_discard()
@@ -367,8 +422,8 @@ bool EditorWindow::confirm_discard()
     {
         return true;
     }
-    const auto answer =
-        ask_save(window_, product_name, SaveQuestion::unsaved, controller_.display_language());
+    const auto answer = ask_save(window_, product_name, SaveQuestion::unsaved,
+                                 SaveSubject{controller_.display_language()});
     switch (save_step(SaveQuestion::unsaved, answer))
     {
     case SaveStep::close_discarding:
@@ -378,10 +433,18 @@ bool EditorWindow::confirm_discard()
         return false;
     case SaveStep::save:
         // 保存に失敗したか取り消したときは、まだ未保存のままなので続けない。
-        save_document();
+        save_while_closing();
         return controller_.delivery().document.save_state == core::SaveState::saved;
     }
     std::unreachable();
+}
+
+// 閉じる確認の中の保存。外の変更の問いは読み直すを除いた形で聞く（ADR 0202 の決定 6）。
+void EditorWindow::save_while_closing()
+{
+    const bool outer = std::exchange(closing_save_, true);
+    save_document();
+    closing_save_ = outer;
 }
 
 bool EditorWindow::confirm_lost_tab()
@@ -391,11 +454,11 @@ bool EditorWindow::confirm_lost_tab()
     while (controller_.delivery().document.save_state != core::SaveState::saved)
     {
         const auto answer = ask_save(window_, product_name, SaveQuestion::rendering_lost,
-                                     controller_.display_language());
+                                     SaveSubject{controller_.display_language()});
         switch (save_step(SaveQuestion::rendering_lost, answer))
         {
         case SaveStep::save:
-            save_document();
+            save_while_closing();
             break;
         case SaveStep::close_discarding:
         case SaveStep::stay:
@@ -530,6 +593,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::toggle_root_bookmark, &EditorWindow::run_toggle_root_bookmark},
         {core::EditorOperation::expand_abbreviation, &EditorWindow::run_expand_abbreviation},
         {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
+        {core::EditorOperation::reload_document, &EditorWindow::run_reload_document},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -596,6 +660,23 @@ void EditorWindow::run_toggle_root_bookmark()
 void EditorWindow::run_toggle_restore_window()
 {
     send(application::ToggleRestoreWindow{});
+}
+
+// 読み直す（#2166・ADR 0202 の決定 5・6）。未保存の変更があれば先に聞く（保存の問いではないので
+// MessageBox の はい／いいえ・offer_utf8 と同じ流儀）。読み直しは undo の 1 歩で戻せる。
+void EditorWindow::run_reload_document()
+{
+    if (controller_.delivery().document.save_state == core::SaveState::modified)
+    {
+        const std::wstring question = wide_ui_text(core::UiMessage::dialog_reload_discard_question,
+                                                   controller_.display_language());
+        if (MessageBoxW(window_, question.c_str(), product_name, MB_YESNO | MB_ICONWARNING) !=
+            IDYES)
+        {
+            return;
+        }
+    }
+    send(application::ReloadDocument{});
 }
 
 void EditorWindow::run_find()

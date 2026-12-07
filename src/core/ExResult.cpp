@@ -23,6 +23,7 @@
 #include "ExMapCommand.hpp"
 #include "ExPaletteName.hpp"
 #include "ExRange.hpp"
+#include "ExReloadCommand.hpp"
 #include "ExSubstituteCommand.hpp"
 #include "ExTabName.hpp"
 #include "ExTabRequest.hpp"
@@ -2340,6 +2341,7 @@ constexpr std::array<ExDocumentName, 9> document_names{{
     case ExDocumentVerb::update_quit:
     case ExDocumentVerb::quit_all:
     case ExDocumentVerb::quit_all_force:
+    case ExDocumentVerb::reload:
         return false;
     }
     std::unreachable();
@@ -2362,7 +2364,8 @@ document_request(ExDocumentVerb verb, std::string_view suffix, bool forced)
         {
             return std::unexpected(ExFailure::unsupported_argument);
         }
-        return ExDocumentRequest{verb, std::nullopt, false};
+        // 引数なしの `:w!` は外の変更の問いを飛ばす印（ADR 0202 の決定 6）。
+        return ExDocumentRequest{verb, std::nullopt, forced && verb == ExDocumentVerb::write};
     }
     if ((forced && !overwrites(verb)) || !suffix.starts_with(' ') || refuses_path(verb))
     {
@@ -2428,14 +2431,15 @@ nohlsearch_command(std::string_view text)
 
 // colorscheme と set のほかの命令の解析関数の表（Issue #1199・CPP-012・ADR 0022 の追補）。上から
 // 見て最初に値を返した行が勝つ（数字だけ・`$` だけの行は範囲だけの行で、ここへ来ない・#2048）。
-// `print_command`（`:ha[rdcopy]`）は `document_command` の前。行を足すときは解析関数を 1 つ書いて
+// `print_command`（`:ha[rdcopy]`）は `document_command` の前、`reload_command`（`:e!`）は
+// `palette_command`（`:e` の面）の前。行を足すときは解析関数を 1 つ書いて
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 14> command_parsers{
-    nohlsearch_command, map_command,     syntax_command,   preview_command, tab_command,
-    window_command,     resize_command,  palette_command,  grep_command,    print_command,
-    version_command,    lsp_log_command, delmarks_command, document_command};
+constexpr std::array<ExCommandParser, 15> command_parsers{
+    nohlsearch_command, map_command,     syntax_command,  preview_command,  tab_command,
+    window_command,     resize_command,  reload_command,  palette_command,  grep_command,
+    print_command,      version_command, lsp_log_command, delmarks_command, document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)

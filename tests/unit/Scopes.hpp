@@ -143,6 +143,10 @@ void verify_invisibles_scope();
 // BracketColorsTests.cpp（ADR 0193 の段 3 の前半・#2093・括弧の深さ・遡りの相乗り・`:set
 // bracketcolors`・設定の行・frame）
 void verify_bracket_colors_scope();
+// OutsideChangesTests.cpp（ADR 0202 の段 1・#2166・保存の前の確かめと読み直し）と
+// ReloadSpanPropertyTests.cpp（読み直しの 1 区間の性質）。
+void verify_outside_changes_scope();
+void verify_reload_span_property_scope();
 void verify_settings_modal_scope();
 void verify_settings_panel_scope();
 // SettingsChoiceTests.cpp（#1926・選ぶ欄の一覧・`--settings-panel` から呼ぶ）

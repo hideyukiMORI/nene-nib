@@ -38,6 +38,7 @@
 #include "PrintPages.hpp"
 #include "QuantityText.hpp"
 #include "ReadingTarget.hpp"
+#include "SaveGuard.hpp"
 #include "SaveState.hpp"
 #include "Selection.hpp"
 #include "Session.hpp"
@@ -596,8 +597,15 @@ bool EditorController::write_ex_path(const core::FilePath &path,
         current.has_value() && !same && request.verb != core::ExDocumentVerb::save_as
             ? SaveIdentity::retain_document
             : SaveIdentity::update_document;
-    const auto written =
-        save_document(SaveDocument{path, state_.document().encoding, mode, identity});
+    // 引数なしの `:w!` は外の変更の問いを飛ばして上書きする（ADR 0202 の決定 6・Vim と同じ）。
+    const SaveDocument intent{path, state_.document().encoding, mode, identity,
+                              request.overwrite ? SaveGuard::overwrite : SaveGuard::check};
+    // 問いを立てたら書かず、断りも「Written」も出さない（ui が聞いて答えを送る）。
+    if (!guarded_save(intent))
+    {
+        return false;
+    }
+    const auto written = save_document(intent);
     if (!written)
     {
         reject(core::DisplayText::parse(ex_write_failure(written.error())).value());
@@ -682,6 +690,11 @@ bool EditorController::document_request_closes(const core::ExDocumentRequest &re
         return false;
     case core::ExDocumentVerb::quit_all_force:
         close_every_tab();
+        return false;
+    // `:e!`（ADR 0202 の決定 5）。変更を捨てるかを聞く箱は ui
+    // が出すので、一覧から選んだときと同じく 操作を頼む（ADR 0078）。
+    case core::ExDocumentVerb::reload:
+        state_ = state_.with_operation_request(core::EditorOperation::reload_document);
         return false;
     case core::ExDocumentVerb::quit:
     case core::ExDocumentVerb::quit_force:
@@ -776,7 +789,8 @@ EditorController::source_parts(std::string source, core::TextEncoding encoding, 
     return std::vector<std::string_view>{held};
 }
 
-std::expected<void, FileFailure> EditorController::write_document(const SaveDocument &intent)
+std::expected<std::optional<FileStamp>, FileFailure>
+EditorController::write_document(const SaveDocument &intent)
 {
     std::string held;
     const auto parts =
@@ -1036,7 +1050,7 @@ void EditorController::open_read(const core::FilePath &path, OpenedDocument open
         return;
     }
     state_ = state_.with_composition(std::nullopt);
-    Document document = opened_record(path, opened.encoding, opened.text);
+    Document document = opened_record(path, opened.encoding, opened.text, opened.stamp);
     // プレビューのタブがあれば置き換える（ADR 0179 の決定 3-2）。前の文書は閉じる道で外れるが、
     // 使う人が閉じたのではないので履歴に書かない（決定 5）。
     if (opened_as == OpenedAs::transient && state_.transient().has_value())
@@ -1305,6 +1319,11 @@ void EditorController::forget(const core::FilePath &path)
 
 void EditorController::accept(const SaveDocument &intent)
 {
+    // 外の変更の確かめ（ADR 0202 の決定 6）。問いを立てたら書かない（ui が聞いて答えを送る）。
+    if (!guarded_save(intent))
+    {
+        return;
+    }
     const auto saved = save_document(intent);
     if (!saved)
     {
@@ -1330,7 +1349,8 @@ std::expected<void, FileFailure> EditorController::save_document(const SaveDocum
     const auto history = state_.history().sealed();
     const std::size_t position = history.content_position();
     state_ = state_.with_history(history).with_document(
-        saved_document(state_.document(), intent.path, intent.encoding, position));
+        stamped_as(saved_document(state_.document(), intent.path, intent.encoding, position),
+                   written.value()));
     // 再生の中で再生の前の単位を戻した後の保存は、畳んだ後の同じ位置が別の本文を指し得る
     // （#1672・after_units_folded の unsure）。
     replay_save_unsure_ = replay_undone_;
@@ -1431,7 +1451,7 @@ TabReach EditorController::loaded_tab(std::size_t position,
         return TabReach::dropped;
     }
     OpenedDocument opened = std::move(document).value();
-    Document record = opened_record(tab.path, opened.encoding, opened.text);
+    Document record = opened_record(tab.path, opened.encoding, opened.text, opened.stamp);
     state_ = state_.with_loaded(position,
                                 reached_bundle(std::move(opened.text), std::move(record), tab));
     return TabReach::reached;

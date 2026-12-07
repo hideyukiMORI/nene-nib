@@ -85,8 +85,8 @@ void verify_columns()
         }
     }
     expect(
-        core::ui_message_count == 496,
-        "the table has 496 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+        core::ui_message_count == 508,
+        "the table has 508 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
         "project search mark 1 of #1003, the project search face 8 of #1763, the "
         "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
         "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -104,16 +104,16 @@ void verify_columns()
         "#1959, the typing sparks rows 2 of #1979, the indent guide rows and values 14 of #1975, "
         "the pane resize rows 6 of #1972, formatting 4+6 of #1993, rename 2+1+17 of #2004, "
         "quick fix 2+1+5 of #2005, invisible rows 15 of #1977, bracket colors 2 of #2093, "
-        "marks 2 #1932, root 8 #2102, emmet 6 #2138, window 2 #2108, ghost text 2 #2137)");
-    expect(placed == 60,
-           "60 messages take placeholders (T1a 26, the search progress 3, the "
+        "marks 2 #1932, root 8 #2102, emmet 6 #2138, window 2 #2108, ghost 2 #2137, #2166 12)");
+    expect(placed == 62,
+           "62 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
            "server starting 1, the references count 1 and the symbols count, "
            "the 2 empty lines and the subject of #1958, the file limit, the 2 "
            "file names and the 2 applied counts and the 2 refused file names of #2004, the "
-           "quick fix empty of #2005, the deleted mark of #1932 and 2 folder notices of #2102)");
+           "quick fix empty of #2005, mark #1932, 2 folder notices #2102, 2 questions #2166)");
     expect(core::ui_text(core::UiMessage::tab_untitled, core::DisplayLanguage::english) ==
                "Untitled",
            "the English column is read for english");

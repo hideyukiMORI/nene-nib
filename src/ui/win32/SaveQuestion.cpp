@@ -1,5 +1,6 @@
 #include "SaveQuestion.hpp"
 
+#include "UiTexts.hpp"
 #include "Utf16.hpp"
 
 #include <commctrl.h>
@@ -9,6 +10,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -17,10 +19,11 @@ namespace nenenib::ui::win32
 namespace
 {
 // 固定の文は ASCII でないので、変換の失敗は空の文字に倒さず箱の失敗（cancel）と同じ道へ。
-[[nodiscard]] std::optional<std::wstring> utf16_of(core::SaveQuestionText text,
-                                                   core::DisplayLanguage language)
+[[nodiscard]] std::optional<std::wstring>
+utf16_of(core::SaveQuestionText text, core::DisplayLanguage language, std::string_view name = {})
 {
-    auto wide = core::to_utf16(core::save_question_text(text, language));
+    auto wide =
+        core::to_utf16(core::placeholders_filled(core::save_question_text(text, language), {name}));
     if (!wide.has_value())
     {
         return std::nullopt;
@@ -59,9 +62,9 @@ namespace
 
 // MessageBoxW のボタンの文言は OS が決め、hide の実機（Windows 11 26300・日本語）では
 // MB_YESNOCANCEL が「OK／さらに詳しく／キャンセル」と出た（#1282）。文言は自分で持つ。
-SaveAnswer ask_save(HWND owner, const wchar_t *title, SaveQuestion question,
-                    core::DisplayLanguage language)
+SaveAnswer ask_save(HWND owner, const wchar_t *title, SaveQuestion question, SaveSubject subject)
 {
+    const core::DisplayLanguage language = subject.language;
     const auto buttons = save_buttons(question);
     std::vector<std::wstring> labels;
     labels.reserve(buttons.size());
@@ -81,7 +84,7 @@ SaveAnswer ask_save(HWND owner, const wchar_t *title, SaveQuestion question,
     {
         rows.push_back(TASKDIALOG_BUTTON{buttons[index].first, labels[index].c_str()});
     }
-    const auto message = utf16_of(save_message(question), language);
+    const auto message = utf16_of(save_message(question), language, subject.name);
     if (!message.has_value())
     {
         return SaveAnswer::cancel;

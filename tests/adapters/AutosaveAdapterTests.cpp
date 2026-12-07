@@ -814,7 +814,8 @@ class LimitRecordingFiles final : public nenenib::application::FilePort
         return files_.read(path, maximum_bytes);
     }
 
-    [[nodiscard]] std::expected<void, nenenib::application::FileFailure>
+    [[nodiscard]] std::expected<std::optional<nenenib::application::FileStamp>,
+                                nenenib::application::FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           nenenib::application::FileWriteMode mode) override
     {
@@ -836,6 +837,12 @@ class LimitRecordingFiles final : public nenenib::application::FilePort
     [[nodiscard]] bool folder_exists(const core::FilePath &folder) const override
     {
         return files_.folder_exists(folder);
+    }
+
+    [[nodiscard]] std::expected<nenenib::application::FileStamp, nenenib::application::FileFailure>
+    stamp(const core::FilePath &path) const override
+    {
+        return files_.stamp(path);
     }
 
   private:
