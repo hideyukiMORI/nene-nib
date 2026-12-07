@@ -192,8 +192,11 @@ records in `docs/quality/`.
     `:&` `:&&` `:~` and NORMAL `&` `g&`, one undo step each
     ([ADR 0168](docs/adr/0168-ex-substitute-family-is-one-edit-with-visible-preview.md)); *new in 1.1.0* the
     `c` flag asks `y n a q l` per match, and `:[range]d` `:[range]y`, `:g/pat/d` `:v/pat/d` and
-    `:g/pat/s//rep/` work (a `c` flag inside `:g` is refused with a notice for now); the typing preview, the
-    other `:g` commands and `:sort` are planned;
+    `:g/pat/s//rep/` work (a `c` flag inside `:g` is refused with a notice for now); *new in 1.4.0*
+    `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]`
+    (`:>>` stacks) and `:[line]pu[!] [x]` (line `0`, character and block registers put as lines, `:pu +` reads
+    the clipboard), each one undo step, and `:g/pat/m0` `m$` `m.` `t.` `t0` `t$` `j` `>` `<` inside `:g` `:v`
+    (#2193); the typing preview, the other `:g` commands and `:sort` are planned;
   - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
     `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
     to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
@@ -238,7 +241,9 @@ records in `docs/quality/`.
   `:up[date]` writes only when the document changed, `:qa[ll]` / `:quita[ll]` close every tab and the window but
   refuse with Vim's E162 while any tab is unsaved, and `:qa!` closes them all without saving (#2190).
   `:wa` `:wqa` `:xa` are not there yet.
-  Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
+  Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
+  with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
+  flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
   commentary and surround (FR-024).
 - **FR-004 one toggle** — the status bar switches "通常 | Vim" ("Basic | Vim" in English and "标准 | Vim" in

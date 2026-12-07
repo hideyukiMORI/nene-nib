@@ -149,12 +149,12 @@ void verify_global_command_failures()
     expect(global_fails("g xaxd", ExFailure::letter_delimiter), "a letter delimiter is E146");
     expect(global_fails("v!/a/d", ExFailure::no_bang_allowed), ":v! is E477");
     for (const std::string_view text :
-         {"g/a/", "g/a", "g/a/p", "g/a/normal Ax", "g/a/m0", "g/a/j", "g/a/y", "g/a/.,+1d",
-          "g/a/.s/l/X/", "g/a/g/l/d", "g/a/v/l/d", "g/a/s/l/X/n", "g/a/s/l/X/ 2", "g/a/d|1d",
-          "g/a/dl", "g\\/d", "g\\&d"})
+         {"g/a/", "g/a", "g/a/p", "g/a/normal Ax", "g/a/m5", "g/a/t+1", "g/a/m'a", "g/a/pu",
+          "g/a/y", "g/a/.,+1d", "g/a/.s/l/X/", "g/a/g/l/d", "g/a/v/l/d", "g/a/s/l/X/n",
+          "g/a/s/l/X/ 2", "g/a/d|1d", "g/a/dl", "g\\/d", "g\\&d"})
     {
         expect(global_fails(text, ExFailure::unsupported_argument),
-               "commands other than :d and :s inside :g are a closed failure");
+               "commands :g does not run yet are a closed failure");
     }
     for (const std::string_view text : {"gu", "goto", "vsplit", "vs", "d", "s/a/b/"})
     {
@@ -279,6 +279,80 @@ void verify_line_records()
            ":d + writes the deleted lines to the clipboard once (the scripted one)");
 }
 
+// `:m` `:t` `:co` `:j` `:>` `:<` `:pu` の字面（#2193 の段 1）。
+void verify_moving_command_text()
+{
+    const auto moved = lines_of("m 0");
+    expect(moved.verb == ExLineVerb::move_lines && moved.destination.has_value() &&
+               lines_of("t$").verb == ExLineVerb::copy_lines &&
+               lines_of("co.").verb == ExLineVerb::copy_lines &&
+               lines_of("move+1").verb == ExLineVerb::move_lines,
+           ":m :t :co read one destination address");
+    expect(!lines_of("m").destination.has_value() && lines_of("m").verb == ExLineVerb::move_lines,
+           ":m without an address reads (the engine answers E16)");
+    expect(lines_fail("m!0", ExFailure::no_bang_allowed) &&
+               lines_fail("m 1,2", ExFailure::unsupported_argument) &&
+               lines_fail("m /a/", ExFailure::unsupported_argument),
+           ":m! is E477, a range or a search address is not read yet");
+    const auto joined = lines_of("j! 3");
+    expect(joined.verb == ExLineVerb::join_lines && joined.bang &&
+               joined.count == std::optional<std::size_t>{3} &&
+               lines_fail("j x", ExFailure::trailing_characters) &&
+               lines_fail("j l", ExFailure::unsupported_argument),
+           ":j reads ! and a count, the print flags are not read yet");
+    const auto shifted = lines_of(">> 2");
+    expect(shifted.verb == ExLineVerb::shift_right && shifted.amount == 2 &&
+               shifted.count == std::optional<std::size_t>{2} &&
+               lines_of("<").verb == ExLineVerb::shift_left &&
+               lines_fail(">!", ExFailure::no_bang_allowed) && lines_of("> >").amount == 2 &&
+               lines_fail("> x", ExFailure::trailing_characters),
+           ":> :< count the repeated letters and read a count");
+    const auto put = lines_of("pu! a");
+    expect(put.verb == ExLineVerb::put_lines && put.bang &&
+               put.register_name == std::optional<char>{'a'} &&
+               lines_of("put 3").register_name == std::optional<char>{'3'} &&
+               !lines_of("pu \"x").register_name.has_value() &&
+               lines_fail("pu %", ExFailure::unsupported_argument) &&
+               lines_fail("pu a b", ExFailure::trailing_characters),
+           ":pu reads ! and a register name (a digit is a register)");
+    expect(!core::lines_command("ma").has_value() && !core::lines_command("p").has_value(),
+           ":ma is :mark and :p is :print, not :move and :put");
+}
+
+void verify_moving_notices()
+{
+    Editing editing;
+    open_vim_document(editing, std::string(seven_lines));
+    auto &controller = editing.controller();
+    expect(ran(controller, ":1,3m$<CR>") == "3 lines moved", ":m reports more than 2 lines");
+    static_cast<void>(controller.apply_frame(app::HistoryAction{core::HistoryDirection::undo}));
+    expect(whole_vim_body(controller) == seven_lines, "one u undoes the whole :m");
+    expect(ran(controller, ":1,3t0<CR>") == "3 more lines" &&
+               ran(controller, "u:1,3>><CR>") == "3 lines >ed 2 times" &&
+               ran(controller, "u:pu x<CR>") == "E353: Nothing in register x" &&
+               ran(controller, ":2,4m3<CR>") == "E134: Cannot move a range of lines into itself" &&
+               ran(controller, ":m<CR>") == "E16: Invalid range" &&
+               ran(controller, ":j 0<CR>") == "E939: Positive count required",
+           "the :m :t :> :pu :j messages keep Vim's words");
+    expect(whole_vim_body(controller) == seven_lines, "the refused commands change nothing");
+    vim_normal(controller, "x:2,3m0<CR>:j<CR>:><CR>");
+    expect(dot_record_is(controller.vim_state(), std::nullopt, "x"),
+           ":m :j :> are not the change . repeats");
+    Editing crlf;
+    open_vim_document(crlf, "a1\r\nb2\r\na3");
+    vim_normal(crlf.controller(), ":1m$<CR>:1t0<CR>");
+    static_cast<void>(
+        crlf.controller().apply_frame(app::SaveDocument{sample_path(), core::TextEncoding::utf8}));
+    expect(crlf.files().written() == "b2\r\nb2\r\na3\r\na1",
+           "the moved and copied lines keep CRLF");
+    Editing clip;
+    open_vim_document(clip, "one");
+    static_cast<void>(clip.clipboard().write("two\n"));
+    vim_normal(clip.controller(), ":pu +<CR>");
+    expect(whole_vim_body(clip.controller()) == "one\ntwo",
+           ":pu + reads the clipboard right before it puts (the scripted one)");
+}
+
 [[nodiscard]] core::VimStep lines_step(const core::TextBuffer &text, core::ExLinesRequest request)
 {
     const core::Selection selection = core::collapsed_at(core::Offset{0});
@@ -317,5 +391,7 @@ void verify_ex_lines_scope()
     verify_global_confirm_refused();
     verify_line_records();
     verify_change_marks();
+    verify_moving_command_text();
+    verify_moving_notices();
 }
 } // namespace nenenib::tests

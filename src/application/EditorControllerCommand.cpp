@@ -17,6 +17,8 @@
 #include "ExDocumentRequest.hpp"
 #include "ExEvaluationFailure.hpp"
 #include "ExLineRequest.hpp"
+#include "ExLineVerb.hpp"
+#include "ExLinesRequest.hpp"
 #include "ExMapCommand.hpp"
 #include "ExMapRequest.hpp"
 #include "ExMapVerb.hpp"
@@ -895,6 +897,17 @@ void EditorController::register_pasted(char32_t name)
     inserted_command_text(body.value());
 }
 
+void EditorController::place_put_clipboard(const VimStepSource &source)
+{
+    const auto *lines = std::get_if<core::ExLinesRequest>(&source);
+    if (lines != nullptr && lines->verb == core::ExLineVerb::put_lines &&
+        lines->register_name.has_value() &&
+        core::vim_register_names_clipboard(static_cast<char32_t>(lines->register_name.value())))
+    {
+        place_vim_clipboard(false);
+    }
+}
+
 void EditorController::fit_command_rows()
 {
     const auto &input = state_.command_input();
@@ -1112,6 +1125,7 @@ EditorController::operator_line_edited(const std::string &text, const VimStepSou
     const core::Offset caret = state_.selection().caret;
     const core::LineNumber line = state_.text().line_containing(caret);
     const std::size_t bytes = caret.value - state_.text().line_start(line).value;
+    place_put_clipboard(source);
     const auto failure = stepped_vim(source);
     if (failure.has_value())
     {
@@ -1524,6 +1538,7 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     const auto edit = engine_source(result.value());
     if (edit.has_value())
     {
+        place_put_clipboard(edit.value());
         return stepped_vim(edit.value());
     }
     const std::size_t refusals = refusals_;

@@ -1282,10 +1282,10 @@ namespace detail
                         inserts_space);
 }
 
-// first から last までの行（2 行以上・どちらも本文の中）をつなぐ本体。NORMAL の `J` `gJ` と
-// VISUAL の `J` `gJ`（#1417）が共用する。
-[[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
-                                   bool inserts_space)
+// first から last までの行（2 行以上・どちらも本文の中）をつないだ 1 行と、最後につないだ所（入れた
+// 空白の始まり・行の外なら最後の文字）。つなぐ規則の 1 本で、NORMAL と VISUAL の `J` `gJ` と Ex の
+// `:j`（`:g` の中も・#2193）が共用する。
+[[nodiscard]] JoinedText joined_text(const TextBuffer &text, JoinedLines lines, bool inserts_space)
 {
     const auto [first, last] = lines;
     std::string previous = text.line_text(first);
@@ -1309,7 +1309,16 @@ namespace detail
     {
         joint = previous_code_point(body, Offset{joint}).value;
     }
-    const OffsetRange span{text.line_start(first), text.line_end(last)};
+    return JoinedText{std::move(body), joint};
+}
+
+// first から last までの行をつなぐ 1 歩。NORMAL の `J` `gJ` と VISUAL の `J` `gJ`（#1417）と Ex の
+// `:j`（#2193）が共用する。
+[[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
+                                   bool inserts_space)
+{
+    auto [body, joint] = joined_text(text, lines, inserts_space);
+    const OffsetRange span{text.line_start(lines.first), text.line_end(lines.second)};
     return VimStep{vim_resting_from(state, state.unnamed_register),
                    VimReplaceRange{span, std::move(body), Offset{span.begin.value + joint},
                                    EditBoundary::separate, VimLineMarks::shifted}};

@@ -195,14 +195,16 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 | Substitute | `:[range]s/find/replace/[flags] [count]` |
 | Repeat a substitution | `:&` `:&&` `:~`, `&` `g&` in NORMAL |
 | Delete or copy lines | `:[range]d` `:[range]y` |
-| Lines that match or do not match a pattern | `:g/find/d` `:v/find/d` `:g/find/s//replace/` |
+| Move, copy, join, indent or put lines | *new in 1.4.0* `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]` (`:>>` for two steps) `:[line]pu[!] [register]` |
+| Lines that match or do not match a pattern | `:g/find/d` `:v/find/d` `:g/find/s//replace/`, *new in 1.4.0* `:g/find/m0` `:g/find/t.` `:g/find/j` `:g/find/>` and the like |
 
 - `hlsearch` (colors the matches) and `incsearch` (searches while you type) are on by default.
 - On the `:` line and the search line, `↑` `↓` bring back commands and text you typed before.
 - On the `:` line and the search line, `Ctrl+R {register}` inserts a register and `Ctrl+R Ctrl+W` inserts the word under the cursor. `Ctrl+B` `Ctrl+E` move to the start and end of the line, `Ctrl+←` `Ctrl+→` (also `Shift+←` `Shift+→`) move by words, `Ctrl+P` `Ctrl+N` bring back the previous and next history entries (not filtered by what you typed), and `Ctrl+J` works like `Enter`. While this line is open, `Ctrl+P` works as in Vim instead of opening the file list.
 - For the substitute range, you can use `%` `N,M` `.` `$` `'<,'>` `'a,'b` `.,.+N`; for the flags, you can use `g` `i` `I` `n` `e` `&` `c`. Besides `/`, any character that is not a letter can be used as the separator.
 - In the replacement, you can use `&`, `\0` to `\9` (groups from `\(` `\)`), `~` `\r` `\u` `\U` `\l` `\L` `\e`.
-- A substitution made by one command is undone with one `u`.
+- A substitution made by one command is undone with one `u`. So are `:m` `:t` `:j` `:>` `:<` `:pu`, also when `:g` runs them.
+- The destination of `:m` and `:t` can be written as `0` (above the first line), `N`, `.`, `$`, `'a` or `.+N`. `:pu` can also put at line `0` (above the first line), and puts the register as whole lines even when it holds characters or a block. `:pu +` reads the Windows clipboard.
 - The supported pattern syntax is summarized in [Going further](#going-further-detailed-differences-from-vim) at the end of the chapter.
 
 ### Marks and jumps
@@ -242,7 +244,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 |---|---|
 | Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) and NORMAL `ZZ` `ZQ` |
 | Go to a line | `:{N}` |
-| Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v` (see [Search and substitute](#search-and-substitute) above) |
+| Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`, *new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu` (see [Search and substitute](#search-and-substitute) above) |
 | Clear the search highlighting | `:noh` |
 | Key mappings | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`, the `noremap` and `unmap` forms, `:let mapleader=` |
 | Settings | `:set` (the table below and the [Settings](08-settings.md) chapter) |
@@ -271,7 +273,10 @@ The following are not available in the current version.
 
 - Uppercase marks (`'A` to `'Z`)
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
-- `:sort`, and `:g` `:v` with commands other than `d` and `s`
+- `:sort`
+- `:y` and `:pu` inside `:g` `:v`, `:m` and `:t` there with a destination other than `0` `$` `.` (such as `:g/find/m'a`), and commands other than `d` `s` `m` `t` `j` `>` `<`
+- A search as the destination of `:m` and `:t` (`:m /find/`), and the print flags (`l` `p` `#`) after `:j` `:>` `:<`
+- The registers `".` `"%` `"#` `"/` `"=` for `:pu`
 - The read-only registers `".` `"/` `"%` (without `"/`, `Ctrl+R /` on the `:` and search lines inserts nothing)
 - `Ctrl+D` (the list of candidates), `Ctrl+R Ctrl+L`, `Ctrl+R =` and the file-name keys `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P` (they insert nothing) on the `:` and search lines, the `"` mark while `Ctrl+R` waits for a register name, and `Ctrl+R Ctrl+W` taking the word from the position of an ongoing search
 - Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
@@ -318,6 +323,9 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - While you press `Ctrl+O` in INSERT and Nib is waiting for a NORMAL command, the status bar shows `(insert)`.
 - Vim messages appear in English, whatever the display language.
 - When `Ctrl+R` on the `:` or search line names a register of several lines, Vim inserts the line breaks as `^M`. Nib does not insert it and shows a one-line message instead (the input line holds a single line).
+- After `:m` is undone, `Ctrl+R` (redo) leaves the cursor at a different place from Vim (Nib uses the same place as `u`). After `:t`, the cursor of `Ctrl+R` can also differ from Vim. The text is the same.
+- After `:g/find/m$`, Vim's `'.` (last change) points at the original place of the last moved line; Nib points at the first moved line. With `:g/find/>`, the column of a mark on a re-indented line can differ from Vim.
+- Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
 - A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 
 Next: [Files and projects](04-files-and-projects.md) covers tabs, **Files and Tabs** (`Ctrl+P`), the Explorer, and searching a project.
