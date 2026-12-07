@@ -6,12 +6,14 @@
 #include "DocumentReadRequest.hpp"
 #include "DocumentReadShelf.hpp"
 #include "FilePort.hpp"
+#include "FileStamp.hpp"
 #include "SynchronousDocumentReader.hpp"
 #include "Win32Worker.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -58,5 +60,8 @@ class Win32DocumentReader final : public application::DocumentReadPort
     std::size_t synchronous_bytes_;
     std::size_t chunk_bytes_;
     std::shared_ptr<DocumentReadShelf> shelf_;
+    // 裏で読んでいる券のハンドルの印（ADR 0202 の決定 1）。request と collect と cancel は UI の
+    // スレッドだけが通るのでロックは要らない。揃った結果に collect が添えて外す。
+    std::map<std::uint64_t, application::FileStamp> stamps_;
 };
 } // namespace nenenib::adapters::win32

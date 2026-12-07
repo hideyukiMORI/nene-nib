@@ -33,6 +33,7 @@
 #include "Milestone.hpp"
 #include "MinimapGrab.hpp"
 #include "OperationTexts.hpp"
+#include "OutsideQuestion.hpp"
 #include "PaneLayouts.hpp"
 #include "PaneResize.hpp"
 #include "PaneSide.hpp"
@@ -45,6 +46,7 @@
 #include "RenderFailure.hpp"
 #include "RendererSources.hpp"
 #include "RgbColor.hpp"
+#include "SaveDocument.hpp"
 #include "SessionEnd.hpp"
 #include "SettingsLayout.hpp"
 #include "SettingsPress.hpp"
@@ -171,6 +173,10 @@ class EditorWindow final
     // （最初の frame の後）から呼ぶ。
     void ask_display();
     void finish_display_question(bool question);
+    // 保存の前の確かめが立てた問いを ask_save で聞き、答えの一歩の意図を送る（ADR 0202 の決定 6）。
+    // deliver の announce の後から呼ぶ。その中の send
+    // は問いを立てない（overwrite・名前を付けて保存・ 読み直し）ので再入は 1 段で止まる。
+    void finish_outside_question(std::optional<application::OutsideQuestion> question);
     [[nodiscard]] LRESULT press_caption(UINT message, WPARAM word, LPARAM data) noexcept;
     void activate_caption(WPARAM word) noexcept;
     // 窓の操作の押しを捕まえている間の WM_LBUTTONUP（#1464）。押しを覚えていなければ false。
@@ -386,7 +392,13 @@ class EditorWindow final
     [[nodiscard]] bool press_vim_completion_key(WPARAM word);
     void run_tab_command(core::TabCommand command);
     void press_command_key(WPARAM word);
+    // Vim の `:` `/` `?` の行の Shift+← / Shift+→（語の左右・#2192）。扱ったら true。
+    [[nodiscard]] bool press_vim_word_arrow(WPARAM word);
     void press_command_control_key(WPARAM word);
+    // 入力行の Ctrl+P（面の前の候補・Ctrl+Shift+P・Vim の行の c_CTRL-P・ほかは面を開く・#2192）。
+    void press_command_control_p();
+    // Vim の行だけで効く Ctrl の鍵の表と Ctrl+J（#1550・#2192・#1696）。扱ったら true。
+    [[nodiscard]] bool press_vim_line_control_key(WPARAM word);
     [[nodiscard]] bool press_palette_key(WPARAM word);
     [[nodiscard]] bool press_find_key(WPARAM word);
     void send_palette_or(core::CommandEdit edit,
@@ -416,6 +428,12 @@ class EditorWindow final
     void open_dropped_files(WPARAM word);
     void save_document();
     void save_document_as();
+    // 名前を付けて保存の箱から保存する。answering は外の変更の問いの答え「別の名前で保存...」の
+    // ときの、問いを立てた文書（ADR 0202 の決定 6・#2166 のレビュー m1）。
+    void save_chosen(std::optional<application::AutosaveId> answering);
+    // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存する（closing_save_
+    // を立てる間だけ）。
+    void save_while_closing();
     void close_window();
     // 終わり方の表（application の exit_plan）に従って確かめ、通り抜けたときだけ leave する
     // （ADR 0133 の決定 2）。close_window と abandon が通る。
@@ -459,6 +477,7 @@ class EditorWindow final
     void scroll_explorer(std::int32_t delta);
     [[nodiscard]] bool over_explorer(LPARAM data) const;
     void press_explorer_key(WPARAM word);
+    [[nodiscard]] bool type_explorer_character(WPARAM word);
     [[nodiscard]] std::optional<std::size_t> explorer_row_at(LPARAM data) const;
     [[nodiscard]] bool point_explorer(UINT message, LPARAM data);
     // マウスを載せた面の行（#1390）。点の下の画面の行を送り、窓を出たら値なしを送る。
@@ -604,6 +623,7 @@ class EditorWindow final
     void run_toggle_root_bookmark();
     void run_expand_abbreviation();
     void run_toggle_restore_window();
+    void run_reload_document();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();
@@ -803,6 +823,9 @@ class EditorWindow final
     // 描画を失った後の「保存しますか」を出せなかった印。leave は未保存を捨てたことにしない
     // （自動退避を残す・ADR 0133 の追補 #1282）。
     bool unsaved_kept_ = false;
+    // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存に入った間だけ立つ印。外の変更の
+    // 問いは読み直すを除いた形（changed_outside_closing）で聞く。
+    bool closing_save_ = false;
     // WM_QUERYENDSESSION で ShutdownBlockReasonCreate を立てた印（ADR 0133 の決定 4）。
     bool shutdown_blocked_ = false;
 };

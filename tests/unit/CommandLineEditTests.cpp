@@ -269,5 +269,6 @@ void verify_command_line_edit_scope()
     verify_window_tab();
     verify_recording();
     verify_map_right_side();
+    verify_command_line_keys();
 }
 } // namespace nenenib::tests

@@ -13,6 +13,7 @@
 #include "DocumentReadRequest.hpp"
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
+#include "FileStamp.hpp"
 #include "TemporaryTestDirectory.hpp"
 #include "TextEncoding.hpp"
 #include "Win32CodePageAdapter.hpp"
@@ -179,6 +180,12 @@ void verify_large_on_worker()
                    document.text.size_bytes() == large_bytes &&
                    document.text.line_count() == large_lines + 1,
                "the body has the sample's length and lines");
+        // 開いた時点の印（ADR 0202 の決定 1）は塊の読みでも付き、同じファイルの今の印と一致する。
+        const auto now = files.stamp(path_of(large_path));
+        const auto opened = document.stamp.value_or(app::FileStamp{});
+        expect(document.stamp.has_value() && now.has_value() &&
+                   opened == now.value_or(app::FileStamp{1, 1}) && opened.size == large_bytes,
+               "a worker read carries the stamp of the file it read");
     }
 }
 
@@ -224,6 +231,12 @@ void verify_small_synchronous()
         expect(finished.ticket == 3 && finished.document.has_value() &&
                    finished.document.value().text.line_count() == 4 + 1,
                "the small file opens with its lines");
+        const auto now = files.stamp(path_of(small_path));
+        const auto opened = finished.document.has_value() ? finished.document.value().stamp
+                                                          : std::optional<app::FileStamp>{};
+        expect(opened.has_value() && now.has_value() &&
+                   opened.value_or(app::FileStamp{}) == now.value_or(app::FileStamp{1, 1}),
+               "ADR 0202 decision 1: a synchronous read carries the stamp of the file it read");
     }
     expect(!worker.started(), "a small file does not wake the worker");
     const auto missing = reads.request(app::DocumentReadRequest{

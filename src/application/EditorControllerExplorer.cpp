@@ -106,11 +106,20 @@ constexpr std::string_view root_prefix = "root=";
     return row == 0 ? 0 : row - 1;
 }
 
+[[nodiscard]] std::string shown_name(const core::FilePath &folder)
+{
+    const std::string_view name = folder.file_name();
+    return std::string(name.empty() ? folder.text() : name);
+}
+} // namespace
+
+namespace detail
+{
 // 行 row の節の経路（「…」の行と範囲の外は値なし）。節の番号は前の行に子が届くと変わるので、
 // 行をまたいで同じ節を指すときは経路で覚える。
-[[nodiscard]] std::optional<core::FilePath> path_at(const core::ExplorerTree &tree,
-                                                    std::span<const core::ExplorerRow> rows,
-                                                    std::optional<std::size_t> row)
+std::optional<core::FilePath> explorer_path_at(const core::ExplorerTree &tree,
+                                               std::span<const core::ExplorerRow> rows,
+                                               std::optional<std::size_t> row)
 {
     if (!row.has_value() || row.value() >= rows.size() || rows[row.value()].more)
     {
@@ -120,9 +129,9 @@ constexpr std::string_view root_prefix = "root=";
 }
 
 // 経路 path の節の行。見えていなければ値なし。
-[[nodiscard]] std::optional<std::size_t> row_of(const core::ExplorerTree &tree,
-                                                std::span<const core::ExplorerRow> rows,
-                                                const core::FilePath &path)
+std::optional<std::size_t> explorer_row_of(const core::ExplorerTree &tree,
+                                           std::span<const core::ExplorerRow> rows,
+                                           const core::FilePath &path)
 {
     const auto node = tree.node_of(path);
     if (!node.has_value())
@@ -137,13 +146,7 @@ constexpr std::string_view root_prefix = "root=";
     }
     return static_cast<std::size_t>(found - rows.begin());
 }
-
-[[nodiscard]] std::string shown_name(const core::FilePath &folder)
-{
-    const std::string_view name = folder.file_name();
-    return std::string(name.empty() ? folder.text() : name);
-}
-} // namespace
+} // namespace detail
 
 // ---------------------------------------------------------------- エクスプローラー（ADR 0162）
 
@@ -172,13 +175,16 @@ void EditorController::accept(const ToggleExplorer &)
 
 // 面の鍵（決定 4）。j / k / ↓ / ↑ は選ぶ、l / → はフォルダを開く、Enter はフォルダを開くか
 // ファイルを開いて本文へ焦点を戻す、h / ← は閉じる（閉じていれば親へ）、Esc は焦点だけ戻す。
-// ルートの無い面では行が無いので、Esc のほかは何も動かさない。
+// ルートの無い面では行が無いので、Esc のほかは何も動かさない。段 1 の鍵（#2119・2026-12-07 の
+// 追補）: gg と Home は先頭、G と End は末尾、PageUp / PageDown は 1 画面、`/` `?` は名前を探す
+// 入力行、n / N は次・前の当たり。g の 1 打目の印はどの鍵でも読んで消す。
 void EditorController::accept(const ExplorerKey &intent)
 {
     if (!state_.settings().explorer)
     {
         return;
     }
+    const bool pending = take_explorer_g();
     switch (intent.key)
     {
     case ExplorerKeyKind::j:
@@ -203,6 +209,28 @@ void EditorController::accept(const ExplorerKey &intent)
     case ExplorerKeyKind::esc:
         focus_explorer(false);
         return;
+    case ExplorerKeyKind::g:
+        press_explorer_g(pending);
+        return;
+    case ExplorerKeyKind::home:
+    case ExplorerKeyKind::capital_g:
+    case ExplorerKeyKind::end:
+        jump_explorer_edge(intent.key != ExplorerKeyKind::home);
+        return;
+    case ExplorerKeyKind::page_up:
+    case ExplorerKeyKind::page_down:
+        page_explorer(intent.key == ExplorerKeyKind::page_down);
+        return;
+    case ExplorerKeyKind::slash:
+        open_explorer_search(core::VimSearchDirection::forward);
+        return;
+    case ExplorerKeyKind::question:
+        open_explorer_search(core::VimSearchDirection::backward);
+        return;
+    case ExplorerKeyKind::n:
+    case ExplorerKeyKind::capital_n:
+        repeat_explorer_search(intent.key == ExplorerKeyKind::capital_n);
+        return;
     }
 }
 
@@ -222,12 +250,12 @@ void EditorController::accept(const PointExplorer &intent)
     case ExplorerPointing::pressed:
         // 押した行は節の経路で覚える（押してから離すまでに子が届いて行がずれても取り違えない）。
         // 新しい押しは前のクリックの印を消す。2 打目と組むのは直前のクリックだけ。
-        explorer_pressed_ = path_at(tree, rows, intent.row);
+        explorer_pressed_ = detail::explorer_path_at(tree, rows, intent.row);
         explorer_clicked_.reset();
         focus_explorer(true);
         return;
     case ExplorerPointing::released:
-        release_explorer(path_at(tree, rows, intent.row), intent.row);
+        release_explorer(detail::explorer_path_at(tree, rows, intent.row), intent.row);
         return;
     case ExplorerPointing::double_click:
         explorer_pressed_.reset();
@@ -316,7 +344,7 @@ void EditorController::second_click_explorer(const core::FilePath &path)
         return;
     }
     const bool folder = tree.nodes()[node.value()].folder;
-    const auto row = row_of(tree, tree.visible_rows(), path);
+    const auto row = detail::explorer_row_of(tree, tree.visible_rows(), path);
     if (row.has_value())
     {
         select_explorer_row(row.value());
@@ -739,13 +767,14 @@ void EditorController::place_explorer_entries(const core::FilePath &folder,
     {
         return;
     }
-    const auto kept = path_at(explorer.tree, explorer.tree.visible_rows(), explorer.selected);
+    const auto kept =
+        detail::explorer_path_at(explorer.tree, explorer.tree.visible_rows(), explorer.selected);
     explorer.tree = explorer.tree.loaded(node.value(), entries);
     const auto rows = explorer.tree.visible_rows();
     if (kept.has_value())
     {
-        explorer.selected =
-            row_of(explorer.tree, rows, kept.value()).value_or(explorer.selected.value_or(0));
+        explorer.selected = detail::explorer_row_of(explorer.tree, rows, kept.value())
+                                .value_or(explorer.selected.value_or(0));
     }
     state_ = state_.with_explorer(clamped(std::move(explorer), rows.size(), explorer_page()));
 }

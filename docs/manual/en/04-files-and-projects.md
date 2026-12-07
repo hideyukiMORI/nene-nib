@@ -42,6 +42,24 @@ Right-click a tab (or the × on it) to open the following menu. It is the same i
 
 When you start Nib without specifying a file, the tabs from your last session (saved files only) are restored, with their order, the tab you were viewing, and the caret and scroll positions. For details, see the [Installing and first start](01-install.md) chapter.
 
+### Files changed by another app *new in 1.4.0*
+
+If another app changes or deletes a file you have open, Nib asks before it saves (the same for `Ctrl+S`, `:w`, `ZZ` and Save when closing). It never silently overwrites the other changes or silently recreates a deleted file.
+
+| What happened to the file | What you can choose |
+|---|---|
+| Changed after you opened it | Save As... (default), Overwrite, Reload the Outside Version, Cancel |
+| Deleted or renamed | Recreate It Where It Was (default), Save As..., Cancel |
+
+- Reload the Outside Version gives you what the file holds now. `Ctrl+Z` (`u` in Vim mode) brings back your own text from before the reload.
+- When the question comes from Save while closing a tab or the window, Reload the Outside Version is not offered.
+- To reload yourself, choose Reload in the `F1` list, or type `:e!` in Vim mode. If there are unsaved changes, Nib first asks whether to discard them.
+- To overwrite without being asked, type `:w!` (or `:wq!`, `:x!`, `:up!`) in Vim mode.
+- Nib notices the change only when you save. It does not tell you yet when you come back to the window.
+- Files larger than 64 MiB cannot be reloaded yet; Nib shows a one-line notice instead.
+- A document restored from autosave after a crash is not checked yet; its first save overwrites without asking (a later version will check it).
+- If `:wq`, `:x` or `ZZ` asks and you choose Overwrite, Nib saves but keeps the tab open. Close it again.
+
 ## Find files and tabs with `Ctrl+P`
 
 Press `Ctrl+P` to open **Files and Tabs**. The input box is empty, and the following appear together in one list.
@@ -145,6 +163,13 @@ While focus is in the Explorer, you can use the following keys. They are the sam
 | `←` (or `h`) | Collapses a folder. On a collapsed folder or a file, moves to the folder above it. |
 | `Enter` | For a file, opens it and moves focus to the text. For a folder, expands it. |
 | `Esc` | Returns focus to the text and keeps the pane shown. |
+| `Home` (or `gg`) | Moves to the top row. |
+| `End` (or `G`) | Moves to the bottom row. |
+| `PageUp` / `PageDown` | Moves up or down by the pane's height. |
+| `/` / `?` | Shows an input line at the bottom. As you type part of a name, the selection moves to a matching row (the case of ASCII letters A–Z is ignored). `Enter` confirms; `Esc` goes back to the row you started on. `/` searches down and `?` searches up. |
+| `n` / `N` | Moves to the next or previous row matching the last search. At the end, it continues from the other end. |
+
+Only the names of the rows you can see are searched. The contents of collapsed folders are not. When no row matches, the selection stays and Nib shows "No visible row matches "…"".
 
 ### Preview tabs
 

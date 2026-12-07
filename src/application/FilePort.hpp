@@ -2,11 +2,13 @@
 
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
+#include "FileStamp.hpp"
 #include "FileWriteMode.hpp"
 #include "SealedBytes.hpp"
 
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -30,20 +32,22 @@ class FilePort
     // 成功値は core が予約して埋めた封印済みの列で、可変の口を持たない（ADR 0141 決定 2）。
     [[nodiscard]] virtual std::expected<core::SealedBytes, FileFailure>
     read(const core::FilePath &path, std::size_t maximum_bytes) = 0;
-    // 既存の保存は replace。実際の書き込みは mode 付きの一つだけ（ADR 0067）。
-    [[nodiscard]] std::expected<void, FileFailure> write(const core::FilePath &path,
-                                                         std::string_view bytes)
+    // 既存の保存は replace。実際の書き込みは mode 付きの一つだけ（ADR 0067）。成功の値は書いた後の
+    // ファイルの印（ADR 0202 の決定 1）で、置き換えの後に読めなければ値なし（保存は成功のまま）。
+    // 印の要らない呼び手（設定・一覧・自動退避）は値を捨てる。
+    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    write(const core::FilePath &path, std::string_view bytes)
     {
         return write(path, bytes, FileWriteMode::replace);
     }
-    [[nodiscard]] std::expected<void, FileFailure> write(const core::FilePath &path,
-                                                         std::string_view bytes, FileWriteMode mode)
+    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    write(const core::FilePath &path, std::string_view bytes, FileWriteMode mode)
     {
         return write(path, std::span<const std::string_view>(&bytes, 1), mode);
     }
     // 断片を順に連結したbytesを書く唯一の実装口（ADR 0119）。空列/空断片も許す。
     // 列と参照先は呼出し中だけ借用し、実装は返却後に保持しない。
-    [[nodiscard]] virtual std::expected<void, FileFailure>
+    [[nodiscard]] virtual std::expected<std::optional<FileStamp>, FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           FileWriteMode mode) = 0;
     [[nodiscard]] virtual std::expected<core::FilePath, FileFailure>
@@ -55,5 +59,10 @@ class FilePort
     // 経路がいまフォルダとして在るか（ADR 0198 の決定 5）。root のブックマークを選んだときの 1 回
     // だけが呼ぶ（一覧を作るとき・起動・開く・打鍵の道では呼ばない）。見えない・拒まれたも「無い」。
     [[nodiscard]] virtual bool folder_exists(const core::FilePath &folder) const = 0;
+    // 今のファイルの印（ADR 0202 の決定 2）。中身を開かずに属性を 1 回読む。無いファイルは
+    // not_found、ほかの失敗は unreadable。呼ぶのは保存の前の確かめ（guarded_save）の 1 か所だけで、
+    // 起動・開く・切り替え・打鍵・自動退避では呼ばない（決定 9・verify_quiet_paths が数える）。
+    [[nodiscard]] virtual std::expected<FileStamp, FileFailure>
+    stamp(const core::FilePath &path) const = 0;
 };
 } // namespace nenenib::application

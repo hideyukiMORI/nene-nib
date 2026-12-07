@@ -93,6 +93,8 @@ In NORMAL, type `:` to show a line at the bottom of the screen where you type co
 | Save and close the tab (keys) | `ZZ` | Same as `:x`: saves only if there are changes, and then closes the current tab. *new in 1.4.0* |
 | Close the tab without saving (keys) | `ZQ` | Same as `:q!`. *new in 1.4.0* |
 | Save only if changed | `:up` | Saves like `:w`, but only when there are changes. *new in 1.4.0* |
+| Overwrite even if changed outside | `:w!` `:wq!` `:x!` `:up!` | Saves over the file without asking, even if another app changed it. *new in 1.4.0* |
+| Reload from the file | `:e!` | Discards the changes and reads the file again. `u` brings back the text from before the reload. *new in 1.4.0* |
 | Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes and the name of that tab is shown. *new in 1.4.0* |
 | Close every tab without saving | `:qa!` | Discards the changes and closes every tab and the window. *new in 1.4.0* |
 | Cancel the command | `Esc` | Closes the command line. |
@@ -181,6 +183,7 @@ With block `p` `P`, if the column to paste at falls in the middle of a full-widt
 | Small deletes and discarding | `"-` / `"_` |
 | Windows clipboard | `"+` `"*`, `:set clipboard=unnamed` (shares the unnamed register with the clipboard) |
 | Macros | `q{register}` to start recording and `q` to stop, `@{register}` `@@` (a count can be added) |
+| The last `:` command | `":` (read-only; insert it with `":p` or `Ctrl+R :`), `@:` runs the same command again (a count can be added) |
 
 While a macro is being recorded, something like `recording @a` appears to the right of the mode in the status bar.
 
@@ -198,6 +201,7 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 
 - `hlsearch` (colors the matches) and `incsearch` (searches while you type) are on by default.
 - On the `:` line and the search line, `↑` `↓` bring back commands and text you typed before.
+- On the `:` line and the search line, `Ctrl+R {register}` inserts a register and `Ctrl+R Ctrl+W` inserts the word under the cursor. `Ctrl+B` `Ctrl+E` move to the start and end of the line, `Ctrl+←` `Ctrl+→` (also `Shift+←` `Shift+→`) move by words, `Ctrl+P` `Ctrl+N` bring back the previous and next history entries (not filtered by what you typed), and `Ctrl+J` works like `Enter`. While this line is open, `Ctrl+P` works as in Vim instead of opening the file list.
 - For the substitute range, you can use `%` `N,M` `.` `$` `'<,'>` `'a,'b` `.,.+N`; for the flags, you can use `g` `i` `I` `n` `e` `&` `c`. Besides `/`, any character that is not a letter can be used as the separator.
 - In the replacement, you can use `&`, `\0` to `\9` (groups from `\(` `\)`), `~` `\r` `\u` `\U` `\l` `\L` `\e`.
 - A substitution made by one command is undone with one `u`.
@@ -238,7 +242,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 
 | Category | Commands |
 |---|---|
-| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) and NORMAL `ZZ` `ZQ` |
+| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) `:w!` `:wq!` `:x!` `:up!` `:e!` and NORMAL `ZZ` `ZQ` |
 | Go to a line | `:{N}` |
 | Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v` (see [Search and substitute](#search-and-substitute) above) |
 | Clear the search highlighting | `:noh` |
@@ -271,7 +275,9 @@ The following are not available in the current version.
 - Uppercase marks (`'A` to `'Z`)
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`, and `:g` `:v` with commands other than `d` and `s`
-- Read-only registers (`".` `":` `"/` `"%`)
+- The read-only registers `".` `"/` `"%` (without `"/`, `Ctrl+R /` on the `:` and search lines inserts nothing)
+- `Ctrl+D` (the list of candidates), `Ctrl+R Ctrl+L`, `Ctrl+R =` and the file-name keys `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P` (they insert nothing) on the `:` and search lines, the `"` mark while `Ctrl+R` waits for a register name, and `Ctrl+R Ctrl+W` taking the word from the position of an ongoing search
+- Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
 - `R` in NORMAL and `S` in VISUAL
 - Entering VISUAL by dragging the mouse in Vim mode
 - commentary and surround
@@ -316,5 +322,7 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - In a file that ends with a line break, Nib does not count an empty line after the last line break (the same way Vim counts with `eol`). `G` and `:$` move to the line that has the last line break. The saved contents do not change.
 - While you press `Ctrl+O` in INSERT and Nib is waiting for a NORMAL command, the status bar shows `(insert)`.
 - Vim messages appear in English, whatever the display language.
+- When `Ctrl+R` on the `:` or search line names a register of several lines, Vim inserts the line breaks as `^M`. Nib does not insert it and shows a one-line message instead (the input line holds a single line).
+- A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 
 Next: [Files and projects](04-files-and-projects.md) covers tabs, **Files and Tabs** (`Ctrl+P`), the Explorer, and searching a project.

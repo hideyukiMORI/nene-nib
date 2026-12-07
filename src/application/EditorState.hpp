@@ -23,6 +23,7 @@
 #include "LanguageAnswers.hpp"
 #include "LineEnding.hpp"
 #include "LinkCardView.hpp"
+#include "OutsideQuestion.hpp"
 #include "ParkedTab.hpp"
 #include "PreviewPlacement.hpp"
 #include "PreviewTableGrip.hpp"
@@ -129,6 +130,12 @@ class EditorState final
     [[nodiscard]] bool visual_command_line() const noexcept;
     // 今の入力行が Ex の行のときだけ立つ（ほかの面のときは倒れたまま）。
     [[nodiscard]] EditorState with_visual_command_line(bool from_visual) const;
+    // Vim の `:` `/` `?` の行で `Ctrl-R` を打ち、次の鍵（レジスタの名前）を待っている間だけ真
+    // （c_CTRL-R・#2192）。立てるのは controller の `Ctrl-R` の 1
+    // か所、倒すのは次の鍵を受けた所と、 with_command_input
+    // が入力行を閉じるか別の種類の入力行に置き換えたとき。
+    [[nodiscard]] bool command_register_wait() const noexcept;
+    [[nodiscard]] EditorState with_command_register_wait(bool waiting) const;
 
     [[nodiscard]] EditorState with_appearance(core::Appearance appearance) const;
     [[nodiscard]] EditorState with_mode(core::EditMode mode) const;
@@ -240,6 +247,15 @@ class EditorState final
     // が消す。
     [[nodiscard]] bool display_question() const noexcept;
     [[nodiscard]] EditorState with_display_question(bool question) const;
+    // 保存の前の確かめが立てた問い（ADR 0202 の決定 6）。display_question と同じく 1 意図だけ立ち、
+    // with_intent_cleared が消す。
+    [[nodiscard]] const std::optional<OutsideQuestion> &outside_question() const noexcept;
+    // 消すのは with_intent_cleared と、同じ意図の中で保存が通ったとき（値なし・#2166 のレビュー
+    // m1）。
+    [[nodiscard]] EditorState with_outside_question(std::optional<OutsideQuestion> question) const;
+    // 読み直した本文から eol の旗を決め直す（ADR 0188 の決定 1 の口・ADR 0202 の 2026-12-07 の
+    // 追補 2）。undo に載せない値で、改行の形の置き直しと同じく読み直しの道だけが使う。
+    [[nodiscard]] EditorState with_vim_end_of_line_redecided() const;
 
     // タブ（ADR 0056 の決定 1・2）。上の欄と関数はどれも「アクティブな文書」のもので、ほかの
     // タブは不変の束として脇に置く。タブの本数は脇の束の数 + 1。
@@ -470,6 +486,7 @@ class EditorState final
     bool syntax_enabled_ = true;
     DisplayInquiry display_inquiry_ = DisplayInquiry::unjudged;
     bool display_question_ = false;
+    std::optional<OutsideQuestion> outside_question_;
     core::Appearance appearance_;
     core::EditMode mode_;
     core::DisplayLanguage display_language_ = core::DisplayLanguage::japanese;
@@ -499,6 +516,7 @@ class EditorState final
     std::vector<DocumentReading> readings_;
     std::optional<SearchPreview> search_preview_;
     bool visual_command_line_ = false;
+    bool command_register_wait_ = false;
     core::InputHistory ex_history_ = core::InputHistory::empty();
     core::InputHistory search_history_ = core::InputHistory::empty();
     // 木は大きくなり得るので、状態の写し（with_* のたび）で複製しない不変の束で持つ（ADR 0056 の

@@ -89,22 +89,33 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     return code < U' ' || code == U'\x7F';
 }
 
+// 入力行が開いているあいだの文字（type_text と press_command_key の Tab・Ctrl+J）。
+[[nodiscard]] WindowSend command_line_character(char32_t code)
+{
+    if (code == U'\t')
+    {
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::complete_next}};
+    }
+    // Vim の行の Ctrl+J は Enter（press_command_control_key・#1696）。fixture の入力行は Vim の行。
+    if (code == U'\n')
+    {
+        return app::EditorIntent{app::SubmitCommand{}};
+    }
+    if (control_character(code))
+    {
+        return std::unexpected(untypable_control);
+    }
+    std::string utf8;
+    core::append_utf8(utf8, code);
+    return app::EditorIntent{app::CommandText{std::move(utf8)}};
+}
+
 // 入力行が開いているあいだ（EditorWindow::press_command_key と type_text）。
 [[nodiscard]] WindowSend command_line_send(const core::VimKey &key)
 {
     if (const auto *const character = std::get_if<core::VimCharacter>(&key))
     {
-        if (character->code == U'\t')
-        {
-            return app::EditorIntent{app::EditCommand{core::CommandEdit::complete_next}};
-        }
-        if (control_character(character->code))
-        {
-            return std::unexpected(untypable_control);
-        }
-        std::string utf8;
-        core::append_utf8(utf8, character->code);
-        return app::EditorIntent{app::CommandText{std::move(utf8)}};
+        return command_line_character(character->code);
     }
     switch (std::get<core::VimSpecialKey>(key))
     {
@@ -135,19 +146,29 @@ constexpr std::array<std::string_view, 3> skip_reasons{
         return app::EditorIntent{app::EditCommand{core::CommandEdit::erase_to_start}};
     case core::VimSpecialKey::control_w:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::erase_word}};
+    // 窓の Ctrl+R / B / E / N は c_CTRL-R・行頭・行末・接頭辞で絞らない履歴の次（#2192）。
+    case core::VimSpecialKey::control_r:
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::register_paste}};
+    // 窓の Ctrl+A は c_CTRL-R の後の WORD（待ちの外では何もしない・#2192）。
+    case core::VimSpecialKey::control_a:
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::cursor_big_word}};
+    case core::VimSpecialKey::control_b:
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::line_start}};
+    case core::VimSpecialKey::control_e:
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::line_end}};
+    case core::VimSpecialKey::control_n:
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::history_newer}};
+    // Vim の行の Ctrl+P は面を開かず c_CTRL-P（press_command_control_p・D71・#2192）。fixture の
+    // 入力行は Vim の行。
+    case core::VimSpecialKey::control_p:
+        return app::EditorIntent{app::EditCommand{core::CommandEdit::history_older}};
     case core::VimSpecialKey::page_up:
     case core::VimSpecialKey::page_down:
-    case core::VimSpecialKey::control_r:
     case core::VimSpecialKey::control_d:
     case core::VimSpecialKey::control_f:
-    case core::VimSpecialKey::control_b:
-    case core::VimSpecialKey::control_a:
     case core::VimSpecialKey::control_x:
     case core::VimSpecialKey::control_o:
-    case core::VimSpecialKey::control_e:
     case core::VimSpecialKey::control_y:
-    case core::VimSpecialKey::control_n:
-    case core::VimSpecialKey::control_p:
         return std::optional<app::EditorIntent>{};
     }
     std::unreachable();
