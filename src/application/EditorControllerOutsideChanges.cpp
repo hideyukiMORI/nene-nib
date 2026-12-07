@@ -121,7 +121,9 @@ void EditorController::accept(const ReloadDocument & /*intent*/)
     auto read = read_now(path.value());
     if (!read.has_value())
     {
-        reject(ui_notice(core::UiMessage::notice_reload_too_large));
+        // 64 MiB を超える（読みが裏へ回る）ファイルは段 3 で読み直せるようになる。鐘は鳴らさず
+        // 1 行だけ知らせる（無題は Vim の E32 と同じく誤りで、上の reject のまま）。
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reload_too_large));
         return;
     }
     if (!read.value())

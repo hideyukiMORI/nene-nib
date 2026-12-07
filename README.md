@@ -242,7 +242,7 @@ records in `docs/quality/`.
   last saved (its size and last-write time, then the text if only the time moved); if so it writes nothing and
   asks Save As... / Overwrite / Reload the Outside Version / Cancel, or Recreate It Where It Was / Save As... /
   Cancel for a deleted file. `:e!` and **Reload** in the F1 list read the file again as one undo step, and a
-  bare `:w!` overwrites without asking. Nib notices only when saving for now (#2166,
+  bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking. Nib notices only when saving for now (#2166,
   [ADR 0202](docs/adr/0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) stage 1).
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,

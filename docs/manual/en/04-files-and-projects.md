@@ -54,9 +54,9 @@ If another app changes or deletes a file you have open, Nib asks before it saves
 - Reload the Outside Version gives you what the file holds now. `Ctrl+Z` (`u` in Vim mode) brings back your own text from before the reload.
 - When the question comes from Save while closing a tab or the window, Reload the Outside Version is not offered.
 - To reload yourself, choose Reload in the `F1` list, or type `:e!` in Vim mode. If there are unsaved changes, Nib first asks whether to discard them.
-- To overwrite without being asked, type `:w!` in Vim mode.
+- To overwrite without being asked, type `:w!` (or `:wq!`, `:x!`, `:up!`) in Vim mode.
 - Nib notices the change only when you save. It does not tell you yet when you come back to the window.
-- Files larger than 64 MiB cannot be reloaded yet.
+- Files larger than 64 MiB cannot be reloaded yet; Nib shows a one-line notice instead.
 
 ## Find files and tabs with `Ctrl+P`
 

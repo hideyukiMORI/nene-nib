@@ -105,8 +105,16 @@ void verify_syntax()
         expect(!overwrite_of(command).value_or(true),
                "without a bang the write never overwrites another file");
     }
-    expect(overwrite_of("w!").value_or(false) && overwrite_of("write!").value_or(false),
-           "ADR 0202 decision 6: a bare :w! marks the write to skip the outside-change question");
+    for (const std::string_view command : {"w!", "write!", "wq!", "x!", "xit!", "exit!", "up!"})
+    {
+        expect(overwrite_of(command).value_or(false),
+               "ADR 0202 decision 6: a bare save with a bang skips the outside-change question");
+    }
+    for (const std::string_view command : {"q!", "qa!", "x", "up"})
+    {
+        expect(!overwrite_of(command).value_or(true),
+               "quitting with a bang or saving without one never marks an overwrite");
+    }
     expect(path_is("w escaped\\ space.txt", "escaped space.txt"),
            "a backslash before a space escapes only that space");
     for (const std::string_view text :

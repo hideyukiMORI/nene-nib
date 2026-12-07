@@ -5,6 +5,7 @@
 #include "PaneSizing.hpp"
 
 #include "ExDocumentName.hpp"
+#include "ExDocumentSaves.hpp"
 #include "ExFeatureOptions.hpp"
 #include "ExNumberValue.hpp"
 #include "ExWindowOptions.hpp"
@@ -2324,29 +2325,6 @@ constexpr std::array<ExDocumentName, 9> document_names{{
     return std::move(parsed).value();
 }
 
-// `!` と引数の両方を受けるのは `:w! <file>` と `:saveas! <file>` と `:up! <file>`（#2190）だけで、
-// 既存のファイルを置き換える印 overwrite を立てる（Issue #738）。`:wq! file` `:x! file` は黙って
-// `!` を捨てず unsupported_argument のまま（Issue #501）。
-[[nodiscard]] bool overwrites(ExDocumentVerb verb) noexcept
-{
-    switch (verb)
-    {
-    case ExDocumentVerb::write:
-    case ExDocumentVerb::save_as:
-    case ExDocumentVerb::update:
-        return true;
-    case ExDocumentVerb::quit:
-    case ExDocumentVerb::quit_force:
-    case ExDocumentVerb::write_quit:
-    case ExDocumentVerb::update_quit:
-    case ExDocumentVerb::quit_all:
-    case ExDocumentVerb::quit_all_force:
-    case ExDocumentVerb::reload:
-        return false;
-    }
-    std::unreachable();
-}
-
 // ファイル名の引数を受けない条件（`:q file` `:qa file`）。`:q! file` `:qa! file` は overwrites
 // の側で断る。
 [[nodiscard]] bool refuses_path(ExDocumentVerb verb) noexcept
@@ -2364,8 +2342,9 @@ document_request(ExDocumentVerb verb, std::string_view suffix, bool forced)
         {
             return std::unexpected(ExFailure::unsupported_argument);
         }
-        // 引数なしの `:w!` は外の変更の問いを飛ばす印（ADR 0202 の決定 6）。
-        return ExDocumentRequest{verb, std::nullopt, forced && verb == ExDocumentVerb::write};
+        // 引数なしの `!` の付いた保存（`:w!` `:wq!` `:x!` `:up!`）は外の変更の問いを飛ばす印
+        // （ADR 0202 の決定 6 と 2026-12-07 の追補）。
+        return ExDocumentRequest{verb, std::nullopt, forced && saves_current(verb)};
     }
     if ((forced && !overwrites(verb)) || !suffix.starts_with(' ') || refuses_path(verb))
     {

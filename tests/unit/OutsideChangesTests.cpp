@@ -144,6 +144,7 @@ void verify_ex_saves()
 {
     Editing editing;
     open_typed(editing);
+    editing.files().stamp_writes(saved_stamp);
     applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
     editing.files().hold(Bytes{"changed outside\n"});
     editing.files().hold_stamp(note, outside_stamp);
@@ -159,6 +160,15 @@ void verify_ex_saves()
     static_cast<void>(run_ex(editing.controller(), "up"));
     expect(editing.files().writes() == 2 && editing.files().stamp_checks() == 1,
            ":up with nothing to write never reads the stamp");
+    // `!` の付いた保存は全部、問いを飛ばす（ADR 0202 の 2026-12-07 の追補）。
+    editing.files().hold_stamp(note, outside_stamp);
+    applied(editing.controller(), app::InsertText{"x"});
+    static_cast<void>(run_ex(editing.controller(), "up"));
+    expect(editing.files().writes() == 2 && editing.files().stamp_checks() == 2,
+           ":up over a file changed outside asks instead of writing");
+    static_cast<void>(run_ex(editing.controller(), "up!"));
+    expect(editing.files().writes() == 3 && editing.files().stamp_checks() == 2,
+           ":up! writes a changed document past the check");
 }
 
 // 読み直し（決定 5）: 外の版の本文になり、保存済みになり、undo の 1 歩で前の本文に戻る。印は
@@ -195,6 +205,16 @@ void verify_reload_requests()
     applied(untitled.controller(), app::ReloadDocument{});
     expect(untitled.controller().text().text() == "x" && untitled.bell().rings() == 1,
            "an untitled document cannot be reloaded");
+    // 読みが裏へ回る大きさ（替え玉では defer_above で小さく置く）は、鐘を鳴らさず 1
+    // 行だけ知らせる。
+    Editing large;
+    open_typed(large);
+    large.reads().defer_above(4);
+    const std::string kept = large.controller().text().text();
+    applied(large.controller(), app::ReloadDocument{});
+    expect(large.controller().text().text() == kept && large.bell().rings() == 0 &&
+               large.controller().frame().command_message.has_value(),
+           "a file too large to reload yet only gets a notice");
     Editing editing;
     open_typed(editing);
     applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
