@@ -7219,5 +7219,18 @@
   {"name":"ww-l-on-the-last-line-with-a-final-newline","text":"abc\ndef\n","keys":"G$lx","settings":["set whichwrap=l"]},
   {"name":"ww-insert-right-on-the-last-line-with-a-final-newline","text":"abc\ndef\n","keys":"GA<Right>X<Esc>","settings":["set whichwrap=]"]},
   {"name":"ww-tilde-on-the-last-line-with-a-final-newline","text":"abc\ndef\n","keys":"G$~~","settings":["set whichwrap=~"]},
-  {"name":"ww-macro-replays-h-with-the-flag","text":"abc\ndef\nghi","keys":"2j2@a","settings":["set whichwrap=h"],"register":{"name":"a","keys":"hx"}}
+  {"name":"ww-macro-replays-h-with-the-flag","text":"abc\ndef\nghi","keys":"2j2@a","settings":["set whichwrap=h"],"register":{"name":"a","keys":"hx"}},
+  {"name":"ww-capital-x-to-column-one-of-an-empty-line-is-linewise","text":"ab\n\n  cd","keys":"G0X","settings":["set whichwrap=h"]},
+  {"name":"ww-capital-x-to-column-one-of-an-empty-line-then-x","text":"ab\n\n  cd","keys":"G0Xx","settings":["set whichwrap=h"]},
+  {"name":"ww-capital-x-after-a-leading-empty-line","text":"\ncd","keys":"jX","settings":["set whichwrap=h"]},
+  {"name":"ww-capital-x-after-a-leading-empty-line-put","text":"\ncd","keys":"jXp","settings":["set whichwrap=h"]},
+  {"name":"ww-capital-x-count-reaching-column-one-put","text":"ab\ncd","keys":"j03Xp","settings":["set whichwrap=h"]},
+  {"name":"ww-capital-x-count-reaching-column-one-indented","text":"  ab\ncd","keys":"j05X","settings":["set whichwrap=h"]},
+  {"name":"ww-s-on-a-middle-empty-line-is-linewise","text":"ab\n\ncd","keys":"jsX<Esc>","settings":["set whichwrap=l"]},
+  {"name":"ww-x-on-the-last-empty-line-then-insert","text":"ab\n\n","keys":"Gxiz<Esc>","settings":["set whichwrap=l"]},
+  {"name":"ww-s-on-the-last-empty-line","text":"ab\n\n","keys":"GsX<Esc>","settings":["set whichwrap=l"]},
+  {"name":"ww-x-count-past-the-end-of-a-single-line","text":"ab","keys":"$5xiz<Esc>","settings":["set whichwrap=l"]},
+  {"name":"ww-x-count-across-a-wide-character","text":"aあ\nxy","keys":"$3x","settings":["set whichwrap=l"]},
+  {"name":"ww-x-count-across-a-combining-character","text":"aé\nxy","keys":"$3x","settings":["set whichwrap=l"]},
+  {"name":"ww-x-count-across-a-line-then-undo","text":"ab\ncd","keys":"$3xu","settings":["set whichwrap=l"]}
 ]

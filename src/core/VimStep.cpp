@@ -211,11 +211,18 @@ namespace
 
 // X。`dh` の範囲（行頭で止まる・行をまたがない）を x と同じ 1 本（performed）に流す。行頭では
 // 空の範囲で、`dh` と同じく失敗の印は付けずレジスタも書かない（Vim 9.1 で実測・Issue #206）。
-// 'whichwrap' の `h` があれば `dh` と同じく前の行へまたぐ（#2213）。
+// 'whichwrap' の `h` があれば x と同じく保留の `d` を立てて `dh` の道へ流す（範囲が 1 桁目で
+// 終わるときの exclusive の言い換えと行の単位への読み替えも `dh` と同じ・#2213）。
 [[nodiscard]] VimStep removed_character_before(const VimState &state, const VimEditorView &view)
 {
-    const auto range = motion_range(view, character_motion(view, U'h', VimMotion::left),
-                                    count_of(state.count), VimOperator::remove);
+    const VimMotion motion = character_motion(view, U'h', VimMotion::left);
+    if (motion != VimMotion::left)
+    {
+        VimState with = state;
+        with.pending = VimPendingOperator{VimOperator::remove, std::nullopt};
+        return operated(with, view, motion);
+    }
+    const auto range = motion_range(view, motion, count_of(state.count), VimOperator::remove);
     if (!range.has_value())
     {
         return failed(cancelled(state), VimRepeatFailure::not_moved);

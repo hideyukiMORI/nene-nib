@@ -1836,7 +1836,6 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noindentguidehighlightcurrent",
                                                           "set indentguidewidth=",
                                                           "set scrolloff=",
-                                                          "set whichwrap=",
                                                           "set language=ja",
                                                           "set language=en",
                                                           "set language=zh-hans",
@@ -2251,7 +2250,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 40> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 39> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2289,8 +2288,7 @@ constexpr std::array<std::string_view, 40> window_keeping_options{"fontsize",
                                                                   "shiftwidth",
                                                                   "expandtab",
                                                                   "shiftround",
-                                                                  "restorewindow",
-                                                                  "whichwrap"};
+                                                                  "restorewindow"};
 
 [[nodiscard]] bool listed_in(const auto &rows, std::string_view name)
 {

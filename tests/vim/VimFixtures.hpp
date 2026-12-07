@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 c488139bf31ad360ccad6ff5ee814fdf5cfe4e79d2e67b1261bf4660157965d5 / 7221 fixtures
+// fixtures.json: sha256 76b98fc437c40b2d0026d1a5f510b693936a4dd26aa0722e8c0bdf5314575139 / 7234 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7221> vim_fixtures{{
+constexpr std::array<VimFixture, 7234> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7233,6 +7233,19 @@ constexpr std::array<VimFixture, 7221> vim_fixtures{{
     {"ww-insert-right-on-the-last-line-with-a-final-newline", "abc\ndef\n", "GA<Right>X<Esc>", "abc\ndefX\n", 2, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=]"},
     {"ww-tilde-on-the-last-line-with-a-final-newline", "abc\ndef\n", "G$~~", "abc\ndef\n", 2, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=~"},
     {"ww-macro-replays-h-with-the-flag", "abc\ndef\nghi", "2j2@a", "abc\ne\nghi", 2, 1, "d", "v", std::nullopt, VimMacroFixture{'a', "hx"}, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-to-column-one-of-an-empty-line-is-linewise", "ab\n\n  cd", "G0X", "ab\n  cd", 2, 3, "\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-to-column-one-of-an-empty-line-then-x", "ab\n\n  cd", "G0Xx", "ab\n  d", 2, 3, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-after-a-leading-empty-line", "\ncd", "jX", "cd", 1, 1, "\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-after-a-leading-empty-line-put", "\ncd", "jXp", "cd\n", 2, 1, "\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-count-reaching-column-one-put", "ab\ncd", "j03Xp", "cd\nab", 2, 1, "ab\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-capital-x-count-reaching-column-one-indented", "  ab\ncd", "j05X", "cd", 1, 1, "  ab\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=h"},
+    {"ww-s-on-a-middle-empty-line-is-linewise", "ab\n\ncd", "jsX<Esc>", "ab\nX\ncd", 2, 1, "\n", "V", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-on-the-last-empty-line-then-insert", "ab\n\n", "Gxiz<Esc>", "ab\nz\n", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-s-on-the-last-empty-line", "ab\n\n", "GsX<Esc>", "ab\nX\n", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-count-past-the-end-of-a-single-line", "ab", "$5xiz<Esc>", "za", 1, 1, "b", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-count-across-a-wide-character", "aあ\nxy", "$3x", "ay", 1, 2, "あ\nx", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-count-across-a-combining-character", "aé\nxy", "$3x", "ay", 1, 2, "é\nx", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
+    {"ww-x-count-across-a-line-then-undo", "ab\ncd", "$3xu", "ab\ncd", 1, 2, "b\nc", "v", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=l"},
 }};
 } // namespace nenenib::tests
 // clang-format on

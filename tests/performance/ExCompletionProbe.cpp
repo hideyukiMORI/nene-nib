@@ -121,7 +121,6 @@ constexpr auto fixed_candidates =
                                      "set noindentguidehighlightcurrent",
                                      "set indentguidewidth=",
                                      "set scrolloff=",
-                                     "set whichwrap=",
                                      "set language=ja",
                                      "set language=en",
                                      "set language=zh-hans",

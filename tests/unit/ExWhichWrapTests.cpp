@@ -11,6 +11,9 @@
 #include "Scopes.hpp"
 #include "ScriptedSettings.hpp"
 #include "TestSupport.hpp"
+#include "VimAction.hpp"
+#include "VimKey.hpp"
+#include "VimKeyTable.hpp"
 #include "VimTestSupport.hpp"
 #include "VimWhichWrap.hpp"
 #include "VimWrapKey.hpp"
@@ -20,6 +23,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 
 namespace nenenib::tests
 {
@@ -111,11 +115,36 @@ void verify_ex_set_which_wrap_controller()
     expect(caret_at(controller.frame(), 1, 3), "h wraps to the previous line end");
 }
 
+// 'whichwrap' の左右の文字の鍵（`h` `l` `<Space>`）は、鍵の表の行が止まる / またぐの組の
+// どちらかの側にあり、旗で組の側が替わる。表の行をほかの動作に書き換えると旗が黙って効かなく
+// なるので、ここで縛る（#2213 の 2 回目のレビュー n1）。
+void verify_which_wrap_horizontal_keys()
+{
+    constexpr std::array<std::pair<core::VimAction, core::VimAction>, 2> pairs{{
+        {core::VimAction::move_left, core::VimAction::space_left},
+        {core::VimAction::move_right, core::VimAction::space_right},
+    }};
+    for (const char32_t key : {U'h', U'l', U' '})
+    {
+        const core::VimKey pressed{core::VimCharacter{key}};
+        const auto stopped = core::vim_horizontal_action_for(pressed, core::vim_which_wrap_of(""));
+        const auto wrapping =
+            core::vim_horizontal_action_for(pressed, core::vim_which_wrap_of("h,l,s"));
+        bool paired = false;
+        for (const auto &[stop, wrap] : pairs)
+        {
+            paired = paired || (stopped == std::optional{stop} && wrapping == std::optional{wrap});
+        }
+        expect(paired, "each horizontal key's row is a side of a stop / wrap pair");
+    }
+}
+
 } // namespace
 
 void verify_ex_which_wrap()
 {
     verify_ex_set_which_wrap_forms();
+    verify_which_wrap_horizontal_keys();
     const auto defaults = core::default_editor_settings();
     // Vim 9.1 は `E539: Illegal character <z>: ww=b,z`。字と打った形を添えないのは残す違い
     // （ExFailure は値を持たない・ADR 0022 の 2026-12-07 の追補の決定 5・手引きの 03-vim）。
