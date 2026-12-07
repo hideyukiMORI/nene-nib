@@ -31,6 +31,9 @@ namespace nenenib::adapters::win32
 // OS の WM_ENDSESSION の猶予の内。超えたら待たずに終わる（前回の退避が残る）。製品はこの値だけを
 // 使い、試験だけが構築の引数で機械の速さに依らない値を渡す（#2049）。
 inline constexpr DWORD autosave_flush_wait_milliseconds = 3000;
+// 窓が閉じていくときに clear が走っている仕事を待つ上限（ADR 0137 の決定 5）。超えたら消せるもの
+// だけ消す。製品はこの値だけを使い、試験だけが構築の引数で別の値を渡す（#2049）。
+inline constexpr DWORD autosave_clear_wait_milliseconds = 5000;
 
 // 未保存の編集を裏で退避する（ADR 0137 の決定 4〜6）。置き場は root の下のこの起動のフォルダ
 // （`<pid>-<作成時刻>` の小文字 16 進・名前は autosave_folder の 1 本・#1634）。
@@ -43,10 +46,12 @@ inline constexpr DWORD autosave_flush_wait_milliseconds = 3000;
 class Win32AutosaveAdapter final : public application::AutosavePort
 {
   public:
-    // flush_limit は flush の待ちの上限（ミリ秒・OS の待ちの上限で、時計は読まない）。
+    // flush_limit と clear_limit は flush と clear の待ちの上限（ミリ秒・OS の待ちの上限で、時計は
+    // 読まない）。
     Win32AutosaveAdapter(Win32Worker &worker, application::FilePort &files,
                          std::optional<core::FilePath> root,
-                         DWORD flush_limit = autosave_flush_wait_milliseconds);
+                         DWORD flush_limit = autosave_flush_wait_milliseconds,
+                         DWORD clear_limit = autosave_clear_wait_milliseconds);
     ~Win32AutosaveAdapter() override;
     Win32AutosaveAdapter(const Win32AutosaveAdapter &) = delete;
     Win32AutosaveAdapter(Win32AutosaveAdapter &&) = delete;
@@ -74,6 +79,7 @@ class Win32AutosaveAdapter final : public application::AutosavePort
     application::FilePort &files_;
     std::optional<core::FilePath> root_;
     DWORD flush_limit_;
+    DWORD clear_limit_;
     std::shared_ptr<AutosaveShelf> shelf_;
     // この起動の印。最初に自分の置き場の名前が要るときに 1 回だけ読む（UI スレッドだけが触る）。
     std::optional<ProcessInstance> self_;

@@ -198,7 +198,7 @@ P0-1（#492・ADR 0133）と P0-2（#493）で「閉じる経路」は未保存�
 - 文字コードや改行の形だけを選び直した（本文は同じ）文書は、改訂番号が変わらないので、既に退避した後なら次の合図で書き直さない（決定 2 のまま・この追補で変えない）。戻ると退避した時点の形になる。前の形（決定 4 の符号化）でも同じだった。
 - 版 2 の残骸は beta.13 までの Nib では問われない（消えもしない）。
 
-## 追補 2026-12-07（#2049）: flush の上限は adapter の構築の引数で渡し、製品は既定の 3,000 ms のまま
+## 追補 2026-12-07（#2049）: flush と clear の上限は adapter の構築の引数で渡し、製品は既定の 3,000 ms と 5,000 ms のまま
 
 ### 文脈
 
@@ -207,7 +207,9 @@ adapters の `nib_autosave` の `verify_flush` は、製品と同じ上限 3,000
 ### 決定
 
 1. **上限は `Win32AutosaveAdapter` の構築の引数 `flush_limit`（ミリ秒・OS の待ちの上限）。** 既定は `autosave_flush_wait_milliseconds`（3,000 ms・決定 9 の値）。製品の合成ルートは引数を渡さず、決定 9 の待ちはそのまま。`AutosavePort` の形と呼び手は変えない。
-2. **試験は機械の速さに依らない値を渡す。** 「片付いてから true」を縛る adapter は上限なし（`INFINITE`）で、止まれば CTest の `TIMEOUT` で落ちる。「上限で戻って false」は、塞がったワーカーの後ろに 1 件を載せた上限 0 の別の adapter で縛る（順番待ちのまま上限が来るので必ず false・3 秒待たない）。試験は時計を読まない。
+2. **`clear` の上限（決定 5）も同じ形。** 構築の引数 `clear_limit`、既定は `autosave_clear_wait_milliseconds`（5,000 ms）。製品の合成ルートは渡さない。
+3. **試験は機械の速さに依らない値を渡す。** 「片付いてから true」を縛る adapter は上限なし（`INFINITE`）で、止まれば CTest の `TIMEOUT` で落ちる。「上限で戻って false」は、塞がったワーカーの後ろに 1 件を載せた上限 0 の別の adapter で縛る（順番待ちのまま上限が来るので必ず false・3 秒待たない）。「clear は走っている store を待ってから消す」も上限なしの adapter で縛る。「clear が上限で戻る」は、書きを門で止める替え玉の port（`tests/adapters/GatedFiles.hpp`）で store を走らせたまま、clear の上限 0 の別の adapter で縛る（門を開ける前に clear が戻ることを確かめる）。試験は時計を読まない。
+4. **製品の既定値は試験の `static_assert` で固定する。** 既定値を待つ試験が無くなったので、`autosave_flush_wait_milliseconds == 3000` と `autosave_clear_wait_milliseconds == 5000` が黙って変わらないようにする。
 
 ### 却下した選択肢
 
@@ -216,5 +218,5 @@ adapters の `nib_autosave` の `verify_flush` は、製品と同じ上限 3,000
 
 ### 限界
 
-- 製品の既定値 3,000 ms そのものを待つ試験は無い（値は定数 1 つで、決定 9 の文と同じ）。
-- `clear` の上限 5,000 ms（決定 5）は構築の引数にしていない。`verify_clear` も混んだ機械で 5 秒を越えれば落ち得る（落ちた記録は無い）。
+- 製品の既定値 3,000 ms と 5,000 ms そのものを待つ試験は無い（値は `static_assert` で固定し、決定 5 と 9 の文と同じ）。
+- `nib_adapters_last_resort` の子（製品と同じ形を試す `run_real`）は既定の 3,000 ms のまま flush する。

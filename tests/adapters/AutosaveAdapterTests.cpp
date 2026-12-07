@@ -2,10 +2,11 @@
 // （ADR 0137 の決定 4〜6・8）。置き場は
 // temporary_test_directory（#1103）の中の固定の名前のフォルダで、
 // 冒頭で前回の残りを消して終わりに消す。時刻は読まない（Sleep・時計・タイムアウトの待ちを書かない）。
-// 待つのは合図の受け皿（セマフォ）だけで、止まらないときは CTest の制限時間で落ちる。flush の
-// 上限は構築の引数で渡す（#2049）。片付くのを待つ adapter は上限なし（INFINITE）で、ディスクの
-// 混んだ機械でも書き終わるまで待つ。上限で戻る道は、塞がったワーカーと上限 0 の別の adapter で
-// 縛る（#735）。製品の上限（3 秒）を待つ試験は無い。
+// 待つのは合図の受け皿（セマフォ）だけで、止まらないときは CTest の制限時間で落ちる。
+// flush と clear の上限は構築の引数で渡す（#2049）。片付くのを待つ adapter
+// は上限なし（INFINITE）で、 ディスクの混んだ機械でも書き終わるまで待つ。上限で戻る道は、上限 0
+// の別の adapter で縛る （flush は塞がったワーカー・#735、clear は門で止めた書き）。製品の上限（3
+// 秒・5 秒）を待つ試験は 無く、値は static_assert で固定する。
 #include "AutosaveCodec.hpp"
 #include "AutosaveEntry.hpp"
 #include "AutosaveFailure.hpp"
@@ -22,6 +23,7 @@
 #include "FilePort.hpp"
 #include "FileWriteMode.hpp"
 #include "FindHandle.hpp"
+#include "GatedFiles.hpp"
 #include "LineEnding.hpp"
 #include "ProcessInstance.hpp"
 #include "ProcessInstances.hpp"
@@ -402,6 +404,13 @@ void verify_flush(adapters::Win32Worker &worker, adapters::Win32FileAdapter &fil
            "flush does not close: a later store is still written");
 }
 
+// 製品の上限を待つ試験は無いので、値が黙って変わらないように固定する（ADR 0137 の決定
+// 5・9・#2049）。
+static_assert(adapters::autosave_flush_wait_milliseconds == 3000,
+              "the product flush waits 3,000 ms (ADR 0137 decision 9)");
+static_assert(adapters::autosave_clear_wait_milliseconds == 5000,
+              "the product clear waits 5,000 ms (ADR 0137 decision 5)");
+
 // (e) flush の待ちには上限がある。ワーカーが別の仕事で塞がっていても、上限で戻って止まらない
 // （止まれば CTest の制限時間で落ちる）。上限 0 の adapter で、塞いだ仕事はセマフォで放す。
 // 順番待ちのまま上限が来るので、機械の速さに依らず false になる（#2049）。
@@ -420,7 +429,8 @@ void verify_flush_limit(adapters::Win32Worker &worker, adapters::Win32FileAdapte
            "the blocked store is written once the worker is released");
 }
 
-// (d) clear は走っている store を待ってから自分のフォルダを消す。以後の仕事は受けない。
+// (d) clear は走っている store を待ってから自分のフォルダを消す。以後の仕事は受けない。autosave は
+// clear の上限もなしで作ってあるので、書き手の速さに依らず「待ってから消す」を縛る（#2049）。
 void verify_clear(adapters::Win32Worker &worker, adapters::Win32AutosaveAdapter &autosave)
 {
     autosave.store(snapshot(5, std::nullopt, "無題", "in flight"));
@@ -433,6 +443,27 @@ void verify_clear(adapters::Win32Worker &worker, adapters::Win32AutosaveAdapter 
     expect(std::ranges::none_of(after, [](const AutosaveOutcome &outcome)
                                 { return outcome.failure.has_value(); }),
            "a store after clear does not fail");
+}
+
+// (d) clear の待ちには上限がある。store が書きの途中で止まっていても、上限で戻って止まらない
+// （止まれば CTest の制限時間で落ちる）。clear の上限 0 の adapter で、書きは門の替え玉で止め、
+// 走っている仕事を作ってから clear を呼ぶ。置き場はほかの試験と別の root（#2049）。
+void verify_clear_limit(adapters::Win32Worker &worker, adapters::Win32FileAdapter &files)
+{
+    nenenib::tests::GatedFiles gated(files);
+    adapters::Win32AutosaveAdapter autosave(worker, gated, root_path("nib-autosave-files/gated"),
+                                            INFINITE, 0);
+    std::size_t signals = 0;
+    autosave.bind([&signals] { ++signals; });
+    autosave.store(snapshot(13, std::nullopt, "無題", "writing"));
+    gated.wait_entered();
+    autosave.clear();
+    expect(gated.written() == 0,
+           "clear returns at its limit while a store is still writing (#2049)");
+    gated.open(8);
+    drain(worker);
+    expect(signals == 0, "the store that finishes after clear does not signal");
+    remove_tree(L"nib-autosave-files/gated");
 }
 
 void write_list(adapters::Win32FileAdapter &files, std::string_view folder,
@@ -1013,13 +1044,15 @@ void verify_autosave()
     adapters::Win32Worker worker;
     adapters::Win32FileAdapter files;
     {
-        adapters::Win32AutosaveAdapter autosave(worker, files, root_path(root_text), INFINITE);
+        adapters::Win32AutosaveAdapter autosave(worker, files, root_path(root_text), INFINITE,
+                                                INFINITE);
         verify_store(worker, files, autosave);
         verify_discard(worker, files, autosave);
         verify_flush(worker, files, autosave);
         verify_flush_limit(worker, files);
         verify_clear(worker, autosave);
     }
+    verify_clear_limit(worker, files);
     verify_signals(worker, files);
     verify_failure(worker, files);
     {
