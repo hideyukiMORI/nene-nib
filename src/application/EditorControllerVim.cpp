@@ -400,6 +400,8 @@ measured_span(std::vector<core::VimRowSpan> &spans, const core::VimRowRequest &r
     case core::InputLinePrompt::substitute_confirm:
     case core::InputLinePrompt::jump_character:
     case core::InputLinePrompt::rename:
+    case core::InputLinePrompt::explorer_forward:
+    case core::InputLinePrompt::explorer_backward:
         return std::nullopt;
     }
     std::unreachable();
@@ -1455,6 +1457,8 @@ void EditorController::update_search_preview()
     const auto &preview = state_.search_preview();
     if (!preview.has_value())
     {
+        // 面の `/` `?` は本文の preview を持たず、面の選択だけを動かす（#2119 の段 1）。
+        preview_explorer_search();
         return;
     }
     const ScrollState origin = preview.value().origin;

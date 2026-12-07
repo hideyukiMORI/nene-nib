@@ -678,6 +678,12 @@ void EditorController::forget_unkept_marks(const EditorIntent &intent)
     {
         explorer_clicked_.reset();
     }
+    // 面の g の 1 打目の印（#2119 の段 1）は、面の鍵と使う人の操作でない意図のほかで消す（焦点が
+    // 面を離れた・面を消した・タブを切り替えた・面を押したなど。面の鍵は入口の take_explorer_g）。
+    if (!std::holds_alternative<ExplorerKey>(intent) && !not_user_operation(intent))
+    {
+        static_cast<void>(take_explorer_g());
+    }
     // 右クリックのメニューも、メニューの意図と使う人の操作でない意図のほかで閉じる（#1051）。
     close_context_menu_before(intent);
     // 補完の面も、面の意図・文字の入力・手前への削除・使う人の操作でない意図のほかで閉じる

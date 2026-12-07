@@ -318,6 +318,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::guide_note_disappears, "Disappears when you start typing"},
     {UiMessage::explorer_no_root, "Set the root with :set root="},
     {UiMessage::explorer_folder_unreadable, "{0} (unreadable)"},
+    {UiMessage::explorer_search_not_found, "No visible row matches \"{0}\""},
     {UiMessage::dialog_save_question,
      "Your changes have not been saved. Do you want to save them?"},
     {UiMessage::dialog_save_question_rendering_lost,

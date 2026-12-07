@@ -300,6 +300,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::guide_note_disappears, "打ち始めると消えます"},
     {UiMessage::explorer_no_root, ":set root= でルートを決めてください"},
     {UiMessage::explorer_folder_unreadable, "{0}（読めません）"},
+    {UiMessage::explorer_search_not_found, "見えている行に「{0}」はありません"},
     {UiMessage::dialog_save_question, "変更が保存されていません。保存しますか。"},
     {UiMessage::dialog_save_question_rendering_lost,
      "描画できなくなったので閉じます。保存しますか。"},

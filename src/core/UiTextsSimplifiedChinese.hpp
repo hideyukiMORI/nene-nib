@@ -281,6 +281,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::guide_note_disappears, "开始输入后即消失"},
     {UiMessage::explorer_no_root, "请用 :set root= 设置根文件夹"},
     {UiMessage::explorer_folder_unreadable, "{0}（无法读取）"},
+    {UiMessage::explorer_search_not_found, "可见的行中没有“{0}”"},
     {UiMessage::dialog_save_question, "更改尚未保存。是否保存？"},
     {UiMessage::dialog_save_question_rendering_lost, "已无法绘制，窗口即将关闭。是否保存？"},
     {UiMessage::dialog_save_button_save, "保存(&S)"},

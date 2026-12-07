@@ -279,6 +279,8 @@ enum class UiMessage : std::uint16_t
     guide_note_disappears,
     explorer_no_root,
     explorer_folder_unreadable,
+    // 面の `/` `?` `n` `N` で見えている行に当たりが無い（#2119 の段 1・{0} は語）。
+    explorer_search_not_found,
     dialog_save_question,
     dialog_save_question_rendering_lost,
     dialog_save_button_save,

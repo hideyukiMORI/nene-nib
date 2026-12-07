@@ -18,9 +18,12 @@ std::string prompt_text(core::InputLinePrompt prompt, std::string_view detail,
     // `:s///c` の問いは文がそのまま Vim の文言（ADR 0168 の決定 6）。
     case core::InputLinePrompt::substitute_confirm:
         return {};
+    // エクスプローラーの面の `/` `?` も同じ文字（#2119 の段 1・入力行の見た目は 1 つ）。
     case core::InputLinePrompt::search_forward:
+    case core::InputLinePrompt::explorer_forward:
         return "/";
     case core::InputLinePrompt::search_backward:
+    case core::InputLinePrompt::explorer_backward:
         return "?";
     // 通常モードの検索と行へ移動（ADR 0174 の決定 3）。
     case core::InputLinePrompt::find:
