@@ -51,6 +51,9 @@ class TextBuffer final
 
     // 本文の改行の形（ADR 0036 の決定 1）。読んだときに 1 度だけ判別し、編集では変わらない。
     [[nodiscard]] LineEnding line_ending() const noexcept;
+    // 改行の形だけを置き直した本文（読み直し・ADR 0202 の決定 5）。バイト列・piece・索引は共有の
+    // まま。呼ぶのは読み直しの 1 か所だけで、undo には載せない（保存の形の値と同じ扱い）。
+    [[nodiscard]] TextBuffer with_line_ending(LineEnding ending) const;
 
     [[nodiscard]] std::size_t size_bytes() const noexcept;
     [[nodiscard]] std::size_t line_count() const noexcept;

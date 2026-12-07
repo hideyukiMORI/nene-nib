@@ -3,12 +3,14 @@
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
+#include "FileStamp.hpp"
 #include "SealedBytes.hpp"
 
 #include <windows.h>
 
 #include <cstddef>
 #include <expected>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -25,7 +27,8 @@ class Win32FileAdapter final : public application::FilePort
     using application::FilePort::write;
     [[nodiscard]] std::expected<core::SealedBytes, application::FileFailure>
     read(const core::FilePath &path, std::size_t maximum_bytes) override;
-    [[nodiscard]] std::expected<void, application::FileFailure>
+    // 置き換えが成功した後に目的の経路の印を読んで返す（ADR 0202 の決定 1）。
+    [[nodiscard]] std::expected<std::optional<application::FileStamp>, application::FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           application::FileWriteMode mode) override;
     [[nodiscard]] std::expected<core::FilePath, application::FileFailure>
@@ -36,5 +39,8 @@ class Win32FileAdapter final : public application::FilePort
                                  const core::FilePath &right) const override;
     // GetFileAttributesW の 1 回。失敗（無い・拒まれた・経路が変換できない）は「無い」。
     [[nodiscard]] bool folder_exists(const core::FilePath &folder) const override;
+    // file_stamp_at の 1 本（ADR 0202 の決定 2）。
+    [[nodiscard]] std::expected<application::FileStamp, application::FileFailure>
+    stamp(const core::FilePath &path) const override;
 };
 } // namespace nenenib::adapters::win32

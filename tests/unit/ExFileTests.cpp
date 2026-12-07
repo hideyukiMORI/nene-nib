@@ -2,6 +2,8 @@
 #include "CancelCommand.hpp"
 #include "CommandText.hpp"
 #include "Editing.hpp"
+#include "ExDocumentRequest.hpp"
+#include "ExDocumentVerb.hpp"
 #include "ExResult.hpp"
 #include "FolderBatch.hpp"
 #include "HistoryAction.hpp"
@@ -98,13 +100,26 @@ void verify_names_and_queries()
 void verify_rejections()
 {
     for (const std::string_view input :
-         {"e!", "edit! beta", "b! 2", "ls!", "2edit", "2b", "e +2 beta", "b#", "ls2", "e !x"})
+         {"edit! beta", "b! 2", "ls!", "2edit", "2b", "e +2 beta", "b#", "ls2", "e !x", "e !"})
     {
         const auto result =
             core::evaluate_ex(input, core::default_editor_settings(), Appearance::dark);
         expect(!result && result.error() ==
                               core::ExEvaluationFailure{core::ExFailure::unsupported_argument},
                "unimplemented Vim syntax does not become a file search");
+    }
+    // `:e!`（引数なし）はファイルからの読み直し（ADR 0202 の決定 5）。
+    for (const std::string_view input : {"e!", "edit!", "ed! "})
+    {
+        const auto result =
+            core::evaluate_ex(input, core::default_editor_settings(), Appearance::dark);
+        const auto document =
+            result.has_value() ? result.value().document : std::optional<core::ExDocumentRequest>{};
+        expect(document.has_value() &&
+                   document.value_or(core::ExDocumentRequest{}).verb ==
+                       core::ExDocumentVerb::reload &&
+                   !document.value_or(core::ExDocumentRequest{}).path.has_value(),
+               "a bare :e! asks to reload the file");
     }
     for (const std::string_view input :
          {"file", "fi", "l", "lis", "edits", "bufferx", "Edit", "e | b"})
