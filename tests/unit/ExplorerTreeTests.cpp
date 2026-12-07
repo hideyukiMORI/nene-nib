@@ -198,6 +198,41 @@ void verify_collapse_to_parent()
            "h at the top level or out of range stays");
 }
 
+// 面の `/` `?` `n` `N` の探し方（#2119 の段 1・D130 の (3)）。見えている行の名前だけを ASCII
+// の大小を 畳んだ部分一致で、起点の次から端で折り返して探す。
+void verify_search()
+{
+    auto tree = sample_tree();
+    tree = tree.toggled(row_named(tree, "a"));
+    const std::array<ExplorerEntry, 1> children{file("x.cpp")};
+    tree = tree.loaded(node_named(tree, "a"), children);
+    using core::VimSearchDirection;
+    constexpr auto forward = VimSearchDirection::forward;
+    constexpr auto backward = VimSearchDirection::backward;
+    expect(tree.searched_row("SRC", std::nullopt, forward) == std::optional<std::size_t>{3},
+           "names match a part ignoring ASCII case from the first row");
+    expect(tree.searched_row("t", std::nullopt, forward) == std::optional<std::size_t>{0} &&
+               tree.searched_row("t", std::nullopt, backward) == std::optional<std::size_t>{4},
+           "without a start the search begins at the edge of its direction");
+    expect(tree.searched_row("t", 4, forward) == std::optional<std::size_t>{0} &&
+               tree.searched_row("t", 0, backward) == std::optional<std::size_t>{4},
+           "the search wraps around the ends");
+    expect(tree.searched_row("git", 0, forward) == std::optional<std::size_t>{0} &&
+               tree.searched_row(".cpp", 2, backward) == std::optional<std::size_t>{2},
+           "the start row itself is looked at last");
+    expect(!tree.searched_row("", 0, forward).has_value() &&
+               !tree.searched_row("work", std::nullopt, forward).has_value() &&
+               !tree.searched_row("a\\x", std::nullopt, forward).has_value(),
+           "an empty word, the root's name and paths do not match");
+    const auto closed = tree.toggled(row_named(tree, "a"));
+    expect(!closed.searched_row("x.cpp", std::nullopt, forward).has_value(),
+           "the children of a closed folder are not searched");
+    expect(closed.searched_row("a", 99, forward) == std::optional<std::size_t>{1},
+           "a start out of range counts as no start");
+    expect(!ExplorerTree{}.searched_row("a", std::nullopt, forward).has_value(),
+           "a tree without rows finds nothing");
+}
+
 void verify_reload()
 {
     auto tree = sample_tree();
@@ -554,6 +589,7 @@ void verify_explorer_tree_scope()
     verify_order();
     verify_open_and_close();
     verify_collapse_to_parent();
+    verify_search();
     verify_reload();
     verify_truncation();
     verify_property();

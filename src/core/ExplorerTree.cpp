@@ -83,6 +83,25 @@ void close_truncated(std::vector<ExplorerRow> &rows, std::vector<std::size_t> &p
 {
     return text.ends_with('\\') || text.ends_with('/');
 }
+
+// searched_row の起点。from が無い（か範囲の外）なら端の 1 つ手前（前向きは最後の行・後ろ向きは
+// 先頭の行）に置き、1 歩目で端の行に着く。count は 1 以上。
+[[nodiscard]] std::size_t search_start(std::optional<std::size_t> from, std::size_t count,
+                                       bool forward) noexcept
+{
+    if (from.has_value() && from.value() < count)
+    {
+        return from.value();
+    }
+    return forward ? count - 1 : 0;
+}
+
+// 起点 start から step 歩（1〜count）進んだ行。端で折り返す。
+[[nodiscard]] std::size_t wrapped_row(std::size_t start, std::size_t step, std::size_t count,
+                                      bool forward) noexcept
+{
+    return forward ? (start + step) % count : (start + count - (step % count)) % count;
+}
 } // namespace
 
 ExplorerTree::ExplorerTree(FilePath root)
@@ -285,6 +304,29 @@ std::optional<std::size_t> ExplorerTree::node_of(const FilePath &path) const
         if (path_of(index) == path)
         {
             return index;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::size_t> ExplorerTree::searched_row(std::string_view pattern,
+                                                      std::optional<std::size_t> from,
+                                                      VimSearchDirection direction) const
+{
+    const auto rows = visible_rows();
+    if (pattern.empty() || rows.empty())
+    {
+        return std::nullopt;
+    }
+    const std::size_t count = rows.size();
+    const bool forward = direction == VimSearchDirection::forward;
+    const std::size_t start = search_start(from, count, forward);
+    for (std::size_t step = 1; step <= count; ++step)
+    {
+        const std::size_t row = wrapped_row(start, step, count, forward);
+        if (!rows[row].more && ascii_contains_ignoring_case(nodes_[rows[row].node].name, pattern))
+        {
+            return row;
         }
     }
     return std::nullopt;
