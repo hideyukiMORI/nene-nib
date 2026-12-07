@@ -3,6 +3,7 @@
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
+#include "FileStamp.hpp"
 #include "SealedBytes.hpp"
 
 #include <algorithm>
@@ -22,6 +23,7 @@ namespace nenenib::tests
 {
 using nenenib::application::FileFailure;
 using nenenib::application::FilePort;
+using nenenib::application::FileStamp;
 using nenenib::application::FileWriteMode;
 using nenenib::core::FilePath;
 using nenenib::core::SealedBytes;
@@ -86,6 +88,31 @@ class ScriptedFiles final : public FilePort
     [[nodiscard]] std::size_t reads() const noexcept
     {
         return reads_;
+    }
+
+    // stamp が答える印（ADR 0202 の決定 2）。時計は読まず、印は試験が決めた値。決めていない経路は
+    // unreadable（保存の前の確かめは「分からない」として保存を続ける）。
+    void hold_stamp(std::string path, std::expected<FileStamp, FileFailure> stamp)
+    {
+        stamps_.insert_or_assign(std::move(path), stamp);
+    }
+
+    // 次からの write が成功の値に添える印（書いた後の印）。添えた経路の stamp もこの値に替わる。
+    void stamp_writes(std::optional<FileStamp> stamp) noexcept
+    {
+        write_stamp_ = stamp;
+    }
+
+    // stamp が呼ばれた回数（保存の前の確かめの 1 回だけ・決定 9）。
+    [[nodiscard]] std::size_t stamp_checks() const noexcept
+    {
+        return stamp_checks_;
+    }
+
+    // write が呼ばれた回数（成功も失敗も数える）。
+    [[nodiscard]] std::size_t writes() const noexcept
+    {
+        return writes_;
     }
 
     void refuse_writes(FileFailure failure)
@@ -153,10 +180,11 @@ class ScriptedFiles final : public FilePort
                                    });
     }
 
-    [[nodiscard]] std::expected<void, FileFailure> write(const FilePath &path,
-                                                         std::span<const std::string_view> parts,
-                                                         FileWriteMode mode) override
+    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    write(const FilePath &path, std::span<const std::string_view> parts,
+          FileWriteMode mode) override
     {
+        ++writes_;
         write_mode_ = mode;
         if (throws_on_write_)
         {
@@ -174,7 +202,22 @@ class ScriptedFiles final : public FilePort
             written_.append(part);
             written_segments_.push_back(part.size());
         }
-        return {};
+        if (write_stamp_.has_value())
+        {
+            stamps_.insert_or_assign(written_path_, write_stamp_.value());
+        }
+        return write_stamp_;
+    }
+
+    [[nodiscard]] std::expected<FileStamp, FileFailure> stamp(const FilePath &path) const override
+    {
+        ++stamp_checks_;
+        const auto found = stamps_.find(path.text());
+        if (found == stamps_.end())
+        {
+            return std::unexpected(FileFailure::unreadable);
+        }
+        return found->second;
     }
 
     [[nodiscard]] bool same_file(const FilePath &left, const FilePath &right) const override
@@ -215,5 +258,9 @@ class ScriptedFiles final : public FilePort
     std::size_t reads_ = 0;
     std::map<std::string, Bytes, std::less<>> by_path_;
     std::vector<std::pair<std::string, std::string>> same_;
+    std::map<std::string, std::expected<FileStamp, FileFailure>, std::less<>> stamps_;
+    std::optional<FileStamp> write_stamp_;
+    mutable std::size_t stamp_checks_ = 0;
+    std::size_t writes_ = 0;
 };
 } // namespace nenenib::tests

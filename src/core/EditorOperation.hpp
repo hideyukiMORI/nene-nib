@@ -137,6 +137,10 @@ enum class EditorOperation : std::uint8_t
     expand_abbreviation,
     // 窓の位置と大きさを覚えるかを反転する（#2108・ADR 0199 の決定 10）。鍵なし（両方のモードの F1
     // の一覧から）。`:set restorewindow!` と同じ。
-    toggle_restore_window
+    toggle_restore_window,
+    // ファイルから読み直す（#2166・ADR 0202 の決定 5・8）。鍵なし（両方のモードの F1 の一覧と Vim
+    // の
+    // `:e!` から）。未保存の変更があれば ui が「変更を捨てて読み直しますか」を聞く。
+    reload_document
 };
 } // namespace nenenib::core

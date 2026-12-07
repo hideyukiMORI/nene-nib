@@ -16,7 +16,7 @@ constexpr std::array<OperationChoiceExpected, 2> expected_0{
 constexpr std::array<OperationChoiceExpected, 0> expected_1{{
 
 }};
-constexpr std::array<OperationChoiceExpected, 73> expected_2{
+constexpr std::array<OperationChoiceExpected, 74> expected_2{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -215,8 +215,11 @@ constexpr std::array<OperationChoiceExpected, 73> expected_2{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_restore_window, 72U, "窓の位置と大きさを覚える", 12U,
       "前回閉じた位置と大きさで窓を開くかを切り替えます（:set restorewindow! と同じ）", 49U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::reload_document, 73U, "読み直す", 4U,
+      "ファイルから読み直します（:e! と同じ・前の本文には戻せます）", 32U, "", "",
       core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 70> expected_3{
+constexpr std::array<OperationChoiceExpected, 71> expected_3{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+Shift+O", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -408,8 +411,11 @@ constexpr std::array<OperationChoiceExpected, 70> expected_3{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_restore_window, 72U, "窓の位置と大きさを覚える", 12U,
       "前回閉じた位置と大きさで窓を開くかを切り替えます（:set restorewindow! と同じ）", 49U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::reload_document, 73U, "読み直す", 4U,
+      "ファイルから読み直します（:e! と同じ・前の本文には戻せます）", 32U, "", "",
       core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 73> expected_4{
+constexpr std::array<OperationChoiceExpected, 74> expected_4{
     {{core::EditorOperation::paste_html, 22U, "HTML のまま貼り付け", 12U,
       "クリップボードの HTML をタグごと貼ります", 23U, "", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -494,6 +500,9 @@ constexpr std::array<OperationChoiceExpected, 73> expected_4{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_restore_window, 72U, "窓の位置と大きさを覚える", 12U,
       "前回閉じた位置と大きさで窓を開くかを切り替えます（:set restorewindow! と同じ）", 49U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::reload_document, 73U, "読み直す", 4U,
+      "ファイルから読み直します（:e! と同じ・前の本文には戻せます）", 32U, "", "",
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::list_operations, 8U, "操作の一覧", 5U, "この一覧を開きます", 9U, "F1",
       "", core::CommandChoiceKind::operate, std::nullopt},
@@ -685,14 +694,14 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nmiss-"
       "ordinary\nordinary\nqqq\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820"
       "d98\n"},
-     {"", core::EditMode::ordinary, 256U, 3068416U, expected_2,
+     {"", core::EditMode::ordinary, 256U, 3122432U, expected_2,
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
-     {"", core::EditMode::vim, 256U, 2961408U, expected_3,
+     {"", core::EditMode::vim, 256U, 3015424U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {" ", core::EditMode::ordinary, 256U, 3068416U, expected_4,
+     {" ", core::EditMode::ordinary, 256U, 3122432U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"cTrL+s", core::EditMode::vim, 1024U, 2013184U, expected_5,

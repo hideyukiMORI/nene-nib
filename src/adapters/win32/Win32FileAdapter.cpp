@@ -3,6 +3,7 @@
 #include "AbsolutePath.hpp"
 #include "CompleteFileRead.hpp"
 #include "FileHandle.hpp"
+#include "FileStampAt.hpp"
 #include "NativePath.hpp"
 #include "PlacementCleanup.hpp"
 #include "TemporaryFiles.hpp"
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 namespace nenenib::adapters::win32
@@ -19,6 +21,7 @@ namespace
 {
 using Failure = application::FileFailure;
 using Mode = application::FileWriteMode;
+using Stamped = std::expected<std::optional<application::FileStamp>, Failure>;
 
 // WriteFile が 1 回に受け取れるのは DWORD の分まで。上限ではなく分割で書く（決定 6）。
 constexpr std::size_t write_chunk_bytes = 32U * 1024U * 1024U;
@@ -230,15 +233,22 @@ written_temporary(const std::wstring &temporary, std::span<const std::string_vie
 }
 
 // 前の保存が残した一時ファイルは、置き換えが成功した後に回収する。失敗が続く間は、残した一時
-// ファイル（新しいバイト列の写し）を消さない（ADR 0135 の決定 3 と追補・#1689）。
-[[nodiscard]] std::expected<void, Failure>
-reclaimed_after_success(std::expected<void, Failure> placement, const std::wstring &target)
+// ファイル（新しいバイト列の写し）を消さない（ADR 0135 の決定 3 と追補・#1689）。成功したら
+// 置いたファイルの印を読んで添える（ADR 0202 の決定 1・読めなければ値なしで保存は成功のまま）。
+[[nodiscard]] Stamped reclaimed_after_success(std::expected<void, Failure> placement,
+                                              const std::wstring &target)
 {
-    if (placement)
+    if (!placement)
     {
-        reclaim_temporaries_of(target);
+        return std::unexpected(placement.error());
     }
-    return placement;
+    reclaim_temporaries_of(target);
+    const auto stamp = file_stamp_at(target);
+    if (!stamp)
+    {
+        return std::optional<application::FileStamp>{};
+    }
+    return std::optional{stamp.value()};
 }
 } // namespace
 
@@ -271,9 +281,8 @@ std::expected<core::SealedBytes, Failure> Win32FileAdapter::read(const core::Fil
     return read_all(file, maximum_bytes);
 }
 
-std::expected<void, Failure> Win32FileAdapter::write(const core::FilePath &path,
-                                                     std::span<const std::string_view> parts,
-                                                     Mode mode)
+Stamped Win32FileAdapter::write(const core::FilePath &path, std::span<const std::string_view> parts,
+                                Mode mode)
 {
     const std::wstring target = widen(path.text());
     if (target.empty())
@@ -334,5 +343,11 @@ bool Win32FileAdapter::folder_exists(const core::FilePath &folder) const
     }
     const DWORD attributes = GetFileAttributesW(wide.c_str());
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+std::expected<application::FileStamp, Failure>
+Win32FileAdapter::stamp(const core::FilePath &path) const
+{
+    return file_stamp_at(widen(path.text()));
 }
 } // namespace nenenib::adapters::win32

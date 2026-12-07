@@ -24,7 +24,7 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
   - `diverged`: 中身が保存時点（か開いた時点）と違い、未保存の変更があるので読み直さなかった（タブの印・保存の時に聞く）。`autoread` がオフで未保存の変更が無いときもここ。
   - `missing`: ファイルが無い（取り消し線・保存の時に聞く）。
 - 印を書く所は 3 つだけ: 開いた本文から文書を作る `opened_record`（読みの結果の印）・保存が成功した `saved_document`（書いた後の印）・読み直しと「中身が同じ」の確かめ（決定 4・5）。
-- **読みの結果に添える形:** `OpenedDocument` に `std::optional<FileStamp> stamp` を足す。adapter（`Win32DocumentReader` と同期の道 `Win32FileAdapter::read` の手前）は、中身を読む**同じハンドル**で、中身を読む**前**に `GetFileInformationByHandle` で印を読む。中身を読む間に外で書かれると、印は古く中身は新しい組になるが、次の確かめで印が違って中身を比べ、同じなら黙る（安全な向きにだけ外れる）。`FilePort::read`（設定・一覧などの読み）の形は変えない。
+- **読みの結果に添える形:** `OpenedDocument` に `std::optional<FileStamp> stamp` を足す。adapter（`Win32DocumentReader` と同期の道 `Win32FileAdapter::read` の手前）は、中身を読む**前**に `GetFileInformationByHandle` で印を読む（worker の道は中身を読む同じハンドル。64 MiB 以下の同期の道は印を読んだハンドルを閉じてから読みの道が開き直す・2026-12-07 に現物に合わせた）。中身を読む間に外で書かれると、印は古く中身は新しい組になるが、次の確かめで印が違って中身を比べ、同じなら黙る（安全な向きにだけ外れる）。`FilePort::read`（設定・一覧などの読み）の形は変えない。
 - **書いた後の印を添える形:** `FilePort::write` の実装口の返り値を `std::expected<std::optional<FileStamp>, FileFailure>` にする（便宜の 2 つの口も同じ型を返す）。adapter は置き換え（`placed`）が成功した後に、決定 2 の同期の読みと同じ関数で目的のパスの印を読み、読めなければ値なしで返す（保存は成功のまま）。自動退避の worker（`Win32AutosaveAdapter`）など印の要らない呼び手は値を捨てる。
 
 ### 2. port: 裏は `FileStampPort`（`check` と `collect`）、保存の直前の 1 回だけ `FilePort::stamp` を同期で
@@ -111,7 +111,7 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 
 | 段 | 中身 | 受け入れの筋（試験の名前の案） |
 |---|---|---|
-| **1** | 決定 1（`FileStamp`・`Document::stamp`・`disk` のうち `agreed` と `missing`・読みと書きの印）・決定 2 の `FilePort::stamp`・決定 5（`ReloadDocument`・`reload_span`・`:e!` と F1 の「読み直す」）・決定 6（`guarded_save`・3 つの問い・`SaveGuard`）・決定 9 の保存と静かな道の行 | `nib_tests --outside-changes`: 外で書き換えた替え玉の後の Ctrl+S が書かずに `changed` を立てる・消した後が書かずに `missing` を立てる・印だけ違って中身が同じなら黙って書く・`overwrite` で書く・答えの「読み直す」が 1 回の undo で戻る・閉じる確認から入った問いに読み直すが無い。`--reload-span-property`: 任意の 2 本文で `reload_span` を当てると後の本文になり、区間の外のキャレットが保たれる。`nib_adapter_tests --files`: 書いた後の印が `file_stamp_at` と等しい・開いたときの印と等しい・無いファイルは `not_found`。`verify_quiet_paths` の行。**これだけで「黙って上書きする」と「黙って作り直す」は無くなる。** |
+| **1** | 決定 1（`FileStamp`・`Document::stamp`・`disk` のうち `agreed` と `missing`・読みと書きの印）・決定 2 の `FilePort::stamp`・決定 5（`ReloadDocument`・`reload_span`・`:e!` と F1 の「読み直す」）・決定 6（`guarded_save`・3 つの問い・`SaveGuard`）・決定 9 の保存と静かな道の行 | `nib_tests --outside-changes`: 外で書き換えた替え玉の後の Ctrl+S が書かずに `changed` を立てる・消した後が書かずに `missing` を立てる・印だけ違って中身が同じなら黙って書く・`overwrite` で書く・答えの「読み直す」が 1 回の undo で戻る・閉じる確認から入った問いに読み直すが無い。`--reload-span-property`: 任意の 2 本文で `reload_span` を当てると後の本文になり、区間の外のキャレットが保たれる。`nib_adapter_tests --files`: 書いた後の印が `file_stamp_at` と等しい・開いたときの印と等しい・無いファイルは `not_found`。`verify_quiet_paths` の行。**これだけで「黙って上書きする」と「黙って作り直す」は無くなる**（ただし印を持つ文書だけ。自動退避から戻した文書は印が無く、段 3 まで最初の保存を確かめない・下の「残る穴」）。 |
 | **2** | 決定 2 の `FileStampPort`・決定 3 の `WindowActivated`・決定 4（`disk_verdict`・`saved_text_of`・`DocumentReadThread`）・聞かずに読み直す・決定 7 のタブの印・決定 8 の `autoread` と `:checktime` | `--outside-changes` に: 未保存なしは読み直して保存済みのまま 1 行・未保存ありは本文に触れず `diverged` の印・時刻だけの変化で何も言わない・脇のタブは `unverified` で切り替えたときに読む・`noautoread` で読み直さない。`--background-work` に `WindowActivated` が歩き・知らせ・録画・undo を動かさない行。`--saved-state-property` に読み直しの後の `save_state_of`。`nib_window_tests --tabs` に取り消し線と印の画素。`--feature-costs` の 2 行。 |
 | **3** | 決定 3 の `FileStampTick` と `watchfiles`（既定オン）・自動退避の復元の 1 行（`AutosaveSnapshot` に退避した時点の `stamp` を添え、復元の問いの前にディスクの印と比べる。退避の形の版は ADR 0137 の追補で決める）・64 MiB を超えるファイルの裏の読み直し | `--outside-changes` に: タイマーは前に出ていない間だけ・最小化と無題とオフで掛けない。`--autosave-restore-property` に印が違うときの 1 行。`nib_window_tests` にタイマーの掛け外し。 |
 | 後 | 比べるボタン（#2172 の後）・フォルダの見張りとエクスプローラーの更新・Ctrl+Tab の札とタブの一覧の印 | — |
@@ -124,11 +124,12 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 
 | 対象 | 状態 |
 |---|---|
-| 印のある文書の保存が置き換えの前に印を 1 回読み、違えば書かない | **planned**（段 1 の `--outside-changes`） |
-| 外で消えたファイルを黙って作り直さない | **planned**（段 1 の `--outside-changes`） |
-| 読み直しは 1 回の undo で戻る・区間の外のキャレットを保つ | **planned**（段 1 の `--outside-changes` と `--reload-span-property`） |
-| 書いた後の印・開いたときの印・`file_stamp_at` が同じ値 | **planned**（段 1 の `nib_adapter_tests --files`） |
-| 起動・開く・切り替え・打鍵で新しい口を呼ばない・保存で `stamp` 1 回 | **planned**（段 1・2 の `verify_quiet_paths` の行） |
+| 印のある文書の保存が置き換えの前に印を 1 回読み、違えば書かない | **active**（段 1・`nib_tests --outside-changes`・#2166） |
+| 外で消えたファイルを黙って作り直さない | **active**（段 1・`nib_tests --outside-changes`・#2166） |
+| 読み直しは 1 回の undo で戻る・区間の外のキャレットを保つ | **active**（段 1・`nib_tests --outside-changes` と `--reload-span-property`・#2166） |
+| 書いた後の印・開いたときの印・`file_stamp_at` が同じ値 | **active**（段 1・`nib_adapter_tests --files` と `nib_adapters_document_reader` の印の行・#2166） |
+| 起動・開く・切り替え・打鍵・名前を付けた保存・枠で `stamp` を呼ばない・印のある文書の保存で `stamp` 1 回 | **active**（段 1・`verify_quiet_paths`（`--history`）の `stamp_checks() == 0` と `--outside-changes` の 1 回・#2166） |
+| 起動・開く・切り替え・打鍵で段 2 の `FileStampPort` を呼ばない | **planned**（段 2 の `verify_quiet_paths` の行） |
 | `WindowActivated` と `FileStampTick` が歩き・知らせ・録画・undo を動かさない | **planned**（段 2・3） |
 | 保存の確かめが `autoread` と `watchfiles` に依らない | **planned**（段 2 の `--outside-changes`） |
 | 閉じた選択肢（`DiskState`・`OutsideQuestion`・`SaveQuestion`・`SaveAnswer`）の分岐に `default` を書かない | **active**（CPP-002・clang の `-Wswitch` と conformance） |
@@ -143,6 +144,7 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 
 残る穴（正直に）:
 
+- **自動退避から戻した文書。** 戻した文書は印を持たない（`Document::stamp` は値なし）ので、段 1 の確かめを通らない。異常終了の後に外でファイルを直す（か消す）と、戻した文書の最初の保存は問いなしで外の版を上書きする（作り直す）。段 3 の復元の 1 行（決定 10 の段 3・`AutosaveSnapshot` に印を添える）で閉じる（#2166 の独立レビュー m3）。
 - **置き換えから印を読むまでの隙。** `ReplaceFileW` が済んでから印を読むまでの間に外で書かれると、その印を自分の保存の印として覚え、その変更を見落とす（次に外で変わるまで気付かない）。間はマイクロ秒の桁で、`ReplaceFileW` が書いたハンドルの印を返さない以上、閉じきれない。
 - **FAT32・exFAT の 2 秒刻み。** 大きさが同じで 2 秒の内に 2 回書かれた変更は、印が同じに見えて見落とす。NTFS と ReFS では起きない。ファイルの番号（`nFileIndex`）は `ReplaceFileW` と外の道具の「一時ファイルからの改名」のたびに変わり中身の変化を表さないので、印に入れない。
 - **SMB の遅れ。** クライアントのメタデータの覚えで印が数秒遅れて見える。段 3 のタイマーの次の回か、次に窓が前に戻ったときに追いつく。保存の直前の確かめが古い印を見ると、遅れの間の外の変更を上書きし得る。
@@ -163,3 +165,15 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 | 確かめを `WM_ACTIVATE` か `WM_SETFOCUS` で始める | Nib 自身の箱を閉じたときにも届き、問いの直後に次の確かめが走る |
 | 保存の直前の確かめも worker に回す | 保存は UI スレッドで同期（ADR 0010 の決定 12）。確かめを待つ間に打鍵や次の保存が挟まり、確かめた時点と書く時点の本文がずれる |
 | `features=` で保存の時の守りも切れるようにする | データを守る所は消せない（D134 の (5)・hide が了承した） |
+
+## 追補（2026-12-07・#2166・設計席の決め・段 1 の実装で出た 3 点）
+
+- 決定 5 の「本文の改行の形は読み直した本文の形へ置き直す（undo に載せない）」の入口は `TextBuffer::with_line_ending` の 1 本。本文のバイトは変えず、`LineEnding` だけを替えた `TextBuffer` を返す。
+- 決定 6 の「`overwrite` を立てるのは…`:w!`（引数なし）だけ」を改める。引数なしの `!` の付いた保存（`:w!` `:wq!` `:x!` `:up!`）は全部、Vim と同じく問いを飛ばして上書きする（D134 の (6) の考え）。どの命令かは core の `saves_current`（`ExDocumentSaves.hpp`）の 1 か所、`SaveGuard::overwrite` を立てるのは `write_ex_path` の 1 か所のまま。
+- 決定 5 の読み直しのうち、無題の `:e!` は Vim の E32 と同じく誤り（鐘と 1 行）のまま。64 MiB を超える（読みが裏へ回る）ファイルは段 3 まで鐘を鳴らさず 1 行だけ知らせる。
+
+## 追補 2（2026-12-07・#2166・設計席の裁定・段 1 の独立レビュー M1 / m1 / m2）
+
+- **読み直しは読んだバイトの通り（M1）。** 読み直しの `replace` は `EditLines` の `ReloadedBytes` を渡し、Vim の eol の旗の文書の最後の改行の足し引き（`vim_end_of_line_kept`）を通さない（第 2 の置き換えの道は作らない）。eol の旗は改行の形と同じく読んだ本文から決め直す（`EditorState::with_vim_end_of_line_redecided`・undo に載せない）。当てた後の本文が読んだ本文とバイトで同じときだけ `reloaded_document` を置き、違えば未保存のまま（印は古いままで、次の保存がもう一度聞く）。
+- **問いはタブを名指しする（m1）。** `OutsideQuestion` は `{OutsideChange change; AutosaveId document; SaveDocument save;}`。ui は答えの意図（`SaveDocument::answering`・`ReloadDocument::answering`）に `document` を添え、上書きは `save` を `overwrite` で送り直す（ui の `sending_save_` は消した）。答えが届いたときにアクティブな文書が `document` と違えば、controller は書かず読み直さず 1 行知らせる（`answers_other_tab`）。問いを立てる `ask_outside` は Ex の失敗と同じく断りの数を進め、再生（マクロ・map・`:normal` 相当）の残りの鍵を打ち切る。同じ意図の中で保存が通ったら問いを消す。
+- **比べの相手は書かれる形（m2）。** `same_as_saved` は保存時点の本文を保存時点の改行の形へ `line_endings_converted` で写してからディスクの本文と比べる（`encoded_parts` と同じ写し方）。`:set ff=` で形を変えて保存した文書は、時刻だけの変化で聞かない（D134 の (5)）。文字コードを手で選んだ文書で判別が別の値を返す中身（Shift_JIS を選んだ ASCII だけの本文）は、まだ聞く側に倒れる。

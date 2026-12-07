@@ -43,6 +43,7 @@
 #include "Editing.hpp"
 #include "EditorFrame.hpp"
 #include "FilePath.hpp"
+#include "FileStamp.hpp"
 #include "HistoryAction.hpp"
 #include "InsertText.hpp"
 #include "Milestone.hpp"
@@ -109,13 +110,21 @@ constexpr std::size_t insert_count = 200;
     return checksum_of(editing.files().written());
 }
 
-[[nodiscard]] std::expected<std::uint64_t, ProbeFailure>
-saved(ProbeWorkload workload, const std::string &input, application::TimingPort &timing)
+// 開いたときの印を持たせると、保存は前の確かめ（stamp の 1 回）を通る（ADR 0202 の決定 9）。
+[[nodiscard]] std::expected<std::uint64_t, ProbeFailure> saved_with(core::TextEncoding encoding,
+                                                                    bool stamped,
+                                                                    const std::string &input,
+                                                                    application::TimingPort &timing)
 {
-    const auto encoding = workload == ProbeWorkload::controller_save ? core::TextEncoding::utf8
-                                                                     : core::TextEncoding::utf8_bom;
+    constexpr application::FileStamp stamp{16U, 2166U};
     Editing editing;
     editing.files().hold(input);
+    if (stamped)
+    {
+        editing.files().hold_stamp(std::string{probe_path().text()}, stamp);
+        editing.files().stamp_writes(stamp);
+        editing.reads().stamp_at(std::string{probe_path().text()}, stamp);
+    }
     static_cast<void>(editing.controller().apply(application::VisibleLines{30}));
     const auto opened = editing.controller().apply(application::OpenDocument{probe_path()});
     if (opened.document.last_failure.has_value())
@@ -135,7 +144,8 @@ saved(ProbeWorkload workload, const std::string &input, application::TimingPort 
         delivered.document.title.text() != opened.document.title.text() ||
         frame.total_lines != large_lines + 1U || frame.status_items.at(2U).text() != "CRLF" ||
         editing.files().written_path() != probe_path().text() ||
-        editing.files().written() != expected)
+        editing.files().written() != expected ||
+        editing.files().stamp_checks() != (stamped ? 1U : 0U))
     {
         return std::unexpected(ProbeFailure::wrong_result);
     }
@@ -147,6 +157,20 @@ saved(ProbeWorkload workload, const std::string &input, application::TimingPort 
         return std::unexpected(ProbeFailure::wrong_result);
     }
     return checksum;
+}
+
+[[nodiscard]] std::expected<std::uint64_t, ProbeFailure>
+saved(ProbeWorkload workload, const std::string &input, application::TimingPort &timing)
+{
+    return saved_with(workload == ProbeWorkload::controller_save ? core::TextEncoding::utf8
+                                                                 : core::TextEncoding::utf8_bom,
+                      false, input, timing);
+}
+
+[[nodiscard]] std::expected<std::uint64_t, ProbeFailure>
+stamped_saved(StampedSaveWorkload, const std::string &input, application::TimingPort &timing)
+{
+    return saved_with(core::TextEncoding::utf8, true, input, timing);
 }
 
 [[nodiscard]] std::expected<std::uint64_t, ProbeFailure> buffered(const std::string &input,
@@ -449,6 +473,11 @@ namespace
 namespace
 {
 [[nodiscard]] std::string large_probe_input(ProbeWorkload)
+{
+    return large_input(large_lines);
+}
+
+[[nodiscard]] std::string stamped_save_input(StampedSaveWorkload)
 {
     return large_input(large_lines);
 }
@@ -1109,6 +1138,16 @@ run_recorded(ProbeWorkload, const std::string &input, application::TimingPort &t
     std::unreachable();
 }
 
+[[nodiscard]] constexpr std::size_t checked_index(StampedSaveWorkload workload)
+{
+    switch (workload)
+    {
+    case StampedSaveWorkload::utf8:
+        return 286U + static_cast<std::size_t>(workload);
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] constexpr std::size_t selection_index(ProbeSelection workload)
 {
     return std::visit([](auto value) { return checked_index(value); }, workload);
@@ -1124,7 +1163,7 @@ run_recorded(ProbeWorkload, const std::string &input, application::TimingPort &t
     return std::visit([](const auto &row) -> ProbeSelection { return row.workload; }, dispatch);
 }
 
-constexpr std::array<ProbeDispatch, 286> dispatches{{
+constexpr std::array<ProbeDispatch, 287> dispatches{{
     ProbeDispatchRow{ProbeWorkload::controller_open, "controller-open-utf8-16mib",
                      large_probe_input, run_opened},
     ProbeDispatchRow{ProbeWorkload::buffer_create, "buffer-from-utf8-16mib", large_probe_input,
@@ -1723,6 +1762,8 @@ constexpr std::array<ProbeDispatch, 286> dispatches{{
     ProbeDispatchRow{WordTableWorkload::rebuilt_japanese,
                      "controller-word-table-rebuilt-japanese-1mib", word_table_input,
                      word_table_completion},
+    ProbeDispatchRow{StampedSaveWorkload::utf8, "controller-save-stamped-utf8-16mib",
+                     stamped_save_input, stamped_saved},
 }};
 
 constexpr auto dispatch_names = []
@@ -1765,7 +1806,7 @@ constexpr auto dispatch_names = []
     }
     return true;
 }
-static_assert(dispatches.size() == 286U);
+static_assert(dispatches.size() == 287U);
 static_assert(dispatch_is_complete());
 
 } // namespace

@@ -12,6 +12,7 @@
 #include "EncodingFailure.hpp"
 #include "FileFailure.hpp"
 #include "FileHandle.hpp"
+#include "FileIdentityTests.hpp"
 #include "FilePath.hpp"
 #include "FindHandle.hpp"
 #include "FinderPreview.hpp"
@@ -1849,23 +1850,6 @@ void verify_absolute_path()
     expect(absolute.value().text().find(':') != std::string_view::npos,
            "the absolute path carries a drive");
 }
-// 同じファイルの判定（ADR 0056 の決定 5）。大文字と小文字だけが違う絶対パスは同じ、違う
-// ファイルは違う。短い名前（8.3）とリンクは解かない（ADR の「残る穴」）。
-void verify_same_file(const Win32FileAdapter &files)
-{
-    const auto lower = FilePath::parse("C:\\work\\note.txt");
-    const auto upper = FilePath::parse("C:\\WORK\\NOTE.TXT");
-    const auto other = FilePath::parse("C:\\work\\note2.txt");
-    expect(lower.has_value() && upper.has_value() && other.has_value(), "the paths parse");
-    if (!lower.has_value() || !upper.has_value() || !other.has_value())
-    {
-        return;
-    }
-    expect(files.same_file(lower.value(), upper.value()),
-           "paths that differ only in case are the same file");
-    expect(files.same_file(lower.value(), lower.value()), "a path is the same file as itself");
-    expect(!files.same_file(lower.value(), other.value()), "different paths are different files");
-}
 // 一時ファイルの名前と回収（ADR 0135 の決定 5）。連番はプロセスで 1 つなので、名前を予言する
 // 試験は `issued_temporary_sequence` から次の連番を読む。
 constexpr wchar_t temporaries_folder[] = L"nib-adapter-files/temporaries";
@@ -2176,6 +2160,7 @@ void verify_files(Win32FileAdapter &files, Win32CodePageAdapter &code_pages)
     verify_utf8_files(files);
     verify_shift_jis_file(files, code_pages);
     verify_replacement(files);
+    nenenib::tests::adapters::verify_file_identity(expect, files);
     verify_failures(files);
     verify_create_only(files);
     verify_resolved_write(files);
@@ -2183,7 +2168,6 @@ void verify_files(Win32FileAdapter &files, Win32CodePageAdapter &code_pages)
     verify_failed_replacement(files);
     verify_code_page_scope(code_pages);
     verify_absolute_path();
-    verify_same_file(files);
     verify_read_boundaries(files);
     verify_complete_read_steps();
     verify_read_request_size();

@@ -258,6 +258,18 @@ void hold_work(ScriptedFiles &files)
     }
 }
 
+// a.txt b.txt c.txt の読みに印を添える（ADR 0202 の決定
+// 1）。起動・開く・切り替え・新しいタブ・打鍵・ 名前を付けた保存・枠の道は印を読む口 stamp
+// を呼ばない（決定 9）。
+void stamp_work(ScriptedDocumentReads &reads)
+{
+    for (const char name : {'a', 'b', 'c'})
+    {
+        reads.stamp_at("C:\\work\\" + std::string(1, name) + ".txt",
+                       nenenib::application::FileStamp{1, 1});
+    }
+}
+
 void open_work(Editing &editing, std::string_view names)
 {
     for (const char name : names)
@@ -583,6 +595,9 @@ void verify_quiet_paths()
     verify_quiet_restore();
     Editing editing;
     hold_work(editing.files());
+    // 開いた文書は印を持つ（ADR 0202 の決定 1）。stamp を呼ぶのは印のある文書の保存の 1
+    // 回だけ（決定 9）。
+    stamp_work(editing.reads());
     auto &controller = editing.controller();
     // 起動の問いの前の一覧 1 回だけが、起動の道で自動退避に触れる（ADR 0137 の決定 7）。
     expect(controller.autosave_remnants().empty() && editing.autosave().remnant_reads() == 1 &&
@@ -623,7 +638,8 @@ void verify_quiet_paths()
                editing.links().touches() == 0 && editing.language_roots().touches() == 0 &&
                editing.language_server_search().touches() == 0 &&
                editing.folder_bookmarks().touches() == 0 && editing.files().folder_checks() == 0 &&
-               editing.window_placement().reads() == 1 && editing.window_placement().writes() == 0,
+               editing.files().stamp_checks() == 0 && editing.window_placement().reads() == 1 &&
+               editing.window_placement().writes() == 0,
            "opening, switching, new tabs, saving and typing never touch the history, the folder, "
            "autosave, the bell, the clipboard, the language server (lsp off), the clock, the "
            "printer, the preview images nor the explorer reveal, and only opening asks the read "

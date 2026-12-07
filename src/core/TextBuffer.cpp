@@ -410,6 +410,13 @@ LineEnding TextBuffer::line_ending() const noexcept
     return ending_;
 }
 
+TextBuffer TextBuffer::with_line_ending(LineEnding ending) const
+{
+    TextBuffer next(*this);
+    next.ending_ = ending;
+    return next;
+}
+
 std::size_t TextBuffer::size_bytes() const noexcept
 {
     return size_bytes_;

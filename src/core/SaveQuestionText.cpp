@@ -23,6 +23,18 @@ namespace
         return UiMessage::dialog_save_button_discard;
     case SaveQuestionText::cancel_button:
         return UiMessage::dialog_save_button_cancel;
+    case SaveQuestionText::outside_changed_question:
+        return UiMessage::dialog_outside_changed_question;
+    case SaveQuestionText::outside_missing_question:
+        return UiMessage::dialog_outside_missing_question;
+    case SaveQuestionText::save_elsewhere_button:
+        return UiMessage::dialog_outside_button_save_elsewhere;
+    case SaveQuestionText::overwrite_button:
+        return UiMessage::dialog_outside_button_overwrite;
+    case SaveQuestionText::reload_button:
+        return UiMessage::dialog_outside_button_reload;
+    case SaveQuestionText::recreate_button:
+        return UiMessage::dialog_outside_button_recreate;
     }
     std::unreachable();
 }

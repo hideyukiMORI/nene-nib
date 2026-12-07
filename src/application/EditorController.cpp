@@ -778,9 +778,11 @@ void EditorController::begin_intent(bool keeps_message)
     // 一覧で頼まれた操作も同じく 1 意図だけ（ADR 0078 の決定 8）。
     // 格子表示を聞く印も同じく 1 意図だけ（ADR 0140 の決定 2）。
     // タブのメニューのまとめて閉じる頼みも同じく 1 意図だけ（ADR 0078 の追補 #1790）。
+    // 保存の前の確かめの問いも同じく 1 意図だけ（ADR 0202 の決定 6）。
     if (state_.last_failure().has_value() || state_.closing() ||
         state_.close_request().has_value() || state_.operation_request().has_value() ||
-        state_.tab_sweep_request().has_value() || state_.display_question())
+        state_.tab_sweep_request().has_value() || state_.display_question() ||
+        state_.outside_question().has_value())
     {
         state_ = state_.with_intent_cleared();
     }
@@ -1397,6 +1399,7 @@ EditorDelivery EditorController::delivery() const
                              true,
                              std::nullopt};
     delivered.tab_sweep = state_.tab_sweep_request();
+    delivered.outside_question = state_.outside_question();
     return delivered;
 }
 
