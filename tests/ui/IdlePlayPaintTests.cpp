@@ -29,8 +29,10 @@
 #include <cstdint>
 #include <cstdlib>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace nenenib::tests::ui
 {
@@ -273,6 +275,90 @@ void verify_glyph_layouts()
     expect(painter.held() == 0, "clear drops the held layouts");
 }
 
+// 漢字（U+4E00 から）の 1 字を UTF-8 に。
+[[nodiscard]] std::string kanji(std::uint32_t offset)
+{
+    const std::uint32_t point = 0x4E00U + offset;
+    return std::string{static_cast<char>(0xE0U | (point >> 12U)),
+                       static_cast<char>(0x80U | ((point >> 6U) & 0x3FU)),
+                       static_cast<char>(0x80U | (point & 0x3FU))};
+}
+
+// 日本語の長い名前の一覧 20 件（最近使ったファイル 10・ブックマーク 10・どの字も違う 13 字）と題。
+[[nodiscard]] std::vector<std::string> long_japanese_names()
+{
+    constexpr std::uint32_t names = 20;
+    constexpr std::uint32_t length = 13;
+    std::vector<std::string> texts{"NeNe Nib"};
+    for (std::uint32_t name = 0; name < names; ++name)
+    {
+        std::string text;
+        for (std::uint32_t index = 0; index < length; ++index)
+        {
+            text += kanji((name * length) + index);
+        }
+        texts.push_back(std::move(text));
+    }
+    return texts;
+}
+
+[[nodiscard]] std::size_t kinds_of(const core::IdlePlayScene &scene)
+{
+    std::set<std::string> kinds;
+    for (const auto &glyph : scene.glyphs)
+    {
+        kinds.insert(glyph.text);
+    }
+    return kinds.size();
+}
+
+// C「ほどけて組み直る」は起動画面の字を全部同時に描くので、1 つの場面が要る字の種類が保持の上限
+// を超えうる（独立レビュー m1）。超えても、同じ場面を続けて描く frame は字組みを作り直さない（今の
+// frame で使っていない物だけを捨てる）。
+void verify_unravel_layouts()
+{
+    SoftwareTarget target;
+    const auto texts = long_japanese_names();
+    std::vector<core::IdlePlayLine> lines;
+    for (std::size_t row = 0; row < texts.size(); ++row)
+    {
+        lines.push_back({texts.at(row), {10 * 256, static_cast<std::int32_t>(row + 2) * 256}});
+    }
+    const auto scene_at = [&](std::uint32_t frame)
+    {
+        return core::idle_play_scene(
+            core::IdlePlayView{core::IdlePlayKind::unravel, 7, 1, frame, std::nullopt}, {130, 40},
+            lines);
+    };
+    std::size_t made = 0;
+    const auto count = [&](const std::string &)
+    {
+        ++made;
+        return Layout{};
+    };
+    win32::IdlePlayPainter painter;
+    const auto paint = [&](const core::IdlePlayScene &scene)
+    {
+        made = 0;
+        static_cast<void>(
+            target.painted([&](ID2D1RenderTarget &context, ID2D1SolidColorBrush *brush)
+                           { painter.paint(scene, canvas_of(context, brush), count); }));
+        return made;
+    };
+    const auto away = scene_at(300);
+    const auto kinds = kinds_of(away);
+    expect(kinds > win32::IdlePlayPainter::retained,
+           "twenty long Japanese names need more kinds of characters than the retained limit");
+    expect(paint(away) == kinds && painter.held() == kinds,
+           "every kind of the scene is laid out once and held for the frame");
+    expect(paint(away) == 0, "the next frame of the same characters lays nothing out again");
+    const auto returning = scene_at(520);
+    const auto noisy = kinds_of(returning);
+    static_cast<void>(paint(returning));
+    expect(paint(returning) == 0 && painter.held() >= noisy,
+           "after an overflow the characters of the current frame stay held");
+}
+
 void verify_window_parts()
 {
     // 本文の帯（演出が薄くする所）。上のタブの帯・左のエクスプローラーの面は帯の外。
@@ -335,6 +421,7 @@ void verify_idle_play_paint()
     verify_unravel_veil();
     verify_unravel_homes();
     verify_glyph_layouts();
+    verify_unravel_layouts();
     verify_window_parts();
     verify_idle_play_timers();
 }

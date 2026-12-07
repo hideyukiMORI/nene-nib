@@ -870,15 +870,15 @@ void verify_start_and_signal()
            "nine quiet checks after the first do not start the play");
     const auto started = controller.apply(tick_of(input));
     const auto view = controller.frame().idle_play;
-    // 案は既定でオンの 3 つから種で選ぶ（段 3 で C が入り、段 1 の種 5・回 1 は B
-    // ではなくなった）。
-    const auto chosen =
-        core::idle_play_kind_chosen(core::idle_play_kinds(core::default_editor_settings()),
-                                    view.value_or(core::IdlePlayView{}).seed, std::nullopt);
+    // 案は既定でオンの 3 つ（ink・pen・unravel）から種で選ぶ。入力の番号 5・回 1 の種は
+    // 0x0F8B8B36 で、mixed32(種) % 3 = 0 なので ink（段 3 で C が入り、段 1 の B ではなくなった・
+    // 期待は実装を呼ばず値で書く・独立レビュー n1）。
+    constexpr std::uint32_t seed_of_first_run = 0x0F8B'8B36U;
     expect(started.repaint && view.has_value() && controller.idle_play_running() &&
-               std::optional{view.value().kind} == chosen && view.value().frame == 0 &&
+               view.value().seed == seed_of_first_run &&
+               view.value().kind == core::IdlePlayKind::ink && view.value().frame == 0 &&
                !view.value().left_frame.has_value(),
-           "the tenth quiet check starts the play chosen by its seed");
+           "the tenth quiet check starts the ink play chosen by its fixed seed");
     const auto serial = view.value_or(core::IdlePlayView{}).serial;
     applied(controller, app::CaretMotionTick{{}, {}, {serial, 1'000}});
     expect(controller.frame().idle_play.value_or(core::IdlePlayView{}).frame == 60,

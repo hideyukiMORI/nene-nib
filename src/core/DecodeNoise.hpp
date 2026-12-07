@@ -12,52 +12,12 @@ namespace nenenib::core
 // がここに置き、後の側は同じ物を読む（ARC-001）。時計・乱数に触れない。
 
 // 乱れた字の表（採用案 docs/design/2026-11-16-finder-look.md の「乱れた文字」の並び）。半角カタカナ
-// ｱ〜ﾉ（U+FF71〜U+FF89）・数字・記号。どれも 1 升の幅。CNF-016 の字句の検査に掛からないよう UTF-8
-// の バイトで書く。
-inline constexpr std::array<std::string_view, 44> decode_noise_glyphs{"\xEF\xBD\xB1",
-                                                                      "\xEF\xBD\xB2",
-                                                                      "\xEF\xBD\xB3",
-                                                                      "\xEF\xBD\xB4",
-                                                                      "\xEF\xBD\xB5",
-                                                                      "\xEF\xBD\xB6",
-                                                                      "\xEF\xBD\xB7",
-                                                                      "\xEF\xBD\xB8",
-                                                                      "\xEF\xBD\xB9",
-                                                                      "\xEF\xBD\xBA",
-                                                                      "\xEF\xBD\xBB",
-                                                                      "\xEF\xBD\xBC",
-                                                                      "\xEF\xBD\xBD",
-                                                                      "\xEF\xBD\xBE",
-                                                                      "\xEF\xBD\xBF",
-                                                                      "\xEF\xBE\x80",
-                                                                      "\xEF\xBE\x81",
-                                                                      "\xEF\xBE\x82",
-                                                                      "\xEF\xBE\x83",
-                                                                      "\xEF\xBE\x84",
-                                                                      "\xEF\xBE\x85",
-                                                                      "\xEF\xBE\x86",
-                                                                      "\xEF\xBE\x87",
-                                                                      "\xEF\xBE\x88",
-                                                                      "\xEF\xBE\x89",
-                                                                      "0",
-                                                                      "1",
-                                                                      "2",
-                                                                      "3",
-                                                                      "4",
-                                                                      "5",
-                                                                      "6",
-                                                                      "7",
-                                                                      "8",
-                                                                      "9",
-                                                                      "#",
-                                                                      "$",
-                                                                      "%",
-                                                                      "&",
-                                                                      "=",
-                                                                      "+",
-                                                                      "<",
-                                                                      ">",
-                                                                      "/"};
+// ｱ〜ﾉ（U+FF71〜U+FF89）・数字・記号。どれも 1 升の幅。画面の文ではなく飾りの字の資料なので、字の
+// まま書き、CNF-016 の許した場所に名指しで足してある（ADR 0203 の段 3 の追補 7）。
+inline constexpr std::array<std::string_view, 44> decode_noise_glyphs{
+    "ｱ", "ｲ", "ｳ", "ｴ", "ｵ", "ｶ", "ｷ", "ｸ", "ｹ", "ｺ", "ｻ", "ｼ", "ｽ", "ｾ", "ｿ",
+    "ﾀ", "ﾁ", "ﾂ", "ﾃ", "ﾄ", "ﾅ", "ﾆ", "ﾇ", "ﾈ", "ﾉ", "0", "1", "2", "3", "4",
+    "5", "6", "7", "8", "9", "#", "$", "%", "&", "=", "+", "<", ">", "/"};
 
 // 乱れた字の 1 つ（pick は呼び手が mixed32 で引いた値）。
 [[nodiscard]] constexpr std::string_view decode_noise_glyph(std::uint32_t pick) noexcept

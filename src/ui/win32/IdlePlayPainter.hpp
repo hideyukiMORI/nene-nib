@@ -9,8 +9,9 @@
 #include <wrl/client.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
-#include <utility>
+#include <tuple>
 #include <vector>
 
 namespace nenenib::ui::win32
@@ -18,9 +19,12 @@ namespace nenenib::ui::win32
 // 起動画面の遊びの演出を描く（ADR 0203 の決定 4・6・#2205）。core の純関数が作った絵
 // （IdlePlayScene）を、薄さ（background）・線（accent）・字（text）・ペン先（text・切れ目は交互の
 // 塗りで穴を抜き、下の幕と起動画面が透ける）の順に重ねる。どれも本文の帯で切る。字の文字組みは
-// 1 字（Vim の 1 文字の UTF-8）ずつ作って最大 retained 個保持し、演出が終われば clear で捨てる
-// （あふれたら全部を捨てて作り直す・升の高さが変われば字の大きさが変わったので捨てる）。字組みの作り方は呼び手が
-// 渡す（製品は本文の書式の BodyTextLayouts::unretained・試験は WIC の描画先の書式）。
+// 1 字（Vim の 1 文字の UTF-8）ずつ作って保持し、演出が終われば clear で捨てる（升の高さが変われば
+// 字の大きさが変わったので捨てる）。retained 個に達したら、今の frame で使っていない物だけを捨てる
+// （C は起動画面の字を全部同時に描くので、1 つの場面が要る字の種類が retained を超えうる。今の
+// frame の字は捨てないので、同じ字の続く frame は作り直さない・保持はその場面の字の種類まで伸びる・
+// 独立レビュー m1）。字組みの作り方は呼び手が渡す（製品は本文の書式の
+// BodyTextLayouts::unretained・試験は WIC の描画先の書式）。
 class IdlePlayPainter final
 {
   public:
@@ -40,6 +44,7 @@ class IdlePlayPainter final
             layouts_.clear();
             layout_height_ = canvas.cell_height;
         }
+        ++painting_;
         begin(scene, canvas);
         for (const auto &glyph : scene.glyphs)
         {
@@ -67,22 +72,27 @@ class IdlePlayPainter final
 
     template <typename Make> const TextLayout &layout_of(const std::string &text, const Make &make)
     {
-        for (const auto &held : layouts_)
+        for (auto &[held, layout, painted] : layouts_)
         {
-            if (held.first == text)
+            if (held == text)
             {
-                return held.second;
+                painted = painting_;
+                return layout;
             }
         }
         if (layouts_.size() >= retained)
         {
-            layouts_.clear();
+            std::erase_if(layouts_, [this](const HeldLayout &held)
+                          { return std::get<2>(held) != painting_; });
         }
-        layouts_.emplace_back(text, make(text));
-        return layouts_.back().second;
+        layouts_.emplace_back(text, make(text), painting_);
+        return std::get<1>(layouts_.back());
     }
 
-    std::vector<std::pair<std::string, TextLayout>> layouts_;
+    // 字・字組み・最後に使った描画の番号。
+    using HeldLayout = std::tuple<std::string, TextLayout, std::uint32_t>;
+    std::vector<HeldLayout> layouts_;
+    std::uint32_t painting_ = 0;
     float layout_height_ = 0.0F;
 };
 } // namespace nenenib::ui::win32

@@ -44,7 +44,7 @@
       "columns": ["src/core/OperationTexts.hpp", "src/core/OperationReadings.hpp"]
     }
   ],
-  "uiTextLiteralAllowedPaths": ["src/core/UiTextsJapanese.hpp", "src/core/UiTextsSimplifiedChinese.hpp", "src/core/OperationReadings.hpp", "src/core/DisplayLanguageNames.cpp"],
+  "uiTextLiteralAllowedPaths": ["src/core/UiTextsJapanese.hpp", "src/core/UiTextsSimplifiedChinese.hpp", "src/core/OperationReadings.hpp", "src/core/DisplayLanguageNames.cpp", "src/core/DecodeNoise.hpp"],
   "cppExtensions": [".cpp", ".hpp", ".h", ".cc", ".cxx", ".hxx"],
   "configurationExtensions": [".ps1", ".cmake", ".yml", ".yaml"],
   "normativeFiles": ["docs/ARCHITECTURE_CONSTITUTION.md", "docs/CODING_RULES.md", "docs/COMMIT_CONVENTIONS.md", "docs/QUALITY_GATES.md"]
