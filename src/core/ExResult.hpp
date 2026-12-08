@@ -119,6 +119,9 @@ struct ExResult
     // 答えが 'restorewindow' の今の値を読んだか（`!` `inv` `?` `<` の形・ADR 0199 の 2026-12-06 の
     // 追補）。今の値は window.v1 にあるので、命令を実行する道の controller が読み直して評価し直す。
     bool reads_restore_window = false;
+    // `:set whichwrap=` の族が置いた 'whichwrap' の Vim の文字列（#2213 の段 1）。wrapscan と同じく
+    // 保存しない窓の記憶で、写すのは controller。
+    std::optional<std::string> whichwrap = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

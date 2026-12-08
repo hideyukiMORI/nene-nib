@@ -182,22 +182,49 @@ namespace detail
 
 namespace
 {
-// x。保留中のオペレータの無い削除なので、範囲を作って同じ 1 本（performed）に流す。
+// x X s が Vim の nv_optrans で流す `dl` `dh` `cl` の移動（#2213）。'whichwrap' の `l` `h` があれば
+// 行をまたぐ移動（`<Space>` `<BS>` と同じ）で、旗 → またぐかは鍵 `l` `h` の行を引く 1 本。
+[[nodiscard]] VimMotion character_motion(const VimEditorView &view, char32_t key, VimMotion plain)
+{
+    return vim_horizontal_action_for(VimKey{VimCharacter{key}}, view.whichwrap)
+        .and_then(vim_motion_for)
+        .value_or(plain);
+}
+
+// x。保留中のオペレータの無い削除なので、範囲を作って同じ 1 本（performed）に流す。'whichwrap'
+// の `l` があれば `dl` と同じ道で行をまたぐ（#2213）。
 [[nodiscard]] VimStep removed_character(const VimState &state, const VimEditorView &view)
 {
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
-    return performed(
-        state, view, caret,
-        characters_between(caret, forward_characters(text, caret, count_of(state.count))));
+    const VimMotion motion = character_motion(view, U'l', VimMotion::right);
+    if (motion == VimMotion::right)
+    {
+        return performed(
+            state, view, caret,
+            characters_between(caret, forward_characters(text, caret, count_of(state.count))));
+    }
+    // 旗があれば `s` と同じく保留の `d` を立てて `dl` の道へ流す（exclusive
+    // の言い換え・行の単位への 読み替え・レジスタは `dl` と同じ）。
+    VimState with = state;
+    with.pending = VimPendingOperator{VimOperator::remove, std::nullopt};
+    return operated(with, view, motion);
 }
 
 // X。`dh` の範囲（行頭で止まる・行をまたがない）を x と同じ 1 本（performed）に流す。行頭では
 // 空の範囲で、`dh` と同じく失敗の印は付けずレジスタも書かない（Vim 9.1 で実測・Issue #206）。
+// 'whichwrap' の `h` があれば x と同じく保留の `d` を立てて `dh` の道へ流す（範囲が 1 桁目で
+// 終わるときの exclusive の言い換えと行の単位への読み替えも `dh` と同じ・#2213）。
 [[nodiscard]] VimStep removed_character_before(const VimState &state, const VimEditorView &view)
 {
-    const auto range =
-        motion_range(view, VimMotion::left, count_of(state.count), VimOperator::remove);
+    const VimMotion motion = character_motion(view, U'h', VimMotion::left);
+    if (motion != VimMotion::left)
+    {
+        VimState with = state;
+        with.pending = VimPendingOperator{VimOperator::remove, std::nullopt};
+        return operated(with, view, motion);
+    }
+    const auto range = motion_range(view, motion, count_of(state.count), VimOperator::remove);
     if (!range.has_value())
     {
         return failed(cancelled(state), VimRepeatFailure::not_moved);
@@ -1067,7 +1094,7 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
     }
     if (action == VimAction::toggle_case_character)
     {
-        return swapped_characters(state, view.text, view.selection.caret);
+        return swapped_characters(state, view);
     }
     return pending_action(state, action);
 }
@@ -1092,7 +1119,7 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
     {
         VimState with = state;
         with.pending = VimPendingOperator{VimOperator::change, std::nullopt};
-        return operated(with, view, VimMotion::right);
+        return operated(with, view, character_motion(view, U'l', VimMotion::right));
     }
     // 行に効く動作を足して normal_line_action に枝を書き忘れたら、黙って `cl` にせずここで止める
     // （CPP-002 の趣旨）。
@@ -1777,7 +1804,9 @@ namespace
     {
         return counted(state, key.code);
     }
-    const auto action = vim_action_for(key.code);
+    // `h` `l` `<Space>` は 'whichwrap' の旗で行をまたぐかを選ぶ（#2213）。
+    const auto action = vim_horizontal_action_for(VimKey{key}, view.whichwrap)
+                            .or_else([&key] { return vim_action_for(key.code); });
     if (!action.has_value())
     {
         return failed(cancelled(state), VimRepeatFailure::refused);
@@ -1824,9 +1853,18 @@ namespace
     return normal_character(unnamed, view, VimCharacter{U'x'});
 }
 
+// NORMAL の `<BS>` `<Left>` `<Right>`（'whichwrap' の旗で行をまたぐかを選ぶ・#2213）。
+[[nodiscard]] VimStep horizontal_acted(const VimState &state, const VimEditorView &view,
+                                       VimSpecialKey key)
+{
+    const auto action = vim_horizontal_action_for(VimKey{key}, view.whichwrap);
+    return action.has_value() ? acted(state, view, action.value()) : cancelled(state);
+}
+
 // NORMAL の特別な鍵。矢印は h j k l と同じ動作で、Home は回数を捨てた `1|`、End は `$`（ADR 0015 の
 // 決定 6 と追補 #1505）。
-// Esc は保留を捨てるだけ（ADR 0012 の決定 5）。Backspace は行をまたぐ h（ADR 0049 の決定 1）。
+// Esc は保留を捨てるだけ（ADR 0012 の決定 5）。Backspace と矢印の左右は 'whichwrap' の旗で行を
+// またぐかを選ぶ（既定の b,s は Backspace だけまたぐ・ADR 0049 の決定 1・#2213）。
 [[nodiscard]] VimStep normal_special(const VimState &state, const VimEditorView &view,
                                      VimSpecialKey key)
 {
@@ -1835,13 +1873,11 @@ namespace
     case VimSpecialKey::escape:
         return cancelled(state);
     case VimSpecialKey::backspace:
-        return acted(state, view, VimAction::space_left);
+    case VimSpecialKey::arrow_left:
+    case VimSpecialKey::arrow_right:
+        return horizontal_acted(state, view, key);
     case VimSpecialKey::enter:
         return acted(state, view, VimAction::move_next_line);
-    case VimSpecialKey::arrow_left:
-        return acted(state, view, VimAction::move_left);
-    case VimSpecialKey::arrow_right:
-        return acted(state, view, VimAction::move_right);
     case VimSpecialKey::arrow_up: // `Ctrl-p` `Ctrl-n` は `k` `j`（Vim の nv_up / nv_down・#1845）
     case VimSpecialKey::control_p:
         return acted(state, view, VimAction::move_up);

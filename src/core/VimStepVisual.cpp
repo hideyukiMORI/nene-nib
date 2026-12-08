@@ -776,7 +776,9 @@ namespace detail
     {
         return counted(state, key.code);
     }
-    const auto action = vim_action_for(key.code);
+    // `h` `l` `<Space>` は 'whichwrap' の旗で行をまたぐかを選ぶ（#2213）。
+    const auto action = vim_horizontal_action_for(VimKey{key}, view.whichwrap)
+                            .or_else([&key] { return vim_action_for(key.code); });
     // `K` は VISUAL では表に無い鍵と同じ（ADR 0190 の決定 8）。
     if (!action.has_value() || vim_language_query_for(action.value()).has_value())
     {
@@ -785,8 +787,24 @@ namespace detail
     return visual_acted(state, view, action.value());
 }
 
+} // namespace detail
+
+namespace
+{
+// VISUAL の `<BS>` `<Left>` `<Right>`（'whichwrap' の旗で行をまたぐかを選ぶ・#2213）。
+[[nodiscard]] VimStep visual_horizontal_acted(const VimState &state, const VimEditorView &view,
+                                              VimSpecialKey key)
+{
+    const auto action = vim_horizontal_action_for(VimKey{key}, view.whichwrap);
+    return action.has_value() ? visual_acted(state, view, action.value()) : visual_unchanged(state);
+}
+} // namespace
+
+namespace detail
+{
 // VISUAL の特別な鍵。Esc で出て、矢印と Home / End は NORMAL と同じ動作を引く。
-// Ctrl-r はこの縦切りに無い（決定 7）。Backspace は行をまたぐ h（ADR 0049 の決定 1）。`Ctrl-n`
+// Ctrl-r はこの縦切りに無い（決定 7）。Backspace と矢印の左右は 'whichwrap' の旗で行をまたぐかを
+// 選ぶ（ADR 0049 の決定 1・#2213）。`Ctrl-n`
 // `Ctrl-p` は `j` `k`（Vim の nv_down / nv_up・#1845）。
 [[nodiscard]] VimStep visual_special(const VimState &state, const VimEditorView &view,
                                      VimSpecialKey key)
@@ -798,13 +816,11 @@ namespace detail
     case VimSpecialKey::enter:
         return visual_acted(state, view, VimAction::move_next_line);
     case VimSpecialKey::backspace:
-        return visual_acted(state, view, VimAction::space_left);
+    case VimSpecialKey::arrow_left:
+    case VimSpecialKey::arrow_right:
+        return visual_horizontal_acted(state, view, key);
     case VimSpecialKey::control_r:
         return visual_unchanged(state);
-    case VimSpecialKey::arrow_left:
-        return visual_acted(state, view, VimAction::move_left);
-    case VimSpecialKey::arrow_right:
-        return visual_acted(state, view, VimAction::move_right);
     case VimSpecialKey::arrow_up:
     case VimSpecialKey::control_p:
         return visual_acted(state, view, VimAction::move_up);
