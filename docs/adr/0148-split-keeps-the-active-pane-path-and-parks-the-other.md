@@ -107,3 +107,16 @@ hide の指示（2026-11-22）「ペインの境界線の位置、つまり幅�
 1. **1 回分は設定 `pane_resize_step`（`settings.v6`・既定 5・1〜40・1 升ずつ）。** 決定 4 の通常モードの操作 `widen_pane` `narrow_pane` の「仮置き 5 升」を設定の値にした（既定は今の 5・hide が認めた）。読みは core の `pane_resize_step_of` の 1 本で、設定の読みと `:set paneresizestep=N` が共用する（範囲の外は E474 と同じ失敗・`set paneresizestep` と `?` は問い）。ui は `EditorController::pane_resize_step()` を読んで `PaneSizing` の `cells` に置く。Vim に同じ意味の option は無い（`winwidth` `winheight` は最小の幅で別物）ので、名前は現物の並び（`caret_motion_time` / `caretmotiontime`）に合わせた。設定の画面は「枠」の節の探して見る面のプレビューの後ろに段の上下の行。
 2. **Vim の回数なしの `Ctrl-w > < + -` は既定で本物の Vim と同じ 1 升。設定 `pane_resize_step_vim`（真偽・既定 off・`pane_resize_step` の直後）が on なら 1 回分の設定の升。** 回数つき（`Ctrl-w 3>`・`3<C-w>>`）は on でも off でも回数どおり。`_` `|` `=` は升を読まない（今のまま）。controller が `vim_uncounted_pane_cells(step, on)` を `VimEditorView.uncounted_pane_cells` に置き、engine の `window_resize_of` は回数が無いときだけそれを読む（engine は設定を知らないまま）。`:set paneresizestepvim` / `nopaneresizestepvim` / `?`（真偽の表 `switch_options` にも 1 行）。設定の画面は同じ節に 2 つの値（「1（Vim と同じ）」「上の量に従う」）を巡る行。off が既定なので Vim の fixture の振る舞いは変わらない。
 3. **鍵の読み。** どちらも v6 の後から足した鍵の形（無い v6 は 5 と off を補う・有れば厳密）で、v5 以前に在れば未知の鍵として拒否する（v5 の読みを緩めない・D91）。書く順は `caret_sparks`（`caret_motion_time` の後ろ・ADR 0192 の追補）の後ろ・インデントガイドの 4 つの鍵（ADR 0193 の決定 4）の前。v6 を書く最初の公開版は 1.2.0 で、公開した所で鍵の集合が閉じる（施主の決め 2026-11-24・まだ公開していない・ADR 0170 の「足した鍵の記録（v6）」）。
+
+## 追補（2026-12-08・#2191）分ける Ex と `Ctrl-w n` `Ctrl-w x`・Ctrl 付きの別名
+
+枠は 2 つまで（依頼書の決め 4）。3 つ目を作らない。
+
+1. **Ex。** `:sp[lit] [file]` `:vs[plit] [file]` `:new [file]` `:vne[w] [file]` `:clo[se][!]` の読みは `src/core/ExSplitCommand.cpp` の 1 か所（名前の表 5 行・`ExResult.cpp` を太らせない）。答えは `ExResult.window`（`ExWindowCommand` に 5 値）と `ExResult.window_path`。`:on[ly]` は今の読みのまま。範囲の形（Vim の高さ・幅）と `:sp!` と展開の字は受けない。
+2. **分けてから開く。** controller の `split_pane_with` が `SplitPane` を通してから、ファイルがあれば `open_ex_tab`（`:tabedit {file}` と同じ `open_document` の 1 本）、`:new` `:vne` と `Ctrl-w n` なら無題の新しいタブを操作中の枠に出す。もう 1 つの枠は分ける前の文書のまま。既に 2 枠なら `SplitPane` の知らせだけで、開かない。
+3. **`:close`** は `Ctrl-w c` と同じく操作中の枠を閉じ、1 枠では何もしない（Vim の E444 は出さない・決定 7 の `Ctrl-w c` と揃える）。
+4. **`Ctrl-w x`**（`VimWindowCommand::exchange`）は 2 つの枠の中身を入れ替え、操作中の枠の側は変えない。`SwitchPane` の 1 本で枠を移ってから、`EditorState::with_side_flipped` で側だけを戻す（Vim は同じ画面の位置の窓にカーソルが残る）。1 枠とプレビューの枠では何もしない。
+5. **`Ctrl-w n`**（`VimWindowCommand::new_pane`）は `:new`。
+6. **Ctrl 付きの別名**は `window_bindings` の同じ命令の行（`Ctrl-s` `Ctrl-h` `Ctrl-j`（`<NL>`）`Ctrl-k` `Ctrl-l` `Ctrl-q` `Ctrl-o` `Ctrl-n` `Ctrl-x`）。特別な鍵で届く `Ctrl-o` `Ctrl-n` `Ctrl-x` は `vim_window_control_character` が同じ値に写す。窓が今 Vim の NORMAL で engine へ送る Ctrl の鍵は `Ctrl-o` `Ctrl-x` だけなので、`Ctrl-w Ctrl-o` と `Ctrl-w Ctrl-x` は窓で効き、`Ctrl-h` `Ctrl-j` `Ctrl-k` `Ctrl-l` `Ctrl-n` `Ctrl-q` は engine の表にだけある（窓から送ると、`Ctrl-w` の後ろでない NORMAL の同じ鍵も engine へ行き、`Ctrl-j` `Ctrl-n` の下へ・`Ctrl-q` の矩形などの振る舞いが変わるので、送るかは後で決める）。`Ctrl-s` は保存の操作、`Ctrl-c` はコピーの操作が先に取るので届かない（Vim の `CTRL-W CTRL-C` は何もしない）。
+
+強制: 契約 **active**（`tests/unit/TabExTests.cpp` の `verify_split_names` `verify_split_commands` `verify_split_keys`・`tests/unit/VimWindowTests.cpp` の `window_cases`）。

@@ -5,6 +5,7 @@
 #include "PaneSizing.hpp"
 
 #include "ExDocumentName.hpp"
+#include "ExDocumentPath.hpp"
 #include "ExDocumentSaves.hpp"
 #include "ExFeatureOptions.hpp"
 #include "ExNumberValue.hpp"
@@ -27,10 +28,9 @@
 #include "ExPaletteName.hpp"
 #include "ExRange.hpp"
 #include "ExReloadCommand.hpp"
+#include "ExSplitCommand.hpp"
 #include "ExSubstituteCommand.hpp"
-#include "ExTabName.hpp"
-#include "ExTabRequest.hpp"
-#include "ExTabVerb.hpp"
+#include "ExTabCommand.hpp"
 #include "ExWindowName.hpp"
 #include "FeatureCosts.hpp"
 #include "FeatureStorage.hpp"
@@ -508,8 +508,6 @@ document_option(std::string_view option)
     return std::unexpected(ExFailure::unknown_option);
 }
 
-[[nodiscard]] std::expected<FilePath, ExFailure> document_path(std::string_view text);
-
 // `explorer=on` `explorer=off`（ADR 0162 の決定 7）。`set wrap` と同じ形の文言。
 [[nodiscard]] DisplayText explorer_message(bool shown)
 {
@@ -539,7 +537,7 @@ document_option(std::string_view option)
 }
 
 // `set root=<経路>` と `set root=`（ルートを決めていない状態へ戻す）。経路の読みは `:w <file>` と
-// 同じ document_path の 1 本（展開しない・`\ ` だけ外す）。
+// 同じ ex_document_path の 1 本（展開しない・`\ ` だけ外す）。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> root_result(std::string_view value,
                                                                        EditorSettings settings)
 {
@@ -549,7 +547,7 @@ document_option(std::string_view option)
     }
     else
     {
-        auto path = document_path(value);
+        auto path = ex_document_path(value);
         if (!path)
         {
             return std::unexpected(path.error());
@@ -1886,28 +1884,6 @@ set_command(std::string_view argument, const EditorSettings &settings, const ExW
 constexpr std::string_view nohlsearch_name = "nohlsearch";
 constexpr std::size_t nohlsearch_shortest = 3;
 
-// タブの命令の名前の表（ADR 0057 の決定 4・CPP-012）。省略は Vim 9.1 の実測のとおり「最短の形
-// から完全な形までの前方一致」で、`tabne` は tabnext（tabnew は完全一致だけ）。`tab` `tabe`
-// `tabm` `tabf` はどの行にも当たらず、今までどおり unknown_command になる。
-constexpr std::array<ExTabName, 6> tab_names{{{"tabnext", 4, ExTabVerb::next},
-                                              {"tabprevious", 4, ExTabVerb::previous},
-                                              {"tabNext", 4, ExTabVerb::previous},
-                                              {"tabnew", 6, ExTabVerb::open},
-                                              {"tabclose", 4, ExTabVerb::close},
-                                              {"tabs", 4, ExTabVerb::list}}};
-
-[[nodiscard]] std::optional<ExTabName> tab_name_of(std::string_view name) noexcept
-{
-    for (const ExTabName &row : tab_names)
-    {
-        if (abbreviates(name, row.name, row.shortest))
-        {
-            return row;
-        }
-    }
-    return std::nullopt;
-}
-
 [[nodiscard]] bool is_digit(char letter) noexcept
 {
     return letter >= '0' && letter <= '9';
@@ -1928,61 +1904,6 @@ constexpr std::array<ExTabName, 6> tab_names{{{"tabnext", 4, ExTabVerb::next},
     return length;
 }
 
-// `:tabnext` `:tabprevious` の引数。空か 10 進の数 1 つだけを受け、ほかの形（`+1` `-1` `$`・
-// 数でない文字・大きすぎる数）は受けない（決定 4）。
-[[nodiscard]] std::expected<std::optional<std::size_t>, ExEvaluationFailure>
-tab_number(std::string_view argument)
-{
-    if (argument.empty())
-    {
-        return std::optional<std::size_t>{};
-    }
-    std::size_t number = 0;
-    const char *const last = argument.data() + argument.size();
-    const auto [end, error] = std::from_chars(argument.data(), last, number);
-    if (error != std::errc{} || end != last)
-    {
-        return std::unexpected(ExFailure::unsupported_argument);
-    }
-    return std::optional<std::size_t>{number};
-}
-
-[[nodiscard]] std::expected<ExResult, ExEvaluationFailure> tab_result(const ExTabName &row,
-                                                                      std::string_view argument)
-{
-    const bool counted = row.verb == ExTabVerb::next || row.verb == ExTabVerb::previous;
-    if (!counted && !argument.empty())
-    {
-        return std::unexpected(ExFailure::unsupported_argument);
-    }
-    const auto number = tab_number(argument);
-    if (!number)
-    {
-        return std::unexpected(number.error());
-    }
-    return ExResult{std::nullopt, std::nullopt, std::nullopt, DisplayText::parse(row.name).value(),
-                    ExTabRequest{row.verb, number.value()}};
-}
-
-// タブの命令（決定 4）。名前が表に当たらなければ値なし（ほかの命令として扱う）。範囲の形
-// （`:4tabnext`）と `!` と受けない引数は unsupported_argument。
-[[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
-tab_command(std::string_view text)
-{
-    const std::size_t range = leading(text, is_digit);
-    const std::size_t letters = leading(text.substr(range), is_letter);
-    const auto row = tab_name_of(text.substr(range, letters));
-    if (!row.has_value())
-    {
-        return std::nullopt;
-    }
-    const std::string_view argument = trimmed(text.substr(range + letters));
-    if (range > 0 || argument.starts_with('!'))
-    {
-        return std::unexpected(ExFailure::unsupported_argument);
-    }
-    return tab_result(row.value(), argument);
-}
 // 窓の命令の名前の表（ADR 0148 の決定 5）。`:on[ly]` は Vim と同じ最短の形。
 constexpr std::array<ExWindowName, 1> window_names{{{"only", 2, ExWindowCommand::only}}};
 
@@ -2311,37 +2232,6 @@ constexpr std::array<ExDocumentName, 9> document_names{{
     {"saveas", 3, ExDocumentVerb::save_as, ExDocumentVerb::save_as},
 }};
 
-[[nodiscard]] bool unsupported_filename_character(char value) noexcept
-{
-    return value == '%' || value == '#' || value == '$' || value == '~' || value == '*' ||
-           value == '?' || value == '`' || value == '"' || value == '<' || value == '>' ||
-           value == '!';
-}
-
-[[nodiscard]] std::expected<FilePath, ExFailure> document_path(std::string_view text)
-{
-    // ファイル名展開はまだしない。Windows の区切りは保ち、空白の escape だけ外す（ADR 0067）。
-    if (text.starts_with('+') || std::ranges::any_of(text, unsupported_filename_character))
-    {
-        return std::unexpected(ExFailure::unsupported_argument);
-    }
-    std::string path;
-    for (std::size_t index = 0; index < text.size(); ++index)
-    {
-        if (text[index] == '\\' && index + 1 < text.size() && text[index + 1] == ' ')
-        {
-            ++index;
-        }
-        path += text[index];
-    }
-    auto parsed = FilePath::parse(path);
-    if (!parsed)
-    {
-        return std::unexpected(ExFailure::unsupported_argument);
-    }
-    return std::move(parsed).value();
-}
-
 // ファイル名の引数を受けない条件（`:q file` `:qa file`）。`:q! file` `:qa! file` は overwrites
 // の側で断る。
 [[nodiscard]] bool refuses_path(ExDocumentVerb verb) noexcept
@@ -2367,7 +2257,7 @@ document_request(ExDocumentVerb verb, std::string_view suffix, bool forced)
     {
         return std::unexpected(ExFailure::unsupported_argument);
     }
-    auto path = document_path(argument);
+    auto path = ex_document_path(argument);
     if (!path)
     {
         return std::unexpected(path.error());
@@ -2432,10 +2322,11 @@ nohlsearch_command(std::string_view text)
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 15> command_parsers{
-    nohlsearch_command, map_command,     syntax_command,  preview_command,  tab_command,
-    window_command,     resize_command,  reload_command,  palette_command,  grep_command,
-    print_command,      version_command, lsp_log_command, delmarks_command, document_command};
+constexpr std::array<ExCommandParser, 16> command_parsers{
+    nohlsearch_command, map_command,     syntax_command,   preview_command,
+    tab_command,        window_command,  split_command,    resize_command,
+    reload_command,     palette_command, grep_command,     print_command,
+    version_command,    lsp_log_command, delmarks_command, document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)
@@ -2603,7 +2494,8 @@ constexpr std::string_view visual_range = "'<,'>";
 [[nodiscard]] bool takes_no_range(std::string_view name, const ExResult &result) noexcept
 {
     return is_set_command(name) || name == "colorscheme" || result.highlight.has_value() ||
-           result.map.has_value() || result.syntax.has_value() || result.delmarks.has_value();
+           result.map.has_value() || result.syntax.has_value() || result.delmarks.has_value() ||
+           (result.tab.has_value() && ex_tab_takes_no_range(name));
 }
 
 // 範囲つきの行（ADR 0022 の追補 #1526）。範囲が無ければ値なし。範囲だけなら range_only。
