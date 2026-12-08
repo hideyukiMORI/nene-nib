@@ -76,8 +76,17 @@ void EditorController::close_operated_pane()
     state_ = state_.without_split();
 }
 
+// `:close` と `Ctrl-w c` `Ctrl-w q` の 1 本（#2191 のレビュー m1）。1 枠では何もしない（Vim の
+// E444 は出さない）。
+void EditorController::close_operated_pane_if_split()
+{
+    if (state_.split().other.has_value())
+    {
+        close_operated_pane();
+    }
+}
+
 // `:only` はもう 1 つの枠を閉じる（ADR 0148 の決定 5）。分ける命令と `:close` は #2191 の追補。
-// `:close` は `Ctrl-w c` と同じく 1 枠では何もしない（Vim の E444 は出さない）。
 void EditorController::run_window_command(core::ExWindowCommand command,
                                           const std::optional<core::FilePath> &path)
 {
@@ -99,10 +108,7 @@ void EditorController::run_window_command(core::ExWindowCommand command,
         split_pane_with(core::SplitLayout::vertical, path, true);
         return;
     case core::ExWindowCommand::close:
-        if (state_.split().other.has_value())
-        {
-            close_operated_pane();
-        }
+        close_operated_pane_if_split();
         return;
     }
     std::unreachable();

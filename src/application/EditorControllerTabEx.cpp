@@ -79,7 +79,9 @@ void EditorController::open_ex_tab(const std::optional<core::FilePath> &path)
 }
 
 // 閉じるのは × と同じ CloseTab の道（脇のタブなのでアクティブな文書は動かず、まだ読んでいない
-// タブも読まない）。右から閉じるので、まだ見ていない位置はずれない。
+// タブも読まない）。右から閉じるので、まだ見ていない位置はずれない。未保存のタブは `!` があっても
+// 閉じない（Vim の `!` は変更のあるバッファを hidden にして残す・ADR 0057 の追補 5）。`!` の無い
+// 形だけが E37 で知らせる。
 void EditorController::close_other_tabs(bool forced)
 {
     bool kept = false;
@@ -91,14 +93,14 @@ void EditorController::close_other_tabs(bool forced)
         {
             continue;
         }
-        if (!forced && tab_unsaved(documents(), position))
+        if (tab_unsaved(documents(), position))
         {
             kept = true;
             continue;
         }
         accept(CloseTab{position});
     }
-    if (kept)
+    if (kept && !forced)
     {
         reject(core::DisplayText::parse("E37: No write since last change (add ! to override)")
                    .value());

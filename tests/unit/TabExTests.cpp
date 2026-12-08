@@ -2,9 +2,13 @@
 // Vim 9.1 の実測（`-es` で tabpagenr() と帯の名前を書き出した・依頼書の報告 done-2191.md
 // に写した）。
 #include "Appearance.hpp"
+#include "AutosaveId.hpp"
+#include "AutosaveRemnant.hpp"
+#include "AutosaveTick.hpp"
 #include "ClosePane.hpp"
 #include "CloseTab.hpp"
 #include "Column.hpp"
+#include "DisplayLanguage.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
@@ -26,9 +30,14 @@
 #include "OpenDocument.hpp"
 #include "PaneFrame.hpp"
 #include "PaneSide.hpp"
+#include "RestoreAutosave.hpp"
+#include "SaveDocument.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
+#include "ScriptedAutosave.hpp"
+#include "ScriptedDocumentReads.hpp"
 #include "ScriptedFiles.hpp"
+#include "ScriptedHistory.hpp"
 #include "ScriptedSession.hpp"
 #include "SelectEditMode.hpp"
 #include "Session.hpp"
@@ -36,15 +45,19 @@
 #include "SessionTab.hpp"
 #include "SettleRecentTab.hpp"
 #include "SplitLayout.hpp"
+#include "SwitchPane.hpp"
 #include "SwitchTab.hpp"
 #include "TabMove.hpp"
 #include "TabStep.hpp"
+#include "TabTitle.hpp"
 #include "TestSupport.hpp"
+#include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "VimMode.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
+#include "WorkCompleted.hpp"
 
 #include <array>
 #include <cstddef>
@@ -379,7 +392,8 @@ void verify_tab_move_unloaded()
            "the session list is written in the moved band order");
 }
 
-// `:tabonly` は変更の無いタブを閉じ、未保存のタブは残して E37（Vim の文書）。`!` は全部閉じる。
+// `:tabonly` は変更の無いタブを閉じ、未保存のタブは残して E37（Vim の文書）。`!` も未保存のタブを
+// 閉じず、知らせも出さない（Vim の `!` は hidden にして残す・ADR 0057 の追補 5）。
 void verify_tab_only()
 {
     Editing editing;
@@ -393,8 +407,14 @@ void verify_tab_only()
                notice(kept) == "E37: No write since last change (add ! to override)",
            ":tabonly keeps the unsaved tab and refuses with E37");
     const auto forced = run_ex(controller, "tabonly!");
-    expect(band(forced) == "c >0" && !forced.closing, ":tabonly! closes every other tab");
-    expect(band(run_ex(controller, "tabonly")) == "c >0" && notice(controller.frame()) == "none",
+    expect(band(forced) == "● b c >1" && notice(forced) == "none" && !forced.closing,
+           ":tabonly! keeps the unsaved tab without a message");
+    applied(controller, SwitchTab{0});
+    applied(controller,
+            nenenib::application::SaveDocument{work_path("b"), nenenib::core::TextEncoding::utf8});
+    expect(band(run_ex(controller, "tabonly!")) == "b >0",
+           ":tabonly! closes the other tabs once they are saved");
+    expect(band(run_ex(controller, "tabonly")) == "b >0" && notice(controller.frame()) == "none",
            ":tabonly with one tab does nothing");
 
     Editing restored(
@@ -407,6 +427,135 @@ void verify_tab_only()
     const auto alone = run_ex(restored.controller(), "tabonly");
     expect(band(alone) == "b >0" && restored.files().reads() == 1,
            ":tabonly closes unloaded tabs without reading them");
+}
+
+// 退避の写しのうち path の文書のもの（無ければ値なし）。
+[[nodiscard]] std::optional<nenenib::application::AutosaveId> stored_id_of(Editing &editing,
+                                                                           std::string_view name)
+{
+    for (const auto &snapshot : editing.autosave().stored())
+    {
+        if (snapshot.path.has_value() && snapshot.path.value().file_name() == name)
+        {
+            return snapshot.id;
+        }
+    }
+    return std::nullopt;
+}
+
+[[nodiscard]] bool discarded(Editing &editing, std::optional<nenenib::application::AutosaveId> id)
+{
+    if (!id.has_value())
+    {
+        return true;
+    }
+    for (const auto &gone : editing.autosave().discarded())
+    {
+        if (gone.value == id.value().value)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+// `:tabonly!` は未保存の本文を聞かずに捨てない（M1）。アクティブでない束の未保存は帯に残り、その
+// 自動退避も次の合図で消えない。
+void verify_tab_only_forced_parked()
+{
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    applied(controller, SwitchTab{1});
+    applied(controller, InsertText{"x"});
+    applied(controller, SwitchTab{3});
+    applied(controller, InsertText{"y"});
+    applied(controller, nenenib::application::AutosaveTick{});
+    const auto b_id = stored_id_of(editing, "b.txt");
+    const auto d_id = stored_id_of(editing, "d.txt");
+    applied(controller, SwitchTab{2});
+    const auto forced = run_ex(controller, "tabonly!");
+    applied(controller, nenenib::application::AutosaveTick{});
+    expect(b_id.has_value() && d_id.has_value() && band(forced) == "● b c ● d >1" &&
+               notice(forced) == "none",
+           ":tabonly! keeps every unsaved parked tab");
+    expect(!discarded(editing, b_id) && !discarded(editing, d_id),
+           "the autosave of the kept unsaved tabs is not discarded");
+    expect(vim_body(controller.apply_frame(SwitchTab{0})) == "xb" &&
+               vim_body(controller.apply_frame(SwitchTab{2})) == "yd",
+           "the kept unsaved tabs still hold their edits");
+}
+
+// まだ読んでいないタブは読まずに閉じ、未保存の束は残す。
+void verify_tab_only_forced_unloaded()
+{
+    Editing editing(
+        SessionReading{std::optional<Session>{Session{
+            {SessionTab{work_path("a"), TextPosition{LineNumber{1}, Column{1}}, LineNumber{1}, 1},
+             SessionTab{work_path("b"), TextPosition{LineNumber{1}, Column{1}}, LineNumber{1}, 0},
+             SessionTab{work_path("c"), TextPosition{LineNumber{1}, Column{1}}, LineNumber{1}, 2}},
+            1}}},
+        hold_four);
+    EditorController &controller = editing.controller();
+    applied(controller, VisibleLines{10});
+    applied(controller, InsertText{"x"});
+    applied(controller, SwitchTab{2});
+    const auto forced = run_ex(controller, "tabonly!");
+    expect(band(forced) == "● b c >1" && notice(forced) == "none" && editing.files().reads() == 2,
+           ":tabonly! closes the unloaded tab unread and keeps the unsaved one");
+    expect(vim_body(controller.apply_frame(SwitchTab{0})) == "xb",
+           "the kept unsaved tab still holds its edit");
+}
+
+// 自動退避から戻した文書（未保存）も `:tabonly!` で閉じず、退避も消えない。
+void verify_tab_only_forced_restored()
+{
+    Editing editing;
+    EditorController &controller = editing.controller();
+    applied(controller, VisibleLines{10});
+    auto path = work_path("r");
+    auto title = nenenib::core::tab_title_for(path, nenenib::core::SaveState::modified,
+                                              nenenib::core::DisplayLanguage::japanese);
+    editing.autosave().remain(
+        nenenib::application::AutosaveRemnant{"2191/0", nenenib::application::AutosaveId{0},
+                                              std::move(path), std::move(title),
+                                              TextPosition{LineNumber{1}, Column{1}}},
+        "restored");
+    static_cast<void>(controller.autosave_remnants());
+    applied(controller, nenenib::application::RestoreAutosave{});
+    const auto r_id = stored_id_of(editing, "r.txt");
+    applied(controller, SwitchTab{0});
+    const auto forced = run_ex(controller, "tabonly!");
+    applied(controller, nenenib::application::AutosaveTick{});
+    expect(r_id.has_value() && band(forced) == "無題 ● r >0" && notice(forced) == "none",
+           ":tabonly! keeps the tab restored from the autosave");
+    expect(!discarded(editing, r_id) &&
+               vim_body(controller.apply_frame(SwitchTab{1})) == "restored",
+           "the restored tab keeps its body and its autosave");
+}
+
+// `:bd!` が捨てるのはアクティブな 1 枚だけ。`:enew!` は何も捨てない（新しいタブ）。
+void verify_forced_buffer_scope()
+{
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    applied(controller, SwitchTab{1});
+    applied(controller, InsertText{"x"});
+    applied(controller, SwitchTab{3});
+    applied(controller, InsertText{"y"});
+    applied(controller, nenenib::application::AutosaveTick{});
+    const auto b_id = stored_id_of(editing, "b.txt");
+    const auto d_id = stored_id_of(editing, "d.txt");
+    const auto dropped = run_ex(controller, "bd!");
+    applied(controller, nenenib::application::AutosaveTick{});
+    expect(band(dropped) == "a ● b c >2" && discarded(editing, d_id) && !discarded(editing, b_id),
+           ":bdelete! drops only the active unsaved document");
+    applied(controller, SwitchTab{1});
+    const auto fresh = run_ex(controller, "enew!");
+    applied(controller, nenenib::application::AutosaveTick{});
+    expect(band(fresh) == "a ● b 無題 c >2" && !discarded(editing, b_id),
+           ":enew! adds an untitled tab and drops nothing");
 }
 
 // `:bdelete` は今のタブを閉じる。未保存なら E89、`!` は捨てる。最後の 1 本は無題に替える。
@@ -425,9 +574,15 @@ void verify_buffer_delete()
     expect(band(run_ex(controller, "bd!")) == "a c d >1", ":bdelete! drops the unsaved tab");
     expect(band(run_ex(controller, "bd")) == "a d >1" && band(run_ex(controller, "bd")) == "a >0",
            ":bdelete closes the active tab and moves to the neighbour");
+    const std::size_t writes = editing.history().writes();
     const auto last = run_ex(controller, "bdelete");
     expect(band(last) == "無題 >0" && !last.closing,
            ":bdelete on the last tab leaves one untitled tab and keeps the window");
+    const auto &written = editing.history().written();
+    expect(editing.history().writes() == writes + 1 && written.has_value() &&
+               !written.value().files.empty() &&
+               written.value().files.front().file_name() == "a.txt",
+           ":bdelete on the last tab remembers the closed file in the history");
 }
 
 // `:tabedit {file}` は開く道の 1 本（同じファイルは切り替え・失敗は 1 行の知らせ）。
@@ -658,6 +813,89 @@ void verify_split_keys()
                controller.frame().document.title.text() == "無題",
            "Ctrl-w x with one pane does nothing");
 }
+
+// `Ctrl-w x` の後の編集は操作中の枠の文書にだけ当たる（レビュー m2）。
+void verify_exchange_then_edit()
+{
+    using nenenib::core::SaveState;
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    applied(controller, SelectEditMode{nenenib::core::EditMode::vim});
+    vim_normal(controller, "<C-w>n");
+    vim_normal(controller, "<C-w>x");
+    vim_replay(controller, "iz<Esc>");
+    const auto edited = controller.frame();
+    const auto *const other =
+        edited.other.has_value()
+            ? std::get_if<nenenib::application::PaneFrame>(&edited.other.value())
+            : nullptr;
+    expect(edited.document.title.text() == "● d.txt" && vim_body(edited) == "zd" &&
+               other != nullptr && other->document.title.text() == "無題" &&
+               other->document.save_state == SaveState::saved &&
+               band(edited) == "a b c ● d 無題 >3",
+           "an edit after Ctrl-w x changes only the document of the operated pane");
+}
+
+// 2 枠で `:tabmove` しても、もう 1 つの枠は同じ文書のまま（レビュー m2）。
+void verify_tab_move_split()
+{
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    const auto opened = run_ex(controller, "vs C:\\work\\b.txt");
+    const auto moved = run_ex(controller, "tabmove 0");
+    expect(band(opened) == "a b c d >1" && band(moved) == "b a c d >0" &&
+               moved.document.title.text() == "b.txt" && other_title(moved) == "d.txt",
+           ":tabmove with two panes keeps the other pane on the same document");
+    const auto switched = controller.apply_frame(nenenib::application::SwitchPane{});
+    expect(switched.document.title.text() == "d.txt" && switched.active_tab == 3 &&
+               other_title(switched) == "b.txt",
+           "switching panes after :tabmove reaches the moved positions");
+}
+
+// 起動の復元を裏で読んでいる間、仮の無題で `:tabmove` しても、揃った後の使った順は前回の一覧の
+// 順位のまま（レビュー n3）。帯・知らせ・読みの頼みの順（Ctrl+Tab の 1 歩の行き先を含む）を
+// 「動かさなかった起動」と比べる。
+[[nodiscard]] std::string restoring_walk(const std::string &command)
+{
+    Editing editing(
+        SessionReading{std::optional<Session>{Session{
+            {SessionTab{work_path("a"), TextPosition{LineNumber{1}, Column{1}}, LineNumber{1}, 1},
+             SessionTab{work_path("b"), TextPosition{LineNumber{1}, Column{1}}, LineNumber{1}, 0},
+             SessionTab{work_path("c"), TextPosition{LineNumber{1}, Column{1}}, LineNumber{1}, 2}},
+            1}}},
+        {},
+        [](ScriptedFiles &files, ScriptedDocumentReads &reads)
+        {
+            hold_four(files);
+            reads.defer_above(0);
+        });
+    EditorController &controller = editing.controller();
+    applied(controller, VisibleLines{10});
+    const auto waiting = command.empty() ? controller.frame() : run_ex(controller, command);
+    editing.reads().finish(editing.reads().requests().back().ticket);
+    const auto reached = controller.apply_frame(nenenib::application::WorkCompleted{});
+    applied(controller, WalkRecentTab{nenenib::core::TabStep::next});
+    const auto walked = controller.apply_frame(SettleRecentTab{});
+    std::string text =
+        band(waiting) + "|" + band(reached) + "|" + band(walked) + "|" + notice(walked) + "|";
+    for (const auto &request : editing.reads().requests())
+    {
+        text += std::string(request.path.file_name()) + ",";
+    }
+    return text;
+}
+
+void verify_tab_move_while_restoring()
+{
+    const std::string plain = restoring_walk("");
+    const std::string moved = restoring_walk("tabmove $");
+    expect(plain == "無題 a b c >0|a b c >1|a b c >1|読み込み中: a.txt|b.txt,a.txt,c.txt,",
+           "the restore walks from b to a, the tab used before it in the last session");
+    expect(moved == "a b c 無題 >3|a b c >1|a b c >1|読み込み中: a.txt|b.txt,a.txt,c.txt,",
+           "a :tabmove of the placeholder while restoring keeps the ranks of the last session");
+}
 } // namespace
 
 void verify_tab_ex_contracts()
@@ -671,6 +909,10 @@ void verify_tab_ex_contracts()
     verify_tab_move();
     verify_tab_move_unloaded();
     verify_tab_only();
+    verify_tab_only_forced_parked();
+    verify_tab_only_forced_unloaded();
+    verify_tab_only_forced_restored();
+    verify_forced_buffer_scope();
     verify_buffer_delete();
     verify_tab_edit();
     verify_alternate_tab_keys();
@@ -678,5 +920,8 @@ void verify_tab_ex_contracts()
     verify_split_names();
     verify_split_commands();
     verify_split_keys();
+    verify_exchange_then_edit();
+    verify_tab_move_split();
+    verify_tab_move_while_restoring();
 }
 } // namespace nenenib::tests

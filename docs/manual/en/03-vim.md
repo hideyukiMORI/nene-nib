@@ -250,6 +250,8 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 | Settings | `:set` (the table below and the [Settings](08-settings.md) chapter) |
 | Tabs, split windows, and files | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`, `:only`, `:e` `:b` `:ls`, `:grep` (the [Files and projects](04-files-and-projects.md) chapter); *new in 1.4.0* `:split` `:vsplit` `:new` `:vnew` `:close`, `:tabedit name` `:tabnew name` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`, the buffer commands read as tab commands `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`, and NORMAL `Ctrl+6` (`Ctrl-^`, the tab used before; `{N}Ctrl+6` goes to tab N) and `g<Tab>` |
 
+`:tabonly` closes the saved tabs and keeps every tab with unsaved changes open. `:tabonly!` does not close those tabs either (as in Vim, the changes are not lost). `:bdelete!` throws away the unsaved changes of the current tab only and closes it.
+
 Mappings you make with `:map` are saved in the settings file, and you can use them in Vim mode the next time you start Nib.
 
 `:set` accepts the short Vim names (`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts`) and the same forms as Vim (several on one line, as in `:set ic scs`; `name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`; `:se` `:setl` `:setg`). The main settings related to Vim editing are as follows.

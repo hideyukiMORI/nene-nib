@@ -250,6 +250,8 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 | 設定 | `:set`（下の表と「設定」の章） |
 | タブ・画面の分割・ファイル | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`、`:only`、`:e` `:b` `:ls`、`:grep`（「ファイルとプロジェクト」の章）、*new in 1.4.0* `:split` `:vsplit` `:new` `:vnew` `:close`、`:tabedit 名前` `:tabnew 名前` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`、バッファの命令をタブに読み替える `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`、NORMAL の `Ctrl+6`（`Ctrl-^`・前に使ったタブ、`{N}Ctrl+6` は N 番目のタブ）と `g<Tab>` |
 
+`:tabonly` は保存したタブを閉じ、保存していない変更のあるタブは閉じずに残します。`:tabonly!` も変更のあるタブを閉じません（Vim と同じく、変更は失われません）。`:bdelete!` は今のタブの保存していない変更だけを捨てて閉じます。
+
 `:map` で決めた割り当ては、設定ファイルに保存され、次に起動したときも「Vim」モードで使えます。
 
 `:set` は、Vim の短い名前（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts`）と、Vim と同じ書き方（`:set ic scs` のように 1 行に複数・`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`・`:se` `:setl` `:setg`）を受け付けます。Vim の操作にかかわる主な設定は次のとおりです。

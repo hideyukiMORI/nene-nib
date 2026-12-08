@@ -2181,10 +2181,7 @@ void EditorController::perform(const core::VimWindowCommand &command)
         accept(SwitchPane{});
         return;
     case core::VimWindowCommand::close:
-        if (state_.split().other.has_value())
-        {
-            close_operated_pane();
-        }
+        close_operated_pane_if_split();
         return;
     case core::VimWindowCommand::only:
         accept(ClosePane{});
