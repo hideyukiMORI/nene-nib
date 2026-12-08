@@ -773,7 +773,8 @@ void verify_ex_ranges()
         expect(ex_fails_with(text, core::ExFailure::unsupported_argument),
                "ranges Nib does not run yet are closed failures");
     }
-    for (const std::string_view text : {"'<,'>foo", "'<,'>m", "3m", "'<,'>set bogus"})
+    // `:m` は #2193 から行を動かす命令なので、知らない命令は `zq` で見る。
+    for (const std::string_view text : {"'<,'>foo", "'<,'>zq", "3zq", "'<,'>set bogus"})
     {
         expect(
             !core::evaluate_ex(text, core::default_editor_settings(), Appearance::dark).has_value(),

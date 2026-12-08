@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -441,6 +442,61 @@ VimMarks marks_block_adjusted(const VimMarks &marks, const TextBuffer &before,
             next, before,
             Edit{range.begin, before.text_range(range.begin, range.end), edit->utf8, range.begin});
     }
+    return next;
+}
+
+namespace
+{
+// One position moved with its line (marks_relined).
+[[nodiscard]] VimMarkPosition relined_position(VimMarkPosition at, LineNumber first,
+                                               std::span<const std::size_t> relined) noexcept
+{
+    if (at.line.value >= first.value && at.line.value - first.value < relined.size())
+    {
+        at.line = LineNumber{relined[at.line.value - first.value]};
+    }
+    return at;
+}
+
+[[nodiscard]] std::optional<VimMarkPosition>
+relined_mark(const std::optional<VimMarkPosition> &mark, LineNumber first,
+             std::span<const std::size_t> relined) noexcept
+{
+    return mark.has_value() ? std::optional{relined_position(mark.value(), first, relined)}
+                            : std::nullopt;
+}
+
+[[nodiscard]] VimJumpList relined_list(VimJumpList list, LineNumber first,
+                                       std::span<const std::size_t> relined) noexcept
+{
+    for (std::size_t at = 0; at < list.count; ++at)
+    {
+        list.entries.at(at) = relined_position(list.entries.at(at), first, relined);
+    }
+    return list;
+}
+} // namespace
+
+VimMarks marks_relined(const VimMarks &marks, LineNumber first,
+                       std::span<const std::size_t> relined)
+{
+    VimMarks next = marks;
+    for (auto &mark : next.named)
+    {
+        mark = relined_mark(mark, first, relined);
+    }
+    next.previous_context = relined_mark(marks.previous_context, first, relined);
+    next.prior_context = relined_mark(marks.prior_context, first, relined);
+    next.last_change = relined_mark(marks.last_change, first, relined);
+    next.last_insert = relined_mark(marks.last_insert, first, relined);
+    if (next.last_visual.has_value())
+    {
+        VimLastVisual &visual = next.last_visual.value();
+        visual.anchor = relined_position(visual.anchor, first, relined);
+        visual.caret = relined_position(visual.caret, first, relined);
+    }
+    next.jumps = relined_list(marks.jumps, first, relined);
+    next.changes = relined_list(marks.changes, first, relined);
     return next;
 }
 

@@ -628,6 +628,8 @@ class EditorController final
     void load_vim_clipboard(const core::VimKey &key);
     // OS の本文を読んで写しを置く（unnamed なら無名へ・ほかは `"+` の写しへ・ADR 0051 の決定 3）。
     void place_vim_clipboard(bool unnamed);
+    // `:pu +` `:pu *` は流す直前に OS の本文の写しを置く（`"+p` と同じ・#2193）。
+    void place_put_clipboard(const VimStepSource &source);
     void send_vim_clipboard(const std::optional<core::VimRegister> &written);
     // 再生のあいだに積んだ編集を 1 つの undo 単位に畳む（ADR 0046 の決定 3）。
     void merge_replayed_edits(const core::EditHistory &before, const core::TextBuffer &text);

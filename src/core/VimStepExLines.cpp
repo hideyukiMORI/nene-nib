@@ -282,6 +282,26 @@ written_lines(const VimState &state, const TextBuffer &text, std::span<const Lin
     return step;
 }
 
+// `:d` と `:y`（このファイル）か、行を動かす・写す・つなぐ・ずらす・貼る命令（#2193 の段 1・
+// VimStepExLineMoves.cpp）か。
+[[nodiscard]] bool removes_or_yanks(ExLineVerb verb) noexcept
+{
+    switch (verb)
+    {
+    case ExLineVerb::delete_lines:
+    case ExLineVerb::yank_lines:
+        return true;
+    case ExLineVerb::move_lines:
+    case ExLineVerb::copy_lines:
+    case ExLineVerb::join_lines:
+    case ExLineVerb::shift_right:
+    case ExLineVerb::shift_left:
+    case ExLineVerb::put_lines:
+        return false;
+    }
+    std::unreachable();
+}
+
 // 回数（`:d 3`・`:2,3d 2`）の行の塊（Vim の do_one_cmd: 範囲の最後の行から回数の行・本文の終わり
 // まで）。回数 0 は値なし（E939）。
 [[nodiscard]] std::optional<LineChunk>
@@ -352,9 +372,13 @@ counted_chunk(detail::ExLineSpan span, std::optional<std::size_t> count, std::si
         return ex_noticed(state, notice_of(VimSearchNoticeKind::positive_count),
                           VimRepeatFailure::refused);
     }
-    const std::vector<LineChunk> chunks =
-        global_chunks(marked, lines.count.value_or(1), view.text.line_count());
-    return removed_lines(state, view, chunks, lines.register_name);
+    if (removes_or_yanks(lines.verb))
+    {
+        const std::vector<LineChunk> chunks =
+            global_chunks(marked, lines.count.value_or(1), view.text.line_count());
+        return removed_lines(state, view, chunks, lines.register_name);
+    }
+    return detail::global_lines_rearranged(state, view, lines, marked);
 }
 
 // `:g` が選んだ行に命令を流す 1 歩（Vim の global_exe）。
@@ -387,6 +411,10 @@ global_pattern(const VimState &state, const ExGlobalRequest &request)
 VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
                          const ExLinesRequest &request)
 {
+    if (!removes_or_yanks(request.verb))
+    {
+        return detail::ex_lines_rearranged(state, view, request);
+    }
     const auto span = ex_lines_resolved(view, request.range);
     if (!span)
     {
@@ -404,8 +432,15 @@ VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
         return removed_lines(state, view, std::span{&chunk.value(), 1}, request.register_name);
     case ExLineVerb::yank_lines:
         return yanked_lines(state, view, chunk.value(), request.register_name);
+    case ExLineVerb::move_lines:
+    case ExLineVerb::copy_lines:
+    case ExLineVerb::join_lines:
+    case ExLineVerb::shift_right:
+    case ExLineVerb::shift_left:
+    case ExLineVerb::put_lines:
+        break;
     }
-    std::unreachable();
+    return detail::ex_lines_rearranged(state, view, request);
 }
 
 VimStep vim_global(const VimState &state, const VimEditorView &view, const ExGlobalRequest &request)

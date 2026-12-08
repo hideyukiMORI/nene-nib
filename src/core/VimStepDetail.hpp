@@ -3,6 +3,7 @@
 #include "CompletionDirection.hpp"
 #include "DiagnosticCommand.hpp"
 #include "EasyMotionKind.hpp"
+#include "ExLinesRequest.hpp"
 #include "ExRange.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "LanguageQueryKind.hpp"
@@ -156,6 +157,10 @@ using ExLineSpan = std::pair<std::size_t, std::size_t>;
 // 本文の外は E16、マークが無ければ E20。
 [[nodiscard]] std::expected<ExLineSpan, VimSearchNoticeKind>
 ex_lines_resolved(const VimEditorView &view, const std::optional<ExRange> &range);
+// 0 行目を 1 行目へ寄せない範囲（`:pu` の EX_ZEROR と `:m` `:t` の行き先・#2193）。ほかの規則は
+// ex_lines_resolved と同じ。
+[[nodiscard]] std::expected<ExLineSpan, VimSearchNoticeKind>
+ex_lines_resolved_from_zero(const VimEditorView &view, const std::optional<ExRange> &range);
 // 範囲だけの行（`:+2` `:'a` `:1,3`）の行き先の行（1 始まり・Vim の ex_range_without_command・
 // #2048）。最後の番地の行で、本文の行数を超えたら最後の行・0 は 1 行目。最後の番地が負なら E16、
 // マークが無ければ E20。逆向きは問わない。
@@ -182,6 +187,15 @@ ex_line_resolved(const VimEditorView &view, const ExRange &range);
 [[nodiscard]] VimStep global_substituted(const VimState &state, const VimEditorView &view,
                                          const ExSubstituteRequest &request,
                                          std::span<const std::size_t> marked);
+// 行を動かす・写す・つなぐ・ずらす・貼る Ex（`:m` `:t` `:j` `:>` `:<` `:pu`・#2193 の段 1・
+// VimStepExLineMoves.cpp）。ex_lines_rearranged は範囲つきの 1 命令、global_lines_rearranged は
+// `:g` が選んだ行（上から・空でない）に流す 1 回（`:m` `:t` の行き先は `0` `$` `.`・`:pu`
+// は無い）。
+[[nodiscard]] VimStep ex_lines_rearranged(const VimState &state, const VimEditorView &view,
+                                          const ExLinesRequest &request);
+[[nodiscard]] VimStep global_lines_rearranged(const VimState &state, const VimEditorView &view,
+                                              const ExLinesRequest &request,
+                                              std::span<const std::size_t> marked);
 [[nodiscard]] VimMotionRange characters_between(Offset first, Offset second);
 [[nodiscard]] std::optional<VimMotionRange> lines_below(const TextBuffer &text, LineNumber line,
                                                         std::size_t steps);
@@ -262,6 +276,9 @@ using ShiftBy = std::pair<VimOperator, std::size_t>;
 [[nodiscard]] VimStep joined(const VimState &state, const VimEditorView &view, bool inserts_space);
 // つなぐ最初の行と最後の行（J と gJ・NORMAL は回数から・VISUAL は選択の行から・#1417）。
 using JoinedLines = std::pair<LineNumber, LineNumber>;
+// つないだ 1 行と、最後につないだ所（行の中のバイト）。
+using JoinedText = std::pair<std::string, std::size_t>;
+[[nodiscard]] JoinedText joined_text(const TextBuffer &text, JoinedLines lines, bool inserts_space);
 [[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
                                    bool inserts_space);
 [[nodiscard]] VimStep swapped_characters(const VimState &state, const VimEditorView &view);
@@ -335,6 +352,9 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
                                                 bool stopped);
 [[nodiscard]] VimStep shifted_block(const VimState &state, const VimEditorView &view,
                                     ShiftBy shift);
+// 矩形レジスタの行（本文は LF で区切られ、末尾に改行は無い・VimStepBlock.cpp）。矩形の `p` と
+// Ex の `:pu`（#2193）が読む。
+[[nodiscard]] std::vector<std::string> block_register_lines(std::string_view body);
 [[nodiscard]] VimRegister register_read(const VimState &state,
                                         const std::optional<VimRegisterSelection> &chosen);
 [[nodiscard]] bool refuses_put(const VimState &state, const VimRegister &source);

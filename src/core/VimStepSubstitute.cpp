@@ -167,9 +167,10 @@ addressed_lines(const VimEditorView &view, const ExRange &range, std::size_t car
 }
 
 // 範囲を行に解く（Vim の do_one_cmd の後半）。逆向きは E493（Vim の :normal の中の答え）、本文の
-// 外は E16、0 行目は 1 行目（correct_range）。範囲が無ければキャレットの行。
+// 外は E16。0 行目は 0 のまま（`:pu` の EX_ZEROR と `:m` `:t` の行き先・#2193）。範囲が無ければ
+// キャレットの行。
 [[nodiscard]] std::expected<LineSpan, VimSearchNoticeKind>
-resolved_lines(const VimEditorView &view, const std::optional<ExRange> &range)
+resolved_lines_from_zero(const VimEditorView &view, const std::optional<ExRange> &range)
 {
     const std::size_t caret = view.text.position_of(view.selection.caret).line.value;
     if (!range.has_value())
@@ -190,8 +191,20 @@ resolved_lines(const VimEditorView &view, const std::optional<ExRange> &range)
     {
         return std::unexpected(VimSearchNoticeKind::invalid_range);
     }
-    return LineSpan{std::max<std::size_t>(static_cast<std::size_t>(first), 1),
-                    std::max<std::size_t>(static_cast<std::size_t>(last), 1)};
+    return LineSpan{static_cast<std::size_t>(first), static_cast<std::size_t>(last)};
+}
+
+// 0 行目を 1 行目にした範囲（Vim の correct_range）。
+[[nodiscard]] std::expected<LineSpan, VimSearchNoticeKind>
+resolved_lines(const VimEditorView &view, const std::optional<ExRange> &range)
+{
+    const auto span = resolved_lines_from_zero(view, range);
+    if (!span)
+    {
+        return span;
+    }
+    return LineSpan{std::max<std::size_t>(span.value().first, 1),
+                    std::max<std::size_t>(span.value().second, 1)};
 }
 
 // 範囲だけの行の行き先（Vim の ex_range_without_command・実測 #2048）。最後の番地の行で、本文の
@@ -768,6 +781,12 @@ std::expected<ExLineSpan, VimSearchNoticeKind>
 ex_lines_resolved(const VimEditorView &view, const std::optional<ExRange> &range)
 {
     return resolved_lines(view, range);
+}
+
+std::expected<ExLineSpan, VimSearchNoticeKind>
+ex_lines_resolved_from_zero(const VimEditorView &view, const std::optional<ExRange> &range)
+{
+    return resolved_lines_from_zero(view, range);
 }
 
 std::expected<std::size_t, VimSearchNoticeKind> ex_line_resolved(const VimEditorView &view,

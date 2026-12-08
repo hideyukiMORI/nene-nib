@@ -173,6 +173,12 @@ void vim_macro_typed(VimState &state, std::span<const VimKey> keys);
 // 真なら controller は vim_unnamed_loaded、偽なら vim_clipboard_loaded で置く（2
 // つの側は重ならない）。
 [[nodiscard]] bool vim_reads_unnamed_clipboard(const VimState &state, const VimKey &key) noexcept;
+// Ex の `:pu` を流す直前に、`p` と同じく OS のクリップボードを無名へ置くか（Vim の ex_put の do_put
+// の adjust_clip_reg・#2193 のレビュー m5）。`:set clipboard=unnamed` で、`:pu` がレジスタを
+// 名指さないとき真。真なら controller は vim_unnamed_loaded で置く（名指しの `"+` `"*` は
+// vim_register_names_clipboard の側）。
+[[nodiscard]] bool vim_put_reads_unnamed_clipboard(const VimState &state,
+                                                   std::optional<char> register_name) noexcept;
 
 // `"+` `"*` の写しを置いたあとの状態（ADR 0051 の決定 3）。写しを置くだけで、ほかは変えない。
 // 写しを置く口はこの 1 本（vim_register_stored は `+` `*` を受けない）。
