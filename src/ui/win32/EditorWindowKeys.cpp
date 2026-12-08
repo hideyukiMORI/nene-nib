@@ -145,6 +145,29 @@ constexpr char32_t tab_character = U'\t';
     const auto command = std::ranges::find(command_keys, word, &KeyVimSpecial::key);
     return command == command_keys.end() ? std::nullopt : std::optional{command->special};
 }
+
+// Vim の NORMAL / VISUAL で Ctrl と一緒に押された鍵のうち、engine へ制御文字のまま渡す鍵（#2191）。
+// Ctrl+6 は `Ctrl-^`（Vim の文書の「多くの鍵盤では CTRL-6」）。INSERT と通常モードでは渡さない
+// （通常モードの鍵は変えない・D82）。
+constexpr std::array<std::pair<WPARAM, char32_t>, 1> vim_control_characters{{
+    {'6', 0x1E},
+}};
+
+[[nodiscard]] std::optional<char32_t> vim_control_character(WPARAM word, core::VimMode vim) noexcept
+{
+    if (takes_os_clipboard_keys(core::EditMode::vim, vim))
+    {
+        return std::nullopt;
+    }
+    for (const auto &[key, character] : vim_control_characters)
+    {
+        if (key == word)
+        {
+            return character;
+        }
+    }
+    return std::nullopt;
+}
 } // namespace
 
 // 窓が焦点を失ったとき（WM_KILLFOCUS）の片付け。
@@ -824,6 +847,12 @@ void EditorWindow::press_control_key(WPARAM word)
         if (special.has_value())
         {
             send(application::VimKeyPress{core::VimKey{special.value()}});
+            return;
+        }
+        const auto character = vim_control_character(word, vim_mode_);
+        if (character.has_value())
+        {
+            send(application::VimKeyPress{core::VimKey{core::VimCharacter{character.value()}}});
             return;
         }
     }

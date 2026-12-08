@@ -252,7 +252,9 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 | Clear the search highlighting | `:noh` |
 | Key mappings | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`, the `noremap` and `unmap` forms, `:let mapleader=` |
 | Settings | `:set` (the table below and the [Settings](08-settings.md) chapter) |
-| Tabs, split windows, and files | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`, `:only`, `:e` `:b` `:ls`, `:grep` (the [Files and projects](04-files-and-projects.md) chapter) |
+| Tabs, split windows, and files | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`, `:only`, `:e` `:b` `:ls`, `:grep` (the [Files and projects](04-files-and-projects.md) chapter); *new in 1.4.0* `:split` `:vsplit` `:new` `:vnew` `:close`, `:tabedit name` `:tabnew name` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`, the buffer commands read as tab commands `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`, and NORMAL `Ctrl+6` (`Ctrl-^`, the tab used before; `{N}Ctrl+6` goes to tab N) and `g<Tab>` |
+
+`:tabonly` closes the saved tabs and keeps every tab with unsaved changes open. `:tabonly!` does not close those tabs either (as in Vim, the changes are not lost). `:bdelete!` throws away the unsaved changes of the current tab only and closes it.
 
 Mappings you make with `:map` are saved in the settings file, and you can use them in Vim mode the next time you start Nib.
 
@@ -292,6 +294,8 @@ The following are not available in the current version.
 - The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
 - `:wa` `:wqa` `:xa`, which save every tab
+- `:b {N}` to go to a tab by number, `:bnext {N}` with a count, and `:tabmove #` (after the last used tab)
+- More than two panes (with two panes, `:split` and the like only show a notice), and `Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
 
 ## Going further: Detailed differences from Vim
 

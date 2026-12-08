@@ -104,3 +104,17 @@ oracle の fixture はタブを観測できない（1 本の `:normal!` の結�
 | `:tabclose` を Vim のとおりにする（E784・E37） | 同じ「タブを閉じる」が入口で違う結果になる。未保存の確認は × と同じ流れのほうが失うものが無い。`:tabclose!` は後続 |
 | 一覧のために新しい面を作る | ADR 0056 の決定 11 で却下済み。候補・入力・絞り込み・実行が Ctrl+P と 2 本になる |
 | 一覧の実行を `SwitchTab` へ直接写す | Ex の `tabnext N` と 2 本になる。候補の実行は Ex の評価の 1 本（ADR 0023） |
+
+## 追補（2026-12-08・#2191）: タブとバッファの Ex と `Ctrl-^` `g<Tab>`
+
+決定 9 の「範囲の外」のうち次を入れる。行き先の道は 2 本のまま（帯の順は `tab_destination`、最近使った順は `TabRecency`）で、3 本目を作らない。
+
+1. **読み**は `src/core/ExTabCommand.cpp` の 1 か所（`ExResult.cpp` は CNF-014 の上限に近いので外へ出した）。名前の表はタブの 12 行とバッファの 8 行。バッファの命令はタブの命令に読み替える: `:bn`=`:tabn`、`:bp` `:bN`=`:tabp`、`:bf` `:br`=`:tabfirst`、`:bl`=`:tablast`、`:enew`=名前の無い `:tabnew`。`:b` `:ls` `:buffers` は今のままタブの一覧を開く。`:bn {N}` は Vim では相対・`:tabn {N}` は絶対で意味が違うので受けない。
+2. **`:tabfirst` `:tablast` `:bn` `:bp`** は `tab_destination` の 1 本（`tabfirst` は前へ 1 番目、`tablast` は本数番目）。
+3. **`:tabedit {file}` `:tabnew {file}`** は `open_listed` → `open_document` の 1 本（同じファイルのタブがあれば切り替え・失敗は 1 行の知らせ）。名前が無ければ `NewTab`。
+4. **`:tabmove`** の行き先は純関数 `core::tab_moved_to`（Vim 9.1 の実測の表）。動かすのは `EditorState::with_tab_moved` の 1 か所で、退避番号 `autosave_ids` はタブと一緒に動き（番号は変えない）、使った順は既存の `tab_recency_touched` → `tab_recency_closed` → `tab_recency_opened` の合成で位置だけを付け替える（順は変えない）。一覧 `session.v2` は帯の順で書くのでそのまま。まだ読んでいないタブは読まない。`:tabmove #` は後続。起動の復元を裏で読んでいる間に動かせるのはアクティブな仮の無題だけで（ほかのタブへ切り替えると待っている切り替え先が外れ、順位は当てない）、無題を動かしても復元したタブどうしの順は変わらないので、帯の位置で覚えた順位 `restore_ranks_` は同じタブに当たる（#2191 のレビュー n3・試験 `verify_tab_move_while_restoring` で確かめた・直しは不要）。
+5. **`:tabonly[!]`** は右から閉じる。保存済みのタブは全部閉じ、未保存のタブは閉じずに帯に残す。`!` の無い形は E37 で知らせ、`!` の付いた形は知らせずに残す（Vim の `!` は変更のあるバッファを hidden にして残し「changes cannot get lost」。Nib には hidden のバッファが無いので帯に残すのがそれに当たる・#2191 のレビュー M1 の裁定）。`!` があっても未保存の本文を聞かずに捨てる道とその自動退避が消える道は無い（アクティブでない束・まだ読んでいないタブ・自動退避から戻した文書の 3 つを試験で縛る）。閉じる範囲は Vim と違う: `nohidden` の Vim の実装は左から閉じて最初の未保存のタブで止まり、その右の保存済みのタブも残す。Nib は Vim の文書の文（変更のある窓は除かない）に合わせ、保存済みを全部閉じて未保存だけを残す（失う物は無い）。まだ読んでいないタブは読まずに閉じる。
+6. **`:bdelete[!]`** は今のタブを閉じる。未保存なら E89（番号は帯の位置）、`!` はアクティブな 1 枚の変更だけを捨てる（`:q!` と同じ・Vim も捨てる）。`:enew!` は新しいタブを足すだけで何も捨てない。最後の 1 本は窓を閉じずに無題に替える（Vim はバッファが空になっても窓を閉じない）。
+7. **`Ctrl-^` と `g<Tab>`**（NORMAL）は、回数が無ければ最近使った順の 1 つ前（`tab_recency_walked` の 1 歩・Ctrl+Tab を 1 回押して離した行き先）。engine には controller が `VimTabs.recent` として貸す。`{N}Ctrl-^` は `{N}gt` と同じ `tab_destination`。`g<Tab>` は回数を読まない（実測）。`Ctrl-^` は VISUAL で失敗する。窓は `Ctrl+6` を Vim の NORMAL と VISUAL でだけ制御文字 0x1E として engine へ送る。
+
+強制: 契約 **active**（`tests/unit/TabExTests.cpp`・入口 `nib_tests --tab-ex`）。fixture は不能（oracle はタブを観測できない）。

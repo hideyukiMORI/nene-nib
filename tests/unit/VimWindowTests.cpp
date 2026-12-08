@@ -119,7 +119,7 @@ constexpr char32_t control_w_mark = U'|';
 
 using WindowCase = std::pair<std::string_view, VimWindowCommand>;
 
-constexpr std::array<WindowCase, 15> window_cases{{
+constexpr std::array<WindowCase, 29> window_cases{{
     {"|s", VimWindowCommand::split_horizontal},
     {"|S", VimWindowCommand::split_horizontal},
     {"|v", VimWindowCommand::split_vertical},
@@ -135,6 +135,21 @@ constexpr std::array<WindowCase, 15> window_cases{{
     {"|c", VimWindowCommand::close},
     {"|q", VimWindowCommand::close},
     {"|o", VimWindowCommand::only},
+    // Ctrl 付きの別名は素の鍵と同じ行（#2191）。特別な鍵で届く形と文字で届く形の両方。
+    {"|\x13", VimWindowCommand::split_horizontal},
+    {"|\x08", VimWindowCommand::left},
+    {"|<NL>", VimWindowCommand::down},
+    {"|\x0b", VimWindowCommand::up},
+    {"|\x0c", VimWindowCommand::right},
+    {"|\x11", VimWindowCommand::close},
+    {"|<C-o>", VimWindowCommand::only},
+    {"|\x0f", VimWindowCommand::only},
+    {"|n", VimWindowCommand::new_pane},
+    {"|<C-n>", VimWindowCommand::new_pane},
+    {"|\x0e", VimWindowCommand::new_pane},
+    {"|x", VimWindowCommand::exchange},
+    {"|<C-x>", VimWindowCommand::exchange},
+    {"|\x18", VimWindowCommand::exchange},
 }};
 
 // 2 打鍵目の表（決定 7）。NORMAL の 1 打鍵目は待ちを置くだけで効果は無い。
@@ -156,7 +171,7 @@ void verify_window_table()
 // 表に無い 2 打鍵目は失敗し、Esc は待ちを消すだけ。オペレータの後ろの Ctrl-w は失敗する。
 void verify_window_refusals()
 {
-    expect(refused(window_step_of("|x"), VimMode::normal),
+    expect(refused(window_step_of("|y"), VimMode::normal),
            "a second key outside the table fails without an effect");
     expect(refused(window_step_of("|<CR>"), VimMode::normal),
            "and so does a special key outside the table");
@@ -205,7 +220,7 @@ void verify_window_modes()
                commands(window_step_of("<C-v>|s"), VimWindowCommand::split_horizontal,
                         VimMode::visual_block),
            "control-w works in every VISUAL mode and keeps it");
-    expect(refused(window_step_of("v|x"), VimMode::visual), "and fails outside the table there");
+    expect(refused(window_step_of("v|y"), VimMode::visual), "and fails outside the table there");
     const VimStep inserting = window_step_of("i|");
     expect(std::holds_alternative<nenenib::core::VimRemoveRange>(inserting.effect) &&
                !inserting.failure.has_value() && inserting.next.mode == VimMode::insert &&
@@ -274,7 +289,7 @@ void verify_window_controller()
     expect(whole_vim_body(controller) == "abc def" && caret_at(frame, 1, 3) &&
                !controller.vim_state().input_wait.has_value(),
            "a window command through the controller changes neither the text nor the caret");
-    static_cast<void>(controller.press_vim_keys(window_keys("|xx")));
+    static_cast<void>(controller.press_vim_keys(window_keys("|yx")));
     expect(whole_vim_body(controller) == "abc def", "a refused second key drops the keys after it");
     static_cast<void>(controller.press_vim_keys(window_keys("i|<Esc>")));
     expect(whole_vim_body(controller) == "c def" && controller.vim_state().mode == VimMode::normal,

@@ -45,6 +45,15 @@ constexpr char32_t carriage_return_character = 0x0D;
 // vim_window_control_character もこの値を引く・VimStep.cpp に写しを置かない）。
 constexpr char32_t control_v_character = 0x16;
 constexpr char32_t control_w_character = 0x17;
+// `Ctrl-w` の後ろの Ctrl 付きの別名（Vim の `CTRL-W CTRL-H` などは素の鍵と同じ行を引く・#2191）。
+// Ctrl-o Ctrl-n は特別な鍵の口 vim_window_control_character もこの値を引く。
+constexpr char32_t control_h_character = 0x08;
+constexpr char32_t control_k_character = 0x0B;
+constexpr char32_t control_l_character = 0x0C;
+constexpr char32_t control_n_character = 0x0E;
+constexpr char32_t control_o_character = 0x0F;
+constexpr char32_t control_q_character = 0x11;
+constexpr char32_t control_s_character = 0x13;
 // `Ctrl-a` `Ctrl-x`（ADR 0015 の決定 14）。`g` の後ろの特別な鍵（vim_number_control_character）と、
 // 本文 → 鍵の写しはこの値を引く。
 constexpr char32_t control_a_character = 0x01;
@@ -55,11 +64,13 @@ constexpr char32_t control_g_character = 0x07;
 constexpr char32_t backslash_character = 0x5C;
 // `Ctrl-i` と `<Tab>` は同じ文字（窓は Tab を文字の鍵で渡す・ADR 0152 の追補 #1037）。
 constexpr char32_t tab_character = 0x09;
+// `Ctrl-^`（窓は Vim の NORMAL / VISUAL の Ctrl+6 をこの文字で渡す・#2191）。
+constexpr char32_t control_caret_character = 0x1E;
 
 // NORMAL の鍵 → 動作の表（ADR 0012 の決定 5 / ADR 0015 の決定 6 / CPP-012）。分岐で書くと
 // 関数長で落ちる（T8）。数字は表に無い。回数として積むほうが先で、'0' だけは回数が空のときに
 // 行頭として引かれる。
-constexpr std::array<VimBinding, 86> normal_bindings{
+constexpr std::array<VimBinding, 87> normal_bindings{
     {{U'h', VimAction::move_left},
      {U'j', VimAction::move_down},
      {line_feed, VimAction::move_down},
@@ -144,6 +155,7 @@ constexpr std::array<VimBinding, 86> normal_bindings{
      {U'&', VimAction::repeat_substitute},
      {U'S', VimAction::substitute_line},
      {U'Z', VimAction::prefix_zet},
+     {control_caret_character, VimAction::alternate_tab},
      {backslash_character, VimAction::prefix_leader},
      {U'K', VimAction::language_hover}}};
 
@@ -294,7 +306,9 @@ constexpr std::array<VimActionBinding, vim_action_count> action_groups{
      {VimAction::language_diagnostic, VimActionGroup::language},
      {VimAction::prefix_g_references, VimActionGroup::input_wait},
      {VimAction::language_symbols, VimActionGroup::language},
-     {VimAction::prefix_zet, VimActionGroup::input_wait}}};
+     {VimAction::prefix_zet, VimActionGroup::input_wait},
+     {VimAction::alternate_tab, VimActionGroup::tab},
+     {VimAction::last_tab, VimActionGroup::tab}}};
 
 // オペレータの後ろで範囲になる動作。ここに無い鍵（x i a …）は保留中のオペレータを打ち消す。
 constexpr std::array<VimMotionBinding, 42> motion_bindings{
@@ -344,15 +358,16 @@ constexpr std::array<VimMotionBinding, 42> motion_bindings{
 // g の後ろの鍵 → 動作（ADR 0027 / Issue #222 / ADR 0057 の決定 2 / ADR 0144 の決定 4 /
 // ADR 0147 の決定 1・8 / ADR 0015 の決定 9・10・14 / #1039 の gv gi / ADR 0152 の追補 #1037 /
 // ADR 0028 の追補 #1032 の gI / #1617 の gn gN と表示だけの ga g8 g<C-g> g< gV gs /
-// ADR 0190 の決定 8 の gd / #1939 の gl / ADR 0191 の決定 4 の gr / 決定 5 の gO）。
-// ここに無い鍵は g を打ち消して失敗する（Vim の nv_g_cmd の clearopbeep と、Nib に無い命令で本文か
-// キャレットを変える鍵・一覧は #1617 の out/1617-fix/g-keys.md）。
-constexpr std::array<VimBinding, 37> g_bindings{
+// ADR 0190 の決定 8 の gd / #1939 の gl / ADR 0191 の決定 4 の gr / 決定 5 の gO / #2191 の
+// g<Tab>）。 ここに無い鍵は g を打ち消して失敗する（Vim の nv_g_cmd の clearopbeep と、Nib
+// に無い命令で本文か キャレットを変える鍵・一覧は #1617 の out/1617-fix/g-keys.md）。
+constexpr std::array<VimBinding, 38> g_bindings{
     {{U'g', VimAction::move_document_first},
      {U'e', VimAction::move_previous_word_end},
      {U'E', VimAction::move_previous_big_word_end},
      {U't', VimAction::next_tab},
      {U'T', VimAction::previous_tab},
+     {tab_character, VimAction::last_tab},
      {U'j', VimAction::move_display_down},
      {U'k', VimAction::move_display_up},
      {U'0', VimAction::move_display_line_start},
@@ -424,9 +439,10 @@ constexpr std::array<VimBinding, 14> z_bindings{
      {U'^', VimAction::align_above_window_bottom_first_non_blank}}};
 
 // `Ctrl-w` の後ろの鍵 → 窓の命令（ADR 0148 の決定 7）。Ctrl-s は窓が写さないので載せない。
-constexpr std::array<VimWindowBinding, 15> window_bindings{
+constexpr std::array<VimWindowBinding, 26> window_bindings{
     {{U's', VimWindowCommand::split_horizontal},
      {U'S', VimWindowCommand::split_horizontal},
+     {control_s_character, VimWindowCommand::split_horizontal},
      {U'v', VimWindowCommand::split_vertical},
      {control_v_character, VimWindowCommand::split_vertical},
      {U'w', VimWindowCommand::next},
@@ -434,12 +450,22 @@ constexpr std::array<VimWindowBinding, 15> window_bindings{
      {U'p', VimWindowCommand::next},
      {control_w_character, VimWindowCommand::next},
      {U'h', VimWindowCommand::left},
+     {control_h_character, VimWindowCommand::left},
      {U'j', VimWindowCommand::down},
+     {line_feed, VimWindowCommand::down},
      {U'k', VimWindowCommand::up},
+     {control_k_character, VimWindowCommand::up},
      {U'l', VimWindowCommand::right},
+     {control_l_character, VimWindowCommand::right},
      {U'c', VimWindowCommand::close},
      {U'q', VimWindowCommand::close},
-     {U'o', VimWindowCommand::only}}};
+     {control_q_character, VimWindowCommand::close},
+     {U'o', VimWindowCommand::only},
+     {control_o_character, VimWindowCommand::only},
+     {U'n', VimWindowCommand::new_pane},
+     {control_n_character, VimWindowCommand::new_pane},
+     {U'x', VimWindowCommand::exchange},
+     {control_x_character, VimWindowCommand::exchange}}};
 
 // `Ctrl-w` の後ろの鍵 → 枠の大きさの変え方（ADR 0148 の 2026-11-22 の追補の決定 4・本物の Vim
 // の実測の表）。`=` は向きを問わない（even）。
@@ -767,6 +793,12 @@ constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizo
         return control_v_character;
     case VimSpecialKey::control_w:
         return control_w_character;
+    case VimSpecialKey::control_o:
+        return control_o_character;
+    case VimSpecialKey::control_n:
+        return control_n_character;
+    case VimSpecialKey::control_x:
+        return control_x_character;
     case VimSpecialKey::escape:
     case VimSpecialKey::enter:
     case VimSpecialKey::backspace:
@@ -784,12 +816,9 @@ constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizo
     case VimSpecialKey::control_f:
     case VimSpecialKey::control_b:
     case VimSpecialKey::control_a:
-    case VimSpecialKey::control_x:
-    case VimSpecialKey::control_o:
     case VimSpecialKey::control_e:
     case VimSpecialKey::control_y:
     case VimSpecialKey::delete_key:
-    case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
     case VimSpecialKey::control_t:
         return std::nullopt;
