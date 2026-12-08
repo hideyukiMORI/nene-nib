@@ -175,6 +175,7 @@
 #include "ProjectHitRow.hpp"
 #include "ProjectSearchBatch.hpp"
 #include "ProjectSearchView.hpp"
+#include "RefreshExplorer.hpp"
 #include "ReloadDocument.hpp"
 #include "RenameAsked.hpp"
 #include "ReplayLevel.hpp"
@@ -246,6 +247,7 @@
 #include "VimStep.hpp"
 #include "VimStepSource.hpp"
 #include "VisualTextView.hpp"
+#include "WindowActivated.hpp"
 #include "WindowMemory.hpp"
 
 #include <cstddef>
@@ -939,6 +941,31 @@ class EditorController final
     void accept(const ResizePane &intent);
     // マウスを載せた面の行（#1390）。使う人の操作ではない（帯の PointTitleBar と同じ側）。
     void accept(const HoverExplorer &intent);
+    // 読み直し（#2226 の段 1）。窓が前面に戻った合図（使う人の操作ではない）と、手の操作
+    // 「エクスプローラーを読み直す」（面の R
+    // と同じ・使う人の操作）。どちらも開いていて読み込み済みの
+    // フォルダを、届いていないものに重ねずに頼む（refresh_explorer）。
+    void accept(const WindowActivated &);
+    void accept(const RefreshExplorer &);
+    void refresh_explorer();
+    // 保存の前に、その保存でファイルが新しく出来るか名前が変わるとき（文書のパスと違う所へ書く・
+    // 消されたファイルを書き直す）の親フォルダ。面が出ていて、そのフォルダが見えていて読み込み済み
+    // のときだけ値（決め 2 の (a)）。上書き保存は値なし。
+    [[nodiscard]] std::optional<core::FilePath>
+    explorer_folder_saved_into(const SaveDocument &intent) const;
+    [[nodiscard]] std::optional<core::FilePath>
+    refreshable_explorer_folder(const core::FilePath &folder) const;
+    // 書けた後に、そのフォルダ 1 つの読み直しを頼む（保存を待たせない・今読んでいても控える）。
+    void refresh_explorer_folder(const core::FilePath &folder);
+    // 読み直しを頼むフォルダを控えに足す。足せたら真。in_flight は今 port が読んでいるフォルダも
+    // 足すか（保存の後は、書く前に走った読みを読み直す）。
+    bool mark_explorer_stale(const core::FilePath &folder, bool in_flight);
+    // 開いていて読み込み済みで、祖先がどれも開いている（見えている）フォルダの節か。
+    [[nodiscard]] bool explorer_refreshable(std::size_t node) const;
+    // 次に頼むフォルダ。開いたまま読んでいないフォルダ（木の節の順）が先で、無ければ読み直しの控えの
+    // 先頭（もう見えていない・読み込み済みでないものは捨てる）。Ctrl+P の面に止められた読み直しは
+    // 控えの先頭へ戻す。
+    [[nodiscard]] std::optional<core::FilePath> next_explorer_folder();
     [[nodiscard]] std::vector<core::FilePath> unsaved_files() const;
     [[nodiscard]] ExplorerRowView explorer_row_view(const core::ExplorerRow &row,
                                                     std::span<const core::FilePath> unsaved) const;
@@ -2422,6 +2449,9 @@ class EditorController final
     std::optional<std::uint64_t> folder_live_;
     // エクスプローラーが頼んで読み終えていないフォルダ（決定 5）。ルートを替えると捨てる。
     std::optional<ExplorerFolder> explorer_folder_;
+    // 読み直しを待っているフォルダの経路（#2226 の段 1）。読み込み済みの印を残したまま、まだ読んで
+    // いないフォルダの後に 1 つずつ頼む。同じ経路は 1 つだけ。ルートを替えると捨てる。
+    std::vector<core::FilePath> explorer_stale_;
     // 面が全文検索を頼んだ控え（ADR 0167 の決定 1・4・5）。面が `!` の出どころの間だけ pattern を
     // 持ち、意図の出口の settle_project_search が検索語の変化と面の閉じを拾う。
     PaletteProjectSearch project_search_;

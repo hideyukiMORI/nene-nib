@@ -40,7 +40,9 @@ class ExplorerTree final
     // 開いているフォルダの行なら閉じて同じ行。ほかの行なら木は同じで親のフォルダの行へ（親がルート
     // か範囲の外なら同じ行）。
     [[nodiscard]] ExplorerStep collapsed_to_parent(std::size_t row) const;
-    // フォルダの節 node の子を entries で置き直す（前の子とその下は捨てる）。並びはフォルダが先、
+    // フォルダの節 node の子を entries で置き直す。前の子のうち、同じ名前のフォルダとして今も在る
+    // ものは開閉・読み終え・その下の節を引き継ぎ（読み直し・#2226 の段 1）、ほかの前の子とその下は
+    // 捨てる。並びはフォルダが先、
     // 名前は ASCII の大小を畳んだバイト順（同じならバイト順・OS の順に依らない）。entry_limit を
     // 超えた分は捨てて truncated。ファイルの節・範囲の外なら同じ木。
     [[nodiscard]] ExplorerTree loaded(std::size_t node,
@@ -61,6 +63,14 @@ class ExplorerTree final
   private:
     [[nodiscard]] std::size_t subtree_end(std::size_t node) const noexcept;
     [[nodiscard]] std::optional<std::size_t> folder_of_row(std::size_t row) const;
+    // 節 node の直接の子のうち、開いているか読み終えたフォルダ（読み直しで引き継ぐ候補）。end は
+    // node の下の終わり。
+    [[nodiscard]] std::vector<std::size_t> held_branches(std::size_t node, std::size_t end) const;
+    // before の節 node の子として entry を末尾に置き、held に同じ名前のフォルダがあれば引き継ぐ。
+    void place_child(const ExplorerTree &before, const ExplorerEntry &entry, std::size_t node,
+                     std::span<const std::size_t> held);
+    // 末尾に置いたばかりの子へ、before の節 from の開閉・読み終え・その下の節を写す。
+    void carry_branch(const ExplorerTree &before, std::size_t from);
 
     std::optional<FilePath> root_;
     std::vector<ExplorerNode> nodes_;
