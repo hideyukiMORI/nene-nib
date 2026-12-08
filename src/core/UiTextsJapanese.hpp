@@ -618,5 +618,17 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_reload_too_large, "64 MiB を超えるファイルは、いまは読み直せません"},
     {UiMessage::notice_outside_tab_changed,
      "問いの間にタブが替わったので、保存も読み直しもしませんでした"},
+    {UiMessage::settings_idle_play_name, "放置したときの演出"},
+    {UiMessage::settings_idle_play_description,
+     "起動画面を 5 分さわらずにいると、下のオンの案から 1 つを出す（鍵・マウスで止まる）"},
+    {UiMessage::settings_idle_play_ink_name, "演出: インクの雫"},
+    {UiMessage::settings_idle_play_ink_description,
+     "名前の字が 1 字ずつ雫になって落ち、底に行として溜まる"},
+    {UiMessage::settings_idle_play_pen_name, "演出: ペン先が走る"},
+    {UiMessage::settings_idle_play_pen_description,
+     "ペン先が橙の線を引きながら名前を 1 行ずつ書く"},
+    {UiMessage::settings_idle_play_unravel_name, "演出: ほどけて組み直る"},
+    {UiMessage::settings_idle_play_unravel_description,
+     "起動画面の字がほどけて漂い、左から読み解かれるように元の位置へ戻る"},
 }};
 } // namespace nenenib::core

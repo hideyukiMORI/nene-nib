@@ -1,5 +1,7 @@
 #pragma once
 
+#include "IdlePlay.hpp"
+#include "IdlePlayTimer.hpp"
 #include "MapTimer.hpp"
 #include "TabTipTimer.hpp"
 
@@ -17,8 +19,9 @@ namespace nenenib::ui::win32
 // 作成から壊れるまで）、key_map は Vim の `map` の待ち（ADR 0176 の決定 4・左辺の途中で
 // 鍵を積んだ間だけの 1 回）、tab_tip はタブの札の待ち（#1789・タブに載せた間だけの 1 回）、
 // caret_motion はキャレットの動きの合図（ADR 0192 の決定 3・動いている間だけ）、settings_choice は
-// 設定の選ぶ欄の一覧の頭文字の 1 秒（#1926・一覧へ字を送るたびに張り直す 1 回）。増えたら下の
-// switch が落ちる（CPP-002）。
+// 設定の選ぶ欄の一覧の頭文字の 1 秒（#1926・一覧へ字を送るたびに張り直す 1 回）、idle_play は
+// 起動画面の放置の合図（ADR 0203 の決定 1・数える場面の間だけの 30 秒おき）。増えたら下の switch が
+// 落ちる（CPP-002）。
 enum class WindowTimer : UINT_PTR
 {
     selection = 1,
@@ -29,6 +32,7 @@ enum class WindowTimer : UINT_PTR
     tab_tip = 6,
     caret_motion = 7,
     settings_choice = 8,
+    idle_play = 9,
 };
 
 // 自動退避の合図の間隔（D47 の 30 秒）。時刻は読まず、OS のタイマーに数えさせる。
@@ -57,6 +61,19 @@ inline constexpr UINT default_tab_tip_milliseconds = 400;
 // 10 ms。経過は合図の間隔で数えず、時計の port で測る。
 inline constexpr UINT caret_motion_interval_milliseconds = 10;
 
+// 起動画面の放置の合図の間隔（ADR 0203 の決定 1 の 30 秒）。時刻は読まず、OS
+// のタイマーに数えさせる。
+inline constexpr UINT idle_play_interval_milliseconds = core::idle_play_tick_seconds * 1'000U;
+
+// 動きの合図のタイマーを張っておくか（ADR 0192 の決定 3・ADR 0203 の決定 6）。キャレットの動き・
+// 火花・起動画面の遊びの演出のどれかを描いている間だけ。演出は戻りが終わって frame に載らなくなった
+// ら外れる。
+[[nodiscard]] constexpr bool caret_motion_wanted(bool moving, bool sparking,
+                                                 bool idle_play_shown) noexcept
+{
+    return moving || sparking || idle_play_shown;
+}
+
 // WM_TIMER の wParam を窓のタイマーへ写す。窓が張っていない番号は値なし。
 [[nodiscard]] constexpr std::optional<WindowTimer> window_timer_of(WPARAM id) noexcept
 {
@@ -71,6 +88,7 @@ inline constexpr UINT caret_motion_interval_milliseconds = 10;
     case WindowTimer::tab_tip:
     case WindowTimer::caret_motion:
     case WindowTimer::settings_choice:
+    case WindowTimer::idle_play:
         return timer;
     }
     return std::nullopt;
@@ -114,6 +132,27 @@ inline void follow_tab_tip_timer(HWND window, std::optional<application::TabTipT
         return;
     case application::TabTipTimer::stop:
         static_cast<void>(KillTimer(window, std::to_underlying(WindowTimer::tab_tip)));
+        return;
+    }
+}
+
+// controller が頼んだ起動画面の放置の合図のタイマーを張る・外す（ADR 0203 の決定 1）。start は
+// 30 秒おきに張る、stop は外す。頼みが無ければ何もしない。
+inline void follow_idle_play_timer(HWND window,
+                                   std::optional<application::IdlePlayTimer> request) noexcept
+{
+    if (!request.has_value())
+    {
+        return;
+    }
+    switch (request.value())
+    {
+    case application::IdlePlayTimer::start:
+        static_cast<void>(SetTimer(window, std::to_underlying(WindowTimer::idle_play),
+                                   idle_play_interval_milliseconds, nullptr));
+        return;
+    case application::IdlePlayTimer::stop:
+        static_cast<void>(KillTimer(window, std::to_underlying(WindowTimer::idle_play)));
         return;
     }
 }

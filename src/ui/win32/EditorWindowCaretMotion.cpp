@@ -31,11 +31,14 @@ void EditorWindow::follow_caret_motion()
 {
     const auto moving = renderer_->caret_motion_generation();
     const auto sparking = renderer_->caret_sparks_generation();
-    if (!moving.has_value() && !sparking.has_value())
+    // 起動画面の遊びの演出も同じタイマーが運ぶ（ADR 0203 の決定 6・loop は 1 本）。
+    if (!caret_motion_wanted(moving.has_value(), sparking.has_value(),
+                             idle_play_shown_.has_value()))
     {
         stop_caret_motion();
         return;
     }
+    follow_idle_play_clock();
     if (moving.has_value() && (moving.value() != caret_motion_generation_ || !caret_motion_timing_))
     {
         caret_motion_generation_ = moving.value();
@@ -71,6 +74,7 @@ void EditorWindow::send_caret_motion()
     {
         return;
     }
+    watch_idle_play_input();
     if (IsIconic(window_) != FALSE || IsWindowVisible(window_) == FALSE)
     {
         stop_caret_motion();
@@ -89,6 +93,7 @@ void EditorWindow::send_caret_motion()
             std::min<std::uint64_t>(elapsed, std::numeric_limits<std::uint32_t>::max()));
     };
     send(application::CaretMotionTick{{caret_motion_generation_, since(caret_motion_start_)},
-                                      {caret_sparks_generation_, since(caret_sparks_start_)}});
+                                      {caret_sparks_generation_, since(caret_sparks_start_)},
+                                      {idle_play_generation_, since(idle_play_start_)}});
 }
 } // namespace nenenib::ui::win32

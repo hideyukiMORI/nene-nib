@@ -47,6 +47,11 @@ LRESULT EditorWindow::frame_message(UINT message, WPARAM word, LPARAM data)
         read_hover_setting();
         read_animation_setting();
         refresh_appearance();
+        // 「アニメーション効果」を切ったら、演出をすぐに止める（ADR 0203 の決定 2）。
+        if (!animation_setting_ && controller_.idle_play_running())
+        {
+            send_idle_play_tick();
+        }
         return 0;
     case WM_SIZE:
         resize();
@@ -219,6 +224,9 @@ void EditorWindow::receive_timer(WPARAM word)
         KillTimer(window_, word);
         send(application::SettingsChoiceTimeout{});
         return;
+    case WindowTimer::idle_play:
+        send_idle_play_tick();
+        return;
     }
 }
 
@@ -346,6 +354,9 @@ void EditorWindow::delivery_step(DeliveryStep step, PaneArrangement previous_lay
         return;
     case DeliveryStep::follow_tab_tip_timer:
         follow_tab_tip_timer(window_, delivery.tab_tip_timer, hover_setting_);
+        return;
+    case DeliveryStep::follow_idle_play_timer:
+        follow_idle_play_timer(window_, delivery.idle_play_timer);
         return;
     case DeliveryStep::announce_font_size:
         announce_settings(delivery);
