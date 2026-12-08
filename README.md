@@ -217,7 +217,7 @@ records in `docs/quality/`.
     still does); the saved bytes stay the same, lines added in Vim mode after deleting every line end in a
     break as in Vim, and text typed into an empty file is saved without one, as Nib has no `fixeol`
     ([ADR 0188](docs/adr/0188-vim-mode-sees-the-body-without-the-final-line-break.md));
-  - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts`), several arguments in one line
+  - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts ww`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
     of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
@@ -226,6 +226,8 @@ records in `docs/quality/`.
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). This first stage keeps
     them only until the window closes (not saved; Nib starts with `sw=8 noet nosr`), and the INSERT `Tab` key
     still types a tab character (`softtabstop` and the `Tab` key are the next stage).
+  - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
+    the INSERT arrows cross to the next or previous line, as in Vim (#2213). It lasts only until the window closes (not saved).
 
   Basic Ex `:w`, `:q`, `:q!`, `:wq`, `:x` and `:{N}` work on the current tab. `:q` refuses unsaved changes;
   `:wq` always writes, while `:x` writes only changes. These saves accept filenames: `:w name` names an

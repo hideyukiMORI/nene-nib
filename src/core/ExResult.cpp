@@ -8,6 +8,8 @@
 #include "ExDocumentSaves.hpp"
 #include "ExFeatureOptions.hpp"
 #include "ExNumberValue.hpp"
+#include "ExOptionLetter.hpp"
+#include "ExWhichWrapOption.hpp"
 #include "ExWindowOptions.hpp"
 #include "Minimap.hpp"
 
@@ -1384,8 +1386,8 @@ read_set_option(std::string_view option, const EditorSettings &settings,
 // ------------------------------------------------ `:set` の形（#1561・ADR 0022 の追補）
 
 // 文字列の option の Vim の短い名前（真偽と数は表の列が持つ）。
-constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_aliases{
-    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}}};
+constexpr std::array<std::pair<std::string_view, std::string_view>, 4> value_aliases{
+    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}, {"whichwrap", "ww"}}};
 
 // 表のどれかの名前（長い名前か短い名前）なら長い名前。どれでもなければ空。
 [[nodiscard]] std::optional<std::string_view> long_name_of(std::string_view name) noexcept
@@ -1410,20 +1412,13 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_ali
     return std::nullopt;
 }
 
-// Vim の option の名前の字（do_set の名前は英数字の並び）。
-[[nodiscard]] bool option_letter(char letter) noexcept
-{
-    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
-           (letter >= '0' && letter <= '9');
-}
-
 // 引数を長い名前の形へ（#1561）。名前（`no` `inv` の後ろも）の短い名前を長い名前に、名前の直後の
 // `:` を `=` に（Vim の do_set は `name:value` を `name=value` と同じに読む）。表に無い名前は
 // そのまま（後の読みが今までどおり受けるか断る）。
 [[nodiscard]] std::string canonical_option(std::string_view option)
 {
     std::size_t length = 0;
-    while (length < option.size() && option_letter(option[length]))
+    while (length < option.size() && detail::ex_option_letter(option[length]))
     {
         ++length;
     }
@@ -1651,6 +1646,10 @@ unknown_fallback(std::string_view option, const EditorSettings &settings,
     {
         return std::move(remembered).value();
     }
+    if (auto wrapping = detail::which_wrap_option(option, window); wrapping.has_value())
+    {
+        return std::move(wrapping).value();
+    }
     return fixed_option(option, settings, window);
 }
 
@@ -1799,6 +1798,11 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     {
         combined.restore_window = next.restore_window;
         window.restore_window = next.restore_window.value();
+    }
+    if (next.whichwrap.has_value())
+    {
+        combined.whichwrap = next.whichwrap;
+        window.whichwrap = next.whichwrap.value();
     }
     if (next.display.has_value())
     {
@@ -2977,6 +2981,8 @@ DisplayText ex_failure_message(ExFailure failure)
         return DisplayText::parse("E148: Regular expression missing from :global").value();
     case ExFailure::argument_required:
         return DisplayText::parse("E471: Argument required").value();
+    case ExFailure::illegal_character:
+        return DisplayText::parse("E539: Illegal character").value();
     }
     std::unreachable();
 }

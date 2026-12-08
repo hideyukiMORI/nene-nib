@@ -252,7 +252,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 用 `:map` 设置的映射会保存到设置文件中，下次启动后在“Vim”模式下仍可使用。
 
-`:set` 接受 Vim 的短名称（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts`），以及与 Vim 相同的写法（如 `:set ic scs` 在一行中写多个；`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`；`:se` `:setl` `:setg`）。与 Vim 操作相关的主要设置如下。
+`:set` 接受 Vim 的短名称（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww`），以及与 Vim 相同的写法（如 `:set ic scs` 在一行中写多个；`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`；`:se` `:setl` `:setg`）。与 Vim 操作相关的主要设置如下。
 
 | 设置 | 作用 | 默认值 |
 |---|---|---|
@@ -265,6 +265,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | `shiftwidth=`（`sw`） | `>` `<` 移动缩进的列数（`0` 表示使用制表符宽度 8） | 8 |
 | `expandtab`（`et`） | `>` `<` 和 `autoindent` 用空格而不是制表符写缩进 | 关闭 |
 | `shiftround`（`sr`） | `>` `<` 把缩进对齐到 `shiftwidth` 的倍数 | 关闭 |
+| `whichwrap=`（`ww`） | 在行首、行尾移到相邻行的键（`b` `<BS>`、`s` `<Space>`、`h` `l`、`<` `>` 为 NORMAL 和 VISUAL 的 `<Left>` `<Right>`、`~`、`[` `]` 为 INSERT 的 `<Left>` `<Right>`） | `b,s` |
 | `clipboard=unnamed` | 无名寄存器与 Windows 剪贴板共用 | 关闭 |
 
 ### 尚不支持的功能
@@ -309,6 +310,8 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 ### 无法更改值的设置
 
 NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`ts=8` `magic`），但拒绝不同的值（如 `ts=4` `nomagic`）。`:set number` 和 `:set all&` 也会拒绝。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
+
+`whichwrap` 也可以用与 Vim 相同的写法更改（例如 `:set ww+=h,l,<,>,[,]` 让方向键和 `h` `l` 跨行移动）。此版本不会保存：在关闭窗口之前有效，下次启动时恢复为 `b,s`。与 Vim 相同，`h` `l` 标志也作用于 `X`（`dh`）和 `x` `s` `<Del>`（`dl` `cl`）。写入无效字符时提示 `E539: Illegal character`，不像 Vim 那样附带该字符和输入的写法（`<z>: ww=b,z`）。
 
 `shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。此版本不会保存这些值：在关闭窗口之前有效，下次启动时恢复为 `sw=8` `noet` `nosr`。即使开启 `expandtab`，INSERT 中的 `Tab` 键仍会输入制表符（`softtabstop` 和 `Tab` 键将在以后的版本中加入）。
 

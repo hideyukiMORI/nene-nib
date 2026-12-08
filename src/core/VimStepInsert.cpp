@@ -15,8 +15,10 @@
 #include "VimInsertStart.hpp"
 #include "VimRepeatFailure.hpp"
 #include "VimScrollDirection.hpp"
+#include "VimWhichWrap.hpp"
 #include "VimWordClass.hpp"
 #include "VimWordMotion.hpp"
+#include "VimWrapKey.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -212,7 +214,8 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     return step;
 }
 
-// 端で動かない矢印か（行頭の `<Left>`・行の内容の終わりの `<Right>`・#1136、最初の行の
+// 端で動かない矢印か（行頭の `<Left>`・行の内容の終わりの `<Right>`・#1136。'whichwrap' の `[`
+// `]` があれば最初の行の頭と最後の行の内容の終わりだけ・#2213。最初の行の
 // `<Up>`・最後の行の `<Down>`・端の `<PageUp>` `<PageDown>`・#1149）。Vim の ins_left ins_right
 // ins_up ins_down ins_pageup ins_pagedown はここでビープだけを返し start_arrow を呼ばないので、
 // 回数の反復も `.` の記録も始めの位置も変えない（ADR 0049 / ADR 0028 の追補）。縦は論理行
@@ -231,9 +234,12 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     switch (*special)
     {
     case VimSpecialKey::arrow_left:
-        return caret.value <= text.line_start(line).value;
+        return caret.value <= text.line_start(line).value &&
+               !(vim_wraps(view.whichwrap, VimWrapKey::insert_left) && line.value > 1);
     case VimSpecialKey::arrow_right:
-        return caret.value >= text.line_end(line).value;
+        return caret.value >= text.line_end(line).value &&
+               !(vim_wraps(view.whichwrap, VimWrapKey::insert_right) &&
+                 line.value < text.line_count());
     case VimSpecialKey::arrow_up:
         return line.value <= 1;
     case VimSpecialKey::arrow_down:
@@ -280,8 +286,9 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
                                  insert_moved(state, view.text, view.selection.caret, motion));
 }
 
-// INSERT の `<Left>`（Vim の ins_left と oneleft・#1136）。既定の whichwrap=b,s に `[` が無いので
-// 行頭では止まり、何も変えずに INSERT を続ける（回数もそのまま・ADR 0049 の追補）。ほかは Vim の
+// INSERT の `<Left>`（Vim の ins_left と oneleft・#1136）。'whichwrap' に `[` が無ければ（既定の
+// b,s）行頭では止まり、何も変えずに INSERT を続ける（回数もそのまま・ADR 0049 の追補）。`[` が
+// あれば行頭から前の行の内容の終わりへ移る（Vim の coladvance(MAXCOL)・#2213）。ほかは Vim の
 // 1 文字ぶん戻る（ADR 0053 の追補）。
 [[nodiscard]] VimStep insert_left(const VimState &state, const VimEditorView &view)
 {
@@ -291,7 +298,12 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     }
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
-    const Offset line_start = text.line_start(line_of(text, caret));
+    const LineNumber line = line_of(text, caret);
+    const Offset line_start = text.line_start(line);
+    if (caret == line_start)
+    {
+        return insert_moved_to(state, text.line_end(LineNumber{line.value - 1}));
+    }
     std::size_t window = arrow_window_bytes;
     for (;;)
     {
@@ -306,8 +318,9 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     }
 }
 
-// INSERT の `<Right>`（Vim の ins_right と mb_ptr2len・#1136）。`]` が無いので行の内容の終わり
-// （改行の手前）では止まり、何も変えない。ほかは Vim の 1 文字ぶん進む。
+// INSERT の `<Right>`（Vim の ins_right と mb_ptr2len・#1136）。'whichwrap' に `]` が無ければ行の
+// 内容の終わり（改行の手前）では止まり、何も変えない。`]` があればそこから次の行の頭へ移る
+// （#2213）。ほかは Vim の 1 文字ぶん進む。
 [[nodiscard]] VimStep insert_right(const VimState &state, const VimEditorView &view)
 {
     if (arrow_stays(view, VimKey{VimSpecialKey::arrow_right}))
@@ -316,8 +329,13 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     }
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
-    return insert_moved_to(state,
-                           vim_character_after(text, caret, text.line_end(line_of(text, caret))));
+    const LineNumber line = line_of(text, caret);
+    const Offset line_end = text.line_end(line);
+    if (caret == line_end)
+    {
+        return insert_moved_to(state, text.line_start(LineNumber{line.value + 1}));
+    }
+    return insert_moved_to(state, vim_character_after(text, caret, line_end));
 }
 
 // 回数の鍵の列に key を足す（#1093）。回数の無い INSERT では何もしない。
@@ -667,6 +685,8 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
             replay_view.document_limit = view.document_limit;
             replay_view.autoindent = view.autoindent;
             replay_view.indent = view.indent;
+            // whichwrap は写さない: 矢印で入力の記録が切れるので、繰り返す鍵に `<Left>` `<Right>`
+            // は 無い（fixture `ww-insert-count-with-left-*`・#2213 のレビュー n2）。
             VimStep keyed = detail::auto_indent_noted(
                 replaying, text, replayed_key(replaying, replay_view, key), key);
             replaying = std::move(keyed.next);

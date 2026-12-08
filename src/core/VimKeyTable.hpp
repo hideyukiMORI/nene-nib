@@ -4,11 +4,13 @@
 #include "LanguageQueryKind.hpp"
 #include "VimAction.hpp"
 #include "VimActionGroup.hpp"
+#include "VimKey.hpp"
 #include "VimMotion.hpp"
 #include "VimOperator.hpp"
 #include "VimScreenAlignment.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimTextObject.hpp"
+#include "VimWhichWrap.hpp"
 #include "VimWindowCommand.hpp"
 #include "VimWindowResizeBinding.hpp"
 #include "VimWordClass.hpp"
@@ -25,6 +27,13 @@ namespace nenenib::core
 
 // NORMAL / VISUAL の鍵 → 動作。表に無い鍵は nullopt。
 [[nodiscard]] std::optional<VimAction> vim_action_for(char32_t key) noexcept;
+
+// NORMAL / VISUAL の左右の鍵（`h` `l` `<Space>` `<BS>` `<Left>` `<Right>`）→ 動作（#2213）。
+// 'whichwrap' がその鍵の旗を持てば行をまたぐ `<BS>` `<Space>` の動作（space_left space_right）、
+// 持たなければ `h` `l` の動作。Vim の nv_left nv_right は鍵によらず同じ道で、違うのは行の端で
+// 隣の行へ移るかだけ（旗 → 移るかは vim_wraps の 1 本）。ほかの鍵は nullopt。
+[[nodiscard]] std::optional<VimAction> vim_horizontal_action_for(const VimKey &key,
+                                                                 VimWhichWrap wraps) noexcept;
 
 // g の後ろの鍵 → 動作（gg ge gE gt gT gj gk）。表に無い鍵は nullopt（g を打ち消す）。
 [[nodiscard]] std::optional<VimAction> vim_g_action_for(char32_t key) noexcept;

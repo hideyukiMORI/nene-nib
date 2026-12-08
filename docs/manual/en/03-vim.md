@@ -252,7 +252,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 
 Mappings you make with `:map` are saved in the settings file, and you can use them in Vim mode the next time you start Nib.
 
-`:set` accepts the short Vim names (`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts`) and the same forms as Vim (several on one line, as in `:set ic scs`; `name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`; `:se` `:setl` `:setg`). The main settings related to Vim editing are as follows.
+`:set` accepts the short Vim names (`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww`) and the same forms as Vim (several on one line, as in `:set ic scs`; `name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`; `:se` `:setl` `:setg`). The main settings related to Vim editing are as follows.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -265,6 +265,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 | `shiftwidth=` (`sw`) | How many columns `>` and `<` move an indent (`0` uses the tab width, 8) | 8 |
 | `expandtab` (`et`) | Write the indents of `>` `<` and `autoindent` with spaces instead of tab characters | Off |
 | `shiftround` (`sr`) | Round the indent to a multiple of `shiftwidth` with `>` and `<` | Off |
+| `whichwrap=` (`ww`) | Keys that move to the next or previous line at a line's start or end (`b` `<BS>`, `s` `<Space>`, `h` `l`, `<` `>` for `<Left>` `<Right>` in NORMAL and VISUAL, `~`, `[` `]` for `<Left>` `<Right>` in INSERT) | `b,s` |
 | `clipboard=unnamed` | Share the unnamed register with the Windows clipboard | Off |
 
 ### Not available yet
@@ -309,6 +310,8 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 ### Settings whose values cannot be changed
 
 In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set number` and `:set all&` are also rejected. A rejected line stops a macro or a `.` repeat at that point.
+
+`whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). In this version it is not saved: it lasts until you close the window, and Nib starts again with `b,s`. As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
 
 `shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. In this version they are not saved: they last until you close the window, and Nib starts again with `sw=8` `noet` `nosr`. The `Tab` key in INSERT still types a tab character even with `expandtab` (`softtabstop` and the `Tab` key come in a later version).
 
