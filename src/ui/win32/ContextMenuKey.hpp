@@ -12,16 +12,17 @@ namespace nenenib::ui::win32
     return data == -1;
 }
 
-// WM_SYSCOMMAND を既定の処理へ渡さずに捨てるか（#1051・実機の V-1791 の後の切り分け）。Shift+F10 の
-// F10 の離しは既定の処理で SC_KEYMENU（窓の「メニューのモード」）になり、開いた自前のメニューの
-// 1 回目の Esc をそのモードが食べる。捨てるのは SC_KEYMENU
-// のうち、自前のメニューが開いているときと、 Shift つきの鍵の分（lParam が 0・F10 の離し）だけ。F10
-// 単独と Alt（Shift なし）と Alt+文字（lParam が文字）は今のまま既定の処理へ渡す。menu_open
-// はメニューが開いているか、shifted は Shift の押し。
-[[nodiscard]] constexpr bool swallows_key_menu(WPARAM word, LPARAM data, bool menu_open,
-                                               bool shifted) noexcept
+// WM_SYSCOMMAND を既定の処理へ渡さずに捨てるか（#1051・#2227）。鍵 1 つの離し（Alt 単独・F10 単独・
+// Shift+F10 の F10）は既定の処理で SC_KEYMENU（lParam が
+// 0）になり、窓を「メニューのモード」にする。 Nib
+// にはメニューバーが無いので見た目は変わらず、次の鍵 1 つがそのモードを抜けるのに使われて消える
+// （Alt の空打ちで IME を切り替える手つきの後、Vim の `:` が 2 回要った・#2227）。lParam が 0 の
+// SC_KEYMENU はいつも捨てる。Alt+Space（lParam が空白・窓のメニュー）と Alt+文字（lParam が文字）は
+// 既定の処理へ渡し、自前のメニューが開いている間だけ捨てる（開いたメニューの 1 回目の Esc を
+// そのモードが食べる・#1051）。menu_open はメニューが開いているか。
+[[nodiscard]] constexpr bool swallows_key_menu(WPARAM word, LPARAM data, bool menu_open) noexcept
 {
     constexpr WPARAM command_mask = 0xFFF0;
-    return (word & command_mask) == SC_KEYMENU && (menu_open || (shifted && data == 0));
+    return (word & command_mask) == SC_KEYMENU && (menu_open || data == 0);
 }
 } // namespace nenenib::ui::win32
