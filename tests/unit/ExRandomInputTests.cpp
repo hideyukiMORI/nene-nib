@@ -101,9 +101,9 @@ class CountedFiles final : public app::FilePort
         return inner_->read(path, maximum_bytes);
     }
 
-    [[nodiscard]] std::expected<void, FileFailure> write(const FilePath &path,
-                                                         std::span<const std::string_view> parts,
-                                                         FileWriteMode mode) override
+    [[nodiscard]] std::expected<std::optional<nenenib::application::FileStamp>, FileFailure>
+    write(const FilePath &path, std::span<const std::string_view> parts,
+          FileWriteMode mode) override
     {
         ++writes_;
         return inner_->write(path, parts, mode);
@@ -122,6 +122,12 @@ class CountedFiles final : public app::FilePort
     [[nodiscard]] bool folder_exists(const FilePath &folder) const override
     {
         return inner_->folder_exists(folder);
+    }
+
+    [[nodiscard]] std::expected<nenenib::application::FileStamp, FileFailure>
+    stamp(const FilePath &path) const override
+    {
+        return inner_->stamp(path);
     }
 
   private:

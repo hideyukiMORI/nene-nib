@@ -36,6 +36,8 @@ class SearchLine final
     // 名前の変更の「新しい名前: 」（#2004・ADR 0194 の決定 7）。今の名前 preset
     // を置く（入らなければ 空・opened_find と同じ）。
     [[nodiscard]] static SearchLine opened_rename(std::string_view preset);
+    // エクスプローラーの面の `/` `?`（#2119 の段 1・空で開く）。
+    [[nodiscard]] static SearchLine opened_explorer(VimSearchDirection direction);
     [[nodiscard]] std::string_view text() const noexcept;
     [[nodiscard]] Offset caret() const noexcept;
     // 行があふれているか（CommandLine::overflowed と同じ規則・InputText の overflows・#1568）。

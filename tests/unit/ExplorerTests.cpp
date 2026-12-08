@@ -2,8 +2,11 @@
 // 意図 4 つと焦点の 3 状態、FolderPort の entries の往復と古い券、読めないフォルダの 1 行、
 // ファイルを開く open_listed の道、設定の保存、Ctrl+P の面と port を分け合う順番を見る。
 // 面の幅のドラッグ（ResizeExplorer・追補 D78）は動かす間は書かず、離したときと戻したときだけ書く。
+// 段 1 の鍵（#2119）は gg G Home End PageUp PageDown と `/` `?` n N の入力行と当たり。
 // port はどれも替え玉で、時刻・スレッド・OS には触れない。
+#include "CancelCommand.hpp"
 #include "CaretMotion.hpp"
+#include "CommandEdit.hpp"
 #include "CommandInput.hpp"
 #include "CommandLine.hpp"
 #include "CommandText.hpp"
@@ -11,6 +14,7 @@
 #include "ComposeText.hpp"
 #include "Composition.hpp"
 #include "DisplayForm.hpp"
+#include "EditCommand.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
@@ -33,6 +37,7 @@
 #include "GiantLine.hpp"
 #include "HoverExplorer.hpp"
 #include "ImeStance.hpp"
+#include "InputLinePrompt.hpp"
 #include "InsertText.hpp"
 #include "MoveCaret.hpp"
 #include "NewTab.hpp"
@@ -53,6 +58,7 @@
 #include "SelectionAnchoring.hpp"
 #include "SettingsFailure.hpp"
 #include "SettleRecentTab.hpp"
+#include "SubmitCommand.hpp"
 #include "SyntaxRole.hpp"
 #include "TabStep.hpp"
 #include "TestSupport.hpp"
@@ -77,6 +83,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace nenenib::tests
 {
@@ -1325,6 +1332,257 @@ void verify_double_click_keeps_notice()
         missing.controller().apply_frame(PointExplorer{1, ExplorerPointing::pressed});
     expect(message_of(pressed) == "-", "a new press clears the notice");
 }
+// ---------------------------------------------------------------- 段 1 の鍵（#2119・D130）
+
+[[nodiscard]] std::optional<std::size_t> selected_of(const app::EditorFrame &frame)
+{
+    return view_of(frame).selected;
+}
+
+// gg と Home は先頭、G と End は末尾。g の 1 打目の印はほかの鍵と押しで消える。
+void verify_edge_keys()
+{
+    Editing editing(shown_at(project));
+    static_cast<void>(loaded_project(editing));
+    expect(selected_of(key(editing, ExplorerKeyKind::capital_g)) == std::optional<std::size_t>{2},
+           "G selects the last row");
+    const auto first_g = key(editing, ExplorerKeyKind::g);
+    expect(selected_of(first_g) == std::optional<std::size_t>{2}, "the first g only waits");
+    expect(selected_of(key(editing, ExplorerKeyKind::g)) == std::optional<std::size_t>{0},
+           "gg selects the first row");
+    static_cast<void>(key(editing, ExplorerKeyKind::end));
+    static_cast<void>(key(editing, ExplorerKeyKind::g));
+    const auto stepped = key(editing, ExplorerKeyKind::k);
+    expect(selected_of(stepped) == std::optional<std::size_t>{1} &&
+               selected_of(key(editing, ExplorerKeyKind::g)) == std::optional<std::size_t>{1},
+           "another key between the two g ends the wait");
+    static_cast<void>(
+        editing.controller().apply_frame(PointExplorer{2, ExplorerPointing::pressed}));
+    expect(selected_of(key(editing, ExplorerKeyKind::g)) == std::optional<std::size_t>{1},
+           "a press ends the wait");
+    expect(selected_of(key(editing, ExplorerKeyKind::home)) == std::optional<std::size_t>{0} &&
+               selected_of(key(editing, ExplorerKeyKind::end)) == std::optional<std::size_t>{2},
+           "Home and End select the first and the last row");
+    Editing empty(shown_at(std::nullopt));
+    expect(printed(key(empty, ExplorerKeyKind::capital_g)) == "sel - first 0 focus 0" &&
+               printed(key(empty, ExplorerKeyKind::page_down)) == "sel - first 0 focus 0",
+           "a panel without rows does not move");
+}
+
+// PageUp / PageDown は先頭と選択を面の行数ずつ送り、端で止まる。
+void verify_page_keys()
+{
+    Editing editing(shown_at(project));
+    applied(editing.controller(), app::VisibleLines{5});
+    std::vector<app::FolderEntry> entries;
+    for (int index = 0; index < 30; ++index)
+    {
+        entries.push_back(entry_of(std::format("C:\\proj\\f{:02}.txt", index), false));
+    }
+    app::FolderBatch batch{editing.folders().requests().back().ticket,
+                           {},
+                           FolderProgress::complete,
+                           std::move(entries)};
+    editing.folders().serve(std::move(batch));
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    const auto started = key(editing, ExplorerKeyKind::page_down);
+    expect(view_of(started).selected == std::optional<std::size_t>{0} &&
+               view_of(started).first_visible == 0,
+           "PageDown without a selection selects the first row");
+    const auto paged = key(editing, ExplorerKeyKind::page_down);
+    expect(view_of(paged).selected == std::optional<std::size_t>{4} &&
+               view_of(paged).first_visible == 4,
+           "PageDown moves the selection and the top by the panel's rows");
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_g));
+    const auto bottom = key(editing, ExplorerKeyKind::page_down);
+    expect(view_of(bottom).selected == std::optional<std::size_t>{29} &&
+               view_of(bottom).first_visible == 26,
+           "PageDown stops at the last row");
+    const auto up = key(editing, ExplorerKeyKind::page_up);
+    expect(view_of(up).selected == std::optional<std::size_t>{25} &&
+               view_of(up).first_visible == 22,
+           "PageUp moves back by the panel's rows");
+    static_cast<void>(key(editing, ExplorerKeyKind::home));
+    const auto top = key(editing, ExplorerKeyKind::page_up);
+    expect(view_of(top).selected == std::optional<std::size_t>{0} &&
+               view_of(top).first_visible == 0,
+           "PageUp stops at the first row");
+}
+
+[[nodiscard]] app::EditorFrame typed(Editing &editing, std::string_view text)
+{
+    return editing.controller().apply_frame(app::CommandText{std::string(text)});
+}
+
+[[nodiscard]] std::optional<core::InputLinePrompt> prompt_of(const app::EditorFrame &frame)
+{
+    return frame.command_line.has_value() ? std::optional{frame.command_line.value().prompt}
+                                          : std::nullopt;
+}
+
+// `/` は入力行を開き、打つ間は当たりへ選択を動かし（incsearch）、Esc は開いたときの行へ戻す。
+// Enter は当たりを選び、語を覚えて n N が巡る。
+void verify_search_keys()
+{
+    Editing editing(shown_at(project));
+    static_cast<void>(loaded_project(editing));
+    static_cast<void>(editing.controller().apply_frame(app::ToggleExplorer{}));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    const auto opened = key(editing, ExplorerKeyKind::slash);
+    expect(prompt_of(opened) == std::optional{core::InputLinePrompt::explorer_forward} &&
+               view_of(opened).focused,
+           "/ opens the panel's search line and keeps the focus");
+    expect(selected_of(typed(editing, "READ")) == std::optional<std::size_t>{2},
+           "typing moves the selection to the match");
+    expect(selected_of(typed(editing, "x")) == std::optional<std::size_t>{0},
+           "a word without a match goes back to the row of the start");
+    const auto cancelled = editing.controller().apply_frame(app::CancelCommand{});
+    expect(!prompt_of(cancelled).has_value() &&
+               selected_of(cancelled) == std::optional<std::size_t>{0},
+           "Esc closes the line and keeps the row of the start");
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    static_cast<void>(typed(editing, "md"));
+    const auto found = editing.controller().apply_frame(app::SubmitCommand{});
+    expect(!prompt_of(found).has_value() && selected_of(found) == std::optional<std::size_t>{2} &&
+               message_of(found) == "-",
+           "Enter selects the match");
+    const auto wrapped = key(editing, ExplorerKeyKind::n);
+    expect(selected_of(wrapped) == std::optional<std::size_t>{2} && message_of(wrapped) == "-",
+           "n wraps around to the only match");
+    static_cast<void>(key(editing, ExplorerKeyKind::question));
+    static_cast<void>(typed(editing, "r"));
+    const auto backward = editing.controller().apply_frame(app::SubmitCommand{});
+    expect(selected_of(backward) == std::optional<std::size_t>{1},
+           "? searches upward from the row of the start");
+    expect(selected_of(key(editing, ExplorerKeyKind::n)) == std::optional<std::size_t>{2} &&
+               selected_of(key(editing, ExplorerKeyKind::capital_n)) ==
+                   std::optional<std::size_t>{1},
+           "n keeps the direction of ? and wraps, N goes the other way");
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    const auto again = editing.controller().apply_frame(app::SubmitCommand{});
+    expect(selected_of(again) == std::optional<std::size_t>{2},
+           "an empty Enter searches the last word in the new direction");
+}
+
+// 当たりが無ければ動かず 1 行知らせる。履歴を歩かない。閉じたフォルダの中は探さない。
+// g の 1 打目の印は、面の鍵でない使う人の操作（タブの歩き・面を消して出す）でも消える（レビューの
+// m2）。
+void verify_edge_wait_ends()
+{
+    Editing editing(shown_at(project));
+    static_cast<void>(loaded_project(editing));
+    auto &controller = editing.controller();
+    static_cast<void>(controller.apply_frame(app::ToggleExplorer{}));
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_g));
+    static_cast<void>(key(editing, ExplorerKeyKind::g));
+    applied(controller, app::WalkRecentTab{core::TabStep::next});
+    applied(controller, app::SettleRecentTab{});
+    expect(selected_of(key(editing, ExplorerKeyKind::g)) == std::optional<std::size_t>{2},
+           "g after Ctrl+Tab does not finish the first g");
+    static_cast<void>(key(editing, ExplorerKeyKind::esc));
+    static_cast<void>(controller.apply_frame(app::ToggleExplorer{}));
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_g));
+    static_cast<void>(key(editing, ExplorerKeyKind::g));
+    static_cast<void>(controller.apply_frame(app::ToggleExplorer{}));
+    const auto shown = controller.apply_frame(app::ToggleExplorer{});
+    expect(view_of(shown).focused &&
+               selected_of(key(editing, ExplorerKeyKind::g)) == std::optional<std::size_t>{2},
+           "g after hiding and showing the panel does not finish the first g");
+    static_cast<void>(controller.apply_frame(app::WorkCompleted{}));
+    expect(selected_of(key(editing, ExplorerKeyKind::g)) == std::optional<std::size_t>{0},
+           "a signal between the two g keeps the wait");
+}
+
+// 入力行の間に裏でフォルダが届いて行がずれても、打っている間の当たりと Esc は開いたときの項目へ
+// 戻る（経路で覚える・レビューの m1）。
+void verify_search_origin_across_arrival()
+{
+    Editing editing(shown_at(project));
+    static_cast<void>(loaded_project(editing));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_g));
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    static_cast<void>(typed(editing, "zz"));
+    const auto arrived = deliver(
+        editing, {entry_of("C:\\proj\\src\\a.cpp", false), entry_of("C:\\proj\\src\\b.cpp", false)},
+        FolderProgress::complete);
+    expect(selected_of(arrived) == std::optional<std::size_t>{4},
+           "the selection follows its entry when children arrive");
+    expect(selected_of(typed(editing, "z")) == std::optional<std::size_t>{4},
+           "a word without a match goes back to the entry of the start");
+    const auto cancelled = editing.controller().apply_frame(app::CancelCommand{});
+    expect(selected_of(cancelled) == std::optional<std::size_t>{4},
+           "Esc goes back to the entry of the start, not to its old row");
+}
+
+// 面の検索は本文の検索の状態（前の語・hlsearch の語・`/` の履歴・本文の n）を変えず、本文の `/`
+// も面の前の語を変えない（レビューの m3・Vim のモードで面の鍵を通す）。
+void verify_search_apart_from_body()
+{
+    Editing editing(shown_at(project));
+    open_vim_document(editing, "foo bar\nbar foo\nfoo\n");
+    static_cast<void>(loaded_project(editing));
+    auto &controller = editing.controller();
+    vim_replay(controller, "/foo<CR>");
+    static_cast<void>(controller.apply_frame(app::ToggleExplorer{}));
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    static_cast<void>(typed(editing, "src"));
+    const auto found = controller.apply_frame(app::SubmitCommand{});
+    expect(selected_of(found) == std::optional<std::size_t>{1}, "the panel finds src in vim");
+    const auto &remembered = controller.vim_state().last_search;
+    expect(remembered.has_value() && remembered.value().text() == "foo",
+           "the body's last search (and hlsearch) keeps its word");
+    static_cast<void>(key(editing, ExplorerKeyKind::esc));
+    vim_replay(controller, "/");
+    const auto recalled =
+        controller.apply_frame(app::EditCommand{core::CommandEdit::history_previous});
+    expect(recalled.command_line.has_value() && recalled.command_line.value().text == "foo",
+           "the body's search history ends with its own word");
+    static_cast<void>(controller.apply_frame(app::CancelCommand{}));
+    vim_replay(controller, "n");
+    expect(caret_at(controller.frame(), 3, 1), "the body's n goes on with its own word");
+    vim_replay(controller, "/bar<CR>");
+    static_cast<void>(controller.apply_frame(app::ToggleExplorer{}));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    const auto again = key(editing, ExplorerKeyKind::n);
+    expect(selected_of(again) == std::optional<std::size_t>{1} && message_of(again) == "-",
+           "the panel's n keeps the panel's word after a body search");
+}
+
+void verify_search_not_found()
+{
+    Editing editing(shown_at(project));
+    static_cast<void>(loaded_project(editing));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    static_cast<void>(typed(editing, "zzz"));
+    const auto recalled =
+        editing.controller().apply_frame(app::EditCommand{core::CommandEdit::history_previous});
+    expect(recalled.command_line.has_value() && recalled.command_line.value().text == "zzz",
+           "the panel's search line does not walk the search history");
+    const auto missed = editing.controller().apply_frame(app::SubmitCommand{});
+    expect(selected_of(missed) == std::optional<std::size_t>{0} &&
+               message_of(missed).find("zzz") != std::string::npos,
+           "no match keeps the row and tells one line");
+    const auto repeated = key(editing, ExplorerKeyKind::n);
+    expect(selected_of(repeated) == std::optional<std::size_t>{0} &&
+               message_of(repeated).find("zzz") != std::string::npos,
+           "n without a match keeps the row and tells one line");
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\src\\main.cpp", false)}, FolderProgress::complete));
+    static_cast<void>(key(editing, ExplorerKeyKind::h));
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    static_cast<void>(typed(editing, "main"));
+    const auto closed = editing.controller().apply_frame(app::SubmitCommand{});
+    expect(selected_of(closed) == std::optional<std::size_t>{1} &&
+               message_of(closed).find("main") != std::string::npos,
+           "the children of a closed folder are not searched");
+}
+
 } // namespace
 
 void verify_explorer_contracts()
@@ -1367,6 +1625,13 @@ void verify_explorer_contracts()
     verify_row_marks();
     verify_double_click_across_wheel();
     verify_double_click_keeps_notice();
+    verify_edge_keys();
+    verify_page_keys();
+    verify_search_keys();
+    verify_search_not_found();
+    verify_edge_wait_ends();
+    verify_search_origin_across_arrival();
+    verify_search_apart_from_body();
 }
 
 void verify_explorer_scope()

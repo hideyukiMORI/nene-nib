@@ -81,6 +81,7 @@
 #include "QueryLanguage.hpp"
 #include "RefreshAppearance.hpp"
 #include "RegisterShell.hpp"
+#include "ReloadDocument.hpp"
 #include "ResizeExplorer.hpp"
 #include "ResizePane.hpp"
 #include "ResizeSplit.hpp"
@@ -164,5 +165,5 @@ using EditorIntent = std::variant<
     PreviewScrollSettled, RunDiagnosticCommand, ResizeSplit, ResizePane, OpenLanguageServerLog,
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
-    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, IdlePlayTick>;
+    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick>;
 } // namespace nenenib::application

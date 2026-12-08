@@ -12,6 +12,7 @@
 #include "ImeStance.hpp"
 #include "InputLinePrompt.hpp"
 #include "MapTimer.hpp"
+#include "OutsideQuestion.hpp"
 #include "SettingsIssue.hpp"
 #include "TabSweep.hpp"
 #include "TabTipTimer.hpp"
@@ -63,5 +64,8 @@ struct EditorDelivery
     // close_request と同じく 1 意図の 1 回だけ立ち、ui は意図を送った結果を受ける 1 か所でこれを
     // 見て、帯の順に 1 つずつ × と同じ閉じる流れを呼ぶ。controller はタブを閉じない。
     std::optional<TabSweep> tab_sweep = std::nullopt;
+    // 保存の前の確かめが立てた問い（ADR 0202 の決定 6）。display_question と同じく 1 意図の 1 回
+    // だけ立ち、ui は意図を送った結果を受ける 1 か所で announce の後に聞く。
+    std::optional<OutsideQuestion> outside_question = std::nullopt;
 };
 } // namespace nenenib::application

@@ -23,6 +23,7 @@
 #include "SearchObjectWorkload.hpp"
 #include "SearchSnapshotWorkload.hpp"
 #include "SearchSpanWorkload.hpp"
+#include "StampedSaveWorkload.hpp"
 #include "StatusItemsWorkload.hpp"
 #include "SubstituteWorkload.hpp"
 #include "TabDisplayWorkload.hpp"
@@ -50,5 +51,6 @@ using ProbeDispatch =
                  ProbeDispatchRow<EditedHistoryWorkload>, ProbeDispatchRow<PieceListWorkload>,
                  ProbeDispatchRow<SubstituteWorkload>, ProbeDispatchRow<PatternCostWorkload>,
                  ProbeDispatchRow<PatternProgramWorkload>, ProbeDispatchRow<SearchObjectWorkload>,
-                 ProbeDispatchRow<ExLinesWorkload>, ProbeDispatchRow<WordTableWorkload>>;
+                 ProbeDispatchRow<ExLinesWorkload>, ProbeDispatchRow<WordTableWorkload>,
+                 ProbeDispatchRow<StampedSaveWorkload>>;
 } // namespace nenenib::tests::performance

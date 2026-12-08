@@ -181,6 +181,8 @@ enum class UiMessage : std::uint16_t
     // 窓の位置と大きさを覚える（#2108・ADR 0199 の決定 10）。
     operation_toggle_restore_window_name,
     operation_toggle_restore_window_description,
+    operation_reload_document_name,
+    operation_reload_document_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -279,6 +281,8 @@ enum class UiMessage : std::uint16_t
     guide_note_disappears,
     explorer_no_root,
     explorer_folder_unreadable,
+    // 面の `/` `?` `n` `N` で見えている行に当たりが無い（#2119 の段 1・{0} は語）。
+    explorer_search_not_found,
     dialog_save_question,
     dialog_save_question_rendering_lost,
     dialog_save_button_save,
@@ -577,6 +581,20 @@ enum class UiMessage : std::uint16_t
     notice_emmet_unreadable,
     notice_emmet_selection,
     notice_emmet_insert_only,
+    // 外で書き換わったファイル（#2166・ADR 0202 の決定 5・6）。保存の前の問い 2 つ（{0}
+    // はファイル名） とボタン 4 つ（キャンセルは dialog_save_button_cancel）・`:e!`
+    // の変更を捨てる問い・読み直しの 知らせ 3 つ・操作「読み直す」の名前と説明。
+    dialog_outside_changed_question,
+    dialog_outside_missing_question,
+    dialog_outside_button_save_elsewhere,
+    dialog_outside_button_overwrite,
+    dialog_outside_button_reload,
+    dialog_outside_button_recreate,
+    dialog_reload_discard_question,
+    notice_reloaded,
+    notice_reload_untitled,
+    notice_reload_too_large,
+    notice_outside_tab_changed,
     // 起動画面を放置したときの遊びの演出の設定の行（ADR 0203 の決定 7.1・#2205）。
     settings_idle_play_name,
     settings_idle_play_description,

@@ -304,6 +304,8 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
     const auto tab_sweep = delivery.tab_sweep;
     // 格子表示の問いも同じ（ADR 0140 の決定 2）。
     const bool display_asked = delivery.display_question;
+    // 保存の前の確かめの問いも同じ（ADR 0202 の決定 6）。
+    const auto outside_asked = delivery.outside_question;
     run_delivery_steps(facts, [this, previous_layout, &delivery](DeliveryStep step)
                        { delivery_step(step, previous_layout, delivery); });
     mode_ = delivery.mode;
@@ -316,6 +318,7 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
     }
     update_title(delivery);
     announce(delivery);
+    finish_outside_question(outside_asked);
     finish_operation(operation_request);
     finish_display_question(display_asked);
     finish_tab_action(close_request, closing);

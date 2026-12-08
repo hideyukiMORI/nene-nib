@@ -143,6 +143,10 @@ void verify_invisibles_scope();
 // BracketColorsTests.cpp（ADR 0193 の段 3 の前半・#2093・括弧の深さ・遡りの相乗り・`:set
 // bracketcolors`・設定の行・frame）
 void verify_bracket_colors_scope();
+// OutsideChangesTests.cpp（ADR 0202 の段 1・#2166・保存の前の確かめと読み直し）と
+// ReloadSpanPropertyTests.cpp（読み直しの 1 区間の性質）。
+void verify_outside_changes_scope();
+void verify_reload_span_property_scope();
 // IdlePlayTests.cpp（ADR 0203 の段 1・#2205・起動画面を放置したときの遊びの演出）
 void verify_idle_play_gate_scope();
 void verify_idle_play_scene_scope();
@@ -501,6 +505,12 @@ void verify_finder_preview_contracts();
 
 // CommandLineEditTests.cpp（#1550・#1643・Vim の入力行の c_CTRL-U / c_CTRL-W と `/` の Tab）
 void verify_command_line_edit_scope();
+// CommandLineKeysTests.cpp（#2192・Ctrl-R・Ctrl-B Ctrl-E・Ctrl-P Ctrl-N・語の左右。上の scope
+// が呼ぶ）
+void verify_command_line_keys();
+
+// VimRepeatExTests.cpp（#2192 の段 B・`@:` と読むだけの `":`・Vim 9.1 を手で測った表）
+void verify_vim_repeat_ex_scope();
 
 // BellTests.cpp
 void verify_bell_contracts();

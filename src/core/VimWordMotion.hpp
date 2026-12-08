@@ -62,6 +62,10 @@ namespace nenenib::core
 // Issue #961）。キャレットの下か後ろの最初の空白でない文字から、同じ種類の文字の連なりの先頭まで
 // 戻り、空白の手前までを返す。行の後ろが空白だけなら nullopt（E348）。
 [[nodiscard]] std::optional<OffsetRange> vim_string_at(const TextBuffer &text, Offset caret);
+// 入力行の `Ctrl-R Ctrl-A` の文字列（Vim の find_ident_under_cursor の FIND_STRING だけ・#2192）。
+// キャレットの下か後ろの最初の空白でない文字から、空白の後ろまで戻り、空白の手前までを返す
+// （空白で切る WORD）。行の後ろが空白だけなら nullopt（E348）。
+[[nodiscard]] std::optional<OffsetRange> vim_big_string_at(const TextBuffer &text, Offset caret);
 
 // テキストオブジェクトが使う語の走査（ADR 0031 の決定 2）。どちらも 1 語ぶんだけ動く。
 // vim_word_stop_forward は Vim の fwd_word(1, kind, eol=TRUE)。次の語の頭へ進み、行の終わりで

@@ -5,6 +5,7 @@
 #include "DocumentReadFinished.hpp"
 #include "FileFailure.hpp"
 #include "FileHandle.hpp"
+#include "FileStampAt.hpp"
 #include "NativePath.hpp"
 #include "Utf16.hpp"
 
@@ -15,6 +16,7 @@
 #include <stop_token>
 #include <string>
 #include <utility>
+#include <variant>
 
 namespace nenenib::adapters::win32
 {
@@ -31,6 +33,18 @@ namespace
         return std::nullopt;
     }
     return static_cast<std::uint64_t>(size.QuadPart);
+}
+
+// 揃った読みに印を添える（ADR 0202 の決定 1）。失敗と進み具合には添えない。
+[[nodiscard]] application::DocumentReadOutcome stamped(application::DocumentReadOutcome outcome,
+                                                       std::optional<application::FileStamp> stamp)
+{
+    auto *const finished = std::get_if<application::DocumentReadFinished>(&outcome);
+    if (finished != nullptr && finished->document.has_value())
+    {
+        finished->document.value().stamp = stamp;
+    }
+    return outcome;
 }
 } // namespace
 
@@ -90,11 +104,14 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
     // 断る・#1869 の段 L1 の再レビュー N2）。
     const bool disk = file->valid() && GetFileType(file->get()) == FILE_TYPE_DISK;
     const auto size = disk ? opened_size(*file) : std::nullopt;
+    // 印は中身を読む前に同じハンドルで読む（ADR 0202 の決定 1）。同期の道は閉じて開き直すので、
+    // 間に外で書かれると印は古く中身は新しい組になり、次の確かめで比べ直す側（安全な向き）へ外れる。
+    const auto stamp = disk ? file_stamp_of(*file) : std::nullopt;
     if (!size.has_value() || size.value() <= synchronous_bytes_ ||
         size.value() > request.maximum_bytes)
     {
         file.reset();
-        return synchronous(request);
+        return stamped(synchronous(request), stamp);
     }
     // 予約は UI スレッドで 1 回だけ（ADR 0141 の追補 10）。足りなければ頼まずに値で返す。
     std::optional<core::BytesReservation> reservation;
@@ -109,6 +126,10 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
             request.ticket, std::unexpected(application::FileFailure::insufficient_memory)};
     }
     shelf_->start(request.ticket);
+    if (stamp.has_value())
+    {
+        stamps_.insert_or_assign(request.ticket, stamp.value());
+    }
     worker_.post([job = DocumentChunkRead(shelf_, worker_, code_pages_, std::move(file),
                                           std::move(reservation).value(), request.ticket,
                                           size.value(), chunk_bytes_)](
@@ -119,10 +140,29 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
 void Win32DocumentReader::cancel(std::uint64_t ticket)
 {
     shelf_->cancel(ticket);
+    stamps_.erase(ticket);
 }
 
+// 裏で揃った読みには、頼んだときにハンドルから読んだ印を添える（ADR 0202 の決定 1）。
 std::vector<application::DocumentReadOutcome> Win32DocumentReader::collect()
 {
-    return shelf_->take();
+    auto outcomes = shelf_->take();
+    for (auto &outcome : outcomes)
+    {
+        const auto *const finished = std::get_if<application::DocumentReadFinished>(&outcome);
+        if (finished == nullptr)
+        {
+            continue;
+        }
+        const auto found = stamps_.find(finished->ticket);
+        if (found == stamps_.end())
+        {
+            continue;
+        }
+        const application::FileStamp stamp = found->second;
+        stamps_.erase(found);
+        outcome = stamped(std::move(outcome), stamp);
+    }
+    return outcomes;
 }
 } // namespace nenenib::adapters::win32

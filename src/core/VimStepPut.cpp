@@ -157,8 +157,8 @@ namespace detail
 
 // `"` の次の鍵が選ぶレジスタ（決定 2）。a〜z は名前つき、A〜Z は同じ名前への追記、`"` は無名、
 // `_` はブラックホール、`0`〜`9` は数字、`-` は小削除（ADR 0050 の決定 2・回数の桁ではない）、
-// `+` と `*` はクリップボード（ADR 0051 の決定 1・名前は打った鍵のまま）。
-// ほかの鍵は名前を持たない。
+// `+` と `*` はクリップボード（ADR 0051 の決定 1・名前は打った鍵のまま）、`:` は読むだけの
+// 最後の Ex の行（#2192）。ほかの鍵は名前を持たない。
 [[nodiscard]] std::optional<VimRegisterSelection> register_selection_of(char32_t name)
 {
     if (name == U'"')
@@ -176,6 +176,10 @@ namespace detail
     if (name == U'+' || name == U'*')
     {
         return VimRegisterSelection{VimRegisterTarget::clipboard, static_cast<char>(name), false};
+    }
+    if (name == U':')
+    {
+        return VimRegisterSelection{VimRegisterTarget::last_command_line, ':', false};
     }
     if (vim_numbered_index(name).has_value())
     {

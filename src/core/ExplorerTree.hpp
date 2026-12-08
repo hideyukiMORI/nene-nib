@@ -4,10 +4,12 @@
 #include "ExplorerNode.hpp"
 #include "ExplorerRow.hpp"
 #include "FilePath.hpp"
+#include "VimSearchDirection.hpp"
 
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace nenenib::core
@@ -47,6 +49,14 @@ class ExplorerTree final
     [[nodiscard]] std::optional<FilePath> path_of(std::size_t node) const;
     // 経路が path の節の番号。無ければ値なし。
     [[nodiscard]] std::optional<std::size_t> node_of(const FilePath &path) const;
+    // 面の `/` `?` `n` `N`（#2119 の段 1・ADR 0162 の 2026-12-07 の追補）。見えている行の名前に
+    // pattern を含む行（ASCII の大小を畳んだ部分一致・名前だけでパスは見ない・「…」の行は外す）を、
+    // 行 from の次から direction の向きへ端で折り返して探す（from 自身は最後に見る）。from が値なし
+    // （か範囲の外）なら direction の側の端の行から。pattern が空・当たりが無ければ値なし。閉じた
+    // フォルダの中は見ない（D130 の (3)）。
+    [[nodiscard]] std::optional<std::size_t> searched_row(std::string_view pattern,
+                                                          std::optional<std::size_t> from,
+                                                          VimSearchDirection direction) const;
 
   private:
     [[nodiscard]] std::size_t subtree_end(std::size_t node) const noexcept;
