@@ -112,16 +112,21 @@ void verify_clipboard_keys_reach_their_turn()
     expect(nenenib::ui::win32::opened_from_keys(-1) &&
                !nenenib::ui::win32::opened_from_keys(MAKELPARAM(120, 40)),
            "only the keyboard WM_CONTEXTMENU opens the menu");
-    // Shift+F10 の F10 の離しの SC_KEYMENU（窓のメニューのモード）は捨て、開いたメニューの 1 回目の
-    // Esc が閉じる。F10 単独・Alt・Alt+文字・ほかの WM_SYSCOMMAND は既定の処理のまま。
+    // 鍵 1 つの離し（Alt 単独・F10 単独・Shift+F10 の F10）の SC_KEYMENU（lParam が
+    // 0・窓のメニューの
+    // モード）はいつも捨てる。メニューバーが無い窓では見えないモードに入り、次の鍵 1 つが消える
+    // （Alt の空打ちの後の Vim の `:`・#2227）。Alt+Space と Alt+文字は既定の処理へ渡し、自前の
+    // メニューが開いている間だけ捨てる（#1051）。ほかの WM_SYSCOMMAND は既定の処理のまま。
     using nenenib::ui::win32::swallows_key_menu;
-    expect(swallows_key_menu(SC_KEYMENU, 0, false, true) &&
-               swallows_key_menu(SC_KEYMENU, 0, true, false),
-           "Shift+F10 and an open menu keep the window out of the menu mode");
-    expect(!swallows_key_menu(SC_KEYMENU, 0, false, false) &&
-               !swallows_key_menu(SC_KEYMENU, 'f', false, false) &&
-               !swallows_key_menu(SC_CLOSE, 0, true, true),
-           "F10 alone, Alt keys and other system commands keep the default");
+    expect(swallows_key_menu(SC_KEYMENU, 0, false) && swallows_key_menu(SC_KEYMENU, 0, true) &&
+               swallows_key_menu(SC_KEYMENU + 1, 0, false),
+           "a lone Alt or F10 never puts the window into the invisible menu mode");
+    expect(!swallows_key_menu(SC_KEYMENU, ' ', false) && !swallows_key_menu(SC_KEYMENU, 'f', false),
+           "Alt+Space and Alt with a letter keep the default (the window menu)");
+    expect(swallows_key_menu(SC_KEYMENU, ' ', true) && swallows_key_menu(SC_KEYMENU, 'f', true),
+           "an open menu of our own keeps the window out of the menu mode");
+    expect(!swallows_key_menu(SC_CLOSE, 0, true) && !swallows_key_menu(SC_MINIMIZE, 0, false),
+           "other system commands keep the default");
 }
 
 void verify_new_tab_and_redo_keys()
