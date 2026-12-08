@@ -248,7 +248,9 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // ももう 1 つの枠の縦の送り ScrollPane と同じく使う人の操作なので、どちらにも書かない（歩きを
 // 確定し、告知を消す）。棒に載せたマウス（HoverPreviewTable）は not_user_operation の 1 本を経る。
 // 窓の位置と大きさを覚えるかの反転（ToggleRestoreWindow・ADR 0199）も使う人の操作の側で、どちらにも
-// 書かない。
+// 書かない。エクスプローラーの読み直しの操作（RefreshExplorer・#2226 の段 1）も使う人の操作の側で、
+// 窓が前面に戻った知らせ（WindowActivated）は合図なので is_signal の 1 本を経て歩きを続け、
+// begin_intent でも知らせを消さない。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||

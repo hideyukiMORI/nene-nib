@@ -168,8 +168,19 @@ While focus is in the Explorer, you can use the following keys. They are the sam
 | `PageUp` / `PageDown` | Moves up or down by the pane's height. |
 | `/` / `?` | Shows an input line at the bottom. As you type part of a name, the selection moves to a matching row (the case of ASCII letters A–Z is ignored). `Enter` confirms; `Esc` goes back to the row you started on. `/` searches down and `?` searches up. |
 | `n` / `N` | Moves to the next or previous row matching the last search. At the end, it continues from the other end. |
+| `R` | Reads the open folders again (same as **Refresh Explorer** in the `F1` list). |
 
 Only the names of the rows you can see are searched. The contents of collapsed folders are not. When no row matches, the selection stays and Nib shows "No visible row matches "…"".
+
+### Refreshing the folders
+
+The Explorer reads the open folders again at the following times. The open folders, the selected row and the scroll position stay as they were, and rows for new files appear. Collapsed folders and folders you have never opened are not read.
+
+- When you save a new file in Nib (Save As, saving an untitled document, `:w filename`, `:saveas`). Only the folder you saved into is read again, and only when it is open. Saving over the same file does not refresh.
+- When you come back to the Nib window from another app.
+- When you press `R` in the Explorer, or choose **Refresh Explorer** in the `F1` list (in both modes; there is no shortcut key, because `F5` inserts the date and time).
+
+If you save a new file while the Explorer is hidden, the Explorer reads the folders once when you show it again. A folder that cannot be read again keeps its previous rows. A notice appears only when you refresh with `R` or **Refresh Explorer**, and a folder that could not be read is not read again when you come back to the window.
 
 ### Preview tabs
 
@@ -241,7 +252,7 @@ In Vim mode, besides the keys above, you can do the same things with the same co
 - You cannot yet rearrange tabs by dragging them.
 - The position and size of the window are not kept for the next start.
 - In the Explorer, you cannot rename or delete files or create new files.
-- If another app changes the contents of a folder, the Explorer does not show the change until you open that folder again.
+- If another app changes the contents of a folder while the Nib window stays in front, the Explorer does not show the change. It shows it when you come back to the window or press `R`.
 - The taskbar jump list (the list that appears when you right-click the taskbar icon) does not yet show recently closed files and bookmarks.
 
 ## Going further: Limits of the lists and search

@@ -163,7 +163,7 @@ constexpr std::array<ChordRow, 69> chord_rows{{
 // 操作 → 通常モードで見せる鍵・Vim で見せる鍵（空は鍵なし）・通常で使えるか・Vim で使えるか。
 // EditorOperation の順。
 using ShownRow = std::tuple<EditorOperation, std::string_view, std::string_view, bool, bool>;
-constexpr std::array<ShownRow, 74> shown_rows{{
+constexpr std::array<ShownRow, 75> shown_rows{{
     {EditorOperation::open_file, "Ctrl+O", "Ctrl+Shift+O", true, true},
     {EditorOperation::save, "Ctrl+S", "Ctrl+S", true, true},
     {EditorOperation::save_as, "Ctrl+Shift+S", "Ctrl+Shift+S", true, true},
@@ -269,6 +269,8 @@ constexpr std::array<ShownRow, 74> shown_rows{{
     {EditorOperation::toggle_restore_window, "", "", true, true},
     // 読み直す（#2166・ADR 0202 の決定 5）。鍵なしで両方のモード（`:e!` と同じ）。
     {EditorOperation::reload_document, "", "", true, true},
+    // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入なので鍵なしで両方のモード。
+    {EditorOperation::refresh_explorer, "", "", true, true},
 }};
 
 // 鍵の表示名。全 OperationKey と、Ctrl → Shift → 鍵の並び。
@@ -459,7 +461,7 @@ void verify_operation_choices()
 {
     const auto ordinary = japanese_choices("", EditMode::ordinary);
     const auto vim = japanese_choices("", EditMode::vim);
-    expect(ordinary.size() == 74 && vim.size() == 71,
+    expect(ordinary.size() == 75 && vim.size() == 72,
            "an empty query lists every operation available in the mode");
     std::vector<Operation> in_order;
     for (const auto &text : nenenib::core::operation_texts)
@@ -537,8 +539,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{74, 71, 69, 71} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{72, 69, 67, 69},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{75, 72, 70, 72} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{73, 70, 68, 70},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},
