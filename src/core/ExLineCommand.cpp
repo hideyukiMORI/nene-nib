@@ -1,5 +1,7 @@
 #include "ExLineCommand.hpp"
 
+#include "ExAddress.hpp"
+#include "ExAddressBase.hpp"
 #include "ExRange.hpp"
 #include "ExSubstituteCommand.hpp"
 
@@ -18,9 +20,24 @@ constexpr std::string_view delete_name = "delete";
 constexpr std::string_view yank_name = "yank";
 constexpr std::string_view global_name = "global";
 constexpr std::string_view vglobal_name = "vglobal";
+constexpr std::string_view move_name = "move";
+constexpr std::string_view copy_name = "copy";
+constexpr std::string_view join_name = "join";
+constexpr std::string_view put_name = "put";
+// `:pu` の最短の名前の長さ（`:p` は print）。
+constexpr std::size_t two_letters = 2;
 // 書けるレジスタの名前のうち英字の外のもの（Vim の valid_yank_reg の writing・`"` は注釈・
 // 数字は回数）。
 constexpr std::string_view register_marks = "-_+*";
+// `:pu` が読むレジスタの英数字の外の名前（Vim の valid_yank_reg の reading・`:` は最後の Ex の行・
+// #2192）。数字は回数ではなくレジスタ（`:put` は EX_COUNT を持たない）。
+constexpr std::string_view put_marks = "-_+*:";
+// Vim が読めて Nib がまだ読まないレジスタ（`.` `%` `#` `/` と式の `=`）。
+constexpr std::string_view unread_marks = ".%#/=";
+// `:m` `:t` の番地の後ろで Nib がまだ読まない続き（検索の番地・`|` の後ろの命令）。
+constexpr std::string_view unread_address_marks = "/?\\|";
+// 表示のフラグ（Vim の get_flags・`:j l` は行を表示する）。Nib はまだ表示しない。
+constexpr std::string_view print_flags = "lp#";
 
 [[nodiscard]] bool is_letter(char letter) noexcept
 {
@@ -152,6 +169,218 @@ register_read(std::string_view text) noexcept
     return request;
 }
 
+// 回数の後ろ（`:j` `:>` `:<`・Vim の do_one_cmd の EX_FLAGS と separate_nextcmd）。空と注釈は受け、
+// 表示のフラグ（`:j l`）と `|` の後ろの命令は Nib ではまだ受けない。ほかは E488。
+[[nodiscard]] std::optional<ExFailure> flagged_trailing(std::string_view text) noexcept
+{
+    if (!text.empty() && one_of(print_flags, text.front()))
+    {
+        return ExFailure::unsupported_argument;
+    }
+    return trailing_failure(text);
+}
+
+// 回数とその後ろ（`:j` `:>` `:<`）を request に読む。
+[[nodiscard]] std::expected<ExLinesRequest, ExFailure> counted_argument(std::string_view text,
+                                                                        ExLinesRequest request)
+{
+    const std::string_view rest = skipped_white(text);
+    const auto [count, digits] = count_read(rest);
+    request.count = count;
+    const auto failure = flagged_trailing(skipped_white(rest.substr(digits)));
+    if (failure.has_value())
+    {
+        return std::unexpected(failure.value());
+    }
+    return request;
+}
+
+// `:m` `:t` `:co` の引数（名前の後ろ・Vim の ex_copymove の get_address）。番地は 1 つで、無ければ
+// 値なしのまま（engine が E16）。番地の後ろは Vim と同じく読み捨てる（Vim は EX_EXTRA で余りを
+// 問わない・`:2m0x` は動く・実測）が、検索の番地と `|` の後ろの命令は Nib がまだ受けない。
+[[nodiscard]] std::expected<ExLinesRequest, ExFailure> destination_argument(std::string_view text,
+                                                                            ExLineVerb verb)
+{
+    if (text.starts_with('!'))
+    {
+        return std::unexpected(ExFailure::no_bang_allowed);
+    }
+    const std::string_view argument = skipped_white(text);
+    auto [destination, length] = parsed_ex_range(argument);
+    const std::string_view rest = skipped_white(argument.substr(length));
+    if (destination.addresses.size() > 1 ||
+        (!rest.empty() && one_of(unread_address_marks, rest.front())))
+    {
+        return std::unexpected(ExFailure::unsupported_argument);
+    }
+    ExLinesRequest request{std::nullopt, verb, std::nullopt, std::nullopt};
+    if (!destination.addresses.empty())
+    {
+        request.destination = std::move(destination);
+    }
+    return request;
+}
+
+// `:j[oin][!] [count]`（Vim の ex_join）。
+[[nodiscard]] std::expected<ExLinesRequest, ExFailure> join_argument(std::string_view text)
+{
+    ExLinesRequest request{std::nullopt, ExLineVerb::join_lines, std::nullopt, std::nullopt};
+    request.bang = text.starts_with('!');
+    return counted_argument(text.substr(request.bang ? 1 : 0), request);
+}
+
+// `:>` `:<` の名前から後ろ（Vim の do_one_cmd: 名前の後ろの空白を 1 回だけ飛ばし、そこから空白を
+// 挟まない同じ文字の続きを段に数える（`:> >` `:> >>` は 2 段と 3 段、`:> > >` `:>> >` は E488・
+// 実測・#2193 のレビュー m1）・`!` は名前の直後だけ E477）。
+[[nodiscard]] std::expected<ExLinesRequest, ExFailure> shift_argument(std::string_view text)
+{
+    const char letter = text.front();
+    if (text.size() > 1 && text[1] == '!')
+    {
+        return std::unexpected(ExFailure::no_bang_allowed);
+    }
+    ExLinesRequest request{std::nullopt,
+                           letter == '>' ? ExLineVerb::shift_right : ExLineVerb::shift_left,
+                           std::nullopt, std::nullopt};
+    request.amount = 1;
+    std::string_view rest = skipped_white(text.substr(1));
+    while (rest.starts_with(letter))
+    {
+        ++request.amount;
+        rest.remove_prefix(1);
+    }
+    return counted_argument(rest, request);
+}
+
+// `:pu` の読むレジスタ（Vim の do_one_cmd の EX_REGSTR・reading）。読んだ名前と残り。`"` は注釈。
+[[nodiscard]] std::expected<std::pair<std::optional<char>, std::string_view>, ExFailure>
+put_register_read(std::string_view text) noexcept
+{
+    if (text.empty() || text.front() == '"')
+    {
+        return std::pair{std::optional<char>{}, text};
+    }
+    const char name = text.front();
+    if (one_of(unread_marks, name))
+    {
+        return std::unexpected(ExFailure::unsupported_argument);
+    }
+    if (!is_letter(name) && !is_digit(name) && !one_of(put_marks, name))
+    {
+        return std::pair{std::optional<char>{}, text};
+    }
+    return std::pair{std::optional<char>{name}, skipped_white(text.substr(1))};
+}
+
+// `:pu[t][!] [x]`（Vim の ex_put）。
+[[nodiscard]] std::expected<ExLinesRequest, ExFailure> put_argument(std::string_view text)
+{
+    ExLinesRequest request{std::nullopt, ExLineVerb::put_lines, std::nullopt, std::nullopt};
+    request.bang = text.starts_with('!');
+    const auto named = put_register_read(skipped_white(text.substr(request.bang ? 1 : 0)));
+    if (!named)
+    {
+        return std::unexpected(named.error());
+    }
+    request.register_name = named.value().first;
+    const auto failure = trailing_failure(named.value().second);
+    if (failure.has_value())
+    {
+        return std::unexpected(failure.value());
+    }
+    return request;
+}
+
+// `:>` `:<`（名前が英字でない命令）。
+[[nodiscard]] std::optional<std::expected<ExLinesRequest, ExFailure>>
+shift_command(std::string_view text)
+{
+    if (text.starts_with('>') || text.starts_with('<'))
+    {
+        return shift_argument(text);
+    }
+    return std::nullopt;
+}
+
+// 名前の字（英字の名前と `>` `<`）から、`:m` `:t` `:co` `:j` `:>` `:<` `:pu` の引数を読む。
+// どれでもなければ値なし（Vim の find_ex_command の省略・`:ma` は mark・`:c` は change・`:p` は
+// print で、どれも段 1 の外）。
+[[nodiscard]] std::optional<std::expected<ExLinesRequest, ExFailure>>
+moving_command(std::string_view text, std::string_view name)
+{
+    if (name.empty())
+    {
+        return shift_command(text);
+    }
+    const std::string_view rest = text.substr(name.size());
+    if (abbreviates(move_name, name))
+    {
+        return destination_argument(rest, ExLineVerb::move_lines);
+    }
+    // `:cop` `:cope` は Vim の `:copen`（`:co` の次の省略は無い）。
+    if (name == "t" || name == "co" || name == copy_name)
+    {
+        return destination_argument(rest, ExLineVerb::copy_lines);
+    }
+    if (abbreviates(join_name, name))
+    {
+        return join_argument(rest);
+    }
+    if (name.size() >= two_letters && abbreviates(put_name, name))
+    {
+        return put_argument(rest);
+    }
+    return std::nullopt;
+}
+
+// `:g` の中の `:m` `:t` の行き先（Vim の global_exe_one は命令を当たった行で流す）。段 1
+// が受けるのは 足しの無い `0`（頭）・`$`（終わり）・`.`（その行）の 1 つだけ。
+[[nodiscard]] bool global_destination(const std::optional<ExRange> &destination) noexcept
+{
+    if (!destination.has_value() || destination.value().addresses.size() != 1)
+    {
+        return false;
+    }
+    const ExAddress &address = destination.value().addresses.front();
+    if (address.offset != 0)
+    {
+        return false;
+    }
+    switch (address.base)
+    {
+    case ExAddressBase::current:
+    case ExAddressBase::last:
+        return true;
+    case ExAddressBase::number:
+        return address.number == 0;
+    case ExAddressBase::mark:
+        return false;
+    }
+    std::unreachable();
+}
+
+// `:g` の中で受ける行の命令か（段 3a の `:d`・#2193 の段 1 の `:m` `:t`（行き先は
+// global_destination）・
+// `:j`・`:>` `:<`）。`:y` と `:pu` はまだ受けない。
+[[nodiscard]] bool global_lines(const ExLinesRequest &request) noexcept
+{
+    switch (request.verb)
+    {
+    case ExLineVerb::delete_lines:
+    case ExLineVerb::join_lines:
+    case ExLineVerb::shift_right:
+    case ExLineVerb::shift_left:
+        return true;
+    case ExLineVerb::move_lines:
+    case ExLineVerb::copy_lines:
+        return global_destination(request.destination);
+    case ExLineVerb::yank_lines:
+    case ExLineVerb::put_lines:
+        return false;
+    }
+    std::unreachable();
+}
+
 // 当たった行に流す命令の頭の `:` と空白（Vim の do_one_cmd が飛ばす）を落とす。
 [[nodiscard]] std::string_view command_head(std::string_view text) noexcept
 {
@@ -199,7 +428,7 @@ register_read(std::string_view text) noexcept
     {
         return std::unexpected(lines.value().error());
     }
-    if (lines.value().value().verb != ExLineVerb::delete_lines)
+    if (!global_lines(lines.value().value()))
     {
         return std::unexpected(ExFailure::unsupported_argument);
     }
@@ -256,7 +485,7 @@ std::optional<std::expected<ExLinesRequest, ExFailure>> lines_command(std::strin
     {
         return std::unexpected(ExFailure::unsupported_argument);
     }
-    return std::nullopt;
+    return moving_command(text, name);
 }
 
 std::optional<std::expected<ExGlobalRequest, ExFailure>> global_command(std::string_view text)
