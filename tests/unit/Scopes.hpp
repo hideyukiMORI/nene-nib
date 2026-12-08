@@ -149,6 +149,10 @@ void verify_bracket_colors_scope();
 // ReloadSpanPropertyTests.cpp（読み直しの 1 区間の性質）。
 void verify_outside_changes_scope();
 void verify_reload_span_property_scope();
+// IdlePlayTests.cpp（ADR 0203 の段 1・#2205・起動画面を放置したときの遊びの演出）
+void verify_idle_play_gate_scope();
+void verify_idle_play_scene_scope();
+void verify_idle_play_scope();
 void verify_settings_modal_scope();
 void verify_settings_panel_scope();
 // SettingsChoiceTests.cpp（#1926・選ぶ欄の一覧・`--settings-panel` から呼ぶ）
@@ -437,6 +441,9 @@ void verify_command_palette();
 
 // ExSettingsTests.cpp
 void verify_ex_settings();
+
+// ExWhichWrapTests.cpp（verify_ex_settings が呼ぶ・#2213）
+void verify_ex_which_wrap();
 
 // ExFileTests.cpp
 void verify_ex_files_contracts();

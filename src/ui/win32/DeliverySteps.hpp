@@ -15,6 +15,7 @@ inline constexpr std::array delivery_order{DeliveryStep::cancel_command_composit
                                            DeliveryStep::cancel_settings_composition,
                                            DeliveryStep::follow_key_map_timer,
                                            DeliveryStep::follow_tab_tip_timer,
+                                           DeliveryStep::follow_idle_play_timer,
                                            DeliveryStep::announce_font_size,
                                            DeliveryStep::follow_look,
                                            DeliveryStep::follow_split,
@@ -36,6 +37,7 @@ inline constexpr std::array delivery_order{DeliveryStep::cancel_command_composit
         return facts.font_size_adjusted;
     case DeliveryStep::follow_key_map_timer:
     case DeliveryStep::follow_tab_tip_timer:
+    case DeliveryStep::follow_idle_play_timer:
     case DeliveryStep::follow_look:
     case DeliveryStep::follow_split:
     case DeliveryStep::follow_explorer:

@@ -127,7 +127,8 @@ constexpr std::size_t placeholder_size = 3; // `{` 数字 `}`
 
 // どの言語の文も、同じ値では同じ置き場の集合を持つ（決定 5）。値の範囲 [first, last) を見る。
 // 1 回の定数評価の歩数には上限（clang の -fconstexpr-steps の既定）があり、全部を 1 回で見ると
-// 行が増えて上限に当たる（#2119 で 1 行足して当たった）。範囲を分けて別の static_assert で見る。
+// 行が増えて上限に当たる（#2119・#2205 で 1 行足して当たった）。範囲を分けて別の static_assert
+// で見る。
 [[nodiscard]] consteval bool same_placeholders(std::size_t first, std::size_t last) noexcept
 {
     for (std::size_t index = first; index < last; ++index)

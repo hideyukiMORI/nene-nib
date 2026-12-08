@@ -26,6 +26,7 @@ using detail::block_caret;
 using detail::block_insert_edit;
 using detail::block_of;
 using detail::block_operated;
+using detail::block_register_lines;
 using detail::cancelled;
 using detail::cased_block;
 using detail::cased_text;
@@ -706,10 +707,7 @@ namespace detail
 {
     return operated_block(state, view, line_end_block_of(state, view), VimOperator::remove);
 }
-} // namespace detail
 
-namespace
-{
 // 矩形レジスタの行（本文は LF で区切られ、末尾に改行は無い）。
 [[nodiscard]] std::vector<std::string> block_register_lines(std::string_view body)
 {
@@ -727,7 +725,10 @@ namespace
         at = found + single_step;
     }
 }
+} // namespace detail
 
+namespace
+{
 // 貼り付ける桁（決定 6）。`p` は今いる文字の次の桁、`P` はその文字の桁。空行は 1 桁目（実測）。
 [[nodiscard]] std::size_t put_column(const TextBuffer &text, Offset caret, VimPutSide side)
 {

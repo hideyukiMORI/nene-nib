@@ -79,8 +79,8 @@ namespace
                                   display, window, resize, language, syntax, line, clipboard, root,
                                   lsp, map, format, preview, print, rechecks_window, substitute,
                                   lines, global, display_language, wrapscan, stopped, indent,
-                                  delmarks, restore_window, reads_restore_window, window_path] =
-        result;
+                                  delmarks, restore_window, reads_restore_window, window_path,
+                                  whichwrap] = result;
     return !tab.has_value() && !palette.has_value() && !document.has_value() &&
            !window.has_value() && !window_path.has_value() && !resize.has_value() &&
            !line.has_value() && !map.has_value() && !preview.has_value() && !print.has_value() &&

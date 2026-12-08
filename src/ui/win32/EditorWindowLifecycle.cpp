@@ -112,7 +112,8 @@ constexpr std::array<UINT, 5> key_messages{WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP, 
 EditorWindow::EditorWindow(HINSTANCE instance, application::EditorController &controller,
                            WindowPorts ports, RendererSources sources)
     : instance_(instance), controller_(controller), timing_(ports.timing), wsl_(ports.wsl),
-      clock_(ports.motion_clock), text_layouts_(sources.text_layouts), warmup_(sources.warmup)
+      clock_(ports.motion_clock), idle_watch_(ports.idle_watch),
+      text_layouts_(sources.text_layouts), warmup_(sources.warmup)
 {
 }
 
@@ -386,6 +387,7 @@ LRESULT EditorWindow::dispatch(UINT message, WPARAM word, LPARAM data) noexcept
     case WM_ENDSESSION:
     case WM_DESTROY:
     case WM_TIMER:
+    case WM_POWERBROADCAST:
     case work_message:
     case autosave_question_message:
         return lifetime_message(message, word, data);
@@ -424,12 +426,16 @@ LRESULT EditorWindow::lifetime_message(UINT message, WPARAM word, LPARAM data)
         KillTimer(window_, autosave_timer);
         KillTimer(window_, language_server_timer);
         KillTimer(window_, std::to_underlying(WindowTimer::caret_motion));
+        KillTimer(window_, std::to_underlying(WindowTimer::idle_play));
+        forget_display_state();
         stop_preview_timer();
         PostQuitMessage(0);
         return 0;
     case WM_TIMER:
         receive_timer(word);
         return 0;
+    case WM_POWERBROADCAST:
+        return read_display_state(word, data);
     case work_message:
         receive_work();
         return 0;
@@ -691,6 +697,9 @@ std::expected<void, RenderFailure> EditorWindow::draw_frame()
     timing_.mark(core::Milestone::frame_built);
     renderer_->allow_caret_motion(animation_setting_, caret_motion_generation_);
     renderer_->allow_caret_sparks(animation_setting_, caret_sparks_generation_);
+    idle_play_shown_ = frame.idle_play.has_value()
+                           ? std::optional<std::uint32_t>{frame.idle_play.value().serial}
+                           : std::nullopt;
     const auto drawn =
         frame.layout_failure.has_value()
             ? std::expected<void, RenderFailure>{std::unexpected(RenderFailure::directwrite)}

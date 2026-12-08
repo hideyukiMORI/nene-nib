@@ -655,7 +655,9 @@ void verify_line_numbers()
                line_ends_with("%", 2, core::ExAddressBase::last, 0) &&
                line_ends_with("%,5", 3, core::ExAddressBase::number, 0),
            "a range-only line carries its addresses as written");
-    for (const std::string_view input : {"3m", "$$", "3$", "% 2", "%+1", "%%", "%2"})
+    // `3m` は #2193 から `:m` の行き先の無い形（engine が E16）なので、知らない命令は `3zq`
+    // で見る。
+    for (const std::string_view input : {"3zq", "$$", "3$", "% 2", "%+1", "%%", "%2"})
     {
         const auto before =
             core::evaluate_ex(input, core::default_editor_settings(), core::Appearance::dark);

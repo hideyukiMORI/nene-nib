@@ -773,7 +773,8 @@ void verify_ex_ranges()
         expect(ex_fails_with(text, core::ExFailure::unsupported_argument),
                "ranges Nib does not run yet are closed failures");
     }
-    for (const std::string_view text : {"'<,'>foo", "'<,'>m", "3m", "'<,'>set bogus"})
+    // `:m` は #2193 から行を動かす命令なので、知らない命令は `zq` で見る。
+    for (const std::string_view text : {"'<,'>foo", "'<,'>zq", "3zq", "'<,'>set bogus"})
     {
         expect(
             !core::evaluate_ex(text, core::default_editor_settings(), Appearance::dark).has_value(),
@@ -1868,6 +1869,14 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set nobracketcolors",
                                                           "set ghosttext",
                                                           "set noghosttext",
+                                                          "set idleplay",
+                                                          "set noidleplay",
+                                                          "set idleplay_ink",
+                                                          "set noidleplay_ink",
+                                                          "set idleplay_pen",
+                                                          "set noidleplay_pen",
+                                                          "set idleplay_unravel",
+                                                          "set noidleplay_unravel",
                                                           "edit",
                                                           "buffer",
                                                           "ls",
@@ -2257,7 +2266,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 39> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 43> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2292,6 +2301,10 @@ constexpr std::array<std::string_view, 39> window_keeping_options{"fontsize",
                                                                   "listspace",
                                                                   "bracketcolors",
                                                                   "ghosttext",
+                                                                  "idleplay",
+                                                                  "idleplay_ink",
+                                                                  "idleplay_pen",
+                                                                  "idleplay_unravel",
                                                                   "shiftwidth",
                                                                   "expandtab",
                                                                   "shiftround",
@@ -2814,6 +2827,13 @@ void verify_ex_set_indent_controller()
            "a refused negative shiftwidth tells the failure and leaves shiftwidth at 8");
 }
 
+// 保存しない窓の記憶の `:set`（字下げ・#2088 と 'whichwrap'・#2213）。
+void verify_ex_set_window_memory()
+{
+    verify_ex_set_indent_controller();
+    verify_ex_which_wrap();
+}
+
 // 複数の引数で 2 つ変えても保存は 1 回、止まった行は前の分を写してから断る（#1561）。
 void verify_ex_set_arguments_controller()
 {
@@ -2841,7 +2861,7 @@ void verify_ex_settings()
     verify_ex_set_arguments();
     verify_ex_set_short_names();
     verify_ex_set_indent_options();
-    verify_ex_set_indent_controller();
+    verify_ex_set_window_memory();
     verify_ex_set_fixed_options();
     verify_ex_set_arguments_controller();
     verify_font_sizes();

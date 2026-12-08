@@ -124,6 +124,9 @@ struct ExResult
     // のファイル（#2191）。分けた後の操作中の枠で 開く（`:tabedit {file}` と同じ open_document の 1
     // 本）。解いて絶対のパスにするのは controller。
     std::optional<FilePath> window_path = std::nullopt;
+    // `:set whichwrap=` の族が置いた 'whichwrap' の Vim の文字列（#2213 の段 1）。wrapscan と同じく
+    // 保存しない窓の記憶で、写すのは controller。
+    std::optional<std::string> whichwrap = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

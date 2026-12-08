@@ -192,8 +192,11 @@ records in `docs/quality/`.
     `:&` `:&&` `:~` and NORMAL `&` `g&`, one undo step each
     ([ADR 0168](docs/adr/0168-ex-substitute-family-is-one-edit-with-visible-preview.md)); *new in 1.1.0* the
     `c` flag asks `y n a q l` per match, and `:[range]d` `:[range]y`, `:g/pat/d` `:v/pat/d` and
-    `:g/pat/s//rep/` work (a `c` flag inside `:g` is refused with a notice for now); the typing preview, the
-    other `:g` commands and `:sort` are planned;
+    `:g/pat/s//rep/` work (a `c` flag inside `:g` is refused with a notice for now); *new in 1.4.0*
+    `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]`
+    (`:>>` stacks) and `:[line]pu[!] [x]` (line `0`, character and block registers put as lines, `:pu +` reads
+    the clipboard), each one undo step, and `:g/pat/m0` `m$` `m.` `t.` `t0` `t$` `j` `>` `<` inside `:g` `:v`
+    (#2193); the typing preview, the other `:g` commands and `:sort` are planned;
   - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
     `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
     to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
@@ -217,7 +220,7 @@ records in `docs/quality/`.
     still does); the saved bytes stay the same, lines added in Vim mode after deleting every line end in a
     break as in Vim, and text typed into an empty file is saved without one, as Nib has no `fixeol`
     ([ADR 0188](docs/adr/0188-vim-mode-sees-the-body-without-the-final-line-break.md));
-  - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts`), several arguments in one line
+  - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts ww`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
     of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
@@ -226,6 +229,8 @@ records in `docs/quality/`.
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). This first stage keeps
     them only until the window closes (not saved; Nib starts with `sw=8 noet nosr`), and the INSERT `Tab` key
     still types a tab character (`softtabstop` and the `Tab` key are the next stage).
+  - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
+    the INSERT arrows cross to the next or previous line, as in Vim (#2213). It lasts only until the window closes (not saved).
 
   Basic Ex `:w`, `:q`, `:q!`, `:wq`, `:x` and `:{N}` work on the current tab. `:q` refuses unsaved changes;
   `:wq` always writes, while `:x` writes only changes. These saves accept filenames: `:w name` names an
@@ -244,7 +249,9 @@ records in `docs/quality/`.
   Cancel for a deleted file. `:e!` and **Reload** in the F1 list read the file again as one undo step, and a
   bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking. Nib notices only when saving for now (#2166,
   [ADR 0202](docs/adr/0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) stage 1).
-  Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027), read-only registers
+  Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
+  with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
+  flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
   commentary and surround (FR-024).
 - **FR-004 one toggle** — the status bar switches "通常 | Vim" ("Basic | Vim" in English and "标准 | Vim" in
@@ -351,6 +358,16 @@ records in `docs/quality/`.
   F1 turns it off; a record that no longer has a grabbable title band on any screen (a monitor removed, a
   smaller work area) opens at the default place instead
   ([ADR 0199](docs/adr/0199-window-placement-is-recorded-on-close-and-fitted-by-one-pure-function.md)).
+  *New in 1.4.0*: idle play — after about 5 minutes untouched on the start screen, one of the plays turned
+  on appears: the letters of the title and the listed names fall as ink drops and gather at the bottom,
+  a pen nib writes them with an orange line, or the start screen letters unravel, drift and come back
+  from the left as if decoded (each on by default and never the same twice in a row with two or more on;
+  `:set noidleplay_ink` / `:set noidleplay_pen` / `:set noidleplay_unravel` choose, `:set noidleplay` or
+  "Idle Play" in the
+  settings drawer turns it off). Any key, mouse move or click stops it and the key still reaches the start
+  screen; it does not start on battery, under a full screen app or a remote session, or while Windows
+  animation effects are off (decision D135,
+  [ADR 0203](docs/adr/0203-idle-play-on-the-start-screen-is-a-signal-a-pure-scene-and-the-one-animation-timer.md)).
   *New in 1.2.0*: `:set caretmotion` (off by default, also in the settings drawer) lets the caret trail
   behind as it moves, with a soft edge; `:set caretmotiontime=` sets the time (120 ms by default, 40–300). It
   does not move while Windows animation effects are off or the IME is composing (decision D108,

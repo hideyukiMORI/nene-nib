@@ -12,6 +12,8 @@
 #include "VimKeyTable.hpp"
 #include "VimMotionRange.hpp"
 #include "VimNumberedRule.hpp"
+#include "VimWhichWrap.hpp"
+#include "VimWrapKey.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -1282,10 +1284,10 @@ namespace detail
                         inserts_space);
 }
 
-// first から last までの行（2 行以上・どちらも本文の中）をつなぐ本体。NORMAL の `J` `gJ` と
-// VISUAL の `J` `gJ`（#1417）が共用する。
-[[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
-                                   bool inserts_space)
+// first から last までの行（2 行以上・どちらも本文の中）をつないだ 1 行と、最後につないだ所（入れた
+// 空白の始まり・行の外なら最後の文字）。つなぐ規則の 1 本で、NORMAL と VISUAL の `J` `gJ` と Ex の
+// `:j`（`:g` の中も・#2193）が共用する。
+[[nodiscard]] JoinedText joined_text(const TextBuffer &text, JoinedLines lines, bool inserts_space)
 {
     const auto [first, last] = lines;
     std::string previous = text.line_text(first);
@@ -1309,31 +1311,85 @@ namespace detail
     {
         joint = previous_code_point(body, Offset{joint}).value;
     }
-    const OffsetRange span{text.line_start(first), text.line_end(last)};
+    return JoinedText{std::move(body), joint};
+}
+
+// first から last までの行をつなぐ 1 歩。NORMAL の `J` `gJ` と VISUAL の `J` `gJ`（#1417）と Ex の
+// `:j`（#2193）が共用する。
+[[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
+                                   bool inserts_space)
+{
+    auto [body, joint] = joined_text(text, lines, inserts_space);
+    const OffsetRange span{text.line_start(lines.first), text.line_end(lines.second)};
     return VimStep{vim_resting_from(state, state.unnamed_register),
                    VimReplaceRange{span, std::move(body), Offset{span.begin.value + joint},
                                    EditBoundary::separate, VimLineMarks::shifted}};
 }
+} // namespace detail
 
+namespace
+{
+// 'whichwrap' に `~` があるときの `~` の終わり（#2213・Vim の n_swapchar）。1 回ごとに文字を
+// 1 つ進み（空行の上なら次の行の頭へ・Vim の inc_cursor）、行の内容の終わりに着いたら次の行の頭へ
+// 移る。最終行の内容の終わりに着いたらそこで止まる。
+[[nodiscard]] Offset wrapped_swap_end(const TextBuffer &text, Offset caret, std::size_t count)
+{
+    const std::size_t last = text.line_count();
+    Offset at = caret;
+    for (std::size_t step = 0; step < count; ++step)
+    {
+        const LineNumber from = line_of(text, at);
+        if (at != text.line_end(from))
+        {
+            at = forward_characters(text, at, single_step);
+        }
+        else if (from.value < last)
+        {
+            at = text.line_start(LineNumber{from.value + 1});
+        }
+        const LineNumber line = line_of(text, at);
+        if (at != text.line_end(line))
+        {
+            continue;
+        }
+        if (line.value >= last)
+        {
+            break;
+        }
+        at = text.line_start(LineNumber{line.value + 1});
+    }
+    return at;
+}
+} // namespace
+
+namespace detail
+{
 // `~`（決定 10・tildeop off）。キャレットから回数の文字（結合文字ごと）を反転し、行末で止まる。
 // キャレットは反転した次の文字（行の外なら最後の文字・Vim の n_swapchar）。空行は失敗。
+// 'whichwrap' に `~` があれば行末で次の行の頭へ移って続け、空行も失敗しない（#2213）。
 // 着地は書き換えた後の本文の位置で数える（`İ` → `i` は 2 バイトが 1 バイトになる・#990）。
-[[nodiscard]] VimStep swapped_characters(const VimState &state, const TextBuffer &text,
-                                         Offset caret)
+[[nodiscard]] VimStep swapped_characters(const VimState &state, const VimEditorView &view)
 {
+    const TextBuffer &text = view.text;
+    const Offset caret = view.selection.caret;
+    const bool wraps = vim_wraps(view.whichwrap, VimWrapKey::tilde);
     const LineNumber line = line_of(text, caret);
-    if (text.line_start(line) == text.line_end(line))
+    if (text.line_start(line) == text.line_end(line) && !wraps)
     {
         return failed(cancelled(state), VimRepeatFailure::not_moved);
     }
-    const Offset end = forward_characters(text, caret, count_of(state.count));
+    const Offset end = wraps ? wrapped_swap_end(text, caret, count_of(state.count))
+                             : forward_characters(text, caret, count_of(state.count));
     const std::string before = text.text_range(caret, end);
     std::string body = cased_text(before, VimOperator::toggle_case);
     // 行の内容の終わりに着いたら最後の文字へ戻す。INSERT の `Ctrl-o` の命令を待つ間は Vim の
-    // check_cursor_col が行末（NUL）を許すので戻さない（ADR 0182 の決定 2・`$i<C-o>~`）。
-    const std::size_t landed = end == text.line_end(line) && !vim_insert_paused(state)
-                                   ? vim_character_start(body, Offset{body.size()}).value
-                                   : body.size();
+    // check_cursor_col が行末（NUL）を許すので戻さない（ADR 0182 の決定 2・`$i<C-o>~`）。空行の
+    // 頭（'whichwrap' の `~` で移った先）は戻さない。
+    const LineNumber end_line = line_of(text, end);
+    const bool past_content = end == text.line_end(end_line) && end != text.line_start(end_line) &&
+                              !vim_insert_paused(state);
+    const std::size_t landed =
+        past_content ? vim_character_start(body, Offset{body.size()}).value : body.size();
     const Offset landing{caret.value + landed};
     // 大小の変わる文字が無ければ Vim の n_swapchar は u_save だけ（did_change が偽・ADR 0181）。
     if (body == before)

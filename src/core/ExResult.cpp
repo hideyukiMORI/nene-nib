@@ -9,6 +9,8 @@
 #include "ExDocumentSaves.hpp"
 #include "ExFeatureOptions.hpp"
 #include "ExNumberValue.hpp"
+#include "ExOptionLetter.hpp"
+#include "ExWhichWrapOption.hpp"
 #include "ExWindowOptions.hpp"
 #include "Minimap.hpp"
 
@@ -1036,7 +1038,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
 // wrapscan と字下げの expandtab・shiftround（#2088・ADR 0196）も保存しない窓の記憶。magic は Nib の
 // 振る舞いが固定（照合器は magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 27> switch_options{{
+constexpr std::array<SwitchOption, 31> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1096,6 +1098,19 @@ constexpr std::array<SwitchOption, 27> switch_options{{
     {feature_cost(EditorFeature::ghost_text).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::ghost_text); }, true},
+    // 起動画面を放置したときの遊びの演出（ADR 0203 の決定 7.1・#2205）。
+    {feature_cost(EditorFeature::idle_play).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::idle_play); }, true},
+    {feature_cost(EditorFeature::idle_play_ink).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::idle_play_ink); }, true},
+    {feature_cost(EditorFeature::idle_play_pen).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::idle_play_pen); }, true},
+    {feature_cost(EditorFeature::idle_play_unravel).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::idle_play_unravel); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.shift_round; }, true},
     // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10・Vim に無い Nib だけの option）。
@@ -1369,8 +1384,8 @@ read_set_option(std::string_view option, const EditorSettings &settings,
 // ------------------------------------------------ `:set` の形（#1561・ADR 0022 の追補）
 
 // 文字列の option の Vim の短い名前（真偽と数は表の列が持つ）。
-constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_aliases{
-    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}}};
+constexpr std::array<std::pair<std::string_view, std::string_view>, 4> value_aliases{
+    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}, {"whichwrap", "ww"}}};
 
 // 表のどれかの名前（長い名前か短い名前）なら長い名前。どれでもなければ空。
 [[nodiscard]] std::optional<std::string_view> long_name_of(std::string_view name) noexcept
@@ -1395,20 +1410,13 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 3> value_ali
     return std::nullopt;
 }
 
-// Vim の option の名前の字（do_set の名前は英数字の並び）。
-[[nodiscard]] bool option_letter(char letter) noexcept
-{
-    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
-           (letter >= '0' && letter <= '9');
-}
-
 // 引数を長い名前の形へ（#1561）。名前（`no` `inv` の後ろも）の短い名前を長い名前に、名前の直後の
 // `:` を `=` に（Vim の do_set は `name:value` を `name=value` と同じに読む）。表に無い名前は
 // そのまま（後の読みが今までどおり受けるか断る）。
 [[nodiscard]] std::string canonical_option(std::string_view option)
 {
     std::size_t length = 0;
-    while (length < option.size() && option_letter(option[length]))
+    while (length < option.size() && detail::ex_option_letter(option[length]))
     {
         ++length;
     }
@@ -1636,6 +1644,10 @@ unknown_fallback(std::string_view option, const EditorSettings &settings,
     {
         return std::move(remembered).value();
     }
+    if (auto wrapping = detail::which_wrap_option(option, window); wrapping.has_value())
+    {
+        return std::move(wrapping).value();
+    }
     return fixed_option(option, settings, window);
 }
 
@@ -1784,6 +1796,11 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     {
         combined.restore_window = next.restore_window;
         window.restore_window = next.restore_window.value();
+    }
+    if (next.whichwrap.has_value())
+    {
+        combined.whichwrap = next.whichwrap;
+        window.whichwrap = next.whichwrap.value();
     }
     if (next.display.has_value())
     {
@@ -2856,6 +2873,8 @@ DisplayText ex_failure_message(ExFailure failure)
         return DisplayText::parse("E148: Regular expression missing from :global").value();
     case ExFailure::argument_required:
         return DisplayText::parse("E471: Argument required").value();
+    case ExFailure::illegal_character:
+        return DisplayText::parse("E539: Illegal character").value();
     }
     std::unreachable();
 }

@@ -30,6 +30,14 @@ enum class EditorFeature : std::uint8_t
     // 括弧の色分け（ADR 0193 の決定 3・11・#2093・`features=bracketcolors`）。
     bracket_colors,
     // ゴーストテキスト（ADR 0200 の決定 1〜3・8・#2137・`features=ghosttext`）。
-    ghost_text
+    ghost_text,
+    // 起動画面を放置したときの遊びの演出（ADR 0203
+    // の決定 7.1・#2205・`features=idleplay`）。
+    idle_play,
+    // 演出の案ごとの名前（ADR 0203 の決定 7.1 の甲・#2205 段 2・`features=idleplay_ink` など）。
+    // A「インクの雫」・B「ペン先が走る」・C「ほどけて組み直る」（段 3）。
+    idle_play_ink,
+    idle_play_pen,
+    idle_play_unravel
 };
 } // namespace nenenib::core

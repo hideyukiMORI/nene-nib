@@ -27,7 +27,7 @@ inline constexpr std::uint16_t reference_single_key_us = 641;
 // 機能の表（ADR 0170 の決定 1・2・2026-11-18 の追補 1・3）。EditorFeature の宣言の順に 1 行ずつ。
 // 測った数字（single_key_delta_us・bench）は docs/quality/feature-costs.md の行を写したもので、
 // 文書の行と表の一致は試験 `--feature-costs` が見る。数字を変えるときは文書と同じ PR で変える。
-inline constexpr std::array<FeatureCost, 16> feature_costs{{
+inline constexpr std::array<FeatureCost, 20> feature_costs{{
     {EditorFeature::wrap, "wrap", true, FeatureStorage::own_key, 0, "", false,
      UiMessage::settings_wrap_name, UiMessage::settings_wrap_description},
     {EditorFeature::guide, "guide", true, FeatureStorage::own_key, 0, "", false,
@@ -63,6 +63,20 @@ inline constexpr std::array<FeatureCost, 16> feature_costs{{
     // `no_ghosttext`（D131 の (2)・2026-12-06 の hide の決め・測った増分 0.012〜0.020 ms・#2137）。
     {EditorFeature::ghost_text, "ghosttext", true, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_ghost_text_name, UiMessage::settings_ghost_text_description},
+    // 既定オンなので、切るときの `features=` の書き方は `no_idleplay`（D135 の (4) の (b)）。測った
+    // 数字は無い（打鍵に何も足さない・組はどれも触らない・ADR 0203 の決定 7.1）。
+    {EditorFeature::idle_play, "idleplay", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_idle_play_name, UiMessage::settings_idle_play_description},
+    // 案ごとの名前（甲・hide の決め 2026-12-07）。どれも既定オンで、切るときは `no_idleplay_ink`
+    // など。オンの案が 1 つならその案、2 つ以上ならその中から選ぶ（ADR 0203 の決定 7.1・#2205 段
+    // 2・C の絵は段 3）。
+    {EditorFeature::idle_play_ink, "idleplay_ink", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_idle_play_ink_name, UiMessage::settings_idle_play_ink_description},
+    {EditorFeature::idle_play_pen, "idleplay_pen", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_idle_play_pen_name, UiMessage::settings_idle_play_pen_description},
+    {EditorFeature::idle_play_unravel, "idleplay_unravel", true, FeatureStorage::listed, 0, "",
+     false, UiMessage::settings_idle_play_unravel_name,
+     UiMessage::settings_idle_play_unravel_description},
 }};
 
 // 表の行が宣言の順に並んでいること（行が欠けた・入れ替わった表はここで落ちる）。
@@ -75,7 +89,7 @@ inline constexpr std::array<FeatureCost, 16> feature_costs{{
             return false;
         }
     }
-    return std::to_underlying(EditorFeature::ghost_text) + 1U == feature_costs.size();
+    return std::to_underlying(EditorFeature::idle_play_unravel) + 1U == feature_costs.size();
 }
 static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature declaration");
 

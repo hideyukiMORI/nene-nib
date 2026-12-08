@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Edit.hpp"
+#include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "Selection.hpp"
 #include "TextBuffer.hpp"
@@ -10,6 +11,7 @@
 #include "VimMarks.hpp"
 #include "VimRepeatFailure.hpp"
 
+#include <cstddef>
 #include <expected>
 #include <optional>
 #include <span>
@@ -69,6 +71,13 @@ vim_mark_set(const VimMarks &marks, char32_t name, const VimMarkPosition &at);
 // 置き換えはマークを動かさず、本文の終わりに足した行（矩形の貼付）だけが行を足す。
 [[nodiscard]] VimMarks marks_block_adjusted(const VimMarks &marks, const TextBuffer &before,
                                             std::span<const VimBlockEdit> edits);
+
+// Lines rearranged without changing their count (`:m` and `:g/{pat}/m0`, #2193). Vim's do_move
+// calls mark_adjust so that a mark follows its line: the i-th line of the block that starts at
+// first (before the edit) moves to line relined[i] (after the edit) and keeps its column. Lines
+// outside the block do not move.
+[[nodiscard]] VimMarks marks_relined(const VimMarks &marks, LineNumber first,
+                                     std::span<const std::size_t> relined);
 
 // 編集が置く最後の変更の位置（決定 7・Vim の changed_lines / changed_bytes が置く `'.`）。
 // before は編集の前の本文。

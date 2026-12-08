@@ -4,6 +4,9 @@
 #include "FontFamilies.hpp"
 #include "VimIndent.hpp"
 #include "VimSearchHighlight.hpp"
+#include "VimWhichWrap.hpp"
+
+#include <string>
 
 namespace nenenib::core
 {
@@ -26,5 +29,8 @@ struct ExWindowState
     // 'restorewindow'（Nib だけの option・ADR 0199 の決定 10）。値は window.v1 の restore で、
     // `rsw!` の反転と `rsw?` の問いが今の値を読む。既定は覚える。
     bool restore_window = true;
+    // 'whichwrap' の Vim の文字列（#2213 の段 1・保存しない窓の記憶）。`:set ww?` の問いと
+    // `ww+=` `ww-=` `ww^=` の計算が今の値を読む。既定は Vim の b,s。
+    std::string whichwrap{vim_default_which_wrap_text};
 };
 } // namespace nenenib::core
