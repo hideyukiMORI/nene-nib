@@ -45,6 +45,7 @@
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
+#include "WindowActivated.hpp"
 #include "WorkCompleted.hpp"
 
 #include <cstddef>
@@ -155,6 +156,7 @@ constexpr std::string_view vim_text = "one two three four";
 // であることを見る（ADR 0062 の決定 15）。届いた分が無いので、面が開いていても何も変わらない。
 // 起動画面の放置の合図 IdlePlayTick（ADR 0203 の決定 1）も同じ場面で 1 つ送り、表示値を変えない
 // ことを見る（レビュー n4・知らせ・変換・Vim の待ちと録画・`.`・undo の単位を同じ行で縛る）。
+// 窓が前面に戻った合図 WindowActivated（#2226 の段 1）も同じ（面が消えているので list も 0 回）。
 void expect_unmoved(Editing &editing, const char *description)
 {
     const std::string before = printed(editing.controller().frame());
@@ -163,7 +165,9 @@ void expect_unmoved(Editing &editing, const char *description)
     const std::string after = printed(editing.controller().apply_frame(WorkCompleted{}));
     const std::string idle =
         printed(editing.controller().apply_frame(app::IdlePlayTick{7, core::IdlePlayGate::open}));
-    expect(before == after && after == idle && editing.folders().requests().size() == requests &&
+    const std::string activated = printed(editing.controller().apply_frame(app::WindowActivated{}));
+    expect(before == after && after == idle && idle == activated &&
+               editing.folders().requests().size() == requests &&
                editing.folders().collects() == collects + 1,
            description);
 }

@@ -10,6 +10,7 @@ namespace nenenib::application
 // #2119 の段 1（ADR 0162 の 2026-12-07 の追補）: g（2 打で先頭）・capital_g と end（末尾）・home
 // （先頭）・page_up / page_down（1 画面）・slash / question（名前を探す入力行）・n / capital_n
 // （次・前の当たり）。大文字の値は Shift を押した文字（ui は WM_CHAR の文字で写す）。
+// #2226 の段 1: capital_r（R・開いていて読み込み済みのフォルダを読み直す）。
 enum class ExplorerKeyKind : std::uint8_t
 {
     j,
@@ -31,6 +32,7 @@ enum class ExplorerKeyKind : std::uint8_t
     slash,
     question,
     n,
-    capital_n
+    capital_n,
+    capital_r
 };
 } // namespace nenenib::application
