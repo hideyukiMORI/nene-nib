@@ -14,7 +14,9 @@ share it is of one core. Nothing is judged here; the design seat reads the numbe
 
 The play needs the window in the foreground, the display on, AC power, no full screen app and no
 input at all for more than five minutes (the last input is system wide: any key or mouse move on
-the machine starts the count over). The script raises the window and then generates no input; it
+the machine starts the count over). The script raises the window, takes the foreground once (the
+play never starts in a window that is only on top) and then generates no input; each span also
+waits its offset in wall time since the window came to the front. It
 records the last input number before and after each span and marks the run invalid if it moved.
 Raising a window takes the foreground, so run it only with the owner's consent and with no other
 seat or build running (CLAUDE.md, "窓を最前面に出す確認と計測は、施主に確かめてから回す").
@@ -33,7 +35,7 @@ from pathlib import Path
 import shutil
 import time
 
-from window_driver import close, raise_window, start, stop, write_settings
+from window_driver import close, raise_window, start, stop, take_foreground, write_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 user = c.WinDLL("user32", use_last_error=True)
@@ -111,9 +113,20 @@ def run(executable: Path, root: Path, features: str, phases: list[tuple[str, flo
     results = {}
     try:
         raise_window(handle)
+        results["took_foreground"] = bool(take_foreground(handle))
+        shown = time.monotonic()
         for name, offset in phases:
+            # The play counts ten 30-second checks of this window, so a machine that has been
+            # untouched for hours still needs the wall time since the window came to the front.
+            # Another window taking the foreground at any 30-second check starts the count over,
+            # so the foreground is sampled every second while waiting, not only around the span.
+            kept = True
+            while time.monotonic() < shown + offset:
+                kept = kept and user.GetForegroundWindow() == handle
+                time.sleep(1.0)
             wait_quiet(offset)
             results[name] = span(process.pid, window)
+            results[name]["foreground"] = kept and user.GetForegroundWindow() == handle
         close(handle)
         process.wait(timeout=10)
     finally:
@@ -140,8 +153,8 @@ def main() -> int:
     off = run(arguments.exe, arguments.profiles, "no_idleplay", [("off", arguments.play_from)],
               arguments.window)
     report = {**on, **off}
-    report["valid"] = not any(phase["input_moved"] for phase in report.values()
-                              if isinstance(phase, dict))
+    report["valid"] = not any(phase["input_moved"] or not phase["foreground"]
+                              for phase in report.values() if isinstance(phase, dict))
     arguments.out.parent.mkdir(parents=True, exist_ok=True)
     arguments.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
