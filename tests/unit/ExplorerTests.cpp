@@ -1744,12 +1744,111 @@ void verify_refresh_operation()
     expect(editing.folders().entry_requests() == listed + 2,
            "R in the panel refreshes like the operation");
     const auto failed = deliver(editing, {}, FolderProgress::failed);
-    expect(message_of(failed) == "proj（読めません）" && printed(failed) == "sel - first 0 focus 0",
-           "a folder that cannot be reread tells one line like a first read");
+    expect(message_of(failed) == "proj（読めません）" &&
+               printed(failed) == ".git/+~;src/+;sel 1 first 0 focus 0",
+           "a refresh asked by hand that fails tells one line and keeps the rows");
     const auto activated = controller.apply_frame(app::WindowActivated{});
     expect(message_of(activated) == "proj（読めません）" &&
-               editing.folders().entry_requests() == listed + 3,
-           "the activation signal keeps the notice and lists the open read folder");
+               editing.folders().entry_requests() == listed + 2,
+           "the activation signal keeps the notice and skips a folder whose last read failed");
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
+    expect(editing.folders().entry_requests() == listed + 3,
+           "R reads a folder whose last read failed");
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\src", true)}, FolderProgress::complete));
+    applied(controller, app::WindowActivated{});
+    expect(editing.folders().entry_requests() == listed + 4,
+           "a folder read again after a failure is refreshed on activation again");
+}
+
+// 読み直し（読み込み済みのフォルダをもう一度読む）の失敗は、木を前のまま残し、合図と保存の
+// きっかけでは知らせない。前面に戻っても、前の読みが失敗したフォルダは頼まない（設計席の裁定
+// m1）。初めて開いたフォルダの失敗は今までどおり 1 行で、それも前面では頼まない。
+void verify_refresh_failure_is_quiet()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    opened_source(editing);
+    const auto before = printed(controller.frame());
+    const auto listed = editing.folders().entry_requests();
+    applied(controller, app::WindowActivated{});
+    const auto failed = deliver(editing, {}, FolderProgress::failed);
+    expect(message_of(failed) == "-" && printed(failed) == before &&
+               editing.folders().entry_requests() == listed + 2 &&
+               editing.folders().requests().back().folder == path_of("C:\\proj\\src"),
+           "a failed refresh on activation keeps the rows, tells nothing and goes on to src");
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\src\\main.cpp", false)}, FolderProgress::complete));
+    applied(controller, app::WindowActivated{});
+    expect(editing.folders().entry_requests() == listed + 3 &&
+               editing.folders().requests().back().folder == path_of("C:\\proj\\src"),
+           "the next activation skips the root whose refresh failed");
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\src\\main.cpp", false)}, FolderProgress::complete));
+    static_cast<void>(key(editing, ExplorerKeyKind::up));
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    const auto locked = deliver(editing, {}, FolderProgress::failed);
+    expect(message_of(locked) == ".git（読めません）",
+           "a first read that fails still tells one line");
+    applied(controller, app::WindowActivated{});
+    expect(editing.folders().entry_requests() == listed + 5 &&
+               editing.folders().requests().back().folder == path_of("C:\\proj\\src"),
+           "the activation skips the unreadable folder and the root and lists src only");
+}
+
+// 面を消している間の保存の後、面を出し直したら見えている読み込み済みのフォルダを 1 回読み直す
+// （設計席の裁定 m2）。起動で面が最初に出るときは初回の読みだけで、二重に読まない。
+void verify_refresh_after_showing()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    expect(editing.folders().entry_requests() == 1,
+           "a panel shown at the start lists the root once and does not refresh it again");
+    static_cast<void>(loaded_project(editing));
+    applied(controller, app::ToggleExplorer{}); // 面に焦点
+    applied(controller, app::ToggleExplorer{}); // 消す
+    applied(controller, app::ToggleExplorer{}); // 出す
+    expect(editing.folders().entry_requests() == 1,
+           "hiding and showing the panel without a save lists nothing");
+    applied(controller, app::ToggleExplorer{});
+    applied(controller, app::InsertText{"new"});
+    save_as(editing, "C:\\proj\\a.txt");
+    expect(printed(controller.frame()) == "none" && editing.folders().entry_requests() == 1,
+           "saving while the panel is hidden lists nothing");
+    applied(controller, app::ToggleExplorer{});
+    expect(editing.folders().entry_requests() == 2 &&
+               editing.folders().requests().back().folder == path_of(project),
+           "showing the panel again refreshes the read folder once");
+    const auto arrived =
+        deliver(editing,
+                {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\README.md", false),
+                 entry_of("C:\\proj\\.git", true, true), entry_of("C:\\proj\\a.txt", false)},
+                FolderProgress::complete);
+    expect(view_of(arrived).total == 4 && editing.folders().entry_requests() == 2,
+           "the new file appears after showing the panel again");
+}
+
+// 保存の後は、今読んでいるフォルダでも控える（書く前に走った読みには新しいファイルが無いかも
+// しれない・レビュー n7）。
+void verify_refresh_after_save_while_listing()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    static_cast<void>(loaded_project(editing));
+    const auto listed = editing.folders().entry_requests();
+    applied(controller, app::WindowActivated{});
+    applied(controller, app::InsertText{"new"});
+    save_as(editing, "C:\\proj\\a.txt");
+    expect(editing.folders().entry_requests() == listed + 1,
+           "the save waits while the folder is listed");
+    static_cast<void>(
+        deliver(editing,
+                {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\README.md", false),
+                 entry_of("C:\\proj\\.git", true, true)},
+                FolderProgress::complete));
+    expect(editing.folders().entry_requests() == listed + 2 &&
+               editing.folders().requests().back().folder == path_of(project),
+           "the folder listed before the save is listed again after it");
 }
 
 } // namespace
@@ -1805,6 +1904,9 @@ void verify_explorer_contracts()
     verify_refresh_needs_new_file();
     verify_refresh_on_activation();
     verify_refresh_operation();
+    verify_refresh_failure_is_quiet();
+    verify_refresh_after_showing();
+    verify_refresh_after_save_while_listing();
 }
 
 void verify_explorer_scope()

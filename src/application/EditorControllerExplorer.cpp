@@ -657,6 +657,8 @@ void EditorController::sync_explorer()
                           std::nullopt, explorer.focused, 0};
         explorer_folder_.reset();
         explorer_stale_.clear();
+        explorer_asked_.clear();
+        explorer_failed_.clear();
         explorer_pressed_.reset();
         explorer_clicked_.reset();
         changed = true;
@@ -670,6 +672,7 @@ void EditorController::sync_explorer()
         explorer_dragged_.reset();
         explorer_clicked_.reset();
         explorer_stale_.clear();
+        explorer_asked_.clear();
     }
     // 面が消えたら載せた行も消す（次に出したとき、マウスが動くまで古い行を塗らない・#1390）。
     if (!settings.explorer && explorer.hovered.has_value())
@@ -686,6 +689,7 @@ void EditorController::sync_explorer()
     {
         state_ = state_.with_explorer(std::move(explorer));
     }
+    refresh_explorer_on_show();
     request_explorer_folder();
 }
 
@@ -722,25 +726,17 @@ void EditorController::request_explorer_folder()
     const std::uint64_t ticket = ++folder_tickets_;
     ports_.folders.list(FolderRequest{folder.value(), ticket, FolderListingKind::entries});
     folder_live_ = ticket;
-    explorer_folder_ = ExplorerFolder{ticket, folder.value(), {}};
+    const auto &tree = state_.explorer().tree;
+    const auto node = tree.node_of(folder.value());
+    const bool refresh = node.has_value() && tree.nodes()[node.value()].loaded;
+    explorer_folder_ =
+        ExplorerFolder{ticket, folder.value(), {}, refresh, take_explorer_asked(folder.value())};
 }
 
 std::optional<core::FilePath> EditorController::next_explorer_folder()
 {
+    requeue_stopped_explorer_folder();
     const auto &tree = state_.explorer().tree;
-    // port が仕事中でないのに控えがあるのは、Ctrl+P の面が port を取って読みを止めたとき。読み込み
-    // 済みのフォルダ（読み直し）なら控えの先頭へ戻す（まだ読んでいないフォルダは下の探しが拾う）。
-    if (explorer_folder_.has_value())
-    {
-        const auto stopped = tree.node_of(explorer_folder_.value().folder);
-        if (stopped.has_value() && tree.nodes()[stopped.value()].loaded &&
-            std::ranges::find(explorer_stale_, explorer_folder_.value().folder) ==
-                explorer_stale_.end())
-        {
-            explorer_stale_.insert(explorer_stale_.begin(), explorer_folder_.value().folder);
-        }
-        explorer_folder_.reset();
-    }
     const auto nodes = tree.nodes();
     const auto waiting = std::ranges::find_if(nodes, [](const core::ExplorerNode &node)
                                               { return node.folder && node.open && !node.loaded; });
@@ -794,15 +790,11 @@ void EditorController::adopt_explorer_batch(ExplorerFolder &pending, FolderBatch
         return;
     case FolderProgress::complete:
     case FolderProgress::truncated:
+        std::erase(explorer_failed_, pending.folder);
         place_explorer_entries(pending.folder, pending.entries);
         break;
     case FolderProgress::failed:
-        // 行は残し（子の無い読み終えたフォルダにして頼み直さない）、1 行だけ知らせる。
-        place_explorer_entries(pending.folder, {});
-        state_ = state_.with_command_message(
-            // 読めないフォルダの知らせ（ADR 0162 の決定 5）。名前は置き場 {0}。
-            detail::named_line(core::UiMessage::explorer_folder_unreadable,
-                               state_.display_language(), shown_name(pending.folder), {}));
+        fail_explorer_folder(pending);
         break;
     }
     explorer_folder_.reset();
@@ -934,37 +926,107 @@ std::optional<ExplorerView> EditorController::explorer_view() const
 void EditorController::accept(const WindowActivated &)
 {
     repaint_ = false;
-    refresh_explorer();
+    refresh_explorer(false);
 }
 
 // 操作「エクスプローラーを読み直す」（決め 2 の (c)・面の R と同じ）。
 void EditorController::accept(const RefreshExplorer &)
 {
-    refresh_explorer();
+    refresh_explorer(true);
 }
 
 // 開いていて読み込み済みで見えているフォルダを、届いていないものに重ねずに控えへ足し、足せたら
 // 1 つ頼む（決め 1・3）。読み込み済みの印は残すので、届くまで木は前の中身のまま。面が消えていれば
-// 何もしない。閉じた枝とまだ読んでいない枝は読まない。
-void EditorController::refresh_explorer()
+// 何もしない。閉じた枝とまだ読んでいない枝は読まない。前の読みが失敗したフォルダは手の読み直し
+// だけが頼む（裁定 m1）。
+void EditorController::refresh_explorer(bool by_hand)
 {
     if (!state_.settings().explorer)
     {
         return;
     }
-    const auto &tree = state_.explorer().tree;
     bool marked = false;
-    for (std::size_t node = 0; node < tree.nodes().size(); ++node)
+    for (std::size_t node = 0; node < state_.explorer().tree.nodes().size(); ++node)
     {
-        const auto folder = explorer_refreshable(node) ? tree.path_of(node) : std::nullopt;
-        if (folder.has_value() && mark_explorer_stale(folder.value(), false))
-        {
-            marked = true;
-        }
+        marked = mark_explorer_node(node, by_hand) || marked;
     }
     if (marked)
     {
         request_explorer_folder();
+    }
+}
+
+bool EditorController::mark_explorer_node(std::size_t node, bool by_hand)
+{
+    const auto folder =
+        explorer_refreshable(node) ? state_.explorer().tree.path_of(node) : std::nullopt;
+    return folder.has_value() && (by_hand || !explorer_failed(folder.value())) &&
+           mark_explorer_stale(folder.value(), false, by_hand);
+}
+
+// 面を消している間に新しいファイルを保存していたら、面が出たときに 1 回だけ読み直す（裁定 m2）。
+// 起動で面が最初に出るときは印が無いので、初めての読みだけで二重に読まない。
+void EditorController::refresh_explorer_on_show()
+{
+    if (state_.settings().explorer && explorer_stale_on_show_)
+    {
+        explorer_stale_on_show_ = false;
+        refresh_explorer(false);
+    }
+}
+
+void EditorController::fail_explorer_folder(const ExplorerFolder &pending)
+{
+    if (!explorer_failed(pending.folder))
+    {
+        explorer_failed_.push_back(pending.folder);
+    }
+    // 初めての読みは行を残し、子の無い読み終えたフォルダにする（合図では頼み直さない）。
+    if (!pending.refresh)
+    {
+        place_explorer_entries(pending.folder, {});
+    }
+    if (!pending.refresh || pending.by_hand)
+    {
+        state_ = state_.with_command_message(
+            // 読めないフォルダの知らせ（ADR 0162 の決定 5）。名前は置き場 {0}。
+            detail::named_line(core::UiMessage::explorer_folder_unreadable,
+                               state_.display_language(), shown_name(pending.folder), {}));
+    }
+}
+
+bool EditorController::explorer_failed(const core::FilePath &folder) const
+{
+    return std::ranges::find(explorer_failed_, folder) != explorer_failed_.end();
+}
+
+bool EditorController::take_explorer_asked(const core::FilePath &folder)
+{
+    return std::erase(explorer_asked_, folder) > 0;
+}
+
+// port が仕事中でないのに控えがあるのは、Ctrl+P の面が port を取って読みを止めたとき。読み込み
+// 済みのフォルダ（読み直し）なら控えの先頭へ戻す（まだ読んでいないフォルダは次の探しが拾う）。
+// 手で頼んだ印も戻す。
+void EditorController::requeue_stopped_explorer_folder()
+{
+    if (!explorer_folder_.has_value())
+    {
+        return;
+    }
+    const ExplorerFolder stopped = std::move(explorer_folder_.value());
+    explorer_folder_.reset();
+    if (!stopped.refresh)
+    {
+        return;
+    }
+    if (stopped.by_hand)
+    {
+        explorer_asked_.push_back(stopped.folder);
+    }
+    if (std::ranges::find(explorer_stale_, stopped.folder) == explorer_stale_.end())
+    {
+        explorer_stale_.insert(explorer_stale_.begin(), stopped.folder);
     }
 }
 
@@ -983,14 +1045,21 @@ EditorController::explorer_folder_saved_into(const SaveDocument &intent) const
     const auto parent = core::folder_of(intent.path);
     const auto folder =
         parent.has_value() ? refreshable_explorer_folder(parent.value()) : std::nullopt;
-    if (!folder.has_value())
-    {
-        return std::nullopt;
-    }
+    return folder.has_value() && saves_new_file(intent) ? folder : std::nullopt;
+}
+
+// 面が消えていてルートがあり、保存で新しいファイルが出来るか（裁定 m2）。
+bool EditorController::explorer_stale_on_show(const SaveDocument &intent) const
+{
+    return !state_.settings().explorer && state_.settings().root.has_value() &&
+           saves_new_file(intent);
+}
+
+bool EditorController::saves_new_file(const SaveDocument &intent) const
+{
     const Document &document = state_.document();
-    const bool appears = !document.path.has_value() || document.disk == DiskState::missing ||
-                         !ports_.files.same_file(document.path.value(), intent.path);
-    return appears ? folder : std::nullopt;
+    return !document.path.has_value() || document.disk == DiskState::missing ||
+           !ports_.files.same_file(document.path.value(), intent.path);
 }
 
 // folder と同じフォルダ（core::same_folder の畳み方）の、見えていて読み込み済みの節の経路。
@@ -1013,15 +1082,25 @@ EditorController::refreshable_explorer_folder(const core::FilePath &folder) cons
 // ファイルが無いかもしれない）。
 void EditorController::refresh_explorer_folder(const core::FilePath &folder)
 {
-    if (mark_explorer_stale(folder, true))
+    if (mark_explorer_stale(folder, true, false))
     {
         request_explorer_folder();
     }
 }
 
-bool EditorController::mark_explorer_stale(const core::FilePath &folder, bool in_flight)
+bool EditorController::mark_explorer_stale(const core::FilePath &folder, bool in_flight,
+                                           bool by_hand)
 {
     const bool listing = explorer_folder_.has_value() && explorer_folder_.value().folder == folder;
+    // 手で頼んだら、今読んでいる分の失敗も知らせる（重ねて頼まないとき）か、控えに印を付ける。
+    if (by_hand && listing && !in_flight)
+    {
+        explorer_folder_.value().by_hand = true;
+    }
+    else if (by_hand && std::ranges::find(explorer_asked_, folder) == explorer_asked_.end())
+    {
+        explorer_asked_.push_back(folder);
+    }
     if ((listing && !in_flight) ||
         std::ranges::find(explorer_stale_, folder) != explorer_stale_.end())
     {

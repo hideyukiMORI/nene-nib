@@ -402,7 +402,9 @@ void EditorController::notify_entry_failure(FileEntryFailure failure, const std:
 }
 
 // 操作の後（決定 7）: 親フォルダ 1 つを読み直し、届いたら wanted の行を選ぶ。親が見えていない・
-// 読み込み済みでないときは読まない（選ぶ行も覚えない）。
+// 読み込み済みでないときは読まない（選ぶ行も覚えない）。使う人の操作の結果なので手で頼んだ読み直し
+// （by_hand・失敗したら 1 行知らせる・#2226 の裁定 m1）で、今読んでいるフォルダでも控える（操作の
+// 前に走った読みには変わった後の中身が無い）。
 void EditorController::follow_explorer_change(const core::FilePath &folder,
                                               std::optional<core::FilePath> wanted)
 {
@@ -414,7 +416,10 @@ void EditorController::follow_explorer_change(const core::FilePath &folder,
     ExplorerState explorer = state_.explorer();
     explorer.wanted_path = std::move(wanted);
     state_ = state_.with_explorer(std::move(explorer));
-    refresh_explorer_folder(shown.value());
+    if (mark_explorer_stale(shown.value(), true, true))
+    {
+        request_explorer_folder();
+    }
 }
 
 // 届いたフォルダ folder の中に覚えた行があれば選ぶ。そのフォルダが届いたら印は消す（place_explorer_
@@ -550,7 +555,7 @@ void EditorController::run_explorer_command_key(ExplorerKeyKind key)
     const auto found = std::ranges::find(actions, key, &KeyAction::first);
     if (found == actions.end())
     {
-        refresh_explorer();
+        refresh_explorer(true);
         return;
     }
     begin_explorer_action(found->second);

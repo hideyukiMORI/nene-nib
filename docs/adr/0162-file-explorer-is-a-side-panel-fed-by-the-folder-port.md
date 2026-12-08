@@ -36,11 +36,14 @@ hide の指示（2026-10-28）: ルートを設定してそこからツリー状
 - 開く道が `open_listed` の 1 本・フォルダの読みが `FolderPort` の 1 本: **planned**（契約 `--explorer`・E3 の PR で active）。
 - 面が消えているときの打鍵の道の不変と 8 本の速さ: **active**（QLT-014）。
 - 色のトークンを足さない: **active**（ADR 0008 のレビュー事項）。
+- 読み直しのきっかけは 4 つだけで、見えている読み込み済みのフォルダを 1 つずつ読む（2026-12-08 の追補・#2226）: **active**（契約 `--explorer` の `verify_refresh_after_save_as` `verify_refresh_needs_new_file` `verify_refresh_on_activation` `verify_refresh_operation` `verify_refresh_failure_is_quiet` `verify_refresh_after_showing` `verify_refresh_after_save_while_listing`・`--background-work` の `expect_unmoved` の `WindowActivated`）。
+- 読み直しで開いた枝を引き継ぐ `ExplorerTree::loaded`: **active**（契約 `--explorer-tree` の `verify_reload_keeps_branches` と性質の模型）。
+- 起動・開く・切り替え・上書き保存・打鍵の道で読み直さない: **active**（`verify_quiet_paths` は面が消えている既定の場面・面が出ている場面は `verify_refresh_needs_new_file`）。
 
 ## 結果
 
 得られるもの: ルートからのツリーでファイルを開ける。鍵 1 つで出し入れでき、消えていれば今と同じ。
-失うもの・残る穴: 面を出すと本文が 240 DIP 狭い。外で変わったフォルダは開き直すまで古い。2,000 件超のフォルダは末尾が切れる。
+失うもの・残る穴: 面を出すと本文が 240 DIP 狭い。外で変わったフォルダは開き直すまで古い（→ 2026-12-08 の追補（#2226）で、新しいファイルの保存・前面に戻る・面の出し直し・手の読み直しで読み直す）。2,000 件超のフォルダは末尾が切れる。
 
 ## 却下した選択肢
 
@@ -56,7 +59,7 @@ hide の指示（2026-10-28）: ルートを設定してそこからツリー状
 
 11. **フォルダの読みは 1 つずつ。** `FolderPort` は新しい要求で前の要求をやめる（ADR 0062 決定 6）ので、application は「port が今の仕事（自分の控えか Ctrl+P の面の券）を持たない間だけ、開いていて読んでいないフォルダを木の順に 1 つずつ頼む」。Ctrl+P の面が読み始めたら読みかけの控えは捨て、面の読みが終わった後に頼み直す。決定 5 の「node ごとに 1 つ」はこの形で読む。契約 `verify_one_listing_at_a_time` と `verify_palette_shares_port`。
 12. **5 つ目の意図 `ExplorerRootChosen{folder}`。** 操作 `choose_explorer_root` のダイアログの答えを受ける口。使う人の操作（`keeps_tab_walk` は偽）。
-13. **細部。** 押した時点で面に焦点・ダブルは開く（フォルダは開いたまま）・読めないフォルダは子の無い読み終えた扱い（開き直しても頼み直さない・ルートの作り直しで読む）・面の行数は本文の `VisibleLines`・`EditorFrame` に載せる行は `first_visible` から画面の行数ぶんだけ（全体の数は `total`）・押した行と離した行は節の経路で比べる（間に子が届いても取り違えない）・「…」の行は押しても離しても何もしない。
+13. **細部。** 押した時点で面に焦点・ダブルは開く（フォルダは開いたまま）・読めないフォルダは子の無い読み終えた扱い（開き直しても頼み直さない・ルートの作り直しで読む。→ 手の読み直しは頼み直す・2026-12-08 の追補（#2226）の決定 5）・面の行数は本文の `VisibleLines`・`EditorFrame` に載せる行は `first_visible` から画面の行数ぶんだけ（全体の数は `total`）・押した行と離した行は節の経路で比べる（間に子が届いても取り違えない）・「…」の行は押しても離しても何もしない。
 14. **`WorkCompleted` の中の知らせの例外。** 読めないフォルダの「（読めません）」は `WorkCompleted` の `collect` の中で置く 1 行で、ADR 0062 決定 7 の「`WorkCompleted` は知らせを動かさない」の唯一の例外（読めない結果は使う人の操作の結果として届く）。
 15. **強制の更新。** 決定 9 の「開く道が `open_listed` の 1 本・フォルダの読みが `FolderPort` の 1 本」は PR #1070 の契約 `--explorer`（59 checks）と `verify_quiet_paths` の欄で **active**。
 ## 追補（2026-10-30・#997 の E4）E4 で足した口と凍結した値
@@ -165,3 +168,16 @@ hide の要望（2026-12-02 夜・Issue #2119）の段 1。決定 4 の面の鍵
 9. **契約。** core `--explorer-tree` の `verify_search`（大小・端の起点・折り返し・起点は最後・空とルート名とパス・閉じたフォルダ・範囲の外の起点・行の無い木）。application `--explorer` の `verify_edge_keys`（G・gg・待ちを消す鍵と押し・Home End・行の無い面）・`verify_page_keys`（選択の無い PageDown・送り・端）・`verify_search_keys`（入力行の種類と焦点・incsearch・Esc の戻し・Enter・n の折り返し・`?` と n N の向き・空の Enter）・`verify_search_not_found`（履歴を歩かない・当たりなしの 1 行・n の 1 行・閉じたフォルダ）。窓の鍵の写し（`WM_CHAR` の文字と仮想キー）を送る自動の試験は窓を前に出すので回していない（施主の試用で確かめる）。
 10. **ついでに直した所。** `UiTexts.cpp` の置き場の集合の照合（`same_placeholders`）は 1 回の定数評価の歩数の上限（clang の `-fconstexpr-steps` の既定）に、1 行足しただけで当たった。照合の中身は変えず、値の範囲を前半と後半に分けて 2 つの `static_assert` で見る。
 11. **独立レビューの後（m1〜m3）。** 契約に `--explorer` の `verify_edge_wait_ends`（Ctrl+Tab・面を消して出す の後の g は先頭へ行かない・合図では待ちが残る）・`verify_search_origin_across_arrival`（入力行の間に子が届いても打っている間の当たりと Esc は開いたときの項目へ）・`verify_search_apart_from_body`（Vim のモードで、面の `/` は本文の前の語・hlsearch の語・`/` の履歴・本文の n を変えず、本文の `/` は面の前の語を変えない）を足した。
+
+## 追補（2026-12-08・#2226 の段 1）面の中身を読み直す
+
+hide の報告（Issue #2226・「新規保存しても木に出ない」）の段 1。決定 5 の読みの道（`FolderPort` の `entries`・控え `ExplorerFolder` は 1 つ）はそのままで、読み込み済みのフォルダをもう一度頼むきっかけを足す。外の変更を監視する道（`ReadDirectoryChangesW`）は段 2 で、ここでは作らない。
+
+1. **きっかけは 4 つ。** (a) Nib の保存でファイルが新しく出来るか名前が変わる（無題・名前を付けて・`:w 名前`・`:saveas`・消されたファイルの書き直し）とき、その親フォルダ 1 つ（`explorer_folder_saved_into`・書けた後に頼む）。(b) 窓が前面に戻った合図 `WindowActivated`（ui の `WM_ACTIVATE` の `WA_INACTIVE` 以外・`is_signal` の側で、Ctrl+Tab の歩き・Vim の待ちと録画・`.`・undo を動かさない）。(c) 面を消している間に (a) の保存があったとき、面を出した時点で 1 回（`refresh_explorer_on_show`）。(d) 使う人の読み直し: 操作 `EditorOperation::refresh_explorer`「エクスプローラーを読み直す」（鍵なし・F1 の一覧）と面の `R`（`ExplorerKeyKind::capital_r`）。F5 は `insert_date_time` が先に持つので割り当てない。
+2. **読むのは見えている読み込み済みのフォルダだけ。** 開いていて読み終えていて祖先が全部開いている節（`explorer_refreshable`）。閉じた枝・まだ読んでいない枝・面が消えている間は読まない。起動で面が最初に出るときは初めての読みだけで、(c) の印が無いので二重に読まない。
+3. **1 つずつ・重ねない。** 頼むフォルダは控え `explorer_stale_` に経路で並び、まだ読んでいない開いたフォルダの後に 1 つずつ頼む（port は 1 本で、Ctrl+P の面と共用）。今読んでいるフォルダと控えにあるフォルダは足さない（(a) だけは今読んでいても控える。書く前に走った読みには新しいファイルが無いかもしれない）。面に止められた読み直しは控えの先頭へ戻す。ルートを替えると控えを捨てる。
+4. **届くまで前の行のまま、届いたら経路で引き継ぐ。** `ExplorerTree::loaded` は前に在った同じ名前（バイトの完全一致）のフォルダの開閉・読み終え・`truncated`・下の節を引き継ぐ（関数の意味を広げた）。選んでいた節と面の先頭の行は経路で引き直す（消えていれば近くの番号）。ファイル ⇄ フォルダの入れ替わりは引き継がない。
+5. **失敗の扱い（独立レビュー m1 の設計席の裁定）。** 初めての読みの失敗は今までどおり子の無い読み終えた扱いにして「（読めません）」を 1 行出す。読み直しの失敗は木を前のまま残し（開いた枝・選び・先頭の行を失わない）、(a)〜(c) では知らせない。(d) の手の読み直しの失敗だけ 1 行知らせる。最後の読みが失敗したフォルダ（`explorer_failed_`）は (b) (c) では頼まず、(d) では頼む。読めたら印を外す。消えたフォルダは親の読み直しで行ごと消えるので、それ自身の失敗は黙っていてよい。
+6. **静かな道。** 起動・開く・切り替え・上書き保存・打鍵の道は `FolderPort` を呼ばない（(a) の比べは文字列だけの `same_file` でディスクに触れない）。
+7. **限界。** 1 回の読み直しは木を丸ごと作り直し（不変の木）、控え 1 つごとに節を経路で引く。前面に戻った 1 回の費用は開いたフォルダの数 × 節の数で、大きな木・届かないネットワークのフォルダ（列挙の間 worker がふさがる）での費用は**測っていない**。Nib 自身のダイアログが閉じたときも (b) が届く（害は小さいので残す）。
+8. **契約。** application `--explorer` の `verify_refresh_after_save_as`・`verify_refresh_needs_new_file`・`verify_refresh_on_activation`・`verify_refresh_operation`・`verify_refresh_failure_is_quiet`・`verify_refresh_after_showing`・`verify_refresh_after_save_while_listing`、`--background-work` の `expect_unmoved`（`WindowActivated`）、core `--explorer-tree` の `verify_reload_keeps_branches`、`--operations` の表。ui の `WM_ACTIVATE` → `WindowActivated` の写しは窓の自動の試験が無い（施主の試用で確かめる）。
