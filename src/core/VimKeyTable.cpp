@@ -7,6 +7,7 @@
 #include "VimActionGroup.hpp"
 #include "VimBinding.hpp"
 #include "VimEasyMotionBinding.hpp"
+#include "VimKey.hpp"
 #include "VimMotion.hpp"
 #include "VimMotionBinding.hpp"
 #include "VimOperator.hpp"
@@ -16,15 +17,19 @@
 #include "VimSpecialKey.hpp"
 #include "VimTextObject.hpp"
 #include "VimTextObjectBinding.hpp"
+#include "VimWhichWrap.hpp"
 #include "VimWindowBinding.hpp"
 #include "VimWindowCommand.hpp"
 #include "VimWindowResizeBinding.hpp"
 #include "VimWordClass.hpp"
+#include "VimWrapKey.hpp"
 
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <tuple>
 #include <utility>
+#include <variant>
 
 namespace nenenib::core
 {
@@ -602,7 +607,85 @@ static_assert(every_action_has_one_row(),
 static_assert(
     every_alignment_has_one_row(),
     "only the vertical alignment actions have exactly one row in the meaning table (CPP-012)");
+
+// 'whichwrap' の左右の動作の組（#2213）: 行の端で止まる動作・行をまたぐ動作。Vim の nv_left /
+// nv_right は鍵によらず同じ道で、違うのは端で隣の行へ移るかだけ。
+constexpr std::array<std::pair<VimAction, VimAction>, 2> horizontal_pairs{{
+    {VimAction::move_left, VimAction::space_left},
+    {VimAction::move_right, VimAction::space_right},
+}};
+
+// 'whichwrap' が名指す NORMAL / VISUAL の左右の文字の鍵（#2213）:
+// 鍵・旗の鍵。向き（どちらの組か）は normal_bindings
+// の行（vim_action_for）から引き、ここに動作を書かない（レビュー m3）。
+constexpr std::array<std::pair<char32_t, VimWrapKey>, 3> horizontal_characters{{
+    {U'h', VimWrapKey::h},
+    {U'l', VimWrapKey::l},
+    {U' ', VimWrapKey::space},
+}};
+
+// 特別な鍵: 鍵・旗の鍵・向き。特別な鍵の動作の行はここだけ（normal_special と visual_special は
+// この表を引く）。
+constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizontal_specials{{
+    {VimSpecialKey::backspace, VimWrapKey::backspace, VimAction::move_left},
+    {VimSpecialKey::arrow_left, VimWrapKey::arrow_left, VimAction::move_left},
+    {VimSpecialKey::arrow_right, VimWrapKey::arrow_right, VimAction::move_right},
+}};
+
+// 向きの動作（組のどちらでも）を、旗があればまたぐ側・無ければ止まる側へ。
+[[nodiscard]] std::optional<VimAction> wrapped_or_stopped(std::optional<VimAction> action,
+                                                          bool wraps) noexcept
+{
+    for (const auto &[stopped, wrapping] : horizontal_pairs)
+    {
+        if (action == stopped || action == wrapping)
+        {
+            return wraps ? wrapping : stopped;
+        }
+    }
+    return action;
+}
+
+[[nodiscard]] std::optional<VimAction> horizontal_character(char32_t key,
+                                                            VimWhichWrap wraps) noexcept
+{
+    for (const auto &[bound, wrap_key] : horizontal_characters)
+    {
+        if (bound == key)
+        {
+            return wrapped_or_stopped(vim_action_for(key), vim_wraps(wraps, wrap_key));
+        }
+    }
+    return std::nullopt;
+}
+
+[[nodiscard]] std::optional<VimAction> horizontal_special(VimSpecialKey key,
+                                                          VimWhichWrap wraps) noexcept
+{
+    for (const auto &[bound, wrap_key, direction] : horizontal_specials)
+    {
+        if (bound == key)
+        {
+            return wrapped_or_stopped(direction, vim_wraps(wraps, wrap_key));
+        }
+    }
+    return std::nullopt;
+}
 } // namespace
+
+[[nodiscard]] std::optional<VimAction> vim_horizontal_action_for(const VimKey &key,
+                                                                 VimWhichWrap wraps) noexcept
+{
+    if (const auto *const character = std::get_if<VimCharacter>(&key))
+    {
+        return horizontal_character(character->code, wraps);
+    }
+    if (const auto *const special = std::get_if<VimSpecialKey>(&key))
+    {
+        return horizontal_special(*special, wraps);
+    }
+    return std::nullopt;
+}
 
 [[nodiscard]] std::optional<VimAction> vim_action_for(char32_t key) noexcept
 {

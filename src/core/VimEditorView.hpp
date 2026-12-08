@@ -15,6 +15,7 @@
 #include "VimRowLanding.hpp"
 #include "VimTabs.hpp"
 #include "VimViewport.hpp"
+#include "VimWhichWrap.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -59,6 +60,10 @@ struct VimEditorView
     // 窓の記憶（EditorState::vim_indent）から写し、engine は `>` `<`（行・VISUAL・矩形）と
     // autoindent の字下げを作り直すときだけ読む。既定は本物の Vim の既定（sw=8・noet・nosr）。
     VimIndent indent{};
+    // 'whichwrap' の旗（#2213 の段 1）。controller が窓の記憶（EditorState::vim_whichwrap）の
+    // 文字列から写し、engine は左右の鍵と `~` と INSERT の `<Left>` `<Right>` が行の端で隣の行へ
+    // 移るかを vim_wraps で読む。既定は本物の Vim の既定（b,s）。
+    VimWhichWrap whichwrap = vim_default_which_wrap;
     // 回数なしの `Ctrl-w > < + -` の升の数（設定の `pane_resize_step` と `pane_resize_step_vim`・
     // #1972）。controller が vim_uncounted_pane_cells で置き、既定は本物の Vim と同じ 1。
     std::int32_t uncounted_pane_cells = 1;

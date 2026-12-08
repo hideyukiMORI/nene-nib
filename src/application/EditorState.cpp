@@ -380,6 +380,24 @@ EditorState EditorState::with_vim_indent(core::VimIndent indent) const
     return next;
 }
 
+const std::string &EditorState::vim_whichwrap() const noexcept
+{
+    return vim_whichwrap_;
+}
+
+core::VimWhichWrap EditorState::vim_which_wrap_flags() const noexcept
+{
+    return vim_which_wrap_flags_;
+}
+
+EditorState EditorState::with_vim_whichwrap(std::string whichwrap) const
+{
+    EditorState next(*this);
+    next.vim_which_wrap_flags_ = core::vim_which_wrap_of(whichwrap);
+    next.vim_whichwrap_ = std::move(whichwrap);
+    return next;
+}
+
 const std::optional<CommandInput> &EditorState::command_input() const noexcept
 {
     return command_input_;

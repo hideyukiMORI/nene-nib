@@ -264,8 +264,7 @@ using ShiftBy = std::pair<VimOperator, std::size_t>;
 using JoinedLines = std::pair<LineNumber, LineNumber>;
 [[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
                                    bool inserts_space);
-[[nodiscard]] VimStep swapped_characters(const VimState &state, const TextBuffer &text,
-                                         Offset caret);
+[[nodiscard]] VimStep swapped_characters(const VimState &state, const VimEditorView &view);
 [[nodiscard]] VimOperator operation_of(const VimState &state) noexcept;
 // オペレータを範囲に効かせる 1 本。本文は view.text、行単位の `c` は view.autoindent を読む。
 [[nodiscard]] VimStep performed(const VimState &state, const VimEditorView &view, Offset caret,
