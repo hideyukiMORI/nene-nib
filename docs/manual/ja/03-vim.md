@@ -113,7 +113,7 @@ NORMAL で `:` を打つと、画面の下に命令を打つ行が出ます。�
 | 元に戻す・やり直す | `Ctrl+Z`・`Ctrl+Y` | `u`・`Ctrl+R` |
 | ファイルを開く | `Ctrl+O` | `Ctrl+Shift+O`（`Ctrl+O` は前にいた位置へ戻る Vim のキー） |
 | タブを閉じる | `Ctrl+W` | `Ctrl+F4` か `:q`（`Ctrl+W` は Vim の画面の分割のキー） |
-| 新しいタブ | `Ctrl+T`・`Ctrl+N` | `Ctrl+T`（`Ctrl+N` は Vim のキー） |
+| 新しいタブ | `Ctrl+T`・`Ctrl+N` | `Ctrl+T`（INSERT の間は Vim の字下げのキー・`Ctrl+N` は Vim のキー） |
 | ブックマーク | `Ctrl+D` | `Ctrl+Shift+D` |
 | 検索・置換・行へ移動 | `Ctrl+F`・`Ctrl+H`・`Ctrl+G` | `/`・`:s`・`:120` など（`Ctrl+F`・`Ctrl+H`・`Ctrl+G` は Vim の働き） |
 
@@ -155,10 +155,12 @@ NeNe Nib の Vim の操作は、Vim を組み込んだものではなく、一�
 | 数を増やす・減らす | `Ctrl+A` `Ctrl+X`、VISUAL の `g Ctrl+A` |
 | テキストオブジェクト | `iw` `aw` `iW` `aW`、引用符（`i"` `a"` など）、括弧（`i(` `a{` など。`b` `B` も使えます）、`ip` `ap` `is` `as` `it` `at` |
 | INSERT に入る | `i` `a` `I` `A` `gI` `o` `O`（回数を付けられます）、`gi` |
-| INSERT の中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {レジスタ}`、`Ctrl+O`（NORMAL の命令を 1 つ） |
+| INSERT の中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {レジスタ}`、`Ctrl+O`（NORMAL の命令を 1 つ）、*new in 1.4.0* 字下げを 1 段深く・浅く `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`） |
 | 繰り返し・取り消し | `.`（VISUAL でも）、`u`、`Ctrl+R` |
 
 `:set autoindent`（`ai`）を有効にすると、INSERT の `Enter` と `o` `O` `cc` `S` で、今の行の字下げを次の行にも付けます。はじめは無効です。
+
+*new in 1.4.0* `:set smartindent`（`si`）を有効にすると、`{` で終わる行や `if` `else` `while` `do` `for` `switch` で始まる行の次の行を 1 段深くし、新しい行の最初に打った `}` は対になる `{` の行の字下げに戻し、`#` で始まる行は字下げを外します（INSERT の `Enter` と `o` `O`）。はじめは無効です。
 
 ### VISUAL と矩形
 
@@ -256,7 +258,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 
 `:map` で決めた割り当ては、設定ファイルに保存され、次に起動したときも「Vim」モードで使えます。
 
-`:set` は、Vim の短い名前（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww`）と、Vim と同じ書き方（`:set ic scs` のように 1 行に複数・`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`・`:se` `:setl` `:setg`）を受け付けます。Vim の操作にかかわる主な設定は次のとおりです。
+`:set` は、Vim の短い名前（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww` `si`）と、Vim と同じ書き方（`:set ic scs` のように 1 行に複数・`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`・`:se` `:setl` `:setg`）を受け付けます。Vim の操作にかかわる主な設定は次のとおりです。
 
 | 設定 | 働き | 既定値 |
 |---|---|---|
@@ -267,8 +269,9 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 | `scrolloff=` | キャレットの上下に残す行の数 | 0 |
 | `autoindent` | 改行で字下げを次の行にも付ける | 無効 |
 | `shiftwidth=`（`sw`） | `>` `<` で字下げを動かす桁の数（`0` はタブの幅の 8） | 8 |
-| `expandtab`（`et`） | `>` `<` と `autoindent` の字下げを、タブ文字ではなく空白で書く | 無効 |
+| `expandtab`（`et`） | `>` `<`・`autoindent`・`smartindent`・INSERT の `Ctrl+T` `Ctrl+D` の字下げを、タブ文字ではなく空白で書く | 無効 |
 | `shiftround`（`sr`） | `>` `<` で、字下げを `shiftwidth` の倍数にそろえる | 無効 |
+| `smartindent`（`si`） | `{` の後と `}` と `#` の行で、新しい行の字下げを C の書き方に合わせる | 無効 |
 | `whichwrap=`（`ww`） | 行頭・行末で隣の行へ移るキー（`b` `<BS>`・`s` `<Space>`・`h` `l`・`<` `>` が NORMAL と VISUAL の `<Left>` `<Right>`・`~`・`[` `]` が INSERT の `<Left>` `<Right>`） | `b,s` |
 | `clipboard=unnamed` | 無名レジスタを Windows のクリップボードと共有する | 無効 |
 
@@ -288,6 +291,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 - NORMAL の `R` と、VISUAL の `S`
 - 「Vim」モードで、マウスのドラッグで VISUAL にすること
 - commentary と surround
+- 字下げの設定のうち `cindent` `copyindent` `preserveindent` `smarttab`、`=` と `gq`
 - `:w` などのファイル名での `%` や `*` の展開
 - すべてのタブを保存する `:wa` `:wqa` `:xa`
 - 番号でタブへ移る `:b {N}`、回数つきの `:bnext {N}`、最後に使ったタブの後ろへ動かす `:tabmove #`
@@ -322,7 +326,7 @@ NeNe Nib のタブ文字の幅は、いつも 8 です。`:set` で今と同じ�
 
 `whichwrap` も Vim と同じ書き方で変えられます（たとえば `:set ww+=h,l,<,>,[,]` で、矢印と `h` `l` が行をまたぎます）。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `b,s` に戻ります。`h` `l` の旗は Vim と同じく `X`（`dh`）と `x` `s` `<Del>`（`dl` `cl`）にも効きます。置けない字を書いたときの知らせは `E539: Illegal character` で、Vim のように字と打った形（`<z>: ww=b,z`）は添えません。
 
-`shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `sw=8` `noet` `nosr` に戻ります。`expandtab` でも、INSERT の `Tab` キーはタブ文字を入れます（`softtabstop` と `Tab` キーは後の版で入れます）。
+`shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `sw=8` `noet` `nosr` に戻ります。`expandtab` でも、INSERT の `Tab` キーはタブ文字を入れます（`softtabstop` と `Tab` キーは後の版で入れます）。INSERT の `Ctrl+T` `Ctrl+D` は Vim と同じく、`shiftround` にかかわらず字下げを `shiftwidth` の倍数にそろえます。`smartindent` も同じく保存せず、次に起動すると `nosi` に戻ります。`smartindent` の `cinwords` は Vim の既定（`if,else,while,do,for,switch`）のまま変えられません。
 
 ### そのほか
 

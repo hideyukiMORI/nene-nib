@@ -14,6 +14,7 @@
 #include "VimBlockInsert.hpp"
 #include "VimBlockRange.hpp"
 #include "VimCharacterSearchInvocation.hpp"
+#include "VimIndentMarks.hpp"
 #include "VimInsertCompletion.hpp"
 #include "VimKeyTable.hpp"
 #include "VimLastVisual.hpp"
@@ -250,9 +251,10 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 [[nodiscard]] OffsetRange removed_lines_range(const TextBuffer &text, const VimMotionRange &range);
 [[nodiscard]] VimStep removed_exactly(const VimState &state, const TextBuffer &text,
                                       const VimMotionRange &range);
-// 行単位の `c` は autoindent なら 1 行目の字下げを残す（Vim の op_change の b_p_ai・#1086）。
-[[nodiscard]] VimStep changed(const VimState &state, const TextBuffer &text,
-                              const VimMotionRange &range, bool autoindent);
+// 行単位の `c` は autoindent なら 1 行目の字下げを残し（Vim の op_change の b_p_ai・#1086）、
+// 'smartindent' の印を立てる（op_change の can_si = may_do_si()・#2194）。
+[[nodiscard]] VimStep changed(const VimState &state, const VimEditorView &view,
+                              const VimMotionRange &range);
 [[nodiscard]] VimStep yanked(const VimState &state, const TextBuffer &text, Offset caret,
                              const VimMotionRange &range);
 [[nodiscard]] std::string cased_text(std::string_view text, VimOperator operation);
@@ -261,6 +263,11 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 // 字下げを動かす向き（shift_right / shift_left）と回数。回数は VISUAL の回数で、NORMAL は 1
 // （Vim の op_shift の amount）。
 using ShiftBy = std::pair<VimOperator, std::size_t>;
+// 動かした後の字下げの桁（Vim の shift_line・`>` `<` と INSERT の `Ctrl-t` `Ctrl-d` と
+// 'smartindent' が共用する 1 本・#2194）。indent.shift_round なら丸め、noshiftround は
+// shiftwidth × 回数だけ動かし、左は 0 で止まる。大きすぎる桁は値なし。
+[[nodiscard]] std::optional<std::size_t> shifted_columns(std::size_t columns, ShiftBy shift,
+                                                         const VimIndent &indent) noexcept;
 [[nodiscard]] std::optional<std::string> shifted_line(std::string_view line, ShiftBy shift,
                                                       const VimIndent &indent, std::size_t limit);
 [[nodiscard]] VimStep shifted(const VimState &state, const VimEditorView &view,
@@ -387,13 +394,32 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
                                      VimSpecialKey key);
 [[nodiscard]] VimStep insert_character(const VimState &state, const VimEditorView &view,
                                        VimCharacter key);
-// autoindent の字下げ（VimStepInsert.cpp・#1086）。[from, limit) の頭の空白と Tab のバイト数と、
-// その桁の数から作り直した字下げ（Vim の get_indent_str と set_indent・作り直しは vim_indent_text
-// の 1 本で、noexpandtab は Tab と残りの空白、expandtab は全部空白・#2088）。`o` `O` と
-// INSERT の改行は作り直し、行単位の `c` は元の字下げを残す。
+// autoindent の字下げ（VimStepInsert.cpp・#1086）。[from, limit) の頭の空白と Tab のバイト数。
 [[nodiscard]] std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limit);
-[[nodiscard]] std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
-                                         const VimIndent &indent);
+// [floor, caret) の終わりの空白と Tab のバイト数（#1086・Vim の truncate_spaces と stop_insert の
+// 後ろ向きの歩き）。キャレットの手前の窓だけを読む。
+[[nodiscard]] std::size_t trailing_blank_bytes(const TextBuffer &text, Offset floor, Offset caret);
+// INSERT の字下げ（VimStepIndent.cpp・#2194 の段 1）。
+// - opens_indented: 改行と `o` `O` が新しい行に字下げを写すか（'autoindent' か 'smartindent'）。
+// - opened_indent: 新しい行の字下げと印（Vim の open_line）。開く行はキャレットの行。splits は
+//   INSERT の改行でキャレットで割るか（`o` `O` は偽）、below は下へ開くか。桁は頭の空白と Tab を
+//   indent_cells の 1 本で数え（ADR 0193 の決定 7）、作り直しは `>` `<` と同じ vim_indent_text
+//   （ADR 0196 の決定 4）。
+// - opened_marks: 新しい行に入るときの印（Vim の can_si = may_do_si()）。open_line と行単位の
+//   `c`（op_change）の 2 つの入口が呼ぶ 1 本。
+// - smart_indented_character: 打った `{` `}` `#` が字下げを直した置き換え（Vim の ins_try_si・
+//   直さないなら空）。
+// - insert_shifted: `Ctrl-t` `Ctrl-d`（`0 Ctrl-d` `^ Ctrl-d` を含む・Vim の ins_shift）。
+// どれも回数の鍵の列には足さない（呼び手の insert_recorded）。
+using OpenedIndent = std::pair<std::string, VimIndentMarks>;
+[[nodiscard]] bool opens_indented(const VimEditorView &view) noexcept;
+[[nodiscard]] VimIndentMarks opened_marks(const VimEditorView &view) noexcept;
+[[nodiscard]] OpenedIndent opened_indent(const VimState &state, const VimEditorView &view,
+                                         bool splits, bool below);
+[[nodiscard]] std::optional<VimStep>
+smart_indented_character(const VimState &state, const VimEditorView &view, VimCharacter key);
+[[nodiscard]] VimStep insert_shifted(const VimState &state, const VimEditorView &view,
+                                     VimSpecialKey key);
 // 字下げを写した印（VimState.auto_indented）を鍵の後に保つか消す 1 か所（#1086）。
 [[nodiscard]] VimStep auto_indent_noted(const VimState &before, const TextBuffer &text,
                                         VimStep step, const VimKey &key);

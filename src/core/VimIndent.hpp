@@ -7,21 +7,25 @@
 
 namespace nenenib::core
 {
-// Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。既定は本物の
-// Vim の既定（sw=8・noexpandtab・noshiftround）と同じで、今までの固定の振る舞いのまま。
-// 持つのは application の窓の記憶の 1 組（保存しない）で、controller が VimEditorView.indent に
-// 写す。engine は読むだけ。shift_width の 0 は Vim と同じく tabstop に従う（vim_shift_columns）。
+// Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1 と
+// 'smartindent'・#2194）。既定は本物の Vim
+// の既定（sw=8・noexpandtab・noshiftround）と同じで、今までの固定の振る舞いのまま。 持つのは
+// application の窓の記憶の 1 組（保存しない）で、controller が VimEditorView.indent に 写す。engine
+// は読むだけ。shift_width の 0 は Vim と同じく tabstop に従う（vim_shift_columns）。
 struct VimIndent
 {
     std::size_t shift_width = vim_shift_width;
     bool expand_tab = false;
     bool shift_round = false;
+    // 'smartindent'（#2194 の段 1・Vim と同じく既定は偽）。読むのは engine の INSERT の改行・
+    // `o` `O`・打った `{` `}` `#` だけで、通常モードの Enter は読まない。
+    bool smart_indent = false;
 };
 
 [[nodiscard]] constexpr bool operator==(const VimIndent &left, const VimIndent &right) noexcept
 {
     return left.shift_width == right.shift_width && left.expand_tab == right.expand_tab &&
-           left.shift_round == right.shift_round;
+           left.shift_round == right.shift_round && left.smart_indent == right.smart_indent;
 }
 
 // `>` `<` の 1 段の桁（Vim の get_sw_value）。'shiftwidth' が 0 なら tabstop。

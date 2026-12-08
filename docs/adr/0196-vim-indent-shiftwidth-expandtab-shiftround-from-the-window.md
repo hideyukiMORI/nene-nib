@@ -15,7 +15,7 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 - 本物の Vim の既定（`sw=8 ts=8 sts=0 noet nosr`）は、今の Nib の固定値と全部同じ。既定を変えなければ、既存の fixture は 1 件も動かない。
 - Vim の字下げは、`>` `<` も autoindent も「桁の数を数えて作り直す」形で、noet なら `ts` ごとの Tab と残りの空白、et なら全部空白になる。`shiftround` は行単位の `>` `<` だけに効き、矩形の `>` `<` には効かない。
 - `sw=0` は `ts` に従う。負の `sw`（`sw=-1`・`sw-=100`）と 32 ビットの long に収まらない `sw=2147483648` は E487 で断ったうえで、sw を `ts`（8）に置き直す（`check_num_option_bounds`）。数でない値（`sw=` `sw=4x`）は E521 で、値は変えない。Windows の Vim 9.1 は `sw=99999999999` を 32 ビットで巻いた 1215752191 として受ける（Nib は 2147483647 を超える数を E487 の形で断って 8 に戻す・ここだけ Vim と違う）。
-- `sw` `et` を読むのは本文を書き換える engine の関数 5 つ（`shifted_line` `shift_fits` `blank_between` `shifted_block` `auto_indent_of`）と言語サーバーの整形の値だけで、表示と仮想桁には響かない。
+- `sw` `et` を読むのは本文を書き換える engine の関数 5 つ（`shifted_line` `shift_fits` `blank_between` `shifted_block` `auto_indent_of`）と言語サーバーの整形の値だけで、表示と仮想桁には響かない（#2194 で関数の名前と数が変わった・下の追補）。
 
 値をどこに持つか（窓全体か文書ごとか）・保存するか・推し当てを効かせるかは hide の 5 問（下調べ §6）で決める。段 1 は、その答えに依らない部分だけを入れる（答えは下の「決めた」の節・次の段で入れる）。
 
@@ -24,7 +24,7 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 1. **値は core の `VimIndent{shift_width, expand_tab, shift_round}` の 1 組。** 既定は本物の Vim の既定（`sw=8`・`noexpandtab`・`noshiftround`）で、今までの固定の振る舞いと同じ。1 段の桁は `vim_shift_columns`（`sw=0` は `vim_tab_stop`）の 1 本で、読む側で 0 を読み替えない。
 2. **持つのは application の窓の記憶の 1 組（`EditorState::vim_indent()`）。保存しない。** 窓に 1 つで、タブの切り替えでは変わらない（`display_language` と同じ置き方）。`settings.v6` にも `settings.v7` にも鍵を足さない・設定の codec と設定の画面に触らない・一覧 `session.v2` と自動退避にも書かない。起動し直すと既定に戻る（段 1 の限界）。
 3. **engine は値を `VimEditorView.indent` で受ける**（`autoindent` と同じ道・新しい経路を作らない）。controller が view を作る 1 か所（`EditorControllerVim.cpp`）で `state_.vim_indent()` を写す。engine は設定も窓の記憶も知らないまま。定数 `vim_shift_width` は既定値の名前としてだけ残り、engine の関数は読まない。
-4. **`>` `<` と autoindent は「桁 → 作り直し」の 1 本を共用する。** 桁の数から字下げのバイト列を作るのは `vim_indent_text(桁, indent)`（noet は `ts` ごとの Tab と残りの空白、et は全部空白）で、`shifted_line` と `auto_indent_of` がここを通る。矩形の `>` が割った空白を作り直す `blank_between` も et なら全部空白にする。
+4. **`>` `<` と autoindent は「桁 → 作り直し」の 1 本を共用する。** 桁の数から字下げのバイト列を作るのは `vim_indent_text(桁, indent)`（noet は `ts` ごとの Tab と残りの空白、et は全部空白）で、`shifted_line` と `auto_indent_of`（#2194 で `opened_indent` に置き換え・下の追補）がここを通る。矩形の `>` が割った空白を作り直す `blank_between` も et なら全部空白にする。
    - `shiftround` は行単位の `>` `<`（`>>` `<<`・VISUAL の `>` `<`・`>ip` など）だけに効く（Vim の `shift_line` の round: 今の桁を sw の倍数へ丸めてから残りの回数ぶん動かす。`<` は端数があれば丸めが 1 段に数える）。矩形の `>` `<` には効かない（実測）。
    - 行単位の `c`（`cc` `S`）が残す 1 行目の字下げは今までどおり元のバイトのまま（実測・設定に依らない）。
    - 回数つきの INSERT（`3o` `3A<CR>…`）が 2 周目からを流し直す view（`replayed_rounds` の `replay_view`）にも `indent` を写す（#2091 のレビュー M2）。
@@ -61,6 +61,13 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 5. **`tabstop` は後の段で入れる**（表示と仮想桁の索引と速さのゲート）。`:retab` は入れない。
 
 段 2 の `softtabstop` と INSERT の `<Tab>` `<BS>` `<C-t>` `<C-d>`（`KEY_TABLE` に `<C-t>` の 1 行）は、下調べの段の切り方のまま。
+
+## 追補（2026-12-08・#2194 の段 1・INSERT の `Ctrl-t` `Ctrl-d` と `smartindent`）
+
+- autoindent の字下げを作る `auto_indent_of` は消え、`opened_indent`（`src/core/VimStepIndent.cpp`・Vim の open_line の ai と si を 1 か所で決める）に置き換えた。`sw` `et` `sr` を読む engine の関数は `shifted_line` `shift_fits` `blank_between` `shifted_block` `opened_indent` `insert_shifted` `reindented_typed` の 7 つで、どれも桁は `indent_cells`、作り直しは `vim_indent_text`、桁の移し方は `shifted_columns` の 1 本を通る。
+- INSERT の `Ctrl-t` `Ctrl-d`（`insert_shifted`）は `shifted_columns` を `shift_round=true` で呼ぶ（Vim の `change_indent(..., round=TRUE)`・`shiftround` に依らず丸める・実測）。
+- `smartindent` の 1 段深く・浅くは `deepened` / `shallower` の小さな式（Vim の open_line の did_si と ins_try_si の式・sr なら先に切り下げる）で、`shifted_columns` の丸めとは別の意味（Vim でも別の式）。
+- 'smartindent' の値は `VimIndent.smart_indent`（窓の記憶・保存しない・決めた 2 の段で保存を決める）。印（Vim の `can_si` `did_si` `can_si_back` `old_indent`）は `VimState.indent_marks` で、新しい行に入るときの印を作るのは `opened_marks` の 1 本（open_line と行単位の `c` が呼ぶ）。
 
 ## 却下した選択肢
 

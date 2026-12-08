@@ -91,9 +91,11 @@ constexpr std::size_t blank_window_bytes = 64;
     return unit == ' ' || unit == '\t';
 }
 
-// [floor, caret) の終わりの空白と Tab のバイト数（#1086・Vim の truncate_spaces と stop_insert の
-// 後ろ向きの歩き）。キャレットの手前の窓だけを読む。
-[[nodiscard]] std::size_t trailing_blank_bytes(const TextBuffer &text, Offset floor, Offset caret)
+} // namespace
+
+namespace detail
+{
+std::size_t trailing_blank_bytes(const TextBuffer &text, Offset floor, Offset caret)
 {
     std::size_t count = 0;
     std::size_t window = blank_window_bytes;
@@ -112,6 +114,11 @@ constexpr std::size_t blank_window_bytes = 64;
     }
     return count;
 }
+} // namespace detail
+
+namespace
+{
+using detail::trailing_blank_bytes;
 
 // 字下げを写した行を離れるときに消す範囲と、消した後のカーソル（Vim の stop_insert の did_ai の
 // 歩き・#1086）。キャレットの下が空白なら前向きに、行の終わりまで空白なら行末から後ろ向きに空白と
@@ -268,6 +275,7 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     case VimSpecialKey::delete_key:
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
         return false;
     }
     std::unreachable();
@@ -772,8 +780,9 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
         return auto_indent_escaped(state, view, std::move(step));
     }
     auto typed = typed_text(keys);
-    // autoindent の改行は周ごとに字下げを数え直すので、本文の続きでは作れない（#1086）。
-    if (!typed.has_value() || (view.autoindent && typed.value().contains('\n')))
+    // autoindent と smartindent の改行は周ごとに字下げを数え直すので、本文の続きでは作れない
+    // （#1086・#2194）。
+    if (!typed.has_value() || (detail::opens_indented(view) && typed.value().contains('\n')))
     {
         auto replayed = replayed_rounds(state, view, repeat.remaining, keys);
         if (!replayed.has_value())
@@ -1070,10 +1079,11 @@ first_line_growth(const VimBlockInsert &insert, const TextBuffer &text, const Vi
     }
     return page_step(next, view, direction);
 }
-// autoindent の INSERT の改行（`<CR>` と `<NL>`・Vim の ins_eol → open_line・#1086）。新しい行の
-// 字下げはキャレットの手前の本文の頭の空白と Tab の桁から作り直し、キャレットの後ろの空白と Tab
-// は捨てる（OPENLINE の skipwhite）。字下げを写した印のまま打った改行は、手前の行の終わりの空白も
-// 切る（trunc_line と truncate_spaces・`A<CR><CR>` の 2 行目は空・実測）。印を立てる（did_ai）。
+// autoindent と smartindent の INSERT の改行（`<CR>` と `<NL>`・Vim の ins_eol → open_line・#1086・
+// #2194）。新しい行の字下げはキャレットの手前の本文から opened_indent
+// が決め、キャレットの後ろの空白と Tab は捨てる（OPENLINE の
+// skipwhite）。字下げを写した印のまま打った改行は、手前の行の終わりの 空白も切る（trunc_line と
+// truncate_spaces・`A<CR><CR>` の 2 行目は空・実測）。印を立てる（did_ai）。
 [[nodiscard]] VimStep auto_indented_newline(const VimState &state, const VimEditorView &view,
                                             VimKey key)
 {
@@ -1081,7 +1091,7 @@ first_line_growth(const VimBlockInsert &insert, const TextBuffer &text, const Vi
     const Offset caret = view.selection.caret;
     const LineNumber line = line_of(text, caret);
     const Offset start = text.line_start(line);
-    const std::string indent = detail::auto_indent_of(text, start, caret, view.indent);
+    auto [indent, marks] = detail::opened_indent(state, view, true, true);
     const std::size_t trimmed = state.auto_indented ? trailing_blank_bytes(text, start, caret) : 0;
     const std::size_t skipped = detail::leading_blank_bytes(text, caret, text.line_end(line));
     const Offset begin{caret.value - trimmed};
@@ -1089,10 +1099,21 @@ first_line_growth(const VimBlockInsert &insert, const TextBuffer &text, const Vi
     const Offset rest{begin.value + body.size()};
     VimState next = insert_recorded(state, std::move(key));
     next.auto_indented = true;
+    next.indent_marks = marks;
     return VimStep{std::move(next),
                    VimReplaceRange{OffsetRange{begin, Offset{caret.value + skipped}},
                                    std::move(body), rest, EditBoundary::absorb,
                                    VimLineMarks::shifted}};
+}
+
+// `Ctrl-t` `Ctrl-d`（#2194・Vim の ins_shift）。字下げが変わらなくても redo と回数の鍵の列に載る
+// （ins_shift の AppendCharToRedobuff）。
+[[nodiscard]] VimStep shift_recorded(const VimState &state, const VimEditorView &view,
+                                     VimSpecialKey key)
+{
+    VimStep step = detail::insert_shifted(state, view, key);
+    step.next = insert_recorded(step.next, VimKey{key});
+    return step;
 }
 } // namespace
 
@@ -1118,16 +1139,6 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
     return count;
 }
 
-std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
-                           const VimIndent &indent)
-{
-    const std::size_t blanks = leading_blank_bytes(text, from, limit);
-    // 空白と Tab の列の桁の数（Vim の get_indent_str）は core の indent_cells の 1 本（ADR 0193 の
-    // 決定 7）。作り直しは `>` `<` と同じ vim_indent_text（ADR 0196 の決定 4・#2088）。
-    const std::size_t width = indent_cells(text.text_range(from, Offset{from.value + blanks}));
-    return vim_indent_text(width, indent);
-}
-
 [[nodiscard]] VimStep insert_special(const VimState &state, const VimEditorView &view,
                                      VimSpecialKey key)
 {
@@ -1138,8 +1149,9 @@ std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
     case VimSpecialKey::escape:
         return left_insert(state, view);
     case VimSpecialKey::enter:
-        return view.autoindent ? auto_indented_newline(state, view, VimKey{key})
-                               : VimStep{insert_recorded(state, VimKey{key}), VimNewLine{}};
+        return detail::opens_indented(view)
+                   ? auto_indented_newline(state, view, VimKey{key})
+                   : VimStep{insert_recorded(state, VimKey{key}), VimNewLine{}};
     case VimSpecialKey::backspace:
         return erase_recorded(insert_erased(state, text, caret), key);
     case VimSpecialKey::arrow_left:
@@ -1162,7 +1174,9 @@ std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
         return insert_deleted_recorded(state, text, caret);
     case VimSpecialKey::control_r:
         return started_prefix(state, VimPrefix::insert_register);
+    case VimSpecialKey::control_t:
     case VimSpecialKey::control_d:
+        return shift_recorded(state, view, key);
     case VimSpecialKey::control_f:
     case VimSpecialKey::control_b:
     // INSERT の Ctrl+V は窓が OS の貼付のまま扱うのでここへ来ない（ADR 0035 の決定 9）。
@@ -1193,8 +1207,16 @@ std::string auto_indent_of(const TextBuffer &text, Offset from, Offset limit,
 {
     if (key.code == line_feed)
     {
-        return view.autoindent ? auto_indented_newline(state, view, VimKey{key})
-                               : VimStep{insert_recorded(state, VimKey{key}), VimNewLine{}};
+        return detail::opens_indented(view)
+                   ? auto_indented_newline(state, view, VimKey{key})
+                   : VimStep{insert_recorded(state, VimKey{key}), VimNewLine{}};
+    }
+    // 'smartindent' の `{` `}` `#`（#2194・Vim の ins_try_si）。
+    auto smart = detail::smart_indented_character(state, view, key);
+    if (smart.has_value())
+    {
+        smart.value().next = insert_recorded(smart.value().next, VimKey{key});
+        return std::move(smart).value();
     }
     std::string utf8;
     append_utf8(utf8, key.code);
@@ -1276,6 +1298,7 @@ namespace
     case VimSpecialKey::delete_key:
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
         return false;
     }
     std::unreachable();
@@ -1337,6 +1360,7 @@ namespace
     case VimSpecialKey::delete_key:
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
         return false;
     }
     std::unreachable();
@@ -1473,13 +1497,52 @@ namespace
     {
         return erase_keeps_indent(text, step.effect);
     }
+    // `Ctrl-t` `Ctrl-d` の後は行が空白だけなら保つ（Vim の ins_shift の `did_ai &&
+    // *skipwhite(ml_get_curline()) != NUL`・#2194）。
+    // 判定は insert_shifted が置いた印。
+    const auto *const shifting = std::get_if<VimSpecialKey>(&key);
+    if (shifting != nullptr &&
+        (*shifting == VimSpecialKey::control_t || *shifting == VimSpecialKey::control_d))
+    {
+        return step.next.auto_indented;
+    }
     return false;
+}
+
+// 'smartindent' と `Ctrl-d` の印（VimState.indent_marks・#2194）を鍵の後に保つか消す。改行は印を
+// 自分で立てる。直前に打った文字（`0 Ctrl-d` の `0`）は打った文字の鍵でだけ覚える。`}` `#` `{` が
+// 字下げを直せる印は、何も打たずに鍵が素通りした（名前を待つ `Ctrl-r`・端で動かない矢印・何も
+// 消せない消す鍵）ときだけ保ち、打った文字・消した鍵・`Ctrl-t` `Ctrl-d`・動いた矢印などで消す（Vim
+// の insertchar・ins_bs・ins_shift・stop_insert）。
+[[nodiscard]] VimStep indent_marks_noted(const VimState &before, VimStep step, const VimKey &key)
+{
+    if (before.mode != VimMode::insert || breaks_line(key))
+    {
+        return step;
+    }
+    VimIndentMarks &marks = step.next.indent_marks;
+    const auto *const character = std::get_if<VimCharacter>(&key);
+    marks.last_typed =
+        character != nullptr && !before.input_wait.has_value() ? character->code : char32_t{};
+    const auto *const special = std::get_if<VimSpecialKey>(&key);
+    const bool passed =
+        (before.input_wait.has_value() && std::holds_alternative<VimNoEffect>(step.effect)) ||
+        (special != nullptr && *special == VimSpecialKey::control_r) ||
+        moved_nothing(key, step.effect) || erased_nothing(key, step.effect);
+    if (!passed)
+    {
+        marks.can_adjust = false;
+        marks.indented = false;
+        marks.can_back = false;
+    }
+    return step;
 }
 } // namespace
 
 VimStep auto_indent_noted(const VimState &before, const TextBuffer &text, VimStep step,
                           const VimKey &key)
 {
+    step = indent_marks_noted(before, std::move(step), key);
     if (!before.auto_indented || before.mode != VimMode::insert ||
         keeps_auto_indent(before, text, step, key))
     {
