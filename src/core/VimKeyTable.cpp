@@ -791,6 +791,7 @@ constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizo
     case VimSpecialKey::delete_key:
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
         return std::nullopt;
     }
     std::unreachable();
@@ -828,6 +829,7 @@ constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizo
     case VimSpecialKey::delete_key:
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
         return std::nullopt;
     }
     std::unreachable();

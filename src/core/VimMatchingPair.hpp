@@ -26,4 +26,10 @@ namespace nenenib::core
 [[nodiscard]] std::optional<Offset> matched_bracket(const TextBuffer &text, Offset bracket,
                                                     OffsetRange window,
                                                     std::span<const OffsetRange> skipped);
+
+// at より前（at の文字は数えない）にある、対応の取れていない開き open の位置（Vim の findmatch に
+// 探す括弧を渡した形・'smartindent' の `}` と `)` が読む・#2194）。`%` と同じ走査で、引用符の内側と
+// 奇数個の `\` が前にある括弧は数えない。open が開きの括弧でない・見つからないときは nullopt。
+[[nodiscard]] std::optional<Offset> unmatched_open_before(const TextBuffer &text, Offset at,
+                                                          char open);
 } // namespace nenenib::core

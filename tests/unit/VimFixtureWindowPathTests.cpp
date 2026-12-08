@@ -28,6 +28,7 @@
 #include "OperationKey.hpp"
 #include "PasteCommand.hpp"
 #include "Scopes.hpp"
+#include "SearchHop.hpp"
 #include "SubmitCommand.hpp"
 #include "TabKey.hpp"
 #include "TabKeyTable.hpp"
@@ -37,6 +38,7 @@
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
 #include "VimMode.hpp"
+#include "VimSearchDirection.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimTestSupport.hpp"
 
@@ -77,12 +79,14 @@ constexpr std::size_t untypable_control = 0;
 constexpr std::size_t insert_ordinary_control = 1;
 // 補完の鍵のうち窓が Vim の鍵として送らない形（#1845）。`Ctrl+N` は INSERT の外では送らず、
 // `Ctrl+P` は補完の面が開いていなければファイルの一覧を開く（engine は Vim どおりに扱えるので、
-// fixture は engine の道で全部の形を持つ）。この理由の飛ばしだけは 0 件でなくてよい。
+// fixture は engine の道で全部の形を持つ）。この理由の飛ばしだけは 0 件でなくてよい。INSERT の外の
+// `Ctrl+T`（窓は新しいタブ・#2194）も同じ理由に数える。
 constexpr std::size_t completion_unsent = 2;
 constexpr std::array<std::string_view, 3> skip_reasons{
     "a control character other than Tab (WM_CHAR drops it and no key sends it)",
     "INSERT Ctrl+V / A / X / E / Y (the window sends the OS paste, select all, cut or nothing)",
-    "Ctrl+N outside INSERT or Ctrl+P with the completion closed (the window sends no Vim key)"};
+    "Ctrl+N or Ctrl+T outside INSERT or Ctrl+P with the completion closed (the window sends no "
+    "Vim key)"};
 
 [[nodiscard]] bool control_character(char32_t code) noexcept
 {
@@ -162,6 +166,9 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     // 入力行は Vim の行。
     case core::VimSpecialKey::control_p:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::history_older}};
+    // 入力行の Ctrl+T は incsearch の前の当たり（press_command_control_key・ADR 0043 の決定 4）。
+    case core::VimSpecialKey::control_t:
+        return app::EditorIntent{app::SearchHop{core::VimSearchDirection::backward}};
     case core::VimSpecialKey::page_up:
     case core::VimSpecialKey::page_down:
     case core::VimSpecialKey::control_d:
@@ -209,6 +216,14 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     case core::VimSpecialKey::control_n:
     case core::VimSpecialKey::control_p:
         return completion_send(key, mode, face_shown);
+    // Ctrl+T は INSERT でだけ操作の表（新しいタブ）より先に Vim の鍵（#2194・ui の
+    // vim_insert_key の写し）。
+    case core::VimSpecialKey::control_t:
+        if (mode != core::VimMode::insert)
+        {
+            return std::unexpected(completion_unsent);
+        }
+        return press;
     // INSERT の Ctrl+E / Ctrl+Y は補完の面が開いている間だけ Vim の鍵（#1845）。
     case core::VimSpecialKey::control_e:
     case core::VimSpecialKey::control_y:

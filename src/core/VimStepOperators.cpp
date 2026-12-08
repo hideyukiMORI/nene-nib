@@ -888,11 +888,12 @@ namespace
     }
     return (steps + amount) * width;
 }
+} // namespace
 
-// 動かした後の字下げの桁（Vim の shift_line）。noshiftround は shiftwidth × amount だけ動かし、左は
-// 0 で止まる。大きすぎる桁は値なし。
-[[nodiscard]] std::optional<std::size_t> shifted_columns(std::size_t columns, ShiftBy shift,
-                                                         const VimIndent &indent) noexcept
+namespace detail
+{
+std::optional<std::size_t> shifted_columns(std::size_t columns, ShiftBy shift,
+                                           const VimIndent &indent) noexcept
 {
     const std::size_t width = vim_shift_columns(indent);
     if (indent.shift_round)
@@ -911,10 +912,7 @@ namespace
     }
     return columns + moved;
 }
-} // namespace
 
-namespace detail
-{
 // 1 行の字下げを動かして作り直す（決定 11・Vim の shift_line と set_indent・#2088）。空行は動かさ
 // ない（Vim の op_shift）。作り直す字下げは vim_indent_text の 1 本（noexpandtab は tabstop ごとの
 // Tab と残りの空白、expandtab は全部空白）。作った行が limit バイトを超えるなら、作る前に値なし

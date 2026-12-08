@@ -380,8 +380,9 @@ void EditorWindow::press_key(WPARAM word)
         press_command_key(word);
         return;
     }
-    // Vim の INSERT の補完の鍵は操作の表（Ctrl+P の一覧）より先に引く（#1845）。
-    if (press_tab_key(word) || press_vim_completion_key(word))
+    // Vim の INSERT の補完の鍵は操作の表（Ctrl+P の一覧）より先に引く（#1845）。INSERT の字下げの
+    // Ctrl+T はタブの鍵（新しいタブ）より先に引く（#2194）。
+    if (press_vim_insert_key(word) || press_tab_key(word) || press_vim_completion_key(word))
     {
         return;
     }
@@ -433,6 +434,22 @@ bool EditorWindow::press_vim_completion_key(WPARAM word)
                            !controller_.explorer_focused();
     const auto key = vim_completion_key(word, held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU),
                                         inserting, controller_.completion_active());
+    if (!key.has_value())
+    {
+        return false;
+    }
+    send(application::VimKeyPress{core::VimKey{key.value()}});
+    return true;
+}
+
+// Vim の INSERT の字下げの鍵（#2194）。どの鍵を engine へ渡すかは表の関数 vim_insert_key が決め、
+// 何が起きるかは engine が決める。扱ったら true。
+bool EditorWindow::press_vim_insert_key(WPARAM word)
+{
+    const bool inserting = mode_ == core::EditMode::vim && vim_mode_ == core::VimMode::insert &&
+                           !controller_.explorer_focused();
+    const auto key =
+        vim_insert_key(word, held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU), inserting);
     if (!key.has_value())
     {
         return false;

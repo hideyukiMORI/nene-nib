@@ -2153,7 +2153,7 @@ void verify_vim_count_insert_replay_crlf()
 // 数の増減は Ctrl-a と Ctrl-x だけが 0x01 と 0x18 で、ほかの特別な鍵は文字を持たない。
 // 特別な鍵の数。鍵を足すと下の switch がコンパイルで落ちる（-Wswitch-enum・CPP-002）ので、数と
 // 最後の鍵を直してから表を見直す（#2016 のレビュー 推奨 2）。
-constexpr std::size_t special_key_count = 26;
+constexpr std::size_t special_key_count = 27;
 
 [[nodiscard]] consteval bool named_special_key(VimSpecialKey key) noexcept
 {
@@ -2185,13 +2185,14 @@ constexpr std::size_t special_key_count = 26;
     case VimSpecialKey::delete_key:
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
         return true;
     }
     std::unreachable();
 }
 
-static_assert(named_special_key(VimSpecialKey::control_p) &&
-                  std::to_underlying(VimSpecialKey::control_p) + 1U == special_key_count,
+static_assert(named_special_key(VimSpecialKey::control_t) &&
+                  std::to_underlying(VimSpecialKey::control_t) + 1U == special_key_count,
               "the special keys are counted to their last value");
 
 void verify_vim_special_key_characters()

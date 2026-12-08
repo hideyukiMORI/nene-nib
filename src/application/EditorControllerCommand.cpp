@@ -387,6 +387,7 @@ command_edit_of(core::VimSpecialKey key) noexcept
     case VimSpecialKey::control_x:
     case VimSpecialKey::control_o:
     case VimSpecialKey::control_y:
+    case VimSpecialKey::control_t:
         return std::nullopt;
     }
     std::unreachable();
@@ -405,7 +406,7 @@ command_edit_of(core::VimSpecialKey key) noexcept
             return false;
         }
     }
-    for (std::uint8_t value = 0; value <= std::to_underlying(core::VimSpecialKey::control_p);
+    for (std::uint8_t value = 0; value <= std::to_underlying(core::VimSpecialKey::control_t);
          ++value)
     {
         const auto key = static_cast<core::VimSpecialKey>(value);

@@ -113,7 +113,7 @@ Vim mode gives priority to Vim keys, so some keys work differently from Basic mo
 | Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R` |
 | Open a file | `Ctrl+O` | `Ctrl+Shift+O` (`Ctrl+O` is the Vim key that goes back to where you were before) |
 | Close a tab | `Ctrl+W` | `Ctrl+F4` or `:q` (`Ctrl+W` is the Vim key for split windows) |
-| New tab | `Ctrl+T` / `Ctrl+N` | `Ctrl+T` (`Ctrl+N` is a Vim key) |
+| New tab | `Ctrl+T` / `Ctrl+N` | `Ctrl+T` (in INSERT it is the Vim indent key; `Ctrl+N` is a Vim key) |
 | Bookmark | `Ctrl+D` | `Ctrl+Shift+D` |
 | Find, replace, and go to a line | `Ctrl+F` / `Ctrl+H` / `Ctrl+G` | `/`, `:s`, `:120`, and so on (`Ctrl+F`, `Ctrl+H`, and `Ctrl+G` keep their Vim functions) |
 
@@ -155,10 +155,12 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Increasing and decreasing numbers | `Ctrl+A` `Ctrl+X`, `g Ctrl+A` in VISUAL |
 | Text objects | `iw` `aw` `iW` `aW`, quotes (`i"`, `a"`, and so on), brackets (`i(`, `a{`, and so on; `b` and `B` also work), `ip` `ap` `is` `as` `it` `at` |
 | Entering INSERT | `i` `a` `I` `A` `gI` `o` `O` (a count can be added), `gi` |
-| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command) |
+| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`) |
 | Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` |
 
 When you turn on `:set autoindent` (`ai`), `Enter` in INSERT and `o` `O` `cc` `S` give the next line the same indent as the current line. It is off by default.
+
+*new in 1.4.0* When you turn on `:set smartindent` (`si`), `Enter` in INSERT and `o` `O` indent the next line one level deeper after a line that ends in `{` or starts with `if` `else` `while` `do` `for` `switch`; a `}` typed first on a new line goes back to the indent of the line with the matching `{`, and a line starting with `#` loses its indent. It is off by default.
 
 ### VISUAL and blocks
 
@@ -254,7 +256,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 
 Mappings you make with `:map` are saved in the settings file, and you can use them in Vim mode the next time you start Nib.
 
-`:set` accepts the short Vim names (`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww`) and the same forms as Vim (several on one line, as in `:set ic scs`; `name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`; `:se` `:setl` `:setg`). The main settings related to Vim editing are as follows.
+`:set` accepts the short Vim names (`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww` `si`) and the same forms as Vim (several on one line, as in `:set ic scs`; `name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`; `:se` `:setl` `:setg`). The main settings related to Vim editing are as follows.
 
 | Setting | What it does | Default |
 |---|---|---|
@@ -267,6 +269,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 | `shiftwidth=` (`sw`) | How many columns `>` and `<` move an indent (`0` uses the tab width, 8) | 8 |
 | `expandtab` (`et`) | Write the indents of `>` `<` and `autoindent` with spaces instead of tab characters | Off |
 | `shiftround` (`sr`) | Round the indent to a multiple of `shiftwidth` with `>` and `<` | Off |
+| `smartindent` (`si`) | Indent new lines in the C style after `{`, for `}` and for `#` lines | Off |
 | `whichwrap=` (`ww`) | Keys that move to the next or previous line at a line's start or end (`b` `<BS>`, `s` `<Space>`, `h` `l`, `<` `>` for `<Left>` `<Right>` in NORMAL and VISUAL, `~`, `[` `]` for `<Left>` `<Right>` in INSERT) | `b,s` |
 | `clipboard=unnamed` | Share the unnamed register with the Windows clipboard | Off |
 
@@ -286,6 +289,7 @@ The following are not available in the current version.
 - `R` in NORMAL and `S` in VISUAL
 - Entering VISUAL by dragging the mouse in Vim mode
 - commentary and surround
+- The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
 - `:wa` `:wqa` `:xa`, which save every tab
 
@@ -318,7 +322,7 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 
 `whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). In this version it is not saved: it lasts until you close the window, and Nib starts again with `b,s`. As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
 
-`shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. In this version they are not saved: they last until you close the window, and Nib starts again with `sw=8` `noet` `nosr`. The `Tab` key in INSERT still types a tab character even with `expandtab` (`softtabstop` and the `Tab` key come in a later version).
+`shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. In this version they are not saved: they last until you close the window, and Nib starts again with `sw=8` `noet` `nosr`. The `Tab` key in INSERT still types a tab character even with `expandtab` (`softtabstop` and the `Tab` key come in a later version). As in Vim, `Ctrl+T` `Ctrl+D` in INSERT always round the indent to a multiple of `shiftwidth`, whatever `shiftround` says. `smartindent` is not saved either: Nib starts again with `nosi`. Its `cinwords` stay at Vim's default (`if,else,while,do,for,switch`) and cannot be changed.
 
 ### Other differences
 

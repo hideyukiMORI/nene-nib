@@ -11,6 +11,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 namespace nenenib::core
@@ -233,6 +234,26 @@ constexpr std::size_t escaped_literal_span = 3;
     --scan.depth;
     return false;
 }
+
+// 走査の向き・`\` の付いた括弧を数えるか・窓・除く区間（scanned_match の引数を 1 つにまとめる）。
+using ScanBounds = std::tuple<bool, bool, OffsetRange, std::span<const OffsetRange>>;
+
+// scan の位置から 1 文字ずつ歩いて、pair の相手を入れ子を数えて探す（Vim の findmatchlimit の
+// 歩き）。始めの位置の文字は数えない。
+[[nodiscard]] std::optional<Offset> scanned_match(const TextBuffer &text, VimPairScan &scan,
+                                                  const BracketPair &pair, const ScanBounds &bounds)
+{
+    const auto &[backwards, escaped, window, skipped] = bounds;
+    while (backwards ? stepped_back(text, scan, window.begin.value)
+                     : stepped_forward(text, scan, window.end.value))
+    {
+        if (!passed_quoting(scan, backwards) && counted(scan, pair, escaped, skipped))
+        {
+            return Offset{offset_of(scan)};
+        }
+    }
+    return std::nullopt;
+}
 } // namespace
 
 std::optional<Offset> vim_matching_pair(const TextBuffer &text, Offset caret)
@@ -267,14 +288,23 @@ std::optional<Offset> matched_bracket(const TextBuffer &text, Offset bracket, Of
     const BracketPair pair = found.value();
     const bool backwards = !bracket_opens(pair.first);
     const bool escaped = odd_backslashes(scan.content, scan.index);
-    while (backwards ? stepped_back(text, scan, window.begin.value)
-                     : stepped_forward(text, scan, window.end.value))
+    return scanned_match(text, scan, pair, ScanBounds{backwards, escaped, window, skipped});
+}
+
+std::optional<Offset> unmatched_open_before(const TextBuffer &text, Offset at, char open)
+{
+    const auto pair = bracket_of(open);
+    if (!pair.has_value() || !bracket_opens(open) || at.value > text.size_bytes())
     {
-        if (!passed_quoting(scan, backwards) && counted(scan, pair, escaped, skipped))
-        {
-            return Offset{offset_of(scan)};
-        }
+        return std::nullopt;
     }
-    return std::nullopt;
+    const LineNumber line = text.position_of(at).line;
+    VimPairScan scan = scan_at(text, line, false);
+    scan.index = at.value - scan.start;
+    // 閉じから後ろへ探す形（始まり, 相手）= （閉じ, 開き）。探す括弧は `\` の付かないものだけ。
+    const BracketPair backward{pair.value().second, open};
+    return scanned_match(
+        text, scan, backward,
+        ScanBounds{true, false, OffsetRange{Offset{0}, Offset{text.size_bytes()}}, {}});
 }
 } // namespace nenenib::core

@@ -80,6 +80,8 @@ namespace
         return "\x0E";
     case VimSpecialKey::control_p:
         return "\x10";
+    case VimSpecialKey::control_t:
+        return "\x14";
     }
     std::unreachable();
 }
@@ -95,7 +97,7 @@ constexpr std::array special_keys{
     VimSpecialKey::control_b,  VimSpecialKey::control_v,   VimSpecialKey::control_w,
     VimSpecialKey::control_a,  VimSpecialKey::control_x,   VimSpecialKey::control_o,
     VimSpecialKey::control_e,  VimSpecialKey::control_y,   VimSpecialKey::delete_key,
-    VimSpecialKey::control_n,  VimSpecialKey::control_p};
+    VimSpecialKey::control_n,  VimSpecialKey::control_p,   VimSpecialKey::control_t};
 
 // Vim の Ctrl-H。本文 → 鍵でだけ backspace に読む（鍵 → 本文は `<80>kb`）。
 constexpr std::string_view control_h = "\x08";
