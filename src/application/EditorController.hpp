@@ -947,7 +947,22 @@ class EditorController final
     // フォルダを、届いていないものに重ねずに頼む（refresh_explorer）。
     void accept(const WindowActivated &);
     void accept(const RefreshExplorer &);
-    void refresh_explorer();
+    // by_hand は使う人が頼んだ読み直し（操作と面の R）。前の読みが失敗したフォルダも読み、また
+    // 失敗したら 1 行知らせる。合図と保存と面の出し直しは前の読みが失敗したフォルダを頼まず、
+    // 読み直しの失敗を知らせない（設計席の裁定 m1）。
+    void refresh_explorer(bool by_hand);
+    [[nodiscard]] bool mark_explorer_node(std::size_t node, bool by_hand);
+    // 面を消している間に新しいファイルを保存したら、面を出したときに 1 回読み直す（裁定 m2）。
+    [[nodiscard]] bool explorer_stale_on_show(const SaveDocument &intent) const;
+    [[nodiscard]] bool saves_new_file(const SaveDocument &intent) const;
+    void refresh_explorer_on_show();
+    // 読みの失敗（裁定 m1）。初めての読みは子の無い読み終えた扱いにして 1 行知らせ、読み直しは木を
+    // 前のまま残して手の読み直しのときだけ知らせる。どちらも失敗したフォルダとして覚える。
+    void fail_explorer_folder(const ExplorerFolder &pending);
+    [[nodiscard]] bool explorer_failed(const core::FilePath &folder) const;
+    // 手で頼んだフォルダの印を取り出す（控えから頼むときに 1 回）。
+    [[nodiscard]] bool take_explorer_asked(const core::FilePath &folder);
+    void requeue_stopped_explorer_folder();
     // 保存の前に、その保存でファイルが新しく出来るか名前が変わるとき（文書のパスと違う所へ書く・
     // 消されたファイルを書き直す）の親フォルダ。面が出ていて、そのフォルダが見えていて読み込み済み
     // のときだけ値（決め 2 の (a)）。上書き保存は値なし。
@@ -959,7 +974,7 @@ class EditorController final
     void refresh_explorer_folder(const core::FilePath &folder);
     // 読み直しを頼むフォルダを控えに足す。足せたら真。in_flight は今 port が読んでいるフォルダも
     // 足すか（保存の後は、書く前に走った読みを読み直す）。
-    bool mark_explorer_stale(const core::FilePath &folder, bool in_flight);
+    bool mark_explorer_stale(const core::FilePath &folder, bool in_flight, bool by_hand);
     // 開いていて読み込み済みで、祖先がどれも開いている（見えている）フォルダの節か。
     [[nodiscard]] bool explorer_refreshable(std::size_t node) const;
     // 次に頼むフォルダ。開いたまま読んでいないフォルダ（木の節の順）が先で、無ければ読み直しの控えの
@@ -2452,6 +2467,13 @@ class EditorController final
     // 読み直しを待っているフォルダの経路（#2226 の段 1）。読み込み済みの印を残したまま、まだ読んで
     // いないフォルダの後に 1 つずつ頼む。同じ経路は 1 つだけ。ルートを替えると捨てる。
     std::vector<core::FilePath> explorer_stale_;
+    // 控えのうち使う人が手で頼んだフォルダ（失敗を知らせる）と、最後の読みが失敗したフォルダ
+    // （合図と保存では頼まない）。どちらもルートを替えると捨てる（裁定 m1）。
+    std::vector<core::FilePath> explorer_asked_;
+    std::vector<core::FilePath> explorer_failed_;
+    // 面が消えている間に新しいファイルを保存したか。面を出したときに 1 回読み直して消す（裁定
+    // m2）。
+    bool explorer_stale_on_show_ = false;
     // 面が全文検索を頼んだ控え（ADR 0167 の決定 1・4・5）。面が `!` の出どころの間だけ pattern を
     // 持ち、意図の出口の settle_project_search が検索語の変化と面の閉じを拾う。
     PaletteProjectSearch project_search_;

@@ -1336,6 +1336,7 @@ std::expected<void, FileFailure> EditorController::save_document(const SaveDocum
 {
     // 新しく出来るファイルの親フォルダは書く前の文書のパスで決める（#2226 の段 1）。
     const auto refreshed = explorer_folder_saved_into(intent);
+    const bool stale_on_show = explorer_stale_on_show(intent);
     // 書けなかったときは本文も文書も変えない。元のファイルも adapters が守る（決定 6）。
     const auto written = write_document(intent);
     if (!written)
@@ -1349,6 +1350,7 @@ std::expected<void, FileFailure> EditorController::save_document(const SaveDocum
     {
         refresh_explorer_folder(refreshed.value());
     }
+    explorer_stale_on_show_ = explorer_stale_on_show_ || stale_on_show;
     if (intent.identity == SaveIdentity::retain_document)
     {
         return {};

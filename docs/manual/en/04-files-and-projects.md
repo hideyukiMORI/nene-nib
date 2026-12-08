@@ -180,6 +180,8 @@ The Explorer reads the open folders again at the following times. The open folde
 - When you come back to the Nib window from another app.
 - When you press `R` in the Explorer, or choose **Refresh Explorer** in the `F1` list (in both modes; there is no shortcut key, because `F5` inserts the date and time).
 
+If you save a new file while the Explorer is hidden, the Explorer reads the folders once when you show it again. A folder that cannot be read again keeps its previous rows. A notice appears only when you refresh with `R` or **Refresh Explorer**, and a folder that could not be read is not read again when you come back to the window.
+
 ### Preview tabs
 
 A tab you open with a single click in the Explorer shows its name in italics. This is a "preview tab": when you click another file next, Nib replaces the contents of the same tab instead of adding a new tab. You can look through files one after another without piling up tabs.
