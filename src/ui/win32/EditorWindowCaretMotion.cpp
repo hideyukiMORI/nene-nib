@@ -4,6 +4,7 @@
 #include "EditorWindow.hpp"
 
 #include "CaretMotionTick.hpp"
+#include "IdlePlay.hpp"
 #include "WindowTimer.hpp"
 
 #include <windows.h>
@@ -11,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <utility>
 
 namespace nenenib::ui::win32
@@ -92,8 +94,30 @@ void EditorWindow::send_caret_motion()
         return static_cast<std::uint32_t>(
             std::min<std::uint64_t>(elapsed, std::numeric_limits<std::uint32_t>::max()));
     };
+    if (!caret_motion_tick_due(since(idle_play_start_)))
+    {
+        return;
+    }
     send(application::CaretMotionTick{{caret_motion_generation_, since(caret_motion_start_)},
                                       {caret_sparks_generation_, since(caret_sparks_start_)},
                                       {idle_play_generation_, since(idle_play_start_)}});
+}
+// 演出だけを運び、その frame の番号が前に送った合図と同じなら送らない（描き直さない・#2205）。
+// idle_elapsed は演出の始まりからの経過 ms。送るなら送る回と frame の番号を覚える。
+bool EditorWindow::caret_motion_tick_due(std::uint32_t idle_elapsed)
+{
+    std::optional<IdlePlayStep> idle_step;
+    if (idle_play_shown_.has_value())
+    {
+        idle_step = IdlePlayStep{idle_play_generation_, core::idle_play_frame(idle_elapsed)};
+    }
+    const bool moving = renderer_ == nullptr || renderer_->caret_motion_generation().has_value();
+    const bool sparking = renderer_ != nullptr && renderer_->caret_sparks_generation().has_value();
+    if (!caret_motion_tick_wanted(moving, sparking, idle_play_sent_, idle_step))
+    {
+        return false;
+    }
+    idle_play_sent_ = idle_step;
+    return true;
 }
 } // namespace nenenib::ui::win32

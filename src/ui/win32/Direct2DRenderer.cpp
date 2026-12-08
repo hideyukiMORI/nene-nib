@@ -26,6 +26,7 @@
 #include "GuideRequest.hpp"
 #include "GutterLabels.hpp"
 #include "GutterMetrics.hpp"
+#include "IdlePlayPainter.hpp"
 #include "InputLinePrompt.hpp"
 #include "InputLinePromptText.hpp"
 #include "InputText.hpp"
@@ -1928,8 +1929,17 @@ void Direct2DRenderer::draw_start_screen(const application::EditorFrame &frame,
                                                guide_keycap_style(frame.palette), new_key, open_key,
                                                folder_key, dpi_, frame.language},
                                start_layouts_);
-    painter.paint(view, layout.value(), frame.palette, body.band);
-    draw_idle_play(frame, body, view, layout.value());
+    const auto scene = idle_play_scene_of(frame, body, view, layout.value());
+    // 幕が不透明なら、起動画面の切り（本文の帯）と同じ矩形を地の色で塗り潰すので、下の起動画面は
+    // 1 画素も見えない。描かずに済ませる（#2205）。
+    if (!scene.has_value() || !IdlePlayPainter::covers(scene.value()))
+    {
+        painter.paint(view, layout.value(), frame.palette, body.band);
+    }
+    if (scene.has_value())
+    {
+        draw_idle_play(frame, body, scene.value());
+    }
 }
 
 void Direct2DRenderer::draw_status_guide(const application::EditorFrame &frame,
