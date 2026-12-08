@@ -204,6 +204,89 @@ void verify_unravel_veil()
     expect(covered, "the start screen under the unravel play is hidden by the background color");
 }
 
+// 幕が不透明な絵は下の起動画面を隠し切る（#2205）。その frame は renderer が起動画面を描かない。
+// 起動画面に見立てた accent の塗りの上に描いても、何も無い所に描いても画素が同じであることで縛る
+// （描かなくても 1 画素も変わらない）。A と B の幕は 75% で隠し切らないので、起動画面を描く。
+void verify_covered_start_screen()
+{
+    SoftwareTarget target;
+    constexpr std::array<core::IdlePlayLine, 1> title{{{"NeNe Nib", {10 * 256, 2 * 256}}}};
+    const auto scene_at = [&](core::IdlePlayKind kind, std::uint32_t frame)
+    {
+        return core::idle_play_scene(core::IdlePlayView{kind, 7, 1, frame, std::nullopt}, {130, 40},
+                                     title);
+    };
+    std::size_t covered = 0;
+    bool same = true;
+    win32::IdlePlayPainter painter;
+    for (std::uint32_t frame = 0; frame < 760; frame += 20)
+    {
+        const auto scene = scene_at(core::IdlePlayKind::unravel, frame);
+        expect(win32::IdlePlayPainter::covers(scene) == (scene.veil == 255),
+               "the scene covers the start screen exactly when its veil is opaque");
+        if (!win32::IdlePlayPainter::covers(scene))
+        {
+            continue;
+        }
+        ++covered;
+        for (const auto appearance : {core::Appearance::light, core::Appearance::dark})
+        {
+            same = same && painted_over_accent(target, painter, scene, appearance) ==
+                               painted_scene(target, painter, scene, appearance);
+        }
+    }
+    expect(covered > 0 && same,
+           "over a covering veil the start screen underneath changes no pixel");
+    bool veiled_only = true;
+    for (std::uint32_t frame = 0; frame < 2'000; frame += 7)
+    {
+        veiled_only = veiled_only &&
+                      !win32::IdlePlayPainter::covers(scene_at(core::IdlePlayKind::ink, frame)) &&
+                      !win32::IdlePlayPainter::covers(scene_at(core::IdlePlayKind::pen, frame));
+    }
+    expect(veiled_only, "the ink and pen veils never cover the start screen");
+}
+
+// interval_us おきの合図 1 秒ぶんのうち、送った数と frame の番号の数。
+[[nodiscard]] std::pair<std::size_t, std::size_t> sent_ticks(bool moving, bool sparking,
+                                                             std::uint32_t interval_us)
+{
+    std::optional<win32::IdlePlayStep> sent;
+    std::size_t sends = 0;
+    std::set<std::uint32_t> frames;
+    for (std::uint32_t tick = 1; tick * interval_us <= 1'000'000U; ++tick)
+    {
+        const std::uint32_t frame = core::idle_play_frame((tick * interval_us) / 1'000U);
+        frames.insert(frame);
+        const win32::IdlePlayStep now{3, frame};
+        const bool wanted = win32::caret_motion_tick_wanted(moving, sparking, sent, now);
+        sent = wanted ? std::optional{now} : sent;
+        sends += wanted ? 1U : 0U;
+    }
+    return {sends, frames.size()};
+}
+
+// 動きの合図を送るか（#2205）。演出だけを運ぶ間は frame の番号が変わった合図だけを送り、
+// キャレットの動きか火花が生きていれば毎回送る。約 15.6 ms おきの合図 1 秒ぶん（64 回）のうち、
+// 送るのは frame の番号の数だけで、残りは描かない回。
+void verify_skipped_ticks()
+{
+    const auto count = sent_ticks;
+    const auto [sends, frames] = count(false, false, 15'625);
+    expect(sends == frames && sends < 64,
+           "a tick of an unchanged play frame is not sent (64 ticks, one per frame number)");
+    const auto [fine, fine_frames] = count(false, false, 10'000);
+    expect(fine == fine_frames && fine <= 61, "a 10 ms timer sends one tick per frame number");
+    expect(count(true, false, 15'625).first == 64 && count(false, true, 15'625).first == 64,
+           "while the caret moves or sparks every tick is sent");
+    expect(win32::caret_motion_tick_wanted(false, false, std::nullopt, std::nullopt) &&
+               win32::caret_motion_tick_wanted(false, false, win32::IdlePlayStep{3, 9},
+                                               win32::IdlePlayStep{4, 9}) &&
+               !win32::caret_motion_tick_wanted(false, false, win32::IdlePlayStep{3, 9},
+                                                win32::IdlePlayStep{3, 9}),
+           "a tick without the play is sent and a new play run is sent from its first frame");
+}
+
 // 起動画面の欄から行の home（升の固定小数）を作る（段 3）。本文の欄の左上が原点で、縦は行の高さの
 // 1 行を欄の上下の中央に置く。升の大きさ（窓の大きさや DPI）が替われば home も替わる。
 void verify_unravel_homes()
@@ -420,6 +503,8 @@ void verify_idle_play_paint()
     verify_ink_themes();
     verify_unravel_veil();
     verify_unravel_homes();
+    verify_covered_start_screen();
+    verify_skipped_ticks();
     verify_glyph_layouts();
     verify_unravel_layouts();
     verify_window_parts();

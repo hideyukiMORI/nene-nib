@@ -7,6 +7,7 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <optional>
 #include <utility>
 
@@ -72,6 +73,21 @@ inline constexpr UINT idle_play_interval_milliseconds = core::idle_play_tick_sec
                                                  bool idle_play_shown) noexcept
 {
     return moving || sparking || idle_play_shown;
+}
+
+// 演出の今の回の番号と frame の番号の組（#2205）。
+using IdlePlayStep = std::pair<std::uint32_t, std::uint32_t>;
+
+// 動きの合図を送るか（#2205）。キャレットの動きか火花が生きている間は毎回送る（経過の ms で四隅と
+// 粒を進める）。演出だけを運ぶ間は、今の回と frame の番号が前に送った合図と同じなら送らない。絵は
+// 種と frame の番号の純関数で、controller の覚えも経過を frame の番号でしか読まない（ADR 0203 の
+// 決定 3・4）ので、送って描き直しても画素は同じになる。タイマーは約 15.6 ms（OS が刻みを細かく
+// していれば 10 ms）おき、frame は 60 Hz なので、送らない合図は 1 秒に 4〜40 回。
+[[nodiscard]] constexpr bool caret_motion_tick_wanted(bool moving, bool sparking,
+                                                      std::optional<IdlePlayStep> sent,
+                                                      std::optional<IdlePlayStep> now) noexcept
+{
+    return moving || sparking || !now.has_value() || sent != now;
 }
 
 // WM_TIMER の wParam を窓のタイマーへ写す。窓が張っていない番号は値なし。

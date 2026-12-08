@@ -28,6 +28,7 @@
 #include "GutterTextLayouts.hpp"
 #include "HoverTipLayout.hpp"
 #include "IdlePlayPainter.hpp"
+#include "IdlePlayScene.hpp"
 #include "IndentGuidePaintMemo.hpp"
 #include "InvisibleBox.hpp"
 #include "InvisibleMark.hpp"
@@ -499,13 +500,18 @@ class Direct2DRenderer final
     // 起動画面（ADR 0172 の決定 5）。frame に値があれば本文の案内の代わりに操作中の枠 body に描く。
     // 値が無い frame は保持を捨てるだけ。
     void draw_start_screen(const application::EditorFrame &frame, const core::BodyLayout &body);
-    // 起動画面を放置したときの遊びの演出（ADR 0203 の決定 4・6）。起動画面を描いた後に、frame に
-    // 演出があるときだけ絵を重ねる。無ければ字の文字組みを捨てる。行の home は起動画面の配置
-    // layout から作る（C が字を起動画面の位置から動かす・段 3）。
+    // 起動画面を放置したときの遊びの演出（ADR 0203 の決定 4・6）。frame に演出があるときだけ絵を
+    // 作る（無ければ字の文字組みを捨てて値なし）。行の home は起動画面の配置 layout から作る（C が
+    // 字を起動画面の位置から動かす・段 3）。絵は起動画面より先に作り、起動画面を描くかを決める
+    // （絵の幕が起動画面を隠し切る frame は起動画面を描かない・#2205）。
     // 翻訳単位は Direct2DRendererCaretMotion.cpp（動きの層と同じ所）。
+    [[nodiscard]] std::optional<core::IdlePlayScene>
+    idle_play_scene_of(const application::EditorFrame &frame, const core::BodyLayout &body,
+                       const application::StartScreenView &view,
+                       const core::StartScreenLayout &layout);
+    // 作った絵を起動画面の上に重ねる。
     void draw_idle_play(const application::EditorFrame &frame, const core::BodyLayout &body,
-                        const application::StartScreenView &view,
-                        const core::StartScreenLayout &layout);
+                        const core::IdlePlayScene &scene);
     // 起動画面の鍵の枠の列の幅（物理画素）。鍵 3 本の文字列が前と同じなら測り直さない。
     [[nodiscard]] std::int32_t start_key_width(const std::array<core::GuideEntry, 3> &keys);
     void draw_status_guide(const application::EditorFrame &frame,

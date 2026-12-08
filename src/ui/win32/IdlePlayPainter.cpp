@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <utility>
 
@@ -56,6 +57,11 @@ void add_figure(ID2D1GeometrySink &sink, std::span<const core::IdleNibVertex> sh
 void IdlePlayPainter::clear() noexcept
 {
     layouts_.clear();
+}
+
+bool IdlePlayPainter::covers(const core::IdlePlayScene &scene) noexcept
+{
+    return scene.veil == std::numeric_limits<std::uint8_t>::max();
 }
 
 std::size_t IdlePlayPainter::held() const noexcept
