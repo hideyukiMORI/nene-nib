@@ -233,7 +233,7 @@ NeNe Nib では、プロジェクトのフォルダを「ルート」（エク�
 | 開いているタブを一覧で見る | `:tabs`、`:ls`・`:files`・`:buffers`、`:b`（`:b memo` のように続けて打つと絞り込めます） |
 | ファイルの一覧を開く | `:e`（`Ctrl+P` と同じ一覧） |
 | プロジェクト全体から探す | `:grep` に続けて探す文字 |
-| 枠を分ける・移る・閉じる | `Ctrl+W` `s`・`Ctrl+W` `v`・`Ctrl+W` `w`・`Ctrl+W` `c`・`Ctrl+W` `o`・`:only` など |
+| 枠を分ける・移る・閉じる | `Ctrl+W` `s`・`Ctrl+W` `v`・`Ctrl+W` `w`・`Ctrl+W` `c`・`Ctrl+W` `o`・`:only` など、*new in 1.4.0* `:split [名前]`・`:vsplit [名前]`・`:new`・`:vnew`・`:close`、`Ctrl+W` `n`（分けて新しいタブ）・`Ctrl+W` `x`（2 つの枠の中身を入れ替える）・`Ctrl+W` `Ctrl+O` `Ctrl+X` |
 | 枠の大きさを変える | `Ctrl+W` `>`・`Ctrl+W` `<`・`Ctrl+W` `+`・`Ctrl+W` `-`・`Ctrl+W` `=`、`:resize`・`:vertical resize` |
 
 ## まだできないこと

@@ -159,7 +159,7 @@ fuzz（`eng/vim-fuzz.py`）の生成器 3 の `WORDS` に語を足さない（�
 ### タブの行き先は 2 本。帯の位置の順は `tab_destination`、最近使った順は `TabRecency`
 
 Vim の `gt` `gT`・Ex の `tabnext` `tabprevious`・一覧の実行は `tab_destination`（ADR 0057）。Ctrl+Tab は `tab_recency_walked`（ADR 0058）。
-呼び出し元で「次のタブ」を数えない。使った順を直すのは `EditorState` の切り替え・足す・閉じるの 3 か所だけで、歩きの途中（`WalkRecentTab`）は列を入れ替えない。
+呼び出し元で「次のタブ」を数えない。使った順を直すのは `EditorState` の切り替え・足す・閉じるの 3 か所と、`:tabmove` の `with_tab_moved`（位置の付け替えだけ・順は変えない・ADR 0058 の追補）だけで、歩きの途中（`WalkRecentTab`）は列を入れ替えない。
 どの意図が歩きを終わらせるかは `EditorController` の入口の 1 か所が決め、ui には書かない。
 
 ### 帯の上のマウスは、押した要素と離した要素が同じときだけ動かす
