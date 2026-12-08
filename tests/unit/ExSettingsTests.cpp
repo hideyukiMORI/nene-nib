@@ -1819,6 +1819,8 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noexpandtab",
                                                           "set shiftround",
                                                           "set noshiftround",
+                                                          "set smartindent",
+                                                          "set nosmartindent",
                                                           "set restorewindow",
                                                           "set norestorewindow",
                                                           "set caretmotion",
@@ -2266,7 +2268,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 43> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 44> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2308,6 +2310,7 @@ constexpr std::array<std::string_view, 43> window_keeping_options{"fontsize",
                                                                   "shiftwidth",
                                                                   "expandtab",
                                                                   "shiftround",
+                                                                  "smartindent",
                                                                   "restorewindow"};
 
 [[nodiscard]] bool listed_in(const auto &rows, std::string_view name)
@@ -2666,7 +2669,7 @@ std::string set_signature(const std::expected<core::ExResult, core::ExEvaluation
     {
         const core::VimIndent &indent = answer.indent.value();
         text += " sw=" + std::to_string(indent.shift_width) + " et=" + number(indent.expand_tab) +
-                " sr=" + number(indent.shift_round);
+                " sr=" + number(indent.shift_round) + " si=" + number(indent.smart_indent);
     }
     return text + (answer.stopped.has_value() ? " stopped" : "");
 }
@@ -2685,13 +2688,14 @@ void verify_ex_set_short_names()
         expect(set_signature(left) == set_signature(right),
                (std::string(short_form) + " answers as " + std::string(long_form)).c_str());
     };
-    for (const auto &[short_name, long_name] : std::array<Names, 7>{{{"ic", "ignorecase"},
+    for (const auto &[short_name, long_name] : std::array<Names, 8>{{{"ic", "ignorecase"},
                                                                      {"scs", "smartcase"},
                                                                      {"rnu", "relativenumber"},
                                                                      {"hls", "hlsearch"},
                                                                      {"is", "incsearch"},
                                                                      {"ws", "wrapscan"},
-                                                                     {"et", "expandtab"}}})
+                                                                     {"et", "expandtab"},
+                                                                     {"si", "smartindent"}}})
     {
         for (const auto &[head, tail] : std::array<Names, 6>{
                  {{"", ""}, {"no", ""}, {"", "!"}, {"inv", ""}, {"", "?"}, {"", "&"}}})
@@ -2757,6 +2761,37 @@ void verify_ex_set_fixed_options()
            "wrapscan is a Vim state option toggled, reset and asked like incsearch");
 }
 
+// 'smartindent'（#2194）も sw et sr と同じ窓の記憶の値で、`si` `nosi` `si!` `si&` `si?`
+// の形を取る。
+void verify_ex_set_smart_indent()
+{
+    const auto defaults = core::default_editor_settings();
+    const auto indent_of = [&](std::string_view text, const core::ExWindowState &window)
+    {
+        const auto answer = core::evaluate_ex(text, defaults, window);
+        return answer.has_value() && !carries_settings(answer) ? answer.value().indent
+                                                               : std::optional<core::VimIndent>{};
+    };
+    const core::ExWindowState plain{Appearance::dark};
+    core::ExWindowState four{Appearance::dark};
+    four.indent = core::VimIndent{4, true, true, false};
+    expect(indent_of("set si", four) == std::optional{core::VimIndent{4, true, true, true}} &&
+               indent_of("set smartindent sw=2", plain) ==
+                   std::optional{core::VimIndent{2, false, false, true}} &&
+               indent_of("set si!", four) == std::optional{core::VimIndent{4, true, true, true}},
+           "set si places smartindent in the window indent values");
+    core::ExWindowState smart{Appearance::dark};
+    smart.indent = core::VimIndent{8, false, false, true};
+    expect(indent_of("set nosi", smart) == std::optional{core::VimIndent{8, false, false, false}} &&
+               indent_of("set si&", smart) ==
+                   std::optional{core::VimIndent{8, false, false, false}} &&
+               indent_of("set invsmartindent", smart) ==
+                   std::optional{core::VimIndent{8, false, false, false}} &&
+               message_of(core::evaluate_ex("set si?", defaults, smart)) == "smartindent=on" &&
+               message_of(core::evaluate_ex("set si?", defaults, four)) == "smartindent=off",
+           "nosi si& inv and si? read the current smartindent of the window");
+}
+
 // 字下げの値（#2088・ADR 0196 の段 1）。`sw` `et` `sr` は窓の記憶の値で、設定を載せずに答えの
 // indent に置く。計算・反転・既定値・問いは窓の今の値を読み、負の値と数でない値は断る。
 void verify_ex_set_indent_options()
@@ -2769,19 +2804,21 @@ void verify_ex_set_indent_options()
                                                                : std::optional<core::VimIndent>{};
     };
     const core::ExWindowState plain{Appearance::dark};
-    expect(indent_of("set sw=4 et", plain) == std::optional{core::VimIndent{4, true, false}} &&
-               indent_of("set shiftwidth=2 expandtab sr", plain) ==
-                   std::optional{core::VimIndent{2, true, true}} &&
-               indent_of("set sw=0", plain) == std::optional{core::VimIndent{0, false, false}},
-           "set sw= et sr place the indent values without the saved settings");
+    expect(
+        indent_of("set sw=4 et", plain) == std::optional{core::VimIndent{4, true, false, false}} &&
+            indent_of("set shiftwidth=2 expandtab sr", plain) ==
+                std::optional{core::VimIndent{2, true, true, false}} &&
+            indent_of("set sw=0", plain) == std::optional{core::VimIndent{0, false, false, false}},
+        "set sw= et sr place the indent values without the saved settings");
     core::ExWindowState four{Appearance::dark};
-    four.indent = core::VimIndent{4, true, true};
-    expect(indent_of("set sw+=2", four) == std::optional{core::VimIndent{6, true, true}} &&
-               indent_of("set et!", four) == std::optional{core::VimIndent{4, false, true}} &&
-               indent_of("set invsr", four) == std::optional{core::VimIndent{4, true, false}} &&
-               indent_of("set sw&", four) == std::optional{core::VimIndent{8, true, true}} &&
-               indent_of("set et&", four) == std::optional{core::VimIndent{4, false, true}},
-           "+= ! inv and & read the current indent values of the window");
+    four.indent = core::VimIndent{4, true, true, false};
+    expect(
+        indent_of("set sw+=2", four) == std::optional{core::VimIndent{6, true, true, false}} &&
+            indent_of("set et!", four) == std::optional{core::VimIndent{4, false, true, false}} &&
+            indent_of("set invsr", four) == std::optional{core::VimIndent{4, true, false, false}} &&
+            indent_of("set sw&", four) == std::optional{core::VimIndent{8, true, true, false}} &&
+            indent_of("set et&", four) == std::optional{core::VimIndent{4, false, true, false}},
+        "+= ! inv and & read the current indent values of the window");
     expect(message_of(core::evaluate_ex("set sw?", defaults, four)) == "shiftwidth=4" &&
                message_of(core::evaluate_ex("set sw", defaults, four)) == "shiftwidth=4" &&
                message_of(core::evaluate_ex("set et?", defaults, four)) == "expandtab=on" &&
@@ -2800,9 +2837,10 @@ void verify_ex_set_indent_options()
     {
         const auto reset = core::evaluate_ex(text, defaults, four);
         expect(reset.has_value() && reset.value().stopped.has_value() &&
-                   reset.value().indent == std::optional{core::VimIndent{8, true, true}},
+                   reset.value().indent == std::optional{core::VimIndent{8, true, true, false}},
                (std::string(text) + " is refused and puts shiftwidth back to 8").c_str());
     }
+    verify_ex_set_smart_indent();
 }
 
 // `:set sw=4 et` は窓の記憶に残り、保存しない。問いは置いた値を答え、>> が 4 桁の空白で動く

@@ -394,6 +394,8 @@ class EditorWindow final
     [[nodiscard]] bool press_tab_key(WPARAM word);
     // Vim の INSERT の補完の鍵（#1845）。扱ったら true。
     [[nodiscard]] bool press_vim_completion_key(WPARAM word);
+    // Vim の INSERT の字下げの鍵 Ctrl+T（#2194）。扱ったら true。
+    [[nodiscard]] bool press_vim_insert_key(WPARAM word);
     void run_tab_command(core::TabCommand command);
     void press_command_key(WPARAM word);
     // Vim の `:` `/` `?` の行の Shift+← / Shift+→（語の左右・#2192）。扱ったら true。
@@ -653,6 +655,8 @@ class EditorWindow final
     // 合図のタイマーが切れたら、今の動きの番号と経過を CaretMotionTick で送る。窓が最小化されて
     // いるか見えなければ送らずにタイマーを外し、renderer の覚えを捨てる（#1956 の R1）。
     void send_caret_motion();
+    // 動きの合図を送るか。演出だけを運び frame の番号が前に送った合図と同じなら偽（#2205）。
+    [[nodiscard]] bool caret_motion_tick_due(std::uint32_t idle_elapsed);
     // 起動画面の遊びの演出（ADR 0203 の決定 1・2・5・翻訳単位は EditorWindowIdlePlay.cpp）。
     // send_idle_play_tick は OS の最後の入力の番号と始めない条件を IdlePlayTick で送る（30
     // 秒の合図・ 演出の最中に入力の番号が変わった・窓が隠れた）。swallow_idle_press は演出の最中
@@ -763,6 +767,8 @@ class EditorWindow final
     std::uint32_t idle_play_generation_ = 0;
     std::uint64_t idle_play_start_ = 0;
     std::uint32_t idle_input_ = 0;
+    // 最後に送った動きの合図が運んだ演出の回と frame の番号（同じ番号の合図は送らない・#2205）。
+    std::optional<IdlePlayStep> idle_play_sent_;
     bool display_on_ = true;
     HPOWERNOTIFY display_notify_ = nullptr;
     // 帯で押した要素（左ボタンと中ボタンで 1 つずつ）。離した要素と同じときだけ動かし、離したら
