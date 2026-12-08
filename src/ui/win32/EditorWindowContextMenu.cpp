@@ -263,11 +263,13 @@ LRESULT EditorWindow::context_menu_message(UINT message, WPARAM word, LPARAM dat
     case WM_NCRBUTTONDOWN:
         close_context_menu_outside();
         return DefWindowProcW(window_, message, word, data);
-    // Shift+F10 の後の SC_KEYMENU を捨てる（ContextMenuKey.hpp）。設定の一覧の Alt+↓ / Alt+↑ の後の
-    // SC_KEYMENU も捨てる（SettingsKeys.hpp・#1926 のレビュー R3）。ほかの WM_SYSCOMMAND は既定へ。
+    // 鍵 1 つの離し（Alt 単独・F10・Shift+F10）の SC_KEYMENU
+    // を捨てる（ContextMenuKey.hpp・#2227）。 設定の一覧の Alt+↓ / Alt+↑ の後の SC_KEYMENU は先に
+    // take_settings_key_menu が受けて覚えを 下ろす（SettingsKeys.hpp・#1926 のレビュー R3）。ほかの
+    // WM_SYSCOMMAND は既定へ。
     case WM_SYSCOMMAND:
-        return swallows_key_menu(word, data, controller_.context_menu_active(), held(VK_SHIFT)) ||
-                       take_settings_key_menu(word, data)
+        return take_settings_key_menu(word, data) ||
+                       swallows_key_menu(word, data, controller_.context_menu_active())
                    ? 0
                    : DefWindowProcW(window_, message, word, data);
     default:
