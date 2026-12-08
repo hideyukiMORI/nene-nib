@@ -13,6 +13,7 @@
 #include "EditorController.hpp"
 #include "EditorSettings.hpp"
 #include "ExResult.hpp"
+#include "GiantLine.hpp"
 #include "Offset.hpp"
 #include "Scopes.hpp"
 #include "Selection.hpp"
@@ -22,11 +23,13 @@
 #include "VimEditorView.hpp"
 #include "VimInsertAt.hpp"
 #include "VimKey.hpp"
+#include "VimMatchingPair.hpp"
 #include "VimMode.hpp"
 #include "VimMoveTo.hpp"
 #include "VimNewLine.hpp"
 #include "VimNoEffect.hpp"
 #include "VimRemoveRange.hpp"
+#include "VimRepeatFailure.hpp"
 #include "VimReplaceRange.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimState.hpp"
@@ -250,10 +253,49 @@ void verify_typed_keys()
                (std::string("typed keys match the oracle for ") + std::string(keys)).c_str());
     }
 }
+
+// 'smartindent' の `)` と `}` が対を探す走査（unmatched_open_before）は、巨大な行を含む本文でも
+// 行の全体を写さず、走査の位置の周りの 4 KiB の塊だけを読む（#2194 のレビュー m2）。Vim と同じく
+// 遠くの対も見つける（上限で振る舞いを変えない）。
+void verify_smart_indent_reads()
+{
+    constexpr std::size_t chunk = 4096;
+    const std::string giant(core::giant_line_threshold * 8, 'x');
+    const auto split = core::TextBuffer::from_utf8("a {\n" + giant + "(b)").value();
+    const core::Offset close{split.size_bytes() - 1};
+    const auto [reads, widest] = core::unmatched_open_reads(split, close, '(');
+    expect(core::unmatched_open_before(split, close, '(') ==
+                   std::optional{core::Offset{close.value - 2}} &&
+               reads <= 2 && widest <= chunk,
+           "the ) of a giant line finds its ( without copying the whole line");
+    const auto far = core::TextBuffer::from_utf8("a {\n" + giant + "\n\tb;\n").value();
+    const core::Offset end{far.size_bytes()};
+    const auto [far_reads, far_widest] = core::unmatched_open_reads(far, end, '{');
+    expect(core::unmatched_open_before(far, end, '{') == std::optional{core::Offset{2}} &&
+               far_widest <= chunk && far_reads <= giant.size() / chunk + 4,
+           "a far { past a giant line is found in 4 KiB pieces, never the whole line at once");
+}
+
+// NORMAL の `Ctrl-t`（Vim はタグの列を戻り、空なら E73）は断る。
+// 打った鍵は続きの鍵を止めず、マクロの再生は Vim と同じくそこで止まる
+// （#2194 のレビュー n3・Vim の -es は E73 で終了コード 1 になり fixture で測れない）。
+void verify_normal_control_t()
+{
+    const auto text = core::TextBuffer::from_utf8("abc").value();
+    const auto step =
+        stepped(empty_vim_state(), view_at(text, core::collapsed_at(line_start), false), "<C-t>");
+    expect(step.failure == std::optional{core::VimRepeatFailure::refused} &&
+               std::holds_alternative<core::VimNoEffect>(step.effect),
+           "the NORMAL Ctrl-t is refused without touching the text");
+    expect(typed("abc", "qa<C-t>xq@a") == "bc",
+           "a macro stops at the NORMAL Ctrl-t like Vim's E73");
+}
 } // namespace
 
 void verify_vim_autoindent_scope()
 {
+    verify_smart_indent_reads();
+    verify_normal_control_t();
     verify_off_path();
     verify_on_path();
     verify_crlf();

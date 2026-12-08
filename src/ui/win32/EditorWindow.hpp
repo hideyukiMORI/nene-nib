@@ -391,6 +391,8 @@ class EditorWindow final
     [[nodiscard]] bool press_tab_key(WPARAM word);
     // Vim の INSERT の補完の鍵（#1845）。扱ったら true。
     [[nodiscard]] bool press_vim_completion_key(WPARAM word);
+    // Vim の INSERT の字下げの鍵 Ctrl+T（#2194）。扱ったら true。
+    [[nodiscard]] bool press_vim_insert_key(WPARAM word);
     void run_tab_command(core::TabCommand command);
     void press_command_key(WPARAM word);
     // Vim の `:` `/` `?` の行の Shift+← / Shift+→（語の左右・#2192）。扱ったら true。

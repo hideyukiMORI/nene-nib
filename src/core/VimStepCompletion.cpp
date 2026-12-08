@@ -97,6 +97,7 @@ using Words = std::shared_ptr<const std::vector<std::string>>;
     case VimSpecialKey::control_x:
     case VimSpecialKey::control_o:
     case VimSpecialKey::delete_key:
+    case VimSpecialKey::control_t:
         return false;
     }
     std::unreachable();
@@ -301,6 +302,7 @@ VimStep completion_keyed(const VimState &state, const VimEditorView &view, VimSp
     case VimSpecialKey::control_x:
     case VimSpecialKey::control_o:
     case VimSpecialKey::delete_key:
+    case VimSpecialKey::control_t:
         return VimStep{state, VimNoEffect{}};
     }
     std::unreachable();

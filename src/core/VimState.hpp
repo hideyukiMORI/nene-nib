@@ -6,6 +6,7 @@
 #include "VimCharacterSearch.hpp"
 #include "VimCompletionOffer.hpp"
 #include "VimCount.hpp"
+#include "VimIndentMarks.hpp"
 #include "VimInputWait.hpp"
 #include "VimInsertCompletion.hpp"
 #include "VimInsertRepeat.hpp"
@@ -133,6 +134,8 @@ struct VimState
     // 空のレジスタの `Ctrl-r`、ほかの鍵は消す（auto_indent_noted の 1 か所）。真のまま Esc・上下・
     // `Ctrl-o` を打つと、その行の字下げを消す。vim_resting_from と input_discarded は持ち越さない。
     bool auto_indented = false;
+    // 'smartindent' と `Ctrl-d` の字下げの印（#2194 の段 1・VimIndentMarks の注釈）。
+    VimIndentMarks indent_marks{};
     // イージーモーションの印が出ているあいだの値（ADR 0163 の決定 4）。input_wait が EasyMotionKind
     // のときだけ値を持ち、置くのは跳び先が 2 つ以上のとき、絞るのは easymotion_step。命令の途中の値
     // なので vim_resting_from は持ち越さず、待ちを終える所（finished_input_wait）と組み立て中の

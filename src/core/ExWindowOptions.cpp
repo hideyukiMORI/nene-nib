@@ -57,6 +57,12 @@ namespace
         indent.shift_round = option == "shiftround";
         message = std::string(switch_message("shiftround", indent.shift_round).text());
     }
+    // 'smartindent'（#2194 の段 1）。字下げの値と同じ窓の記憶で、保存しない。
+    else if (option == "smartindent" || option == "nosmartindent")
+    {
+        indent.smart_indent = option == "smartindent";
+        message = std::string(switch_message("smartindent", indent.smart_indent).text());
+    }
     else
     {
         return std::nullopt;

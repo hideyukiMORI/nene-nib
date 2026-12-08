@@ -231,6 +231,7 @@ namespace detail
     case VimSpecialKey::delete_key:
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
         return VimStep{finished_input_wait(state), VimNoEffect{}};
     }
     std::unreachable();
