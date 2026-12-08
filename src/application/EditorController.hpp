@@ -77,6 +77,7 @@
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
+#include "FileStamp.hpp"
 #include "FindPhase.hpp"
 #include "FinderPreview.hpp"
 #include "FinderPreviews.hpp"
@@ -144,6 +145,7 @@
 #include "OpenedAs.hpp"
 #include "OpenedDocument.hpp"
 #include "OpenedRevision.hpp"
+#include "OutsideChange.hpp"
 #include "PaletteDiagnostic.hpp"
 #include "PaletteFolder.hpp"
 #include "PaletteOrigin.hpp"
@@ -167,6 +169,7 @@
 #include "ProjectHitRow.hpp"
 #include "ProjectSearchBatch.hpp"
 #include "ProjectSearchView.hpp"
+#include "ReloadDocument.hpp"
 #include "RenameAsked.hpp"
 #include "ReplayLevel.hpp"
 #include "ReplayRounds.hpp"
@@ -731,6 +734,8 @@ class EditorController final
     void remember(const std::vector<core::FilePath> &paths);
     void forget(const core::FilePath &path);
     void accept(const SaveDocument &intent);
+    // アクティブな文書をファイルから読み直す（ADR 0202 の決定 5）。
+    void accept(const ReloadDocument &intent);
     void accept(const AdjustFontSize &intent);
     void accept(const CommandText &intent);
     void accept(const EditCommand &intent);
@@ -945,6 +950,22 @@ class EditorController final
     void open_explorer_folder(std::optional<std::size_t> row);
     void enter_explorer_row(std::optional<std::size_t> row);
     void collapse_explorer_row();
+    // 面の鍵の段 1（#2119・ADR 0162 の 2026-12-07 の追補）。本体は
+    // EditorControllerExplorerKeys.cpp。 g の 2 打（g_pending）・先頭か末尾（last）・1
+    // 画面（down）・`/` `?` の入力行を開く・`n` `N` （reverse は
+    // N）・入力行の確定・打っている間の当たり（update_search_preview の 1 か所から）・
+    // 取消の戻し（cancel_command_input の 1 か所から）。
+    [[nodiscard]] bool take_explorer_g();
+    void press_explorer_g(bool pending);
+    void jump_explorer_edge(bool last);
+    void page_explorer(bool down);
+    void open_explorer_search(core::VimSearchDirection direction);
+    void repeat_explorer_search(bool reverse);
+    [[nodiscard]] bool found_explorer_row(const std::string &pattern,
+                                          core::VimSearchDirection direction);
+    void submit_explorer_search(const core::SearchLine &line);
+    void preview_explorer_search();
+    void restore_explorer_origin();
     // 設定が変わった後（persist_settings）と起動の 1 か所。木をルートに揃え、読むものを頼む。
     void sync_explorer();
     // ミニマップ（ADR 0171 の決定 1 と追補）。設定が変わった後（persist_settings）と起動の 1 か所
@@ -1588,6 +1609,25 @@ class EditorController final
     void run_palette_request(const core::ExPaletteRequest &request);
     // GUI と Ex の保存は同じ処理で、失敗の表示だけが入口ごとに違う（ADR 0066）。
     [[nodiscard]] std::expected<void, FileFailure> save_document(const SaveDocument &intent);
+    // 保存の前の確かめ（ADR 0202 の決定 6）。保存の入口（accept(SaveDocument) と write_ex_path）が
+    // save_document の前に通す 1
+    // か所。書いてよければ真、外の変更か消えたファイルの問いを立てたら偽。
+    [[nodiscard]] bool guarded_save(const SaveDocument &intent);
+    // 印が違ったときの中身の比べ（決定 6）。同じなら印を新しくして真、違えば偽（問いは
+    // guarded_save が立てる）。
+    [[nodiscard]] bool agreed_on_disk(const core::FilePath &path, FileStamp stamp);
+    // 問いを立てる 1 か所（立てた文書と止めた保存を運ぶ・再生を打ち切る・#2166 のレビュー m1）。
+    void ask_outside(OutsideChange change, const SaveDocument &intent);
+    // 問いの答えが別のタブに届いたら 1 行知らせて真（何もしない・m1）。
+    [[nodiscard]] bool answers_other_tab(const std::optional<AutosaveId> &answering);
+    // ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（決定 4 の比べ方）。
+    [[nodiscard]] bool same_as_saved(const OpenedDocument &disk) const;
+    // 読みの port で呼んだスレッドに揃う読み（ADR 0159）。裏へ回る大きなファイルは頼みを取り消して
+    // 値なし。
+    [[nodiscard]] std::optional<std::expected<OpenedDocument, FileFailure>>
+    read_now(const core::FilePath &path);
+    // 読んだ本文を 1 回の編集で当てて、文書を読み直した値にする（決定 5）。
+    void reload_from(OpenedDocument opened);
     [[nodiscard]] bool write_ex_document(const core::ExDocumentRequest &request);
     [[nodiscard]] bool write_ex_path(const core::FilePath &path,
                                      const core::ExDocumentRequest &request);
@@ -2173,7 +2213,9 @@ class EditorController final
     void fail(FileFailure failure);
     // 判定済みの列を本文へ渡す。CP932 の変換だけはポートの向こう（ADR 0080）。
     [[nodiscard]] std::expected<core::TextBuffer, FileFailure> decoded(core::DetectedText text);
-    [[nodiscard]] std::expected<void, FileFailure> write_document(const SaveDocument &intent);
+    // 成功の値は書いた後の印（ADR 0202 の決定 1）。
+    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    write_document(const SaveDocument &intent);
     // 本文を保存の符号化の断片にする 1 本（ADR 0010・ADR 0137 の決定 4・ADR 0149）。保存と
     // 自動退避が共用する。Shift_JIS と UTF-16 は変換した本文を held に持ち、断片はそれを指す。
     // ending は保存の改行の形で、本文の形と違うときだけ写す（ADR 0010 の追補 #1049 の決定 3）。

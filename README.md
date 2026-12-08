@@ -241,6 +241,12 @@ records in `docs/quality/`.
   `:up[date]` writes only when the document changed, `:qa[ll]` / `:quita[ll]` close every tab and the window but
   refuse with Vim's E162 while any tab is unsaved, and `:qa!` closes them all without saving (#2190).
   `:wa` `:wqa` `:xa` are not there yet.
+  *new in 1.4.0*: saving checks first whether another app changed or deleted the file since it was opened or
+  last saved (its size and last-write time, then the text if only the time moved); if so it writes nothing and
+  asks Save As... / Overwrite / Reload the Outside Version / Cancel, or Recreate It Where It Was / Save As... /
+  Cancel for a deleted file. `:e!` and **Reload** in the F1 list read the file again as one undo step, and a
+  bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking. Nib notices only when saving for now (#2166,
+  [ADR 0202](docs/adr/0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) stage 1).
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
   with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
   flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers
@@ -476,7 +482,8 @@ records in `docs/quality/`.
   known issue: PowerShell Editor Services itself leaves a small log file in `%TEMP%\PowerShellEditorServices\` on each start, which Nib does not choose.
 - **FR-022 file explorer** — Ctrl+Shift+E or `:set explorer` / `:set noexplorer` show a folder tree left of the
   body; `:set root=<path>`, `:set root=.`, Ctrl+Shift+R or F1 choose its root, and both are saved in the settings. Keys and the
-  mouse work (a filter inside the panel is a later step, ADR 0162 decision 10); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
+  mouse work: `j` `k` and the arrows, `gg` `G` / Home End, PageUp PageDown, and `/` `?` with `n` `N` to find a name among
+  the visible rows (case ignored, collapsed folders are not searched, D130 · #2119); a single click opens a file or opens / closes a folder (D80), double-click or Enter also moves the focus to
   the body, and dragging the boundary changes the width, which is remembered (D78)
   ([ADR 0162](docs/adr/0162-file-explorer-is-a-side-panel-fed-by-the-folder-port.md)).
   The panel joins the tab band, uses the UI font and marks files with a dot in their syntax color (D81). A tab

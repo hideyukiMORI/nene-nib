@@ -674,6 +674,7 @@ EditorState EditorState::with_intent_cleared() const
     next.operation_request_ = std::nullopt;
     next.tab_sweep_request_ = std::nullopt;
     next.display_question_ = false;
+    next.outside_question_ = std::nullopt;
     return next;
 }
 
@@ -847,6 +848,26 @@ EditorState EditorState::with_display_question(bool question) const
 {
     EditorState next(*this);
     next.display_question_ = question;
+    return next;
+}
+
+const std::optional<OutsideQuestion> &EditorState::outside_question() const noexcept
+{
+    return outside_question_;
+}
+
+EditorState EditorState::with_outside_question(std::optional<OutsideQuestion> question) const
+{
+    EditorState next(*this);
+    next.outside_question_ = std::move(question);
+    return next;
+}
+
+EditorState EditorState::with_vim_end_of_line_redecided() const
+{
+    EditorState next(*this);
+    next.vim_eol_ = vim_end_of_line_decided(text_, vim_entries_);
+    next.refresh_vim_text(true);
     return next;
 }
 

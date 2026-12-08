@@ -40,16 +40,21 @@
 #include "OpenOperationList.hpp"
 #include "OpenProjectSearch.hpp"
 #include "OperationTexts.hpp"
+#include "OutsideStep.hpp"
 #include "PrintDialog.hpp"
 #include "PrintDocument.hpp"
 #include "QueryLanguage.hpp"
 #include "RegisterShell.hpp"
+#include "ReloadDocument.hpp"
 #include "RevealTab.hpp"
 #include "RunDiagnosticCommand.hpp"
 #include "SaveDocument.hpp"
+#include "SaveGuard.hpp"
+#include "SaveIdentity.hpp"
 #include "SaveQuestion.hpp"
 #include "SaveState.hpp"
 #include "SaveStep.hpp"
+#include "SaveSubject.hpp"
 #include "SearchHop.hpp"
 #include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
@@ -343,6 +348,11 @@ void EditorWindow::save_document()
 
 void EditorWindow::save_document_as()
 {
+    save_chosen(std::nullopt);
+}
+
+void EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
+{
     const auto delivery = controller_.delivery();
     const std::wstring suggested =
         delivery.document.path.has_value()
@@ -353,7 +363,40 @@ void EditorWindow::save_document_as()
     {
         return;
     }
-    send(application::SaveDocument{chosen.value(), delivery.document.encoding});
+    application::SaveDocument intent{chosen.value(), delivery.document.encoding};
+    intent.answering = answering;
+    send(intent);
+}
+
+// 外の変更の問い（ADR 0202 の決定 6）。問いは立てた文書と止めた保存の意図を運ぶ（#2166 のレビュー
+// m1）。名前は問いの保存の経路から出し、答えの意図には立てた文書を添える（間にタブが替わっていたら
+// controller が何もしない）。上書きは止めた保存を確かめを飛ばす印つきで送り直す。
+void EditorWindow::finish_outside_question(std::optional<application::OutsideQuestion> question)
+{
+    if (!question.has_value())
+    {
+        return;
+    }
+    const auto &asked = question.value();
+    const SaveQuestion shown = outside_question_shown(asked.change, closing_save_);
+    const auto answer =
+        ask_save(window_, product_name, shown,
+                 SaveSubject{controller_.display_language(), asked.save.path.file_name()});
+    switch (outside_step(shown, answer))
+    {
+    case OutsideStep::overwrite:
+        send(outside_overwrite(asked));
+        return;
+    case OutsideStep::save_elsewhere:
+        save_chosen(asked.document);
+        return;
+    case OutsideStep::reload:
+        send(application::ReloadDocument{asked.document});
+        return;
+    case OutsideStep::stay:
+        return;
+    }
+    std::unreachable();
 }
 
 bool EditorWindow::confirm_discard()
@@ -367,8 +410,8 @@ bool EditorWindow::confirm_discard()
     {
         return true;
     }
-    const auto answer =
-        ask_save(window_, product_name, SaveQuestion::unsaved, controller_.display_language());
+    const auto answer = ask_save(window_, product_name, SaveQuestion::unsaved,
+                                 SaveSubject{controller_.display_language()});
     switch (save_step(SaveQuestion::unsaved, answer))
     {
     case SaveStep::close_discarding:
@@ -378,10 +421,18 @@ bool EditorWindow::confirm_discard()
         return false;
     case SaveStep::save:
         // 保存に失敗したか取り消したときは、まだ未保存のままなので続けない。
-        save_document();
+        save_while_closing();
         return controller_.delivery().document.save_state == core::SaveState::saved;
     }
     std::unreachable();
+}
+
+// 閉じる確認の中の保存。外の変更の問いは読み直すを除いた形で聞く（ADR 0202 の決定 6）。
+void EditorWindow::save_while_closing()
+{
+    const bool outer = std::exchange(closing_save_, true);
+    save_document();
+    closing_save_ = outer;
 }
 
 bool EditorWindow::confirm_lost_tab()
@@ -391,11 +442,11 @@ bool EditorWindow::confirm_lost_tab()
     while (controller_.delivery().document.save_state != core::SaveState::saved)
     {
         const auto answer = ask_save(window_, product_name, SaveQuestion::rendering_lost,
-                                     controller_.display_language());
+                                     SaveSubject{controller_.display_language()});
         switch (save_step(SaveQuestion::rendering_lost, answer))
         {
         case SaveStep::save:
-            save_document();
+            save_while_closing();
             break;
         case SaveStep::close_discarding:
         case SaveStep::stay:
@@ -530,6 +581,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::toggle_root_bookmark, &EditorWindow::run_toggle_root_bookmark},
         {core::EditorOperation::expand_abbreviation, &EditorWindow::run_expand_abbreviation},
         {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
+        {core::EditorOperation::reload_document, &EditorWindow::run_reload_document},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -596,6 +648,23 @@ void EditorWindow::run_toggle_root_bookmark()
 void EditorWindow::run_toggle_restore_window()
 {
     send(application::ToggleRestoreWindow{});
+}
+
+// 読み直す（#2166・ADR 0202 の決定 5・6）。未保存の変更があれば先に聞く（保存の問いではないので
+// MessageBox の はい／いいえ・offer_utf8 と同じ流儀）。読み直しは undo の 1 歩で戻せる。
+void EditorWindow::run_reload_document()
+{
+    if (controller_.delivery().document.save_state == core::SaveState::modified)
+    {
+        const std::wstring question = wide_ui_text(core::UiMessage::dialog_reload_discard_question,
+                                                   controller_.display_language());
+        if (MessageBoxW(window_, question.c_str(), product_name, MB_YESNO | MB_ICONWARNING) !=
+            IDYES)
+        {
+            return;
+        }
+    }
+    send(application::ReloadDocument{});
 }
 
 void EditorWindow::run_find()

@@ -11,6 +11,8 @@
 #include "EditMode.hpp"
 #include "EditorIntent.hpp"
 #include "EditorState.hpp"
+#include "ExplorerRow.hpp"
+#include "ExplorerTree.hpp"
 #include "FilePath.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
@@ -28,6 +30,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -107,4 +110,13 @@ using CommandWindow = std::tuple<std::int32_t, std::int32_t, std::uint32_t>;
 [[nodiscard]] bool measured(CommandWindow window) noexcept;
 [[nodiscard]] std::optional<CompositionView>
 composition_view_of(const std::optional<core::Composition> &composition);
+// エクスプローラーの行 row の節の経路と、経路 path の見えている行（定義は
+// EditorControllerExplorer.cpp・ #2119 の段 1
+// で面の鍵の群と共用にした）。「…」の行・範囲の外・見えていない節は値なし。
+[[nodiscard]] std::optional<core::FilePath>
+explorer_path_at(const core::ExplorerTree &tree, std::span<const core::ExplorerRow> rows,
+                 std::optional<std::size_t> row);
+[[nodiscard]] std::optional<std::size_t> explorer_row_of(const core::ExplorerTree &tree,
+                                                         std::span<const core::ExplorerRow> rows,
+                                                         const core::FilePath &path);
 } // namespace nenenib::application::detail

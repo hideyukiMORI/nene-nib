@@ -229,6 +229,8 @@ fitted_rows(const core::CommandLine &line, CommandWindow window, core::FinderPre
     case core::InputLinePrompt::substitute_confirm:
     case core::InputLinePrompt::jump_character:
     case core::InputLinePrompt::rename:
+    case core::InputLinePrompt::explorer_forward:
+    case core::InputLinePrompt::explorer_backward:
         return false;
     }
     std::unreachable();
@@ -964,12 +966,18 @@ void EditorController::cancel_command_input()
     const bool searching = line != nullptr && vim_search_prompt(line->prompt());
     const bool ex_line =
         input.has_value() && std::holds_alternative<core::CommandLine>(input.value());
+    const bool explorer_line = line != nullptr && core::explorer_search_prompt(line->prompt());
     // 入力行を閉じると preview も消えるので、戻す先を先に写す（ADR 0041 の決定 5）。
     const auto preview = state_.search_preview();
     close_command_input();
     if (preview.has_value())
     {
         restore_search_origin(preview.value().origin);
+    }
+    // 面の `/` `?` の取消は開いたときの行へ戻す（#2119 の段 1）。
+    if (explorer_line)
+    {
+        restore_explorer_origin();
     }
     if (searching)
     {
@@ -1229,6 +1237,11 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
     case core::InputLinePrompt::rename:
         submit_rename(line);
         return std::nullopt;
+    // エクスプローラーの面の `/` `?`（#2119 の段 1）。
+    case core::InputLinePrompt::explorer_forward:
+    case core::InputLinePrompt::explorer_backward:
+        submit_explorer_search(line);
+        return std::nullopt;
     case core::InputLinePrompt::search_forward:
     case core::InputLinePrompt::search_backward:
     case core::InputLinePrompt::ex:
@@ -1332,7 +1345,8 @@ void EditorController::remember(const core::SearchLine &line)
 {
     if (line.prompt() == core::InputLinePrompt::go_to_line ||
         line.prompt() == core::InputLinePrompt::replace_with ||
-        line.prompt() == core::InputLinePrompt::rename)
+        line.prompt() == core::InputLinePrompt::rename ||
+        core::explorer_search_prompt(line.prompt()))
     {
         return;
     }

@@ -1,8 +1,16 @@
+#include "AutosaveId.hpp"
 #include "DisplayLanguage.hpp"
+#include "FilePath.hpp"
+#include "OutsideChange.hpp"
+#include "OutsideQuestion.hpp"
+#include "OutsideStep.hpp"
 #include "SaveAnswer.hpp"
+#include "SaveDocument.hpp"
+#include "SaveGuard.hpp"
 #include "SaveQuestion.hpp"
 #include "SaveQuestionText.hpp"
 #include "SaveStep.hpp"
+#include "TextEncoding.hpp"
 #include "WindowChecks.hpp"
 
 #include <windows.h>
@@ -66,15 +74,115 @@ void verify_buttons()
             return save_answer_of(button.first) == SaveAnswer::discard;
         case SaveQuestionText::cancel_button:
             return save_answer_of(button.first) == SaveAnswer::cancel;
+        case SaveQuestionText::overwrite_button:
+        case SaveQuestionText::recreate_button:
+            return save_answer_of(button.first) == SaveAnswer::save;
+        case SaveQuestionText::save_elsewhere_button:
+            return save_answer_of(button.first) == SaveAnswer::save_elsewhere;
+        case SaveQuestionText::reload_button:
+            return save_answer_of(button.first) == SaveAnswer::reload;
         case SaveQuestionText::unsaved_question:
         case SaveQuestionText::rendering_lost_question:
+        case SaveQuestionText::outside_changed_question:
+        case SaveQuestionText::outside_missing_question:
             return false;
         }
         std::unreachable();
     };
     expect(std::ranges::all_of(save_buttons(SaveQuestion::unsaved), answers_match) &&
-               std::ranges::all_of(save_buttons(SaveQuestion::rendering_lost), answers_match),
+               std::ranges::all_of(save_buttons(SaveQuestion::rendering_lost), answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::changed_outside), answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::changed_outside_closing),
+                                   answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::missing_outside), answers_match),
            "every button's id answers what its label says");
+}
+
+// 外の変更の問いの 3 つの形（ADR 0202 の決定 6）。既定（先頭）は「別の名前で保存」と「元の場所に
+// 作り直す」で、閉じる確認の中の形には「外の版を読み直す」が無い。
+void verify_outside_buttons()
+{
+    using nenenib::ui::win32::reload_button_id;
+    using nenenib::ui::win32::save_elsewhere_button_id;
+    expect(buttons_are(SaveQuestion::changed_outside,
+                       {{save_elsewhere_button_id, SaveQuestionText::save_elsewhere_button},
+                        {IDYES, SaveQuestionText::overwrite_button},
+                        {reload_button_id, SaveQuestionText::reload_button},
+                        {IDCANCEL, SaveQuestionText::cancel_button}}),
+           "a file changed outside asks save elsewhere (default), overwrite, reload and cancel");
+    expect(buttons_are(SaveQuestion::changed_outside_closing,
+                       {{save_elsewhere_button_id, SaveQuestionText::save_elsewhere_button},
+                        {IDYES, SaveQuestionText::overwrite_button},
+                        {IDCANCEL, SaveQuestionText::cancel_button}}),
+           "the same question inside a closing confirmation has no reload button");
+    expect(buttons_are(SaveQuestion::missing_outside,
+                       {{IDYES, SaveQuestionText::recreate_button},
+                        {save_elsewhere_button_id, SaveQuestionText::save_elsewhere_button},
+                        {IDCANCEL, SaveQuestionText::cancel_button}}),
+           "a file gone outside asks recreate (default), save elsewhere and cancel");
+    expect(save_message(SaveQuestion::changed_outside) ==
+                   SaveQuestionText::outside_changed_question &&
+               save_message(SaveQuestion::changed_outside_closing) ==
+                   SaveQuestionText::outside_changed_question &&
+               save_message(SaveQuestion::missing_outside) ==
+                   SaveQuestionText::outside_missing_question,
+           "the outside questions name what happened to the file");
+    expect(save_answer_of(save_elsewhere_button_id) == SaveAnswer::save_elsewhere &&
+               save_answer_of(reload_button_id) == SaveAnswer::reload,
+           "the outside buttons answer save elsewhere and reload");
+}
+
+// 外の変更の問いの答えの後の一歩（決定 6）。閉じる確認の中の形では読み直しは一歩にならない。
+void verify_outside_steps()
+{
+    using nenenib::ui::win32::outside_step;
+    using nenenib::ui::win32::OutsideStep;
+    expect(
+        outside_step(SaveQuestion::changed_outside, SaveAnswer::save) == OutsideStep::overwrite &&
+            outside_step(SaveQuestion::missing_outside, SaveAnswer::save) == OutsideStep::overwrite,
+        "overwrite and recreate both write past the check");
+    expect(outside_step(SaveQuestion::changed_outside, SaveAnswer::save_elsewhere) ==
+               OutsideStep::save_elsewhere,
+           "save elsewhere opens the save-as dialog");
+    expect(outside_step(SaveQuestion::changed_outside, SaveAnswer::reload) == OutsideStep::reload &&
+               outside_step(SaveQuestion::changed_outside_closing, SaveAnswer::reload) ==
+                   OutsideStep::stay,
+           "reload is a step only where the question offers it");
+    expect(outside_step(SaveQuestion::changed_outside, SaveAnswer::cancel) == OutsideStep::stay &&
+               outside_step(SaveQuestion::missing_outside, SaveAnswer::discard) ==
+                   OutsideStep::stay,
+           "cancel (and a dialog that failed) writes nothing");
+    expect(save_step(SaveQuestion::unsaved, SaveAnswer::save_elsewhere) == SaveStep::stay &&
+               save_step(SaveQuestion::rendering_lost, SaveAnswer::reload) ==
+                   SaveStep::close_keeping,
+           "the closing questions treat the outside answers as cancel");
+}
+
+// どの形で聞くか（#2166 のレビュー m4）。閉じる確認の中から入った保存の問いに読み直すは出ない
+// （読み直した本文が保存済みになって確認が通り、自分の変更が消える事故を避ける・決定 6）。上書きの
+// 答えは止めた保存を確かめを飛ばす印と立てた文書を添えて送り直す（m1）。
+void verify_outside_wiring()
+{
+    namespace app = nenenib::application;
+    using nenenib::ui::win32::outside_overwrite;
+    using nenenib::ui::win32::outside_question_shown;
+    expect(outside_question_shown(app::OutsideChange::changed, false) ==
+                   SaveQuestion::changed_outside &&
+               outside_question_shown(app::OutsideChange::changed, true) ==
+                   SaveQuestion::changed_outside_closing &&
+               outside_question_shown(app::OutsideChange::missing, false) ==
+                   SaveQuestion::missing_outside &&
+               outside_question_shown(app::OutsideChange::missing, true) ==
+                   SaveQuestion::missing_outside,
+           "a question raised while closing never offers reload");
+    const app::SaveDocument stopped{nenenib::core::FilePath::parse("C:\\work\\note.txt").value(),
+                                    nenenib::core::TextEncoding::utf8};
+    const app::OutsideQuestion question{app::OutsideChange::changed, app::AutosaveId{7}, stopped};
+    const auto again = outside_overwrite(question);
+    expect(again.path.text() == stopped.path.text() && again.encoding == stopped.encoding &&
+               again.guard == app::SaveGuard::overwrite && again.answering.has_value() &&
+               again.answering.value() == app::AutosaveId{7},
+           "overwrite sends the stopped save again past the check, naming the tab that asked");
 }
 
 // 答えの後の一歩（ADR 0133 の追補 #1282）。キャンセル（箱を出せなかったも含む）は閉じる確認では
@@ -122,5 +230,8 @@ void verify_save_question()
     verify_buttons();
     verify_steps();
     verify_texts();
+    verify_outside_buttons();
+    verify_outside_steps();
+    verify_outside_wiring();
 }
 } // namespace nenenib::tests::ui

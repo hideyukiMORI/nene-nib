@@ -152,6 +152,62 @@ void verify_fit_maximized_exception()
            "window_fit: a normal record that no longer fits has no exception");
 }
 
+// 拡大率の違う 2 つの画面をまたいだ記録（#2207・hide の机の実測）。どちらの画面にも置けるので、
+// DPI が記録と同じ画面を先に採り、無ければ記録の矩形が最も広く重なる画面。列の順によらない。
+void verify_fit_straddled()
+{
+    constexpr core::ScreenArea screen_a{core::LayoutRect{0, 0, 3840, 2100}, 120};
+    constexpr core::ScreenArea screen_b{core::LayoutRect{3840, 0, 7680, 2160}, 168};
+    const std::array a_first{screen_a, screen_b};
+    const std::array b_first{screen_b, screen_a};
+    constexpr core::WindowPlacement mostly_a{3190, 80, 1000, 640, 120, false};
+    expect(is_fitted(fit_on(mostly_a, a_first), {3190, 80, 4190, 720}, 120) &&
+               is_fitted(fit_on(mostly_a, b_first), {3190, 80, 4190, 720}, 120),
+           "window_fit: a 120 DPI record across A and B stays at A's scale in either order");
+    constexpr core::WindowPlacement mostly_b{3490, 80, 1000, 640, 168, false};
+    expect(is_fitted(fit_on(mostly_b, a_first), {3490, 80, 4490, 720}, 168) &&
+               is_fitted(fit_on(mostly_b, b_first), {3490, 80, 4490, 720}, 168),
+           "window_fit: a 168 DPI record across A and B stays at B's scale in either order");
+    // 記録の DPI の画面が無い（A の拡大率を 144 から 120 に変えた、など）。記録の矩形が A に
+    // 650 px・B に 350 px 掛かるので、列の順によらず A（レビュー m1・2026-12-07 の追補 3）。
+    constexpr core::WindowPlacement elsewhere{3190, 80, 1000, 640, 144, false};
+    expect(is_fitted(fit_on(elsewhere, a_first), {3190, 80, 4023, 613}, 120) &&
+               is_fitted(fit_on(elsewhere, b_first), {3190, 80, 4023, 613}, 120),
+           "window_fit: with no screen at the record's DPI the widest overlap decides (A)");
+    constexpr core::WindowPlacement elsewhere_b{3490, 80, 1000, 640, 144, false};
+    expect(is_fitted(fit_on(elsewhere_b, a_first), {3490, 80, 4656, 826}, 168) &&
+               is_fitted(fit_on(elsewhere_b, b_first), {3490, 80, 4656, 826}, 168),
+           "window_fit: with no screen at the record's DPI the widest overlap decides (B)");
+    auto zoomed = mostly_a;
+    zoomed.width = 100'000;
+    zoomed.maximized = true;
+    const auto maximized = fit_on(zoomed, b_first);
+    expect(is_fitted(maximized, core::default_window_bounds(screen_a), 120) &&
+               std::get<core::FittedWindow>(maximized).maximized,
+           "window_fit: a maximized record that no longer fits picks the same-DPI screen too");
+}
+
+// 記録と同じ DPI の画面が 2 つあり、どちらにも帯が掛かる最大化の記録（大きさは収まらない）。
+// 記録の矩形が最も広く重なる画面で最大化し、広さが同じなら列の順で先（2026-12-07 の追補 3）。
+void verify_fit_same_dpi_overlap()
+{
+    const std::array left_first{primary, right_screen};
+    const std::array right_first{right_screen, primary};
+    constexpr core::WindowPlacement mostly_right{1700, 100, 800, 2000, 96, true};
+    const auto on_right = fit_on(mostly_right, left_first);
+    expect(is_fitted(on_right, core::default_window_bounds(right_screen), 96) &&
+               std::get<core::FittedWindow>(on_right).maximized,
+           "window_fit: two same-DPI screens, the second in the list overlaps more and wins");
+    constexpr core::WindowPlacement mostly_left{1300, 100, 800, 2000, 96, true};
+    expect(is_fitted(fit_on(mostly_left, right_first), core::default_window_bounds(primary), 96),
+           "window_fit: the wider overlap wins in the other order too");
+    constexpr core::WindowPlacement halves{1520, 100, 800, 2000, 96, true};
+    expect(
+        is_fitted(fit_on(halves, left_first), core::default_window_bounds(primary), 96) &&
+            is_fitted(fit_on(halves, right_first), core::default_window_bounds(right_screen), 96),
+        "window_fit: the same overlap on both screens falls back to the order of the list");
+}
+
 // 縦に並べた画面（主画面の上に負の y）と、帯が上下の画面の境に掛かる記録。
 void verify_fit_stacked()
 {
@@ -366,6 +422,8 @@ void verify_window_placement_contracts()
     verify_fit_edges();
     verify_fit_screens();
     verify_fit_maximized_exception();
+    verify_fit_straddled();
+    verify_fit_same_dpi_overlap();
     verify_fit_stacked();
     verify_fit_extremes();
     verify_start_reads_once();

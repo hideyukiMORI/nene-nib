@@ -1,9 +1,11 @@
 #pragma once
 
 #include "ExplorerTree.hpp"
+#include "VimSearchDirection.hpp"
 
 #include <cstddef>
 #include <optional>
+#include <string>
 
 namespace nenenib::application
 {
@@ -14,6 +16,12 @@ namespace nenenib::application
 // （ホイールで行が送られたら、ポインタの下の別の行が載った行になる）。出ているかは設定 explorer
 // が決め、 ここには持たない。開いているフォルダと選択は保存しない。どの欄も単独で妥当な値なので公開
 // aggregate（CPP-003）。
+// 面の鍵の段 1（#2119・ADR 0162 の 2026-12-07 の追補）: g_pending は `g` の 1 打目を待っている印
+// （面の鍵と使う人の操作でない意図のほかで消える・Vim の engine の待ちは使わない）。searched と
+// searched_direction は最後に確定した `/` `?` の語と向き（`n` `N` が読む・空なら探さない）。
+// search_origin_path と search_origin と search_origin_first は `/` `?` を開いたときの選択の経路・
+// 行・先頭（打っている間に当たりへ動かした選択を Esc で戻す先。戻すのは経路で引き、経路の無い
+// 「…」の行か見えなくなったときだけ行の番号を使う）。
 struct ExplorerState
 {
     core::ExplorerTree tree;
@@ -21,5 +29,11 @@ struct ExplorerState
     bool focused = false;
     std::size_t first_visible = 0;
     std::optional<std::size_t> hovered = std::nullopt;
+    bool g_pending = false;
+    std::string searched{};
+    core::VimSearchDirection searched_direction = core::VimSearchDirection::forward;
+    std::optional<std::size_t> search_origin = std::nullopt;
+    std::optional<core::FilePath> search_origin_path = std::nullopt;
+    std::size_t search_origin_first = 0;
 };
 } // namespace nenenib::application

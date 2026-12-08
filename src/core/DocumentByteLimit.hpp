@@ -18,4 +18,8 @@ inline constexpr std::size_t maximum_decoded_document_bytes = std::size_t{64} * 
 // 符号化で書いた本文）のためのもの。
 inline constexpr std::size_t maximum_encoded_autosave_bytes =
     maximum_decoded_document_bytes * 2U + 3U;
+// 保存の前の確かめで中身を比べるファイルの大きさの上限（ADR 0202 の決定 4・6）。読みの port が
+// 呼んだスレッドで揃える大きさ（adapter の synchronous_read_bytes）と同じ 64 MiB で、超える
+// ファイルは印が違えば比べずに聞く。
+inline constexpr std::size_t outside_compare_bytes = std::size_t{64} * 1024U * 1024U;
 } // namespace nenenib::core

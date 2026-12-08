@@ -100,10 +100,20 @@ void verify_syntax()
         expect(path_is(command, "file.txt") && overwrite_of(command).value_or(false),
                "Issue #738: a bang with a filename marks the write as an overwrite");
     }
-    for (const std::string_view command : {"w file.txt", "sav file.txt", "w!", "wq file.txt"})
+    for (const std::string_view command : {"w file.txt", "sav file.txt", "w", "wq", "wq file.txt"})
     {
         expect(!overwrite_of(command).value_or(true),
-               "without a bang and a filename the write never overwrites another file");
+               "without a bang the write never overwrites another file");
+    }
+    for (const std::string_view command : {"w!", "write!", "wq!", "x!", "xit!", "exit!", "up!"})
+    {
+        expect(overwrite_of(command).value_or(false),
+               "ADR 0202 decision 6: a bare save with a bang skips the outside-change question");
+    }
+    for (const std::string_view command : {"q!", "qa!", "x", "up"})
+    {
+        expect(!overwrite_of(command).value_or(true),
+               "quitting with a bang or saving without one never marks an overwrite");
     }
     expect(path_is("w escaped\\ space.txt", "escaped space.txt"),
            "a backslash before a space escapes only that space");
