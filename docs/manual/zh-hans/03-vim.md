@@ -250,7 +250,9 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 清除查找着色 | `:noh` |
 | 按键映射 | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`，`noremap` 和 `unmap` 形式，`:let mapleader=` |
 | 设置 | `:set`（见下表和“设置”一章） |
-| 标签页、窗格拆分、文件 | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`，`:only`，`:e` `:b` `:ls`，`:grep`（见“文件与项目”一章） |
+| 标签页、窗格拆分、文件 | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`，`:only`，`:e` `:b` `:ls`，`:grep`（见“文件与项目”一章）；*new in 1.4.0* `:split` `:vsplit` `:new` `:vnew` `:close`，`:tabedit 文件名` `:tabnew 文件名` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`，按标签页理解的缓冲区命令 `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`，以及 NORMAL 的 `Ctrl+6`（`Ctrl-^`，上一个使用的标签页；`{N}Ctrl+6` 转到第 N 个标签页）和 `g<Tab>` |
+
+`:tabonly` 会关闭已保存的标签页，有未保存更改的标签页不会关闭而是保留。`:tabonly!` 同样不会关闭这些标签页（与 Vim 一样，更改不会丢失）。`:bdelete!` 只放弃当前标签页的未保存更改并将其关闭。
 
 用 `:map` 设置的映射会保存到设置文件中，下次启动后在“Vim”模式下仍可使用。
 
@@ -288,6 +290,8 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 - commentary 和 surround
 - `:w` 等命令的文件名中 `%` 和 `*` 的展开
 - 保存所有标签页的 `:wa` `:wqa` `:xa`
+- 按编号转到标签页的 `:b {N}`、带次数的 `:bnext {N}`、移到最近使用的标签页之后的 `:tabmove #`
+- 三个以上的窗格（已有两个窗格时，`:split` 等只显示提示），以及 `Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
 
 ## 深入了解：与 Vim 的细微差别
 

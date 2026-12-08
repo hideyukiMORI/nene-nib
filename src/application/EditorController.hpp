@@ -198,6 +198,7 @@
 #include "SettingsView.hpp"
 #include "SignatureTip.hpp"
 #include "SplitExtent.hpp"
+#include "SplitLayout.hpp"
 #include "SplitState.hpp"
 #include "StartEntry.hpp"
 #include "StartLists.hpp"
@@ -1076,6 +1077,8 @@ class EditorController final
     [[nodiscard]] ScrollState framed_scroll();
     // 2 枠で操作中の枠を閉じる（`:q` 系と `Ctrl-w c`・ADR 0148 の決定 5・ADR 0155 の決定 4）。
     void close_operated_pane();
+    // 2 枠のときだけ close_operated_pane（`:close` と `Ctrl-w c` の 1 本・1 枠では何もしない）。
+    void close_operated_pane_if_split();
     // 操作中の枠の編集を、同じ文書を出しているもう 1 つの枠に写す（決定 9）。
     void adjust_other(std::span<const core::Edit> edits, const core::TextBuffer &after);
     void adjust_other_by(const core::Edit &edit, const EditLines &lines,
@@ -1621,10 +1624,34 @@ class EditorController final
     void run_map_request(const core::ExMapRequest &request);
     // Ex のタブの命令の写し先（ADR 0057 の決定 5・6）。命令が増えたら switch が落ちる（CPP-002）。
     void run_tab_request(const core::ExTabRequest &request);
+    // `:tabnext` `:tabprevious` `:tabfirst` `:tablast` とバッファの同じ命令（#2191）。行き先は
+    // gt / gT と同じ tab_destination の 1 本（first は `:1tabnext`、last は本数の `:tabnext`）。
+    void switch_tab_by(const core::ExTabRequest &request);
+    // `:tabnew` `:tabedit` `:enew`（#2191 の決め 1）。名前があれば解いて open_listed（失敗は 1 行の
+    // 知らせ）、無ければ NewTab。
+    void open_ex_tab(const std::optional<core::FilePath> &path);
+    // `:tabonly[!]`（#2191）。今のタブのほかを右から閉じる。`!` が無ければ未保存のタブは残し、
+    // 残したら Vim の E37 で知らせる（Vim の文書: 変更のあるタブは閉じない）。
+    void close_other_tabs(bool forced);
+    // `:tabmove`（#2191）。行き先は tab_moved_to、帯の外と読めない引数は E475。
+    void move_active_tab(const core::ExTabRequest &request);
+    // `:bdelete[!]`（#2191 の決め 3）。未保存なら E89 で断り、
+    // 最後の 1 本は無題の新しいタブに替える。
+    void delete_active_buffer(bool forced);
     // 通常モードの「行: 」の写し先（ADR 0174 の決定 3）。`:N` と同じ engine の着地（ADR 0022 の
     // 追補・Issue #847 / #2048）。
     void jump_to_line(const core::ExLineRequest &request);
-    void run_window_command(core::ExWindowCommand command);
+    // Ex の窓の命令（ADR 0148 の決定 5 と #2191 の追補）。path は `:sp {file}` などのファイル。
+    void run_window_command(core::ExWindowCommand command,
+                            const std::optional<core::FilePath> &path);
+    // `:sp` `:vs` `:new` `:vne` と `Ctrl-w n`（#2191）。分けてから、path があれば操作中の枠で開き、
+    // fresh なら無題の新しいタブを出す（どちらも open_ex_tab の 1 本）。既に 2 枠なら SplitPane の
+    // 知らせだけで、開かない（Nib は 2 枠まで）。
+    void split_pane_with(core::SplitLayout layout, const std::optional<core::FilePath> &path,
+                         bool fresh);
+    // `Ctrl-w x`（#2191）。2 つの枠の中身を入れ替え、操作中の枠の側は変えない（枠を移ってから側
+    // だけを戻す）。1 枠とプレビューの枠では何もしない。
+    void exchange_panes();
     // Ex のファイル命令も Ctrl+P と同じ面へ渡す（ADR 0064）。
     // 断りの知らせを立てて OS の警告音を 1 回鳴らす。鳴らすかを決める唯一の口で、呼ぶのは入力行の
     // 確定とファイル操作の失敗だけ。鍵の失敗と情報の知らせは with_command_message（ADR 0153）。

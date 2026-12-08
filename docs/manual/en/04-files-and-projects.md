@@ -233,7 +233,7 @@ In Vim mode, besides the keys above, you can do the same things with the same co
 | See the open tabs in a list | `:tabs`, `:ls` / `:files` / `:buffers`, `:b` (type more after it, as in `:b memo`, to narrow the list) |
 | Open the file list | `:e` (the same list as **Files and Tabs**) |
 | Search the whole project | `:grep` followed by the text to find |
-| Split, move between, or close panes | `Ctrl+W` `s`, `Ctrl+W` `v`, `Ctrl+W` `w`, `Ctrl+W` `c`, `Ctrl+W` `o`, `:only`, and so on |
+| Split, move between, or close panes | `Ctrl+W` `s`, `Ctrl+W` `v`, `Ctrl+W` `w`, `Ctrl+W` `c`, `Ctrl+W` `o`, `:only`, and so on; *new in 1.4.0* `:split [name]`, `:vsplit [name]`, `:new`, `:vnew`, `:close`, `Ctrl+W` `n` (split and open a new tab), `Ctrl+W` `x` (exchange the two panes), `Ctrl+W` `Ctrl+O` `Ctrl+X` |
 | Resize the panes | `Ctrl+W` `>`, `Ctrl+W` `<`, `Ctrl+W` `+`, `Ctrl+W` `-`, `Ctrl+W` `=`, `:resize` / `:vertical resize` |
 
 ## Not available yet

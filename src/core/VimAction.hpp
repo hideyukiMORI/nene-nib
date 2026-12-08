@@ -232,10 +232,18 @@ enum class VimAction : std::uint8_t
     language_symbols,
     // `Z`（#2190）。次の 1 鍵を取る接頭辞で、`ZZ` は `:x`、`ZQ` は `:q!` と同じ道（Vim の
     // nv_Zet）。 ほかの鍵は失敗する。
-    prefix_zet
+    prefix_zet,
+    // `Ctrl-^`（`Ctrl-6`・#2191 の決め 2）。回数なしは最近使った順（TabRecency）の 1 つ前のタブ
+    // （Ctrl+Tab を 1 回押して離したのと同じ行き先・controller が VimTabs.recent に置く）、回数 N
+    // は 帯の N 番目のタブ（`{N}gt` と同じ tab_destination）。オペレータの後ろと VISUAL
+    // では失敗する （Vim の nv_hat の checkclearopq）。
+    alternate_tab,
+    // `g<Tab>`（#2191 の決め 2）。最近使った順の 1 つ前のタブ。回数は読まない（Vim の
+    // goto_tabpage_lastused・実測 `2g<Tab>`）。
+    last_tab
 };
 
 // 動作の個数（末尾の値から導く）。動作 → 大分類の表の大きさをこれに固定し、欠落と重複を
 // static_assert で落とす（CPP-012 の表と網羅性。VimStep.cpp）。新しい値は末尾に足す。
-constexpr std::size_t vim_action_count = static_cast<std::size_t>(VimAction::prefix_zet) + 1;
+constexpr std::size_t vim_action_count = static_cast<std::size_t>(VimAction::last_tab) + 1;
 } // namespace nenenib::core

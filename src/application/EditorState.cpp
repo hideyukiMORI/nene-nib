@@ -1452,6 +1452,24 @@ EditorState EditorState::with_closed(std::size_t position) const
     return next;
 }
 
+EditorState EditorState::with_tab_moved(std::size_t position) const
+{
+    if (position >= tab_count() || position == active_)
+    {
+        return *this;
+    }
+    EditorState next(*this);
+    const AutosaveId moved = autosave_ids_.at(active_);
+    next.autosave_ids_.erase(std::next(next.autosave_ids_.begin(), distance_of(active_)));
+    next.autosave_ids_.insert(std::next(next.autosave_ids_.begin(), distance_of(position)), moved);
+    next.recency_ = core::tab_recency_opened(
+        core::tab_recency_closed(core::tab_recency_touched(recency_, active_), active_), position);
+    next.active_ = position;
+    next.tab_walk_ = false;
+    next.hovered_.reset();
+    return next;
+}
+
 // ---------------------------------------------------------------- 枠（ADR 0148）
 
 const SplitState &EditorState::split() const noexcept
@@ -1533,6 +1551,17 @@ EditorState EditorState::with_pane_swapped() const
     next.touch_active();
     next.spread_pane(other);
     next.split_.other = leaving;
+    next.split_.active_side = opposite_side(split_.active_side);
+    return next;
+}
+
+EditorState EditorState::with_side_flipped() const
+{
+    if (!split_.other.has_value())
+    {
+        return *this;
+    }
+    EditorState next(*this);
     next.split_.active_side = opposite_side(split_.active_side);
     return next;
 }

@@ -25,6 +25,7 @@
 #include "ExTabRequest.hpp"
 #include "ExWindowCommand.hpp"
 #include "ExWindowState.hpp"
+#include "FilePath.hpp"
 #include "FontFamilies.hpp"
 #include "FontValueCandidates.hpp"
 #include "PaneSizing.hpp"
@@ -119,6 +120,10 @@ struct ExResult
     // 答えが 'restorewindow' の今の値を読んだか（`!` `inv` `?` `<` の形・ADR 0199 の 2026-12-06 の
     // 追補）。今の値は window.v1 にあるので、命令を実行する道の controller が読み直して評価し直す。
     bool reads_restore_window = false;
+    // `:sp {file}` `:vs {file}` `:new {file}` `:vne {file}`
+    // のファイル（#2191）。分けた後の操作中の枠で 開く（`:tabedit {file}` と同じ open_document の 1
+    // 本）。解いて絶対のパスにするのは controller。
+    std::optional<FilePath> window_path = std::nullopt;
     // `:set whichwrap=` の族が置いた 'whichwrap' の Vim の文字列（#2213 の段 1）。wrapscan と同じく
     // 保存しない窓の記憶で、写すのは controller。
     std::optional<std::string> whichwrap = std::nullopt;

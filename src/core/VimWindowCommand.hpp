@@ -17,6 +17,10 @@ enum class VimWindowCommand : std::uint8_t
     up,
     right,
     close,
-    only
+    only,
+    // `Ctrl-w n` `Ctrl-w Ctrl-n`（上下に分けて無題の新しいタブ・Vim の `:new`・#2191）。
+    new_pane,
+    // `Ctrl-w x` `Ctrl-w Ctrl-x`（2 つの枠の中身を入れ替え、操作中の枠の側は変えない・#2191）。
+    exchange
 };
 } // namespace nenenib::core

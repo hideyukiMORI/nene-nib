@@ -27,6 +27,8 @@
 #include "SearchPreview.hpp"
 #include "Selection.hpp"
 #include "SplitLayout.hpp"
+#include "TabRecency.hpp"
+#include "TabStep.hpp"
 #include "TextBuffer.hpp"
 #include "TextCaret.hpp"
 #include "TextPosition.hpp"
@@ -2179,13 +2181,16 @@ void EditorController::perform(const core::VimWindowCommand &command)
         accept(SwitchPane{});
         return;
     case core::VimWindowCommand::close:
-        if (state_.split().other.has_value())
-        {
-            close_operated_pane();
-        }
+        close_operated_pane_if_split();
         return;
     case core::VimWindowCommand::only:
         accept(ClosePane{});
+        return;
+    case core::VimWindowCommand::new_pane:
+        split_pane_with(core::SplitLayout::horizontal, std::nullopt, true);
+        return;
+    case core::VimWindowCommand::exchange:
+        exchange_panes();
         return;
     }
     std::unreachable();
@@ -2209,7 +2214,9 @@ EditorController::measured_vim_step(const VimStepSource &source)
     core::VimEditorView view{
         state_.vim_text(), state_.selection(), std::nullopt,
         replay_depth_.has_value() ? core::VimKeySource::replayed : unit_source_,
-        core::VimTabs{state_.active_tab(), state_.tab_count()},
+        core::VimTabs{
+            state_.active_tab(), state_.tab_count(),
+            core::tab_recency_walked(state_.recency(), state_.active_tab(), core::TabStep::next)},
         // 格子は常に折り返す（ADR 0140 の決定 7）。wrap off の text 形は無効のまま（gj gk は j k・
         // ADR 0145 の決定 4）。横送りの row_request は有効か否かに関わらず答える。
         // 格子の画面移動は画面行の単位（ADR 0144 の決定 5）。text の形は wrap でも論理行のまま。
