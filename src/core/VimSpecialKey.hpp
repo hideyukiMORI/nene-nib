@@ -45,6 +45,10 @@ enum class VimSpecialKey : std::uint8_t
     // （VimStepCompletion.cpp）。NORMAL と VISUAL は `j` `k` と同じ（Vim の nv_down / nv_up）。窓は
     // Vim の INSERT でだけ写す（`Ctrl+P` は補完の面が開いている間だけ）。
     control_n,
-    control_p
+    control_p,
+    // `Ctrl-t`（#2194 の段 1）。INSERT は今の行の字下げを 'shiftwidth' の 1 段深く（`Ctrl-d` は
+    // 1 段浅く・どちらも Vim の ins_shift）。窓は Vim の INSERT でだけ写す（ほかのモードの Ctrl+T
+    // は 新しいタブ）。NORMAL と VISUAL では何もしない（Vim のタグの列は持たない）。
+    control_t
 };
 } // namespace nenenib::core
