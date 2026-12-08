@@ -2762,6 +2762,37 @@ void verify_ex_set_fixed_options()
            "wrapscan is a Vim state option toggled, reset and asked like incsearch");
 }
 
+// 'smartindent'（#2194）も sw et sr と同じ窓の記憶の値で、`si` `nosi` `si!` `si&` `si?`
+// の形を取る。
+void verify_ex_set_smart_indent()
+{
+    const auto defaults = core::default_editor_settings();
+    const auto indent_of = [&](std::string_view text, const core::ExWindowState &window)
+    {
+        const auto answer = core::evaluate_ex(text, defaults, window);
+        return answer.has_value() && !carries_settings(answer) ? answer.value().indent
+                                                               : std::optional<core::VimIndent>{};
+    };
+    const core::ExWindowState plain{Appearance::dark};
+    core::ExWindowState four{Appearance::dark};
+    four.indent = core::VimIndent{4, true, true, false};
+    expect(indent_of("set si", four) == std::optional{core::VimIndent{4, true, true, true}} &&
+               indent_of("set smartindent sw=2", plain) ==
+                   std::optional{core::VimIndent{2, false, false, true}} &&
+               indent_of("set si!", four) == std::optional{core::VimIndent{4, true, true, true}},
+           "set si places smartindent in the window indent values");
+    core::ExWindowState smart{Appearance::dark};
+    smart.indent = core::VimIndent{8, false, false, true};
+    expect(indent_of("set nosi", smart) == std::optional{core::VimIndent{8, false, false, false}} &&
+               indent_of("set si&", smart) ==
+                   std::optional{core::VimIndent{8, false, false, false}} &&
+               indent_of("set invsmartindent", smart) ==
+                   std::optional{core::VimIndent{8, false, false, false}} &&
+               message_of(core::evaluate_ex("set si?", defaults, smart)) == "smartindent=on" &&
+               message_of(core::evaluate_ex("set si?", defaults, four)) == "smartindent=off",
+           "nosi si& inv and si? read the current smartindent of the window");
+}
+
 // 字下げの値（#2088・ADR 0196 の段 1）。`sw` `et` `sr` は窓の記憶の値で、設定を載せずに答えの
 // indent に置く。計算・反転・既定値・問いは窓の今の値を読み、負の値と数でない値は断る。
 void verify_ex_set_indent_options()
@@ -2795,22 +2826,6 @@ void verify_ex_set_indent_options()
                message_of(core::evaluate_ex("set nosr?", defaults, four)) == "shiftround=on" &&
                !core::evaluate_ex("set sw?", defaults, four).value().indent.has_value(),
            "a question answers the current value and places nothing");
-    // 'smartindent'（#2194）も同じ窓の記憶の値で、`si` `nosi` `si!` `si&` `si?` の形を取る。
-    expect(indent_of("set si", four) == std::optional{core::VimIndent{4, true, true, true}} &&
-               indent_of("set smartindent sw=2", plain) ==
-                   std::optional{core::VimIndent{2, false, false, true}} &&
-               indent_of("set si!", four) == std::optional{core::VimIndent{4, true, true, true}},
-           "set si places smartindent in the window indent values");
-    core::ExWindowState smart{Appearance::dark};
-    smart.indent = core::VimIndent{8, false, false, true};
-    expect(indent_of("set nosi", smart) == std::optional{core::VimIndent{8, false, false, false}} &&
-               indent_of("set si&", smart) ==
-                   std::optional{core::VimIndent{8, false, false, false}} &&
-               indent_of("set invsmartindent", smart) ==
-                   std::optional{core::VimIndent{8, false, false, false}} &&
-               message_of(core::evaluate_ex("set si?", defaults, smart)) == "smartindent=on" &&
-               message_of(core::evaluate_ex("set si?", defaults, four)) == "smartindent=off",
-           "nosi si& inv and si? read the current smartindent of the window");
     for (const auto text : {"set sw=abc", "set sw=", "set sw=4x", "set et=1", "set so=-1"})
     {
         expect(!core::evaluate_ex(text, defaults, four).has_value(),
@@ -2826,6 +2841,7 @@ void verify_ex_set_indent_options()
                    reset.value().indent == std::optional{core::VimIndent{8, true, true, false}},
                (std::string(text) + " is refused and puts shiftwidth back to 8").c_str());
     }
+    verify_ex_set_smart_indent();
 }
 
 // `:set sw=4 et` は窓の記憶に残り、保存しない。問いは置いた値を答え、>> が 4 桁の空白で動く

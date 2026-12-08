@@ -114,7 +114,8 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     return app::EditorIntent{app::CommandText{std::move(utf8)}};
 }
 
-// 入力行が開いているあいだ（EditorWindow::press_command_key と type_text）。
+// 入力行が開いているあいだ（EditorWindow::press_command_key と type_text）。入力行の Ctrl+T は
+// incsearch の前の当たり（press_command_control_key・ADR 0043 の決定 4）。
 [[nodiscard]] WindowSend command_line_send(const core::VimKey &key)
 {
     if (const auto *const character = std::get_if<core::VimCharacter>(&key))
@@ -145,15 +146,14 @@ constexpr std::array<std::string_view, 3> skip_reasons{
         return app::EditorIntent{app::EditCommand{core::CommandEdit::history_next}};
     case core::VimSpecialKey::control_v:
         return app::EditorIntent{app::PasteCommand{}};
-    // 窓の Ctrl+U / Ctrl+W は入力行の c_CTRL-U / c_CTRL-W（press_command_control_key・#1550）。
+    // 窓の Ctrl+U / W / R / A / B / E / N は c_CTRL-U・c_CTRL-W（#1550）・c_CTRL-R・待ちの後の
+    // WORD・行頭・行末・接頭辞で絞らない履歴の次（#2192・press_command_control_key）。
     case core::VimSpecialKey::control_u:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::erase_to_start}};
     case core::VimSpecialKey::control_w:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::erase_word}};
-    // 窓の Ctrl+R / B / E / N は c_CTRL-R・行頭・行末・接頭辞で絞らない履歴の次（#2192）。
     case core::VimSpecialKey::control_r:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::register_paste}};
-    // 窓の Ctrl+A は c_CTRL-R の後の WORD（待ちの外では何もしない・#2192）。
     case core::VimSpecialKey::control_a:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::cursor_big_word}};
     case core::VimSpecialKey::control_b:
@@ -162,11 +162,9 @@ constexpr std::array<std::string_view, 3> skip_reasons{
         return app::EditorIntent{app::EditCommand{core::CommandEdit::line_end}};
     case core::VimSpecialKey::control_n:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::history_newer}};
-    // Vim の行の Ctrl+P は面を開かず c_CTRL-P（press_command_control_p・D71・#2192）。fixture の
-    // 入力行は Vim の行。
+    // Vim の行の Ctrl+P は面を開かず c_CTRL-P（press_command_control_p・D71・#2192）。
     case core::VimSpecialKey::control_p:
         return app::EditorIntent{app::EditCommand{core::CommandEdit::history_older}};
-    // 入力行の Ctrl+T は incsearch の前の当たり（press_command_control_key・ADR 0043 の決定 4）。
     case core::VimSpecialKey::control_t:
         return app::EditorIntent{app::SearchHop{core::VimSearchDirection::backward}};
     case core::VimSpecialKey::page_up:
@@ -200,6 +198,16 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     return std::unexpected(completion_unsent);
 }
 
+// INSERT でだけ Vim の鍵になる Ctrl の鍵（ほかのモードは窓がタブの鍵へ流す）。
+[[nodiscard]] WindowSend insert_send(const core::VimKey &key, core::VimMode mode)
+{
+    if (mode != core::VimMode::insert)
+    {
+        return std::unexpected(completion_unsent);
+    }
+    return app::EditorIntent{app::VimKeyPress{key}};
+}
+
 [[nodiscard]] WindowSend vim_send(const core::VimKey &key, core::VimMode mode, bool face_shown)
 {
     const app::EditorIntent press{app::VimKeyPress{key}};
@@ -219,11 +227,7 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     // Ctrl+T は INSERT でだけ操作の表（新しいタブ）より先に Vim の鍵（#2194・ui の
     // vim_insert_key の写し）。
     case core::VimSpecialKey::control_t:
-        if (mode != core::VimMode::insert)
-        {
-            return std::unexpected(completion_unsent);
-        }
-        return press;
+        return insert_send(key, mode);
     // INSERT の Ctrl+E / Ctrl+Y は補完の面が開いている間だけ Vim の鍵（#1845）。
     case core::VimSpecialKey::control_e:
     case core::VimSpecialKey::control_y:
