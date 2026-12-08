@@ -539,6 +539,7 @@ void verify_version_info_contracts();
 
 // WslPlacesTests.cpp（ADR 0162 の追補 #1450・フォルダ選びの箱の WSL の場所）
 void verify_wsl_places_scope();
+void verify_entry_names_scope();
 
 // VimEngineTests.cpp
 void verify_vim_fixture(const VimFixture &fixture);
