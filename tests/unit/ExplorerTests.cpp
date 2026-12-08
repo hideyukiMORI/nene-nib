@@ -3,6 +3,7 @@
 // ファイルを開く open_listed の道、設定の保存、Ctrl+P の面と port を分け合う順番を見る。
 // 面の幅のドラッグ（ResizeExplorer・追補 D78）は動かす間は書かず、離したときと戻したときだけ書く。
 // 段 1 の鍵（#2119）は gg G Home End PageUp PageDown と `/` `?` n N の入力行と当たり。
+// 読み直し（#2226 の段 1）は新しいファイルの保存・前面に戻った合図・手の操作と面の R。
 // port はどれも替え玉で、時刻・スレッド・OS には触れない。
 #include "CancelCommand.hpp"
 #include "CaretMotion.hpp"
@@ -47,7 +48,9 @@
 #include "PlaceCaret.hpp"
 #include "PointExplorer.hpp"
 #include "PointTitleBar.hpp"
+#include "RefreshExplorer.hpp"
 #include "ResizeExplorer.hpp"
+#include "SaveDocument.hpp"
 #include "Scopes.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedFolders.hpp"
@@ -62,6 +65,7 @@
 #include "SyntaxRole.hpp"
 #include "TabStep.hpp"
 #include "TestSupport.hpp"
+#include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TextViewGeometry.hpp"
 #include "TitleBarHit.hpp"
@@ -73,6 +77,7 @@
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
+#include "WindowActivated.hpp"
 #include "WorkCompleted.hpp"
 
 #include <cstddef>
@@ -1583,6 +1588,170 @@ void verify_search_not_found()
            "the children of a closed folder are not searched");
 }
 
+// ---------------------------------------------------------------- 読み直し（#2226 の段 1）
+
+// 開いた src（main.cpp）を持つ C:\proj の面。
+void opened_source(Editing &editing)
+{
+    static_cast<void>(loaded_project(editing));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\src\\main.cpp", false)}, FolderProgress::complete));
+}
+
+void save_as(Editing &editing, std::string_view path)
+{
+    applied(editing.controller(), app::SaveDocument{path_of(path), core::TextEncoding::utf8});
+}
+
+// 名前を付けて保存で読み込み済みのフォルダにファイルが出来たら、そのフォルダ 1 つだけを読み直す
+// （決め 2 の (a)）。届くまで前の行のまま、届いたら開いている枝・選び・送りの位置を経路で引き継ぐ。
+void verify_refresh_after_save_as()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    opened_source(editing);
+    applied(controller, app::VisibleLines{2});
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    const auto before = key(editing, ExplorerKeyKind::j);
+    expect(printed(before) == "README.md;sel 3 first 3 focus 0",
+           "the panel shows README.md at the top with one row a page");
+    const auto listed = editing.folders().entry_requests();
+    applied(controller, app::InsertText{"new"});
+    save_as(editing, "C:\\proj\\a.txt");
+    expect(editing.folders().entry_requests() == listed + 1 &&
+               editing.folders().requests().back().folder == path_of(project),
+           "saving a new file into a read folder lists that folder once");
+    expect(printed(controller.frame()) == printed(before),
+           "the rows stay as they were until the new listing arrives");
+    const auto arrived =
+        deliver(editing,
+                {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\README.md", false),
+                 entry_of("C:\\proj\\.git", true, true), entry_of("C:\\proj\\a.txt", false)},
+                FolderProgress::complete);
+    expect(printed(arrived) == "README.md;sel 4 first 4 focus 0" && view_of(arrived).total == 5 &&
+               editing.folders().entry_requests() == listed + 1,
+           "the new row appears, the open branch, the selection and the top row are kept by path "
+           "and the open folder is not listed again");
+}
+
+// 上書き保存・読み込み済みでないフォルダ・面が出ていないときは読まない（決め 2 の (a)・3）。
+void verify_refresh_needs_new_file()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    static_cast<void>(loaded_project(editing));
+    editing.files().hold_at("C:\\proj\\README.md", Bytes{"read me"});
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::enter));
+    const auto listed = editing.folders().entry_requests();
+    applied(controller, app::InsertText{"x"});
+    save_as(editing, "C:\\proj\\README.md");
+    expect(controller.frame().document.title.text() == "README.md" &&
+               editing.files().written_path() == "C:\\proj\\README.md" &&
+               editing.folders().entry_requests() == listed,
+           "overwriting the open file never lists its folder");
+    save_as(editing, "C:\\proj\\src\\b.txt");
+    expect(editing.files().written_path() == "C:\\proj\\src\\b.txt" &&
+               editing.folders().entry_requests() == listed,
+           "a new file in a folder not read yet lists nothing");
+    auto settings = core::default_editor_settings();
+    settings.root = path_of(project);
+    Editing hidden(settings);
+    applied(hidden.controller(), app::InsertText{"x"});
+    save_as(hidden, "C:\\proj\\a.txt");
+    applied(hidden.controller(), app::WindowActivated{});
+    applied(hidden.controller(), app::RefreshExplorer{});
+    expect(hidden.files().written_path() == "C:\\proj\\a.txt" &&
+               hidden.folders().requests().empty(),
+           "a hidden panel lists nothing after saving, activation or the refresh operation");
+}
+
+// 窓が前面に戻ったら、開いていて読み込み済みのフォルダを 1 つずつ読み直す（決め 2 の (b)・5）。
+// 閉じた枝とまだ読んでいない枝は読まない。届いていないフォルダには重ねて頼まない。起動の最初の
+// 前面は読み込み済みのフォルダが無いので何も足さない。
+void verify_refresh_on_activation()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    applied(controller, app::WindowActivated{});
+    expect(editing.folders().entry_requests() == 1,
+           "the first activation at the start asks for nothing beyond the root");
+    opened_source(editing);
+    const auto listed = editing.folders().entry_requests();
+    const auto before = printed(controller.frame());
+    const auto activated = controller.apply_frame(app::WindowActivated{});
+    expect(editing.folders().entry_requests() == listed + 1 &&
+               editing.folders().requests().back().folder == path_of(project) &&
+               printed(activated) == before,
+           "an activation lists the first open read folder and keeps the rows");
+    applied(controller, app::WindowActivated{});
+    expect(editing.folders().entry_requests() == listed + 1,
+           "a second activation before the listing arrives asks nothing more");
+    static_cast<void>(
+        deliver(editing,
+                {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\README.md", false),
+                 entry_of("C:\\proj\\.git", true, true)},
+                FolderProgress::complete));
+    expect(editing.folders().entry_requests() == listed + 2 &&
+               editing.folders().requests().back().folder == path_of("C:\\proj\\src"),
+           "the next open read folder is listed after the first arrives");
+    applied(controller, app::WindowActivated{});
+    const auto arrived = deliver(
+        editing,
+        {entry_of("C:\\proj\\src\\main.cpp", false), entry_of("C:\\proj\\src\\util.cpp", false)},
+        FolderProgress::complete);
+    expect(printed(arrived) == ".git/+~;src/-;.main.cpp;.util.cpp;README.md;sel 1 first 0 focus 0",
+           "the reread folder shows its new child under the kept open branch");
+    expect(editing.folders().entry_requests() == listed + 3 &&
+               editing.folders().requests().back().folder == path_of(project),
+           "an activation while src was listed queues the root again but not src");
+    static_cast<void>(
+        deliver(editing,
+                {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\README.md", false),
+                 entry_of("C:\\proj\\.git", true, true)},
+                FolderProgress::complete));
+    expect(editing.folders().entry_requests() == listed + 3,
+           "nothing more is listed once the queue is empty");
+}
+
+// 手の操作「エクスプローラーを読み直す」と面の R（決め 2 の (c)）。消えた行を選んでいたら近くの
+// 行へ。読めなかったら今の読み込みの失敗と同じ 1 行。前面に戻った合図は知らせを消さない。
+void verify_refresh_operation()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    static_cast<void>(loaded_project(editing));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    const auto listed = editing.folders().entry_requests();
+    applied(controller, app::RefreshExplorer{});
+    applied(controller, app::RefreshExplorer{});
+    expect(editing.folders().entry_requests() == listed + 1 &&
+               editing.folders().requests().back().folder == path_of(project),
+           "the refresh operation lists the open read folder once until it arrives");
+    const auto shrunk =
+        deliver(editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\.git", true, true)},
+                FolderProgress::complete);
+    expect(printed(shrunk) == ".git/+~;src/+;sel 1 first 0 focus 0",
+           "a selected row that is gone moves the selection to the nearest row");
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
+    expect(editing.folders().entry_requests() == listed + 2,
+           "R in the panel refreshes like the operation");
+    const auto failed = deliver(editing, {}, FolderProgress::failed);
+    expect(message_of(failed) == "proj（読めません）" && printed(failed) == "sel - first 0 focus 0",
+           "a folder that cannot be reread tells one line like a first read");
+    const auto activated = controller.apply_frame(app::WindowActivated{});
+    expect(message_of(activated) == "proj（読めません）" &&
+               editing.folders().entry_requests() == listed + 3,
+           "the activation signal keeps the notice and lists the open read folder");
+}
+
 } // namespace
 
 void verify_explorer_contracts()
@@ -1632,6 +1801,10 @@ void verify_explorer_contracts()
     verify_edge_wait_ends();
     verify_search_origin_across_arrival();
     verify_search_apart_from_body();
+    verify_refresh_after_save_as();
+    verify_refresh_needs_new_file();
+    verify_refresh_on_activation();
+    verify_refresh_operation();
 }
 
 void verify_explorer_scope()

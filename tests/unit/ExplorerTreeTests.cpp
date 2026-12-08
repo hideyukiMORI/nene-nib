@@ -233,6 +233,39 @@ void verify_search()
            "a tree without rows finds nothing");
 }
 
+// 読み直し（#2226 の段 1）: 同じ名前で同じ種類（フォルダかファイルか）の前の子は、開閉・読み終え・
+// その下の節を引き継ぐ。消えた子と種類の変わった子はその下ごと捨てる。後ろの節の親は動いた分だけ
+// ずれる。
+void verify_reload_keeps_branches()
+{
+    auto tree = sample_tree();
+    tree = tree.toggled(row_named(tree, "a"));
+    const std::array<ExplorerEntry, 3> first{folder("deep"), folder("shut"), file("x.cpp")};
+    tree = tree.loaded(node_named(tree, "a"), first);
+    tree = tree.toggled(row_named(tree, "deep"));
+    const std::array<ExplorerEntry, 2> deeper{file("leaf"), folder("inner")};
+    tree = tree.loaded(node_named(tree, "deep"), deeper);
+    const std::array<ExplorerEntry, 4> again{file("x.cpp"), folder("deep"), file("new.cpp"),
+                                             folder("shut")};
+    const auto kept = tree.loaded(node_named(tree, "a"), again);
+    expect(names_of(kept) == std::vector<std::string>{".git", "a", "deep", "inner", "leaf", "shut",
+                                                      "new.cpp", "x.cpp", "Src", "b.txt", "README"},
+           "reading a folder again keeps the open branch and the children below it");
+    const auto deep = node_named(kept, "deep");
+    expect(kept.nodes()[deep].open && kept.nodes()[deep].loaded &&
+               kept.node_of(path("C:\\work\\a\\deep\\leaf")).has_value() &&
+               kept.nodes()[node_named(kept, "leaf")].parent == std::optional<std::size_t>{deep},
+           "the kept branch stays open and read, and its children point at it");
+    const auto src = node_named(kept, "Src");
+    expect(kept.nodes()[src].parent == std::optional<std::size_t>{0} &&
+               kept.path_of(src) == path("C:\\work\\Src"),
+           "nodes after a kept branch keep their parents and paths");
+    const std::array<ExplorerEntry, 2> turned{file("deep"), file("x.cpp")};
+    expect(names_of(kept.loaded(node_named(kept, "a"), turned)) ==
+               std::vector<std::string>{".git", "a", "deep", "x.cpp", "Src", "b.txt", "README"},
+           "a folder that became a file drops its branch");
+}
+
 void verify_reload()
 {
     auto tree = sample_tree();
@@ -256,6 +289,7 @@ void verify_reload()
                tree.node_of(path("C:\\work\\Src")) == std::optional<std::size_t>{src},
            "nodes after a reload keep their parents and paths");
     expect(!tree.node_of(path("C:\\work\\a\\deep")).has_value(), "dropped nodes are gone");
+    verify_reload_keeps_branches();
     const auto file_node = node_named(tree, "README");
     expect(names_of(tree.loaded(file_node, again)) == names_of(tree) &&
                names_of(tree.loaded(999, again)) == names_of(tree),
@@ -373,13 +407,6 @@ void model_rows(const Model &model, const std::string &folder_path, std::size_t 
     return rows;
 }
 
-// 経路 p の下（p 自身を含まない）を模型から外す。
-void drop_below(Model &model, const std::string &folder_path)
-{
-    const std::string prefix = folder_path + "\\";
-    std::erase_if(model, [&](const auto &entry) { return entry.first.starts_with(prefix); });
-}
-
 [[nodiscard]] std::vector<ExplorerEntry> random_entries(Random &random)
 {
     std::vector<ExplorerEntry> entries;
@@ -395,15 +422,40 @@ void drop_below(Model &model, const std::string &folder_path)
     return entries;
 }
 
+// 読み直しで引き継ぐ子の経路（前にも今にも同じ名前のフォルダとして在る子・#2226）。
+[[nodiscard]] std::vector<std::string> kept_folders(const Model &model,
+                                                    const std::string &folder_path,
+                                                    const std::vector<ExplorerEntry> &entries)
+{
+    std::vector<std::string> kept;
+    const auto &before = std::get<0>(model.at(folder_path));
+    for (const ExplorerEntry &entry : entries)
+    {
+        if (entry.folder && std::ranges::find(before, ModelChild{entry.name, true}) != before.end())
+        {
+            kept.push_back(folder_path + "\\" + entry.name);
+        }
+    }
+    return kept;
+}
+
 void model_load(Model &model, const std::string &folder_path,
                 const std::vector<ExplorerEntry> &entries)
 {
-    drop_below(model, folder_path);
+    const auto kept = kept_folders(model, folder_path, entries);
+    const auto under_kept = [&kept](const std::string &key)
+    {
+        return std::ranges::any_of(kept, [&key](const std::string &folder)
+                                   { return key == folder || key.starts_with(folder + "\\"); });
+    };
+    const std::string prefix = folder_path + "\\";
+    std::erase_if(model, [&](const auto &entry)
+                  { return entry.first.starts_with(prefix) && !under_kept(entry.first); });
     std::vector<ModelChild> children;
     for (const ExplorerEntry &entry : entries)
     {
         children.emplace_back(entry.name, entry.folder);
-        if (entry.folder)
+        if (entry.folder && !under_kept(folder_path + "\\" + entry.name))
         {
             model[folder_path + "\\" + entry.name] = ModelFolder{{}, false, false};
         }

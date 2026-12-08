@@ -183,6 +183,9 @@ enum class UiMessage : std::uint16_t
     operation_toggle_restore_window_description,
     operation_reload_document_name,
     operation_reload_document_description,
+    // エクスプローラーを読み直す（#2226 の段 1）。
+    operation_refresh_explorer_name,
+    operation_refresh_explorer_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
