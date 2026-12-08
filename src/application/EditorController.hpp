@@ -1643,6 +1643,12 @@ class EditorController final
     close_trashed_tabs(const core::FilePath &gone);
     void finish_trashed_close(bool any_closed, bool close_active);
     void run_explorer_command_key(ExplorerKeyKind key);
+    // 木の右クリックのメニュー（#1014・ADR 0204 の決定 4）。開くのは右クリックとメニューキー、
+    // 選んだ行は begin_explorer_action の 1 本へ。
+    void accept(const OpenExplorerMenu &intent);
+    void run_explorer_menu_row(core::EditorOperation operation);
+    [[nodiscard]] std::string menu_row_key(const ContextMenuOpen &menu,
+                                           core::EditorOperation operation) const;
     [[nodiscard]] bool tab_unsaved_at(std::size_t position) const;
     [[nodiscard]] bool answered_question(std::string_view utf8);
     // イージーモーション（ADR 0163・EditorControllerEasyMotion.cpp）。1

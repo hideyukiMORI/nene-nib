@@ -5,9 +5,14 @@
 // だけで、作る・名前の変更は同期、ごみ箱は裏で走り WorkCompleted の後に collect_trashes が引く。
 #include "EditorController.hpp"
 
+#include "ContextMenu.hpp"
+#include "ContextMenuKind.hpp"
+#include "ContextMenuMode.hpp"
+#include "ContextMenuOpen.hpp"
 #include "Document.hpp"
 #include "DocumentView.hpp"
 #include "EditorControllerDetail.hpp"
+#include "EditorOperation.hpp"
 #include "EntryName.hpp"
 #include "EntryNameProblem.hpp"
 #include "ExplorerAction.hpp"
@@ -17,6 +22,7 @@
 #include "FileFolder.hpp"
 #include "FilePath.hpp"
 #include "InputLinePrompt.hpp"
+#include "OpenExplorerMenu.hpp"
 #include "OpenedAs.hpp"
 #include "SaveState.hpp"
 #include "SearchLine.hpp"
@@ -572,5 +578,58 @@ bool EditorController::tab_unsaved_at(std::size_t position) const
     }
     const auto *bundle = state_.parked_bundle_at(position);
     return bundle != nullptr && bundle->view.save_state != core::SaveState::saved;
+}
+
+// 木の右クリックのメニューを開く（#1014・ADR 0204 の決定 4）。入力行・変換の間と面が出ていない
+// ときは開かない。右クリックした行を選び（行の外なら選びを外す）、面に焦点を置いてから開く。
+void EditorController::accept(const OpenExplorerMenu &intent)
+{
+    if (state_.command_input().has_value() || state_.composition().has_value() ||
+        !state_.settings().explorer)
+    {
+        return;
+    }
+    if (intent.row.has_value())
+    {
+        const std::size_t rows = state_.explorer().tree.visible_rows().size();
+        if (intent.row.value() < rows)
+        {
+            select_explorer_row(intent.row.value());
+        }
+        else
+        {
+            ExplorerState explorer = state_.explorer();
+            explorer.selected.reset();
+            state_ = state_.with_explorer(std::move(explorer));
+        }
+    }
+    focus_explorer(true);
+    const auto items = core::explorer_menu_items(explorer_entry_path().has_value());
+    context_menu_ = ContextMenuOpen{intent.x,
+                                    intent.y,
+                                    core::ContextMenuKind::explorer,
+                                    core::ContextMenuMode::ordinary,
+                                    {items.begin(), items.end()},
+                                    std::nullopt,
+                                    std::nullopt,
+                                    {}};
+}
+
+// 木のメニューの行 → 操作の入口（F1 の一覧と同じ begin_explorer_action）。
+void EditorController::run_explorer_menu_row(core::EditorOperation operation)
+{
+    using MenuAction = std::pair<core::EditorOperation, ExplorerAction>;
+    static constexpr std::array<MenuAction, core::explorer_menu_size> actions{{
+        {core::EditorOperation::explorer_open, ExplorerAction::open},
+        {core::EditorOperation::explorer_new_file, ExplorerAction::new_file},
+        {core::EditorOperation::explorer_new_folder, ExplorerAction::new_folder},
+        {core::EditorOperation::explorer_rename, ExplorerAction::rename},
+        {core::EditorOperation::explorer_trash, ExplorerAction::trash},
+    }};
+    const auto found = std::ranges::find(actions, operation, &MenuAction::first);
+    if (found != actions.end())
+    {
+        begin_explorer_action(found->second);
+    }
 }
 } // namespace nenenib::application

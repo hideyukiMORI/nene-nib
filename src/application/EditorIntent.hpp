@@ -58,6 +58,7 @@
 #include "OpenDisplayLanguageList.hpp"
 #include "OpenDocument.hpp"
 #include "OpenDocumentFormatList.hpp"
+#include "OpenExplorerMenu.hpp"
 #include "OpenLanguageServerLog.hpp"
 #include "OpenOperationList.hpp"
 #include "OpenProjectSearch.hpp"
@@ -169,5 +170,5 @@ using EditorIntent = std::variant<
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
-    WindowActivated, RefreshExplorer, RunExplorerAction>;
+    WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu>;
 } // namespace nenenib::application

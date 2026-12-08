@@ -509,7 +509,7 @@ records in `docs/quality/`.
   file / folder (a new file opens at once), `r` or F2 renames (open tabs follow the new path), and `d` or Delete
   moves the row to the Recycle Bin after a y/n question on the input line. Saved tabs of a recycled file close,
   unsaved ones stay; places without a Recycle Bin are never deleted permanently. The same five operations are in
-  the F1 list.
+  the F1 list and in the tree's right-click menu (also the Menu key and Shift+F10 while the tree has the focus).
 - **FR-023 – FR-027 editing features** — matchparen (FR-024) is done and on by default. *New in 1.1.0*:
   easymotion (FR-023, under FR-003 above) and project-wide search (FR-026): Ctrl+Shift+F in either mode, the F1
   operation "Search in project" or Vim `:grep {text}` opens Ctrl+P with `!`, and every change of the text

@@ -178,7 +178,9 @@ Only the names of the rows you can see are searched. The contents of collapsed f
 
 ### Create, rename and recycle files and folders
 
-Use the keys above while you are in the Explorer, or **New File**, **New Folder**, **Rename File**, **Move to Recycle Bin** and **Open Explorer Row** in the `F1` list. They work the same in both modes.
+Use the keys above while you are in the Explorer, the right-click menu of a row, or **New File**, **New Folder**, **Rename File**, **Move to Recycle Bin** and **Open Explorer Row** in the `F1` list. They work the same in both modes.
+
+- **Right-click menu**: right-clicking a row selects it and shows **Open Explorer Row**, **New File**, **New Folder**, **Rename File** and **Move to Recycle Bin**. Right-clicking below the rows clears the selection and offers only the two new items (created in the root). While you are in the Explorer, the Menu key and `Shift+F10` open the menu for the selected row.
 
 - **Create**: `New file: ` or `New folder: ` appears on the bottom line. Type a name and press `Enter` to create it, or `Esc` to cancel. If the selected row is a folder, the new item goes inside it; if it is a file, next to it. With no row selected, it goes in the root, or in the folder of the current document if there is no root. A new file opens right away.
 - **Rename**: `New name: ` appears with the current name. Edit it and press `Enter`. Open tabs follow the new name and keep their unsaved text and undo history.

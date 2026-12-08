@@ -30,5 +30,8 @@ struct OperationText
     // タブの右クリックのメニューの置き場（ADR 0078 の追補
     // #1790）。無ければタブのメニューに載らない。
     std::optional<ContextMenuSlot> tab_menu{};
+    // 左の木の右クリックのメニューの置き場（#1014・ADR 0204 の決定
+    // 4）。無ければ木のメニューに載らない。
+    std::optional<ContextMenuSlot> explorer_menu{};
 };
 } // namespace nenenib::core

@@ -14,6 +14,8 @@
 #include "TabMenuSituation.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -70,6 +72,8 @@ template <ContextMenuKind Kind, std::size_t Size>
 
 constexpr auto menu_operations = ordered_operations<ContextMenuKind::body, context_menu_size>();
 constexpr auto tab_operations = ordered_operations<ContextMenuKind::tab, tab_menu_size>();
+constexpr auto explorer_operations =
+    ordered_operations<ContextMenuKind::explorer, explorer_menu_size>();
 
 // kind の群 group の行がある。
 [[nodiscard]] consteval bool group_used(ContextMenuKind kind, std::size_t group) noexcept
@@ -130,6 +134,7 @@ template <ContextMenuKind Kind, std::size_t Size>
     case ContextMenuNeed::selection:
     case ContextMenuNeed::editable:
     case ContextMenuNeed::editable_selection:
+    case ContextMenuNeed::entry:
         return false;
     }
     std::unreachable();
@@ -151,6 +156,13 @@ template <ContextMenuKind Kind, std::size_t Size>
         {
             return false;
         }
+        // 木の行は nothing か entry だけ（#1014）。
+        if (text.explorer_menu.has_value() &&
+            text.explorer_menu.value().need != ContextMenuNeed::nothing &&
+            text.explorer_menu.value().need != ContextMenuNeed::entry)
+        {
+            return false;
+        }
     }
     return true;
 }
@@ -161,6 +173,9 @@ static_assert(slots_distinct<ContextMenuKind::body, context_menu_size>() &&
 static_assert(slots_distinct<ContextMenuKind::tab, tab_menu_size>() &&
                   groups_packed(ContextMenuKind::tab, tab_menu_separator_count),
               "tab menu slots are distinct and the groups are numbered from 0 without gaps");
+static_assert(slots_distinct<ContextMenuKind::explorer, explorer_menu_size>() &&
+                  groups_packed(ContextMenuKind::explorer, explorer_menu_separator_count),
+              "explorer menu slots are distinct and the groups are numbered from 0 without gaps");
 static_assert(needs_belong(), "body rows carry body needs and tab rows carry tab needs");
 
 [[nodiscard]] bool need_met(ContextMenuNeed need, bool selected, bool editable) noexcept
@@ -175,11 +190,12 @@ static_assert(needs_belong(), "body rows carry body needs and tab rows carry tab
         return editable;
     case ContextMenuNeed::editable_selection:
         return editable && selected;
-    // タブの need は本文の行に書けない（needs_belong）。
+    // タブと木の need は本文の行に書けない（needs_belong）。
     case ContextMenuNeed::named:
     case ContextMenuNeed::loaded:
     case ContextMenuNeed::other_tabs:
     case ContextMenuNeed::right_tabs:
+    case ContextMenuNeed::entry:
         return false;
     }
     std::unreachable();
@@ -203,6 +219,7 @@ static_assert(needs_belong(), "body rows carry body needs and tab rows carry tab
     case ContextMenuNeed::selection:
     case ContextMenuNeed::editable:
     case ContextMenuNeed::editable_selection:
+    case ContextMenuNeed::entry:
         return false;
     }
     std::unreachable();
@@ -262,12 +279,29 @@ separated_rows(const std::array<EditorOperation, Size> &ordered, ContextMenuKind
         return separated_rows(menu_operations, kind).at(index);
     case ContextMenuKind::tab:
         return separated_rows(tab_operations, kind).at(index);
+    case ContextMenuKind::explorer:
+        return separated_rows(explorer_operations, kind).at(index);
     }
     std::unreachable();
 }
 
 // 開く点から右（下）へ size を置き、bounds の端を越えれば点から左（上）へ。どちらにも入らなければ
 // 遠い端に寄せ、bounds より大きければ始まりに寄せる。
+// 種類 kind のメニューの行の数と区切り線の数。
+[[nodiscard]] std::pair<std::size_t, std::size_t> menu_rows_of(ContextMenuKind kind) noexcept
+{
+    switch (kind)
+    {
+    case ContextMenuKind::body:
+        return {context_menu_size, context_menu_separator_count};
+    case ContextMenuKind::tab:
+        return {tab_menu_size, tab_menu_separator_count};
+    case ContextMenuKind::explorer:
+        return {explorer_menu_size, explorer_menu_separator_count};
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] std::int32_t placed_start(std::int32_t at, std::int32_t size, std::int32_t low,
                                         std::int32_t high) noexcept
 {
@@ -307,6 +341,35 @@ tab_menu_items(const TabMenuSituation &situation) noexcept
             separated.at(index)};
     }
     return items;
+}
+
+std::array<ContextMenuItem, explorer_menu_size> explorer_menu_items(bool entry) noexcept
+{
+    std::array<ContextMenuItem, explorer_menu_size> items{};
+    const auto separated = separated_rows(explorer_operations, ContextMenuKind::explorer);
+    for (std::size_t index = 0; index < explorer_operations.size(); ++index)
+    {
+        const auto operation = explorer_operations.at(index);
+        const auto need = slot_of(operation_text(operation), ContextMenuKind::explorer).need;
+        items.at(index) = ContextMenuItem{operation, need != ContextMenuNeed::entry || entry,
+                                          separated.at(index)};
+    }
+    return items;
+}
+
+std::string_view explorer_menu_key(EditorOperation operation) noexcept
+{
+    // 木の中の鍵（面の鍵の表と同じ・訳さない）。
+    using KeyRow = std::pair<EditorOperation, std::string_view>;
+    static constexpr std::array<KeyRow, explorer_menu_size> keys{{
+        {EditorOperation::explorer_open, "Enter"},
+        {EditorOperation::explorer_new_file, "a"},
+        {EditorOperation::explorer_new_folder, "A"},
+        {EditorOperation::explorer_rename, "F2"},
+        {EditorOperation::explorer_trash, "Delete"},
+    }};
+    const auto found = std::ranges::find(keys, operation, &KeyRow::first);
+    return found == keys.end() ? std::string_view{} : found->second;
 }
 
 std::string tab_menu_key(EditorOperation operation, EditMode mode)
@@ -372,9 +435,7 @@ ContextMenuLayout context_menu_layout(const ContextMenuRequest &request) noexcep
                  padding + request.name_width + key_gap + request.key_width + padding);
     const auto row_height = to_pixels(context_menu_row_dips, dpi);
     const auto gap = to_pixels(context_menu_gap_dips, dpi);
-    const bool tab = request.kind == ContextMenuKind::tab;
-    const std::size_t rows = tab ? tab_menu_size : context_menu_size;
-    const std::size_t separators = tab ? tab_menu_separator_count : context_menu_separator_count;
+    const auto [rows, separators] = menu_rows_of(request.kind);
     const auto height = (gap * 2) + (row_height * static_cast<std::int32_t>(rows)) +
                         (separator_height(dpi) * static_cast<std::int32_t>(separators));
     const auto left = placed_start(request.x, width, request.bounds.left, request.bounds.right);

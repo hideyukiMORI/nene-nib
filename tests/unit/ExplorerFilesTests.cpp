@@ -5,12 +5,17 @@
 // 親フォルダの読み直しと行の選び、失敗の 1 行、静かな道（起動・開く・切り替え・保存・打鍵は
 // FileEntryPort を呼ばない）を見る。port はどれも替え玉で、時刻・スレッド・OS には触れない。
 #include "CancelCommand.hpp"
+#include "ChooseContextMenu.hpp"
 #include "CommandEdit.hpp"
 #include "CommandText.hpp"
+#include "ContextMenu.hpp"
+#include "ContextMenuKind.hpp"
+#include "ContextMenuView.hpp"
 #include "EditCommand.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
+#include "EditorOperation.hpp"
 #include "EditorSettings.hpp"
 #include "ExplorerAction.hpp"
 #include "ExplorerKey.hpp"
@@ -24,6 +29,7 @@
 #include "InputLinePrompt.hpp"
 #include "InsertText.hpp"
 #include "NewTab.hpp"
+#include "OpenExplorerMenu.hpp"
 #include "RunExplorerAction.hpp"
 #include "SaveDocument.hpp"
 #include "Scopes.hpp"
@@ -38,6 +44,7 @@
 #include "VisibleLines.hpp"
 #include "WorkCompleted.hpp"
 
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <initializer_list>
@@ -385,6 +392,67 @@ void verify_quiet_paths()
     expect(editing.file_entries().touches() == 0,
            "start, open, switch, save, typing and the work signal never call FileEntryPort");
 }
+// 木の右クリックのメニュー（B3）: 5 行を群の順に並べ、行の要る項目は行を選んでいるときだけ使える。
+// 鍵の表示は木の中の鍵。
+void verify_menu_items()
+{
+    const auto items = core::explorer_menu_items(true);
+    const std::array<core::EditorOperation, 5> order{
+        core::EditorOperation::explorer_open, core::EditorOperation::explorer_new_file,
+        core::EditorOperation::explorer_new_folder, core::EditorOperation::explorer_rename,
+        core::EditorOperation::explorer_trash};
+    bool ordered = items.size() == order.size();
+    for (std::size_t index = 0; ordered && index < order.size(); ++index)
+    {
+        ordered = items.at(index).operation == order.at(index) && items.at(index).enabled;
+    }
+    expect(ordered && !items.at(0).separated && items.at(1).separated && !items.at(2).separated &&
+               items.at(3).separated && !items.at(4).separated,
+           "the explorer menu lists open, new file and folder, rename and trash in three groups");
+    const auto none = core::explorer_menu_items(false);
+    expect(!none.at(0).enabled && none.at(1).enabled && none.at(2).enabled && !none.at(3).enabled &&
+               !none.at(4).enabled,
+           "without a chosen row only the two new items can be chosen");
+    expect(core::explorer_menu_key(core::EditorOperation::explorer_rename) == "F2" &&
+               core::explorer_menu_key(core::EditorOperation::explorer_trash) == "Delete",
+           "the menu shows the keys of the tree");
+}
+
+// 右クリックした行を選んで開き、選んだ項目は鍵と同じ入口へ行く。行の外の右クリックは選びを外し、
+// 作る場所はルートになる。キーから開く（row なし）は今の選びのまま。
+void verify_menu_opens()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    auto &controller = editing.controller();
+    applied(controller, app::OpenExplorerMenu{10, 20, std::size_t{2}});
+    const auto view = controller.frame().context_menu;
+    expect(view.has_value() && view.value().kind == core::ContextMenuKind::explorer &&
+               view.value().rows.size() == 5 && view.value().rows.at(3).key == "F2" &&
+               selected_of(controller.frame()) == std::optional<std::size_t>{2} &&
+               controller.frame().explorer.value_or(app::ExplorerView{}).focused,
+           "a right click selects the row, focuses the panel and opens the explorer menu");
+    const auto asked = controller.apply_frame(app::ChooseContextMenu{std::size_t{4}});
+    expect(!controller.frame().context_menu.has_value() &&
+               line_of(asked) == "「README.md」をごみ箱へ送りますか (y/n)",
+           "choosing the trash row asks like d");
+    applied(controller, app::CancelCommand{});
+    applied(controller, app::OpenExplorerMenu{10, 20, std::size_t{99}});
+    const auto blank = controller.frame().context_menu;
+    expect(blank.has_value() && !blank.value().rows.at(0).enabled &&
+               blank.value().rows.at(1).enabled && !selected_of(controller.frame()).has_value(),
+           "a right click below the rows clears the selection and offers only the new items");
+    static_cast<void>(controller.apply_frame(app::ChooseContextMenu{std::size_t{2}}));
+    static_cast<void>(typed(editing, "lib"));
+    static_cast<void>(entered(editing));
+    expect(editing.file_entries().created_folders() == std::vector<std::string>{"C:\\proj\\lib"},
+           "a new folder from the blank menu goes into the root");
+    select_row(editing, 1);
+    applied(controller, app::OpenExplorerMenu{10, 20, std::nullopt});
+    expect(controller.frame().context_menu.has_value() &&
+               selected_of(controller.frame()) == std::optional<std::size_t>{1},
+           "the menu key opens the menu on the current selection");
+}
 } // namespace
 
 void verify_explorer_files_contracts()
@@ -397,6 +465,8 @@ void verify_explorer_files_contracts()
     verify_trash_tabs();
     verify_trash_failures();
     verify_quiet_paths();
+    verify_menu_items();
+    verify_menu_opens();
 }
 
 void verify_explorer_files_scope()

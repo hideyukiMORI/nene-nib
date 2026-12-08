@@ -196,15 +196,20 @@ inline constexpr std::array<OperationText, 80> operation_texts{{
      UiMessage::operation_refresh_explorer_description},
     // エクスプローラーのファイル操作（#1014）。
     {EditorOperation::explorer_open, UiMessage::operation_explorer_open_name,
-     UiMessage::operation_explorer_open_description},
+     UiMessage::operation_explorer_open_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{0, 0, ContextMenuNeed::entry}},
     {EditorOperation::explorer_new_file, UiMessage::operation_explorer_new_file_name,
-     UiMessage::operation_explorer_new_file_description},
+     UiMessage::operation_explorer_new_file_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{1, 0, ContextMenuNeed::nothing}},
     {EditorOperation::explorer_new_folder, UiMessage::operation_explorer_new_folder_name,
-     UiMessage::operation_explorer_new_folder_description},
+     UiMessage::operation_explorer_new_folder_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{1, 1, ContextMenuNeed::nothing}},
     {EditorOperation::explorer_rename, UiMessage::operation_explorer_rename_name,
-     UiMessage::operation_explorer_rename_description},
+     UiMessage::operation_explorer_rename_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{2, 0, ContextMenuNeed::entry}},
     {EditorOperation::explorer_trash, UiMessage::operation_explorer_trash_name,
-     UiMessage::operation_explorer_trash_description},
+     UiMessage::operation_explorer_trash_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{2, 1, ContextMenuNeed::entry}},
 }};
 
 // 操作の文字の行。switch ではなく表を引く。

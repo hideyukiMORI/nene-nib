@@ -290,6 +290,7 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 {
     return std::holds_alternative<OpenContextMenu>(intent) ||
            std::holds_alternative<OpenTabMenu>(intent) ||
+           std::holds_alternative<OpenExplorerMenu>(intent) ||
            std::holds_alternative<PointContextMenu>(intent) ||
            std::holds_alternative<StepContextMenu>(intent) ||
            std::holds_alternative<CloseContextMenu>(intent);
