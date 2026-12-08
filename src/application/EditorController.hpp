@@ -1596,6 +1596,20 @@ class EditorController final
     void run_map_request(const core::ExMapRequest &request);
     // Ex のタブの命令の写し先（ADR 0057 の決定 5・6）。命令が増えたら switch が落ちる（CPP-002）。
     void run_tab_request(const core::ExTabRequest &request);
+    // `:tabnext` `:tabprevious` `:tabfirst` `:tablast` とバッファの同じ命令（#2191）。行き先は
+    // gt / gT と同じ tab_destination の 1 本（first は `:1tabnext`、last は本数の `:tabnext`）。
+    void switch_tab_by(const core::ExTabRequest &request);
+    // `:tabnew` `:tabedit` `:enew`（#2191 の決め 1）。名前があれば解いて open_listed（失敗は 1 行の
+    // 知らせ）、無ければ NewTab。
+    void open_ex_tab(const std::optional<core::FilePath> &path);
+    // `:tabonly[!]`（#2191）。今のタブのほかを右から閉じる。`!` が無ければ未保存のタブは残し、
+    // 残したら Vim の E37 で知らせる（Vim の文書: 変更のあるタブは閉じない）。
+    void close_other_tabs(bool forced);
+    // `:tabmove`（#2191）。行き先は tab_moved_to、帯の外と読めない引数は E475。
+    void move_active_tab(const core::ExTabRequest &request);
+    // `:bdelete[!]`（#2191 の決め 3）。未保存なら E89 で断り、
+    // 最後の 1 本は無題の新しいタブに替える。
+    void delete_active_buffer(bool forced);
     // 通常モードの「行: 」の写し先（ADR 0174 の決定 3）。`:N` と同じ engine の着地（ADR 0022 の
     // 追補・Issue #847 / #2048）。
     void jump_to_line(const core::ExLineRequest &request);

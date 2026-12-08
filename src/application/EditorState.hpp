@@ -299,6 +299,11 @@ class EditorState final
     // アクティブを捨てて隣がまだ読んでいない文書のときも何も変えない（読むのは controller・
     // ADR 0059 の決定 5）。
     [[nodiscard]] EditorState with_closed(std::size_t position) const;
+    // アクティブのタブを帯の位置 position へ動かす（`:tabmove`・#2191）。脇の束は帯の位置から
+    // アクティブを抜いた順なので動かない。退避番号の列（帯の順）はアクティブの番号を抜いて position
+    // へ差し、使った順は今のタブを先頭に確定してから「閉じて足す」と同じ位置の付け替えをする（順は
+    // 変わらない）。範囲の外と今の位置なら何も変えない。帯の上のマウスは外す（位置がずれる）。
+    [[nodiscard]] EditorState with_tab_moved(std::size_t position) const;
     // タブの使った順（ADR 0058 の決定 2）。上の 3 つ（切り替え・足す・閉じる）が列を直し、
     // 歩きを終える。with_switched はアクティブ自身を指されても歩きを終える（着いた所の確定）。
     [[nodiscard]] const core::TabRecency &recency() const noexcept;

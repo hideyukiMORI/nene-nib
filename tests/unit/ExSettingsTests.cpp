@@ -1271,7 +1271,7 @@ void verify_ex_tab_names()
                "a tab command name and its abbreviations name one verb");
     }
     for (const std::string_view text :
-         {"tab", "tabe", "tabm", "tabf", "tabnexts", "tabnewx", "Tabnext", "tabpreviouss"})
+         {"tab", "tabf", "tabnexts", "tabnewx", "Tabnext", "tabpreviouss"})
     {
         expect(ex_fails_with(text, core::ExFailure::unknown_command),
                "names outside the table stay unknown commands");
@@ -1289,8 +1289,7 @@ void verify_ex_tab_arguments()
            "tabnext and tabprevious take one decimal number and leave its range to the caller");
     for (const std::string_view text :
          {"tabnext +1", "tabnext -1", "tabnext $", "4tabnext", "2tabnew", "tabnext!", "tabclose!",
-          "tabnew note.txt", "tabclose 2", "tabs 1", "tabnext 1 2", "tabnext x",
-          "tabnext 99999999999999999999999"})
+          "tabclose 2", "tabs 1", "tabnext 1 2", "tabnext x", "tabnext 99999999999999999999999"})
     {
         expect(ex_fails_with(text, core::ExFailure::unsupported_argument),
                "forms Vim accepts but Nib does not yet are unsupported");

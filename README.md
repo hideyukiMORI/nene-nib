@@ -251,7 +251,9 @@ records in `docs/quality/`.
   Simplified Chinese, decision D89), and so does `Ctrl+Shift+Space` in either mode (D61). Done.
 - **FR-005 tabs in the title bar** — several tabs in the band: click to switch, × and middle click to close, `+` to
   add, a list behind `∨` when they overflow. Ctrl+T, Ctrl+Tab (most recently used order), Ctrl+F4; Vim `gt` `gT`
-  and `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`. *New in 1.1.0*: resting the pointer on a tab
+  and `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`; *new in 1.4.0* `:tabedit {file}` `:tabfirst` `:tablast`
+  `:tabonly` `:tabmove`, `:bnext` `:bprevious` `:bfirst` `:blast` `:bdelete` `:enew` read as tab commands, and
+  `Ctrl-^` / `g<Tab>` for the tab used before (#2191). *New in 1.1.0*: resting the pointer on a tab
   shows its full path in a small tip under it after the Windows hover time (a long path is cut in the middle
   with …, and no tip while the window is inactive; decision D98). *New in 1.1.0*: a right-click on a tab
   (also on its ×) opens a menu with Reveal in File Explorer, Copy Path, Copy File Name, Save, Save As, Close Tab,

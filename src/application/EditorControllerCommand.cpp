@@ -44,9 +44,6 @@
 #include "SubstituteFailure.hpp"
 #include "SubstituteQuestion.hpp"
 #include "SubstituteReply.hpp"
-#include "TabDestination.hpp"
-#include "TabJump.hpp"
-#include "TabJumpDirection.hpp"
 #include "TextPosition.hpp"
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
@@ -1765,17 +1762,20 @@ void EditorController::jump_to_line(const core::ExLineRequest &request)
     static_cast<void>(stepped_vim(VimStepSource{request}));
 }
 
-// 行き先は gt / gT と同じ tab_destination の 1 本。範囲の外の数は Vim の実測の文言（決定 4・5）。
-// `:tabclose` は状態を変えず、閉じたいタブの位置だけを載せる（決定 6）。
+// タブとバッファの Ex の写し先（決定 4〜6・#2191）。行き先は gt / gT と同じ tab_destination の
+// 1 本（switch_tab_by）。`:tabclose` は状態を変えず、閉じたいタブの位置だけを載せる（決定 6）。
 void EditorController::run_tab_request(const core::ExTabRequest &request)
 {
     switch (request.verb)
     {
     case core::ExTabVerb::next:
     case core::ExTabVerb::previous:
-        break;
+    case core::ExTabVerb::first:
+    case core::ExTabVerb::last:
+        switch_tab_by(request);
+        return;
     case core::ExTabVerb::open:
-        accept(NewTab{});
+        open_ex_tab(request.path);
         return;
     case core::ExTabVerb::close:
         state_ = state_.with_close_request(state_.active_tab());
@@ -1783,19 +1783,17 @@ void EditorController::run_tab_request(const core::ExTabRequest &request)
     case core::ExTabVerb::list:
         accept(OpenTabList{});
         return;
-    }
-    const auto direction = request.verb == core::ExTabVerb::next ? core::TabJumpDirection::forward
-                                                                 : core::TabJumpDirection::backward;
-    const auto destination = core::tab_destination(core::TabJump{direction, request.number},
-                                                   state_.active_tab(), state_.tab_count());
-    if (!destination.has_value())
-    {
-        reject(core::DisplayText::parse("E475: Invalid argument: " +
-                                        std::to_string(request.number.value_or(0)))
-                   .value());
+    case core::ExTabVerb::only:
+        close_other_tabs(request.forced);
+        return;
+    case core::ExTabVerb::move:
+        move_active_tab(request);
+        return;
+    case core::ExTabVerb::delete_buffer:
+        delete_active_buffer(request.forced);
         return;
     }
-    accept(SwitchTab{destination.value()});
+    std::unreachable();
 }
 
 // 読んだ字体の一覧（まだ読んでいなければ空の列）。

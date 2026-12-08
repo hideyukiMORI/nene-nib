@@ -50,11 +50,13 @@ constexpr char32_t control_g_character = 0x07;
 constexpr char32_t backslash_character = 0x5C;
 // `Ctrl-i` と `<Tab>` は同じ文字（窓は Tab を文字の鍵で渡す・ADR 0152 の追補 #1037）。
 constexpr char32_t tab_character = 0x09;
+// `Ctrl-^`（窓は Vim の NORMAL / VISUAL の Ctrl+6 をこの文字で渡す・#2191）。
+constexpr char32_t control_caret_character = 0x1E;
 
 // NORMAL の鍵 → 動作の表（ADR 0012 の決定 5 / ADR 0015 の決定 6 / CPP-012）。分岐で書くと
 // 関数長で落ちる（T8）。数字は表に無い。回数として積むほうが先で、'0' だけは回数が空のときに
 // 行頭として引かれる。
-constexpr std::array<VimBinding, 86> normal_bindings{
+constexpr std::array<VimBinding, 87> normal_bindings{
     {{U'h', VimAction::move_left},
      {U'j', VimAction::move_down},
      {line_feed, VimAction::move_down},
@@ -139,6 +141,7 @@ constexpr std::array<VimBinding, 86> normal_bindings{
      {U'&', VimAction::repeat_substitute},
      {U'S', VimAction::substitute_line},
      {U'Z', VimAction::prefix_zet},
+     {control_caret_character, VimAction::alternate_tab},
      {backslash_character, VimAction::prefix_leader},
      {U'K', VimAction::language_hover}}};
 
@@ -289,7 +292,9 @@ constexpr std::array<VimActionBinding, vim_action_count> action_groups{
      {VimAction::language_diagnostic, VimActionGroup::language},
      {VimAction::prefix_g_references, VimActionGroup::input_wait},
      {VimAction::language_symbols, VimActionGroup::language},
-     {VimAction::prefix_zet, VimActionGroup::input_wait}}};
+     {VimAction::prefix_zet, VimActionGroup::input_wait},
+     {VimAction::alternate_tab, VimActionGroup::tab},
+     {VimAction::last_tab, VimActionGroup::tab}}};
 
 // オペレータの後ろで範囲になる動作。ここに無い鍵（x i a …）は保留中のオペレータを打ち消す。
 constexpr std::array<VimMotionBinding, 42> motion_bindings{
@@ -339,15 +344,16 @@ constexpr std::array<VimMotionBinding, 42> motion_bindings{
 // g の後ろの鍵 → 動作（ADR 0027 / Issue #222 / ADR 0057 の決定 2 / ADR 0144 の決定 4 /
 // ADR 0147 の決定 1・8 / ADR 0015 の決定 9・10・14 / #1039 の gv gi / ADR 0152 の追補 #1037 /
 // ADR 0028 の追補 #1032 の gI / #1617 の gn gN と表示だけの ga g8 g<C-g> g< gV gs /
-// ADR 0190 の決定 8 の gd / #1939 の gl / ADR 0191 の決定 4 の gr / 決定 5 の gO）。
-// ここに無い鍵は g を打ち消して失敗する（Vim の nv_g_cmd の clearopbeep と、Nib に無い命令で本文か
-// キャレットを変える鍵・一覧は #1617 の out/1617-fix/g-keys.md）。
-constexpr std::array<VimBinding, 37> g_bindings{
+// ADR 0190 の決定 8 の gd / #1939 の gl / ADR 0191 の決定 4 の gr / 決定 5 の gO / #2191 の
+// g<Tab>）。 ここに無い鍵は g を打ち消して失敗する（Vim の nv_g_cmd の clearopbeep と、Nib
+// に無い命令で本文か キャレットを変える鍵・一覧は #1617 の out/1617-fix/g-keys.md）。
+constexpr std::array<VimBinding, 38> g_bindings{
     {{U'g', VimAction::move_document_first},
      {U'e', VimAction::move_previous_word_end},
      {U'E', VimAction::move_previous_big_word_end},
      {U't', VimAction::next_tab},
      {U'T', VimAction::previous_tab},
+     {tab_character, VimAction::last_tab},
      {U'j', VimAction::move_display_down},
      {U'k', VimAction::move_display_up},
      {U'0', VimAction::move_display_line_start},

@@ -248,7 +248,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 | Clear the search highlighting | `:noh` |
 | Key mappings | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`, the `noremap` and `unmap` forms, `:let mapleader=` |
 | Settings | `:set` (the table below and the [Settings](08-settings.md) chapter) |
-| Tabs, split windows, and files | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`, `:only`, `:e` `:b` `:ls`, `:grep` (the [Files and projects](04-files-and-projects.md) chapter) |
+| Tabs, split windows, and files | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`, `:only`, `:e` `:b` `:ls`, `:grep` (the [Files and projects](04-files-and-projects.md) chapter); *new in 1.4.0* `:tabedit name` `:tabnew name` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`, the buffer commands read as tab commands `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`, and NORMAL `Ctrl+6` (`Ctrl-^`, the tab used before; `{N}Ctrl+6` goes to tab N) and `g<Tab>` |
 
 Mappings you make with `:map` are saved in the settings file, and you can use them in Vim mode the next time you start Nib.
 
@@ -282,6 +282,7 @@ The following are not available in the current version.
 - commentary and surround
 - Expanding `%` and `*` in file names for `:w` and similar commands
 - `:wa` `:wqa` `:xa`, which save every tab
+- `:b {N}` to go to a tab by number, `:bnext {N}` with a count, and `:tabmove #` (after the last used tab)
 
 ## Going further: Detailed differences from Vim
 

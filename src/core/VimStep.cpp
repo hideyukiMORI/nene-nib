@@ -1186,20 +1186,38 @@ namespace detail
     return required_character_search_action(state, view, action);
 }
 
-// `gt` `gT`（ADR 0057 の決定 2）。行き先は tab_destination の 1 本が決め、値なしなら
-// refused に not_moved の印を添えて返す（タブは動かず、再生の中なら残りの鍵が捨てられる）。
-// 回数は `{N}gt` の N で、無いときは隣へ。切り替えが VISUAL を終えるので、成功は NORMAL の
-// 休止で返す（ADR 0056 の決定 4）。
-[[nodiscard]] VimStep tab_action(const VimState &state, const VimEditorView &view, VimAction action,
-                                 VimStep refused)
+// `gt` `gT` と `{N}Ctrl-^`（ADR 0057 の決定 2・#2191）の行き先は tab_destination の 1
+// 本、回数の無い `Ctrl-^` と `g<Tab>` の行き先は controller が最近使った順から置いた
+// view.tabs.recent。値なし （今のタブと同じ位置も）なら refused に not_moved
+// の印を添えて返す（タブは動かず、再生の中なら 残りの鍵が捨てられる）。回数は `{N}gt` の N
+// で、無いときは隣へ。`g<Tab>` は回数を読まない。 `Ctrl-^` は VISUAL でも失敗する（Vim の nv_hat の
+// checkclearopq）。切り替えが VISUAL を終えるので、 成功は NORMAL の休止で返す（ADR 0056 の決定
+// 4）。
+namespace
 {
-    const TabJumpDirection direction =
-        action == VimAction::next_tab ? TabJumpDirection::forward : TabJumpDirection::backward;
+[[nodiscard]] std::optional<std::size_t> tab_target(const VimState &state,
+                                                    const VimEditorView &view, VimAction action)
+{
     const std::optional<std::size_t> count =
         state.count.has_value() ? std::optional<std::size_t>{state.count.value().value}
                                 : std::nullopt;
-    const auto destination =
-        tab_destination(TabJump{direction, count}, view.tabs.active, view.tabs.count);
+    if ((action == VimAction::alternate_tab && !count.has_value()) || action == VimAction::last_tab)
+    {
+        const auto recent = view.tabs.recent;
+        return recent.has_value() && recent.value() != view.tabs.active ? recent : std::nullopt;
+    }
+    const TabJumpDirection direction =
+        action == VimAction::previous_tab ? TabJumpDirection::backward : TabJumpDirection::forward;
+    return tab_destination(TabJump{direction, count}, view.tabs.active, view.tabs.count);
+}
+} // namespace
+
+[[nodiscard]] VimStep tab_action(const VimState &state, const VimEditorView &view, VimAction action,
+                                 VimStep refused)
+{
+    const auto destination = action == VimAction::alternate_tab && is_visual_mode(state.mode)
+                                 ? std::nullopt
+                                 : tab_target(state, view, action);
     if (!destination.has_value())
     {
         return failed(std::move(refused), VimRepeatFailure::not_moved);

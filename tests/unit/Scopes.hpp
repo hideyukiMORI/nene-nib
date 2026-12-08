@@ -44,6 +44,8 @@ void verify_delivery_contracts();
 // TabsTests.cpp
 void verify_tabs_contracts();
 void verify_tabs_scope();
+// タブとバッファの Ex と Ctrl-^ g<Tab>（#2191）。
+void verify_tab_ex_contracts();
 // タブの札（#1789・ADR 0056 の #1789 の追補）。
 void verify_tab_tip_contracts();
 // TransientTabTests.cpp / TransientTabPropertyTests.cpp（#1397・ADR 0179 のプレビューのタブ）
