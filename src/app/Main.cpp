@@ -30,6 +30,7 @@
 #include "Win32FolderBookmarkAdapter.hpp"
 #include "Win32FontCollationAdapter.hpp"
 #include "Win32HistoryAdapter.hpp"
+#include "Win32IdleWatch.hpp"
 #include "Win32ImageAdapter.hpp"
 #include "Win32LanguageRootAdapter.hpp"
 #include "Win32LanguageServer.hpp"
@@ -321,12 +322,14 @@ last_resort_for(nenenib::application::EditorController &controller)
 // 前回のタブの一覧は窓が閉じるときに書き、引数の無い起動で読む（ADR 0059 の決定 2・3・6）。
 // 閉じたファイルの履歴は閉じたときに書き、Ctrl+P の面を開くときに読む（ADR 0060 決定 8）。
 // 窓が controller を通さずに借りる port（ADR 0011 の決定 1・ADR 0162 の追補 #1450・ADR 0192 の
-// 決定 3）。WSL の一覧の読み手と動きの時計は窓が生きている間ずっと 1 つ。
+// 決定 3・ADR 0203 の決定 1）。WSL の一覧の読み手と動きの時計と放置を見る口は窓が生きている間
+// ずっと 1 つ。
 nenenib::ui::win32::WindowPorts window_ports(nenenib::application::TimingPort &timing)
 {
     static nib_adapters::Win32WslDistributions wsl(nib_adapters::wsl_lxss_key);
     static nenenib::adapters::win32::Win32MotionClock motion;
-    return {timing, wsl, motion};
+    static nenenib::adapters::win32::Win32IdleWatch idle;
+    return {timing, wsl, motion, idle};
 }
 
 // 窓が借りる合成の部品（節目の受け手・本文の文字組み・device の箱・クリップボード・言語サーバー）。

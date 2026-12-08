@@ -318,6 +318,8 @@ void EditorController::settle_start_screen()
     }
     const bool appeared = shown && !start_screen_was_shown_;
     start_screen_was_shown_ = shown;
+    // 放置の合図のタイマーの頼み（ADR 0203 の決定 1・場面が変わったときだけ）。
+    settle_idle_play(shown);
     if (!appeared || !start_lists_stale_ || start_lists_reading_)
     {
         return;

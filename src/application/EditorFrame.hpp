@@ -19,6 +19,7 @@
 #include "ExplorerView.hpp"
 #include "GhostText.hpp"
 #include "GridRowView.hpp"
+#include "IdlePlayView.hpp"
 #include "ImeStance.hpp"
 #include "InputLineView.hpp"
 #include "LineNumber.hpp"
@@ -214,6 +215,10 @@ struct EditorFrame
     // 変換中・Vim の engine の補完の中では値なし）。renderer は lines
     // の枠（操作中の枠）のキャレット の行にだけ描く。
     std::optional<GhostText> ghost{};
+    // 起動画面を放置したときの遊びの演出（ADR 0203 の決定 3・#2205）。演出の最中と、止めてから元に
+    // 戻るまでの約 0.15 秒だけ値を持つ。renderer
+    // は起動画面を描いた後に、値があるときだけ絵を重ねる。
+    std::optional<core::IdlePlayView> idle_play{};
 };
 
 // 変換中か（本文と入力行のどちらかに変換がある・ADR 0061 の決定 4）。ui が変換中かを見るのは
