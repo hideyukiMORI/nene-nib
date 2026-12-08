@@ -131,6 +131,29 @@ void verify_features_list()
            "the minimap reads and writes through the feature table");
 }
 
+// 起動画面の遊びの演出の案ごとの名前（ADR 0203 の決定 7.1 の甲・#2205 段 2）。どれも既定オンの
+// listed の行で、切ると `no_<名前>` を書き、段の印を持たない（組はどれも触らない）。
+void verify_idle_play_kinds()
+{
+    const auto defaults = core::default_editor_settings();
+    for (const auto feature : {EditorFeature::idle_play_ink, EditorFeature::idle_play_pen,
+                               EditorFeature::idle_play_unravel})
+    {
+        const auto &cost = core::feature_cost(feature);
+        const auto off = core::feature_set(defaults, feature, false);
+        expect(cost.default_on && cost.storage == core::FeatureStorage::listed &&
+                   cost.bench.empty() && !core::feature_tier(feature).has_value() &&
+                   core::feature_enabled(defaults, feature) &&
+                   off.features == std::vector<std::string>{"no_" + std::string(cost.name)} &&
+                   !core::feature_enabled(off, feature),
+               "an idle play kind is a default-on listed name written as no_<name> when off");
+    }
+    expect(core::feature_cost(EditorFeature::idle_play_ink).name == "idleplay_ink" &&
+               core::feature_cost(EditorFeature::idle_play_pen).name == "idleplay_pen" &&
+               core::feature_cost(EditorFeature::idle_play_unravel).name == "idleplay_unravel",
+           "the kind names are idleplay_ink, idleplay_pen and idleplay_unravel (D135)");
+}
+
 // 自分の鍵を持つ機能（決定 3）。
 void verify_own_keys()
 {
@@ -423,6 +446,7 @@ void verify_feature_costs_scope()
     verify_table();
     verify_tiers();
     verify_features_list();
+    verify_idle_play_kinds();
     verify_own_keys();
     verify_summary();
     verify_rows();

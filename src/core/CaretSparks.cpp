@@ -1,6 +1,8 @@
 // 打ったときの粒の純関数（ADR 0192 の追補・#1979）。時計・乱数・OS に触れない（ARC-007）。
 #include "CaretSparks.hpp"
 
+#include "IntegerHash.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -40,26 +42,12 @@ constexpr unsigned size_shift = 20U;
 constexpr unsigned tint_shift = 28U;
 constexpr std::uint32_t tinted_below = 6U;
 
-// 32 ビットの整数の混ぜ（lowbias32・決定的）。
-[[nodiscard]] std::uint32_t mixed(std::uint32_t value) noexcept
-{
-    constexpr std::uint32_t first = 0x7FEB352DU;
-    constexpr std::uint32_t second = 0x846CA68BU;
-    constexpr unsigned half = 16U;
-    constexpr unsigned middle = 15U;
-    value ^= value >> half;
-    value *= first;
-    value ^= value >> middle;
-    value *= second;
-    value ^= value >> half;
-    return value;
-}
-
+// 混ぜは演出と共用の mixed32 の 1 本（ADR 0203 の決定 4）。
 [[nodiscard]] std::uint32_t spark_hash(std::uint32_t serial, std::size_t index) noexcept
 {
     constexpr std::uint32_t golden = 0x9E3779B9U;
     constexpr std::uint32_t odd = 0x85EBCA6BU;
-    return mixed((serial * golden) ^ (static_cast<std::uint32_t>(index + 1U) * odd));
+    return mixed32((serial * golden) ^ (static_cast<std::uint32_t>(index + 1U) * odd));
 }
 
 [[nodiscard]] float share_of(std::uint32_t hash, unsigned shift) noexcept

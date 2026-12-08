@@ -17,6 +17,7 @@
 #include "FindHandle.hpp"
 #include "FinderPreview.hpp"
 #include "HtmlClipboardFormat.hpp"
+#include "IdleWatchAdapterTests.hpp"
 #include "LinkOpenCall.hpp"
 #include "LinkOpenFailure.hpp"
 #include "LinkOpenShelf.hpp"
@@ -2843,11 +2844,16 @@ void verify_wsl_distributions()
     }
 }
 
+int reported(const char *name)
+{
+    std::printf("%s: %zu checks, %zu failures\n", name, check_count(), failure_count());
+    return test_result();
+}
 bool known_scope(std::string_view scope)
 {
     return scope == "--settings-codec" || scope == "--settings" || scope == "--files" ||
            scope == "--code-pages" || scope == "--clipboard" || scope == "--fonts" ||
-           scope == "--shell-registration" || scope == "--wsl";
+           scope == "--shell-registration" || scope == "--wsl" || scope == "--idle-watch";
 }
 
 int run_memory_tests(std::string_view scope)
@@ -2855,17 +2861,13 @@ int run_memory_tests(std::string_view scope)
     if (scope == "--fonts")
     {
         verify_font_collation();
-        std::printf("Font collation adapter: %zu checks, %zu failures\n", check_count(),
-                    failure_count());
-        return test_result();
+        return reported("Font collation adapter");
     }
     if (scope == "--code-pages")
     {
         Win32CodePageAdapter code_pages;
         verify_code_page_scope(code_pages);
-        std::printf("Code page adapter: %zu checks, %zu failures\n", check_count(),
-                    failure_count());
-        return test_result();
+        return reported("Code page adapter");
     }
     verify_settings_codec();
     verify_os_observations();
@@ -2875,35 +2877,35 @@ int run_memory_tests(std::string_view scope)
     verify_older_settings_versions();
     verify_settings_v4_fields();
     verify_settings_lines();
-    std::printf("Settings codec: %zu checks, %zu failures\n", check_count(), failure_count());
-    return test_result();
+    return reported("Settings codec");
 }
 
 // 一時フォルダを使わない、OS の共有の状態（クリップボード・HKCU の試験の根）の scope。
 bool system_scope(std::string_view scope)
 {
-    return scope == "--clipboard" || scope == "--shell-registration" || scope == "--wsl";
+    return scope == "--clipboard" || scope == "--shell-registration" || scope == "--wsl" ||
+           scope == "--idle-watch";
 }
 
 int run_system_tests(std::string_view scope)
 {
+    if (scope == "--idle-watch")
+    {
+        nenenib::tests::adapters::verify_idle_watch(expect);
+        return reported("Idle watch adapter");
+    }
     if (scope == "--wsl")
     {
         verify_wsl_distributions();
-        std::printf("WSL distributions adapter: %zu checks, %zu failures\n", check_count(),
-                    failure_count());
-        return test_result();
+        return reported("WSL distributions adapter");
     }
     if (scope == "--shell-registration")
     {
         verify_shell_registration();
-        std::printf("Shell registration adapter: %zu checks, %zu failures\n", check_count(),
-                    failure_count());
-        return test_result();
+        return reported("Shell registration adapter");
     }
     verify_clipboard();
-    std::printf("Clipboard adapter: %zu checks, %zu failures\n", check_count(), failure_count());
-    return test_result();
+    return reported("Clipboard adapter");
 }
 int run_tests(int argc, char **argv)
 {
@@ -2929,16 +2931,13 @@ int run_tests(int argc, char **argv)
         verify_settings_lock(files);
         verify_settings_failures(files);
         verify_settings_migration(files);
-        std::printf("Settings adapter: %zu checks, %zu failures\n", check_count(), failure_count());
-        return test_result();
+        return reported("Settings adapter");
     }
     Win32CodePageAdapter code_pages;
     verify_files(files, code_pages);
     if (scope == "--files")
     {
-        std::printf("File adapter tests: %zu checks, %zu failures\n", check_count(),
-                    failure_count());
-        return test_result();
+        return reported("File adapter tests");
     }
     verify_timing_marks(files);
     verify_settings_codec();
@@ -2957,6 +2956,7 @@ int run_tests(int argc, char **argv)
     verify_font_collation();
     verify_shell_registration();
     verify_wsl_distributions();
+    nenenib::tests::adapters::verify_idle_watch(expect);
     if (failure_count() != 0)
     {
         std::fprintf(stderr, "Nib adapter tests: %zu of %zu checks failed\n", failure_count(),
