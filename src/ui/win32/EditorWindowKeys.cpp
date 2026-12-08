@@ -38,6 +38,7 @@
 #include "VimSpecialKey.hpp"
 #include "VimSpecialKeys.hpp"
 #include "WalkRecentTab.hpp"
+#include "WindowActivated.hpp"
 #include "WindowDeactivated.hpp"
 #include "WordDeletionKey.hpp"
 
@@ -187,6 +188,17 @@ void EditorWindow::lose_focus()
     zoom_wheel_remainder_ = 0;
 }
 
+// 窓が前面になったとき（WM_ACTIVATE の下位の語が WA_INACTIVE でない・#2226 の段 1）。使う人の操作
+// ではない合図で、開いていて読み込み済みのエクスプローラーのフォルダを読み直すかは controller が
+// 決める（届いていないフォルダには重ねて頼まない）。
+void EditorWindow::activate_window(WPARAM word)
+{
+    if (static_cast<WORD>(word) != WA_INACTIVE)
+    {
+        send(application::WindowActivated{});
+    }
+}
+
 // 開いている面が先に受ける鍵と文字（受けたら真・key_message の複雑さの上限のため分けた）。
 // - 右クリックのメニューが開いている間の鍵と文字はメニューへ（#1051）。
 // - 設定の面が開いている間の鍵と文字は面へ（本文へ通さない・#1836）。
@@ -240,6 +252,10 @@ LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
         break;
     case WM_KILLFOCUS:
         lose_focus();
+        break;
+    case WM_ACTIVATE:
+        // 前面になった知らせを送ってから既定処理（焦点を置く）へ渡す（#2226 の段 1）。
+        activate_window(word);
         break;
     default:
         break;

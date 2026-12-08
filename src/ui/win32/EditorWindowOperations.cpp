@@ -44,6 +44,7 @@
 #include "PrintDialog.hpp"
 #include "PrintDocument.hpp"
 #include "QueryLanguage.hpp"
+#include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
 #include "ReloadDocument.hpp"
 #include "RevealTab.hpp"
@@ -582,6 +583,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::expand_abbreviation, &EditorWindow::run_expand_abbreviation},
         {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
         {core::EditorOperation::reload_document, &EditorWindow::run_reload_document},
+        {core::EditorOperation::refresh_explorer, &EditorWindow::run_refresh_explorer},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -665,6 +667,12 @@ void EditorWindow::run_reload_document()
         }
     }
     send(application::ReloadDocument{});
+}
+
+// エクスプローラーを読み直す（#2226 の段 1）。読むフォルダは controller が決める。
+void EditorWindow::run_refresh_explorer()
+{
+    send(application::RefreshExplorer{});
 }
 
 void EditorWindow::run_find()

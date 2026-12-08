@@ -141,6 +141,9 @@ enum class EditorOperation : std::uint8_t
     // ファイルから読み直す（#2166・ADR 0202 の決定 5・8）。鍵なし（両方のモードの F1 の一覧と Vim
     // の
     // `:e!` から）。未保存の変更があれば ui が「変更を捨てて読み直しますか」を聞く。
-    reload_document
+    reload_document,
+    // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入が両方のモードで持つので鍵なし
+    // （両方のモードの F1 の一覧から・面に焦点があるときは面の R）。
+    refresh_explorer
 };
 } // namespace nenenib::core

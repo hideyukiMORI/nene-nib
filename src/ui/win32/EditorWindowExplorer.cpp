@@ -41,9 +41,9 @@ constexpr bool typed = true;
 
 // 面に焦点があるときの鍵の表（決定 4・#2119 の段 1）。表にない鍵と文字は捨てる（Vim の表と `map`
 // の表を通さない）。j k h l と特別な鍵は仮想キー（Shift を見ない・今までのまま）、大小で意味の
-// 違う g G n N と、配列で鍵の場所が変わる / ? は WM_CHAR の文字で引く（1 打鍵が両方の行に当たら
-// ない）。
-constexpr std::array<std::tuple<WPARAM, bool, ExplorerKeyKind>, 20> explorer_keys{{
+// 違う g G n N R と、配列で鍵の場所が変わる / ? は WM_CHAR の文字で引く（1 打鍵が両方の行に当たら
+// ない）。R は開いていて読み込み済みのフォルダの読み直し（#2226 の段 1）。
+constexpr std::array<std::tuple<WPARAM, bool, ExplorerKeyKind>, 21> explorer_keys{{
     {'J', pressed, ExplorerKeyKind::j},
     {'K', pressed, ExplorerKeyKind::k},
     {'H', pressed, ExplorerKeyKind::h},
@@ -64,6 +64,7 @@ constexpr std::array<std::tuple<WPARAM, bool, ExplorerKeyKind>, 20> explorer_key
     {L'N', typed, ExplorerKeyKind::capital_n},
     {L'/', typed, ExplorerKeyKind::slash},
     {L'?', typed, ExplorerKeyKind::question},
+    {L'R', typed, ExplorerKeyKind::capital_r},
 }};
 
 [[nodiscard]] std::optional<ExplorerKeyKind> explorer_key_for(WPARAM key, bool character) noexcept

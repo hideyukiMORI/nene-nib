@@ -242,29 +242,72 @@ ExplorerTree ExplorerTree::loaded(std::size_t node, std::span<const ExplorerEntr
         listed.resize(entry_limit);
     }
     const std::size_t end = subtree_end(node);
-    const std::size_t removed = end - node - 1;
+    const auto held = held_branches(node, end);
     ExplorerTree next;
     next.root_ = root_;
-    next.nodes_.reserve(nodes_.size() - removed + listed.size());
+    next.nodes_.reserve(nodes_.size() + listed.size());
     next.nodes_.insert(next.nodes_.end(), nodes_.begin(),
                        nodes_.begin() + static_cast<std::ptrdiff_t>(node + 1));
     next.nodes_.back().loaded = true;
     next.nodes_.back().truncated = truncated;
     for (const ExplorerEntry &entry : listed)
     {
-        next.nodes_.push_back(child_of(entry, node, nodes_[node].depth + 1));
+        next.place_child(*this, entry, node, held);
     }
     // 後ろの節は番号がずれる。親が捨てた範囲より後ろならずれの分だけ動かす（前なら同じ）。
+    const std::size_t removed = end - node - 1;
+    const std::size_t added = next.nodes_.size() - node - 1;
     for (std::size_t index = end; index < nodes_.size(); ++index)
     {
         ExplorerNode moved = nodes_[index];
         if (moved.parent.has_value() && moved.parent.value() >= end)
         {
-            moved.parent = moved.parent.value() - removed + listed.size();
+            moved.parent = moved.parent.value() - removed + added;
         }
         next.nodes_.push_back(std::move(moved));
     }
     return next;
+}
+
+std::vector<std::size_t> ExplorerTree::held_branches(std::size_t node, std::size_t end) const
+{
+    std::vector<std::size_t> held;
+    for (std::size_t index = node + 1; index < end; ++index)
+    {
+        const ExplorerNode &child = nodes_[index];
+        if (child.parent == std::optional{node} && child.folder && (child.open || child.loaded))
+        {
+            held.push_back(index);
+        }
+    }
+    return held;
+}
+
+void ExplorerTree::place_child(const ExplorerTree &before, const ExplorerEntry &entry,
+                               std::size_t node, std::span<const std::size_t> held)
+{
+    nodes_.push_back(child_of(entry, node, before.nodes_[node].depth + 1));
+    const auto kept = std::ranges::find_if(held, [&](std::size_t from)
+                                           { return before.nodes_[from].name == entry.name; });
+    if (entry.folder && kept != held.end())
+    {
+        carry_branch(before, *kept);
+    }
+}
+
+void ExplorerTree::carry_branch(const ExplorerTree &before, std::size_t from)
+{
+    const std::size_t to = nodes_.size() - 1;
+    nodes_.back().open = before.nodes_[from].open;
+    nodes_.back().loaded = before.nodes_[from].loaded;
+    nodes_.back().truncated = before.nodes_[from].truncated;
+    const std::size_t end = before.subtree_end(from);
+    for (std::size_t index = from + 1; index < end; ++index)
+    {
+        ExplorerNode moved = before.nodes_[index];
+        moved.parent = moved.parent.value_or(from) - from + to;
+        nodes_.push_back(std::move(moved));
+    }
 }
 
 std::optional<FilePath> ExplorerTree::path_of(std::size_t node) const

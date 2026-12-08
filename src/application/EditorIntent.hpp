@@ -80,6 +80,7 @@
 #include "PrintDocument.hpp"
 #include "QueryLanguage.hpp"
 #include "RefreshAppearance.hpp"
+#include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
 #include "ReloadDocument.hpp"
 #include "ResizeExplorer.hpp"
@@ -131,6 +132,7 @@
 #include "VimKeyPress.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
+#include "WindowActivated.hpp"
 #include "WindowDeactivated.hpp"
 #include "WorkCompleted.hpp"
 
@@ -165,5 +167,6 @@ using EditorIntent = std::variant<
     PreviewScrollSettled, RunDiagnosticCommand, ResizeSplit, ResizePane, OpenLanguageServerLog,
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
-    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick>;
+    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
+    WindowActivated, RefreshExplorer>;
 } // namespace nenenib::application

@@ -238,6 +238,9 @@ class EditorWindow final
     // 窓が焦点を失ったときの片付け（選択のドラッグ・Ctrl+Tab の歩き・帯の hover・補完の面・hover の
     // 札・字の大きさのホイールの残り）。
     void lose_focus();
+    // 窓が前面になったとき（WM_ACTIVATE）の知らせ（#2226 の段 1）。読み直すかは controller
+    // が決める。
+    void activate_window(WPARAM word);
     // 面の行のクリック（押した行と離した行が同じときだけ確定）と面の上のホイール（#1844 の R1）。
     // 面が受けたら真で、本文へ渡さない。
     [[nodiscard]] bool press_completion(LPARAM data);
@@ -627,6 +630,7 @@ class EditorWindow final
     void run_expand_abbreviation();
     void run_toggle_restore_window();
     void run_reload_document();
+    void run_refresh_explorer();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();
