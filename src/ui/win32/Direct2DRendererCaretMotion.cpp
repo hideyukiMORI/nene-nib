@@ -20,6 +20,7 @@
 #include "IdlePlayGrid.hpp"
 #include "IdlePlayHome.hpp"
 #include "IdlePlayLine.hpp"
+#include "IdlePlayScene.hpp"
 #include "IdlePlayScenes.hpp"
 #include "IdlePoint.hpp"
 #include "LayoutRect.hpp"
@@ -179,15 +180,14 @@ void Direct2DRenderer::paint_caret_sparks(const application::EditorFrame &frame,
 // 字は題と一覧の名前（起動画面に出ている名前を書き直す・採用案 §3.2）。格子は本文の欄を本文の書式の
 // 1 升で割る。行の home は起動画面の配置の題の欄と行の項目の欄から作る（C が使う・段 3）。字組みは
 // 本文の書式で 1 字ずつ作る（保持は painter・BodyTextLayouts の枠を食わない）。
-void Direct2DRenderer::draw_idle_play(const application::EditorFrame &frame,
-                                      const core::BodyLayout &body,
-                                      const application::StartScreenView &view,
-                                      const core::StartScreenLayout &layout)
+std::optional<core::IdlePlayScene> Direct2DRenderer::idle_play_scene_of(
+    const application::EditorFrame &frame, const core::BodyLayout &body,
+    const application::StartScreenView &view, const core::StartScreenLayout &layout)
 {
     if (!frame.idle_play.has_value())
     {
         idle_play_painter_.clear();
-        return;
+        return std::nullopt;
     }
     const core::TextViewGeometry geometry{std::max(core::width_of(body.content), 1),
                                           body.line_height, dpi_};
@@ -195,7 +195,7 @@ void Direct2DRenderer::draw_idle_play(const application::EditorFrame &frame,
         application::TextLayoutRequest{{}, frame.settings, geometry, core::DisplayForm::text});
     if (!cell || cell.value().width <= 0.0F || body.line_height <= 0)
     {
-        return;
+        return std::nullopt;
     }
     const auto home = [&body, width = cell.value().width](const core::LayoutRect &area)
     { return idle_play_home(area, body.content, width, body.line_height); };
@@ -214,8 +214,23 @@ void Direct2DRenderer::draw_idle_play(const application::EditorFrame &frame,
     {
         lines.push_back(core::IdlePlayLine{name.text(), at});
     }
-    const auto grid = idle_play_grid(body, cell.value().width);
-    const auto scene = core::idle_play_scene(frame.idle_play.value(), grid, lines);
+    return core::idle_play_scene(frame.idle_play.value(), idle_play_grid(body, cell.value().width),
+                                 lines);
+}
+
+// 格子の升は絵を作ったときと同じ本文の書式の 1 升（保持の値を引くだけ）。
+void Direct2DRenderer::draw_idle_play(const application::EditorFrame &frame,
+                                      const core::BodyLayout &body,
+                                      const core::IdlePlayScene &scene)
+{
+    const core::TextViewGeometry geometry{std::max(core::width_of(body.content), 1),
+                                          body.line_height, dpi_};
+    const auto cell = body_text_.cell(
+        application::TextLayoutRequest{{}, frame.settings, geometry, core::DisplayForm::text});
+    if (!cell)
+    {
+        return;
+    }
     const IdlePlayCanvas canvas{
         context_.Get(),
         brush_.Get(),

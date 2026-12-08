@@ -55,6 +55,9 @@ class IdlePlayPainter final
     }
 
     void clear() noexcept;
+    // 絵が下の起動画面を隠し切るか（#2205）。幕（veil）が不透明なら、begin が本文の帯（起動画面の
+    // 切りと同じ矩形）を地の色で塗り潰すので、下に何を描いても画素は同じになる。
+    [[nodiscard]] static bool covers(const core::IdlePlayScene &scene) noexcept;
     [[nodiscard]] std::size_t held() const noexcept;
 
     // 升の固定小数（1/256 升）の点を物理画素へ。
