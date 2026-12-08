@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 9e68442732f9a53e4ac6bfad675681977ff4e1a3bc29d8b04b48fc6a2a37b2eb / 7254 fixtures
+// fixtures.json: sha256 0f6e001c5d4e22078512201bf35eb0c53c2d37b4db455b49f67e502b41812177 / 7317 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7254> vim_fixtures{{
+constexpr std::array<VimFixture, 7317> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7266,6 +7266,69 @@ constexpr std::array<VimFixture, 7254> vim_fixtures{{
     {"ex-rearrange-g-shift-pcmark", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":g/b/><CR>''", "l1 a\n\t  l2 b\nl3 a\n\t\tl4 b\nl5 a\n\t  l6 b\nl7 a", 7, 1, "", "", VimViewportFixture{20, 1, 7, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"ex-rearrange-g-wide-m0", "a\tb\n  全角　x\n\tc d\n\ne (f)\n  g  \nh", ":g/^\\s/m0<CR>", "  g  \n\tc d\n  全角　x\na\tb\n\ne (f)\nh", 1, 3, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"ex-rearrange-g-wide-t", "a\tb\n  全角　x\n\tc d\n\ne (f)\n  g  \nh", ":g/x\\|c/t.<CR>", "a\tb\n  全角　x\n  全角　x\n\tc d\n\tc d\n\ne (f)\n  g  \nh", 5, 2, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-g-shift-left-huge", "x\n  b\n  c\n  b", ":g/b/< 99999999999999999999<CR>", "x\nb\nc\nb", 4, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0\nset shiftwidth=2"},
+    {"ex-rearrange-g-shift-left-huge-flat", "a\nb\nc", ":g/b/< 99999999999999999999<CR>", "a\nb\nc", 3, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"ex-rearrange-g-shift-right-huge", "x\n  b\n  c\n  b", ":g/b/> 99999999999999999999<CR>", "x\n    b\n    c\n      b", 4, 7, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0\nset shiftwidth=2"},
+    {"ex-rearrange-g-shift-right-max", "a\nb\nc\nd", ":g/./> 18446744073709551615<CR>", "  a\n    b\n      c\n\td", 4, 2, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0\nset shiftwidth=2"},
+    {"ex-rearrange-g-shift-two-huge", "a\nb\nc\nd", ":g/b\\|c/> 99999999999999999999<CR>", "a\n  b\n    c\n    d", 4, 5, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0\nset shiftwidth=2"},
+    {"ex-rearrange-g-j-huge", "a\nb\nc\nd", ":g/b/j 99999999999999999999<CR>", "a\nb c d", 2, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-right-huge", "a\nb\nc\nd", ":> 99999999999999999999<CR>", "  a\n  b\n  c\n  d", 4, 3, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0\nset shiftwidth=2"},
+    {"ex-rearrange-shift-left-huge", "x\n  b\n  c\n  b", ":2< 99999999999999999999<CR>", "x\nb\nc\nb", 4, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0\nset shiftwidth=2"},
+    {"ex-rearrange-j-huge", "a\nb\nc\nd", ":j 99999999999999999999<CR>", "a b c d", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-bang-huge", "a\nb\nc\nd", ":2j! 99999999999999999999<CR>", "a\nbcd", 2, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-huge", "a\nb\nc\nd", ":m 99999999999999999999<CR>", "a\nb\nc\nd", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-huge", "a\nb\nc\nd", ":t 99999999999999999999<CR>", "a\nb\nc\nd", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-spaced-three", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":> > ><CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 2, 1, "", "", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-double-spaced", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":>> ><CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 2, 1, "", "", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-spaced-double", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":> >><CR>", "l1 a\n\t\t\t  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 2, 6, "", "", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-two-blanks", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":>  ><CR>", "l1 a\n\t\t  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 2, 5, "", "", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-left-spaced-three", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":< < <<CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 2, 1, "", "", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-spaced-count", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":> >2<CR>", "l1 a\n\t\t  l2 b\n\t\tl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 3, 3, "", "", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-keep-above", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":3,4m6<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 2, 2, "", "", VimViewportFixture{20, 1, 2, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-keep-top", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":3,4m6<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 3, 2, "", "", VimViewportFixture{20, 1, 3, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-keep-inside", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":3,4m6<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 4, 2, "", "", VimViewportFixture{20, 1, 4, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-keep-below", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":3,4m6<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 5, 2, "", "", VimViewportFixture{20, 1, 5, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-far", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":3,4m6<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 3, 3, "", "", VimViewportFixture{20, 1, 6, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-up-keep-dest", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":5,6m1<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 1, 2, "", "", VimViewportFixture{20, 1, 1, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-up-keep-next", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":5,6m1<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 2, 2, "", "", VimViewportFixture{20, 1, 2, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-up-far", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":5,6m1<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 7, 3, "", "", VimViewportFixture{20, 1, 4, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-up-keep-last", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":5,6m1<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 6, 2, "", "", VimViewportFixture{20, 1, 6, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-up-keep-after", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":5,6m1<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 7, 2, "", "", VimViewportFixture{20, 1, 7, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-end-keep", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":1,2m$<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 3, 2, "", "", VimViewportFixture{20, 1, 3, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-m-undo-one-end-keep", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":1m$<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 2, 3, "", "", VimViewportFixture{20, 1, 2, 3, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-undo-end-indent", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n      l7", ":1,2t$<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n      l7", 7, 7, "", "", VimViewportFixture{20, 1, 3, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-undo-end-far", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":2t$<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 7, 3, "", "", VimViewportFixture{20, 1, 1, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-undo-end-keep-above", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":2t$<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 6, 2, "", "", VimViewportFixture{20, 1, 6, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-undo-end-keep-last", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", ":2t$<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n  l7", 7, 2, "", "", VimViewportFixture{20, 1, 7, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-undo-zero-indent", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n      l7", ":2,3t0<CR>u", "  l1\n  l2\n  l3\n  l4\n  l5\n  l6\n      l7", 1, 3, "", "", VimViewportFixture{20, 1, 4, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-pu-empty-change", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":pu x<CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 3, 1, "", "", VimViewportFixture{20, 1, 3, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, true}, "set scrolloff=0"},
+    {"ex-rearrange-eol-m-end", "a\n  b\nc\n", ":1m$<CR>", "  b\nc\na\n", 3, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"ex-rearrange-eol-m-zero", "a\n  b\nc\n", ":3m0<CR>", "c\na\n  b\n", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-eol-t-end", "a\n  b\nc\n", ":1t$<CR>", "a\n  b\nc\na\n", 4, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-eol-pu-end", "a\n  b\nc\n", "yy:$pu<CR>", "a\n  b\nc\na\n", 4, 1, "a\n", "V", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-eol-j", "a\n  b\nc\n", ":$-1j<CR>", "a\n  b c\n", 2, 3, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-eol-j-last", "a\n  b\nc\n", ":$j<CR>", "a\n  b\nc\n", 3, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-eol-g-m0", "a\n  b\nc\n", ":g/^/m0<CR>", "c\n  b\na\n", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-eol-g-t-end", "a\n  b\nc\n", ":g/b/t$<CR>", "a\n  b\nc\n  b\n", 4, 3, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-eol-shift", "a\n  b\nc\n", ":2,3><CR>", "a\n\t  b\n\tc\n", 3, 2, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-empty-pu", "", ":pu a<CR>", "\nx", 2, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, VimMacroFixture{'a', "x"}, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-empty-pu-bang", "", ":pu! a<CR>", "x\n", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, VimMacroFixture{'a', "x"}, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-empty-t", "", ":t.<CR>", "\n", 2, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-empty-m", "", ":m0<CR>", "", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-one-m0", "one", ":m0<CR>", "one", 1, 1, "", "", VimViewportFixture{20, 1, 1, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-one-m-end", "one", ":m$<CR>", "one", 1, 1, "", "", VimViewportFixture{20, 1, 1, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-one-t", "one", ":t.<CR>", "one\none", 2, 1, "", "", VimViewportFixture{20, 1, 1, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-one-j", "one", ":j<CR>", "one", 1, 2, "", "", VimViewportFixture{20, 1, 1, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-into-itself", "a\nb\nc\nd", ":1,3t2<CR>", "a\nb\na\nb\nc\nc\nd", 5, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-t-into-itself-undo", "a\nb\nc\nd", ":1,3t2<CR>u", "a\nb\nc\nd", 3, 1, "", "", VimViewportFixture{20, 1, 3, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-last", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":j<CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 7, 2, "", "", VimViewportFixture{20, 1, 7, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-dollar", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":$j<CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 7, 2, "", "", VimViewportFixture{20, 1, 2, 2, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-count-beyond", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":5j 5<CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a l6 b l7 a", 5, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-range-beyond", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":6,9j<CR>", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-combining", "aé\n b\nć d\né́x", ":1,2j<CR>", "aé b\nć d\né́x", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-combining-bang", "aé\n b\nć d\né́x", ":1,3j!<CR>", "aé bć d\né́x", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-j-combining-next", "aé\n b\nć d\né́x", ":3,4j<CR>", "aé\n b\nć d é́x", 3, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-rearrange-shift-combining", "aé\n b\nć d\né́x", ":1,4><CR>", "  aé\n   b\n  ć d\n  é́x", 4, 3, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0\nset shiftwidth=2"},
 }};
 } // namespace nenenib::tests
 // clang-format on

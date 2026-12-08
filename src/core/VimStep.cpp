@@ -2610,6 +2610,12 @@ bool vim_reads_unnamed_clipboard(const VimState &state, const VimKey &key) noexc
     return action == VimAction::put_after || action == VimAction::put_before;
 }
 
+bool vim_put_reads_unnamed_clipboard(const VimState &state,
+                                     std::optional<char> register_name) noexcept
+{
+    return state.clipboard_unnamed && !register_name.has_value();
+}
+
 namespace
 {
 // 鍵が `+` か `*`（クリップボードの名前）か（#1040）。INSERT の `Ctrl-r`

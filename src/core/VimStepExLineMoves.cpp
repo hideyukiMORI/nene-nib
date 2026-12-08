@@ -16,6 +16,7 @@
 #include "VimRegisterKind.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <optional>
@@ -176,14 +177,56 @@ lines_body(const TextBuffer &text, std::span<const std::size_t> order, std::size
     return order;
 }
 
-// `:m` の u の戻り先（Vim の u_undoredo:
-// 最後に戻した塊の頭の次の行・下へ動かしたなら最初の行、上へなら
-// 範囲の次の行。その行がキャレットの行なら桁を保ち、ほかは最初の非空白・実測）。
-[[nodiscard]] Offset move_restore(const VimEditorView &view, std::size_t line)
+// u_save が覚えた塊（上の行の番号と、u が戻す行の数）。新しい順に並べる。
+using UndoBlock = std::pair<std::size_t, std::size_t>;
+
+// u が塊を戻した後のキャレット（Vim の u_undoredo・#2193 のレビュー m2 m3）。塊を新しい順に、まだ
+// 決めた行より上の塊だけを見て、命令の前のキャレットの行（uh_cursor）が塊の頭から「戻す行の数 + 1」
+// までにあればそこ、無ければ戻す行のある塊の頭の次の行（戻す行の無い塊は、最後の塊でほかに決めて
+// いないときだけ）。行は本文の終わりで止め、命令の前の行のすぐ下なら 1 つ上げる。命令の前の行なら
+// 桁を保ち、ほかは最初の非空白。戻す行と消す行の両方を持つ塊（行を照らす形）は `:m` `:t` に無い。
+[[nodiscard]] bool keeps_caret(UndoBlock block, std::size_t caret) noexcept
 {
-    return line == view.text.line_containing(view.selection.caret).value
-               ? view.selection.caret
-               : landing_of(view.text, line);
+    return caret >= block.first && caret - block.first <= block.second + 1;
+}
+
+// 塊が行を決め直すか（まだ決めた行より上で、キャレットを残すか、戻す行があるか、最後の塊で
+// ほかに決めていないか）。
+[[nodiscard]] bool block_decides(UndoBlock block, std::optional<std::size_t> chosen,
+                                 std::size_t caret, bool last) noexcept
+{
+    if (chosen.has_value() && block.first >= chosen.value())
+    {
+        return false;
+    }
+    return keeps_caret(block, caret) || block.second > 0 || (last && !chosen.has_value());
+}
+
+[[nodiscard]] std::size_t undone_line(std::span<const UndoBlock> newest_first, std::size_t caret)
+{
+    std::optional<std::size_t> chosen;
+    std::size_t line = 1;
+    for (std::size_t at = 0; at < newest_first.size(); ++at)
+    {
+        const UndoBlock block = newest_first[at];
+        if (block_decides(block, chosen, caret, at + 1 == newest_first.size()))
+        {
+            line = keeps_caret(block, caret) ? caret : block.first + 1;
+            chosen = line - 1;
+        }
+    }
+    return line;
+}
+
+[[nodiscard]] Offset undo_caret(const VimEditorView &view, std::span<const UndoBlock> newest_first)
+{
+    const std::size_t caret = view.text.line_containing(view.selection.caret).value;
+    std::size_t line = std::min(undone_line(newest_first, caret), view.text.line_count());
+    if (line > 1 && caret + 1 == line)
+    {
+        line = caret;
+    }
+    return line == caret ? view.selection.caret : landing_of(view.text, line);
 }
 
 // `:[range]m {address}`（Vim の do_move）。行き先が範囲の中は E134、動かない行き先（範囲のすぐ
@@ -204,29 +247,16 @@ lines_body(const TextBuffer &text, std::span<const std::size_t> order, std::size
     const std::size_t landed = dest > last ? dest : dest + lines;
     const std::vector<std::size_t> order = moved_order(span, dest);
     VimStep step = rearranged(state, view, order, landed);
-    step.restore =
-        move_restore(view, dest > last ? first : std::min(last + 1, view.text.line_count()));
+    // Vim の do_move の 2 つの u_save: 行き先の下へ写す (dest, dest + 1) と、元の行を消す
+    // (first + extra - 1, ...)（上へ動かしたなら写した行の分だけ下がる）。
+    const std::size_t extra = dest < first ? lines : 0;
+    const std::array<UndoBlock, 2> blocks{UndoBlock{first + extra - 1, lines}, UndoBlock{dest, 0}};
+    step.restore = undo_caret(view, blocks);
     if (lines > report_lines)
     {
         step.notice = counted_notice(VimSearchNoticeKind::lines_moved, lines);
     }
     return step;
-}
-
-// `:t` の u の戻り先（Vim の ex_copy の u_save(n, n + 1) の後の u_undo の答え・実測）。キャレットが
-// n と n + 1 の行ならそのまま、n + 1 が本文の外なら最後の行の頭、ほかは n + 1 の行の最初の非空白。
-[[nodiscard]] Offset copy_restore(const TextBuffer &text, Offset caret, std::size_t dest)
-{
-    const std::size_t line = text.line_containing(caret).value;
-    if (line == dest || line == dest + 1)
-    {
-        return caret;
-    }
-    if (dest + 1 > text.line_count())
-    {
-        return head_of(text, text.line_count());
-    }
-    return landing_of(text, dest + 1);
 }
 
 // `:[range]t {address}`（Vim の ex_copy）。行き先の行の下へ写し、キャレットは写した最後の行の最初の
@@ -252,7 +282,9 @@ lines_body(const TextBuffer &text, std::span<const std::size_t> order, std::size
     }
     const Offset caret{at.value + start + ex_landing_column(text.line_text(LineNumber{last}))};
     VimStep step{ex_rested(state), VimInsertAt{at, std::move(utf8), caret, EditBoundary::separate}};
-    step.restore = copy_restore(text, view.selection.caret, dest);
+    // Vim の ex_copy の u_save(n, n + 1) の 1 つの塊。
+    const std::array<UndoBlock, 1> blocks{UndoBlock{dest, 0}};
+    step.restore = undo_caret(view, blocks);
     if (lines > report_lines)
     {
         step.notice = counted_notice(VimSearchNoticeKind::more_lines, lines);
@@ -410,7 +442,8 @@ namespace
     return Offset{at};
 }
 
-// 最後の編集の本文の prefix バイト（LF）の後の位置（文書の改行で数える）。
+// 最後の編集の本文の prefix バイト（LF）の後の位置（文書の改行で数える）。edits
+// は空でない（呼ぶ側が 空の列を先に返す）。
 [[nodiscard]] Offset inside_last_edit(const TextBuffer &text, std::span<const VimBlockEdit> edits,
                                       std::size_t prefix)
 {
@@ -423,6 +456,17 @@ namespace
                                  Offset caret, VimMarkPosition last_change)
 {
     return VimStep{ex_rested(state), VimReplaceBlock{std::move(edits), caret, last_change}};
+}
+
+// `:g/{pat}/t` が足した行の報せ（Vim の global_exe の最後の msgmore・'report' を超えるときだけ・
+// #2193 のレビュー m6）。
+[[nodiscard]] VimStep copied_noticed(VimStep step, std::size_t lines)
+{
+    if (lines > report_lines)
+    {
+        step.notice = counted_notice(VimSearchNoticeKind::more_lines, lines);
+    }
+    return step;
 }
 
 // 選んだ行と、範囲 [first, last] の残りの行（上から）。
@@ -509,7 +553,7 @@ void unmarked_appended(std::vector<std::size_t> &order, std::span<const std::siz
     VimStep step = block_step(state, std::move(edits), caret,
                               VimMarkPosition{LineNumber{last + marked.size()}, 0});
     step.restore = head_of(text, marked.front());
-    return step;
+    return copied_noticed(std::move(step), marked.size());
 }
 
 // `:g/{pat}/t0` と `:g/{pat}/t$`（先頭へは逆順に、終わりへは順に写す）。
@@ -535,7 +579,7 @@ void unmarked_appended(std::vector<std::size_t> &order, std::span<const std::siz
         VimStep step{ex_rested(state), VimInsertAt{Offset{0}, std::move(utf8), Offset{landing},
                                                    EditBoundary::separate}};
         step.restore = marked.front() == 1 ? head_of(text, 1) : landing_of(text, 1);
-        return step;
+        return copied_noticed(std::move(step), marked.size());
     }
     const Offset end = text.line_end(LineNumber{total});
     std::vector<VimBlockEdit> edits{VimBlockEdit{OffsetRange{end, end}, std::move(utf8)}};
@@ -543,7 +587,7 @@ void unmarked_appended(std::vector<std::size_t> &order, std::span<const std::siz
     VimStep step = block_step(state, std::move(edits), caret,
                               VimMarkPosition{LineNumber{total + marked.size()}, 0});
     step.restore = head_of(text, total);
-    return step;
+    return copied_noticed(std::move(step), marked.size());
 }
 
 // `:g` の中の `:j [count]` がつなぐ最後の行（Vim の ex_join・番地は無いので回数があっても 1 つと
@@ -622,7 +666,9 @@ covered_lines(std::span<const std::size_t> marked, std::size_t count, std::size_
         {
             ++entered;
         }
-        while (expired < entered && marked[expired] + (count - 1) < line)
+        // 引き算で比べる（回数は桁あふれで size_t の最大に飽和するので、足すと回り込む・#2193 の
+        // レビュー M1）。marked[expired] <= line は entered の数え方で保たれている。
+        while (expired < entered && line - marked[expired] >= count)
         {
             ++expired;
         }
@@ -643,7 +689,10 @@ covered_lines(std::span<const std::size_t> marked, std::size_t count, std::size_
     const std::size_t count = request.count.value_or(1);
     const std::size_t reach = std::min(count - 1, text.line_count() - marked.back());
     const std::size_t bottom = marked.back() + reach;
-    if (!detail::shift_fits(view, bottom - marked.front() + 1, shift_of(request, count)))
+    // 1 行を覆う命令は多くて選んだ行の数なので、前の断りの段はそこで止める（回数を掛けると桁あふれ
+    // して、Vim が動かす巨大な回数を断る・#2193 のレビュー M1）。
+    if (!detail::shift_fits(view, bottom - marked.front() + 1,
+                            shift_of(request, std::min(count, marked.size()))))
     {
         return too_large(state);
     }
@@ -659,6 +708,10 @@ covered_lines(std::span<const std::size_t> marked, std::size_t count, std::size_
         edits.push_back(VimBlockEdit{
             OffsetRange{text.line_start(LineNumber{line}), text.line_end(LineNumber{line})},
             std::move(moved).value()});
+    }
+    if (edits.empty())
+    {
+        return VimStep{ex_rested(state), VimMoveTo{landing_of(text, marked.back())}};
     }
     const Offset caret = inside_last_edit(text, edits, ex_landing_column(edits.back().utf8));
     VimStep step =
@@ -715,8 +768,8 @@ namespace
 }
 
 // `:[line]pu[!] [x]`（Vim の ex_put）。`!` と 0 行目は行の上、ほかは行の下へ貼る。空のレジスタは
-// E353、`"_` は空の 1 行。キャレットは貼った最後の行の最初の非空白、u の戻り先は貼る行の
-// キャレットの桁。
+// E353（単位だけを作る）、`"_` は空の 1 行。キャレットは貼った最後の行の最初の非空白、u
+// の戻り先は貼る行の キャレットの桁。
 [[nodiscard]] VimStep put_lines_step(const VimState &state, const VimEditorView &view,
                                      const ExLinesRequest &request, std::size_t line)
 {
@@ -731,8 +784,11 @@ namespace
     reading.selected_register = selection;
     if (!black_hole && detail::refuses_put(reading, source))
     {
-        return refused(state, VimSearchNoticeKind::nothing_in_register,
-                       std::string(1, name.value_or('"')));
+        // Vim の do_put は E353 の前に u_save を呼ぶので、本文を変えない単位だけを作る（&modified
+        // は 0 のまま・`p` と同じ saved_only・ADR 0181 の決定 7・#2193 のレビュー m4）。
+        return detail::change_noted(refused(state, VimSearchNoticeKind::nothing_in_register,
+                                            std::string(1, name.value_or('"'))),
+                                    VimChange::saved_only);
     }
     const std::string body = black_hole ? std::string{} : put_body(source);
     const bool above = request.bang || line == 0;

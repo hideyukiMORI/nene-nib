@@ -307,6 +307,13 @@ void verify_moving_command_text()
                lines_fail(">!", ExFailure::no_bang_allowed) && lines_of("> >").amount == 2 &&
                lines_fail("> x", ExFailure::trailing_characters),
            ":> :< count the repeated letters and read a count");
+    // Vim は名前の後ろの空白を 1 回だけ飛ばしてから続きの同じ字を数える（#2193 のレビュー m1）。
+    expect(lines_of("> >>").amount == 3 && lines_of(">  >").amount == 2 &&
+               lines_of("> >2").count == std::optional<std::size_t>{2} &&
+               lines_fail("> > >", ExFailure::trailing_characters) &&
+               lines_fail(">> >", ExFailure::trailing_characters) &&
+               lines_fail("< < <", ExFailure::trailing_characters),
+           "a blank after the run of letters ends the shift amount (E488)");
     const auto put = lines_of("pu! a");
     expect(put.verb == ExLineVerb::put_lines && put.bang &&
                put.register_name == std::optional<char>{'a'} &&
@@ -353,6 +360,39 @@ void verify_moving_notices()
            ":pu + reads the clipboard right before it puts (the scripted one)");
 }
 
+// `:g` の中の `:t` の報せ（Vim の global_exe の msgmore・#2193 のレビュー m6）と、
+// `clipboard=unnamed` の `:pu`（`p` と同じく無名の写しを読む・m5）と、CRLF で最後に改行のある本文
+// （ADR 0188 の eol・m8）。
+void verify_moving_review_fixes()
+{
+    Editing editing;
+    open_vim_document(editing, "b1\nb2\nx\nb3\nb4");
+    auto &controller = editing.controller();
+    expect(ran(controller, ":g/b/t.<CR>") == "4 more lines" &&
+               ran(controller, "u:g/b/t0<CR>") == "4 more lines" &&
+               ran(controller, "u:g/b/t$<CR>") == "4 more lines",
+           ":g/{pat}/t reports the lines it added when more than 2");
+    Editing few;
+    open_vim_document(few, "b1\nb2\nx");
+    expect(ran(few.controller(), ":g/b/t.<CR>").empty(), ":g/{pat}/t of 2 lines says nothing");
+    Editing clip;
+    open_vim_document(clip, "one");
+    vim_normal(clip.controller(), ":set clipboard=unnamed<CR>");
+    static_cast<void>(clip.clipboard().write("two\n"));
+    vim_normal(clip.controller(), ":pu<CR>");
+    static_cast<void>(clip.clipboard().write("three\n"));
+    vim_normal(clip.controller(), "p");
+    expect(whole_vim_body(clip.controller()) == "one\ntwo\nthree",
+           ":pu under clipboard=unnamed reads the clipboard like p (the scripted one)");
+    Editing crlf;
+    open_vim_document(crlf, "a1\r\nb2\r\na3\r\n");
+    vim_normal(crlf.controller(), ":1m$<CR>:1t0<CR>yy:$pu<CR>");
+    static_cast<void>(
+        crlf.controller().apply_frame(app::SaveDocument{sample_path(), core::TextEncoding::utf8}));
+    expect(crlf.files().written() == "b2\r\nb2\r\na3\r\na1\r\nb2\r\n",
+           "the moved, copied and put lines keep CRLF and the last newline");
+}
+
 [[nodiscard]] core::VimStep lines_step(const core::TextBuffer &text, core::ExLinesRequest request)
 {
     const core::Selection selection = core::collapsed_at(core::Offset{0});
@@ -393,5 +433,6 @@ void verify_ex_lines_scope()
     verify_change_marks();
     verify_moving_command_text();
     verify_moving_notices();
+    verify_moving_review_fixes();
 }
 } // namespace nenenib::tests

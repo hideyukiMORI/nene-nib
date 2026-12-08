@@ -229,8 +229,9 @@ register_read(std::string_view text) noexcept
     return counted_argument(text.substr(request.bang ? 1 : 0), request);
 }
 
-// `:>` `:<` の名前から後ろ（Vim の do_one_cmd: 同じ文字の続きが段で、間の空白は読み飛ばす（`:> >`
-// は 2 段・実測）・`!` は名前の直後だけ E477）。
+// `:>` `:<` の名前から後ろ（Vim の do_one_cmd: 名前の後ろの空白を 1 回だけ飛ばし、そこから空白を
+// 挟まない同じ文字の続きを段に数える（`:> >` `:> >>` は 2 段と 3 段、`:> > >` `:>> >` は E488・
+// 実測・#2193 のレビュー m1）・`!` は名前の直後だけ E477）。
 [[nodiscard]] std::expected<ExLinesRequest, ExFailure> shift_argument(std::string_view text)
 {
     const char letter = text.front();
@@ -241,12 +242,12 @@ register_read(std::string_view text) noexcept
     ExLinesRequest request{std::nullopt,
                            letter == '>' ? ExLineVerb::shift_right : ExLineVerb::shift_left,
                            std::nullopt, std::nullopt};
-    request.amount = 0;
-    std::string_view rest = text;
+    request.amount = 1;
+    std::string_view rest = skipped_white(text.substr(1));
     while (rest.starts_with(letter))
     {
         ++request.amount;
-        rest = skipped_white(rest.substr(1));
+        rest.remove_prefix(1);
     }
     return counted_argument(rest, request);
 }

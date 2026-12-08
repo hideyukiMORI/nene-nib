@@ -900,11 +900,20 @@ void EditorController::register_pasted(char32_t name)
 void EditorController::place_put_clipboard(const VimStepSource &source)
 {
     const auto *lines = std::get_if<core::ExLinesRequest>(&source);
-    if (lines != nullptr && lines->verb == core::ExLineVerb::put_lines &&
-        lines->register_name.has_value() &&
+    if (lines == nullptr || lines->verb != core::ExLineVerb::put_lines)
+    {
+        return;
+    }
+    if (lines->register_name.has_value() &&
         core::vim_register_names_clipboard(static_cast<char32_t>(lines->register_name.value())))
     {
         place_vim_clipboard(false);
+    }
+    // `:set clipboard=unnamed` の名指しの無い `:pu` は `p` と同じく無名へ置く（#2193 のレビュー
+    // m5）。
+    if (core::vim_put_reads_unnamed_clipboard(state_.vim(), lines->register_name))
+    {
+        place_vim_clipboard(true);
     }
 }
 
