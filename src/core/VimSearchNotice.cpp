@@ -104,6 +104,47 @@ constexpr std::string_view global_every_line_prefix = "Pattern found in every li
     }
     return message_of(text);
 }
+
+// Ex の範囲と回数の誤り（E16・E20・E493・E939）。
+[[nodiscard]] DisplayText range_message(VimSearchNoticeKind kind)
+{
+    if (kind == VimSearchNoticeKind::invalid_range)
+    {
+        return message_of("E16: Invalid range");
+    }
+    if (kind == VimSearchNoticeKind::mark_not_set)
+    {
+        return message_of("E20: Mark not set");
+    }
+    return message_of(kind == VimSearchNoticeKind::backwards_range
+                          ? "E493: Backwards range given"
+                          : "E939: Positive count required");
+}
+
+// 行を動かす・写す・ずらす・貼る Ex の報せ（#2193 の段 1）。`:>` `:<` は Vim の op_shift の文言で、
+// 3 行以上のときだけ出すので行は複数形。
+[[nodiscard]] DisplayText rearranged_message(const VimSearchNotice &notice)
+{
+    const std::string count = std::to_string(notice.count);
+    if (notice.kind == VimSearchNoticeKind::move_into_itself)
+    {
+        return message_of("E134: Cannot move a range of lines into itself");
+    }
+    if (notice.kind == VimSearchNoticeKind::nothing_in_register)
+    {
+        return message_of("E353: Nothing in register " + notice.pattern);
+    }
+    if (notice.kind == VimSearchNoticeKind::lines_moved)
+    {
+        return message_of(count + " lines moved");
+    }
+    if (notice.kind == VimSearchNoticeKind::more_lines)
+    {
+        return message_of(count + " more lines");
+    }
+    return message_of(count + " lines " + notice.pattern + "ed " + std::to_string(notice.lines) +
+                      (notice.lines == 1 ? " time" : " times"));
+}
 } // namespace
 
 DisplayText vim_search_message(const VimSearchNotice &notice)
@@ -133,13 +174,10 @@ DisplayText vim_search_message(const VimSearchNotice &notice)
     case VimSearchNoticeKind::no_previous_substitute:
         return message_of("E33: No previous substitute regular expression");
     case VimSearchNoticeKind::invalid_range:
-        return message_of("E16: Invalid range");
     case VimSearchNoticeKind::mark_not_set:
-        return message_of("E20: Mark not set");
     case VimSearchNoticeKind::backwards_range:
-        return message_of("E493: Backwards range given");
     case VimSearchNoticeKind::positive_count:
-        return message_of("E939: Positive count required");
+        return range_message(notice.kind);
     case VimSearchNoticeKind::pattern_too_complex:
         return message_of("E363: pattern uses more memory than 'maxmempattern'");
     case VimSearchNoticeKind::confirm_in_replay:
@@ -160,6 +198,12 @@ DisplayText vim_search_message(const VimSearchNotice &notice)
         return not_found_message(notice.pattern, global_every_line_prefix);
     case VimSearchNoticeKind::not_supported:
         return message_of("Not supported");
+    case VimSearchNoticeKind::move_into_itself:
+    case VimSearchNoticeKind::nothing_in_register:
+    case VimSearchNoticeKind::lines_moved:
+    case VimSearchNoticeKind::more_lines:
+    case VimSearchNoticeKind::lines_shifted:
+        return rearranged_message(notice);
     }
     std::unreachable();
 }

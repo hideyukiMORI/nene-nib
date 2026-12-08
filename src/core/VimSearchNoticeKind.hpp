@@ -67,6 +67,17 @@ enum class VimSearchNoticeKind : std::uint8_t
     global_every_line,
     // `:g` の中で Nib がまだ流せない形（行ごとに広がる `~` の置き換え・ADR 0168 の段 3a）。
     // Not supported（ExFailure::unsupported_argument と同じ言葉）
-    not_supported
+    not_supported,
+    // `:m` の行き先が動かす範囲の中（#2193 の段 1）。E134: Cannot move a range of lines into itself
+    move_into_itself,
+    // `:pu` の読むレジスタが空（#2193 の段 1）。E353: Nothing in register x（pattern は名前）
+    nothing_in_register,
+    // `:m` が 3 行以上を動かした（Vim の do_move の smsg・'report' の既定 2）。N lines moved
+    lines_moved,
+    // `:t` `:pu` と `:g` が 3 行以上を足した（Vim の msgmore）。N more lines
+    more_lines,
+    // `:>` `:<` が 3 行以上を動かした（Vim の op_shift の報せ）。N lines >ed M time(s)（pattern は
+    // `>` か `<`・lines は段の数）
+    lines_shifted
 };
 } // namespace nenenib::core
