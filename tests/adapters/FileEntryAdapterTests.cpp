@@ -1,28 +1,45 @@
 // ADR 0204 の段 B1: エクスプローラーからファイルとフォルダを作る・名前を変える Win32 の呼び出し
 // （FileEntryCalls）を、本物のフォルダで試す。一時フォルダは
 // temporary_test_directory（#1103）の中に
-// 固定の名前で作り、冒頭で前回の残りを消して終わりに消す。時刻は読まない。ごみ箱へ送る道はここでは
-// 呼ばない（本物のごみ箱を汚さない・ADR 0204 の段 B1）。
+// 固定の名前で作り、冒頭で前回の残りを消して終わりに消す。時刻は読まない。ごみ箱へ送る道は
+// 「いつも断る」の決めを渡した adapter で、本物の IFileOperation をワーカーの STA
+// で走らせ、ファイルが 残って not_recyclable が返ることだけを見る（本物のごみ箱を汚さない・ADR 0204
+// の段 B1）。 PerformOperations がメッセージを回さない STA のワーカーで止まれば、待ちが CTest の
+// TIMEOUT で落ちる。
 #include "FileEntryCalls.hpp"
 #include "FileEntryFailure.hpp"
 #include "FileHandle.hpp"
 #include "FilePath.hpp"
 #include "NativePath.hpp"
+#include "RecycleRule.hpp"
 #include "TemporaryTestDirectory.hpp"
+#include "TrashCall.hpp"
+#include "TrashOutcome.hpp"
+#include "TrashRequest.hpp"
 #include "Utf16.hpp"
+#include "Win32FileEntryAdapter.hpp"
+#include "Win32Worker.hpp"
 
+#include <shobjidl_core.h>
 #include <windows.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <semaphore>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace
 {
 namespace core = nenenib::core;
 namespace adapters = nenenib::adapters::win32;
 using nenenib::application::FileEntryFailure;
+using nenenib::application::TrashOutcome;
+using nenenib::application::TrashRequest;
+using Arrivals = std::counting_semaphore<>;
 
 std::size_t &failures()
 {
@@ -210,6 +227,92 @@ void verify_rename_in_use(const std::string &root)
     expect(is_file(root + "\\held.txt"), "the held file keeps its name");
 }
 
+// 試験だけの決め: どの場所でもごみ箱へ送らない（本物のごみ箱を汚さずに断る道を通す）。
+[[nodiscard]] bool never_recycle(DWORD) noexcept
+{
+    return false;
+}
+
+void verify_recycle_rule()
+{
+    const auto recycle = static_cast<DWORD>(TSF_DELETE_RECYCLE_IF_POSSIBLE);
+    expect(adapters::recycle_allowed(recycle) &&
+               adapters::recycle_allowed(recycle | static_cast<DWORD>(TSF_COPY_HARD_LINK)),
+           "the recycle flag allows the trash");
+    expect(!adapters::recycle_allowed(0) &&
+               !adapters::recycle_allowed(static_cast<DWORD>(TSF_COPY_HARD_LINK)),
+           "without the recycle flag the trash is refused");
+    expect(adapters::trash_failure_of(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) ==
+                   FileEntryFailure::not_found &&
+               adapters::trash_failure_of(HRESULT_FROM_WIN32(ERROR_CANCELLED)) ==
+                   FileEntryFailure::cancelled &&
+               adapters::trash_failure_of(COPYENGINE_E_USER_CANCELLED) ==
+                   FileEntryFailure::cancelled &&
+               adapters::trash_failure_of(E_FAIL) == FileEntryFailure::failed,
+           "shell results map to failures");
+}
+
+// 合図を待ちながら、count 件の結果がたまるまで引く。止まれば CTest の TIMEOUT で落ちる。
+[[nodiscard]] std::vector<TrashOutcome> until_outcomes(adapters::Win32FileEntryAdapter &entries,
+                                                       Arrivals &arrived, std::size_t count)
+{
+    std::vector<TrashOutcome> outcomes;
+    while (outcomes.size() < count)
+    {
+        arrived.acquire();
+        for (auto &outcome : entries.collect())
+        {
+            outcomes.push_back(std::move(outcome));
+        }
+    }
+    return outcomes;
+}
+
+[[nodiscard]] bool refused_outcome(const TrashOutcome &outcome, std::uint64_t ticket,
+                                   const std::string &path)
+{
+    return outcome.ticket == ticket && outcome.path.text() == path && !outcome.result.has_value() &&
+           outcome.result.error() == FileEntryFailure::not_recyclable;
+}
+
+void verify_trash_refused(const std::string &root)
+{
+    write_bytes(root + "\\doomed.txt", "keep");
+    expect(CreateDirectoryW(wide(root + "\\doomed-folder").c_str(), nullptr) != FALSE,
+           "the folder to trash is made");
+    write_bytes(root + "\\doomed-folder\\inner.txt", "keep");
+    adapters::Win32Worker worker;
+    adapters::Win32FileEntryAdapter entries(worker, never_recycle);
+    Arrivals arrived{0};
+    entries.bind([&arrived] { arrived.release(); });
+    entries.trash(TrashRequest{.path = path_of(root + "\\doomed.txt"), .ticket = 7});
+    entries.trash(TrashRequest{.path = path_of(root + "\\doomed-folder"), .ticket = 8});
+    entries.trash(TrashRequest{.path = path_of(root + "\\absent.txt"), .ticket = 9});
+    const auto outcomes = until_outcomes(entries, arrived, 3);
+    expect(outcomes.size() == 3 && refused_outcome(outcomes[0], 7, root + "\\doomed.txt") &&
+               refused_outcome(outcomes[1], 8, root + "\\doomed-folder"),
+           "a refused trash returns not_recyclable in the asked order");
+    expect(outcomes.size() == 3 && outcomes[2].ticket == 9 && !outcomes[2].result.has_value() &&
+               outcomes[2].result.error() == FileEntryFailure::not_found,
+           "trashing a missing path is not_found");
+    expect(size_of(root + "\\doomed.txt") == 4 && size_of(root + "\\doomed-folder\\inner.txt") == 4,
+           "a refused trash leaves the file and the folder");
+}
+
+// 窓を閉じる途中: 頼んだ直後に adapter を壊し、ワーカーが走っている仕事の終わりを待って止まる。
+void verify_trash_while_closing(const std::string &root)
+{
+    write_bytes(root + "\\closing.txt", "keep");
+    {
+        adapters::Win32Worker worker;
+        adapters::Win32FileEntryAdapter entries(worker, never_recycle);
+        entries.bind([] {});
+        entries.trash(TrashRequest{.path = path_of(root + "\\closing.txt"), .ticket = 1});
+        entries.trash(TrashRequest{.path = path_of(root + "\\closing.txt"), .ticket = 2});
+    }
+    expect(size_of(root + "\\closing.txt") == 4, "closing during a trash leaves the file");
+}
+
 int run_tests()
 {
     const std::wstring base = adapters::full_path(L"nib-file-entries");
@@ -221,6 +324,9 @@ int run_tests()
     verify_create_folder(root);
     verify_rename(root);
     verify_rename_in_use(root);
+    verify_recycle_rule();
+    verify_trash_refused(root);
+    verify_trash_while_closing(root);
     std::printf("File entry adapter: %zu checks, %zu failures\n", checks(), failures());
     return failures() == 0 ? 0 : 1;
 }
