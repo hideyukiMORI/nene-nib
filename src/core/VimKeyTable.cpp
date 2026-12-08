@@ -40,6 +40,15 @@ constexpr char32_t carriage_return_character = 0x0D;
 // vim_window_control_character もこの値を引く・VimStep.cpp に写しを置かない）。
 constexpr char32_t control_v_character = 0x16;
 constexpr char32_t control_w_character = 0x17;
+// `Ctrl-w` の後ろの Ctrl 付きの別名（Vim の `CTRL-W CTRL-H` などは素の鍵と同じ行を引く・#2191）。
+// Ctrl-o Ctrl-n は特別な鍵の口 vim_window_control_character もこの値を引く。
+constexpr char32_t control_h_character = 0x08;
+constexpr char32_t control_k_character = 0x0B;
+constexpr char32_t control_l_character = 0x0C;
+constexpr char32_t control_n_character = 0x0E;
+constexpr char32_t control_o_character = 0x0F;
+constexpr char32_t control_q_character = 0x11;
+constexpr char32_t control_s_character = 0x13;
 // `Ctrl-a` `Ctrl-x`（ADR 0015 の決定 14）。`g` の後ろの特別な鍵（vim_number_control_character）と、
 // 本文 → 鍵の写しはこの値を引く。
 constexpr char32_t control_a_character = 0x01;
@@ -425,9 +434,10 @@ constexpr std::array<VimBinding, 14> z_bindings{
      {U'^', VimAction::align_above_window_bottom_first_non_blank}}};
 
 // `Ctrl-w` の後ろの鍵 → 窓の命令（ADR 0148 の決定 7）。Ctrl-s は窓が写さないので載せない。
-constexpr std::array<VimWindowBinding, 15> window_bindings{
+constexpr std::array<VimWindowBinding, 26> window_bindings{
     {{U's', VimWindowCommand::split_horizontal},
      {U'S', VimWindowCommand::split_horizontal},
+     {control_s_character, VimWindowCommand::split_horizontal},
      {U'v', VimWindowCommand::split_vertical},
      {control_v_character, VimWindowCommand::split_vertical},
      {U'w', VimWindowCommand::next},
@@ -435,12 +445,22 @@ constexpr std::array<VimWindowBinding, 15> window_bindings{
      {U'p', VimWindowCommand::next},
      {control_w_character, VimWindowCommand::next},
      {U'h', VimWindowCommand::left},
+     {control_h_character, VimWindowCommand::left},
      {U'j', VimWindowCommand::down},
+     {line_feed, VimWindowCommand::down},
      {U'k', VimWindowCommand::up},
+     {control_k_character, VimWindowCommand::up},
      {U'l', VimWindowCommand::right},
+     {control_l_character, VimWindowCommand::right},
      {U'c', VimWindowCommand::close},
      {U'q', VimWindowCommand::close},
-     {U'o', VimWindowCommand::only}}};
+     {control_q_character, VimWindowCommand::close},
+     {U'o', VimWindowCommand::only},
+     {control_o_character, VimWindowCommand::only},
+     {U'n', VimWindowCommand::new_pane},
+     {control_n_character, VimWindowCommand::new_pane},
+     {U'x', VimWindowCommand::exchange},
+     {control_x_character, VimWindowCommand::exchange}}};
 
 // `Ctrl-w` の後ろの鍵 → 枠の大きさの変え方（ADR 0148 の 2026-11-22 の追補の決定 4・本物の Vim
 // の実測の表）。`=` は向きを問わない（even）。
@@ -690,6 +710,12 @@ static_assert(
         return control_v_character;
     case VimSpecialKey::control_w:
         return control_w_character;
+    case VimSpecialKey::control_o:
+        return control_o_character;
+    case VimSpecialKey::control_n:
+        return control_n_character;
+    case VimSpecialKey::control_x:
+        return control_x_character;
     case VimSpecialKey::escape:
     case VimSpecialKey::enter:
     case VimSpecialKey::backspace:
@@ -707,12 +733,9 @@ static_assert(
     case VimSpecialKey::control_f:
     case VimSpecialKey::control_b:
     case VimSpecialKey::control_a:
-    case VimSpecialKey::control_x:
-    case VimSpecialKey::control_o:
     case VimSpecialKey::control_e:
     case VimSpecialKey::control_y:
     case VimSpecialKey::delete_key:
-    case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
         return std::nullopt;
     }

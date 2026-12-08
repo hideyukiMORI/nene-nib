@@ -192,6 +192,7 @@
 #include "SettingsView.hpp"
 #include "SignatureTip.hpp"
 #include "SplitExtent.hpp"
+#include "SplitLayout.hpp"
 #include "SplitState.hpp"
 #include "StartEntry.hpp"
 #include "StartLists.hpp"
@@ -1613,7 +1614,17 @@ class EditorController final
     // 通常モードの「行: 」の写し先（ADR 0174 の決定 3）。`:N` と同じ engine の着地（ADR 0022 の
     // 追補・Issue #847 / #2048）。
     void jump_to_line(const core::ExLineRequest &request);
-    void run_window_command(core::ExWindowCommand command);
+    // Ex の窓の命令（ADR 0148 の決定 5 と #2191 の追補）。path は `:sp {file}` などのファイル。
+    void run_window_command(core::ExWindowCommand command,
+                            const std::optional<core::FilePath> &path);
+    // `:sp` `:vs` `:new` `:vne` と `Ctrl-w n`（#2191）。分けてから、path があれば操作中の枠で開き、
+    // fresh なら無題の新しいタブを出す（どちらも open_ex_tab の 1 本）。既に 2 枠なら SplitPane の
+    // 知らせだけで、開かない（Nib は 2 枠まで）。
+    void split_pane_with(core::SplitLayout layout, const std::optional<core::FilePath> &path,
+                         bool fresh);
+    // `Ctrl-w x`（#2191）。2 つの枠の中身を入れ替え、操作中の枠の側は変えない（枠を移ってから側
+    // だけを戻す）。1 枠とプレビューの枠では何もしない。
+    void exchange_panes();
     // Ex のファイル命令も Ctrl+P と同じ面へ渡す（ADR 0064）。
     // 断りの知らせを立てて OS の警告音を 1 回鳴らす。鳴らすかを決める唯一の口で、呼ぶのは入力行の
     // 確定とファイル操作の失敗だけ。鍵の失敗と情報の知らせは with_command_message（ADR 0153）。

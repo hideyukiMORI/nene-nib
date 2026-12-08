@@ -2,6 +2,7 @@
 // Vim 9.1 の実測（`-es` で tabpagenr() と帯の名前を書き出した・依頼書の報告 done-2191.md
 // に写した）。
 #include "Appearance.hpp"
+#include "ClosePane.hpp"
 #include "CloseTab.hpp"
 #include "Column.hpp"
 #include "EditMode.hpp"
@@ -17,11 +18,14 @@
 #include "ExTabMoveBy.hpp"
 #include "ExTabRequest.hpp"
 #include "ExTabVerb.hpp"
+#include "ExWindowCommand.hpp"
 #include "FilePath.hpp"
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
 #include "NewTab.hpp"
 #include "OpenDocument.hpp"
+#include "PaneFrame.hpp"
+#include "PaneSide.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "ScriptedFiles.hpp"
@@ -31,6 +35,7 @@
 #include "SessionEnd.hpp"
 #include "SessionTab.hpp"
 #include "SettleRecentTab.hpp"
+#include "SplitLayout.hpp"
 #include "SwitchTab.hpp"
 #include "TabMove.hpp"
 #include "TabStep.hpp"
@@ -529,6 +534,130 @@ void verify_alternate_tab_unloaded()
                editing.files().reads() == 2,
            "Ctrl-^ towards an unloaded tab reads it through reach_tab");
 }
+
+// ------------------------------------------------------------------ 枠（段 2）
+
+[[nodiscard]] std::optional<nenenib::core::ExWindowCommand> window_of(std::string_view text)
+{
+    const auto result = nenenib::core::evaluate_ex(text, nenenib::core::default_editor_settings(),
+                                                   nenenib::core::Appearance::dark);
+    return result.has_value() ? result.value().window : std::nullopt;
+}
+
+[[nodiscard]] std::string window_file_of(std::string_view text)
+{
+    const auto result = nenenib::core::evaluate_ex(text, nenenib::core::default_editor_settings(),
+                                                   nenenib::core::Appearance::dark);
+    if (!result.has_value())
+    {
+        return "none";
+    }
+    return result.value()
+        .window_path.transform([](const FilePath &path) { return std::string(path.text()); })
+        .value_or("none");
+}
+
+// 名前（Vim 9.1 の最短の形）と引数。`:vs` は `:v`（:vglobal）に、`:sp` は `:s` に取られない。
+void verify_split_names()
+{
+    using nenenib::core::ExWindowCommand;
+    expect(window_of("sp") == ExWindowCommand::split_horizontal &&
+               window_of("split") == ExWindowCommand::split_horizontal &&
+               window_of("vs") == ExWindowCommand::split_vertical &&
+               window_of("vsplit") == ExWindowCommand::split_vertical &&
+               window_of("new") == ExWindowCommand::new_horizontal &&
+               window_of("vne") == ExWindowCommand::new_vertical &&
+               window_of("vnew") == ExWindowCommand::new_vertical &&
+               window_of("clo") == ExWindowCommand::close &&
+               window_of("close!") == ExWindowCommand::close &&
+               window_of("on") == ExWindowCommand::only,
+           "the split names read from their shortest Vim form");
+    expect(window_file_of("sp C:\\work\\a.txt") == "C:\\work\\a.txt" &&
+               window_file_of("vne C:\\work\\b.txt") == "C:\\work\\b.txt" &&
+               window_file_of("vs") == "none",
+           ":split and :vnew take one file name");
+    expect(failure_of("sp!") == ExFailure::unsupported_argument &&
+               failure_of("clo x") == ExFailure::unsupported_argument &&
+               failure_of("2sp") == ExFailure::unsupported_argument &&
+               failure_of("sp %") == ExFailure::unsupported_argument &&
+               failure_of("ne") == ExFailure::unknown_command,
+           "the forms Nib does not take yet are refused");
+}
+
+[[nodiscard]] std::string other_title(const EditorFrame &frame)
+{
+    const auto *const pane =
+        frame.other.has_value() ? std::get_if<nenenib::application::PaneFrame>(&frame.other.value())
+                                : nullptr;
+    return pane == nullptr ? std::string("none") : std::string(pane->document.title.text());
+}
+
+// `:sp` `:vs` `:new` `:vne` `:clo`。2 枠のときの分ける命令は知らせだけで、開かない。
+void verify_split_commands()
+{
+    using nenenib::core::SplitLayout;
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    const auto split = run_ex(controller, "sp");
+    expect(split.layout == SplitLayout::horizontal && other_title(split) == "d.txt" &&
+               band(split) == "a b c d >3",
+           ":split shows the same document in two panes");
+    const auto refused = run_ex(controller, "vs C:\\work\\a.txt");
+    expect(refused.layout == SplitLayout::horizontal && band(refused) == "a b c d >3" &&
+               notice(refused) != "none",
+           "a second split is refused with a notice and opens nothing");
+    const auto closed = run_ex(controller, "close");
+    expect(closed.layout == SplitLayout::none && band(closed) == "a b c d >3",
+           ":close closes the operated pane");
+    expect(run_ex(controller, "clo").layout == SplitLayout::none,
+           ":close with one pane does nothing");
+    const auto opened = run_ex(controller, "vs C:\\work\\b.txt");
+    expect(opened.layout == SplitLayout::vertical && opened.document.title.text() == "b.txt" &&
+               other_title(opened) == "d.txt" && band(opened) == "a b c d >1",
+           ":vsplit {file} opens the file in the operated pane");
+    applied(controller, nenenib::application::ClosePane{});
+    const auto fresh = run_ex(controller, "new");
+    expect(fresh.layout == SplitLayout::horizontal && band(fresh) == "a b 無題 c d >2" &&
+               other_title(fresh) == "b.txt",
+           ":new splits and shows a new untitled tab");
+    applied(controller, nenenib::application::ClosePane{});
+    const auto vertical = run_ex(controller, "vnew C:\\work\\c.txt");
+    expect(vertical.layout == SplitLayout::vertical && vertical.document.title.text() == "c.txt" &&
+               other_title(vertical) == "無題",
+           ":vnew {file} opens the file like :vsplit {file}");
+}
+
+// `Ctrl-w n` は `:new`、`Ctrl-w x` は中身を入れ替えて側を保つ。Ctrl 付きの別名も同じ行。
+void verify_split_keys()
+{
+    using nenenib::core::PaneSide;
+    using nenenib::core::SplitLayout;
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    applied(controller, SelectEditMode{nenenib::core::EditMode::vim});
+    vim_normal(controller, "<C-w>n");
+    const auto fresh = controller.frame();
+    expect(fresh.layout == SplitLayout::horizontal && band(fresh) == "a b c d 無題 >4" &&
+               other_title(fresh) == "d.txt" && fresh.active_side == PaneSide::first,
+           "Ctrl-w n splits and shows a new untitled tab");
+    vim_normal(controller, "<C-w>x");
+    const auto exchanged = controller.frame();
+    expect(exchanged.document.title.text() == "d.txt" && other_title(exchanged) == "無題" &&
+               exchanged.active_side == PaneSide::first && exchanged.active_tab == 3,
+           "Ctrl-w x exchanges the panes and keeps the operated side");
+    vim_normal(controller, "<C-w><C-x>");
+    expect(controller.frame().document.title.text() == "無題" &&
+               controller.frame().active_side == PaneSide::first,
+           "Ctrl-w Ctrl-x is the same row as Ctrl-w x");
+    vim_normal(controller, "<C-w><C-o>");
+    expect(controller.frame().layout == SplitLayout::none, "Ctrl-w Ctrl-o is the same row as o");
+    vim_normal(controller, "<C-w>x");
+    expect(controller.frame().layout == SplitLayout::none &&
+               controller.frame().document.title.text() == "無題",
+           "Ctrl-w x with one pane does nothing");
+}
 } // namespace
 
 void verify_tab_ex_contracts()
@@ -546,5 +675,8 @@ void verify_tab_ex_contracts()
     verify_tab_edit();
     verify_alternate_tab_keys();
     verify_alternate_tab_unloaded();
+    verify_split_names();
+    verify_split_commands();
+    verify_split_keys();
 }
 } // namespace nenenib::tests

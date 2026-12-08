@@ -233,7 +233,7 @@
 | 以列表查看已打开的标签页 | `:tabs`，`:ls`、`:files`、`:buffers`，`:b`（如 `:b memo`，接着输入即可筛选） |
 | 打开文件列表 | `:e`（与 `Ctrl+P` 相同的列表） |
 | 在整个项目中查找 | 在 `:grep` 后接要查找的文字 |
-| 拆分、切换或关闭窗格 | `Ctrl+W` `s`、`Ctrl+W` `v`、`Ctrl+W` `w`、`Ctrl+W` `c`、`Ctrl+W` `o`、`:only` 等 |
+| 拆分、切换或关闭窗格 | `Ctrl+W` `s`、`Ctrl+W` `v`、`Ctrl+W` `w`、`Ctrl+W` `c`、`Ctrl+W` `o`、`:only` 等；*new in 1.4.0* `:split [文件名]`、`:vsplit [文件名]`、`:new`、`:vnew`、`:close`，`Ctrl+W` `n`（拆分并打开新标签页）、`Ctrl+W` `x`（交换两个窗格的内容）、`Ctrl+W` `Ctrl+O` `Ctrl+X` |
 | 更改窗格大小 | `Ctrl+W` `>`、`Ctrl+W` `<`、`Ctrl+W` `+`、`Ctrl+W` `-`、`Ctrl+W` `=`，`:resize`、`:vertical resize` |
 
 ## 尚不支持的功能

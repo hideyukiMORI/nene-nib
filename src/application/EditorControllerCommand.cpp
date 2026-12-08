@@ -1591,7 +1591,7 @@ bool EditorController::ran_ex_request(const core::ExResult &result)
     // 範囲だけの行（`:'<,'>` だけの行も）は ran_ex_result が先に engine へ流すので、ここへ来ない。
     if (result.window.has_value())
     {
-        run_window_command(result.window.value());
+        run_window_command(result.window.value(), result.window_path);
         return true;
     }
     if (result.resize.has_value())

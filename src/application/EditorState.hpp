@@ -397,6 +397,9 @@ class EditorState final
     [[nodiscard]] EditorState with_pane_swapped() const;
     // 1 枠に戻す（側は first）。文書には触れない。
     [[nodiscard]] EditorState without_split() const;
+    // 操作中の枠の側（active_side）だけを反対にする（`Ctrl-w x`・#2191）。文書と表示には触れない。
+    // 1 枠なら何もしない。
+    [[nodiscard]] EditorState with_side_flipped() const;
     // 境界の位置を置く（ADR 0148 の 2026-11-22 の追補の決定 1）。1 枠なら何もしない。
     [[nodiscard]] EditorState with_split_share(core::SplitShare share) const;
     // 操作中の枠の文書に当てる編集 edit（本文はまだ edit の前・after が edit の後の本文）を、同じ

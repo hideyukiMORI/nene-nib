@@ -248,7 +248,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 | 検索の色を消す | `:noh` |
 | キーの割り当て | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`、`noremap` と `unmap` の形、`:let mapleader=` |
 | 設定 | `:set`（下の表と「設定」の章） |
-| タブ・画面の分割・ファイル | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`、`:only`、`:e` `:b` `:ls`、`:grep`（「ファイルとプロジェクト」の章）、*new in 1.4.0* `:tabedit 名前` `:tabnew 名前` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`、バッファの命令をタブに読み替える `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`、NORMAL の `Ctrl+6`（`Ctrl-^`・前に使ったタブ、`{N}Ctrl+6` は N 番目のタブ）と `g<Tab>` |
+| タブ・画面の分割・ファイル | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`、`:only`、`:e` `:b` `:ls`、`:grep`（「ファイルとプロジェクト」の章）、*new in 1.4.0* `:split` `:vsplit` `:new` `:vnew` `:close`、`:tabedit 名前` `:tabnew 名前` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`、バッファの命令をタブに読み替える `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`、NORMAL の `Ctrl+6`（`Ctrl-^`・前に使ったタブ、`{N}Ctrl+6` は N 番目のタブ）と `g<Tab>` |
 
 `:map` で決めた割り当ては、設定ファイルに保存され、次に起動したときも「Vim」モードで使えます。
 
@@ -283,6 +283,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 - `:w` などのファイル名での `%` や `*` の展開
 - すべてのタブを保存する `:wa` `:wqa` `:xa`
 - 番号でタブへ移る `:b {N}`、回数つきの `:bnext {N}`、最後に使ったタブの後ろへ動かす `:tabmove #`
+- 3 つ以上の枠（2 つの枠のときの `:split` などは知らせだけ）、`Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
 
 ## 詳しく知りたい人へ: Vim との細かい違い
 

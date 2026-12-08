@@ -6,7 +6,9 @@
 #include "DisplayText.hpp"
 #include "Edit.hpp"
 #include "ExWindowCommand.hpp"
+#include "FilePath.hpp"
 #include "PaneLayouts.hpp"
+#include "PaneSide.hpp"
 #include "PaneSizing.hpp"
 #include "PaneView.hpp"
 #include "PinTab.hpp"
@@ -74,16 +76,62 @@ void EditorController::close_operated_pane()
     state_ = state_.without_split();
 }
 
-// `:only` はもう 1 つの枠を閉じる（ADR 0148 の決定 5）。
-void EditorController::run_window_command(core::ExWindowCommand command)
+// `:only` はもう 1 つの枠を閉じる（ADR 0148 の決定 5）。分ける命令と `:close` は #2191 の追補。
+// `:close` は `Ctrl-w c` と同じく 1 枠では何もしない（Vim の E444 は出さない）。
+void EditorController::run_window_command(core::ExWindowCommand command,
+                                          const std::optional<core::FilePath> &path)
 {
     switch (command)
     {
     case core::ExWindowCommand::only:
         accept(ClosePane{});
         return;
+    case core::ExWindowCommand::split_horizontal:
+        split_pane_with(core::SplitLayout::horizontal, path, false);
+        return;
+    case core::ExWindowCommand::split_vertical:
+        split_pane_with(core::SplitLayout::vertical, path, false);
+        return;
+    case core::ExWindowCommand::new_horizontal:
+        split_pane_with(core::SplitLayout::horizontal, path, true);
+        return;
+    case core::ExWindowCommand::new_vertical:
+        split_pane_with(core::SplitLayout::vertical, path, true);
+        return;
+    case core::ExWindowCommand::close:
+        if (state_.split().other.has_value())
+        {
+            close_operated_pane();
+        }
+        return;
     }
     std::unreachable();
+}
+
+void EditorController::split_pane_with(core::SplitLayout layout,
+                                       const std::optional<core::FilePath> &path, bool fresh)
+{
+    const bool refused =
+        state_.preview() == nullptr && state_.split().layout != core::SplitLayout::none;
+    accept(SplitPane{layout});
+    if (!refused && (path.has_value() || fresh))
+    {
+        open_ex_tab(path);
+    }
+}
+
+void EditorController::exchange_panes()
+{
+    if (state_.preview() != nullptr || !state_.split().other.has_value())
+    {
+        return;
+    }
+    const core::PaneSide side = state_.split().active_side;
+    accept(SwitchPane{});
+    if (state_.split().other.has_value() && state_.split().active_side != side)
+    {
+        state_ = state_.with_side_flipped();
+    }
 }
 
 void EditorController::accept(const NewTab &)

@@ -2201,10 +2201,15 @@ void verify_vim_special_key_characters()
         const auto key = static_cast<VimSpecialKey>(value);
         const auto window = core::vim_window_control_character(key);
         const auto number = core::vim_number_control_character(key);
-        const bool window_key = key == VimSpecialKey::control_v || key == VimSpecialKey::control_w;
+        // `Ctrl-w` の後ろの Ctrl-o Ctrl-n Ctrl-x は素の鍵と同じ行の別名（#2191）。
+        const bool window_key = key == VimSpecialKey::control_v ||
+                                key == VimSpecialKey::control_w ||
+                                key == VimSpecialKey::control_o ||
+                                key == VimSpecialKey::control_n || key == VimSpecialKey::control_x;
         const bool number_key = key == VimSpecialKey::control_a || key == VimSpecialKey::control_x;
         expect(window.has_value() == window_key && number.has_value() == number_key,
-               "only Ctrl-v Ctrl-w name a window character and only Ctrl-a Ctrl-x a number one");
+               "only Ctrl-v Ctrl-w Ctrl-o Ctrl-n Ctrl-x name a window character and only "
+               "Ctrl-a Ctrl-x a number one");
         expect(core::vim_window_command_for(key).has_value() == window_key,
                "a special key reaches a window command only through its character");
     }

@@ -2189,6 +2189,12 @@ void EditorController::perform(const core::VimWindowCommand &command)
     case core::VimWindowCommand::only:
         accept(ClosePane{});
         return;
+    case core::VimWindowCommand::new_pane:
+        split_pane_with(core::SplitLayout::horizontal, std::nullopt, true);
+        return;
+    case core::VimWindowCommand::exchange:
+        exchange_panes();
+        return;
     }
     std::unreachable();
 }

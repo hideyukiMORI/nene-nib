@@ -1537,6 +1537,17 @@ EditorState EditorState::with_pane_swapped() const
     return next;
 }
 
+EditorState EditorState::with_side_flipped() const
+{
+    if (!split_.other.has_value())
+    {
+        return *this;
+    }
+    EditorState next(*this);
+    next.split_.active_side = opposite_side(split_.active_side);
+    return next;
+}
+
 EditorState EditorState::without_split() const
 {
     EditorState next(*this);

@@ -26,6 +26,7 @@
 #include "ExPaletteName.hpp"
 #include "ExRange.hpp"
 #include "ExReloadCommand.hpp"
+#include "ExSplitCommand.hpp"
 #include "ExSubstituteCommand.hpp"
 #include "ExTabCommand.hpp"
 #include "ExWindowName.hpp"
@@ -2304,10 +2305,11 @@ nohlsearch_command(std::string_view text)
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 15> command_parsers{
-    nohlsearch_command, map_command,     syntax_command,  preview_command,  tab_command,
-    window_command,     resize_command,  reload_command,  palette_command,  grep_command,
-    print_command,      version_command, lsp_log_command, delmarks_command, document_command};
+constexpr std::array<ExCommandParser, 16> command_parsers{
+    nohlsearch_command, map_command,     syntax_command,   preview_command,
+    tab_command,        window_command,  split_command,    resize_command,
+    reload_command,     palette_command, grep_command,     print_command,
+    version_command,    lsp_log_command, delmarks_command, document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)
