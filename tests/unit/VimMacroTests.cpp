@@ -1788,7 +1788,8 @@ void verify_vim_macro_scope()
         // の ex-failure-・#1559 の substitute-macro-・#1561 の ex-set-form-macro-・#1617 の
         // gn-macro・#1654 の ex-global-macro ex-delete-macro-count ex-yank-macro・#1687 の
         // block-insert-moved-macro-・#1550 の cmdline-edit-macro-・#768 の substitute-key-・#1086
-        // の autoindent- の 4 件・#1845 の insert-complete-macro の 3 件）。macro- には #1528 の
+        // の autoindent- の 4 件・#1845 の insert-complete-macro の 3 件・#2193 の
+        // ex-rearrange-empty-pu ex-rearrange-empty-pu-bang）。macro- には #1528 の
         // macro-ex- を含む。名前で守るのは逆の向き: macro- の fixture は必ず macro
         // 欄を持つ（#1324）。
         named &= !fixture.name.starts_with("macro-") || fixture.macro.has_value();
@@ -1798,7 +1799,7 @@ void verify_vim_macro_scope()
             ++selected;
         }
     }
-    expect(selected == 229, "the scope replays the 51 macro, 108 register and 70 other "
+    expect(selected == 231, "the scope replays the 51 macro, 108 register and 72 other "
                             "fixtures with a macro register");
     expect(named, "every macro- fixture carries a macro register");
     verify_vim_macro_contracts();
