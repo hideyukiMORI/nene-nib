@@ -84,6 +84,21 @@ vim_completion_key(WPARAM key, bool control, bool inserting, bool face_shown) no
     return std::nullopt;
 }
 
+// Vim の INSERT でタブの鍵と操作の表より先に engine へ送る Ctrl の鍵（#2194）。`Ctrl+T` は字下げを
+// 1 段深く（Vim の i_CTRL-T・`Ctrl+D` は前から Vim の Ctrl の表で engine へ届く）。施主決定 D71 の
+// 「ショートカットが Vim と被るものは Vim を優先」に従い、INSERT の間だけ新しいタブ（ほかのモードの
+// Ctrl+T・`:tabnew`・F1 の一覧）より先に引く。control は Ctrl だけを押していること、inserting は
+// Vim の INSERT で本文に焦点があること。
+[[nodiscard]] constexpr std::optional<core::VimSpecialKey> vim_insert_key(WPARAM key, bool control,
+                                                                          bool inserting) noexcept
+{
+    if (!control || !inserting || key != 'T')
+    {
+        return std::nullopt;
+    }
+    return core::VimSpecialKey::control_t;
+}
+
 // Vim のモードの Tab の前に補完の面を閉じるか（#1971）。打鍵で自動に開いた面の Tab は確定の鍵だが、
 // 確定するのは修飾の無い Tab だけで、Shift+Tab は前のまま（面を閉じて Tab の文字を入れる）。engine
 // へは同じ Tab の文字の鍵で渡るので、窓が先に面を閉じる。

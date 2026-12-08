@@ -208,7 +208,7 @@ namespace
     case VimOperator::remove:
         return removed_exactly(state, view.text, range);
     case VimOperator::change:
-        return changed(state, view.text, range, view.autoindent);
+        return changed(state, view, range);
     case VimOperator::yank:
         return yanked(state, view.text, view.selection.caret, range);
     case VimOperator::toggle_case:
@@ -863,6 +863,9 @@ namespace detail
             return count_digit_dropped(state);
         }
         return visual_character(state, view, VimCharacter{U'x'});
+    // `Ctrl-t` は INSERT の字下げだけ（#2194）。VISUAL では何もしない。
+    case VimSpecialKey::control_t:
+        return visual_unchanged(state);
     }
     std::unreachable();
 }

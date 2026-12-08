@@ -113,7 +113,7 @@
 | 撤销、重做 | `Ctrl+Z`、`Ctrl+Y` | `u`、`Ctrl+R` |
 | 打开文件 | `Ctrl+O` | `Ctrl+Shift+O`（`Ctrl+O` 是返回上一个位置的 Vim 按键） |
 | 关闭标签页 | `Ctrl+W` | `Ctrl+F4` 或 `:q`（`Ctrl+W` 是 Vim 拆分窗格的按键） |
-| 新建标签页 | `Ctrl+T`、`Ctrl+N` | `Ctrl+T`（`Ctrl+N` 是 Vim 的按键） |
+| 新建标签页 | `Ctrl+T`、`Ctrl+N` | `Ctrl+T`（INSERT 中是 Vim 的缩进键；`Ctrl+N` 是 Vim 的按键） |
 | 书签 | `Ctrl+D` | `Ctrl+Shift+D` |
 | 查找、替换、转到行 | `Ctrl+F`、`Ctrl+H`、`Ctrl+G` | `/`、`:s`、`:120` 等（`Ctrl+F`、`Ctrl+H`、`Ctrl+G` 保持 Vim 中的作用） |
 
@@ -155,10 +155,12 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 增加或减少数字 | `Ctrl+A` `Ctrl+X`，VISUAL 中的 `g Ctrl+A` |
 | 文本对象 | `iw` `aw` `iW` `aW`，引号（如 `i"` `a"`），括号（如 `i(` `a{`，也可以使用 `b` `B`），`ip` `ap` `is` `as` `it` `at` |
 | 进入 INSERT | `i` `a` `I` `A` `gI` `o` `O`（可以加次数），`gi` |
-| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令） |
+| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`） |
 | 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R` |
 
 开启 `:set autoindent`（`ai`）后，在 INSERT 中按 `Enter`，以及使用 `o` `O` `cc` `S` 时，会把当前行的缩进应用到下一行。默认为关闭。
+
+*new in 1.4.0* 开启 `:set smartindent`（`si`）后，在 INSERT 中按 `Enter` 以及使用 `o` `O` 时，以 `{` 结尾或以 `if` `else` `while` `do` `for` `switch` 开头的行的下一行会加深一级缩进；在新行开头输入的 `}` 会回到对应 `{` 所在行的缩进；以 `#` 开头的行会去掉缩进。默认为关闭。
 
 ### VISUAL 与矩形选择
 
@@ -256,7 +258,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 用 `:map` 设置的映射会保存到设置文件中，下次启动后在“Vim”模式下仍可使用。
 
-`:set` 接受 Vim 的短名称（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww`），以及与 Vim 相同的写法（如 `:set ic scs` 在一行中写多个；`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`；`:se` `:setl` `:setg`）。与 Vim 操作相关的主要设置如下。
+`:set` 接受 Vim 的短名称（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww` `si`），以及与 Vim 相同的写法（如 `:set ic scs` 在一行中写多个；`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`；`:se` `:setl` `:setg`）。与 Vim 操作相关的主要设置如下。
 
 | 设置 | 作用 | 默认值 |
 |---|---|---|
@@ -267,8 +269,9 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | `scrolloff=` | 光标上下保留的行数 | 0 |
 | `autoindent` | 换行时把缩进应用到下一行 | 关闭 |
 | `shiftwidth=`（`sw`） | `>` `<` 移动缩进的列数（`0` 表示使用制表符宽度 8） | 8 |
-| `expandtab`（`et`） | `>` `<` 和 `autoindent` 用空格而不是制表符写缩进 | 关闭 |
+| `expandtab`（`et`） | `>` `<`、`autoindent`、`smartindent` 以及 INSERT 中的 `Ctrl+T` `Ctrl+D` 用空格而不是制表符写缩进 | 关闭 |
 | `shiftround`（`sr`） | `>` `<` 把缩进对齐到 `shiftwidth` 的倍数 | 关闭 |
+| `smartindent`（`si`） | 在 `{` 之后、`}` 和 `#` 行，按 C 的写法设置新行的缩进 | 关闭 |
 | `whichwrap=`（`ww`） | 在行首、行尾移到相邻行的键（`b` `<BS>`、`s` `<Space>`、`h` `l`、`<` `>` 为 NORMAL 和 VISUAL 的 `<Left>` `<Right>`、`~`、`[` `]` 为 INSERT 的 `<Left>` `<Right>`） | `b,s` |
 | `clipboard=unnamed` | 无名寄存器与 Windows 剪贴板共用 | 关闭 |
 
@@ -288,6 +291,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 - NORMAL 中的 `R`，以及 VISUAL 中的 `S`
 - 在“Vim”模式下用鼠标拖动进入 VISUAL
 - commentary 和 surround
+- 缩进设置中的 `cindent` `copyindent` `preserveindent` `smarttab`，以及 `=` 和 `gq`
 - `:w` 等命令的文件名中 `%` 和 `*` 的展开
 - 保存所有标签页的 `:wa` `:wqa` `:xa`
 - 按编号转到标签页的 `:b {N}`、带次数的 `:bnext {N}`、移到最近使用的标签页之后的 `:tabmove #`
@@ -322,7 +326,7 @@ NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`t
 
 `whichwrap` 也可以用与 Vim 相同的写法更改（例如 `:set ww+=h,l,<,>,[,]` 让方向键和 `h` `l` 跨行移动）。此版本不会保存：在关闭窗口之前有效，下次启动时恢复为 `b,s`。与 Vim 相同，`h` `l` 标志也作用于 `X`（`dh`）和 `x` `s` `<Del>`（`dl` `cl`）。写入无效字符时提示 `E539: Illegal character`，不像 Vim 那样附带该字符和输入的写法（`<z>: ww=b,z`）。
 
-`shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。此版本不会保存这些值：在关闭窗口之前有效，下次启动时恢复为 `sw=8` `noet` `nosr`。即使开启 `expandtab`，INSERT 中的 `Tab` 键仍会输入制表符（`softtabstop` 和 `Tab` 键将在以后的版本中加入）。
+`shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。此版本不会保存这些值：在关闭窗口之前有效，下次启动时恢复为 `sw=8` `noet` `nosr`。即使开启 `expandtab`，INSERT 中的 `Tab` 键仍会输入制表符（`softtabstop` 和 `Tab` 键将在以后的版本中加入）。与 Vim 相同，INSERT 中的 `Ctrl+T` `Ctrl+D` 无论 `shiftround` 如何，都会把缩进对齐到 `shiftwidth` 的倍数。`smartindent` 同样不会保存，下次启动时恢复为 `nosi`。其 `cinwords` 保持 Vim 的默认值（`if,else,while,do,for,switch`），不能更改。
 
 ### 其他
 

@@ -54,7 +54,6 @@ namespace nenenib::core
 using detail::aligned_screen;
 using detail::appended_recording;
 using detail::auto_indent_noted;
-using detail::auto_indent_of;
 using detail::block_line_end_state;
 using detail::cancelled;
 using detail::caret_on_line;
@@ -155,6 +154,7 @@ constexpr char32_t control_d_character = 0x04;
 constexpr char32_t control_f_character = 0x06;
 constexpr char32_t control_e_character = 0x05;
 constexpr char32_t control_y_character = 0x19;
+constexpr char32_t control_t_character = 0x14;
 
 constexpr char32_t control_u_character = 0x15;
 
@@ -959,16 +959,17 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
     return pending_operator(state, operation.value());
 }
 
-// autoindent の `o` `O`（Vim の n_opencmd → open_line・#1086）。新しい行の字下げは今の行の全体の
-// 頭の空白と Tab の桁から Tab と空白で作り直し（`O` も今の行・どちらも実測）、字下げを写した印を
+// autoindent と smartindent の `o` `O`（Vim の n_opencmd → open_line・#1086・#2194）。新しい行の
+// 字下げは今の行の全体から opened_indent が決め（`O` も今の行・どちらも実測）、字下げを写した印を
 // 立てる（did_ai）。回数の残りは INSERT の改行の鍵として流れ、同じ規則を通る。
 [[nodiscard]] VimStep opened_with_indent(const VimEditorView &view, LineNumber line, bool below,
                                          VimState next)
 {
     const Offset start = view.text.line_start(line);
     const Offset end = view.text.line_end(line);
-    std::string indent = auto_indent_of(view.text, start, end, view.indent);
+    auto [indent, marks] = detail::opened_indent(next, view, false, below);
     next.auto_indented = true;
+    next.indent_marks = marks;
     const Offset at = below ? end : start;
     const Offset caret{at.value + indent.size() + (below ? single_step : 0)};
     std::string body = below ? "\n" + indent : indent + "\n";
@@ -1000,7 +1001,7 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
         next.insert_repeat = VimInsertRepeat{
             count - single_step, VimRecordedKeys::from({}).appended(VimKey{VimSpecialKey::enter})};
     }
-    if (view.autoindent)
+    if (detail::opens_indented(view))
     {
         return opened_with_indent(view, line, below, std::move(next));
     }
@@ -1934,6 +1935,10 @@ namespace
         return acted(state, view, VimAction::scroll_line_up);
     case VimSpecialKey::delete_key:
         return normal_deleted(state, view);
+    // Vim の NORMAL の `Ctrl-t` はタグの列を戻る。Nib はタグの列を持たないので、Vim の空のタグの列
+    // （E73）と同じく断ってマクロと回数の流し直しを止める（#2194 のレビュー n3）。
+    case VimSpecialKey::control_t:
+        return failed(cancelled(state), VimRepeatFailure::refused);
     }
     std::unreachable();
 }
@@ -1958,6 +1963,8 @@ namespace
         return control_e_character;
     case VimSpecialKey::control_y:
         return control_y_character;
+    case VimSpecialKey::control_t:
+        return control_t_character;
     case VimSpecialKey::control_n:
     case VimSpecialKey::control_p:
         return vim_completion_control_character(key);
@@ -2557,6 +2564,7 @@ namespace
     next.insert_start = std::nullopt;
     next.block_insert = std::nullopt;
     next.auto_indented = false;
+    next.indent_marks = VimIndentMarks{};
     next.easy_motion = std::nullopt;
     next.completion_offer = nullptr;
     next.insert_completion = nullptr;

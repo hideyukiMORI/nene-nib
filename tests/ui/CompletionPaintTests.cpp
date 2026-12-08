@@ -190,6 +190,13 @@ void verify_vim_completion_keys()
     expect(!vim_completion_key('N', false, true, true).has_value() &&
                !vim_completion_key('Q', true, true, true).has_value(),
            "a key without Ctrl alone, and a key that is not a completion key, are not sent");
+    // INSERT の字下げの Ctrl+T（#2194）は INSERT の間だけ engine へ送り、ほかではタブの鍵へ流す。
+    using nenenib::ui::win32::vim_insert_key;
+    expect(vim_insert_key('T', true, true) == VimSpecialKey::control_t &&
+               !vim_insert_key('T', true, false).has_value() &&
+               !vim_insert_key('T', false, true).has_value() &&
+               !vim_insert_key('D', true, true).has_value(),
+           "Ctrl+T goes to the engine only in the Vim INSERT mode");
     using nenenib::application::CompletionStep;
     using nenenib::ui::win32::vim_completion_step_for;
     expect(vim_completion_step_for(VK_DOWN, false) == CompletionStep::next &&
