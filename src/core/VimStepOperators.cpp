@@ -618,9 +618,10 @@ namespace
 namespace detail
 {
 // c。効果は削除そのままで、次の状態が INSERT（決定 2）。行単位でも改行は残す＝行が 1 本残る。
-[[nodiscard]] VimStep changed(const VimState &state, const TextBuffer &text,
-                              const VimMotionRange &range, bool autoindent)
+[[nodiscard]] VimStep changed(const VimState &state, const VimEditorView &view,
+                              const VimMotionRange &range)
 {
+    const TextBuffer &text = view.text;
     auto written = registers_written(state, register_after(text, range, VimOperator::change),
                                      VimOperator::change, range.numbered);
     if (!written.has_value())
@@ -629,7 +630,11 @@ namespace detail
     }
     auto [next, clipboard] = std::move(written).value();
     next.mode = VimMode::insert;
-    if (autoindent && range.kind == VimRegisterKind::lines)
+    if (range.kind == VimRegisterKind::lines)
+    {
+        next.indent_marks = opened_marks(view);
+    }
+    if (view.autoindent && range.kind == VimRegisterKind::lines)
     {
         return indent_kept_change(text, range, std::move(next), std::move(clipboard));
     }
@@ -1418,8 +1423,8 @@ namespace detail
     case VimOperator::remove:
         return removed(state, text, range);
     case VimOperator::change:
-        return detail::empty_removal_noted(changed(state, text, range, view.autoindent), text,
-                                           range, VimOperator::change);
+        return detail::empty_removal_noted(changed(state, view, range), text, range,
+                                           VimOperator::change);
     case VimOperator::yank:
         return yanked(state, text, caret, range);
     case VimOperator::toggle_case:

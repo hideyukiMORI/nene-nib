@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 39267d0a11c86f1d1bbfde2b4272d2b9cc6d6563aa788ecb4ba1ff8798deea7e / 7560 fixtures
+// fixtures.json: sha256 958b9a99d08c158a92d12c5915f59aa7abc93b9723f191527f9ba2b7470455de / 7587 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7560> vim_fixtures{{
+constexpr std::array<VimFixture, 7587> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7572,6 +7572,33 @@ constexpr std::array<VimFixture, 7560> vim_fixtures{{
     {"smartindent-ctrl-u-twice-without-autoindent", "\tab", "A<CR>xy<C-u><C-u>z<Esc>", "\tabz", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set si"},
     {"smartindent-count-o", "if (x) {", "3oz<Esc>", "if (x) {\n\tz\n\tz\n\tz", 4, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set si"},
     {"smartindent-count-enter", "if (x) {", "2A<CR>z<Esc>", "if (x) {\n\tz\n\tz", 3, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"smartindent-S-close", "a {\n\tb {\n\t\tc;\n\t\td", "GS}<Esc>", "a {\n\tb {\n\t\tc;\n\t}", 4, 2, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"smartindent-S-close-with-autoindent", "a {\n\tb {\n\t\tc;\n\t\td", "GS}<Esc>", "a {\n\tb {\n\t\tc;\n\t}", 4, 2, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cc-close", "a {\n\tb {\n\t\tc;\n\t\td", "Gcc}<Esc>", "a {\n\tb {\n\t\tc;\n\t}", 4, 2, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"smartindent-cc-close-with-autoindent", "a {\n\tb {\n\t\tc;\n\t\td", "Gcc}<Esc>", "a {\n\tb {\n\t\tc;\n\t}", 4, 2, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cc-hash", "\tfoo;\n\tbar", "Gcc#x<Esc>", "\tfoo;\n#x", 2, 2, "\tbar\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"smartindent-cc-hash-with-autoindent", "\tfoo;\n\tbar", "Gcc#x<Esc>", "\tfoo;\n#x", 2, 2, "\tbar\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-S-hash-with-autoindent", "\tfoo;\n\tbar", "GS#x<Esc>", "\tfoo;\n#x", 2, 2, "\tbar\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cj-close", "a {\n\tb {\n\t\tc;\n\t\td", "3Gcj}<Esc>", "a {\n\tb {\n\t}", 3, 2, "\t\tc;\n\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"smartindent-cj-close-with-autoindent", "a {\n\tb {\n\t\tc;\n\t\td", "3Gcj}<Esc>", "a {\n\tb {\n\t}", 3, 2, "\t\tc;\n\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-visual-line-c-close", "a {\n\tb {\n\t\tc;\n\t\td", "GVc}<Esc>", "a {\n\tb {\n\t\tc;\n\t}", 4, 2, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"smartindent-visual-line-c-close-with-autoindent", "a {\n\tb {\n\t\tc;\n\t\td", "GVc}<Esc>", "a {\n\tb {\n\t\tc;\n\t}", 4, 2, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cip-close-with-autoindent", "a {\n\tb {\n\t\tc;\n\t\td", "Gcip}<Esc>", "}", 1, 1, "a {\n\tb {\n\t\tc;\n\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-C-close-is-characterwise", "a {\n\tb {\n\t\tc;\n\t\td", "G0C}<Esc>", "a {\n\tb {\n\t\tc;\n}", 4, 1, "\t\td", "v", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-C-close-after-indent", "a {\n\tb {\n\t\tc;\n\t\td", "G^C}<Esc>", "a {\n\tb {\n\t\tc;\n\t\t}", 4, 3, "d", "v", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cc-brace-with-autoindent", "if (x)\n\tfoo;", "Gcc{<Esc>", "if (x)\n\t{", 2, 2, "\tfoo;\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cc-brace", "if (x)\n\tfoo;", "Gcc{<Esc>", "if (x)\n{", 2, 1, "\tfoo;\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"smartindent-cc-close-dot", "a {\n\tb {\n\t\tc;\n\t\td\n\t\te", "4Gcc}<Esc>j.", "a {\n\tb {\n\t\tc;\n\t}\n}", 5, 1, "\t\te\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cc-typed-then-close", "a {\n\tb {\n\t\tc;\n\t\td", "Gccx}<Esc>", "a {\n\tb {\n\t\tc;\n\t\tx}", 4, 4, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-cc-close-undo", "a {\n\tb {\n\t\tc;\n\t\td", "Gcc}<Esc>u", "a {\n\tb {\n\t\tc;\n\t\td", 4, 3, "\t\td\n", "V", std::nullopt, std::nullopt, std::nullopt, "set si\nset ai"},
+    {"smartindent-close-brace-undo", "if (x) {\n\tfoo;", "Go}<Esc>u", "if (x) {\n\tfoo;", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set si"},
+    {"ishift-block-I-ct", "abc\ndef\nghi", "<C-v>jjI<C-t>X<Esc>", "    Xabc\n    Xdef\n    Xghi", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set sw=4"},
+    {"ishift-block-I-ct-tab", "\tabc\n\tdef", "<C-v>jI<C-t>X<Esc>", "    X\t    abc\n    X\t   \tdef", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set sw=4"},
+    {"ishift-block-A-ct", "ab\ncd", "<C-v>jA<C-t><Esc>", "    ab\nc   ad", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set sw=4"},
+    {"ishift-block-A-ct-typed", "ab\ncd", "<C-v>jA<C-t>x<Esc>", "    axb\nc   axd", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set sw=4"},
+    {"ishift-block-I-cd", "\t\tabc\n\t\tdef", "l<C-v>jI<C-d>X<Esc>", "X\tabc\n\t\tdef", 1, 1, "", "", std::nullopt},
+    {"macro-ishift-ct", "abc\ndef", "j@a", "abc\n    Xdef", 2, 5, "", "", std::nullopt, VimMacroFixture{'a', "i<C-t>X<Esc>"}, std::nullopt, "set sw=4"},
+    {"macro-ishift-ct-count", "abc\ndef\nghi", "2@a", "    Xabc\n    Xdef\nghi", 3, 3, "", "", std::nullopt, VimMacroFixture{'a', "I<C-t>X<Esc>j"}, std::nullopt, "set sw=4"},
 }};
 } // namespace nenenib::tests
 // clang-format on

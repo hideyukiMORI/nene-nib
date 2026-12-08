@@ -271,6 +271,11 @@ bool opens_indented(const VimEditorView &view) noexcept
     return view.autoindent || view.indent.smart_indent;
 }
 
+VimIndentMarks opened_marks(const VimEditorView &view) noexcept
+{
+    return VimIndentMarks{view.indent.smart_indent, false, false, 0, 0};
+}
+
 OpenedIndent opened_indent(const VimState &state, const VimEditorView &view, bool splits,
                            bool below)
 {
@@ -286,7 +291,7 @@ OpenedIndent opened_indent(const VimState &state, const VimEditorView &view, boo
         columns = state.indent_marks.second_line;
     }
     const bool smart = view.indent.smart_indent;
-    VimIndentMarks marks{smart, false, false, 0, 0};
+    VimIndentMarks marks = opened_marks(view);
     // 字下げだけの行の改行（trunc_line）・空の行・`{` の前で割る改行は 'smartindent' を見ない。
     const bool truncated = below && state.auto_indented;
     const Offset after{limit.value + leading_blank_bytes(text, limit, end)};

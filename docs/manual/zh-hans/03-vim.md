@@ -267,7 +267,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | `scrolloff=` | 光标上下保留的行数 | 0 |
 | `autoindent` | 换行时把缩进应用到下一行 | 关闭 |
 | `shiftwidth=`（`sw`） | `>` `<` 移动缩进的列数（`0` 表示使用制表符宽度 8） | 8 |
-| `expandtab`（`et`） | `>` `<` 和 `autoindent` 用空格而不是制表符写缩进 | 关闭 |
+| `expandtab`（`et`） | `>` `<`、`autoindent`、`smartindent` 以及 INSERT 中的 `Ctrl+T` `Ctrl+D` 用空格而不是制表符写缩进 | 关闭 |
 | `shiftround`（`sr`） | `>` `<` 把缩进对齐到 `shiftwidth` 的倍数 | 关闭 |
 | `smartindent`（`si`） | 在 `{` 之后、`}` 和 `#` 行，按 C 的写法设置新行的缩进 | 关闭 |
 | `whichwrap=`（`ww`） | 在行首、行尾移到相邻行的键（`b` `<BS>`、`s` `<Space>`、`h` `l`、`<` `>` 为 NORMAL 和 VISUAL 的 `<Left>` `<Right>`、`~`、`[` `]` 为 INSERT 的 `<Left>` `<Right>`） | `b,s` |

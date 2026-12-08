@@ -4,8 +4,10 @@
 #include "OffsetRange.hpp"
 #include "TextBuffer.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <span>
+#include <utility>
 
 namespace nenenib::core
 {
@@ -32,4 +34,9 @@ namespace nenenib::core
 // 奇数個の `\` が前にある括弧は数えない。open が開きの括弧でない・見つからないときは nullopt。
 [[nodiscard]] std::optional<Offset> unmatched_open_before(const TextBuffer &text, Offset at,
                                                           char open);
+
+// unmatched_open_before と同じ走査が本文から塊を写した回数と、1 回に写した最大のバイト数（走査は
+// 行の全体を写さず、走査の位置の周りの塊だけを読む・試験が巨大な行で縛る・#2194 のレビュー m2）。
+using PairScanReads = std::pair<std::size_t, std::size_t>;
+[[nodiscard]] PairScanReads unmatched_open_reads(const TextBuffer &text, Offset at, char open);
 } // namespace nenenib::core

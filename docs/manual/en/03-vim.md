@@ -267,7 +267,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 | `scrolloff=` | The number of lines to keep above and below the caret | 0 |
 | `autoindent` | Give the next line the same indent when you start a new line | Off |
 | `shiftwidth=` (`sw`) | How many columns `>` and `<` move an indent (`0` uses the tab width, 8) | 8 |
-| `expandtab` (`et`) | Write the indents of `>` `<` and `autoindent` with spaces instead of tab characters | Off |
+| `expandtab` (`et`) | Write the indents of `>` `<`, `autoindent`, `smartindent` and `Ctrl+T` `Ctrl+D` in INSERT with spaces instead of tab characters | Off |
 | `shiftround` (`sr`) | Round the indent to a multiple of `shiftwidth` with `>` and `<` | Off |
 | `smartindent` (`si`) | Indent new lines in the C style after `{`, for `}` and for `#` lines | Off |
 | `whichwrap=` (`ww`) | Keys that move to the next or previous line at a line's start or end (`b` `<BS>`, `s` `<Space>`, `h` `l`, `<` `>` for `<Left>` `<Right>` in NORMAL and VISUAL, `~`, `[` `]` for `<Left>` `<Right>` in INSERT) | `b,s` |

@@ -454,7 +454,11 @@ bool EditorWindow::press_vim_insert_key(WPARAM word)
     {
         return false;
     }
-    send(application::VimKeyPress{core::VimKey{key.value()}});
+    // 変換中は本文の字下げを動かさない（ブックマークの鍵と同じ守り・#2194 のレビュー n4）。
+    if (!controller_.is_composing())
+    {
+        send(application::VimKeyPress{core::VimKey{key.value()}});
+    }
     return true;
 }
 

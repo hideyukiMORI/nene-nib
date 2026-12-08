@@ -251,9 +251,10 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 [[nodiscard]] OffsetRange removed_lines_range(const TextBuffer &text, const VimMotionRange &range);
 [[nodiscard]] VimStep removed_exactly(const VimState &state, const TextBuffer &text,
                                       const VimMotionRange &range);
-// 行単位の `c` は autoindent なら 1 行目の字下げを残す（Vim の op_change の b_p_ai・#1086）。
-[[nodiscard]] VimStep changed(const VimState &state, const TextBuffer &text,
-                              const VimMotionRange &range, bool autoindent);
+// 行単位の `c` は autoindent なら 1 行目の字下げを残し（Vim の op_change の b_p_ai・#1086）、
+// 'smartindent' の印を立てる（op_change の can_si = may_do_si()・#2194）。
+[[nodiscard]] VimStep changed(const VimState &state, const VimEditorView &view,
+                              const VimMotionRange &range);
 [[nodiscard]] VimStep yanked(const VimState &state, const TextBuffer &text, Offset caret,
                              const VimMotionRange &range);
 [[nodiscard]] std::string cased_text(std::string_view text, VimOperator operation);
@@ -398,18 +399,21 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
 // [floor, caret) の終わりの空白と Tab のバイト数（#1086・Vim の truncate_spaces と stop_insert の
 // 後ろ向きの歩き）。キャレットの手前の窓だけを読む。
 [[nodiscard]] std::size_t trailing_blank_bytes(const TextBuffer &text, Offset floor, Offset caret);
-// INSERT の字下げ（VimStepIndent.cpp・#2194 の段 1）。opens_indented は改行と `o` `O` が新しい行に
-// 字下げを写すか（'autoindent' か 'smartindent'）。opened_indent は新しい行の字下げと印（Vim の
-// open_line）で、開く行はキャレットの行。splits は INSERT の改行でキャレットで割るか（`o` `O` は
-// 偽）、below は下へ開くか。桁は
-// 頭の空白と Tab を indent_cells の 1 本で数え（Vim の get_indent_str・ADR 0193 の決定
-// 7）、作り直し は `>` `<` と同じ vim_indent_text（ADR 0196 の決定 4・#2088）。行単位の `c`
-// は元の字下げを残す。 smart_indented_character は 'smartindent' の打った `{` `}` `#`
-// が字下げを直した置き換え（Vim の ins_try_si・直さないなら空）、insert_shifted は `Ctrl-t`
-// `Ctrl-d`（`0 Ctrl-d` `^ Ctrl-d` を含む・ Vim の
-// ins_shift）。どれも回数の鍵の列には足さない（呼び手の insert_recorded）。
+// INSERT の字下げ（VimStepIndent.cpp・#2194 の段 1）。
+// - opens_indented: 改行と `o` `O` が新しい行に字下げを写すか（'autoindent' か 'smartindent'）。
+// - opened_indent: 新しい行の字下げと印（Vim の open_line）。開く行はキャレットの行。splits は
+//   INSERT の改行でキャレットで割るか（`o` `O` は偽）、below は下へ開くか。桁は頭の空白と Tab を
+//   indent_cells の 1 本で数え（ADR 0193 の決定 7）、作り直しは `>` `<` と同じ vim_indent_text
+//   （ADR 0196 の決定 4）。
+// - opened_marks: 新しい行に入るときの印（Vim の can_si = may_do_si()）。open_line と行単位の
+//   `c`（op_change）の 2 つの入口が呼ぶ 1 本。
+// - smart_indented_character: 打った `{` `}` `#` が字下げを直した置き換え（Vim の ins_try_si・
+//   直さないなら空）。
+// - insert_shifted: `Ctrl-t` `Ctrl-d`（`0 Ctrl-d` `^ Ctrl-d` を含む・Vim の ins_shift）。
+// どれも回数の鍵の列には足さない（呼び手の insert_recorded）。
 using OpenedIndent = std::pair<std::string, VimIndentMarks>;
 [[nodiscard]] bool opens_indented(const VimEditorView &view) noexcept;
+[[nodiscard]] VimIndentMarks opened_marks(const VimEditorView &view) noexcept;
 [[nodiscard]] OpenedIndent opened_indent(const VimState &state, const VimEditorView &view,
                                          bool splits, bool below);
 [[nodiscard]] std::optional<VimStep>

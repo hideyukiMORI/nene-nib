@@ -267,7 +267,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 | `scrolloff=` | キャレットの上下に残す行の数 | 0 |
 | `autoindent` | 改行で字下げを次の行にも付ける | 無効 |
 | `shiftwidth=`（`sw`） | `>` `<` で字下げを動かす桁の数（`0` はタブの幅の 8） | 8 |
-| `expandtab`（`et`） | `>` `<` と `autoindent` の字下げを、タブ文字ではなく空白で書く | 無効 |
+| `expandtab`（`et`） | `>` `<`・`autoindent`・`smartindent`・INSERT の `Ctrl+T` `Ctrl+D` の字下げを、タブ文字ではなく空白で書く | 無効 |
 | `shiftround`（`sr`） | `>` `<` で、字下げを `shiftwidth` の倍数にそろえる | 無効 |
 | `smartindent`（`si`） | `{` の後と `}` と `#` の行で、新しい行の字下げを C の書き方に合わせる | 無効 |
 | `whichwrap=`（`ww`） | 行頭・行末で隣の行へ移るキー（`b` `<BS>`・`s` `<Space>`・`h` `l`・`<` `>` が NORMAL と VISUAL の `<Left>` `<Right>`・`~`・`[` `]` が INSERT の `<Left>` `<Right>`） | `b,s` |

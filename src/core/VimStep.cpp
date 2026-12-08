@@ -1917,9 +1917,10 @@ namespace
         return acted(state, view, VimAction::scroll_line_up);
     case VimSpecialKey::delete_key:
         return normal_deleted(state, view);
-    // Vim の NORMAL の `Ctrl-t` はタグの列を戻る。Nib はタグの列を持たないので何もしない（#2194）。
+    // Vim の NORMAL の `Ctrl-t` はタグの列を戻る。Nib はタグの列を持たないので、Vim の空のタグの列
+    // （E73）と同じく断ってマクロと回数の流し直しを止める（#2194 のレビュー n3）。
     case VimSpecialKey::control_t:
-        return cancelled(state);
+        return failed(cancelled(state), VimRepeatFailure::refused);
     }
     std::unreachable();
 }
