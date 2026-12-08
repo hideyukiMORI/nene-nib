@@ -244,6 +244,8 @@ void verify_explorer_tree_scope();
 void verify_explorer_layout_scope();
 void verify_explorer_contracts();
 void verify_explorer_scope();
+void verify_explorer_files_contracts();
+void verify_explorer_files_scope();
 // EditingPropertyTests.cpp（#955・通常モードの編集の意図の列の性質の試験）
 void verify_editing_property_scope();
 // ControllerMixedPropertyTests.cpp（#1288・controller に混ぜた意図の列の性質の試験）

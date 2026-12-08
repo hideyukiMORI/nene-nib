@@ -404,6 +404,10 @@ measured_span(std::vector<core::VimRowSpan> &spans, const core::VimRowRequest &r
     case core::InputLinePrompt::rename:
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
+    case core::InputLinePrompt::explorer_new_file:
+    case core::InputLinePrompt::explorer_new_folder:
+    case core::InputLinePrompt::explorer_rename:
+    case core::InputLinePrompt::explorer_trash_confirm:
         return std::nullopt;
     }
     std::unreachable();

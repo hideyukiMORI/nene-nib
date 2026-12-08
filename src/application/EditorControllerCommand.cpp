@@ -210,6 +210,13 @@ fitted_rows(const core::CommandLine &line, CommandWindow window, core::FinderPre
     return std::nullopt;
 }
 
+[[nodiscard]] std::optional<CommandInput> fitted_rows(const TrashQuestion & /*question*/,
+                                                      CommandWindow /*window*/,
+                                                      core::FinderPreview /*chosen*/)
+{
+    return std::nullopt;
+}
+
 // Vim の `/` `?` の入力行か（engine の検索の待ちを持つ）。写し先が足りなければ落ちる（CPP-002）。
 [[nodiscard]] constexpr bool vim_search_prompt(core::InputLinePrompt prompt) noexcept
 {
@@ -228,6 +235,10 @@ fitted_rows(const core::CommandLine &line, CommandWindow window, core::FinderPre
     case core::InputLinePrompt::rename:
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
+    case core::InputLinePrompt::explorer_new_file:
+    case core::InputLinePrompt::explorer_new_folder:
+    case core::InputLinePrompt::explorer_rename:
+    case core::InputLinePrompt::explorer_trash_confirm:
         return false;
     }
     std::unreachable();
@@ -622,7 +633,8 @@ bool EditorController::vim_command_line_active() const noexcept
 void EditorController::accept(const CommandText &intent)
 {
     const auto &input = state_.command_input();
-    if (!input.has_value() || answered_question(intent.utf8) || answered_jump(intent.utf8))
+    if (!input.has_value() || answered_question(intent.utf8) || answered_jump(intent.utf8) ||
+        answered_trash(intent.utf8))
     {
         return;
     }
@@ -676,7 +688,8 @@ void EditorController::accept(const EditCommand &intent)
     const auto &input = state_.command_input();
     // `:s///c` の問いの行の編集（矢印・Backspace・Delete・上下）は答えではない（Vim は無視する）。
     // 行の種類が受けない編集は rerouted_edit が受け持つ（どちらも行の鍵を数えない）。
-    if (!input.has_value() || substitute_question() != nullptr || rerouted_edit(intent))
+    if (!input.has_value() || substitute_question() != nullptr || trash_question() != nullptr ||
+        rerouted_edit(intent))
     {
         return;
     }
@@ -1057,7 +1070,8 @@ bool EditorController::vim_line_shown() const
 void EditorController::accept(const PasteCommand &)
 {
     // `:s///c` の問いは貼り付けを答えにしない。
-    if (!state_.command_input().has_value() || substitute_question() != nullptr)
+    if (!state_.command_input().has_value() || substitute_question() != nullptr ||
+        trash_question() != nullptr)
     {
         return;
     }
@@ -1235,10 +1249,13 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
     case core::InputLinePrompt::rename:
         submit_rename(line);
         return std::nullopt;
-    // エクスプローラーの面の `/` `?`（#2119 の段 1）。
+    // エクスプローラーの面の `/` `?`（#2119 の段 1）とファイル操作の名前（#1014・ADR 0204）。
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
-        submit_explorer_search(line);
+    case core::InputLinePrompt::explorer_new_file:
+    case core::InputLinePrompt::explorer_new_folder:
+    case core::InputLinePrompt::explorer_rename:
+        submit_explorer_name(line);
         return std::nullopt;
     case core::InputLinePrompt::search_forward:
     case core::InputLinePrompt::search_backward:
@@ -1246,6 +1263,7 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
     case core::InputLinePrompt::palette:
     case core::InputLinePrompt::substitute_confirm:
     case core::InputLinePrompt::jump_character:
+    case core::InputLinePrompt::explorer_trash_confirm:
         break;
     }
     // Vim も確定の前に入力前の画面へ戻してから本当の検索をする（ex_getln.c の
@@ -1274,8 +1292,9 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
 
 void EditorController::accept(const SubmitCommand &intent)
 {
-    // `:s///c` の問いの Enter と Ctrl+Enter は答えではない（Vim は無視する）。
-    if (substitute_question() != nullptr)
+    // `:s///c` の問いの Enter と Ctrl+Enter は答えではない（Vim は無視する）。ごみ箱の問いも同じ
+    // （#1014・y か n だけが答え）。
+    if (substitute_question() != nullptr || trash_question() != nullptr)
     {
         return;
     }
@@ -1344,7 +1363,7 @@ void EditorController::remember(const core::SearchLine &line)
     if (line.prompt() == core::InputLinePrompt::go_to_line ||
         line.prompt() == core::InputLinePrompt::replace_with ||
         line.prompt() == core::InputLinePrompt::rename ||
-        core::explorer_search_prompt(line.prompt()))
+        core::explorer_search_prompt(line.prompt()) || core::explorer_name_prompt(line.prompt()))
     {
         return;
     }
@@ -1359,6 +1378,11 @@ void EditorController::remember(const core::CommandPalette & /*palette*/)
 void EditorController::remember(const SubstituteQuestion & /*question*/)
 {
     // 問いの答えは履歴に足さない。
+}
+
+void EditorController::remember(const TrashQuestion & /*question*/)
+{
+    // ごみ箱の問いの答えは履歴に足さない（#1014）。
 }
 
 void EditorController::remember(const JumpCharacter & /*line*/)
@@ -1376,6 +1400,12 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const SubstituteQ
 std::optional<core::VimRepeatFailure> EditorController::submit(const JumpCharacter &)
 {
     close_command_input();
+    return std::nullopt;
+}
+
+// ごみ箱の問いの Enter は答えではない（SubmitCommand が先に捨てる・再生の確定だけがここへ来る）。
+std::optional<core::VimRepeatFailure> EditorController::submit(const TrashQuestion &)
+{
     return std::nullopt;
 }
 
@@ -1442,6 +1472,8 @@ void EditorController::answer_question(core::SubstituteReply reply)
 // 1 つの undo の単位で残す。
 void EditorController::end_question_before(const EditorIntent &intent)
 {
+    // ごみ箱の問い（#1014）も同じ意図の側で、答えでない操作の前に送らずに閉じる。
+    end_trash_question_before(keeps_question(intent));
     if (substitute_question() == nullptr || keeps_question(intent))
     {
         return;

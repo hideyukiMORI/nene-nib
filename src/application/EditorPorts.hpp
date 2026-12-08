@@ -8,6 +8,7 @@
 #include "ClockPort.hpp"
 #include "CodePagePort.hpp"
 #include "DocumentReadPort.hpp"
+#include "FileEntryPort.hpp"
 #include "FilePort.hpp"
 #include "FolderBookmarkPort.hpp"
 #include "FolderPort.hpp"
@@ -103,5 +104,8 @@ struct EditorPorts
     // 窓の位置と大きさの記録 window.v1（ADR 0199 の決定 1）。起動の 1 回・窓が閉じるとき・
     // 「覚えるか」を切り替えたときだけ呼ぶ。
     WindowPlacementPort &window_placement;
+    // エクスプローラーのファイル操作（#1014・ADR 0204 の決定 5）。面の鍵・F1 の一覧・木のメニューの
+    // 操作と、ごみ箱へ送った後の合図のときだけ呼び、起動・開く・切り替え・保存・打鍵の道では呼ばない。
+    FileEntryPort &file_entries;
 };
 } // namespace nenenib::application

@@ -250,7 +250,9 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // 窓の位置と大きさを覚えるかの反転（ToggleRestoreWindow・ADR 0199）も使う人の操作の側で、どちらにも
 // 書かない。エクスプローラーの読み直しの操作（RefreshExplorer・#2226 の段 1）も使う人の操作の側で、
 // 窓が前面に戻った知らせ（WindowActivated）は合図なので is_signal の 1 本を経て歩きを続け、
-// begin_intent でも知らせを消さない。
+// begin_intent
+// でも知らせを消さない。エクスプローラーのファイル操作（RunExplorerAction・#1014）も使う
+// 人の操作の側で、どちらにも書かない（ごみ箱の結果を届けるのは合図の WorkCompleted）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||
@@ -923,8 +925,8 @@ void EditorController::accept(const WorkCompleted &)
     collect_project_search();
     // プレビュー欄の窓（ADR 0189 の決定 4）。頼んでいなければ呼ばない。
     collect_finder_preview();
-    // エクスプローラーで場所を開く頼みの失敗（ADR 0078 の追補 #1790）。頼んでいなければ呼ばない。
-    collect_reveals();
+    // 場所を開く頼みの失敗（#1790）とごみ箱へ送った結果（#1014）。頼んでいなければ呼ばない。
+    collect_shell_requests();
     // リンクを OS に渡す頼みの失敗（#1869 の段 L2）。頼んでいなければ呼ばない。
     collect_link_opens();
     // 設定の面の言語サーバーの探し（#1945）。頼んでいなければ呼ばない。

@@ -51,6 +51,21 @@ SearchLine SearchLine::opened_explorer(VimSearchDirection direction)
                           : InputLinePrompt::explorer_backward);
 }
 
+SearchLine SearchLine::opened_new_file()
+{
+    return SearchLine(InputText{std::string{}, Offset{0}}, InputLinePrompt::explorer_new_file);
+}
+
+SearchLine SearchLine::opened_new_folder()
+{
+    return SearchLine(InputText{std::string{}, Offset{0}}, InputLinePrompt::explorer_new_folder);
+}
+
+SearchLine SearchLine::opened_entry_rename(std::string_view preset)
+{
+    return SearchLine(preset_input(preset), InputLinePrompt::explorer_rename);
+}
+
 SearchLine SearchLine::opened_go_to_line()
 {
     return SearchLine(InputText{std::string{}, Offset{0}}, InputLinePrompt::go_to_line);

@@ -1,0 +1,406 @@
+// Issue #1014（ADR 0204）: エクスプローラーのファイル操作の application の契約 `--explorer-files`。
+// 面の鍵 a A r F2 d Delete と F1 の RunExplorerAction が 1 本の入口へ来ること、名前の入力行の
+// 3 値・ごみ箱の y / n の問い、作ったファイルを開く・名前の変更にタブが付いて行く・ごみ箱へ
+// 送った後のタブの片付け（保存済みは閉じ、未保存は残す・最後の 1 枚は無題を置く）、操作の後の
+// 親フォルダの読み直しと行の選び、失敗の 1 行、静かな道（起動・開く・切り替え・保存・打鍵は
+// FileEntryPort を呼ばない）を見る。port はどれも替え玉で、時刻・スレッド・OS には触れない。
+#include "CancelCommand.hpp"
+#include "CommandEdit.hpp"
+#include "CommandText.hpp"
+#include "EditCommand.hpp"
+#include "Editing.hpp"
+#include "EditorController.hpp"
+#include "EditorFrame.hpp"
+#include "EditorSettings.hpp"
+#include "ExplorerAction.hpp"
+#include "ExplorerKey.hpp"
+#include "ExplorerKeyKind.hpp"
+#include "ExplorerView.hpp"
+#include "FileEntryFailure.hpp"
+#include "FilePath.hpp"
+#include "FolderBatch.hpp"
+#include "FolderEntry.hpp"
+#include "FolderProgress.hpp"
+#include "InputLinePrompt.hpp"
+#include "InsertText.hpp"
+#include "NewTab.hpp"
+#include "RunExplorerAction.hpp"
+#include "SaveDocument.hpp"
+#include "Scopes.hpp"
+#include "ScriptedFileEntries.hpp"
+#include "ScriptedFiles.hpp"
+#include "ScriptedFolders.hpp"
+#include "SubmitCommand.hpp"
+#include "TestSupport.hpp"
+#include "TextEncoding.hpp"
+#include "ToggleExplorer.hpp"
+#include "TrashOutcome.hpp"
+#include "VisibleLines.hpp"
+#include "WorkCompleted.hpp"
+
+#include <cstddef>
+#include <expected>
+#include <initializer_list>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace nenenib::tests
+{
+namespace
+{
+namespace app = nenenib::application;
+namespace core = nenenib::core;
+using app::ExplorerKey;
+using app::ExplorerKeyKind;
+using app::FolderProgress;
+
+constexpr std::string_view project = "C:\\proj";
+
+[[nodiscard]] core::FilePath path_of(std::string_view text)
+{
+    return core::FilePath::parse(text).value();
+}
+
+[[nodiscard]] SettingsReading shown_at(std::string_view root)
+{
+    auto settings = core::default_editor_settings();
+    settings.explorer = true;
+    settings.root = path_of(root);
+    return settings;
+}
+
+[[nodiscard]] std::string message_of(const app::EditorFrame &frame)
+{
+    return frame.command_message.has_value() ? std::string(frame.command_message.value().text())
+                                             : std::string("-");
+}
+
+[[nodiscard]] std::optional<core::InputLinePrompt> prompt_of(const app::EditorFrame &frame)
+{
+    return frame.command_line.has_value() ? std::optional{frame.command_line.value().prompt}
+                                          : std::nullopt;
+}
+
+[[nodiscard]] std::string line_of(const app::EditorFrame &frame)
+{
+    return frame.command_line.has_value() ? frame.command_line.value().text : std::string("-");
+}
+
+[[nodiscard]] std::optional<std::size_t> selected_of(const app::EditorFrame &frame)
+{
+    return frame.explorer.value_or(app::ExplorerView{}).selected;
+}
+
+[[nodiscard]] app::FolderEntry entry_of(std::string_view path, bool folder)
+{
+    return app::FolderEntry{path_of(path), folder, false};
+}
+
+app::EditorFrame deliver(Editing &editing, std::initializer_list<app::FolderEntry> entries)
+{
+    app::FolderBatch batch{
+        editing.folders().requests().back().ticket, {}, FolderProgress::complete};
+    batch.entries.assign(entries.begin(), entries.end());
+    editing.folders().serve(std::move(batch));
+    return editing.controller().apply_frame(app::WorkCompleted{});
+}
+
+// C:\proj に src（フォルダ）・README.md・notes.txt を読んだ面（行は名前の順に
+// src・notes.txt・README.md）。
+void loaded_project(Editing &editing)
+{
+    applied(editing.controller(), app::VisibleLines{10});
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\README.md", false),
+                          entry_of("C:\\proj\\notes.txt", false)}));
+}
+
+app::EditorFrame key(Editing &editing, ExplorerKeyKind kind)
+{
+    return editing.controller().apply_frame(ExplorerKey{kind});
+}
+
+app::EditorFrame typed(Editing &editing, std::string_view text)
+{
+    return editing.controller().apply_frame(app::CommandText{std::string(text)});
+}
+
+app::EditorFrame entered(Editing &editing)
+{
+    return editing.controller().apply_frame(app::SubmitCommand{});
+}
+
+// 面の行 row を選ぶ（Home で先頭へ行き、j を row 回）。
+void select_row(Editing &editing, std::size_t row)
+{
+    static_cast<void>(key(editing, ExplorerKeyKind::home));
+    for (std::size_t step = 0; step < row; ++step)
+    {
+        static_cast<void>(key(editing, ExplorerKeyKind::j));
+    }
+}
+
+// 行 row のファイルを Enter で開く（読む中身を先に置く）。
+void open_row(Editing &editing, std::size_t row, std::string_view path)
+{
+    editing.files().hold_at(std::string(path), Bytes{"text"});
+    select_row(editing, row);
+    static_cast<void>(key(editing, ExplorerKeyKind::enter));
+}
+
+// a
+// はファイルの行の親（ルート）に作り、作ったファイルを開く。親を読み直し、届いたら新しい行を選ぶ。
+void verify_new_file()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    select_row(editing, 1);
+    const auto opened = key(editing, ExplorerKeyKind::a);
+    expect(prompt_of(opened) == std::optional{core::InputLinePrompt::explorer_new_file} &&
+               line_of(opened).empty(),
+           "a opens the empty new file line");
+    editing.files().hold_at("C:\\proj\\a.txt", Bytes{""});
+    static_cast<void>(typed(editing, "a.txt"));
+    const auto listed = editing.folders().entry_requests();
+    const auto made = entered(editing);
+    expect(editing.file_entries().created_files() == std::vector<std::string>{"C:\\proj\\a.txt"} &&
+               !prompt_of(made).has_value() && made.document.title.text() == "a.txt" &&
+               !made.explorer.value_or(app::ExplorerView{}).focused,
+           "Enter creates the file beside the chosen file, opens it and gives the text the focus");
+    expect(editing.folders().entry_requests() == listed + 1 &&
+               editing.folders().requests().back().folder == path_of(project),
+           "the parent folder is listed again once");
+    const auto arrived = deliver(
+        editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\a.txt", false),
+                  entry_of("C:\\proj\\README.md", false), entry_of("C:\\proj\\notes.txt", false)});
+    expect(selected_of(arrived) == std::optional<std::size_t>{1},
+           "the new row is selected when the listing arrives");
+}
+
+// A はフォルダの行ならその中に作る。何も選んでいなければ設定のルート。作った後は 1 行。
+void verify_new_folder()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    const auto opened = key(editing, ExplorerKeyKind::capital_a);
+    expect(prompt_of(opened) == std::optional{core::InputLinePrompt::explorer_new_folder},
+           "A opens the new folder line");
+    static_cast<void>(typed(editing, "lib"));
+    const auto made = entered(editing);
+    expect(editing.file_entries().created_folders() == std::vector<std::string>{"C:\\proj\\lib"} &&
+               message_of(made) == "フォルダ「lib」を作りました",
+           "without a selection the folder is made in the root and one line tells it");
+    select_row(editing, 0);
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_a));
+    static_cast<void>(typed(editing, "inner"));
+    static_cast<void>(entered(editing));
+    expect(editing.file_entries().created_folders().back() == "C:\\proj\\src\\inner",
+           "a chosen folder row makes the new folder inside it");
+}
+
+// r と F2 は今の名前を置いた「新しい名前: 」。開いているタブは付いて行く。同じ名前は何もしない。
+void verify_rename()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    open_row(editing, 2, "C:\\proj\\README.md");
+    const auto opened = key(editing, ExplorerKeyKind::r);
+    expect(prompt_of(opened) == std::optional{core::InputLinePrompt::explorer_rename} &&
+               line_of(opened) == "README.md",
+           "r opens the rename line with the current name");
+    static_cast<void>(entered(editing));
+    expect(editing.file_entries().renamed().empty(), "the same name renames nothing");
+    static_cast<void>(key(editing, ExplorerKeyKind::f2));
+    for (std::size_t erased = 0; erased < std::string_view("README.md").size(); ++erased)
+    {
+        applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+    }
+    static_cast<void>(typed(editing, "READ.md"));
+    const auto renamed = entered(editing);
+    expect(editing.file_entries().renamed().size() == 1 &&
+               editing.file_entries().renamed().back().second == "C:\\proj\\READ.md" &&
+               renamed.document.title.text() == "READ.md" &&
+               renamed.document.path == std::optional{path_of("C:\\proj\\READ.md")} &&
+               message_of(renamed) == "名前を「READ.md」に変えました",
+           "F2 renames like r and the open tab follows the new path");
+}
+
+// 選んだ行が要る操作は 1 行で断る。作る場所が無ければ 1 行。名前の検査と port の失敗も 1 行。
+void verify_refusals()
+{
+    Editing hidden;
+    applied(hidden.controller(), app::RunExplorerAction{app::ExplorerAction::new_file});
+    expect(message_of(hidden.controller().frame()) == "作る場所がありません",
+           "with no panel, root or document folder there is no place to create");
+    applied(hidden.controller(), app::RunExplorerAction{app::ExplorerAction::trash});
+    expect(message_of(hidden.controller().frame()) == "左の木で行を選んでください" &&
+               hidden.file_entries().touches() == 0,
+           "trash without a chosen row asks for a row and touches nothing");
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    applied(editing.controller(), app::RunExplorerAction{app::ExplorerAction::rename});
+    expect(message_of(editing.controller().frame()) == "左の木で行を選んでください",
+           "rename without a chosen row asks for a row");
+    static_cast<void>(key(editing, ExplorerKeyKind::a));
+    static_cast<void>(typed(editing, "a:b"));
+    const auto bad = entered(editing);
+    expect(editing.file_entries().touches() == 0 &&
+               message_of(bad) == "名前に \\ / : * ? \" < > | と制御文字は使えません",
+           "a forbidden character is refused before the port is called");
+    static_cast<void>(key(editing, ExplorerKeyKind::a));
+    static_cast<void>(typed(editing, "con"));
+    expect(message_of(entered(editing)) == "「con」は Windows が予約した名前です",
+           "a reserved name is refused with the name");
+    editing.file_entries().refuse(app::FileEntryFailure::already_exists);
+    static_cast<void>(key(editing, ExplorerKeyKind::a));
+    static_cast<void>(typed(editing, "x.txt"));
+    const auto exists = entered(editing);
+    expect(message_of(exists) == "「x.txt」は既にあります" &&
+               exists.document.title.text() != "x.txt",
+           "a refused creation tells one line and opens nothing");
+    static_cast<void>(key(editing, ExplorerKeyKind::a));
+    const auto empty = entered(editing);
+    expect(!prompt_of(empty).has_value() && editing.file_entries().created_files().size() == 1,
+           "an empty name only closes the line");
+}
+
+// d と Delete は y / n の問い。y でだけ送り、n と Esc はやめる。ほかの文字・Enter は答えではない。
+void verify_trash_question()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    select_row(editing, 1);
+    const auto asked = key(editing, ExplorerKeyKind::d);
+    expect(prompt_of(asked) == std::optional{core::InputLinePrompt::explorer_trash_confirm} &&
+               line_of(asked) == "「notes.txt」をごみ箱へ送りますか (y/n)",
+           "d asks before trashing the chosen file");
+    static_cast<void>(typed(editing, "x"));
+    const auto kept = entered(editing);
+    expect(prompt_of(kept) == std::optional{core::InputLinePrompt::explorer_trash_confirm} &&
+               editing.file_entries().trashed().empty(),
+           "other characters and Enter are not answers");
+    const auto no = typed(editing, "n");
+    expect(!prompt_of(no).has_value() && message_of(no) == "-" &&
+               editing.file_entries().trashed().empty(),
+           "n closes the question silently");
+    static_cast<void>(key(editing, ExplorerKeyKind::delete_key));
+    const auto cancelled = editing.controller().apply_frame(app::CancelCommand{});
+    expect(!prompt_of(cancelled).has_value() && editing.file_entries().trashed().empty(),
+           "Delete asks the same question and Esc cancels it");
+    select_row(editing, 0);
+    const auto folder = key(editing, ExplorerKeyKind::d);
+    expect(line_of(folder) == "フォルダ「src」と中身をごみ箱へ送りますか (y/n)",
+           "a folder row asks about the folder and its contents");
+    static_cast<void>(typed(editing, "y"));
+    expect(editing.file_entries().trashed().size() == 1 &&
+               editing.file_entries().trashed().back().path == path_of("C:\\proj\\src") &&
+               editing.file_entries().collects() == 0,
+           "y sends the request to the background and collects nothing yet");
+}
+
+void trash_row(Editing &editing, std::size_t row)
+{
+    select_row(editing, row);
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    static_cast<void>(typed(editing, "y"));
+}
+
+app::EditorFrame trashed(Editing &editing, std::string_view path,
+                         std::expected<void, app::FileEntryFailure> result = {})
+{
+    const auto &request = editing.file_entries().trashed().back();
+    editing.file_entries().serve(app::TrashOutcome{request.ticket, path_of(path), result});
+    return editing.controller().apply_frame(app::WorkCompleted{});
+}
+
+// 送れたら保存済みのタブを閉じ、未保存のタブは残す。親を読み直す。最後の 1 枚なら無題を置く。
+void verify_trash_tabs()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    open_row(editing, 2, "C:\\proj\\README.md");
+    open_row(editing, 1, "C:\\proj\\notes.txt");
+    applied(editing.controller(), app::InsertText{"dirty"});
+    const auto before = editing.controller().frame().tabs.size();
+    trash_row(editing, 2);
+    const auto listed = editing.folders().entry_requests();
+    const auto closed = trashed(editing, "C:\\proj\\README.md");
+    expect(closed.tabs.size() == before - 1 &&
+               message_of(closed) ==
+                   "「README.md」をごみ箱へ送り、開いていたタブを 1 つ閉じました" &&
+               editing.folders().entry_requests() == listed + 1,
+           "a saved tab of the trashed file closes and the parent is listed again");
+    static_cast<void>(deliver(
+        editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\notes.txt", false)}));
+    trash_row(editing, 1);
+    const auto kept = trashed(editing, "C:\\proj\\notes.txt");
+    expect(kept.tabs.size() == before - 1, "an unsaved tab stays open");
+    expect(message_of(kept) == "「notes.txt」をごみ箱へ送りました。未保存のタブ 1 つは残しました",
+           "the line tells that the unsaved tab was kept");
+
+    Editing last(shown_at(project));
+    loaded_project(last);
+    open_row(last, 2, "C:\\proj\\README.md");
+    const auto tabs = last.controller().frame().tabs.size();
+    trash_row(last, 2);
+    const auto untitled = trashed(last, "C:\\proj\\README.md");
+    expect(untitled.tabs.size() == tabs && !untitled.document.path.has_value(),
+           "closing the last tab leaves one untitled tab and keeps the window");
+}
+
+// 失敗は 1 行（名前つき）、やめたのは何も出さない。頼みが無ければ WorkCompleted は collect しない。
+void verify_trash_failures()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    applied(editing.controller(), app::WorkCompleted{});
+    expect(editing.file_entries().collects() == 0,
+           "a work signal without a pending trash collects nothing");
+    trash_row(editing, 1);
+    const auto failed =
+        trashed(editing, "C:\\proj\\notes.txt", std::unexpected(app::FileEntryFailure::in_use));
+    expect(message_of(failed) == "「notes.txt」はほかのアプリが使っています" &&
+               editing.file_entries().collects() == 1,
+           "a failed trash tells one line with the name");
+    trash_row(editing, 1);
+    const auto quiet =
+        trashed(editing, "C:\\proj\\notes.txt", std::unexpected(app::FileEntryFailure::cancelled));
+    expect(message_of(quiet) == "-", "a cancelled trash tells nothing");
+}
+
+// 静かな道（ADR 0204 の決定 10）: 起動・開く・切り替え・保存・打鍵は FileEntryPort を呼ばない。
+void verify_quiet_paths()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    open_row(editing, 2, "C:\\proj\\README.md");
+    applied(editing.controller(), app::NewTab{});
+    applied(editing.controller(), app::InsertText{"typed"});
+    applied(editing.controller(),
+            app::SaveDocument{path_of("C:\\proj\\saved.txt"), core::TextEncoding::utf8});
+    applied(editing.controller(), app::WorkCompleted{});
+    expect(editing.file_entries().touches() == 0,
+           "start, open, switch, save, typing and the work signal never call FileEntryPort");
+}
+} // namespace
+
+void verify_explorer_files_contracts()
+{
+    verify_new_file();
+    verify_new_folder();
+    verify_rename();
+    verify_refusals();
+    verify_trash_question();
+    verify_trash_tabs();
+    verify_trash_failures();
+    verify_quiet_paths();
+}
+
+void verify_explorer_files_scope()
+{
+    verify_explorer_files_contracts();
+}
+} // namespace nenenib::tests

@@ -504,7 +504,12 @@ records in `docs/quality/`.
   The panel joins the tab band, uses the UI font and marks files with a dot in their syntax color (D81). A tab
   opened by a single click is a preview tab with an italic title, and the next single click replaces it; editing,
   saving, double-click or Enter keeps it (D83). The root folder dialog also lists installed WSL distributions as
-  `\\wsl.localhost\<distro>` places.
+  `\\wsl.localhost\<distro>` places. *New in 1.4.0*: file operations in the tree (#1014,
+  [ADR 0204](docs/adr/0204-explorer-file-operations-go-through-one-entry-port-and-the-input-line.md)): `a` / `A` create a
+  file / folder (a new file opens at once), `r` or F2 renames (open tabs follow the new path), and `d` or Delete
+  moves the row to the Recycle Bin after a y/n question on the input line. Saved tabs of a recycled file close,
+  unsaved ones stay; places without a Recycle Bin are never deleted permanently. The same five operations are in
+  the F1 list.
 - **FR-023 – FR-027 editing features** — matchparen (FR-024) is done and on by default. *New in 1.1.0*:
   easymotion (FR-023, under FR-003 above) and project-wide search (FR-026): Ctrl+Shift+F in either mode, the F1
   operation "Search in project" or Vim `:grep {text}` opens Ctrl+P with `!`, and every change of the text

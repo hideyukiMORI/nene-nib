@@ -483,6 +483,7 @@ class EditorWindow final
     void scroll_explorer(std::int32_t delta);
     [[nodiscard]] bool over_explorer(LPARAM data) const;
     void press_explorer_key(WPARAM word);
+    [[nodiscard]] bool press_explorer_first(WPARAM word);
     [[nodiscard]] bool type_explorer_character(WPARAM word);
     [[nodiscard]] std::optional<std::size_t> explorer_row_at(LPARAM data) const;
     [[nodiscard]] bool point_explorer(UINT message, LPARAM data);
@@ -631,6 +632,11 @@ class EditorWindow final
     void run_toggle_restore_window();
     void run_reload_document();
     void run_refresh_explorer();
+    void run_explorer_open();
+    void run_explorer_new_file();
+    void run_explorer_new_folder();
+    void run_explorer_rename();
+    void run_explorer_trash();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

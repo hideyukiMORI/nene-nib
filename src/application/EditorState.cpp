@@ -1,6 +1,7 @@
 #include "EditorState.hpp"
 
 #include "EditAdjust.hpp"
+#include "FileFolder.hpp"
 #include "SaveState.hpp"
 #include "SearchLine.hpp"
 #include "TabTitle.hpp"
@@ -160,6 +161,23 @@ unloaded_of(const std::shared_ptr<const UnloadedDocument> &tab)
     return std::visit([](const auto &view) { return preview_in(view); }, other.value());
 }
 
+// path が from そのものか from の下なら、to の下の同じ所（#1014）。当たらなければ値なし。
+[[nodiscard]] std::optional<core::FilePath> moved_path(const std::optional<core::FilePath> &path,
+                                                       const core::FilePath &from,
+                                                       const core::FilePath &to)
+{
+    if (!path.has_value() || !core::folder_contains(from, path.value()))
+    {
+        return std::nullopt;
+    }
+    const std::string_view rest = path.value().text().substr(core::folder_spelling(from).size());
+    auto moved = core::FilePath::parse(std::string(to.text()) + std::string(rest));
+    if (!moved)
+    {
+        return std::nullopt;
+    }
+    return std::move(moved).value();
+}
 } // namespace
 
 EditorState::EditorState(core::Appearance appearance, core::EditMode mode, DocumentState untitled)
@@ -1449,6 +1467,75 @@ EditorState EditorState::with_closed(std::size_t position) const
     next.spread(*target.value());
     next.touch_active();
     next.restart_other_showing(autosave_ids_.at(position));
+    return next;
+}
+
+EditorState EditorState::with_paths_moved(const core::FilePath &from,
+                                          const core::FilePath &to) const
+{
+    EditorState next(*this);
+    const auto active = moved_path(document_.path, from, to);
+    if (active.has_value())
+    {
+        next.document_.path = active;
+        next.language_ = language_of(next.document_);
+    }
+    for (ParkedTab &tab : next.parked_)
+    {
+        tab = std::visit([&](const auto &parked) { return next.moved_tab(parked, from, to); }, tab);
+    }
+    return next;
+}
+
+ParkedTab EditorState::moved_tab(const std::shared_ptr<const DocumentState> &bundle,
+                                 const core::FilePath &from, const core::FilePath &to) const
+{
+    const auto path = moved_path(bundle->document.path, from, to);
+    if (!path.has_value())
+    {
+        return bundle;
+    }
+    DocumentState moved = *bundle;
+    moved.document.path = path;
+    moved.view.path = path;
+    moved.view.title = core::tab_title_for(path, moved.view.save_state, display_language_);
+    moved.language = language_of(moved.document);
+    return std::make_shared<const DocumentState>(std::move(moved));
+}
+
+ParkedTab EditorState::moved_tab(const std::shared_ptr<const UnloadedDocument> &unloaded,
+                                 const core::FilePath &from, const core::FilePath &to) const
+{
+    const auto path = moved_path(unloaded->path, from, to);
+    if (!path.has_value())
+    {
+        return unloaded;
+    }
+    UnloadedDocument moved = *unloaded;
+    moved.path = path.value();
+    moved.view.path = path;
+    moved.view.title = core::tab_title_for(path, moved.view.save_state, display_language_);
+    return std::make_shared<const UnloadedDocument>(std::move(moved));
+}
+
+EditorState EditorState::with_paths_missing(const core::FilePath &gone) const
+{
+    EditorState next(*this);
+    if (document_.path.has_value() && core::folder_contains(gone, document_.path.value()))
+    {
+        next.document_.disk = DiskState::missing;
+    }
+    for (ParkedTab &tab : next.parked_)
+    {
+        const auto *loaded = std::get_if<std::shared_ptr<const DocumentState>>(&tab);
+        const auto &path = loaded != nullptr ? (*loaded)->document.path : std::nullopt;
+        if (path.has_value() && core::folder_contains(gone, path.value()))
+        {
+            DocumentState missing = **loaded;
+            missing.document.disk = DiskState::missing;
+            tab = std::make_shared<const DocumentState>(std::move(missing));
+        }
+    }
     return next;
 }
 

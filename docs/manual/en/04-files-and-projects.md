@@ -169,8 +169,23 @@ While focus is in the Explorer, you can use the following keys. They are the sam
 | `/` / `?` | Shows an input line at the bottom. As you type part of a name, the selection moves to a matching row (the case of ASCII letters A–Z is ignored). `Enter` confirms; `Esc` goes back to the row you started on. `/` searches down and `?` searches up. |
 | `n` / `N` | Moves to the next or previous row matching the last search. At the end, it continues from the other end. |
 | `R` | Reads the open folders again (same as **Refresh Explorer** in the `F1` list). |
+| `a` | Creates a new file (see "Create, rename and recycle files and folders" below). |
+| `A` (`Shift+A`) | Creates a new folder. |
+| `r`, `F2` | Renames the file or folder on the selected row. |
+| `d`, `Delete` | Moves the file or folder on the selected row to the Recycle Bin. |
 
 Only the names of the rows you can see are searched. The contents of collapsed folders are not. When no row matches, the selection stays and Nib shows "No visible row matches "…"".
+
+### Create, rename and recycle files and folders
+
+Use the keys above while you are in the Explorer, or **New File**, **New Folder**, **Rename File**, **Move to Recycle Bin** and **Open Explorer Row** in the `F1` list. They work the same in both modes.
+
+- **Create**: `New file: ` or `New folder: ` appears on the bottom line. Type a name and press `Enter` to create it, or `Esc` to cancel. If the selected row is a folder, the new item goes inside it; if it is a file, next to it. With no row selected, it goes in the root, or in the folder of the current document if there is no root. A new file opens right away.
+- **Rename**: `New name: ` appears with the current name. Edit it and press `Enter`. Open tabs follow the new name and keep their unsaved text and undo history.
+- **Move to the Recycle Bin**: `Move "name" to the Recycle Bin? (y/n)` appears. Press `y` to move it, or `n` or `Esc` to cancel. A folder goes with everything in it. Tabs of the removed files close if they are saved; unsaved tabs stay open (you are asked when you save them). If every tab closes, one untitled tab remains. Restore items from the Windows Recycle Bin.
+- Names cannot contain `\ / : * ? " < > |`. Names reserved by Windows such as `CON` and `NUL`, and names ending in a dot or space, are refused. If the name already exists, `"name" already exists` appears and nothing changes.
+- Afterwards the folder is read again and the new or renamed row is selected.
+- Items in places without a Recycle Bin (such as network drives) are never deleted permanently; a line tells you they were not moved.
 
 ### Refreshing the folders
 
@@ -249,7 +264,6 @@ In Vim mode, besides the keys above, you can do the same things with the same co
 
 - You cannot yet rearrange tabs by dragging them.
 - The position and size of the window are not kept for the next start.
-- In the Explorer, you cannot rename or delete files or create new files.
 - If another app changes the contents of a folder while the Nib window stays in front, the Explorer does not show the change. It shows it when you come back to the window or press `R`.
 - The taskbar jump list (the list that appears when you right-click the taskbar icon) does not yet show recently closed files and bookmarks.
 
