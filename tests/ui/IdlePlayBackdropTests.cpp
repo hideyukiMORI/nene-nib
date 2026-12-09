@@ -144,6 +144,14 @@ class Surface final
         return brush_.Get();
     }
 
+    // 描く先を答えに無い不透明な色で埋める（製品の back buffer は 2〜3 frame 前の別の絵なので、
+    // 写しの道が描く先の全部を置き換える事を、答えと違う画素の上で比べる・レビュー m1）。
+    void smear()
+    {
+        static_cast<void>(
+            painted([this] { context_->Clear(D2D1::ColorF(1.0F, 0.0F, 1.0F, 1.0F)); }));
+    }
+
     // draw を描く先に通して画素を返す（描く前に消さない・前の frame の画素の上に描く）。
     template <typename Draw> [[nodiscard]] Pixels painted(Draw &&draw)
     {
@@ -359,8 +367,8 @@ class PlayRun final
             });
     }
 
-    // 写しの道: 前の frame の画素の上に、写し（無ければ演出なしの窓を描いて作る）→ 演出 → 札。
-    // 写しを用意できなければ空。
+    // 写しの道: 答えに無い不透明な色で埋めた描く先に、写し（無ければ演出なしの窓を描いて作る）→
+    // 演出 → 札。写しを用意できなければ空。
     [[nodiscard]] Pixels over(const core::IdlePlayScene &scene)
     {
         if (backdrop_.prepared(surface_.context(), true, D2D1::SizeU(surface_width, surface_height),
@@ -368,6 +376,7 @@ class PlayRun final
         {
             return {};
         }
+        surface_.smear();
         return surface_.painted(
             [this, &scene]
             {
@@ -419,8 +428,19 @@ class PlayRun final
                                  idle_lines());
 }
 
-// 違った frame の数と、演出が何かを描いた frame の数（足していく）。
-using Tally = std::pair<std::size_t, std::size_t>;
+// 違った frame の数・演出が何かを描いた frame の数・透ける所が透明に戻らなかった frame の数
+// （足していく）。
+using Tally = std::array<std::size_t, 3>;
+
+// ステータスバーの右の塗らない所（窓の後ろが透ける所）の 1 画素が透明か。
+[[nodiscard]] bool clear_through(const Pixels &pixels)
+{
+    constexpr std::size_t column = 600;
+    constexpr std::size_t row = 225;
+    const std::size_t at = ((row * surface_width) + column) * 4;
+    return pixels.size() >= at + 4 && pixels.at(at) == 0 && pixels.at(at + 1) == 0 &&
+           pixels.at(at + 2) == 0 && pixels.at(at + 3) == 0;
+}
 
 void compare_frames(PlayRun &run, core::IdlePlayKind kind, const std::vector<std::uint32_t> &frames,
                     Tally &tally)
@@ -431,8 +451,9 @@ void compare_frames(PlayRun &run, core::IdlePlayKind kind, const std::vector<std
         const auto scene = scene_of(kind, frame);
         const Pixels whole = run.whole(scene);
         const Pixels over = run.over(scene);
-        tally.first += whole.empty() || whole != over ? 1U : 0U;
-        tally.second += whole != bare ? 1U : 0U;
+        tally.at(0) += whole.empty() || whole != over ? 1U : 0U;
+        tally.at(1) += whole != bare ? 1U : 0U;
+        tally.at(2) += clear_through(whole) && clear_through(over) ? 0U : 1U;
     }
     expect(run.backdrop().pictures() == 1 && run.backdrop().discards() == 0,
            "one backdrop is made for the play and every later frame only copies it");
@@ -475,7 +496,7 @@ void check_pixels(Surface &surface, const char *where)
         unmeasured("a DirectWrite text format for the backdrop pixels");
         return;
     }
-    Tally tally{0, 0};
+    Tally tally{0, 0, 0};
     for (const auto appearance : {core::Appearance::dark, core::Appearance::light})
     {
         PlayRun ink(surface, *factory.Get(), format.Get(), appearance);
@@ -487,11 +508,14 @@ void check_pixels(Surface &surface, const char *where)
     }
     const std::string label = std::string{"over the backdrop ("} + where +
                               ") every A, B and C frame has the same pixels as the whole window";
-    expect(tally.first == 0, label.c_str());
+    expect(tally.at(0) == 0, label.c_str());
+    const std::string clear = std::string{"over the backdrop ("} + where +
+                              ") the unpainted corner is transparent again over an opaque target";
+    expect(tally.at(2) == 0, clear.c_str());
     const std::size_t compared =
         2 * (ink_frames.size() + pen_frames.size() + unravel_frames.size());
     const std::size_t covered = covering_frames();
-    expect(tally.second * 4 >= compared * 3 && covered > 0 && covered < unravel_frames.size(),
+    expect(tally.at(1) * 4 >= compared * 3 && covered > 0 && covered < unravel_frames.size(),
            "most compared frames draw the play and C has covering and thin veils");
 }
 
@@ -557,6 +581,16 @@ void verify_backdrop_choice()
                win32::frame_backdrop_wanted(win32::RepaintCause::motion_signal, false, false, true),
            "only a motion signal repaint with the play shown and no caret motion or sparks uses "
            "the backdrop");
+    constexpr auto signal = win32::RepaintCause::motion_signal;
+    constexpr auto other = win32::RepaintCause::other;
+    expect(win32::merged_cause(signal, signal) == signal &&
+               win32::merged_cause(signal, other) == other &&
+               win32::merged_cause(other, signal) == other &&
+               win32::merged_cause(other, other) == other,
+           "held repaint causes merge to other when any one is other (the four rows)");
+    expect(win32::merged_cause(std::nullopt, signal) == signal &&
+               win32::merged_cause(std::nullopt, other) == other,
+           "the first cause after a paint is held as it is");
     expect(win32::paints_whole(win32::FramePaint::whole) &&
                !win32::paints_whole(win32::FramePaint::over_backdrop),
            "a whole frame turns the text layout frame and a backdrop frame does not");

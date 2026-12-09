@@ -496,10 +496,9 @@ std::function<void()> EditorWindow::work_signal() const
 
 void EditorWindow::invalidate(RepaintCause cause) noexcept
 {
-    // 積んだ理由が 1 つでも other なら other（動きの合図だけで積んだ描き直しだけが
-    // motion_signal）。
-    repaint_cause_ =
-        paint_pending_ && repaint_cause_ == RepaintCause::other ? RepaintCause::other : cause;
+    // 前の WM_PAINT から積んだ理由に合わせる（1 つでも other なら other・InvalidateRect の成否と
+    // paint_pending_ には依らない）。
+    held_cause_ = merged_cause(held_cause_, cause);
     if (window_ != nullptr && !paint_pending_)
     {
         // 失敗した要求は覚えず、次の変更で同じ入口から再要求する。
@@ -509,8 +508,8 @@ void EditorWindow::invalidate(RepaintCause cause) noexcept
 
 void EditorWindow::paint()
 {
-    // 積んだ理由を読んで戻す。積まずに来た WM_PAINT（OS が起こした描き直し）は other。
-    const auto cause = std::exchange(repaint_cause_, RepaintCause::other);
+    // 積んだ理由を読んで空に戻す。積まずに来た WM_PAINT（OS が起こした描き直し）は other。
+    const auto cause = std::exchange(held_cause_, std::nullopt).value_or(RepaintCause::other);
     // 無効領域を先に消してから描く。描いている間に来た変更は次の WM_PAINT が拾う。
     ValidateRect(window_, nullptr);
     // 描画中の再要求を落とさないよう、present より前に次の無効化を受け付ける。

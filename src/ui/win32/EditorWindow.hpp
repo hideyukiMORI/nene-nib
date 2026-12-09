@@ -860,9 +860,9 @@ class EditorWindow final
     std::unique_ptr<CoverWindow> cover_;
     // 成功した全クライアントの無効化だけを覚え、次の WM_PAINT まで重複要求をまとめる。
     bool paint_pending_ = false;
-    // 次の WM_PAINT までに積んだ描き直しの理由（WM_PAINT が読んで other に戻す・OS が起こした
-    // 描き直しは other のまま）。
-    RepaintCause repaint_cause_ = RepaintCause::other;
+    // 前の WM_PAINT から積んだ描き直しの理由（merged_cause で合わせ、WM_PAINT が読んで空に戻す・
+    // 積まずに来た WM_PAINT は other）。paint_pending_ とは別に持つ（#2205 のレビュー m2）。
+    std::optional<RepaintCause> held_cause_;
     ATOM class_ = 0;
     UINT dpi_ = 96;
     bool rendering_failed_ = false;

@@ -1208,6 +1208,29 @@ void verify_kinds_played()
            same_start_screen(before.start_screen, after.start_screen);
 }
 
+// EditorFrame の欄の全部の名前（64）。下の比べ（same_window_parts と same_faces）は手で選んだ欄
+// なので、欄が増えたらこの分解がコンパイルで落ちる（「decomposes into N elements」・#2205 の
+// レビュー m3）。落ちたら: 足した欄を動きの合図（CaretMotionTick）が演出の間に変えうるかを見て、
+// 変えないなら same_window_parts か same_faces に比べを足し、変えるなら写しの道
+// （ADR 0203 の 2026-12-09 の追補）が古い絵を出さないかを設計席に上げる。その後でここに名前を足す。
+// 比べない欄は演出（idle_play）と合図の中身（caret_motion・caret_sparks）と、起動画面の frame では
+// 値を持たない数える口・一度だけの頼み（grid_scanned など）。
+[[nodiscard]] bool frame_fields_reviewed(const app::EditorFrame &frame)
+{
+    const auto &[shown_lines, caret, first_visible, total_lines, appearance, palette, body, mode,
+                 vim_mode, ime, mode_label, recording, composition, command_composition, document,
+                 status_items, settings, settings_failure, command_line, command_message,
+                 command_palette, tabs, active_tab, tab_scroll, hovered, closing, close_request,
+                 operation_request, display_question, guide, layout_failure, horizontal, display,
+                 display_pending, grid, grid_scanned, grid_searched, syntax_lexed, layout, share,
+                 active_side, other, full_preview, explorer, minimap, diagnostic_counts,
+                 diagnostic_message, language_server_status, language_server_served, start_screen,
+                 language, hidden_line_break, context_menu, tab_tip, completion, hover, signature,
+                 link_card, settings_panel, caret_motion, caret_sparks, typed, ghost, idle_play] =
+        frame;
+    return idle_play.has_value();
+}
+
 // 演出を始めて intents を流した窓で、動きの合図を経過を変えて送り、frame の演出のほかの欄が合図の
 // 前と同じか（違った合図の数）と、演出の frame の番号が進んだか。
 [[nodiscard]] std::pair<std::size_t, bool>
@@ -1222,6 +1245,8 @@ signal_changes(std::initializer_list<app::EditorIntent> intents)
     }
     reach(controller);
     const auto before = controller.frame();
+    expect(frame_fields_reviewed(before),
+           "the play frame is compared after naming every EditorFrame field");
     const auto first = before.idle_play.value_or(core::IdlePlayView{});
     const auto serial = first.serial;
     std::size_t changed = 0;

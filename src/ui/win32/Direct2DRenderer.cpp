@@ -2744,6 +2744,8 @@ WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame
         panes,  body,     core::operation_guide_layout(guide_request(frame), body, status, dpi_)};
 }
 
+// 前提: 本文の面の後の層（エクスプローラー・ミニマップ・ステータス・案内）は本文の帯に重ならない
+// （写しの道では演出の下になる・#2205）。
 void Direct2DRenderer::draw_window(const application::EditorFrame &frame, const WindowShape &shape)
 {
     draw_title_bar(frame, shape.title);
