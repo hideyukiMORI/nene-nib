@@ -75,3 +75,15 @@ hide の指示（2026-10-22 夜の試用・「`p` で Windows のクリップボ
 - G. **限界**: 設定に保存しない（起動で既定のオフ）。種類は、読んだ本文（CRLF を畳んだ後）が自分の書いた本文（今の無名の OS の形・`vim_clipboard_text_of` の 1 本で作り、OS へ出す本文と同じ関数）と同じなら保つ（矩形・末尾が改行の文字単位も化けない）。他所が書いた本文は決定 4 の `vim_register_of_clipboard` の規則（矩形にはならない）。`@"` は読まない。`gp` `gP` と INSERT の Ctrl-R は読まない。Nib の VISUAL にはまだ `p` が無いので、VISUAL では読まない（VISUAL の `p` を足すときに述語へ VISUAL を足す）。OS 側の空・読めないは無名を空にして E353 相当（無名の前の中身は戻らない）。
 
 強制: 契約 `--vim-clipboard` の追加分は **active**（CTest の既定の `nib_tests`）。OS に触れるのが controller の `load_vim_clipboard` と `send_vim_clipboard` の 2 か所であることは決定の強制の節と同じく **planned**（レビュー事項）。
+
+## 追補（2026-12-09・#2232・hide の決め）: 無名と OS の同期は既定でオンにし、`settings.v8` に保存する
+
+hide の感想（2026-12-09）:「`Shift+V` → `y` がほかのアプリに貼れない・Windows のクリップボードを `p` で貼れない」。決め:「クリップボードの共有は既定オンで、保存する」。上の追補（#848）の B と G の「保存しない・既定オフ」を次の形に改める。A・C・D・E の道（読み書きの規則・`"_` と `"a` の扱い・`.` とマクロ）は変えない。
+
+1. **正本は設定 `EditorSettings.clipboard_unnamed`（既定 true）**。鍵は `settings.v8` の `clipboard`（値は Vim の文字列の `unnamed` か空・ADR 0170 の 2026-12-09 の追補）。v7 以前を読んだときは新しい既定の `unnamed` を補う（1.3.0 の利用者が 1.4.0 を起こすとオンで始まる・v7 の bytes は残す）。
+2. **engine の入力は今までどおり `VimState.clipboard_unnamed`**（engine は読むだけで書かない）。置くのは `EditorState` の 2 か所（構築と `with_settings`）だけで、どちらも設定の値を写す（`vim_resting_from` が持ち越す）。controller の `answer_clipboard` は Vim の状態を直に書かず、設定を変えて `persist_settings` を通す（保存できなければ「Settings could not be saved」で断り、値は変えない）。問い（`clipboard?`）は保存を通さない。
+3. **fixture の再生は oracle と同じ値（オフ）で流す。** oracle の Vim（`-u NONE`）の 'clipboard' は空なので、再生の 1 本 `apply_vim_fixture_settings`（nib_tests・窓の道・`nib_vim_replay` が共用）は、fixture の `settings` の行の前に `set clipboard=` を `:` の行として必ず 1 行流す（fixture の行と同じ道・Nib が断れば試験が落ちる）。fixture・`fixtures.json`・oracle の測定コード・`NIB_FIXED_SETTINGS` は変えない。この行は `:` の履歴と `":` に残るが、fixture に `@:` `":` `<C-r>:` `q:` は無く、`:<Up>` を打つ 3 件は自分で先に `:` の行を打つ（既存の `settings` の行も同じ道を通っている）。
+4. **実機のクリップボードに触れない。** 試験は替え玉 `ScriptedClipboard` だけ（既定がオンになったので、`y` `d` `x` も替え玉へ書く）。窓を出す道具（`eng/window_driver.py` の `SETTINGS_DEFAULTS`）は `clipboard=`（オフ）を書く。道具の既定は「設定ファイルの無い起動と同じ値」だが、この 1 つだけは、測る・確かめる窓が施主のクリップボードを書き換えないことを優先して外す（`verify-window.py` などで Vim の `y` `d` を打っても OS に出さない）。
+5. **設定の面**: 依頼書は「Vim の節の『Windows のクリップボードを使う』」と書いたが、今の面には Vim の節もクリップボードの行も無い（節は表示・文字・編集・枠・機能・言語サーバー）。段 A では面に行を足さず、設計席の答えを待つ（`:set clipboard=` と `:set clipboard=unnamed` で変えて保存できる）。
+
+強制: `--vim-clipboard`（既定でオン・`:set clipboard=` で外すと設定に保存する・保存できなければ値を変えない）・`nib_adapter_tests`（`clipboard` の往復と v7 以前の補い）・fixture の再生の differing 0。

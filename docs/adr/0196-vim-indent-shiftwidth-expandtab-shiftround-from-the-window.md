@@ -77,3 +77,15 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 | 段 1 で値を `EditorSettings` に置いて保存する | 段 1 は答えに依らない部分だけを入れる（保存は決めた 2 の段で入れる）。`settings.v6` は閉じている |
 | `shift_fits` の見積もりだけで et の Tab の開きも上界にする | 上界は文書の大きさの 7 倍に比例し、大きな文書の正しい `>` まで断る。作りながら数える方が正確で安い |
 | `shiftround` を矩形にも効かせる | 本物の Vim は矩形で丸めない（実測） |
+
+## 追補（2026-12-09・#1991 の段 A・`settings.v8` に保存する）
+
+hide の決め（2026-12-09・1.4.0 に入れる）:「窓を閉じても覚えていてほしい」。決めた 2（既定は設定の鍵に保存する）を、D129 のとおり `settings.v8` で入れる。値の置き場の決定 2（窓の記憶・保存しない）を次の形に改める。文書ごとの上書きと推し当て（決めた 1・3）は段 C で足す。
+
+1. **既定の正本は設定 `EditorSettings`。** 字下げの 1 組は `EditorSettings.indent`（`VimIndent` の `shift_width` `expand_tab` `shift_round` `smart_indent` と、段 B で engine が読む `soft_tab_stop`・既定 0）、'whichwrap' は `EditorSettings.whichwrap`（Vim の文字列・既定 `b,s`）。窓の記憶 `EditorState::vim_indent_` と `vim_whichwrap_` は消し、`EditorState::vim_indent()` `vim_whichwrap()` は設定の値を返す（段 C で「文書の上書き → 推し当て → 既定」を決める純関数 1 本に替える）。`ExWindowState.indent` と `.whichwrap` は今までどおり Ex の読みの口で、値は設定から来る。
+2. **`:set` は保存する**（`autoindent` と同じ道）。`ExResult.indent` と `ExResult.whichwrap` は今の形のまま（段 C で `:setlocal` を分けて読むので、`settings` の欄に畳まない）。controller の `ran_ex_result` は `settings` の欄（あれば）か今の設定に `indent` と `whichwrap` を重ね、`persist_settings` を 1 回だけ通す。保存できなければ今までどおり「Settings could not be saved」で断り、値は変えない。負・範囲の外の `sw` の断り（決定 6・`stopped`）は sw=8 を保存してから知らせて断る（今までの「値を写してから知らせて断る」のまま）。
+3. **鍵は `settings.v8`**（ADR 0170 の 2026-12-09 の追補）: `shiftwidth` `expandtab` `shiftround` `softtabstop` `smartindent` `whichwrap`（と ADR 0051 の追補の `clipboard`）。v7 以前を読んだときは今の既定（`sw=8`・`noet`・`nosr`・`sts=0`・`nosi`・`ww=b,s`）を補う。
+4. **設定の面**: 「編集」の節の `autoindent` の行の後ろに「Vim の字下げの幅」（段の上下・1〜16 の 1 ずつ・範囲の外の値（`:set sw=0` や 32）から送ると範囲の端へ）と「Vim の字下げ」（選ぶ欄・Tab / 空白）。名前に「Vim の」を付けるのは、表示の節に同じ「字下げの幅」（インデントガイドの段の幅・`indent_guide_width`）が既に在り、値が効くのは Vim のモードだけ（決定 8・D124 の (4)）だから。`:set` の名前は `shiftwidth` `expandtab`（探す欄が照らす）。
+5. **一覧 `session.v2` と自動退避には書かない**（今までどおり）。
+
+強制: `nib_adapter_tests`（v8 の往復・v7 以前の補い・v7 に v8 の鍵が在れば拒む）・`--ex-settings`（`:set sw=4 et` が設定を変えて保存する・保存できなければ値を変えない）・`--settings-panel` と `--settings-choice`（2 つの行）。
