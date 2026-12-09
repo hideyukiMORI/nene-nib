@@ -327,7 +327,8 @@ void verify_refusals()
            "an empty name only closes the line");
 }
 
-// d と Delete は y / n の問い。y でだけ送り、n と Esc はやめる。ほかの文字・Enter は答えではない。
+// d と Delete は y / n の問い。y でだけ送り、n と Esc はやめる。ほかのキー（文字・Enter・行の
+// 編集・貼り付け・Vim の鍵）は問いを取り消して送らず、そのキーは捨てる（決定 9・レビュー n-1）。
 void verify_trash_question()
 {
     Editing editing(shown_at(project));
@@ -491,6 +492,218 @@ void verify_quiet_paths()
     expect(editing.file_entries().touches() == 0,
            "start, open, switch, save, typing and the work signal never call FileEntryPort");
 }
+
+// 前回のタブ（帯の順・先頭がアクティブ）。読むのはアクティブだけで、ほかはまだ読んでいない文書。
+[[nodiscard]] SessionReading session_of(std::initializer_list<std::string_view> paths)
+{
+    app::Session session{{}, 0};
+    std::size_t rank = 0;
+    for (const std::string_view path : paths)
+    {
+        session.tabs.push_back(
+            app::SessionTab{path_of(path), core::TextPosition{core::LineNumber{1}, core::Column{1}},
+                            core::LineNumber{1}, rank++});
+    }
+    return SessionReading{std::optional<app::Session>{std::move(session)}};
+}
+
+[[nodiscard]] std::function<void(ScriptedFiles &)>
+holding(std::initializer_list<std::string_view> paths)
+{
+    std::vector<std::string> held(paths.begin(), paths.end());
+    return [held](ScriptedFiles &files)
+    {
+        for (const std::string &path : held)
+        {
+            files.hold_at(path, Bytes{"text"});
+        }
+    };
+}
+
+[[nodiscard]] std::string tab_path(const app::EditorFrame &frame, std::size_t tab)
+{
+    const auto &path = frame.tabs.at(tab).path;
+    return path.has_value() ? std::string(path.value().text()) : std::string("-");
+}
+
+// 受け入れ 1（レビュー m-7）: 名前の変更で、読み込み済みの脇の束（フォルダの下）とまだ読んでいない
+// 文書のパスと題名が付いて行き、未保存の印と undo は残る。
+void verify_rename_follows_every_tab()
+{
+    Editing editing(shown_at(project),
+                    session_of({"C:\\proj\\src\\a.txt", "C:\\proj\\README.md", notes_path}),
+                    holding({"C:\\proj\\src\\a.txt", "C:\\proj\\README.md", notes_path}));
+    loaded_project(editing);
+    applied(editing.controller(), app::InsertText{"x"});
+    applied(editing.controller(), app::SwitchTab{1});
+    select_row(editing, 0);
+    static_cast<void>(key(editing, ExplorerKeyKind::r));
+    for (std::size_t erased = 0; erased < std::string_view("src").size(); ++erased)
+    {
+        applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+    }
+    static_cast<void>(typed(editing, "lib"));
+    static_cast<void>(entered(editing));
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::r));
+    for (std::size_t erased = 0; erased < std::string_view("notes.txt").size(); ++erased)
+    {
+        applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+    }
+    static_cast<void>(typed(editing, "memo.txt"));
+    const auto renamed = entered(editing);
+    expect(tab_path(renamed, 0) == "C:\\proj\\lib\\a.txt" &&
+               renamed.tabs.at(0).save_state == core::SaveState::modified &&
+               tab_path(renamed, 2) == "C:\\proj\\memo.txt" &&
+               renamed.tabs.at(2).title.text() == "memo.txt",
+           "a parked tab under the renamed folder and a tab not read yet follow the new paths");
+    applied(editing.controller(), app::SwitchTab{0});
+    const auto undone =
+        editing.controller().apply_frame(app::HistoryAction{core::HistoryDirection::undo});
+    expect(undone.document.path == std::optional{path_of("C:\\proj\\lib\\a.txt")} &&
+               undone.document.save_state == core::SaveState::saved &&
+               undone.lines.front().text == "text",
+           "the moved tab keeps its unsaved edit and undoes it");
+    expect(editing.files().reads() > 0 &&
+               tab_path(editing.controller().frame(), 2) == "C:\\proj\\memo.txt",
+           "the tab not read yet still waits under its new path");
+}
+
+// 受け入れ 2: ごみ箱でフォルダの下の保存済みのタブとまだ読んでいない文書が閉じる。
+void verify_trash_closes_folder_tabs()
+{
+    Editing editing(
+        shown_at(project),
+        session_of({"C:\\proj\\src\\a.txt", "C:\\proj\\src\\b.txt", "C:\\proj\\README.md"}),
+        holding({"C:\\proj\\src\\a.txt", "C:\\proj\\src\\b.txt", "C:\\proj\\README.md"}));
+    loaded_project(editing);
+    trash_row(editing, 0);
+    const auto closed = trashed(editing, "C:\\proj\\src");
+    expect(closed.tabs.size() == 1 && tab_path(closed, 0) == "C:\\proj\\README.md" &&
+               message_of(closed) == "「src」をごみ箱へ送り、開いていたタブを 2 つ閉じました",
+           "the saved tab and the tab not read yet under the trashed folder close");
+}
+
+// 受け入れ 3: 残した未保存のタブは missing になり、その後の保存は「消された」を聞く（ADR 0202）。
+void verify_kept_tab_asks_on_save()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    editing.reads().stamp_at(std::string(notes_path), app::FileStamp{4, 100});
+    editing.files().hold_stamp(std::string(notes_path), app::FileStamp{4, 100});
+    open_row(editing, 1, notes_path);
+    applied(editing.controller(), app::InsertText{"dirty "});
+    trash_row(editing, 1);
+    const auto kept = trashed(editing, notes_path);
+    editing.files().hold_stamp(std::string(notes_path),
+                               std::unexpected(app::FileFailure::not_found));
+    applied(editing.controller(), app::SaveDocument{path_of(notes_path), core::TextEncoding::utf8});
+    const auto question = editing.controller().delivery().outside_question;
+    expect(kept.document.path == std::optional{path_of(notes_path)} &&
+               editing.files().writes() == 0 && question.has_value() &&
+               question.value().change == app::OutsideChange::missing,
+           "the kept unsaved tab asks where to save instead of recreating the file silently");
+}
+
+// 受け入れ 4: 読みかけのタブを名前の変更・ごみ箱の対象に含むと断る（port を呼ばない）。
+void verify_reading_tab_refused()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    editing.reads().defer_above(2);
+    open_row(editing, 2, "C:\\proj\\README.md");
+    select_row(editing, 2);
+    const auto renaming = key(editing, ExplorerKeyKind::r);
+    const auto trashing = key(editing, ExplorerKeyKind::d);
+    constexpr std::string_view refused =
+        "「README.md」は読み込み中です。読み終わってからもう一度選んでください";
+    expect(!prompt_of(renaming).has_value() && message_of(renaming) == refused &&
+               !prompt_of(trashing).has_value() && message_of(trashing) == refused &&
+               editing.file_entries().touches() == 0,
+           "a tab still being read refuses the rename and the trash");
+}
+
+// 受け入れ 5: 入力行を開いた後に裏の読み直しで行がずれても、対象は開いたときの経路。
+void verify_target_survives_shift()
+{
+    const auto shifted = [](Editing &editing)
+    {
+        applied(editing.controller(), app::WindowActivated{});
+        static_cast<void>(deliver(
+            editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\a.txt", false),
+                      entry_of("C:\\proj\\README.md", false), entry_of(notes_path, false)}));
+    };
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::r));
+    shifted(editing);
+    applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+    static_cast<void>(entered(editing));
+    expect(editing.file_entries().renamed().size() == 1 &&
+               editing.file_entries().renamed().back().first == notes_path,
+           "the rename line keeps the path it was opened on");
+    Editing question(shown_at(project));
+    loaded_project(question);
+    select_row(question, 1);
+    static_cast<void>(key(question, ExplorerKeyKind::d));
+    shifted(question);
+    static_cast<void>(typed(question, "y"));
+    expect(question.file_entries().trashed().size() == 1 &&
+               question.file_entries().trashed().back().path == path_of(notes_path),
+           "the trash question keeps the path it was opened on");
+}
+
+// 受け入れ 6: 問いは合図（WorkCompleted・WindowActivated）では閉じず、ほかの操作（タブの切り替え・
+// 木のクリック）の前に送らずに閉じる。
+void verify_question_and_other_operations()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    open_row(editing, 2, "C:\\proj\\README.md");
+    applied(editing.controller(), app::NewTab{});
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    applied(editing.controller(), app::WorkCompleted{});
+    const auto signalled = editing.controller().apply_frame(app::WindowActivated{});
+    expect(prompt_of(signalled) == std::optional{core::InputLinePrompt::explorer_trash_confirm},
+           "the signals keep the question open");
+    const auto switched = editing.controller().apply_frame(app::SwitchTab{0});
+    expect(!prompt_of(switched).has_value() && switched.active_tab == 0 &&
+               editing.file_entries().trashed().empty(),
+           "switching tabs closes the question without trashing and still switches");
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    applied(editing.controller(), app::PointExplorer{0, app::ExplorerPointing::pressed});
+    const auto clicked =
+        editing.controller().apply_frame(app::PointExplorer{0, app::ExplorerPointing::released});
+    expect(!prompt_of(clicked).has_value() &&
+               selected_of(clicked) == std::optional<std::size_t>{0} &&
+               editing.file_entries().trashed().empty(),
+           "a click in the tree closes the question without trashing and still selects");
+}
+
+// 受け入れ 7: Vim のモードでも問いの答えは入力行の文字（CommandText）で届く。Vim の鍵は問いを
+// 取り消して捨てる（n-1）。
+void verify_vim_question()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    applied(editing.controller(), app::InsertText{"keep"});
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    const auto dropped =
+        editing.controller().apply_frame(app::VimKeyPress{core::VimKey{core::VimCharacter{U'x'}}});
+    expect(!prompt_of(dropped).has_value() && dropped.lines.front().text == "keep" &&
+               editing.file_entries().trashed().empty(),
+           "a Vim key cancels the question and is dropped");
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    static_cast<void>(typed(editing, "y"));
+    expect(editing.file_entries().trashed().size() == 1 &&
+               editing.file_entries().trashed().back().path == path_of(notes_path),
+           "y typed in the Vim mode trashes the chosen row");
+}
+
 // 木の右クリックのメニュー（B3）: 5 行を群の順に並べ、行の要る項目は行を選んでいるときだけ使える。
 // 鍵の表示は木の中の鍵。
 void verify_menu_items()
@@ -566,6 +779,13 @@ void verify_explorer_files_contracts()
     verify_trash_failures();
     verify_trash_vanished();
     verify_quiet_paths();
+    verify_rename_follows_every_tab();
+    verify_trash_closes_folder_tabs();
+    verify_kept_tab_asks_on_save();
+    verify_reading_tab_refused();
+    verify_target_survives_shift();
+    verify_question_and_other_operations();
+    verify_vim_question();
     verify_menu_items();
     verify_menu_opens();
 }
