@@ -206,10 +206,10 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 
 | 決まり | 守り方 | 状態 |
 |---|---|---|
-| 写しを使う frame の判定は純関数 1 つ | `nib_window_tests --idle-play`（表のとおりの真偽） | planned |
-| 写しを通した frame と通さない frame が 0 画素差（A・B・C・幕が薄い / 隠し切る） | `nib_window_tests --idle-play` | planned |
-| 合図でない描き直し・大きさ・DPI で写しを捨てる / 作れなければ全部を描く | `nib_window_tests --idle-play`（作った回と捨てた回を数える） | planned |
-| 演出の間の `CaretMotionTick` は frame の演出のほかの欄を変えない | `nib_tests --idle-play` | planned |
+| 写しを使う frame の判定は純関数 1 つ | `nib_window_tests --idle-play`（表のとおりの真偽・16 行の `frame_backdrop_wanted`） | **active**（`EditorWindow` と renderer がこの関数を呼ぶ配線は planned・窓を作る試験が無い） |
+| 写しを通した frame と通さない frame が 0 画素差（A・B・C・幕が薄い / 隠し切る） | `nib_window_tests --idle-play`（WARP と WIC の 2 つの面・明るい / 暗い配色・題と起動画面と帯と札の模型の窓に `FrameBackdrop` を通す） | **active**（`Direct2DRenderer` の本物の層の順で比べる試験は planned・窓を作る試験が無い） |
+| 合図でない描き直し・大きさ・DPI で写しを捨てる / 作れなければ全部を描く | `nib_window_tests --idle-play`（作った回と捨てた回を数える） | **active**（`FrameBackdrop` の数え: 頼まれない・最初・使い回し・合図でない描き直し・大きさ・DPI・上限超え・大きさ 0・解放） |
+| 演出の間の `CaretMotionTick` は frame の演出のほかの欄を変えない | `nib_tests --idle-play` | **active**（通常・Vim・タブの札を出したままの 3 つ） |
 
 ## 強制
 

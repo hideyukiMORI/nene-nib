@@ -233,7 +233,7 @@ std::expected<void, WindowFailure> EditorWindow::start_rendering()
     // 帯の幅は最初の描画の前に知らせる（アクティブなタブが見える送り量に直る・ADR 0056 の決定 8）。
     static_cast<void>(controller_.apply(application::TitleBarWidth{title_bar_width()}));
     static_cast<void>(controller_.apply(body_view()));
-    if (!draw_frame())
+    if (!draw_frame(RepaintCause::other))
     {
         return std::unexpected(WindowFailure::render);
     }
@@ -494,8 +494,12 @@ std::function<void()> EditorWindow::work_signal() const
     return [window] { static_cast<void>(PostMessageW(window, work_message, 0, 0)); };
 }
 
-void EditorWindow::invalidate() noexcept
+void EditorWindow::invalidate(RepaintCause cause) noexcept
 {
+    // 積んだ理由が 1 つでも other なら other（動きの合図だけで積んだ描き直しだけが
+    // motion_signal）。
+    repaint_cause_ =
+        paint_pending_ && repaint_cause_ == RepaintCause::other ? RepaintCause::other : cause;
     if (window_ != nullptr && !paint_pending_)
     {
         // 失敗した要求は覚えず、次の変更で同じ入口から再要求する。
@@ -505,11 +509,13 @@ void EditorWindow::invalidate() noexcept
 
 void EditorWindow::paint()
 {
+    // 積んだ理由を読んで戻す。積まずに来た WM_PAINT（OS が起こした描き直し）は other。
+    const auto cause = std::exchange(repaint_cause_, RepaintCause::other);
     // 無効領域を先に消してから描く。描いている間に来た変更は次の WM_PAINT が拾う。
     ValidateRect(window_, nullptr);
     // 描画中の再要求を落とさないよう、present より前に次の無効化を受け付ける。
     paint_pending_ = false;
-    present();
+    present(cause);
 }
 
 void EditorWindow::update_title(const application::EditorDelivery &delivery)
@@ -682,12 +688,20 @@ void EditorWindow::change_dpi(WPARAM word, LPARAM data)
     // 物理画素の大きさが変わらなくても DIP の幅は変わる（ADR 0056 の決定 8）。
     send(application::TitleBarWidth{title_bar_width()});
     send(body_view());
-    invalidate();
+    invalidate(RepaintCause::other);
 }
 
-std::expected<void, RenderFailure> EditorWindow::draw_frame()
+std::expected<void, RenderFailure> EditorWindow::draw_frame(RepaintCause cause)
 {
-    text_layouts_.begin_frame();
+    // 写しの上に描く frame（演出だけが進む）は本文の文字組みの保持の frame を回さない（育ても
+    // 捨てもしない・ADR 0203 の 2026-12-09 の追補）。frame の演出の有無は idle_play_running
+    // と同じ。
+    const auto paint = renderer_->prepare_frame(cause, controller_.idle_play_running());
+    const bool whole = paints_whole(paint);
+    if (whole)
+    {
+        text_layouts_.begin_frame();
+    }
     auto frame = controller_.frame();
     // ミニマップを押している間は見えている範囲の面を濃くする（#1487・押しの覚えは窓が持つ）。
     if (frame.minimap.has_value())
@@ -704,8 +718,11 @@ std::expected<void, RenderFailure> EditorWindow::draw_frame()
     const auto drawn =
         frame.layout_failure.has_value()
             ? std::expected<void, RenderFailure>{std::unexpected(RenderFailure::directwrite)}
-            : renderer_->render(frame, timing_);
-    text_layouts_.end_frame();
+            : renderer_->render(frame, timing_, paint);
+    if (whole)
+    {
+        text_layouts_.end_frame();
+    }
     if (drawn)
     {
         presented_.presented(frame.display_pending, timing_);
@@ -736,13 +753,13 @@ void EditorWindow::signal_first_frame()
     send(application::FirstFramePresented{});
 }
 
-void EditorWindow::present()
+void EditorWindow::present(RepaintCause cause)
 {
     if (renderer_ == nullptr)
     {
         return;
     }
-    const auto drawn = draw_frame();
+    const auto drawn = draw_frame(cause);
     if (drawn)
     {
         return;
@@ -780,7 +797,7 @@ void EditorWindow::adopt_device()
     }
     auto provisional_renderer =
         std::exchange(renderer_, std::make_unique<Direct2DRenderer>(std::move(adopted).value()));
-    const auto drawn = draw_frame();
+    const auto drawn = draw_frame(RepaintCause::other);
     if (drawn)
     {
         // 待てなくても差し替えは続ける（子窓を壊すのが 1 frame 早まるだけ）。Commit の取り込みの

@@ -630,6 +630,7 @@ std::expected<void, RenderFailure>
 Direct2DRenderer::create_body_formats(const core::EditorSettings &settings)
 {
     // 書式の寿命をキーに含める。生成が失敗しても古い行番号資源は持ち越さない。
+    backdrop_.discard();
     gutter_layouts_.clear();
     label_format_.Reset();
     palette_layouts_.clear();
@@ -684,6 +685,8 @@ std::expected<void, RenderFailure> Direct2DRenderer::set_language(core::DisplayL
     // 画面の文字の書式の locale が変わる。DPI の変化と同じ道で全部の UI 書式を作り直す（保持の
     // 枠は create_text_formats の入口で書式より先に消える・ADR 0070）。
     formatted_language_ = language;
+    // 書式が変われば窓の絵の写しも古い（ADR 0203 の 2026-12-09 の追補の決定 6）。
+    backdrop_.discard();
     return create_text_formats();
 }
 
@@ -1929,6 +1932,13 @@ void Direct2DRenderer::draw_start_screen(const application::EditorFrame &frame,
                                                guide_keycap_style(frame.palette), new_key, open_key,
                                                folder_key, dpi_, frame.language},
                                start_layouts_);
+    // 写しを作る回は演出を描かず、幕が隠し切る frame でも起動画面を描く（写しは後の薄い frame の
+    // 下地にもなる・ADR 0203 の 2026-12-09 の追補の決定 3）。演出は写しを写した後に重ねる。
+    if (backdrop_.recording())
+    {
+        painter.paint(view, layout.value(), frame.palette, body.band);
+        return;
+    }
     const auto scene = idle_play_scene_of(frame, body, view, layout.value());
     // 幕が不透明なら、起動画面の切り（本文の帯）と同じ矩形を地の色で塗り潰すので、下の起動画面は
     // 1 画素も見えない。描かずに済ませる（#2205）。
@@ -2703,10 +2713,18 @@ std::expected<void, RenderFailure> Direct2DRenderer::draw(const application::Edi
     context_->SetTarget(surface);
     context_->BeginDraw();
     context_->Clear(unpainted());
+    const auto shape = window_shape(frame);
+    draw_window(frame, shape);
+    draw_overlays(frame, shape);
+    gutter_layouts_.end();
+    return ended_window(frame);
+}
+
+WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame)
+{
     const auto size = context_->GetSize();
     const auto width = static_cast<std::int32_t>(size.width);
     const auto height = static_cast<std::int32_t>(size.height);
-    const auto title = core::title_bar_layout(application::title_bar_input(frame, width, dpi_));
     const auto status = status_layout_of(frame, width, height, dpi_);
     // 面が出ていれば本文の枠は面の幅だけ右へ縮めた client から求める（ADR 0162 の決定 2・
     // ADR 0148 の 1 本はそのまま）。面が消えていれば body は client のまま。
@@ -2720,26 +2738,44 @@ std::expected<void, RenderFailure> Direct2DRenderer::draw(const application::Edi
     const auto panes = core::pane_layouts(minimap.body, dpi_, frame.settings.font_size,
                                           core::PaneSplit{frame.layout, frame.share});
     const auto body = core::active_pane_layout(panes, frame.active_side);
-    const auto guide = core::operation_guide_layout(guide_request(frame), body, status, dpi_);
-    draw_title_bar(frame, title);
-    draw_body_area(frame, minimap.body, panes, guide);
-    draw_explorer(frame, explorer);
-    draw_minimap(frame, minimap.panel);
+    return WindowShape{
+        width,  height,   core::title_bar_layout(application::title_bar_input(frame, width, dpi_)),
+        status, explorer, minimap,
+        panes,  body,     core::operation_guide_layout(guide_request(frame), body, status, dpi_)};
+}
+
+void Direct2DRenderer::draw_window(const application::EditorFrame &frame, const WindowShape &shape)
+{
+    draw_title_bar(frame, shape.title);
+    draw_body_area(frame, shape.minimap.body, shape.panes, shape.guide);
+    draw_explorer(frame, shape.explorer);
+    draw_minimap(frame, shape.minimap.panel);
     // 長いモードの文（`(insert) VISUAL BLOCK` など）に届く案内は出さない（#1658）。
-    draw_status_guide(
-        frame, core::status_guide_fitted(guide, status, dpi_, draw_status_bar(frame, status)));
-    draw_open_palette(frame, width, height);
+    draw_status_guide(frame, core::status_guide_fitted(shape.guide, shape.status, dpi_,
+                                                       draw_status_bar(frame, shape.status)));
+}
+
+void Direct2DRenderer::draw_overlays(const application::EditorFrame &frame,
+                                     const WindowShape &shape)
+{
+    const auto &title = shape.title;
+    const auto &status = shape.status;
+    draw_open_palette(frame, shape.width, shape.height);
     // 補完の面は本文とステータスバーの上・札とメニューの下（面が開いている間は入力行も Ctrl+P の
     // 面も無い・ADR 0190 の決定 5）。
-    draw_completion(frame, core::LayoutRect{0, title.band.bottom, width, status.band.top});
-    draw_settings(frame, core::LayoutRect{0, title.band.bottom, width, status.band.top});
+    draw_completion(frame, core::LayoutRect{0, title.band.bottom, shape.width, status.band.top});
+    draw_settings(frame, core::LayoutRect{0, title.band.bottom, shape.width, status.band.top});
     // 札は面の上・右クリックのメニューの下（メニューが開いている間は出ない・#1789）。
     draw_tab_tip(frame, title);
-    draw_hover_tip(frame, minimap.body);
-    draw_signature_tip(frame, minimap.body, body.content);
-    draw_link_card(frame, minimap.body);
-    draw_context_menu(frame, width, height);
-    gutter_layouts_.end();
+    draw_hover_tip(frame, shape.minimap.body);
+    draw_signature_tip(frame, shape.minimap.body, shape.body.content);
+    draw_link_card(frame, shape.minimap.body);
+    draw_context_menu(frame, shape.width, shape.height);
+}
+
+std::expected<void, RenderFailure>
+Direct2DRenderer::ended_window(const application::EditorFrame &frame)
+{
     D2D1_TAG failed_first = 0;
     D2D1_TAG failed_second = 0;
     const auto ended = context_->EndDraw(&failed_first, &failed_second);
@@ -2822,7 +2858,8 @@ std::expected<void, RenderFailure> Direct2DRenderer::acquire_surface()
 }
 
 std::expected<void, RenderFailure> Direct2DRenderer::render(const application::EditorFrame &frame,
-                                                            application::TimingPort &timing)
+                                                            application::TimingPort &timing,
+                                                            FramePaint paint)
 {
     const auto localized = set_language(frame.language);
     if (!localized)
@@ -2844,11 +2881,7 @@ std::expected<void, RenderFailure> Direct2DRenderer::render(const application::E
     {
         return acquired;
     }
-    auto drawn = draw(frame, surface_.Get());
-    if (!drawn && minimap_failed_)
-    {
-        drawn = redraw_without_minimap_bitmap(frame);
-    }
+    const auto drawn = drawn_frame(frame, paint);
     if (!drawn)
     {
         return drawn;
@@ -2879,6 +2912,7 @@ Direct2DRenderer::redraw_without_minimap_bitmap(const application::EditorFrame &
 
 std::expected<void, RenderFailure> Direct2DRenderer::resize(UINT width, UINT height)
 {
+    backdrop_.discard();
     context_->SetTarget(nullptr);
     surface_.Reset();
     const auto resized = swap_chain_->ResizeBuffers(
@@ -2894,6 +2928,8 @@ std::expected<void, RenderFailure> Direct2DRenderer::resize(UINT width, UINT hei
 std::expected<void, RenderFailure> Direct2DRenderer::set_dpi(std::uint32_t dpi)
 {
     dpi_ = dpi;
+    // DPI が変われば窓の絵の写しも捨てる（ADR 0203 の 2026-12-09 の追補の決定 6）。
+    backdrop_.discard();
     // 文字の大きさは書式に焼かれているので、DPI が変わったら作り直す（ADR 0008 の決定 6）。
     return create_text_formats();
 }

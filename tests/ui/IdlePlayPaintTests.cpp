@@ -509,5 +509,6 @@ void verify_idle_play_paint()
     verify_unravel_layouts();
     verify_window_parts();
     verify_idle_play_timers();
+    verify_idle_play_backdrop();
 }
 } // namespace nenenib::tests::ui

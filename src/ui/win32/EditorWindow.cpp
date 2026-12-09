@@ -3,6 +3,7 @@
 
 #include "BodyLayout.hpp"
 #include "CancelComposition.hpp"
+#include "CaretMotionTick.hpp"
 #include "CommitText.hpp"
 #include "DeliveryFacts.hpp"
 #include "DeliveryStep.hpp"
@@ -15,6 +16,7 @@
 #include "MinimapLayout.hpp"
 #include "PaneLayouts.hpp"
 #include "PreviewTick.hpp"
+#include "RepaintCause.hpp"
 #include "SettingsChoiceTimeout.hpp"
 #include "SplitLayout.hpp"
 #include "TabTipTick.hpp"
@@ -70,7 +72,7 @@ void EditorWindow::refresh_appearance()
     // 状態遷移は controller だけが行い、窓は返ってきた表示値を写す（ARC-011）。
     const auto delivery = controller_.apply(application::RefreshAppearance{});
     apply_backdrop(delivery);
-    invalidate();
+    invalidate(RepaintCause::other);
 }
 
 void EditorWindow::resize()
@@ -314,7 +316,11 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
     // 何も変えなかった合図は積まない（ADR 0155 の追補・#813）。
     if (delivery.repaint)
     {
-        invalidate();
+        // 動きの合図だけで積んだ描き直しは、窓の絵の写しの上に描けることがある（ADR 0203 の
+        // 2026-12-09 の追補の決定 2）。どれか 1 つでもほかの意図なら全部を描く。
+        invalidate(std::holds_alternative<application::CaretMotionTick>(intent)
+                       ? RepaintCause::motion_signal
+                       : RepaintCause::other);
     }
     update_title(delivery);
     announce(delivery);
