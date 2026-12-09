@@ -4,14 +4,17 @@
 // 送った後のタブの片付け（保存済みは閉じ、未保存は残す・最後の 1 枚は無題を置く）、操作の後の
 // 親フォルダの読み直しと行の選び、失敗の 1 行、静かな道（起動・開く・切り替え・保存・打鍵は
 // FileEntryPort を呼ばない）を見る。port はどれも替え玉で、時刻・スレッド・OS には触れない。
+#include "AutosaveTick.hpp"
 #include "CancelCommand.hpp"
 #include "ChooseContextMenu.hpp"
+#include "Column.hpp"
 #include "CommandEdit.hpp"
 #include "CommandText.hpp"
 #include "ContextMenu.hpp"
 #include "ContextMenuKind.hpp"
 #include "ContextMenuView.hpp"
 #include "EditCommand.hpp"
+#include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
@@ -20,33 +23,53 @@
 #include "ExplorerAction.hpp"
 #include "ExplorerKey.hpp"
 #include "ExplorerKeyKind.hpp"
+#include "ExplorerPointing.hpp"
 #include "ExplorerView.hpp"
 #include "FileEntryFailure.hpp"
+#include "FileFailure.hpp"
 #include "FilePath.hpp"
+#include "FileStamp.hpp"
 #include "FolderBatch.hpp"
 #include "FolderEntry.hpp"
 #include "FolderProgress.hpp"
+#include "HistoryAction.hpp"
+#include "HistoryDirection.hpp"
 #include "InputLinePrompt.hpp"
 #include "InsertText.hpp"
+#include "LineNumber.hpp"
 #include "NewTab.hpp"
 #include "OpenExplorerMenu.hpp"
+#include "OutsideChange.hpp"
+#include "OutsideQuestion.hpp"
+#include "PasteCommand.hpp"
+#include "PointExplorer.hpp"
 #include "RunExplorerAction.hpp"
 #include "SaveDocument.hpp"
+#include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "ScriptedFileEntries.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedFolders.hpp"
+#include "SelectEditMode.hpp"
+#include "Session.hpp"
+#include "SessionTab.hpp"
 #include "SubmitCommand.hpp"
+#include "SwitchTab.hpp"
 #include "TestSupport.hpp"
 #include "TextEncoding.hpp"
+#include "TextPosition.hpp"
 #include "ToggleExplorer.hpp"
 #include "TrashOutcome.hpp"
+#include "VimKey.hpp"
+#include "VimKeyPress.hpp"
 #include "VisibleLines.hpp"
+#include "WindowActivated.hpp"
 #include "WorkCompleted.hpp"
 
 #include <array>
 #include <cstddef>
 #include <expected>
+#include <functional>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -65,6 +88,7 @@ using app::ExplorerKeyKind;
 using app::FolderProgress;
 
 constexpr std::string_view project = "C:\\proj";
+constexpr std::string_view notes_path = "C:\\proj\\notes.txt";
 
 [[nodiscard]] core::FilePath path_of(std::string_view text)
 {
@@ -378,6 +402,32 @@ void verify_trash_failures()
     expect(message_of(quiet) == "-", "a cancelled trash tells nothing");
 }
 
+// 完全に消えた（recycled_permanently・レビュー m-2）: タブは閉じずに missing にし、親を読み直す。
+// missing の印は保存で見える（同じファイルへの保存でも新しいファイルとして親を読み直す）。
+void verify_trash_vanished()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    open_row(editing, 2, "C:\\proj\\README.md");
+    const auto tabs = editing.controller().frame().tabs.size();
+    trash_row(editing, 2);
+    const auto listed = editing.folders().entry_requests();
+    const auto vanished = trashed(editing, "C:\\proj\\README.md",
+                                  std::unexpected(app::FileEntryFailure::recycled_permanently));
+    expect(vanished.tabs.size() == tabs &&
+               vanished.document.path == std::optional{path_of("C:\\proj\\README.md")} &&
+               message_of(vanished) == "「README.md」はごみ箱に入らず、完全に消えました" &&
+               editing.folders().entry_requests() == listed + 1,
+           "a file gone for good keeps its tab, tells one line and lists the parent again");
+    static_cast<void>(deliver(
+        editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\notes.txt", false)}));
+    const auto before_save = editing.folders().entry_requests();
+    applied(editing.controller(),
+            app::SaveDocument{path_of("C:\\proj\\README.md"), core::TextEncoding::utf8});
+    expect(editing.folders().entry_requests() == before_save + 1,
+           "the kept tab is marked missing, so saving it lists the parent as a new file");
+}
+
 // 静かな道（ADR 0204 の決定 10）: 起動・開く・切り替え・保存・打鍵は FileEntryPort を呼ばない。
 void verify_quiet_paths()
 {
@@ -464,6 +514,7 @@ void verify_explorer_files_contracts()
     verify_trash_question();
     verify_trash_tabs();
     verify_trash_failures();
+    verify_trash_vanished();
     verify_quiet_paths();
     verify_menu_items();
     verify_menu_opens();

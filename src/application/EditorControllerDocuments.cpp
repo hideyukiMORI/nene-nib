@@ -929,8 +929,14 @@ std::optional<DocumentReadFinished> EditorController::take_arrived(std::uint64_t
 // 採らない（追補 2・5）。録画（`q`）は窓の値で文書に依らないので留めない。
 bool EditorController::reads_held() const noexcept
 {
-    return state_.tab_walking() || state_.command_input().has_value() ||
-           state_.composition().has_value() || vim_waiting(state_);
+    return user_midway() || state_.command_input().has_value();
+}
+
+// 使う人の操作の途中（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち）。揃った読みとごみ箱の結果
+// （#1014 のレビュー m-3）は、これが終わった後の意図の出口で採る。
+bool EditorController::user_midway() const noexcept
+{
+    return state_.tab_walking() || state_.composition().has_value() || vim_waiting(state_);
 }
 
 // 留めた結果を頼んだ順に採る（追補 2・4）。開く要求は先に頼んだ開く要求が揃うまで待ち、

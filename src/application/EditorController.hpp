@@ -221,6 +221,7 @@
 #include "TitleBarInput.hpp"
 #include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
+#include "TrashOutcome.hpp"
 #include "TrashQuestion.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
@@ -699,6 +700,9 @@ class EditorController final
     [[nodiscard]] std::optional<DocumentReadFinished> take_arrived(std::uint64_t ticket);
     // 歩き・入力行・面・IME の変換中・Vim の待ちの最中か（揃った結果を採らない・追補 2・5）。
     [[nodiscard]] bool reads_held() const noexcept;
+    // 使う人の操作の途中か（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち）。裏の結果を留める側の
+    // 1 本（reads_held と、ごみ箱の結果の settle_trashes が読む・#1014 のレビュー m-3）。
+    [[nodiscard]] bool user_midway() const noexcept;
     // 留めた結果を頼んだ順に採る（追補 2・4）。開く要求は open_read か answer_unopened へ、タブの
     // 読みは finish_tab_read へ渡す。
     void settle_reads();
@@ -1637,8 +1641,11 @@ class EditorController final
     void follow_explorer_change(const core::FilePath &folder, std::optional<core::FilePath> wanted);
     void select_wanted_explorer_row(const core::FilePath &folder);
     void collect_trashes();
+    void settle_trashes();
+    void settle_trash_outcome(const TrashOutcome &outcome);
     void collect_shell_requests();
     void settle_trashed(const core::FilePath &gone);
+    void follow_gone_entry(const core::FilePath &gone);
     [[nodiscard]] std::pair<std::size_t, std::size_t>
     close_trashed_tabs(const core::FilePath &gone);
     void finish_trashed_close(bool any_closed, bool close_active);
@@ -2645,6 +2652,9 @@ class EditorController final
     // ごみ箱へ送る頼みの券と、結果を待っている数（#1014）。
     std::uint64_t trash_tickets_ = 0;
     std::size_t trashes_pending_ = 0;
+    // 引いたがまだ片付けていないごみ箱の結果（届いた順・レビュー m-3）。settle_trashes
+    // だけが空にする。
+    std::vector<TrashOutcome> trash_shelf_;
     // 写している途中の意図の深さと、いちばん外の意図の入口の印（ADR 0137 の追補 #1625）。apply の
     // 入口と出口が整数を書くだけで、例外で抜けると深さは戻らない（落ちたときは「意図の中」と読む）。
     std::size_t intent_depth_ = 0;

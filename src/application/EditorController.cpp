@@ -761,6 +761,9 @@ void EditorController::settle_tab_walk_before(bool keeps_walk)
 // 全部をここで拾い、編集の経路ごとに書かない。印が無ければ欄を 1 つ読むだけで抜ける。
 void EditorController::settle_transient()
 {
+    // 棚に残したごみ箱の結果も同じ出口で片付ける（歩き・変換・Vim の待ちの間は留める・#1014 の
+    // レビュー m-3）。タブを閉じ得るので、下の片付けより先。
+    settle_trashes();
     // 同じ意図の出口で、確定の外で閉じたオペレータ待ちの入力行の待ちも捨てる（#1549）。
     settle_vim_line();
     // 全文検索の検索語の変化・面の閉じ・開いた当たりのキャレットも同じ出口で拾い、入力行の編集の

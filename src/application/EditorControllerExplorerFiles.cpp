@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -456,25 +457,49 @@ void EditorController::collect_shell_requests()
     collect_trashes();
 }
 
-// ごみ箱の結果（WorkCompleted の中・頼んでいなければ呼ばない）。送れたらタブを片付けて親を
-// 読み直し、失敗は 1 行。
+// ごみ箱の結果（WorkCompleted の中・頼んでいなければ呼ばない）。引いた結果は棚に置き、片付けは
+// 意図の出口の settle_trashes が行う（静かなときは同じ合図の出口）。
 void EditorController::collect_trashes()
 {
     if (trashes_pending_ == 0)
     {
         return;
     }
-    const auto outcomes = ports_.file_entries.collect();
+    auto outcomes = ports_.file_entries.collect();
     trashes_pending_ -= std::min(trashes_pending_, outcomes.size());
-    for (const TrashOutcome &outcome : outcomes)
+    trash_shelf_.insert(trash_shelf_.end(), std::make_move_iterator(outcomes.begin()),
+                        std::make_move_iterator(outcomes.end()));
+}
+
+// 棚のごみ箱の結果を片付ける（意図の出口の 1 か所・settle_transient から）。Ctrl+Tab の歩き・本文の
+// 変換・Vim の待ちの間は棚に残し、それらが終わった後の最初の意図の出口で片付ける（レビュー m-3・
+// 合図はタブを閉じない）。送れたらタブを片付けて親を読み直し、失敗は 1 行。
+void EditorController::settle_trashes()
+{
+    if (trash_shelf_.empty() || user_midway())
     {
-        if (!outcome.result.has_value())
-        {
-            notify_entry_failure(outcome.result.error(), entry_name_of(outcome.path));
-            continue;
-        }
-        settle_trashed(outcome.path);
+        return;
     }
+    for (const TrashOutcome &outcome : std::exchange(trash_shelf_, {}))
+    {
+        settle_trash_outcome(outcome);
+    }
+}
+
+// ごみ箱の結果 1 つ。完全に消えた（決定 5 の (ii)・レビュー m-2）はタブを閉じずに missing
+// にし、親を読み直す（本文は残り、次の保存は ADR 0202 の道）。
+void EditorController::settle_trash_outcome(const TrashOutcome &outcome)
+{
+    if (outcome.result.has_value())
+    {
+        settle_trashed(outcome.path);
+        return;
+    }
+    if (outcome.result.error() == FileEntryFailure::recycled_permanently)
+    {
+        follow_gone_entry(outcome.path);
+    }
+    notify_entry_failure(outcome.result.error(), entry_name_of(outcome.path));
 }
 
 // 送った項目の下のタブ（hide の決め 2026-12-08）: 未保存でないタブは閉じ、未保存のタブは聞かずに
@@ -482,12 +507,7 @@ void EditorController::collect_trashes()
 void EditorController::settle_trashed(const core::FilePath &gone)
 {
     const auto [closed, kept] = close_trashed_tabs(gone);
-    state_ = state_.with_paths_missing(gone);
-    const auto parent = core::folder_of(gone);
-    if (parent.has_value())
-    {
-        follow_explorer_change(parent.value(), std::nullopt);
-    }
+    follow_gone_entry(gone);
     // {1} は最初の数（閉じた数・閉じていなければ残した数）、{2} は両方あるときの残した数。
     const std::string first_count = std::to_string(closed > 0 ? closed : kept);
     const std::string kept_count = std::to_string(kept);
@@ -496,6 +516,17 @@ void EditorController::settle_trashed(const core::FilePath &gone)
         {"{0}", first_count, kept_count});
     const auto [before, after] = core::first_slot_split(text);
     state_ = state_.with_command_message(detail::named_line(before, entry_name_of(gone), after));
+}
+
+// 無くなった項目 gone の下に残るタブを missing にし（保存のときに聞く）、親を 1 つ読み直す。
+void EditorController::follow_gone_entry(const core::FilePath &gone)
+{
+    state_ = state_.with_paths_missing(gone);
+    const auto parent = core::folder_of(gone);
+    if (parent.has_value())
+    {
+        follow_explorer_change(parent.value(), std::nullopt);
+    }
 }
 
 // gone の下のタブを片付け、閉じた数と残した数を返す。脇のタブを後ろから閉じる（位置がずれない）。
