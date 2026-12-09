@@ -3,6 +3,7 @@
 #include "IdlePlay.hpp"
 #include "IdlePlayTimer.hpp"
 #include "MapTimer.hpp"
+#include "RepaintCause.hpp"
 #include "TabTipTimer.hpp"
 
 #include <windows.h>
@@ -88,6 +89,23 @@ using IdlePlayStep = std::pair<std::uint32_t, std::uint32_t>;
                                                       std::optional<IdlePlayStep> now) noexcept
 {
     return moving || sparking || !now.has_value() || sent != now;
+}
+
+// この描き直しを窓の絵の写しの上に描いてよいか（ADR 0203 の 2026-12-09 の追補の決定 2・#2205）。
+// 描き直しを起こしたのが動きの合図だけで、キャレットの動きも粒も生きておらず、frame に演出が在る
+// ときだけ。frame の中身は比べない（合図が演出のほかに frame の何も変えないことは application の
+// 試験 `nib_tests --idle-play` が縛る）。
+[[nodiscard]] constexpr bool frame_backdrop_wanted(RepaintCause cause, bool moving, bool sparking,
+                                                   bool idle_play_shown) noexcept
+{
+    switch (cause)
+    {
+    case RepaintCause::motion_signal:
+        return !moving && !sparking && idle_play_shown;
+    case RepaintCause::other:
+        return false;
+    }
+    std::unreachable();
 }
 
 // WM_TIMER の wParam を窓のタイマーへ写す。窓が張っていない番号は値なし。
