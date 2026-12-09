@@ -181,6 +181,36 @@ hide は動く案のページを見て D135 を決めた: 起動画面（何も�
 - 追補 2 の字体（起動画面の書式で描かない・重ねて入れ替える）でよいか。描くなら `IdleGlyph` に書式の印を足し、painter が起動画面の書式（`start_title_format_` `explorer_format_`）でも字組みを作ることになる。
 - 速さと寸法（1 周 760 frame・離れるのに 100 frame・戻るのに 76 frame・左から右まで 110 frame の遅れ・accent は 22 frame・揺れは横 0.9 升 / 縦 0.5 行）は動く案のページの値を写した。hide の試用で見る点。
 
+## 追補（2026-12-09・#2205・演出だけが進む frame は窓の絵の写しの上に描く）
+
+- 状態: 提案（設計席 2026-12-09・hide の指示「ADR に触ってよい」2026-12-08。受理は実機の前後の CPU と独立レビューで）
+- 文脈: 実測（2026-12-08・`out/reports/done-2205-idle-cost.md`）で、演出の合図 1 回（約 720〜770 µs）の 75〜80% は「窓の全部を D2D で描いて present する」費用で、演出の絵そのものは 5〜14% だった。演出の間に変わるのは本文の帯の中の演出だけで、タイトルバー・タブ・ステータスバー・起動画面の行は同じ絵を毎回描き直している。
+
+### 決定
+
+1. **演出だけが進む frame は、演出の無い窓の絵の写しを描く先へ写してから、`IdlePlayPainter` を重ねる。** 写しは ui の 1 型 `FrameBackdrop` が持つ `ID2D1Bitmap1` 1 枚（描く先と同じ画素形式・alpha・DPI・大きさ）。決定 6 の「起動画面の後に `IdlePlayPainter` の 1 層」は絵としては変わらない（下に在る物が、描いた命令か、その写しかの違いだけ）。
+2. **写しを使ってよい frame を決めるのは ui の純関数 1 つ。** 「この描き直しを起こしたのは動きの合図（`CaretMotionTick`）で、キャレットの動きも粒も生きておらず、frame に演出が在る」ときだけ（`WindowTimer.hpp`・`caret_motion_tick_wanted` の隣）。それ以外の描き直し（ほかのどの意図でも・大きさ・DPI・device の作り直し）は、**写しを捨ててから**今の道で全部を描く。frame の中身を比べて決めない（比べる所を増やさない）。
+3. **写しを作るのは、決定 2 の frame で写しが無いとき。** 今の `draw` と同じ命令の列を「演出なし」で写しへ 1 回描き、続けて同じ frame の中で写しを写して演出を重ねる。写しを作る回は、幕が隠し切る frame でも起動画面を描く（写しは後の薄い frame の下地にもなる）。
+4. **写すときは alpha ごとそのまま写す**（窓は地が透ける所を持つ・混ぜない）。写しを通した frame と通さない frame は 0 画素差（試験で縛る）。
+5. **写しを作れない（大きさが device の上限を超える・`CreateBitmap` の失敗）ときは、今の道で全部を描く。** 知らせにしない・描画の失敗（`RenderFailure`）にしない。2026-12-08 の「幕が隠し切る frame は起動画面を描かない」はこの道のために残す。
+6. **写しを捨てる所**: 決定 2 に当たらない描き直しの入口・演出が無い frame・大きさと DPI の変更・device lost の作り直し・renderer の解放。持つのは演出の間だけで、大きさは窓の画素 × 4 バイト。
+7. **変えない物**: 毎 frame の仕組みは `WindowTimer::caret_motion` の 1 本・絵は core の純関数・`Present(0, 0)` と swap chain と DirectComposition の作り（ADR 0007 / 0132。back buffer は毎回全部が正しい絵・本窓に結ぶ物は増やさない）・`BodyTextLayouts` `PaletteRowLayouts` `write_status` の保持（写しをそこへ入れない）・速さのゲートの 8 本・見た目（画素）。
+8. **採らなかった形**: `Present1` の dirty rect（D2D は窓の全部を描くままで、減るのは合成の一部だけ）・帯だけを描き直す（flip model の back buffer に前の絵が残る事に頼る）・演出を別の DirectComposition の visual に分ける（swap chain がもう 1 つ要り、大きさ・DPI・device lost・覆いの子窓の道が 2 本になる・ADR 0132 の近く）。写しの形で足りなければ、実測の後に改めて考える。
+
+### 残る穴
+
+- 決定 2 は「動きの合図が、演出のほかに frame の何も変えない」事に頼る。将来、合図の frame で演出のほかの欄を変える物が入ると、写しの古い絵が出る。application の試験（演出の間の `CaretMotionTick` の前と後で、frame の演出のほかの欄が変わらない）で縛る。
+- 写しを作る回は 1 frame が約 2 倍の費用になる（演出の始まりと、合図でない描き直しの後の 1 回ずつ。`AutosaveTick` は 30 秒おき）。
+
+### 強制（この追補の分）
+
+| 決まり | 守り方 | 状態 |
+|---|---|---|
+| 写しを使う frame の判定は純関数 1 つ | `nib_window_tests --idle-play`（表のとおりの真偽） | planned |
+| 写しを通した frame と通さない frame が 0 画素差（A・B・C・幕が薄い / 隠し切る） | `nib_window_tests --idle-play` | planned |
+| 合図でない描き直し・大きさ・DPI で写しを捨てる / 作れなければ全部を描く | `nib_window_tests --idle-play`（作った回と捨てた回を数える） | planned |
+| 演出の間の `CaretMotionTick` は frame の演出のほかの欄を変えない | `nib_tests --idle-play` | planned |
+
 ## 強制
 
 | 対象 | 状態 |
