@@ -24,13 +24,13 @@
 #include "InputLinePrompt.hpp"
 #include "OpenExplorerMenu.hpp"
 #include "OpenedAs.hpp"
-#include "SaveState.hpp"
 #include "SearchLine.hpp"
 #include "TrashOutcome.hpp"
 #include "TrashQuestion.hpp"
 #include "TrashRequest.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
+#include "UnsavedTab.hpp"
 
 #include <algorithm>
 #include <array>
@@ -505,6 +505,9 @@ std::pair<std::size_t, std::size_t> EditorController::close_trashed_tabs(const c
     std::size_t closed = 0;
     std::size_t kept = 0;
     bool close_active = false;
+    // 未保存の判定は帯の表示値の 1 本（tab_unsaved・レビュー m-6）。後ろから閉じるので、まだ見て
+    // いない位置の表示値はずれない。
+    const auto tabs = documents();
     for (std::size_t position = state_.tab_count(); position-- > 0;)
     {
         const auto path = detail::tab_path_at(state_, position);
@@ -512,7 +515,7 @@ std::pair<std::size_t, std::size_t> EditorController::close_trashed_tabs(const c
         {
             continue;
         }
-        if (tab_unsaved_at(position))
+        if (tab_unsaved(tabs, position))
         {
             ++kept;
             continue;
@@ -546,38 +549,51 @@ void EditorController::finish_trashed_close(bool any_closed, bool close_active)
     reveal_active_tab();
 }
 
-// 面の R（#2226）とファイル操作の鍵（#1014）。ファイル操作は F1 の一覧と同じ入口へ。
+// 面の R（#2226）とファイル操作の鍵（#1014）。ファイル操作は F1 の一覧と同じ入口へ。ほかの鍵は
+// accept(ExplorerKey) が受け持ち、ここへは来ない（値が増えたら落ちる・CPP-002・レビュー n-5）。
 void EditorController::run_explorer_command_key(ExplorerKeyKind key)
 {
-    using KeyAction = std::pair<ExplorerKeyKind, ExplorerAction>;
-    static constexpr std::array<KeyAction, 6> actions{{
-        {ExplorerKeyKind::a, ExplorerAction::new_file},
-        {ExplorerKeyKind::capital_a, ExplorerAction::new_folder},
-        {ExplorerKeyKind::r, ExplorerAction::rename},
-        {ExplorerKeyKind::f2, ExplorerAction::rename},
-        {ExplorerKeyKind::d, ExplorerAction::trash},
-        {ExplorerKeyKind::delete_key, ExplorerAction::trash},
-    }};
-    const auto found = std::ranges::find(actions, key, &KeyAction::first);
-    if (found == actions.end())
+    switch (key)
     {
+    case ExplorerKeyKind::capital_r:
         refresh_explorer(true);
         return;
+    case ExplorerKeyKind::a:
+        begin_explorer_action(ExplorerAction::new_file);
+        return;
+    case ExplorerKeyKind::capital_a:
+        begin_explorer_action(ExplorerAction::new_folder);
+        return;
+    case ExplorerKeyKind::r:
+    case ExplorerKeyKind::f2:
+        begin_explorer_action(ExplorerAction::rename);
+        return;
+    case ExplorerKeyKind::d:
+    case ExplorerKeyKind::delete_key:
+        begin_explorer_action(ExplorerAction::trash);
+        return;
+    case ExplorerKeyKind::j:
+    case ExplorerKeyKind::k:
+    case ExplorerKeyKind::h:
+    case ExplorerKeyKind::l:
+    case ExplorerKeyKind::enter:
+    case ExplorerKeyKind::esc:
+    case ExplorerKeyKind::down:
+    case ExplorerKeyKind::up:
+    case ExplorerKeyKind::left:
+    case ExplorerKeyKind::right:
+    case ExplorerKeyKind::g:
+    case ExplorerKeyKind::capital_g:
+    case ExplorerKeyKind::home:
+    case ExplorerKeyKind::end:
+    case ExplorerKeyKind::page_up:
+    case ExplorerKeyKind::page_down:
+    case ExplorerKeyKind::slash:
+    case ExplorerKeyKind::question:
+    case ExplorerKeyKind::n:
+    case ExplorerKeyKind::capital_n:
+        return;
     }
-    begin_explorer_action(found->second);
-}
-
-// 帯の位置 position のタブが未保存か（アクティブは履歴の位置、脇の束は置いたときの表示値・まだ
-// 読んでいない文書は未保存にならない）。
-bool EditorController::tab_unsaved_at(std::size_t position) const
-{
-    if (position == state_.active_tab())
-    {
-        return save_state_of(state_.document(), state_.history().content_position()) !=
-               core::SaveState::saved;
-    }
-    const auto *bundle = state_.parked_bundle_at(position);
-    return bundle != nullptr && bundle->view.save_state != core::SaveState::saved;
 }
 
 // 木の右クリックのメニューを開く（#1014・ADR 0204 の決定 4）。入力行・変換の間と面が出ていない

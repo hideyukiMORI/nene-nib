@@ -1649,7 +1649,6 @@ class EditorController final
     void run_explorer_menu_row(core::EditorOperation operation);
     [[nodiscard]] std::string menu_row_key(const ContextMenuOpen &menu,
                                            core::EditorOperation operation) const;
-    [[nodiscard]] bool tab_unsaved_at(std::size_t position) const;
     [[nodiscard]] bool answered_question(std::string_view utf8);
     // イージーモーション（ADR 0163・EditorControllerEasyMotion.cpp）。1
     // 文字の入力行の文字を跳び先の
