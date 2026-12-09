@@ -434,8 +434,8 @@ void verify_trash_waits_for_walk_composition_and_vim()
     expect(pending == printed(waiting.controller().apply_frame(WorkCompleted{})),
            "a trash result while a Vim operator waits changes nothing");
     // 窓の打鍵は apply の 1 本（意図の出口を通る）。harness の press_vim_key は出口を通らない。
-    const auto finished = waiting.controller().apply_frame(
-        app::VimKeyPress{core::VimKey{core::VimCharacter{U'w'}}});
+    const auto finished =
+        waiting.controller().apply_frame(app::VimKeyPress{core::VimKey{core::VimCharacter{U'w'}}});
     expect(settled(waiting, finished, waiting_tabs) &&
                whole_vim_body(waiting.controller()) == "two three four",
            "the operator finishes on the same text and the trash result settles after it");
