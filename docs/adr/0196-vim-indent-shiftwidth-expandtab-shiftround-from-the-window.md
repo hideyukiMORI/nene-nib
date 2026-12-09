@@ -69,6 +69,31 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 - `smartindent` の 1 段深く・浅くは `deepened` / `shallower` の小さな式（Vim の open_line の did_si と ins_try_si の式・sr なら先に切り下げる）で、`shifted_columns` の丸めとは別の意味（Vim でも別の式）。
 - 'smartindent' の値は `VimIndent.smart_indent`（窓の記憶・保存しない・決めた 2 の段で保存を決める）。印（Vim の `can_si` `did_si` `can_si_back` `old_indent`）は `VimState.indent_marks` で、新しい行に入るときの印を作るのは `opened_marks` の 1 本（open_line と行単位の `c` が呼ぶ）。
 
+## 追補（2026-12-09・#2231・字下げをまとめて Tab ⇔ 空白に変える：F1 の操作 2 つと `:retab`）
+
+hide の求め（2026-12-09・「一括でインデントをタブに変更したりスペースに変更したりする機能が欲しい」）で、決めた 5 の「`:retab` は入れない」を改め、1.4.0 に入れる。`tabstop` は今までどおり 8 の固定（`vim_tab_stop`）で、`:retab {N}` の 8 以外は入れない。
+
+1. **作り直しは core の純関数**（`src/core/Retab.hpp`）。Vim の `:retab` の 1 行は `vim_retabbed_line(行, bang, expandtab)`、F1 の操作の行頭の字下げは `indent_reformed(字下げ, IndentReform{form, shift_columns})`、F1 の操作の編集の列は `indent_reform_edits`。どれも Tab の止まりは `vim_tab_stop`、1 文字の桁は `column_advance`、字下げの桁は `indent_cells` を通る（新しい桁の数え方を作らない）。
+2. **F1 の操作「字下げを空白にする」「字下げを Tab にする」**（`EditorOperation::indent_to_spaces` / `indent_to_tabs`・意図 `RetabIndent{IndentForm}`・`EditorControllerRetab.cpp`）。鍵なしで、通常モードと Vim の両方の F1 の一覧に出る。
+   - 変えるのは**行頭の字下げだけ**（行の途中の Tab と空白には触らない）。選択があれば選択の掛かる行（Vim の VISUAL は Vim の規則の範囲・矩形は覆う行・選択が次の行の頭で終わるならその行は含めない）、無ければ文書の全部。
+   - 空白にする: 字下げの桁と同じ数の空白（見た目の桁を変えない）。Tab にする: 字下げの桁を字下げの幅（`vim_shift_columns`・`sw=0` は 8）で割った段の数の Tab と余りの空白。**見た目の桁は変わり得る**（`sw=4` の空白 4 つは Tab 1 つ＝表示は 8 桁）。段の数を保つ変換で、Tab の表示の幅を変えられる版（`tabstop`）までの限界。
+   - 本文は変わる行の字下げだけを `apply_block` の 1 回（undo 1 単位）で置き換え、Vim の VISUAL は NORMAL へ戻す（整形と同じ）。キャレットと選択の端は同じ行の同じ所へ写し、字下げの中（頭を除く）にあった端は作り直した字下げの終わりへ寄せる。
+   - 知らせは「N 行の字下げを変えました」。変わる行が無ければ本文に触れず（undo の単位を作らず）「変える字下げがありません」。
+   - 字下げの幅を読むのは `EditorController::retab_shift_columns` の 1 か所（今は窓の記憶の `vim_indent()`）。値の置き場（既定 ＋ 文書ごとの上書き・#1991）が入ったら、効く値を返す関数へここだけを読み替える。
+3. **Vim の `:[range]ret[ab][!] [8]`**（`ExLineVerb::retab_lines`・`VimStepRetab.cpp` の `ex_retabbed`）。範囲が無ければ本文の全体（Vim の EX_DFLALL）。振る舞いは Vim 9.1.0004 の実測（`D:/NeNeNib/temp/2231-retab/probe.py`）に合わせる。
+   - noexpandtab は Tab を含む空白の並び（行頭・途中・行末）を Tab ＋ 空白に作り直す。`!` は 2 つ以上の空白だけの並びも、短くなるときだけ Tab にする。expandtab は Tab を含む並びを全部空白にする（`:retab!` も同じ）。
+   - 本文は変わった行の変わった区間だけを編集の列にして 1 回の効果（undo 1 単位）で写す（全文を写さない）。Vim は同じバイト列に作り直した行も置き換えて変更に数えるので、変わった区間が無くても印は `VimChange::changed`（空の単位・ADR 0181 の決定 3）で、未保存になり `u` 1 回で戻る。
+   - 後のカーソルは Vim の `coladvance(curswant)`（行は変わらない・Tab の上は Tab の最後の桁・`$` の後なら行末）で、`curswant` は変えない。`u` の後のカーソル（`VimStep.restore`）は Vim の `u_undoredo` の式（下の行の単位から「覚えた行が前後 1 行に入るか・本当に変わった最初の行」）を `retab_restore` が写す。
+   - 字面: `:ret` `:reta` `:retab` は retab（`:re` は read）。`:retab 0` `:retab 8` は `:retab` と同じ。ほかの数と `4,8` の列は tabstop を変える形なので `unsupported_argument` で断る。数でない値（`x` `-1` `8x`）は Nib の `invalid_argument`（E474 の文）。`:g` の中の `:retab` は断る。
+   - 文書の上限（ADR 0159 の決定 7）: 行ごとに作りながら増えた分を数え、上限を超えたら本文を変えずに断る（`shift_fits` の見積もりは使わない・却下の表の 4 行目と同じ理由）。F1 の操作も同じ数え方で、知らせ「字下げを変えた後の文書は {上限} までです」。
+4. **限界（Vim と違う所）。**
+   - `:retab` は知らせを出さない（Vim と同じ）。「N 行の字下げを変えました」は F1 の操作だけ。
+   - `:retab | cmd` は Nib では断る（Vim は続けて流す・`|` の後の命令を流す道がまだ無い）。
+   - `:retab x` の文は Nib の E474（Vim は E475・`-1` は E487）。
+   - 全部の行が同じバイト列に作り直されたときの `'.` は、Vim（最初の置き換えた行の桁 0）と違い得る（Nib は空の単位の道が置く位置）。
+   - Tab にする F1 の操作は見た目の桁を変え得る（上の 2）。
+5. **強制。** fixture `retab-` の 19 件（noet・`!`・et・範囲・`:retab 8`・幅の広い字・後のカーソルと `$`・`u` の後のカーソル・同じバイト列の行・`:ret`）。scope `--retab`（純関数の答え・上限・巨大な字下げの窓・字面・知らせ・F1 の操作の両モードと選択・undo 1 回）。件数の検査（`--shell-registration` `--context-menu` `--ui-texts`）。
+
 ## 却下した選択肢
 
 | 案 | 却下の理由 |
