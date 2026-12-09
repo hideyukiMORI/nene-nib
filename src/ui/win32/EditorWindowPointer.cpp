@@ -274,7 +274,7 @@ bool EditorWindow::press_minimap(LPARAM data)
     SetCapture(window_);
     minimap_grab_ = GetCapture() == window_ ? grab : std::nullopt;
     // 押しの始まりで面を濃くする（送りが無い押しでも 1 回描く・#1487）。
-    invalidate();
+    invalidate(RepaintCause::other);
     if (sent.has_value())
     {
         send(sent.value());
@@ -319,7 +319,7 @@ bool EditorWindow::release_minimap(LPARAM data)
         send(sent.value());
     }
     // 押しの終わりで面の濃さを戻す（#1487）。
-    invalidate();
+    invalidate(RepaintCause::other);
     return true;
 }
 
@@ -337,7 +337,7 @@ void EditorWindow::end_minimap_drag(UINT message)
     {
         ReleaseCapture();
     }
-    invalidate();
+    invalidate(RepaintCause::other);
 }
 
 // WM_KEYDOWN の Esc（take_explorer_escape と同じ形）。押している間の Esc はドラッグを終えるだけで

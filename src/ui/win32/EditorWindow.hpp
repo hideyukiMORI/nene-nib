@@ -46,6 +46,7 @@
 #include "PreviewTaskPress.hpp"
 #include "RenderFailure.hpp"
 #include "RendererSources.hpp"
+#include "RepaintCause.hpp"
 #include "RgbColor.hpp"
 #include "SaveDocument.hpp"
 #include "SessionEnd.hpp"
@@ -336,12 +337,14 @@ class EditorWindow final
     void press_preview_link(LPARAM data);
     void release_preview_link(LPARAM data);
     // 描く唯一の口。Present が返った直後に frame_presented を打ち、本文を描いた最初の frame では
-    // body_presented も打つ（ADR 0011 の決定 1・ADR 0138 の決定 2）。
-    [[nodiscard]] std::expected<void, RenderFailure> draw_frame();
+    // body_presented も打つ（ADR 0011 の決定 1・ADR 0138 の決定 2）。cause は描き直しを積んだ理由
+    // （動きの合図だけなら窓の絵の写しの上に描ける・ADR 0203 の 2026-12-09 の追補）。
+    [[nodiscard]] std::expected<void, RenderFailure> draw_frame(RepaintCause cause);
     void paint();
-    // 意図の適用で変わった見た目は、次の WM_PAINT でまとめて描く（決定 6）。
-    void invalidate() noexcept;
-    void present();
+    // 意図の適用で変わった見た目は、次の WM_PAINT でまとめて描く（決定 6）。cause は積む理由で、
+    // 次の WM_PAINT までに積んだ全部が動きの合図のときだけ motion_signal のまま残る。
+    void invalidate(RepaintCause cause) noexcept;
+    void present(RepaintCause cause);
     // 描画を 1 回だけ作り直す（ADR 0133 の決定 2）。古い renderer を先に解放してから作る。
     // 描画の失敗の 4 経路（present・サイズ・DPI・文字組み）がここを通ってから abandon へ行く。
     [[nodiscard]] bool recover();
@@ -857,6 +860,9 @@ class EditorWindow final
     std::unique_ptr<CoverWindow> cover_;
     // 成功した全クライアントの無効化だけを覚え、次の WM_PAINT まで重複要求をまとめる。
     bool paint_pending_ = false;
+    // 前の WM_PAINT から積んだ描き直しの理由（merged_cause で合わせ、WM_PAINT が読んで空に戻す・
+    // 積まずに来た WM_PAINT は other）。paint_pending_ とは別に持つ（#2205 のレビュー m2）。
+    std::optional<RepaintCause> held_cause_;
     ATOM class_ = 0;
     UINT dpi_ = 96;
     bool rendering_failed_ = false;

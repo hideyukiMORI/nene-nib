@@ -43,12 +43,16 @@
 #include "OpenCommandPalette.hpp"
 #include "OpenContextMenu.hpp"
 #include "OpenSettings.hpp"
+#include "PointTitleBar.hpp"
 #include "Scopes.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
+#include "TabTipTick.hpp"
 #include "TestSupport.hpp"
+#include "TitleBarHit.hpp"
+#include "TitleBarTarget.hpp"
 #include "VimCharacter.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
@@ -1108,6 +1112,187 @@ void verify_kinds_played()
            "with no kind on no timer is asked and nothing plays");
 }
 
+// 演出のほかの欄のうち、起動画面の frame で描画に出る物（ADR 0203 の 2026-12-09 の追補の残る穴・
+// #2205）。EditorFrame に比べは足さず、欄を選んで比べる。動きの合図が運ぶ経過そのもの（frame の
+// caret_motion と caret_sparks の時計）は合図の中身なので選ばない（renderer は動きと粒が生きている
+// 間しか読まず、写しを使う frame はどちらも生きていない）。
+[[nodiscard]] bool same_text(const std::optional<core::DisplayText> &left,
+                             const std::optional<core::DisplayText> &right)
+{
+    return left.has_value() == right.has_value() &&
+           (!left.has_value() || left.value().text() == right.value().text());
+}
+
+[[nodiscard]] bool same_start_screen(const std::optional<app::StartScreenView> &left,
+                                     const std::optional<app::StartScreenView> &right)
+{
+    if (!left.has_value() || !right.has_value())
+    {
+        return left.has_value() == right.has_value();
+    }
+    const auto &before = left.value();
+    const auto &after = right.value();
+    bool same = before.entries.size() == after.entries.size() &&
+                before.selected == after.selected && before.lists_read == after.lists_read;
+    for (std::size_t index = 0; same && index < before.entries.size(); ++index)
+    {
+        same =
+            before.entries.at(index).kind == after.entries.at(index).kind &&
+            before.entries.at(index).path.has_value() == after.entries.at(index).path.has_value();
+    }
+    for (std::size_t index = 0; same && index < before.keys.size(); ++index)
+    {
+        same = before.keys.at(index).key == after.keys.at(index).key &&
+               before.keys.at(index).body_name == after.keys.at(index).body_name;
+    }
+    return same;
+}
+
+[[nodiscard]] bool same_window_parts(const app::EditorFrame &before, const app::EditorFrame &after)
+{
+    bool same = before.lines.size() == after.lines.size() && before.caret == after.caret &&
+                before.first_visible == after.first_visible &&
+                before.total_lines == after.total_lines && before.appearance == after.appearance &&
+                before.palette.background == after.palette.background &&
+                before.palette.text == after.palette.text &&
+                before.palette.accent == after.palette.accent && before.mode == after.mode &&
+                before.vim_mode == after.vim_mode && before.mode_label == after.mode_label &&
+                before.recording == after.recording && before.language == after.language;
+    for (std::size_t index = 0; same && index < before.lines.size(); ++index)
+    {
+        same = before.lines.at(index).text == after.lines.at(index).text;
+    }
+    for (std::size_t index = 0; same && index < before.status_items.size(); ++index)
+    {
+        same = before.status_items.at(index).text() == after.status_items.at(index).text();
+    }
+    for (std::size_t index = 0; same && index < before.guide.entries.size(); ++index)
+    {
+        same = before.guide.entries.at(index).key == after.guide.entries.at(index).key;
+    }
+    return same && before.guide.context == after.guide.context &&
+           before.document.title.text() == after.document.title.text() &&
+           before.document.save_state == after.document.save_state &&
+           same_text(before.command_message, after.command_message) &&
+           same_text(before.diagnostic_message, after.diagnostic_message) &&
+           same_text(before.language_server_status, after.language_server_status) &&
+           before.diagnostic_counts == after.diagnostic_counts;
+}
+
+[[nodiscard]] bool same_faces(const app::EditorFrame &before, const app::EditorFrame &after)
+{
+    bool same = before.tabs.size() == after.tabs.size() && before.active_tab == after.active_tab &&
+                before.tab_scroll == after.tab_scroll && before.hovered == after.hovered &&
+                before.tab_tip == after.tab_tip && before.hover == after.hover &&
+                before.typed == after.typed && before.display == after.display &&
+                before.display_pending == after.display_pending && before.layout == after.layout &&
+                before.active_side == after.active_side &&
+                before.layout_failure == after.layout_failure;
+    for (std::size_t index = 0; same && index < before.tabs.size(); ++index)
+    {
+        same = before.tabs.at(index).title.text() == after.tabs.at(index).title.text();
+    }
+    return same && before.composition.has_value() == after.composition.has_value() &&
+           before.command_line.has_value() == after.command_line.has_value() &&
+           before.command_palette.has_value() == after.command_palette.has_value() &&
+           before.explorer.has_value() == after.explorer.has_value() &&
+           before.minimap.has_value() == after.minimap.has_value() &&
+           before.context_menu.has_value() == after.context_menu.has_value() &&
+           before.completion.has_value() == after.completion.has_value() &&
+           before.signature.has_value() == after.signature.has_value() &&
+           before.link_card.has_value() == after.link_card.has_value() &&
+           before.settings_panel.has_value() == after.settings_panel.has_value() &&
+           before.ghost.has_value() == after.ghost.has_value() &&
+           before.full_preview.has_value() == after.full_preview.has_value() &&
+           before.other.has_value() == after.other.has_value() &&
+           same_start_screen(before.start_screen, after.start_screen);
+}
+
+// EditorFrame の欄の全部の名前（64）。下の比べ（same_window_parts と same_faces）は手で選んだ欄
+// なので、欄が増えたらこの分解がコンパイルで落ちる（「decomposes into N elements」・#2205 の
+// レビュー m3）。落ちたら: 足した欄を動きの合図（CaretMotionTick）が演出の間に変えうるかを見て、
+// 変えないなら same_window_parts か same_faces に比べを足し、変えるなら写しの道
+// （ADR 0203 の 2026-12-09 の追補）が古い絵を出さないかを設計席に上げる。その後でここに名前を足す。
+// 比べない欄は演出（idle_play）と合図の中身（caret_motion・caret_sparks）と、起動画面の frame では
+// 値を持たない数える口・一度だけの頼み（grid_scanned など）。
+[[nodiscard]] bool frame_fields_reviewed(const app::EditorFrame &frame)
+{
+    const auto &[shown_lines, caret, first_visible, total_lines, appearance, palette, body, mode,
+                 vim_mode, ime, mode_label, recording, composition, command_composition, document,
+                 status_items, settings, settings_failure, command_line, command_message,
+                 command_palette, tabs, active_tab, tab_scroll, hovered, closing, close_request,
+                 operation_request, display_question, guide, layout_failure, horizontal, display,
+                 display_pending, grid, grid_scanned, grid_searched, syntax_lexed, layout, share,
+                 active_side, other, full_preview, explorer, minimap, diagnostic_counts,
+                 diagnostic_message, language_server_status, language_server_served, start_screen,
+                 language, hidden_line_break, context_menu, tab_tip, completion, hover, signature,
+                 link_card, settings_panel, caret_motion, caret_sparks, typed, ghost, idle_play] =
+        frame;
+    return idle_play.has_value();
+}
+
+// 演出を始めて intents を流した窓で、動きの合図を経過を変えて送り、frame の演出のほかの欄が合図の
+// 前と同じか（違った合図の数）と、演出の frame の番号が進んだか。
+[[nodiscard]] std::pair<std::size_t, bool>
+signal_changes(std::initializer_list<app::EditorIntent> intents)
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::FirstFramePresented{});
+    for (const auto &intent : intents)
+    {
+        static_cast<void>(controller.apply(intent));
+    }
+    reach(controller);
+    const auto before = controller.frame();
+    expect(frame_fields_reviewed(before),
+           "the play frame is compared after naming every EditorFrame field");
+    const auto first = before.idle_play.value_or(core::IdlePlayView{});
+    const auto serial = first.serial;
+    std::size_t changed = 0;
+    std::uint32_t last = 0;
+    for (const std::uint32_t elapsed : {17U, 500U, 1'000U, 12'345U, 600'000U})
+    {
+        const auto delivery = controller.apply(app::CaretMotionTick{{}, {}, {serial, elapsed}});
+        const auto after = controller.frame();
+        const auto view = after.idle_play.value_or(core::IdlePlayView{});
+        changed += delivery.repaint && same_window_parts(before, after) &&
+                           same_faces(before, after) && after.idle_play.has_value() &&
+                           view.serial == serial && view.kind == first.kind &&
+                           view.seed == first.seed && !view.left_frame.has_value()
+                       ? 0U
+                       : 1U;
+        last = view.frame;
+    }
+    return {changed, before.idle_play.has_value() && last == core::idle_play_frame(600'000U)};
+}
+
+// 演出の間の動きの合図は、演出のほかに frame の何も変えない（写しの古い絵が出ない・ADR 0203 の
+// 2026-12-09 の追補の残る穴・#2205）。通常と
+// Vim・タブの札を出したまま放置した窓（札は合図で消えず、 演出の上に描かれる）。
+void verify_signal_keeps_frame()
+{
+    const auto plain = signal_changes({});
+    expect(plain.first == 0 && plain.second,
+           "during the play a motion signal changes nothing but the play frame (ordinary)");
+    const auto vim = signal_changes({app::SelectEditMode{core::EditMode::vim}});
+    expect(vim.first == 0 && vim.second,
+           "during the play a motion signal changes nothing but the play frame (Vim)");
+    const app::PointTitleBar pointed{core::TitleBarTarget{core::TitleBarHit::tab, 0}};
+    const auto tipped = signal_changes({pointed, app::TabTipTick{true}});
+    expect(tipped.first == 0 && tipped.second,
+           "during the play a motion signal changes nothing but the play frame (tab tip shown)");
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::FirstFramePresented{});
+    static_cast<void>(controller.apply(pointed));
+    static_cast<void>(controller.apply(app::TabTipTick{true}));
+    reach(controller);
+    const auto frame = controller.frame();
+    expect(frame.tab_tip.has_value() && frame.idle_play.has_value(),
+           "a tab tip left shown stays on the frame while the play runs");
+}
+
 void verify_feature_off()
 {
     expect(
@@ -1162,5 +1347,6 @@ void verify_idle_play_scope()
     verify_not_grounds();
     verify_kinds_played();
     verify_feature_off();
+    verify_signal_keeps_frame();
 }
 } // namespace nenenib::tests
