@@ -259,6 +259,35 @@ void verify_rename()
            "F2 renames like r and the open tab follows the new path");
 }
 
+// 名前の変更の後の自動退避（レビュー m-4）: 動いたタブは退避の帳面から外れ、次の合図で新しい
+// パスの写しを書く（復元が写しのパスでタブを作るので、古いパスの写しを残さない）。
+void verify_rename_autosave()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    open_row(editing, 1, "C:\\proj\\notes.txt");
+    applied(editing.controller(), app::InsertText{"draft "});
+    applied(editing.controller(), app::AutosaveTick{});
+    expect(editing.autosave().stored().size() == 1 &&
+               editing.autosave().stored().back().path == std::optional{path_of(notes_path)},
+           "the unsaved tab is backed up under its path");
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::r));
+    for (std::size_t erased = 0; erased < std::string_view("notes.txt").size(); ++erased)
+    {
+        applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+    }
+    static_cast<void>(typed(editing, "memo.txt"));
+    static_cast<void>(entered(editing));
+    applied(editing.controller(), app::AutosaveTick{});
+    expect(editing.autosave().stored().size() == 2 &&
+               editing.autosave().stored().back().path ==
+                   std::optional{path_of("C:\\proj\\memo.txt")},
+           "the next tick backs the renamed tab up again under the new path");
+    applied(editing.controller(), app::AutosaveTick{});
+    expect(editing.autosave().stored().size() == 2, "a later tick keeps the new backup");
+}
+
 // 選んだ行が要る操作は 1 行で断る。作る場所が無ければ 1 行。名前の検査と port の失敗も 1 行。
 void verify_refusals()
 {
@@ -510,6 +539,7 @@ void verify_explorer_files_contracts()
     verify_new_file();
     verify_new_folder();
     verify_rename();
+    verify_rename_autosave();
     verify_refusals();
     verify_trash_question();
     verify_trash_tabs();

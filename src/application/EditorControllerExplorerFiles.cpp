@@ -387,6 +387,16 @@ void EditorController::rename_explorer_entry(const core::FilePath &path, const s
         notify_entry_failure(renamed.error(), entry_name_of(path));
         return;
     }
+    // 動くタブは自動退避の帳面から外し、次の合図で新しいパスの写しを書く（復元は写しのパスでタブを
+    // 作る・レビュー m-4）。AutosavePort は呼ばない（書くのは合図の道だけ）。
+    for (std::size_t position = 0; position < state_.tab_count(); ++position)
+    {
+        const auto tab = detail::tab_path_at(state_, position);
+        if (tab.has_value() && core::folder_contains(path, tab.value()))
+        {
+            autosave_ledger_.erase(state_.autosave_ids().at(position));
+        }
+    }
     state_ = state_.with_paths_moved(path, renamed.value());
     const auto parent = core::folder_of(path);
     if (parent.has_value())
