@@ -1632,6 +1632,7 @@ class EditorController final
     void ask_explorer_trash(const core::FilePath &path);
     [[nodiscard]] const TrashQuestion *trash_question() const noexcept;
     [[nodiscard]] bool answered_trash(std::string_view utf8);
+    [[nodiscard]] bool declined_trash();
     void end_trash_question_before(bool keeps);
     void submit_explorer_name(const core::SearchLine &line);
     void create_explorer_file(const core::FilePath &folder, const std::string &name);

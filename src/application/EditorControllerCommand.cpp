@@ -688,7 +688,7 @@ void EditorController::accept(const EditCommand &intent)
     const auto &input = state_.command_input();
     // `:s///c` の問いの行の編集（矢印・Backspace・Delete・上下）は答えではない（Vim は無視する）。
     // 行の種類が受けない編集は rerouted_edit が受け持つ（どちらも行の鍵を数えない）。
-    if (!input.has_value() || substitute_question() != nullptr || trash_question() != nullptr ||
+    if (!input.has_value() || substitute_question() != nullptr || declined_trash() ||
         rerouted_edit(intent))
     {
         return;
@@ -1069,9 +1069,8 @@ bool EditorController::vim_line_shown() const
 
 void EditorController::accept(const PasteCommand &)
 {
-    // `:s///c` の問いは貼り付けを答えにしない。
-    if (!state_.command_input().has_value() || substitute_question() != nullptr ||
-        trash_question() != nullptr)
+    // `:s///c` の問いは貼り付けを答えにしない。ごみ箱の問いは取り消す（#1014 のレビュー n-1）。
+    if (!state_.command_input().has_value() || substitute_question() != nullptr || declined_trash())
     {
         return;
     }
@@ -1292,9 +1291,9 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
 
 void EditorController::accept(const SubmitCommand &intent)
 {
-    // `:s///c` の問いの Enter と Ctrl+Enter は答えではない（Vim は無視する）。ごみ箱の問いも同じ
-    // （#1014・y か n だけが答え）。
-    if (substitute_question() != nullptr || trash_question() != nullptr)
+    // `:s///c` の問いの Enter と Ctrl+Enter は答えではない（Vim は無視する）。ごみ箱の問いは
+    // 取り消して送らない（#1014・y か n だけが答え・レビュー n-1）。
+    if (substitute_question() != nullptr || declined_trash())
     {
         return;
     }
@@ -1403,7 +1402,8 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const JumpCharact
     return std::nullopt;
 }
 
-// ごみ箱の問いの Enter は答えではない（SubmitCommand が先に捨てる・再生の確定だけがここへ来る）。
+// ごみ箱の問いの Enter は答えではない（SubmitCommand が先に問いを取り消す・再生の確定だけがここへ
+// 来る）。
 std::optional<core::VimRepeatFailure> EditorController::submit(const TrashQuestion &)
 {
     return std::nullopt;

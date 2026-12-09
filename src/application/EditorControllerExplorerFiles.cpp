@@ -257,7 +257,7 @@ const TrashQuestion *EditorController::trash_question() const noexcept
 }
 
 // 問いが開いていれば文字を答えとして読み、真を返す（入力行へは差し込まない）。y で送り、n で
-// やめる（1 行も出さない）。ほかの文字は捨てて待つ。
+// やめる（1 行も出さない）。ほかの文字は declined_trash が問いを取り消す。
 bool EditorController::answered_trash(std::string_view utf8)
 {
     const TrashQuestion *question = trash_question();
@@ -276,7 +276,21 @@ bool EditorController::answered_trash(std::string_view utf8)
     if (utf8 == "n" || utf8 == "N")
     {
         close_command_input();
+        return true;
     }
+    return declined_trash();
+}
+
+// 問いの間に答えでないキー（y / n のほかの文字・Enter・行の編集・貼り付け・Vim の鍵）が来たら、
+// 問いを取り消して送らない。真なら呼び出し元はそのキーを捨てる（決定 9・レビュー n-1 の設計席の
+// 決め 2026-12-09）。「ほかのキーは捨てて待つ」へ戻すなら、ここで閉じずに真を返す 1 か所。
+bool EditorController::declined_trash()
+{
+    if (trash_question() == nullptr)
+    {
+        return false;
+    }
+    close_command_input();
     return true;
 }
 

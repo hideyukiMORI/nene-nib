@@ -337,11 +337,23 @@ void verify_trash_question()
     expect(prompt_of(asked) == std::optional{core::InputLinePrompt::explorer_trash_confirm} &&
                line_of(asked) == "「notes.txt」をごみ箱へ送りますか (y/n)",
            "d asks before trashing the chosen file");
-    static_cast<void>(typed(editing, "x"));
-    const auto kept = entered(editing);
-    expect(prompt_of(kept) == std::optional{core::InputLinePrompt::explorer_trash_confirm} &&
+    const auto other = typed(editing, "x");
+    expect(!prompt_of(other).has_value() && message_of(other) == "-" &&
+               editing.file_entries().trashed().empty() && other.lines.front().text.empty(),
+           "another character cancels the question, sends nothing and is dropped");
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    const auto enter = entered(editing);
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    const auto edited =
+        editing.controller().apply_frame(app::EditCommand{core::CommandEdit::backspace});
+    editing.clipboard().hold(Content{"pasted"});
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    const auto pasted = editing.controller().apply_frame(app::PasteCommand{});
+    expect(!prompt_of(enter).has_value() && !prompt_of(edited).has_value() &&
+               !prompt_of(pasted).has_value() && pasted.lines.front().text.empty() &&
                editing.file_entries().trashed().empty(),
-           "other characters and Enter are not answers");
+           "Enter, a line edit and a paste cancel the question without trashing");
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
     const auto no = typed(editing, "n");
     expect(!prompt_of(no).has_value() && message_of(no) == "-" &&
                editing.file_entries().trashed().empty(),
@@ -350,6 +362,12 @@ void verify_trash_question()
     const auto cancelled = editing.controller().apply_frame(app::CancelCommand{});
     expect(!prompt_of(cancelled).has_value() && editing.file_entries().trashed().empty(),
            "Delete asks the same question and Esc cancels it");
+    const auto listed =
+        editing.controller().apply_frame(app::RunExplorerAction{app::ExplorerAction::trash});
+    expect(line_of(listed) == "「notes.txt」をごみ箱へ送りますか (y/n)" &&
+               editing.file_entries().trashed().empty(),
+           "the trash chosen from the operation list asks the same question");
+    applied(editing.controller(), app::CancelCommand{});
     select_row(editing, 0);
     const auto folder = key(editing, ExplorerKeyKind::d);
     expect(line_of(folder) == "フォルダ「src」と中身をごみ箱へ送りますか (y/n)",
@@ -393,6 +411,8 @@ void verify_trash_tabs()
                    "「README.md」をごみ箱へ送り、開いていたタブを 1 つ閉じました" &&
                editing.folders().entry_requests() == listed + 1,
            "a saved tab of the trashed file closes and the parent is listed again");
+    expect(editing.history().writes() == 0,
+           "a tab closed by the trash is not remembered in the closed-file history");
     static_cast<void>(deliver(
         editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\notes.txt", false)}));
     trash_row(editing, 1);
