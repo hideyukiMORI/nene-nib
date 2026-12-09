@@ -66,19 +66,20 @@ D130 の (1) は「削除はごみ箱（`FOF_ALLOWUNDO`・完全な削除は最�
      - `rename(path, name) -> std::expected<core::FilePath, FileEntryFailure>`: `MoveFileExW(old, new, 0)`（`MOVEFILE_REPLACE_EXISTING` を付けない＝上書きしない・同じフォルダの中だけ）。
      - 作る・名前を変えるのに `IFileOperation` を使わない理由: 名前が「頼んだ名前と違う」ことがある（文書の `PostRenameItem` の注意・拡張子を隠す設定と表示名）、STA と COM の費用、OS の undo の列に載せる要が無い。Win32 のファイルの API なら名前はバイトどおりで、失敗は `GetLastError` の値で決まる。ADR 0173 の決定 4 の「adapter は `IFileOperation` の 1 本」をこの理由で改める（設計席の裁定 3）。port は `FileEntryPort` の 1 本のまま。
    - 裏の 1 つ（worker・`Win32RevealAdapter` と同じ形）:
-     - `trash(TrashRequest{path, ticket})`（頼んですぐ戻る）と `collect() -> std::vector<TrashOutcome>`（`WorkCompleted` の後に UI のスレッドで引く・券が違えば捨てる）。
-     - adapter は worker の仕事の中で STA を作り（`CoInitializeEx(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)`・`RevealCall.cpp` と同じ）、`CoCreateInstance(CLSID_FileOperation)` → `SetOperationFlags(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE | FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_NOCONFIRMMKDIR | FOFX_EARLYFAILURE)` → `Advise(sink)` → `DeleteItem` → `PerformOperations` → `GetAnyOperationsAborted`。`SetOwnerWindow` は呼ばない（箱を出さないので要らない・adapter が HWND を知らずに済む）。COM の所有は `ComPtr`（CPP-017）。sink は `IFileOperationProgressSink` を実装する 1 型（`SDK-ABI` の印の表に足す・CPP-019）。
-     - **完全に消すことを断る 2 段**: (i) `PreDeleteItem` で `dwFlags` に `TSF_DELETE_RECYCLE_IF_POSSIBLE` が無ければ `HRESULT_FROM_WIN32(ERROR_CANCELLED)` を返して止める → `not_recyclable`。(ii) `PostDeleteItem` の `psiNewlyCreated` が `NULL` なら、(i) をすり抜けて消えた → `recycled_permanently`（起きないはずの値・1 行で「完全に消えました」と正直に知らせる・黙らない）。判定は純関数 `recycle_allowed(DWORD flags)` に出して試験する。
+     - `trash(TrashRequest{path, ticket})`（頼んですぐ戻る）と `collect() -> std::vector<TrashOutcome>`（`WorkCompleted` の後に UI のスレッドで引く）。券は比べない（頼みは worker の 1 本で順に走り、待っている数 `trashes_pending_` で足りる・レビュー n-3 の裁定 2026-12-09）。券は結果を見分ける欄として残す。
+     - adapter は worker の仕事の中で STA を作り（`CoInitializeEx(COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)`・`RevealCall.cpp` と同じ）、`CoCreateInstance(CLSID_FileOperation)` → `SetOperationFlags(FOF_ALLOWUNDO | FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE | FOF_SILENT | FOF_NOCONFIRMATION | FOF_WANTNUKEWARNING | FOF_NOERRORUI | FOF_NOCONFIRMMKDIR | FOFX_EARLYFAILURE)` → `Advise(sink)` → `DeleteItem` → `PerformOperations` → `GetAnyOperationsAborted`。`SetOwnerWindow` は呼ばない（持ち主の窓は渡さない・port に HWND を足さない・adapter が HWND を知らずに済む・設計席の裁定 2026-12-09）。OS の箱が出るのは下の (iii) の場合だけ。COM の所有は `ComPtr`（CPP-017）。sink は `IFileOperationProgressSink` を実装する 1 型（`SDK-ABI` の印の表に足す・CPP-019）。
+     - **完全に消すことを断る 3 段**: (i) `PreDeleteItem` で `dwFlags` に `TSF_DELETE_RECYCLE_IF_POSSIBLE` が無ければ `HRESULT_FROM_WIN32(ERROR_CANCELLED)` を返して止める → `not_recyclable`。(ii) `PostDeleteItem` の `psiNewlyCreated` が `NULL` なら、(i) をすり抜けて消えた → `recycled_permanently`（起きないはずの値・1 行で「完全に消えました」と正直に知らせる・黙らない）。(iii) **`FOF_WANTNUKEWARNING`**（文書のある 3 段目・レビュー m-1 の裁定 2026-12-09）: 文書は「ごみ箱でなく壊すときに警告し、`FOF_NOCONFIRMATION` を一部上書きする」。(i) が効かずに完全に消える寸前だけ OS の箱が聞き、取り消せば `GetAnyOperationsAborted` → `cancelled`（1 行も出さない）。箱は持ち主の窓の無い worker のスレッドから出る。判定は純関数 `recycle_allowed(DWORD flags)` に出して試験し、旗は `trash_flags`（`TrashCall.hpp`）を `nib_adapters_file_entries` が見る。
      - **なぜ裏か**: ごみ箱へ送るのに掛かる時間は、ローカルの小さなファイルなら速いが、大きなフォルダ（ごみ箱の容量の計算で中を歩く）・OneDrive・遅いネットワークで秒の単位になり得る。UI のスレッドで呼ぶと窓が止まる。スレッドは足さず、`Win32Worker` の 1 本の上に載せる（ADR 0004 / 0062 の決まりのまま）。費用: 走っている間は同じ worker の他の仕事（フォルダの読み・自動退避・大きなファイルの読み・プレビュー）が後ろで待つ。読み直し（#2226）は後ろに並ぶので、ごみ箱へ送った後の木の読みが前の中身を拾うことは無い。窓を閉じるときに走っていれば、worker の終わりが仕事の終わりを待つ（取り消しの口は使わない）と読んでいる。ごみ箱だけ worker・ほかは同期は設計席の裁定 4。**B1 で確かめる 2 つ**: メッセージを回さない STA の worker で `PerformOperations` が止まらないか、窓を閉じる途中に走っている仕事の扱い。だめなら席は止まって報告する。
    - **失敗の閉じた enum `FileEntryFailure`**（同じ名前は無い・grep 済み）: `already_exists`・`access_denied`・`not_found`・`invalid_name`（OS が名前を断った・`ERROR_INVALID_NAME` など・core の検査をすり抜けた物）・`in_use`（`ERROR_SHARING_VIOLATION`・ほかのプログラムが開いている）・`not_recyclable`・`recycled_permanently`・`cancelled`（`GetAnyOperationsAborted`）・`failed`（そのほか）。application は `ui_text` の 1 行に写す。`FileFailure`（開く・保存）は混ぜない（意味が違う値が増える）。
    - 経路は `FilePort` の adapter と同じ写し（UTF-8 → UTF-16・長い経路の扱いも同じ 1 本）。
 
 6. **開いているタブを守る。**
-   - **名前の変更**: 名前を変えたファイル、または名前を変えたフォルダの下のファイル（`core::folder_contains`）を開いているタブは、**全部のタブ（アクティブ・読み込み済みの脇の束・まだ読んでいない文書）でパスが付いて行く**。本文・未保存の印・undo・キャレット・自動退避（`AutosaveId`）は変えない。付いて行く物: 題名・言語（拡張子で変われば `language_of_path` で決め直す・名前を付けて保存の後と同じ道を通す）・言語サーバー（古い URI の `didClose` と新しい URI の `didOpen`・名前を付けて保存の後と同じ道）・`Document::stamp` はそのまま（名前の変更で中身と時刻は変わらない）。
+   - **名前の変更**: 名前を変えたファイル、または名前を変えたフォルダの下のファイル（`core::folder_contains`）を開いているタブは、**全部のタブ（アクティブ・読み込み済みの脇の束・まだ読んでいない文書）でパスが付いて行く**。本文・未保存の印・undo・キャレット・自動退避（`AutosaveId`）は変えない。ただし動いたタブは自動退避の帳面から外し、次の `AutosaveTick` で新しいパスの写しを `store` する（復元は写しのパスでタブを作るので、古いパスの写しを残さない・レビュー m-4 の裁定 2026-12-09・帳面を外すだけで `AutosavePort` は呼ばない）。付いて行く物: 題名・言語（拡張子で変われば `language_of_path` で決め直す・名前を付けて保存の後と同じ道を通す）・言語サーバー（古い URI の `didClose` と新しい URI の `didOpen`・名前を付けて保存の後と同じ道）・`Document::stamp` はそのまま（名前の変更で中身と時刻は変わらない）。
    - **付け替えの口**: `EditorState` に `with_paths_moved(const core::FilePath &from, const core::FilePath &to) const` を 1 つ足す。帯の位置を引数に取らない（CLAUDE.md の「タブの位置を引数に取る編集の関数を足さない」に当たらない）。アクティブの `Document::path` を替え、脇の列は `with_parked_diagnostics` の前例と同じく、当たる束を写して新しい `shared_ptr<const DocumentState>`（と `shared_ptr<const UnloadedDocument>`）に置き換える（置いた束を書き換えない・ADR 0056 の決定 2 のまま）。アクティブ以外を広げない・読まない（ADR 0059 のまま）。この口は ADR 0056 / 0059 の決まりを変えない（設計席の裁定 5・2026-12-08）。
    - **ごみ箱へ**（hide の決め 2026-12-08）: 送ったファイル（とフォルダの下のファイル）を開いているタブは、
-     - **未保存でなければ閉じる**。閉じる道は今のタブを閉じる道の 1 本（`with_closed` と、閉じたときの履歴 `remember`）。未保存でないので「保存しますか」は出ない。まだ読んでいない文書（`UnloadedDocument`）は未保存を持たないので、この側（帯から外す）。
+     - **未保存でなければ閉じる**。閉じる道は今のタブを閉じる道の 1 本（脇は `with_closed`・アクティブは `close_active_tab`）。閉じたファイルの履歴（`history.v1`）には**記録しない**（捨てたファイルを最近の一覧に出さない・レビュー m-5 の裁定 2026-12-09）。未保存でないので「保存しますか」は出ない。まだ読んでいない文書（`UnloadedDocument`）は未保存を持たないので、この側（帯から外す）。
      - **未保存なら閉じずに残す**（本文を失わない・「保存しますか」は聞かない）。残したタブは `Document::disk = DiskState::missing` を置き（`with_paths_missing(path)` を `with_paths_moved` と並べて 1 つ・帯の位置を取らない）、次の保存で ADR 0202 の決定 6 の `missing_outside`（元の場所に作り直す / 別の名前で保存 / キャンセル）に当たる（黙って作り直さない・D134 の (3)）。ADR 0202 の段 2 のタブの取り消し線が入れば、同じ `missing` で線が出る。
+     - **完全に消えた**（決定 5 の (ii) が当たった `recycled_permanently`）ときは、タブを閉じずに `with_paths_missing` と親の読み直しだけを通し、1 行「完全に消えました」を出す（レビュー m-2 の裁定 2026-12-09・本文を残し、次の保存は ADR 0202 の道）。
      - 1 行の知らせ: 閉じたタブの数と残したタブの数（例「ごみ箱へ送りました。開いていたタブを 2 つ閉じ、未保存の 1 つは残しました」）。
      - **閉じるタブが帯の全部のとき**（hide の決め 2026-12-08）: 窓は閉じず、無題のタブを 1 つ置いてから閉じる。自分でタブの × を押したときの D22（最後のタブを閉じたら窓を閉じる）は今のまま。
    - **読みかけのタブ**（`readings()` に在るパス）を名前の変更・ごみ箱の対象に含むときは断って 1 行（読み終わってから）。
@@ -92,10 +93,10 @@ D130 の (1) は「削除はごみ箱（`FOF_ALLOWUNDO`・完全な削除は最�
    - 意図は 1 つ足す（案 `OpenExplorerMenu{x, y, row}`）。開いている間の鍵とマウス・閉じ方・選んだ行の実行は今の `StepContextMenu` `ChooseContextMenu` `CloseContextMenu` のまま。選んだ行は `operation_request` の道で `run_operation` の 1 本へ（鍵・F1・メニューのどれから来ても同じ）。
 
 9. **確かめの問い。**
-   - **ごみ箱へ送る前に y / n の 1 行で聞く**（hide の決め 2026-12-08・ADR 0173 の決定 4 のまま）。鍵（`d`・Delete）・メニュー・F1 の一覧のどこから選んでも聞く。問いは今の入力行の 1 本に 1 値（案 `InputLinePrompt::explorer_trash_confirm`）を足す形で、`:s///c` の問い（`substitute_confirm`・プロンプトの文字を出さず文を出し、打った文字を答えとしてだけ読む）と同じ作り。文は「「{0}」をごみ箱へ送りますか (y/n)」（フォルダは「フォルダ「{0}」と中身を…」・3 列）。`y` で送る・`n` と Esc で取りやめ（1 行も出さない）・ほかの文字は捨てて待つ。対象は問いを開いたときの経路で覚える（決定 3 の `naming_path` と同じ欄）。TaskDialog は使わない（1 行の問いで足りる・`ask_save` は保存の問いの 1 本のまま）。
+   - **ごみ箱へ送る前に y / n の 1 行で聞く**（hide の決め 2026-12-08・ADR 0173 の決定 4 のまま）。鍵（`d`・Delete）・メニュー・F1 の一覧のどこから選んでも聞く。問いは今の入力行の 1 本に 1 値（案 `InputLinePrompt::explorer_trash_confirm`）を足す形で、`:s///c` の問い（`substitute_confirm`・プロンプトの文字を出さず文を出し、打った文字を答えとしてだけ読む）と同じ作り。文は「「{0}」をごみ箱へ送りますか (y/n)」（フォルダは「フォルダ「{0}」と中身を…」・3 列）。`y` で送る・`n` と Esc で取りやめ（1 行も出さない）。**ほかのキー（y / n のほかの文字・Enter・行の編集・貼り付け・Vim の鍵）は問いを取り消して送らない（そのキーは捨てる）**。合図（`WorkCompleted` `WindowActivated` など）では閉じない。ほかの使う人の操作（タブの切り替え・木のクリックなど）は、その前に問いを送らずに閉じて操作はそのまま通す（設計席の決め 2026-12-09・レビュー n-1・hide には事後に伝える。「ほかの文字は捨てて待つ」へ戻すなら `declined_trash` の 1 か所）。対象は問いを開いたときの経路で覚える（決定 3 の `naming_path` と同じ欄）。TaskDialog は使わない（1 行の問いで足りる・`ask_save` は保存の問いの 1 本のまま）。
    - 名前の変更で拡張子が変わるときは聞かない（設計席の決め 2026-12-08・Windows のエクスプローラーは聞く。言語が変われば 1 行で知らせる）。
 
-10. **意図と合図の側。** 足す意図（案）: `ExplorerKey` の新しい値（今の意図のまま）・`OpenExplorerMenu`・ごみ箱の問いの答えは入力行の今の道（新しい意図は足さない）・ごみ箱の結果は `WorkCompleted` の `collect` の中で置く（ADR 0162 の追補 14 の「`WorkCompleted` の中の知らせの例外」と同じ形で、ごみ箱の結果の 1 行を置く・例外の行を 1 つ足す）。どれも使う人の操作の側（`keeps_tab_walk` と `begin_intent` の表に載せない・`is_signal` ではない）。
+10. **意図と合図の側。** 足す意図（案）: `ExplorerKey` の新しい値（今の意図のまま）・`OpenExplorerMenu`・ごみ箱の問いの答えは入力行の今の道（新しい意図は足さない）・ごみ箱の結果は `WorkCompleted` の `collect` で棚（`trash_shelf_`）に置き、片付け（タブを閉じる・missing・親の読み直し・1 行）は意図の出口の 1 か所 `settle_transient` の `settle_trashes` が行う。Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち（`user_midway`・揃った読みを留める `reads_held` と同じ判定の 1 本）の間は棚に残し、それらが終わった後の最初の意図の出口で片付ける。静かなときは同じ合図の出口で片付ける（ADR 0162 の追補 14 の「`WorkCompleted` の中の知らせの例外」と同じ形で、ごみ箱の結果の 1 行を置く・レビュー m-3 の裁定 2026-12-09）。契約は `--background-work`（歩き・変換・待ち・録画・`.`・undo を動かさない）。どれも使う人の操作の側（`keeps_tab_walk` と `begin_intent` の表に載せない・`is_signal` ではない）。
 
 11. **文と手引き。** `UiMessage` に、操作 5 つの名前と説明・プロンプト 3 つ・ごみ箱の問いの文 2 つ（ファイル・フォルダ）・成功の 1 行 4 つ・失敗の 1 行（`FileEntryFailure` と `EntryNameProblem` の値ごと）・「行を選んでください」「作る場所がありません」を 3 列（日・英・簡体中国語）に足す（CNF-016）。手引き 3 言語の「ファイルとプロジェクト」の章と README の「できること」に 1 項。`settings` に鍵を足さない（v7 は閉じている・D129）。
 
@@ -114,13 +115,14 @@ D130 の (1) は「削除はごみ箱（`FOF_ALLOWUNDO`・完全な削除は最�
 | 何を | 状態 |
 |---|---|
 | ファイルを作る・名前を変える・ごみ箱へ送るのは `FileEntryPort` の 1 本（application と ui は OS に触れない） | **planned**（B1 の契約 `nib_adapter_tests --file-entries` と `eng/symbols.py` の ARC-007 で active） |
-| 完全に消す道が無い（`IFileOperation` の旗と sink の 2 段） | **planned**（B1 の `recycle_allowed` の試験と「いつも断る」の試験で active。実機の非対応の場所での確かめは施主の試用） |
-| 名前の変更でパスが付いて行く・ごみ箱へ送ったタブは未保存でなければ閉じ、未保存なら残して `missing` | **planned**（B2 の契約 `--explorer-files`） |
-| ごみ箱へ送る前に必ず y / n で聞く（入口に依らない） | **planned**（B2 の契約 `--explorer-files`） |
-| 起動・開く・切り替え・保存・打鍵の道で `FileEntryPort` を呼ばない | **planned**（B2 の `--quiet-paths`） |
+| 完全に消す道が無い（`IFileOperation` の旗と sink の 3 段） | **planned**（`nib_adapters_file_entries` が `recycle_allowed`・「いつも断る」の道・旗 `trash_flags` の `FOF_WANTNUKEWARNING` を縛る。(i) が文書に無い形なので、実機の非対応の場所での見分け（設計席が merge の前に回す）まで planned のまま） |
+| 名前の変更でパスが付いて行く（アクティブ・脇の束・まだ読んでいない文書・フォルダの下・未保存の印と undo が残る・自動退避の写しのパス）・ごみ箱へ送ったタブは未保存でなければ閉じ（フォルダの下・まだ読んでいない文書・履歴に記録しない）、未保存なら残して `missing`・その後の保存が `missing_outside` を聞く・完全に消えたらタブを閉じずに `missing`・読みかけのタブは断る | **active**（`nib_tests --explorer-files`・2026-12-09 のレビュー m-7） |
+| ごみ箱へ送る前に必ず y / n で聞く（鍵 `d` `Delete`・木のメニュー・F1 の一覧・Vim のモード）・答えでないキーは取り消す・合図では閉じない・ほかの操作の前に送らずに閉じる・対象は開いたときの経路 | **active**（`nib_tests --explorer-files`） |
+| 起動・開く・切り替え・保存・打鍵の道で `FileEntryPort` を呼ばない | **active**（`nib_tests --explorer-files` の `verify_quiet_paths`） |
+| ごみ箱の結果の合図は Ctrl+Tab の歩き・変換・Vim の待ちの間はタブを片付けず、録画・`.`・undo を動かさない | **active**（`nib_tests --background-work`・レビュー m-3） |
 | 名前の検査が core の 1 本・予約名の表が 1 つ | **planned**（B1 の `--entry-names`・レビュー） |
 | 名前を打つのは今の入力行の 1 本（新しい入力の部品を作らない） | **planned**（B2 のレビュー・`InputLinePrompt` の値で数える） |
-| メニューの行が操作の表の列から作られる | **planned**（B3 の `--context-menu`） |
+| メニューの行が操作の表の列から作られる | **active**（`nib_tests --explorer-files` の `verify_menu_items`） |
 | ADR 0173 の決定 4 と強制の「ファイル操作が adapter の 1 本・ごみ箱」 | この ADR と同じ commit で ADR 0173 に追補を足し、強制の行を **planned** に直した（実装が無いのに active と書いてあった・ADR 0001）。0204 が実装されたら、その行をこの表へ移す |
 
 速さ: 打鍵・起動・開く・切り替えの道に分岐を足さない（面の鍵の表の行が増えるだけ・F2 の印の引きは面に焦点があるときだけ）。8 本のゲート（QLT-014）は変えない。
@@ -131,7 +133,10 @@ D130 の (1) は「削除はごみ箱（`FOF_ALLOWUNDO`・完全な削除は最�
 
 失うもの・残る穴:
 - ごみ箱へ送る間（大きなフォルダ）は、worker の他の仕事（フォルダの読み・自動退避・大きなファイルの読み）が後ろで待つ（決定 5）。
-- 「ごみ箱へ送れない」の判定は Microsoft の文書に書いていない形に頼る（決定 5 の (i)）。(ii) の事後の確かめで黙って消えることは無いが、消えた後に知る形になる。
+- 「ごみ箱へ送れない」の判定は Microsoft の文書に書いていない形に頼る（決定 5 の (i)）。(i) が効かない場所では OS の箱（`FOF_WANTNUKEWARNING`・決定 5 の (iii)）が聞き、そこで「はい」を押せば完全に消える。(ii) の事後の確かめで黙って消えることは無いが、消えた後に知る形になる。実機の見分けは設計席が merge の前に回す。
+- 名前の末尾が `.` か空白の既存の項目（ほかの道具が `\\?\` で作った物）は、`native_path` が最後の段の末尾を落とすので、名前の変更とごみ箱が別の項目（`foo.` → `foo`）に当たり得る（前からの `native_path` の性質・この件では直さない・レビュー n-6）。
+- ごみ箱は `\\?\` を付けない経路を shell に渡すので、MAX_PATH を超える項目は `failed`（安全側）。作る・名前の変更は長い経路で通る（レビュー n-7）。
+- 名前を変えたファイルの言語サーバーの URI は付いて行かない（範囲の外・Issue は設計席が切る）。
 - 閉じたファイルの履歴（`history.v1`）に名前を変える前のパスが残る（Ctrl+P の `@` で選ぶと「履歴の無いファイル」として 1 行で外す・今の道）。Vim のファイルのマーク（ADR 0197）とルートのブックマーク（ADR 0198）の経路は付いて行かない。
 - フォルダの名前を変えると、その中で開いていた枝は閉じる（決定 7）。
 - 設定の `root` が指すフォルダの祖先は木に出ないので変えられない。ルートの外で名前が変わった場合は今の「読めないフォルダ」の道。
