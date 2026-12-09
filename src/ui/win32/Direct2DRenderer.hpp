@@ -22,6 +22,8 @@
 #include "EditorFrame.hpp"
 #include "ExplorerLayout.hpp"
 #include "ExplorerPainter.hpp"
+#include "FrameBackdrop.hpp"
+#include "FramePaint.hpp"
 #include "GridRowPainter.hpp"
 #include "GridRowView.hpp"
 #include "GuideRequest.hpp"
@@ -57,6 +59,7 @@
 #include "RainbowColors.hpp"
 #include "RenderFailure.hpp"
 #include "RendererSources.hpp"
+#include "RepaintCause.hpp"
 #include "RgbColor.hpp"
 #include "SettingsChoiceLayout.hpp"
 #include "SettingsControl.hpp"
@@ -78,6 +81,7 @@
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
 #include "WaveBand.hpp"
+#include "WindowShape.hpp"
 
 #include <windows.h>
 
@@ -118,10 +122,19 @@ class Direct2DRenderer final
     [[nodiscard]] static std::expected<Direct2DRenderer, RenderFailure>
     create_provisional(HWND cover, std::uint32_t dpi, application::TimingPort &timing,
                        RendererSources sources);
+    // 次の描き直しの描き方（ADR 0203 の 2026-12-09 の追補の決定 2・3・5・6・#2205）。cause は窓が
+    // 積んだ描き直しの理由、idle_play_shown はこれから作る frame
+    // に演出が在るか。frame_backdrop_wanted が偽か、覆いの子窓の仮の renderer
+    // なら窓の絵の写しを捨てて whole。真なら写しを用意し（作れ なければ
+    // whole）、over_backdrop。窓は frame を作る前に呼び、答えを render に渡す。
+    [[nodiscard]] FramePaint prepare_frame(RepaintCause cause, bool idle_play_shown);
     // 描く前に latency の待ちを済ませ、EndDraw が返った直後に frame_drawn を打ち（#844）、
-    // Present(0, 0) で渡す（ADR 0007 の追補・#888）。
+    // Present(0, 0) で渡す（ADR 0007 の追補・#888）。paint は prepare_frame の答え。
     [[nodiscard]] std::expected<void, RenderFailure> render(const application::EditorFrame &frame,
-                                                            application::TimingPort &timing);
+                                                            application::TimingPort &timing,
+                                                            FramePaint paint);
+    // 窓の絵の写し（試験と測りが作った回と捨てた回を読む口）。
+    [[nodiscard]] const FrameBackdrop &backdrop() const noexcept;
     [[nodiscard]] std::expected<void, RenderFailure> resize(UINT width, UINT height);
     [[nodiscard]] std::expected<void, RenderFailure> set_dpi(std::uint32_t dpi);
     [[nodiscard]] std::expected<void, RenderFailure> set_font(const core::EditorSettings &settings);
@@ -611,6 +624,26 @@ class Direct2DRenderer final
     settings_choice_arranged(const application::SettingsView &view, core::DisplayLanguage language);
     [[nodiscard]] std::expected<void, RenderFailure> draw(const application::EditorFrame &frame,
                                                           ID2D1Bitmap1 *surface);
+    // 描く先（context の target）の大きさから窓の配置を作る（frame ごとに 1 回）。
+    [[nodiscard]] WindowShape window_shape(const application::EditorFrame &frame);
+    // 窓の絵（題名の帯・本文の面・エクスプローラー・ミニマップ・ステータスバー）と、その上の面と札
+    // （Ctrl+P の面・補完・設定の面・タブの札・hover・引数・リンクの札・右クリックのメニュー）。
+    // draw は 2 つを続けて描き、写しの道は前者を写しへ描いて、演出を重ねた後に後者を描く。
+    void draw_window(const application::EditorFrame &frame, const WindowShape &shape);
+    void draw_overlays(const application::EditorFrame &frame, const WindowShape &shape);
+    // EndDraw と描く先の解放と失敗の読み（ミニマップの命令の失敗の印・文字組みの失敗）。
+    [[nodiscard]] std::expected<void, RenderFailure>
+    ended_window(const application::EditorFrame &frame);
+    // render の本体（翻訳単位は Direct2DRendererBackdrop.cpp）。over_backdrop で写しが使えれば
+    // draw_over_backdrop、そうでなければ写しを捨てて draw（ミニマップの失敗なら描き直し）。
+    [[nodiscard]] std::expected<void, RenderFailure>
+    drawn_frame(const application::EditorFrame &frame, FramePaint paint);
+    // 写しが無い（作った直後）なら窓の絵を演出なしで写しへ描き、写しを描く先へ写して演出と面・札を
+    // 重ねる。本文の文字組み・行番号・ステータスの枠の保持と動きの覚えには触らない。
+    [[nodiscard]] std::expected<void, RenderFailure>
+    draw_over_backdrop(const application::EditorFrame &frame);
+    // 写しの上の演出（起動画面の配置から絵を作って重ねる）。
+    void draw_backdrop_play(const application::EditorFrame &frame, const core::BodyLayout &body);
     // ミニマップの命令の失敗で落ちた frame を描き直す（1 度目は bitmap を捨てて直接、それでも
     // ミニマップの失敗なら面を出さずに）。
     [[nodiscard]] std::expected<void, RenderFailure>
@@ -727,6 +760,8 @@ class Direct2DRenderer final
     // other の枠のプレビュー。要素の layout の保持は frame をまたいで再利用する（ADR 0155）。
     PreviewPane preview_;
     MinimapPicture minimap_;
+    // 演出だけが進む frame の下地（ADR 0203 の 2026-12-09 の追補・#2205）。演出の間だけ持つ。
+    FrameBackdrop backdrop_;
     // この frame の EndDraw の失敗がミニマップの命令（minimap_tag）のものだったか。描き直しで
     // bitmap の道を捨て、2 度目は面を出さない（窓を閉じない・ADR 0171 の追補 #1449）。
     bool minimap_failed_ = false;

@@ -56,6 +56,8 @@ void verify_caret_motion_follow();
 void verify_caret_sparks_paint();
 // IdlePlayPaintTests.cpp（ADR 0203 の段 1・#2205・起動画面の遊びの演出の絵と窓の部品）
 void verify_idle_play_paint();
+// IdlePlayBackdropTests.cpp（ADR 0203 の 2026-12-09 の追補・#2205・窓の絵の写しの上の演出）
+void verify_idle_play_backdrop();
 // イージーモーションの印の地と字（ADR 0163 の決定 6・#1782）。
 void verify_motion_label_paint();
 // タブの札の文の切り方と地・縁・字（#1789）。
