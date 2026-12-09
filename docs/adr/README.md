@@ -176,7 +176,7 @@ ADR は「なぜそう決めたか」「何を却下したか」を書く。
 | [0162](0162-file-explorer-is-a-side-panel-fed-by-the-folder-port.md) | ファイルエクスプローラーは本文の左の面で、ツリーは core の値、フォルダは `FolderPort` の worker が読む | 受理（D66・2026-10-28）・#997 |
 | [0163](0163-easymotion-labels-visible-jump-targets-through-the-engine.md) | イージーモーションは engine の状態機械で、見えている跳び先に印を出し、印の鍵で跳ぶ | 受理（D67・2026-10-28）・#998 |
 | [0164](0164-matchparen-highlights-the-partner-bracket-within-the-visible-range.md) | matchparen はキャレットの下の括弧の相手を、見えている範囲（と前後 1 画面）で探して枠で見せる | 受理（D67・2026-10-28）・#999 |
-| [0165](0165-commentary-surround-and-autopairs-are-engine-operations-over-one-pair-table.md) | commentary・surround・autopairs は engine の操作で、囲みと記号の表は core の 1 つずつ | 受理（D67・2026-10-28）・#1000 #1001 #1004 |
+| [0165](0165-commentary-surround-and-autopairs-are-engine-operations-over-one-pair-table.md) | commentary・surround・autopairs は engine の操作で、囲みと記号の表は core の 1 つずつ | 受理（D67・2026-10-28）・#1000 #1001 #1004。追補 2026-12-10（#2150 #1000）: commentary の実装の形と通常モードの Ctrl+/ |
 | [0166](0166-change-marks-indent-guides-and-yank-flash-are-frame-values-over-visible-lines.md) | 変更のある行の印・indent guides・yank の光りは、見えている行だけから作る frame の値 | 受理（D67・2026-10-28）・#1002 #1005 #1006 |
 | [0167](0167-project-search-runs-on-the-worker-and-streams-hits-into-the-palette.md) | プロジェクトの全文検索は worker が塊ごとに読んで当たりを Ctrl+P の面に流し込む | 受理（D67・2026-10-28）・#1003 |
 | [0168](0168-ex-substitute-family-is-one-edit-with-visible-preview.md) | Ex の `:s` の族は 1 回の `Edit` で、入力中の当たりは見えている行だけの preview | 受理（D67・2026-10-28）・#1007 |
@@ -215,4 +215,3 @@ ADR は「なぜそう決めたか」「何を却下したか」を書く。
 | [0201](0201-emmet-abbreviation-expands-through-one-pure-function.md) | Emmet の省略記法は core の純関数 1 本で展開し、段 1 は鍵なしの F1 の操作で入れる | 提案（2026-12-05・鍵は施主が決める） |
 | [0202](0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) | 外で書き換わったファイルは「大きさと更新の時刻」の印 `FileStamp` で気付き、中身を比べてから `replace` の 1 回の編集で読み直し、保存の直前の 1 回の読み（`guarded_save`）で黙って上書きしない（`features=` の `autoread` `watchfiles`・保存の守りは切れない） | 提案（2026-12-06・振る舞いは施主が決めた・D134）・#2166 |
 | [0203](0203-idle-play-on-the-start-screen-is-a-signal-a-pure-scene-and-the-one-animation-timer.md) | 起動画面を放置したときの遊びの演出は、30 秒おきの合図 `IdlePlayTick` が「入力の番号が変わらない回数」を数えて始め、絵は種と frame の番号から core の純関数が作り、進みは今のキャレットの動きの合図の 1 本が運ぶ（`features=` の `idleplay`・鍵は止めて効かせ、クリックは捨てる） | 提案（2026-12-07・振る舞いは施主が決めた・D135・設定の持ち方とペン先の大きさは未決）・#2205 |
-| [0204](0204-comment-toggle-is-one-core-function-read-by-ctrl-slash-and-gc.md) | 行コメントの切り替えは core の表と純関数の 1 本で、通常モードの Ctrl+/ と Vim の `gc` が同じ物を読む（行の中の編集を 1 つの置き換えに畳む・Vim の F1 の一覧には載せない） | 提案（実装席・2026-12-09）・#2150 / #1000 |
