@@ -250,6 +250,13 @@ void verify_recycle_rule()
                    FileEntryFailure::cancelled &&
                adapters::trash_failure_of(E_FAIL) == FileEntryFailure::failed,
            "shell results map to failures");
+    // 完全に消す寸前の OS の警告（FOF_WANTNUKEWARNING）は FOF_NOCONFIRMATION より強い（レビュー
+    // m-1・ (i) が効かない場所の 3 段目）。箱は出さないまま、ごみ箱へ送る旗を立てる。
+    const DWORD flags = adapters::trash_flags;
+    expect((flags & static_cast<DWORD>(FOF_WANTNUKEWARNING)) != 0 &&
+               (flags & static_cast<DWORD>(FOF_ALLOWUNDO)) != 0 &&
+               (flags & static_cast<DWORD>(FOFX_RECYCLEONDELETE)) != 0,
+           "the trash warns before an item would be destroyed instead of recycled");
 }
 
 // 合図を待ちながら、count 件の結果がたまるまで引く。止まれば CTest の TIMEOUT で落ちる。

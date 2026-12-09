@@ -23,12 +23,6 @@ using application::FileEntryFailure;
 using Microsoft::WRL::ComPtr;
 using Trashed = std::expected<void, FileEntryFailure>;
 
-// 箱を出さず、ごみ箱へ送り、使う人の操作として OS の undo の列に載せ、最初の誤りで止める。
-constexpr DWORD trash_flags =
-    static_cast<DWORD>(FOF_ALLOWUNDO | FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI |
-                       FOF_NOCONFIRMMKDIR) |
-    static_cast<DWORD>(FOFX_ADDUNDORECORD | FOFX_RECYCLEONDELETE | FOFX_EARLYFAILURE);
-
 // 操作を終えた後の sink と結果から決める。断ったのが先（断ると PerformOperations も失敗する）。
 [[nodiscard]] Trashed trash_verdict(const TrashProgressSink &sink, HRESULT performed, BOOL aborted)
 {
