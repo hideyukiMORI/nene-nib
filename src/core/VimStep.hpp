@@ -330,6 +330,11 @@ vim_completion_reoffered(const VimState &state,
 // 決定 9）。始め直した INSERT と印の無い状態は偽。
 [[nodiscard]] bool vim_insert_paused(const VimState &state) noexcept;
 
+// 印が INSERT の外で命令を待っているか（vim_insert_paused のうち INSERT でない間・#2241）。
+// `<C-o>` の命令の INSERT（`<C-o><C-v>I`・再生の `<C-o>c`）は打っている最中で、鍵を待たない。
+// 「使う人が途中か」（vim_waits_for_key）と入力行の取消（settle_vim_line）が読む 1 本。
+[[nodiscard]] bool vim_command_paused(const VimState &state) noexcept;
+
 // 命令が終わって始め直す時が来たか（印が due・決定 2）。controller は鍵の効果を写した後にこれを
 // 見て vim_restarted_insert を呼ぶ（`.` の再生の鍵が残る間は呼ばない・Vim の stuff_empty()）。
 [[nodiscard]] bool vim_insert_restart_due(const VimState &state) noexcept;
