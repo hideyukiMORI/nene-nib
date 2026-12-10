@@ -21,6 +21,7 @@
 #include "FontSize.hpp"
 #include "GuideContext.hpp"
 #include "GuideRequest.hpp"
+#include "GutterDigits.hpp"
 #include "KeyChord.hpp"
 #include "ModeLabel.hpp"
 #include "OperationBindings.hpp"
@@ -807,8 +808,8 @@ void verify_start_row(const Pen &item, const Pen &key_pen, const core::StartRowL
 // 起動画面の見出しと空の知らせ（12 DIP）と「はじめる」の行（列 480 DIP）。
 void verify_start_screen(IDWriteFactory2 &factory, Face face, Face key_face)
 {
-    const auto body =
-        core::body_layout_in(core::LayoutRect{0, 0, 1300, 900}, dpi, core::default_font_size());
+    const auto body = core::body_layout_in(core::LayoutRect{0, 0, 1300, 900}, dpi,
+                                           core::default_font_size(), core::gutter_base_digits);
     const auto entries = core::start_entries({}, {});
     const auto layout =
         core::start_screen_layout(body, dpi, core::start_screen_shape(entries, true), 0);

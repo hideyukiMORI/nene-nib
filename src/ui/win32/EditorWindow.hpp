@@ -367,7 +367,7 @@ class EditorWindow final
     // 意図を送った後の 1 段を写す（順は delivery_order・要るかは delivery_step_due・#1854）。
     // 枠の配置・境界の比・操作中の側（変わったら寸法を送り直す・ADR 0148 の 2026-11-22 の追補）。
     using PaneArrangement = std::pair<core::PaneSplit, core::PaneSide>;
-    [[nodiscard]] PaneArrangement pane_arrangement() const noexcept;
+    [[nodiscard]] PaneArrangement pane_arrangement() const;
     void delivery_step(DeliveryStep step, PaneArrangement previous_layout,
                        application::EditorDelivery &delivery);
     // 合図のメッセージを受けた。send の途中なら覚えるだけ、そうでなければ送る。

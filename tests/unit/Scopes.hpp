@@ -9,6 +9,8 @@
 namespace nenenib::tests
 {
 void verify_body_layout_scope();
+// GutterWidthTests.cpp（#1936・--body-layout から回す）
+void verify_gutter_width_scope();
 void verify_wrapped_view_scope();
 void verify_edge_arrows_scope();
 void verify_selection_arrows_scope();

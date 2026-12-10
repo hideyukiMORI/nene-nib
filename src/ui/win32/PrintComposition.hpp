@@ -13,6 +13,7 @@
 #include "PrintPaper.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <expected>
@@ -40,7 +41,8 @@ class PrintComposition final
     [[nodiscard]] std::size_t rows_per_page() const noexcept;
 
   private:
-    PrintComposition(core::EditorSettings settings, application::PrintPaper paper, bool gutter);
+    PrintComposition(core::EditorSettings settings, application::PrintPaper paper, bool gutter,
+                     std::uint8_t digits);
     [[nodiscard]] bool make_gutter_format();
     [[nodiscard]] bool add_lines(const application::PrintJob &job);
 

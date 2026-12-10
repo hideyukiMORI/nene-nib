@@ -1186,7 +1186,7 @@ void verify_kinds_played()
                 before.tab_tip == after.tab_tip && before.hover == after.hover &&
                 before.typed == after.typed && before.display == after.display &&
                 before.display_pending == after.display_pending && before.layout == after.layout &&
-                before.active_side == after.active_side &&
+                before.active_side == after.active_side && before.gutters == after.gutters &&
                 before.layout_failure == after.layout_failure;
     for (std::size_t index = 0; same && index < before.tabs.size(); ++index)
     {
@@ -1208,7 +1208,7 @@ void verify_kinds_played()
            same_start_screen(before.start_screen, after.start_screen);
 }
 
-// EditorFrame の欄の全部の名前（64）。下の比べ（same_window_parts と same_faces）は手で選んだ欄
+// EditorFrame の欄の全部の名前（65）。下の比べ（same_window_parts と same_faces）は手で選んだ欄
 // なので、欄が増えたらこの分解がコンパイルで落ちる（「decomposes into N elements」・#2205 の
 // レビュー m3）。落ちたら: 足した欄を動きの合図（CaretMotionTick）が演出の間に変えうるかを見て、
 // 変えないなら same_window_parts か same_faces に比べを足し、変えるなら写しの道
@@ -1223,7 +1223,7 @@ void verify_kinds_played()
                  command_palette, tabs, active_tab, tab_scroll, hovered, closing, close_request,
                  operation_request, display_question, guide, layout_failure, horizontal, display,
                  display_pending, grid, grid_scanned, grid_searched, syntax_lexed, layout, share,
-                 active_side, other, full_preview, explorer, minimap, diagnostic_counts,
+                 gutters, active_side, other, full_preview, explorer, minimap, diagnostic_counts,
                  diagnostic_message, language_server_status, language_server_served, start_screen,
                  language, hidden_line_break, context_menu, tab_tip, completion, hover, signature,
                  link_card, settings_panel, caret_motion, caret_sparks, typed, ghost, idle_play] =

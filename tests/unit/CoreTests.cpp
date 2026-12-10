@@ -2786,6 +2786,7 @@ void verify_file_path_scope()
 void verify_body_layout_scope()
 {
     verify_body_layout();
+    verify_gutter_width_scope();
 }
 
 void verify_text_and_caret()
