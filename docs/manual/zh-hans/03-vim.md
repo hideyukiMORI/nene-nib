@@ -157,10 +157,13 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 进入 INSERT | `i` `a` `I` `A` `gI` `o` `O`（可以加次数），`gi` |
 | INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`） |
 | 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R` |
+| 切换注释 | *new in 1.4.0* `gc{移动}` `gcc`（次数为行数），VISUAL 中的 `gc` |
 
 开启 `:set autoindent`（`ai`）后，在 INSERT 中按 `Enter`，以及使用 `o` `O` `cc` `S` 时，会把当前行的缩进应用到下一行。默认为关闭。
 
 *new in 1.4.0* 开启 `:set smartindent`（`si`）后，在 INSERT 中按 `Enter` 以及使用 `o` `O` 时，以 `{` 结尾或以 `if` `else` `while` `do` `for` `switch` 开头的行的下一行会加深一级缩进；在新行开头输入的 `}` 会回到对应 `{` 所在行的缩进；以 `#` 开头的行会去掉缩进。默认为关闭。
+
+*new in 1.4.0* `gc` 与 vim-commentary（Neovim 内置的 `gc`）相同：把范围内的行注释掉，如果全部已是注释则取消注释。符号后面加一个空格，对齐到最浅的缩进，跳过空行。符号与“标准”模式的 `Ctrl+/` 相同（见[基本编辑](02-basic-editing.md)）。不写入寄存器。`gcgc`、`gcu` 和文本对象 `gc` 尚不可用。
 
 ### VISUAL 与矩形选择
 
@@ -290,7 +293,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 - 将 `:` 行和查找行中按单词移动的按键（`Ctrl+←` 等）录制到宏中
 - NORMAL 中的 `R`，以及 VISUAL 中的 `S`
 - 在“Vim”模式下用鼠标拖动进入 VISUAL
-- commentary 和 surround
+- surround，以及 commentary 的 `gcgc`、`gcu` 和文本对象 `gc`
 - 缩进设置中的 `cindent` `copyindent` `preserveindent` `smarttab`，以及 `=` 和 `gq`
 - `:w` 等命令的文件名中 `%` 和 `*` 的展开
 - 保存所有标签页的 `:wa` `:wqa` `:xa`

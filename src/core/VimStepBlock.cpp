@@ -164,6 +164,9 @@ replaced_block_edits(const TextBuffer &text, const VimBlockRange &block, char32_
     case VimOperator::upper_case:
     case VimOperator::shift_right:
     case VimOperator::shift_left:
+    // `gc` は矩形でも選択の掛かる行に効く（ADR 0165 の追補 A5）。visual_rewritten
+    // が先に振り分ける。
+    case VimOperator::comment:
         break;
     }
     std::unreachable();

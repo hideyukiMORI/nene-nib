@@ -118,6 +118,9 @@ namespace nenenib::ui::win32
     // の句読点の切り替え）は WM_KEYDOWN が VK_PROCESSKEY で届くので、ここへは来ない。
     case VK_OEM_PERIOD:
         return chord(core::OperationKey::period);
+    // 行コメントの切り替えの Ctrl+/（#2150・ADR 0165 の追補 A4）。US と日本語の配列の `/` の鍵。
+    case VK_OEM_2:
+        return chord(core::OperationKey::slash);
     case VK_F4:
         return shift ? chord(core::OperationKey::f4) : std::nullopt;
     default:

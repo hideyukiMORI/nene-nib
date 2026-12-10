@@ -217,6 +217,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::operation_explorer_trash_name, "ごみ箱へ送る"},
     {UiMessage::operation_explorer_trash_description,
      "左の木で選んだファイルかフォルダを、確かめてからごみ箱へ送ります（木の d・Delete）"},
+    {UiMessage::operation_toggle_comment_name, "コメントの切り替え"},
+    {UiMessage::operation_toggle_comment_description,
+     "キャレットの行か選択した行をコメントにします（全部コメントなら外します）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},
@@ -677,5 +680,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_idle_play_unravel_name, "演出: ほどけて組み直る"},
     {UiMessage::settings_idle_play_unravel_description,
      "起動画面の字がほどけて漂い、左から読み解かれるように元の位置へ戻る"},
+    {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
+    {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
 }};
 } // namespace nenenib::core

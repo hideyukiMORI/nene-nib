@@ -17,6 +17,9 @@ enum class VimOperator : std::uint8_t
     lower_case,
     upper_case,
     shift_right,
-    shift_left
+    shift_left,
+    // `gc`（#1000・ADR 0165 の追補
+    // A5）。範囲が覆う行の行コメントを付け外しする。レジスタを書かない。
+    comment
 };
 } // namespace nenenib::core

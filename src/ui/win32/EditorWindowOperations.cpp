@@ -75,6 +75,7 @@
 #include "TabSweepSide.hpp"
 #include "TextEncoding.hpp"
 #include "ToggleBookmark.hpp"
+#include "ToggleComment.hpp"
 #include "ToggleExplorer.hpp"
 #include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
@@ -590,6 +591,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::explorer_new_folder, &EditorWindow::run_explorer_new_folder},
         {core::EditorOperation::explorer_rename, &EditorWindow::run_explorer_rename},
         {core::EditorOperation::explorer_trash, &EditorWindow::run_explorer_trash},
+        {core::EditorOperation::toggle_comment, &EditorWindow::run_toggle_comment},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -705,6 +707,12 @@ void EditorWindow::run_explorer_rename()
 void EditorWindow::run_explorer_trash()
 {
     send(application::RunExplorerAction{application::ExplorerAction::trash});
+}
+
+// 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。対象の行は controller が決める。
+void EditorWindow::run_toggle_comment()
+{
+    send(application::ToggleComment{});
 }
 
 void EditorWindow::run_find()
