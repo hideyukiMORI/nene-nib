@@ -22,7 +22,10 @@
 #include "VimIndent.hpp"
 #include "VimKey.hpp"
 #include "VimNoEffect.hpp"
+#include "VimRegister.hpp"
+#include "VimRegisterKind.hpp"
 #include "VimRemoveRange.hpp"
+#include "VimRepeatFailure.hpp"
 #include "VimState.hpp"
 #include "VimStep.hpp"
 #include "VimTestSupport.hpp"
@@ -146,15 +149,16 @@ void verify_soft_tab_space_mark_interrupted()
 }
 
 // 空白で埋める `<Tab>` は文書の上限を超えない（`<C-t>` の count_room と同じ・レビュー m4）。
+// ちょうど上限まで埋める Tab は通り、1 バイトでも越える Tab は何も入れない。`noexpandtab` の
+// 畳みも、空白で埋め直す `<BS>` も同じ。
 void verify_soft_tab_document_limit()
 {
-    const core::TextBuffer text = buffer_of("a");
-    const core::Selection end = core::collapsed_at(core::Offset{text.size_bytes()});
-    const auto tabbed = [&](std::int32_t stop, std::size_t limit)
+    const auto tabbed = [](std::string_view body, bool expand, std::size_t limit)
     {
+        const core::TextBuffer text = buffer_of(body);
+        const core::Selection end = core::collapsed_at(core::Offset{text.size_bytes()});
         core::VimEditorView view = soft_tab_view(text, end, limit);
-        view.indent.expand_tab = true;
-        view.indent.soft_tab_stop = stop;
+        view.indent.expand_tab = expand;
         core::VimState state = empty_vim_state();
         core::VimEffect effect{core::VimNoEffect{}};
         for (const core::VimKey &key : vim_keys_of("A<Tab>"))
@@ -165,8 +169,79 @@ void verify_soft_tab_document_limit()
         }
         return !std::holds_alternative<core::VimNoEffect>(effect);
     };
-    expect(tabbed(4, 16), "a Tab within the document limit fills with spaces");
-    expect(!tabbed(1'000'000, 1'024), "a Tab whose spaces pass the document limit inserts nothing");
+    // "a" の桁 1 から止まり 4 までは 3 バイト。"ab  " の桁 4 から止まり 8 までは 4 バイト。
+    expect(tabbed("a", true, 4) && !tabbed("a", true, 3),
+           "an expandtab Tab fills up to the document limit and not one byte past it");
+    expect(tabbed("ab  ", false, 8) && !tabbed("ab  ", false, 7),
+           "a noexpandtab Tab folds up to the document limit and not one byte past it");
+    // "a<Tab>" の `<BS>` は Tab（1 バイト）を消して桁 4 まで空白 3 つで埋め直す（2 バイト増える）。
+    const core::TextBuffer tab = buffer_of("a\t");
+    const core::Selection end = core::collapsed_at(core::Offset{tab.size_bytes()});
+    const auto erased = [&](std::size_t limit)
+    {
+        const core::VimEditorView view = soft_tab_view(tab, end, limit);
+        core::VimStep step{empty_vim_state(), core::VimNoEffect{}};
+        for (const core::VimKey &key : vim_keys_of("A<BS>"))
+        {
+            step = core::vim_step(step.next, view, key);
+        }
+        return !std::holds_alternative<core::VimNoEffect>(step.effect);
+    };
+    expect(erased(tab.size_bytes() + 2) && !erased(tab.size_bytes() + 1),
+           "BS refills with spaces up to the document limit and not one byte past it");
+}
+
+// `<C-r>` の本文は Tab と改行で切り、その間の連なりは 1 切れにまとめる（本文の写しを編集する
+// 回数は Tab と改行の数に比例する・レビュー 2 回目の m2）。時計は読まず、切れの数で縛る。
+void verify_register_typed_pieces()
+{
+    std::string body;
+    std::size_t breaks = 0;
+    for (std::size_t round = 0; round < 20; ++round)
+    {
+        body.append(2'000, 'x');
+        body.push_back(round % 4 == 0 ? '\n' : '\t');
+        ++breaks;
+    }
+    body.append("\t\t\n");
+    breaks += 3;
+    const auto pieces = core::vim_register_typed_pieces(body);
+    std::string joined;
+    for (const std::string_view piece : pieces)
+    {
+        joined.append(piece);
+    }
+    expect(joined == body, "the pieces join back to the register text");
+    expect(pieces.size() == 20 + breaks,
+           "a 40,000 character register is entered in as many pieces as its runs, tabs and "
+           "line breaks, not one per character");
+    expect(core::vim_register_typed_pieces("").empty() &&
+               core::vim_register_typed_pieces("abc").size() == 1,
+           "an empty register has no pieces and a register without breaks has one");
+}
+
+// `<C-r>` の Tab が文書の上限を越えるなら何も入れず、ほかの上限と同じく too_large で断る
+// （レビュー 2 回目の n2）。
+void verify_register_tab_document_limit()
+{
+    const core::TextBuffer text = buffer_of("a");
+    const core::Selection end = core::collapsed_at(core::Offset{text.size_bytes()});
+    const auto refused = [&](std::size_t limit)
+    {
+        core::VimEditorView view = soft_tab_view(text, end, limit);
+        view.indent.expand_tab = true;
+        core::VimState state =
+            core::vim_resting_state(core::VimRegister{"\tx", core::VimRegisterKind::characters});
+        core::VimStep step{state, core::VimNoEffect{}};
+        for (const core::VimKey &key : vim_keys_of("A<C-r>\""))
+        {
+            step = core::vim_step(step.next, view, key);
+        }
+        return step.failure == std::optional{core::VimRepeatFailure::too_large} &&
+               std::holds_alternative<core::VimNoEffect>(step.effect);
+    };
+    expect(!refused(64), "a register Tab within the document limit is entered");
+    expect(refused(3), "a register Tab past the document limit enters nothing and is refused");
 }
 } // namespace
 
@@ -176,5 +251,7 @@ void verify_ex_soft_tab()
     verify_ex_set_soft_tab_controller();
     verify_soft_tab_space_mark_interrupted();
     verify_soft_tab_document_limit();
+    verify_register_typed_pieces();
+    verify_register_tab_document_limit();
 }
 } // namespace nenenib::tests

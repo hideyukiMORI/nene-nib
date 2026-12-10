@@ -1800,7 +1800,7 @@ void verify_vim_macro_scope()
             ++selected;
         }
     }
-    expect(selected == 240, "the scope replays the 53 macro, 108 register and 79 other "
+    expect(selected == 242, "the scope replays the 53 macro, 108 register and 81 other "
                             "fixtures with a macro register");
     expect(named, "every macro- fixture carries a macro register");
     verify_vim_macro_contracts();

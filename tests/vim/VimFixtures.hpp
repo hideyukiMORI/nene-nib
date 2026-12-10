@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 6356c97dc0bfeacf8d0a178f40d89cd6f6de1ae4c3eaffa265bd479f114d9760 / 7674 fixtures
+// fixtures.json: sha256 865e862adf32d7f7016f3d5ba4c42e85c6c142a03932c6f69dd6f97b3ad05dd9 / 7677 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7674> vim_fixtures{{
+constexpr std::array<VimFixture, 7677> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7686,6 +7686,9 @@ constexpr std::array<VimFixture, 7674> vim_fixtures{{
     {"soft-tab-block-insert-noet", "  a\n  b", "<C-v>jI<Tab>x<Esc>", "    x  a\n    x  b", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
     {"soft-tab-block-insert-et", "a\nb", "<C-v>jA<Tab>x<Esc>", "a   x\nb   x", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
     {"soft-tab-bs-after-arrow-then-letter", "a", "A   <Left><Right>x<BS><BS>y<Esc>", "ay", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-register-fold-then-ctrl-u", "ab      ", "A<C-r>a<C-u>x<Esc>", "abx", 1, 3, "", "", std::nullopt, VimMacroFixture{'a', "\t"}, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-register-fold-then-ctrl-w", "ab  ", "A<C-r>a<C-w>x<Esc>", "abx", 1, 3, "", "", std::nullopt, VimMacroFixture{'a', "\t"}, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-block-append-fold", "ab  \nab  ", "<C-v>j$A<Tab>x<Esc>", "ab\tx\nab  ", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set softtabstop=4"},
 }};
 } // namespace nenenib::tests
 // clang-format on

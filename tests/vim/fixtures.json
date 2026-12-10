@@ -7672,5 +7672,8 @@
   {"name":"soft-tab-sts12-noet-bs","text":"a","keys":"A<Tab><Tab><BS>x<Esc>","settings":["set shiftwidth=4 softtabstop=12"]},
   {"name":"soft-tab-block-insert-noet","text":"  a\n  b","keys":"<C-v>jI<Tab>x<Esc>","settings":["set shiftwidth=4 softtabstop=4"]},
   {"name":"soft-tab-block-insert-et","text":"a\nb","keys":"<C-v>jA<Tab>x<Esc>","settings":["set shiftwidth=4 softtabstop=4 expandtab"]},
-  {"name":"soft-tab-bs-after-arrow-then-letter","text":"a","keys":"A   <Left><Right>x<BS><BS>y<Esc>","settings":["set shiftwidth=4 softtabstop=4 expandtab"]}
+  {"name":"soft-tab-bs-after-arrow-then-letter","text":"a","keys":"A   <Left><Right>x<BS><BS>y<Esc>","settings":["set shiftwidth=4 softtabstop=4 expandtab"]},
+  {"name":"soft-tab-register-fold-then-ctrl-u","text":"ab      ","keys":"A<C-r>a<C-u>x<Esc>","settings":["set softtabstop=4"],"register":{"name":"a","keys":"\t"}},
+  {"name":"soft-tab-register-fold-then-ctrl-w","text":"ab  ","keys":"A<C-r>a<C-w>x<Esc>","settings":["set softtabstop=4"],"register":{"name":"a","keys":"\t"}},
+  {"name":"soft-tab-block-append-fold","text":"ab  \nab  ","keys":"<C-v>j$A<Tab>x<Esc>","settings":["set softtabstop=4"]}
 ]
