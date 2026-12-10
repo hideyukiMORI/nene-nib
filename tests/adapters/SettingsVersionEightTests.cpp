@@ -202,4 +202,30 @@ void verify_settings_v8_files(Expect expect, Win32FileAdapter &files, const Sett
     expect(published && published.value().view() == released_v7_settings,
            "the v7 under a broken v8 stays byte for byte");
 }
+
+// v8 が無く、1.3.0 から上げる人の v7 が壊れている（`version=7` の後ろが読めない・v7 に v8 の鍵が
+// ある）とき、v6 へ戻らず、v8 を作らず、保存を断り、v7 と v6 の bytes を残す（レビュー m3・段 A
+// の前に SettingsVersionSevenTests が縛っていた道）。
+void verify_settings_v8_broken_v7(Expect expect, Win32FileAdapter &files,
+                                  const SettingsPaths &paths)
+{
+    expect(files.write(paths.delivered, released_v6_settings).has_value(),
+           "prepare the 1.2.0 v6 under the v7");
+    for (const std::string &broken :
+         {std::string{"version=7\nbroken"}, std::string(released_v7_settings) + "clipboard=\n"})
+    {
+        expect(files.write(paths.published, broken).has_value(), "prepare a broken v7");
+        Win32SettingsAdapter store(files, paths);
+        const auto refused = store.read();
+        expect(!refused && refused.error() == SettingsFailure::malformed &&
+                   !store.write(core::default_editor_settings()),
+               "a broken v7 without a v8 does not fall back to v6 and blocks saving");
+        const auto published = files.read(paths.published, 4096);
+        const auto delivered = files.read(paths.delivered, 4096);
+        expect(!files.read(paths.current, 4096).has_value() && published &&
+                   published.value().view() == broken && delivered &&
+                   delivered.value().view() == released_v6_settings,
+               "no v8 is made and the broken v7 and the v6 stay byte for byte");
+    }
+}
 } // namespace nenenib::tests::adapters

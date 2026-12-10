@@ -163,6 +163,26 @@ class ToolStartSettings(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 driver.prepare_settings(self.environment, True)
 
+    def test_legacy_starts_an_older_version_untouched(self):
+        older = self.path.parent / "settings.v1"
+        older.parent.mkdir(parents=True)
+        older.write_text("version=1\nfont_size=40\n", encoding="utf-8")
+        driver.prepare_settings(self.environment, False, True)
+        self.assertEqual(older.read_text(encoding="utf-8"), "version=1\nfont_size=40\n")
+        self.assertFalse(self.path.exists())
+
+    def test_legacy_needs_an_older_version_and_no_v8_and_is_not_bare(self):
+        with self.assertRaises(AssertionError):
+            driver.prepare_settings(self.environment, False, True)
+        older = self.path.parent / "settings.v7"
+        older.parent.mkdir(parents=True)
+        older.write_text("version=7\n", encoding="utf-8")
+        with self.assertRaises(AssertionError):
+            driver.prepare_settings(self.environment, True, True)
+        driver.write_settings(self.environment)
+        with self.assertRaises(AssertionError):
+            driver.prepare_settings(self.environment, False, True)
+
     def test_a_bare_window_takes_no_key_from_any_sending_path(self):
         driver.BARE_WINDOWS.add(42)
         native = unittest.mock.Mock()
@@ -193,7 +213,7 @@ class ToolStartSettings(unittest.TestCase):
                     patch.object(driver, "owned_window", return_value=7 + bare), \
                     patch.object(driver, "rectangle", return_value=[0, 0, 1, 1]):
                 driver.start(Path("probe.exe"), self.environment, bare_profile=bare)
-                prepared.assert_called_once_with(self.environment, bare)
+                prepared.assert_called_once_with(self.environment, bare, False)
         self.assertEqual(driver.BARE_WINDOWS, {8})
 
 

@@ -130,7 +130,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 |---|---|---|---|
 | In Vim mode, copy the indent of the previous line on a new line | `:set autoindent` (`ai`) | **Auto Indent** | Off |
 | Use language servers | `:set lsp`, `:set nolsp` | **Language Server (LSP)** | Off |
-| In Vim mode, set how many columns `>` and `<` move an indent (1 to 16; version 1.4.0 and later) | `:set shiftwidth=4` (`sw=4`) | **Vim Indent Width** | 8 |
+| In Vim mode, set how many columns `>` and `<` move an indent (1 to 16 in Settings; `:set` also takes 0, which follows the tab width 8, and larger values; version 1.4.0 and later) | `:set shiftwidth=4` (`sw=4`) | **Vim Indent Width** | 8 |
 | In Vim mode, write indents with spaces instead of tab characters (version 1.4.0 and later) | `:set expandtab` (`et`), `:set noexpandtab` | **Vim Indent: Spaces / Tabs** | Off (**Tabs**) |
 | In Vim mode, round the indent to a multiple of `shiftwidth` with `>` and `<` (version 1.4.0 and later) | `:set shiftround` (`sr`) | None | Off |
 | In Vim mode, indent new lines in the C style (version 1.4.0 and later) | `:set smartindent` (`si`) | None | Off |

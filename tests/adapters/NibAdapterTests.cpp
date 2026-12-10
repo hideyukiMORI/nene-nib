@@ -1787,6 +1787,8 @@ void verify_old_v6_names(Win32FileAdapter &files)
     nenenib::tests::adapters::verify_settings_v7_files(expect, files, settings_paths());
     reset_settings(files, std::nullopt);
     nenenib::tests::adapters::verify_settings_v8_files(expect, files, settings_paths());
+    reset_settings(files, std::nullopt);
+    nenenib::tests::adapters::verify_settings_v8_broken_v7(expect, files, settings_paths());
 }
 
 // 長いルートの経路で 16 KiB を超える設定は書かない（次の読込が too_large で止まるため）。

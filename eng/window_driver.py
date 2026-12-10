@@ -432,7 +432,7 @@ def refuse_bare(window) -> None:
                              "settings file, so Vim's y d x would write the real clipboard")
 
 
-def prepare_settings(environment: dict, bare_profile: bool) -> None:
+def prepare_settings(environment: dict, bare_profile: bool, legacy_profile: bool = False) -> None:
     """Make the tool profile's settings fit the start (the design seat's ruling of 2026-12-10).
 
     By default the profile holds settings.v8 with the clipboard shared off before the editor starts:
@@ -440,11 +440,24 @@ def prepare_settings(environment: dict, bare_profile: bool) -> None:
     empty) when the profile has none, and a file the caller wrote (write_settings, or its own
     bytes) is kept as long as it says clipboard= (empty). A profile holding only an older version
     (settings.v1 ... v7) is refused: writing v8 would hide the version the check means to read, and
-    reading it would share the clipboard; such a check waits for the design seat's decision.
+    reading it would share the clipboard; such a check starts with legacy_profile.
     bare_profile deletes this profile's settings.v8 instead and writes nothing, as the startup and
     open benches measured without a settings file; nothing may send keys to that window.
+    legacy_profile (the design seat's answer of 2026-12-10) is for the checks that read an older
+    version on purpose (verify-settings --only unchanged-size, verify-user-themes --only
+    saved-error): the profile must hold an older settings.v1 ... v7 and no settings.v8, and nothing
+    is written. An older version reads with the clipboard shared, and no version stores the edit
+    mode, so the window starts in the ordinary mode where the clipboard is not shared; such a check
+    must not switch the window to Vim.
     """
     path = settings_path(environment)
+    if bare_profile and legacy_profile:
+        raise AssertionError("bare_profile and legacy_profile are different starts")
+    if legacy_profile:
+        older = sorted(other.name for other in path.parent.glob("settings.v[1-7]"))
+        if path.exists() or not older:
+            raise AssertionError(f"legacy_profile needs an older settings file and no {SETTINGS_FILE}")
+        return
     if bare_profile:
         own = os.environ.get("LOCALAPPDATA")
         if own and os.path.normcase(os.path.abspath(environment["LOCALAPPDATA"])) == \
@@ -466,15 +479,17 @@ def prepare_settings(environment: dict, bare_profile: bool) -> None:
 
 def start(executable: Path, environment: dict, arguments: list[str] | None = None,
           seconds: float = 5.0, *, keep_session: bool = False,
-          bare_profile: bool = False) -> tuple[subprocess.Popen, int, list[int]]:
+          bare_profile: bool = False,
+          legacy_profile: bool = False) -> tuple[subprocess.Popen, int, list[int]]:
     """Return the process, its window, and the window rectangle as first seen.
 
     The profile's previous tab list is deleted first unless keep_session is set (only the checks of
     restoring itself keep it, Issue #253). The profile's settings get the clipboard shared off first
     (prepare_settings); bare_profile starts without a settings file instead and is only for the
-    benches that send the window no key (startup and open), which refuse_bare enforces.
+    benches that send the window no key (startup and open), which refuse_bare enforces;
+    legacy_profile starts the older settings file the caller wrote, untouched.
     """
-    prepare_settings(environment, bare_profile)
+    prepare_settings(environment, bare_profile, legacy_profile)
     if not keep_session:
         forget_session(environment)
     process = subprocess.Popen([str(executable), *(arguments or [])], env=environment)

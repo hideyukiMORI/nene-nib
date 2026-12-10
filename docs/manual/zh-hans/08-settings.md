@@ -130,7 +130,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 |---|---|---|---|
 | 在“Vim”模式下换行时，沿用上一行的缩进 | `:set autoindent`（`ai`） | 自动缩进 | 关闭 |
 | 使用语言服务器 | `:set lsp`、`:set nolsp` | 语言服务器（LSP） | 关闭 |
-| 在“Vim”模式下，设置 `>` `<` 移动缩进的列数（1 到 16，1.4.0 起） | `:set shiftwidth=4`（`sw=4`） | Vim 缩进宽度 | 8 |
+| 在“Vim”模式下，设置 `>` `<` 移动缩进的列数（在“设置”中为 1 到 16，`:set` 还可以设为 0（跟随制表符宽度 8）或更大的值，1.4.0 起） | `:set shiftwidth=4`（`sw=4`） | Vim 缩进宽度 | 8 |
 | 在“Vim”模式下，用空格而不是制表符写缩进（1.4.0 起） | `:set expandtab`（`et`）、`:set noexpandtab` | Vim 缩进（空格 / Tab） | 关闭（Tab） |
 | 在“Vim”模式下，`>` `<` 把缩进对齐到 `shiftwidth` 的倍数（1.4.0 起） | `:set shiftround`（`sr`） | 无 | 关闭 |
 | 在“Vim”模式下，按 C 的写法设置新行的缩进（1.4.0 起） | `:set smartindent`（`si`） | 无 | 关闭 |

@@ -28,4 +28,7 @@ void verify_settings_v8_codec(Expect expect);
 // 置き場で呼ぶ（v7 は上書きする）。
 void verify_settings_v8_files(Expect expect, nenenib::adapters::win32::Win32FileAdapter &files,
                               const nenenib::adapters::win32::SettingsPaths &paths);
+// v8 が無く v7 が壊れているときの置き場（レビュー m3）。
+void verify_settings_v8_broken_v7(Expect expect, nenenib::adapters::win32::Win32FileAdapter &files,
+                                  const nenenib::adapters::win32::SettingsPaths &paths);
 } // namespace nenenib::tests::adapters

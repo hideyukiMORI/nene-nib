@@ -9,8 +9,10 @@
 #include <string>
 #include <string_view>
 
-// `:set` の option のうち、値を設定に載せずに窓の記憶に持つもの（'wrapscan'・#1561 と、字下げの
-// 'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。読むのは ExResult.cpp の
+// `:set` の option のうち、答えの settings の欄に載せないもの（保存しない窓の記憶の
+// 'wrapscan'・#1561 と、答えの indent の欄で返して controller が settings.v8 に保存する字下げの
+// 'shiftwidth' 'expandtab' 'shiftround' 'smartindent' 'softtabstop'・#2088・ADR 0196）。読むのは
+// ExResult.cpp の
 // `:set` の読みだけ。
 namespace nenenib::core::detail
 {
