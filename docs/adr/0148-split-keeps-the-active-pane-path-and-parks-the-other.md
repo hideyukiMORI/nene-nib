@@ -126,7 +126,7 @@ hide の指示（2026-11-22）「ペインの境界線の位置、つまり幅�
 hide の感想（2026-12-09）「ペインが分割されているときに、どちらがアクティブなのか分かりにくい」。決定 8 の違い（現在行の帯・キャレットの色・キャレットの行の行番号の色）だけでは足りなかった。見た目は案 C「線 ＋ 薄く」（設計席の絵 `D:/NeNeNib/outputs/20261210/design-split-fullscreen/project/SplitC.dc.html`・hide の返事の前におすすめで進めた。採用案の文書は設計席がまとめ枝で書く）。
 
 1. **何を描くかは core の純関数 1 本。** `core::pane_emphasis(PaneEmphasisRequest{layout, active, body_focused, other_preview, full_preview}) -> PaneEmphasis{line, veil, veil_alpha}`（`src/core/PaneEmphasis.hpp`）。`line` と `veil` は印を描く枠の側（`std::optional<PaneSide>`・値なしは描かない）。ui（`Direct2DRenderer` の `pane_emphasis_of` と `PaneEmphasisPainter`）は値を描くだけ。試用で変える 2 つの値は同じ header の `pane_line_dips`（2）と `pane_veil_alpha`（64）の 1 か所。設定の鍵・`:set`・F1 の操作は足さない（`settings.v8` に触れない）。
-2. **線。** 操作中の枠の帯（行番号の欄を含む）の上端に `accent` の `pane_line_dips` DIP（`core::pane_line_rect`・物理画素に丸めて最低 1・帯より高くしない）。本文に焦点が在る間だけ引く。焦点の判定は `detail::body_focused` の 1 本（入力行・焦点の在るエクスプローラー・Ctrl+P の面・設定の面の間は偽）で、焦点の印を 2 つ出さない。1 枠の窓には引かない。
+2. **線。** 操作中の枠の帯（行番号の欄を含む）の上端に `accent` の `pane_line_dips` DIP（`core::pane_line_rect`・物理画素に丸めて最低 1・帯より高くしない）。本文に焦点が在る間だけ引く。焦点の判定は core の `body_holds_focus(BodyFocusFacts{input_line, explorer, command_palette, settings_panel})` の 1 本（どれかが開いている間は偽・`src/core/BodyFocusFacts.hpp`）で、ui の `detail::body_focused` は frame の 4 つの欄を写すだけ。焦点の印を 2 つ出さない。1 枠の窓には引かない。
 3. **幕。** 受け身の**本文の**枠の帯（行番号の欄を含む）に `background` を `pane_veil_alpha / 255`（25%）で重ねる。焦点がどこに在っても掛ける。プレビューの枠（ADR 0155）は読むための枠で操作中にならないので掛けない。全面のプレビューと 1 枠の窓には線も幕も描かない（`pane_emphasis` が最初の比較で「何も無し」を返す）。境界の線は幕の外。
 4. **色はトークンだけ**（`accent` と `background`・ADR 0008）。新しいトークンは足さない。
 5. **描く順。** 受け身の枠の中身（本文・検索の当たり・診断・受け身のキャレット）→ 幕 → 境界（`draw_other_body`・`Direct2DRendererPanes.cpp` へ移した（CNF-014 の 3,000 行）。今までの「境界 → 受け身の枠」から順を入れ替えた。境界は枠の帯の外なので画素は同じ）。線は操作中の枠の中身・起動画面・本文の案内の後（`draw_body_area` の最後）で、現在行の帯やスクロールで隠れない。ミニマップ・エクスプローラー・タブの帯・ステータスバーは枠の帯の外なので重ならない。
@@ -139,7 +139,7 @@ hide の感想（2026-12-09）「ペインが分割されているときに、�
 ### 限界（この追補で採らない）
 
 - 濃さと太さの値は試用で決める（hide の返事はまだ）。テーマごとに変える形・設定にする形は採らない。
-- 右クリックのメニュー・補完の面・hover の札が開いている間も、線は本文に焦点が在るものとして引く（入力は本文に届くため）。
+- 右クリックのメニュー・補完の面・hover の札が開いている間も、線は本文に焦点が在るものとして引く（入力は本文に届くため・設計席の決め 2026-12-10）。Ctrl+P の面と設定の面の間は、操作中の枠のキャレットは描いたまま線だけ消える（`body_caret_hidden` はこの 2 つを見ない・仕様どおりで、hide の試用で見てもらう）。
 - 全面のプレビューから戻る途中の frame の見え方は確かめていない（全面の間は描かず、戻った frame から描く）。
 
-強制: 契約 **active**（`tests/unit/PaneEmphasisTests.cpp` の `verify_pane_emphasis_contracts`（scope `--split-resize`・全部の組 48 と線の矩形）・`tests/ui/PaneEmphasisPaintTests.cpp` の `verify_pane_emphasis_paint`（`nib_window_tests --pane-emphasis`・受け身の字と行番号が暗くなる・線・焦点が面へ移ると線が消える・プレビューの枠と 1 枠は変わらない））。renderer が描く順（決定 5）と、frame から焦点を読む `detail::body_focused`（試験の中で `EditorFrame` を組めない）は試験で守っていない（**planned**・窓の絵の比較 `verify-window.py --split` は設計席が回す）。
+強制: 契約 **active**（`tests/unit/PaneEmphasisTests.cpp` の `verify_pane_emphasis_contracts`（scope `--split-resize`・全部の組 48 と線の矩形・焦点を取る面の 16 の組と面の名指し・`BodyFocusFacts` の欄の数を `static_assert` で数え、面を足すと落ちる）・`tests/ui/PaneEmphasisPaintTests.cpp` の `verify_pane_emphasis_paint`（`nib_window_tests --pane-emphasis`・受け身の字と行番号が幕の色へ寄る・線・焦点が面へ移ると線が消える・プレビューの枠と 1 枠は変わらない））。renderer が描く順（決定 5）と、frame の 4 つの欄を `BodyFocusFacts` へ写す `detail::body_focused` の写し（試験の中で `EditorFrame` を組めない）は試験で守っていない（**planned**・窓の絵の比較 `verify-window.py --split` は設計席が回す）。

@@ -2,6 +2,7 @@
 // pane_emphasis の全部の組（分割の形 × 操作中の側 × 本文の焦点 × もう 1 つの枠がプレビューか ×
 // 全面のプレビュー）と、線の矩形 pane_line_rect の太さ（DPI で丸めて最低 1・帯より高くしない）。
 // scope `--split-resize` が呼ぶ。
+#include "BodyFocusFacts.hpp"
 #include "LayoutRect.hpp"
 #include "PaneEmphasis.hpp"
 #include "PaneEmphasisRequest.hpp"
@@ -110,6 +111,30 @@ void verify_line_rect()
                core::LayoutRect{0, 5, 100, 6},
            "the line never grows past the band");
 }
+
+// 焦点を取る面の欄の数（決定 2）。面を足して BodyFocusFacts に欄が増えたら、ここが落ちる。下の 16
+// の 組と面の名指しを増やしてから数を直す。
+static_assert(sizeof(core::BodyFocusFacts) == 4,
+              "a new focus taker needs its own case in verify_body_focus");
+
+void verify_body_focus()
+{
+    constexpr std::size_t combinations = 16;
+    std::size_t focused = 0;
+    for (std::size_t index = 0; index < combinations; ++index)
+    {
+        const core::BodyFocusFacts facts{(index & 1U) != 0, (index & 2U) != 0, (index & 4U) != 0,
+                                         (index & 8U) != 0};
+        focused += core::body_holds_focus(facts) ? 1U : 0U;
+    }
+    expect(focused == 1 && core::body_holds_focus(core::BodyFocusFacts{}),
+           "the body holds the focus only while nothing else is open");
+    expect(!core::body_holds_focus(core::BodyFocusFacts{true, false, false, false}) &&
+               !core::body_holds_focus(core::BodyFocusFacts{false, true, false, false}) &&
+               !core::body_holds_focus(core::BodyFocusFacts{false, false, true, false}) &&
+               !core::body_holds_focus(core::BodyFocusFacts{false, false, false, true}),
+           "the input line, a focused explorer, Ctrl+P and the settings each take the focus");
+}
 } // namespace
 
 void verify_pane_emphasis_contracts()
@@ -117,5 +142,6 @@ void verify_pane_emphasis_contracts()
     verify_every_combination();
     verify_named_cases();
     verify_line_rect();
+    verify_body_focus();
 }
 } // namespace nenenib::tests
