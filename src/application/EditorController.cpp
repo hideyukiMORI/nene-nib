@@ -254,7 +254,8 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // でも知らせを消さない。エクスプローラーのファイル操作（RunExplorerAction・#1014）も使う
 // 人の操作の側で、どちらにも書かない（ごみ箱の結果を届けるのは合図の WorkCompleted）。行コメントの
 // 切り替え（ToggleComment・#2150）も本文を書く使う人の操作の側で、どちらにも書かない（全面の
-// プレビューの間も通さない）。
+// プレビューの間も通さない）。選んだ文字の掴み（HoldText・DragText・DropText・CancelTextDrag・
+// #2186）もマウスの使う人の操作の側で、どちらにも書かない。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||
@@ -1535,6 +1536,8 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.completion = completion_view();
     // ゴーストテキスト（ADR 0200 の決定 2・#2137）。出さないときの分岐は shown_ghost の入口。
     result.ghost = shown_ghost(result);
+    // 落とす位置の印（#2186 の段 1）。掴んでいなければ欄を 1 つ読むだけ。
+    result.text_drop = shown_text_drop();
     result.settings_panel = settings_view();
     result.caret_motion = caret_motion_clock_;
     result.caret_sparks = caret_sparks_clock_;

@@ -142,7 +142,9 @@ records in `docs/quality/`.
 - **FR-001 one `.exe`, no runtime dependency** — C++23 with clang-cl, Win32, Direct2D / DirectWrite. Done.
 - **FR-002 ordinary editing** — piece table, multi-line, scrolling, selection, Ctrl+C/X/V, Ctrl+Z/Y, click to place
   the caret and drag to select (including reverse selection and scrolling outside the body); double-click selects
-  a word and triple-click a line (VISUAL in Vim mode). Arrow keys and Delete group combining accents, Japanese
+  a word and triple-click a line (VISUAL in Vim mode). *New in 1.5.0 (draft, #2186 stage 1)*: in ordinary mode,
+  dragging selected text moves it (Ctrl at the release copies it, one Ctrl+Z takes it back; `features=no_dragdrop`
+  or `:set nodragdrop` turns it off). Arrow keys and Delete group combining accents, Japanese
   voicing marks and common variation selectors; Backspace removes accents individually and a selector with its
   preceding code point ([ADR 0065](docs/adr/0065-ordinary-combining-character-boundaries.md)). Ctrl+V pastes HTML
   from the clipboard as Markdown into a Markdown document and as HTML into an HTML, JavaScript or TypeScript

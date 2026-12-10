@@ -41,6 +41,8 @@ enum class EditorFeature : std::uint8_t
     idle_play_unravel,
     // Vim のコピーと貼り付けで Windows のクリップボードを使うか（Vim の `clipboard=unnamed`・
     // ADR 0051 の 2026-12-09 の追補・#2232・settings.v8 の自分の鍵 clipboard・既定オン）。
-    clipboard
+    clipboard,
+    // 選んだ文字をマウスで掴んで動かす（#2186 の段 1・`features=dragdrop`・既定オン）。
+    drag_drop
 };
 } // namespace nenenib::core

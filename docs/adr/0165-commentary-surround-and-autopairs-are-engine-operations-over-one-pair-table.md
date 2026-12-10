@@ -72,7 +72,7 @@ A2. **付けるか外すかは core の純関数 1 本。** `comment_toggled(lin
    5. 外す: 記号と直後の空白 1 つ（空白の無い記号も外せる）。ブロックの言語は `block_close` と直前の空白 1 つも（開きの外す区間と重ならないときだけ）。
    6. 付けてから外すと元のバイト列に戻る（CRLF・Tab の字下げ・全角の字を含む行も）。
 
-A3. **適用は行の中の編集を 1 つの置き換えに畳む**（決定 4）。通常モードも Vim も、行ごとの編集を 1 回の `replace` に畳む（controller の `apply_edits_per_piece`・字下げの作り直し #2231 と共用の 1 本・まとめ枝 58 の取り込みで `apply_comment_edits` から改名）。undo 1 回で戻る。**マークと分割のもう 1 つの枠は、畳んだ 1 区間でなく編集ごとに写す**（整形の道の `FormattingPieces` と脇に残す単位・ADR 0191 の決定 7 と #1997 の R1。`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す）。Vim の効果は `VimReplaceBlock` の写し方 `VimBlockMapping::per_edit` で controller に伝える。共用の矩形の道（`apply_block` と `other_pane_pieces`）は変えない（#2150 のレビュー m3）。行の間のバイトに触れないので、CRLF の文書と LF の文書の lone CR はそのまま残る。
+A3. **適用は行の中の編集を 1 つの置き換えに畳む**（決定 4）。通常モードも Vim も、行ごとの編集を 1 回の `replace` に畳む（controller の `apply_edits_per_piece`・字下げの作り直し #2231 と共用の 1 本・まとめ枝 58 の取り込みで `apply_comment_edits` から改名・#2186 の選んだ文字のドラッグも同じ 1 本）。undo 1 回で戻る。**マークと分割のもう 1 つの枠は、畳んだ 1 区間でなく編集ごとに写す**（整形の道の `FormattingPieces` と脇に残す単位・ADR 0191 の決定 7 と #1997 の R1。`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す）。Vim の効果は `VimReplaceBlock` の写し方 `VimBlockMapping::per_edit` で controller に伝える。共用の矩形の道（`apply_block` と `other_pane_pieces`）は変えない（#2150 のレビュー m3）。行の間のバイトに触れないので、CRLF の文書と LF の文書の lone CR はそのまま残る。
 
 A4. **通常モードの入口は F1 の操作 `toggle_comment`「コメントの切り替え」**（ADR 0078）。鍵は **通常モードだけの Ctrl+/**（`OperationKey::slash`・ui は仮想キー `VK_OEM_2` を写す。表の 1 行なので、日本語の配列で届かなければ行を替える）。**Vim の行は置かない**（NORMAL / VISUAL の Ctrl+/ は取らない・Vim のモードの F1 の一覧に出さない。Vim は `gc`）。意図は `ToggleComment`。
    1. 対象の行はキャレットの行、選択があれば選択の掛かる行の全部。**選択の終わりが 2 行目以降の行頭なら、その行は含めない**（行を丸ごと選んだ形）。
@@ -81,7 +81,7 @@ A4. **通常モードの入口は F1 の操作 `toggle_comment`「コメント�
 
 A5. **Vim の入口はオペレータ `VimOperator::comment`**（決定 1）。`g` の接頭辞の表に `c`、行単位になる二度打ちの表に `c`（`gcc`）。`gcc`・`{N}gcc`・`gc{motion}`・`gcip`・VISUAL（3 種とも選択の掛かる行の全部）。**決定 1 の `gcgc` / `gcu`（周りのコメントの行の塊）はこの段では作らない**（次の段）。`gc` の二度打ちは行単位にせず、`gcgc` は保留の後ろの知らない鍵として失敗して本文を変えない（`gcc` の別名にしない・#2150 のレビュー M1）。`gcgn` も入れず、同じく失敗する。engine は文書の言語を `VimEditorView.language`（controller が写す）で読む。効果は `VimReplaceBlock`、キャレットは最初の行の最初の非空白、`u` の戻り先は `>` と同じ、`VimStep.change` は changed。`.` は鍵の列の記録、レジスタは書かない。記号の無い言語は鍵の失敗（`refused`・ADR 0153 のとおり音は鳴らさない・決定 2 の「ビープ」はこの失敗のこと）で何もしない。付けた字が文書の上限を越えるなら断る（`too_large`・判定は A7）。
 
-A7. **文書の上限の判定は core の 1 本。** `comment_edits_fit(text, edits, limit)`（`CommentToggle`）を Vim の `gc`（`view.document_limit`・越えたら `too_large`）と通常モードの Ctrl+/（`maximum_document_bytes`・越えたら本文を変えずに `UiMessage::notice_comment_too_large` の 1 行・入力行の確定ではないので鳴らさない・ADR 0153）が読む（#2150 のレビュー m1）。
+A7. **文書の上限の判定は core の 1 本。** `edits_fit(text, edits, limit)`（`EditsFit`・#2186 で `CommentToggle` の `comment_edits_fit` から共用の名前に移し、選んだ文字の落としも読む）を Vim の `gc`（`view.document_limit`・越えたら `too_large`）と通常モードの Ctrl+/（`maximum_document_bytes`・越えたら本文を変えずに `UiMessage::notice_comment_too_large` の 1 行・入力行の確定ではないので鳴らさない・ADR 0153）が読む（#2150 のレビュー m1）。
 
 A6. **試験。** oracle の fixture は作れないので、`nib_tests --comment`（表・判定の明示の例・付けて外すと戻る性質・通常モードと Vim の契約）で縛る。scope の名前は決定 11 の `--vim-commentary` ではなく `--comment`（通常モードの契約も同じ scope に入れる）。
 

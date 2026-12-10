@@ -62,6 +62,7 @@
 #include "StatusBarHit.hpp"
 #include "TabCommand.hpp"
 #include "TabSweep.hpp"
+#include "TextDropKind.hpp"
 #include "TimingPort.hpp"
 #include "TitleBarHit.hpp"
 #include "TitleBarLayout.hpp"
@@ -300,6 +301,15 @@ class EditorWindow final
     void end_selection_drag();
     void drag_selection(LPARAM data);
     void scroll_selection();
+    // 選んだ文字の掴み（#2186 の段 1）。掴む段の正本は
+    // controller（text_drag_phase）で、窓は押した点 と Esc の繰り返しだけを覚える。
+    void hold_text(POINT point);
+    void drag_text(POINT point);
+    [[nodiscard]] bool drop_text(LPARAM data);
+    [[nodiscard]] std::optional<application::PointText> drop_point(POINT point) const;
+    [[nodiscard]] bool keeps_text_drag(WPARAM word, LPARAM data);
+    [[nodiscard]] bool take_text_drag_escape(LPARAM data);
+    static void show_drag_cursor(core::TextDropKind kind, bool droppable);
     // プレビューの枠のチェックボックス（ADR 0155 の追補 24）。押した要素を覚え、離した要素が同じ
     // ときだけ TogglePreviewTask を送る（ADR 0056 の決定 9 の形）。
     void press_preview_task(LPARAM data);
@@ -518,6 +528,8 @@ class EditorWindow final
     [[nodiscard]] bool take_explorer_escape(LPARAM data);
     // 面の幅かミニマップのドラッグ中の Esc を受けたか（key_message の入口）。
     [[nodiscard]] bool take_drag_escape(WPARAM word, LPARAM data);
+    [[nodiscard]] bool take_drag_key(WPARAM word, LPARAM data);
+    void release_control();
     void settle_explorer_divider(LPARAM point);
     [[nodiscard]] bool explorer_divider_under(LPARAM point) const;
     [[nodiscard]] bool reset_explorer_width(LPARAM data);
@@ -839,6 +851,10 @@ class EditorWindow final
     // 全面プレビューの文字をドラッグで選んでいる間（ADR 0155 の改訂 18）。
     bool preview_dragging_ = false;
     POINT selection_point_{};
+    // 掴みかけの押しの点（OS のドラッグの距離を測る起点）と、掴みをやめた Esc の繰り返しを食べる
+    // 印（#2186 の段 1）。
+    POINT text_press_point_{};
+    bool text_escape_held_ = false;
     // 直前の左の押しの回数・時刻・点（counted_clicks だけが読み書きする）。
     application::PointerClicks last_clicks_ = application::PointerClicks::single;
     LONG last_click_time_ = 0;

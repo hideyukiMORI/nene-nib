@@ -2,6 +2,7 @@
 
 #include "CommentToggle.hpp"
 #include "CommentTokens.hpp"
+#include "EditsFit.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimBlockMapping.hpp"
@@ -72,7 +73,7 @@ VimStep commented(const VimState &state, const VimEditorView &view, CommentedLin
     {
         return VimStep{vim_resting_from(state, state.unnamed_register), VimNoEffect{}};
     }
-    if (!comment_edits_fit(text, edits, view.document_limit))
+    if (!edits_fit(text, edits, view.document_limit))
     {
         return failed(cancelled(state), VimRepeatFailure::too_large);
     }

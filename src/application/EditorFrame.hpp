@@ -40,6 +40,7 @@
 #include "StartScreenView.hpp"
 #include "StatusItems.hpp"
 #include "SyntaxPalette.hpp"
+#include "TextDropView.hpp"
 #include "TextLayoutFailure.hpp"
 #include "TitleBarInput.hpp"
 #include "TitleBarTarget.hpp"
@@ -223,6 +224,10 @@ struct EditorFrame
     // 戻るまでの約 0.15 秒だけ値を持つ。renderer
     // は起動画面を描いた後に、値があるときだけ絵を重ねる。
     std::optional<core::IdlePlayView> idle_play{};
+    // 落とす位置の印（#2186 の段
+    // 1）。選んだ文字を掴んで操作中の枠の上を動かしている間だけ値を持つ。 renderer
+    // は操作中の枠の印の行に縦の線を描き、その間はふつうのキャレットを描かない。
+    std::optional<TextDropView> text_drop{};
 };
 
 // 変換中か（本文と入力行のどちらかに変換がある・ADR 0061 の決定 4）。ui が変換中かを見るのは

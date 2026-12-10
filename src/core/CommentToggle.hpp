@@ -30,10 +30,4 @@ namespace nenenib::core
 [[nodiscard]] std::vector<VimBlockEdit> comment_line_edits(const TextBuffer &text, LineNumber first,
                                                            LineNumber last,
                                                            const CommentTokens &tokens);
-
-// comment_line_edits の答えを当てた後の本文が limit バイトに収まるか（ADR 0165 の追補 A7）。Vim の
-// `gc`（収まらなければ too_large）と通常モードの Ctrl+/（収まらなければ 1 行知らせる）が同じこの
-// 1 本を読む。記号の文字列に改行は無いので、文書の改行の形で増え方は変わらない。
-[[nodiscard]] bool comment_edits_fit(const TextBuffer &text, std::span<const VimBlockEdit> edits,
-                                     std::size_t limit) noexcept;
 } // namespace nenenib::core
