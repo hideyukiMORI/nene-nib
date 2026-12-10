@@ -5,6 +5,10 @@
     {"interface": "IDWriteTextRenderer", "method": "DrawUnderline", "parameters": 5, "header": "dwrite.h"},
     {"interface": "IDWriteTextRenderer", "method": "DrawStrikethrough", "parameters": 5, "header": "dwrite.h"},
     {"interface": "IDWriteTextRenderer", "method": "DrawInlineObject", "parameters": 7, "header": "dwrite.h"},
-    {"interface": "IDWriteInlineObject", "method": "Draw", "parameters": 7, "header": "dwrite.h"}
+    {"interface": "IDWriteInlineObject", "method": "Draw", "parameters": 7, "header": "dwrite.h"},
+    {"interface": "IFileOperationProgressSink", "method": "PostRenameItem", "parameters": 5, "header": "shobjidl_core.h"},
+    {"interface": "IFileOperationProgressSink", "method": "PostMoveItem", "parameters": 6, "header": "shobjidl_core.h"},
+    {"interface": "IFileOperationProgressSink", "method": "PostCopyItem", "parameters": 6, "header": "shobjidl_core.h"},
+    {"interface": "IFileOperationProgressSink", "method": "PostNewItem", "parameters": 7, "header": "shobjidl_core.h"}
   ]
 }

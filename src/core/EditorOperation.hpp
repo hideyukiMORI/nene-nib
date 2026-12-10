@@ -145,6 +145,14 @@ enum class EditorOperation : std::uint8_t
     // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入が両方のモードで持つので鍵なし
     // （両方のモードの F1 の一覧から・面に焦点があるときは面の R）。
     refresh_explorer,
+    // エクスプローラーのファイル操作（#1014・ADR 0204 の決定 4）。鍵なし（両方のモードの F1 の
+    // 一覧から・面に焦点があるときは面の鍵 Enter・a・A・r と F2・d と Delete）。行を開くは Enter と
+    // 同じ（木のメニューの行を操作の値で持つため・設計席の裁定 2）。
+    explorer_open,
+    explorer_new_file,
+    explorer_new_folder,
+    explorer_rename,
+    explorer_trash,
     // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。F11 で両方のモード。
     // 状態は ui の窓が持つ（最大化と同じく OS の窓の状態）。Esc では戻らない（Vim の Esc を
     // 奪わない）。

@@ -424,8 +424,10 @@ void EditorWindow::press_key(WPARAM word)
         return;
     }
     // Vim の INSERT の補完の鍵は操作の表（Ctrl+P の一覧）より先に引く（#1845）。INSERT の字下げの
-    // Ctrl+T はタブの鍵（新しいタブ）より先に引く（#2194）。
-    if (press_vim_insert_key(word) || press_tab_key(word) || press_vim_completion_key(word))
+    // Ctrl+T はタブの鍵（新しいタブ）より先に引く（#2194）。面に焦点があるときの F2 も操作の鍵より
+    // 先に面へ（#1014・面の鍵の表の印の 1 行）。
+    if (press_vim_insert_key(word) || press_tab_key(word) || press_vim_completion_key(word) ||
+        press_explorer_first(word))
     {
         return;
     }
