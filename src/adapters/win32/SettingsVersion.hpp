@@ -18,6 +18,9 @@ enum class SettingsVersion
     // v6 の全部の鍵に不可視文字の 4 つ（list_eol・list_tab・list_wide_space・list_space）を足した版
     // （ADR 0193 の 2026-11-24 の追補 2・#1977）。v6 は 1.2.0
     // が読み書きする版で、鍵の集合は閉じた。
-    v7
+    v7,
+    // v7 の全部の鍵に Vim の字下げの 5 つと whichwrap と clipboard を足した版（ADR 0170 の
+    // 2026-12-09 の追補・#1991・#2232）。v7 は 1.3.0 が読み書きする版で、鍵の集合は閉じた（D129）。
+    v8
 };
 } // namespace nenenib::adapters::win32

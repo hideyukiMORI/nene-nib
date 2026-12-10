@@ -65,10 +65,10 @@ To reset all settings, rename the settings file. The file is kept instead of del
 
 1. Close all Nib windows.
 2. Type `%LOCALAPPDATA%\NeNeNib` in the File Explorer address bar to open the folder.
-3. Rename every file whose name starts with `settings.v` (`settings.v7`, `settings.v6`, and so on). For example, rename `settings.v7` to `settings.v7.bak`.
+3. Rename every file whose name starts with `settings.v` (`settings.v8`, `settings.v7`, and so on). For example, rename `settings.v8` to `settings.v8.bak`.
 4. Start Nib. Your settings are now the defaults.
 
-- If there is no `settings.v7`, Nib reads the settings file of an older version (such as `settings.v6`). That is why you need to rename every file that starts with `settings.v`.
+- If there is no `settings.v8`, Nib reads the settings file of an older version (such as `settings.v7`). That is why you need to rename every file that starts with `settings.v`.
 - To get your original settings back, close Nib, then change the names back.
 - The tabs from your last session, recently closed files, and bookmarks are kept in separate files, so they stay as they are.
 - To make Nib return to its initial state, including those, rename the `NeNeNib` folder instead of the files (for example, to `NeNeNib.bak`). To restore it, delete the newly created `NeNeNib` folder, then rename your folder back to `NeNeNib`.

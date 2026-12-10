@@ -67,12 +67,14 @@ constexpr LayoutRect nowhere{0, 0, 0, 0};
     case SettingsValue::list_tab:
     case SettingsValue::list_wide_space:
     case SettingsValue::list_space:
+    case SettingsValue::expand_tab:
         return SettingsControl::choice;
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
     case SettingsValue::indent_guide_color_count:
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
+    case SettingsValue::shift_width:
         return SettingsControl::stepper;
     case SettingsValue::font_family:
         return SettingsControl::readonly;

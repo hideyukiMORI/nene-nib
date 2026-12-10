@@ -76,6 +76,8 @@ constexpr std::string_view off_prefix = "no_";
         return settings.caret_motion;
     case EditorFeature::caret_sparks:
         return settings.caret_sparks;
+    case EditorFeature::clipboard:
+        return settings.clipboard_unnamed;
     case EditorFeature::matchparen:
     case EditorFeature::easymotion:
     case EditorFeature::minimap:
@@ -119,6 +121,9 @@ void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexc
         return;
     case EditorFeature::caret_sparks:
         settings.caret_sparks = on;
+        return;
+    case EditorFeature::clipboard:
+        settings.clipboard_unnamed = on;
         return;
     case EditorFeature::matchparen:
     case EditorFeature::easymotion:

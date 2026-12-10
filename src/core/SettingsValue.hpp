@@ -31,6 +31,10 @@ enum class SettingsValue : std::uint8_t
     list_eol,
     list_tab,
     list_wide_space,
-    list_space
+    list_space,
+    // Vim の字下げの既定（ADR 0196 の 2026-12-09 の追補・#1991・settings.v8）。幅は段の上下
+    // （1〜16 の 1 ずつ）、空白か Tab かは選択。
+    shift_width,
+    expand_tab
 };
 } // namespace nenenib::core

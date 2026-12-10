@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -108,6 +109,92 @@ class SettingsReads(unittest.TestCase):
                 patch.object(driver.time, "sleep", clock.sleep), \
                 patch.object(Path, "read_bytes", read_bytes):
             self.assertEqual(driver.read_settings_bytes(self.path), b"font_size=13.5\n")
+
+
+class ToolStartSettings(unittest.TestCase):
+    """The design seat's ruling of 2026-12-10: a tool starts with the clipboard shared off, and only
+    a start that sends no key may go without a settings file (ADR 0051's 2026-12-09 addendum)."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.environment = {"LOCALAPPDATA": self.directory.name}
+        self.path = driver.settings_path(self.environment)
+        self.addCleanup(driver.BARE_WINDOWS.clear)
+
+    def test_an_empty_profile_gets_every_default_with_the_clipboard_off(self):
+        driver.prepare_settings(self.environment, False)
+        fields = driver.settings_fields(self.path, 0.0)
+        self.assertEqual(fields, dict(driver.SETTINGS_DEFAULTS))
+        self.assertEqual(fields["clipboard"], "")
+        self.assertEqual(fields["version"], "8")
+
+    def test_a_file_the_caller_wrote_is_kept_when_it_shares_nothing(self):
+        driver.write_settings(self.environment, {"features": "minimap"})
+        before = self.path.read_bytes()
+        driver.prepare_settings(self.environment, False)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_a_file_that_shares_the_clipboard_or_says_nothing_is_refused(self):
+        self.path.parent.mkdir(parents=True)
+        for text in ("version=8\nclipboard=unnamed\n", "version=8\nfont_size=18\n"):
+            with self.subTest(text=text):
+                self.path.write_text(text, encoding="utf-8")
+                with self.assertRaises(AssertionError):
+                    driver.prepare_settings(self.environment, False)
+
+    def test_a_profile_with_only_an_older_version_is_refused_and_left_alone(self):
+        older = self.path.parent / "settings.v1"
+        older.parent.mkdir(parents=True)
+        older.write_text("version=1\nfont_size=40\n", encoding="utf-8")
+        with self.assertRaises(AssertionError):
+            driver.prepare_settings(self.environment, False)
+        self.assertFalse(self.path.exists())
+
+    def test_bare_deletes_the_file_and_writes_nothing(self):
+        driver.write_settings(self.environment)
+        driver.prepare_settings(self.environment, True)
+        self.assertFalse(self.path.exists())
+        driver.prepare_settings(self.environment, True)
+        self.assertFalse(self.path.exists())
+
+    def test_bare_refuses_the_users_own_profile(self):
+        with patch.dict(driver.os.environ, {"LOCALAPPDATA": self.directory.name}):
+            with self.assertRaises(AssertionError):
+                driver.prepare_settings(self.environment, True)
+
+    def test_a_bare_window_takes_no_key_from_any_sending_path(self):
+        driver.BARE_WINDOWS.add(42)
+        native = unittest.mock.Mock()
+        sending = [lambda: driver.press(42, 0x41), lambda: driver.write_text(42, "y"),
+                   lambda: driver.type_through_input(42, "y"),
+                   lambda: driver.press_through_input(42, 0x41),
+                   lambda: driver.send_keys(42, [0x41]),
+                   lambda: driver.press_chord(42, driver.VK_CONTROL, 0x41),
+                   lambda: driver.press_combination(42, [driver.VK_CONTROL], 0x41),
+                   lambda: driver.press_held_down(42, [driver.VK_CONTROL], 0x41, 2),
+                   lambda: driver.press_held_repeat(42, [driver.VK_CONTROL], 0x41, 2),
+                   lambda: driver.send_key_sequence(42, "yy")]
+        with patch.object(driver, "user", native):
+            for send in sending:
+                with self.assertRaises(AssertionError):
+                    send()
+        native.PostMessageW.assert_not_called()
+        native.SendInput.assert_not_called()
+
+    def test_start_marks_only_the_bare_window(self):
+        process = unittest.mock.Mock(pid=200)
+        process.poll.return_value = None
+        for bare in (False, True):
+            with self.subTest(bare=bare), \
+                    patch.object(driver.subprocess, "Popen", return_value=process), \
+                    patch.object(driver, "prepare_settings") as prepared, \
+                    patch.object(driver, "forget_session"), \
+                    patch.object(driver, "owned_window", return_value=7 + bare), \
+                    patch.object(driver, "rectangle", return_value=[0, 0, 1, 1]):
+                driver.start(Path("probe.exe"), self.environment, bare_profile=bare)
+                prepared.assert_called_once_with(self.environment, bare)
+        self.assertEqual(driver.BARE_WINDOWS, {8})
 
 
 if __name__ == "__main__":

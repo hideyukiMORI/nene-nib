@@ -460,7 +460,7 @@ void replay_one(const Fields &fields, Place place, const std::optional<ViewportV
                              std::nullopt,
                              std::nullopt,
                              settings};
-    Editing editing;
+    Editing editing{nenenib::tests::vim_fixture_reading()};
     const std::size_t failures = nenenib::tests::failure_count();
     prepare(editing, fixture);
     // Nib が断った設定の行（apply_vim_fixture_settings の検査）は黙って流さず違いにする（#1626）。

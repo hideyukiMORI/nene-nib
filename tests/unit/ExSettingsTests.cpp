@@ -61,6 +61,7 @@
 #include "SelectionAnchoring.hpp"
 #include "SelectionPresence.hpp"
 #include "SettingsFailure.hpp"
+#include "SettingsIssue.hpp"
 #include "SettleRecentTab.hpp"
 #include "StatusBarLayout.hpp"
 #include "SubmitCommand.hpp"
@@ -2843,8 +2844,8 @@ void verify_ex_set_indent_options()
     verify_ex_set_smart_indent();
 }
 
-// `:set sw=4 et` は窓の記憶に残り、保存しない。問いは置いた値を答え、>> が 4 桁の空白で動く
-// （#2088・ADR 0196 の決定 2）。
+// `:set sw=4 et` は設定に置いて 1 回だけ保存する（settings.v8・ADR 0196 の 2026-12-09 の追補）。
+// 問いは置いた値を答え、>> が 4 桁の空白で動く（#2088）。保存できなければ断って値を変えない。
 void verify_ex_set_indent_controller()
 {
     Editing editor;
@@ -2853,9 +2854,11 @@ void verify_ex_set_indent_controller()
     const auto writes = editor.settings().writes();
     static_cast<void>(run_ex(controller, "set sw=4 et"));
     const auto asked = run_ex(controller, "set sw? et?");
-    expect(editor.settings().writes() == writes && asked.command_message.has_value() &&
-               asked.command_message.value().text() == "shiftwidth=4 expandtab=on",
-           "set sw=4 et stays in the window and is not saved");
+    expect(editor.settings().writes() == writes + 1 && asked.command_message.has_value() &&
+               asked.command_message.value().text() == "shiftwidth=4 expandtab=on" &&
+               editor.settings().written().value_or(core::default_editor_settings()).indent ==
+                   core::VimIndent{.shift_width = 4, .expand_tab = true},
+           "set sw=4 et saves the setting once and the query saves nothing");
     vim_replay(controller, ">>");
     expect(whole_vim_body(controller) == "    a\nb", ">> moves four spaces after set sw=4 et");
     const auto refused = run_ex(controller, "set sw=-1");
@@ -2863,9 +2866,15 @@ void verify_ex_set_indent_controller()
     expect(refused.command_message.has_value() && after.command_message.has_value() &&
                after.command_message.value().text() == "shiftwidth=8",
            "a refused negative shiftwidth tells the failure and leaves shiftwidth at 8");
+    editor.settings().fail(app::SettingsIssue{app::SettingsFailure::unwritable});
+    static_cast<void>(run_ex(controller, "set sw=2 noet"));
+    const auto kept = run_ex(controller, "set sw? et?");
+    expect(kept.command_message.has_value() &&
+               kept.command_message.value().text() == "shiftwidth=8 expandtab=on",
+           "an indent that cannot be saved changes nothing");
 }
 
-// 保存しない窓の記憶の `:set`（字下げ・#2088 と 'whichwrap'・#2213）。
+// 保存する `:set`（字下げ・#2088 と 'whichwrap'・#2213・settings.v8 で保存に変えた）。
 void verify_ex_set_window_memory()
 {
     verify_ex_set_indent_controller();

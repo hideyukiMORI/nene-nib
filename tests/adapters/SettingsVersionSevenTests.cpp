@@ -12,6 +12,7 @@
 #include "SettingsReleasedSevenTests.hpp"
 #include "SettingsReleasedSixTests.hpp"
 #include "SettingsVersion.hpp"
+#include "SettingsVersionEightTests.hpp"
 #include "Win32SettingsAdapter.hpp"
 
 #include <array>
@@ -61,15 +62,15 @@ void verify_older_written_as_v7(Expect expect)
                six.value().list_space == core::ListSpace::trail && defaults.list_eol &&
                defaults.list_space == core::ListSpace::trail,
            "the 1.2.0 v6 and the defaults take on, on, on and trail");
-    expect(six && encode_settings(six.value()) == v6_as_v7(released_v6_settings),
-           "the 1.2.0 v6 is written back in the v7 form with the list keys after "
+    expect(six && encode_settings(six.value()) == v7_as_v8(v6_as_v7(released_v6_settings)),
+           "the 1.2.0 v6 is written back in the v8 form with the list keys after "
            "indent_guide_width");
     const auto five = decode_settings(released_v5_settings, SettingsVersion::v5);
-    expect(five && encode_settings(five.value()).starts_with("version=7\n") &&
+    expect(five && encode_settings(five.value()).starts_with("version=8\n") &&
                encode_settings(five.value())
                        .find(std::string("indent_guide_width=4\n") + std::string(list_defaults)) !=
                    std::string::npos,
-           "the 1.1.0 v5 is written back in the v7 form");
+           "the 1.1.0 v5 is written back in the v8 form");
     for (const auto extra :
          {"list_eol=on\n", "list_tab=off\n", "list_wide_space=on\n", "list_space=trail\n"})
     {
@@ -100,16 +101,15 @@ void verify_list_keys(Expect expect)
     settings.list_space = core::ListSpace::all;
     settings.lsp_commands = {{"cpp", "C:\\llvm\\clangd.exe"}};
     const auto bytes = encode_settings(settings);
-    const auto read = decode_settings(bytes, SettingsVersion::v7);
+    const auto read = decode_settings(bytes, SettingsVersion::v8);
     expect(read && core::same_settings(read.value(), settings) &&
                bytes.find("\nindent_guide_width=4\nlist_eol=off\nlist_tab=off\n"
-                          "list_wide_space=off\nlist_space=all\nlsp.cpp.command=") !=
-                   std::string::npos,
-           "the list keys follow indent_guide_width and round trip through v7");
+                          "list_wide_space=off\nlist_space=all\nshiftwidth=") != std::string::npos,
+           "the list keys follow indent_guide_width and round trip through v8");
     for (const auto space : {"none", "trail"})
     {
         const auto chosen =
-            decode_settings(with_value(bytes, "list_space", space), SettingsVersion::v7);
+            decode_settings(with_value(bytes, "list_space", space), SettingsVersion::v8);
         expect(chosen && core::list_space_name(chosen.value().list_space) == space,
                "list_space reads none and trail");
     }
@@ -118,7 +118,7 @@ void verify_list_keys(Expect expect)
     {
         bare = without_key(bare, key);
     }
-    const auto missing = decode_settings(bare, SettingsVersion::v7);
+    const auto missing = decode_settings(bare, SettingsVersion::v8);
     expect(missing && missing.value().list_eol && missing.value().list_tab &&
                missing.value().list_wide_space &&
                missing.value().list_space == core::ListSpace::trail,
@@ -128,12 +128,12 @@ void verify_list_keys(Expect expect)
           std::pair{"list_wide_space", "On"}, std::pair{"list_space", "trailing"},
           std::pair{"list_space", ""}, std::pair{"list_space", "All"}})
     {
-        const auto broken = decode_settings(with_value(bytes, key, value), SettingsVersion::v7);
+        const auto broken = decode_settings(with_value(bytes, key, value), SettingsVersion::v8);
         expect(!broken && broken.error() == SettingsFailure::malformed,
                "a malformed list value is refused");
     }
-    expect(!decode_settings(bytes + "list_space=none\n", SettingsVersion::v7) &&
-               !decode_settings(bytes + "list_tab=on\n", SettingsVersion::v7),
+    expect(!decode_settings(bytes + "list_space=none\n", SettingsVersion::v8) &&
+               !decode_settings(bytes + "list_tab=on\n", SettingsVersion::v8),
            "a duplicate list key is refused");
 }
 } // namespace
@@ -154,6 +154,8 @@ void verify_settings_v7_codec(Expect expect)
     verify_list_keys(expect);
     // 1.3.0 が書く v7 の見本（#2111・SettingsReleasedSevenTests.cpp）。
     verify_released_v7_codec(expect);
+    // 1.3.0 の後の v8（#1991・SettingsVersionEightTests.cpp）。
+    verify_settings_v8_codec(expect);
 }
 
 void verify_settings_v7_files(Expect expect, Win32FileAdapter &files, const SettingsPaths &paths)
@@ -170,24 +172,26 @@ void verify_settings_v7_files(Expect expect, Win32FileAdapter &files, const Sett
                    read.value_or(core::default_editor_settings()).list_space ==
                        core::ListSpace::trail,
                "without a v7 the 1.2.0 v6 is read strictly with the list defaults");
-        expect(!files.read(paths.current, 4096).has_value(), "reading writes no v7");
+        expect(!files.read(paths.current, 4096).has_value() &&
+                   !files.read(paths.published, 4096).has_value(),
+               "reading writes no v8 and no v7");
         auto changed = read.value_or(core::default_editor_settings());
         changed.list_space = core::ListSpace::all;
-        expect(store.write(changed).has_value(), "a settings change writes the v7");
+        expect(store.write(changed).has_value(), "a settings change writes the v8");
         const auto current = files.read(paths.current, 4096);
         const auto delivered = files.read(paths.delivered, 4096);
         expect(current && current.value().view() == encode_settings(changed) && delivered &&
                    delivered.value().view() == released_v6_settings,
-               "the change goes to v7 and the v6 stays byte for byte");
+               "the change goes to v8 and the v6 stays byte for byte");
     }
-    expect(files.write(paths.current, "version=7\nbroken").has_value(), "break the v7");
+    expect(files.write(paths.current, "version=8\nbroken").has_value(), "break the v8");
     Win32SettingsAdapter broken(files, paths);
     const auto refused = broken.read();
     expect(!refused && refused.error() == SettingsFailure::malformed &&
                !broken.write(core::default_editor_settings()),
-           "a broken v7 does not fall back to v6 and blocks saving");
+           "a broken v8 does not fall back to v6 and blocks saving");
     const auto delivered = files.read(paths.delivered, 4096);
     expect(delivered && delivered.value().view() == released_v6_settings,
-           "the v6 under a broken v7 stays byte for byte");
+           "the v6 under a broken v8 stays byte for byte");
 }
 } // namespace nenenib::tests::adapters

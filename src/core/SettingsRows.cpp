@@ -77,6 +77,29 @@ constexpr std::array<bool, 2> list_mark_order{true, false};
 constexpr std::array<ListSpace, 3> list_space_order{ListSpace::none, ListSpace::trail,
                                                     ListSpace::all};
 
+// 字下げの「空白 → Tab」（expandtab の真 → 偽）。
+constexpr std::array<bool, 2> expand_tab_order{true, false};
+// 字下げの幅の段の上下の範囲（範囲の外の `:set sw=0` や 32 から送ると端へ）。
+constexpr std::size_t shift_width_lowest = 1;
+constexpr std::size_t shift_width_highest = 16;
+
+[[nodiscard]] UiMessage expand_tab_title(bool spaces) noexcept
+{
+    return spaces ? UiMessage::settings_expand_tab_spaces : UiMessage::settings_expand_tab_tabs;
+}
+
+[[nodiscard]] std::size_t shift_width_stepped(std::size_t width, bool forward) noexcept
+{
+    if (forward)
+    {
+        return width < shift_width_lowest ? shift_width_lowest
+                                          : std::min(width + 1, shift_width_highest);
+    }
+    return width > shift_width_highest
+               ? shift_width_highest
+               : std::max(width - std::min<std::size_t>(width, 1), shift_width_lowest);
+}
+
 [[nodiscard]] UiMessage list_mark_title(bool shown) noexcept
 {
     return shown ? UiMessage::settings_list_mark_shown : UiMessage::settings_list_mark_hidden;
@@ -122,6 +145,8 @@ template <typename Settings>
     case SettingsValue::pane_resize_step:
     case SettingsValue::pane_resize_step_vim:
     case SettingsValue::list_space:
+    case SettingsValue::shift_width:
+    case SettingsValue::expand_tab:
         return nullptr;
     }
     std::unreachable();
@@ -181,6 +206,10 @@ template <typename Settings>
         return UiMessage::settings_list_wide_space_name;
     case SettingsValue::list_space:
         return UiMessage::settings_list_space_name;
+    case SettingsValue::shift_width:
+        return UiMessage::settings_shift_width_name;
+    case SettingsValue::expand_tab:
+        return UiMessage::settings_expand_tab_name;
     }
     std::unreachable();
 }
@@ -221,6 +250,10 @@ template <typename Settings>
         return UiMessage::settings_list_wide_space_description;
     case SettingsValue::list_space:
         return UiMessage::settings_list_space_description;
+    case SettingsValue::shift_width:
+        return UiMessage::settings_shift_width_description;
+    case SettingsValue::expand_tab:
+        return UiMessage::settings_expand_tab_description;
     }
     std::unreachable();
 }
@@ -261,6 +294,10 @@ template <typename Settings>
         return "listwidespace";
     case SettingsValue::list_space:
         return "listspace";
+    case SettingsValue::shift_width:
+        return "shiftwidth";
+    case SettingsValue::expand_tab:
+        return "expandtab";
     }
     std::unreachable();
 }
@@ -557,9 +594,43 @@ std::string settings_value_text(const EditorSettings &settings, SettingsValue va
         return std::string(ui_text(list_mark_title(list_mark_value(settings, value)), language));
     case SettingsValue::list_space:
         return std::string(ui_text(list_space_title(settings.list_space), language));
+    case SettingsValue::shift_width:
+        return std::to_string(settings.indent.shift_width);
+    case SettingsValue::expand_tab:
+        return std::string(ui_text(expand_tab_title(settings.indent.expand_tab), language));
     }
     std::unreachable();
 }
+
+namespace
+{
+// 不可視文字の 4 行の 1 歩（settings_value_stepped の分け・関数の長さ）。ほかの値は何もしない。
+[[nodiscard]] EditorSettings list_value_stepped(EditorSettings settings, SettingsValue value,
+                                                bool forward)
+{
+    if (value == SettingsValue::list_space)
+    {
+        settings.list_space = cycled(list_space_order, settings.list_space, forward);
+        return settings;
+    }
+    bool *field = list_mark_of(settings, value);
+    *field = cycled(list_mark_order, *field, forward);
+    return settings;
+}
+
+// Vim の字下げの既定の 2 行の 1 歩（ADR 0196 の 2026-12-09 の追補）。幅は段、空白 / Tab は選択。
+[[nodiscard]] EditorSettings indent_value_stepped(EditorSettings settings, SettingsValue value,
+                                                  bool forward)
+{
+    if (value == SettingsValue::shift_width)
+    {
+        settings.indent.shift_width = shift_width_stepped(settings.indent.shift_width, forward);
+        return settings;
+    }
+    settings.indent.expand_tab = cycled(expand_tab_order, settings.indent.expand_tab, forward);
+    return settings;
+}
+} // namespace
 
 EditorSettings settings_value_stepped(EditorSettings settings, SettingsValue value, bool forward,
                                       const std::optional<ThemeChoice> &kept)
@@ -613,14 +684,11 @@ EditorSettings settings_value_stepped(EditorSettings settings, SettingsValue val
     case SettingsValue::list_eol:
     case SettingsValue::list_tab:
     case SettingsValue::list_wide_space:
-    {
-        bool *field = list_mark_of(settings, value);
-        *field = cycled(list_mark_order, *field, forward);
-        return settings;
-    }
     case SettingsValue::list_space:
-        settings.list_space = cycled(list_space_order, settings.list_space, forward);
-        return settings;
+        return list_value_stepped(std::move(settings), value, forward);
+    case SettingsValue::shift_width:
+    case SettingsValue::expand_tab:
+        return indent_value_stepped(std::move(settings), value, forward);
     }
     std::unreachable();
 }
@@ -654,6 +722,8 @@ std::size_t settings_choice_count(const EditorSettings &settings, SettingsValue 
         return list_mark_order.size();
     case SettingsValue::list_space:
         return list_space_order.size();
+    case SettingsValue::expand_tab:
+        return expand_tab_order.size();
     // 段の上下と読むだけの欄は一覧を持たない。
     case SettingsValue::font_family:
     case SettingsValue::font_size:
@@ -661,6 +731,7 @@ std::size_t settings_choice_count(const EditorSettings &settings, SettingsValue 
     case SettingsValue::indent_guide_color_count:
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
+    case SettingsValue::shift_width:
         return 0;
     }
     std::unreachable();
@@ -695,12 +766,15 @@ std::optional<std::size_t> settings_choice_position(const EditorSettings &settin
         return position_in(list_mark_order, list_mark_value(settings, value));
     case SettingsValue::list_space:
         return position_in(list_space_order, settings.list_space);
+    case SettingsValue::expand_tab:
+        return position_in(expand_tab_order, settings.indent.expand_tab);
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
     case SettingsValue::indent_guide_color_count:
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
+    case SettingsValue::shift_width:
         return std::nullopt;
     }
     std::unreachable();
@@ -749,12 +823,17 @@ EditorSettings settings_choice_applied(EditorSettings settings, SettingsValue va
     case SettingsValue::list_space:
         settings.list_space = value_at(list_space_order, position, settings.list_space);
         return settings;
+    case SettingsValue::expand_tab:
+        settings.indent.expand_tab =
+            value_at(expand_tab_order, position, settings.indent.expand_tab);
+        return settings;
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
     case SettingsValue::indent_guide_color_count:
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
+    case SettingsValue::shift_width:
         return settings;
     }
     std::unreachable();
@@ -796,12 +875,16 @@ std::vector<std::string> settings_choice_texts(const EditorSettings &settings, S
     case SettingsValue::list_space:
         return texts_of(list_space_order,
                         [&said](ListSpace space) { return said(list_space_title(space)); });
+    case SettingsValue::expand_tab:
+        return texts_of(expand_tab_order,
+                        [&said](bool spaces) { return said(expand_tab_title(spaces)); });
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
     case SettingsValue::indent_guide_color_count:
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
+    case SettingsValue::shift_width:
         return {};
     }
     std::unreachable();

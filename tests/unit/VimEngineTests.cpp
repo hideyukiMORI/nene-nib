@@ -715,7 +715,7 @@ void verify_vim_fixture_change(const EditorController &controller, const VimFixt
 // と突き合わせる。
 void verify_vim_fixture(const VimFixture &fixture)
 {
-    Editing editing;
+    Editing editing{vim_fixture_reading()};
     EditorController &controller = editing.controller();
     editing.files().hold(Bytes{std::string(fixture.text)});
     static_cast<void>(controller.apply_frame(VisibleLines{vim_visible_lines}));

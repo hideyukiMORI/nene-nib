@@ -67,7 +67,7 @@ If you type a number before a key, the key is repeated that many times. For exam
 
 In Vim mode, **Copy** and **Paste** in the right-click menu still use the Windows clipboard, so you can exchange text with other apps. (Internally, they run Vim keys such as `"+y` and `"+p`.)
 
-Text you delete with `dd` or copy with `yy` goes into a place used only inside Nib (Vim calls it a register), not into the Windows clipboard.
+*new in 1.4.0* Text you delete with `dd`, `x` or `c` or copy with `yy`, without naming a register, also goes into the Windows clipboard, and `p` without a register pastes the clipboard (Vim's `clipboard=unnamed`, on by default). Text also goes into a place used only inside Nib (Vim calls it a register). Type `:set clipboard=` to stop sharing the clipboard (saved), or turn off **Use Windows Clipboard for Vim Copy and Paste** in **Settings**.
 
 ### Select a range
 
@@ -273,7 +273,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 | `shiftround` (`sr`) | Round the indent to a multiple of `shiftwidth` with `>` and `<` | Off |
 | `smartindent` (`si`) | Indent new lines in the C style after `{`, for `}` and for `#` lines | Off |
 | `whichwrap=` (`ww`) | Keys that move to the next or previous line at a line's start or end (`b` `<BS>`, `s` `<Space>`, `h` `l`, `<` `>` for `<Left>` `<Right>` in NORMAL and VISUAL, `~`, `[` `]` for `<Left>` `<Right>` in INSERT) | `b,s` |
-| `clipboard=unnamed` | Share the unnamed register with the Windows clipboard | Off |
+| `clipboard=unnamed` | Share the unnamed register with the Windows clipboard (`:set clipboard=` turns it off) | On |
 
 ### Not available yet
 
@@ -324,13 +324,13 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 
 In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set number` and `:set all&` are also rejected. A rejected line stops a macro or a `.` repeat at that point.
 
-`whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). In this version it is not saved: it lasts until you close the window, and Nib starts again with `b,s`. As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
+`whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). It is saved in the settings file, and Nib starts with `b,s` the first time (*new in 1.4.0*; if the settings file cannot be saved, the command is refused and the value does not change). As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
 
-`shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. In this version they are not saved: they last until you close the window, and Nib starts again with `sw=8` `noet` `nosr`. The `Tab` key in INSERT still types a tab character even with `expandtab` (`softtabstop` and the `Tab` key come in a later version). As in Vim, `Ctrl+T` `Ctrl+D` in INSERT always round the indent to a multiple of `shiftwidth`, whatever `shiftround` says. `smartindent` is not saved either: Nib starts again with `nosi`. Its `cinwords` stay at Vim's default (`if,else,while,do,for,switch`) and cannot be changed.
+`shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. They are saved in the settings file, and Nib starts with `sw=8` `noet` `nosr` the first time (*new in 1.4.0*; if the settings file cannot be saved, the command is refused and the value does not change). **Vim Indent Width** and **Vim Indent: Spaces / Tabs** in **Settings** change the same values. The `Tab` key in INSERT still types a tab character even with `expandtab` (`softtabstop` and the `Tab` key come in a later version). As in Vim, `Ctrl+T` `Ctrl+D` in INSERT always round the indent to a multiple of `shiftwidth`, whatever `shiftround` says. `smartindent` is saved too: Nib starts with `nosi` the first time. Its `cinwords` stay at Vim's default (`if,else,while,do,for,switch`) and cannot be changed.
 
 ### Other differences
 
-- `:set clipboard=unnamed` stays in effect until you close the window. It is not saved in the settings file.
+- `:set clipboard=unnamed` is on by default and is saved in the settings file (`:set clipboard=` turns it off). Before 1.4.0 it was off and lasted only until you closed the window.
 - A macro or a `.` repeat can play back up to 100,000 keys in one run. If there are more, the rest are discarded and Nib shows a one-line message.
 - In a file that ends with a line break, Nib does not count an empty line after the last line break (the same way Vim counts with `eol`). `G` and `:$` move to the line that has the last line break. The saved contents do not change.
 - While you press `Ctrl+O` in INSERT and Nib is waiting for a NORMAL command, the status bar shows `(insert)`.

@@ -67,7 +67,7 @@ NORMAL では、文字のキーでキャレットを移動します。矢印キ�
 
 「Vim」モードでも、右クリックのメニューの「コピー」「貼り付け」は Windows のクリップボードを使うので、ほかのアプリと行き来できます（中では `"+y` `"+p` などの Vim のキーを実行します）。
 
-`dd` で消した文字や `yy` でコピーした文字は、NeNe Nib の中だけで使う場所（Vim ではレジスタと呼びます）に入り、Windows のクリップボードへは入りません。
+*new in 1.4.0* レジスタを指定せずに `dd`・`x`・`c` で消した文字や `yy` でコピーした文字は、Windows のクリップボードにも入り、レジスタを指定しない `p` はクリップボードの中身を貼ります（Vim の `clipboard=unnamed` で、はじめからオンです）。文字は、NeNe Nib の中だけで使う場所（Vim ではレジスタと呼びます）にも入ります。クリップボードと共有したくないときは `:set clipboard=` と打つか（保存されます）、「設定」の「Vim のコピーと貼り付けで Windows のクリップボードを使う」をオフにします。
 
 ### 範囲を選ぶ
 
@@ -273,7 +273,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 | `shiftround`（`sr`） | `>` `<` で、字下げを `shiftwidth` の倍数にそろえる | 無効 |
 | `smartindent`（`si`） | `{` の後と `}` と `#` の行で、新しい行の字下げを C の書き方に合わせる | 無効 |
 | `whichwrap=`（`ww`） | 行頭・行末で隣の行へ移るキー（`b` `<BS>`・`s` `<Space>`・`h` `l`・`<` `>` が NORMAL と VISUAL の `<Left>` `<Right>`・`~`・`[` `]` が INSERT の `<Left>` `<Right>`） | `b,s` |
-| `clipboard=unnamed` | 無名レジスタを Windows のクリップボードと共有する | 無効 |
+| `clipboard=unnamed` | 無名レジスタを Windows のクリップボードと共有する（`:set clipboard=` で無効にします） | 有効 |
 
 ### まだできないこと
 
@@ -324,13 +324,13 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 
 NeNe Nib のタブ文字の幅は、いつも 8 です。`:set` で今と同じ値（`ts=8` `magic`）を置くのは受け付けますが、違う値（`ts=4` `nomagic` など）は断ります。`:set number` と `:set all&` も断ります。断った行は、マクロや `.` の繰り返しの中では、そこで繰り返しを打ち切ります。
 
-`whichwrap` も Vim と同じ書き方で変えられます（たとえば `:set ww+=h,l,<,>,[,]` で、矢印と `h` `l` が行をまたぎます）。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `b,s` に戻ります。`h` `l` の旗は Vim と同じく `X`（`dh`）と `x` `s` `<Del>`（`dl` `cl`）にも効きます。置けない字を書いたときの知らせは `E539: Illegal character` で、Vim のように字と打った形（`<z>: ww=b,z`）は添えません。
+`whichwrap` も Vim と同じ書き方で変えられます（たとえば `:set ww+=h,l,<,>,[,]` で、矢印と `h` `l` が行をまたぎます）。設定ファイルに保存し、はじめは `b,s` です（*new in 1.4.0*。設定ファイルに保存できないときは、命令を断って値を変えません）。`h` `l` の旗は Vim と同じく `X`（`dh`）と `x` `s` `<Del>`（`dl` `cl`）にも効きます。置けない字を書いたときの知らせは `E539: Illegal character` で、Vim のように字と打った形（`<z>: ww=b,z`）は添えません。
 
-`shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。この版では保存しません。ウィンドウを閉じるまで有効で、次に起動すると `sw=8` `noet` `nosr` に戻ります。`expandtab` でも、INSERT の `Tab` キーはタブ文字を入れます（`softtabstop` と `Tab` キーは後の版で入れます）。INSERT の `Ctrl+T` `Ctrl+D` は Vim と同じく、`shiftround` にかかわらず字下げを `shiftwidth` の倍数にそろえます。`smartindent` も同じく保存せず、次に起動すると `nosi` に戻ります。`smartindent` の `cinwords` は Vim の既定（`if,else,while,do,for,switch`）のまま変えられません。
+`shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。設定ファイルに保存し、はじめは `sw=8` `noet` `nosr` です（*new in 1.4.0*。設定ファイルに保存できないときは、命令を断って値を変えません）。「設定」の「Vim の字下げの幅」と「Vim の字下げ（空白 / Tab）」でも同じ値を変えられます。`expandtab` でも、INSERT の `Tab` キーはタブ文字を入れます（`softtabstop` と `Tab` キーは後の版で入れます）。INSERT の `Ctrl+T` `Ctrl+D` は Vim と同じく、`shiftround` にかかわらず字下げを `shiftwidth` の倍数にそろえます。`smartindent` も保存し、はじめは `nosi` です。`smartindent` の `cinwords` は Vim の既定（`if,else,while,do,for,switch`）のまま変えられません。
 
 ### そのほか
 
-- `:set clipboard=unnamed` は、ウィンドウを閉じるまで有効です。設定ファイルには保存しません。
+- `:set clipboard=unnamed` ははじめからオンで、設定ファイルに保存します（`:set clipboard=` でオフにします）。1.4.0 より前はオフで、ウィンドウを閉じるまでだけ有効でした。
 - マクロや `.` の繰り返しで流すキーは、1 回の実行で 100,000 個までです。超えたら残りを捨てて、1 行のメッセージを出します。
 - 改行で終わるファイルでは、最後の改行の後ろに空の行があるとは見なしません（Vim の `eol` と同じ数え方です）。`G` や `:$` は、最後の改行のある行へ移動します。保存するときの中身は変わりません。
 - INSERT の中で `Ctrl+O` を押して NORMAL の命令を待っている間は、ステータスバーに `(insert)` と出ます。
