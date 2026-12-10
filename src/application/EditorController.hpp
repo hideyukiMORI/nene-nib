@@ -424,9 +424,13 @@ class EditorController final
     // 枠の配置と操作中の枠の側（ADR 0148 の決定 8）。窓がマウスの点の下の枠と、本文の行数を
     // 数える枠（pane_layouts の片側）を引くための口で、状態の 1 欄を読むだけ。
     [[nodiscard]] const SplitState &split() const noexcept;
-    // 配置と境界の比を畳んだ値（pane_layouts の引数・ADR 0148 の 2026-11-22 の追補）。状態の 2 欄を
-    // 読むだけ。
-    [[nodiscard]] core::PaneSplit pane_split() const noexcept;
+    // 配置と境界の比と枠ごとの行番号の欄の桁を畳んだ値（pane_layouts の引数・ADR 0148 の
+    // 2026-11-22 の追補・#1936）。状態の 2 欄と pane_gutters を読むだけで、行を歩かない。
+    [[nodiscard]] core::PaneSplit pane_split() const;
+    // 枠ごとの行番号の欄の桁（#1936）。操作中の枠は今の文書、もう 1 つの本文の枠はその文書の
+    // 行数（TextBuffer::line_count）を gutter_digits に通す。プレビューの枠・まだ読んでいない文書は
+    // 6 桁。窓の当たりと行数（pane_split）と描画（frame の gutters）が読む 1 本。
+    [[nodiscard]] core::PaneGutters pane_gutters() const;
     // 見えている字の大きさ（shown_settings と同じ値・焦点の候補が見せていればその値・ADR 0150 の
     // 2026-12-01 の追補の決定 2）。窓がマウスの動くたびに本文の枠の配置を引く口で、delivery も
     // frame も作らない（入力行が閉じていれば保存した値を読むだけ）。

@@ -1,9 +1,13 @@
+#include "BodyLayout.hpp"
 #include "DirectWriteFactory.hpp"
+#include "FontSize.hpp"
+#include "GutterMetrics.hpp"
 #include "GutterTextLayouts.hpp"
 #include "SoftwareTarget.hpp"
 #include "WindowChecks.hpp"
 
 #include <array>
+#include <cstdint>
 #include <string>
 
 namespace nenenib::tests::ui
@@ -168,6 +172,38 @@ void verify_pixels(IDWriteFactory2 &factory, IDWriteTextFormat *format)
     }
     verify_trimmed_pixels(factory, format, target);
 }
+
+// 欄の幅の見積もり（6 桁で 56 DIP・1 桁ごとに 8 DIP・#1936）が、既定の字体 Consolas の欄の
+// 12 DIP の数字を右の余白の内側に収める。7 桁・8 桁の番号の左端が欄の外へ出ない。
+void verify_digit_room(IDWriteFactory2 &factory)
+{
+    Format format;
+    const auto made = factory.CreateTextFormat(L"Consolas", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
+                                               DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+                                               nenenib::ui::win32::gutter_text_dips, L"", &format);
+    expect(SUCCEEDED(made), "the gutter digit format is created");
+    if (!format)
+    {
+        return;
+    }
+    const auto size = core::default_font_size();
+    constexpr core::LayoutRect band{0, 0, 1000, 400};
+    for (const std::uint8_t digits : {std::uint8_t{6}, std::uint8_t{7}, std::uint8_t{8}})
+    {
+        const std::wstring number(digits, L'8');
+        const auto layout = make_layout(factory, format.Get(), number, band);
+        DWRITE_TEXT_METRICS metrics{};
+        if (!layout || FAILED(layout->GetMetrics(&metrics)))
+        {
+            expect(false, "the gutter digits supply their metrics");
+            return;
+        }
+        const auto room = core::width_of(core::body_layout_in(band, 96, size, digits).gutter) -
+                          nenenib::ui::win32::gutter_padding(size, 96);
+        expect(metrics.widthIncludingTrailingWhitespace <= static_cast<float>(room),
+               "the gutter holds every digit of six-, seven- and eight-digit line numbers");
+    }
+}
 } // namespace
 
 void verify_gutter_layouts()
@@ -203,6 +239,7 @@ void verify_gutter_layouts()
         unmeasured("gutter/title pixels: Consolas unavailable");
         return;
     }
+    verify_digit_room(*factory.Get());
     verify_pixels(*factory.Get(), format.Get());
 }
 } // namespace nenenib::tests::ui

@@ -4,9 +4,12 @@
 #include "DevicePixels.hpp"
 #include "DisplayInquiry.hpp"
 #include "DisplayText.hpp"
+#include "DocumentState.hpp"
 #include "Edit.hpp"
 #include "ExWindowCommand.hpp"
 #include "FilePath.hpp"
+#include "GutterDigits.hpp"
+#include "PaneGutters.hpp"
 #include "PaneLayouts.hpp"
 #include "PaneSide.hpp"
 #include "PaneSizing.hpp"
@@ -420,9 +423,40 @@ core::TitleBarInput EditorController::title_bar_input() const
     return title_bar_input(state_.title_bar_width(), core::reference_dpi);
 }
 
-core::PaneSplit EditorController::pane_split() const noexcept
+core::PaneSplit EditorController::pane_split() const
 {
-    return core::PaneSplit{state_.split().layout, state_.split().share};
+    return core::PaneSplit{state_.split().layout, state_.split().share, pane_gutters()};
+}
+
+core::PaneGutters EditorController::pane_gutters() const
+{
+    const auto active = core::gutter_digits(state_.text().line_count());
+    auto other = core::gutter_base_digits;
+    const auto &shown = state_.split().other;
+    const PaneView *pane = shown.has_value() ? std::get_if<PaneView>(&shown.value()) : nullptr;
+    const auto &ids = state_.autosave_ids();
+    const auto found = pane != nullptr ? std::ranges::find(ids, pane->tab) : ids.end();
+    if (found != ids.end())
+    {
+        const auto position = static_cast<std::size_t>(std::distance(ids.begin(), found));
+        const DocumentState *parked = state_.parked_bundle_at(position);
+        if (position == state_.active_tab())
+        {
+            other = active;
+        }
+        else if (parked != nullptr)
+        {
+            other = core::gutter_digits(parked->text.line_count());
+        }
+    }
+    switch (state_.split().active_side)
+    {
+    case core::PaneSide::first:
+        return core::PaneGutters{active, other};
+    case core::PaneSide::second:
+        return core::PaneGutters{other, active};
+    }
+    std::unreachable();
 }
 
 core::FontSize EditorController::font_size() const

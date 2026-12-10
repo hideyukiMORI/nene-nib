@@ -1693,7 +1693,8 @@ void EditorController::accept(const PrintDocument &intent)
                  state_.language(),
                  settings.font_family,
                  settings.font_size,
-                 true};
+                 true,
+                 state_.text().line_count()};
     const auto outcome = ports_.print.print(job, intent.settings.value());
     if (outcome)
     {

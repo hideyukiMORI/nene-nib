@@ -339,7 +339,7 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
 }
 
 // 後を追う 1 段を写す（順は delivery_order・要るかは delivery_step_due・#1854）。
-EditorWindow::PaneArrangement EditorWindow::pane_arrangement() const noexcept
+EditorWindow::PaneArrangement EditorWindow::pane_arrangement() const
 {
     return {controller_.pane_split(), controller_.split().active_side};
 }
@@ -426,8 +426,9 @@ void EditorWindow::stop_preview_timer()
 }
 
 // 枠を分けた・閉じた（鍵・一覧・Vim の `Ctrl-w`・Ex の `:q`）・境界を動かした・枠を移った（両枠の
-// 大きさが違ってよい）ら、操作中の枠の行数と幅を送り直す（ADR 0148 の決定 8 と 2026-11-22 の
-// 追補の決定 3）。1 枠のままの打鍵の道は比べるだけ。
+// 大きさが違ってよい）・行番号の欄の桁が変わった（999,999 行 → 1,000,000 行・#1936）ら、操作中の
+// 枠の行数と幅を送り直す（ADR 0148 の決定 8 と 2026-11-22 の追補の決定 3）。1 枠のままで桁の
+// 変わらない打鍵の道は比べるだけ。
 void EditorWindow::follow_split(PaneArrangement previous, application::EditorDelivery &delivery)
 {
     if (pane_arrangement() != previous)

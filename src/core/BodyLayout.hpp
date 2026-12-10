@@ -20,6 +20,9 @@ struct BodyLayout
     std::size_t visible_lines;
 };
 
+// 行番号の欄は 6 桁（gutter_base_digits）の幅。欄と本文の左端を読む所は文書の桁を渡す
+// pane_layouts（PaneSplit の gutters）か body_layout_in を引く（#1936）。これを引くのは帯・
+// 行の高さ・見えている行数だけを読む所。
 [[nodiscard]] BodyLayout body_layout(std::int32_t width, std::int32_t height, std::uint32_t dpi,
                                      FontSize font_size) noexcept;
 
@@ -29,9 +32,11 @@ struct BodyLayout
                                    std::uint32_t dpi) noexcept;
 
 // 帯 band の中に行番号の欄・本文・見えている行数を置く。body_layout と枠の配置（pane_layouts・
-// ADR 0148 の決定 1）が共用する 1 本で、帯の左端と幅は band のものを使う。
-[[nodiscard]] BodyLayout body_layout_in(LayoutRect band, std::uint32_t dpi,
-                                        FontSize font_size) noexcept;
+// ADR 0148 の決定 1）が共用する 1 本で、帯の左端と幅は band のものを使う。欄の幅は 6 桁まで
+// 56 DIP で、digits（gutter_digits）が 1 桁増えるごとに 8 DIP 広がる（字の大きさの倍率を掛ける・
+// #1936）。8 DIP は欄の 12 DIP の字の 0.67 em で、等幅の字体の数字の送りより広い。
+[[nodiscard]] BodyLayout body_layout_in(LayoutRect band, std::uint32_t dpi, FontSize font_size,
+                                        std::uint8_t digits) noexcept;
 
 [[nodiscard]] LayoutRect body_line_rect(const BodyLayout &layout, std::size_t index) noexcept;
 } // namespace nenenib::core

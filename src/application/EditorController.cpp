@@ -1571,6 +1571,7 @@ void EditorController::add_other_pane(EditorFrame &result, const core::VimPatter
 {
     result.layout = state_.split().layout;
     result.share = state_.split().share;
+    result.gutters = pane_gutters();
     result.active_side = state_.split().active_side;
     // 全面の間は本文の枠ももう 1 つの枠も描かない（隠した枠は状態に保つ・ADR 0155 の改訂 15）。
     // 錨の写し方は側の枠と同じ（決定 7・11）。

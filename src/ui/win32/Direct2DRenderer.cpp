@@ -2735,8 +2735,9 @@ WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame
     // minimap_layout は最初の 1 行で返り、配置を計算しない（決定 1 の追補・早い return）。
     const auto minimap = core::minimap_layout(explorer.body, dpi_, frame.settings.font_size,
                                               frame.minimap.has_value());
-    const auto panes = core::pane_layouts(minimap.body, dpi_, frame.settings.font_size,
-                                          core::PaneSplit{frame.layout, frame.share});
+    const auto panes =
+        core::pane_layouts(minimap.body, dpi_, frame.settings.font_size,
+                           core::PaneSplit{frame.layout, frame.share, frame.gutters});
     const auto body = core::active_pane_layout(panes, frame.active_side);
     return WindowShape{
         width,  height,   core::title_bar_layout(application::title_bar_input(frame, width, dpi_)),

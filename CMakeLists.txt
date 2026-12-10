@@ -211,6 +211,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/ControllerMixedPropertyTests.cpp
     tests/unit/SavedStatePropertyTests.cpp
     tests/unit/SplitTests.cpp tests/unit/SplitResizeTests.cpp
+    tests/unit/GutterWidthTests.cpp
     tests/unit/SessionTests.cpp tests/unit/WindowPlacementTests.cpp
     tests/unit/BookmarkTests.cpp tests/unit/FolderBookmarkTests.cpp
     tests/unit/InsertCompletionTests.cpp
