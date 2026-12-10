@@ -4,8 +4,10 @@
 // 全部閉じ、アクティブな文書だけを開き直す（脇のタブはアクティブになったときに開く・まだ読んで
 // いないタブには何も送らない）。言語が変われば古い言語の席で閉じ、新しい言語の席で開く。
 // 言語サーバーは替え玉だけで、子・時刻・スレッドに触れない。
+#include "CancelCommand.hpp"
 #include "Column.hpp"
 #include "CommandEdit.hpp"
+#include "CommandPaletteView.hpp"
 #include "CommandText.hpp"
 #include "EditCommand.hpp"
 #include "Editing.hpp"
@@ -18,9 +20,12 @@
 #include "FolderBatch.hpp"
 #include "FolderEntry.hpp"
 #include "FolderProgress.hpp"
+#include "LanguageQueryKind.hpp"
 #include "LanguageServerSlot.hpp"
 #include "LineNumber.hpp"
+#include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
+#include "QueryLanguage.hpp"
 #include "Scopes.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedLanguageServer.hpp"
@@ -54,7 +59,10 @@ using Slot = app::LanguageServerSlot;
 
 constexpr std::string_view clangd = R"(C:\LLVM\bin\clangd.exe)";
 constexpr std::string_view ccls = R"(C:\ccls\ccls.exe)";
-constexpr std::string_view running_answer = R"({"capabilities":{"textDocumentSync":2}})";
+constexpr std::string_view running_answer =
+    R"({"capabilities":{"textDocumentSync":2,"documentSymbolProvider":true}})";
+constexpr std::string_view one_symbol =
+    R"([{"name":"x","kind":13,"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}}}])";
 constexpr std::string_view one_error =
     R"([{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}},"severity":1,"message":"bad"}])";
 
@@ -270,6 +278,51 @@ void verify_folder_rename_reopens()
            "the parked tab is opened under its new URI once it becomes active");
 }
 
+// レビュー m-1: 脇のタブが別の席に開いていても、フォルダの名前の変更は全部の席で古い URI を
+// 閉じる。clangd の席にアクティブな a.cpp、ccls の席に脇の x.c を開き、x.c には診断と記号の
+// 答えを控えておく。名前の変更で ccls の席にも古い URI の didClose が 1 回届き、x.c へ戻ると
+// root の答えの後に新しい URI で開き、古い診断と控えた記号の答えは残らない（`%` は頼み直す）。
+void verify_folder_rename_across_servers()
+{
+    Editing editing(lsp_settings(true));
+    listed(editing);
+    opened(editing, "C:\\proj\\src\\a.cpp");
+    opened(editing, "C:\\proj\\src\\x.c");
+    auto &server = editing.language_server();
+    const Slot c_slot = server.started_slots().back();
+    server.publish(c_slot, "file:///C:/proj/src/x.c", std::nullopt, one_error);
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    applied(editing.controller(), app::QueryLanguage{core::LanguageQueryKind::symbols});
+    server.answer(c_slot, server.requests("textDocument/documentSymbol").back(), one_symbol);
+    const auto held = editing.controller().apply_frame(app::WorkCompleted{});
+    expect(server.started_slots().size() == 2 && c_slot != server.started_slots().front() &&
+               held.diagnostic_counts.errors == 1 && held.command_palette.has_value(),
+           "x.c is opened on the ccls server with a diagnostic and a symbol answer");
+    applied(editing.controller(), app::CancelCommand{});
+    const auto source = tab_at(editing.controller().frame(), "C:\\proj\\src\\a.cpp");
+    applied(editing.controller(), app::SwitchTab{source.value_or(0)});
+    const auto moved = renamed_settled(editing, 0, "src", "lib");
+    expect(sent(server.sent_to(c_slot), "textDocument/didClose", "file:///C:/proj/src/x.c") == 1 &&
+               sent(server.sent_to(server.started_slots().front()), "textDocument/didClose",
+                    "file:///C:/proj/src/a.cpp") == 1,
+           "a folder rename closes the old URI on every server, the parked one's too");
+    const auto parked = tab_at(moved, "C:\\proj\\lib\\x.c");
+    const std::size_t launched = server.launches().size();
+    applied(editing.controller(), app::SwitchTab{parked.value_or(0)});
+    settled(editing, launched);
+    const auto back = editing.controller().frame();
+    expect(sent(server.sent_to(c_slot), "textDocument/didOpen", "file:///C:/proj/lib/x.c") == 1 &&
+               back.diagnostic_counts.errors == 0,
+           "the parked tab opens under its new URI without the old diagnostic");
+    const std::size_t asked = server.requests("textDocument/documentSymbol").size();
+    static_cast<void>(editing.controller().apply(app::OpenCommandPalette{}));
+    const auto percent = editing.controller().apply_frame(app::CommandText{"%"}).command_palette;
+    expect(percent.has_value() && percent.value().total == 0 &&
+               server.requests("textDocument/documentSymbol").size() == asked + 1,
+           "the symbol answer held for the old URI is forgotten and asked again");
+    applied(editing.controller(), app::CancelCommand{});
+}
+
 // 受け入れ 4: 言語が変わる名前の変更（.cpp → .c）は古い言語の席で閉じ、新しい言語の席で開く。
 // 言語サーバーの無い言語（.cpp → .md）は閉じるだけ。
 void verify_language_change()
@@ -306,6 +359,7 @@ void verify_explorer_rename_language_servers()
     verify_file_rename_reopens();
     verify_rename_without_language_server();
     verify_folder_rename_reopens();
+    verify_folder_rename_across_servers();
     verify_language_change();
 }
 } // namespace nenenib::tests
