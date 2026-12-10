@@ -77,3 +77,5 @@ D25の各タブの画面位置を保つため、終了時の保存先を `sessio
 - [一定行間](https://learn.microsoft.com/en-us/windows/win32/api/dwrite/nf-dwrite-idwritetextformat-setlinespacing)
 - [点からの当たり判定](https://learn.microsoft.com/en-us/windows/win32/api/dwrite/nf-dwrite-idwritetextlayout-hittestpoint)
 - ADR 0009/0014/0019/0040/0056/0065/0069/0071/0073/0084
+
+追補（2026-12-09・#1991・施主決定 D129）: 1.3.0 の公開で `settings.v7` の鍵の集合が閉じたので、正本は `settings.v8`（`version=8`）へ移る。読む順と lock・bytes の照合の順は v8 → v7 → v6 → v5 → v4 → v3 → v2 → v1、書くのは v8 だけ。形は [ADR 0170](0170-settings-modal-lists-features-with-measured-speed-cost-tiers.md) の 2026-12-09 の追補。

@@ -429,6 +429,18 @@ using OpenedIndent = std::pair<std::string, VimIndentMarks>;
 smart_indented_character(const VimState &state, const VimEditorView &view, VimCharacter key);
 [[nodiscard]] VimStep insert_shifted(const VimState &state, const VimEditorView &view,
                                      VimSpecialKey key);
+// 'softtabstop' と 'expandtab' の INSERT の鍵（VimStepSoftTab.cpp・#1991 の段 B・ADR 0196 の
+// 2026-12-10 の追補）。
+// - soft_tab_inserted: `<Tab>` が空白で埋める置き換え（Vim の ins_tab）。Tab の 1 文字のままなら
+//   空。埋める空白が文書の上限に収まらなければ何もしない。
+// - soft_tab_erased: `<BS>` が 'softtabstop' の止まりまで消す置き換え（Vim の ins_bs の
+//   softtabstop の枝）。今までの 1 文字消しなら空。印 typed_space を消した状態を返す（`<BS>` は
+//   typed_space_noted が印を保つ鍵なので）。
+// どちらも回数の鍵の列には足さない（呼び手が足す）。
+[[nodiscard]] std::optional<VimStep> soft_tab_inserted(const VimState &state,
+                                                       const VimEditorView &view);
+[[nodiscard]] std::optional<VimStep> soft_tab_erased(const VimState &state,
+                                                     const VimEditorView &view);
 // 字下げを写した印（VimState.auto_indented）を鍵の後に保つか消す 1 か所（#1086）。
 [[nodiscard]] VimStep auto_indent_noted(const VimState &before, const TextBuffer &text,
                                         VimStep step, const VimKey &key);

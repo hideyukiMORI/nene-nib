@@ -2564,6 +2564,7 @@ namespace
     next.insert_start = std::nullopt;
     next.block_insert = std::nullopt;
     next.auto_indented = false;
+    next.typed_space = false;
     next.indent_marks = VimIndentMarks{};
     next.easy_motion = std::nullopt;
     next.completion_offer = nullptr;

@@ -7,6 +7,7 @@
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
+#include "EditorSettings.hpp"
 #include "ExResult.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
@@ -14,6 +15,7 @@
 #include "OpenDocument.hpp"
 #include "PlaceCaret.hpp"
 #include "ScriptedFiles.hpp"
+#include "ScriptedSettings.hpp"
 #include "ScrollLines.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
@@ -296,8 +298,18 @@ void arrange_vim_viewport(EditorController &controller, const VimFixture &fixtur
 // fuzz の再生器と契約 --vim-view の placed_window と同じ順）。oracle は so を窓より先に置くが、
 // 置いた直後の検査で topline が動かないことを確かめているので結果の状態は同じ。Nib が断る行は
 // 黙って落とさず試験を落とす（評価は打つ道と同じ evaluate_ex）。
+// 同期は足場が起動時の設定（vim_fixture_reading）で外してあることを確かめる（`:` の行は流さない）。
+SettingsReading vim_fixture_reading()
+{
+    auto settings = nenenib::core::default_editor_settings();
+    settings.clipboard_unnamed = false;
+    return settings;
+}
+
 void apply_vim_fixture_settings(EditorController &controller, const VimFixture &fixture)
 {
+    expect(!controller.frame().settings.clipboard_unnamed,
+           (std::string(fixture.name) + ": the replay starts with the clipboard sync off").c_str());
     std::string_view rest = fixture.settings;
     while (!rest.empty())
     {

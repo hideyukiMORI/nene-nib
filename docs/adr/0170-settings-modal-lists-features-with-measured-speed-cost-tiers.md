@@ -146,3 +146,15 @@ PR #1847（#1836）の実装と独立レビュー（`D:/NeNeNib/outputs/20261118
 4. **一覧が開いているかは application の状態から読む**（`EditorController::settings_choice_open`）。最後に描いた一覧の配置は当たり（どの行か・一覧の中か）にだけ使う（2026-11-18 の追補 3 の面の送りと同じ考え方）。
 
 限界: 一覧が開いている間の IME の変換の窓は探す欄の位置に出たまま（確定した字は頭文字の跳びに使う）。窓が焦点を失っても一覧は閉じない（`WindowDeactivated` は合図の側・hide の確かめの項目）。
+
+## 追補（2026-12-09・#1991・#2232・施主決定 D129）: 1.3.0 の後は `settings.v8` に書く
+
+1.3.0（公開元 `6ca9b4be`）は `settings.v7` を厳密に読み、v7 の鍵の集合は 1.3.0 の公開で閉じた（D129）。2026-11-16 の追補の 1〜6 の形を 1 段進める。
+
+1. **正本は `settings.v8`（`version=8`）。** 鍵の集合は v7 の全部（同じ名前・同じ形・同じ順）に、`list_space` の後ろ・`lsp.<language>.command` の前へ次の 7 つを足したもの（書く順もこの順）: `shiftwidth`（既定 8・10 進・先頭の 0 なし・0〜2147483647）・`expandtab`（既定 off）・`shiftround`（既定 off）・`softtabstop`（既定 0・10 進・負は `-` を 1 つ・-2147483648〜2147483647・Vim と同じく負は sw に従う・段 B）・`smartindent`（既定 off）・`whichwrap`（既定 `b,s`・Vim の旗の字とコンマだけ・空も可・`vim_which_wrap_illegal` の 1 本で読む）・`clipboard`（既定 `unnamed`・値は `unnamed` か空）。字下げの 5 つは ADR 0196 の 2026-12-09 の追補、`clipboard` は ADR 0051 の 2026-12-09 の追補。
+2. **読む順は v8 → v7 → v6 → v5 → v4 → v3 → v2 → v1。** v7 以前を読んだときは v8 の鍵に既定を補う（`clipboard` は新しい既定の `unnamed`）。v7 以前に v8 の鍵が在れば、今までどおり未知の鍵として拒否する（v7・v6・v5・v4 の読みは公開した版と同じ厳しさのまま変えない）。v8 は後から足した鍵の形（無ければ既定・有れば厳密・2 行目は拒否）で読む。
+3. **書くのは `settings.v8` だけ。** 設定を変えたときに書き、`settings.v7` 以下の bytes は残す。lock と bytes の照合の順は 1 の読む順。壊れた v8 は v7 へ戻らず保存を拒否する。
+4. **v8 を書く最初の公開版は 1.4.0** で、公開した所で v8 の鍵の集合は閉じる。この 7 つのほかに要る値の鍵が見つかったら、席は足さずに設計席へ報告する。閉じた後も版を上げずに足せるのは今までどおり `features=` の名前・`lsp.<name>.command`・`map.` の族。
+5. **契約**: `nib_adapter_tests` に v8 の往復・v7 だけが在るときの読み（既定を補う・`clipboard` はオン・v7 の bytes が変わらない）・v7 に v8 の鍵が在れば拒否・v8 の 7 つの鍵の形の違いと 2 行目の拒否。1.3.0 の書く v7 の見本 `released_v7_settings` は読めて、書き戻すと v8 の形（見本の bytes の版の行を `version=8` にし、`list_space` の後ろに 7 つの既定を足しただけ）になる。
+
+道具: `eng/window_driver.py` の `SETTINGS_FILE` は `settings.v8`、`SETTINGS_DEFAULTS` は v8 の全部の鍵（`clipboard` だけは ADR 0051 の 2026-12-09 の追補の 4 で空）。

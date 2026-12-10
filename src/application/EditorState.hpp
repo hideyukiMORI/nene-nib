@@ -144,19 +144,16 @@ class EditorState final
     // `:set language=` だけ（どちらも T1b）。
     [[nodiscard]] core::DisplayLanguage display_language() const noexcept;
     [[nodiscard]] EditorState with_display_language(core::DisplayLanguage language) const;
-    // Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround'・#2088・ADR 0196 の段 1）。
-    // 窓に 1 つで、タブの切り替えでは変わらない。保存しない（設定にもセッションにも入れない・
-    // 起動し直すと既定）。
-    // 置くのは `:set` の答えを写す 1 か所、読むのは engine の view を作る所と整形の値。
+    // Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround' 'smartindent'・#2088・ADR 0196）。
+    // 正本は設定の既定（EditorSettings.indent・settings.v8・ADR 0196 の 2026-12-09 の追補）で、
+    // 変えるのは設定を写す道（with_settings）だけ。読むのは engine の view を作る所・整形の値・F1
+    // の字下げの作り直し（retab_shift_columns）。
     [[nodiscard]] const core::VimIndent &vim_indent() const noexcept;
-    [[nodiscard]] EditorState with_vim_indent(core::VimIndent indent) const;
-    // 'whichwrap' の Vim の文字列（#2213 の段 1）。字下げの値と同じく窓に 1
-    // つで保存しない。置くのは
-    // `:set` の答えを写す 1 か所、読むのは Ex の窓の状態。engine の view には置いたときに 1 回だけ
-    // 解いた旗の組（vim_which_wrap_flags）を渡し、打鍵のたびに文字列を読み直さない（レビュー n1）。
+    // 'whichwrap' の Vim の文字列（#2213）。正本は設定（EditorSettings.whichwrap）。engine の view
+    // には設定を写したときに 1 回だけ解いた旗の組（vim_which_wrap_flags）を渡し、打鍵のたびに文字列
+    // を読み直さない（レビュー n1）。
     [[nodiscard]] const std::string &vim_whichwrap() const noexcept;
     [[nodiscard]] core::VimWhichWrap vim_which_wrap_flags() const noexcept;
-    [[nodiscard]] EditorState with_vim_whichwrap(std::string whichwrap) const;
     // lvalue は元を保ち、所有権を渡した一時値は同じ更新経路で消費する（ADR 0081）。
     [[nodiscard]] EditorState with_vim(core::VimState vim) const &;
     [[nodiscard]] EditorState with_vim(core::VimState vim) &&;
@@ -521,8 +518,6 @@ class EditorState final
     core::Appearance appearance_;
     core::EditMode mode_;
     core::DisplayLanguage display_language_ = core::DisplayLanguage::japanese;
-    core::VimIndent vim_indent_{};
-    std::string vim_whichwrap_{core::vim_default_which_wrap_text};
     core::VimWhichWrap vim_which_wrap_flags_ = core::vim_default_which_wrap;
     core::VimState vim_;
     Document document_;

@@ -137,7 +137,7 @@ Settings, the tabs from your last session, recently closed files, bookmarks, and
 
 | File | Contents |
 |---|---|
-| `settings.v7` | Settings |
+| `settings.v8` | Settings |
 | `session.v2` | The tabs from your last session, and their positions |
 | `history.v1` | Recently closed files (up to 100) |
 | `bookmarks.v1` | Bookmarks (up to 1,024) |

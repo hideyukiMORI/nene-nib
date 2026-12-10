@@ -185,6 +185,8 @@ Ex の失敗は再生（`.`・マクロ・`map` の右辺）を打ち切るの�
 
 ## 追補（2026-12-07・#2213 の段 1）`:set whichwrap=` は判定の 1 本 `vim_wraps` と、保存しない窓の値
 
+> 2026-12-09 から: 値は `settings.v8` の鍵 `whichwrap` に保存する（ADR 0196 の 2026-12-09 の追補・#1991）。下の決定 2 の「保存しない・窓の記憶」は段 1 の形の記録。
+
 Vim の `'whichwrap'`（`ww`）を `:set` の族に足した。形と動きは Vim 9.1（`-u NONE`）の実測に合わせる（道具 `D:/NeNeNib/scripts/20261207/2213/` の `p1.vim` `p2.vim`・fixture は接頭辞 `ww-`・単体の表は `tests/unit/ExWhichWrapTests.cpp` の 36 形）。
 
 1. **旗 → 行をまたぐかの判定は core の `vim_wraps(VimWhichWrap, VimWrapKey)` の 1 本。** 旗の字の表は `VimWhichWrap.hpp` の `vim_wrap_letters` の 1 つで、値の文字列から旗の組を作るのは `vim_which_wrap_of`。鍵ごとに旗の字を比べる所を作らない。NORMAL / VISUAL の左右の鍵は `vim_horizontal_action_for` が引き、旗があれば行をまたぐ `<Space>` `<BS>` の動作（`space_right` `space_left`）、無ければ `h` `l` の動作（文字の鍵は `normal_bindings` の行・特別な鍵は同じ表の行）。Vim の nv_left / nv_right は鍵によらず同じ道で、違うのは端で隣の行へ移るかだけなので、動作を新しく作らない。`x` `X` `s` `<Del>` は Vim の nv_optrans が `dl` `dh` `cl` と読み替えるので、`l` `h` の鍵の行を引いて同じ動作の範囲を通す（`<Del>` は `x` なので `l` の旗・#2213 のレビュー M1）。旗で動きが変わった `x` `X` は保留の `d` を立てて `dl` `dh` と同じ `operated` へ流し、exclusive の言い換え（範囲が 1 桁目で終われば前の行の終わりへ・行単位への読み替え）も同じ道で受ける（2 回目のレビュー M1・`G0X` は `"

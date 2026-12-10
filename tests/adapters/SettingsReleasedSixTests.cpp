@@ -11,6 +11,7 @@
 #include "SettingsCodec.hpp"
 #include "SettingsFailure.hpp"
 #include "SettingsVersion.hpp"
+#include "SettingsVersionEightTests.hpp"
 #include "SettingsVersionSevenTests.hpp"
 #include "Win32SettingsAdapter.hpp"
 
@@ -180,8 +181,8 @@ void verify_released_v6_codec(Expect expect)
     const auto read = decode_settings(released_v6_settings, SettingsVersion::v6);
     expect(read && released_v6_values(read.value()),
            "the 1.2.0 settings.v6 is read with every value");
-    expect(read && encode_settings(read.value()) == v6_as_v7(released_v6_settings),
-           "the 1.2.0 settings.v6 is written back as its bytes in the v7 form");
+    expect(read && encode_settings(read.value()) == v7_as_v8(v6_as_v7(released_v6_settings)),
+           "the 1.2.0 settings.v6 is written back as its bytes in the v8 form");
     verify_refused_keys(expect);
     verify_refused_values(expect);
     verify_versions_kept_apart(expect);
@@ -208,6 +209,6 @@ void verify_old_v6_names_file(Expect expect, Win32FileAdapter &files, const Sett
     expect(delivered && delivered.value().view() == old && shipped &&
                shipped.value().view() == released_v5_settings &&
                !files.read(paths.current, 4096).has_value(),
-           "the refused v6 and the v5 stay byte for byte and no v7 is written");
+           "the refused v6 and the v5 stay byte for byte and no v8 is written");
 }
 } // namespace nenenib::tests::adapters
