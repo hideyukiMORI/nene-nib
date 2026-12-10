@@ -49,27 +49,6 @@ constexpr std::size_t indent_read_window = 4096;
     return run;
 }
 
-// 行頭の空白と Tab の列（窓を足しながら読む・行の全体が空白なら行の全体）。
-[[nodiscard]] std::string leading_indent(const TextBuffer &text, LineNumber line)
-{
-    const std::size_t end = text.line_end(line).value;
-    std::size_t at = text.line_start(line).value;
-    std::string indent;
-    while (at < end)
-    {
-        const std::size_t stop = std::min(end, at + indent_read_window);
-        const std::string piece = text.text_range(Offset{at}, Offset{stop});
-        const std::size_t blank = indent_bytes(piece);
-        indent.append(piece, 0, blank);
-        if (blank < piece.size())
-        {
-            break;
-        }
-        at = stop;
-    }
-    return indent;
-}
-
 // 空白の並び（line の at から・桁 column から）の終わりのバイトと終わりの桁。
 [[nodiscard]] std::pair<std::size_t, std::size_t>
 blank_run_end(std::string_view line, std::size_t at, std::size_t column) noexcept
@@ -103,6 +82,26 @@ blank_run_end(std::string_view line, std::size_t at, std::size_t column) noexcep
     return rebuilt;
 }
 } // namespace
+
+std::string leading_indent(const TextBuffer &text, LineNumber line)
+{
+    const std::size_t end = text.line_end(line).value;
+    std::size_t at = text.line_start(line).value;
+    std::string indent;
+    while (at < end)
+    {
+        const std::size_t stop = std::min(end, at + indent_read_window);
+        const std::string piece = text.text_range(Offset{at}, Offset{stop});
+        const std::size_t blank = indent_bytes(piece);
+        indent.append(piece, 0, blank);
+        if (blank < piece.size())
+        {
+            break;
+        }
+        at = stop;
+    }
+    return indent;
+}
 
 std::optional<std::string> vim_retabbed_line(std::string_view line, bool bang, bool expand_tab)
 {

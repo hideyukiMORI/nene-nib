@@ -330,7 +330,7 @@ NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`t
 
 `whichwrap` 也可以用与 Vim 相同的写法更改（例如 `:set ww+=h,l,<,>,[,]` 让方向键和 `h` `l` 跨行移动）。会保存到设置文件中，初始值为 `b,s`（*new in 1.4.0*。无法保存设置文件时，命令会被拒绝，值不会改变）。与 Vim 相同，`h` `l` 标志也作用于 `X`（`dh`）和 `x` `s` `<Del>`（`dl` `cl`）。写入无效字符时提示 `E539: Illegal character`，不像 Vim 那样附带该字符和输入的写法（`<z>: ww=b,z`）。
 
-`shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。这些值会保存到设置文件中，初始值为 `sw=8` `noet` `nosr`（*new in 1.4.0*。无法保存设置文件时，命令会被拒绝，值不会改变）。在“设置”中的“Vim 缩进宽度”和“Vim 缩进（空格 / Tab）”也可以更改同样的值。`softtabstop`（`sts`，初始值为 `0`，负值跟随 `shiftwidth`）同样可以更改并保存。INSERT 中的 `Tab` 键在 `noexpandtab` 且 `sts=0` 时输入制表符，在 `expandtab` 时用空格填到下一个停止位，`sts` 不为 `0` 时按 `sts` 的宽度停止（`noexpandtab` 时会折叠为制表符）。`sts` 不为 `0` 时，`Backspace` 会把前面的制表符以及不是本次插入中刚输入的空格一并删除到上一个 `sts` 停止位（与 Vim 相同。*new in 1.4.0*）。与 Vim 相同，INSERT 中的 `Ctrl+T` `Ctrl+D` 无论 `shiftround` 如何，都会把缩进对齐到 `shiftwidth` 的倍数。`smartindent` 同样会保存，初始值为 `nosi`。其 `cinwords` 保持 Vim 的默认值（`if,else,while,do,for,switch`），不能更改。
+`shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。这些值会保存到设置文件中，初始值为 `sw=8` `noet` `nosr`（*new in 1.4.0*。无法保存设置文件时，命令会被拒绝，值不会改变）。在“设置”中的“编辑缩进宽度”和“缩进（空格 / Tab）”也可以更改同样的值。`softtabstop`（`sts`，初始值为 `0`，负值跟随 `shiftwidth`）同样可以更改并保存。INSERT 中的 `Tab` 键在 `noexpandtab` 且 `sts=0` 时输入制表符，在 `expandtab` 时用空格填到下一个停止位，`sts` 不为 `0` 时按 `sts` 的宽度停止（`noexpandtab` 时会折叠为制表符）。`sts` 不为 `0` 时，`Backspace` 会把前面的制表符以及不是本次插入中刚输入的空格一并删除到上一个 `sts` 停止位（与 Vim 相同。*new in 1.4.0*）。与 Vim 相同，INSERT 中的 `Ctrl+T` `Ctrl+D` 无论 `shiftround` 如何，都会把缩进对齐到 `shiftwidth` 的倍数。`smartindent` 同样会保存，初始值为 `nosi`。其 `cinwords` 保持 Vim 的默认值（`if,else,while,do,for,switch`），不能更改。
 
 ### 其他
 
