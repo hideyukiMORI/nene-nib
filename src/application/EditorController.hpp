@@ -103,6 +103,7 @@
 #include "IdlePlayView.hpp"
 #include "IdleWait.hpp"
 #include "ImageOutcome.hpp"
+#include "IndentShift.hpp"
 #include "IntentMark.hpp"
 #include "JsonValue.hpp"
 #include "KeyMap.hpp"
@@ -202,6 +203,7 @@
 #include "SettingsOpen.hpp"
 #include "SettingsSection.hpp"
 #include "SettingsView.hpp"
+#include "ShiftIndent.hpp"
 #include "SignatureTip.hpp"
 #include "SplitExtent.hpp"
 #include "SplitLayout.hpp"
@@ -1885,6 +1887,19 @@ class EditorController final
     // 作り直す行（選択の掛かる行・無ければ文書の全部）と、Tab にするときの字下げの幅。
     [[nodiscard]] std::pair<core::LineNumber, core::LineNumber> retab_lines() const;
     [[nodiscard]] std::size_t retab_shift_columns() const noexcept;
+    // 通常モードの Tab / Shift+Tab（#2250・EditorControllerIndent.cpp）。形は VS Code の
+    // TabOperation と ShiftCommand（core の OrdinaryIndent の純関数）で、値は vim_indent() の 1
+    // 本。 変換中と格子表示では今までどおり Tab の 1 文字を入れる。
+    void accept(const ShiftIndent &intent);
+    // 今までの Tab と Backspace のままにするか（変換中・格子表示）。
+    [[nodiscard]] bool keeps_plain_indent_keys() const noexcept;
+    // Tab の鍵が次の字下げの位置まで入れる（選択なし・1 行の中の選択）。
+    void type_indent_tab();
+    // Tab / Shift+Tab が選んだ行（選択なしの Shift+Tab はキャレットの行）を 1 段動かす。
+    void shift_selected_lines(core::IndentShift shift);
+    // 通常モードの Backspace が「空白で字下げ」のとき行頭の字下げの中で消す区間（#2250・VS Code の
+    // useTabStops）。当たらなければ値なし（今までの 1 文字消し）。
+    [[nodiscard]] std::optional<core::OffsetRange> indent_erase_range() const;
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);

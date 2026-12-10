@@ -231,7 +231,7 @@ records in `docs/quality/`.
     `number` and `all&` are refused (#1561);
   - *New in 1.3.0*: `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). *New in 1.4.0*: they are saved in
-    `settings.v8` (also as **Vim Indent Width** and **Vim Indent: Spaces / Tabs** in **Settings**; a command that cannot be saved is refused);
+    `settings.v8` (also as **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings**; a command that cannot be saved is refused);
     Nib starts with `sw=8 noet nosr`. *New in 1.4.0*: `:set softtabstop=` (`sts`, saved) and the INSERT `Tab` and
     `Backspace` keys follow `expandtab` and `softtabstop` as in Vim (#1991).
   - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
@@ -600,6 +600,10 @@ records in `docs/quality/`.
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,
   [ADR 0196](docs/adr/0196-vim-indent-shiftwidth-expandtab-shiftround-from-the-window.md); no key yet).
+  *New in 1.4.0*: in ordinary mode `Tab`, `Shift+Tab` and `Backspace` indent as VS Code does: with `expandtab`
+  `Tab` types spaces to the next `shiftwidth` stop and `Backspace` in the leading indentation goes back one stop;
+  `Tab` on a selection over several lines (or a whole line) and `Shift+Tab` move the lines one level, in one undo
+  step. With the default (Tabs) `Tab` and `Backspace` without a selection are unchanged (#2250, ADR 0196).
   Ctrl + wheel, the encoding choice and the full Markdown preview are listed
   above. Ordinary mode also takes Ctrl+N (new tab), Ctrl+Insert / Shift+Insert / Shift+Delete (copy / paste /
   cut) and Ctrl+Shift+Z (redo). *New in 1.1.0*: a right-click in the text, Shift+F10 or the menu key opens a

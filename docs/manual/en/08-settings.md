@@ -31,7 +31,7 @@ You can change NeNe Nib's settings in two ways. You can use the **Settings** pan
 |---|---|
 | **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width, **Invisible Characters** and the marks for each kind, **Idle Play** and the plays it chooses from |
 | **Text** | **Font** (the font name; display only), **Font Size** |
-| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Vim Indent Width**, **Vim Indent: Spaces / Tabs**, **Use Windows Clipboard for Vim Copy and Paste** |
+| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Editing Indent Width**, **Indent: Spaces / Tabs**, **Use Windows Clipboard for Vim Copy and Paste** |
 | **Panes** | **Explorer** (the file tree pane), **Finder Preview** (the preview in **Files and Tabs**), **Pane Resize Step**, **Vim Pane Resize Step** |
 | **Features** | **Matching Brackets** (always on), **Minimap**, **Language Server (LSP)** |
 | **Language Server** | A language server for each language (explained in the [Language servers](06-language-servers.md) chapter) |
@@ -130,8 +130,8 @@ Settings that have a name in the "Settings item" column can also be changed in *
 |---|---|---|---|
 | In Vim mode, copy the indent of the previous line on a new line | `:set autoindent` (`ai`) | **Auto Indent** | Off |
 | Use language servers | `:set lsp`, `:set nolsp` | **Language Server (LSP)** | Off |
-| In Vim mode, set how many columns `>` and `<` move an indent (1 to 16 in Settings; `:set` also takes 0, which follows the tab width 8, and larger values; version 1.4.0 and later) | `:set shiftwidth=4` (`sw=4`) | **Vim Indent Width** | 8 |
-| In Vim mode, write indents with spaces instead of tab characters (version 1.4.0 and later) | `:set expandtab` (`et`), `:set noexpandtab` | **Vim Indent: Spaces / Tabs** | Off (**Tabs**) |
+| Set how many columns `>` and `<` in Vim mode, and `Tab` and `Shift+Tab` in Basic mode when indenting with spaces, move an indent (Basic mode from 1.4.0; 1 to 16 in Settings; `:set` also takes 0, which follows the tab width 8, and larger values; version 1.4.0 and later) | `:set shiftwidth=4` (`sw=4`) | **Editing Indent Width** | 8 |
+| Write indents with spaces instead of tab characters, in Vim mode and with the `Tab` key in Basic mode (version 1.4.0 and later) | `:set expandtab` (`et`), `:set noexpandtab` | **Indent: Spaces / Tabs** | Off (**Tabs**) |
 | In Vim mode, round the indent to a multiple of `shiftwidth` with `>` and `<` (version 1.4.0 and later) | `:set shiftround` (`sr`) | None | Off |
 | In Vim mode, indent new lines in the C style (version 1.4.0 and later) | `:set smartindent` (`si`) | None | Off |
 | In Vim mode, the width at which the INSERT `Tab` and `Backspace` keys stop (0 means not used, a negative value follows `shiftwidth`; version 1.4.0 and later) | `:set softtabstop=4` (`sts`) | None | `0` |

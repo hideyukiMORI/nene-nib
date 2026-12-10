@@ -19,17 +19,6 @@ namespace nenenib::core::detail
 {
 namespace
 {
-// 行頭 start から at までの桁（0 始まり・Vim の getvcol の start）。索引を持つ本文は索引から引き、
-// 持たなければ行頭から at までだけを写して数える（行の残りは読まない）。
-[[nodiscard]] std::size_t columns_before(const TextBuffer &text, Offset start, Offset at)
-{
-    if (text.has_virtual_columns())
-    {
-        return virtual_column(text, at).value - 1;
-    }
-    return virtual_width(text.text_range(start, at));
-}
-
 // 桁 column に置いた Tab が伸ばす桁（1 文字の桁の column_advance の 1 本・ADR 0034）。
 [[nodiscard]] std::size_t tab_cells(std::size_t column) noexcept
 {
@@ -110,7 +99,7 @@ std::optional<VimStep> soft_tab_inserted(const VimState &state, const VimEditorV
     const Offset caret = view.selection.caret;
     const LineNumber line = line_of(text, caret);
     const Offset start = text.line_start(line);
-    const std::size_t column = columns_before(text, start, caret);
+    const std::size_t column = virtual_columns_before(text, caret);
     const std::size_t stop = soft == 0 ? vim_tab_stop : soft;
     const std::size_t wanted = column + (stop - column % stop);
     // 埋める空白が文書の上限に収まらなければ何もしない（`<C-t>` の shifted_target と同じ・巨大な
@@ -126,7 +115,7 @@ std::optional<VimStep> soft_tab_inserted(const VimState &state, const VimEditorV
     const Offset begin{caret.value - trailing_blank_bytes(text, start, caret)};
     std::string run = text.text_range(begin, caret);
     run.append(wanted - column, ' ');
-    std::string body = tabbed_run(run, columns_before(text, start, begin), wanted);
+    std::string body = tabbed_run(run, virtual_columns_before(text, begin), wanted);
     const Offset landing{begin.value + body.size()};
     return VimStep{started_before(state, line, begin.value - start.value),
                    VimReplaceRange{OffsetRange{begin, caret}, std::move(body), landing,
@@ -150,9 +139,9 @@ std::optional<VimStep> soft_tab_erased(const VimState &state, const VimEditorVie
     }
     const Offset begin{caret.value - trailing_blank_bytes(text, start, caret)};
     const std::string run = text.text_range(begin, caret);
-    const std::vector<std::size_t> starts = run_columns(run, columns_before(text, start, begin));
+    const std::vector<std::size_t> starts = run_columns(run, virtual_columns_before(text, begin));
     // 直前の文字の最後の桁を 'softtabstop' で切り下げた桁まで、手前の空白と Tab を消す。
-    std::size_t column = columns_before(text, start, caret);
+    std::size_t column = virtual_columns_before(text, caret);
     const std::size_t wanted = (column - 1) / soft * soft;
     std::size_t kept = run.size();
     while (column > wanted && kept > 0)

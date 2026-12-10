@@ -61,6 +61,10 @@ inline constexpr std::size_t vim_shift_width = 8;
 // 本文の行 line の内容が占める桁の数（上の virtual_width と同じ答え）。索引を持つ本文は行を写さず
 // 行末の部分和から引く（ADR 0140 の決定 4・矩形の入口 #1198）。
 [[nodiscard]] std::size_t line_virtual_width(const TextBuffer &text, LineNumber line);
+// 行頭から at までの桁（0 始まり・Vim の getvcol の start）。索引を持つ本文は索引から引き、持たなけ
+// れば行頭から at までだけを写して数える（行の残りは読まない）。打鍵ごとに呼ばれる Tab の桁（Vim の
+// INSERT の softtabstop と通常モードの Tab・#2250）はこの 1 本を通る。
+[[nodiscard]] std::size_t virtual_columns_before(const TextBuffer &text, Offset at);
 
 // 行の文字列の中だけで数える同じ 3 つ。矩形は 1 行につき何度も桁を引くので、行を取り直さずに
 // 済むこちらを使う（上の TextBuffer 版もこの 3 本の上に載っている・ARC-001）。
