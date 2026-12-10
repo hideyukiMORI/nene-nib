@@ -57,6 +57,8 @@ void verify_split_contracts();
 void verify_split_scope();
 // SplitResizeTests.cpp
 void verify_split_resize_contracts();
+// PaneEmphasisTests.cpp（--split-resize が呼ぶ）
+void verify_pane_emphasis_contracts();
 
 // SessionTests.cpp
 void verify_session_contracts();
