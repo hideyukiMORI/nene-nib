@@ -88,6 +88,7 @@
 #include "ResizePane.hpp"
 #include "ResizeSplit.hpp"
 #include "RestoreAutosave.hpp"
+#include "RetabIndent.hpp"
 #include "RevealTab.hpp"
 #include "RevertSettings.hpp"
 #include "RunDiagnosticCommand.hpp"
@@ -124,6 +125,7 @@
 #include "TabTipTick.hpp"
 #include "TitleBarWidth.hpp"
 #include "ToggleBookmark.hpp"
+#include "ToggleComment.hpp"
 #include "ToggleExplorer.hpp"
 #include "TogglePreview.hpp"
 #include "TogglePreviewTask.hpp"
@@ -170,5 +172,6 @@ using EditorIntent = std::variant<
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
-    WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu>;
+    WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
+    RetabIndent>;
 } // namespace nenenib::application

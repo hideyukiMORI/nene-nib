@@ -1,5 +1,6 @@
 #include "Direct2DRendererDetail.hpp"
 
+#include "BodyFocusFacts.hpp"
 #include "BodyLayout.hpp"
 #include "EditorFrame.hpp"
 #include "LayoutRect.hpp"
@@ -43,6 +44,14 @@ bool body_caret_hidden(const application::EditorFrame &frame) noexcept
 {
     return frame.command_line.has_value() ||
            (frame.explorer.has_value() && frame.explorer.value().focused);
+}
+
+bool body_focused(const application::EditorFrame &frame) noexcept
+{
+    return core::body_holds_focus(
+        core::BodyFocusFacts{frame.command_line.has_value(),
+                             frame.explorer.has_value() && frame.explorer.value().focused,
+                             frame.command_palette.has_value(), frame.settings_panel.has_value()});
 }
 
 std::int32_t row_pixel(const core::BodyLayout &body, std::int64_t row)

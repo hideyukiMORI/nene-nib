@@ -800,5 +800,6 @@ void verify_split_resize_contracts()
     verify_other_pane_rows();
     verify_preview_pane_resize();
     verify_share_through_full_preview();
+    verify_pane_emphasis_contracts();
 }
 } // namespace nenenib::tests

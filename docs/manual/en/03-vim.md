@@ -157,10 +157,13 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Entering INSERT | `i` `a` `I` `A` `gI` `o` `O` (a count can be added), `gi` |
 | Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`) |
 | Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` |
+| Toggling comments | *new in 1.4.0* `gc{motion}` `gcc` (a count is a number of lines), `gc` in VISUAL |
 
 When you turn on `:set autoindent` (`ai`), `Enter` in INSERT and `o` `O` `cc` `S` give the next line the same indent as the current line. It is off by default.
 
 *new in 1.4.0* When you turn on `:set smartindent` (`si`), `Enter` in INSERT and `o` `O` indent the next line one level deeper after a line that ends in `{` or starts with `if` `else` `while` `do` `for` `switch`; a `}` typed first on a new line goes back to the indent of the line with the matching `{`, and a line starting with `#` loses its indent. It is off by default.
+
+*new in 1.4.0* `gc` works like vim-commentary (the `gc` built into Neovim): it comments out the lines of the range, or uncomments them if all are comments. One space follows the mark, the mark goes at the shallowest indent, and blank lines are skipped. The marks are the same as `Ctrl+/` in Basic mode (see [Basic editing](02-basic-editing.md)). It does not write a register. `gcgc`, `gcu`, and the `gc` text object are not available yet.
 
 ### VISUAL and blocks
 
@@ -200,6 +203,7 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 | Repeat a substitution | `:&` `:&&` `:~`, `&` `g&` in NORMAL |
 | Delete or copy lines | `:[range]d` `:[range]y` |
 | Move, copy, join, indent or put lines | *new in 1.4.0* `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]` (`:>>` for two steps) `:[line]pu[!] [register]` |
+| Rebuild indentation and runs of blanks with Tabs or spaces | *new in 1.4.0* `:[range]ret[ab][!]` (the whole text without a range; spaces with `expandtab`, Tabs otherwise. The Tab width stays 8, so `:retab` takes no number other than 8) |
 | Lines that match or do not match a pattern | `:g/find/d` `:v/find/d` `:g/find/s//replace/`, *new in 1.4.0* `:g/find/m0` `:g/find/t.` `:g/find/j` `:g/find/>` and the like |
 
 - `hlsearch` (colors the matches) and `incsearch` (searches while you type) are on by default.
@@ -290,7 +294,7 @@ The following are not available in the current version.
 - Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
 - `R` in NORMAL and `S` in VISUAL
 - Entering VISUAL by dragging the mouse in Vim mode
-- commentary and surround
+- surround, and commentary's `gcgc`, `gcu`, and `gc` text object
 - The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
 - `:wa` `:wqa` `:xa`, which save every tab
@@ -338,6 +342,7 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - When `Ctrl+R` on the `:` or search line names a register of several lines, Vim inserts the line breaks as `^M`. Nib does not insert it and shows a one-line message instead (the input line holds a single line).
 - After `:m` is undone, `Ctrl+R` (redo) leaves the cursor at a different place from Vim (Nib uses the same place as `u`). After `:t`, the cursor of `Ctrl+R` can also differ from Vim. The text is the same.
 - After `:g/find/m$`, Vim's `'.` (last change) points at the original place of the last moved line; Nib points at the first moved line. With `:g/find/>`, the column of a mark on a re-indented line can differ from Vim.
+- Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). Nib refuses `:retab` inside `:g`.
 - Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
 - A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 

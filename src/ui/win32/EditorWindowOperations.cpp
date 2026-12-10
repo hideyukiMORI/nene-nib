@@ -1,5 +1,6 @@
 #include "EditorWindow.hpp"
 #include "EditorWindowDetail.hpp"
+#include "IndentForm.hpp"
 #include "PaneDimension.hpp"
 #include "PaneLayouts.hpp"
 #include "PaneResize.hpp"
@@ -47,6 +48,7 @@
 #include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
 #include "ReloadDocument.hpp"
+#include "RetabIndent.hpp"
 #include "RevealTab.hpp"
 #include "RunDiagnosticCommand.hpp"
 #include "RunExplorerAction.hpp"
@@ -75,6 +77,7 @@
 #include "TabSweepSide.hpp"
 #include "TextEncoding.hpp"
 #include "ToggleBookmark.hpp"
+#include "ToggleComment.hpp"
 #include "ToggleExplorer.hpp"
 #include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
@@ -590,6 +593,10 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::explorer_new_folder, &EditorWindow::run_explorer_new_folder},
         {core::EditorOperation::explorer_rename, &EditorWindow::run_explorer_rename},
         {core::EditorOperation::explorer_trash, &EditorWindow::run_explorer_trash},
+        {core::EditorOperation::toggle_comment, &EditorWindow::run_toggle_comment},
+        {core::EditorOperation::toggle_fullscreen, &EditorWindow::run_toggle_fullscreen},
+        {core::EditorOperation::indent_to_spaces, &EditorWindow::run_indent_to_spaces},
+        {core::EditorOperation::indent_to_tabs, &EditorWindow::run_indent_to_tabs},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -705,6 +712,30 @@ void EditorWindow::run_explorer_rename()
 void EditorWindow::run_explorer_trash()
 {
     send(application::RunExplorerAction{application::ExplorerAction::trash});
+}
+
+// 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。対象の行は controller が決める。
+void EditorWindow::run_toggle_comment()
+{
+    send(application::ToggleComment{});
+}
+
+// 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。窓の大きさが変われば WM_SIZE が
+// 本文の寸法を送り直す（resize）。controller には送らない（窓の状態）。
+void EditorWindow::run_toggle_fullscreen()
+{
+    fullscreen_.toggle(window_);
+}
+
+// 字下げを空白にする・Tab にする（#2231）。行の選び方と知らせは controller が決める。
+void EditorWindow::run_indent_to_spaces()
+{
+    send(application::RetabIndent{core::IndentForm::spaces});
+}
+
+void EditorWindow::run_indent_to_tabs()
+{
+    send(application::RetabIndent{core::IndentForm::tabs});
 }
 
 void EditorWindow::run_find()

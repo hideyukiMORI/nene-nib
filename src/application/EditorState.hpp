@@ -146,7 +146,8 @@ class EditorState final
     [[nodiscard]] EditorState with_display_language(core::DisplayLanguage language) const;
     // Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround' 'smartindent'・#2088・ADR 0196）。
     // 正本は設定の既定（EditorSettings.indent・settings.v8・ADR 0196 の 2026-12-09 の追補）で、
-    // 変えるのは設定を写す道（with_settings）だけ。読むのは engine の view を作る所と整形の値。
+    // 変えるのは設定を写す道（with_settings）だけ。読むのは engine の view を作る所・整形の値・F1
+    // の字下げの作り直し（retab_shift_columns）。
     [[nodiscard]] const core::VimIndent &vim_indent() const noexcept;
     // 'whichwrap' の Vim の文字列（#2213）。正本は設定（EditorSettings.whichwrap）。engine の view
     // には設定を写したときに 1 回だけ解いた旗の組（vim_which_wrap_flags）を渡し、打鍵のたびに文字列

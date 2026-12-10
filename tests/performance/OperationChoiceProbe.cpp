@@ -16,7 +16,7 @@ constexpr std::array<OperationChoiceExpected, 2> expected_0{
 constexpr std::array<OperationChoiceExpected, 0> expected_1{{
 
 }};
-constexpr std::array<OperationChoiceExpected, 80> expected_2{
+constexpr std::array<OperationChoiceExpected, 84> expected_2{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -236,8 +236,21 @@ constexpr std::array<OperationChoiceExpected, 80> expected_2{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::explorer_trash, 79U, "ごみ箱へ送る", 6U,
       "左の木で選んだファイルかフォルダを、確かめてからごみ箱へ送ります（木の d・Delete）", 45U, "",
-      "", core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 77> expected_3{
+      "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_comment, 80U, "コメントの切り替え", 9U,
+      "キャレットの行か選択した行をコメントにします（全部コメントなら外します）", 36U, "Ctrl+/", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_fullscreen, 81U, "全画面表示の切り替え", 10U,
+      "窓をモニターの全部に広げるか、元の大きさに戻します", 25U, "F11", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::indent_to_spaces, 82U, "字下げを空白にする", 9U,
+      "行頭の字下げの 1 段（Tab 1 つ）を字下げの幅の空白に変えます（選択があれば選択の行だけ）",
+      48U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::indent_to_tabs, 83U, "字下げを Tab にする", 12U,
+      "行頭の字下げの 1 段（字下げの幅の空白）を Tab 1 "
+      "つに変え、余りは空白にします（選択があれば選択の行だけ）",
+      57U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
+constexpr std::array<OperationChoiceExpected, 80> expected_3{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+Shift+O", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -450,8 +463,18 @@ constexpr std::array<OperationChoiceExpected, 77> expected_3{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::explorer_trash, 79U, "ごみ箱へ送る", 6U,
       "左の木で選んだファイルかフォルダを、確かめてからごみ箱へ送ります（木の d・Delete）", 45U, "",
-      "", core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 80> expected_4{
+      "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_fullscreen, 81U, "全画面表示の切り替え", 10U,
+      "窓をモニターの全部に広げるか、元の大きさに戻します", 25U, "F11", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::indent_to_spaces, 82U, "字下げを空白にする", 9U,
+      "行頭の字下げの 1 段（Tab 1 つ）を字下げの幅の空白に変えます（選択があれば選択の行だけ）",
+      48U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::indent_to_tabs, 83U, "字下げを Tab にする", 12U,
+      "行頭の字下げの 1 段（字下げの幅の空白）を Tab 1 "
+      "つに変え、余りは空白にします（選択があれば選択の行だけ）",
+      57U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
+constexpr std::array<OperationChoiceExpected, 84> expected_4{
     {{core::EditorOperation::paste_html, 22U, "HTML のまま貼り付け", 12U,
       "クリップボードの HTML をタグごと貼ります", 23U, "", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -558,6 +581,13 @@ constexpr std::array<OperationChoiceExpected, 80> expected_4{
      {core::EditorOperation::explorer_trash, 79U, "ごみ箱へ送る", 6U,
       "左の木で選んだファイルかフォルダを、確かめてからごみ箱へ送ります（木の d・Delete）", 45U, "",
       "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::indent_to_spaces, 82U, "字下げを空白にする", 9U,
+      "行頭の字下げの 1 段（Tab 1 つ）を字下げの幅の空白に変えます（選択があれば選択の行だけ）",
+      48U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::indent_to_tabs, 83U, "字下げを Tab にする", 12U,
+      "行頭の字下げの 1 段（字下げの幅の空白）を Tab 1 "
+      "つに変え、余りは空白にします（選択があれば選択の行だけ）",
+      57U, "", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::list_operations, 8U, "操作の一覧", 5U, "この一覧を開きます", 9U, "F1",
       "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::next_pane, 18U, "隣の枠へ", 4U, "もう 1 つの枠へ移ります", 13U, "F6",
@@ -577,6 +607,9 @@ constexpr std::array<OperationChoiceExpected, 80> expected_4{
       46U, "F2", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::go_to_definition, 47U, "定義へ移動", 5U,
       "キャレットの名前の定義へ移動します（言語サーバー）", 25U, "F12", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_fullscreen, 81U, "全画面表示の切り替え", 10U,
+      "窓をモニターの全部に広げるか、元の大きさに戻します", 25U, "F11", "",
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
@@ -633,6 +666,9 @@ constexpr std::array<OperationChoiceExpected, 80> expected_4{
       "キャレットの所か選択の範囲の直し方とリファクタリングを言語サーバーに聞き、一覧から選んで当て"
       "ます",
       48U, "Ctrl+.", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_comment, 80U, "コメントの切り替え", 9U,
+      "キャレットの行か選択した行をコメントにします（全部コメントなら外します）", 36U, "Ctrl+/", "",
+      core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::recent_tab, 5U, "前に使ったタブへ", 8U, "最近使った順にタブを移ります",
       14U, "Ctrl+Tab", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::find_previous, 30U, "前を検索", 4U,
@@ -748,14 +784,14 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nmiss-"
       "ordinary\nordinary\nqqq\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820"
       "d98\n"},
-     {"", core::EditMode::ordinary, 256U, 3511296U, expected_2,
+     {"", core::EditMode::ordinary, 256U, 3797760U, expected_2,
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
-     {"", core::EditMode::vim, 256U, 3404288U, expected_3,
+     {"", core::EditMode::vim, 256U, 3622144U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {" ", core::EditMode::ordinary, 256U, 3511296U, expected_4,
+     {" ", core::EditMode::ordinary, 256U, 3797760U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"cTrL+s", core::EditMode::vim, 1024U, 2013184U, expected_5,

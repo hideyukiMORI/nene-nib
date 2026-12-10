@@ -14,7 +14,7 @@ namespace nenenib::core
 // 文は文の表の名前で持ち、画面の言語の文は ui_text が引く。EditorOperation の順に全値を 1 回ずつ
 // 持つ（OperationTexts.cpp の static_assert が守る）。鍵の表示名はここに書かず key_chord_label で
 // 作る。読み（ひらがな）は画面に出ない検索の鍵なので operation_readings（OperationReadings.hpp）。
-inline constexpr std::array<OperationText, 80> operation_texts{{
+inline constexpr std::array<OperationText, 84> operation_texts{{
     {EditorOperation::open_file, UiMessage::operation_open_file_name,
      UiMessage::operation_open_file_description},
     // 保存・名前を付けて保存・タブを閉じるはタブのメニューにも載る（列 tab_menu・追補 #1790）。
@@ -210,6 +210,17 @@ inline constexpr std::array<OperationText, 80> operation_texts{{
     {EditorOperation::explorer_trash, UiMessage::operation_explorer_trash_name,
      UiMessage::operation_explorer_trash_description, std::nullopt, std::nullopt, "", "",
      std::nullopt, ContextMenuSlot{2, 1, ContextMenuNeed::entry}},
+    // 行コメントの切り替え（#2150）。
+    {EditorOperation::toggle_comment, UiMessage::operation_toggle_comment_name,
+     UiMessage::operation_toggle_comment_description},
+    // 全画面表示の切り替え（#2234）。
+    {EditorOperation::toggle_fullscreen, UiMessage::operation_toggle_fullscreen_name,
+     UiMessage::operation_toggle_fullscreen_description},
+    // 字下げを空白にする・Tab にする（#2231）。
+    {EditorOperation::indent_to_spaces, UiMessage::operation_indent_to_spaces_name,
+     UiMessage::operation_indent_to_spaces_description},
+    {EditorOperation::indent_to_tabs, UiMessage::operation_indent_to_tabs_name,
+     UiMessage::operation_indent_to_tabs_description},
 }};
 
 // 操作の文字の行。switch ではなく表を引く。

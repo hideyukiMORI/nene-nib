@@ -144,9 +144,21 @@ In Vim mode, `Ctrl+F`, `Ctrl+H`, and `Ctrl+G` keep their Vim functions. To do th
 | Insert the date and time | `F5` | Inserts the current date and time at the caret. |
 | Make text larger or smaller | `Ctrl++` / `Ctrl+-` / hold down `Ctrl` and turn the mouse wheel | Changes the size of the text in steps of 0.5 pt, between 8 and 40 pt. |
 | Restore the text size | `Ctrl+0` | Returns the text to its default size. |
+| Show full screen | `F11` | Spreads the window over the whole monitor. Press `F11` again to go back (see "Full screen" in [Settings](08-settings.md)). |
 | Print | **Print** in **All Commands** (`F1`) | Choose a printer and print the current document. |
 
 Printing has no key. In Notepad, `Ctrl+P` prints, but in Nib, `Ctrl+P` opens **Files and Tabs**.
+
+## Comment and uncomment lines
+
+*new in 1.4.0* `Ctrl+/` (**Toggle Line Comment** in the `F1` list) comments out the caret line or every selected line. If all of those lines are already comments, it uncomments them.
+
+- The mark depends on the document's language (`//` for C, C++, JavaScript, and so on; `#` for Python, PowerShell, and so on; `--` for SQL and Lua). One space follows the mark, and uncommenting removes the mark together with one space after it.
+- The mark goes at the shallowest indent of the lines. Blank lines are left alone.
+- HTML, XML, and Markdown wrap each line in `<!-- -->`, and CSS in `/* */`.
+- A selection that ends at the start of a line leaves that line out.
+- Plain text and JSON have no comment mark, so the text is left as it is and a notice appears.
+- One `Ctrl+Z` undoes it. In Vim mode, use `gc` (see [the Vim chapter](03-vim.md)).
 
 ## Expand HTML abbreviations (Emmet)
 
@@ -160,6 +172,19 @@ In HTML, XML, PHP, and Markdown documents, a short form such as `ul>li.item*3` (
 | `!` | an HTML5 skeleton |
 
 After the expansion, the caret stops in the first empty attribute or empty tag. When there is a placeholder value, such as `text` in `input`, the value is selected, so typing replaces it (in Vim mode's INSERT, the caret stops at the start of the value). For something with no place to stop, such as `br`, the caret stops at the end of the expansion. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. It has no key yet.
+
+## Turn indentation into Tabs or spaces
+
+*new in 1.4.0* Choose "Indent with Spaces" or "Indent with Tabs" from the `F1` list to change the indentation at the start of lines in one go. With a selection, only the lines the selection touches change (a selection that ends at the start of a line leaves that line out); without one, the whole document changes. Tabs and spaces inside a line are left alone. Both commands work in either mode. They have no key yet.
+
+Both count the indentation in levels. Each Tab in the indentation is one level, and every indent width of spaces (the value of `:set shiftwidth` in Vim mode, 8 by default) is one level; spaces left over stay as they are.
+
+- "Indent with Spaces" writes each level as spaces of the indent width.
+- "Indent with Tabs" writes each level as one Tab and keeps the leftover spaces.
+- Choosing the same command twice changes nothing the second time, and going to spaces and back to Tabs keeps the number of levels.
+- A Tab is shown 8 columns wide, so when the indent width is not 8 the text moves on screen (for example, with a width of 4, four spaces become one Tab shown 8 columns wide, and one Tab becomes four spaces). Changing the display width of a Tab comes in a later version.
+
+A one-line notice tells how many lines changed, and one `Ctrl+Z` (`u` in Vim mode) undoes it. When there is nothing to change, the text stays as it is and a notice says so.
 
 ## Going further: Characters with accents and dakuten
 

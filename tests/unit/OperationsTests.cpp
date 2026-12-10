@@ -50,7 +50,7 @@ constexpr KeyChord ctrl_shift(OperationKey key)
 
 // 鍵 → 通常モードの操作・Vim の操作。表の全行の鍵と、表に無い鍵の組み合わせ。
 using ChordRow = std::tuple<KeyChord, Operation, Operation>;
-constexpr std::array<ChordRow, 69> chord_rows{{
+constexpr std::array<ChordRow, 74> chord_rows{{
     // Vim の Ctrl+O はジャンプの戻り（D71・#1037）。Vim の開くは Ctrl+Shift+O。
     {ctrl(OperationKey::o), EditorOperation::open_file, std::nullopt},
     {ctrl(OperationKey::s), EditorOperation::save, EditorOperation::save},
@@ -158,12 +158,22 @@ constexpr std::array<ChordRow, 69> chord_rows{{
     {KeyChord{false, false, OperationKey::delete_key}, EditorOperation::delete_selection,
      std::nullopt},
     {ctrl(OperationKey::a), EditorOperation::select_all, std::nullopt},
+    // 行コメントの切り替え Ctrl+/（#2150・ADR 0165 の追補 A4）。通常モードだけで、Vim と
+    // Ctrl+Shift+/ は値なし。
+    {ctrl(OperationKey::slash), EditorOperation::toggle_comment, std::nullopt},
+    {ctrl_shift(OperationKey::slash), std::nullopt, std::nullopt},
+    // 全画面表示の切り替えの F11 は両モード（#2234・ADR 0199 の 2026-12-10 の追補）。Shift と Ctrl
+    // つきは値なし。
+    {KeyChord{false, false, OperationKey::f11}, EditorOperation::toggle_fullscreen,
+     EditorOperation::toggle_fullscreen},
+    {KeyChord{false, true, OperationKey::f11}, std::nullopt, std::nullopt},
+    {ctrl(OperationKey::f11), std::nullopt, std::nullopt},
 }};
 
 // 操作 → 通常モードで見せる鍵・Vim で見せる鍵（空は鍵なし）・通常で使えるか・Vim で使えるか。
 // EditorOperation の順。
 using ShownRow = std::tuple<EditorOperation, std::string_view, std::string_view, bool, bool>;
-constexpr std::array<ShownRow, 80> shown_rows{{
+constexpr std::array<ShownRow, 84> shown_rows{{
     {EditorOperation::open_file, "Ctrl+O", "Ctrl+Shift+O", true, true},
     {EditorOperation::save, "Ctrl+S", "Ctrl+S", true, true},
     {EditorOperation::save_as, "Ctrl+Shift+S", "Ctrl+Shift+S", true, true},
@@ -278,11 +288,18 @@ constexpr std::array<ShownRow, 80> shown_rows{{
     {EditorOperation::explorer_new_folder, "", "", true, true},
     {EditorOperation::explorer_rename, "", "", true, true},
     {EditorOperation::explorer_trash, "", "", true, true},
+    // 行コメントの切り替え（#2150）。Ctrl+/ で通常モードだけ（Vim は `gc`）。
+    {EditorOperation::toggle_comment, "Ctrl+/", "", true, false},
+    // 全画面表示の切り替え（#2234）。F11 で両方のモード。
+    {EditorOperation::toggle_fullscreen, "F11", "F11", true, true},
+    // 字下げを空白にする・Tab にする（#2231）。鍵なしで両方のモード。
+    {EditorOperation::indent_to_spaces, "", "", true, true},
+    {EditorOperation::indent_to_tabs, "", "", true, true},
 }};
 
 // 鍵の表示名。全 OperationKey と、Ctrl → Shift → 鍵の並び。
 using LabelRow = std::pair<KeyChord, std::string_view>;
-constexpr std::array<LabelRow, 42> label_rows{{
+constexpr std::array<LabelRow, 44> label_rows{{
     {ctrl(OperationKey::o), "Ctrl+O"},
     {ctrl(OperationKey::s), "Ctrl+S"},
     {ctrl(OperationKey::t), "Ctrl+T"},
@@ -325,6 +342,8 @@ constexpr std::array<LabelRow, 42> label_rows{{
     {ctrl(OperationKey::i), "Ctrl+I"},
     {KeyChord{false, false, OperationKey::f2}, "F2"},
     {ctrl(OperationKey::period), "Ctrl+."},
+    {ctrl(OperationKey::slash), "Ctrl+/"},
+    {KeyChord{false, false, OperationKey::f11}, "F11"},
 }};
 
 std::string shown_label(EditorOperation operation, EditMode mode)
@@ -468,7 +487,7 @@ void verify_operation_choices()
 {
     const auto ordinary = japanese_choices("", EditMode::ordinary);
     const auto vim = japanese_choices("", EditMode::vim);
-    expect(ordinary.size() == 80 && vim.size() == 77,
+    expect(ordinary.size() == 84 && vim.size() == 80,
            "an empty query lists every operation available in the mode");
     std::vector<Operation> in_order;
     for (const auto &text : nenenib::core::operation_texts)
@@ -506,10 +525,10 @@ void verify_operation_choices()
                keyed.at(2).operation == EditorOperation::save_as,
            "the key label finds Ctrl+S before Ctrl+Shift+S");
     expect(operations_of(japanese_choices("f1", EditMode::vim)) ==
-               std::vector<Operation>{EditorOperation::list_operations,
-                                      EditorOperation::go_to_definition,
-                                      EditorOperation::list_references},
-           "F1 finds the operation list first, then F12 that starts with it and Shift+F12");
+               std::vector<Operation>{
+                   EditorOperation::list_operations, EditorOperation::go_to_definition,
+                   EditorOperation::toggle_fullscreen, EditorOperation::list_references},
+           "F1 finds the operation list first, then F12 and F11 that start with it and Shift+F12");
     expect(japanese_choices("qqq", EditMode::ordinary).empty(),
            "a query that hits nothing lists nothing");
     expect(japanese_choices("上書き", EditMode::ordinary).empty(),
@@ -546,8 +565,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{80, 77, 75, 77} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{78, 75, 73, 75},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{84, 80, 78, 80} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{82, 78, 76, 78},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},

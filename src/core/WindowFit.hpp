@@ -32,6 +32,16 @@ using WindowFit = std::variant<FittedWindow, DefaultWindow>;
 [[nodiscard]] WindowFit window_fit(const std::optional<WindowPlacement> &recorded,
                                    std::span<const ScreenArea> screens) noexcept;
 
+// 全画面表示をやめるときの戻り先（#2234・ADR 0199 の 2026-12-10 の追補の決定 4）。entered は入る前
+// の置き方（window_placement_of・通常時の矩形と最大化か）、screens は今の画面の列、current は今
+// 窓の居る画面。起動と同じ window_fit の規則で、入る前の置き方がそのまま置けるなら空（入る前の
+// 矩形へそのまま戻す）。置けなければ置き直す先: window_fit が別の画面へ寄せた矩形か、それも無ければ
+// current の既定の矩形（default_window_bounds）。どちらも最大化は入る前の値を引き継ぐ。入る前の
+// モニターが外れた・解像度が下がった後に、窓が画面の外へ戻らないための 1 本。
+[[nodiscard]] std::optional<FittedWindow> fullscreen_return(const WindowPlacement &entered,
+                                                            std::span<const ScreenArea> screens,
+                                                            const ScreenArea &current) noexcept;
+
 // 今日の既定の窓（640 × 360 DIP を画面の DPI に合わせ、作業領域の中央・作業領域より大きければ
 // 左上を作業領域の左上に揃える）。初期値の窓を置く ui と、最大化の記録の例外が同じ 1 本を読む。
 [[nodiscard]] LayoutRect default_window_bounds(const ScreenArea &screen) noexcept;

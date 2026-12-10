@@ -18,7 +18,9 @@ namespace nenenib::core
 // で断る・大きすぎる数は size_t の最大に飽和）。 destination は `:m` `:t`
 // の行き先の番地（字面のまま・0 は 1 行目の上・無ければ engine が E16）、 bang は
 // `:j!`（空白を入れない）と `:pu!`（上へ）、amount は `:>` `:<` の段（打った `>` `<` の
-// 数）。どの値も単独で妥当なので公開 aggregate（CPP-003）。
+// 数）。`:[range]ret[ab][!] [8]`（#2231）は bang が `!`（空白だけの並びも Tab にする）で、range が
+// 空なら本文の全体（Vim の EX_DFLALL）。tabstop は変えないので、受ける数（0 と 8）は持たない。
+// どの値も単独で妥当なので公開 aggregate（CPP-003）。
 struct ExLinesRequest
 {
     std::optional<ExRange> range;

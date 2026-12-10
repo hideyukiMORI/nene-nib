@@ -185,6 +185,7 @@
 #include "ReplayRounds.hpp"
 #include "ResizePane.hpp"
 #include "ResizeSplit.hpp"
+#include "RetabIndent.hpp"
 #include "RunExplorerAction.hpp"
 #include "ScrollState.hpp"
 #include "SelectionAnchoring.hpp"
@@ -1836,6 +1837,18 @@ class EditorController final
     // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
     // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
     void accept(const ExpandAbbreviation &);
+    // 行コメントの切り替え（#2150・ADR 0165 の追補
+    // A3・A4）。通常モードのキャレットの行か選択の掛かる行 に core の comment_line_edits の 1
+    // 本を当て、矩形の編集と同じく 1 回の置き換えに畳む（undo 1 回）。
+    // 選択は同じ行を選んだまま。記号の無い言語は 1 行知らせる。Vim のモードでは何もしない（`gc`）。
+    void accept(const ToggleComment &);
+    // 字下げを空白にする・Tab にする（#2231・EditorControllerRetab.cpp）。作り直しは core の
+    // indent_reform_edits の 1 本で、変わる行の字下げだけを 1 回の編集（undo 1 単位）で置き換える。
+    // 変わる行が無ければ本文に触れず 1 行知らせる。
+    void accept(const RetabIndent &intent);
+    // 作り直す行（選択の掛かる行・無ければ文書の全部）と、Tab にするときの字下げの幅。
+    [[nodiscard]] std::pair<core::LineNumber, core::LineNumber> retab_lines() const;
+    [[nodiscard]] std::size_t retab_shift_columns() const noexcept;
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);
@@ -2138,6 +2151,13 @@ class EditorController final
     void perform(const core::VimInsertBlock &effect);
     void apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                      core::EditBoundary boundary);
+    // 行ごとの編集の列を per_edit（core::VimBlockMapping）で写す 1 本（行コメントの切り替え
+    // #2150 のレビュー m3・ADR 0165 の追補 A3 と、字下げの作り直し #2231 のレビュー m1）。
+    // apply_block と同じく 1 回の置き換えに畳むが、マークともう 1 つの枠は整形の道
+    // （FormattingPieces と脇に残す単位）で編集ごとに写し、`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も
+    // 同じ列で写す。共用の apply_block は変えない。
+    void apply_edits_per_piece(std::vector<core::VimBlockEdit> edits, core::Offset caret,
+                               core::EditBoundary boundary);
     // 矩形の INSERT の Esc（ADR 0035 の追補 #1042）。写した編集を 1 行目の INSERT の単位に畳む。
     void fold_block_into_insert(const std::vector<core::VimBlockEdit> &edits, core::Offset caret);
     // `.` の再生（ADR 0030 の決定 7）。鍵を同じ accept の経路へ流すだけで、`.` は記録されない
@@ -2178,7 +2198,9 @@ class EditorController final
     // engine の印が残っていれば（効果が本文を置き換えなかった鍵）、空の単位を積む
     // （ADR 0181 の決定 3）。積む口はこの 1 か所。印は鍵ごとに perform_vim_effect が
     // 置き、replace が編集を積めば消す。restore は効果を写す前のキャレット。
-    void push_empty_unit(core::Offset restore);
+    // changed は engine の印の位置（VimStep.change.at）で、`'.` と変更の列はそこに置く（Vim が
+    // changed_* に渡した位置・#2231 のレビュー m3）。無ければキャレット。
+    void push_empty_unit(core::Offset restore, std::optional<core::TextPosition> changed);
     // u / Ctrl-r が戻した行の行頭を changed_* の位置に足す（#1374）。
     void note_vim_undone(const core::Edit &edit);
     // 鍵の効果を写す 1 か所（stepped_vim から）。鍵の印を置いてから写し、残った印を空の単位にする。

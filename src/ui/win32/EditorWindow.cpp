@@ -38,7 +38,9 @@ using detail::product_name;
 
 LRESULT EditorWindow::frame_message(UINT message, WPARAM word, LPARAM data)
 {
-    // 窓の大きさ・DPI・外観の 4 通。
+    // 窓の大きさ・位置・画面の構成・DPI・外観の 6 通。全画面の間は大きさと位置が変わるたびに窓の
+    // 居るモニターへ合わせ直す（ほかのモニターへ移された・画面の構成が変わった・最小化から戻った・
+    // ADR 0199 の 2026-12-10 の追補の決定 5）。
     switch (message)
     {
     case WM_GETMINMAXINFO:
@@ -56,8 +58,20 @@ LRESULT EditorWindow::frame_message(UINT message, WPARAM word, LPARAM data)
         }
         return 0;
     case WM_SIZE:
+        // 全画面の間にモニターとずれていたら先に合わせ直す。合わせ直しの中の WM_SIZE も resize を
+        // 呼ぶが、大きさが同じで位置だけ直したときは中の WM_SIZE が来ないので、ここでも呼ぶ
+        // （resize は今の client を読み直すだけで、2 回呼んでも同じ）。
+        if (word != SIZE_MINIMIZED)
+        {
+            static_cast<void>(fullscreen_.refit(window_));
+        }
         resize();
         return 0;
+    case WM_MOVE:
+    case WM_DISPLAYCHANGE:
+        // 合わせ直しの後は、表に移す前と同じく既定の処理へも渡す。
+        static_cast<void>(fullscreen_.refit(window_));
+        break;
     case WM_DPICHANGED:
         change_dpi(word, data);
         return 0;

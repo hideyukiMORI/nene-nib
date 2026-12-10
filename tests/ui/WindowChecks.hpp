@@ -78,6 +78,10 @@ void verify_reference_key();
 void verify_rename_key();
 // Ctrl+. の写し（#2005・ADR 0194 の決定 8）。
 void verify_quick_fix_key();
+// Ctrl+/ の写し（#2150・ADR 0165 の追補 A4）。
+void verify_comment_key();
+// FullscreenWindowTests.cpp（#2234・ADR 0199 の 2026-12-10 の追補・F11 と全画面の出入り）。
+void verify_fullscreen_window();
 // 通常モードの Windows の標準の鍵（Ctrl+N・Ctrl+Shift+Z・Ctrl / Shift+Insert・Shift+Delete・D82・
 // #1395）。
 void verify_standard_keys();
@@ -113,4 +117,5 @@ void verify_language_texts();
 // 2 枠の境界の押し・ドラッグ・Esc・ダブルクリック・全面プレビューの間の押し（ADR 0148 の
 // 2026-11-22 の追補の決定 3・#1941）。窓は作らない。
 void verify_split_presses();
+void verify_pane_emphasis_paint();
 } // namespace nenenib::tests::ui
