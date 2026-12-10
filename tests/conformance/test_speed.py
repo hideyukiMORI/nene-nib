@@ -843,7 +843,7 @@ class GiantLineTests(unittest.TestCase):
             values, _ = speed.bench_minimap(Path("NeNeNib.exe"), {}, Path(folder),
                                             Path("single-cpp-1000.cpp"))
             written = (Path(folder) / speed.MINIMAP_PROFILE / "NeNeNib" /
-                       "settings.v7").read_text(encoding="utf-8")
+                       "settings.v8").read_text(encoding="utf-8")
         self.assertEqual({speed.MINIMAP_BENCH: 1.0}, values)
         self.assertEqual(speed.MINIMAP_BENCH, seen["name"])
         self.assertIn("features=minimap\n", written)
@@ -868,7 +868,7 @@ class GiantLineTests(unittest.TestCase):
             values, _ = speed.bench_indent_guides(Path("NeNeNib.exe"), {}, Path(folder),
                                                   Path("single-cpp-1000.cpp"))
             written = (Path(folder) / speed.INDENT_GUIDES_PROFILE / "NeNeNib" /
-                       "settings.v7").read_text(encoding="utf-8")
+                       "settings.v8").read_text(encoding="utf-8")
         self.assertEqual({speed.INDENT_GUIDES_BENCH: 1.0}, values)
         self.assertEqual(speed.INDENT_GUIDES_BENCH, seen["name"])
         self.assertIn("features=indentguides\n", written)
@@ -894,7 +894,7 @@ class GiantLineTests(unittest.TestCase):
             values, _ = speed.bench_list(Path("NeNeNib.exe"), {}, Path(folder),
                                          Path("single-cpp-1000.cpp"))
             written = (Path(folder) / speed.LIST_PROFILE / "NeNeNib" /
-                       "settings.v7").read_text(encoding="utf-8")
+                       "settings.v8").read_text(encoding="utf-8")
         self.assertEqual({speed.LIST_BENCH: 1.0}, values)
         self.assertEqual(speed.LIST_BENCH, seen["name"])
         self.assertIn("features=list\n", written)
@@ -922,7 +922,7 @@ class GiantLineTests(unittest.TestCase):
             values, _ = speed.bench_bracket_colors(Path("NeNeNib.exe"), {}, Path(folder),
                                                    Path("matchparen-1000.cpp"))
             written = (Path(folder) / speed.BRACKET_COLORS_PROFILE / "NeNeNib" /
-                       "settings.v7").read_text(encoding="utf-8")
+                       "settings.v8").read_text(encoding="utf-8")
         self.assertEqual({speed.BRACKET_COLORS_BENCH: 1.0}, values)
         self.assertEqual(speed.BRACKET_COLORS_BENCH, seen["name"])
         self.assertEqual(Path("matchparen-1000.cpp"), seen["document"])
@@ -946,7 +946,7 @@ class GiantLineTests(unittest.TestCase):
             values, parts = speed.bench_minimap_burst(Path("exe"), {}, Path(folder),
                                                       Path("c.cpp"))
             written = (Path(folder) / speed.MINIMAP_PROFILE / "NeNeNib" /
-                       "settings.v7").read_text(encoding="utf-8")
+                       "settings.v8").read_text(encoding="utf-8")
         self.assertEqual({speed.MINIMAP_BURST_BENCH: 2.5}, values)
         self.assertEqual({}, parts)
         self.assertIn("features=minimap\n", written)
@@ -1566,10 +1566,12 @@ class LanguageServerBenchTests(unittest.TestCase):
             path = speed.write_settings(environment, {"lsp": "on"},
                                         {"cpp": '"C:\\b\\nib_fake_language_server.exe" --silent'})
             text = path.read_text(encoding="utf-8")
-            self.assertTrue(text.startswith("version=7\ncolorscheme=system\n"))
+            self.assertTrue(text.startswith("version=8\ncolorscheme=system\n"))
             self.assertIn("\nlsp=on\n", text)
             self.assertTrue(text.endswith(
-                'scrolloff=0\nexplorer_width=\nautoindent=off\nfinder_preview=auto\ncaret_motion=off\ncaret_motion_time=120\ncaret_sparks=off\npane_resize_step=5\npane_resize_step_vim=off\nindent_guide_style=rainbow\nindent_guide_color_count=4\nindent_guide_highlight_current=on\nindent_guide_width=4\nlist_eol=on\nlist_tab=on\nlist_wide_space=on\nlist_space=trail\nlsp.cpp.command="C:\\b\\nib_fake_language_server.exe" --silent\n'))
+                'scrolloff=0\nexplorer_width=\nautoindent=off\nfinder_preview=auto\ncaret_motion=off\ncaret_motion_time=120\ncaret_sparks=off\npane_resize_step=5\npane_resize_step_vim=off\nindent_guide_style=rainbow\nindent_guide_color_count=4\nindent_guide_highlight_current=on\nindent_guide_width=4\nlist_eol=on\nlist_tab=on\nlist_wide_space=on\nlist_space=trail\n'
+                'shiftwidth=8\nexpandtab=off\nshiftround=off\nsofttabstop=0\nsmartindent=off\n'
+                'whichwrap=b,s\nclipboard=\nlsp.cpp.command="C:\\b\\nib_fake_language_server.exe" --silent\n'))
             with self.assertRaises(AssertionError):
                 speed.write_settings(environment, {"nosuch": "x"})
             with mock.patch.dict(speed.os.environ, {"LOCALAPPDATA": str(work / "profile")}), \
@@ -1634,7 +1636,7 @@ class CompletionGhostBenchTests(unittest.TestCase):
                 self.assertTrue(environment["LOCALAPPDATA"].endswith(
                     speed.COMPLETION_PROFILES[name]))
                 written[name] = (Path(environment["LOCALAPPDATA"]) / "NeNeNib" /
-                                 "settings.v7").read_text(encoding="utf-8")
+                                 "settings.v8").read_text(encoding="utf-8")
         self.assertNotEqual(*speed.COMPLETION_PROFILES.values())
         self.assertFalse(set(speed.COMPLETION_PROFILES.values()) & {
             speed.LSP_PROFILE, speed.MINIMAP_PROFILE, speed.INDENT_GUIDES_PROFILE,

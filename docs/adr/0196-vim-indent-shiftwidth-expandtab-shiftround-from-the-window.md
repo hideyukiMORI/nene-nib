@@ -80,7 +80,7 @@ hide の求め（2026-12-09・「一括でインデントをタブに変更し�
    - **見た目の桁は変わり得る**。Tab の表示の幅は 8 の固定（`tabstop` は入れていない）なので、幅が 8 でなければ Tab 1 つ（表示 8 桁）と空白の 1 段（幅の桁）の見た目が違う（`sw=4` で空白 4 つ → Tab 1 つは 4 桁から 8 桁へ・Tab 1 つ → 空白 4 つは 8 桁から 4 桁へ）。段の数を保つ変換で、Tab の表示の幅を変えられる版（`tabstop`）までの限界。
    - 本文は変わる行の字下げだけを 1 回の置き換え（undo 1 単位）で写し、マークともう 1 つの枠は整形と同じ `FormattingPieces` の道で編集ごとに直す（行コメントの `gc` と共用の `apply_edits_per_piece` の 1 本・`u` と `Ctrl-r` も同じ列・`:retab` も `VimReplaceBlock.mapping = VimBlockMapping::per_edit` でここを通る・まとめ枝 58 の取り込みで寄せた・共用の `apply_block` は変えない・#2231 のレビュー m1）。Vim の VISUAL は NORMAL へ戻す（整形と同じ）。キャレットと選択の端は同じ行の同じ所へ写し、字下げの中（頭を除く）にあった端は作り直した字下げの終わりへ寄せる。
    - 知らせは「N 行の字下げを変えました」。変わる行が無ければ本文に触れず（undo の単位を作らず）「変える字下げがありません」。
-   - 字下げの幅を読むのは `EditorController::retab_shift_columns` の 1 か所（今は窓の記憶の `vim_indent()`）。値の置き場（既定 ＋ 文書ごとの上書き・#1991）が入ったら、効く値を返す関数へここだけを読み替える。
+   - 字下げの幅を読むのは `EditorController::retab_shift_columns` の 1 か所で、値は engine の view・整形と同じ `EditorState::vim_indent()`（正本は `settings.v8` の `shiftwidth`・#1991 の段 A）から読み、幅は `vim_shift_columns` で写す（まとめ枝 58 の取り込みで寄せた）。文書ごとの上書き（段 C）は `vim_indent()` の中で効く値を返す形にし、ここは変えない。
 3. **Vim の `:[range]ret[ab][!] [8]`**（`ExLineVerb::retab_lines`・`VimStepRetab.cpp` の `ex_retabbed`）。範囲が無ければ本文の全体（Vim の EX_DFLALL）。振る舞いは Vim 9.1.0004 の実測（`D:/NeNeNib/temp/2231-retab/probe.py`）に合わせる。
    - noexpandtab は Tab を含む空白の並び（行頭・途中・行末）を Tab ＋ 空白に作り直す。`!` は 2 つ以上の空白だけの並びも、短くなるときだけ Tab にする。expandtab は Tab を含む並びを全部空白にする（`:retab!` も同じ）。
    - 本文は変わった行の変わった区間だけを編集の列にして 1 回の効果（undo 1 単位）で写す（全文を写さない）。Vim は同じバイト列に作り直した行も置き換えて変更に数えるので、変わった区間が無くても印は `VimChange::changed`（空の単位・ADR 0181 の決定 3）で、未保存になり `u` 1 回で戻る。
@@ -106,3 +106,34 @@ hide の求め（2026-12-09・「一括でインデントをタブに変更し�
 | 段 1 で値を `EditorSettings` に置いて保存する | 段 1 は答えに依らない部分だけを入れる（保存は決めた 2 の段で入れる）。`settings.v6` は閉じている |
 | `shift_fits` の見積もりだけで et の Tab の開きも上界にする | 上界は文書の大きさの 7 倍に比例し、大きな文書の正しい `>` まで断る。作りながら数える方が正確で安い |
 | `shiftround` を矩形にも効かせる | 本物の Vim は矩形で丸めない（実測） |
+
+## 追補（2026-12-09・#1991 の段 A・`settings.v8` に保存する）
+
+hide の決め（2026-12-09・1.4.0 に入れる）:「窓を閉じても覚えていてほしい」。決めた 2（既定は設定の鍵に保存する）を、D129 のとおり `settings.v8` で入れる。値の置き場の決定 2（窓の記憶・保存しない）を次の形に改める。文書ごとの上書きと推し当て（決めた 1・3）は段 C で足す。
+
+1. **既定の正本は設定 `EditorSettings`。** 字下げの 1 組は `EditorSettings.indent`（`VimIndent` の `shift_width` `expand_tab` `shift_round` `smart_indent` と、段 B で engine が読む `soft_tab_stop`・既定 0）、'whichwrap' は `EditorSettings.whichwrap`（Vim の文字列・既定 `b,s`）。窓の記憶 `EditorState::vim_indent_` と `vim_whichwrap_` は消し、`EditorState::vim_indent()` `vim_whichwrap()` は設定の値を返す（段 C で「文書の上書き → 推し当て → 既定」を決める純関数 1 本に替える）。`ExWindowState.indent` と `.whichwrap` は今までどおり Ex の読みの口で、値は設定から来る。
+2. **`:set` は保存する**（`autoindent` と同じ道）。`ExResult.indent` と `ExResult.whichwrap` は今の形のまま（段 C で `:setlocal` を分けて読むので、`settings` の欄に畳まない）。controller の `ran_ex_result` は `settings` の欄（あれば）か今の設定に `indent` と `whichwrap` を重ね、`persist_settings` を 1 回だけ通す。保存できなければ今までどおり「Settings could not be saved」で断り、値は変えない。負・範囲の外の `sw` の断り（決定 6・`stopped`）は sw=8 を保存してから知らせて断る（今までの「値を写してから知らせて断る」のまま）。
+3. **鍵は `settings.v8`**（ADR 0170 の 2026-12-09 の追補）: `shiftwidth` `expandtab` `shiftround` `softtabstop` `smartindent` `whichwrap`（と ADR 0051 の追補の `clipboard`）。v7 以前を読んだときは今の既定（`sw=8`・`noet`・`nosr`・`sts=0`・`nosi`・`ww=b,s`）を補う。
+4. **設定の面**: 「編集」の節の最後（設計席の裁定 2026-12-10・その後ろに ADR 0051 の追補のクリップボードの行）に「Vim の字下げの幅」（段の上下・1〜16 の 1 ずつ・範囲の外の値（`:set sw=0` や 32）から送ると範囲の端へ）と「Vim の字下げ（空白 / Tab）」（選ぶ欄）。名前に「Vim の」を付けるのは、表示の節に同じ「字下げの幅」（インデントガイドの段の幅・`indent_guide_width`）が既に在り、値が効くのは Vim のモードだけ（決定 8・D124 の (4)）だから。`:set` の名前は `shiftwidth` `expandtab`（探す欄が照らす）。
+5. **一覧 `session.v2` と自動退避には書かない**（今までどおり）。
+
+強制: `nib_adapter_tests`（v8 の往復・v7 以前の補い・v7 に v8 の鍵が在れば拒む）・`--ex-settings`（`:set sw=4 et` が設定を変えて保存する・保存できなければ値を変えない）・`--settings-panel` と `--settings-choice`（2 つの行）。
+
+## 追補（2026-12-10・#1991 の段 B・`softtabstop` と INSERT の `<Tab>` `<BS>`）
+
+本物の Vim 9.1 の `ins_tab` と `ins_bs`（`edit.c`）と実測（下調べ §2-4 と段 B の測り）に合わせる。
+
+1. **値**: `VimIndent.soft_tab_stop`（段 A で保存の鍵 `softtabstop` は在る・符号つき 32 ビット）。効く幅は `vim_soft_tab_columns`（Vim の get_sts_value: 負なら `vim_shift_columns`・0 なら効かない）の 1 本。`:set softtabstop=N`（短い名前 `sts`・負も受ける・上限は 32 ビット・`+=` `-=` `^=` `&` `<` と問い）は `sw` と同じく `ExResult.indent` で返し、段 A の道で保存する。
+2. **INSERT の `<Tab>`**（鍵は Tab の 1 文字 `VimCharacter{'\t'}`）: `noexpandtab` で `sts=0` なら今までどおり Tab の 1 文字。それ以外は、キャレットの桁から次の止まり（`sts` が効けばその幅、効かなければ tabstop の 8）までを空白で埋め、`noexpandtab` ならキャレットの手前の空白と Tab の連なり全体を「Tab を入れられるだけ入れて残りを空白」に書き直す（Vim の ins_tab の後半）。作るのは `detail::soft_tab_inserted` の 1 本。
+3. **INSERT の `<BS>`**: `sts` が効いていて、キャレットの直前が Tab か、「この挿入で打ったばかり」でない空白なら、直前の文字の最後の桁を `sts` の幅で切り下げた桁まで、手前の空白と Tab を消し、足りなければ空白で埋める（Vim の ins_bs の softtabstop の枝・`noexpandtab` でも Tab に畳み直さない）。作るのは `detail::soft_tab_erased` の 1 本で、当たらなければ今までの 1 文字消し。
+4. **「打ったばかりの空白」の印**は `VimState.typed_space`（Vim の inserted_space）。立てるのは打った空白（効果が `VimInsertString{" "}` の空白の鍵）、消すのは `<Tab>`・改行・`<C-t>` `<C-d>`・`<C-u>`・`<C-r>`・矢印と Home / End / PageUp / PageDown（Vim の arrow_used）・`softtabstop` の枝を通った `<BS>`、保つのはほかの文字・1 文字消しの `<BS>`・`<C-w>`・`<Del>`。鍵の後に決めるのは `detail::typed_space_noted` の 1 か所（`auto_indent_noted` と並べて vim_step と回数の流し直しが呼ぶ）で、`softtabstop` の枝の `<BS>` だけは `detail::soft_tab_erased` が消す。INSERT を離れるときと、組み立て中の入力を捨てる割り込み（`input_discarded`・Vim の start_arrow）でも消える（`vim_resting_from` と `input_discarded` は持ち越さない）。
+5. **回数と `.`**: 鍵の列に `<Tab>` があり Tab が空白になる設定では、打った本文を回数だけ続ける近道（`typed_text`）を使わず、鍵を 1 つずつ流し直す（autoindent の改行と同じ）。
+6. **挿入の始めの桁（`insert_start`）**: `noexpandtab` の `<Tab>` が畳んだ連なりが挿入を始めた桁より左から始まるなら、始めの桁を連なりの始めへ下げる（Vim の ins_tab の `Insstart.col = fpos.col`・`detail::soft_tab_inserted` の `started_before`）。`ab  ` で `A<Tab><C-w>x` は Vim で `abx`（畳んだ Tab を消して `ab` の後ろで止まる・fixture `soft-tab-fold-then-ctrl-w` `-ctrl-u` `soft-tab-fold-in-insert-then-ctrl-w`）。`softtabstop` の枝の `<BS>` は始めの桁を動かさない: `abc<Tab>` で `A<BS><C-w>x` は Vim で `x`（`backspace=start` で行頭まで消す・fixture `soft-tab-bs-then-ctrl-w` `-ctrl-u` `soft-tab-two-bs-then-ctrl-w`・#1991 のレビュー m3 で実測）。
+7. **`<C-r>` で入れた Tab**: レジスタの本文の Tab も打った `<Tab>` と同じく `soft_tab_inserted` で空白にする（Vim はレジスタの本文を打った文字として流す・`detail::register_soft_tabbed`）。畳みが挿入の始めの桁を下げるのも打った `<Tab>` と同じ（`ab      ` で a=`\t` の `A<C-r>a<C-u>x` は Vim で `abx`・fixture `soft-tab-register-fold-then-ctrl-u` `-ctrl-w`・レビュー 2 回目の m1）。本文は Tab と改行で切り、その間の文字の連なりは 1 回で入れる（`vim_register_typed_pieces`・写しを編集する回数は Tab と改行の数に比例・レビュー 2 回目の m2）。Tab が文書の上限を越えるなら何も入れず、ほかの上限と同じ `too_large` で断る。`.` と回数の記録には空白ではなくレジスタの本文（Tab のまま）を残し、繰り返すたびに桁から数え直す（fixture `soft-tab-register-tab*`・レビュー m2）。
+8. **文書の上限**: 空白で埋める `<Tab>` と、空白で埋め直す `<BS>` は、足すバイト数が文書の上限の残り（`count_room`・`<C-t>` と同じ）を超えるなら何もしない（レビュー m4）。Tab の幅は `column_advance` の 1 本で数える。打った `<Tab>` と `<BS>` の断りは `<C-t>` と同じく知らせを出さない。
+9. **限界**: 回数と `.` の流し直し（`recounted_per_round`）は鍵を 1 つずつ流すので、仕事は打った本文の長さに比例する（autoindent の改行と同じ前からの形）。
+10. **入れないもの**: `smarttab`（下調べ §2-4 の勧め）・REPLACE の Tab（`R` は今のまま）。
+11. **矢印で区切った後の `<BS>`**: `A   <Left><Right>x<BS><BS>y`（`sts=4 et`）は Vim で `ay`（矢印が印を消し、2 つ目の `<BS>` が止まりまで消す）。Nib も同じ（fixture `soft-tab-bs-after-arrow-then-letter`・レビューの n で 1 回測った）。
+12. **測った違い（直さない）**: 畳んだ後の `'[` は Vim では畳んだ Tab の頭（`ab  ` で `A<Tab>x<Esc>`[` は桁 3）、Nib は打った文字の頭（桁 4）。Vim は `'[` を下げた `Insstart` から決める。fixture にはせず、#1991 の報告に残す（レビュー 2 回目の n4）。矩形の `$A<Tab>` で始めの桁より左を畳む形（`ab  \nab  ` で `<C-v>j$A<Tab>x<Esc>`）は Vim も Nib も 1 行目だけが変わる（fixture `soft-tab-block-append-fold`）。
+
+強制: fixture（`settings` の欄に `set sw=… sts=… et` を書いて oracle で測る・`u`・全角・`noexpandtab` の回数・`sts` > 8・矩形の挿入も）・`--ex-settings`（`sts` の読みと保存・割り込みが印を消す・文書の上限）。

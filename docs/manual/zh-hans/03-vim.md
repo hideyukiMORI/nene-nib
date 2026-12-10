@@ -67,7 +67,7 @@
 
 在“Vim”模式下，右键菜单中的“复制”和“粘贴”也使用 Windows 剪贴板，因此可以与其他应用互相复制粘贴（内部执行的是 `"+y`、`"+p` 等 Vim 按键）。
 
-用 `dd` 删除或用 `yy` 复制的文字，会存入只在 NeNe Nib 内部使用的位置（Vim 中称为寄存器），不会进入 Windows 剪贴板。
+*new in 1.4.0* 不指定寄存器，用 `dd`、`x`、`c` 删除或用 `yy` 复制的文字，也会进入 Windows 剪贴板，不指定寄存器的 `p` 会粘贴剪贴板的内容（即 Vim 的 `clipboard=unnamed`，默认开启）。文字同时也会存入只在 NeNe Nib 内部使用的位置（Vim 中称为寄存器）。不想与剪贴板共用时，输入 `:set clipboard=`（会保存），或在“设置”中关闭“Vim 复制粘贴使用 Windows 剪贴板”。
 
 ### 选择范围
 
@@ -277,7 +277,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | `shiftround`（`sr`） | `>` `<` 把缩进对齐到 `shiftwidth` 的倍数 | 关闭 |
 | `smartindent`（`si`） | 在 `{` 之后、`}` 和 `#` 行，按 C 的写法设置新行的缩进 | 关闭 |
 | `whichwrap=`（`ww`） | 在行首、行尾移到相邻行的键（`b` `<BS>`、`s` `<Space>`、`h` `l`、`<` `>` 为 NORMAL 和 VISUAL 的 `<Left>` `<Right>`、`~`、`[` `]` 为 INSERT 的 `<Left>` `<Right>`） | `b,s` |
-| `clipboard=unnamed` | 无名寄存器与 Windows 剪贴板共用 | 关闭 |
+| `clipboard=unnamed` | 无名寄存器与 Windows 剪贴板共用（`:set clipboard=` 可关闭） | 开启 |
 
 ### 尚不支持的功能
 
@@ -328,13 +328,13 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`ts=8` `magic`），但拒绝不同的值（如 `ts=4` `nomagic`）。`:set number` 和 `:set all&` 也会拒绝。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
 
-`whichwrap` 也可以用与 Vim 相同的写法更改（例如 `:set ww+=h,l,<,>,[,]` 让方向键和 `h` `l` 跨行移动）。此版本不会保存：在关闭窗口之前有效，下次启动时恢复为 `b,s`。与 Vim 相同，`h` `l` 标志也作用于 `X`（`dh`）和 `x` `s` `<Del>`（`dl` `cl`）。写入无效字符时提示 `E539: Illegal character`，不像 Vim 那样附带该字符和输入的写法（`<z>: ww=b,z`）。
+`whichwrap` 也可以用与 Vim 相同的写法更改（例如 `:set ww+=h,l,<,>,[,]` 让方向键和 `h` `l` 跨行移动）。会保存到设置文件中，初始值为 `b,s`（*new in 1.4.0*。无法保存设置文件时，命令会被拒绝，值不会改变）。与 Vim 相同，`h` `l` 标志也作用于 `X`（`dh`）和 `x` `s` `<Del>`（`dl` `cl`）。写入无效字符时提示 `E539: Illegal character`，不像 Vim 那样附带该字符和输入的写法（`<z>: ww=b,z`）。
 
-`shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。此版本不会保存这些值：在关闭窗口之前有效，下次启动时恢复为 `sw=8` `noet` `nosr`。即使开启 `expandtab`，INSERT 中的 `Tab` 键仍会输入制表符（`softtabstop` 和 `Tab` 键将在以后的版本中加入）。与 Vim 相同，INSERT 中的 `Ctrl+T` `Ctrl+D` 无论 `shiftround` 如何，都会把缩进对齐到 `shiftwidth` 的倍数。`smartindent` 同样不会保存，下次启动时恢复为 `nosi`。其 `cinwords` 保持 Vim 的默认值（`if,else,while,do,for,switch`），不能更改。
+`shiftwidth`、`expandtab`、`shiftround` 可以更改（例如 `:set sw=4 et`），作用于 `>` `<`（行、VISUAL 和矩形）以及 `autoindent` 给新行加上的缩进。这些值会保存到设置文件中，初始值为 `sw=8` `noet` `nosr`（*new in 1.4.0*。无法保存设置文件时，命令会被拒绝，值不会改变）。在“设置”中的“Vim 缩进宽度”和“Vim 缩进（空格 / Tab）”也可以更改同样的值。`softtabstop`（`sts`，初始值为 `0`，负值跟随 `shiftwidth`）同样可以更改并保存。INSERT 中的 `Tab` 键在 `noexpandtab` 且 `sts=0` 时输入制表符，在 `expandtab` 时用空格填到下一个停止位，`sts` 不为 `0` 时按 `sts` 的宽度停止（`noexpandtab` 时会折叠为制表符）。`sts` 不为 `0` 时，`Backspace` 会把前面的制表符以及不是本次插入中刚输入的空格一并删除到上一个 `sts` 停止位（与 Vim 相同。*new in 1.4.0*）。与 Vim 相同，INSERT 中的 `Ctrl+T` `Ctrl+D` 无论 `shiftround` 如何，都会把缩进对齐到 `shiftwidth` 的倍数。`smartindent` 同样会保存，初始值为 `nosi`。其 `cinwords` 保持 Vim 的默认值（`if,else,while,do,for,switch`），不能更改。
 
 ### 其他
 
-- `:set clipboard=unnamed` 在关闭窗口之前有效，不会保存到设置文件中。
+- `:set clipboard=unnamed` 默认开启，并保存到设置文件中（`:set clipboard=` 可关闭）。1.4.0 之前默认关闭，且只在关闭窗口之前有效。
 - 宏或 `.` 的重复所发送的按键，每次执行最多 100,000 个。超过时会丢弃其余按键，并显示一行消息。
 - 对于以换行符结尾的文件，不会认为最后一个换行符之后还有一个空行（与 Vim 的 `eol` 计数方式相同）。`G` 和 `:$` 会移到最后一个换行符所在的行。保存时的内容不会改变。
 - 在 INSERT 中按 `Ctrl+O` 等待 NORMAL 命令期间，状态栏会显示 `(insert)`。

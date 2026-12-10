@@ -30,6 +30,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace nenenib::core
@@ -338,6 +339,11 @@ vim_completion_reoffered(const VimState &state,
 // 命令が終わって始め直す時が来たか（印が due・決定 2）。controller は鍵の効果を写した後にこれを
 // 見て vim_restarted_insert を呼ぶ（`.` の再生の鍵が残る間は呼ばない・Vim の stuff_empty()）。
 [[nodiscard]] bool vim_insert_restart_due(const VimState &state) noexcept;
+
+// INSERT の `Ctrl-r` が 'expandtab' か 'softtabstop' の下で本文を入れる切れ目（#1991 のレビュー
+// 2 回目の m2）。Tab と改行は 1 つずつ、その間の文字の連なりは 1 つにまとめる（本文の写しを編集する
+// 回数を、本文の長さではなく Tab と改行の数に比例させる）。切れを順につなぐと本文に戻る。
+[[nodiscard]] std::vector<std::string_view> vim_register_typed_pieces(std::string_view body);
 
 // Vim エンジンの鍵の唯一の入口（ARC-001）。純関数で、時刻・OS・スレッドを持たない（ARC-007）。
 // 本文・選択・表示領域を 1 回だけ借用する（ADR 0019 の決定 1）。NORMAL / INSERT は

@@ -4,8 +4,12 @@
 // （out/probes/probe-clipboard-2026-09-29.md の B 節）で、OS へ出す改行は Ctrl+C と同じ文書の形。
 #include "ClipboardFailure.hpp"
 #include "Editing.hpp"
+#include "EditorFrame.hpp"
+#include "EditorSettings.hpp"
 #include "Scopes.hpp"
 #include "ScriptedClipboard.hpp"
+#include "SettingsFailure.hpp"
+#include "SettingsIssue.hpp"
 #include "TestSupport.hpp"
 #include "VimRegister.hpp"
 #include "VimRegisterKind.hpp"
@@ -154,6 +158,8 @@ void verify_clipboard_read_count()
 {
     Editing plain;
     open_vim_document(plain, "one\ntwo");
+    // 無名と OS の同期（既定オン・2026-12-09 の追補）を外した窓の打鍵。
+    static_cast<void>(run_ex(plain.controller(), "set clipboard="));
     vim_replay(plain.controller(), "yyjp");
     expect(plain.clipboard().reads() == 0 && plain.clipboard().writes() == 0,
            "keys without \"+ never touch the clipboard");
@@ -353,6 +359,7 @@ void verify_clipboard_macro_replay()
 {
     Editing plus;
     open_vim_document(plus, "abc");
+    static_cast<void>(run_ex(plus.controller(), "set clipboard="));
     plus.clipboard().hold(held("x"));
     vim_replay(plus.controller(), "@+");
     expect(whole_vim_body(plus.controller()) == "bc", "@+ runs the clipboard text");
@@ -361,6 +368,7 @@ void verify_clipboard_macro_replay()
     expect(whole_vim_body(plus.controller()) == "b", "@@ after @+ reads the clipboard again");
     Editing star;
     open_vim_document(star, "abc");
+    static_cast<void>(run_ex(star.controller(), "set clipboard="));
     star.clipboard().hold(held("x\r\n"));
     vim_replay(star.controller(), "@*");
     expect(whole_vim_body(star.controller()) == "bc", "@* runs a linewise clipboard text");
@@ -637,9 +645,15 @@ void verify_unnamed_sync_quiet_keys()
            "motions never touch the clipboard");
     Editing off;
     open_vim_document(off, "one\ntwo");
+    static_cast<void>(run_ex(off.controller(), "set clipboard="));
     vim_replay(off.controller(), "yyjpddx");
     expect(off.clipboard().reads() == 0 && off.clipboard().writes() == 0,
-           "the sync is off by default");
+           "with the sync turned off the keys never touch the clipboard");
+    // 既定はオン（ADR 0051 の 2026-12-09 の追補・#2232）。替え玉へ書く。
+    Editing on;
+    open_vim_document(on, "one\ntwo");
+    vim_replay(on.controller(), "yy");
+    expect(on.clipboard().writes() == 1, "the sync is on by default");
 }
 
 // Ex の 1 行の答え（報せ）。無ければ空。
@@ -650,12 +664,39 @@ void verify_unnamed_sync_quiet_keys()
                                              : std::string{};
 }
 
-// `:set clipboard=` の Ex（決定 A・B）。窓の Vim の状態に置き、`:set clipboard=` で外す。
+// `:set clipboard=` の Ex（決定 A）。設定に置いて保存し（2026-12-09 の追補・既定オン）、
+// `:set clipboard=` で外す。保存できなければ断って値を変えず、問いは保存しない。
+void verify_unnamed_sync_saved()
+{
+    Editing editing;
+    open_vim_document(editing, "one");
+    expect(editing.controller().vim_state().clipboard_unnamed &&
+               editing.controller().frame().settings.clipboard_unnamed,
+           "the sync is on by default");
+    static_cast<void>(run_ex(editing.controller(), "set clipboard="));
+    expect(editing.settings().writes() == 1 &&
+               !editing.settings()
+                    .written()
+                    .value_or(nenenib::core::default_editor_settings())
+                    .clipboard_unnamed,
+           ":set clipboard= saves the setting");
+    static_cast<void>(clipboard_answer(editing, "set clipboard?"));
+    expect(editing.settings().writes() == 1, ":set clipboard? saves nothing");
+    editing.settings().fail(
+        nenenib::application::SettingsIssue{nenenib::application::SettingsFailure::unwritable});
+    static_cast<void>(run_ex(editing.controller(), "set clipboard=unnamed"));
+    expect(!editing.controller().vim_state().clipboard_unnamed &&
+               !editing.controller().frame().settings.clipboard_unnamed,
+           "a setting that cannot be saved changes nothing");
+}
+
+// `:set clipboard=` の Ex（決定 A・B）。設定に置き、`:set clipboard=` で外す。
 void verify_unnamed_sync_option()
 {
     Editing editing;
     open_vim_document(editing, "one");
-    expect(!editing.controller().vim_state().clipboard_unnamed, "the sync is off by default");
+    static_cast<void>(run_ex(editing.controller(), "set clipboard="));
+    expect(!editing.controller().vim_state().clipboard_unnamed, ":set clipboard= turns it off");
     sync_unnamed(editing);
     expect(editing.controller().vim_state().clipboard_unnamed,
            ":set clipboard=unnamed turns it on");
@@ -698,6 +739,7 @@ void verify_vim_clipboard_contracts()
     verify_clipboard_inside_macro();
     verify_clipboard_block();
     verify_unnamed_sync_option();
+    verify_unnamed_sync_saved();
     verify_unnamed_sync_writes();
     verify_unnamed_sync_named();
     verify_unnamed_sync_puts();

@@ -762,6 +762,16 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
     return step;
 }
 
+// 打った本文を周ごとに数え直すか（本文の続きでは作れないか）。autoindent と smartindent の改行は
+// 周ごとに字下げを数え直し（#1086・#2194）、空白になる `<Tab>` は周ごとに桁から数え直す（#1991 の
+// 段 B）。
+[[nodiscard]] bool recounted_per_round(const VimEditorView &view, std::string_view typed) noexcept
+{
+    const bool soft_tab = view.indent.expand_tab || vim_soft_tab_columns(view.indent) != 0;
+    return (detail::opens_indented(view) && typed.contains('\n')) ||
+           (soft_tab && typed.contains('\t'));
+}
+
 [[nodiscard]] VimStep plain_left_insert(const VimState &state, const VimEditorView &view)
 {
     const Offset caret = view.selection.caret;
@@ -780,9 +790,7 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
         return auto_indent_escaped(state, view, std::move(step));
     }
     auto typed = typed_text(keys);
-    // autoindent と smartindent の改行は周ごとに字下げを数え直すので、本文の続きでは作れない
-    // （#1086・#2194）。
-    if (!typed.has_value() || (detail::opens_indented(view) && typed.value().contains('\n')))
+    if (!typed.has_value() || recounted_per_round(view, typed.value()))
     {
         auto replayed = replayed_rounds(state, view, repeat.remaining, keys);
         if (!replayed.has_value())
@@ -1153,7 +1161,8 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
                    ? auto_indented_newline(state, view, VimKey{key})
                    : VimStep{insert_recorded(state, VimKey{key}), VimNewLine{}};
     case VimSpecialKey::backspace:
-        return erase_recorded(insert_erased(state, text, caret), key);
+        return erase_recorded(
+            detail::soft_tab_erased(state, view).value_or(insert_erased(state, text, caret)), key);
     case VimSpecialKey::arrow_left:
         return insert_left(state, view);
     case VimSpecialKey::arrow_right:
@@ -1211,6 +1220,16 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
                    ? auto_indented_newline(state, view, VimKey{key})
                    : VimStep{insert_recorded(state, VimKey{key}), VimNewLine{}};
     }
+    // 'expandtab' か 'softtabstop' の `<Tab>`（#1991 の段 B・Vim の ins_tab）。
+    if (key.code == U'\t')
+    {
+        auto soft = detail::soft_tab_inserted(state, view);
+        if (soft.has_value())
+        {
+            soft.value().next = insert_recorded(soft.value().next, VimKey{key});
+            return std::move(soft).value();
+        }
+    }
     // 'smartindent' の `{` `}` `#`（#2194・Vim の ins_try_si）。
     auto smart = detail::smart_indented_character(state, view, key);
     if (smart.has_value())
@@ -1223,6 +1242,87 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
     return VimStep{insert_recorded(state, VimKey{key}), VimInsertString{std::move(utf8)}};
 }
 
+namespace
+{
+// `Ctrl-r` の本文の 1 切れ（vim_register_typed_pieces）の効果と、通った後の状態。Tab は
+// soft_tab_inserted を通る（畳みは挿入の始めの桁を下げる・打った `<Tab>` と同じ・fixture
+// soft-tab-register-fold-then-ctrl-u）。文書の上限で断った Tab は値なし。
+[[nodiscard]] std::optional<VimStep>
+register_piece(const VimState &state, const VimEditorView &typing, std::string_view piece)
+{
+    if (piece == "\n")
+    {
+        return VimStep{state, VimNewLine{}};
+    }
+    if (piece != "\t")
+    {
+        return VimStep{state, VimInsertString{std::string(piece)}};
+    }
+    VimStep soft = detail::soft_tab_inserted(state, typing)
+                       .value_or(VimStep{state, VimInsertString{std::string(piece)}});
+    if (std::holds_alternative<VimNoEffect>(soft.effect))
+    {
+        return std::nullopt;
+    }
+    return soft;
+}
+
+// `Ctrl-r` の本文の Tab（#1991 の段 B の追い・レビュー m2）。Vim の insert_reg は本文を打った鍵と
+// 同じに流す（stuffescaped は Tab に Ctrl-V を前置しない）ので、'expandtab' か 'softtabstop' が効く
+// 間は Tab が ins_tab を通って空白になる（1 周目・回数・`.` のどれも・oracle で実測）。本文の写しの
+// 上で切れごとに入れ、触れた手前の端からを 1 つの置き換えにする。Tab が文書の上限で断られたら、
+// 何も入れずにほかの上限と同じ too_large で断る。
+[[nodiscard]] VimStep register_soft_tabbed(const VimState &state, const VimEditorView &view,
+                                           std::string_view body)
+{
+    TextBuffer text = view.text;
+    const Offset original = view.selection.caret;
+    Offset caret = original;
+    Offset low = caret;
+    VimState next = state;
+    for (const std::string_view piece : vim_register_typed_pieces(body))
+    {
+        const Selection here = collapsed_at(caret);
+        VimEditorView typing{text, here, view.viewport};
+        typing.document_limit = view.document_limit;
+        typing.indent = view.indent;
+        auto step = register_piece(next, typing, piece);
+        if (!step.has_value())
+        {
+            return failed(VimStep{state, VimNoEffect{}}, VimRepeatFailure::too_large);
+        }
+        next = std::move(step.value().next);
+        auto replayed = replayed_effect(text, caret, step.value().effect);
+        text = std::move(replayed.first);
+        caret = replayed.second;
+        low = touched_low(step.value().effect, caret, low);
+    }
+    std::string written = lf_text(text, low, caret);
+    const Offset landing{low.value + written.size()};
+    return VimStep{std::move(next),
+                   VimReplaceRange{OffsetRange{low, original}, std::move(written), landing,
+                                   EditBoundary::absorb, VimLineMarks::shifted}};
+}
+} // namespace
+
+} // namespace detail
+
+std::vector<std::string_view> vim_register_typed_pieces(std::string_view body)
+{
+    std::vector<std::string_view> pieces;
+    std::size_t at = 0;
+    while (at < body.size())
+    {
+        const std::size_t stop = body.find_first_of("\t\n", at);
+        const std::size_t end = stop == at ? at + 1 : std::min(stop, body.size());
+        pieces.push_back(body.substr(at, end - at));
+        at = end;
+    }
+    return pieces;
+}
+
+namespace detail
+{
 // INSERT の `Ctrl-r {name}`（#1040）。名前 → 選択は `"` `@` と同じ register_selection_of、読みは
 // register_read の 1 本。本文は 1 回の挿入で入れ（undo は INSERT の 1 単位のまま）、回数の入力記録
 // にも本文の文字として足す（#1093）。名前にならない鍵・空のレジスタは何も入れず INSERT
@@ -1245,12 +1345,19 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
     }
     const Offset caret = view.selection.caret;
     const Offset rest{caret.value + body.size()};
+    const bool soft_tab = view.indent.expand_tab || vim_soft_tab_columns(view.indent) != 0;
+    VimStep step = body.contains('\t') && soft_tab
+                       ? register_soft_tabbed(next, view, body)
+                       : VimStep{next, VimInsertAt{caret, body, rest, EditBoundary::absorb}};
+    if (step.failure.has_value())
+    {
+        return step;
+    }
     for (Offset at{0}; at.value < body.size(); at = next_code_point(body, at))
     {
-        next = insert_recorded(next, VimKey{VimCharacter{code_point_at(body, at)}});
+        step.next = insert_recorded(step.next, VimKey{VimCharacter{code_point_at(body, at)}});
     }
-    return VimStep{std::move(next),
-                   VimInsertAt{caret, std::move(body), rest, EditBoundary::absorb}};
+    return step;
 }
 
 // INSERT の消す鍵（Backspace・Ctrl-w・Ctrl-u）か（#1093）。鍵の種類が増えたら std::visit が
@@ -1461,6 +1568,12 @@ namespace
     {
         return true;
     }
+    // 'softtabstop' の `<BS>` が空白で埋め直した置き換え（#1991 の段 B）は、埋めた後の桁で決める。
+    if (const auto *const padded = std::get_if<VimReplaceRange>(&effect); padded != nullptr)
+    {
+        const Offset landing = padded->caret;
+        return landing.value - text.line_start(line_of(text, landing)).value > single_step;
+    }
     const auto *const removed = std::get_if<VimRemoveRange>(&effect);
     if (removed == nullptr)
     {
@@ -1509,6 +1622,40 @@ namespace
     return false;
 }
 
+// 打ったばかりの空白の印（VimState.typed_space・Vim の inserted_space・#1991 の段 B・ADR 0196 の
+// 2026-12-10 の追補の決定 4）を鍵の後に立てるか消す 1 か所。立てるのは空白を入れた空白の鍵、保つの
+// はほかの文字・`<BS>`（'softtabstop' の枝は soft_tab_erased が自分で消す）・`<C-w>`・`<Del>`・
+// 補完の鍵・端で動かない矢印（Vim は arrow_used を立てない）。ほかは消す（Vim の edit の各枝）。
+[[nodiscard]] bool keeps_typed_space(VimSpecialKey key) noexcept
+{
+    return key == VimSpecialKey::backspace || key == VimSpecialKey::control_w ||
+           key == VimSpecialKey::delete_key || key == VimSpecialKey::control_n ||
+           key == VimSpecialKey::control_p || key == VimSpecialKey::control_e ||
+           key == VimSpecialKey::control_y;
+}
+
+[[nodiscard]] VimStep typed_space_noted(const VimState &before, VimStep step, const VimKey &key)
+{
+    if (before.mode != VimMode::insert || before.input_wait.has_value())
+    {
+        step.next.typed_space = false;
+        return step;
+    }
+    if (const auto *const character = std::get_if<VimCharacter>(&key); character != nullptr)
+    {
+        const auto *const inserted = std::get_if<VimInsertString>(&step.effect);
+        const bool space = character->code == U' ' && inserted != nullptr && inserted->utf8 == " ";
+        const bool breaks = character->code == U'\t' || character->code == line_feed;
+        step.next.typed_space = space || (before.typed_space && !breaks);
+        return step;
+    }
+    const auto *const special = std::get_if<VimSpecialKey>(&key);
+    const bool kept =
+        special == nullptr || keeps_typed_space(*special) || moved_nothing(key, step.effect);
+    step.next.typed_space = step.next.typed_space && kept;
+    return step;
+}
+
 // 'smartindent' と `Ctrl-d` の印（VimState.indent_marks・#2194）を鍵の後に保つか消す。改行は印を
 // 自分で立てる。直前に打った文字（`0 Ctrl-d` の `0`）は打った文字の鍵でだけ覚える。`}` `#` `{` が
 // 字下げを直せる印は、何も打たずに鍵が素通りした（名前を待つ `Ctrl-r`・端で動かない矢印・何も
@@ -1542,6 +1689,7 @@ namespace
 VimStep auto_indent_noted(const VimState &before, const TextBuffer &text, VimStep step,
                           const VimKey &key)
 {
+    step = typed_space_noted(before, std::move(step), key);
     step = indent_marks_noted(before, std::move(step), key);
     if (!before.auto_indented || before.mode != VimMode::insert ||
         keeps_auto_indent(before, text, step, key))

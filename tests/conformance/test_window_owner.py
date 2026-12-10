@@ -65,6 +65,7 @@ class WindowOwner(unittest.TestCase):
         with (patch.object(driver, "user", native),
               patch.object(driver.subprocess, "Popen", return_value=process),
               patch.object(driver, "forget_session"),
+              patch.object(driver, "prepare_settings"),
               patch.object(driver, "rectangle", return_value=[1, 2, 3, 4]),
               patch.object(driver.time, "monotonic", side_effect=[10, 10, 16]),
               patch.object(driver.time, "sleep")):
@@ -78,6 +79,7 @@ class WindowOwner(unittest.TestCase):
         process.poll.return_value = None
         with (patch.object(driver.subprocess, "Popen", return_value=process),
               patch.object(driver, "forget_session"),
+              patch.object(driver, "prepare_settings"),
               patch.object(driver, "owned_window", return_value=0) as owned,
               patch.object(driver.time, "monotonic", side_effect=[10, 10, 16]),
               patch.object(driver.time, "sleep"),

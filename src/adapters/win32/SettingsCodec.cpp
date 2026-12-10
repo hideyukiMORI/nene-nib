@@ -13,6 +13,8 @@
 #include "LanguageTable.hpp"
 #include "PaneResizeStep.hpp"
 #include "SettingsFields.hpp"
+#include "VimIndent.hpp"
+#include "VimWhichWrap.hpp"
 
 #include <algorithm>
 #include <array>
@@ -20,6 +22,7 @@
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <string>
 #include <utility>
@@ -32,9 +35,9 @@ namespace
 using Failure = application::SettingsFailure;
 using Field = std::optional<std::string_view> SettingsFields::*;
 
-// 鍵の名前と DTO の欄の対（同じ位置）。v4・v5・v6・v7 だけの鍵も読むが、旧版にあれば
-// apply_v4_fields・apply_v5_fields・apply_v6_fields・apply_v7_fields が拒否する。
-constexpr std::array<std::string_view, 32> field_names{"version",
+// 鍵の名前と DTO の欄の対（同じ位置）。v4〜v8 だけの鍵も読むが、旧版にあれば
+// apply_v4_fields〜apply_v8_fields が拒否する。
+constexpr std::array<std::string_view, 39> field_names{"version",
                                                        "colorscheme",
                                                        "font_family",
                                                        "font_size",
@@ -65,8 +68,15 @@ constexpr std::array<std::string_view, 32> field_names{"version",
                                                        "list_eol",
                                                        "list_tab",
                                                        "list_wide_space",
-                                                       "list_space"};
-constexpr std::array<Field, 32> field_members{&SettingsFields::version,
+                                                       "list_space",
+                                                       "shiftwidth",
+                                                       "expandtab",
+                                                       "shiftround",
+                                                       "softtabstop",
+                                                       "smartindent",
+                                                       "whichwrap",
+                                                       "clipboard"};
+constexpr std::array<Field, 39> field_members{&SettingsFields::version,
                                               &SettingsFields::colorscheme,
                                               &SettingsFields::font_family,
                                               &SettingsFields::font_size,
@@ -97,7 +107,14 @@ constexpr std::array<Field, 32> field_members{&SettingsFields::version,
                                               &SettingsFields::list_eol,
                                               &SettingsFields::list_tab,
                                               &SettingsFields::list_wide_space,
-                                              &SettingsFields::list_space};
+                                              &SettingsFields::list_space,
+                                              &SettingsFields::shiftwidth,
+                                              &SettingsFields::expandtab,
+                                              &SettingsFields::shiftround,
+                                              &SettingsFields::softtabstop,
+                                              &SettingsFields::smartindent,
+                                              &SettingsFields::whichwrap,
+                                              &SettingsFields::clipboard};
 
 // 言語ごとのサーバーの命令の鍵 `lsp.<language>.command`（ADR 0160・ADR 0170 の決定 3）。
 constexpr std::string_view lsp_prefix = "lsp.";
@@ -213,6 +230,7 @@ theme_from(std::string_view name, const core::ThemeCatalog &themes)
     case SettingsVersion::v5:
     case SettingsVersion::v6:
     case SettingsVersion::v7:
+    case SettingsVersion::v8:
         return switch_from(fields.guide).transform(guide_of);
     }
     std::unreachable();
@@ -235,6 +253,7 @@ theme_from(std::string_view name, const core::ThemeCatalog &themes)
     case SettingsVersion::v5:
     case SettingsVersion::v6:
     case SettingsVersion::v7:
+    case SettingsVersion::v8:
         return switch_from(fields.wrap).transform(wrapping_of);
     }
     std::unreachable();
@@ -374,6 +393,7 @@ later_explorer_width_from(const std::optional<std::string_view> &value) noexcept
     case SettingsVersion::v5:
     case SettingsVersion::v6:
     case SettingsVersion::v7:
+    case SettingsVersion::v8:
         return true;
     }
     std::unreachable();
@@ -460,6 +480,7 @@ lsp_commands_from(const SettingsFields &fields, SettingsVersion version)
     case SettingsVersion::v5:
     case SettingsVersion::v6:
     case SettingsVersion::v7:
+    case SettingsVersion::v8:
         return true;
     }
     std::unreachable();
@@ -649,6 +670,7 @@ later_value_from(const std::optional<std::string_view> &text, Value &value, Read
         return {};
     case SettingsVersion::v6:
     case SettingsVersion::v7:
+    case SettingsVersion::v8:
         break;
     }
     const auto motion = later_switch_from(fields.caret_motion);
@@ -725,6 +747,7 @@ later_on_from(const std::optional<std::string_view> &text, bool &value)
         }
         return {};
     case SettingsVersion::v7:
+    case SettingsVersion::v8:
         break;
     }
     const auto eol = later_on_from(fields.list_eol, settings.list_eol);
@@ -739,7 +762,122 @@ later_on_from(const std::optional<std::string_view> &text, bool &value)
     return {};
 }
 
-// v4・v5・v6・v7 の欄を順に置く（どれかが拒めばそこで止める）。
+[[nodiscard]] bool has_v8_fields(const SettingsFields &fields) noexcept
+{
+    return fields.shiftwidth.has_value() || fields.expandtab.has_value() ||
+           fields.shiftround.has_value() || fields.softtabstop.has_value() ||
+           fields.smartindent.has_value() || fields.whichwrap.has_value() ||
+           fields.clipboard.has_value();
+}
+
+// 10 進の数（先頭の 0 なし・負は `-` を 1 つ・-0 は無し）で、minimum〜maximum に収まる値。
+[[nodiscard]] std::optional<std::int64_t> decimal_of(std::string_view text, std::int64_t minimum,
+                                                     std::int64_t maximum) noexcept
+{
+    const bool negative = text.starts_with('-');
+    const auto digits = negative ? text.substr(1) : text;
+    constexpr std::size_t longest = 10;
+    if (digits.empty() || digits.size() > longest || (digits.size() > 1 && digits.front() == '0') ||
+        (negative && digits == "0") ||
+        !std::ranges::all_of(digits, [](char digit) { return digit >= '0' && digit <= '9'; }))
+    {
+        return std::nullopt;
+    }
+    std::int64_t value = 0;
+    for (const char digit : digits)
+    {
+        value = (value * 10) + (digit - '0');
+    }
+    value = negative ? -value : value;
+    return value >= minimum && value <= maximum ? std::optional{value} : std::nullopt;
+}
+
+// 'shiftwidth'（0〜2147483647・Vim の long を Nib が受ける範囲・ADR 0196 の決定 6）。
+[[nodiscard]] std::optional<std::size_t> shift_width_of(std::string_view text) noexcept
+{
+    const auto value = decimal_of(text, 0, std::numeric_limits<std::int32_t>::max());
+    return value.has_value() ? std::optional{static_cast<std::size_t>(value.value())}
+                             : std::nullopt;
+}
+
+// 'softtabstop'（32 ビットの符号つき・負は shiftwidth に従う）。
+[[nodiscard]] std::optional<std::int32_t> soft_tab_stop_of(std::string_view text) noexcept
+{
+    const auto value = decimal_of(text, std::numeric_limits<std::int32_t>::min(),
+                                  std::numeric_limits<std::int32_t>::max());
+    return value.has_value() ? std::optional{static_cast<std::int32_t>(value.value())}
+                             : std::nullopt;
+}
+
+// 'whichwrap' の Vim の文字列（旗の字とコンマだけ・空も可）。
+[[nodiscard]] std::optional<std::string> which_wrap_of(std::string_view text)
+{
+    return core::vim_which_wrap_illegal(text).has_value() ? std::nullopt
+                                                          : std::optional{std::string(text)};
+}
+
+// `clipboard=unnamed` はオン、`clipboard=` はオフ。ほかは形の違い。
+[[nodiscard]] std::optional<bool> clipboard_of(std::string_view text) noexcept
+{
+    if (text == "unnamed")
+    {
+        return true;
+    }
+    return text.empty() ? std::optional{false} : std::nullopt;
+}
+
+// v8 の字下げの 5 つ（ADR 0196 の 2026-12-09 の追補）。無い鍵は既定のまま。
+[[nodiscard]] std::expected<void, Failure> apply_indent_fields(core::VimIndent &indent,
+                                                               const SettingsFields &fields)
+{
+    const auto width = later_value_from(fields.shiftwidth, indent.shift_width, shift_width_of);
+    const auto expand = later_on_from(fields.expandtab, indent.expand_tab);
+    const auto round = later_on_from(fields.shiftround, indent.shift_round);
+    const auto soft = later_value_from(fields.softtabstop, indent.soft_tab_stop, soft_tab_stop_of);
+    const auto smart = later_on_from(fields.smartindent, indent.smart_indent);
+    if (!width || !expand || !round || !soft || !smart)
+    {
+        return std::unexpected(Failure::malformed);
+    }
+    return {};
+}
+
+// v8 だけの鍵（ADR 0170 の 2026-12-09 の追補）。v7 以前に在れば未知の鍵として拒否し（v7 の読みは
+// 1.3.0 と同じ厳しさ）、無ければ既定（字下げは Vim の既定・whichwrap は b,s・clipboard はオン）の
+// まま。v8 は後から足した鍵の形（無ければ既定・有れば厳密）で読む。
+[[nodiscard]] std::expected<void, Failure> apply_v8_fields(core::EditorSettings &settings,
+                                                           const SettingsFields &fields,
+                                                           SettingsVersion version)
+{
+    switch (version)
+    {
+    case SettingsVersion::v1:
+    case SettingsVersion::v2:
+    case SettingsVersion::v3:
+    case SettingsVersion::v4:
+    case SettingsVersion::v5:
+    case SettingsVersion::v6:
+    case SettingsVersion::v7:
+        if (has_v8_fields(fields))
+        {
+            return std::unexpected(Failure::malformed);
+        }
+        return {};
+    case SettingsVersion::v8:
+        break;
+    }
+    const auto indent = apply_indent_fields(settings.indent, fields);
+    const auto wraps = later_value_from(fields.whichwrap, settings.whichwrap, which_wrap_of);
+    const auto clipboard =
+        later_value_from(fields.clipboard, settings.clipboard_unnamed, clipboard_of);
+    if (!indent || !wraps || !clipboard)
+    {
+        return std::unexpected(Failure::malformed);
+    }
+    return {};
+}
+
+// v4・v5・v6・v7・v8 の欄を順に置く（どれかが拒めばそこで止める）。
 [[nodiscard]] std::expected<void, Failure> apply_later_fields(core::EditorSettings &settings,
                                                               const SettingsFields &fields,
                                                               SettingsVersion version)
@@ -759,7 +897,12 @@ later_on_from(const std::optional<std::string_view> &text, bool &value)
     {
         return sixth;
     }
-    return apply_v7_fields(settings, fields, version);
+    const auto seventh = apply_v7_fields(settings, fields, version);
+    if (!seventh)
+    {
+        return seventh;
+    }
+    return apply_v8_fields(settings, fields, version);
 }
 
 [[nodiscard]] std::string_view version_text(SettingsVersion version)
@@ -780,6 +923,8 @@ later_on_from(const std::optional<std::string_view> &text, bool &value)
         return "6";
     case SettingsVersion::v7:
         return "7";
+    case SettingsVersion::v8:
+        return "8";
     }
     std::unreachable();
 }
@@ -865,6 +1010,18 @@ validated(const SettingsFields &fields, SettingsVersion version, const core::The
     return text;
 }
 
+// v8 の 7 つの鍵（`list_space` の後ろ・ADR 0170 の 2026-12-09 の追補）。
+[[nodiscard]] std::string vim_settings_text(const core::EditorSettings &settings)
+{
+    return std::format(
+        "shiftwidth={}\nexpandtab={}\nshiftround={}\nsofttabstop={}\nsmartindent={}\n"
+        "whichwrap={}\nclipboard={}\n",
+        settings.indent.shift_width, switch_text(settings.indent.expand_tab),
+        switch_text(settings.indent.shift_round), settings.indent.soft_tab_stop,
+        switch_text(settings.indent.smart_indent), settings.whichwrap,
+        settings.clipboard_unnamed ? std::string_view{"unnamed"} : std::string_view{});
+}
+
 // `lsp.<language>.command=<値>` の行を言語の名前の順に（固定の鍵の後ろ）。
 [[nodiscard]] std::string
 lsp_commands_text(const std::vector<std::pair<std::string, std::string>> &commands)
@@ -920,20 +1077,21 @@ std::string encode_settings(const core::EditorSettings &settings)
     const auto explorer_width = settings.explorer_width.has_value()
                                     ? std::to_string(settings.explorer_width.value())
                                     : std::string{};
-    // 書くのは v7 だけ（ADR 0193 の 2026-11-24 の追補 2）。v4 の鍵は同じ名前・同じ順で、v5 の鍵は
-    // `explorer_width` の後ろ、v6 の鍵は `finder_preview` の後ろ（`caret_motion_time` の後ろに粒の
-    // `caret_sparks`・枠の大きさの 2 つ（#1972）・インデントガイドの 4 つの順・ADR 0192 の追補・
-    // ADR 0193 の決定 4）、v7 の不可視文字の 4 つは `indent_guide_width` の後ろ・
-    // `lsp.<language>.command` の前。
+    // 書くのは v8 だけ（ADR 0170 の 2026-12-09 の追補）。v8 の 7 つの鍵は `list_space` の後ろ・
+    // `lsp.<language>.command` の前（コメントの行は書かない）。v7 までの並びは次のとおり（ADR 0193
+    // の 2026-11-24 の追補 2）。v4 の鍵は同じ名前・同じ順で、v5 の鍵は `explorer_width` の後ろ、v6
+    // の鍵は `finder_preview` の後ろ（`caret_motion_time` の後ろに粒の `caret_sparks`・枠の大きさの
+    // 2 つ（#1972）・インデントガイドの 4 つの順・ADR 0192 の追補・ ADR 0193 の決定 4）、v7
+    // の不可視文字の 4 つは `indent_guide_width` の後ろ・ `lsp.<language>.command` の前。
     return std::format(
-        "version=7\ncolorscheme={}\nfont_family={}\nfont_size={}\nguide={}\n"
+        "version=8\ncolorscheme={}\nfont_family={}\nfont_size={}\nguide={}\n"
         "wrap={}\nui_language={}\nlsp={}\nexplorer={}\nroot={}\nfeatures={}\n"
         "ignorecase={}\nsmartcase={}\nrelativenumber={}\nscrolloff={}\n"
         "explorer_width={}\nautoindent={}\nfinder_preview={}\ncaret_motion={}\n"
         "caret_motion_time={}\ncaret_sparks={}\npane_resize_step={}\npane_resize_step_vim={}\n"
         "indent_guide_style={}\nindent_guide_color_count={}\nindent_guide_highlight_current={}\n"
         "indent_guide_width={}\nlist_eol={}\nlist_tab={}\nlist_wide_space={}\nlist_space={}\n"
-        "{}{}",
+        "{}{}{}",
         theme, settings.font_family.text(), settings.font_size.points(), guide, wrap,
         core::display_language_choice_name(settings.ui_language), switch_text(settings.lsp),
         switch_text(settings.explorer), root, features_text(settings.features),
@@ -947,6 +1105,6 @@ std::string encode_settings(const core::EditorSettings &settings)
         settings.indent_guide_color_count, switch_text(settings.indent_guide_highlight_current),
         settings.indent_guide_width, switch_text(settings.list_eol), switch_text(settings.list_tab),
         switch_text(settings.list_wide_space), core::list_space_name(settings.list_space),
-        lsp_commands_text(settings.lsp_commands), maps_text(settings));
+        vim_settings_text(settings), lsp_commands_text(settings.lsp_commands), maps_text(settings));
 }
 } // namespace nenenib::adapters::win32

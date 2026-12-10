@@ -244,11 +244,13 @@ def forget_session(environment: dict) -> bool:
     return deleted
 
 
-# settings.v7 の全部の鍵と、設定ファイルの無い起動と同じ値（ADR 0170 決定 3 と 2026-11-16 の追補・#1041・
-# #1380・#1668・ADR 0192 の決定 1・ADR 0193 の決定 4 と 2026-11-24 の追補 2）。書くのは道具の profile だけで、利用者の本物の設定には書かない。製品は
-# v7 → v6 → v5 → v4 の順に読むので、道具も v7 を書く（古い版を書くと、同じ profile に残った新しい版に負けて黙って
-# 効かない・#1780）。
-SETTINGS_DEFAULTS = (("version", "7"), ("colorscheme", "system"),
+# settings.v8 の全部の鍵と、設定ファイルの無い起動と同じ値（ADR 0170 決定 3 と 2026-11-16・2026-12-09 の追補・#1041・
+# #1380・#1668・ADR 0192 の決定 1・ADR 0193 の決定 4 と 2026-11-24 の追補 2・ADR 0196 の 2026-12-09 の追補）。書くのは
+# 道具の profile だけで、利用者の本物の設定には書かない。製品は v8 → v7 → v6 → … の順に読むので、道具も v8 を書く（古い
+# 版を書くと、同じ profile に残った新しい版に負けて黙って効かない・#1780）。ただ 1 つ clipboard だけは製品の既定（unnamed）
+# と違う空（オフ）を書く: 道具が Vim の y d x を打っても施主の本物のクリップボードを書き換えない（ADR 0051 の 2026-12-09 の
+# 追補の 4）。
+SETTINGS_DEFAULTS = (("version", "8"), ("colorscheme", "system"),
                         ("font_family", "Cascadia Code"), ("font_size", "13.5"), ("guide", "on"),
                         ("wrap", "on"), ("ui_language", "system"), ("lsp", "off"),
                         ("explorer", "off"), ("root", ""), ("features", ""),
@@ -260,15 +262,17 @@ SETTINGS_DEFAULTS = (("version", "7"), ("colorscheme", "system"),
                         ("indent_guide_style", "rainbow"), ("indent_guide_color_count", "4"),
                         ("indent_guide_highlight_current", "on"), ("indent_guide_width", "4"),
                         ("list_eol", "on"), ("list_tab", "on"), ("list_wide_space", "on"),
-                        ("list_space", "trail"))
+                        ("list_space", "trail"), ("shiftwidth", "8"), ("expandtab", "off"),
+                        ("shiftround", "off"), ("softtabstop", "0"), ("smartindent", "off"),
+                        ("whichwrap", "b,s"), ("clipboard", ""))
 
 
 # 製品が今の版で読み書きする設定ファイルの名前。道具が設定の置き場を決めるのはここと settings_path
-# の 1 か所で、版が上がったとき（settings.v5・#1668・settings.v6・#1933・settings.v7・#1977）はこの名前だけを
+# の 1 か所で、版が上がったとき（settings.v5・#1668・settings.v6・#1933・settings.v7・#1977・settings.v8・#1991）はこの名前だけを
 # 直す（#1784）。道具は今の版の 1 つだけを書くので、v7 を読まない exe（1.2.0 と #1977 より前の main）を道具で動かすと
 # 書いた設定は効かず既定のまま動く（minimap・lsp のベンチや verify-settings.py。古い exe を測る道具は
 # 今は無いので直さない・ADR 0192 の限界・#1956 の R5）。
-SETTINGS_FILE = "settings.v7"
+SETTINGS_FILE = "settings.v8"
 
 
 def settings_path(environment: dict) -> Path:
@@ -342,7 +346,7 @@ def await_text(path: Path, expected: str, seconds: float = 5.0) -> str | None:
 
 def write_settings(environment: dict, changed: dict[str, str] | None = None,
                    lsp_commands: dict[str, str] | None = None) -> Path:
-    """Write NeNeNib/settings.v7 of the tool profile the environment names; return its path.
+    """Write NeNeNib/settings.v8 of the tool profile the environment names; return its path.
 
     Every fixed key is written with the value an editor without a settings file uses, except the
     ones named in changed; lsp_commands adds one lsp.<language>.command line per language (ADR
@@ -357,7 +361,7 @@ def write_settings(environment: dict, changed: dict[str, str] | None = None,
     fields = dict(SETTINGS_DEFAULTS)
     unknown = set(changed or {}) - set(fields)
     if unknown:
-        raise AssertionError(f"settings.v7 has no key {sorted(unknown)}")
+        raise AssertionError(f"settings.v8 has no key {sorted(unknown)}")
     fields.update(changed or {})
     lines = [f"{key}={value}" for key, value in fields.items()]
     lines += [f"lsp.{language}.command={command}"
@@ -416,14 +420,76 @@ def owned_window(pid: int, class_name: str) -> int:
             return child
 
 
+# 設定ファイルを書かずに起こした窓（start の bare_profile）。鍵を送る口（press・write_text・SendInput
+# の口）はここに在る窓へ送らずに落ちる（ADR 0051 の 2026-12-09 の追補・設計席の裁定 2026-12-10）。
+BARE_WINDOWS: set[int] = set()
+
+
+def refuse_bare(window) -> None:
+    """Fail before a key reaches a window started with bare_profile (its clipboard is shared)."""
+    if window in BARE_WINDOWS:
+        raise AssertionError("a window started with bare_profile takes no keys: its profile has no "
+                             "settings file, so Vim's y d x would write the real clipboard")
+
+
+def prepare_settings(environment: dict, bare_profile: bool, legacy_profile: bool = False) -> None:
+    """Make the tool profile's settings fit the start (the design seat's ruling of 2026-12-10).
+
+    By default the profile holds settings.v8 with the clipboard shared off before the editor starts:
+    it is written with every key at the value of an editor without a settings file (clipboard
+    empty) when the profile has none, and a file the caller wrote (write_settings, or its own
+    bytes) is kept as long as it says clipboard= (empty). A profile holding only an older version
+    (settings.v1 ... v7) is refused: writing v8 would hide the version the check means to read, and
+    reading it would share the clipboard; such a check starts with legacy_profile.
+    bare_profile deletes this profile's settings.v8 instead and writes nothing, as the startup and
+    open benches measured without a settings file; nothing may send keys to that window.
+    legacy_profile (the design seat's answer of 2026-12-10) is for the checks that read an older
+    version on purpose (verify-settings --only unchanged-size, verify-user-themes --only
+    saved-error): the profile must hold an older settings.v1 ... v7 and no settings.v8, and nothing
+    is written. An older version reads with the clipboard shared, and no version stores the edit
+    mode, so the window starts in the ordinary mode where the clipboard is not shared; such a check
+    must not switch the window to Vim.
+    """
+    path = settings_path(environment)
+    if bare_profile and legacy_profile:
+        raise AssertionError("bare_profile and legacy_profile are different starts")
+    if legacy_profile:
+        older = sorted(other.name for other in path.parent.glob("settings.v[1-7]"))
+        if path.exists() or not older:
+            raise AssertionError(f"legacy_profile needs an older settings file and no {SETTINGS_FILE}")
+        return
+    if bare_profile:
+        own = os.environ.get("LOCALAPPDATA")
+        if own and os.path.normcase(os.path.abspath(environment["LOCALAPPDATA"])) == \
+                os.path.normcase(os.path.abspath(own)):
+            raise AssertionError("bare_profile only starts a tool profile, not the user's own")
+        path.unlink(missing_ok=True)
+        return
+    if not path.is_file():
+        older = sorted(other.name for other in path.parent.glob("settings.v[1-7]"))
+        if older:
+            raise AssertionError(f"the tool profile holds only {older}; writing {SETTINGS_FILE} "
+                                 "would hide it and reading it would share the clipboard")
+        write_settings(environment)
+        return
+    shared = settings_fields(path, 0.0).get("clipboard")
+    if shared != "":
+        raise AssertionError(f"{path} must say clipboard= (empty) for a tool start, not {shared!r}")
+
+
 def start(executable: Path, environment: dict, arguments: list[str] | None = None,
-          seconds: float = 5.0, *,
-          keep_session: bool = False) -> tuple[subprocess.Popen, int, list[int]]:
+          seconds: float = 5.0, *, keep_session: bool = False,
+          bare_profile: bool = False,
+          legacy_profile: bool = False) -> tuple[subprocess.Popen, int, list[int]]:
     """Return the process, its window, and the window rectangle as first seen.
 
     The profile's previous tab list is deleted first unless keep_session is set (only the checks of
-    restoring itself keep it, Issue #253).
+    restoring itself keep it, Issue #253). The profile's settings get the clipboard shared off first
+    (prepare_settings); bare_profile starts without a settings file instead and is only for the
+    benches that send the window no key (startup and open), which refuse_bare enforces;
+    legacy_profile starts the older settings file the caller wrote, untouched.
     """
+    prepare_settings(environment, bare_profile, legacy_profile)
     if not keep_session:
         forget_session(environment)
     process = subprocess.Popen([str(executable), *(arguments or [])], env=environment)
@@ -431,6 +497,8 @@ def start(executable: Path, environment: dict, arguments: list[str] | None = Non
     while time.monotonic() < deadline:
         window = owned_window(process.pid, WINDOW_CLASS)
         if window:
+            if bare_profile:
+                BARE_WINDOWS.add(window)
             return process, window, rectangle(window, user.GetWindowRect)
         if process.poll() is not None:
             raise WindowUnavailable(f"NeNeNib exited before showing a window: {process.returncode}")
@@ -492,12 +560,14 @@ def double_click(window, x: int, y: int, triple: bool = False) -> None:
 
 def press(window, key: int, times: int = 1) -> None:
     """Post WM_KEYDOWN; no modifier state is involved, so no real key is ever pressed."""
+    refuse_bare(window)
     for _ in range(times):
         assert user.PostMessageW(window, WM_KEYDOWN, key, 1)
 
 
 def write_text(window, text: str) -> None:
     """Post WM_CHAR for each UTF-16 unit, the way TranslateMessage would."""
+    refuse_bare(window)
     for character in text:
         assert user.PostMessageW(window, WM_CHAR, ord(character), 1)
 
@@ -724,6 +794,7 @@ def unicode_input(unit: int, flags: int) -> INPUT:
 
 def type_through_input(window, text: str) -> bool:
     """Type text through the raw input queue (VK_PACKET), behind any chord already sent there."""
+    refuse_bare(window)
     if not take_foreground(window):
         return False
     units = utf16_units(text)
@@ -735,6 +806,7 @@ def type_through_input(window, text: str) -> bool:
 
 def press_through_input(window, key: int) -> bool:
     """One key down and up through the raw input queue, behind any chord already sent there."""
+    refuse_bare(window)
     if not take_foreground(window):
         return False
     records = (INPUT * 2)(key_input(key, 0), key_input(key, KEYEVENTF_KEYUP))
@@ -766,6 +838,7 @@ def send_keys(window, keys: list[int]) -> bool:
     The pointer is never touched and the foreground is taken the same way press_chord takes it;
     when the session refuses the foreground this returns False and the caller records that.
     """
+    refuse_bare(window)
     if not take_foreground(window):
         return False
     records = (INPUT * (2 * len(keys)))()
@@ -782,6 +855,7 @@ def press_chord(window, modifier: int, key: int) -> bool:
 
 def press_combination(window, modifiers: list[int], key: int) -> bool:
     """Several modifiers held around one key (Ctrl+Shift+Tab), through the raw input queue."""
+    refuse_bare(window)
     if not take_foreground(window):
         return False
     records = (INPUT * (2 * len(modifiers) + 2))(
@@ -797,6 +871,7 @@ def press_held_down(window, modifiers: list[int], key: int, downs: int) -> bool:
     The second and later downs arrive with the previous-state bit (bit 30) set, as an auto-repeat
     of a long press does.
     """
+    refuse_bare(window)
     if not take_foreground(window):
         return False
     records = (INPUT * (2 * len(modifiers) + downs + 1))(
@@ -812,6 +887,7 @@ def press_held_repeat(window, modifiers: list[int], key: int, times: int) -> boo
     Ctrl+Tab walks the tabs in recently used order while Ctrl stays down and settles only when
     Ctrl comes up (ADR 0058), so Ctrl held over two Tabs reaches the third tab in that order.
     """
+    refuse_bare(window)
     if not take_foreground(window):
         return False
     records = (INPUT * (2 * len(modifiers) + 2 * times))(

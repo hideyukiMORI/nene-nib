@@ -38,6 +38,9 @@ enum class EditorFeature : std::uint8_t
     // A「インクの雫」・B「ペン先が走る」・C「ほどけて組み直る」（段 3）。
     idle_play_ink,
     idle_play_pen,
-    idle_play_unravel
+    idle_play_unravel,
+    // Vim のコピーと貼り付けで Windows のクリップボードを使うか（Vim の `clipboard=unnamed`・
+    // ADR 0051 の 2026-12-09 の追補・#2232・settings.v8 の自分の鍵 clipboard・既定オン）。
+    clipboard
 };
 } // namespace nenenib::core

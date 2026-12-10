@@ -1707,6 +1707,10 @@ class EditorController final
     // 写した答えの知らせと、複数の引数の `:set` が途中で止まった断り（#1561）。
     [[nodiscard]] std::optional<core::VimRepeatFailure>
     noted_ex_result(std::string_view text, const core::ExResult &result);
+    // Ex の答えが保存する設定（`settings` の欄に字下げの値と 'whichwrap' を重ねた値・ADR 0196 の
+    // 2026-12-09 の追補）。保存する値が無ければ値なし。
+    [[nodiscard]] std::optional<core::EditorSettings>
+    saved_ex_settings(const core::ExResult &result) const;
     // Vim の入力行（`:` `/` `?`）が開かれた後、意図の出口で入力行が閉じているか別の面に置き換わって
     // いれば、保留のオペレータと始め直していない `Ctrl-o` の印を捨てる 1 か所（#1549・#1569）。
     void settle_vim_line();
