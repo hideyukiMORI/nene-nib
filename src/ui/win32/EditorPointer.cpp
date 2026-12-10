@@ -1,16 +1,23 @@
 #include "EditorWindow.hpp"
 
 #include "BodyLayout.hpp"
+#include "CancelTextDrag.hpp"
 #include "Direct2DRenderer.hpp"
+#include "DragText.hpp"
+#include "DropText.hpp"
 #include "EditorWindowDetail.hpp"
 #include "PointPreview.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
 #include "ScrollLines.hpp"
 #include "SelectionAnchoring.hpp"
+#include "TextDragPhase.hpp"
+#include "TextDragPointer.hpp"
+#include "TextDropKind.hpp"
 #include "TogglePreviewTask.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <optional>
 #include <utility>
 #include <windowsx.h>
@@ -144,6 +151,12 @@ void EditorWindow::end_selection_drag()
     {
         return;
     }
+    // 掴んだ文字を落とさずに終える（捕まえを失った・鍵・焦点を失った・#2186 の段 1）。離しの道は
+    // 先に DropText を送るので、ここへ来るときには掴みが無い。
+    if (controller_.text_drag_phase().has_value())
+    {
+        send(application::CancelTextDrag{});
+    }
     selecting_ = false;
     KillTimer(window_, selection_timer);
     if (GetCapture() == window_)
@@ -166,16 +179,24 @@ void EditorWindow::drag_selection(LPARAM data)
         }
         return;
     }
-    if (selecting_)
+    if (!selecting_)
     {
-        point_text(POINT{GET_X_LPARAM(data), GET_Y_LPARAM(data)}, core::SelectionAnchoring::extend,
-                   application::PointerClicks::single);
+        return;
     }
+    const POINT point{GET_X_LPARAM(data), GET_Y_LPARAM(data)};
+    if (controller_.text_drag_phase().has_value())
+    {
+        drag_text(point);
+        return;
+    }
+    point_text(point, core::SelectionAnchoring::extend, application::PointerClicks::single);
 }
 
 void EditorWindow::scroll_selection()
 {
-    if (!selecting_)
+    // 掴みかけの間は送らない（掴んだ後は選択と同じ送りの 1 本・#1903・#2186 の段 1）。
+    const auto grabbing = controller_.text_drag_phase();
+    if (!selecting_ || grabbing == application::TextDragPhase::held)
     {
         return;
     }
@@ -189,9 +210,119 @@ void EditorWindow::scroll_selection()
     {
         send(application::ScrollLines{direction});
     }
-    if (direction != 0 || point.x < body.content.left || point.x >= body.content.right)
+    if (direction == 0 && point.x >= body.content.left && point.x < body.content.right)
     {
-        point_text(point, core::SelectionAnchoring::extend, application::PointerClicks::single);
+        return;
     }
+    if (grabbing.has_value())
+    {
+        drag_text(point);
+        return;
+    }
+    point_text(point, core::SelectionAnchoring::extend, application::PointerClicks::single);
+}
+
+// 落とす点（#2186 の段 1）。どこへ落とせるかは text_drop_inside の 1 本。
+std::optional<application::PointText> EditorWindow::drop_point(POINT point) const
+{
+    const auto inside = text_drop_inside(body_panes(controller_.delivery().settings.font_size),
+                                         controller_.split().active_side, point);
+    if (!inside.has_value())
+    {
+        return std::nullopt;
+    }
+    return text_point(inside.value(), core::SelectionAnchoring::extend,
+                      application::PointerClicks::single);
+}
+
+// 掴みかけ・掴んだ押しの動き（#2186 の段 1）。掴みかけは OS のドラッグの距離（SM_CXDRAG /
+// SM_CYDRAG）を越えるまで何も送らない。controller が掴みを捨てたら（本文や選択が変わった）
+// 捕まえを放し、残りの動きで選択を伸ばさない。
+void EditorWindow::drag_text(POINT point)
+{
+    selection_point_ = point;
+    if (controller_.text_drag_phase() == application::TextDragPhase::held &&
+        !beyond_drag_distance(text_press_point_, point,
+                              SIZE{GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG)}))
+    {
+        return;
+    }
+    const auto kind =
+        detail::held(VK_CONTROL) ? core::TextDropKind::copy : core::TextDropKind::move;
+    const auto dropped = drop_point(point);
+    send(application::DragText{dropped, kind});
+    if (!controller_.text_drag_phase().has_value())
+    {
+        end_selection_drag();
+        return;
+    }
+    show_drag_cursor(kind, dropped.has_value());
+}
+
+// 掴みかけ・掴んだ押しの離し（掴んでいなければ偽・#2186 の段 1）。種類は離した瞬間の Ctrl。
+bool EditorWindow::drop_text(LPARAM data)
+{
+    if (!controller_.text_drag_phase().has_value())
+    {
+        return false;
+    }
+    const auto kind =
+        detail::held(VK_CONTROL) ? core::TextDropKind::copy : core::TextDropKind::move;
+    send(application::DropText{drop_point(POINT{GET_X_LPARAM(data), GET_Y_LPARAM(data)}), kind});
+    return true;
+}
+
+// 掴んでいる間の Ctrl と Shift の押しと離し（#2186 の段 1）。捕まえを終えず、掴んだ後なら印の
+// 種類とマウスの形を今の Ctrl に合わせる。掴んでいなければ偽（今の鍵の道）。押し続けた繰り返しは
+// 食べるだけで描き直さない（レビュー n6）。
+bool EditorWindow::keeps_text_drag(WPARAM word, LPARAM data)
+{
+    if ((word != VK_CONTROL && word != VK_SHIFT) || !controller_.text_drag_phase().has_value())
+    {
+        return false;
+    }
+    if (!repeated_key(data) &&
+        controller_.text_drag_phase() == application::TextDragPhase::dragging)
+    {
+        drag_text(selection_point_);
+    }
+    return true;
+}
+
+// WM_KEYDOWN の Esc（take_minimap_escape と同じ形）。掴みをやめ、本文も選択も変えない（#2186 の
+// 段 1）。その Esc を押し続けた繰り返しも離して押し直すまで食べる（選択を外さない）。
+bool EditorWindow::take_text_drag_escape(LPARAM data)
+{
+    if (repeated_key(data) && text_escape_held_)
+    {
+        return true;
+    }
+    text_escape_held_ = controller_.text_drag_phase().has_value();
+    if (text_escape_held_)
+    {
+        send(application::CancelTextDrag{});
+        end_selection_drag();
+    }
+    return text_escape_held_;
+}
+
+// 掴んだ後のマウスの形（移動 / 複写）。OLE のドラッグと同じ ole32 の形（番号 2 が移動・3
+// が複写・文書に無い番号で、版で変わる保証は無い・レビュー n5）で、引けなければ矢印。落とせない
+// 所（枠の外）は標準の禁止の形。捕まえている間は WM_SETCURSOR が来ないので、動きと Ctrl のたびに
+// 置く。
+void EditorWindow::show_drag_cursor(core::TextDropKind kind, bool droppable)
+{
+    if (!droppable)
+    {
+        SetCursor(LoadCursorW(nullptr, IDC_NO));
+        return;
+    }
+    constexpr ULONG_PTR move_cursor = 2;
+    constexpr ULONG_PTR copy_cursor = 3;
+    const HMODULE ole = GetModuleHandleW(L"ole32.dll");
+    const ULONG_PTR shape = kind == core::TextDropKind::copy ? copy_cursor : move_cursor;
+    const HCURSOR cursor =
+        ole == nullptr ? nullptr : LoadCursorW(ole, std::bit_cast<LPCWSTR>(shape));
+    SetCursor(cursor != nullptr ? cursor : LoadCursorW(nullptr, IDC_ARROW));
 }
 } // namespace nenenib::ui::win32

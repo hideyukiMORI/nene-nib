@@ -42,7 +42,8 @@ D2D1_RECT_F to_rect(const core::LayoutRect &area) noexcept
 // （採用案の表「焦点」・Ctrl+P の面と同じ）。
 bool body_caret_hidden(const application::EditorFrame &frame) noexcept
 {
-    return frame.command_line.has_value() ||
+    // 落とす位置の印が出ている間もふつうのキャレットを描かない（#2186 の段 1）。
+    return frame.command_line.has_value() || frame.text_drop.has_value() ||
            (frame.explorer.has_value() && frame.explorer.value().focused);
 }
 
