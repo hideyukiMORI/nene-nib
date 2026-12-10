@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 69a7889b0e91a19329491909bf70c6f156ce1d4e81a97769ba9da107e4ca7940 / 7651 fixtures
+// fixtures.json: sha256 6356c97dc0bfeacf8d0a178f40d89cd6f6de1ae4c3eaffa265bd479f114d9760 / 7674 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7651> vim_fixtures{{
+constexpr std::array<VimFixture, 7674> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7663,6 +7663,29 @@ constexpr std::array<VimFixture, 7651> vim_fixtures{{
     {"soft-tab-sts-minus-five", "a", "A<Tab>x<Esc>", "a   x", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-5 expandtab"},
     {"soft-tab-macro-tab", "a\nb", "j@a", "a\nb   x", 2, 5, "", "", std::nullopt, VimMacroFixture{'a', "A<Tab>x<Esc>"}, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
     {"soft-tab-default-tab-is-tab", "a", "A<Tab>x<Esc>", "a\tx", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4"},
+    {"soft-tab-register-tab", "a\nb", "A<C-r>a<Esc>", "a   x\nb", 1, 5, "", "", std::nullopt, VimMacroFixture{'a', "\tx"}, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-register-tab-dot", "a\nb", "A<C-r>a<Esc>j.", "a   x\nb   x", 2, 5, "", "", std::nullopt, VimMacroFixture{'a', "\tx"}, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-register-tab-count", "a", "3A<C-r>a<Esc>", "a   x   x   x", 1, 13, "", "", std::nullopt, VimMacroFixture{'a', "\tx"}, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-register-tab-et-only", "a", "A<C-r>a<Esc>", "a       x", 1, 9, "", "", std::nullopt, VimMacroFixture{'a', "\tx"}, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-register-tab-noet", "a  ", "A<C-r>a<Esc>", "a   x", 1, 5, "", "", std::nullopt, VimMacroFixture{'a', "\tx"}, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-bs-then-ctrl-w", "abc\t", "A<BS><C-w>x<Esc>", "x", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-bs-then-ctrl-u", "abc\t", "A<BS><C-u>x<Esc>", "x", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-two-bs-then-ctrl-w", "abc\t", "A<BS><BS><C-w>x<Esc>", "x", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-fold-then-ctrl-w", "ab  ", "A<Tab><C-w>x<Esc>", "abx", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-fold-then-ctrl-u", "ab      ", "A<Tab><C-u>x<Esc>", "abx", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-fold-in-insert-then-ctrl-w", "ab", "A  <Tab><C-w>x<Esc>", "abx", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set softtabstop=4"},
+    {"soft-tab-undo-after-tabs", "a", "A<Tab><Tab><BS>x<Esc>u", "a", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-undo-after-fold", "ab  ", "A<Tab>x<Esc>u", "ab  ", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-wide-et", "あ", "A<Tab>x<Esc>", "あ  x", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-wide-noet", "あb", "A<Tab><Tab>x<Esc>", "あb\tx", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-wide-bs", "あ  ", "A<BS>x<Esc>", "あx", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-noet-count", "a", "3A<Tab>b<Esc>", "a   b\tb   b", 1, 11, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-sts12-noet", "a", "A<Tab>x<Esc>", "a\t    x", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=12"},
+    {"soft-tab-sts12-noet-two", "a", "A<Tab><Tab>x<Esc>", "a\t\t\tx", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=12"},
+    {"soft-tab-sts12-noet-bs", "a", "A<Tab><Tab><BS>x<Esc>", "a\t    x", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=12"},
+    {"soft-tab-block-insert-noet", "  a\n  b", "<C-v>jI<Tab>x<Esc>", "    x  a\n    x  b", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-block-insert-et", "a\nb", "<C-v>jA<Tab>x<Esc>", "a   x\nb   x", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-bs-after-arrow-then-letter", "a", "A   <Left><Right>x<BS><BS>y<Esc>", "ay", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
 }};
 } // namespace nenenib::tests
 // clang-format on

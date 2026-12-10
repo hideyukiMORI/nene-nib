@@ -1242,6 +1242,52 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
     return VimStep{insert_recorded(state, VimKey{key}), VimInsertString{std::move(utf8)}};
 }
 
+namespace
+{
+// `Ctrl-r` の本文の Tab（#1991 の段 B の追い・レビュー m2）。Vim の insert_reg は本文を打った鍵と
+// 同じに流す（stuffescaped は Tab に Ctrl-V を前置しない）ので、'expandtab' か 'softtabstop' が効く
+// 間は Tab が ins_tab を通って空白になる（1 周目・回数・`.` のどれも・oracle
+// で実測）。本文の写しの上 で 1 文字ずつ入れ、Tab だけ soft_tab_inserted
+// を通し、触れた手前の端からを 1 つの置き換えにする。
+[[nodiscard]] VimEffect register_soft_tabbed(const VimState &state, const VimEditorView &view,
+                                             std::string_view body)
+{
+    TextBuffer text = view.text;
+    const Offset original = view.selection.caret;
+    Offset caret = original;
+    Offset low = caret;
+    for (Offset at{0}; at.value < body.size(); at = next_code_point(body, at))
+    {
+        const char32_t code = code_point_at(body, at);
+        VimEffect effect = VimNewLine{};
+        if (code == U'\t')
+        {
+            const Selection here = collapsed_at(caret);
+            VimEditorView typing{text, here, view.viewport};
+            typing.document_limit = view.document_limit;
+            typing.indent = view.indent;
+            effect = detail::soft_tab_inserted(state, typing)
+                         .value_or(VimStep{state, VimNoEffect{}})
+                         .effect;
+        }
+        else if (code != U'\n')
+        {
+            std::string utf8;
+            append_utf8(utf8, code);
+            effect = VimInsertString{std::move(utf8)};
+        }
+        auto replayed = replayed_effect(text, caret, effect);
+        text = std::move(replayed.first);
+        caret = replayed.second;
+        low = touched_low(effect, caret, low);
+    }
+    std::string written = lf_text(text, low, caret);
+    const Offset landing{low.value + written.size()};
+    return VimReplaceRange{OffsetRange{low, original}, std::move(written), landing,
+                           EditBoundary::absorb, VimLineMarks::shifted};
+}
+} // namespace
+
 // INSERT の `Ctrl-r {name}`（#1040）。名前 → 選択は `"` `@` と同じ register_selection_of、読みは
 // register_read の 1 本。本文は 1 回の挿入で入れ（undo は INSERT の 1 単位のまま）、回数の入力記録
 // にも本文の文字として足す（#1093）。名前にならない鍵・空のレジスタは何も入れず INSERT
@@ -1267,6 +1313,11 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
     for (Offset at{0}; at.value < body.size(); at = next_code_point(body, at))
     {
         next = insert_recorded(next, VimKey{VimCharacter{code_point_at(body, at)}});
+    }
+    if (body.contains('\t') && (view.indent.expand_tab || vim_soft_tab_columns(view.indent) != 0))
+    {
+        VimEffect tabbed = register_soft_tabbed(next, view, body);
+        return VimStep{std::move(next), std::move(tabbed)};
     }
     return VimStep{std::move(next),
                    VimInsertAt{caret, std::move(body), rest, EditBoundary::absorb}};

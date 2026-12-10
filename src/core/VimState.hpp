@@ -137,9 +137,9 @@ struct VimState
     // `Ctrl-o` を打つと、その行の字下げを消す。vim_resting_from と input_discarded は持ち越さない。
     bool auto_indented = false;
     // この INSERT で打ったばかりの空白か（Vim の inserted_space・#1991 の段 B・ADR 0196 の
-    // 2026-12-10 の追補の決定 4）。'softtabstop' の `<BS>` が 1
-    // 個ずつ消すかを決める。立てる・消すのは typed_space_noted の 1 か所で、vim_resting_from
-    // は持ち越さない。
+    // 2026-12-10 の追補の決定 4）。'softtabstop' の `<BS>` が 1 個ずつ消すかを決める。鍵の後に
+    // 立てる・消すのは typed_space_noted の 1 か所、'softtabstop' の枝の `<BS>` は soft_tab_erased
+    // が消す。vim_resting_from と input_discarded は持ち越さない。
     bool typed_space = false;
     // 'smartindent' と `Ctrl-d` の字下げの印（#2194 の段 1・VimIndentMarks の注釈）。
     VimIndentMarks indent_marks{};

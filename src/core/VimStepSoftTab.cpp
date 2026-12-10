@@ -30,10 +30,10 @@ namespace
     return virtual_width(text.text_range(start, at));
 }
 
-// 桁 column に置いた Tab が伸ばす桁。
-[[nodiscard]] constexpr std::size_t tab_cells(std::size_t column) noexcept
+// 桁 column に置いた Tab が伸ばす桁（1 文字の桁の column_advance の 1 本・ADR 0034）。
+[[nodiscard]] std::size_t tab_cells(std::size_t column) noexcept
 {
-    return vim_tab_stop - column % vim_tab_stop;
+    return column_advance(U'\t', column);
 }
 
 // 'noexpandtab' の ins_tab の後半（Use as many TABs as possible）。桁 from から始まる空白と Tab の
@@ -69,11 +69,27 @@ namespace
     for (const char unit : run)
     {
         starts.push_back(column);
-        column += unit == '\t' ? tab_cells(column) : 1;
+        column += column_advance(static_cast<char32_t>(static_cast<unsigned char>(unit)), column);
     }
     return starts;
 }
 
+// Tab に畳んだ連なりが挿入を始めた桁より左から始まるなら、始めの桁をそこへ下げる（Vim の ins_tab の
+// `Insstart.col = fpos.col`）。`<C-w>` `<C-u>` は畳んだ Tab の手前で止まる（fixture
+// soft-tab-fold-then-ctrl-w・レビュー m3 で実測）。
+[[nodiscard]] VimState started_before(const VimState &state, LineNumber line, std::size_t column)
+{
+    VimState next = state;
+    if (next.insert_start.has_value() && next.insert_start.value().line == line &&
+        column < next.insert_start.value().byte_column)
+    {
+        next.insert_start.value().byte_column = column;
+    }
+    return next;
+}
+
+// 'softtabstop' の枝を通った `<BS>` の後の状態（Vim の ins_bs の `*inserted_space_p = FALSE`）。
+// 鍵の後の印は typed_space_noted が決めるが、`<BS>` は印を保つ鍵なので、この枝だけはここで消す。
 [[nodiscard]] VimState space_forgotten(const VimState &state)
 {
     VimState next = state;
@@ -92,20 +108,27 @@ std::optional<VimStep> soft_tab_inserted(const VimState &state, const VimEditorV
     }
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
-    const Offset start = text.line_start(line_of(text, caret));
+    const LineNumber line = line_of(text, caret);
+    const Offset start = text.line_start(line);
     const std::size_t column = columns_before(text, start, caret);
     const std::size_t stop = soft == 0 ? vim_tab_stop : soft;
     const std::size_t wanted = column + (stop - column % stop);
+    // 埋める空白が文書の上限に収まらなければ何もしない（`<C-t>` の shifted_target と同じ・巨大な
+    // 'softtabstop' で数 GB の文字列を作らない）。
+    if (wanted - column > count_room(text, view.document_limit))
+    {
+        return VimStep{state, VimNoEffect{}};
+    }
     if (indent.expand_tab)
     {
-        return VimStep{space_forgotten(state), VimInsertString{std::string(wanted - column, ' ')}};
+        return VimStep{state, VimInsertString{std::string(wanted - column, ' ')}};
     }
     const Offset begin{caret.value - trailing_blank_bytes(text, start, caret)};
     std::string run = text.text_range(begin, caret);
     run.append(wanted - column, ' ');
     std::string body = tabbed_run(run, columns_before(text, start, begin), wanted);
     const Offset landing{begin.value + body.size()};
-    return VimStep{space_forgotten(state),
+    return VimStep{started_before(state, line, begin.value - start.value),
                    VimReplaceRange{OffsetRange{begin, caret}, std::move(body), landing,
                                    EditBoundary::absorb, VimLineMarks::kept}};
 }
@@ -139,6 +162,10 @@ std::optional<VimStep> soft_tab_erased(const VimState &state, const VimEditorVie
     }
     const Offset cut{begin.value + kept};
     const std::size_t padding = wanted > column ? wanted - column : 0;
+    if (padding > count_room(text, view.document_limit) + (caret.value - cut.value))
+    {
+        return VimStep{space_forgotten(state), VimNoEffect{}};
+    }
     if (padding == 0)
     {
         return VimStep{space_forgotten(state), VimRemoveRange{OffsetRange{cut, caret}}};

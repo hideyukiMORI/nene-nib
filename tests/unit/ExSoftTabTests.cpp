@@ -7,18 +7,33 @@
 #include "EditorSettings.hpp"
 #include "ExResult.hpp"
 #include "ExWindowState.hpp"
+#include "LineNumber.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "Scopes.hpp"
 #include "ScriptedSettings.hpp"
+#include "Selection.hpp"
 #include "SettingsFailure.hpp"
 #include "SettingsIssue.hpp"
 #include "TestSupport.hpp"
+#include "TextBuffer.hpp"
+#include "VimEditorView.hpp"
+#include "VimEffect.hpp"
 #include "VimIndent.hpp"
+#include "VimKey.hpp"
+#include "VimNoEffect.hpp"
+#include "VimRemoveRange.hpp"
+#include "VimState.hpp"
+#include "VimStep.hpp"
 #include "VimTestSupport.hpp"
+#include "VimViewport.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 
 namespace nenenib::tests
 {
@@ -93,11 +108,73 @@ void verify_ex_set_soft_tab_controller()
                kept.command_message.value().text() == "softtabstop=4",
            "a softtabstop that cannot be saved changes nothing");
 }
+// 本文の末尾にキャレットを置いた core の view（効果は本文へ写さない）。view は本文と選択を
+// 参照で持つので、選択は呼び出し元が持つ。
+[[nodiscard]] core::VimEditorView soft_tab_view(const core::TextBuffer &text,
+                                                const core::Selection &end, std::size_t limit)
+{
+    core::VimEditorView view{text, end,
+                             core::VimViewport{core::LineNumber{1}, vim_visible_lines, 0}};
+    view.document_limit = limit;
+    view.indent = core::VimIndent{.expand_tab = false, .soft_tab_stop = 4};
+    return view;
+}
+
+// 打った空白の印は、組み立て中の入力を捨てる割り込み（vim_interrupted）で消える。消えた後の
+// `<BS>` は 'softtabstop' の枝で止まりまで消す（Vim の inserted_space は start_arrow で下りる・
+// #1991 のレビュー m1）。
+void verify_soft_tab_space_mark_interrupted()
+{
+    const core::TextBuffer typed = buffer_of("a  ");
+    const core::Selection end = core::collapsed_at(core::Offset{typed.size_bytes()});
+    const core::VimEditorView view = soft_tab_view(typed, end, typed.size_bytes() + 64);
+    core::VimState state = empty_vim_state();
+    for (const core::VimKey &key : vim_keys_of("A  "))
+    {
+        state = core::vim_step(state, view, key).next;
+    }
+    const auto erased = [&](const core::VimState &before)
+    {
+        const auto step = core::vim_step(before, view, vim_keys_of("<BS>").front());
+        const auto *const removed = std::get_if<core::VimRemoveRange>(&step.effect);
+        return removed == nullptr ? std::size_t{0}
+                                  : removed->range.end.value - removed->range.begin.value;
+    };
+    expect(erased(state) == 1, "BS after a typed space erases one space");
+    expect(erased(core::vim_interrupted(state)) == 2,
+           "BS after an interruption forgets the typed space and erases to the softtabstop");
+}
+
+// 空白で埋める `<Tab>` は文書の上限を超えない（`<C-t>` の count_room と同じ・レビュー m4）。
+void verify_soft_tab_document_limit()
+{
+    const core::TextBuffer text = buffer_of("a");
+    const core::Selection end = core::collapsed_at(core::Offset{text.size_bytes()});
+    const auto tabbed = [&](std::int32_t stop, std::size_t limit)
+    {
+        core::VimEditorView view = soft_tab_view(text, end, limit);
+        view.indent.expand_tab = true;
+        view.indent.soft_tab_stop = stop;
+        core::VimState state = empty_vim_state();
+        core::VimEffect effect{core::VimNoEffect{}};
+        for (const core::VimKey &key : vim_keys_of("A<Tab>"))
+        {
+            auto step = core::vim_step(state, view, key);
+            state = step.next;
+            effect = step.effect;
+        }
+        return !std::holds_alternative<core::VimNoEffect>(effect);
+    };
+    expect(tabbed(4, 16), "a Tab within the document limit fills with spaces");
+    expect(!tabbed(1'000'000, 1'024), "a Tab whose spaces pass the document limit inserts nothing");
+}
 } // namespace
 
 void verify_ex_soft_tab()
 {
     verify_ex_set_soft_tab_forms();
     verify_ex_set_soft_tab_controller();
+    verify_soft_tab_space_mark_interrupted();
+    verify_soft_tab_document_limit();
 }
 } // namespace nenenib::tests
