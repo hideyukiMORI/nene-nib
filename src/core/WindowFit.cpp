@@ -113,6 +113,12 @@ chosen_screen(const WindowPlacement &recorded, std::span<const ScreenArea> scree
     }
     return best;
 }
+// 判定の答えが「記録どおり」ならその値（std::get_if で読む・例外の道を作らない）。
+[[nodiscard]] std::optional<FittedWindow> fitted_of(const WindowFit &fit) noexcept
+{
+    const auto *const fitted = std::get_if<FittedWindow>(&fit);
+    return fitted == nullptr ? std::nullopt : std::optional<FittedWindow>{*fitted};
+}
 } // namespace
 
 bool window_placement_valid(const WindowPlacement &placement) noexcept
@@ -152,6 +158,25 @@ WindowFit window_fit(const std::optional<WindowPlacement> &recorded,
         return FittedWindow{default_window_bounds(zoomed.value()), zoomed.value().dpi, true};
     }
     return DefaultWindow{placement.maximized};
+}
+
+std::optional<FittedWindow> fullscreen_return(const WindowPlacement &entered,
+                                              std::span<const ScreenArea> screens,
+                                              const ScreenArea &current) noexcept
+{
+    const auto fitted = fitted_of(window_fit(entered, screens));
+    const LayoutRect before{entered.x, entered.y, entered.x + entered.width,
+                            entered.y + entered.height};
+    if (fitted.has_value() && fitted.value().bounds == before &&
+        fitted.value().maximized == entered.maximized)
+    {
+        return std::nullopt;
+    }
+    if (fitted.has_value())
+    {
+        return fitted;
+    }
+    return FittedWindow{default_window_bounds(current), current.dpi, entered.maximized};
 }
 
 LayoutRect default_window_bounds(const ScreenArea &screen) noexcept

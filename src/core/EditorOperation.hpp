@@ -155,6 +155,10 @@ enum class EditorOperation : std::uint8_t
     explorer_trash,
     // 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。鍵は通常モードの Ctrl+/ だけで、Vim の行は
     // 置かない（NORMAL / VISUAL の Ctrl+/ は Vim の鍵のまま・Vim は `gc`）。
-    toggle_comment
+    toggle_comment,
+    // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。F11 で両方のモード。
+    // 状態は ui の窓が持つ（最大化と同じく OS の窓の状態）。Esc では戻らない（Vim の Esc を
+    // 奪わない）。
+    toggle_fullscreen
 };
 } // namespace nenenib::core
