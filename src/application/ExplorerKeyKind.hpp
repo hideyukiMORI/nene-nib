@@ -11,6 +11,9 @@ namespace nenenib::application
 // （先頭）・page_up / page_down（1 画面）・slash / question（名前を探す入力行）・n / capital_n
 // （次・前の当たり）。大文字の値は Shift を押した文字（ui は WM_CHAR の文字で写す）。
 // #2226 の段 1: capital_r（R・開いていて読み込み済みのフォルダを読み直す）。
+// #1014（ADR 0204 の決定 4）: a（新しいファイル）・capital_a（A・新しいフォルダ）・r と f2（名前の
+// 変更）・d と delete_key（ごみ箱へ・`delete` は C++ の予約語）。F2 は面に焦点があるとき操作の鍵
+// （rename_symbol）より先に面が受ける（窓の面の鍵の表の印 1 つ）。
 enum class ExplorerKeyKind : std::uint8_t
 {
     j,
@@ -33,6 +36,12 @@ enum class ExplorerKeyKind : std::uint8_t
     question,
     n,
     capital_n,
-    capital_r
+    capital_r,
+    a,
+    capital_a,
+    r,
+    d,
+    f2,
+    delete_key
 };
 } // namespace nenenib::application

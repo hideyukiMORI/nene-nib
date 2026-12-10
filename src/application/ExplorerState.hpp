@@ -22,6 +22,9 @@ namespace nenenib::application
 // search_origin_path と search_origin と search_origin_first は `/` `?` を開いたときの選択の経路・
 // 行・先頭（打っている間に当たりへ動かした選択を Esc で戻す先。戻すのは経路で引き、経路の無い
 // 「…」の行か見えなくなったときだけ行の番号を使う）。
+// ファイル操作（#1014・ADR 0204 の決定 3・7）: naming_path は名前の入力行を開いたときの対象（新しい
+// ファイル・フォルダは作るフォルダ、名前の変更は変える項目の経路・裏で行がずれても取り違えない）、
+// wanted_path は操作の後の読み直しが届いたら選ぶ行の経路（作った行・名前を変えた後の行）。
 struct ExplorerState
 {
     core::ExplorerTree tree;
@@ -35,5 +38,7 @@ struct ExplorerState
     std::optional<std::size_t> search_origin = std::nullopt;
     std::optional<core::FilePath> search_origin_path = std::nullopt;
     std::size_t search_origin_first = 0;
+    std::optional<core::FilePath> naming_path = std::nullopt;
+    std::optional<core::FilePath> wanted_path = std::nullopt;
 };
 } // namespace nenenib::application
