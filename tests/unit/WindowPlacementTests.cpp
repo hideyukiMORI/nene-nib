@@ -7,6 +7,7 @@
 #include "EditorPorts.hpp"
 #include "EndSession.hpp"
 #include "FittedWindow.hpp"
+#include "FullscreenBounds.hpp"
 #include "LayoutRect.hpp"
 #include "Scopes.hpp"
 #include "ScreenArea.hpp"
@@ -414,6 +415,23 @@ void verify_switching()
                frame.command_message.value().text() != "restorewindow=on",
            "a failed write of the switch says so in one line");
 }
+
+// 全画面表示の窓の矩形はモニターの矩形とちょうど同じ（#2234・ADR 0199 の 2026-12-10 の追補の
+// 決定 3）。主画面・左の負の座標の画面・作業領域より大きい物理の端・拡大率の違う画面で同じ。
+void verify_fullscreen_bounds()
+{
+    constexpr std::array<core::LayoutRect, 4> monitors{
+        {{0, 0, 1920, 1080}, {-1920, -200, 0, 880}, {3840, 0, 7680, 2160}, {1920, 0, 3360, 900}}};
+    bool same = true;
+    for (const auto &monitor : monitors)
+    {
+        same = same && core::fullscreen_bounds(monitor) == monitor;
+    }
+    expect(same, "the full screen window covers exactly the monitor it is on");
+    static_assert(core::fullscreen_bounds(core::LayoutRect{0, 0, 1920, 1080}) ==
+                      core::LayoutRect{0, 0, 1920, 1080},
+                  "the full screen bounds are a constant expression");
+}
 } // namespace
 
 void verify_window_placement_contracts()
@@ -431,5 +449,6 @@ void verify_window_placement_contracts()
     verify_close_follows_file();
     verify_switching();
     verify_switching_follows_file();
+    verify_fullscreen_bounds();
 }
 } // namespace nenenib::tests

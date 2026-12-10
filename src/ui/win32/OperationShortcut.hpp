@@ -16,9 +16,9 @@ namespace nenenib::ui::win32
 // VK_OEM_102 の ろ）を同じ値にする（ADR 0148 の決定 6）。Shift は押されているままを入れる（表に
 // Shift つきの行がある）。Alt のときは呼ばない。T W D Tab と Shift なしの F4 は写さない（タブと
 // ブックマークの鍵は TabShortcut と BookmarkKey の経路のまま）。
-// F1 と F5（日時の挿入・ADR 0175）と F2（名前を変更・#2004）は修飾なし
-// だけ。F6・F8（次・前の診断へ・#1939）・F12（定義へ移動・ADR 0190 の
-// 決定 8・Shift+F12 は参照の一覧・#1947）は Ctrl なし（Shift はそのまま
+// F1 と F5（日時の挿入・ADR 0175）と F2（名前を変更・#2004）と F11（全画面表示の
+// 切り替え・#2234）は修飾なしだけ。F6・F8（次・前の診断へ・#1939）・F12（定義へ移動・
+// ADR 0190 の決定 8・Shift+F12 は参照の一覧・#1947）は Ctrl なし（Shift はそのまま
 // 入れる）。Ctrl つきの M（プレビュー・ADR 0155）と Shift つきの V
 // （文字だけの貼り付け・ADR 0157）も写す。検索・置換・行へ移動の Ctrl
 // つきの F H G と、Ctrl なしの F3（Shift はそのまま入れる）も写す
@@ -31,7 +31,7 @@ namespace nenenib::ui::win32
 // 焦点の振る舞いを変えない）。Ctrl+X / C / A と Delete も同じく写さない。
 // 設定の面の Ctrl+,（#1836）も写す（Shift つきは表に行が無い）。
 //
-// Shift のつかない形だけを写す F 鍵（F1・F5・F2）の鍵。ほかは値なし
+// Shift のつかない形だけを写す F 鍵（F1・F5・F2・F11）の鍵。ほかは値なし
 // （function_chord の続き・CPP-012 の関数の複雑さで分ける）。OS の仮想キー
 // は開いた集合（CPP-017）。
 [[nodiscard]] inline std::optional<core::OperationKey> plain_function_key(WPARAM key) noexcept
@@ -45,6 +45,9 @@ namespace nenenib::ui::win32
     // 名前を変更（#2004・ADR 0194 の決定 7）。
     case VK_F2:
         return core::OperationKey::f2;
+    // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。
+    case VK_F11:
+        return core::OperationKey::f11;
     default:
         return std::nullopt;
     }
@@ -129,7 +132,7 @@ namespace nenenib::ui::win32
                                                                    bool shift)
 {
     if (key == VK_F1 || key == VK_F2 || key == VK_F3 || key == VK_F5 || key == VK_F6 ||
-        key == VK_F8 || key == VK_F12)
+        key == VK_F8 || key == VK_F11 || key == VK_F12)
     {
         return function_chord(key, control, shift);
     }

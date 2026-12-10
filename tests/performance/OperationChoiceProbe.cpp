@@ -16,7 +16,7 @@ constexpr std::array<OperationChoiceExpected, 2> expected_0{
 constexpr std::array<OperationChoiceExpected, 0> expected_1{{
 
 }};
-constexpr std::array<OperationChoiceExpected, 75> expected_2{
+constexpr std::array<OperationChoiceExpected, 76> expected_2{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -221,8 +221,11 @@ constexpr std::array<OperationChoiceExpected, 75> expected_2{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::refresh_explorer, 74U, "エクスプローラーを読み直す", 13U,
       "エクスプローラーで開いているフォルダの中身を読み直します（エクスプローラーの R と同じ）",
-      45U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 72> expected_3{
+      45U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_fullscreen, 75U, "全画面表示の切り替え", 10U,
+      "窓をモニターの全部に広げる。もう一度で元に戻す。", 24U, "F11", "",
+      core::CommandChoiceKind::operate, std::nullopt}}};
+constexpr std::array<OperationChoiceExpected, 73> expected_3{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+Shift+O", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -420,8 +423,11 @@ constexpr std::array<OperationChoiceExpected, 72> expected_3{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::refresh_explorer, 74U, "エクスプローラーを読み直す", 13U,
       "エクスプローラーで開いているフォルダの中身を読み直します（エクスプローラーの R と同じ）",
-      45U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 75> expected_4{
+      45U, "", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_fullscreen, 75U, "全画面表示の切り替え", 10U,
+      "窓をモニターの全部に広げる。もう一度で元に戻す。", 24U, "F11", "",
+      core::CommandChoiceKind::operate, std::nullopt}}};
+constexpr std::array<OperationChoiceExpected, 76> expected_4{
     {{core::EditorOperation::paste_html, 22U, "HTML のまま貼り付け", 12U,
       "クリップボードの HTML をタグごと貼ります", 23U, "", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -532,6 +538,9 @@ constexpr std::array<OperationChoiceExpected, 75> expected_4{
       46U, "F2", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::go_to_definition, 47U, "定義へ移動", 5U,
       "キャレットの名前の定義へ移動します（言語サーバー）", 25U, "F12", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_fullscreen, 75U, "全画面表示の切り替え", 10U,
+      "窓をモニターの全部に広げる。もう一度で元に戻す。", 24U, "F11", "",
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
@@ -703,14 +712,14 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nmiss-"
       "ordinary\nordinary\nqqq\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820"
       "d98\n"},
-     {"", core::EditMode::ordinary, 256U, 3199744U, expected_2,
+     {"", core::EditMode::ordinary, 256U, 3255040U, expected_2,
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
-     {"", core::EditMode::vim, 256U, 3092736U, expected_3,
+     {"", core::EditMode::vim, 256U, 3148032U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {" ", core::EditMode::ordinary, 256U, 3199744U, expected_4,
+     {" ", core::EditMode::ordinary, 256U, 3255040U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"cTrL+s", core::EditMode::vim, 1024U, 2013184U, expected_5,

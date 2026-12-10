@@ -500,11 +500,13 @@ LRESULT EditorWindow::hit_test(LPARAM data) noexcept
     GetClientRect(window_, &client);
     const auto hit = core::title_bar_target(title_bar(), point.x, point.y).hit;
     // 最大化していなければ縁（8 DIP・8 方向・窓の操作の上は 4 DIP）が窓の操作より先に勝つ（右上の
-    // 角・× の上端と右端・#1498）。最大化した窓とモニターの端に接した辺には縁が無い。
+    // 角・× の上端と右端・#1498）。最大化した窓とモニターの端に接した辺には縁が無い。全画面の間も
+    // 縁でつかめない（ADR 0199 の 2026-12-10 の追補の決定 5）。
     RECT placed{};
     GetWindowRect(window_, &placed);
     const auto borders = resize_borders(core::to_pixels(resize_border_dips, dpi_),
-                                        IsZoomed(window_) != 0, placed, monitor_edges(window_));
+                                        IsZoomed(window_) != 0 || fullscreen_.active(), placed,
+                                        monitor_edges(window_));
     return window_hit(point, client, borders, hit);
 }
 
@@ -522,6 +524,16 @@ LRESULT EditorWindow::press_caption(UINT message, WPARAM word, LPARAM data) noex
     left_pressed_ = pressed;
     // 起動画面の行の押しは非クライアントの押しと離しで消す（窓の操作の上で離して行を開かない）。
     start_pressed_ = std::nullopt;
+    // 全画面の間は帯の空きのドラッグで動かさず、ダブルクリックは全画面をやめる（ADR 0199 の
+    // 2026-12-10 の追補の決定 5）。既定の処理へ渡すと動かす輪と最大化の切り替えが始まる。
+    if (fullscreen_.active() && word == HTCAPTION)
+    {
+        if (message == WM_NCLBUTTONDBLCLK)
+        {
+            fullscreen_.leave(window_);
+        }
+        return 0;
+    }
     if (!window_button(at.hit))
     {
         return DefWindowProcW(window_, message, word, data);
@@ -574,7 +586,12 @@ void EditorWindow::activate_caption(WPARAM word) noexcept
     {
         ShowWindow(window_, SW_MINIMIZE);
     }
-    if (word == HTMAXBUTTON)
+    // 全画面の間の □ は全画面をやめる（ADR 0199 の 2026-12-10 の追補の決定 5）。
+    if (word == HTMAXBUTTON && fullscreen_.active())
+    {
+        fullscreen_.leave(window_);
+    }
+    else if (word == HTMAXBUTTON)
     {
         ShowWindow(window_, IsZoomed(window_) != 0 ? SW_RESTORE : SW_MAXIMIZE);
     }

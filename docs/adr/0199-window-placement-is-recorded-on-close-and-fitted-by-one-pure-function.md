@@ -76,12 +76,36 @@ hide の机の実測: 画面 A（作業領域 `0,0 – 3840,2100`・120 dpi）�
 4. **確かめていない事**: Windows（Per-Monitor V2）が作った直後の窓の DPI を最も広く重なる画面で決めることは、実機では確かめていない（一般の振る舞いからの推し量り）。ui の作り方（`CreateWindowEx` の後の `WM_DPICHANGED` の扱い）は変えない。
 5. 選び方は今も `WindowFit.cpp` の `chosen_screen` の 1 本で、記録どおりの道と最大化の例外の道が同じ 1 本を読む（ARC-001）。試験は `nib_tests --session` の `verify_fit_straddled`（同じ DPI の画面が無いとき A が広い・B が広いの両方を列の順 A,B と B,A で）と `verify_fit_same_dpi_overlap`（同じ DPI の画面が 2 つで広く重なる方・広さが同じなら列の順・最大化の例外の道で答えが分かれる）。追補 2 の実測の数字の行は変えずに通る。
 
+## 2026-12-10 の追補（全画面表示・#2234 の段 1）
+
+hide の感想（2026-12-09）「全画面表示に対応したい」。F11 でモニターを覆い、F11 で戻る。帯・ステータスバー・エクスプローラーはそのまま残る（帯やステータスを隠す Zen は 1.5.0 で、この段では作らない）。新しい ADR は立てず、窓の置き方の正本のここに書く。
+
+1. **操作 `toggle_fullscreen`**（`EditorOperation` に 1 値・F1 の一覧の「全画面表示の切り替え」・通常と Vim の両方）。鍵は修飾なしの **F11**（`OperationKey::f11`・Shift と Ctrl つきは値なし）。F1 と F5 と同じ `press_function_key` の道を通るので、入力行や面が開いていても効き、長押しの反復では出入りを繰り返さない。Esc では戻らない（Vim の Esc を奪わない）。
+2. **状態は ui の窓が持つ**（最大化と同じく OS の窓の状態・application の状態に入れない）。`src/ui/win32/FullscreenWindow` の 1 つの型が出入り・合わせ直し・窓のメニュー・閉じるときの置き方を持ち、`EditorWindow` は `fullscreen_` を 1 つ持つ。実行は `runner_of` の表の 1 行と `run_toggle_fullscreen`（controller には送らない）。
+3. **入る**: 入る前の窓の矩形（最大化なら最大化の矩形）と置き方（`window_placement_of`・最大化かどうかも）を覚え、窓の居るモニターの `rcMonitor` の全部を覆う。矩形は core の純関数 `fullscreen_bounds(モニターの矩形)` の 1 本（`src/core/FullscreenBounds.hpp`・答えはモニターの矩形とちょうど同じ）で、ui は Win32 を呼ぶだけ。枠の style は **`WS_CAPTION` と `WS_THICKFRAME` だけを外す**（影・Snap・縁の伸縮・帯を OS に持たせない・`WS_MINIMIZEBOX` と `WS_SYSMENU` は残してタスクバーのボタンで最小化して戻せる）。`WS_EX_NOREDIRECTIONBITMAP` と DirectComposition の絵・最初の frame の子窓（ADR 0132）・描画の作り直し（`recover`）には手を入れない（大きさが変われば今の `WM_SIZE` の `resize` が子窓と swap chain を合わせる）。動かすのは `SetWindowPos`（`SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED`）だけ。
+4. **戻る**: 外した 2 つの印を足し戻し、入る前の矩形へ `SetWindowPos` で戻す。**最大化の印（`WS_MAXIMIZE`）は入る間も触らない**ので、最大化から入ったなら最大化のまま戻り、通常時の位置（`rcNormalPosition`）も残る。`SetWindowPlacement` と `ShowWindow(SW_SHOWMAXIMIZED)` は窓を前に出す（試験の窓も前に出る）ので使わない。
+5. **全画面の間**:
+   - 縁でつかめない（`hit_test` は `resize_borders` に「最大化」と同じ印を渡す・窓の矩形がモニターと同じなので 4 辺とも 0）。帯の空きの押しは既定の処理へ渡さず（動かす輪が始まらない）、帯のダブルクリックと □ は全画面をやめる。窓のメニュー（`WM_SYSCOMMAND`）の移動と大きさの変更は捨て、最小化していない窓の「最大化」と「元に戻す」は全画面をやめる。最小化と閉じるは今のまま。
+   - `calculate_client` は最大化から入っても内へ寄せない（client ＝ モニターの全部）。
+   - `WM_DPICHANGED` は勧めの矩形の代わりに、その矩形の載るモニターの全部（`dpi_bounds`）。`WM_SIZE`（最小化を除く）・`WM_MOVE`・`WM_DISPLAYCHANGE` では、窓の居るモニター（`MonitorFromWindow`）の矩形とずれていれば合わせ直す（`refit`・ずれていなければ動かさないので入れ子は 1 段で止まる）。Win+Shift+矢印でほかのモニターへ移された・画面の構成が変わった・最小化から戻した、のどれもこの 1 本を通る。
+   - 最小化して戻しても全画面のまま（最小化から戻す「元に戻す」は既定の処理へ渡し、戻った後の `WM_SIZE` が合わせ直す）。
+6. **記録**: `window.v1` の形は変えない（全画面の状態は入れない・版を上げない）。全画面のまま閉じた（`leave` と `WM_ENDSESSION`）ときは、`EndSession.placement` に**入る前の置き方**を渡す（`FullscreenWindow::placement_of`・モニター全体の矩形を記録しない）。次の起動は全画面で始まらない。
+7. **画面の文**: 操作の名前「全画面表示の切り替え」・説明「窓をモニターの全部に広げる。もう一度で元に戻す。」（英語 "Toggle Full Screen"・中国語「切换全屏显示」と同じ意味の説明）。`ui_text` の表の 3 列に 2 行（CNF-016）。最大化のボタンの絵は今のまま。
+
+### 限界と確かめていない事
+
+- **遊びの演出（ADR 0203）**: Nib 自身が全画面の間に `Win32IdleWatch` の `fullscreen_busy()`（`SHQueryUserNotificationState` が `QUNS_BUSY` など）が真になるかは、席では測っていない（試験の窓は見せず前に出さないので、OS の「全画面のアプリが前にある」の判定に乗らない）。`QUNS_BUSY` は前面の窓がモニターを覆うときに返る値なので、真になる見込みが高い。真なら「Nib 自身の全画面の間は演出が出ない」が限界になる（直さない・1.5.0 の Zen で見直す）。実機で設計席が確かめる。
+- OS が全画面と扱う（タスクバーが前から消える）かは、前に出した本物の窓でしか分からず、席では確かめていない（試験の窓は前に出さない）。
+- 全画面の間にほかのモニターへ移してから戻ると、入る前のモニターの入る前の矩形へ戻る（入る前の置き方を覚えるだけで、移った先の画面へは置き直さない）。入る前のモニターが外れていたら、OS が窓をいずれかの画面へ寄せる。
+- 全画面の間に Win+↓ などで最大化の印が外れた後に戻ると、印の無い窓が入る前の（最大化の）矩形の大きさで戻る（実機で起きるかは確かめていない）。
+
 ## 強制
 
 - `window_fit` の出力は閉じた和型で、読む所は `std::visit`（CPP-002）。
 - 契約: 判定の全分岐と controller の読み書き（`nib_tests --session` の `verify_window_placement_contracts`・ほかの窓が書き換えた後の反転と問い・閉じるときの読み直し・最大化の例外）・`verify_quiet_paths` と `verify_quiet_start_with_files`（起動の読み 1 回のほかに port を呼ばない）・codec と adapter（CTest `nib_window_placements`）。
 - ARC-002: `shcore` は `ui_win32` だけ（`eng/targets.cmake` の `nenenib_system_link` が表の外を構成で落とす）。
 - `eng/window_driver.py` の `start` が自分の profile の `window.v1` を消す（試験の窓が前の位置を継がない）。
+- 全画面表示（2026-12-10 の追補）: 矩形は `fullscreen_bounds` の 1 本（`nib_tests --session` の `verify_fullscreen_bounds`）。F11 の写しと出入り・最大化から入って戻る・全画面の間の縁と合わせ直しと窓のメニュー・全画面のまま閉じたときの置き方（`nib_window_tests --fullscreen` の `verify_fullscreen_window`・見せない試験の窓で前に出さない）。操作の表の件数（`nib_tests` の `--operations` ほか・`nib_probe_expectations`）。
 
 ## 結果
 

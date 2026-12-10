@@ -38,7 +38,10 @@ using detail::product_name;
 
 LRESULT EditorWindow::frame_message(UINT message, WPARAM word, LPARAM data)
 {
-    // 窓の大きさ・DPI・外観の 4 通。
+    // 窓の大きさ・位置・画面の構成・DPI・外観の 6 通。全画面の間は大きさと位置が変わるたびに窓の
+    // 居るモニターへ合わせ直す（ほかのモニターへ移された・画面の構成が変わった・最小化から戻った・
+    // ADR 0199 の 2026-12-10 の追補の決定 5）。合わせ直した中の WM_SIZE が本文を合わせるので、外の
+    // WM_SIZE は合わせない。
     switch (message)
     {
     case WM_GETMINMAXINFO:
@@ -56,7 +59,15 @@ LRESULT EditorWindow::frame_message(UINT message, WPARAM word, LPARAM data)
         }
         return 0;
     case WM_SIZE:
+        if (word != SIZE_MINIMIZED && fullscreen_.refit(window_))
+        {
+            return 0;
+        }
         resize();
+        return 0;
+    case WM_MOVE:
+    case WM_DISPLAYCHANGE:
+        static_cast<void>(fullscreen_.refit(window_));
         return 0;
     case WM_DPICHANGED:
         change_dpi(word, data);

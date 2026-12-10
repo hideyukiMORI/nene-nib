@@ -152,6 +152,14 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - If the window cannot be placed at its old position or size, for example after you disconnect a monitor or change the screen resolution, it opens in the middle of the screen (maximized if it was maximized).
 - The record is saved in `window.v1` in `%LOCALAPPDATA%\NeNeNib`. When two windows are open, the one closed last is remembered.
 
+## Full screen
+
+- `F11` (in both Basic mode and Vim mode) spreads the window over the whole monitor. Press `F11` again to go back to the earlier position and size; a window that was maximized goes back to maximized. You can also switch it with **Toggle Full Screen** in **All Commands** (`F1`).
+- The tab bar, the status bar, and the explorer stay on screen while the window is full screen.
+- Double-clicking an empty part of the tab bar, or the □ button at the right of the bar, also goes back. `Esc` does not. While the window is full screen, you cannot resize or move it by its edges or the tab bar.
+- The window stays full screen when you minimize it and bring it back. If you move it to another monitor, it covers that monitor.
+- If you close the window while it is full screen, NeNe Nib remembers the position and size from before full screen. The next start does not begin in full screen.
+
 ## Save settings
 
 - Settings you change in **Settings** are saved when you close **Settings**.

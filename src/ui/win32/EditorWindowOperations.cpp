@@ -584,6 +584,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
         {core::EditorOperation::reload_document, &EditorWindow::run_reload_document},
         {core::EditorOperation::refresh_explorer, &EditorWindow::run_refresh_explorer},
+        {core::EditorOperation::toggle_fullscreen, &EditorWindow::run_toggle_fullscreen},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -673,6 +674,13 @@ void EditorWindow::run_reload_document()
 void EditorWindow::run_refresh_explorer()
 {
     send(application::RefreshExplorer{});
+}
+
+// 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。窓の大きさが変われば WM_SIZE が
+// 本文の寸法を送り直す（resize）。controller には送らない（窓の状態）。
+void EditorWindow::run_toggle_fullscreen()
+{
+    fullscreen_.toggle(window_);
 }
 
 void EditorWindow::run_find()

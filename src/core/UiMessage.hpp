@@ -186,6 +186,9 @@ enum class UiMessage : std::uint16_t
     // エクスプローラーを読み直す（#2226 の段 1）。
     operation_refresh_explorer_name,
     operation_refresh_explorer_description,
+    // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。
+    operation_toggle_fullscreen_name,
+    operation_toggle_fullscreen_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,

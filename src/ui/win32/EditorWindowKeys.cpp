@@ -354,12 +354,14 @@ bool EditorWindow::press_bookmark_key(WPARAM word, LPARAM data)
 
 // F1 は入力行や面が開いていても効く（ADR 0078 の決定 9）。F5 の日時の挿入も同じで、入力行へ
 // 入れるかは controller が決める（ADR 0175 の決定 3）。長押しの反復では送らない（ブックマークの
-// 鍵と同じ守り）。変換中の守りは controller にある。
+// 鍵と同じ守り）。変換中の守りは controller にある。F11 の全画面表示の切り替えも同じ道（窓の状態
+// なので入力行や面が開いていても効き、長押しで出入りを繰り返さない・#2234）。
 bool EditorWindow::press_function_key(WPARAM word, LPARAM data)
 {
     const auto chord = held_chord(word);
     if (!chord.has_value() || (chord.value().key != core::OperationKey::f1 &&
-                               chord.value().key != core::OperationKey::f5))
+                               chord.value().key != core::OperationKey::f5 &&
+                               chord.value().key != core::OperationKey::f11))
     {
         return false;
     }

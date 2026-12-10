@@ -144,6 +144,10 @@ enum class EditorOperation : std::uint8_t
     reload_document,
     // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入が両方のモードで持つので鍵なし
     // （両方のモードの F1 の一覧から・面に焦点があるときは面の R）。
-    refresh_explorer
+    refresh_explorer,
+    // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。F11 で両方のモード。
+    // 状態は ui の窓が持つ（最大化と同じく OS の窓の状態）。Esc では戻らない（Vim の Esc を
+    // 奪わない）。
+    toggle_fullscreen
 };
 } // namespace nenenib::core

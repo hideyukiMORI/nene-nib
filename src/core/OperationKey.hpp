@@ -66,6 +66,8 @@ enum class OperationKey : std::uint8_t
     // 修飾なしの F2 の名前を変更（#2004・ADR 0194 の決定 7・VS Code と同じ）。両モード。
     f2,
     // Ctrl+. のクイックフィックス（#2005・ADR 0194 の決定 8・VS Code と同じ）。両モード。
-    period
+    period,
+    // 修飾なしの F11 の全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。両モード。
+    f11
 };
 } // namespace nenenib::core
