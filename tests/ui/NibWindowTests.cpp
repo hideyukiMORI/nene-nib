@@ -83,6 +83,7 @@ constexpr std::array<std::pair<std::string_view, void (*)()>, 65> groups{{
     {"--invisibles", ui::verify_invisible_mark_paint},
     {"--bracket-colors", ui::verify_bracket_color_paint},
     {"--idle-play", ui::verify_idle_play_paint},
+    {"--pane-emphasis", ui::verify_pane_emphasis_paint},
 }};
 
 bool verify_selected(std::string_view selector)
