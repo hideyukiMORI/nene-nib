@@ -202,6 +202,12 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::operation_refresh_explorer_name, "エクスプローラーを読み直す"},
     {UiMessage::operation_refresh_explorer_description,
      "エクスプローラーで開いているフォルダの中身を読み直します（エクスプローラーの R と同じ）"},
+    {UiMessage::operation_indent_to_spaces_name, "字下げを空白にする"},
+    {UiMessage::operation_indent_to_spaces_description,
+     "行頭の字下げの Tab を同じ幅の空白に変えます（選択があれば選択の行だけ）"},
+    {UiMessage::operation_indent_to_tabs_name, "字下げを Tab にする"},
+    {UiMessage::operation_indent_to_tabs_description,
+     "行頭の字下げを字下げの幅ごとの Tab に変え、余りは空白にします（選択があれば選択の行だけ）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},
@@ -633,5 +639,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_idle_play_unravel_name, "演出: ほどけて組み直る"},
     {UiMessage::settings_idle_play_unravel_description,
      "起動画面の字がほどけて漂い、左から読み解かれるように元の位置へ戻る"},
+    {UiMessage::notice_retab_changed, "{0} 行の字下げを変えました"},
+    {UiMessage::notice_retab_unchanged, "変える字下げがありません"},
+    {UiMessage::notice_retab_too_large, "字下げを変えた後の文書は {0} までです"},
 }};
 } // namespace nenenib::core

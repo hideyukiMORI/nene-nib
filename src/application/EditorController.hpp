@@ -182,6 +182,7 @@
 #include "ReplayRounds.hpp"
 #include "ResizePane.hpp"
 #include "ResizeSplit.hpp"
+#include "RetabIndent.hpp"
 #include "ScrollState.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerEditFile.hpp"
@@ -1781,6 +1782,13 @@ class EditorController final
     // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
     // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
     void accept(const ExpandAbbreviation &);
+    // 字下げを空白にする・Tab にする（#2231・EditorControllerRetab.cpp）。作り直しは core の
+    // indent_reform_edits の 1 本で、変わる行の字下げだけを 1 回の編集（undo 1 単位）で置き換える。
+    // 変わる行が無ければ本文に触れず 1 行知らせる。
+    void accept(const RetabIndent &intent);
+    // 作り直す行（選択の掛かる行・無ければ文書の全部）と、Tab にするときの字下げの幅。
+    [[nodiscard]] std::pair<core::LineNumber, core::LineNumber> retab_lines() const;
+    [[nodiscard]] std::size_t retab_shift_columns() const noexcept;
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);

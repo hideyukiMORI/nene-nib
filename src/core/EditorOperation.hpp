@@ -144,6 +144,11 @@ enum class EditorOperation : std::uint8_t
     reload_document,
     // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入が両方のモードで持つので鍵なし
     // （両方のモードの F1 の一覧から・面に焦点があるときは面の R）。
-    refresh_explorer
+    refresh_explorer,
+    // 字下げを空白にする・Tab にする（#2231・ADR 0196 の追補）。鍵なし（両方のモードの
+    // F1 の一覧から）。選択があれば選択の掛かる行だけ、無ければ文書の全部の行頭の字下げ
+    // を変える。
+    indent_to_spaces,
+    indent_to_tabs
 };
 } // namespace nenenib::core

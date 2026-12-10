@@ -186,6 +186,11 @@ enum class UiMessage : std::uint16_t
     // エクスプローラーを読み直す（#2226 の段 1）。
     operation_refresh_explorer_name,
     operation_refresh_explorer_description,
+    // 字下げを空白にする・Tab にする（#2231・ADR 0196 の 2026-12-09 の追補）。
+    operation_indent_to_spaces_name,
+    operation_indent_to_spaces_description,
+    operation_indent_to_tabs_name,
+    operation_indent_to_tabs_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -608,10 +613,16 @@ enum class UiMessage : std::uint16_t
     settings_idle_play_pen_description,
     settings_idle_play_unravel_name,
     settings_idle_play_unravel_description,
+    // 字下げを空白にする・Tab にする（#2231）の知らせ。変えた行の数（{0}）・変える行
+    // が無い・変えた後の文書が上限（{0}）を超える。操作の名前と説明は操作の群（
+    // operation_refresh_explorer_description の後ろ）。
+    notice_retab_changed,
+    notice_retab_unchanged,
+    notice_retab_too_large,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::settings_idle_play_unravel_description) + 1U;
+    std::to_underlying(UiMessage::notice_retab_too_large) + 1U;
 } // namespace nenenib::core

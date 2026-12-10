@@ -634,6 +634,8 @@ class EditorWindow final
     void run_toggle_restore_window();
     void run_reload_document();
     void run_refresh_explorer();
+    void run_indent_to_spaces();
+    void run_indent_to_tabs();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

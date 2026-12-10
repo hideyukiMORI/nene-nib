@@ -215,6 +215,14 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_refresh_explorer_name, "Refresh Explorer"},
     {UiMessage::operation_refresh_explorer_description,
      "Read the open folders in the explorer again (same as R in the explorer)"},
+    {UiMessage::operation_indent_to_spaces_name, "Indent with Spaces"},
+    {UiMessage::operation_indent_to_spaces_description,
+     "Turn the tabs in the leading indent into spaces of the same width (only the selected "
+     "lines when there is a selection)"},
+    {UiMessage::operation_indent_to_tabs_name, "Indent with Tabs"},
+    {UiMessage::operation_indent_to_tabs_description,
+     "Turn the leading indent into one tab per indent width and the rest into spaces (only the "
+     "selected lines when there is a selection)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -676,5 +684,8 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_idle_play_unravel_description,
      "The start screen letters unravel, drift across the grid and return to their places "
      "from the left as if decoded"},
+    {UiMessage::notice_retab_changed, "Changed the indent of {0} lines"},
+    {UiMessage::notice_retab_unchanged, "No indent to change"},
+    {UiMessage::notice_retab_too_large, "The document after changing the indent can be up to {0}"},
 }};
 } // namespace nenenib::core

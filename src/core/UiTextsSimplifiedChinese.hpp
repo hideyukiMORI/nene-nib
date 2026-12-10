@@ -188,6 +188,12 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::operation_refresh_explorer_name, "刷新资源管理器"},
     {UiMessage::operation_refresh_explorer_description,
      "重新读取资源管理器中已展开的文件夹（与资源管理器中的 R 相同）"},
+    {UiMessage::operation_indent_to_spaces_name, "缩进改为空格"},
+    {UiMessage::operation_indent_to_spaces_description,
+     "将行首缩进中的 Tab 改为同宽的空格（有选区时只处理选中的行）"},
+    {UiMessage::operation_indent_to_tabs_name, "缩进改为 Tab"},
+    {UiMessage::operation_indent_to_tabs_description,
+     "将行首缩进按缩进宽度改为 Tab，余数保留为空格（有选区时只处理选中的行）"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
@@ -578,5 +584,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::settings_idle_play_unravel_name, "动画：散开与重组"},
     {UiMessage::settings_idle_play_unravel_description,
      "启动画面的文字散开漂浮，再从左往右像被解读一样回到原位"},
+    {UiMessage::notice_retab_changed, "已更改 {0} 行的缩进"},
+    {UiMessage::notice_retab_unchanged, "没有需要更改的缩进"},
+    {UiMessage::notice_retab_too_large, "更改缩进后的文档最多为 {0}"},
 }};
 } // namespace nenenib::core

@@ -29,6 +29,7 @@
 #include "FileFailure.hpp"
 #include "FileFailureText.hpp"
 #include "FontSizeAdjustment.hpp"
+#include "IndentForm.hpp"
 #include "InsertDateTime.hpp"
 #include "LanguageQueryKind.hpp"
 #include "Milestone.hpp"
@@ -47,6 +48,7 @@
 #include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
 #include "ReloadDocument.hpp"
+#include "RetabIndent.hpp"
 #include "RevealTab.hpp"
 #include "RunDiagnosticCommand.hpp"
 #include "SaveDocument.hpp"
@@ -584,6 +586,8 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
         {core::EditorOperation::reload_document, &EditorWindow::run_reload_document},
         {core::EditorOperation::refresh_explorer, &EditorWindow::run_refresh_explorer},
+        {core::EditorOperation::indent_to_spaces, &EditorWindow::run_indent_to_spaces},
+        {core::EditorOperation::indent_to_tabs, &EditorWindow::run_indent_to_tabs},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -673,6 +677,17 @@ void EditorWindow::run_reload_document()
 void EditorWindow::run_refresh_explorer()
 {
     send(application::RefreshExplorer{});
+}
+
+// 字下げを空白にする・Tab にする（#2231）。行の選び方と知らせは controller が決める。
+void EditorWindow::run_indent_to_spaces()
+{
+    send(application::RetabIndent{core::IndentForm::spaces});
+}
+
+void EditorWindow::run_indent_to_tabs()
+{
+    send(application::RetabIndent{core::IndentForm::tabs});
 }
 
 void EditorWindow::run_find()
