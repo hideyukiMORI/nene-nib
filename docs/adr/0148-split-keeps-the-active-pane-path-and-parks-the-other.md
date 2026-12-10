@@ -120,3 +120,26 @@ hide の指示（2026-11-22）「ペインの境界線の位置、つまり幅�
 6. **Ctrl 付きの別名**は `window_bindings` の同じ命令の行（`Ctrl-s` `Ctrl-h` `Ctrl-j`（`<NL>`）`Ctrl-k` `Ctrl-l` `Ctrl-q` `Ctrl-o` `Ctrl-n` `Ctrl-x`）。特別な鍵で届く `Ctrl-o` `Ctrl-n` `Ctrl-x` は `vim_window_control_character` が同じ値に写す。窓が今 Vim の NORMAL で engine へ送る Ctrl の鍵は `Ctrl-o` `Ctrl-x` だけなので、`Ctrl-w Ctrl-o` と `Ctrl-w Ctrl-x` は窓で効き、`Ctrl-h` `Ctrl-j` `Ctrl-k` `Ctrl-l` `Ctrl-n` `Ctrl-q` は engine の表にだけある（窓から送ると、`Ctrl-w` の後ろでない NORMAL の同じ鍵も engine へ行き、`Ctrl-j` `Ctrl-n` の下へ・`Ctrl-q` の矩形などの振る舞いが変わるので、送るかは後で決める）。`Ctrl-s` は保存の操作、`Ctrl-c` はコピーの操作が先に取るので届かない（Vim の `CTRL-W CTRL-C` は何もしない）。
 
 強制: 契約 **active**（`tests/unit/TabExTests.cpp` の `verify_split_names` `verify_split_commands` `verify_split_keys`・`tests/unit/VimWindowTests.cpp` の `window_cases`）。
+
+## 追補（2026-12-10・#2233・hide の感想）操作中の枠を線と幕で見分ける
+
+hide の感想（2026-12-09）「ペインが分割されているときに、どちらがアクティブなのか分かりにくい」。決定 8 の違い（現在行の帯・キャレットの色・キャレットの行の行番号の色）だけでは足りなかった。見た目は案 C「線 ＋ 薄く」（設計席の絵 `D:/NeNeNib/outputs/20261210/design-split-fullscreen/project/SplitC.dc.html`・hide の返事の前におすすめで進めた。採用案の文書は設計席がまとめ枝で書く）。
+
+1. **何を描くかは core の純関数 1 本。** `core::pane_emphasis(PaneEmphasisRequest{layout, active, body_focused, other_preview, full_preview}) -> PaneEmphasis{line, veil, veil_alpha}`（`src/core/PaneEmphasis.hpp`）。`line` と `veil` は印を描く枠の側（`std::optional<PaneSide>`・値なしは描かない）。ui（`Direct2DRenderer` の `pane_emphasis_of` と `PaneEmphasisPainter`）は値を描くだけ。試用で変える 2 つの値は同じ header の `pane_line_dips`（2）と `pane_veil_alpha`（64）の 1 か所。設定の鍵・`:set`・F1 の操作は足さない（`settings.v8` に触れない）。
+2. **線。** 操作中の枠の帯（行番号の欄を含む）の上端に `accent` の `pane_line_dips` DIP（`core::pane_line_rect`・物理画素に丸めて最低 1・帯より高くしない）。本文に焦点が在る間だけ引く。焦点の判定は `detail::body_focused` の 1 本（入力行・焦点の在るエクスプローラー・Ctrl+P の面・設定の面の間は偽）で、焦点の印を 2 つ出さない。1 枠の窓には引かない。
+3. **幕。** 受け身の**本文の**枠の帯（行番号の欄を含む）に `background` を `pane_veil_alpha / 255`（25%）で重ねる。焦点がどこに在っても掛ける。プレビューの枠（ADR 0155）は読むための枠で操作中にならないので掛けない。全面のプレビューと 1 枠の窓には線も幕も描かない（`pane_emphasis` が最初の比較で「何も無し」を返す）。境界の線は幕の外。
+4. **色はトークンだけ**（`accent` と `background`・ADR 0008）。新しいトークンは足さない。
+5. **描く順。** 受け身の枠の中身（本文・検索の当たり・診断・受け身のキャレット）→ 幕 → 境界（`draw_other_body`・`Direct2DRendererPanes.cpp` へ移した（CNF-014 の 3,000 行）。今までの「境界 → 受け身の枠」から順を入れ替えた。境界は枠の帯の外なので画素は同じ）。線は操作中の枠の中身・起動画面・本文の案内の後（`draw_body_area` の最後）で、現在行の帯やスクロールで隠れない。ミニマップ・エクスプローラー・タブの帯・ステータスバーは枠の帯の外なので重ならない。
+6. **格子（ADR 0140）の枠も同じ。** 幕と線は枠の帯の矩形に 1 回ずつ塗るだけで、行の描き方（`draw_line` / `GridRowPainter`）に依らない。`BodyTextLayouts`（ADR 0114）と字形の保持（ADR 0073）には触れず、1 frame に描く回数も変えない（矩形の塗りが 2 つ増えるだけ）。
+
+### 速さ
+
+1 枠の道で足した仕事は、`draw_body_area` の `pane_emphasis_of`（焦点の 4 つの `has_value` と `SplitLayout::none` の比較 1 つ）だけで、幕は `draw_other_body` の 1 枠の早い戻りより後、線は `emphasis.line` の値が在るときだけ呼ぶ。
+
+### 限界（この追補で採らない）
+
+- 濃さと太さの値は試用で決める（hide の返事はまだ）。テーマごとに変える形・設定にする形は採らない。
+- 右クリックのメニュー・補完の面・hover の札が開いている間も、線は本文に焦点が在るものとして引く（入力は本文に届くため）。
+- 全面のプレビューから戻る途中の frame の見え方は確かめていない（全面の間は描かず、戻った frame から描く）。
+
+強制: 契約 **active**（`tests/unit/PaneEmphasisTests.cpp` の `verify_pane_emphasis_contracts`（scope `--split-resize`・全部の組 48 と線の矩形）・`tests/ui/PaneEmphasisPaintTests.cpp` の `verify_pane_emphasis_paint`（`nib_window_tests --pane-emphasis`・受け身の字と行番号が暗くなる・線・焦点が面へ移ると線が消える・プレビューの枠と 1 枠は変わらない））。renderer が描く順（決定 5）と、frame から焦点を読む `detail::body_focused`（試験の中で `EditorFrame` を組めない）は試験で守っていない（**planned**・窓の絵の比較 `verify-window.py --split` は設計席が回す）。

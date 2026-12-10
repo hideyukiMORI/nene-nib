@@ -47,6 +47,8 @@
 #include "PaletteLayout.hpp"
 #include "PaletteRowLayouts.hpp"
 #include "PaletteTextRole.hpp"
+#include "PaneEmphasis.hpp"
+#include "PaneEmphasisCanvas.hpp"
 #include "PaneLayouts.hpp"
 #include "PreviewPane.hpp"
 #include "PreviewPanePainter.hpp"
@@ -488,7 +490,10 @@ class Direct2DRenderer final
                                                        IDWriteTextLayout *text,
                                                        const core::LayoutRect &area,
                                                        const application::LineView &shown);
-    void draw_other_body(const application::EditorFrame &frame, const core::PaneLayouts &panes);
+    void draw_other_body(const application::EditorFrame &frame, const core::PaneLayouts &panes,
+                         const core::PaneEmphasis &emphasis);
+    // 操作中の枠の印を描く先（ADR 0148 の 2026-12-10 の追補・#2233）。
+    [[nodiscard]] PaneEmphasisCanvas emphasis_canvas(const application::EditorFrame &frame) const;
     // draw_other_body が std::visit で選ぶ 1 対（ADR 0155 の決定 11）。プレビューの枠は
     // preview_ が描く。
     void draw_other(const application::EditorFrame &frame, const core::BodyLayout &body,

@@ -21,6 +21,10 @@ namespace nenenib::ui::win32::detail
 // 本文のキャレットを描かないとき。入力行が開いているか、エクスプローラーの面に焦点があるとき
 // （採用案の表「焦点」・Ctrl+P の面と同じ）。
 [[nodiscard]] bool body_caret_hidden(const application::EditorFrame &frame) noexcept;
+// 本文に焦点が在るか（操作中の枠の線を引くか・ADR 0148 の 2026-12-10 の追補の決定 2）。
+// body_caret_hidden の 2 つ（入力行・エクスプローラー）に、Ctrl+P の面と設定の面が開いている間を
+// 足した反対。
+[[nodiscard]] bool body_focused(const application::EditorFrame &frame) noexcept;
 // 本文の画面行 row の上端（物理画素）。
 [[nodiscard]] std::int32_t row_pixel(const core::BodyLayout &body, std::int64_t row);
 // 行の文字組みの領域。原点のずれ（横の送りと巨大な行の窓の x）は application が行ごとに決める

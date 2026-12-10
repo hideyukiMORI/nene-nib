@@ -229,6 +229,7 @@ You can split the text area into two panes to view distant parts of the same doc
 | Resize the panes | Drag the border between the panes | The border moves. Double-click it to make the panes the same size again. Press `Esc` while dragging to go back. |
 
 - You can have up to two panes.
+- *new in 1.4.0* The pane you are working in has a line along its top edge (in the theme's highlight color, orange in the default theme), and the other text pane is slightly dimmed (a preview pane is not dimmed). While you are typing in the explorer, `Ctrl+P`, or another panel, the line goes away.
 - Switching tabs, new tabs, opening files, and `Ctrl+P` apply to the pane you are working in.
 - You can also resize the panes with **Enlarge Pane**, **Shrink Pane**, and **Equalize Panes** in **All Commands** (`F1`). You can change how far one step moves with the **Pane Resize Step** setting (default: 5).
 - The split and the pane sizes last until you close the window. At the next start, Nib goes back to one pane.
