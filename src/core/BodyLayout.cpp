@@ -13,7 +13,7 @@ namespace
 {
 constexpr std::int32_t body_top_dips = 12;
 constexpr std::int32_t gutter_width_dips = 56;
-constexpr std::int32_t gutter_digit_dips = 8;
+constexpr std::int32_t gutter_digit_dips = 10;
 constexpr std::int32_t body_left_padding_dips = 8;
 constexpr std::int32_t caret_width_dips = 2;
 constexpr std::size_t single_tab = 1;

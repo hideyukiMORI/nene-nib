@@ -4,7 +4,6 @@
 #include "DevicePixels.hpp"
 #include "DisplayInquiry.hpp"
 #include "DisplayText.hpp"
-#include "DocumentState.hpp"
 #include "Edit.hpp"
 #include "ExWindowCommand.hpp"
 #include "FilePath.hpp"
@@ -431,24 +430,9 @@ core::PaneSplit EditorController::pane_split() const
 core::PaneGutters EditorController::pane_gutters() const
 {
     const auto active = core::gutter_digits(state_.text().line_count());
-    auto other = core::gutter_base_digits;
-    const auto &shown = state_.split().other;
-    const PaneView *pane = shown.has_value() ? std::get_if<PaneView>(&shown.value()) : nullptr;
-    const auto &ids = state_.autosave_ids();
-    const auto found = pane != nullptr ? std::ranges::find(ids, pane->tab) : ids.end();
-    if (found != ids.end())
-    {
-        const auto position = static_cast<std::size_t>(std::distance(ids.begin(), found));
-        const DocumentState *parked = state_.parked_bundle_at(position);
-        if (position == state_.active_tab())
-        {
-            other = active;
-        }
-        else if (parked != nullptr)
-        {
-            other = core::gutter_digits(parked->text.line_count());
-        }
-    }
+    const core::TextBuffer *shown = state_.other_pane_text();
+    const auto other =
+        shown != nullptr ? core::gutter_digits(shown->line_count()) : core::gutter_base_digits;
     switch (state_.split().active_side)
     {
     case core::PaneSide::first:

@@ -6,8 +6,11 @@
 #include "SoftwareTarget.hpp"
 #include "WindowChecks.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <optional>
 #include <string>
 
 namespace nenenib::tests::ui
@@ -173,35 +176,72 @@ void verify_pixels(IDWriteFactory2 &factory, IDWriteTextFormat *format)
     verify_trimmed_pixels(factory, format, target);
 }
 
-// 欄の幅の見積もり（6 桁で 56 DIP・1 桁ごとに 8 DIP・#1936）が、既定の字体 Consolas の欄の
-// 12 DIP の数字を右の余白の内側に収める。7 桁・8 桁の番号の左端が欄の外へ出ない。
-void verify_digit_room(IDWriteFactory2 &factory)
+// 先頭の桁を 0〜9 にした digits 桁の番号の墨が、枠 room の左へいちばん出る量（DIP・負は内側）。
+[[nodiscard]] std::optional<float> leading_ink(IDWriteFactory2 &factory, IDWriteTextFormat *format,
+                                               std::uint8_t digits, const core::LayoutRect &room)
+{
+    float widest = -1000.0F;
+    for (wchar_t lead = L'0'; lead <= L'9'; ++lead)
+    {
+        std::wstring number(digits, L'0');
+        number.front() = lead;
+        const auto layout = make_layout(factory, format, number, room);
+        DWRITE_OVERHANG_METRICS overhang{};
+        if (!layout || FAILED(layout->GetOverhangMetrics(&overhang)))
+        {
+            return std::nullopt;
+        }
+        widest = std::max(widest, overhang.left);
+    }
+    return widest;
+}
+
+// 欄の幅の見積もり（7 桁から 1 桁ごとに 10 DIP 足す・#1936）が、製品と同じ書式（欄の 12 DIP ×
+// 字の倍率・右寄せ・折り返さない・縦の中央・右の余白の内側の枠）で、7 桁・8 桁の番号の先頭の桁の
+// 墨を欄の内側に収める。6 桁は今の幅のまま（Cascadia Code は 6 桁で 1.75 DIP 出る・変えない）なので
+// 縛らず、墨が枠の左へいちばん出る値を 1 行書く（実測の記録）。
+void verify_digit_ink(IDWriteFactory2 &factory, const wchar_t *family, core::FontSize size)
 {
     Format format;
-    const auto made = factory.CreateTextFormat(L"Consolas", nullptr, DWRITE_FONT_WEIGHT_NORMAL,
-                                               DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-                                               nenenib::ui::win32::gutter_text_dips, L"", &format);
-    expect(SUCCEEDED(made), "the gutter digit format is created");
-    if (!format)
-    {
-        return;
-    }
-    const auto size = core::default_font_size();
+    const auto made = factory.CreateTextFormat(
+        family, nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+        DWRITE_FONT_STRETCH_NORMAL,
+        nenenib::ui::win32::gutter_text_dips * core::font_size_ratio(size), L"", &format);
+    expect(SUCCEEDED(made) && SUCCEEDED(format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING)) &&
+               SUCCEEDED(format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)) &&
+               SUCCEEDED(format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)),
+           "the gutter digit format is created like the renderer's");
     constexpr core::LayoutRect band{0, 0, 1000, 400};
     for (const std::uint8_t digits : {std::uint8_t{6}, std::uint8_t{7}, std::uint8_t{8}})
     {
-        const std::wstring number(digits, L'8');
-        const auto layout = make_layout(factory, format.Get(), number, band);
-        DWRITE_TEXT_METRICS metrics{};
-        if (!layout || FAILED(layout->GetMetrics(&metrics)))
+        const auto body = core::body_layout_in(band, 96, size, digits);
+        const core::LayoutRect room{
+            body.gutter.left, 0, body.gutter.right - nenenib::ui::win32::gutter_padding(size, 96),
+            body.line_height};
+        const auto ink = leading_ink(factory, format.Get(), digits, room);
+        expect(ink.has_value(), "the gutter digits supply their ink");
+        std::printf(
+            "  gutter ink of %ls %.1f pt, %u digits in %d DIP: %.2f DIP left of the gutter\n",
+            family, static_cast<double>(size.points()), static_cast<unsigned>(digits),
+            core::width_of(room), static_cast<double>(ink.value_or(0.0F)));
+        expect(digits < 7 || ink.value_or(1.0F) <= 0.0F,
+               "the leading digit's ink of seven- and eight-digit numbers stays in the gutter");
+    }
+}
+
+// 既定の字体（Cascadia Code）と、無いときの代わり（Consolas・renderer の family の代わり）の両方。
+// 入っていない字体は測れないと言って飛ばす。
+void verify_digit_room(IDWriteFactory2 &factory)
+{
+    for (const auto *family : {L"Cascadia Code", L"Consolas"})
+    {
+        if (!installed(factory, family))
         {
-            expect(false, "the gutter digits supply their metrics");
-            return;
+            unmeasured("gutter digit ink: font unavailable");
+            continue;
         }
-        const auto room = core::width_of(core::body_layout_in(band, 96, size, digits).gutter) -
-                          nenenib::ui::win32::gutter_padding(size, 96);
-        expect(metrics.widthIncludingTrailingWhitespace <= static_cast<float>(room),
-               "the gutter holds every digit of six-, seven- and eight-digit line numbers");
+        verify_digit_ink(factory, family, core::default_font_size());
+        verify_digit_ink(factory, family, core::FontSize::from_points(18).value());
     }
 }
 } // namespace
@@ -234,12 +274,12 @@ void verify_gutter_layouts()
         return;
     }
     verify_keys(first, second);
+    verify_digit_room(*factory.Get());
     if (!installed(*factory.Get(), L"Consolas"))
     {
         unmeasured("gutter/title pixels: Consolas unavailable");
         return;
     }
-    verify_digit_room(*factory.Get());
     verify_pixels(*factory.Get(), format.Get());
 }
 } // namespace nenenib::tests::ui

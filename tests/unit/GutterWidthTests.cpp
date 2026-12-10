@@ -8,8 +8,11 @@
 #include "EditorFrame.hpp"
 #include "FontSize.hpp"
 #include "GutterDigits.hpp"
+#include "HistoryAction.hpp"
+#include "HistoryDirection.hpp"
 #include "InsertText.hpp"
 #include "LayoutRect.hpp"
+#include "LineView.hpp"
 #include "NewTab.hpp"
 #include "OpenDocument.hpp"
 #include "PaneGutters.hpp"
@@ -20,10 +23,11 @@
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "SwitchPane.hpp"
-#include "SwitchTab.hpp"
 #include "TestSupport.hpp"
+#include "TextViewGeometry.hpp"
 #include "VisibleLines.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -70,8 +74,8 @@ void verify_gutter_widths()
            "fewer digits than six never narrow the gutter");
     const auto seven = core::body_layout_in(band, 96, font, 7);
     const auto eight = core::body_layout_in(band, 96, font, 8);
-    expect(core::width_of(seven.gutter) == 64 && core::width_of(eight.gutter) == 72,
-           "each digit past six widens the gutter by 8 DIP");
+    expect(core::width_of(seven.gutter) == 66 && core::width_of(eight.gutter) == 76,
+           "each digit past six widens the gutter by 10 DIP");
     const auto padding = six.content.left - six.gutter.right;
     expect(seven.content.left - seven.gutter.right == padding &&
                eight.content.left - eight.gutter.right == padding,
@@ -80,7 +84,7 @@ void verify_gutter_widths()
                eight.content.right == six.content.right,
            "the digits change only the gutter and the body's left edge");
     expect(core::width_of(core::body_layout_in(band, 120, font, 8).gutter) ==
-               core::to_pixels(72, 120),
+               core::to_pixels(76, 120),
            "the wider gutter scales with the DPI");
     const auto large = core::FontSize::from_points(40).value();
     expect(core::width_of(core::body_layout_in(band, 96, large, 8).gutter) >
@@ -93,23 +97,17 @@ void verify_gutter_widths()
     return pane.transform([](const core::BodyLayout &body) { return body.band; });
 }
 
-[[nodiscard]] std::optional<core::LayoutRect>
-content_of(const std::optional<core::BodyLayout> &pane)
-{
-    return pane.transform([](const core::BodyLayout &body) { return body.content; });
-}
-
 void verify_pane_gutters()
 {
     const auto font = core::default_font_size();
     const auto one =
         core::pane_layouts(client, 96, font, core::PaneSplit{core::SplitLayout::none, {}, {7, 6}});
-    expect(core::width_of(one.first.gutter) == 64 && !one.second.has_value(),
+    expect(core::width_of(one.first.gutter) == 66 && !one.second.has_value(),
            "one pane takes the first side's digits");
     const auto two = core::pane_layouts(client, 96, font,
                                         core::PaneSplit{core::SplitLayout::vertical, {}, {6, 8}});
     expect(two.second.has_value() && core::width_of(two.first.gutter) == 56 &&
-               core::width_of(two.second.value().gutter) == 72,
+               core::width_of(two.second.value().gutter) == 76,
            "each pane takes its own digits");
     const auto even =
         core::pane_layouts(client, 96, font, core::PaneSplit{core::SplitLayout::vertical});
@@ -123,46 +121,82 @@ void verify_pane_gutters()
     return core::FilePath::parse("C:\\work\\" + std::string(name) + ".txt").value();
 }
 
-// 窓の当たり（pane_split）と描画（frame の gutters）が同じ桁で、欄の幅と本文の原点が合う。
-[[nodiscard]] bool drawn_as_hit(app::EditorController &controller, PaneGutters expected)
+// 窓が送る本文の寸法（EditorWindow::body_view と同じ形・1 枠）。幅は pane_split の桁で引いた
+// 配置の本文の幅。
+[[nodiscard]] app::VisibleLines window_view(const app::EditorController &controller)
 {
-    const auto frame = controller.frame();
-    const auto font = frame.settings.font_size;
-    const auto hit = core::pane_layouts(client, 96, font, controller.pane_split());
-    const auto drawn = core::pane_layouts(
-        client, 96, font, core::PaneSplit{frame.layout, frame.share, frame.gutters});
-    return controller.pane_split().gutters == expected && frame.gutters == expected &&
-           hit.first.gutter == drawn.first.gutter && hit.first.content == drawn.first.content &&
-           content_of(hit.second) == content_of(drawn.second);
+    const auto body =
+        core::pane_layouts(client, 96, core::default_font_size(), controller.pane_split()).first;
+    return app::VisibleLines{
+        body.visible_lines,
+        core::TextViewGeometry{core::width_of(body.content), body.line_height, 96}};
 }
 
-void verify_document_gutters()
+// 描く所（renderer）が frame の値で引く本文の幅。
+[[nodiscard]] std::int32_t drawn_width(const app::EditorFrame &frame)
+{
+    return core::width_of(
+        core::pane_layouts(client, 96, frame.settings.font_size,
+                           core::PaneSplit{frame.layout, frame.share, frame.gutters})
+            .first.content);
+}
+
+// 113 升の長い行の画面行の数（ScriptedTextLayouts は 1 升 10 画素・6 桁の本文 1136 画素に 113 升・
+// 7 桁の 1126 画素に 112 升）。
+[[nodiscard]] std::size_t long_rows(const app::EditorFrame &frame)
+{
+    const auto found = std::ranges::find_if(frame.lines, [](const app::LineView &line)
+                                            { return line.text.size() == 113; });
+    return found == frame.lines.end() ? 0 : found->screen_rows;
+}
+
+// 桁が変わったかを窓は pane_split の値の比べ（pane_arrangement）で知り、本文の寸法を送り直す
+// （follow_split）。比べが変わる・送り直した幅で折り返す・描く幅が送った幅と同じ、を縛る。
+void verify_resent_width(app::EditorController &controller, PaneGutters expected, std::size_t rows,
+                         const char *description)
+{
+    const auto sent = window_view(controller);
+    applied(controller, sent);
+    const auto frame = controller.frame();
+    expect(controller.pane_split().gutters == expected && frame.gutters == expected &&
+               drawn_width(frame) == sent.geometry.width && long_rows(frame) == rows,
+           description);
+}
+
+// 999,999 行（1 行目が 113 升）の文書で、Enter で 7 桁・undo で 6 桁に戻る。
+void verify_digits_follow_edits()
 {
     Editing editing;
-    // 999,999 行と 10,000,000 行（改行だけの本文・行を歩かずに行数だけ大きい）。
-    editing.files().hold_at("C:\\work\\six.txt", Bytes{std::string(999'998, '\n')});
-    editing.files().hold_at("C:\\work\\eight.txt", Bytes{std::string(9'999'999, '\n')});
+    editing.files().hold_at("C:\\work\\six.txt",
+                            Bytes{std::string(113, 'x') + std::string(999'998, '\n')});
     auto &controller = editing.controller();
-    applied(controller, app::VisibleLines{10});
+    applied(controller, window_view(controller));
     applied(controller, app::OpenDocument{work_path("six")});
-    expect(drawn_as_hit(controller, PaneGutters{6, 6}), "999,999 lines keep the six-digit gutter");
+    verify_resent_width(controller, PaneGutters{6, 6}, 1,
+                        "999,999 lines keep the six-digit gutter and its width");
+    const auto six = controller.pane_split();
     applied(controller, app::InsertText{"\n"});
-    expect(drawn_as_hit(controller, PaneGutters{7, 6}),
-           "the 1,000,000th line widens the gutter to seven digits");
-    const auto font = controller.frame().settings.font_size;
-    const auto seven = core::pane_layouts(client, 96, font, controller.pane_split()).first;
-    expect(core::width_of(seven.gutter) == 64 && seven.content.left == seven.gutter.right + 8,
-           "the seven-digit body starts after the wider gutter");
-    applied(controller, app::OpenDocument{work_path("eight")});
-    expect(drawn_as_hit(controller, PaneGutters{8, 6}), "10,000,000 lines take eight digits");
+    expect(!(controller.pane_split() == six),
+           "the 1,000,000th line changes the arrangement the window compares");
+    verify_resent_width(controller, PaneGutters{7, 6}, 2,
+                        "the resent seven-digit width wraps the long line and is the drawn width");
+    const auto seven = controller.pane_split();
+    applied(controller, app::HistoryAction{core::HistoryDirection::undo});
+    expect(!(controller.pane_split() == seven), "undo back to 999,999 lines changes it again");
+    verify_resent_width(controller, PaneGutters{6, 6}, 1,
+                        "undo returns to the six-digit gutter and its width");
+    applied(controller, app::InsertText{"\n"});
     applied(controller, app::SplitPane{core::SplitLayout::vertical});
-    expect(drawn_as_hit(controller, PaneGutters{8, 8}),
+    expect(controller.pane_split().gutters == PaneGutters{7, 7} &&
+               controller.frame().gutters == PaneGutters{7, 7},
            "both panes of the same document take its digits");
     applied(controller, app::NewTab{});
-    expect(drawn_as_hit(controller, PaneGutters{6, 8}),
-           "a short document beside the eight-digit pane keeps six digits on its side");
+    expect(controller.pane_split().gutters == PaneGutters{6, 7} &&
+               controller.frame().gutters == PaneGutters{6, 7},
+           "a short document beside the seven-digit pane keeps six digits on its side");
     applied(controller, app::SwitchPane{});
-    expect(drawn_as_hit(controller, PaneGutters{6, 8}),
+    expect(controller.pane_split().gutters == PaneGutters{6, 7} &&
+               controller.frame().gutters == PaneGutters{6, 7},
            "the digits stay with the panes' positions when the other pane operates");
 }
 } // namespace
@@ -172,6 +206,6 @@ void verify_gutter_width_scope()
     verify_gutter_digits();
     verify_gutter_widths();
     verify_pane_gutters();
-    verify_document_gutters();
+    verify_digits_follow_edits();
 }
 } // namespace nenenib::tests
