@@ -1,5 +1,6 @@
 #include "EditorController.hpp"
 
+#include "AutosaveId.hpp"
 #include "DiagnosticCounts.hpp"
 #include "DiagnosticEdits.hpp"
 #include "DiagnosticNotice.hpp"
@@ -12,6 +13,7 @@
 #include "Language.hpp"
 #include "LanguageServerDocument.hpp"
 #include "LanguageServerLink.hpp"
+#include "LanguageServerPhase.hpp"
 #include "LanguageServerSlot.hpp"
 #include "LanguageServers.hpp"
 #include "LspDiagnostics.hpp"
@@ -319,6 +321,37 @@ void EditorController::close_language_server_documents(LanguageServerSlot slot, 
         close_language_server_document(slot, document, notify);
     }
     documents.clear();
+}
+
+// 名前の変更で動いたタブの文書を閉じる（#2230）。脇のタブの文書は sync が閉じない（切り替えでは
+// 閉じない）ので、ここで閉じないと古い URI のまま残る。lsp=off・子が居なければ何も送らない。
+void EditorController::close_moved_language_documents(std::span<const AutosaveId> moved)
+{
+    if (language_servers_.awake == 0)
+    {
+        return;
+    }
+    for (const LanguageServerSlot slot : language_server_slots)
+    {
+        close_moved_language_documents(slot, moved);
+    }
+}
+
+void EditorController::close_moved_language_documents(LanguageServerSlot slot,
+                                                      std::span<const AutosaveId> moved)
+{
+    auto &link = link_of(slot);
+    const bool notify = link.phase == LanguageServerPhase::running;
+    for (auto document = link.documents.begin(); document != link.documents.end();)
+    {
+        if (std::ranges::find(moved, document->tab) == moved.end())
+        {
+            ++document;
+            continue;
+        }
+        close_language_server_document(slot, *document, notify);
+        document = link.documents.erase(document);
+    }
 }
 
 // アクティブな文書を `didOpen` してある席（文書は高々 1 つの席にだけ開く）。子が居なければ欄を
