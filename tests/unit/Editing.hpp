@@ -13,6 +13,7 @@
 #include "ScriptedClock.hpp"
 #include "ScriptedCodePages.hpp"
 #include "ScriptedDocumentReads.hpp"
+#include "ScriptedFileEntries.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
@@ -246,6 +247,10 @@ class Editing final
     {
         return window_placement_;
     }
+    [[nodiscard]] ScriptedFileEntries &file_entries() noexcept
+    {
+        return file_entries_;
+    }
 
   private:
     [[nodiscard]] nenenib::application::EditorPorts
@@ -294,7 +299,8 @@ class Editing final
                                                  links_,
                                                  language_roots_,
                                                  language_server_search_,
-                                                 window_placement_};
+                                                 window_placement_,
+                                                 file_entries_};
     }
 
     ScriptedAppearance appearance_{Reading{Appearance::dark}};
@@ -328,6 +334,7 @@ class Editing final
     ScriptedLanguageRoots language_roots_;
     ScriptedLanguageServerSearch language_server_search_;
     ScriptedWindowPlacement window_placement_;
+    ScriptedFileEntries file_entries_;
     EditorController controller_;
 };
 } // namespace nenenib::tests
