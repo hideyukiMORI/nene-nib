@@ -829,6 +829,7 @@ void verify_explorer_files_contracts()
     verify_vim_question();
     verify_menu_items();
     verify_menu_opens();
+    verify_explorer_rename_language_servers();
 }
 
 void verify_explorer_files_scope()

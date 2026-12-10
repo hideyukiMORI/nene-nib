@@ -1240,6 +1240,11 @@ class EditorController final
     // 1 本（replace・undo・redo）が本文を置く前に呼び、診断をずらし、開いた文書なら変更を積む。
     void sync_language_server_documents(LanguageServerSlot slot, bool serves);
     void close_language_server_documents(LanguageServerSlot slot, bool notify);
+    // パスの動いたタブ moved（エクスプローラーの名前の変更・#2230）の文書を、running の全部の席
+    // で古い URI のまま `didClose` して診断を片付ける。開き直すのは apply の終わりの sync の 1 本
+    // （アクティブな文書は新しい URI と言語で開き、ほかのタブはアクティブになったときに開く）。
+    void close_moved_language_documents(std::span<const AutosaveId> moved);
+    void close_moved_language_documents(LanguageServerSlot slot, std::span<const AutosaveId> moved);
     void close_language_server_document(LanguageServerSlot slot,
                                         const LanguageServerDocument &document, bool notify);
     void open_language_server_document(LanguageServerSlot slot, AutosaveId tab, std::string uri);

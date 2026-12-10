@@ -207,6 +207,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/WslPlacesTests.cpp tests/unit/EntryNameTests.cpp
     tests/unit/ExplorerTests.cpp
     tests/unit/ExplorerFilesTests.cpp
+    tests/unit/ExplorerRenameLanguageTests.cpp
     tests/unit/EditingPropertyTests.cpp
     tests/unit/ControllerMixedPropertyTests.cpp
     tests/unit/SavedStatePropertyTests.cpp
