@@ -52,6 +52,7 @@ Claude Code / AI エージェントがこのリポジトリで作業するため
 完了の知らせは中身の無い窓メッセージ（番号は `EditorWindowLifecycle.cpp` の `work_message` の 1 か所・#1073 で `EditorWindow.cpp` を 6 翻訳単位に分けた）で、ui は意図 `WorkCompleted` を送り、中身は application が `collect()` で引く。`send` の途中で届いた合図は、いちばん外の `send` の終わりで 1 回だけ送る。
 `WorkCompleted` は Ctrl+Tab の歩き・知らせ・変換・Vim の待ちと録画・`.`・undo を動かさない（入口の `keeps_tab_walk` と `begin_intent`・契約 `--background-work`）。新しい意図を足すときは、この 2 か所にどちらの側かを決めて書く。
 adapters の試験は時計を読まない。待つのは合図の受け皿（セマフォ）で、止まらなければ CTest の `TIMEOUT` で落ちる。
+ごみ箱の結果（`FileEntryPort` の `TrashOutcome`）は `EditorController::reads_held()`（Ctrl+Tab の歩き・IME の変換・Vim の待ち・`map` の左辺の待ち・入力行と Ctrl+P の面）の間は棚 `trash_shelf_` に留めて届けず、それが終わった後の意図の出口の `settle_trashes` で片付ける（ADR 0204 の決定 10）。
 
 ### 最初の frame は WARP で子窓に描く。本窓に WARP を結ばない
 
