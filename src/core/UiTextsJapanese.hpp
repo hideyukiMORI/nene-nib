@@ -223,6 +223,13 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::operation_toggle_fullscreen_name, "全画面表示の切り替え"},
     {UiMessage::operation_toggle_fullscreen_description,
      "窓をモニターの全部に広げるか、元の大きさに戻します"},
+    {UiMessage::operation_indent_to_spaces_name, "字下げを空白にする"},
+    {UiMessage::operation_indent_to_spaces_description,
+     "行頭の字下げの 1 段（Tab 1 つ）を字下げの幅の空白に変えます（選択があれば選択の行だけ）"},
+    {UiMessage::operation_indent_to_tabs_name, "字下げを Tab にする"},
+    {UiMessage::operation_indent_to_tabs_description,
+     "行頭の字下げの 1 段（字下げの幅の空白）を Tab 1 "
+     "つに変え、余りは空白にします（選択があれば選択の行だけ）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},
@@ -685,5 +692,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "起動画面の字がほどけて漂い、左から読み解かれるように元の位置へ戻る"},
     {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
     {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
+    {UiMessage::notice_retab_changed, "{0} 行の字下げを変えました"},
+    {UiMessage::notice_retab_unchanged, "変える字下げがありません"},
+    {UiMessage::notice_retab_too_large, "字下げを変えた後の文書は {0} までです"},
 }};
 } // namespace nenenib::core
