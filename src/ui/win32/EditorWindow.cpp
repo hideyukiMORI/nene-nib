@@ -426,7 +426,7 @@ void EditorWindow::stop_preview_timer()
 }
 
 // 枠を分けた・閉じた（鍵・一覧・Vim の `Ctrl-w`・Ex の `:q`）・境界を動かした・枠を移った（両枠の
-// 大きさが違ってよい）・行番号の欄の桁が変わった（999,999 行 → 1,000,000 行・#1936）ら、操作中の
+// 大きさが違ってよい）・行番号の欄の桁が変わった（99,999 行 → 100,000 行・#1936）ら、操作中の
 // 枠の行数と幅を送り直す（ADR 0148 の決定 8 と 2026-11-22 の追補の決定 3）。1 枠のままで桁の
 // 変わらない打鍵の道は比べるだけ。
 void EditorWindow::follow_split(PaneArrangement previous, application::EditorDelivery &delivery)

@@ -429,7 +429,7 @@ class EditorController final
     [[nodiscard]] core::PaneSplit pane_split() const;
     // 枠ごとの行番号の欄の桁（#1936）。操作中の枠は今の文書、もう 1 つの本文の枠はその文書の
     // 行数（TextBuffer::line_count）を gutter_digits に通す。プレビューの枠・まだ読んでいない文書は
-    // 6 桁。窓の当たりと行数（pane_split）と描画（frame の gutters）が読む 1 本。
+    // 5 桁。窓の当たりと行数（pane_split）と描画（frame の gutters）が読む 1 本。
     [[nodiscard]] core::PaneGutters pane_gutters() const;
     // 見えている字の大きさ（shown_settings と同じ値・焦点の候補が見せていればその値・ADR 0150 の
     // 2026-12-01 の追補の決定 2）。窓がマウスの動くたびに本文の枠の配置を引く口で、delivery も

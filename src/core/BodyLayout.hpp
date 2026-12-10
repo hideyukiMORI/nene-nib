@@ -20,7 +20,7 @@ struct BodyLayout
     std::size_t visible_lines;
 };
 
-// 行番号の欄は 6 桁（gutter_base_digits）の幅。欄と本文の左端を読む所は文書の桁を渡す
+// 行番号の欄は 5 桁（gutter_base_digits）の幅。欄と本文の左端を読む所は文書の桁を渡す
 // pane_layouts（PaneSplit の gutters）か body_layout_in を引く（#1936）。これを引くのは帯・
 // 行の高さ・見えている行数だけを読む所。
 [[nodiscard]] BodyLayout body_layout(std::int32_t width, std::int32_t height, std::uint32_t dpi,
@@ -32,10 +32,10 @@ struct BodyLayout
                                    std::uint32_t dpi) noexcept;
 
 // 帯 band の中に行番号の欄・本文・見えている行数を置く。body_layout と枠の配置（pane_layouts・
-// ADR 0148 の決定 1）が共用する 1 本で、帯の左端と幅は band のものを使う。欄の幅は 6 桁まで
+// ADR 0148 の決定 1）が共用する 1 本で、帯の左端と幅は band のものを使う。欄の幅は 5 桁まで
 // 56 DIP で、digits（gutter_digits）が 1 桁増えるごとに 10 DIP 広がる（字の大きさの倍率を掛ける・
-// #1936）。10 DIP は既定の字体 Cascadia Code の 7 桁目の墨を欄に収める実測の値（tests/ui の
-// GutterLayoutTests が 7・8 桁の先頭の桁の墨を縛る）。
+// #1936・#2248）。10 DIP は既定の字体 Cascadia Code の 6〜8 桁の先頭の桁の墨を欄に収める実測の値
+// （tests/ui の GutterLayoutTests が縛る）。
 [[nodiscard]] BodyLayout body_layout_in(LayoutRect band, std::uint32_t dpi, FontSize font_size,
                                         std::uint8_t digits) noexcept;
 

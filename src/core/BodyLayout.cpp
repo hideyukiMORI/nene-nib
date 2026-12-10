@@ -39,7 +39,7 @@ BodyLayout body_layout_in(LayoutRect band, std::uint32_t dpi, FontSize font_size
     const std::int32_t width = width_of(band);
     const std::int32_t first = band.top + to_pixels(body_top_dips, dpi);
     const auto line_dips = static_cast<std::int32_t>(font_size_dips(font_size) * 1.6F + 0.5F);
-    // 6 桁までは今までの 56 DIP（6 桁以下の見た目を変えない・#1936）。
+    // 5 桁までは今までの 56 DIP（5 桁以下の見た目を変えない・#1936・#2248）。
     const std::int32_t wider = std::max<std::int32_t>(digits - gutter_base_digits, 0);
     const auto gutter_dips = static_cast<std::int32_t>(
         static_cast<float>(gutter_width_dips + wider * gutter_digit_dips) *

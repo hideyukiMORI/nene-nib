@@ -196,10 +196,9 @@ void verify_pixels(IDWriteFactory2 &factory, IDWriteTextFormat *format)
     return widest;
 }
 
-// 欄の幅の見積もり（7 桁から 1 桁ごとに 10 DIP 足す・#1936）が、製品と同じ書式（欄の 12 DIP ×
-// 字の倍率・右寄せ・折り返さない・縦の中央・右の余白の内側の枠）で、7 桁・8 桁の番号の先頭の桁の
-// 墨を欄の内側に収める。6 桁は今の幅のまま（Cascadia Code は 6 桁で 1.75 DIP 出る・変えない）なので
-// 縛らず、墨が枠の左へいちばん出る値を 1 行書く（実測の記録）。
+// 欄の幅の見積もり（5 桁まで 56 DIP・6 桁から 1 桁ごとに 10 DIP 足す・#1936・#2248）が、製品と同じ
+// 書式（欄の 12 DIP × 字の倍率・右寄せ・折り返さない・縦の中央・右の余白の内側の枠）で、5〜8 桁の
+// 番号の先頭の桁の墨を欄の内側に収める。墨が枠の左へいちばん出る値を 1 行書く（実測の記録）。
 void verify_digit_ink(IDWriteFactory2 &factory, const wchar_t *family, core::FontSize size)
 {
     Format format;
@@ -212,7 +211,8 @@ void verify_digit_ink(IDWriteFactory2 &factory, const wchar_t *family, core::Fon
                SUCCEEDED(format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)),
            "the gutter digit format is created like the renderer's");
     constexpr core::LayoutRect band{0, 0, 1000, 400};
-    for (const std::uint8_t digits : {std::uint8_t{6}, std::uint8_t{7}, std::uint8_t{8}})
+    for (const std::uint8_t digits :
+         {std::uint8_t{5}, std::uint8_t{6}, std::uint8_t{7}, std::uint8_t{8}})
     {
         const auto body = core::body_layout_in(band, 96, size, digits);
         const core::LayoutRect room{
@@ -224,8 +224,8 @@ void verify_digit_ink(IDWriteFactory2 &factory, const wchar_t *family, core::Fon
             "  gutter ink of %ls %.1f pt, %u digits in %d DIP: %.2f DIP left of the gutter\n",
             family, static_cast<double>(size.points()), static_cast<unsigned>(digits),
             core::width_of(room), static_cast<double>(ink.value_or(0.0F)));
-        expect(digits < 7 || ink.value_or(1.0F) <= 0.0F,
-               "the leading digit's ink of seven- and eight-digit numbers stays in the gutter");
+        expect(ink.value_or(1.0F) <= 0.0F,
+               "the leading digit's ink of five- to eight-digit numbers stays in the gutter");
     }
 }
 

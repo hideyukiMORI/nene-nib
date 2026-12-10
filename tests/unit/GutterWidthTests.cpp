@@ -48,12 +48,14 @@ constexpr core::LayoutRect client{0, 0, 1200, 800};
 
 void verify_gutter_digits()
 {
-    expect(core::gutter_digits(0) == 6 && core::gutter_digits(1) == 6 &&
-               core::gutter_digits(9) == 6 && core::gutter_digits(10) == 6,
-           "short documents keep the six-digit gutter");
-    expect(core::gutter_digits(99'999) == 6 && core::gutter_digits(100'000) == 6 &&
-               core::gutter_digits(999'999) == 6,
-           "up to 999,999 lines the gutter keeps six digits");
+    expect(core::gutter_digits(0) == 5 && core::gutter_digits(1) == 5 &&
+               core::gutter_digits(9) == 5 && core::gutter_digits(10) == 5,
+           "short documents keep the five-digit gutter");
+    expect(core::gutter_digits(9'999) == 5 && core::gutter_digits(10'000) == 5 &&
+               core::gutter_digits(99'999) == 5,
+           "up to 99,999 lines the gutter keeps five digits");
+    expect(core::gutter_digits(100'000) == 6 && core::gutter_digits(999'999) == 6,
+           "six-digit line counts take six digits");
     expect(core::gutter_digits(1'000'000) == 7 && core::gutter_digits(9'999'999) == 7,
            "seven-digit line counts take seven digits");
     expect(core::gutter_digits(10'000'000) == 8 && core::gutter_digits(16'777'216) == 8,
@@ -65,30 +67,32 @@ void verify_gutter_digits()
 void verify_gutter_widths()
 {
     const auto font = core::default_font_size();
-    const auto six = core::body_layout_in(band, 96, font, 6);
+    const auto five = core::body_layout_in(band, 96, font, 5);
     const auto today = core::body_layout(640, 360, 96, font);
-    expect(six.gutter == today.gutter && six.content == today.content &&
-               core::width_of(six.gutter) == 56,
-           "six digits keep the 56 DIP gutter of body_layout");
-    expect(core::body_layout_in(band, 96, font, 1).gutter == six.gutter,
-           "fewer digits than six never narrow the gutter");
+    expect(five.gutter == today.gutter && five.content == today.content &&
+               core::width_of(five.gutter) == 56,
+           "five digits keep the 56 DIP gutter of body_layout");
+    expect(core::body_layout_in(band, 96, font, 1).gutter == five.gutter,
+           "fewer digits than five never narrow the gutter");
+    const auto six = core::body_layout_in(band, 96, font, 6);
     const auto seven = core::body_layout_in(band, 96, font, 7);
     const auto eight = core::body_layout_in(band, 96, font, 8);
-    expect(core::width_of(seven.gutter) == 66 && core::width_of(eight.gutter) == 76,
-           "each digit past six widens the gutter by 10 DIP");
-    const auto padding = six.content.left - six.gutter.right;
-    expect(seven.content.left - seven.gutter.right == padding &&
+    expect(core::width_of(six.gutter) == 66 && core::width_of(seven.gutter) == 76 &&
+               core::width_of(eight.gutter) == 86,
+           "each digit past five widens the gutter by 10 DIP");
+    const auto padding = five.content.left - five.gutter.right;
+    expect(six.content.left - six.gutter.right == padding &&
                eight.content.left - eight.gutter.right == padding,
            "the body starts the same padding after the wider gutter");
-    expect(eight.line_height == six.line_height && eight.visible_lines == six.visible_lines &&
-               eight.content.right == six.content.right,
+    expect(eight.line_height == five.line_height && eight.visible_lines == five.visible_lines &&
+               eight.content.right == five.content.right,
            "the digits change only the gutter and the body's left edge");
     expect(core::width_of(core::body_layout_in(band, 120, font, 8).gutter) ==
-               core::to_pixels(76, 120),
+               core::to_pixels(86, 120),
            "the wider gutter scales with the DPI");
     const auto large = core::FontSize::from_points(40).value();
-    expect(core::width_of(core::body_layout_in(band, 96, large, 8).gutter) >
-               core::width_of(core::body_layout_in(band, 96, large, 6).gutter),
+    expect(core::width_of(core::body_layout_in(band, 96, large, 6).gutter) >
+               core::width_of(core::body_layout_in(band, 96, large, 5).gutter),
            "the wider gutter follows the font size");
 }
 
@@ -101,13 +105,13 @@ void verify_pane_gutters()
 {
     const auto font = core::default_font_size();
     const auto one =
-        core::pane_layouts(client, 96, font, core::PaneSplit{core::SplitLayout::none, {}, {7, 6}});
-    expect(core::width_of(one.first.gutter) == 66 && !one.second.has_value(),
+        core::pane_layouts(client, 96, font, core::PaneSplit{core::SplitLayout::none, {}, {7, 5}});
+    expect(core::width_of(one.first.gutter) == 76 && !one.second.has_value(),
            "one pane takes the first side's digits");
     const auto two = core::pane_layouts(client, 96, font,
-                                        core::PaneSplit{core::SplitLayout::vertical, {}, {6, 8}});
+                                        core::PaneSplit{core::SplitLayout::vertical, {}, {5, 8}});
     expect(two.second.has_value() && core::width_of(two.first.gutter) == 56 &&
-               core::width_of(two.second.value().gutter) == 76,
+               core::width_of(two.second.value().gutter) == 86,
            "each pane takes its own digits");
     const auto even =
         core::pane_layouts(client, 96, font, core::PaneSplit{core::SplitLayout::vertical});
@@ -141,8 +145,8 @@ void verify_pane_gutters()
             .first.content);
 }
 
-// 113 升の長い行の画面行の数（ScriptedTextLayouts は 1 升 10 画素・6 桁の本文 1136 画素に 113 升・
-// 7 桁の 1126 画素に 112 升）。
+// 113 升の長い行の画面行の数（ScriptedTextLayouts は 1 升 10 画素・5 桁の本文 1136 画素に 113 升・
+// 6 桁の 1126 画素に 112 升）。
 [[nodiscard]] std::size_t long_rows(const app::EditorFrame &frame)
 {
     const auto found = std::ranges::find_if(frame.lines, [](const app::LineView &line)
@@ -163,40 +167,40 @@ void verify_resent_width(app::EditorController &controller, PaneGutters expected
            description);
 }
 
-// 999,999 行（1 行目が 113 升）の文書で、Enter で 7 桁・undo で 6 桁に戻る。
+// 99,999 行（1 行目が 113 升）の文書で、Enter で 6 桁・undo で 5 桁に戻る（#2248）。
 void verify_digits_follow_edits()
 {
     Editing editing;
-    editing.files().hold_at("C:\\work\\six.txt",
-                            Bytes{std::string(113, 'x') + std::string(999'998, '\n')});
+    editing.files().hold_at("C:\\work\\five.txt",
+                            Bytes{std::string(113, 'x') + std::string(99'998, '\n')});
     auto &controller = editing.controller();
     applied(controller, window_view(controller));
-    applied(controller, app::OpenDocument{work_path("six")});
-    verify_resent_width(controller, PaneGutters{6, 6}, 1,
-                        "999,999 lines keep the six-digit gutter and its width");
-    const auto six = controller.pane_split();
+    applied(controller, app::OpenDocument{work_path("five")});
+    verify_resent_width(controller, PaneGutters{5, 5}, 1,
+                        "99,999 lines keep the five-digit gutter and its width");
+    const auto five = controller.pane_split();
     applied(controller, app::InsertText{"\n"});
-    expect(!(controller.pane_split() == six),
-           "the 1,000,000th line changes the arrangement the window compares");
-    verify_resent_width(controller, PaneGutters{7, 6}, 2,
-                        "the resent seven-digit width wraps the long line and is the drawn width");
-    const auto seven = controller.pane_split();
+    expect(!(controller.pane_split() == five),
+           "the 100,000th line changes the arrangement the window compares");
+    verify_resent_width(controller, PaneGutters{6, 5}, 2,
+                        "the resent six-digit width wraps the long line and is the drawn width");
+    const auto six = controller.pane_split();
     applied(controller, app::HistoryAction{core::HistoryDirection::undo});
-    expect(!(controller.pane_split() == seven), "undo back to 999,999 lines changes it again");
-    verify_resent_width(controller, PaneGutters{6, 6}, 1,
-                        "undo returns to the six-digit gutter and its width");
+    expect(!(controller.pane_split() == six), "undo back to 99,999 lines changes it again");
+    verify_resent_width(controller, PaneGutters{5, 5}, 1,
+                        "undo returns to the five-digit gutter and its width");
     applied(controller, app::InsertText{"\n"});
     applied(controller, app::SplitPane{core::SplitLayout::vertical});
-    expect(controller.pane_split().gutters == PaneGutters{7, 7} &&
-               controller.frame().gutters == PaneGutters{7, 7},
+    expect(controller.pane_split().gutters == PaneGutters{6, 6} &&
+               controller.frame().gutters == PaneGutters{6, 6},
            "both panes of the same document take its digits");
     applied(controller, app::NewTab{});
-    expect(controller.pane_split().gutters == PaneGutters{6, 7} &&
-               controller.frame().gutters == PaneGutters{6, 7},
-           "a short document beside the seven-digit pane keeps six digits on its side");
+    expect(controller.pane_split().gutters == PaneGutters{5, 6} &&
+               controller.frame().gutters == PaneGutters{5, 6},
+           "a short document beside the six-digit pane keeps five digits on its side");
     applied(controller, app::SwitchPane{});
-    expect(controller.pane_split().gutters == PaneGutters{6, 7} &&
-               controller.frame().gutters == PaneGutters{6, 7},
+    expect(controller.pane_split().gutters == PaneGutters{5, 6} &&
+               controller.frame().gutters == PaneGutters{5, 6},
            "the digits stay with the panes' positions when the other pane operates");
 }
 } // namespace
