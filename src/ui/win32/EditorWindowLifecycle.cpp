@@ -73,6 +73,10 @@ constexpr std::array<UINT, 11> pointer_messages{
 // が既定処理へ渡す。
 constexpr std::array<UINT, 6> key_messages{WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP,
                                            WM_CHAR,    WM_KILLFOCUS,  WM_ACTIVATE};
+// 窓の大きさ・位置・画面の構成・DPI・外観の通知（frame_message の 1 本へ）。WM_MOVE と
+// WM_DISPLAYCHANGE は全画面の合わせ直し（#2234・ADR 0199 の 2026-12-10 の追補の決定 5）。
+constexpr std::array<UINT, 6> frame_messages{WM_GETMINMAXINFO, WM_SETTINGCHANGE, WM_SIZE,
+                                             WM_MOVE,          WM_DISPLAYCHANGE, WM_DPICHANGED};
 
 // 窓の class を登録する（#1580・ADR 0185）。
 // アイコンは exe の resource を共有で引くだけ（LR_SHARED）。ファイルを読まず、解放もしない。
@@ -350,6 +354,10 @@ LRESULT EditorWindow::dispatch(UINT message, WPARAM word, LPARAM data) noexcept
     {
         return key_message(message, word, data);
     }
+    if (std::ranges::find(frame_messages, message) != frame_messages.end())
+    {
+        return frame_message(message, word, data);
+    }
     // OS のメッセージ番号は開いた集合なので、既定分岐だけは許される（CPP-017）。
     switch (message)
     {
@@ -366,11 +374,6 @@ LRESULT EditorWindow::dispatch(UINT message, WPARAM word, LPARAM data) noexcept
     case WM_NCLBUTTONDBLCLK:
     case WM_NCLBUTTONUP:
         return press_caption(message, word, data);
-    case WM_GETMINMAXINFO:
-    case WM_SETTINGCHANGE:
-    case WM_SIZE:
-    case WM_DPICHANGED:
-        return frame_message(message, word, data);
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT:
@@ -419,7 +422,7 @@ LRESULT EditorWindow::lifetime_message(UINT message, WPARAM word, LPARAM data)
             // （ADR 0133 の追補 #1340）。
             close_through(ClosingRoute::session_ends,
                           application::EndSession{.reason = application::SessionEnd::window_closed,
-                                                  .placement = window_placement_of(window_)});
+                                                  .placement = fullscreen_.placement_of(window_)});
         }
         return 0;
     case WM_DESTROY:
@@ -456,7 +459,9 @@ LRESULT EditorWindow::calculate_client(WPARAM word, LPARAM data) noexcept
         return DefWindowProcW(window_, WM_NCCALCSIZE, word, data);
     }
     // 枠を 0 にして client を窓全体に広げる。最大化のときだけ縁の分を内側へ寄せる（ADR 0008）。
-    if (IsZoomed(window_) != 0)
+    // 全画面の間は最大化から入っても寄せない（client ＝ モニターの全部・ADR 0199 の 2026-12-10 の
+    // 追補の決定 5）。
+    if (fullscreen_.insets_client(window_))
     {
         auto *parameters = std::bit_cast<NCCALCSIZE_PARAMS *>(data);
         const int border = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi_) +
@@ -584,8 +589,9 @@ void EditorWindow::leave(application::SessionEnd reason)
                       .unsaved_discarded =
                           !unsaved_kept_ &&
                           application::next_unsaved_tab(controller_.documents(), 0).has_value(),
-                      // 隠す段の前に読む（ADR 0199 の決定 7）。
-                      .placement = window_placement_of(window_)});
+                      // 隠す段の前に読む（ADR 0199 の決定 7）。全画面の間は入る前の置き方
+                      // （2026-12-10 の追補の決定 6）。
+                      .placement = fullscreen_.placement_of(window_)});
 }
 
 void EditorWindow::close_through(ClosingRoute route, const application::EndSession &intent)
@@ -675,10 +681,11 @@ void EditorWindow::change_dpi(WPARAM word, LPARAM data)
     // 境のドラッグ中に DPI が変わったら、Esc と同じく押す前の幅へ戻す（#1387 の F-4）。
     static_cast<void>(cancel_explorer_divider());
     dpi_ = static_cast<UINT>((word >> 16U) & 0xFFFFU);
-    const auto *suggested = std::bit_cast<const RECT *>(data);
-    SetWindowPos(window_, nullptr, suggested->left, suggested->top,
-                 suggested->right - suggested->left, suggested->bottom - suggested->top,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
+    // 全画面の間は勧めの矩形の代わりに、その矩形の載るモニターの全部（ADR 0199 の 2026-12-10 の
+    // 追補の決定 5）。
+    const RECT placed = fullscreen_.dpi_bounds(*std::bit_cast<const RECT *>(data));
+    SetWindowPos(window_, nullptr, placed.left, placed.top, placed.right - placed.left,
+                 placed.bottom - placed.top, SWP_NOZORDER | SWP_NOACTIVATE);
     if (renderer_ != nullptr && !renderer_->set_dpi(dpi_) && !recover())
     {
         abandon();

@@ -206,6 +206,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::operation_toggle_comment_name, "切换行注释"},
     {UiMessage::operation_toggle_comment_description,
      "将光标所在行或选中的行注释掉（若全部已是注释则取消注释）"},
+    {UiMessage::operation_toggle_fullscreen_name, "切换全屏显示"},
+    {UiMessage::operation_toggle_fullscreen_description, "将窗口铺满整个显示器，或恢复原来的大小"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
