@@ -49,10 +49,12 @@
 #include "TestSupport.hpp"
 #include "TextEncoding.hpp"
 #include "TrashOutcome.hpp"
+#include "VimCharacter.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
 #include "VimMode.hpp"
 #include "VimModeSet.hpp"
+#include "VimSpecialKey.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
@@ -479,10 +481,11 @@ void verify_trash_keeps_recording_dot_and_undo()
 }
 
 // アクティブのタブが閉じる足場（レビュー m-A・n-B）。C:\proj の面を読み、無題に vim_text を打ち、
-// 保存済みの README.md を開いてアクティブにする。Vim のモードにして before を README.md で打ち、
-// saves なら保存する。木で README.md を d → y でごみ箱へ頼み、成功の結果を仕込む（合図はまだ
-// 送らない）。返すのはタブの数。
-std::size_t active_trash_waiting(Editing &editing, std::string_view before, bool saves)
+// 保存済みの README.md（中身は readme）を開いてアクティブにする。Vim のモードにして before を
+// README.md で打ち、saves なら保存する。木で README.md を d → y でごみ箱へ頼み、成功の結果を
+// 仕込む（合図はまだ送らない）。返すのはタブの数。
+std::size_t active_trash_waiting(Editing &editing, std::string_view before, bool saves,
+                                 std::string_view readme = "readme words")
 {
     auto &controller = editing.controller();
     applied(controller, app::VisibleLines{10});
@@ -494,7 +497,7 @@ std::size_t active_trash_waiting(Editing &editing, std::string_view before, bool
     editing.folders().serve(std::move(batch));
     applied(controller, WorkCompleted{});
     applied(controller, app::InsertText{std::string(vim_text)});
-    editing.files().hold_at("C:\\proj\\README.md", Bytes{"readme words"});
+    editing.files().hold_at("C:\\proj\\README.md", Bytes{std::string(readme)});
     applied(controller, app::OpenDocument{core::FilePath::parse("C:\\proj\\README.md").value()});
     applied(controller, app::SelectEditMode{core::EditMode::vim});
     vim_replay(controller, before);
@@ -558,6 +561,134 @@ void verify_trash_waits_for_input_line_and_map()
                mapped.controller().vim_state().mode == core::VimMode::normal &&
                whole_vim_body(mapped.controller()) == vim_text,
            "the map finishes on README.md and the trash result settles after it");
+}
+
+// イージーモーションの印が出ている間と、INSERT の `Ctrl-o` の後の 1 命令を待つ間に届いた結果も、
+// アクティブのタブを閉じず印と待ちを消さない。待ちを終えた鍵の意図の出口で片付ける（#2241・
+// 「使う人が途中か」の判定は vim_waits_for_key の 1 本）。
+void verify_trash_waits_for_labels_and_insert_pause()
+{
+    Editing labeled(explorer_at_project());
+    const auto labeled_tabs = active_trash_waiting(labeled, "", false, "ab cd ef");
+    const auto press = [](Editing &editing, core::VimKey key)
+    { return editing.controller().apply_frame(app::VimKeyPress{std::move(key)}); };
+    const auto character = [](char32_t code) { return core::VimKey{core::VimCharacter{code}}; };
+    static_cast<void>(press(labeled, character(U'\\')));
+    static_cast<void>(press(labeled, character(U'\\')));
+    static_cast<void>(press(labeled, character(U'w')));
+    const std::string marking = printed(labeled.controller().frame());
+    expect(labeled.controller().vim_state().easy_motion.has_value() &&
+               marking == printed(labeled.controller().apply_frame(WorkCompleted{})) &&
+               labeled.controller().vim_state().easy_motion.has_value(),
+           "a trash result while the motion labels are shown keeps the labels and the tab");
+    const auto jumped = press(labeled, character(U'a'));
+    expect(trash_settled(labeled, jumped, labeled_tabs) &&
+               !labeled.controller().vim_state().easy_motion.has_value() &&
+               whole_vim_body(labeled.controller()) == vim_text,
+           "the label key jumps on README.md and the trash result settles after it");
+    Editing paused(explorer_at_project());
+    const auto paused_tabs = active_trash_waiting(paused, "", false);
+    static_cast<void>(press(paused, character(U'i')));
+    static_cast<void>(press(paused, core::VimKey{core::VimSpecialKey::control_o}));
+    const std::string pausing = printed(paused.controller().frame());
+    expect(paused.controller().vim_state().insert_restart.has_value() &&
+               pausing == printed(paused.controller().apply_frame(WorkCompleted{})) &&
+               paused.controller().vim_state().insert_restart.has_value(),
+           "a trash result while INSERT's Ctrl-o waits keeps the wait and the tab");
+    const auto moved = press(paused, character(U'w'));
+    expect(trash_settled(paused, moved, paused_tabs) &&
+               whole_vim_body(paused.controller()) == vim_text,
+           "the one command finishes on README.md and the trash result settles after it");
+}
+
+// `<C-o><C-v>I` の INSERT（印は命令を待つ段のまま・打った `<C-o>c` は印を消す・ADR 0182 の決定 4）
+// は打っている最中なので留めない。`<C-o>v` の
+// VISUAL は命令の途中なので留め、Esc で命令が終わった出口で片付ける（#2241 のレビュー n-2）。
+void verify_trash_follows_insert_pause_modes()
+{
+    const auto press = [](Editing &editing, core::VimKey key)
+    { return editing.controller().apply_frame(app::VimKeyPress{std::move(key)}); };
+    const auto character = [](char32_t code) { return core::VimKey{core::VimCharacter{code}}; };
+    const auto control_o = core::VimKey{core::VimSpecialKey::control_o};
+    Editing block(explorer_at_project());
+    const auto block_tabs = active_trash_waiting(block, "", false);
+    static_cast<void>(press(block, character(U'i')));
+    static_cast<void>(press(block, control_o));
+    static_cast<void>(press(block, core::VimKey{core::VimSpecialKey::control_v}));
+    static_cast<void>(press(block, character(U'I')));
+    const bool inserting = block.controller().vim_state().mode == core::VimMode::insert &&
+                           block.controller().vim_state().insert_restart.has_value();
+    expect(inserting &&
+               trash_settled(block, block.controller().apply_frame(WorkCompleted{}), block_tabs),
+           "a trash result during the INSERT of <C-o><C-v>I (the mark still waits) settles at "
+           "once");
+    Editing selecting(explorer_at_project());
+    const auto selecting_tabs = active_trash_waiting(selecting, "", false);
+    static_cast<void>(press(selecting, character(U'i')));
+    static_cast<void>(press(selecting, control_o));
+    static_cast<void>(press(selecting, character(U'v')));
+    const std::string visual = printed(selecting.controller().frame());
+    expect(selecting.controller().vim_state().mode == core::VimMode::visual &&
+               visual == printed(selecting.controller().apply_frame(WorkCompleted{})),
+           "a trash result during the VISUAL of <C-o>v keeps the selection and the tab");
+    const auto escaped = press(selecting, core::VimKey{core::VimSpecialKey::escape});
+    expect(trash_settled(selecting, escaped, selecting_tabs),
+           "the trash result settles once the VISUAL of <C-o>v ends");
+}
+
+// 使う人が自分で頼んだ開く（木の Enter）は、INSERT の `Ctrl-o` の待ちとイージーモーションの印への
+// 割り込み（ADR 0182 の決定 8）。待ちを捨ててすぐ開く（#2241 のレビュー m-1）。木の行を先に選び、
+// before を打ってから 1 つの意図（Enter）で開く。
+[[nodiscard]] EditorFrame
+opened_while_waiting(Editing &editing, std::initializer_list<core::VimKey> before, bool &waited)
+{
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{10});
+    app::FolderBatch batch{
+        editing.folders().requests().back().ticket, {}, app::FolderProgress::complete};
+    batch.entries = {
+        app::FolderEntry{core::FilePath::parse("C:\\proj\\src").value(), true, false},
+        app::FolderEntry{core::FilePath::parse("C:\\proj\\README.md").value(), false, false}};
+    editing.folders().serve(std::move(batch));
+    applied(controller, WorkCompleted{});
+    applied(controller, app::InsertText{std::string(vim_text)});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    editing.files().hold_at("C:\\proj\\README.md", Bytes{"readme words"});
+    applied(controller, app::ExplorerKey{app::ExplorerKeyKind::home});
+    applied(controller, app::ExplorerKey{app::ExplorerKeyKind::j});
+    for (const core::VimKey &key : before)
+    {
+        applied(controller, app::VimKeyPress{key});
+    }
+    const auto &vim = controller.vim_state();
+    waited = vim.easy_motion.has_value() || vim.insert_restart.has_value();
+    return controller.apply_frame(app::ExplorerKey{app::ExplorerKeyKind::enter});
+}
+
+void verify_open_interrupts_insert_pause_and_labels()
+{
+    const auto opened = [](Editing &editing, const EditorFrame &frame)
+    {
+        const auto &vim = editing.controller().vim_state();
+        return frame.document.path.has_value() &&
+               std::string(frame.document.path.value().text()) == "C:\\proj\\README.md" &&
+               vim.mode == core::VimMode::normal && !vim.insert_restart.has_value() &&
+               !vim.easy_motion.has_value() && !vim.input_wait.has_value();
+    };
+    const auto character = [](char32_t code) { return core::VimKey{core::VimCharacter{code}}; };
+    bool paused_waited = false;
+    Editing paused(explorer_at_project());
+    const auto paused_frame = opened_while_waiting(
+        paused, {character(U'i'), core::VimKey{core::VimSpecialKey::control_o}}, paused_waited);
+    expect(paused_waited && opened(paused, paused_frame),
+           "opening from the tree while INSERT's Ctrl-o waits drops the wait and opens at once");
+    bool labeled_waited = false;
+    Editing labeled(explorer_at_project());
+    const auto labeled_frame = opened_while_waiting(
+        labeled, {character(U'0'), character(U'\\'), character(U'\\'), character(U'w')},
+        labeled_waited);
+    expect(labeled_waited && opened(labeled, labeled_frame),
+           "opening from the tree while the motion labels are shown drops them and opens at once");
 }
 
 // アクティブの保存済みのタブがごみ箱の結果で閉じても、録画・`.`・undo は使う人がそのタブを閉じた
@@ -994,6 +1125,9 @@ void verify_background_work_contracts()
     verify_trash_waits_for_walk_composition_and_vim();
     verify_trash_keeps_recording_dot_and_undo();
     verify_trash_waits_for_input_line_and_map();
+    verify_trash_waits_for_labels_and_insert_pause();
+    verify_trash_follows_insert_pause_modes();
+    verify_open_interrupts_insert_pause_and_labels();
     verify_active_trash_keeps_recording_dot_and_undo();
     verify_folder_quiet_paths();
     verify_folder_tail();

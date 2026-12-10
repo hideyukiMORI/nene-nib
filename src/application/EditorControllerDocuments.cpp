@@ -14,7 +14,6 @@
 #include "DocumentReading.hpp"
 #include "DocumentState.hpp"
 #include "DocumentView.hpp"
-#include "EditMode.hpp"
 #include "EditorOperation.hpp"
 #include "EditorState.hpp"
 #include "ExDocumentRequest.hpp"
@@ -324,16 +323,6 @@ utf16_parts(std::string_view source, std::string_view mark, core::ByteOrder orde
 }
 
 // 開く要求か（まだ読んでいないタブの読みでないか・追補 1）。
-// Vim の待ち（回数・オペレータ・次の 1 鍵・選んだレジスタ）の最中か（ADR 0159 の追補 5）。待ちを
-// 終える鍵の意図の終わりで留めた結果を採る。
-[[nodiscard]] bool vim_waiting(const EditorState &state) noexcept
-{
-    const core::VimState &vim = state.vim();
-    return state.mode() == core::EditMode::vim &&
-           (vim.count.has_value() || vim.pending.has_value() || vim.input_wait.has_value() ||
-            vim.selected_register.has_value());
-}
-
 [[nodiscard]] bool opens(const DocumentReading &reading) noexcept
 {
     return std::holds_alternative<OpenRequest>(reading.target);
@@ -841,6 +830,9 @@ bool EditorController::blank_untitled() const
 void EditorController::open_document(const core::FilePath &path, OpenFailureReply reply,
                                      OpenedAs opened_as)
 {
+    // 使う人が頼んだ開くは、INSERT の `Ctrl-o` の待ちとイージーモーションの印への割り込み（開けば
+    // タブが替わって印は捨てられるので、読みを留めて守る物が無い・#2241 のレビュー m-1）。
+    interrupt_vim_wait_for_open();
     if (joined_reading(path, opened_as))
     {
         return;
@@ -933,13 +925,14 @@ bool EditorController::reads_held() const noexcept
     return user_midway() || state_.command_input().has_value();
 }
 
-// 使う人の操作の途中（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち・map の左辺の待ち）。揃った
-// 読みとごみ箱の結果（#1014 のレビュー m-3・2 回目のレビュー n-A）は、これが終わった後の意図の
-// 出口で採る（待ちの鍵は後で今のタブへ流れるので、その間にタブを替えない）。
+// 使う人の操作の途中（Ctrl+Tab の歩き・本文の IME の変換・Vim が次の鍵を待つ間）。揃った読みと
+// ごみ箱の結果（#1014 のレビュー m-3・2 回目のレビュー n-A）は、これが終わった後の意図の出口で
+// 採る（待ちの鍵は後で今のタブへ流れるので、その間にタブを替えない）。Vim の待ちは
+// vim_waits_for_key の 1 本（map の左辺・イージーモーションの印・INSERT の `Ctrl-o` を含む・
+// #2241）で、ここに待ちの種類を並べない。
 bool EditorController::user_midway() const noexcept
 {
-    return state_.tab_walking() || state_.composition().has_value() || vim_waiting(state_) ||
-           !state_.key_map_pending().empty();
+    return state_.tab_walking() || state_.composition().has_value() || vim_waits_for_key();
 }
 
 // 留めた結果を頼んだ順に採る（追補 2・4）。開く要求は先に頼んだ開く要求が揃うまで待ち、

@@ -292,6 +292,11 @@ bool vim_insert_paused(const VimState &state) noexcept
            state.insert_restart.value().phase != VimInsertRestartPhase::restarted;
 }
 
+bool vim_command_paused(const VimState &state) noexcept
+{
+    return state.mode != VimMode::insert && vim_insert_paused(state);
+}
+
 bool vim_insert_restart_due(const VimState &state) noexcept
 {
     return state.insert_restart.has_value() &&
