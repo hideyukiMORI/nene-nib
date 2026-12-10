@@ -28,6 +28,11 @@ class TextBuffer;
 [[nodiscard]] std::optional<std::string> vim_retabbed_line(std::string_view line, bool bang,
                                                            bool expand_tab);
 
+// 行 line の行頭の空白と Tab の列（窓を足しながら読む・行の全体が空白なら行の全体）。行の残りは
+// 写さない（巨大な行でも字下げの分だけ）。F1 の操作と通常モードの Tab / Shift+Tab / Backspace
+// （#2250）が共用する 1 本。
+[[nodiscard]] std::string leading_indent(const TextBuffer &text, LineNumber line);
+
 // 行頭の字下げ indent（空白と Tab だけの列）の段の数と余りの空白の数（F1 の操作の数え方の 1 本・
 // #2231 のレビュー M1 の裁定）。Tab は位置に依らず 1 つで 1 段、空白は並びの位置に依らず全部の数を
 // width（字下げの幅・0 は 1 として読む）で割った商が段で余りが空白。

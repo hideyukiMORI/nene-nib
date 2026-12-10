@@ -174,6 +174,17 @@ In HTML, XML, PHP, and Markdown documents, a short form such as `ul>li.item*3` (
 
 After the expansion, the caret stops in the first empty attribute or empty tag. When there is a placeholder value, such as `text` in `input`, the value is selected, so typing replaces it (in Vim mode's INSERT, the caret stops at the start of the value). For something with no place to stop, such as `br`, the caret stops at the end of the expansion. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. It has no key yet.
 
+## Indent with the Tab key
+
+*new in 1.4.0* In Basic mode, `Tab`, `Shift+Tab` and `Backspace` handle indentation as VS Code does. The indent width and whether to write spaces or Tabs follow **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings** (the same values as `:set shiftwidth` and `:set expandtab` in Vim mode). If you have not changed them (Tabs), `Tab` and `Backspace` without a selection still type one Tab and delete one character.
+
+- `Tab` without a selection, when indenting with spaces, types spaces up to the next indent position. On a line of only spaces and Tabs (or an empty line) that does not start with one level of spaces, it makes the line one level of spaces.
+- With part of one line selected, `Tab` replaces the selection with the spaces up to the next indent position (one Tab when indenting with Tabs).
+- With a selection over two or more lines, or of a whole line, `Tab` indents the selected lines one level. `Shift+Tab` takes one level off the selected lines (the caret line without a selection). A selection that ends at the start of a line leaves that line out. With two or more lines, empty lines get no indent.
+- One level is the indent width of spaces when indenting with spaces, and one Tab when indenting with Tabs. An indent at an odd position goes to the next (or previous) level position.
+- When indenting with spaces, `Backspace` inside the indentation at the start of a line deletes back to the previous indent position.
+- After indenting lines, the same lines stay selected. One `Ctrl+Z` undoes it.
+
 ## Turn indentation into Tabs or spaces
 
 *new in 1.4.0* Choose "Indent with Spaces" or "Indent with Tabs" from the `F1` list to change the indentation at the start of lines in one go. With a selection, only the lines the selection touches change (a selection that ends at the start of a line leaves that line out); without one, the whole document changes. Tabs and spaces inside a line are left alone. Both commands work in either mode. They have no key yet.
