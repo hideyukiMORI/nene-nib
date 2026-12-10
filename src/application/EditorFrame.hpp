@@ -30,6 +30,7 @@
 #include "OperationGuide.hpp"
 #include "OtherFrame.hpp"
 #include "Palette.hpp"
+#include "PaneGutters.hpp"
 #include "PaneSide.hpp"
 #include "PreviewFrame.hpp"
 #include "SettingsIssue.hpp"
@@ -139,6 +140,9 @@ struct EditorFrame
     // 境界の位置（ADR 0148 の 2026-11-22 の追補の決定 1）。描く所は PaneSplit{layout, share} で
     // pane_layouts を引く。
     core::SplitShare share{};
+    // 枠ごとの行番号の欄の桁（#1936）。描く所は PaneSplit{layout, share, gutters} で pane_layouts
+    // を 引く（窓の当たりと同じ EditorController::pane_gutters の値）。
+    core::PaneGutters gutters{};
     core::PaneSide active_side = core::PaneSide::first;
     // 本文の枠かプレビューの枠（ADR 0155 の決定 1・11）。
     std::optional<OtherFrame> other{};

@@ -55,10 +55,11 @@ constexpr application::PrintPaper a4{794, 1123};
     // 題名と字体を先に作り、本文の共有は最後に作る（途中の value() の前に確保しない）。
     auto title = core::DisplayText::parse("sample.cpp").value();
     auto family = core::DisplayText::parse("Consolas").value();
+    const auto lines = static_cast<std::size_t>(std::ranges::count(text, '\n')) + 1;
     auto body = std::make_shared<const std::string>(std::move(text));
-    return application::PrintJob{std::move(body), core::LineEnding::lf, std::move(title),
-                                 language,        std::move(family),    core::default_font_size(),
-                                 gutter};
+    return application::PrintJob{
+        std::move(body),   core::LineEnding::lf,      std::move(title), language,
+        std::move(family), core::default_font_size(), gutter,           lines};
 }
 
 // メモリの WIC bitmap の描画先の device（tests/ui の SoftwareTarget と同じ土台・GPU を使わない）。

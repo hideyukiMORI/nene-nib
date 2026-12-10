@@ -8,6 +8,7 @@
 #include "BodyLayout.hpp"
 #include "Direct2DRendererDetail.hpp"
 #include "EditorSettings.hpp"
+#include "GutterDigits.hpp"
 #include "LayoutRect.hpp"
 #include "Palette.hpp"
 #include "PaneEmphasis.hpp"
@@ -69,7 +70,8 @@ constexpr auto height = static_cast<std::int32_t>(SoftwareTarget::height);
 
 [[nodiscard]] core::BodyLayout pane_in(core::LayoutRect band)
 {
-    return core::body_layout_in(band, dpi, core::default_editor_settings().font_size);
+    return core::body_layout_in(band, dpi, core::default_editor_settings().font_size,
+                                core::gutter_base_digits);
 }
 
 // 左右（vertical）か上下（horizontal）の 2 枠。境は 1 画素。none は 1 枠。
