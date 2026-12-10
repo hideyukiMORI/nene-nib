@@ -204,10 +204,11 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "エクスプローラーで開いているフォルダの中身を読み直します（エクスプローラーの R と同じ）"},
     {UiMessage::operation_indent_to_spaces_name, "字下げを空白にする"},
     {UiMessage::operation_indent_to_spaces_description,
-     "行頭の字下げの Tab を同じ幅の空白に変えます（選択があれば選択の行だけ）"},
+     "行頭の字下げの 1 段（Tab 1 つ）を字下げの幅の空白に変えます（選択があれば選択の行だけ）"},
     {UiMessage::operation_indent_to_tabs_name, "字下げを Tab にする"},
     {UiMessage::operation_indent_to_tabs_description,
-     "行頭の字下げを字下げの幅ごとの Tab に変え、余りは空白にします（選択があれば選択の行だけ）"},
+     "行頭の字下げの 1 段（字下げの幅の空白）を Tab 1 "
+     "つに変え、余りは空白にします（選択があれば選択の行だけ）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},

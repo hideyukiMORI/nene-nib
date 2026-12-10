@@ -28,9 +28,16 @@ class TextBuffer;
 [[nodiscard]] std::optional<std::string> vim_retabbed_line(std::string_view line, bool bang,
                                                            bool expand_tab);
 
-// 行頭の字下げ indent（空白と Tab だけの列）を reform の形に作り直した列。spaces は同じ桁の空白、
-// tabs は桁を shift_columns（字下げの幅・0 は 1 として読む）で割った段の数の Tab と余りの空白
-// （見た目の桁は変わり得る・段の数を保つ変換）。
+// 行頭の字下げ indent（空白と Tab だけの列）の段の数と余りの空白の数（F1 の操作の数え方の 1 本・
+// #2231 のレビュー M1 の裁定）。Tab は位置に依らず 1 つで 1 段、空白は並びの位置に依らず全部の数を
+// width（字下げの幅・0 は 1 として読む）で割った商が段で余りが空白。
+[[nodiscard]] std::pair<std::size_t, std::size_t> indent_levels(std::string_view indent,
+                                                                std::size_t width);
+
+// 行頭の字下げ indent を reform の形に作り直した列。段と余りは indent_levels の 1 本で数え、tabs は
+// 段の数の Tab と余りの空白、spaces は段 × 幅 ＋ 余りの空白。どちらも 2 回掛けても変わらず、
+// spaces と tabs を行き来しても段の数を保つ。Tab の表示の幅は 8 の固定なので、幅が 8 でなければ
+// 見た目の桁は変わり得る（tabstop の段までの限界）。
 [[nodiscard]] std::string indent_reformed(std::string_view indent, IndentReform reform);
 
 // lines（最初の行と最後の行）の字下げを reform に作り直す編集の列（F1 の操作）。変わる行だけを

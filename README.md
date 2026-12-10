@@ -586,8 +586,8 @@ records in `docs/quality/`.
   undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
   the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
-  of the selected lines (or the whole document) in one undo step, in both modes; Tabs keep the number of
-  indent levels of `shiftwidth`, so the columns can move until the Tab width can be changed (#2231,
+  of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
+  or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,
   [ADR 0196](docs/adr/0196-vim-indent-shiftwidth-expandtab-shiftround-from-the-window.md); no key yet).
   Ctrl + wheel, the encoding choice and the full Markdown preview are listed
   above. Ordinary mode also takes Ctrl+N (new tab), Ctrl+Insert / Shift+Insert / Shift+Delete (copy / paste /

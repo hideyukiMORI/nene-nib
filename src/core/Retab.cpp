@@ -134,18 +134,26 @@ std::optional<std::string> vim_retabbed_line(std::string_view line, bool bang, b
     return out;
 }
 
+std::pair<std::size_t, std::size_t> indent_levels(std::string_view indent, std::size_t width)
+{
+    const std::size_t unit = std::max<std::size_t>(width, 1);
+    const auto tabs = static_cast<std::size_t>(std::ranges::count(indent, '\t'));
+    const std::size_t spaces = indent.size() - tabs;
+    return {tabs + (spaces / unit), spaces % unit};
+}
+
 std::string indent_reformed(std::string_view indent, IndentReform reform)
 {
-    const std::size_t cells = indent_cells(indent);
+    const std::size_t unit = std::max<std::size_t>(reform.shift_columns, 1);
+    const auto [levels, rest] = indent_levels(indent, unit);
     switch (reform.form)
     {
     case IndentForm::spaces:
-        return std::string(cells, ' ');
+        return std::string((levels * unit) + rest, ' ');
     case IndentForm::tabs:
     {
-        const std::size_t unit = std::max<std::size_t>(reform.shift_columns, 1);
-        std::string reformed(cells / unit, '\t');
-        reformed.append(cells % unit, ' ');
+        std::string reformed(levels, '\t');
+        reformed.append(rest, ' ');
         return reformed;
     }
     }

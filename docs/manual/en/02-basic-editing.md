@@ -165,8 +165,12 @@ After the expansion, the caret stops in the first empty attribute or empty tag. 
 
 *new in 1.4.0* Choose "Indent with Spaces" or "Indent with Tabs" from the `F1` list to change the indentation at the start of lines in one go. With a selection, only the lines the selection touches change (a selection that ends at the start of a line leaves that line out); without one, the whole document changes. Tabs and spaces inside a line are left alone. Both commands work in either mode. They have no key yet.
 
-- "Indent with Spaces" turns the Tabs of the indentation into spaces of the same width. Nothing moves on screen (a Tab is 8 columns wide).
-- "Indent with Tabs" puts one Tab for each indent width (the value of `:set shiftwidth` in Vim mode, 8 by default) and keeps the remainder as spaces. It keeps the number of indent levels, so when the indent width is not 8 the text moves on screen (for example, four spaces with a width of 4 become one Tab, shown 8 columns wide). Changing the display width of a Tab comes in a later version.
+Both count the indentation in levels. Each Tab in the indentation is one level, and every indent width of spaces (the value of `:set shiftwidth` in Vim mode, 8 by default) is one level; spaces left over stay as they are.
+
+- "Indent with Spaces" writes each level as spaces of the indent width.
+- "Indent with Tabs" writes each level as one Tab and keeps the leftover spaces.
+- Choosing the same command twice changes nothing the second time, and going to spaces and back to Tabs keeps the number of levels.
+- A Tab is shown 8 columns wide, so when the indent width is not 8 the text moves on screen (for example, with a width of 4, four spaces become one Tab shown 8 columns wide, and one Tab becomes four spaces). Changing the display width of a Tab comes in a later version.
 
 A one-line notice tells how many lines changed, and one `Ctrl+Z` (`u` in Vim mode) undoes it. When there is nothing to change, the text stays as it is and a notice says so.
 

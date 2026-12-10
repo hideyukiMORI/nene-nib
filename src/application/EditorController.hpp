@@ -1789,6 +1789,9 @@ class EditorController final
     // 作り直す行（選択の掛かる行・無ければ文書の全部）と、Tab にするときの字下げの幅。
     [[nodiscard]] std::pair<core::LineNumber, core::LineNumber> retab_lines() const;
     [[nodiscard]] std::size_t retab_shift_columns() const noexcept;
+    // 字下げの作り直しの編集の列を FormattingPieces の道で写す（#2231 のレビュー m1）。
+    void apply_retab_pieces(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
+                            core::EditBoundary boundary);
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);
@@ -2131,7 +2134,9 @@ class EditorController final
     // engine の印が残っていれば（効果が本文を置き換えなかった鍵）、空の単位を積む
     // （ADR 0181 の決定 3）。積む口はこの 1 か所。印は鍵ごとに perform_vim_effect が
     // 置き、replace が編集を積めば消す。restore は効果を写す前のキャレット。
-    void push_empty_unit(core::Offset restore);
+    // changed は engine の印の位置（VimStep.change.at）で、`'.` と変更の列はそこに置く（Vim が
+    // changed_* に渡した位置・#2231 のレビュー m3）。無ければキャレット。
+    void push_empty_unit(core::Offset restore, std::optional<core::TextPosition> changed);
     // u / Ctrl-r が戻した行の行頭を changed_* の位置に足す（#1374）。
     void note_vim_undone(const core::Edit &edit);
     // 鍵の効果を写す 1 か所（stepped_vim から）。鍵の印を置いてから写し、残った印を空の単位にする。

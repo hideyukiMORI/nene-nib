@@ -20,5 +20,8 @@ struct VimReplaceBlock
     // changed_lines を呼ぶ位置で、`:s` は最初に置き換えた行の桁 0、`:g` は最後に流した命令の位置
     // （ADR 0168 の段 3a の追補 9・実測 #1654）。
     std::optional<VimMarkPosition> last_change = std::nullopt;
+    // 真なら controller はマークともう 1 つの枠を畳んだ 1 区間でなく編集ごとに直す（整形と同じ
+    // FormattingPieces の道・`:retab` の離れた行の編集・#2231 のレビュー m1）。
+    bool pieces = false;
 };
 } // namespace nenenib::core

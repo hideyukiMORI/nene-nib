@@ -218,11 +218,11 @@ VimStep ex_retabbed(const VimState &state, const VimEditorView &view, const ExLi
     const Offset restore = retab_restore(view.text, view.selection.caret, pass.value().second);
     // 同じバイト列だけを置き換えた行も Vim は変更に数える（undo の単位と `'.`）。本文に触れない
     // ときは空の単位（ADR 0181 の決定 3）。
-    VimStep step =
-        pass.value().first.empty()
-            ? VimStep{std::move(next), VimMoveTo{caret}}
-            : VimStep{std::move(next), VimReplaceBlock{std::move(pass.value().first), caret,
-                                                       VimMarkPosition{LineNumber{first}, 0}}};
+    VimStep step = pass.value().first.empty()
+                       ? VimStep{std::move(next), VimMoveTo{caret}}
+                       : VimStep{std::move(next),
+                                 VimReplaceBlock{std::move(pass.value().first), caret,
+                                                 VimMarkPosition{LineNumber{first}, 0}, true}};
     step.restore = restore;
     step.change = VimChangeMark{VimChange::changed, TextPosition{LineNumber{first}, Column{1}}};
     return step;

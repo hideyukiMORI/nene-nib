@@ -217,12 +217,12 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Read the open folders in the explorer again (same as R in the explorer)"},
     {UiMessage::operation_indent_to_spaces_name, "Indent with Spaces"},
     {UiMessage::operation_indent_to_spaces_description,
-     "Turn the tabs in the leading indent into spaces of the same width (only the selected "
-     "lines when there is a selection)"},
+     "Turn each level of the leading indent (one tab) into spaces of the indent width (only the "
+     "selected lines when there is a selection)"},
     {UiMessage::operation_indent_to_tabs_name, "Indent with Tabs"},
     {UiMessage::operation_indent_to_tabs_description,
-     "Turn the leading indent into one tab per indent width and the rest into spaces (only the "
-     "selected lines when there is a selection)"},
+     "Turn each level of the leading indent (spaces of the indent width) into one tab and keep "
+     "the rest as spaces (only the selected lines when there is a selection)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},

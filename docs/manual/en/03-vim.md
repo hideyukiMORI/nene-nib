@@ -339,7 +339,7 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - When `Ctrl+R` on the `:` or search line names a register of several lines, Vim inserts the line breaks as `^M`. Nib does not insert it and shows a one-line message instead (the input line holds a single line).
 - After `:m` is undone, `Ctrl+R` (redo) leaves the cursor at a different place from Vim (Nib uses the same place as `u`). After `:t`, the cursor of `Ctrl+R` can also differ from Vim. The text is the same.
 - After `:g/find/m$`, Vim's `'.` (last change) points at the original place of the last moved line; Nib points at the first moved line. With `:g/find/>`, the column of a mark on a re-indented line can differ from Vim.
-- Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). When every line is rebuilt into the same bytes, `'.` can differ from Vim.
+- Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). Nib refuses `:retab` inside `:g`.
 - Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
 - A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 

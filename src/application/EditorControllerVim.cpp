@@ -1099,7 +1099,7 @@ void EditorController::perform_vim_effect(const core::VimStep &step)
         remove_every_line(step);
         break;
     }
-    push_empty_unit(restore);
+    push_empty_unit(restore, changed_position_of(step));
     vim_change_ = outer_change;
 }
 
@@ -1674,7 +1674,14 @@ void EditorController::perform(const core::VimRemoveBlock &effect)
 // の単位の続きの 変更として vim_change_recorded に渡す・#1654）。
 void EditorController::perform(const core::VimReplaceBlock &effect)
 {
-    apply_block(effect.edits, effect.caret, vim_boundary());
+    if (effect.pieces)
+    {
+        apply_retab_pieces(effect.edits, effect.caret, vim_boundary());
+    }
+    else
+    {
+        apply_block(effect.edits, effect.caret, vim_boundary());
+    }
     if (!effect.last_change.has_value() || effect.edits.empty())
     {
         return;

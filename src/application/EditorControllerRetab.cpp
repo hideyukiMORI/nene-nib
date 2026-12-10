@@ -6,6 +6,8 @@
 #include "DocumentByteLimit.hpp"
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
+#include "FormattedSpan.hpp"
+#include "FormattingPieces.hpp"
 #include "IndentReform.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
@@ -16,6 +18,7 @@
 #include "UiMessage.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimIndent.hpp"
+#include "VimMode.hpp"
 
 #include <cstddef>
 #include <span>
@@ -51,6 +54,34 @@ namespace
 }
 } // namespace
 
+// 編集の列を 1 回の置き換え（undo 1 単位）で写す。マークともう 1 つの枠は畳んだ 1 区間でなく編集
+// ごとに直す（整形と同じ FormattingPieces の道・`u` と `Ctrl-r` も同じ列で直すよう単位を脇に残す・
+// #2231 のレビュー m1）。F1 の操作と `:retab`（VimReplaceBlock.pieces）の 2 つの入口がここを通る。
+// 編集は字下げと空白の並びだけで改行を含まない。
+void EditorController::apply_retab_pieces(const std::vector<core::VimBlockEdit> &edits,
+                                          core::Offset caret, core::EditBoundary boundary)
+{
+    if (edits.empty())
+    {
+        move_caret_to(caret, core::SelectionAnchoring::collapse);
+        return;
+    }
+    core::FormattedSpan formatted{
+        core::OffsetRange{edits.front().range.begin, edits.back().range.end}, std::string{}, caret,
+        edits};
+    core::Offset at = formatted.range.begin;
+    for (const core::VimBlockEdit &edit : edits)
+    {
+        formatted.text += state_.text().text_range(at, edit.range.begin);
+        formatted.text += edit.utf8;
+        at = edit.range.end;
+    }
+    const std::size_t before = state_.history().position();
+    replace(formatted.range, formatted.text, boundary, FormattingPieces{formatted.pieces});
+    remember_formatted_unit(before, formatted);
+    move_caret_to(caret, core::SelectionAnchoring::collapse);
+}
+
 // 字下げの幅（Tab にするときの 1 段の桁・Vim の shiftwidth の 0 は 8）。読むのはここの 1 か所で、
 // 値の置き場（既定と文書ごとの上書き・#1991）が入ったら、効く値を返す純関数へここを読み替える。
 std::size_t EditorController::retab_shift_columns() const noexcept
@@ -69,11 +100,15 @@ std::pair<core::LineNumber, core::LineNumber> EditorController::retab_lines() co
         const core::LineNumber first = block.value().first;
         return {first, core::LineNumber{first.value + block.value().lines.size() - 1}};
     }
-    const core::OffsetRange range = highlighted_range();
-    if (core::is_empty(range))
+    // 選択が在るかは区間の空で決めない（Vim の空の 1 行の `V` は空の区間・#2231 のレビュー m2）。
+    const bool selected = state_.mode() == core::EditMode::vim
+                              ? core::is_visual_mode(state_.vim().mode)
+                              : state_.selection().anchor != state_.selection().caret;
+    if (!selected)
     {
         return {core::LineNumber{1}, core::LineNumber{text.line_count()}};
     }
+    const core::OffsetRange range = highlighted_range();
     const core::LineNumber first = text.line_containing(range.begin);
     core::LineNumber last = text.line_containing(range.end);
     if (last.value > first.value && text.line_start(last) == range.end)
@@ -115,7 +150,7 @@ void EditorController::accept(const RetabIndent &intent)
     const core::Selection before = state_.selection();
     const core::Selection after{retabbed_offset(edits.value(), before.anchor),
                                 retabbed_offset(edits.value(), before.caret)};
-    apply_block(edits.value(), after.caret, core::EditBoundary::separate);
+    apply_retab_pieces(edits.value(), after.caret, core::EditBoundary::separate);
     leave_visual_for_formatting();
     if (state_.mode() == core::EditMode::ordinary && after.anchor != after.caret)
     {
