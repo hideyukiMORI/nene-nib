@@ -41,6 +41,10 @@
 #include "PaletteLayout.hpp"
 #include "PaletteMarks.hpp"
 #include "PaletteOrigin.hpp"
+#include "PaneEmphasis.hpp"
+#include "PaneEmphasisCanvas.hpp"
+#include "PaneEmphasisPainter.hpp"
+#include "PaneEmphasisRequest.hpp"
 #include "PaneLayouts.hpp"
 #include "PaneRole.hpp"
 #include "PreviewMetrics.hpp"
@@ -222,6 +226,16 @@ gutter_number_area(core::LayoutRect cell, core::GutterAlignment alignment, std::
     }
     cell.right -= padding;
     return cell;
+}
+
+// 操作中の枠の印（ADR 0148 の 2026-12-10 の追補・#2233）。何を描くかは core の 1 本が決める。
+[[nodiscard]] core::PaneEmphasis pane_emphasis_of(const application::EditorFrame &frame) noexcept
+{
+    return core::pane_emphasis(core::PaneEmphasisRequest{
+        frame.layout, frame.active_side, detail::body_focused(frame),
+        frame.other.has_value() &&
+            std::holds_alternative<application::PreviewFrame>(frame.other.value()),
+        frame.full_preview.has_value()});
 }
 } // namespace
 
@@ -1695,33 +1709,6 @@ void Direct2DRenderer::draw_body(const application::EditorFrame &frame,
     paint_caret_sparks(frame, body);
 }
 
-// もう 1 つの枠と境界（ADR 0148 の決定 8・採用案の案 A）。境界は panel_border の 1 本。frame に
-// もう 1 つの枠が載らない間（見つからない文書）も、その側の帯は背景で塗る。
-void Direct2DRenderer::draw_other_body(const application::EditorFrame &frame,
-                                       const core::PaneLayouts &panes)
-{
-    if (panes.divider.has_value())
-    {
-        fill(panes.divider.value(), frame.palette.panel_border);
-    }
-    const auto layout = core::other_pane_layout(panes, frame.active_side);
-    // プレビューを描かない frame は、プレビューの画像の bitmap と画素の参照を放す（ADR 0155 の
-    // 追補 63・分岐は足さず、もともとプレビューでない道で呼ぶ）。
-    if (!layout.has_value())
-    {
-        preview_.release();
-        return;
-    }
-    if (!frame.other.has_value())
-    {
-        preview_.release();
-        draw_pane(frame, BodyPane{layout.value(), {}, {}, frame.caret, PaneRole::passive});
-        return;
-    }
-    std::visit([this, &frame, &layout](const auto &other)
-               { this->draw_other(frame, layout.value(), other); }, frame.other.value());
-}
-
 void Direct2DRenderer::draw_other(const application::EditorFrame &frame,
                                   const core::BodyLayout &body, const application::PaneFrame &other)
 {
@@ -1779,12 +1766,18 @@ void Direct2DRenderer::draw_body_area(const application::EditorFrame &frame,
     }
     else
     {
+        const auto emphasis = pane_emphasis_of(frame);
         draw_body(frame, body);
-        draw_other_body(frame, panes);
+        draw_other_body(frame, panes, emphasis);
         // 起動画面は操作中の枠に描く。出ている frame の案内は draw の入口で hidden にしてあるので、
         // 2 つを同時には描かない（ADR 0172 の決定 1）。
         draw_start_screen(frame, body);
         draw_body_guide(frame, guide);
+        // 操作中の枠の線は中身の上（現在行の帯や起動画面で隠れない・2026-12-10 の追補の決定 5）。
+        if (emphasis.line.has_value())
+        {
+            PaneEmphasisPainter::line(emphasis_canvas(frame), emphasis, panes);
+        }
     }
     finish_caret_motion();
 }
