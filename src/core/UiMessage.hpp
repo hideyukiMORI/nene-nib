@@ -200,6 +200,9 @@ enum class UiMessage : std::uint16_t
     // 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。
     operation_toggle_comment_name,
     operation_toggle_comment_description,
+    // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。
+    operation_toggle_fullscreen_name,
+    operation_toggle_fullscreen_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
