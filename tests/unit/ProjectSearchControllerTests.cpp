@@ -199,6 +199,41 @@ void verify_tickets_and_batches()
            "a new query drops the previous hits, and a finished ticket is not cancelled");
 }
 
+// 面の入力が 16 バイト以上（文字列が物の外に在る長さ）でも、頼む検索語は打った語のまま（#2244・
+// 面を置き換えた後に入力の借用を読まない）。日本語は 1 文字ずつ、ASCII は 1 バイトずつ打つ。
+void verify_long_query()
+{
+    const auto asks_for =
+        [](std::vector<std::string> typed, std::string_view line, const char *label)
+    {
+        Editing editing = rooted_editing();
+        auto &controller = editing.controller();
+        auto &port = editing.project_search();
+        applied(controller, app::VisibleLines{10});
+        applied(controller, app::OpenProjectSearch{});
+        std::string query;
+        for (auto &letter : typed)
+        {
+            query += letter;
+            applied(controller, app::CommandText{std::move(letter)});
+        }
+        expect(input_of(controller) == "!" + query && !port.requests().empty() &&
+                   status_of(controller) == app::ProjectSearchStatus::searching &&
+                   port.requests().back().pattern.first_in_line(line).has_value() &&
+                   !port.requests().back().pattern.first_in_line("x").has_value(),
+               label);
+    };
+    asks_for({"日", "本", "語", "の", "検", "索"}, "ここに日本語の検索がある",
+             "a Japanese query of 16 bytes or more is asked as typed");
+    std::vector<std::string> letters;
+    for (const char letter : std::string_view("abcdefghijklmnopq"))
+    {
+        letters.emplace_back(1, letter);
+    }
+    asks_for(std::move(letters), "zz abcdefghijklmnopq zz",
+             "an ASCII query of 16 bytes or more is asked as typed");
+}
+
 // 当たりは 1,000 件まで。届いた分が上限を越えたら残りを捨てて取り消し、打ち切りにする。
 void verify_hit_limit()
 {
@@ -454,6 +489,7 @@ void verify_project_search_controller_contracts()
 {
     verify_quiet_start();
     verify_tickets_and_batches();
+    verify_long_query();
     verify_hit_limit();
     verify_worker_finishes();
     verify_worker_truncated_status();

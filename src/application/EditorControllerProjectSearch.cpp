@@ -128,9 +128,11 @@ void EditorController::settle_project_search()
 }
 
 // 打つたびに新しい券で頼み、前の券を捨てる（300 ms の間を置かない・決定 1）。前の当たりは面の列から
-// 外す（届いた順の列を検索語ごとに作り直す）。
+// 外す（届いた順の列を検索語ごとに作り直す）。query は面の入力の借用なので、面を置き換える前に
+// typed へ写し、置き換えた後は typed だけを読む（置き換えで元の入力が解放される・#2244）。
 void EditorController::start_project_search(std::string_view query)
 {
+    const std::string typed(query);
     cancel_project_search();
     if (const auto *palette = open_palette_of(state_); palette != nullptr)
     {
@@ -138,9 +140,9 @@ void EditorController::start_project_search(std::string_view query)
         state_ = state_.with_command_input(std::move(dropped));
     }
     project_search_ = PaletteProjectSearch{};
-    project_search_.pattern = std::string(query);
+    project_search_.pattern = typed;
     project_search_.ticket = ++project_tickets_;
-    auto pattern = core::ProjectQuery::parse(query);
+    auto pattern = core::ProjectQuery::parse(typed);
     if (!pattern)
     {
         project_search_.status = ProjectSearchStatus::invalid;
