@@ -27,7 +27,7 @@ inline constexpr std::uint16_t reference_single_key_us = 641;
 // 機能の表（ADR 0170 の決定 1・2・2026-11-18 の追補 1・3）。EditorFeature の宣言の順に 1 行ずつ。
 // 測った数字（single_key_delta_us・bench）は docs/quality/feature-costs.md の行を写したもので、
 // 文書の行と表の一致は試験 `--feature-costs` が見る。数字を変えるときは文書と同じ PR で変える。
-inline constexpr std::array<FeatureCost, 20> feature_costs{{
+inline constexpr std::array<FeatureCost, 21> feature_costs{{
     {EditorFeature::wrap, "wrap", true, FeatureStorage::own_key, 0, "", false,
      UiMessage::settings_wrap_name, UiMessage::settings_wrap_description},
     {EditorFeature::guide, "guide", true, FeatureStorage::own_key, 0, "", false,
@@ -77,6 +77,10 @@ inline constexpr std::array<FeatureCost, 20> feature_costs{{
     {EditorFeature::idle_play_unravel, "idleplay_unravel", true, FeatureStorage::listed, 0, "",
      false, UiMessage::settings_idle_play_unravel_name,
      UiMessage::settings_idle_play_unravel_description},
+    // 自分の鍵（`clipboard=unnamed` / `clipboard=`）。`:set clipboard=` と面のスイッチが同じ鍵を
+    // 書く（ADR 0051 の 2026-12-09 の追補・#2232）。打鍵の道には何も足さない。
+    {EditorFeature::clipboard, "clipboard", true, FeatureStorage::own_key, 0, "", false,
+     UiMessage::settings_clipboard_name, UiMessage::settings_clipboard_description},
 }};
 
 // 表の行が宣言の順に並んでいること（行が欠けた・入れ替わった表はここで落ちる）。
@@ -89,7 +93,7 @@ inline constexpr std::array<FeatureCost, 20> feature_costs{{
             return false;
         }
     }
-    return std::to_underlying(EditorFeature::idle_play_unravel) + 1U == feature_costs.size();
+    return std::to_underlying(EditorFeature::clipboard) + 1U == feature_costs.size();
 }
 static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature declaration");
 

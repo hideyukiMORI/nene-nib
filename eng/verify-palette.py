@@ -183,8 +183,10 @@ def verify_surface(window, settings, output):
                for x in range(box[0], box[2])}
     assert len(colours) > 2, "candidate count footer was not drawn"
     press(window, 0x1B)
+    # start writes the tool profile's settings first (clipboard off), so "not saved" is the same bytes.
+    old = EX.snapshot(settings)
     execute(window, "colorscheme missing")
-    assert not settings.exists(), "unknown theme saved settings"
+    assert EX.unchanged(settings, old), "unknown theme saved settings"
     EX.shot(window, output, "palette-unknown-theme")
     # Ctrl+P now opens a fresh palette; its counter/query proves Enter closed the invalid one.
     open_palette(window)

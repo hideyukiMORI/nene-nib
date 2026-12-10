@@ -52,6 +52,14 @@ struct SettingsFields
     std::optional<std::string_view> list_tab;
     std::optional<std::string_view> list_wide_space;
     std::optional<std::string_view> list_space;
+    // v8 だけの鍵。Vim の字下げの 5 つと whichwrap と clipboard（ADR 0170 の 2026-12-09 の追補）。
+    std::optional<std::string_view> shiftwidth;
+    std::optional<std::string_view> expandtab;
+    std::optional<std::string_view> shiftround;
+    std::optional<std::string_view> softtabstop;
+    std::optional<std::string_view> smartindent;
+    std::optional<std::string_view> whichwrap;
+    std::optional<std::string_view> clipboard;
     // `lsp.<language>.command` の行（鍵の中の言語の名前と値・読んだ順）。
     std::vector<std::pair<std::string_view, std::string_view>> lsp_commands;
     // Vim の `map.<modes>.<lhs>` の行（鍵の全体と値・ファイルの中の順）と `mapleader`

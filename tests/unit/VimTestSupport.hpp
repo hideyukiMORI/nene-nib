@@ -4,6 +4,7 @@
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
+#include "ScriptedSettings.hpp"
 #include "TextPosition.hpp"
 #include "VimCharacter.hpp"
 #include "VimCharacterSearchKind.hpp"
@@ -52,6 +53,10 @@ void vim_normal(nenenib::application::EditorController &controller, std::string_
                                     nenenib::core::VimPrefix prefix) noexcept;
 void arrange_vim_viewport(nenenib::application::EditorController &controller,
                           const VimFixture &fixture);
+// fixture の再生が読む設定（既定の値で、無名と OS の同期だけオフ）。oracle の Vim（-u NONE）の
+// 'clipboard' は空なので、再生の足場は起動時の設定でそれに揃える（ADR 0051 の 2026-12-09 の追補の
+// 3）。`:` の行で外すと `:` の履歴と `":` に残り、履歴を読む fixture が変わるので、ここで直に置く。
+[[nodiscard]] SettingsReading vim_fixture_reading();
 // fixture の settings の行を窓の後・鍵の前に `:` の行として打つ（#1626）。
 void apply_vim_fixture_settings(nenenib::application::EditorController &controller,
                                 const VimFixture &fixture);

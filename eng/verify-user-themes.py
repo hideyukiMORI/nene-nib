@@ -58,10 +58,11 @@ def dialog_text(process):
     return "\n".join(parts)
 
 
-def verify_saved_error(executable, environment, document, settings, light, output):
+def verify_saved_error(executable, environment, document, settings, light, output, legacy=False):
     before = EX.snapshot(settings)
     light.write_text("broken", encoding="utf-8")
-    process, window, _ = start(executable, environment, [str(document)])
+    # --only saved-error reads settings.v1 on purpose (the design seat's answer of 2026-12-10).
+    process, window, _ = start(executable, environment, [str(document)], legacy_profile=legacy)
     try:
         text = dialog_text(process)
         assert "hide-light" in text and "Expected key=value lines" in text, text
@@ -123,7 +124,7 @@ def main():
         return
     if args.only == "saved-error":
         previous.write_text("version=1\ncolorscheme=hide-light\nfont_family=Consolas\nfont_size=13.5\n", encoding="utf-8")
-        verify_saved_error(executable, environment, document, previous, light, output)
+        verify_saved_error(executable, environment, document, previous, light, output, legacy=True)
         assert not settings.exists(), "blocked v1 must not create v2"
         result = {"brokenSavedThemeNamedAndWriteBlocked": True}
         (output / "saved-error-results.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

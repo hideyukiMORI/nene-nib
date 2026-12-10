@@ -1611,7 +1611,7 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     {
         follow_window_setting();
     }
-    const auto &settings = result.value().settings;
+    const auto settings = saved_ex_settings(result.value());
     if (settings.has_value() && !persist_settings(settings.value()))
     {
         reject(core::DisplayText::parse("Settings could not be saved").value());
@@ -1619,6 +1619,28 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     }
     apply_unsaved_ex(result.value());
     return noted_ex_result(text, result.value());
+}
+
+// Ex の答えが保存する設定（無ければ値なし）。`settings` の欄（あれば）か今の設定に、字下げの値と
+// 'whichwrap' を重ねる（どれも settings.v8 に保存する・ADR 0196 の 2026-12-09 の追補）。
+// 段 C で `:setlocal` を分けて読むので、core の答えでは別の欄のまま持つ。
+std::optional<core::EditorSettings>
+EditorController::saved_ex_settings(const core::ExResult &result) const
+{
+    if (!result.settings.has_value() && !result.indent.has_value() && !result.whichwrap.has_value())
+    {
+        return std::nullopt;
+    }
+    core::EditorSettings settings = result.settings.value_or(state_.settings());
+    if (result.indent.has_value())
+    {
+        settings.indent = result.indent.value();
+    }
+    if (result.whichwrap.has_value())
+    {
+        settings.whichwrap = result.whichwrap.value();
+    }
+    return settings;
 }
 
 // 写した答えの知らせ。複数の引数の `:set` が途中で止まった（#1561）なら、前の引数の分は写したまま、
@@ -1724,18 +1746,6 @@ void EditorController::apply_unsaved_ex(const core::ExResult &result)
         core::VimState vim = state_.vim();
         vim.wrapscan = wrapscan.value();
         state_ = state_.with_vim(std::move(vim));
-    }
-    // 字下げの値も保存しない窓の記憶（#2088・ADR 0196 の段 1）。
-    const auto &indent = result.indent;
-    if (indent.has_value())
-    {
-        state_ = state_.with_vim_indent(indent.value());
-    }
-    // 'whichwrap' も保存しない窓の記憶（#2213 の段 1）。
-    const auto &whichwrap = result.whichwrap;
-    if (whichwrap.has_value())
-    {
-        state_ = state_.with_vim_whichwrap(whichwrap.value());
     }
     // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10）。設定に載せず window.v1 へその場で書く。
     const auto &restore_window = result.restore_window;

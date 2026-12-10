@@ -26,7 +26,8 @@ bool same_settings(const EditorSettings &left, const EditorSettings &right) noex
            left.indent_guide_highlight_current == right.indent_guide_highlight_current &&
            left.indent_guide_width == right.indent_guide_width && left.list_eol == right.list_eol &&
            left.list_tab == right.list_tab && left.list_wide_space == right.list_wide_space &&
-           left.list_space == right.list_space;
+           left.list_space == right.list_space && left.indent == right.indent &&
+           left.whichwrap == right.whichwrap && left.clipboard_unnamed == right.clipboard_unnamed;
 }
 
 VimPatternCase search_case(const EditorSettings &settings) noexcept

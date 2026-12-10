@@ -1036,8 +1036,9 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // `:set` の真偽の option（長い名前と Vim の短い名前・#1525）。`{name}!` `no{name}!` `inv{name}` の
 // 反転と `{name}&` の既定値はこの表の 1 か所から引く（名前と値を同じ行に置く・レビュー L3）。
 // hlsearch と incsearch の値は設定に無い Vim の状態（ExWindowState）から読む（レビュー L4）。
-// wrapscan と字下げの expandtab・shiftround（#2088・ADR 0196）も保存しない窓の記憶。magic は Nib の
-// 振る舞いが固定（照合器は magic）なので、変えられない行（#1561）。
+// wrapscan は保存しない窓の記憶、字下げの expandtab・shiftround（#2088・ADR
+// 0196）は設定（settings.v8） に保存する。magic は Nib の 振る舞いが固定（照合器は
+// magic）なので、変えられない行（#1561）。
 constexpr std::array<SwitchOption, 32> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
@@ -1113,7 +1114,7 @@ constexpr std::array<SwitchOption, 32> switch_options{{
      { return feature_enabled(settings, EditorFeature::idle_play_unravel); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.shift_round; }, true},
-    // 'smartindent'（#2194 の段 1・保存しない窓の記憶）。
+    // 'smartindent'（#2194 の段 1・settings.v8 に保存する）。
     {"smartindent", "si", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.smart_indent; }, true},
     // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10・Vim に無い Nib だけの option）。
@@ -1182,8 +1183,8 @@ using NumberReader = std::size_t (*)(const EditorSettings &, const ExWindowState
 // 同じ値を置く形だけを受けて何もしない（真偽の表と同じ・#1561）。
 using NumberOption = std::tuple<std::string_view, std::string_view, NumberReader, bool>;
 
-// `:set` の数の option（#1561）。scrolloff は設定、shiftwidth は窓の記憶（#2088・ADR 0196）、
-// tabstop は固定の値（ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
+// `:set` の数の option（#1561）。scrolloff と shiftwidth は設定（shiftwidth は settings.v8・ADR
+// 0196）、 tabstop は固定の値（ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
 constexpr std::array<NumberOption, 5> number_options{{
     {"scrolloff", "so", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.scrolloff; }, true},
@@ -1387,8 +1388,12 @@ read_set_option(std::string_view option, const EditorSettings &settings,
 // ------------------------------------------------ `:set` の形（#1561・ADR 0022 の追補）
 
 // 文字列の option の Vim の短い名前（真偽と数は表の列が持つ）。
-constexpr std::array<std::pair<std::string_view, std::string_view>, 4> value_aliases{
-    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}, {"whichwrap", "ww"}}};
+constexpr std::array<std::pair<std::string_view, std::string_view>, 5> value_aliases{
+    {{"clipboard", "cb"},
+     {"guifont", "gfn"},
+     {"finderpreview", "fpv"},
+     {"whichwrap", "ww"},
+     {"softtabstop", "sts"}}};
 
 // 表のどれかの名前（長い名前か短い名前）なら長い名前。どれでもなければ空。
 [[nodiscard]] std::optional<std::string_view> long_name_of(std::string_view name) noexcept
@@ -1555,6 +1560,10 @@ rewritten_option(std::string_view option, const EditorSettings &settings,
     if (assigned.has_value())
     {
         return assigned;
+    }
+    if (auto soft = detail::soft_tab_rewritten(option, window); soft.has_value())
+    {
+        return soft;
     }
     auto clipboard = clipboard_assigned(option);
     if (clipboard.has_value())

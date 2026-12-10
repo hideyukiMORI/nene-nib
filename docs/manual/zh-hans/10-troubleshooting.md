@@ -65,10 +65,10 @@ NeNe Nib 的 `Ctrl+P` 不是打印，而是打开“文件和标签页列表”�
 
 1. 关闭所有 NeNe Nib 窗口。
 2. 在文件资源管理器的地址栏中输入 `%LOCALAPPDATA%\NeNeNib` 并打开。
-3. 重命名所有以 `settings.v` 开头的文件（`settings.v7`、`settings.v6` 等）。例如，将 `settings.v7` 改为 `settings.v7.bak`。
+3. 重命名所有以 `settings.v` 开头的文件（`settings.v8`、`settings.v7` 等）。例如，将 `settings.v8` 改为 `settings.v8.bak`。
 4. 启动 NeNe Nib。设置会变为默认值。
 
-- 没有 `settings.v7` 时，NeNe Nib 会读取旧版本的设置文件（`settings.v6` 等）。因此，请重命名所有以 `settings.v` 开头的文件。
+- 没有 `settings.v8` 时，NeNe Nib 会读取旧版本的设置文件（`settings.v7` 等）。因此，请重命名所有以 `settings.v` 开头的文件。
 - 要恢复原来的设置，请先关闭 NeNe Nib，然后把文件名改回原样。
 - 上次的标签页、最近关闭的文件和书签保存在其他文件中，因此会保留下来。
 - 如果要连同这些内容一起恢复为首次启动时的状态，请重命名 `NeNeNib` 文件夹（例如改为 `NeNeNib.bak`），而不是文件。要恢复时，请先删除新创建的 `NeNeNib` 文件夹，再把名称改回 `NeNeNib`。

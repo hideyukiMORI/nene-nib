@@ -526,24 +526,29 @@ void EditorController::answer_format(const core::ExFormatRequest &request)
     state_ = state_.with_command_message(core::DisplayText::parse(message).value());
 }
 
-// `:set clipboard=` は無名と OS の同期を Vim の状態に置き（保存しない）、どの形も今の値を 1 行で
-// 知らせる（ADR 0051 の追補（#848）の決定 A・B）。
+// `:set clipboard=` は無名と OS の同期を設定に置いて保存し（settings.v8・ADR 0051 の 2026-12-09
+// の追補）、どの形も今の値を 1 行で知らせる（追補（#848）の決定 A）。問いは保存を通さない。保存
+// できなければ断って値を変えない（`:set autoindent` と同じ）。
 void EditorController::answer_clipboard(core::ExClipboardRequest request)
 {
-    core::VimState vim = state_.vim();
+    core::EditorSettings settings = state_.settings();
     switch (request)
     {
     case core::ExClipboardRequest::enable:
-        vim.clipboard_unnamed = true;
+        settings.clipboard_unnamed = true;
         break;
     case core::ExClipboardRequest::disable:
-        vim.clipboard_unnamed = false;
+        settings.clipboard_unnamed = false;
         break;
     case core::ExClipboardRequest::show:
         break;
     }
-    const bool unnamed = vim.clipboard_unnamed;
-    state_ = state_.with_vim(std::move(vim));
+    if (request != core::ExClipboardRequest::show && !persist_settings(settings))
+    {
+        reject(core::DisplayText::parse("Settings could not be saved").value());
+        return;
+    }
+    const bool unnamed = state_.settings().clipboard_unnamed;
     state_ = state_.with_command_message(
         core::DisplayText::parse(unnamed ? "clipboard=unnamed" : "clipboard=").value());
 }

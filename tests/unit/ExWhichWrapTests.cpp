@@ -96,8 +96,8 @@ void verify_ex_set_which_wrap_forms()
     }
 }
 
-// `:set ww+=h` は窓の記憶に残り、保存しない。問いは置いた値を答え、行頭の h が前の行へ移る
-// （#2213）。
+// `:set ww+=h` は設定に置いて保存する（settings.v8・ADR 0196 の 2026-12-09 の追補）。問いは置いた
+// 値を答え、行頭の h が前の行へ移る（#2213）。
 void verify_ex_set_which_wrap_controller()
 {
     Editing editor;
@@ -108,9 +108,11 @@ void verify_ex_set_which_wrap_controller()
     expect(caret_at(controller.frame(), 2, 1), "h stops at the line start by default");
     static_cast<void>(run_ex(controller, "set ww+=h"));
     const auto asked = run_ex(controller, "set ww?");
-    expect(editor.settings().writes() == writes && asked.command_message.has_value() &&
-               asked.command_message.value().text() == "whichwrap=b,s,h",
-           "set ww+=h stays in the window and is not saved");
+    expect(editor.settings().writes() == writes + 1 && asked.command_message.has_value() &&
+               asked.command_message.value().text() == "whichwrap=b,s,h" &&
+               editor.settings().written().value_or(core::default_editor_settings()).whichwrap ==
+                   "b,s,h",
+           "set ww+=h saves the setting once");
     vim_replay(controller, "h");
     expect(caret_at(controller.frame(), 1, 3), "h wraps to the previous line end");
 }

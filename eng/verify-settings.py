@@ -14,7 +14,8 @@ import tempfile
 import time
 
 from window_driver import (await_setting, await_text, close, click, press, press_chord, rectangle,
-                           settings_path, start, stop, user, VK_CONTROL, VK_S, wait_until,
+                           prepare_settings, settings_path, start, stop, user, VK_CONTROL, VK_S,
+                           wait_until,
                            write_text, HWND_TOPMOST, SWP_NOMOVE_NOSIZE_SHOW)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,9 +78,11 @@ def prepare(window) -> None:
         VIEW.set_ime_open(ime, False)
 
 
-def verify_keys(window, settings: Path, appearance: str, output: Path) -> dict:
+def verify_keys(window, settings: Path, written: bytes, appearance: str, output: Path) -> dict:
     result = {"default": geometry(window, 13.5, appearance, output, "font-default")}
-    assert not settings.exists(), "startup must not create settings"
+    # The tool writes the settings before the start (window_driver.prepare_settings); startup itself
+    # must not touch them, so the bytes are still the ones written (as verify-ex compares).
+    assert settings.read_bytes() == written, "startup must not change settings"
     for key, points in ((0xBB, 14.0), (0xBD, 13.5), (0x6B, 14.0), (0x6D, 13.5)):
         chord(window, key)
         assert saved_points(settings, points) == points, (key, points)
@@ -134,10 +137,12 @@ def verify_font(executable: Path, environment: dict, output: Path) -> dict:
     document = output / "font-document.txt"
     document.write_text("\nabcdefghij\n三行目\n", encoding="utf-8", newline="\n")
     appearance = VIEW.expected_appearance()
+    prepare_settings(environment, False)
+    written = settings.read_bytes()
     process, window, _ = start(executable, environment, [str(document)])
     try:
         prepare(window)
-        result = verify_keys(window, settings, appearance, output)
+        result = verify_keys(window, settings, written, appearance, output)
         verify_click(window, result["enlarged"], document)
         result["clickAndDocumentPreserved"] = True
         close(window)
@@ -154,9 +159,9 @@ def verify_font(executable: Path, environment: dict, output: Path) -> dict:
         stop(process)
     result["imeAtEnlargedSize"] = VIEW.verify_ime(executable, environment, appearance, output, 21.5)
     # A manually selected theme and family take the same startup settings path.
-    settings.write_text("version=7\ncolorscheme=neutral-light\nfont_family=Consolas\nfont_size=18\nguide=on\nwrap=on\n"
+    settings.write_text("version=8\ncolorscheme=neutral-light\nfont_family=Consolas\nfont_size=18\nguide=on\nwrap=on\n"
                         "ui_language=system\nlsp=off\nexplorer=off\nroot=\nfeatures=\n"
-                        "ignorecase=off\nsmartcase=off\nrelativenumber=off\nscrolloff=0\n",
+                        "ignorecase=off\nsmartcase=off\nrelativenumber=off\nscrolloff=0\nclipboard=\n",
                         encoding="utf-8", newline="\n")
     process, window, _ = start(executable, environment)
     try:
@@ -176,7 +181,7 @@ def verify_unchanged_size(executable: Path, environment: dict, output: Path) -> 
                         encoding="utf-8", newline="\n")
     document = output / "font-scroll.txt"
     document.write_text("\n".join(f"line {n:03}" for n in range(80)), encoding="utf-8")
-    process, window, _ = start(executable, environment, [str(document)])
+    process, window, _ = start(executable, environment, [str(document)], legacy_profile=True)
     try:
         prepare(window)
         client = rectangle(window, user.GetClientRect)

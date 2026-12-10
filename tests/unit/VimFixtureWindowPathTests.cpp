@@ -328,7 +328,7 @@ void prepare(Editing &editing, const VimFixture &fixture)
 
 [[nodiscard]] Outcome engine_outcome(const VimFixture &fixture, bool typed)
 {
-    Editing editing;
+    Editing editing{vim_fixture_reading()};
     prepare(editing, fixture);
     if (typed)
     {
@@ -344,7 +344,7 @@ void prepare(Editing &editing, const VimFixture &fixture)
 // 窓と同じに鍵を 1 つずつ意図にして送り、1 鍵ごとに描く（WM_PAINT の frame）。
 [[nodiscard]] std::expected<Outcome, std::size_t> window_outcome(const VimFixture &fixture)
 {
-    Editing editing;
+    Editing editing{vim_fixture_reading()};
     prepare(editing, fixture);
     EditorController &controller = editing.controller();
     for (const core::VimKey &key : vim_keys_of(fixture.keys))
