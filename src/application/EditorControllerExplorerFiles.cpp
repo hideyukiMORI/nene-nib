@@ -36,6 +36,7 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -401,14 +402,16 @@ void EditorController::rename_explorer_entry(const core::FilePath &path, const s
         notify_entry_failure(renamed.error(), entry_name_of(path));
         return;
     }
-    // 動くタブは自動退避の帳面から外し、次の合図で新しいパスの写しを書く（復元は写しのパスでタブを
-    // 作る・レビュー m-4）。AutosavePort は呼ばない（書くのは合図の道だけ）。
+    // 動くタブの帳面の値は、どの改訂番号とも食い違う値に置く（復元は写しのパスでタブを作る・
+    // レビュー m-4）。次の合図は未保存なら新しいパスで書き、保存済み・閉じたなら古い写しを捨てる
+    // （消すと捨てる道を失う・2 回目のレビュー m-B）。AutosavePort
+    // は呼ばない（書くのは合図の道だけ）。
     for (std::size_t position = 0; position < state_.tab_count(); ++position)
     {
         const auto tab = detail::tab_path_at(state_, position);
         if (tab.has_value() && core::folder_contains(path, tab.value()))
         {
-            autosave_ledger_.erase(state_.autosave_ids().at(position));
+            outdate_autosave(state_.autosave_ids().at(position));
         }
     }
     state_ = state_.with_paths_moved(path, renamed.value());
@@ -419,6 +422,17 @@ void EditorController::rename_explorer_entry(const core::FilePath &path, const s
     }
     state_ = state_.with_command_message(
         detail::named_line(core::UiMessage::explorer_renamed, state_.display_language(), name, {}));
+}
+
+// 帳面に在るタブ id の値を、どの改訂番号とも食い違う値にする（無ければ何もしない・まだ写しが
+// 無いタブは次の合図の今の道のまま）。autosave_plan の step_of が store / discard を選ぶ。
+void EditorController::outdate_autosave(AutosaveId id)
+{
+    const auto found = autosave_ledger_.find(id);
+    if (found != autosave_ledger_.end())
+    {
+        found->second = std::numeric_limits<std::size_t>::max();
+    }
 }
 
 void EditorController::notify_entry_failure(FileEntryFailure failure, const std::string &name)

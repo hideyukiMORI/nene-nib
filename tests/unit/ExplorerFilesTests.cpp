@@ -7,6 +7,7 @@
 #include "AutosaveTick.hpp"
 #include "CancelCommand.hpp"
 #include "ChooseContextMenu.hpp"
+#include "CloseTab.hpp"
 #include "Column.hpp"
 #include "CommandEdit.hpp"
 #include "CommandText.hpp"
@@ -286,6 +287,45 @@ void verify_rename_autosave()
            "the next tick backs the renamed tab up again under the new path");
     applied(editing.controller(), app::AutosaveTick{});
     expect(editing.autosave().stored().size() == 2, "a later tick keeps the new backup");
+}
+
+// 未保存の notes.txt を退避してから、名前を memo.txt に変える（tick はまだ来ない）。返すのは
+// タブの帯の位置。
+[[nodiscard]] std::size_t renamed_after_backup(Editing &editing)
+{
+    loaded_project(editing);
+    open_row(editing, 1, "C:\\proj\\notes.txt");
+    applied(editing.controller(), app::InsertText{"draft "});
+    applied(editing.controller(), app::AutosaveTick{});
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::r));
+    for (std::size_t erased = 0; erased < std::string_view("notes.txt").size(); ++erased)
+    {
+        applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+    }
+    static_cast<void>(typed(editing, "memo.txt"));
+    return entered(editing).active_tab;
+}
+
+// 名前を変えた直後（次の tick の前）に保存・閉じるが来ても、古いパスの写しは次の tick で捨てる
+// （レビュー m-B: 帳面から番号を消すと、保存済み・閉じたタブの古い写しが残り続けた）。
+void verify_rename_then_save_or_close()
+{
+    Editing saved(shown_at(project));
+    static_cast<void>(renamed_after_backup(saved));
+    applied(saved.controller(),
+            app::SaveDocument{path_of("C:\\proj\\memo.txt"), core::TextEncoding::utf8});
+    applied(saved.controller(), app::AutosaveTick{});
+    expect(saved.autosave().stored().size() == 1 && saved.autosave().discarded().size() == 1,
+           "saving right after the rename discards the old backup on the next tick");
+    Editing closed(shown_at(project));
+    const auto position = renamed_after_backup(closed);
+    // 最後の 1 本の CloseTab は窓を閉じる印だけなので（D22）、隣にタブを置いてから閉じる。
+    applied(closed.controller(), app::NewTab{});
+    applied(closed.controller(), app::CloseTab{position});
+    applied(closed.controller(), app::AutosaveTick{});
+    expect(closed.autosave().stored().size() == 1 && closed.autosave().discarded().size() == 1,
+           "closing right after the rename discards the old backup on the next tick");
 }
 
 // 選んだ行が要る操作は 1 行で断る。作る場所が無ければ 1 行。名前の検査と port の失敗も 1 行。
@@ -773,6 +813,7 @@ void verify_explorer_files_contracts()
     verify_new_folder();
     verify_rename();
     verify_rename_autosave();
+    verify_rename_then_save_or_close();
     verify_refusals();
     verify_trash_question();
     verify_trash_tabs();

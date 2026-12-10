@@ -1639,6 +1639,7 @@ class EditorController final
     void create_explorer_file(const core::FilePath &folder, const std::string &name);
     void create_explorer_folder(const core::FilePath &folder, const std::string &name);
     void rename_explorer_entry(const core::FilePath &path, const std::string &name);
+    void outdate_autosave(AutosaveId id);
     void notify_entry_failure(FileEntryFailure failure, const std::string &name);
     void follow_explorer_change(const core::FilePath &folder, std::optional<core::FilePath> wanted);
     void select_wanted_explorer_row(const core::FilePath &folder);
