@@ -85,8 +85,8 @@ void verify_columns()
         }
     }
     expect(
-        core::ui_message_count == 528,
-        "the table has 528 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+        core::ui_message_count == 563,
+        "the table has 563 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
         "project search mark 1 of #1003, the project search face 8 of #1763, the "
         "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
         "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -106,9 +106,9 @@ void verify_columns()
         "quick fix 2+1+5 of #2005, invisible rows 15 of #1977, bracket colors 2 of #2093, "
         "marks 2 #1932, root 8 #2102, emmet 6 #2138, window 2 #2108, ghost 2 #2137, idle 2+6 "
         "#2205, explorer search 1 #2119, #2166 13, explorer refresh 2 #2226, vim indent rows 6 "
-        "and clipboard row 2 #1991)");
-    expect(placed == 63,
-           "63 messages take placeholders (T1a 26, the search progress 3, the "
+        "and clipboard row 2 #1991, file operations 10+25 #1014)");
+    expect(placed == 80,
+           "80 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
@@ -116,7 +116,7 @@ void verify_columns()
            "the 2 empty lines and the subject of #1958, the file limit, the 2 "
            "file names and the 2 applied counts and the 2 refused file names of #2004, the "
            "quick fix empty of #2005, mark #1932, 2 folder notices #2102, 1 #2119, 2 questions "
-           "#2166)");
+           "#2166, 17 file operations #1014)");
 }
 
 // 言語ごとの列を、その言語で読む。

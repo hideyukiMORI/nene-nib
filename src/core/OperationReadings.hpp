@@ -12,7 +12,7 @@ namespace nenenib::core
 // 出さず、表示言語が日本語のときだけ F1 の一覧の絞り込みで名前と並べて照合する（英語と中国語は
 // 名前・鍵の表示名で探す・拼音の読みは持たない）。EditorOperation の順に全値を 1 回ずつ持つ
 // （OperationTexts.cpp の static_assert が守る）。
-inline constexpr std::array<OperationReading, 75> operation_readings{{
+inline constexpr std::array<OperationReading, 80> operation_readings{{
     {EditorOperation::open_file, "ふぁいるをひらく"},
     {EditorOperation::save, "ほぞん"},
     {EditorOperation::save_as, "なまえをつけてほぞん"},
@@ -88,6 +88,11 @@ inline constexpr std::array<OperationReading, 75> operation_readings{{
     {EditorOperation::toggle_restore_window, "まどのいちとおおきさをおぼえる"},
     {EditorOperation::reload_document, "よみなおす"},
     {EditorOperation::refresh_explorer, "えくすぷろーらーをよみなおす"},
+    {EditorOperation::explorer_open, "えくすぷろーらーのぎょうをひらく"},
+    {EditorOperation::explorer_new_file, "あたらしいふぁいる"},
+    {EditorOperation::explorer_new_folder, "あたらしいふぉるだ"},
+    {EditorOperation::explorer_rename, "ふぁいるのなまえをかえる"},
+    {EditorOperation::explorer_trash, "ごみばこへおくる"},
 }};
 
 // 操作の読み。switch ではなく表を引く。
