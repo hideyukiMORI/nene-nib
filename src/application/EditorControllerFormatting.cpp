@@ -170,11 +170,10 @@ bool EditorController::request_formatting(bool selection)
 // の決定 11）が共用する 1 本。
 bool EditorController::server_edit_interrupts() const noexcept
 {
-    // Ctrl+Tab の歩きの途中も入力の途中（切り替えと使った順を動かさない・#2011 のレビュー
-    // R1・読みを 留める reads_held と同じ条件）。全面のプレビューの間も（頼んでから全面に入った
-    // 答えは当てない・「編集はできない」ADR 0155 の改訂 17・#2057）。
-    if (!faces_closed() || vim_waits_for_key() || state_.tab_walking() ||
-        state_.full_preview() != nullptr)
+    // Ctrl+Tab の歩き・Vim の待ちも入力の途中（切り替えと使った順を動かさない・#2011 のレビュー
+    // R1）。読みを留める reads_held と同じ user_midway の 1 本で見る（#2241）。全面のプレビューの
+    // 間も（頼んでから全面に入った答えは当てない・「編集はできない」ADR 0155 の改訂 17・#2057）。
+    if (!faces_closed() || user_midway() || state_.full_preview() != nullptr)
     {
         return true;
     }
@@ -292,6 +291,34 @@ void EditorController::remember_formatted_unit(std::size_t before,
                                              .removed_length = edit.value().removed.size(),
                                              .restore = edit.value().restore,
                                              .pieces = formatted.pieces});
+}
+
+// 行ごとの編集の列を 1 回の置き換え（undo 1 単位）で写し、マークともう 1 つの枠は編集ごとに直す
+// （VimBlockMapping::per_edit の 1 本・行コメント #2150 と字下げの作り直し #2231）。`u` と `Ctrl-r`
+// も同じ列で直すよう単位を脇に残す。列は写さずに move する。編集は改行を含まない（記号と字下げ
+// だけ）ので、文書の改行の形へ直す所は無い（行の間のバイトは写すだけ）。
+void EditorController::apply_edits_per_piece(std::vector<core::VimBlockEdit> edits,
+                                             core::Offset caret, core::EditBoundary boundary)
+{
+    if (edits.empty())
+    {
+        move_caret_to(caret, core::SelectionAnchoring::collapse);
+        return;
+    }
+    core::FormattedSpan formatted{
+        core::OffsetRange{edits.front().range.begin, edits.back().range.end}, std::string{}, caret,
+        std::move(edits)};
+    core::Offset at = formatted.range.begin;
+    for (const core::VimBlockEdit &edit : formatted.pieces)
+    {
+        formatted.text += state_.text().text_range(at, edit.range.begin);
+        formatted.text += edit.utf8;
+        at = edit.range.end;
+    }
+    const std::size_t before = state_.history().position();
+    replace(formatted.range, formatted.text, boundary, FormattingPieces{formatted.pieces});
+    remember_formatted_unit(before, formatted);
+    move_caret_to(caret, core::SelectionAnchoring::collapse);
 }
 
 // 帯から消えたタブ（閉じた・一掃した）の分を脇の表から外す（3 回目のレビュー P3）。意図の終わりに

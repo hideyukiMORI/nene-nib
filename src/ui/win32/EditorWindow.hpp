@@ -658,6 +658,8 @@ class EditorWindow final
     void run_toggle_comment();
     // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。状態は fullscreen_ が持つ。
     void run_toggle_fullscreen();
+    void run_indent_to_spaces();
+    void run_indent_to_tabs();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

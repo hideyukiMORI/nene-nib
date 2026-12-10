@@ -516,7 +516,8 @@ void EditorController::adjust_other_by(const core::Edit &edit, const EditLines &
 // 直し・ほかの枠）を通らない。`'.` と変更の列は changed のときだけ置く（決定 5）。積む位置
 // （at）は効果の後のキャレットで、INSERT へ入る鍵（空の行の `C` `cc`）なら打つ本文がこの単位に
 // 畳まれる。未保存の判定は content_position の 1 本（決定 4）。
-void EditorController::push_empty_unit(core::Offset restore)
+void EditorController::push_empty_unit(core::Offset restore,
+                                       std::optional<core::TextPosition> changed)
 {
     if (!vim_change_.has_value())
     {
@@ -536,7 +537,10 @@ void EditorController::push_empty_unit(core::Offset restore)
             history.position() != before &&
             (!replay_history_.has_value() || before == replay_history_.value().position());
         auto marks = state_.vim_marks();
-        marks.last_change = core::vim_last_change_of(state_.text(), edit);
+        const core::Offset marked =
+            changed.has_value() ? state_.text().offset_of(changed.value()) : edit.at;
+        marks.last_change = core::vim_last_change_of(
+            state_.text(), core::Edit{marked, std::string{}, std::string{}, restore});
         marks = core::vim_change_recorded(marks, marks.last_change.value(), started);
         state_ = state_.with_vim_marks(std::move(marks));
         break;

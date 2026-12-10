@@ -26,11 +26,12 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 // 選んだ文字をマウスで掴んで動かす（#2186 の段 1・採用案 docs/design/2026-12-10-drag-selected-
 // text.md）。掴む・動かす・落とす・やめるはここの 4 つの意図と状態 text_drag_ の 1 つで、ui
 // は意図を 送り frame の印の欄を読むだけ（ARC-011）。落とす編集は core の text_dropped の 1
-// 本で、行コメント と同じ apply_edit_pieces が 1 回の置き換え（1 つの undo の単位）に畳む。OS
+// 本で、行コメント と同じ apply_edits_per_piece が 1 回の置き換え（1 つの undo の単位）に畳む。OS
 // のクリップボードと Vim のレジスタには触れない（ADR 0051 / 0134）。
 namespace nenenib::application
 {
@@ -188,13 +189,14 @@ void EditorController::drop_grabbed(const TextDrag &drag, const std::optional<Po
     }
     const core::Offset drop = state_.text().offset_of(caret.value().position);
     const std::string moved = state_.text().text_range(drag.grabbed.begin, drag.grabbed.end);
-    const auto dropped = core::text_dropped(drag.grabbed, moved, drop, kind);
+    auto dropped = core::text_dropped(drag.grabbed, moved, drop, kind);
     if (!dropped.has_value())
     {
         return;
     }
     const core::Selection after = dropped.value().selection;
-    apply_edit_pieces(dropped.value().pieces, after.caret, core::EditBoundary::separate);
+    apply_edits_per_piece(std::move(dropped.value().pieces), after.caret,
+                          core::EditBoundary::separate);
     state_ = state_.with_selection(after).with_caret_affinity(core::CaretAffinity::leading);
     follow_caret();
 }

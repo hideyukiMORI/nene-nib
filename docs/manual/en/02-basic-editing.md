@@ -174,6 +174,19 @@ In HTML, XML, PHP, and Markdown documents, a short form such as `ul>li.item*3` (
 
 After the expansion, the caret stops in the first empty attribute or empty tag. When there is a placeholder value, such as `text` in `input`, the value is selected, so typing replaces it (in Vim mode's INSERT, the caret stops at the start of the value). For something with no place to stop, such as `br`, the caret stops at the end of the expansion. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. It has no key yet.
 
+## Turn indentation into Tabs or spaces
+
+*new in 1.4.0* Choose "Indent with Spaces" or "Indent with Tabs" from the `F1` list to change the indentation at the start of lines in one go. With a selection, only the lines the selection touches change (a selection that ends at the start of a line leaves that line out); without one, the whole document changes. Tabs and spaces inside a line are left alone. Both commands work in either mode. They have no key yet.
+
+Both count the indentation in levels. Each Tab in the indentation is one level, and every indent width of spaces (the value of `:set shiftwidth` in Vim mode, 8 by default) is one level; spaces left over stay as they are.
+
+- "Indent with Spaces" writes each level as spaces of the indent width.
+- "Indent with Tabs" writes each level as one Tab and keeps the leftover spaces.
+- Choosing the same command twice changes nothing the second time, and going to spaces and back to Tabs keeps the number of levels.
+- A Tab is shown 8 columns wide, so when the indent width is not 8 the text moves on screen (for example, with a width of 4, four spaces become one Tab shown 8 columns wide, and one Tab becomes four spaces). Changing the display width of a Tab comes in a later version.
+
+A one-line notice tells how many lines changed, and one `Ctrl+Z` (`u` in Vim mode) undoes it. When there is nothing to change, the text stays as it is and a notice says so.
+
 ## Going further: Characters with accents and dakuten
 
 Some characters are written with an accent added after them as a separate character. Japanese text can do the same with dakuten (the voicing mark on kana): for example, "が" can be written as "か" followed by a combining dakuten. Variation selectors, which choose the glyph of a kanji such as one in a person's name, are also added after the preceding character in the same way.

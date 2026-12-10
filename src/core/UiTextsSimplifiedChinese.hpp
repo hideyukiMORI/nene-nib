@@ -208,6 +208,12 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
      "将光标所在行或选中的行注释掉（若全部已是注释则取消注释）"},
     {UiMessage::operation_toggle_fullscreen_name, "切换全屏显示"},
     {UiMessage::operation_toggle_fullscreen_description, "将窗口铺满整个显示器，或恢复原来的大小"},
+    {UiMessage::operation_indent_to_spaces_name, "缩进改为空格"},
+    {UiMessage::operation_indent_to_spaces_description,
+     "将行首缩进的每一级（一个 Tab）改为缩进宽度的空格（有选区时只处理选中的行）"},
+    {UiMessage::operation_indent_to_tabs_name, "缩进改为 Tab"},
+    {UiMessage::operation_indent_to_tabs_description,
+     "将行首缩进的每一级（缩进宽度的空格）改为一个 Tab，余数保留为空格（有选区时只处理选中的行）"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
@@ -629,5 +635,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
      "用鼠标拖动所选文字来移动，松开时按住 Ctrl 则复制（普通模式）"},
     {UiMessage::notice_comment_language, "此语言没有可切换的注释符号"},
     {UiMessage::notice_comment_too_large, "注释后的结果上限为 {0}"},
+    {UiMessage::notice_retab_changed, "已更改 {0} 行的缩进"},
+    {UiMessage::notice_retab_unchanged, "没有需要更改的缩进"},
+    {UiMessage::notice_retab_too_large, "更改缩进后的文档最多为 {0}"},
 }};
 } // namespace nenenib::core

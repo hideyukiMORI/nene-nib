@@ -1106,7 +1106,7 @@ void EditorController::perform_vim_effect(const core::VimStep &step)
         remove_every_line(step);
         break;
     }
-    push_empty_unit(restore);
+    push_empty_unit(restore, changed_position_of(step));
     vim_change_ = outer_change;
 }
 
@@ -1526,6 +1526,15 @@ void EditorController::interrupt_vim_pause()
     }
 }
 
+void EditorController::interrupt_vim_wait_for_open()
+{
+    interrupt_vim_pause();
+    if (state_.vim().easy_motion.has_value())
+    {
+        dropped_easymotion();
+    }
+}
+
 // Vim の鍵による移動。入力記録を残すか捨てるかは engine が決めている（insert_moved が捨て、
 // i a I A の入りは残す）ので、ここは undo の単位を切るだけにする（ARC-004）。
 void EditorController::perform(const core::VimMoveTo &effect)
@@ -1688,7 +1697,7 @@ void EditorController::perform(const core::VimReplaceBlock &effect)
         apply_block(effect.edits, effect.caret, vim_boundary());
         break;
     case core::VimBlockMapping::per_edit:
-        apply_edit_pieces(effect.edits, effect.caret, vim_boundary());
+        apply_edits_per_piece(effect.edits, effect.caret, vim_boundary());
         break;
     }
     if (!effect.last_change.has_value() || effect.edits.empty())

@@ -185,6 +185,7 @@
 #include "ReplayRounds.hpp"
 #include "ResizePane.hpp"
 #include "ResizeSplit.hpp"
+#include "RetabIndent.hpp"
 #include "RunExplorerAction.hpp"
 #include "ScrollState.hpp"
 #include "SelectionAnchoring.hpp"
@@ -707,8 +708,8 @@ class EditorController final
     // 歩き・入力行・面・IME の変換中・Vim の待ち・map の待ちの最中か（揃った結果とごみ箱の結果を
     // 採らない・追補 2・5・#1014 の 2 回目のレビュー m-A）。留める条件の 1 本。
     [[nodiscard]] bool reads_held() const noexcept;
-    // reads_held のうち入力行を除く側（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち・map
-    // の待ち）。
+    // reads_held のうち入力行を除く側（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち）。Vim の
+    // 待ちは vim_waits_for_key の 1 本で見る（#2241）。整形の当てない条件も読む。
     [[nodiscard]] bool user_midway() const noexcept;
     // 留めた結果を頼んだ順に採る（追補 2・4）。開く要求は open_read か answer_unopened へ、タブの
     // 読みは finish_tab_read へ渡す。
@@ -1246,6 +1247,11 @@ class EditorController final
     // 1 本（replace・undo・redo）が本文を置く前に呼び、診断をずらし、開いた文書なら変更を積む。
     void sync_language_server_documents(LanguageServerSlot slot, bool serves);
     void close_language_server_documents(LanguageServerSlot slot, bool notify);
+    // パスの動いたタブ moved（エクスプローラーの名前の変更・#2230）の文書を、running の全部の席
+    // で古い URI のまま `didClose` して診断を片付ける。開き直すのは apply の終わりの sync の 1 本
+    // （アクティブな文書は新しい URI と言語で開き、ほかのタブはアクティブになったときに開く）。
+    void close_moved_language_documents(std::span<const AutosaveId> moved);
+    void close_moved_language_documents(LanguageServerSlot slot, std::span<const AutosaveId> moved);
     void close_language_server_document(LanguageServerSlot slot,
                                         const LanguageServerDocument &document, bool notify);
     void open_language_server_document(LanguageServerSlot slot, AutosaveId tab, std::string uri);
@@ -1515,8 +1521,9 @@ class EditorController final
     [[nodiscard]] bool faces_closed() const noexcept;
     [[nodiscard]] bool awaits_nothing() const noexcept;
     // Vim が次の鍵を待っているか（回数・オペレータ・1 鍵の待ち・レジスタの名指し・イージー
-    // モーション・INSERT の `Ctrl-o`・`map` の左辺の途中）。通常モードは偽。awaits_nothing と整形の
-    // 当てない条件（server_edit_interrupts）が読む 1 本（#1997 の 2 回目のレビュー P2）。
+    // モーション・INSERT の `Ctrl-o`・`map` の左辺の途中）。通常モードは偽。awaits_nothing と
+    // user_midway（読みとごみ箱の結果を留める・整形を当てない）が読む 1 本（#1997 の 2 回目の
+    // レビュー P2・#2241）。待ちの種類を足すときはここだけに足す。
     [[nodiscard]] bool vim_waits_for_key() const noexcept;
     // 自動退避の合図（ADR 0137 の決定 1・2）。WorkCompleted と同じく使う人の操作の途中の状態を
     // 動かさない。
@@ -1845,7 +1852,7 @@ class EditorController final
     void accept(const ToggleComment &);
     // 選んだ文字をマウスで掴んで動かす（#2186 の段 1・採用案 docs/design/2026-12-10-drag-selected-
     // text.md）。掴みは通常モードの選択だけで、状態は text_drag_ の 1 つ。落とす編集は core の
-    // text_dropped の 1 本で、行コメントと同じ apply_edit_pieces で 1 つの undo の単位に畳む。
+    // text_dropped の 1 本で、行コメントと同じ apply_edits_per_piece で 1 つの undo の単位に畳む。
     void accept(const HoldText &intent);
     void accept(const DragText &intent);
     void accept(const DropText &intent);
@@ -1863,6 +1870,13 @@ class EditorController final
                       core::TextDropKind kind);
     // frame の印の欄（掴んで操作中の枠の上にあるときだけ）。
     [[nodiscard]] std::optional<TextDropView> shown_text_drop() const;
+    // 字下げを空白にする・Tab にする（#2231・EditorControllerRetab.cpp）。作り直しは core の
+    // indent_reform_edits の 1 本で、変わる行の字下げだけを 1 回の編集（undo 1 単位）で置き換える。
+    // 変わる行が無ければ本文に触れず 1 行知らせる。
+    void accept(const RetabIndent &intent);
+    // 作り直す行（選択の掛かる行・無ければ文書の全部）と、Tab にするときの字下げの幅。
+    [[nodiscard]] std::pair<core::LineNumber, core::LineNumber> retab_lines() const;
+    [[nodiscard]] std::size_t retab_shift_columns() const noexcept;
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);
@@ -2165,12 +2179,13 @@ class EditorController final
     void perform(const core::VimInsertBlock &effect);
     void apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                      core::EditBoundary boundary);
-    // 行コメントと文字のドラッグ（#2186）の編集の列（#2150 のレビュー m3・ADR 0165 の追補 A3）。
-    // apply_block と同じく 1 回の置き換えに畳むが、マークともう 1 つの枠は整形の道
-    // （FormattingPieces と脇に残す単位）で編集ごとに写し、`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ
-    // 列で写す。共用の apply_block は変えない。#2186 で apply_comment_edits から改名した。
-    void apply_edit_pieces(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
-                           core::EditBoundary boundary);
+    // 行ごとの編集の列を per_edit（core::VimBlockMapping）で写す 1 本（行コメントの切り替え
+    // #2150 のレビュー m3・ADR 0165 の追補 A3 と、字下げの作り直し #2231 のレビュー
+    // m1・選んだ文字のドラッグ #2186）。 apply_block と同じく 1 回の置き換えに畳むが、マークともう
+    // 1 つの枠は整形の道 （FormattingPieces と脇に残す単位）で編集ごとに写し、`u` `Ctrl-r` と
+    // Ctrl+Z / Ctrl+Y も 同じ列で写す。共用の apply_block は変えない。
+    void apply_edits_per_piece(std::vector<core::VimBlockEdit> edits, core::Offset caret,
+                               core::EditBoundary boundary);
     // 矩形の INSERT の Esc（ADR 0035 の追補 #1042）。写した編集を 1 行目の INSERT の単位に畳む。
     void fold_block_into_insert(const std::vector<core::VimBlockEdit> &edits, core::Offset caret);
     // `.` の再生（ADR 0030 の決定 7）。鍵を同じ accept の経路へ流すだけで、`.` は記録されない
@@ -2179,6 +2194,11 @@ class EditorController final
     void interrupt_vim_insert();
     // INSERT の `Ctrl-o` の命令を待つ間の割り込み（Ctrl+Z・全選択など・ADR 0182 の決定 8）。
     void interrupt_vim_pause();
+    // 使う人が頼んだ開く（open_document の入口）の前に、INSERT の `Ctrl-o` の待ちとイージー
+    // モーションの印を捨てる（ADR 0182 の決定 8 の割り込みと同じ vim_interrupted と
+    // dropped_easymotion の道・#2241）。回数・オペレータ・レジスタの待ちは捨てない（ADR 0159 の追補
+    // 5）。
+    void interrupt_vim_wait_for_open();
     void perform(const core::VimUndo &);
     void perform(const core::VimRedo &);
     // `gt` `gT`（ADR 0057 の決定 3）。窓の SwitchTab と同じ accept の 1 本へ写す。
@@ -2211,7 +2231,9 @@ class EditorController final
     // engine の印が残っていれば（効果が本文を置き換えなかった鍵）、空の単位を積む
     // （ADR 0181 の決定 3）。積む口はこの 1 か所。印は鍵ごとに perform_vim_effect が
     // 置き、replace が編集を積めば消す。restore は効果を写す前のキャレット。
-    void push_empty_unit(core::Offset restore);
+    // changed は engine の印の位置（VimStep.change.at）で、`'.` と変更の列はそこに置く（Vim が
+    // changed_* に渡した位置・#2231 のレビュー m3）。無ければキャレット。
+    void push_empty_unit(core::Offset restore, std::optional<core::TextPosition> changed);
     // u / Ctrl-r が戻した行の行頭を changed_* の位置に足す（#1374）。
     void note_vim_undone(const core::Edit &edit);
     // 鍵の効果を写す 1 か所（stepped_vim から）。鍵の印を置いてから写し、残った印を空の単位にする。

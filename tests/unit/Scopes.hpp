@@ -129,6 +129,8 @@ void verify_substitute_property_scope();
 void verify_ex_substitute_scope();
 void verify_substitute_confirm_scope();
 void verify_ex_lines_scope();
+// RetabTests.cpp（#2231・字下げを Tab ⇔ 空白に作り直す・`:retab`）
+void verify_retab_scope();
 // MatchParenTests.cpp（ADR 0164・matchparen）
 void verify_matchparen_scope();
 // MinimapTests.cpp（ADR 0171・ミニマップの段 1）
@@ -248,6 +250,7 @@ void verify_explorer_contracts();
 void verify_explorer_scope();
 void verify_explorer_files_contracts();
 void verify_explorer_files_scope();
+void verify_explorer_rename_language_servers();
 // EditingPropertyTests.cpp（#955・通常モードの編集の意図の列の性質の試験）
 void verify_editing_property_scope();
 // ControllerMixedPropertyTests.cpp（#1288・controller に混ぜた意図の列の性質の試験）

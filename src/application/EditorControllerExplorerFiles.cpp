@@ -5,6 +5,7 @@
 // だけで、作る・名前の変更は同期、ごみ箱は裏で走り WorkCompleted の後に collect_trashes が引く。
 #include "EditorController.hpp"
 
+#include "AutosaveId.hpp"
 #include "ContextMenu.hpp"
 #include "ContextMenuKind.hpp"
 #include "ContextMenuMode.hpp"
@@ -405,15 +406,18 @@ void EditorController::rename_explorer_entry(const core::FilePath &path, const s
     // 動くタブの帳面の値は、どの改訂番号とも食い違う値に置く（復元は写しのパスでタブを作る・
     // レビュー m-4）。次の合図は未保存なら新しいパスで書き、保存済み・閉じたなら古い写しを捨てる
     // （消すと捨てる道を失う・2 回目のレビュー m-B）。AutosavePort
-    // は呼ばない（書くのは合図の道だけ）。
+    // は呼ばない（書くのは合図の道だけ）。言語サーバーへ開いた文書は古い URI で閉じる（#2230）。
+    std::vector<AutosaveId> moved;
     for (std::size_t position = 0; position < state_.tab_count(); ++position)
     {
         const auto tab = detail::tab_path_at(state_, position);
         if (tab.has_value() && core::folder_contains(path, tab.value()))
         {
-            outdate_autosave(state_.autosave_ids().at(position));
+            moved.push_back(state_.autosave_ids().at(position));
+            outdate_autosave(moved.back());
         }
     }
+    close_moved_language_documents(moved);
     state_ = state_.with_paths_moved(path, renamed.value());
     const auto parent = core::folder_of(path);
     if (parent.has_value())
@@ -510,9 +514,9 @@ void EditorController::collect_trashes()
 }
 
 // 棚のごみ箱の結果を片付ける（意図の出口の 1 か所・settle_transient から）。揃った読みを留める間
-// （reads_held: Ctrl+Tab の歩き・本文の変換・Vim の待ち・map の待ち・入力行）は棚に残し、それらが
-// 終わった後の最初の意図の出口で片付ける（レビュー m-3・2 回目のレビュー m-A）。送れたらタブを
-// 片付けて親を読み直し、失敗は 1 行。
+// （reads_held: Ctrl+Tab の歩き・本文の変換・Vim の待ち（map・印・`Ctrl-o`
+// を含む）・入力行）は棚に残し、それらが 終わった後の最初の意図の出口で片付ける（レビュー m-3・2
+// 回目のレビュー m-A）。送れたらタブを 片付けて親を読み直し、失敗は 1 行。
 void EditorController::settle_trashes()
 {
     if (trash_shelf_.empty() || reads_held())

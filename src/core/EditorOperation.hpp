@@ -159,6 +159,11 @@ enum class EditorOperation : std::uint8_t
     // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。F11 で両方のモード。
     // 状態は ui の窓が持つ（最大化と同じく OS の窓の状態）。Esc では戻らない（Vim の Esc を
     // 奪わない）。
-    toggle_fullscreen
+    toggle_fullscreen,
+    // 字下げを空白にする・Tab にする（#2231・ADR 0196 の追補）。鍵なし（両方のモードの
+    // F1 の一覧から）。選択があれば選択の掛かる行だけ、無ければ文書の全部の行頭の字下げ
+    // を変える。
+    indent_to_spaces,
+    indent_to_tabs
 };
 } // namespace nenenib::core
