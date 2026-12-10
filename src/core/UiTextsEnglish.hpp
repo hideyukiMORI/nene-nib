@@ -231,6 +231,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_explorer_trash_description,
      "Ask, then move the file or folder chosen in the left tree to the Recycle Bin (d or Delete in "
      "the tree)"},
+    {UiMessage::operation_toggle_comment_name, "Toggle Line Comment"},
+    {UiMessage::operation_toggle_comment_description,
+     "Comment out the caret line or the selected lines, or uncomment them if all are comments"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -724,5 +727,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_idle_play_unravel_description,
      "The start screen letters unravel, drift across the grid and return to their places "
      "from the left as if decoded"},
+    {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
+    {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
 }};
 } // namespace nenenib::core

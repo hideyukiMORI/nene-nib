@@ -2,6 +2,7 @@
 
 #include "Offset.hpp"
 #include "VimBlockEdit.hpp"
+#include "VimBlockMapping.hpp"
 #include "VimMarkPosition.hpp"
 
 #include <optional>
@@ -20,5 +21,7 @@ struct VimReplaceBlock
     // changed_lines を呼ぶ位置で、`:s` は最初に置き換えた行の桁 0、`:g` は最後に流した命令の位置
     // （ADR 0168 の段 3a の追補 9・実測 #1654）。
     std::optional<VimMarkPosition> last_change = std::nullopt;
+    // マークともう 1 つの枠の写し方（#2150 のレビュー m3）。`gc` だけが per_edit。
+    VimBlockMapping mapping = VimBlockMapping::folded;
 };
 } // namespace nenenib::core

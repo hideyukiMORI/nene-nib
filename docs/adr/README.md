@@ -176,7 +176,7 @@ ADR は「なぜそう決めたか」「何を却下したか」を書く。
 | [0162](0162-file-explorer-is-a-side-panel-fed-by-the-folder-port.md) | ファイルエクスプローラーは本文の左の面で、ツリーは core の値、フォルダは `FolderPort` の worker が読む | 受理（D66・2026-10-28）・#997 |
 | [0163](0163-easymotion-labels-visible-jump-targets-through-the-engine.md) | イージーモーションは engine の状態機械で、見えている跳び先に印を出し、印の鍵で跳ぶ | 受理（D67・2026-10-28）・#998 |
 | [0164](0164-matchparen-highlights-the-partner-bracket-within-the-visible-range.md) | matchparen はキャレットの下の括弧の相手を、見えている範囲（と前後 1 画面）で探して枠で見せる | 受理（D67・2026-10-28）・#999 |
-| [0165](0165-commentary-surround-and-autopairs-are-engine-operations-over-one-pair-table.md) | commentary・surround・autopairs は engine の操作で、囲みと記号の表は core の 1 つずつ | 受理（D67・2026-10-28）・#1000 #1001 #1004 |
+| [0165](0165-commentary-surround-and-autopairs-are-engine-operations-over-one-pair-table.md) | commentary・surround・autopairs は engine の操作で、囲みと記号の表は core の 1 つずつ | 受理（D67・2026-10-28）・#1000 #1001 #1004。追補 2026-12-10（#2150 #1000）: commentary の実装の形と通常モードの Ctrl+/ |
 | [0166](0166-change-marks-indent-guides-and-yank-flash-are-frame-values-over-visible-lines.md) | 変更のある行の印・indent guides・yank の光りは、見えている行だけから作る frame の値 | 受理（D67・2026-10-28）・#1002 #1005 #1006 |
 | [0167](0167-project-search-runs-on-the-worker-and-streams-hits-into-the-palette.md) | プロジェクトの全文検索は worker が塊ごとに読んで当たりを Ctrl+P の面に流し込む | 受理（D67・2026-10-28）・#1003 |
 | [0168](0168-ex-substitute-family-is-one-edit-with-visible-preview.md) | Ex の `:s` の族は 1 回の `Edit` で、入力中の当たりは見えている行だけの preview | 受理（D67・2026-10-28）・#1007 |

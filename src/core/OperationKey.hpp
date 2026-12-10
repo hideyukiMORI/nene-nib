@@ -66,6 +66,9 @@ enum class OperationKey : std::uint8_t
     // 修飾なしの F2 の名前を変更（#2004・ADR 0194 の決定 7・VS Code と同じ）。両モード。
     f2,
     // Ctrl+. のクイックフィックス（#2005・ADR 0194 の決定 8・VS Code と同じ）。両モード。
-    period
+    period,
+    // 通常モードの Ctrl+/ の行コメントの切り替え（#2150・ADR 0165 の追補 A4・VS Code と同じ）。ui
+    // は 仮想キー VK_OEM_2（US と日本語の配列の `/` の鍵）を写す。
+    slash
 };
 } // namespace nenenib::core

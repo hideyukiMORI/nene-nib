@@ -2611,6 +2611,7 @@ bool vim_pending_splits_characters(const VimState &state) noexcept
     case VimOperator::upper_case:
     case VimOperator::shift_right:
     case VimOperator::shift_left:
+    case VimOperator::comment:
         return false;
     }
     std::unreachable();

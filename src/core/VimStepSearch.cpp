@@ -21,10 +21,12 @@
 
 namespace nenenib::core
 {
+using detail::cancelled;
 using detail::characters_between;
 using detail::combined_count;
 using detail::context_marked;
 using detail::exclusive_range;
+using detail::failed;
 using detail::operation_of;
 using detail::operator_start;
 using detail::opposite;
@@ -304,6 +306,12 @@ namespace
 [[nodiscard]] VimStep object_operated(const VimState &state, const VimEditorView &view,
                                       const Selection &selected)
 {
+    // `gcgn` は入れていない（ADR 0165 の追補の限界・#2150 のレビュー m4）。VISUAL
+    // の道へ流さず、保留の 後ろの知らない鍵と同じく失敗して本文を変えない。
+    if (operation_of(state) == VimOperator::comment)
+    {
+        return failed(cancelled(state), VimRepeatFailure::refused);
+    }
     VimState visual = state;
     visual.mode = VimMode::visual;
     visual.count = combined_count(state);
@@ -314,7 +322,8 @@ namespace
     // （足した欄を黙って既定値にしない・#1617 のレビュー L3）。
     const auto &[text, selection, viewport, source, tabs, layout, navigation, row_landing,
                  view_marks, mark_landing, search_case, scroll_margin, autoindent, indent,
-                 whichwrap, uncounted_pane_cells, document_limit, capture_limit, empty_text] = view;
+                 whichwrap, uncounted_pane_cells, document_limit, capture_limit, empty_text,
+                 language] = view;
     static_cast<void>(selection);
     const VimEditorView over{.text = text,
                              .selection = selected,
@@ -334,7 +343,8 @@ namespace
                              .uncounted_pane_cells = uncounted_pane_cells,
                              .document_limit = document_limit,
                              .capture_limit = capture_limit,
-                             .empty_text = empty_text};
+                             .empty_text = empty_text,
+                             .language = language};
     VimStep step = visual_operator_applied(visual, over, operation_of(state));
     VimMarks marks = step.marks.value_or(*view.marks);
     marks.last_visual =
