@@ -13,6 +13,7 @@
 #include "EditMode.hpp"
 #include "FilePath.hpp"
 #include "FontSize.hpp"
+#include "GutterDigits.hpp"
 #include "KeycapStyle.hpp"
 #include "LayoutRect.hpp"
 #include "Palette.hpp"
@@ -118,7 +119,8 @@ using Formats = std::vector<Format>;
 
 [[nodiscard]] core::BodyLayout body_of()
 {
-    return core::body_layout_in(core::LayoutRect{0, 0, 1300, 900}, dpi, core::default_font_size());
+    return core::body_layout_in(core::LayoutRect{0, 0, 1300, 900}, dpi, core::default_font_size(),
+                                core::gutter_base_digits);
 }
 
 // 最近 2（2 つ目は列に収まらない長い場所と短い名前）・ブックマーク 1・最初の行を選んだ画面。

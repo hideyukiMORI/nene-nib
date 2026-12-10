@@ -7,6 +7,8 @@
 #include "Edit.hpp"
 #include "ExWindowCommand.hpp"
 #include "FilePath.hpp"
+#include "GutterDigits.hpp"
+#include "PaneGutters.hpp"
 #include "PaneLayouts.hpp"
 #include "PaneSide.hpp"
 #include "PaneSizing.hpp"
@@ -420,9 +422,25 @@ core::TitleBarInput EditorController::title_bar_input() const
     return title_bar_input(state_.title_bar_width(), core::reference_dpi);
 }
 
-core::PaneSplit EditorController::pane_split() const noexcept
+core::PaneSplit EditorController::pane_split() const
 {
-    return core::PaneSplit{state_.split().layout, state_.split().share};
+    return core::PaneSplit{state_.split().layout, state_.split().share, pane_gutters()};
+}
+
+core::PaneGutters EditorController::pane_gutters() const
+{
+    const auto active = core::gutter_digits(state_.text().line_count());
+    const core::TextBuffer *shown = state_.other_pane_text();
+    const auto other =
+        shown != nullptr ? core::gutter_digits(shown->line_count()) : core::gutter_base_digits;
+    switch (state_.split().active_side)
+    {
+    case core::PaneSide::first:
+        return core::PaneGutters{active, other};
+    case core::PaneSide::second:
+        return core::PaneGutters{other, active};
+    }
+    std::unreachable();
 }
 
 core::FontSize EditorController::font_size() const

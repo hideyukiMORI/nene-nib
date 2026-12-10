@@ -2,6 +2,7 @@
 
 #include "DevicePixels.hpp"
 #include "DisplayLine.hpp"
+#include "GutterDigits.hpp"
 #include "GutterMetrics.hpp"
 #include "LexLine.hpp"
 #include "Lexer.hpp"
@@ -119,17 +120,18 @@ next_line(std::string_view text, std::size_t start, core::LineEnding ending)
 } // namespace
 
 PrintComposition::PrintComposition(core::EditorSettings settings, application::PrintPaper paper,
-                                   bool gutter)
+                                   bool gutter, std::uint8_t digits)
     : settings_(std::move(settings)), paper_(paper), palette_(core::print_palette()),
       layouts_(std::make_unique<BodyTextLayouts>())
 {
     const auto margin = static_cast<std::int32_t>(core::print_margin(dpi));
-    const auto line = core::body_layout_in({0, 0, 1, 1}, dpi, settings_.font_size).line_height;
+    const auto line =
+        core::body_layout_in({0, 0, 1, 1}, dpi, settings_.font_size, digits).line_height;
     header_ =
         core::LayoutRect{margin, margin, std::max(paper.width - margin, margin), margin + line};
     body_ = core::body_layout_in(core::LayoutRect{margin, header_.bottom, header_.right,
                                                   std::max(paper.height - margin, header_.bottom)},
-                                 dpi, settings_.font_size);
+                                 dpi, settings_.font_size, digits);
     if (!gutter)
     {
         body_.gutter.right = body_.gutter.left;
@@ -145,7 +147,8 @@ PrintComposition::compose(const application::PrintJob &job, application::PrintPa
     settings.font_size = job.size;
     // 印刷は紙の幅で折り返す（折り返さない印刷は後続・決定 9）。
     settings.wrapping = core::LineWrapping::wrap;
-    PrintComposition composition(std::move(settings), paper, job.gutter);
+    PrintComposition composition(std::move(settings), paper, job.gutter,
+                                 core::gutter_digits(job.line_count));
     composition.title_ = std::string(job.title.text());
     Microsoft::WRL::ComPtr<IUnknown> created;
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),

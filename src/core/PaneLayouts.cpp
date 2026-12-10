@@ -1,8 +1,11 @@
 #include "PaneLayouts.hpp"
 
 #include "DevicePixels.hpp"
+#include "PaneSplit.hpp"
+#include "SplitLayout.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <utility>
 
 namespace nenenib::core
@@ -39,6 +42,14 @@ constexpr float column_em = 0.6F;
     const float raw = font_size_dips(font_size) * column_em;
     const auto whole = static_cast<std::int32_t>(raw);
     return static_cast<float>(whole) < raw ? whole + 1 : whole;
+}
+
+// 帯全体を 1 枠で置いた配置の欄の桁（#1936）。1 枠は first の桁、2 枠は広い方（どちらの枠にも
+// 残す最小が欄の広い方の枠でも本文の桁を残す）。
+[[nodiscard]] std::uint8_t whole_digits(PaneSplit split) noexcept
+{
+    return split.layout == SplitLayout::none ? split.gutters.first
+                                             : std::max(split.gutters.first, split.gutters.second);
 }
 
 // 帯全体を 1 枠で置いた配置 whole から、分割の向きの寸法を作る（first は 0 のまま）。
@@ -84,9 +95,11 @@ constexpr float column_em = 0.6F;
 // 帯を向きと比 split で first の長さと残りに分ける。等分は今までの形（second は帯の終わりから
 // 同じ長さ・余りは境界）、等分でなければ境界はちょうど 1 DIP。
 [[nodiscard]] PaneLayouts placed(const BodyLayout &whole, std::uint32_t dpi, FontSize font_size,
-                                 std::pair<PaneDimension, SplitShare> split) noexcept
+                                 std::pair<PaneDimension, PaneSplit> split) noexcept
 {
-    const auto [dimension, share] = split;
+    const auto dimension = split.first;
+    const auto share = split.second.share;
+    const auto gutters = split.second.gutters;
     const auto extent = extent_of(whole, dpi, font_size, dimension);
     const bool even = is_even_share(share) || !fits_two(extent);
     const auto length = split_first_length(extent, share);
@@ -98,8 +111,8 @@ constexpr float column_em = 0.6F;
         const LayoutRect first{band.left, band.top, band.left + length, band.bottom};
         const auto start = even ? band.right - length : first.right + divider_pixels(dpi);
         const LayoutRect second{start, band.top, band.right, band.bottom};
-        return PaneLayouts{body_layout_in(first, dpi, font_size),
-                           body_layout_in(second, dpi, font_size),
+        return PaneLayouts{body_layout_in(first, dpi, font_size, gutters.first),
+                           body_layout_in(second, dpi, font_size, gutters.second),
                            LayoutRect{first.right, band.top, second.left, band.bottom}};
     }
     case PaneDimension::height:
@@ -107,8 +120,8 @@ constexpr float column_em = 0.6F;
         const LayoutRect first{band.left, band.top, band.right, band.top + length};
         const auto start = even ? band.bottom - length : first.bottom + divider_pixels(dpi);
         const LayoutRect second{band.left, start, band.right, band.bottom};
-        return PaneLayouts{body_layout_in(first, dpi, font_size),
-                           body_layout_in(second, dpi, font_size),
+        return PaneLayouts{body_layout_in(first, dpi, font_size, gutters.first),
+                           body_layout_in(second, dpi, font_size, gutters.second),
                            LayoutRect{band.left, first.bottom, band.right, second.top}};
     }
     }
@@ -139,13 +152,14 @@ constexpr float column_em = 0.6F;
 PaneLayouts pane_layouts(LayoutRect client, std::uint32_t dpi, FontSize font_size,
                          PaneSplit split) noexcept
 {
-    const BodyLayout whole = body_layout_in(body_band(client, dpi, font_size), dpi, font_size);
     const auto dimension = split_dimension(split.layout);
+    const BodyLayout whole =
+        body_layout_in(body_band(client, dpi, font_size), dpi, font_size, whole_digits(split));
     if (!dimension.has_value())
     {
         return PaneLayouts{whole, std::nullopt, std::nullopt};
     }
-    return placed(whole, dpi, font_size, {dimension.value(), split.share});
+    return placed(whole, dpi, font_size, {dimension.value(), split});
 }
 
 std::optional<SplitExtent> split_extent(LayoutRect client, std::uint32_t dpi, FontSize font_size,
@@ -156,7 +170,8 @@ std::optional<SplitExtent> split_extent(LayoutRect client, std::uint32_t dpi, Fo
     {
         return std::nullopt;
     }
-    const BodyLayout whole = body_layout_in(body_band(client, dpi, font_size), dpi, font_size);
+    const BodyLayout whole =
+        body_layout_in(body_band(client, dpi, font_size), dpi, font_size, whole_digits(split));
     auto extent = extent_of(whole, dpi, font_size, dimension.value());
     extent.first = split_first_length(extent, split.share);
     return extent;

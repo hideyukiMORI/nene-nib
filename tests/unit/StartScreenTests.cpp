@@ -25,6 +25,7 @@
 #include "FirstFramePresented.hpp"
 #include "FontSize.hpp"
 #include "GuideVisibility.hpp"
+#include "GutterDigits.hpp"
 #include "InsertText.hpp"
 #include "LayoutRect.hpp"
 #include "MoveCaret.hpp"
@@ -504,14 +505,15 @@ void verify_selection_steps()
 {
     const core::LayoutRect band{0, core::to_pixels(40, dpi), core::to_pixels(1300, dpi),
                                 core::to_pixels(800, dpi)};
-    return core::body_layout_in(band, dpi, core::default_font_size());
+    return core::body_layout_in(band, dpi, core::default_font_size(), core::gutter_base_digits);
 }
 
 // 上下の中央に寄せる余地の無い低い本文（ブロックが面より高いので上から 36 DIP）。押しと離しの
 // 反例は、読みや外しで行の位置が半行ずつ動かない形で書く。
 [[nodiscard]] core::BodyLayout short_body()
 {
-    return core::body_layout_in(core::LayoutRect{0, 40, 1300, 300}, 96, core::default_font_size());
+    return core::body_layout_in(core::LayoutRect{0, 40, 1300, 300}, 96, core::default_font_size(),
+                                core::gutter_base_digits);
 }
 
 [[nodiscard]] std::pair<std::int32_t, std::int32_t> middle_of(const core::LayoutRect &area)
@@ -602,8 +604,8 @@ void verify_layout_at(std::uint32_t dpi)
 
 void verify_narrow_layouts()
 {
-    const auto body =
-        core::body_layout_in(core::LayoutRect{0, 40, 400, 800}, 96, core::default_font_size());
+    const auto body = core::body_layout_in(core::LayoutRect{0, 40, 400, 800}, 96,
+                                           core::default_font_size(), core::gutter_base_digits);
     const auto narrow = core::start_screen_layout(body, 96, core::StartScreenShape{}, 0);
     expect(narrow.has_value() &&
                core::width_of(narrow.value().column) ==
@@ -614,8 +616,8 @@ void verify_narrow_layouts()
                !narrow.value().bookmark_heading.has_value() &&
                core::width_of(narrow.value().keys.at(0).key) == 64,
            "without lists only the start rows are placed and the key column is 64 DIP");
-    const auto tiny =
-        core::body_layout_in(core::LayoutRect{0, 40, 90, 800}, 96, core::default_font_size());
+    const auto tiny = core::body_layout_in(core::LayoutRect{0, 40, 90, 800}, 96,
+                                           core::default_font_size(), core::gutter_base_digits);
     expect(!core::start_screen_layout(tiny, 96, core::StartScreenShape{}, 0).has_value(),
            "a body too narrow for the column places nothing");
     const auto empty = core::start_screen_layout(body, 96, core::StartScreenShape{0, 0, true}, 0);
@@ -674,7 +676,8 @@ void verify_hits()
 void verify_centered_at(std::uint32_t dpi, std::size_t recent, std::int32_t band_dips)
 {
     const core::LayoutRect band{0, 0, core::to_pixels(1300, dpi), core::to_pixels(band_dips, dpi)};
-    const auto body = core::body_layout_in(band, dpi, core::default_font_size());
+    const auto body =
+        core::body_layout_in(band, dpi, core::default_font_size(), core::gutter_base_digits);
     const core::StartScreenShape shape{recent, recent > 0 ? std::size_t{3} : std::size_t{0}, false};
     const auto placed = core::start_screen_layout(body, dpi, shape, 0);
     if (!placed.has_value())
@@ -733,7 +736,8 @@ void verify_centered_exact()
     const auto least = core::to_pixels(core::start_top_dips, 96);
     const auto top_gap = wide_body(96).content.top - wide_body(96).band.top;
     const core::LayoutRect band{0, 0, 1300, top_gap + block + (2 * least)};
-    const auto exact_body = core::body_layout_in(band, 96, core::default_font_size());
+    const auto exact_body =
+        core::body_layout_in(band, 96, core::default_font_size(), core::gutter_base_digits);
     const auto exact = core::start_screen_layout(exact_body, 96, core::StartScreenShape{}, 0);
     expect(exact.has_value() && exact.value().column.top == exact_body.content.top + least &&
                exact.value().column.bottom == exact_body.content.bottom - least,
@@ -789,7 +793,7 @@ void verify_signature_placed(std::uint32_t dpi, core::StartScreenShape shape)
     const auto top_gap = wide.content.top - wide.band.top;
     const auto bottom_gap = wide.band.bottom - wide.content.bottom;
     return core::body_layout_in(core::LayoutRect{0, 0, 1300, top_gap + room + bottom_gap}, 96,
-                                core::default_font_size());
+                                core::default_font_size(), core::gutter_base_digits);
 }
 
 // D90: 上の 36 DIP と署名を含めたブロックがちょうど入る高さなら置き、1 px 足りなければ置かない

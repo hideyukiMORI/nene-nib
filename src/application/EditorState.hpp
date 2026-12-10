@@ -438,6 +438,10 @@ class EditorState final
     // ScrollPane が操作中の枠と同じ関数を通すための読み取りの口で、状態には戻さない。1 枠と、
     // まだ読んでいない文書を指すときは値なし。
     [[nodiscard]] std::optional<EditorState> other_pane_state() const;
+    // もう 1 つの本文の枠が見ている文書の本文（行番号の欄の桁・#1936）。other_pane_state と同じ
+    // 解決（other_pane_document）を読み、状態を写さない（マウスの動くたびの道で呼ぶ）。1 枠・
+    // プレビューの枠・まだ読んでいない文書は nullptr。
+    [[nodiscard]] const core::TextBuffer *other_pane_text() const;
     // もう 1 つの枠が受け身の本文の枠なら、その表示（ADR 0155 の決定 1）。無い・プレビューなら
     // nullptr。指す先は次に状態を写すまで。
     [[nodiscard]] const PaneView *other_pane() const noexcept;
@@ -469,6 +473,10 @@ class EditorState final
     [[nodiscard]] PreviewPlacement full_preview_return() const noexcept;
 
   private:
+    // もう 1 つの本文の枠が見ている文書の解決の 1 本（other_pane_state と other_pane_text）。
+    // 値なし: 本文の枠でない・帯に無い・まだ読んでいない。値の nullptr: 操作中の文書と同じ文書。
+    // それ以外は脇の読み込み済みの束（状態が持つ間は生きている）。
+    [[nodiscard]] std::optional<const DocumentState *> other_pane_document() const;
     EditorState(core::Appearance appearance, core::EditMode mode, DocumentState untitled);
     // 置く・広げるの 1 対（決定 2）。脇の束と欄の両方を知るのはこの 2 つと、上の with_switched /
     // with_new_tab / with_closed / with_walked だけである。
