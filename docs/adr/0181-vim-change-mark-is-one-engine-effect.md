@@ -105,6 +105,12 @@ Nib の engine の効果は「本文を置き換える編集を返すか」し�
 5. **強制の範囲（独立レビュー V-1543b の L2）。** 契約 `--vim-change-mark` が見るのは型の不変条件（changed は位置を持ち、saved_only は持たない）だけ。`change_marked` は位置の無い changed にいつも既定の位置を書くので、「Vim の式が既定と違う効果で `change_placed` を書き忘れた」は契約では捕まらない。矩形の位置を守るのは fixture `viewport-half-after-delete-block-` 12 件（窓の先頭で見る）だけ。
 6. **矩形の削除の前提（V-1543b の L4）。** 表の「左上の行の行頭で同じ答え」は、鍵の後のキャレットが Vim の `changed_lines` を呼ぶ時点のカーソル（`check_cursor_col` で詰めた左上）と同じ行・桁にあることに立つ。`o` `O` で角を入れ替えた形・`$` の矩形・右下から選んだ形でも、鍵の後のキャレットは左上に来る（V-1543b の s6 / s7 の 16 形で Vim の 3 通りの流し方と一致）。
 
+## 追補（#2231・2026-12-10）: 空の単位の `'.` と変更の列は印の位置に置く
+
+本文に触れない changed の鍵（空の単位）の `'.` と変更の列（`g;` `g,`）は、`push_empty_unit` がキャレットでなく engine の印の位置（`VimStep.change.at`・上の追補の表）に置く（`perform_vim_effect` が `changed_position_of(step)` を渡す・印が無ければ今までどおりキャレット）。上の決定 4 の「`push_empty_unit` は位置を覚えない」はこの 1 点で改める（積む `Edit` の `at` と `restore` は今までどおりキャレット）。きっかけは全部の行を同じバイト列に作り直す `:retab`（Vim は最初の置き換えた行の桁 0・ADR 0196 の 2026-12-09 の追補・#2231 のレビュー m3）。
+
+- 動いた鍵（#2231 の 2 回目のレビュー m1 の辿り）: (a) 空の行の `>>`・`:>` は印 ＝ 区間の頭 ＝ 前と同じで変わらない。(b) 動く行の無い矩形の `<` `>`（空の編集の `VimReplaceBlock`）は (上の行, 矩形の左の桁) から (上の行, 0) へ動き、Vim の `op_shift` の `changed_lines(start.lnum, 0)` に合う（fixture `block-shift-left-nothing-moves-then-backtick-dot`）。(c) autoindent の `cc` を空白だけの行で打つ形（`indent_kept_change`・効果は `VimMoveTo`）は、既定の `change_position` だと鍵の前のキャレットになって Vim から離れるので、作る所が `change_placed` で字下げの後ろ（Vim の `truncate_line` の `changed_bytes(lnum, ai_col)`）を書く。INSERT を抜けると（Esc でも `<C-o>` でも）字下げが消えて `'.` が置き直されるので fixture では見えず、scope `--vim-change-mark` の `verify_empty_unit_last_change` が印の位置を縛る（fixture `change-blank-line-autoindent-then-backtick-dot` は抜けた後の答えを縛る）。(d) 編集が全部空になった `:g` は、印が最後に流した命令の頭になり、前（キャレット）と違い得る。Vim との突き合わせはしていない。
+
 ## 残る穴
 
 - `'.` の位置（#1475・#793）・`ML_EMPTY`（#980）・`s` `S` の失敗の違い（G1 の表の注）。

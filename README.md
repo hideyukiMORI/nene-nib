@@ -196,7 +196,9 @@ records in `docs/quality/`.
     `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]`
     (`:>>` stacks) and `:[line]pu[!] [x]` (line `0`, character and block registers put as lines, `:pu +` reads
     the clipboard), each one undo step, and `:g/pat/m0` `m$` `m.` `t.` `t0` `t$` `j` `>` `<` inside `:g` `:v`
-    (#2193); the typing preview, the other `:g` commands and `:sort` are planned;
+    (#2193), and `:[range]ret[ab][!]` rebuilds indentation and runs of blanks with Tabs or spaces as Vim does
+    (the Tab width stays 8, so no other number; #2231); the typing preview, the other `:g` commands and `:sort`
+    are planned;
   - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
     `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
     to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
@@ -591,6 +593,10 @@ records in `docs/quality/`.
   so on, including every upstream HTML snippet name) with the same output as upstream Emmet 2.4.11, in one
   undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
   the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
+  *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
+  of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
+  or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,
+  [ADR 0196](docs/adr/0196-vim-indent-shiftwidth-expandtab-shiftround-from-the-window.md); no key yet).
   Ctrl + wheel, the encoding choice and the full Markdown preview are listed
   above. Ordinary mode also takes Ctrl+N (new tab), Ctrl+Insert / Shift+Insert / Shift+Delete (copy / paste /
   cut) and Ctrl+Shift+Z (redo). *New in 1.1.0*: a right-click in the text, Shift+F10 or the menu key opens a

@@ -853,7 +853,7 @@ void verify_vim_block_fixtures()
             ++selected;
         }
     }
-    expect(selected == 620, "the scope replays its 620 blockwise oracle fixtures");
+    expect(selected == 621, "the scope replays its 621 blockwise oracle fixtures");
 }
 } // namespace
 

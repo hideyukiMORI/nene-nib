@@ -5,8 +5,6 @@
 #include "DocumentByteLimit.hpp"
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
-#include "FormattedSpan.hpp"
-#include "FormattingPieces.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "QuantityText.hpp"
@@ -114,32 +112,9 @@ void EditorController::accept(const ToggleComment &)
         return;
     }
     const core::Selection after = mapped_selection(before, edits);
-    apply_comment_edits(edits, after.caret, core::EditBoundary::separate);
+    apply_edits_per_piece(edits, after.caret, core::EditBoundary::separate);
     state_ = state_.with_selection(after);
     follow_caret();
 }
 
-void EditorController::apply_comment_edits(const std::vector<core::VimBlockEdit> &edits,
-                                           core::Offset caret, core::EditBoundary boundary)
-{
-    if (edits.empty())
-    {
-        move_caret_to(caret, core::SelectionAnchoring::collapse);
-        return;
-    }
-    // 記号の文字列は改行を含まないので、文書の改行の形へ直す所は無い（行の間のバイトは写すだけ）。
-    core::FormattedSpan span{
-        core::OffsetRange{edits.front().range.begin, edits.back().range.end}, {}, caret, edits};
-    core::Offset at = span.range.begin;
-    for (const core::VimBlockEdit &edit : edits)
-    {
-        span.text += state_.text().text_range(at, edit.range.begin);
-        span.text += edit.utf8;
-        at = edit.range.end;
-    }
-    const std::size_t before = state_.history().position();
-    replace(span.range, span.text, boundary, FormattingPieces{span.pieces});
-    remember_formatted_unit(before, span);
-    move_caret_to(caret, core::SelectionAnchoring::collapse);
-}
 } // namespace nenenib::application

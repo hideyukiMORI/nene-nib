@@ -35,6 +35,7 @@
 #include "VimChange.hpp"
 #include "VimEditorView.hpp"
 #include "VimKey.hpp"
+#include "VimMarkPosition.hpp"
 #include "VimMoveTo.hpp"
 #include "VimSelect.hpp"
 #include "VimState.hpp"
@@ -462,6 +463,30 @@ void verify_history_skips_only_saved_only_units()
 }
 } // namespace
 
+// 空の単位の `'.` は engine の印の位置（ADR 0181 の 2026-12-10 の追補・#2231 の 2 回目のレビュー
+// m1）。空白だけの行の autoindent の `cc` は字下げの後ろ（Vim の changed_bytes(lnum, ai_col)・
+// INSERT を抜けると字下げが消えるので fixture では見えない）、動く行の無い矩形の `<` は上の行の
+// 行頭（Vim の op_shift の changed_lines(start, 0)・fixture
+// block-shift-left-nothing-moves-then-backtick-dot）。
+namespace
+{
+void verify_empty_unit_last_change()
+{
+    Editing blank;
+    open_vim(blank, "x\n    ");
+    vim_replay(blank.controller(), ":set ai<CR>jcc");
+    const auto kept = blank.controller().vim_marks().last_change;
+    expect(kept.has_value() && kept.value() == nenenib::core::VimMarkPosition{LineNumber{2}, 4},
+           "cc on a blank line with autoindent puts '. after the kept indent");
+    Editing block;
+    open_vim(block, "abc\nabc");
+    vim_replay(block.controller(), "<C-v>jl<");
+    const auto top = block.controller().vim_marks().last_change;
+    expect(top.has_value() && top.value() == nenenib::core::VimMarkPosition{LineNumber{1}, 0},
+           "a block < that moves no line puts '. at the start of the top line");
+}
+} // namespace
+
 void verify_vim_change_mark_scope()
 {
     verify_fixture_contract();
@@ -473,5 +498,6 @@ void verify_vim_change_mark_scope()
     verify_ordinary_history_round_trip();
     verify_ordinary_history_saved_only_edges();
     verify_history_skips_only_saved_only_units();
+    verify_empty_unit_last_change();
 }
 } // namespace nenenib::tests

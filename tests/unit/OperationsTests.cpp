@@ -173,7 +173,7 @@ constexpr std::array<ChordRow, 74> chord_rows{{
 // 操作 → 通常モードで見せる鍵・Vim で見せる鍵（空は鍵なし）・通常で使えるか・Vim で使えるか。
 // EditorOperation の順。
 using ShownRow = std::tuple<EditorOperation, std::string_view, std::string_view, bool, bool>;
-constexpr std::array<ShownRow, 82> shown_rows{{
+constexpr std::array<ShownRow, 84> shown_rows{{
     {EditorOperation::open_file, "Ctrl+O", "Ctrl+Shift+O", true, true},
     {EditorOperation::save, "Ctrl+S", "Ctrl+S", true, true},
     {EditorOperation::save_as, "Ctrl+Shift+S", "Ctrl+Shift+S", true, true},
@@ -292,6 +292,9 @@ constexpr std::array<ShownRow, 82> shown_rows{{
     {EditorOperation::toggle_comment, "Ctrl+/", "", true, false},
     // 全画面表示の切り替え（#2234）。F11 で両方のモード。
     {EditorOperation::toggle_fullscreen, "F11", "F11", true, true},
+    // 字下げを空白にする・Tab にする（#2231）。鍵なしで両方のモード。
+    {EditorOperation::indent_to_spaces, "", "", true, true},
+    {EditorOperation::indent_to_tabs, "", "", true, true},
 }};
 
 // 鍵の表示名。全 OperationKey と、Ctrl → Shift → 鍵の並び。
@@ -484,7 +487,7 @@ void verify_operation_choices()
 {
     const auto ordinary = japanese_choices("", EditMode::ordinary);
     const auto vim = japanese_choices("", EditMode::vim);
-    expect(ordinary.size() == 82 && vim.size() == 78,
+    expect(ordinary.size() == 84 && vim.size() == 80,
            "an empty query lists every operation available in the mode");
     std::vector<Operation> in_order;
     for (const auto &text : nenenib::core::operation_texts)
@@ -562,8 +565,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{82, 78, 76, 78} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{80, 76, 74, 76},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{84, 80, 78, 80} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{82, 78, 76, 78},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},
