@@ -67,13 +67,16 @@
 #include "ExSyntaxRequest.hpp"
 #include "ExTabRequest.hpp"
 #include "ExWindowCommand.hpp"
+#include "ExplorerAction.hpp"
 #include "ExplorerEntry.hpp"
 #include "ExplorerFolder.hpp"
+#include "ExplorerKeyKind.hpp"
 #include "ExplorerRow.hpp"
 #include "ExplorerRowView.hpp"
 #include "ExplorerView.hpp"
 #include "ExplorerWidth.hpp"
 #include "FileBookmarks.hpp"
+#include "FileEntryFailure.hpp"
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
@@ -182,6 +185,7 @@
 #include "ReplayRounds.hpp"
 #include "ResizePane.hpp"
 #include "ResizeSplit.hpp"
+#include "RunExplorerAction.hpp"
 #include "ScrollState.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerEditFile.hpp"
@@ -217,6 +221,8 @@
 #include "TitleBarInput.hpp"
 #include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
+#include "TrashOutcome.hpp"
+#include "TrashQuestion.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
 #include "VimBlockEdit.hpp"
@@ -692,8 +698,12 @@ class EditorController final
     void adopt_progress(const DocumentReadProgress &progress);
     void adopt_finished(DocumentReadFinished finished);
     [[nodiscard]] std::optional<DocumentReadFinished> take_arrived(std::uint64_t ticket);
-    // 歩き・入力行・面・IME の変換中・Vim の待ちの最中か（揃った結果を採らない・追補 2・5）。
+    // 歩き・入力行・面・IME の変換中・Vim の待ち・map の待ちの最中か（揃った結果とごみ箱の結果を
+    // 採らない・追補 2・5・#1014 の 2 回目のレビュー m-A）。留める条件の 1 本。
     [[nodiscard]] bool reads_held() const noexcept;
+    // reads_held のうち入力行を除く側（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち・map
+    // の待ち）。
+    [[nodiscard]] bool user_midway() const noexcept;
     // 留めた結果を頼んだ順に採る（追補 2・4）。開く要求は open_read か answer_unopened へ、タブの
     // 読みは finish_tab_read へ渡す。
     void settle_reads();
@@ -1593,6 +1603,7 @@ class EditorController final
     // `:s///c` の問いの Enter は答えではない（Vim は無視する・ADR 0168 の決定 6）。
     [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const SubstituteQuestion &question);
     [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const JumpCharacter &line);
+    [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const TrashQuestion &question);
     [[nodiscard]] std::optional<core::VimRepeatFailure> submitted_command();
     [[nodiscard]] std::optional<core::VimRepeatFailure> confirmed_command();
     // あふれた入力の確定を断ったら真（入力行を閉じて知らせる・#1568）。
@@ -1602,12 +1613,52 @@ class EditorController final
     void remember(const core::CommandPalette &palette);
     void remember(const SubstituteQuestion &question);
     void remember(const JumpCharacter &line);
+    void remember(const TrashQuestion &question);
     // `:s///c` の問い（ADR 0168 の決定 6・本体は EditorControllerCommand.cpp と畳みの
     // EditorControllerVim.cpp）。開いている問い（無ければ空）・文字を答えとして読む（問いが開いて
     // いれば真）・答えを engine の 1 歩で写す・答え以外の意図の前に `q` と同じに終える（入口の
     // 1 か所）・終えるときに置いた分を 1 つの undo の単位に畳む（改訂番号は問いの間のどの値より
     // 大きい・ADR 0168 の追補 段 2a）。
     [[nodiscard]] const SubstituteQuestion *substitute_question() const noexcept;
+    // エクスプローラーのファイル操作（#1014・ADR 0204）。入口は begin_explorer_action の 1 本
+    // （面の鍵と RunExplorerAction）。名前の入力行の Enter は submit_explorer_name、ごみ箱の問いの
+    // 文字は answered_trash、裏の結果は collect_trashes。
+    void accept(const RunExplorerAction &intent);
+    void begin_explorer_action(ExplorerAction action);
+    [[nodiscard]] std::optional<core::FilePath> explorer_entry_path() const;
+    [[nodiscard]] std::optional<core::FilePath> explorer_new_place() const;
+    void open_explorer_naming(ExplorerAction action);
+    void open_explorer_entry_line(ExplorerAction action);
+    [[nodiscard]] bool explorer_entry_reading(const core::FilePath &path) const;
+    void ask_explorer_trash(const core::FilePath &path);
+    [[nodiscard]] const TrashQuestion *trash_question() const noexcept;
+    [[nodiscard]] bool answered_trash(std::string_view utf8);
+    [[nodiscard]] bool declined_trash();
+    void end_trash_question_before(bool keeps);
+    void submit_explorer_name(const core::SearchLine &line);
+    void create_explorer_file(const core::FilePath &folder, const std::string &name);
+    void create_explorer_folder(const core::FilePath &folder, const std::string &name);
+    void rename_explorer_entry(const core::FilePath &path, const std::string &name);
+    void outdate_autosave(AutosaveId id);
+    void notify_entry_failure(FileEntryFailure failure, const std::string &name);
+    void follow_explorer_change(const core::FilePath &folder, std::optional<core::FilePath> wanted);
+    void select_wanted_explorer_row(const core::FilePath &folder);
+    void collect_trashes();
+    void settle_trashes();
+    void settle_trash_outcome(const TrashOutcome &outcome);
+    void collect_shell_requests();
+    void settle_trashed(const core::FilePath &gone);
+    void follow_gone_entry(const core::FilePath &gone);
+    [[nodiscard]] std::pair<std::size_t, std::size_t>
+    close_trashed_tabs(const core::FilePath &gone);
+    void finish_trashed_close(bool any_closed, bool close_active);
+    void run_explorer_command_key(ExplorerKeyKind key);
+    // 木の右クリックのメニュー（#1014・ADR 0204 の決定 4）。開くのは右クリックとメニューキー、
+    // 選んだ行は begin_explorer_action の 1 本へ。
+    void accept(const OpenExplorerMenu &intent);
+    void run_explorer_menu_row(core::EditorOperation operation);
+    [[nodiscard]] std::string menu_row_key(const ContextMenuOpen &menu,
+                                           core::EditorOperation operation) const;
     [[nodiscard]] bool answered_question(std::string_view utf8);
     // イージーモーション（ADR 0163・EditorControllerEasyMotion.cpp）。1
     // 文字の入力行の文字を跳び先の
@@ -2612,6 +2663,12 @@ class EditorController final
     bool settings_closed_now_ = false;
     // 失敗がまだ届きうるエクスプローラーで場所を開く頼みの数（#1790・collect の呼び分け）。
     std::size_t reveals_pending_ = 0;
+    // ごみ箱へ送る頼みの券と、結果を待っている数（#1014）。
+    std::uint64_t trash_tickets_ = 0;
+    std::size_t trashes_pending_ = 0;
+    // 引いたがまだ片付けていないごみ箱の結果（届いた順・レビュー m-3）。settle_trashes
+    // だけが空にする。
+    std::vector<TrashOutcome> trash_shelf_;
     // 写している途中の意図の深さと、いちばん外の意図の入口の印（ADR 0137 の追補 #1625）。apply の
     // 入口と出口が整数を書くだけで、例外で抜けると深さは戻らない（落ちたときは「意図の中」と読む）。
     std::size_t intent_depth_ = 0;

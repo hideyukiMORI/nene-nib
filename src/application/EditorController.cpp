@@ -250,8 +250,11 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // 窓の位置と大きさを覚えるかの反転（ToggleRestoreWindow・ADR 0199）も使う人の操作の側で、どちらにも
 // 書かない。エクスプローラーの読み直しの操作（RefreshExplorer・#2226 の段 1）も使う人の操作の側で、
 // 窓が前面に戻った知らせ（WindowActivated）は合図なので is_signal の 1 本を経て歩きを続け、
-// begin_intent でも知らせを消さない。行コメントの切り替え（ToggleComment・#2150）も本文を書く
-// 使う人の操作の側で、どちらにも書かない（全面のプレビューの間も通さない）。
+// begin_intent
+// でも知らせを消さない。エクスプローラーのファイル操作（RunExplorerAction・#1014）も使う
+// 人の操作の側で、どちらにも書かない（ごみ箱の結果を届けるのは合図の WorkCompleted）。行コメントの
+// 切り替え（ToggleComment・#2150）も本文を書く使う人の操作の側で、どちらにも書かない（全面の
+// プレビューの間も通さない）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||
@@ -289,6 +292,7 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 {
     return std::holds_alternative<OpenContextMenu>(intent) ||
            std::holds_alternative<OpenTabMenu>(intent) ||
+           std::holds_alternative<OpenExplorerMenu>(intent) ||
            std::holds_alternative<PointContextMenu>(intent) ||
            std::holds_alternative<StepContextMenu>(intent) ||
            std::holds_alternative<CloseContextMenu>(intent);
@@ -759,6 +763,9 @@ void EditorController::settle_tab_walk_before(bool keeps_walk)
 // 全部をここで拾い、編集の経路ごとに書かない。印が無ければ欄を 1 つ読むだけで抜ける。
 void EditorController::settle_transient()
 {
+    // 棚に残したごみ箱の結果も同じ出口で片付ける（歩き・変換・Vim の待ちの間は留める・#1014 の
+    // レビュー m-3）。タブを閉じ得るので、下の片付けより先。
+    settle_trashes();
     // 同じ意図の出口で、確定の外で閉じたオペレータ待ちの入力行の待ちも捨てる（#1549）。
     settle_vim_line();
     // 全文検索の検索語の変化・面の閉じ・開いた当たりのキャレットも同じ出口で拾い、入力行の編集の
@@ -924,8 +931,8 @@ void EditorController::accept(const WorkCompleted &)
     collect_project_search();
     // プレビュー欄の窓（ADR 0189 の決定 4）。頼んでいなければ呼ばない。
     collect_finder_preview();
-    // エクスプローラーで場所を開く頼みの失敗（ADR 0078 の追補 #1790）。頼んでいなければ呼ばない。
-    collect_reveals();
+    // 場所を開く頼みの失敗（#1790）とごみ箱へ送った結果（#1014）。頼んでいなければ呼ばない。
+    collect_shell_requests();
     // リンクを OS に渡す頼みの失敗（#1869 の段 L2）。頼んでいなければ呼ばない。
     collect_link_opens();
     // 設定の面の言語サーバーの探し（#1945）。頼んでいなければ呼ばない。

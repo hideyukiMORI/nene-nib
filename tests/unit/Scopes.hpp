@@ -244,6 +244,8 @@ void verify_explorer_tree_scope();
 void verify_explorer_layout_scope();
 void verify_explorer_contracts();
 void verify_explorer_scope();
+void verify_explorer_files_contracts();
+void verify_explorer_files_scope();
 // EditingPropertyTests.cpp（#955・通常モードの編集の意図の列の性質の試験）
 void verify_editing_property_scope();
 // ControllerMixedPropertyTests.cpp（#1288・controller に混ぜた意図の列の性質の試験）
@@ -542,6 +544,7 @@ void verify_version_info_contracts();
 
 // WslPlacesTests.cpp（ADR 0162 の追補 #1450・フォルダ選びの箱の WSL の場所）
 void verify_wsl_places_scope();
+void verify_entry_names_scope();
 
 // VimEngineTests.cpp
 void verify_vim_fixture(const VimFixture &fixture);

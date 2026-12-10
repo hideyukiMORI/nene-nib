@@ -4,6 +4,7 @@
 #include "Document.hpp"
 #include "DocumentView.hpp"
 #include "EditorControllerDetail.hpp"
+#include "ExplorerAction.hpp"
 #include "ExplorerEntry.hpp"
 #include "ExplorerFolder.hpp"
 #include "ExplorerLayout.hpp"
@@ -115,6 +116,13 @@ constexpr std::string_view root_prefix = "root=";
     const std::string_view name = folder.file_name();
     return std::string(name.empty() ? folder.text() : name);
 }
+
+// `/` は下へ、`?` は上へ（#2119）。
+[[nodiscard]] core::VimSearchDirection explorer_search_direction(ExplorerKeyKind key) noexcept
+{
+    return key == ExplorerKeyKind::slash ? core::VimSearchDirection::forward
+                                         : core::VimSearchDirection::backward;
+}
 } // namespace
 
 namespace detail
@@ -182,6 +190,8 @@ void EditorController::accept(const ToggleExplorer &)
 // ルートの無い面では行が無いので、Esc のほかは何も動かさない。段 1 の鍵（#2119・2026-12-07 の
 // 追補）: gg と Home は先頭、G と End は末尾、PageUp / PageDown は 1 画面、`/` `?` は名前を探す
 // 入力行、n / N は次・前の当たり。g の 1 打目の印はどの鍵でも読んで消す。
+// R の読み直し（#2226）と a A r F2 d Delete のファイル操作（#1014・ADR 0204 の決定 4）は
+// run_explorer_command_key の 1 本へ。
 void EditorController::accept(const ExplorerKey &intent)
 {
     if (!state_.settings().explorer)
@@ -226,17 +236,21 @@ void EditorController::accept(const ExplorerKey &intent)
         page_explorer(intent.key == ExplorerKeyKind::page_down);
         return;
     case ExplorerKeyKind::slash:
-        open_explorer_search(core::VimSearchDirection::forward);
-        return;
     case ExplorerKeyKind::question:
-        open_explorer_search(core::VimSearchDirection::backward);
+        open_explorer_search(explorer_search_direction(intent.key));
         return;
     case ExplorerKeyKind::n:
     case ExplorerKeyKind::capital_n:
         repeat_explorer_search(intent.key == ExplorerKeyKind::capital_n);
         return;
     case ExplorerKeyKind::capital_r:
-        refresh_explorer(true);
+    case ExplorerKeyKind::a:
+    case ExplorerKeyKind::capital_a:
+    case ExplorerKeyKind::r:
+    case ExplorerKeyKind::f2:
+    case ExplorerKeyKind::d:
+    case ExplorerKeyKind::delete_key:
+        run_explorer_command_key(intent.key);
         return;
     }
 }
@@ -814,6 +828,8 @@ void EditorController::place_explorer_entries(const core::FilePath &folder,
                                      .value_or(explorer.first_visible);
     }
     state_ = state_.with_explorer(clamped(std::move(explorer), rows.size(), explorer_page()));
+    // ファイル操作の後に覚えた行（#1014・ADR 0204 の決定 7）。
+    select_wanted_explorer_row(folder);
 }
 
 // 未保存のタブのファイル（アクティブと脇の束・#1390）。面の行の未保存の印の出どころで、判定は

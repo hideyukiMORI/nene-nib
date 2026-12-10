@@ -9,8 +9,10 @@
 #include "ChooseContextMenu.hpp"
 #include "CloseContextMenu.hpp"
 #include "ContextMenuKey.hpp"
+#include "ExplorerLayout.hpp"
 #include "LayoutRect.hpp"
 #include "OpenContextMenu.hpp"
+#include "OpenExplorerMenu.hpp"
 #include "OpenTabMenu.hpp"
 #include "PaneLayouts.hpp"
 #include "PointContextMenu.hpp"
@@ -26,6 +28,7 @@
 
 #include <windows.h>
 
+#include <cstddef>
 #include <optional>
 #include <utility>
 
@@ -80,6 +83,7 @@ void EditorWindow::press_right(LPARAM data)
     {
         right_pressed_ = std::nullopt;
         tab_right_pressed_ = std::nullopt;
+        explorer_right_pressed_ = std::nullopt;
         return;
     }
     const auto point = point_of(data);
@@ -89,6 +93,9 @@ void EditorWindow::press_right(LPARAM data)
                          ? std::optional{point}
                          : std::nullopt;
     tab_right_pressed_ = tab_right_press_kept(taken, taken ? std::nullopt : tab_under(data));
+    // 木の行の上の押し（#1014）。Ctrl+P の面の間は開かない。
+    explorer_right_pressed_ =
+        taken || controller_.command_palette_active() ? std::nullopt : explorer_row_at(data);
 }
 
 // 開いているメニューの上の右の押しは取る（何もしない）。外の押しはメニューを閉じてから、新しい点の
@@ -142,10 +149,24 @@ bool EditorWindow::release_right_on_tab(LPARAM data)
     return true;
 }
 
+// 押した木の行と離した木の行が同じときだけ開く（タブと同じ考え・ADR 0056 の決定 9）。行の外
+// （行の無い所）の押しと離しも開き、作る場所はルートになる（#1014）。
+bool EditorWindow::release_right_on_explorer(LPARAM data)
+{
+    const auto pressed = std::exchange(explorer_right_pressed_, std::nullopt);
+    const auto released = explorer_row_at(data);
+    if (!pressed.has_value() || released != pressed)
+    {
+        return false;
+    }
+    send(application::OpenExplorerMenu{low_word_of(data), high_word_of(data), released});
+    return true;
+}
+
 void EditorWindow::release_right(LPARAM data)
 {
     const auto pressed = std::exchange(right_pressed_, std::nullopt);
-    if (release_right_on_tab(data))
+    if (release_right_on_tab(data) || release_right_on_explorer(data))
     {
         return;
     }
@@ -180,9 +201,13 @@ void EditorWindow::release_right(LPARAM data)
 bool EditorWindow::open_context_menu_from_keys(LPARAM data)
 {
     if (!opened_from_keys(data) || controller_.command_palette_active() ||
-        controller_.command_line_active() || controller_.explorer_focused())
+        controller_.command_line_active())
     {
         return false;
+    }
+    if (controller_.explorer_focused())
+    {
+        return open_explorer_menu_from_keys();
     }
     const auto body = active_body(controller_.delivery().settings);
     POINT at{body.content.left, body.content.top};
@@ -192,6 +217,30 @@ bool EditorWindow::open_context_menu_from_keys(LPARAM data)
         at = POINT{caret.left, caret.bottom};
     }
     send(application::OpenContextMenu{at.x, at.y, std::nullopt});
+    return true;
+}
+
+// 木に焦点があるときのメニューキーと Shift+F10（#1014）。選んだ行が見えていればその行の左下、
+// 見えていなければ面の左上に開く。選びはそのまま。
+bool EditorWindow::open_explorer_menu_from_keys()
+{
+    const auto frame = explorer_frame();
+    const auto view = controller_.explorer_view();
+    if (!frame.panel.has_value() || !view.has_value())
+    {
+        return false;
+    }
+    const auto &panel = frame.panel.value();
+    POINT at{panel.left, panel.top};
+    const auto selected = view.value().selected;
+    const auto first = view.value().first_visible;
+    if (selected.has_value() && selected.value() >= first &&
+        selected.value() - first < view.value().rows.size())
+    {
+        const auto line = core::explorer_line(frame, selected.value() - first + 1U);
+        at = POINT{line.left, line.bottom};
+    }
+    send(application::OpenExplorerMenu{at.x, at.y, std::nullopt});
     return true;
 }
 

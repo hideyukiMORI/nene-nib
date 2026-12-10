@@ -38,6 +38,12 @@ namespace
     return ImeStance::as_left;
 }
 
+// ごみ箱の問い（#1014）も答えの文字だけを読むので、問いの間は IME を閉じたまま。
+[[nodiscard]] ImeStance stance_of(const TrashQuestion &) noexcept
+{
+    return ImeStance::closed;
+}
+
 // 入力が無いときはモードが決める（ADR 0014 の決定 5・今までの ui の ime_blocked と同じ表）。
 [[nodiscard]] ImeStance stance_of(core::EditMode mode, core::VimMode vim_mode) noexcept
 {

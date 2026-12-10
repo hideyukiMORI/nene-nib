@@ -109,6 +109,13 @@ constexpr std::array<CommandInputSample, 12> cases{{
     return false;
 }
 
+// ごみ箱の問い（#1014）も打った行を持たない。
+[[nodiscard]] bool matches(const application::TrashQuestion & /*question*/,
+                           std::string_view /*text*/, std::size_t /*caret*/)
+{
+    return false;
+}
+
 [[nodiscard]] bool input_equal(const application::CommandInput &input, std::string_view text,
                                std::size_t caret, std::size_t alternative)
 {

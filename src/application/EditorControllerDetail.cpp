@@ -95,6 +95,11 @@ std::optional<std::string> searched_text(const core::SearchLine &line)
     // 面の `/` `?` の語は名前の部分一致で、本文の照合器へ渡さない（#2119）。
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
+    // エクスプローラーの名前とごみ箱の問いも照合器へ渡さない（#1014）。
+    case core::InputLinePrompt::explorer_new_file:
+    case core::InputLinePrompt::explorer_new_folder:
+    case core::InputLinePrompt::explorer_rename:
+    case core::InputLinePrompt::explorer_trash_confirm:
         return std::nullopt;
     }
     std::unreachable();

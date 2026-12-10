@@ -73,7 +73,7 @@ nenenib_target(nenenib_core core STATIC
     src/core/DisplayLanguageNames.cpp src/core/QuantityText.cpp
     src/core/Lexer.cpp src/core/LexCpp.cpp src/core/LexCursor.cpp
     src/core/MarkdownParse.cpp src/core/MarkdownBuilder.cpp src/core/MarkdownEntity.cpp src/core/PreviewSelectionText.cpp src/core/PreviewTableCell.cpp src/core/PreviewTableScroll.cpp src/core/MarkdownAlert.cpp src/core/PreviewCodeColors.cpp
-    src/core/ImageFormat.cpp src/core/ImageGeometry.cpp src/core/LocalReference.cpp src/core/UriScheme.cpp src/core/LinkDestination.cpp src/core/LinkCard.cpp src/core/HeadingSlug.cpp
+    src/core/ImageFormat.cpp src/core/ImageGeometry.cpp src/core/LocalReference.cpp src/core/UriScheme.cpp src/core/LinkDestination.cpp src/core/DeviceName.cpp src/core/EntryName.cpp src/core/LinkCard.cpp src/core/HeadingSlug.cpp
     src/core/HtmlAttribute.cpp src/core/HtmlMarkdownWriter.cpp src/core/HtmlToMarkdown.cpp
     src/core/Lexer.cpp src/core/LexCpp.cpp src/core/LexCursor.cpp src/core/LexJson.cpp src/core/LexPython.cpp src/core/LexMarkdown.cpp src/core/LexJavaScript.cpp src/core/LexHtml.cpp src/core/LexCss.cpp src/core/LexYaml.cpp src/core/LexToml.cpp src/core/LexGdscript.cpp src/core/LexIni.cpp src/core/LexCsharp.cpp src/core/LexRust.cpp src/core/LexGo.cpp src/core/LexPhp.cpp src/core/LexSql.cpp src/core/LexLua.cpp src/core/LexDockerfile.cpp src/core/LexPowershell.cpp src/core/LexShell.cpp src/core/LexCmake.cpp src/core/SyntaxColor.cpp
     src/core/JsonNumber.cpp src/core/JsonValue.cpp src/core/JsonParse.cpp src/core/JsonWrite.cpp
@@ -98,7 +98,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
     src/application/EditorControllerAutosave.cpp src/application/EditorControllerPreview.cpp src/application/PreviewAnchoredBlock.cpp src/application/EditorControllerDetail.cpp
     src/application/PreviewImages.cpp
-    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
+    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerExplorerFiles.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
     src/application/DisplayQuestion.cpp src/application/GridCells.cpp src/application/GridLineRows.cpp
     src/application/AutosavePlan.cpp src/application/PasteKind.cpp src/application/VimEndOfLine.cpp
     src/application/AutosavePlan.cpp src/application/SyntaxLines.cpp src/application/DocumentDecoding.cpp src/application/SavedText.cpp
@@ -204,8 +204,9 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/TransientTabPropertyTests.cpp
     tests/unit/ExplorerTreeTests.cpp
     tests/unit/ExplorerLayoutTests.cpp
-    tests/unit/WslPlacesTests.cpp
+    tests/unit/WslPlacesTests.cpp tests/unit/EntryNameTests.cpp
     tests/unit/ExplorerTests.cpp
+    tests/unit/ExplorerFilesTests.cpp
     tests/unit/EditingPropertyTests.cpp
     tests/unit/ControllerMixedPropertyTests.cpp
     tests/unit/SavedStatePropertyTests.cpp
@@ -317,7 +318,7 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/MarkdownShelf.cpp src/adapters/win32/Win32MarkdownAdapter.cpp
     src/adapters/win32/ImageShelf.cpp src/adapters/win32/ImageFileRead.cpp
     src/adapters/win32/ImageDecode.cpp src/adapters/win32/Win32ImageAdapter.cpp
-    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/Win32StartListAdapter.cpp
+    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/FileEntryCalls.cpp src/adapters/win32/TrashCall.cpp src/adapters/win32/TrashProgressSink.cpp src/adapters/win32/TrashShelf.cpp src/adapters/win32/Win32FileEntryAdapter.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/Win32StartListAdapter.cpp
     src/adapters/win32/LinkOpenShelf.cpp src/adapters/win32/LinkOpenCall.cpp src/adapters/win32/Win32LinkOpenAdapter.cpp src/adapters/win32/LanguageRootShelf.cpp src/adapters/win32/Win32LanguageRootAdapter.cpp
     src/adapters/win32/AutosaveCodec.cpp src/adapters/win32/AutosaveFolder.cpp
     src/adapters/win32/AutosaveShelf.cpp
@@ -427,6 +428,17 @@ nenenib_link(nib_autosave_tests nenenib_application)
 nenenib_link(nib_autosave_tests nenenib_adapters)
 add_test(NAME nib_autosave COMMAND nib_autosave_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(nib_autosave PROPERTIES TIMEOUT 60)
+
+# ADR 0204 の段 B1（#1014）: エクスプローラーからファイルとフォルダを作る・名前を変える Win32 の呼び出しを
+# 本物のフォルダで試す。ごみ箱へ送る道は呼ばない（本物のごみ箱を汚さない）。名前は nib_adapters で始め、
+# `ctest -R nib_adapters` に入る。
+nenenib_target(nib_file_entry_tests adapter_tests EXECUTABLE tests/adapters/FileEntryAdapterTests.cpp
+    tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_file_entry_tests nenenib_core)
+nenenib_link(nib_file_entry_tests nenenib_application)
+nenenib_link(nib_file_entry_tests nenenib_adapters)
+add_test(NAME nib_adapters_file_entries COMMAND nib_file_entry_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(nib_adapters_file_entries PROPERTIES TIMEOUT 60)
 
 # Issue #498: MAX_PATH を超える経路の書く・読む・置き換え・列挙・消すを本物のフォルダで測る。
 # 名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。列挙はワーカー 1 本の合図だけを待つ。

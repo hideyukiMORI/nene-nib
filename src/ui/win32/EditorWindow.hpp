@@ -207,12 +207,14 @@ class EditorWindow final
     // 帯のタブの上の右の離し（#1790）。押したタブと離したタブが同じときだけ、そのタブのメニューを
     // 帯のすぐ下に開く。開いたら真。
     [[nodiscard]] bool release_right_on_tab(LPARAM data);
+    [[nodiscard]] bool release_right_on_explorer(LPARAM data);
     // 点の下の帯のタブ（× の上もタブ）。Ctrl+P の面が開いている間とタブの外は値なし（設定の面と
     // 補完の面の押しは press_right が先に取り、これを読まない）。
     [[nodiscard]] std::optional<core::TitleBarTarget> tab_under(LPARAM data) const;
     [[nodiscard]] bool press_right_on_menu(POINT point);
     // WM_CONTEXTMENU。鍵（Shift+F10・メニューキー）の分だけ（lParam が -1）キャレットの位置に開く。
     [[nodiscard]] bool open_context_menu_from_keys(LPARAM data);
+    [[nodiscard]] bool open_explorer_menu_from_keys();
     // メニューが開いている間の左の押しと離しとマウスの動き。開いていなければ false（今の道へ）。
     [[nodiscard]] bool press_context_menu(LPARAM data);
     [[nodiscard]] bool release_context_menu(LPARAM data);
@@ -486,6 +488,7 @@ class EditorWindow final
     void scroll_explorer(std::int32_t delta);
     [[nodiscard]] bool over_explorer(LPARAM data) const;
     void press_explorer_key(WPARAM word);
+    [[nodiscard]] bool press_explorer_first(WPARAM word);
     [[nodiscard]] bool type_explorer_character(WPARAM word);
     [[nodiscard]] std::optional<std::size_t> explorer_row_at(LPARAM data) const;
     [[nodiscard]] bool point_explorer(UINT message, LPARAM data);
@@ -634,6 +637,11 @@ class EditorWindow final
     void run_toggle_restore_window();
     void run_reload_document();
     void run_refresh_explorer();
+    void run_explorer_open();
+    void run_explorer_new_file();
+    void run_explorer_new_folder();
+    void run_explorer_rename();
+    void run_explorer_trash();
     void run_toggle_comment();
     void run_choose_line_ending();
     void run_print();
@@ -789,6 +797,8 @@ class EditorWindow final
     std::optional<POINT> right_pressed_;
     // 右の押しを受けた帯のタブ（#1790・離したタブと比べる）。
     std::optional<core::TitleBarTarget> tab_right_pressed_;
+    // 木の上で右を押した行（#1014・離した行が同じときだけ木のメニューを開く）。
+    std::optional<std::size_t> explorer_right_pressed_;
     bool context_menu_pressed_ = false;
     // 補完の面の上で押した行（離すまで・面の余白の押しは値なし）と、面のホイールの余り。
     std::optional<std::size_t> completion_pressed_;

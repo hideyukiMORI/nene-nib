@@ -14,7 +14,7 @@ namespace nenenib::core
 // 文は文の表の名前で持ち、画面の言語の文は ui_text が引く。EditorOperation の順に全値を 1 回ずつ
 // 持つ（OperationTexts.cpp の static_assert が守る）。鍵の表示名はここに書かず key_chord_label で
 // 作る。読み（ひらがな）は画面に出ない検索の鍵なので operation_readings（OperationReadings.hpp）。
-inline constexpr std::array<OperationText, 76> operation_texts{{
+inline constexpr std::array<OperationText, 81> operation_texts{{
     {EditorOperation::open_file, UiMessage::operation_open_file_name,
      UiMessage::operation_open_file_description},
     // 保存・名前を付けて保存・タブを閉じるはタブのメニューにも載る（列 tab_menu・追補 #1790）。
@@ -194,6 +194,22 @@ inline constexpr std::array<OperationText, 76> operation_texts{{
     // エクスプローラーを読み直す（#2226）。
     {EditorOperation::refresh_explorer, UiMessage::operation_refresh_explorer_name,
      UiMessage::operation_refresh_explorer_description},
+    // エクスプローラーのファイル操作（#1014）。
+    {EditorOperation::explorer_open, UiMessage::operation_explorer_open_name,
+     UiMessage::operation_explorer_open_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{0, 0, ContextMenuNeed::entry}},
+    {EditorOperation::explorer_new_file, UiMessage::operation_explorer_new_file_name,
+     UiMessage::operation_explorer_new_file_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{1, 0, ContextMenuNeed::nothing}},
+    {EditorOperation::explorer_new_folder, UiMessage::operation_explorer_new_folder_name,
+     UiMessage::operation_explorer_new_folder_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{1, 1, ContextMenuNeed::nothing}},
+    {EditorOperation::explorer_rename, UiMessage::operation_explorer_rename_name,
+     UiMessage::operation_explorer_rename_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{2, 0, ContextMenuNeed::entry}},
+    {EditorOperation::explorer_trash, UiMessage::operation_explorer_trash_name,
+     UiMessage::operation_explorer_trash_description, std::nullopt, std::nullopt, "", "",
+     std::nullopt, ContextMenuSlot{2, 1, ContextMenuNeed::entry}},
     // 行コメントの切り替え（#2150）。
     {EditorOperation::toggle_comment, UiMessage::operation_toggle_comment_name,
      UiMessage::operation_toggle_comment_description},

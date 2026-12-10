@@ -263,7 +263,7 @@ fixture の `settings` は生成物の行の最後の欄に載り、再生が窓
 C++ のソースの `// SDK-ABI:` を含む行ごとに次を確かめ、1 つでも外れたら CNF-012（CPP-019・[ADR 0076](adr/0076-sdk-fixed-com-signatures-are-a-permanent-boundary-rule.md)・Issue #299）。
 
 - 行が `// SDK-ABI: <Interface>::<Method>` ちょうど（行頭から・空白 1 つ・末尾に何も無い）
-- ファイルが `src/ui/win32/` か `tests/ui/` の下
+- ファイルが `src/ui/win32/` か `src/adapters/win32/` か `tests/ui/` の下（`src/adapters/win32/` は 2026-12-08 に足した・ADR 0076 の追補・#1014）
 - `<Interface>::<Method>` が `eng/sdk-abi-signatures.json` の表にある
 - 次の行が `// NOLINTNEXTLINE(readability-function-size)` ちょうど（ほかの check を混ぜない）
 - その次の行で始まる定義が `<Class>::<Method>(` の形で、関数名が印の `Method` と同じ
