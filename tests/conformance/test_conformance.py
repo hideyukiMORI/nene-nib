@@ -233,6 +233,25 @@ class SdkAbiChecks(unittest.TestCase):
     def test_cnf012_wrong_place(self):
         self.assert_cnf012(sdk_abi_source(), "allowed only under", "src/application/Renderer.cpp")
 
+    def test_cnf012_adapters_win32_passes(self):
+        source = sdk_abi_source(mark="// SDK-ABI: IFileOperationProgressSink::PostRenameItem",
+                                name="PostRenameItem")
+        self.assertEqual([], self.findings(source, "src/adapters/win32/TrashProgressSink.cpp"))
+
+    def test_cnf012_adapters_win32_method_not_in_table(self):
+        source = sdk_abi_source(mark="// SDK-ABI: IFileOperationProgressSink::PreDeleteItem",
+                                name="PreDeleteItem")
+        self.assert_cnf012(source, "is not in eng/sdk-abi-signatures.json",
+                           "src/adapters/win32/TrashProgressSink.cpp")
+
+    def test_cnf012_other_places_still_refused(self):
+        source = sdk_abi_source(mark="// SDK-ABI: IFileOperationProgressSink::PostRenameItem",
+                                name="PostRenameItem")
+        for path in ["src/core/Sink.cpp", "src/application/Sink.cpp", "src/adapters/Sink.cpp",
+                     "tests/adapters/FakeSink.cpp", "tests/unit/FakeSink.cpp"]:
+            with self.subTest(path=path):
+                self.assert_cnf012(source, "allowed only under", path)
+
     def test_cnf012_loose_mark_grammar(self):
         for mark in ["// SDK-ABI:  IDWriteTextRenderer::DrawUnderline",
                      "// SDK-ABI: IDWriteTextRenderer::DrawUnderline ",

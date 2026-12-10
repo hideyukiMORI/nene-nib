@@ -17,6 +17,8 @@ std::string prompt_text(core::InputLinePrompt prompt, std::string_view detail,
     case core::InputLinePrompt::palette:
     // `:s///c` の問いは文がそのまま Vim の文言（ADR 0168 の決定 6）。
     case core::InputLinePrompt::substitute_confirm:
+    // ごみ箱の問い（#1014）も文がそのまま問い。
+    case core::InputLinePrompt::explorer_trash_confirm:
         return {};
     // エクスプローラーの面の `/` `?` も同じ文字（#2119 の段 1・入力行の見た目は 1 つ）。
     case core::InputLinePrompt::search_forward:
@@ -36,7 +38,14 @@ std::string prompt_text(core::InputLinePrompt prompt, std::string_view detail,
         return std::string(core::ui_text(core::UiMessage::prompt_jump_character, language));
     // 名前の変更の「新しい名前: 」（#2004・ADR 0194 の決定 7）。
     case core::InputLinePrompt::rename:
+    // エクスプローラーの名前の変更も同じ「新しい名前: 」（#1014）。
+    case core::InputLinePrompt::explorer_rename:
         return std::string(core::ui_text(core::UiMessage::prompt_rename, language));
+    // エクスプローラーの「新しいファイル: 」「新しいフォルダ: 」（#1014）。
+    case core::InputLinePrompt::explorer_new_file:
+        return std::string(core::ui_text(core::UiMessage::prompt_new_file, language));
+    case core::InputLinePrompt::explorer_new_folder:
+        return std::string(core::ui_text(core::UiMessage::prompt_new_folder, language));
     case core::InputLinePrompt::replace_with:
         return detail.empty()
                    ? std::string(core::ui_text(core::UiMessage::prompt_replace_with, language))

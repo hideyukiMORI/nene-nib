@@ -26,6 +26,7 @@
 #include "Win32Distribution.hpp"
 #include "Win32DocumentReader.hpp"
 #include "Win32FileAdapter.hpp"
+#include "Win32FileEntryAdapter.hpp"
 #include "Win32FolderAdapter.hpp"
 #include "Win32FolderBookmarkAdapter.hpp"
 #include "Win32FontCollationAdapter.hpp"
@@ -346,6 +347,9 @@ int run_window(HINSTANCE instance, nenenib::application::EditorController &contr
                const WindowParts &parts, Adapters &...work)
 {
     const auto &[timing, text_layouts, warmup, clipboard, language_server] = parts;
+    // 文書を開き終えた節目（run の controller
+    // を作り終えた直後と同じ点・合成ルートの関数の長さのため ここで刻む・#1014）。
+    timing.mark(nenenib::core::Milestone::document_opened);
     const auto window = nenenib::ui::win32::EditorWindow::create(
         instance, controller, window_ports(timing),
         {text_layouts, warmup, controller.display_language()});
@@ -399,6 +403,7 @@ int run(HINSTANCE instance)
     nib_adapters::Win32ProjectSearchAdapter project_search(worker);
     nib_adapters::Win32PreviewAdapter previews(worker, code_pages);
     nib_adapters::Win32RevealAdapter reveal(worker);
+    nib_adapters::Win32FileEntryAdapter file_entries(worker);
     nib_adapters::Win32LinkOpenAdapter links(worker);
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
@@ -413,14 +418,13 @@ int run(HINSTANCE instance)
                                           images,         start_lists,    ui_language,
                                           project_search, previews,       reveal,
                                           links,          language_roots, servers,
-                                          windows},
+                                          windows,        file_entries},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
-    timing.mark(nenenib::core::Milestone::document_opened);
     return run_window(instance, controller,
                       {timing, text_layouts, warmup, clipboard, language_server}, folders, autosave,
                       markdown, reads, images, start_lists, project_search, previews, reveal, links,
-                      language_roots, servers);
+                      language_roots, servers, file_entries);
 }
 } // namespace
 

@@ -32,6 +32,15 @@ context_menu_items(const ContextMenuSituation &situation) noexcept;
 [[nodiscard]] std::array<ContextMenuItem, tab_menu_size>
 tab_menu_items(const TabMenuSituation &situation) noexcept;
 
+// 左の木の右クリックのメニューの項目の列（#1014・ADR 0204 の決定 4）。操作の表の列 explorer_menu の
+// 群と順に並べる。entry
+// はファイルかフォルダの行を選んでいるか（開く・名前の変更・ごみ箱へが要る）。
+[[nodiscard]] std::array<ContextMenuItem, explorer_menu_size>
+explorer_menu_items(bool entry) noexcept;
+
+// 木のメニューの行の右端の鍵の表示（木の中の鍵・Enter a A F2 Delete）。
+[[nodiscard]] std::string_view explorer_menu_key(EditorOperation operation) noexcept;
+
 // タブのメニューの行の右端の鍵の表示。そのモードで鍵のある操作（保存・名前を付けて保存・閉じる）
 // だけ shown_chord を key_chord_label で、ほかは空。
 [[nodiscard]] std::string tab_menu_key(EditorOperation operation, EditMode mode);

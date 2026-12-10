@@ -45,6 +45,7 @@ namespace
 {
     return std::holds_alternative<OpenContextMenu>(intent) ||
            std::holds_alternative<OpenTabMenu>(intent) ||
+           std::holds_alternative<OpenExplorerMenu>(intent) ||
            std::holds_alternative<PointContextMenu>(intent) ||
            std::holds_alternative<StepContextMenu>(intent) ||
            std::holds_alternative<ChooseContextMenu>(intent) ||
@@ -233,6 +234,10 @@ void EditorController::run_chosen_row(const ContextMenuOpen &menu, std::size_t r
             run_tab_menu_row(menu.items.at(row).operation, menu.tab.value());
         }
         return;
+    // 木のメニュー（#1014）は F1 の一覧と同じ入口へ。
+    case core::ContextMenuKind::explorer:
+        run_explorer_menu_row(menu.items.at(row).operation);
+        return;
     }
     std::unreachable();
 }
@@ -279,6 +284,22 @@ void EditorController::run_operation_keys(core::EditorOperation operation, std::
     static_cast<void>(delivered_keys(parsed.value()));
 }
 
+// 行の右端の鍵の表示（種類ごとの core の 1 本）。
+std::string EditorController::menu_row_key(const ContextMenuOpen &menu,
+                                           core::EditorOperation operation) const
+{
+    switch (menu.kind)
+    {
+    case core::ContextMenuKind::body:
+        return core::context_menu_key(operation, menu.mode);
+    case core::ContextMenuKind::tab:
+        return core::tab_menu_key(operation, state_.mode());
+    case core::ContextMenuKind::explorer:
+        return std::string(core::explorer_menu_key(operation));
+    }
+    std::unreachable();
+}
+
 std::optional<ContextMenuView> EditorController::context_menu_view() const
 {
     if (!context_menu_.has_value())
@@ -294,10 +315,7 @@ std::optional<ContextMenuView> EditorController::context_menu_view() const
         view.rows.push_back(ContextMenuRow{
             item.operation,
             std::string(core::ui_text(core::operation_text(item.operation).name, language)),
-            menu.kind == core::ContextMenuKind::tab
-                ? core::tab_menu_key(item.operation, state_.mode())
-                : core::context_menu_key(item.operation, menu.mode),
-            item.enabled, item.separated});
+            menu_row_key(menu, item.operation), item.enabled, item.separated});
     }
     return view;
 }

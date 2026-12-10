@@ -1,6 +1,7 @@
 #include "LinkDestination.hpp"
 
 #include "AsciiCase.hpp"
+#include "DeviceName.hpp"
 #include "FilePath.hpp"
 #include "LinkKind.hpp"
 #include "LocalReference.hpp"
@@ -27,15 +28,6 @@ constexpr std::string_view hex_digits = "0123456789ABCDEF";
 constexpr std::string_view uri_marks = "-._~:/?#[]@!$&'()*+,;=";
 // mailto で受ける引数の名前（attach などファイルを添える引数は断る）。
 constexpr auto mail_fields = std::to_array<std::string_view>({"subject", "body", "cc", "bcc"});
-// 装置の予約名（最初の `.` より前・ASCII の大小は畳む）。
-// COM と LPT は後ろの 1 字を別に見る。
-constexpr auto device_names =
-    std::to_array<std::string_view>({"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"});
-constexpr auto numbered_devices = std::to_array<std::string_view>({"COM", "LPT"});
-// COM と LPT の後ろに付く上付きの ¹ ² ³（UTF-8）。
-constexpr auto superscript_digits =
-    std::to_array<std::string_view>({"\xC2\xB9", "\xC2\xB2", "\xC2\xB3"});
-
 [[nodiscard]] bool ascii_alphanumeric(char value) noexcept
 {
     return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
@@ -199,44 +191,6 @@ constexpr auto superscript_digits =
     for (Offset at{0U}; at.value < text.size(); at = next_code_point(text, at))
     {
         if (deceptive_code_point(code_point_at(text, at)))
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-// 経路の最後の段 name の、最初の `.` か `:` より前（末尾の空白を落とす）。
-// Windows は最後の段の末尾の `:` と空白を落として装置に写す（NativePath.cpp）。
-[[nodiscard]] std::string_view device_stem(std::string_view name) noexcept
-{
-    std::string_view stem = name.substr(0U, first_of(name, ".:"));
-    while (!stem.empty() && stem.back() == ' ')
-    {
-        stem.remove_suffix(1U);
-    }
-    return stem;
-}
-
-// 経路の最後の段 name が装置の予約名か（比べるのは device_stem）。
-[[nodiscard]] bool device_name(std::string_view name) noexcept
-{
-    const std::string_view stem = device_stem(name);
-    const auto named = [&stem](std::string_view listed)
-    { return ascii_equal_ignoring_case(stem, listed); };
-    if (std::ranges::any_of(device_names, named))
-    {
-        return true;
-    }
-    for (const std::string_view prefix : numbered_devices)
-    {
-        if (stem.size() <= prefix.size() || !ascii_prefix_ignoring_case(stem, prefix))
-        {
-            continue;
-        }
-        const std::string_view suffix = stem.substr(prefix.size());
-        const bool digit = suffix.size() == 1U && suffix[0] >= '0' && suffix[0] <= '9';
-        if (digit || std::ranges::contains(superscript_digits, suffix))
         {
             return true;
         }

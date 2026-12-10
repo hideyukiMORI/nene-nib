@@ -38,45 +38,63 @@ using detail::low_word_of;
 // 表の 2 欄目: WM_KEYDOWN の仮想キーで引く行か、WM_CHAR の文字で引く行か。
 constexpr bool pressed = false;
 constexpr bool typed = true;
+// 表の 4 欄目: 操作の鍵（core の operation_bindings）より先に面が受ける行か（#1014・ADR 0204 の
+// 決定 4）。立てるのは F2 の 1 行だけ（面に焦点があるときは名前の変更・無いときは rename_symbol）。
+constexpr bool before_operations = true;
+constexpr bool after_operations = false;
 
 // 面に焦点があるときの鍵の表（決定 4・#2119 の段 1）。表にない鍵と文字は捨てる（Vim の表と `map`
 // の表を通さない）。j k h l と特別な鍵は仮想キー（Shift を見ない・今までのまま）、大小で意味の
 // 違う g G n N R と、配列で鍵の場所が変わる / ? は WM_CHAR の文字で引く（1 打鍵が両方の行に当たら
-// ない）。R は開いていて読み込み済みのフォルダの読み直し（#2226 の段 1）。
-constexpr std::array<std::tuple<WPARAM, bool, ExplorerKeyKind>, 21> explorer_keys{{
-    {'J', pressed, ExplorerKeyKind::j},
-    {'K', pressed, ExplorerKeyKind::k},
-    {'H', pressed, ExplorerKeyKind::h},
-    {'L', pressed, ExplorerKeyKind::l},
-    {VK_RETURN, pressed, ExplorerKeyKind::enter},
-    {VK_ESCAPE, pressed, ExplorerKeyKind::esc},
-    {VK_DOWN, pressed, ExplorerKeyKind::down},
-    {VK_UP, pressed, ExplorerKeyKind::up},
-    {VK_LEFT, pressed, ExplorerKeyKind::left},
-    {VK_RIGHT, pressed, ExplorerKeyKind::right},
-    {VK_HOME, pressed, ExplorerKeyKind::home},
-    {VK_END, pressed, ExplorerKeyKind::end},
-    {VK_PRIOR, pressed, ExplorerKeyKind::page_up},
-    {VK_NEXT, pressed, ExplorerKeyKind::page_down},
-    {L'g', typed, ExplorerKeyKind::g},
-    {L'G', typed, ExplorerKeyKind::capital_g},
-    {L'n', typed, ExplorerKeyKind::n},
-    {L'N', typed, ExplorerKeyKind::capital_n},
-    {L'/', typed, ExplorerKeyKind::slash},
-    {L'?', typed, ExplorerKeyKind::question},
-    {L'R', typed, ExplorerKeyKind::capital_r},
+// ない）。R は開いていて読み込み済みのフォルダの読み直し（#2226 の段 1）。ファイル操作（#1014）は
+// a A r d が文字、F2 と Delete が仮想キー。
+using ExplorerKeyRow = std::tuple<WPARAM, bool, ExplorerKeyKind, bool>;
+constexpr std::array<ExplorerKeyRow, 27> explorer_keys{{
+    {'J', pressed, ExplorerKeyKind::j, after_operations},
+    {'K', pressed, ExplorerKeyKind::k, after_operations},
+    {'H', pressed, ExplorerKeyKind::h, after_operations},
+    {'L', pressed, ExplorerKeyKind::l, after_operations},
+    {VK_RETURN, pressed, ExplorerKeyKind::enter, after_operations},
+    {VK_ESCAPE, pressed, ExplorerKeyKind::esc, after_operations},
+    {VK_DOWN, pressed, ExplorerKeyKind::down, after_operations},
+    {VK_UP, pressed, ExplorerKeyKind::up, after_operations},
+    {VK_LEFT, pressed, ExplorerKeyKind::left, after_operations},
+    {VK_RIGHT, pressed, ExplorerKeyKind::right, after_operations},
+    {VK_HOME, pressed, ExplorerKeyKind::home, after_operations},
+    {VK_END, pressed, ExplorerKeyKind::end, after_operations},
+    {VK_PRIOR, pressed, ExplorerKeyKind::page_up, after_operations},
+    {VK_NEXT, pressed, ExplorerKeyKind::page_down, after_operations},
+    {VK_F2, pressed, ExplorerKeyKind::f2, before_operations},
+    {VK_DELETE, pressed, ExplorerKeyKind::delete_key, after_operations},
+    {L'g', typed, ExplorerKeyKind::g, after_operations},
+    {L'G', typed, ExplorerKeyKind::capital_g, after_operations},
+    {L'n', typed, ExplorerKeyKind::n, after_operations},
+    {L'N', typed, ExplorerKeyKind::capital_n, after_operations},
+    {L'/', typed, ExplorerKeyKind::slash, after_operations},
+    {L'?', typed, ExplorerKeyKind::question, after_operations},
+    {L'R', typed, ExplorerKeyKind::capital_r, after_operations},
+    {L'a', typed, ExplorerKeyKind::a, after_operations},
+    {L'A', typed, ExplorerKeyKind::capital_a, after_operations},
+    {L'r', typed, ExplorerKeyKind::r, after_operations},
+    {L'd', typed, ExplorerKeyKind::d, after_operations},
 }};
+
+[[nodiscard]] const ExplorerKeyRow *explorer_row_for(WPARAM key, bool character) noexcept
+{
+    for (const auto &row : explorer_keys)
+    {
+        if (std::get<0>(row) == key && std::get<1>(row) == character)
+        {
+            return &row;
+        }
+    }
+    return nullptr;
+}
 
 [[nodiscard]] std::optional<ExplorerKeyKind> explorer_key_for(WPARAM key, bool character) noexcept
 {
-    for (const auto &[code, from_character, kind] : explorer_keys)
-    {
-        if (code == key && from_character == character)
-        {
-            return kind;
-        }
-    }
-    return std::nullopt;
+    const auto *row = explorer_row_for(key, character);
+    return row != nullptr ? std::optional{std::get<2>(*row)} : std::nullopt;
 }
 } // namespace
 
@@ -89,6 +107,23 @@ void EditorWindow::press_explorer_key(WPARAM word)
     {
         send(application::ExplorerKey{kind.value()});
     }
+}
+
+// 面に焦点があるとき、操作の鍵より先に面が受ける鍵（表の印の行・#1014 の F2）。受けたら真。
+// 入力行が開いていれば受けない（press_key が先に入力行へ渡す）。
+bool EditorWindow::press_explorer_first(WPARAM word)
+{
+    if (!controller_.explorer_focused())
+    {
+        return false;
+    }
+    const auto *row = explorer_row_for(word, pressed);
+    if (row == nullptr || std::get<3>(*row) != before_operations)
+    {
+        return false;
+    }
+    send(application::ExplorerKey{std::get<2>(*row)});
+    return true;
 }
 
 // 面に焦点があり入力行が無いときの文字（WM_CHAR・#2119 の段 1）。表の文字の行だけを送り、ほかの
