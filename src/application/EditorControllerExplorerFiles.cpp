@@ -495,12 +495,13 @@ void EditorController::collect_trashes()
                         std::make_move_iterator(outcomes.end()));
 }
 
-// 棚のごみ箱の結果を片付ける（意図の出口の 1 か所・settle_transient から）。Ctrl+Tab の歩き・本文の
-// 変換・Vim の待ちの間は棚に残し、それらが終わった後の最初の意図の出口で片付ける（レビュー m-3・
-// 合図はタブを閉じない）。送れたらタブを片付けて親を読み直し、失敗は 1 行。
+// 棚のごみ箱の結果を片付ける（意図の出口の 1 か所・settle_transient から）。揃った読みを留める間
+// （reads_held: Ctrl+Tab の歩き・本文の変換・Vim の待ち・map の待ち・入力行）は棚に残し、それらが
+// 終わった後の最初の意図の出口で片付ける（レビュー m-3・2 回目のレビュー m-A）。送れたらタブを
+// 片付けて親を読み直し、失敗は 1 行。
 void EditorController::settle_trashes()
 {
-    if (trash_shelf_.empty() || user_midway())
+    if (trash_shelf_.empty() || reads_held())
     {
         return;
     }

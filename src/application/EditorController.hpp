@@ -698,10 +698,11 @@ class EditorController final
     void adopt_progress(const DocumentReadProgress &progress);
     void adopt_finished(DocumentReadFinished finished);
     [[nodiscard]] std::optional<DocumentReadFinished> take_arrived(std::uint64_t ticket);
-    // 歩き・入力行・面・IME の変換中・Vim の待ちの最中か（揃った結果を採らない・追補 2・5）。
+    // 歩き・入力行・面・IME の変換中・Vim の待ち・map の待ちの最中か（揃った結果とごみ箱の結果を
+    // 採らない・追補 2・5・#1014 の 2 回目のレビュー m-A）。留める条件の 1 本。
     [[nodiscard]] bool reads_held() const noexcept;
-    // 使う人の操作の途中か（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち）。裏の結果を留める側の
-    // 1 本（reads_held と、ごみ箱の結果の settle_trashes が読む・#1014 のレビュー m-3）。
+    // reads_held のうち入力行を除く側（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち・map
+    // の待ち）。
     [[nodiscard]] bool user_midway() const noexcept;
     // 留めた結果を頼んだ順に採る（追補 2・4）。開く要求は open_read か answer_unopened へ、タブの
     // 読みは finish_tab_read へ渡す。

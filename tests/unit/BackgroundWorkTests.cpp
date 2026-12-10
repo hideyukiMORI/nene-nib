@@ -5,6 +5,7 @@
 #include "AutosaveTick.hpp"
 #include "CancelCommand.hpp"
 #include "CancelComposition.hpp"
+#include "CloseTab.hpp"
 #include "CommandChoice.hpp"
 #include "CommandEdit.hpp"
 #include "CommandText.hpp"
@@ -30,6 +31,7 @@
 #include "IdlePlayTick.hpp"
 #include "InputText.hpp"
 #include "InsertText.hpp"
+#include "MapRow.hpp"
 #include "NewTab.hpp"
 #include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
@@ -49,6 +51,8 @@
 #include "TrashOutcome.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
+#include "VimMode.hpp"
+#include "VimModeSet.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
@@ -466,6 +470,123 @@ void verify_trash_keeps_recording_dot_and_undo()
     }
 }
 
+// 合図で片付いたか（タブが 1 つ減り、ごみ箱の 1 行が出て、結果は 1 回だけ引いた）。
+[[nodiscard]] bool trash_settled(Editing &editing, const EditorFrame &frame, std::size_t tabs)
+{
+    return frame.tabs.size() + 1 == tabs && frame.command_message.has_value() &&
+           std::string(frame.command_message.value().text()).starts_with("「README.md」") &&
+           editing.file_entries().collects() == 1;
+}
+
+// アクティブのタブが閉じる足場（レビュー m-A・n-B）。C:\proj の面を読み、無題に vim_text を打ち、
+// 保存済みの README.md を開いてアクティブにする。Vim のモードにして before を README.md で打ち、
+// saves なら保存する。木で README.md を d → y でごみ箱へ頼み、成功の結果を仕込む（合図はまだ
+// 送らない）。返すのはタブの数。
+std::size_t active_trash_waiting(Editing &editing, std::string_view before, bool saves)
+{
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{10});
+    app::FolderBatch batch{
+        editing.folders().requests().back().ticket, {}, app::FolderProgress::complete};
+    batch.entries = {
+        app::FolderEntry{core::FilePath::parse("C:\\proj\\src").value(), true, false},
+        app::FolderEntry{core::FilePath::parse("C:\\proj\\README.md").value(), false, false}};
+    editing.folders().serve(std::move(batch));
+    applied(controller, WorkCompleted{});
+    applied(controller, app::InsertText{std::string(vim_text)});
+    editing.files().hold_at("C:\\proj\\README.md", Bytes{"readme words"});
+    applied(controller, app::OpenDocument{core::FilePath::parse("C:\\proj\\README.md").value()});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    vim_replay(controller, before);
+    if (saves)
+    {
+        applied(controller, app::SaveDocument{core::FilePath::parse("C:\\proj\\README.md").value(),
+                                              core::TextEncoding::utf8});
+    }
+    applied(controller, app::ExplorerKey{app::ExplorerKeyKind::home});
+    applied(controller, app::ExplorerKey{app::ExplorerKeyKind::j});
+    applied(controller, app::ExplorerKey{app::ExplorerKeyKind::d});
+    applied(controller, app::CommandText{"y"});
+    const auto &request = editing.file_entries().trashed().back();
+    editing.file_entries().serve(app::TrashOutcome{request.ticket, request.path, {}});
+    return editing.controller().frame().tabs.size();
+}
+
+// 入力行（面の新しいファイルの行・Ctrl+P の面）と map の左辺の待ちの間に届いた結果は、アクティブの
+// タブを閉じず入力行と待ちの鍵を消さない。終わった後の意図の出口で片付ける（レビュー m-A・n-A・
+// n-H）。
+void verify_trash_waits_for_input_line_and_map()
+{
+    Editing line(explorer_at_project());
+    const auto line_tabs = active_trash_waiting(line, "", false);
+    applied(line.controller(), app::ExplorerKey{app::ExplorerKeyKind::a});
+    applied(line.controller(), app::CommandText{"new"});
+    const std::string naming = printed(line.controller().frame());
+    expect(naming == printed(line.controller().apply_frame(WorkCompleted{})),
+           "a trash result while the name line is open keeps the line and the tab");
+    expect(trash_settled(line, line.controller().apply_frame(app::CancelCommand{}), line_tabs),
+           "the trash result settles once the name line closes");
+    Editing palette(explorer_at_project());
+    const auto palette_tabs = active_trash_waiting(palette, "", false);
+    applied(palette.controller(), app::OpenCommandPalette{});
+    applied(palette.controller(), app::CommandText{"#"});
+    const std::string listing = printed(palette.controller().frame());
+    expect(listing == printed(palette.controller().apply_frame(WorkCompleted{})),
+           "a trash result while the palette is open keeps the palette rows and the tab");
+    expect(trash_settled(palette, palette.controller().apply_frame(app::CancelCommand{}),
+                         palette_tabs),
+           "the trash result settles once the palette closes");
+    auto settings = core::default_editor_settings();
+    settings.explorer = true;
+    settings.root = core::FilePath::parse("C:\\proj").value();
+    settings.maps = {
+        core::MapRow{core::VimModeSet{false, true, false, false, false}, "jj", "<Esc>", false}};
+    Editing mapped(settings);
+    const auto mapped_tabs = active_trash_waiting(mapped, "", false);
+    const auto press = [&mapped](char32_t character)
+    {
+        return mapped.controller().apply_frame(
+            app::VimKeyPress{core::VimKey{core::VimCharacter{character}}});
+    };
+    static_cast<void>(press(U'i'));
+    static_cast<void>(press(U'j'));
+    const std::string waiting = printed(mapped.controller().frame());
+    expect(waiting == printed(mapped.controller().apply_frame(WorkCompleted{})),
+           "a trash result while a map waits for its next key keeps the waiting key and the tab");
+    const auto escaped = press(U'j');
+    expect(trash_settled(mapped, escaped, mapped_tabs) &&
+               mapped.controller().vim_state().mode == core::VimMode::normal &&
+               whole_vim_body(mapped.controller()) == vim_text,
+           "the map finishes on README.md and the trash result settles after it");
+}
+
+// アクティブの保存済みのタブがごみ箱の結果で閉じても、録画・`.`・undo は使う人がそのタブを閉じた
+// ときと同じ（レビュー n-B）。変更したタブは保存してから閉じる（未保存なら残すので）。
+void verify_active_trash_keeps_recording_dot_and_undo()
+{
+    for (const auto &[before, after] :
+         {std::pair<std::string_view, std::string_view>{"0qa", "xq@a"},
+          std::pair<std::string_view, std::string_view>{"0x", "."},
+          std::pair<std::string_view, std::string_view>{"0x", "u"}})
+    {
+        Editing plain(explorer_at_project());
+        static_cast<void>(active_trash_waiting(plain, before, true));
+        applied(plain.controller(), app::CloseTab{plain.controller().frame().active_tab});
+        vim_replay(plain.controller(), after);
+        Editing worked(explorer_at_project());
+        const auto tabs = active_trash_waiting(worked, before, true);
+        const auto signalled = worked.controller().apply_frame(WorkCompleted{});
+        vim_replay(worked.controller(), after);
+        expect(signalled.tabs.size() + 1 == tabs &&
+                   plain.controller().frame().tabs.size() ==
+                       worked.controller().frame().tabs.size() &&
+                   whole_vim_body(plain.controller()) == whole_vim_body(worked.controller()) &&
+                   plain.controller().frame().recording == worked.controller().frame().recording,
+               "closing the active tab by a trash result is like closing it by hand for the "
+               "macro, dot and undo");
+    }
+}
+
 // 同じフォルダの口が呼ばれた回数（list・collect）。
 [[nodiscard]] bool counted(ScriptedFolders &folders, std::size_t lists, std::size_t collects)
 {
@@ -872,6 +993,8 @@ void verify_background_work_contracts()
     verify_work_keeps_vim_state();
     verify_trash_waits_for_walk_composition_and_vim();
     verify_trash_keeps_recording_dot_and_undo();
+    verify_trash_waits_for_input_line_and_map();
+    verify_active_trash_keeps_recording_dot_and_undo();
     verify_folder_quiet_paths();
     verify_folder_tail();
     verify_folder_stale();
