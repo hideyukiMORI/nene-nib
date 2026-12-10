@@ -283,6 +283,12 @@ using ShiftBy = std::pair<VimOperator, std::size_t>;
 [[nodiscard]] bool shift_fits(const VimEditorView &view, std::size_t lines, ShiftBy shift) noexcept;
 [[nodiscard]] bool range_shift_fits(const VimEditorView &view, const VimMotionRange &range,
                                     ShiftBy shift) noexcept;
+// `gc` が切り替える最初の行と最後の行（#1000・ADR 0165 の追補 A5）。
+using CommentedLines = std::pair<LineNumber, LineNumber>;
+// `gc` の行コメントの切り替え（VimStepComment.cpp）。記号は view.language の表から引き、無ければ
+// refused で失敗する。付けるか外すかは comment_toggled の 1 本。restore は u の戻り先。
+[[nodiscard]] VimStep commented(const VimState &state, const VimEditorView &view,
+                                CommentedLines lines, Offset restore);
 [[nodiscard]] VimStep joined(const VimState &state, const VimEditorView &view, bool inserts_space);
 // つなぐ最初の行と最後の行（J と gJ・NORMAL は回数から・VISUAL は選択の行から・#1417）。
 using JoinedLines = std::pair<LineNumber, LineNumber>;

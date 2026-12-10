@@ -38,6 +38,8 @@ using detail::changed;
 using detail::character_search_position;
 using detail::characters_between;
 using detail::column_one_yank;
+using detail::commented;
+using detail::CommentedLines;
 using detail::completed_character_search;
 using detail::count_of;
 using detail::count_room;
@@ -228,6 +230,7 @@ named_written(VimState state, const VimRegisterSnapshot &value, VimOperator oper
         case VimOperator::upper_case:
         case VimOperator::shift_right:
         case VimOperator::shift_left:
+        case VimOperator::comment:
             return state;
         }
         std::unreachable();
@@ -755,6 +758,7 @@ namespace
     case VimOperator::yank:
     case VimOperator::shift_right:
     case VimOperator::shift_left:
+    case VimOperator::comment:
         return value;
     }
     std::unreachable();
@@ -1436,6 +1440,11 @@ namespace detail
     case VimOperator::shift_right:
     case VimOperator::shift_left:
         return shifted(state, view, range, ShiftBy{operation_of(state), single_step});
+    case VimOperator::comment:
+        return commented(
+            state, view,
+            CommentedLines{line_of(text, range.range.begin), last_covered_line(text, range)},
+            range.restore.value_or(range.range.begin));
     }
     std::unreachable();
 }

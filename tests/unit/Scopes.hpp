@@ -57,6 +57,8 @@ void verify_split_contracts();
 void verify_split_scope();
 // SplitResizeTests.cpp
 void verify_split_resize_contracts();
+// PaneEmphasisTests.cpp（--split-resize が呼ぶ）
+void verify_pane_emphasis_contracts();
 
 // SessionTests.cpp
 void verify_session_contracts();
@@ -529,6 +531,9 @@ void verify_clock_contracts();
 
 // EmmetTests.cpp（#2138・ADR 0201・Emmet の省略記法の展開）
 void verify_emmet_contracts();
+
+// CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
+void verify_comment_contracts();
 
 // DocumentFormatTests.cpp（ADR 0010 の追補 #1049・保存の文字コードと改行を選ぶ）
 void verify_document_format_contracts();

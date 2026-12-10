@@ -35,6 +35,7 @@
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
+#include "VimBlockMapping.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacter.hpp"
 #include "VimClipboardText.hpp"
@@ -1680,13 +1681,15 @@ void EditorController::perform(const core::VimRemoveBlock &effect)
 // の単位の続きの 変更として vim_change_recorded に渡す・#1654）。
 void EditorController::perform(const core::VimReplaceBlock &effect)
 {
-    if (effect.pieces)
+    // 写し方が増えたらここでコンパイルが落ちる（CPP-002）。
+    switch (effect.mapping)
     {
-        apply_retab_pieces(effect.edits, effect.caret, vim_boundary());
-    }
-    else
-    {
+    case core::VimBlockMapping::folded:
         apply_block(effect.edits, effect.caret, vim_boundary());
+        break;
+    case core::VimBlockMapping::per_edit:
+        apply_edits_per_piece(effect.edits, effect.caret, vim_boundary());
+        break;
     }
     if (!effect.last_change.has_value() || effect.edits.empty())
     {
@@ -2248,6 +2251,7 @@ EditorController::measured_vim_step(const VimStepSource &source)
     view.uncounted_pane_cells = core::vim_uncounted_pane_cells(
         state_.settings().pane_resize_step, state_.settings().pane_resize_step_vim);
     view.empty_text = state_.vim_empty_text();
+    view.language = state_.language();
     auto step = engine_step(state_.vim(), view, source);
     // どの要求も同じ 1 歩（鍵か行番号）をもう一度流す。viewport は 1 度渡したら以後も渡したまま。
     // 回数の上限は持たない。同じ問いの立て直しと viewport の二重要求は inconsistent で止まり、

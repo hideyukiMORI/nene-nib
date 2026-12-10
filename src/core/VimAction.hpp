@@ -240,10 +240,13 @@ enum class VimAction : std::uint8_t
     alternate_tab,
     // `g<Tab>`（#2191 の決め 2）。最近使った順の 1 つ前のタブ。回数は読まない（Vim の
     // goto_tabpage_lastused・実測 `2g<Tab>`）。
-    last_tab
+    last_tab,
+    // `gc`（#1000・ADR 0165 の追補 A5）。行コメントを切り替える保留のオペレータ。`gcc` は行単位、
+    // VISUAL では選択の掛かる行。
+    comment_operator
 };
 
 // 動作の個数（末尾の値から導く）。動作 → 大分類の表の大きさをこれに固定し、欠落と重複を
 // static_assert で落とす（CPP-012 の表と網羅性。VimStep.cpp）。新しい値は末尾に足す。
-constexpr std::size_t vim_action_count = static_cast<std::size_t>(VimAction::last_tab) + 1;
+constexpr std::size_t vim_action_count = static_cast<std::size_t>(VimAction::comment_operator) + 1;
 } // namespace nenenib::core

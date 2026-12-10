@@ -360,6 +360,9 @@ records in `docs/quality/`.
   F1 turns it off; a record that no longer has a grabbable title band on any screen (a monitor removed, a
   smaller work area) opens at the default place instead
   ([ADR 0199](docs/adr/0199-window-placement-is-recorded-on-close-and-fitted-by-one-pure-function.md)).
+  *New in 1.4.0*: F11 (or "Toggle Full Screen" in F1, in either mode) spreads the window over the whole monitor
+  with the tab bar, status bar and explorer still shown; F11, a double-click on the bar or □ goes back (maximized
+  if it was), and closing while full screen remembers the place from before.
   *New in 1.4.0*: idle play — after about 5 minutes untouched on the start screen, one of the plays turned
   on appears: the letters of the title and the listed names fall as ink drops and gather at the bottom,
   a pen nib writes them with an orange line, or the start screen letters unravel, drift and come back

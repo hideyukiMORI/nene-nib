@@ -6,8 +6,6 @@
 #include "DocumentByteLimit.hpp"
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
-#include "FormattedSpan.hpp"
-#include "FormattingPieces.hpp"
 #include "IndentReform.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
@@ -53,35 +51,6 @@ namespace
     return core::Offset{at.value + added - removed};
 }
 } // namespace
-
-// 編集の列を 1 回の置き換え（undo 1 単位）で写す。マークともう 1 つの枠は畳んだ 1 区間でなく編集
-// ごとに直す（整形と同じ FormattingPieces の道・`u` と `Ctrl-r` も同じ列で直すよう単位を脇に残す・
-// #2231 のレビュー m1）。F1 の操作と `:retab`（VimReplaceBlock.pieces）の 2 つの入口がここを通る。
-// 編集は字下げと空白の並びだけで改行を含まない。
-void EditorController::apply_retab_pieces(std::vector<core::VimBlockEdit> edits, core::Offset caret,
-                                          core::EditBoundary boundary)
-{
-    if (edits.empty())
-    {
-        move_caret_to(caret, core::SelectionAnchoring::collapse);
-        return;
-    }
-    // 列は写さずに move する（#2231 の 2 回目のレビュー m3）。
-    core::FormattedSpan formatted{
-        core::OffsetRange{edits.front().range.begin, edits.back().range.end}, std::string{}, caret,
-        std::move(edits)};
-    core::Offset at = formatted.range.begin;
-    for (const core::VimBlockEdit &edit : formatted.pieces)
-    {
-        formatted.text += state_.text().text_range(at, edit.range.begin);
-        formatted.text += edit.utf8;
-        at = edit.range.end;
-    }
-    const std::size_t before = state_.history().position();
-    replace(formatted.range, formatted.text, boundary, FormattingPieces{formatted.pieces});
-    remember_formatted_unit(before, formatted);
-    move_caret_to(caret, core::SelectionAnchoring::collapse);
-}
 
 // 字下げの幅（Tab にするときの 1 段の桁・Vim の shiftwidth の 0 は 8）。読むのはここの 1 か所で、
 // 値の置き場（既定と文書ごとの上書き・#1991）が入ったら、効く値を返す純関数へここを読み替える。
@@ -152,7 +121,7 @@ void EditorController::accept(const RetabIndent &intent)
     const core::Selection after{retabbed_offset(edits.value(), before.anchor),
                                 retabbed_offset(edits.value(), before.caret)};
     const std::size_t changed = edits.value().size();
-    apply_retab_pieces(std::move(edits).value(), after.caret, core::EditBoundary::separate);
+    apply_edits_per_piece(std::move(edits).value(), after.caret, core::EditBoundary::separate);
     leave_visual_for_formatting();
     if (state_.mode() == core::EditMode::ordinary && after.anchor != after.caret)
     {

@@ -231,6 +231,12 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_explorer_trash_description,
      "Ask, then move the file or folder chosen in the left tree to the Recycle Bin (d or Delete in "
      "the tree)"},
+    {UiMessage::operation_toggle_comment_name, "Toggle Line Comment"},
+    {UiMessage::operation_toggle_comment_description,
+     "Comment out the caret line or the selected lines, or uncomment them if all are comments"},
+    {UiMessage::operation_toggle_fullscreen_name, "Toggle Full Screen"},
+    {UiMessage::operation_toggle_fullscreen_description,
+     "Spread the window over the whole monitor, or put it back as it was"},
     {UiMessage::operation_indent_to_spaces_name, "Indent with Spaces"},
     {UiMessage::operation_indent_to_spaces_description,
      "Turn each level of the leading indent (one tab) into spaces of the indent width (only the "
@@ -732,6 +738,8 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_idle_play_unravel_description,
      "The start screen letters unravel, drift across the grid and return to their places "
      "from the left as if decoded"},
+    {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
+    {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_retab_changed, "Changed the indent of {0} lines"},
     {UiMessage::notice_retab_unchanged, "No indent to change"},
     {UiMessage::notice_retab_too_large, "The document after changing the indent can be up to {0}"},

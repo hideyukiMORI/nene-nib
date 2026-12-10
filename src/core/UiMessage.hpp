@@ -197,6 +197,12 @@ enum class UiMessage : std::uint16_t
     operation_explorer_rename_description,
     operation_explorer_trash_name,
     operation_explorer_trash_description,
+    // 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。
+    operation_toggle_comment_name,
+    operation_toggle_comment_description,
+    // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。
+    operation_toggle_fullscreen_name,
+    operation_toggle_fullscreen_description,
     // 字下げを空白にする・Tab にする（#2231・ADR 0196 の 2026-12-09 の追補）。
     operation_indent_to_spaces_name,
     operation_indent_to_spaces_description,
@@ -651,6 +657,12 @@ enum class UiMessage : std::uint16_t
     settings_idle_play_pen_description,
     settings_idle_play_unravel_name,
     settings_idle_play_unravel_description,
+    // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
+    // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
+    notice_comment_language,
+    // 通常モードの Ctrl+/ の結果が文書の上限を越える（#2150 のレビュー m1・ADR 0165 の追補 A7）。
+    // {0} は上限の大きさ。
+    notice_comment_too_large,
     // 字下げを空白にする・Tab にする（#2231）の知らせ。変えた行の数（{0}）・変える行
     // が無い・変えた後の文書が上限（{0}）を超える。操作の名前と説明は操作の群（
     // operation_explorer_trash_description の後ろ）。

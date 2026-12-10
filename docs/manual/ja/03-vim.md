@@ -157,10 +157,13 @@ NeNe Nib の Vim の操作は、Vim を組み込んだものではなく、一�
 | INSERT に入る | `i` `a` `I` `A` `gI` `o` `O`（回数を付けられます）、`gi` |
 | INSERT の中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {レジスタ}`、`Ctrl+O`（NORMAL の命令を 1 つ）、*new in 1.4.0* 字下げを 1 段深く・浅く `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`） |
 | 繰り返し・取り消し | `.`（VISUAL でも）、`u`、`Ctrl+R` |
+| コメントの切り替え | *new in 1.4.0* `gc{移動}` `gcc`（回数は行数）、VISUAL の `gc` |
 
 `:set autoindent`（`ai`）を有効にすると、INSERT の `Enter` と `o` `O` `cc` `S` で、今の行の字下げを次の行にも付けます。はじめは無効です。
 
 *new in 1.4.0* `:set smartindent`（`si`）を有効にすると、`{` で終わる行や `if` `else` `while` `do` `for` `switch` で始まる行の次の行を 1 段深くし、新しい行の最初に打った `}` は対になる `{` の行の字下げに戻し、`#` で始まる行は字下げを外します（INSERT の `Enter` と `o` `O`）。はじめは無効です。
+
+*new in 1.4.0* `gc` は vim-commentary（Neovim に組み込みの `gc`）と同じ形で、範囲の行をコメントにし、全部の行がコメントなら外します。記号の後ろに空白を 1 つ入れ、字下げのいちばん浅い所にそろえ、空の行は飛ばします。記号は「通常」モードの `Ctrl+/` と同じです（[基本の編集](02-basic-editing.md)）。レジスタは書きません。`gcgc` `gcu` とテキストオブジェクトの `gc` はまだありません。
 
 ### VISUAL と矩形
 
@@ -291,7 +294,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 - `:` と検索の行で単語ごとに動くキー（`Ctrl+←` など）を、マクロに記録すること
 - NORMAL の `R` と、VISUAL の `S`
 - 「Vim」モードで、マウスのドラッグで VISUAL にすること
-- commentary と surround
+- surround、commentary の `gcgc` `gcu` とテキストオブジェクトの `gc`
 - 字下げの設定のうち `cindent` `copyindent` `preserveindent` `smarttab`、`=` と `gq`
 - `:w` などのファイル名での `%` や `*` の展開
 - すべてのタブを保存する `:wa` `:wqa` `:xa`

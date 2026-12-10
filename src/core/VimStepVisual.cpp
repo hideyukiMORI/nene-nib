@@ -33,6 +33,8 @@ using detail::cancelled;
 using detail::case_changed;
 using detail::cased_block;
 using detail::changed;
+using detail::commented;
+using detail::CommentedLines;
 using detail::count_digit_dropped;
 using detail::count_of;
 using detail::counted;
@@ -193,6 +195,22 @@ namespace
                      view, motion.value());
 }
 
+// VISUAL の `gc`（#1000・ADR 0165 の追補 A5）。文字単位・行単位・矩形のどれも、選択の掛かる行の全部
+// （VISUAL の回数は使わない）。u の戻り先は VISUAL の `>` と同じ visual_restore（矩形は左上）。
+[[nodiscard]] VimStep visual_commented(const VimState &state, const VimEditorView &view)
+{
+    const TextBuffer &text = view.text;
+    const LineNumber anchor = line_of(text, view.selection.anchor);
+    const LineNumber caret = line_of(text, view.selection.caret);
+    const Offset restore = state.mode == VimMode::visual_block
+                               ? block_caret(block_of(state, view))
+                               : visual_restore(state, text, view.selection);
+    return commented(state, view,
+                     CommentedLines{LineNumber{std::min(anchor.value, caret.value)},
+                                    LineNumber{std::max(anchor.value, caret.value)}},
+                     restore);
+}
+
 // `d x y c`。選択を範囲に変えて #43 と同じ経路へ流す（決定 5）。オペレータは VISUAL を終わらせる。
 [[nodiscard]] VimStep visual_operated(const VimState &state, const VimEditorView &view,
                                       VimOperator operation)
@@ -226,6 +244,8 @@ namespace
             return failed(cancelled(state), VimRepeatFailure::too_large);
         }
         return shifted(state, view, range, ShiftBy{operation, count_of(state.count)});
+    case VimOperator::comment:
+        return visual_commented(state, view);
     }
     std::unreachable();
 }
@@ -248,6 +268,8 @@ namespace
     case VimOperator::shift_right:
     case VimOperator::shift_left:
         return shifted_block(state, view, ShiftBy{operation, count_of(state.count)});
+    case VimOperator::comment:
+        return visual_commented(state, view);
     case VimOperator::remove:
     case VimOperator::change:
     case VimOperator::yank:
