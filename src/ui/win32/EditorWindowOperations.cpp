@@ -592,6 +592,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::explorer_rename, &EditorWindow::run_explorer_rename},
         {core::EditorOperation::explorer_trash, &EditorWindow::run_explorer_trash},
         {core::EditorOperation::toggle_comment, &EditorWindow::run_toggle_comment},
+        {core::EditorOperation::toggle_fullscreen, &EditorWindow::run_toggle_fullscreen},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -713,6 +714,13 @@ void EditorWindow::run_explorer_trash()
 void EditorWindow::run_toggle_comment()
 {
     send(application::ToggleComment{});
+}
+
+// 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。窓の大きさが変われば WM_SIZE が
+// 本文の寸法を送り直す（resize）。controller には送らない（窓の状態）。
+void EditorWindow::run_toggle_fullscreen()
+{
+    fullscreen_.toggle(window_);
 }
 
 void EditorWindow::run_find()

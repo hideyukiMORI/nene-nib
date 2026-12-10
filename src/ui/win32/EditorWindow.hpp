@@ -24,6 +24,7 @@
 #include "FilePath.hpp"
 #include "FontSize.hpp"
 #include "FontSizeAdjustment.hpp"
+#include "FullscreenWindow.hpp"
 #include "HistoryDirection.hpp"
 #include "IdlePlayGate.hpp"
 #include "ImeOpenState.hpp"
@@ -643,6 +644,8 @@ class EditorWindow final
     void run_explorer_rename();
     void run_explorer_trash();
     void run_toggle_comment();
+    // 全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。状態は fullscreen_ が持つ。
+    void run_toggle_fullscreen();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();
@@ -885,5 +888,7 @@ class EditorWindow final
     bool closing_save_ = false;
     // WM_QUERYENDSESSION で ShutdownBlockReasonCreate を立てた印（ADR 0133 の決定 4）。
     bool shutdown_blocked_ = false;
+    // 全画面表示（#2234）。最大化と同じく窓の状態で、application の状態に入れない。
+    FullscreenWindow fullscreen_;
 };
 } // namespace nenenib::ui::win32

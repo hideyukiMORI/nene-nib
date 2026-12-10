@@ -69,6 +69,8 @@ enum class OperationKey : std::uint8_t
     period,
     // 通常モードの Ctrl+/ の行コメントの切り替え（#2150・ADR 0165 の追補 A4・VS Code と同じ）。ui
     // は 仮想キー VK_OEM_2（US と日本語の配列の `/` の鍵）を写す。
-    slash
+    slash,
+    // 修飾なしの F11 の全画面表示の切り替え（#2234・ADR 0199 の 2026-12-10 の追補）。両モード。
+    f11
 };
 } // namespace nenenib::core
