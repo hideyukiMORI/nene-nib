@@ -250,6 +250,7 @@ void verify_explorer_contracts();
 void verify_explorer_scope();
 void verify_explorer_files_contracts();
 void verify_explorer_files_scope();
+void verify_explorer_rename_language_servers();
 // EditingPropertyTests.cpp（#955・通常モードの編集の意図の列の性質の試験）
 void verify_editing_property_scope();
 // ControllerMixedPropertyTests.cpp（#1288・controller に混ぜた意図の列の性質の試験）
