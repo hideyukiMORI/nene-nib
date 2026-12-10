@@ -637,5 +637,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_idle_play_unravel_description,
      "起動画面の字がほどけて漂い、左から読み解かれるように元の位置へ戻る"},
     {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
+    {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
 }};
 } // namespace nenenib::core

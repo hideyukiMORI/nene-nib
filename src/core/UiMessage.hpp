@@ -614,10 +614,13 @@ enum class UiMessage : std::uint16_t
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,
+    // 通常モードの Ctrl+/ の結果が文書の上限を越える（#2150 のレビュー m1・ADR 0165 の追補 A7）。
+    // {0} は上限の大きさ。
+    notice_comment_too_large,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_comment_language) + 1U;
+    std::to_underlying(UiMessage::notice_comment_too_large) + 1U;
 } // namespace nenenib::core

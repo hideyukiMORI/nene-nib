@@ -4,9 +4,11 @@
 #include "CommentTokens.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
+#include "VimBlockMapping.hpp"
 #include "VimReplaceBlock.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,17 +21,6 @@ namespace nenenib::core::detail
 {
 namespace
 {
-// 付ける編集が文書に足すバイト数（外す編集は足さない）。
-[[nodiscard]] std::size_t growth_of(const std::vector<VimBlockEdit> &edits) noexcept
-{
-    std::size_t growth = 0;
-    for (const VimBlockEdit &edit : edits)
-    {
-        growth += edit.utf8.size();
-    }
-    return growth;
-}
-
 // 編集を当てた後の最初の行の内容。編集は行の順なので、最初の行の分は頭から行の終わりまで。
 [[nodiscard]] std::string edited_first_line(const TextBuffer &text, LineNumber first,
                                             const std::vector<VimBlockEdit> &edits)
@@ -81,14 +72,15 @@ VimStep commented(const VimState &state, const VimEditorView &view, CommentedLin
     {
         return VimStep{vim_resting_from(state, state.unnamed_register), VimNoEffect{}};
     }
-    if (growth_of(edits) > count_room(text, view.document_limit))
+    if (!comment_edits_fit(text, edits, view.document_limit))
     {
         return failed(cancelled(state), VimRepeatFailure::too_large);
     }
     const Offset caret{text.line_start(lines.first).value +
                        first_non_blank_in(edited_first_line(text, lines.first, edits))};
     return change_noted(restored_at(VimStep{vim_resting_from(state, state.unnamed_register),
-                                            VimReplaceBlock{std::move(edits), caret}},
+                                            VimReplaceBlock{std::move(edits), caret, std::nullopt,
+                                                            VimBlockMapping::per_edit}},
                                     restore),
                         VimChange::changed);
 }

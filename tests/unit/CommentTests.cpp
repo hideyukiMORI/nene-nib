@@ -10,25 +10,42 @@
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "Language.hpp"
+#include "LineNumber.hpp"
+#include "Offset.hpp"
 #include "OpenDocument.hpp"
+#include "PaneFrame.hpp"
 #include "PlaceCaret.hpp"
 #include "SaveDocument.hpp"
 #include "Scopes.hpp"
 #include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
+#include "Selection.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
 #include "TestSupport.hpp"
+#include "TextBuffer.hpp"
 #include "TextEncoding.hpp"
 #include "ToggleComment.hpp"
+#include "VimBlockEdit.hpp"
+#include "VimEditorView.hpp"
+#include "VimKey.hpp"
+#include "VimNoEffect.hpp"
+#include "VimRepeatFailure.hpp"
+#include "VimState.hpp"
+#include "VimStep.hpp"
 #include "VimTestSupport.hpp"
+#include "VimViewport.hpp"
 #include "VisibleLines.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace nenenib::tests
@@ -96,7 +113,7 @@ void verify_token_table()
 // （vim-commentary と Neovim の組み込みの `gc` の形）。
 using ToggleCase = std::tuple<std::string_view, core::Language, std::string_view, const char *>;
 
-constexpr std::array<ToggleCase, 14> toggle_cases{{
+constexpr std::array<ToggleCase, 17> toggle_cases{{
     {"int a;", core::Language::cpp, "// int a;", "a mark and one space go at the line start"},
     {"// int a;", core::Language::cpp, "int a;", "an all-comment range loses the mark and space"},
     {"//int a;", core::Language::cpp, "int a;", "a mark without a following space comes off"},
@@ -116,6 +133,14 @@ constexpr std::array<ToggleCase, 14> toggle_cases{{
     {"REM x\nREMARK", core::Language::batch, "REM REM x\nREM REMARK",
      "REM is a mark only before a space, a tab or the line end"},
     {"REM x\nREM", core::Language::batch, "x\n", "REM alone on a line is a comment"},
+    // レビュー m4-7: 行の途中に閉じの記号が在る行は重ねて囲む・閉じの後ろの空白はコメントと見ない。
+    {"<!-- a --> b", core::Language::html, "<!-- <!-- a --> b -->",
+     "a closing mark in the middle of the line is wrapped again"},
+    {"<!-- a --> ", core::Language::html, "<!-- <!-- a -->  -->",
+     "a space after the closing mark makes the line not a comment"},
+    // レビュー m4-8: Tab と空白の混じった字下げは、バイト数の最小の位置に入れる。
+    {"\ta\n    b", core::Language::cpp, "\t// a\n //    b",
+     "mixed indents take the shallowest count of bytes"},
 }};
 
 // 改行で繋いだ行を行の列にする（空の行も 1 行）。
@@ -212,6 +237,13 @@ void open_at(Editing &editing, std::string_view path, std::string body)
     applied(editing.controller(), app::OpenDocument{path_of(path)});
 }
 
+// Vim の本文を開いてVim のモードにする（本文と状態は後から読む）。
+void open_vim(Editing &editing, std::string_view path, std::string body)
+{
+    open_at(editing, path, std::move(body));
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+}
+
 [[nodiscard]] std::string saved(Editing &editing, std::string_view path)
 {
     applied(editing.controller(), app::SaveDocument{path_of(path), core::TextEncoding::utf8});
@@ -276,6 +308,136 @@ void verify_ordinary_selection()
     expect(saved(editing, python_path) == "a\n  b\nc\n", "the kept selection toggles back");
 }
 
+// レビュー m2・m4-6: 逆向きの選択も同じ行を同じ区間で選んだまま・行の途中で終わる選択はその行を
+// 含める・改行の無い最後の行。
+void verify_ordinary_selection_shapes()
+{
+    for (const bool backward : {false, true})
+    {
+        Editing editing;
+        open_at(editing, python_path, "a\n  b\nc\n");
+        auto &controller = editing.controller();
+        if (backward)
+        {
+            select(controller, at(3, 1), at(1, 1));
+        }
+        else
+        {
+            select(controller, at(1, 1), at(3, 1));
+        }
+        applied(controller, app::ToggleComment{});
+        const auto frame = controller.frame();
+        expect(frame.lines.at(0).selection.presence == core::SelectionPresence::present &&
+                   frame.lines.at(0).selection.begin == core::Column{1},
+               "forward and backward selections keep the same lines from the line start");
+        expect(frame.caret.position == (backward ? at(1, 1) : at(3, 1)),
+               "the caret stays at its end of the selection");
+    }
+    Editing middle;
+    open_at(middle, python_path, "a\nbc\nd\n");
+    select(middle.controller(), at(1, 1), at(2, 2));
+    applied(middle.controller(), app::ToggleComment{});
+    expect(saved(middle, python_path) == "# a\n# bc\nd\n",
+           "a selection ending inside a line includes that line");
+    Editing last;
+    open_at(last, python_path, "a\nb");
+    applied(last.controller(), app::SelectAll{});
+    applied(last.controller(), app::ToggleComment{});
+    expect(saved(last, python_path) == "# a\n# b", "the last line without a newline is commented");
+}
+
+// レビュー m4-2: Ctrl+Z は本文を戻し、Ctrl+Y はもう一度付ける。
+void verify_ordinary_undo_caret()
+{
+    Editing editing;
+    open_at(editing, python_path, "a\nb\nc\n");
+    auto &controller = editing.controller();
+    select(controller, at(1, 1), at(2, 2));
+    applied(controller, app::ToggleComment{});
+    const auto undone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::undo});
+    // 通常モードの Ctrl+Z はどの編集でも戻した区間の終わりにキャレットを置く（Windows の標準・
+    // D82）。区間は最後の行の記号の位置（2 行目の行頭）で終わる。
+    expect(vim_body(undone) == "a\nb\nc\n" && undone.caret.position == at(2, 1),
+           "Ctrl+Z takes the toggle back and puts the caret at the end of the undone range");
+    const auto redone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::redo});
+    expect(vim_body(redone) == "# a\n# b\nc\n", "Ctrl+Y toggles again");
+}
+
+[[nodiscard]] const app::PaneFrame *other_pane(const app::EditorFrame &frame)
+{
+    return frame.other.has_value() ? std::get_if<app::PaneFrame>(&frame.other.value()) : nullptr;
+}
+
+// もう 1 つの枠のキャレットが line 行 column 桁で、先頭行が top か。
+[[nodiscard]] bool other_at(const app::EditorFrame &frame, core::TextPosition caret,
+                            std::size_t top)
+{
+    const auto *other = other_pane(frame);
+    return other != nullptr && other->caret.position == caret && other->first_visible.value == top;
+}
+
+// 5 行目の 2 桁目にキャレットを置いたもう 1 つの枠を作り、操作中の枠は先頭へ戻す。もう 1 つの枠の
+// 先頭行を返す（0 なら作れなかった）。
+[[nodiscard]] std::size_t split_on_line_five(Editing &editing)
+{
+    auto &controller = editing.controller();
+    static_cast<void>(controller.apply(app::VisibleLines{3}));
+    applied(controller, app::PlaceCaret{at(5, 2), core::SelectionAnchoring::collapse});
+    static_cast<void>(controller.apply(app::SplitPane{core::SplitLayout::vertical}));
+    applied(controller, app::PlaceCaret{at(1, 1), core::SelectionAnchoring::collapse});
+    const app::EditorFrame frame = controller.frame();
+    const auto *other = other_pane(frame);
+    return other == nullptr ? 0 : other->first_visible.value;
+}
+
+constexpr std::string_view nine_lines = "aa\nbb\ncc\ndd\nee\nff\ngg\nhh\nii\n";
+
+// レビュー m3: 行ごとの編集で、もう 1 つの枠のキャレットと先頭行は同じ字に残る（畳んだ 1 区間の端へ
+// 寄らない・整形の道と同じ）。`u` と `Ctrl-r` の後も同じ。マークは Vim の mark_adjust と同じく
+// 行の中へ字を足しても行と桁のまま。
+void verify_vim_other_pane()
+{
+    Editing editing;
+    open_vim(editing, python_path, std::string(nine_lines));
+    vim_replay(editing.controller(), "5Glmc");
+    const std::size_t top = split_on_line_five(editing);
+    expect(top > 2 && top <= 5 && other_at(editing.controller().frame(), at(5, 2), top),
+           "the other pane starts on line five");
+    vim_replay(editing.controller(), "2GgcG");
+    expect(other_at(editing.controller().frame(), at(5, 4), top),
+           "gc keeps the other pane on its character after the inserted mark");
+    vim_replay(editing.controller(), "gg`c");
+    expect(editing.controller().frame().caret.position == at(5, 2),
+           "a mark inside the commented lines keeps its line and column");
+    vim_replay(editing.controller(), "u");
+    expect(other_at(editing.controller().frame(), at(5, 2), top),
+           "u keeps the other pane on its character");
+    vim_replay(editing.controller(), "gg`c");
+    expect(editing.controller().frame().caret.position == at(5, 2),
+           "after u the mark keeps its line and column");
+    vim_replay(editing.controller(), "<C-r>");
+    expect(other_at(editing.controller().frame(), at(5, 4), top),
+           "Ctrl-r keeps the other pane on its character");
+}
+
+// レビュー m3: 通常モードの Ctrl+/ と Ctrl+Z / Ctrl+Y も、もう 1 つの枠を編集ごとに写す。
+void verify_ordinary_other_pane()
+{
+    Editing editing;
+    open_at(editing, python_path, std::string(nine_lines));
+    auto &controller = editing.controller();
+    const std::size_t top = split_on_line_five(editing);
+    select(controller, at(2, 1), at(9, 2));
+    applied(controller, app::ToggleComment{});
+    expect(other_at(controller.frame(), at(5, 4), top),
+           "Ctrl+/ keeps the other pane on its character");
+    const auto undone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::undo});
+    expect(controller.text().text() == nine_lines && other_at(undone, at(5, 2), top),
+           "Ctrl+Z keeps the other pane on its character");
+    const auto redone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::redo});
+    expect(other_at(redone, at(5, 4), top), "Ctrl+Y keeps the other pane on its character");
+}
+
 // 追補 A2-6: Tab の字下げ・全角の字・CRLF の行も、付けて外すと元のバイト列に戻る。ブロックの言語
 // は 1 行ずつ囲む。
 void verify_ordinary_round_trip()
@@ -323,7 +485,7 @@ void verify_ordinary_refusals()
     return vim_body(editing.controller().frame());
 }
 
-// 追補 A5: `gcc`・回数・motion・テキストオブジェクト・`gcgc`・VISUAL の 3 種。
+// 追補 A5: `gcc`・回数・motion・テキストオブジェクト・VISUAL の 3 種。
 void verify_vim_keys()
 {
     const std::string body = "a\n  b\nc\n\nd\n";
@@ -334,7 +496,6 @@ void verify_vim_keys()
            "gc takes a motion and aligns to the shallowest indent");
     expect(vim_after(python_path, body, "gcip") == "# a\n#   b\n# c\n\nd\n",
            "gcip comments the paragraph");
-    expect(vim_after(python_path, body, "gcgc") == "# a\n  b\nc\n\nd\n", "gcgc is gcc");
     expect(vim_after(python_path, body, "vjgc") == "# a\n#   b\nc\n\nd\n",
            "characterwise VISUAL gc works on every line it touches");
     expect(vim_after(python_path, body, "Vjjjjgc") == "# a\n#   b\n# c\n\n# d\n",
@@ -343,6 +504,106 @@ void verify_vim_keys()
            "blockwise VISUAL gc works on whole lines");
     expect(vim_after(python_path, "# a\n#   b\n", "gcj") == "a\n  b\n",
            "gc takes the comments off when every line is a comment");
+    // レビュー m4-9・m4-10: 回数は文書の終わりで切る・回数は動きにも前にも書ける。
+    expect(vim_after(python_path, "a\nb\nc\n", "5gcc") == "# a\n# b\n# c\n",
+           "a count past the last line stops at the last line");
+    expect(vim_after(python_path, body, "2gcj") == "# a\n#   b\n# c\n\nd\n",
+           "a count before gc multiplies the motion");
+    expect(vim_after(python_path, body, "gc3j") == "# a\n#   b\n# c\n\nd\n",
+           "a count on the motion counts lines");
+}
+
+// レビュー M1・m4-4・m4-10: この段に無い `gcgc` `gcgn`、保留の間の Esc と知らない鍵は、本文を
+// 変えずに保留を解く（`gcc` の別名にしない・追補 A5）。
+void verify_vim_refused_keys()
+{
+    const std::string body = "a\nb\n";
+    for (const std::string_view keys : {"gcgc", "gc<Esc>", "gcK", "/b<CR>gggcgn"})
+    {
+        Editing editing;
+        open_vim(editing, python_path, body);
+        vim_replay(editing.controller(), keys);
+        expect(vim_body(editing.controller().frame()) == body &&
+                   !editing.controller().vim_state().pending.has_value(),
+               "gcgc, gcgn, Esc and an unknown key after gc change nothing and end the operator");
+    }
+    expect(vim_after(python_path, body, "gc<Esc>x") == "\nb\n",
+           "after Esc in the pending gc the next key is a plain command");
+}
+
+// レビュー m4-1・m4-11: VISUAL の `gc` と `gcip` も `.` で繰り返し、`.` を重ねると同じ行は外れる。
+void verify_vim_repeats()
+{
+    expect(vim_after(python_path, "a\nb\nc\nd\ne\n", "Vjgc2j.") == "# a\n# b\n# c\n# d\ne\n",
+           ". repeats a VISUAL gc over the same number of lines");
+    expect(vim_after(python_path, "a\nb\n\nc\nd\n", "gcip3j.") == "# a\n# b\n\n# c\n# d\n",
+           ". repeats gcip on the next paragraph");
+    expect(vim_after(python_path, "a\nb\n", "gcc.") == "a\nb\n", ". on the same line uncomments");
+    expect(vim_after(python_path, "a\nb\n", "gcc..") == "# a\nb\n",
+           "a second . comments the line again");
+}
+
+// レビュー m4-3: 録画と再生・`:normal!` の意味の再生も同じ鍵の道を通る。
+void verify_vim_recorded()
+{
+    expect(vim_after(python_path, "a\nb\nc\n", "qagccjq@a") == "# a\n# b\nc\n",
+           "a recorded gcc replays on the next line");
+    // Nib に Ex の `:normal` は無いので、fixture の再生と同じ `:normal!` の意味の道（鍵が失敗したら
+    // 残りを流さない）で縛る。
+    Editing normal;
+    open_vim(normal, python_path, "a\nb\n");
+    vim_normal(normal.controller(), "gccj.");
+    expect(vim_body(normal.controller().frame()) == "# a\n# b\n",
+           "gcc and . run on the :normal! path of the fixture replay");
+}
+
+// レビュー m4-2: `u` は本文と一緒にキャレットを編集の行へ戻し、`Ctrl-r` はもう一度付ける。
+void verify_vim_undo_caret()
+{
+    Editing editing;
+    open_vim(editing, python_path, "a\n  bc\nd\n");
+    vim_replay(editing.controller(), "jllgcjG");
+    vim_replay(editing.controller(), "u");
+    const auto undone = editing.controller().frame();
+    expect(vim_body(undone) == "a\n  bc\nd\n" && undone.caret.position.line.value == 2,
+           "u takes the comment back and returns the caret to the first line of the change");
+    vim_replay(editing.controller(), "<C-r>");
+    expect(vim_body(editing.controller().frame()) == "a\n#   bc\n# d\n",
+           "Ctrl-r puts the comment back");
+}
+
+// レビュー m4-5・m1: 付けた後の本文が文書の上限を越えるなら too_large で断る（core の
+// comment_edits_fit の 1 本）。上限を小さな値に置いた core の vim_step で境を見る。
+[[nodiscard]] std::optional<core::VimRepeatFailure> limited_gcc(std::size_t limit)
+{
+    const core::TextBuffer buffer = buffer_of("a\nb");
+    const core::Selection selection = core::collapsed_at(core::Offset{0});
+    core::VimEditorView view{buffer, selection,
+                             core::VimViewport{core::LineNumber{1}, vim_visible_lines, 0}};
+    view.document_limit = limit;
+    view.language = core::Language::python;
+    core::VimStep step{empty_vim_state(), core::VimNoEffect{}};
+    for (const core::VimKey &key : vim_keys_of("gcc"))
+    {
+        step = core::vim_step(step.next, view, key);
+    }
+    return step.failure;
+}
+
+void verify_document_limit()
+{
+    expect(!limited_gcc(5).has_value() &&
+               limited_gcc(4) == std::optional{core::VimRepeatFailure::too_large},
+           "gcc fits exactly at the document limit and is refused one byte under it");
+    const core::TextBuffer text = buffer_of("# a\nb");
+    const auto python = tokens_of(core::Language::python);
+    const auto off =
+        core::comment_line_edits(text, core::LineNumber{1}, core::LineNumber{1}, python);
+    const auto on =
+        core::comment_line_edits(text, core::LineNumber{2}, core::LineNumber{2}, python);
+    expect(core::comment_edits_fit(text, off, 3) && core::comment_edits_fit(text, on, 7) &&
+               !core::comment_edits_fit(text, on, 6),
+           "taking a comment off always fits and adding one is measured against the limit");
 }
 
 // 追補 A5: キャレットは最初の行の最初の非空白・`.` で繰り返す・`u` 1 回で戻る・レジスタを書かない・
@@ -375,9 +636,18 @@ void verify_comment_contracts()
     verify_round_trip_property();
     verify_ordinary_caret_line();
     verify_ordinary_selection();
+    verify_ordinary_selection_shapes();
+    verify_ordinary_undo_caret();
+    verify_ordinary_other_pane();
     verify_ordinary_round_trip();
     verify_ordinary_refusals();
     verify_vim_keys();
     verify_vim_effects();
+    verify_vim_refused_keys();
+    verify_vim_repeats();
+    verify_vim_recorded();
+    verify_vim_undo_caret();
+    verify_vim_other_pane();
+    verify_document_limit();
 }
 } // namespace nenenib::tests

@@ -35,6 +35,7 @@
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
+#include "VimBlockMapping.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacter.hpp"
 #include "VimClipboardText.hpp"
@@ -1674,7 +1675,16 @@ void EditorController::perform(const core::VimRemoveBlock &effect)
 // の単位の続きの 変更として vim_change_recorded に渡す・#1654）。
 void EditorController::perform(const core::VimReplaceBlock &effect)
 {
-    apply_block(effect.edits, effect.caret, vim_boundary());
+    // 写し方が増えたらここでコンパイルが落ちる（CPP-002）。
+    switch (effect.mapping)
+    {
+    case core::VimBlockMapping::folded:
+        apply_block(effect.edits, effect.caret, vim_boundary());
+        break;
+    case core::VimBlockMapping::per_edit:
+        apply_comment_edits(effect.edits, effect.caret, vim_boundary());
+        break;
+    }
     if (!effect.last_change.has_value() || effect.edits.empty())
     {
         return;

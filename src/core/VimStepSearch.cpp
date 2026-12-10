@@ -21,10 +21,12 @@
 
 namespace nenenib::core
 {
+using detail::cancelled;
 using detail::characters_between;
 using detail::combined_count;
 using detail::context_marked;
 using detail::exclusive_range;
+using detail::failed;
 using detail::operation_of;
 using detail::operator_start;
 using detail::opposite;
@@ -304,6 +306,12 @@ namespace
 [[nodiscard]] VimStep object_operated(const VimState &state, const VimEditorView &view,
                                       const Selection &selected)
 {
+    // `gcgn` は入れていない（ADR 0165 の追補の限界・#2150 のレビュー m4）。VISUAL
+    // の道へ流さず、保留の 後ろの知らない鍵と同じく失敗して本文を変えない。
+    if (operation_of(state) == VimOperator::comment)
+    {
+        return failed(cancelled(state), VimRepeatFailure::refused);
+    }
     VimState visual = state;
     visual.mode = VimMode::visual;
     visual.count = combined_count(state);

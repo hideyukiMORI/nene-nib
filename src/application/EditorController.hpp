@@ -2088,6 +2088,12 @@ class EditorController final
     void perform(const core::VimInsertBlock &effect);
     void apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                      core::EditBoundary boundary);
+    // 行コメントの編集の列（#2150 のレビュー m3・ADR 0165 の追補 A3）。apply_block と同じく 1 回の
+    // 置き換えに畳むが、マークともう 1 つの枠は整形の道（FormattingPieces
+    // と脇に残す単位）で編集ごとに 写し、`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す。共用の
+    // apply_block は変えない。
+    void apply_comment_edits(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
+                             core::EditBoundary boundary);
     // 矩形の INSERT の Esc（ADR 0035 の追補 #1042）。写した編集を 1 行目の INSERT の単位に畳む。
     void fold_block_into_insert(const std::vector<core::VimBlockEdit> &edits, core::Offset caret);
     // `.` の再生（ADR 0030 の決定 7）。鍵を同じ accept の経路へ流すだけで、`.` は記録されない

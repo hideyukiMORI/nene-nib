@@ -680,5 +680,6 @@ inline constexpr UiTextColumn ui_texts_english{{
      "The start screen letters unravel, drift across the grid and return to their places "
      "from the left as if decoded"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
+    {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
 }};
 } // namespace nenenib::core

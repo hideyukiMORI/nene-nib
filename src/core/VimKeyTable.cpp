@@ -951,7 +951,11 @@ constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizo
 
 [[nodiscard]] bool vim_operator_doubles(VimOperator operation, VimAction action) noexcept
 {
-    if (vim_operator_for(action) == operation)
+    // `gcgc` は `gcc` の別名ではなく、vim-commentary と Neovim では周りのコメントの行の塊を外す
+    // テキストオブジェクト（ADR 0165 の決定 1）。この段では作らないので、`gc` の二度打ちは行単位に
+    // しない（保留の後ろの知らない鍵として失敗する・`gcc` は下の doubled_bindings の 1 行・追補
+    // A5）。
+    if (vim_operator_for(action) == operation && operation != VimOperator::comment)
     {
         return true;
     }

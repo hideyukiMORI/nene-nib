@@ -582,5 +582,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::settings_idle_play_unravel_description,
      "启动画面的文字散开漂浮，再从左往右像被解读一样回到原位"},
     {UiMessage::notice_comment_language, "此语言没有可切换的注释符号"},
+    {UiMessage::notice_comment_too_large, "注释后的结果上限为 {0}"},
 }};
 } // namespace nenenib::core
