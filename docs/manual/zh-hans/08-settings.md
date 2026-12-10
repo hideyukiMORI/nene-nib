@@ -134,6 +134,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在“Vim”模式下，用空格而不是制表符写缩进（1.4.0 起） | `:set expandtab`（`et`）、`:set noexpandtab` | Vim 缩进（空格 / Tab） | 关闭（Tab） |
 | 在“Vim”模式下，`>` `<` 把缩进对齐到 `shiftwidth` 的倍数（1.4.0 起） | `:set shiftround`（`sr`） | 无 | 关闭 |
 | 在“Vim”模式下，按 C 的写法设置新行的缩进（1.4.0 起） | `:set smartindent`（`si`） | 无 | 关闭 |
+| 在“Vim”模式下，INSERT 中 `Tab` 和 `Backspace` 停止的宽度（0 表示不使用，负值跟随 `shiftwidth`，1.4.0 起） | `:set softtabstop=4`（`sts`） | 无 | `0` |
 | 在“Vim”模式下，选择在行首、行尾移到相邻行的键（1.4.0 起） | `:set whichwrap=b,s`（`ww`） | 无 | `b,s` |
 | 在“Vim”模式的复制和粘贴中使用 Windows 剪贴板 | `:set clipboard=unnamed`、`:set clipboard=`（关闭） | Vim 复制粘贴使用 Windows 剪贴板 | 开启（1.4.0 起） |
 

@@ -2879,6 +2879,7 @@ void verify_ex_set_window_memory()
 {
     verify_ex_set_indent_controller();
     verify_ex_which_wrap();
+    verify_ex_soft_tab();
 }
 
 // 複数の引数で 2 つ変えても保存は 1 回、止まった行は前の分を写してから断る（#1561）。

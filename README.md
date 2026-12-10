@@ -228,8 +228,8 @@ records in `docs/quality/`.
   - *New in 1.3.0*: `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). *New in 1.4.0*: they are saved in
     `settings.v8` (also as **Vim Indent Width** and **Vim Indent: Spaces / Tabs** in **Settings**; a command that cannot be saved is refused);
-    Nib starts with `sw=8 noet nosr`, and the INSERT `Tab` key
-    still types a tab character (`softtabstop` and the `Tab` key are the next stage).
+    Nib starts with `sw=8 noet nosr`. *New in 1.4.0*: `:set softtabstop=` (`sts`, saved) and the INSERT `Tab` and
+    `Backspace` keys follow `expandtab` and `softtabstop` as in Vim (#1991).
   - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
     the INSERT arrows cross to the next or previous line, as in Vim (#2213). *New in 1.4.0*: it is saved in `settings.v8` (a command that cannot be saved is refused).
 

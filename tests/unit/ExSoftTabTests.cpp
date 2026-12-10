@@ -1,0 +1,103 @@
+// `:set softtabstop`（#1991 の段 B・ADR 0196 の 2026-12-10 の追補の決定 1）の単体テスト。scope
+// `--ex-settings` の verify_ex_settings が呼ぶ（ExSettingsTests.cpp が CNF-014 の 3,000
+// 行に近い）。 INSERT の `<Tab>` `<BS>` の振る舞いは oracle の fixture（`soft-tab-*`）が縛る。
+#include "Appearance.hpp"
+#include "DisplayText.hpp"
+#include "Editing.hpp"
+#include "EditorSettings.hpp"
+#include "ExResult.hpp"
+#include "ExWindowState.hpp"
+#include "Scopes.hpp"
+#include "ScriptedSettings.hpp"
+#include "SettingsFailure.hpp"
+#include "SettingsIssue.hpp"
+#include "TestSupport.hpp"
+#include "VimIndent.hpp"
+#include "VimTestSupport.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace nenenib::tests
+{
+namespace
+{
+namespace app = nenenib::application;
+
+// 答えが置いた 'softtabstop'。断られたか、置かなかったら値なし。
+[[nodiscard]] std::optional<std::int32_t> soft_tab_of(std::string_view text,
+                                                      const core::ExWindowState &window)
+{
+    const auto answer = core::evaluate_ex(text, core::default_editor_settings(), window);
+    if (!answer.has_value())
+    {
+        return std::nullopt;
+    }
+    return answer.value().indent.transform([](const core::VimIndent &indent)
+                                           { return indent.soft_tab_stop; });
+}
+
+void verify_ex_set_soft_tab_forms()
+{
+    const core::ExWindowState plain{Appearance::dark};
+    expect(soft_tab_of("set sts=4", plain) == std::optional<std::int32_t>{4} &&
+               soft_tab_of("set softtabstop=-1", plain) == std::optional<std::int32_t>{-1} &&
+               soft_tab_of("set sts:3", plain) == std::optional<std::int32_t>{3} &&
+               soft_tab_of("set sts=0x10", plain) == std::optional<std::int32_t>{16},
+           "set sts= places the value, negative included");
+    core::ExWindowState three{Appearance::dark};
+    three.indent.soft_tab_stop = 3;
+    expect(soft_tab_of("set sts+=2", three) == std::optional<std::int32_t>{5} &&
+               soft_tab_of("set sts-=5", three) == std::optional<std::int32_t>{-2} &&
+               soft_tab_of("set sts^=2", three) == std::optional<std::int32_t>{6} &&
+               soft_tab_of("set sts&", three) == std::optional<std::int32_t>{0} &&
+               soft_tab_of("set sts<", three) == std::optional<std::int32_t>{3},
+           "+= -= ^= & and < read the current softtabstop (^= multiplies, as Vim 9.1 does)");
+    const auto defaults = core::default_editor_settings();
+    for (const auto text : {"set sts?", "set sts", "set softtabstop?"})
+    {
+        const auto asked = core::evaluate_ex(text, defaults, three);
+        expect(asked.has_value() && !asked.value().indent.has_value() &&
+                   asked.value().message.text() == "softtabstop=3",
+               (std::string(text) + " answers the current value").c_str());
+    }
+    for (const auto text : {"set sts=abc", "set sts=", "set sts=4x", "set sts=2147483648",
+                            "set sts+=x", "set sts!", "set nosts", "set invsts"})
+    {
+        expect(!core::evaluate_ex(text, defaults, three).has_value(),
+               (std::string(text) + " is refused").c_str());
+    }
+}
+
+// `:set sts=4 et` は設定に置いて 1 回だけ保存し、INSERT の Tab と BS が 4
+// 桁で動く。保存できなければ 断って値を変えない（ADR 0196 の 2026-12-09 の追補の決定 2）。
+void verify_ex_set_soft_tab_controller()
+{
+    Editing editor;
+    auto &controller = editor.controller();
+    open_vim_document(editor, "a");
+    const auto writes = editor.settings().writes();
+    static_cast<void>(run_ex(controller, "set sts=4 et"));
+    expect(editor.settings().writes() == writes + 1 &&
+               editor.settings().written().value_or(core::default_editor_settings()).indent ==
+                   core::VimIndent{.expand_tab = true, .soft_tab_stop = 4},
+           "set sts=4 et saves the setting once");
+    vim_replay(controller, "A<Tab><Tab><BS>x<Esc>");
+    expect(whole_vim_body(controller) == "a   x", "Tab fills to the softtabstop and BS goes back");
+    editor.settings().fail(app::SettingsIssue{app::SettingsFailure::unwritable});
+    static_cast<void>(run_ex(controller, "set sts=2"));
+    const auto kept = run_ex(controller, "set sts?");
+    expect(kept.command_message.has_value() &&
+               kept.command_message.value().text() == "softtabstop=4",
+           "a softtabstop that cannot be saved changes nothing");
+}
+} // namespace
+
+void verify_ex_soft_tab()
+{
+    verify_ex_set_soft_tab_forms();
+    verify_ex_set_soft_tab_controller();
+}
+} // namespace nenenib::tests

@@ -134,6 +134,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 「Vim」モードで、字下げをタブ文字ではなく空白で書く（1.4.0 から） | `:set expandtab`（`et`）・`:set noexpandtab` | Vim の字下げ（空白 / Tab） | オフ（Tab） |
 | 「Vim」モードで、`>` `<` の字下げを `shiftwidth` の倍数にそろえる（1.4.0 から） | `:set shiftround`（`sr`） | なし | オフ |
 | 「Vim」モードで、新しい行の字下げを C の書き方に合わせる（1.4.0 から） | `:set smartindent`（`si`） | なし | オフ |
+| 「Vim」モードで、INSERT の `Tab` と `Backspace` が止まる幅（0 は使わない・負は `shiftwidth`・1.4.0 から） | `:set softtabstop=4`（`sts`） | なし | `0` |
 | 「Vim」モードで、行頭・行末で隣の行へ移るキーを選ぶ（1.4.0 から） | `:set whichwrap=b,s`（`ww`） | なし | `b,s` |
 | 「Vim」モードのコピーと貼り付けで Windows のクリップボードを使う | `:set clipboard=unnamed`・`:set clipboard=`（オフ） | Vim のコピーと貼り付けで Windows のクリップボードを使う | オン（1.4.0 から） |
 

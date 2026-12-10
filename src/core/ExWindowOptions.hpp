@@ -6,6 +6,7 @@
 
 #include <expected>
 #include <optional>
+#include <string>
 #include <string_view>
 
 // `:set` の option のうち、値を設定に載せずに窓の記憶に持つもの（'wrapscan'・#1561 と、字下げの
@@ -25,6 +26,12 @@ namespace nenenib::core::detail
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
 shift_width_refusal(std::string_view option, const ExWindowState &window,
                     ExEvaluationFailure failure);
+// 'softtabstop' の値を変える書き方（`softtabstop=N` `+=` `-=` `^=` `&` `&vim` `&vi` `<`・#1991 の
+// 段 B）を `softtabstop=<値>` へ写す。値は符号つき 32 ビットで、負も受ける（Vim 9.1 の実測・負は
+// 'shiftwidth' に従う）ので、符号なしの数の表（ExResult.cpp の number_options）に載せない。範囲の
+// 外と数でない値は invalid_argument。'softtabstop' の形でなければ空。
+[[nodiscard]] std::optional<std::expected<std::string, ExEvaluationFailure>>
+soft_tab_rewritten(std::string_view option, const ExWindowState &window);
 // 長い名前へ写した 1 つの引数が 'restorewindow' の今の値を読む形か（`restorewindow!`
 // `norestorewindow!` `invrestorewindow` `restorewindow?` `norestorewindow?` `restorewindow<`・
 // ADR 0199 の 2026-12-06 の追補）。値を置くだけの `restorewindow` `norestorewindow` と既定値の

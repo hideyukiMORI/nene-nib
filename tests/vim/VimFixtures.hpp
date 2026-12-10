@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 958b9a99d08c158a92d12c5915f59aa7abc93b9723f191527f9ba2b7470455de / 7587 fixtures
+// fixtures.json: sha256 69a7889b0e91a19329491909bf70c6f156ce1d4e81a97769ba9da107e4ca7940 / 7651 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7587> vim_fixtures{{
+constexpr std::array<VimFixture, 7651> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7599,6 +7599,70 @@ constexpr std::array<VimFixture, 7587> vim_fixtures{{
     {"ishift-block-I-cd", "\t\tabc\n\t\tdef", "l<C-v>jI<C-d>X<Esc>", "X\tabc\n\t\tdef", 1, 1, "", "", std::nullopt},
     {"macro-ishift-ct", "abc\ndef", "j@a", "abc\n    Xdef", 2, 5, "", "", std::nullopt, VimMacroFixture{'a', "i<C-t>X<Esc>"}, std::nullopt, "set sw=4"},
     {"macro-ishift-ct-count", "abc\ndef\nghi", "2@a", "    Xabc\n    Xdef\nghi", 3, 3, "", "", std::nullopt, VimMacroFixture{'a', "I<C-t>X<Esc>j"}, std::nullopt, "set sw=4"},
+    {"soft-tab-et-tab-line-start", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab>x<Esc>", "        xa\n  b\n    c\n\td\n\n      e\n   f", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-et-tab-after-a", "a\n  b\n    c\n\td\n\n      e\n   f", "A<Tab>x<Esc>", "a       x\n  b\n    c\n\td\n\n      e\n   f", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-et-two-tabs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><Tab>x<Esc>", "                xa\n  b\n    c\n\td\n\n      e\n   f", 1, 17, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-et-tab-then-bs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><BS>x<Esc>", "       xa\n  b\n    c\n\td\n\n      e\n   f", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-et-bs-four-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "jjI<BS>x<Esc>", "a\n  b\n   xc\n\td\n\n      e\n   f", 3, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-et-bs-typed-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "A    <BS>x<Esc>", "a   x\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-et-bs-from-tab", "a\n  b\n    c\n\td\n\n      e\n   f", "3jI<BS>x<Esc>", "a\n  b\n    c\nxd\n\n      e\n   f", 4, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab"},
+    {"soft-tab-sts4-et-tab-line-start", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab>x<Esc>", "    xa\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sts4-et-tab-after-a", "a\n  b\n    c\n\td\n\n      e\n   f", "A<Tab>x<Esc>", "a   x\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sts4-et-two-tabs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><Tab>x<Esc>", "        xa\n  b\n    c\n\td\n\n      e\n   f", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sts4-et-tab-then-bs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><BS>x<Esc>", "xa\n  b\n    c\n\td\n\n      e\n   f", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sts4-et-bs-four-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "jjI<BS>x<Esc>", "a\n  b\nxc\n\td\n\n      e\n   f", 3, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sts4-et-bs-typed-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "A    <BS>x<Esc>", "a   x\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sts4-et-bs-from-tab", "a\n  b\n    c\n\td\n\n      e\n   f", "3jI<BS>x<Esc>", "a\n  b\n    c\n    xd\n\n      e\n   f", 4, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sts-1-et-tab-line-start", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab>x<Esc>", "    xa\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-1 expandtab"},
+    {"soft-tab-sts-1-et-tab-after-a", "a\n  b\n    c\n\td\n\n      e\n   f", "A<Tab>x<Esc>", "a   x\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-1 expandtab"},
+    {"soft-tab-sts-1-et-two-tabs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><Tab>x<Esc>", "        xa\n  b\n    c\n\td\n\n      e\n   f", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-1 expandtab"},
+    {"soft-tab-sts-1-et-tab-then-bs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><BS>x<Esc>", "xa\n  b\n    c\n\td\n\n      e\n   f", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-1 expandtab"},
+    {"soft-tab-sts-1-et-bs-four-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "jjI<BS>x<Esc>", "a\n  b\nxc\n\td\n\n      e\n   f", 3, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-1 expandtab"},
+    {"soft-tab-sts-1-et-bs-typed-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "A    <BS>x<Esc>", "a   x\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-1 expandtab"},
+    {"soft-tab-sts-1-et-bs-from-tab", "a\n  b\n    c\n\td\n\n      e\n   f", "3jI<BS>x<Esc>", "a\n  b\n    c\n    xd\n\n      e\n   f", 4, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-1 expandtab"},
+    {"soft-tab-sts4-noet-tab-line-start", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab>x<Esc>", "    xa\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-sts4-noet-tab-after-a", "a\n  b\n    c\n\td\n\n      e\n   f", "A<Tab>x<Esc>", "a   x\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-sts4-noet-two-tabs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><Tab>x<Esc>", "\txa\n  b\n    c\n\td\n\n      e\n   f", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-sts4-noet-tab-then-bs", "a\n  b\n    c\n\td\n\n      e\n   f", "I<Tab><BS>x<Esc>", "xa\n  b\n    c\n\td\n\n      e\n   f", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-sts4-noet-bs-four-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "jjI<BS>x<Esc>", "a\n  b\nxc\n\td\n\n      e\n   f", 3, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-sts4-noet-bs-typed-spaces", "a\n  b\n    c\n\td\n\n      e\n   f", "A    <BS>x<Esc>", "a   x\n  b\n    c\n\td\n\n      e\n   f", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-sts4-noet-bs-from-tab", "a\n  b\n    c\n\td\n\n      e\n   f", "3jI<BS>x<Esc>", "a\n  b\n    c\n    xd\n\n      e\n   f", 4, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-typed-space-new-insert", "a\nc", "A  <Esc>a<BS>x<Esc>", "ax\nc", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-typed-space-after-arrows", "a\nc", "A  <Left><Right><BS>x<Esc>", "ax\nc", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-typed-space-after-tab", "a\nc", "A<Tab> <BS><BS>x<Esc>", "a  x\nc", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-tab-forgets-typed-space", "a\nc", "A <Tab><BS>x<Esc>", "ax\nc", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-typed-space-kept-by-letter", "a\nc", "A  b<BS><BS>x<Esc>", "a x\nc", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-typed-space-after-ctrl-w", "a\nc", "A  <C-w>   <BS>x<Esc>", "a  x\nc", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-typed-space-three-bs", "a\nc", "A <Tab> <BS><BS><BS>x<Esc>", "a x\nc", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-typed-space-after-ctrl-u", "a\nc", "A  bc<C-u>  <BS>x<Esc>", "a x\nc", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-typed-space-new-line", "a\nc", "A  <CR>    <BS>x<Esc>", "a  \n   x\nc", 2, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-count-append", "a\nc", "3A<Tab>b<Esc>", "a   b   b   b\nc", 1, 13, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-dot-next-line", "a\nc", "A<Tab>b<Esc>j.", "a   b\nc   b", 2, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-ai-new-line-bs", "    a", "A <CR><BS>x<Esc>", "    a \nx", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab autoindent"},
+    {"soft-tab-noet-collapse-two", "a", "A<Tab><Tab><BS>x<Esc>", "a   x", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-noet-collapse-three", "a", "A<Tab><Tab><Tab><BS>x<Esc>", "a\tx", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-noet-dot", "a", "A<Tab>b<Esc>.", "a   b\tb", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-noet-space-tab-quirk", " \ta", "I<Tab>x<Esc>", "\txa", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-noet-two-spaces-tab-quirk", "  \ta", "I<Tab>x<Esc>", "\t xa", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-noet-tab-mid-line", "a \tb", "A<Left><Tab>x<Esc>", "a\txb", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-noet-two-tabs-plus", "\t\ta", "I<Tab>x<Esc>", "\t\t    xa", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-noet-six-spaces", "      a", "I<Tab>x<Esc>", "\txa", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-bs-tab-to-spaces-noet", "\ta", "I<BS>x<Esc>", "    xa", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4"},
+    {"soft-tab-bs-spaces-and-tab", "  \ta", "I<BS>x<Esc>", "    xa", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-bs-after-arrow", "a     b", "A<Left><BS>x<Esc>", "a   xb", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-bs-word-then-space", "a b", "A<BS><BS>x<Esc>", "ax", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-sw0-sts-1", "a", "A<Tab><BS>x<Esc>", "ax", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=0 softtabstop=-1 expandtab"},
+    {"soft-tab-sw3-sts5-tab", "ab", "I<Tab>x<Esc>", "     xab", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=3 softtabstop=5"},
+    {"soft-tab-sw3-sts5-two-tabs", "ab", "I<Tab><Tab>x<Esc>", "\t  xab", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=3 softtabstop=5"},
+    {"soft-tab-sw3-sts5-mid", "ab", "a<Tab>x<Esc>", "a    xb", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=3 softtabstop=5"},
+    {"soft-tab-sw3-sts5-mid-bs", "ab", "a<Tab><BS>x<Esc>", "axb", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=3 softtabstop=5"},
+    {"soft-tab-sts-plus-equals", "a", "A<Tab>x<Esc>", "a x", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab\nset softtabstop=-1\nset sts+=3"},
+    {"soft-tab-sts-caret-equals", "a", "A<Tab>x<Esc>", "a     x", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab\nset sts=3\nset sts^=2"},
+    {"soft-tab-sts-minus-equals", "a", "A<Tab>x<Esc>", "a   x", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab\nset sts=3\nset sts-=5"},
+    {"soft-tab-sts-reset", "a", "A<Tab>x<Esc>", "a       x", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 expandtab\nset sts=3\nset sts&"},
+    {"soft-tab-sts-minus-five", "a", "A<Tab>x<Esc>", "a   x", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4 softtabstop=-5 expandtab"},
+    {"soft-tab-macro-tab", "a\nb", "j@a", "a\nb   x", 2, 5, "", "", std::nullopt, VimMacroFixture{'a', "A<Tab>x<Esc>"}, std::nullopt, "set shiftwidth=4 softtabstop=4 expandtab"},
+    {"soft-tab-default-tab-is-tab", "a", "A<Tab>x<Esc>", "a\tx", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set shiftwidth=4"},
 }};
 } // namespace nenenib::tests
 // clang-format on

@@ -40,6 +40,17 @@ struct VimIndent
     return indent.shift_width == 0 ? vim_tab_stop : indent.shift_width;
 }
 
+// 'softtabstop' の効く幅（Vim の get_sts_value・#1991 の段 B）。負なら 'shiftwidth' の幅、0 なら
+// 効かない（INSERT の `<Tab>` は tabstop、`<BS>` は 1 文字）。
+[[nodiscard]] constexpr std::size_t vim_soft_tab_columns(const VimIndent &indent) noexcept
+{
+    if (indent.soft_tab_stop < 0)
+    {
+        return vim_shift_columns(indent);
+    }
+    return static_cast<std::size_t>(indent.soft_tab_stop);
+}
+
 // 桁 columns の字下げを作り直したバイト数（Vim の set_indent）。noexpandtab は tabstop ごとの
 // Tab と残りの空白、expandtab は全部空白。
 [[nodiscard]] constexpr std::size_t vim_indent_size(std::size_t columns,

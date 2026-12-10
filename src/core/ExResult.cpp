@@ -1387,8 +1387,12 @@ read_set_option(std::string_view option, const EditorSettings &settings,
 // ------------------------------------------------ `:set` の形（#1561・ADR 0022 の追補）
 
 // 文字列の option の Vim の短い名前（真偽と数は表の列が持つ）。
-constexpr std::array<std::pair<std::string_view, std::string_view>, 4> value_aliases{
-    {{"clipboard", "cb"}, {"guifont", "gfn"}, {"finderpreview", "fpv"}, {"whichwrap", "ww"}}};
+constexpr std::array<std::pair<std::string_view, std::string_view>, 5> value_aliases{
+    {{"clipboard", "cb"},
+     {"guifont", "gfn"},
+     {"finderpreview", "fpv"},
+     {"whichwrap", "ww"},
+     {"softtabstop", "sts"}}};
 
 // 表のどれかの名前（長い名前か短い名前）なら長い名前。どれでもなければ空。
 [[nodiscard]] std::optional<std::string_view> long_name_of(std::string_view name) noexcept
@@ -1555,6 +1559,10 @@ rewritten_option(std::string_view option, const EditorSettings &settings,
     if (assigned.has_value())
     {
         return assigned;
+    }
+    if (auto soft = detail::soft_tab_rewritten(option, window); soft.has_value())
+    {
+        return soft;
     }
     auto clipboard = clipboard_assigned(option);
     if (clipboard.has_value())

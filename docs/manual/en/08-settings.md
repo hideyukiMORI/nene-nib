@@ -134,6 +134,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | In Vim mode, write indents with spaces instead of tab characters (version 1.4.0 and later) | `:set expandtab` (`et`), `:set noexpandtab` | **Vim Indent: Spaces / Tabs** | Off (**Tabs**) |
 | In Vim mode, round the indent to a multiple of `shiftwidth` with `>` and `<` (version 1.4.0 and later) | `:set shiftround` (`sr`) | None | Off |
 | In Vim mode, indent new lines in the C style (version 1.4.0 and later) | `:set smartindent` (`si`) | None | Off |
+| In Vim mode, the width at which the INSERT `Tab` and `Backspace` keys stop (0 means not used, a negative value follows `shiftwidth`; version 1.4.0 and later) | `:set softtabstop=4` (`sts`) | None | `0` |
 | In Vim mode, choose which keys move to the next or previous line at a line's start or end (version 1.4.0 and later) | `:set whichwrap=b,s` (`ww`) | None | `b,s` |
 | In Vim mode, use the Windows clipboard for copy and paste | `:set clipboard=unnamed`, `:set clipboard=` (off) | **Use Windows Clipboard for Vim Copy and Paste** | On (since 1.4.0) |
 

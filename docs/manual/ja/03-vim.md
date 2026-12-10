@@ -326,7 +326,7 @@ NeNe Nib のタブ文字の幅は、いつも 8 です。`:set` で今と同じ�
 
 `whichwrap` も Vim と同じ書き方で変えられます（たとえば `:set ww+=h,l,<,>,[,]` で、矢印と `h` `l` が行をまたぎます）。設定ファイルに保存し、はじめは `b,s` です（*new in 1.4.0*。設定ファイルに保存できないときは、命令を断って値を変えません）。`h` `l` の旗は Vim と同じく `X`（`dh`）と `x` `s` `<Del>`（`dl` `cl`）にも効きます。置けない字を書いたときの知らせは `E539: Illegal character` で、Vim のように字と打った形（`<z>: ww=b,z`）は添えません。
 
-`shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。設定ファイルに保存し、はじめは `sw=8` `noet` `nosr` です（*new in 1.4.0*。設定ファイルに保存できないときは、命令を断って値を変えません）。「設定」の「Vim の字下げの幅」と「Vim の字下げ（空白 / Tab）」でも同じ値を変えられます。`expandtab` でも、INSERT の `Tab` キーはタブ文字を入れます（`softtabstop` と `Tab` キーは後の版で入れます）。INSERT の `Ctrl+T` `Ctrl+D` は Vim と同じく、`shiftround` にかかわらず字下げを `shiftwidth` の倍数にそろえます。`smartindent` も保存し、はじめは `nosi` です。`smartindent` の `cinwords` は Vim の既定（`if,else,while,do,for,switch`）のまま変えられません。
+`shiftwidth`・`expandtab`・`shiftround` は変えられます（たとえば `:set sw=4 et`）。`>` `<`（行・VISUAL・矩形）と、`autoindent` が新しい行に付ける字下げに効きます。設定ファイルに保存し、はじめは `sw=8` `noet` `nosr` です（*new in 1.4.0*。設定ファイルに保存できないときは、命令を断って値を変えません）。「設定」の「Vim の字下げの幅」と「Vim の字下げ（空白 / Tab）」でも同じ値を変えられます。`softtabstop`（`sts`・はじめは `0`・負の値は `shiftwidth` に従います）も変えられて保存します。INSERT の `Tab` キーは、`noexpandtab` で `sts=0` ならタブ文字、`expandtab` なら次の止まりまで空白を入れ、`sts` が `0` でなければ `sts` の幅ごとに止まります（`noexpandtab` ならタブ文字に畳みます）。`Backspace` は `sts` が `0` でなければ、直前のタブ文字と、その挿入で打ったのではない空白を `sts` の止まりまでまとめて消します（Vim と同じ。*new in 1.4.0*）。INSERT の `Ctrl+T` `Ctrl+D` は Vim と同じく、`shiftround` にかかわらず字下げを `shiftwidth` の倍数にそろえます。`smartindent` も保存し、はじめは `nosi` です。`smartindent` の `cinwords` は Vim の既定（`if,else,while,do,for,switch`）のまま変えられません。
 
 ### そのほか
 

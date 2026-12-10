@@ -444,6 +444,7 @@ void verify_ex_settings();
 
 // ExWhichWrapTests.cpp（verify_ex_settings が呼ぶ・#2213）
 void verify_ex_which_wrap();
+void verify_ex_soft_tab();
 
 // ExFileTests.cpp
 void verify_ex_files_contracts();
