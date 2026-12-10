@@ -18,6 +18,8 @@
 #include "DirectWriteFactory.hpp"
 #include "EditMode.hpp"
 #include "EditorOperation.hpp"
+#include "IndentShift.hpp"
+#include "IndentShiftKey.hpp"
 #include "LayoutRect.hpp"
 #include "OperationBindings.hpp"
 #include "OperationShortcut.hpp"
@@ -239,6 +241,12 @@ void verify_second_completion_key()
                !operation_chord(VK_TAB, false, false).has_value() &&
                !operation_chord(VK_TAB, false, true).has_value(),
            "a plain I, Tab and Shift+Tab are not operation chords");
+    // 素の Tab と Shift+Tab は通常モードの字下げの鍵で、向きは Tab が深く・Shift+Tab
+    // が浅く（#2250）。
+    using nenenib::ui::win32::tab_indent_shift;
+    expect(tab_indent_shift(false) == nenenib::core::IndentShift::deeper &&
+               tab_indent_shift(true) == nenenib::core::IndentShift::shallower,
+           "Tab indents deeper and Shift+Tab shallower in the ordinary mode");
 }
 
 // #1844 の再確認 R1b・L1b・L3b: 面のマウスの守り。面の上で始まった押しの列の 2 回目・3 回目は本文へ

@@ -175,7 +175,7 @@
 
 ## 用 Tab 键缩进
 
-*new in 1.4.0* 在“标准”模式下，`Tab`、`Shift+Tab` 和 `Backspace` 像 VS Code 一样处理缩进。缩进宽度以及用空格还是 Tab 书写，按照“设置”中的“Vim 缩进宽度”和“Vim 缩进（空格 / Tab）”（与“Vim”模式下 `:set shiftwidth`、`:set expandtab` 是同一个值）。如果没有改过（用 Tab 缩进），没有选择时的 `Tab` 和 `Backspace` 仍然输入一个 Tab、删除一个字符。
+*new in 1.4.0* 在“标准”模式下，`Tab`、`Shift+Tab` 和 `Backspace` 像 VS Code 一样处理缩进。缩进宽度以及用空格还是 Tab 书写，按照“设置”中的“编辑缩进宽度”和“缩进（空格 / Tab）”（与“Vim”模式下 `:set shiftwidth`、`:set expandtab` 是同一个值）。如果没有改过（用 Tab 缩进），没有选择时的 `Tab` 和 `Backspace` 仍然输入一个 Tab、删除一个字符。
 
 - 没有选择时按 `Tab`：用空格缩进时，输入空格直到下一个缩进位置。在只有空格和 Tab 的行（包括空行）上，如果该行不是以一级空格开头，就把该行改为一级空格。
 - 选中一行中的一部分时按 `Tab`：把选中的文字替换为到下一个缩进位置的空格（用 Tab 缩进时为一个 Tab）。

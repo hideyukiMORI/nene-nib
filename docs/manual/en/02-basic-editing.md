@@ -175,7 +175,7 @@ After the expansion, the caret stops in the first empty attribute or empty tag. 
 
 ## Indent with the Tab key
 
-*new in 1.4.0* In Basic mode, `Tab`, `Shift+Tab` and `Backspace` handle indentation as VS Code does. The indent width and whether to write spaces or Tabs follow **Vim Indent Width** and **Vim Indent: Spaces / Tabs** in **Settings** (the same values as `:set shiftwidth` and `:set expandtab` in Vim mode). If you have not changed them (Tabs), `Tab` and `Backspace` without a selection still type one Tab and delete one character.
+*new in 1.4.0* In Basic mode, `Tab`, `Shift+Tab` and `Backspace` handle indentation as VS Code does. The indent width and whether to write spaces or Tabs follow **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings** (the same values as `:set shiftwidth` and `:set expandtab` in Vim mode). If you have not changed them (Tabs), `Tab` and `Backspace` without a selection still type one Tab and delete one character.
 
 - `Tab` without a selection, when indenting with spaces, types spaces up to the next indent position. On a line of only spaces and Tabs (or an empty line) that does not start with one level of spaces, it makes the line one level of spaces.
 - With part of one line selected, `Tab` replaces the selection with the spaces up to the next indent position (one Tab when indenting with Tabs).

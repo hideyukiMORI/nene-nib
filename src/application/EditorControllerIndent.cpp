@@ -129,7 +129,8 @@ void EditorController::type_indent_tab()
             return;
         }
     }
-    const std::size_t column = core::virtual_column(text, range.begin).value - 1;
+    // 行頭からキャレットまでだけを数える（行の残りを写さない・Vim の INSERT の Tab と同じ 1 本）。
+    const std::size_t column = core::virtual_columns_before(text, range.begin);
     const std::size_t spaces = core::ordinary_tab_spaces(column, indent);
     if (spaces > room)
     {

@@ -149,6 +149,15 @@ std::size_t line_virtual_width(const TextBuffer &text, LineNumber line)
     return virtual_width(text.line_text(line));
 }
 
+std::size_t virtual_columns_before(const TextBuffer &text, Offset at)
+{
+    if (text.has_virtual_columns())
+    {
+        return text.virtual_columns().value().get().virtual_column_at(text, at);
+    }
+    return virtual_width(text.text_range(text.line_start(text.line_containing(at)), at));
+}
+
 VirtualColumn column_of(std::string_view line, std::size_t byte) noexcept
 {
     return VirtualColumn{column_before(line, byte)};

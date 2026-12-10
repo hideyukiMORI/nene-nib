@@ -14,14 +14,15 @@
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
+#include "GiantLine.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "IndentShift.hpp"
-#include "InsertText.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OrdinaryIndent.hpp"
+#include "PaneFrame.hpp"
 #include "PlaceCaret.hpp"
 #include "RetabFailure.hpp"
 #include "Scopes.hpp"
@@ -31,18 +32,23 @@
 #include "SelectionAnchoring.hpp"
 #include "SelectionPresence.hpp"
 #include "ShiftIndent.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 #include "TextPosition.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimIndent.hpp"
 #include "VimTestSupport.hpp"
+#include "VisibleLines.hpp"
 
 #include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace nenenib::tests
@@ -234,44 +240,45 @@ void select(app::EditorController &controller, std::pair<std::size_t, std::size_
                             core::SelectionAnchoring::extend});
 }
 
-// 既定（Tab で字下げ・幅 8）の選択なしの Tab と Backspace は今の InsertText / DeleteText と同じ
-// バイト列とキャレット（受け入れ条件・1 バイトも変えない）。
+// 起点 aa7edda7 の振る舞いを定数で書いた表。選択なしの Tab を 1 回、Backspace を 1 回、もう 1 回
+// 押した後の本文と、Tab の後のキャレット（行・桁）。Tab は Tab の 1 文字をキャレットに入れ、
+// Backspace は直前の 1 文字を消す（字下げの中でも止まりまで消さない）。
+// 型は 1 ファイル 1 つ（CPP-011）なので tuple の別名で書く。
+using DefaultKeys = std::tuple<std::string_view, std::pair<std::size_t, std::size_t>,
+                               std::string_view, std::size_t, std::string_view, std::string_view>;
+
+constexpr std::array<DefaultKeys, 7> default_keys{{
+    {"abc", {1, 1}, "\tabc", 2, "abc", "abc"},
+    {"abc", {1, 3}, "ab\tc", 4, "abc", "ac"},
+    {"  ", {1, 3}, "  \t", 4, "  ", " "},
+    {"        x\n\ty", {1, 5}, "    \t    x\n\ty", 6, "        x\n\ty", "       x\n\ty"},
+    {"        x\n\ty", {2, 2}, "        x\n\t\ty", 3, "        x\n\ty", "        x\ny"},
+    {"\t  \t", {1, 3}, "\t \t \t", 4, "\t  \t", "\t \t"},
+    {"        x", {1, 9}, "        \tx", 10, "        x", "       x"},
+}};
+
+// 既定（Tab で字下げ・幅 8）の選択なしの Tab と Backspace は起点と 1 バイトも変わらない（受け入れ
+// 条件）。比べる先は上の定数で、新しい道どうしを比べない（#2250 のレビュー m1）。
 void verify_default_unchanged()
 {
-    constexpr std::array<std::string_view, 4> bodies{"abc", "  ", "        x\n\ty", "\t  \t"};
-    for (const std::string_view body : bodies)
+    const app::DeleteText erase{core::DeleteDirection::backward, core::DeleteUnit::character};
+    for (const auto &[body, caret, tabbed, column, once, twice] : default_keys)
     {
-        for (std::size_t column = 1; column <= 4; ++column)
-        {
-            Editing before;
-            Editing after;
-            open_ordinary(before, std::string(body), "");
-            open_ordinary(after, std::string(body), "");
-            place(before.controller(), 1, column);
-            place(after.controller(), 1, column);
-            applied(before.controller(), app::InsertText{std::string("\t")});
-            applied(after.controller(), app::ShiftIndent{IndentShift::deeper});
-            expect(whole_vim_body(before.controller()) == whole_vim_body(after.controller()) &&
-                       before.controller().frame().caret.position ==
-                           after.controller().frame().caret.position,
-                   "the default Tab key is the same as typing a Tab");
-            const app::DeleteText erase{core::DeleteDirection::backward,
-                                        core::DeleteUnit::character};
-            applied(before.controller(), erase);
-            applied(after.controller(), erase);
-            applied(before.controller(), erase);
-            applied(after.controller(), erase);
-            expect(whole_vim_body(before.controller()) == whole_vim_body(after.controller()),
-                   "the default Backspace removes one character");
-        }
+        Editing editing;
+        open_ordinary(editing, std::string(body), "");
+        auto &controller = editing.controller();
+        place(controller, caret.first, caret.second);
+        applied(controller, app::ShiftIndent{IndentShift::deeper});
+        expect(whole_vim_body(controller) == tabbed &&
+                   caret_at(controller.frame(), caret.first, column),
+               "the default Tab key types one Tab at the caret");
+        applied(controller, erase);
+        expect(whole_vim_body(controller) == once,
+               "the default Backspace removes the Tab just typed");
+        applied(controller, erase);
+        expect(whole_vim_body(controller) == twice,
+               "the default Backspace removes one character even in an indent");
     }
-    Editing erased;
-    open_ordinary(erased, "        x", "");
-    place(erased.controller(), 1, 9);
-    applied(erased.controller(),
-            app::DeleteText{core::DeleteDirection::backward, core::DeleteUnit::character});
-    expect(whole_vim_body(erased.controller()) == "       x",
-           "with Tabs the Backspace in an indent of spaces still removes one space (#2250)");
 }
 
 // 空白で字下げ（:set sw=4 et）の Tab と Backspace（決定 1・3）。
@@ -358,6 +365,233 @@ void verify_kept_paths()
     applied(grid.controller(), app::ShiftIndent{IndentShift::deeper});
     expect(whole_vim_body(grid.controller()) == "ab\t", "the grid display keeps the Tab character");
 }
+
+// 本文の形（#2250 のレビュー m2 の 2）: CRLF の行・改行の無い最後の行・全角と結合文字の後の Tab・
+// 幅 0（Tab の幅 8 に従う）。
+void verify_text_shapes()
+{
+    Editing crlf;
+    open_ordinary(crlf, "a\r\n  b\r\n  \r\nc", ":set sw=4 et<CR>");
+    auto &lines = crlf.controller();
+    select(lines, {1, 1}, {3, 1});
+    applied(lines, app::ShiftIndent{IndentShift::deeper});
+    expect(lines.text().text() == "    a\r\n    b\r\n  \r\nc",
+           "CRLF lines keep their line ends and the line ending at the start is left out");
+    place(lines, 2, 5);
+    applied(lines, app::DeleteText{core::DeleteDirection::backward, core::DeleteUnit::character});
+    expect(lines.text().text() == "    a\r\nb\r\n  \r\nc", "Backspace in a CRLF indent");
+    place(lines, 3, 3);
+    applied(lines, app::ShiftIndent{IndentShift::deeper});
+    expect(lines.text().text() == "    a\r\nb\r\n    \r\nc" && caret_at(lines.frame(), 3, 5),
+           "Tab on a blank CRLF line makes one level without touching the line end");
+    Editing last;
+    open_ordinary(last, "a\n  b", ":set sw=4 et<CR>");
+    select(last.controller(), {2, 1}, {2, 4});
+    applied(last.controller(), app::ShiftIndent{IndentShift::deeper});
+    expect(whole_vim_body(last.controller()) == "a\n    b",
+           "the whole last line without a line end is a whole line");
+    applied(last.controller(), app::ShiftIndent{IndentShift::shallower});
+    applied(last.controller(), app::ShiftIndent{IndentShift::shallower});
+    expect(whole_vim_body(last.controller()) == "a\nb", "Shift+Tab on the last line");
+    Editing wide;
+    open_ordinary(wide, "\xE3\x81\x82\ne\xCC\x81", ":set sw=4 et<CR>");
+    place(wide.controller(), 1, 2);
+    applied(wide.controller(), app::ShiftIndent{IndentShift::deeper});
+    place(wide.controller(), 2, 3);
+    applied(wide.controller(), app::ShiftIndent{IndentShift::deeper});
+    expect(whole_vim_body(wide.controller()) == "\xE3\x81\x82  \ne\xCC\x81   ",
+           "a wide character takes two columns and a combining mark none");
+    Editing zero;
+    open_ordinary(zero, "x", ":set sw=0 et<CR>");
+    applied(zero.controller(), app::ShiftIndent{IndentShift::deeper});
+    expect(whole_vim_body(zero.controller()) == "        x",
+           "shiftwidth 0 takes the Tab width 8 on the key too");
+}
+
+// Tab で字下げ（既定）の選んだ行の Shift+Tab と選択の追跡（レビュー m2 の 6）、始まりの行が飛ばさ
+// れる選択（m2 の 7）。
+void verify_tabs_selection()
+{
+    Editing editing;
+    open_ordinary(editing, "\t\tx\n\ty\nz", "");
+    auto &controller = editing.controller();
+    select(controller, {1, 1}, {2, 3});
+    applied(controller, app::ShiftIndent{IndentShift::shallower});
+    const auto frame = controller.frame();
+    expect(whole_vim_body(controller) == "\tx\ny\nz" && caret_at(frame, 2, 2) &&
+               frame.lines.at(0).selection.presence == core::SelectionPresence::present &&
+               frame.lines.at(0).selection.begin == core::Column{1},
+           "Shift+Tab with Tabs takes one Tab off each line and keeps the selection");
+    applied(controller, app::ShiftIndent{IndentShift::deeper});
+    expect(whole_vim_body(controller) == "\t\tx\n\ty\nz" && caret_at(controller.frame(), 2, 3),
+           "Tab puts them back and the caret stays after the same character");
+    expect(selection_after("\n  b", selected(0, 4), Rows{1, 2}, IndentShift::deeper) ==
+               selected(0, 6),
+           "an empty first line is skipped and the start stays");
+    expect(selection_after("a\n    b", selected(1, 7), Rows{1, 2}, IndentShift::shallower) ==
+               selected(1, 3),
+           "a first line without an indent is skipped on Shift+Tab");
+}
+
+// redo と、Vim の `u` の戻り先（Edit.restore・ADR 0052）とマーク（レビュー m2 の 3）。
+void verify_history_and_marks()
+{
+    Editing editing;
+    open_ordinary(editing, "a\n      bc\nd", ":set sw=4 et<CR>");
+    auto &controller = editing.controller();
+    select(controller, {1, 1}, {3, 1});
+    applied(controller, app::ShiftIndent{IndentShift::deeper});
+    applied(controller, app::HistoryAction{core::HistoryDirection::undo});
+    applied(controller, app::HistoryAction{core::HistoryDirection::redo});
+    expect(whole_vim_body(controller) == "    a\n        bc\nd", "Ctrl+Y redoes the shift");
+    place(controller, 2, 10);
+    applied(controller, app::ShiftIndent{IndentShift::shallower});
+    expect(whole_vim_body(controller) == "    a\n    bc\nd" && caret_at(controller.frame(), 2, 6),
+           "Shift+Tab keeps the caret on its character");
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    vim_replay(controller, "u");
+    expect(whole_vim_body(controller) == "    a\n        bc\nd" &&
+               caret_at(controller.frame(), 2, 10),
+           "u puts the caret back where it was before Shift+Tab (Edit.restore)");
+    Editing marked;
+    open_vim_document(marked, "a\n    bc\nd");
+    vim_replay(marked.controller(), ":set sw=4 et<CR>2G$mc");
+    applied(marked.controller(), app::SelectEditMode{core::EditMode::ordinary});
+    select(marked.controller(), {1, 1}, {3, 1});
+    applied(marked.controller(), app::ShiftIndent{IndentShift::deeper});
+    applied(marked.controller(), app::SelectEditMode{core::EditMode::vim});
+    vim_replay(marked.controller(), "gg`c");
+    expect(marked.controller().frame().caret.position.line == LineNumber{2},
+           "a mark inside the shifted lines stays on its line");
+}
+
+[[nodiscard]] const app::PaneFrame *other_pane(const app::EditorFrame &frame)
+{
+    return frame.other.has_value() ? std::get_if<app::PaneFrame>(&frame.other.value()) : nullptr;
+}
+
+// もう 1 つの枠のキャレットが line 行目の column 桁で、先頭行が top か。
+[[nodiscard]] bool other_at(const app::EditorFrame &frame, std::size_t line, std::size_t column,
+                            std::size_t top)
+{
+    const auto *other = other_pane(frame);
+    return other != nullptr && other->caret.position.line.value == line &&
+           other->caret.position.column.value == column && other->first_visible.value == top;
+}
+
+// 5 行目のキャレットと 3〜5 行目の先頭行を持つもう 1 つの枠を作り、操作中の枠は先頭へ戻す。
+[[nodiscard]] std::size_t split_on_line_five(Editing &editing)
+{
+    static_cast<void>(editing.controller().apply(app::VisibleLines{3}));
+    place(editing.controller(), 5, 2);
+    static_cast<void>(editing.controller().apply(app::SplitPane{core::SplitLayout::vertical}));
+    place(editing.controller(), 1, 1);
+    const app::EditorFrame frame = editing.controller().frame();
+    const auto *other = other_pane(frame);
+    return other == nullptr ? 0 : other->first_visible.value;
+}
+
+// もう 1 つの枠のキャレットと先頭行は同じ字に残る（FormattingPieces の道・レビュー m2 の 3）。
+void verify_other_pane()
+{
+    Editing editing;
+    open_ordinary(editing, "\tA\nx1\nx2\nx3\nxy5\nx6\nx7\nx8\n\tB", "");
+    auto &controller = editing.controller();
+    const std::size_t top = split_on_line_five(editing);
+    expect(top > 2 && top <= 5, "the other pane starts between the first and last lines");
+    select(controller, {1, 1}, {9, 3});
+    const auto done = controller.apply_frame(app::ShiftIndent{IndentShift::deeper});
+    expect(other_at(done, 5, 3, top), "Tab on the lines keeps the other pane on its character");
+    const auto undone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::undo});
+    expect(other_at(undone, 5, 2, top), "Ctrl+Z keeps the other pane on its character");
+    const auto redone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::redo});
+    expect(other_at(redone, 5, 3, top), "Ctrl+Y keeps the other pane on its character");
+}
+
+[[nodiscard]] std::string message_of(app::EditorController &controller)
+{
+    const auto &message = controller.frame().command_message;
+    return message.has_value() ? std::string(message.value().text()) : std::string{};
+}
+
+// 幅を上限より大きくした文書で、anchor から caret までを選んで Tab を押した後に、本文が変わらず
+// 上限の知らせが出ているか。
+[[nodiscard]] bool refused_at_limit(std::pair<std::size_t, std::size_t> anchor,
+                                    std::pair<std::size_t, std::size_t> caret)
+{
+    Editing editing;
+    open_ordinary(editing, "ab\n  \nc", ":set sw=2000000000 et<CR>");
+    auto &controller = editing.controller();
+    select(controller, anchor, caret);
+    applied(controller, app::ShiftIndent{IndentShift::deeper});
+    // 知らせは次の意図で消えるので、本文を読む（whole_vim_body は意図を送る）前に読む。
+    const bool noticed = message_of(controller).starts_with("字下げを変えた後の文書は ");
+    return noticed && controller.text().text() == "ab\n  \nc";
+}
+
+// 文書の上限の知らせ（レビュー m2 の 4）。Tab の 3 つの道（空白・空白だけの行・行を動かす）のどれ
+// も本文を変えずに F1 の操作と同じ知らせを出す。
+void verify_limit_notice()
+{
+    expect(refused_at_limit({1, 3}, {1, 3}), "Tab with spaces past the limit is refused");
+    expect(refused_at_limit({2, 3}, {2, 3}), "Tab on a blank line past the limit is refused");
+    expect(refused_at_limit({1, 1}, {3, 2}), "Tab on the selected lines past the limit is refused");
+}
+
+// 変換中と格子表示の Backspace は 1 文字消し、格子表示の Shift+Tab は Tab の 1 文字（レビュー m2
+// の 5）。変換中は Tab で字下げの controller と同じ答え（起点で値に依らなかった道）と比べる。
+void verify_kept_backspace()
+{
+    const app::DeleteText erase{core::DeleteDirection::backward, core::DeleteUnit::character};
+    Editing grid;
+    open_ordinary(grid, "        x", ":set sw=4 et<CR>");
+    applied(grid.controller(), app::SelectDisplay{core::DisplayForm::grid});
+    place(grid.controller(), 1, 9);
+    applied(grid.controller(), erase);
+    expect(whole_vim_body(grid.controller()) == "       x",
+           "the grid display keeps the one-character Backspace");
+    applied(grid.controller(), app::ShiftIndent{IndentShift::shallower});
+    expect(whole_vim_body(grid.controller()) == "       \tx",
+           "the grid display keeps Shift+Tab as the Tab character");
+    Editing spaces;
+    Editing tabs;
+    open_ordinary(spaces, "        x", ":set sw=4 et<CR>");
+    open_ordinary(tabs, "        x", "");
+    for (Editing *editing : {&spaces, &tabs})
+    {
+        place(editing->controller(), 1, 9);
+        applied(editing->controller(), app::ComposeText{core::Composition{"k", {}, Offset{1}}});
+        applied(editing->controller(), erase);
+    }
+    expect(whole_vim_body(spaces.controller()) == whole_vim_body(tabs.controller()) &&
+               spaces.controller().frame().caret.position ==
+                   tabs.controller().frame().caret.position,
+           "while composing Backspace does not erase an indent level");
+}
+
+// 巨大な行の問いに「いいえ」と答えた文書（窓の形）は新しい形で動く（レビュー m4）。
+void verify_giant_line_window()
+{
+    const std::string giant(core::giant_line_threshold + 1, 'x');
+    Editing editing;
+    open_ordinary(editing, "    " + giant + "\nb", ":set sw=4 et<CR>");
+    auto &controller = editing.controller();
+    expect(controller.frame().display == core::DisplayForm::text,
+           "the giant line document is shown as text");
+    place(controller, 1, 5);
+    applied(controller,
+            app::DeleteText{core::DeleteDirection::backward, core::DeleteUnit::character});
+    expect(controller.text().text() == giant + "\nb", "Backspace takes one level off");
+    applied(controller, app::ShiftIndent{IndentShift::deeper});
+    expect(controller.text().text() == "    " + giant + "\nb" && caret_at(controller.frame(), 1, 5),
+           "Tab at the line start puts one level of spaces");
+    place(controller, 1, giant.size() + 5);
+    applied(controller, app::ShiftIndent{IndentShift::deeper});
+    expect(controller.text().text() == "    " + giant + "   \nb",
+           "Tab at the end of the giant line counts its columns");
+    applied(controller, app::ShiftIndent{IndentShift::shallower});
+    expect(controller.text().text() == giant + "   \nb", "Shift+Tab takes one level off");
+}
 } // namespace
 
 void verify_ordinary_indent_scope()
@@ -370,5 +604,12 @@ void verify_ordinary_indent_scope()
     verify_spaces_keys();
     verify_selected_lines();
     verify_kept_paths();
+    verify_text_shapes();
+    verify_tabs_selection();
+    verify_history_and_marks();
+    verify_other_pane();
+    verify_limit_notice();
+    verify_kept_backspace();
+    verify_giant_line_window();
 }
 } // namespace nenenib::tests

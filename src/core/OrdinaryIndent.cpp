@@ -133,6 +133,13 @@ namespace
     return leading_indent(text, line).size() ==
            text.line_end(line).value - text.line_start(line).value;
 }
+
+// caret の直前の 1 バイトが空白か Tab か（caret は行頭より後ろ）。
+[[nodiscard]] bool blank_before(const TextBuffer &text, Offset caret)
+{
+    const std::string previous = text.text_range(Offset{caret.value - 1}, caret);
+    return previous == " " || previous == "\t";
+}
 } // namespace
 
 std::pair<LineNumber, LineNumber> ordinary_selected_lines(const TextBuffer &text,
@@ -253,7 +260,8 @@ std::optional<OffsetRange> ordinary_indent_erased(const TextBuffer &text, Offset
     const LineNumber line = text.line_containing(caret);
     const Offset start = text.line_start(line);
     const std::size_t inside = caret.value - start.value;
-    if (inside == 0)
+    // 直前の字が空白か Tab でなければ字下げの中ではない（行頭の字下げを読まずに抜ける）。
+    if (inside == 0 || !blank_before(text, caret))
     {
         return std::nullopt;
     }
