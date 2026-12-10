@@ -1832,6 +1832,11 @@ class EditorController final
     // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
     // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
     void accept(const ExpandAbbreviation &);
+    // 行コメントの切り替え（#2150・ADR 0165 の追補
+    // A3・A4）。通常モードのキャレットの行か選択の掛かる行 に core の comment_line_edits の 1
+    // 本を当て、矩形の編集と同じく 1 回の置き換えに畳む（undo 1 回）。
+    // 選択は同じ行を選んだまま。記号の無い言語は 1 行知らせる。Vim のモードでは何もしない（`gc`）。
+    void accept(const ToggleComment &);
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);
@@ -2134,6 +2139,12 @@ class EditorController final
     void perform(const core::VimInsertBlock &effect);
     void apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                      core::EditBoundary boundary);
+    // 行コメントの編集の列（#2150 のレビュー m3・ADR 0165 の追補 A3）。apply_block と同じく 1 回の
+    // 置き換えに畳むが、マークともう 1 つの枠は整形の道（FormattingPieces
+    // と脇に残す単位）で編集ごとに 写し、`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す。共用の
+    // apply_block は変えない。
+    void apply_comment_edits(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
+                             core::EditBoundary boundary);
     // 矩形の INSERT の Esc（ADR 0035 の追補 #1042）。写した編集を 1 行目の INSERT の単位に畳む。
     void fold_block_into_insert(const std::vector<core::VimBlockEdit> &edits, core::Offset caret);
     // `.` の再生（ADR 0030 の決定 7）。鍵を同じ accept の経路へ流すだけで、`.` は記録されない
