@@ -695,6 +695,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "選んだ文字をマウスで掴んで動かす。Ctrl を押しながら離すと複写する（通常モード）"},
     {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
     {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
+    {UiMessage::notice_text_drop_too_large, "文字を落とした結果は {0} までです"},
     {UiMessage::notice_retab_changed, "{0} 行の字下げを変えました"},
     {UiMessage::notice_retab_unchanged, "変える字下げがありません"},
     {UiMessage::notice_retab_too_large, "字下げを変えた後の文書は {0} までです"},

@@ -635,6 +635,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
      "用鼠标拖动所选文字来移动，松开时按住 Ctrl 则复制（普通模式）"},
     {UiMessage::notice_comment_language, "此语言没有可切换的注释符号"},
     {UiMessage::notice_comment_too_large, "注释后的结果上限为 {0}"},
+    {UiMessage::notice_text_drop_too_large, "拖放文字后的结果上限为 {0}"},
     {UiMessage::notice_retab_changed, "已更改 {0} 行的缩进"},
     {UiMessage::notice_retab_unchanged, "没有需要更改的缩进"},
     {UiMessage::notice_retab_too_large, "更改缩进后的文档最多为 {0}"},

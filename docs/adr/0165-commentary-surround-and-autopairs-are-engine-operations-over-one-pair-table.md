@@ -81,7 +81,7 @@ A4. **通常モードの入口は F1 の操作 `toggle_comment`「コメント�
 
 A5. **Vim の入口はオペレータ `VimOperator::comment`**（決定 1）。`g` の接頭辞の表に `c`、行単位になる二度打ちの表に `c`（`gcc`）。`gcc`・`{N}gcc`・`gc{motion}`・`gcip`・VISUAL（3 種とも選択の掛かる行の全部）。**決定 1 の `gcgc` / `gcu`（周りのコメントの行の塊）はこの段では作らない**（次の段）。`gc` の二度打ちは行単位にせず、`gcgc` は保留の後ろの知らない鍵として失敗して本文を変えない（`gcc` の別名にしない・#2150 のレビュー M1）。`gcgn` も入れず、同じく失敗する。engine は文書の言語を `VimEditorView.language`（controller が写す）で読む。効果は `VimReplaceBlock`、キャレットは最初の行の最初の非空白、`u` の戻り先は `>` と同じ、`VimStep.change` は changed。`.` は鍵の列の記録、レジスタは書かない。記号の無い言語は鍵の失敗（`refused`・ADR 0153 のとおり音は鳴らさない・決定 2 の「ビープ」はこの失敗のこと）で何もしない。付けた字が文書の上限を越えるなら断る（`too_large`・判定は A7）。
 
-A7. **文書の上限の判定は core の 1 本。** `comment_edits_fit(text, edits, limit)`（`CommentToggle`）を Vim の `gc`（`view.document_limit`・越えたら `too_large`）と通常モードの Ctrl+/（`maximum_document_bytes`・越えたら本文を変えずに `UiMessage::notice_comment_too_large` の 1 行・入力行の確定ではないので鳴らさない・ADR 0153）が読む（#2150 のレビュー m1）。
+A7. **文書の上限の判定は core の 1 本。** `edits_fit(text, edits, limit)`（`EditsFit`・#2186 で `CommentToggle` の `comment_edits_fit` から共用の名前に移し、選んだ文字の落としも読む）を Vim の `gc`（`view.document_limit`・越えたら `too_large`）と通常モードの Ctrl+/（`maximum_document_bytes`・越えたら本文を変えずに `UiMessage::notice_comment_too_large` の 1 行・入力行の確定ではないので鳴らさない・ADR 0153）が読む（#2150 のレビュー m1）。
 
 A6. **試験。** oracle の fixture は作れないので、`nib_tests --comment`（表・判定の明示の例・付けて外すと戻る性質・通常モードと Vim の契約）で縛る。scope の名前は決定 11 の `--vim-commentary` ではなく `--comment`（通常モードの契約も同じ scope に入れる）。
 

@@ -14,6 +14,7 @@
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
 #include "EditorSettings.hpp"
+#include "EditsFit.hpp"
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
 #include "HistoryAction.hpp"
@@ -37,6 +38,7 @@
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "TestSupport.hpp"
+#include "TextBuffer.hpp"
 #include "TextDragPhase.hpp"
 #include "TextDropKind.hpp"
 #include "TextDropping.hpp"
@@ -463,6 +465,15 @@ void verify_pure_plan()
                forward.value().selection == core::Selection{core::Offset{4}, core::Offset{7}},
            "a forward move removes first and selects before the drop point");
     const auto back = core::text_dropped(grabbed, "cde", core::Offset{0}, core::TextDropKind::move);
+    // 文書の上限は行コメントと同じ edits_fit の 1
+    // 本。移動は大きさを変えないので文書の大きさちょうどで
+    // 収まり、複写は増えた分を上限と比べる（ちょうどは収まり、1 バイト超は断る）。
+    const core::TextBuffer text = buffer_of("abcdefgh");
+    const auto copy = core::text_dropped(grabbed, "cde", core::Offset{7}, core::TextDropKind::copy);
+    expect(forward.has_value() && core::edits_fit(text, forward.value().pieces, 8) &&
+               copy.has_value() && core::edits_fit(text, copy.value().pieces, 11) &&
+               !core::edits_fit(text, copy.value().pieces, 10),
+           "a move fits at the document size and a copy is measured against the limit");
     expect(back.has_value() && back.value().pieces.front().range.begin == core::Offset{0} &&
                back.value().selection == core::Selection{core::Offset{0}, core::Offset{3}},
            "a backward move inserts first and selects from the drop point");

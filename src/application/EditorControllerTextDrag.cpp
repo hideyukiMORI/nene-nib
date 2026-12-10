@@ -5,11 +5,13 @@
 #include "CaretUnit.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
+#include "DocumentByteLimit.hpp"
 #include "DragText.hpp"
 #include "DropText.hpp"
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
 #include "EditorFeature.hpp"
+#include "EditsFit.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
 #include "HoldText.hpp"
@@ -18,10 +20,12 @@
 #include "PlaceCaret.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
+#include "QuantityText.hpp"
 #include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
 #include "TextCaret.hpp"
 #include "TextDropping.hpp"
+#include "UiMessage.hpp"
 #include "VisualTextView.hpp"
 
 #include <optional>
@@ -192,6 +196,15 @@ void EditorController::drop_grabbed(const TextDrag &drag, const std::optional<Po
     auto dropped = core::text_dropped(drag.grabbed, moved, drop, kind);
     if (!dropped.has_value())
     {
+        return;
+    }
+    // 文書の上限は行コメントと同じ edits_fit の 1 本（増えるのは複写だけ）。越えるなら本文も選択も
+    // 変えずに 1 行知らせる（入力行の確定ではないので鳴らさない・ADR 0153）。
+    if (!core::edits_fit(state_.text(), dropped.value().pieces, core::maximum_document_bytes))
+    {
+        state_ = state_.with_command_message(
+            ui_notice(core::UiMessage::notice_text_drop_too_large,
+                      {core::binary_size_text(core::maximum_document_bytes)}));
         return;
     }
     const core::Selection after = dropped.value().selection;
