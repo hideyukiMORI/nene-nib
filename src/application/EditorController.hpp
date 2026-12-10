@@ -216,6 +216,9 @@
 #include "TabTipTimer.hpp"
 #include "TextBuffer.hpp"
 #include "TextCaret.hpp"
+#include "TextDrag.hpp"
+#include "TextDragPhase.hpp"
+#include "TextDropView.hpp"
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TitleBarInput.hpp"
@@ -330,6 +333,9 @@ class EditorController final
     // 起動画面の遊びの演出が出ているか（止めてから戻る約 0.15 秒も含む・ADR 0203 の決定 5）。窓が
     // 押しを捨てるかを決める安い読みで、frame を作らない。
     [[nodiscard]] bool idle_play_running() const noexcept;
+    // 文字の掴みの段（#2186 の段 1）。掴んでいなければ値なし。窓がマウスの動きと離しの行き先を
+    // 決める安い読みで、frame を作らない。
+    [[nodiscard]] std::optional<TextDragPhase> text_drag_phase() const noexcept;
     // 設定の面の選ぶ欄の一覧が開いているか（#1926・レビュー
     // R1）。右クリック・ホイール・窓の大きさ・
     // マウスの動きの行き先を、最後に描いた配置ではなく状態から決めるための安い読み。
@@ -1837,6 +1843,26 @@ class EditorController final
     // 本を当て、矩形の編集と同じく 1 回の置き換えに畳む（undo 1 回）。
     // 選択は同じ行を選んだまま。記号の無い言語は 1 行知らせる。Vim のモードでは何もしない（`gc`）。
     void accept(const ToggleComment &);
+    // 選んだ文字をマウスで掴んで動かす（#2186 の段 1・採用案 docs/design/2026-12-10-drag-selected-
+    // text.md）。掴みは通常モードの選択だけで、状態は text_drag_ の 1 つ。落とす編集は core の
+    // text_dropped の 1 本で、行コメントと同じ apply_edit_pieces で 1 つの undo の単位に畳む。
+    void accept(const HoldText &intent);
+    void accept(const DragText &intent);
+    void accept(const DropText &intent);
+    void accept(const CancelTextDrag &);
+    // 押した点で文字を掴めるか（機能・モード・変換・格子・全面プレビュー・巨大な行の窓・点が選択の
+    // 上か）。掴めるなら押した点のキャレット。
+    [[nodiscard]] std::optional<core::TextCaret> grabbing_caret(const PointText &pointed);
+    // 掴んだときの文書・本文・選択のままか（変わった掴みは落とさない）。
+    [[nodiscard]] bool text_drag_current() const;
+    // 落とす位置（操作中の枠の上で、巨大な行の窓でないときだけ）。
+    [[nodiscard]] std::optional<core::TextCaret>
+    drop_caret(const std::optional<PointText> &pointed);
+    // 掴んだ文字を落とす（DropText の dragging の段）。
+    void drop_grabbed(const TextDrag &drag, const std::optional<PointText> &pointed,
+                      core::TextDropKind kind);
+    // frame の印の欄（掴んで操作中の枠の上にあるときだけ）。
+    [[nodiscard]] std::optional<TextDropView> shown_text_drop() const;
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);
@@ -2139,12 +2165,12 @@ class EditorController final
     void perform(const core::VimInsertBlock &effect);
     void apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                      core::EditBoundary boundary);
-    // 行コメントの編集の列（#2150 のレビュー m3・ADR 0165 の追補 A3）。apply_block と同じく 1 回の
-    // 置き換えに畳むが、マークともう 1 つの枠は整形の道（FormattingPieces
-    // と脇に残す単位）で編集ごとに 写し、`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す。共用の
-    // apply_block は変えない。
-    void apply_comment_edits(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
-                             core::EditBoundary boundary);
+    // 行コメントと文字のドラッグ（#2186）の編集の列（#2150 のレビュー m3・ADR 0165 の追補 A3）。
+    // apply_block と同じく 1 回の置き換えに畳むが、マークともう 1 つの枠は整形の道
+    // （FormattingPieces と脇に残す単位）で編集ごとに写し、`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ
+    // 列で写す。共用の apply_block は変えない。#2186 で apply_comment_edits から改名した。
+    void apply_edit_pieces(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
+                           core::EditBoundary boundary);
     // 矩形の INSERT の Esc（ADR 0035 の追補 #1042）。写した編集を 1 行目の INSERT の単位に畳む。
     void fold_block_into_insert(const std::vector<core::VimBlockEdit> &edits, core::Offset caret);
     // `.` の再生（ADR 0030 の決定 7）。鍵を同じ accept の経路へ流すだけで、`.` は記録されない
@@ -2641,6 +2667,8 @@ class EditorController final
     std::size_t link_opens_pending_ = 0;
     // 開いている補完の面と、面の通し番号（ADR 0190 の決定 1・5）。
     std::optional<CompletionSession> completion_;
+    // 文字の掴み（#2186 の段 1）。選択の上で押してから離す・やめるまでの間だけ値を持つ。
+    std::optional<TextDrag> text_drag_;
     std::uint64_t completion_sessions_ = 0;
     // 開いている設定の面（ADR 0170 の 2026-11-18 の追補 2）。
     std::optional<SettingsOpen> settings_;

@@ -4,6 +4,7 @@
 #include "CompletionPointer.hpp"
 
 #include "BodyLayout.hpp"
+#include "CancelTextDrag.hpp"
 #include "CaptionPress.hpp"
 #include "ChooseStartEntry.hpp"
 #include "DevicePixels.hpp"
@@ -12,6 +13,7 @@
 #include "EditorOperation.hpp"
 #include "ExplorerKey.hpp"
 #include "ExplorerKeyKind.hpp"
+#include "HoldText.hpp"
 #include "LayoutRect.hpp"
 #include "MinimapLayout.hpp"
 #include "MinimapPress.hpp"
@@ -232,7 +234,11 @@ void EditorWindow::release_left(LPARAM data)
     {
         return;
     }
-    drag_selection(data);
+    // 選んだ文字を掴んでいたら、離したのは落とす（掴みかけなら今のクリック・#2186 の段 1）。
+    if (!drop_text(data))
+    {
+        drag_selection(data);
+    }
     // 全面の選択の捕まえを放す前に、押した文字と離した文字を組んで送る（#1869 の段 L2）。
     release_preview_link(data);
     end_selection_drag();
@@ -815,11 +821,36 @@ void EditorWindow::place_caret(LPARAM data, application::PointerClicks clicks)
 {
     const auto anchoring =
         held(VK_SHIFT) ? core::SelectionAnchoring::extend : core::SelectionAnchoring::collapse;
-    point_text(POINT{low_word_of(data), high_word_of(data)}, anchoring, clicks);
+    const POINT point{low_word_of(data), high_word_of(data)};
+    if (clicks == application::PointerClicks::single &&
+        anchoring == core::SelectionAnchoring::collapse && mode_ == core::EditMode::ordinary)
+    {
+        hold_text(point);
+        return;
+    }
+    point_text(point, anchoring, clicks);
     // 語と行を選んだ押しはドラッグを始めない（離したときの位置で選択を縮めない・#1250）。
     if (clicks == application::PointerClicks::single)
     {
         begin_selection_drag();
+    }
+}
+
+// 通常モードの 1 回目の押し（Shift なし・#2186 の段 1）。選択の上なら controller が掴みかけにし、
+// そうでなければ今のクリックと同じ PointText を受ける。どちらもドラッグを始める（選択の伸ばしか
+// 文字の掴みかは動きのたびに controller の段で分ける）。捕まえられなければ掴みかけを残さず、今の
+// クリックにする（離しが届かない）。
+void EditorWindow::hold_text(POINT point)
+{
+    selection_point_ = point;
+    text_press_point_ = point;
+    send(application::HoldText{
+        text_point(point, core::SelectionAnchoring::collapse, application::PointerClicks::single)});
+    begin_selection_drag();
+    if (!selecting_ && controller_.text_drag_phase().has_value())
+    {
+        send(application::CancelTextDrag{});
+        point_text(point, core::SelectionAnchoring::collapse, application::PointerClicks::single);
     }
 }
 

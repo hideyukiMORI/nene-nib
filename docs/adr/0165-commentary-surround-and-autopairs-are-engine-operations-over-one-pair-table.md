@@ -72,7 +72,7 @@ A2. **付けるか外すかは core の純関数 1 本。** `comment_toggled(lin
    5. 外す: 記号と直後の空白 1 つ（空白の無い記号も外せる）。ブロックの言語は `block_close` と直前の空白 1 つも（開きの外す区間と重ならないときだけ）。
    6. 付けてから外すと元のバイト列に戻る（CRLF・Tab の字下げ・全角の字を含む行も）。
 
-A3. **適用は行の中の編集を 1 つの置き換えに畳む**（決定 4）。通常モードも Vim も、行ごとの編集を 1 回の `replace` に畳む（controller の `apply_comment_edits`）。undo 1 回で戻る。**マークと分割のもう 1 つの枠は、畳んだ 1 区間でなく編集ごとに写す**（整形の道の `FormattingPieces` と脇に残す単位・ADR 0191 の決定 7 と #1997 の R1。`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す）。Vim の効果は `VimReplaceBlock` の写し方 `VimBlockMapping::per_edit` で controller に伝える。共用の矩形の道（`apply_block` と `other_pane_pieces`）は変えない（#2150 のレビュー m3）。行の間のバイトに触れないので、CRLF の文書と LF の文書の lone CR はそのまま残る。
+A3. **適用は行の中の編集を 1 つの置き換えに畳む**（決定 4）。通常モードも Vim も、行ごとの編集を 1 回の `replace` に畳む（controller の `apply_comment_edits`・#2186 で `apply_edit_pieces` に改名）。undo 1 回で戻る。**マークと分割のもう 1 つの枠は、畳んだ 1 区間でなく編集ごとに写す**（整形の道の `FormattingPieces` と脇に残す単位・ADR 0191 の決定 7 と #1997 の R1。`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す）。Vim の効果は `VimReplaceBlock` の写し方 `VimBlockMapping::per_edit` で controller に伝える。共用の矩形の道（`apply_block` と `other_pane_pieces`）は変えない（#2150 のレビュー m3）。行の間のバイトに触れないので、CRLF の文書と LF の文書の lone CR はそのまま残る。
 
 A4. **通常モードの入口は F1 の操作 `toggle_comment`「コメントの切り替え」**（ADR 0078）。鍵は **通常モードだけの Ctrl+/**（`OperationKey::slash`・ui は仮想キー `VK_OEM_2` を写す。表の 1 行なので、日本語の配列で届かなければ行を替える）。**Vim の行は置かない**（NORMAL / VISUAL の Ctrl+/ は取らない・Vim のモードの F1 の一覧に出さない。Vim は `gc`）。意図は `ToggleComment`。
    1. 対象の行はキャレットの行、選択があれば選択の掛かる行の全部。**選択の終わりが 2 行目以降の行頭なら、その行は含めない**（行を丸ごと選んだ形）。

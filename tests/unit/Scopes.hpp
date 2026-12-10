@@ -302,6 +302,9 @@ void verify_language_root_scope();
 // VISUAL）
 void verify_pointer_scope();
 
+// TextDragTests.cpp（#2186 の段 1・選んだ文字をマウスで掴んで動かす・意図の列とバイト列と undo）
+void verify_text_drag_scope();
+
 // PreviewFullTests.cpp（ADR 0155 の改訂 15〜17・20・全面プレビューの見せ方と鍵の振り分け）
 void verify_preview_full_scope();
 

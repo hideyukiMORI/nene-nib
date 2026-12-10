@@ -652,6 +652,9 @@ enum class UiMessage : std::uint16_t
     settings_idle_play_pen_description,
     settings_idle_play_unravel_name,
     settings_idle_play_unravel_description,
+    // 選んだ文字をマウスで掴んで動かすの設定の行（#2186 の段 1・`features=dragdrop`）。
+    settings_drag_drop_name,
+    settings_drag_drop_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

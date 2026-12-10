@@ -114,20 +114,21 @@ void EditorController::accept(const ToggleComment &)
         return;
     }
     const core::Selection after = mapped_selection(before, edits);
-    apply_comment_edits(edits, after.caret, core::EditBoundary::separate);
+    apply_edit_pieces(edits, after.caret, core::EditBoundary::separate);
     state_ = state_.with_selection(after);
     follow_caret();
 }
 
-void EditorController::apply_comment_edits(const std::vector<core::VimBlockEdit> &edits,
-                                           core::Offset caret, core::EditBoundary boundary)
+void EditorController::apply_edit_pieces(const std::vector<core::VimBlockEdit> &edits,
+                                         core::Offset caret, core::EditBoundary boundary)
 {
     if (edits.empty())
     {
         move_caret_to(caret, core::SelectionAnchoring::collapse);
         return;
     }
-    // 記号の文字列は改行を含まないので、文書の改行の形へ直す所は無い（行の間のバイトは写すだけ）。
+    // 記号の文字列は改行を含まず、掴んだ文字（#2186）は本文のバイトのままなので、文書の改行の形へ
+    // 直す所は無い（行の間のバイトは写すだけ）。
     core::FormattedSpan span{
         core::OffsetRange{edits.front().range.begin, edits.back().range.end}, {}, caret, edits};
     core::Offset at = span.range.begin;

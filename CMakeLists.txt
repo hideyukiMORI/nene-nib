@@ -68,7 +68,7 @@ nenenib_target(nenenib_core core STATIC
     src/core/VimTextObjectRange.cpp src/core/VimParagraphObject.cpp src/core/VimParagraphStart.cpp src/core/VimSentenceObject.cpp src/core/VimTagObject.cpp
     src/core/VimVisualRange.cpp src/core/VimVisualReselect.cpp
     src/core/VimWordMotion.cpp src/core/VimKeywordRuns.cpp src/core/WordTable.cpp src/core/CompletionCandidates.cpp src/core/CompletionEntries.cpp src/core/CompletionFace.cpp src/core/VirtualColumn.cpp src/core/VirtualColumnIndex.cpp
-    src/core/Grid.cpp src/core/GiantLine.cpp src/core/DisplayFormLabel.cpp src/core/SaveQuestionText.cpp src/core/LanguageTable.cpp src/core/CommentTokens.cpp src/core/CommentToggle.cpp
+    src/core/Grid.cpp src/core/GiantLine.cpp src/core/DisplayFormLabel.cpp src/core/SaveQuestionText.cpp src/core/LanguageTable.cpp src/core/CommentTokens.cpp src/core/CommentToggle.cpp src/core/TextDropping.cpp
     src/core/ResolvedLanguage.cpp src/core/UiTexts.cpp
     src/core/DisplayLanguageNames.cpp src/core/QuantityText.cpp
     src/core/Lexer.cpp src/core/LexCpp.cpp src/core/LexCursor.cpp
@@ -94,7 +94,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/FindState.cpp src/application/MatchParen.cpp src/application/IndentGuideLines.cpp src/application/InvisibleLines.cpp src/application/MinimapCache.cpp src/application/EditorControllerMinimap.cpp
     src/application/FileBookmarkEdit.cpp src/application/FileHistoryEdit.cpp src/application/ImeStance.cpp src/application/ExitPlan.cpp
     src/application/LineSpanEvaluation.cpp src/application/ComposedLine.cpp src/application/VisualTextView.cpp src/application/GiantLineWindow.cpp src/application/EditorControllerView.cpp
-    src/application/EditorControllerEditing.cpp src/application/EditorControllerComment.cpp src/application/EditorControllerVim.cpp src/application/EditorControllerDocuments.cpp src/application/EditorControllerOutsideChanges.cpp
+    src/application/EditorControllerEditing.cpp src/application/EditorControllerComment.cpp src/application/EditorControllerTextDrag.cpp src/application/EditorControllerVim.cpp src/application/EditorControllerDocuments.cpp src/application/EditorControllerOutsideChanges.cpp
     src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
     src/application/EditorControllerAutosave.cpp src/application/EditorControllerPreview.cpp src/application/PreviewAnchoredBlock.cpp src/application/EditorControllerDetail.cpp
     src/application/PreviewImages.cpp
@@ -192,7 +192,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/VimViewTests.cpp
     tests/unit/ExFileTests.cpp
     tests/unit/ExDocumentTests.cpp
-    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/CommentTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
+    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
     tests/unit/OrdinaryCharacterTests.cpp
     tests/unit/OrdinaryWordTests.cpp
     tests/unit/VimVisualBlockTests.cpp

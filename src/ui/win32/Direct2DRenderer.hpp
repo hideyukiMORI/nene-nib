@@ -406,6 +406,8 @@ class Direct2DRenderer final
                const application::LineView &shown, const application::CaretView &caret);
     void draw_block_caret(const application::EditorFrame &frame, IDWriteTextLayout *text,
                           const core::LayoutRect &area, const application::LineView &shown);
+    void draw_text_drop(const application::EditorFrame &frame, const BodyPane &pane,
+                        IDWriteTextLayout *text, const application::LineView &line);
     void draw_caret(const application::EditorFrame &frame, IDWriteTextLayout *text,
                     const core::LayoutRect &area, const application::LineView &shown);
     void draw_passive_caret(IDWriteTextLayout *text, const core::LayoutRect &area,

@@ -14,6 +14,7 @@ When the left side of the status bar shows `Basic`, NeNe Nib is in Basic mode, a
 | Place the caret | Click | The caret moves to where you click. |
 | Select a word | Double-click | Selects the word you click. |
 | Select a line | Triple-click | Selects the line you click. |
+| Move selected text | Press on the selected text, drag, and release | The text moves to where you release. Hold `Ctrl` when releasing to copy it instead. While you drag, a vertical line shows where it will drop. Releasing inside the selection or where it was, or pressing `Esc`, changes nothing. One `Ctrl+Z` takes it back. Ordinary mode only; turn it off with `:set nodragdrop` or the settings drawer. |
 | Select everything | `Ctrl+A` | Selects the whole document. |
 | Clear the selection | `Esc` | Clears the selection. |
 

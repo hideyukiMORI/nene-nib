@@ -10,6 +10,7 @@
 #include "CancelCommand.hpp"
 #include "CancelComposition.hpp"
 #include "CancelSelection.hpp"
+#include "CancelTextDrag.hpp"
 #include "CaretMotionTick.hpp"
 #include "ChangeSetting.hpp"
 #include "ChooseCompletion.hpp"
@@ -32,6 +33,8 @@
 #include "CycleFinderPreview.hpp"
 #include "DeleteText.hpp"
 #include "DiscardAutosave.hpp"
+#include "DragText.hpp"
+#include "DropText.hpp"
 #include "EditCommand.hpp"
 #include "EndSession.hpp"
 #include "ExpandAbbreviation.hpp"
@@ -41,6 +44,7 @@
 #include "FirstFramePresented.hpp"
 #include "FocusSettingsRow.hpp"
 #include "HistoryAction.hpp"
+#include "HoldText.hpp"
 #include "HoverExplorer.hpp"
 #include "HoverPreviewTable.hpp"
 #include "IdlePlayTick.hpp"
@@ -171,5 +175,6 @@ using EditorIntent = std::variant<
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
-    WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment>;
+    WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment, HoldText,
+    DragText, DropText, CancelTextDrag>;
 } // namespace nenenib::application

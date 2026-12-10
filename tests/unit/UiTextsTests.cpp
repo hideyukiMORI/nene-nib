@@ -85,8 +85,8 @@ void verify_columns()
         }
     }
     expect(
-        core::ui_message_count == 561,
-        "the table has 561 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+        core::ui_message_count == 563,
+        "the table has 563 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
         "project search mark 1 of #1003, the project search face 8 of #1763, the "
         "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
         "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -106,7 +106,7 @@ void verify_columns()
         "quick fix 2+1+5 of #2005, invisible rows 15 of #1977, bracket colors 2 of #2093, "
         "marks 2 #1932, root 8 #2102, emmet 6 #2138, window 2 #2108, ghost 2 #2137, idle 2+6 "
         "#2205, explorer search 1 #2119, #2166 13, explorer refresh 2 #2226, file operations 10+25 "
-        "#1014, comment 2+2 #2150, fullscreen 2 #2234)");
+        "#1014, comment 2+2 #2150, fullscreen 2 #2234, drag text 2 #2186)");
     expect(placed == 81,
            "81 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

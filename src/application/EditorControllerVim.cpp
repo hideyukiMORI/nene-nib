@@ -1688,7 +1688,7 @@ void EditorController::perform(const core::VimReplaceBlock &effect)
         apply_block(effect.edits, effect.caret, vim_boundary());
         break;
     case core::VimBlockMapping::per_edit:
-        apply_comment_edits(effect.edits, effect.caret, vim_boundary());
+        apply_edit_pieces(effect.edits, effect.caret, vim_boundary());
         break;
     }
     if (!effect.last_change.has_value() || effect.edits.empty())

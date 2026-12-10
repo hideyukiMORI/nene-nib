@@ -38,6 +38,8 @@ enum class EditorFeature : std::uint8_t
     // A「インクの雫」・B「ペン先が走る」・C「ほどけて組み直る」（段 3）。
     idle_play_ink,
     idle_play_pen,
-    idle_play_unravel
+    idle_play_unravel,
+    // 選んだ文字をマウスで掴んで動かす（#2186 の段 1・`features=dragdrop`・既定オン）。
+    drag_drop
 };
 } // namespace nenenib::core

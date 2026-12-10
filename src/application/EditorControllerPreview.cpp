@@ -283,9 +283,12 @@ template <typename Row, typename Key>
         return PreviewFullRoute::select;
     }
     // ミニマップの押し（PointMinimap）も、全面の間は面が無いので ui が送らず、届いても何もしない。
-    const bool body_pointer = std::holds_alternative<PlaceCaret>(intent) ||
-                              std::holds_alternative<PointText>(intent) ||
-                              std::holds_alternative<PointMinimap>(intent);
+    // 選んだ文字の掴み（#2186）も本文のマウスで、全面の間は ui が送らない。
+    const bool body_pointer =
+        std::holds_alternative<PlaceCaret>(intent) || std::holds_alternative<PointText>(intent) ||
+        std::holds_alternative<PointMinimap>(intent) || std::holds_alternative<HoldText>(intent) ||
+        std::holds_alternative<DragText>(intent) || std::holds_alternative<DropText>(intent) ||
+        std::holds_alternative<CancelTextDrag>(intent);
     return body_pointer ? PreviewFullRoute::ignore : PreviewFullRoute::refuse;
 }
 
