@@ -1835,26 +1835,50 @@ PreviewPlacement EditorState::full_preview_return() const noexcept
     return full_return_;
 }
 
-std::optional<EditorState> EditorState::other_pane_state() const
+std::optional<const DocumentState *> EditorState::other_pane_document() const
 {
     const PaneView *shown = pane_of(split_.other);
     if (shown == nullptr)
     {
         return std::nullopt;
     }
-    const PaneView &other = *shown;
-    EditorState pane(*this);
-    if (!(other.tab == autosave_ids_.at(active_)))
+    if (shown->tab == autosave_ids_.at(active_))
     {
-        const auto position = position_of(autosave_ids_, other.tab);
-        const auto target = position.and_then([this](std::size_t at) { return loaded_at(at); });
-        if (!target.has_value())
-        {
-            return std::nullopt;
-        }
-        pane.spread(*target.value());
+        return std::optional<const DocumentState *>{nullptr};
     }
-    pane.spread_pane(other);
+    const auto position = position_of(autosave_ids_, shown->tab);
+    const auto target = position.and_then([this](std::size_t at) { return loaded_at(at); });
+    if (!target.has_value())
+    {
+        return std::nullopt;
+    }
+    return target.value().get();
+}
+
+const core::TextBuffer *EditorState::other_pane_text() const
+{
+    const auto document = other_pane_document();
+    if (!document.has_value())
+    {
+        return nullptr;
+    }
+    return document.value() == nullptr ? &text_ : &document.value()->text;
+}
+
+std::optional<EditorState> EditorState::other_pane_state() const
+{
+    const auto document = other_pane_document();
+    const PaneView *shown = pane_of(split_.other);
+    if (!document.has_value() || shown == nullptr)
+    {
+        return std::nullopt;
+    }
+    EditorState pane(*this);
+    if (document.value() != nullptr)
+    {
+        pane.spread(*document.value());
+    }
+    pane.spread_pane(*shown);
     pane.composition_.reset();
     pane.command_input_.reset();
     pane.search_preview_.reset();
