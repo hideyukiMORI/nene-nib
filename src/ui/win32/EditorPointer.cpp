@@ -6,19 +6,18 @@
 #include "DragText.hpp"
 #include "DropText.hpp"
 #include "EditorWindowDetail.hpp"
-#include "LayoutRect.hpp"
 #include "PointPreview.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
 #include "ScrollLines.hpp"
 #include "SelectionAnchoring.hpp"
 #include "TextDragPhase.hpp"
+#include "TextDragPointer.hpp"
 #include "TextDropKind.hpp"
 #include "TogglePreviewTask.hpp"
 
 #include <algorithm>
 #include <bit>
-#include <cstdlib>
 #include <optional>
 #include <utility>
 #include <windowsx.h>
@@ -223,16 +222,17 @@ void EditorWindow::scroll_selection()
     point_text(point, core::SelectionAnchoring::extend, application::PointerClicks::single);
 }
 
-// 落とす点（#2186 の段 1）。操作中の枠の外（もう 1 つの枠・帯・ステータスバー・面）は値なし
-// （段 2 まではそこへ落とさない）。
+// 落とす点（#2186 の段 1）。どこへ落とせるかは text_drop_inside の 1 本。
 std::optional<application::PointText> EditorWindow::drop_point(POINT point) const
 {
-    const auto body = active_body(controller_.delivery().settings);
-    if (!core::contains(body.band, point.x, point.y))
+    const auto inside = text_drop_inside(body_panes(controller_.delivery().settings.font_size),
+                                         controller_.split().active_side, point);
+    if (!inside.has_value())
     {
         return std::nullopt;
     }
-    return text_point(point, core::SelectionAnchoring::extend, application::PointerClicks::single);
+    return text_point(inside.value(), core::SelectionAnchoring::extend,
+                      application::PointerClicks::single);
 }
 
 // 掴みかけ・掴んだ押しの動き（#2186 の段 1）。掴みかけは OS のドラッグの距離（SM_CXDRAG /
@@ -242,20 +242,21 @@ void EditorWindow::drag_text(POINT point)
 {
     selection_point_ = point;
     if (controller_.text_drag_phase() == application::TextDragPhase::held &&
-        std::abs(point.x - text_press_point_.x) <= GetSystemMetrics(SM_CXDRAG) &&
-        std::abs(point.y - text_press_point_.y) <= GetSystemMetrics(SM_CYDRAG))
+        !beyond_drag_distance(text_press_point_, point,
+                              SIZE{GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG)}))
     {
         return;
     }
     const auto kind =
         detail::held(VK_CONTROL) ? core::TextDropKind::copy : core::TextDropKind::move;
-    send(application::DragText{drop_point(point), kind});
+    const auto dropped = drop_point(point);
+    send(application::DragText{dropped, kind});
     if (!controller_.text_drag_phase().has_value())
     {
         end_selection_drag();
         return;
     }
-    show_drag_cursor(kind);
+    show_drag_cursor(kind, dropped.has_value());
 }
 
 // 掴みかけ・掴んだ押しの離し（掴んでいなければ偽・#2186 の段 1）。種類は離した瞬間の Ctrl。
@@ -272,14 +273,16 @@ bool EditorWindow::drop_text(LPARAM data)
 }
 
 // 掴んでいる間の Ctrl と Shift の押しと離し（#2186 の段 1）。捕まえを終えず、掴んだ後なら印の
-// 種類とマウスの形を今の Ctrl に合わせる。掴んでいなければ偽（今の鍵の道）。
-bool EditorWindow::keeps_text_drag(WPARAM word)
+// 種類とマウスの形を今の Ctrl に合わせる。掴んでいなければ偽（今の鍵の道）。押し続けた繰り返しは
+// 食べるだけで描き直さない（レビュー n6）。
+bool EditorWindow::keeps_text_drag(WPARAM word, LPARAM data)
 {
     if ((word != VK_CONTROL && word != VK_SHIFT) || !controller_.text_drag_phase().has_value())
     {
         return false;
     }
-    if (controller_.text_drag_phase() == application::TextDragPhase::dragging)
+    if (!repeated_key(data) &&
+        controller_.text_drag_phase() == application::TextDragPhase::dragging)
     {
         drag_text(selection_point_);
     }
@@ -290,8 +293,7 @@ bool EditorWindow::keeps_text_drag(WPARAM word)
 // 段 1）。その Esc を押し続けた繰り返しも離して押し直すまで食べる（選択を外さない）。
 bool EditorWindow::take_text_drag_escape(LPARAM data)
 {
-    constexpr LPARAM repeated_key_bit = LPARAM{1} << 30;
-    if ((data & repeated_key_bit) != 0 && text_escape_held_)
+    if (repeated_key(data) && text_escape_held_)
     {
         return true;
     }
@@ -305,10 +307,16 @@ bool EditorWindow::take_text_drag_escape(LPARAM data)
 }
 
 // 掴んだ後のマウスの形（移動 / 複写）。OLE のドラッグと同じ ole32 の形（番号 2 が移動・3
-// が複写）で、 引けなければ矢印。捕まえている間は WM_SETCURSOR が来ないので、動きと Ctrl
-// のたびに置く。
-void EditorWindow::show_drag_cursor(core::TextDropKind kind)
+// が複写・文書に無い番号で、版で変わる保証は無い・レビュー n5）で、引けなければ矢印。落とせない
+// 所（枠の外）は標準の禁止の形。捕まえている間は WM_SETCURSOR が来ないので、動きと Ctrl のたびに
+// 置く。
+void EditorWindow::show_drag_cursor(core::TextDropKind kind, bool droppable)
 {
+    if (!droppable)
+    {
+        SetCursor(LoadCursorW(nullptr, IDC_NO));
+        return;
+    }
     constexpr ULONG_PTR move_cursor = 2;
     constexpr ULONG_PTR copy_cursor = 3;
     const HMODULE ole = GetModuleHandleW(L"ole32.dll");

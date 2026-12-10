@@ -273,7 +273,7 @@ bool EditorWindow::take_drag_escape(WPARAM word, LPARAM data)
 // のため分けた）。
 bool EditorWindow::take_drag_key(WPARAM word, LPARAM data)
 {
-    return take_drag_escape(word, data) || (selecting_ && keeps_text_drag(word));
+    return take_drag_escape(word, data) || (selecting_ && keeps_text_drag(word, data));
 }
 
 // Ctrl の離し（key_message の複雑さの上限のため分けた）。
@@ -282,7 +282,7 @@ void EditorWindow::release_control()
     // 掴んだ後の Ctrl の離しは印の種類を移動へ戻す（#2186 の段 1）。
     if (selecting_)
     {
-        static_cast<void>(keeps_text_drag(VK_CONTROL));
+        static_cast<void>(keeps_text_drag(VK_CONTROL, LPARAM{0}));
     }
     settle_tab_walk();
     // Ctrl を離したら字の大きさのホイールの残りを捨てる（ADR 0150 の追補・#1048）。

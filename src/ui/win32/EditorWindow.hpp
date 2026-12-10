@@ -307,9 +307,9 @@ class EditorWindow final
     void drag_text(POINT point);
     [[nodiscard]] bool drop_text(LPARAM data);
     [[nodiscard]] std::optional<application::PointText> drop_point(POINT point) const;
-    [[nodiscard]] bool keeps_text_drag(WPARAM word);
+    [[nodiscard]] bool keeps_text_drag(WPARAM word, LPARAM data);
     [[nodiscard]] bool take_text_drag_escape(LPARAM data);
-    static void show_drag_cursor(core::TextDropKind kind);
+    static void show_drag_cursor(core::TextDropKind kind, bool droppable);
     // プレビューの枠のチェックボックス（ADR 0155 の追補 24）。押した要素を覚え、離した要素が同じ
     // ときだけ TogglePreviewTask を送る（ADR 0056 の決定 9 の形）。
     void press_preview_task(LPARAM data);

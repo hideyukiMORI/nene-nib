@@ -24,14 +24,18 @@
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenDocument.hpp"
+#include "PaneFrame.hpp"
 #include "PlaceCaret.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
 #include "SaveDocument.hpp"
+#include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "SelectEditMode.hpp"
 #include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
 #include "TestSupport.hpp"
 #include "TextDragPhase.hpp"
 #include "TextDropKind.hpp"
@@ -39,6 +43,7 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TextViewGeometry.hpp"
+#include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 
 #include <cstddef>
@@ -47,6 +52,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 namespace nenenib::tests
 {
@@ -318,6 +324,127 @@ void verify_stale_grab()
     expect(saved(editing) == "abc X\n", "a grab whose text changed drops nothing");
 }
 
+// レビュー m1: 落とす位置はクリックの正本 placed_caret を通る。替え玉の文字組みは幅 0 の結合文字の
+// 升の上を基底の文字と結合の間の桁で返すので、落とすのはその文字の先頭（文字の途中へ入らない）。
+void verify_placed_drop()
+{
+    const auto accent = moved("ab e\xCC\x81x\n", {at(1, 1), at(1, 3)}, {5, 0, 40, 0});
+    expect(accent.first == " abe\xCC\x81x\n" && accent.second == "ab",
+           "a drop between a letter and its accent lands before the letter");
+    const auto voiced =
+        moved("ab \xE3\x81\x8B\xE3\x82\x99z\n", {at(1, 1), at(1, 3)}, {5, 0, 50, 0});
+    expect(voiced.first == " ab\xE3\x81\x8B\xE3\x82\x99z\n" && voiced.second == "ab",
+           "a drop between kana and its voicing mark lands before the kana");
+    Editing editing;
+    open_at(editing, "ab e\xCC\x81x\n");
+    auto &controller = editing.controller();
+    select(controller, at(1, 1), at(1, 3));
+    hold(controller, 5, 0);
+    applied(controller, app::DragText{point(40, 0), core::TextDropKind::move});
+    const auto mark = controller.frame().text_drop;
+    expect(mark.has_value() && mark.value().position == at(1, 4),
+           "the drop mark is drawn where the text will land");
+}
+
+// レビュー m4-1・2: undo の後のキャレットと選択・未保存の印。落とすと未保存になり、undo 1 回で
+// 保存した時点へ戻る。通常モードの Ctrl+Z は戻した区間の終わりにキャレットを置く（D82）。
+void verify_undo_state()
+{
+    Editing editing;
+    open_at(editing, "abc def\n");
+    auto &controller = editing.controller();
+    select(controller, at(1, 5), at(1, 8));
+    dragged(controller, Gesture{45, 0, 0, 0});
+    expect(controller.frame().document.save_state == core::SaveState::modified,
+           "a drop marks the document unsaved");
+    const auto undone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::undo});
+    expect(controller.text().text() == "abc def\n" &&
+               undone.document.save_state == core::SaveState::saved &&
+               undone.caret.position == at(1, 8) && copied(editing).empty(),
+           "one undo restores the bytes, the saved mark and a caret at the end of the range");
+    const auto redone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::redo});
+    expect(controller.text().text() == "defabc \n" &&
+               redone.document.save_state == core::SaveState::modified,
+           "one redo moves the text again and marks it unsaved");
+}
+
+[[nodiscard]] const app::PaneFrame *other_pane(const app::EditorFrame &frame)
+{
+    return frame.other.has_value() ? std::get_if<app::PaneFrame>(&frame.other.value()) : nullptr;
+}
+
+// もう 1 つの枠のキャレットが caret か。
+[[nodiscard]] bool other_at(const app::EditorFrame &frame, core::TextPosition caret)
+{
+    const auto *other = other_pane(frame);
+    return other != nullptr && other->caret.position == caret;
+}
+
+constexpr std::string_view nine_lines = "aa\nbb\ncc\ndd\nee\nff\ngg\nhh\nii\n";
+
+// 5 行目の 2 桁目にキャレットとマーク c を置いたもう 1 つの枠を作り、通常モードへ戻す。
+void split_on_line_five(Editing &editing)
+{
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{7, core::TextViewGeometry{400, 20, 96}});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    vim_replay(controller, "5Glmc");
+    static_cast<void>(controller.apply(app::SplitPane{core::SplitLayout::vertical}));
+    applied(controller, app::SelectEditMode{core::EditMode::ordinary});
+    applied(controller, app::PlaceCaret{at(1, 1), core::SelectionAnchoring::collapse});
+}
+
+// 掴んだ語を 5 行目をまたいで後ろへ、または前へ動かしたときのもう 1 つの枠とマーク c。
+[[nodiscard]] bool kept_other_pane(std::pair<core::TextPosition, core::TextPosition> selected,
+                                   const Gesture &gesture)
+{
+    Editing editing;
+    open_at(editing, std::string(nine_lines));
+    split_on_line_five(editing);
+    auto &controller = editing.controller();
+    if (!other_at(controller.frame(), at(5, 2)))
+    {
+        return false;
+    }
+    select(controller, selected.first, selected.second);
+    dragged(controller, gesture);
+    const bool dropped = controller.text().text() != nine_lines;
+    const bool kept = other_at(controller.frame(), at(5, 2));
+    const auto undone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::undo});
+    const auto redone = controller.apply_frame(app::HistoryAction{core::HistoryDirection::redo});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    vim_replay(controller, "gg`c");
+    return dropped && kept && other_at(undone, at(5, 2)) && other_at(redone, at(5, 2)) &&
+           controller.frame().caret.position == at(5, 2);
+}
+
+// レビュー m4-3: 同じ文書を見ているもう 1 つの枠とマークは、消すと入れるの編集ごとに写る（畳んだ 1
+// 区間の端へ寄らない）。前へ動かす（入れる → 消す）形も後ろへ動かす（消す → 入れる）形も、undo と
+// redo の後も同じ字に残る。
+void verify_other_pane_and_marks()
+{
+    expect(kept_other_pane({at(4, 1), at(4, 3)}, Gesture{5, 3, 10, 5}),
+           "moving forward keeps the other pane and the mark on their character");
+    expect(kept_other_pane({at(6, 1), at(6, 3)}, Gesture{5, 5, 10, 3}),
+           "moving backward keeps the other pane and the mark on their character");
+}
+
+// レビュー m4-4: 掴みかけの間に本文が変わってから離すと、今のクリック（押した所へキャレット）に
+// なり、何も落とさない。
+void verify_held_change()
+{
+    Editing editing;
+    open_at(editing, "abc def\n");
+    auto &controller = editing.controller();
+    select(controller, at(1, 5), at(1, 8));
+    hold(controller, 53, 0);
+    applied(controller, app::InsertText{"X"});
+    applied(controller, app::DropText{point(53, 0), core::TextDropKind::move});
+    expect(!controller.text_drag_phase().has_value() && controller.text().text() == "abc X\n" &&
+               controller.frame().caret.position == at(1, 6) && copied(editing).empty(),
+           "a held grab whose text changed ends as a plain click");
+}
+
 // core の text_dropped（純関数）: 区間の端と中・空の区間は値なし、編集の列は本文の順。
 void verify_pure_plan()
 {
@@ -353,5 +480,9 @@ void verify_text_drag_scope()
     verify_click_on_selection();
     verify_switched_off();
     verify_stale_grab();
+    verify_placed_drop();
+    verify_undo_state();
+    verify_other_pane_and_marks();
+    verify_held_change();
 }
 } // namespace nenenib::tests

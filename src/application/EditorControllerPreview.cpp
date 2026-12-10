@@ -154,6 +154,8 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
            std::holds_alternative<OpenDocument>(intent) ||
            std::holds_alternative<SaveDocument>(intent) ||
            std::holds_alternative<CancelComposition>(intent) ||
+           std::holds_alternative<DropText>(intent) ||
+           std::holds_alternative<CancelTextDrag>(intent) ||
            std::holds_alternative<AdjustFontSize>(intent) ||
            std::holds_alternative<CommandText>(intent) ||
            std::holds_alternative<EditCommand>(intent) ||
@@ -283,12 +285,12 @@ template <typename Row, typename Key>
         return PreviewFullRoute::select;
     }
     // ミニマップの押し（PointMinimap）も、全面の間は面が無いので ui が送らず、届いても何もしない。
-    // 選んだ文字の掴み（#2186）も本文のマウスで、全面の間は ui が送らない。
+    // 選んだ文字の掴みと動かし（#2186）も本文のマウスで、全面の間は ui が送らない。離す・やめるは
+    // 掴みを終わらせるために通す（passes_full_preview・全面の間は本文に触れない・レビュー n1）。
     const bool body_pointer =
         std::holds_alternative<PlaceCaret>(intent) || std::holds_alternative<PointText>(intent) ||
         std::holds_alternative<PointMinimap>(intent) || std::holds_alternative<HoldText>(intent) ||
-        std::holds_alternative<DragText>(intent) || std::holds_alternative<DropText>(intent) ||
-        std::holds_alternative<CancelTextDrag>(intent);
+        std::holds_alternative<DragText>(intent);
     return body_pointer ? PreviewFullRoute::ignore : PreviewFullRoute::refuse;
 }
 

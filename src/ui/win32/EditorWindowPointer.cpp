@@ -36,6 +36,7 @@
 #include "SwitchPane.hpp"
 #include "SwitchTab.hpp"
 #include "TabTip.hpp"
+#include "TextDragPhase.hpp"
 #include "TitleBarHit.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
@@ -980,6 +981,12 @@ void EditorWindow::scroll_body(std::int32_t delta, LPARAM data)
         return;
     }
     send(application::ScrollLines{turn.lines});
+    // 掴んで動かしている間は、送った本文の上で印を引き直す（離す所と印を揃える・#2186 のレビュー
+    // n2）。
+    if (selecting_ && controller_.text_drag_phase() == application::TextDragPhase::dragging)
+    {
+        drag_text(selection_point_);
+    }
 }
 
 void EditorWindow::read_wheel_setting()

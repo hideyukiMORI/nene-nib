@@ -1,6 +1,8 @@
 #include "EditorController.hpp"
 
 #include "CancelTextDrag.hpp"
+#include "CaretMove.hpp"
+#include "CaretUnit.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
 #include "DragText.hpp"
@@ -18,6 +20,7 @@
 #include "PointerClicks.hpp"
 #include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
+#include "TextCaret.hpp"
 #include "TextDropping.hpp"
 #include "VisualTextView.hpp"
 
@@ -57,9 +60,9 @@ std::optional<core::TextCaret> EditorController::grabbing_caret(const PointText 
     auto view = visual_view();
     const auto under =
         pointed_character(view, caret.value(), pointed.x + settled_scroll().horizontal);
+    // 測れなければ掴まずに今のクリックへ渡す（失敗の記録はクリックの道に任せる・レビュー n7）。
     if (!under)
     {
-        layout_failure_ = under.error();
         return std::nullopt;
     }
     const core::OffsetRange range = core::selection_range(selection);
@@ -103,7 +106,9 @@ bool EditorController::text_drag_current() const
            drag.grabbed == core::selection_range(state_.selection());
 }
 
-// 落とす位置は押しと同じ位置の解決（pointed_caret）。巨大な行の窓の上には落とさない（仮の決め 7）。
+// 落とす位置は押しと同じ位置の解決（pointed_caret）を、クリックの正本 placed_caret に通した所
+// （行の内容の中・コードポイントの境目・結合文字の列の先頭・#2186 のレビュー m1）。印も同じ値から
+// 作る。巨大な行の窓の上には落とさない（仮の決め 7）。
 std::optional<core::TextCaret> EditorController::drop_caret(const std::optional<PointText> &pointed)
 {
     if (!pointed.has_value())
@@ -116,7 +121,9 @@ std::optional<core::TextCaret> EditorController::drop_caret(const std::optional<
     {
         return std::nullopt;
     }
-    return caret;
+    const core::Offset placed =
+        core::placed_caret(state_.text(), caret.value().position, core::CaretUnit::ordinary);
+    return core::TextCaret{state_.text().position_of(placed), caret.value().affinity};
 }
 
 void EditorController::accept(const DragText &intent)
@@ -146,6 +153,12 @@ void EditorController::accept(const DropText &intent)
     // 越えずに離した押しは今のクリック: 押した所へキャレットを置き、離した所まで伸ばす（仮の決め
     // 3）。
     case TextDragPhase::held:
+        // 掴みかけの間に全面プレビューが開いていたら、掴みを終えるだけで本文に触れない（レビュー
+        // n1）。
+        if (state_.full_preview() != nullptr)
+        {
+            return;
+        }
         accept(PlaceCaret{drag.press.position, core::SelectionAnchoring::collapse,
                           drag.press.affinity});
         if (intent.pointed.has_value())
