@@ -36,7 +36,16 @@ enum class InputLinePrompt : std::uint8_t
     // 文字は Vim の `/` `?` と同じ。語は面の見えている行の名前の部分一致で、照合器へも履歴へも
     // 渡らない。
     explorer_forward,
-    explorer_backward
+    explorer_backward,
+    // エクスプローラーのファイル操作の名前の入力行（#1014・ADR 0204 の決定 3）。「新しいファイル:
+    // 」 「新しいフォルダ: 」「新しい名前: 」。語は照合器へも履歴へも渡らず、Enter で作る・名前を
+    // 変え、Esc でやめる。名前の変更は今の名前を置いて開く。
+    explorer_new_file,
+    explorer_new_folder,
+    explorer_rename,
+    // ごみ箱へ送る前の問い（#1014・ADR 0204 の決定 9）。substitute_confirm と同じくプロンプトの
+    // 文字を出さず、文は「「{0}」をごみ箱へ送りますか (y/n)」。文字は答え（y n）としてだけ読む。
+    explorer_trash_confirm
 };
 
 // エクスプローラーの面の `/` `?` の入力行か（#2119 の段 1）。
@@ -44,5 +53,13 @@ enum class InputLinePrompt : std::uint8_t
 {
     return prompt == InputLinePrompt::explorer_forward ||
            prompt == InputLinePrompt::explorer_backward;
+}
+
+// エクスプローラーのファイル操作の名前の入力行か（#1014）。
+[[nodiscard]] constexpr bool explorer_name_prompt(InputLinePrompt prompt) noexcept
+{
+    return prompt == InputLinePrompt::explorer_new_file ||
+           prompt == InputLinePrompt::explorer_new_folder ||
+           prompt == InputLinePrompt::explorer_rename;
 }
 } // namespace nenenib::core

@@ -200,7 +200,7 @@ Windows SDK が決めた COM のインターフェース（`IDWriteFontFallback:
 ```
 
 印の `Interface::Method` は `eng/sdk-abi-signatures.json` の表（interface・method・SDK の引数の数・宣言のあるヘッダ）に載っているものだけ。表に行を足すのは PR のレビュー事項。
-置き場は COM を書いてよい `src/ui/win32/` と `tests/ui/` だけ。
+置き場は COM を書いてよい `src/ui/win32/` と `src/adapters/win32/` と `tests/ui/` だけ（`src/adapters/win32/` は 2026-12-08 に足した・ADR 0076 の追補・#1014）。
 
 - 機械強制: **active** → CNF-012 が印の文法・表・次の行の抑制・定義の関数名・本体 6 行・置き場を見る（2026-10-06・Issue #299。反例は `tests/conformance`・[ADR 0187](adr/0187-rule-states-and-texts-follow-what-the-machines-enforce.md) 決定 4）
 - 守れていない部分: 表の引数の数と実際の署名の照合、ループと保持を書かないことはレビュー事項

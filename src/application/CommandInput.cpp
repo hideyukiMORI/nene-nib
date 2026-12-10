@@ -43,6 +43,18 @@ namespace
     return core::InputLinePrompt::jump_character;
 }
 
+[[nodiscard]] core::InputLinePrompt prompt_of(const TrashQuestion &)
+{
+    return core::InputLinePrompt::explorer_trash_confirm;
+}
+
+// ごみ箱の問い（#1014）。文は開いたときに画面の言語で組んだもの。キャレットは文の終わり。
+[[nodiscard]] core::InputLineView view_of(const TrashQuestion &question)
+{
+    const core::Offset caret{question.shown.size()};
+    return core::InputLineView{prompt_of(question), question.shown, caret, {}, std::nullopt};
+}
+
 // 1 文字の入力行は打った文字を持たない（確定した文字はすぐ engine へ流す）。見えるのはプロンプト
 // だけで、キャレットは空の行の頭（IME の変換は入力行の差し込みとして描く）。
 [[nodiscard]] core::InputLineView view_of(const JumpCharacter &line)
@@ -124,6 +136,11 @@ namespace
     return false;
 }
 
+[[nodiscard]] bool wants_fonts(const TrashQuestion & /*question*/)
+{
+    return false;
+}
+
 [[nodiscard]] CommandInput fonts_given(const core::CommandLine &line,
                                        const core::FontFamilies &fonts)
 {
@@ -154,6 +171,12 @@ namespace
     return line;
 }
 
+[[nodiscard]] CommandInput fonts_given(const TrashQuestion &question,
+                                       const core::FontFamilies & /*fonts*/)
+{
+    return question;
+}
+
 [[nodiscard]] core::InputLineView view_of(const core::CommandPalette &palette)
 {
     const core::CommandLine &line = palette.input();
@@ -180,7 +203,7 @@ namespace
     if (line.prompt() == core::InputLinePrompt::go_to_line ||
         line.prompt() == core::InputLinePrompt::replace_with ||
         line.prompt() == core::InputLinePrompt::rename ||
-        core::explorer_search_prompt(line.prompt()))
+        core::explorer_search_prompt(line.prompt()) || core::explorer_name_prompt(line.prompt()))
     {
         return line;
     }
@@ -210,6 +233,14 @@ namespace
     return line;
 }
 
+[[nodiscard]] CommandInput recalled_of(const TrashQuestion &question,
+                                       const core::InputHistory & /*ex*/,
+                                       const core::InputHistory & /*search*/,
+                                       core::CommandEdit /*direction*/)
+{
+    return question;
+}
+
 [[nodiscard]] bool recalls_of(const core::CommandLine &line, const core::InputHistory &ex,
                               const core::InputHistory & /*search*/, core::CommandEdit direction)
 {
@@ -222,7 +253,8 @@ namespace
     return line.prompt() == core::InputLinePrompt::go_to_line ||
            line.prompt() == core::InputLinePrompt::replace_with ||
            line.prompt() == core::InputLinePrompt::rename ||
-           core::explorer_search_prompt(line.prompt()) || line.recalls(search, direction);
+           core::explorer_search_prompt(line.prompt()) ||
+           core::explorer_name_prompt(line.prompt()) || line.recalls(search, direction);
 }
 
 [[nodiscard]] bool recalls_of(const core::CommandPalette & /*palette*/,
@@ -243,6 +275,13 @@ namespace
 }
 
 [[nodiscard]] bool recalls_of(const JumpCharacter & /*line*/, const core::InputHistory & /*ex*/,
+                              const core::InputHistory & /*search*/,
+                              core::CommandEdit /*direction*/)
+{
+    return true;
+}
+
+[[nodiscard]] bool recalls_of(const TrashQuestion & /*question*/, const core::InputHistory & /*ex*/,
                               const core::InputHistory & /*search*/,
                               core::CommandEdit /*direction*/)
 {
@@ -274,6 +313,11 @@ namespace
     return false;
 }
 
+[[nodiscard]] bool overflows_of(const TrashQuestion & /*question*/)
+{
+    return false;
+}
+
 // 文字の差し込みと行の編集（問いは文字を答えとして controller が先に読むので、ここでは変えない）。
 template <typename Input> [[nodiscard]] auto inserted_of(const Input &input, std::string_view text)
 {
@@ -293,6 +337,13 @@ inserted_of(const SubstituteQuestion &question, std::string_view /*text*/)
     return line;
 }
 
+// ごみ箱の問いの文字は controller が先に答えとして読む（answered_trash）。
+[[nodiscard]] std::expected<TrashQuestion, core::ExFailure>
+inserted_of(const TrashQuestion &question, std::string_view /*text*/)
+{
+    return question;
+}
+
 template <typename Input>
 [[nodiscard]] CommandInput edited_of(const Input &input, core::CommandEdit edit)
 {
@@ -309,6 +360,11 @@ template <typename Input>
     return line;
 }
 
+[[nodiscard]] CommandInput edited_of(const TrashQuestion &question, core::CommandEdit /*edit*/)
+{
+    return question;
+}
+
 [[nodiscard]] std::optional<std::string> focused_of(const core::SearchLine & /*line*/)
 {
     return std::nullopt;
@@ -320,6 +376,11 @@ template <typename Input>
 }
 
 [[nodiscard]] std::optional<std::string> focused_of(const JumpCharacter & /*line*/)
+{
+    return std::nullopt;
+}
+
+[[nodiscard]] std::optional<std::string> focused_of(const TrashQuestion & /*question*/)
 {
     return std::nullopt;
 }
@@ -436,6 +497,11 @@ namespace
 }
 
 [[nodiscard]] bool font_candidate_of(const JumpCharacter & /*line*/)
+{
+    return false;
+}
+
+[[nodiscard]] bool font_candidate_of(const TrashQuestion & /*question*/)
 {
     return false;
 }

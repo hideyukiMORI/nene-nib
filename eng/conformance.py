@@ -111,7 +111,7 @@ def concurrency_and_simd(path: str, text: str, rules: dict) -> list[Finding]:
 
 SDK_ABI_MARK = re.compile(r"// SDK-ABI: ([A-Za-z_]\w*)::([A-Za-z_]\w*)")
 SDK_ABI_SUPPRESSION = "// NOLINTNEXTLINE(readability-function-size)"
-SDK_ABI_PATHS = ("src/ui/win32/", "tests/ui/")
+SDK_ABI_PATHS = ("src/ui/win32/", "src/adapters/win32/", "tests/ui/")
 SDK_ABI_BODY_LINES = 6
 
 

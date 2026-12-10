@@ -421,18 +421,38 @@ class AppearanceFakes final
     [[nodiscard]] nenenib::application::EditorPorts
     ports(const nenenib::application::AppearancePort &appearance)
     {
-        return nenenib::application::EditorPorts{
-            appearance,      board,          files,
-            code_pages,      settings,       themes,
-            session,         history,        folders,
-            bookmarks,       folder_marks,   text_layouts,
-            autosave,        fonts,          bell,
-            markdown,        reads,          language_server,
-            wall_clock,      printer,        shell_registration,
-            images,          start_lists,    ui_language,
-            project_search,  previews,       reveal,
-            links,           language_roots, language_server_search,
-            window_placement};
+        return nenenib::application::EditorPorts{appearance,
+                                                 board,
+                                                 files,
+                                                 code_pages,
+                                                 settings,
+                                                 themes,
+                                                 session,
+                                                 history,
+                                                 folders,
+                                                 bookmarks,
+                                                 folder_marks,
+                                                 text_layouts,
+                                                 autosave,
+                                                 fonts,
+                                                 bell,
+                                                 markdown,
+                                                 reads,
+                                                 language_server,
+                                                 wall_clock,
+                                                 printer,
+                                                 shell_registration,
+                                                 images,
+                                                 start_lists,
+                                                 ui_language,
+                                                 project_search,
+                                                 previews,
+                                                 reveal,
+                                                 links,
+                                                 language_roots,
+                                                 language_server_search,
+                                                 window_placement,
+                                                 file_entries};
     }
 
   private:
@@ -460,6 +480,7 @@ class AppearanceFakes final
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch language_server_search;
     ScriptedWindowPlacement window_placement;
+    ScriptedFileEntries file_entries;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;

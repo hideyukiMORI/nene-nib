@@ -24,7 +24,7 @@ namespace nenenib::core
 // Ctrl+Shift+O）。
 // 通常モードの Windows の標準の鍵（施主決定 D82・#1395・ADR 0009 の追補）: Ctrl+N も新しいタブ、
 // Ctrl+Shift+Z はやり直す。どちらも見せる鍵は今までどおり Ctrl+T と Ctrl+Y（先の行）。
-inline constexpr std::array<OperationBinding, 97> operation_bindings{{
+inline constexpr std::array<OperationBinding, 102> operation_bindings{{
     {EditorOperation::open_file, OperationModes::ordinary, KeyChord{true, false, OperationKey::o}},
     // 通常モードでは Shift を見ていなかった今の振る舞いを保つ行で、Vim では開くの鍵（D71）。
     {EditorOperation::open_file, OperationModes::both, KeyChord{true, true, OperationKey::o}},
@@ -202,6 +202,13 @@ inline constexpr std::array<OperationBinding, 97> operation_bindings{{
     {EditorOperation::reload_document, OperationModes::both, std::nullopt},
     // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入の行が持つので鍵なし。
     {EditorOperation::refresh_explorer, OperationModes::both, std::nullopt},
+    // エクスプローラーのファイル操作（#1014・ADR 0204 の決定
+    // 4）。鍵は面の表（窓）が持つので鍵なし。
+    {EditorOperation::explorer_open, OperationModes::both, std::nullopt},
+    {EditorOperation::explorer_new_file, OperationModes::both, std::nullopt},
+    {EditorOperation::explorer_new_folder, OperationModes::both, std::nullopt},
+    {EditorOperation::explorer_rename, OperationModes::both, std::nullopt},
+    {EditorOperation::explorer_trash, OperationModes::both, std::nullopt},
 }};
 
 // 鍵とモード → 操作。表を上から見て、鍵が同じでモードに効く最初の行。値なしは「割り当てが無い」。

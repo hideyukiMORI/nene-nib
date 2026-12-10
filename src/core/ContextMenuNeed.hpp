@@ -11,6 +11,7 @@ namespace nenenib::core
 // Vim の鍵の列があるかで決める。
 // タブのメニュー: named はパスがある、loaded は中身を読んである、other_tabs はほかのタブがある、
 // right_tabs は右にタブがある（TabMenuSituation）。
+// 木のメニュー（#1014）: entry は木でファイルかフォルダの行を選んでいる。
 // 本文の行はタブの値を、タブの行は本文の値（nothing を除く）を持たない（ContextMenu.cpp の
 // static_assert）。
 enum class ContextMenuNeed : std::uint8_t
@@ -22,6 +23,7 @@ enum class ContextMenuNeed : std::uint8_t
     named,
     loaded,
     other_tabs,
-    right_tabs
+    right_tabs,
+    entry
 };
 } // namespace nenenib::core

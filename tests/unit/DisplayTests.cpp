@@ -251,6 +251,7 @@ void verify_startup_question()
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
+    ScriptedFileEntries file_entries;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -268,7 +269,7 @@ void verify_startup_question()
                          images,         start_lists,    ui_language,
                          project_search, previews,       reveal,
                          links,          language_roots, searches,
-                         windows},
+                         windows,        file_entries},
         nenenib::core::Distribution::unpackaged, {open_of(giant_path), open_of(small_path)});
     expect(!controller.delivery().display_question,
            "starting with a small file last does not ask about the giant one yet");
@@ -675,6 +676,7 @@ void verify_startup_before_layout()
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
+    ScriptedFileEntries file_entries;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -691,7 +693,7 @@ void verify_startup_before_layout()
                                  images,         start_lists,    ui_language,
                                  project_search, previews,       reveal,
                                  links,          language_roots, searches,
-                                 windows};
+                                 windows,        file_entries};
     app::EditorController started(ports, nenenib::core::Distribution::unpackaged,
                                   {open_of(giant_path)});
     expect(started.delivery().display_question, "starting with a giant line asks");

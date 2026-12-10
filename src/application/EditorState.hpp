@@ -313,6 +313,17 @@ class EditorState final
     // へ差し、使った順は今のタブを先頭に確定してから「閉じて足す」と同じ位置の付け替えをする（順は
     // 変わらない）。範囲の外と今の位置なら何も変えない。帯の上のマウスは外す（位置がずれる）。
     [[nodiscard]] EditorState with_tab_moved(std::size_t position) const;
+    // エクスプローラーで名前を変えた項目 from が to になった（#1014・ADR 0204 の決定 6）。パスが
+    // from そのものか from の下（core::folder_contains
+    // の畳み方）のタブ（アクティブ・脇の束・まだ読んで いない文書）のパスを to
+    // の下へ付け替え、題名と言語をパスから引き直す。本文・undo・未保存の
+    // 印・帯の順は変えない。当たるタブが無ければ同じ状態。
+    [[nodiscard]] EditorState with_paths_moved(const core::FilePath &from,
+                                               const core::FilePath &to) const;
+    // ごみ箱へ送った項目 gone の下に残したタブ（アクティブと読み込み済みの脇の束）の文書を
+    // DiskState::missing にする（#1014・ADR 0204 の決定
+    // 6・保存のときに聞く）。まだ読んでいない文書は 印を持たない（読むときに外れる）。
+    [[nodiscard]] EditorState with_paths_missing(const core::FilePath &gone) const;
     // タブの使った順（ADR 0058 の決定 2）。上の 3 つ（切り替え・足す・閉じる）が列を直し、
     // 歩きを終える。with_switched はアクティブ自身を指されても歩きを終える（着いた所の確定）。
     [[nodiscard]] const core::TabRecency &recency() const noexcept;
@@ -462,6 +473,10 @@ class EditorState final
     // 置く・広げるの 1 対（決定 2）。脇の束と欄の両方を知るのはこの 2 つと、上の with_switched /
     // with_new_tab / with_closed / with_walked だけである。
     [[nodiscard]] std::shared_ptr<const DocumentState> parked_active() const;
+    [[nodiscard]] ParkedTab moved_tab(const std::shared_ptr<const DocumentState> &bundle,
+                                      const core::FilePath &from, const core::FilePath &to) const;
+    [[nodiscard]] ParkedTab moved_tab(const std::shared_ptr<const UnloadedDocument> &unloaded,
+                                      const core::FilePath &from, const core::FilePath &to) const;
     void spread(const DocumentState &tab);
     // 帯の位置 position（アクティブではない）の脇の列の添字。
     [[nodiscard]] std::size_t parked_index_of(std::size_t position) const noexcept;

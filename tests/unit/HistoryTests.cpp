@@ -395,7 +395,9 @@ void verify_record_failures()
            "an unreadable history is rewritten from the closed file");
 }
 
-// 起動引数のファイルで起動する道は、履歴・同じフォルダ・自動退避・ベル・Markdown の口に触れない。
+// 起動引数のファイルで起動する道は、履歴・同じフォルダ・自動退避・ベル・Markdown・ファイル操作
+// （#1014）の口に触れない。起動画面が無ければ最初の frame の合図でも読みを頼まない（ADR 0172 の
+// 決定 3）。
 void verify_quiet_start_with_files()
 {
     ScriptedAppearance appearance{Reading{Appearance::dark}};
@@ -424,6 +426,7 @@ void verify_quiet_start_with_files()
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
+    ScriptedFileEntries file_entries;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -440,10 +443,9 @@ void verify_quiet_start_with_files()
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
-                                            windows},
+                                            windows,        file_entries},
                                 nenenib::core::Distribution::unpackaged,
                                 {work_open('a'), work_open('b')});
-    // 起動画面が無ければ最初の frame の合図でも読みを頼まない（ADR 0172 の決定 3）。
     applied(controller, nenenib::application::FirstFramePresented{});
     expect(controller.frame().tabs.size() == 2 && history.reads() == 0 && history.writes() == 0 &&
                folders.requests().empty() && folders.collects() == 0 && autosave.touches() == 0 &&
@@ -454,9 +456,9 @@ void verify_quiet_start_with_files()
                start_lists.touches() == 0 && previews.touches() == 0 && links.touches() == 0 &&
                language_roots.touches() == 0 && searches.touches() == 0 &&
                folder_marks.touches() == 0 && files.folder_checks() == 0 && windows.reads() == 1 &&
-               windows.writes() == 0,
+               windows.writes() == 0 && file_entries.touches() == 0,
            "starting with files touches no history, folder, autosave, bell, clock, printer, shell "
-           "registration, preview images nor start lists, and reads window.v1 only once");
+           "registration, preview images, start lists nor file entries, and reads window.v1 once");
 }
 
 // 面が出ていても、開く・切り替え・新しいタブ・打鍵・保存はフォルダの entries を頼まない

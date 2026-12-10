@@ -404,6 +404,10 @@ measured_span(std::vector<core::VimRowSpan> &spans, const core::VimRowRequest &r
     case core::InputLinePrompt::rename:
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
+    case core::InputLinePrompt::explorer_new_file:
+    case core::InputLinePrompt::explorer_new_folder:
+    case core::InputLinePrompt::explorer_rename:
+    case core::InputLinePrompt::explorer_trash_confirm:
         return std::nullopt;
     }
     std::unreachable();
@@ -582,12 +586,14 @@ void EditorController::undone_marks(const core::Edit &edit, const EditLines &lin
 }
 
 // 窓は入力行の鍵を VimKeyPress ではなく CommandText / EditCommand / SubmitCommand /
-// CancelCommand で送る。入力行（設定一覧を含む）が開いているあいだに届いた Vim の鍵は捨てる。
-// 閉じていれば打った鍵の入口（`map` の表）を通る。
+// CancelCommand で送る。入力行（設定一覧を含む）が開いているあいだに届いた Vim の鍵は捨てる
+// （ごみ箱の問いは取り消す・#1014 のレビュー n-1）。閉じていれば打った鍵の入口（`map`
+// の表）を通る。
 void EditorController::accept(const VimKeyPress &intent)
 {
     if (state_.command_input().has_value())
     {
+        static_cast<void>(declined_trash());
         return;
     }
     // 言語サーバーが起きていなければ、足すのは真偽 1 つの読みだけ（ADR 0190 の決定 10・#1962）。打

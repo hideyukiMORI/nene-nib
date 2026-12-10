@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <utility>
 
@@ -37,6 +38,8 @@ menu_slot_of(const OperationText &text, ContextMenuKind kind) noexcept
         return text.context_menu;
     case ContextMenuKind::tab:
         return text.tab_menu;
+    case ContextMenuKind::explorer:
+        return text.explorer_menu;
     }
     std::unreachable();
 }
@@ -78,7 +81,13 @@ inline constexpr std::size_t tab_menu_size = detail::count_menu_rows(ContextMenu
 inline constexpr std::size_t tab_menu_separator_count =
     detail::count_menu_separators(ContextMenuKind::tab);
 // 配置が持てる行と区切り線の数（どちらの種類も入る大きさ）。
-inline constexpr std::size_t context_menu_row_capacity = std::max(context_menu_size, tab_menu_size);
-inline constexpr std::size_t context_menu_separator_capacity =
-    std::max(context_menu_separator_count, tab_menu_separator_count);
+// 木のメニューの項目の数と区切り線の数（列 explorer_menu・#1014）。
+inline constexpr std::size_t explorer_menu_size =
+    detail::count_menu_rows(ContextMenuKind::explorer);
+inline constexpr std::size_t explorer_menu_separator_count =
+    detail::count_menu_separators(ContextMenuKind::explorer);
+inline constexpr std::size_t context_menu_row_capacity =
+    std::max({context_menu_size, tab_menu_size, explorer_menu_size});
+inline constexpr std::size_t context_menu_separator_capacity = std::max(
+    {context_menu_separator_count, tab_menu_separator_count, explorer_menu_separator_count});
 } // namespace nenenib::core

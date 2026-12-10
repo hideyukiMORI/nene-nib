@@ -52,3 +52,10 @@ Windows SDK が決めた COM の署名を実装する。引数の数は `MapChar
 | 引数を構造体にまとめる | COM の vtable と一致せず override にならない |
 | 本体 4 行・分岐なし（最初の設計） | 境界で未対応の引数を断る早期 return を書けない。目的（抑制を引数の数に閉じる）には 6 行で足りる |
 | 印をゆるい正規表現で受ける | 書き方が 2 つ以上になる（ARC-001）。1 つの形だけを受ける |
+
+## 追補（2026-12-08・#1014）: 置き場に `src/adapters/win32/` を足す
+
+- **足した場所**: CNF-012 の置き場（`eng/conformance.py` の `SDK_ABI_PATHS`）に `src/adapters/win32/` を足し、`src/ui/win32/` と `src/adapters/win32/` と `tests/ui/` の 3 つにした。`tests/adapters/` は足さない（試験は sink を自分で実装しない）。
+- **理由**: CPP-019 の根拠は「SDK が固定した COM の署名は割れない」で、COM を書いてよい場所は `src/ui/win32/` と `src/adapters/win32/` の 2 つ（ARC-007）。決定 4 で置き場を `src/ui/win32/` と `tests/ui/` に限ったのは、その時 COM の受け口（SDK が呼ぶ側の interface の実装）がそこにしか無かったから。ADR 0204 のごみ箱へ送る道は、完全に消すことを断るために `IFileOperationProgressSink` を adapters で実装する。そのうち `PostRenameItem`（5）・`PostMoveItem`（6）・`PostCopyItem`（6）・`PostNewItem`（7）は引数の上限 4 を超える。設計席の裁定（2026-12-08・案 A）。hide の了承 2026-12-08（設計席の裁定を伝え、『許可』）。
+- **表に足した行**: 上の 4 つだけ（`shobjidl_core.h`）。引数が 4 以下のメソッドは載せない。
+- **緩めていない事**: 表に在る署名だけ・次の行の抑制がちょうど 1 check・定義の関数名・本体 6 行の検査は変えていない。`src/core/`・`src/application/`・`src/adapters/` の直下・`tests/adapters/`・`tests/unit/` の印は今も拒む（`tests/conformance` の `test_cnf012_other_places_still_refused`）。`src/adapters/win32/` でも表に無い署名は拒む（`test_cnf012_adapters_win32_method_not_in_table`）。`.clang-tidy` は変えていない（QLT-010）。

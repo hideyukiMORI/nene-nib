@@ -596,6 +596,7 @@ void verify_open_failure_adds_no_tab()
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
+    ScriptedFileEntries file_entries;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -612,7 +613,7 @@ void verify_open_failure_adds_no_tab()
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
-                                            windows},
+                                            windows,        file_entries},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }
@@ -1242,6 +1243,7 @@ void verify_recent_after_startup()
     ScriptedLanguageRoots language_roots;
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
+    ScriptedFileEntries file_entries;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -1259,7 +1261,7 @@ void verify_recent_after_startup()
                     images,         start_lists,    ui_language,
                     project_search, previews,       reveal,
                     links,          language_roots, searches,
-                    windows},
+                    windows,        file_entries},
         nenenib::core::Distribution::unpackaged,
         {open_at("C:\\work\\a.txt"), open_at("C:\\work\\b.txt"), open_at("C:\\work\\c.txt")});
     applied(controller, VisibleLines{10});
