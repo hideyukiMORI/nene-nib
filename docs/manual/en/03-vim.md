@@ -203,6 +203,7 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 | Repeat a substitution | `:&` `:&&` `:~`, `&` `g&` in NORMAL |
 | Delete or copy lines | `:[range]d` `:[range]y` |
 | Move, copy, join, indent or put lines | *new in 1.4.0* `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]` (`:>>` for two steps) `:[line]pu[!] [register]` |
+| Rebuild indentation and runs of blanks with Tabs or spaces | *new in 1.4.0* `:[range]ret[ab][!]` (the whole text without a range; spaces with `expandtab`, Tabs otherwise. The Tab width stays 8, so `:retab` takes no number other than 8) |
 | Lines that match or do not match a pattern | `:g/find/d` `:v/find/d` `:g/find/s//replace/`, *new in 1.4.0* `:g/find/m0` `:g/find/t.` `:g/find/j` `:g/find/>` and the like |
 
 - `hlsearch` (colors the matches) and `incsearch` (searches while you type) are on by default.
@@ -341,6 +342,7 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - When `Ctrl+R` on the `:` or search line names a register of several lines, Vim inserts the line breaks as `^M`. Nib does not insert it and shows a one-line message instead (the input line holds a single line).
 - After `:m` is undone, `Ctrl+R` (redo) leaves the cursor at a different place from Vim (Nib uses the same place as `u`). After `:t`, the cursor of `Ctrl+R` can also differ from Vim. The text is the same.
 - After `:g/find/m$`, Vim's `'.` (last change) points at the original place of the last moved line; Nib points at the first moved line. With `:g/find/>`, the column of a mark on a re-indented line can differ from Vim.
+- Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). Nib refuses `:retab` inside `:g`.
 - Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
 - A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 

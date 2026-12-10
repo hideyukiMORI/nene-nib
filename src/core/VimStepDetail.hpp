@@ -197,6 +197,9 @@ ex_line_resolved(const VimEditorView &view, const ExRange &range);
 [[nodiscard]] VimStep global_lines_rearranged(const VimState &state, const VimEditorView &view,
                                               const ExLinesRequest &request,
                                               std::span<const std::size_t> marked);
+// `:[range]ret[ab][!]`（#2231・VimStepRetab.cpp）。範囲が無ければ本文の全体。
+[[nodiscard]] VimStep ex_retabbed(const VimState &state, const VimEditorView &view,
+                                  const ExLinesRequest &request);
 [[nodiscard]] VimMotionRange characters_between(Offset first, Offset second);
 [[nodiscard]] std::optional<VimMotionRange> lines_below(const TextBuffer &text, LineNumber line,
                                                         std::size_t steps);

@@ -853,6 +853,11 @@ VimStep ex_lines_rearranged(const VimState &state, const VimEditorView &view,
         return line ? put_lines_step(state, view, request, line.value().second)
                     : refused(state, line.error());
     }
+    // 範囲が無ければ本文の全体（Vim の EX_DFLALL）なので、範囲は自分で解く。
+    if (request.verb == ExLineVerb::retab_lines)
+    {
+        return ex_retabbed(state, view, request);
+    }
     const auto span = ex_lines_resolved(view, request.range);
     if (!span)
     {
@@ -879,6 +884,7 @@ VimStep ex_lines_rearranged(const VimState &state, const VimEditorView &view,
     case ExLineVerb::delete_lines:
     case ExLineVerb::yank_lines:
     case ExLineVerb::put_lines:
+    case ExLineVerb::retab_lines:
         break;
     }
     return VimStep{ex_rested(state), VimNoEffect{}};
@@ -909,6 +915,7 @@ VimStep global_lines_rearranged(const VimState &state, const VimEditorView &view
     case ExLineVerb::delete_lines:
     case ExLineVerb::yank_lines:
     case ExLineVerb::put_lines:
+    case ExLineVerb::retab_lines:
         break;
     }
     return VimStep{ex_rested(state), VimNoEffect{}};

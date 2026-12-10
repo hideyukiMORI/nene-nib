@@ -4,6 +4,7 @@
 #include "ExAddressBase.hpp"
 #include "ExRange.hpp"
 #include "ExSubstituteCommand.hpp"
+#include "VirtualColumn.hpp"
 
 #include <charconv>
 #include <cstddef>
@@ -24,8 +25,11 @@ constexpr std::string_view move_name = "move";
 constexpr std::string_view copy_name = "copy";
 constexpr std::string_view join_name = "join";
 constexpr std::string_view put_name = "put";
+constexpr std::string_view retab_name = "retab";
 // `:pu` の最短の名前の長さ（`:p` は print）。
 constexpr std::size_t two_letters = 2;
+// `:ret` の最短の名前の長さ（`:re` は read・`:r` も read）。
+constexpr std::size_t three_letters = 3;
 // 書けるレジスタの名前のうち英字の外のもの（Vim の valid_yank_reg の writing・`"` は注釈・
 // 数字は回数）。
 constexpr std::string_view register_marks = "-_+*";
@@ -291,6 +295,38 @@ put_register_read(std::string_view text) noexcept
     return request;
 }
 
+// `:ret[ab][!] [N]`（Vim の ex_retab・#2231）。N は Tab の幅（tabstop）を変える値なので、今の幅と
+// 同じ 0 と 8 だけを受け、ほかの数と幅の列（`4,8`）は unsupported_argument（`:set ts=` と同じく
+// 変えられない値は断る）。数でない値（`-1` `x` `8x`）は invalid_argument（Vim は E487 と E475）。
+// 後ろは注釈を受け、`|` の後ろの命令は Nib ではまだ流さない。
+[[nodiscard]] std::expected<ExLinesRequest, ExFailure> retab_argument(std::string_view text)
+{
+    ExLinesRequest request{std::nullopt, ExLineVerb::retab_lines, std::nullopt, std::nullopt};
+    request.bang = text.starts_with('!');
+    const std::string_view rest = skipped_white(text.substr(request.bang ? 1 : 0));
+    const auto [width, digits] = count_read(rest);
+    const std::string_view after = rest.substr(digits);
+    if (digits > 0 && after.starts_with(','))
+    {
+        return std::unexpected(ExFailure::unsupported_argument);
+    }
+    const std::string_view tail = skipped_white(after);
+    if (!tail.empty() && tail.front() != '"' && tail.front() != '|')
+    {
+        return std::unexpected(ExFailure::invalid_argument);
+    }
+    if (width.has_value() && width.value() != 0 && width.value() != vim_tab_stop)
+    {
+        return std::unexpected(ExFailure::unsupported_argument);
+    }
+    const auto failure = trailing_failure(tail);
+    if (failure.has_value())
+    {
+        return std::unexpected(failure.value());
+    }
+    return request;
+}
+
 // `:>` `:<`（名前が英字でない命令）。
 [[nodiscard]] std::optional<std::expected<ExLinesRequest, ExFailure>>
 shift_command(std::string_view text)
@@ -302,7 +338,7 @@ shift_command(std::string_view text)
     return std::nullopt;
 }
 
-// 名前の字（英字の名前と `>` `<`）から、`:m` `:t` `:co` `:j` `:>` `:<` `:pu` の引数を読む。
+// 名前の字（英字の名前と `>` `<`）から、`:m` `:t` `:co` `:j` `:>` `:<` `:pu` `:ret` の引数を読む。
 // どれでもなければ値なし（Vim の find_ex_command の省略・`:ma` は mark・`:c` は change・`:p` は
 // print で、どれも段 1 の外）。
 [[nodiscard]] std::optional<std::expected<ExLinesRequest, ExFailure>>
@@ -329,6 +365,10 @@ moving_command(std::string_view text, std::string_view name)
     if (name.size() >= two_letters && abbreviates(put_name, name))
     {
         return put_argument(rest);
+    }
+    if (name.size() >= three_letters && abbreviates(retab_name, name))
+    {
+        return retab_argument(rest);
     }
     return std::nullopt;
 }
@@ -361,7 +401,7 @@ moving_command(std::string_view text, std::string_view name)
 
 // `:g` の中で受ける行の命令か（段 3a の `:d`・#2193 の段 1 の `:m` `:t`（行き先は
 // global_destination）・
-// `:j`・`:>` `:<`）。`:y` と `:pu` はまだ受けない。
+// `:j`・`:>` `:<`）。`:y` と `:pu` と `:retab` はまだ受けない。
 [[nodiscard]] bool global_lines(const ExLinesRequest &request) noexcept
 {
     switch (request.verb)
@@ -376,6 +416,7 @@ moving_command(std::string_view text, std::string_view name)
         return global_destination(request.destination);
     case ExLineVerb::yank_lines:
     case ExLineVerb::put_lines:
+    case ExLineVerb::retab_lines:
         return false;
     }
     std::unreachable();

@@ -69,6 +69,35 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 - `smartindent` の 1 段深く・浅くは `deepened` / `shallower` の小さな式（Vim の open_line の did_si と ins_try_si の式・sr なら先に切り下げる）で、`shifted_columns` の丸めとは別の意味（Vim でも別の式）。
 - 'smartindent' の値は `VimIndent.smart_indent`（窓の記憶・保存しない・決めた 2 の段で保存を決める）。印（Vim の `can_si` `did_si` `can_si_back` `old_indent`）は `VimState.indent_marks` で、新しい行に入るときの印を作るのは `opened_marks` の 1 本（open_line と行単位の `c` が呼ぶ）。
 
+## 追補（2026-12-09・#2231・字下げをまとめて Tab ⇔ 空白に変える：F1 の操作 2 つと `:retab`）
+
+hide の求め（2026-12-09・「一括でインデントをタブに変更したりスペースに変更したりする機能が欲しい」）で、決めた 5 の「`:retab` は入れない」を改め、1.4.0 に入れる。`tabstop` は今までどおり 8 の固定（`vim_tab_stop`）で、`:retab {N}` の 8 以外は入れない。
+
+1. **作り直しは core の純関数**（`src/core/Retab.hpp`）。Vim の `:retab` の 1 行は `vim_retabbed_line(行, bang, expandtab)`、F1 の操作の行頭の字下げは `indent_reformed(字下げ, IndentReform{form, shift_columns})`、F1 の操作の編集の列は `indent_reform_edits`。`:retab` の Tab の止まりは `vim_tab_stop`、1 文字の桁は `column_advance` を通る（新しい桁の数え方を作らない）。F1 の操作は桁でなく段で数え、数え方は `indent_levels` の 1 本（下の 2）。
+2. **F1 の操作「字下げを空白にする」「字下げを Tab にする」**（`EditorOperation::indent_to_spaces` / `indent_to_tabs`・意図 `RetabIndent{IndentForm}`・`EditorControllerRetab.cpp`）。鍵なしで、通常モードと Vim の両方の F1 の一覧に出る。
+   - 変えるのは**行頭の字下げだけ**（行の途中の Tab と空白には触らない）。選択があれば選択の掛かる行（Vim の VISUAL は Vim の規則の範囲・矩形は覆う行・選択が次の行の頭で終わるならその行は含めない）、無ければ文書の全部。
+   - **段で数える**（#2231 のレビュー M1 の裁定・2026-12-10）。字下げの中の Tab は位置に依らず 1 つで 1 段、空白は並びの位置に依らず全部の数を字下げの幅（`vim_shift_columns`・`sw=0` は 8）で割った商が段で、余りは空白のまま残す（`indent_levels(字下げ, 幅)` の 1 本・Tab の前の空白も同じ数え方・例は scope `--retab`）。Tab にする: 段の数の Tab ＋ 余りの空白。空白にする: 段 × 幅 ＋ 余りの空白。どちらも 2 回掛けても変わらず、空白 → Tab と Tab → 空白の行き来で段の数を保つ（試験で縛る）。
+   - **見た目の桁は変わり得る**。Tab の表示の幅は 8 の固定（`tabstop` は入れていない）なので、幅が 8 でなければ Tab 1 つ（表示 8 桁）と空白の 1 段（幅の桁）の見た目が違う（`sw=4` で空白 4 つ → Tab 1 つは 4 桁から 8 桁へ・Tab 1 つ → 空白 4 つは 8 桁から 4 桁へ）。段の数を保つ変換で、Tab の表示の幅を変えられる版（`tabstop`）までの限界。
+   - 本文は変わる行の字下げだけを 1 回の置き換え（undo 1 単位）で写し、マークともう 1 つの枠は整形と同じ `FormattingPieces` の道で編集ごとに直す（行コメントの `gc` と共用の `apply_edits_per_piece` の 1 本・`u` と `Ctrl-r` も同じ列・`:retab` も `VimReplaceBlock.mapping = VimBlockMapping::per_edit` でここを通る・まとめ枝 58 の取り込みで寄せた・共用の `apply_block` は変えない・#2231 のレビュー m1）。Vim の VISUAL は NORMAL へ戻す（整形と同じ）。キャレットと選択の端は同じ行の同じ所へ写し、字下げの中（頭を除く）にあった端は作り直した字下げの終わりへ寄せる。
+   - 知らせは「N 行の字下げを変えました」。変わる行が無ければ本文に触れず（undo の単位を作らず）「変える字下げがありません」。
+   - 字下げの幅を読むのは `EditorController::retab_shift_columns` の 1 か所（今は窓の記憶の `vim_indent()`）。値の置き場（既定 ＋ 文書ごとの上書き・#1991）が入ったら、効く値を返す関数へここだけを読み替える。
+3. **Vim の `:[range]ret[ab][!] [8]`**（`ExLineVerb::retab_lines`・`VimStepRetab.cpp` の `ex_retabbed`）。範囲が無ければ本文の全体（Vim の EX_DFLALL）。振る舞いは Vim 9.1.0004 の実測（`D:/NeNeNib/temp/2231-retab/probe.py`）に合わせる。
+   - noexpandtab は Tab を含む空白の並び（行頭・途中・行末）を Tab ＋ 空白に作り直す。`!` は 2 つ以上の空白だけの並びも、短くなるときだけ Tab にする。expandtab は Tab を含む並びを全部空白にする（`:retab!` も同じ）。
+   - 本文は変わった行の変わった区間だけを編集の列にして 1 回の効果（undo 1 単位）で写す（全文を写さない）。Vim は同じバイト列に作り直した行も置き換えて変更に数えるので、変わった区間が無くても印は `VimChange::changed`（空の単位・ADR 0181 の決定 3）で、未保存になり `u` 1 回で戻る。
+   - 後のカーソルは Vim の `coladvance(curswant)`（行は変わらない・Tab の上は Tab の最後の桁・`$` の後なら行末）で、`curswant` は変えない。`u` の後のカーソル（`VimStep.restore`）は Vim の `u_undoredo` の式（下の行の単位から「覚えた行が前後 1 行に入るか・本当に変わった最初の行」）を `retab_restore` が写す。
+   - 字面: `:ret` `:reta` `:retab` は retab（`:re` は read）。`:retab 0` `:retab 8` は `:retab` と同じ。ほかの数と `4,8` の列は tabstop を変える形なので `unsupported_argument` で断る。数でない値（`x` `-1` `8x`）は Nib の `invalid_argument`（E474 の文）。`:g` の中の `:retab` は断る。
+   - 文書の上限（ADR 0159 の決定 7）: 行ごとに作りながら増えた分を数え、上限を超えたら本文を変えずに断る（`shift_fits` の見積もりは使わない・却下の表の 4 行目と同じ理由）。F1 の操作も同じ数え方で、知らせ「字下げを変えた後の文書は {上限} までです」。
+4. **限界（Vim と違う所）。**
+   - `:retab` は知らせを出さない（Vim と同じ）。「N 行の字下げを変えました」は F1 の操作だけ。
+   - `:retab | cmd` は Nib では断る（Vim は続けて流す・`|` の後の命令を流す道がまだ無い）。
+   - `:retab x` の文は Nib の E474（Vim は E475・`-1` は E487）。
+   - 全部の行が同じバイト列に作り直されたときの `'.` と `g;` は Vim と同じ最初の行の桁 0（空の単位の道 `push_empty_unit` が engine の印の位置 `VimStep.change.at` に置く・fixture `retab-same-bytes-then-` ・#2231 のレビュー m3）。
+   - `:retab` は `:%s` `:g` と同じ道で、編集の区間を写す（最初から最後の編集までを 1 つの `Edit` に畳む）。1 行目と最後の行が変わる 100 MB の文書では、写しが同時に約 500 MB、履歴に 200 MB ＋ add buffer に 100 MB が残る（レビューの読んだ見積もり・実測は無し・#2231 のレビュー m4）。
+   - Tab にする F1 の操作は見た目の桁を変え得る（上の 2）。
+   - F1 の操作と `:retab` は整形と同じく編集の列を `formatted_units_` に残す（`u` `Ctrl-r` でマークともう 1 つの枠を編集ごとに直すため）。300 万行の Tab の字下げの文書（約 100 MB）では 1 回で一時に約 430 MB、残るのは約 144 MB で、行き来の回数だけ残る（#2231 の 2 回目のレビュー m3 の見積もり・読んだだけで実測は無し・列の写しは move で 1 回減らした・根の直しは #2243）。
+   - 「空白にする」は作る前に段 × 幅の大きさを数え、文書の上限を超えるなら作らずに断る（`:set sw=` の大きな幅・`>` の `shift_fits` と同じ形・同じ知らせ・#2231 の 2 回目のレビュー m2）。
+5. **強制。** fixture `retab-` の 24 件（noet・`!`・et・範囲・`:retab 8`・幅の広い字・後のカーソルと `$`（上の行が変わる形も）・`u` の後のカーソル・同じバイト列の行と後の `'.` `g;`・`:ret`）。scope `--retab`（純関数の答え・段の数え方の例と 2 回掛け・行き来・上限・巨大な字下げの窓・字面・知らせ・F1 の操作の両モードと選択・空の行の `V`・2 枠のもう 1 つの枠と `u` `Ctrl-r`・undo 1 回）。件数の検査（`--shell-registration` `--context-menu` `--ui-texts`）。
+
 ## 却下した選択肢
 
 | 案 | 却下の理由 |
