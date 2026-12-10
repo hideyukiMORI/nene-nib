@@ -642,6 +642,7 @@ class EditorWindow final
     void run_explorer_new_folder();
     void run_explorer_rename();
     void run_explorer_trash();
+    void run_toggle_comment();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

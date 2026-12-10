@@ -252,7 +252,9 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // 窓が前面に戻った知らせ（WindowActivated）は合図なので is_signal の 1 本を経て歩きを続け、
 // begin_intent
 // でも知らせを消さない。エクスプローラーのファイル操作（RunExplorerAction・#1014）も使う
-// 人の操作の側で、どちらにも書かない（ごみ箱の結果を届けるのは合図の WorkCompleted）。
+// 人の操作の側で、どちらにも書かない（ごみ箱の結果を届けるのは合図の WorkCompleted）。行コメントの
+// 切り替え（ToggleComment・#2150）も本文を書く使う人の操作の側で、どちらにも書かない（全面の
+// プレビューの間も通さない）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DocumentByteLimit.hpp"
+#include "Language.hpp"
 #include "Offset.hpp"
 #include "Selection.hpp"
 #include "TextBuffer.hpp"
@@ -78,6 +79,9 @@ struct VimEditorView
     // 空の本文の読み方（ADR 0188 の決定 3 (c)）。controller が eol の文書 `\n` の除いた本文を渡す
     // ときだけ one_line にする。本文が空でなければ読まない。
     VimEmptyText empty_text = VimEmptyText::no_lines;
+    // 文書の言語（#1000・ADR 0165 の追補 A5）。controller が EditorState::language() を写し、engine
+    // は `gc` が行コメントの記号を引くときだけ読む。
+    Language language = Language::plain;
 };
 
 // 本文に行が 1 つも無いか（Vim の ML_EMPTY・ADR 0188 の決定 3 (c)）。

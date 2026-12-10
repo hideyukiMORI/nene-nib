@@ -152,6 +152,9 @@ enum class EditorOperation : std::uint8_t
     explorer_new_file,
     explorer_new_folder,
     explorer_rename,
-    explorer_trash
+    explorer_trash,
+    // 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。鍵は通常モードの Ctrl+/ だけで、Vim の行は
+    // 置かない（NORMAL / VISUAL の Ctrl+/ は Vim の鍵のまま・Vim は `gc`）。
+    toggle_comment
 };
 } // namespace nenenib::core

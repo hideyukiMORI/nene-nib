@@ -148,6 +148,17 @@ In Vim mode, `Ctrl+F`, `Ctrl+H`, and `Ctrl+G` keep their Vim functions. To do th
 
 Printing has no key. In Notepad, `Ctrl+P` prints, but in Nib, `Ctrl+P` opens **Files and Tabs**.
 
+## Comment and uncomment lines
+
+*new in 1.4.0* `Ctrl+/` (**Toggle Line Comment** in the `F1` list) comments out the caret line or every selected line. If all of those lines are already comments, it uncomments them.
+
+- The mark depends on the document's language (`//` for C, C++, JavaScript, and so on; `#` for Python, PowerShell, and so on; `--` for SQL and Lua). One space follows the mark, and uncommenting removes the mark together with one space after it.
+- The mark goes at the shallowest indent of the lines. Blank lines are left alone.
+- HTML, XML, and Markdown wrap each line in `<!-- -->`, and CSS in `/* */`.
+- A selection that ends at the start of a line leaves that line out.
+- Plain text and JSON have no comment mark, so the text is left as it is and a notice appears.
+- One `Ctrl+Z` undoes it. In Vim mode, use `gc` (see [the Vim chapter](03-vim.md)).
+
 ## Expand HTML abbreviations (Emmet)
 
 In HTML, XML, PHP, and Markdown documents, a short form such as `ul>li.item*3` (an Emmet abbreviation) can be expanded into real tags. Type the abbreviation left of the caret, then choose **Expand Emmet Abbreviation** from the `F1` list.

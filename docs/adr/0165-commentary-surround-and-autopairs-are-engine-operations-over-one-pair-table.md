@@ -55,3 +55,43 @@ vim-commentary（`gc`）・vim-surround（`ys` `ds` `cs`）・autopairs は Vim 
 | 言語ごとの記号を字句器から引く | 字句器は「読む」側で「書く」記号を持たない。表 1 つの方が網羅性で守れる |
 | autopairs を既定オン | 好みが分かれる。D67 の「速さ最優先」で既定の打鍵の道を変えない |
 | surround を `s` 系の鍵に | `s` は #768 の置換 |
+
+## 追補（2026-12-10・#2150 #1000）: commentary の実装の形と通常モードの Ctrl+/
+
+hide の感想（2026-12-09）「コメントアウトのショートカットが欲しい」を受け、決定 1〜4・11 の commentary を実装し、通常モードの入口（#2150）を足した。新しい ADR にせず、ここに追補する（設計席の裁定 2026-12-10）。決定 1〜4 はそのまま効き、次の細部を足す。
+
+### 決定（追補）
+
+A1. **記号の表は core の 1 つ。** `comment_tokens(Language) -> std::optional<CommentTokens>`（`src/core/CommentTokens.cpp`・決定 2 の形）。`Language` の宣言の順の `constexpr` の表で、行の数は `static_assert` が `language_count()` と照らす（言語を足すと落ちる）。行コメントのある言語は `line`（`//` `#` `--` `;` `REM` など）だけ、無い言語（Markdown・HTML・XML・Vue・Svelte は `<!--` `-->`、CSS は `/*` `*/`）は `block_open` と `block_close` だけを持つ。**記号の無い言語は plain と JSON**（`std::nullopt`・決定 2 のまま）。埋め込みの言語（HTML の中の `<script>`）は見ない。
+
+A2. **付けるか外すかは core の純関数 1 本。** `comment_toggled(lines, tokens) -> std::vector<CommentEdit>`（行の中のバイト区間を文字列で置き換える編集の列）と、本文の行の範囲をそれに渡して本文の位置の編集の列にする `comment_line_edits(text, first, last, tokens)`（`src/core/CommentToggle.cpp`）。通常モードと Vim が同じこの 1 本を読む。
+   1. 空の行（空か、空白と Tab だけ）は付けない・外さない・数えない。全部が空の行なら答えは空。
+   2. 空でない行が全部コメントなら外し、1 行でもコメントでなければ空でない全部の行に付ける（既にコメントの行にも重ねる）。
+   3. コメントの行: 行頭の空白と Tab の後ろが `line` で始まる（`REM` のように英数字で終わる記号は、直後が空白・Tab・行の終わりのときだけ）。ブロックの言語は行頭の空白の後ろが `block_open` で始まり、行が `block_close` で終わり、2 つが重ならない。
+   4. 付ける: 記号の後ろに空白を 1 つ。**入れる位置は対象の空でない行の行頭の空白（空白と Tab）のバイト数の最小**で、全部の行の同じバイト数の所（その手前はどの行でも空白なので字下げを壊さない）。ブロックの言語は同じ所に `block_open` と空白を、行の終わりに空白と `block_close` を入れる（**1 行ずつ囲む**・決定 2 と vim-commentary と同じ）。
+   5. 外す: 記号と直後の空白 1 つ（空白の無い記号も外せる）。ブロックの言語は `block_close` と直前の空白 1 つも（開きの外す区間と重ならないときだけ）。
+   6. 付けてから外すと元のバイト列に戻る（CRLF・Tab の字下げ・全角の字を含む行も）。
+
+A3. **適用は行の中の編集を 1 つの置き換えに畳む**（決定 4）。通常モードも Vim も、行ごとの編集を 1 回の `replace` に畳む（controller の `apply_comment_edits`）。undo 1 回で戻る。**マークと分割のもう 1 つの枠は、畳んだ 1 区間でなく編集ごとに写す**（整形の道の `FormattingPieces` と脇に残す単位・ADR 0191 の決定 7 と #1997 の R1。`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も同じ列で写す）。Vim の効果は `VimReplaceBlock` の写し方 `VimBlockMapping::per_edit` で controller に伝える。共用の矩形の道（`apply_block` と `other_pane_pieces`）は変えない（#2150 のレビュー m3）。行の間のバイトに触れないので、CRLF の文書と LF の文書の lone CR はそのまま残る。
+
+A4. **通常モードの入口は F1 の操作 `toggle_comment`「コメントの切り替え」**（ADR 0078）。鍵は **通常モードだけの Ctrl+/**（`OperationKey::slash`・ui は仮想キー `VK_OEM_2` を写す。表の 1 行なので、日本語の配列で届かなければ行を替える）。**Vim の行は置かない**（NORMAL / VISUAL の Ctrl+/ は取らない・Vim のモードの F1 の一覧に出さない。Vim は `gc`）。意図は `ToggleComment`。
+   1. 対象の行はキャレットの行、選択があれば選択の掛かる行の全部。**選択の終わりが 2 行目以降の行頭なら、その行は含めない**（行を丸ごと選んだ形）。
+   2. 選択は操作の後も同じ行を選んだまま（錨とキャレットを編集に沿って写す）。
+   3. 記号の無い言語（plain と JSON）は本文を変えずに 1 行知らせる（`UiMessage::notice_comment_language`）。対象が空の行だけなら何もしない。変換中と入力行が開いている間は何もしない。
+
+A5. **Vim の入口はオペレータ `VimOperator::comment`**（決定 1）。`g` の接頭辞の表に `c`、行単位になる二度打ちの表に `c`（`gcc`）。`gcc`・`{N}gcc`・`gc{motion}`・`gcip`・VISUAL（3 種とも選択の掛かる行の全部）。**決定 1 の `gcgc` / `gcu`（周りのコメントの行の塊）はこの段では作らない**（次の段）。`gc` の二度打ちは行単位にせず、`gcgc` は保留の後ろの知らない鍵として失敗して本文を変えない（`gcc` の別名にしない・#2150 のレビュー M1）。`gcgn` も入れず、同じく失敗する。engine は文書の言語を `VimEditorView.language`（controller が写す）で読む。効果は `VimReplaceBlock`、キャレットは最初の行の最初の非空白、`u` の戻り先は `>` と同じ、`VimStep.change` は changed。`.` は鍵の列の記録、レジスタは書かない。記号の無い言語は鍵の失敗（`refused`・ADR 0153 のとおり音は鳴らさない・決定 2 の「ビープ」はこの失敗のこと）で何もしない。付けた字が文書の上限を越えるなら断る（`too_large`・判定は A7）。
+
+A7. **文書の上限の判定は core の 1 本。** `comment_edits_fit(text, edits, limit)`（`CommentToggle`）を Vim の `gc`（`view.document_limit`・越えたら `too_large`）と通常モードの Ctrl+/（`maximum_document_bytes`・越えたら本文を変えずに `UiMessage::notice_comment_too_large` の 1 行・入力行の確定ではないので鳴らさない・ADR 0153）が読む（#2150 のレビュー m1）。
+
+A6. **試験。** oracle の fixture は作れないので、`nib_tests --comment`（表・判定の明示の例・付けて外すと戻る性質・通常モードと Vim の契約）で縛る。scope の名前は決定 11 の `--vim-commentary` ではなく `--comment`（通常モードの契約も同じ scope に入れる）。
+
+### 限界（追補）
+
+- **ブロックの言語は 1 行ずつ囲む。** VS Code の HTML / CSS / Markdown の Ctrl+/ は複数行を 1 つの `<!-- -->` / `/* */` で囲むので形が違う（hide に事後に確かめる）。
+- **JSON は記号なし**（VS Code の jsonc の `//` とは違う）。
+- **`gcgc` と `gcu`（決定 1 の周りのコメントの行の塊）とテキストオブジェクトの `gc` は、この段では作らない（次の段）。** `gcgc` と `gcgn` は失敗して本文を変えない。
+- ブロックの言語で行の途中に閉じの記号が在る行（`<!-- a --> b`）は重ねて囲み、HTML の入れ子としては壊れる（往復は戻る）。閉じの後ろに空白が残る行（`<!-- a --> `）はコメントと見ない。
+- 字下げが Tab と空白で混じった行の並びは、バイト数の最小の位置に入れるので見た目の桁は揃わない（往復は戻る）。
+- `REM` の判定は大文字だけ（バッチの `rem` は外さない）。
+- Shift+Alt+A（ブロックコメントの切り替え）と埋め込みの言語の見分けは後の段。
+- 本物の vim-commentary と突き合わせる機械は無い（決定の「結果」のまま）。
