@@ -186,6 +186,17 @@ enum class UiMessage : std::uint16_t
     // エクスプローラーを読み直す（#2226 の段 1）。
     operation_refresh_explorer_name,
     operation_refresh_explorer_description,
+    // エクスプローラーのファイル操作（#1014・ADR 0204 の決定 4）。
+    operation_explorer_open_name,
+    operation_explorer_open_description,
+    operation_explorer_new_file_name,
+    operation_explorer_new_file_description,
+    operation_explorer_new_folder_name,
+    operation_explorer_new_folder_description,
+    operation_explorer_rename_name,
+    operation_explorer_rename_description,
+    operation_explorer_trash_name,
+    operation_explorer_trash_description,
     // 字下げを空白にする・Tab にする（#2231・ADR 0196 の 2026-12-09 の追補）。
     operation_indent_to_spaces_name,
     operation_indent_to_spaces_description,
@@ -291,6 +302,33 @@ enum class UiMessage : std::uint16_t
     explorer_folder_unreadable,
     // 面の `/` `?` `n` `N` で見えている行に当たりが無い（#2119 の段 1・{0} は語）。
     explorer_search_not_found,
+    // エクスプローラーのファイル操作の入力行・問い・知らせ（#1014・ADR 0204 の決定 3・9・11）。
+    // {0} は名前（explorer_trashed_* の {1} {2} は閉じたタブと残したタブの数）。
+    prompt_new_file,
+    prompt_new_folder,
+    explorer_trash_file_question,
+    explorer_trash_folder_question,
+    explorer_choose_row,
+    explorer_no_place,
+    explorer_entry_reading,
+    explorer_folder_created,
+    explorer_renamed,
+    explorer_trashed,
+    explorer_trashed_closed,
+    explorer_trashed_kept,
+    explorer_trashed_closed_kept,
+    entry_already_exists,
+    entry_access_denied,
+    entry_not_found,
+    entry_invalid_name,
+    entry_in_use,
+    entry_not_recyclable,
+    entry_recycled_permanently,
+    entry_failed,
+    entry_name_forbidden,
+    entry_name_trailing,
+    entry_name_reserved,
+    entry_name_too_long,
     dialog_save_question,
     dialog_save_question_rendering_lost,
     dialog_save_button_save,
@@ -615,7 +653,7 @@ enum class UiMessage : std::uint16_t
     settings_idle_play_unravel_description,
     // 字下げを空白にする・Tab にする（#2231）の知らせ。変えた行の数（{0}）・変える行
     // が無い・変えた後の文書が上限（{0}）を超える。操作の名前と説明は操作の群（
-    // operation_refresh_explorer_description の後ろ）。
+    // operation_explorer_trash_description の後ろ）。
     notice_retab_changed,
     notice_retab_unchanged,
     notice_retab_too_large,

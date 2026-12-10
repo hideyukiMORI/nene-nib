@@ -163,7 +163,7 @@ constexpr std::array<ChordRow, 69> chord_rows{{
 // 操作 → 通常モードで見せる鍵・Vim で見せる鍵（空は鍵なし）・通常で使えるか・Vim で使えるか。
 // EditorOperation の順。
 using ShownRow = std::tuple<EditorOperation, std::string_view, std::string_view, bool, bool>;
-constexpr std::array<ShownRow, 77> shown_rows{{
+constexpr std::array<ShownRow, 82> shown_rows{{
     {EditorOperation::open_file, "Ctrl+O", "Ctrl+Shift+O", true, true},
     {EditorOperation::save, "Ctrl+S", "Ctrl+S", true, true},
     {EditorOperation::save_as, "Ctrl+Shift+S", "Ctrl+Shift+S", true, true},
@@ -271,6 +271,13 @@ constexpr std::array<ShownRow, 77> shown_rows{{
     {EditorOperation::reload_document, "", "", true, true},
     // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入なので鍵なしで両方のモード。
     {EditorOperation::refresh_explorer, "", "", true, true},
+    // エクスプローラーのファイル操作（#1014・ADR 0204 の決定 4）。鍵は面の中の a A r d だけで、
+    // 一覧の行は鍵なしで両方のモード。
+    {EditorOperation::explorer_open, "", "", true, true},
+    {EditorOperation::explorer_new_file, "", "", true, true},
+    {EditorOperation::explorer_new_folder, "", "", true, true},
+    {EditorOperation::explorer_rename, "", "", true, true},
+    {EditorOperation::explorer_trash, "", "", true, true},
     // 字下げを空白にする・Tab にする（#2231）。鍵なしで両方のモード。
     {EditorOperation::indent_to_spaces, "", "", true, true},
     {EditorOperation::indent_to_tabs, "", "", true, true},
@@ -464,7 +471,7 @@ void verify_operation_choices()
 {
     const auto ordinary = japanese_choices("", EditMode::ordinary);
     const auto vim = japanese_choices("", EditMode::vim);
-    expect(ordinary.size() == 77 && vim.size() == 74,
+    expect(ordinary.size() == 82 && vim.size() == 79,
            "an empty query lists every operation available in the mode");
     std::vector<Operation> in_order;
     for (const auto &text : nenenib::core::operation_texts)
@@ -542,8 +549,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{77, 74, 72, 74} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{75, 72, 70, 72},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{82, 79, 77, 79} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{80, 77, 75, 77},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},

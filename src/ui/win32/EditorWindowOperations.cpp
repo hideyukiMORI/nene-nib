@@ -51,6 +51,7 @@
 #include "RetabIndent.hpp"
 #include "RevealTab.hpp"
 #include "RunDiagnosticCommand.hpp"
+#include "RunExplorerAction.hpp"
 #include "SaveDocument.hpp"
 #include "SaveGuard.hpp"
 #include "SaveIdentity.hpp"
@@ -586,6 +587,11 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::toggle_restore_window, &EditorWindow::run_toggle_restore_window},
         {core::EditorOperation::reload_document, &EditorWindow::run_reload_document},
         {core::EditorOperation::refresh_explorer, &EditorWindow::run_refresh_explorer},
+        {core::EditorOperation::explorer_open, &EditorWindow::run_explorer_open},
+        {core::EditorOperation::explorer_new_file, &EditorWindow::run_explorer_new_file},
+        {core::EditorOperation::explorer_new_folder, &EditorWindow::run_explorer_new_folder},
+        {core::EditorOperation::explorer_rename, &EditorWindow::run_explorer_rename},
+        {core::EditorOperation::explorer_trash, &EditorWindow::run_explorer_trash},
         {core::EditorOperation::indent_to_spaces, &EditorWindow::run_indent_to_spaces},
         {core::EditorOperation::indent_to_tabs, &EditorWindow::run_indent_to_tabs},
     }};
@@ -677,6 +683,32 @@ void EditorWindow::run_reload_document()
 void EditorWindow::run_refresh_explorer()
 {
     send(application::RefreshExplorer{});
+}
+
+// エクスプローラーのファイル操作（#1014・ADR 0204 の決定 4）。対象と場所は controller が決める。
+void EditorWindow::run_explorer_open()
+{
+    send(application::RunExplorerAction{application::ExplorerAction::open});
+}
+
+void EditorWindow::run_explorer_new_file()
+{
+    send(application::RunExplorerAction{application::ExplorerAction::new_file});
+}
+
+void EditorWindow::run_explorer_new_folder()
+{
+    send(application::RunExplorerAction{application::ExplorerAction::new_folder});
+}
+
+void EditorWindow::run_explorer_rename()
+{
+    send(application::RunExplorerAction{application::ExplorerAction::rename});
+}
+
+void EditorWindow::run_explorer_trash()
+{
+    send(application::RunExplorerAction{application::ExplorerAction::trash});
 }
 
 // 字下げを空白にする・Tab にする（#2231）。行の選び方と知らせは controller が決める。

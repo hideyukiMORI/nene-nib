@@ -106,6 +106,10 @@ constexpr std::string_view probe_title = "probe.txt";
     case core::InputLinePrompt::rename:
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
+    case core::InputLinePrompt::explorer_new_file:
+    case core::InputLinePrompt::explorer_new_folder:
+    case core::InputLinePrompt::explorer_rename:
+    case core::InputLinePrompt::explorer_trash_confirm:
         return false;
     }
     if (!frame.command_palette.has_value())
