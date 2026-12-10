@@ -89,3 +89,16 @@ hide の決め（2026-12-09・1.4.0 に入れる）:「窓を閉じても覚え�
 5. **一覧 `session.v2` と自動退避には書かない**（今までどおり）。
 
 強制: `nib_adapter_tests`（v8 の往復・v7 以前の補い・v7 に v8 の鍵が在れば拒む）・`--ex-settings`（`:set sw=4 et` が設定を変えて保存する・保存できなければ値を変えない）・`--settings-panel` と `--settings-choice`（2 つの行）。
+
+## 追補（2026-12-10・#1991 の段 B・`softtabstop` と INSERT の `<Tab>` `<BS>`）
+
+本物の Vim 9.1 の `ins_tab` と `ins_bs`（`edit.c`）と実測（下調べ §2-4 と段 B の測り）に合わせる。
+
+1. **値**: `VimIndent.soft_tab_stop`（段 A で保存の鍵 `softtabstop` は在る・符号つき 32 ビット）。効く幅は `vim_soft_tab_columns`（Vim の get_sts_value: 負なら `vim_shift_columns`・0 なら効かない）の 1 本。`:set softtabstop=N`（短い名前 `sts`・負も受ける・上限は 32 ビット・`+=` `-=` `^=` `&` `<` と問い）は `sw` と同じく `ExResult.indent` で返し、段 A の道で保存する。
+2. **INSERT の `<Tab>`**（鍵は Tab の 1 文字 `VimCharacter{'\t'}`）: `noexpandtab` で `sts=0` なら今までどおり Tab の 1 文字。それ以外は、キャレットの桁から次の止まり（`sts` が効けばその幅、効かなければ tabstop の 8）までを空白で埋め、`noexpandtab` ならキャレットの手前の空白と Tab の連なり全体を「Tab を入れられるだけ入れて残りを空白」に書き直す（Vim の ins_tab の後半）。作るのは `detail::soft_tab_inserted` の 1 本。
+3. **INSERT の `<BS>`**: `sts` が効いていて、キャレットの直前が Tab か、「この挿入で打ったばかり」でない空白なら、直前の文字の最後の桁を `sts` の幅で切り下げた桁まで、手前の空白と Tab を消し、足りなければ空白で埋める（Vim の ins_bs の softtabstop の枝・`noexpandtab` でも Tab に畳み直さない）。作るのは `detail::soft_tab_erased` の 1 本で、当たらなければ今までの 1 文字消し。
+4. **「打ったばかりの空白」の印**は `VimState.typed_space`（Vim の inserted_space）。立てるのは打った空白（効果が `VimInsertString{" "}` の空白の鍵）、消すのは `<Tab>`・改行・`<C-t>` `<C-d>`・`<C-u>`・`<C-r>`・矢印と Home / End / PageUp / PageDown（Vim の arrow_used）・`softtabstop` の枝を通った `<BS>`、保つのはほかの文字・1 文字消しの `<BS>`・`<C-w>`・`<Del>`。決めるのは `detail::typed_space_noted` の 1 か所（`auto_indent_noted` と並べて vim_step と回数の流し直しが呼ぶ）。INSERT を離れると消える（`vim_resting_from` は持ち越さない）。
+5. **回数と `.`**: 鍵の列に `<Tab>` があり Tab が空白になる設定では、打った本文を回数だけ続ける近道（`typed_text`）を使わず、鍵を 1 つずつ流し直す（autoindent の改行と同じ）。
+6. **入れないもの**: `smarttab`（下調べ §2-4 の勧め）・REPLACE の Tab（`R` は今のまま）・`Insstart` の付け替え（`<C-u>` の止まりは今の `insert_start` のまま）。
+
+強制: fixture（`settings` の欄に `set sw=… sts=… et` を書いて oracle で測る）・`--ex-settings`（`sts` の読みと保存）。
