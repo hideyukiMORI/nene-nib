@@ -461,7 +461,7 @@ LRESULT EditorWindow::calculate_client(WPARAM word, LPARAM data) noexcept
     // 枠を 0 にして client を窓全体に広げる。最大化のときだけ縁の分を内側へ寄せる（ADR 0008）。
     // 全画面の間は最大化から入っても寄せない（client ＝ モニターの全部・ADR 0199 の 2026-12-10 の
     // 追補の決定 5）。
-    if (IsZoomed(window_) != 0 && !fullscreen_.active())
+    if (fullscreen_.insets_client(window_))
     {
         auto *parameters = std::bit_cast<NCCALCSIZE_PARAMS *>(data);
         const int border = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi_) +

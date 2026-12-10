@@ -504,9 +504,9 @@ LRESULT EditorWindow::hit_test(LPARAM data) noexcept
     // 縁でつかめない（ADR 0199 の 2026-12-10 の追補の決定 5）。
     RECT placed{};
     GetWindowRect(window_, &placed);
-    const auto borders = resize_borders(core::to_pixels(resize_border_dips, dpi_),
-                                        IsZoomed(window_) != 0 || fullscreen_.active(), placed,
-                                        monitor_edges(window_));
+    const auto borders =
+        resize_borders(core::to_pixels(resize_border_dips, dpi_), fullscreen_.borderless(window_),
+                       placed, monitor_edges(window_));
     return window_hit(point, client, borders, hit);
 }
 
@@ -526,12 +526,8 @@ LRESULT EditorWindow::press_caption(UINT message, WPARAM word, LPARAM data) noex
     start_pressed_ = std::nullopt;
     // 全画面の間は帯の空きのドラッグで動かさず、ダブルクリックは全画面をやめる（ADR 0199 の
     // 2026-12-10 の追補の決定 5）。既定の処理へ渡すと動かす輪と最大化の切り替えが始まる。
-    if (fullscreen_.active() && word == HTCAPTION)
+    if (fullscreen_.take_caption(window_, message, word))
     {
-        if (message == WM_NCLBUTTONDBLCLK)
-        {
-            fullscreen_.leave(window_);
-        }
         return 0;
     }
     if (!window_button(at.hit))
@@ -587,11 +583,7 @@ void EditorWindow::activate_caption(WPARAM word) noexcept
         ShowWindow(window_, SW_MINIMIZE);
     }
     // 全画面の間の □ は全画面をやめる（ADR 0199 の 2026-12-10 の追補の決定 5）。
-    if (word == HTMAXBUTTON && fullscreen_.active())
-    {
-        fullscreen_.leave(window_);
-    }
-    else if (word == HTMAXBUTTON)
+    if (word == HTMAXBUTTON && !fullscreen_.take_maximize_button(window_))
     {
         ShowWindow(window_, IsZoomed(window_) != 0 ? SW_RESTORE : SW_MAXIMIZE);
     }

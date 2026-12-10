@@ -217,7 +217,7 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Read the open folders in the explorer again (same as R in the explorer)"},
     {UiMessage::operation_toggle_fullscreen_name, "Toggle Full Screen"},
     {UiMessage::operation_toggle_fullscreen_description,
-     "Spread the window over the whole monitor. Do it again to go back."},
+     "Spread the window over the whole monitor, or put it back as it was"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},

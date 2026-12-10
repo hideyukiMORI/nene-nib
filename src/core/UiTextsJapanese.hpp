@@ -204,7 +204,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "エクスプローラーで開いているフォルダの中身を読み直します（エクスプローラーの R と同じ）"},
     {UiMessage::operation_toggle_fullscreen_name, "全画面表示の切り替え"},
     {UiMessage::operation_toggle_fullscreen_description,
-     "窓をモニターの全部に広げる。もう一度で元に戻す。"},
+     "窓をモニターの全部に広げるか、元の大きさに戻します"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},

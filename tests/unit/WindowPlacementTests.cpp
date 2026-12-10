@@ -7,7 +7,6 @@
 #include "EditorPorts.hpp"
 #include "EndSession.hpp"
 #include "FittedWindow.hpp"
-#include "FullscreenBounds.hpp"
 #include "LayoutRect.hpp"
 #include "Scopes.hpp"
 #include "ScreenArea.hpp"
@@ -21,6 +20,7 @@
 #include "WindowPlacementFailure.hpp"
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -418,19 +418,48 @@ void verify_switching()
 
 // 全画面表示の窓の矩形はモニターの矩形とちょうど同じ（#2234・ADR 0199 の 2026-12-10 の追補の
 // 決定 3）。主画面・左の負の座標の画面・作業領域より大きい物理の端・拡大率の違う画面で同じ。
-void verify_fullscreen_bounds()
+// 全画面表示をやめるときの戻り先（#2234・ADR 0199 の 2026-12-10 の追補の決定 4）。起動と同じ
+// window_fit
+// の規則で、入る前の置き方が今の画面に置けるなら空（そのまま戻す）、置けなければ置き直す。
+[[nodiscard]] bool same_fitted(const std::optional<core::FittedWindow> &answer,
+                               const core::LayoutRect &bounds, std::uint32_t dpi, bool maximized)
 {
-    constexpr std::array<core::LayoutRect, 4> monitors{
-        {{0, 0, 1920, 1080}, {-1920, -200, 0, 880}, {3840, 0, 7680, 2160}, {1920, 0, 3360, 900}}};
-    bool same = true;
-    for (const auto &monitor : monitors)
-    {
-        same = same && core::fullscreen_bounds(monitor) == monitor;
-    }
-    expect(same, "the full screen window covers exactly the monitor it is on");
-    static_assert(core::fullscreen_bounds(core::LayoutRect{0, 0, 1920, 1080}) ==
-                      core::LayoutRect{0, 0, 1920, 1080},
-                  "the full screen bounds are a constant expression");
+    return answer.has_value() && answer.value().bounds == bounds && answer.value().dpi == dpi &&
+           answer.value().maximized == maximized;
+}
+
+void verify_fullscreen_return()
+{
+    const core::ScreenArea laptop{core::LayoutRect{0, 0, 1920, 1040}, 96};
+    const core::ScreenArea outside{core::LayoutRect{1920, 0, 4480, 1400}, 96};
+    const std::array<core::ScreenArea, 2> both{laptop, outside};
+    const std::array<core::ScreenArea, 1> laptop_only{laptop};
+    const core::WindowPlacement on_outside{2100, 100, 1200, 800, 96, false};
+    expect(!core::fullscreen_return(on_outside, both, outside).has_value() &&
+               !core::fullscreen_return(core::WindowPlacement{100, 100, 800, 600, 96, true}, both,
+                                        laptop)
+                    .has_value(),
+           "a window whose screen is still there goes back where it was (normal and maximized)");
+    const auto centre = core::default_window_bounds(laptop);
+    expect(same_fitted(core::fullscreen_return(on_outside, laptop_only, laptop), centre, 96, false),
+           "a window whose monitor was unplugged comes back to the default place on its screen");
+    expect(
+        same_fitted(core::fullscreen_return(core::WindowPlacement{2100, 100, 1200, 800, 96, true},
+                                            laptop_only, laptop),
+                    centre, 96, true),
+        "a maximized window whose monitor was unplugged comes back maximized on its screen");
+    const core::ScreenArea smaller{core::LayoutRect{0, 0, 1024, 728}, 96};
+    const std::array<core::ScreenArea, 1> smaller_only{smaller};
+    expect(
+        same_fitted(core::fullscreen_return(core::WindowPlacement{300, 200, 1200, 700, 96, false},
+                                            smaller_only, smaller),
+                    core::default_window_bounds(smaller), 96, false),
+        "a window larger than the lowered resolution comes back to the default place");
+    expect(
+        same_fitted(core::fullscreen_return(core::WindowPlacement{100, 100, 1200, 900, 144, false},
+                                            std::array<core::ScreenArea, 1>{laptop}, laptop),
+                    core::LayoutRect{100, 100, 900, 700}, 96, false),
+        "a window entered at another DPI comes back with the startup rule's scaled size");
 }
 } // namespace
 
@@ -449,6 +478,6 @@ void verify_window_placement_contracts()
     verify_close_follows_file();
     verify_switching();
     verify_switching_follows_file();
-    verify_fullscreen_bounds();
+    verify_fullscreen_return();
 }
 } // namespace nenenib::tests

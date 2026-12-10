@@ -158,6 +158,8 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - The tab bar, the status bar, and the explorer stay on screen while the window is full screen.
 - Double-clicking an empty part of the tab bar, or the □ button at the right of the bar, also goes back. `Esc` does not. While the window is full screen, you cannot resize or move it by its edges or the tab bar.
 - The window stays full screen when you minimize it and bring it back. If you move it to another monitor, it covers that monitor.
+- `F11` does not work while the **Settings** panel or the right-click menu is open. Close it first.
+- If the earlier position and size no longer fit on a screen when you go back (for example, you unplugged that monitor or lowered the resolution while the window was full screen), the window goes back to the default size in the middle of the current screen.
 - If you close the window while it is full screen, NeNe Nib remembers the position and size from before full screen. The next start does not begin in full screen.
 
 ## Save settings
