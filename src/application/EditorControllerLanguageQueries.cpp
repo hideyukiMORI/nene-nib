@@ -333,13 +333,12 @@ bool EditorController::vim_waits_for_key() const noexcept
     }
     const core::VimState &vim = state_.vim();
     // `map` の左辺の途中で積んだ鍵（engine に届いていない）・イージーモーションの印・INSERT の
-    // `Ctrl-o` の後の 1 命令の待ちも「待っている」（#1843 の再確認 P1・L1）。`Ctrl-o` の印は
-    // INSERT の外で命令を待つ間だけ待ちと見る（始め直した後の印・`<C-o>c` の INSERT は打っている
-    // 最中で、鍵を待っていない・#2241）。
-    const bool paused = vim.mode != core::VimMode::insert && core::vim_insert_paused(vim);
+    // `Ctrl-o` の後の 1 命令の待ち（INSERT の外の間だけ・vim_command_paused・#2241）も
+    // 「待っている」（#1843 の再確認 P1・L1）。
     return vim.count.has_value() || vim.pending.has_value() || vim.input_wait.has_value() ||
            vim.selected_register.has_value() || vim.register_count.has_value() ||
-           vim.easy_motion.has_value() || paused || !state_.key_map_pending().empty();
+           vim.easy_motion.has_value() || core::vim_command_paused(vim) ||
+           !state_.key_map_pending().empty();
 }
 
 // hover の答え（決定 6）。入力行・面・メニュー・変換が開いている間と、窓が非アクティブの間に

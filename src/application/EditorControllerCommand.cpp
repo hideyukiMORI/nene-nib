@@ -1049,9 +1049,9 @@ void EditorController::settle_vim_line()
         vim.macro_recording.value().keys = recorded_line_.value();
     }
     recorded_line_.reset();
-    const bool paused = vim.mode != core::VimMode::insert && core::vim_insert_paused(vim);
-    state_ = state_.with_vim(vim.pending.has_value() || paused ? core::vim_interrupted(vim)
-                                                               : std::move(vim));
+    state_ = state_.with_vim(vim.pending.has_value() || core::vim_command_paused(vim)
+                                 ? core::vim_interrupted(vim)
+                                 : std::move(vim));
 }
 
 // 開いている入力行が Vim の `:` の行か `/` `?` の行か（settle_vim_line が読む）。

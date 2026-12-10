@@ -830,6 +830,9 @@ bool EditorController::blank_untitled() const
 void EditorController::open_document(const core::FilePath &path, OpenFailureReply reply,
                                      OpenedAs opened_as)
 {
+    // 使う人が頼んだ開くは、INSERT の `Ctrl-o` の待ちとイージーモーションの印への割り込み（開けば
+    // タブが替わって印は捨てられるので、読みを留めて守る物が無い・#2241 のレビュー m-1）。
+    interrupt_vim_wait_for_open();
     if (joined_reading(path, opened_as))
     {
         return;

@@ -2143,6 +2143,11 @@ class EditorController final
     void interrupt_vim_insert();
     // INSERT の `Ctrl-o` の命令を待つ間の割り込み（Ctrl+Z・全選択など・ADR 0182 の決定 8）。
     void interrupt_vim_pause();
+    // 使う人が頼んだ開く（open_document の入口）の前に、INSERT の `Ctrl-o` の待ちとイージー
+    // モーションの印を捨てる（ADR 0182 の決定 8 の割り込みと同じ vim_interrupted と
+    // dropped_easymotion の道・#2241）。回数・オペレータ・レジスタの待ちは捨てない（ADR 0159 の追補
+    // 5）。
+    void interrupt_vim_wait_for_open();
     void perform(const core::VimUndo &);
     void perform(const core::VimRedo &);
     // `gt` `gT`（ADR 0057 の決定 3）。窓の SwitchTab と同じ accept の 1 本へ写す。
