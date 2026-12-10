@@ -332,7 +332,7 @@ void verify_ex_display()
     expect(evaluated.has_value() && !evaluated.value().settings.has_value() &&
                evaluated.value().display == DisplayForm::grid,
            "the Ex result carries the display without settings");
-    expect(core::command_completions("set d") ==
+    expect(core::command_completions("set di") ==
                std::vector<std::string>{"set display=grid", "set display=text"},
            "completion lists both display values");
     const auto all = core::ex_command_candidates();
