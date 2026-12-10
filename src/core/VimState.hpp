@@ -88,9 +88,11 @@ struct VimState
     VimRegisterSnapshot clipboard;
     std::optional<VimMacroRecording> macro_recording;
     std::optional<char> last_macro;
-    // `:set clipboard=unnamed` の有無（ADR 0051 の追補（#848）の決定 B）。既定は false で、Ex の
-    // `:set clipboard=` だけが変える。真なら無名への書きを OS へも出し、`p` `P` の直前に OS
-    // の本文を無名へ読む。incsearch と同じく窓に 1 つで、設定ファイルにもセッションにも入れない。
+    // `:set clipboard=unnamed` の有無（ADR 0051 の追補（#848）の決定 B と 2026-12-09 の追補）。
+    // engine の入力で、engine は書かない。正本は設定（EditorSettings.clipboard_unnamed・既定オン）
+    // で、application の EditorState が構築と設定の写しの 2 か所で置く。ここの既定の false は
+    // engine だけを動かす試験の値（本物の Vim の -u NONE と同じ）。真なら無名への書きを OS へも
+    // 出し、`p` `P` の直前に OS の本文を無名へ読む。
     bool clipboard_unnamed = false;
     // 検索が本文の端で折り返すか（Vim の 'wrapscan'・#1561）。既定は真（Vim と同じ）で、Ex の
     // `:set (no)wrapscan` `ws` だけが変える。incsearch と同じく窓に 1 つで、設定ファイルにも
@@ -134,6 +136,11 @@ struct VimState
     // 空のレジスタの `Ctrl-r`、ほかの鍵は消す（auto_indent_noted の 1 か所）。真のまま Esc・上下・
     // `Ctrl-o` を打つと、その行の字下げを消す。vim_resting_from と input_discarded は持ち越さない。
     bool auto_indented = false;
+    // この INSERT で打ったばかりの空白か（Vim の inserted_space・#1991 の段 B・ADR 0196 の
+    // 2026-12-10 の追補の決定 4）。'softtabstop' の `<BS>` が 1 個ずつ消すかを決める。鍵の後に
+    // 立てる・消すのは typed_space_noted の 1 か所、'softtabstop' の枝の `<BS>` は soft_tab_erased
+    // が消す。vim_resting_from と input_discarded は持ち越さない。
+    bool typed_space = false;
     // 'smartindent' と `Ctrl-d` の字下げの印（#2194 の段 1・VimIndentMarks の注釈）。
     VimIndentMarks indent_marks{};
     // イージーモーションの印が出ているあいだの値（ADR 0163 の決定 4）。input_wait が EasyMotionKind

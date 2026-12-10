@@ -647,15 +647,32 @@ namespace
 }
 
 // `Ctrl-r {name}` が入れた本文を、打った文字の鍵の列にする（#1040）。改行は `<NL>` の文字で、
-// INSERT では `<CR>` と同じ改行になる。ほかの制御文字も文字として入る。
-[[nodiscard]] std::vector<VimKey> typed_keys_of(const VimEffect &effect)
+// INSERT では `<CR>` と同じ改行になる。ほかの制御文字も文字として入る。'expandtab' か
+// 'softtabstop' で Tab を空白に数え直した挿入（VimReplaceRange）は、入れた空白ではなくレジスタの
+// 本文を記録する（Vim の redo も Tab のまま・`.` で桁から数え直す・fixture
+// soft-tab-register-tab-dot・#1991 のレビュー m2）。
+[[nodiscard]] std::string inserted_register_text(const VimState &before, const VimEffect &effect,
+                                                 const VimKey &key)
 {
-    const auto *const inserted = std::get_if<VimInsertAt>(&effect);
-    if (inserted == nullptr)
+    if (const auto *const inserted = std::get_if<VimInsertAt>(&effect))
+    {
+        return inserted->utf8;
+    }
+    const auto *const character = std::get_if<VimCharacter>(&key);
+    const bool from_register =
+        before.input_wait.has_value() &&
+        before.input_wait.value() == VimInputWait{VimPrefix::insert_register};
+    if (!std::holds_alternative<VimReplaceRange>(effect) || character == nullptr || !from_register)
     {
         return {};
     }
-    const std::string_view body = inserted->utf8;
+    return register_read(before, register_selection_of(character->code)).text;
+}
+
+[[nodiscard]] std::vector<VimKey> typed_keys_of(const VimState &before, const VimEffect &effect,
+                                                const VimKey &key)
+{
+    const std::string body = inserted_register_text(before, effect, key);
     std::vector<VimKey> keys;
     for (Offset at{0}; at.value < body.size(); at = next_code_point(body, at))
     {
@@ -683,15 +700,15 @@ namespace
 // 入れる本文から取り直す（`ylix<Left><C-r>"<Esc>.` は `a`・#1137）。待ちを終える鍵は入れた本文を
 // 打った文字として足す。
 [[nodiscard]] VimRepeatRecord waited_recording(const VimState &before, VimRepeatRecord record,
-                                               const VimState &next, const VimEffect &effect)
+                                               const VimState &next, std::vector<VimKey> typed)
 {
     if (next.input_wait.has_value())
     {
         return arrow_pending(before) ? restarted_insert() : record;
     }
-    for (VimKey typed : typed_keys_of(effect))
+    for (VimKey &one : typed)
     {
-        record = appended(std::move(record), std::move(typed));
+        record = appended(std::move(record), std::move(one));
     }
     return record;
 }
@@ -784,7 +801,8 @@ completion_kept(const VimState &before, const VimRepeatRecord &record, const Vim
     }
     if (next.input_wait.has_value() || before.input_wait.has_value())
     {
-        next.recording = waited_recording(before, std::move(record), next, effect);
+        next.recording =
+            waited_recording(before, std::move(record), next, typed_keys_of(before, effect, key));
         return next;
     }
     if (beeped(key, effect))

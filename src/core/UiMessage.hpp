@@ -606,6 +606,16 @@ enum class UiMessage : std::uint16_t
     settings_list_space_none,
     settings_list_space_trail,
     settings_list_space_all,
+    // Vim の字下げの既定の行（ADR 0196 の 2026-12-09 の追補・#1991・settings.v8）。
+    settings_shift_width_name,
+    settings_shift_width_description,
+    settings_expand_tab_name,
+    settings_expand_tab_description,
+    settings_expand_tab_spaces,
+    settings_expand_tab_tabs,
+    // クリップボードの共有の行（ADR 0051 の 2026-12-09 の追補・#2232・「編集」の節の最後）。
+    settings_clipboard_name,
+    settings_clipboard_description,
     // 括弧の色分けの設定の行（ADR 0193 の決定 3・#2093）。
     settings_bracket_colors_name,
     settings_bracket_colors_description,

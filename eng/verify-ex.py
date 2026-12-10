@@ -206,8 +206,10 @@ def verify_guards(window, settings, output):
         guarded, _, _ = shot(window, output, f"ex-guard-altgr-{key}")
         assert guarded == active, "Ctrl+Alt was interpreted as an Ex Ctrl shortcut"
     press(window, 0x1B)
+    # start writes the tool profile's settings first (clipboard off), so "not saved" is the same bytes.
+    old = snapshot(settings)
     command(window, "set guifont=Consolas|q:h12")
-    assert not settings.exists(), "unsupported pipe syntax saved settings"
+    assert unchanged(settings, old), "unsupported pipe syntax saved settings"
     assert "●" not in window_title(window), "guarded command input altered the body"
     return {"dpi": dpi, "tabClickPreservesCaret": True, "messageClickDoesNotToggleMode": True,
             "ctrlAltDoesNotTriggerCommandShortcuts": True, "pipeRejectedBeforeSaving": True}

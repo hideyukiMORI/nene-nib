@@ -65,10 +65,10 @@ NeNe Nib の `Ctrl+P` は、印刷ではなく「ファイルとタブの一覧�
 
 1. NeNe Nib のウィンドウを全部閉じます。
 2. エクスプローラーのアドレスバーに `%LOCALAPPDATA%\NeNeNib` と打って開きます。
-3. 名前が `settings.v` で始まるファイル（`settings.v7`・`settings.v6` など）の名前を、全部変えます。たとえば `settings.v7` を `settings.v7.bak` にします。
+3. 名前が `settings.v` で始まるファイル（`settings.v8`・`settings.v7` など）の名前を、全部変えます。たとえば `settings.v8` を `settings.v8.bak` にします。
 4. NeNe Nib を起動します。設定は既定値になります。
 
-- `settings.v7` が無いと、NeNe Nib は古いバージョンの設定ファイル（`settings.v6` など）を読みます。そのため、`settings.v` で始まるファイルは全部の名前を変えてください。
+- `settings.v8` が無いと、NeNe Nib は古いバージョンの設定ファイル（`settings.v7` など）を読みます。そのため、`settings.v` で始まるファイルは全部の名前を変えてください。
 - 元の設定に戻したいときは、NeNe Nib を閉じてから、名前を元に戻します。
 - 前回のタブ・最近閉じたファイル・ブックマークは別のファイルに入っているので、そのまま残ります。
 - これらも含めて初回起動のときの状態に戻すときは、ファイルではなく `NeNeNib` のフォルダの名前を変えます（`NeNeNib.bak` など）。元に戻すときは、新しくできた `NeNeNib` のフォルダを消してから、名前を `NeNeNib` に戻します。

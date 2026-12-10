@@ -52,8 +52,9 @@ namespace
 }
 } // namespace
 
-// 字下げの幅（Tab にするときの 1 段の桁・Vim の shiftwidth の 0 は 8）。読むのはここの 1 か所で、
-// 値の置き場（既定と文書ごとの上書き・#1991）が入ったら、効く値を返す純関数へここを読み替える。
+// 字下げの幅（Tab にするときの 1 段の桁・Vim の shiftwidth の 0 は 8）。値は engine の view と
+// 整形と同じ EditorState::vim_indent() の 1 本（正本は settings.v8 の `shiftwidth`・#1991）から
+// 読み、幅への写しは core の vim_shift_columns の 1 本。ここで値を決め直さない。
 std::size_t EditorController::retab_shift_columns() const noexcept
 {
     return core::vim_shift_columns(state_.vim_indent());

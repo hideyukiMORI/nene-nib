@@ -190,6 +190,8 @@ EditorState::EditorState(core::Appearance appearance, core::EditMode mode, Docum
       vim_eol_(untitled.vim_eol.value_or(vim_end_of_line_decided(text_, 0))),
       words_(untitled.words), settings_(core::default_editor_settings())
 {
+    vim_which_wrap_flags_ = core::vim_which_wrap_of(settings_.whichwrap);
+    vim_.clipboard_unnamed = settings_.clipboard_unnamed;
     refresh_vim_text(true);
 }
 
@@ -348,6 +350,10 @@ EditorState EditorState::with_settings(core::EditorSettings settings) const
     {
         next.vim_.last_search = next.vim_.last_search.value().recased(letter_case);
     }
+    // 設定から写す engine の入力（'whichwrap' の旗・無名と OS の同期）はここと構築の 2 か所だけで
+    // 置く（ADR 0196 と ADR 0051 の 2026-12-09 の追補）。engine は読むだけ。
+    next.vim_which_wrap_flags_ = core::vim_which_wrap_of(settings.whichwrap);
+    next.vim_.clipboard_unnamed = settings.clipboard_unnamed;
     next.settings_ = std::move(settings);
     return next;
 }
@@ -388,32 +394,17 @@ EditorState EditorState::with_display_language(core::DisplayLanguage language) c
 
 const core::VimIndent &EditorState::vim_indent() const noexcept
 {
-    return vim_indent_;
-}
-
-EditorState EditorState::with_vim_indent(core::VimIndent indent) const
-{
-    EditorState next(*this);
-    next.vim_indent_ = indent;
-    return next;
+    return settings_.indent;
 }
 
 const std::string &EditorState::vim_whichwrap() const noexcept
 {
-    return vim_whichwrap_;
+    return settings_.whichwrap;
 }
 
 core::VimWhichWrap EditorState::vim_which_wrap_flags() const noexcept
 {
     return vim_which_wrap_flags_;
-}
-
-EditorState EditorState::with_vim_whichwrap(std::string whichwrap) const
-{
-    EditorState next(*this);
-    next.vim_which_wrap_flags_ = core::vim_which_wrap_of(whichwrap);
-    next.vim_whichwrap_ = std::move(whichwrap);
-    return next;
 }
 
 const std::optional<CommandInput> &EditorState::command_input() const noexcept

@@ -21,6 +21,8 @@ const core::FilePath &settings_path(const SettingsPaths &paths, SettingsVersion 
     case SettingsVersion::v6:
         return paths.delivered;
     case SettingsVersion::v7:
+        return paths.published;
+    case SettingsVersion::v8:
         return paths.current;
     }
     std::unreachable();

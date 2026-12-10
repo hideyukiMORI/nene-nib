@@ -13,7 +13,9 @@
 #include "MapRow.hpp"
 #include "Theme.hpp"
 #include "ThemeChoice.hpp"
+#include "VimIndent.hpp"
 #include "VimPatternCase.hpp"
+#include "VimWhichWrap.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -98,6 +100,17 @@ struct EditorSettings
     bool list_tab = true;
     bool list_wide_space = true;
     ListSpace list_space = ListSpace::trail;
+    // Vim の字下げの既定（'shiftwidth' 'expandtab' 'shiftround' 'softtabstop' 'smartindent'・
+    // settings.v8・ADR 0196 の 2026-12-09 の追補・#1991）。既定は本物の Vim の既定。`:set` と
+    // 設定の面が変え、効くのは Vim のモードだけ（D124 の (4)）。v7 以前を読んだときもこの既定。
+    VimIndent indent{};
+    // 'whichwrap' の Vim の文字列（settings.v8 の鍵 `whichwrap`・既定 `b,s`・#2213）。値の字は
+    // vim_which_wrap_illegal が置ける字だけ。
+    std::string whichwrap{vim_default_which_wrap_text};
+    // 無名レジスタと OS のクリップボードの同期（Vim の `clipboard=unnamed`・settings.v8 の鍵
+    // `clipboard`・ADR 0051 の 2026-12-09 の追補・#2232）。既定はオン（hide の決め 2026-12-09）で、
+    // v7 以前を読んだときもオン。
+    bool clipboard_unnamed = true;
 };
 
 // `scrolloff` の上限（Vim の値は任意の非負だが、画面の半分で切り詰めるので 999 で足りる）。
