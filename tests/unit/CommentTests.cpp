@@ -7,6 +7,7 @@
 #include "CommentToggle.hpp"
 #include "CommentTokens.hpp"
 #include "Editing.hpp"
+#include "EditsFit.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "Language.hpp"
@@ -573,7 +574,7 @@ void verify_vim_undo_caret()
 }
 
 // レビュー m4-5・m1: 付けた後の本文が文書の上限を越えるなら too_large で断る（core の
-// comment_edits_fit の 1 本）。上限を小さな値に置いた core の vim_step で境を見る。
+// edits_fit の 1 本・#2186 の落としと共用）。上限を小さな値に置いた core の vim_step で境を見る。
 [[nodiscard]] std::optional<core::VimRepeatFailure> limited_gcc(std::size_t limit)
 {
     const core::TextBuffer buffer = buffer_of("a\nb");
@@ -601,8 +602,8 @@ void verify_document_limit()
         core::comment_line_edits(text, core::LineNumber{1}, core::LineNumber{1}, python);
     const auto on =
         core::comment_line_edits(text, core::LineNumber{2}, core::LineNumber{2}, python);
-    expect(core::comment_edits_fit(text, off, 3) && core::comment_edits_fit(text, on, 7) &&
-               !core::comment_edits_fit(text, on, 6),
+    expect(core::edits_fit(text, off, 3) && core::edits_fit(text, on, 7) &&
+               !core::edits_fit(text, on, 6),
            "taking a comment off always fits and adding one is measured against the limit");
 }
 

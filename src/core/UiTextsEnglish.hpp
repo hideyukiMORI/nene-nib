@@ -749,8 +749,13 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_idle_play_unravel_description,
      "The start screen letters unravel, drift across the grid and return to their places "
      "from the left as if decoded"},
+    {UiMessage::settings_drag_drop_name, "Drag Selected Text"},
+    {UiMessage::settings_drag_drop_description,
+     "Drag selected text with the mouse to move it; hold Ctrl when releasing to copy it "
+     "(ordinary mode)"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
+    {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},
     {UiMessage::notice_retab_changed, "Changed the indent of {0} lines"},
     {UiMessage::notice_retab_unchanged, "No indent to change"},
     {UiMessage::notice_retab_too_large, "The document after changing the indent can be up to {0}"},

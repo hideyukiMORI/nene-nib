@@ -35,6 +35,8 @@ void verify_syntax_render();
 void verify_palette_layouts();
 void verify_explorer_paint();
 void verify_pointer_presses();
+// TextDragPointerTests.cpp（#2186 の段 1・選んだ文字の掴みの距離・鍵の繰り返し・落とす点）
+void verify_text_drag_pointer();
 void verify_caption_presses();
 void verify_window_hits();
 void verify_guide_key_width();

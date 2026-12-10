@@ -5,6 +5,7 @@
 #include "DocumentByteLimit.hpp"
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
+#include "EditsFit.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "QuantityText.hpp"
@@ -104,7 +105,7 @@ void EditorController::accept(const ToggleComment &)
     // 文書の上限（ADR 0165 の追補 A7）。判定は Vim の `gc` と同じ core の 1 本で、越えるなら本文を
     // 変えずに 1 行知らせる（通常モードの全件の置換と同じ流儀・入力行の確定ではないので鳴らさない・
     // ADR 0153）。
-    if (!core::comment_edits_fit(state_.text(), edits, core::maximum_document_bytes))
+    if (!core::edits_fit(state_.text(), edits, core::maximum_document_bytes))
     {
         state_ = state_.with_command_message(
             ui_notice(core::UiMessage::notice_comment_too_large,

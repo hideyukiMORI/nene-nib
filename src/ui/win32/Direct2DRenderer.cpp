@@ -1491,6 +1491,7 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
     }
     draw_line_diagnostics(frame, text.Get(), area, line);
     draw_current_match(frame, text.Get(), area, line);
+    draw_text_drop(frame, pane, text.Get(), line);
     if (line.number != pane.caret.position.line)
     {
         return;
@@ -1515,6 +1516,22 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
         return;
     }
     std::unreachable();
+}
+
+// 落とす位置の印（#2186 の段 1）。操作中の枠の印の行にだけ、縦棒のキャレットと同じ寸法の線を
+// accent で描く（新しい色のトークンを足さない）。IME の候補窓の位置（caret_rectangle_）は書かない。
+void Direct2DRenderer::draw_text_drop(const application::EditorFrame &frame, const BodyPane &pane,
+                                      IDWriteTextLayout *text, const application::LineView &line)
+{
+    if (pane.role != PaneRole::active || !frame.text_drop.has_value() ||
+        frame.text_drop.value().position.line != line.number)
+    {
+        return;
+    }
+    const auto &drop = frame.text_drop.value();
+    brush_->SetColor(to_color(frame.palette.accent));
+    draw_passive_caret(text, line_area(pane.body, line), line,
+                       application::CaretView{drop.position, core::CaretShape::bar, drop.affinity});
 }
 
 // ゴーストテキスト（ADR 0200 の決定 3・4・#2137）。キャレットの位置から muted の字組みを 1 つ
