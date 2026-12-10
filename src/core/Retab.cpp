@@ -8,6 +8,8 @@
 #include "VirtualColumn.hpp"
 
 #include <algorithm>
+#include <limits>
+#include <optional>
 #include <utility>
 
 namespace nenenib::core
@@ -160,6 +162,31 @@ std::string indent_reformed(std::string_view indent, IndentReform reform)
     std::unreachable();
 }
 
+namespace
+{
+// 作り直した字下げのバイト数（作る前に数える）。あふれるなら空（上限を超える側に数える）。
+// `:set sw=` の大きな幅で段 × 幅の空白を作ってから断らないため（`>` の shift_fits と同じ形・
+// #2231 の 2 回目のレビュー m2）。
+[[nodiscard]] std::optional<std::size_t> reformed_size(std::string_view indent,
+                                                       IndentReform reform) noexcept
+{
+    const std::size_t unit = std::max<std::size_t>(reform.shift_columns, 1);
+    const auto [levels, rest] = indent_levels(indent, unit);
+    switch (reform.form)
+    {
+    case IndentForm::spaces:
+        if (levels > (std::numeric_limits<std::size_t>::max() - rest) / unit)
+        {
+            return std::nullopt;
+        }
+        return (levels * unit) + rest;
+    case IndentForm::tabs:
+        return levels + rest;
+    }
+    std::unreachable();
+}
+} // namespace
+
 std::expected<std::vector<VimBlockEdit>, RetabFailure>
 indent_reform_edits(const TextBuffer &text, std::pair<LineNumber, LineNumber> lines,
                     IndentReform reform, std::size_t limit)
@@ -169,6 +196,12 @@ indent_reform_edits(const TextBuffer &text, std::pair<LineNumber, LineNumber> li
     for (std::size_t line = lines.first.value; line <= lines.second.value; ++line)
     {
         const std::string indent = leading_indent(text, LineNumber{line});
+        const auto planned = reformed_size(indent, reform);
+        if (!planned.has_value() || planned.value() > limit ||
+            size - indent.size() > limit - planned.value())
+        {
+            return std::unexpected(RetabFailure::too_large);
+        }
         std::string reformed = indent_reformed(indent, reform);
         if (reformed == indent)
         {

@@ -7609,5 +7609,7 @@
   {"name":"retab-caret-line-end-below-changed-lines","text":"\tA\n\tB\n\tCDE","keys":"jj$:retab<CR>","settings":["set et"]},
   {"name":"retab-same-bytes-then-backtick-dot","text":"\tA\nx\ny","keys":"G:retab<CR>`."},
   {"name":"retab-same-bytes-then-g-semicolon","text":"\tA\nx\ny","keys":"G:retab<CR>g;"},
-  {"name":"retab-changed-then-backtick-dot","text":"x\n\tA\ny\n\tB","keys":"G:retab<CR>gg`.","settings":["set et"]}
+  {"name":"retab-changed-then-backtick-dot","text":"x\n\tA\ny\n\tB","keys":"G:retab<CR>gg`.","settings":["set et"]},
+  {"name":"block-shift-left-nothing-moves-then-backtick-dot","text":"abc\nabc","keys":"<C-v>jl<`."},
+  {"name":"change-blank-line-autoindent-then-backtick-dot","text":"x\n    ","keys":"jcc<C-o>`.Z<Esc>","settings":["set ai"]}
 ]

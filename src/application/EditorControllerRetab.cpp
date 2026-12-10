@@ -58,19 +58,20 @@ namespace
 // ごとに直す（整形と同じ FormattingPieces の道・`u` と `Ctrl-r` も同じ列で直すよう単位を脇に残す・
 // #2231 のレビュー m1）。F1 の操作と `:retab`（VimReplaceBlock.pieces）の 2 つの入口がここを通る。
 // 編集は字下げと空白の並びだけで改行を含まない。
-void EditorController::apply_retab_pieces(const std::vector<core::VimBlockEdit> &edits,
-                                          core::Offset caret, core::EditBoundary boundary)
+void EditorController::apply_retab_pieces(std::vector<core::VimBlockEdit> edits, core::Offset caret,
+                                          core::EditBoundary boundary)
 {
     if (edits.empty())
     {
         move_caret_to(caret, core::SelectionAnchoring::collapse);
         return;
     }
+    // 列は写さずに move する（#2231 の 2 回目のレビュー m3）。
     core::FormattedSpan formatted{
         core::OffsetRange{edits.front().range.begin, edits.back().range.end}, std::string{}, caret,
-        edits};
+        std::move(edits)};
     core::Offset at = formatted.range.begin;
-    for (const core::VimBlockEdit &edit : edits)
+    for (const core::VimBlockEdit &edit : formatted.pieces)
     {
         formatted.text += state_.text().text_range(at, edit.range.begin);
         formatted.text += edit.utf8;
@@ -126,9 +127,9 @@ void EditorController::accept(const RetabIndent &intent)
     {
         return;
     }
-    const auto edits = core::indent_reform_edits(
-        state_.text(), retab_lines(), core::IndentReform{intent.form, retab_shift_columns()},
-        core::maximum_document_bytes);
+    auto edits = core::indent_reform_edits(state_.text(), retab_lines(),
+                                           core::IndentReform{intent.form, retab_shift_columns()},
+                                           core::maximum_document_bytes);
     if (!edits.has_value())
     {
         // 写し先が足りなければここでコンパイルが落ちる（CPP-002）。
@@ -150,7 +151,8 @@ void EditorController::accept(const RetabIndent &intent)
     const core::Selection before = state_.selection();
     const core::Selection after{retabbed_offset(edits.value(), before.anchor),
                                 retabbed_offset(edits.value(), before.caret)};
-    apply_retab_pieces(edits.value(), after.caret, core::EditBoundary::separate);
+    const std::size_t changed = edits.value().size();
+    apply_retab_pieces(std::move(edits).value(), after.caret, core::EditBoundary::separate);
     leave_visual_for_formatting();
     if (state_.mode() == core::EditMode::ordinary && after.anchor != after.caret)
     {
@@ -158,6 +160,6 @@ void EditorController::accept(const RetabIndent &intent)
         follow_caret();
     }
     state_ = state_.with_command_message(
-        ui_notice(core::UiMessage::notice_retab_changed, {std::to_string(edits.value().size())}));
+        ui_notice(core::UiMessage::notice_retab_changed, {std::to_string(changed)}));
 }
 } // namespace nenenib::application

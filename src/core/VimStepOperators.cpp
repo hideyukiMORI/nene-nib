@@ -603,11 +603,13 @@ namespace
     if (is_empty(removed))
     {
         // 消すものが無くてもキャレットは字下げの後ろ（空の範囲の削除は controller が写さない）。
-        return detail::change_noted(
+        // `'.` も字下げの後ろ（Vim の truncate_line の changed_bytes(lnum, ai_col)・空の単位は
+        // 印の位置に `'.` を置く・#2231 の 2 回目のレビュー m1）。
+        return detail::change_placed(
             restored_at(
                 with_clipboard(VimStep{std::move(next), VimMoveTo{kept}}, std::move(clipboard)),
                 change_restore(text, range)),
-            VimChange::changed);
+            text.position_of(kept));
     }
     return restored_at(
         with_clipboard(VimStep{std::move(next), VimRemoveRange{removed}}, std::move(clipboard)),

@@ -37,6 +37,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -154,6 +155,15 @@ void verify_indent_reform_edits()
         core::indent_reform_edits(text, lines, IndentReform{IndentForm::spaces, 4}, 20);
     expect(!tight.has_value() && tight.error() == core::RetabFailure::too_large,
            "a document that would grow past the limit is refused");
+    const auto wide =
+        core::indent_reform_edits(text, lines, IndentReform{IndentForm::spaces, 1000000000}, 1024);
+    expect(!wide.has_value() && wide.error() == core::RetabFailure::too_large,
+           "a huge shift width is refused before the spaces are made (review 2 m2)");
+    const auto overflow = core::indent_reform_edits(
+        text, lines, IndentReform{IndentForm::spaces, std::numeric_limits<std::size_t>::max()},
+        std::numeric_limits<std::size_t>::max());
+    expect(!overflow.has_value() && overflow.error() == core::RetabFailure::too_large,
+           "a width whose spaces overflow the size is refused");
     const auto huge = buffer_of(std::string(5000, '\t') + "x");
     const auto opened =
         core::indent_reform_edits(huge, std::pair{LineNumber{1}, LineNumber{1}},

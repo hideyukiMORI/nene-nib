@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 251c014e64bc48f16a60e101828c0a8296509d72aa1cea92f8fa4c79cf9e2c43 / 7611 fixtures
+// fixtures.json: sha256 06b457a987fbfb29471977034d0a68271b2410f940a3f99741604acf9efb1a57 / 7613 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7611> vim_fixtures{{
+constexpr std::array<VimFixture, 7613> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7623,6 +7623,8 @@ constexpr std::array<VimFixture, 7611> vim_fixtures{{
     {"retab-same-bytes-then-backtick-dot", "\tA\nx\ny", "G:retab<CR>`.", "\tA\nx\ny", 1, 1, "", "", std::nullopt},
     {"retab-same-bytes-then-g-semicolon", "\tA\nx\ny", "G:retab<CR>g;", "\tA\nx\ny", 1, 1, "", "", std::nullopt},
     {"retab-changed-then-backtick-dot", "x\n\tA\ny\n\tB", "G:retab<CR>gg`.", "x\n        A\ny\n        B", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"block-shift-left-nothing-moves-then-backtick-dot", "abc\nabc", "<C-v>jl<`.", "abc\nabc", 1, 1, "", "", std::nullopt},
+    {"change-blank-line-autoindent-then-backtick-dot", "x\n    ", "jcc<C-o>`.Z<Esc>", "x\nZ", 2, 1, "    \n", "V", std::nullopt, std::nullopt, std::nullopt, "set ai"},
 }};
 } // namespace nenenib::tests
 // clang-format on

@@ -1841,7 +1841,7 @@ class EditorController final
     [[nodiscard]] std::pair<core::LineNumber, core::LineNumber> retab_lines() const;
     [[nodiscard]] std::size_t retab_shift_columns() const noexcept;
     // 字下げの作り直しの編集の列を FormattingPieces の道で写す（#2231 のレビュー m1）。
-    void apply_retab_pieces(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
+    void apply_retab_pieces(std::vector<core::VimBlockEdit> edits, core::Offset caret,
                             core::EditBoundary boundary);
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
