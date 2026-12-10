@@ -701,8 +701,8 @@ class EditorController final
     // 歩き・入力行・面・IME の変換中・Vim の待ち・map の待ちの最中か（揃った結果とごみ箱の結果を
     // 採らない・追補 2・5・#1014 の 2 回目のレビュー m-A）。留める条件の 1 本。
     [[nodiscard]] bool reads_held() const noexcept;
-    // reads_held のうち入力行を除く側（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち・map
-    // の待ち）。
+    // reads_held のうち入力行を除く側（Ctrl+Tab の歩き・本文の IME の変換・Vim の待ち）。Vim の
+    // 待ちは vim_waits_for_key の 1 本で見る（#2241）。整形の当てない条件も読む。
     [[nodiscard]] bool user_midway() const noexcept;
     // 留めた結果を頼んだ順に採る（追補 2・4）。開く要求は open_read か answer_unopened へ、タブの
     // 読みは finish_tab_read へ渡す。
@@ -1509,8 +1509,9 @@ class EditorController final
     [[nodiscard]] bool faces_closed() const noexcept;
     [[nodiscard]] bool awaits_nothing() const noexcept;
     // Vim が次の鍵を待っているか（回数・オペレータ・1 鍵の待ち・レジスタの名指し・イージー
-    // モーション・INSERT の `Ctrl-o`・`map` の左辺の途中）。通常モードは偽。awaits_nothing と整形の
-    // 当てない条件（server_edit_interrupts）が読む 1 本（#1997 の 2 回目のレビュー P2）。
+    // モーション・INSERT の `Ctrl-o`・`map` の左辺の途中）。通常モードは偽。awaits_nothing と
+    // user_midway（読みとごみ箱の結果を留める・整形を当てない）が読む 1 本（#1997 の 2 回目の
+    // レビュー P2・#2241）。待ちの種類を足すときはここだけに足す。
     [[nodiscard]] bool vim_waits_for_key() const noexcept;
     // 自動退避の合図（ADR 0137 の決定 1・2）。WorkCompleted と同じく使う人の操作の途中の状態を
     // 動かさない。
