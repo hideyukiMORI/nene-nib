@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 958b9a99d08c158a92d12c5915f59aa7abc93b9723f191527f9ba2b7470455de / 7587 fixtures
+// fixtures.json: sha256 06b457a987fbfb29471977034d0a68271b2410f940a3f99741604acf9efb1a57 / 7613 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7587> vim_fixtures{{
+constexpr std::array<VimFixture, 7613> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7599,6 +7599,32 @@ constexpr std::array<VimFixture, 7587> vim_fixtures{{
     {"ishift-block-I-cd", "\t\tabc\n\t\tdef", "l<C-v>jI<C-d>X<Esc>", "X\tabc\n\t\tdef", 1, 1, "", "", std::nullopt},
     {"macro-ishift-ct", "abc\ndef", "j@a", "abc\n    Xdef", 2, 5, "", "", std::nullopt, VimMacroFixture{'a', "i<C-t>X<Esc>"}, std::nullopt, "set sw=4"},
     {"macro-ishift-ct-count", "abc\ndef\nghi", "2@a", "    Xabc\n    Xdef\nghi", 3, 3, "", "", std::nullopt, VimMacroFixture{'a', "I<C-t>X<Esc>j"}, std::nullopt, "set sw=4"},
+    {"retab-noet-rebuilds-runs-with-a-tab", "    \tA\na  \tb\n\t  x \t", ":retab<CR>", "\tA\na\tb\n\t  x\t", 1, 1, "", "", std::nullopt},
+    {"retab-bang-turns-spaces-into-tabs", "        A\na  b\n          B", ":retab!<CR>", "\tA\na  b\n\t  B", 1, 1, "", "", std::nullopt},
+    {"retab-et-opens-every-tab", "\tA\nx\ty\n  \tB", ":retab<CR>", "        A\nx       y\n        B", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-et-bang-opens-every-tab", "\tA\nx\ty", ":retab!<CR>", "        A\nx       y", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-range-changes-only-its-lines", "\tA\n\tB\n\tC", ":2,3retab<CR>", "\tA\n        B\n        C", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-width-8-is-plain-retab", "\tA\n\tB", ":retab 8<CR>", "        A\n        B", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-wide-character-before-a-tab", "あ\tb\n\tい", ":retab<CR>", "あ      b\n        い", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-caret-keeps-its-column", "\tA\n\tBCD", "jll:retab<CR>", "        A\n        BCD", 2, 10, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-caret-keeps-line-end", "\tA\n\tBCD", "j$:retab<CR>", "        A\n        BCD", 2, 11, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-caret-on-a-new-tab", "        AB\nx", "5l:retab!<CR>", "\tAB\nx", 1, 1, "", "", std::nullopt},
+    {"retab-caret-then-j-keeps-line-end", "\tAB\n\tC\nDEFGHIJKLMN", "$:retab<CR>jj", "        AB\n        C\nDEFGHIJKLMN", 3, 11, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-u-returns-to-the-caret-line", "\tA\n\tB\n\tC", "jl:retab<CR>u", "\tA\n\tB\n\tC", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-u-from-a-far-line", "\tA\nx\ny\nz\n\tB", "jj:retab<CR>u", "\tA\nx\ny\nz\n\tB", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-u-from-the-line-below", "x\n\tA\n\tB", ":retab<CR>u", "x\n\tA\n\tB", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-u-same-bytes-line", "x\n\tA\ny", "G:retab<CR>u", "x\n\tA\ny", 3, 1, "", "", std::nullopt},
+    {"retab-same-bytes-then-u", "\t  A\nxy", "jl:retab<CR>u", "\t  A\nxy", 2, 2, "", "", std::nullopt},
+    {"retab-nothing-to-change", "abc\n  d", "l:retab<CR>", "abc\n  d", 1, 2, "", "", std::nullopt},
+    {"retab-bang-range-percent", "        A\n\t B\n    C", ":%retab!<CR>", "\tA\n\t B\n    C", 1, 1, "", "", std::nullopt},
+    {"retab-short-name-ret", "\tA", ":ret<CR>", "        A", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-caret-below-two-changed-lines", "\tA\n\tB\n\tCDE", "jjll:retab<CR>", "        A\n        B\n        CDE", 3, 10, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-caret-line-end-below-changed-lines", "\tA\n\tB\n\tCDE", "jj$:retab<CR>", "        A\n        B\n        CDE", 3, 11, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"retab-same-bytes-then-backtick-dot", "\tA\nx\ny", "G:retab<CR>`.", "\tA\nx\ny", 1, 1, "", "", std::nullopt},
+    {"retab-same-bytes-then-g-semicolon", "\tA\nx\ny", "G:retab<CR>g;", "\tA\nx\ny", 1, 1, "", "", std::nullopt},
+    {"retab-changed-then-backtick-dot", "x\n\tA\ny\n\tB", "G:retab<CR>gg`.", "x\n        A\ny\n        B", 2, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"block-shift-left-nothing-moves-then-backtick-dot", "abc\nabc", "<C-v>jl<`.", "abc\nabc", 1, 1, "", "", std::nullopt},
+    {"change-blank-line-autoindent-then-backtick-dot", "x\n    ", "jcc<C-o>`.Z<Esc>", "x\nZ", 2, 1, "    \n", "V", std::nullopt, std::nullopt, std::nullopt, "set ai"},
 }};
 } // namespace nenenib::tests
 // clang-format on
