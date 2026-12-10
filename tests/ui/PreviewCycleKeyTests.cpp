@@ -100,4 +100,26 @@ void verify_quick_fix_key()
     expect(!shifted.has_value() || !operation_for(shifted.value(), EditMode::ordinary).has_value(),
            "Ctrl+Shift+. is not mapped");
 }
+
+// Ctrl+/ の写し（#2150・ADR 0165 の追補 A4）。US と日本語の配列の `/` の鍵 VK_OEM_2 を Ctrl
+// つきで写 し、通常モードだけで行コメントの切り替え。Vim のモードと Ctrl なし・Ctrl+Shift+/
+// は操作にならない。
+void verify_comment_key()
+{
+    using nenenib::core::EditMode;
+    using nenenib::core::EditorOperation;
+    using nenenib::core::operation_for;
+    using nenenib::ui::win32::operation_chord;
+    const auto chord = operation_chord(VK_OEM_2, true, false);
+    expect(chord.has_value() &&
+               operation_for(chord.value(), EditMode::ordinary) ==
+                   EditorOperation::toggle_comment &&
+               !operation_for(chord.value(), EditMode::vim).has_value(),
+           "Ctrl+/ toggles line comments in the ordinary mode only");
+    expect(!operation_chord(VK_OEM_2, false, false).has_value(),
+           "a slash without Ctrl is not an operation");
+    const auto shifted = operation_chord(VK_OEM_2, true, true);
+    expect(!shifted.has_value() || !operation_for(shifted.value(), EditMode::ordinary).has_value(),
+           "Ctrl+Shift+/ is not mapped");
+}
 } // namespace nenenib::tests::ui

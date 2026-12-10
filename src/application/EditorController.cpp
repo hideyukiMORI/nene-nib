@@ -250,7 +250,8 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // 窓の位置と大きさを覚えるかの反転（ToggleRestoreWindow・ADR 0199）も使う人の操作の側で、どちらにも
 // 書かない。エクスプローラーの読み直しの操作（RefreshExplorer・#2226 の段 1）も使う人の操作の側で、
 // 窓が前面に戻った知らせ（WindowActivated）は合図なので is_signal の 1 本を経て歩きを続け、
-// begin_intent でも知らせを消さない。
+// begin_intent でも知らせを消さない。行コメントの切り替え（ToggleComment・#2150）も本文を書く
+// 使う人の操作の側で、どちらにも書かない（全面のプレビューの間も通さない）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||

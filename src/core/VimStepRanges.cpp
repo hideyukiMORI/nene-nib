@@ -156,6 +156,7 @@ namespace
     case VimOperator::upper_case:
     case VimOperator::shift_right:
     case VimOperator::shift_left:
+    case VimOperator::comment:
         return VimLineEndStop::passes;
     }
     std::unreachable();

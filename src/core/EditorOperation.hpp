@@ -144,6 +144,9 @@ enum class EditorOperation : std::uint8_t
     reload_document,
     // エクスプローラーを読み直す（#2226 の段 1）。F5 は日時の挿入が両方のモードで持つので鍵なし
     // （両方のモードの F1 の一覧から・面に焦点があるときは面の R）。
-    refresh_explorer
+    refresh_explorer,
+    // 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。鍵は通常モードの Ctrl+/ だけで、Vim の行は
+    // 置かない（NORMAL / VISUAL の Ctrl+/ は Vim の鍵のまま・Vim は `gc`）。
+    toggle_comment
 };
 } // namespace nenenib::core

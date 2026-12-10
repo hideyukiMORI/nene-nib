@@ -16,7 +16,7 @@ namespace
 // が落ちる。
 [[nodiscard]] consteval std::size_t operation_count() noexcept
 {
-    return std::to_underlying(EditorOperation::refresh_explorer) + 1U;
+    return std::to_underlying(EditorOperation::toggle_comment) + 1U;
 }
 
 // 表の i 行目が i 番目の値を持つ（EditorOperation の順に 1 回ずつ）。

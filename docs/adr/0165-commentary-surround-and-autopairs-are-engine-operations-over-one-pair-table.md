@@ -79,7 +79,7 @@ A4. **通常モードの入口は F1 の操作 `toggle_comment`「コメント�
    2. 選択は操作の後も同じ行を選んだまま（錨とキャレットを編集に沿って写す）。
    3. 記号の無い言語（plain と JSON）は本文を変えずに 1 行知らせる（`UiMessage::notice_comment_language`）。対象が空の行だけなら何もしない。変換中と入力行が開いている間は何もしない。
 
-A5. **Vim の入口はオペレータ `VimOperator::comment`**（決定 1）。`g` の接頭辞の表に `c`、行単位になる二度打ちの表に `c`（`gcc`）。`gcgc` は同じオペレータの 2 回目として行単位になる。`gcc`・`{N}gcc`・`gc{motion}`・`gcip`・VISUAL（3 種とも選択の掛かる行の全部）。engine は文書の言語を `VimEditorView.language`（controller が写す）で読む。効果は `VimReplaceBlock`、キャレットは最初の行の最初の非空白、`u` の戻り先は `>` と同じ、`VimStep.change` は changed。`.` は鍵の列の記録、レジスタは書かない。記号の無い言語は鳴らして何もしない（`refused`）。付けた字が文書の上限を越えるなら断る（`too_large`）。
+A5. **Vim の入口はオペレータ `VimOperator::comment`**（決定 1）。`g` の接頭辞の表に `c`、行単位になる二度打ちの表に `c`（`gcc`）。`gcgc` は同じオペレータの 2 回目として行単位になる。`gcc`・`{N}gcc`・`gc{motion}`・`gcip`・VISUAL（3 種とも選択の掛かる行の全部）。engine は文書の言語を `VimEditorView.language`（controller が写す）で読む。効果は `VimReplaceBlock`、キャレットは最初の行の最初の非空白、`u` の戻り先は `>` と同じ、`VimStep.change` は changed。`.` は鍵の列の記録、レジスタは書かない。記号の無い言語は鍵の失敗（`refused`・ADR 0153 のとおり音は鳴らさない・決定 2 の「ビープ」はこの失敗のこと）で何もしない。付けた字が文書の上限を越えるなら断る（`too_large`）。
 
 A6. **試験。** oracle の fixture は作れないので、`nib_tests --comment`（表・判定の明示の例・付けて外すと戻る性質・通常モードと Vim の契約）で縛る。scope の名前は決定 11 の `--vim-commentary` ではなく `--comment`（通常モードの契約も同じ scope に入れる）。
 

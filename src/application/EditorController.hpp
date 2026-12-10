@@ -1781,6 +1781,11 @@ class EditorController final
     // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
     // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
     void accept(const ExpandAbbreviation &);
+    // 行コメントの切り替え（#2150・ADR 0165 の追補
+    // A3・A4）。通常モードのキャレットの行か選択の掛かる行 に core の comment_line_edits の 1
+    // 本を当て、矩形の編集と同じく 1 回の置き換えに畳む（undo 1 回）。
+    // 選択は同じ行を選んだまま。記号の無い言語は 1 行知らせる。Vim のモードでは何もしない（`gc`）。
+    void accept(const ToggleComment &);
     // エクスプローラーへの登録の 2 つの操作（ADR 0178 の決定 3）。ShellRegistrationPort を呼ぶのは
     // ここだけで（決定 4）、結果は鳴らさない 1 行の知らせにする。
     void accept(const RegisterShell &);

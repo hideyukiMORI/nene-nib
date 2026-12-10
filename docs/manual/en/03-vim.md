@@ -157,10 +157,13 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Entering INSERT | `i` `a` `I` `A` `gI` `o` `O` (a count can be added), `gi` |
 | Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`) |
 | Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` |
+| Toggling comments | *new in 1.4.0* `gc{motion}` `gcc` (a count is a number of lines) `gcgc`, `gc` in VISUAL |
 
 When you turn on `:set autoindent` (`ai`), `Enter` in INSERT and `o` `O` `cc` `S` give the next line the same indent as the current line. It is off by default.
 
 *new in 1.4.0* When you turn on `:set smartindent` (`si`), `Enter` in INSERT and `o` `O` indent the next line one level deeper after a line that ends in `{` or starts with `if` `else` `while` `do` `for` `switch`; a `}` typed first on a new line goes back to the indent of the line with the matching `{`, and a line starting with `#` loses its indent. It is off by default.
+
+*new in 1.4.0* `gc` works like vim-commentary (the `gc` built into Neovim): it comments out the lines of the range, or uncomments them if all are comments. One space follows the mark, the mark goes at the shallowest indent, and blank lines are skipped. The marks are the same as `Ctrl+/` in Basic mode (see [Basic editing](02-basic-editing.md)). It does not write a register. `gcu` and the `gc` text object are not available yet.
 
 ### VISUAL and blocks
 
@@ -290,7 +293,7 @@ The following are not available in the current version.
 - Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
 - `R` in NORMAL and `S` in VISUAL
 - Entering VISUAL by dragging the mouse in Vim mode
-- commentary and surround
+- surround, and commentary's `gcu` and `gc` text object
 - The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
 - `:wa` `:wqa` `:xa`, which save every tab

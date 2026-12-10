@@ -186,6 +186,9 @@ enum class UiMessage : std::uint16_t
     // エクスプローラーを読み直す（#2226 の段 1）。
     operation_refresh_explorer_name,
     operation_refresh_explorer_description,
+    // 行コメントの切り替え（#2150・ADR 0165 の追補 A4）。
+    operation_toggle_comment_name,
+    operation_toggle_comment_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -608,10 +611,13 @@ enum class UiMessage : std::uint16_t
     settings_idle_play_pen_description,
     settings_idle_play_unravel_name,
     settings_idle_play_unravel_description,
+    // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
+    // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
+    notice_comment_language,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::settings_idle_play_unravel_description) + 1U;
+    std::to_underlying(UiMessage::notice_comment_language) + 1U;
 } // namespace nenenib::core

@@ -188,6 +188,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::operation_refresh_explorer_name, "刷新资源管理器"},
     {UiMessage::operation_refresh_explorer_description,
      "重新读取资源管理器中已展开的文件夹（与资源管理器中的 R 相同）"},
+    {UiMessage::operation_toggle_comment_name, "切换行注释"},
+    {UiMessage::operation_toggle_comment_description,
+     "将光标所在行或选中的行注释掉（若全部已是注释则取消注释）"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
@@ -578,5 +581,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::settings_idle_play_unravel_name, "动画：散开与重组"},
     {UiMessage::settings_idle_play_unravel_description,
      "启动画面的文字散开漂浮，再从左往右像被解读一样回到原位"},
+    {UiMessage::notice_comment_language, "此语言没有可切换的注释符号"},
 }};
 } // namespace nenenib::core

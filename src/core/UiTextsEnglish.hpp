@@ -215,6 +215,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_refresh_explorer_name, "Refresh Explorer"},
     {UiMessage::operation_refresh_explorer_description,
      "Read the open folders in the explorer again (same as R in the explorer)"},
+    {UiMessage::operation_toggle_comment_name, "Toggle Line Comment"},
+    {UiMessage::operation_toggle_comment_description,
+     "Comment out the caret line or the selected lines, or uncomment them if all are comments"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -676,5 +679,6 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_idle_play_unravel_description,
      "The start screen letters unravel, drift across the grid and return to their places "
      "from the left as if decoded"},
+    {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
 }};
 } // namespace nenenib::core

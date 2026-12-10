@@ -308,7 +308,8 @@ constexpr std::array<VimActionBinding, vim_action_count> action_groups{
      {VimAction::language_symbols, VimActionGroup::language},
      {VimAction::prefix_zet, VimActionGroup::input_wait},
      {VimAction::alternate_tab, VimActionGroup::tab},
-     {VimAction::last_tab, VimActionGroup::tab}}};
+     {VimAction::last_tab, VimActionGroup::tab},
+     {VimAction::comment_operator, VimActionGroup::edit_range}}};
 
 // オペレータの後ろで範囲になる動作。ここに無い鍵（x i a …）は保留中のオペレータを打ち消す。
 constexpr std::array<VimMotionBinding, 42> motion_bindings{
@@ -361,7 +362,7 @@ constexpr std::array<VimMotionBinding, 42> motion_bindings{
 // ADR 0190 の決定 8 の gd / #1939 の gl / ADR 0191 の決定 4 の gr / 決定 5 の gO / #2191 の
 // g<Tab>）。 ここに無い鍵は g を打ち消して失敗する（Vim の nv_g_cmd の clearopbeep と、Nib
 // に無い命令で本文か キャレットを変える鍵・一覧は #1617 の out/1617-fix/g-keys.md）。
-constexpr std::array<VimBinding, 38> g_bindings{
+constexpr std::array<VimBinding, 39> g_bindings{
     {{U'g', VimAction::move_document_first},
      {U'e', VimAction::move_previous_word_end},
      {U'E', VimAction::move_previous_big_word_end},
@@ -399,11 +400,12 @@ constexpr std::array<VimBinding, 38> g_bindings{
      {U'd', VimAction::language_definition},
      {U'l', VimAction::language_diagnostic},
      {U'r', VimAction::prefix_g_references},
-     {U'O', VimAction::language_symbols}}};
+     {U'O', VimAction::language_symbols},
+     {U'c', VimAction::comment_operator}}};
 
 // 保留を立てる鍵 → オペレータ（ADR 0015 の決定 1・10・11）。同じ行の鍵を保留の後ろで押すと
 // 行単位（dd g~g~ >>）。
-constexpr std::array<VimOperatorBinding, 8> operator_bindings{
+constexpr std::array<VimOperatorBinding, 9> operator_bindings{
     {{VimAction::remove_operator, VimOperator::remove},
      {VimAction::change_operator, VimOperator::change},
      {VimAction::yank_operator, VimOperator::yank},
@@ -411,14 +413,17 @@ constexpr std::array<VimOperatorBinding, 8> operator_bindings{
      {VimAction::lower_case_operator, VimOperator::lower_case},
      {VimAction::upper_case_operator, VimOperator::upper_case},
      {VimAction::shift_right_operator, VimOperator::shift_right},
-     {VimAction::shift_left_operator, VimOperator::shift_left}}};
+     {VimAction::shift_left_operator, VimOperator::shift_left},
+     {VimAction::comment_operator, VimOperator::comment}}};
 
 // 保留の後ろで行単位になる、オペレータの鍵とは別の鍵（g~~ の ~・guu の u・gUU の U。Vim の
-// nv_tilde・nv_undo・nv_Undo がオペレータに読み替える・ADR 0015 の決定 10）。
-constexpr std::array<VimOperatorBinding, 3> doubled_bindings{
+// nv_tilde・nv_undo・nv_Undo がオペレータに読み替える・ADR 0015 の決定 10。gcc の c は
+// vim-commentary の行の形・ADR 0165 の追補 A5）。
+constexpr std::array<VimOperatorBinding, 4> doubled_bindings{
     {{VimAction::toggle_case_character, VimOperator::toggle_case},
      {VimAction::undo, VimOperator::lower_case},
-     {VimAction::undo_line, VimOperator::upper_case}}};
+     {VimAction::undo_line, VimOperator::upper_case},
+     {VimAction::change_operator, VimOperator::comment}}};
 
 // z の後ろの鍵 → 動作（ADR 0145 の決定 5・ADR 0146 の決定 2・9）。横送りの 6 鍵と、縦の位置合わせの
 // 8 鍵（zt zz zb z<CR> z. z- z+ z^）。ここに無い鍵は Vim と同じく失敗して後ろを打ち切る。
