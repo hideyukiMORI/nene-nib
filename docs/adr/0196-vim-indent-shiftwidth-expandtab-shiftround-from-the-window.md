@@ -31,7 +31,7 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 5. **文書の上限（#1341）。** VISUAL と矩形の `>` は、作る前の見積もり `shift_fits` で noet なら 1 行に `sw × 回数 / ts + ts + 1` バイト、et なら `sw × 回数 + 1` バイトを数える（`Vj999999999>` は et でも作る前に断る）。行単位の `>` `<`（NORMAL の `>>` `3>>` `>ip` `.` は見積もりを通らない）は、`shifted` が行ごとに**作る前に**「作り直した字下げのバイト数 ＋ 行の残り」を「元の行 ＋ 文書の上限の残り」と比べ、超えるなら確保せずに `too_large` で断る（`:set sw=2147483647 et` の後の `>>` も約 2 GiB を作らない・#2091 のレビュー M1）。et は `<` でも元の Tab を空白に開いて本文を増やす（`\t\t\tx` の sw=4 の `<<` は 4 バイト → 21 バイト）ので、`<` も同じ道で数える。矩形は作った置き換えごとに増えた分を足して見る。
 6. **`:set` の表。** `shiftwidth`（`sw`）・`expandtab`（`et`）・`shiftround`（`sr`）を「変えられる」行にし、値は `ExWindowState.indent` から読む（`sw+=` の計算・`et!` `inv` の反転・`?`・`&`・`<` は表の今の読みのまま乗る）。置いた値は `ExResult.indent` に載り、複数の引数の `:set sw=4 et` は左から順に重ねる（`wrapscan` と同じ形）。controller は保存せずに窓の記憶へ写す。数でない値は今の数の option の形（`invalid_argument`）で断る。負・範囲の外の `sw` は Vim と同じく断ったうえで sw を 8 に戻す（答えは sw=8 の `indent` と止まった理由 `stopped` を持ち、controller は値を写してから知らせて断る・`shift_width_refusal`・#2091 のレビュー R3）。`tabstop` と `magic` は今までどおり「同じ値なら受け、違えば断る」。`:` の一覧の候補に `set shiftwidth=` `set expandtab` `set noexpandtab` `set shiftround` `set noshiftround` を足す。`:setlocal` `:setglobal` は今までどおり `:set` と同じに読む（分けて読むのは次の段・決めた 1）。
 7. **言語サーバーの整形の値。** `FormattingOptions` の `insertSpaces` は `expandtab`、`tabSize` は expandtab なら `vim_shift_columns`、そうでなければ `vim_tab_stop`（8）を渡す。
-8. **通常モード（Vim でないモード）の Tab と Enter は変えない**（D82）。値が効くのは Vim のモードの engine と、整形の値だけ。
+8. **通常モード（Vim でないモード）の Tab と Enter は変えない**（D82）。値が効くのは Vim のモードの engine と、整形の値だけ。（D144 と 2026-12-10 の追補 #2250 で改めた: 通常モードの Tab / Shift+Tab / Backspace は VS Code の形で、この値が効く。Enter は変えない）
 
 ## 強制
 
@@ -57,7 +57,7 @@ Vim の字下げは幅 8 の Tab に固定してあった。`vim_shift_width` �
 1. **値の置き場**: 「設定の既定 ＋ ファイルごとの上書き」。`:set` は今の文書と既定の両方、`:setlocal` は今の文書だけ、`:setglobal` は既定だけを変える。
 2. **既定値は今のまま**（`sw=8`・Tab・Vim の既定）。既定は設定の鍵（`settings.v7`・D91）に保存する。
 3. **推し当て**（`Document::indent_unit`・ADR 0193 の決定 8）は最初からオン。`>>` と Tab のキーに効き、`:set` で明示した値がいつも勝つ。
-4. **通常モード（Vim でないモード）の Tab は今のまま**（Tab の 1 文字・D82）。
+4. **通常モード（Vim でないモード）の Tab は今のまま**（Tab の 1 文字・D82）。（D144 と 2026-12-10 の追補 #2250 で改めた）
 5. **`tabstop` は後の段で入れる**（表示と仮想桁の索引と速さのゲート）。`:retab` は入れない。
 
 段 2 の `softtabstop` と INSERT の `<Tab>` `<BS>` `<C-t>` `<C-d>`（`KEY_TABLE` に `<C-t>` の 1 行）は、下調べの段の切り方のまま。
@@ -114,7 +114,7 @@ hide の決め（2026-12-09・1.4.0 に入れる）:「窓を閉じても覚え�
 1. **既定の正本は設定 `EditorSettings`。** 字下げの 1 組は `EditorSettings.indent`（`VimIndent` の `shift_width` `expand_tab` `shift_round` `smart_indent` と、段 B で engine が読む `soft_tab_stop`・既定 0）、'whichwrap' は `EditorSettings.whichwrap`（Vim の文字列・既定 `b,s`）。窓の記憶 `EditorState::vim_indent_` と `vim_whichwrap_` は消し、`EditorState::vim_indent()` `vim_whichwrap()` は設定の値を返す（段 C で「文書の上書き → 推し当て → 既定」を決める純関数 1 本に替える）。`ExWindowState.indent` と `.whichwrap` は今までどおり Ex の読みの口で、値は設定から来る。
 2. **`:set` は保存する**（`autoindent` と同じ道）。`ExResult.indent` と `ExResult.whichwrap` は今の形のまま（段 C で `:setlocal` を分けて読むので、`settings` の欄に畳まない）。controller の `ran_ex_result` は `settings` の欄（あれば）か今の設定に `indent` と `whichwrap` を重ね、`persist_settings` を 1 回だけ通す。保存できなければ今までどおり「Settings could not be saved」で断り、値は変えない。負・範囲の外の `sw` の断り（決定 6・`stopped`）は sw=8 を保存してから知らせて断る（今までの「値を写してから知らせて断る」のまま）。
 3. **鍵は `settings.v8`**（ADR 0170 の 2026-12-09 の追補）: `shiftwidth` `expandtab` `shiftround` `softtabstop` `smartindent` `whichwrap`（と ADR 0051 の追補の `clipboard`）。v7 以前を読んだときは今の既定（`sw=8`・`noet`・`nosr`・`sts=0`・`nosi`・`ww=b,s`）を補う。
-4. **設定の面**: 「編集」の節の最後（設計席の裁定 2026-12-10・その後ろに ADR 0051 の追補のクリップボードの行）に「Vim の字下げの幅」（段の上下・1〜16 の 1 ずつ・範囲の外の値（`:set sw=0` や 32）から送ると範囲の端へ）と「Vim の字下げ（空白 / Tab）」（選ぶ欄）。名前に「Vim の」を付けるのは、表示の節に同じ「字下げの幅」（インデントガイドの段の幅・`indent_guide_width`）が既に在り、値が効くのは Vim のモードだけ（決定 8・D124 の (4)）だから。`:set` の名前は `shiftwidth` `expandtab`（探す欄が照らす）。
+4. **設定の面**: 「編集」の節の最後（設計席の裁定 2026-12-10・その後ろに ADR 0051 の追補のクリップボードの行）に「Vim の字下げの幅」（段の上下・1〜16 の 1 ずつ・範囲の外の値（`:set sw=0` や 32）から送ると範囲の端へ）と「Vim の字下げ（空白 / Tab）」（選ぶ欄）。名前に「Vim の」を付けるのは、表示の節に同じ「字下げの幅」（インデントガイドの段の幅・`indent_guide_width`）が既に在り、値が効くのは Vim のモードだけ（決定 8・D124 の (4)）だから。（2026-12-10 の追補 #2250 で名前を改めた: 値が通常モードにも効くので「Vim の」を外し、幅はインデントガイドの行と分けて「編集の字下げの幅」・もう 1 つは「字下げ（空白 / Tab）」）`:set` の名前は `shiftwidth` `expandtab`（探す欄が照らす）。
 5. **一覧 `session.v2` と自動退避には書かない**（今までどおり）。
 
 強制: `nib_adapter_tests`（v8 の往復・v7 以前の補い・v7 に v8 の鍵が在れば拒む）・`--ex-settings`（`:set sw=4 et` が設定を変えて保存する・保存できなければ値を変えない）・`--settings-panel` と `--settings-choice`（2 つの行）。
@@ -137,3 +137,42 @@ hide の決め（2026-12-09・1.4.0 に入れる）:「窓を閉じても覚え�
 12. **測った違い（直さない）**: 畳んだ後の `'[` は Vim では畳んだ Tab の頭（`ab  ` で `A<Tab>x<Esc>`[` は桁 3）、Nib は打った文字の頭（桁 4）。Vim は `'[` を下げた `Insstart` から決める。fixture にはせず、#1991 の報告に残す（レビュー 2 回目の n4）。矩形の `$A<Tab>` で始めの桁より左を畳む形（`ab  \nab  ` で `<C-v>j$A<Tab>x<Esc>`）は Vim も Nib も 1 行目だけが変わる（fixture `soft-tab-block-append-fold`）。
 
 強制: fixture（`settings` の欄に `set sw=… sts=… et` を書いて oracle で測る・`u`・全角・`noexpandtab` の回数・`sts` > 8・矩形の挿入も）・`--ex-settings`（`sts` の読みと保存・割り込みが印を消す・文書の上限）。
+
+## 追補（2026-12-10・#2250・通常モードの Tab / Shift+Tab / Backspace を VS Code に合わせる）
+
+hide の決め（2026-12-10 夜・Issue #2250）: 通常モード（Vim でないモード）の編集の助けは VS Code を手本にする。仕様の **D144**（「通常モードの編集の助けは VS Code を手本にする。基本の操作は Windows の標準のまま。D82 と D124 の (4) を一部改める」・2026-12-10）による。決定 8 と「決めた 4」（通常モードの Tab は Tab の 1 文字）を次の形に改める。Vim のモードは 1 つも変えない。
+
+### VS Code と並べた表
+
+出どころは microsoft/vscode の main `e4a7ad52`（2026-12-10 に取得・`D:/NeNeNib/temp/2250-vscode/`）のソース。「確かめた」はソースを読んで式を写した物、「推し量り」は実機の VS Code で測っていない物（どれもソースの式から導いた答えで、実機での実測はしていない）。VS Code の `tabSize`（Tab の表示の幅）は Nib の 8 の固定（`vim_tab_stop`）、`indentSize` は字下げの幅（`vim_shift_columns`）、`insertSpaces` は「空白で字下げ」（`expandtab`）、`editor.useTabStops` は既定のオンに当てる。
+
+| 場面 | VS Code（出どころ） | Nib | 確かさ |
+|---|---|---|---|
+| 選択なしの Tab・空白で字下げ | キャレットの桁から次の `indentSize` の倍数まで空白（`TabOperation._replaceJumpToNextIndent`） | 同じ | 確かめた |
+| 選択なしの Tab・Tab で字下げ | Tab の 1 文字（同上） | 同じ（今の `InsertText` の道のまま・1 バイトも変えない） | 確かめた |
+| 空白と Tab だけの行（空の行も）の選択なしの Tab | 行が「1 段の字下げ」（`normalizeIndentation('\t')`）で始まらなければ行の全体をそれに置き換える。言語の字下げの規則（`indentationRules`・`onEnterRules`）があれば前の行から継いだ字下げ（`_goodIndentForLine`） | 空白で字下げだけ、規則の無い言語の形（行の全体を 1 段の空白に）。Tab で字下げは Issue の決め（今のまま）で Tab の 1 文字（VS Code は `  ` の行を `\t` に置き換える） | 確かめた（言語の規則は Nib に無い） |
+| 1 行の中の選択（行の全体でない）の Tab | 選択を「次の字下げの位置まで」の字で置き換える（選択の始まりの桁から数える） | 同じ | 確かめた |
+| 2 行以上にまたがる選択・1 行の全体の選択の Tab | 選んだ行を 1 段深く（`ShiftCommand`） | 同じ | 確かめた |
+| Shift+Tab（選択の有無に依らない） | いつも行を 1 段浅く（`TypeOperations.outdent` → `ShiftCommand`）。選択なしはキャレットの行 | 同じ（今までは Tab の 1 文字を入れていた） | 確かめた |
+| 1 段の動かし方 | 字下げの桁を止まりへ丸めて 1 段（深く: `nextIndentTabStop`・浅く: `prevIndentTabStop`）。空白で字下げは `indentSize` の止まりで全部空白、Tab で字下げは `tabSize` の止まりで Tab だけ（`shiftIndent` / `unshiftIndent`） | 同じ式（Vim の `shiftround` の `>` `<` と同じ丸めなので `shifted_columns` の 1 本・作り直しは `vim_indent_text`）。Tab で字下げの 1 段は Tab 1 つ（表示の幅 8）で、字下げの幅は効かない | 確かめた |
+| 空の行 | 2 行以上なら深くしない・浅くは字下げの無い行と空の行を飛ばす。1 行だけ（選択の終わりの調整の後）なら空の行も深くする。空白だけの行は深くする | 同じ | 確かめた |
+| 選択の端が行頭にあるとき | 2 行目以降の行頭で終わる選択はその行を含めない（`endColumn === 1`） | 同じ（行コメント #2150 と共用の `ordinary_selected_lines`） | 確かめた |
+| Tab と空白が混ざった行頭 | 桁で数える（Tab は `tabSize` の止まりまで）。作り直すと、空白で字下げは全部空白、Tab で字下げは Tab だけになる | 同じ（`indent_cells`・Tab は 8 の止まり） | 確かめた |
+| 前の行の続きの字下げ（JSDoc の ` * ` など） | 前の行の `onEnterRules` の `appendText` の空白を字下げに数えない | 入れない（Nib に言語の Enter の規則が無い・規則の無い言語の VS Code と同じ） | 確かめた |
+| 字下げの後の選択の形 | 追跡の規則（`nodeAcceptEdit`・選択は端が広がらない `NeverGrowsWhenTypingAtEdges`、選択なしは行末なら前の字・ほかは後ろの字に付く）。始まりの行の字下げの中（直後も含む）から始まる選択の始まりは右へ動かさない（`_selectionStartColumnStaysPut`）。空白だけの行の選択なしの Shift+Tab は作り直した字下げの終わり（`_useLastEditRangeForCursorEndPosition`） | 同じ規則を `ordinary_shifted_selection` に写した（例: 行頭から次の行頭までの選択は同じ行を選んだまま・字下げの後ろのキャレットは同じ字の前・字下げの中で消えた所のキャレットは新しい字下げの終わり） | 確かめた |
+| Backspace（空白で字下げ） | キャレットが行頭でなく行頭の字下げの中（字下げの直後も含む）なら、前の `indentSize` の止まりにいちばん近い字の境（等しければ手前）まで消す（`DeleteOperations.getDeleteLeftRange`・`columnFromVisibleColumn`）。`insertSpaces` に依らない | 空白で字下げのときだけ同じ。消す区間が空になる形（幅 2 で行頭の Tab の直後: 止まりが Tab の後ろの端に近い）は VS Code は何もしないが、Nib は 1 文字消しに戻す | 確かめた |
+| Backspace（Tab で字下げ） | 同上（字下げの中の空白も止まりまで消す） | Issue の決め（既定で今と変えない）で今までどおり 1 文字消し | 確かめた（Issue の決めで違える） |
+| 行の途中の空白の中の Backspace | 字下げの外なので 1 文字（書記素）消し | 今までどおり（通常モードの 1 文字消し） | 確かめた |
+| Tab が入れた空白の自動の削除 | 選択なしの Tab が入れた空白は「自動の空白」で、次の編集で行が空白だけなら消す（`trimAutoWhitespace`・Enter の後の自動の字下げと同じ仕組み） | 入れない（Enter の後の自動の字下げの変更は範囲の外） | 確かめた（範囲の外） |
+| undo | 1 回で戻る | 1 回で戻る（行の編集は `apply_edits_per_piece` の 1 単位・Tab の空白は打った文字と同じく `InsertText` の単位） | 確かめた |
+| 空白だけの行の判定 | `/^\s*$/`（全角空白 U+3000 なども空白） | 空白と Tab だけ（Nib の字下げは空白と Tab・ADR 0193 の決定 7） | 確かめた（違える） |
+
+### 決定
+
+1. **入口は今の鍵の道**（`press_plain_key` の `VK_TAB` が意図 `ShiftIndent{IndentShift}`・Shift で浅く）。操作の表（`EditorOperation`）には載せない（Tab は `OperationKey` に無く、面の入力・補完の面の Tab の確定・Emmet・ゴーストテキストの受け入れより後ろの順を変えない）。Backspace は今の `DeleteText` のまま、controller の `accept(DeleteText)` の入口で「空白で字下げ」の字下げの中だけ `indent_erase_range` が区間を決める。
+2. **形は core の純関数**（`src/core/OrdinaryIndent.hpp`）: `ordinary_selected_lines`・`ordinary_tab_spaces`・`ordinary_blank_line_indent`・`ordinary_shift_edits`・`ordinary_shifted_selection`・`ordinary_indent_erased`。行頭の字下げを読むのは F1 の操作と共用の `leading_indent`（`Retab.hpp` へ出した・窓で読む）、桁は `indent_cells` と `column_advance`、1 段の丸めは Vim の `shifted_columns`（`shift_round` の 1 本）、作り直しは `vim_indent_text`。Vim の engine の状態（`VimState.typed_space` など）は読まない。`softtabstop` は通常モードには効かない（VS Code に無い・幅は `shiftwidth`）。
+3. **値は `EditorState::vim_indent()` の 1 本**（engine の view・整形・Emmet・F1 の操作と同じ・正本は `settings.v8`）。通常モード用の別の設定を作らない。設定の面の名前は「Vim の」を外して「編集の字下げの幅」「字下げ（空白 / Tab）」（英 "Editing Indent Width" "Indent: Spaces / Tabs"・中 「编辑缩进宽度」「缩进（空格 / Tab）」）に改める（設計席の裁定 2026-12-10・`UiMessage` の列挙子と表の順は変えない）。幅に「編集の」を付けるのは、表示の節のインデントガイドの「字下げの幅」と同じ名前にしないため（上の 2026-12-09 の追補の決定 4 の理由の半分）。
+4. **写し方**: 行を動かす編集は `apply_edits_per_piece` の 1 回の置き換え（undo 1 単位・マークともう 1 つの枠は編集ごと・`Edit.restore` は `replace` が書く）。Tab の空白は `InsertText` の道（打った文字と同じ単位・打ったときの粒と言語サーバーの打鍵の入口もそのまま）、空白だけの行の置き換えは `replace` の 1 回。変わる行が無ければ何もしない（知らせない・VS Code と同じ）。入れた後の文書が上限を超えるなら本文を変えずに F1 の操作と同じ知らせ「字下げを変えた後の文書は {上限} までです」。
+5. **今のまま**: 変換中（IME）と格子表示（巨大な行の文書で「はい」と答えた形）の 2 つだけは Tab / Shift+Tab が今までの Tab の 1 文字、Backspace が 1 文字消し（`keeps_plain_indent_keys`）。巨大な行の問いに「いいえ」と答えた文書（折り返さず窓で見せる形）は新しい形で動く。どの道も行を全部は写さない: 行頭の字下げは `leading_indent` が 4 KiB の窓で読んで最初の字下げでない字で止まり、Tab の桁は行頭からキャレットまでだけ（`virtual_columns_before`・索引を持つ本文は索引から引く・Vim の INSERT の Tab と共用の 1 本）、Backspace は直前の 1 バイトが空白か Tab でなければ字下げを読まない。行の全体が空白の巨大な行だけは字下げとして行の全体を読む。全面プレビューは新しい意図を通さない（`passes_full_preview` に書かない・今の `InsertText` の Tab と同じく断る）。入力行・エクスプローラーの面は今までどおり先に鍵を取る。起動と開く道には何も足さない（D67）。
+
+強制: scope `--ordinary-indent`（純関数の答え・選択の形・Backspace の区間・既定の Tab と Backspace のバイト列とキャレットを起点 `aa7edda7` の振る舞いの定数と比べる・空白で字下げの鍵・CRLF・最後の行・全角の後の Tab・選んだ行と undo / redo・`Edit.restore`・マーク・もう 1 つの枠・上限の知らせ・Tab で字下げの選択の追跡・巨大な行の窓の形・Vim のモードと変換中と格子表示）と nib_window_tests の `--completion`（Tab が深く・Shift+Tab が浅く: `tab_indent_shift`）。Vim のモードの fixture（`indent-` `soft-tab-`）は変えない。

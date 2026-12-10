@@ -117,6 +117,7 @@
 #include "SetPreviewPlacement.hpp"
 #include "SettingsChoiceTimeout.hpp"
 #include "SettleRecentTab.hpp"
+#include "ShiftIndent.hpp"
 #include "ShowVersion.hpp"
 #include "SplitPane.hpp"
 #include "StepCompletion.hpp"
@@ -177,5 +178,5 @@ using EditorIntent = std::variant<
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
-    RetabIndent, HoldText, DragText, DropText, CancelTextDrag>;
+    RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent>;
 } // namespace nenenib::application
