@@ -1526,6 +1526,15 @@ void EditorController::interrupt_vim_pause()
     }
 }
 
+void EditorController::interrupt_vim_wait_for_open()
+{
+    interrupt_vim_pause();
+    if (state_.vim().easy_motion.has_value())
+    {
+        dropped_easymotion();
+    }
+}
+
 // Vim の鍵による移動。入力記録を残すか捨てるかは engine が決めている（insert_moved が捨て、
 // i a I A の入りは残す）ので、ここは undo の単位を切るだけにする（ARC-004）。
 void EditorController::perform(const core::VimMoveTo &effect)
