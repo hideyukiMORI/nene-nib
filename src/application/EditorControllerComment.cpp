@@ -7,6 +7,7 @@
 #include "EditMode.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
+#include "OrdinaryIndent.hpp"
 #include "QuantityText.hpp"
 #include "Selection.hpp"
 #include "TextBuffer.hpp"
@@ -24,21 +25,6 @@ namespace nenenib::application
 {
 namespace
 {
-using CommentedLines = std::pair<core::LineNumber, core::LineNumber>;
-
-// 対象の行（追補 A4-1）。キャレットの行か、選択の掛かる行の全部。選択の終わりが 2
-// 行目以降の行頭なら その行は含めない（行を丸ごと選んだ形・VS Code と同じ）。
-[[nodiscard]] CommentedLines commented_lines(const core::TextBuffer &text,
-                                             const core::Selection &selection)
-{
-    const core::OffsetRange range = core::selection_range(selection);
-    const core::LineNumber first = text.line_containing(range.begin);
-    const core::LineNumber last = text.line_containing(range.end);
-    const bool ends_at_line_start = core::has_selection(selection) && last.value > first.value &&
-                                    range.end == text.line_start(last);
-    return CommentedLines{first, ends_at_line_start ? core::LineNumber{last.value - 1} : last};
-}
-
 // 位置を編集に沿って写す（追補 A4-2）。編集は本文の順。前に入った字の分だけずらし、外した区間の中の
 // 位置は区間の頭へ。ちょうど入れる位置にある位置は、後ろの端（trailing）だけ入れた字の後ろへ送る。
 [[nodiscard]] core::Offset mapped_offset(core::Offset at, std::span<const core::VimBlockEdit> edits,
@@ -94,7 +80,10 @@ void EditorController::accept(const ToggleComment &)
         return;
     }
     const core::Selection before = state_.selection();
-    const auto [first, last] = commented_lines(state_.text(), before);
+    // 対象の行（追補 A4-1）。キャレットの行か、選択の掛かる行の全部。選択の終わりが 2 行目以降の
+    // 行頭なら その行は含めない（行を丸ごと選んだ形・VS Code と同じ・Tab / Shift+Tab と共用の 1
+    // 本・ #2250）。
+    const auto [first, last] = core::ordinary_selected_lines(state_.text(), before);
     const std::vector<core::VimBlockEdit> edits =
         core::comment_line_edits(state_.text(), first, last, tokens.value());
     if (edits.empty())

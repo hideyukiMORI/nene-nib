@@ -130,8 +130,8 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 |---|---|---|---|
 | 「Vim」モードで改行したとき、前の行の字下げをコピーする | `:set autoindent`（`ai`） | 自動の字下げ | オフ |
 | 言語サーバーを使う | `:set lsp`・`:set nolsp` | 言語サーバー（LSP） | オフ |
-| 「Vim」モードで、`>` `<` が字下げを動かす桁の数を決める（面では 1〜16・`:set` では 0（タブの幅 8 に従う）以上・1.4.0 から） | `:set shiftwidth=4`（`sw=4`） | Vim の字下げの幅 | 8 |
-| 「Vim」モードで、字下げをタブ文字ではなく空白で書く（1.4.0 から） | `:set expandtab`（`et`）・`:set noexpandtab` | Vim の字下げ（空白 / Tab） | オフ（Tab） |
+| 「Vim」モードの `>` `<` と、「通常」モードの `Tab` `Shift+Tab`（空白で字下げのとき）が字下げを動かす桁の数を決める（「通常」モードは 1.4.0 から・面では 1〜16・`:set` では 0（タブの幅 8 に従う）以上・1.4.0 から） | `:set shiftwidth=4`（`sw=4`） | Vim の字下げの幅 | 8 |
+| 「Vim」モードと「通常」モードの `Tab` キーで、字下げをタブ文字ではなく空白で書く（1.4.0 から） | `:set expandtab`（`et`）・`:set noexpandtab` | Vim の字下げ（空白 / Tab） | オフ（Tab） |
 | 「Vim」モードで、`>` `<` の字下げを `shiftwidth` の倍数にそろえる（1.4.0 から） | `:set shiftround`（`sr`） | なし | オフ |
 | 「Vim」モードで、新しい行の字下げを C の書き方に合わせる（1.4.0 から） | `:set smartindent`（`si`） | なし | オフ |
 | 「Vim」モードで、INSERT の `Tab` と `Backspace` が止まる幅（0 は使わない・負は `shiftwidth`・1.4.0 から） | `:set softtabstop=4`（`sts`） | なし | `0` |

@@ -598,6 +598,10 @@ records in `docs/quality/`.
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,
   [ADR 0196](docs/adr/0196-vim-indent-shiftwidth-expandtab-shiftround-from-the-window.md); no key yet).
+  *New in 1.4.0*: in ordinary mode `Tab`, `Shift+Tab` and `Backspace` indent as VS Code does: with `expandtab`
+  `Tab` types spaces to the next `shiftwidth` stop and `Backspace` in the leading indentation goes back one stop;
+  `Tab` on a selection over several lines (or a whole line) and `Shift+Tab` move the lines one level, in one undo
+  step. With the default (Tabs) `Tab` and `Backspace` without a selection are unchanged (#2250, ADR 0196).
   Ctrl + wheel, the encoding choice and the full Markdown preview are listed
   above. Ordinary mode also takes Ctrl+N (new tab), Ctrl+Insert / Shift+Insert / Shift+Delete (copy / paste /
   cut) and Ctrl+Shift+Z (redo). *New in 1.1.0*: a right-click in the text, Shift+F10 or the menu key opens a

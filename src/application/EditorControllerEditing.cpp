@@ -661,6 +661,18 @@ void EditorController::accept(const CancelSelection &)
 
 void EditorController::accept(const DeleteText &intent)
 {
+    // 通常モードの「空白で字下げ」の Backspace は、行頭の字下げの中なら前の字下げの位置まで消す
+    // （#2250・VS Code の useTabStops）。「Tab で字下げ」と当たらない所は今までの 1 文字消し。
+    if (intent.unit == core::DeleteUnit::character &&
+        intent.direction == core::DeleteDirection::backward)
+    {
+        const auto erased = indent_erase_range();
+        if (erased.has_value())
+        {
+            replace(erased.value(), std::string_view{}, core::EditBoundary::separate);
+            return;
+        }
+    }
     const auto selected = core::selection_range(state_.selection());
     const auto range = core::is_empty(selected)
                            ? deletion_range(state_.text(), selected.begin, intent, state_.mode())

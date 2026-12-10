@@ -10,6 +10,7 @@
 #include "EditMode.hpp"
 #include "EditorIntent.hpp"
 #include "EditorOperation.hpp"
+#include "IndentShift.hpp"
 #include "KeyChord.hpp"
 #include "KeyMotion.hpp"
 #include "KeyVimSpecial.hpp"
@@ -22,6 +23,7 @@
 #include "SearchHop.hpp"
 #include "SelectionAnchoring.hpp"
 #include "SettleRecentTab.hpp"
+#include "ShiftIndent.hpp"
 #include "StepCompletion.hpp"
 #include "TabCommand.hpp"
 #include "TabKeyTable.hpp"
@@ -849,8 +851,11 @@ void EditorWindow::press_plain_key(WPARAM word)
     case VK_RETURN:
         send(application::NewLine{});
         return;
+    // Tab と Shift+Tab は字下げの鍵（#2250・VS Code に合わせる）。何をするか（Tab の 1 文字・次の
+    // 字下げの位置までの空白・選んだ行を 1 段動かす）は controller が決める。
     case VK_TAB:
-        send(application::InsertText{std::string("\t")});
+        send(application::ShiftIndent{held(VK_SHIFT) ? core::IndentShift::shallower
+                                                     : core::IndentShift::deeper});
         return;
     case VK_ESCAPE:
         // Esc は窓を閉じない。通常モードでは選択を解くだけ（Issue #7）。

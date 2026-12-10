@@ -130,8 +130,8 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 |---|---|---|---|
 | 在“Vim”模式下换行时，沿用上一行的缩进 | `:set autoindent`（`ai`） | 自动缩进 | 关闭 |
 | 使用语言服务器 | `:set lsp`、`:set nolsp` | 语言服务器（LSP） | 关闭 |
-| 在“Vim”模式下，设置 `>` `<` 移动缩进的列数（在“设置”中为 1 到 16，`:set` 还可以设为 0（跟随制表符宽度 8）或更大的值，1.4.0 起） | `:set shiftwidth=4`（`sw=4`） | Vim 缩进宽度 | 8 |
-| 在“Vim”模式下，用空格而不是制表符写缩进（1.4.0 起） | `:set expandtab`（`et`）、`:set noexpandtab` | Vim 缩进（空格 / Tab） | 关闭（Tab） |
+| 设置“Vim”模式下的 `>` `<` 以及“标准”模式下的 `Tab` `Shift+Tab`（用空格缩进时）移动缩进的列数（“标准”模式 1.4.0 起；在“设置”中为 1 到 16，`:set` 还可以设为 0（跟随制表符宽度 8）或更大的值，1.4.0 起） | `:set shiftwidth=4`（`sw=4`） | Vim 缩进宽度 | 8 |
+| 在“Vim”模式下以及“标准”模式下按 `Tab` 键时，用空格而不是制表符写缩进（1.4.0 起） | `:set expandtab`（`et`）、`:set noexpandtab` | Vim 缩进（空格 / Tab） | 关闭（Tab） |
 | 在“Vim”模式下，`>` `<` 把缩进对齐到 `shiftwidth` 的倍数（1.4.0 起） | `:set shiftround`（`sr`） | 无 | 关闭 |
 | 在“Vim”模式下，按 C 的写法设置新行的缩进（1.4.0 起） | `:set smartindent`（`si`） | 无 | 关闭 |
 | 在“Vim”模式下，INSERT 中 `Tab` 和 `Backspace` 停止的宽度（0 表示不使用，负值跟随 `shiftwidth`，1.4.0 起） | `:set softtabstop=4`（`sts`） | 无 | `0` |
