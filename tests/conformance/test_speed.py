@@ -242,7 +242,7 @@ class KeySegmentTests(unittest.TestCase):
                           speed.PREVIEW_BENCH, speed.GIANT_SINGLE_BENCH, speed.LSP_SINGLE_BENCH,
                           speed.MATCHPAREN_BENCH, speed.MINIMAP_BENCH, speed.INDENT_GUIDES_BENCH,
                           speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH,
-                          *speed.COMPLETION_BENCHES),
+                          *speed.COMPLETION_BENCHES, *speed.QUICK_SUGGEST_BENCHES),
                          speed.SINGLE_BENCHES)
         self.assertTrue(set(speed.SINGLE_BENCHES) <= set(speed.BREAKDOWN_BENCHES))
         written = record({})
@@ -819,7 +819,7 @@ class GiantLineTests(unittest.TestCase):
                           *speed.LARGE_FILE_BENCHES, *speed.LSP_BENCHES,
                           speed.MATCHPAREN_BENCH, speed.MINIMAP_BENCH, speed.MINIMAP_BURST_BENCH,
                           speed.INDENT_GUIDES_BENCH, speed.LIST_BENCH, speed.BRACKET_COLORS_BENCH,
-                          *speed.COMPLETION_BENCHES),
+                          *speed.COMPLETION_BENCHES, *speed.QUICK_SUGGEST_BENCHES),
                          speed.OPTIONAL_BENCHES)
         self.assertFalse(set(speed.OPTIONAL_BENCHES) & set(speed.BENCHES))
         self.assertIn(speed.GIANT_OPEN_BENCH, speed.BREAKDOWN_BENCHES)
@@ -1724,6 +1724,76 @@ class CompletionGhostBenchTests(unittest.TestCase):
 
     def test_the_completion_benches_are_recorded_only(self):
         for name in speed.COMPLETION_BENCHES:
+            for flag in ("--adopt", "--check"):
+                with self.subTest(name=name, flag=flag), \
+                        mock.patch.object(sys, "argv", ["measure-speed.py", flag, "--bench", name]), \
+                        contextlib.redirect_stderr(io.StringIO()), \
+                        self.assertRaises(SystemExit) as stopped:
+                    speed.main()
+                self.assertEqual(2, stopped.exception.code)
+
+
+class QuickSuggestBenchTests(unittest.TestCase):
+    """#2257 (ADR 0200 decisions 7 and 10): the word-start A/B, optional and recorded only."""
+
+    def test_the_two_benches_are_optional_single_keys_and_never_compared(self):
+        self.assertEqual(("lsp-quick-suggest-off-key", "lsp-quick-suggest-key"),
+                         speed.QUICK_SUGGEST_BENCHES)
+        for name in speed.QUICK_SUGGEST_BENCHES:
+            with self.subTest(name=name):
+                self.assertIn(name, speed.OPTIONAL_BENCHES)
+                self.assertIn(name, speed.SINGLE_BENCHES)
+                self.assertNotIn(name, speed.BENCHES)
+        values = {name: {"medianMs": 9000.0} for name in speed.QUICK_SUGGEST_BENCHES}
+        recorded = {name: {"medianMs": 1.0} for name in speed.QUICK_SUGGEST_BENCHES}
+        self.assertEqual(([], []), speed.compare(REFERENCE, values, recorded))
+
+    def test_each_bench_writes_its_own_profile_with_the_silent_server(self):
+        server = Path("C:/b") / speed.LSP_SERVER
+        written = {}
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(speed, "OUTPUT", Path(folder)), \
+                mock.patch.dict(os.environ, {"LOCALAPPDATA": str(Path(folder) / "own")}):
+            for name in speed.QUICK_SUGGEST_BENCHES:
+                environment = speed.quick_suggest_environment({}, server, name)
+                self.assertTrue(environment["LOCALAPPDATA"].endswith(
+                    speed.QUICK_SUGGEST_PROFILES[name]))
+                written[name] = (Path(environment["LOCALAPPDATA"]) / "NeNeNib" /
+                                 "settings.v8").read_text(encoding="utf-8")
+        self.assertFalse(set(speed.QUICK_SUGGEST_PROFILES.values()) & {
+            speed.LSP_PROFILE, *speed.COMPLETION_PROFILES.values()})
+        for name, text in written.items():
+            with self.subTest(name=name):
+                self.assertIn("\nlsp=on\n", text)
+                self.assertIn(f'lsp.cpp.command="{server}" --silent\n', text)
+        self.assertIn("\nfeatures=quicksuggest\n", written[speed.QUICK_SUGGEST_BENCH])
+        self.assertIn("\nfeatures=no_quicksuggest\n", written[speed.QUICK_SUGGEST_OFF_BENCH])
+        self.assertEqual({name: "--silent" for name in speed.QUICK_SUGGEST_BENCHES},
+                         speed.server_arguments(speed.QUICK_SUGGEST_BENCHES))
+
+    def test_the_trial_sends_the_word_starts_and_takes_no_snapshot(self):
+        process = mock.Mock()
+        boundaries = {name: mock.Mock() for name in
+                      ("start", "report_path", "raise_window", "take_foreground", "covered_by",
+                       "await_language_server", "await_quiet", "press_chord", "close",
+                       "dismiss_dialog", "stop", "observed_marks", "write_text", "capture_png")}
+        boundaries["start"].return_value = process, 123, []
+        boundaries["take_foreground"].return_value = True
+        boundaries["covered_by"].return_value = None
+        boundaries["await_quiet"].return_value = True
+        boundaries["press_chord"].return_value = True
+        boundaries["dismiss_dialog"].return_value = True
+        boundaries["observed_marks"].return_value = []
+        with mock.patch.multiple(speed, **boundaries), contextlib.redirect_stdout(io.StringIO()):
+            result = speed.completion_trial(Path("exe"), {}, Path("folder"), Path("c.cpp"),
+                                            speed.LSP_SERVER, speed.QUICK_SUGGEST_KEYS)
+        self.assertEqual((None, {}), result)
+        self.assertEqual(["w", " ", "a"], [call.args[1] for call in
+                                           boundaries["write_text"].call_args_list])
+        boundaries["capture_png"].assert_not_called()
+
+    def test_the_quick_suggest_benches_are_recorded_only(self):
+        for name in speed.QUICK_SUGGEST_BENCHES:
             for flag in ("--adopt", "--check"):
                 with self.subTest(name=name, flag=flag), \
                         mock.patch.object(sys, "argv", ["measure-speed.py", flag, "--bench", name]), \

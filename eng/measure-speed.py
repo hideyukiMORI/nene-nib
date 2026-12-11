@@ -143,6 +143,17 @@ before the measured keystroke (outside its span) for review, as the palette benc
                             that trial with features=ghosttext; the A/B against
                             completion-face-single-key is the increment of the ghost text
 
+Two more optional benches measure the word-start completion (#2257, ADR 0200 decisions 7 and 10)
+under the lsp-single-key conditions (the C++ document, the fake --silent server that answers a
+completion request with null, recorded only and never compared with the eight). Each writes its own
+profile, presses Ctrl+End, and sends `w` (a word start: with the switch on it asks once and the null
+answer closes the face), the warmup space and the measured `a` (the next word start), each after the
+window thread went quiet:
+
+  lsp-quick-suggest-off-key that trial with features=no_quicksuggest (no request)
+  lsp-quick-suggest-key     that trial with features=quicksuggest; the A/B against
+                            lsp-quick-suggest-off-key is the increment of the word-start request
+
 Five more optional benches measure split (ADR 0120 decisions 2-7, ADR 0148 decision 14) and are
 never compared with the reference: split-single-key-100 (S, one pane) and
 split-pane-key-100-{same,other}-{vertical,horizontal} (P, two panes made with Ctrl+backslash or
@@ -389,11 +400,24 @@ COMPLETION_ARGUMENT = f"--completion {COMPLETION_ITEMS}"
 COMPLETION_TRIGGER = "."
 COMPLETION_WARMUP = "f"
 COMPLETION_MEASURED = "a"
+# 名前の打ち始めで開く面の A/B（#2257・ADR 0200 の決定 7・10）。--bench で名指ししたときだけ測り、基準値に
+# 載せない（オンの費用は別の基準・D60 と同じ考え）。替え玉は lsp-single-key と同じ --silent（補完の要求に
+# null で答える）で、違うのは features= に quicksuggest が在るかだけ。off との差が語の頭の要求の増分。
+QUICK_SUGGEST_OFF_BENCH = "lsp-quick-suggest-off-key"
+QUICK_SUGGEST_BENCH = "lsp-quick-suggest-key"
+QUICK_SUGGEST_BENCHES = (QUICK_SUGGEST_OFF_BENCH, QUICK_SUGGEST_BENCH)
+QUICK_SUGGEST_PROFILES = {QUICK_SUGGEST_OFF_BENCH: "profile-quick-suggest-off",
+                          QUICK_SUGGEST_BENCH: "profile-quick-suggest"}
+QUICK_SUGGEST_FEATURES = {QUICK_SUGGEST_OFF_BENCH: "no_quicksuggest",
+                          QUICK_SUGGEST_BENCH: "quicksuggest"}
+# 先の語の頭（オンなら 1 通頼み、null の答えで面が閉じる）・ならしの空白・測る語の頭。
+QUICK_SUGGEST_KEYS = (("w", "the first word start"), (" ", "the warmup keystroke"),
+                      ("a", "the measured keystroke"))
 VK_END = 0x23
 OPTIONAL_BENCHES = (*GIANT_BENCHES, *SPLIT_BENCHES, PREVIEW_BENCH, CPP_BENCH,
                     *LARGE_FILE_BENCHES, *LSP_BENCHES, MATCHPAREN_BENCH, MINIMAP_BENCH,
                     MINIMAP_BURST_BENCH, INDENT_GUIDES_BENCH, LIST_BENCH, BRACKET_COLORS_BENCH,
-                    *COMPLETION_BENCHES)
+                    *COMPLETION_BENCHES, *QUICK_SUGGEST_BENCHES)
 # 替え玉のサーバーは測る exe と同じ build の中のもの（tests/adapters/FakeLanguageServerMain.cpp）。
 LSP_SERVER = "nib_fake_language_server.exe"
 LSP_DIAGNOSTICS = 100
@@ -452,7 +476,8 @@ STARTUP_BENCHES = ("startup-first-frame", "open-large-file-16mib", GIANT_OPEN_BE
 KEY_MILESTONES = ("frame_built", "frame_drawn", "frame_presented")
 SINGLE_BENCHES = ("key-to-frame-single", LONG_LINE_BENCH, CPP_BENCH, PREVIEW_BENCH,
                   GIANT_SINGLE_BENCH, LSP_SINGLE_BENCH, MATCHPAREN_BENCH, MINIMAP_BENCH,
-                  INDENT_GUIDES_BENCH, LIST_BENCH, BRACKET_COLORS_BENCH, *COMPLETION_BENCHES)
+                  INDENT_GUIDES_BENCH, LIST_BENCH, BRACKET_COLORS_BENCH, *COMPLETION_BENCHES,
+                  *QUICK_SUGGEST_BENCHES)
 # 記録の breakdown には 16 MiB の打鍵の到着の幅（ARRIVAL_SEGMENT）も同じ形で載せる（#179）。
 BREAKDOWN_BENCHES = (*STARTUP_BENCHES, LARGE_BURST_BENCH, *SINGLE_BENCHES, *LARGE_FILE_BENCHES)
 
@@ -1440,8 +1465,18 @@ def completion_snapshot(window, folder: Path, pid: int) -> None:
 
 
 def completion_trial(executable: Path, environment: dict, folder: Path, document: Path,
-                     server: str) -> tuple[float | None, dict]:
-    """Open the face with the trigger at the document end, then the warmup and one keystroke."""
+                     server: str, keys: tuple | None = None) -> tuple[float | None, dict]:
+    """Open the face with the trigger at the document end, then the warmup and one keystroke.
+
+    keys replaces the three (key, what) pairs after Ctrl+End; the face snapshot is taken only for
+    the completion benches' own keys (the word-start benches have no face before the measured key,
+    #2257).
+    """
+    snapshot = keys is None
+    if keys is None:
+        keys = ((COMPLETION_TRIGGER, "the trigger (the face opens)"),
+                (COMPLETION_WARMUP, "the warmup keystroke"),
+                (COMPLETION_MEASURED, "the measured keystroke"))
     report = report_path(folder, "keys-completion")
     process, window, _ = start(executable, environment,
                                ["--measure", str(report), str(document)], seconds=LARGE_SECONDS)
@@ -1456,12 +1491,10 @@ def completion_trial(executable: Path, environment: dict, folder: Path, document
         time.sleep(SETTLE_SECONDS)
         if not press_chord(window, VK_CONTROL, VK_END):
             raise TrialNotObserved("Ctrl+End could not be sent to the bench window")
-        for key, after in ((COMPLETION_TRIGGER, "the trigger (the face opens)"),
-                           (COMPLETION_WARMUP, "the warmup keystroke"),
-                           (COMPLETION_MEASURED, "the measured keystroke")):
+        for index, (key, after) in enumerate(keys):
             if not await_quiet(window):
                 print(f"Speed: the window thread did not go quiet before {after}")
-            if key == COMPLETION_MEASURED:
+            if snapshot and index == len(keys) - 1:
                 completion_snapshot(window, folder, process.pid)
             write_text(window, key)
         if not await_quiet(window):
@@ -1484,6 +1517,37 @@ def bench_completion(executable: Path, environment: dict, folder: Path, document
         try:
             single, steps = completion_trial(executable, completion, folder, document,
                                              server.name)
+        except (TrialNotObserved, subprocess.TimeoutExpired) as unobserved:
+            print(f"Speed: {unobserved}; repeating the trial ({attempt + 1}/{BURST_ATTEMPTS})")
+            continue
+        return {name: single}, single_parts(name, steps if single is not None else {})
+    print(f"Speed: no trial was observed in {BURST_ATTEMPTS} attempts; this trial of {name} is"
+          " missing")
+    return {name: None}, {}
+
+
+def quick_suggest_environment(environment: dict, server: Path, name: str) -> dict:
+    """That word-start bench's own profile, its settings.v8 written for this trial (#2257).
+
+    lsp=on with the fake --silent server for cpp (the lsp-single-key server); features=quicksuggest
+    or no_quicksuggest, so the A/B holds whatever the default becomes.
+    """
+    profile = OUTPUT / QUICK_SUGGEST_PROFILES[name]
+    profile.mkdir(parents=True, exist_ok=True)
+    quick = dict(environment, LOCALAPPDATA=str(profile), APPDATA=str(profile))
+    write_settings(quick, {"lsp": "on", "features": QUICK_SUGGEST_FEATURES[name]},
+                   {"cpp": f'"{server}" {LSP_KEYS_ARGUMENT}'})
+    return quick
+
+
+def bench_quick_suggest(executable: Path, environment: dict, folder: Path, document: Path,
+                        server: Path, name: str) -> tuple[dict, dict]:
+    """lsp-quick-suggest-off- / lsp-quick-suggest-key; a trial not observed is repeated (#2257)."""
+    quick = quick_suggest_environment(environment, server, name)
+    for attempt in range(BURST_ATTEMPTS):
+        try:
+            single, steps = completion_trial(executable, quick, folder, document, server.name,
+                                             QUICK_SUGGEST_KEYS)
         except (TrialNotObserved, subprocess.TimeoutExpired) as unobserved:
             print(f"Speed: {unobserved}; repeating the trial ({attempt + 1}/{BURST_ATTEMPTS})")
             continue
@@ -2089,6 +2153,9 @@ def run_benches(executable: Path, environment: dict, folder: Path, names: tuple,
     for name in COMPLETION_BENCHES:
         if name in names:
             yield bench_completion(executable, environment, folder, cpp, server, name)
+    for name in QUICK_SUGGEST_BENCHES:
+        if name in names:
+            yield bench_quick_suggest(executable, environment, folder, cpp, server, name)
     for bench, path in (large_files or {}).items():
         yield bench_large_file_async(executable, environment, folder, path, bench)
 
@@ -2109,7 +2176,7 @@ def measure(build: Path, repetitions: int, bench: str | None = None, grid: bool 
     preview = preview_document(folder) if PREVIEW_BENCH in names else None
     lsp = any(name in names for name in LSP_BENCHES)
     # 補完の 2 本も同じ C++ の文書と同じ build の替え玉（#2137）。
-    completion = any(name in names for name in COMPLETION_BENCHES)
+    completion = any(name in names for name in (*COMPLETION_BENCHES, *QUICK_SUGGEST_BENCHES))
     # LSP の 3 本も構文の色分けと同じ C++ の文書（#995 L1d）。替え玉は測る exe と同じ build から。
     minimap = any(name in names for name in (MINIMAP_BENCH, MINIMAP_BURST_BENCH))
     guides = INDENT_GUIDES_BENCH in names or LIST_BENCH in names
@@ -2197,7 +2264,8 @@ def server_arguments(names) -> dict:
     """The fake server's argument of each bench in names that starts it (#2184 review 3)."""
     arguments = {LSP_SINGLE_BENCH: LSP_KEYS_ARGUMENT, LSP_BURST_BENCH: LSP_KEYS_ARGUMENT,
                  LSP_READY_BENCH: LSP_READY_ARGUMENT,
-                 **{name: COMPLETION_ARGUMENT for name in COMPLETION_BENCHES}}
+                 **{name: COMPLETION_ARGUMENT for name in COMPLETION_BENCHES},
+                 **{name: LSP_KEYS_ARGUMENT for name in QUICK_SUGGEST_BENCHES}}
     return {name: argument for name, argument in arguments.items() if name in names}
 
 
@@ -2456,6 +2524,10 @@ def main() -> int:
                                                   or arguments.values):
         parser.error(f"{arguments.bench} is recorded with --record only; it has no reference"
                      " (#2137)")
+    if arguments.bench in QUICK_SUGGEST_BENCHES and (arguments.adopt or arguments.check
+                                                     or arguments.values):
+        parser.error(f"{arguments.bench} is recorded with --record only; it has no reference"
+                     " (#2257)")
     if arguments.bench == MATCHPAREN_BENCH and (arguments.adopt or arguments.check
                                                 or arguments.values):
         parser.error(f"{MATCHPAREN_BENCH} is recorded with --record only; it has no reference"
