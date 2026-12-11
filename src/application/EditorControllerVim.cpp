@@ -332,6 +332,13 @@ constexpr std::string_view too_long_notice = "E1240: Resulting text too long";
 
 [[nodiscard]] core::VimStep engine_step(const core::VimState &state,
                                         const core::VimEditorView &view,
+                                        const SnippetFieldClear &clear)
+{
+    return core::vim_snippet_field_cleared(state, view, clear.range);
+}
+
+[[nodiscard]] core::VimStep engine_step(const core::VimState &state,
+                                        const core::VimEditorView &view,
                                         const VimStepSource &source)
 {
     return std::visit([&state, &view](const auto &chosen)
@@ -598,8 +605,9 @@ void EditorController::accept(const VimKeyPress &intent)
         return;
     }
     // 言語サーバーが起きていなければ、足すのは真偽 1 つの読みだけ（ADR 0190 の決定 10・#1962）。打
-    // ったときの粒（ADR 0192 の追補・#1979）がオフなら、足すのはもう 1 つの真偽の読みだけ。
-    if (language_servers_.awake != 0 || state_.settings().caret_sparks)
+    // ったときの粒（ADR 0192 の追補・#1979）がオフなら、足すのはもう 1 つの真偽の読みだけ。穴埋めの
+    // 途中（#2258）も同じ入口を通る。
+    if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value())
     {
         typed_vim_key_with_language(intent.key);
         return;
@@ -807,6 +815,10 @@ void EditorController::flush_key_map_pending()
         return;
     }
     const std::vector<core::VimKey> waited = state_.key_map_pending();
+    // 待っていた鍵は使う人が打った鍵なので、タイマー（MapTimeout）や意図の入口（IME の確定・
+    // クリック）で流れても、まだ触っていない場所の既定の字を先に消す（#2258 の 2 回目のレビュー
+    // m1）。再生は別の道（flushed_replay）で、再生の中は replay_depth_ が止める。
+    const ScopedValue<bool> snippet_watch{snippet_watch_, snippet_watch_ || snippet_.has_value()};
     state_ = state_.with_key_map_pending({});
     map_timer_ = MapTimer::stop;
     const auto mode = key_map_mode(waited.front());
@@ -856,6 +868,11 @@ std::optional<core::VimRepeatFailure> EditorController::deliver_vim_key(const co
     if (typed_watch_)
     {
         watched_vim_key(key);
+    }
+    // 穴埋めのまだ触っていない場所は、打った鍵が engine に届く所で既定の字を消す（#2258）。
+    if (snippet_watch_ && snippet_field_cleared_before(key))
+    {
+        return std::nullopt;
     }
     if (!state_.command_input().has_value())
     {

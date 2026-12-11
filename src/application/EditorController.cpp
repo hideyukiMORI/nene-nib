@@ -638,8 +638,9 @@ EditorDelivery EditorController::apply(const EditorIntent &intent)
     settle_transient();
     settle_easymotion(intent);
     settle_start_screen();
-    // 開いている補完の面の絞り直しと、届いた答えの取り込み（ADR 0190 の決定 5）。
-    settle_completion();
+    // 開いている補完の面の絞り直しと、届いた答えの取り込み（ADR 0190 の決定 5）、穴埋めの終わり方
+    // （#2258）。
+    settle_completion_and_snippet();
     keep_vim_character(intent);
     if (is_signal(intent) && caret_anchor_of(state_) != anchor)
     {
@@ -845,6 +846,12 @@ core::OffsetRange EditorController::highlighted_range() const
         return core::selection_range(state_.selection());
     case core::EditMode::vim:
         break;
+    }
+    // Vim の INSERT の「まだ触っていない場所」は選択の面の色で描く（VISUAL には入らない・#2258）。
+    if (snippet_.has_value() && snippet_.value().untouched &&
+        state_.vim().mode == core::VimMode::insert)
+    {
+        return snippet_.value().fields.at(snippet_.value().current).range;
     }
     return core::vim_visual_range(state_.text(), state_.selection(), state_.vim().mode).range;
 }

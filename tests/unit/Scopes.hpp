@@ -84,6 +84,8 @@ void verify_completion_face_scope();
 void verify_vim_insert_completion();
 // 契約 --completion-face の自動で開いた面の確定（#1971・CompletionConfirmTests.cpp）。
 void verify_completion_confirm();
+// SnippetStopsTests.cpp（#2258・補完のスニペットの穴埋め・--completion-face の中）
+void verify_completion_snippets();
 // 契約 --completion-face のゴーストテキスト（#2137・GhostTextTests.cpp）。
 void verify_ghost_text();
 // ゴーストテキストの個別の場合（#2184 のレビュー 7・GhostTextCasesTests.cpp）。verify_ghost_text
@@ -221,6 +223,8 @@ void verify_lsp_rename_scope();
 void verify_lsp_code_action_scope();
 // LspAnswersTests.cpp（#1825・ADR 0190 の決定 4・答えの読み 3 本と URI → パス）
 void verify_lsp_answers_scope();
+// LspSnippetTests.cpp（#2258・スニペットの文法と場所のずれ・--lsp-answers の中）
+void verify_lsp_snippets();
 void verify_lsp_sync_property_scope();
 // LanguageServerTests.cpp（#994・controller の配線と寿命・`:set lsp`・替え玉のサーバー）
 void verify_language_server_contracts();

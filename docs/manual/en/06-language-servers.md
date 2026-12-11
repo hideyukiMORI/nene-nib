@@ -73,6 +73,7 @@ You can choose the rest of a name you have started typing from a list of suggest
 - In a list that opened automatically, `Tab` inserts the chosen suggestion or the top one. `Enter` inserts only a suggestion you chose with `↑` / `↓`. If you press `Enter` without choosing one, you get a normal line break. You can also click a suggestion to insert it.
 - If your input method (IME) uses `Ctrl+Space`, use `Ctrl+I` instead.
 - While the list is open, the text that `Tab` would insert is shown in faint letters after the caret (ghost text). It appears only when the caret is at the end of a line. The faint text is not inserted, so the text does not change until you press `Tab`. If you do not want it, turn it off with **Ghost Text** in **Settings** (`Ctrl+,`) or `:set noghosttext`.
+- When the language server returns a completion with fields to fill (a snippet), for example the arguments of a function, accepting it selects the text of the first field. Typing replaces it, `Tab` moves to the next field and `Shift+Tab` to the previous one. It ends at the last field, with `Esc`, or when the caret moves outside the fields. Vim INSERT mode works the same way: an untouched field is drawn in the selection colour and the first character you type (or `Backspace`) removes its text, and `Esc` goes back to NORMAL. While a macro is being recorded, the plain text is inserted as before. To turn it off, use **Completion Snippets** in **Settings** or `:set nosnippets`.
 
 ### Vim mode
 

@@ -391,6 +391,17 @@ VimStep vim_completion_chosen(const VimState &state, const VimEditorView &view, 
     return detail::change_marked(view, std::move(step));
 }
 
+VimStep vim_snippet_field_cleared(const VimState &state, const VimEditorView &view,
+                                  OffsetRange range)
+{
+    if (state.mode != VimMode::insert || range.begin != view.selection.caret ||
+        range.end.value <= range.begin.value || range.end.value > view.text.size_bytes())
+    {
+        return VimStep{state, VimNoEffect{}};
+    }
+    return detail::change_marked(view, VimStep{state, VimRemoveRange{range}});
+}
+
 VimState vim_completion_settled(const VimState &state)
 {
     if (state.insert_completion == nullptr && state.completion_offer == nullptr)
