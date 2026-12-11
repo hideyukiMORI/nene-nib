@@ -38,10 +38,12 @@
 #include "VimViewport.hpp"
 #include "VisibleLines.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -114,7 +116,7 @@ void verify_token_table()
 // （vim-commentary と Neovim の組み込みの `gc` の形）。
 using ToggleCase = std::tuple<std::string_view, core::Language, std::string_view, const char *>;
 
-constexpr std::array<ToggleCase, 17> toggle_cases{{
+constexpr std::array<ToggleCase, 21> toggle_cases{{
     {"int a;", core::Language::cpp, "// int a;", "a mark and one space go at the line start"},
     {"// int a;", core::Language::cpp, "int a;", "an all-comment range loses the mark and space"},
     {"//int a;", core::Language::cpp, "int a;", "a mark without a following space comes off"},
@@ -142,6 +144,15 @@ constexpr std::array<ToggleCase, 17> toggle_cases{{
     // レビュー m4-8: Tab と空白の混じった字下げは、バイト数の最小の位置に入れる。
     {"\ta\n    b", core::Language::cpp, "\t// a\n //    b",
      "mixed indents take the shallowest count of bytes"},
+    // #2261: 囲む形の言語は、もう囲まれている行に足さない（入れ子を作らない）。行コメントの言語は
+    // 今のまま重ねる（上の "// a\nb" と下の Python の行）。
+    {"<!-- a -->\n<p>", core::Language::html, "<!-- a -->\n<!-- <p> -->",
+     "a block language does not wrap a line that is already wrapped"},
+    {"  /* a */\nb {}", core::Language::css, "  /* a */\n/* b {} */",
+     "a wrapped line keeps its bytes while the others are wrapped at the shallowest indent"},
+    {"# t\n<!-- x -->\n\ny", core::Language::markdown, "<!-- # t -->\n<!-- x -->\n\n<!-- y -->",
+     "Markdown skips the wrapped line and the blank line"},
+    {"# a\nb", core::Language::python, "# # a\n# b", "a line language still marks every line"},
 }};
 
 // 改行で繋いだ行を行の列にする（空の行も 1 行）。
@@ -189,6 +200,34 @@ void verify_toggle_cases()
     return line;
 }
 
+[[nodiscard]] std::size_t filled_lines(const Lines &lines)
+{
+    return static_cast<std::size_t>(
+        std::ranges::count_if(lines, [](const std::string &line)
+                              { return line.find_first_not_of(" \t") != std::string::npos; }));
+}
+
+// 付けた行の範囲の往復。囲む形の言語で、もう囲まれた行を飛ばした範囲（#2261）は元の混ざり方に
+// 戻らない（ADR 0165 の追補の限界）ので、代わりに「飛ばした行のバイトは変えず、もう一度の切り替え
+// は外すだけ（全部の行がコメント・入れ子を作らない）」を縛る。
+[[nodiscard]] bool round_trips(const Lines &lines, const std::vector<core::CommentEdit> &edits,
+                               const core::CommentTokens &tokens)
+{
+    const Lines once = toggled(lines, tokens);
+    const std::size_t filled = filled_lines(lines);
+    if (!tokens.line.empty() || edits.size() == 2 * filled)
+    {
+        return toggled(once, tokens) == lines;
+    }
+    const auto again = core::comment_toggled(once, tokens);
+    const auto kept =
+        std::ranges::count_if(std::views::iota(std::size_t{0}, lines.size()),
+                              [&](std::size_t index) { return once.at(index) == lines.at(index); });
+    return std::ranges::all_of(again,
+                               [](const core::CommentEdit &edit) { return edit.text.empty(); }) &&
+           static_cast<std::size_t>(kept) == lines.size() - edits.size() / 2;
+}
+
 // 追補 A2-6: 付けたら、もう一度の切り替えで元のバイト列に戻る（ランダムな行・4 種の記号）。
 void verify_round_trip_property()
 {
@@ -211,7 +250,7 @@ void verify_round_trip_property()
             continue;
         }
         ++added;
-        if (toggled(toggled(lines, tokens), tokens) != lines)
+        if (!round_trips(lines, edits, tokens))
         {
             expect(false, "commenting and toggling again gives the original lines back");
             return;
@@ -456,6 +495,30 @@ void verify_ordinary_round_trip()
     expect(saved(editing, html_path) == body, "toggling twice gives back the same bytes");
 }
 
+// #2261: 囲む形の言語で囲まれた行と囲まれていない行を混ぜた選択は、囲まれていない行だけを囲む
+// （入れ子を作らない）。もう一度で全部が外れる（元の混ざり方には戻らない・追補の限界）。行コメント
+// の言語は今のまま全部の行に重ねる。
+void verify_ordinary_mixed_selection()
+{
+    const std::string body = "<!-- <p>a</p> -->\r\n<p>b</p>\r\n";
+    Editing editing;
+    open_at(editing, html_path, body);
+    auto &controller = editing.controller();
+    applied(controller, app::SelectAll{});
+    applied(controller, app::ToggleComment{});
+    expect(saved(editing, html_path) == "<!-- <p>a</p> -->\r\n<!-- <p>b</p> -->\r\n",
+           "Ctrl+/ on a mixed HTML selection wraps only the unwrapped line");
+    applied(controller, app::ToggleComment{});
+    expect(saved(editing, html_path) == "<p>a</p>\r\n<p>b</p>\r\n",
+           "Ctrl+/ again unwraps every line");
+    Editing python;
+    open_at(python, python_path, "# a\r\nb\r\n");
+    applied(python.controller(), app::SelectAll{});
+    applied(python.controller(), app::ToggleComment{});
+    expect(saved(python, python_path) == "# # a\r\n# b\r\n",
+           "a line language still marks every line of a mixed selection");
+}
+
 // 追補 A4-3: 記号の無い言語は本文を変えずに 1 行知らせる（保存は知らせを置き換えるので先に読む）。
 // Vim のモードでは何もしない（Vim は `gc`）。
 void verify_ordinary_refusals()
@@ -505,6 +568,11 @@ void verify_vim_keys()
            "blockwise VISUAL gc works on whole lines");
     expect(vim_after(python_path, "# a\n#   b\n", "gcj") == "a\n  b\n",
            "gc takes the comments off when every line is a comment");
+    // #2261: 囲む形の言語は、もう囲まれている行に足さない。行コメントの言語は全部に重ねる。
+    expect(vim_after(html_path, "<!-- a -->\nb\n", "gcj") == "<!-- a -->\n<!-- b -->\n",
+           "gc in HTML wraps only the line that is not wrapped yet");
+    expect(vim_after(python_path, "# a\nb\n", "gcj") == "# # a\n# b\n",
+           "gc in a line language still marks every line");
     // レビュー m4-9・m4-10: 回数は文書の終わりで切る・回数は動きにも前にも書ける。
     expect(vim_after(python_path, "a\nb\nc\n", "5gcc") == "# a\n# b\n# c\n",
            "a count past the last line stops at the last line");
@@ -641,6 +709,7 @@ void verify_comment_contracts()
     verify_ordinary_undo_caret();
     verify_ordinary_other_pane();
     verify_ordinary_round_trip();
+    verify_ordinary_mixed_selection();
     verify_ordinary_refusals();
     verify_vim_keys();
     verify_vim_effects();
