@@ -4,6 +4,7 @@
 #include "Document.hpp"
 #include "DocumentSync.hpp"
 #include "DocumentUri.hpp"
+#include "FeatureCosts.hpp"
 #include "FileFolder.hpp"
 #include "FilePath.hpp"
 #include "JsonNull.hpp"
@@ -98,19 +99,19 @@ namespace
     return core::JsonValue{std::move(action)};
 }
 
-// client の `textDocument` の能力（ADR 0190 の決定 3）。補完はスニペットを受けず説明は平文、hover
-// は 平文と markdown、定義は LocationLink を受ける。診断は `version`
-// だけを読む（`relatedInformation` `tags` `codeDescription`
-// は読まないので名乗らない）。同期は保存の後の `didSave` を送る（#1961・
+// client の `textDocument` の能力（ADR 0190 の決定 3）。補完のスニペットはスイッチ `snippets`
+// がオンの ときだけ受けると名乗り（#2258・実装した物だけ・#1961）、説明は平文、hover は 平文と
+// markdown、定義は LocationLink を受ける。診断は `version` だけを読む（`relatedInformation` `tags`
+// `codeDescription` は読まないので名乗らない）。同期は保存の後の `didSave` を送る（#1961・
 // 名乗らないと診断を送らないサーバーがある）。
-[[nodiscard]] core::JsonValue text_document_capabilities()
+[[nodiscard]] core::JsonValue text_document_capabilities(bool snippets)
 {
     core::JsonObject synchronization;
     synchronization.emplace_back("didSave", core::JsonValue{true});
     core::JsonObject diagnostics;
     diagnostics.emplace_back("versionSupport", core::JsonValue{true});
     core::JsonObject item;
-    item.emplace_back("snippetSupport", core::JsonValue{false});
+    item.emplace_back("snippetSupport", core::JsonValue{snippets});
     item.emplace_back("documentationFormat", text_list({"plaintext"}));
     core::JsonObject completion;
     completion.emplace_back("completionItem", core::JsonValue{std::move(item)});
@@ -170,8 +171,9 @@ namespace
 
 // `initialize` の params（決定 5）。位置の単位は utf-8 と utf-16 を申し出る。rootUri は起こす
 // 要求の root（設定の root か最初に開いた文書のフォルダ）の URI（ADR 0161 の決定 1）。能力は
-// ADR 0190 の決定 3 と、`window.workDoneProgress`（ADR 0160 の 2026-11-22 の追補）。
-[[nodiscard]] core::JsonValue initialize_params(const std::string &root_uri)
+// ADR 0190 の決定 3 と、`window.workDoneProgress`（ADR 0160 の 2026-11-22 の追補）。snippets は
+// スイッチ `snippets` がオンか（#2258）。
+[[nodiscard]] core::JsonValue initialize_params(const std::string &root_uri, bool snippets)
 {
     core::JsonObject general;
     general.emplace_back("positionEncodings", text_list({"utf-8", "utf-16"}));
@@ -180,7 +182,7 @@ namespace
     window.emplace_back("workDoneProgress", core::JsonValue{true});
     core::JsonObject capabilities;
     capabilities.emplace_back("general", core::JsonValue{std::move(general)});
-    capabilities.emplace_back("textDocument", text_document_capabilities());
+    capabilities.emplace_back("textDocument", text_document_capabilities(snippets));
     capabilities.emplace_back("window", core::JsonValue{std::move(window)});
     capabilities.emplace_back("workspace", workspace_capabilities());
     core::JsonObject params;
@@ -1044,7 +1046,10 @@ void EditorController::receive_server(LanguageServerSlot slot, const ServerStart
         return;
     }
     link.phase = LanguageServerPhase::initializing;
-    send_lsp_request(slot, LspRequestKind::initialize, initialize_params(link.root_uri));
+    send_lsp_request(
+        slot, LspRequestKind::initialize,
+        initialize_params(link.root_uri,
+                          core::feature_enabled(state_.settings(), core::EditorFeature::snippets)));
 }
 
 // 読めない本文は捨てる（段 L0 は寿命の答えだけを読む）。

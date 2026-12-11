@@ -26,8 +26,9 @@ constexpr char ascii_case_gap = 'a' - 'A';
 
 [[nodiscard]] CompletionEntry entry_of(const LspCompletionItem &item)
 {
-    return CompletionEntry{item.label,       item.detail,     item.filter_text,
-                           item.insert_text, item.edit_range, CompletionSource::language_server};
+    return CompletionEntry{item.label,        item.detail,     item.filter_text,
+                           item.insert_text,  item.edit_range, CompletionSource::language_server,
+                           item.snippet_stops};
 }
 
 // 語 word が LSP の候補のどれかと同じ綴りか。
@@ -70,8 +71,8 @@ std::vector<CompletionEntry> completion_entries(std::span<const CompletionEntry>
     {
         if (!spelled(server, word.word))
         {
-            entries.push_back(
-                CompletionEntry{word.word, {}, word.word, word.word, std::nullopt, word.source});
+            entries.push_back(CompletionEntry{
+                word.word, {}, word.word, word.word, std::nullopt, word.source, std::nullopt});
         }
     }
     return entries;

@@ -143,6 +143,7 @@
 #include "LspRequestContext.hpp"
 #include "LspRequestKind.hpp"
 #include "LspResponse.hpp"
+#include "LspSnippetStop.hpp"
 #include "LspWorkspaceEdit.hpp"
 #include "LspWorkspaceEditFailure.hpp"
 #include "MapTimer.hpp"
@@ -205,6 +206,7 @@
 #include "SettingsView.hpp"
 #include "ShiftIndent.hpp"
 #include "SignatureTip.hpp"
+#include "SnippetSession.hpp"
 #include "SplitExtent.hpp"
 #include "SplitLayout.hpp"
 #include "SplitState.hpp"
@@ -360,6 +362,17 @@ class EditorController final
     // Vim の INSERT で補完の面が見えていて、↑↓・PageUp / PageDown を面の行を選ぶ意図 StepCompletion
     // で送るか（#2024）。map の左辺の待ち・変換中・入力行の間は偽（鍵は今までどおり Vim へ）。
     [[nodiscard]] bool completion_takes_arrows() const noexcept;
+    // 穴埋めの途中か（ADR 0200 の 2026-12-11 の追補・#2258）。窓が Vim のモードの Shift+Tab を
+    // ShiftIndent で送るかを決める安い読み（ほかの Shift+Tab は今までどおり Tab の文字）。
+    [[nodiscard]] bool snippet_active() const noexcept;
+    // 穴埋めの状態（試験と frame が読む・無ければ nullptr）。
+    [[nodiscard]] const SnippetSession *snippet() const noexcept;
+    // スニペットの本文 body（LSP のスニペットの文法）を文書の range に入れて穴埋めを始める入口の
+    // 1 本（#2258）。言語サーバーの答えに依らない（自分で登録するスニペット #2182 と Emmet
+    // の跳び先が ここに載る）。入れるのは replace の 1 回（undo の 1 単位）で、2 行目からは range
+    // の始まりの 行の字下げと文書の改行の形にする。スイッチ snippets
+    // がオフなら印を外した平文を入れるだけ。
+    void insert_snippet(const core::OffsetRange &range, std::string_view body);
     // 帯のタブの退避番号の並び（帯の順）とアクティブなタブの位置（ADR 0078 の追補 #1790）。窓が
     // 「ほかのタブを閉じる」「右のタブを閉じる」で次に閉じるタブを引き直す安い読みで、frame を
     // 作らない。
@@ -2084,6 +2097,47 @@ class EditorController final
     [[nodiscard]] std::optional<std::string>
     vim_completion_text(const core::LspRange &typed, core::Offset origin,
                         const core::CompletionEntry &entry) const;
+    // engine の語に直した候補（vim_completion_text の語・スニペットなら場所も語の中に写す）。
+    [[nodiscard]] std::optional<core::CompletionEntry>
+    vim_completion_entry(const core::LspRange &typed, core::Offset origin,
+                         core::CompletionEntry entry) const;
+
+    // -------------------------------------------
+    // スニペットの穴埋め（#2258・EditorControllerSnippet） スイッチ snippets がオンで、Vim
+    // のマクロを録っていないか（録画中は今までどおり平文）。
+    [[nodiscard]] bool snippets_on() const noexcept;
+    // 文書の位置 at の行の字下げ（行頭の空白と Tab）。
+    [[nodiscard]] std::string indent_at(core::Offset at) const;
+    // 印を外した平文 text と場所 stops を range に入れて穴埋めを始める（通常モードの補完の確定と
+    // insert_snippet の 1 本）。
+    void insert_placed_snippet(const core::OffsetRange &range, std::string_view text,
+                               std::span<const core::LspSnippetStop> stops);
+    // 字を入れた位置 at から数えた場所 stops で穴埋めを始め、最初の場所へ行く。場所が最後の場所だけ
+    // なら状態を作らずにそこへ置くだけ。
+    void begin_snippet(core::Offset at, std::span<const core::LspSnippetStop> stops);
+    // index の場所へ行く（通常モードは既定の字を選ぶ・Vim の INSERT
+    // はクリックと同じ道で頭に置く）。 最後の場所なら穴埋めを終える。
+    void land_snippet_field(std::size_t index);
+    // Tab / Shift+Tab を穴埋めが取るか（取ったら次・前の場所へ行って真）。面の確定（D110）の後・
+    // 字下げと Tab の文字の前に読む 1 か所。
+    [[nodiscard]] bool snippet_tab_took(core::IndentShift shift);
+    // Vim の INSERT で打った鍵を穴埋めが取るか（Tab は次の場所・まだ触っていない場所の Backspace と
+    // Del は既定の字を消す・最初の字は既定の字を消してから engine へ）。
+    [[nodiscard]] bool snippet_vim_key_took(const core::VimKey &key);
+    // 編集 1 つの後の場所のずれ（replace の 1 か所から）。今の場所の外の編集なら終わる。
+    void follow_snippet(const core::Edit &edit);
+    // 意図の出口: 文書・モードが変わったか、キャレットが全部の場所の外なら終わる。
+    void settle_snippet();
+    // 意図の出口の補完の面（settle_completion）と穴埋め（settle_snippet）の 2 つ（apply の長さの
+    // 上限のため 1 行にまとめた）。
+    void settle_completion_and_snippet();
+    // Vim の engine の補完の確定（index は engine
+    // の語の位置）の前に、確定で入る候補と語の頭を引く。
+    [[nodiscard]] std::optional<std::pair<core::Offset, core::CompletionEntry>>
+    vim_snippet_choice(std::optional<std::size_t> index) const;
+    // engine の確定の後に、その候補がスニペットなら穴埋めを始める。
+    void
+    begin_vim_snippet(const std::optional<std::pair<core::Offset, core::CompletionEntry>> &choice);
 
     // ---------------------------------------------------------------- 設定の面（ADR 0170・#1016）
     // EditorControllerSettings.cpp の群だけが settings_ を読み書きする（2026-11-18 の追補 2）。
@@ -2712,6 +2766,8 @@ class EditorController final
     std::size_t link_opens_pending_ = 0;
     // 開いている補完の面と、面の通し番号（ADR 0190 の決定 1・5）。
     std::optional<CompletionSession> completion_;
+    // 穴埋めの途中の状態（ADR 0200 の 2026-12-11 の追補・#2258）。
+    std::optional<SnippetSession> snippet_;
     // 文字の掴み（#2186 の段 1）。選択の上で押してから離す・やめるまでの間だけ値を持つ。
     std::optional<TextDrag> text_drag_;
     std::uint64_t completion_sessions_ = 0;

@@ -47,6 +47,8 @@
 #include "LspPosition.hpp"
 #include "LspRange.hpp"
 #include "LspRequestKind.hpp"
+#include "LspSnippet.hpp"
+#include "LspSnippetStop.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenCompletion.hpp"
@@ -286,6 +288,26 @@ void reselect(CompletionSession &session, const core::CompletionEntry &same)
         }
     }
     return detail::with_document_newlines(plain, newline);
+}
+
+// 穴埋めの字の頭の skipped
+// バイト（語の頭より前の字）を落とし、場所をその分だけ前へ寄せる（#2258）。
+// 落とす所に掛かる場所があれば何も変えず偽。
+bool snippet_skipped(core::LspSnippet &placed, std::size_t skipped)
+{
+    const bool kept = std::ranges::all_of(placed.stops, [skipped](const core::LspSnippetStop &stop)
+                                          { return stop.begin >= skipped; });
+    if (!kept || placed.text.size() < skipped)
+    {
+        return false;
+    }
+    for (core::LspSnippetStop &stop : placed.stops)
+    {
+        stop.begin -= skipped;
+        stop.end -= skipped;
+    }
+    placed.text = placed.text.substr(skipped);
+    return true;
 }
 } // namespace
 
@@ -699,6 +721,16 @@ void EditorController::accept(const ChooseCompletion &intent)
         return;
     }
     const auto [range, text] = completion_edit(session, row.value());
+    // スニペットの候補は穴埋めで入れる（#2258・スイッチがオフなら今までどおりの平文）。
+    const core::CompletionEntry &entry = session.entries.at(session.shown.at(row.value()));
+    if (snippets_on() && entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty())
+    {
+        const std::string insert = entry.insert;
+        const std::vector<core::LspSnippetStop> stops = entry.snippet_stops.value();
+        close_completion();
+        insert_placed_snippet(range, insert, stops);
+        return;
+    }
     close_completion();
     if (state_.text().text_range(range.begin, range.end) != text)
     {
@@ -882,7 +914,9 @@ void EditorController::chosen_vim_row(std::size_t index)
     {
         record_triggered_typed(index);
     }
+    const auto snippet = vim_snippet_choice(index);
     static_cast<void>(stepped_vim(VimStepSource{CompletionChoice{index}}));
+    begin_vim_snippet(snippet);
 }
 
 // 自動で開いた面の index 番目の行で確定する（#1971）。面の候補を Ctrl-n で engine の補完へ移し
@@ -987,7 +1021,9 @@ bool EditorController::engine_confirm_took(bool tab)
         {
             return false;
         }
+        const auto snippet = vim_snippet_choice(std::nullopt);
         close_completion();
+        begin_vim_snippet(snippet);
         return true;
     }
     if (!tab || engine.words->empty())
@@ -1106,6 +1142,38 @@ EditorController::vim_completion_text(const core::LspRange &typed, core::Offset 
     return text.starts_with(before) ? std::optional{text.substr(before.size())} : std::nullopt;
 }
 
+// engine の語に直した候補（vim_completion_text の 1
+// 本・範囲は外す）。スニペットの候補は、スイッチが
+// オンで録画中でなければ、語を字下げつきの穴埋めの字（改行は engine の形 LF）にして場所を語の中に
+// 写す（#2258）。語の頭より前の字（textEdit の範囲の頭）に掛かる場所があれば平文のまま。オフ・
+// 録画中は今までどおりの語で、場所を持たない（1 バイトも変えない）。
+std::optional<core::CompletionEntry>
+EditorController::vim_completion_entry(const core::LspRange &typed, core::Offset origin,
+                                       core::CompletionEntry entry) const
+{
+    auto text = vim_completion_text(typed, origin, entry);
+    if (!text.has_value())
+    {
+        return std::nullopt;
+    }
+    std::optional<std::vector<core::LspSnippetStop>> stops = std::move(entry.snippet_stops);
+    entry.snippet_stops.reset();
+    if (snippets_on() && stops.has_value() && !stops.value().empty())
+    {
+        const std::size_t skipped = inserted_text(entry.insert, "\n").size() - text.value().size();
+        core::LspSnippet placed =
+            core::lsp_snippet_placed(entry.insert, stops.value(), indent_at(origin), "\n");
+        if (snippet_skipped(placed, skipped))
+        {
+            text = std::move(placed.text);
+            entry.snippet_stops = std::move(placed.stops);
+        }
+    }
+    entry.insert = std::move(text).value();
+    entry.range.reset();
+    return entry;
+}
+
 // 要求を出したときの「語の頭からキャレットまで」の LSP の範囲。語の頭より前の本文は補完の間に
 // 変わらないので語の頭は今の本文から引き、キャレットは語の頭 ＋ 元の接頭辞の長さ（LSP の単位）。
 // 答えが届いたときに 1 回だけ作る。元の接頭辞が本文に読めなければ空。
@@ -1145,13 +1213,10 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
     std::vector<core::CompletionEntry> server;
     for (const std::size_t position : core::completion_matches(answered, engine->original))
     {
-        core::CompletionEntry entry = answered.at(position);
-        auto text = vim_completion_text(typed.value(), session.origin, entry);
-        if (text.has_value())
+        auto entry = vim_completion_entry(typed.value(), session.origin, answered.at(position));
+        if (entry.has_value())
         {
-            entry.insert = std::move(text).value();
-            entry.range.reset();
-            server.push_back(std::move(entry));
+            server.push_back(std::move(entry).value());
         }
     }
     if (server.empty())
@@ -1180,6 +1245,15 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
     {
         return;
     }
+    // 穴埋めの Tab と「まだ触っていない場所」の鍵は面の確定の後・`map` の表の前（#2258）。
+    if (snippet_vim_key_took(key))
+    {
+        return;
+    }
+    // engine の補完（Ctrl-n）の Ctrl-y の確定がスニペットの候補なら、確定の後に穴埋めを始める。
+    const auto snippet = is_special(key, core::VimSpecialKey::control_y)
+                             ? vim_snippet_choice(std::nullopt)
+                             : std::nullopt;
     // 言語サーバーが running でなく粒もオフなら見張らない（1 文字ごとに文字列を作らない）。
     const bool language = active_language_server().phase == LanguageServerPhase::running;
     {
@@ -1188,6 +1262,10 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
         static_cast<void>(typed_vim_key(key));
     }
     typed_vim_character(language);
+    if (snippet.has_value() && state_.vim().insert_completion == nullptr)
+    {
+        begin_vim_snippet(snippet);
+    }
 }
 
 // engine に流す鍵の 1 つ（deliver_vim_key の頭・typed_watch_ の間だけ）。打った文字として
@@ -1323,16 +1401,10 @@ std::vector<std::optional<core::CompletionEntry>> EditorController::auto_vim_row
     rows.reserve(session.shown.size());
     for (std::size_t index = 0; index < session.shown.size(); ++index)
     {
-        auto text = auto_vim_text(typed, session, index);
-        if (!text.has_value())
-        {
-            rows.emplace_back(std::nullopt);
-            continue;
-        }
-        core::CompletionEntry entry = session.entries.at(session.shown.at(index));
-        entry.insert = std::move(text).value();
-        entry.range.reset();
-        rows.emplace_back(std::move(entry));
+        rows.push_back(typed.has_value()
+                           ? vim_completion_entry(typed.value(), session.origin,
+                                                  session.entries.at(session.shown.at(index)))
+                           : std::nullopt);
     }
     return rows;
 }

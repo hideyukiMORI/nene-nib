@@ -6,6 +6,7 @@
 #include "ExLinesRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "Selection.hpp"
 #include "SubstituteAnswer.hpp"
 #include "VimChangeMark.hpp"
@@ -222,6 +223,14 @@ vim_completion_reoffered(const VimState &state,
 // 鍵ではないのでマクロの録画には積まない。補完が開いていないか index が列の外なら何もしない。
 [[nodiscard]] VimStep vim_completion_chosen(const VimState &state, const VimEditorView &view,
                                             std::size_t index);
+
+// 穴埋めの「まだ触っていない場所」の既定の字を消す 1 歩（#2258・ADR 0200 の 2026-12-11 の追補）。
+// 使う人が INSERT でその場所の最初の字（か Backspace / Del）を打ったとき、controller が鍵の前に
+// 流す。補完の確定（vim_completion_chosen）と同じく鍵ではない出どころで、効果は範囲を消す 1 つ
+// （INSERT の 1 単位に吸収）。`.` の記録とマクロの録画には積まない（`.` は打った字だけを繰り返す・
+// 限界）。INSERT でない・範囲がキャレットから始まらない・空・本文の外なら何もしない。
+[[nodiscard]] VimStep vim_snippet_field_cleared(const VimState &state, const VimEditorView &view,
+                                                OffsetRange range);
 
 // 開いている補完を確定して閉じたあとの状態（#1845）。本文は選んでいた語のままで、鍵で確定した
 // ときと同じに、選んでいた語を打った本文として `.` の記録と回数の鍵の列に足す。engine の外の

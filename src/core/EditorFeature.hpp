@@ -43,6 +43,9 @@ enum class EditorFeature : std::uint8_t
     // ADR 0051 の 2026-12-09 の追補・#2232・settings.v8 の自分の鍵 clipboard・既定オン）。
     clipboard,
     // 選んだ文字をマウスで掴んで動かす（#2186 の段 1・`features=dragdrop`・既定オン）。
-    drag_drop
+    drag_drop,
+    // 言語サーバーの補完のスニペットを穴埋めとして入れ、Tab で場所を回る（ADR 0200 の 2026-12-11 の
+    // 追補・#2258・`features=snippets`・既定オン）。
+    snippets
 };
 } // namespace nenenib::core

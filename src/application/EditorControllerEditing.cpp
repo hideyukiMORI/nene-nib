@@ -461,6 +461,8 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     vim_change_.reset();
     auto next = state_.text().replaced(range.begin, range.end, text);
     const core::Edit edit{range.begin, std::move(removed), text, restore};
+    // 穴埋めの場所のずれ（#2258）。今の場所の外の編集なら穴埋めは終わる。
+    follow_snippet(edit);
     // 足し直した最後の改行の手前に置く（打った本文の終わり）。
     const core::Offset caret{range.begin.value + typed.size()};
     const std::size_t before = state_.history().position();
@@ -656,6 +658,12 @@ void EditorController::accept(const CancelSelection &)
     }
     // 通常モードの Esc は引数の情報の札も消す（#1959・ADR 0191 の決定 6）。
     drop_signature_tip();
+    // 穴埋めの途中の Esc は選択を外さず穴埋めだけを終える（#2258・VS Code と同じ）。
+    if (snippet_.has_value())
+    {
+        snippet_.reset();
+        return;
+    }
     move_caret_to(state_.selection().caret, core::SelectionAnchoring::collapse);
 }
 
@@ -928,6 +936,8 @@ void EditorController::accept(const HistoryAction &intent)
 
 void EditorController::undo_edit()
 {
+    // undo / redo は穴埋めを終える（#2258）。
+    snippet_.reset();
     const auto edit = state_.history().undo();
     if (!edit)
     {
@@ -968,6 +978,8 @@ void EditorController::undo_edit()
 
 void EditorController::redo_edit()
 {
+    // undo / redo は穴埋めを終える（#2258）。
+    snippet_.reset();
     const auto edit = state_.history().redo();
     if (!edit)
     {

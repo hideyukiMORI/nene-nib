@@ -332,6 +332,13 @@ constexpr std::string_view too_long_notice = "E1240: Resulting text too long";
 
 [[nodiscard]] core::VimStep engine_step(const core::VimState &state,
                                         const core::VimEditorView &view,
+                                        const SnippetFieldClear &clear)
+{
+    return core::vim_snippet_field_cleared(state, view, clear.range);
+}
+
+[[nodiscard]] core::VimStep engine_step(const core::VimState &state,
+                                        const core::VimEditorView &view,
                                         const VimStepSource &source)
 {
     return std::visit([&state, &view](const auto &chosen)
@@ -598,8 +605,9 @@ void EditorController::accept(const VimKeyPress &intent)
         return;
     }
     // 言語サーバーが起きていなければ、足すのは真偽 1 つの読みだけ（ADR 0190 の決定 10・#1962）。打
-    // ったときの粒（ADR 0192 の追補・#1979）がオフなら、足すのはもう 1 つの真偽の読みだけ。
-    if (language_servers_.awake != 0 || state_.settings().caret_sparks)
+    // ったときの粒（ADR 0192 の追補・#1979）がオフなら、足すのはもう 1 つの真偽の読みだけ。穴埋めの
+    // 途中（#2258）も同じ入口を通る。
+    if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value())
     {
         typed_vim_key_with_language(intent.key);
         return;
