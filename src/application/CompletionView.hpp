@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Column.hpp"
 #include "CompletionRowView.hpp"
+#include "TextPosition.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +15,9 @@ namespace nenenib::application
 // （最大 core::completion_face_rows・1 行以上）、selected は rows の中の選んでいる行、first は
 // rows の先頭の候補の位置、total は今の接頭辞に当たる候補の数、detailed
 // は当たっている候補のどれかに 補足があること（面の幅を打鍵ごとに変えない）。置き場は ui
-// がキャレットの矩形から core::completion_face_layout で決める。
+// がキャレットの矩形から core::completion_face_layout で決める。origin_column は語の頭（面の
+// origin・ trigger の面では trigger の字の直後）のキャレットの行の桁（1 始まり・ui
+// が面の左端に使う・#2268）。
 struct CompletionView
 {
     std::uint64_t session;
@@ -22,5 +26,6 @@ struct CompletionView
     std::size_t first;
     std::size_t total;
     bool detailed;
+    core::Column origin_column;
 };
 } // namespace nenenib::application

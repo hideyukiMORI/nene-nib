@@ -1117,12 +1117,13 @@ void Direct2DRenderer::draw_block_caret(const application::EditorFrame &frame,
 void Direct2DRenderer::draw_caret(const application::EditorFrame &frame, IDWriteTextLayout *text,
                                   const core::LayoutRect &area, const application::LineView &shown)
 {
+    see_completion_origin(frame, text, area, shown);
     // 動いている間は本文の上に多角形を重ねるので、ふつうのキャレットは描かない（ADR 0192 の決定
     // 4）。打ったときの粒（追補・#1979）は行き先の矩形の中心を覚える。どちらもオフなら真偽の読みだ
     // け。
     if (caret_motion_.on() || caret_sparks_.on())
     {
-        const auto box = caret_box(frame, text, area, shown);
+        const auto box = caret_box(frame.caret, text, area, shown);
         see_caret_sparks(box);
         if (caret_motion_.on() && caret_moves(box))
         {
@@ -1169,22 +1170,21 @@ namespace
 
 // キャレットの行き先の矩形（ADR 0192）。縦棒は draw_bar_caret と同じ bar_of、ブロックは
 // draw_block_caret と同じ block_runs の最初の矩形。引けなければ値なし（ふつうに描く）。
-std::optional<D2D1_RECT_F> Direct2DRenderer::caret_box(const application::EditorFrame &frame,
+std::optional<D2D1_RECT_F> Direct2DRenderer::caret_box(const application::CaretView &caret,
                                                        IDWriteTextLayout *text,
                                                        const core::LayoutRect &area,
                                                        const application::LineView &shown)
 {
-    switch (frame.caret.shape)
+    switch (caret.shape)
     {
     case core::CaretShape::bar:
     {
         LineUtf16Evaluation positions(shown.display.text);
-        const auto column = displayed(shown.display, windowed_column(frame.caret, shown));
-        return bar_of(text, area, positions.units_of(column), frame.caret.affinity)
-            .transform(bar_box);
+        const auto column = displayed(shown.display, windowed_column(caret, shown));
+        return bar_of(text, area, positions.units_of(column), caret.affinity).transform(bar_box);
     }
     case core::CaretShape::block:
-        return block_runs(text, area, shown, frame.caret).transform(first_run_box);
+        return block_runs(text, area, shown, caret).transform(first_run_box);
     }
     std::unreachable();
 }
