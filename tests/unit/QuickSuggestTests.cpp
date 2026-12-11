@@ -5,10 +5,12 @@
 // は先頭）で、答えが 0 件か打った語と 同じ綴りの 1 件だけなら出さない。替え玉
 // ScriptedLanguageServer だけを使い、窓も使わない。
 #include "CaretMotion.hpp"
+#include "ChooseCompletion.hpp"
 #include "ColorSpan.hpp"
 #include "Column.hpp"
 #include "CommitText.hpp"
 #include "CompletionCommitKey.hpp"
+#include "CompletionStep.hpp"
 #include "CompletionView.hpp"
 #include "DeleteDirection.hpp"
 #include "DeleteText.hpp"
@@ -32,6 +34,7 @@
 #include "SelectionAnchoring.hpp"
 #include "ServerMessage.hpp"
 #include "ServerStarted.hpp"
+#include "StepCompletion.hpp"
 #include "SyntaxRole.hpp"
 #include "TestSupport.hpp"
 #include "VimMode.hpp"
@@ -466,16 +469,6 @@ void verify_overlap_requests()
     expect(rows(first) == std::vector<std::string>{"size", "swap"} && requests(incomplete) == 2 &&
                rows(narrowed) == std::vector<std::string>{"swap"},
            "an incomplete word-start answer asks again on the next key and narrows meanwhile");
-
-    // m3: 出し直しの答えを待つ間も、手元の列が打った語と同じ綴りの 1 つなら出さない。
-    Editing spelled(ghost::lsp_settings(true));
-    capable(spelled, false);
-    static_cast<void>(typed(spelled, "s"));
-    static_cast<void>(
-        answered(spelled, R"({"isIncomplete":true,"items":[{"label":"si"},{"label":"swap"}]})"));
-    const auto same = typed(spelled, "i");
-    expect(!same.completion.has_value() && !spelled.controller().completion_open(),
-           "a single row spelled as the typed word is not shown while the refresh is awaited");
 }
 
 // 答えの前のタブの切り替えとキャレットの移動は面を閉じ、遅れた答えを捨てる。貼り付けと日時の差し込み
@@ -537,6 +530,49 @@ void verify_overlap_places()
     expect(both.signature.has_value() && tip.controller().completion_open() && requests(tip) == 1,
            "the first character of an argument opens the face while the signature tip stays");
 }
+// isIncomplete の出し直しを待つ間に、手元の絞りが打った語と同じ綴りの 1 行だけになったら、面は
+// 隠して出し直しは生かす（独立レビューの m3 の裁定）。隠している間の鍵は面が無いときと同じ。答えに
+// ほかの候補があれば出し、同じ綴りの 1 行だけなら閉じる。
+void verify_hidden_spelling()
+{
+    Editing longer(ghost::lsp_settings(true));
+    capable(longer, false);
+    static_cast<void>(typed(longer, "s"));
+    static_cast<void>(
+        answered(longer, R"({"isIncomplete":true,"items":[{"label":"size"},{"label":"swap"}]})"));
+    const auto hidden = typed(longer, "ize");
+    const bool keys_pass = !longer.controller().completion_active() &&
+                           !longer.controller().completion_commits(app::CompletionCommitKey::tab) &&
+                           !longer.controller().completion_commits(app::CompletionCommitKey::enter);
+    expect(!hidden.completion.has_value() && longer.controller().completion_open() && keys_pass &&
+               requests(longer) == 4,
+           "a single row spelled as the typed word is hidden while the refresh is awaited and "
+           "Tab and Enter pass to the text");
+    const std::string before = text_of(longer);
+    static_cast<void>(
+        longer.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    static_cast<void>(longer.controller().apply_frame(app::ChooseCompletion{}));
+    expect(!longer.controller().frame().completion.has_value() && text_of(longer) == before,
+           "the arrow keys and a choice do nothing to the hidden face");
+    const auto more = answered(
+        longer,
+        R"({"isIncomplete":false,"items":[{"label":"size"},{"label":"size_t"},{"label":"size_type"}]})");
+    expect(rows(more) == std::vector<std::string>{"size", "size_t", "size_type"} &&
+               requests(longer) == 4,
+           "the refreshed answer with longer names shows the face");
+
+    Editing same(ghost::lsp_settings(true));
+    capable(same, false);
+    static_cast<void>(typed(same, "s"));
+    static_cast<void>(
+        answered(same, R"({"isIncomplete":true,"items":[{"label":"si"},{"label":"swap"}]})"));
+    static_cast<void>(typed(same, "i"));
+    expect(same.controller().completion_open() && requests(same) == 2,
+           "the refresh is kept alive while the same spelling is hidden");
+    const auto closed = answered(same, R"({"isIncomplete":true,"items":[{"label":"si"}]})");
+    expect(!closed.completion.has_value() && !same.controller().completion_open(),
+           "the refreshed answer with only the same spelling closes the face");
+}
 } // namespace
 
 void verify_quick_suggest()
@@ -551,5 +587,6 @@ void verify_quick_suggest()
     verify_overlap_requests();
     verify_overlap_closing();
     verify_overlap_places();
+    verify_hidden_spelling();
 }
 } // namespace nenenib::tests

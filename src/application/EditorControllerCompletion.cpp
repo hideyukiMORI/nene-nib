@@ -291,7 +291,7 @@ void reselect(CompletionSession &session, const core::CompletionEntry &same)
 
 bool EditorController::completion_active() const noexcept
 {
-    return completion_.has_value() && has_rows(completion_.value());
+    return completion_.has_value() && shows(completion_.value());
 }
 
 bool EditorController::completion_open() const noexcept
@@ -441,11 +441,18 @@ void EditorController::open_triggered_completion(std::string_view typed)
     }
 }
 
-// 面を持ち続けるか。出す行があるか答えを待っていて、打ち始めの面が打った語と同じ綴りの 1 つだけに
-// なっていない（#2257）。
+// 面を持ち続けるか。出す行があるか答えを待っていて、打ち始めの面が答えを待たずに打った語と同じ
+// 綴りの 1 つだけになっていない（#2257）。出し直しを待つ間の同じ綴りの 1 つは隠して持つ（shows）。
 bool EditorController::lives(const CompletionSession &session) const
 {
-    return alive(session) && !spelled_out(session);
+    return alive(session) && (session.awaiting || !spelled_out(session));
+}
+
+// 面を描いて鍵を受けるか。出す行があり、打ち始めの面が同じ綴りの 1 つだけを隠していない（出し直しの
+// 答えを待つ間・#2257 の独立レビューの m3）。隠している間の鍵と描画は面が無いときと同じ。
+bool EditorController::shows(const CompletionSession &session) const
+{
+    return has_rows(session) && !spelled_out(session);
 }
 
 // キャレットの直前の語の頭（席 W の接頭辞の決め方 completion_prefix_start の 1 本）。キャレットの
@@ -615,7 +622,7 @@ void EditorController::merge_completion_answer(CompletionSession &session,
 
 void EditorController::accept(const StepCompletion &intent)
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return;
     }
@@ -637,7 +644,7 @@ void EditorController::accept(const StepCompletion &intent)
 // 面のホイール（#1844 の R1）。窓だけを送り、選んでいる行は見えなくなったら窓の端へ寄せる。
 void EditorController::accept(const ScrollCompletion &intent)
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return;
     }
@@ -669,7 +676,7 @@ EditorController::completion_edit(const CompletionSession &session, std::size_t 
 // 確定しない（改行を通す）、Tab は先頭の候補で確定する（#1971）。
 bool EditorController::completion_commits(CompletionCommitKey key) const
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return false;
     }
@@ -700,7 +707,7 @@ bool EditorController::completion_commits(CompletionCommitKey key) const
 // 候補（面の行のクリック）、無ければ選んでいる候補。
 void EditorController::accept(const ChooseCompletion &intent)
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return;
     }
@@ -818,7 +825,7 @@ void EditorController::offer_vim_completion(const core::VimKey &key)
     }
     // 打鍵で自動に開いた面が出ていれば、その候補から選ぶ（#1962）。答えを待っているだけの自動の
     // 面は取り消して本文の語の補完を開く（下の道）。
-    if (completion_.has_value() && !completion_.value().by_hand && has_rows(completion_.value()) &&
+    if (completion_.has_value() && !completion_.value().by_hand && shows(completion_.value()) &&
         offer_auto_vim_completion())
     {
         return;
@@ -975,7 +982,7 @@ bool EditorController::triggered_confirm_took(const core::VimKey &key)
     {
         return engine_confirm_took(tab);
     }
-    if (completion_.value().by_hand || !has_rows(completion_.value()))
+    if (completion_.value().by_hand || !shows(completion_.value()))
     {
         return false;
     }
@@ -1246,7 +1253,7 @@ bool EditorController::auto_vim_completion_took(const core::VimKey &key)
     // なら Vim のまま。
     if (pressed == core::VimSpecialKey::control_y || pressed == core::VimSpecialKey::control_e)
     {
-        return has_rows(completion_.value()) && auto_closing_key_took(pressed);
+        return shows(completion_.value()) && auto_closing_key_took(pressed);
     }
     if (pressed != core::VimSpecialKey::escape && pressed != core::VimSpecialKey::backspace &&
         pressed != core::VimSpecialKey::control_n && pressed != core::VimSpecialKey::control_p)
@@ -1377,7 +1384,7 @@ EditorController::auto_vim_text(const std::optional<core::LspRange> &typed,
 
 std::optional<std::size_t> EditorController::completion_tab_row() const
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return std::nullopt;
     }
@@ -1506,7 +1513,7 @@ bool EditorController::replaces_before_origin(const CompletionSession &session, 
 
 std::optional<CompletionView> EditorController::completion_view() const
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return std::nullopt;
     }
