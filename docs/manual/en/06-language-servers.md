@@ -70,7 +70,7 @@ You can choose the rest of a name you have started typing from a list of suggest
 
 - If you keep typing while the list is open, the suggestions are narrowed down.
 - While a language server is running, typing certain characters, such as `.`, opens the list automatically.
-- While a language server is running, the list also opens automatically when you start typing a name (at its first character). It does not open in comments, in strings, or in a word that starts with a digit. It is not shown when there are no suggestions or when the only suggestion is the name you typed. If you do not want it, turn it off with **Suggest While Typing** in **Settings** (`Ctrl+,`) or `:set noquicksuggest`.
+- While a language server is running, the list also opens automatically when you start typing a name (at its first character). It does not open in comments, in strings (including the `{}` of a Python f-string and the `${}` of a JavaScript template), or in a word that starts with a digit. It is not shown when there are no suggestions or when the only suggestion is the name you typed. If you do not want it, turn it off with **Suggest While Typing** in **Settings** (`Ctrl+,`) or `:set noquicksuggest`.
 - In a list that opened automatically, `Tab` inserts the chosen suggestion or the top one. `Enter` inserts only a suggestion you chose with `↑` / `↓`. If you press `Enter` without choosing one, you get a normal line break. You can also click a suggestion to insert it.
 - If your input method (IME) uses `Ctrl+Space`, use `Ctrl+I` instead.
 - While the list is open, the text that `Tab` would insert is shown in faint letters after the caret (ghost text). It appears only when the caret is at the end of a line. The faint text is not inserted, so the text does not change until you press `Tab`. If you do not want it, turn it off with **Ghost Text** in **Settings** (`Ctrl+,`) or `:set noghosttext`.
@@ -87,7 +87,7 @@ Use these keys in INSERT.
 | Cancel | `Ctrl+E` | Restores the partial name and closes the list. |
 
 - In INSERT, too, typing one of the language server's trigger characters opens the list automatically. While the list is open, you can choose suggestions with `↑` / `↓`, `PgUp`, and `PgDn`.
-- In INSERT, opening the list when you start typing a name is off at first. To use it, turn on **Suggest While Typing in Vim** in **Settings** or use `:set quicksuggestvim`. It opens only for characters you type yourself, not for `.`, replaying a recording, `:normal!`, or text committed by your input method (IME).
+- In INSERT, opening the list when you start typing a name is off at first. To use it, turn on **Suggest While Typing in Vim** in **Settings** or use `:set quicksuggestvim`. It opens only for characters you type yourself, not for `.`, replaying a recording, `:normal!`, or text committed by your input method (IME). While its list is shown, `Ctrl-n` moves through that list instead of completing words from the document.
 - While the list is open, `Ctrl+P` chooses suggestions. It does not open **Files and Tabs**.
 - In a list that opened automatically, the text that `Tab` would insert is shown in faint letters, as in Basic mode. It is not shown in a list opened with `Ctrl+N`.
 

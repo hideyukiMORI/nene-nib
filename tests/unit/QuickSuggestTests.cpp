@@ -10,6 +10,9 @@
 #include "CommitText.hpp"
 #include "CompletionCommitKey.hpp"
 #include "CompletionView.hpp"
+#include "DeleteDirection.hpp"
+#include "DeleteText.hpp"
+#include "DeleteUnit.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
 #include "EditorFrame.hpp"
@@ -17,10 +20,13 @@
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
 #include "GhostTextSupport.hpp"
+#include "InsertDateTime.hpp"
 #include "InsertText.hpp"
 #include "MoveCaret.hpp"
+#include "NewTab.hpp"
 #include "OpenCompletion.hpp"
 #include "OpenDocument.hpp"
+#include "PasteCommand.hpp"
 #include "QuickSuggest.hpp"
 #include "Scopes.hpp"
 #include "SelectionAnchoring.hpp"
@@ -35,6 +41,7 @@
 #include "VimTestSupport.hpp"
 #include "WorkCompleted.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
@@ -58,6 +65,12 @@ using ghost::typed;
 
 constexpr std::string_view invoked = R"("context":{"triggerKind":1})";
 constexpr std::string_view clangd_command = R"("C:\LLVM\bin\clangd.exe" --log=error)";
+// 補完と引数の情報の両方を名乗る答え（引数の情報は `(` と `,` で頼む）。
+constexpr std::string_view signature_answer =
+    R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["."]},"signatureHelpProvider":{"triggerCharacters":["(",","]}}}})";
+constexpr std::string_view signature_method = "textDocument/signatureHelp";
+constexpr std::string_view add_signature =
+    R"({"activeParameter":0,"activeSignature":0,"signatures":[{"label":"add(int a, int b) -> int","parameters":[{"label":[4,9]},{"label":[11,16]}]}]})";
 constexpr std::string_view word_trigger_answer =
     R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["b"]}}}})";
 
@@ -99,6 +112,40 @@ constexpr std::string_view word_trigger_answer =
 {
     return frame.command_message.has_value() ? std::string(frame.command_message.value().text())
                                              : "";
+}
+
+// 打ち始めの面の要求を消す後退（1 字・語）。
+[[nodiscard]] app::EditorFrame erased(Editing &editing, core::DeleteUnit unit)
+{
+    return editing.controller().apply_frame(app::DeleteText{core::DeleteDirection::backward, unit});
+}
+
+// 補完の n 番目（0 から）の要求に答える（古い要求への遅れた答え）。
+[[nodiscard]] app::EditorFrame answered_at(Editing &editing, std::size_t nth,
+                                           std::string_view result)
+{
+    auto &server = editing.language_server();
+    server.answer(server.requests(completion_method).at(nth), result);
+    return editing.controller().apply_frame(app::WorkCompleted{});
+}
+
+// main.cpp を content で開き、initialize に answer で答えて、キャレットを本文の終わりへ置く。
+void started(Editing &editing, std::string_view answer, std::string_view content)
+{
+    editing.files().hold_at(std::string(ghost::source_path), Bytes{std::string(content)});
+    applied(editing.controller(),
+            app::OpenDocument{core::FilePath::parse(ghost::source_path).value()});
+    editing.language_server().serve(app::ServerStarted{});
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    editing.language_server().serve(app::ServerMessage{std::string{answer}});
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::document_end, core::SelectionAnchoring::collapse});
+}
+
+void moved(Editing &editing, core::CaretMotion motion)
+{
+    applied(editing.controller(), app::MoveCaret{motion, core::SelectionAnchoring::collapse});
 }
 
 [[nodiscard]] std::string last_sent(Editing &editing)
@@ -288,15 +335,7 @@ void verify_quiet_paths()
 
     // trigger が語の字のサーバー（#1844 の M1）: 語の頭の字が trigger なら trigger の 1 通だけ。
     Editing word(quick_settings(true, false));
-    word.files().hold_at(std::string(ghost::source_path), Bytes{std::string("int x;\n")});
-    applied(word.controller(),
-            app::OpenDocument{core::FilePath::parse(ghost::source_path).value()});
-    word.language_server().serve(app::ServerStarted{});
-    static_cast<void>(word.controller().apply_frame(app::WorkCompleted{}));
-    word.language_server().serve(app::ServerMessage{std::string{word_trigger_answer}});
-    static_cast<void>(word.controller().apply_frame(app::WorkCompleted{}));
-    applied(word.controller(),
-            app::MoveCaret{core::CaretMotion::document_end, core::SelectionAnchoring::collapse});
+    started(word, word_trigger_answer, "int x;\n");
     static_cast<void>(typed(word, "b"));
     expect(requests(word) == 1 && contains(last_sent(word), R"("triggerCharacter":"b")"),
            "a word character trigger wins over the word start");
@@ -340,6 +379,164 @@ void verify_vim_insert()
     static_cast<void>(pressed(editing, "<Esc>o// d"));
     expect(requests(editing) == 1, "a word in a comment asks nothing in Vim too");
 }
+// 語を頭まで消して打ち直すと、新しい語の頭で頼み直す（打ち始めの面は空の接頭辞で閉じる）。
+// Backspace（答えの後・待つ間）・Ctrl+Backspace・Vim の `<C-w>`。trigger の面と手で開いた面は
+// 空の接頭辞のまま保つ（今の形）。
+void verify_retyped_word()
+{
+    Editing editing(quick_settings(true, false));
+    capable(editing, false);
+    static_cast<void>(typed(editing, "s"));
+    static_cast<void>(answered(editing, R"([{"label":"size"},{"label":"swap"}])"));
+    static_cast<void>(erased(editing, core::DeleteUnit::character));
+    expect(!editing.controller().completion_open(),
+           "erasing the word to its head closes the word-start face");
+    static_cast<void>(typed(editing, "v"));
+    const auto fresh = answered(editing, R"([{"label":"value"},{"label":"size"}])");
+    expect(requests(editing) == 2 && rows(fresh) == std::vector<std::string>{"value"},
+           "the retyped first character asks again and shows its own answer");
+
+    Editing waiting(quick_settings(true, false));
+    capable(waiting, false);
+    static_cast<void>(typed(waiting, "s"));
+    static_cast<void>(erased(waiting, core::DeleteUnit::character));
+    expect(!waiting.controller().completion_open() &&
+               waiting.language_server().cancelled().size() == 1,
+           "erasing the word while waiting closes the face and cancels the request");
+    static_cast<void>(typed(waiting, "v"));
+    expect(requests(waiting) == 2, "the retyped word asks again after a cancelled request");
+
+    Editing word(quick_settings(true, false));
+    capable(word, false);
+    static_cast<void>(typed(word, "sw"));
+    static_cast<void>(erased(word, core::DeleteUnit::word));
+    static_cast<void>(typed(word, "v"));
+    expect(requests(word) == 2 && word.controller().completion_open(),
+           "Ctrl+Backspace erasing the word lets the next word start ask again");
+
+    Editing vim(quick_settings(false, true));
+    capable(vim, true);
+    static_cast<void>(pressed(vim, "osw"));
+    static_cast<void>(pressed(vim, "<C-w>"));
+    expect(!vim.controller().completion_open(), "Vim's <C-w> to the word head closes the face");
+    static_cast<void>(pressed(vim, "v"));
+    expect(requests(vim) == 2, "the retyped word in Vim INSERT asks again");
+
+    Editing dotted(quick_settings(true, false));
+    capable(dotted, false);
+    static_cast<void>(typed(dotted, "x.s"));
+    static_cast<void>(erased(dotted, core::DeleteUnit::character));
+    expect(dotted.controller().completion_open() && requests(dotted) == 2,
+           "a trigger face keeps its empty prefix");
+
+    Editing by_hand(quick_settings(true, false));
+    capable(by_hand, false);
+    static_cast<void>(typed(by_hand, "ab "));
+    static_cast<void>(ghost::opened(by_hand));
+    static_cast<void>(typed(by_hand, "m"));
+    static_cast<void>(erased(by_hand, core::DeleteUnit::character));
+    expect(by_hand.controller().completion_open(), "a face opened by hand keeps its empty prefix");
+}
+
+// 既定オンの下で別の開き方と重なる筋: 1 字目の直後の Ctrl+Space・isIncomplete の出し直し・答えの
+// 前のタブの切り替えとキャレットの移動・貼り付けと日時の差し込み・語の頭と語の途中・引数の情報の札。
+void verify_overlap_requests()
+{
+    Editing by_hand(ghost::lsp_settings(true));
+    capable(by_hand, false);
+    static_cast<void>(typed(by_hand, "s"));
+    static_cast<void>(ghost::opened(by_hand));
+    expect(requests(by_hand) == 2 && by_hand.language_server().cancelled().size() == 1,
+           "Ctrl+Space right after the first character cancels the word-start request and asks "
+           "again by hand");
+    static_cast<void>(answered_at(by_hand, 0, R"([{"label":"stale"}])"));
+    const auto hand = answered(by_hand, R"([{"label":"size"}])");
+    const std::vector<std::string> hand_rows = rows(hand);
+    expect(std::ranges::find(hand_rows, "size") != hand_rows.end() &&
+               std::ranges::find(hand_rows, "stale") == hand_rows.end(),
+           "the late word-start answer is dropped and the face shows the answer by hand");
+
+    Editing incomplete(ghost::lsp_settings(true));
+    capable(incomplete, false);
+    static_cast<void>(typed(incomplete, "s"));
+    const auto first = answered(
+        incomplete, R"({"isIncomplete":true,"items":[{"label":"size"},{"label":"swap"}]})");
+    static_cast<void>(typed(incomplete, "w"));
+    const auto narrowed = incomplete.controller().frame();
+    expect(rows(first) == std::vector<std::string>{"size", "swap"} && requests(incomplete) == 2 &&
+               rows(narrowed) == std::vector<std::string>{"swap"},
+           "an incomplete word-start answer asks again on the next key and narrows meanwhile");
+
+    // m3: 出し直しの答えを待つ間も、手元の列が打った語と同じ綴りの 1 つなら出さない。
+    Editing spelled(ghost::lsp_settings(true));
+    capable(spelled, false);
+    static_cast<void>(typed(spelled, "s"));
+    static_cast<void>(
+        answered(spelled, R"({"isIncomplete":true,"items":[{"label":"si"},{"label":"swap"}]})"));
+    const auto same = typed(spelled, "i");
+    expect(!same.completion.has_value() && !spelled.controller().completion_open(),
+           "a single row spelled as the typed word is not shown while the refresh is awaited");
+}
+
+// 答えの前のタブの切り替えとキャレットの移動は面を閉じ、遅れた答えを捨てる。貼り付けと日時の差し込み
+// は頼まない。
+void verify_overlap_closing()
+{
+    Editing switched(ghost::lsp_settings(true));
+    capable(switched, false);
+    static_cast<void>(typed(switched, "s"));
+    static_cast<void>(switched.controller().apply_frame(app::NewTab{}));
+    expect(!switched.controller().completion_open(), "switching tabs closes the waiting face");
+    const auto late = answered(switched, R"([{"label":"size"}])");
+    expect(!late.completion.has_value(), "the answer after the tab switch shows nothing");
+
+    Editing moved_away(ghost::lsp_settings(true));
+    capable(moved_away, false);
+    static_cast<void>(typed(moved_away, "s"));
+    moved(moved_away, core::CaretMotion::document_start);
+    const auto away = answered(moved_away, R"([{"label":"size"}])");
+    expect(!moved_away.controller().completion_open() && !away.completion.has_value(),
+           "moving the caret away closes the waiting face and drops the answer");
+
+    Editing pasted(ghost::lsp_settings(true));
+    capable(pasted, false);
+    pasted.clipboard().hold(std::string{"alpha"});
+    static_cast<void>(pasted.controller().apply_frame(app::PasteCommand{}));
+    static_cast<void>(pasted.controller().apply_frame(app::InsertDateTime{}));
+    expect(requests(pasted) == 0 && text_of(pasted) != "int main() {}|",
+           "a paste and an inserted date ask nothing");
+}
+
+// 語の頭に置いたキャレットで打てば 1 通・語の途中は 0 通。引数の情報の札が出ている間も開く。
+void verify_overlap_places()
+{
+    Editing head(ghost::lsp_settings(true));
+    capable(head, false, "int main() {}\nfoo");
+    moved(head, core::CaretMotion::line_start);
+    static_cast<void>(typed(head, "x"));
+    expect(requests(head) == 1, "a character typed at the head of a word asks once");
+    Editing middle(ghost::lsp_settings(true));
+    capable(middle, false, "int main() {}\nfoo");
+    moved(middle, core::CaretMotion::previous_character);
+    static_cast<void>(typed(middle, "x"));
+    expect(requests(middle) == 0, "a character typed inside a word asks nothing");
+
+    Editing tip(ghost::lsp_settings(true));
+    started(tip, signature_answer, "int add(int a, int b);\nint main() {}\n");
+    static_cast<void>(tip.controller().apply_frame(app::InsertText{"add"}));
+    static_cast<void>(tip.controller().apply_frame(app::InsertText{"("}));
+    auto &server = tip.language_server();
+    const auto asked = server.requests(signature_method);
+    expect(asked.size() == 1, "typing ( asks for the signature");
+    if (!asked.empty())
+    {
+        server.answer(asked.back(), add_signature);
+    }
+    static_cast<void>(tip.controller().apply_frame(app::WorkCompleted{}));
+    const auto both = typed(tip, "b");
+    expect(both.signature.has_value() && tip.controller().completion_open() && requests(tip) == 1,
+           "the first character of an argument opens the face while the signature tip stays");
+}
 } // namespace
 
 void verify_quick_suggest()
@@ -350,5 +547,9 @@ void verify_quick_suggest()
     verify_comments_and_strings();
     verify_quiet_paths();
     verify_vim_insert();
+    verify_retyped_word();
+    verify_overlap_requests();
+    verify_overlap_closing();
+    verify_overlap_places();
 }
 } // namespace nenenib::tests

@@ -1995,6 +1995,7 @@ class EditorController final
     // 覚えを書き換えない（#2257）。
     [[nodiscard]] bool quiet_for_suggest(core::Offset at) const;
     // 打ち始めの面で、候補が打った語と同じ綴りの 1 つだけになったか（出さない・#2257）。
+    // isIncomplete の出し直しの答えを待つ間も効かせる（手元の列で同じ綴りの 1 つなら閉じる）。
     [[nodiscard]] bool spelled_out(const CompletionSession &session) const;
     // 面を持ち続けるか（出す行か待つ答えがあり、spelled_out でない）。開く所と出口の 1
     // 本ずつが読む。

@@ -374,13 +374,16 @@ bool EditorController::completion_startable(bool triggered) const
 }
 
 // 開いている面がまだ成り立つか。同じ文書がアクティブで、キャレットが語の頭より前へ行かず、語の
-// 頭からキャレットまでが 1 つの接頭辞のまま（語の文字でない文字を打ったら偽）。
+// 頭からキャレットまでが 1 つの接頭辞のまま（語の文字でない文字を打ったら偽）。打ち始めの面は、
+// 語を頭まで消したら閉じる（次の 1 字目が新しい語の頭として頼み直す・#2257）。trigger の面と
+// 手で開いた面は空の接頭辞のまま保つ。
 bool EditorController::completion_holds(const CompletionSession &session) const
 {
     const core::Offset caret = state_.selection().caret;
     if (!completion_startable(!session.by_hand) ||
         state_.autosave_ids().at(state_.active_tab()) != session.document ||
-        caret < session.origin || caret.value - session.origin.value > typed_limit)
+        caret < session.origin || caret.value - session.origin.value > typed_limit ||
+        (session.word_start && caret == session.origin))
     {
         return false;
     }

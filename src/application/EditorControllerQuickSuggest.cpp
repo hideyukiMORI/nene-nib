@@ -98,7 +98,7 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
 
 bool EditorController::spelled_out(const CompletionSession &session) const
 {
-    if (!session.word_start || session.awaiting || session.shown.size() != 1)
+    if (!session.word_start || session.shown.size() != 1)
     {
         return false;
     }
