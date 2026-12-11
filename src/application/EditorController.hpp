@@ -2099,8 +2099,9 @@ class EditorController final
     // engine の補完の中の ↑↓・PageUp / PageDown を Ctrl-n / Ctrl-p の歩にする（#2024）。
     void step_engine_completion(CompletionStep step);
     // 自動で開いた面（engine の外）の index 番目の候補を、Ctrl-n で engine へ移してから確定する。
-    // index は自動の面の行の位置で、engine の語に直せない候補なら面を閉じるだけ。
-    void choose_auto_vim_row(std::size_t index);
+    // index は自動の面の行の位置で、engine
+    // の語に直せない候補なら面を閉じるだけ（偽・鍵を呑まない）。
+    bool choose_auto_vim_row(std::size_t index);
     // engine の補完の index 番目の候補で確定する（面の行のクリックと同じ 1 歩）。
     void chosen_vim_row(std::size_t index);
     // 打鍵で自動に開いた面の確定で入った語を、打った本文としてマクロの録画に積む（#1971）。
@@ -2895,6 +2896,10 @@ class EditorController final
     std::optional<SnippetSession> snippet_;
     // 補完の追加の編集つきの確定を当てている間だけ真（follow_snippet が編集 1 つずつ写す・#2266）。
     bool snippet_follows_pieces_ = false;
+    // 自動で開いた面の行を確定するために engine
+    // へ移している間だけ真（字を消す追加の編集を持つ候補も 列に残し、面の行と engine
+    // の列の位置を揃える・#2269）。
+    bool auto_row_committing_ = false;
     // 自分で登録するスニペット（ADR 0205）。読んだ列（1 つも無ければ nullptr・面は同じ列を借りて
     // 持つ）、読みを頼んだか・届くのを待っているか・届いた後にもう 1 回読むか、読み直しの操作で
     // 頼んだか、フォルダを開く頼みで結果をまだ採っていない数。

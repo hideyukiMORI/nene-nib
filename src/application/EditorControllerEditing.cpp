@@ -1,8 +1,11 @@
+#include "CompletionEdits.hpp"
 #include "EditorController.hpp"
 #include "EditorControllerDetail.hpp"
 #include "FormattingPieces.hpp"
 #include "PaneView.hpp"
 #include "ReloadedBytes.hpp"
+#include "ScrollState.hpp"
+#include "TextPosition.hpp"
 
 #include "CaretMove.hpp"
 #include "ClipboardText.hpp"
@@ -386,6 +389,46 @@ other_pane_pieces(const FormattingPieces &formatted)
     return {};
 }
 
+// 編集の列（整形・補完の追加の編集・その undo と redo）が窓の先頭の行より上か先頭の行に行を足した・
+// 減らしたとき、先頭をその行数だけ送り、見ている本文を動かさない（キャレットの行は画面の同じ高さ・
+// #2269）。先頭の行頭を列で写すのはもう 1 つの枠（with_other_adjusted）と同じ読み。編集の前の状態で
+// 写した先頭の行頭（top_start_after）を、編集の後の状態に当てる（scroll_kept_at）。列でない編集
+// （打鍵・矩形・読み直し）は値なしで今までどおり（1 打鍵の道に読みを足さない）。窓が文書の頭（1
+// 行目 の最初の画面行）から見ているときも送らない（頭に足した import
+// の行が見えるまま・今までどおり）。
+[[nodiscard]] std::optional<core::Offset> top_start_after(const EditorState &state,
+                                                          const EditLines &lines)
+{
+    const auto *formatted = std::get_if<FormattingPieces>(&lines);
+    if (formatted == nullptr || formatted->pieces.empty() ||
+        (state.scroll().first_visible.value <= 1U && state.scroll().first_row == 0))
+    {
+        return std::nullopt;
+    }
+    return core::offset_after_edits(formatted->pieces,
+                                    state.text().line_start(state.scroll().first_visible));
+}
+
+[[nodiscard]] EditorState scroll_kept_at(EditorState state, std::optional<core::Offset> start)
+{
+    if (!start.has_value())
+    {
+        return state;
+    }
+    ScrollState scroll = state.scroll();
+    const core::TextPosition top = state.text().position_of(start.value());
+    if (top.line == scroll.first_visible)
+    {
+        return state;
+    }
+    if (top.column.value != 0)
+    {
+        scroll.first_row = 0;
+    }
+    scroll.first_visible = top.line;
+    return state.with_scroll(scroll);
+}
+
 // 境界が動いたか（同じ向き・同じ帯の長さで first の長さが違う）。帯の長さが違えば窓の大きさ・面の
 // 幅の変更で、境界を動かしたとは数えない。寸法が届く前（値なし）も数えない。
 [[nodiscard]] bool split_divider_moved(const std::optional<core::SplitExtent> &before,
@@ -485,8 +528,10 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     note_minimap_edit(next, edit);
     language_server_edit(edit);
     adjust_other_by(edit, lines, next);
+    const auto top_start = top_start_after(state_, lines);
     state_ = state_.with_words_edited(edit).with_edit(std::move(next), core::collapsed_at(caret),
                                                       std::move(history), std::move(document));
+    state_ = scroll_kept_at(std::move(state_), top_start);
     follow_caret();
 }
 
@@ -972,8 +1017,10 @@ void EditorController::undo_edit()
     language_server_edit(undone);
     adjust_other_by(undone, lines, next);
     undone_marks(undone, lines);
+    const auto top_start = top_start_after(state_, lines);
     state_ = state_.with_words_edited(undone).with_edit(
         std::move(next), core::collapsed_at(caret), state_.history().undone(), state_.document());
+    state_ = scroll_kept_at(std::move(state_), top_start);
     follow_caret();
 }
 
@@ -1009,9 +1056,11 @@ void EditorController::redo_edit()
                                                : EditLines{core::VimLineMarks::shifted};
     adjust_other_by(redone, lines, next);
     undone_marks(edit.value(), lines);
+    const auto top_start = top_start_after(state_, lines);
     state_ = state_.with_words_edited(edit.value())
                  .with_edit(std::move(next), core::collapsed_at(caret), state_.history().redone(),
                             state_.document());
+    state_ = scroll_kept_at(std::move(state_), top_start);
     follow_caret();
 }
 
