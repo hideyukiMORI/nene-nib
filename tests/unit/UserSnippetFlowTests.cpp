@@ -221,6 +221,13 @@ void verify_vim_tab()
     pressed(recording, "qaimain<Tab><Esc>q");
     expect(vim_body(recording.controller().frame()) == "main\t",
            "while a macro records Tab is not expanded");
+    Editing block(settings_with(true, true));
+    opened(block, "a\nb\nc");
+    read_through_panel(block, python_book());
+    applied(block.controller(), app::SelectEditMode{core::EditMode::vim});
+    pressed(block, "gg<C-v>jjImain<Tab><Esc>");
+    expect(vim_body(block.controller().frame()) == "main\ta\nmain\tb\nmain\tc",
+           "in a block INSERT Tab is not expanded and Esc copies the tab to every line");
 }
 
 // 壊れたファイルの知らせ・読み直し・フォルダを開く頼み。

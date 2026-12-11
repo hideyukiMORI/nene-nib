@@ -973,7 +973,16 @@ void EditorController::chosen_vim_row(std::size_t index)
 bool EditorController::choose_auto_vim_row(std::size_t index)
 {
     const auto rows = auto_vim_rows();
-    if (index >= rows.size() || !rows.at(index).has_value())
+    // 追加の編集が当たらない所（矩形の INSERT・録画中・再生の中）では、字を消す・置き換える追加の
+    // 編集を持つ行も確定できない行（本体だけが入ると `x.!x` の壊れた本文・録画は打った字で積むので
+    // 再生でも同じ）。挿入だけ（import）の行は確定する（矩形では当てず、録画中は当てる・#2269 の
+    // レビュー m1）。
+    const core::VimState &vim = state_.vim();
+    const bool lands = !vim.block_insert.has_value() && !vim.macro_recording.has_value() &&
+                       !replay_depth_.has_value();
+    const std::optional<core::CompletionEntry> row =
+        index < rows.size() ? rows.at(index) : std::nullopt;
+    if (!row.has_value() || (!lands && core::edits_remove_text(row.value().additional_edits)))
     {
         close_completion();
         return false;
