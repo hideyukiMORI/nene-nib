@@ -32,6 +32,23 @@ constexpr std::int32_t row_inset_dips = 4;
     return D2D1::RectF(static_cast<float>(area.left), static_cast<float>(area.top),
                        static_cast<float>(area.right), static_cast<float>(area.bottom));
 }
+
+// 補足（右寄せ）の文字組み（#2267）。入り切らなければ後ろを文字単位の「…」で切り、頭を残す（右
+// 寄せの字組みを左の縁で切って字の欠片を出さない）。欄の幅が「…」に満たなければ作らない（描か
+// ない）。
+[[nodiscard]] bool trailing_trimmed(IDWriteFactory &dwrite, IDWriteTextFormat &format,
+                                    IDWriteTextLayout &layout, const core::LayoutRect &area)
+{
+    Microsoft::WRL::ComPtr<IDWriteInlineObject> sign;
+    DWRITE_INLINE_OBJECT_METRICS metrics{};
+    const DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
+    return SUCCEEDED(layout.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING)) &&
+           SUCCEEDED(layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)) &&
+           SUCCEEDED(dwrite.CreateEllipsisTrimmingSign(&format, sign.GetAddressOf())) &&
+           SUCCEEDED(layout.SetTrimming(&trimming, sign.Get())) &&
+           SUCCEEDED(sign->GetMetrics(&metrics)) &&
+           metrics.width <= static_cast<float>(core::width_of(area));
+}
 } // namespace
 
 CompletionPainter::CompletionPainter(ID2D1RenderTarget &target, ID2D1SolidColorBrush &brush,
@@ -139,8 +156,8 @@ PaletteRowLayouts::TextLayout CompletionPainter::made(std::string_view text, Tex
     case PaletteTextRole::trimmed:
         return layout;
     case PaletteTextRole::trailing:
-        return SUCCEEDED(layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING)) ? layout
-                                                                                   : nullptr;
+        return trailing_trimmed(*text_.dwrite, *style.first, *layout.Get(), area) ? layout
+                                                                                  : nullptr;
     }
     std::unreachable();
 }
