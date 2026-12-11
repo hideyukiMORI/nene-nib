@@ -700,6 +700,11 @@ EditorController::completion_edit(const CompletionSession &session, std::size_t 
             inserted_text(entry.insert, core::newline_of(state_.line_ending()))};
 }
 
+bool EditorController::commit_edits_beyond_text(const CompletionSession &session, std::size_t row)
+{
+    return session.entries.at(session.shown.at(row)).source == core::CompletionSource::user_snippet;
+}
+
 // key で確定する候補の確定が本文を変えるか（面が見えていなければ偽）。窓が Enter と Tab を面へ
 // 送るかを決める安い読みで、変えないなら窓は面を閉じて鍵を本文へ通す（打った語と同じ綴りだけが
 // 残っているときに Enter が空振りしない・#1844 の L1）。自動で開いてまだ選んでいない面の Enter は
@@ -724,12 +729,15 @@ bool EditorController::completion_commits(CompletionCommitKey key) const
         const auto row = completion_tab_row();
         const auto edit = row.has_value() ? completion_tab_edit(row.value()) : std::nullopt;
         return edit.has_value() &&
-               state_.text().text_range(edit.value().first.begin, edit.value().first.end) !=
-                   edit.value().second;
+               (commit_edits_beyond_text(completion_.value(), row.value()) ||
+                state_.text().text_range(edit.value().first.begin, edit.value().first.end) !=
+                    edit.value().second);
     }
     }
-    const auto [range, text] = completion_edit(completion_.value(), completion_.value().selected);
-    return state_.text().text_range(range.begin, range.end) != text;
+    const std::size_t selected = completion_.value().selected;
+    const auto [range, text] = completion_edit(completion_.value(), selected);
+    return commit_edits_beyond_text(completion_.value(), selected) ||
+           state_.text().text_range(range.begin, range.end) != text;
 }
 
 // 確定（決定 5）。本文に入れるのは replace の 1 か所の 1 編集（undo の 1 単位）で、面は先に閉じる

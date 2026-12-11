@@ -26,6 +26,10 @@ struct LspSnippet
 // 場所の数と入れ子の深さの上限。越えたら平文（stops が空）。
 inline constexpr std::size_t lsp_snippet_stop_limit = 64;
 inline constexpr std::size_t lsp_snippet_depth_limit = 16;
+// 変数を埋めた平文と、入れる形に写した字の大きさの上限（1 MiB・自分のスニペットのファイルの上限と
+// 同じ・本文の上限 64 KiB の 16 倍・#2264 の 2 回目のレビュー M2・ADR 0205 の決定 6）。変数の値で
+// 越えるなら変数を埋めずに読み直し、写しで越えるなら字下げを足さずに写す。
+inline constexpr std::size_t lsp_snippet_text_limit = std::size_t{1} << 20U;
 
 // 文法を読む core の 1 本。`$0` `$1` `${1}` と変数 `$NAME` `${NAME}` は消し、`${1:x}` `${NAME:x}`
 // は 中身 x を残す（入れ子も同じ）。選択 `${1|a,b|}` は最初の a を残す。変換 `${1/re/fmt/opts}` と

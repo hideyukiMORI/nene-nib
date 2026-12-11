@@ -259,6 +259,37 @@ void ready(Editing &editing)
     return text_of(editing).starts_with("def main():");
 }
 
+// 1 行目が打った語と同じスニペット（面の字は 1 行目の下見）も、面が出ている間の Tab と Enter は
+// 確定する（2 回目のレビュー m1・snippettab がオフでも）。
+void verify_same_first_line()
+{
+    Editing editing(settings_with(false, false));
+    opened(editing, "");
+    std::vector<core::UserSnippetSource> sources;
+    sources.push_back(core::UserSnippetSource{
+        "python.json",
+        std::string(R"j({"Else": {"prefix": "else", "body": ["else", "{", "\t$0", "}"]}})j")});
+    read_through_panel(editing, core::user_snippet_book(sources));
+    typed(editing, "else");
+    static_cast<void>(editing.controller().apply_frame(app::OpenCompletion{}));
+    expect(editing.controller().completion_commits(app::CompletionCommitKey::tab) &&
+               editing.controller().completion_commits(app::CompletionCommitKey::enter),
+           "a snippet whose first line is the typed word still commits on Tab and Enter");
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    expect(text_of(editing) == "else|{|\t|}", "the commit puts in the whole body");
+}
+
+// ex の後に「main」＋ Tab で展開した本文（行頭の Tab の写し・2 回目のレビュー M1）。
+[[nodiscard]] std::string expanded_with(std::string_view ex)
+{
+    Editing editing;
+    ready(editing);
+    static_cast<void>(run_ex(editing.controller(), std::string(ex)));
+    typed(editing, "main");
+    tab(editing);
+    return text_of(editing);
+}
+
 // 通常モードの Tab を止める条件（#2264 のレビュー m4）。どれも「main」の後の Tab が展開しない。
 void verify_ordinary_stops()
 {
@@ -337,14 +368,11 @@ void verify_ordinary_details()
                                                  core::TextEncoding::utf8});
     expect(crlf.files().written() == "def main():\r\n\tpassx\r\n",
            "a CRLF document gets CRLF line ends in the snippet");
-    Editing spaces;
-    ready(spaces);
-    static_cast<void>(run_ex(spaces.controller(), "set expandtab"));
-    static_cast<void>(run_ex(spaces.controller(), "set shiftwidth=4"));
-    typed(spaces, "main");
-    tab(spaces);
-    expect(text_of(spaces) == "def main():|    pass",
-           "a leading tab of the body becomes one indent step of spaces");
+    expect(expanded_with("set sw=4 et") == "def main():|    pass" &&
+               expanded_with("set sw=0 et") == "def main():|        pass" &&
+               expanded_with("set sw=0 noet") == "def main():|\tpass" &&
+               expanded_with("set sw=2 et") == "def main():|  pass",
+           "a leading tab of the body becomes one indent step (tabstop when shiftwidth is 0)");
 }
 
 // Vim の INSERT の Tab を止める条件（m4）: `map` の待ち・再生。
@@ -417,5 +445,6 @@ void verify_user_snippet_contracts()
     verify_ordinary_details();
     verify_vim_stops();
     verify_notice_once_and_rereading();
+    verify_same_first_line();
 }
 } // namespace nenenib::tests

@@ -106,7 +106,10 @@ void EditorController::insert_read_snippet(const core::OffsetRange &range,
 std::string EditorController::indent_step() const
 {
     const core::VimIndent &indent = state_.vim_indent();
-    return indent.expand_tab ? std::string(indent.shift_width, ' ') : std::string("\t");
+    // 1 段の幅は vim_shift_columns の 1 本（sw=0 は tabstop に従う・#2264 の 2 回目のレビュー
+    // M1）。
+    return indent.expand_tab ? std::string(core::vim_shift_columns(indent), ' ')
+                             : std::string("\t");
 }
 
 void EditorController::insert_placed_snippet(const core::OffsetRange &range, std::string_view text,

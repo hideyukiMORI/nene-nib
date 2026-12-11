@@ -2041,6 +2041,11 @@ class EditorController final
     // row 番目の候補を確定したときの編集（置き換える範囲と入れる平文）。
     [[nodiscard]] std::pair<core::OffsetRange, std::string>
     completion_edit(const CompletionSession &session, std::size_t row) const;
+    // row 番目の候補の確定が、入れる字と今の本文を比べずに本文を変える物か（自分のスニペットは面の
+    // 字が 1 行目の下見で、確定は本文の全部を入れる・#2264 の 2 回目のレビュー m1）。確定で本文が
+    // 変わるかを比べる所（completion_commits・spelled_out）はこの 1 本を読む。
+    [[nodiscard]] static bool commit_edits_beyond_text(const CompletionSession &session,
+                                                       std::size_t row);
     // 面を閉じる 1 か所（待っている要求の取り消しと、届いていた補完の答えの消去）。
     void close_completion();
     void forget_completion_answer();

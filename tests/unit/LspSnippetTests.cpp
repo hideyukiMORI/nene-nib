@@ -9,11 +9,14 @@
 #include "Scopes.hpp"
 #include "SnippetField.hpp"
 #include "SnippetFields.hpp"
+#include "SnippetPlacement.hpp"
+#include "SnippetVariable.hpp"
 #include "TestSupport.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -412,6 +415,42 @@ void verify_fields_edited()
                !core::snippet_field_holding(call, 0, core::Offset{6}).has_value(),
            "the caret is held by the current stop first, then by any stop, or by none");
 }
+
+// 変数の値と写しの大きさの上限（#2264 の 2 回目のレビュー M2）。値で越えるなら変数を埋めずに
+// 読み、写しで越えるなら字下げを足さない。どちらも確保は上限か本文の大きさに比例する所で止まる。
+void verify_text_limit()
+{
+    std::string body;
+    for (std::size_t index = 0; index < 4000; ++index)
+    {
+        body += "$TM_CURRENT_LINE";
+    }
+    body += "${1:x}";
+    const std::vector<core::SnippetVariable> line{
+        core::SnippetVariable{"TM_CURRENT_LINE", std::string(65000, 'a')}};
+    const core::LspSnippet read = core::lsp_snippet(body, std::span{line});
+    expect(read.text == "x" && read.text == core::lsp_snippet(body).text && read.stops.size() == 2,
+           "variables past the text limit are left unfilled, as without values");
+    const std::vector<core::SnippetVariable> short_line{
+        core::SnippetVariable{"TM_CURRENT_LINE", std::string(200, 'a')}};
+    const core::LspSnippet fitting = core::lsp_snippet(body, std::span{short_line});
+    expect(fitting.text.size() == (4000U * 200U) + 1U &&
+               fitting.text.size() <= core::lsp_snippet_text_limit,
+           "values that stay inside the limit are filled");
+    std::string lines;
+    for (std::size_t index = 0; index < 40000; ++index)
+    {
+        lines += "a\n\t";
+    }
+    const std::string wide(64000, ' ');
+    const core::LspSnippet placed =
+        core::lsp_snippet_placed(lines, {}, core::SnippetPlacement{wide, "\r\n", "    "});
+    expect(placed.text.size() <= 2U * lines.size(),
+           "a placement past the limit adds no indent and stays within twice the text");
+    const core::LspSnippet small =
+        core::lsp_snippet_placed("a\n\tb", {}, core::SnippetPlacement{"  ", "\n", "    "});
+    expect(small.text == "a\n      b", "a placement inside the limit keeps the indent");
+}
 } // namespace
 
 void verify_lsp_snippets()
@@ -420,6 +459,7 @@ void verify_lsp_snippets()
     verify_grammar_limits();
     verify_grammar_never_breaks();
     verify_placed();
+    verify_text_limit();
     verify_fields_edited();
     verify_fields_never_break();
 }
