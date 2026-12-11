@@ -166,6 +166,8 @@ constexpr auto fixed_candidates =
                                      "set noidleplay_unravel",
                                      "set dragdrop",
                                      "set nodragdrop",
+                                     "set snippets",
+                                     "set nosnippets",
                                      "edit",
                                      "buffer",
                                      "ls",

@@ -753,6 +753,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_drag_drop_description,
      "Drag selected text with the mouse to move it; hold Ctrl when releasing to copy it "
      "(ordinary mode)"},
+    {UiMessage::settings_snippets_name, "Completion Snippets"},
+    {UiMessage::settings_snippets_description,
+     "Insert snippets from the language server with fields to fill, and move between them "
+     "with Tab and Shift+Tab"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},

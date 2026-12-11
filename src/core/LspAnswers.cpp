@@ -65,9 +65,12 @@ constexpr std::string_view fence = "```";
     auto edit = text_edit(*item);
     std::string inserted =
         edit.has_value() ? std::move(edit.value().first) : text_or(*item, "insertText", *label);
+    std::optional<std::vector<LspSnippetStop>> stops;
     if (json_count_member(*item, "insertTextFormat") == std::optional{snippet_format})
     {
-        inserted = lsp_snippet_text(inserted);
+        LspSnippet parsed = lsp_snippet(inserted);
+        inserted = std::move(parsed.text);
+        stops = std::move(parsed.stops);
     }
     return LspCompletionItem{.label = *label,
                              .kind = json_count_member(*item, "kind"),
@@ -76,7 +79,8 @@ constexpr std::string_view fence = "```";
                              .filter_text = text_or(*item, "filterText", *label),
                              .insert_text = std::move(inserted),
                              .edit_range = edit.has_value() ? std::optional{edit.value().second}
-                                                            : std::nullopt};
+                                                            : std::nullopt,
+                             .snippet_stops = std::move(stops)};
 }
 
 [[nodiscard]] LspCompletionList completion_list(const JsonArray &entries, bool incomplete)

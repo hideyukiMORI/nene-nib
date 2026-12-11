@@ -493,7 +493,12 @@ records in `docs/quality/`.
   *New in 1.4.0*: ghost text (#2137, on by default, ADR 0200 stage 1): while the completion list is open, the
   part of the completion that Tab would put in is shown faintly at the line end (not in the middle of a line,
   giant lines, the grid display or Vim's own Ctrl-n completion); turn it off with `:set noghosttext`, the
-  settings drawer or `features=no_ghosttext`. The settings
+  settings drawer or `features=no_ghosttext`. *New in 1.4.0*: completion snippets (#2258, on by default, ADR 0200
+  stage 3): a snippet from the language server is inserted with its fields; the first field is selected, Tab and
+  Shift+Tab move between the fields, and the last field, Esc or a caret outside the fields ends it. Vim INSERT mode
+  stays in INSERT and the first character typed in an untouched field replaces its default text; while a macro is
+  recorded the plain text is inserted as before. Turn it off with `:set nosnippets`, the settings drawer or
+  `features=no_snippets`. The settings
   drawer's language-server section lists the servers found on the PC and writes the command line when one is
   chosen. `:LspLog` or the F1 operation "Open Language Server Log" opens the servers' error output and messages
   in an untitled tab, and the status bar shows a server's progress next to the diagnostics count. The editor

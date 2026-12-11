@@ -670,6 +670,9 @@ enum class UiMessage : std::uint16_t
     // 選んだ文字をマウスで掴んで動かすの設定の行（#2186 の段 1・`features=dragdrop`）。
     settings_drag_drop_name,
     settings_drag_drop_description,
+    // 補完のスニペットの穴埋めの設定の行（#2258・`features=snippets`）。
+    settings_snippets_name,
+    settings_snippets_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

@@ -427,6 +427,7 @@ class EditorWindow final
                          const std::optional<application::EditorIntent> &otherwise);
     void press_plain_key(WPARAM word);
     void press_vim_key(WPARAM word);
+    void press_vim_tab();
     void press_control_key(WPARAM word);
     void send_word_deletion(WPARAM word);
     // IMM32（ADR 0014）。WM_IME_STARTCOMPOSITION / WM_IME_COMPOSITION は DefWindowProcW へ

@@ -828,12 +828,7 @@ void EditorWindow::press_vim_key(WPARAM word)
     }
     if (word == VK_TAB)
     {
-        // Shift+Tab は自動で開いた面を確定しない（#1971）。先に面を閉じてから Tab の文字を渡す。
-        if (tab_closes_completion(held(VK_SHIFT), controller_.completion_open()))
-        {
-            send(application::CloseCompletion{});
-        }
-        send(application::VimKeyPress{core::VimKey{core::VimCharacter{tab_character}}});
+        press_vim_tab();
         return;
     }
     // 補完の面が見えている INSERT の ↑↓・PageUp / PageDown は面の行を選ぶ（#2024・map より先）。
@@ -848,6 +843,23 @@ void EditorWindow::press_vim_key(WPARAM word)
     {
         send(application::VimKeyPress{core::VimKey{special.value()}});
     }
+}
+
+// Vim モードの Tab / Shift+Tab。Shift+Tab は自動で開いた面を確定しない（#1971）ので、先に面を閉じて
+// から Tab の文字を渡す。穴埋めの途中の Shift+Tab は前の場所（#2258・取るかは controller の
+// snippet_tab_took）。
+void EditorWindow::press_vim_tab()
+{
+    if (tab_closes_completion(held(VK_SHIFT), controller_.completion_open()))
+    {
+        send(application::CloseCompletion{});
+    }
+    if (held(VK_SHIFT) && controller_.snippet_active())
+    {
+        send(application::ShiftIndent{tab_indent_shift(true)});
+        return;
+    }
+    send(application::VimKeyPress{core::VimKey{core::VimCharacter{tab_character}}});
 }
 
 void EditorWindow::press_plain_key(WPARAM word)
