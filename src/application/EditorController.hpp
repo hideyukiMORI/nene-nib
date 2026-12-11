@@ -2197,6 +2197,11 @@ class EditorController final
     void accept(const ReloadSnippets &);
     // まだ頼んでいなければフォルダの読みを 1 回頼む（補完の面を開く入口・決定 5）。
     void request_user_snippets();
+    // 意図の出口の 1 か所（起動画面の読みを頼む settle_start_screen の終わり・#2273）。最初の frame
+    // の 合図の後で、まだ頼んでいなくて snippettab か snippettabvim がオンなら 1 回頼む。起動では
+    // 最初の frame の合図の意図、起動の後にスイッチをオンにしたときはスイッチを変えた意図の出口で
+    // 頼む。打鍵ではスイッチが変わらないので頼まない。
+    void settle_user_snippet_read();
     // 読みを頼む 1 か所。読みが届く前なら、届いた後にもう 1
     // 回頼む印だけを立てる（読みを重ねない）。
     void read_user_snippets();

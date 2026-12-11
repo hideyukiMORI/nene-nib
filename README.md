@@ -509,8 +509,9 @@ records in `docs/quality/`.
   recorded the plain text is inserted as before. Turn it off with `:set nosnippets`, the settings drawer or
   `features=no_snippets`. *New in 1.4.0*: your own snippets (#2264, ADR 0205): put VS Code style snippet files
   (`<language>.json` or `*.code-snippets`, JSONC) in `%LOCALAPPDATA%\NeNeNib\snippets` (F1 "Open Snippets
-  Folder" makes and opens it); they are read when the completion list is first opened or with F1 "Reload
-  Snippets" (no file watching), listed with the mark `s` in a hand-opened list after the language server's
+  Folder" makes and opens it); they are read once in the background right after the first frame at startup
+  (#2273; with both switches off, when the completion list is first opened or a switch is turned on) or with
+  F1 "Reload Snippets" (no file watching), listed with the mark `s` in a hand-opened list after the language server's
   suggestions, and expanded with Tab after an exact prefix (`snippettab`, on by default; Vim INSERT mode
   `snippettabvim`, off by default; not while a macro records).
   *New in 1.4.0*: completion auto import (#2266, on by default, ADR 0200 stage 3): the
