@@ -241,7 +241,7 @@ void narrow(CompletionSession &session, std::string_view typed)
 // LSP の候補か本文の語が変わったときに候補の列を作り直し、打った分 typed で絞る。
 void arrange(CompletionSession &session, std::string_view typed)
 {
-    session.entries = core::completion_entries(session.server, session.words);
+    session.entries = core::completion_entries(session.server, session.snippets, session.words);
     narrow(session, typed);
 }
 
@@ -487,6 +487,9 @@ void EditorController::start_completion(std::optional<std::string_view> trigger)
                               .caret = caret,
                               .revision = state_.history().revision()};
     session.triggered = !by_hand;
+    // 自分で登録するスニペットは面を最初に開くときに 1 回読む（ADR 0205 の決定 5）。
+    request_user_snippets();
+    offer_user_snippets(session);
     if (by_hand)
     {
         core::CompletionList list = insert_completion(core::CompletionDirection::forward);
@@ -721,6 +724,11 @@ void EditorController::accept(const ChooseCompletion &intent)
         return;
     }
     const auto [range, text] = completion_edit(session, row.value());
+    // 自分で登録するスニペットは変数の値つきで読み直して入れる（ADR 0205 の決定 6・7）。
+    if (chose_user_snippet(session, row.value(), range))
+    {
+        return;
+    }
     // スニペットの候補は穴埋めで入れる（#2258・スイッチがオフなら今までどおりの平文）。
     const core::CompletionEntry &entry = session.entries.at(session.shown.at(row.value()));
     if (snippets_on() && entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty())
@@ -801,7 +809,7 @@ void arrange_vim(CompletionSession &session)
         }
     }
     session.entries = session.server;
-    for (core::CompletionEntry &entry : core::completion_entries({}, words))
+    for (core::CompletionEntry &entry : core::completion_entries({}, {}, words))
     {
         session.entries.push_back(std::move(entry));
     }
@@ -1246,8 +1254,9 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
         return;
     }
     // 穴埋めの Tab と Esc は面の確定の後・`map` の表の前（#2258）。まだ触っていない場所の既定の
-    // 字は、鍵が engine に届く deliver_vim_key で消す（`map` の待ちでは消さない）。
-    if (snippet_vim_key_took(key))
+    // 字は、鍵が engine に届く deliver_vim_key で消す（`map` の待ちでは消さない）。自分で登録する
+    // スニペットの prefix ＋ Tab は穴埋めの後（ADR 0205 の決定 8）。
+    if (snippet_vim_key_took(key) || vim_snippet_prefix_took(key))
     {
         return;
     }

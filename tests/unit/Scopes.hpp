@@ -86,6 +86,10 @@ void verify_vim_insert_completion();
 void verify_completion_confirm();
 // SnippetStopsTests.cpp（#2258・補完のスニペットの穴埋め・--completion-face の中）
 void verify_completion_snippets();
+// 契約 --user-snippets（#2264・ADR 0205・UserSnippetReadTests.cpp の core の側と
+// UserSnippetFlowTests.cpp の application の側）。
+void verify_user_snippet_reading();
+void verify_user_snippet_contracts();
 // 契約 --completion-face のゴーストテキスト（#2137・GhostTextTests.cpp）。
 void verify_ghost_text();
 // ゴーストテキストの個別の場合（#2184 のレビュー 7・GhostTextCasesTests.cpp）。verify_ghost_text

@@ -68,6 +68,7 @@
 #include "OpenProjectSearch.hpp"
 #include "OpenSettings.hpp"
 #include "OpenSettingsChoice.hpp"
+#include "OpenSnippetFolder.hpp"
 #include "OpenTabList.hpp"
 #include "OpenTabMenu.hpp"
 #include "PasteCommand.hpp"
@@ -88,6 +89,7 @@
 #include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
 #include "ReloadDocument.hpp"
+#include "ReloadSnippets.hpp"
 #include "ResizeExplorer.hpp"
 #include "ResizePane.hpp"
 #include "ResizeSplit.hpp"
@@ -178,5 +180,6 @@ using EditorIntent = std::variant<
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
-    RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent>;
+    RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
+    ReloadSnippets>;
 } // namespace nenenib::application

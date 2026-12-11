@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -157,11 +159,23 @@ void record(LspSnippetReading &reading, std::uint32_t number, std::size_t begin)
     return next;
 }
 
-// `${N:` / `${NAME:` を開く（end は名前の後ろの `:`）。
-[[nodiscard]] std::size_t opened(std::size_t end, std::optional<std::uint32_t> number,
-                                 LspSnippetReading &reading)
+// 変数 name の値（ADR 0205 の決定 6）。表に無い変数と値が空の変数は値なし。
+[[nodiscard]] std::optional<std::string_view> variable_value(const LspSnippetReading &reading,
+                                                             std::string_view name) noexcept
 {
-    reading.opens.emplace_back(number, reading.out.text.size(), reading.order);
+    const auto found = std::ranges::find(reading.variables, name, &SnippetVariable::name);
+    if (found == reading.variables.end() || found->value.empty())
+    {
+        return std::nullopt;
+    }
+    return std::string_view{found->value};
+}
+
+// `${N:` / `${NAME:` を開く（end は名前の後ろの `:`・value は値のある変数の値）。
+[[nodiscard]] std::size_t opened(std::size_t end, std::optional<std::uint32_t> number,
+                                 std::optional<std::string_view> value, LspSnippetReading &reading)
+{
+    reading.opens.emplace_back(number, reading.out.text.size(), reading.order, value);
     ++reading.order;
     reading.deepest = std::max(reading.deepest, reading.opens.size());
     return end + 1U;
@@ -177,15 +191,18 @@ void record(LspSnippetReading &reading, std::uint32_t number, std::size_t begin)
     }
     const std::optional<std::uint32_t> number =
         digit(text[at]) ? std::optional{number_of(text, at, end)} : std::nullopt;
+    const std::optional<std::string_view> value =
+        number.has_value() ? std::nullopt : variable_value(reading, text.substr(at, end - at));
     switch (text[end])
     {
     case ':':
-        return opened(end, number, reading);
+        return opened(end, number, value, reading);
     case '}':
         if (number.has_value())
         {
             record(reading, number.value(), reading.out.text.size());
         }
+        reading.out.text.append(value.value_or(std::string_view{}));
         return end + 1U;
     case '|':
         return chosen(text, end, number, reading);
@@ -210,14 +227,43 @@ void record(LspSnippetReading &reading, std::uint32_t number, std::size_t begin)
     {
         record(reading, number_of(text, at + 1U, end), reading.out.text.size());
     }
+    else if (end > at + 1U)
+    {
+        reading.out.text.append(
+            variable_value(reading, text.substr(at + 1U, end - at - 1U)).value_or(""));
+    }
     return end;
 }
 
-// 閉じる `}`。開いた印が番号つきなら場所を 1 つ置く（印の順は開いたときの順）。
+// 値のある変数の既定の字（begin から後ろ）とその中の場所（order より後に開いた物）を捨てて値を
+// 入れる（ADR 0205 の決定 6）。
+void replaced_default(LspSnippetReading &reading, std::size_t begin, std::size_t order,
+                      std::string_view value)
+{
+    reading.out.text.resize(begin);
+    std::vector<LspSnippetStop> kept;
+    for (const LspSnippetStop &stop : reading.out.stops)
+    {
+        if (stop.order < order)
+        {
+            kept.push_back(stop);
+        }
+    }
+    reading.out.stops = std::move(kept);
+    reading.out.text.append(value);
+}
+
+// 閉じる `}`。開いた印が番号つきなら場所を 1 つ置く（印の順は開いたときの順）。値のある変数なら
+// 既定の字を値で置き換える。
 void closed(LspSnippetReading &reading)
 {
-    const auto [number, begin, order] = reading.opens.back();
+    const auto [number, begin, order, value] = reading.opens.back();
     reading.opens.pop_back();
+    if (value.has_value())
+    {
+        replaced_default(reading, begin, order, value.value());
+        return;
+    }
     if (number.has_value())
     {
         reading.out.stops.push_back(
@@ -292,7 +338,13 @@ void ordered_stops(LspSnippetReading &reading)
 
 LspSnippet lsp_snippet(std::string_view snippet)
 {
+    return lsp_snippet(snippet, {});
+}
+
+LspSnippet lsp_snippet(std::string_view snippet, std::span<const SnippetVariable> variables)
+{
     LspSnippetReading reading{};
+    reading.variables = variables;
     reading.out.text.reserve(snippet.size());
     std::size_t index = 0;
     while (index < snippet.size())

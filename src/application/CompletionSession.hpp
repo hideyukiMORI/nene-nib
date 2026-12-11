@@ -4,9 +4,11 @@
 #include "CompletionCandidate.hpp"
 #include "CompletionEntry.hpp"
 #include "Offset.hpp"
+#include "UserSnippet.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -32,6 +34,10 @@ namespace nenenib::application
 // - requested は最後に LSP の要求を出したときの接頭辞（語の頭からキャレットまでの本文）。Vim の
 //   INSERT で自動に開いた面の候補を engine の語に直すとき（vim_completion_text）に、答えの
 //   `textEdit` の範囲と比べる要求の範囲を作る（#1962）。
+// - snippets は自分で登録するスニペットの候補（ADR 0205 の決定 7・手で開いた通常モードの面だけ・
+//   entries の中では server の後・words の前）、snippet_sources はその候補ごとの snippet_book
+//   の中の 位置、snippet_book
+//   は面を開いたときに借りた読んだ列（読み直されても面の間は同じ列を引く）。
 // - triggered は打鍵で自動に開いた面（triggerCharacters）であること。Vim の INSERT で Ctrl-n から
 //   engine の補完へ移った後（by_hand が立つ）も立ったままで、確定の鍵（Enter・Tab）と録画の形を
 //   決める（#1971・ADR 0190 の 2026-11-24 の追補）。
@@ -57,5 +63,8 @@ struct CompletionSession
     bool stepped = false;
     std::string requested = {};
     bool triggered = false;
+    std::vector<core::CompletionEntry> snippets = {};
+    std::vector<std::size_t> snippet_sources = {};
+    std::shared_ptr<const std::vector<core::UserSnippet>> snippet_book = {};
 };
 } // namespace nenenib::application

@@ -104,7 +104,8 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
 // 書く）は本文を書かないので通す（ADR 0155 の 2026-11-25 の追補・#2031）。ToggleRootBookmark
 // （folders.v1 だけを書く・ADR 0198 の決定 3）と ToggleRestoreWindow（window.v1 だけを書く・ADR
 // 0199）も 同じ。エクスプローラーの読み直し（RefreshExplorer・#2226）とファイル操作
-// （RunExplorerAction・#1014）は面の意図と同じく通す。
+// （RunExplorerAction・#1014）は面の意図と同じく通す。スニペットのフォルダを開く・読み直す
+// （OpenSnippetFolder・ReloadSnippets・ADR 0205）も本文を書かないので通す。
 [[nodiscard]] bool passes_full_preview_window(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<NewTab>(intent) || std::holds_alternative<SwitchTab>(intent) ||
@@ -137,7 +138,9 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
            std::holds_alternative<ExplorerRootChosen>(intent) ||
            std::holds_alternative<ResizeExplorer>(intent) ||
            std::holds_alternative<RefreshExplorer>(intent) ||
-           std::holds_alternative<RunExplorerAction>(intent);
+           std::holds_alternative<RunExplorerAction>(intent) ||
+           std::holds_alternative<OpenSnippetFolder>(intent) ||
+           std::holds_alternative<ReloadSnippets>(intent);
 }
 
 // 全面プレビューの間も今までどおり写す意図（ADR 0155 の改訂 17）。タブ（帯・Ctrl+Tab・`gt` は鍵の

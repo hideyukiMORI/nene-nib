@@ -255,7 +255,9 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // 人の操作の側で、どちらにも書かない（ごみ箱の結果を届けるのは合図の WorkCompleted）。行コメントの
 // 切り替え（ToggleComment・#2150）も本文を書く使う人の操作の側で、どちらにも書かない（全面の
 // プレビューの間も通さない）。選んだ文字の掴み（HoldText・DragText・DropText・CancelTextDrag・
-// #2186）もマウスの使う人の操作の側で、どちらにも書かない。
+// #2186）もマウスの使う人の操作の側で、どちらにも書かない。スニペットのフォルダを開く・読み直す
+// 操作（OpenSnippetFolder・ReloadSnippets・ADR 0205）も使う人の操作の側で、どちらにも書かない
+// （読んだ結果を届けるのは合図の WorkCompleted）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||
@@ -945,6 +947,13 @@ void EditorController::accept(const WorkCompleted &)
     collect_link_opens();
     // 設定の面の言語サーバーの探し（#1945）。頼んでいなければ呼ばない。
     collect_language_server_search();
+    // 自分で登録するスニペットの読みとフォルダを開く頼み（ADR 0205）。頼んでいなければ呼ばない。
+    collect_user_snippets();
+    append_palette_folders(batches);
+}
+
+void EditorController::append_palette_folders(const std::vector<FolderBatch> &batches)
+{
     const auto &input = state_.command_input();
     const auto *palette =
         input.has_value() ? std::get_if<core::CommandPalette>(&input.value()) : nullptr;

@@ -46,6 +46,7 @@
 #include "Win32SessionAdapter.hpp"
 #include "Win32SettingsAdapter.hpp"
 #include "Win32ShellRegistration.hpp"
+#include "Win32SnippetAdapter.hpp"
 #include "Win32StartListAdapter.hpp"
 #include "Win32ThemeAdapter.hpp"
 #include "Win32TimingAdapter.hpp"
@@ -404,6 +405,7 @@ int run(HINSTANCE instance)
     nib_adapters::Win32PreviewAdapter previews(worker, code_pages);
     nib_adapters::Win32RevealAdapter reveal(worker);
     nib_adapters::Win32FileEntryAdapter file_entries(worker);
+    nib_adapters::Win32SnippetAdapter snippets(worker, nib_adapters::local_snippet_directory());
     nib_adapters::Win32LinkOpenAdapter links(worker);
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
@@ -418,13 +420,13 @@ int run(HINSTANCE instance)
                                           images,         start_lists,    ui_language,
                                           project_search, previews,       reveal,
                                           links,          language_roots, servers,
-                                          windows,        file_entries},
+                                          windows,        file_entries,   snippets},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     return run_window(instance, controller,
                       {timing, text_layouts, warmup, clipboard, language_server}, folders, autosave,
                       markdown, reads, images, start_lists, project_search, previews, reveal, links,
-                      language_roots, servers, file_entries);
+                      language_roots, servers, file_entries, snippets);
 }
 } // namespace
 

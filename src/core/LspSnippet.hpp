@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LspSnippetStop.hpp"
+#include "SnippetVariable.hpp"
 
 #include <cstddef>
 #include <span>
@@ -31,6 +32,12 @@ inline constexpr std::size_t lsp_snippet_depth_limit = 16;
 // ストップは `$` の後ろの数字だけ（`$1abc` は `abc`）、変数は英字か `_` で始まる英数字と `_`。
 // 閉じていない印・名前の無い `$` はそのまま残す。
 [[nodiscard]] LspSnippet lsp_snippet(std::string_view snippet);
+
+// 変数の値つきで読む（自分で登録するスニペット・ADR 0205 の決定 6）。variables に在って値が空で
+// ない変数は、`$NAME` `${NAME}` がその値になり、`${NAME:x}` は既定の字 x（中の場所も）の代わりに
+// その値になる。ほかは lsp_snippet と同じ（variables が空なら同じ結果）。
+[[nodiscard]] LspSnippet lsp_snippet(std::string_view snippet,
+                                     std::span<const SnippetVariable> variables);
 
 // 印を外した平文だけ（lsp_snippet の text と同じ）。
 [[nodiscard]] std::string lsp_snippet_text(std::string_view snippet);

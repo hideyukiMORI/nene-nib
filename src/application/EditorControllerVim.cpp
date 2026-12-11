@@ -612,6 +612,12 @@ void EditorController::accept(const VimKeyPress &intent)
         typed_vim_key_with_language(intent.key);
         return;
     }
+    // 自分で登録するスニペットの prefix ＋ Tab（ADR 0205 の決定 8）。読んだスニペットが無ければ
+    // 入口の 1 分岐で抜ける。
+    if (vim_snippet_prefix_took(intent.key))
+    {
+        return;
+    }
     static_cast<void>(typed_vim_key(intent.key));
 }
 

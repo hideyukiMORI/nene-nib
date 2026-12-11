@@ -208,6 +208,11 @@ enum class UiMessage : std::uint16_t
     operation_indent_to_spaces_description,
     operation_indent_to_tabs_name,
     operation_indent_to_tabs_description,
+    // 自分で登録するスニペットのフォルダを開く・読み直す（#2264・ADR 0205 の決定 2・5）。
+    operation_open_snippet_folder_name,
+    operation_open_snippet_folder_description,
+    operation_reload_snippets_name,
+    operation_reload_snippets_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -378,6 +383,21 @@ enum class UiMessage : std::uint16_t
     start_open_folder,
     start_open_folder_detail,
     notice_completion_none,
+    // 自分で登録するスニペットを読んだときの知らせ（#2264・ADR 0205 の決定 4・5）。{0} はファイルの
+    // 名前、too_large の {1} は上限の大きさ、skipped_items の {1} は飛ばした項目の数、
+    // too_many_files と too_many の {1} は上限の数。more は 2 つ目からの数（{0} は最初の知らせ・{1}
+    // は残りの数）。reloaded の {0} は読んだスニペットの数。folder_failed
+    // はフォルダを開けなかった。
+    notice_snippet_unreadable,
+    notice_snippet_too_large,
+    notice_snippet_not_json,
+    notice_snippet_not_object,
+    notice_snippet_skipped_items,
+    notice_snippet_too_many_files,
+    notice_snippet_too_many,
+    notice_snippet_more,
+    notice_snippets_reloaded,
+    notice_snippet_folder_failed,
     // 言語サーバーへの問いの知らせ（ADR 0190 の決定 9）。
     notice_language_server_not_running,
     notice_definition_not_found,
@@ -673,6 +693,12 @@ enum class UiMessage : std::uint16_t
     // 補完のスニペットの穴埋めの設定の行（#2258・`features=snippets`）。
     settings_snippets_name,
     settings_snippets_description,
+    // 自分で登録するスニペットの prefix ＋ Tab の設定の行（#2264・`features=snippettab` と
+    // `features=snippettabvim`）。
+    settings_snippet_tab_name,
+    settings_snippet_tab_description,
+    settings_snippet_tab_vim_name,
+    settings_snippet_tab_vim_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

@@ -498,7 +498,12 @@ records in `docs/quality/`.
   Shift+Tab move between the fields, and the last field, Esc or a caret outside the fields ends it. Vim INSERT mode
   stays in INSERT and the first character typed in an untouched field replaces its default text; while a macro is
   recorded the plain text is inserted as before. Turn it off with `:set nosnippets`, the settings drawer or
-  `features=no_snippets`. The settings
+  `features=no_snippets`. *New in 1.4.0*: your own snippets (#2264, ADR 0205): put VS Code style snippet files
+  (`<language>.json` or `*.code-snippets`, JSONC) in `%LOCALAPPDATA%\NeNeNib\snippets` (F1 "Open Snippets
+  Folder" makes and opens it); they are read when the completion list is first opened or with F1 "Reload
+  Snippets" (no file watching), listed with the mark `s` in a hand-opened list after the language server's
+  suggestions, and expanded with Tab after an exact prefix (`snippettab`, on by default; Vim INSERT mode
+  `snippettabvim`, off by default; not while a macro records). The settings
   drawer's language-server section lists the servers found on the PC and writes the command line when one is
   chosen. `:LspLog` or the F1 operation "Open Language Server Log" opens the servers' error output and messages
   in an untitled tab, and the status bar shows a server's progress next to the diagnostics count. The editor

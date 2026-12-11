@@ -46,6 +46,10 @@ enum class EditorFeature : std::uint8_t
     drag_drop,
     // 言語サーバーの補完のスニペットを穴埋めとして入れ、Tab で場所を回る（ADR 0200 の 2026-12-11 の
     // 追補・#2258・`features=snippets`・既定オン）。
-    snippets
+    snippets,
+    // 自分で登録するスニペットの prefix ＋ Tab の展開（ADR 0205 の決定 8・#2264）。通常モードは
+    // `features=snippettab`（既定オン）、Vim の INSERT は `features=snippettabvim`（既定オフ）。
+    snippet_tab,
+    snippet_tab_vim
 };
 } // namespace nenenib::core

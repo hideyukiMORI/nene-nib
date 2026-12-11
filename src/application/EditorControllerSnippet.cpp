@@ -91,7 +91,12 @@ std::string EditorController::indent_at(core::Offset at) const
 
 void EditorController::insert_snippet(const core::OffsetRange &range, std::string_view body)
 {
-    const core::LspSnippet read = core::lsp_snippet(body);
+    insert_read_snippet(range, core::lsp_snippet(body));
+}
+
+void EditorController::insert_read_snippet(const core::OffsetRange &range,
+                                           const core::LspSnippet &read)
+{
     insert_placed_snippet(range, read.text,
                           snippets_on() ? std::span<const core::LspSnippetStop>{read.stops}
                                         : std::span<const core::LspSnippetStop>{});

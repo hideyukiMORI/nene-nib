@@ -1,6 +1,7 @@
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedLanguageServer.hpp"
 #include "ScriptedShellRegistration.hpp"
+#include "ScriptedSnippets.hpp"
 #include "ScriptedTextLayouts.hpp"
 // scope `--user-theme-selection` の単体テスト（ADR 0042 決定 2）。
 #include "Appearance.hpp"
@@ -275,6 +276,7 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
+    ScriptedSnippets snippets;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -291,7 +293,7 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
                                                  images,         start_lists,    ui_language,
                                                  project_search, previews,       reveal,
                                                  links,          language_roots, searches,
-                                                 windows,        file_entries},
+                                                 windows,        file_entries,   snippets},
                                 nenenib::core::Distribution::unpackaged,
                                 {app::OpenDocument{FilePath::parse("initial.txt").value()}}};
     check(controller);
