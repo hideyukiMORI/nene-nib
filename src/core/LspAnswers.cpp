@@ -2,6 +2,7 @@
 
 #include "JsonNull.hpp"
 #include "LspCompletionItem.hpp"
+#include "LspFormatting.hpp"
 #include "LspJsonRead.hpp"
 #include "LspRange.hpp"
 #include "LspSnippet.hpp"
@@ -54,6 +55,19 @@ constexpr std::string_view fence = "```";
     return std::pair{*text, range.value()};
 }
 
+// `additionalTextEdits`（#2266）。整形の答えと同じ lsp_text_edits の 1 本で読み、崩れた形（範囲か
+// newText の欠けた項目が 1 つでも在る・配列でない）は全部を捨てる（本体だけを当てる）。
+[[nodiscard]] std::vector<LspTextEdit> additional_edits(const JsonObject &item)
+{
+    const Member edits = json_member(item, "additionalTextEdits");
+    if (!edits.has_value())
+    {
+        return {};
+    }
+    auto read = lsp_text_edits(edits.value().get());
+    return read.has_value() ? std::move(read).value() : std::vector<LspTextEdit>{};
+}
+
 [[nodiscard]] std::optional<LspCompletionItem> completion_item(const JsonValue &value)
 {
     const JsonObject *item = json_object_of(value);
@@ -80,7 +94,8 @@ constexpr std::string_view fence = "```";
                              .insert_text = std::move(inserted),
                              .edit_range = edit.has_value() ? std::optional{edit.value().second}
                                                             : std::nullopt,
-                             .snippet_stops = std::move(stops)};
+                             .snippet_stops = std::move(stops),
+                             .additional_edits = additional_edits(*item)};
 }
 
 [[nodiscard]] LspCompletionList completion_list(const JsonArray &entries, bool incomplete)

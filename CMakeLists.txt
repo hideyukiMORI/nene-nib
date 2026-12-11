@@ -68,7 +68,7 @@ nenenib_target(nenenib_core core STATIC
     src/core/VimTextObjectRange.cpp src/core/VimParagraphObject.cpp src/core/VimParagraphStart.cpp src/core/VimSentenceObject.cpp src/core/VimTagObject.cpp
     src/core/VimVisualRange.cpp src/core/VimVisualReselect.cpp
     src/core/VimWordMotion.cpp src/core/VimKeywordRuns.cpp src/core/WordTable.cpp src/core/CompletionCandidates.cpp src/core/QuickSuggest.cpp src/core/CompletionEntries.cpp src/core/CompletionFace.cpp src/core/VirtualColumn.cpp src/core/VirtualColumnIndex.cpp
-    src/core/Grid.cpp src/core/GiantLine.cpp src/core/DisplayFormLabel.cpp src/core/SaveQuestionText.cpp src/core/LanguageTable.cpp src/core/CommentTokens.cpp src/core/CommentToggle.cpp src/core/EditsFit.cpp src/core/TextDropping.cpp
+    src/core/Grid.cpp src/core/GiantLine.cpp src/core/DisplayFormLabel.cpp src/core/SaveQuestionText.cpp src/core/LanguageTable.cpp src/core/CommentTokens.cpp src/core/CommentToggle.cpp src/core/EditsFit.cpp src/core/CompletionEdits.cpp src/core/TextDropping.cpp
     src/core/ResolvedLanguage.cpp src/core/UiTexts.cpp
     src/core/DisplayLanguageNames.cpp src/core/QuantityText.cpp
     src/core/Lexer.cpp src/core/LexCpp.cpp src/core/LexCursor.cpp
@@ -111,7 +111,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerMarks.cpp
     src/application/EditorControllerLanguageServerRows.cpp
     src/application/EditorControllerReferences.cpp src/application/EditorControllerSignature.cpp
-    src/application/EditorControllerFormatting.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp
+    src/application/EditorControllerFormatting.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp src/application/EditorControllerAdditionalEdits.cpp
     src/application/EditorControllerRename.cpp src/application/EditorControllerWorkspaceEdit.cpp
     src/application/EditorControllerCodeActions.cpp
     src/application/DiagnosticLines.cpp src/application/LastResortPlan.cpp)
@@ -219,7 +219,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/InsertCompletionTests.cpp
     tests/unit/CompletionFaceTests.cpp tests/unit/VimInsertCompletionTests.cpp
     tests/unit/CompletionConfirmTests.cpp
-    tests/unit/SnippetStopsTests.cpp
+    tests/unit/SnippetStopsTests.cpp tests/unit/AdditionalEditsTests.cpp
     tests/unit/UserSnippetReadTests.cpp tests/unit/UserSnippetFlowTests.cpp
     tests/unit/HistoryTests.cpp
     tests/unit/BackgroundWorkTests.cpp

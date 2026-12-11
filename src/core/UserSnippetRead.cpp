@@ -309,10 +309,16 @@ std::vector<UserSnippetOffer> user_snippet_offers(std::span<const UserSnippet> b
         }
         for (const std::string &prefix : snippet.prefixes)
         {
-            offers.push_back(UserSnippetOffer{
-                CompletionEntry{prefix, snippet.detail, prefix, snippet.preview, std::nullopt,
-                                CompletionSource::user_snippet, std::nullopt},
-                index});
+            // 自分のスニペットの候補は追加の編集を持たない（#2266 の autoimport が隠さない）。
+            offers.push_back(UserSnippetOffer{CompletionEntry{prefix,
+                                                              snippet.detail,
+                                                              prefix,
+                                                              snippet.preview,
+                                                              std::nullopt,
+                                                              CompletionSource::user_snippet,
+                                                              std::nullopt,
+                                                              {}},
+                                              index});
         }
     }
     return offers;

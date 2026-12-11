@@ -463,7 +463,7 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     auto next = state_.text().replaced(range.begin, range.end, text);
     const core::Edit edit{range.begin, std::move(removed), text, restore};
     // 穴埋めの場所のずれ（#2258）。今の場所の外の編集なら穴埋めは終わる。
-    follow_snippet(edit);
+    follow_snippet(edit, lines);
     // 足し直した最後の改行の手前に置く（打った本文の終わり）。
     const core::Offset caret{range.begin.value + typed.size()};
     const std::size_t before = state_.history().position();
