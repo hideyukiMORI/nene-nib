@@ -31,7 +31,7 @@ You can change NeNe Nib's settings in two ways. You can use the **Settings** pan
 |---|---|
 | **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width, **Invisible Characters** and the marks for each kind, **Idle Play** and the plays it chooses from |
 | **Text** | **Font** (the font name; display only), **Font Size** |
-| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Editing Indent Width**, **Indent: Spaces / Tabs**, **Use Windows Clipboard for Vim Copy and Paste** |
+| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Ghost Text**, **Suggest While Typing**, **Suggest While Typing in Vim**, **Drag Selected Text**, **Completion Snippets**, **Editing Indent Width**, **Indent: Spaces / Tabs**, **Use Windows Clipboard for Vim Copy and Paste** |
 | **Panes** | **Explorer** (the file tree pane), **Finder Preview** (the preview in **Files and Tabs**), **Pane Resize Step**, **Vim Pane Resize Step** |
 | **Features** | **Matching Brackets** (always on), **Minimap**, **Language Server (LSP)** |
 | **Language Server** | A language server for each language (explained in the [Language servers](06-language-servers.md) chapter) |
@@ -137,6 +137,11 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | In Vim mode, the width at which the INSERT `Tab` and `Backspace` keys stop (0 means not used, a negative value follows `shiftwidth`; version 1.4.0 and later) | `:set softtabstop=4` (`sts`) | None | `0` |
 | In Vim mode, choose which keys move to the next or previous line at a line's start or end (version 1.4.0 and later) | `:set whichwrap=b,s` (`ww`) | None | `b,s` |
 | In Vim mode, use the Windows clipboard for copy and paste | `:set clipboard=unnamed`, `:set clipboard=` (off) | **Use Windows Clipboard for Vim Copy and Paste** | On (since 1.4.0) |
+| Show faintly at the line end what `Tab` would put in from the completion list (version 1.4.0 and later) | `:set ghosttext`, `:set noghosttext` | **Ghost Text** | On |
+| Open the completion list when you start typing a name, in Basic mode with a language server (not in comments or strings; version 1.4.0 and later) | `:set quicksuggest`, `:set noquicksuggest` | **Suggest While Typing** | On |
+| The same in the INSERT mode of Vim mode (version 1.4.0 and later) | `:set quicksuggestvim`, `:set noquicksuggestvim` | **Suggest While Typing in Vim** | Off |
+| Drag selected text with the mouse to move it; hold `Ctrl` when releasing to copy it, in Basic mode (version 1.4.0 and later) | `:set dragdrop`, `:set nodragdrop` | **Drag Selected Text** | On |
+| Insert snippets from the language server with fields to fill, and move between them with `Tab` and `Shift+Tab` (version 1.4.0 and later) | `:set snippets`, `:set nosnippets` | **Completion Snippets** | On |
 
 The settings listed here are saved and are still in effect when you start Nib again. However, these three are not saved. They return to their defaults when you start Nib again.
 
@@ -144,6 +149,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - `incsearch`
 - `wrapscan`
 
+- These five (`ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim` when you turned it on.
 - `scrolloff` is a number from 0 to 999, and it works in both Basic mode and Vim mode.
 - `autoindent` works on line breaks in INSERT in Vim mode, and with `o`, `O`, `cc`, and `S`.
 - The settings for themes, font size, font, wrapping, line numbers, and effects are explained in the [Themes and appearance](07-themes.md) chapter.
