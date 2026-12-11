@@ -24,7 +24,9 @@
 #include "OperationBindings.hpp"
 #include "OperationShortcut.hpp"
 #include "Palette.hpp"
+#include "PaletteRowKey.hpp"
 #include "PaletteRowLayouts.hpp"
+#include "PaletteTextRole.hpp"
 #include "PointerClicks.hpp"
 #include "SoftwareTarget.hpp"
 #include "VimSpecialKey.hpp"
@@ -34,6 +36,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace nenenib::tests::ui
 {
@@ -164,6 +167,54 @@ void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core
     const auto held = layouts.size();
     static_cast<void>(paint(view));
     expect(held > 0 && layouts.size() == held, "drawing the same face again makes no new layouts");
+}
+
+// #2267: 欄に入り切らない補足は後ろを「…」で切り、頭を残す（右寄せの字組みを左の縁で切らない）。
+// 描いた文字組みを保持から引いて、字の頭が欄の左の縁より右・幅が欄の中に在る事を測る。
+void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
+                        const core::Palette &palette)
+{
+    PaletteRowLayouts layouts{CompletionPainter::retained};
+    const std::string detail = "func(format string, a ...any) string";
+    const app::CompletionView view{
+        9,
+        {app::CompletionRowView{"Sprintf", detail, core::CompletionSource::language_server}},
+        0,
+        0,
+        1,
+        true};
+    const auto layout = layout_of(view);
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            CompletionPainter painter(surface, *brush, text, layouts);
+            painter.paint(view, layout, palette);
+        }));
+    const auto area = core::completion_face_detail(layout, 0);
+    const auto drawn = layouts.obtain(
+        nenenib::ui::win32::PaletteRowKey{text.key, nenenib::ui::win32::PaletteTextRole::trailing,
+                                          detail, area, dpi},
+        [] { return PaletteRowLayouts::TextLayout{}; });
+    DWRITE_TEXT_METRICS metrics{};
+    FLOAT head_x = -1.0F;
+    FLOAT head_y = 0.0F;
+    DWRITE_HIT_TEST_METRICS head{};
+    expect(drawn != nullptr && SUCCEEDED(drawn->GetMetrics(&metrics)) &&
+               SUCCEEDED(drawn->HitTestTextPosition(0, FALSE, &head_x, &head_y, &head)),
+           "the long detail was laid out and kept");
+    Microsoft::WRL::ComPtr<IDWriteTextLayout> whole;
+    const std::wstring wide = L"func(format string, a ...any) string";
+    DWRITE_TEXT_METRICS full{};
+    expect(SUCCEEDED(text.dwrite->CreateTextLayout(wide.c_str(), static_cast<UINT32>(wide.size()),
+                                                   text.key, 10000.0F, 100.0F,
+                                                   whole.GetAddressOf())) &&
+               SUCCEEDED(whole->GetMetrics(&full)) &&
+               full.width > static_cast<FLOAT>(core::width_of(area)),
+           "the sample detail is wider than the detail column");
+    expect(metrics.left >= 0.0F && head_x >= 0.0F &&
+               metrics.width <= static_cast<FLOAT>(core::width_of(area)) + 0.5F,
+           "a detail wider than its column keeps its head inside the column (cut at the end with "
+           "an ellipsis, no piece of a character at the left edge)");
 }
 
 // #1845（ADR 0169 の決定 3）: Vim の INSERT の補完の鍵の振り分け。Ctrl+N は INSERT で常に engine の
@@ -301,6 +352,7 @@ void verify_completion_paint()
     for (const auto appearance : {core::Appearance::dark, core::Appearance::light})
     {
         verify_face(target, text, core::palette_for(appearance));
+        verify_long_detail(target, text, core::palette_for(appearance));
     }
 }
 } // namespace nenenib::tests::ui
