@@ -1201,6 +1201,13 @@ void EditorController::accept(const CommitText &intent)
     case core::EditMode::vim:
         break;
     }
+    // 穴埋めのまだ触っていない場所では、IME の確定も使う人の入力なので先に既定の字を消す（#2258 の
+    // レビュー m1）。再生と録画の道はここを通らない。
+    if (!intent.utf8.empty())
+    {
+        static_cast<void>(snippet_field_cleared_before(
+            core::VimKey{core::VimCharacter{core::code_point_at(intent.utf8, core::Offset{0})}}));
+    }
     type_as_vim_keys(intent.utf8);
 }
 

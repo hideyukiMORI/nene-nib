@@ -4,9 +4,12 @@
 // 置いて既定の字を選択の面の色で描く。Tab / Shift+Tab で場所を回り、最後の場所・Esc・場所の外の
 // キャレット・undo で終わる。スイッチ snippets がオフ・Vim の録画中は今までどおりの平文（1 バイトも
 // 変えない）。替え玉 ScriptedLanguageServer だけを使い、本物のサーバーも窓も使わない。
+#include "AutosaveTick.hpp"
 #include "CancelSelection.hpp"
 #include "CaretMotion.hpp"
 #include "ChooseCompletion.hpp"
+#include "Column.hpp"
+#include "CommitText.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
@@ -17,10 +20,13 @@
 #include "HistoryDirection.hpp"
 #include "IndentShift.hpp"
 #include "InsertText.hpp"
+#include "LineNumber.hpp"
 #include "MoveCaret.hpp"
+#include "NewTab.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenDocument.hpp"
+#include "PlaceCaret.hpp"
 #include "Scopes.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
@@ -28,7 +34,12 @@
 #include "ServerMessage.hpp"
 #include "ServerStarted.hpp"
 #include "ShiftIndent.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
+#include "SwitchPane.hpp"
+#include "SwitchTab.hpp"
 #include "TestSupport.hpp"
+#include "TextPosition.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
 #include "VimMode.hpp"
@@ -337,6 +348,188 @@ void verify_vim_escape_and_recording()
                caret_column(off) == std::string("x.call(int a, int b)").size() + 1U,
            "with the switch off Vim inserts the plain text");
 }
+// 通常モードで確定して場所 2 へ行く（レビュー M1 の試験の頭）。
+void confirmed_at_second(Editing &editing)
+{
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, call_item);
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    tab(editing, false);
+}
+
+constexpr std::string_view called = "int main() {}|x.call(int a, int b)";
+
+// レビュー M1: キャレットが最後の場所（`$0`）に入れば、End・→・クリックのどれでも終わり、その後の
+// Tab は字下げの道（行の終わりでは Tab の文字）に戻る。Tab で着く道は verify_ordinary_walk。
+void verify_ordinary_final_stop()
+{
+    Editing end(lsp_settings(true));
+    confirmed_at_second(end);
+    applied(end.controller(),
+            app::MoveCaret{core::CaretMotion::line_end, core::SelectionAnchoring::collapse});
+    expect(!active(end), "End into the final stop ends the snippet");
+    tab(end, false);
+    expect(text_of(end) == std::string(called) + "\t", "Tab after End puts a tab in");
+
+    Editing right(lsp_settings(true));
+    confirmed_at_second(right);
+    applied(right.controller(),
+            app::MoveCaret{core::CaretMotion::next_character, core::SelectionAnchoring::collapse});
+    expect(active(right), "the right arrow onto the end of the field stays in the snippet");
+    applied(right.controller(),
+            app::MoveCaret{core::CaretMotion::next_character, core::SelectionAnchoring::collapse});
+    tab(right, false);
+    expect(text_of(right) == std::string(called) + "\t",
+           "the right arrow into the final stop ends the snippet and Tab puts a tab in");
+
+    Editing click(lsp_settings(true));
+    confirmed_at_second(click);
+    applied(click.controller(),
+            app::PlaceCaret{core::TextPosition{core::LineNumber{2}, core::Column{21}},
+                            core::SelectionAnchoring::collapse});
+    expect(!active(click), "a click into the final stop ends the snippet");
+    tab(click, false);
+    expect(text_of(click) == std::string(called) + "\t", "Tab after the click puts a tab in");
+}
+
+// Vim の INSERT で確定して場所 1 にいる窓（m1・m2・m3・M1 の試験の頭）。ex は NORMAL で先に流す
+// Ex の行（`map` の設定・空なら流さない）。
+void vim_confirmed(Editing &editing, std::string_view ex = {})
+{
+    capable(editing, "int main() {}\n", true);
+    if (!ex.empty())
+    {
+        static_cast<void>(run_ex(editing.controller(), std::string(ex)));
+    }
+    pressed(editing, "ox.");
+    answer(editing, call_item);
+    pressed(editing, "<Tab>");
+}
+
+// レビュー M1 の Vim の INSERT: <End> と <Right> で最後の場所に入れば終わり、Tab は Tab の文字。
+void verify_vim_final_stop()
+{
+    Editing end(lsp_settings(true));
+    vim_confirmed(end);
+    pressed(end, "<End>");
+    expect(!active(end) && inserting(end), "<End> into the final stop ends the snippet");
+    pressed(end, "<Tab>");
+    expect(body(end) == "int main() {}\nx.call(int a, int b)\t\n",
+           "Tab after <End> puts a tab character in");
+
+    Editing right(lsp_settings(true));
+    vim_confirmed(right);
+    pressed(right, "<Tab><Right><Right><Right><Right><Right>");
+    expect(active(right), "the arrows inside the second field stay in the snippet");
+    pressed(right, "<Right><Tab>");
+    expect(!active(right) && body(right) == "int main() {}\nx.call(int a, int b)\t\n",
+           "the arrow into the final stop ends the snippet and Tab puts a tab character in");
+}
+
+// レビュー m1・m3・n5: IME の確定と Enter はまだ触っていない場所の既定の字を消してから入る。
+// `<C-r><Tab>` の Tab は engine が待つ鍵なので、穴埋めは取らず既定の字も消さない。
+void verify_vim_untouched_inputs()
+{
+    Editing ime(lsp_settings(true));
+    vim_confirmed(ime);
+    static_cast<void>(ime.controller().apply_frame(app::CommitText{"なまえ"}));
+    expect(body(ime) == "int main() {}\nx.call(なまえ, int b)\n" && active(ime),
+           "an IME commit on an untouched field replaces its default text");
+
+    Editing enter(lsp_settings(true));
+    vim_confirmed(enter);
+    pressed(enter, "<CR>");
+    expect(body(enter) == "int main() {}\nx.call(\n, int b)\n",
+           "Enter on an untouched field replaces its default text with the line break");
+
+    // INSERT の Ctrl+V は窓が OS の貼付のまま扱う（ADR 0035）ので、1 鍵を待つのは Ctrl-r。Tab は
+    // レジスタの名前にならないので何も入らず、待ちが終わる。
+    Editing waiting(lsp_settings(true));
+    vim_confirmed(waiting);
+    pressed(waiting, "<C-r><Tab>");
+    expect(body(waiting) == "int main() {}\nx.call(int a, int b)\n" && inserting(waiting) &&
+               active(waiting) && caret_column(waiting) == 8U && drawn(waiting) == "int a",
+           "the Tab that Ctrl-r waits for goes to the engine and neither moves nor clears");
+}
+
+// レビュー m2: `inoremap jk <Esc>` の `j` の待ちでは既定の字を消さない。待ちが解けて <Esc> が
+// 流れれば既定の字は残り、`j` の後に別の字が来れば、流れる `j` の前に消す。
+void verify_vim_map_waiting()
+{
+    Editing escaped(lsp_settings(true));
+    vim_confirmed(escaped, "inoremap jk <Esc>");
+    pressed(escaped, "jk");
+    expect(body(escaped) == "int main() {}\nx.call(int a, int b)\n" && !inserting(escaped) &&
+               !active(escaped),
+           "jk mapped to Esc leaves the default text and ends the snippet");
+
+    Editing flushed(lsp_settings(true));
+    vim_confirmed(flushed, "inoremap jk <Esc>");
+    pressed(flushed, "jx");
+    expect(body(flushed) == "int main() {}\nx.call(jx, int b)\n" && inserting(flushed),
+           "a waiting j flushed by another key replaces the default text");
+}
+
+// Vim の Ctrl-n の列の Ctrl-y と、行のクリックの確定も穴埋めを始める（決める事 2）。
+void verify_vim_other_commits()
+{
+    Editing control_y(lsp_settings(true));
+    capable(control_y, "int main() {}\n", true);
+    pressed(control_y, "ox.");
+    answer(control_y, call_item);
+    pressed(control_y, "<C-n><C-y>");
+    expect(active(control_y) && inserting(control_y) && drawn(control_y) == "int a",
+           "Ctrl-y after Ctrl-n starts the snippet");
+
+    Editing clicked(lsp_settings(true));
+    capable(clicked, "int main() {}\n", true);
+    pressed(clicked, "ox.");
+    answer(clicked, call_item);
+    static_cast<void>(clicked.controller().apply_frame(app::ChooseCompletion{std::size_t{0}}));
+    expect(active(clicked) && drawn(clicked) == "int a", "a click on the row starts the snippet");
+}
+
+// 終わり方の残り（レビュー m5）: redo・タブの切り替え・2 枠で枠を移って場所の外へ・合図では
+// 終わらない・穴埋めの途中の確定は新しい穴埋めに入れ替わる（積まない）。
+void verify_ordinary_other_endings()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, call_item);
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    applied(editing.controller(), app::WorkCompleted{});
+    applied(editing.controller(), app::AutosaveTick{});
+    expect(active(editing) && drawn(editing) == "int a", "the signals do not end the snippet");
+    typed(editing, "y.");
+    answer(editing, call_item);
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    expect(active(editing) && drawn(editing) == "int a" &&
+               text_of(editing) == "int main() {}|x.call(y.call(int a, int b), int b)",
+           "a snippet committed inside a field replaces the running one");
+    tab(editing, false);
+    tab(editing, false);
+    expect(!active(editing), "the new snippet ends at its own final stop without going back");
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::redo});
+    expect(!active(editing), "redo does not bring the snippet back");
+
+    Editing tabs(lsp_settings(true));
+    confirmed_at_second(tabs);
+    applied(tabs.controller(), app::NewTab{});
+    applied(tabs.controller(), app::SwitchTab{0});
+    expect(!active(tabs), "switching tabs ends the snippet");
+
+    Editing panes(lsp_settings(true));
+    confirmed_at_second(panes);
+    static_cast<void>(panes.controller().apply_frame(app::SplitPane{core::SplitLayout::vertical}));
+    static_cast<void>(panes.controller().apply_frame(app::SwitchPane{}));
+    applied(panes.controller(),
+            app::MoveCaret{core::CaretMotion::document_start, core::SelectionAnchoring::collapse});
+    static_cast<void>(panes.controller().apply_frame(app::SwitchPane{}));
+    expect(!active(panes), "the caret of the other pane outside the fields ends the snippet");
+}
 } // namespace
 
 void verify_completion_snippets()
@@ -347,5 +540,11 @@ void verify_completion_snippets()
     verify_indent_and_entry();
     verify_vim_walk();
     verify_vim_escape_and_recording();
+    verify_ordinary_final_stop();
+    verify_vim_final_stop();
+    verify_vim_untouched_inputs();
+    verify_vim_map_waiting();
+    verify_vim_other_commits();
+    verify_ordinary_other_endings();
 }
 } // namespace nenenib::tests

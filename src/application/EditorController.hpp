@@ -2116,14 +2116,20 @@ class EditorController final
     // なら状態を作らずにそこへ置くだけ。
     void begin_snippet(core::Offset at, std::span<const core::LspSnippetStop> stops);
     // index の場所へ行く（通常モードは既定の字を選ぶ・Vim の INSERT
-    // はクリックと同じ道で頭に置く）。 最後の場所なら穴埋めを終える。
-    void land_snippet_field(std::size_t index);
+    // はクリックと同じ道で頭に置く）。 最後の場所なら穴埋めを終える。場所が無ければ偽。
+    [[nodiscard]] bool land_snippet_field(std::size_t index);
     // Tab / Shift+Tab を穴埋めが取るか（取ったら次・前の場所へ行って真）。面の確定（D110）の後・
     // 字下げと Tab の文字の前に読む 1 か所。
     [[nodiscard]] bool snippet_tab_took(core::IndentShift shift);
-    // Vim の INSERT で打った鍵を穴埋めが取るか（Tab は次の場所・まだ触っていない場所の Backspace と
-    // Del は既定の字を消す・最初の字は既定の字を消してから engine へ）。
+    // Vim の INSERT で打った鍵を穴埋めが取るか（Tab は次の場所・Esc は穴埋めを終えて engine へ）。
+    // `map` の表の前に読む。
     [[nodiscard]] bool snippet_vim_key_took(const core::VimKey &key);
+    // まだ触っていない場所で、engine へ字として届く鍵（`map` の待ちが解けた後の deliver_vim_key と
+    // IME の確定）の前に既定の字を消す（#2258 のレビュー m1・m2）。Backspace と Del は消すだけで
+    // 鍵を取って真、字と Enter は消してから engine へ渡すので偽。
+    [[nodiscard]] bool snippet_field_cleared_before(const core::VimKey &key);
+    // 既定の字を消してよい今の場所（まだ触っていない・キャレットが頭・engine が鍵を待っていない）。
+    [[nodiscard]] std::optional<core::OffsetRange> clearable_snippet_field() const;
     // 編集 1 つの後の場所のずれ（replace の 1 か所から）。今の場所の外の編集なら終わる。
     void follow_snippet(const core::Edit &edit);
     // 意図の出口: 文書・モードが変わったか、キャレットが全部の場所の外なら終わる。
@@ -2572,6 +2578,9 @@ class EditorController final
     // （typed_vim_key_with_language が ScopedValue で置く・#1962）。立っている間だけ
     // deliver_vim_key が watched_vim_key を呼ぶ。
     bool typed_watch_ = false;
+    // Vim の INSERT で打った鍵を流している間だけ立つ（typed_vim_key_with_language が ScopedValue で
+    // 置く・#2258）。立っている間だけ deliver_vim_key が snippet_field_cleared_before を呼ぶ。
+    bool snippet_watch_ = false;
     // 最後に engine へ流した鍵が打った文字（出どころ typed・map の右辺でも再生でもない）で、
     // INSERT が 1 鍵の引数を待たずに受けたなら、その文字と流す前のキャレット。ほかの鍵を
     // 流したら空（watched_vim_key だけが書き、typed_vim_character が読んで消す）。

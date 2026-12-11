@@ -1245,7 +1245,8 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
     {
         return;
     }
-    // 穴埋めの Tab と「まだ触っていない場所」の鍵は面の確定の後・`map` の表の前（#2258）。
+    // 穴埋めの Tab と Esc は面の確定の後・`map` の表の前（#2258）。まだ触っていない場所の既定の
+    // 字は、鍵が engine に届く deliver_vim_key で消す（`map` の待ちでは消さない）。
     if (snippet_vim_key_took(key))
     {
         return;
@@ -1258,6 +1259,7 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
     const bool language = active_language_server().phase == LanguageServerPhase::running;
     {
         const ScopedValue<bool> watch{typed_watch_, language || state_.settings().caret_sparks};
+        const ScopedValue<bool> snippet_watch{snippet_watch_, snippet_.has_value()};
         typed_insert_.reset();
         static_cast<void>(typed_vim_key(key));
     }

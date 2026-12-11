@@ -865,6 +865,11 @@ std::optional<core::VimRepeatFailure> EditorController::deliver_vim_key(const co
     {
         watched_vim_key(key);
     }
+    // 穴埋めのまだ触っていない場所は、打った鍵が engine に届く所で既定の字を消す（#2258）。
+    if (snippet_watch_ && snippet_field_cleared_before(key))
+    {
+        return std::nullopt;
+    }
     if (!state_.command_input().has_value())
     {
         // 再生の中で入力行を取り消した後の鍵も、engine へ流す前に同じ 1

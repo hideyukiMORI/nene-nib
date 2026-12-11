@@ -238,8 +238,10 @@ void verify_grammar_limits()
 
 void verify_grammar_never_breaks()
 {
-    // `$` と数字を厚くして、場所を持つ列が十分に出るようにする（固定の種なので列は毎回同じ）。
-    constexpr std::string_view alphabet = "$$${}:|,\\01122a_ \n";
+    // `$` と数字を厚くして、場所を持つ列が十分に出るようにする（固定の種なので列は毎回同じ）。`/`
+    // は変換の読み（transform_end）を通す。前の読みとの平文の一致は `/` の無い列だけで比べる
+    // （変換は #2258 で落とすようにした）。落ちない事と場所の健全さは全部の列で見る。
+    constexpr std::string_view alphabet = "$$${}:|,\\01122a_ \n/";
     constexpr std::size_t trials = 20'000;
     std::uint64_t seed = 2258;
     std::size_t differing = 0;
@@ -253,13 +255,75 @@ void verify_grammar_never_breaks()
             character = alphabet[next_random(seed) % alphabet.size()];
         }
         const core::LspSnippet read = core::lsp_snippet(snippet);
-        differing += read.text == old_snippet_text(snippet) ? 0U : 1U;
+        const bool transformable = snippet.find('/') != std::string::npos;
+        differing += transformable || read.text == old_snippet_text(snippet) ? 0U : 1U;
         unsound += stops_sound(read) ? 0U : 1U;
         with_stops += read.stops.size() > 1U ? 1U : 0U;
     }
     expect(differing == 0, "the plain text of every random snippet is the text before #2258");
     expect(unsound == 0, "every random snippet has its stops inside the text in the tab order");
     expect(with_stops > trials / 50U, "the random snippets reach the stops");
+}
+
+// 場所 first の頭が、前に後ろだった場所より後ろへ出ていない。
+[[nodiscard]] bool order_kept(const std::vector<core::SnippetField> &before,
+                              const std::vector<core::SnippetField> &after, std::size_t first)
+{
+    for (std::size_t second = 0; second < after.size(); ++second)
+    {
+        if (before.at(first).range.begin.value < before.at(second).range.begin.value &&
+            after.at(first).range.begin.value > after.at(second).range.begin.value)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 今の場所の中の乱数の編集を続けても、場所は本文の中にあり、頭の前後の順は崩れない。
+[[nodiscard]] bool fields_sound(const std::vector<core::SnippetField> &before,
+                                const std::vector<core::SnippetField> &after, std::size_t length)
+{
+    for (std::size_t first = 0; first < after.size(); ++first)
+    {
+        const core::OffsetRange range = after.at(first).range;
+        if (range.begin.value > range.end.value || range.end.value > length ||
+            !order_kept(before, after, first))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void verify_fields_never_break()
+{
+    const core::LspSnippet read = core::lsp_snippet("f(${1:a${2:bc}d}, $3${4:e})$0");
+    std::uint64_t seed = 2258;
+    std::size_t unsound = 0;
+    for (std::size_t trial = 0; trial < 2'000; ++trial)
+    {
+        std::vector<core::SnippetField> fields =
+            core::snippet_fields_at(read.stops, core::Offset{0});
+        std::size_t length = read.text.size();
+        for (std::size_t step = 0; step < 8; ++step)
+        {
+            const std::size_t current = next_random(seed) % fields.size();
+            const core::OffsetRange range = fields.at(current).range;
+            const std::size_t width = range.end.value - range.begin.value;
+            const std::size_t begin = range.begin.value + (next_random(seed) % (width + 1U));
+            const std::size_t end = begin + (next_random(seed) % (range.end.value - begin + 1U));
+            const std::size_t inserted = next_random(seed) % 4U;
+            auto moved = core::snippet_fields_edited(
+                fields, current, core::OffsetRange{core::Offset{begin}, core::Offset{end}},
+                inserted);
+            length = length - (end - begin) + inserted;
+            unsound += moved.has_value() && fields_sound(fields, moved.value(), length) ? 0U : 1U;
+            fields = moved.value_or(fields);
+        }
+    }
+    expect(unsound == 0, "random edits inside the current stop keep every stop inside the text "
+                         "and in its place");
 }
 
 void verify_placed()
@@ -346,5 +410,6 @@ void verify_lsp_snippets()
     verify_grammar_never_breaks();
     verify_placed();
     verify_fields_edited();
+    verify_fields_never_break();
 }
 } // namespace nenenib::tests

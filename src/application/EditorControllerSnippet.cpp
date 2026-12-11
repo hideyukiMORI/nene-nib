@@ -51,6 +51,16 @@ namespace
     const auto *special = std::get_if<core::VimSpecialKey>(&key);
     return special != nullptr && *special == wanted;
 }
+
+// 穴埋めの続かない状態（スイッチを切った・モードか文書が変わった・Vim で INSERT を離れた）。
+[[nodiscard]] bool snippet_left(const EditorState &state, const SnippetSession &session)
+{
+    const bool left_insert =
+        state.mode() == core::EditMode::vim && state.vim().mode != core::VimMode::insert;
+    return left_insert || state.mode() != session.mode ||
+           !core::feature_enabled(state.settings(), core::EditorFeature::snippets) ||
+           state.autosave_ids().at(state.active_tab()) != session.document;
+}
 } // namespace
 
 bool EditorController::snippet_active() const noexcept
@@ -106,14 +116,14 @@ void EditorController::begin_snippet(core::Offset at, std::span<const core::LspS
     snippet_ = SnippetSession{.document = state_.autosave_ids().at(state_.active_tab()),
                               .mode = state_.mode(),
                               .fields = core::snippet_fields_at(stops, at)};
-    land_snippet_field(0);
+    static_cast<void>(land_snippet_field(0));
 }
 
-void EditorController::land_snippet_field(std::size_t index)
+bool EditorController::land_snippet_field(std::size_t index)
 {
     if (!snippet_.has_value() || index >= snippet_.value().fields.size())
     {
-        return;
+        return false;
     }
     SnippetSession &session = snippet_.value();
     const core::OffsetRange range = session.fields.at(index).range;
@@ -136,11 +146,14 @@ void EditorController::land_snippet_field(std::size_t index)
     {
         snippet_.reset();
     }
+    return true;
 }
 
 // 面の確定（D110・窓の take_completion_key と Vim の
 // triggered_confirm_took）の後、字下げ（#2250）と Tab の文字の前に読む 1 か所。Vim の engine
-// の補完（Ctrl-n）の中と `map` の左辺の待ちの間は取らない。
+// の補完（Ctrl-n）の中・`map` の左辺の待ち・engine が次の鍵を待つ間（INSERT の `<C-r>` など・
+// vim_waits_for_key）は取らない。動けなければ偽で、鍵は次の段（字下げ・Tab の文字）へ行く。
+// 最初の場所の Shift+Tab はそこに留まって取る（VS Code と同じ・字下げを戻さない）。
 bool EditorController::snippet_tab_took(core::IndentShift shift)
 {
     if (!snippet_.has_value() || command_line_active() || state_.composition().has_value())
@@ -149,7 +162,7 @@ bool EditorController::snippet_tab_took(core::IndentShift shift)
     }
     if (state_.mode() == core::EditMode::vim &&
         (state_.vim().mode != core::VimMode::insert || state_.vim().insert_completion != nullptr ||
-         !state_.key_map_pending().empty()))
+         !state_.key_map_pending().empty() || vim_waits_for_key()))
     {
         return false;
     }
@@ -157,11 +170,9 @@ bool EditorController::snippet_tab_took(core::IndentShift shift)
     switch (shift)
     {
     case core::IndentShift::deeper:
-        land_snippet_field(current + 1U);
-        return true;
+        return land_snippet_field(current + 1U);
     case core::IndentShift::shallower:
-        land_snippet_field(current == 0 ? 0 : current - 1U);
-        return true;
+        return land_snippet_field(current == 0 ? 0 : current - 1U);
     }
     std::unreachable();
 }
@@ -180,23 +191,47 @@ bool EditorController::snippet_vim_key_took(const core::VimKey &key)
     if (special_key(key, core::VimSpecialKey::escape))
     {
         snippet_.reset();
-        return false;
     }
+    return false;
+}
+
+std::optional<core::OffsetRange> EditorController::clearable_snippet_field() const
+{
+    if (!snippet_.has_value() || !snippet_.value().untouched ||
+        state_.mode() != core::EditMode::vim || replay_depth_.has_value() ||
+        state_.command_input().has_value())
+    {
+        return std::nullopt;
+    }
+    const core::VimState &vim = state_.vim();
     const SnippetSession &session = snippet_.value();
     const core::OffsetRange field = session.fields.at(session.current).range;
-    if (!session.untouched || state_.vim().input_wait.has_value() ||
-        state_.vim().insert_completion != nullptr || !state_.key_map_pending().empty() ||
-        replay_depth_.has_value() || state_.selection().caret != field.begin)
+    if (vim.mode != core::VimMode::insert || vim.input_wait.has_value() ||
+        vim.insert_completion != nullptr || state_.selection().caret != field.begin)
+    {
+        return std::nullopt;
+    }
+    return field;
+}
+
+// 「鍵が届いた時」でなく「engine が鍵を字として受け取る時」に消すので、`inoremap jk <Esc>` の
+// `j` の待ちでは消さず、待ちが解けて `<Esc>` が流れれば既定の字は残る（レビュー m2）。
+bool EditorController::snippet_field_cleared_before(const core::VimKey &key)
+{
+    const auto field = clearable_snippet_field();
+    if (!field.has_value())
     {
         return false;
     }
     const bool erasing = special_key(key, core::VimSpecialKey::backspace) ||
                          special_key(key, core::VimSpecialKey::delete_key);
-    if (!erasing && !std::holds_alternative<core::VimCharacter>(key))
+    const bool typing = std::holds_alternative<core::VimCharacter>(key) ||
+                        special_key(key, core::VimSpecialKey::enter);
+    if (!erasing && !typing)
     {
         return false;
     }
-    static_cast<void>(stepped_vim(VimStepSource{SnippetFieldClear{field}}));
+    static_cast<void>(stepped_vim(VimStepSource{SnippetFieldClear{field.value()}}));
     if (snippet_.has_value())
     {
         snippet_.value().untouched = false;
@@ -231,6 +266,9 @@ void EditorController::settle_completion_and_snippet()
     settle_snippet();
 }
 
+// キャレットが最後の場所（`$0`）に入れば、End・クリック・→ のどれでも終わる（レビュー M1）。
+// スイッチを途中で切っても終わる（n4）。Vim でキャレットが場所の頭を離れたら、もう「まだ触って
+// いない」とは描かない（n5）。
 void EditorController::settle_snippet()
 {
     if (!snippet_.has_value())
@@ -238,12 +276,10 @@ void EditorController::settle_snippet()
         return;
     }
     SnippetSession &session = snippet_.value();
-    const bool left_insert =
-        state_.mode() == core::EditMode::vim && state_.vim().mode != core::VimMode::insert;
-    const auto held =
-        core::snippet_field_holding(session.fields, session.current, state_.selection().caret);
-    if (left_insert || state_.mode() != session.mode ||
-        state_.autosave_ids().at(state_.active_tab()) != session.document || !held.has_value())
+    const core::Offset caret = state_.selection().caret;
+    const auto held = core::snippet_field_holding(session.fields, session.current, caret);
+    if (snippet_left(state_, session) || !held.has_value() ||
+        held.value() + 1U == session.fields.size())
     {
         snippet_.reset();
         return;
@@ -251,6 +287,11 @@ void EditorController::settle_snippet()
     if (held.value() != session.current)
     {
         session.current = held.value();
+        session.untouched = false;
+    }
+    if (state_.mode() == core::EditMode::vim &&
+        caret != session.fields.at(session.current).range.begin)
+    {
         session.untouched = false;
     }
 }
