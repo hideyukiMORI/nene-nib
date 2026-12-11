@@ -77,11 +77,16 @@ const SnippetSession *EditorController::snippet() const noexcept
     return snippet_.has_value() ? &snippet_.value() : nullptr;
 }
 
+// 録画中と矩形の INSERT（`<C-v>` の `I` `A` `c` `C`）の間は穴埋めを始めない（語は平文）。矩形の
+// INSERT の確定の本体は engine の補完が打った字として入れ、Esc で残りの行へ写る（穴埋めの場所へ
+// 着く道はクリックと同じに INSERT を切るので、写しが 1 行目だけになる・#2269）。
 bool EditorController::snippets_on() const noexcept
 {
-    const bool recording =
-        state_.mode() == core::EditMode::vim && state_.vim().macro_recording.has_value();
-    return core::feature_enabled(state_.settings(), core::EditorFeature::snippets) && !recording;
+    const bool vim = state_.mode() == core::EditMode::vim;
+    const bool recording = vim && state_.vim().macro_recording.has_value();
+    const bool block = vim && state_.vim().block_insert.has_value();
+    return core::feature_enabled(state_.settings(), core::EditorFeature::snippets) && !recording &&
+           !block;
 }
 
 std::string EditorController::indent_at(core::Offset at) const
@@ -126,10 +131,14 @@ void EditorController::insert_placed_snippet(const core::OffsetRange &range, std
     begin_snippet(range.begin, placed.stops);
 }
 
-// 場所が無い（平文・壊れた形）なら何もしない（キャレットは入れた字の終わり・今のまま）。
+// 場所が無い（平文・壊れた形）なら何もしない（キャレットは入れた字の終わり・今のまま）。場所が
+// 最後の場所（`$0`）1 つだけで、キャレットがもうそこに在るとき（gopls が `fmt` などを
+// insertTextFormat=2 の平文で返す形）も何もしない。外側の穴埋めの場所の中の確定でも穴埋めが
+// 続き、Vim の INSERT も切らない（#2269）。
 void EditorController::begin_snippet(core::Offset at, std::span<const core::LspSnippetStop> stops)
 {
-    if (stops.empty())
+    if (stops.empty() || (stops.size() == 1U && stops.front().begin == stops.front().end &&
+                          state_.selection().caret.value == at.value + stops.front().begin))
     {
         return;
     }

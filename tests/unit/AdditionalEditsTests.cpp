@@ -8,6 +8,7 @@
 #include "CompletionEditPlan.hpp"
 #include "CompletionEditRequest.hpp"
 #include "CompletionEdits.hpp"
+#include "CompletionStep.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
@@ -29,6 +30,7 @@
 #include "MoveCaret.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
+#include "OpenCompletion.hpp"
 #include "OpenDocument.hpp"
 #include "Scopes.hpp"
 #include "SelectEditMode.hpp"
@@ -39,6 +41,7 @@
 #include "ShiftIndent.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
+#include "StepCompletion.hpp"
 #include "SwitchPane.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
@@ -529,6 +532,15 @@ void verify_vim_block()
         expect(body(editing) == expected,
                "a block INSERT commits the word only and Esc copies it to every line");
     }
+    // スニペットの候補も矩形の INSERT の間は平文で入り、Esc で全部の行へ写る（#2269）。
+    Editing snippet(lsp_settings(true));
+    capable(snippet, "int main() {}\nab\ncd\nef", true);
+    pressed(snippet, "ggj<C-v>jjIx.");
+    answer(snippet, R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})"}])j");
+    pressed(snippet, "<Tab><Esc>");
+    expect(body(snippet) == "int main() {}\nx.foo(a)ab\nx.foo(a)cd\nx.foo(a)ef" &&
+               !snippet.controller().snippet_active(),
+           "a snippet completion in a block INSERT goes in as plain text and Esc copies it");
 }
 
 // 穴埋めの場所の中で追加の編集つきの候補を確定しても、穴埋めは続き、場所は足した行の分だけ
@@ -650,6 +662,187 @@ void verify_vim_postfix_list()
            "the hand-opened Ctrl-n list leaves the postfix item out too");
 }
 
+// Vim の INSERT の打鍵で開いた面（engine へ移していない面）の後置の補完は、Tab・↓ と Ctrl-y・
+// 行のクリックで通常モードと同じに当たる（面の行と engine の列の位置が揃う・#2269）。
+[[nodiscard]] std::string vim_postfix_answer()
+{
+    return R"([{"label":"not","filterText":"not","insertText":"!x","textEdit":{"range":)" +
+           range_json(1, 4, 4) + R"(,"newText":"!x"},"additionalTextEdits":[)" +
+           edit_json(1, 2, 4, "") +
+           R"(]},{"label":"if","filterText":"if","insertTextFormat":2,"textEdit":{"range":)" +
+           range_json(1, 4, 4) + R"(,"newText":"if ${1:x} {$0}"},"additionalTextEdits":[)" +
+           edit_json(1, 2, 4, "") + "]}]";
+}
+
+void verify_vim_auto_postfix()
+{
+    const auto opened = [](Editing &editing)
+    {
+        capable(editing, "int main() {}\nabx", true);
+        pressed(editing, "A.");
+        answer(editing, vim_postfix_answer());
+    };
+    Editing tabbed(lsp_settings(true));
+    opened(tabbed);
+    expect(tabbed.controller().frame().completion.has_value() &&
+               !tabbed.controller().frame().ghost.has_value(),
+           "a postfix completion shows no ghost text (the result is not the typed text's tail)");
+    pressed(tabbed, "<Tab>");
+    expect(body(tabbed) == "int main() {}\nabif x {}" && drawn(tabbed) == "x" &&
+               tabbed.controller().vim_state().mode == core::VimMode::insert,
+           "Tab on the face opened by typing commits the top postfix row (x. removed, snippet "
+           "started)");
+    pressed(tabbed, "<Esc>u");
+    expect(body(tabbed) == "int main() {}\nabx", "one u takes the postfix commit back");
+
+    Editing stepped(lsp_settings(true));
+    opened(stepped);
+    static_cast<void>(
+        stepped.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    static_cast<void>(
+        stepped.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    pressed(stepped, "<C-y>");
+    expect(body(stepped) == "int main() {}\nab!x",
+           "Down Down Ctrl-y commits the second postfix row");
+
+    Editing clicked(lsp_settings(true));
+    opened(clicked);
+    static_cast<void>(clicked.controller().apply_frame(app::ChooseCompletion{1}));
+    expect(body(clicked) == "int main() {}\nab!x",
+           "a click on the second row commits that postfix completion");
+
+    // 確定できない行（textEdit の範囲の頭の字が新しい字の頭に無い）を選んだ Enter は呑まない。
+    Editing refused(lsp_settings(true));
+    capable(refused, "int main() {}\nabx", true);
+    pressed(refused, "A.");
+    answer(refused, R"([{"label":"zz","filterText":"zz","textEdit":{"range":)" +
+                        range_json(1, 0, 4) + R"(,"newText":"zz"}}])");
+    static_cast<void>(
+        refused.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    pressed(refused, "<CR>");
+    expect(body(refused) == "int main() {}\nabx.\n",
+           "Enter on a row that cannot be committed goes on to Vim as a line break");
+}
+
+// 穴埋めの最後の番号の場所の中で候補を確定しても穴埋めは続き、次の Tab は `$0` へ進む（import の
+// 有無によらない・#2269）。
+void verify_last_field_commit()
+{
+    for (const bool import : {false, true})
+    {
+        Editing editing(lsp_settings(true));
+        capable(editing, "int main() {}\n", false);
+        typed(editing, "x.");
+        answer(editing, R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})"}])j");
+        chosen(editing);
+        typed(editing, "q.");
+        // import の無い候補は gopls の形（insertTextFormat=2 の平文・最後の場所 `$0` だけ）。
+        answer(editing,
+               import
+                   ? std::string{import_item}
+                   : std::string{R"([{"label":"bar","insertTextFormat":2,"insertText":"bar"}])"});
+        chosen(editing);
+        const std::string word = import ? "x.foo(q.fakeimport)" : "x.foo(q.bar)";
+        expect(editing.controller().snippet_active(),
+               "a commit inside the last field keeps the snippet going");
+        static_cast<void>(
+            editing.controller().apply_frame(app::ShiftIndent{core::IndentShift::deeper}));
+        expect(text_of(editing).ends_with(word) && caret_column(editing) == word.size() + 1U &&
+                   !editing.controller().snippet_active(),
+               "Tab after the commit goes to the final stop after the parenthesis");
+    }
+}
+
+// 最後でない場所の中の確定（`$0` だけの候補）の後も、Tab は次の場所へ進む（#2269）。
+void verify_middle_field_commit()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing,
+           R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a}, ${2:b})"}])j");
+    chosen(editing);
+    typed(editing, "q.");
+    answer(editing, R"([{"label":"bar","insertTextFormat":2,"insertText":"bar"}])");
+    chosen(editing);
+    static_cast<void>(
+        editing.controller().apply_frame(app::ShiftIndent{core::IndentShift::deeper}));
+    expect(text_of(editing).ends_with("x.foo(q.bar, b)") && drawn(editing) == "b",
+           "Tab after a commit in the first field chooses the second field");
+}
+
+// 空の最後の場所（gopls の `Sprint(${1:})` の形）で、trigger の字なしに打った語を手で開いた面で
+// 確定しても穴埋めは続く（#2269）。
+void verify_empty_last_field_commit()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:})"}])j");
+    chosen(editing);
+    typed(editing, "ba");
+    static_cast<void>(editing.controller().apply_frame(app::OpenCompletion{}));
+    answer(editing, R"([{"label":"bar","insertTextFormat":2,"insertText":"bar"}])");
+    chosen(editing);
+    expect(text_of(editing).ends_with("x.foo(bar)") && editing.controller().snippet_active(),
+           "a commit in an empty last field keeps the snippet going");
+    static_cast<void>(
+        editing.controller().apply_frame(app::ShiftIndent{core::IndentShift::deeper}));
+    expect(caret_column(editing) == std::string("x.foo(bar)").size() + 1U &&
+               !editing.controller().snippet_active(),
+           "Tab after it goes to the final stop after the parenthesis");
+}
+
+// 画面の頭より上に行を足す追加の編集は、頭の行をその行数だけ送って見ている本文を動かさない（キャ
+// レットは画面の同じ高さ）。undo と redo でも同じ（#2269）。
+void view_kept_in(bool vim)
+{
+    std::string lines = "int main() {}\n";
+    for (int index = 0; index < 20; ++index)
+    {
+        lines += "l\n";
+    }
+    {
+        Editing editing(lsp_settings(true));
+        capable(editing, lines, vim);
+        const auto top = [&editing] { return editing.controller().frame().first_visible.value; };
+        if (vim)
+        {
+            pressed(editing, "ox.");
+        }
+        else
+        {
+            typed(editing, "x.");
+        }
+        answer(editing, import_item);
+        const std::size_t before = top();
+        const std::size_t row = caret_line(editing) - before;
+        if (vim)
+        {
+            pressed(editing, "<Tab>");
+        }
+        else
+        {
+            chosen(editing);
+        }
+        expect(before > 1U && top() == before + 1U && caret_line(editing) - top() == row,
+               "the import above the window moves the top line with it and the caret stays");
+        if (!vim)
+        {
+            undone(editing);
+            expect(top() == before, "undo moves the top line back");
+            applied(editing.controller(), app::HistoryAction{core::HistoryDirection::redo});
+            expect(top() == before + 1U, "redo moves the top line again");
+        }
+    }
+}
+
+void verify_view_kept()
+{
+    view_kept_in(false);
+    view_kept_in(true);
+}
+
 // 2 枠で同じ文書: もう 1 つの枠のキャレットは足した行の分だけ下へずれる。
 void verify_split()
 {
@@ -695,6 +888,11 @@ void verify_completion_additional_edits()
     verify_comment_ends_snippet();
     verify_spelled_out();
     verify_vim_postfix_list();
+    verify_vim_auto_postfix();
+    verify_view_kept();
+    verify_last_field_commit();
+    verify_empty_last_field_commit();
+    verify_middle_field_commit();
     verify_split();
 }
 } // namespace nenenib::tests

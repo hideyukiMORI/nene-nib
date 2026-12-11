@@ -375,6 +375,25 @@ void verify_ordinary_details()
            "a leading tab of the body becomes one indent step (tabstop when shiftwidth is 0)");
 }
 
+// `$TM_LINE_NUMBER` は 1 から・`$TM_LINE_INDEX` は 0 から数える（VS Code と同じ・#2269）。
+void verify_line_variables()
+{
+    std::vector<core::UserSnippetSource> sources;
+    sources.push_back(core::UserSnippetSource{
+        "python.json",
+        std::string(
+            R"j({"Lines": {"prefix": "ln", "body": "${TM_LINE_NUMBER}:${TM_LINE_INDEX}"}})j")});
+    Editing editing;
+    opened(editing, "");
+    read_through_panel(editing, core::user_snippet_book(sources));
+    typed(editing, "ln");
+    tab(editing);
+    static_cast<void>(editing.controller().apply_frame(app::InsertText{std::string("\n\nln")}));
+    tab(editing);
+    expect(text_of(editing) == "1:0||3:2",
+           "the first line is number 1 and index 0, the third is 3 and 2");
+}
+
 // Vim の INSERT の Tab を止める条件（m4）: `map` の待ち・再生。
 void verify_vim_stops()
 {
@@ -446,5 +465,6 @@ void verify_user_snippet_contracts()
     verify_vim_stops();
     verify_notice_once_and_rereading();
     verify_same_first_line();
+    verify_line_variables();
 }
 } // namespace nenenib::tests

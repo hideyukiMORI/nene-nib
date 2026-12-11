@@ -289,8 +289,9 @@ std::vector<core::SnippetVariable> EditorController::snippet_variables(core::Off
             {"TM_FILENAME_BASE", std::string(base_name(name))},
             {"TM_DIRECTORY", directory},
             {"TM_FILEPATH", std::string(full)},
-            {"TM_LINE_NUMBER", std::to_string(line.value + 1U)},
-            {"TM_LINE_INDEX", std::to_string(line.value)},
+            // LineNumber は 1 から数える（1 行目で 1 と 0・VS Code と同じ・#2269）。
+            {"TM_LINE_NUMBER", std::to_string(line.value)},
+            {"TM_LINE_INDEX", std::to_string(line.value - 1U)},
             {"TM_CURRENT_LINE", end.value - start.value <= core::user_snippet_body_bytes
                                     ? text.text_range(start, end)
                                     : std::string{}}};
