@@ -575,6 +575,105 @@ void verify_largest_panel_fits(SoftwareTarget &target, const SettingsPanelText &
                held < SettingsPanelPainter::retained && layouts.size() == held,
            "the largest panel with the color scheme list fits the layout cache without evictions");
 }
+// #2262: 行の名前は `:set` の名前に押されて切れない（名前を先に取り、`:set` の名前の側を切る）。
+// 3 言語・96 と 120 dpi・`:set` の名前を描くいちばん狭い窓（700 DIP）と広い窓で、全部の行を測る。
+// 名前の行の箱を測った数（名前が切れた行が 1 つでもあれば値なし）。
+using TitleCount = std::optional<std::size_t>;
+
+[[nodiscard]] TitleCount titles_in(const SettingsPanelPainter &painter,
+                                   const app::SettingsView &view,
+                                   const core::SettingsLayout &layout)
+{
+    std::size_t measured = 0;
+    for (const auto &item : layout.items)
+    {
+        // 言語サーバーの節の行も row で、番号は設定の行の後ろ（#1945）。
+        if (item.kind != core::SettingsItemKind::row || item.index >= view.rows.size())
+        {
+            continue;
+        }
+        const auto &row = view.rows.at(item.index);
+        const auto [name, named] = painter.row_title_boxes(row, layout, item);
+        if (core::width_of(name) < painter.row_title_width(row) || named.left < name.right ||
+            core::width_of(named) < 0)
+        {
+            return std::nullopt;
+        }
+        ++measured;
+    }
+    return measured;
+}
+
+// 全部の行の面で、機能の行にいちばん長い段の語（「重い・裏」）を添えた物。
+[[nodiscard]] app::SettingsView tiered_view()
+{
+    auto view = largest_view();
+    for (auto &row : view.rows)
+    {
+        if (row.row.section == core::SettingsSection::features)
+        {
+            row.tier = core::CostTier::high;
+            row.background = true;
+        }
+    }
+    return view;
+}
+
+// 1 つの言語と dpi で、`:set` の名前を描くいちばん狭い窓（700 DIP）と広い窓の行を測る。
+[[nodiscard]] TitleCount titles_at(SoftwareTarget &target, IDWriteFactory &factory,
+                                   std::uint32_t scale_dpi,
+                                   std::pair<core::DisplayLanguage, const wchar_t *> language)
+{
+    SettingsPanelFormats formats;
+    if (!formats.made(factory, {L"Segoe UI", L"Consolas"}, static_cast<float>(scale_dpi) / 96.0F,
+                      language.second))
+    {
+        return std::nullopt;
+    }
+    const auto text = formats.text(&factory, scale_dpi, language.first);
+    const auto view = tiered_view();
+    TitleCount total{0};
+    for (const std::int32_t window :
+         {(700 * static_cast<std::int32_t>(scale_dpi)) / 96, wide_width * 2})
+    {
+        PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+        static_cast<void>(target.painted(
+            [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+            {
+                const SettingsPanelPainter painter(surface, *brush, text, layouts);
+                const auto layout = painter.arranged(view, core::LayoutRect{0, 0, window, 8000});
+                const auto counted =
+                    layout.narrow ? std::nullopt : titles_in(painter, view, layout);
+                total = total.has_value() && counted.has_value()
+                            ? TitleCount{total.value() + counted.value()}
+                            : std::nullopt;
+            }));
+    }
+    return total;
+}
+
+// #2262 の続き: 3 言語 × 96 と 120 dpi の全部の行。
+void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &factory)
+{
+    using Tagged = std::pair<core::DisplayLanguage, const wchar_t *>;
+    constexpr std::array<Tagged, 3> languages{
+        {{core::DisplayLanguage::japanese, L"ja-jp"},
+         {core::DisplayLanguage::english, L"en-us"},
+         {core::DisplayLanguage::simplified_chinese, L"zh-cn"}}};
+    std::size_t measured = 0;
+    bool kept = true;
+    for (const std::uint32_t scale_dpi : {std::uint32_t{96}, std::uint32_t{120}})
+    {
+        for (const auto &language : languages)
+        {
+            const auto counted = titles_at(target, factory, scale_dpi, language);
+            kept = kept && counted.has_value();
+            measured += counted.value_or(0);
+        }
+    }
+    expect(kept && measured == core::settings_rows.size() * 12,
+           "every row name fits before the :set name in three languages at 96 and 120 dpi");
+}
 } // namespace
 
 void verify_settings_panel_paint()
@@ -617,5 +716,6 @@ void verify_settings_panel_paint()
     PaletteRowLayouts layouts{SettingsPanelPainter::retained};
     verify_servers(PanelStrip(target, text, layouts, faint), faint);
     verify_largest_panel_fits(target, text);
+    verify_titles_before_set_names(target, *factory.Get());
 }
 } // namespace nenenib::tests::ui

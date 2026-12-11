@@ -462,26 +462,71 @@ void SettingsPanelPainter::paint_row(const application::SettingsRowView &row,
 {
     const auto control = core::settings_control_box(layout, item);
     paint_control(row, layout, item, control);
-    const auto gap = pixels(core::settings_row_gap_dips);
-    const auto right = control.left - gap;
-    const auto left = item.box.left + pixels(core::settings_row_padding_dips);
-    const core::LayoutRect title{left, item.box.top + pixels(title_top_dips), right,
-                                 item.box.top + pixels(title_top_dips + title_height_dips)};
-    // `:set` の名前は名前の行の右端（説明は下の行を部品の手前まで使う）。細い窓（全幅）では
-    // 描かない。
-    const auto named = layout.narrow ? 0 : width(row.set_name, text_.mono) + gap;
-    if (!layout.narrow)
-    {
-        write_trailing(row.set_name, text_.mono, title, palette_.gutter);
-    }
-    const core::LayoutRect name{left, title.top, right - named, title.bottom};
+    const auto [name, named] = row_title_boxes(row, layout, item);
+    write_trailing(row.set_name, text_.mono, named, palette_.gutter);
     const auto used = write(said(row.title), text_.strong, name, palette_.text);
     paint_tier(row, core::LayoutRect{name.left + used + pixels(tier_gap_dips), name.top, name.right,
                                      name.bottom});
     write(said(row.description), text_.note,
-          core::LayoutRect{left, title.bottom + pixels(hint_gap_dips), right,
+          core::LayoutRect{name.left, name.bottom + pixels(hint_gap_dips),
+                           control.left - pixels(core::settings_row_gap_dips),
                            item.box.bottom - pixels(title_top_dips)},
           palette_.muted);
+}
+
+// 名前の行の 2 つの箱（#2262）。名前と段の印を先に取り、`:set` の名前は残りの右端に置く（入り
+// 切らなければ `:set` の名前の側を「…」で切る）。細い窓（全幅）では `:set` の名前を描かない（幅
+// 0）。
+std::pair<core::LayoutRect, core::LayoutRect>
+SettingsPanelPainter::row_title_boxes(const application::SettingsRowView &row,
+                                      const core::SettingsLayout &layout,
+                                      const core::SettingsLayoutItem &item) const
+{
+    const auto gap = pixels(core::settings_row_gap_dips);
+    const auto right = core::settings_control_box(layout, item).left - gap;
+    const auto left = item.box.left + pixels(core::settings_row_padding_dips);
+    const auto top = item.box.top + pixels(title_top_dips);
+    const auto bottom = item.box.top + pixels(title_top_dips + title_height_dips);
+    const auto tier = row.tier.has_value() ? pixels(tier_gap_dips) + tier_width(row) : 0;
+    const auto spare = (right - left) - row_title_width(row) - tier - gap;
+    const auto named = layout.narrow ? 0 : std::clamp(spare, 0, width(row.set_name, text_.mono));
+    return {core::LayoutRect{left, top, named > 0 ? right - named - gap : right, bottom},
+            core::LayoutRect{right - named, top, right, bottom}};
+}
+
+std::int32_t SettingsPanelPainter::row_title_width(const application::SettingsRowView &row) const
+{
+    return width(said(row.title), text_.strong);
+}
+
+// 段の語（「重い」・裏で動く機能は「・裏」を添える）。
+std::string SettingsPanelPainter::tier_label(const application::SettingsRowView &row) const
+{
+    if (!row.tier.has_value())
+    {
+        return {};
+    }
+    std::string label{said(core::cost_tier_title(row.tier.value()))};
+    if (row.background)
+    {
+        label += said(core::UiMessage::settings_list_joiner);
+        label += said(core::UiMessage::settings_tier_background);
+    }
+    return label;
+}
+
+// 段の印の点の幅（点の数 × 送り）。
+std::int32_t SettingsPanelPainter::tier_dots_width(core::CostTier tier) const noexcept
+{
+    const auto dots = static_cast<float>(std::to_underlying(tier));
+    return static_cast<std::int32_t>(std::ceil(scaled(dot_step_dips) * dots));
+}
+
+std::int32_t SettingsPanelPainter::tier_width(const application::SettingsRowView &row) const
+{
+    return row.tier.has_value()
+               ? tier_dots_width(row.tier.value()) + width(tier_label(row), text_.heading)
+               : 0;
 }
 
 void SettingsPanelPainter::paint_tier(const application::SettingsRowView &row,
@@ -508,15 +553,8 @@ void SettingsPanelPainter::paint_tier(const application::SettingsRowView &row,
                             &brush_);
     }
     target_.PopAxisAlignedClip();
-    std::string label{said(core::cost_tier_title(tier))};
-    if (row.background)
-    {
-        label += said(core::UiMessage::settings_list_joiner);
-        label += said(core::UiMessage::settings_tier_background);
-    }
-    const auto offset =
-        static_cast<std::int32_t>(std::ceil(scaled(dot_step_dips) * static_cast<float>(dots)));
-    write(label, text_.heading,
+    const auto offset = tier_dots_width(tier);
+    write(tier_label(row), text_.heading,
           core::LayoutRect{area.left + offset, area.top, area.right, area.bottom}, ink);
 }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CostTier.hpp"
 #include "LanguageServerRowAction.hpp"
 #include "LanguageServerRowState.hpp"
 #include "LanguageServerRowView.hpp"
@@ -22,6 +23,7 @@
 #include <d2d1.h>
 #include <dwrite.h>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -64,8 +66,17 @@ class SettingsPanelPainter final
     [[nodiscard]] std::optional<core::SettingsChoiceLayout>
     arranged_choice(const application::SettingsView &view,
                     const core::SettingsLayout &layout) const;
+    // 行の名前の行の箱（名前と段の印の箱・`:set` の名前の箱・#2262）。名前を先に取り、`:set` の
+    // 名前の箱は残りの幅（足りなければ切って描く・細い窓は幅 0）。row_title_width は名前の幅。
+    [[nodiscard]] std::pair<core::LayoutRect, core::LayoutRect>
+    row_title_boxes(const application::SettingsRowView &row, const core::SettingsLayout &layout,
+                    const core::SettingsLayoutItem &item) const;
+    [[nodiscard]] std::int32_t row_title_width(const application::SettingsRowView &row) const;
 
   private:
+    [[nodiscard]] std::string tier_label(const application::SettingsRowView &row) const;
+    [[nodiscard]] std::int32_t tier_dots_width(core::CostTier tier) const noexcept;
+    [[nodiscard]] std::int32_t tier_width(const application::SettingsRowView &row) const;
     void paint_choice(const application::SettingsChoiceView &choice,
                       const core::SettingsChoiceLayout &layout);
     void paint_check(const core::LayoutRect &mark);
