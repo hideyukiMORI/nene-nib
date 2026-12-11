@@ -1637,7 +1637,8 @@ std::optional<CompletionView> EditorController::completion_view() const
                                         : count,
                         .first = session.first,
                         .total = session.shown.size(),
-                        .detailed = session.detailed};
+                        .detailed = session.detailed,
+                        .origin_column = state_.text().position_of(session.origin).column};
     view.rows.reserve(count);
     for (std::size_t index = 0; index < count; ++index)
     {

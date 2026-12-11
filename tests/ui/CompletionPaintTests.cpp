@@ -110,7 +110,8 @@ constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
         selected,
         0,
         3,
-        true};
+        true,
+        core::Column{1}};
 }
 
 [[nodiscard]] core::CompletionFaceLayout layout_of(const app::CompletionView &view)
@@ -182,7 +183,8 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
         0,
         0,
         1,
-        true};
+        true,
+        core::Column{1}};
     const auto layout = layout_of(view);
     static_cast<void>(target.painted(
         [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
