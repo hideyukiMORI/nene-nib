@@ -745,6 +745,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_snippet_tab_vim_description,
      "Vim の INSERT で、キャレットの前の語が自分で登録したスニペットの prefix と同じとき、Tab "
      "で展開する"},
+    {UiMessage::settings_auto_import_name, "補完の自動の import"},
+    {UiMessage::settings_auto_import_description,
+     "補完の確定で、ファイルの頭の import など候補に付いた別の編集も一緒に当てる（undo は 1 回）"},
     {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
     {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
     {UiMessage::notice_text_drop_too_large, "文字を落とした結果は {0} までです"},

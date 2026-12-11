@@ -18,7 +18,10 @@
 // は「fake<番号>」）・--hover（textDocument/hover に markdown の
 // MarkupContent・囲みの行つき）・--definition <path>（textDocument/definition に path の Location
 // 1 つ・range は 0 行目の 0〜4）・--snippet（textDocument/completion にスニペット形式の項目 1 つ・
-// label「fakecall」・`fakecall(${1:int a}, ${2:int b})$0`・#2258）。引数の無い要求には result: null
+// label「fakecall」・`fakecall(${1:int a}, ${2:int
+// b})$0`・#2258）・--import（textDocument/completion に追加の編集つきの項目 1
+// つ・label「fakeimport」・0 行目の頭に `#include <fake>` の 1 行を足す・
+// #2266）。引数の無い要求には result: null
 // で 答える。 記録と進み具合の引数（#1942・ADR 0160 の 2026-11-22 の追補）: --stderr
 // <text>（起きてすぐ標準 エラーへ text と改行を書く）・--progress（initialize
 // に答えた後、`window/workDoneProgress/create` の要求（id "p1"・token "fake"）と `$/progress` の
@@ -278,6 +281,12 @@ std::string request_result(Arguments arguments, std::string_view body)
     {
         return R"({"isIncomplete":false,"items":[{"label":"fakecall","insertTextFormat":2,)"
                R"("insertText":"fakecall(${1:int a}, ${2:int b})$0"}]})";
+    }
+    if (calls(body, "textDocument/completion") && has(arguments, "--import"))
+    {
+        return R"({"isIncomplete":false,"items":[{"label":"fakeimport","insertText":"fakeimport",)"
+               R"("additionalTextEdits":[{"range":{"start":{"line":0,"character":0},)"
+               R"("end":{"line":0,"character":0}},"newText":"#include <fake>\n"}]}]})";
     }
     if (calls(body, "textDocument/hover") && has(arguments, "--hover"))
     {

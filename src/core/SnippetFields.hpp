@@ -26,6 +26,14 @@ namespace nenenib::core
 snippet_fields_edited(std::span<const SnippetField> fields, std::size_t current, OffsetRange edited,
                       std::size_t inserted);
 
+// どの場所にも掛からない編集 1 つ（文書の edited の区間を inserted バイトの字に置き換えた）の後の
+// 場所の列（補完の確定の追加の編集・ファイルの頭の import など・#2266 のレビュー m1）。編集の
+// 終わり以後の場所は全体がずれ、前の場所は残る。編集がどれかの場所の中に掛かれば（区間が重なる・
+// 空の編集が場所の中に在る）値なし。場所の端に接するだけなら掛からない。
+[[nodiscard]] std::optional<std::vector<SnippetField>>
+snippet_fields_aside(std::span<const SnippetField> fields, OffsetRange edited,
+                     std::size_t inserted);
+
 // キャレット caret が入っている場所（端を含む）の位置。今の場所 current が当たれば current、ほかは
 // 回る順で最初に当たる場所。どれにも入っていなければ値なし。
 [[nodiscard]] std::optional<std::size_t> snippet_field_holding(std::span<const SnippetField> fields,

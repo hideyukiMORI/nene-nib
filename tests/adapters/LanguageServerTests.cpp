@@ -773,6 +773,11 @@ void verify_completion_answer()
     expect(has_text(snippet,
                     R"("insertTextFormat":2,"insertText":"fakecall(${1:int a}, ${2:int b})$0")"),
            "--snippet answers one snippet item (#2258)");
+    const auto imported = answer_to({"--import"}, "textDocument/completion");
+    expect(has_text(imported, R"("label":"fakeimport")") &&
+               has_text(imported, R"("additionalTextEdits":[{"range":)") &&
+               has_text(imported, R"("newText":"#include <fake>\n")"),
+           "--import answers one item with an additional edit (#2266)");
 }
 
 void verify_hover_answer()

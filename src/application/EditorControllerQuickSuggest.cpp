@@ -24,6 +24,7 @@
 #include "SyntaxLines.hpp"
 #include "SyntaxStateCache.hpp"
 #include "Utf8.hpp"
+#include "VimBlockEdit.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -98,12 +99,13 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
 
 bool EditorController::spelled_out(const CompletionSession &session) const
 {
-    if (!session.word_start || session.by_hand || session.shown.size() != 1 ||
-        commit_edits_beyond_text(session, 0))
+    if (!session.word_start || session.by_hand || session.shown.size() != 1)
     {
         return false;
     }
     const auto [range, text] = completion_edit(session, 0);
-    return state_.text().text_range(range.begin, range.end) == text;
+    return !commit_changes_text(session.entries.at(session.shown.at(0)),
+                                core::VimBlockEdit{range, text},
+                                state_.text().text_range(range.begin, range.end) == text);
 }
 } // namespace nenenib::application

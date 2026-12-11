@@ -27,7 +27,8 @@ inline constexpr std::size_t lsp_reference_limit = 1000;
 // `textDocument/completion` の答え。`CompletionItem[]` と `CompletionList{isIncomplete, items}` の
 // 両方を受け、null は空の列。label の無い項目は捨てる。`textEdit` は `TextEdit` の range と
 // `InsertReplaceEdit` の insert の範囲を読み、形の崩れた `textEdit` は無いものとして扱う。
-// `additionalTextEdits`・`command`・`data` は読まない（限界）。
+// `additionalTextEdits` は整形の答えと同じ lsp_text_edits
+// で読み（崩れた形は空・#2266）、`command`・ `data` は読まない（限界）。
 [[nodiscard]] std::expected<LspCompletionList, LspAnswerFailure>
 lsp_completion_items(const JsonValue &result);
 

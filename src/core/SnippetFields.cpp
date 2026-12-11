@@ -116,6 +116,34 @@ std::optional<std::vector<SnippetField>> snippet_fields_edited(std::span<const S
     return moved;
 }
 
+std::optional<std::vector<SnippetField>>
+snippet_fields_aside(std::span<const SnippetField> fields, OffsetRange edited, std::size_t inserted)
+{
+    const auto touched = [edited](const SnippetField &field)
+    {
+        const OffsetRange &range = field.range;
+        return (edited.begin.value < range.end.value && range.begin.value < edited.end.value) ||
+               (range.begin.value < edited.begin.value && edited.begin.value < range.end.value);
+    };
+    const std::ptrdiff_t delta = delta_of(edited, inserted);
+    std::vector<SnippetField> moved;
+    moved.reserve(fields.size());
+    for (const SnippetField &field : fields)
+    {
+        if (touched(field))
+        {
+            return std::nullopt;
+        }
+        const OffsetRange &range = field.range;
+        moved.push_back(
+            range.begin.value < edited.end.value
+                ? field
+                : SnippetField{OffsetRange{shifted(range.begin, delta), shifted(range.end, delta)},
+                               field.order});
+    }
+    return moved;
+}
+
 std::optional<std::size_t> snippet_field_holding(std::span<const SnippetField> fields,
                                                  std::size_t current, Offset caret)
 {
