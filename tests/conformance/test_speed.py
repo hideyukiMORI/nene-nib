@@ -1803,5 +1803,157 @@ class QuickSuggestBenchTests(unittest.TestCase):
                 self.assertEqual(2, stopped.exception.code)
 
 
+
+def leg_values(samples_by_bench: dict) -> dict:
+    """A record's values as measure() writes them, from samples per bench."""
+    return {"values": {name: speed.summarise({name: samples}, {})[name]
+                       for name, samples in samples_by_bench.items()}}
+
+
+def quiet_watch(leg):
+    return leg(), [{"at": "t", "count": 0, "processes": []}]
+
+
+class PairTests(unittest.TestCase):
+    """--pair (#2276): the A B B A order, the per-round validity and the differences without a verdict."""
+
+    def test_every_round_runs_base_candidate_candidate_base(self):
+        self.assertEqual([(1, "base"), (1, "candidate"), (1, "candidate"), (1, "base"),
+                          (2, "base"), (2, "candidate"), (2, "candidate"), (2, "base")],
+                         speed.pair_order(2))
+
+    def test_the_legs_run_in_order_with_the_named_benches(self):
+        calls = []
+
+        def measure_leg(executable, repetitions, names):
+            calls.append((executable, repetitions, names))
+            return leg_values({name: [1.0] for name in names})
+
+        executables = {"base": Path("a.exe"), "candidate": Path("b.exe")}
+        names = ("key-to-frame-burst-200", "key-to-frame-single")
+        with contextlib.redirect_stdout(io.StringIO()):
+            legs = speed.run_pair(executables, names, 1, 3, measure_leg, quiet_watch)
+        self.assertEqual([(Path("a.exe"), 3, names), (Path("b.exe"), 3, names),
+                          (Path("b.exe"), 3, names), (Path("a.exe"), 3, names)], calls)
+        self.assertEqual(["base", "candidate", "candidate", "base"], [leg["side"] for leg in legs])
+        self.assertEqual(set(names), set(legs[0]["values"]))
+
+    def scripted_legs(self, values: dict, busy: dict | None = None) -> list:
+        """values[(round, side)] = samples of one bench; busy[(round, side)] = process names."""
+        legs = []
+        for number, side in speed.pair_order(max(number for number, _ in values)):
+            found = (busy or {}).get((number, side), [])
+            samples = values[(number, side)]
+            legs.append({"round": number, "side": side,
+                         "values": leg_values({"bench": samples})["values"] if samples else
+                         {"bench": speed.summarise({"bench": []}, {"bench": 5})["bench"]},
+                         "buildProcessSamples": [{"at": "t", "count": len(found),
+                                                  "processes": found}]})
+        return legs
+
+    def record_of(self, legs: list) -> dict:
+        with mock.patch.object(speed, "file_sha256", return_value="sha"), \
+                mock.patch.object(speed, "stamp", return_value="t"):
+            return speed.pair_record({"base": Path("a.exe"), "candidate": Path("b.exe")}, ("bench",),
+                                     max(leg["round"] for leg in legs), 5, legs,
+                                     {"fingerprint": "f"})
+
+    def test_the_medians_the_difference_and_agreeing_signs(self):
+        legs = self.scripted_legs({(1, "base"): [3.6, 3.7], (1, "candidate"): [4.0, 4.1],
+                                   (2, "base"): [3.7, 3.8], (2, "candidate"): [4.0, 4.0]})
+        record = self.record_of(legs)
+        value = record["comparison"]["bench"]
+        self.assertEqual(3.7, value["baseMedianMs"])
+        self.assertEqual(4.0, value["candidateMedianMs"])
+        self.assertAlmostEqual(0.3, value["differenceMs"])
+        self.assertAlmostEqual(8.11, value["differencePercent"])
+        self.assertEqual([0.4, 0.25], [round(item["differenceMs"], 4) for item in value["rounds"]])
+        self.assertTrue(value["signsAgree"])
+        self.assertEqual(2, value["validRounds"])
+        self.assertEqual(0, speed.pair_exit_code(record))
+        self.assertNotIn("regression", speed.describe_pair(record).lower())
+
+    def test_rounds_that_move_the_other_way_do_not_agree(self):
+        legs = self.scripted_legs({(1, "base"): [3.6], (1, "candidate"): [4.0],
+                                   (2, "base"): [4.1], (2, "candidate"): [3.9]})
+        record = self.record_of(legs)
+        self.assertFalse(record["comparison"]["bench"]["signsAgree"])
+        self.assertIn("signs do not agree", speed.describe_pair(record))
+        self.assertEqual(0, speed.pair_exit_code(record))
+
+    def test_a_round_with_a_build_process_is_invalid_whatever_its_values(self):
+        legs = self.scripted_legs({(1, "base"): [3.6], (1, "candidate"): [4.0],
+                                   (2, "base"): [3.6], (2, "candidate"): [3.6]},
+                                  busy={(2, "candidate"): ["ninja.exe", "clang-cl.exe"]})
+        record = self.record_of(legs)
+        self.assertEqual([True, False], [entry["valid"] for entry in record["roundValidity"]])
+        self.assertEqual(["clang-cl.exe", "ninja.exe"],
+                         record["roundValidity"][1]["buildProcesses"])
+        value = record["comparison"]["bench"]
+        # 無効の巡は巡ごとの差には残るが、全体の中央値と符号には入らない。
+        self.assertAlmostEqual(0.4, value["differenceMs"])
+        self.assertEqual(1, value["validRounds"])
+        self.assertFalse(value["rounds"][1]["valid"])
+        self.assertEqual(2, speed.pair_exit_code(record))
+        self.assertIn("round 2: INVALID", speed.describe_pair(record))
+
+    def test_a_leg_without_a_value_makes_the_pair_unmeasured(self):
+        legs = self.scripted_legs({(1, "base"): [3.6], (1, "candidate"): [],
+                                   (2, "base"): [3.6], (2, "candidate"): [4.0]})
+        record = self.record_of(legs)
+        value = record["comparison"]["bench"]
+        self.assertIsNone(value["differenceMs"])
+        self.assertIsNone(value["rounds"][0]["differenceMs"])
+        self.assertFalse(value["signsAgree"])
+        self.assertEqual(2, speed.pair_exit_code(record))
+
+    def test_the_build_processes_are_the_gate58_names(self):
+        images = ["System", "ninja.exe", "clang-cl.exe", "NeNeNib.exe", "python.exe",
+                  "nib_tests.exe", "lld-link.exe", "Code.exe", "CTest.exe",
+                  "nib_fake_language_server.exe", "llvm-profdata.exe"]
+        self.assertEqual(["CTest.exe", "clang-cl.exe", "lld-link.exe", "llvm-profdata.exe",
+                          "nib_tests.exe", "ninja.exe"], speed.build_processes(images))
+
+    def test_watched_samples_before_and_after_the_leg(self):
+        seen = iter([["ninja.exe"], []])
+        with mock.patch.object(speed, "stamp", return_value="t"):
+            result, samples = speed.watched(lambda: "measured", lambda: next(seen), 3600.0)
+        self.assertEqual("measured", result)
+        self.assertEqual([1, 0], [sample["count"] for sample in samples])
+
+    def test_pair_needs_a_bench_and_refuses_a_verdict(self):
+        for argv in (["--pair", "a.exe", "b.exe"],
+                     ["--pair", "a.exe", "b.exe", "--bench", "key-to-frame-single", "--check"],
+                     ["--pair", "a.exe", "b.exe", "--bench", "key-to-frame-single", "--adopt"],
+                     ["--pair", "a.exe", "b.exe", "--bench", "key-to-frame-single",
+                      "--rounds", "0"],
+                     ["--record", "--bench", "key-to-frame-single", "--bench",
+                      "key-to-frame-burst-200"]):
+            with self.subTest(argv=argv), \
+                    mock.patch.object(sys, "argv", ["measure-speed.py", *argv]), \
+                    contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as stopped:
+                speed.main()
+            self.assertEqual(2, stopped.exception.code)
+
+    def test_pair_passes_every_named_bench_once(self):
+        argv = ["measure-speed.py", "--pair", "a.exe", "b.exe", "--bench", "key-to-frame-single",
+                "--bench", "key-to-frame-burst-200", "--bench", "key-to-frame-single"]
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(speed, "pair", return_value=0) as paired:
+            self.assertEqual(0, speed.main())
+        arguments, names = paired.call_args.args
+        self.assertEqual(("key-to-frame-single", "key-to-frame-burst-200"), names)
+        self.assertEqual(speed.PAIR_ROUNDS, arguments.rounds)
+        self.assertEqual(speed.REPETITIONS, arguments.repetitions)
+
+    def test_one_bench_without_pair_keeps_the_old_shape(self):
+        argv = ["measure-speed.py", "--record", "--bench", "key-to-frame-single"]
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(speed, "gather", return_value={}) as gathered:
+            self.assertEqual(0, speed.main())
+        self.assertEqual("key-to-frame-single", gathered.call_args.args[0].bench)
+
+
 if __name__ == "__main__":
     unittest.main()

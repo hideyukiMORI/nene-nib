@@ -9,6 +9,7 @@
 #include "FileNameWorkload.hpp"
 #include "FrameDocumentWorkload.hpp"
 #include "FrameRowsWorkload.hpp"
+#include "KeystrokeCostWorkload.hpp"
 #include "LexerWorkload.hpp"
 #include "MarkdownWorkload.hpp"
 #include "NewlineIndexWorkload.hpp"
@@ -45,7 +46,8 @@ using ProbeSelection =
                  TextObjectWorkload, MarkdownWorkload, NewlineIndexWorkload, LexerWorkload,
                  ExplorerFrameWorkload, VimBlockWorkload, WordObjectWorkload, EditedHistoryWorkload,
                  PieceListWorkload, SubstituteWorkload, PatternCostWorkload, PatternProgramWorkload,
-                 SearchObjectWorkload, ExLinesWorkload, WordTableWorkload, StampedSaveWorkload>;
+                 SearchObjectWorkload, ExLinesWorkload, WordTableWorkload, StampedSaveWorkload,
+                 KeystrokeCostWorkload>;
 
 [[nodiscard]] std::optional<ProbeSelection> workload_of(std::string_view name) noexcept;
 // 表 ProbeDispatchRow の全 workload の名前（表の順・#1604 の --expectations が流す）。

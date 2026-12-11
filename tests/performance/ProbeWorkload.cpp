@@ -11,6 +11,7 @@
 #include "FrameDocumentProbe.hpp"
 #include "FrameProbe.hpp"
 #include "FrameRowsProbe.hpp"
+#include "KeystrokeCostProbe.hpp"
 #include "LexerProbe.hpp"
 #include "MarkdownProbe.hpp"
 #include "NewlineIndexProbe.hpp"
@@ -1148,6 +1149,21 @@ run_recorded(ProbeWorkload, const std::string &input, application::TimingPort &t
     std::unreachable();
 }
 
+[[nodiscard]] constexpr std::size_t checked_index(KeystrokeCostWorkload workload)
+{
+    switch (workload)
+    {
+    case KeystrokeCostWorkload::ordinary_empty:
+    case KeystrokeCostWorkload::ordinary_middle:
+    case KeystrokeCostWorkload::vim_insert_middle:
+    case KeystrokeCostWorkload::language_diagnostics:
+    case KeystrokeCostWorkload::split_other_document:
+    case KeystrokeCostWorkload::frame_after_key:
+        return 287U + static_cast<std::size_t>(workload);
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] constexpr std::size_t selection_index(ProbeSelection workload)
 {
     return std::visit([](auto value) { return checked_index(value); }, workload);
@@ -1163,7 +1179,7 @@ run_recorded(ProbeWorkload, const std::string &input, application::TimingPort &t
     return std::visit([](const auto &row) -> ProbeSelection { return row.workload; }, dispatch);
 }
 
-constexpr std::array<ProbeDispatch, 287> dispatches{{
+constexpr std::array<ProbeDispatch, 293> dispatches{{
     ProbeDispatchRow{ProbeWorkload::controller_open, "controller-open-utf8-16mib",
                      large_probe_input, run_opened},
     ProbeDispatchRow{ProbeWorkload::buffer_create, "buffer-from-utf8-16mib", large_probe_input,
@@ -1764,6 +1780,22 @@ constexpr std::array<ProbeDispatch, 287> dispatches{{
                      word_table_completion},
     ProbeDispatchRow{StampedSaveWorkload::utf8, "controller-save-stamped-utf8-16mib",
                      stamped_save_input, stamped_saved},
+    ProbeDispatchRow{KeystrokeCostWorkload::ordinary_empty, "keystroke-allocations-ordinary-empty",
+                     keystroke_cost_input, keystroke_cost},
+    ProbeDispatchRow{KeystrokeCostWorkload::ordinary_middle,
+                     "keystroke-allocations-ordinary-1000-lines", keystroke_cost_input,
+                     keystroke_cost},
+    ProbeDispatchRow{KeystrokeCostWorkload::vim_insert_middle,
+                     "keystroke-allocations-vim-insert-1000-lines", keystroke_cost_input,
+                     keystroke_cost},
+    ProbeDispatchRow{KeystrokeCostWorkload::language_diagnostics,
+                     "keystroke-allocations-lsp-diagnostics-100", keystroke_cost_input,
+                     keystroke_cost},
+    ProbeDispatchRow{KeystrokeCostWorkload::split_other_document,
+                     "keystroke-allocations-split-other-document", keystroke_cost_input,
+                     keystroke_cost},
+    ProbeDispatchRow{KeystrokeCostWorkload::frame_after_key, "frame-allocations-after-key-1000-lines",
+                     keystroke_cost_input, keystroke_cost},
 }};
 
 constexpr auto dispatch_names = []
@@ -1806,7 +1838,7 @@ constexpr auto dispatch_names = []
     }
     return true;
 }
-static_assert(dispatches.size() == 287U);
+static_assert(dispatches.size() == 293U);
 static_assert(dispatch_is_complete());
 
 } // namespace
