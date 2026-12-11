@@ -414,6 +414,22 @@ void verify_fields_edited()
                    std::optional<std::size_t>{2} &&
                !core::snippet_field_holding(call, 0, core::Offset{6}).has_value(),
            "the caret is held by the current stop first, then by any stop, or by none");
+    // どの場所にも掛からない編集（補完の追加の編集・#2266 の再レビュー n3）。
+    expect(ranges_of(core::snippet_fields_aside(call, span(0, 0), 3)) ==
+               Ranges{{7, 8}, {10, 11}, {12, 12}},
+           "an insert before every stop moves them all");
+    expect(ranges_of(core::snippet_fields_aside(call, span(5, 5), 2)) ==
+               Ranges{{4, 5}, {9, 10}, {11, 11}},
+           "an empty insert at the end of a stop does not grow it");
+    expect(ranges_of(core::snippet_fields_aside(call, span(4, 4), 2)) ==
+               Ranges{{6, 7}, {9, 10}, {11, 11}},
+           "an empty insert at the start of a stop moves it back");
+    expect(ranges_of(core::snippet_fields_aside(call, span(6, 6), 2)) ==
+               Ranges{{4, 5}, {9, 10}, {11, 11}},
+           "an insert between stops moves the later ones only");
+    expect(!core::snippet_fields_aside(call, span(4, 5), 1).has_value() &&
+               !core::snippet_fields_aside(nest, span(2, 2), 1).has_value(),
+           "an edit inside a stop or inside a parent stop gives no value");
 }
 
 // 変数の値と写しの大きさの上限（#2264 の 2 回目のレビュー M2）。値で越えるなら変数を埋めずに

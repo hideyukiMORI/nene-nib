@@ -55,6 +55,10 @@ enum class EditorFeature : std::uint8_t
     // 自分で登録するスニペットの prefix ＋ Tab の展開（ADR 0205 の決定 8・#2264）。通常モードは
     // `features=snippettab`（既定オン）、Vim の INSERT は `features=snippettabvim`（既定オフ）。
     snippet_tab,
-    snippet_tab_vim
+    snippet_tab_vim,
+    // 補完の確定で `additionalTextEdits`（自動の
+    // import・後置の補完の受け手を消す編集）を一緒に当てる （ADR 0200 の 2026-12-11 の追補・段
+    // 3・#2266・`features=autoimport`・既定オン）。オフの間は 追加の編集を持つ候補を面に出さない。
+    auto_import
 };
 } // namespace nenenib::core

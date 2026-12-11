@@ -705,6 +705,9 @@ enum class UiMessage : std::uint16_t
     settings_snippet_tab_description,
     settings_snippet_tab_vim_name,
     settings_snippet_tab_vim_description,
+    // 補完の確定の自動の import の設定の行（#2266・`features=autoimport`）。
+    settings_auto_import_name,
+    settings_auto_import_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

@@ -31,7 +31,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 |---|---|
 | 显示 | 配色、显示语言、操作提示、缩进参考线及其颜色和宽度、不可见字符及各类标记、闲置动画及其种类 |
 | 文字 | 字体（字体名称。仅显示）、字号 |
-| 编辑 | 自动换行、自动缩进、光标动画、光标动画时间、输入火花、幽灵文本、输入时补全、输入时补全（Vim）、拖动所选文字、补全代码片段、编辑缩进宽度、缩进（空格 / Tab）、Vim 复制粘贴使用 Windows 剪贴板 |
+| 编辑 | 自动换行、自动缩进、光标动画、光标动画时间、输入火花、幽灵文本、输入时补全、输入时补全（Vim）、拖动所选文字、补全代码片段、补全自动导入、编辑缩进宽度、缩进（空格 / Tab）、Vim 复制粘贴使用 Windows 剪贴板 |
 | 面板 | 资源管理器（显示在窗口左侧、以树形显示文件的栏。与 Windows 的文件资源管理器不同）、`Ctrl+P` 的预览（“查找面板的预览”）、窗格调整幅度、“Vim 的 Ctrl-w 幅度” |
 | 功能 | 匹配括号高亮（始终开启）、缩略图、语言服务器（LSP） |
 | 语言服务器 | 各语言的语言服务器（在“语言服务器”一章中说明） |
@@ -144,6 +144,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 将语言服务器补全的代码片段作为待填位置插入，用 `Tab` 和 `Shift+Tab` 在位置之间移动（1.4.0 起） | `:set snippets`、`:set nosnippets` | 补全代码片段 | 开启 |
 | 光标前的词与自定义代码片段的 prefix 相同时，按 `Tab` 展开（“标准”模式，1.4.0 起） | `:set snippettab`、`:set nosnippettab` | 用 Tab 展开代码片段 | 开启 |
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set snippettabvim`、`:set nosnippettabvim` | 用 Tab 展开代码片段（Vim） | 关闭 |
+| 确认补全时，一并应用候选附带的其他编辑（例如文件开头的 import），撤销一次即可一起撤回。关闭时，带有其他编辑的候选不出现在列表中（1.4.0 起） | `:set autoimport`、`:set noautoimport` | 补全自动导入 | 开启 |
 
 这里列出的设置会保存，下次启动时仍然有效。但以下 3 个设置不会保存，下次启动时会恢复为默认值。
 
@@ -151,7 +152,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `incsearch`
 - `wrapscan`
 
-- 以下 7 个设置（`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 和 `snippettabvim` 在开启时写入。
+- 以下 8 个设置（`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`autoimport`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 和 `snippettabvim` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。

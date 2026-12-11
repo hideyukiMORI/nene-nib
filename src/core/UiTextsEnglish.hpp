@@ -794,6 +794,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_snippet_tab_vim_description,
      "In Vim INSERT mode, expand your own snippet with Tab when the word before the caret is "
      "its prefix"},
+    {UiMessage::settings_auto_import_name, "Completion Auto Import"},
+    {UiMessage::settings_auto_import_description,
+     "Apply the extra edits a completion brings, such as an import at the top of the file, "
+     "together with it (one undo)"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},

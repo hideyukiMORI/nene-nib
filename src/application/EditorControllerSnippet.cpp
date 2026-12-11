@@ -9,6 +9,7 @@
 #include "EditMode.hpp"
 #include "EditorFeature.hpp"
 #include "FeatureCosts.hpp"
+#include "FormattingPieces.hpp"
 #include "IndentShift.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
@@ -19,8 +20,10 @@
 #include "Retab.hpp"
 #include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
+#include "SnippetField.hpp"
 #include "SnippetFieldClear.hpp"
 #include "SnippetFields.hpp"
+#include "VimBlockEdit.hpp"
 #include "VimIndent.hpp"
 #include "VimKey.hpp"
 #include "VimMode.hpp"
@@ -256,7 +259,23 @@ bool EditorController::snippet_field_cleared_before(const core::VimKey &key)
     return erasing;
 }
 
-void EditorController::follow_snippet(const core::Edit &edit)
+std::optional<std::vector<core::SnippetField>>
+EditorController::snippet_fields_after_pieces(const SnippetSession &session,
+                                              std::span<const core::VimBlockEdit> pieces)
+{
+    std::optional<std::vector<core::SnippetField>> fields = session.fields;
+    for (auto piece = pieces.rbegin(); piece != pieces.rend() && fields.has_value(); ++piece)
+    {
+        auto inside = core::snippet_fields_edited(fields.value(), session.current, piece->range,
+                                                  piece->utf8.size());
+        fields = inside.has_value()
+                     ? std::move(inside)
+                     : core::snippet_fields_aside(fields.value(), piece->range, piece->utf8.size());
+    }
+    return fields;
+}
+
+void EditorController::follow_snippet(const core::Edit &edit, const EditLines &lines)
 {
     if (!snippet_.has_value())
     {
@@ -264,10 +283,12 @@ void EditorController::follow_snippet(const core::Edit &edit)
     }
     SnippetSession &session = snippet_.value();
     const core::OffsetRange edited{edit.at, core::Offset{edit.at.value + edit.removed.size()}};
-    auto moved = state_.autosave_ids().at(state_.active_tab()) == session.document
-                     ? core::snippet_fields_edited(session.fields, session.current, edited,
-                                                   edit.inserted.size())
-                     : std::nullopt;
+    const bool here = state_.autosave_ids().at(state_.active_tab()) == session.document;
+    const auto *pieces = snippet_follows_pieces_ ? std::get_if<FormattingPieces>(&lines) : nullptr;
+    auto moved = !here               ? std::nullopt
+                 : pieces != nullptr ? snippet_fields_after_pieces(session, pieces->pieces)
+                                     : core::snippet_fields_edited(session.fields, session.current,
+                                                                   edited, edit.inserted.size());
     if (!moved.has_value())
     {
         snippet_.reset();
@@ -328,8 +349,8 @@ EditorController::vim_snippet_choice(std::optional<std::size_t> index) const
         return std::nullopt;
     }
     const core::CompletionEntry &entry = session.entries.at(session.shown.at(chosen));
-    if (!entry.snippet_stops.has_value() || entry.snippet_stops.value().empty() ||
-        engine->words->at(chosen) != entry.insert)
+    const bool placing = entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty();
+    if ((!placing && entry.additional_edits.empty()) || engine->words->at(chosen) != entry.insert)
     {
         return std::nullopt;
     }
@@ -350,7 +371,9 @@ void EditorController::begin_vim_snippet(
     {
         return;
     }
-    // vim_snippet_choice が場所のある候補だけを渡す（空なら begin_snippet は何もしない）。
-    begin_snippet(origin, entry.snippet_stops.value_or(std::vector<core::LspSnippetStop>{}));
+    // 追加の編集を当て（#2266・本体の頭が手前の編集でずれる）、場所があれば穴埋めを始める（空なら
+    // begin_snippet は何もしない）。
+    const core::Offset at = apply_vim_additional_edits(origin, entry);
+    begin_snippet(at, entry.snippet_stops.value_or(std::vector<core::LspSnippetStop>{}));
 }
 } // namespace nenenib::application

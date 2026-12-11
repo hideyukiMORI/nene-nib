@@ -14,6 +14,7 @@
 #include "CommandPalette.hpp"
 #include "CompletionCommitKey.hpp"
 #include "CompletionDirection.hpp"
+#include "CompletionEditPlan.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionList.hpp"
 #include "CompletionOpening.hpp"
@@ -2041,11 +2042,6 @@ class EditorController final
     // row 番目の候補を確定したときの編集（置き換える範囲と入れる平文）。
     [[nodiscard]] std::pair<core::OffsetRange, std::string>
     completion_edit(const CompletionSession &session, std::size_t row) const;
-    // row 番目の候補の確定が、入れる字と今の本文を比べずに本文を変える物か（自分のスニペットは面の
-    // 字が 1 行目の下見で、確定は本文の全部を入れる・#2264 の 2 回目のレビュー m1）。確定で本文が
-    // 変わるかを比べる所（completion_commits・spelled_out）はこの 1 本を読む。
-    [[nodiscard]] static bool commit_edits_beyond_text(const CompletionSession &session,
-                                                       std::size_t row);
     // 面を閉じる 1 か所（待っている要求の取り消しと、届いていた補完の答えの消去）。
     void close_completion();
     void forget_completion_answer();
@@ -2167,18 +2163,26 @@ class EditorController final
     [[nodiscard]] bool snippet_field_cleared_before(const core::VimKey &key);
     // 既定の字を消してよい今の場所（まだ触っていない・キャレットが頭・engine が鍵を待っていない）。
     [[nodiscard]] std::optional<core::OffsetRange> clearable_snippet_field() const;
-    // 編集 1 つの後の場所のずれ（replace の 1 か所から）。今の場所の外の編集なら終わる。
-    void follow_snippet(const core::Edit &edit);
+    // 編集 1 つの後の場所のずれ（replace の 1 か所から）。
+    // 今の場所の外の編集なら終わる。補完の追加の編集つきの確定
+    // （apply_completion_pieces が snippet_follows_pieces_ を立てる間）だけは
+    // 編集 1 つずつ後ろから写し、どの場所にも掛からない編集は場所を
+    // ずらすだけで終わらない（#2266 のレビュー m1）。ほかの整形の道
+    // （行コメント・整形・ドラッグ・rename）は終わる（再レビュー m1）。
+    void follow_snippet(const core::Edit &edit, const EditLines &lines);
+    [[nodiscard]] static std::optional<std::vector<core::SnippetField>>
+    snippet_fields_after_pieces(const SnippetSession &session,
+                                std::span<const core::VimBlockEdit> pieces);
     // 意図の出口: 文書・モードが変わったか、キャレットが全部の場所の外なら終わる。
     void settle_snippet();
     // 意図の出口の補完の面（settle_completion）と穴埋め（settle_snippet）の 2 つ（apply の長さの
     // 上限のため 1 行にまとめた）。
     void settle_completion_and_snippet();
     // Vim の engine の補完の確定（index は engine
-    // の語の位置）の前に、確定で入る候補と語の頭を引く。
+    // の語の位置）の前に、確定で入る候補と語の頭を引く（スニペットか追加の編集を持つ候補だけ）。
     [[nodiscard]] std::optional<std::pair<core::Offset, core::CompletionEntry>>
     vim_snippet_choice(std::optional<std::size_t> index) const;
-    // engine の確定の後に、その候補がスニペットなら穴埋めを始める。
+    // engine の確定の後に、その候補の追加の編集を当て（#2266）、スニペットなら穴埋めを始める。
     void
     begin_vim_snippet(const std::optional<std::pair<core::Offset, core::CompletionEntry>> &choice);
     // 印つきの本文を読んだ結果 read を range に入れて穴埋めを始める（insert_snippet
@@ -2217,6 +2221,42 @@ class EditorController final
     // キャレットの直前の語とぴったり同じ prefix
     // のスニペットを展開する（両方のモードの共通の後半）。
     [[nodiscard]] bool expanded_prefix();
+
+    // -------------------------------------------
+    // 補完の確定の追加の編集（#2266・EditorControllerAdditionalEdits）。スイッチ autoimport が
+    // オンか。
+    [[nodiscard]] bool auto_import_on() const noexcept;
+    // 候補の確定が本文を変えるか（#2266 のレビュー m2・#2264 の
+    // 2 回目のレビュー m1）。入れる字が今の本文と違う（same_spelling が偽）か、
+    // 自分のスニペットの候補（面の字は 1 行目の下見で、確定は本文の全部を入れる）か、
+    // 追加の編集が実際に当たる（landing_edit_plan に値がある・再レビュー m2）。
+    // main は確定の本体の編集。completion_commits・spelled_out・
+    // engine_confirm_took の 3 か所がこの 1 本だけを読む。
+    [[nodiscard]] bool commit_changes_text(const core::CompletionEntry &entry,
+                                           const core::VimBlockEdit &main,
+                                           bool same_spelling) const;
+    // 確定で追加の編集が実際に当たる計画（スイッチ・矩形の INSERT・
+    // 範囲・重なり・上限・後ろの外し）。当てる 2 か所と commit_changes_text が読む。
+    [[nodiscard]] std::optional<core::CompletionEditPlan>
+    landing_edit_plan(const core::VimBlockEdit &main, const core::CompletionEntry &entry) const;
+    // 追加の編集つきの確定を apply_edits_per_piece で当てる（穴埋めの場所は編集 1 つずつ写す）。
+    void apply_completion_pieces(const core::CompletionEditPlan &plan, core::Offset caret,
+                                 core::EditBoundary boundary);
+    // 答えの候補の列（completion_entries_of の順）。スイッチがオフなら追加の編集を持つ候補を外す。
+    [[nodiscard]] std::vector<core::CompletionEntry>
+    server_entries(const core::LspCompletionList &list) const;
+    // 本体 main と候補の追加の編集を 1 つの列に組む（core::completion_edit_plan の 1 本）。追加の
+    // 編集が無い・スイッチがオフ・検査に外れたら値なし（本体だけを当てる）。
+    [[nodiscard]] std::optional<core::CompletionEditPlan>
+    additional_edit_plan(const core::VimBlockEdit &main, const core::CompletionEntry &entry,
+                         std::optional<core::Offset> fresh_from) const;
+    // 通常モードの確定の編集（range を text で置き換える・スニペットなら穴埋め・追加の編集が
+    // あれば 1 つの undo の単位で一緒に）。
+    void commit_completion_entry(const core::OffsetRange &range, const std::string &text,
+                                 const core::CompletionEntry &entry);
+    // Vim の INSERT の確定の後の追加の編集（INSERT の単位に畳む）。本体の新しい頭を返す。
+    [[nodiscard]] core::Offset apply_vim_additional_edits(core::Offset origin,
+                                                          const core::CompletionEntry &entry);
 
     // ---------------------------------------------------------------- 設定の面（ADR 0170・#1016）
     // EditorControllerSettings.cpp の群だけが settings_ を読み書きする（2026-11-18 の追補 2）。
@@ -2853,6 +2893,8 @@ class EditorController final
     std::optional<CompletionSession> completion_;
     // 穴埋めの途中の状態（ADR 0200 の 2026-12-11 の追補・#2258）。
     std::optional<SnippetSession> snippet_;
+    // 補完の追加の編集つきの確定を当てている間だけ真（follow_snippet が編集 1 つずつ写す・#2266）。
+    bool snippet_follows_pieces_ = false;
     // 自分で登録するスニペット（ADR 0205）。読んだ列（1 つも無ければ nullptr・面は同じ列を借りて
     // 持つ）、読みを頼んだか・届くのを待っているか・届いた後にもう 1 回読むか、読み直しの操作で
     // 頼んだか、フォルダを開く頼みで結果をまだ採っていない数。
