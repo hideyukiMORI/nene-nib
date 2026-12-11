@@ -142,7 +142,7 @@ records in `docs/quality/`.
 - **FR-001 one `.exe`, no runtime dependency** — C++23 with clang-cl, Win32, Direct2D / DirectWrite. Done.
 - **FR-002 ordinary editing** — piece table, multi-line, scrolling, selection, Ctrl+C/X/V, Ctrl+Z/Y, click to place
   the caret and drag to select (including reverse selection and scrolling outside the body); double-click selects
-  a word and triple-click a line (VISUAL in Vim mode). *New in 1.5.0 (draft, #2186 stage 1)*: in ordinary mode,
+  a word and triple-click a line (VISUAL in Vim mode). *New in 1.4.0* (#2252): in ordinary mode,
   dragging selected text moves it (Ctrl at the release copies it, one Ctrl+Z takes it back; `features=no_dragdrop`
   or `:set nodragdrop` turns it off). Arrow keys and Delete group combining accents, Japanese
   voicing marks and common variation selectors; Backspace removes accents individually and a selector with its
@@ -258,7 +258,7 @@ records in `docs/quality/`.
   with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
   flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers
   `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
-  commentary and surround (FR-024).
+  the rest of commentary (`gcgc`, `gcu`, the `gc` text object) and surround (FR-024).
 - **FR-004 one toggle** — the status bar switches "通常 | Vim" ("Basic | Vim" in English and "标准 | Vim" in
   Simplified Chinese, decision D89), and so does `Ctrl+Shift+Space` in either mode (D61). Done.
 - **FR-005 tabs in the title bar** — several tabs in the band: click to switch, × and middle click to close, `+` to
@@ -279,7 +279,9 @@ records in `docs/quality/`.
   Split panes (decision D64, [ADR 0148](docs/adr/0148-split-keeps-the-active-pane-path-and-parks-the-other.md)):
   Ctrl+\ splits side by side and Ctrl+Shift+\ one above the other, F6 moves to the other pane and Ctrl+Shift+F4
   closes it; Vim uses `Ctrl-w {s v w W p h j k l c q o}` and `:only`. Two panes at most; the layout is not
-  restored on the next start. *New in 1.2.0*: dragging the border resizes the panes (double-click makes them
+  restored on the next start. *New in 1.4.0*: the pane you are working in has a line along its top edge (in the theme's
+  highlight color) and the other text pane is slightly dimmed (a preview pane is not); the line goes away while the
+  focus is in the explorer, Ctrl+P or another panel (#2233). *New in 1.2.0*: dragging the border resizes the panes (double-click makes them
   equal again and Esc cancels a drag), as do Vim `Ctrl-w > < + - = _ |`, `:resize` and `:vertical resize` and
   the F1 operations Enlarge Pane, Shrink Pane and Equalize Panes (no key); the sizes last until the window
   closes. Enlarge / Shrink Pane move by `pane_resize_step` (`:set paneresizestep=`, 5 by default, 1–40, also
@@ -530,7 +532,15 @@ records in `docs/quality/`.
   moves the row to the Recycle Bin after a y/n question on the input line. Saved tabs of a recycled file close,
   unsaved ones stay; places without a Recycle Bin are never deleted permanently. The same five operations are in
   the F1 list and in the tree's right-click menu (also the Menu key and Shift+F10 while the tree has the focus).
-- **FR-023 – FR-027 editing features** — matchparen (FR-024) is done and on by default. *New in 1.1.0*:
+  *New in 1.4.0*: the tree reads the open folders again after saving a new file into one, when the window comes back to
+  the front, and on `R` or the F1 operation "Refresh Explorer" (#2226); open folders, the selected row and the scroll
+  position stay.
+- **FR-023 – FR-027 editing features** — matchparen (FR-024) is done and on by default. *New in 1.4.0*: line comment
+  toggling (FR-024, #2150): Ctrl+/ in ordinary mode (also "Toggle Line Comment" in F1) and Vim `gc{motion}`, `gcc` and
+  VISUAL `gc` comment out the caret line or the selected lines, or uncomment them when all are comments. The mark
+  comes from the document's language (`//` `#` `--` and the like; `<!-- -->` for HTML, XML and Markdown, `/* */` for
+  CSS), one space follows it and it goes at the shallowest indent; blank lines are skipped, and a language with no
+  mark gets a one-line notice in ordinary mode. One Ctrl+Z (or `u`) undoes it. *New in 1.1.0*:
   easymotion (FR-023, under FR-003 above) and project-wide search (FR-026): Ctrl+Shift+F in either mode, the F1
   operation "Search in project" or Vim `:grep {text}` opens Ctrl+P with `!`, and every change of the text
   searches again on the background worker, under the explorer root or else the active document's folder.
@@ -562,7 +572,7 @@ records in `docs/quality/`.
   strings and comments are not counted (as matchparen), a bracket opened more than 200 lines above the
   first visible line is not seen, and the preview, a line being composed with the IME, giant lines and
   the grid display are not colored. Bracket pair guides are planned (#1976).
-  Planned: commentary, surround and autopairs (FR-024), changed-line markers
+  Planned: the rest of commentary (`gcgc`, `gcu`, the `gc` text object), surround and autopairs (FR-024), changed-line markers
   and a yank flash (FR-025), replacing in search results and `.gitignore` (FR-026) and the rest of the `:s`
   family (FR-027: the typing preview, the other `:g` `:v` commands and `:sort`; `:s` itself is under FR-003,
   and the `c` flag, `:d` `:y` and `:g` `:v` with `d` and `s` are *new in 1.1.0*).
