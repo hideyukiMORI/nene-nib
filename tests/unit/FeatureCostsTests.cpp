@@ -18,8 +18,10 @@
 #include "GuideVisibility.hpp"
 #include "IndentGuideStyle.hpp"
 #include "LineWrapping.hpp"
+#include "ListSpace.hpp"
 #include "Minimap.hpp"
 #include "Scopes.hpp"
+#include "SettingsChoices.hpp"
 #include "SettingsPreset.hpp"
 #include "SettingsRow.hpp"
 #include "SettingsRows.hpp"
@@ -439,6 +441,58 @@ void verify_switch_back_and_names()
                "(about 1.04 ms)",
            "the zero before the second decimal digit is kept (1.04)");
 }
+// 字下げの幅の段（1〜16・範囲の外から送ると端へ）と、送りが後ろ向きにも回り込む値の行。
+void verify_indent_and_backward_steps()
+{
+    using core::SettingsValue;
+    const auto width_after = [](std::size_t width, bool forward)
+    {
+        auto settings = core::default_editor_settings();
+        settings.indent.shift_width = width;
+        return core::settings_value_stepped(settings, SettingsValue::shift_width, forward,
+                                            std::nullopt)
+            .indent.shift_width;
+    };
+    expect(width_after(0, true) == 1 && width_after(4, true) == 5 && width_after(16, true) == 16,
+           "the indent width steps up by one, from :set sw=0 to 1 and stops at 16");
+    expect(width_after(5, false) == 4 && width_after(1, false) == 1 && width_after(32, false) == 16,
+           "the indent width steps down by one, stops at 1 and comes back from 32 to 16");
+    auto stepped = core::default_editor_settings();
+    stepped.indent.shift_width = 7;
+    expect(core::settings_value_text(stepped, SettingsValue::shift_width,
+                                     core::DisplayLanguage::english) == "7",
+           "the indent width shows its number");
+    const auto defaults = core::default_editor_settings();
+    const auto back = [&defaults](SettingsValue value)
+    { return core::settings_value_stepped(defaults, value, false, std::nullopt); };
+    expect(back(SettingsValue::ui_language).ui_language ==
+                   core::DisplayLanguageChoice::simplified_chinese &&
+               back(SettingsValue::indent_guide_style).indent_guide_style ==
+                   core::IndentGuideStyle::plain &&
+               back(SettingsValue::list_space).list_space == core::ListSpace::none &&
+               !back(SettingsValue::list_eol).list_eol &&
+               back(SettingsValue::expand_tab).indent.expand_tab,
+           "stepping backward goes to the previous value of each list and wraps");
+    // 一覧に無い表示言語（設定の `ko`）は位置を持たず、送ると一覧の先頭へ。
+    auto korean = defaults;
+    korean.ui_language = core::DisplayLanguageChoice::korean;
+    expect(!core::settings_choice_position(korean, SettingsValue::ui_language, std::nullopt)
+                .has_value() &&
+               core::settings_value_stepped(korean, SettingsValue::ui_language, true, std::nullopt)
+                       .ui_language == core::DisplayLanguageChoice::japanese,
+           "a display language outside the list has no position and steps to the first listed");
+    expect(core::same_settings(core::settings_choice_applied(defaults, SettingsValue::list_space, 3,
+                                                             std::nullopt),
+                               defaults) &&
+               core::settings_choice_texts(defaults, SettingsValue::font_size, std::nullopt,
+                                           core::DisplayLanguage::english)
+                   .empty(),
+           "a choice past the list changes nothing and a stepped value has no list");
+    const auto unnamed = core::feature_set(defaults, EditorFeature::clipboard, false);
+    expect(!unnamed.clipboard_unnamed && !core::feature_enabled(unnamed, EditorFeature::clipboard) &&
+               unnamed.features.empty(),
+           "turning the clipboard feature off writes its own key, not the features list");
+}
 } // namespace
 
 void verify_feature_costs_scope()
@@ -453,5 +507,6 @@ void verify_feature_costs_scope()
     verify_values();
     verify_set_names();
     verify_switch_back_and_names();
+    verify_indent_and_backward_steps();
 }
 } // namespace nenenib::tests

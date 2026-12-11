@@ -190,6 +190,27 @@ void verify_shifted_selection()
            "a start inside the first indent stays put");
 }
 
+// 追跡の端（nodeAcceptEdit）: 字を入れるだけの編集の頭・置き換えで残る長さのちょうど端・消した
+// 区間の終わり。編集の無い送りは選択を変えない。
+void verify_tracked_edges()
+{
+    expect(selection_after("a\nb\nc", selected(0, 2), Rows{1, 2}, IndentShift::deeper) ==
+               selected(0, 6),
+           "a selection end at the start of a shifted line stays before the inserted indent");
+    expect(selection_after("        x", selected(4, 4), Rows{1, 1}, IndentShift::shallower) ==
+               selected(4, 4),
+           "a caret at the end of the kept indent stays where it was");
+    expect(selection_after("\tx", selected(1, 1), Rows{1, 1}, IndentShift::deeper) ==
+               selected(12, 12),
+           "a caret after a Tab replaced by spaces moves with its character");
+    expect(selection_after("        x", selected(0, 8), Rows{1, 1}, IndentShift::shallower) ==
+               selected(0, 4),
+           "a selection end at the end of the removed indent goes to the end of the new indent");
+    expect(selection_after("x", selected(0, 1), Rows{1, 1}, IndentShift::shallower) ==
+               selected(0, 1),
+           "a shift that makes no edit keeps the selection");
+}
+
 // VS Code の getDeleteLeftRange（useTabStops）: 行頭の字下げの中なら前の止まりにいちばん近い字の境
 // まで。
 void verify_indent_erased()
@@ -207,7 +228,8 @@ void verify_indent_erased()
     expect(erased("  \tx", 3, spaces_four) == std::pair<std::size_t, std::size_t>{2, 3},
            "the stop inside a Tab takes the nearer edge of the Tab (the earlier one on a tie)");
     expect(erased("  x ", 4, spaces_four) == std::pair<std::size_t, std::size_t>{4, 4} &&
-               erased("x", 0, spaces_four) == std::pair<std::size_t, std::size_t>{0, 0},
+               erased("x", 0, spaces_four) == std::pair<std::size_t, std::size_t>{0, 0} &&
+               erased("ab", 2, spaces_four) == std::pair<std::size_t, std::size_t>{2, 2},
            "outside the indent and at the line start it is the one-character Backspace");
     core::VimIndent narrow = spaces_four;
     narrow.shift_width = 2;
@@ -599,6 +621,7 @@ void verify_ordinary_indent_scope()
     verify_tab_spaces();
     verify_shift_edits();
     verify_shifted_selection();
+    verify_tracked_edges();
     verify_indent_erased();
     verify_default_unchanged();
     verify_spaces_keys();

@@ -8,6 +8,9 @@
 #include "ClipboardAction.hpp"
 #include "ClipboardOperation.hpp"
 #include "Column.hpp"
+#include "ComposeText.hpp"
+#include "Composition.hpp"
+#include "DisplayForm.hpp"
 #include "DragText.hpp"
 #include "DropText.hpp"
 #include "EditMode.hpp"
@@ -23,6 +26,7 @@
 #include "HoldText.hpp"
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
+#include "NewTab.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenDocument.hpp"
@@ -30,15 +34,19 @@
 #include "PlaceCaret.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
+#include "PreviewPlacement.hpp"
 #include "SaveDocument.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
+#include "SelectDisplay.hpp"
 #include "SelectEditMode.hpp"
 #include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
+#include "SetPreviewPlacement.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "TestSupport.hpp"
+#include "SwitchTab.hpp"
 #include "TextBuffer.hpp"
 #include "TextDragPhase.hpp"
 #include "TextDropKind.hpp"
@@ -46,11 +54,13 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TextViewGeometry.hpp"
+#include "TogglePreview.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -451,6 +461,145 @@ void verify_held_change()
            "a held grab whose text changed ends as a plain click");
 }
 
+// note.md を開き、本文の 1 行目の 5〜8 桁目（def）を選んだ所。
+void selected_markdown(Editing &editing)
+{
+    constexpr std::string_view note = "C:\\work\\note.md";
+    editing.files().hold_at(std::string(note), Bytes{std::string("abc def\n")});
+    applied(editing.controller(), app::OpenDocument{path_of(note)});
+    applied(editing.controller(), app::VisibleLines{5, core::TextViewGeometry{400, 20, 96}});
+    select(editing.controller(), at(1, 5), at(1, 8));
+}
+
+void full_preview(app::EditorController &controller)
+{
+    applied(controller, app::TogglePreview{});
+    applied(controller, app::SetPreviewPlacement{app::PreviewPlacement::full});
+}
+
+// 仮の決め 1・7: 選択が無い・変換中・格子・全面プレビュー・選択の終わりより後の押しは掴まない。
+void verify_refused_grabs()
+{
+    const auto grabbed = [](const std::function<void(Editing &)> &prepare, float x)
+    {
+        Editing editing;
+        open_at(editing, "abc def\n");
+        select(editing.controller(), at(1, 1), at(1, 4));
+        prepare(editing);
+        hold(editing.controller(), x, 0);
+        return editing.controller().text_drag_phase().has_value();
+    };
+    const auto none = [](Editing &) {};
+    expect(grabbed(none, 13) && !grabbed(none, 53), "a press after the selection end is a click");
+    expect(!grabbed([](Editing &editing)
+                    { applied(editing.controller(), app::PlaceCaret{at(1, 2), core::SelectionAnchoring::collapse}); },
+                    13),
+           "without a selection nothing is grabbed");
+    expect(!grabbed(
+               [](Editing &editing)
+               {
+                   applied(editing.controller(),
+                           app::ComposeText{core::Composition{"x", {}, core::Offset{0}}});
+               },
+               13),
+           "a composition in progress grabs nothing");
+    expect(!grabbed([](Editing &editing)
+                    { applied(editing.controller(), app::SelectDisplay{core::DisplayForm::grid}); },
+                    13),
+           "the grid display grabs nothing");
+    Editing preview;
+    selected_markdown(preview);
+    full_preview(preview.controller());
+    hold(preview.controller(), 45, 0);
+    expect(!preview.controller().text_drag_phase().has_value(),
+           "the full preview grabs nothing");
+}
+
+// 掴んだ後に掴んだ時の前提（モード・変換・表示・文書・選択）が変わったら、次の動きで掴みを捨てる。
+void verify_drag_goes_stale()
+{
+    const auto dropped = [](const std::function<void(app::EditorController &)> &change)
+    {
+        Editing editing;
+        open_at(editing, "abc def\n");
+        auto &controller = editing.controller();
+        select(controller, at(1, 5), at(1, 8));
+        hold(controller, 45, 0);
+        change(controller);
+        applied(controller, app::DragText{point(0, 0), core::TextDropKind::move});
+        const bool ended = !controller.text_drag_phase().has_value();
+        applied(controller, app::DropText{point(0, 0), core::TextDropKind::move});
+        applied(controller, app::SwitchTab{0});
+        return ended && controller.text().text() == "abc def\n";
+    };
+    expect(dropped([](app::EditorController &controller)
+                   { applied(controller, app::SelectEditMode{core::EditMode::vim}); }),
+           "switching to Vim drops the grab");
+    expect(dropped(
+               [](app::EditorController &controller) {
+                   applied(controller,
+                           app::ComposeText{core::Composition{"x", {}, core::Offset{0}}});
+               }),
+           "a composition drops the grab");
+    expect(dropped([](app::EditorController &controller)
+                   { applied(controller, app::SelectDisplay{core::DisplayForm::grid}); }),
+           "the grid display drops the grab");
+    expect(dropped([](app::EditorController &controller) { applied(controller, app::NewTab{}); }),
+           "another tab drops the grab");
+    expect(dropped(
+               [](app::EditorController &controller) {
+                   applied(controller,
+                           app::PlaceCaret{at(1, 7), core::SelectionAnchoring::extend});
+               }),
+           "a changed selection drops the grab");
+}
+
+// 掴みかけ（越えていない）の離し: 全面プレビューが開いていれば何もせず、枠の外の離しは押した所へ
+// キャレットを置くだけ。
+void verify_held_release()
+{
+    Editing preview;
+    selected_markdown(preview);
+    auto &controller = preview.controller();
+    hold(controller, 45, 0);
+    full_preview(controller);
+    applied(controller, app::DropText{point(45, 0), core::TextDropKind::move});
+    expect(!controller.text_drag_phase().has_value() && controller.text().text() == "abc def\n" &&
+               controller.frame().caret.position == at(1, 8),
+           "a held release under the full preview only ends the grab");
+    Editing editing;
+    open_at(editing, "abc def\n");
+    select(editing.controller(), at(1, 5), at(1, 8));
+    hold(editing.controller(), 53, 0);
+    applied(editing.controller(), app::DropText{std::nullopt, core::TextDropKind::move});
+    expect(editing.controller().frame().caret.position == at(1, 6) && copied(editing).empty(),
+           "a held release outside the pane places the caret where it was pressed");
+}
+
+// 仮の決め 7: 巨大な行の上では掴まず、巨大な行の上へは落とさない。表示の問いの間も掴まない。
+void verify_giant_line_drag()
+{
+    Editing editing;
+    open_at(editing, "abc def\n" + std::string(20000, 'x') + "\n");
+    auto &controller = editing.controller();
+    select(controller, at(2, 1), at(2, 4));
+    hold(controller, 5, 1);
+    expect(!controller.text_drag_phase().has_value(), "the display question grabs nothing");
+    applied(controller, app::SelectDisplay{core::DisplayForm::text});
+    select(controller, at(2, 1), at(2, 4));
+    hold(controller, 5, 1);
+    expect(!controller.text_drag_phase().has_value(), "a giant line grabs nothing");
+    select(controller, at(1, 5), at(1, 8));
+    hold(controller, 45, 0);
+    applied(controller, app::DragText{point(5, 1), core::TextDropKind::move});
+    expect(controller.text_drag_phase() == app::TextDragPhase::dragging &&
+               !controller.frame().text_drop.has_value(),
+           "over a giant line the grab shows no drop mark");
+    applied(controller, app::DropText{point(5, 1), core::TextDropKind::move});
+    expect(controller.text().text().starts_with("abc def\nxxx"),
+           "a drop on a giant line changes nothing");
+}
+
 // core の text_dropped（純関数）: 区間の端と中・空の区間は値なし、編集の列は本文の順。
 void verify_pure_plan()
 {
@@ -499,5 +648,9 @@ void verify_text_drag_scope()
     verify_undo_state();
     verify_other_pane_and_marks();
     verify_held_change();
+    verify_refused_grabs();
+    verify_drag_goes_stale();
+    verify_held_release();
+    verify_giant_line_drag();
 }
 } // namespace nenenib::tests

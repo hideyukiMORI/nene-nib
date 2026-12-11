@@ -254,6 +254,63 @@ void verify_typed_keys()
     }
 }
 
+[[nodiscard]] std::string smart_typed(std::string_view text, std::string_view keys)
+{
+    Editing editing;
+    open_vim_document(editing, std::string(text));
+    static_cast<void>(run_ex(editing.controller(), "set smartindent"));
+    vim_replay(editing.controller(), keys);
+    return whole_vim_body(editing.controller());
+}
+
+// 'smartindent' の端（Vim 9.1 の `-es` の `:normal!` で実測・`set si noet sw=8 ts=8`）: 語の字が
+// 続く `if9` `ifX` は 'cinwords' でない・`#` の行は上の `#` でない行から読む・空白だけの行と
+// 行頭の `;` `{`・対の無い `)`・`O` が `#` の続きの行と空の行を飛ばす・行頭の `{` と Tab の後の `{`
+// に揃う `}`・`O` の後と `o` の後の `{`。
+void verify_smart_indent_edges()
+{
+    using Row = std::tuple<std::string_view, std::string_view, std::string_view>;
+    for (const auto &[text, keys, body] : std::array<Row, 13>{{
+             {"if9", "ox<Esc>", "if9\nx"},
+             {"ifX", "ox<Esc>", "ifX\nx"},
+             {"x\nif (a)\n#define x", "jjox<Esc>", "x\nif (a)\n#define x\n\tx"},
+             {"  ;", "ox<Esc>", "  ;\n  x"},
+             {"    ", "ox<Esc>", "    \n    x"},
+             {"{", "ox<Esc>", "{\n\tx"},
+             {"a) {", "ox<Esc>", "a) {\n\tx"},
+             {"#a\\\n\n  c", "Ox<Esc>", "  x\n#a\\\n\n  c"},
+             {"{\n\tx", "jA<CR>}<Esc>", "{\n\tx\n}"},
+             {"f()\t{\n\tx", "jA<CR>}<Esc>", "f()\t{\n\tx\n}"},
+             {"\n#x\n\tb", "jjO{<Esc>", "\n#x\n{\n\tb"},
+             {"x", "O{<Esc>", "{\nx"},
+             {"if (x)", "o{<Esc>", "if (x)\n{"},
+         }})
+    {
+        expect(smart_typed(text, keys) == body,
+               (std::string("smartindent matches Vim for ") + std::string(keys)).c_str());
+    }
+    expect(smart_typed("\t\tx", "a0<C-d>Y<Esc>") == "Yx",
+           "0 Ctrl-d typed between indent tabs removes the whole indent");
+}
+
+// `Ctrl-t` は文書の上限（view.document_limit）を超える字下げを作らずに何もしない（#1341）。INSERT
+// を始めた位置の無い状態でも、上限に収まれば字下げを足す。
+void verify_control_t_limit()
+{
+    const auto text = core::TextBuffer::from_utf8("x").value();
+    const core::Selection caret = core::collapsed_at(core::Offset{1});
+    core::VimEditorView view{text, caret, std::nullopt};
+    view.document_limit = text.size_bytes();
+    const auto refused = stepped(inserting(false), view, "<C-t>");
+    expect(std::holds_alternative<core::VimNoEffect>(refused.effect),
+           "Ctrl-t past the document limit changes nothing");
+    view.document_limit = text.size_bytes() + 1;
+    const auto shifted = stepped(inserting(false), view, "<C-t>");
+    const auto *const indent = std::get_if<core::VimReplaceRange>(&shifted.effect);
+    expect(indent != nullptr && indent->utf8 == "\t" && indent->caret == core::Offset{2},
+           "Ctrl-t that fits writes one tab and keeps the caret after the same character");
+}
+
 // 'smartindent' の `)` と `}` が対を探す走査（unmatched_open_before）は、巨大な行を含む本文でも
 // 行の全体を写さず、走査の位置の周りの 4 KiB の塊だけを読む（#2194 のレビュー m2）。Vim と同じく
 // 遠くの対も見つける（上限で振る舞いを変えない）。
@@ -302,5 +359,7 @@ void verify_vim_autoindent_scope()
     verify_ex_forms();
     verify_controller_setting();
     verify_typed_keys();
+    verify_smart_indent_edges();
+    verify_control_t_limit();
 }
 } // namespace nenenib::tests

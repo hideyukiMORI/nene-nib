@@ -35,6 +35,8 @@
 #include "TestSupport.hpp"
 #include "TextEncoding.hpp"
 #include "UserSnippetBook.hpp"
+#include "UserSnippetLimits.hpp"
+#include "UserSnippetProblem.hpp"
 #include "UserSnippetRead.hpp"
 #include "UserSnippetSource.hpp"
 #include "VimKey.hpp"
@@ -43,6 +45,7 @@
 #include "VisibleLines.hpp"
 #include "WorkCompleted.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <expected>
 #include <optional>
@@ -497,6 +500,201 @@ void verify_notice_once_and_rereading()
                folder.snippets().opened_collects() == 1 && message_of(folder).empty(),
            "two folder requests are collected together and then the port is left alone");
 }
+
+// 読んだ sources の知らせの 1 行（英語の表で読む）。
+[[nodiscard]] std::string notice_of(std::vector<core::UserSnippetSource> sources)
+{
+    Editing editing;
+    opened(editing, "");
+    static_cast<void>(run_ex(editing.controller(), "set language=en"));
+    read_through_panel(editing, core::user_snippet_book(sources));
+    return message_of(editing);
+}
+
+[[nodiscard]] core::UserSnippetSource failed_source(std::string name,
+                                                    core::UserSnippetProblem problem)
+{
+    return core::UserSnippetSource{std::move(name), std::unexpected(problem)};
+}
+
+// 知らせの文は断りの種類ごとに 1 つで、{1} は上限の大きさ・飛ばした数・上限の数（決定 5）。
+void verify_notice_texts()
+{
+    expect(notice_of({failed_source("u.json", core::UserSnippetProblem::unreadable)}) ==
+               "Cannot read the snippet file u.json",
+           "an unreadable file is named");
+    expect(notice_of({failed_source("big.json", core::UserSnippetProblem::too_large)}) ==
+               "The snippet file big.json is larger than 1 MiB and was not read",
+           "a file over the size limit names the limit");
+    expect(notice_of({core::UserSnippetSource{"b.json", std::string("{")}}) ==
+               "The snippet file b.json is not valid JSON and was skipped",
+           "a file that is not JSON is told");
+    expect(notice_of({core::UserSnippetSource{"o.json", std::string("[]")}}) ==
+               "The snippet file o.json is not a JSON object and was skipped",
+           "a file that is not an object is told");
+    expect(notice_of({core::UserSnippetSource{"s.json", std::string(R"j({"a": 1, "b": 2})j")}}) ==
+               "2 entries in the snippet file s.json have the wrong shape and were skipped",
+           "skipped entries are counted");
+    std::vector<core::UserSnippetSource> files;
+    for (std::size_t index = 0; index <= core::user_snippet_file_limit; ++index)
+    {
+        files.push_back(core::UserSnippetSource{"f" + std::to_string(index) + ".json", "{}"});
+    }
+    expect(notice_of(files) ==
+               "More than 64 snippet files; f64.json and the files after it were not read",
+           "too many files names the first file not read and the file limit");
+    std::string items = "{";
+    for (std::size_t index = 0; index <= core::user_snippet_limit; ++index)
+    {
+        items += (index > 0 ? ",\"s" : "\"s") + std::to_string(index) +
+                 "\": {\"prefix\": \"p\", \"body\": \"b\"}";
+    }
+    items += "}";
+    expect(notice_of({core::UserSnippetSource{"many.json", items}}) ==
+               "More than 2048 snippets; the rest from many.json on were not read",
+           "too many snippets names the file and the snippet limit");
+    expect(notice_of({failed_source("u.json", core::UserSnippetProblem::unreadable),
+                      core::UserSnippetSource{"b.json", std::string("{")},
+                      core::UserSnippetSource{"o.json", std::string("[]")}}) ==
+               "Cannot read the snippet file u.json (2 more)",
+           "several notices show the first and how many more");
+    expect(notice_of({failed_source("a\tb.json", core::UserSnippetProblem::unreadable)}) ==
+               "Cannot read the snippet file ?",
+           "a file name that cannot be shown stands as a question mark");
+}
+
+// 本体が変数だけのスニペットを v ＋ Tab で入れた本文（path が無ければ無題の文書）。
+[[nodiscard]] std::string variables_at(std::optional<std::string_view> path,
+                                       std::string_view before)
+{
+    std::vector<core::UserSnippetSource> sources;
+    sources.push_back(core::UserSnippetSource{
+        "all.code-snippets",
+        std::string(R"j({"Vars": {"prefix": "v", "body": "[${TM_FILENAME}|${TM_FILENAME_BASE}|)j"
+                    R"j(${TM_DIRECTORY}|${TM_FILEPATH}|${TM_CURRENT_LINE}]"}})j")});
+    Editing editing;
+    if (path.has_value())
+    {
+        editing.files().hold_at(std::string(path.value()), Bytes{std::string{}});
+        applied(editing.controller(),
+                app::OpenDocument{core::FilePath::parse(path.value()).value()});
+    }
+    static_cast<void>(editing.controller().apply(app::VisibleLines{6}));
+    read_through_panel(editing, core::user_snippet_book(sources));
+    static_cast<void>(editing.controller().apply_frame(app::InsertText{std::string(before)}));
+    typed(editing, "v");
+    tab(editing);
+    return text_of(editing);
+}
+
+// 決定 6 の変数: 無題の文書は空・根の直下は区切りを残す・拡張子の無い名前はそのまま・長すぎる行は空。
+void verify_variable_values()
+{
+    expect(variables_at(std::nullopt, "") == "[||||v]",
+           "an untitled document has empty path variables and the current line");
+    expect(variables_at("C:\\a.py", "") == "[a.py|a|C:\\|C:\\a.py|v]",
+           "a file at the root keeps the separator of the directory");
+    expect(variables_at("C:\\work\\Makefile", "") ==
+               "[Makefile|Makefile|C:\\work|C:\\work\\Makefile|v]",
+           "a name without an extension is its own base name");
+    expect(variables_at("C:\\work\\.env", "") == "[.env|.env|C:\\work|C:\\work\\.env|v]",
+           "a leading dot is not an extension");
+    const std::string long_line(core::user_snippet_body_bytes + 1U, 'x');
+    const std::string shown = variables_at("C:\\work\\long.py", long_line + " ");
+    expect(shown.ends_with(" [long.py|long|C:\\work|C:\\work\\long.py|]"),
+           "a current line longer than the body limit is left empty");
+}
+
+// 読んだ後に Vim へ切り替えた Editing（本文 text・スイッチは tab_vim）。
+void vim_ready(Editing &editing, std::string_view text)
+{
+    opened(editing, text);
+    read_through_panel(editing, python_book());
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+}
+
+// Vim の Tab を止める条件の残り: NORMAL の Tab・粒だけがオン・Ctrl-n の補完の間・Ctrl-r の待ち。
+void verify_vim_more_stops()
+{
+    Editing normal(settings_with(true, true));
+    vim_ready(normal, "main");
+    pressed(normal, "$<Tab>");
+    expect(vim_body(normal.controller().frame()) == "main",
+           "Tab in NORMAL after a prefix is not an expansion");
+    Editing sparks(settings_with(true, false));
+    opened(sparks, "");
+    static_cast<void>(run_ex(sparks.controller(), "set caretsparks"));
+    read_through_panel(sparks, python_book());
+    applied(sparks.controller(), app::SelectEditMode{core::EditMode::vim});
+    pressed(sparks, "imain<Tab>");
+    expect(vim_body(sparks.controller().frame()) == "main\t",
+           "with caret sparks on and snippettabvim off Tab in INSERT stays a tab");
+    Editing words(settings_with(true, true));
+    vim_ready(words, "main");
+    pressed(words, "omai<C-n><Tab>");
+    expect(vim_body(words.controller().frame()) == "main\nmain\t",
+           "while the Ctrl-n completion is active Tab is not expanded");
+    Editing waiting(settings_with(true, true));
+    vim_ready(waiting, "");
+    pressed(waiting, "imain<C-r><Tab>");
+    expect(vim_body(waiting.controller().frame()) == "main",
+           "the Tab that Ctrl-r waits for is not an expansion and names no register");
+    Editing composing(settings_with(true, true));
+    vim_ready(composing, "");
+    pressed(composing, "imain");
+    applied(composing.controller(), app::ComposeText{composed_of("あ", {}, 0)});
+    pressed(composing, "<Tab>");
+    expect(vim_body(composing.controller().frame()) == "main\t",
+           "while the IME composes Tab in INSERT is not an expansion");
+    Editing offered(settings_with(true, true));
+    vim_ready(offered, "mainly\n");
+    pressed(offered, "Gima<C-n>");
+    const auto view = offered.controller().frame().completion;
+    expect(view.has_value() && !view.value().rows.empty() &&
+               std::ranges::none_of(view.value().rows,
+                                    [](const app::CompletionRowView &row) {
+                                        return row.source == core::CompletionSource::user_snippet;
+                                    }),
+           "the Vim Ctrl-n list offers no snippet of one's own");
+}
+
+// 通常モードの Tab の残り: 行頭（語が無い）・Vim の INSERT の ShiftIndent。
+void verify_ordinary_more_stops()
+{
+    Editing start;
+    ready(start);
+    tab(start);
+    expect(text_of(start) == "\t", "Tab with no word before the caret indents");
+    Editing vim;
+    ready(vim);
+    applied(vim.controller(), app::SelectEditMode{core::EditMode::vim});
+    pressed(vim, "imain");
+    tab(vim);
+    expect(vim_body(vim.controller().frame()) == "main\t",
+           "the ordinary Tab path does not expand in Vim mode");
+}
+
+// 穴埋めの途中で穴埋めが Tab を取らなかったとき（通常モードの変換中・Vim の `map` の待ち）も、場所
+// の中の語を prefix として展開しない。
+void verify_stops_inside_fields()
+{
+    Editing composing;
+    ready(composing);
+    typed(composing, "log");
+    tab(composing);
+    typed(composing, "main");
+    applied(composing.controller(), app::ComposeText{composed_of("あ", {}, 0)});
+    tab(composing);
+    expect(text_of(composing) == "print(\"tool\", main\t)" &&
+               composing.controller().snippet_active(),
+           "while the IME composes inside a field Tab neither walks nor expands");
+    Editing mapped(settings_with(true, true));
+    vim_ready(mapped, "");
+    static_cast<void>(run_ex(mapped.controller(), "inoremap jk <Esc>"));
+    pressed(mapped, "ilog<Tab>mainj<Tab>");
+    expect(vim_body(mapped.controller().frame()) == "print(\"tool\", mainj\t)",
+           "a Tab that flushes a waiting map inside a field does not expand");
+}
 } // namespace
 
 void verify_user_snippet_contracts()
@@ -514,5 +712,10 @@ void verify_user_snippet_contracts()
     verify_notice_once_and_rereading();
     verify_same_first_line();
     verify_line_variables();
+    verify_notice_texts();
+    verify_variable_values();
+    verify_vim_more_stops();
+    verify_ordinary_more_stops();
+    verify_stops_inside_fields();
 }
 } // namespace nenenib::tests

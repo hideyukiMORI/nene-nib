@@ -25,6 +25,8 @@
 #include "TextEncoding.hpp"
 #include "VimChange.hpp"
 #include "VimEditorView.hpp"
+#include "VimNoEffect.hpp"
+#include "VimRepeatFailure.hpp"
 #include "VimStep.hpp"
 #include "VimTestSupport.hpp"
 
@@ -419,6 +421,81 @@ void verify_change_marks()
     expect(!nothing.change.has_value() && nothing.next.unnamed_register.value().text.empty(),
            ":d on an empty buffer deletes nothing and writes no register (Vim's ML_EMPTY)");
 }
+// `:g` の中の端と `:j` の undo の戻り先（Vim 9.1 の実測）: 最後の行だけの `:j` は鳴らすだけで最後の
+// 行の頭へ、1 行目だけの `:m0` は動かずに 1 行目の最初の非空白へ、`:g/x/> 3` は覆った 3 行を
+// 報せて最後の行の最初の非空白へ。`:2,3j` の u は 2 行目の、前のキャレットの桁を行の最後の文字へ
+// 寄せた所。
+void verify_global_moving_edges()
+{
+    Editing joined;
+    open_vim_document(joined, "a\nb\nc");
+    vim_normal(joined.controller(), "j:g/c/j<CR>");
+    expect(whole_vim_body(joined.controller()) == "a\nb\nc" &&
+               caret_at(joined.controller().frame(), 3, 1),
+           ":g/c/j on the last line only joins nothing and rests on the last line");
+    Editing still;
+    open_vim_document(still, "  abc\n  x\nb");
+    vim_normal(still.controller(), "G:g/abc/m0<CR>");
+    expect(whole_vim_body(still.controller()) == "  abc\n  x\nb" &&
+               caret_at(still.controller().frame(), 1, 3),
+           ":g/abc/m0 of the first line only moves nothing and lands on its first non-blank");
+    Editing shifted;
+    open_vim_document(shifted, "x\na\nb\nc");
+    expect(ran(shifted.controller(), ":g/x/> 3<CR>") == "3 lines >ed 1 time" &&
+               whole_vim_body(shifted.controller()) == "\tx\n\ta\n\tb\nc" &&
+               caret_at(shifted.controller().frame(), 3, 2),
+           ":g/x/> 3 reports the three shifted lines");
+    expect(ran(shifted.controller(), ":> 0<CR>") == "E939: Positive count required",
+           ":> 0 is E939");
+    Editing kept;
+    open_vim_document(kept, "abcdef\nab\ncd");
+    vim_normal(kept.controller(), "$:2,3j<CR>u");
+    expect(whole_vim_body(kept.controller()) == "abcdef\nab\ncd" &&
+               caret_at(kept.controller().frame(), 2, 2),
+           "u after :2,3j keeps the column of the caret, pulled back to the line's last character");
+}
+
+// 文書の上限（view.document_limit）を超える `:t` `:pu` `:>` と `:g` の中の `:t` `:>` は、書く前に
+// too_large で断って本文に触れない（#1341 と同じ断り方）。上限ちょうどは書く。
+[[nodiscard]] core::VimStep limited(const core::TextBuffer &text, std::string_view command,
+                                    std::size_t room, bool expand_tab = false)
+{
+    const core::Selection selection = core::collapsed_at(core::Offset{0});
+    core::VimEditorView view{text, selection, std::nullopt};
+    view.document_limit = text.size_bytes() + room;
+    view.indent.expand_tab = expand_tab;
+    const auto global = core::global_command(command);
+    if (global.has_value() && global.value().has_value())
+    {
+        return core::vim_global(empty_vim_state(), view, global.value().value());
+    }
+    return core::vim_lines_edited(empty_vim_state(), view, lines_of(command));
+}
+
+[[nodiscard]] bool too_large(const core::VimStep &step)
+{
+    return std::holds_alternative<core::VimNoEffect>(step.effect) &&
+           step.failure == std::optional{core::VimRepeatFailure::too_large};
+}
+
+void verify_document_limit()
+{
+    const auto text = core::TextBuffer::from_utf8("ab\ncd\nab").value();
+    expect(too_large(limited(text, "t$", 2)) && !too_large(limited(text, "t$", 3)),
+           ":t that would pass the document limit is refused, one that fits is written");
+    expect(too_large(limited(text, "pu _", 0)) && !too_large(limited(text, "pu _", 1)),
+           ":pu of even an empty line needs room for its newline");
+    expect(too_large(limited(text, "g/a/t.", 2)) && too_large(limited(text, "g/a/t0", 5)) &&
+               !too_large(limited(text, "g/a/t0", 6)),
+           ":g/{pat}/t refuses before it grows past the limit");
+    expect(too_large(limited(text, ">", 5)) && too_large(limited(text, "g/a/>", 5)),
+           "a shift whose bound does not fit is refused before it is built");
+    const auto tabbed = core::TextBuffer::from_utf8("\tx\ny").value();
+    expect(too_large(limited(tabbed, ">", 10, true)) && too_large(limited(tabbed, "g/x/>", 10, true)),
+           "expandtab opening an indent tab into spaces is counted as the line is built");
+    expect(!too_large(limited(tabbed, ">", 15, true)),
+           "the same shift is written when the opened tab fits");
+}
 } // namespace
 
 void verify_ex_lines_scope()
@@ -434,5 +511,7 @@ void verify_ex_lines_scope()
     verify_moving_command_text();
     verify_moving_notices();
     verify_moving_review_fixes();
+    verify_global_moving_edges();
+    verify_document_limit();
 }
 } // namespace nenenib::tests

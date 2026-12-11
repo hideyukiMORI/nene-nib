@@ -8,6 +8,7 @@
 #include "CaretMotion.hpp"
 #include "ChooseCompletion.hpp"
 #include "CloseCompletion.hpp"
+#include "CompletionDirection.hpp"
 #include "CompletionFace.hpp"
 #include "CompletionFaceLayout.hpp"
 #include "CompletionFaceRequest.hpp"
@@ -15,19 +16,22 @@
 #include "CompletionView.hpp"
 #include "ComposeText.hpp"
 #include "Composition.hpp"
-#include "EditMode.hpp"
 #include "Editing.hpp"
+#include "EditMode.hpp"
 #include "EditorSettings.hpp"
 #include "FilePath.hpp"
 #include "LayoutRect.hpp"
 #include "MapRow.hpp"
 #include "MoveCaret.hpp"
 #include "NewTab.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "OpenDocument.hpp"
 #include "OpenSettings.hpp"
 #include "Scopes.hpp"
 #include "ScrollCompletion.hpp"
 #include "SelectEditMode.hpp"
+#include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerMessage.hpp"
 #include "ServerStarted.hpp"
@@ -35,14 +39,20 @@
 #include "TextBuffer.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
+#include "VimCharacter.hpp"
+#include "VimCompletionOffer.hpp"
+#include "VimEditorView.hpp"
 #include "VimInsertCompletion.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
 #include "VimMode.hpp"
 #include "VimModeSet.hpp"
 #include "VimNamedRegisters.hpp"
+#include "VimNoEffect.hpp"
 #include "VimRegister.hpp"
 #include "VimRegisterSnapshot.hpp"
+#include "VimRemoveRange.hpp"
+#include "VimReplaceRange.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimState.hpp"
 #include "VimStep.hpp"
@@ -51,10 +61,12 @@
 #include "WorkCompleted.hpp"
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace nenenib::tests
@@ -729,6 +741,141 @@ void verify_triggered_with_sparks()
            "with the sparks on a running server is asked once for the trigger");
 }
 
+using CompletionWords = std::shared_ptr<const std::vector<std::string>>;
+
+[[nodiscard]] core::VimState opened_completion(std::string original, CompletionWords words)
+{
+    core::VimState state = empty_vim_state();
+    state.mode = core::VimMode::insert;
+    state.insert_completion = std::make_shared<const core::VimInsertCompletion>(
+        core::VimInsertCompletion{std::move(words), std::move(original), core::Offset{0}, 0,
+                                  core::CompletionDirection::forward});
+    return state;
+}
+
+// 公開の口の端（#1845 / #1971）: 開いていない補完・範囲の外の候補・新しい列に無い語は状態を
+// 変えない。
+void verify_engine_edges()
+{
+    const auto buffer = core::TextBuffer::from_utf8("ab x").value();
+    const core::Selection caret = core::collapsed_at(core::Offset{2});
+    const core::VimEditorView view{buffer, caret, std::nullopt};
+    core::VimState idle = empty_vim_state();
+    idle.mode = core::VimMode::insert;
+    const auto words = std::make_shared<const std::vector<std::string>>(
+        std::vector<std::string>{"ac", "ad"});
+    expect(core::vim_completion_typed(idle, std::nullopt).empty() &&
+               core::vim_completion_reoffered(idle, words).insert_completion == nullptr &&
+               std::holds_alternative<core::VimNoEffect>(
+                   core::vim_completion_chosen(idle, view, 0).effect) &&
+               core::vim_completion_settled(idle).completion_offer == nullptr,
+           "with no open completion nothing is typed, offered again or chosen");
+    const core::VimState offered =
+        core::vim_completion_offered(idle, core::VimCompletionOffer{words, core::Offset{0}});
+    expect(core::vim_completion_settled(offered).completion_offer == nullptr,
+           "settling drops a waiting offer that never opened");
+    const core::VimState open = opened_completion("ab", words);
+    for (const auto key : {core::VimSpecialKey::control_f, core::VimSpecialKey::control_b,
+                           core::VimSpecialKey::control_a, core::VimSpecialKey::control_x})
+    {
+        expect(core::vim_completion_ends(open, core::VimKey{key}),
+               "a key that is not a completion key closes the open completion");
+    }
+    expect(core::vim_completion_reoffered(open, nullptr).insert_completion ==
+                   open.insert_completion &&
+               core::vim_completion_reoffered(
+                   open, std::make_shared<const std::vector<std::string>>(
+                             std::vector<std::string>{"zz"}))
+                       .insert_completion == open.insert_completion &&
+               std::holds_alternative<core::VimNoEffect>(
+                   core::vim_completion_chosen(open, view, 2).effect),
+           "a new list without the chosen word and an index past the list change nothing");
+    const auto chosen_step = core::vim_completion_chosen(open, view, 1);
+    const auto *const put = std::get_if<core::VimReplaceRange>(&chosen_step.effect);
+    expect(put != nullptr && put->utf8 == "ad" && chosen_step.next.insert_completion == nullptr,
+           "choosing a row without a recording puts the word in and closes the completion");
+}
+
+// 確定した語を打った鍵の列は、元の接頭辞と違う分を Vim の 1 文字の頭から消して打ち直す（Vim の
+// ins_compl_fixRedoBufForLeader の mb_head_off・#1971）。
+void verify_typed_heads()
+{
+    const core::VimState open = opened_completion(
+        "ab", std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"ac"}));
+    expect(core::vim_completion_typed(open, std::nullopt) ==
+               std::vector<core::VimKey>{core::VimKey{core::VimSpecialKey::backspace},
+                                         core::VimKey{core::VimCharacter{U'c'}}},
+           "the typed keys erase the differing tail of the prefix and type the rest");
+    const core::VimState wide = opened_completion(
+        "\xE3\x81\x82\xE3\x81\x84",
+        std::make_shared<const std::vector<std::string>>(std::vector<std::string>{
+            "\xE3\x81\x82\xE3\x81\x86"}));
+    expect(core::vim_completion_typed(wide, std::nullopt) ==
+               std::vector<core::VimKey>{core::VimKey{core::VimSpecialKey::backspace},
+                                         core::VimKey{core::VimCharacter{U'う'}}},
+           "a shared head inside a character is cut back to the character start");
+    const core::VimState combined = opened_completion(
+        "e\xCC\x81", std::make_shared<const std::vector<std::string>>(
+                         std::vector<std::string>{"ex"}));
+    expect(core::vim_completion_typed(combined, std::nullopt) ==
+               std::vector<core::VimKey>{core::VimKey{core::VimSpecialKey::backspace},
+                                         core::VimKey{core::VimCharacter{U'e'}},
+                                         core::VimKey{core::VimCharacter{U'x'}}},
+           "a shared head before a combining mark is cut back to the base character");
+}
+
+// スニペットの欄を空ける口は INSERT でキャレットから始まる本文の中の範囲だけを消す（#1845）。
+void verify_snippet_field_edges()
+{
+    const auto buffer = core::TextBuffer::from_utf8("ab x").value();
+    const core::Selection caret = core::collapsed_at(core::Offset{2});
+    const core::VimEditorView view{buffer, caret, std::nullopt};
+    core::VimState insert = empty_vim_state();
+    insert.mode = core::VimMode::insert;
+    const auto cleared = [&](const core::VimState &state, std::size_t begin, std::size_t end) {
+        return core::vim_snippet_field_cleared(
+            state, view, core::OffsetRange{core::Offset{begin}, core::Offset{end}});
+    };
+    expect(std::holds_alternative<core::VimNoEffect>(cleared(empty_vim_state(), 2, 3).effect) &&
+               std::holds_alternative<core::VimNoEffect>(cleared(insert, 1, 3).effect) &&
+               std::holds_alternative<core::VimNoEffect>(cleared(insert, 2, 2).effect) &&
+               std::holds_alternative<core::VimNoEffect>(cleared(insert, 2, 9).effect),
+           "outside INSERT, away from the caret, empty or past the text nothing is cleared");
+    const auto removed = cleared(insert, 2, 3);
+    const auto *const range = std::get_if<core::VimRemoveRange>(&removed.effect);
+    expect(range != nullptr && range->range.end == core::Offset{3} &&
+               removed.change.has_value(),
+           "a field from the caret inside the text is removed as a change");
+}
+
+// 補完の写しが使えないときの Ctrl-n と、開いていない補完への Ctrl-e Ctrl-y は本文に触れない
+// （INSERT の「上 / 下の行の文字を写す」は入れない・VimSpecialKey の control_e）。
+void verify_unopened_completion_keys()
+{
+    const auto buffer = core::TextBuffer::from_utf8("ab x").value();
+    const core::Selection caret = core::collapsed_at(core::Offset{2});
+    const core::VimEditorView view{buffer, caret, std::nullopt};
+    core::VimState insert = empty_vim_state();
+    insert.mode = core::VimMode::insert;
+    const auto words =
+        std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"ac"});
+    for (const core::VimCompletionOffer &offer :
+         {core::VimCompletionOffer{nullptr, core::Offset{0}},
+          core::VimCompletionOffer{words, core::Offset{3}}})
+    {
+        const auto step = core::vim_step(core::vim_completion_offered(insert, offer), view,
+                                         core::VimKey{core::VimSpecialKey::control_n});
+        expect(std::holds_alternative<core::VimNoEffect>(step.effect) &&
+                   step.next.insert_completion == nullptr && step.next.completion_offer == nullptr,
+               "Ctrl-n without usable words or with the head after the caret opens nothing");
+    }
+    Editing editing;
+    open_vim_document(editing, "ab\ncd");
+    static_cast<void>(pressed(editing, "i<C-e><C-y>x<Esc>"));
+    expect(body(editing) == "xab\ncd" && !completing(editing),
+           "Ctrl-e and Ctrl-y without an open completion copy nothing into the text");
+}
+
 // 面の配置: 選んでいる行が無い（rows 以上）ときは先頭から出す。
 void verify_layout_without_choice()
 {
@@ -755,6 +902,10 @@ void verify_vim_insert_completion()
     verify_waiting();
     verify_text_edit_range();
     verify_layout_without_choice();
+    verify_engine_edges();
+    verify_typed_heads();
+    verify_snippet_field_edges();
+    verify_unopened_completion_keys();
     verify_triggered_face();
     verify_triggered_keys();
     verify_triggered_waiting();

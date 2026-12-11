@@ -9,6 +9,8 @@
 #include "ChooseContextMenu.hpp"
 #include "CloseTab.hpp"
 #include "Column.hpp"
+#include "ComposeText.hpp"
+#include "Composition.hpp"
 #include "CommandEdit.hpp"
 #include "CommandText.hpp"
 #include "ContextMenu.hpp"
@@ -39,6 +41,8 @@
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
 #include "NewTab.hpp"
+#include "Offset.hpp"
+#include "OpenDocument.hpp"
 #include "OpenExplorerMenu.hpp"
 #include "OutsideChange.hpp"
 #include "OutsideQuestion.hpp"
@@ -826,6 +830,241 @@ void verify_menu_opens()
                selected_of(controller.frame()) == std::optional<std::size_t>{1},
            "the menu key opens the menu on the current selection");
 }
+
+// port が断った理由ごとの 1 行（決定 11）。名前を言う文と、名前の無い文（使えない名前）がある。
+void verify_failure_lines()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    const auto refused = [&](app::FileEntryFailure failure, ExplorerKeyKind kind)
+    {
+        editing.file_entries().refuse(failure);
+        static_cast<void>(key(editing, kind));
+        static_cast<void>(typed(editing, "x"));
+        return message_of(entered(editing));
+    };
+    expect(refused(app::FileEntryFailure::access_denied, ExplorerKeyKind::a) ==
+               "「x」を変える権限がありません",
+           "access denied names the entry");
+    expect(refused(app::FileEntryFailure::not_found, ExplorerKeyKind::a) == "「x」が見つかりません",
+           "not found names the entry");
+    // 文に {0} が無いので、今は名前が文の後ろに付く（親の席へ報告済み・ここでは文の頭だけ縛る）。
+    expect(refused(app::FileEntryFailure::invalid_name, ExplorerKeyKind::a)
+               .starts_with("その名前は使えません"),
+           "an invalid name refused by the port tells the invalid name line");
+    expect(refused(app::FileEntryFailure::not_recyclable, ExplorerKeyKind::a) ==
+               "「x」はごみ箱へ送れない場所にあるので、送りませんでした",
+           "not recyclable names the entry");
+    expect(refused(app::FileEntryFailure::failed, ExplorerKeyKind::a) ==
+               "「x」を変えられませんでした",
+           "any other failure names the entry");
+    const auto listed = editing.folders().entry_requests();
+    const auto folder = refused(app::FileEntryFailure::access_denied, ExplorerKeyKind::capital_a);
+    expect(folder == "「x」を変える権限がありません" &&
+               editing.folders().entry_requests() == listed,
+           "a refused new folder tells one line and lists nothing again");
+}
+
+// 名前の検査（決定 3）: `..`・終わりの . と空白・長すぎる名前・不正な UTF-8 は port を呼ばずに断る。
+void verify_name_checks()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    const auto checked = [&](std::string_view name)
+    {
+        static_cast<void>(key(editing, ExplorerKeyKind::a));
+        static_cast<void>(typed(editing, name));
+        return message_of(entered(editing));
+    };
+    expect(checked("..") == "その名前は使えません" && checked(".") == "その名前は使えません",
+           "the dot names are refused");
+    expect(checked("a.") == "名前の終わりに . と空白は使えません" &&
+               checked("a ") == "名前の終わりに . と空白は使えません",
+           "a trailing dot or space is refused");
+    expect(checked(std::string(256, 'x')) == "名前が長すぎます（255 文字まで）",
+           "a name over 255 UTF-16 units is refused");
+    static_cast<void>(checked(std::string(255, 'x')));
+    expect(editing.file_entries().touches() == 1 &&
+               editing.file_entries().created_files().back() ==
+                   std::string("C:\\proj\\") + std::string(255, 'x'),
+           "only the name that passed the checks reaches the port");
+}
+
+// ごみ箱の文の 4 つのうち、閉じた数と残した数が両方ある・どちらも無い 2 つ。
+void verify_trash_counts()
+{
+    Editing alone(shown_at(project));
+    loaded_project(alone);
+    trash_row(alone, 1);
+    expect(message_of(trashed(alone, notes_path)) == "「notes.txt」をごみ箱へ送りました",
+           "a trash with no tab under it tells the plain line");
+    Editing editing(shown_at(project),
+                    session_of({"C:\\proj\\src\\a.txt", "C:\\proj\\src\\b.txt", notes_path}),
+                    holding({"C:\\proj\\src\\a.txt", "C:\\proj\\src\\b.txt", notes_path}));
+    loaded_project(editing);
+    applied(editing.controller(), app::InsertText{"dirty "});
+    trash_row(editing, 0);
+    const auto both = trashed(editing, "C:\\proj\\src");
+    expect(message_of(both) == "「src」をごみ箱へ送り、開いていたタブを 1 つ閉じました。"
+                               "未保存のタブ 1 つは残しました" &&
+               both.tabs.size() == 2 && tab_path(both, 0) == "C:\\proj\\src\\a.txt",
+           "a trash that closes one tab and keeps the unsaved one tells both counts");
+}
+
+// F1 の一覧の「開く」は木の Enter と同じ。行が無ければ 1 行で断る。
+void verify_open_action()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    const auto none =
+        editing.controller().apply_frame(app::RunExplorerAction{app::ExplorerAction::open});
+    expect(message_of(none) == "左の木で行を選んでください" &&
+               !none.document.path.has_value(),
+           "open without a chosen row asks for a row");
+    editing.files().hold_at("C:\\proj\\README.md", Bytes{"text"});
+    select_row(editing, 2);
+    const auto opened =
+        editing.controller().apply_frame(app::RunExplorerAction{app::ExplorerAction::open});
+    expect(opened.document.title.text() == "README.md" && opened.lines.front().text == "text",
+           "open with a chosen file row opens it like Enter");
+}
+
+// 面も root も無ければ、今の文書のフォルダに作る（作る場所の 3 番目）。
+void verify_document_folder_place()
+{
+    Editing editing;
+    editing.files().hold_at("C:\\work\\a.txt", Bytes{"a"});
+    applied(editing.controller(), app::OpenDocument{path_of("C:\\work\\a.txt")});
+    const auto opened =
+        editing.controller().apply_frame(app::RunExplorerAction{app::ExplorerAction::new_file});
+    expect(prompt_of(opened) == std::optional{core::InputLinePrompt::explorer_new_file},
+           "the document folder is a place to create");
+    editing.files().hold_at("C:\\work\\b.txt", Bytes{""});
+    static_cast<void>(typed(editing, "b.txt"));
+    const auto made = entered(editing);
+    expect(editing.file_entries().created_files() == std::vector<std::string>{"C:\\work\\b.txt"} &&
+               made.document.title.text() == "b.txt",
+           "the new file is made beside the document and opened");
+}
+
+// 大文字の Y と N も答え（決定 9）。
+void verify_capital_answers()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    const auto no = typed(editing, "N");
+    expect(!prompt_of(no).has_value() && editing.file_entries().trashed().empty(),
+           "N closes the question without trashing");
+    static_cast<void>(key(editing, ExplorerKeyKind::d));
+    const auto yes = typed(editing, "Y");
+    expect(!prompt_of(yes).has_value() && editing.file_entries().trashed().size() == 1 &&
+               editing.file_entries().trashed().back().path == path_of(notes_path),
+           "Y trashes the chosen row");
+}
+
+// 作った後の読み直し（決定 7）: 続けて 2 つ作っても読み直しは 1 回。届いた一覧に新しい行が無ければ
+// 覚えた行は捨て、次に届いた一覧では選ばない。
+void verify_wanted_row_missing()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    select_row(editing, 1);
+    const auto listed = editing.folders().entry_requests();
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_a));
+    static_cast<void>(typed(editing, "lib"));
+    static_cast<void>(entered(editing));
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_a));
+    static_cast<void>(typed(editing, "bin"));
+    static_cast<void>(entered(editing));
+    expect(editing.folders().entry_requests() == listed + 1,
+           "two folders made before the listing arrives list the parent once");
+    const auto without = deliver(editing, {entry_of("C:\\proj\\src", true), entry_of(notes_path, false),
+                                           entry_of("C:\\proj\\README.md", false)});
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
+    const auto later =
+        deliver(editing, {entry_of("C:\\proj\\bin", true), entry_of("C:\\proj\\src", true),
+                          entry_of(notes_path, false), entry_of("C:\\proj\\README.md", false)});
+    expect(selected_of(without) == std::optional<std::size_t>{1} &&
+               selected_of(later) != std::optional<std::size_t>{0},
+           "a listing without the new row forgets it, so a later listing does not select it");
+}
+
+// 覚えた行の親でないフォルダの一覧が先に届いても印は残り、親の一覧が届いたら新しい行を選ぶ。
+void verify_wanted_other_folder()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    select_row(editing, 0);
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    static_cast<void>(deliver(editing, {entry_of("C:\\proj\\src\\a.txt", false)}));
+    select_row(editing, 2);
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_a));
+    static_cast<void>(typed(editing, "lib"));
+    static_cast<void>(entered(editing));
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_a));
+    static_cast<void>(typed(editing, "inner"));
+    static_cast<void>(entered(editing));
+    const auto root = deliver(editing, {entry_of("C:\\proj\\lib", true), entry_of("C:\\proj\\src", true),
+                                        entry_of(notes_path, false),
+                                        entry_of("C:\\proj\\README.md", false)});
+    const auto inner = deliver(editing, {entry_of("C:\\proj\\src\\inner", true),
+                                         entry_of("C:\\proj\\src\\a.txt", false)});
+    expect(editing.file_entries().created_folders() ==
+                   std::vector<std::string>{"C:\\proj\\lib", "C:\\proj\\src\\inner"} &&
+               selected_of(root) != std::optional<std::size_t>{0} &&
+               selected_of(inner) == std::optional<std::size_t>{2},
+           "the root listing does not take the row wanted in src, and the src listing selects it");
+}
+
+// 作った後、一覧が届く前に親のフォルダを閉じたら、届いても隠れた新しい行は選ばない。
+void verify_wanted_row_hidden()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    select_row(editing, 0);
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    static_cast<void>(deliver(editing, {entry_of("C:\\proj\\src\\a.txt", false)}));
+    select_row(editing, 0);
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_a));
+    static_cast<void>(typed(editing, "lib"));
+    static_cast<void>(entered(editing));
+    select_row(editing, 0);
+    const auto closed = key(editing, ExplorerKeyKind::h);
+    const auto arrived = deliver(editing, {entry_of("C:\\proj\\src\\lib", true),
+                                           entry_of("C:\\proj\\src\\a.txt", false)});
+    expect(editing.file_entries().created_folders() ==
+                   std::vector<std::string>{"C:\\proj\\src\\lib"} &&
+               selected_of(closed) == std::optional<std::size_t>{0} &&
+               selected_of(arrived) == std::optional<std::size_t>{0} &&
+               arrived.explorer.value_or(app::ExplorerView{}).rows.size() == 3,
+           "a new row inside a folder closed before its listing arrives is not selected");
+}
+
+// 木のメニューは入力行・変換の間と面が出ていないときは開かない（決定 4）。
+void verify_menu_refused()
+{
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    auto &controller = editing.controller();
+    static_cast<void>(key(editing, ExplorerKeyKind::a));
+    applied(controller, app::OpenExplorerMenu{10, 20, std::size_t{1}});
+    expect(!controller.frame().context_menu.has_value() &&
+               prompt_of(controller.frame()) ==
+                   std::optional{core::InputLinePrompt::explorer_new_file},
+           "the menu does not open over the input line");
+    applied(controller, app::CancelCommand{});
+    applied(controller, app::ComposeText{core::Composition{"あ", {}, core::Offset{0}}});
+    applied(controller, app::OpenExplorerMenu{10, 20, std::size_t{1}});
+    expect(!controller.frame().context_menu.has_value(),
+           "the menu does not open while a composition is in progress");
+    Editing hidden;
+    applied(hidden.controller(), app::OpenExplorerMenu{10, 20, std::nullopt});
+    expect(!hidden.controller().frame().context_menu.has_value(),
+           "the menu does not open without the panel");
+}
 } // namespace
 
 void verify_explorer_files_contracts()
@@ -850,6 +1089,16 @@ void verify_explorer_files_contracts()
     verify_vim_question();
     verify_menu_items();
     verify_menu_opens();
+    verify_failure_lines();
+    verify_name_checks();
+    verify_trash_counts();
+    verify_open_action();
+    verify_document_folder_place();
+    verify_capital_answers();
+    verify_wanted_row_missing();
+    verify_wanted_other_folder();
+    verify_wanted_row_hidden();
+    verify_menu_refused();
     verify_explorer_rename_language_servers();
 }
 

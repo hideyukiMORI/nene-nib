@@ -26,7 +26,10 @@
 #include "VimPrefix.hpp"
 #include "VimRegisterKind.hpp"
 #include "VimRemoveRange.hpp"
+#include "VimRepeatFailure.hpp"
 #include "VimReplaceRange.hpp"
+#include "VimSearchDirection.hpp"
+#include "VimSearchPattern.hpp"
 #include "VimSelect.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimState.hpp"
@@ -45,6 +48,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 
 namespace nenenib::tests
@@ -138,6 +142,64 @@ void verify_vim_replace_cancellation()
                                view, VimKey{VimCharacter{U'j'}});
     expect(std::get<VimSelect>(down.effect).selection == Selection{Offset{0}, Offset{6}},
            "the next independent motion still extends the preserved selection to line end");
+    // VISUAL の `r<Del>` は Vim の clearopbeep: 失敗するが選択と VISUAL は残す（#1325）。
+    const auto deleted = vim_step(waiting.next, view, VimKey{VimSpecialKey::delete_key});
+    expect(deleted.next.mode == VimMode::visual && !deleted.next.input_wait.has_value() &&
+               deleted.failure == std::optional{nenenib::core::VimRepeatFailure::refused} &&
+               std::holds_alternative<nenenib::core::VimNoEffect>(deleted.effect),
+           "visual r Del fails but keeps VISUAL");
+}
+
+// `r` の後の Enter と Del 以外の特別な鍵は待ちを解くだけで本文を書かない（制御文字の置換と引用は
+// ADR 0029 の範囲の外）。確定した検索の鍵も置き換える文字ではない。Del は失敗にする（#1325）。
+void verify_vim_replace_special_targets()
+{
+    const auto buffer = TextBuffer::from_utf8("abcd\nx").value();
+    const VimEditorView view{buffer, collapsed_at(Offset{1}), VimViewport{LineNumber{1}, 3, 0}};
+    const auto waiting = vim_step(empty_vim_state(), view, VimKey{VimCharacter{U'r'}});
+    for (auto value = std::to_underlying(VimSpecialKey::escape);
+         value <= std::to_underlying(VimSpecialKey::control_t); ++value)
+    {
+        const auto key = static_cast<VimSpecialKey>(value);
+        if (key == VimSpecialKey::enter || key == VimSpecialKey::delete_key)
+        {
+            continue;
+        }
+        const auto cancelled = vim_step(waiting.next, view, VimKey{key});
+        expect(std::holds_alternative<VimNoEffect>(cancelled.effect) &&
+                   !cancelled.next.input_wait.has_value() &&
+                   cancelled.next.mode == VimMode::normal && !cancelled.failure.has_value(),
+               "a special key other than Enter after r ends the wait without writing");
+    }
+    const auto searched =
+        vim_step(waiting.next, view,
+                 VimKey{nenenib::core::VimSearchPattern{
+                     "a", nenenib::core::VimSearchDirection::forward, std::nullopt}});
+    expect(std::holds_alternative<VimNoEffect>(searched.effect) &&
+               !searched.next.input_wait.has_value(),
+           "a committed search pattern is not a replacement target");
+    for (const char32_t control : {U'\x01', U'\x1b', U'\x7f'})
+    {
+        const auto refused = vim_step(waiting.next, view, VimKey{VimCharacter{control}});
+        expect(std::holds_alternative<VimNoEffect>(refused.effect) &&
+                   refused.failure == std::optional{nenenib::core::VimRepeatFailure::refused} &&
+                   !refused.next.input_wait.has_value(),
+               "a control character or DEL as the target is refused without writing");
+    }
+    const auto split = vim_step(waiting.next, view, VimKey{VimCharacter{U'\r'}});
+    const auto *const range = std::get_if<nenenib::core::VimReplaceRange>(&split.effect);
+    expect(range != nullptr && range->utf8 == "\n" && range->range.begin == Offset{1} &&
+               range->range.end == Offset{2},
+           "a carriage return character after r splits the line like Enter");
+    VimState block = empty_vim_state();
+    block.mode = VimMode::visual_block;
+    const VimEditorView blocked{buffer, Selection{Offset{0}, Offset{1}},
+                                VimViewport{LineNumber{1}, 3, 0}};
+    const auto block_wait = vim_step(block, blocked, VimKey{VimCharacter{U'r'}});
+    const auto block_enter = vim_step(block_wait.next, blocked, VimKey{VimSpecialKey::enter});
+    expect(std::holds_alternative<VimNoEffect>(block_enter.effect) &&
+               block_enter.failure == std::optional{nenenib::core::VimRepeatFailure::refused},
+           "blockwise r Enter is refused without writing (ADR 0035)");
 }
 
 void verify_vim_replace_history()
@@ -317,6 +379,7 @@ void verify_vim_replace_contracts()
 {
     verify_vim_replace_waiting();
     verify_vim_replace_cancellation();
+    verify_vim_replace_special_targets();
     verify_vim_replace_history();
     verify_vim_replace_newline();
     verify_vim_replace_visual_undo();

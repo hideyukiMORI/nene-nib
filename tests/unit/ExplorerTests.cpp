@@ -1851,10 +1851,178 @@ void verify_refresh_after_save_while_listing()
            "the folder listed before the save is listed again after it");
 }
 
+// ドライブの根（名前の無い経路）が読めなければ、経路の全体を名前として 1 行で言う。
+void verify_drive_root_unreadable()
+{
+    Editing editing(shown_at("C:\\"));
+    applied(editing.controller(), app::VisibleLines{10});
+    const auto failed = deliver(editing, {}, FolderProgress::failed);
+    expect(message_of(failed) == "C:\\（読めません）", "an unreadable drive root names the drive");
+}
+
+// 同じ行へ載せ直しても変わらない。手の読み直しは届く前に重ねても 1 回で、続けて失敗しても毎回
+// 1 行で言う（失敗の控えは重ねない）。
+void verify_repeated_requests()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    static_cast<void>(loaded_project(editing));
+    const auto hovered = controller.apply_frame(app::HoverExplorer{1});
+    const auto again = controller.apply_frame(app::HoverExplorer{1});
+    expect(view_of(again).hovered == std::optional<std::size_t>{1} &&
+               printed(again) == printed(hovered),
+           "hovering the same line again keeps the hovered row");
+    const auto listed = editing.folders().entry_requests();
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
+    const auto first = deliver(editing, {}, FolderProgress::failed);
+    static_cast<void>(key(editing, ExplorerKeyKind::k));
+    static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
+    const auto second = deliver(editing, {}, FolderProgress::failed);
+    expect(message_of(first) == "proj（読めません）" && message_of(second) == "proj（読めません）",
+           "each failed refresh by hand tells one line");
+    expect(editing.folders().entry_requests() >= listed + 2,
+           "R pressed again after a failure lists the folder again");
+}
+
+// 語の無い n と空の Enter は何もしない。`:set noincsearch` の間は打っても選びを動かさず、Enter で
+// 当たりを選ぶ（行が面より多くても開いたときの先頭へ戻してから探す）。
+void verify_search_without_word()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    const auto loaded = loaded_project(editing);
+    expect(printed(key(editing, ExplorerKeyKind::n)) == printed(loaded),
+           "n before any search does nothing");
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    const auto empty = controller.apply_frame(app::SubmitCommand{});
+    expect(!prompt_of(empty).has_value() && message_of(empty) == "-" &&
+               printed(empty) == printed(loaded),
+           "an empty Enter without a last word only closes the line");
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(run_ex(controller, "set noincsearch"));
+    applied(controller, app::SelectEditMode{core::EditMode::ordinary});
+    applied(controller, app::VisibleLines{3});
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    expect(!selected_of(typed(editing, "READ")).has_value(),
+           "without incsearch typing does not move the selection");
+    const auto found = controller.apply_frame(app::SubmitCommand{});
+    expect(selected_of(found) == std::optional<std::size_t>{2},
+           "Enter selects the match without incsearch");
+}
+
+// 探している間に開いたときの行が裏の読み直しで消えたら、Esc は開いたときの行の番号を残った行へ
+// 寄せて戻す。面に収まる行数の PageDown は先頭を動かさず最後の行を選ぶ。
+void verify_search_origin_gone()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    static_cast<void>(loaded_project(editing));
+    static_cast<void>(key(editing, ExplorerKeyKind::end));
+    static_cast<void>(key(editing, ExplorerKeyKind::slash));
+    applied(controller, app::WindowActivated{});
+    static_cast<void>(deliver(
+        editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\.git", true, true)},
+        FolderProgress::complete));
+    const auto cancelled = controller.apply_frame(app::CancelCommand{});
+    expect(!prompt_of(cancelled).has_value() &&
+               selected_of(cancelled) == std::optional<std::size_t>{1},
+           "Esc after the row of the start vanished selects the nearest row by its number");
+    static_cast<void>(key(editing, ExplorerKeyKind::home));
+    const auto paged = key(editing, ExplorerKeyKind::page_down);
+    expect(selected_of(paged) == std::optional<std::size_t>{1} && view_of(paged).first_visible == 0,
+           "PageDown on a panel that fits selects the last row and keeps the top");
+}
+
+// 開いて読んだフォルダでも、上のフォルダを閉じて見えなくなったら、保存で新しいファイルが出来ても
+// 読み直さない（決め 2 の (a)・見えていて読み込み済みのフォルダだけ）。
+void verify_hidden_branch_not_refreshed()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    opened_source(editing);
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    static_cast<void>(deliver(editing,
+                              {entry_of("C:\\proj\\src\\lib", true),
+                               entry_of("C:\\proj\\src\\main.cpp", false)},
+                              FolderProgress::complete));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
+    static_cast<void>(key(editing, ExplorerKeyKind::l));
+    static_cast<void>(deliver(editing, {entry_of("C:\\proj\\src\\lib\\x.txt", false)},
+                              FolderProgress::complete));
+    static_cast<void>(key(editing, ExplorerKeyKind::k));
+    const auto closed = key(editing, ExplorerKeyKind::h);
+    const auto listed = editing.folders().entry_requests();
+    applied(controller, app::InsertText{"new"});
+    save_as(editing, "C:\\proj\\src\\lib\\new.txt");
+    expect(printed(closed) == ".git/+~;src/+;README.md;sel 1 first 0 focus 0" &&
+               editing.files().written_path() == "C:\\proj\\src\\lib\\new.txt" &&
+               editing.folders().entry_requests() == listed,
+           "a save into a read folder under a closed branch lists nothing");
+}
+
+// 選んでいない面の h は何もしない。設定を書けなければ消えた面は出ない。
+void verify_quiet_panel_requests()
+{
+    Editing editing(shown_at(project));
+    const auto loaded = loaded_project(editing);
+    expect(printed(key(editing, ExplorerKeyKind::h)) == printed(loaded),
+           "h without a selection does nothing");
+    Editing hidden;
+    hidden.settings().fail(app::SettingsFailure::unwritable);
+    const auto refused = hidden.controller().apply_frame(app::ToggleExplorer{});
+    expect(printed(refused) == "none" && hidden.folders().requests().empty(),
+           "a hidden panel whose setting cannot be written stays hidden");
+}
+
+// 開いた文書を別の名前で保存したら親を読み直す。届く前に続けて保存しても読みは 1 回ずつ控える。
+void verify_refresh_after_save_copy()
+{
+    Editing editing(shown_at(project));
+    auto &controller = editing.controller();
+    static_cast<void>(loaded_project(editing));
+    editing.files().hold_at("C:\\proj\\README.md", Bytes{"read me"});
+    static_cast<void>(clicked(editing, 2));
+    const auto listed = editing.folders().entry_requests();
+    save_as(editing, "C:\\proj\\copy1.md");
+    save_as(editing, "C:\\proj\\copy2.md");
+    save_as(editing, "C:\\proj\\copy3.md");
+    expect(editing.folders().entry_requests() == listed + 1 &&
+               controller.frame().document.title.text() == "copy3.md",
+           "saving an open file under new names lists the folder once while it is listed");
+    static_cast<void>(deliver(editing, {entry_of("C:\\proj\\README.md", false)},
+                              FolderProgress::complete));
+    expect(editing.folders().entry_requests() == listed + 2,
+           "the saves after the listing started are listed once more");
+}
+
+// 読みかけのファイルの行をダブルクリックしても 2 回は読まず、本文へ焦点を移す。
+void verify_double_click_while_reading()
+{
+    Editing editing(shown_at(project));
+    static_cast<void>(loaded_project(editing));
+    editing.files().hold_at("C:\\proj\\README.md", Bytes{"read me"});
+    editing.reads().defer_above(2);
+    static_cast<void>(editing.controller().apply_frame(app::ToggleExplorer{}));
+    const auto opened = double_clicked(editing, 2);
+    expect(reads_of(editing, "C:\\proj\\README.md") == 1 && !view_of(opened).focused,
+           "a double click on a file still being read reads it once and focuses the text");
+}
+
 } // namespace
 
 void verify_explorer_contracts()
 {
+    verify_drive_root_unreadable();
+    verify_repeated_requests();
+    verify_search_without_word();
+    verify_search_origin_gone();
+    verify_hidden_branch_not_refreshed();
+    verify_quiet_panel_requests();
+    verify_refresh_after_save_copy();
+    verify_double_click_while_reading();
     verify_toggle_focus();
     verify_entries_round_trip();
     verify_keys();

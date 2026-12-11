@@ -18,6 +18,7 @@
 #include "IndentReform.hpp"
 #include "LineNumber.hpp"
 #include "MoveCaret.hpp"
+#include "Offset.hpp"
 #include "PaneFrame.hpp"
 #include "PlaceCaret.hpp"
 #include "Retab.hpp"
@@ -27,11 +28,16 @@
 #include "Scopes.hpp"
 #include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
+#include "Selection.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 #include "TextPosition.hpp"
+#include "VimEditorView.hpp"
+#include "VimNoEffect.hpp"
+#include "VimRepeatFailure.hpp"
+#include "VimStep.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 
@@ -387,6 +393,43 @@ void verify_other_pane_kept()
     expect(other_at(vim.controller().frame(), 5, 2, vim_top),
            "Ctrl-r after :retab keeps the caret and top of the other pane");
 }
+// `:retab` の端: 本文の外の範囲は E16、範囲より下のキャレットと空の行のキャレットはその場に残る。
+// 字下げの段の数 × 幅があふれる F1 の操作と、文書の上限を超える `:retab` は断る（#1341 と同じ形）。
+void verify_retab_edges()
+{
+    Editing editing;
+    open_vim_document(editing, "\tA\n\nx");
+    auto &controller = editing.controller();
+    vim_normal(controller, ":9retab<CR>");
+    expect(message_of(controller) == "E16: Invalid range" &&
+               whole_vim_body(controller) == "\tA\n\nx",
+           ":9retab past the last line is E16 and changes nothing");
+    vim_normal(controller, "j:set et<CR>:retab<CR>");
+    expect(whole_vim_body(controller) == "        A\n\nx" && caret_at(controller.frame(), 2, 1),
+           "a caret on an empty line stays there after :retab");
+    vim_normal(controller, "G:1retab!<CR>");
+    expect(caret_at(controller.frame(), 3, 1), "a caret below the range stays where it was");
+    const auto levels = core::indent_reform_edits(
+        buffer_of("\t\tx"), std::pair{LineNumber{1}, LineNumber{1}},
+        IndentReform{IndentForm::spaces, std::numeric_limits<std::size_t>::max()},
+        std::numeric_limits<std::size_t>::max());
+    expect(!levels.has_value() && levels.error() == core::RetabFailure::too_large,
+           "levels times a huge width that overflow are refused before counting the size");
+    const auto text = buffer_of("\tx");
+    const core::Selection caret = core::collapsed_at(core::Offset{0});
+    core::VimEditorView view{text, caret, std::nullopt};
+    view.indent.expand_tab = true;
+    view.document_limit = 8;
+    const auto refused = core::vim_lines_edited(empty_vim_state(), view, retab_of("retab"));
+    expect(std::holds_alternative<core::VimNoEffect>(refused.effect) &&
+               refused.failure == std::optional{core::VimRepeatFailure::too_large},
+           ":retab that would grow the document past its limit is refused");
+    view.document_limit = 9;
+    const auto opened = core::vim_lines_edited(empty_vim_state(), view, retab_of("retab"));
+    expect(!opened.failure.has_value() &&
+               !std::holds_alternative<core::VimNoEffect>(opened.effect),
+           ":retab that fits the limit exactly is written");
+}
 } // namespace
 
 void verify_retab_scope()
@@ -401,5 +444,6 @@ void verify_retab_scope()
     verify_selected_lines();
     verify_empty_line_visual();
     verify_other_pane_kept();
+    verify_retab_edges();
 }
 } // namespace nenenib::tests

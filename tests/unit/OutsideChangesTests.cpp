@@ -4,6 +4,7 @@
 // --save-question（nib_window_tests）が見る。
 #include "DocumentByteLimit.hpp"
 #include "Editing.hpp"
+#include "FileFailure.hpp"
 #include "EditorOperation.hpp"
 #include "FilePath.hpp"
 #include "HistoryAction.hpp"
@@ -24,8 +25,11 @@
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 
+#include <cstddef>
+#include <expected>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace nenenib::tests
 {
@@ -404,6 +408,50 @@ void verify_reload_requests()
                core::EditorOperation::reload_document,
            ":e! asks the window to run the reload operation");
 }
+
+// 外で替わったファイルに、比べられない版（読みが裏へ回る・読めない）か同じ字の別の文字コードの版が
+// あれば、保存は書かずに聞く。
+[[nodiscard]] bool asks_over(Bytes outside, std::size_t defer_above)
+{
+    Editing editing;
+    open_typed(editing);
+    editing.files().hold(std::move(outside));
+    editing.files().hold_stamp(note, outside_stamp);
+    if (defer_above > 0)
+    {
+        editing.reads().defer_above(defer_above);
+    }
+    applied(editing.controller(), save_note());
+    return editing.files().writes() == 0 && question_of(editing) == OutsideChange::changed;
+}
+
+// 確かめの縁: 文書を名前の違うファイルへ書く保存は確かめない。比べられない外の版は聞く。読み直しで
+// ファイルを読めなければ本文を変えずに失敗を残す。
+void verify_outside_edges()
+{
+    Editing elsewhere;
+    open_typed(elsewhere);
+    applied(elsewhere.controller(),
+            app::SaveDocument{core::FilePath::parse(other).value(),
+                              core::TextEncoding::utf8, app::FileWriteMode::replace,
+                              app::SaveIdentity::update_document, app::SaveGuard::check});
+    expect(elsewhere.files().writes() == 1 && elsewhere.files().stamp_checks() == 0,
+           "a save of the document into another file does not read the stamp");
+    expect(asks_over(Bytes{"alpha\n"}, 4), "a file whose read would go to the background asks");
+    expect(asks_over(std::unexpected(app::FileFailure::access_denied), 0),
+           "a file that cannot be read for the compare asks");
+    expect(asks_over(Bytes{std::string("\xFF\xFE" "a\0l\0p\0h\0a\0\n\0", 14)}, 0),
+           "the same text in another encoding asks");
+    Editing gone;
+    open_typed(gone);
+    gone.files().hold(std::unexpected(app::FileFailure::not_found));
+    const std::string kept = gone.controller().text().text();
+    applied(gone.controller(), app::ReloadDocument{});
+    expect(gone.controller().text().text() == kept &&
+               gone.controller().frame().document.last_failure ==
+                   std::optional{app::FileFailure::not_found},
+           "a reload of a file that cannot be read keeps the text and records the failure");
+}
 } // namespace
 
 void verify_outside_changes_scope()
@@ -420,5 +468,6 @@ void verify_outside_changes_scope()
     verify_question_cuts_replay();
     verify_converted_save_is_quiet();
     verify_compare_edges();
+    verify_outside_edges();
 }
 } // namespace nenenib::tests

@@ -175,6 +175,29 @@ void verify_plan_shapes()
            "an empty main edit is not moved by its own length");
 }
 
+// 本体より後ろの編集の残り: 本体の行で fresh_from より前は断る・fresh_from より後ろの 2 つは本体の
+// 後ろに順に並ぶ・始まりが終わりより後ろの範囲は断る。
+void verify_plan_after_main()
+{
+    // 0: "import a\n" (0..9)、1: "x.if;\n" (9..15)、2: "z" (15..16)。
+    const std::string source = "import a\nx.if;\nz";
+    const auto text = core::TextBuffer::from_utf8(source).value();
+    const auto main = main_of(11, 13, "if x {}");
+    expect(!plan_for(text, main, {edit_of(1, 5, 5, "!")}, conditions(core::Offset{15})).has_value(),
+           "an edit after the main edit on its own line is refused even with a fresh_from");
+    const auto later = plan_for(text, main, {edit_of(2, 1, 1, "b"), edit_of(2, 0, 0, "a")},
+                                conditions(core::Offset{15}));
+    expect(later.has_value() && later.value().pieces.size() == 3U &&
+               later.value().pieces.front().utf8 == "if x {}" &&
+               applied_plan(source, later.value()) == "import a\nx.if x {};\nazb" &&
+               later.value().main_at == core::Offset{11},
+           "two edits after fresh_from follow the main edit in their order and do not move it");
+    core::LspTextEdit backwards = edit_of(0, 5, 5, "");
+    backwards.range.end.character = 2;
+    expect(!plan_for(text, main, {backwards}).has_value(),
+           "a range whose start is after its end is refused");
+}
+
 void verify_plan_units()
 {
     // UTF-16 の位置: 全角 2 字（各 3 バイト・1 単位）の行。
@@ -987,8 +1010,39 @@ void verify_split()
 }
 } // namespace
 
+namespace
+{
+// 場所の無いスニペットの形（insertTextFormat=2 の平文）の確定も追加の編集を当て、穴埋めは始め
+// ない。Vim の穴埋めの場所の中の確定（場所へ着く道が INSERT を切った後）も import を当てて続く。
+void verify_plain_snippet_and_vim_field()
+{
+    Editing plain(lsp_settings(true));
+    capable(plain, "int main() {}\n", false);
+    typed(plain, "x.");
+    answer(plain, R"([{"label":"fakeimport","insertTextFormat":2,"insertText":"fakeimport",)"
+                  R"("additionalTextEdits":[)" +
+                      edit_json(0, 0, 0, "#include <fake>\\n") + "]}]");
+    chosen(plain);
+    expect(text_of(plain) == "#include <fake>|int main() {}|x.fakeimport" &&
+               !plain.controller().snippet_active() &&
+               caret_column(plain) == std::string("x.fakeimport").size() + 1U,
+           "a snippet-format item with no stops applies its import and starts no fields");
+    Editing vim(lsp_settings(true));
+    capable(vim, "int main() {}\n", true);
+    pressed(vim, "ox.");
+    answer(vim, R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a}, ${2:b})"}])j");
+    pressed(vim, "<Tab>q.");
+    answer(vim, import_item);
+    pressed(vim, "<Tab>");
+    expect(body(vim) == "#include <fake>\nint main() {}\nx.foo(q.fakeimport, b)\n" &&
+               vim.controller().snippet_active(),
+           "a Vim commit with an import inside a field applies it and the fields go on");
+}
+} // namespace
+
 void verify_completion_edit_plan()
 {
+    verify_plan_after_main();
     verify_plan_shapes();
     verify_plan_units();
     verify_plan_reading();
@@ -1015,5 +1069,6 @@ void verify_completion_additional_edits()
     verify_empty_last_field_commit();
     verify_middle_field_commit();
     verify_split();
+    verify_plain_snippet_and_vim_field();
 }
 } // namespace nenenib::tests

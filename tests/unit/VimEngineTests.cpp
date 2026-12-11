@@ -63,6 +63,8 @@
 #include "VimScreenAlignment.hpp"
 #include "VimScreenPlace.hpp"
 #include "VimScrollUnit.hpp"
+#include "VimSearchDirection.hpp"
+#include "VimSearchPattern.hpp"
 #include "VimSelect.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimState.hpp"
@@ -2221,6 +2223,61 @@ void verify_vim_special_key_characters()
            "the control characters are the ASCII codes");
 }
 
+// `f` の後の Ctrl の鍵はその制御文字を探し（Vim の nv_csearch は打った文字をそのまま探す）、
+// 文字を持たない鍵と確定した検索は待ちを解くだけ。
+void verify_vim_character_search_control_targets()
+{
+    const auto buffer = TextBuffer::from_utf8("a\x05\x19\x14\x10\x01\x18z").value();
+    const Selection caret = collapsed_at(Offset{0});
+    const VimEditorView view{buffer, caret, VimViewport{LineNumber{1}, 3, 0}};
+    const auto waiting = vim_step(empty_vim_state(), view, VimKey{VimCharacter{U'f'}});
+    constexpr std::array<std::pair<VimSpecialKey, std::size_t>, 6> targets{{
+        {VimSpecialKey::control_e, 1},
+        {VimSpecialKey::control_y, 2},
+        {VimSpecialKey::control_t, 3},
+        {VimSpecialKey::control_p, 4},
+        {VimSpecialKey::control_a, 5},
+        {VimSpecialKey::control_x, 6},
+    }};
+    for (const auto &[key, at] : targets)
+    {
+        const auto found = vim_step(waiting.next, view, VimKey{key});
+        const auto *const moved = std::get_if<VimMoveTo>(&found.effect);
+        expect(moved != nullptr && moved->caret == Offset{at} &&
+                   !found.next.input_wait.has_value(),
+               "f with a control key finds that control character");
+    }
+    const auto deleted = vim_step(waiting.next, view, VimKey{VimSpecialKey::delete_key});
+    const auto searched = vim_step(
+        waiting.next, view,
+        VimKey{core::VimSearchPattern{"z", core::VimSearchDirection::forward, std::nullopt}});
+    expect(std::holds_alternative<VimNoEffect>(deleted.effect) &&
+               !deleted.next.input_wait.has_value() &&
+               std::holds_alternative<VimNoEffect>(searched.effect) &&
+               !searched.next.input_wait.has_value(),
+           "f with Del or a committed search ends the wait without moving");
+}
+
+// `g` `z` `Ctrl-w` の後の 1 鍵の待ちに確定した検索が届いても、表に無い鍵として待ちを解くだけで
+// 本文もキャレットも動かさない。
+void verify_vim_prefix_search_pattern()
+{
+    const auto buffer = TextBuffer::from_utf8("ab\ncd").value();
+    const Selection caret = collapsed_at(Offset{0});
+    const VimEditorView view{buffer, caret, VimViewport{LineNumber{1}, 3, 0}};
+    const VimKey pattern{
+        core::VimSearchPattern{"c", core::VimSearchDirection::forward, std::nullopt}};
+    for (const std::string_view prefix : {"g", "z", "<C-w>"})
+    {
+        const auto waiting = vim_step(empty_vim_state(), view, vim_keys_of(prefix).front());
+        const auto step = vim_step(waiting.next, view, pattern);
+        expect(waiting.next.input_wait.has_value() &&
+                   std::holds_alternative<VimNoEffect>(step.effect) &&
+                   !step.next.input_wait.has_value(),
+               "a committed search after g z or Ctrl-w ends the wait without moving");
+    }
+}
+
 // 位置合わせは位置合わせの動作だけ。`g~~` `guu` `gUU` は 2 打目が `~` `u` `U` のときだけ重ねで、
 // `gUu` `gu~` は重ねではない（Vim の nv_operator の同じ鍵の 2 度打ち）。
 void verify_vim_operator_tables()
@@ -2286,6 +2343,8 @@ void verify_vim_engine()
     verify_vim_normal_stops_at_failure();
     verify_vim_tab_steps();
     verify_vim_special_key_characters();
+    verify_vim_character_search_control_targets();
+    verify_vim_prefix_search_pattern();
     verify_vim_operator_tables();
     verify_vim_fixtures();
 }

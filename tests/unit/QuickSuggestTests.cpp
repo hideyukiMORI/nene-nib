@@ -15,6 +15,7 @@
 #include "DeleteDirection.hpp"
 #include "DeleteText.hpp"
 #include "DeleteUnit.hpp"
+#include "DisplayForm.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
 #include "EditorFrame.hpp"
@@ -22,6 +23,7 @@
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
 #include "GhostTextSupport.hpp"
+#include "GiantLine.hpp"
 #include "InsertDateTime.hpp"
 #include "InsertText.hpp"
 #include "MoveCaret.hpp"
@@ -31,12 +33,19 @@
 #include "PasteCommand.hpp"
 #include "QuickSuggest.hpp"
 #include "Scopes.hpp"
+#include "SelectDisplay.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerMessage.hpp"
 #include "ServerStarted.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
 #include "StepCompletion.hpp"
+#include "SwitchPane.hpp"
 #include "SyntaxRole.hpp"
 #include "TestSupport.hpp"
+#include "UserSnippetBook.hpp"
+#include "UserSnippetRead.hpp"
+#include "UserSnippetSource.hpp"
 #include "VimMode.hpp"
 #include "VimNamedRegisters.hpp"
 #include "VimRegister.hpp"
@@ -607,6 +616,46 @@ void verify_user_snippet_read()
     static_cast<void>(typed(editing, "w t"));
     expect(requests(editing) == 2 && editing.snippets().requests() == 1,
            "later faces do not ask again");
+    std::vector<core::UserSnippetSource> sources;
+    sources.push_back(core::UserSnippetSource{
+        "all.code-snippets", std::string(R"j({"Sz": {"prefix": "sz", "body": "SZ"}})j")});
+    editing.snippets().serve(core::user_snippet_book(sources));
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    static_cast<void>(typed(editing, " s"));
+    const auto shown = answered(editing, R"([{"label":"size"},{"label":"swap"}])");
+    expect(rows(shown) == std::vector<std::string>{"size", "swap"},
+           "after the read the word-start face still shows no snippet of one's own");
+}
+
+// 語の頭の窓は文書の頭から遠くても同じ（窓の頭で割れた字は飛ばす）・巨大な行は字句器を通さず
+// 頼む・2 枠の後ろの枠で打っても頼む。
+void verify_word_start_places()
+{
+    Editing far(quick_settings(true, false));
+    std::string wide = "int main() {}\n";
+    for (std::size_t index = 0; index < 30; ++index)
+    {
+        wide += "\xE3\x81\x82";
+    }
+    // 窓（64 バイト）の頭は 3 バイトの字の途中に掛かる。
+    capable(far, false, wide + "  ");
+    static_cast<void>(typed(far, "s"));
+    expect(requests(far) == 1U,
+           "a word start far from the head of the document asks once past a split character");
+    Editing giant(quick_settings(true, false));
+    capable(giant, false,
+            "int main() {}\n" + std::string(core::giant_line_threshold + 10, 'q') + " /* ");
+    static_cast<void>(giant.controller().apply(app::SelectDisplay{core::DisplayForm::text}));
+    moved(giant, core::CaretMotion::document_end);
+    static_cast<void>(typed(giant, "s"));
+    expect(requests(giant) == 1U,
+           "on a giant line the lexer is not run, so a word after /* still asks");
+    Editing split(quick_settings(true, false));
+    capable(split, false);
+    static_cast<void>(split.controller().apply_frame(app::SplitPane{core::SplitLayout::vertical}));
+    static_cast<void>(split.controller().apply_frame(app::SwitchPane{}));
+    static_cast<void>(typed(split, "s"));
+    expect(requests(split) == 1, "a word start in the second pane asks once");
 }
 } // namespace
 
@@ -625,5 +674,6 @@ void verify_quick_suggest()
     verify_hidden_spelling();
     verify_vim_engine_single();
     verify_user_snippet_read();
+    verify_word_start_places();
 }
 } // namespace nenenib::tests

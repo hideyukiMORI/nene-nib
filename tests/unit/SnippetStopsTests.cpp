@@ -11,6 +11,7 @@
 #include "Column.hpp"
 #include "CommandText.hpp"
 #include "CommitText.hpp"
+#include "ComposeText.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
@@ -37,6 +38,7 @@
 #include "ServerMessage.hpp"
 #include "ServerStarted.hpp"
 #include "ShiftIndent.hpp"
+#include "SnippetSession.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "SubmitCommand.hpp"
@@ -598,6 +600,86 @@ constexpr std::string_view block_item =
     return body(editing);
 }
 
+// 入口 insert_snippet の形の残り: スイッチがオフは平文（キャレットは終わり）・最後の場所 `${0:x}`
+// だけの本体は既定の字を選んで終わる（続く場所が無い）。
+void verify_entry_shapes()
+{
+    Editing off(lsp_settings(false));
+    capable(off, "", false);
+    off.controller().insert_snippet(core::OffsetRange{core::Offset{0}, core::Offset{0}},
+                                    "f(${1:a})$0");
+    expect(text_of(off) == "f(a)" && !active(off) && off.controller().snippet() == nullptr &&
+               caret_column(off) == 5U && drawn(off).empty(),
+           "with the switch off the entry inserts the plain text and the caret goes to its end");
+    Editing final_only(lsp_settings(true));
+    capable(final_only, "", false);
+    final_only.controller().insert_snippet(core::OffsetRange{core::Offset{0}, core::Offset{0}},
+                                           "a${0:x}");
+    expect(text_of(final_only) == "ax" && drawn(final_only) == "x" && !active(final_only),
+           "a body with only a final stop with default text chooses it and ends at once");
+}
+
+// クリックで別の場所へ入ると今の場所が移り、Tab はそこから次へ進む。モードを切り替えると終わる。
+void verify_click_and_mode()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, call_item);
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    applied(editing.controller(),
+            app::PlaceCaret{core::TextPosition{core::LineNumber{2}, core::Column{16}},
+                            core::SelectionAnchoring::collapse});
+    const app::SnippetSession *session = editing.controller().snippet();
+    expect(session != nullptr && session->current == 1U && active(editing),
+           "a click into the second field makes it the current one");
+    tab(editing, false);
+    expect(!active(editing) &&
+               caret_column(editing) == std::string("x.call(int a, int b)").size() + 1U,
+           "Tab from the clicked field goes on to the final stop");
+    Editing vim(lsp_settings(true));
+    vim_confirmed(vim);
+    applied(vim.controller(), app::SelectEditMode{core::EditMode::ordinary});
+    expect(!active(vim), "switching from Vim to the ordinary mode ends the snippet");
+}
+
+// 今の場所の番号（穴埋めが無ければ大きな値）。
+[[nodiscard]] std::size_t editing_field(Editing &editing)
+{
+    const app::SnippetSession *session = editing.controller().snippet();
+    return session != nullptr ? session->current : std::size_t{99};
+}
+
+// Vim の INSERT の残り: まだ触っていない場所の Delete・Ctrl-n の列の間・`map` の待ちの Tab・
+// IME の変換中。
+void verify_vim_more_keys()
+{
+    Editing erased(lsp_settings(true));
+    vim_confirmed(erased);
+    pressed(erased, "<Del>");
+    expect(body(erased) == "int main() {}\nx.call(, int b)\n" && active(erased) &&
+               inserting(erased),
+           "Delete on an untouched field removes its default text only");
+    Editing listed(lsp_settings(true));
+    vim_confirmed(listed);
+    pressed(listed, "<C-n><Tab>");
+    expect(body(listed) == "int main() {}\nx.call(int\tint a, int b)\n" && active(listed) &&
+               editing_field(listed) == 0U,
+           "while the Ctrl-n list is open Tab is a tab character and does not walk");
+    Editing mapped(lsp_settings(true));
+    vim_confirmed(mapped, "inoremap jk <Esc>");
+    pressed(mapped, "j<Tab>");
+    expect(body(mapped) == "int main() {}\nx.call(j\t, int b)\n" && active(mapped) &&
+               editing_field(mapped) == 0U,
+           "a Tab that flushes a waiting map goes in as a character after the j");
+    Editing composing(lsp_settings(true));
+    confirmed_at_second(composing);
+    applied(composing.controller(), app::ComposeText{composed_of("あ", {}, 0)});
+    tab(composing, false);
+    expect(active(composing) && editing_field(composing) == 1U,
+           "while the IME composes the field walk does not take Tab");
+}
+
 void verify_indent_steps()
 {
     expect(ordinary_block("set sw=0 et") == "if (c) {|        |}" &&
@@ -627,5 +709,8 @@ void verify_completion_snippets()
     verify_vim_other_commits();
     verify_ordinary_other_endings();
     verify_switch_off_midway();
+    verify_entry_shapes();
+    verify_click_and_mode();
+    verify_vim_more_keys();
 }
 } // namespace nenenib::tests

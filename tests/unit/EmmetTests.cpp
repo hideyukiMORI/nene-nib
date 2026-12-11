@@ -47,7 +47,7 @@ constexpr std::string_view jump_close = "\u203a";
 // 省略記法・出力の形・最初の跳び先を ‹ › で囲んだ上流の出力（字下げは Tab・基準の字下げなし・LF）。
 using UpstreamCase = std::tuple<std::string_view, core::EmmetSyntax, std::string_view>;
 
-constexpr std::array<UpstreamCase, 190> upstream_cases{{
+constexpr std::array<UpstreamCase, 225> upstream_cases{{
     {"ul>li.item*3", core::EmmetSyntax::html,
      "<ul>\n\t<li class=\"item\">‹›</li>\n\t<li class=\"item\"></li>\n\t<li "
      "class=\"item\"></li>\n</ul>"},
@@ -280,6 +280,41 @@ constexpr std::array<UpstreamCase, 190> upstream_cases{{
     {"img", core::EmmetSyntax::xml, "<img src=\"‹›\" alt=\"\"/>"},
     {"item>sub*2", core::EmmetSyntax::xml, "<item><sub>‹›</sub><sub></sub></item>"},
     {"ul>.x", core::EmmetSyntax::xml, "<ul>\n\t<li class=\"x\">‹›</li>\n</ul>"},
+    {"{a}+{b}", core::EmmetSyntax::html, "a\nb‹›"},
+    {"{a}+{b}+{c}", core::EmmetSyntax::html, "a\nb\nc‹›"},
+    {"p>span>div", core::EmmetSyntax::html, "<p>\n\t<span>\n\t\t<div>‹›</div>\n\t</span>\n</p>"},
+    {"p{${1:{x}}}", core::EmmetSyntax::html, "<p>‹{x}›</p>"},
+    {"p{${1}a:b}", core::EmmetSyntax::html, "<p>‹›a:b</p>"},
+    {"p{a$}", core::EmmetSyntax::html, "<p>a1</p>‹›"},
+    {"div{<p>x</p>}", core::EmmetSyntax::html, "<div>\n\t<p>x</p>\n</div>‹›"},
+    {"div{<b>x</b>}", core::EmmetSyntax::html, "<div><b>x</b></div>‹›"},
+    {"div{<abc}", core::EmmetSyntax::html, "<div><abc</div>‹›"},
+    {"div{<>x}", core::EmmetSyntax::html, "<div><>x</div>‹›"},
+    {"br>span", core::EmmetSyntax::html, "<br><span>‹›</span></br>"},
+    {"br{x}", core::EmmetSyntax::html, "<br>x</br>‹›"},
+    {"div+span+span", core::EmmetSyntax::html, "<div>‹›</div>\n<span></span><span></span>"},
+    {"span+span+div", core::EmmetSyntax::html, "<span>‹›</span><span></span>\n<div></div>"},
+    {"{a\nb}", core::EmmetSyntax::html, "a\nb‹›"},
+    {"my_tag", core::EmmetSyntax::html, "<my_tag>‹›</my_tag>"},
+    {"a[x=1\ty=2]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"1\" y=\"2\"></a>"},
+    {"a[\tx]", core::EmmetSyntax::html, "<a href=\"‹›\" x=\"\"></a>"},
+    {"a/", core::EmmetSyntax::html, "<a href=\"‹›\">"},
+    {"div.a[class]", core::EmmetSyntax::html, "<div class=\"a\">‹›</div>"},
+    {"div[class].a", core::EmmetSyntax::html, "<div class=\"a\">‹›</div>"},
+    {"div[class=''].a", core::EmmetSyntax::html, "<div class=\"a\">‹›</div>"},
+    {"SPAN+SPAN", core::EmmetSyntax::html, "<SPAN>‹›</SPAN><SPAN></SPAN>"},
+    {"Br", core::EmmetSyntax::html, "<Br>‹›</Br>"},
+    {"{${1:x}}+span", core::EmmetSyntax::html, "‹x›<span></span>"},
+    {"{a$}+{b}", core::EmmetSyntax::html, "a1\nb‹›"},
+    {"p{${1:a}${2:b}}", core::EmmetSyntax::html, "<p>‹a›b</p>"},
+    {"p+{a}+{b}", core::EmmetSyntax::html, "<p>‹›</p>\na\nb"},
+    {"div>{a}+{b}", core::EmmetSyntax::html, "<div>\n\ta\n\tb\n</div>‹›"},
+    {"p+{a\nb}", core::EmmetSyntax::html, "<p>‹›</p>\na\nb"},
+    {"p+{${1:x}}", core::EmmetSyntax::html, "<p>‹›</p>\nx"},
+    {"p+{a\\$b}", core::EmmetSyntax::html, "<p>‹›</p>\na$b"},
+    {"p+b1", core::EmmetSyntax::html, "<p>‹›</p>\n<b1></b1>"},
+    {"p+{a}", core::EmmetSyntax::html, "<p>‹›</p>\na"},
+    {"item/", core::EmmetSyntax::xml, "<item/>‹›"},
 }};
 
 // 逃がし `\x`（上流は `x` の字として読み、番号 `$` と `{ }` の数えから外す・列の終わりの `\` は捨て
@@ -573,7 +608,7 @@ constexpr std::array<LayoutCase, 3> layout_cases{{
 // 行頭からキャレットまでの文字 → 省略記法の始まり（上流の extract の start）。
 using ExtractCase = std::tuple<std::string_view, std::optional<std::size_t>>;
 
-const std::array<ExtractCase, 44> extract_cases{{
+const std::array<ExtractCase, 51> extract_cases{{
     {"<2>", std::nullopt},
     {"<1x>", std::nullopt},
     {"<->", std::nullopt},
@@ -618,6 +653,13 @@ const std::array<ExtractCase, 44> extract_cases{{
     {"p{a}b}", std::nullopt},
     {"div>(p+p)*2", 0U},
     {"say: hi.there", 5U},
+    {"Ul>Li", 0U},
+    {"x~ul", 2U},
+    {"a|b", 2U},
+    {"<P>ul", 3U},
+    {"<~>ul", 3U},
+    {"<_>ul", 1U},
+    {"<>ul", 2U},
 }};
 
 [[nodiscard]] std::string marked(const core::EmmetExpansion &expansion)
@@ -681,7 +723,7 @@ void verify_extract_cases()
 void verify_failures()
 {
     for (const std::string_view abbreviation :
-         {"div)", "*3", "a[b", "p{x", "", "()", "a b", "a[x='y]"})
+         {"div)", "*3", "a[b", "p{x", "", "()", "a b", "a[x='y]", "a[x=y", "a[x=", "a[=x]"})
     {
         expect(failure_of(abbreviation) == core::EmmetFailure::unreadable,
                "an abbreviation that does not read is refused as unreadable");
@@ -702,6 +744,11 @@ void verify_failures()
            "an abbreviation longer than the limit is refused as too large");
     expect(failure_of("a*999999999") == core::EmmetFailure::too_large,
            "a repeat count far beyond the limit is refused as too large");
+    expect(failure_of("!*2000") == core::EmmetFailure::too_large,
+           "snippets that widen past the element limit are refused after they are resolved");
+    // 名前の字は下限（emmet_output_floor）に数えないので、長い名前の 5,000 個は書く段で越える。
+    expect(failure_of(std::string(200, 'a') + "*5000") == core::EmmetFailure::too_large,
+           "long element names that pass the floor are refused while being written");
     expect(failure_of(std::string(core::emmet_depth_limit, '(') + "a") ==
                    core::EmmetFailure::too_large &&
                !failure_of(std::string(core::emmet_depth_limit - 1, '(') + "a").has_value(),

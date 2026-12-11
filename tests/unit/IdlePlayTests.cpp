@@ -28,6 +28,7 @@
 #include "IdlePlayGrid.hpp"
 #include "IdlePlayKind.hpp"
 #include "IdlePlayLine.hpp"
+#include "IdlePlayParts.hpp"
 #include "IdlePlayScene.hpp"
 #include "IdlePlayScenes.hpp"
 #include "IdlePlayTick.hpp"
@@ -829,6 +830,40 @@ void verify_unravel_entrance()
     expect(unravel_veil_turns() == 1, "the veil of C rises once and falls once in a cycle");
 }
 
+// 3 つの案の端: 行の無い格子（rows 0）は描かない・格子の上・右・下の外に home がある行は描かない・
+// 升の数（2 × 1）を越える字は描かない・止めたその frame はまだ止めた時の濃さ。部品の端: 行頭の孤立
+// した幅 0 の字と C1 制御文字は 1 升・進みの幅 0 と終わりは 256。
+void verify_idle_edges()
+{
+    constexpr core::IdlePlayGrid flat{80, 0};
+    expect(core::idle_pen_scene(1, 100, flat, lines).glyphs.empty() &&
+               core::idle_ink_scene(1, 100, flat, lines).glyphs.empty() &&
+               empty_scene(core::idle_unravel_scene(1, unravel_drifting, flat, homed)),
+           "a grid without rows draws nothing in any kind");
+    constexpr std::array<core::IdlePlayLine, 3> outside{{
+        {"above", {0, -256}},
+        {"right", {80 * 256, 256}},
+        {"below", {0, 24 * 256}},
+    }};
+    expect(empty_scene(core::idle_unravel_scene(1, unravel_drifting, wide_grid, outside)),
+           "lines whose home is above, right of or below the grid draw nothing");
+    constexpr std::array<core::IdlePlayLine, 2> crowded{{{"ab", {0, 0}}, {"cd", {0, 0}}}};
+    const auto two = core::idle_unravel_scene(1, unravel_resting, {2, 1}, crowded);
+    expect(two.glyphs.size() == 2 && two.glyphs.at(0).text == "a" && two.glyphs.at(1).text == "b",
+           "letters beyond the number of cells are not drawn");
+    core::IdlePlayView stopped{core::IdlePlayKind::pen, 7, 1, 200, std::nullopt};
+    const auto full = core::idle_play_scene(stopped, wide_grid, lines);
+    stopped.left_frame = 200;
+    expect(core::idle_play_scene(stopped, wide_grid, lines).veil == full.veil,
+           "on the frame of the stop the veil is still as strong as before");
+    const auto cells = core::idle_cells("\xCC\x81x\xC2\x85y", 10);
+    expect(cells.second == 4 && cells.first.size() == 4 && cells.first.at(0).first == "\xCC\x81",
+           "a lone combining mark at the line start and a C1 control take one cell each");
+    expect(core::idle_progress(5, 0) == core::idle_unit &&
+               core::idle_progress(10, 10) == core::idle_unit && core::idle_progress(5, 10) == 128,
+           "the progress is 256 for an empty span and at its end");
+}
+
 // ---- --idle-play ----
 
 [[nodiscard]] app::IdlePlayTick tick_of(std::uint32_t number,
@@ -1336,6 +1371,7 @@ void verify_idle_play_scene_scope()
     verify_unravel_return();
     verify_unravel_cells_and_seeds();
     verify_unravel_entrance();
+    verify_idle_edges();
 }
 
 void verify_idle_play_scope()

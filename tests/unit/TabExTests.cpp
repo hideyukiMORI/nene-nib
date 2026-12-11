@@ -20,9 +20,11 @@
 #include "ExResult.hpp"
 #include "ExTabMove.hpp"
 #include "ExTabMoveBy.hpp"
+#include "ExTabCommand.hpp"
 #include "ExTabRequest.hpp"
 #include "ExTabVerb.hpp"
 #include "ExWindowCommand.hpp"
+#include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
@@ -30,6 +32,7 @@
 #include "OpenDocument.hpp"
 #include "PaneFrame.hpp"
 #include "PaneSide.hpp"
+#include "PreviewFrame.hpp"
 #include "RestoreAutosave.hpp"
 #include "SaveDocument.hpp"
 #include "SaveState.hpp"
@@ -53,6 +56,7 @@
 #include "TestSupport.hpp"
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
+#include "TogglePreview.hpp"
 #include "VimMode.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
@@ -61,6 +65,7 @@
 
 #include <array>
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -837,6 +842,35 @@ void verify_exchange_then_edit()
            "an edit after Ctrl-w x changes only the document of the operated pane");
 }
 
+// 横のプレビューと並ぶ間（ADR 0155 の決定 4）: `Ctrl-w x` は何もせず、`:vsplit {file}` はプレビューを
+// 本文の枠に替えてから開く。
+void verify_split_over_preview()
+{
+    const auto previewed = [](Editing &editing)
+    {
+        hold_four(editing.files());
+        editing.files().hold_at("C:\\work\\note.md", Bytes{std::string("# a\n")});
+        applied(editing.controller(), VisibleLines{10});
+        applied(editing.controller(),
+                OpenDocument{FilePath::parse("C:\\work\\note.md").value()});
+        applied(editing.controller(), nenenib::application::TogglePreview{});
+    };
+    Editing exchanged;
+    previewed(exchanged);
+    applied(exchanged.controller(), SelectEditMode{nenenib::core::EditMode::vim});
+    vim_normal(exchanged.controller(), "<C-w>x");
+    const auto kept = exchanged.controller().frame();
+    expect(kept.document.title.text() == "note.md" && kept.other.has_value() &&
+               std::holds_alternative<nenenib::application::PreviewFrame>(kept.other.value()),
+           "Ctrl-w x beside the preview does nothing");
+    Editing split;
+    previewed(split);
+    const auto opened = run_ex(split.controller(), "vs C:\\work\\a.txt");
+    expect(opened.layout == nenenib::core::SplitLayout::vertical &&
+               opened.document.title.text() == "a.txt" && other_title(opened) == "note.md",
+           ":vsplit {file} over the preview puts a text pane there and opens the file");
+}
+
 // 2 枠で `:tabmove` しても、もう 1 つの枠は同じ文書のまま（レビュー m2）。
 void verify_tab_move_split()
 {
@@ -896,6 +930,59 @@ void verify_tab_move_while_restoring()
     expect(moved == "a b c 無題 >3|a b c >1|a b c >1|読み込み中: a.txt|b.txt,a.txt,c.txt,",
            "a :tabmove of the placeholder while restoring keeps the ranks of the last session");
 }
+
+// core の tab_command を直に読む（evaluate_ex は先に空白を畳むので、Tab と後ろの空白はここで縛る）。
+[[nodiscard]] std::optional<nenenib::core::ExTabRequest> direct_tab_of(std::string_view text)
+{
+    const auto result = nenenib::core::tab_command(text);
+    if (!result.has_value() || !result.value().has_value())
+    {
+        return std::nullopt;
+    }
+    return result.value().value().tab;
+}
+
+// 引数の前後の空白と Tab は捨て、名前の後ろの Tab も区切り。範囲は帯の端の命令が E481 で断る。
+void verify_tab_blank_forms()
+{
+    expect(direct_tab_of("bN\t2").value_or(blank_request).number ==
+                   std::optional<std::size_t>{2} &&
+               direct_tab_of("bN 2 ").value_or(blank_request).number ==
+                   std::optional<std::size_t>{2} &&
+               direct_tab_of("bN 2\t").value_or(blank_request).number ==
+                   std::optional<std::size_t>{2},
+           "blanks and tabs around the count are dropped");
+    const auto edited = direct_tab_of("tabedit\tC:\\work\\a.txt");
+    expect(edited.has_value() && edited.value().path.has_value() &&
+               edited.value().path.value().text() == "C:\\work\\a.txt",
+           "a tab after :tabedit separates the file name");
+    expect(failure_of("2tablast") == ExFailure::no_range_allowed &&
+               failure_of("2bfirst") == ExFailure::no_range_allowed &&
+               failure_of("2blast") == ExFailure::no_range_allowed &&
+               failure_of("2bnext") == ExFailure::unsupported_argument,
+           "the band end commands refuse a range and :bnext with a range is not supported yet");
+}
+
+// `:tabedit` の名前が解けなくても、打った名前のまま開く道へ渡す。無題の最後の 1 本の `:bdelete` は
+// 履歴に何も書かない。
+void verify_tab_edit_unresolved()
+{
+    Editing editing;
+    hold_four(editing.files());
+    EditorController &controller = editing.controller();
+    applied(controller, VisibleLines{10});
+    editing.files().resolve_to(std::unexpected(nenenib::application::FileFailure::not_found));
+    const auto opened = run_ex(controller, "tabedit C:\\work\\b.txt");
+    expect(band(opened) == "b >0" && editing.files().resolve_input() == "C:\\work\\b.txt",
+           "an unresolved name is opened as typed");
+    Editing untitled;
+    const auto last = run_ex(untitled.controller(), "bdelete");
+    expect(band(last) == "無題 >0" && !last.closing && untitled.history().writes() == 0,
+           ":bdelete of the last untitled tab remembers nothing");
+    const auto resized = run_ex(untitled.controller(), "resize +2");
+    expect(resized.layout == nenenib::core::SplitLayout::none && notice(resized) == "none",
+           ":resize with one pane does nothing");
+}
 } // namespace
 
 void verify_tab_ex_contracts()
@@ -922,6 +1009,9 @@ void verify_tab_ex_contracts()
     verify_split_keys();
     verify_exchange_then_edit();
     verify_tab_move_split();
+    verify_split_over_preview();
     verify_tab_move_while_restoring();
+    verify_tab_blank_forms();
+    verify_tab_edit_unresolved();
 }
 } // namespace nenenib::tests

@@ -16,6 +16,11 @@
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
 #include "EndSession.hpp"
+#include "ExEvaluationFailure.hpp"
+#include "ExFailure.hpp"
+#include "ExResult.hpp"
+#include "ExSplitCommand.hpp"
+#include "ExWindowCommand.hpp"
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FontSize.hpp"
@@ -996,6 +1001,29 @@ void verify_vim_window_commands()
                caret_at(only, 2, 2),
            "Ctrl-w s splits top and bottom and Ctrl-w o closes the other pane");
 }
+
+// `:sp` の読み（split_command）: 前後の空白と Tab は落とし、ファイル名の前は空白か Tab。名前に
+// 続けて書いた字は受けない。
+void verify_split_command_blanks()
+{
+    const auto padded = core::split_command("\tsp \t");
+    expect(padded.has_value() && padded.value().has_value() &&
+               padded.value().value().window == std::optional{core::ExWindowCommand::split_horizontal} &&
+               !padded.value().value().window_path.has_value(),
+           "blanks and tabs around :sp are dropped and it splits the same document");
+    const auto tabbed = core::split_command("vs\tb.txt");
+    expect(tabbed.has_value() && tabbed.value().has_value() &&
+               tabbed.value().value().window == std::optional{core::ExWindowCommand::split_vertical} &&
+               tabbed.value().value().window_path.transform([](const core::FilePath &path)
+                                                            { return std::string(path.text()); }) ==
+                   std::optional{std::string("b.txt")},
+           "a tab before the file name reads the name like a space");
+    const auto glued = core::split_command("sp.txt");
+    expect(glued.has_value() && !glued.value().has_value() &&
+               glued.value().error() ==
+                   core::ExEvaluationFailure{core::ExFailure::unsupported_argument},
+           "a name written right after :sp is not supported");
+}
 } // namespace
 
 void verify_split_contracts()
@@ -1030,6 +1058,7 @@ void verify_split_contracts()
     verify_split_quiet_paths();
     verify_pane_intents_in_tables();
     verify_vim_window_commands();
+    verify_split_command_blanks();
 }
 
 void verify_split_scope()

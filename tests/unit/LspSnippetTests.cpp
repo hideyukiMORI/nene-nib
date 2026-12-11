@@ -432,6 +432,25 @@ void verify_fields_edited()
            "an edit inside a stop or inside a parent stop gives no value");
 }
 
+// 端の形: 今の場所の番号が列の外・今の場所の終わりに在る空の場所（order が前でも後でも打った字と
+// 一緒にずれる）。
+void verify_fields_edges()
+{
+    using Ranges = std::vector<std::pair<std::size_t, std::size_t>>;
+    const std::vector<core::SnippetField> call{field(4, 5, 0), field(7, 8, 1), field(9, 9, 2)};
+    expect(!core::snippet_fields_edited(call, 3, span(4, 5), 1).has_value(),
+           "a current index past the stops gives no value");
+    expect(core::snippet_field_holding(call, 3, core::Offset{7}) == std::optional<std::size_t>{1},
+           "a current index past the stops falls back to any stop holding the caret");
+    const std::vector<core::SnippetField> earlier{field(2, 5, 1), field(5, 5, 0)};
+    const std::vector<core::SnippetField> later{field(2, 5, 1), field(5, 5, 2)};
+    expect(ranges_of(core::snippet_fields_edited(earlier, 0, span(3, 4), 2)) ==
+                   Ranges{{2, 6}, {6, 6}} &&
+               ranges_of(core::snippet_fields_edited(later, 0, span(3, 4), 2)) ==
+                   Ranges{{2, 6}, {6, 6}},
+           "an empty stop at the end of the current one moves with typing inside it");
+}
+
 // 変数の値と写しの大きさの上限（#2264 の 2 回目のレビュー M2）。値で越えるなら変数を埋めずに
 // 読み、写しで越えるなら字下げを足さない。どちらも確保は上限か本文の大きさに比例する所で止まる。
 void verify_text_limit()
@@ -477,6 +496,7 @@ void verify_lsp_snippets()
     verify_placed();
     verify_text_limit();
     verify_fields_edited();
+    verify_fields_edges();
     verify_fields_never_break();
 }
 } // namespace nenenib::tests
