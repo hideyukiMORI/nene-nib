@@ -221,6 +221,10 @@ void verify_word_start_request()
                           shown.completion.value().selected >= shown.completion.value().rows.size();
     expect(rows(shown) == std::vector<std::string>{"swap"} && unchosen,
            "a late answer is narrowed by the word typed so far and nothing is chosen");
+    expect(shown.completion.has_value() &&
+               shown.completion.value().origin_column == core::Column{1},
+           "the word-start face starts at the head of the word, not at the caret of the answer "
+           "(#2268)");
     static_cast<void>(typed(editing, "a"));
     expect(requests(editing) == 1, "typing on in the shown face asks nothing");
     expect(!editing.controller().completion_commits(app::CompletionCommitKey::enter) &&

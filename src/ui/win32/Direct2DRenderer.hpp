@@ -410,6 +410,10 @@ class Direct2DRenderer final
                         IDWriteTextLayout *text, const application::LineView &line);
     void draw_caret(const application::EditorFrame &frame, IDWriteTextLayout *text,
                     const core::LayoutRect &area, const application::LineView &shown);
+    // 補完の面が出ている frame で、キャレットの行の語の頭（面の origin_column）の x を覚える
+    // （#2268・draw_completion が面の左端に使う）。
+    void see_completion_origin(const application::EditorFrame &frame, IDWriteTextLayout *text,
+                               const core::LayoutRect &area, const application::LineView &shown);
     void draw_passive_caret(IDWriteTextLayout *text, const core::LayoutRect &area,
                             const application::LineView &shown,
                             const application::CaretView &caret);
@@ -488,7 +492,7 @@ class Direct2DRenderer final
     void finish_caret_motion() noexcept;
     [[nodiscard]] bool grid_caret_moves(const GridRowCanvas &canvas,
                                         const application::GridRowView &row, bool active);
-    [[nodiscard]] std::optional<D2D1_RECT_F> caret_box(const application::EditorFrame &frame,
+    [[nodiscard]] std::optional<D2D1_RECT_F> caret_box(const application::CaretView &caret,
                                                        IDWriteTextLayout *text,
                                                        const core::LayoutRect &area,
                                                        const application::LineView &shown);
@@ -750,6 +754,10 @@ class Direct2DRenderer final
     // 決定 5）。捨てる時は context_menu_layouts_ と同じ（面を閉じたときも）。
     PaletteRowLayouts completion_layouts_{CompletionPainter::retained};
     std::optional<std::pair<std::uint64_t, std::int32_t>> completion_anchor_;
+    // この frame の語の頭の x（see_completion_origin が置き、draw_completion
+    // が読んで消す・#2268）。 キャレットを本文の行の字組みで描かない道（格子・IME
+    // の差し込み行）では値なしで、キャレットの 左を使う。
+    std::optional<std::int32_t> completion_origin_x_;
     // 最後に描いた補完の面の配置と、その表示値の first（当たりが描画と同じ値を読む）。
     std::optional<std::pair<core::CompletionFaceLayout, std::size_t>> completion_layout_;
     // 設定の面の書式（最初に描くときに作る）・文字組み・最後に描いた配置と帯（#1836）。書式の

@@ -274,7 +274,7 @@ void capable(Editing &editing, std::string_view answer = capable_answer)
 // 面の表示値（面が無ければ行の無い値）。
 [[nodiscard]] app::CompletionView face_of(const app::EditorFrame &frame)
 {
-    return frame.completion.value_or(app::CompletionView{0, {}, 0, 0, 0, false});
+    return frame.completion.value_or(app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}});
 }
 
 [[nodiscard]] std::vector<std::string> rows(const app::EditorFrame &frame)
@@ -463,6 +463,9 @@ void verify_server_candidates()
                view.rows.front().source == CompletionSource::language_server &&
                view.rows.front().detail == "int ()" && view.detailed && view.total == 2,
            "the answer is sorted, narrowed by the prefix and put before the buffer words");
+    expect(face.completion.has_value() && face_of(face).origin_column == core::Column{1} &&
+               view.origin_column == core::Column{1},
+           "a face opened by hand starts at the head of the word, not at the caret (#2268)");
     expect(!editing.controller().language_answers().completion.has_value(),
            "the answer is taken out of the state once the face has it");
     static_cast<void>(typed(editing, "x"));
@@ -631,6 +634,9 @@ void verify_trigger_characters()
            "the answer opens the automatic face with the server items only");
     const auto narrowed = typed(editing, "sw");
     expect(rows(narrowed) == std::vector<std::string>{"swap"}, "typing narrows the automatic face");
+    expect(face_of(shown).origin_column == core::Column{3} &&
+               face_of(narrowed).origin_column == core::Column{3},
+           "the trigger face starts right after the trigger character and stays there (#2268)");
     static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
     expect(text_of(editing) == "int main() {}|x.swap", "the choice replaces what was typed");
     static_cast<void>(typed(editing, "-"));
