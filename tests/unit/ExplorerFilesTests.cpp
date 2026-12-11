@@ -258,6 +258,27 @@ void verify_rename()
                renamed.document.path == std::optional{path_of("C:\\proj\\READ.md")} &&
                message_of(renamed) == "名前を「READ.md」に変えました",
            "F2 renames like r and the open tab follows the new path");
+    // 在る名前への変更は打った名前を言い、ほかの失敗は変える前の名前を言う（#2260）。
+    std::string original;
+    const auto refused_rename = [&](app::FileEntryFailure failure, std::string_view name)
+    {
+        editing.file_entries().refuse(failure);
+        original = line_of(key(editing, ExplorerKeyKind::f2));
+        for (std::size_t erased = 0; erased < original.size(); ++erased)
+        {
+            applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+        }
+        static_cast<void>(typed(editing, name));
+        return entered(editing);
+    };
+    const auto taken = refused_rename(app::FileEntryFailure::already_exists, "notes.txt");
+    expect(message_of(taken) == "「notes.txt」は既にあります" && original != "notes.txt" &&
+               taken.document.title.text() == "READ.md",
+           "a rename onto an existing name names the typed name and keeps the tab");
+    const auto busy = refused_rename(app::FileEntryFailure::in_use, "other.md");
+    expect(message_of(busy) == "「" + original + "」はほかのアプリが使っています" &&
+               original != "other.md" && !original.empty() && original != "-",
+           "a rename refused for the entry itself names the entry");
 }
 
 // 名前の変更の後の自動退避（レビュー m-4）: 動いたタブは退避の帳面から外れ、次の合図で新しい

@@ -105,6 +105,15 @@ entry_failure_message(FileEntryFailure failure) noexcept
     return std::string(name.empty() ? path.text() : name);
 }
 
+// 名前の変更の失敗の文が言う名前（#2260）。在るのは打った名前の方で、ほかの失敗（権限・見つから
+// ない・使用中）は変える前の項目のこと。
+[[nodiscard]] std::string rename_failure_subject(FileEntryFailure failure,
+                                                 const core::FilePath &path,
+                                                 const std::string &typed)
+{
+    return failure == FileEntryFailure::already_exists ? typed : entry_name_of(path);
+}
+
 // ごみ箱へ送った後の 1 行の文（閉じた数・残した数で 4 つ）。
 [[nodiscard]] core::UiMessage trashed_message(std::size_t closed, std::size_t kept) noexcept
 {
@@ -400,7 +409,7 @@ void EditorController::rename_explorer_entry(const core::FilePath &path, const s
     const auto renamed = ports_.file_entries.rename(path, name);
     if (!renamed.has_value())
     {
-        notify_entry_failure(renamed.error(), entry_name_of(path));
+        notify_entry_failure(renamed.error(), rename_failure_subject(renamed.error(), path, name));
         return;
     }
     // 動くタブの帳面の値は、どの改訂番号とも食い違う値に置く（復元は写しのパスでタブを作る・
