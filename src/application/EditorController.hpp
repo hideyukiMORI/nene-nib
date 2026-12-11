@@ -2150,8 +2150,13 @@ class EditorController final
     [[nodiscard]] bool snippet_field_cleared_before(const core::VimKey &key);
     // 既定の字を消してよい今の場所（まだ触っていない・キャレットが頭・engine が鍵を待っていない）。
     [[nodiscard]] std::optional<core::OffsetRange> clearable_snippet_field() const;
-    // 編集 1 つの後の場所のずれ（replace の 1 か所から）。今の場所の外の編集なら終わる。
-    void follow_snippet(const core::Edit &edit);
+    // 編集 1 つの後の場所のずれ（replace の 1 か所から）。今の場所の外の編集なら終わる。整形の
+    // 編集の列（補完の追加の編集）は編集 1 つずつ後ろから写し、どの場所にも掛からない編集は場所を
+    // ずらすだけで終わらない（#2266 のレビュー m1）。
+    void follow_snippet(const core::Edit &edit, const EditLines &lines);
+    [[nodiscard]] static std::optional<std::vector<core::SnippetField>>
+    snippet_fields_after_pieces(const SnippetSession &session,
+                                std::span<const core::VimBlockEdit> pieces);
     // 意図の出口: 文書・モードが変わったか、キャレットが全部の場所の外なら終わる。
     void settle_snippet();
     // 意図の出口の補完の面（settle_completion）と穴埋め（settle_snippet）の 2 つ（apply の長さの
@@ -2169,6 +2174,11 @@ class EditorController final
     // 補完の確定の追加の編集（#2266・EditorControllerAdditionalEdits）。スイッチ autoimport が
     // オンか。
     [[nodiscard]] bool auto_import_on() const noexcept;
+    // 候補の確定が本文を変えるか（#2266 のレビュー m2）。入れる字が今の本文と違う（same_spelling
+    // が偽）か、スイッチがオンで候補が追加の編集を持つ。completion_commits・spelled_out・
+    // engine_confirm_took の 3 か所がこの 1 本を読む。
+    [[nodiscard]] bool commit_changes_text(const core::CompletionEntry &entry,
+                                           bool same_spelling) const noexcept;
     // 答えの候補の列（completion_entries_of の順）。スイッチがオフなら追加の編集を持つ候補を外す。
     [[nodiscard]] std::vector<core::CompletionEntry>
     server_entries(const core::LspCompletionList &list) const;

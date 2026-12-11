@@ -510,8 +510,10 @@ records in `docs/quality/`.
   `features=no_snippets`. *New in 1.4.0*: completion auto import (#2266, on by default, ADR 0200 stage 3): the
   `additionalTextEdits` of a completion (an import at the top of the file, the receiver removed by a postfix
   completion such as rust-analyzer's `x.if`) are applied with the accepted text as one undo unit; an answer
-  against the LSP rules (overlapping or outside the document) inserts the accepted text only. Vim INSERT applies
-  them on Tab, Enter, Ctrl-y or a click, not on the implicit commit of Ctrl-n and not in replays or `.`. Turn it
+  against the LSP rules (overlapping or outside the document) inserts the accepted text only. A fully typed name still
+  applies them on Enter or Tab. Vim INSERT applies them on Ctrl-y, a click, and Tab or Enter in a list that
+  opened as you typed; not on Tab or Enter in a list started with Ctrl-n, the implicit commit of Ctrl-n, a
+  block-selection INSERT, replays or `.`, and the Ctrl-n list leaves out completions that delete text. Turn it
   off with `:set noautoimport`, the settings drawer or `features=no_autoimport` (completions with extra edits
   are then left out of the list). The settings
   drawer's language-server section lists the servers found on the PC and writes the command line when one is

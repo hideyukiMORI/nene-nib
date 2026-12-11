@@ -16,6 +16,7 @@
 #include "CompletionChoice.hpp"
 #include "CompletionCommitKey.hpp"
 #include "CompletionDirection.hpp"
+#include "CompletionEdits.hpp"
 #include "CompletionEntries.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionFace.hpp"
@@ -721,12 +722,16 @@ bool EditorController::completion_commits(CompletionCommitKey key) const
         const auto row = completion_tab_row();
         const auto edit = row.has_value() ? completion_tab_edit(row.value()) : std::nullopt;
         return edit.has_value() &&
-               state_.text().text_range(edit.value().first.begin, edit.value().first.end) !=
-                   edit.value().second;
+               commit_changes_text(
+                   completion_.value().entries.at(completion_.value().shown.at(row.value())),
+                   state_.text().text_range(edit.value().first.begin, edit.value().first.end) ==
+                       edit.value().second);
     }
     }
-    const auto [range, text] = completion_edit(completion_.value(), completion_.value().selected);
-    return state_.text().text_range(range.begin, range.end) != text;
+    const CompletionSession &session = completion_.value();
+    const auto [range, text] = completion_edit(session, session.selected);
+    return commit_changes_text(session.entries.at(session.shown.at(session.selected)),
+                               state_.text().text_range(range.begin, range.end) == text);
 }
 
 // 確定（決定 5）。本文に入れるのは replace の 1 か所の 1 編集（undo の 1 単位）で、面は先に閉じる
@@ -809,8 +814,13 @@ vim_words(const CompletionSession &session)
 
 // Vim の面の候補の列。LSP の候補が先、本文の語が後で、入れる本文が LSP の候補と同じ語は落とす
 // （選んでいる語の綴りは必ず列に残る）。全部の行を出す（絞るのは engine の外で済んでいる）。
+// 字を消す・置き換える追加の編集（後置の補完の類）を持つ候補は engine の列に入れない。選んで打ち
+// 続ける暗の確定では追加の編集を当てないので、受け手が残った壊れた本文になる（#2266 のレビュー
+// m4）。挿入だけ（import）の候補は残し、暗の確定では当てない（限界）。
 void arrange_vim(CompletionSession &session)
 {
+    std::erase_if(session.server, [](const core::CompletionEntry &entry)
+                  { return core::edits_remove_text(entry.additional_edits); });
     std::vector<core::CompletionCandidate> words;
     for (const core::CompletionCandidate &word : session.words)
     {
@@ -1037,7 +1047,14 @@ bool EditorController::engine_confirm_took(bool tab)
     const auto &engine = *state_.vim().insert_completion;
     if (engine.selected < engine.words->size())
     {
-        if (engine.words->at(engine.selected) == engine.original)
+        // 同じ綴りでも、追加の編集を持つ候補は確定で本文が変わる（#2266 のレビュー m2）。
+        const bool changes =
+            engine.words->at(engine.selected) != engine.original ||
+            (completion_.has_value() && engine.selected < completion_.value().shown.size() &&
+             commit_changes_text(
+                 completion_.value().entries.at(completion_.value().shown.at(engine.selected)),
+                 true));
+        if (!changes)
         {
             return false;
         }
@@ -1385,7 +1402,8 @@ bool EditorController::offer_auto_vim_completion()
     std::vector<core::CompletionEntry> server;
     for (std::optional<core::CompletionEntry> &row : auto_vim_rows())
     {
-        if (row.has_value())
+        // engine の列に入れない候補（arrange_vim と同じ読み・#2266 のレビュー m4）。
+        if (row.has_value() && !core::edits_remove_text(row.value().additional_edits))
         {
             server.push_back(std::move(row).value());
         }

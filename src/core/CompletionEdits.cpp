@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -117,15 +118,22 @@ std::optional<CompletionEditPlan> completion_edit_plan(const TextBuffer &text,
 
 Offset offset_after_edits(std::span<const VimBlockEdit> pieces, Offset at) noexcept
 {
+    const auto stop = std::ranges::find_if(pieces, [at](const VimBlockEdit &piece)
+                                           { return at < piece.range.end; });
     std::size_t moved = at.value;
-    for (const VimBlockEdit &piece : pieces)
+    for (const VimBlockEdit &piece : std::ranges::subrange(pieces.begin(), stop))
     {
-        if (at < piece.range.end)
-        {
-            break;
-        }
         moved = moved + piece.utf8.size() - (piece.range.end.value - piece.range.begin.value);
     }
-    return Offset{moved};
+    // 消す・置き換える区間の中の位置は区間の始まりへ寄せる（#2266 のレビュー n4）。
+    const std::size_t inside =
+        stop != pieces.end() && stop->range.begin < at ? at.value - stop->range.begin.value : 0U;
+    return Offset{moved - inside};
+}
+
+bool edits_remove_text(std::span<const LspTextEdit> edits) noexcept
+{
+    return std::ranges::any_of(edits, [](const LspTextEdit &edit)
+                               { return !(edit.range.start == edit.range.end); });
 }
 } // namespace nenenib::core

@@ -9,6 +9,7 @@
 #include "EditMode.hpp"
 #include "EditorFeature.hpp"
 #include "FeatureCosts.hpp"
+#include "FormattingPieces.hpp"
 #include "IndentShift.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
@@ -19,8 +20,10 @@
 #include "Retab.hpp"
 #include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
+#include "SnippetField.hpp"
 #include "SnippetFieldClear.hpp"
 #include "SnippetFields.hpp"
+#include "VimBlockEdit.hpp"
 #include "VimKey.hpp"
 #include "VimMode.hpp"
 #include "VimSpecialKey.hpp"
@@ -239,7 +242,23 @@ bool EditorController::snippet_field_cleared_before(const core::VimKey &key)
     return erasing;
 }
 
-void EditorController::follow_snippet(const core::Edit &edit)
+std::optional<std::vector<core::SnippetField>>
+EditorController::snippet_fields_after_pieces(const SnippetSession &session,
+                                              std::span<const core::VimBlockEdit> pieces)
+{
+    std::optional<std::vector<core::SnippetField>> fields = session.fields;
+    for (auto piece = pieces.rbegin(); piece != pieces.rend() && fields.has_value(); ++piece)
+    {
+        auto inside = core::snippet_fields_edited(fields.value(), session.current, piece->range,
+                                                  piece->utf8.size());
+        fields = inside.has_value()
+                     ? std::move(inside)
+                     : core::snippet_fields_aside(fields.value(), piece->range, piece->utf8.size());
+    }
+    return fields;
+}
+
+void EditorController::follow_snippet(const core::Edit &edit, const EditLines &lines)
 {
     if (!snippet_.has_value())
     {
@@ -247,10 +266,12 @@ void EditorController::follow_snippet(const core::Edit &edit)
     }
     SnippetSession &session = snippet_.value();
     const core::OffsetRange edited{edit.at, core::Offset{edit.at.value + edit.removed.size()}};
-    auto moved = state_.autosave_ids().at(state_.active_tab()) == session.document
-                     ? core::snippet_fields_edited(session.fields, session.current, edited,
-                                                   edit.inserted.size())
-                     : std::nullopt;
+    const bool here = state_.autosave_ids().at(state_.active_tab()) == session.document;
+    const auto *pieces = std::get_if<FormattingPieces>(&lines);
+    auto moved = !here               ? std::nullopt
+                 : pieces != nullptr ? snippet_fields_after_pieces(session, pieces->pieces)
+                                     : core::snippet_fields_edited(session.fields, session.current,
+                                                                   edited, edit.inserted.size());
     if (!moved.has_value())
     {
         snippet_.reset();

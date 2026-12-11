@@ -4,6 +4,7 @@
 // 重なる・範囲の外・スイッチのオフ・2 枠）。替え玉 ScriptedLanguageServer だけを使う。
 #include "CaretMotion.hpp"
 #include "ChooseCompletion.hpp"
+#include "CompletionCommitKey.hpp"
 #include "CompletionEditPlan.hpp"
 #include "CompletionEditRequest.hpp"
 #include "CompletionEdits.hpp"
@@ -15,6 +16,7 @@
 #include "FilePath.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
+#include "IndentShift.hpp"
 #include "InsertText.hpp"
 #include "JsonNull.hpp"
 #include "JsonParse.hpp"
@@ -34,6 +36,7 @@
 #include "SelectionPresence.hpp"
 #include "ServerMessage.hpp"
 #include "ServerStarted.hpp"
+#include "ShiftIndent.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "SwitchPane.hpp"
@@ -175,9 +178,10 @@ void verify_plan_units()
     const std::vector<core::VimBlockEdit> pieces{main_of(0, 2, "abcd"), main_of(5, 5, "z"),
                                                  main_of(8, 9, "")};
     expect(core::offset_after_edits(pieces, core::Offset{5}) == core::Offset{8} &&
-               core::offset_after_edits(pieces, core::Offset{1}) == core::Offset{1} &&
+               core::offset_after_edits(pieces, core::Offset{1}) == core::Offset{0} &&
                core::offset_after_edits(pieces, core::Offset{10}) == core::Offset{12},
-           "offset_after_edits moves a place by the edits that end at or before it");
+           "offset_after_edits moves a place by the edits that end at or before it and a place "
+           "inside a replaced span to its start");
 }
 
 [[nodiscard]] core::JsonValue json(std::string_view text)
@@ -504,6 +508,91 @@ void verify_vim()
            "the replay does not apply the import again (limit)");
 }
 
+// 矩形の INSERT（`<C-v>` の `c` `C` `I` `A`）の間は追加の編集を当てず本体だけ。Esc が 1 行目に
+// 打った本文を残りの行へ写す（engine の覚えの行が追加の編集で古くならない・レビュー M1）。
+void verify_vim_block()
+{
+    const std::vector<std::pair<std::string, std::string>> cases{
+        {"c", "int main() {}\nx.fakeimportb\nx.fakeimportd\nx.fakeimportf"},
+        {"C", "int main() {}\nx.fakeimport\nx.fakeimport\nx.fakeimport"},
+        {"I", "int main() {}\nx.fakeimportab\nx.fakeimportcd\nx.fakeimportef"},
+        {"A", "int main() {}\nax.fakeimportb\ncx.fakeimportd\nex.fakeimportf"}};
+    for (const auto &[key, expected] : cases)
+    {
+        Editing editing(lsp_settings(true));
+        capable(editing, "int main() {}\nab\ncd\nef", true);
+        pressed(editing, "ggj<C-v>jj" + key + "x.");
+        answer(editing, import_item);
+        pressed(editing, "<Tab><Esc>");
+        expect(body(editing) == expected,
+               "a block INSERT commits the word only and Esc copies it to every line");
+    }
+}
+
+// 穴埋めの場所の中で追加の編集つきの候補を確定しても、穴埋めは続き、場所は足した行の分だけ
+// ずれる（編集 1 つずつ・レビュー m1）。
+void verify_inside_snippet()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing,
+           R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a}, ${2:b})"}])j");
+    chosen(editing);
+    typed(editing, "q.");
+    answer(editing, import_item);
+    chosen(editing);
+    expect(text_of(editing) == "#include <fake>|int main() {}|x.foo(q.fakeimport, b)" &&
+               editing.controller().snippet_active(),
+           "the import goes in and the snippet goes on");
+    static_cast<void>(
+        editing.controller().apply_frame(app::ShiftIndent{core::IndentShift::deeper}));
+    expect(drawn(editing) == "b", "Tab still chooses the next field where it moved to");
+}
+
+// 名前を最後まで打った後でも、追加の編集を持つ候補の確定は本文を変える（レビュー m2）。
+void verify_spelled_out()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, import_item);
+    typed(editing, "fakeimport");
+    expect(editing.controller().completion_commits(app::CompletionCommitKey::tab),
+           "Tab commits a fully typed name that brings an import");
+    chosen(editing);
+    expect(text_of(editing) == "#include <fake>|int main() {}|x.fakeimport",
+           "the commit of the fully typed name applies the import");
+
+    // Vim: 打鍵で開いた面を Ctrl-n で engine へ移し、同じ綴りのまま Tab（engine_confirm_took）。
+    Editing vim(lsp_settings(true));
+    capable(vim, "int main() {}\nab", true);
+    pressed(vim, "Ax.");
+    answer(vim, import_item);
+    pressed(vim, "fakeimport<C-n><Tab>");
+    expect(body(vim) == "#include <fake>\nint main() {}\nabx.fakeimport" &&
+               vim.controller().vim_state().mode == core::VimMode::insert,
+           "Vim Tab on the same spelling commits the import instead of typing a Tab");
+}
+
+// Vim の Ctrl-n の列には字を消す追加の編集（後置の補完）を持つ候補を入れない。挿入だけ（import）
+// の候補は残り、暗の確定では当てない（限界・レビュー m4）。
+void verify_vim_postfix_list()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\nab", true);
+    pressed(editing, "Ax.");
+    answer(editing,
+           R"([{"label":"if","filterText":"if","insertTextFormat":2,"textEdit":{"range":)" +
+               range_json(1, 4, 4) + R"(,"newText":"if ${1:x} {$0}"},"additionalTextEdits":[)" +
+               edit_json(1, 2, 4, "") +
+               R"(]},{"label":"iffy","insertText":"iffy","additionalTextEdits":[)" +
+               edit_json(0, 0, 0, "#i\\n") + "]}]");
+    pressed(editing, "i<C-n><Esc>");
+    expect(body(editing) == "int main() {}\nabx.iffy",
+           "Ctrl-n leaves the postfix item out and the implicit commit keeps the import out");
+}
+
 // 2 枠で同じ文書: もう 1 つの枠のキャレットは足した行の分だけ下へずれる。
 void verify_split()
 {
@@ -544,6 +633,10 @@ void verify_completion_additional_edits()
     verify_newlines_and_units();
     verify_switch_off();
     verify_vim();
+    verify_vim_block();
+    verify_inside_snippet();
+    verify_spelled_out();
+    verify_vim_postfix_list();
     verify_split();
 }
 } // namespace nenenib::tests

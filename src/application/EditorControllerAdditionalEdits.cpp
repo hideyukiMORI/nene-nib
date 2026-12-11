@@ -1,10 +1,9 @@
-// 補完の確定の `additionalTextEdits`（ADR 0200 の 2026-12-11 の追補・段 3 の自動の
-// import・#2266）。 本体の編集と追加の編集を core の completion_edit_plan の 1 本で組み、整形と同じ
-// apply_edits_per_piece で 1 回の置き換え（1 つの undo の単位）に畳む。当てる前の検査（文書の中・
-// 重ならない・上限）に 1
-// つでも外れたら、追加の編集は全部捨てて本体だけを当てる（知らせは出さない）。 スイッチ autoimport
-// がオフの間は、追加の編集を持つ候補を面の列に入れない（後置の補完の受け手が
-// 残る壊れた本文を入れない）。
+// 補完の確定の `additionalTextEdits`（ADR 0200 の 2026-12-11 の追補・段 3 の自動の import・
+// #2266）。本体の編集と追加の編集を core の completion_edit_plan の 1 本で組み、整形と同じ
+// apply_edits_per_piece で 1 回の置き換え（1 つの undo の単位）に畳む。当てる前の検査（文書の
+// 中・重ならない・上限）に 1 つでも外れたら、追加の編集は全部捨てて本体だけを当てる（知らせは
+// 出さない）。スイッチ autoimport がオフの間は、追加の編集を持つ候補を面の列に入れない（後置の
+// 補完の受け手が残る壊れた本文を入れない）。
 #include "EditorController.hpp"
 
 #include "CompletionEditPlan.hpp"
@@ -40,6 +39,12 @@ namespace nenenib::application
 bool EditorController::auto_import_on() const noexcept
 {
     return core::feature_enabled(state_.settings(), core::EditorFeature::auto_import);
+}
+
+bool EditorController::commit_changes_text(const core::CompletionEntry &entry,
+                                           bool same_spelling) const noexcept
+{
+    return !same_spelling || (auto_import_on() && !entry.additional_edits.empty());
 }
 
 std::vector<core::CompletionEntry>
@@ -121,6 +126,12 @@ void EditorController::commit_completion_entry(const core::OffsetRange &range,
 core::Offset EditorController::apply_vim_additional_edits(core::Offset origin,
                                                           const core::CompletionEntry &entry)
 {
+    // 矩形の INSERT（`<C-v>` の `c` `C` `I` `A`）の間は当てない。engine が Esc で 1 行目の本文を
+    // 残りの行へ写すための覚え（block_insert の行）は engine の外の編集で写らない（#2266 の M1）。
+    if (state_.vim().block_insert.has_value())
+    {
+        return origin;
+    }
     const core::OffsetRange word{origin, core::Offset{origin.value + entry.insert.size()}};
     const auto plan =
         additional_edit_plan(core::VimBlockEdit{word, entry.insert}, entry, std::nullopt);

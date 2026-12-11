@@ -117,22 +117,25 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
 2. **組み方は core の 1 本。** `core::completion_edit_plan(本文, CompletionEditRequest)` が本体と追加の編集を今の本文の位置の順の 1 つの列（`CompletionEditPlan.pieces`）に組み、本体の字が当てた後の本文で始まる位置（`main_at`）を返す。位置は `lsp_range_to_offsets` の 1 本で写し（UTF-16 → バイトも同じ）、newText の改行は整形と同じ `edits_with_document_newlines` で文書の形へ揃える。
 3. **当てる前の検査（LSP 3.17）。** 仕様は「Edits must not overlap (including the same insert position) with the main edit nor with themselves」。次のどれか 1 つでも外れたら、追加の編集は全部捨てて本体だけを当てる（知らせは出さない）: 範囲が文書の中（写した位置が同じ LSP の位置へ戻る・行末や本文の末尾へ切り詰めた位置は外）・追加の編集どうしも本体とも、中が重ならず始まりが同じでない（同じ位置への挿入も重なり）・当てた後の本文が上限（共用の `core::edits_fit`・`maximum_document_bytes`）に収まる。端が接するだけ（rust-analyzer の後置の補完の、`x.` を消す編集と本体の `if`）は重ならない。
 4. **古い位置で当てない。** 答えを頼んだ後に変わり得るのは語の頭からキャレットまで（語の字だけ・改行を含まない・`completion_holds`）なので、本体より前の位置と、キャレットの行より後ろの行の位置は頼んだ版のまま使える。キャレットの行の本体より後ろに掛かる追加の編集が 1 つでも在れば全部を捨てる（`fresh_from` は次の行の頭）。Vim の INSERT は engine が語を入れた後なので、本体より後ろの追加の編集が在れば全部を捨てる（`fresh_from` なし・語が改行を含めば後ろの行がずれる）。
-5. **1 つの undo の単位。** 通常モードは整形・行コメントと同じ `apply_edits_per_piece`（`replace` の 1 回・`FormattingPieces` でマークともう 1 つの枠を編集ごとに直す・`Edit.restore` は `replace` が書く）で、Ctrl+Z 1 回で確定の前に戻る。Vim の INSERT は本体を「入った語をそのまま置き換える編集」として組み、同じ道を `absorb` で通して INSERT の単位に畳む（Esc の後の `u` 1 回で INSERT の打鍵ごと戻る）。INSERT を始めた位置（`insert_start`・`Ctrl-u` `Ctrl-w` の左端）は `core::offset_after_edits` で手前の編集の長さの差だけ写す。
-6. **キャレットと穴埋め。** キャレットは `main_at` ＋ 本体の字の終わり、スニペットの場所は `snippet_fields_at(場所, main_at)`（#2258 の 1 本）で、手前の追加の編集の分だけずれた所に在る。後置の補完（本体がスニペット・追加の編集が受け手を消す）でも最初の場所は消した分だけ前に在る（試験で縛る）。
-7. **Vim。** INSERT の確定（Tab・Enter・Ctrl-y・行のクリック・自動の面の確定）で当てる（`begin_vim_snippet` の 1 か所）。**Ctrl-n の暗の確定（選んだまま次の鍵を打つ）では当てない**（限界・engine の補完の外の道を作らない・スニペットの平文と同じ扱い）。録画中も当てるが、録画は D110 の形（確定した語を打った字として積む）のままなので、`@a` の再生と `.` は追加の編集を当てない（限界）。
+5. **1 つの undo の単位。** 通常モードは整形・行コメントと同じ `apply_edits_per_piece`（`replace` の 1 回・`FormattingPieces` でマークともう 1 つの枠を編集ごとに直す・`Edit.restore` は `replace` が書く）で、Ctrl+Z 1 回で確定の前に戻る。Vim の INSERT は本体を「入った語をそのまま置き換える編集」として組み、同じ道を `absorb` で通して INSERT の単位に畳む（Esc の後の `u` 1 回で INSERT の打鍵ごと戻る）。INSERT を始めた位置（`insert_start`・`Ctrl-u` `Ctrl-w` の左端）は `core::offset_after_edits` で手前の編集の長さの差だけ写す（消す区間の中なら区間の始まりへ寄せる・レビュー n4）。
+6. **キャレットと穴埋め。** キャレットは `main_at` ＋ 本体の字の終わり、スニペットの場所は `snippet_fields_at(場所, main_at)`（#2258 の 1 本）で、手前の追加の編集の分だけずれた所に在る。後置の補完（本体がスニペット・追加の編集が受け手を消す）でも最初の場所は消した分だけ前に在る（試験で縛る）。穴埋めの途中（外側のスニペットの場所の中）で追加の編集つきの候補を確定したときは、外側の場所を畳んだ 1 区間でなく編集 1 つずつ後ろから写す（今の場所の中の編集は `snippet_fields_edited`、どの場所にも掛からない編集は `snippet_fields_aside` が場所をずらすだけ・どちらにも当たらなければ今までどおり終わる・レビュー m1）。
+7. **Vim。** INSERT の確定で当てる（`begin_vim_snippet` の 1 か所）。当たるのは、`Ctrl-y` と一覧の行のクリック、それと打鍵（trigger の字・打ち始め）で開いた面の Tab と Enter（Ctrl-n で engine へ移した後も同じ）。**手で Ctrl-n で始めた一覧の Tab と Enter は engine へ行き（暗の確定と Tab・改行）、当てない**。**Ctrl-n の暗の確定（選んだまま次の鍵を打つ）でも当てない**（限界・engine の補完の外の道を作らない・スニペットの平文と同じ扱い）。そのため engine の列（`arrange_vim` と、打鍵で開いた面を engine へ移す所）には、字を消す・置き換える追加の編集（後置の補完の類・`core::edits_remove_text`）を持つ候補を入れない（暗の確定で受け手の残った壊れた本文を作らない・レビュー m4）。挿入だけ（import）の候補は残り、暗の確定では当たらない。矩形の INSERT（`<C-v>` の `c` `C` `I` `A`）の間は当てない（本体だけ・Esc が 1 行目の本文を残りの行へ写す engine の覚えの行は engine の外の編集で写らないため・レビュー M1）。録画中も当てるが、録画は D110 の形（確定した語を打った字として積む）のままなので、`@a` の再生と `.` は追加の編集を当てない（限界）。
 8. **能力。** `additionalTextEdits` は名乗りが要らない欄で、`text_document_capabilities` は変えない。`resolveSupport` は名乗らない（この段は `completionItem/resolve` を話さない。名乗らなければ rust-analyzer などは追加の編集を最初の答えに入れる）。resolve でしか届かないサーバーは次の段。
 9. **スイッチ。** `features=` の名前 `autoimport`（`EditorFeature::auto_import`・既定オン・`:set noautoimport`・設定の面の「編集」の節・`feature_costs` の行・測った数字は無い・打鍵の道に足す物は無い）。オフの間は追加の編集を持つ候補を面の列に入れない（答えを面の列に足す所の `server_entries` の 1 か所）。平文で入れると後置の補完が `x.if x {` の壊れた本文になるため、外す方を選んだ。
-10. **知らせ。** 確定の後に「import を足しました」の類の知らせは出さない（VS Code も出さない）。undo で一緒に戻る事は手引き（06）に書いた。
-11. **2 枠。** もう 1 つの枠は `FormattingPieces` で編集ごとに直す（足した行の分だけ下へずれる）。
+10. **同じ綴りの確定。** スイッチがオンで追加の編集を持つ候補は、名前を最後まで打った後でも「確定で本文が変わる」と数える（`commit_changes_text` の 1 本を `completion_commits`・`spelled_out`・`engine_confirm_took` の 3 か所が読む）。Enter / Tab は面へ行き import を当て、打ち始めの面の「同じ綴りの 1 行なら隠す」もその 1 行が追加の編集を持てば隠さない（レビュー m2）。オフの間は今までどおり（候補が面に無い）。
+11. **知らせ。** 確定の後に「import を足しました」の類の知らせは出さない（VS Code も出さない）。undo で一緒に戻る事は手引き（06）に書いた。
+12. **2 枠。** もう 1 つの枠は `FormattingPieces` で編集ごとに直す（足した行の分だけ下へずれる）。
 
 ### 限界
 
 - `completionItem/resolve` で初めて追加の編集を返すサーバーでは当たらない（次の段）。
-- Vim の Ctrl-n の暗の確定・`@a` の再生・`.` は追加の編集を当てない。
+- Vim の Ctrl-n の暗の確定・手で Ctrl-n で始めた一覧の Tab と Enter・`@a` の再生・`.` は追加の編集を当てない。Ctrl-n の一覧には字を消す追加の編集を持つ候補（後置の補完）が出ない。
+- Vim の矩形の INSERT（`<C-v>` の `c` `C` `I` `A`）の間の確定は追加の編集を当てない（本体だけ）。
+- 録画中は当てる（再生は当てない）。#2258 の穴埋めは録画中に平文へ戻すので、2 つの機能で方針が違う（import は 1 回入れば足りるため・レビュー n5）。
 - キャレットの行の本体より後ろ（Vim では本体より後ろ全部）に掛かる追加の編集を持つ候補は、本体だけを当てる。
 - 追加の編集が確定のキャレットから離れた所を変えても、画面はキャレットに付いて動かない（知らせも出さない）。
 
 ### 試験
 
 - core: `nib_tests --lsp-answers` の `verify_completion_edit_plan`（後置の形・複数・同じ位置への挿入・互いの重なり・本体の始まりと跨ぎ・本体より後ろと `fresh_from`・行と桁の外・上限・空の本体・UTF-16 の全角・UTF-8 の字の途中・`offset_after_edits`・答えの読みと崩れた形）。
-- application: `nib_tests --completion-face` の `AdditionalEditsTests.cpp`（前に 1 つと undo 1 回・`resolveSupport` を名乗らない・後置の補完とスニペットの場所・前後の組と同じ行の後ろ・仕様に反する答え 6 形で本体だけ・知らせなし・CRLF・UTF-16 の全角・スイッチのオフで面に出ない・Vim の INSERT と `Ctrl-u` の左端と `u` 1 回・録画と `@a`・2 枠）。替え玉のサーバー `nib_fake_language_server --import`（`nib_language_server_tests`）。
+- application: `nib_tests --completion-face` の `AdditionalEditsTests.cpp`（前に 1 つと undo 1 回・`resolveSupport` を名乗らない・後置の補完とスニペットの場所・前後の組と同じ行の後ろ・仕様に反する答え 6 形で本体だけ・知らせなし・CRLF・UTF-16 の全角・スイッチのオフで面に出ない・Vim の INSERT と `Ctrl-u` の左端と `u` 1 回・録画と `@a`・2 枠。レビューの直し: 矩形の `c` `C` `I` `A`・穴埋めの途中の確定と Tab・名前を最後まで打った後の Tab（通常と Vim）・Ctrl-n の列の後置の候補）。替え玉のサーバー `nib_fake_language_server --import`（`nib_language_server_tests`）。

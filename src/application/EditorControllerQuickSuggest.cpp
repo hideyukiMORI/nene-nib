@@ -103,6 +103,7 @@ bool EditorController::spelled_out(const CompletionSession &session) const
         return false;
     }
     const auto [range, text] = completion_edit(session, 0);
-    return state_.text().text_range(range.begin, range.end) == text;
+    return !commit_changes_text(session.entries.at(session.shown.at(0)),
+                                state_.text().text_range(range.begin, range.end) == text);
 }
 } // namespace nenenib::application
