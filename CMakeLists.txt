@@ -67,7 +67,7 @@ nenenib_target(nenenib_core core STATIC
     src/core/VimScreenGeometry.cpp src/core/VimCursorCorrect.cpp src/core/VimScreenLine.cpp src/core/VimToplineUpdate.cpp src/core/VimScreenRows.cpp src/core/VimHorizontalScroll.cpp
     src/core/VimTextObjectRange.cpp src/core/VimParagraphObject.cpp src/core/VimParagraphStart.cpp src/core/VimSentenceObject.cpp src/core/VimTagObject.cpp
     src/core/VimVisualRange.cpp src/core/VimVisualReselect.cpp
-    src/core/VimWordMotion.cpp src/core/VimKeywordRuns.cpp src/core/WordTable.cpp src/core/CompletionCandidates.cpp src/core/CompletionEntries.cpp src/core/CompletionFace.cpp src/core/VirtualColumn.cpp src/core/VirtualColumnIndex.cpp
+    src/core/VimWordMotion.cpp src/core/VimKeywordRuns.cpp src/core/WordTable.cpp src/core/CompletionCandidates.cpp src/core/QuickSuggest.cpp src/core/CompletionEntries.cpp src/core/CompletionFace.cpp src/core/VirtualColumn.cpp src/core/VirtualColumnIndex.cpp
     src/core/Grid.cpp src/core/GiantLine.cpp src/core/DisplayFormLabel.cpp src/core/SaveQuestionText.cpp src/core/LanguageTable.cpp src/core/CommentTokens.cpp src/core/CommentToggle.cpp src/core/EditsFit.cpp src/core/TextDropping.cpp
     src/core/ResolvedLanguage.cpp src/core/UiTexts.cpp
     src/core/DisplayLanguageNames.cpp src/core/QuantityText.cpp
@@ -98,7 +98,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
     src/application/EditorControllerAutosave.cpp src/application/EditorControllerPreview.cpp src/application/PreviewAnchoredBlock.cpp src/application/EditorControllerDetail.cpp
     src/application/PreviewImages.cpp
-    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerExplorerFiles.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
+    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerExplorerFiles.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/EditorControllerQuickSuggest.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
     src/application/DisplayQuestion.cpp src/application/GridCells.cpp src/application/GridLineRows.cpp
     src/application/AutosavePlan.cpp src/application/PasteKind.cpp src/application/VimEndOfLine.cpp
     src/application/AutosavePlan.cpp src/application/SyntaxLines.cpp src/application/DocumentDecoding.cpp src/application/SavedText.cpp
@@ -234,7 +234,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/UiLanguageTests.cpp
     tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/RetabTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp
-    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
+    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/QuickSuggestTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
     tests/unit/GuideTests.cpp
     tests/unit/ExitPlanTests.cpp
     tests/unit/DisplayTests.cpp

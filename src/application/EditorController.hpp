@@ -16,6 +16,7 @@
 #include "CompletionDirection.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionList.hpp"
+#include "CompletionOpening.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionStep.hpp"
 #include "CompletionView.hpp"
@@ -2007,8 +2008,26 @@ class EditorController final
     // `triggerCharacters` の 1 つを打ち終えたら開く（通常モードと Vim の INSERT・#1962）。呼ぶのは
     // 言語サーバーが running のときだけ（typed_for_language の 1 か所）。
     void open_triggered_completion(std::string_view typed);
-    // 面を開く 1 か所。trigger が無ければ手で開いた面、あれば自動の面。
-    void start_completion(std::optional<std::string_view> trigger);
+    // 名前の打ち始め（語の頭から core::quick_suggest_threshold 字目）で開く（ADR 0200 の決定 7・
+    // 段 2・#2257）。呼ぶのは typed_for_language の 1 か所で、面が無く trigger でも開かなかった
+    // ときだけ。スイッチ（通常モードは quicksuggest・Vim の INSERT は quicksuggestvim）・IME
+    // の確定・ 語の字・コメントと文字列の中を見て、要求を語ごとに 1 通出す。
+    void open_word_start_completion(std::string_view typed);
+    // 位置 at の字がコメントか文字列の中か（字句器の役割・構文の色の表と同じ判定）。字句器の無い
+    // 言語・`:syntax off`・巨大な行は偽。行頭の字句の状態は操作中の枠の構文の覚えの写しから続け、
+    // 覚えを書き換えない（#2257）。
+    [[nodiscard]] bool quiet_for_suggest(core::Offset at) const;
+    // 打ち始めの面で、候補が打った語と同じ綴りの 1 つだけになったか（出さない・#2257）。
+    // 答えを待たないなら閉じ（lives）、isIncomplete の出し直しを待つ間は隠す（shows）。
+    [[nodiscard]] bool spelled_out(const CompletionSession &session) const;
+    // 面を持ち続けるか（出す行か待つ答えがあり、待たずに spelled_out でない）。spelled_out の結果を
+    // session.spelled に置く。開く所と出口の 1 本ずつが読む。
+    [[nodiscard]] bool lives(CompletionSession &session) const;
+    // 面を描いて鍵を受けるか（出す行があり、engine の外の打ち始めの面が spelled で隠れていない）。
+    // completion_ の読みの has_rows の代わりにこれを読む。確保しない（noexcept の問いから読む）。
+    [[nodiscard]] static bool shows(const CompletionSession &session) noexcept;
+    // 面を開く 1 か所。opening が trigger なら trigger はその文字。
+    void start_completion(CompletionOpening opening, std::optional<std::string_view> trigger);
     // 面を開ける状態か。triggered は打鍵で自動に開く面（Vim の INSERT で開けるのはこれだけ・
     // #1962）。
     [[nodiscard]] bool completion_startable(bool triggered) const;
@@ -2627,6 +2646,9 @@ class EditorController final
     // Vim の INSERT で打った鍵を流している間だけ立つ（typed_vim_key_with_language が ScopedValue で
     // 置く・#2258）。立っている間だけ deliver_vim_key が snippet_field_cleared_before を呼ぶ。
     bool snippet_watch_ = false;
+    // 通常モードの IME の確定を本文へ入れている間（accept(CommitText) の 1 か所が置く）。打ち始めの
+    // 面（#2257）は IME の確定では開かない。
+    bool typed_by_ime_ = false;
     // 最後に engine へ流した鍵が打った文字（出どころ typed・map の右辺でも再生でもない）で、
     // INSERT が 1 鍵の引数を待たずに受けたなら、その文字と流す前のキャレット。ほかの鍵を
     // 流したら空（watched_vim_key だけが書き、typed_vim_character が読んで消す）。

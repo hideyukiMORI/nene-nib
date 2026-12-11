@@ -95,6 +95,8 @@ void verify_ghost_text();
 // ゴーストテキストの個別の場合（#2184 のレビュー 7・GhostTextCasesTests.cpp）。verify_ghost_text
 // が呼ぶ。
 void verify_ghost_text_cases();
+// 契約 --completion-face の名前の打ち始めで開く面（#2257・QuickSuggestTests.cpp）。
+void verify_quick_suggest();
 
 // HistoryTests.cpp
 void verify_history_contracts();

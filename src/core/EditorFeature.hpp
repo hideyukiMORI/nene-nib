@@ -47,6 +47,11 @@ enum class EditorFeature : std::uint8_t
     // 言語サーバーの補完のスニペットを穴埋めとして入れ、Tab で場所を回る（ADR 0200 の 2026-12-11 の
     // 追補・#2258・`features=snippets`・既定オン）。
     snippets,
+    // 名前の打ち始めで補完の面を開く（ADR 0200 の決定 7・8・段 2・#2257）。通常モードは
+    // `features=quicksuggest`（既定オン）、Vim の INSERT は
+    // `features=quicksuggestvim`（既定オフ）。
+    quick_suggest,
+    quick_suggest_vim,
     // 自分で登録するスニペットの prefix ＋ Tab の展開（ADR 0205 の決定 8・#2264）。通常モードは
     // `features=snippettab`（既定オン）、Vim の INSERT は `features=snippettabvim`（既定オフ）。
     snippet_tab,

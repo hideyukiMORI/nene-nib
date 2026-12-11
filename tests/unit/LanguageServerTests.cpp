@@ -17,11 +17,13 @@
 #include "DisplayLanguage.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
+#include "EditorFeature.hpp"
 #include "EditorIntent.hpp"
 #include "EditorOperation.hpp"
 #include "EditorSettings.hpp"
 #include "ExLspRequest.hpp"
 #include "ExResult.hpp"
+#include "FeatureCosts.hpp"
 #include "FilePath.hpp"
 #include "GridCellSpan.hpp"
 #include "GridDiagnosticSpan.hpp"
@@ -128,12 +130,14 @@ constexpr std::string_view clangd_command = R"("C:\LLVM\bin\clangd.exe" --log=er
     return frame.caret.position == core::TextPosition{core::LineNumber{line}, core::Column{column}};
 }
 
-// lsp を on / off にし、cpp にだけ命令を書いた設定。
+// lsp を on / off にし、cpp にだけ命令を書いた設定。打ち始めの補完の面（#2257・既定オン）は切る
+// （ここの試験は送った文の順を数える・打ち始めの面は QuickSuggestTests.cpp）。
 [[nodiscard]] SettingsReading lsp_settings(bool on)
 {
     auto settings = core::default_editor_settings();
     settings.lsp = on;
     settings.lsp_commands = {{"cpp", std::string{clangd_command}}};
+    settings = core::feature_set(std::move(settings), core::EditorFeature::quick_suggest, false);
     return SettingsReading{std::optional<core::EditorSettings>{std::move(settings)}};
 }
 

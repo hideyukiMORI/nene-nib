@@ -693,6 +693,12 @@ enum class UiMessage : std::uint16_t
     // 補完のスニペットの穴埋めの設定の行（#2258・`features=snippets`）。
     settings_snippets_name,
     settings_snippets_description,
+    // 名前の打ち始めで補完の面を開くの設定の行（ADR 0200 の決定 8・段 2・#2257・通常モードと Vim の
+    // INSERT の 2 つ）。
+    settings_quick_suggest_name,
+    settings_quick_suggest_description,
+    settings_quick_suggest_vim_name,
+    settings_quick_suggest_vim_description,
     // 自分で登録するスニペットの prefix ＋ Tab の設定の行（#2264・`features=snippettab` と
     // `features=snippettabvim`）。
     settings_snippet_tab_name,

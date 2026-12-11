@@ -40,7 +40,10 @@ namespace nenenib::application
 //   は面を開いたときに借りた読んだ列（読み直されても面の間は同じ列を引く）。
 // - triggered は打鍵で自動に開いた面（triggerCharacters）であること。Vim の INSERT で Ctrl-n から
 //   engine の補完へ移った後（by_hand が立つ）も立ったままで、確定の鍵（Enter・Tab）と録画の形を
-//   決める（#1971・ADR 0190 の 2026-11-24 の追補）。
+//   決める（#1971・ADR 0190 の 2026-11-24 の追補）。名前の打ち始めで開いた面（word_start）も
+//   立つ（同じ自動の面の形・ADR 0200 の決定 7）。
+// - word_start は名前の打ち始めで開いた面（#2257）。打った語と同じ綴りの候補 1 つだけになったら
+//   出さない（spelled_out）。
 // 公開 aggregate（CPP-003）。
 struct CompletionSession
 {
@@ -63,6 +66,10 @@ struct CompletionSession
     bool stepped = false;
     std::string requested = {};
     bool triggered = false;
+    bool word_start = false;
+    // 打ち始めの面の手元の行が打った語と同じ綴りの 1 つだけか（spelled_out の結果・lives が開く所と
+    // 意図の出口で置く・#2257）。
+    bool spelled = false;
     std::vector<core::CompletionEntry> snippets = {};
     std::vector<std::size_t> snippet_sources = {};
     std::shared_ptr<const std::vector<core::UserSnippet>> snippet_book = {};
