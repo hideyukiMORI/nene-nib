@@ -63,6 +63,8 @@ constexpr std::int32_t title_top_dips = 10;
 constexpr std::int32_t title_height_dips = 18;
 constexpr std::int32_t hint_gap_dips = 2;
 constexpr std::int32_t tier_gap_dips = 8;
+// 切った文の末尾の印（write_tail と `:set` の名前の最小の幅）。
+constexpr std::string_view ellipsis_sign = "…";
 constexpr std::int32_t summary_padding_dips = core::settings_summary_inset_dips;
 constexpr std::int32_t summary_line_dips = core::settings_summary_line_dips;
 constexpr std::int32_t summary_note_dips = 16;
@@ -463,7 +465,10 @@ void SettingsPanelPainter::paint_row(const application::SettingsRowView &row,
     const auto control = core::settings_control_box(layout, item);
     paint_control(row, layout, item, control);
     const auto [name, named] = row_title_boxes(row, layout, item);
-    write_trailing(row.set_name, text_.mono, named, palette_.gutter);
+    if (core::width_of(named) > 0)
+    {
+        write_trailing(row.set_name, text_.mono, named, palette_.gutter);
+    }
     const auto used = write(said(row.title), text_.strong, name, palette_.text);
     paint_tier(row, core::LayoutRect{name.left + used + pixels(tier_gap_dips), name.top, name.right,
                                      name.bottom});
@@ -475,8 +480,8 @@ void SettingsPanelPainter::paint_row(const application::SettingsRowView &row,
 }
 
 // 名前の行の 2 つの箱（#2262）。名前と段の印を先に取り、`:set` の名前は残りの右端に置く（入り
-// 切らなければ `:set` の名前の側を「…」で切る）。細い窓（全幅）では `:set` の名前を描かない（幅
-// 0）。
+// 切らなければ `:set` の名前の側を「…」で切る）。残りが「…」の幅に満たなければ `:set` の名前は
+// 描かない（字の欠片を出さない・レビュー m1）。細い窓（全幅）でも描かない（幅 0）。
 std::pair<core::LayoutRect, core::LayoutRect>
 SettingsPanelPainter::row_title_boxes(const application::SettingsRowView &row,
                                       const core::SettingsLayout &layout,
@@ -487,16 +492,27 @@ SettingsPanelPainter::row_title_boxes(const application::SettingsRowView &row,
     const auto left = item.box.left + pixels(core::settings_row_padding_dips);
     const auto top = item.box.top + pixels(title_top_dips);
     const auto bottom = item.box.top + pixels(title_top_dips + title_height_dips);
-    const auto tier = row.tier.has_value() ? pixels(tier_gap_dips) + tier_width(row) : 0;
-    const auto spare = (right - left) - row_title_width(row) - tier - gap;
-    const auto named = layout.narrow ? 0 : std::clamp(spare, 0, width(row.set_name, text_.mono));
+    const auto spare = (right - left) - row_title_need(row) - gap;
+    const auto fitted = layout.narrow ? 0 : std::clamp(spare, 0, set_name_width(row));
+    const auto named = fitted < set_name_floor() ? 0 : fitted;
     return {core::LayoutRect{left, top, named > 0 ? right - named - gap : right, bottom},
             core::LayoutRect{right - named, top, right, bottom}};
 }
 
-std::int32_t SettingsPanelPainter::row_title_width(const application::SettingsRowView &row) const
+std::int32_t SettingsPanelPainter::row_title_need(const application::SettingsRowView &row) const
 {
-    return width(said(row.title), text_.strong);
+    const auto tier = row.tier.has_value() ? pixels(tier_gap_dips) + tier_width(row) : 0;
+    return width(said(row.title), text_.strong) + tier;
+}
+
+std::int32_t SettingsPanelPainter::set_name_width(const application::SettingsRowView &row) const
+{
+    return width(row.set_name, text_.mono);
+}
+
+std::int32_t SettingsPanelPainter::set_name_floor() const
+{
+    return width(ellipsis_sign, text_.mono);
 }
 
 // 段の語（「重い」・裏で動く機能は「・裏」を添える）。
@@ -779,7 +795,7 @@ bool SettingsPanelPainter::tail_matters(application::LanguageServerRowState stat
 void SettingsPanelPainter::write_tail(std::string_view text, IDWriteTextFormat *format,
                                       const core::LayoutRect &area, core::RgbColor color)
 {
-    constexpr std::string_view ellipsis = "…";
+    constexpr std::string_view ellipsis = ellipsis_sign;
     const auto full = width(text, format);
     const auto room = core::width_of(area);
     const auto shown = text.empty() ? nullptr : line(text, format);

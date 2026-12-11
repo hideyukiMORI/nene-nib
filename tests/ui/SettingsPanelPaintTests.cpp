@@ -11,6 +11,7 @@
 #include "BuiltinTheme.hpp"
 #include "BuiltinThemes.hpp"
 #include "CostTier.hpp"
+#include "DevicePixels.hpp"
 #include "DirectWriteFactory.hpp"
 #include "DisplayLanguage.hpp"
 #include "EditMode.hpp"
@@ -576,15 +577,35 @@ void verify_largest_panel_fits(SoftwareTarget &target, const SettingsPanelText &
            "the largest panel with the color scheme list fits the layout cache without evictions");
 }
 // #2262: 行の名前は `:set` の名前に押されて切れない（名前を先に取り、`:set` の名前の側を切る）。
-// 3 言語・96 と 120 dpi・`:set` の名前を描くいちばん狭い窓（700 DIP）と広い窓で、全部の行を測る。
-// 名前の行の箱を測った数（名前が切れた行が 1 つでもあれば値なし）。
-using TitleCount = std::optional<std::size_t>;
+// 1 行の箱の決まり: 名前と段の印の箱は要る幅以上・2 つの箱は重ならない・`:set` の名前は入り切れば
+// 全部（レビュー m2）・切るときは「…」の幅以上か描かない（レビュー m1）。決まりを破れば値なし、
+// 守れば `:set` の名前を切ったか。
+[[nodiscard]] std::optional<bool> title_row_cut(const SettingsPanelPainter &painter,
+                                                const app::SettingsRowView &row,
+                                                const core::SettingsLayout &layout,
+                                                const core::SettingsLayoutItem &item)
+{
+    const auto [name, named] = painter.row_title_boxes(row, layout, item);
+    const auto need = painter.row_title_need(row);
+    const auto full = painter.set_name_width(row);
+    const auto spare =
+        (named.right - name.left) - need - core::to_pixels(core::settings_row_gap_dips, layout.dpi);
+    const auto shown = core::width_of(named);
+    const bool kept = core::width_of(name) >= need && named.left >= name.right &&
+                      (spare < full || shown == full) &&
+                      (shown == 0 || shown >= painter.set_name_floor());
+    return kept ? std::optional{shown < full} : std::nullopt;
+}
+
+// 名前の行の箱を測った数と、`:set` の名前を切った数（決まりを破る行が 1 つでもあれば値なし）。
+using TitleCount = std::optional<std::pair<std::size_t, std::size_t>>;
 
 [[nodiscard]] TitleCount titles_in(const SettingsPanelPainter &painter,
                                    const app::SettingsView &view,
                                    const core::SettingsLayout &layout)
 {
     std::size_t measured = 0;
+    std::size_t cut = 0;
     for (const auto &item : layout.items)
     {
         // 言語サーバーの節の行も row で、番号は設定の行の後ろ（#1945）。
@@ -592,16 +613,15 @@ using TitleCount = std::optional<std::size_t>;
         {
             continue;
         }
-        const auto &row = view.rows.at(item.index);
-        const auto [name, named] = painter.row_title_boxes(row, layout, item);
-        if (core::width_of(name) < painter.row_title_width(row) || named.left < name.right ||
-            core::width_of(named) < 0)
+        const auto row_cut = title_row_cut(painter, view.rows.at(item.index), layout, item);
+        if (!row_cut.has_value())
         {
             return std::nullopt;
         }
+        cut += row_cut.value() ? 1U : 0U;
         ++measured;
     }
-    return measured;
+    return std::pair{measured, cut};
 }
 
 // 全部の行の面で、機能の行にいちばん長い段の語（「重い・裏」）を添えた物。
@@ -619,7 +639,8 @@ using TitleCount = std::optional<std::size_t>;
     return view;
 }
 
-// 1 つの言語と dpi で、`:set` の名前を描くいちばん狭い窓（700 DIP）と広い窓の行を測る。
+// 1 つの言語と dpi で行を測る。細くない窓の面は幅 460 DIP の固定なので、窓は `:set` の名前を描く
+// いちばん狭い 700 DIP の 1 つ（広い窓も同じ面の幅・レビュー m2）。
 [[nodiscard]] TitleCount titles_at(SoftwareTarget &target, IDWriteFactory &factory,
                                    std::uint32_t scale_dpi,
                                    std::pair<core::DisplayLanguage, const wchar_t *> language)
@@ -632,27 +653,20 @@ using TitleCount = std::optional<std::size_t>;
     }
     const auto text = formats.text(&factory, scale_dpi, language.first);
     const auto view = tiered_view();
-    TitleCount total{0};
-    for (const std::int32_t window :
-         {(700 * static_cast<std::int32_t>(scale_dpi)) / 96, wide_width * 2})
-    {
-        PaletteRowLayouts layouts{SettingsPanelPainter::retained};
-        static_cast<void>(target.painted(
-            [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
-            {
-                const SettingsPanelPainter painter(surface, *brush, text, layouts);
-                const auto layout = painter.arranged(view, core::LayoutRect{0, 0, window, 8000});
-                const auto counted =
-                    layout.narrow ? std::nullopt : titles_in(painter, view, layout);
-                total = total.has_value() && counted.has_value()
-                            ? TitleCount{total.value() + counted.value()}
-                            : std::nullopt;
-            }));
-    }
-    return total;
+    const std::int32_t window = (700 * static_cast<std::int32_t>(scale_dpi)) / 96;
+    TitleCount counted;
+    PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            const SettingsPanelPainter painter(surface, *brush, text, layouts);
+            const auto layout = painter.arranged(view, core::LayoutRect{0, 0, window, 8000});
+            counted = layout.narrow ? std::nullopt : titles_in(painter, view, layout);
+        }));
+    return counted;
 }
 
-// #2262 の続き: 3 言語 × 96 と 120 dpi の全部の行。
+// #2262 の続き: 3 言語 × 96 と 120 dpi の全部の行。切る行と全部を描く行の両方が在る事も見る。
 void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &factory)
 {
     using Tagged = std::pair<core::DisplayLanguage, const wchar_t *>;
@@ -661,6 +675,7 @@ void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &fact
          {core::DisplayLanguage::english, L"en-us"},
          {core::DisplayLanguage::simplified_chinese, L"zh-cn"}}};
     std::size_t measured = 0;
+    std::size_t cut = 0;
     bool kept = true;
     for (const std::uint32_t scale_dpi : {std::uint32_t{96}, std::uint32_t{120}})
     {
@@ -668,11 +683,13 @@ void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &fact
         {
             const auto counted = titles_at(target, factory, scale_dpi, language);
             kept = kept && counted.has_value();
-            measured += counted.value_or(0);
+            measured += counted.value_or(std::pair<std::size_t, std::size_t>{}).first;
+            cut += counted.value_or(std::pair<std::size_t, std::size_t>{}).second;
         }
     }
-    expect(kept && measured == core::settings_rows.size() * 12,
-           "every row name fits before the :set name in three languages at 96 and 120 dpi");
+    expect(kept && measured == core::settings_rows.size() * 6 && cut > 0 && cut < measured,
+           "every row name fits before the :set name, which is whole when it fits, in three "
+           "languages at 96 and 120 dpi");
 }
 } // namespace
 

@@ -67,11 +67,16 @@ class SettingsPanelPainter final
     arranged_choice(const application::SettingsView &view,
                     const core::SettingsLayout &layout) const;
     // 行の名前の行の箱（名前と段の印の箱・`:set` の名前の箱・#2262）。名前を先に取り、`:set` の
-    // 名前の箱は残りの幅（足りなければ切って描く・細い窓は幅 0）。row_title_width は名前の幅。
+    // 名前の箱は残りの幅（足りなければ切って描く・「…」の幅に満たない・細い窓は幅 0）。
+    // row_title_need は名前と段の印の幅、set_name_width は `:set` の名前の全部の幅、set_name_floor
+    // は `:set` の名前を描く最小の幅。描画の内側の幾何で、呼ぶのは paint_row と tests/ui だけ
+    // （ほかの呼び出し元を作らない）。
     [[nodiscard]] std::pair<core::LayoutRect, core::LayoutRect>
     row_title_boxes(const application::SettingsRowView &row, const core::SettingsLayout &layout,
                     const core::SettingsLayoutItem &item) const;
-    [[nodiscard]] std::int32_t row_title_width(const application::SettingsRowView &row) const;
+    [[nodiscard]] std::int32_t row_title_need(const application::SettingsRowView &row) const;
+    [[nodiscard]] std::int32_t set_name_width(const application::SettingsRowView &row) const;
+    [[nodiscard]] std::int32_t set_name_floor() const;
 
   private:
     [[nodiscard]] std::string tier_label(const application::SettingsRowView &row) const;
