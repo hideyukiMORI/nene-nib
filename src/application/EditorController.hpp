@@ -2137,6 +2137,9 @@ class EditorController final
     [[nodiscard]] bool snippets_on() const noexcept;
     // 文書の位置 at の行の字下げ（行頭の空白と Tab）。
     [[nodiscard]] std::string indent_at(core::Offset at) const;
+    // 字下げの 1 段の字（EditorState::vim_indent() の 1 本・Tab で字下げなら "\t"・空白なら
+    // shiftwidth の数の空白）。スニペットの行頭の Tab を写す（#2264 のレビュー n1）。
+    [[nodiscard]] std::string indent_step() const;
     // 印を外した平文 text と場所 stops を range に入れて穴埋めを始める（通常モードの補完の確定と
     // insert_snippet の 1 本）。
     void insert_placed_snippet(const core::OffsetRange &range, std::string_view text,

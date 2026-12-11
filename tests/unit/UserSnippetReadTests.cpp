@@ -11,8 +11,10 @@
 #include "Scopes.hpp"
 #include "SnippetVariable.hpp"
 #include "TestSupport.hpp"
+#include "UserSnippet.hpp"
 #include "UserSnippetBook.hpp"
 #include "UserSnippetLimits.hpp"
+#include "UserSnippetOffer.hpp"
 #include "UserSnippetProblem.hpp"
 #include "UserSnippetRead.hpp"
 #include "UserSnippetSource.hpp"
@@ -200,7 +202,7 @@ void verify_reading()
     expect(log.languages == std::vector<std::string>{"python"} &&
                log.prefixes == std::vector<std::string>{"log"} &&
                log.detail == "Log output to console" && log.body == "print('$1')\n$2" &&
-               log.shown.text == "print('')\n" && log.shown.stops.size() == 3,
+               log.preview == "print('')",
            "a language file reads prefix, body lines, description and the lowered language");
     const auto &branch = book.snippets.at(1);
     expect(branch.prefixes == std::vector<std::string>{"if", "iff"} && branch.detail == "If",
@@ -211,7 +213,8 @@ void verify_reading()
     const auto offers = core::user_snippet_offers(book.snippets, "python");
     expect(offers.size() == 5 && offers.at(1).entry.label == "if" && offers.at(2).snippet == 1 &&
                offers.at(0).entry.source == core::CompletionSource::user_snippet &&
-               offers.at(0).entry.insert == "print('')\n" &&
+               offers.at(0).entry.insert == "print('')" &&
+               !offers.at(0).entry.snippet_stops.has_value() &&
                core::user_snippet_offers(book.snippets, "javascript").size() == 2,
            "offers go one per prefix for the snippets that apply to the language");
     expect(core::user_snippet_for_prefix(book.snippets, "python", "iff") == 1U &&
@@ -249,6 +252,63 @@ void verify_broken_files()
            "each broken file gives one named notice in order");
 }
 
+// 手作りの悪いファイル（本文 60 KiB・prefix 多数・長い prefix と説明）でも、読んだ後に持つ字と
+// 面の候補の字は上限で抑えられる（#2264 のレビュー M1）。上限は prefix ごとに数える。
+void verify_candidate_bound()
+{
+    std::string prefixes = "\"" + std::string(core::user_snippet_prefix_bytes + 1U, 'L') + "\"";
+    for (std::size_t index = 0; index < 5000; ++index)
+    {
+        prefixes += ",\"p" + std::to_string(index) + "\"";
+    }
+    const std::string body(60U << 10U, 'b');
+    const std::string description(4096, 'd');
+    const auto book = book_of(
+        {source("bad.code-snippets", "{\"one\": {\"prefix\": [" + prefixes + "], \"body\": \"" +
+                                         body + "\", \"description\": \"" + description +
+                                         "\"},"
+                                         "\"two\": {\"prefix\": [\"a\", \"b\"], \"body\": \"" +
+                                         body + "\"}}")});
+    expect(book.snippets.empty() && book.notices.size() == 1 &&
+               book.notices.front().problem == UserSnippetProblem::too_many_snippets,
+           "an item whose prefixes pass the candidate limit is not read");
+    std::string fitting = "\"" + std::string(core::user_snippet_prefix_bytes + 1U, 'L') + "\"";
+    for (std::size_t index = 0; index < core::user_snippet_limit; ++index)
+    {
+        fitting += ",\"p" + std::to_string(index) + "\"";
+    }
+    const auto full = book_of({source(
+        "full.code-snippets", "{\"one\": {\"prefix\": [" + fitting + "], \"body\": \"" + body +
+                                  "\", \"description\": \"" + description + "\"}}")});
+    std::size_t held = 0;
+    for (const core::UserSnippet &snippet : full.snippets)
+    {
+        held += snippet.body.size() + snippet.preview.size() + snippet.detail.size();
+        for (const std::string &prefix : snippet.prefixes)
+        {
+            held += prefix.size();
+        }
+    }
+    std::size_t offered = 0;
+    const auto offers = core::user_snippet_offers(full.snippets, "python");
+    for (const core::UserSnippetOffer &offer : offers)
+    {
+        offered += offer.entry.label.size() + offer.entry.detail.size() +
+                   offer.entry.filter.size() + offer.entry.insert.size();
+    }
+    const std::size_t per_candidate = (2U * core::user_snippet_prefix_bytes) +
+                                      core::user_snippet_detail_bytes +
+                                      core::user_snippet_preview_bytes;
+    expect(full.snippets.size() == 1 && full.snippets.front().prefixes.size() == 2048 &&
+               full.snippets.front().detail.size() == core::user_snippet_detail_bytes &&
+               held <= core::user_snippet_file_bytes,
+           "a long prefix is dropped, the description is cut and what is held stays in the file "
+           "size");
+    expect(offers.size() == core::user_snippet_limit &&
+               offered <= core::user_snippet_limit * per_candidate,
+           "the panel candidates copy no body and stay in the candidate limit");
+}
+
 void verify_limits()
 {
     std::vector<core::UserSnippetSource> files;
@@ -281,6 +341,7 @@ void verify_limits()
     expect(large.snippets.empty() && large.notices.size() == 1 &&
                large.notices.front().problem == UserSnippetProblem::skipped_items,
            "a body over the limit skips the item");
+    verify_candidate_bound();
 }
 
 void verify_variables()

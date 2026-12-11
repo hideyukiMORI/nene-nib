@@ -85,11 +85,17 @@ using Problem = core::UserSnippetProblem;
     return bytes;
 }
 
-// フォルダ 1 段を作る（もう在れば成功）。
+// フォルダ 1 段を作る（もうフォルダが在れば成功・同じ名前のファイルが在れば失敗・#2264 の
+// レビュー n3）。
 [[nodiscard]] bool made_folder(const std::wstring &folder)
 {
-    return CreateDirectoryW(native_path(folder).c_str(), nullptr) != 0 ||
-           GetLastError() == ERROR_ALREADY_EXISTS;
+    const std::wstring native = native_path(folder);
+    if (CreateDirectoryW(native.c_str(), nullptr) != 0)
+    {
+        return true;
+    }
+    const DWORD attributes = GetFileAttributesW(native.c_str());
+    return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
 // STA の中でフォルダをエクスプローラーで開く。

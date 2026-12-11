@@ -329,13 +329,24 @@ void verify_fields_never_break()
 void verify_placed()
 {
     const core::LspSnippet read = core::lsp_snippet("a\n${1:b}\r\nc$0");
-    const core::LspSnippet placed = core::lsp_snippet_placed(read.text, read.stops, "\t", "\r\n");
+    const core::LspSnippet placed =
+        core::lsp_snippet_placed(read.text, read.stops, {"\t", "\r\n", "\t"});
     expect(placed.text == "a\r\n\tb\r\n\tc" &&
                stops_of(placed) == std::vector<Stop>{{1, 4, 5}, {0, 9, 9}},
            "the second and later lines take the indent and the document newline, and so do the "
            "stops");
-    const core::LspSnippet flat = core::lsp_snippet_placed(read.text, read.stops, "", "\n");
+    const core::LspSnippet flat = core::lsp_snippet_placed(read.text, read.stops, {"", "\n", "\t"});
     expect(flat.text == "a\nb\nc", "no indent and a line feed only drops the carriage return");
+    // 行頭の Tab は字下げの 1 段に写し、1 行目と行の途中の Tab は残す（#2264 のレビュー n1）。
+    const core::LspSnippet tabbed = core::lsp_snippet("\tx\n\t\t${1:y}\ta\n \tz");
+    const core::LspSnippet spaced =
+        core::lsp_snippet_placed(tabbed.text, tabbed.stops, {"  ", "\n", "    "});
+    expect(spaced.text == "\tx\n          y\ta\n   \tz" &&
+               stops_of(spaced).front() == Stop{1, 13, 14},
+           "leading tabs of the later lines become the indent step and the stops move with them");
+    expect(core::lsp_snippet_placed(tabbed.text, tabbed.stops, {"", "\n", "\t"}).text ==
+               tabbed.text,
+           "with tab indentation the text stays as it was");
 }
 
 // ------------------------------------------------------------- 場所のずれ（snippet_fields_edited）

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "LspSnippetStop.hpp"
+#include "SnippetPlacement.hpp"
 #include "SnippetVariable.hpp"
 
 #include <cstddef>
@@ -43,8 +44,10 @@ inline constexpr std::size_t lsp_snippet_depth_limit = 16;
 [[nodiscard]] std::string lsp_snippet_text(std::string_view snippet);
 
 // 入れる形への写し（LSP の `insertTextMode` の既定 `adjustIndentation`）。CR を落とし、改行を
-// newline にして、2 行目からの各行の頭に indent を足す。場所の範囲も同じに写す。
+// placement.newline にして、2 行目からの各行の頭に placement.indent を足し、その行の頭に続く `\t`
+// を字下げの 1 段 placement.tab_step に写す（#2264 のレビュー n1）。1 行目と行の途中の `\t` は
+// 変えない。場所の範囲も同じに写す。
 [[nodiscard]] LspSnippet lsp_snippet_placed(std::string_view text,
                                             std::span<const LspSnippetStop> stops,
-                                            std::string_view indent, std::string_view newline);
+                                            const SnippetPlacement &placement);
 } // namespace nenenib::core

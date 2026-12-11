@@ -210,7 +210,7 @@ void EditorController::notice_user_snippets(const core::UserSnippetBook &book, b
     auto shown = core::clipped_display_text(line);
     state_ = state_.with_command_message(
         shown.has_value() ? std::move(shown).value()
-                          : ui_notice(core::UiMessage::notice_snippet_not_json, {"?"}));
+                          : ui_notice(core::UiMessage::notice_snippet_unreadable, {"?"}));
 }
 
 std::string_view EditorController::snippet_language() const
@@ -278,11 +278,16 @@ std::vector<core::SnippetVariable> EditorController::snippet_variables(core::Off
     const auto &path = state_.document().path;
     const std::string_view full = path.has_value() ? path.value().text() : std::string_view{};
     const std::string_view name = path.has_value() ? path.value().file_name() : std::string_view{};
-    const std::string_view directory =
-        full.size() > name.size() ? full.substr(0, full.size() - name.size() - 1U) : "";
+    // 根の直下は区切りを残す（`C:\a.txt` は `C:\`・#2264 のレビュー n9）。
+    std::string directory(full.size() > name.size() ? full.substr(0, full.size() - name.size() - 1U)
+                                                    : std::string_view{});
+    if (directory.ends_with(':'))
+    {
+        directory.push_back('\\');
+    }
     return {{"TM_FILENAME", std::string(name)},
             {"TM_FILENAME_BASE", std::string(base_name(name))},
-            {"TM_DIRECTORY", std::string(directory)},
+            {"TM_DIRECTORY", directory},
             {"TM_FILEPATH", std::string(full)},
             {"TM_LINE_NUMBER", std::to_string(line.value + 1U)},
             {"TM_LINE_INDEX", std::to_string(line.value)},
@@ -301,7 +306,7 @@ bool EditorController::snippet_prefix_took()
     const auto &selection = state_.selection();
     if (state_.mode() != core::EditMode::ordinary ||
         !core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab) ||
-        completion_.has_value() || snippet_.has_value() || selection.anchor != selection.caret ||
+        completion_active() || snippet_.has_value() || selection.anchor != selection.caret ||
         keeps_plain_indent_keys())
     {
         return false;
@@ -322,7 +327,7 @@ bool EditorController::vim_snippet_prefix_took(const core::VimKey &key)
     if (state_.mode() != core::EditMode::vim || vim.mode != core::VimMode::insert ||
         !core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim) ||
         vim.macro_recording.has_value() || state_.composition().has_value() ||
-        vim.insert_completion != nullptr || completion_.has_value() || snippet_.has_value() ||
+        vim.insert_completion != nullptr || completion_active() || snippet_.has_value() ||
         !state_.key_map_pending().empty() || vim_waits_for_key() || replay_depth_.has_value())
     {
         return false;
@@ -344,8 +349,10 @@ bool EditorController::expanded_prefix()
     {
         return false;
     }
-    // 展開の途中で列が読み直されても、入れるスニペットは借りた列のまま。
+    // 展開の途中で列が読み直されても、入れるスニペットは借りた列のまま。隠れた面（#2257 の出し直し
+    // を待つ間）は無い物として扱い、展開の前に閉じる（#2264 のレビュー m5）。
     const auto book = user_snippets_;
+    close_completion();
     insert_user_snippet(core::OffsetRange{start, caret}, book->at(found.value()));
     return true;
 }

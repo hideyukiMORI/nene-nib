@@ -6,6 +6,7 @@
 #include "JsoncText.hpp"
 #include "LspSnippet.hpp"
 #include "UserSnippetLimits.hpp"
+#include "Utf8.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -73,7 +74,7 @@ constexpr char ascii_case_gap = 'a' - 'A';
         const std::string_view language = trimmed(scope.substr(0, comma));
         if (!language.empty())
         {
-            languages.emplace_back(language);
+            languages.push_back(lowered_text(language));
         }
         scope.remove_prefix(std::min(comma + 1U, scope.size()));
     }
@@ -118,7 +119,7 @@ constexpr char ascii_case_gap = 'a' - 'A';
     return text != nullptr ? std::optional<std::string_view>{*text} : std::nullopt;
 }
 
-// prefix の欄（空の prefix は落とす）。1 つも無ければ値なし。
+// prefix の欄（空の prefix と上限より長い prefix は落とす）。1 つも無ければ値なし。
 [[nodiscard]] std::optional<std::vector<std::string>> prefixes_of(const JsonObject &item)
 {
     const auto member = json_member(item, "prefix");
@@ -130,7 +131,7 @@ constexpr char ascii_case_gap = 'a' - 'A';
     std::vector<std::string> prefixes;
     for (const std::string &prefix : texts.value())
     {
-        if (!prefix.empty())
+        if (!prefix.empty() && prefix.size() <= user_snippet_prefix_bytes)
         {
             prefixes.push_back(prefix);
         }
@@ -163,6 +164,17 @@ constexpr char ascii_case_gap = 'a' - 'A';
     return body;
 }
 
+// text の頭から limit バイトまで（code point を割らない・改行より前）。
+[[nodiscard]] std::string clipped(std::string_view text, std::size_t limit)
+{
+    std::string_view head = text.substr(0, std::min(text.find('\n'), text.size()));
+    if (head.size() > limit)
+    {
+        head = head.substr(0, whole_code_points(head.substr(0, limit)));
+    }
+    return std::string(head);
+}
+
 // 1 項目（name は項目の名前・file_languages はファイルが決める言語）。形が違えば値なし。
 [[nodiscard]] std::optional<UserSnippet>
 snippet_of(std::string_view name, const JsonValue &value,
@@ -180,17 +192,18 @@ snippet_of(std::string_view name, const JsonValue &value,
         .languages =
             file_languages.value_or(scope_languages(member_text(*item, "scope").value_or(""))),
         .prefixes = std::move(prefixes).value(),
-        .detail = std::string(
-            description.has_value() && !description.value().empty() ? description.value() : name),
+        .detail = clipped(
+            description.has_value() && !description.value().empty() ? description.value() : name,
+            user_snippet_detail_bytes),
         .body = std::move(body).value(),
-        .shown = {}};
-    snippet.shown = lsp_snippet(snippet.body);
+        .preview = {}};
+    snippet.preview = clipped(lsp_snippet(snippet.body).text, user_snippet_preview_bytes);
     return snippet;
 }
 
-// ファイル 1 つの読みの途中（book に足し、上限に着いたら偽）。
+// ファイル 1 つの読みの途中（book に足し、候補の数 candidates が上限を越える項目に着いたら偽）。
 [[nodiscard]] bool read_items(const JsonObject &object, const UserSnippetSource &source,
-                              UserSnippetBook &book)
+                              UserSnippetBook &book, std::size_t &candidates)
 {
     const std::optional<std::vector<std::string>> file_languages =
         ends_folded(source.name, json_suffix)
@@ -200,15 +213,17 @@ snippet_of(std::string_view name, const JsonValue &value,
     std::size_t skipped = 0;
     for (const auto &[name, value] : object)
     {
-        if (book.snippets.size() >= user_snippet_limit)
+        auto snippet = snippet_of(name, value, file_languages);
+        if (snippet.has_value() &&
+            candidates + snippet.value().prefixes.size() > user_snippet_limit)
         {
             book.notices.push_back(
                 UserSnippetNotice{UserSnippetProblem::too_many_snippets, source.name, 0});
             return false;
         }
-        auto snippet = snippet_of(name, value, file_languages);
         if (snippet.has_value())
         {
+            candidates += snippet.value().prefixes.size();
             book.snippets.push_back(std::move(snippet).value());
         }
         else
@@ -225,7 +240,8 @@ snippet_of(std::string_view name, const JsonValue &value,
 }
 
 // ファイル 1 つ。上限に着いたら偽（後のファイルを読まない）。
-[[nodiscard]] bool read_source(const UserSnippetSource &source, UserSnippetBook &book)
+[[nodiscard]] bool read_source(const UserSnippetSource &source, UserSnippetBook &book,
+                               std::size_t &candidates)
 {
     if (!source.bytes.has_value())
     {
@@ -244,7 +260,7 @@ snippet_of(std::string_view name, const JsonValue &value,
         book.notices.push_back(UserSnippetNotice{UserSnippetProblem::not_object, source.name, 0});
         return true;
     }
-    return read_items(*object, source, book);
+    return read_items(*object, source, book, candidates);
 }
 } // namespace
 
@@ -257,10 +273,11 @@ bool user_snippet_file(std::string_view name) noexcept
 UserSnippetBook user_snippet_book(std::span<const UserSnippetSource> sources)
 {
     UserSnippetBook book;
+    std::size_t candidates = 0;
     const std::size_t read = std::min(sources.size(), user_snippet_file_limit);
     for (std::size_t index = 0; index < read; ++index)
     {
-        if (!read_source(sources[index], book))
+        if (!read_source(sources[index], book, candidates))
         {
             return book;
         }
@@ -293,8 +310,8 @@ std::vector<UserSnippetOffer> user_snippet_offers(std::span<const UserSnippet> b
         for (const std::string &prefix : snippet.prefixes)
         {
             offers.push_back(UserSnippetOffer{
-                CompletionEntry{prefix, snippet.detail, prefix, snippet.shown.text, std::nullopt,
-                                CompletionSource::user_snippet, snippet.shown.stops},
+                CompletionEntry{prefix, snippet.detail, prefix, snippet.preview, std::nullopt,
+                                CompletionSource::user_snippet, std::nullopt},
                 index});
         }
     }

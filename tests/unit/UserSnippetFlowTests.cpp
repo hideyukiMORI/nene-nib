@@ -4,9 +4,11 @@
 // 録画中は展開しない・読んだ物が無ければ今までどおりの字下げ）、壊れたファイルの知らせ、フォルダを
 // 開く頼み。替え玉 ScriptedSnippets だけを使い、ファイルもシェルも触らない。
 #include "ChooseCompletion.hpp"
+#include "CompletionCommitKey.hpp"
 #include "CompletionRowView.hpp"
 #include "CompletionSource.hpp"
 #include "CompletionView.hpp"
+#include "ComposeText.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
@@ -14,17 +16,23 @@
 #include "EditorSettings.hpp"
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
+#include "HistoryAction.hpp"
+#include "HistoryDirection.hpp"
 #include "IndentShift.hpp"
 #include "InsertText.hpp"
 #include "OpenCompletion.hpp"
 #include "OpenDocument.hpp"
 #include "OpenSnippetFolder.hpp"
 #include "ReloadSnippets.hpp"
+#include "SaveDocument.hpp"
 #include "Scopes.hpp"
+#include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
 #include "ShiftIndent.hpp"
 #include "SnippetFolderFailure.hpp"
+#include "StepCompletion.hpp"
 #include "TestSupport.hpp"
+#include "TextEncoding.hpp"
 #include "UserSnippetBook.hpp"
 #include "UserSnippetRead.hpp"
 #include "UserSnippetSource.hpp"
@@ -59,6 +67,9 @@ constexpr std::string_view source_path = "C:\\work\\tool.py";
           "description": "print with the file name"},
   // JSONC のコメント
   "Main": {"prefix": ["main"], "body": ["def main():", "\tpass"]},
+  "For": {"prefix": "for", "body": "FOR"},
+  "ForEach": {"prefix": "forEach", "body": "EACH"},
+  "Twice": {"prefix": "for", "body": "SECOND"},
 })j")});
     sources.push_back(core::UserSnippetSource{
         "web.code-snippets",
@@ -227,7 +238,7 @@ void verify_notices_and_reload()
     expect(editing.snippets().requests() == 2, "reloading asks for a new read");
     editing.snippets().serve(python_book());
     static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
-    expect(message_of(editing).find('3') != std::string::npos,
+    expect(message_of(editing).find('6') != std::string::npos,
            "a clean reload tells how many snippets were read");
     applied(editing.controller(), app::OpenSnippetFolder{});
     editing.snippets().serve_opened(std::unexpected(app::SnippetFolderFailure::failed));
@@ -235,6 +246,163 @@ void verify_notices_and_reload()
     expect(editing.snippets().opens() == 1 && editing.snippets().opened_collects() == 1 &&
                !message_of(editing).empty(),
            "opening the folder is asked once and a failure is told");
+}
+// 読んだ後の Editing（通常モード・本文 "x"・キャレットは頭）。
+void ready(Editing &editing)
+{
+    opened(editing, "");
+    read_through_panel(editing, python_book());
+}
+
+[[nodiscard]] bool expanded(Editing &editing)
+{
+    return text_of(editing).starts_with("def main():");
+}
+
+// 通常モードの Tab を止める条件（#2264 のレビュー m4）。どれも「main」の後の Tab が展開しない。
+void verify_ordinary_stops()
+{
+    Editing selected;
+    ready(selected);
+    typed(selected, "main");
+    applied(selected.controller(), app::SelectAll{});
+    tab(selected);
+    expect(!expanded(selected), "a selection keeps Tab as indent");
+    Editing panel;
+    ready(panel);
+    typed(panel, "mainly\nmain");
+    static_cast<void>(panel.controller().apply_frame(app::OpenCompletion{}));
+    static_cast<void>(
+        panel.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    // 窓の Tab の道（commit_completion）: 確定が本文を変えるなら面が鍵を受ける。
+    expect(panel.controller().completion_commits(app::CompletionCommitKey::tab),
+           "a shown completion list with another row chosen takes Tab");
+    static_cast<void>(panel.controller().apply_frame(app::ChooseCompletion{}));
+    expect(text_of(panel) == "mainly|mainly",
+           "the chosen row is inserted, not the snippet behind the prefix");
+    Editing composing;
+    ready(composing);
+    typed(composing, "main");
+    applied(composing.controller(), app::ComposeText{composed_of("あ", {}, 0)});
+    tab(composing);
+    expect(!expanded(composing), "an IME composition keeps Tab as before");
+    Editing grid;
+    ready(grid);
+    static_cast<void>(run_ex(grid.controller(), "set display=grid"));
+    typed(grid, "main");
+    tab(grid);
+    expect(!expanded(grid), "the grid display keeps Tab as before");
+    Editing back;
+    ready(back);
+    typed(back, "main");
+    static_cast<void>(
+        back.controller().apply_frame(app::ShiftIndent{core::IndentShift::shallower}));
+    expect(text_of(back) == "main", "Shift+Tab does not expand");
+    Editing field;
+    ready(field);
+    typed(field, "log");
+    tab(field);
+    typed(field, "main");
+    tab(field);
+    expect(text_of(field) == "print(\"tool\", main)" && !field.controller().snippet_active(),
+           "inside the fields Tab walks the fields before any prefix");
+}
+
+// 展開の undo・語の境・同じ prefix・CRLF の文書・字下げの 1 段（#2264 のレビュー m4・n1）。
+void verify_ordinary_details()
+{
+    Editing editing;
+    ready(editing);
+    typed(editing, "main");
+    tab(editing);
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+    expect(text_of(editing) == "main" &&
+               editing.controller().frame().caret.position.column.value == 5U,
+           "one undo goes back to the prefix with the caret after it");
+    Editing words;
+    ready(words);
+    typed(words, "forEach");
+    tab(words);
+    typed(words, " for");
+    tab(words);
+    expect(text_of(words) == "EACH FOR",
+           "the whole word picks forEach over for and the first of two equal prefixes wins");
+    Editing crlf;
+    crlf.files().hold_at(std::string(source_path), Bytes{std::string("x\r\n")});
+    applied(crlf.controller(), app::OpenDocument{core::FilePath::parse(source_path).value()});
+    read_through_panel(crlf, python_book());
+    typed(crlf, "main");
+    tab(crlf);
+    applied(crlf.controller(), app::SaveDocument{core::FilePath::parse(source_path).value(),
+                                                 core::TextEncoding::utf8});
+    expect(crlf.files().written() == "def main():\r\n\tpassx\r\n",
+           "a CRLF document gets CRLF line ends in the snippet");
+    Editing spaces;
+    ready(spaces);
+    static_cast<void>(run_ex(spaces.controller(), "set expandtab"));
+    static_cast<void>(run_ex(spaces.controller(), "set shiftwidth=4"));
+    typed(spaces, "main");
+    tab(spaces);
+    expect(text_of(spaces) == "def main():|    pass",
+           "a leading tab of the body becomes one indent step of spaces");
+}
+
+// Vim の INSERT の Tab を止める条件（m4）: `map` の待ち・再生。
+void verify_vim_stops()
+{
+    Editing mapped(settings_with(true, true));
+    ready(mapped);
+    applied(mapped.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(run_ex(mapped.controller(), "imap jk <Esc>"));
+    pressed(mapped, "imainj<Tab>");
+    expect(vim_body(mapped.controller().frame()) == "mainj\t", "a pending map keeps Tab as a tab");
+    Editing replay(settings_with(true, true));
+    ready(replay);
+    applied(replay.controller(), app::SelectEditMode{core::EditMode::vim});
+    pressed(replay, "qaimain<Tab><Esc>qo<Esc>@a");
+    expect(vim_body(replay.controller().frame()) == "main\t\nmain\t",
+           "a replayed macro does not expand");
+}
+
+// 知らせは読んだときの 1 回だけ・読みの途中の読み直しは古い結果を捨てる・フォルダの頼みの数
+// （#2264 のレビュー m6）。
+void verify_notice_once_and_rereading()
+{
+    Editing editing;
+    opened(editing, "");
+    std::vector<core::UserSnippetSource> broken;
+    broken.push_back(core::UserSnippetSource{"bad.json", std::string("{")});
+    read_through_panel(editing, core::user_snippet_book(broken));
+    applied(editing.controller(), app::InsertText{"a"});
+    static_cast<void>(editing.controller().apply_frame(app::OpenCompletion{}));
+    expect(message_of(editing).find("bad.json") == std::string::npos &&
+               editing.snippets().requests() == 1,
+           "opening the panel again neither reads nor repeats the notice");
+    Editing again;
+    opened(again, "");
+    static_cast<void>(again.controller().apply_frame(app::OpenCompletion{}));
+    applied(again.controller(), app::ReloadSnippets{});
+    expect(again.snippets().requests() == 1, "a reload during the read waits for it");
+    again.snippets().serve(core::UserSnippetBook{});
+    static_cast<void>(again.controller().apply_frame(app::WorkCompleted{}));
+    expect(again.snippets().requests() == 2, "the old result is dropped and one more read goes");
+    again.snippets().serve(python_book());
+    static_cast<void>(again.controller().apply_frame(app::WorkCompleted{}));
+    typed(again, "main");
+    tab(again);
+    expect(expanded(again), "the second read is the one kept");
+    Editing folder;
+    opened(folder, "");
+    applied(folder.controller(), app::OpenSnippetFolder{});
+    applied(folder.controller(), app::OpenSnippetFolder{});
+    folder.snippets().serve_opened({});
+    folder.snippets().serve_opened({});
+    static_cast<void>(folder.controller().apply_frame(app::WorkCompleted{}));
+    const std::size_t collected = folder.snippets().opened_collects();
+    static_cast<void>(folder.controller().apply_frame(app::WorkCompleted{}));
+    expect(folder.snippets().opens() == 2 && collected == 1 &&
+               folder.snippets().opened_collects() == 1 && message_of(folder).empty(),
+           "two folder requests are collected together and then the port is left alone");
 }
 } // namespace
 
@@ -245,5 +413,9 @@ void verify_user_snippet_contracts()
     verify_ordinary_tab();
     verify_vim_tab();
     verify_notices_and_reload();
+    verify_ordinary_stops();
+    verify_ordinary_details();
+    verify_vim_stops();
+    verify_notice_once_and_rereading();
 }
 } // namespace nenenib::tests

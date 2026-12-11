@@ -1199,8 +1199,10 @@ EditorController::vim_completion_entry(const core::LspRange &typed, core::Offset
     if (snippets_on() && stops.has_value() && !stops.value().empty())
     {
         const std::size_t skipped = inserted_text(entry.insert, "\n").size() - text.value().size();
-        core::LspSnippet placed =
-            core::lsp_snippet_placed(entry.insert, stops.value(), indent_at(origin), "\n");
+        const std::string indent = indent_at(origin);
+        const std::string step = indent_step();
+        core::LspSnippet placed = core::lsp_snippet_placed(
+            entry.insert, stops.value(), core::SnippetPlacement{indent, "\n", step});
         if (snippet_skipped(placed, skipped))
         {
             text = std::move(placed.text);

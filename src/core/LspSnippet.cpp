@@ -367,23 +367,29 @@ std::string lsp_snippet_text(std::string_view snippet)
 }
 
 LspSnippet lsp_snippet_placed(std::string_view text, std::span<const LspSnippetStop> stops,
-                              std::string_view indent, std::string_view newline)
+                              const SnippetPlacement &placement)
 {
     LspSnippet out;
     std::vector<std::size_t> moved(text.size() + 1U);
+    bool line_head = false;
     for (std::size_t index = 0; index < text.size(); ++index)
     {
         moved[index] = out.text.size();
         const char byte = text[index];
         if (byte == '\n')
         {
-            out.text.append(newline);
-            out.text.append(indent);
+            out.text.append(placement.newline);
+            out.text.append(placement.indent);
+        }
+        else if (byte == '\t' && line_head)
+        {
+            out.text.append(placement.tab_step);
         }
         else if (byte != '\r')
         {
             out.text.push_back(byte);
         }
+        line_head = byte == '\n' || (line_head && (byte == '\t' || byte == '\r'));
     }
     moved[text.size()] = out.text.size();
     out.stops.reserve(stops.size());

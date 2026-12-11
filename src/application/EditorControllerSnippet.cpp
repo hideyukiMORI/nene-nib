@@ -21,6 +21,7 @@
 #include "SelectionAnchoring.hpp"
 #include "SnippetFieldClear.hpp"
 #include "SnippetFields.hpp"
+#include "VimIndent.hpp"
 #include "VimKey.hpp"
 #include "VimMode.hpp"
 #include "VimSpecialKey.hpp"
@@ -102,11 +103,19 @@ void EditorController::insert_read_snippet(const core::OffsetRange &range,
                                         : std::span<const core::LspSnippetStop>{});
 }
 
+std::string EditorController::indent_step() const
+{
+    const core::VimIndent &indent = state_.vim_indent();
+    return indent.expand_tab ? std::string(indent.shift_width, ' ') : std::string("\t");
+}
+
 void EditorController::insert_placed_snippet(const core::OffsetRange &range, std::string_view text,
                                              std::span<const core::LspSnippetStop> stops)
 {
+    const std::string indent = indent_at(range.begin);
+    const std::string step = indent_step();
     const core::LspSnippet placed = core::lsp_snippet_placed(
-        text, stops, indent_at(range.begin), core::newline_of(state_.line_ending()));
+        text, stops, core::SnippetPlacement{indent, core::newline_of(state_.line_ending()), step});
     replace(range, placed.text, core::EditBoundary::separate);
     begin_snippet(range.begin, placed.stops);
 }

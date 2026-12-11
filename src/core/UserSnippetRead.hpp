@@ -23,15 +23,17 @@ namespace nenenib::core
 // 名前の順に並んだファイルを読む。JSONC（json_of_jsonc）→ parse_json の 1 本で読み、読めない
 // ファイルはそのファイルだけを飛ばして知らせを 1 つ置く。`<言語>.json` の項目はその言語（名前の
 // ASCII を小文字にした物）だけ、`.code-snippets` の項目は `scope`（`,` 区切り）の言語だけ（無ければ
-// 全部の言語）に効く。読む欄は prefix・body・description・scope で、ほかは読み飛ばす。上限
-// （UserSnippetLimits.hpp）を越えた分は読まずに知らせる。
+// 全部の言語・言語は ASCII を小文字にする）に効く。読む欄は prefix・body・description・scope で、
+// ほかは読み飛ばす。上限（UserSnippetLimits.hpp・面の候補の数は prefix ごとに数える）を越えた分は
+// 読まずに知らせる。
 [[nodiscard]] UserSnippetBook user_snippet_book(std::span<const UserSnippetSource> sources);
 
 // 言語 language（core::lsp_language_id の名前）の文書に効くか。
 [[nodiscard]] bool user_snippet_applies(const UserSnippet &snippet,
                                         std::string_view language) noexcept;
 
-// 言語 language の文書の面に並べる候補（読んだ順・prefix ごとに 1 つ）。
+// 言語 language の文書の面に並べる候補（読んだ順・prefix ごとに 1 つ）。候補の入れる字は下見
+// （preview）で、本文を写さない（確定は位置から body を引く・#2264 のレビュー M1）。
 [[nodiscard]] std::vector<UserSnippetOffer> user_snippet_offers(std::span<const UserSnippet> book,
                                                                 std::string_view language);
 
