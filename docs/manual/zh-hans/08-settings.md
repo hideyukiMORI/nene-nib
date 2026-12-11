@@ -31,7 +31,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 |---|---|
 | 显示 | 配色、显示语言、操作提示、缩进参考线及其颜色和宽度、不可见字符及各类标记、闲置动画及其种类 |
 | 文字 | 字体（字体名称。仅显示）、字号 |
-| 编辑 | 自动换行、自动缩进、光标动画、光标动画时间、输入火花、编辑缩进宽度、缩进（空格 / Tab）、Vim 复制粘贴使用 Windows 剪贴板 |
+| 编辑 | 自动换行、自动缩进、光标动画、光标动画时间、输入火花、幽灵文本、输入时补全、输入时补全（Vim）、拖动所选文字、补全代码片段、编辑缩进宽度、缩进（空格 / Tab）、Vim 复制粘贴使用 Windows 剪贴板 |
 | 面板 | 资源管理器（显示在窗口左侧、以树形显示文件的栏。与 Windows 的文件资源管理器不同）、`Ctrl+P` 的预览（“查找面板的预览”）、窗格调整幅度、“Vim 的 Ctrl-w 幅度” |
 | 功能 | 匹配括号高亮（始终开启）、缩略图、语言服务器（LSP） |
 | 语言服务器 | 各语言的语言服务器（在“语言服务器”一章中说明） |
@@ -137,6 +137,11 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在“Vim”模式下，INSERT 中 `Tab` 和 `Backspace` 停止的宽度（0 表示不使用，负值跟随 `shiftwidth`，1.4.0 起） | `:set softtabstop=4`（`sts`） | 无 | `0` |
 | 在“Vim”模式下，选择在行首、行尾移到相邻行的键（1.4.0 起） | `:set whichwrap=b,s`（`ww`） | 无 | `b,s` |
 | 在“Vim”模式的复制和粘贴中使用 Windows 剪贴板 | `:set clipboard=unnamed`、`:set clipboard=`（关闭） | Vim 复制粘贴使用 Windows 剪贴板 | 开启（1.4.0 起） |
+| 在行尾淡色显示补全列表中按 `Tab` 将插入的文字（1.4.0 起） | `:set ghosttext`、`:set noghosttext` | 幽灵文本 | 开启 |
+| 开始输入名称时打开补全列表（“标准”模式，语言服务器运行的文档；注释和字符串中不打开，1.4.0 起） | `:set quicksuggest`、`:set noquicksuggest` | 输入时补全 | 开启 |
+| 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set quicksuggestvim`、`:set noquicksuggestvim` | 输入时补全（Vim） | 关闭 |
+| 用鼠标拖动所选文字来移动，松开时按住 `Ctrl` 则复制（“标准”模式，1.4.0 起） | `:set dragdrop`、`:set nodragdrop` | 拖动所选文字 | 开启 |
+| 将语言服务器补全的代码片段作为待填位置插入，用 `Tab` 和 `Shift+Tab` 在位置之间移动（1.4.0 起） | `:set snippets`、`:set nosnippets` | 补全代码片段 | 开启 |
 
 这里列出的设置会保存，下次启动时仍然有效。但以下 3 个设置不会保存，下次启动时会恢复为默认值。
 
@@ -144,6 +149,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `incsearch`
 - `wrapscan`
 
+- 以下 5 个设置（`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。
