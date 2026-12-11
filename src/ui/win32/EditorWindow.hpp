@@ -661,6 +661,8 @@ class EditorWindow final
     void run_toggle_fullscreen();
     void run_indent_to_spaces();
     void run_indent_to_tabs();
+    void run_open_snippet_folder();
+    void run_reload_snippets();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

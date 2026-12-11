@@ -286,7 +286,8 @@ controller_with(Editing &editing, ScriptedWindowPlacement &windows)
                          editing.language_roots(),
                          editing.language_server_search(),
                          windows,
-                         editing.file_entries()},
+                         editing.file_entries(),
+                         editing.snippets()},
         core::Distribution::unpackaged);
 }
 

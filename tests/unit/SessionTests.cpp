@@ -1,6 +1,7 @@
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedLanguageServer.hpp"
 #include "ScriptedShellRegistration.hpp"
+#include "ScriptedSnippets.hpp"
 #include "ScriptedTextLayouts.hpp"
 // scope `--session` の単体テスト（ADR 0042 決定 2・ADR 0059 の決定 1〜6）。状態から前回のタブの
 // 一覧を作る読み取りと、窓が閉じていくときの意図 EndSession。まだ読んでいない文書の状態の関数と、
@@ -557,6 +558,7 @@ void verify_recency_ranked()
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
+    ScriptedSnippets snippets;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -573,7 +575,7 @@ void verify_recency_ranked()
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
-                                            windows,        file_entries},
+                                            windows,        file_entries,   snippets},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }

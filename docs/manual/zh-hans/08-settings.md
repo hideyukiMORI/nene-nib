@@ -142,6 +142,8 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set quicksuggestvim`、`:set noquicksuggestvim` | 输入时补全（Vim） | 关闭 |
 | 用鼠标拖动所选文字来移动，松开时按住 `Ctrl` 则复制（“标准”模式，1.4.0 起） | `:set dragdrop`、`:set nodragdrop` | 拖动所选文字 | 开启 |
 | 将语言服务器补全的代码片段作为待填位置插入，用 `Tab` 和 `Shift+Tab` 在位置之间移动（1.4.0 起） | `:set snippets`、`:set nosnippets` | 补全代码片段 | 开启 |
+| 光标前的词与自定义代码片段的 prefix 相同时，按 `Tab` 展开（“标准”模式，1.4.0 起） | `:set snippettab`、`:set nosnippettab` | 用 Tab 展开代码片段 | 开启 |
+| 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set snippettabvim`、`:set nosnippettabvim` | 用 Tab 展开代码片段（Vim） | 关闭 |
 
 这里列出的设置会保存，下次启动时仍然有效。但以下 3 个设置不会保存，下次启动时会恢复为默认值。
 
@@ -149,7 +151,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `incsearch`
 - `wrapscan`
 
-- 以下 5 个设置（`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 在开启时写入。
+- 以下 7 个设置（`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 和 `snippettabvim` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。

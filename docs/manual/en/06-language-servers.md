@@ -94,6 +94,33 @@ Use these keys in INSERT.
 
 <!-- Screenshot: the list of completion suggestions (to be added) -->
 
+## Register your own snippets
+
+Register the text you often type as your own snippets, then put one in by choosing it from the completion list or by typing its short name (prefix) and pressing `Tab`. They work without a language server. The format is the same as VS Code snippets.
+
+1. Choose **Open Snippets Folder** from `F1`. The folder (`%LOCALAPPDATA%\NeNeNib\snippets`) is created if it is missing and opened in File Explorer.
+2. Put a file named after a language (`python.json`, `javascript.json`, ...) or a `*.code-snippets` file there. In a `*.code-snippets` file, `"scope": "python,javascript"` on an entry chooses its languages (without it, every language).
+3. Choose **Reload Snippets** from `F1` (also after you change a file).
+
+```jsonc
+{
+  // Comments are allowed
+  "Print to console": {
+    "prefix": "log",
+    "body": ["print(\"${TM_FILENAME_BASE}\", ${1:value})", "$0"],
+    "description": "Print with the file name"
+  },
+}
+```
+
+- Only `prefix` (a string or a list of strings), `body` (a string or a list of lines) and `description` are read. `//` and `/* */` comments and trailing commas are allowed.
+- In `body` you can use the fields `$1` `${1:default}` `$0` and the variables `$TM_FILENAME`, `$TM_FILENAME_BASE`, `$TM_DIRECTORY`, `$TM_FILEPATH`, `$TM_LINE_NUMBER`, `$TM_LINE_INDEX`, `$TM_CURRENT_LINE` and `$TM_SELECTED_TEXT` (always empty). Date, clipboard and random variables, variable transforms and choices are not supported (the default text is inserted).
+- When you open the completion list by hand (`Ctrl+Space`), your snippets are listed after the language server's suggestions with the mark `s`. The snippets folder is read only when the completion list opens for the first time (including when a language server opens it as you type) and when you choose **Reload Snippets**; pressing `Tab` alone never reads it. So after Nib starts, `Tab` expands nothing until the list has opened once or you choose **Reload Snippets**.
+- In ordinary mode, `Tab` expands a snippet when the word before the caret is its prefix (with the same case). With the completion list open, while filling in a snippet's fields or with a selection, `Tab` works as before. To turn it off, use **Expand Snippets with Tab** in **Settings** or `:set nosnippettab`.
+- In Vim INSERT mode, `Tab` inserts a tab by default. To expand snippets, turn on **Expand Snippets with Tab (Vim)** or `:set snippettabvim`. Snippets are not expanded while a macro is recorded or replayed, in `:normal!` or while the input method is composing.
+- A file can be up to 1 MiB, with up to 64 files, 2048 snippets in all and 64 KiB for one `body`. Anything over the limits and files in the wrong shape are not read, and one line names the file (other files and your settings are not affected).
+- The folder is not watched, so choose **Reload Snippets** after you change a file.
+
 ## See information about a name and go to its definition
 
 | To do this | Basic mode | Vim mode | What happens |

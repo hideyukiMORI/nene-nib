@@ -571,6 +571,44 @@ void verify_ordinary_other_endings()
     static_cast<void>(panes.controller().apply_frame(app::SwitchPane{}));
     expect(!active(panes), "the caret of the other pane outside the fields ends the snippet");
 }
+
+// 行頭の Tab の写しは字下げの 1 段（vim_shift_columns の 1 本・sw=0 は tabstop に従う・#2264 の
+// 2 回目のレビュー M1）。通常モードの入口と Vim の言語サーバーの確定の両方。
+constexpr std::string_view block_item =
+    R"([{"label":"call","insertTextFormat":2,"insertText":"call {\n\t$0\n}"}])";
+
+[[nodiscard]] std::string ordinary_block(std::string_view ex)
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "", false);
+    static_cast<void>(run_ex(editing.controller(), std::string(ex)));
+    editing.controller().insert_snippet(core::OffsetRange{core::Offset{0}, core::Offset{0}},
+                                        "if (${1:c}) {\n\t$0\n}");
+    return text_of(editing);
+}
+
+[[nodiscard]] std::string vim_block(std::string_view ex)
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", true);
+    static_cast<void>(run_ex(editing.controller(), std::string(ex)));
+    pressed(editing, "ox.");
+    answer(editing, block_item);
+    pressed(editing, "<Tab>");
+    return body(editing);
+}
+
+void verify_indent_steps()
+{
+    expect(ordinary_block("set sw=0 et") == "if (c) {|        |}" &&
+               ordinary_block("set sw=0 noet") == "if (c) {|\t|}" &&
+               ordinary_block("set sw=2 et") == "if (c) {|  |}",
+           "a leading tab follows shiftwidth, and tabstop when shiftwidth is 0");
+    expect(vim_block("set sw=0 et") == "int main() {}\nx.call {\n        \n}\n" &&
+               vim_block("set sw=0 noet") == "int main() {}\nx.call {\n\t\n}\n" &&
+               vim_block("set sw=2 et") == "int main() {}\nx.call {\n  \n}\n",
+           "the Vim commit of a server snippet takes the same indent step");
+}
 } // namespace
 
 void verify_completion_snippets()
@@ -579,6 +617,7 @@ void verify_completion_snippets()
     verify_ordinary_endings();
     verify_switch_off();
     verify_indent_and_entry();
+    verify_indent_steps();
     verify_vim_walk();
     verify_vim_escape_and_recording();
     verify_ordinary_final_stop();

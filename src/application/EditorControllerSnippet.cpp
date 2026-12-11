@@ -21,6 +21,7 @@
 #include "SelectionAnchoring.hpp"
 #include "SnippetFieldClear.hpp"
 #include "SnippetFields.hpp"
+#include "VimIndent.hpp"
 #include "VimKey.hpp"
 #include "VimMode.hpp"
 #include "VimSpecialKey.hpp"
@@ -91,17 +92,33 @@ std::string EditorController::indent_at(core::Offset at) const
 
 void EditorController::insert_snippet(const core::OffsetRange &range, std::string_view body)
 {
-    const core::LspSnippet read = core::lsp_snippet(body);
+    insert_read_snippet(range, core::lsp_snippet(body));
+}
+
+void EditorController::insert_read_snippet(const core::OffsetRange &range,
+                                           const core::LspSnippet &read)
+{
     insert_placed_snippet(range, read.text,
                           snippets_on() ? std::span<const core::LspSnippetStop>{read.stops}
                                         : std::span<const core::LspSnippetStop>{});
 }
 
+std::string EditorController::indent_step() const
+{
+    const core::VimIndent &indent = state_.vim_indent();
+    // 1 段の幅は vim_shift_columns の 1 本（sw=0 は tabstop に従う・#2264 の 2 回目のレビュー
+    // M1）。
+    return indent.expand_tab ? std::string(core::vim_shift_columns(indent), ' ')
+                             : std::string("\t");
+}
+
 void EditorController::insert_placed_snippet(const core::OffsetRange &range, std::string_view text,
                                              std::span<const core::LspSnippetStop> stops)
 {
+    const std::string indent = indent_at(range.begin);
+    const std::string step = indent_step();
     const core::LspSnippet placed = core::lsp_snippet_placed(
-        text, stops, indent_at(range.begin), core::newline_of(state_.line_ending()));
+        text, stops, core::SnippetPlacement{indent, core::newline_of(state_.line_ending()), step});
     replace(range, placed.text, core::EditBoundary::separate);
     begin_snippet(range.begin, placed.stops);
 }

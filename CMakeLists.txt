@@ -80,7 +80,7 @@ nenenib_target(nenenib_core core STATIC
     src/core/LspFrames.cpp src/core/LspMessages.cpp src/core/LspPosition.cpp src/core/LspLanguageId.cpp
     src/core/KnownLanguageServers.cpp
     src/core/LspDiagnostics.cpp src/core/DiagnosticEdits.cpp src/core/DiagnosticCounts.cpp
-    src/core/LspJsonRead.cpp src/core/LspPositionJson.cpp src/core/LspAnswers.cpp src/core/LspSymbols.cpp src/core/LspSignatureHelp.cpp src/core/LspFormatting.cpp src/core/LspWorkspaceEdits.cpp src/core/LspRename.cpp src/core/LspCodeActions.cpp src/core/LspSnippet.cpp src/core/SnippetFields.cpp src/core/FileUri.cpp src/core/FileUrl.cpp src/core/PercentDecoding.cpp
+    src/core/LspJsonRead.cpp src/core/LspPositionJson.cpp src/core/LspAnswers.cpp src/core/LspSymbols.cpp src/core/LspSignatureHelp.cpp src/core/LspFormatting.cpp src/core/LspWorkspaceEdits.cpp src/core/LspRename.cpp src/core/LspCodeActions.cpp src/core/LspSnippet.cpp src/core/SnippetFields.cpp src/core/JsoncText.cpp src/core/UserSnippetRead.cpp src/core/FileUri.cpp src/core/FileUrl.cpp src/core/PercentDecoding.cpp
     src/core/NoticeLine.cpp src/core/DiagnosticNotice.cpp src/core/DiagnosticJump.cpp src/core/LspShowMessage.cpp src/core/DiagnosticColor.cpp
     src/core/LspProgress.cpp src/core/ServerLogLine.cpp)
 # 版を core へ渡すのはこの 1 行だけ（AppIdentity.cpp の翻訳単位だけ・D90・#1677・CNF-007 が照合する）。
@@ -111,7 +111,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerMarks.cpp
     src/application/EditorControllerLanguageServerRows.cpp
     src/application/EditorControllerReferences.cpp src/application/EditorControllerSignature.cpp
-    src/application/EditorControllerFormatting.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp
+    src/application/EditorControllerFormatting.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp
     src/application/EditorControllerRename.cpp src/application/EditorControllerWorkspaceEdit.cpp
     src/application/EditorControllerCodeActions.cpp
     src/application/DiagnosticLines.cpp src/application/LastResortPlan.cpp)
@@ -220,6 +220,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/CompletionFaceTests.cpp tests/unit/VimInsertCompletionTests.cpp
     tests/unit/CompletionConfirmTests.cpp
     tests/unit/SnippetStopsTests.cpp
+    tests/unit/UserSnippetReadTests.cpp tests/unit/UserSnippetFlowTests.cpp
     tests/unit/HistoryTests.cpp
     tests/unit/BackgroundWorkTests.cpp
     tests/unit/OpenAsyncTests.cpp
@@ -323,7 +324,7 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/MarkdownShelf.cpp src/adapters/win32/Win32MarkdownAdapter.cpp
     src/adapters/win32/ImageShelf.cpp src/adapters/win32/ImageFileRead.cpp
     src/adapters/win32/ImageDecode.cpp src/adapters/win32/Win32ImageAdapter.cpp
-    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/FileEntryCalls.cpp src/adapters/win32/TrashCall.cpp src/adapters/win32/TrashProgressSink.cpp src/adapters/win32/TrashShelf.cpp src/adapters/win32/Win32FileEntryAdapter.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/Win32StartListAdapter.cpp
+    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/FileEntryCalls.cpp src/adapters/win32/TrashCall.cpp src/adapters/win32/TrashProgressSink.cpp src/adapters/win32/TrashShelf.cpp src/adapters/win32/Win32FileEntryAdapter.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/Win32StartListAdapter.cpp src/adapters/win32/SnippetShelf.cpp src/adapters/win32/SnippetFolderCalls.cpp src/adapters/win32/Win32SnippetAdapter.cpp
     src/adapters/win32/LinkOpenShelf.cpp src/adapters/win32/LinkOpenCall.cpp src/adapters/win32/Win32LinkOpenAdapter.cpp src/adapters/win32/LanguageRootShelf.cpp src/adapters/win32/Win32LanguageRootAdapter.cpp
     src/adapters/win32/AutosaveCodec.cpp src/adapters/win32/AutosaveFolder.cpp
     src/adapters/win32/AutosaveShelf.cpp
@@ -444,6 +445,17 @@ nenenib_link(nib_file_entry_tests nenenib_application)
 nenenib_link(nib_file_entry_tests nenenib_adapters)
 add_test(NAME nib_adapters_file_entries COMMAND nib_file_entry_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(nib_adapters_file_entries PROPERTIES TIMEOUT 60)
+
+# ADR 0205（#2264）: 自分で登録するスニペットのフォルダの読みを本物のフォルダで試す（無いフォルダ・
+# MAX_PATH を越える経路・読めないファイル・大きすぎるファイル）。エクスプローラーで開く道は呼ばない。
+# 名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
+nenenib_target(nib_snippet_adapter_tests adapter_tests EXECUTABLE tests/adapters/SnippetAdapterTests.cpp
+    tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_snippet_adapter_tests nenenib_core)
+nenenib_link(nib_snippet_adapter_tests nenenib_application)
+nenenib_link(nib_snippet_adapter_tests nenenib_adapters)
+add_test(NAME nib_adapters_snippets COMMAND nib_snippet_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(nib_adapters_snippets PROPERTIES TIMEOUT 60)
 
 # Issue #498: MAX_PATH を超える経路の書く・読む・置き換え・列挙・消すを本物のフォルダで測る。
 # 名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。列挙はワーカー 1 本の合図だけを待つ。

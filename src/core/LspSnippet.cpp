@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -157,11 +159,36 @@ void record(LspSnippetReading &reading, std::uint32_t number, std::size_t begin)
     return next;
 }
 
-// `${N:` / `${NAME:` を開く（end は名前の後ろの `:`）。
-[[nodiscard]] std::size_t opened(std::size_t end, std::optional<std::uint32_t> number,
-                                 LspSnippetReading &reading)
+// 変数の値を平文に足す 1 か所。足すと lsp_snippet_text_limit を越えるなら足さずに印を立てる
+// （#2264 の 2 回目のレビュー M2）。
+void append_value(LspSnippetReading &reading, std::string_view value)
 {
-    reading.opens.emplace_back(number, reading.out.text.size(), reading.order);
+    if (value.size() >
+        lsp_snippet_text_limit - std::min(lsp_snippet_text_limit, reading.out.text.size()))
+    {
+        reading.overflowed = true;
+        return;
+    }
+    reading.out.text.append(value);
+}
+
+// 変数 name の値（ADR 0205 の決定 6）。表に無い変数と値が空の変数は値なし。
+[[nodiscard]] std::optional<std::string_view> variable_value(const LspSnippetReading &reading,
+                                                             std::string_view name) noexcept
+{
+    const auto found = std::ranges::find(reading.variables, name, &SnippetVariable::name);
+    if (found == reading.variables.end() || found->value.empty())
+    {
+        return std::nullopt;
+    }
+    return std::string_view{found->value};
+}
+
+// `${N:` / `${NAME:` を開く（end は名前の後ろの `:`・value は値のある変数の値）。
+[[nodiscard]] std::size_t opened(std::size_t end, std::optional<std::uint32_t> number,
+                                 std::optional<std::string_view> value, LspSnippetReading &reading)
+{
+    reading.opens.emplace_back(number, reading.out.text.size(), reading.order, value);
     ++reading.order;
     reading.deepest = std::max(reading.deepest, reading.opens.size());
     return end + 1U;
@@ -177,15 +204,18 @@ void record(LspSnippetReading &reading, std::uint32_t number, std::size_t begin)
     }
     const std::optional<std::uint32_t> number =
         digit(text[at]) ? std::optional{number_of(text, at, end)} : std::nullopt;
+    const std::optional<std::string_view> value =
+        number.has_value() ? std::nullopt : variable_value(reading, text.substr(at, end - at));
     switch (text[end])
     {
     case ':':
-        return opened(end, number, reading);
+        return opened(end, number, value, reading);
     case '}':
         if (number.has_value())
         {
             record(reading, number.value(), reading.out.text.size());
         }
+        append_value(reading, value.value_or(std::string_view{}));
         return end + 1U;
     case '|':
         return chosen(text, end, number, reading);
@@ -210,14 +240,43 @@ void record(LspSnippetReading &reading, std::uint32_t number, std::size_t begin)
     {
         record(reading, number_of(text, at + 1U, end), reading.out.text.size());
     }
+    else if (end > at + 1U)
+    {
+        append_value(reading,
+                     variable_value(reading, text.substr(at + 1U, end - at - 1U)).value_or(""));
+    }
     return end;
 }
 
-// 閉じる `}`。開いた印が番号つきなら場所を 1 つ置く（印の順は開いたときの順）。
+// 値のある変数の既定の字（begin から後ろ）とその中の場所（order より後に開いた物）を捨てて値を
+// 入れる（ADR 0205 の決定 6）。
+void replaced_default(LspSnippetReading &reading, std::size_t begin, std::size_t order,
+                      std::string_view value)
+{
+    reading.out.text.resize(begin);
+    std::vector<LspSnippetStop> kept;
+    for (const LspSnippetStop &stop : reading.out.stops)
+    {
+        if (stop.order < order)
+        {
+            kept.push_back(stop);
+        }
+    }
+    reading.out.stops = std::move(kept);
+    append_value(reading, value);
+}
+
+// 閉じる `}`。開いた印が番号つきなら場所を 1 つ置く（印の順は開いたときの順）。値のある変数なら
+// 既定の字を値で置き換える。
 void closed(LspSnippetReading &reading)
 {
-    const auto [number, begin, order] = reading.opens.back();
+    const auto [number, begin, order, value] = reading.opens.back();
     reading.opens.pop_back();
+    if (value.has_value())
+    {
+        replaced_default(reading, begin, order, value.value());
+        return;
+    }
     if (number.has_value())
     {
         reading.out.stops.push_back(
@@ -292,12 +351,23 @@ void ordered_stops(LspSnippetReading &reading)
 
 LspSnippet lsp_snippet(std::string_view snippet)
 {
+    return lsp_snippet(snippet, {});
+}
+
+LspSnippet lsp_snippet(std::string_view snippet, std::span<const SnippetVariable> variables)
+{
     LspSnippetReading reading{};
+    reading.variables = variables;
     reading.out.text.reserve(snippet.size());
     std::size_t index = 0;
     while (index < snippet.size())
     {
         index = snippet_step(snippet, index, reading);
+    }
+    if (reading.overflowed)
+    {
+        // 値で上限を越えたら変数を埋めずに読む（平文は本文より長くならない）。
+        return lsp_snippet(snippet);
     }
     ordered_stops(reading);
     // 閉じていない印・深すぎる入れ子・多すぎる場所は平文（場所なし）。
@@ -314,24 +384,69 @@ std::string lsp_snippet_text(std::string_view snippet)
     return lsp_snippet(snippet).text;
 }
 
-LspSnippet lsp_snippet_placed(std::string_view text, std::span<const LspSnippetStop> stops,
-                              std::string_view indent, std::string_view newline)
+namespace
 {
+// 写した字の大きさ（字を作らずに数える）。
+[[nodiscard]] std::size_t placed_size(std::string_view text, const SnippetPlacement &placement)
+{
+    std::size_t size = 0;
+    bool line_head = false;
+    for (const char byte : text)
+    {
+        if (byte == '\n')
+        {
+            size += placement.newline.size() + placement.indent.size();
+        }
+        else if (byte == '\t' && line_head)
+        {
+            size += placement.tab_step.size();
+        }
+        else if (byte != '\r')
+        {
+            ++size;
+        }
+        line_head = byte == '\n' || (line_head && (byte == '\t' || byte == '\r'));
+    }
+    return size;
+}
+
+// 写しが上限を越えるなら字下げを足さない形（字は本文の大きさの 2 倍まで・M2）。
+[[nodiscard]] SnippetPlacement bounded_placement(std::string_view text,
+                                                 const SnippetPlacement &placement)
+{
+    if (placed_size(text, placement) <= lsp_snippet_text_limit)
+    {
+        return placement;
+    }
+    return SnippetPlacement{std::string_view{}, placement.newline, std::string_view{"\t"}};
+}
+} // namespace
+
+LspSnippet lsp_snippet_placed(std::string_view text, std::span<const LspSnippetStop> stops,
+                              const SnippetPlacement &placement)
+{
+    const SnippetPlacement used = bounded_placement(text, placement);
     LspSnippet out;
     std::vector<std::size_t> moved(text.size() + 1U);
+    bool line_head = false;
     for (std::size_t index = 0; index < text.size(); ++index)
     {
         moved[index] = out.text.size();
         const char byte = text[index];
         if (byte == '\n')
         {
-            out.text.append(newline);
-            out.text.append(indent);
+            out.text.append(used.newline);
+            out.text.append(used.indent);
+        }
+        else if (byte == '\t' && line_head)
+        {
+            out.text.append(used.tab_step);
         }
         else if (byte != '\r')
         {
             out.text.push_back(byte);
         }
+        line_head = byte == '\n' || (line_head && (byte == '\t' || byte == '\r'));
     }
     moved[text.size()] = out.text.size();
     out.stops.reserve(stops.size());
