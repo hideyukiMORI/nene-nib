@@ -172,6 +172,8 @@ constexpr auto fixed_candidates =
                                      "set noquicksuggest",
                                      "set quicksuggestvim",
                                      "set noquicksuggestvim",
+                                     "set autoimport",
+                                     "set noautoimport",
                                      "edit",
                                      "buffer",
                                      "ls",

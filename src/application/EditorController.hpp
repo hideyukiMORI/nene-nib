@@ -14,6 +14,7 @@
 #include "CommandPalette.hpp"
 #include "CompletionCommitKey.hpp"
 #include "CompletionDirection.hpp"
+#include "CompletionEditPlan.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionList.hpp"
 #include "CompletionOpening.hpp"
@@ -2157,12 +2158,32 @@ class EditorController final
     // 上限のため 1 行にまとめた）。
     void settle_completion_and_snippet();
     // Vim の engine の補完の確定（index は engine
-    // の語の位置）の前に、確定で入る候補と語の頭を引く。
+    // の語の位置）の前に、確定で入る候補と語の頭を引く（スニペットか追加の編集を持つ候補だけ）。
     [[nodiscard]] std::optional<std::pair<core::Offset, core::CompletionEntry>>
     vim_snippet_choice(std::optional<std::size_t> index) const;
-    // engine の確定の後に、その候補がスニペットなら穴埋めを始める。
+    // engine の確定の後に、その候補の追加の編集を当て（#2266）、スニペットなら穴埋めを始める。
     void
     begin_vim_snippet(const std::optional<std::pair<core::Offset, core::CompletionEntry>> &choice);
+
+    // -------------------------------------------
+    // 補完の確定の追加の編集（#2266・EditorControllerAdditionalEdits）。スイッチ autoimport が
+    // オンか。
+    [[nodiscard]] bool auto_import_on() const noexcept;
+    // 答えの候補の列（completion_entries_of の順）。スイッチがオフなら追加の編集を持つ候補を外す。
+    [[nodiscard]] std::vector<core::CompletionEntry>
+    server_entries(const core::LspCompletionList &list) const;
+    // 本体 main と候補の追加の編集を 1 つの列に組む（core::completion_edit_plan の 1 本）。追加の
+    // 編集が無い・スイッチがオフ・検査に外れたら値なし（本体だけを当てる）。
+    [[nodiscard]] std::optional<core::CompletionEditPlan>
+    additional_edit_plan(const core::VimBlockEdit &main, const core::CompletionEntry &entry,
+                         std::optional<core::Offset> fresh_from) const;
+    // 通常モードの確定の編集（range を text で置き換える・スニペットなら穴埋め・追加の編集が
+    // あれば 1 つの undo の単位で一緒に）。
+    void commit_completion_entry(const core::OffsetRange &range, const std::string &text,
+                                 const core::CompletionEntry &entry);
+    // Vim の INSERT の確定の後の追加の編集（INSERT の単位に畳む）。本体の新しい頭を返す。
+    [[nodiscard]] core::Offset apply_vim_additional_edits(core::Offset origin,
+                                                          const core::CompletionEntry &entry);
 
     // ---------------------------------------------------------------- 設定の面（ADR 0170・#1016）
     // EditorControllerSettings.cpp の群だけが settings_ を読み書きする（2026-11-18 の追補 2）。

@@ -83,8 +83,8 @@ constexpr std::size_t shown_lines = 4;
 
 [[nodiscard]] core::LspCompletionItem item(std::string label, std::string sort)
 {
-    return core::LspCompletionItem{label, std::nullopt, {},           std::move(sort),
-                                   label, label,        std::nullopt, std::nullopt};
+    return core::LspCompletionItem{label,        std::nullopt, {}, std::move(sort), label, label,
+                                   std::nullopt, std::nullopt, {}};
 }
 
 [[nodiscard]] std::vector<std::string> labels_of(const std::vector<CompletionEntry> &entries)
@@ -771,6 +771,7 @@ void verify_completion_face_contracts()
     verify_vim_insert_completion();
     verify_completion_confirm();
     verify_completion_snippets();
+    verify_completion_additional_edits();
     verify_ghost_text();
     verify_quick_suggest();
 }

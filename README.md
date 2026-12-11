@@ -507,7 +507,13 @@ records in `docs/quality/`.
   Shift+Tab move between the fields, and the last field, Esc or a caret outside the fields ends it. Vim INSERT mode
   stays in INSERT and the first character typed in an untouched field replaces its default text; while a macro is
   recorded the plain text is inserted as before. Turn it off with `:set nosnippets`, the settings drawer or
-  `features=no_snippets`. The settings
+  `features=no_snippets`. *New in 1.4.0*: completion auto import (#2266, on by default, ADR 0200 stage 3): the
+  `additionalTextEdits` of a completion (an import at the top of the file, the receiver removed by a postfix
+  completion such as rust-analyzer's `x.if`) are applied with the accepted text as one undo unit; an answer
+  against the LSP rules (overlapping or outside the document) inserts the accepted text only. Vim INSERT applies
+  them on Tab, Enter, Ctrl-y or a click, not on the implicit commit of Ctrl-n and not in replays or `.`. Turn it
+  off with `:set noautoimport`, the settings drawer or `features=no_autoimport` (completions with extra edits
+  are then left out of the list). The settings
   drawer's language-server section lists the servers found on the PC and writes the command line when one is
   chosen. `:LspLog` or the F1 operation "Open Language Server Log" opens the servers' error output and messages
   in an untitled tab, and the status bar shows a server's progress next to the diagnostics count. The editor

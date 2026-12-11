@@ -637,7 +637,7 @@ void EditorController::merge_completion_answer(CompletionSession &session,
         session.stepped && has_rows(session)
             ? std::optional{session.entries.at(session.shown.at(session.selected))}
             : std::nullopt;
-    session.server = core::completion_entries_of(list);
+    session.server = server_entries(list);
     session.incomplete = list.incomplete;
     session.awaiting = false;
     arrange(session, typed);
@@ -751,21 +751,11 @@ void EditorController::accept(const ChooseCompletion &intent)
         return;
     }
     const auto [range, text] = completion_edit(session, row.value());
-    // スニペットの候補は穴埋めで入れる（#2258・スイッチがオフなら今までどおりの平文）。
-    const core::CompletionEntry &entry = session.entries.at(session.shown.at(row.value()));
-    if (snippets_on() && entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty())
-    {
-        const std::string insert = entry.insert;
-        const std::vector<core::LspSnippetStop> stops = entry.snippet_stops.value();
-        close_completion();
-        insert_placed_snippet(range, insert, stops);
-        return;
-    }
+    // スニペットの候補は穴埋めで入れ（#2258・スイッチがオフなら今までどおりの平文）、追加の編集は
+    // 一緒に当てる（#2266）。面は先に閉じるので候補は写して持つ。
+    const core::CompletionEntry entry = session.entries.at(session.shown.at(row.value()));
     close_completion();
-    if (state_.text().text_range(range.begin, range.end) != text)
-    {
-        replace(range, text, core::EditBoundary::separate);
-    }
+    commit_completion_entry(range, text, entry);
 }
 
 void EditorController::accept(const CloseCompletion &)
@@ -1239,7 +1229,7 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
     {
         return;
     }
-    const std::vector<core::CompletionEntry> answered = core::completion_entries_of(list);
+    const std::vector<core::CompletionEntry> answered = server_entries(list);
     std::vector<core::CompletionEntry> server;
     for (const std::size_t position : core::completion_matches(answered, engine->original))
     {

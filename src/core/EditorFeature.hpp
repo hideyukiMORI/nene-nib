@@ -51,6 +51,10 @@ enum class EditorFeature : std::uint8_t
     // `features=quicksuggest`（既定オン）、Vim の INSERT は
     // `features=quicksuggestvim`（既定オフ）。
     quick_suggest,
-    quick_suggest_vim
+    quick_suggest_vim,
+    // 補完の確定で `additionalTextEdits`（自動の
+    // import・後置の補完の受け手を消す編集）を一緒に当てる （ADR 0200 の 2026-12-11 の追補・段
+    // 3・#2266・`features=autoimport`・既定オン）。オフの間は 追加の編集を持つ候補を面に出さない。
+    auto_import
 };
 } // namespace nenenib::core

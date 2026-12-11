@@ -2,6 +2,7 @@
 
 #include "LspRange.hpp"
 #include "LspSnippetStop.hpp"
+#include "LspTextEdit.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -17,7 +18,8 @@ namespace nenenib::core
 // 項目は `$0` `${1:x}` の印を外した形）。edit_range は `textEdit` の範囲（`InsertReplaceEdit` は
 // insert の範囲・無ければ値なし・位置は要求を出した版の本文の上）。snippet_stops はスニペット形式の
 // 項目の場所の列（insert_text の中の位置・core::lsp_snippet の stops・壊れた形は空・#2258）で、
-// スニペット形式でなければ値なし。公開 aggregate（CPP-003）。
+// スニペット形式でなければ値なし。additional_edits は `additionalTextEdits`（届いた順・位置は要求を
+// 出した版の本文の上・無い・崩れた形は空・#2266）。公開 aggregate（CPP-003）。
 struct LspCompletionItem
 {
     std::string label;
@@ -28,5 +30,6 @@ struct LspCompletionItem
     std::string insert_text;
     std::optional<LspRange> edit_range;
     std::optional<std::vector<LspSnippetStop>> snippet_stops;
+    std::vector<LspTextEdit> additional_edits;
 };
 } // namespace nenenib::core

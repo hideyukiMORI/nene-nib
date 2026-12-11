@@ -23,7 +23,7 @@ namespace nenenib::core
 // （#1835 のレビュー R4）。面の行はこの表の 1 つから作り、ui は frame の値を読むだけ。
 // 折り返しは「編集」の節、言語サーバーのオン・オフは「機能」の節（要約と組の下に印のある行が並ぶ・
 // #1836 の差し戻し）。「言語サーバー」の節は行を持たず、言語ごとのコマンド（読むだけ）だけが並ぶ。
-inline constexpr std::array<SettingsRow, 40> settings_rows{{
+inline constexpr std::array<SettingsRow, 41> settings_rows{{
     {SettingsSection::display, SettingsValue::theme},
     {SettingsSection::display, SettingsValue::ui_language},
     {SettingsSection::display, EditorFeature::guide},
@@ -54,6 +54,7 @@ inline constexpr std::array<SettingsRow, 40> settings_rows{{
     {SettingsSection::editing, EditorFeature::quick_suggest_vim},
     {SettingsSection::editing, EditorFeature::drag_drop},
     {SettingsSection::editing, EditorFeature::snippets},
+    {SettingsSection::editing, EditorFeature::auto_import},
     // Vim の字下げの既定の 2 行とクリップボードの共有は節の最後（ADR 0196 と ADR 0051 の
     // 2026-12-09 の追補・設計席の裁定 2026-12-10）。
     {SettingsSection::editing, SettingsValue::shift_width},

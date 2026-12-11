@@ -1,0 +1,549 @@
+// 補完の確定の `additionalTextEdits`（#2266・ADR 0200 の 2026-12-11 の追補・段 3 の自動の
+// import）。core の組み方（completion_edit_plan・--lsp-answers の中）と、application の確定の道
+// （--completion-face の中: 通常モード・Vim の INSERT・録画・undo 1 回・穴埋めとの組・CRLF・全角・
+// 重なる・範囲の外・スイッチのオフ・2 枠）。替え玉 ScriptedLanguageServer だけを使う。
+#include "CaretMotion.hpp"
+#include "ChooseCompletion.hpp"
+#include "CompletionEditPlan.hpp"
+#include "CompletionEditRequest.hpp"
+#include "CompletionEdits.hpp"
+#include "EditMode.hpp"
+#include "Editing.hpp"
+#include "EditorFeature.hpp"
+#include "EditorSettings.hpp"
+#include "FeatureCosts.hpp"
+#include "FilePath.hpp"
+#include "HistoryAction.hpp"
+#include "HistoryDirection.hpp"
+#include "InsertText.hpp"
+#include "JsonNull.hpp"
+#include "JsonParse.hpp"
+#include "JsonValue.hpp"
+#include "LspAnswers.hpp"
+#include "LspPosition.hpp"
+#include "LspPositionEncoding.hpp"
+#include "LspRange.hpp"
+#include "LspTextEdit.hpp"
+#include "MoveCaret.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
+#include "OpenDocument.hpp"
+#include "Scopes.hpp"
+#include "SelectEditMode.hpp"
+#include "SelectionAnchoring.hpp"
+#include "SelectionPresence.hpp"
+#include "ServerMessage.hpp"
+#include "ServerStarted.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
+#include "SwitchPane.hpp"
+#include "TestSupport.hpp"
+#include "TextBuffer.hpp"
+#include "VimBlockEdit.hpp"
+#include "VimKey.hpp"
+#include "VimKeyPress.hpp"
+#include "VimMode.hpp"
+#include "VimRegister.hpp"
+#include "VimState.hpp"
+#include "VimTestSupport.hpp"
+#include "VisibleLines.hpp"
+#include "WorkCompleted.hpp"
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace nenenib::tests
+{
+namespace
+{
+namespace app = nenenib::application;
+namespace core = nenenib::core;
+
+// ------------------------------------------------------------------ core の組み方
+
+[[nodiscard]] core::LspTextEdit edit_of(std::size_t line, std::size_t start, std::size_t end,
+                                        std::string text)
+{
+    return core::LspTextEdit{
+        .range = core::LspRange{.start = core::LspPosition{.line = line, .character = start},
+                                .end = core::LspPosition{.line = line, .character = end}},
+        .new_text = std::move(text)};
+}
+
+[[nodiscard]] core::VimBlockEdit main_of(std::size_t begin, std::size_t end, std::string text)
+{
+    return core::VimBlockEdit{.range = core::OffsetRange{core::Offset{begin}, core::Offset{end}},
+                              .utf8 = std::move(text)};
+}
+
+// 組んだ列を本文に当てた結果（重ならない・順の列を後ろから当てる）。
+[[nodiscard]] std::string applied_plan(std::string text, const core::CompletionEditPlan &plan)
+{
+    for (auto piece = plan.pieces.rbegin(); piece != plan.pieces.rend(); ++piece)
+    {
+        text.replace(piece->range.begin.value, piece->range.end.value - piece->range.begin.value,
+                     piece->utf8);
+    }
+    return text;
+}
+
+// 本体と追加の編集の外の条件（既定は UTF-8・fresh_from なし・上限なし）。本体と追加の編集は
+// plan_for が置く。
+[[nodiscard]] core::CompletionEditRequest
+conditions(std::optional<core::Offset> fresh_from = std::nullopt,
+           core::LspPositionEncoding encoding = core::LspPositionEncoding::utf8,
+           std::size_t limit = SIZE_MAX)
+{
+    return core::CompletionEditRequest{.main = {},
+                                       .additional = {},
+                                       .encoding = encoding,
+                                       .fresh_from = fresh_from,
+                                       .limit = limit};
+}
+
+[[nodiscard]] std::optional<core::CompletionEditPlan>
+plan_for(const core::TextBuffer &text, const core::VimBlockEdit &main,
+         const std::vector<core::LspTextEdit> &additional,
+         core::CompletionEditRequest request = conditions())
+{
+    request.main = main;
+    request.additional = additional;
+    return core::completion_edit_plan(text, request);
+}
+
+void verify_plan_shapes()
+{
+    // 0: "import a\n" (0..9)、1: "x.if" (9..13)。本体は `if`（11..13）を置き換える。
+    const std::string source = "import a\nx.if";
+    const auto text = core::TextBuffer::from_utf8(source).value();
+    const auto main = main_of(11, 13, "if x {}");
+    const auto postfix = plan_for(text, main, {edit_of(1, 0, 2, "")});
+    expect(postfix.has_value() && applied_plan(source, postfix.value()) == "import a\nif x {}" &&
+               postfix.value().main_at == core::Offset{9},
+           "an edit that ends where the main edit begins (the postfix receiver) goes before it and "
+           "moves the main edit back");
+    const auto both =
+        plan_for(text, main, {edit_of(0, 8, 8, "\nimport b"), edit_of(0, 0, 0, "// h\n")});
+    expect(both.has_value() &&
+               applied_plan(source, both.value()) == "// h\nimport a\nimport b\nx.if x {}" &&
+               both.value().main_at == core::Offset{25} && both.value().pieces.size() == 3U,
+           "several edits before the main edit are sorted by their place and shift it");
+    expect(!plan_for(text, main, {edit_of(0, 0, 0, "a"), edit_of(0, 0, 0, "b")}).has_value(),
+           "two inserts at the same place overlap (LSP: including the same insert position)");
+    expect(!plan_for(text, main, {edit_of(0, 0, 3, "a"), edit_of(0, 2, 5, "b")}).has_value(),
+           "additional edits that overlap each other are refused");
+    expect(!plan_for(text, main, {edit_of(1, 2, 2, "y")}).has_value() &&
+               !plan_for(text, main, {edit_of(1, 1, 3, "")}).has_value(),
+           "an edit at the start of the main edit or across it is refused");
+    expect(!plan_for(text, main, {edit_of(1, 4, 4, "!")}).has_value(),
+           "an edit after the main edit is refused without a fresh_from");
+    expect(plan_for(text, main_of(0, 0, "z"), {edit_of(1, 4, 4, "!")}, conditions(core::Offset{9}))
+               .has_value(),
+           "an edit after fresh_from is kept");
+    expect(!plan_for(text, main, {edit_of(7, 0, 0, "far")}).has_value() &&
+               !plan_for(text, main, {edit_of(0, 3, 40, "")}).has_value(),
+           "a range outside the document (a line past the end or a column past the line) is "
+           "refused instead of being clamped");
+    expect(
+        !plan_for(text, main, {edit_of(0, 0, 0, "1234")},
+                  conditions(std::nullopt, core::LspPositionEncoding::utf8, source.size() + 8U))
+                .has_value() &&
+            plan_for(text, main, {edit_of(0, 0, 0, "1")},
+                     conditions(std::nullopt, core::LspPositionEncoding::utf8, source.size() + 6U))
+                .has_value(),
+        "the result must fit the document limit with the main edit counted");
+    const auto empty_main = plan_for(text, main_of(13, 13, "x"), {edit_of(0, 0, 0, "ab")});
+    expect(empty_main.has_value() && empty_main.value().main_at == core::Offset{15},
+           "an empty main edit is not moved by its own length");
+}
+
+void verify_plan_units()
+{
+    // UTF-16 の位置: 全角 2 字（各 3 バイト・1 単位）の行。
+    const std::string source = "// あい\nx";
+    const auto text = core::TextBuffer::from_utf8(source).value();
+    const auto wide = plan_for(text, main_of(10, 11, "xy"), {edit_of(0, 3, 5, "かき")},
+                               conditions(std::nullopt, core::LspPositionEncoding::utf16));
+    expect(wide.has_value() && applied_plan(source, wide.value()) == "// かき\nxy",
+           "UTF-16 positions of wide characters are turned into bytes by the one conversion");
+    expect(!plan_for(text, main_of(10, 11, "xy"), {edit_of(0, 3, 4, "")}).has_value(),
+           "a UTF-8 position inside a character is refused");
+    const std::vector<core::VimBlockEdit> pieces{main_of(0, 2, "abcd"), main_of(5, 5, "z"),
+                                                 main_of(8, 9, "")};
+    expect(core::offset_after_edits(pieces, core::Offset{5}) == core::Offset{8} &&
+               core::offset_after_edits(pieces, core::Offset{1}) == core::Offset{1} &&
+               core::offset_after_edits(pieces, core::Offset{10}) == core::Offset{12},
+           "offset_after_edits moves a place by the edits that end at or before it");
+}
+
+[[nodiscard]] core::JsonValue json(std::string_view text)
+{
+    auto parsed = core::parse_json(text);
+    expect(parsed.has_value(), "the test JSON parses");
+    return parsed.has_value() ? std::move(parsed).value() : core::JsonValue{core::JsonNull{}};
+}
+
+void verify_plan_reading()
+{
+    const auto items = core::lsp_completion_items(json(
+        R"([{"label":"a","additionalTextEdits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"#i\n"}]},)"
+        R"({"label":"b","additionalTextEdits":[{"newText":"x"}]},{"label":"c"}])"));
+    expect(items.has_value() && items.value().items.at(0).additional_edits.size() == 1U &&
+               items.value().items.at(0).additional_edits.front().new_text == "#i\n" &&
+               items.value().items.at(1).additional_edits.empty() &&
+               items.value().items.at(2).additional_edits.empty(),
+           "additionalTextEdits are read; a broken list is dropped whole and the item stays");
+}
+
+// ------------------------------------------------------------------ application の確定の道
+
+constexpr std::string_view source_path = "C:\\work\\main.cpp";
+constexpr std::string_view clangd_command = R"("C:\LLVM\bin\clangd.exe" --log=error)";
+constexpr std::string_view utf8_answer =
+    R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["."]}}}})";
+constexpr std::string_view utf16_answer =
+    R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"textDocumentSync":2,"completionProvider":{"triggerCharacters":["."]}}}})";
+constexpr std::string_view completion_method = "textDocument/completion";
+constexpr std::size_t shown_lines = 6;
+
+// 0 行目の頭に `#include <fake>` の 1 行を足す候補。
+constexpr std::string_view import_item =
+    R"([{"label":"fakeimport","insertText":"fakeimport","additionalTextEdits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"#include <fake>\n"}]}])";
+
+[[nodiscard]] std::string item_with(std::string_view edits)
+{
+    return R"([{"label":"fakeimport","insertText":"fakeimport","additionalTextEdits":)" +
+           std::string(edits) + "}]";
+}
+
+[[nodiscard]] std::string range_json(std::size_t line, std::size_t start, std::size_t end)
+{
+    return R"({"start":{"line":)" + std::to_string(line) + R"(,"character":)" +
+           std::to_string(start) + R"(},"end":{"line":)" + std::to_string(line) +
+           R"(,"character":)" + std::to_string(end) + "}}";
+}
+
+[[nodiscard]] std::string edit_json(std::size_t line, std::size_t start, std::size_t end,
+                                    std::string_view text)
+{
+    return R"({"range":)" + range_json(line, start, end) + R"(,"newText":")" + std::string(text) +
+           R"("})";
+}
+
+[[nodiscard]] SettingsReading lsp_settings(bool auto_import, bool snippets = true)
+{
+    auto settings = core::default_editor_settings();
+    settings.lsp = true;
+    settings.lsp_commands = {{"cpp", std::string{clangd_command}}};
+    settings =
+        core::feature_set(std::move(settings), core::EditorFeature::auto_import, auto_import);
+    settings = core::feature_set(std::move(settings), core::EditorFeature::snippets, snippets);
+    // 打ち始めの面の要求を混ぜない（送った要求の最後に答える）。
+    settings = core::feature_set(std::move(settings), core::EditorFeature::quick_suggest, false);
+    return SettingsReading{std::optional<core::EditorSettings>{std::move(settings)}};
+}
+
+void capable(Editing &editing, std::string_view text, bool vim,
+             std::string_view answer = utf8_answer)
+{
+    editing.files().hold_at(std::string(source_path), Bytes{std::string(text)});
+    applied(editing.controller(), app::OpenDocument{core::FilePath::parse(source_path).value()});
+    editing.language_server().serve(app::ServerStarted{});
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    editing.language_server().serve(app::ServerMessage{std::string{answer}});
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    static_cast<void>(editing.controller().apply(app::VisibleLines{shown_lines}));
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::document_end, core::SelectionAnchoring::collapse});
+    if (vim)
+    {
+        applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    }
+}
+
+void answer(Editing &editing, std::string_view result)
+{
+    auto &server = editing.language_server();
+    server.answer(server.requests(completion_method).back(), result);
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+}
+
+void typed(Editing &editing, std::string_view text)
+{
+    for (const char byte : text)
+    {
+        static_cast<void>(editing.controller().apply_frame(app::InsertText{std::string(1, byte)}));
+    }
+}
+
+void pressed(Editing &editing, std::string_view keys)
+{
+    for (const core::VimKey &key : vim_keys_of(keys))
+    {
+        static_cast<void>(editing.controller().apply_frame(app::VimKeyPress{key}));
+    }
+}
+
+void chosen(Editing &editing)
+{
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+}
+
+void undone(Editing &editing)
+{
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+}
+
+// 通常モードの本文（行は | で区切る）。
+[[nodiscard]] std::string text_of(Editing &editing)
+{
+    return applied(editing.controller(), app::WorkCompleted{});
+}
+
+[[nodiscard]] std::string body(Editing &editing)
+{
+    return vim_body(editing.controller().frame());
+}
+
+[[nodiscard]] std::size_t caret_line(Editing &editing)
+{
+    return editing.controller().frame().caret.position.line.value;
+}
+
+[[nodiscard]] std::size_t caret_column(Editing &editing)
+{
+    return editing.controller().frame().caret.position.column.value;
+}
+
+[[nodiscard]] std::string drawn(Editing &editing)
+{
+    std::string text;
+    for (const app::LineView &line : editing.controller().frame().lines)
+    {
+        if (line.selection.presence == core::SelectionPresence::present)
+        {
+            const std::size_t begin = line.selection.begin.value - 1U;
+            text += line.text.substr(begin, line.selection.end.value - 1U - begin);
+        }
+    }
+    return text;
+}
+
+// 前に 1 つ（ファイルの頭の import）。確定と一緒に当たり、キャレットは語の終わり、undo 1 回で
+// 確定の前に戻る。補完の項目の能力に resolveSupport を名乗らない。
+void verify_import_before()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    // 補完の項目の能力は今までの 2 つだけ（codeAction の resolveSupport は別の欄）。
+    expect(editing.language_server().sent().front().find(
+               R"("completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"]})") !=
+               std::string::npos,
+           "initialize does not offer completionItem/resolve");
+    typed(editing, "x.");
+    answer(editing, import_item);
+    chosen(editing);
+    expect(text_of(editing) == "#include <fake>|int main() {}|x.fakeimport" &&
+               caret_line(editing) == 3U &&
+               caret_column(editing) == std::string("x.fakeimport").size() + 1U,
+           "the import goes in with the commit and the caret ends after the word");
+    undone(editing);
+    expect(text_of(editing) == "int main() {}|x." && caret_line(editing) == 2U &&
+               caret_column(editing) == 3U,
+           "one undo takes back the word and the import together");
+}
+
+// rust-analyzer の後置の補完の形: 本体はスニペットで `if` を置き換え、追加の編集が受け手の `x.`
+// を消す。穴埋めの場所は消した分だけ前へずれた所に在る。
+void verify_postfix_with_snippet()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing,
+           R"([{"label":"if","filterText":"if","insertTextFormat":2,"textEdit":{"range":)" +
+               range_json(1, 2, 2) + R"(,"newText":"if ${1:x} {$0}"},"additionalTextEdits":[)" +
+               edit_json(1, 0, 2, "") + "]}]");
+    typed(editing, "if");
+    chosen(editing);
+    expect(text_of(editing) == "int main() {}|if x {}" && drawn(editing) == "x" &&
+               editing.controller().snippet_active(),
+           "the receiver is removed and the first field is chosen where it now is");
+    typed(editing, "y");
+    expect(text_of(editing) == "int main() {}|if y {}",
+           "typing replaces the field at its moved place");
+    undone(editing);
+    undone(editing);
+    expect(text_of(editing) == "int main() {}|x.if", "undo takes back the commit as one unit");
+}
+
+// 後ろに 1 つ（キャレットの行より後ろ）と、前後の組。キャレットの行の本体より後ろは古い位置かも
+// しれないので、在れば全部を捨てて本体だけを当てる。
+void verify_after_and_several()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "\nint main() {}\n", false);
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::document_start, core::SelectionAnchoring::collapse});
+    typed(editing, "x.");
+    answer(editing, item_with("[" + edit_json(1, 13, 13, " // used") + "," +
+                              edit_json(0, 0, 0, "#pragma once\\n") + "]"));
+    chosen(editing);
+    expect(text_of(editing) == "#pragma once|x.fakeimport|int main() {} // used|" &&
+               caret_line(editing) == 2U,
+           "edits before and after the word go in together");
+    undone(editing);
+    expect(text_of(editing) == "x.|int main() {}|", "one undo takes all of them back");
+
+    Editing same_line(lsp_settings(true));
+    capable(same_line, "\nint main() {}\n", false);
+    applied(same_line.controller(),
+            app::MoveCaret{core::CaretMotion::document_start, core::SelectionAnchoring::collapse});
+    typed(same_line, "x.");
+    answer(same_line, item_with("[" + edit_json(0, 2, 2, ";") + "]"));
+    chosen(same_line);
+    expect(text_of(same_line) == "x.fakeimport|int main() {}|",
+           "an edit on the caret line after the word is dropped with the rest");
+}
+
+// 仕様に反する答え（重なる・範囲の外）は追加の編集を全部捨てて本体だけを当てる（知らせなし）。
+void verify_refused_answers()
+{
+    const std::vector<std::string> broken{
+        "[" + edit_json(0, 0, 0, "a") + "," + edit_json(0, 0, 0, "b") + "]",
+        "[" + edit_json(0, 0, 3, "a") + "," + edit_json(0, 2, 5, "b") + "]",
+        "[" + edit_json(1, 0, 3, "") + "]",
+        "[" + edit_json(9, 0, 0, "far") + "]",
+        "[" + edit_json(0, 0, 99, "") + "]",
+        "[" + edit_json(0, 0, 0, "ok") + "," + edit_json(9, 0, 0, "far") + "]"};
+    for (const std::string &edits : broken)
+    {
+        Editing editing(lsp_settings(true));
+        capable(editing, "int main() {}\n", false);
+        typed(editing, "x.");
+        answer(editing, item_with(edits));
+        chosen(editing);
+        expect(text_of(editing) == "int main() {}|x.fakeimport" &&
+                   !editing.controller().frame().command_message.has_value(),
+               "an answer against the rules drops every additional edit and says nothing");
+    }
+}
+
+// CRLF の文書は newText の改行を文書の形にする。UTF-16 の位置は全角を含む行でも 1 本の変換で写す。
+void verify_newlines_and_units()
+{
+    Editing crlf(lsp_settings(true));
+    capable(crlf, "int main() {}\r\n", false);
+    typed(crlf, "x.");
+    answer(crlf, import_item);
+    chosen(crlf);
+    expect(crlf.controller().text().text() == "#include <fake>\r\nint main() {}\r\nx.fakeimport",
+           "the import takes the newline of the document");
+
+    Editing wide(lsp_settings(true));
+    capable(wide, "// あい\n", false, utf16_answer);
+    typed(wide, "x.");
+    answer(wide, item_with("[" + edit_json(0, 3, 5, "かき") + "]"));
+    chosen(wide);
+    expect(text_of(wide) == "// かき|x.fakeimport",
+           "UTF-16 positions on a line with wide characters land on the right bytes");
+}
+
+// スイッチがオフなら追加の編集を持つ候補は面に出ない（後置の補完の壊れた本文を入れない）。
+void verify_switch_off()
+{
+    Editing editing(lsp_settings(false));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, R"([{"label":"fakeimport","additionalTextEdits":[)" + edit_json(0, 0, 0, "#i") +
+                        R"(]},{"label":"plain"}])");
+    const auto face = editing.controller().frame().completion;
+    expect(face.has_value() && face.value().total == 1U,
+           "with the switch off an item with additional edits is left out of the list");
+    chosen(editing);
+    expect(text_of(editing) == "int main() {}|x.plain", "the other item commits as before");
+}
+
+// Vim の INSERT: 確定で当て、Esc の後の u 1 回で INSERT の打鍵ごと戻る。録画は打った語だけで、
+// 再生は追加の編集を当てない（限界）。
+void verify_vim()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\nab", true);
+    pressed(editing, "Ax.");
+    answer(editing, import_item);
+    pressed(editing, "<Tab>");
+    expect(body(editing) == "#include <fake>\nint main() {}\nabx.fakeimport" &&
+               editing.controller().vim_state().mode == core::VimMode::insert &&
+               caret_column(editing) == std::string("abx.fakeimport").size() + 1U,
+           "the Vim INSERT commit applies the import and stays in INSERT after the word");
+    pressed(editing, "<C-u>");
+    expect(body(editing) == "#include <fake>\nint main() {}\nab",
+           "the start of the INSERT moved with the import (Ctrl-u stops at it, not at the line "
+           "start)");
+    pressed(editing, "<Esc>u");
+    expect(body(editing) == "int main() {}\nab", "one u takes back the INSERT with the import");
+
+    Editing recording(lsp_settings(true));
+    capable(recording, "int main() {}\n", true);
+    pressed(recording, "qaox.");
+    answer(recording, import_item);
+    pressed(recording, "<Tab><Esc>q");
+    expect(body(recording) == "#include <fake>\nint main() {}\nx.fakeimport\n",
+           "the import goes in while recording");
+    const core::VimState &vim = recording.controller().vim_state();
+    expect(vim.registers.registers.at(core::vim_register_index(U'a').value_or(0)).value().text ==
+               "ox.fakeimport\x1b",
+           "the macro holds the typed word only");
+    pressed(recording, "@a");
+    expect(body(recording) == "#include <fake>\nint main() {}\nx.fakeimport\nx.fakeimport\n",
+           "the replay does not apply the import again (limit)");
+}
+
+// 2 枠で同じ文書: もう 1 つの枠のキャレットは足した行の分だけ下へずれる。
+void verify_split()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    static_cast<void>(
+        editing.controller().apply_frame(app::SplitPane{core::SplitLayout::vertical}));
+    static_cast<void>(editing.controller().apply_frame(app::SwitchPane{}));
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::document_start, core::SelectionAnchoring::collapse});
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::next_word, core::SelectionAnchoring::collapse});
+    static_cast<void>(editing.controller().apply_frame(app::SwitchPane{}));
+    typed(editing, "x.");
+    answer(editing, import_item);
+    chosen(editing);
+    expect(text_of(editing) == "#include <fake>|int main() {}|x.fakeimport",
+           "the commit applies in the active pane");
+    static_cast<void>(editing.controller().apply_frame(app::SwitchPane{}));
+    expect(caret_line(editing) == 2U && caret_column(editing) == 5U,
+           "the other pane's caret follows the import down one line");
+}
+} // namespace
+
+void verify_completion_edit_plan()
+{
+    verify_plan_shapes();
+    verify_plan_units();
+    verify_plan_reading();
+}
+
+void verify_completion_additional_edits()
+{
+    verify_import_before();
+    verify_postfix_with_snippet();
+    verify_after_and_several();
+    verify_refused_answers();
+    verify_newlines_and_units();
+    verify_switch_off();
+    verify_vim();
+    verify_split();
+}
+} // namespace nenenib::tests

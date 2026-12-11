@@ -311,8 +311,8 @@ EditorController::vim_snippet_choice(std::optional<std::size_t> index) const
         return std::nullopt;
     }
     const core::CompletionEntry &entry = session.entries.at(session.shown.at(chosen));
-    if (!entry.snippet_stops.has_value() || entry.snippet_stops.value().empty() ||
-        engine->words->at(chosen) != entry.insert)
+    const bool placing = entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty();
+    if ((!placing && entry.additional_edits.empty()) || engine->words->at(chosen) != entry.insert)
     {
         return std::nullopt;
     }
@@ -333,7 +333,9 @@ void EditorController::begin_vim_snippet(
     {
         return;
     }
-    // vim_snippet_choice が場所のある候補だけを渡す（空なら begin_snippet は何もしない）。
-    begin_snippet(origin, entry.snippet_stops.value_or(std::vector<core::LspSnippetStop>{}));
+    // 追加の編集を当て（#2266・本体の頭が手前の編集でずれる）、場所があれば穴埋めを始める（空なら
+    // begin_snippet は何もしない）。
+    const core::Offset at = apply_vim_additional_edits(origin, entry);
+    begin_snippet(at, entry.snippet_stops.value_or(std::vector<core::LspSnippetStop>{}));
 }
 } // namespace nenenib::application
