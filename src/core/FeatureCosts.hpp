@@ -27,7 +27,7 @@ inline constexpr std::uint16_t reference_single_key_us = 641;
 // 機能の表（ADR 0170 の決定 1・2・2026-11-18 の追補 1・3）。EditorFeature の宣言の順に 1 行ずつ。
 // 測った数字（single_key_delta_us・bench）は docs/quality/feature-costs.md の行を写したもので、
 // 文書の行と表の一致は試験 `--feature-costs` が見る。数字を変えるときは文書と同じ PR で変える。
-inline constexpr std::array<FeatureCost, 22> feature_costs{{
+inline constexpr std::array<FeatureCost, 23> feature_costs{{
     {EditorFeature::wrap, "wrap", true, FeatureStorage::own_key, 0, "", false,
      UiMessage::settings_wrap_name, UiMessage::settings_wrap_description},
     {EditorFeature::guide, "guide", true, FeatureStorage::own_key, 0, "", false,
@@ -85,6 +85,11 @@ inline constexpr std::array<FeatureCost, 22> feature_costs{{
     // 決め 2）。押しと離しの道だけで、打鍵に何も足さない（測った数字は無い）。
     {EditorFeature::drag_drop, "dragdrop", true, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_drag_drop_name, UiMessage::settings_drag_drop_description},
+    // 既定オンなので、切るときの `features=` の書き方は
+    // `no_snippets`（#2258）。補完の確定と穴埋めの
+    // 途中だけの道で、打鍵の道に何も足さない（測った数字は無い）。
+    {EditorFeature::snippets, "snippets", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_snippets_name, UiMessage::settings_snippets_description},
 }};
 
 // 表の行が宣言の順に並んでいること（行が欠けた・入れ替わった表はここで落ちる）。
@@ -97,7 +102,7 @@ inline constexpr std::array<FeatureCost, 22> feature_costs{{
             return false;
         }
     }
-    return std::to_underlying(EditorFeature::drag_drop) + 1U == feature_costs.size();
+    return std::to_underlying(EditorFeature::snippets) + 1U == feature_costs.size();
 }
 static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature declaration");
 

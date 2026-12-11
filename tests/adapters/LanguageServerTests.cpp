@@ -769,6 +769,10 @@ void verify_completion_answer()
     expect(has_text(body, R"("id":7,"result":{"isIncomplete":false,"items":[)") &&
                has_text(body, R"({"label":"fake2"}]})") && !has_text(body, "fake3"),
            "--completion 3 answers a CompletionList of three items");
+    const auto snippet = answer_to({"--snippet"}, "textDocument/completion");
+    expect(has_text(snippet,
+                    R"("insertTextFormat":2,"insertText":"fakecall(${1:int a}, ${2:int b})$0")"),
+           "--snippet answers one snippet item (#2258)");
 }
 
 void verify_hover_answer()

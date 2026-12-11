@@ -17,11 +17,12 @@
 // を持つ。--completion <N>（textDocument/completion に N 件の CompletionList・label
 // は「fake<番号>」）・--hover（textDocument/hover に markdown の
 // MarkupContent・囲みの行つき）・--definition <path>（textDocument/definition に path の Location
-// 1 つ・range は 0 行目の 0〜4）。引数の無い要求には result: null で答える。
-// 記録と進み具合の引数（#1942・ADR 0160 の 2026-11-22 の追補）: --stderr <text>（起きてすぐ標準
-// エラーへ text と改行を書く）・--progress（initialize に答えた後、`window/workDoneProgress/create`
-// の要求（id "p1"・token "fake"）と `$/progress` の begin（題 "indexing"・0%）と
-// `window/logMessage`（type 4・"fake log"）を書く）。
+// 1 つ・range は 0 行目の 0〜4）・--snippet（textDocument/completion にスニペット形式の項目 1 つ・
+// label「fakecall」・`fakecall(${1:int a}, ${2:int b})$0`・#2258）。引数の無い要求には result: null
+// で 答える。 記録と進み具合の引数（#1942・ADR 0160 の 2026-11-22 の追補）: --stderr
+// <text>（起きてすぐ標準 エラーへ text と改行を書く）・--progress（initialize
+// に答えた後、`window/workDoneProgress/create` の要求（id "p1"・token "fake"）と `$/progress` の
+// begin（題 "indexing"・0%）と `window/logMessage`（type 4・"fake log"）を書く）。
 #include <windows.h>
 
 #include <algorithm>
@@ -272,6 +273,11 @@ std::string request_result(Arguments arguments, std::string_view body)
     if (calls(body, "textDocument/completion") && completion.has_value())
     {
         return completion_result(completion.value());
+    }
+    if (calls(body, "textDocument/completion") && has(arguments, "--snippet"))
+    {
+        return R"({"isIncomplete":false,"items":[{"label":"fakecall","insertTextFormat":2,)"
+               R"("insertText":"fakecall(${1:int a}, ${2:int b})$0"}]})";
     }
     if (calls(body, "textDocument/hover") && has(arguments, "--hover"))
     {

@@ -1039,7 +1039,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // wrapscan は保存しない窓の記憶、字下げの expandtab・shiftround（#2088・ADR
 // 0196）は設定（settings.v8） に保存する。magic は Nib の 振る舞いが固定（照合器は
 // magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 33> switch_options{{
+constexpr std::array<SwitchOption, 34> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1116,6 +1116,10 @@ constexpr std::array<SwitchOption, 33> switch_options{{
     {feature_cost(EditorFeature::drag_drop).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::drag_drop); }, true},
+    // 補完のスニペットの穴埋め（#2258）。
+    {feature_cost(EditorFeature::snippets).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::snippets); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.shift_round; }, true},
     // 'smartindent'（#2194 の段 1・settings.v8 に保存する）。
