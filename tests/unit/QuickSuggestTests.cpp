@@ -573,6 +573,23 @@ void verify_hidden_spelling()
     expect(!closed.completion.has_value() && !same.controller().completion_open(),
            "the refreshed answer with only the same spelling closes the face");
 }
+// Vim の打ち始めの面を Ctrl-n で engine の補完へ移した後は、候補が打った語と同じ綴りの 1 つでも
+// 面を出し、Ctrl-p と ↑↓ は面の鍵のまま（隠すのは engine の外の打ち始めの面だけ・2 回目のレビューの
+// m1）。
+void verify_vim_engine_single()
+{
+    Editing editing(quick_settings(false, true));
+    capable(editing, true);
+    static_cast<void>(pressed(editing, "os"));
+    static_cast<void>(answered(editing, R"([{"label":"size"}])"));
+    expect(editing.controller().completion_active(), "the single row is shown before Ctrl-n");
+    const auto moved_in = pressed(editing, "<C-n>");
+    expect(vim_body(moved_in) == "int main() {}\nsize\n" &&
+               editing.controller().completion_active() &&
+               editing.controller().completion_takes_arrows() &&
+               rows(moved_in) == std::vector<std::string>{"size"},
+           "after Ctrl-n the engine's face keeps its single row shown and takes the arrows");
+}
 } // namespace
 
 void verify_quick_suggest()
@@ -588,5 +605,6 @@ void verify_quick_suggest()
     verify_overlap_closing();
     verify_overlap_places();
     verify_hidden_spelling();
+    verify_vim_engine_single();
 }
 } // namespace nenenib::tests

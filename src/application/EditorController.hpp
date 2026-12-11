@@ -1997,12 +1997,12 @@ class EditorController final
     // 打ち始めの面で、候補が打った語と同じ綴りの 1 つだけになったか（出さない・#2257）。
     // 答えを待たないなら閉じ（lives）、isIncomplete の出し直しを待つ間は隠す（shows）。
     [[nodiscard]] bool spelled_out(const CompletionSession &session) const;
-    // 面を持ち続けるか（出す行か待つ答えがあり、spelled_out でない）。開く所と出口の 1
-    // 本ずつが読む。
-    [[nodiscard]] bool lives(const CompletionSession &session) const;
-    // 面を描いて鍵を受けるか（出す行があり、spelled_out で隠していない）。completion_ の読みの
-    // has_rows の代わりにこれを読む。
-    [[nodiscard]] bool shows(const CompletionSession &session) const;
+    // 面を持ち続けるか（出す行か待つ答えがあり、待たずに spelled_out でない）。spelled_out の結果を
+    // session.spelled に置く。開く所と出口の 1 本ずつが読む。
+    [[nodiscard]] bool lives(CompletionSession &session) const;
+    // 面を描いて鍵を受けるか（出す行があり、engine の外の打ち始めの面が spelled で隠れていない）。
+    // completion_ の読みの has_rows の代わりにこれを読む。確保しない（noexcept の問いから読む）。
+    [[nodiscard]] static bool shows(const CompletionSession &session) noexcept;
     // 面を開く 1 か所。opening が trigger なら trigger はその文字。
     void start_completion(CompletionOpening opening, std::optional<std::string_view> trigger);
     // 面を開ける状態か。triggered は打鍵で自動に開く面（Vim の INSERT で開けるのはこれだけ・

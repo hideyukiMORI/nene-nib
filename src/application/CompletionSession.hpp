@@ -61,5 +61,8 @@ struct CompletionSession
     std::string requested = {};
     bool triggered = false;
     bool word_start = false;
+    // 打ち始めの面の手元の行が打った語と同じ綴りの 1 つだけか（spelled_out の結果・lives が開く所と
+    // 意図の出口で置く・#2257）。
+    bool spelled = false;
 };
 } // namespace nenenib::application

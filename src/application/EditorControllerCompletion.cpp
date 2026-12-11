@@ -119,7 +119,8 @@ constexpr std::size_t typed_limit = 1024;
 }
 
 // 面に出す行があるか。自動で開いた面（triggerCharacters）は LSP の候補が当たっているときだけ出す
-// （本文の語だけで `.` のたびに面を出さない）。LSP の候補は列の先頭にある。
+// （本文の語だけで `.` のたびに面を出さない）。LSP の候補は列の先頭にある。面が見えるか（鍵と描画）
+// を問う所はこれではなく shows を読む（#2257）。
 [[nodiscard]] bool has_rows(const CompletionSession &session) noexcept
 {
     if (session.shown.empty())
@@ -442,17 +443,21 @@ void EditorController::open_triggered_completion(std::string_view typed)
 }
 
 // 面を持ち続けるか。出す行があるか答えを待っていて、打ち始めの面が答えを待たずに打った語と同じ
-// 綴りの 1 つだけになっていない（#2257）。出し直しを待つ間の同じ綴りの 1 つは隠して持つ（shows）。
-bool EditorController::lives(const CompletionSession &session) const
+// 綴りの 1 つだけになっていない（#2257）。同じ綴りかは面の状態 spelled に置き、開く所と意図の出口
+// （settle_completion）の 2 か所だけが決める（鍵と描画の問い shows は置いた値を読むだけ）。出し直し
+// を待つ間の同じ綴りの 1 つは隠して持つ。
+bool EditorController::lives(CompletionSession &session) const
 {
-    return alive(session) && (session.awaiting || !spelled_out(session));
+    session.spelled = spelled_out(session);
+    return alive(session) && (session.awaiting || !session.spelled);
 }
 
-// 面を描いて鍵を受けるか。出す行があり、打ち始めの面が同じ綴りの 1 つだけを隠していない（出し直しの
-// 答えを待つ間・#2257 の独立レビューの m3）。隠している間の鍵と描画は面が無いときと同じ。
-bool EditorController::shows(const CompletionSession &session) const
+// 面を描いて鍵を受けるか。出す行があり、engine の外の打ち始めの面が同じ綴りの 1 つだけを隠して
+// いない（出し直しの答えを待つ間・#2257 の独立レビューの m3）。Ctrl-n で engine へ移った面
+// （by_hand）は隠さない（2 回目のレビューの m1）。隠している間の鍵と描画は面が無いときと同じ。
+bool EditorController::shows(const CompletionSession &session) noexcept
 {
-    return has_rows(session) && !spelled_out(session);
+    return has_rows(session) && (session.by_hand || !session.spelled);
 }
 
 // キャレットの直前の語の頭（席 W の接頭辞の決め方 completion_prefix_start の 1 本）。キャレットの
