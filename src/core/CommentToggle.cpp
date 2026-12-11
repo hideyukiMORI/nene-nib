@@ -152,8 +152,9 @@ std::vector<CommentEdit> comment_toggled(std::span<const std::string> lines,
         {
             push_removal(edits, index, line, tokens);
         }
-        else if (!blank)
+        else if (!blank && !(tokens.line.empty() && is_commented(line, tokens)))
         {
+            // 囲む形の言語は、もう囲まれている行に足さない（入れ子は文法を壊す・#2261）。
             push_addition(edits, CommentEdit{index, shallowest, shallowest, std::string{}},
                           line.size(), tokens);
         }
