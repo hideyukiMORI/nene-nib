@@ -35,10 +35,36 @@ bool Direct2DRenderer::completion_covers(std::int32_t x, std::int32_t y) const
            core::contains(completion_layout_.value().first.panel, x, y);
 }
 
+// 補完の面が出ている frame の語の頭（面の origin_column）の
+// x（#2268）。キャレットと同じ行の字組みを 縦棒のキャレットと同じ caret_box
+// で引く（字の頭・leading）。
+void Direct2DRenderer::see_completion_origin(const application::EditorFrame &frame,
+                                             IDWriteTextLayout *text, const core::LayoutRect &area,
+                                             const application::LineView &shown)
+{
+    if (!frame.completion.has_value())
+    {
+        return;
+    }
+    const application::CaretView origin{
+        .position = core::TextPosition{.line = frame.caret.position.line,
+                                       .column = frame.completion.value().origin_column},
+        .shape = core::CaretShape::bar,
+        .affinity = core::CaretAffinity::leading};
+    const auto box = caret_box(origin, text, area, shown);
+    if (box.has_value())
+    {
+        completion_origin_x_ = static_cast<std::int32_t>(box.value().left);
+    }
+}
+
 // 面はキャレットの下（入らなければ上）。キャレットの矩形はこの frame の本文を描いたときの値で、
-// 面の左端は面を開いたとき（通し番号が変わったとき）のキャレットの左に留める（打っている間に面を
-// 横へ動かさない）。bounds は帯とステータスバーを除いた本文の面。描いた配置は当たりのために覚える
-// （描画と当たりが同じ core::completion_face_layout）。
+// 面の左端は面が出たとき（通し番号が変わったとき）の語の頭の x に留める（打っている間に面を横へ
+// 動かさない）。語の頭は手で開いた面・trigger の面・打ち始めの面のどれも面の origin（trigger の面は
+// trigger の字の直後）で、答えが届いた時のキャレットに依らない（#2268）。語の頭を本文の字組みで
+// 測れない道（格子・IME の差し込み行）はキャレットの左。bounds
+// は帯とステータスバーを除いた本文の面。描いた配置は当たりのために覚える （描画と当たりが同じ
+// core::completion_face_layout）。
 void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
                                        const core::LayoutRect &bounds)
 {
@@ -48,14 +74,17 @@ void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
         completion_layouts_.clear();
         completion_anchor_.reset();
         completion_layout_.reset();
+        completion_origin_x_.reset();
         return;
     }
     const auto &view = frame.completion.value();
     if (!completion_anchor_.has_value() || completion_anchor_.value().first != view.session)
     {
-        completion_anchor_ =
-            std::pair{view.session, static_cast<std::int32_t>(caret_rectangle_.left)};
+        completion_anchor_ = std::pair{
+            view.session,
+            completion_origin_x_.value_or(static_cast<std::int32_t>(caret_rectangle_.left))};
     }
+    completion_origin_x_.reset();
     const core::LayoutRect caret{caret_rectangle_.left, caret_rectangle_.top,
                                  caret_rectangle_.right, caret_rectangle_.bottom};
     const auto layout = core::completion_face_layout(
