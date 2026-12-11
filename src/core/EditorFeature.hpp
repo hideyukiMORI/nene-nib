@@ -51,6 +51,10 @@ enum class EditorFeature : std::uint8_t
     // `features=quicksuggest`（既定オン）、Vim の INSERT は
     // `features=quicksuggestvim`（既定オフ）。
     quick_suggest,
-    quick_suggest_vim
+    quick_suggest_vim,
+    // 自分で登録するスニペットの prefix ＋ Tab の展開（ADR 0205 の決定 8・#2264）。通常モードは
+    // `features=snippettab`（既定オン）、Vim の INSERT は `features=snippettabvim`（既定オフ）。
+    snippet_tab,
+    snippet_tab_vim
 };
 } // namespace nenenib::core

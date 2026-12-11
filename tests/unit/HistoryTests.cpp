@@ -1,6 +1,7 @@
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedLanguageServer.hpp"
 #include "ScriptedShellRegistration.hpp"
+#include "ScriptedSnippets.hpp"
 #include "ScriptedTextLayouts.hpp"
 // scope `--history` の単体テスト（ADR 0042 決定 2・ADR 0060 の決定 8）。閉じたファイルの履歴を
 // 書き換える純関数 history_recorded / history_forgotten と、履歴の替え玉の往復。
@@ -427,6 +428,7 @@ void verify_quiet_start_with_files()
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
+    ScriptedSnippets snippets;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -443,7 +445,7 @@ void verify_quiet_start_with_files()
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
-                                            windows,        file_entries},
+                                            windows,        file_entries,   snippets},
                                 nenenib::core::Distribution::unpackaged,
                                 {work_open('a'), work_open('b')});
     applied(controller, nenenib::application::FirstFramePresented{});
@@ -456,9 +458,8 @@ void verify_quiet_start_with_files()
                start_lists.touches() == 0 && previews.touches() == 0 && links.touches() == 0 &&
                language_roots.touches() == 0 && searches.touches() == 0 &&
                folder_marks.touches() == 0 && files.folder_checks() == 0 && windows.reads() == 1 &&
-               windows.writes() == 0 && file_entries.touches() == 0,
-           "starting with files touches no history, folder, autosave, bell, clock, printer, shell "
-           "registration, preview images, start lists nor file entries, and reads window.v1 once");
+               windows.writes() == 0 && file_entries.touches() == 0 && snippets.touches() == 0,
+           "starting with files touches no port but one window.v1 read (history to snippets)");
 }
 
 // 面が出ていても、開く・切り替え・新しいタブ・打鍵・保存はフォルダの entries を頼まない
@@ -641,11 +642,11 @@ void verify_quiet_paths()
                editing.language_server_search().touches() == 0 &&
                editing.folder_bookmarks().touches() == 0 && editing.files().folder_checks() == 0 &&
                editing.files().stamp_checks() == 0 && editing.window_placement().reads() == 1 &&
-               editing.window_placement().writes() == 0,
+               editing.window_placement().writes() == 0 && editing.snippets().touches() == 0,
            "opening, switching, new tabs, saving and typing never touch the history, the folder, "
            "autosave, the bell, the clipboard, the language server (lsp off), the clock, the "
-           "printer, the preview images nor the explorer reveal, and only opening asks the read "
-           "port");
+           "printer, the preview images, the explorer reveal nor the snippet folder, and only "
+           "opening asks the read port");
     verify_quiet_explorer();
     verify_quiet_transient_clicks();
     verify_quiet_after_start_lists();

@@ -40,6 +40,7 @@
 #include "OpenLanguageServerLog.hpp"
 #include "OpenOperationList.hpp"
 #include "OpenProjectSearch.hpp"
+#include "OpenSnippetFolder.hpp"
 #include "OperationTexts.hpp"
 #include "OutsideStep.hpp"
 #include "PrintDialog.hpp"
@@ -48,6 +49,7 @@
 #include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
 #include "ReloadDocument.hpp"
+#include "ReloadSnippets.hpp"
 #include "RetabIndent.hpp"
 #include "RevealTab.hpp"
 #include "RunDiagnosticCommand.hpp"
@@ -597,6 +599,8 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::toggle_fullscreen, &EditorWindow::run_toggle_fullscreen},
         {core::EditorOperation::indent_to_spaces, &EditorWindow::run_indent_to_spaces},
         {core::EditorOperation::indent_to_tabs, &EditorWindow::run_indent_to_tabs},
+        {core::EditorOperation::open_snippet_folder, &EditorWindow::run_open_snippet_folder},
+        {core::EditorOperation::reload_snippets, &EditorWindow::run_reload_snippets},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -736,6 +740,17 @@ void EditorWindow::run_indent_to_spaces()
 void EditorWindow::run_indent_to_tabs()
 {
     send(application::RetabIndent{core::IndentForm::tabs});
+}
+
+// スニペットのフォルダを開く・読み直す（#2264・ADR 0205）。置き場と読みは controller と adapter。
+void EditorWindow::run_open_snippet_folder()
+{
+    send(application::OpenSnippetFolder{});
+}
+
+void EditorWindow::run_reload_snippets()
+{
+    send(application::ReloadSnippets{});
 }
 
 void EditorWindow::run_find()

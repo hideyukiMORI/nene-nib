@@ -242,7 +242,7 @@ void narrow(CompletionSession &session, std::string_view typed)
 // LSP の候補か本文の語が変わったときに候補の列を作り直し、打った分 typed で絞る。
 void arrange(CompletionSession &session, std::string_view typed)
 {
-    session.entries = core::completion_entries(session.server, session.words);
+    session.entries = core::completion_entries(session.server, session.snippets, session.words);
     narrow(session, typed);
 }
 
@@ -517,6 +517,9 @@ void EditorController::start_completion(CompletionOpening opening,
                               .revision = state_.history().revision()};
     session.triggered = !by_hand;
     session.word_start = opening == CompletionOpening::word_start;
+    // 自分で登録するスニペットは面を最初に開くときに 1 回読む（ADR 0205 の決定 5）。
+    request_user_snippets();
+    offer_user_snippets(session);
     if (by_hand)
     {
         core::CompletionList list = insert_completion(core::CompletionDirection::forward);
@@ -697,6 +700,11 @@ EditorController::completion_edit(const CompletionSession &session, std::size_t 
             inserted_text(entry.insert, core::newline_of(state_.line_ending()))};
 }
 
+bool EditorController::commit_edits_beyond_text(const CompletionSession &session, std::size_t row)
+{
+    return session.entries.at(session.shown.at(row)).source == core::CompletionSource::user_snippet;
+}
+
 // key で確定する候補の確定が本文を変えるか（面が見えていなければ偽）。窓が Enter と Tab を面へ
 // 送るかを決める安い読みで、変えないなら窓は面を閉じて鍵を本文へ通す（打った語と同じ綴りだけが
 // 残っているときに Enter が空振りしない・#1844 の L1）。自動で開いてまだ選んでいない面の Enter は
@@ -721,12 +729,15 @@ bool EditorController::completion_commits(CompletionCommitKey key) const
         const auto row = completion_tab_row();
         const auto edit = row.has_value() ? completion_tab_edit(row.value()) : std::nullopt;
         return edit.has_value() &&
-               state_.text().text_range(edit.value().first.begin, edit.value().first.end) !=
-                   edit.value().second;
+               (commit_edits_beyond_text(completion_.value(), row.value()) ||
+                state_.text().text_range(edit.value().first.begin, edit.value().first.end) !=
+                    edit.value().second);
     }
     }
-    const auto [range, text] = completion_edit(completion_.value(), completion_.value().selected);
-    return state_.text().text_range(range.begin, range.end) != text;
+    const std::size_t selected = completion_.value().selected;
+    const auto [range, text] = completion_edit(completion_.value(), selected);
+    return commit_edits_beyond_text(completion_.value(), selected) ||
+           state_.text().text_range(range.begin, range.end) != text;
 }
 
 // 確定（決定 5）。本文に入れるのは replace の 1 か所の 1 編集（undo の 1 単位）で、面は先に閉じる
@@ -751,6 +762,11 @@ void EditorController::accept(const ChooseCompletion &intent)
         return;
     }
     const auto [range, text] = completion_edit(session, row.value());
+    // 自分で登録するスニペットは変数の値つきで読み直して入れる（ADR 0205 の決定 6・7）。
+    if (chose_user_snippet(session, row.value(), range))
+    {
+        return;
+    }
     // スニペットの候補は穴埋めで入れる（#2258・スイッチがオフなら今までどおりの平文）。
     const core::CompletionEntry &entry = session.entries.at(session.shown.at(row.value()));
     if (snippets_on() && entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty())
@@ -831,7 +847,7 @@ void arrange_vim(CompletionSession &session)
         }
     }
     session.entries = session.server;
-    for (core::CompletionEntry &entry : core::completion_entries({}, words))
+    for (core::CompletionEntry &entry : core::completion_entries({}, {}, words))
     {
         session.entries.push_back(std::move(entry));
     }
@@ -1191,8 +1207,10 @@ EditorController::vim_completion_entry(const core::LspRange &typed, core::Offset
     if (snippets_on() && stops.has_value() && !stops.value().empty())
     {
         const std::size_t skipped = inserted_text(entry.insert, "\n").size() - text.value().size();
-        core::LspSnippet placed =
-            core::lsp_snippet_placed(entry.insert, stops.value(), indent_at(origin), "\n");
+        const std::string indent = indent_at(origin);
+        const std::string step = indent_step();
+        core::LspSnippet placed = core::lsp_snippet_placed(
+            entry.insert, stops.value(), core::SnippetPlacement{indent, "\n", step});
         if (snippet_skipped(placed, skipped))
         {
             text = std::move(placed.text);
@@ -1276,8 +1294,9 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
         return;
     }
     // 穴埋めの Tab と Esc は面の確定の後・`map` の表の前（#2258）。まだ触っていない場所の既定の
-    // 字は、鍵が engine に届く deliver_vim_key で消す（`map` の待ちでは消さない）。
-    if (snippet_vim_key_took(key))
+    // 字は、鍵が engine に届く deliver_vim_key で消す（`map` の待ちでは消さない）。自分で登録する
+    // スニペットの prefix ＋ Tab は穴埋めの後（ADR 0205 の決定 8）。
+    if (snippet_vim_key_took(key) || vim_snippet_prefix_took(key))
     {
         return;
     }

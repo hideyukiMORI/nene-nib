@@ -144,6 +144,7 @@
 #include "LspRequestContext.hpp"
 #include "LspRequestKind.hpp"
 #include "LspResponse.hpp"
+#include "LspSnippet.hpp"
 #include "LspSnippetStop.hpp"
 #include "LspWorkspaceEdit.hpp"
 #include "LspWorkspaceEditFailure.hpp"
@@ -154,6 +155,7 @@
 #include "OpenFailureReply.hpp"
 #include "OpenLanguageServerLog.hpp"
 #include "OpenRequest.hpp"
+#include "OpenSnippetFolder.hpp"
 #include "OpenedAs.hpp"
 #include "OpenedDocument.hpp"
 #include "OpenedRevision.hpp"
@@ -183,6 +185,7 @@
 #include "ProjectSearchView.hpp"
 #include "RefreshExplorer.hpp"
 #include "ReloadDocument.hpp"
+#include "ReloadSnippets.hpp"
 #include "RenameAsked.hpp"
 #include "ReplayLevel.hpp"
 #include "ReplayRounds.hpp"
@@ -208,6 +211,7 @@
 #include "ShiftIndent.hpp"
 #include "SignatureTip.hpp"
 #include "SnippetSession.hpp"
+#include "SnippetVariable.hpp"
 #include "SplitExtent.hpp"
 #include "SplitLayout.hpp"
 #include "SplitState.hpp"
@@ -234,6 +238,8 @@
 #include "TrashQuestion.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
+#include "UserSnippet.hpp"
+#include "UserSnippetBook.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimBlockRange.hpp"
 #include "VimChange.hpp"
@@ -270,6 +276,7 @@
 #include <deque>
 #include <expected>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -1073,6 +1080,9 @@ class EditorController final
     void request_explorer_folder();
     // FolderPort の collect の 1 本。エクスプローラーの分を木へ写し、全部を返す。
     [[nodiscard]] std::vector<FolderBatch> receive_folders();
+    // 届いたフォルダの分のうち、開いている Ctrl+P
+    // の面の今の券の分を候補に足す（accept(WorkCompleted)）。
+    void append_palette_folders(const std::vector<FolderBatch> &batches);
     void adopt_explorer_batch(ExplorerFolder &pending, FolderBatch &batch);
     void place_explorer_entries(const core::FilePath &folder,
                                 std::span<const core::ExplorerEntry> entries);
@@ -2031,6 +2041,11 @@ class EditorController final
     // row 番目の候補を確定したときの編集（置き換える範囲と入れる平文）。
     [[nodiscard]] std::pair<core::OffsetRange, std::string>
     completion_edit(const CompletionSession &session, std::size_t row) const;
+    // row 番目の候補の確定が、入れる字と今の本文を比べずに本文を変える物か（自分のスニペットは面の
+    // 字が 1 行目の下見で、確定は本文の全部を入れる・#2264 の 2 回目のレビュー m1）。確定で本文が
+    // 変わるかを比べる所（completion_commits・spelled_out）はこの 1 本を読む。
+    [[nodiscard]] static bool commit_edits_beyond_text(const CompletionSession &session,
+                                                       std::size_t row);
     // 面を閉じる 1 か所（待っている要求の取り消しと、届いていた補完の答えの消去）。
     void close_completion();
     void forget_completion_answer();
@@ -2127,6 +2142,9 @@ class EditorController final
     [[nodiscard]] bool snippets_on() const noexcept;
     // 文書の位置 at の行の字下げ（行頭の空白と Tab）。
     [[nodiscard]] std::string indent_at(core::Offset at) const;
+    // 字下げの 1 段の字（EditorState::vim_indent() の 1 本・Tab で字下げなら "\t"・空白なら
+    // shiftwidth の数の空白）。スニペットの行頭の Tab を写す（#2264 のレビュー n1）。
+    [[nodiscard]] std::string indent_step() const;
     // 印を外した平文 text と場所 stops を range に入れて穴埋めを始める（通常モードの補完の確定と
     // insert_snippet の 1 本）。
     void insert_placed_snippet(const core::OffsetRange &range, std::string_view text,
@@ -2163,6 +2181,42 @@ class EditorController final
     // engine の確定の後に、その候補がスニペットなら穴埋めを始める。
     void
     begin_vim_snippet(const std::optional<std::pair<core::Offset, core::CompletionEntry>> &choice);
+    // 印つきの本文を読んだ結果 read を range に入れて穴埋めを始める（insert_snippet
+    // と自分で登録する スニペットの 1 本・スイッチ snippets がオフなら場所なしの平文）。
+    void insert_read_snippet(const core::OffsetRange &range, const core::LspSnippet &read);
+
+    // ------------------------------------ 自分で登録するスニペット（ADR
+    // 0205・EditorControllerUserSnippet） F1 の 2 つの操作（決定
+    // 2・5）。読み直しは今の読みの後にもう 1 回頼み、読んだ数を知らせる。
+    void accept(const OpenSnippetFolder &);
+    void accept(const ReloadSnippets &);
+    // まだ頼んでいなければフォルダの読みを 1 回頼む（補完の面を開く入口・決定 5）。
+    void request_user_snippets();
+    // 読みを頼む 1 か所。読みが届く前なら、届いた後にもう 1
+    // 回頼む印だけを立てる（読みを重ねない）。
+    void read_user_snippets();
+    // 合図の道: 頼んだ読みとフォルダを開く頼みの結果を採る（頼んでいなければ口を呼ばない）。
+    void collect_user_snippets();
+    // 読んだ結果の知らせ（最初の 1 つと残りの数・決定 5）。reloaded は操作で読み直した後。
+    void notice_user_snippets(const core::UserSnippetBook &book, bool reloaded);
+    // 今の文書の言語（core::lsp_language_id の名前）。
+    [[nodiscard]] std::string_view snippet_language() const;
+    // 手で開いた面に並べるスニペットの候補を session に置く（決定 7）。
+    void offer_user_snippets(CompletionSession &session) const;
+    // 面の row 番目の候補が自分で登録するスニペットなら、変数の値つきで入れて真（決定 6・7）。
+    [[nodiscard]] bool chose_user_snippet(const CompletionSession &session, std::size_t row,
+                                          const core::OffsetRange &range);
+    // スニペット snippet を range に変数の値つきで入れる（決定 6）。
+    void insert_user_snippet(const core::OffsetRange &range, const core::UserSnippet &snippet);
+    // 変数の値（決定 6）。位置 at はスニペットを入れる所。
+    [[nodiscard]] std::vector<core::SnippetVariable> snippet_variables(core::Offset at) const;
+    // prefix ＋ Tab（決定 8）。Tab の順は 面 → 穴埋め → これ → 字下げ。読んだスニペットが無ければ
+    // 入口の 1 分岐で偽。通常モードは accept(ShiftIndent)、Vim の INSERT は打った鍵の入口が読む。
+    [[nodiscard]] bool snippet_prefix_took();
+    [[nodiscard]] bool vim_snippet_prefix_took(const core::VimKey &key);
+    // キャレットの直前の語とぴったり同じ prefix
+    // のスニペットを展開する（両方のモードの共通の後半）。
+    [[nodiscard]] bool expanded_prefix();
 
     // ---------------------------------------------------------------- 設定の面（ADR 0170・#1016）
     // EditorControllerSettings.cpp の群だけが settings_ を読み書きする（2026-11-18 の追補 2）。
@@ -2799,6 +2853,15 @@ class EditorController final
     std::optional<CompletionSession> completion_;
     // 穴埋めの途中の状態（ADR 0200 の 2026-12-11 の追補・#2258）。
     std::optional<SnippetSession> snippet_;
+    // 自分で登録するスニペット（ADR 0205）。読んだ列（1 つも無ければ nullptr・面は同じ列を借りて
+    // 持つ）、読みを頼んだか・届くのを待っているか・届いた後にもう 1 回読むか、読み直しの操作で
+    // 頼んだか、フォルダを開く頼みで結果をまだ採っていない数。
+    std::shared_ptr<const std::vector<core::UserSnippet>> user_snippets_;
+    bool user_snippets_requested_ = false;
+    bool user_snippets_reading_ = false;
+    bool user_snippets_again_ = false;
+    bool user_snippets_reloading_ = false;
+    std::size_t snippet_folder_opens_ = 0;
     // 文字の掴み（#2186 の段 1）。選択の上で押してから離す・やめるまでの間だけ値を持つ。
     std::optional<TextDrag> text_drag_;
     std::uint64_t completion_sessions_ = 0;

@@ -84,12 +84,14 @@ bool EditorController::keeps_plain_indent_keys() const noexcept
 }
 
 // Tab / Shift+Tab の順（ADR 0200 の 2026-12-11 の追補の表・#2258）: 補完の面の確定（D110）は窓の
-// take_completion_key が先に取り、ここへ来た鍵は穴埋めが先（snippet_tab_took の 1 か所）、その後に
+// take_completion_key が先に取り、ここへ来た鍵は穴埋めが先（snippet_tab_took の 1 か所）、次に
+// 自分で登録するスニペットの prefix の展開（snippet_prefix_took・ADR 0205 の決定 8）、その後に
 // 字下げ（#2250）。Vim のモードの ShiftIndent は穴埋めの途中の Shift+Tab
 // だけで、穴埋めが取らなければ 今までどおり Tab の文字として engine へ流す。
 void EditorController::accept(const ShiftIndent &intent)
 {
-    if (command_line_active() || snippet_tab_took(intent.shift))
+    if (command_line_active() || snippet_tab_took(intent.shift) ||
+        (intent.shift == core::IndentShift::deeper && snippet_prefix_took()))
     {
         return;
     }

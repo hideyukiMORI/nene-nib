@@ -32,6 +32,7 @@
 #include "ScriptedSession.hpp"
 #include "ScriptedSettings.hpp"
 #include "ScriptedShellRegistration.hpp"
+#include "ScriptedSnippets.hpp"
 #include "ScriptedStartLists.hpp"
 #include "ScriptedTextLayouts.hpp"
 #include "ScriptedThemes.hpp"
@@ -251,6 +252,10 @@ class Editing final
     {
         return file_entries_;
     }
+    [[nodiscard]] ScriptedSnippets &snippets() noexcept
+    {
+        return snippets_;
+    }
 
   private:
     [[nodiscard]] nenenib::application::EditorPorts
@@ -300,7 +305,8 @@ class Editing final
                                                  language_roots_,
                                                  language_server_search_,
                                                  window_placement_,
-                                                 file_entries_};
+                                                 file_entries_,
+                                                 snippets_};
     }
 
     ScriptedAppearance appearance_{Reading{Appearance::dark}};
@@ -335,6 +341,7 @@ class Editing final
     ScriptedLanguageServerSearch language_server_search_;
     ScriptedWindowPlacement window_placement_;
     ScriptedFileEntries file_entries_;
+    ScriptedSnippets snippets_;
     EditorController controller_;
 };
 } // namespace nenenib::tests

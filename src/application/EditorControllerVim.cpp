@@ -6,8 +6,10 @@
 #include "DocumentCaret.hpp"
 #include "Edit.hpp"
 #include "EditMode.hpp"
+#include "EditorFeature.hpp"
 #include "ExLineRequest.hpp"
 #include "ExResult.hpp"
+#include "FeatureCosts.hpp"
 #include "FindState.hpp"
 #include "InputLinePrompt.hpp"
 #include "KeyMap.hpp"
@@ -607,7 +609,11 @@ void EditorController::accept(const VimKeyPress &intent)
     // 言語サーバーが起きていなければ、足すのは真偽 1 つの読みだけ（ADR 0190 の決定 10・#1962）。打
     // ったときの粒（ADR 0192 の追補・#1979）がオフなら、足すのはもう 1 つの真偽の読みだけ。穴埋めの
     // 途中（#2258）も同じ入口を通る。
-    if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value())
+    // 自分で登録するスニペットの prefix ＋ Tab（ADR 0205 の決定 8）も同じ入口の 1 か所。読んだ物が
+    // 無い・スイッチ snippettabvim がオフなら、この 1 分岐の中で抜ける（#2264 のレビュー m2）。
+    if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value() ||
+        (user_snippets_ != nullptr &&
+         core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)))
     {
         typed_vim_key_with_language(intent.key);
         return;

@@ -63,10 +63,13 @@ std::vector<CompletionEntry> completion_entries_of(const LspCompletionList &list
 }
 
 std::vector<CompletionEntry> completion_entries(std::span<const CompletionEntry> server,
+                                                std::span<const CompletionEntry> snippets,
                                                 std::span<const CompletionCandidate> words)
 {
-    std::vector<CompletionEntry> entries(server.begin(), server.end());
-    entries.reserve(server.size() + words.size());
+    std::vector<CompletionEntry> entries;
+    entries.reserve(server.size() + snippets.size() + words.size());
+    entries.insert(entries.end(), server.begin(), server.end());
+    entries.insert(entries.end(), snippets.begin(), snippets.end());
     for (const CompletionCandidate &word : words)
     {
         if (!spelled(server, word.word))
@@ -107,6 +110,8 @@ std::string_view completion_source_mark(CompletionSource source) noexcept
         return "b";
     case CompletionSource::language_server:
         return "o";
+    case CompletionSource::user_snippet:
+        return "s";
     }
     std::unreachable();
 }
