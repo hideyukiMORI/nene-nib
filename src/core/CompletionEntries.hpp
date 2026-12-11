@@ -19,11 +19,13 @@ namespace nenenib::core
 // （届いた位置を 2 番目の鍵にした std::sort・std::stable_sort は使わない・ARC-003）。
 [[nodiscard]] std::vector<CompletionEntry> completion_entries_of(const LspCompletionList &list);
 
-// 面の候補の列。LSP の候補 server（completion_entries_of の順）が先、本文の語 words（Vim の
-// `complete` の順）が後。本文の語のうち LSP の候補の label か insert と同じ綴りのものは落とす
-// （同じ綴りは LSP の 1 つだけ）。
+// 面の候補の列。LSP の候補 server（completion_entries_of の順）が先、自分で登録するスニペット
+// snippets（ADR 0205 の決定 7・読んだ順）が次、本文の語 words（Vim の `complete` の順）が後。本文の
+// 語のうち LSP の候補の label か insert と同じ綴りのものは落とす（同じ綴りは LSP の 1 つだけ・
+// スニペットの prefix と同じ綴りの語は残す）。
 [[nodiscard]] std::vector<CompletionEntry>
 completion_entries(std::span<const CompletionEntry> server,
+                   std::span<const CompletionEntry> snippets,
                    std::span<const CompletionCandidate> words);
 
 // 接頭辞 prefix で絞った候補の位置（entries の中の位置・列の順のまま）。filter の前方一致で、
@@ -38,6 +40,6 @@ completion_entries(std::span<const CompletionEntry> server,
 [[nodiscard]] bool completion_prefix_kept(std::string_view typed) noexcept;
 
 // 面の行の出どころの印（muted の 1 文字・ADR 0169 の決定 4）。Vim の `complete` の旗の字に合わせ、
-// 本文は `.`、他のタブは `b`、LSP は `o`（omni）。訳さない。
+// 本文は `.`、他のタブは `b`、LSP は `o`（omni）、自分で登録するスニペットは `s`。訳さない。
 [[nodiscard]] std::string_view completion_source_mark(CompletionSource source) noexcept;
 } // namespace nenenib::core

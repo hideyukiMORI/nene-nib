@@ -46,6 +46,7 @@
 #include "Win32SessionAdapter.hpp"
 #include "Win32SettingsAdapter.hpp"
 #include "Win32ShellRegistration.hpp"
+#include "Win32SnippetAdapter.hpp"
 #include "Win32StartListAdapter.hpp"
 #include "Win32ThemeAdapter.hpp"
 #include "Win32TimingAdapter.hpp"
@@ -73,6 +74,9 @@ namespace
 {
 // 合成ルートの adapter の名前空間（run の行を関数長の上限に収める）。
 namespace nib_adapters = nenenib::adapters::win32;
+// 置き場の関数のうち、名前空間を付けると run の 1 行に収まらないもの。
+using nib_adapters::local_folder_bookmark_path;
+using nib_adapters::local_window_placement_path;
 
 constexpr wchar_t product_name[] = L"NeNe Nib";
 
@@ -378,10 +382,8 @@ int run(HINSTANCE instance)
     nib_adapters::Win32SessionAdapter session(files, nib_adapters::local_session_paths());
     nib_adapters::Win32HistoryAdapter history(files, nib_adapters::local_history_path());
     nib_adapters::Win32BookmarkAdapter bookmarks(files, nib_adapters::local_bookmark_path());
-    nib_adapters::Win32FolderBookmarkAdapter folder_marks(
-        files, nib_adapters::local_folder_bookmark_path());
-    nib_adapters::Win32WindowPlacementAdapter windows(files,
-                                                      nib_adapters::local_window_placement_path());
+    nib_adapters::Win32FolderBookmarkAdapter folder_marks(files, local_folder_bookmark_path());
+    nib_adapters::Win32WindowPlacementAdapter windows(files, local_window_placement_path());
     nenenib::ui::win32::DeviceWarmup warmup;
     nenenib::adapters::win32::Win32Worker worker;
     make_device_first(worker, warmup);
@@ -404,6 +406,7 @@ int run(HINSTANCE instance)
     nib_adapters::Win32PreviewAdapter previews(worker, code_pages);
     nib_adapters::Win32RevealAdapter reveal(worker);
     nib_adapters::Win32FileEntryAdapter file_entries(worker);
+    nib_adapters::Win32SnippetAdapter snippets(worker, nib_adapters::local_snippet_directory());
     nib_adapters::Win32LinkOpenAdapter links(worker);
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
@@ -418,13 +421,13 @@ int run(HINSTANCE instance)
                                           images,         start_lists,    ui_language,
                                           project_search, previews,       reveal,
                                           links,          language_roots, servers,
-                                          windows,        file_entries},
+                                          windows,        file_entries,   snippets},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     return run_window(instance, controller,
                       {timing, text_layouts, warmup, clipboard, language_server}, folders, autosave,
                       markdown, reads, images, start_lists, project_search, previews, reveal, links,
-                      language_roots, servers, file_entries);
+                      language_roots, servers, file_entries, snippets);
 }
 } // namespace
 

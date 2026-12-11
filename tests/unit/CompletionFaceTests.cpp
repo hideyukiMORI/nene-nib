@@ -112,7 +112,7 @@ void verify_entry_order()
     const std::vector<core::CompletionCandidate> words{{"beta", CompletionSource::buffer},
                                                        {"alpha", CompletionSource::buffer},
                                                        {"gamma", CompletionSource::other_buffers}};
-    const auto merged = core::completion_entries(server, words);
+    const auto merged = core::completion_entries(server, {}, words);
     expect(labels_of(merged) ==
                std::vector<std::string>{"first", "zeta", "mid", "alpha", "beta", "gamma"},
            "server items come first and a buffer word with the same spelling is dropped");
@@ -123,7 +123,7 @@ void verify_entry_order()
     auto renamed = item("Shown()", "a");
     renamed.insert_text = "beta";
     const auto by_insert =
-        core::completion_entries(core::completion_entries_of({false, {renamed}}), words);
+        core::completion_entries(core::completion_entries_of({false, {renamed}}), {}, words);
     expect(labels_of(by_insert) == std::vector<std::string>{"Shown()", "alpha", "gamma"},
            "a buffer word equal to a server insert text is dropped too");
 }

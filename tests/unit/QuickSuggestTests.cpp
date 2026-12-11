@@ -590,6 +590,20 @@ void verify_vim_engine_single()
                rows(moved_in) == std::vector<std::string>{"size"},
            "after Ctrl-n the engine's face keeps its single row shown and takes the arrows");
 }
+// 打ち始めの面も自分で登録するスニペットの読みを 1 回だけ頼む（ADR 0205 の決定 5・#2264 の
+// レビュー m1 / m5）。読むのは最初の面の 1 回で、続く字と次の語の面は頼まない。自動の面には
+// スニペットの行を出さない（決定 7）。
+void verify_user_snippet_read()
+{
+    Editing editing(quick_settings(true, false));
+    capable(editing, false);
+    expect(editing.snippets().requests() == 0, "starting the server reads no snippets");
+    static_cast<void>(typed(editing, "s"));
+    expect(editing.snippets().requests() == 1, "the first word-start face asks for one read");
+    static_cast<void>(typed(editing, "w t"));
+    expect(requests(editing) == 2 && editing.snippets().requests() == 1,
+           "later faces do not ask again");
+}
 } // namespace
 
 void verify_quick_suggest()
@@ -606,5 +620,6 @@ void verify_quick_suggest()
     verify_overlap_places();
     verify_hidden_spelling();
     verify_vim_engine_single();
+    verify_user_snippet_read();
 }
 } // namespace nenenib::tests

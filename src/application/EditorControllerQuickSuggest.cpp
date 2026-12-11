@@ -98,7 +98,8 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
 
 bool EditorController::spelled_out(const CompletionSession &session) const
 {
-    if (!session.word_start || session.by_hand || session.shown.size() != 1)
+    if (!session.word_start || session.by_hand || session.shown.size() != 1 ||
+        commit_edits_beyond_text(session, 0))
     {
         return false;
     }

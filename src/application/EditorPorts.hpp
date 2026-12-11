@@ -27,6 +27,7 @@
 #include "SessionPort.hpp"
 #include "SettingsPort.hpp"
 #include "ShellRegistrationPort.hpp"
+#include "SnippetPort.hpp"
 #include "StartListPort.hpp"
 #include "TextLayoutPort.hpp"
 #include "ThemePort.hpp"
@@ -107,5 +108,9 @@ struct EditorPorts
     // エクスプローラーのファイル操作（#1014・ADR 0204 の決定 5）。面の鍵・F1 の一覧・木のメニューの
     // 操作と、ごみ箱へ送った後の合図のときだけ呼び、起動・開く・切り替え・保存・打鍵の道では呼ばない。
     FileEntryPort &file_entries;
+    // 自分で登録するスニペットのフォルダ（ADR 0205 の決定 1・2）。補完の面を最初に開くとき・F1 の
+    // 2 つの操作のときと、頼んだ後の合図のときだけ呼び、起動・開く・切り替え・保存・打鍵の道では
+    // 呼ばない。
+    SnippetPort &snippets;
 };
 } // namespace nenenib::application

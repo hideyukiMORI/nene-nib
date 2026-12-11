@@ -1,6 +1,7 @@
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedLanguageServer.hpp"
 #include "ScriptedShellRegistration.hpp"
+#include "ScriptedSnippets.hpp"
 #include "ScriptedTextLayouts.hpp"
 // application の単体テスト（ADR 0042 決定 3）。controller・文書・IME。
 #include "Appearance.hpp"
@@ -452,7 +453,8 @@ class AppearanceFakes final
                                                  language_roots,
                                                  language_server_search,
                                                  window_placement,
-                                                 file_entries};
+                                                 file_entries,
+                                                 snippets};
     }
 
   private:
@@ -481,6 +483,7 @@ class AppearanceFakes final
     ScriptedLanguageServerSearch language_server_search;
     ScriptedWindowPlacement window_placement;
     ScriptedFileEntries file_entries;
+    ScriptedSnippets snippets;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;

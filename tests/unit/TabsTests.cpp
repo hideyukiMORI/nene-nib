@@ -60,6 +60,7 @@
 #include "ScriptedSession.hpp"
 #include "ScriptedSettings.hpp"
 #include "ScriptedShellRegistration.hpp"
+#include "ScriptedSnippets.hpp"
 #include "ScriptedStartLists.hpp"
 #include "ScriptedTextLayouts.hpp"
 #include "ScriptedThemes.hpp"
@@ -597,6 +598,7 @@ void verify_open_failure_adds_no_tab()
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
+    ScriptedSnippets snippets;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -613,7 +615,7 @@ void verify_open_failure_adds_no_tab()
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
-                                            windows,        file_entries},
+                                            windows,        file_entries,   snippets},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }
@@ -1244,6 +1246,7 @@ void verify_recent_after_startup()
     ScriptedLanguageServerSearch searches;
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
+    ScriptedSnippets snippets;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -1261,7 +1264,7 @@ void verify_recent_after_startup()
                     images,         start_lists,    ui_language,
                     project_search, previews,       reveal,
                     links,          language_roots, searches,
-                    windows,        file_entries},
+                    windows,        file_entries,   snippets},
         nenenib::core::Distribution::unpackaged,
         {open_at("C:\\work\\a.txt"), open_at("C:\\work\\b.txt"), open_at("C:\\work\\c.txt")});
     applied(controller, VisibleLines{10});
