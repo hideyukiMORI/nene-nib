@@ -16,6 +16,7 @@
 #include "EditorSettings.hpp"
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
+#include "FirstFramePresented.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "IndentShift.hpp"
@@ -162,6 +163,44 @@ void verify_read_timing()
     static_cast<void>(panel.controller().apply_frame(app::ChooseCompletion{}));
     expect(text_of(panel) == "print(\"tool\", value)" && panel.controller().snippet_active(),
            "choosing the snippet puts in the file name variable and selects the first field");
+}
+
+// 最初の frame の後に 1 回読む（#2273）。届く前の Tab は字下げ、届いた後は面を開かずに展開する。
+// 2 回目の合図（device の差し替えの後の frame は窓が送らないが、送られても）で頼み直さない。
+void verify_read_after_first_frame()
+{
+    Editing editing;
+    opened(editing, "");
+    expect(editing.snippets().touches() == 0, "nothing is read before the first frame");
+    applied(editing.controller(), app::FirstFramePresented{});
+    expect(editing.snippets().requests() == 1, "the first frame asks for one read");
+    typed(editing, "main");
+    tab(editing);
+    expect(text_of(editing) == "main\t" && editing.snippets().requests() == 1,
+           "Tab before the read arrives indents and asks nothing more");
+    editing.snippets().serve(python_book());
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    typed(editing, "\nmain");
+    tab(editing);
+    applied(editing.controller(), app::FirstFramePresented{});
+    expect(text_of(editing) == "main\t|def main():|\tpass" && editing.snippets().requests() == 1,
+           "after the read Tab expands without a panel and a later signal reads no more");
+}
+
+// 両方のスイッチがオフなら起動では読まない。打鍵でも読まず、スイッチをオンにした意図で 1 回読む。
+void verify_read_when_switched_on()
+{
+    Editing editing(settings_with(false, false));
+    opened(editing, "");
+    applied(editing.controller(), app::FirstFramePresented{});
+    typed(editing, "main");
+    tab(editing);
+    expect(editing.snippets().touches() == 0,
+           "with both switches off neither the first frame nor typing reads");
+    static_cast<void>(run_ex(editing.controller(), "set snippettabvim"));
+    expect(editing.snippets().requests() == 1, "turning a switch on asks for one read");
+    static_cast<void>(run_ex(editing.controller(), "set snippettab"));
+    expect(editing.snippets().requests() == 1, "a second switch reads no more");
 }
 
 // 通常モードの prefix ＋ Tab と、スイッチ snippettab。
@@ -464,6 +503,8 @@ void verify_user_snippet_contracts()
 {
     verify_user_snippet_reading();
     verify_read_timing();
+    verify_read_after_first_frame();
+    verify_read_when_switched_on();
     verify_ordinary_tab();
     verify_vim_tab();
     verify_notices_and_reload();
