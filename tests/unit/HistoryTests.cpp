@@ -458,8 +458,8 @@ void verify_quiet_start_with_files()
                start_lists.touches() == 0 && previews.touches() == 0 && links.touches() == 0 &&
                language_roots.touches() == 0 && searches.touches() == 0 &&
                folder_marks.touches() == 0 && files.folder_checks() == 0 && windows.reads() == 1 &&
-               windows.writes() == 0 && file_entries.touches() == 0 && snippets.touches() == 0,
-           "starting with files touches no port but one window.v1 read (history to snippets)");
+               windows.writes() == 0 && file_entries.touches() == 0 && snippets.touches() == 1,
+           "start with files: one window.v1 read, one snippet read after the first frame");
 }
 
 // 面が出ていても、開く・切り替え・新しいタブ・打鍵・保存はフォルダの entries を頼まない
@@ -609,6 +609,7 @@ void verify_quiet_paths()
     // 何も書いていない無題の起動は、最初の frame の合図で起動画面の読みを 1 回だけ頼む。以後の道は
     // 頼み直さない（新しいタブで起動画面が出直しても、読みが走っていて前の読みから履歴もブック
     // マークも書いていない・ADR 0172 の決定 3 と追補 25）。
+    expect(editing.snippets().touches() == 0, "the start before the first frame reads no snippets");
     applied(controller, nenenib::application::FirstFramePresented{});
     applied(controller, VisibleLines{3});
     open_work(editing, "ab");
@@ -642,11 +643,12 @@ void verify_quiet_paths()
                editing.language_server_search().touches() == 0 &&
                editing.folder_bookmarks().touches() == 0 && editing.files().folder_checks() == 0 &&
                editing.files().stamp_checks() == 0 && editing.window_placement().reads() == 1 &&
-               editing.window_placement().writes() == 0 && editing.snippets().touches() == 0,
+               editing.window_placement().writes() == 0 && editing.snippets().requests() == 1 &&
+               editing.snippets().touches() == 1,
            "opening, switching, new tabs, saving and typing never touch the history, the folder, "
            "autosave, the bell, the clipboard, the language server (lsp off), the clock, the "
-           "printer, the preview images, the explorer reveal nor the snippet folder, and only "
-           "opening asks the read port");
+           "printer, the preview images, the explorer reveal nor the snippet folder (read once "
+           "after the first frame), and only opening asks the read port");
     verify_quiet_explorer();
     verify_quiet_transient_clicks();
     verify_quiet_after_start_lists();

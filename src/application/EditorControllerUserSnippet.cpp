@@ -1,5 +1,6 @@
 // 自分で登録するスニペット（ADR 0205・#2264）。フォルダを読むのは SnippetPort（worker）の 1 本で、
-// 頼むのは補完の面を最初に開くときと F1 の「スニペットを読み直す」だけ。読んだ列は controller が
+// 頼むのは最初の frame の後（snippettab か snippettabvim がオンのとき・#2273）・補完の面を最初に
+// 開くとき・F1 の「スニペットを読み直す」だけ。読んだ列は controller が
 // 持ち、手で開いた補完の面の候補（読んだ順・言語サーバーの候補の後・本文の語の前）と、通常モード
 // （Vim の INSERT はスイッチ snippettabvim）の prefix ＋ Tab の展開に使う。入れるのは
 // insert_snippet と同じ穴埋めの 1 本（変数の値つきで読み直す）。読み・引き・変数の文法は core
@@ -120,6 +121,22 @@ void EditorController::request_user_snippets()
     }
     user_snippets_requested_ = true;
     read_user_snippets();
+}
+
+// 最初の frame の合図（FirstFramePresented）は、窓が節目 frame_presented（起動の速さの節目
+// startup-first-frame・startup-window-shown・open-large-file-16mib の終わり）を打った後に 1 回だけ
+// 送る（EditorWindow::signal_first_frame・device の差し替えと 2 回目からの frame では送らない）。
+// first_frame_presented_ はその合図でだけ立つので、ここで頼む読みは最初の frame
+// までの道に入らない。
+void EditorController::settle_user_snippet_read()
+{
+    if (!first_frame_presented_ || user_snippets_requested_ ||
+        (!core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab) &&
+         !core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)))
+    {
+        return;
+    }
+    request_user_snippets();
 }
 
 void EditorController::read_user_snippets()

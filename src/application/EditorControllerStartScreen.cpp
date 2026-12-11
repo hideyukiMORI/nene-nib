@@ -320,13 +320,15 @@ void EditorController::settle_start_screen()
     start_screen_was_shown_ = shown;
     // 放置の合図のタイマーの頼み（ADR 0203 の決定 1・場面が変わったときだけ）。
     settle_idle_play(shown);
-    if (!appeared || !start_lists_stale_ || start_lists_reading_)
+    if (appeared && start_lists_stale_ && !start_lists_reading_)
     {
-        return;
+        start_lists_stale_ = false;
+        start_lists_reading_ = true;
+        start_forgotten_.clear();
+        ports_.start_lists.request();
     }
-    start_lists_stale_ = false;
-    start_lists_reading_ = true;
-    start_forgotten_.clear();
-    ports_.start_lists.request();
+    // 自分のスニペットの読みは起動画面の一覧の読みの後ろ（worker の FIFO で一覧の読みを待たせない・
+    // #2273）。
+    settle_user_snippet_read();
 }
 } // namespace nenenib::application
