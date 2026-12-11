@@ -4,10 +4,12 @@
 // 重なる・範囲の外・スイッチのオフ・2 枠）。替え玉 ScriptedLanguageServer だけを使う。
 #include "CaretMotion.hpp"
 #include "ChooseCompletion.hpp"
+#include "Column.hpp"
 #include "CompletionCommitKey.hpp"
 #include "CompletionEditPlan.hpp"
 #include "CompletionEditRequest.hpp"
 #include "CompletionEdits.hpp"
+#include "CompletionStep.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
@@ -21,6 +23,7 @@
 #include "JsonNull.hpp"
 #include "JsonParse.hpp"
 #include "JsonValue.hpp"
+#include "LineNumber.hpp"
 #include "LspAnswers.hpp"
 #include "LspPosition.hpp"
 #include "LspPositionEncoding.hpp"
@@ -29,8 +32,11 @@
 #include "MoveCaret.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
+#include "OpenCompletion.hpp"
 #include "OpenDocument.hpp"
+#include "PlaceCaret.hpp"
 #include "Scopes.hpp"
+#include "ScrollLines.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
 #include "SelectionPresence.hpp"
@@ -39,9 +45,12 @@
 #include "ShiftIndent.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
+#include "StepCompletion.hpp"
 #include "SwitchPane.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
+#include "TextPosition.hpp"
+#include "TextViewGeometry.hpp"
 #include "ToggleComment.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimKey.hpp"
@@ -54,6 +63,7 @@
 #include "WorkCompleted.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -529,6 +539,15 @@ void verify_vim_block()
         expect(body(editing) == expected,
                "a block INSERT commits the word only and Esc copies it to every line");
     }
+    // スニペットの候補も矩形の INSERT の間は平文で入り、Esc で全部の行へ写る（#2269）。
+    Editing snippet(lsp_settings(true));
+    capable(snippet, "int main() {}\nab\ncd\nef", true);
+    pressed(snippet, "ggj<C-v>jjIx.");
+    answer(snippet, R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})"}])j");
+    pressed(snippet, "<Tab><Esc>");
+    expect(body(snippet) == "int main() {}\nx.foo(a)ab\nx.foo(a)cd\nx.foo(a)ef" &&
+               !snippet.controller().snippet_active(),
+           "a snippet completion in a block INSERT goes in as plain text and Esc copies it");
 }
 
 // 穴埋めの場所の中で追加の編集つきの候補を確定しても、穴埋めは続き、場所は足した行の分だけ
@@ -650,6 +669,300 @@ void verify_vim_postfix_list()
            "the hand-opened Ctrl-n list leaves the postfix item out too");
 }
 
+// Vim の INSERT の打鍵で開いた面（engine へ移していない面）の後置の補完は、Tab・↓ と Ctrl-y・
+// 行のクリックで通常モードと同じに当たる（面の行と engine の列の位置が揃う・#2269）。
+[[nodiscard]] std::string vim_postfix_answer()
+{
+    return R"([{"label":"not","filterText":"not","insertText":"!x","textEdit":{"range":)" +
+           range_json(1, 4, 4) + R"(,"newText":"!x"},"additionalTextEdits":[)" +
+           edit_json(1, 2, 4, "") +
+           R"(]},{"label":"if","filterText":"if","insertTextFormat":2,"textEdit":{"range":)" +
+           range_json(1, 4, 4) + R"(,"newText":"if ${1:x} {$0}"},"additionalTextEdits":[)" +
+           edit_json(1, 2, 4, "") + "]}]";
+}
+
+void verify_vim_auto_postfix()
+{
+    const auto opened = [](Editing &editing)
+    {
+        capable(editing, "int main() {}\nabx", true);
+        pressed(editing, "A.");
+        answer(editing, vim_postfix_answer());
+    };
+    Editing tabbed(lsp_settings(true));
+    opened(tabbed);
+    expect(tabbed.controller().frame().completion.has_value() &&
+               !tabbed.controller().frame().ghost.has_value(),
+           "a postfix completion shows no ghost text (the result is not the typed text's tail)");
+    pressed(tabbed, "<Tab>");
+    expect(body(tabbed) == "int main() {}\nabif x {}" && drawn(tabbed) == "x" &&
+               tabbed.controller().vim_state().mode == core::VimMode::insert,
+           "Tab on the face opened by typing commits the top postfix row (x. removed, snippet "
+           "started)");
+    pressed(tabbed, "<Esc>u");
+    expect(body(tabbed) == "int main() {}\nabx", "one u takes the postfix commit back");
+
+    Editing stepped(lsp_settings(true));
+    opened(stepped);
+    static_cast<void>(
+        stepped.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    static_cast<void>(
+        stepped.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    pressed(stepped, "<C-y>");
+    expect(body(stepped) == "int main() {}\nab!x",
+           "Down Down Ctrl-y commits the second postfix row");
+
+    Editing clicked(lsp_settings(true));
+    opened(clicked);
+    static_cast<void>(clicked.controller().apply_frame(app::ChooseCompletion{1}));
+    expect(body(clicked) == "int main() {}\nab!x",
+           "a click on the second row commits that postfix completion");
+
+    // 確定できない行（textEdit の範囲の頭の字が新しい字の頭に無い）を選んだ Enter は呑まない。
+    Editing refused(lsp_settings(true));
+    capable(refused, "int main() {}\nabx", true);
+    pressed(refused, "A.");
+    answer(refused, R"([{"label":"zz","filterText":"zz","textEdit":{"range":)" +
+                        range_json(1, 0, 4) + R"(,"newText":"zz"}}])");
+    static_cast<void>(
+        refused.controller().apply_frame(app::StepCompletion{app::CompletionStep::next}));
+    pressed(refused, "<CR>");
+    expect(body(refused) == "int main() {}\nabx.\n",
+           "Enter on a row that cannot be committed goes on to Vim as a line break");
+}
+
+// 穴埋めの最後の番号の場所の中で候補を確定しても穴埋めは続き、次の Tab は `$0` へ進む（import の
+// 有無によらない・#2269）。
+void verify_last_field_commit()
+{
+    for (const bool import : {false, true})
+    {
+        Editing editing(lsp_settings(true));
+        capable(editing, "int main() {}\n", false);
+        typed(editing, "x.");
+        answer(editing, R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})"}])j");
+        chosen(editing);
+        typed(editing, "q.");
+        // import の無い候補は gopls の形（insertTextFormat=2 の平文・最後の場所 `$0` だけ）。
+        answer(editing,
+               import
+                   ? std::string{import_item}
+                   : std::string{R"([{"label":"bar","insertTextFormat":2,"insertText":"bar"}])"});
+        chosen(editing);
+        const std::string word = import ? "x.foo(q.fakeimport)" : "x.foo(q.bar)";
+        expect(editing.controller().snippet_active(),
+               "a commit inside the last field keeps the snippet going");
+        static_cast<void>(
+            editing.controller().apply_frame(app::ShiftIndent{core::IndentShift::deeper}));
+        expect(text_of(editing).ends_with(word) && caret_column(editing) == word.size() + 1U &&
+                   !editing.controller().snippet_active(),
+               "Tab after the commit goes to the final stop after the parenthesis");
+    }
+}
+
+// 最後でない場所の中の確定（`$0` だけの候補）の後も、Tab は次の場所へ進む（#2269）。
+void verify_middle_field_commit()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing,
+           R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a}, ${2:b})"}])j");
+    chosen(editing);
+    typed(editing, "q.");
+    answer(editing, R"([{"label":"bar","insertTextFormat":2,"insertText":"bar"}])");
+    chosen(editing);
+    static_cast<void>(
+        editing.controller().apply_frame(app::ShiftIndent{core::IndentShift::deeper}));
+    expect(text_of(editing).ends_with("x.foo(q.bar, b)") && drawn(editing) == "b",
+           "Tab after a commit in the first field chooses the second field");
+}
+
+// 空の最後の場所（gopls の `Sprint(${1:})` の形）で、trigger の字なしに打った語を手で開いた面で
+// 確定しても穴埋めは続く（#2269）。
+void verify_empty_last_field_commit()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:})"}])j");
+    chosen(editing);
+    typed(editing, "ba");
+    static_cast<void>(editing.controller().apply_frame(app::OpenCompletion{}));
+    answer(editing, R"([{"label":"bar","insertTextFormat":2,"insertText":"bar"}])");
+    chosen(editing);
+    expect(text_of(editing).ends_with("x.foo(bar)") && editing.controller().snippet_active(),
+           "a commit in an empty last field keeps the snippet going");
+    static_cast<void>(
+        editing.controller().apply_frame(app::ShiftIndent{core::IndentShift::deeper}));
+    expect(caret_column(editing) == std::string("x.foo(bar)").size() + 1U &&
+               !editing.controller().snippet_active(),
+           "Tab after it goes to the final stop after the parenthesis");
+}
+
+// 追加の編集が当たらない所（矩形の INSERT・録画中と再生）では、字を消す追加の編集を持つ行は確定
+// できない行で、Tab は Vim へ行く（`x.!x` の壊れた本文を作らない・#2269 のレビュー m1）。
+void verify_vim_postfix_refused()
+{
+    Editing block(lsp_settings(true));
+    capable(block, "int main() {}\nabx\ncdx\nefx", true);
+    pressed(block, "ggj<C-v>jj$A.");
+    answer(block, vim_postfix_answer());
+    pressed(block, "<Tab><Esc>");
+    expect(body(block) == "int main() {}\nabx.\t\ncdx.\t\nefx.\t",
+           "a block INSERT does not commit a postfix row and Tab is copied to every line");
+
+    Editing recording(lsp_settings(true));
+    capable(recording, "int main() {}\nabx\ncdx", true);
+    pressed(recording, "kqaA.");
+    answer(recording, vim_postfix_answer());
+    pressed(recording, "<Tab><Esc>q");
+    expect(body(recording) == "int main() {}\nabx.\t\ncdx",
+           "while recording a postfix row is not committed and Tab goes to Vim");
+    pressed(recording, "j@a");
+    expect(body(recording) == "int main() {}\nabx.\t\ncdx.\t",
+           "the replay types the same text as the recording");
+}
+
+// 画面の頭より上に行を足す追加の編集は、頭の行をその行数だけ送って見ている本文を動かさない（キャ
+// レットは画面の同じ高さ）。undo と redo でも同じ（#2269）。
+void view_kept_in(bool vim)
+{
+    std::string lines = "int main() {}\n";
+    for (int index = 0; index < 20; ++index)
+    {
+        lines += "l\n";
+    }
+    {
+        Editing editing(lsp_settings(true));
+        capable(editing, lines, vim);
+        const auto top = [&editing] { return editing.controller().frame().first_visible.value; };
+        if (vim)
+        {
+            pressed(editing, "ox.");
+        }
+        else
+        {
+            typed(editing, "x.");
+        }
+        answer(editing, import_item);
+        const std::size_t before = top();
+        const std::size_t row = caret_line(editing) - before;
+        if (vim)
+        {
+            pressed(editing, "<Tab>");
+        }
+        else
+        {
+            chosen(editing);
+        }
+        expect(before > 1U && top() == before + 1U && caret_line(editing) - top() == row,
+               "the import above the window moves the top line with it and the caret stays");
+        if (!vim)
+        {
+            undone(editing);
+            expect(top() == before, "undo moves the top line back");
+            applied(editing.controller(), app::HistoryAction{core::HistoryDirection::redo});
+            expect(top() == before + 1U, "redo moves the top line again");
+        }
+    }
+}
+
+// 行をまたぐ範囲の追加の編集（文字 0 から文字 0）。
+[[nodiscard]] std::string lines_edit_json(std::size_t first, std::size_t first_character,
+                                          std::size_t last, std::size_t last_character)
+{
+    return R"({"range":{"start":{"line":)" + std::to_string(first) + R"(,"character":)" +
+           std::to_string(first_character) + R"(},"end":{"line":)" + std::to_string(last) +
+           R"(,"character":)" + std::to_string(last_character) + R"(}},"newText":""})";
+}
+
+// 41 行の文書の 20 行目（文書の終わりから上がったので窓の頭の行）で `x.` を打ち、answer_of(頭の行)
+// の候補を確定して、前と後の頭の行を返す（窓の下に行が残るので、行が減っても窓は詰めない）。
+template <typename Answer>
+[[nodiscard]] std::pair<std::size_t, std::size_t> top_around(Answer answer_of)
+{
+    std::string lines = "int main() {}\n";
+    for (int index = 0; index < 40; ++index)
+    {
+        lines += "l\n";
+    }
+    Editing editing(lsp_settings(true));
+    capable(editing, lines, false);
+    applied(editing.controller(),
+            app::PlaceCaret{core::TextPosition{core::LineNumber{20}, core::Column{2}},
+                            core::SelectionAnchoring::collapse});
+    typed(editing, "x.");
+    const std::size_t before = editing.controller().frame().first_visible.value;
+    answer(editing, answer_of(before));
+    chosen(editing);
+    return {before, editing.controller().frame().first_visible.value};
+}
+
+// 送らない側と行が減る側（#2269 のレビュー m3）:
+// 頭の行より下の行を消す編集では頭は動かない・頭より上 の 2 行を消すと頭は 2
+// 行上がる・頭の行の行頭が消える編集では前の行の途中へ寄って頭は 1 行上がる。
+void verify_view_kept_sides()
+{
+    // 頭より下の行を 1 つ消す（足すとキャレットが窓の下へ出て追従が送るので、減らす側で見る）。
+    const auto below =
+        top_around([](std::size_t top)
+                   { return item_with("[" + lines_edit_json(top, 0, top + 1U, 0) + "]"); });
+    expect(below.second == below.first, "an edit below the top line leaves the top line");
+    const auto removed = top_around([](std::size_t /*top*/)
+                                    { return item_with("[" + lines_edit_json(2, 0, 4, 0) + "]"); });
+    expect(removed.second + 2U == removed.first,
+           "removing two lines above the top line moves the top line up by two");
+    const auto merged =
+        top_around([](std::size_t top)
+                   { return item_with("[" + lines_edit_json(top - 2U, 1, top - 1U, 1) + "]"); });
+    expect(merged.second + 1U == merged.first,
+           "an edit that removes the start of the top line puts the top on the line before");
+}
+
+// 折り返した行の途中（画面行 2）から見ているとき、頭より上の行を消しても頭の画面行は残る。
+void verify_view_kept_wrapped()
+{
+    std::string lines = "int main() {}\n";
+    for (int index = 2; index <= 16; ++index)
+    {
+        lines += (index == 10 ? std::string(200, 'w') : std::string("l")) + "\n";
+    }
+    Editing editing(lsp_settings(true));
+    capable(editing, lines, false);
+    applied(editing.controller(), app::VisibleLines{6, core::TextViewGeometry{400, 20, 96}});
+    applied(editing.controller(),
+            app::PlaceCaret{core::TextPosition{core::LineNumber{13}, core::Column{2}},
+                            core::SelectionAnchoring::collapse});
+    const auto row_of = [](std::size_t line, std::int64_t row)
+    { return static_cast<std::int64_t>(line - 1U) + (line > 10U ? 4 : 0) + row; };
+    const auto top_row = [&editing]
+    {
+        const auto frame = editing.controller().frame();
+        return std::pair{frame.first_visible.value,
+                         frame.lines.empty() ? std::int64_t{0} : -frame.lines.front().screen_row};
+    };
+    const auto [line, row] = top_row();
+    applied(editing.controller(),
+            app::ScrollLines{static_cast<std::int32_t>(row_of(10, 2) - row_of(line, row))});
+    expect(top_row() == std::pair{std::size_t{10}, std::int64_t{2}},
+           "the window starts at the third screen row of the wrapped line");
+    typed(editing, "x.");
+    answer(editing, item_with("[" + lines_edit_json(1, 0, 3, 0) + "]"));
+    chosen(editing);
+    expect(top_row() == std::pair{std::size_t{8}, std::int64_t{2}} &&
+               text_of(editing).find("lx.fakeimport") != std::string::npos,
+           "removing two lines above keeps the screen row of the wrapped top line");
+}
+
+void verify_view_kept()
+{
+    view_kept_in(false);
+    view_kept_in(true);
+    verify_view_kept_sides();
+    verify_view_kept_wrapped();
+}
+
 // 2 枠で同じ文書: もう 1 つの枠のキャレットは足した行の分だけ下へずれる。
 void verify_split()
 {
@@ -695,6 +1008,12 @@ void verify_completion_additional_edits()
     verify_comment_ends_snippet();
     verify_spelled_out();
     verify_vim_postfix_list();
+    verify_vim_auto_postfix();
+    verify_vim_postfix_refused();
+    verify_view_kept();
+    verify_last_field_commit();
+    verify_empty_last_field_commit();
+    verify_middle_field_commit();
     verify_split();
 }
 } // namespace nenenib::tests

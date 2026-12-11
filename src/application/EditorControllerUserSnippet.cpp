@@ -289,8 +289,9 @@ std::vector<core::SnippetVariable> EditorController::snippet_variables(core::Off
             {"TM_FILENAME_BASE", std::string(base_name(name))},
             {"TM_DIRECTORY", directory},
             {"TM_FILEPATH", std::string(full)},
-            {"TM_LINE_NUMBER", std::to_string(line.value + 1U)},
-            {"TM_LINE_INDEX", std::to_string(line.value)},
+            // LineNumber は 1 から数える（1 行目で 1 と 0・VS Code と同じ・#2269）。
+            {"TM_LINE_NUMBER", std::to_string(line.value)},
+            {"TM_LINE_INDEX", std::to_string(line.value - 1U)},
             {"TM_CURRENT_LINE", end.value - start.value <= core::user_snippet_body_bytes
                                     ? text.text_range(start, end)
                                     : std::string{}}};
@@ -315,8 +316,9 @@ bool EditorController::snippet_prefix_took()
 }
 
 // Vim の INSERT の打った Tab（打った鍵の入口・穴埋めの後・`map` の表の前）。録画中・変換中・面の
-// 間・`map` の左辺の待ち・engine が次の鍵を待つ間は取らない。再生・`:normal!`・IME の確定の鍵は
-// 打った鍵の入口を通らない。
+// 間・`map` の左辺の待ち・engine が次の鍵を待つ間・矩形の INSERT の間（engine の外で入れると Esc の
+// 写しが 1 行目だけになる・Tab の字は写る・#2269 のレビュー m2）は取らない。再生・`:normal!`・IME
+// の確定の鍵は 打った鍵の入口を通らない。
 bool EditorController::vim_snippet_prefix_took(const core::VimKey &key)
 {
     if (user_snippets_ == nullptr || !tab_character(key))
@@ -326,9 +328,10 @@ bool EditorController::vim_snippet_prefix_took(const core::VimKey &key)
     const core::VimState &vim = state_.vim();
     if (state_.mode() != core::EditMode::vim || vim.mode != core::VimMode::insert ||
         !core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim) ||
-        vim.macro_recording.has_value() || state_.composition().has_value() ||
-        vim.insert_completion != nullptr || completion_active() || snippet_.has_value() ||
-        !state_.key_map_pending().empty() || vim_waits_for_key() || replay_depth_.has_value())
+        vim.macro_recording.has_value() || vim.block_insert.has_value() ||
+        state_.composition().has_value() || vim.insert_completion != nullptr ||
+        completion_active() || snippet_.has_value() || !state_.key_map_pending().empty() ||
+        vim_waits_for_key() || replay_depth_.has_value())
     {
         return false;
     }

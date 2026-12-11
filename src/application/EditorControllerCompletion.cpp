@@ -827,11 +827,16 @@ vim_words(const CompletionSession &session)
 // （選んでいる語の綴りは必ず列に残る）。全部の行を出す（絞るのは engine の外で済んでいる）。
 // 字を消す・置き換える追加の編集（後置の補完の類）を持つ候補は engine の列に入れない。選んで打ち
 // 続ける暗の確定では追加の編集を当てないので、受け手が残った壊れた本文になる（#2266 のレビュー
-// m4）。挿入だけ（import）の候補は残し、暗の確定では当てない（限界）。
-void arrange_vim(CompletionSession &session)
+// m4）。挿入だけ（import）の候補は残し、暗の確定では当てない（限界）。自動で開いた面の行を確定する
+// ために移すとき（committing）は外さない（すぐ確定するので暗の確定は起きない・面の行と位置を揃える・
+// #2269）。
+void arrange_vim(CompletionSession &session, bool committing)
 {
-    std::erase_if(session.server, [](const core::CompletionEntry &entry)
-                  { return core::edits_remove_text(entry.additional_edits); });
+    if (!committing)
+    {
+        std::erase_if(session.server, [](const core::CompletionEntry &entry)
+                      { return core::edits_remove_text(entry.additional_edits); });
+    }
     std::vector<core::CompletionCandidate> words;
     for (const core::CompletionCandidate &word : session.words)
     {
@@ -892,7 +897,7 @@ void EditorController::offer_vim_completion(const core::VimKey &key)
     session.words = std::move(list.candidates);
     session.words_collected = true;
     session.awaiting = request_completion(session.id, std::nullopt);
-    arrange_vim(session);
+    arrange_vim(session, false);
     if (!alive(session))
     {
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_completion_none));
@@ -941,7 +946,7 @@ void EditorController::choose_vim_completion(std::optional<std::size_t> row)
     }
     else if (row.has_value() && completion_.has_value() && !completion_.value().by_hand)
     {
-        choose_auto_vim_row(row.value());
+        static_cast<void>(choose_auto_vim_row(row.value()));
         return;
     }
     close_completion();
@@ -962,24 +967,40 @@ void EditorController::chosen_vim_row(std::size_t index)
 
 // 自動で開いた面の index 番目の行で確定する（#1971）。面の候補を Ctrl-n で engine の補完へ移し
 // （offer_auto_vim_completion と同じ道・鍵はマクロに積まない）、engine の列の中の同じ候補を確定の
-// 1 歩で入れる。engine の語に直せない行（textEdit の範囲が直せない候補）なら面を閉じるだけ。
-void EditorController::choose_auto_vim_row(std::size_t index)
+// 1 歩で入れる。engine の語に直せない行（textEdit の範囲が直せない候補）なら面を閉じるだけで偽
+// （確定の鍵を呑まず Vim へ渡す・#2269）。移す間は字を消す追加の編集を持つ候補も engine の列に
+// 残す（auto_row_committing_・面の行と engine の列の位置を揃える・#2269）。
+bool EditorController::choose_auto_vim_row(std::size_t index)
 {
     const auto rows = auto_vim_rows();
-    if (index >= rows.size() || !rows.at(index).has_value())
+    // 追加の編集が当たらない所（矩形の INSERT・録画中・再生の中）では、字を消す・置き換える追加の
+    // 編集を持つ行も確定できない行（本体だけが入ると `x.!x` の壊れた本文・録画は打った字で積むので
+    // 再生でも同じ）。挿入だけ（import）の行は確定する（矩形では当てず、録画中は当てる・#2269 の
+    // レビュー m1）。
+    const core::VimState &vim = state_.vim();
+    const bool lands = !vim.block_insert.has_value() && !vim.macro_recording.has_value() &&
+                       !replay_depth_.has_value();
+    const std::optional<core::CompletionEntry> row =
+        index < rows.size() ? rows.at(index) : std::nullopt;
+    if (!row.has_value() || (!lands && core::edits_remove_text(row.value().additional_edits)))
     {
         close_completion();
-        return;
+        return false;
     }
     const auto position = static_cast<std::size_t>(std::count_if(
         rows.begin(), rows.begin() + static_cast<std::ptrdiff_t>(index),
         [](const std::optional<core::CompletionEntry> &row) { return row.has_value(); }));
-    static_cast<void>(deliver_vim_key(core::VimKey{core::VimSpecialKey::control_n}));
-    if (triggered_in_engine())
+    {
+        const ScopedValue<bool> committing{auto_row_committing_, true};
+        static_cast<void>(deliver_vim_key(core::VimKey{core::VimSpecialKey::control_n}));
+    }
+    const bool moved = triggered_in_engine();
+    if (moved)
     {
         chosen_vim_row(position);
     }
     close_completion();
+    return moved;
 }
 
 bool EditorController::triggered_in_engine() const noexcept
@@ -1044,8 +1065,7 @@ bool EditorController::triggered_confirm_took(const core::VimKey &key)
     }
     if (completion_.value().stepped)
     {
-        choose_auto_vim_row(completion_.value().selected);
-        return true;
+        return choose_auto_vim_row(completion_.value().selected);
     }
     return false;
 }
@@ -1096,7 +1116,7 @@ bool EditorController::auto_closing_key_took(core::VimSpecialKey pressed)
     if (pressed == core::VimSpecialKey::control_y && completion_.has_value() &&
         completion_.value().stepped)
     {
-        choose_auto_vim_row(completion_.value().selected);
+        static_cast<void>(choose_auto_vim_row(completion_.value().selected));
         return true;
     }
     close_completion();
@@ -1139,8 +1159,7 @@ bool EditorController::auto_tab_took()
     {
         return false;
     }
-    choose_auto_vim_row(row.value());
-    return true;
+    return choose_auto_vim_row(row.value());
 }
 
 // 意図の出口の Vim の側（settle_completion から）。engine の補完が閉じたか別の文書になっていれば
@@ -1280,7 +1299,7 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
         return;
     }
     session.server = std::move(server);
-    arrange_vim(session);
+    arrange_vim(session, false);
     state_ = state_.with_vim(core::vim_completion_reoffered(state_.vim(), vim_words(session)));
     follow_vim_completion();
 }
@@ -1422,8 +1441,10 @@ bool EditorController::offer_auto_vim_completion()
     std::vector<core::CompletionEntry> server;
     for (std::optional<core::CompletionEntry> &row : auto_vim_rows())
     {
-        // engine の列に入れない候補（arrange_vim と同じ読み・#2266 のレビュー m4）。
-        if (row.has_value() && !core::edits_remove_text(row.value().additional_edits))
+        // engine の列に入れない候補（arrange_vim と同じ読み・#2266 のレビュー m4）。行を確定する
+        // ために移すときは外さない（#2269）。
+        if (row.has_value() &&
+            (auto_row_committing_ || !core::edits_remove_text(row.value().additional_edits)))
         {
             server.push_back(std::move(row).value());
         }
@@ -1441,7 +1462,7 @@ bool EditorController::offer_auto_vim_completion()
     session.by_hand = true;
     session.awaiting = false;
     session.incomplete = false;
-    arrange_vim(session);
+    arrange_vim(session, auto_row_committing_);
     state_ = state_.with_vim(core::vim_completion_offered(
         state_.vim(), core::VimCompletionOffer{vim_words(session), session.origin}));
     return true;
@@ -1568,7 +1589,8 @@ namespace
 
 // 出す条件（ADR 0200 の決定 1・3）: 機能がオン・面が見えている・本文の行がある（格子・全面の
 // プレビュー・問いの間は lines が空）・変換中でない・Vim なら INSERT で左辺の待ちが無い・
-// キャレットが行末・Tab の確定が語の頭より前を置き換えない・入る字が打った字で始まる。Tab の行と
+// キャレットが行末・Tab の確定が語の頭より前を置き換えない・字を消す追加の編集を持たない・入る字が
+// 打った字で始まる。Tab の行と
 // 編集は 1 回ずつ引く。
 std::optional<GhostText> EditorController::shown_ghost(const EditorFrame &frame) const
 {
@@ -1586,6 +1608,12 @@ std::optional<GhostText> EditorController::shown_ghost(const EditorFrame &frame)
     const auto row = completion_tab_row();
     if (caret.value != state_.text().line_end(line).value || !plain_caret_line(frame, line) ||
         !row.has_value())
+    {
+        return std::nullopt;
+    }
+    // 字を消す・置き換える追加の編集（後置の補完の類）を持つ候補は、確定の結果が打った字の続きに
+    // ならないので出さない（#2269）。
+    if (core::edits_remove_text(session.entries.at(session.shown.at(row.value())).additional_edits))
     {
         return std::nullopt;
     }
