@@ -220,12 +220,17 @@ void verify_toggle_cases()
         return toggled(once, tokens) == lines;
     }
     const auto again = core::comment_toggled(once, tokens);
-    const auto kept =
-        std::ranges::count_if(std::views::iota(std::size_t{0}, lines.size()),
-                              [&](std::size_t index) { return once.at(index) == lines.at(index); });
+    const Lines twice = toggled(once, tokens);
+    const auto indexes = std::views::iota(std::size_t{0}, lines.size());
+    const auto kept = std::ranges::count_if(indexes, [&](std::size_t index)
+                                            { return once.at(index) == lines.at(index); });
+    // 囲んだ行は 2 回目で元のバイトへ戻る（レビュー n3）。
+    const bool restored = std::ranges::all_of(
+        indexes, [&](std::size_t index)
+        { return once.at(index) == lines.at(index) || twice.at(index) == lines.at(index); });
     return std::ranges::all_of(again,
                                [](const core::CommentEdit &edit) { return edit.text.empty(); }) &&
-           static_cast<std::size_t>(kept) == lines.size() - edits.size() / 2;
+           static_cast<std::size_t>(kept) == lines.size() - edits.size() / 2 && restored;
 }
 
 // 追補 A2-6: 付けたら、もう一度の切り替えで元のバイト列に戻る（ランダムな行・4 種の記号）。
@@ -573,6 +578,13 @@ void verify_vim_keys()
            "gc in HTML wraps only the line that is not wrapped yet");
     expect(vim_after(python_path, "# a\nb\n", "gcj") == "# # a\n# b\n",
            "gc in a line language still marks every line");
+    // 最初の行を飛ばしてもキャレットは最初の行の最初の非空白（レビュー n2）。
+    Editing skipped;
+    open_vim(skipped, html_path, "  <!-- a -->\nb\n");
+    vim_replay(skipped.controller(), "gcj");
+    const auto &frame = skipped.controller().frame();
+    expect(vim_body(frame) == "  <!-- a -->\n<!-- b -->\n" && frame.caret.position == at(1, 3),
+           "gc that skips the first wrapped line leaves the caret on its first non-blank");
     // レビュー m4-9・m4-10: 回数は文書の終わりで切る・回数は動きにも前にも書ける。
     expect(vim_after(python_path, "a\nb\nc\n", "5gcc") == "# a\n# b\n# c\n",
            "a count past the last line stops at the last line");
