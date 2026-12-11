@@ -9,6 +9,7 @@
 #include "CaretMotion.hpp"
 #include "ChooseCompletion.hpp"
 #include "Column.hpp"
+#include "CommandText.hpp"
 #include "CommitText.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
@@ -21,10 +22,12 @@
 #include "IndentShift.hpp"
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
+#include "MapTimeout.hpp"
 #include "MoveCaret.hpp"
 #include "NewTab.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
+#include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
 #include "PlaceCaret.hpp"
 #include "Scopes.hpp"
@@ -36,6 +39,7 @@
 #include "ShiftIndent.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
+#include "SubmitCommand.hpp"
 #include "SwitchPane.hpp"
 #include "SwitchTab.hpp"
 #include "TestSupport.hpp"
@@ -469,6 +473,44 @@ void verify_vim_map_waiting()
     pressed(flushed, "jx");
     expect(body(flushed) == "int main() {}\nx.call(jx, int b)\n" && inserting(flushed),
            "a waiting j flushed by another key replaces the default text");
+
+    Editing timed(lsp_settings(true));
+    vim_confirmed(timed, "inoremap jk <Esc>");
+    pressed(timed, "j");
+    static_cast<void>(timed.controller().apply_frame(app::MapTimeout{}));
+    expect(body(timed) == "int main() {}\nx.call(j, int b)\n" && inserting(timed),
+           "a waiting j flushed by the map timeout replaces the default text");
+
+    Editing ime(lsp_settings(true));
+    vim_confirmed(ime, "inoremap jk <Esc>");
+    pressed(ime, "j");
+    static_cast<void>(ime.controller().apply_frame(app::CommitText{"あ"}));
+    expect(body(ime) == "int main() {}\nx.call(jあ, int b)\n",
+           "a waiting j flushed by an IME commit replaces the default text first");
+
+    Editing clicked(lsp_settings(true));
+    vim_confirmed(clicked, "inoremap jk <Esc>");
+    pressed(clicked, "j");
+    applied(clicked.controller(),
+            app::PlaceCaret{core::TextPosition{core::LineNumber{1}, core::Column{1}},
+                            core::SelectionAnchoring::collapse});
+    expect(body(clicked) == "int main() {}\nx.call(j, int b)\n" && !active(clicked),
+           "a waiting j flushed by a click outside the fields replaces the default text, then "
+           "the click ends the snippet");
+}
+
+// 穴埋めの途中でスイッチを切れば終わる（2 回目のレビュー n3）。
+void verify_switch_off_midway()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    typed(editing, "x.");
+    answer(editing, call_item);
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    static_cast<void>(editing.controller().apply(app::OpenCommandPalette{}));
+    static_cast<void>(editing.controller().apply(app::CommandText{":set nosnippets"}));
+    static_cast<void>(editing.controller().apply(app::SubmitCommand{}));
+    expect(!active(editing), "turning the switch off ends the running snippet");
 }
 
 // Vim の Ctrl-n の列の Ctrl-y と、行のクリックの確定も穴埋めを始める（決める事 2）。
@@ -490,7 +532,7 @@ void verify_vim_other_commits()
     expect(active(clicked) && drawn(clicked) == "int a", "a click on the row starts the snippet");
 }
 
-// 終わり方の残り（レビュー m5）: redo・タブの切り替え・2 枠で枠を移って場所の外へ・合図では
+// 終わり方の残り（レビュー m5）: タブの切り替え・2 枠で枠を移って場所の外へ・合図では
 // 終わらない・穴埋めの途中の確定は新しい穴埋めに入れ替わる（積まない）。
 void verify_ordinary_other_endings()
 {
@@ -511,9 +553,8 @@ void verify_ordinary_other_endings()
     tab(editing, false);
     tab(editing, false);
     expect(!active(editing), "the new snippet ends at its own final stop without going back");
-    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
-    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::redo});
-    expect(!active(editing), "redo does not bring the snippet back");
+    // redo は試験しない: 確定は redo の列を消すので、穴埋めの途中の redo は起きない（2
+    // 回目のレビュー）。
 
     Editing tabs(lsp_settings(true));
     confirmed_at_second(tabs);
@@ -546,5 +587,6 @@ void verify_completion_snippets()
     verify_vim_map_waiting();
     verify_vim_other_commits();
     verify_ordinary_other_endings();
+    verify_switch_off_midway();
 }
 } // namespace nenenib::tests

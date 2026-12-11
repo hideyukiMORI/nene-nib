@@ -62,7 +62,7 @@ hide の願い（2026-12-05）は「IntelliSense、インライン補完、ゴ�
 3. **場所のずれは core の純関数。** 編集はどれも `replace` の 1 か所を通り、`follow_snippet` が `core::snippet_fields_edited` で場所を写す。今の場所の外の編集なら穴埋めは終わる。同じ位置の空の場所どうしの前後は印の順で決める（`$1$2` の 2 は 1 を打つと後ろへ・`$2$1` の 2 は前に残る）。入れ子の子は消えた所に掛かれば入れた字の終わりへ寄り、親は終わりが動く。
 4. **確定は 1 つの undo の単位。** 通常モードは `replace(範囲, 字, separate)` の 1 回（`Edit.restore` は `replace` が書く）で、undo 1 回で確定の前に戻る。Vim の INSERT は今までどおり engine の確定（INSERT の 1 単位の中）。
 5. **通常モード。** 既定の字のある場所は選択（打てば置き換わる）、空の場所はキャレットだけ。Esc は選択を外さず穴埋めだけを終える（VS Code と同じ）。
-6. **Vim の INSERT（裁定）。** INSERT のまま回る。場所の移動はクリックと同じ道（`interrupt_vim_insert`）。既定の字のある場所は「まだ触っていない場所」として選択の面の色で描く（VISUAL には入らない・`highlighted_range` の 1 か所）。そこで使う人の入力が engine に字として届く時（打った鍵は `map` の待ちが解けた後の `deliver_vim_key`・IME の確定は `accept(CommitText)`）に、engine の 1 歩 `vim_snippet_field_cleared`（出どころ `SnippetFieldClear`・補完の行のクリック `CompletionChoice` と同じ「鍵でない出どころ」の道・効果は範囲を消す 1 つで INSERT の単位に吸収）を流してから鍵を engine に渡す（`snippet_field_cleared_before` の 1 本）。消す鍵は字・Enter・Backspace・Del で、Backspace と Del は消すだけ。`inoremap jk <Esc>` の `j` の待ちでは消さず、待ちが解けて `<Esc>` が流れれば既定の字は残る。engine が次の鍵を待つ間（INSERT の `<C-r>` など）・engine の補完の中・再生の中は消さない。キャレットが場所の頭を離れたら、もう「まだ触っていない場所」とは描かない。Esc は穴埋めを終えて NORMAL へ。
+6. **Vim の INSERT（裁定）。** INSERT のまま回る。場所の移動はクリックと同じ道（`interrupt_vim_insert`）。既定の字のある場所は「まだ触っていない場所」として選択の面の色で描く（VISUAL には入らない・`highlighted_range` の 1 か所）。そこで使う人の入力が engine に字として届く時（打った鍵は `map` の待ちが解けた後の `deliver_vim_key`。待ちを解くのが次の鍵でも、タイマー（`MapTimeout`）や意図の入口（IME の確定・クリック）の `flush_key_map_pending` でも同じ。IME の確定は `accept(CommitText)`）に、engine の 1 歩 `vim_snippet_field_cleared`（出どころ `SnippetFieldClear`・補完の行のクリック `CompletionChoice` と同じ「鍵でない出どころ」の道・効果は範囲を消す 1 つで INSERT の単位に吸収）を流してから鍵を engine に渡す（`snippet_field_cleared_before` の 1 本）。消す鍵は字・Enter・Backspace・Del で、Backspace と Del は消すだけ。`inoremap jk <Esc>` の `j` の待ちでは消さず、待ちが解けて `<Esc>` が流れれば既定の字は残る。engine が次の鍵を待つ間（INSERT の `<C-r>` など）・engine の補完の中・再生の中は消さない。キャレットが場所の頭を離れたら、もう「まだ触っていない場所」とは描かない。Esc は穴埋めを終えて NORMAL へ。
 7. **録画（裁定）。** Vim のマクロを録っている間は穴埋めを作らない（`snippets_on` が偽・今までどおり印を外した平文の語・録った鍵も再生も 1 バイトも変えない）。再生・`:normal!`・IME の確定は面を開かないので対象外。通常モードに録画は無い。
 8. **鍵の順（Tab / Shift+Tab）。** 面の確定が先、次に穴埋め、最後に字下げと Tab の文字。穴埋めの段を決めるのは `snippet_tab_took` の 1 か所で、二つの入口はそれを呼ぶだけ。
 
@@ -74,7 +74,7 @@ hide の願い（2026-12-05）は「IntelliSense、インライン補完、ゴ�
 
    Vim の engine の補完（Ctrl-n）の中・`map` の左辺の待ち・engine が次の鍵を待つ間（INSERT の `<C-r>` など・`vim_waits_for_key` の 1 本）は、穴埋めは Tab を取らない（Vim のまま）。`snippet_tab_took` は動ける場所が無ければ偽で、鍵は 3 の段へ行く。最初の場所の Shift+Tab はそこに留まって取る（VS Code と同じ・字下げを戻さない）。
 9. **終わり方。** 最後の場所に着く（Tab でも、End・→・クリックでキャレットが入っても・`settle_snippet` の 1 か所）・Esc・スイッチ `snippets` を途中で切る・今の場所の外の編集・キャレットが全部の場所の外へ出る（意図の出口の `settle_snippet`・別の場所の中へ動けばそこを今の場所にする）・タブの切り替え（文書が変わる）・モードの切り替え・Vim で INSERT を離れる・undo / redo・文書の読み直し（今の場所の外の編集）。合図（`is_signal`）では終わらない（キャレットも文書も動かさない）。穴埋めの途中の補完の確定がまたスニペットなら、新しい穴埋めに入れ替える（積まない）。
-10. **能力とスイッチ。** `features=` の名前 `snippets`（既定オン・`:set nosnippets`・設定の面の「編集」の節・`feature_costs` の行・測った数字は無い・打鍵の道に足すのは状態の有無の分岐 1 つずつ（`replace` の `follow_snippet`・`apply` の `settle_snippet`・`accept(VimKeyPress)` の条件・`highlighted_range`）だけ）。`text_document_capabilities` の `snippetSupport` はスイッチがオンのときだけ `true`（#1961）。オフ、または名乗った後にオフにされた間は今までどおり印を外した平文を入れる（`snippets_on` を確定のときに読む）。`insertTextFormat` が snippet でない項目は今のまま。`textEdit` つきの項目は範囲を今の道で決め、中身だけを文法に通す（Vim の INSERT で語の頭より前に掛かる場所があれば平文）。
+10. **能力とスイッチ。** `features=` の名前 `snippets`（既定オン・`:set nosnippets`・設定の面の「編集」の節・`feature_costs` の行・測った数字は無い・打鍵の道に足すのは真偽 1 つの読みだけ（`replace` の `follow_snippet`・`apply` の `settle_snippet`・`accept(VimKeyPress)` の条件・`highlighted_range`・`deliver_vim_key` の `snippet_watch_`・`flush_key_map_pending` の `snippet_watch_`・`accept(CommitText)` の呼び出しの 7 か所）。`text_document_capabilities` の `snippetSupport` はスイッチがオンのときだけ `true`（#1961）。オフ、または名乗った後にオフにされた間は今までどおり印を外した平文を入れる（`snippets_on` を確定のときに読む）。`insertTextFormat` が snippet でない項目は今のまま。`textEdit` つきの項目は範囲を今の道で決め、中身だけを文法に通す（Vim の INSERT で語の頭より前に掛かる場所があれば平文）。
 11. **2 枠。** 状態はアクティブな文書の物で、操作中の枠の編集だけが写す。枠を移ると、文書が違えば終わり、同じ文書でもキャレットが場所の外なら終わる（もう 1 つの枠の編集は無い）。
 
 ### 限界
@@ -83,10 +83,11 @@ hide の願い（2026-12-05）は「IntelliSense、インライン補完、ゴ�
 - Vim の INSERT: 場所の移動はクリックと同じく INSERT の単位を切るので、Esc の後の `u` は場所ごとに要る（Vim の矢印キーと同じ）。`.` は最後の移動の後に打ったかたまりだけを繰り返す（既定の字を消した事は繰り返さない）。マクロの録画中は穴埋めを作らない。
 - 平文に戻る道（マクロの録画中・起動の後に `:set nosnippets` にした間・Vim の Ctrl-n の列で Ctrl-y を押さずに打ち続けた暗の確定）では、`snippetSupport:true` を名乗ったのでサーバーが送った既定の字（`foo(int a)` の型名など）がそのまま入る（サーバーは名乗りで答えの形を変えることがある・設計席が受けた）。
 - 場所の端の直後に結合文字があると（`${1:e}\u0301`）、通常モードの選択が Vim の 1 文字を割る。
+- Vim の INSERT のまだ触っていない場所で `<C-r>` のレジスタを入れたとき（engine が鍵を待つ間は消さない）と、Ctrl+V（OS の貼り付け）をしたときは、既定の字を消さず、入れた字の後ろに残る。
 - 入れ子の積み（穴埋めの中で別の穴埋めを始めて戻る）は無い。新しい確定のスニペットが前の穴埋めを置き換える。
 - 文書が CRLF のとき、Vim の engine が語を LF のまま入れた所と場所の位置が合わなければ穴埋めを作らない（平文のまま・`begin_vim_snippet` が入った字を照らす）。
 
 ### 試験
 
 - core: `nib_tests --lsp-answers` の `LspSnippetTests.cpp`（文法の表 16 行・深さと数の上限の前後・固定の種の擬似乱数の列 20,000 本（`/` を含む）で「落ちない・`/` の無い列の平文が #2258 の前の読みと一致・場所が字の中で回る順」・字下げと改行の写し・場所のずれの表・今の場所の中の乱数の編集 2,000 × 8 回で場所が本文の中にあり順が崩れない）。
-- application: `nib_tests --completion-face` の `SnippetStopsTests.cpp`（通常モードの確定・置き換え・Tab / Shift+Tab・最後の場所・undo 1 回・Esc・場所の外のキャレット・スイッチがオフの平文と能力・字下げと `insert_snippet`・Vim の INSERT の回り方と最初の字・Backspace・Shift+Tab・undo・Esc・録画中の平文と再生・スイッチがオフ・最後の場所に End・→・クリック・`<End>`・`<Right>` で入れば終わり Tab が字下げ / Tab の文字に戻る・IME の確定と Enter が既定の字を消す・`<C-r><Tab>`・`inoremap jk <Esc>`・Ctrl-y と行のクリックの確定・合図・入れ子の確定の入れ替え・redo・タブの切り替え・2 枠）。窓の道（窓の `press_vim_tab` を含む）は CTest に入れず、設計席が筋書き `D:/NeNeNib/scripts/20261211/2258-snippet-window.py` で回す。能力の文字列は `--language-server`。
+- application: `nib_tests --completion-face` の `SnippetStopsTests.cpp`（通常モードの確定・置き換え・Tab / Shift+Tab・最後の場所・undo 1 回・Esc・場所の外のキャレット・スイッチがオフの平文と能力・字下げと `insert_snippet`・Vim の INSERT の回り方と最初の字・Backspace・Shift+Tab・undo・Esc・録画中の平文と再生・スイッチがオフ・最後の場所に End・→・クリック・`<End>`・`<Right>` で入れば終わり Tab が字下げ / Tab の文字に戻る・IME の確定と Enter が既定の字を消す・`<C-r><Tab>`・`inoremap jk <Esc>`・Ctrl-y と行のクリックの確定・合図・入れ子の確定の入れ替え・タブの切り替え・2 枠・`map` の待ちの `j` がタイマー・IME の確定・クリックで流れる筋・途中でスイッチを切る）。窓の道（窓の `press_vim_tab` を含む）は CTest に入れず、設計席が筋書き `D:/NeNeNib/scripts/20261211/2258-snippet-window.py` で回す。能力の文字列は `--language-server`。

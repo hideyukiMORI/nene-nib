@@ -815,6 +815,10 @@ void EditorController::flush_key_map_pending()
         return;
     }
     const std::vector<core::VimKey> waited = state_.key_map_pending();
+    // 待っていた鍵は使う人が打った鍵なので、タイマー（MapTimeout）や意図の入口（IME の確定・
+    // クリック）で流れても、まだ触っていない場所の既定の字を先に消す（#2258 の 2 回目のレビュー
+    // m1）。再生は別の道（flushed_replay）で、再生の中は replay_depth_ が止める。
+    const ScopedValue<bool> snippet_watch{snippet_watch_, snippet_watch_ || snippet_.has_value()};
     state_ = state_.with_key_map_pending({});
     map_timer_ = MapTimer::stop;
     const auto mode = key_map_mode(waited.front());
