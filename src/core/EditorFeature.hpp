@@ -43,6 +43,11 @@ enum class EditorFeature : std::uint8_t
     // ADR 0051 の 2026-12-09 の追補・#2232・settings.v8 の自分の鍵 clipboard・既定オン）。
     clipboard,
     // 選んだ文字をマウスで掴んで動かす（#2186 の段 1・`features=dragdrop`・既定オン）。
-    drag_drop
+    drag_drop,
+    // 名前の打ち始めで補完の面を開く（ADR 0200 の決定 7・8・段 2・#2257）。通常モードは
+    // `features=quicksuggest`（既定オン）、Vim の INSERT は
+    // `features=quicksuggestvim`（既定オフ）。
+    quick_suggest,
+    quick_suggest_vim
 };
 } // namespace nenenib::core

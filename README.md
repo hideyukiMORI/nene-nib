@@ -493,7 +493,13 @@ records in `docs/quality/`.
   *New in 1.4.0*: ghost text (#2137, on by default, ADR 0200 stage 1): while the completion list is open, the
   part of the completion that Tab would put in is shown faintly at the line end (not in the middle of a line,
   giant lines, the grid display or Vim's own Ctrl-n completion); turn it off with `:set noghosttext`, the
-  settings drawer or `features=no_ghosttext`. The settings
+  settings drawer or `features=no_ghosttext`.
+  *New in 1.4.0*: the list also opens when you start typing a name (#2257, ADR 0200 stage 2): at the first
+  character of a word, outside comments and strings, one request per word (`triggerKind` Invoked) and then the
+  list narrows as you type; it is the same list as the trigger one (nothing chosen, Tab takes the top row) and
+  stays hidden for no suggestions or only the typed spelling. Basic mode has it on (`:set noquicksuggest`,
+  the settings drawer or `features=no_quicksuggest`), Vim INSERT has it off (`:set quicksuggestvim` or
+  `features=quicksuggestvim`; typed keys only, never for `.`, replays, `:normal!` or IME commits). The settings
   drawer's language-server section lists the servers found on the PC and writes the command line when one is
   chosen. `:LspLog` or the F1 operation "Open Language Server Log" opens the servers' error output and messages
   in an untitled tab, and the status bar shows a server's progress next to the diagnostics count. The editor

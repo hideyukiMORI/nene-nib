@@ -705,6 +705,14 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_drag_drop_name, "選んだ文字のドラッグ"},
     {UiMessage::settings_drag_drop_description,
      "選んだ文字をマウスで掴んで動かす。Ctrl を押しながら離すと複写する（通常モード）"},
+    {UiMessage::settings_quick_suggest_name, "打ち始めで補完"},
+    {UiMessage::settings_quick_suggest_description,
+     "名前を打ち始めると補完の一覧を開く（通常モード・言語サーバーが動いている文書。コメントと"
+     "文字列の中は開かない）"},
+    {UiMessage::settings_quick_suggest_vim_name, "打ち始めで補完（Vim）"},
+    {UiMessage::settings_quick_suggest_vim_description,
+     "Vim の INSERT で名前を打ち始めると補完の一覧を開く（言語サーバーが動いている文書。コメントと"
+     "文字列の中は開かない）"},
     {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
     {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
     {UiMessage::notice_text_drop_too_large, "文字を落とした結果は {0} までです"},

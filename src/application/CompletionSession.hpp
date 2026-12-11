@@ -34,7 +34,10 @@ namespace nenenib::application
 //   `textEdit` の範囲と比べる要求の範囲を作る（#1962）。
 // - triggered は打鍵で自動に開いた面（triggerCharacters）であること。Vim の INSERT で Ctrl-n から
 //   engine の補完へ移った後（by_hand が立つ）も立ったままで、確定の鍵（Enter・Tab）と録画の形を
-//   決める（#1971・ADR 0190 の 2026-11-24 の追補）。
+//   決める（#1971・ADR 0190 の 2026-11-24 の追補）。名前の打ち始めで開いた面（word_start）も
+//   立つ（同じ自動の面の形・ADR 0200 の決定 7）。
+// - word_start は名前の打ち始めで開いた面（#2257）。打った語と同じ綴りの候補 1 つだけになったら
+//   出さない（spelled_out）。
 // 公開 aggregate（CPP-003）。
 struct CompletionSession
 {
@@ -57,5 +60,6 @@ struct CompletionSession
     bool stepped = false;
     std::string requested = {};
     bool triggered = false;
+    bool word_start = false;
 };
 } // namespace nenenib::application

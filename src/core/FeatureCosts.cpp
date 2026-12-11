@@ -92,6 +92,8 @@ constexpr std::string_view off_prefix = "no_";
     case EditorFeature::idle_play_pen:
     case EditorFeature::idle_play_unravel:
     case EditorFeature::drag_drop:
+    case EditorFeature::quick_suggest:
+    case EditorFeature::quick_suggest_vim:
         return feature_cost(feature).default_on;
     }
     std::unreachable();
@@ -140,6 +142,8 @@ void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexc
     case EditorFeature::idle_play_pen:
     case EditorFeature::idle_play_unravel:
     case EditorFeature::drag_drop:
+    case EditorFeature::quick_suggest:
+    case EditorFeature::quick_suggest_vim:
         return;
     }
     std::unreachable();

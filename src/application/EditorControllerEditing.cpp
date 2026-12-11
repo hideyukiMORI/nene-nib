@@ -21,6 +21,7 @@
 #include "OrdinaryCharacterBoundary.hpp"
 #include "OrdinaryWordBoundary.hpp"
 #include "PasteKind.hpp"
+#include "ScopedValue.hpp"
 #include "Selection.hpp"
 #include "SplitExtent.hpp"
 #include "UiMessage.hpp"
@@ -1183,9 +1184,13 @@ void EditorController::accept(const CommitText &intent)
     switch (state_.mode())
     {
     case core::EditMode::ordinary:
-        // 通常モードは InsertText と同じ 1 本。確定 1 回が 1 つの undo 単位（決定 4）。
+    {
+        // 通常モードは InsertText と同じ 1 本。確定 1 回が 1 つの undo 単位（決定 4）。打ち始めの
+        // 補完の面（#2257）は IME の確定では開かない（入っている間だけ印を立てる）。
+        const ScopedValue<bool> ime{typed_by_ime_, true};
         accept(InsertText{intent.utf8});
         return;
+    }
     case core::EditMode::vim:
         break;
     }
