@@ -673,6 +673,12 @@ enum class UiMessage : std::uint16_t
     // 補完のスニペットの穴埋めの設定の行（#2258・`features=snippets`）。
     settings_snippets_name,
     settings_snippets_description,
+    // 名前の打ち始めで補完の面を開くの設定の行（ADR 0200 の決定 8・段 2・#2257・通常モードと Vim の
+    // INSERT の 2 つ）。
+    settings_quick_suggest_name,
+    settings_quick_suggest_description,
+    settings_quick_suggest_vim_name,
+    settings_quick_suggest_vim_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

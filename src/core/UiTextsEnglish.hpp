@@ -757,6 +757,14 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_snippets_description,
      "Insert snippets from the language server with fields to fill, and move between them "
      "with Tab and Shift+Tab"},
+    {UiMessage::settings_quick_suggest_name, "Suggest While Typing"},
+    {UiMessage::settings_quick_suggest_description,
+     "Open the completion list when you start typing a name (ordinary mode, with a language "
+     "server; not in comments or strings)"},
+    {UiMessage::settings_quick_suggest_vim_name, "Suggest While Typing in Vim"},
+    {UiMessage::settings_quick_suggest_vim_description,
+     "Open the completion list when you start typing a name in Vim's INSERT (with a language "
+     "server; not in comments or strings)"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},

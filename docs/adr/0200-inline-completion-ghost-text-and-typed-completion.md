@@ -36,7 +36,7 @@ hide の願い（2026-12-05）は「IntelliSense、インライン補完、ゴ�
 - ゴーストの字と Tab の確定の一致・出さない条件: **planned**（段 1 の `--completion-face`）。
 - 録画・`.`・undo の不変: **planned**（段 1 の `--completion-face`）。
 - オフの 8 本の不変: **active**（QLT-014・PR のゲート）。
-- 段 2 の要求の数: **planned**（段 2 の `--language-server` / `--completion-face`）。
+- 段 2 の要求の数: **active**（`nib_tests --completion-face` の `QuickSuggestTests.cpp`・2026-12-11 の追補）。
 
 ## 結果
 
@@ -52,6 +52,22 @@ hide の願い（2026-12-05）は「IntelliSense、インライン補完、ゴ�
 | 表示文字列に差し込む（R2）を段 1 に | 今の IME の差し込み行は飾り・選択・検索を描かず、ゴーストは長く出るのでキャレットの行が点滅して見える。区間をずらす仕事が段 1 より大きい |
 | ゴーストの色のトークンを足す | 全テーマに値を決める仕事が出る。`muted` は全テーマで本文と背景の間にある |
 | → / End でゴーストを入れる | 通常モードは Windows の標準のキャレットの動き（D82）、Vim は Vim の鍵のまま。案 a は 1 語なので一語ずつ受け入れる鍵も要らない |
+
+## 追補（2026-12-11・#2257・段 2 の実装で決めた細部）
+
+D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席の依頼書（2026-12-11）の答えのまま、次の細部を決めた。
+
+1. **入口は `typed_for_language` の 1 本のまま。** 言語サーバーが running の枝の中で、打つ前に面が無く（手で開いた面・trigger の面・待っている面のどれも無い）、`open_triggered_completion` が開かなかったときだけ、`open_word_start_completion` が照合する（trigger が勝つ・面が出ている間は出さない）。言語サーバーがオフの道には 1 命令も足していない（`insert_text` の `awake` と Vim の `typed_watch_` の後ろ・ADR 0190 の決定 10）。
+2. **語の頭と閾値は core の 1 か所。** `core::quick_suggest_threshold`（値 1・Vim の 1 文字の数）と `core::quick_suggest_reached`（`QuickSuggest.hpp`）。語の字の決め方は補完の接頭辞の `completion_prefix_start` の 1 本で、2 本目の判定を書かない。読むのはキャレットの手前の 64 バイト（`quick_suggest_window`）だけで、語の頭が窓の外なら閾値より長い語と読む。語の 1 字目が ASCII の数字なら開かない。打った字が語の中に収まらない（複数の字の IME の確定・日時の差し込みのような語の字でない字を含む入力）ときも開かない。
+3. **コメントと文字列は字句器の役割で。** 判定は構文の色の表と同じ `lex_line` の区間で、役割は括弧の色分けが中を数えない役割（`bracket_skipped_role`・文字列とコメント）の 1 本を共用し、閉じていない引用符も中と読む（C++・C#・CSS・Go・JavaScript・JSON・Lua・Python・TOML の字句器は閉じていない文字列を行末まで `error` で塗るので、打っている途中の文字列は `string` ではなく `error`。`error` を出すのはこの形と、Rust の引用符 1 字だけ・`core::quick_suggest_quiet`）。行頭の状態は操作中の枠の構文の覚え（`SyntaxStateCache`・見えている最初の行の行頭）の**写し**から `syntax_begin` で続け、覚えそのものは書き換えない（frame の遡りの始まりを動かさない）。打つ行は見えているので歩くのは見えている行の数まで、覚えが使えなければ字句器の遡りの行数（`syntax_backfill_lines`）までで、文書の頭から歩き直さない。この歩きは語の頭の 1 打鍵（スイッチがオン・面が無い・語の頭に届いた）だけで走り、語の続きの打鍵では走らない。字句器の無い言語・`:syntax off`（`walked_language` が plain）・巨大な行は「中ではない」と読み、開く（色の表に区間が無いのと同じ・限界）。
+4. **面の形は自動の面と同じ。** `start_completion` の 1 か所に開き方 `CompletionOpening`（`by_hand` `trigger` `word_start`）を渡し、`word_start` は要求の `triggerKind` が Invoked（`triggerCharacter` なし）で、面の状態は `triggered` を立てた自動の面（選ばずに出す・Tab は先頭・Enter は選んだときだけ・行のクリック・↑↓・D110 / D111）。録画・`.`・undo は ADR 0190 の 2026-11-24 の追補の決定 5 のまま（確定した語を打った本文として積む）。ゴーストは段 1 のまま付く。#2250 の字下げの Tab より面の確定が先の順は変えていない（窓の `completion_commits` の後ろ）。
+5. **答えの扱い。** 届く前の字は届いた答えを今の語で絞る（要求は 1 通のまま・`isIncomplete` のときだけ ADR 0190 の決定 1 の出し直し）。語が終わった（語の字でない字・キャレットの後退）ら面を閉じ、要求を取り消して届いた答えを捨てる（今の `completion_holds` のまま）。0 件なら出さない（今の自動の面のまま）。**打った語と同じ綴りの候補 1 つだけ**になったら面を閉じる（`spelled_out`・`word_start` の面だけ。`isIncomplete` の出し直しの答えを待つ間に、手元の絞りが同じ綴りの 1 つだけになったら、面は隠し（描かない・Tab / Enter / ↑↓ は面が無いときと同じ・`shows`）、出し直しの要求は生かす。答えが届いて同じ綴りの 1 つだけなら閉じ、ほかの候補（`size` に対する `size_t` など）があれば出す（閉じて取り消すと、同じ語の続きでは頼み直さないので長い候補を失う・設計席の裁定）。同じ綴りかは面の状態 `spelled` に置き、開く所と意図の出口だけが決める（鍵と描画の問いは置いた値を読むだけで確保しない）。Vim の INSERT で Ctrl-n により engine の補完へ移った面（`by_hand`）は隠さない（Ctrl-p と ↑↓ は面の鍵のまま・2 回目の独立レビューの m1）。今の trigger の面には同じ規則が無かったので、trigger の面の振る舞いは変えていない。trigger の面へ広げるかは試用の後に別の Issue で決める）。打ち始めの面は、語を頭まで消したら（Backspace・Ctrl+Backspace・Vim の `<C-w>` でキャレットが語の頭に戻ったら）閉じる（`completion_holds`）。次の 1 字目が面の無い状態で来て、新しい語の頭として頼み直す。trigger の面（`.` の後の空の接頭辞は正しい状態）と手で開いた面は空の接頭辞のまま保つ（2026-12-11 の独立レビューの M1・m3）。
+6. **使う人が打った字だけ。** Vim の INSERT は `watched_vim_key` / `typed_vim_character` の条件のまま（再生・`:normal!`・IME の確定 `type_as_vim_keys` は通らない）。通常モードの IME の確定は `InsertText` と同じ道を通るので、`accept(CommitText)` の通常モードの枝が入れている間だけ印 `typed_by_ime_` を立て、打ち始めの照合が読む。
+7. **スイッチ。** `EditorFeature` の `quick_suggest`（`quicksuggest`・通常モード・既定オン）と `quick_suggest_vim`（`quicksuggestvim`・Vim の INSERT・既定オフ）。`FeatureStorage::listed` で `features=` の名前（設定の版に値の鍵を足さない・D91）。`:set` の真偽・設定の面の「編集」の節のスイッチ（ゴーストテキストの下）・`feature_costs` の行はゴーストテキストと同じ作り。既定は hide が試用で確かめる（D131 の (3)）。
+8. **速さ。** 言語サーバーがオフの 8 本の道は不変（QLT-014）。オンの道では、語の頭でない打鍵に足すのはスイッチの真偽と 64 バイトの窓の写しと接頭辞の始まりの歩きだけで、語の頭の打鍵だけが字句器の 1 行（と覚えからの歩き）と要求 1 通を足す。任意のベンチ `lsp-quick-suggest-off-key` / `lsp-quick-suggest-key`（`lsp-single-key` と同じ替え玉 `--silent` と C++ の文書・Ctrl+End の後に `w`・ならしの空白・測る `a`・違うのは `features=` だけ）を足した。測るのは設計席で、`feature_costs` の行の数字は測った後に埋める。既定オンの `quicksuggest` は `lsp-single-key` のならしの `w`（文書の頭の語の頭）でも 1 通頼むようになった（測る `a` は語の 2 字目なので頼まない）。
+9. **試験。** `nib_tests --completion-face` の `QuickSuggestTests.cpp`: core の語の頭と役割の表・語の頭で 1 通（Invoked）と同じ語の続きで 0 通・届く前の字の絞り・語が終わった後の答えを捨てる・0 件と同じ綴りの 1 件で出さない・コメント・文字列・前の行から続くブロックコメント・数字・`:syntax off`・通常モードの IME の確定・スイッチがオフ・言語サーバーがオフで port に触れない・手で開いた面と trigger の面の間は出さない・語の字の trigger が勝つ・Vim の既定オフ・`quicksuggestvim` で 1 通・Tab の確定と録画の中身・`.`・`@a`・`:normal!`・IME の確定・コメント。`:normal!` の確かめは `press_vim_keys` に鍵の列を渡す道（使う人の打鍵の入口を通らない）。既存の試験のうち、送った文の数と順を数える `CompletionFaceTests.cpp` と `LanguageServerTests.cpp` の 2 つは、打ち始めの要求と混ざらないように設定の補助（`lsp_settings`）で `quicksuggest` を切った（振る舞いの期待は変えていない・ほかの scope は既定オンのまま通った）。
+
+限界: `:syntax off` の文書と字句器の無い言語はコメントと文字列を見分けない。巨大な行の中は見分けない。字句器が行をまたぐ状態を持つ言語で、キャレットの行が操作中の枠の覚えより上にある（見えていない所を打った）ときは、字句器の遡りの行数から歩く（色の表と同じ限界）。覚えより下で 4,096 行以内（画面を上へ送ったまま画面の下の外で打った）ときは、覚えからキャレットの行まで最大 4,096 行を歩き、次の frame の色付けも同じ歩きをする（語の頭の 1 打鍵だけ）。
 
 ## 追補（2026-12-11・#2258・D168）: 段 3 の跳び先 — 言語サーバーの補完のスニペットを穴埋めとして入れ、Tab で場所を回る
 

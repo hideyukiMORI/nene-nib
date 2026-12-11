@@ -121,7 +121,8 @@ constexpr std::size_t typed_limit = 1024;
 }
 
 // 面に出す行があるか。自動で開いた面（triggerCharacters）は LSP の候補が当たっているときだけ出す
-// （本文の語だけで `.` のたびに面を出さない）。LSP の候補は列の先頭にある。
+// （本文の語だけで `.` のたびに面を出さない）。LSP の候補は列の先頭にある。面が見えるか（鍵と描画）
+// を問う所はこれではなく shows を読む（#2257）。
 [[nodiscard]] bool has_rows(const CompletionSession &session) noexcept
 {
     if (session.shown.empty())
@@ -313,7 +314,7 @@ bool snippet_skipped(core::LspSnippet &placed, std::size_t skipped)
 
 bool EditorController::completion_active() const noexcept
 {
-    return completion_.has_value() && has_rows(completion_.value());
+    return completion_.has_value() && shows(completion_.value());
 }
 
 bool EditorController::completion_open() const noexcept
@@ -396,13 +397,16 @@ bool EditorController::completion_startable(bool triggered) const
 }
 
 // 開いている面がまだ成り立つか。同じ文書がアクティブで、キャレットが語の頭より前へ行かず、語の
-// 頭からキャレットまでが 1 つの接頭辞のまま（語の文字でない文字を打ったら偽）。
+// 頭からキャレットまでが 1 つの接頭辞のまま（語の文字でない文字を打ったら偽）。打ち始めの面は、
+// 語を頭まで消したら閉じる（次の 1 字目が新しい語の頭として頼み直す・#2257）。trigger の面と
+// 手で開いた面は空の接頭辞のまま保つ。
 bool EditorController::completion_holds(const CompletionSession &session) const
 {
     const core::Offset caret = state_.selection().caret;
     if (!completion_startable(!session.by_hand) ||
         state_.autosave_ids().at(state_.active_tab()) != session.document ||
-        caret < session.origin || caret.value - session.origin.value > typed_limit)
+        caret < session.origin || caret.value - session.origin.value > typed_limit ||
+        (session.word_start && caret == session.origin))
     {
         return false;
     }
@@ -412,17 +416,23 @@ bool EditorController::completion_holds(const CompletionSession &session) const
 void EditorController::accept(const OpenCompletion &)
 {
     close_completion();
-    start_completion(std::nullopt);
+    start_completion(CompletionOpening::by_hand, std::nullopt);
 }
 
 // 打った文字の後の言語サーバーの入口（#1962）。補完の自動の面と、引数の情報（#1959・ADR 0191 の
 // 決定 6）の 2 つ。通常モードの accept(InsertText) と Vim の INSERT の打った文字の両方が
-// ここへ来る。
+// ここへ来る。名前の打ち始めの面（ADR 0200 の決定 7・#2257）は、打つ前に面が無く、trigger の面が
+// 開かなかったときだけ（trigger が勝つ・面が出ている間は出さない）。
 void EditorController::typed_for_language(std::string_view typed)
 {
     if (active_language_server().phase == LanguageServerPhase::running)
     {
+        const bool shown = completion_.has_value();
         open_triggered_completion(typed);
+        if (!shown && !completion_.has_value())
+        {
+            open_word_start_completion(typed);
+        }
         // 引数の情報は補完と並べてこの枝の後ろ（open_triggered_completion の中には足さない）。
         settle_typed_signature(typed);
     }
@@ -448,10 +458,28 @@ void EditorController::open_triggered_completion(std::string_view typed)
         if (state_.text().text_range(from, caret) == trigger)
         {
             close_completion();
-            start_completion(trigger);
+            start_completion(CompletionOpening::trigger, trigger);
             return;
         }
     }
+}
+
+// 面を持ち続けるか。出す行があるか答えを待っていて、打ち始めの面が答えを待たずに打った語と同じ
+// 綴りの 1 つだけになっていない（#2257）。同じ綴りかは面の状態 spelled に置き、開く所と意図の出口
+// （settle_completion）の 2 か所だけが決める（鍵と描画の問い shows は置いた値を読むだけ）。出し直し
+// を待つ間の同じ綴りの 1 つは隠して持つ。
+bool EditorController::lives(CompletionSession &session) const
+{
+    session.spelled = spelled_out(session);
+    return alive(session) && (session.awaiting || !session.spelled);
+}
+
+// 面を描いて鍵を受けるか。出す行があり、engine の外の打ち始めの面が同じ綴りの 1 つだけを隠して
+// いない（出し直しの答えを待つ間・#2257 の独立レビューの m3）。Ctrl-n で engine へ移った面
+// （by_hand）は隠さない（2 回目のレビューの m1）。隠している間の鍵と描画は面が無いときと同じ。
+bool EditorController::shows(const CompletionSession &session) noexcept
+{
+    return has_rows(session) && (session.by_hand || !session.spelled);
 }
 
 // キャレットの直前の語の頭（席 W の接頭辞の決め方 completion_prefix_start の 1 本）。キャレットの
@@ -466,19 +494,20 @@ core::Offset EditorController::completion_word_start() const
     return core::Offset{from + skipped + core::completion_prefix_start(content, content.size())};
 }
 
-// 面を開く 1 か所。trigger が無ければ手で開いた面（LSP の候補 ＋ 本文の語・語をすぐ出す）、あれば
-// 自動の面（LSP の候補だけ・本文の語を集めず語の表も作らない・#1844 の R3 / R4 の決め）。語の頭は
-// どちらも席 W の接頭辞の始まり（trigger が語の文字のサーバーでも、確定は語の頭から置き換える・
+// 面を開く 1 か所。手で開いた面（LSP の候補 ＋ 本文の語・語をすぐ出す）と、自動の面（trigger と
+// 名前の打ち始め・LSP の候補だけ・本文の語を集めず語の表も作らない・#1844 の R3 / R4 の決め）。語の
+// 頭はどれも席 W の接頭辞の始まり（trigger が語の文字のサーバーでも、確定は語の頭から置き換える・
 // M1）。出す行も待つ答えも無ければ開かず、手で開いたときだけ 1 行知らせる。
-void EditorController::start_completion(std::optional<std::string_view> trigger)
+void EditorController::start_completion(CompletionOpening opening,
+                                        std::optional<std::string_view> trigger)
 {
-    if (!completion_startable(trigger.has_value()))
+    const bool by_hand = opening == CompletionOpening::by_hand;
+    if (!completion_startable(!by_hand))
     {
         return;
     }
     // 補完の面と hover の札は同時に出さない（ADR 0190 の決定 5・6）。面を開くときに札を消す。
     drop_hover();
-    const bool by_hand = !trigger.has_value();
     const core::Offset caret = state_.selection().caret;
     CompletionSession session{.id = ++completion_sessions_,
                               .document = state_.autosave_ids().at(state_.active_tab()),
@@ -487,6 +516,7 @@ void EditorController::start_completion(std::optional<std::string_view> trigger)
                               .caret = caret,
                               .revision = state_.history().revision()};
     session.triggered = !by_hand;
+    session.word_start = opening == CompletionOpening::word_start;
     if (by_hand)
     {
         core::CompletionList list = insert_completion(core::CompletionDirection::forward);
@@ -498,7 +528,7 @@ void EditorController::start_completion(std::optional<std::string_view> trigger)
     std::string typed = state_.text().text_range(session.origin, caret);
     arrange(session, typed);
     session.requested = std::move(typed);
-    if (alive(session))
+    if (lives(session))
     {
         completion_ = std::move(session);
     }
@@ -542,7 +572,7 @@ void EditorController::settle_completion()
     {
         refresh_completion(session);
     }
-    if (alive(session))
+    if (lives(session))
     {
         return;
     }
@@ -619,7 +649,7 @@ void EditorController::merge_completion_answer(CompletionSession &session,
 
 void EditorController::accept(const StepCompletion &intent)
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return;
     }
@@ -641,7 +671,7 @@ void EditorController::accept(const StepCompletion &intent)
 // 面のホイール（#1844 の R1）。窓だけを送り、選んでいる行は見えなくなったら窓の端へ寄せる。
 void EditorController::accept(const ScrollCompletion &intent)
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return;
     }
@@ -673,7 +703,7 @@ EditorController::completion_edit(const CompletionSession &session, std::size_t 
 // 確定しない（改行を通す）、Tab は先頭の候補で確定する（#1971）。
 bool EditorController::completion_commits(CompletionCommitKey key) const
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return false;
     }
@@ -704,7 +734,7 @@ bool EditorController::completion_commits(CompletionCommitKey key) const
 // 候補（面の行のクリック）、無ければ選んでいる候補。
 void EditorController::accept(const ChooseCompletion &intent)
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return;
     }
@@ -832,7 +862,7 @@ void EditorController::offer_vim_completion(const core::VimKey &key)
     }
     // 打鍵で自動に開いた面が出ていれば、その候補から選ぶ（#1962）。答えを待っているだけの自動の
     // 面は取り消して本文の語の補完を開く（下の道）。
-    if (completion_.has_value() && !completion_.value().by_hand && has_rows(completion_.value()) &&
+    if (completion_.has_value() && !completion_.value().by_hand && shows(completion_.value()) &&
         offer_auto_vim_completion())
     {
         return;
@@ -991,7 +1021,7 @@ bool EditorController::triggered_confirm_took(const core::VimKey &key)
     {
         return engine_confirm_took(tab);
     }
-    if (completion_.value().by_hand || !has_rows(completion_.value()))
+    if (completion_.value().by_hand || !shows(completion_.value()))
     {
         return false;
     }
@@ -1308,7 +1338,7 @@ bool EditorController::auto_vim_completion_took(const core::VimKey &key)
     // なら Vim のまま。
     if (pressed == core::VimSpecialKey::control_y || pressed == core::VimSpecialKey::control_e)
     {
-        return has_rows(completion_.value()) && auto_closing_key_took(pressed);
+        return shows(completion_.value()) && auto_closing_key_took(pressed);
     }
     if (pressed != core::VimSpecialKey::escape && pressed != core::VimSpecialKey::backspace &&
         pressed != core::VimSpecialKey::control_n && pressed != core::VimSpecialKey::control_p)
@@ -1433,7 +1463,7 @@ EditorController::auto_vim_text(const std::optional<core::LspRange> &typed,
 
 std::optional<std::size_t> EditorController::completion_tab_row() const
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return std::nullopt;
     }
@@ -1562,7 +1592,7 @@ bool EditorController::replaces_before_origin(const CompletionSession &session, 
 
 std::optional<CompletionView> EditorController::completion_view() const
 {
-    if (!completion_.has_value() || !has_rows(completion_.value()))
+    if (!completion_.has_value() || !shows(completion_.value()))
     {
         return std::nullopt;
     }

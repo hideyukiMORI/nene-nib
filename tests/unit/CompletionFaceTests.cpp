@@ -23,7 +23,9 @@
 #include "DeleteUnit.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
+#include "EditorFeature.hpp"
 #include "EditorSettings.hpp"
+#include "FeatureCosts.hpp"
 #include "FilePath.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
@@ -220,11 +222,14 @@ void verify_face_layout()
 
 // ------------------------------------------------------------------ controller の道
 
+// 打ち始めの面（#2257・既定オン）は切る。ここの試験は trigger と手で開いた面の要求の数を数える
+// （打ち始めの面は QuickSuggestTests.cpp）。
 [[nodiscard]] SettingsReading lsp_settings(bool on)
 {
     auto settings = core::default_editor_settings();
     settings.lsp = on;
     settings.lsp_commands = {{"cpp", std::string{clangd_command}}};
+    settings = core::feature_set(std::move(settings), core::EditorFeature::quick_suggest, false);
     return SettingsReading{std::optional<core::EditorSettings>{std::move(settings)}};
 }
 
@@ -767,6 +772,7 @@ void verify_completion_face_contracts()
     verify_completion_confirm();
     verify_completion_snippets();
     verify_ghost_text();
+    verify_quick_suggest();
 }
 
 void verify_completion_face_scope()
