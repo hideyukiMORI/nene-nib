@@ -551,7 +551,7 @@ std::vector<AutosaveId> EditorController::run_server_edits(std::vector<ServerEdi
         const core::FormattedSpan &span = file.span.value();
         places += span.pieces.size();
         const std::size_t before = state_.history().position();
-        replace(span.range, span.text, core::EditBoundary::separate, FormattingPieces{span.pieces});
+        replace_by_pieces(span.range, span.text, core::EditBoundary::separate, span.pieces);
         remember_formatted_unit(before, span);
         move_caret_to(span.caret, core::SelectionAnchoring::collapse);
     }

@@ -261,8 +261,8 @@ void EditorController::settle_formatting_answer()
     // 編集ごとに直す（FormattingPieces・undo の単位は 1 つのまま・#1997 のレビュー R1）。
     // `u` と `Ctrl-r` も同じ列で直すように、積んだ単位と列を脇に残す（2 回目のレビュー P1）。
     const std::size_t before = state_.history().position();
-    replace(formatted.range, formatted.text, core::EditBoundary::separate,
-            FormattingPieces{formatted.pieces});
+    replace_by_pieces(formatted.range, formatted.text, core::EditBoundary::separate,
+                      formatted.pieces);
     remember_formatted_unit(before, formatted);
     leave_visual_for_formatting();
     move_caret_to(formatted.caret, core::SelectionAnchoring::collapse);
@@ -316,7 +316,7 @@ void EditorController::apply_edits_per_piece(std::vector<core::VimBlockEdit> edi
         at = edit.range.end;
     }
     const std::size_t before = state_.history().position();
-    replace(formatted.range, formatted.text, boundary, FormattingPieces{formatted.pieces});
+    replace_by_pieces(formatted.range, formatted.text, boundary, formatted.pieces);
     remember_formatted_unit(before, formatted);
     move_caret_to(caret, core::SelectionAnchoring::collapse);
 }
