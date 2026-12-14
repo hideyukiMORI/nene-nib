@@ -2425,6 +2425,9 @@ class EditorController final
     // 行をその場で書き換えた置き換えでマークの行を動かさない（#1360）。
     void replace(const core::OffsetRange &range, std::string_view text, core::EditBoundary boundary,
                  EditLines lines = core::VimLineMarks::shifted);
+    // 列の単位（FormattingPieces）の置き換え。replace に窓の先頭を送る読みを足す（#2269・#2274）。
+    void replace_by_pieces(const core::OffsetRange &range, std::string_view text,
+                           core::EditBoundary boundary, std::span<const core::VimBlockEdit> pieces);
     // Vim のモードで eol の旗が立つ文書の置き換えの範囲と本文（ADR 0188 の決定 3 (a)）。空の本文に
     // 本文を足すなら最後の改行も足し、engine を通らない編集が除いた本文を全部消すなら最後の改行も
     // 消す（空で旗が立つ本文にする）。ほかは頼まれたまま。
