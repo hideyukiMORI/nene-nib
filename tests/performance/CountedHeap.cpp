@@ -71,9 +71,7 @@ void counted_malloc(const volatile void * /*block*/, std::size_t size) noexcept
     count_allocation(static_cast<std::uint64_t>(size));
 }
 
-void counted_free(const volatile void * /*block*/) noexcept
-{
-}
+void counted_free(const volatile void * /*block*/) noexcept {}
 
 void install_hooks() noexcept
 {

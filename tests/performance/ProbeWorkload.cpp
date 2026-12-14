@@ -1794,8 +1794,9 @@ constexpr std::array<ProbeDispatch, 293> dispatches{{
     ProbeDispatchRow{KeystrokeCostWorkload::split_other_document,
                      "keystroke-allocations-split-other-document", keystroke_cost_input,
                      keystroke_cost},
-    ProbeDispatchRow{KeystrokeCostWorkload::frame_after_key, "frame-allocations-after-key-1000-lines",
-                     keystroke_cost_input, keystroke_cost},
+    ProbeDispatchRow{KeystrokeCostWorkload::frame_after_key,
+                     "frame-allocations-after-key-1000-lines", keystroke_cost_input,
+                     keystroke_cost},
 }};
 
 constexpr auto dispatch_names = []

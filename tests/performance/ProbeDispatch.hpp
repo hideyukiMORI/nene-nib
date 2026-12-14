@@ -53,6 +53,5 @@ using ProbeDispatch =
                  ProbeDispatchRow<SubstituteWorkload>, ProbeDispatchRow<PatternCostWorkload>,
                  ProbeDispatchRow<PatternProgramWorkload>, ProbeDispatchRow<SearchObjectWorkload>,
                  ProbeDispatchRow<ExLinesWorkload>, ProbeDispatchRow<WordTableWorkload>,
-                 ProbeDispatchRow<StampedSaveWorkload>,
-                 ProbeDispatchRow<KeystrokeCostWorkload>>;
+                 ProbeDispatchRow<StampedSaveWorkload>, ProbeDispatchRow<KeystrokeCostWorkload>>;
 } // namespace nenenib::tests::performance

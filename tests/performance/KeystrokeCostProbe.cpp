@@ -129,9 +129,9 @@ using KeyCounts = std::array<std::uint64_t, counted_keys>;
     {
         return false;
     }
-    static_cast<void>(editing.controller().apply(application::PlaceCaret{
-        core::TextPosition{core::LineNumber{typed_line}, core::Column{1}},
-        core::SelectionAnchoring::collapse}));
+    static_cast<void>(editing.controller().apply(
+        application::PlaceCaret{core::TextPosition{core::LineNumber{typed_line}, core::Column{1}},
+                                core::SelectionAnchoring::collapse}));
     return editing.controller().frame().caret.position.line.value == typed_line;
 }
 
@@ -141,11 +141,17 @@ void served(Editing &editing, application::ServerEvent event)
     static_cast<void>(editing.controller().apply(application::WorkCompleted{}));
 }
 
-// 替え玉のサーバーを起こし、initialize に答えて、100 件の診断を届かせる。
+// 開いて root の答えを届かせ（サーバーはそこで起きる）、替え玉のサーバーの initialize に答えて、
+// 100 件の診断を届かせる。
 [[nodiscard]] bool diagnosed(Editing &editing, const std::string &input)
 {
-    if (!opened_at_middle(editing, source_path, input) ||
-        editing.language_server().launches().size() != 1)
+    if (!opened_at_middle(editing, source_path, input))
+    {
+        return false;
+    }
+    // root の答えは裏の仕事の後に届き、そこでサーバーが起きる。
+    static_cast<void>(editing.controller().apply(application::WorkCompleted{}));
+    if (editing.language_server().launches().size() != 1)
     {
         return false;
     }
@@ -284,8 +290,8 @@ void report_irregular(const KeyCounts &counts)
     const std::uint64_t modal = modal_of(sorted);
     std::cerr << " perKeyMin=" << sorted.front() << " perKeyMax=" << sorted.back()
               << " perKeyModal=" << modal << " irregularKeys="
-              << static_cast<std::size_t>(std::ranges::count_if(
-                     counts, [modal](std::uint64_t value) { return value != modal; }));
+              << static_cast<std::size_t>(std::ranges::count_if(counts, [modal](std::uint64_t value)
+                                                                { return value != modal; }));
     std::size_t shown = 0;
     for (std::size_t key = 0; key < counts.size() && shown < shown_irregular; ++key)
     {
@@ -297,7 +303,7 @@ void report_irregular(const KeyCounts &counts)
     }
 }
 
-// 数えた値と上限を書き、上限を越えたかを返す（判定しない構成は越えても false）。
+// 数えた値と上限を書き、上限を越えたかを返す。
 [[nodiscard]] bool reported_over(KeystrokeCostWorkload workload, const KeyCounts &counts,
                                  std::uint64_t bytes)
 {
@@ -314,12 +320,8 @@ void report_irregular(const KeyCounts &counts)
               << " allocations=" << allocations << " (budget " << budget << ") bytes=" << bytes
               << " (budget " << byte_budget << ")";
     report_irregular(counts);
-    std::cerr << (!allocation_budgets_judged ? " not judged in this configuration"
-                  : over                     ? " OVER BUDGET"
-                  : below                    ? " below budget: lower the table"
-                                             : "")
-              << '\n';
-    return allocation_budgets_judged && over;
+    std::cerr << (over ? " OVER BUDGET" : below ? " below budget: lower the table" : "") << '\n';
+    return over;
 }
 } // namespace
 
