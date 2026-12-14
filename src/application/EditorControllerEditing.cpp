@@ -532,7 +532,9 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
 }
 
 // 列の単位（整形・補完の追加の編集・rename・ドラッグ）の置き換え。replace の 1 回に、窓の先頭を
-// 送る読み（#2269 の決定 12）を前後に足す（打鍵の道の replace には足さない・#2274）。
+// 送る読み（#2269 の決定 12）を前後に足す（打鍵の道の replace には足さない・#2274）。replace の
+// follow_caret は位置を保留に置くだけで、解決はスクロールを読む所で 1 回（ADR 0128）なので、
+// 先頭を replace の後に書いても #2269 の「先頭を保つ → 追従」の順と同じ結果になる。
 void EditorController::replace_by_pieces(const core::OffsetRange &range, std::string_view text,
                                          core::EditBoundary boundary,
                                          std::span<const core::VimBlockEdit> pieces)
