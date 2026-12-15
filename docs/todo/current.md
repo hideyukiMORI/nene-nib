@@ -22,7 +22,7 @@ GitHub Issue が正で、ここは 1 画面の要約。日ごとの経緯は書�
 
 ## 次の順
 
-1. **hide の試用**（55〜58 を 1 回で・exe は上・見てほしい所は[引き継ぎ 2026-12-15](../handoffs/2026-12-15.md)）。試用の後: 55〜57 の 14 commit の `Refs` を閉じる行に書き直す（force push）→ Ready → merge 直前の CI → main が動いていないか確かめる → `merge-pr.py --integration`。
+1. **hide の試用**（55〜58 を 1 回で・exe は上・見てほしい所は[引き継ぎ 2026-12-15](../handoffs/2026-12-15.md)）。試用の後: main の上へ組み直した写しの枝 `chore/2240-integration-58-onmain`（文書の衝突を解き、55〜57 の 14 commit の本文を書き直し済み・製品の木は同じ）に直しを積み、PR #2285 の head を替える→ Ready → merge 直前の CI → main が動いていないか確かめる → `merge-pr.py --integration`。
 2. **hide の試用の後**: 55 → 56 → 57 → 58 を main へ（CI は各 1 回）→ 版を 1.4.0 に → main を凍結 → 公開（下書きは `D:/NeNeNib/evidence/v1.4.0-release/`・#2264 以降の分は 2026-12-15 に足した（`outputs/20261215/release-docs-58b.md`・残る問いは引き継ぎ 2026-12-15）・学びは `v1.3.0-release/lessons-for-next.md`）。
 3. **1.4.0 の後に出す席**: **#2263**（言語の表に Visual Basic・拡張子 `.vb` `.bas` `.cls` `.frm` `.vbs`・構文の色・コメントの記号 `'`・`:set filetype` の候補・language id `vb`）・**#2287**（frame の待ちが 1 秒で切れると作り直しを試さずに閉じる・ADR 0133 の追補が先）・`feature_costs` に quicksuggest の行・速さの洗い直しの続き（`--pair` が使える）・**#2270**（`completionItem/resolve` を話す段・rust-analyzer の import の候補が出る・ADR 0200 の段 3 の続き）・**#2259**（ステータスバーの上で離したドラッグの形・hide の試用で決める・おすすめは帯とステータスバーだけ落とせなくする）・自分で登録するスニペットの後の段（#2182: 日時・クリップボード・乱数の変数と `include` / `exclude`・Store 版の置き場の実測）。
 4. **公開の後に出す席**: #2189 の順の続き（#2193 の段 2 → …）・`:wa` の族と `:qa` の後のタブ（#2202・下書きは枝 `docs/2202-wa-design`）・`:set` の option の表（#2196）・折り返しの見た目（#2195）。どれも hide への問いが引き継ぎに在る。
