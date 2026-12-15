@@ -68,6 +68,8 @@ class BITMAPINFO(c.Structure):
 
 
 api(user, "SetProcessDpiAwarenessContext", w.BOOL, w.HANDLE)
+api(user, "GetThreadDpiAwarenessContext", w.HANDLE)
+api(user, "AreDpiAwarenessContextsEqual", w.BOOL, w.HANDLE, w.HANDLE)
 api(user, "FindWindowExW", w.HWND, w.HWND, w.HWND, w.LPCWSTR, w.LPCWSTR)
 api(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, c.POINTER(w.DWORD))
 api(user, "IsWindowVisible", w.BOOL, w.HWND)
@@ -201,9 +203,16 @@ class WindowCovered(RuntimeError):
                 "point": list(self.point)}
 
 
-def become_dpi_aware() -> None:
-    """Per-monitor v2, so client sizes and DPI read back the way the editor sees them."""
-    assert user.SetProcessDpiAwarenessContext(DPI_AWARENESS_PER_MONITOR_V2)
+def become_dpi_aware(library=user) -> None:
+    """Per-monitor v2, so client sizes and DPI read back the way the editor sees them.
+
+    A process can declare it once. --pair measures several legs in one process (#2286), so a
+    refused declaration passes only when this thread already is per-monitor v2.
+    """
+    if library.SetProcessDpiAwarenessContext(DPI_AWARENESS_PER_MONITOR_V2):
+        return
+    assert library.AreDpiAwarenessContextsEqual(library.GetThreadDpiAwarenessContext(),
+                                                DPI_AWARENESS_PER_MONITOR_V2)
 
 
 def rectangle(window, getter) -> list[int]:
