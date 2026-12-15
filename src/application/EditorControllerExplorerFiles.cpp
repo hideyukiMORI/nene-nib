@@ -49,7 +49,8 @@ namespace nenenib::application
 {
 namespace
 {
-// 失敗の理由 → 1 行の文（{0} は名前）。cancelled は知らせない（値なし）。
+// 失敗の理由 → 1 行の文（{0} は名前・差し込むかは下の entry_failure_named）。cancelled は
+// 知らせない（値なし）。
 [[nodiscard]] std::optional<core::UiMessage>
 entry_failure_message(FileEntryFailure failure) noexcept
 {
@@ -73,6 +74,27 @@ entry_failure_message(FileEntryFailure failure) noexcept
         return core::UiMessage::entry_failed;
     case FileEntryFailure::cancelled:
         return std::nullopt;
+    }
+    std::unreachable();
+}
+
+// 失敗の理由 → 上の文に名前を差し込むか（文に {0} が在るか・#2281）。invalid_name の文は名前を
+// 持たない（3 言語とも）。文字列を実行時に探さず、ここの 1 か所で決める。
+[[nodiscard]] bool entry_failure_named(FileEntryFailure failure) noexcept
+{
+    switch (failure)
+    {
+    case FileEntryFailure::already_exists:
+    case FileEntryFailure::access_denied:
+    case FileEntryFailure::not_found:
+    case FileEntryFailure::in_use:
+    case FileEntryFailure::not_recyclable:
+    case FileEntryFailure::recycled_permanently:
+    case FileEntryFailure::failed:
+        return true;
+    case FileEntryFailure::invalid_name:
+    case FileEntryFailure::cancelled:
+        return false;
     }
     std::unreachable();
 }
@@ -456,7 +478,9 @@ void EditorController::notify_entry_failure(FileEntryFailure failure, const std:
         return;
     }
     state_ = state_.with_command_message(
-        detail::named_line(message.value(), state_.display_language(), name, {}));
+        entry_failure_named(failure)
+            ? detail::named_line(message.value(), state_.display_language(), name, {})
+            : ui_notice(message.value()));
 }
 
 // 操作の後（決定 7）: 親フォルダ 1 つを読み直し、届いたら wanted の行を選ぶ。親が見えていない・

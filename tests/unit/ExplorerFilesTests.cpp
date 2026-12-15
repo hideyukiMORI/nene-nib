@@ -14,6 +14,7 @@
 #include "ContextMenu.hpp"
 #include "ContextMenuKind.hpp"
 #include "ContextMenuView.hpp"
+#include "DisplayLanguage.hpp"
 #include "EditCommand.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
@@ -61,6 +62,8 @@
 #include "TextPosition.hpp"
 #include "ToggleExplorer.hpp"
 #include "TrashOutcome.hpp"
+#include "UiMessage.hpp"
+#include "UiTexts.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
 #include "VisibleLines.hpp"
@@ -75,6 +78,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -386,6 +390,45 @@ void verify_refusals()
     const auto empty = entered(editing);
     expect(!prompt_of(empty).has_value() && editing.file_entries().created_files().size() == 1,
            "an empty name only closes the line");
+}
+
+// port の失敗の 1 行（#2281）: 名前の置き場 {0} を持つ文だけに打った名前を差し込む。表の各行は
+// 失敗・文・名前を差し込むか。差し込む文は 3 言語とも {0} を持ち、差し込まない文は持たない。
+void verify_refusal_lines()
+{
+    using Row = std::tuple<app::FileEntryFailure, core::UiMessage, bool>;
+    constexpr std::array rows{
+        Row{app::FileEntryFailure::already_exists, core::UiMessage::entry_already_exists, true},
+        Row{app::FileEntryFailure::access_denied, core::UiMessage::entry_access_denied, true},
+        Row{app::FileEntryFailure::not_found, core::UiMessage::entry_not_found, true},
+        Row{app::FileEntryFailure::invalid_name, core::UiMessage::entry_invalid_name, false},
+        Row{app::FileEntryFailure::in_use, core::UiMessage::entry_in_use, true},
+        Row{app::FileEntryFailure::not_recyclable, core::UiMessage::entry_not_recyclable, true},
+        Row{app::FileEntryFailure::recycled_permanently,
+            core::UiMessage::entry_recycled_permanently, true},
+        Row{app::FileEntryFailure::failed, core::UiMessage::entry_failed, true},
+    };
+    constexpr std::array languages{core::DisplayLanguage::japanese, core::DisplayLanguage::english,
+                                   core::DisplayLanguage::simplified_chinese};
+    Editing editing(shown_at(project));
+    loaded_project(editing);
+    for (const auto &[failure, message, named] : rows)
+    {
+        for (const auto language : languages)
+        {
+            const std::string_view text = core::ui_text(message, language);
+            expect((core::first_slot_split(text).first.size() != text.size()) == named,
+                   "a failure line holds the name slot exactly when the name is put in");
+        }
+        editing.file_entries().refuse(failure);
+        static_cast<void>(key(editing, ExplorerKeyKind::a));
+        static_cast<void>(typed(editing, "x"));
+        const std::string expected =
+            named ? core::ui_text_filled(message, core::DisplayLanguage::japanese, {"x"})
+                  : std::string(core::ui_text(message, core::DisplayLanguage::japanese));
+        expect(message_of(entered(editing)) == expected,
+               "a refused creation puts the typed name only into a line with the name slot");
+    }
 }
 
 // d と Delete は y / n の問い。y でだけ送り、n と Esc はやめる。ほかのキー（文字・Enter・行の
@@ -836,6 +879,7 @@ void verify_explorer_files_contracts()
     verify_rename_autosave();
     verify_rename_then_save_or_close();
     verify_refusals();
+    verify_refusal_lines();
     verify_trash_question();
     verify_trash_tabs();
     verify_trash_failures();
