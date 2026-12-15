@@ -321,10 +321,11 @@ void EditorController::request_folder(const std::vector<core::CommandChoice> &en
     }
     palette_folder_.listed = listed_in_folder(folder.value(), entries);
     ports_.folders.list(FolderRequest{folder.value(), palette_folder_.ticket});
-    // port は前の要求をやめるので、読みかけのエクスプローラーの控えは捨てる（開いたまま読んでいない
-    // フォルダは、面の仕事が終わった後に request_explorer_folder が頼み直す・ADR 0162 の決定 5）。
+    // port は前の要求をやめるので、読みかけのエクスプローラーの控えは止まった読みとして戻す（読み
+    // 直しは控えの先頭へ・手で頼んだ印も戻す・#2282）。開いたまま読んでいないフォルダは、面の仕事が
+    // 終わった後に request_explorer_folder が頼み直す（ADR 0162 の決定 5）。
     folder_live_ = palette_folder_.ticket;
-    explorer_folder_.reset();
+    requeue_stopped_explorer_folder();
 }
 
 // 面を開いている間はタブも履歴も変わらないので、開くときに 1 回だけ作る（ADR 0062 の決定 15）。
