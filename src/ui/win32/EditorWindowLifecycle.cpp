@@ -13,6 +13,7 @@
 #include "PointerPress.hpp"
 #include "PreviewScrollSettled.hpp"
 #include "RenderFault.hpp"
+#include "RenderNext.hpp"
 #include "RenderStep.hpp"
 #include "RgbColor.hpp"
 #include "TitleBarLayout.hpp"
@@ -146,6 +147,7 @@ EditorWindow::EditorWindow(HINSTANCE instance, application::EditorController &co
 EditorWindow::~EditorWindow()
 {
     renderer_.reset();
+    covering_renderer_.reset();
     if (window_ != nullptr)
     {
         DestroyWindow(window_);
@@ -265,8 +267,13 @@ std::expected<void, WindowFailure> EditorWindow::start_rendering()
     {
         return std::unexpected(WindowFailure::render);
     }
+    if (drawn)
+    {
+        retire_cover();
+    }
     // 本窓に結んだら、仮の renderer の残した子窓（作れなかった・device lost の後）を外す。
-    if (!renderer_->provisional())
+    // 差し替えの途中で仮の renderer が子窓に描いている間は、本窓に描けた frame が外す。
+    if (!renderer_->provisional() && covering_renderer_ == nullptr)
     {
         cover_.reset();
     }
@@ -793,6 +800,11 @@ void EditorWindow::present(RepaintCause cause)
     const auto drawn = draw_frame(cause);
     if (drawn)
     {
+        // ふだんの frame は比べ 1 つで返る（差し替えの途中だけ子窓を外す）。
+        if (covering_renderer_ != nullptr)
+        {
+            retire_cover();
+        }
         return;
     }
     follow_failed_frame(drawn.error());
@@ -800,17 +812,13 @@ void EditorWindow::present(RepaintCause cause)
 
 application::RenderStep EditorWindow::step_after(RenderFailure failure)
 {
-    const auto fault = render_fault_of(failure);
-    const auto step = application::render_step(fault, skipped_frames_);
-    if (fault == application::RenderFault::frame_wait)
-    {
-        ++skipped_frames_;
-    }
-    if (step == application::RenderStep::skip_frame)
+    const auto next = application::render_step(render_fault_of(failure), skipped_frames_);
+    skipped_frames_ = next.skipped_frames;
+    if (next.step == application::RenderStep::skip_frame)
     {
         invalidate(RepaintCause::other);
     }
-    return step;
+    return next.step;
 }
 
 void EditorWindow::follow_failed_frame(RenderFailure failure)
@@ -856,24 +864,34 @@ void EditorWindow::adopt_device()
         abandon();
         return;
     }
-    auto provisional_renderer =
+    // 仮の renderer は子窓に結んだまま残し、本窓に描けた frame が retire_cover で外す。frame の
+    // 待ちで飛ばした間も子窓の絵が見える（ADR 0133 の 2026-12-15 の追補・#2287 のレビュー m1）。
+    covering_renderer_ =
         std::exchange(renderer_, std::make_unique<Direct2DRenderer>(std::move(adopted).value()));
     const auto drawn = draw_frame(RepaintCause::other);
-    if (drawn)
-    {
-        // 待てなくても差し替えは続ける（子窓を壊すのが 1 frame 早まるだけ）。Commit の取り込みの
-        // 後に DWM の次の合成も待つ。Commit だけでは子窓が消えた直後の 1 frame に Mica が見えた
-        // （verify-window の差し替えの標本・ADR 0132 の限界）。
-        static_cast<void>(renderer_->wait_for_commit());
-        static_cast<void>(DwmFlush());
-        timing_.mark(core::Milestone::device_adopted);
-    }
-    provisional_renderer.reset();
-    cover_.reset();
     if (!drawn)
     {
         follow_failed_frame(drawn.error());
+        return;
     }
+    retire_cover();
+}
+
+void EditorWindow::retire_cover()
+{
+    // 差し替えの途中でなければ何もしない（起動と作り直しの frame）。
+    if (covering_renderer_ == nullptr)
+    {
+        return;
+    }
+    // 待てなくても差し替えは続ける（子窓を壊すのが 1 frame 早まるだけ）。Commit の取り込みの
+    // 後に DWM の次の合成も待つ。Commit だけでは子窓が消えた直後の 1 frame に Mica が見えた
+    // （verify-window の差し替えの標本・ADR 0132 の限界）。
+    static_cast<void>(renderer_->wait_for_commit());
+    static_cast<void>(DwmFlush());
+    timing_.mark(core::Milestone::device_adopted);
+    covering_renderer_.reset();
+    cover_.reset();
 }
 
 bool EditorWindow::recover()
@@ -917,6 +935,7 @@ void EditorWindow::abandon()
     }
     rendering_failed_ = true;
     renderer_.reset();
+    covering_renderer_.reset();
     if (window_ == nullptr)
     {
         return;

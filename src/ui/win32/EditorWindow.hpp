@@ -367,6 +367,9 @@ class EditorWindow final
     [[nodiscard]] application::RenderStep step_after(RenderFailure failure);
     // present と本物の device の採用で描けなかった frame の後始末（飛ばす・作り直す・終わる）。
     void follow_failed_frame(RenderFailure failure);
+    // 差し替えの後に本窓に描けた frame で、仮の renderer と子窓を外して節目 device_adopted を打つ
+    // （ADR 0132 の決定 3）。
+    void retire_cover();
     // 文字組みに失敗した delivery の後も描けるか。作り直せなければ abandon して false。
     [[nodiscard]] bool survives_layout(const application::EditorDelivery &delivery);
     // 描画を失った終わり（ADR 0133 の決定 1〜3）。renderer を捨て、未保存のタブを取消の無い確認に
@@ -899,6 +902,9 @@ class EditorWindow final
     // 閉じると、子窓の HWND は本窓の DestroyWindow で先に壊れ、仮の renderer はその後に
     // デストラクタが解放する（決定 7）。abandon とデストラクタは renderer を先に解放する。
     std::unique_ptr<CoverWindow> cover_;
+    // 差し替えた後、本窓に最初の frame を描けるまで子窓に結んだままの仮の renderer（retire_cover
+    // が外す・ADR 0133 の 2026-12-15 の追補）。cover_ より後に置き、先に解放する。
+    std::unique_ptr<Direct2DRenderer> covering_renderer_;
     // 成功した全クライアントの無効化だけを覚え、次の WM_PAINT まで重複要求をまとめる。
     bool paint_pending_ = false;
     // 前の WM_PAINT から積んだ描き直しの理由（merged_cause で合わせ、WM_PAINT が読んで空に戻す・

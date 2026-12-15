@@ -2890,7 +2890,7 @@ std::expected<void, RenderFailure> Direct2DRenderer::render(const application::E
     if (frame_wait_of(WaitForSingleObjectEx(latency_.get(), latency_timeout_milliseconds, FALSE)) !=
         FrameWait::signaled)
     {
-        return std::unexpected(missed_frame());
+        return std::unexpected(detail::missed_frame_failure(*device_.Get()));
     }
     const auto acquired = acquire_surface();
     if (!acquired)
