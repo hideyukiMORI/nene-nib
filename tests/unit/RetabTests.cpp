@@ -426,8 +426,7 @@ void verify_retab_edges()
            ":retab that would grow the document past its limit is refused");
     view.document_limit = 9;
     const auto opened = core::vim_lines_edited(empty_vim_state(), view, retab_of("retab"));
-    expect(!opened.failure.has_value() &&
-               !std::holds_alternative<core::VimNoEffect>(opened.effect),
+    expect(!opened.failure.has_value() && !std::holds_alternative<core::VimNoEffect>(opened.effect),
            ":retab that fits the limit exactly is written");
 }
 } // namespace

@@ -16,8 +16,8 @@
 #include "CompletionView.hpp"
 #include "ComposeText.hpp"
 #include "Composition.hpp"
-#include "Editing.hpp"
 #include "EditMode.hpp"
+#include "Editing.hpp"
 #include "EditorSettings.hpp"
 #include "FilePath.hpp"
 #include "LayoutRect.hpp"
@@ -762,8 +762,8 @@ void verify_engine_edges()
     const core::VimEditorView view{buffer, caret, std::nullopt};
     core::VimState idle = empty_vim_state();
     idle.mode = core::VimMode::insert;
-    const auto words = std::make_shared<const std::vector<std::string>>(
-        std::vector<std::string>{"ac", "ad"});
+    const auto words =
+        std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"ac", "ad"});
     expect(core::vim_completion_typed(idle, std::nullopt).empty() &&
                core::vim_completion_reoffered(idle, words).insert_completion == nullptr &&
                std::holds_alternative<core::VimNoEffect>(
@@ -781,15 +781,14 @@ void verify_engine_edges()
         expect(core::vim_completion_ends(open, core::VimKey{key}),
                "a key that is not a completion key closes the open completion");
     }
-    expect(core::vim_completion_reoffered(open, nullptr).insert_completion ==
-                   open.insert_completion &&
-               core::vim_completion_reoffered(
-                   open, std::make_shared<const std::vector<std::string>>(
-                             std::vector<std::string>{"zz"}))
-                       .insert_completion == open.insert_completion &&
-               std::holds_alternative<core::VimNoEffect>(
-                   core::vim_completion_chosen(open, view, 2).effect),
-           "a new list without the chosen word and an index past the list change nothing");
+    expect(
+        core::vim_completion_reoffered(open, nullptr).insert_completion == open.insert_completion &&
+            core::vim_completion_reoffered(open, std::make_shared<const std::vector<std::string>>(
+                                                     std::vector<std::string>{"zz"}))
+                    .insert_completion == open.insert_completion &&
+            std::holds_alternative<core::VimNoEffect>(
+                core::vim_completion_chosen(open, view, 2).effect),
+        "a new list without the chosen word and an index past the list change nothing");
     const auto chosen_step = core::vim_completion_chosen(open, view, 1);
     const auto *const put = std::get_if<core::VimReplaceRange>(&chosen_step.effect);
     expect(put != nullptr && put->utf8 == "ad" && chosen_step.next.insert_completion == nullptr,
@@ -807,16 +806,15 @@ void verify_typed_heads()
                                          core::VimKey{core::VimCharacter{U'c'}}},
            "the typed keys erase the differing tail of the prefix and type the rest");
     const core::VimState wide = opened_completion(
-        "\xE3\x81\x82\xE3\x81\x84",
-        std::make_shared<const std::vector<std::string>>(std::vector<std::string>{
-            "\xE3\x81\x82\xE3\x81\x86"}));
+        "\xE3\x81\x82\xE3\x81\x84", std::make_shared<const std::vector<std::string>>(
+                                        std::vector<std::string>{"\xE3\x81\x82\xE3\x81\x86"}));
     expect(core::vim_completion_typed(wide, std::nullopt) ==
                std::vector<core::VimKey>{core::VimKey{core::VimSpecialKey::backspace},
                                          core::VimKey{core::VimCharacter{U'う'}}},
            "a shared head inside a character is cut back to the character start");
     const core::VimState combined = opened_completion(
-        "e\xCC\x81", std::make_shared<const std::vector<std::string>>(
-                         std::vector<std::string>{"ex"}));
+        "e\xCC\x81",
+        std::make_shared<const std::vector<std::string>>(std::vector<std::string>{"ex"}));
     expect(core::vim_completion_typed(combined, std::nullopt) ==
                std::vector<core::VimKey>{core::VimKey{core::VimSpecialKey::backspace},
                                          core::VimKey{core::VimCharacter{U'e'}},
@@ -832,7 +830,8 @@ void verify_snippet_field_edges()
     const core::VimEditorView view{buffer, caret, std::nullopt};
     core::VimState insert = empty_vim_state();
     insert.mode = core::VimMode::insert;
-    const auto cleared = [&](const core::VimState &state, std::size_t begin, std::size_t end) {
+    const auto cleared = [&](const core::VimState &state, std::size_t begin, std::size_t end)
+    {
         return core::vim_snippet_field_cleared(
             state, view, core::OffsetRange{core::Offset{begin}, core::Offset{end}});
     };
@@ -843,8 +842,7 @@ void verify_snippet_field_edges()
            "outside INSERT, away from the caret, empty or past the text nothing is cleared");
     const auto removed = cleared(insert, 2, 3);
     const auto *const range = std::get_if<core::VimRemoveRange>(&removed.effect);
-    expect(range != nullptr && range->range.end == core::Offset{3} &&
-               removed.change.has_value(),
+    expect(range != nullptr && range->range.end == core::Offset{3} && removed.change.has_value(),
            "a field from the caret inside the text is removed as a change");
 }
 

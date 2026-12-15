@@ -477,19 +477,20 @@ void verify_indent_and_backward_steps()
     auto korean = defaults;
     korean.ui_language = core::DisplayLanguageChoice::korean;
     expect(!core::settings_choice_position(korean, SettingsValue::ui_language, std::nullopt)
-                .has_value() &&
+                   .has_value() &&
                core::settings_value_stepped(korean, SettingsValue::ui_language, true, std::nullopt)
                        .ui_language == core::DisplayLanguageChoice::japanese,
            "a display language outside the list has no position and steps to the first listed");
-    expect(core::same_settings(core::settings_choice_applied(defaults, SettingsValue::list_space, 3,
-                                                             std::nullopt),
-                               defaults) &&
+    expect(core::same_settings(
+               core::settings_choice_applied(defaults, SettingsValue::list_space, 3, std::nullopt),
+               defaults) &&
                core::settings_choice_texts(defaults, SettingsValue::font_size, std::nullopt,
                                            core::DisplayLanguage::english)
                    .empty(),
            "a choice past the list changes nothing and a stepped value has no list");
     const auto unnamed = core::feature_set(defaults, EditorFeature::clipboard, false);
-    expect(!unnamed.clipboard_unnamed && !core::feature_enabled(unnamed, EditorFeature::clipboard) &&
+    expect(!unnamed.clipboard_unnamed &&
+               !core::feature_enabled(unnamed, EditorFeature::clipboard) &&
                unnamed.features.empty(),
            "turning the clipboard feature off writes its own key, not the features list");
 }

@@ -9,10 +9,10 @@
 #include "ChooseContextMenu.hpp"
 #include "CloseTab.hpp"
 #include "Column.hpp"
-#include "ComposeText.hpp"
-#include "Composition.hpp"
 #include "CommandEdit.hpp"
 #include "CommandText.hpp"
+#include "ComposeText.hpp"
+#include "Composition.hpp"
 #include "ContextMenu.hpp"
 #include "ContextMenuKind.hpp"
 #include "ContextMenuView.hpp"
@@ -865,7 +865,8 @@ void verify_failure_lines()
            "a refused new folder tells one line and lists nothing again");
 }
 
-// 名前の検査（決定 3）: `..`・終わりの . と空白・長すぎる名前・不正な UTF-8 は port を呼ばずに断る。
+// 名前の検査（決定 3）: `..`・終わりの . と空白・長すぎる名前・不正な UTF-8 は port
+// を呼ばずに断る。
 void verify_name_checks()
 {
     Editing editing(shown_at(project));
@@ -918,8 +919,7 @@ void verify_open_action()
     loaded_project(editing);
     const auto none =
         editing.controller().apply_frame(app::RunExplorerAction{app::ExplorerAction::open});
-    expect(message_of(none) == "左の木で行を選んでください" &&
-               !none.document.path.has_value(),
+    expect(message_of(none) == "左の木で行を選んでください" && !none.document.path.has_value(),
            "open without a chosen row asks for a row");
     editing.files().hold_at("C:\\proj\\README.md", Bytes{"text"});
     select_row(editing, 2);
@@ -980,8 +980,9 @@ void verify_wanted_row_missing()
     static_cast<void>(entered(editing));
     expect(editing.folders().entry_requests() == listed + 1,
            "two folders made before the listing arrives list the parent once");
-    const auto without = deliver(editing, {entry_of("C:\\proj\\src", true), entry_of(notes_path, false),
-                                           entry_of("C:\\proj\\README.md", false)});
+    const auto without =
+        deliver(editing, {entry_of("C:\\proj\\src", true), entry_of(notes_path, false),
+                          entry_of("C:\\proj\\README.md", false)});
     static_cast<void>(key(editing, ExplorerKeyKind::capital_r));
     const auto later =
         deliver(editing, {entry_of("C:\\proj\\bin", true), entry_of("C:\\proj\\src", true),
@@ -1007,11 +1008,11 @@ void verify_wanted_other_folder()
     static_cast<void>(key(editing, ExplorerKeyKind::capital_a));
     static_cast<void>(typed(editing, "inner"));
     static_cast<void>(entered(editing));
-    const auto root = deliver(editing, {entry_of("C:\\proj\\lib", true), entry_of("C:\\proj\\src", true),
-                                        entry_of(notes_path, false),
-                                        entry_of("C:\\proj\\README.md", false)});
-    const auto inner = deliver(editing, {entry_of("C:\\proj\\src\\inner", true),
-                                         entry_of("C:\\proj\\src\\a.txt", false)});
+    const auto root =
+        deliver(editing, {entry_of("C:\\proj\\lib", true), entry_of("C:\\proj\\src", true),
+                          entry_of(notes_path, false), entry_of("C:\\proj\\README.md", false)});
+    const auto inner = deliver(
+        editing, {entry_of("C:\\proj\\src\\inner", true), entry_of("C:\\proj\\src\\a.txt", false)});
     expect(editing.file_entries().created_folders() ==
                    std::vector<std::string>{"C:\\proj\\lib", "C:\\proj\\src\\inner"} &&
                selected_of(root) != std::optional<std::size_t>{0} &&
@@ -1033,8 +1034,8 @@ void verify_wanted_row_hidden()
     static_cast<void>(entered(editing));
     select_row(editing, 0);
     const auto closed = key(editing, ExplorerKeyKind::h);
-    const auto arrived = deliver(editing, {entry_of("C:\\proj\\src\\lib", true),
-                                           entry_of("C:\\proj\\src\\a.txt", false)});
+    const auto arrived = deliver(
+        editing, {entry_of("C:\\proj\\src\\lib", true), entry_of("C:\\proj\\src\\a.txt", false)});
     expect(editing.file_entries().created_folders() ==
                    std::vector<std::string>{"C:\\proj\\src\\lib"} &&
                selected_of(closed) == std::optional<std::size_t>{0} &&

@@ -1922,9 +1922,9 @@ void verify_search_origin_gone()
     static_cast<void>(key(editing, ExplorerKeyKind::end));
     static_cast<void>(key(editing, ExplorerKeyKind::slash));
     applied(controller, app::WindowActivated{});
-    static_cast<void>(deliver(
-        editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\.git", true, true)},
-        FolderProgress::complete));
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\src", true), entry_of("C:\\proj\\.git", true, true)},
+                FolderProgress::complete));
     const auto cancelled = controller.apply_frame(app::CancelCommand{});
     expect(!prompt_of(cancelled).has_value() &&
                selected_of(cancelled) == std::optional<std::size_t>{1},
@@ -1941,17 +1941,20 @@ void verify_hidden_branch_not_refreshed()
 {
     Editing editing(shown_at(project));
     auto &controller = editing.controller();
-    opened_source(editing);
+    static_cast<void>(loaded_project(editing));
+    static_cast<void>(key(editing, ExplorerKeyKind::j));
     static_cast<void>(key(editing, ExplorerKeyKind::j));
     static_cast<void>(key(editing, ExplorerKeyKind::l));
-    static_cast<void>(deliver(editing,
-                              {entry_of("C:\\proj\\src\\lib", true),
-                               entry_of("C:\\proj\\src\\main.cpp", false)},
-                              FolderProgress::complete));
+    static_cast<void>(deliver(
+        editing, {entry_of("C:\\proj\\src\\lib", true), entry_of("C:\\proj\\src\\main.cpp", false)},
+        FolderProgress::complete));
     static_cast<void>(key(editing, ExplorerKeyKind::j));
     static_cast<void>(key(editing, ExplorerKeyKind::l));
-    static_cast<void>(deliver(editing, {entry_of("C:\\proj\\src\\lib\\x.txt", false)},
-                              FolderProgress::complete));
+    const auto inner =
+        deliver(editing, {entry_of("C:\\proj\\src\\lib\\x.txt", false)}, FolderProgress::complete);
+    expect(printed(inner) ==
+               ".git/+~;src/-;.lib/-;..x.txt;.main.cpp;README.md;sel 2 first 0 focus 0",
+           "the folder inside the open branch is read and open");
     static_cast<void>(key(editing, ExplorerKeyKind::k));
     const auto closed = key(editing, ExplorerKeyKind::h);
     const auto listed = editing.folders().entry_requests();
@@ -1992,8 +1995,8 @@ void verify_refresh_after_save_copy()
     expect(editing.folders().entry_requests() == listed + 1 &&
                controller.frame().document.title.text() == "copy3.md",
            "saving an open file under new names lists the folder once while it is listed");
-    static_cast<void>(deliver(editing, {entry_of("C:\\proj\\README.md", false)},
-                              FolderProgress::complete));
+    static_cast<void>(
+        deliver(editing, {entry_of("C:\\proj\\README.md", false)}, FolderProgress::complete));
     expect(editing.folders().entry_requests() == listed + 2,
            "the saves after the listing started are listed once more");
 }
@@ -2011,9 +2014,8 @@ void verify_double_click_while_reading()
            "a double click on a file still being read reads it once and focuses the text");
 }
 
-} // namespace
-
-void verify_explorer_contracts()
+// 読めない根・同じ要求の重なり・検索の端・見えない枝・別名の保存・読む間の二度押し（#2275）。
+void verify_explorer_edges()
 {
     verify_drive_root_unreadable();
     verify_repeated_requests();
@@ -2023,6 +2025,12 @@ void verify_explorer_contracts()
     verify_quiet_panel_requests();
     verify_refresh_after_save_copy();
     verify_double_click_while_reading();
+}
+} // namespace
+
+void verify_explorer_contracts()
+{
+    verify_explorer_edges();
     verify_toggle_focus();
     verify_entries_round_trip();
     verify_keys();

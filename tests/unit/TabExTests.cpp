@@ -18,9 +18,9 @@
 #include "EndSession.hpp"
 #include "ExFailure.hpp"
 #include "ExResult.hpp"
+#include "ExTabCommand.hpp"
 #include "ExTabMove.hpp"
 #include "ExTabMoveBy.hpp"
-#include "ExTabCommand.hpp"
 #include "ExTabRequest.hpp"
 #include "ExTabVerb.hpp"
 #include "ExWindowCommand.hpp"
@@ -842,8 +842,8 @@ void verify_exchange_then_edit()
            "an edit after Ctrl-w x changes only the document of the operated pane");
 }
 
-// 横のプレビューと並ぶ間（ADR 0155 の決定 4）: `Ctrl-w x` は何もせず、`:vsplit {file}` はプレビューを
-// 本文の枠に替えてから開く。
+// 横のプレビューと並ぶ間（ADR 0155 の決定 4）: `Ctrl-w x` は何もせず、`:vsplit {file}`
+// はプレビューを 本文の枠に替えてから開く。
 void verify_split_over_preview()
 {
     const auto previewed = [](Editing &editing)
@@ -851,8 +851,7 @@ void verify_split_over_preview()
         hold_four(editing.files());
         editing.files().hold_at("C:\\work\\note.md", Bytes{std::string("# a\n")});
         applied(editing.controller(), VisibleLines{10});
-        applied(editing.controller(),
-                OpenDocument{FilePath::parse("C:\\work\\note.md").value()});
+        applied(editing.controller(), OpenDocument{FilePath::parse("C:\\work\\note.md").value()});
         applied(editing.controller(), nenenib::application::TogglePreview{});
     };
     Editing exchanged;
@@ -931,7 +930,8 @@ void verify_tab_move_while_restoring()
            "a :tabmove of the placeholder while restoring keeps the ranks of the last session");
 }
 
-// core の tab_command を直に読む（evaluate_ex は先に空白を畳むので、Tab と後ろの空白はここで縛る）。
+// core の tab_command を直に読む（evaluate_ex は先に空白を畳むので、Tab
+// と後ろの空白はここで縛る）。
 [[nodiscard]] std::optional<nenenib::core::ExTabRequest> direct_tab_of(std::string_view text)
 {
     const auto result = nenenib::core::tab_command(text);
@@ -945,8 +945,7 @@ void verify_tab_move_while_restoring()
 // 引数の前後の空白と Tab は捨て、名前の後ろの Tab も区切り。範囲は帯の端の命令が E481 で断る。
 void verify_tab_blank_forms()
 {
-    expect(direct_tab_of("bN\t2").value_or(blank_request).number ==
-                   std::optional<std::size_t>{2} &&
+    expect(direct_tab_of("bN\t2").value_or(blank_request).number == std::optional<std::size_t>{2} &&
                direct_tab_of("bN 2 ").value_or(blank_request).number ==
                    std::optional<std::size_t>{2} &&
                direct_tab_of("bN 2\t").value_or(blank_request).number ==

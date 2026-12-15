@@ -2243,8 +2243,7 @@ void verify_vim_character_search_control_targets()
     {
         const auto found = vim_step(waiting.next, view, VimKey{key});
         const auto *const moved = std::get_if<VimMoveTo>(&found.effect);
-        expect(moved != nullptr && moved->caret == Offset{at} &&
-                   !found.next.input_wait.has_value(),
+        expect(moved != nullptr && moved->caret == Offset{at} && !found.next.input_wait.has_value(),
                "f with a control key finds that control character");
     }
     const auto deleted = vim_step(waiting.next, view, VimKey{VimSpecialKey::delete_key});

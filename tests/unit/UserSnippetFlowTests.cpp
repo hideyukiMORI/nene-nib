@@ -587,7 +587,8 @@ void verify_notice_texts()
     return text_of(editing);
 }
 
-// 決定 6 の変数: 無題の文書は空・根の直下は区切りを残す・拡張子の無い名前はそのまま・長すぎる行は空。
+// 決定 6 の変数:
+// 無題の文書は空・根の直下は区切りを残す・拡張子の無い名前はそのまま・長すぎる行は空。
 void verify_variable_values()
 {
     expect(variables_at(std::nullopt, "") == "[||||v]",
@@ -651,10 +652,8 @@ void verify_vim_more_stops()
     pressed(offered, "Gima<C-n>");
     const auto view = offered.controller().frame().completion;
     expect(view.has_value() && !view.value().rows.empty() &&
-               std::ranges::none_of(view.value().rows,
-                                    [](const app::CompletionRowView &row) {
-                                        return row.source == core::CompletionSource::user_snippet;
-                                    }),
+               std::ranges::none_of(view.value().rows, [](const app::CompletionRowView &row)
+                                    { return row.source == core::CompletionSource::user_snippet; }),
            "the Vim Ctrl-n list offers no snippet of one's own");
 }
 

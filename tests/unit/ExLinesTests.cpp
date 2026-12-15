@@ -491,7 +491,8 @@ void verify_document_limit()
     expect(too_large(limited(text, ">", 5)) && too_large(limited(text, "g/a/>", 5)),
            "a shift whose bound does not fit is refused before it is built");
     const auto tabbed = core::TextBuffer::from_utf8("\tx\ny").value();
-    expect(too_large(limited(tabbed, ">", 10, true)) && too_large(limited(tabbed, "g/x/>", 10, true)),
+    expect(too_large(limited(tabbed, ">", 10, true)) &&
+               too_large(limited(tabbed, "g/x/>", 10, true)),
            "expandtab opening an indent tab into spaces is counted as the line is built");
     expect(!too_large(limited(tabbed, ">", 15, true)),
            "the same shift is written when the opened tab fits");

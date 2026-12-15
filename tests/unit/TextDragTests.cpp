@@ -45,8 +45,8 @@
 #include "SetPreviewPlacement.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
-#include "TestSupport.hpp"
 #include "SwitchTab.hpp"
+#include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 #include "TextDragPhase.hpp"
 #include "TextDropKind.hpp"
@@ -491,9 +491,13 @@ void verify_refused_grabs()
     };
     const auto none = [](Editing &) {};
     expect(grabbed(none, 13) && !grabbed(none, 53), "a press after the selection end is a click");
-    expect(!grabbed([](Editing &editing)
-                    { applied(editing.controller(), app::PlaceCaret{at(1, 2), core::SelectionAnchoring::collapse}); },
-                    13),
+    expect(!grabbed(
+               [](Editing &editing)
+               {
+                   applied(editing.controller(),
+                           app::PlaceCaret{at(1, 2), core::SelectionAnchoring::collapse});
+               },
+               13),
            "without a selection nothing is grabbed");
     expect(!grabbed(
                [](Editing &editing)
@@ -511,8 +515,7 @@ void verify_refused_grabs()
     selected_markdown(preview);
     full_preview(preview.controller());
     hold(preview.controller(), 45, 0);
-    expect(!preview.controller().text_drag_phase().has_value(),
-           "the full preview grabs nothing");
+    expect(!preview.controller().text_drag_phase().has_value(), "the full preview grabs nothing");
 }
 
 // 掴んだ後に掴んだ時の前提（モード・変換・表示・文書・選択）が変わったら、次の動きで掴みを捨てる。
@@ -536,7 +539,8 @@ void verify_drag_goes_stale()
                    { applied(controller, app::SelectEditMode{core::EditMode::vim}); }),
            "switching to Vim drops the grab");
     expect(dropped(
-               [](app::EditorController &controller) {
+               [](app::EditorController &controller)
+               {
                    applied(controller,
                            app::ComposeText{core::Composition{"x", {}, core::Offset{0}}});
                }),
@@ -546,12 +550,11 @@ void verify_drag_goes_stale()
            "the grid display drops the grab");
     expect(dropped([](app::EditorController &controller) { applied(controller, app::NewTab{}); }),
            "another tab drops the grab");
-    expect(dropped(
-               [](app::EditorController &controller) {
-                   applied(controller,
-                           app::PlaceCaret{at(1, 7), core::SelectionAnchoring::extend});
-               }),
-           "a changed selection drops the grab");
+    expect(
+        dropped(
+            [](app::EditorController &controller)
+            { applied(controller, app::PlaceCaret{at(1, 7), core::SelectionAnchoring::extend}); }),
+        "a changed selection drops the grab");
 }
 
 // 掴みかけ（越えていない）の離し: 全面プレビューが開いていれば何もせず、枠の外の離しは押した所へ

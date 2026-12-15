@@ -764,8 +764,8 @@ void verify_refused_and_forward_delete()
            "with a selection Ctrl+Space opens nothing and says nothing");
     Editing composing;
     static_cast<void>(typed(composing, "alpha al"));
-    static_cast<void>(composing.controller().apply_frame(
-        app::ComposeText{composed_of("あ", {}, 0)}));
+    static_cast<void>(
+        composing.controller().apply_frame(app::ComposeText{composed_of("あ", {}, 0)}));
     expect(!opened(composing).completion.has_value() && !composing.controller().completion_open(),
            "while the IME composes Ctrl+Space opens nothing");
     Editing deleting;
@@ -791,8 +791,8 @@ void verify_trigger_edges()
         editing,
         R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["","->"]}}}})");
     auto &server = editing.language_server();
-    applied(editing.controller(), app::MoveCaret{core::CaretMotion::document_start,
-                                                 core::SelectionAnchoring::collapse});
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::document_start, core::SelectionAnchoring::collapse});
     static_cast<void>(typed(editing, ">"));
     static_cast<void>(typed(editing, "=>"));
     expect(server.requests(completion_method).empty() && !editing.controller().completion_open(),
@@ -802,6 +802,35 @@ void verify_trigger_edges()
     static_cast<void>(typed(editing, ">"));
     expect(server.requests(completion_method).size() == 1U,
            "the whole trigger asks once while the empty trigger is ignored");
+}
+// 手で開いた面で、行の無いうちの ↓ は何もせず、届いた答えは先頭を選ぶ。改行を含む insertText の候補
+// の確定は 1 編集で、undo で打った接頭辞へ戻る（#2275 の 0xC0000005 の筋は Debug でも計装でも
+// 再現しなかった）。
+void verify_reselect_and_newlines()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing);
+    static_cast<void>(typed(editing, "s"));
+    static_cast<void>(opened(editing));
+    static_cast<void>(stepped(editing, app::CompletionStep::next));
+    const auto first = answered(editing, R"([{"label":"size"},{"label":"swap"}])");
+    expect(rows(first) == std::vector<std::string>{"size", "swap"} && chosen(first) == "size",
+           "Down before any row does nothing and the answer chooses its first item");
+    static_cast<void>(stepped(editing, app::CompletionStep::next));
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    expect(text_of(editing) == "int main() {}|swap", "Down then Enter accepts the second item");
+    static_cast<void>(typed(editing, " n"));
+    static_cast<void>(opened(editing));
+    static_cast<void>(stepped(editing, app::CompletionStep::next));
+    const auto lines = answered(editing, R"([{"label":"nl","insertText":"a\r\nb"}])");
+    expect(rows(lines) == std::vector<std::string>{"nl"},
+           "the newline item is listed by its label");
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    expect(text_of(editing) == "int main() {}|swap a|b" && !editing.controller().completion_open(),
+           "an insert text with a line break replaces the prefix and closes the face");
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+    expect(text_of(editing) == "int main() {}|swap n",
+           "the item with a line break is one undo unit");
 }
 } // namespace
 
@@ -829,6 +858,7 @@ void verify_completion_face_contracts()
     verify_commits();
     verify_refused_and_forward_delete();
     verify_trigger_edges();
+    verify_reselect_and_newlines();
     verify_vim_insert_completion();
     verify_completion_confirm();
     verify_completion_snippets();

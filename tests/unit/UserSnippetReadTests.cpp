@@ -357,11 +357,11 @@ void verify_field_shapes()
   "EmptyDescription": {"prefix": "f", "body": "F", "description": ""}
 })j")});
     expect(book.snippets.size() == 3 &&
-               book.snippets.at(0).languages ==
-                   std::vector<std::string>{"python", "javascript"},
+               book.snippets.at(0).languages == std::vector<std::string>{"python", "javascript"},
            "scope entries are trimmed of tab, newline and CR, lowered, and blank ones are dropped");
-    expect(book.notices.size() == 1 && book.notices.front().count == 3,
-           "an item without a prefix, with a non-text prefix or with only empty prefixes is skipped");
+    expect(
+        book.notices.size() == 1 && book.notices.front().count == 3,
+        "an item without a prefix, with a non-text prefix or with only empty prefixes is skipped");
     expect(book.snippets.at(1).detail == "NumberDescription" &&
                book.snippets.at(2).detail == "EmptyDescription",
            "a description that is not text or is empty gives way to the name");

@@ -1008,12 +1008,14 @@ void verify_split_command_blanks()
 {
     const auto padded = core::split_command("\tsp \t");
     expect(padded.has_value() && padded.value().has_value() &&
-               padded.value().value().window == std::optional{core::ExWindowCommand::split_horizontal} &&
+               padded.value().value().window ==
+                   std::optional{core::ExWindowCommand::split_horizontal} &&
                !padded.value().value().window_path.has_value(),
            "blanks and tabs around :sp are dropped and it splits the same document");
     const auto tabbed = core::split_command("vs\tb.txt");
     expect(tabbed.has_value() && tabbed.value().has_value() &&
-               tabbed.value().value().window == std::optional{core::ExWindowCommand::split_vertical} &&
+               tabbed.value().value().window ==
+                   std::optional{core::ExWindowCommand::split_vertical} &&
                tabbed.value().value().window_path.transform([](const core::FilePath &path)
                                                             { return std::string(path.text()); }) ==
                    std::optional{std::string("b.txt")},

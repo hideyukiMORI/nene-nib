@@ -4,8 +4,8 @@
 // --save-question（nib_window_tests）が見る。
 #include "DocumentByteLimit.hpp"
 #include "Editing.hpp"
-#include "FileFailure.hpp"
 #include "EditorOperation.hpp"
+#include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
@@ -432,15 +432,18 @@ void verify_outside_edges()
     Editing elsewhere;
     open_typed(elsewhere);
     applied(elsewhere.controller(),
-            app::SaveDocument{core::FilePath::parse(other).value(),
-                              core::TextEncoding::utf8, app::FileWriteMode::replace,
-                              app::SaveIdentity::update_document, app::SaveGuard::check});
+            app::SaveDocument{core::FilePath::parse(other).value(), core::TextEncoding::utf8,
+                              app::FileWriteMode::replace, app::SaveIdentity::update_document,
+                              app::SaveGuard::check});
     expect(elsewhere.files().writes() == 1 && elsewhere.files().stamp_checks() == 0,
            "a save of the document into another file does not read the stamp");
     expect(asks_over(Bytes{"alpha\n"}, 4), "a file whose read would go to the background asks");
     expect(asks_over(std::unexpected(app::FileFailure::access_denied), 0),
            "a file that cannot be read for the compare asks");
-    expect(asks_over(Bytes{std::string("\xFF\xFE" "a\0l\0p\0h\0a\0\n\0", 14)}, 0),
+    expect(asks_over(Bytes{std::string("\xFF\xFE"
+                                       "a\0l\0p\0h\0a\0\n\0",
+                                       14)},
+                     0),
            "the same text in another encoding asks");
     Editing gone;
     open_typed(gone);
