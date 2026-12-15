@@ -46,6 +46,7 @@
 #include "PreviewPoint.hpp"
 #include "PreviewTaskPress.hpp"
 #include "RenderFailure.hpp"
+#include "RenderStep.hpp"
 #include "RendererSources.hpp"
 #include "RepaintCause.hpp"
 #include "RgbColor.hpp"
@@ -361,6 +362,11 @@ class EditorWindow final
     // 描画を 1 回だけ作り直す（ADR 0133 の決定 2）。古い renderer を先に解放してから作る。
     // 描画の失敗の 4 経路（present・サイズ・DPI・文字組み）がここを通ってから abandon へ行く。
     [[nodiscard]] bool recover();
+    // 描けなかった frame の次の一歩（application の render_step・ADR 0133 の 2026-12-15 の追補）。
+    // frame の待ちを数え、飛ばすなら描き直しを積み直す。
+    [[nodiscard]] application::RenderStep step_after(RenderFailure failure);
+    // present と本物の device の採用で描けなかった frame の後始末（飛ばす・作り直す・終わる）。
+    void follow_failed_frame(RenderFailure failure);
     // 文字組みに失敗した delivery の後も描けるか。作り直せなければ abandon して false。
     [[nodiscard]] bool survives_layout(const application::EditorDelivery &delivery);
     // 描画を失った終わり（ADR 0133 の決定 1〜3）。renderer を捨て、未保存のタブを取消の無い確認に
@@ -901,6 +907,9 @@ class EditorWindow final
     ATOM class_ = 0;
     UINT dpi_ = 96;
     bool rendering_failed_ = false;
+    // frame の待ちが続けて立たなかった回数（render_step へ渡す・時計は読まない・1 回でも描けたら
+    // 0・ADR 0133 の 2026-12-15 の追補・#2287）。
+    std::uint32_t skipped_frames_ = 0;
     // 描画を失った後の「保存しますか」を出せなかった印。leave は未保存を捨てたことにしない
     // （自動退避を残す・ADR 0133 の追補 #1282）。
     bool unsaved_kept_ = false;

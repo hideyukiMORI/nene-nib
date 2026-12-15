@@ -149,3 +149,36 @@ hide の実機（Windows 11 Pro 26300・日本語・試用 exe `NeNeNib-main-b40
 - **`ExitCause` と `SessionEnd` に値（`defect`）を足さない。** 2 つの enum は `end_window` / `leave` を通る終わり方の値だが、最後の砦はどちらも通らない。`DestroyWindow` も `leave` も一覧の書きも呼ばず、壊れた状態で窓の手続きを回さない。値を足しても、`exit_plan`・`ExitPlanTests`・`EditorControllerDocuments`・`EditorWindowLifecycle` の `switch` に、何もしない行が増えるだけになる。そこで `exit_plan` の外の道として、ここと ADR 0137 に書く。
 - 決定 1 の「本窓を壊すのは `leave` だけ」は変えない。最後の砦は窓を壊さず、窓の手続きも替えない。process は既定の `abort` で終わる（製品の Release は `__fastfail` で WER の記録が残る・終了コードは CRT の値のまま）。
 - SEH（アクセス違反・stack の溢れ）とプロセスが殺される経路は、今までどおり該当なし（定期の退避だけ）。
+
+## 追補 2026-12-15（#2287）: frame の待ちが切れても、作り直しを試さずに窓を閉じない
+
+### 文脈
+
+`Direct2DRenderer::render` は描く前に flip model の待機可能オブジェクトを `WaitForSingleObjectEx(latency_, 1000, TRUE)` で待つ（ADR 0007 の追補・#888）。`WAIT_OBJECT_0` 以外は `RenderFailure::swap_chain` になり、`present` は決定 2 の「device lost のときだけ作り直す」に従って `recover()` を通さず `abandon()` へ送った（未保存 0 なら箱なしで閉じる）。一時の GPU の停止（TDR の手前・GPU の強い取り合い・WARP の間の CPU の混み）でも、device は生きたまま待ちだけが 1 秒で切れうるので、救いの道を飛ばして窓が閉じる。
+
+実機（2026-12-15・`D:/NeNeNib/outputs/20261215/render-loss/`）: 最小化（未保存あり・なし）・画面の外・覆う・`SW_HIDE`・最小の大きさの 11 試行で窓が閉じたのは 0 回。1 回の描画は中央値 0.24〜0.36 ms・最大 7 ms・500 ms を超えた回は 0（待ちは vsync にも DWM の合成にも縛られていない）。窓の見え方では起きず、残る引き金（TDR・GPU の停止・取り合い）は試していない。
+
+### 決定
+
+1. **待ちの結果は閉じた `FrameWait`（`signaled` / `timed_out` / `failed`）に分ける**（`frame_wait_of`・`src/ui/win32/FrameWait.hpp`）。待ちは alertable にしない（`FALSE`。窓のスレッドに APC を積む物は製品に無い）。上限 1,000 ms・swap chain の作り・`Present` の引数は変えない（ADR 0007 / 0132）。
+2. **時間切れ・待ちの失敗のときは `ID3D11Device::GetDeviceRemovedReason` を見る。** device が外れていれば `RenderFailure::device_lost`（決定 2 の作り直しの道）、生きていれば新しい `RenderFailure::frame_wait`。
+3. **次の一歩は application の純関数 `render_step(RenderFault, 続けて飛ばした回数)` が閉じた `RenderStep`（`skip_frame` / `recover` / `abandon`）で返す。** ui は `RenderFailure` を `RenderFault`（`device_lost` / `frame_wait` / `other`）へ写して従うだけ。device lost は作り直し、ほかの描画の失敗は終わり（今日どおり）。frame の待ちは、その frame を描かずに飛ばして描き直しを積み直し（`invalidate(RepaintCause::other)`）、続けて `frame_wait_skip_limit`（3・`RenderStep.hpp` の 1 か所）回飛ばした後にまた立たなければ `recover()` を 1 回試し、作り直した後も立たなければ `abandon()`。1 回でも描けたら数え直す。数えるのは回数だけで時計を読まない。数は窓（`EditorWindow::skipped_frames_`）が持つ。
+4. **同じ分け方を待ちの 3 つの入口に通す。** `present`・本物の device の採用（`adopt_device`）は `follow_failed_frame` の 1 本、`start_rendering`（起動と `recover()` の中）は「飛ばす」のときだけ renderer を残して成功にする（それ以外は今日どおり失敗）。`recover()` の中の frame も同じ数えを読むので、作り直しは frame の待ちでも 1 回だけ。サイズ・DPI・文字組みの失敗の扱いは変えない。
+
+### 理由
+
+- device が外れていない待ちの切れは、作り直さなくても次の frame で立ちうる。数 frame ぶん描かずに待てば、使う人の文書を閉じる道に入らずに済む。続けて立たないときに限って決定 2 の作り直しを 1 回だけ試すので、「何度も再試行しない」（却下した選択肢）は守る。
+- 1 回の待ちの上限は 1,000 ms のままなので、最悪は 4 回の待ち（約 4 秒）と作り直しの後の 1 回で終わりへ行く。WM_PAINT は優先の低い通知なので、待つ間も鍵やマウスの通知は間に処理される。
+
+### 打鍵の道
+
+立った時の道は待ちの比べが閉じた値の `switch` になっただけ（`frame_wait_of` は `constexpr` の比べ 1 つ）。描けた frame に足したのは数の 0 への書き込み 1 つで、確保・写し・関数の層は足していない。
+
+### 検証
+
+- application: `--exit-plan` に `render_step` の表（失敗の分け方 × 飛ばした回数・上限の前後と最大値）。
+- ui: Debug のビルド（警告 0・tidy）。待ちの切れを注入する口は無いので、窓ありの確かめは決定 5 と同じく施主の試用に任せる。
+
+### 限界
+
+待ちの間（最大 1 秒 × 回数）は窓が描き変わらない。試したのは窓の見え方だけで、TDR・GPU の停止での動きは実機で確かめていない。

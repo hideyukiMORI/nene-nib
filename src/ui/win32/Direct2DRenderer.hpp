@@ -246,6 +246,9 @@ class Direct2DRenderer final
     [[nodiscard]] std::expected<void, RenderFailure> bind_composition(HWND window);
     [[nodiscard]] std::expected<void, RenderFailure> create_context();
     [[nodiscard]] std::expected<void, RenderFailure> acquire_surface();
+    // frame の待ちが立たなかったときの失敗の種類。device が外れていれば device lost、生きていれば
+    // frame_wait（ADR 0133 の 2026-12-15 の追補・#2287）。
+    [[nodiscard]] RenderFailure missed_frame() const;
     [[nodiscard]] std::expected<void, RenderFailure> create_text_formats();
     // 表示言語が書式を作ったときと違えば、画面の文字の書式を作り直す（UI 書式の再作成の道）。
     [[nodiscard]] std::expected<void, RenderFailure> set_language(core::DisplayLanguage language);

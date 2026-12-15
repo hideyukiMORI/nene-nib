@@ -1,5 +1,6 @@
 // scope `--exit-plan` の単体テスト（ADR 0133 の決定 2・5）。窓の終わり方ごとの未保存の扱いの表
-// exit_plan の全組み合わせと、描画を失って閉じたときの一覧と履歴（窓を閉じたときと同じ）。
+// exit_plan の全組み合わせと、描画を失って閉じたときの一覧と履歴（窓を閉じたときと同じ）と、
+// 描けなかった frame の次の一歩 render_step（ADR 0133 の 2026-12-15 の追補・#2287）。
 #include "DocumentView.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
@@ -9,6 +10,8 @@
 #include "FilePath.hpp"
 #include "InsertText.hpp"
 #include "OpenDocument.hpp"
+#include "RenderFault.hpp"
+#include "RenderStep.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "ScriptedFiles.hpp"
@@ -22,6 +25,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -40,6 +45,9 @@ using nenenib::application::ExitCause;
 using nenenib::application::ExitPlan;
 using nenenib::application::InsertText;
 using nenenib::application::OpenDocument;
+using nenenib::application::render_step;
+using nenenib::application::RenderFault;
+using nenenib::application::RenderStep;
 using nenenib::application::SessionEnd;
 using nenenib::core::FilePath;
 using nenenib::core::SaveState;
@@ -67,6 +75,37 @@ void verify_plan_rows()
                                         std::to_string(static_cast<int>(cause)) + " with " +
                                         std::to_string(unsaved) + " unsaved tabs";
         expect(exit_plan(cause, unsaved) == plan, description.c_str());
+    }
+}
+
+// 失敗の分け方 × その前に frame の待ちで続けて飛ばした回数 → 次の一歩。device lost は数に依らず
+// 作り直し、ほかの描画の失敗は数に依らず終わり。frame の待ちは 3 回まで飛ばし、4 回目で作り直し、
+// 作り直した後の 5 回目で終わり（上限は frame_wait_skip_limit の 1 か所）。
+using StepRow = std::tuple<RenderFault, std::uint32_t, RenderStep>;
+constexpr std::array<StepRow, 11> step_rows{{
+    {RenderFault::device_lost, 0, RenderStep::recover},
+    {RenderFault::device_lost, 3, RenderStep::recover},
+    {RenderFault::other, 0, RenderStep::abandon},
+    {RenderFault::other, 2, RenderStep::abandon},
+    {RenderFault::frame_wait, 0, RenderStep::skip_frame},
+    {RenderFault::frame_wait, 1, RenderStep::skip_frame},
+    {RenderFault::frame_wait, 2, RenderStep::skip_frame},
+    {RenderFault::frame_wait, 3, RenderStep::recover},
+    {RenderFault::frame_wait, 4, RenderStep::abandon},
+    {RenderFault::frame_wait, 5, RenderStep::abandon},
+    {RenderFault::frame_wait, std::numeric_limits<std::uint32_t>::max(), RenderStep::abandon},
+}};
+
+void verify_render_steps()
+{
+    static_assert(application::frame_wait_skip_limit == 3,
+                  "the table above is written for three skipped frames");
+    for (const auto &[fault, skipped, step] : step_rows)
+    {
+        const std::string description = "the render step follows the table for fault " +
+                                        std::to_string(static_cast<int>(fault)) + " after " +
+                                        std::to_string(skipped) + " skipped frames";
+        expect(render_step(fault, skipped) == step, description.c_str());
     }
 }
 
@@ -152,6 +191,7 @@ void verify_rendering_lost_session()
 void verify_exit_plan_scope()
 {
     verify_plan_rows();
+    verify_render_steps();
     verify_unsaved_count();
     verify_rendering_lost_session();
 }

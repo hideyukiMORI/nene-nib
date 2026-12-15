@@ -6,10 +6,13 @@
 // Present(0, 0) の作りは変えない（ADR 0007 / 0132・back buffer は毎回全部が正しい絵）。
 #include "Direct2DRenderer.hpp"
 
+#include "RenderFailure.hpp"
 #include "StartScreenLayout.hpp"
 #include "WindowTimer.hpp"
 
+#include <d3d11.h>
 #include <dxgi1_2.h>
+#include <winerror.h>
 
 namespace nenenib::ui::win32
 {
@@ -100,5 +103,13 @@ void Direct2DRenderer::draw_backdrop_play(const application::EditorFrame &frame,
     {
         draw_idle_play(frame, body, scene.value());
     }
+}
+
+// render の frame の待ちが立たなかったとき（ADR 0133 の 2026-12-15 の追補・#2287）。一時の GPU の
+// 停止は device が生きたまま待ちだけが切れる。外れていれば作り直しの道（device lost）へ。
+RenderFailure Direct2DRenderer::missed_frame() const
+{
+    return FAILED(device_->GetDeviceRemovedReason()) ? RenderFailure::device_lost
+                                                     : RenderFailure::frame_wait;
 }
 } // namespace nenenib::ui::win32
