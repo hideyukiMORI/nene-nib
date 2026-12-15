@@ -983,6 +983,50 @@ void verify_palette_shares_port()
     const auto frame = deliver(editing, {entry_of("C:\\proj\\a", false)}, FolderProgress::complete);
     expect(printed(frame).starts_with("a;"), "the panel loads after the palette");
 }
+
+// 読み込み済みのフォルダの読み直しの途中で Ctrl+P の面が port を取ったら、面の仕事が終わった後に
+// 読み直しを頼み直す（#2282）。手で頼んだ印も戻るので、その読みの失敗は 1 行知らせる（合図で
+// 頼んだ読み直しは黙る）。by_hand は手の操作で頼んだか、前面に戻った合図で頼んだか。
+void verify_palette_keeps_refresh(bool by_hand)
+{
+    Editing editing(shown_at(project));
+    editing.files().hold_at("C:\\work\\a.txt", Bytes{"a"});
+    auto &controller = editing.controller();
+    static_cast<void>(loaded_project(editing));
+    applied(controller, app::OpenDocument{path_of("C:\\work\\a.txt")});
+    const auto listed = editing.folders().entry_requests();
+    if (by_hand)
+    {
+        applied(controller, app::RefreshExplorer{});
+    }
+    else
+    {
+        applied(controller, app::WindowActivated{});
+    }
+    const auto &requests = editing.folders().requests();
+    expect(editing.folders().entry_requests() == listed + 1 &&
+               requests.back().folder == path_of(project),
+           "the read root is listed again");
+    static_cast<void>(controller.apply_frame(app::OpenCommandPalette{}));
+    expect(requests.back().listing == app::FolderListingKind::files,
+           "Ctrl+P takes the port from the refresh");
+    editing.folders().serve(app::FolderBatch{requests.back().ticket, {}, FolderProgress::complete});
+    static_cast<void>(controller.apply_frame(app::WorkCompleted{}));
+    expect(editing.folders().entry_requests() == listed + 2 &&
+               requests.back().folder == path_of(project) &&
+               requests.back().listing == app::FolderListingKind::entries,
+           "the stopped refresh is asked again after the palette's listing ends");
+    const auto failed = deliver(editing, {}, FolderProgress::failed);
+    expect(message_of(failed) == (by_hand ? "proj（読めません）" : "-") &&
+               view_of(failed).total == 3,
+           "the refresh asked again keeps whether it was asked by hand and keeps the rows");
+}
+
+void verify_palette_keeps_refreshes()
+{
+    verify_palette_keeps_refresh(true);
+    verify_palette_keeps_refresh(false);
+}
 [[nodiscard]] app::ResizeExplorer resized(app::ExplorerResizing resizing, std::int32_t dips)
 {
     return app::ResizeExplorer{resizing, dips};
@@ -1882,6 +1926,7 @@ void verify_explorer_contracts()
     verify_root_requests();
     verify_root_choice_keeps_vim();
     verify_palette_shares_port();
+    verify_palette_keeps_refreshes();
     verify_resize_writes_on_release();
     verify_resize_remembered_and_hidden();
     verify_resize_clamped();
