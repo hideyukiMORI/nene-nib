@@ -1,6 +1,6 @@
 # Privacy Policy — NeNe Nib
 
-Last updated: 2026-11-19 · Publisher: Hideyuki Mori
+Last updated: 2026-12-16 · Publisher: Hideyuki Mori
 
 **NeNe Nib does not collect or transmit any personal information. The application itself makes no network
 connections. Everything it saves stays on your device.**
@@ -11,12 +11,13 @@ connections. Everything it saves stays on your device.**
 
 | Data | What happens | Where it goes |
 | --- | --- | --- |
-| Your documents | The application reads the files you open and writes the files you save. Project-wide search (Ctrl+P with `!`) reads the files under the folder it searches, and the Ctrl+P preview pane reads the file of the chosen entry, only to show them on the screen. When saving, it first writes a temporary file next to the target (`<file>.nib-tmp-<process id>-<number>`) and then replaces the target. | The files and folders you choose. Nothing is sent anywhere. |
+| Your documents | The application reads the files you open and writes the files you save. Project-wide search (Ctrl+P with `!`) reads the files under the folder it searches, and the Ctrl+P preview pane reads the file of the chosen entry, only to show them on the screen. When saving, it first writes a temporary file next to the target (`<file>.nib-tmp-<process id>-<number>`) and then replaces the target. Only when you ask for it in the file explorer tree, it creates and renames files and folders and moves them to the Windows Recycle Bin. | The files and folders you choose. Nothing is sent anywhere. |
 | Unsaved edits | Every 30 seconds, the text of tabs with unsaved changes is copied to a local folder so it can be offered back once if the application ends abnormally. The copy is deleted when the window closes with no unsaved changes left, or when you choose not to save them; otherwise it is kept for the next start. A document larger than 64 MiB is not copied. | `%LOCALAPPDATA%\NeNeNib\autosave\` on your device. |
 | Settings | Theme, font, wrapping and other display choices (including the layout of the Ctrl+P preview pane), the explorer root folder, Vim `map` lines, options such as `autoindent` and, if you add them, language-server commands. | `%LOCALAPPDATA%\NeNeNib\settings.v8` on your device (version 1.3.0 used `settings.v7`, version 1.2.0 used `settings.v6`, version 1.1.0 used `settings.v5` and version 1.0.0 used `settings.v4`; older files are read only when `settings.v8` is absent and are left as they are). |
 | Tabs, history and bookmarks | The paths of the tabs open when the window closed (with caret and scroll positions), up to 100 recently closed files, up to 1024 bookmarked files and up to 1024 bookmarked folders. | `session.v2`, `history.v1`, `bookmarks.v1` and `folders.v1` in `%LOCALAPPDATA%\NeNeNib\`. |
 | Window position | The position, size, DPI and maximized state of the last window closed, and whether to remember them. No file names. | `window.v1` in `%LOCALAPPDATA%\NeNeNib\`. |
-| Clipboard | The clipboard is read or written only when you copy, cut or paste (including Vim's `"+` and `"*` registers). | Your clipboard, on your device. |
+| Your own snippets | Snippet files you put in the snippets folder yourself are read to offer them as completions. The application only creates the empty folder (with "Open Snippets Folder" in the operation list, F1) and does not write into the files. | `%LOCALAPPDATA%\NeNeNib\snippets\` on your device. |
+| Clipboard | The clipboard is read or written only when you copy, cut or paste (including Vim's `"+` and `"*` registers). In Vim mode, with `clipboard=unnamed` (on by default from version 1.4.0), yanking and deleting without a register (`y`, `d`, `x`, `c`) also write it and `p` reads it; `:set clipboard=` stops this. | Your clipboard, on your device. |
 | Windows settings | The application reads the Windows light/dark setting, the Windows display language (to choose the language of its own screen text when the setting says to follow Windows) and the list of installed WSL distributions (to offer them as folders). At startup it asks Windows whether it is running as the Microsoft Store package (to leave out the Explorer registration, below). It does not change them. | Not stored. |
 | Explorer registration | Only when you choose "Add to Windows Right-Click Menu" from the operation list (F1), the application adds itself to the File Explorer right-click menu under `HKEY_CURRENT_USER`. "Remove from Windows Right-Click Menu" removes it. Nothing is written at startup. This is the ZIP version only: in the Microsoft Store version, the entry does not appear in File Explorer (checked on a real machine with version 1.0.0; most likely because Windows keeps such a write inside the application's package), so from version 1.1.0 the Store version does not show these two operations in the list. | The Windows registry of your user account. |
 
@@ -25,8 +26,8 @@ update check of its own, and no third-party services.
 
 ## The files in `%LOCALAPPDATA%\NeNeNib`
 
-These files contain only what is listed above: settings, file paths with positions, and (for autosave) the text
-of your unsaved tabs. They stay on your device until you delete them; deleting the folder resets the application.
+These files contain only what is listed above: settings, file paths with positions, (for autosave) the text
+of your unsaved tabs, and the snippet files you put there yourself. They stay on your device until you delete them; deleting the folder resets the application.
 
 If you install the application from the Microsoft Store, Windows may keep this folder inside the application's own
 package storage instead, and removes it when you uninstall the application. If the folder already exists from the
@@ -76,7 +77,7 @@ Questions: open an issue at <https://github.com/hideyukiMORI/nene-nib/issues>.
 
 # プライバシーポリシー（日本語）
 
-最終更新: 2026-11-19 · 発行者: Hideyuki Mori
+最終更新: 2026-12-16 · 発行者: Hideyuki Mori
 
 **NeNe Nib は個人情報を収集・送信しません。アプリ自身はネットワークに接続しません。保存するものはすべてお使いの端末の中に
 残ります。**
@@ -85,12 +86,13 @@ Questions: open an issue at <https://github.com/hideyukiMORI/nene-nib/issues>.
 
 | データ | 何をするか | どこへ行くか |
 | --- | --- | --- |
-| 文書 | 開いたファイルを読み、保存したファイルを書きます。プロジェクトの全文検索（Ctrl+P の `!`）は探すフォルダの下のファイルを、Ctrl+P の面のプレビュー欄は選んだ候補のファイルを、画面に出すためだけに読みます。保存するときは、先に保存先の隣へ一時ファイル（`<ファイル>.nib-tmp-<プロセスの番号>-<番号>`）を書いてから置き換えます。 | 選んだファイルとフォルダ。どこにも送りません。 |
+| 文書 | 開いたファイルを読み、保存したファイルを書きます。プロジェクトの全文検索（Ctrl+P の `!`）は探すフォルダの下のファイルを、Ctrl+P の面のプレビュー欄は選んだ候補のファイルを、画面に出すためだけに読みます。保存するときは、先に保存先の隣へ一時ファイル（`<ファイル>.nib-tmp-<プロセスの番号>-<番号>`）を書いてから置き換えます。エクスプローラーの木で操作したときだけ、ファイルとフォルダを作り、名前を変え、Windows のごみ箱へ送ります。 | 選んだファイルとフォルダ。どこにも送りません。 |
 | 未保存の編集 | 30 秒ごとに、未保存の変更があるタブの本文を端末の中のフォルダへ写します。アプリが異常に終わったとき、次の起動で 1 回だけ戻すかを聞くためです。未保存の変更を残さずに窓を閉じたとき、または「保存しない」を選んだときに消します。それ以外の終わり方では次の起動のために残します。64 MiB を超える文書は写しません。 | 端末の `%LOCALAPPDATA%\NeNeNib\autosave\`。 |
 | 設定 | テーマ・フォント・折り返しなどの表示の選択（Ctrl+P の一覧のプレビュー欄の置き方を含む）、エクスプローラーの起点のフォルダ、Vim の `map` の行と `autoindent` などの設定、書いた場合は言語サーバーの命令。 | 端末の `%LOCALAPPDATA%\NeNeNib\settings.v8`（1.3.0 は `settings.v7`、1.2.0 は `settings.v6`、1.1.0 は `settings.v5`、1.0.0 は `settings.v4` を使っていました。古いファイルは `settings.v8` が無いときだけ読み、書き換えずに残します）。 |
 | タブ・履歴・ブックマーク | 窓を閉じたときに開いていたタブのパス（キャレットとスクロールの位置つき）、閉じたファイル最大 100 件、ファイルのブックマーク最大 1024 件、フォルダのブックマーク最大 1024 件。 | `%LOCALAPPDATA%\NeNeNib\` の `session.v2`・`history.v1`・`bookmarks.v1`・`folders.v1`。 |
 | 窓の位置 | 最後に閉じた窓の位置・大きさ・DPI・最大化と、それを覚えるかの選択。ファイル名は含まない。 | `%LOCALAPPDATA%\NeNeNib\` の `window.v1`。 |
-| クリップボード | コピー・切り取り・貼り付け（Vim の `"+` `"*` レジスタを含む）の操作をしたときだけ読み書きします。 | お使いの端末のクリップボード。 |
+| 自分のスニペット | 使う人がスニペットのフォルダに置いたファイルを、補完の候補に出すために読みます。アプリは空のフォルダを作るだけで（操作の一覧（F1）の「スニペットのフォルダを開く」）、ファイルには書きません。 | 端末の `%LOCALAPPDATA%\NeNeNib\snippets\`。 |
+| クリップボード | コピー・切り取り・貼り付け（Vim の `"+` `"*` レジスタを含む）の操作をしたときだけ読み書きします。Vim のモードでは `clipboard=unnamed`（1.4.0 から既定でオン）のとき、レジスタを指定しないヤンクと削除（`y`・`d`・`x`・`c`）も書き、`p` が読みます。`:set clipboard=` で止められます。 | お使いの端末のクリップボード。 |
 | Windows の設定 | Windows のライト／ダークの設定と、Windows の表示言語（設定が「Windows に合わせる」のとき画面の文の言語を決めるため）と、入っている WSL の一覧（フォルダとして選べるようにするため）を読みます。起動のときに、Microsoft Store 版のパッケージとして動いているかを Windows に問います（下のエクスプローラーへの登録の操作を出さないため）。変更はしません。 | 保存しません。 |
 | エクスプローラーへの登録 | 操作の一覧（F1）から「Windows の右クリックに登録する」を選んだときだけ、`HKEY_CURRENT_USER` の下にエクスプローラーの右クリックの項目を書きます。「登録を外す」で消します。起動では書きません。これは ZIP 版だけの動きです。Microsoft Store 版では、エクスプローラーに項目が出ません（1.0.0 で実機で確かめました。Windows がこの書き込みをアプリ専用の場所に写すためと見ています）。そのため 1.1.0 から、Store 版では操作の一覧にこの 2 つの操作を出しません。 | お使いのユーザーのレジストリ。 |
 
@@ -98,7 +100,7 @@ Questions: open an issue at <https://github.com/hideyukiMORI/nene-nib/issues>.
 
 ## `%LOCALAPPDATA%\NeNeNib` のファイル
 
-入るのは上の表のものだけです（設定、位置つきのファイルのパス、自動退避では未保存のタブの本文）。削除するまで端末に残ります。
+入るのは上の表のものだけです（設定、位置つきのファイルのパス、自動退避では未保存のタブの本文、自分で置いたスニペットのファイル）。削除するまで端末に残ります。
 フォルダを消すとアプリは初期の状態に戻ります。
 
 Microsoft Store 版では、Windows がこのフォルダをアプリ専用の保存場所に置くことがあり、その場合はアンインストールすると消えます。

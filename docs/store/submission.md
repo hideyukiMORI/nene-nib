@@ -1,4 +1,4 @@
-# Microsoft Store の申請の手順と申告の答え — NeNe Nib 1.0.0（初回）と 1.1.0・1.2.0・1.3.0（更新）
+# Microsoft Store の申請の手順と申告の答え — NeNe Nib 1.0.0（初回）と 1.1.0・1.2.0・1.3.0・1.4.0（更新）
 
 > Issue #1582・施主決定 D88。Partner Center への入力・自己署名での確かめ・WACK・申請は hide の手（管理者権限が要る）。
 > ここは欄ごとの答えと順番の正本。掲載文は [listing.md](listing.md)、画像は [screenshots.md](screenshots.md)、
@@ -11,6 +11,8 @@
 > 欄の答えは 1.1.0 と同じで、変わるのはパッケージと掲載文（説明・製品の機能・このバージョンの新機能）だけ。2026-11-27 に Store で公開された。
 > 1.3.0 は 3 回目の「更新」の申請（#2129・下の「1.3.0 の更新の申請」・[公開の記録](../quality/release-1.3.0-2026-12-02.md)）。
 > 欄の答えは 1.2.0 と同じで、変わるのはパッケージと掲載文（説明・製品の機能の 19 番目・このバージョンの新機能）とスクリーンショット 6 枚。2026-12-03 に提出し、認定された（hide の知らせ 2026-12-05）。GitHub の Release は 2026-12-05 に出した。
+> 1.4.0 は 4 回目の「更新」の申請（#2297・下の「1.4.0 の更新の申請」）。欄の答えは 1.3.0 と同じで、変わるのはパッケージと
+> 掲載文（説明・製品の機能の 1・5・7・11 番目・このバージョンの新機能）と `runFullTrust` の理由と認定の注意書きの英語の文。スクリーンショットは 1.3.0 の 6 枚のまま。まだ申請していない。
 
 ## 身元（Partner Center で予約済み・2026-11-12 夜・hide の手）
 
@@ -22,7 +24,7 @@
 | Publisher | `CN=C37230AA-B52D-403B-9BFD-E7980F088422`（Loupe・Folio と同じ） |
 | PublisherDisplayName | `Hideyuki Mori` |
 | Package Family Name | `HideyukiMori.NeNeNib_3sft4ch5kzywy` |
-| 版 | 1.3.0 は `1.3.0.0`（`project()` の `1.3.0` に `.0`・GitHub の ZIP は素の `1.3.0`・tag `v1.3.0`）。1.2.0 は `1.2.0.0`（`project()` の `1.2.0` に `.0`・GitHub の ZIP は素の `1.2.0`・tag `v1.2.0`・#2034）。1.1.0 は `1.1.0.0`（`project()` の `1.1.0` に `.0`・GitHub の ZIP は素の `1.1.0`・tag `v1.1.0`）。1.0.0 は `1.0.0.0`（D88・`project()` の `1.0.0` に `.0`）。GitHub の ZIP も同じ素の版 `1.0.0`（tag `v1.0.0`）で、1.0.0 は試験版であることを Release の題の「Beta」と pre-release の印で示した（#1596）。1.1.0 から GitHub の Release は Beta の題と pre-release の印を付けない（#1815）。同じ版の作り直しはせず、配り直すときは版を上げる |
+| 版 | 1.4.0 は `1.4.0.0`（`project()` の `1.4.0` に `.0`・GitHub の ZIP は素の `1.4.0`・tag `v1.4.0`・#2296）。1.3.0 は `1.3.0.0`（`project()` の `1.3.0` に `.0`・GitHub の ZIP は素の `1.3.0`・tag `v1.3.0`）。1.2.0 は `1.2.0.0`（`project()` の `1.2.0` に `.0`・GitHub の ZIP は素の `1.2.0`・tag `v1.2.0`・#2034）。1.1.0 は `1.1.0.0`（`project()` の `1.1.0` に `.0`・GitHub の ZIP は素の `1.1.0`・tag `v1.1.0`）。1.0.0 は `1.0.0.0`（D88・`project()` の `1.0.0` に `.0`）。GitHub の ZIP も同じ素の版 `1.0.0`（tag `v1.0.0`）で、1.0.0 は試験版であることを Release の題の「Beta」と pre-release の印で示した（#1596）。1.1.0 から GitHub の Release は Beta の題と pre-release の印を付けない（#1815）。同じ版の作り直しはせず、配り直すときは版を上げる |
 
 予約は申請しないまま 3 か月で外れる（SPECIFICATION の D88）。
 
@@ -91,28 +93,34 @@ Nib は Web の内容を表示しない）ので答え直さない見込み。�
 
 ### 申請オプション
 
-#### `runFullTrust` が必要な理由（上限 500 文字・この文は 481 文字）
+#### `runFullTrust` が必要な理由（上限 500 文字・この文は 493 文字・1.4.0 で書き換えた・#2297）
 
 1 行で、途中に改行を入れない。
 
 ```text
-NeNe Nib is an existing Win32 desktop text editor (C++, no UWP components) packaged with MSIX. runFullTrust is required because the executable is a classic Win32 process (EntryPoint Windows.FullTrustApplication). It opens and saves text files in any folder the user chooses and, only if the user enables it and enters a command in the settings, starts that language server as a child process over standard input/output. No elevation, no network connections, no services or drivers.
+NeNe Nib is an existing Win32 text editor packaged with MSIX. runFullTrust is required because the executable is a classic Win32 process (EntryPoint Windows.FullTrustApplication). It opens, saves, creates and renames files and folders the user chooses, moves them to the Recycle Bin on request, and, only if the user enables it and enters a command in the settings, starts that language server as a child process over stdin/stdout. No elevation, no network connections, no services or drivers.
 ```
+
+1.3.0 までの文（481 文字）は、開いて保存することと言語サーバーを起こすことだけを書いていた。1.4.0 でエクスプローラーの木から
+ファイルとフォルダを作り、名前を変え、ごみ箱へ送れるようになった（#1014）ので、それを足した。500 文字に収めるため、
+`desktop` と `(C++, no UWP components)` を外し、`standard input/output` を `stdin/stdout` にした（設計席の決め・#2297）。
 
 #### 認定の注意書き（Notes for certification）
 
 入力欄は申請オプションのページの「認定の注意書き」の説明にある「追加のテスト情報」のリンクの先（Loupe の記録）。
 
 ```text
-No account or sign-in is needed. To test: launch the app, type in the untitled document, press Ctrl+S to save it, and press Ctrl+O to open a file. Ctrl+Shift+Space (or a click on "Basic | Vim" in the status bar; "通常 | Vim" in Japanese and "标准 | Vim" in Chinese) switches between ordinary editing and Vim editing. Open a .md file and press Ctrl+Shift+M to show the Markdown preview. Ctrl+P lists open tabs, recent files and files in the same folder; F1 lists the editor's commands (files, tabs, view, encodings, find, print). The language-server feature is off by default and starts nothing unless a command is entered in the settings file. The app makes no network connections.
+No account or sign-in is needed. To test: launch the app, type in the untitled document, press Ctrl+S to save it, and press Ctrl+O to open a file. Ctrl+Shift+Space (or a click on "Basic | Vim" in the status bar; "通常 | Vim" in Japanese and "标准 | Vim" in Chinese) switches between ordinary editing and Vim editing. Open a .md file and press Ctrl+Shift+M to show the Markdown preview. Ctrl+P lists open tabs, recent files and files in the same folder; F1 lists the editor's commands (files, tabs, view, encodings, find, print). The language-server feature is off by default and starts nothing unless a command is entered in the settings file. The app makes no network connections. If the start screen is left untouched for about 5 minutes, a short animation plays; any key or mouse movement stops it.
 ```
+
+1.4.0 で最後の 1 文（起動画面の演出・#2205・既定オン）を足した（審査の画面に出ることがあるため・#2297）。
 
 WACK の任意の試験で FAIL や WARNING が出たら、その試験の名前と理由をこの欄の末尾に 1 段落で足す（Folio は「Blocked executables」の FAIL をここで説明して認定された）。
 
 ### このバージョンの新機能
 
-初回の申請（1.0.0）では空欄にした（Microsoft の文書）。1.2.0 の文は [listing.md](listing.md) の各言語の節（「このバージョンの新機能」）。
-1.1.0 の申請で貼った文は `D:/NeNeNib/evidence/v1.1.0-release/store-listing/` と git の履歴に在る。
+初回の申請（1.0.0）では空欄にした（Microsoft の文書）。1.4.0 の文は [listing.md](listing.md) の各言語の節（「このバージョンの新機能」）。
+前の版の申請で貼った文は `D:/NeNeNib/evidence/v<x.y.z>-release/store-listing/`（1.1.0・1.2.0・1.3.0）と git の履歴に在る。
 
 ## 申請までの順番
 
@@ -215,10 +223,39 @@ Store から 1.0.0 を入れた PC に、自己署名の 1.1.0 を `Add-AppxPack
 - Store から 1.2.0 を入れた PC に、自己署名の 1.3.0 を外さずに上から入れられた（`Add-AppxPackage`・1.2.0 の「確かめていないこと」の答え）。
 
 確かめていないこと（1.3.0）: 「新しい申請」を作るボタンの名前（紙に残っていない・1.1.0 と 1.2.0 も同じ）。
+→ 解けた（1.4.0 の準備・2026-12-16）: Partner Center の製品の Application overview の「Update your product」の行にある
+**「Start update」**（設計席が画面で見た）。
+
+## 1.4.0 の更新の申請（#2297）
+
+1.3.0 の順 W1〜W5 の形（上の表）を 1.4.0 の本番の物で繰り返す。手順と道具の下ごしらえは `D:/NeNeNib/evidence/v1.4.0-release/`
+（`README.md`）、貼る文はその下の `store-listing/`（`listing.md` `submission.md` `screenshots.md` から道具
+`D:/NeNeNib/scripts/20261216/release-140/extract-store-listing.py` で作る・字数は同じ folder の `counts.md`）。
+公開元は main に 55〜58 と版の PR が入った後に決める。
+
+| 順 | 誰 | すること | 状態 |
+| --- | --- | --- | --- |
+| X1 | 席 | 版を `1.4.0` に上げる（#2296）。README・手引き・PRIVACY.md・掲載文・この文書・screenshots.md を今の main に合わせる（#2297） | まだ（どちらも PR の段） |
+| X2 | 設計席 | 公開元の main で ZIP と `-Store` の MSIX を作る | まだ |
+| X3 | hide | 自己署名で入れて試す（packaged の確かめ・1.4.0 で増えた機能・1.3.0 の設定とタブを読めること・1.3.0 と 1.4.0 の行き来）→ 外す → WACK | まだ |
+| X4 | hide | Partner Center の製品の Application overview の「Update your product」の行の **Start update** で「更新」の申請を作り、パッケージを 1.4.0.0 に差し替え、`runFullTrust` の理由（毎回空で出る・1.4.0 で文を書き換えた）と認定の注意書きを貼り、掲載文（説明・製品の機能の 1・5・7・11 番目・このバージョンの新機能）を 3 言語に貼って提出。スクリーンショットは差し替えない（1.3.0 の 6 枚のまま・screenshots.md） | まだ |
+| X5 | 設計席 | 認定の後に GitHub の tag `v1.4.0` と Release（日英中の 3 段・D129）を出し、公開の記録の「GitHub の公開」「公開の結果」を埋める | まだ |
+
+1.3.0 から変わる所と変わらない所（申請の前の見込み・画面ではまだ確かめていない）:
+
+- 価格と提供・プロパティ・年齢区分・プライバシーの設問の答えは 1.3.0 と同じ見込み（1.4.0 は通信・利用者同士のやり取り・購入や広告・
+  Web の内容の表示を足していない。起動画面の演出は音を出さない絵だけ）。
+- `runFullTrust` の理由は 1.4.0 で文を書き換えた（上の「申請オプション」・木のファイル操作を足した）。認定の注意書きに起動画面の演出の 1 文を足した。
+- 1.4.0 の Store 版は `settings.v8` と `window.v1` を書く（自分で登録するスニペットは `snippets` のフォルダから読むだけ）。Store から 1.3.0 を
+  入れた PC では、`settings.v7` を読んで、設定を変えたときに `settings.v8` を作る（`settings.v7` は残す・README の設定の節）。
+- 1.4.0 はクリップボードの共有（Vim の `clipboard=unnamed`）と補完の自動の import を既定でオンにした。掲載文の「ご注意」に 1 行ずつ書いた。
+
+確かめていないこと（1.4.0）: 自分で登録するスニペットのフォルダが Store 版でどこに置かれるか（`%LOCALAPPDATA%` が package の中へ
+写される見込み・実機で見ていない）。更新の申請で `runFullTrust` の問いが 1.3.0 と同じく空で出るか。
 
 ## 出力の置き場（#1581 の道具の形）
 
-- リポジトリの外の `D:\NeNeNib\releases\v<x.y.z>\`（1.0.0 は `v1.0.0`・1.1.0 は `v1.1.0`・1.2.0 は `v1.2.0`・1.3.0 は `v1.3.0`）に置く（道具は `D:/NeNeNib/releases`・`D:/NeNeNib/outputs` の下の新しいディレクトリにだけ書く）。
+- リポジトリの外の `D:\NeNeNib\releases\v<x.y.z>\`（1.0.0 は `v1.0.0`・1.1.0 は `v1.1.0`・1.2.0 は `v1.2.0`・1.3.0 は `v1.3.0`・1.4.0 は `v1.4.0`）に置く（道具は `D:/NeNeNib/releases`・`D:/NeNeNib/outputs` の下の新しいディレクトリにだけ書く）。
   - `zip\NeNeNib-1.0.0-windows-x64.zip`・`SHA256SUMS`・`package.json`（`eng/package-release.ps1` の出力）
   - `msix\NeNeNib-1.0.0.0-windows-x64-store.msix`・`SHA256SUMS`・`msix.json`・`layout\` `work\` `unpacked\`（`eng/package-msix.ps1 -Store` の出力。名前の版は manifest の Identity の Version と同じ 4 つ組で、`v` は付かない）
   - `wack\`（WACK の報告）
