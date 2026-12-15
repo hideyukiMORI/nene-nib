@@ -128,8 +128,8 @@ constexpr std::array<SkippedWorkload, 79> skipped_workloads{{
 }
 
 // `--expectations 番号/個数`（#2284）。Debug で 60 秒に収めるため、流す workload（外した表を除いた
-// 並びの 0 始まりの位置）を位置の剰余で `個数` 組に分ける。重さで選ばず、交互なので 2
-// 本の所要は近い （2026-12-15 の実測で 41.7 s と 39.3 s）。引数なしは全部を 1 本で流す。
+// 並びの 0 始まりの位置）を位置の剰余で `個数` 組に分ける。重さで選ばず、交互なので 2 本の
+// 所要は近い（2026-12-15 の Debug の実測で 19.8 s と 22.1 s）。引数なしは全部を 1 本で流す。
 struct ExpectationPart
 {
     std::size_t number = 1;
@@ -169,8 +169,8 @@ struct ExpectationPart
     return position % part.count == part.number - 1;
 }
 
-// 組の和が分ける前の集合と同じ（どの workload もちょうど 1
-// 組に入る）ことを、流す前に数えて確かめる。
+// 組の和が分ける前の集合と同じ（どの workload もちょうど 1 組に入る）ことを、流す前に数えて
+// 確かめる。
 [[nodiscard]] bool parts_cover_once(std::size_t workloads, std::size_t count) noexcept
 {
     std::size_t covered = 0;
