@@ -1005,9 +1005,9 @@ bool EditorController::take_explorer_asked(const core::FilePath &folder)
     return std::erase(explorer_asked_, folder) > 0;
 }
 
-// port が仕事中でないのに控えがあるのは、Ctrl+P の面が port を取って読みを止めたとき。読み込み
-// 済みのフォルダ（読み直し）なら控えの先頭へ戻す（まだ読んでいないフォルダは次の探しが拾う）。
-// 手で頼んだ印も戻す。
+// Ctrl+P の面が port を取って読みを止めたときの戻しの 1 本（面を開く request_folder が呼ぶ・
+// #2282。次の探しの入口でも、止まった控えが残っていれば同じく戻す）。読み込み済みのフォルダ
+// （読み直し）なら控えの先頭へ戻す（まだ読んでいないフォルダは次の探しが拾う）。手で頼んだ印も戻す。
 void EditorController::requeue_stopped_explorer_folder()
 {
     if (!explorer_folder_.has_value())
