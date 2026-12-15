@@ -36,7 +36,7 @@ using nenenib::core::Appearance;
 // 値は Vim 9.1 の実測（`D:/NeNeNib/scripts/20261207/2213/p1.vim` `p2.vim` の `set ww?` の答え）。
 using WhichWrapForm =
     std::tuple<std::string_view, std::string_view, std::optional<std::string_view>>;
-constexpr std::array<WhichWrapForm, 36> which_wrap_forms{{
+constexpr std::array<WhichWrapForm, 44> which_wrap_forms{{
     {"b,s", "set ww=b,s,h,l,<,>,~,[,]", "b,s,h,l,<,>,~,[,]"},
     {"b,s", "set ww=s,b", "s,b"},
     {"b,s", "set ww=b,b", "b"},
@@ -73,6 +73,15 @@ constexpr std::array<WhichWrapForm, 36> which_wrap_forms{{
     {"b,s", "set whichwrap-=b,s", ""},
     {"b,s", "set ww!", std::nullopt},
     {"b,s", "set noww", std::nullopt},
+    // 空の値へ足す・空を足す・`<`・末尾の `\`・名前の続き（D:/NeNeNib/temp/2275/seat-c/ww.vim）。
+    {"", "set ww+=h", "h"},
+    {"", "set ww^=h", "h"},
+    {"b,s", "set ww+=", "b,s"},
+    {"b,s", "set ww^=", "b,s"},
+    {"h,l", "set ww<", "h,l"},
+    {"b,s", "set ww=b\\", std::nullopt},
+    {"b,s", "set wwx", std::nullopt},
+    {"b,s", "set whichwrapx", std::nullopt},
 }};
 
 void verify_ex_set_which_wrap_forms()

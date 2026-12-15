@@ -741,6 +741,21 @@ void verify_band_hover()
            "leaving the band clears the hover");
 }
 
+// 閉じたタブの hover が消えるのはタブと × の上だけ。同じ番号を持つ帯のボタンの hover は残る。
+void verify_band_hover_kinds()
+{
+    Editing editing;
+    EditorController &controller = editing.controller();
+    open_four_tabs(controller);
+    static_cast<void>(controller.apply_frame(PointTitleBar{TitleBarTarget{TitleBarHit::tab, 2}}));
+    expect(!controller.apply_frame(CloseTab{2}).hovered.has_value(),
+           "closing the tab under the pointer forgets the hover");
+    const TitleBarTarget adder{TitleBarHit::add_tab, 0};
+    static_cast<void>(controller.apply_frame(PointTitleBar{adder}));
+    expect(controller.apply_frame(CloseTab{0}).hovered == std::optional{adder},
+           "closing a tab keeps the hover on a band button with the same number");
+}
+
 // ui が帯を描き・当て・閉じるときに読む純関数（ADR 0056 の決定 6・8・9）。配置の入力は表示値から
 // 1 本で作り、hover に写すのは見た目の変わる要素だけ、窓の最小の大きさでタブ 1 本はあふれない。
 void verify_band_pointer()
@@ -1718,6 +1733,7 @@ void verify_tabs_contracts()
     verify_unsaved_tabs_in_band_order();
     verify_band_scroll();
     verify_band_hover();
+    verify_band_hover_kinds();
     verify_band_pointer();
     verify_band_release();
     verify_band_release_after_scroll();
