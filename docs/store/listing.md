@@ -137,8 +137,8 @@ Ctrl+Shift+F で、エクスプローラーの起点のフォルダ（無けれ�
 ・動作環境: Windows 11（22H2 以降・x64）。Windows 10 には対応していません。
 ・表示は日本語・英語・中国語（簡体字）です。
 ・Vim の置換（:s・:&・&・g&）と、1 件ずつ確かめながら置換する c フラグ、:d・:y・:m・:t・:j、:g と :v（d・s・m・t・j・>・<）に対応しています。:g のほかの命令と :sort はまだありません。
-・Vim のコピーと貼り付けは、はじめから Windows のクリップボードを使います（レジスタを指定しない x・dd・c・yy が書き換えます。:set clipboard= か設定で切れます）
-・言語サーバーを使うとき、補完を確定すると import の行も一緒に入ることがあります（:set noautoimport か設定で切れます）
+・Vim のコピーと貼り付けは、はじめから Windows のクリップボードを使います（レジスタを指定しない x・dd・c・yy が書き換えます。:set clipboard= か設定で切れます）。
+・言語サーバーを使うとき、補完を確定すると import の行も一緒に入ることがあります（:set noautoimport か設定で切れます）。
 ・全文検索は UTF-8 のファイルだけを探します（Shift_JIS などのファイルの中は探しません）。
 ・MIT License のオープンソースです。
 ```
@@ -271,8 +271,8 @@ Good to know
 • Requires Windows 11 (version 22H2 or later, x64). Windows 10 is not supported.
 • The interface is available in Japanese, English and Simplified Chinese.
 • Vim's substitute (:s, :&, & and g&) is available with its c (confirm) flag, as are :d, :y, :m, :t and :j, and :g and :v with d, s, m, t, j, > and <; the other :g commands and :sort are not yet.
-• Vim copy and paste uses the Windows clipboard from the start (x, dd, c and yy without a register overwrite it; turn it off with :set clipboard= or in Settings)
-• With a language server, accepting a completion can also add an import line (turn it off with :set noautoimport or in Settings)
+• Vim copy and paste uses the Windows clipboard from the start (x, dd, c and yy without a register overwrite it; turn it off with :set clipboard= or in Settings).
+• With a language server, accepting a completion can also add an import line (turn it off with :set noautoimport or in Settings).
 • Project-wide search reads UTF-8 files only (it does not search inside Shift_JIS and other files).
 • Open source under the MIT License.
 ```
@@ -407,8 +407,8 @@ Markdown 预览
 • 系统要求：Windows 11（22H2 或更高版本，x64）。不支持 Windows 10。
 • 界面支持日语、英语和简体中文。
 • 支持 Vim 的替换命令（:s、:&、&、g&）及逐个确认的 c 标志，以及 :d、:y、:m、:t、:j 和带 d、s、m、t、j、>、< 的 :g、:v；尚不支持其他 :g 命令和 :sort。
-• Vim 的复制粘贴默认使用 Windows 剪贴板（未指定寄存器的 x、dd、c、yy 会改写它；可用 :set clipboard= 或在设置中关闭）
-• 使用语言服务器时，确认补全时可能会一并添加 import 行（可用 :set noautoimport 或在设置中关闭）
+• Vim 的复制粘贴默认使用 Windows 剪贴板（未指定寄存器的 x、dd、c、yy 会改写它；可用 :set clipboard= 或在设置中关闭）。
+• 使用语言服务器时，确认补全时可能会一并添加 import 行（可用 :set noautoimport 或在设置中关闭）。
 • 项目全文搜索只搜索 UTF-8 文件（不搜索 Shift_JIS 等文件的内容）。
 • 基于 MIT 许可证的开源软件。
 ```
@@ -462,9 +462,9 @@ Markdown 预览
 • 幽灵文本：补全列表打开期间，在行尾淡色显示按 Tab 将插入的文字（默认开启）。
 • 开始输入名称时补全列表会自动打开，代码片段作为可用 Tab 依次填写的位置插入（语言服务器，默认开启；Vim 的 INSERT 中输入时打开列表默认关闭）。
 • 可用 VS Code 格式的文件登记自己的代码片段，输入词后按 Tab 展开。确认补全时有时还会一并添加 import。
-• 可拖动所选文字来移动，按住 Ctrl 为复制（普通模式，默认开启）。
-• 普通模式的 Tab 和 Shift+Tab 可像 VS Code 一样缩进选中的行。
-• 切换行注释：普通模式用 Ctrl+/，Vim 用 gc。
+• 可拖动所选文字来移动，按住 Ctrl 为复制（标准编辑，默认开启）。
+• 标准编辑中 Tab 和 Shift+Tab 可像 VS Code 一样缩进选中的行。
+• 切换行注释：标准编辑用 Ctrl+/，Vim 用 gc。
 • 批量将缩进改为空格或 Tab（F1 列表和 :retab）。
 • 按 F11 全屏显示。拆分窗口时，当前操作的窗格上边缘会出现一条线。
 • Vim：与 Windows 剪贴板的共用现在默认开启（可用 :set clipboard= 关闭）。缩进宽度、空格 / Tab 和 softtabstop 会保存。另外支持 ZZ、ZQ、:up、:qa、:m、:t、:j、:pu、:tabedit、:bnext、:split 和 :set whichwrap。
