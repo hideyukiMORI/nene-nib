@@ -216,12 +216,24 @@ fingerprint as well (ADR 0016). A machine without a reference records valid numb
 says in one line which host was not judged rather than passing in silence; so does a machine that
 cannot put a window on a desktop. Widening a reference is an ADR decision, not a repair.
 
+--pair BASE CANDIDATE (#2276) measures the benches named with --bench (one or several) with two
+executables in turn, base candidate candidate base (A B B A) per round, --rounds times (2), each leg
+--repetitions trials (5). It writes out/speed/pair-<time>.json with every leg's values and prints,
+per bench, the medians of A and B, the difference and its percentage, each round's difference and
+whether the rounds' signs agree. It never says whether that difference is a regression: no line,
+no reference and no tolerance is involved (QLT-014's --check is untouched), and its exit code is 0
+or 2, never 1. While each leg runs, the build and test processes (the PROCS of the 2026-12-11
+gate58.sh) are counted every PAIR_SAMPLE_SECONDS; a round in which any sample found one is marked
+invalid without looking at its values, and any invalid round, or a leg that delivered no value of a
+bench, makes the exit code 2. Measuring again is the caller's decision.
+
 Python standard library and ctypes only.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import ctypes as c
 from ctypes import wintypes as w
 import datetime
@@ -229,9 +241,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import statistics
 import subprocess
+import threading
 import time
 import winreg
 
@@ -480,6 +494,17 @@ SINGLE_BENCHES = ("key-to-frame-single", LONG_LINE_BENCH, CPP_BENCH, PREVIEW_BEN
                   *QUICK_SUGGEST_BENCHES)
 # 記録の breakdown には 16 MiB の打鍵の到着の幅（ARRIVAL_SEGMENT）も同じ形で載せる（#179）。
 BREAKDOWN_BENCHES = (*STARTUP_BENCHES, LARGE_BURST_BENCH, *SINGLE_BENCHES, *LARGE_FILE_BENCHES)
+
+
+# --pair（#2276）: 2 つの exe を巡ごとに A B B A の順で測り、差だけを出す（合否・線・許容は無い）。
+PAIR_ROUNDS = 2
+PAIR_ORDER = ("base", "candidate", "candidate", "base")
+PAIR_SAMPLE_SECONDS = 5.0
+# 測る間に 1 度でも居たら、その巡を無効にするビルドと試験の process。2026-12-11 の
+# D:/NeNeNib/scripts/20261211/gate58.sh の PROCS と同じ並び（tasklist の行を大小を問わず探す）。
+BUILD_PROCESSES = re.compile(r"clang-tidy|clang-cl|ninja|cmake|nib_tests|nib_vim_replay"
+                             r"|nib_window_tests|nib_coverage|lld-link|ctest|msbuild|cl\.exe"
+                             r"|link\.exe|llvm-cov|llvm-profdata", re.IGNORECASE)
 
 
 class TrialNotObserved(RuntimeError):
@@ -2161,8 +2186,10 @@ def run_benches(executable: Path, environment: dict, folder: Path, names: tuple,
 
 
 def measure(build: Path, repetitions: int, bench: str | None = None, grid: bool = True,
-            large_folder: Path | None = None) -> dict:
-    names = BENCHES if bench is None else (bench,)
+            large_folder: Path | None = None, names: tuple | None = None) -> dict:
+    """Measure bench, the eight, or the names given (--pair names several at once, #2276)."""
+    if names is None:
+        names = BENCHES if bench is None else (bench,)
     become_dpi_aware()
     executable, environment, folder = prepare(build)
     document = (large_document(folder)
@@ -2394,6 +2421,201 @@ def adopt(reference_path: Path, record: dict) -> None:
     print(f"Speed: adopted {identity['fingerprint']} into {reference_path}")
 
 
+def build_processes(images: list[str]) -> list[str]:
+    """The build and test process names among the running images (gate58.sh's PROCS, #2276)."""
+    return sorted(name for name in images if BUILD_PROCESSES.search(name))
+
+
+def running_images() -> list[str]:
+    """The image names tasklist lists now (one CSV row per process)."""
+    listed = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, check=False)
+    text = listed.stdout.decode("utf-8", errors="replace")
+    return [row[0] for row in csv.reader(text.splitlines()) if row]
+
+
+def watched(leg, images=running_images, seconds: float = PAIR_SAMPLE_SECONDS):
+    """Run leg while counting the build processes: once before, every seconds, once after.
+
+    The samples decide whether the round is valid before anyone reads the values (#2276), the way
+    gate58.sh decides on the samples alone.
+    """
+    samples: list = []
+    done = threading.Event()
+
+    def sample() -> None:
+        found = build_processes(images())
+        samples.append({"at": stamp(), "count": len(found), "processes": found})
+
+    def loop() -> None:
+        while not done.wait(seconds):
+            sample()
+
+    sample()
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
+    try:
+        result = leg()
+    finally:
+        done.set()
+        thread.join()
+        sample()
+    return result, samples
+
+
+def pair_order(rounds: int) -> list[tuple[int, str]]:
+    """(round, side) in the order the legs run: A B B A in every round."""
+    return [(number, side) for number in range(1, rounds + 1) for side in PAIR_ORDER]
+
+
+def run_pair(executables: dict, names: tuple, rounds: int, repetitions: int, measure_leg,
+             watch=watched) -> list[dict]:
+    """Every leg in pair_order, each measured by measure_leg(exe, repetitions, names) under watch."""
+    legs = []
+    for number, side in pair_order(rounds):
+        print(f"Speed pair: round {number} {side} ({executables[side]})", flush=True)
+        record, samples = watch(lambda: measure_leg(executables[side], repetitions, names))
+        legs.append({"round": number, "side": side,
+                     "values": {name: record["values"][name] for name in names
+                                if name in record["values"]},
+                     "buildProcessSamples": samples})
+    return legs
+
+
+def round_validity(legs: list[dict]) -> list[dict]:
+    """A round is invalid when any sample of any of its legs found a build process."""
+    validity = []
+    for number in sorted({leg["round"] for leg in legs}):
+        samples = [sample for leg in legs if leg["round"] == number
+                   for sample in leg["buildProcessSamples"]]
+        busy = [sample for sample in samples if sample["count"] > 0]
+        validity.append({"round": number, "valid": not busy, "samples": len(samples),
+                         "samplesWithBuildProcesses": len(busy),
+                         "buildProcesses": sorted({name for sample in busy
+                                                   for name in sample["processes"]})})
+    return validity
+
+
+def side_samples(legs: list[dict], name: str, side: str, rounds: set) -> list[float] | None:
+    """The trials of one side over the rounds, or None when one of its legs gave no value."""
+    values: list[float] = []
+    for leg in legs:
+        if leg["round"] not in rounds or leg["side"] != side:
+            continue
+        measured = leg["values"].get(name)
+        if measured is None or not measured.get("samples"):
+            return None
+        values.extend(measured["samples"])
+    return values or None
+
+
+def difference(base: list[float] | None, candidate: list[float] | None) -> dict:
+    """The medians of both sides and candidate - base, in ms and in percent of base."""
+    if base is None or candidate is None:
+        return {"baseMedianMs": None, "candidateMedianMs": None, "differenceMs": None,
+                "differencePercent": None}
+    base_median, candidate_median = statistics.median(base), statistics.median(candidate)
+    gap = candidate_median - base_median
+    return {"baseMedianMs": round(base_median, 4), "candidateMedianMs": round(candidate_median, 4),
+            "differenceMs": round(gap, 4),
+            "differencePercent": round(100.0 * gap / base_median, 2) if base_median else None}
+
+
+def sign_of(value: float | None) -> int | None:
+    return None if value is None else (value > 0) - (value < 0)
+
+
+def pair_comparison(legs: list[dict], names: tuple, validity: list[dict]) -> dict:
+    """Per bench: each round's difference, the difference over the valid rounds, and the signs.
+
+    No verdict: "signsAgree" only says whether every valid round measured the bench and moved it
+    the same way (#2276). Invalid rounds are kept per round but stay out of the overall numbers.
+    """
+    valid = {entry["round"] for entry in validity if entry["valid"]}
+    comparison = {}
+    for name in names:
+        rounds = []
+        for entry in validity:
+            number = {entry["round"]}
+            gap = difference(side_samples(legs, name, "base", number),
+                             side_samples(legs, name, "candidate", number))
+            rounds.append({"round": entry["round"], "valid": entry["valid"], **gap})
+        signs = [sign_of(item["differenceMs"]) for item in rounds if item["valid"]]
+        measured = bool(signs) and None not in signs
+        comparison[name] = {
+            **difference(side_samples(legs, name, "base", valid),
+                         side_samples(legs, name, "candidate", valid)),
+            "rounds": rounds, "validRounds": len(signs),
+            "signsAgree": measured and len(set(signs)) == 1 and signs[0] != 0}
+    return comparison
+
+
+def describe_pair(record: dict) -> str:
+    lines = [f"Speed pair: {record['roundCount']} rounds of A B B A, {record['repetitions']} trials"
+             f" per leg on {record['machine']['fingerprint']}",
+             f"  A (base)      {record['executables']['base']['path']}",
+             f"  B (candidate) {record['executables']['candidate']['path']}"]
+    for entry in record["roundValidity"]:
+        if not entry["valid"]:
+            lines.append(f"  round {entry['round']}: INVALID -- build processes in"
+                         f" {entry['samplesWithBuildProcesses']} of {entry['samples']} samples"
+                         f" ({', '.join(entry['buildProcesses'])})")
+    for name, value in record["comparison"].items():
+        rounds = " / ".join("--" if item["differenceMs"] is None
+                            else f"{item['differenceMs']:+.3f}{'' if item['valid'] else '(invalid)'}"
+                            for item in value["rounds"])
+        if value["differenceMs"] is None:
+            lines.append(f"  {name}: no difference over the valid rounds; rounds {rounds} ms")
+            continue
+        agreement = "signs agree" if value["signsAgree"] else "signs do not agree"
+        percent = ("" if value["differencePercent"] is None
+                   else f" ({value['differencePercent']:+.2f}%)")
+        lines.append(f"  {name}: A {value['baseMedianMs']:.3f} ms, B {value['candidateMedianMs']:.3f}"
+                     f" ms, B - A {value['differenceMs']:+.3f} ms{percent}; rounds {rounds} ms;"
+                     f" {agreement} over {value['validRounds']} valid round(s)")
+    return "\n".join(lines)
+
+
+def pair_exit_code(record: dict) -> int:
+    """2 when a round is invalid or a bench lacks a value in a valid leg; 0 otherwise (never 1)."""
+    if any(not entry["valid"] for entry in record["roundValidity"]):
+        return 2
+    gaps = [item["differenceMs"] for value in record["comparison"].values()
+            for item in value["rounds"]]
+    return 2 if None in gaps else 0
+
+
+def pair_record(executables: dict, names: tuple, rounds: int, repetitions: int,
+                legs: list[dict], identity: dict) -> dict:
+    validity = round_validity(legs)
+    return {"recordedAt": stamp(), "kind": "pair", "order": "ABBA", "machine": identity,
+            "roundCount": rounds, "repetitions": repetitions, "benches": list(names),
+            "executables": {side: {"path": str(path), "sha256": file_sha256(path)}
+                            for side, path in executables.items()},
+            "roundValidity": validity, "comparison": pair_comparison(legs, names, validity),
+            "legs": legs}
+
+
+def pair(arguments, names: tuple) -> int:
+    """--pair: measure, write out/speed/pair-<time>.json, print the differences (#2276)."""
+    executables = {"base": arguments.pair[0], "candidate": arguments.pair[1]}
+    grid = arguments.grid_answer == "yes"
+    identity = machine()
+
+    def leg(executable: Path, repetitions: int, benches: tuple) -> dict:
+        return measure(executable, repetitions, grid=grid, large_folder=arguments.large_folder,
+                       names=benches)
+
+    legs = run_pair(executables, names, arguments.rounds, arguments.repetitions, leg)
+    record = pair_record(executables, names, arguments.rounds, arguments.repetitions, legs,
+                         identity)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    path = OUTPUT / f"pair-{record['recordedAt']}.json"
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    print(describe_pair(record))
+    print(f"Speed pair: recorded {path}")
+    return pair_exit_code(record)
+
+
 def gather(arguments) -> dict:
     """The values to judge: a record made now, or one that was measured earlier."""
     if arguments.values:
@@ -2475,8 +2697,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--record", action="store_true", help="measure and write out/speed")
     parser.add_argument("--adopt", action="store_true", help="write the medians into the reference")
-    parser.add_argument("--bench", choices=BENCHES + OPTIONAL_BENCHES,
-                        help="measure, record, compare or adopt this one bench only")
+    parser.add_argument("--bench", choices=BENCHES + OPTIONAL_BENCHES, action="append",
+                        help="measure, record, compare or adopt this one bench only"
+                             " (with --pair: repeat it to name several)")
+    parser.add_argument("--pair", nargs=2, type=Path, metavar=("BASE_EXE", "CANDIDATE_EXE"),
+                        help="measure the named benches with both executables in A B B A order"
+                             " and print the differences, without a verdict (#2276)")
+    parser.add_argument("--rounds", type=int, default=PAIR_ROUNDS,
+                        help=f"A B B A rounds of --pair ({PAIR_ROUNDS})")
     parser.add_argument("--check", action="store_true", help="compare with this machine's reference")
     parser.add_argument("--executable", type=Path, default=ROOT / RELEASE_EXECUTABLE)
     parser.add_argument("--reference", type=Path, help="a reference file other than the canonical one")
@@ -2492,6 +2720,22 @@ def main() -> int:
     parser.add_argument("--split-verdict", nargs=2, type=Path, metavar=("S_RECORD", "P_RECORD"),
                         help="judge an S and a P record of the split benches (ADR 0120)")
     arguments = parser.parse_args()
+    benches = tuple(dict.fromkeys(arguments.bench or ()))
+    if arguments.pair is not None:
+        if not benches:
+            parser.error("--pair needs at least one --bench")
+        if any(name in SPLIT_BENCHES for name in benches):
+            parser.error("the split benches are judged with --split-verdict, not --pair")
+        if arguments.adopt or arguments.check or arguments.values:
+            parser.error("--pair only records; it has no reference and no verdict (#2276)")
+        if arguments.rounds < 1:
+            parser.error("--rounds must be at least 1")
+        if arguments.repetitions is None:
+            arguments.repetitions = REPETITIONS
+        return pair(arguments, benches)
+    if len(benches) > 1:
+        parser.error("name one --bench, or several only with --pair")
+    arguments.bench = benches[0] if benches else None
     if arguments.split_verdict is not None:
         return split_verdict_command(*arguments.split_verdict)
     split = arguments.bench in SPLIT_BENCHES
