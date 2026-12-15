@@ -736,8 +736,11 @@ target_compile_definitions(nib_perf_probes PRIVATE
     NIB_PROBE_TOOLCHAIN_HASH="${NIB_PROBE_TOOLCHAIN_HASH}")
 # #1604: 全 workload の warmup の結果が表の期待と合うか（重い workload は ProbeMain.cpp の表で
 # 名指しで外す・外した分は eng/probe-smoke.ps1）。節目を書かず、時間は判定しない。
-add_test(NAME nib_probe_expectations COMMAND nib_perf_probes --expectations)
-set_tests_properties(nib_probe_expectations PROPERTIES TIMEOUT 60)
+# #2284: Debug で 1 本 60 秒に収めるため、流す workload を位置の交互で 2 組に分ける（和の確認は
+# ProbeMain.cpp の `parts_cover_once`・組の数を変えるときは 2 本とも直す）。
+add_test(NAME nib_probe_expectations_1 COMMAND nib_perf_probes --expectations 1/2)
+add_test(NAME nib_probe_expectations_2 COMMAND nib_perf_probes --expectations 2/2)
+set_tests_properties(nib_probe_expectations_1 nib_probe_expectations_2 PROPERTIES TIMEOUT 60)
 
 # #818: Markdown プレビューの差し替えの費用の probe（ADR 0155 の決定 7）。nib_preview_capture と同じ
 # 土台で、時刻は adapters の Win32TimingAdapter の節目だけで取る（ARC-007）。CTest に登録しない。
