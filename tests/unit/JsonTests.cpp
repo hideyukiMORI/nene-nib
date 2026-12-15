@@ -6,6 +6,7 @@
 #include "JsonParse.hpp"
 #include "JsonValue.hpp"
 #include "JsonWrite.hpp"
+#include "JsoncText.hpp"
 #include "Scopes.hpp"
 #include "TestSupport.hpp"
 
@@ -380,6 +381,23 @@ void verify_depth()
     expect(!unclosed.has_value() && unclosed.error() == JsonFailure::too_deep,
            "10000 open brackets stop at the depth limit");
 }
+
+// JSONC の前処理（json_of_jsonc）: コメントと末尾の `,` を同じ長さの空白にし、改行は残す。
+// 閉じない文字列・本文の終わりの行コメント・割り算の `/`・閉じの無い `,` の端。
+void verify_jsonc_edges()
+{
+    expect(core::json_of_jsonc("\"a // b") == "\"a // b",
+           "a string that never closes keeps the rest of the text, comment marks included");
+    expect(core::json_of_jsonc("[1] // end") == "[1]       ",
+           "a line comment at the end of the text is blanked to the end");
+    expect(core::json_of_jsonc("[1/2]") == "[1/2]", "a slash that starts no comment is kept");
+    expect(core::json_of_jsonc("/*a\r\nb*/1") == "   \r\n   1",
+           "a block comment keeps its carriage return and line feed");
+    expect(core::json_of_jsonc("[1,\t]") == "[1 \t]",
+           "a comma followed by a tab before the bracket is a trailing comma");
+    expect(core::json_of_jsonc("[1,") == "[1," && core::json_of_jsonc("[1,  ") == "[1,  ",
+           "a comma with nothing after it but blanks is not a trailing comma");
+}
 } // namespace
 
 void verify_json_scope()
@@ -390,5 +408,6 @@ void verify_json_scope()
     verify_numbers();
     verify_members();
     verify_depth();
+    verify_jsonc_edges();
 }
 } // namespace nenenib::tests

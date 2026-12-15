@@ -179,6 +179,21 @@ void verify_toggle_cases()
     }
 }
 
+// 追補 A2-3 の語の境は記号の最後の字で決まる（表の外の記号で縛る）: 英小文字・数字・`_` で終わる
+// 記号は直後が空白・Tab・行末のときだけ記号で、ほかの字（`~`）で終わる記号はそのまま記号。
+void verify_word_mark_ends()
+{
+    const auto marked = [](std::string_view mark, Lines lines)
+    { return toggled(std::move(lines), core::CommentTokens{mark, {}, {}}); };
+    expect(marked("rem", Lines{"rem x", "remark"}) == Lines{"rem rem x", "rem remark"} &&
+               marked("c9", Lines{"c9 a", "c9a"}) == Lines{"c9 c9 a", "c9 c9a"} &&
+               marked("x_", Lines{"x_ y", "x_y"}) == Lines{"x_ x_ y", "x_ x_y"},
+           "a mark ending in a lower-case letter, a digit or an underscore needs a space after it");
+    expect(marked("rem", Lines{"rem x", "rem"}) == Lines{"x", ""} &&
+               marked("~", Lines{"~x", "~ y"}) == Lines{"x", "y"},
+           "a mark ending in another byte is a comment even when a letter follows it");
+}
+
 // 固定の種の擬似乱数（時計を読まない）。
 [[nodiscard]] std::uint32_t next_random(std::uint32_t &seed) noexcept
 {
@@ -714,6 +729,7 @@ void verify_comment_contracts()
 {
     verify_token_table();
     verify_toggle_cases();
+    verify_word_mark_ends();
     verify_round_trip_property();
     verify_ordinary_caret_line();
     verify_ordinary_selection();
