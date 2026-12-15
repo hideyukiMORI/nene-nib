@@ -42,6 +42,7 @@
 #include "OpenDocument.hpp"
 #include "Scopes.hpp"
 #include "ScrollCompletion.hpp"
+#include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerMessage.hpp"
@@ -750,6 +751,87 @@ void verify_commits()
     expect(!other.controller().completion_commits(app::CompletionCommitKey::enter),
            "a closed face commits nothing");
 }
+// 面を開けない状態（選択がある・変換中）では手で開いても何も開かず、Delete（後ろへの削除）は面を
+// 閉じる（面を開いたまま受けるのは手前への削除だけ）。
+void verify_refused_and_forward_delete()
+{
+    Editing selected;
+    static_cast<void>(typed(selected, "alpha al"));
+    static_cast<void>(selected.controller().apply_frame(app::SelectAll{}));
+    const auto with_selection = opened(selected);
+    expect(!with_selection.completion.has_value() && !selected.controller().completion_open() &&
+               message(with_selection).empty(),
+           "with a selection Ctrl+Space opens nothing and says nothing");
+    Editing composing;
+    static_cast<void>(typed(composing, "alpha al"));
+    static_cast<void>(
+        composing.controller().apply_frame(app::ComposeText{composed_of("あ", {}, 0)}));
+    expect(!opened(composing).completion.has_value() && !composing.controller().completion_open(),
+           "while the IME composes Ctrl+Space opens nothing");
+    Editing deleting;
+    static_cast<void>(typed(deleting, "alpha al x"));
+    applied(deleting.controller(), app::MoveCaret{core::CaretMotion::previous_character,
+                                                  core::SelectionAnchoring::collapse});
+    applied(deleting.controller(), app::MoveCaret{core::CaretMotion::previous_character,
+                                                  core::SelectionAnchoring::collapse});
+    expect(rows(opened(deleting)) == std::vector<std::string>{"alpha"},
+           "the face opens for the word before the caret");
+    const auto forward = deleting.controller().apply_frame(
+        app::DeleteText{core::DeleteDirection::forward, core::DeleteUnit::character});
+    expect(!forward.completion.has_value() && !deleting.controller().completion_open() &&
+               text_of(deleting) == "alpha alx",
+           "Delete removes the character after the caret and closes the face");
+}
+
+// triggerCharacters の空の字は読まず、2 字の trigger は文書の頭の 1 字目や別の字の後では開かない。
+void verify_trigger_edges()
+{
+    Editing editing(lsp_settings(true));
+    capable(
+        editing,
+        R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["","->"]}}}})");
+    auto &server = editing.language_server();
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::document_start, core::SelectionAnchoring::collapse});
+    static_cast<void>(typed(editing, ">"));
+    static_cast<void>(typed(editing, "=>"));
+    expect(server.requests(completion_method).empty() && !editing.controller().completion_open(),
+           "the last character of a trigger at the document head or after another character asks "
+           "nothing");
+    static_cast<void>(typed(editing, "-"));
+    static_cast<void>(typed(editing, ">"));
+    expect(server.requests(completion_method).size() == 1U,
+           "the whole trigger asks once while the empty trigger is ignored");
+}
+// 手で開いた面で、行の無いうちの ↓ は何もせず、届いた答えは先頭を選ぶ。改行を含む insertText の候補
+// の確定は 1 編集で、undo で打った接頭辞へ戻る（#2275 の 0xC0000005 の筋は Debug でも計装でも
+// 再現しなかった）。
+void verify_reselect_and_newlines()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing);
+    static_cast<void>(typed(editing, "s"));
+    static_cast<void>(opened(editing));
+    static_cast<void>(stepped(editing, app::CompletionStep::next));
+    const auto first = answered(editing, R"([{"label":"size"},{"label":"swap"}])");
+    expect(rows(first) == std::vector<std::string>{"size", "swap"} && chosen(first) == "size",
+           "Down before any row does nothing and the answer chooses its first item");
+    static_cast<void>(stepped(editing, app::CompletionStep::next));
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    expect(text_of(editing) == "int main() {}|swap", "Down then Enter accepts the second item");
+    static_cast<void>(typed(editing, " n"));
+    static_cast<void>(opened(editing));
+    static_cast<void>(stepped(editing, app::CompletionStep::next));
+    const auto lines = answered(editing, R"([{"label":"nl","insertText":"a\r\nb"}])");
+    expect(rows(lines) == std::vector<std::string>{"nl"},
+           "the newline item is listed by its label");
+    static_cast<void>(editing.controller().apply_frame(app::ChooseCompletion{}));
+    expect(text_of(editing) == "int main() {}|swap a|b" && !editing.controller().completion_open(),
+           "an insert text with a line break replaces the prefix and closes the face");
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+    expect(text_of(editing) == "int main() {}|swap n",
+           "the item with a line break is one undo unit");
+}
 } // namespace
 
 void verify_completion_face_contracts()
@@ -774,6 +856,9 @@ void verify_completion_face_contracts()
     verify_step_forgotten();
     verify_click_and_wheel();
     verify_commits();
+    verify_refused_and_forward_delete();
+    verify_trigger_edges();
+    verify_reselect_and_newlines();
     verify_vim_insert_completion();
     verify_completion_confirm();
     verify_completion_snippets();
