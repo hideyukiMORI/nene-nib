@@ -1954,6 +1954,42 @@ class PairTests(unittest.TestCase):
             self.assertEqual(0, speed.main())
         self.assertEqual("key-to-frame-single", gathered.call_args.args[0].bench)
 
+class ScriptedDpiLibrary:
+    """user32 as become_dpi_aware sees it: the answers are scripted and the calls are counted."""
+
+    def __init__(self, declared: list, same: bool):
+        self.declared, self.same, self.asked = list(declared), same, 0
+
+    def SetProcessDpiAwarenessContext(self, context) -> int:
+        return self.declared.pop(0)
+
+    def GetThreadDpiAwarenessContext(self) -> int:
+        return 0
+
+    def AreDpiAwarenessContextsEqual(self, left, right) -> int:
+        self.asked += 1
+        return 1 if self.same else 0
+
+
+class DpiDeclarationTests(unittest.TestCase):
+    """#2286: --pair declares once per leg, and a process can declare only once."""
+
+    def test_first_declaration_does_not_ask_the_thread(self):
+        library = ScriptedDpiLibrary([1], same=False)
+        speed.become_dpi_aware(library)
+        self.assertEqual(library.asked, 0)
+
+    def test_second_leg_passes_when_the_thread_is_already_per_monitor(self):
+        library = ScriptedDpiLibrary([1, 0], same=True)
+        speed.become_dpi_aware(library)
+        speed.become_dpi_aware(library)
+        self.assertEqual(library.asked, 1)
+
+    def test_refused_declaration_with_another_awareness_fails(self):
+        with self.assertRaises(AssertionError):
+            speed.become_dpi_aware(ScriptedDpiLibrary([0], same=False))
+
+
 
 if __name__ == "__main__":
     unittest.main()
