@@ -160,10 +160,10 @@ hide の実機（Windows 11 Pro 26300・日本語・試用 exe `NeNeNib-main-b40
 
 ### 決定
 
-1. **待ちの結果は閉じた `FrameWait`（`signaled` / `timed_out` / `failed`）に分ける**（`frame_wait_of`・`src/ui/win32/FrameWait.hpp`）。待ちは alertable にしない（`FALSE`。窓のスレッドに APC を積む物は製品に無い）。上限 1,000 ms・swap chain の作り・`Present` の引数は変えない（ADR 0007 / 0132）。
+1. **待ちの結果は閉じた `FrameWait`（`signaled` / `timed_out` / `failed`）に分ける**（`frame_wait_of`・`src/ui/win32/FrameWait.hpp`）。`render` は `signaled` かどうかだけを比べ、今は `timed_out` と `failed` を同じ扱い（決定 2）にする。2 つを分けて持つのは、待ちの handle が壊れた（`failed`・作り直しでしか直らない）と GPU が遅い（`timed_out`）を後で知らせや数え方で分けるとき、`DWORD` を読み直さずに済ませるため。待ちは alertable にしない（`FALSE`。窓のスレッドに APC を積む物は製品に無い）。上限 1,000 ms・swap chain の作り・`Present` の引数は変えない（ADR 0007 / 0132）。
 2. **時間切れ・待ちの失敗のときは `ID3D11Device::GetDeviceRemovedReason` を見る。** device が外れていれば `RenderFailure::device_lost`（決定 2 の作り直しの道）、生きていれば新しい `RenderFailure::frame_wait`。
-3. **次の一歩は application の純関数 `render_step(RenderFault, 続けて飛ばした回数)` が閉じた `RenderStep`（`skip_frame` / `recover` / `abandon`）で返す。** ui は `RenderFailure` を `RenderFault`（`device_lost` / `frame_wait` / `other`）へ写して従うだけ。device lost は作り直し、ほかの描画の失敗は終わり（今日どおり）。frame の待ちは、その frame を描かずに飛ばして描き直しを積み直し（`invalidate(RepaintCause::other)`）、続けて `frame_wait_skip_limit`（3・`RenderStep.hpp` の 1 か所）回飛ばした後にまた立たなければ `recover()` を 1 回試し、作り直した後も立たなければ `abandon()`。1 回でも描けたら数え直す。数えるのは回数だけで時計を読まない。数は窓（`EditorWindow::skipped_frames_`）が持つ。
-4. **同じ分け方を待ちの 3 つの入口に通す。** `present`・本物の device の採用（`adopt_device`）は `follow_failed_frame` の 1 本、`start_rendering`（起動と `recover()` の中）は「飛ばす」のときだけ renderer を残して成功にする（それ以外は今日どおり失敗）。`recover()` の中の frame も同じ数えを読むので、作り直しは frame の待ちでも 1 回だけ。サイズ・DPI・文字組みの失敗の扱いは変えない。
+3. **次の一歩は application の純関数 `render_step(RenderFault, 続けて立たなかった回数)` が `RenderNext`（閉じた `RenderStep`＝`skip_frame` / `recover` / `abandon` と、窓が次に覚える数）で返す。** ui は `RenderFailure` を `RenderFault`（`device_lost` / `frame_wait` / `other`）へ写して従うだけ。device lost は作り直し、ほかの描画の失敗は終わり（今日どおり）。frame の待ちは、その frame を描かずに飛ばして描き直しを積み直し（`invalidate(RepaintCause::other)`）、続けて `frame_wait_skip_limit`（3・`RenderStep.hpp` の 1 か所）回飛ばした後にまた立たなければ `recover()` を 1 回試し、作り直した後も立たなければ `abandon()`。1 回でも描けたら数え直す。数えるのは回数だけで時計を読まない。数は窓（`EditorWindow::skipped_frames_`）が持つが、数を増やすのは `render_step` で、窓は返った数を置くだけ（作り直しの一歩でも数が進むので、作り直した後の待ちの切れは終わりになる。この境目も表と畳みの試験で守る）。
+4. **同じ分け方を待ちの 3 つの入口に通す。** `present`・本物の device の採用（`adopt_device`）は `follow_failed_frame` の 1 本、`start_rendering`（起動と `recover()` の中）は「飛ばす」のときだけ renderer を残して成功にする（それ以外は今日どおり失敗）。`recover()` の中の frame も同じ数えを読むので、作り直しは frame の待ちでも 1 回だけ。サイズ・DPI・文字組みの失敗の扱いは変えない。採用（`adopt_device`）で本窓の最初の frame を飛ばしたときは、仮の renderer（WARP）を子窓に結んだまま残し（`covering_renderer_`）、本窓に描けた frame が `retire_cover` で Commit と DWM の合成を待ってから子窓を外して節目 `device_adopted` を打つ。本窓の HWND に WARP の swap chain は結ばない（ADR 0132）。
 
 ### 理由
 
@@ -172,7 +172,7 @@ hide の実機（Windows 11 Pro 26300・日本語・試用 exe `NeNeNib-main-b40
 
 ### 打鍵の道
 
-立った時の道は待ちの比べが閉じた値の `switch` になっただけ（`frame_wait_of` は `constexpr` の比べ 1 つ）。描けた frame に足したのは数の 0 への書き込み 1 つで、確保・写し・関数の層は足していない。
+立った時の道は `frame_wait_of(…) != FrameWait::signaled` の比べ 1 つ（`frame_wait_of` は `constexpr` で、前の `!= WAIT_OBJECT_0` と同じ比べになる）。描けた frame に足したのは数の 0 への書き込み 1 つと、子窓の仮の renderer が残っているか（`covering_renderer_ != nullptr`）の比べ 1 つで、確保・写し・関数の層は足していない。
 
 ### 検証
 
