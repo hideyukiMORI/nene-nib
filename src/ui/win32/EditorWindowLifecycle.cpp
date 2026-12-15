@@ -868,6 +868,8 @@ void EditorWindow::adopt_device()
     // 待ちで飛ばした間も子窓の絵が見える（ADR 0133 の 2026-12-15 の追補・#2287 のレビュー m1）。
     covering_renderer_ =
         std::exchange(renderer_, std::make_unique<Direct2DRenderer>(std::move(adopted).value()));
+    // 子窓（WARP）で数えた待ちの切れは本物の device へ持ち越さない（#2287 のレビュー 2 の n1）。
+    skipped_frames_ = 0;
     const auto drawn = draw_frame(RepaintCause::other);
     if (!drawn)
     {
