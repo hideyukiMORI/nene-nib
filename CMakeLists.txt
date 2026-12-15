@@ -92,7 +92,7 @@ nenenib_link(nenenib_core nenenib_md4c)
 nenenib_target(nenenib_application application STATIC
     src/application/SettingsIssue.cpp src/application/CommandInput.cpp src/application/EditorController.cpp src/application/EditorState.cpp
     src/application/FindState.cpp src/application/MatchParen.cpp src/application/IndentGuideLines.cpp src/application/InvisibleLines.cpp src/application/MinimapCache.cpp src/application/EditorControllerMinimap.cpp
-    src/application/FileBookmarkEdit.cpp src/application/FileHistoryEdit.cpp src/application/ImeStance.cpp src/application/ExitPlan.cpp
+    src/application/FileBookmarkEdit.cpp src/application/FileHistoryEdit.cpp src/application/ImeStance.cpp src/application/ExitPlan.cpp src/application/RenderStep.cpp
     src/application/LineSpanEvaluation.cpp src/application/ComposedLine.cpp src/application/VisualTextView.cpp src/application/GiantLineWindow.cpp src/application/EditorControllerView.cpp
     src/application/EditorControllerEditing.cpp src/application/EditorControllerComment.cpp src/application/EditorControllerTextDrag.cpp src/application/EditorControllerVim.cpp src/application/EditorControllerDocuments.cpp src/application/EditorControllerOutsideChanges.cpp
     src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
