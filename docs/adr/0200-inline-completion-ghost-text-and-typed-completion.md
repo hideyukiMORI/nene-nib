@@ -181,10 +181,13 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
 - Vim の INSERT の確定（`Ctrl-y`・行のクリック・打ち始めの面の `Tab` と `Enter`）は resolve を頼まない（段 R2）。
 - 予算の間、絵は止まる（最大 150 ms・測った形では `didChange` の直後の大きな crate で 0.1 秒前後）。起動の直後（索引を作っている間）や、測った 200 mod の crate より大きな crate の `didChange` の直後は 150 ms を過ぎることがあり、そのときは本体だけで import は付かない（知らせなし）。pyright の最初の 1 回（134 ms）は予算の内だが空振りの問い合わせで、その分だけ止まる。
 - pyright と TypeScript は全部の候補が `data` を持つので、確定のたびに問い合わせる（中央値 1〜3 ms）。
-- 名乗りの切り替えは次に子を起こした時から（決定 1）。
+- 名乗りの切り替えは次に子を起こした時から（決定 1）。使っている途中で `autoimport` を切ると、rust-analyzer は起動の時の名乗りのまま未 import の名前の候補（`data` あり・追加の編集なし）を出し続け、`server_entries` は追加の編集を持つ候補しか外さないので一覧に残り、確定すると名前だけが入る（手引き 3 言語に書いた・#2312 のレビューの指摘 2）。外す条件は足さない（pyright と TypeScript は全部の候補が `data` を持つので見分けられない）。
+- 待ちの中で起きるたびに、adapter の `take_answer` はその席の列にある本文を全部 `parse_json` で読み直し、引き取った本文は controller がもう 1 回読む。待ちの間に大きな `publishDiagnostics` が積まれると、読み直しの分だけ止まりが延びる（予算の判定は待つ前の時刻なので待ちそのものは延びない・測っていない・#2312 のレビューの指摘 3）。
+- `completion_item` は `data` を持つ項目を、スイッチがオフでも丸ごと写して持つ（TypeScript では 1 回の答えで 1061 件）。補完の答えが届く道の確保が増える（打鍵の道ではない・#2312 のレビューの指摘 4）。
+- `WaitForMultipleObjects` が `WAIT_FAILED` を返すと `ended` として取り消しを送らず、要求は古さ（30〜60 秒）で外れるまで列に残り、その間その席では頼まない（#2312 のレビューの指摘 5）。
 
 ### 試験
 
 - core: `nib_tests --lsp-answers` の `CompletionResolveTests.cpp`（`data` を持つ項目だけ JSON を持つ・resolve の答えの追加の編集・null・欄なし・崩れた形・label なし）。
-- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（名乗り（オン・オフ）・答える（項目の全体を送る・予算・import と undo 1 回・知らせなし・次の確定もまた頼む）・時間切れ（本体だけ・取り消し・遅れた答えまで頼まない・届いたらまた頼む）・誤り・崩れた形・規則に反する編集・待つ間に子が落ちる・スイッチのオフ・打鍵だけ・`data` の無い候補・追加の編集をもう持つ候補・Vim の INSERT）。`resolveProvider` を名乗らないサーバーの答えで回す。#2266 の `verify_import_before` と `--language-server` の `verify_abilities` は名乗りの文字列を `resolveSupport` つきに直した。
+- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（名乗り（オン・オフ）・答える（項目の全体を送る・予算・import と undo 1 回・知らせなし・次の確定もまた頼む）・時間切れ（本体だけ・取り消し・遅れた答えまで頼まない・届いたらまた頼む）・古さ（`LanguageServerTick` の 2 回で頼まない期間が終わる・#2312 のレビューの試験の穴）・誤り・崩れた形・規則に反する編集・待つ間に子が落ちる・スイッチのオフ・打鍵だけ・`data` の無い候補・追加の編集をもう持つ候補・Vim の INSERT）。`resolveProvider` を名乗らないサーバーの答えで回す。#2266 の `verify_import_before` と `--language-server` の `verify_abilities` は名乗りの文字列を `resolveSupport` つきに直した。
 - adapters: `nib_language_server_tests`（替え玉 `nib_fake_language_server` の `--resolve`・`--resolve-unadvertised`・`--resolve-hang`・`--resolve-error`・`--die-after 1`。`await_answer` が答えを引き取りほかの本文を列に残す・時間切れ・誤りの答え・待つ間の子の終わり）。試験は時計を読まず、止まらなければ CTest の `TIMEOUT` で落ちる。

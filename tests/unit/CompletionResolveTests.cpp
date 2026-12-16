@@ -16,6 +16,7 @@
 #include "JsonParse.hpp"
 #include "JsonValue.hpp"
 #include "LanguageServerLink.hpp"
+#include "LanguageServerTick.hpp"
 #include "LspAnswers.hpp"
 #include "LspJsonRead.hpp"
 #include "MoveCaret.hpp"
@@ -243,6 +244,32 @@ void verify_resolve_timed_out()
            "after the late (cancelled) answer the commit asks and waits again");
 }
 
+// 古さ: 時間切れの resolve に答えが来なくても、古さ（LanguageServerTick の 2 回）で答えを待つ列から
+// 外れ、次の確定からまた頼む（頼まない期間が終わる・#2312 のレビューの試験の穴）。
+void verify_resolve_aged()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    listed(editing);
+    chosen(editing);
+    auto &server = editing.language_server();
+    static_cast<void>(editing.controller().apply_frame(app::LanguageServerTick{}));
+    typed(editing, " ");
+    listed(editing);
+    chosen(editing);
+    expect(resolves(editing) == 1U && server.awaits().size() == 1U,
+           "one tick is not yet old enough and the next commit does not ask");
+    static_cast<void>(editing.controller().apply_frame(app::LanguageServerTick{}));
+    typed(editing, " ");
+    listed(editing);
+    server.await_result(resolved_item);
+    chosen(editing);
+    expect(resolves(editing) == 2U && server.awaits().size() == 2U &&
+               text_of(editing) ==
+                   "#include <fake>|int main() {}|x.fakeresolve x.fakeresolve x.fakeresolve",
+           "after the second tick the unanswered resolve is dropped and the commit asks again");
+}
+
 // 誤りの答え・崩れた形・子が待つ間に終わる: 本体だけ（知らせなし）。誤りと終わりは取り消さない。
 void verify_resolve_refused()
 {
@@ -347,6 +374,7 @@ void verify_completion_resolve()
     verify_resolve_offer();
     verify_resolve_answered();
     verify_resolve_timed_out();
+    verify_resolve_aged();
     verify_resolve_refused();
     verify_resolve_not_asked();
 }
