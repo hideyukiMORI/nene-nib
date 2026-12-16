@@ -1,7 +1,7 @@
 # 1.4.0 の公開（2026-12-16・公開の記録の前半）
 
 公開の記録の前半（文書の席・#2298・節立ては [release-1.3.0-2026-12-02.md](release-1.3.0-2026-12-02.md) と同じ）。この PR で書いたのは「決め」・「範囲」と表・「中身の一覧」・「この版が書く設定の版と鍵の集合」・「公開元」の分かる所・「根拠」・「既知の限界」・「残るリスク」で、**「梱包」「GitHub の公開」「Microsoft Store の提出」「公開の結果」は設計席が本番の梱包と公開の後に埋める**。**この記録を置いた時点では、1.4.0 はまだ梱包も公開も申請もしていない**（公開版は 1.3.0・公開元 `6ca9b4be`）。
-この文書 PR（#2298）の merge の commit が 1.4.0 の公開元になる（1.0.0〜1.3.0 と同じ形）。1.4.0 は Microsoft Store の 5 回目の申請（4 回目の「更新」）。手順の正本は [DEVELOPMENT_WORKFLOW.md](../DEVELOPMENT_WORKFLOW.md) の公開の節、Store の欄は [submission.md](../store/submission.md) と [msix.md](../store/msix.md)、掲載文は [listing.md](../store/listing.md)（PR #2300）、スクリーンショットは [screenshots.md](../store/screenshots.md)（1.3.0 の 6 枚のまま）、リポジトリの外の下書きと道具は `D:/NeNeNib/evidence/v1.4.0-release/`（下書きの一覧 `README.md`・中身の根拠 `whats-in-1.4.0.md`・公開の文の下書き `release-notes.md`・手順書の差 `checklist-delta.md`・道具 `publish.ps1` `verify-publication.py` `release-smoke.py`）。
+**公開元は #2303 の PR の merge の commit**。はじめは文書 PR #2299（#2298）の merge の commit `02bd8084` を公開元にしたが、梱包が import の検査で止まった（下の「梱包」の節の「1 回目」）。道具の直し #2303 を main に入れ、その commit を公開元に取り直した。この記録の下の「この文書 PR」「この PR」は #2299 のこと。1.4.0 は Microsoft Store の 5 回目の申請（4 回目の「更新」）。手順の正本は [DEVELOPMENT_WORKFLOW.md](../DEVELOPMENT_WORKFLOW.md) の公開の節、Store の欄は [submission.md](../store/submission.md) と [msix.md](../store/msix.md)、掲載文は [listing.md](../store/listing.md)（PR #2300）、スクリーンショットは [screenshots.md](../store/screenshots.md)（1.3.0 の 6 枚のまま）、リポジトリの外の下書きと道具は `D:/NeNeNib/evidence/v1.4.0-release/`（下書きの一覧 `README.md`・中身の根拠 `whats-in-1.4.0.md`・公開の文の下書き `release-notes.md`・手順書の差 `checklist-delta.md`・道具 `publish.ps1` `verify-publication.py` `release-smoke.py`）。
 
 ## 決め（2026-12-06〜12-16・施主 hide と設計席）
 
@@ -17,7 +17,7 @@
 - 入らない物: カスタマイズのファイル（D143・D167・#2200）・複数カーソル（D147）・タイプライターの音（D164・D170）・Vim を初めてオンにしたときの問いと showcmd（D159・D162・D170）・起動の速さの見直し（D157 の (1)(2)）・Emmet のキー（D133 の段 2）・外で書き換わったことを窓に戻ったときとタブの印で知らせる段（D134 の (1)〜(4)・#2166 の段 2 以降）・選んだ文字のドラッグの段 2・3（D146）・#2287・#2284・#2283（F6 で枠を行き来すると選択が消える・1.3.0 でも同じ・hide の答え待ち）・#2270（`completionItem/resolve`）。
 - 1.4.0 の公開まで main を凍結する（公開元を切った 2026-12-16 から・入れるのは出荷を止める直しだけ・CLAUDE.md §6）。
 
-**範囲**: 1.3.0 の公開元 `6ca9b4be36d26797bbf0c9fb3bd6795d4e81daf6` から、公開元 この文書 PR（#2298）の merge の commit（この記録を載せた main の commit そのものなので、SHA はここに書けない。梱包の節と `docs/todo/current.md` に書く） までの main。この PR の起点 main `2b31d71b` で数えると、`git log --oneline 6ca9b4be..2b31d71b` は 81 本（first-parent も同じ 81 本・まとめ枝は rebase merge で 1 PR = 1 commit）で、うち製品とその試験・道具の 55 本はまとめ枝 55〜58 を 1 回で入れた PR #2285、残る 26 本は文書の PR（日報と引き継ぎ・仕様の D131〜D170・ADR・1.3.0 の公開の結果）。`git diff --shortstat 6ca9b4be 2b31d71b -- src` は 484 ファイル（+27,751 / −1,553）・`-- tests` は 149 ファイル（+25,069 / −470）。公開元までに、この PR のほかに PR #2302（版を 1.4.0 に・`released_v8_settings`）と PR #2300（README・手引き・掲載文）が入る。公開元での本数は 84 本（この PR の直前の main `b27f92e6` で数えて 83 本 ＋ この PR の 1 本）。
+**範囲**: 1.3.0 の公開元 `6ca9b4be36d26797bbf0c9fb3bd6795d4e81daf6` から、公開元 #2303 の PR の merge の commit（この行を載せた main の commit そのものなので、SHA はここに書けない。梱包の節と `docs/todo/current.md` に書く） までの main。この PR の起点 main `2b31d71b` で数えると、`git log --oneline 6ca9b4be..2b31d71b` は 81 本（first-parent も同じ 81 本・まとめ枝は rebase merge で 1 PR = 1 commit）で、うち製品とその試験・道具の 55 本はまとめ枝 55〜58 を 1 回で入れた PR #2285、残る 26 本は文書の PR（日報と引き継ぎ・仕様の D131〜D170・ADR・1.3.0 の公開の結果）。`git diff --shortstat 6ca9b4be 2b31d71b -- src` は 484 ファイル（+27,751 / −1,553）・`-- tests` は 149 ファイル（+25,069 / −470）。公開元までに、この PR のほかに PR #2302（版を 1.4.0 に・`released_v8_settings`）と PR #2300（README・手引き・掲載文）が入る。公開元での本数は 85 本（main `b27f92e6` で数えて 83 本 ＋ この PR ＋ #2303 の PR）。
 
 | まとめ枝 / 単独 | PR（merge） | 製品の変更（Issue / main） |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,703 件（1.3.0 の公開元
 
 | 項目 | 値 |
 | --- | --- |
-| 公開元の commit（main） | この文書 PR（#2298）の merge の commit（この記録を載せた main の commit そのものなので、SHA はここに書けない。梱包の節と `docs/todo/current.md` に書く）（main `2b31d71b` の上に PR #2302・PR #2300・この文書 PR が入った main の commit。未実施） |
+| 公開元の commit（main） | #2303 の PR の merge の commit（この行を載せた main の commit そのものなので、SHA はここに書けない。梱包の節と `docs/todo/current.md` に書く）（main `2b31d71b` の上に PR #2302・PR #2300・PR #2299・#2303 の PR が入った main の commit。梱包は未実施） |
 | 前の公開 | `v1.3.0`（`6ca9b4be36d26797bbf0c9fb3bd6795d4e81daf6`・GitHub 2026-12-05 22:57 JST・Store で公開済み・[記録](release-1.3.0-2026-12-02.md)） |
 | 版（`project()`） | `1.4.0`（PR #2302・#2296・main `b27f92e6`） |
 | 梱包の作業木 | 未実施 |
@@ -117,7 +117,7 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,703 件（1.3.0 の公開元
   網羅率（QLT-009・90%）: `19d5e815` の 13 段の coverage で **90.683%**（分岐 38,319 / 42,256）で合格。1.3.0 の公開の候補の木は 90.24%（32,851 / 36,404）。閾値と `eng/coverage-policy.json` は変えていない。
 - (d) 施主の試用（D41）: **55〜58 を 1 回で**、2026-12-15 の夕方〜夜に hide が試用の exe `D:/NeNeNib/evidence/int58-trial/NeNeNib-19d5e815.exe`（SHA-256 を記録と照合して一致）で見て「試用した。大丈夫そう。」（手引き `D:/NeNeNib/evidence/int58-trial/playground/TRIAL.md`・遊び場は同じ `playground/`・日報 2026-12-16）。不具合の指摘は無い。その前に、55 と 56 を一緒にした exe（`D:/NeNeNib/evidence/int56-trial/`・`a57d5f10`）を 2026-12-09 に hide が使い、感想 8 つ（D142）が 58 の #2150 #1991 #2231 #2232 #2233 #2234 になった。
   - 実機で見ていない物: 複数モニター・DPI の違う画面での窓の位置（55 は設計席が 4 台で見た・`D:/NeNeNib/evidence/int55-eye/`）・2 枠・clangd ほか（引き継ぎ 12-11）。本番の MSIX での確かめ: 未実施（梱包の後・上の「決め」のとおり自己署名での導入は回さない）。
-- (e) 梱包の道具の試験と、この PR の検証: 梱包の道具（`eng/package-release.{ps1,py}` `eng/package-msix.{ps1,py}`）は 1.3.0 の公開元から変わっていない（`git diff 6ca9b4be 2b31d71b -- eng` は上の「製品の外」の 15 ファイル）。`eng/test-package-release.py` と `tests.conformance.test_package_msix` は test-conformance の中で、`nib_tests --version-info` は全件で、版を上げた木（PR #2302・手元は `nib_adapter_tests` pass 2362 checks・CTest の `nib_adapters` と `nib_themes` 2/2・test-conformance 634 OK・CI の走り [49667439096](https://github.com/hideyukiMORI/nene-nib/actions/runs/49667439096) は `check` と `build-and-test` が success）で回る。
+- (e) 梱包の道具の試験と、この PR の検証: 梱包の道具（`eng/package-release.{ps1,py}` `eng/package-msix.{ps1,py}`）は 1.3.0 の公開元から変わっていない（`git diff 6ca9b4be 2b31d71b -- eng` は上の「製品の外」の 15 ファイル）。その後 #2303 で `eng/package-release.py` の `platform_dlls` とその試験だけを直した（製品のソースは変えていない）。`eng/test-package-release.py` と `tests.conformance.test_package_msix` は test-conformance の中で、`nib_tests --version-info` は全件で、版を上げた木（PR #2302・手元は `nib_adapter_tests` pass 2362 checks・CTest の `nib_adapters` と `nib_themes` 2/2・test-conformance 634 OK・CI の走り [49667439096](https://github.com/hideyukiMORI/nene-nib/actions/runs/49667439096) は `check` と `build-and-test` が success）で回る。
   この PR（#2298・文書だけ）の検証は PR の本文（`python eng/conformance.py`・`eng/validate-git.ps1`・`git diff --check`）。製品を変えないのでビルドと試験は回していない。
 
 ## 既知の限界
@@ -157,7 +157,9 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,703 件（1.3.0 の公開元
 
 ## 梱包
 
-未実施（設計席が公開元の Release の exe で梱包した後に、物・bytes・SHA-256 と照合の欄を埋める）。
+本番は未実施（設計席が公開元の Release の exe で梱包した後に、物・bytes・SHA-256 と照合の欄を埋める）。
+
+**1 回目（2026-12-16 09:12〜09:19 JST・公開元を `02bd8084` とした木）は失敗**: Release のビルドは通り、`eng/package-release.py` の import の検査が `Missing or undeclared dynamic imports: {'api-ms-win-shcore-scaling-l1-1-1.dll'}` で止めた。ZIP と MSIX は作っていない。`shcore` は #2108 で `eng/architecture.json` に宣言済み（ADR 0199 の決定 5）だが、exe には API set の名前で載り、検査は「宣言の名前 + `.dll`」としか比べていなかった。#2303 で、宣言した library と API set の名前の表を 1 行置いた。library を宣言していない木と、表に無い API set は今までどおり落ちる（`eng/test-package-release.py`）。1 回目の exe の import 16 個は、直した検査で全部が宣言済みと出た。途中の出力は `D:/NeNeNib/releases/v1.4.0-failed-02bd8084/`。
 
 ## GitHub の公開
 
