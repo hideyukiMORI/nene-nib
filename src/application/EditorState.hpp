@@ -96,6 +96,7 @@ class EditorState final
     // 変換中の文字列は本文の外にある（ADR 0014 の決定 2）。変換していない間は空。
     [[nodiscard]] const std::optional<core::Composition> &composition() const noexcept;
     [[nodiscard]] std::optional<FileFailure> last_failure() const noexcept;
+    // 参照は次の with_settings まで。設定を変えた後は読み直す（#2307）。
     [[nodiscard]] const core::EditorSettings &settings() const noexcept;
     [[nodiscard]] const core::ThemeCatalog &themes() const noexcept;
     [[nodiscard]] EditorState with_themes(core::ThemeCatalog themes) const;
@@ -535,7 +536,9 @@ class EditorState final
     core::DiagnosticsCount diagnostics_count_ = core::DiagnosticsCount::complete;
     std::optional<core::Composition> composition_;
     std::optional<FileFailure> last_failure_;
-    core::EditorSettings settings_;
+    // 設定は窓全体で 1 つの不変の値で、変えるのは with_settings だけ。状態の写しは参照を 1 本
+    // 増やすだけにする（#2307・explorer_ や find_ と同じ形）。null にならない。
+    std::shared_ptr<const core::EditorSettings> settings_;
     core::ThemeCatalog themes_ = core::ThemeCatalog::builtins();
     std::optional<SettingsIssue> settings_failure_;
     std::optional<CommandInput> command_input_;
