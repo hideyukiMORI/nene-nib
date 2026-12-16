@@ -181,10 +181,42 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
 - Vim の INSERT の確定（`Ctrl-y`・行のクリック・打ち始めの面の `Tab` と `Enter`）は resolve を頼まない（段 R2）。
 - 予算の間、絵は止まる（最大 150 ms・測った形では `didChange` の直後の大きな crate で 0.1 秒前後）。起動の直後（索引を作っている間）や、測った 200 mod の crate より大きな crate の `didChange` の直後は 150 ms を過ぎることがあり、そのときは本体だけで import は付かない（知らせなし）。pyright の最初の 1 回（134 ms）は予算の内だが空振りの問い合わせで、その分だけ止まる。
 - pyright と TypeScript は全部の候補が `data` を持つので、確定のたびに問い合わせる（中央値 1〜3 ms）。
-- 名乗りの切り替えは次に子を起こした時から（決定 1）。
+- 名乗りの切り替えは次に子を起こした時から（決定 1）。使っている途中で `autoimport` を切ると、rust-analyzer は起動の時の名乗りのまま未 import の名前の候補（`data` あり・追加の編集なし）を出し続け、`server_entries` は追加の編集を持つ候補しか外さないので一覧に残り、確定すると名前だけが入る（手引き 3 言語に書いた・#2312 のレビューの指摘 2）。外す条件は足さない（pyright と TypeScript は全部の候補が `data` を持つので見分けられない）。
+- 待ちの中で起きるたびに、adapter の `take_answer` はその席の列にある本文を全部 `parse_json` で読み直し、引き取った本文は controller がもう 1 回読む。待ちの間に大きな `publishDiagnostics` が積まれると、読み直しの分だけ止まりが延びる（予算の判定は待つ前の時刻なので待ちそのものは延びない・測っていない・#2312 のレビューの指摘 3）。
+- `completion_item` は `data` を持つ項目を、スイッチがオフでも丸ごと写して持つ（TypeScript では 1 回の答えで 1061 件）。補完の答えが届く道の確保が増える（打鍵の道ではない・#2312 のレビューの指摘 4）。
+- `WaitForMultipleObjects` が `WAIT_FAILED` を返すと `ended` として取り消しを送らず、要求は古さ（30〜60 秒）で外れるまで列に残り、その間その席では頼まない（#2312 のレビューの指摘 5）。
 
 ### 試験
 
 - core: `nib_tests --lsp-answers` の `CompletionResolveTests.cpp`（`data` を持つ項目だけ JSON を持つ・resolve の答えの追加の編集・null・欄なし・崩れた形・label なし）。
-- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（名乗り（オン・オフ）・答える（項目の全体を送る・予算・import と undo 1 回・知らせなし・次の確定もまた頼む）・時間切れ（本体だけ・取り消し・遅れた答えまで頼まない・届いたらまた頼む）・誤り・崩れた形・規則に反する編集・待つ間に子が落ちる・スイッチのオフ・打鍵だけ・`data` の無い候補・追加の編集をもう持つ候補・Vim の INSERT）。`resolveProvider` を名乗らないサーバーの答えで回す。#2266 の `verify_import_before` と `--language-server` の `verify_abilities` は名乗りの文字列を `resolveSupport` つきに直した。
+- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（名乗り（オン・オフ）・答える（項目の全体を送る・予算・import と undo 1 回・知らせなし・次の確定もまた頼む）・時間切れ（本体だけ・取り消し・遅れた答えまで頼まない・届いたらまた頼む）・古さ（`LanguageServerTick` の 2 回で頼まない期間が終わる・#2312 のレビューの試験の穴）・誤り・崩れた形・規則に反する編集・待つ間に子が落ちる・スイッチのオフ・打鍵だけ・`data` の無い候補・追加の編集をもう持つ候補・Vim の INSERT）。`resolveProvider` を名乗らないサーバーの答えで回す。#2266 の `verify_import_before` と `--language-server` の `verify_abilities` は名乗りの文字列を `resolveSupport` つきに直した。
 - adapters: `nib_language_server_tests`（替え玉 `nib_fake_language_server` の `--resolve`・`--resolve-unadvertised`・`--resolve-hang`・`--resolve-error`・`--die-after 1`。`await_answer` が答えを引き取りほかの本文を列に残す・時間切れ・誤りの答え・待つ間の子の終わり）。試験は時計を読まず、止まらなければ CTest の `TIMEOUT` で落ちる。
+
+## 追補（2026-12-16・#2270・段 R2）: Vim の INSERT の確定でも `completionItem/resolve` を待つ
+
+設計席の決め（依頼書 2026-12-16）: Vim の INSERT で面から確定する道も、段 R1 と同じ条件（決定 3）・同じ予算（決定 5・150 ms）・同じ時間切れと誤りの扱い（決定 6・7）で resolve を待ち、届いた追加の編集を #2266 の `begin_vim_snippet` → `apply_vim_additional_edits` の 1 本へそのまま渡す。undo（Esc の後の `u` 1 回で語と import が一緒に戻る）・INSERT を始めた位置の写し・穴埋めは #2266 のまま。段 R1 の限界の「Vim の INSERT の確定は resolve を頼まない」をこの追補で置き換える。engine は言語サーバーを知らないまま（#1962）で、oracle の fixture と `KeystrokeAllocationBudgets` は変えない（打鍵の道に何も足していない）。
+
+### 決定
+
+1. **頼む入口は 1 本。** Vim の道は `vim_resolved_entry`（`EditorControllerCompletionResolve.cpp`）を通り、中で段 R1 の `resolved_entry` を呼ぶ。`vim_snippet_choice` は resolve で追加の編集を引く候補（`resolve_item` があり追加の編集が無い）も確定の候補として返す。
+2. **道ごとの頼む時点。**
+
+   | 道 | 関数 | 頼む時点 |
+   |---|---|---|
+   | 打鍵で開いた面の `Tab`・↑↓ の後の `Enter` と `Ctrl-y`・行のクリック | `choose_auto_vim_row` | `Ctrl-n` で engine へ移す前（語が本文に入る前）。届いた行を `chosen_vim_row` へ渡し、同じ項目の JSON（`resolve_item` のポインタ）の候補にだけ移す（2 度は頼まない） |
+   | engine の列の行のクリック・元の接頭辞を選んでいる `Tab` | `chosen_vim_row` | engine の歩（`CompletionChoice`）の前 |
+   | `Ctrl-n` の歩の後の `Ctrl-y`・`Enter`・`Tab` | `engine_confirm_took`・`typed_vim_key_with_language` | 語はもう本文に入っている。`begin_vim_snippet` が確定の確かめ（INSERT・キャレットが語の終わり・語が本文にある）の後、追加の編集を当てる直前に頼む（確かめは 1 か所・#2315 のレビューの指摘 1） |
+   | `Ctrl-n` の暗の確定・手で始めた `Ctrl-n` の列の `Tab` と `Enter`・`.`・`@a` の再生・矩形の INSERT | — | 頼まない・待たない（#2266 の限界のまま） |
+
+3. **届いた編集の位置。** resolve の前に `requestable_slot` が未送信の `didChange` を流すので、届く編集は頼んだ時の今の本文の位置。語が入った後に頼む道は、頼んだ本文と当てる本文が同じ。語が入る前に頼む道は、その後の engine の歩が変えるのは語の頭から後ろだけで、Vim の INSERT は本体より後ろに掛かる編集が 1 つでもあれば追加の編集を当てない（#2266 の `landing_edit_plan`）ので、当たるのは語の頭より前の位置の編集だけで、その位置は歩の前後で同じ。語が入った後の resolve はこの形で測った（2026-12-16・記録 `D:/NeNeNib/evidence/2270-resolve/after-word/`）: 接頭辞で補完を頼み、本文の接頭辞を語に置き換えた `didChange` の後に、最初の答えの項目のまま resolve した。rust-analyzer 1.100.0 は `use` の無いファイル・`use std::fmt;` があるファイル（`use std::{collections::HashMap, fmt};` に書き換える）・`use std::collections::BTreeMap;` があるファイル（`{BTreeMap, HashMap}` にまとめる 2 編集）・同じ行の前に別の語がある行・関数の中の `mod` の中（`mod` の頭に足す）・2 度目の歩き（`HashMap` から `HashSet` に入れ替えた後に `HashSet` の項目）の 6 形、typescript-language-server 6.1.0 は同じ行の前に別の文がある 1 形で、どれも import が返り、編集は語の入る前に頼んだ答えと同じで、全部が語の頭より前に掛かり、語の入った本文に当てると正しい本文になった。
+4. **再生・録画。** 再生の中（`replay_depth_`）と矩形の INSERT では頼まない。録画中は頼んで当て、録画は打った鍵だけ（#2266 のまま）。録画中に resolve で届いた字を消す・置き換える編集は、外して本体だけを入れる（再生は追加の編集を当てないので）。最初の答えから分かっている消す編集の行は `choose_auto_vim_row` の `lands` が確定そのものを断るのと結果が違う（resolve は確定の途中に届くので編集だけを外す・flyimport の resolve は import の挿入だけで、消す編集を返すサーバーの例は無い）。
+
+### 限界
+
+- 語が入った後に頼む道（`Ctrl-n` の歩の後の確定）を測ったのは rust-analyzer の 6 形と TypeScript の 1 形だけ（決定 3）。ほかのサーバー・ほかの形は測っていない。
+- 名前を最後まで打った後の確定（G2）と、段 R1 の待ちの限界（絵の止まり・pyright と TypeScript の毎回の問い合わせ）は Vim でも同じ。
+- 語の前に頼む道（`choose_auto_vim_row`）は Ctrl-n で engine へ移す前に頼むので、移せなかった（`moved` が偽）ときは要求 1 本と最大 150 ms の待ちが無駄になる（当てはしない）。移せるかを前に知るには engine の歩を先に読む形が要り、形が大きく変わるので直さない（#2315 のレビューの指摘 1）。
+
+### 試験
+
+- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（語が入る前: 打鍵で開いた面の `Tab`・行のクリック・予算・語の入った本文の `didChange` より前に頼む・`Esc` の後の `u` 1 回・時間切れと取り消し。語が入った後: `Ctrl-n` の後の `Ctrl-y`・`Enter`・engine の列のクリック・語の入った本文の `didChange` の後に頼む・同じ行の語の頭より前の編集がその位置に当たる・本体より後ろの編集は本体だけ。頼まない道: `Ctrl-n` の暗の確定・矩形の INSERT・録画中に当てて `@a` と `.` は頼まず待たない・録画中の字を消す編集。#2315 のレビューの穴: スイッチのオフ・`Ctrl-o` を挟んだ後の undo・`3i`・スニペットの場所を持つ候補）。

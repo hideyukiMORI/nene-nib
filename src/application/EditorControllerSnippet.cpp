@@ -359,7 +359,9 @@ EditorController::vim_snippet_choice(std::optional<std::size_t> index) const
     }
     const core::CompletionEntry &entry = session.entries.at(session.shown.at(chosen));
     const bool placing = entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty();
-    if ((!placing && entry.additional_edits.empty()) || engine->words->at(chosen) != entry.insert)
+    // 追加の編集を resolve で引く候補（#2270・段 R2）も確定の道に乗せる。
+    if ((!placing && entry.additional_edits.empty() && entry.resolve_item == nullptr) ||
+        engine->words->at(chosen) != entry.insert)
     {
         return std::nullopt;
     }
@@ -374,12 +376,17 @@ void EditorController::begin_vim_snippet(
     {
         return;
     }
-    const auto &[origin, entry] = choice.value();
-    const core::Offset end{origin.value + entry.insert.size()};
-    if (state_.selection().caret != end || state_.text().text_range(origin, end) != entry.insert)
+    const core::Offset origin = choice.value().first;
+    const core::Offset end{origin.value + choice.value().second.insert.size()};
+    if (state_.selection().caret != end ||
+        state_.text().text_range(origin, end) != choice.value().second.insert)
     {
         return;
     }
+    // 語が本文に入った後の確定（Ctrl-n の歩の後の Ctrl-y・Enter・Tab）は、確定が起きたと確かめた
+    // ここで resolve を頼む（#2270・段 R2・頼む前に語の入った本文の didChange が出るので、届く編集の
+    // 位置は今の本文の位置）。語の前に頼み済みの候補は resolve_item が外れていて頼まない。
+    const core::CompletionEntry entry = vim_resolved_entry(choice.value().second);
     // 追加の編集を当て（#2266・本体の頭が手前の編集でずれる）、場所があれば穴埋めを始める（空なら
     // begin_snippet は何もしない）。
     const core::Offset at = apply_vim_additional_edits(origin, entry);
