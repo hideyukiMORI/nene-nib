@@ -152,6 +152,7 @@ MinimapFlush minimap_flush_of(HRESULT result, D2D1_TAG failed) noexcept
     case RenderFailure::composition:
     case RenderFailure::direct2d:
     case RenderFailure::directwrite:
+    case RenderFailure::frame_wait:
         break;
     }
     return failed == minimap_tag ? MinimapFlush::minimap : MinimapFlush::frame;
