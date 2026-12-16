@@ -1972,7 +1972,7 @@ constexpr std::array<LexCase, 62> cmake_cases{{
 // #2263: Visual Basic（VB.NET・VBA / VB6・VBScript の和・ADR 0156 の決定 23）。語は大小を畳み、
 // メンバー（`.` `!` の直後）は塗らない。`REM` は文の頭だけ・`#…#` は中が日付の形のときだけ・
 // `#If` `#Region` は文の頭だけ・行をまたぐ状態は無い（`_` の後ろのコメントも次の行へ継がない）。
-constexpr std::array<LexCase, 55> visual_basic_cases{{
+constexpr std::array<LexCase, 69> visual_basic_cases{{
     {"Public Function Add(ByVal a As Integer) As Integer", plain,
      "Kkkkkk Kkkkkkkk    OKkkkk   Kk TttttttO Kk Ttttttt", plain},
     {"    Dim s As String = \"say \"\"hi\"\"\"", plain, "    Kkk   Kk Tttttt O Ssssssssssss",
@@ -2035,6 +2035,22 @@ constexpr std::array<LexCase, 55> visual_basic_cases{{
     {"Imports System.Text", plain, "Kkkkkkk       O", plain},
     {"Wend", plain, "Kkkk", plain},
     {"x = TRUE Or false", plain, "  O Vvvv Kk Vvvvv", plain},
+    // #2310 のレビュー: 0x80 以上を含む名前・`Then` `Else` と行番号の後の
+    // `REM`・空白を含む角括弧・`&H_`。
+    {"Private Sub コマンド0_Click()", plain, "Kkkkkkk Kkk            Oo", plain},
+    {"v = Me!テキスト1 + 開始Date", plain, "  O Kk       O", plain},
+    {"データSet = Dateの値", plain, "       O", plain},
+    {"Dim　x As Long", plain, "Kkk   Kk Tttt", plain},
+    {"REM　全角の空白", plain, "Ccccccccc", plain},
+    {"If x Then REM c", plain, "Kk   Kkkk Ccccc", plain},
+    {"Else rem c", plain, "Kkkk Ccccc", plain},
+    {"10 REM c", plain, "Nn Ccccc", plain},
+    {"  20 Rem c", plain, "  Nn Ccccc", plain},
+    {"x.Then REM c", plain, " O", plain},
+    {"a 10 REM c", plain, "  Nn", plain},
+    {"v = Me![Order Date]", plain, "  O Kk", plain},
+    {"v = [開始 日] + [a-b]", plain, "  O        O   O", plain},
+    {"n = &H_FF + &H_", plain, "  O Nnnnn O O", plain},
 }};
 
 void verify_table(std::span<const LexCase> cases)
@@ -2486,6 +2502,12 @@ void verify_visual_basic_lines()
     const std::string hashes = repeated_text("#1/ &Hz ", 5'000U);
     expect(well_formed(core::lex_line(Language::visual_basic, plain, hashes).spans, hashes),
            "a long visual basic line of open dates and empty hex reads in one pass");
+    const std::string names = repeated_text("コマンド0　[a b ", 5'000U);
+    expect(well_formed(core::lex_line(Language::visual_basic, plain, names).spans, names),
+           "a long visual basic line of wide names and open brackets reads in one pass");
+    const std::string remarks = "x" + repeated_text(" 1 rem", 10'000U);
+    expect(core::lex_line(Language::visual_basic, plain, remarks).spans.size() == 10'000U,
+           "a remark after a number that does not start the line is not a comment");
 }
 
 // 表の門（#859）: 表の語は全部通り、先頭バイトか長さで当たる見込みの無い語は表を引かずに落ちる。

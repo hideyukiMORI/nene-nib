@@ -83,4 +83,5 @@
 - **拡張子は `vb` `bas` `cls` `frm` `vbs`。** Vim は `.bas` `.cls` `.frm` を中身で FreeBASIC・TeX のクラス・Form に分けるが、Nib は中身を見ないので全部 vb（`.cls` は LaTeX のクラスでもあるが施主の指定で Visual Basic）。`.frm` の頭の `VERSION 5.00` `Begin … End` は普通の行として塗る。囲みのコードの呼び名（`language_aliases`）に `visualbasic` `vba` `vbscript`（`vbs` は拡張子の表にあるので別名に書かない・`aliases_are_new` が拒む）。
 - **字句器は有り（ADR 0156 の決定 23）。** エクスプローラーの印は PowerShell・SQL と同じく無し（新しい色の値を作らない）。貼り付けの切り分け（`paste_kind_of`）は text（ADR 0157 の追補の「ほか」）。コメントの記号は `'`（ADR 0165 の 2026-12-16 の追補）。
 - **LSP の `languageId` は `vb`**（Nib の名前のまま）。既知のサーバーの表には足さず、root の印は `.git` だけ（`git_only`）。設定の読みは変えない: `settings.v5` 以降の `lsp.vb.command` は表の名前として読み、`settings.v4` は今までどおり `malformed`（D91）。
+- **ファイルを選ぶ窓の絞り込みとエクスプローラーへの登録も 5 拡張子ぶん広がる。** どちらも拡張子の表（`listed_language_extensions`）をそのまま使う（ADR 0178）ので、F1 の「エクスプローラーに登録」で `.vb` `.bas` `.cls` `.frm` `.vbs` も「プログラムから開く」の候補に Nib が載る。既定のアプリは変えない（`.vbs` を実行する Windows Script Host の既定もそのまま）。
 - 字下げ（`If … End If` の語で開く / 閉じる）は別の段。

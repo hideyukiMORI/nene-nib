@@ -178,20 +178,53 @@ constexpr std::string_view binary_digits = "01";
 // 日付のリテラル `#…#` の中に置ける文字（AM / PM の文字を含む）。
 constexpr std::string_view date_characters = "0123456789 \t/-:AaPpMm";
 constexpr std::string_view date_separators = "/-:";
+// 全角の空白（U+3000）。識別子に含めず区切りにする。
+constexpr std::string_view ideographic_space = "\xE3\x80\x80";
+// 角括弧の名前の閉じを探す上限（行ごとの走査が二乗にならないように）。
+constexpr std::size_t bracket_reach = 255U;
 
 [[nodiscard]] constexpr bool is_blank(char value) noexcept
 {
     return value == ' ' || value == '\t';
 }
 
+[[nodiscard]] constexpr bool is_wide(char value) noexcept
+{
+    return static_cast<unsigned char>(value) >= 0x80U;
+}
+
+[[nodiscard]] constexpr bool starts_ideographic_space(std::string_view line,
+                                                      std::size_t at) noexcept
+{
+    return line.substr(at).starts_with(ideographic_space);
+}
+
+// at から識別子の文字と 0x80 以上のバイトが続く終わり（`コマンド0_Click` `開始Date` を 1 つの
+// 名前に読む）。全角の空白で切る。
+[[nodiscard]] constexpr std::size_t name_end(std::string_view line, std::size_t at) noexcept
+{
+    while (at < line.size() && (lex_is_word(line[at]) || is_wide(line[at])) &&
+           !starts_ideographic_space(line, at))
+    {
+        ++at;
+    }
+    return at;
+}
+
+// at から手前の空白を戻った位置。
+[[nodiscard]] constexpr std::size_t before_blanks(std::string_view line, std::size_t at) noexcept
+{
+    while (at > 0U && lex_is_space(line[at - 1U]))
+    {
+        --at;
+    }
+    return at;
+}
+
 // at が文の頭か。前が空白だけで行頭か `:`（文の区切り）に届く。
 [[nodiscard]] constexpr bool at_statement_head(std::string_view line, std::size_t at) noexcept
 {
-    std::size_t before = at;
-    while (before > 0U && lex_is_space(line[before - 1U]))
-    {
-        --before;
-    }
+    const std::size_t before = before_blanks(line, at);
     return before == 0U || line[before - 1U] == ':';
 }
 
@@ -300,18 +333,32 @@ std::size_t lex_hash(LexCursor &cursor, std::size_t at)
     return at + 1U;
 }
 
-// `[Class]` の角括弧の名前（区間なし・中の語を表で引かない）。中は識別子の文字だけで、閉じの `]`
-// が続かなければ `[` だけを飛ばす（閉じを行末まで探さない・`[[[…` の行も 1 回の走査）。
+// `[Class]` `[Order Date]` の角括弧の名前（区間なし・中の語を表で引かない）。中は識別子の文字・
+// 空白・Tab・0x80 以上のバイトで、閉じの `]` を探すのは bracket_reach バイトまで（`[[[…` の行も
+// 線形）。閉じが無ければ `[` だけを飛ばす。
 std::size_t skip_bracket_name(LexCursor &cursor, std::size_t at)
 {
     const std::string_view line = cursor.line();
-    const std::size_t end = lex_word_end(line, at + 1U);
-    return end < line.size() && line[end] == ']' ? end + 1U : at + 1U;
+    const std::size_t limit = std::min(line.size(), at + 1U + bracket_reach);
+    for (std::size_t end = at + 1U; end < limit; ++end)
+    {
+        const char value = line[end];
+        if (value == ']')
+        {
+            return end + 1U;
+        }
+        if (!lex_is_word(value) && !is_blank(value) && !is_wide(value))
+        {
+            break;
+        }
+    }
+    return at + 1U;
 }
 
 // ---- 数 ----
 
-// digits が `&H` `&O` `&B` の後ろの桁と `_` だけで、頭が桁か（末尾の型の印を除いて）。
+// digits が `&H` `&O` `&B` の後ろの桁と `_` だけで、桁を 1 つ以上含むか（末尾の型の印を除いて・
+// 先頭の `_` は VB 15.5 の区切り `&H_FF`）。
 [[nodiscard]] constexpr bool based_digits(std::string_view run, std::string_view digits) noexcept
 {
     const auto suffix = std::ranges::find_if(
@@ -323,7 +370,7 @@ std::size_t skip_bracket_name(LexCursor &cursor, std::size_t at)
         });
     const std::string_view body =
         suffix == based_suffixes.end() ? run : run.substr(0U, run.size() - suffix->size());
-    return !body.empty() && digits.contains(body.front()) &&
+    return std::ranges::any_of(body, [digits](char value) { return digits.contains(value); }) &&
            std::ranges::all_of(body, [digits](char value)
                                { return value == '_' || digits.contains(value); });
 }
@@ -439,19 +486,44 @@ std::size_t lex_operators(LexCursor &cursor, std::size_t at)
     return lex_folded_in<vb_functions>(word) ? std::optional{SyntaxRole::function} : std::nullopt;
 }
 
-// 文の頭の `REM`（後ろが空白か Tab か行末）か。
+// `REM` を当てる位置か。文の頭と、`Then` `Else` の直後と、行頭の行番号（数字だけの語）の直後。
+// 戻るのは手前の空白と 1 語だけ（どの空白と語も、その直後の字句から 1 回しか戻らない）。
+[[nodiscard]] constexpr bool at_remark_head(std::string_view line, std::size_t at) noexcept
+{
+    const std::size_t before = before_blanks(line, at);
+    if (before == 0U || line[before - 1U] == ':')
+    {
+        return true;
+    }
+    std::size_t start = before;
+    while (start > 0U && lex_is_word(line[start - 1U]))
+    {
+        --start;
+    }
+    const std::string_view word = line.substr(start, before - start);
+    if (word.empty() || (start > 0U && (is_wide(line[start - 1U]) || is_member(line, start))))
+    {
+        return false;
+    }
+    const bool numbered =
+        std::ranges::all_of(word, lex_is_digit) && before_blanks(line, start) == 0U;
+    return numbered || lex_folded_equal(word, "then") || lex_folded_equal(word, "else");
+}
+
+// `REM`（後ろが空白か Tab か全角の空白か行末）で、当てる位置か。
 [[nodiscard]] constexpr bool starts_remark(std::string_view line, std::size_t at,
                                            std::size_t end) noexcept
 {
-    return lex_folded_equal(line.substr(at, end - at), "rem") &&
-           (end == line.size() || is_blank(line[end])) && at_statement_head(line, at);
+    const bool spaced =
+        end == line.size() || is_blank(line[end]) || starts_ideographic_space(line, end);
+    return lex_folded_equal(line.substr(at, end - at), "rem") && spaced && at_remark_head(line, at);
 }
 
 std::size_t lex_word(LexCursor &cursor, std::size_t at)
 {
     const std::string_view line = cursor.line();
-    const std::size_t end = lex_word_end(line, at);
-    if (is_member(line, at))
+    const std::size_t end = name_end(line, at);
+    if (is_member(line, at) || std::ranges::any_of(line.substr(at, end - at), is_wide))
     {
         return end;
     }
@@ -470,6 +542,13 @@ std::size_t lex_word(LexCursor &cursor, std::size_t at)
 std::size_t skip_character(LexCursor & /*cursor*/, std::size_t at)
 {
     return at + 1U;
+}
+
+// 0x80 以上のバイトから始まる名前（区間なし）。全角の空白は 3 バイトの区切り。
+std::size_t lex_wide_name(LexCursor &cursor, std::size_t at)
+{
+    const std::string_view line = cursor.line();
+    return starts_ideographic_space(line, at) ? at + ideographic_space.size() : name_end(line, at);
 }
 
 [[nodiscard]] constexpr LexHandler marked_handler(char value) noexcept
@@ -495,10 +574,15 @@ std::size_t skip_character(LexCursor & /*cursor*/, std::size_t at)
     {
         return lex_number;
     }
+    if (is_wide(value))
+    {
+        return lex_wide_name;
+    }
     return lex_is_word(value) ? lex_word : marked_handler(value);
 }
 
-// バイト → 字句の関数の表（ADR 0156 の決定 6）。空白・`%` `@` `!`・0x80 以上は skip_character。
+// バイト → 字句の関数の表（ADR 0156 の決定 6）。空白・`%` `@` `!` は skip_character、0x80 以上は
+// lex_wide_name。
 constexpr auto handlers = []
 {
     std::array<LexHandler, 256> table{};

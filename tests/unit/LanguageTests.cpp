@@ -321,9 +321,8 @@ void verify_language_additions()
     }
 }
 
-// #2263: Visual Basic は 1 つの言語（VB.NET の `.vb`・VBA / VB6 の `.bas` `.cls` `.frm`・VBScript
-// の
-// `.vbs`）。`.cls` は LaTeX のクラスでもあるが Visual Basic にする（施主の指定）。
+// #2263: Visual Basic は 1 つの言語（VB.NET の `.vb`・VBA / VB6 の `.bas` `.cls` `.frm`・
+// VBScript の `.vbs`）。`.cls` は LaTeX のクラスでもあるが Visual Basic にする（施主の指定）。
 void verify_visual_basic_extensions()
 {
     using Row = std::pair<std::string_view, Language>;
