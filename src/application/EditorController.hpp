@@ -2205,8 +2205,8 @@ class EditorController final
     // （スニペットか追加の編集を持つ候補か、追加の編集を resolve で引く候補だけ・#2270）。
     [[nodiscard]] std::optional<std::pair<core::Offset, core::CompletionEntry>>
     vim_snippet_choice(std::optional<std::size_t> index) const;
-    // engine の確定の後に、その候補の追加の編集を当て（#2266・resolve で引く候補は確定を確かめた後に
-    // 頼む・#2270）、スニペットなら穴埋めを始める。
+    // engine の確定の後に、その候補の追加の編集を当て（#2266・resolve で引く候補は
+    // 確定を確かめた後に頼む・#2270）、スニペットなら穴埋めを始める。
     void
     begin_vim_snippet(const std::optional<std::pair<core::Offset, core::CompletionEntry>> &choice);
     // 印つきの本文を読んだ結果 read を range に入れて穴埋めを始める（insert_snippet
@@ -2284,8 +2284,9 @@ class EditorController final
     void commit_completion_entry(const core::OffsetRange &range, const std::string &text,
                                  const core::CompletionEntry &entry);
     // 補完の確定の前の `completionItem/resolve`（#2270・EditorControllerCompletionResolve）。
-    // 通常モードの確定（accept(ChooseCompletion)）と Vim の vim_resolved_entry が呼ぶ。頼める候補なら
-    // 答えを短く待ち、届いた追加の編集を持たせた候補を返す（頼めない・届かなければ entry のまま）。
+    // 通常モードの確定（accept(ChooseCompletion)）と Vim の vim_resolved_entry が呼ぶ。
+    // 頼める候補なら答えを短く待ち、届いた追加の編集を持たせた候補を返す
+    // （頼めない・届かなければ entry のまま）。
     [[nodiscard]] core::CompletionEntry resolved_entry(core::CompletionEntry entry);
     // 席 slot に時間切れの後の resolve が答えを待つ列に残っている（その間は頼まない）。
     [[nodiscard]] bool resolve_overdue(LanguageServerSlot slot) const;

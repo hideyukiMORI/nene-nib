@@ -520,11 +520,9 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     auto marks = detail::edited_marks(state_.vim_marks(), state_.text(), edit, lines);
     marks.last_change = core::vim_last_change_of(state_.text(), edit);
     marks = core::vim_change_recorded(marks, marks.last_change.value(), started);
-    // 打鍵ごとに通るので、状態は写さずに move の 1 段ずつで次へ渡す（#2305）。1 つの鎖にしない
-    // のは、段の仕事が確保の失敗で投げたときに state_ を空の値で残さないため（最後の砦の退避が
-    // 読む・ADR 0137 の決定 5）。前提は「EditorState の move が確保しない」こと。noexcept では
-    // ない（VimState の中の 3 つの写しの型は move でも写しになる）が、値で持つのは空のときだけ
-    // なので確保は起きない。確保する値をじかに持つ写しの型を足すときは、ここを読み直す。
+    // 打鍵ごとに通るので状態は写さず move の 1 段ずつで渡す（#2305）。鎖にしないのは、投げたときに
+    // state_ を空で残さないため（ADR 0137 の決定 5）。前提は EditorState の move が確保しないこと
+    // （VimState の写しの型 3 つは空のときだけ値で持つ）。確保する写しの型を足すなら読み直す。
     state_ = std::move(state_).with_vim_marks(std::move(marks));
     auto document = after_edit_at(state_.document(), content);
     forget_syntax_before(edit);
