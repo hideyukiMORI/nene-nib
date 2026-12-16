@@ -1,10 +1,12 @@
 #pragma once
 
 #include "CompletionSource.hpp"
+#include "JsonValue.hpp"
 #include "LspRange.hpp"
 #include "LspSnippetStop.hpp"
 #include "LspTextEdit.hpp"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -16,8 +18,9 @@ namespace nenenib::core
 // は LSP の `textEdit` の範囲（無ければ接頭辞を置き換える）、source は出どころ。本文の語は label と
 // filter と insert が同じ語。snippet_stops は LSP のスニペット形式の候補の場所の列（insert の中の
 // 位置・#2258）で、ほかの候補は値なし。additional_edits は確定で一緒に当てる LSP の
-// `additionalTextEdits`（#2266・ほかの候補は空）。どの欄も単独で妥当な値なので公開
-// aggregate（CPP-003）。
+// `additionalTextEdits`（#2266・ほかの候補は空）。resolve_item は `data` を持つ LSP の項目の JSON
+// のまま（`completionItem/resolve` で追加の編集を引く・#2270・ほかの候補は
+// nullptr）。どの欄も単独で妥当な値なので公開 aggregate（CPP-003）。
 struct CompletionEntry
 {
     std::string label;
@@ -28,5 +31,6 @@ struct CompletionEntry
     CompletionSource source;
     std::optional<std::vector<LspSnippetStop>> snippet_stops;
     std::vector<LspTextEdit> additional_edits;
+    std::shared_ptr<const JsonValue> resolve_item;
 };
 } // namespace nenenib::core

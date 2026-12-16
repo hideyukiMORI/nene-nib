@@ -4,6 +4,7 @@
 // 制限時間つきの待ちを書かない）。試験のスレッドが pump の代わりに waitable_handles を
 // WaitForMultipleObjects で待ち、立った handle を completed に返して collect する。
 // 止まらないときは CTest の制限時間で落ちる。
+#include "AnswerWaitFailure.hpp"
 #include "FilePath.hpp"
 #include "LanguageServerEvent.hpp"
 #include "LanguageServerSlot.hpp"
@@ -18,6 +19,7 @@
 #include <tlhelp32.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -780,6 +782,74 @@ void verify_completion_answer()
            "--import answers one item with an additional edit (#2266)");
 }
 
+// --resolve の類（#2270）: initialize の resolveProvider・`data` を持つ項目・resolve の答え。
+void verify_resolve_answers()
+{
+    expect(has_text(answer_to({"--resolve"}, "initialize"), R"("resolveProvider":true)") &&
+               !has_text(answer_to({"--resolve-unadvertised"}, "initialize"), "resolveProvider"),
+           "--resolve names resolveProvider and --resolve-unadvertised does not");
+    const auto item = answer_to({"--resolve"}, "textDocument/completion");
+    expect(has_text(item, R"("label":"fakeresolve")") && has_text(item, R"("data":{"fake":1})") &&
+               !has_text(item, "additionalTextEdits"),
+           "--resolve answers one item with data and without additional edits");
+    expect(!has_text(answer_to({"--resolve"}, "completionItem/resolve"), "additionalTextEdits"),
+           "a resolve without the item's data is answered without additional edits");
+}
+
+constexpr std::string_view resolve_request =
+    R"({"jsonrpc":"2.0","id":9,"method":"completionItem/resolve","params":{"label":"fakeresolve","data":{"fake":1}}})";
+
+// await_answer（#2270）: 答えを引き取り、ほかの本文は列に残す。予算は試験が時計を読まずに渡す
+// （止まらなければ CTest の TIMEOUT で落ちる）。
+void verify_await_answer()
+{
+    adapters::Win32LanguageServer server([] {});
+    expect(server.start(first, launch_of({"--resolve"})).has_value(),
+           "the resolving fake server starts");
+    server.send(first, R"({"jsonrpc":"2.0","id":3,"method":"initialize","params":{}})");
+    server.send(first, std::string(resolve_request));
+    const auto answered = server.await_answer(first, 9, std::chrono::seconds{30});
+    expect(answered.has_value() && has_text(answered.value(), R"("id":9,"result":)") &&
+               has_text(answered.value(), R"("newText":"#include <fake>\n")"),
+           "await_answer returns the resolve answer with its additional edit");
+    const auto rest = bodies(events_of(server.collect()));
+    expect(rest.size() == 1U && has_text(rest.front(), R"("id":3,"result":{"capabilities")"),
+           "the other answer stays in the queue for collect");
+    static_cast<void>(server.stop(first));
+}
+
+// 答えない・誤りで答える・待つ間に子が終わる（#2270）。
+void verify_await_failures()
+{
+    adapters::Win32LanguageServer hanging([] {});
+    expect(hanging.start(first, launch_of({"--resolve-hang"})).has_value(),
+           "the hanging fake server starts");
+    hanging.send(first, std::string(resolve_request));
+    const auto silent = hanging.await_answer(first, 9, std::chrono::milliseconds{20});
+    expect(!silent.has_value() && silent.error() == application::AnswerWaitFailure::timed_out,
+           "a resolve that is not answered within the budget times out");
+    static_cast<void>(hanging.stop(first));
+
+    adapters::Win32LanguageServer failing([] {});
+    expect(failing.start(first, launch_of({"--resolve-error"})).has_value(),
+           "the failing fake server starts");
+    failing.send(first, std::string(resolve_request));
+    const auto refused = failing.await_answer(first, 9, std::chrono::seconds{30});
+    expect(refused.has_value() && has_text(refused.value(), R"("id":9,"error":)"),
+           "an error answer is returned as it is");
+    static_cast<void>(failing.stop(first));
+
+    adapters::Win32LanguageServer dying([] {});
+    expect(dying.start(first, launch_of({"--die-after", "1"})).has_value(),
+           "the dying fake server starts");
+    dying.send(first, std::string(resolve_request));
+    const auto ended = dying.await_answer(first, 9, std::chrono::seconds{30});
+    expect(!ended.has_value() && ended.error() == application::AnswerWaitFailure::ended &&
+               exited(events_of(dying.collect())),
+           "a child that ends while waiting ends the wait and its exit stays for collect");
+    static_cast<void>(dying.stop(first));
+}
+
 void verify_hover_answer()
 {
     const auto body = answer_to({"--hover"}, "textDocument/hover");
@@ -828,6 +898,9 @@ int main(int argc, char **argv)
     verify_two_slots();
     verify_capabilities_answer();
     verify_completion_answer();
+    verify_resolve_answers();
+    verify_await_answer();
+    verify_await_failures();
     verify_hover_answer();
     verify_definition_answer();
     verify_error_output();

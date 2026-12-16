@@ -111,7 +111,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerMarks.cpp
     src/application/EditorControllerLanguageServerRows.cpp
     src/application/EditorControllerReferences.cpp src/application/EditorControllerSignature.cpp
-    src/application/EditorControllerFormatting.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp src/application/EditorControllerAdditionalEdits.cpp
+    src/application/EditorControllerFormatting.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp src/application/EditorControllerAdditionalEdits.cpp src/application/EditorControllerCompletionResolve.cpp
     src/application/EditorControllerRename.cpp src/application/EditorControllerWorkspaceEdit.cpp
     src/application/EditorControllerCodeActions.cpp
     src/application/DiagnosticLines.cpp src/application/LastResortPlan.cpp)
@@ -220,6 +220,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/CompletionFaceTests.cpp tests/unit/VimInsertCompletionTests.cpp
     tests/unit/CompletionConfirmTests.cpp
     tests/unit/SnippetStopsTests.cpp tests/unit/AdditionalEditsTests.cpp
+    tests/unit/CompletionResolveTests.cpp
     tests/unit/UserSnippetReadTests.cpp tests/unit/UserSnippetFlowTests.cpp
     tests/unit/HistoryTests.cpp
     tests/unit/BackgroundWorkTests.cpp

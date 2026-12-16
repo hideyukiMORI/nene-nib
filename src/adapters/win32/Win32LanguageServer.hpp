@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AnswerWaitFailure.hpp"
 #include "LanguageServerEvent.hpp"
 #include "LanguageServerPort.hpp"
 #include "LanguageServerSlot.hpp"
@@ -11,11 +12,13 @@
 #include <windows.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -73,6 +76,13 @@ class Win32LanguageServer final : public application::LanguageServerPort
     [[nodiscard]] std::vector<application::ServerEvent>
     stop(application::LanguageServerSlot slot) override;
     [[nodiscard]] std::vector<application::LanguageServerEvent> collect() override;
+    // 席 slot の要求 id の答えを budget の間だけ待つ（#2270）。待つのは waitable_handles を
+    // WaitForMultipleObjects で（窓のメッセージは回さない）、立った handle は completed と同じに
+    // 回収する（ほかの席・ほかの本文は列に積み、合図も同じ）。届いた答えの本文だけを列から外して
+    // 返す。時刻は GetTickCount64 で読む。
+    [[nodiscard]] std::expected<std::string, application::AnswerWaitFailure>
+    await_answer(application::LanguageServerSlot slot, std::int64_t id,
+                 std::chrono::milliseconds budget) override;
 
     // pump が待つ handle（席ごとの出ている読み・出ている書き・起きている子と、退く子）。次に
     // start / send / stop / completed / expire_retired を呼ぶまで有効。
@@ -88,6 +98,10 @@ class Win32LanguageServer final : public application::LanguageServerPort
 
   private:
     [[nodiscard]] bool retire_finished(HANDLE handle);
+    [[nodiscard]] std::optional<std::string> take_answer(application::LanguageServerSlot slot,
+                                                         std::int64_t id);
+    [[nodiscard]] std::optional<application::AnswerWaitFailure> wait_once(std::size_t index,
+                                                                          ULONGLONG deadline);
     void children_completed(HANDLE handle);
     void child_completed(std::size_t index, HANDLE handle);
     void post(std::size_t index, application::ServerEvent event);
