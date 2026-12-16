@@ -135,7 +135,7 @@ All 125 themes are included in the published v1.0.0.
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
 *new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0),
-*new in 1.4.0* (in version 1.4.0 and not in 1.3.0) or *in review* (an open pull request, not on main). The current
+*new in 1.4.0* (in version 1.4.0 and not in 1.3.0), *new in 1.5.0* (on main for the next version 1.5.0, not in 1.4.0) or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
 
@@ -216,7 +216,7 @@ records in `docs/quality/`.
     sets `''`, Ctrl+D / Ctrl+Shift+D on a row deletes that mark), and `:delm[arks] {names}` / `:delmarks!`
     delete them ([ADR 0197](docs/adr/0197-vim-marks-list-in-palette-gutter-letter-and-marks-file.md)); the jump list `Ctrl-o`
     `Ctrl-i` and the change list `g;` `g,` (in Vim mode Ctrl+O is the jump list, so opening a file is Ctrl+Shift+O);
-    `:reg [names]` (`:di`), `:ju`, `:changes` and `:mes` list Vim's lines in the same Ctrl+P panel (`"` `<` `>` `|`),
+    (*new in 1.5.0*) `:reg [names]` (`:di`), `:ju`, `:changes` and `:mes` list Vim's lines in the same Ctrl+P panel (`"` `<` `>` `|`),
     and `:f` / `Ctrl-G`, `:as` / `ga` and `:pw` show one line (#2193);
   - `:set relativenumber`, `:set scrolloff=`, virtual columns (Tab = 8, wide = 2), literal CR in LF files,
     Esc everywhere;

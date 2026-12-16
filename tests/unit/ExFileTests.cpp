@@ -5,6 +5,8 @@
 #include "ExDocumentRequest.hpp"
 #include "ExDocumentVerb.hpp"
 #include "ExResult.hpp"
+#include "ExViewRequest.hpp"
+#include "ExViewVerb.hpp"
 #include "FolderBatch.hpp"
 #include "HistoryAction.hpp"
 #include "InputText.hpp"
@@ -97,6 +99,30 @@ void verify_names_and_queries()
            "Ex completion exposes the full names from the common catalog");
 }
 
+// `:file` `:fi` は `:f[ile]` の 1 行（#2193 の段 2）で、`:files` `:ls` の一覧と取り違えない。
+void verify_file_is_not_files()
+{
+    for (const std::string_view input : {"file", "fi"})
+    {
+        const auto result =
+            core::evaluate_ex(input, core::default_editor_settings(), Appearance::dark);
+        const auto view = result.has_value() ? result.value().view : std::nullopt;
+        const bool listed = result.has_value() && result.value().palette.has_value();
+        expect(view.value_or(core::ExViewRequest{core::ExViewVerb::jumps, {}}).verb ==
+                       core::ExViewVerb::file &&
+                   !listed,
+               ":file and :fi ask for the file line, not the :files list");
+    }
+    for (const std::string_view input : {"files", "ls"})
+    {
+        const auto result =
+            core::evaluate_ex(input, core::default_editor_settings(), Appearance::dark);
+        const bool listed = result.has_value() && result.value().palette.has_value();
+        const bool viewed = result.has_value() && result.value().view.has_value();
+        expect(listed && !viewed, ":files and :ls are still the list, not :file");
+    }
+}
+
 void verify_rejections()
 {
     for (const std::string_view input :
@@ -121,8 +147,7 @@ void verify_rejections()
                    !document.value_or(core::ExDocumentRequest{}).path.has_value(),
                "a bare :e! asks to reload the file");
     }
-    for (const std::string_view input :
-         {"file", "fi", "l", "lis", "edits", "bufferx", "Edit", "e | b"})
+    for (const std::string_view input : {"l", "lis", "edits", "bufferx", "Edit", "e | b"})
     {
         const auto result =
             core::evaluate_ex(input, core::default_editor_settings(), Appearance::dark);
@@ -275,6 +300,7 @@ void verify_ex_files_contracts()
 {
     verify_names_and_queries();
     verify_rejections();
+    verify_file_is_not_files();
     verify_palette_input();
     verify_lists();
     verify_open_and_preserve();

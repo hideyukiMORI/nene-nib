@@ -192,7 +192,7 @@ With block `p` `P`, if the column to paste at falls in the middle of a full-widt
 
 While a macro is being recorded, something like `recording @a` appears to the right of the mode in the status bar.
 
-`:reg` (`:registers`) and `:di` (`:display`) list the registers in the `Ctrl+P` panel the way Vim shows them (type, name, and the content cut to one line); typing `"` in `Ctrl+P` opens the same list. Names after the command (`:reg ab-`) show only those registers. `"+` and `"*` read the Windows clipboard only when you type `:reg` or `:di`.
+*new in 1.5.0* `:reg` (`:registers`) and `:di` (`:display`) list the registers in the `Ctrl+P` panel the way Vim shows them (type, name, and the content cut to one line); typing `"` in `Ctrl+P` opens the same list. Names after the command (`:reg ab-`) show only those registers. `"+` and `"*` read the Windows clipboard only when you type `:reg` or `:di`.
 
 ### Search and substitute
 
@@ -230,7 +230,7 @@ When you delete or add lines above a mark, the mark moves with them.
 
 `:marks` (or `'` in `Ctrl+P`) lists the marks of the current file with a preview. Choosing one jumps to it, and `Ctrl+Shift+D` on a row deletes that mark. `:delmarks {names}` (for example `:delmarks a-c`) and `:delmarks!` delete marks.
 
-`:ju` (`:jumps`) and `:changes` list the jump and change lists the way Vim shows them (`<` and `>` in `Ctrl+P` open the same lists); the `>` row is the current position. Choosing a row does not jump there.
+*new in 1.5.0* `:ju` (`:jumps`) and `:changes` list the jump and change lists the way Vim shows them (`<` and `>` in `Ctrl+P` open the same lists); the `>` row is the current position. Choosing a row does not jump there.
 
 ### easymotion
 
@@ -258,14 +258,14 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 | Go to a line | `:{N}` |
 | Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`, *new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu` (see [Search and substitute](#search-and-substitute) above) |
 | Clear the search highlighting | `:noh` |
-| Show the state | `:reg` `:di` `:ju` `:changes` (lists), `:mes` (the notice history; `:mes clear` empties it), `:f` and NORMAL `Ctrl+G` (file name and position), `:as` and NORMAL `ga` (the code of the character under the caret), `:pw` (the working folder) |
+| Show the state | *new in 1.5.0* `:reg` `:di` `:ju` `:changes` (lists), `:mes` (the notice history; `:mes clear` empties it), `:f` and NORMAL `Ctrl+G` (file name and position), `:as` and NORMAL `ga` (the code of the character under the caret), `:pw` (the working folder) |
 | Key mappings | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`, the `noremap` and `unmap` forms, `:let mapleader=` |
 | Settings | `:set` (the table below and the [Settings](08-settings.md) chapter) |
 | Tabs, split windows, and files | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`, `:only`, `:e` `:b` `:ls`, `:grep` (the [Files and projects](04-files-and-projects.md) chapter); *new in 1.4.0* `:split` `:vsplit` `:new` `:vnew` `:close`, `:tabedit name` `:tabnew name` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`, the buffer commands read as tab commands `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`, and NORMAL `Ctrl+6` (`Ctrl-^`, the tab used before; `{N}Ctrl+6` goes to tab N) and `g<Tab>` |
 
 `:tabonly` closes the saved tabs and keeps every tab with unsaved changes open. `:tabonly!` does not close those tabs either (as in Vim, the changes are not lost). `:bdelete!` throws away the unsaved changes of the current tab only and closes it.
 
-`:mes` lists the notices this window showed in the status bar, oldest first, in the `Ctrl+P` panel (`|` in `Ctrl+P`). Up to 200 are kept until the window closes; they are not written to a file. Nib has no working folder, so `:pw` shows the `root` setting, or the folder of the current file when there is none.
+*new in 1.5.0* `:mes` lists the notices this window showed in the status bar, oldest first, in the `Ctrl+P` panel (`|` in `Ctrl+P`). Up to 200 are kept until the window closes; they are not written to a file. Nib has no working folder, so `:pw` shows the `root` setting, or the folder of the current file when there is none.
 
 Mappings you make with `:map` are saved in the settings file, and you can use them in Vim mode the next time you start Nib.
 
@@ -291,7 +291,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 The following are not available in the current version.
 
 - Uppercase marks (`'A` to `'Z`)
-- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `".` `"%` `"#` `"/` `"=` registers in `:reg`, and the digraph (`Digr`) in `:as` `ga`
+- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `".` `"%` `"#` `"/` `"=` registers in `:reg`, the digraph (`Digr`) in `:as` `ga`, VISUAL `Ctrl+G` (Vim's Select mode; it does nothing), and showing the previous command in `":` of `:reg` (Nib shows the current `:reg` line)
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`
 - `:y` and `:pu` inside `:g` `:v`, `:m` and `:t` there with a destination other than `0` `$` `.` (such as `:g/find/m'a`), and commands other than `d` `s` `m` `t` `j` `>` `<`

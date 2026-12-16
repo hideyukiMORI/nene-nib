@@ -192,7 +192,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 录制宏期间，状态栏中模式的右侧会显示类似 `recording @a` 的内容。
 
-使用 `:reg`（`:registers`）和 `:di`（`:display`）可以按 Vim 的格式（类型、名称、截为一行的内容）在 `Ctrl+P` 面板中列出寄存器（在 `Ctrl+P` 中输入 `"` 也会打开）。在命令后列出名称（如 `:reg ab-`）只显示这些寄存器。只有在输入 `:reg` `:di` 时，`"+` `"*` 才会读取 Windows 剪贴板。
+*new in 1.5.0* 使用 `:reg`（`:registers`）和 `:di`（`:display`）可以按 Vim 的格式（类型、名称、截为一行的内容）在 `Ctrl+P` 面板中列出寄存器（在 `Ctrl+P` 中输入 `"` 也会打开）。在命令后列出名称（如 `:reg ab-`）只显示这些寄存器。只有在输入 `:reg` `:di` 时，`"+` `"*` 才会读取 Windows 剪贴板。
 
 ### 查找与替换
 
@@ -230,7 +230,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 使用 `:marks`（或 `Ctrl+P` 中的 `'`）可以带预览列出当前文件的标记。选择后会跳转到该处，在某一行上按 `Ctrl+Shift+D` 会删除该标记。`:delmarks {字母}`（例如 `:delmarks a-c`）和 `:delmarks!` 也可以删除标记。
 
-使用 `:ju`（`:jumps`）和 `:changes` 可以按 Vim 的格式列出跳转和更改的历史（在 `Ctrl+P` 中输入 `<` 和 `>` 也会打开）。`>` 所在的行是当前位置。选择列表中的行不会跳转过去。
+*new in 1.5.0* 使用 `:ju`（`:jumps`）和 `:changes` 可以按 Vim 的格式列出跳转和更改的历史（在 `Ctrl+P` 中输入 `<` 和 `>` 也会打开）。`>` 所在的行是当前位置。选择列表中的行不会跳转过去。
 
 ### easymotion
 
@@ -258,14 +258,14 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 转到行 | `:{N}` |
 | 替换与行命令 | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`，*new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu`（见上面的“查找与替换”） |
 | 清除查找着色 | `:noh` |
-| 查看状态 | `:reg` `:di` `:ju` `:changes`（列表），`:mes`（通知的历史，`:mes clear` 清空），`:f` 和 NORMAL 的 `Ctrl+G`（文件名与位置），`:as` 和 NORMAL 的 `ga`（光标处字符的编码），`:pw`（工作文件夹） |
+| 查看状态 | *new in 1.5.0* `:reg` `:di` `:ju` `:changes`（列表），`:mes`（通知的历史，`:mes clear` 清空），`:f` 和 NORMAL 的 `Ctrl+G`（文件名与位置），`:as` 和 NORMAL 的 `ga`（光标处字符的编码），`:pw`（工作文件夹） |
 | 按键映射 | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`，`noremap` 和 `unmap` 形式，`:let mapleader=` |
 | 设置 | `:set`（见下表和“设置”一章） |
 | 标签页、窗格拆分、文件 | `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`，`:only`，`:e` `:b` `:ls`，`:grep`（见“文件与项目”一章）；*new in 1.4.0* `:split` `:vsplit` `:new` `:vnew` `:close`，`:tabedit 文件名` `:tabnew 文件名` `:tabfirst` `:tabrewind` `:tablast` `:tabonly[!]` `:tabmove [N\|+N\|-N\|$]`，按标签页理解的缓冲区命令 `:bnext` `:bprevious` `:bNext` `:bfirst` `:brewind` `:blast` `:bdelete[!]` `:enew`，以及 NORMAL 的 `Ctrl+6`（`Ctrl-^`，上一个使用的标签页；`{N}Ctrl+6` 转到第 N 个标签页）和 `g<Tab>` |
 
 `:tabonly` 会关闭已保存的标签页，有未保存更改的标签页不会关闭而是保留。`:tabonly!` 同样不会关闭这些标签页（与 Vim 一样，更改不会丢失）。`:bdelete!` 只放弃当前标签页的未保存更改并将其关闭。
 
-`:mes` 会按从旧到新的顺序，在 `Ctrl+P` 面板中列出此窗口在状态栏显示过的通知（`Ctrl+P` 中的 `|`）。在窗口关闭前最多保留 200 条，不会写入文件。Nib 没有工作文件夹，因此 `:pw` 显示设置中的 `root`，没有时显示当前文件所在的文件夹。
+*new in 1.5.0* `:mes` 会按从旧到新的顺序，在 `Ctrl+P` 面板中列出此窗口在状态栏显示过的通知（`Ctrl+P` 中的 `|`）。在窗口关闭前最多保留 200 条，不会写入文件。Nib 没有工作文件夹，因此 `:pw` 显示设置中的 `root`，没有时显示当前文件所在的文件夹。
 
 用 `:map` 设置的映射会保存到设置文件中，下次启动后在“Vim”模式下仍可使用。
 
@@ -291,7 +291,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 当前版本还不支持以下操作。
 
 - 大写标记（`'A`～`'Z`）
-- `:f {名称}`（重命名文件），从 `:ju` `:changes` 列表中选择行并跳转，`{N}Ctrl+G` 的完整路径形式，`:{N}mes`，`:reg` 中的 `".` `"%` `"#` `"/` `"=`，以及 `:as` `ga` 中的二合字母（`Digr`）
+- `:f {名称}`（重命名文件），从 `:ju` `:changes` 列表中选择行并跳转，`{N}Ctrl+G` 的完整路径形式，`:{N}mes`，`:reg` 中的 `".` `"%` `"#` `"/` `"=`，`:as` `ga` 中的二合字母（`Digr`），VISUAL 中的 `Ctrl+G`（Vim 的选择模式，不执行任何操作），以及在 `:reg` 的 `":` 中显示上一条命令（Nib 显示当前的 `:reg` 行）
 - `:delmarks <` 和 `:delmarks >`（上一次选择作为一个值保存，因此无法只删除其中一端）
 - `:sort`
 - `:g` `:v` 中的 `:y` `:pu`，目标不是 `0` `$` `.` 的 `:m` `:t`（如 `:g/查找/m'a`），以及 `d` `s` `m` `t` `j` `>` `<` 以外的命令

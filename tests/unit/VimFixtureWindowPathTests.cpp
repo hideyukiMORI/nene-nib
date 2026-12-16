@@ -208,16 +208,28 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     return app::EditorIntent{app::VimKeyPress{key}};
 }
 
+// 文字の鍵。Ctrl+G は INSERT の外で Vim の `Ctrl-G`（ui の vim_control_characters の写し・#2193 の
+// 段 2）。ほかの Tab でない制御文字は窓が送らない。
+[[nodiscard]] WindowSend character_send(char32_t code, core::VimMode mode,
+                                        const app::EditorIntent &press)
+{
+    if (code == U'\x07' && mode != core::VimMode::insert)
+    {
+        return press;
+    }
+    if (code != U'\t' && control_character(code))
+    {
+        return std::unexpected(untypable_control);
+    }
+    return press;
+}
+
 [[nodiscard]] WindowSend vim_send(const core::VimKey &key, core::VimMode mode, bool face_shown)
 {
     const app::EditorIntent press{app::VimKeyPress{key}};
     if (const auto *const character = std::get_if<core::VimCharacter>(&key))
     {
-        if (character->code != U'\t' && control_character(character->code))
-        {
-            return std::unexpected(untypable_control);
-        }
-        return press;
+        return character_send(character->code, mode, press);
     }
     switch (std::get<core::VimSpecialKey>(key))
     {
