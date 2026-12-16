@@ -34,10 +34,10 @@ inline constexpr std::size_t language_server_kept_revisions = 16;
 // 動いた token を忘れる（end の届かない token で列が伸びない）。
 inline constexpr std::size_t language_server_progress_limit = 8;
 // 補完の確定で `completionItem/resolve` の答えを待つ予算（#2270・ADR 0200 の 2026-12-16 の追補・
-// 設定に出さない定数）。実測（rust-analyzer 1.100.0）の往復の中央値は小さな crate で 3.6 ms・
-// 200 mod の crate で 11.1 ms（最大 16.9 ms）で、大きい方の 3 倍を切りのよい値に上げた。過ぎたら
-// 本体だけを入れる。
-inline constexpr std::chrono::milliseconds completion_resolve_budget{50};
+// 設定に出さない定数・設計席の裁定）。実測（rust-analyzer 1.100.0・200 mod の crate）で打った字の
+// `didChange` の直後の往復が中央値 81 ms・最大 121 ms で、これが収まる値（温まった時は 11.1 ms）。
+// 過ぎたら本体だけを入れる。上限 200 ms の内。
+inline constexpr std::chrono::milliseconds completion_resolve_budget{150};
 
 // controller が持つ言語サーバー 1 席とのつながりの控え（ADR 0160 の決定 5・6・2026-11-20 の追補）。
 // 席ごとに 1 つで、language はその子を起こした文書の言語（記録の行の頭と知らせの名前・idle なら

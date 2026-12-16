@@ -171,7 +171,7 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
 2. **読み。** `lsp_completion_items` の項目の読み（`completion_item` の 1 本）が、`data` を持つ項目だけ項目の JSON のまま `LspCompletionItem.resolve_item` → `CompletionEntry.resolve_item`（`std::shared_ptr<const core::JsonValue>`・面の絞り直しで候補を写しても複写しない）に持つ。resolve の答えは同じ `completion_item` で読み、`additionalTextEdits` だけを使う（`core::lsp_resolved_additional_edits`・`insertText` `textEdit` は仕様が resolve で変えることを禁じるので見ない・崩れた形は #2266 の決定 1 のまま空）。
 3. **送る条件。** スイッチがオン・候補が `resolve_item` を持ち追加の編集を持たない・アクティブな文書を開いた席が running（`requestable_slot`）・その席に時間切れの後の resolve が残っていない。`resolveProvider` は見ない（実測の 1 行目）。送るのは通常モードの確定の 1 か所（`accept(ChooseCompletion)` の `resolved_entry`・Tab・Enter・行のクリック）だけで、打鍵の道（面を開く・絞る・ゴースト）は送らない。届いた追加の編集を候補に持たせて #2266 の `commit_completion_entry` の 1 本へそのまま渡すので、検査（決定 3・4）・1 つの undo の単位・キャレット・穴埋め・2 枠・画面の先頭は #2266 のまま。
 4. **待ち（B1）。** port に `await_answer(席, id, 予算)` を 1 本足す。adapter（`Win32LanguageServer`）が `waitable_handles` を `WaitForMultipleObjects` で待ち（窓のメッセージは回さない・controller へ入り直さない）、立った handle は `completed` と同じに回収し、届いた答えの本文だけを列から外して返す。ほかの席・ほかの本文は列に残し、合図も今までどおり出す（次の `WorkCompleted` の collect で読む）。時刻を読むのは adapter の `GetTickCount64` だけ（ARC-007）。引き取れなければ閉じた `AnswerWaitFailure`（`timed_out` か `ended`）。待つ間に打った鍵は OS のメッセージの列に残り、確定の後に順に届く。
-5. **予算は 50 ms（`completion_resolve_budget`・設定に出さない定数）。** 根拠は実測の往復の中央値: 200 mod の crate の 11.1 ms の 3 倍（33 ms）を切りのよい値に上げた。温まった後の最大（16.9 ms）・起動直後（15.2 ms）・TypeScript の最大（33.5 ms）が収まる。上限 200 ms の内。
+5. **予算は 150 ms（`completion_resolve_budget`・設定に出さない定数・設計席の裁定 2026-12-16）。** 根拠は「打ってすぐ Tab」の形の実測: 200 mod の crate で `didChange` の直後の resolve は中央値 81 ms・最大 121 ms で、温まった時の中央値（11.1 ms）の 3 倍（33 ms）では、速く打つ人ほど import が黙って付かない。付いたり付かなかったりする害の方が、まれに 0.1 秒ほど止まる害より大きいので、この最大が収まる切りのよい値にした。温まった後（最大 16.9 ms）・起動直後（15.2 ms）・TypeScript（最大 33.5 ms）も収まる。上限 200 ms の内。
 6. **時間切れ・誤り・子の終わり（C）。** 時間切れは `$/cancelRequest` を送り、本体だけを入れる（知らせなし）。誤りの答え・読めない答え・崩れた形も本体だけで、取り消しは送らない。待つ間に子が終わった（`ended`）なら取り消しを送らず本体だけで、終わりは次の collect の `ServerExited` で今までどおり扱う。
 7. **止まった子で確定のたびに待たない。** 時間切れの resolve は答えを待つ列（`LanguageServerLink.pending`・種類 `LspRequestKind::completion_resolve`）に残す。列に残っている間、その席では頼まない（`resolve_overdue`・本体だけ）。遅れた答え（取り消しの答え `-32800` を含む）が届くと列から外れて捨てられ（`receive_answer` の `completion_resolve` は何もしない）、次の確定からまた頼む。答えない子は今までの古さ（`LanguageServerTick` の 2 回）か席の止まりで列から外れる。待ちで答えを引き取った要求は controller が列から外す。
 
@@ -179,7 +179,7 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
 
 - 名前を最後まで打った後の `Tab` / `Enter` は、resolve が要る候補でも「確定で本文が変わらない」と数えて鍵を本文へ通す（G2・#2266 の決定 10 の 1 本のまま）。その名前には import が付かない。VS Code の形（確定して resolve する・G1）にするかは hide の答え待ち。
 - Vim の INSERT の確定（`Ctrl-y`・行のクリック・打ち始めの面の `Tab` と `Enter`）は resolve を頼まない（段 R2）。
-- 予算の間、絵は止まる（最大 50 ms）。打った字の `didChange` の直後（次の補完の答えの前）に確定すると、大きな crate では rust-analyzer が解析し直すので予算を過ぎることがある（実測 81 / 121 ms）。そのときは本体だけで、import は付かない。pyright の最初の 1 回（134 ms）も同じく予算を過ぎる（空振りの問い合わせなので本文は変わらない）。
+- 予算の間、絵は止まる（最大 150 ms・測った形では `didChange` の直後の大きな crate で 0.1 秒前後）。起動の直後（索引を作っている間）や、測った 200 mod の crate より大きな crate の `didChange` の直後は 150 ms を過ぎることがあり、そのときは本体だけで import は付かない（知らせなし）。pyright の最初の 1 回（134 ms）は予算の内だが空振りの問い合わせで、その分だけ止まる。
 - pyright と TypeScript は全部の候補が `data` を持つので、確定のたびに問い合わせる（中央値 1〜3 ms）。
 - 名乗りの切り替えは次に子を起こした時から（決定 1）。
 
