@@ -1048,9 +1048,10 @@ void verify_abilities()
     expect(
         contains(
             server.sent().front(),
-            R"("textDocument":{"synchronization":{"didSave":true},"publishDiagnostics":{"versionSupport":true},"completion":{"completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"]}},"hover":{"contentFormat":["plaintext","markdown"]},"definition":{"linkSupport":true},"references":{},"documentSymbol":{"hierarchicalDocumentSymbolSupport":true},"signatureHelp":{"signatureInformation":{"documentationFormat":["plaintext"],"parameterInformation":{"labelOffsetSupport":true}}},"formatting":{},"rangeFormatting":{},"rename":{"prepareSupport":true},"codeAction":{"codeActionLiteralSupport":{"codeActionKind":{"valueSet":["","quickfix","refactor","refactor.extract","refactor.inline","refactor.rewrite","source","source.organizeImports","source.fixAll"]}},"isPreferredSupport":true,"dataSupport":true,"resolveSupport":{"properties":["edit"]}}})"),
-        "initialize offers didSave, versioned diagnostics, completion with snippets, hover "
-        "text, definition links, references, document symbols and signature help");
+            R"("textDocument":{"synchronization":{"didSave":true},"publishDiagnostics":{"versionSupport":true},"completion":{"completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"],"resolveSupport":{"properties":["additionalTextEdits"]}}},"hover":{"contentFormat":["plaintext","markdown"]},"definition":{"linkSupport":true},"references":{},"documentSymbol":{"hierarchicalDocumentSymbolSupport":true},"signatureHelp":{"signatureInformation":{"documentationFormat":["plaintext"],"parameterInformation":{"labelOffsetSupport":true}}},"formatting":{},"rangeFormatting":{},"rename":{"prepareSupport":true},"codeAction":{"codeActionLiteralSupport":{"codeActionKind":{"valueSet":["","quickfix","refactor","refactor.extract","refactor.inline","refactor.rewrite","source","source.organizeImports","source.fixAll"]}},"isPreferredSupport":true,"dataSupport":true,"resolveSupport":{"properties":["edit"]}}})"),
+        "initialize offers didSave, versioned diagnostics, completion with snippets and the "
+        "resolve of additional edits (#2270), hover text, definition links, references, document "
+        "symbols and signature help");
     expect(
         contains(
             server.sent().front(),
@@ -1372,6 +1373,7 @@ void verify_request_expiry()
     case app::LspRequestKind::code_action:
     case app::LspRequestKind::code_action_resolve:
     case app::LspRequestKind::execute_command:
+    case app::LspRequestKind::completion_resolve:
         return true;
     }
     return false;
@@ -1390,7 +1392,9 @@ void verify_request_expiry()
 using AskedKind = std::pair<app::LspRequestKind, std::string_view>;
 // 寿命の 2 つ（initialize・shutdown）は別の扱い（失敗に数える・止める）。選んだ直しの続きの 2 つ
 // （code_action_resolve・execute_command）は一覧の答えから選ぶ道でだけ出るので、`--lsp-code-action`
-// の verify_apply_edit_lowered と verify_one_fix_while_resolving が縛る。ここはほかの全部。
+// の verify_apply_edit_lowered と verify_one_fix_while_resolving が縛る。補完の確定の resolve
+// （completion_resolve・#2270）は確定の中で待つので `--completion-face` の CompletionResolveTests
+// が縛る（時間切れの後の古さは同じ列の道）。ここはほかの全部。
 constexpr std::array<AskedKind, 11> asked_kinds{{
     {app::LspRequestKind::completion, "textDocument/completion"},
     {app::LspRequestKind::hover, "textDocument/hover"},
@@ -1404,8 +1408,9 @@ constexpr std::array<AskedKind, 11> asked_kinds{{
     {app::LspRequestKind::rename, "textDocument/rename"},
     {app::LspRequestKind::code_action, "textDocument/codeAction"},
 }};
-static_assert(asked_kinds.size() + 4 == request_kind_count(),
-              "every request kind but the lifecycle and the steps of a chosen fix is listed");
+static_assert(asked_kinds.size() + 5 == request_kind_count(),
+              "every request kind but the lifecycle, the steps of a chosen fix and the completion "
+              "resolve is listed");
 
 // 1 種類の要求を頼む（名前の変更は prepareProvider
 // の有無で変えられる所の問いと名前の変更を分ける）。
@@ -1417,6 +1422,7 @@ static_assert(asked_kinds.size() + 4 == request_kind_count(),
     case app::LspRequestKind::shutdown:
     case app::LspRequestKind::code_action_resolve:
     case app::LspRequestKind::execute_command:
+    case app::LspRequestKind::completion_resolve:
         return false;
     case app::LspRequestKind::code_action:
         applied(controller, app::QueryLanguage{core::LanguageQueryKind::code_action});

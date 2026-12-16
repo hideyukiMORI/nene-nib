@@ -21,7 +21,12 @@
 // label「fakecall」・`fakecall(${1:int a}, ${2:int
 // b})$0`・#2258）・--import（textDocument/completion に追加の編集つきの項目 1
 // つ・label「fakeimport」・0 行目の頭に `#include <fake>` の 1 行を足す・
-// #2266）。引数の無い要求には result: null
+// #2266）・--resolve（initialize の completionProvider に resolveProvider: true・
+// textDocument/completion に `data` を持ち追加の編集の無い項目 1 つ・label「fakeresolve」・
+// completionItem/resolve は受けた本文に同じ `data` があれば同じ項目に `#include <fake>` の追加の
+// 編集を足して返し、無ければ足さずに返す・#2270）・--resolve-unadvertised（--resolve と同じで
+// resolveProvider を名乗らない・rust-analyzer の形）・--resolve-hang（resolve にだけ答えない）・
+// --resolve-error（resolve に誤りで答える）。引数の無い要求には result: null
 // で 答える。 記録と進み具合の引数（#1942・ADR 0160 の 2026-11-22 の追補）: --stderr
 // <text>（起きてすぐ標準 エラーへ text と改行を書く）・--progress（initialize
 // に答えた後、`window/workDoneProgress/create` の要求（id "p1"・token "fake"）と `$/progress` の
@@ -269,24 +274,61 @@ std::string definition_result(std::string_view path)
            R"(","range":{"start":{"line":0,"character":0},"end":{"line":0,"character":4}}})";
 }
 
-// 文脈つきの要求の答えの result（引数が無ければ null）。
-std::string request_result(Arguments arguments, std::string_view body)
+// --resolve の類のどれか（#2270）。
+bool resolving(Arguments arguments)
 {
+    return has(arguments, "--resolve") || has(arguments, "--resolve-unadvertised") ||
+           has(arguments, "--resolve-hang") || has(arguments, "--resolve-error");
+}
+
+constexpr std::string_view resolve_data = R"("data":{"fake":1})";
+
+// completionItem/resolve の result（--resolve・--resolve-unadvertised・#2270）。
+std::string resolved_item(std::string_view body)
+{
+    std::string item =
+        R"({"label":"fakeresolve","insertText":"fakeresolve",)" + std::string(resolve_data);
+    if (body.find(resolve_data) != std::string_view::npos)
+    {
+        item += R"(,"additionalTextEdits":[{"range":{"start":{"line":0,"character":0},)"
+                R"("end":{"line":0,"character":0}},"newText":"#include <fake>\n"}])";
+    }
+    return item + "}";
+}
+
+// textDocument/completion の答えの result（引数が無ければ値なし）。
+std::optional<std::string> completion_answer(Arguments arguments)
+{
+    if (resolving(arguments))
+    {
+        return R"({"isIncomplete":false,"items":[{"label":"fakeresolve","insertText":"fakeresolve",)" +
+               std::string(resolve_data) + "}]}";
+    }
     const auto completion = number_after(arguments, "--completion");
-    if (calls(body, "textDocument/completion") && completion.has_value())
+    if (completion.has_value())
     {
         return completion_result(completion.value());
     }
-    if (calls(body, "textDocument/completion") && has(arguments, "--snippet"))
+    if (has(arguments, "--snippet"))
     {
         return R"({"isIncomplete":false,"items":[{"label":"fakecall","insertTextFormat":2,)"
                R"("insertText":"fakecall(${1:int a}, ${2:int b})$0"}]})";
     }
-    if (calls(body, "textDocument/completion") && has(arguments, "--import"))
+    if (has(arguments, "--import"))
     {
         return R"({"isIncomplete":false,"items":[{"label":"fakeimport","insertText":"fakeimport",)"
                R"("additionalTextEdits":[{"range":{"start":{"line":0,"character":0},)"
                R"("end":{"line":0,"character":0}},"newText":"#include <fake>\n"}]}]})";
+    }
+    return std::nullopt;
+}
+
+// 文脈つきの要求の答えの result（引数が無ければ null）。
+std::string request_result(Arguments arguments, std::string_view body)
+{
+    if (calls(body, "textDocument/completion"))
+    {
+        return completion_answer(arguments).value_or("null");
     }
     if (calls(body, "textDocument/hover") && has(arguments, "--hover"))
     {
@@ -311,14 +353,34 @@ void write_progress()
         R"({"jsonrpc":"2.0","method":"window/logMessage","params":{"type":4,"message":"fake log"}})"));
 }
 
+// completionItem/resolve の答え（#2270）。--resolve-hang は答えない。
+void answer_resolve(Arguments arguments, std::string_view body, const std::string &id)
+{
+    if (has(arguments, "--resolve-error"))
+    {
+        write_all(frame(R"({"jsonrpc":"2.0","id":)" + id +
+                        R"(,"error":{"code":-32603,"message":"fake resolve failure"}})"));
+    }
+    else if (has(arguments, "--resolve") || has(arguments, "--resolve-unadvertised"))
+    {
+        write_all(
+            frame(R"({"jsonrpc":"2.0","id":)" + id + R"(,"result":)" + resolved_item(body) + "}"));
+    }
+}
+
 void answer(Arguments arguments, std::string_view body)
 {
     const std::string id(request_id(body));
     if (calls(body, "initialize"))
     {
-        write_all(frame(
-            R"({"jsonrpc":"2.0","id":)" + id +
-            R"(,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["."]},"hoverProvider":true,"definitionProvider":true}}})"));
+        const std::string_view provider =
+            resolving(arguments) && !has(arguments, "--resolve-unadvertised")
+                ? R"("completionProvider":{"triggerCharacters":["."],"resolveProvider":true})"
+                : R"("completionProvider":{"triggerCharacters":["."]})";
+        write_all(
+            frame(R"({"jsonrpc":"2.0","id":)" + id +
+                  R"(,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,)" +
+                  std::string(provider) + R"(,"hoverProvider":true,"definitionProvider":true}}})"));
         if (has(arguments, "--progress"))
         {
             write_progress();
@@ -327,6 +389,10 @@ void answer(Arguments arguments, std::string_view body)
     else if (calls(body, "shutdown"))
     {
         write_all(frame(R"({"jsonrpc":"2.0","id":)" + id + R"(,"result":null})"));
+    }
+    else if (calls(body, "completionItem/resolve"))
+    {
+        answer_resolve(arguments, body, id);
     }
     else if (calls(body, "textDocument/completion") || calls(body, "textDocument/hover") ||
              calls(body, "textDocument/definition"))

@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -95,7 +96,10 @@ constexpr std::string_view fence = "```";
                              .edit_range = edit.has_value() ? std::optional{edit.value().second}
                                                             : std::nullopt,
                              .snippet_stops = std::move(stops),
-                             .additional_edits = additional_edits(*item)};
+                             .additional_edits = additional_edits(*item),
+                             .resolve_item = json_member(*item, "data").has_value()
+                                                 ? std::make_shared<const JsonValue>(value)
+                                                 : nullptr};
 }
 
 [[nodiscard]] LspCompletionList completion_list(const JsonArray &entries, bool incomplete)
@@ -249,6 +253,12 @@ std::expected<LspCompletionList, LspAnswerFailure> lsp_completion_items(const Js
     const auto *flag =
         incomplete.has_value() ? std::get_if<bool>(&incomplete.value().get().value) : nullptr;
     return completion_list(*entries, flag != nullptr && *flag);
+}
+
+std::vector<LspTextEdit> lsp_resolved_additional_edits(const JsonValue &result)
+{
+    auto item = completion_item(result);
+    return item.has_value() ? std::move(item.value().additional_edits) : std::vector<LspTextEdit>{};
 }
 
 std::optional<std::string> lsp_hover_text(const JsonValue &result)

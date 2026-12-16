@@ -2261,6 +2261,12 @@ class EditorController final
     // あれば 1 つの undo の単位で一緒に）。
     void commit_completion_entry(const core::OffsetRange &range, const std::string &text,
                                  const core::CompletionEntry &entry);
+    // 補完の確定の前の `completionItem/resolve`（#2270・EditorControllerCompletionResolve）。
+    // 通常モードの確定（accept(ChooseCompletion)）だけが呼ぶ。頼める候補なら答えを短く待ち、届いた
+    // 追加の編集を持たせた候補を返す（頼めない・届かなければ entry のまま）。
+    [[nodiscard]] core::CompletionEntry resolved_entry(core::CompletionEntry entry);
+    // 席 slot に時間切れの後の resolve が答えを待つ列に残っている（その間は頼まない）。
+    [[nodiscard]] bool resolve_overdue(LanguageServerSlot slot) const;
     // Vim の INSERT の確定の後の追加の編集（INSERT の単位に畳む）。本体の新しい頭を返す。
     [[nodiscard]] core::Offset apply_vim_additional_edits(core::Offset origin,
                                                           const core::CompletionEntry &entry);

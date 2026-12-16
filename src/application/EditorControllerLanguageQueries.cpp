@@ -292,6 +292,7 @@ void EditorController::settle_language_answers(LspRequestKind kind)
         settle_code_action_resolve_answer();
         return;
     case LspRequestKind::execute_command:
+    case LspRequestKind::completion_resolve:
         return;
     }
 }

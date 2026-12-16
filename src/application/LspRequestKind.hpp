@@ -30,6 +30,9 @@ enum class LspRequestKind : std::uint8_t
     // resolve・ サーバーの命令の実行（答えを待つ間だけ `workspace/applyEdit` を受ける）。
     code_action,
     code_action_resolve,
-    execute_command
+    execute_command,
+    // 補完の確定で追加の編集を引く resolve（#2270・ADR 0200 の 2026-12-16 の追補）。確定の中で短く
+    // 待って答えを引き取り、時間切れの後に遅れて届いた答えは捨てる。
+    completion_resolve
 };
 } // namespace nenenib::application

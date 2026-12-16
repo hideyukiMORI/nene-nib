@@ -373,16 +373,17 @@ void undone(Editing &editing)
 }
 
 // 前に 1 つ（ファイルの頭の import）。確定と一緒に当たり、キャレットは語の終わり、undo 1 回で
-// 確定の前に戻る。補完の項目の能力に resolveSupport を名乗らない。
+// 確定の前に戻る。補完の項目の能力の resolveSupport は `additionalTextEdits` だけ（#2270）。
 void verify_import_before()
 {
     Editing editing(lsp_settings(true));
     capable(editing, "int main() {}\n", false);
-    // 補完の項目の能力は今までの 2 つだけ（codeAction の resolveSupport は別の欄）。
-    expect(editing.language_server().sent().front().find(
-               R"("completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"]})") !=
-               std::string::npos,
-           "initialize does not offer completionItem/resolve");
+    // 補完の項目の能力（codeAction の resolveSupport は別の欄）。
+    expect(
+        editing.language_server().sent().front().find(
+            R"("completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"],"resolveSupport":{"properties":["additionalTextEdits"]}})") !=
+            std::string::npos,
+        "initialize offers completionItem/resolve for additionalTextEdits only (#2270)");
     typed(editing, "x.");
     answer(editing, import_item);
     chosen(editing);

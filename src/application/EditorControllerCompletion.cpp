@@ -768,8 +768,10 @@ void EditorController::accept(const ChooseCompletion &intent)
         return;
     }
     // スニペットの候補は穴埋めで入れ（#2258・スイッチがオフなら今までどおりの平文）、追加の編集は
-    // 一緒に当てる（#2266）。面は先に閉じるので候補は写して持つ。
-    const core::CompletionEntry entry = session.entries.at(session.shown.at(row.value()));
+    // 一緒に当てる（#2266）。追加の編集を resolve で引く候補は先に引く（#2270）。面は先に閉じるので
+    // 候補は写して持つ。
+    const core::CompletionEntry entry =
+        resolved_entry(session.entries.at(session.shown.at(row.value())));
     close_completion();
     commit_completion_entry(range, text, entry);
 }

@@ -104,7 +104,7 @@ namespace
 // markdown、定義は LocationLink を受ける。診断は `version` だけを読む（`relatedInformation` `tags`
 // `codeDescription` は読まないので名乗らない）。同期は保存の後の `didSave` を送る（#1961・
 // 名乗らないと診断を送らないサーバーがある）。
-[[nodiscard]] core::JsonValue text_document_capabilities(bool snippets)
+[[nodiscard]] core::JsonValue text_document_capabilities(bool snippets, bool auto_import)
 {
     core::JsonObject synchronization;
     synchronization.emplace_back("didSave", core::JsonValue{true});
@@ -113,6 +113,16 @@ namespace
     core::JsonObject item;
     item.emplace_back("snippetSupport", core::JsonValue{snippets});
     item.emplace_back("documentationFormat", text_list({"plaintext"}));
+    // 確定で `completionItem/resolve` から追加の編集を引く（#2270・ADR 0200 の 2026-12-16 の追補の
+    // 決定 D1・E1）。スイッチ `autoimport` がオンのときだけ、`additionalTextEdits` だけを名乗る
+    // （rust-analyzer はこれで未 import の名前の候補を出す。`detail` などを名乗ると最初の答えから
+    // その欄を外す）。
+    if (auto_import)
+    {
+        core::JsonObject resolve;
+        resolve.emplace_back("properties", text_list({"additionalTextEdits"}));
+        item.emplace_back("resolveSupport", core::JsonValue{std::move(resolve)});
+    }
     core::JsonObject completion;
     completion.emplace_back("completionItem", core::JsonValue{std::move(item)});
     core::JsonObject hover;
@@ -172,8 +182,9 @@ namespace
 // `initialize` の params（決定 5）。位置の単位は utf-8 と utf-16 を申し出る。rootUri は起こす
 // 要求の root（設定の root か最初に開いた文書のフォルダ）の URI（ADR 0161 の決定 1）。能力は
 // ADR 0190 の決定 3 と、`window.workDoneProgress`（ADR 0160 の 2026-11-22 の追補）。snippets は
-// スイッチ `snippets` がオンか（#2258）。
-[[nodiscard]] core::JsonValue initialize_params(const std::string &root_uri, bool snippets)
+// スイッチ `snippets` がオンか（#2258）、auto_import は `autoimport` がオンか（#2270）。
+[[nodiscard]] core::JsonValue initialize_params(const std::string &root_uri, bool snippets,
+                                                bool auto_import)
 {
     core::JsonObject general;
     general.emplace_back("positionEncodings", text_list({"utf-8", "utf-16"}));
@@ -182,7 +193,7 @@ namespace
     window.emplace_back("workDoneProgress", core::JsonValue{true});
     core::JsonObject capabilities;
     capabilities.emplace_back("general", core::JsonValue{std::move(general)});
-    capabilities.emplace_back("textDocument", text_document_capabilities(snippets));
+    capabilities.emplace_back("textDocument", text_document_capabilities(snippets, auto_import));
     capabilities.emplace_back("window", core::JsonValue{std::move(window)});
     capabilities.emplace_back("workspace", workspace_capabilities());
     core::JsonObject params;
@@ -468,6 +479,8 @@ void read_code_action(ServerAbilities &abilities, const core::JsonObject &capabi
         return "codeAction/resolve";
     case LspRequestKind::execute_command:
         return "workspace/executeCommand";
+    case LspRequestKind::completion_resolve:
+        return "completionItem/resolve";
     }
     return "initialize";
 }
@@ -1048,8 +1061,9 @@ void EditorController::receive_server(LanguageServerSlot slot, const ServerStart
     link.phase = LanguageServerPhase::initializing;
     send_lsp_request(
         slot, LspRequestKind::initialize,
-        initialize_params(link.root_uri,
-                          core::feature_enabled(state_.settings(), core::EditorFeature::snippets)));
+        initialize_params(
+            link.root_uri, core::feature_enabled(state_.settings(), core::EditorFeature::snippets),
+            core::feature_enabled(state_.settings(), core::EditorFeature::auto_import)));
 }
 
 // 読めない本文は捨てる（段 L0 は寿命の答えだけを読む）。
@@ -1153,12 +1167,12 @@ void EditorController::receive_lsp(LanguageServerSlot slot, const core::LspRespo
     case LspRequestKind::rename:
     case LspRequestKind::code_action:
     case LspRequestKind::code_action_resolve:
+    case LspRequestKind::completion_resolve:
         receive_answer(slot, request, response);
         settle_language_answers(request.kind);
         return;
-    // 命令の実行の答え（#2005・決定 6）。答えを待つ列から外れたので、この後の `workspace/applyEdit`
-    // は断る（待ちは列の 1 か所だけで、答え・取り消し・古さ・席の止まりのどれでも下りる）。誤りの
-    // 答えはサーバーの message を 1 行で出す。
+    // 命令の実行の答え（#2005・決定 6）。列から外れたので後の `workspace/applyEdit` は断る（待ちは
+    // 列の 1 か所で、答え・取り消し・古さ・席の止まりで下りる）。誤りは message を 1 行で出す。
     case LspRequestKind::execute_command:
         settle_execute_command_answer(response);
         return;
@@ -1394,6 +1408,7 @@ void EditorController::expire_lsp_request(LanguageServerSlot slot, const Pending
     case LspRequestKind::code_action:
     case LspRequestKind::code_action_resolve:
     case LspRequestKind::execute_command:
+    case LspRequestKind::completion_resolve:
         send_lsp_cancel(slot, request.id);
         return;
     }

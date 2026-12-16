@@ -317,7 +317,8 @@ std::vector<UserSnippetOffer> user_snippet_offers(std::span<const UserSnippet> b
                                                               std::nullopt,
                                                               CompletionSource::user_snippet,
                                                               std::nullopt,
-                                                              {}},
+                                                              {},
+                                                              nullptr},
                                               index});
         }
     }

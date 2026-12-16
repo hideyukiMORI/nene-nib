@@ -94,6 +94,10 @@ void verify_user_snippet_contracts();
 // core の組み方（completion_edit_plan）は --lsp-answers の中。
 void verify_completion_additional_edits();
 void verify_completion_edit_plan();
+// CompletionResolveTests.cpp（#2270・補完の確定の `completionItem/resolve`）。application の道は
+// --completion-face、core の読みは --lsp-answers の中。
+void verify_completion_resolve();
+void verify_completion_resolve_reading();
 // 契約 --completion-face のゴーストテキスト（#2137・GhostTextTests.cpp）。
 void verify_ghost_text();
 // ゴーストテキストの個別の場合（#2184 のレビュー 7・GhostTextCasesTests.cpp）。verify_ghost_text
