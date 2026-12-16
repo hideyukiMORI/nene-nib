@@ -8,7 +8,7 @@
 
 namespace nenenib::core
 {
-inline constexpr std::array<VimKeyName, 30> vim_key_names{{
+inline constexpr std::array<VimKeyName, 31> vim_key_names{{
     {"<Esc>", nenenib::core::VimSpecialKey::escape},
     {"<CR>", nenenib::core::VimSpecialKey::enter},
     {"<BS>", nenenib::core::VimSpecialKey::backspace},
@@ -39,6 +39,7 @@ inline constexpr std::array<VimKeyName, 30> vim_key_names{{
     {"<C-n>", nenenib::core::VimSpecialKey::control_n},
     {"<C-p>", nenenib::core::VimSpecialKey::control_p},
     {"<C-t>", nenenib::core::VimSpecialKey::control_t},
+    {"<C-g>", nenenib::core::VimCharacter{U'\x07'}},
 }};
 } // namespace nenenib::core
 // clang-format on
