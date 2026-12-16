@@ -188,10 +188,11 @@ EditorState::EditorState(core::Appearance appearance, core::EditMode mode, Docum
                        core::VimRegister{std::string{}, core::VimRegisterKind::uninitialized})),
       document_(std::move(untitled.document)), vim_marks_(untitled.marks),
       vim_eol_(untitled.vim_eol.value_or(vim_end_of_line_decided(text_, 0))),
-      words_(untitled.words), settings_(core::default_editor_settings())
+      words_(untitled.words),
+      settings_(std::make_shared<const core::EditorSettings>(core::default_editor_settings()))
 {
-    vim_which_wrap_flags_ = core::vim_which_wrap_of(settings_.whichwrap);
-    vim_.clipboard_unnamed = settings_.clipboard_unnamed;
+    vim_which_wrap_flags_ = core::vim_which_wrap_of(settings_->whichwrap);
+    vim_.clipboard_unnamed = settings_->clipboard_unnamed;
     refresh_vim_text(true);
 }
 
@@ -332,7 +333,7 @@ EditorState EditorState::with_appearance(core::Appearance appearance) const
 
 const core::EditorSettings &EditorState::settings() const noexcept
 {
-    return settings_;
+    return *settings_;
 }
 
 std::optional<SettingsIssue> EditorState::settings_failure() const noexcept
@@ -346,7 +347,7 @@ EditorState EditorState::with_settings(core::EditorSettings settings) const
     // 直前の検索は今の `ignorecase` `smartcase` で解き直す（`/abc` の後の `:set ic` で `n` が
     // 大小を畳む・Vim 9.1 の実測・#1041）。旗が変わったときだけ、ここ 1 か所で。
     const core::VimPatternCase letter_case = core::search_case(settings);
-    if (letter_case != core::search_case(settings_) && next.vim_.last_search.has_value())
+    if (letter_case != core::search_case(*settings_) && next.vim_.last_search.has_value())
     {
         next.vim_.last_search = next.vim_.last_search.value().recased(letter_case);
     }
@@ -354,7 +355,7 @@ EditorState EditorState::with_settings(core::EditorSettings settings) const
     // 置く（ADR 0196 と ADR 0051 の 2026-12-09 の追補）。engine は読むだけ。
     next.vim_which_wrap_flags_ = core::vim_which_wrap_of(settings.whichwrap);
     next.vim_.clipboard_unnamed = settings.clipboard_unnamed;
-    next.settings_ = std::move(settings);
+    next.settings_ = std::make_shared<const core::EditorSettings>(std::move(settings));
     return next;
 }
 
@@ -394,12 +395,12 @@ EditorState EditorState::with_display_language(core::DisplayLanguage language) c
 
 const core::VimIndent &EditorState::vim_indent() const noexcept
 {
-    return settings_.indent;
+    return settings_->indent;
 }
 
 const std::string &EditorState::vim_whichwrap() const noexcept
 {
-    return settings_.whichwrap;
+    return settings_->whichwrap;
 }
 
 core::VimWhichWrap EditorState::vim_which_wrap_flags() const noexcept
