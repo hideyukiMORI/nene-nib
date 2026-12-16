@@ -43,6 +43,26 @@ DeviceWarmup::DeviceWarmup()
 // 段ごとに、渡す口（event）が無ければ作らない（渡せない device を作らない）。
 void DeviceWarmup::make(bool stop_requested)
 {
+    make_provisional(stop_requested);
+    make_real(stop_requested);
+}
+
+void DeviceWarmup::bind_request(std::function<void()> request)
+{
+    request_ = std::move(request);
+}
+
+void DeviceWarmup::request_real()
+{
+    if (std::exchange(requested_, true) || !request_)
+    {
+        return;
+    }
+    request_();
+}
+
+void DeviceWarmup::make_provisional(bool stop_requested)
+{
     if (provisional_ready_)
     {
         if (!stop_requested)
@@ -51,6 +71,10 @@ void DeviceWarmup::make(bool stop_requested)
         }
         static_cast<void>(SetEvent(provisional_ready_.get()));
     }
+}
+
+void DeviceWarmup::make_real(bool stop_requested)
+{
     if (!ready_)
     {
         return;
@@ -79,6 +103,7 @@ std::optional<WarmedDevice> DeviceWarmup::take_provisional()
 
 std::optional<WarmedDevice> DeviceWarmup::take()
 {
+    request_real();
     return take_once(ready_.get(), result_, warmed_, taken_);
 }
 

@@ -4,6 +4,7 @@
 
 #include <windows.h>
 
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -30,7 +31,17 @@ class DeviceWarmup final
     // WARP を先に作るのは、HARDWARE の生成中に始めた WARP がその終わりまで
     // 待たされるため（ADR 0132 の決定 1）。stop が立っていれば作らず、event だけ立てる。
     // stop の印は bool で受ける（<stop_token> は adapters/win32 の外に置かない・CPP-013）。
+    // 試験の口。make_provisional と make_real を続けて呼ぶ。
     void make(bool stop_requested);
+    // #2301 の段 3 の実験 S1: 段を 2 つの仕事に分ける。WARP は起動の最初の仕事、本物は最初の
+    // frame の合図の後（request_real）に投げる仕事で作る。どちらも worker の仕事の中で 1 回だけ。
+    void make_provisional(bool stop_requested);
+    void make_real(bool stop_requested);
+    // 本物を作る仕事を投げる口を合成ルートが結ぶ（ui は worker を知らない）。
+    void bind_request(std::function<void()> request);
+    // 本物を作る仕事を 1 回だけ投げる（UI スレッドから・2 回目からは何もしない）。最初の frame の
+    // 合図の後と、take の頭（仮を経ずに本物を待つ道で待ち切れなくならないため）で呼ぶ。
+    void request_real();
     // A を待ち、WARP の device を 1 回だけ渡す（factory は空）。
     // 2 回目以降と、作れなかったときは空。
     [[nodiscard]] std::optional<WarmedDevice> take_provisional();
@@ -53,5 +64,7 @@ class DeviceWarmup final
     WarmedDevice warmed_;
     bool provisional_taken_ = false;
     bool taken_ = false;
+    std::function<void()> request_;
+    bool requested_ = false;
 };
 } // namespace nenenib::ui::win32

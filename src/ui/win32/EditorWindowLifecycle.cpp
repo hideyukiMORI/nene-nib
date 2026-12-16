@@ -757,6 +757,8 @@ void EditorWindow::signal_first_frame()
         return;
     }
     send(application::FirstFramePresented{});
+    // #2301 の段 3 の実験 S1: 本物の device の生成は合図で頼んだ読みの後ろに並べる。
+    warmup_.request_real();
 }
 
 void EditorWindow::present(RepaintCause cause)

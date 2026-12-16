@@ -284,6 +284,9 @@ void bind_work_signal(const nenenib::ui::win32::EditorWindow &window, Adapters &
 // ワーカーの最初の仕事（device の生成・ADR 0131）。同じ仕事の頭で、最後の砦の手続きをワーカーの
 // スレッドにも置く（std::set_terminate はスレッドごと・ADR 0137 の追補 #1625）。post の順と回数は
 // 変えない。
+// #2301 の段 3 の実験 S1: 最初の仕事は WARP だけ。本物（HARDWARE）は窓が最初の frame の合図を
+// 送った後に request_real で投げる。起動画面の一覧などの読みは合図の中で先に投げられるので、
+// FIFO で本物の生成の前に並ぶ（D157 の (2)）。
 void make_device_first(nenenib::adapters::win32::Win32Worker &worker,
                        nenenib::ui::win32::DeviceWarmup &warmup)
 {
@@ -291,7 +294,13 @@ void make_device_first(nenenib::adapters::win32::Win32Worker &worker,
         [&warmup](const std::stop_token &stop)
         {
             nib_adapters::arm_last_resort_thread();
-            warmup.make(stop.stop_requested());
+            warmup.make_provisional(stop.stop_requested());
+        });
+    warmup.bind_request(
+        [&worker, &warmup]
+        {
+            worker.post([&warmup](const std::stop_token &stop)
+                        { warmup.make_real(stop.stop_requested()); });
         });
 }
 
