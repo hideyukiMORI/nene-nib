@@ -535,7 +535,9 @@ class EditorState final
     core::DiagnosticsCount diagnostics_count_ = core::DiagnosticsCount::complete;
     std::optional<core::Composition> composition_;
     std::optional<FileFailure> last_failure_;
-    core::EditorSettings settings_;
+    // 設定は窓全体で 1 つの不変の値で、変えるのは with_settings だけ。状態の写しは参照を 1 本
+    // 増やすだけにする（#2307・explorer_ や find_ と同じ形）。null にならない。
+    std::shared_ptr<const core::EditorSettings> settings_;
     core::ThemeCatalog themes_ = core::ThemeCatalog::builtins();
     std::optional<SettingsIssue> settings_failure_;
     std::optional<CommandInput> command_input_;

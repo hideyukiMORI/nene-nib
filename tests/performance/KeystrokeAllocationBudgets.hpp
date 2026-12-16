@@ -15,7 +15,8 @@ namespace nenenib::tests::performance
 // の check.ps1 の Debug と CI の Release の ctest の両方で落ちる）。打鍵の数は Debug の
 // nib_probe_expectations（TIMEOUT 60 秒）を圧さないよう 64（暖機 8）にした（6 本で約 0.7 秒）。
 // #2305 で打鍵の道の EditorState の丸写しを move にして、frame-after-key のほかの 5 本を実測へ
-// 下げた（Debug と Release で同じ値）。
+// 下げた（Debug と Release で同じ値）。#2307 で状態の設定を共有の値にして lsp-diagnostics-100 を
+// 下げた（診断を置き直す状態の写しが設定を写さない）。
 // - 増えたら CTest の nib_probe_expectations が落ちる。写し（EditorState の丸写し・診断や答えの
 //   列の写し・JSON の木）が増えた差分は、直すか、理由を PR に書いてこの表を上げる（QLT-010）。
 // - 減ったら（標準エラーの below budget）、同じ PR でこの表を今の値へ下げる。
@@ -37,7 +38,7 @@ inline constexpr std::size_t counted_keys = 64;
     case KeystrokeCostWorkload::vim_insert_middle:
         return 1276;
     case KeystrokeCostWorkload::language_diagnostics:
-        return 10229;
+        return 10101;
     case KeystrokeCostWorkload::split_other_document:
         return 1017;
     case KeystrokeCostWorkload::frame_after_key:
@@ -57,7 +58,7 @@ inline constexpr std::size_t counted_keys = 64;
     case KeystrokeCostWorkload::vim_insert_middle:
         return 447917;
     case KeystrokeCostWorkload::language_diagnostics:
-        return 2897670;
+        return 2891526;
     case KeystrokeCostWorkload::split_other_document:
         return 51664;
     case KeystrokeCostWorkload::frame_after_key:
