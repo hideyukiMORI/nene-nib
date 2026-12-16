@@ -308,7 +308,9 @@ constexpr char32_t widening = U'日';
     case PaletteScope::files:
         return mark != PaletteOrigin::diagnostic && mark != PaletteOrigin::reference &&
                mark != PaletteOrigin::symbol && mark != PaletteOrigin::code_action &&
-               mark != PaletteOrigin::mark;
+               mark != PaletteOrigin::mark && mark != PaletteOrigin::register_line &&
+               mark != PaletteOrigin::jump_line && mark != PaletteOrigin::change_line &&
+               mark != PaletteOrigin::message_line;
     case PaletteScope::tabs:
         return mark == PaletteOrigin::tab || mark == PaletteOrigin::bookmarked_tab;
     case PaletteScope::bookmarks:
@@ -329,6 +331,14 @@ constexpr char32_t widening = U'日';
         return mark == PaletteOrigin::code_action;
     case PaletteScope::marks:
         return mark == PaletteOrigin::mark;
+    case PaletteScope::registers:
+        return mark == PaletteOrigin::register_line;
+    case PaletteScope::jumps:
+        return mark == PaletteOrigin::jump_line;
+    case PaletteScope::changes:
+        return mark == PaletteOrigin::change_line;
+    case PaletteScope::messages:
+        return mark == PaletteOrigin::message_line;
     case PaletteScope::commands:
     case PaletteScope::operations:
         return false;

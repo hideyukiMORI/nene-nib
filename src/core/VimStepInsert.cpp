@@ -1230,6 +1230,11 @@ std::size_t leading_blank_bytes(const TextBuffer &text, Offset from, Offset limi
             return std::move(soft).value();
         }
     }
+    // `Ctrl-g` は次の鍵を待つ前置き（Vim の ins_ctrl_g・#2193 の段 2）。本文に BEL を入れない。
+    if (key.code == control_g_code)
+    {
+        return started_prefix(state, VimPrefix::insert_control_g);
+    }
     // 'smartindent' の `{` `}` `#`（#2194・Vim の ins_try_si）。
     auto smart = detail::smart_indented_character(state, view, key);
     if (smart.has_value())
@@ -1323,6 +1328,24 @@ std::vector<std::string_view> vim_register_typed_pieces(std::string_view body)
 
 namespace detail
 {
+// INSERT の `Ctrl-g {鍵}`（Vim の ins_ctrl_g・#2193 の段 2）。`u` は undo の区切りで、INSERT の
+// 中の移動と同じ道（VimMoveTo で controller が単位を切る）に今のキャレットのまま乗せる。入力の
+// 記録（`.` と回数）と始めの位置（Vim は Insstart_orig を動かさない）は変えない。`U`（次の左右の
+// 移動で区切らない）・`j` `k`（始めの桁へ上下）・ほかの鍵は作らず、次の鍵ごと捨てる（Esc も
+// 待ちを取り消すだけで INSERT のまま・Vim の実測）。待ちの間の割り込みは `Ctrl-r`
+// と同じ入力の待ち。
+[[nodiscard]] VimStep insert_control_g_step(const VimState &state, const VimEditorView &view,
+                                            const VimKey &key)
+{
+    VimState next = finished_input_wait(state);
+    const auto *const character = std::get_if<VimCharacter>(&key);
+    if (character == nullptr || character->code != U'u')
+    {
+        return VimStep{std::move(next), VimNoEffect{}};
+    }
+    return VimStep{std::move(next), VimMoveTo{view.selection.caret}};
+}
+
 // INSERT の `Ctrl-r {name}`（#1040）。名前 → 選択は `"` `@` と同じ register_selection_of、読みは
 // register_read の 1 本。本文は 1 回の挿入で入れ（undo は INSERT の 1 単位のまま）、回数の入力記録
 // にも本文の文字として足す（#1093）。名前にならない鍵・空のレジスタは何も入れず INSERT

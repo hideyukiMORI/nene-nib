@@ -723,10 +723,18 @@ enum class UiMessage : std::uint16_t
     notice_retab_changed,
     notice_retab_unchanged,
     notice_retab_too_large,
+    // 状態を見るだけの Vim の一覧（#2193 の段 2）。Ctrl+P の一覧の記号 `"` `<` `>` `|` の名前
+    // （`:reg` `:ju` `:changes` `:mes`）と、`:pwd` に答えるフォルダが無い（無題で root も無い）1
+    // 行。
+    palette_mark_registers,
+    palette_mark_jumps,
+    palette_mark_changes,
+    palette_mark_messages,
+    notice_no_working_folder,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_retab_too_large) + 1U;
+    std::to_underlying(UiMessage::notice_no_working_folder) + 1U;
 } // namespace nenenib::core

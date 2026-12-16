@@ -150,10 +150,11 @@ constexpr char32_t tab_character = U'\t';
 }
 
 // Vim の NORMAL / VISUAL で Ctrl と一緒に押された鍵のうち、engine へ制御文字のまま渡す鍵（#2191）。
-// Ctrl+6 は `Ctrl-^`（Vim の文書の「多くの鍵盤では CTRL-6」）。INSERT と通常モードでは渡さない
-// （通常モードの鍵は変えない・D82）。
-constexpr std::array<std::pair<WPARAM, char32_t>, 1> vim_control_characters{{
+// Ctrl+6 は `Ctrl-^`（Vim の文書の「多くの鍵盤では CTRL-6」）、Ctrl+G は `Ctrl-G`（ファイルの
+// 1 行・#2193 の段 2）。INSERT と通常モードでは渡さない（通常モードの鍵は変えない・D82）。
+constexpr std::array<std::pair<WPARAM, char32_t>, 2> vim_control_characters{{
     {'6', 0x1E},
+    {'G', 0x07},
 }};
 
 [[nodiscard]] std::optional<char32_t> vim_control_character(WPARAM word, core::VimMode vim) noexcept

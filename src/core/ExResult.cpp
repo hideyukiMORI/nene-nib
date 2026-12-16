@@ -31,6 +31,7 @@
 #include "ExSplitCommand.hpp"
 #include "ExSubstituteCommand.hpp"
 #include "ExTabCommand.hpp"
+#include "ExViewCommand.hpp"
 #include "ExWindowName.hpp"
 #include "FeatureCosts.hpp"
 #include "FeatureStorage.hpp"
@@ -2360,11 +2361,11 @@ nohlsearch_command(std::string_view text)
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 16> command_parsers{
-    nohlsearch_command, map_command,     syntax_command,   preview_command,
-    tab_command,        window_command,  split_command,    resize_command,
-    reload_command,     palette_command, grep_command,     print_command,
-    version_command,    lsp_log_command, delmarks_command, document_command};
+constexpr std::array<ExCommandParser, 17> command_parsers{
+    nohlsearch_command, map_command,     syntax_command,  preview_command, tab_command,
+    window_command,     split_command,   resize_command,  reload_command,  palette_command,
+    grep_command,       print_command,   version_command, lsp_log_command, delmarks_command,
+    view_command,       document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)
@@ -2533,7 +2534,7 @@ constexpr std::string_view visual_range = "'<,'>";
 {
     return is_set_command(name) || name == "colorscheme" || result.highlight.has_value() ||
            result.map.has_value() || result.syntax.has_value() || result.delmarks.has_value() ||
-           (result.tab.has_value() && ex_tab_takes_no_range(name));
+           result.view.has_value() || (result.tab.has_value() && ex_tab_takes_no_range(name));
 }
 
 // 範囲つきの行（ADR 0022 の追補 #1526）。範囲が無ければ値なし。範囲だけなら range_only。

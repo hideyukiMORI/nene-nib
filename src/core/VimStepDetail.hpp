@@ -121,6 +121,8 @@ character_search_position(const VimEditorView &view, const VimState &state,
                                          VimMotion motion);
 [[nodiscard]] VimStep cancelled(const VimState &state);
 [[nodiscard]] VimStep failed(VimStep step, VimRepeatFailure failure);
+// `ga` と `Ctrl-G` の 1 行の知らせの効果（#2193 の段 2・VimStepOperators.cpp）。
+[[nodiscard]] VimStep viewed(VimStep step, VimAction action);
 [[nodiscard]] VimStep language_queried(const VimState &state, LanguageQueryKind kind,
                                        VimStep unbound);
 [[nodiscard]] VimStep diagnostic_commanded(const VimState &state, DiagnosticCommand command,
@@ -448,6 +450,9 @@ smart_indented_character(const VimState &state, const VimEditorView &view, VimCh
 // 行なら字下げを消した効果、消すものが無ければ空。
 [[nodiscard]] std::optional<VimStep> auto_indent_paused(const VimState &state,
                                                         const VimEditorView &view, VimStep step);
+// INSERT の `Ctrl-g {鍵}`（#2193 の段 2・VimStepInsert.cpp）。
+[[nodiscard]] VimStep insert_control_g_step(const VimState &state, const VimEditorView &view,
+                                            const VimKey &key);
 [[nodiscard]] VimStep insert_register_step(const VimState &state, const VimEditorView &view,
                                            const VimKey &key);
 // INSERT の補完（VimStepCompletion.cpp・#1845・ADR 0169 の決定 3）。completion_ends は開いている
@@ -499,6 +504,8 @@ completion_recording(const VimState &before, const VimRepeatRecord &record, cons
 inline constexpr std::size_t single_step = 1;
 inline constexpr std::size_t decimal_base = 10;
 inline constexpr char32_t line_feed = U'\n';
+// `Ctrl-g`（BEL）。INSERT では前置き（#2193 の段 2）。
+inline constexpr char32_t control_g_code = U'\x07';
 inline constexpr char32_t carriage_return_character = 0x0D;
 [[nodiscard]] std::size_t count_of(const std::optional<VimCount> &count) noexcept;
 [[nodiscard]] std::optional<VimCount> combined_count(const VimState &state) noexcept;

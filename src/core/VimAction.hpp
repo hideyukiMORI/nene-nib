@@ -243,10 +243,16 @@ enum class VimAction : std::uint8_t
     last_tab,
     // `gc`（#1000・ADR 0165 の追補 A5）。行コメントを切り替える保留のオペレータ。`gcc` は行単位、
     // VISUAL では選択の掛かる行。
-    comment_operator
+    comment_operator,
+    // `ga`（#2193 の段 2・Vim の do_ascii）。表示だけの `g` の鍵と同じ大分類で、NORMAL と VISUAL で
+    // 回数とオペレータの無いときだけ、キャレットの字の 1 行を頼む効果を添える。
+    show_character,
+    // `Ctrl-G`（#2193 の段 2・Vim の nv_ctrlg）。NORMAL でオペレータの無いときだけファイルの 1 行を
+    // 頼む効果を添える。オペレータの後ろでは Vim の checkclearop と同じく失敗して打ち消す。
+    show_file
 };
 
 // 動作の個数（末尾の値から導く）。動作 → 大分類の表の大きさをこれに固定し、欠落と重複を
 // static_assert で落とす（CPP-012 の表と網羅性。VimStep.cpp）。新しい値は末尾に足す。
-constexpr std::size_t vim_action_count = static_cast<std::size_t>(VimAction::comment_operator) + 1;
+constexpr std::size_t vim_action_count = static_cast<std::size_t>(VimAction::show_file) + 1;
 } // namespace nenenib::core

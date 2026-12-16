@@ -1,6 +1,7 @@
 #include "VimStepDetail.hpp"
 
 #include "DocumentCaret.hpp"
+#include "ExViewVerb.hpp"
 #include "IndentGuide.hpp"
 #include "Utf8.hpp"
 #include "VimAction.hpp"
@@ -12,6 +13,7 @@
 #include "VimKeyTable.hpp"
 #include "VimMotionRange.hpp"
 #include "VimNumberedRule.hpp"
+#include "VimViewCommand.hpp"
 #include "VimWhichWrap.hpp"
 #include "VimWrapKey.hpp"
 
@@ -1723,6 +1725,21 @@ namespace detail
     return performed(with, view, caret, range.value());
 }
 
+// `ga` と `Ctrl-G` の歩に 1 行の知らせを頼む効果を添える（#2193 の段 2）。ほかの表示だけの鍵は
+// 歩のまま。回数は読まない（Vim の `{count}Ctrl-G` のフルパスの形は持たない）。
+[[nodiscard]] VimStep viewed(VimStep step, VimAction action)
+{
+    if (action == VimAction::show_character)
+    {
+        step.effect = VimViewCommand{ExViewVerb::ascii};
+    }
+    else if (action == VimAction::show_file)
+    {
+        step.effect = VimViewCommand{ExViewVerb::file};
+    }
+    return step;
+}
+
 // `8g8`（#1617 のレビュー M1・Vim の nv_g_cmd の '8'）。回数がちょうど 8 なら Vim
 // は不正なバイト列を 探し、見つからなければ鳴る。Nib の本文はいつも正しい UTF-8 なので必ず鳴る。
 [[nodiscard]] bool finds_illegal_byte(const VimState &state, VimAction action) noexcept
@@ -1746,7 +1763,12 @@ namespace detail
     }
     if (!state.pending.has_value())
     {
-        return cancelled(state);
+        return viewed(cancelled(state), action);
+    }
+    // オペレータの後ろの `Ctrl-G` は Vim の checkclearop（打ち消して鳴る・#2193 の段 2）。
+    if (action == VimAction::show_file)
+    {
+        return failed(cancelled(state), VimRepeatFailure::refused);
     }
     const Offset caret = view.selection.caret;
     return performed(state, view, caret, characters_between(caret, caret));

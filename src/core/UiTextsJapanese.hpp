@@ -754,5 +754,11 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_retab_changed, "{0} 行の字下げを変えました"},
     {UiMessage::notice_retab_unchanged, "変える字下げがありません"},
     {UiMessage::notice_retab_too_large, "字下げを変えた後の文書は {0} までです"},
+    {UiMessage::palette_mark_registers, "レジスタ"},
+    {UiMessage::palette_mark_jumps, "ジャンプ"},
+    {UiMessage::palette_mark_changes, "変更"},
+    {UiMessage::palette_mark_messages, "知らせ"},
+    {UiMessage::notice_no_working_folder,
+     "フォルダがありません（無題の文書で、root もありません）"},
 }};
 } // namespace nenenib::core
