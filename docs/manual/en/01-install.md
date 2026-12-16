@@ -26,7 +26,7 @@ The Store updates Nib to new versions automatically.
 
 ### Use the ZIP from GitHub
 
-1. Download `NeNeNib-1.3.0-windows-x64.zip` from the [Release page on GitHub](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0).
+1. Download `NeNeNib-1.4.0-windows-x64.zip` from the [Release page on GitHub](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0).
 2. Extract it to any folder you like.
 3. Run `NeNeNib.exe`.
 

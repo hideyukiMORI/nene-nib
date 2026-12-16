@@ -22,7 +22,7 @@ GitHub Issue が正で、ここは 1 画面の要約。日ごとの経緯は書�
 
 ## 次の順
 
-1. **1.4.0 の公開**（main は凍結中）: 版を 1.4.0 に（#2296・`released_v8_settings`）・README と手引きと掲載文（#2297）・公開の記録の前半（#2298・merge の commit が公開元）→ 公開元の Release の exe で梱包と照合 → Store の更新の申請（hide の手）→ 認定の後に GitHub の Release（下書きと道具は `D:/NeNeNib/evidence/v1.4.0-release/`・学びは `v1.3.0-release/lessons-for-next.md`）。自己署名での導入の確かめと WACK は、この公開では回していない（記録の「残るリスク」）。
+1. **1.4.0 の公開**（main は凍結中）: 版を 1.4.0 に（#2296・`released_v8_settings`）・README と手引きと掲載文（#2297）・公開の記録の前半（#2298・merge の commit が公開元）→ 公開元の Release の exe で梱包と照合 → Store の更新の申請（設計席が Partner Center で出す・hide の了承 2026-12-16）→ 認定の後に GitHub の Release（下書きと道具は `D:/NeNeNib/evidence/v1.4.0-release/`・学びは `v1.3.0-release/lessons-for-next.md`）。自己署名での導入の確かめと WACK は、この公開では回していない（hide の決め 2026-12-16・記録の「残るリスク」）。
 2. **公開の後**: 公開の結果を記録して main の凍結を解く → 1.4.0 に入れなかった #2287（frame の待ち・枝 `fix/2287-frame-wait-recovery`）と #2284（`nib_probe_expectations` を 2 本に分ける・枝 `fix/2284-probe-expectations-split`）を main へ乗せ替えて入れる。#2283 は hide の答え待ち。
 3. **1.4.0 の後に出す席**: **#2263**（言語の表に Visual Basic・拡張子 `.vb` `.bas` `.cls` `.frm` `.vbs`・構文の色・コメントの記号 `'`・`:set filetype` の候補・language id `vb`）・**#2287**（frame の待ちが 1 秒で切れると作り直しを試さずに閉じる・ADR 0133 の追補が先・直しの枝は検査と速さのゲートまで済み・PR は 58 が main に入った後）・`feature_costs` に quicksuggest の行・速さの洗い直しの続き（`--pair` が使える）・**#2270**（`completionItem/resolve` を話す段・rust-analyzer の import の候補が出る・ADR 0200 の段 3 の続き）・**#2259**（ステータスバーの上で離したドラッグの形・hide の試用で決める・おすすめは帯とステータスバーだけ落とせなくする）・自分で登録するスニペットの後の段（#2182: 日時・クリップボード・乱数の変数と `include` / `exclude`・Store 版の置き場の実測）。
 4. **公開の後に出す席**: #2189 の順の続き（#2193 の段 2 → …）・`:wa` の族と `:qa` の後のタブ（#2202・下書きは枝 `docs/2202-wa-design`）・`:set` の option の表（#2196）・折り返しの見た目（#2195）。どれも hide への問いが引き継ぎに在る。

@@ -1,11 +1,11 @@
-# Microsoft Store の掲載文 — NeNe Nib 1.3.0
+# Microsoft Store の掲載文 — NeNe Nib 1.4.0
 
 > Issue #1582・施主決定 D88。Partner Center への入力は hide が行う。ここは入力する文面の正本である。
 > 欄の上限は [Microsoft の文書](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info)
 > （2026-11-13 に読んだ）と、NeNe Loupe の入力で分かったこと（Loupe の `docs/release/store-listing.md`）に合わせた。
 > 申請の手順と申告の答えは [submission.md](submission.md)、スクリーンショットは [screenshots.md](screenshots.md)。
 
-製品名 `NeNe Nib`・Store ID `9NCLGDTFQ529`・発行者の表示名 `Hideyuki Mori`・版 1.3.0（Store の版は `1.3.0.0`。1.0.0 は 2026-11-15 に初回の申請をして公開済み、1.1.0 は「更新」の申請（#1815）をして 2026-11-23 に、1.2.0 は 2 回目の「更新」の申請（#2050）をして 2026-11-27 に公開済みで、1.3.0 は 3 回目の「更新」の申請。GitHub の ZIP も同じ素の版 `1.3.0`）。
+製品名 `NeNe Nib`・Store ID `9NCLGDTFQ529`・発行者の表示名 `Hideyuki Mori`・版 1.4.0（Store の版は `1.4.0.0`。1.0.0 は 2026-11-15 に初回の申請をして公開済み、1.1.0 は「更新」の申請（#1815）をして 2026-11-23 に、1.2.0 は 2 回目の「更新」の申請（#2050）をして 2026-11-27 に、1.3.0 は 3 回目の「更新」の申請（#2129）をして 2026-12-05 に公開済みで、1.4.0 は 4 回目の「更新」の申請。GitHub の ZIP も同じ素の版 `1.4.0`）。
 掲載の言語は日本語・英語・中国語（簡体字）の 3 つ（D88）。
 
 ## 書き方の約束
@@ -29,6 +29,13 @@
   1.2.0 のインデントガイドと同じく製品の機能の欄には足さない。「新機能」は 1.3.0 の文に置き換えた（1.2.0 の文は git の履歴と
   `D:/NeNeNib/evidence/v1.2.0-release/store-listing/`）。フォルダのブックマークの行は #2109（R1・#2102）が main に入った後に貼る。
   速さの文と脚注 [^speed] は 1.3.0 でも変えない（照合は脚注の末尾・#2117）。
+  1.4.0（#2297）では、説明の「そのほかの機能」のタブ・エクスプローラー・補完の 3 行を直し、F1 の行の「鍵」を「キー」にし、
+  窓（F11 と操作中の枠）・ほかのアプリが書き換えたファイル・編集（行のコメント・字下げ・Tab・ドラッグ）・Emmet・字下げの保存・
+  起動画面の演出の 6 行を足した。「ご注意」の `:g` の行を 1.4.0 の形（`:m` `:t` `:j` と `:g` の中の `m` `t` `j` `>` `<`）に直し、
+  クリップボードの共有と補完の自動の import が既定でオンになった事を 1 行ずつ足した。製品の機能は 20 項目のままで、欄 5（タブと窓の位置）・
+  欄 7（エクスプローラーのファイル操作）・欄 11（「鍵」→「キー」）の文を直した。「新機能」は 1.4.0 の文に置き換えた（1.3.0 の文は git の履歴と
+  `D:/NeNeNib/evidence/v1.3.0-release/store-listing/`）。速さの文は、まとめ枝 58 の有効なゲートの中央値を 5 ms 刻みで実測より速く見せない側へ
+  丸めた値に直した（起動 約 50 ms・16 MiB を開く 約 55 ms・脚注 [^speed]）。スクリーンショットは 1.3.0 の 6 枚のまま（screenshots.md）。
   速さの文と脚注 [^speed] は 1.1.0 のままで、1.2.0 でも変えない（設計席の決め 2026-11-25: まとめ枝 52 の速さのゲートは起動 42.025 ms・単打 0.582 ms・16 MiB を開く 52.375 ms で、1.1.0 のまとめ枝の値（起動 45〜46 ms）より大きくない・公開の記録 `release-1.2.0-2026-11-25.md`）。
 - F1「Windows の右クリックに登録する」は掲載文に書かない。Store 版（MSIX）ではエクスプローラーに出ないことを 1.0.0 で
   実機で確かめ（submission.md の「packaged の実機の確かめ」）、1.1.0 から Store 版の F1 の一覧に出さない（#1809）。
@@ -45,6 +52,10 @@
   1.3.0 で足した文（クイックフィックス・不可視文字・括弧の色分け・Vim の字下げの幅・字の大きさと字体のプレビュー・マークの一覧・
   フォルダのブックマーク・範囲だけの Ex の行）は、申請する 1.3.0 の exe で動くことを施主の試用
   （`D:/NeNeNib/evidence/v1.3.0-release/hide-checklist.md`）で確かめてから貼る。
+  1.4.0 で足した文（エクスプローラーのファイル操作と読み直し・ほかのアプリが書き換えたファイル・窓の位置と F11・ゴーストテキスト・
+  打ち始めの補完とスニペット・自分のスニペット・自動の import・ドラッグ・Tab の字下げ・行のコメント・字下げの変換と保存・
+  クリップボードの共有の既定オン・Vim の Ex の命令・起動画面の演出・Emmet・PowerShell の言語サーバー）は、申請する 1.4.0 の exe で
+  動くことを施主の試用で確かめてから貼る（まとめ枝 55〜58 の試用は 2026-12-16 の日報）。
 - 「通常」の言い方は施主決定 D89（画面の名前は英語 `Basic`・中国語 `标准`）。中国語の文は画面と同じ `标准编辑` と書き、`普通` を使わない（Vim の「普通模式」と紛れる）。英語の説明の文は画面の名前を引かない所なので ordinary editing のまま。
 - 端末の表示からではなく、このファイルをエディタで開いてコピーする（端末からは折り返しの位置に改行が入る）。
 
@@ -52,11 +63,11 @@
 
 | 欄 | 上限 | この原稿 |
 | --- | --- | --- |
-| 説明 | 10,000 文字・必須・平文 | 各言語 10,000 文字未満。貼り付け用のファイルと道具の数えた値は、掲載文が main に入った後に設計席が道具で作る `D:/NeNeNib/evidence/v1.3.0-release/store-listing/counts.md`（1.2.0 の値は `v1.2.0-release/store-listing/counts.md`、1.1.0 の値は `v1.1.0-release/store-listing/counts.md`・#1815） |
+| 説明 | 10,000 文字・必須・平文 | 各言語 10,000 文字未満。貼り付け用のファイルと道具の数えた値は、掲載文が main に入った後に設計席が道具で作る `D:/NeNeNib/evidence/v1.4.0-release/store-listing/counts.md`（1.3.0 の値は `v1.3.0-release/store-listing/counts.md`、1.2.0 の値は `v1.2.0-release/store-listing/counts.md`、1.1.0 の値は `v1.1.0-release/store-listing/counts.md`・#1815） |
 | 短い説明 | 1,000 文字（表示は最初の 270 文字。270 未満を推奨） | 各言語 270 文字未満 |
-| 製品の機能 | 1 項目 200 文字・20 項目まで | 各言語 20 項目（1.1.0 で 6 項目足して上限に届いた・1.2.0 は数を変えず欄 7 と 19 の文を直した） |
+| 製品の機能 | 1 項目 200 文字・20 項目まで | 各言語 20 項目（1.1.0 で 6 項目足して上限に届いた・1.2.0 は数を変えず欄 7 と 19 の文を、1.4.0 は欄 1・5・7・11 の文を直した） |
 | 検索語 | 7 個・各 40 文字・全体で 21 単語（Loupe の入力画面の表示） | 各言語 7 個 |
-| このバージョンの新機能 | 1,500 文字。初回の申請（1.0.0）では空欄にした（Microsoft の文書） | 1.2.0 の文（各言語 1,500 文字未満・コードポイントの数は #2050 の PR の本文） |
+| このバージョンの新機能 | 1,500 文字。初回の申請（1.0.0）では空欄にした（Microsoft の文書） | 1.4.0 の文（各言語 1,500 文字未満。英語は行の間の改行を 2 文字に数えても 1,500 以下・数は `counts.md`） |
 | スクリーンショットの説明 | 200 文字 | screenshots.md |
 
 ---
@@ -81,7 +92,7 @@ NeNe Nib
 NeNe Nib は、Windows 11 のための軽いテキストエディタです。1 つの実行ファイルだけで動き、追加のランタイムは要りません。
 
 ■ 軽さ
-開発者の PC での実測で、起動から最初の画面まで約 40 ms、1 回の打鍵が画面に出るまで 1 ms 未満です。16 MiB のファイルも約 50 ms で開きます。最大 1 GiB の UTF-8 のファイルは裏で読み込むので、読み込みの間もほかのタブを使えます。
+開発者の PC での実測で、起動から最初の画面まで約 50 ms、1 回の打鍵が画面に出るまで 1 ms 未満です。16 MiB のファイルも約 55 ms で開きます。最大 1 GiB の UTF-8 のファイルは裏で読み込むので、読み込みの間もほかのタブを使えます。
 
 ■ 普通の操作と Vim の操作を切り替え
 メモ帳と同じ感覚の普通の操作（検索・置換・行へ移動・印刷・日時の挿入）と、Vim の操作を Ctrl+Shift+Space かステータスバーのクリックで切り替えます。Vim の操作は本物の Vim 9.1 の動きと照らし合わせて作っています。移動・オペレータ・テキストオブジェクト・検索・マーク・ジャンプの列・ドットの繰り返し・マクロ・レジスタ・矩形の選択・map に対応します。
@@ -93,25 +104,31 @@ Ctrl+Shift+M で、編集中の Markdown を隣の欄に整えて表示します
 Ctrl+Shift+F で、エクスプローラーの起点のフォルダ（無ければ開いている文書のフォルダ）の下のファイルを全文検索します。打つたびに探し直し、見つかった行が届いた順に並びます。Enter でそのファイルのその行を開きます。Ctrl+P の一覧では、選んだ候補の中身を右か下のプレビュー欄に表示します（Ctrl+Shift+P で右・下・なしを切り替え）。
 
 ■ そのほかの機能
-・タイトルバーのタブ。次の起動で前回のタブが戻ります
+・タイトルバーのタブ。次の起動で前回のタブが戻り、窓も前の位置と大きさで開きます
+・F11 で全画面表示。分割したときは操作中の枠が分かります
 ・Ctrl+P で、開いているタブ・ファイルとフォルダのブックマーク・最近閉じたファイル・同じフォルダのファイル・Vim のマークをまとめて探せます
-・左側のファイルエクスプローラー（Ctrl+Shift+E）
+・左側のファイルエクスプローラー（Ctrl+Shift+E）。ファイルとフォルダを作り、名前を変え、ごみ箱へ送れます
 ・左右・上下の 2 分割。境界線をドラッグして大きさを変えられます
 ・125 種類の組み込みのテーマ。Windows のライト／ダークに従います
 ・25 言語の構文の色分け
 ・UTF-8・Shift_JIS・UTF-16 と、CRLF・LF を読んだ形のまま保存
 ・日本語入力（IME）に対応
 ・30 秒ごとの自動退避。異常終了の後に 1 回だけ戻すかを聞きます
-・F1 の一覧から、ファイル・タブ・表示・文字コード・検索・印刷などの操作を探して実行（Vim の鍵は一覧の外）
+・ほかのアプリが書き換えたファイルは、保存する前に聞きます（黙って上書きしません）
+・F1 の一覧から、ファイル・タブ・表示・文字コード・検索・印刷などの操作を探して実行（Vim のキーは一覧の外）
+・HTML・XML・PHP・Markdown の文書で、Emmet の省略記法を F1 の一覧から展開
 ・本文の右クリックのメニュー（切り取り・コピー・貼り付け・削除・すべて選択・検索・置換）。Vim のモードでも使えます
+・行のコメントの切り替え（通常は Ctrl+/・Vim は gc）。字下げをまとめて空白 / Tab に変える操作。通常モードの Tab / Shift+Tab は VS Code と同じ字下げ。選んだ文字をドラッグして動かせます（Ctrl で複写）
 ・タブの右クリックのメニュー（エクスプローラーで場所を開く・パスをコピー・ほかのタブを閉じる・右のタブを閉じるなど）
 ・設定（Ctrl+,）。窓の右に開き、配色・字体・文字の大きさなどを探して切り替えると、その場で本文に効きます
-・補完（通常の操作は Ctrl+Space・Vim の INSERT は Ctrl-n）。開いている文書の語から候補を出します
+・補完（通常の操作は Ctrl+Space・Vim の INSERT は Ctrl-n）。開いている文書の語から候補を出します。Tab で入る字を行末に薄く見せます（ゴーストテキスト）。言語サーバーを使うときは、名前を打ち始めると一覧が開き、スニペットは Tab で回る穴埋めとして入ります。自分で登録したスニペットは、VS Code と同じ形のファイルを置いて語 + Tab で展開できます。確定と一緒に import が入ることもあります
 ・タブにマウスを載せると、そのファイルのフルパスを小さな札で表示
 ・Vim のイージーモーション: バックスラッシュを 2 回打ってから w・b・e・j・k・l や f・F・s と文字を打つと、見えている跳び先に小さな札が出て、札の文字を打つとそこへ跳びます
 ・Vim の自動の字下げと字下げの幅（:set autoindent・shiftwidth・expandtab）
+・字下げの幅・空白 / Tab・Vim の softtabstop を設定に保存
 ・言語サーバーの診断・補完・情報の表示・定義へ移動・参照と記号の一覧・引数の情報・整形・名前の変更・クイックフィックス（既定はオフ。設定で選んだサーバーだけを起動します）
 ・インデントガイド・不可視文字・括弧の色分け・キャレットの動き・打ったときの粒（どれも既定はオフ）
+・起動画面を 5 分ほどさわらずにいると出る演出（既定はオン・設定で止められます）
 
 ■ プライバシー
 アカウントは不要です。利用状況を送らず、アプリ自身はネットワークに接続しません。Markdown プレビューのリンクは、札で確かめた後に既定のブラウザかメールに渡すだけです。設定と履歴は端末の中に保存します。
@@ -119,7 +136,9 @@ Ctrl+Shift+F で、エクスプローラーの起点のフォルダ（無けれ�
 ■ ご注意
 ・動作環境: Windows 11（22H2 以降・x64）。Windows 10 には対応していません。
 ・表示は日本語・英語・中国語（簡体字）です。
-・Vim の置換（:s・:&・&・g&）と、1 件ずつ確かめながら置換する c フラグ、:d・:y、:g と :v（d と s）に対応しています。:g のほかの命令と :sort はまだありません。
+・Vim の置換（:s・:&・&・g&）と、1 件ずつ確かめながら置換する c フラグ、:d・:y・:m・:t・:j、:g と :v（d・s・m・t・j・>・<）に対応しています。:g のほかの命令と :sort はまだありません。
+・Vim のコピーと貼り付けは、はじめから Windows のクリップボードを使います（レジスタを指定しない x・dd・c・yy が書き換えます。:set clipboard= か設定で切れます）。
+・言語サーバーを使うとき、補完を確定すると import の行も一緒に入ることがあります（:set noautoimport か設定で切れます）。
 ・全文検索は UTF-8 のファイルだけを探します（Shift_JIS などのファイルの中は探しません）。
 ・MIT License のオープンソースです。
 ```
@@ -127,17 +146,17 @@ Ctrl+Shift+F で、エクスプローラーの起点のフォルダ（無けれ�
 ### 製品の機能
 
 ```text
-起動から最初の画面まで約 40 ms、1 回の打鍵の表示は 1 ms 未満（開発者の PC での実測）
+起動から最初の画面まで約 50 ms、1 回の打鍵の表示は 1 ms 未満（開発者の PC での実測）
 普通の操作と Vim の操作を Ctrl+Shift+Space で切り替え
 本物の Vim 9.1 と照らし合わせて作った Vim の操作（移動・オペレータ・テキストオブジェクト・マクロ・レジスタ・矩形の選択）
 Markdown プレビュー（隣の欄・全面）。端末の中の画像とチェックボックスに対応
-タイトルバーのタブと前回のタブの復元
+タイトルバーのタブと、前回のタブ・窓の位置の復元
 Ctrl+P でタブ・ブックマーク・最近のファイル・同じフォルダのファイルを探す
-ファイルエクスプローラーと、大きさを変えられる 2 分割の表示
+ファイルの作成・名前の変更・ごみ箱へができるファイルエクスプローラーと、大きさを変えられる 2 分割の表示
 125 種類のテーマ。Windows のライト／ダークに従う
 25 言語の構文の色分け
 UTF-8・Shift_JIS・UTF-16 と改行の形を読んだまま保存。最大 1 GiB の UTF-8 を裏で読み込み
-検索・置換・行へ移動・日時の挿入はメモ帳と同じ鍵。印刷は F1 の一覧から
+検索・置換・行へ移動・日時の挿入はメモ帳と同じキー。印刷は F1 の一覧から
 日本語入力（IME）に対応
 30 秒ごとの自動退避
 アカウント不要・利用状況の送信なし・アプリ自身は通信しない
@@ -163,18 +182,26 @@ Markdown
 
 ### このバージョンの新機能
 
-1.0.0 の初回の申請では空欄にした。1.3.0 の文（1,500 文字以内）:
+1.0.0 の初回の申請では空欄にした。1.4.0 の文（1,500 文字以内）:
 
 ```text
-・クイックフィックス（言語サーバーが要ります）: Ctrl+.（Vim の gra）で、キャレットの所の直し方とリファクタリングを言語サーバーに聞き、Ctrl+P の一覧から選んで当てます。
-・不可視文字（既定はオフ）: :set list で、改行・Tab・全角空白・行末の空白を印で見せます。種類ごとに切り替えられます。
-・括弧の色分け（既定はオフ）: :set bracketcolors で、( ) [ ] { } を深さごとに虹の色で塗ります。文字列とコメントの中は数えません。
-・Vim の字下げの幅: :set sw=4 et のように shiftwidth・expandtab・shiftround を変えると、> < と自動の字下げがその幅で字下げします。
-・字の大きさと字体のプレビュー: Ctrl+P で set fontsize= や set guifont= の候補を動かすと、決める前に本文で見せます。Esc で戻ります。
-・マークの一覧: Vim のマークを Ctrl+P の ' と :marks で一覧にし、プレビューを見ながら跳べます。:delmarks も使えます。
-・フォルダのブックマーク: 今のフォルダをブックマークし、Ctrl+P の * から選んでフォルダを切り替えます。
-・Vim の :+2 や :1,3 のような番地だけの行で、その行へ動くようにしました。
-・直し: 言語サーバーの古い答えを当てないようにしました。日本語の画面で「鍵」を「キー」にしました。
+・エクスプローラーのファイル操作: 左の木で、ファイルとフォルダを作り、名前を変え、ごみ箱へ送れます（a・A・r・d のキー、F1 の一覧、右クリックのメニュー）。
+・エクスプローラーを gg・G・PageUp・PageDown で動かし、/ と ? で見えている行の名前を探せます。
+・ほかのアプリが書き換えたファイルは、保存する前に聞きます。黙って上書きしません。F1 の「読み直す」と :e! で読み直せます。
+・窓の位置と大きさを覚えて、次の起動で同じ所に開きます（既定はオン）。
+・ゴーストテキスト: 補完の一覧が出ている間、Tab で入る字を行末に薄く見せます（既定はオン）。
+・名前を打ち始めると補完の一覧が開き、スニペットは Tab で回る穴埋めとして入ります（言語サーバー・既定はオン。打ち始めの一覧は Vim の INSERT では既定はオフ）。
+・VS Code と同じ形のファイルで、自分のスニペットを登録して Tab で展開できます。補完の確定と一緒に import が入ることもあります。
+・選んだ文字をドラッグして動かせます。Ctrl で複写（通常モード・既定はオン）。
+・通常モードの Tab と Shift+Tab で、選んだ行を VS Code と同じように字下げします。
+・行のコメントの切り替え: 通常モードは Ctrl+/、Vim は gc。
+・字下げをまとめて空白または Tab に変える操作（F1 の一覧と :retab）。
+・F11 で全画面表示。分割したときは操作中の枠の上端に線が出ます。
+・Vim: Windows のクリップボードとの共有がはじめからオンになりました（:set clipboard= で切れます）。字下げの幅・空白 / Tab・softtabstop は保存されます。ZZ・ZQ・:up・:qa、:m・:t・:j・:pu、:tabedit・:bnext・:split、:set whichwrap にも対応しました。
+・起動画面を 5 分ほどさわらずにいると、演出が出ます（既定はオン・設定で止められます）。
+・Emmet の省略記法を F1 の一覧から展開します（HTML・XML・PHP・Markdown）。
+・PowerShell の言語サーバーを設定から選べます。
+・直し: Alt を単独で押した後に次のキーが効かなかったのを直しました。Ctrl+P の ! の長い検索語と、7 桁以上の行番号も直しました。
 ```
 
 ---
@@ -199,7 +226,7 @@ A lightweight text editor for Windows that opens instantly and keeps up with you
 NeNe Nib is a lightweight text editor for Windows 11. It is a single executable with no extra runtime to install.
 
 Light and quick
-Measured on the developer's PC, the first screen appears about 40 ms after launch, and a keystroke reaches the screen in under 1 ms. A 16 MiB file opens in about 50 ms. UTF-8 files of up to 1 GiB are read in the background, so your other tabs stay usable while they load.
+Measured on the developer's PC, the first screen appears about 50 ms after launch, and a keystroke reaches the screen in under 1 ms. A 16 MiB file opens in about 55 ms. UTF-8 files of up to 1 GiB are read in the background, so your other tabs stay usable while they load.
 
 Ordinary editing or Vim editing
 Switch between ordinary editing, which works like Notepad (find, replace, go to line, print, insert date and time), and Vim editing with Ctrl+Shift+Space or a click on the status bar. The Vim editing is built from scratch and checked against the real Vim 9.1. It covers motions, operators, text objects, search, marks, the jump list, dot repeat, macros, registers, blockwise selection and map.
@@ -211,25 +238,31 @@ Project-wide search with a preview
 Press Ctrl+Shift+F to search the files under the explorer's root folder, or under the folder of the document you are editing. Every change to the search text starts a new search, the matching lines arrive as they are found, and Enter opens the file at that line. In the Ctrl+P list, a preview pane shows the chosen entry's text to the right or below (Ctrl+Shift+P switches between right, below and off).
 
 Also included
-• Tabs in the title bar, restored the next time you start
+• Tabs in the title bar, restored the next time you start, in a window opened where it was closed
+• Full screen with F11; the pane you are working in is marked when the window is split
 • Ctrl+P finds open tabs, file and folder bookmarks, recently closed files, files in the same folder and Vim marks in one list
-• A file explorer on the left (Ctrl+Shift+E)
+• A file explorer on the left (Ctrl+Shift+E) that creates, renames and recycles files and folders
 • Two split panes, side by side or one above the other; drag the border to resize them
 • 125 built-in themes that follow the Windows light or dark setting
 • Syntax colors for 25 languages
 • UTF-8, Shift_JIS and UTF-16, with CRLF or LF kept as read
 • Japanese input (IME)
 • Autosave every 30 seconds, offered back once after an abnormal exit
+• A file changed by another app is asked about before saving, never overwritten silently
 • F1 lists the commands for files, tabs, view, encodings, find, print and more, so you can find and run them (Vim keys are not in the list)
+• Emmet abbreviations expanded from the F1 list in HTML, XML, PHP and Markdown documents
 • A right-click menu in the text (cut, copy, paste, delete, select all, find, replace), also in Vim editing
+• Toggling line comments (Ctrl+/ in ordinary mode, gc in Vim), changing indents to spaces or Tabs all at once, Tab and Shift+Tab indenting like VS Code, and moving selected text by dragging it (Ctrl copies)
 • A right-click menu on tabs (Reveal in File Explorer, Copy Path, Close Other Tabs, Close Tabs to the Right and more)
 • A settings drawer (Ctrl+,) at the right: find and switch themes, fonts, text size and more, applied at once
-• Completion (Ctrl+Space in ordinary editing, Ctrl-n in Vim INSERT) from the words of the open documents
+• Completion (Ctrl+Space in ordinary editing, Ctrl-n in Vim INSERT) from the words of the open documents; ghost text shows faintly at the line end what Tab would put in; with a language server, the list opens as you start typing a name and snippets become fields you move through with Tab; your own snippets (VS Code–style files) expand with a word and Tab, and accepting a completion can add an import too
 • Rest the pointer on a tab to see the file's full path in a small tip
 • Vim easymotion: type backslash twice and then w, b, e, j, k or l, or f, F or s and a character, and every visible target gets a small label; type the label to jump there
 • Vim autoindent and indent width (:set autoindent, shiftwidth, expandtab)
+• Indent width, spaces / Tabs and Vim's softtabstop are saved in Settings
 • Language-server diagnostics, completion, information, go-to-definition, references, symbols, parameter info, formatting, rename and quick fixes (off by default; starts only the servers you choose in the settings)
 • Indent guides, invisible characters, bracket colors, caret motion and typing sparks (all off by default)
+• A short animation on the start screen after about 5 minutes untouched (on by default; can be turned off in Settings)
 
 Privacy
 No account is needed. The app sends no usage data and makes no network connections of its own. A link in the Markdown preview is only handed to the default browser or mail app after you confirm it in a small card. Settings and history stay on your device.
@@ -237,7 +270,9 @@ No account is needed. The app sends no usage data and makes no network connectio
 Good to know
 • Requires Windows 11 (version 22H2 or later, x64). Windows 10 is not supported.
 • The interface is available in Japanese, English and Simplified Chinese.
-• Vim's substitute (:s, :&, & and g&) is available with its c (confirm) flag, as are :d, :y, and :g and :v with d and s; the other :g commands and :sort are not yet.
+• Vim's substitute (:s, :&, & and g&) is available with its c (confirm) flag, as are :d, :y, :m, :t and :j, and :g and :v with d, s, m, t, j, > and <; the other :g commands and :sort are not yet.
+• Vim copy and paste uses the Windows clipboard from the start (x, dd, c and yy without a register overwrite it; turn it off with :set clipboard= or in Settings).
+• With a language server, accepting a completion can also add an import line (turn it off with :set noautoimport or in Settings).
 • Project-wide search reads UTF-8 files only (it does not search inside Shift_JIS and other files).
 • Open source under the MIT License.
 ```
@@ -245,13 +280,13 @@ Good to know
 ### Product features
 
 ```text
-About 40 ms from launch to the first screen, under 1 ms per keystroke (measured on the developer's PC)
+About 50 ms from launch to the first screen, under 1 ms per keystroke (measured on the developer's PC)
 Switch between ordinary editing and Vim editing with Ctrl+Shift+Space
 Vim editing checked against the real Vim 9.1: motions, operators, text objects, macros, registers, blockwise selection
 Markdown preview in the next pane or full view, with local images and clickable checkboxes
-Tabs in the title bar, restored on the next start
+Tabs in the title bar, restored on the next start with the window position
 Ctrl+P finds tabs, bookmarks, recent files and files in the current folder
-File explorer and two split panes you can resize
+File explorer with create, rename and Recycle Bin, and two split panes you can resize
 125 themes that follow the Windows light or dark setting
 Syntax colors for 25 languages
 UTF-8, Shift_JIS and UTF-16 with line endings kept as read; UTF-8 files up to 1 GiB load in the background
@@ -281,18 +316,25 @@ Markdown preview
 
 ### What's new in this version
 
-Left blank for the first submission (1.0.0, Microsoft's guidance). The text for 1.3.0 (up to 1,500 characters):
+Left blank for the first submission (1.0.0, Microsoft's guidance). The text for 1.4.0 (up to 1,500 characters):
 
 ```text
-• Quick fixes (needs a language server): Ctrl+. (Vim gra) asks the server for fixes and refactorings at the caret; choose one from the Ctrl+P list to apply it.
-• Invisible characters (off by default): :set list marks line breaks, Tabs, ideographic spaces and trailing spaces; each kind can be switched.
-• Bracket colors (off by default): :set bracketcolors colors ( ) [ ] { } by depth; brackets in strings and comments are not counted.
-• Vim indent width: :set sw=4 et and the like (shiftwidth, expandtab, shiftround) set the indent made by > < and autoindent.
-• Font preview: moving over set fontsize= or set guifont= candidates in Ctrl+P shows the text before you choose; Esc goes back.
-• Marks list: Vim marks in Ctrl+P (') and :marks, with a preview; :delmarks too.
-• Folder bookmarks: bookmark the current folder and switch to it from * in Ctrl+P.
-• Vim address-only lines such as :+2 or :1,3 now move to that line.
-• Fixes: old language server answers are no longer applied; Japanese UI wording.
+• Explorer: create, rename and move files and folders to the Recycle Bin from the tree (a, A, r, d, F1 or right-click).
+• Explorer keys: gg, G, / and ? (find a name).
+• Saving asks first if another app changed the file.
+• The window opens where it was last closed (on by default).
+• Ghost text shows what Tab would put in while the completion list is open (on by default).
+• The completion list opens as you start typing a name (off by default in Vim INSERT), and snippets are fields you move through with Tab (language servers; on by default).
+• Your own snippets from VS Code–style files, expanded with Tab. Completions can add imports.
+• Drag selected text to move it, Ctrl to copy (ordinary mode; on by default).
+• Tab and Shift+Tab indent the selected lines like VS Code (ordinary mode).
+• Toggle line comments: Ctrl+/ in ordinary mode, gc in Vim.
+• Change indents to spaces or Tabs all at once (F1 list and :retab).
+• F11 for full screen. When split, a line marks the pane you are working in.
+• Vim: sharing the Windows clipboard is now on from the start (:set clipboard= turns it off). Indent settings and softtabstop are saved. Also ZZ, :up, :qa, :m, :t, :j, :pu, :tabedit and :set whichwrap.
+• After about 5 minutes untouched, the start screen plays a short animation (on by default).
+• Expand Emmet abbreviations from the F1 list (HTML, XML, PHP, Markdown).
+• Fixes: the key lost after Alt alone; long words in the Ctrl+P ! search; line numbers of 7 or more digits.
 ```
 
 ---
@@ -320,7 +362,7 @@ NeNe Nib
 NeNe Nib 是一款适用于 Windows 11 的轻量文本编辑器。只有一个可执行文件，无需安装额外的运行库。
 
 轻巧迅速
-在开发者的电脑上实测，从启动到显示第一个画面约 40 毫秒，一次按键显示到屏幕上不到 1 毫秒。打开 16 MiB 的文件约需 50 毫秒。最大 1 GiB 的 UTF-8 文件在后台读取，读取期间其他标签页仍可正常使用。
+在开发者的电脑上实测，从启动到显示第一个画面约 50 毫秒，一次按键显示到屏幕上不到 1 毫秒。打开 16 MiB 的文件约需 55 毫秒。最大 1 GiB 的 UTF-8 文件在后台读取，读取期间其他标签页仍可正常使用。
 
 标准编辑与 Vim 编辑
 按 Ctrl+Shift+Space 或点击状态栏，即可在标准编辑（与记事本相同的操作：查找、替换、转到行、打印、插入日期和时间）和 Vim 编辑之间切换。Vim 编辑从零开始实现，并与真正的 Vim 9.1 进行对照验证。支持移动、操作符、文本对象、搜索、标记、跳转列表、点号重复、宏、寄存器、块选择和 map。
@@ -332,25 +374,31 @@ Markdown 预览
 按 Ctrl+Shift+F，即可搜索资源管理器的根文件夹（没有时为正在编辑的文档所在的文件夹）下的文件。每次修改搜索文字都会重新搜索，找到的行按到达的顺序列出，按 Enter 即可打开该文件的该行。在 Ctrl+P 的列表中，预览窗格会在右侧或下方显示所选项的内容（按 Ctrl+Shift+P 在右侧、下方和关闭之间切换）。
 
 其他功能
-• 标题栏中的标签页，下次启动时自动恢复
+• 标题栏中的标签页，下次启动时自动恢复，窗口也在上次的位置和大小打开
+• 按 F11 全屏显示；拆分窗口时可看出当前操作的窗格
 • 用 Ctrl+P 可同时查找打开的标签页、文件和文件夹书签、最近关闭的文件、同一文件夹中的文件和 Vim 的标记
-• 左侧的文件资源管理器（Ctrl+Shift+E）
+• 左侧的文件资源管理器（Ctrl+Shift+E），可新建、重命名文件和文件夹并移到回收站
 • 左右或上下两个分割窗格，拖动分隔线即可调整大小
 • 125 种内置主题，跟随 Windows 的浅色或深色设置
 • 25 种语言的语法高亮
 • 支持 UTF-8、Shift_JIS 和 UTF-16，按读取时的形式保留 CRLF 或 LF
 • 支持日语输入法（IME）
 • 每 30 秒自动备份，异常退出后下次启动时询问一次是否恢复
+• 被其他应用改写的文件会在保存前询问，不会悄悄覆盖
 • 按 F1 列出文件、标签页、显示、编码、查找、打印等操作，可以查找并执行（Vim 按键不在列表中）
+• 在 HTML、XML、PHP 和 Markdown 文档中，从 F1 列表展开 Emmet 缩写
 • 正文的右键菜单（剪切、复制、粘贴、删除、全选、查找、替换），Vim 编辑中也可使用
+• 切换行注释（标准编辑 Ctrl+/，Vim 用 gc）、批量将缩进改为空格 / Tab、像 VS Code 一样用 Tab / Shift+Tab 缩进，以及拖动所选文字来移动（按住 Ctrl 复制）
 • 标签页的右键菜单（在文件资源管理器中显示、复制路径、关闭其他标签页、关闭右侧的标签页等）
 • 设置面板（Ctrl+,）在窗口右侧打开，搜索并切换配色、字体、字号等，正文会立即生效
-• 补全（标准编辑中按 Ctrl+Space，Vim 的 INSERT 中按 Ctrl-n），从打开的文档的单词中显示候选
+• 补全（标准编辑中按 Ctrl+Space，Vim 的 INSERT 中按 Ctrl-n），从打开的文档的单词中显示候选，并在行尾淡色显示按 Tab 将插入的文字（幽灵文本）；使用语言服务器时，开始输入名称就会打开列表，代码片段会作为可用 Tab 依次填写的位置插入；可用 VS Code 格式的文件登记自己的代码片段，输入词后按 Tab 展开，确认补全时有时还会一并添加 import
 • 鼠标停在标签页上时，以小提示显示文件的完整路径
 • Vim 的 easymotion：连按两次反斜杠后输入 w、b、e、j、k、l，或输入 f、F、s 加一个字符，可见的跳转目标上会出现小标签，输入标签即可跳到该处
 • Vim 的自动缩进和缩进宽度（:set autoindent、shiftwidth、expandtab）
+• 缩进宽度、空格 / Tab 和 Vim 的 softtabstop 会保存到设置中
 • 语言服务器的诊断、补全、信息显示、转到定义、引用和符号列表、参数信息、格式化、重命名和快速修复（默认关闭，只启动您在设置中选择的服务器）
 • 缩进参考线、不可见字符、括号着色、光标动画和输入火花（默认均关闭）
+• 在启动画面约 5 分钟无操作时显示的动画（默认开启，可在设置中关闭）
 
 隐私
 无需账号。不发送使用情况数据，应用本身不连接网络。Markdown 预览中的链接，只在您于小卡片中确认后交给默认的浏览器或邮件应用。设置和历史记录保存在您的设备上。
@@ -358,7 +406,9 @@ Markdown 预览
 注意事项
 • 系统要求：Windows 11（22H2 或更高版本，x64）。不支持 Windows 10。
 • 界面支持日语、英语和简体中文。
-• 支持 Vim 的替换命令（:s、:&、&、g&）及逐个确认的 c 标志，以及 :d、:y 和带 d、s 的 :g、:v；尚不支持其他 :g 命令和 :sort。
+• 支持 Vim 的替换命令（:s、:&、&、g&）及逐个确认的 c 标志，以及 :d、:y、:m、:t、:j 和带 d、s、m、t、j、>、< 的 :g、:v；尚不支持其他 :g 命令和 :sort。
+• Vim 的复制粘贴默认使用 Windows 剪贴板（未指定寄存器的 x、dd、c、yy 会改写它；可用 :set clipboard= 或在设置中关闭）。
+• 使用语言服务器时，确认补全时可能会一并添加 import 行（可用 :set noautoimport 或在设置中关闭）。
 • 项目全文搜索只搜索 UTF-8 文件（不搜索 Shift_JIS 等文件的内容）。
 • 基于 MIT 许可证的开源软件。
 ```
@@ -366,13 +416,13 @@ Markdown 预览
 ### 产品功能
 
 ```text
-从启动到第一个画面约 40 毫秒，每次按键的显示不到 1 毫秒（在开发者的电脑上实测）
+从启动到第一个画面约 50 毫秒，每次按键的显示不到 1 毫秒（在开发者的电脑上实测）
 按 Ctrl+Shift+Space 在标准编辑和 Vim 编辑之间切换
 与真正的 Vim 9.1 对照验证的 Vim 编辑：移动、操作符、文本对象、宏、寄存器、块选择
 Markdown 预览（旁边的窗格或全屏），支持本地图片和可点击的复选框
-标题栏中的标签页，下次启动时自动恢复
+标题栏中的标签页，下次启动时恢复标签页和窗口位置
 按 Ctrl+P 查找标签页、书签、最近的文件和当前文件夹中的文件
-文件资源管理器和可调整大小的两个分割窗格
+可新建、重命名和移到回收站的文件资源管理器，以及可调整大小的两个分割窗格
 125 种主题，跟随 Windows 的浅色或深色设置
 25 种语言的语法高亮
 支持 UTF-8、Shift_JIS 和 UTF-16，保留原有换行符；最大 1 GiB 的 UTF-8 文件在后台读取
@@ -402,18 +452,26 @@ Markdown 预览
 
 ### 此版本中的新增功能
 
-首次提交（1.0.0）时留空（Microsoft 的说明）。1.3.0 的文字（1,500 字以内）：
+首次提交（1.0.0）时留空（Microsoft 的说明）。1.4.0 的文字（1,500 字以内）：
 
 ```text
-• 快速修复（需要语言服务器）：按 Ctrl+.（Vim 中为 gra）向语言服务器请求光标处的修复和重构，从 Ctrl+P 列表中选择即可应用。
-• 不可见字符（默认关闭）：用 :set list 以标记显示换行、Tab、全角空格和行尾空格，可按种类切换。
-• 括号着色（默认关闭）：用 :set bracketcolors 按深度为 ( ) [ ] { } 着色，字符串和注释中的括号不计入。
-• Vim 的缩进宽度：用 :set sw=4 et 等更改 shiftwidth、expandtab、shiftround 后，> < 和自动缩进按该宽度缩进。
-• 字号和字体预览：在 Ctrl+P 中移动 set fontsize= 或 set guifont= 的候选项时，会在确定前显示正文，按 Esc 恢复。
-• 标记列表：在 Ctrl+P 的 ' 和 :marks 中列出 Vim 的标记，可边预览边跳转。也可使用 :delmarks。
-• 文件夹书签：为当前文件夹添加书签，并从 Ctrl+P 的 * 中选择以切换文件夹。
-• Vim 中 :+2、:1,3 这样只有地址的行现在会移到该行。
-• 修复：不再应用语言服务器的旧答复；改进日语界面的用词。
+• 资源管理器中的文件操作：在左侧的文件树中新建文件和文件夹、重命名并移到回收站（按键 a、A、r、d，F1 列表或右键菜单）。
+• 用 gg、G、PageUp、PageDown 在资源管理器中移动，用 / 和 ? 查找可见行的名称。
+• 被其他应用改写的文件会在保存前询问，不会悄悄覆盖。可用 F1 中的「重新载入」和 :e! 重新载入。
+• 记住窗口的位置和大小，下次启动时在同一位置打开（默认开启）。
+• 幽灵文本：补全列表打开期间，在行尾淡色显示按 Tab 将插入的文字（默认开启）。
+• 开始输入名称时补全列表会自动打开，代码片段作为可用 Tab 依次填写的位置插入（语言服务器，默认开启；Vim 的 INSERT 中输入时打开列表默认关闭）。
+• 可用 VS Code 格式的文件登记自己的代码片段，输入词后按 Tab 展开。确认补全时有时还会一并添加 import。
+• 可拖动所选文字来移动，按住 Ctrl 为复制（标准编辑，默认开启）。
+• 标准编辑中 Tab 和 Shift+Tab 可像 VS Code 一样缩进选中的行。
+• 切换行注释：标准编辑用 Ctrl+/，Vim 用 gc。
+• 批量将缩进改为空格或 Tab（F1 列表和 :retab）。
+• 按 F11 全屏显示。拆分窗口时，当前操作的窗格上边缘会出现一条线。
+• Vim：与 Windows 剪贴板的共用现在默认开启（可用 :set clipboard= 关闭）。缩进宽度、空格 / Tab 和 softtabstop 会保存。另外支持 ZZ、ZQ、:up、:qa、:m、:t、:j、:pu、:tabedit、:bnext、:split 和 :set whichwrap。
+• 在启动画面约 5 分钟无操作时会显示动画（默认开启，可在设置中关闭）。
+• 从 F1 列表展开 Emmet 缩写（HTML、XML、PHP、Markdown）。
+• 可在设置中选择 PowerShell 语言服务器。
+• 修复：单独按 Alt 后，下一个按键不再失效；Ctrl+P 中用 ! 搜索长词，以及 7 位以上的行号。
 ```
 
 ---
@@ -430,7 +488,12 @@ Markdown 预览
 
 ## 数字の出典
 
-[^speed]: 起動 約 40 ms・1 打鍵 1 ms 未満・16 MiB を開く 約 50 ms は、
+[^speed]: 1.4.0 の文の起動 約 50 ms・1 打鍵 1 ms 未満・16 MiB を開く 約 55 ms は、まとめ枝 58 の有効な速さのゲート
+    （2026-12-15・製品の木 `19d5e815`・Release の exe・5 試行・測る間のビルドの process は 23 回の標本で 0・8 本とも退行 0・
+    記録 `D:/NeNeNib/outputs/20261215/gate/gate-int58-19d5e815-valid.log`・[日報 2026-12-15](../reports/2026-12-15.md)）の中央値
+    （`startup-first-frame` 45.547 ms・`key-to-frame-single` 0.508 ms・`open-large-file-16mib` 53.520 ms）を、5 ms 刻みで
+    実測より速く見せない側（切り上げ）へ丸めた値（#2297）。測った機械と道具は下の 1.3.0 までの値と同じ。ほかの機械では違う値になる。
+    1.3.0 までの文（起動 約 40 ms・16 MiB を開く 約 50 ms）は、
     [docs/quality/speed-adoption-2026-10-18.md](../quality/speed-adoption-2026-10-18.md) の 5 試行の中央値
     （`startup-first-frame` 41.886 ms・`key-to-frame-single` 0.641 ms・`open-large-file-16mib` 49.789 ms）。
     測った機械は施主の PC（Intel Core i9-10850K・NVIDIA GeForce RTX 3090・表示の倍率 125%）、

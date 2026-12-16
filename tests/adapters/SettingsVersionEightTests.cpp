@@ -7,6 +7,7 @@
 #include "EditorSettings.hpp"
 #include "SettingsCodec.hpp"
 #include "SettingsFailure.hpp"
+#include "SettingsReleasedEightTests.hpp"
 #include "SettingsReleasedSevenTests.hpp"
 #include "SettingsReleasedSixTests.hpp"
 #include "SettingsVersion.hpp"
@@ -168,6 +169,8 @@ void verify_settings_v8_codec(Expect expect)
     verify_older_written_as_v8(expect);
     verify_v8_round_trip(expect);
     verify_v8_refusals(expect);
+    // 1.4.0 が書く v8 の見本（#2296・SettingsReleasedEightTests.cpp）。
+    verify_released_v8_codec(expect);
 }
 
 void verify_settings_v8_files(Expect expect, Win32FileAdapter &files, const SettingsPaths &paths)

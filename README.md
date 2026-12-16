@@ -135,7 +135,7 @@ All 125 themes are included in the published v1.0.0.
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
 *new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0),
-*new in 1.4.0* (on main for the next version 1.4.0, not in 1.3.0) or *in review* (an open pull request, not on main). The current
+*new in 1.4.0* (in version 1.4.0 and not in 1.3.0) or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
 
@@ -171,7 +171,10 @@ records in `docs/quality/`.
   - text objects `iw aw iW aW`, quotes, brackets (with the `b` / `B` aliases), `ip ap is as` and `it at`;
   - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r, `.` (also in VISUAL);
     *new in 1.1.0* `:set autoindent` (`ai`, off by default) copies the indent of the current line on Enter in INSERT
-    and on `o` `O` `cc` `S`;
+    and on `o` `O` `cc` `S`; *new in 1.4.0* INSERT `Ctrl-t` `Ctrl-d` (`0 Ctrl-d` `^ Ctrl-d`) indent the line one
+    `shiftwidth` deeper or shallower, and `:set smartindent` (`si`, off by default, saved) indents after a line
+    ending in `{` or starting with a `cinwords` word, puts a typed `}` back at its `{` line's indent and a `#` line
+    at column 0, as in Vim (#2194);
   - `v V` and blockwise `Ctrl-v` (`o O $`, `d x y r`, `I A c C`, `> <`, `~ u U`, block `p P`, `.`), `gv`; a block
     `p P` whose column falls inside a wide character pads before it instead of splitting it;
     VISUAL `J gJ X D Y` and `C R s I A` as in Vim; VISUAL `p P` (characterwise, linewise and blockwise) replace
@@ -183,7 +186,9 @@ records in `docs/quality/`.
     `gn` `gN` select the last search's match (also after an operator: `cgn` + `.` changes the next one),
     `:set ignorecase` / `smartcase`, and Up / Down history on the `:` and search lines (*new in 1.1.0*: Ctrl-U
     deletes what is before the cursor and Ctrl-W the word before it on those lines, and Tab is typed as a
-    character on the search line); matchparen highlights
+    character on the search line; *new in 1.4.0* `Ctrl-R {register}` and `Ctrl-R Ctrl-W` insert a register or the
+    word under the cursor, `Ctrl-B` `Ctrl-E` go to the start and end, Ctrl+← → move by words and `Ctrl-P`
+    `Ctrl-N` walk the history, and `@:` repeats the last `:` command, which the read-only register `":` holds, #2192); matchparen highlights
     the partner bracket (on by default); patterns (shared by search and `:s`) take a `magic` subset with `*`
     and the multis on one atom `\+ \= \? \{n} \{n,} \{,m} \{n,m}` and the shortest `\{-n,m}`
     ([ADR 0184](docs/adr/0184-vim-pattern-syntax-grows-in-stages.md) stage 1), the alternation `\|`, a multi
@@ -224,7 +229,7 @@ records in `docs/quality/`.
     still does); the saved bytes stay the same, lines added in Vim mode after deleting every line end in a
     break as in Vim, and text typed into an empty file is saved without one, as Nib has no `fixeol`
     ([ADR 0188](docs/adr/0188-vim-mode-sees-the-body-without-the-final-line-break.md));
-  - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts ww`), several arguments in one line
+  - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts ww si`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
     of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
