@@ -96,6 +96,7 @@ class EditorState final
     // 変換中の文字列は本文の外にある（ADR 0014 の決定 2）。変換していない間は空。
     [[nodiscard]] const std::optional<core::Composition> &composition() const noexcept;
     [[nodiscard]] std::optional<FileFailure> last_failure() const noexcept;
+    // 参照は次の with_settings まで。設定を変えた後は読み直す（#2307）。
     [[nodiscard]] const core::EditorSettings &settings() const noexcept;
     [[nodiscard]] const core::ThemeCatalog &themes() const noexcept;
     [[nodiscard]] EditorState with_themes(core::ThemeCatalog themes) const;
