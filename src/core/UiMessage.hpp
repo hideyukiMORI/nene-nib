@@ -676,6 +676,8 @@ enum class UiMessage : std::uint16_t
     notice_reloaded,
     notice_reload_untitled,
     notice_reload_too_large,
+    // `:r {file}` の読みが裏へ回る大きさ（#2320・`:e!` の読み直しと同じ 64 MiB）。
+    notice_read_too_large,
     notice_outside_tab_changed,
     // 起動画面を放置したときの遊びの演出の設定の行（ADR 0203 の決定 7.1・#2205）。
     settings_idle_play_name,

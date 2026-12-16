@@ -20,6 +20,7 @@
 #include "ExDocumentVerb.hpp"
 #include "ExFormatRequest.hpp"
 #include "ExLanguageRequest.hpp"
+#include "ExReadRequest.hpp"
 #include "ExResult.hpp"
 #include "ExSyntaxRequest.hpp"
 #include "FileHistory.hpp"
@@ -36,6 +37,7 @@
 #include "PrintJob.hpp"
 #include "PrintPages.hpp"
 #include "QuantityText.hpp"
+#include "ReadLines.hpp"
 #include "ReadingTarget.hpp"
 #include "SaveGuard.hpp"
 #include "SaveState.hpp"
@@ -56,6 +58,7 @@
 #include "Utf16.hpp"
 #include "VimMarkEdits.hpp"
 #include "VimState.hpp"
+#include "VimStepSource.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -817,6 +820,34 @@ std::optional<std::size_t> EditorController::open_tab_of(const core::FilePath &p
         }
     }
     return std::nullopt;
+}
+
+// `:[line]r {file}`（#2320・#2193 の段 3）。ファイル名は `:tabedit {file}` と同じく port が解き、
+// 読みと復号は `:e!` と同じ read_now（開く道と同じ読みの port と判定・復号の 1 本）。読みが裏へ
+// 回る大きさ（64 MiB 超）は `:e!` と同じくまだ読まない。読めないファイルは一覧から開けなかったとき
+// と同じ 1 行の知らせ。本文は LF に写して engine の 1 歩へ渡し、文書の改行の形へ戻すのは効果を
+// 写す道（貼り付けと同じ・D19）。
+std::optional<core::VimRepeatFailure>
+EditorController::read_lines_from(const core::ExReadRequest &request)
+{
+    const auto resolved = ports_.files.resolve(request.path);
+    const core::FilePath path = resolved.has_value() ? resolved.value() : request.path;
+    auto read = read_now(path);
+    if (!read.has_value())
+    {
+        reject(ui_notice(core::UiMessage::notice_read_too_large));
+        return core::VimRepeatFailure::refused;
+    }
+    if (!read.value())
+    {
+        reject(unreached_message(path, 0, state_.display_language()));
+        return core::VimRepeatFailure::refused;
+    }
+    const core::TextBuffer &text = read.value().value().text;
+    std::string body = text.line_ending() == core::LineEnding::lf
+                           ? text.text()
+                           : core::line_endings_converted(text.text(), core::LineEnding::lf);
+    return stepped_vim(VimStepSource{ReadLines{request, std::move(body)}});
 }
 
 // 何も書いていない無題（決定 5 の (b)）。やり直しも含めて編集が 1 つも無いこと。

@@ -2409,8 +2409,8 @@ substitute_result(std::string_view text, std::optional<ExRange> range)
     return result;
 }
 
-// `:d` `:y` と `:g` `:v`（ADR 0168 の段 3a）。range は範囲の字面（無ければ `:d` `:y` は今の行・
-// `:g` は本文の全体）。どれでもなければ値なし。
+// `:d` `:y` と `:g` `:v`（ADR 0168 の段 3a）と行の命令（#2193）と `:r`（#2320）。range は範囲の字面
+// （無ければ `:d` `:y` は今の行・`:g` は本文の全体）。どれでもなければ値なし。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 lines_result(std::string_view text, const std::optional<ExRange> &range)
 {
@@ -2423,6 +2423,17 @@ lines_result(std::string_view text, const std::optional<ExRange> &range)
         ExResult result = edit_command_result(text);
         result.global = std::move(global).value().value();
         result.global.value().range = range;
+        return result;
+    }
+    if (auto read = read_command(text))
+    {
+        if (!read.value())
+        {
+            return std::unexpected(read.value().error());
+        }
+        ExResult result = edit_command_result(text);
+        result.read = std::move(read).value().value();
+        result.read.value().range = range;
         return result;
     }
     auto lines = lines_command(text);
@@ -2916,6 +2927,9 @@ DisplayText ex_failure_message(ExFailure failure)
         return DisplayText::parse("E471: Argument required").value();
     case ExFailure::illegal_character:
         return DisplayText::parse("E539: Illegal character").value();
+    case ExFailure::mark_name_invalid:
+        return DisplayText::parse("E191: Argument must be a letter or forward/backward quote")
+            .value();
     }
     std::unreachable();
 }

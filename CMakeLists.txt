@@ -63,7 +63,7 @@ nenenib_target(nenenib_core core STATIC
     src/core/VimSearch.cpp src/core/VimSearchNotice.cpp src/core/VimSearchObject.cpp src/core/VimSearchWalk.cpp src/core/VimSearchSnapshot.cpp src/core/VimRecordedKeys.cpp
     src/core/EasyMotion.cpp src/core/VimStepEasyMotion.cpp
     src/core/VimStep.cpp src/core/VimStepBlock.cpp src/core/VimStepChange.cpp src/core/VimStepComment.cpp src/core/VimStepCompletion.cpp src/core/VimStepDetail.cpp src/core/VimStepIndent.cpp src/core/VimStepInsert.cpp src/core/VimStepMotions.cpp src/core/VimStepOperators.cpp src/core/VimStepPut.cpp
-    src/core/VimStepRanges.cpp src/core/VimStepRecording.cpp src/core/VimStepReplace.cpp src/core/VimStepRestart.cpp src/core/VimStepSearch.cpp src/core/VimStepSoftTab.cpp src/core/VimStepSubstitute.cpp src/core/VimStepSubstituteConfirm.cpp src/core/VimStepExLines.cpp src/core/VimStepExLineMoves.cpp src/core/VimStepRetab.cpp src/core/VimStepTextObjects.cpp src/core/VimStepVisual.cpp src/core/VimStepNumbers.cpp
+    src/core/VimStepRanges.cpp src/core/VimStepRecording.cpp src/core/VimStepReplace.cpp src/core/VimStepRestart.cpp src/core/VimStepSearch.cpp src/core/VimStepSoftTab.cpp src/core/VimStepSubstitute.cpp src/core/VimStepSubstituteConfirm.cpp src/core/VimStepExLines.cpp src/core/VimStepExLineMoves.cpp src/core/VimStepRetab.cpp src/core/VimStepAlign.cpp src/core/VimStepExPlaces.cpp src/core/VimStepTextObjects.cpp src/core/VimStepVisual.cpp src/core/VimStepNumbers.cpp
     src/core/VimScreenGeometry.cpp src/core/VimCursorCorrect.cpp src/core/VimScreenLine.cpp src/core/VimToplineUpdate.cpp src/core/VimScreenRows.cpp src/core/VimHorizontalScroll.cpp
     src/core/VimTextObjectRange.cpp src/core/VimParagraphObject.cpp src/core/VimParagraphStart.cpp src/core/VimSentenceObject.cpp src/core/VimTagObject.cpp
     src/core/VimVisualRange.cpp src/core/VimVisualReselect.cpp
@@ -235,7 +235,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/TabMenuTests.cpp
     tests/unit/UiTextsTests.cpp
     tests/unit/UiLanguageTests.cpp
-    tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/RetabTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
+    tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/ExLinePlacesTests.cpp tests/unit/RetabTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp
     tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/QuickSuggestTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
     tests/unit/GuideTests.cpp

@@ -19,6 +19,7 @@
 #include "ExPaletteRequest.hpp"
 #include "ExPreviewRequest.hpp"
 #include "ExPrintRequest.hpp"
+#include "ExReadRequest.hpp"
 #include "ExRootRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "ExSyntaxRequest.hpp"
@@ -131,6 +132,9 @@ struct ExResult
     // 状態を見るだけの命令（`:reg` `:ju` `:changes` `:mes` `:f` `:as` `:pw`・#2193 の段 2）。
     // 一覧を開くのと 1 行の知らせを作るのは controller。
     std::optional<ExViewRequest> view = std::nullopt;
+    // `:[line]r[ead] {file}`（#2320・#2193 の段 3）。ファイルを読んで復号するのは controller で、
+    // 行を入れるのは engine の vim_lines_read（`:t` と同じ 1 回の効果）。
+    std::optional<ExReadRequest> read = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

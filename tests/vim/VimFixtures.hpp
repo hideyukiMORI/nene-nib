@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 80dd49743d439aab9417f7b8349bf3fe729e81f0741fc76f750b45b572bd017d / 7717 fixtures
+// fixtures.json: sha256 bd681cac1c0d03b1628f8563af92e560867839d2c0220f11ab5548846888ef79 / 7777 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7717> vim_fixtures{{
+constexpr std::array<VimFixture, 7777> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7729,6 +7729,66 @@ constexpr std::array<VimFixture, 7717> vim_fixtures{{
     {"insert-ctrl-g-big-u-keeps-one-unit", "", "ifoo<C-g>Ubar<Esc>u", "", 1, 1, "", "", std::nullopt},
     {"insert-ctrl-g-esc-cancels-and-stays", "", "ifoo<C-g><Esc>bar<Esc>", "foobar", 1, 6, "", "", std::nullopt},
     {"insert-ctrl-g-unknown-key-is-dropped", "", "ifoo<C-g>xbar<Esc>", "foobar", 1, 6, "", "", std::nullopt},
+    {"ex-align-center-all", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce<CR>", "\t\t\t\t      abc\n\t\t\t\t      de f  \n\t\t\t\t   x\ty\n\n   \n\t\t\t\t      あい", 1, 11, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-align-center-width", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce 20<CR>", "\tabc\n\tde f  \n     x\ty\n\n   \n\tあい", 1, 2, "", "", std::nullopt},
+    {"ex-align-center-narrow", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce 2<CR>", "abc\nde f  \nx\ty\n\n   \nあい", 1, 1, "", "", std::nullopt},
+    {"ex-align-center-number-then-junk", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce 10x<CR>", "   abc\n   de f  \nx\ty\n\n   \n   あい", 1, 4, "", "", std::nullopt},
+    {"ex-align-center-letters-are-zero", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce x<CR>", "\t\t\t\t      abc\n\t\t\t\t      de f  \n\t\t\t\t   x\ty\n\n   \n\t\t\t\t      あい", 1, 11, "", "", std::nullopt},
+    {"ex-align-center-expandtab", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce 20<CR>", "        abc\n        de f  \n     x\ty\n\n   \n        あい", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set expandtab"},
+    {"ex-align-center-current-line", "abc\n   de f  \n\tx\ty\n\n   \nあい", "jj:ce 30<CR>", "abc\n   de f  \n\t  x\ty\n\n   \nあい", 3, 4, "", "", std::nullopt},
+    {"ex-align-center-comment", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":1,2ce 20 \"x<CR>", "\tabc\n\tde f  \n\tx\ty\n\n   \nあい", 1, 2, "", "", std::nullopt},
+    {"ex-align-right-width", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ri 20<CR>", "\t\t abc\n\t\tde f  \n\t      x\ty\n\n   \n\t\tあい", 1, 4, "", "", std::nullopt},
+    {"ex-align-right-default", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ri<CR>", "\t\t\t\t\t\t\t\t\t     abc\n\t\t\t\t\t\t\t\t\t    de f  \n\t\t\t\t\t\t\t\t      x\ty\n\n   \n\t\t\t\t\t\t\t\t\t    あい", 1, 15, "", "", std::nullopt},
+    {"ex-align-right-embedded-tab", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":3ri 10<CR>", "abc\n   de f  \n      x\ty\n\n   \nあい", 1, 1, "", "", std::nullopt},
+    {"ex-align-right-wide-characters", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":6ri 10<CR>", "abc\n   de f  \n\tx\ty\n\n   \n      あい", 1, 1, "", "", std::nullopt},
+    {"ex-align-right-expandtab", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ri 20<CR>", "                 abc\n                de f  \n              x\ty\n\n   \n                あい", 1, 18, "", "", std::nullopt, std::nullopt, std::nullopt, "set expandtab"},
+    {"ex-align-left-zero", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%le<CR>", "abc\nde f  \nx\ty\n\n\nあい", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-align-left-four", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%le 4<CR>", "    abc\n    de f  \n    x\ty\n    \n    \n    あい", 1, 5, "", "", std::nullopt},
+    {"ex-align-left-twelve", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%le 12<CR>", "\t    abc\n\t    de f  \n\t    x\ty\n\t    \n\t    \n\t    あい", 1, 6, "", "", std::nullopt},
+    {"ex-align-left-twelve-expandtab", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%le 12<CR>", "            abc\n            de f  \n            x\ty\n            \n            \n            あい", 1, 13, "", "", std::nullopt, std::nullopt, std::nullopt, "set expandtab"},
+    {"ex-align-left-negative", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%le -2<CR>", "abc\nde f  \nx\ty\n\n\nあい", 1, 1, "", "", std::nullopt},
+    {"ex-align-caret-first-non-blank", "abc\n   de f  \n\tx\ty\n\n   \nあい", "jl:%ce 10<CR>", "   abc\n   de f  \nx\ty\n\n   \n   あい", 2, 4, "", "", std::nullopt},
+    {"ex-align-caret-outside-range", "abc\n   de f  \n\tx\ty\n\n   \nあい", "G:1,2ce 20<CR>", "\tabc\n\tde f  \n\tx\ty\n\n   \nあい", 6, 1, "", "", std::nullopt},
+    {"ex-align-undo-caret-inside", "abc\n   de f  \n\tx\ty\n\n   \nあい", "jl:%ce 10<CR>u", "abc\n   de f  \n\tx\ty\n\n   \nあい", 2, 2, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, true, false}},
+    {"ex-align-undo-caret-outside", "abc\n   de f  \n\tx\ty\n\n   \nあい", "G:2ce 10<CR>u", "abc\n   de f  \n\tx\ty\n\n   \nあい", 2, 4, "", "", std::nullopt},
+    {"ex-align-undo-caret-just-above", "abc\n   de f  \n\tx\ty\n\n   \nあい", "jjl:4,5le 3<CR>u", "abc\n   de f  \n\tx\ty\n\n   \nあい", 3, 2, "", "", std::nullopt},
+    {"ex-align-blank-lines-only", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":4,5ce<CR>", "abc\n   de f  \n\tx\ty\n\n   \nあい", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-align-blank-lines-undo", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":4,5ce<CR>u", "abc\n   de f  \n\tx\ty\n\n   \nあい", 4, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, true, false}},
+    {"ex-align-unchanged-line", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":1le<CR>", "abc\n   de f  \n\tx\ty\n\n   \nあい", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-align-last-change-mark", "abc\n   de f  \n\tx\ty\n\n   \nあい", "G:2,3ri 20<CR>gg`.", "abc\n\t\tde f  \n\t      x\ty\n\n   \nあい", 2, 1, "", "", std::nullopt},
+    {"ex-align-global-center", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":g/e\\|y/ce 20<CR>", "abc\n\tde f  \n     x\ty\n\n   \nあい", 3, 6, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-align-global-undo", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":g/e\\|y/ce 20<CR>u", "abc\n   de f  \n\tx\ty\n\n   \nあい", 2, 1, "", "", std::nullopt},
+    {"ex-align-global-left", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":g/^\\s/le<CR>", "abc\nde f  \nx\ty\n\n\nあい", 5, 1, "", "", std::nullopt},
+    {"ex-align-global-right-context", "abc\n   de f  \n\tx\ty\n\n   \nあい", "G:g/e/ri 30<CR>``", "abc\n\t\t\t  de f  \n\tx\ty\n\n   \nあい", 6, 1, "", "", std::nullopt},
+    {"ex-align-global-last-change", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":g/e\\|y/ri 30<CR>gg`.", "abc\n\t\t\t  de f  \n\t\t      x\ty\n\n   \nあい", 3, 1, "", "", std::nullopt},
+    {"ex-mark-ma-first-non-blank", "a\n  bb\n\tccc\nd", ":3ma x<CR>gg`x", "a\n  bb\n\tccc\nd", 3, 2, "", "", std::nullopt},
+    {"ex-mark-k-no-space", "a\n  bb\n\tccc\nd", ":ka<CR>G`a", "a\n  bb\n\tccc\nd", 1, 1, "", "", std::nullopt},
+    {"ex-mark-k-line", "a\n  bb\n\tccc\nd", ":3kb<CR>gg'b", "a\n  bb\n\tccc\nd", 3, 2, "", "", std::nullopt},
+    {"ex-mark-k-range-last-line", "a\n  bb\n\tccc\nd", ":2,3k c<CR>gg`c", "a\n  bb\n\tccc\nd", 3, 2, "", "", std::nullopt},
+    {"ex-mark-comment", "a\n  bb\n\tccc\nd", ":4mar x \"y<CR>gg`x", "a\n  bb\n\tccc\nd", 4, 1, "", "", std::nullopt},
+    {"ex-mark-context-quote", "a\n  bb\n\tccc\nd", ":3ma '<CR>gg``", "a\n  bb\n\tccc\nd", 3, 2, "", "", std::nullopt},
+    {"ex-mark-uppercase-kept", "a\n  bb\n\tccc\nd", "jj:ma A<CR>", "a\n  bb\n\tccc\nd", 3, 1, "", "", std::nullopt},
+    {"ex-mark-digit-kept", "a\n  bb\n\tccc\nd", "jj:ma 1<CR>", "a\n  bb\n\tccc\nd", 3, 1, "", "", std::nullopt},
+    {"ex-mark-caret-stays", "a\n  bb\n\tccc\nd", "jjl:1ma q<CR>", "a\n  bb\n\tccc\nd", 3, 2, "", "", std::nullopt},
+    {"ex-mark-global-last-line", "a\n  bb\n\tccc\nd", ":g/b\\|d/k z<CR>gg`z", "a\n  bb\n\tccc\nd", 4, 1, "", "", std::nullopt},
+    {"ex-mark-global-caret", "a\n  bb\n\tccc\nd", ":g/b\\|c/ma y<CR>", "a\n  bb\n\tccc\nd", 3, 1, "", "", std::nullopt},
+    {"ex-mark-global-context", "a\n  bb\n\tccc\nd", "jj:g/a\\|b/k q<CR>``", "a\n  bb\n\tccc\nd", 3, 1, "", "", std::nullopt},
+    {"ex-goto-default-is-one", "a\n  bb\nあいう\nd", "jj:go<CR>", "a\n  bb\nあいう\nd", 1, 1, "", "", std::nullopt},
+    {"ex-goto-count", "a\n  bb\nあいう\nd", ":go 5<CR>", "a\n  bb\nあいう\nd", 2, 3, "", "", std::nullopt},
+    {"ex-goto-range", "a\n  bb\nあいう\nd", ":3go<CR>", "a\n  bb\nあいう\nd", 2, 1, "", "", std::nullopt},
+    {"ex-goto-newline", "a\n  bb\nあいう\nd", ":go 2<CR>", "a\n  bb\nあいう\nd", 1, 1, "", "", std::nullopt},
+    {"ex-goto-past-end", "a\n  bb\nあいう\nd", ":go 100<CR>", "a\n  bb\nあいう\nd", 4, 1, "", "", std::nullopt},
+    {"ex-goto-past-end-keeps-line-end", "a\n  bb\n\tccc\nd", ":go 100<CR>k", "a\n  bb\n\tccc\nd", 3, 4, "", "", std::nullopt},
+    {"ex-goto-middle-of-character", "a\n  bb\nあいう\nd", ":go 10<CR>", "a\n  bb\nあいう\nd", 3, 1, "", "", std::nullopt},
+    {"ex-goto-character-start", "a\n  bb\nあいう\nd", ":go 11<CR>", "a\n  bb\nあいう\nd", 3, 4, "", "", std::nullopt},
+    {"ex-goto-range-and-count", "a\n  bb\nあいう\nd", ":3go 7<CR>", "a\n  bb\nあいう\nd", 2, 4, "", "", std::nullopt},
+    {"ex-goto-last-line-number", "a\n  bb\nあいう\nd", ":$go<CR>", "a\n  bb\nあいう\nd", 2, 2, "", "", std::nullopt},
+    {"ex-goto-current-line-number", "a\n  bb\nあいう\nd", "jj:.go<CR>", "a\n  bb\nあいう\nd", 2, 1, "", "", std::nullopt},
+    {"ex-goto-zero", "a\n  bb\nあいう\nd", ":0go<CR>", "a\n  bb\nあいう\nd", 1, 1, "", "", std::nullopt},
+    {"ex-goto-large-range", "a\n  bb\nあいう\nd", ":100go<CR>", "a\n  bb\nあいう\nd", 4, 1, "", "", std::nullopt},
+    {"ex-goto-offset", "a\n  bb\nあいう\nd", ":.+2go<CR>", "a\n  bb\nあいう\nd", 2, 1, "", "", std::nullopt},
+    {"ex-goto-jump-back", "a\n  bb\nあいう\nd", "jj:go 5<CR>``", "a\n  bb\nあいう\nd", 3, 1, "", "", std::nullopt},
+    {"ex-goto-comment", "a\n  bb\nあいう\nd", ":got 3 \"c<CR>", "a\n  bb\nあいう\nd", 2, 1, "", "", std::nullopt},
 }};
 } // namespace nenenib::tests
 // clang-format on

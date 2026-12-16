@@ -4,6 +4,7 @@
 #include "ExGlobalRequest.hpp"
 #include "ExLineRequest.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExReadRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
@@ -308,6 +309,13 @@ vim_completion_reoffered(const VimState &state,
 // N fewer lines / N lines yanked を報せる。鍵ではないので `.` とマクロの記録には積まない。
 [[nodiscard]] VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
                                        const ExLinesRequest &request);
+
+// Ex の `:[line]r[ead] {file}` の 1 歩（#2320・#2193 の段 3）。body は controller が読んで復号し、
+// LF に写したファイルの本文（空なら何もしない）。行き先の行の下（0 は 1 行目の上）へ 1 回の効果で
+// 入れ、キャレットは入れた最初の行の最初の非空白、undo の戻り先は `:t` と同じ規則（窓の Vim 9.1 の
+// 実測）。文書の上限を超えるなら too_large。
+[[nodiscard]] VimStep vim_lines_read(const VimState &state, const VimEditorView &view,
+                                     const ExReadRequest &request, std::string_view body);
 
 // Ex の `:[range]g/{pat}/{cmd}` `:g!` `:v` の 1 歩（ADR 0168 の決定 5・段
 // 3a）。範囲（既定は全体）の 行を 1 回走って当たる（`:v` は当たらない）行の集合を決め、`:d`
