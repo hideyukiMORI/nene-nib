@@ -31,6 +31,10 @@ class DeviceWarmup final
     // 待たされるため（ADR 0132 の決定 1）。stop が立っていれば作らず、event だけ立てる。
     // stop の印は bool で受ける（<stop_token> は adapters/win32 の外に置かない・CPP-013）。
     void make(bool stop_requested);
+    // #2301 の段 3 の実験 S3: make の 2 段を分けて呼ぶ口（間に文字の部品の先読みを挟む）。
+    // make は make_provisional と make_real を続けて呼ぶ。
+    void make_provisional(bool stop_requested);
+    void make_real(bool stop_requested);
     // A を待ち、WARP の device を 1 回だけ渡す（factory は空）。
     // 2 回目以降と、作れなかったときは空。
     [[nodiscard]] std::optional<WarmedDevice> take_provisional();

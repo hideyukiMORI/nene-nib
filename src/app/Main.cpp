@@ -13,6 +13,7 @@
 #include "ServerSearch.hpp"
 #include "SystemFontFamilies.hpp"
 #include "TemporaryFiles.hpp"
+#include "TextWarmup.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "Utf16.hpp"
@@ -291,7 +292,11 @@ void make_device_first(nenenib::adapters::win32::Win32Worker &worker,
         [&warmup](const std::stop_token &stop)
         {
             nib_adapters::arm_last_resort_thread();
-            warmup.make(stop.stop_requested());
+            // #2301 の段 3 の実験 S3: WARP を渡した後、本物の前に文字の部品を先に起こす（UI は
+            // 待たない・本物の device は先読みの分だけ遅れる）。
+            warmup.make_provisional(stop.stop_requested());
+            nenenib::ui::win32::warm_text_stack(stop.stop_requested());
+            warmup.make_real(stop.stop_requested());
         });
 }
 

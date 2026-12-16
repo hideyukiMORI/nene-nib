@@ -43,6 +43,12 @@ DeviceWarmup::DeviceWarmup()
 // 段ごとに、渡す口（event）が無ければ作らない（渡せない device を作らない）。
 void DeviceWarmup::make(bool stop_requested)
 {
+    make_provisional(stop_requested);
+    make_real(stop_requested);
+}
+
+void DeviceWarmup::make_provisional(bool stop_requested)
+{
     if (provisional_ready_)
     {
         if (!stop_requested)
@@ -51,6 +57,10 @@ void DeviceWarmup::make(bool stop_requested)
         }
         static_cast<void>(SetEvent(provisional_ready_.get()));
     }
+}
+
+void DeviceWarmup::make_real(bool stop_requested)
+{
     if (!ready_)
     {
         return;
