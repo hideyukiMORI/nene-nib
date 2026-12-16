@@ -20,6 +20,7 @@
 #include "EditorSettings.hpp"
 #include "ExplorerView.hpp"
 #include "ExplorerWidth.hpp"
+#include "FrameWait.hpp"
 #include "FullPreviewBody.hpp"
 #include "GuideContext.hpp"
 #include "GuideKeyWidth.hpp"
@@ -2885,9 +2886,11 @@ std::expected<void, RenderFailure> Direct2DRenderer::render(const application::E
         return formatted;
     }
     // flip model の待機可能オブジェクトで、描く前に 1 frame ぶんだけ待つ（ADR 0007 の追補・#888）。
-    if (WaitForSingleObjectEx(latency_.get(), latency_timeout_milliseconds, TRUE) != WAIT_OBJECT_0)
+    // 窓のスレッドに APC を積む物は無いので alertable にしない（ADR 0133 の 2026-12-15 の追補）。
+    if (frame_wait_of(WaitForSingleObjectEx(latency_.get(), latency_timeout_milliseconds, FALSE)) !=
+        FrameWait::signaled)
     {
-        return std::unexpected(RenderFailure::swap_chain);
+        return std::unexpected(detail::missed_frame_failure(*device_.Get()));
     }
     const auto acquired = acquire_surface();
     if (!acquired)

@@ -12,6 +12,9 @@
 #include "Milestone.hpp"
 #include "PointerPress.hpp"
 #include "PreviewScrollSettled.hpp"
+#include "RenderFault.hpp"
+#include "RenderNext.hpp"
+#include "RenderStep.hpp"
 #include "RgbColor.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarWidth.hpp"
@@ -52,6 +55,25 @@ constexpr wchar_t class_name[] = L"NeNeNib.Editor";
 }
 
 constexpr wchar_t title_suffix[] = L" - NeNe Nib";
+
+// 描画の失敗の種類を application の分け方へ写す（ADR 0133 の 2026-12-15 の追補）。
+[[nodiscard]] constexpr application::RenderFault render_fault_of(RenderFailure failure) noexcept
+{
+    switch (failure)
+    {
+    case RenderFailure::device_lost:
+        return application::RenderFault::device_lost;
+    case RenderFailure::frame_wait:
+        return application::RenderFault::frame_wait;
+    case RenderFailure::device_creation:
+    case RenderFailure::swap_chain:
+    case RenderFailure::composition:
+    case RenderFailure::direct2d:
+    case RenderFailure::directwrite:
+        break;
+    }
+    return application::RenderFault::other;
+}
 
 // 裏の仕事の「届いた」の合図（ADR 0062 の決定 7）。番号を持つのはここだけ。
 constexpr UINT work_message = WM_APP + 1;
@@ -125,6 +147,7 @@ EditorWindow::EditorWindow(HINSTANCE instance, application::EditorController &co
 EditorWindow::~EditorWindow()
 {
     renderer_.reset();
+    covering_renderer_.reset();
     if (window_ != nullptr)
     {
         DestroyWindow(window_);
@@ -237,12 +260,20 @@ std::expected<void, WindowFailure> EditorWindow::start_rendering()
     // 帯の幅は最初の描画の前に知らせる（アクティブなタブが見える送り量に直る・ADR 0056 の決定 8）。
     static_cast<void>(controller_.apply(application::TitleBarWidth{title_bar_width()}));
     static_cast<void>(controller_.apply(body_view()));
-    if (!draw_frame(RepaintCause::other))
+    // frame の待ちが立たないだけなら renderer を残して描き直しを積み直す（作り直しの後も同じ数え・
+    // ADR 0133 の 2026-12-15 の追補）。
+    const auto drawn = draw_frame(RepaintCause::other);
+    if (!drawn && step_after(drawn.error()) != application::RenderStep::skip_frame)
     {
         return std::unexpected(WindowFailure::render);
     }
-    // 本窓に描けたら、仮の renderer の残した子窓（作れなかった・device lost の後）を外す。
-    if (!renderer_->provisional())
+    if (drawn)
+    {
+        retire_cover();
+    }
+    // 本窓に結んだら、仮の renderer の残した子窓（作れなかった・device lost の後）を外す。
+    // 差し替えの途中で仮の renderer が子窓に描いている間は、本窓に描けた frame が外す。
+    if (!renderer_->provisional() && covering_renderer_ == nullptr)
     {
         cover_.reset();
     }
@@ -731,6 +762,7 @@ std::expected<void, RenderFailure> EditorWindow::draw_frame(RepaintCause cause)
     }
     if (drawn)
     {
+        skipped_frames_ = 0;
         presented_.presented(frame.display_pending, timing_);
         if (application::composing(frame))
         {
@@ -768,15 +800,46 @@ void EditorWindow::present(RepaintCause cause)
     const auto drawn = draw_frame(cause);
     if (drawn)
     {
+        // ふだんの frame は比べ 1 つで返る（差し替えの途中だけ子窓を外す）。
+        if (covering_renderer_ != nullptr)
+        {
+            retire_cover();
+        }
         return;
     }
-    // device lost だけは作り直して 1 回だけやり直す。それ以外と 2 度目の失敗は終わりへ（ADR 0007 /
-    // ADR 0133）。recover は古い renderer を先に解放する。同じ HWND に DComp の target を 2 つ
-    // 作らない（ADR 0132 の決定 6）。
-    if (drawn.error() != RenderFailure::device_lost || !recover())
+    follow_failed_frame(drawn.error());
+}
+
+application::RenderStep EditorWindow::step_after(RenderFailure failure)
+{
+    const auto next = application::render_step(render_fault_of(failure), skipped_frames_);
+    skipped_frames_ = next.skipped_frames;
+    if (next.step == application::RenderStep::skip_frame)
     {
-        abandon();
+        invalidate(RepaintCause::other);
     }
+    return next.step;
+}
+
+void EditorWindow::follow_failed_frame(RenderFailure failure)
+{
+    // device lost と、frame の待ちが続けて立たなかったときは作り直して 1 回だけやり直す。それ以外と
+    // 作り直しの後の失敗は終わりへ（ADR 0007 / ADR 0133 とその 2026-12-15 の追補）。recover は古い
+    // renderer を先に解放する。同じ HWND に DComp の target を 2 つ作らない（ADR 0132 の決定 6）。
+    switch (step_after(failure))
+    {
+    case application::RenderStep::skip_frame:
+        return;
+    case application::RenderStep::recover:
+        if (recover())
+        {
+            return;
+        }
+        break;
+    case application::RenderStep::abandon:
+        break;
+    }
+    abandon();
 }
 
 bool EditorWindow::provisional() const noexcept
@@ -801,24 +864,36 @@ void EditorWindow::adopt_device()
         abandon();
         return;
     }
-    auto provisional_renderer =
+    // 仮の renderer は子窓に結んだまま残し、本窓に描けた frame が retire_cover で外す。frame の
+    // 待ちで飛ばした間も子窓の絵が見える（ADR 0133 の 2026-12-15 の追補・#2287 のレビュー m1）。
+    covering_renderer_ =
         std::exchange(renderer_, std::make_unique<Direct2DRenderer>(std::move(adopted).value()));
+    // 子窓（WARP）で数えた待ちの切れは本物の device へ持ち越さない（#2287 のレビュー 2 の n1）。
+    skipped_frames_ = 0;
     const auto drawn = draw_frame(RepaintCause::other);
-    if (drawn)
+    if (!drawn)
     {
-        // 待てなくても差し替えは続ける（子窓を壊すのが 1 frame 早まるだけ）。Commit の取り込みの
-        // 後に DWM の次の合成も待つ。Commit だけでは子窓が消えた直後の 1 frame に Mica が見えた
-        // （verify-window の差し替えの標本・ADR 0132 の限界）。
-        static_cast<void>(renderer_->wait_for_commit());
-        static_cast<void>(DwmFlush());
-        timing_.mark(core::Milestone::device_adopted);
+        follow_failed_frame(drawn.error());
+        return;
     }
-    provisional_renderer.reset();
+    retire_cover();
+}
+
+void EditorWindow::retire_cover()
+{
+    // 差し替えの途中でなければ何もしない（起動と作り直しの frame）。
+    if (covering_renderer_ == nullptr)
+    {
+        return;
+    }
+    // 待てなくても差し替えは続ける（子窓を壊すのが 1 frame 早まるだけ）。Commit の取り込みの
+    // 後に DWM の次の合成も待つ。Commit だけでは子窓が消えた直後の 1 frame に Mica が見えた
+    // （verify-window の差し替えの標本・ADR 0132 の限界）。
+    static_cast<void>(renderer_->wait_for_commit());
+    static_cast<void>(DwmFlush());
+    timing_.mark(core::Milestone::device_adopted);
+    covering_renderer_.reset();
     cover_.reset();
-    if (!drawn && (drawn.error() != RenderFailure::device_lost || !recover()))
-    {
-        abandon();
-    }
 }
 
 bool EditorWindow::recover()
@@ -862,6 +937,7 @@ void EditorWindow::abandon()
     }
     rendering_failed_ = true;
     renderer_.reset();
+    covering_renderer_.reset();
     if (window_ == nullptr)
     {
         return;

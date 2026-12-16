@@ -5,9 +5,11 @@
 #include "LayoutRect.hpp"
 #include "LineView.hpp"
 #include "Palette.hpp"
+#include "RenderFailure.hpp"
 #include "RgbaColor.hpp"
 
 #include <d2d1.h>
+#include <d3d11.h>
 
 #include <cstdint>
 
@@ -30,4 +32,7 @@ namespace nenenib::ui::win32::detail
 // （ADR 0139 の決定 5）。行の描画と印の 1 パスが同じ 1 本を通る。
 [[nodiscard]] core::LayoutRect line_area(const core::BodyLayout &body,
                                          const application::LineView &line);
+// render の frame の待ちが立たなかったときの失敗の種類（ADR 0133 の 2026-12-15 の追補・#2287）。
+// device が外れていれば device lost（作り直しの道）、生きていれば frame_wait。
+[[nodiscard]] RenderFailure missed_frame_failure(ID3D11Device &device);
 } // namespace nenenib::ui::win32::detail

@@ -206,7 +206,7 @@ v8 は v7 の全部の鍵に、`list_space` の後ろの Vim の字下げと移�
 ### 本窓を壊すのは `leave` だけ。描画を失っても「保存しますか」を通す
 
 `DestroyWindow(window_)` を呼ぶのは `EditorWindow::leave` の 1 か所（デストラクタの作りかけの後始末を除く）。終わり方ごとの未保存の扱いは application の `exit_plan(ExitCause, 未保存の数)` が決め、ui は値に従うだけ（ADR 0133）。OS の終了（`WM_QUERYENDSESSION`）は未保存があれば `ShutdownBlockReasonCreate` で止め、`end_window` を通さず窓を壊さない。
-描画の失敗は `recover()`（古い renderer を先に解放して `start_rendering`）で 1 回だけ作り直し（`present` は device lost のときだけ、サイズ・DPI・文字組みは失敗の種類を問わず）、だめなら `abandon()` が取消の無い「描画できなくなったので閉じます。保存しますか。」を通して `leave(SessionEnd::rendering_lost)` する。
+描画の失敗は `recover()`（古い renderer を先に解放して `start_rendering`）で 1 回だけ作り直し（`present` は device lost のときと、frame の待ちが立たずに続けて 3 回飛ばした後・それまでは frame を飛ばして描き直しを積み直す。決めるのは application の `render_step` の 1 本・ADR 0133 の 2026-12-15 の追補。サイズ・DPI・文字組みは失敗の種類を問わず）、だめなら `abandon()` が取消の無い「描画できなくなったので閉じます。保存しますか。」を通して `leave(SessionEnd::rendering_lost)` する。
 
 ### 一時ファイルは `<target>.nib-tmp-<pid>-<n>` を `CREATE_NEW` で作り、置き換えが成功した後に残骸を回収する
 

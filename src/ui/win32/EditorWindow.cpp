@@ -99,6 +99,9 @@ void EditorWindow::resize()
     RECT client{};
     GetClientRect(window_, &client);
     // 差し替えの前は子窓を client に合わせてから、そこに結んだ swap chain を合わせる（決定 5）。
+    // 差し替えの後に本窓の最初の frame を待つ間（covering_renderer_ を持つ間）は
+    // 子窓だけを合わせ、子窓の WARP の swap chain は合わせない（起動直後の最長数秒・
+    // ADR 0133 の 2026-12-15 の追補）。
     if (cover_ != nullptr)
     {
         cover_->resize(client);

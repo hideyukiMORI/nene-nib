@@ -5,7 +5,11 @@
 #include "EditorFrame.hpp"
 #include "LayoutRect.hpp"
 #include "LineView.hpp"
+#include "RenderFailure.hpp"
 #include "RgbaColor.hpp"
+
+#include <d3d11.h>
+#include <winerror.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -73,5 +77,12 @@ core::LayoutRect line_area(const core::BodyLayout &body, const application::Line
     return core::LayoutRect{
         body.content.left + left, row_pixel(body, line.screen_row), body.content.right,
         row_pixel(body, line.screen_row + static_cast<std::int64_t>(line.screen_rows))};
+}
+
+RenderFailure missed_frame_failure(ID3D11Device &device)
+{
+    // 一時の GPU の停止は device が生きたまま待ちだけが切れる。
+    return FAILED(device.GetDeviceRemovedReason()) ? RenderFailure::device_lost
+                                                   : RenderFailure::frame_wait;
 }
 } // namespace nenenib::ui::win32::detail
