@@ -35,6 +35,7 @@
 #include "SettingsVersionSixTests.hpp"
 #include "ShellRegistration.hpp"
 #include "ShellRegistrationStatus.hpp"
+#include "SymbolicLinkSaveTests.hpp"
 #include "TemporaryFiles.hpp"
 #include "TemporaryTestDirectory.hpp"
 #include "TextEncoding.hpp"
@@ -2175,6 +2176,7 @@ void verify_files(Win32FileAdapter &files, Win32CodePageAdapter &code_pages)
     verify_shift_jis_file(files, code_pages);
     verify_replacement(files);
     nenenib::tests::adapters::verify_file_identity(expect, files);
+    nenenib::tests::adapters::verify_symbolic_link_saves(expect, files);
     verify_failures(files);
     verify_create_only(files);
     verify_resolved_write(files);
