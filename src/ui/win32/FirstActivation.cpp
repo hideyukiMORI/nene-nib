@@ -24,8 +24,8 @@ int first_show_command(bool maximized, std::optional<WORD> requested) noexcept
     return SW_SHOWNOACTIVATE;
 }
 
-bool activates_after_first_frame(int shown, HWND before, HWND now, HWND self) noexcept
+bool activates_after_first_frame(int shown) noexcept
 {
-    return shown == SW_SHOWNOACTIVATE && (now == nullptr || now == before || now == self);
+    return shown == SW_SHOWNOACTIVATE;
 }
 } // namespace nenenib::ui::win32

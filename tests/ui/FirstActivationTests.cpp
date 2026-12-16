@@ -1,20 +1,12 @@
 #include "FirstActivation.hpp"
 #include "WindowChecks.hpp"
 
-#include <bit>
-#include <cstdint>
 #include <optional>
 
 namespace nenenib::tests::ui
 {
 namespace
 {
-// 窓の HANDLE は比べるだけなので、作らずに値で用意する。
-HWND handle(std::uintptr_t value)
-{
-    return std::bit_cast<HWND>(value);
-}
-
 void verify_first_show()
 {
     using nenenib::ui::win32::first_show_command;
@@ -38,20 +30,9 @@ void verify_first_show()
 void verify_activation_after_first_frame()
 {
     using nenenib::ui::win32::activates_after_first_frame;
-    const HWND self = handle(0x10);
-    const HWND launcher = handle(0x20);
-    const HWND elsewhere = handle(0x30);
-    expect(activates_after_first_frame(SW_SHOWNOACTIVATE, launcher, launcher, self),
-           "the launcher still in front lets the window come forward after the first frame");
-    expect(activates_after_first_frame(SW_SHOWNOACTIVATE, launcher, nullptr, self) &&
-               activates_after_first_frame(SW_SHOWNOACTIVATE, nullptr, nullptr, self),
-           "no window in front also lets it come forward");
-    expect(activates_after_first_frame(SW_SHOWNOACTIVATE, launcher, self, self),
-           "a window already in front asks again harmlessly");
-    expect(!activates_after_first_frame(SW_SHOWNOACTIVATE, launcher, elsewhere, self),
-           "a person who moved to another window before the first frame keeps it");
-    expect(!activates_after_first_frame(SW_SHOWMAXIMIZED, launcher, launcher, self) &&
-               !activates_after_first_frame(SW_SHOW, launcher, launcher, self),
+    expect(activates_after_first_frame(SW_SHOWNOACTIVATE),
+           "a window shown without activating asks to come forward after the first frame");
+    expect(!activates_after_first_frame(SW_SHOWMAXIMIZED) && !activates_after_first_frame(SW_SHOW),
            "a window shown activated (maximized or named by the launcher) is not brought forward");
 }
 } // namespace

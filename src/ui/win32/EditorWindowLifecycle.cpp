@@ -199,7 +199,6 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     // ドライバの初期化で 160 ms 掛かるので、その前に窓を見せる（ADR 0013 と追補 #1488）。
     // 活性化（IME の文脈の生成）は最初の frame の後へ回す（ADR 0013 の追補 2026-12-16・#895）。
     first_show_ = first_show_command(shown_maximized(fit), requested_show());
-    foreground_before_show_ = GetForegroundWindow();
     ShowWindow(window_, first_show_);
     timing_.mark(core::Milestone::window_shown);
     // 最初のフレームまで renderer_ は無い。来た入力は門が捨てる（ADR 0013 の決定 5）。
@@ -780,11 +779,10 @@ void EditorWindow::signal_first_frame()
 
 void EditorWindow::activate_after_first_frame()
 {
-    // 拒まれたら何もしない（Windows の標準のまま・タスクバーが点滅し得る）。入力の列を繋ぐ
-    // （AttachThreadInput）などで無理に奪わない。前に出し終えた所を節目 window_activated に打つ。
-    if (activates_after_first_frame(first_show_, foreground_before_show_, GetForegroundWindow(),
-                                    window_) &&
-        SetForegroundWindow(window_) != FALSE)
+    // 許すかは OS の判定に任せ、拒まれたら何もしない（Windows の標準のまま・タスクバーが点滅し
+    // 得る）。入力の列を繋ぐ（AttachThreadInput）などで無理に奪わない。前に出し終えた所を節目
+    // window_activated に打つ。
+    if (activates_after_first_frame(first_show_) && SetForegroundWindow(window_) != FALSE)
     {
         timing_.mark(core::Milestone::window_activated);
     }

@@ -16,9 +16,8 @@ namespace nenenib::ui::win32
 // requested は STARTF_USESHOWWINDOW が立っているときの wShowWindow（無ければ空）。
 [[nodiscard]] int first_show_command(bool maximized, std::optional<WORD> requested) noexcept;
 
-// 最初の frame の後に SetForegroundWindow を呼ぶか。活性化せずに見せた窓だけで、見せる直前の
-// 前面の窓（before）が今も前面か、前面の窓が無いか、自分が既に前面のときだけ真。使う人が最初の
-// frame までに別の窓へ移っていたら呼ばない（後から奪わず、タスクバーも点滅させない）。
-[[nodiscard]] bool activates_after_first_frame(int shown, HWND before, HWND now,
-                                               HWND self) noexcept;
+// 最初の frame の後に SetForegroundWindow を呼ぶか。この起動で活性化せずに見せた窓だけ真。
+// 許すかは OS の前面化の判定に任せる（前面の窓での条件は付けない。起動元がすぐ消える形で前へ
+// 出なくなった・ADR 0013 の追補 2026-12-16 の 5）。
+[[nodiscard]] bool activates_after_first_frame(int shown) noexcept;
 } // namespace nenenib::ui::win32
