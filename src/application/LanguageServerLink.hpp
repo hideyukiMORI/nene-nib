@@ -9,6 +9,7 @@
 #include "PendingLspRequest.hpp"
 #include "ServerAbilities.hpp"
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -32,6 +33,11 @@ inline constexpr std::size_t language_server_kept_revisions = 16;
 // 1 席で覚えておく進み具合の token の数（ADR 0160 の 2026-11-22 の追補）。超えたら最も前に
 // 動いた token を忘れる（end の届かない token で列が伸びない）。
 inline constexpr std::size_t language_server_progress_limit = 8;
+// 補完の確定で `completionItem/resolve` の答えを待つ予算（#2270・ADR 0200 の 2026-12-16 の追補・
+// 設定に出さない定数）。実測（rust-analyzer 1.100.0）の往復の中央値は小さな crate で 3.6 ms・
+// 200 mod の crate で 11.1 ms（最大 16.9 ms）で、大きい方の 3 倍を切りのよい値に上げた。過ぎたら
+// 本体だけを入れる。
+inline constexpr std::chrono::milliseconds completion_resolve_budget{50};
 
 // controller が持つ言語サーバー 1 席とのつながりの控え（ADR 0160 の決定 5・6・2026-11-20 の追補）。
 // 席ごとに 1 つで、language はその子を起こした文書の言語（記録の行の頭と知らせの名前・idle なら

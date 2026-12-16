@@ -316,5 +316,6 @@ void verify_lsp_answers_scope()
     verify_file_uris();
     verify_lsp_snippets();
     verify_completion_edit_plan();
+    verify_completion_resolve_reading();
 }
 } // namespace nenenib::tests

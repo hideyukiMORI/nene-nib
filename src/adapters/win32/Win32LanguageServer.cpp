@@ -1,9 +1,15 @@
 #include "Win32LanguageServer.hpp"
 
+#include "JsonParse.hpp"
 #include "LspFrameFailure.hpp"
 #include "LspFrames.hpp"
+#include "LspIncoming.hpp"
+#include "LspMessages.hpp"
+#include "LspResponse.hpp"
 
 #include <algorithm>
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -86,6 +92,21 @@ void trim_error_output(std::vector<LanguageServerEvent> &events, LanguageServerS
                       const auto *output = std::get_if<ServerErrorOutput>(&event.event);
                       return event.slot == slot && output != nullptr && output->bytes.empty();
                   });
+}
+
+// 本文 body が要求 id への答えか（#2270）。読めない本文は答えでない。
+bool answers(std::string_view body, std::int64_t id)
+{
+    const auto value = core::parse_json(body);
+    if (!value.has_value())
+    {
+        return false;
+    }
+    const auto incoming = core::lsp_incoming(value.value());
+    const auto *response =
+        incoming.has_value() ? std::get_if<core::LspResponse>(&incoming.value()) : nullptr;
+    const auto *number = response != nullptr ? std::get_if<std::int64_t>(&response->id) : nullptr;
+    return number != nullptr && *number == id;
 }
 } // namespace
 
@@ -213,6 +234,76 @@ std::vector<LanguageServerEvent> Win32LanguageServer::collect()
 {
     signalled_ = false;
     return std::exchange(events_, {});
+}
+
+// 届いた答えは先に引き取る（子が終わる前に書いた答えも渡す）。
+std::expected<std::string, application::AnswerWaitFailure>
+Win32LanguageServer::await_answer(LanguageServerSlot slot, std::int64_t id,
+                                  std::chrono::milliseconds budget)
+{
+    const std::size_t index = application::slot_index(slot);
+    const ULONGLONG deadline =
+        GetTickCount64() + static_cast<ULONGLONG>(std::max<std::int64_t>(budget.count(), 0));
+    auto taken = take_answer(slot, id);
+    while (!taken.has_value())
+    {
+        const auto stopped = wait_once(index, deadline);
+        if (stopped.has_value())
+        {
+            return std::unexpected{stopped.value()};
+        }
+        taken = take_answer(slot, id);
+    }
+    return std::move(taken).value();
+}
+
+// await_answer の 1 歩。子が居て送れて期限の前なら、handle が 1 つ立つまで待って回収し値なし。
+// 続けられなければ理由（子が居ない・送れない・立った handle が無いまま期限が来た）。
+std::optional<application::AnswerWaitFailure> Win32LanguageServer::wait_once(std::size_t index,
+                                                                             ULONGLONG deadline)
+{
+    using application::AnswerWaitFailure;
+    if (!children_.at(index) || !writable_.at(index))
+    {
+        return AnswerWaitFailure::ended;
+    }
+    const ULONGLONG now = GetTickCount64();
+    if (now >= deadline)
+    {
+        return AnswerWaitFailure::timed_out;
+    }
+    const std::vector<HANDLE> handles(waitable_.begin(), waitable_.end());
+    const DWORD waited = WaitForMultipleObjects(static_cast<DWORD>(handles.size()), handles.data(),
+                                                FALSE, static_cast<DWORD>(deadline - now));
+    const DWORD at = waited - WAIT_OBJECT_0;
+    if (at >= handles.size())
+    {
+        return waited == WAIT_TIMEOUT ? AnswerWaitFailure::timed_out : AnswerWaitFailure::ended;
+    }
+    completed(handles[at]);
+    return std::nullopt;
+}
+
+// 席 slot の要求 id の答えを列から外して返す（無ければ値なし）。列が空になったら合図の印も戻す
+// （出した合図の collect は空を受けるだけ・stop と同じ）。
+std::optional<std::string> Win32LanguageServer::take_answer(LanguageServerSlot slot,
+                                                            std::int64_t id)
+{
+    const auto found = std::ranges::find_if(
+        events_,
+        [slot, id](const LanguageServerEvent &event)
+        {
+            const auto *message = std::get_if<ServerMessage>(&event.event);
+            return event.slot == slot && message != nullptr && answers(message->body, id);
+        });
+    if (found == events_.end())
+    {
+        return std::nullopt;
+    }
+    std::string body = std::move(std::get<ServerMessage>(found->event).body);
+    events_.erase(found);
+    signalled_ = signalled_ && !events_.empty();
+    return body;
 }
 
 void Win32LanguageServer::bind(std::function<void()> arrived)

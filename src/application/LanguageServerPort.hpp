@@ -1,11 +1,14 @@
 #pragma once
 
+#include "AnswerWaitFailure.hpp"
 #include "LanguageServerEvent.hpp"
 #include "LanguageServerSlot.hpp"
 #include "ServerEvent.hpp"
 #include "ServerFailure.hpp"
 #include "ServerLaunch.hpp"
 
+#include <chrono>
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <vector>
@@ -25,6 +28,12 @@ namespace nenenib::application
 // 空）。届いた合図は既存の work_message の道（新しい合図は足さない）。expire_retired は stop の後に
 // まだ終わっていない退く子を全部の席の分まとめて片付ける（追補・controller が LanguageServerTick で
 // 呼ぶ・待たない）。
+// await_answer は席 slot の要求 id の答え（JSON-RPC の本文 1 通）を budget の間だけ待って引き取る
+// （#2270・ADR 0200 の 2026-12-16 の追補）。補完の確定の `completionItem/resolve` だけが呼ぶ。
+// 時刻を読むのは adapter だけ（ARC-007）。待つ間は窓のメッセージを回さず（controller へ入り直さ
+// ない）、その間に届いたほかの出来事は列に残して次の collect で渡す（合図も今までどおり）。届いた
+// 答えの本文だけを列から外して返す。引き取れなければ理由（時間切れ・子の終わりか送れない）を返す
+// （ほかの出来事は列に残る）。
 class LanguageServerPort
 {
   public:
@@ -41,5 +50,7 @@ class LanguageServerPort
     [[nodiscard]] virtual std::vector<ServerEvent> stop(LanguageServerSlot slot) = 0;
     virtual void expire_retired() = 0;
     [[nodiscard]] virtual std::vector<LanguageServerEvent> collect() = 0;
+    [[nodiscard]] virtual std::expected<std::string, AnswerWaitFailure>
+    await_answer(LanguageServerSlot slot, std::int64_t id, std::chrono::milliseconds budget) = 0;
 };
 } // namespace nenenib::application

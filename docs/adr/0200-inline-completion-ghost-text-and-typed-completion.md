@@ -143,3 +143,48 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
 
 - core: `nib_tests --lsp-answers` の `verify_completion_edit_plan`（後置の形・複数・同じ位置への挿入・互いの重なり・本体の始まりと跨ぎ・本体より後ろと `fresh_from`・行と桁の外・上限・空の本体・UTF-16 の全角・UTF-8 の字の途中・`offset_after_edits`・答えの読みと崩れた形）。
 - application: `nib_tests --completion-face` の `AdditionalEditsTests.cpp`（前に 1 つと undo 1 回・`resolveSupport` を名乗らない・後置の補完とスニペットの場所・前後の組と同じ行の後ろ・仕様に反する答え 6 形で本体だけ・知らせなし・CRLF・UTF-16 の全角・スイッチのオフで面に出ない・Vim の INSERT と `Ctrl-u` の左端と `u` 1 回・録画と `@a`・2 枠。レビューの直し: 矩形の `c` `C` `I` `A`・穴埋めの途中の確定と Tab・名前を最後まで打った後の Tab（通常と Vim）・Ctrl-n の列の後置の候補。#2269: 打鍵で開いた面の後置の補完の Tab・↓↓ Ctrl-y・クリックと確定できない行の Enter・ゴーストなし・矩形の INSERT のスニペットの候補・画面の先頭を送る（通常と Vim・undo と redo）・最後の場所・空の最後の場所・最後でない場所の中の確定（`$0` だけの候補）の後の Tab）。替え玉のサーバー `nib_fake_language_server --import`（`nib_language_server_tests`）。
+
+## 追補（2026-12-16・#2270・段 R1）: 補完の確定で `completionItem/resolve` から追加の編集を引く（通常モード）
+
+設計席の決め（依頼書 2026-12-16）: (a) A1 確定の時だけ頼む・(b) B1 短く同期で待つ・(c) 時間切れは `$/cancelRequest` と本体だけ（知らせなし）・(d) D1 `["additionalTextEdits"]` だけを名乗る・(e) E1 今の `autoimport` に含める・(g) G2 名前を最後まで打った後の確定は今のまま（限界）。選んだ時に頼む形（A2）・後から当てる形（B2）・`detail` `documentation` `command` の名乗り（D2・D3）は作らない。Vim の INSERT の確定（段 R2）は今のまま本体だけ。#2266 の決定 8（`resolveSupport` を名乗らない）をこの追補で置き換える。
+
+### 段 0 の実測（2026-12-16・Python の小さな client・記録 `D:/NeNeNib/evidence/2270-resolve/`）
+
+手元に入っているサーバーだけ（新しく入れていない・ネットワークから取っていない）。試しの crate と小さな project は同じフォルダに作った。`resolveSupport.properties=["additionalTextEdits"]` を名乗る / 名乗らないで比べた。
+
+| サーバー | 名乗りの有無で `resolveProvider` | `data` を持つ項目 | 最初の答えの `additionalTextEdits` | resolve の答えの追加の編集 | 名乗ると他の候補の形が変わるか | resolve の往復（中央値 / 最大） |
+|---|---|---|---|---|---|---|
+| rust-analyzer 1.100.0 | false / false | 名乗ると flyimport の候補だけ（118 件中 1 件・200 mod の crate で 417 件中 100 件）。名乗らないと flyimport の候補が出ない | 無し | flyimport の候補に `use` の行 | 変わらない（共通の候補の欄の集合が同じ） | 小 crate: 温まった後 3.6 / 15.2 ms・起動直後 3.6〜6.2 ms。200 mod: 11.1 / 16.9 ms・起動直後 12.0〜15.2 ms。`didChange` の直後（次の補完の答えの前）: 小 10.7 / 25.0 ms・200 mod 81 / 121 ms |
+| gopls（v0.24.0） | 無し / 無し | 無し | import の候補に有り | 無し | 変わらない | 0.2 / 0.4 ms |
+| clangd 19.1.5 | false / false | 無し | `#include` の候補に有り | 無し | 変わらない | 0.2 / 0.3 ms |
+| pyright 1.1.414 | true / true | 全部（メンバーの補完 22 件中 22 件） | import の候補に有り | 無し（`documentation` だけ足す） | 変わらない | 0.9 / 134 ms（最大は最初の 1 回） |
+| typescript-language-server 6.1.0 | true / true | 全部（1061 件中 1061 件） | 無し | 別のファイルからの import の候補に `import` の行（名乗らなくても） | 変わらない | 3.2 / 33.5 ms |
+
+- rust-analyzer は下調べのとおり `additionalTextEdits` だけを名乗る client に `resolveProvider:false` を返し、resolve には答える。だから `resolveProvider` を送る条件にしない。
+- 項目の形で見分けを絞れるか: rust-analyzer では `data` を持つのが flyimport の候補だけで、「`data` を持ち追加の編集を持たない」がそのまま絞りになる。pyright と TypeScript は全部の候補が `data` を持つので、確定のたびに頼む（TypeScript は import がここでしか来ないので要る・pyright は答えが空振りで中央値 0.9 ms）。サーバーごとの形（rust-analyzer の `data.imports` など）で絞ると第 2 の読みを作るので、条件はサーバーを問わない 1 本にした。
+- rust-analyzer の resolve は `didChange` で版が進んだ後でも同じ import を返した（`data.version` を照らして断らない）。段 R1 は本体を入れる前に頼むので、本体の `didChange` より先にサーバーへ着く。
+- `$/cancelRequest` には rust-analyzer が `-32800`（canceled by client）ですぐ答えた。
+
+### 決定
+
+1. **名乗り（D1・E1）。** `text_document_capabilities` の 1 か所で、スイッチ `autoimport` がオンのときだけ `completion.completionItem.resolveSupport.properties = ["additionalTextEdits"]` を名乗る。名乗りは `initialize` の時に決まるので、途中で切り替えたときは次に子を起こした時から効く（#2258 の `snippets` と同じ限界）。確定の時にもスイッチを読む。
+2. **読み。** `lsp_completion_items` の項目の読み（`completion_item` の 1 本）が、`data` を持つ項目だけ項目の JSON のまま `LspCompletionItem.resolve_item` → `CompletionEntry.resolve_item`（`std::shared_ptr<const core::JsonValue>`・面の絞り直しで候補を写しても複写しない）に持つ。resolve の答えは同じ `completion_item` で読み、`additionalTextEdits` だけを使う（`core::lsp_resolved_additional_edits`・`insertText` `textEdit` は仕様が resolve で変えることを禁じるので見ない・崩れた形は #2266 の決定 1 のまま空）。
+3. **送る条件。** スイッチがオン・候補が `resolve_item` を持ち追加の編集を持たない・アクティブな文書を開いた席が running（`requestable_slot`）・その席に時間切れの後の resolve が残っていない。`resolveProvider` は見ない（実測の 1 行目）。送るのは通常モードの確定の 1 か所（`accept(ChooseCompletion)` の `resolved_entry`・Tab・Enter・行のクリック）だけで、打鍵の道（面を開く・絞る・ゴースト）は送らない。届いた追加の編集を候補に持たせて #2266 の `commit_completion_entry` の 1 本へそのまま渡すので、検査（決定 3・4）・1 つの undo の単位・キャレット・穴埋め・2 枠・画面の先頭は #2266 のまま。
+4. **待ち（B1）。** port に `await_answer(席, id, 予算)` を 1 本足す。adapter（`Win32LanguageServer`）が `waitable_handles` を `WaitForMultipleObjects` で待ち（窓のメッセージは回さない・controller へ入り直さない）、立った handle は `completed` と同じに回収し、届いた答えの本文だけを列から外して返す。ほかの席・ほかの本文は列に残し、合図も今までどおり出す（次の `WorkCompleted` の collect で読む）。時刻を読むのは adapter の `GetTickCount64` だけ（ARC-007）。引き取れなければ閉じた `AnswerWaitFailure`（`timed_out` か `ended`）。待つ間に打った鍵は OS のメッセージの列に残り、確定の後に順に届く。
+5. **予算は 50 ms（`completion_resolve_budget`・設定に出さない定数）。** 根拠は実測の往復の中央値: 200 mod の crate の 11.1 ms の 3 倍（33 ms）を切りのよい値に上げた。温まった後の最大（16.9 ms）・起動直後（15.2 ms）・TypeScript の最大（33.5 ms）が収まる。上限 200 ms の内。
+6. **時間切れ・誤り・子の終わり（C）。** 時間切れは `$/cancelRequest` を送り、本体だけを入れる（知らせなし）。誤りの答え・読めない答え・崩れた形も本体だけで、取り消しは送らない。待つ間に子が終わった（`ended`）なら取り消しを送らず本体だけで、終わりは次の collect の `ServerExited` で今までどおり扱う。
+7. **止まった子で確定のたびに待たない。** 時間切れの resolve は答えを待つ列（`LanguageServerLink.pending`・種類 `LspRequestKind::completion_resolve`）に残す。列に残っている間、その席では頼まない（`resolve_overdue`・本体だけ）。遅れた答え（取り消しの答え `-32800` を含む）が届くと列から外れて捨てられ（`receive_answer` の `completion_resolve` は何もしない）、次の確定からまた頼む。答えない子は今までの古さ（`LanguageServerTick` の 2 回）か席の止まりで列から外れる。待ちで答えを引き取った要求は controller が列から外す。
+
+### 限界
+
+- 名前を最後まで打った後の `Tab` / `Enter` は、resolve が要る候補でも「確定で本文が変わらない」と数えて鍵を本文へ通す（G2・#2266 の決定 10 の 1 本のまま）。その名前には import が付かない。VS Code の形（確定して resolve する・G1）にするかは hide の答え待ち。
+- Vim の INSERT の確定（`Ctrl-y`・行のクリック・打ち始めの面の `Tab` と `Enter`）は resolve を頼まない（段 R2）。
+- 予算の間、絵は止まる（最大 50 ms）。打った字の `didChange` の直後（次の補完の答えの前）に確定すると、大きな crate では rust-analyzer が解析し直すので予算を過ぎることがある（実測 81 / 121 ms）。そのときは本体だけで、import は付かない。pyright の最初の 1 回（134 ms）も同じく予算を過ぎる（空振りの問い合わせなので本文は変わらない）。
+- pyright と TypeScript は全部の候補が `data` を持つので、確定のたびに問い合わせる（中央値 1〜3 ms）。
+- 名乗りの切り替えは次に子を起こした時から（決定 1）。
+
+### 試験
+
+- core: `nib_tests --lsp-answers` の `CompletionResolveTests.cpp`（`data` を持つ項目だけ JSON を持つ・resolve の答えの追加の編集・null・欄なし・崩れた形・label なし）。
+- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（名乗り（オン・オフ）・答える（項目の全体を送る・予算・import と undo 1 回・知らせなし・次の確定もまた頼む）・時間切れ（本体だけ・取り消し・遅れた答えまで頼まない・届いたらまた頼む）・誤り・崩れた形・規則に反する編集・待つ間に子が落ちる・スイッチのオフ・打鍵だけ・`data` の無い候補・追加の編集をもう持つ候補・Vim の INSERT）。`resolveProvider` を名乗らないサーバーの答えで回す。#2266 の `verify_import_before` と `--language-server` の `verify_abilities` は名乗りの文字列を `resolveSupport` つきに直した。
+- adapters: `nib_language_server_tests`（替え玉 `nib_fake_language_server` の `--resolve`・`--resolve-unadvertised`・`--resolve-hang`・`--resolve-error`・`--die-after 1`。`await_answer` が答えを引き取りほかの本文を列に残す・時間切れ・誤りの答え・待つ間の子の終わり）。試験は時計を読まず、止まらなければ CTest の `TIMEOUT` で落ちる。
