@@ -14,6 +14,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -126,35 +127,141 @@ constexpr std::array<SkippedWorkload, 79> skipped_workloads{{
     return unknown;
 }
 
-// 全 workload の warmup の 1 回だけを流し、結果が表の期待と合うかを見る（#1604）。節目の置き場を
-// bind しないので時刻を書かず、回数も時間も比べない。合わない workload を 1 行ずつ書き、1 つでも
-// あれば 1 を返す。
-[[nodiscard]] int checked_expectations()
+// `--expectations 番号/個数`（#2284）。Debug で 60 秒に収めるため、流す workload（外した表を除いた
+// 並びの 0 始まりの位置）を位置の剰余で `個数` 組に分ける。重さで選ばず、交互なので 2 本の
+// 所要は近い（2026-12-15 の Debug の実測で 19.8 s と 22.1 s）。引数なしは全部を 1 本で流す。
+struct ExpectationPart
 {
-    namespace probe = nenenib::tests::performance;
-    nenenib::adapters::win32::Win32TimingAdapter timing;
-    std::size_t checked = 0;
-    std::size_t differing = unknown_skips();
-    for (const std::string_view name : probe::workload_names())
+    std::size_t number = 1;
+    std::size_t count = 1;
+};
+
+[[nodiscard]] std::optional<std::size_t> number_of(std::string_view text) noexcept
+{
+    std::size_t value = 0;
+    const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (result.ec != std::errc{} || result.ptr != text.data() + text.size() || value == 0)
+    {
+        return std::nullopt;
+    }
+    return value;
+}
+
+[[nodiscard]] std::optional<ExpectationPart> part_of(std::string_view text) noexcept
+{
+    const std::size_t slash = text.find('/');
+    if (slash == std::string_view::npos)
+    {
+        return std::nullopt;
+    }
+    const auto number = number_of(text.substr(0, slash));
+    const auto count = number_of(text.substr(slash + 1));
+    if (!number.has_value() || !count.has_value() || number.value() > count.value() ||
+        count.value() > 16)
+    {
+        return std::nullopt;
+    }
+    return ExpectationPart{.number = number.value(), .count = count.value()};
+}
+
+[[nodiscard]] bool in_part(std::size_t position, const ExpectationPart &part) noexcept
+{
+    return position % part.count == part.number - 1;
+}
+
+// 組の和が分ける前の集合と同じ（どの workload もちょうど 1 組に入る）ことを、流す前に数えて
+// 確かめる。
+[[nodiscard]] bool parts_cover_once(std::size_t workloads, std::size_t count) noexcept
+{
+    std::size_t covered = 0;
+    for (std::size_t number = 1; number <= count; ++number)
+    {
+        for (std::size_t position = 0; position < workloads; ++position)
+        {
+            covered += in_part(position, {.number = number, .count = count}) ? 1U : 0U;
+        }
+    }
+    return covered == workloads;
+}
+
+// 外した表を除く workload の名前（並びのまま）。外した名前は 1 行ずつ書く。
+[[nodiscard]] std::vector<std::string_view> runnable_names()
+{
+    std::vector<std::string_view> names;
+    for (const std::string_view name : nenenib::tests::performance::workload_names())
     {
         if (skipped(name))
         {
             std::cout << "skip " << name << '\n';
             continue;
         }
-        const auto workload = probe::workload_of(name);
+        names.push_back(name);
+    }
+    return names;
+}
+
+[[nodiscard]] bool matches_expectation(std::string_view name,
+                                       nenenib::adapters::win32::Win32TimingAdapter &timing)
+{
+    namespace probe = nenenib::tests::performance;
+    const auto workload = probe::workload_of(name);
+    return workload.has_value() &&
+           probe::run_workload(workload.value(), probe::input_of(workload.value()), timing)
+               .has_value();
+}
+
+// 全 workload の warmup の 1 回だけを流し、結果が表の期待と合うかを見る（#1604）。節目の置き場を
+// bind しないので時刻を書かず、回数も時間も比べない。合わない workload を 1 行ずつ書き、1 つでも
+// あれば 1 を返す。
+[[nodiscard]] int checked_expectations(const ExpectationPart &part)
+{
+    nenenib::adapters::win32::Win32TimingAdapter timing;
+    const auto names = runnable_names();
+    std::size_t differing = unknown_skips();
+    if (!parts_cover_once(names.size(), part.count))
+    {
+        ++differing;
+        std::cout << "parts do not cover the workloads exactly once\n";
+    }
+    std::size_t checked = 0;
+    for (std::size_t position = 0; position < names.size(); ++position)
+    {
+        if (!in_part(position, part))
+        {
+            continue;
+        }
         ++checked;
-        if (!workload.has_value() ||
-            !probe::run_workload(workload.value(), probe::input_of(workload.value()), timing)
-                 .has_value())
+        if (!matches_expectation(names[position], timing))
         {
             ++differing;
-            std::cout << "differs " << name << '\n';
+            std::cout << "differs " << names[position] << '\n';
         }
     }
-    std::cout << "Probe expectations: " << checked << " workloads checked, " << differing
-              << " differ; " << skipped_workloads.size() << " skipped\n";
+    std::cout << "Probe expectations " << part.number << '/' << part.count << ": " << checked
+              << " of " << names.size() << " workloads checked, " << differing << " differ; "
+              << skipped_workloads.size() << " skipped\n";
     return differing == 0 ? 0 : 1;
+}
+
+[[nodiscard]] bool is_expectations(int argc, char **argv) noexcept
+{
+    return (argc == 2 || argc == 3) && std::string_view{argv[1]} == "--expectations";
+}
+
+// argv[1] が `--expectations` のとき（引数なしは全部・`番号/個数` は 1 組）。
+[[nodiscard]] int expectations_main(int argc, char **argv)
+{
+    if (argc == 2)
+    {
+        return checked_expectations({});
+    }
+    const auto part = part_of(argv[2]);
+    if (!part.has_value())
+    {
+        std::cerr << "Probe: --expectations takes number/count (1 <= number <= count <= 16)\n";
+        return 2;
+    }
+    return checked_expectations(part.value());
 }
 [[nodiscard]] std::optional<std::size_t> iterations_of(std::string_view text) noexcept
 {
@@ -186,9 +293,9 @@ void report(std::string_view workload, std::size_t iterations, std::string_view 
 int main(int argc, char **argv)
 {
     namespace probe = nenenib::tests::performance;
-    if (argc == 2 && std::string_view{argv[1]} == "--expectations")
+    if (is_expectations(argc, argv))
     {
-        return checked_expectations();
+        return expectations_main(argc, argv);
     }
     if (argc != 4)
     {
