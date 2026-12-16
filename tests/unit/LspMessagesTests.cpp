@@ -264,7 +264,7 @@ void verify_round_trips()
 // Nib の名前のまま、`.tsx` `.jsx` は拡張子（大小を問わない）で react の名前。
 // 全部の言語の行（#2013: 表の名前と同じ言語も 1 行ずつ縛る）。表は関数の外に置く（CPP-012）。
 using core::Language;
-constexpr std::array<std::pair<Language, std::string_view>, 42> named_language_ids{{
+constexpr std::array<std::pair<Language, std::string_view>, 43> named_language_ids{{
     {Language::markdown, "markdown"},
     {Language::html, "html"},
     {Language::c, "c"},
@@ -307,6 +307,7 @@ constexpr std::array<std::pair<Language, std::string_view>, 42> named_language_i
     {Language::java, "java"},
     {Language::terraform, "terraform"},
     {Language::svelte, "svelte"},
+    {Language::visual_basic, "vb"},
 }};
 
 // 表は全部の言語を 1 行ずつ持つ（言語を足すとここが落ちる・#2016 のレビュー 推奨 2）。

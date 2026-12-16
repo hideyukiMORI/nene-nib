@@ -105,6 +105,7 @@ void verify_token_table()
                tokens_of(core::Language::sql).line == "--" &&
                tokens_of(core::Language::dosini).line == ";" &&
                tokens_of(core::Language::batch).line == "REM" &&
+               tokens_of(core::Language::visual_basic).line == "'" &&
                tokens_of(core::Language::html).block_open == "<!--" &&
                tokens_of(core::Language::html).block_close == "-->" &&
                tokens_of(core::Language::css).block_open == "/*" &&
@@ -116,7 +117,7 @@ void verify_token_table()
 // （vim-commentary と Neovim の組み込みの `gc` の形）。
 using ToggleCase = std::tuple<std::string_view, core::Language, std::string_view, const char *>;
 
-constexpr std::array<ToggleCase, 21> toggle_cases{{
+constexpr std::array<ToggleCase, 23> toggle_cases{{
     {"int a;", core::Language::cpp, "// int a;", "a mark and one space go at the line start"},
     {"// int a;", core::Language::cpp, "int a;", "an all-comment range loses the mark and space"},
     {"//int a;", core::Language::cpp, "int a;", "a mark without a following space comes off"},
@@ -153,6 +154,11 @@ constexpr std::array<ToggleCase, 21> toggle_cases{{
     {"# t\n<!-- x -->\n\ny", core::Language::markdown, "<!-- # t -->\n<!-- x -->\n\n<!-- y -->",
      "Markdown skips the wrapped line and the blank line"},
     {"# a\nb", core::Language::python, "# # a\n# b", "a line language still marks every line"},
+    // #2263: Visual Basic の行コメントは `'`（`REM` は字句器だけが読む）。
+    {"  Dim a\n  a = 1", core::Language::visual_basic, "  ' Dim a\n  ' a = 1",
+     "visual basic lines take the apostrophe mark"},
+    {"' Dim a\n'a = 1", core::Language::visual_basic, "Dim a\na = 1",
+     "visual basic apostrophe comments come off"},
 }};
 
 // 改行で繋いだ行を行の列にする（空の行も 1 行）。

@@ -87,9 +87,9 @@ When lines are wrapped, the caret moves differently depending on the mode.
 
 In programs and configuration files, Nib identifies the language from the file extension and colors keywords, strings, and so on. This is called syntax coloring. The colors are set by the theme you have chosen.
 
-Syntax coloring is available for these 25 languages:
+Syntax coloring is available for these 26 languages:
 
-C, C++, C#, Rust, Go, Python, JavaScript, TypeScript, JSON, YAML, TOML, INI, XML, HTML, CSS, Markdown, PHP, SQL, Lua, PowerShell, shell, CMake, Dockerfile, GDScript, Godot resources
+C, C++, C#, Rust, Go, Python, JavaScript, TypeScript, JSON, YAML, TOML, INI, XML, HTML, CSS, Markdown, PHP, SQL, Lua, PowerShell, shell, CMake, Dockerfile, GDScript, Godot resources, Visual Basic
 
 Java, Kotlin, Dart, Zig, Terraform, Makefile, Batch, Ruby, Swift, Scala, Haskell, Elixir, R, Perl, Vue, and Svelte are identified as languages and shown in the status bar, but they are not colored.
 
