@@ -1,6 +1,6 @@
 # ADR 0206 — 手で書くカスタマイズのファイル `.nibrc` は最初の frame の後に 1 回読んで設定の上に重ね、各行は `:` の行と同じ Ex の評価 1 本で検査する
 
-- 状態: 提案（設計の席 N・2026-12-17。採用案 [`docs/design/2026-12-17-nibrc.md`](../design/2026-12-17-nibrc.md) の §9 の 5 問は hide の答えを待つ。答えで変わる所は「未決」と書いた）
+- 状態: 提案（設計の席 N・2026-12-17。採用案 [`docs/design/2026-12-17-nibrc.md`](../design/2026-12-17-nibrc.md) の §9 の 5 問は 2026-12-17 におすすめどおりに決まった・D175）
 - 日付: 2026-12-17
 - Issue: #2200
 - 前提: 仕様の D72・D91・D143・D158・D159・D161・D167・D173・D174。ADR 0020（置き場はファイル）/ 0022（Ex の評価）/ 0114（設定の版と lock）/ 0135（一時ファイル）/ 0161（診断の見せ方）/ 0170（設定の面）/ 0172（`FirstFramePresented`）/ 0176（map は設定の行）/ 0186（MSIX）/ 0202（外で変わったファイル）
@@ -19,7 +19,7 @@ hide は `map` などをテキストで持ち、間違いを丁寧に教えて�
 5. **答えを設定へ写すのは 1 本。** 今の controller の `saved_ex_settings`（`EditorControllerCommand.cpp:1628`）と、controller が答える `:set`（言語・`lsp`・`clipboard`・`root`）の設定の欄への写しを、core の純関数 `ex_settings_of(result, settings, window)` に上げる。打った `:set` と `.nibrc` が同じ関数を通る。`.nibrc` は行を上から順に重ねた `NibrcOverlay{settings; window; issues}` を作り、controller はそれを 1 回採る。
 6. **誤りは行つきの値。** `NibrcIssue{line; range; severity; problem}`（`problem` は閉じた和型で、打った名前・上限・候補を持つ）。文は `UiMessage` の行（3 言語・CNF-016）で、`:` の入力行の知らせ（Vim の形の英語）は変えない。候補は core の `closest_name` 1 本（名前の表との編集の距離・2 以下・同点は表の順）。見せ方は ADR 0161 の診断の部品（`core::Diagnostic` への写しは 1 本）。誤り（error）は Nib の中の保存を断り、警告（warning）は断らない。起動では誤りの行だけを飛ばして 1 行知らせる（D143）。
 7. **Nib の中の保存は検査してから書き、その場で効かせる。** 誤りが無ければ打った本文をそのまま書き（`NibrcPort::write`）、`NibrcOverlay` を採って `persist_settings` で `settings.vN` に効いている値を書く（D167）。誤りが在れば書かず、最初の誤りの行へキャレットを置いて 1 行知らせる。
-8. **書き直しは `write_settings` の 1 か所から。** 設定を書く全部の道（設定の面を閉じる・`:set`・`:map`・幅のドラッグなど）は `write_settings`（`EditorController.cpp`）を通る。ここで前後の設定の差を取り、core の `nibrc_rewritten(bytes, before, after)` で、変わった値を決めている**最後の誤りの無い行**の、その引数の字だけを書き換える。行が無い値は足さない（D173）。コメント・空の行・順・BOM・改行・誤りの行はバイトのまま。画面の行と `:set` の名前の対応は `settings_row_set_name` の 1 本。**`:set` と `:map` から書き直すかは未決**（採用案 §9 の問 1・おすすめは書き直す）。書き直さないと決まれば、`write_settings` に書き手の種類を渡し、画面の時だけ書き直す。
+8. **書き直しは `write_settings` の 1 か所から。** 設定を書く全部の道（設定の面を閉じる・`:set`・`:map`・幅のドラッグなど）は `write_settings`（`EditorController.cpp`）を通る。ここで前後の設定の差を取り、core の `nibrc_rewritten(bytes, before, after)` で、変わった値を決めている**最後の誤りの無い行**の、その引数の字だけを書き換える。行が無い値は足さない（D173）。コメント・空の行・順・BOM・改行・誤りの行はバイトのまま。画面の行と `:set` の名前の対応は `settings_row_set_name` の 1 本。`:set` と `:map` からも同じ道で書き直す（D175 の (1)）。
 9. **書けなかったときは `settings.vN` だけ書いて覚える。** `.nibrc` を書けなければ 1 行知らせ、窓を閉じるとき（`EndSession`）に 1 回だけ再び試す（`settings_unsaved_` と同じ形）。ファイルを新しく作らない。読み取り専用の属性を外さない。
 10. **外で書き換わった `.nibrc` はその場では効かせない。** 次の起動で重なる。Nib のタブで開いていれば ADR 0202 の道。2 つ目の Nib には知らせない（段の外）。
 
