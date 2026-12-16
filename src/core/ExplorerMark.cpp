@@ -60,6 +60,7 @@ std::optional<SyntaxRole> explorer_mark_role(std::string_view name) noexcept
     case Language::perl:
     case Language::vue:
     case Language::svelte:
+    case Language::visual_basic:
         return std::nullopt;
     }
     std::unreachable();

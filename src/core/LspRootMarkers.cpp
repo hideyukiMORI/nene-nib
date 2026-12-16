@@ -237,6 +237,7 @@ constexpr std::array<LanguageRootRow, language_count()> language_roots{{
     {Language::perl, git_only},
     {Language::vue, vue_tiers},
     {Language::svelte, svelte_tiers},
+    {Language::visual_basic, git_only},
 }};
 
 [[nodiscard]] consteval bool roots_in_order() noexcept

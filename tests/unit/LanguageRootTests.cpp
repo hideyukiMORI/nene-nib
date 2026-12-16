@@ -124,8 +124,9 @@ void verify_added_marker_rows()
                    "package-lock.json|yarn.lock|pnpm-lock.yaml|bun.lockb|bun.lock|deno.lock,.git",
            "the added languages follow nvim-lspconfig in priority order");
     expect(tiers_of(core::Language::make) == ".git" && tiers_of(core::Language::batch) == ".git" &&
-               tiers_of(core::Language::r) == ".git" && tiers_of(core::Language::perl) == ".git",
-           "make, batch, r and perl fall back to .git");
+               tiers_of(core::Language::r) == ".git" && tiers_of(core::Language::perl) == ".git" &&
+               tiers_of(core::Language::visual_basic) == ".git",
+           "make, batch, r, perl and visual basic fall back to .git");
 }
 
 // 印の表: 組の列は優先の順で空の組が無く、`.git` を持つ。中身と順は nvim-lspconfig の現物。

@@ -56,6 +56,7 @@ PasteKind paste_kind_of(core::Language language, bool has_html) noexcept
     case core::Language::perl:
     case core::Language::vue:
     case core::Language::svelte:
+    case core::Language::visual_basic:
         return PasteKind::text;
     }
     std::unreachable();

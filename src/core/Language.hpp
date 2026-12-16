@@ -51,7 +51,8 @@ enum class Language : std::uint8_t
     r,
     perl,
     vue,
-    svelte
+    svelte,
+    visual_basic
 };
 
 // Language の値か。値を足すとこの switch がコンパイルで落ち（CPP-002）、足した後は下の数え上げが
@@ -103,6 +104,7 @@ enum class Language : std::uint8_t
     case Language::perl:
     case Language::vue:
     case Language::svelte:
+    case Language::visual_basic:
         return true;
     }
     return false;

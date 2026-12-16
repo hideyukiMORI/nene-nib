@@ -15,13 +15,14 @@ namespace
 {
 // 名前の表（決定 3）。i 行目が i 番目の値の Vim の filetype 名で、language_name と
 // language_of_name の 2 本が同じこの配列を読む。
-constexpr std::array<std::string_view, 42> language_names{
+constexpr std::array<std::string_view, 43> language_names{
     "text",       "markdown",   "html",      "c",      "cpp",        "python", "json",
     "javascript", "typescript", "yaml",      "toml",   "xml",        "css",    "ps1",
     "sh",         "cmake",      "gdscript",  "dosini", "gdresource", "cs",     "rust",
     "go",         "php",        "sql",       "lua",    "dockerfile", "java",   "kotlin",
     "dart",       "zig",        "terraform", "make",   "dosbatch",   "ruby",   "swift",
-    "scala",      "haskell",    "elixir",    "r",      "perl",       "vue",    "svelte"};
+    "scala",      "haskell",    "elixir",    "r",      "perl",       "vue",    "svelte",
+    "vb"};
 
 static_assert(language_names.size() == language_count(),
               "language_names has one row for every Language");
@@ -30,7 +31,7 @@ static_assert(language_names.size() == language_count(),
 // 表に無い拡張子と同じ plain だが、初版の表の 1 行として書いておく。
 using LanguageExtension = std::pair<std::string_view, Language>;
 
-constexpr std::array<LanguageExtension, 102> language_extensions{{
+constexpr std::array<LanguageExtension, 107> language_extensions{{
     {"md", Language::markdown},
     {"markdown", Language::markdown},
     {"html", Language::html},
@@ -132,12 +133,17 @@ constexpr std::array<LanguageExtension, 102> language_extensions{{
     {"psgi", Language::perl},
     {"vue", Language::vue},
     {"svelte", Language::svelte},
+    {"vb", Language::visual_basic},
+    {"bas", Language::visual_basic},
+    {"cls", Language::visual_basic},
+    {"frm", Language::visual_basic},
+    {"vbs", Language::visual_basic},
     {"txt", Language::plain},
 }};
 
 // 名前の表にも拡張子の表にも無い呼び名（#1858・Markdown の囲みのコードの info string で
 // よく書かれるもの）。language_of_label だけが読む。
-constexpr std::array<LanguageExtension, 11> language_aliases{{
+constexpr std::array<LanguageExtension, 14> language_aliases{{
     {"c++", Language::cpp},
     {"shell", Language::shell},
     {"powershell", Language::powershell},
@@ -149,6 +155,9 @@ constexpr std::array<LanguageExtension, 11> language_aliases{{
     {"makefile", Language::make},
     {"batch", Language::batch},
     {"hcl", Language::terraform},
+    {"visualbasic", Language::visual_basic},
+    {"vba", Language::visual_basic},
+    {"vbscript", Language::visual_basic},
 }};
 
 [[nodiscard]] consteval bool aliases_are_new() noexcept

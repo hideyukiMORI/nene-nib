@@ -74,6 +74,7 @@ std::string_view lsp_language_id(Language language, std::string_view path) noexc
     case Language::perl:
     case Language::vue:
     case Language::svelte:
+    case Language::visual_basic:
         return language_name(language);
     }
     return language_name(language);

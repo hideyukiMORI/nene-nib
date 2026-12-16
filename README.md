@@ -23,7 +23,7 @@ Videos of 1.2.0: [caret motion (61 s)](https://youtu.be/hyy7_ePLoRg) · [search 
   project, with a preview of each hit.
 - **Markdown preview.** Tables, alerts, task lists and colored code blocks next to the text.
 - **Good with Japanese.** Japanese IME, Shift_JIS, UTF-8 and UTF-16 files, and a Japanese, English or Simplified Chinese interface.
-- **Make it yours.** 125 themes, syntax colors for 25 languages, rainbow indent guides and bracket colors, marks for
+- **Make it yours.** 125 themes, syntax colors for 26 languages, rainbow indent guides and bracket colors, marks for
   invisible characters, and optional caret motion and typing sparks.
 - **Private.** Nib collects no personal information and makes no network connections of its own.
 
@@ -135,7 +135,7 @@ All 125 themes are included in the published v1.0.0.
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
 *new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0),
-*new in 1.4.0* (in version 1.4.0 and not in 1.3.0) or *in review* (an open pull request, not on main). The current
+*new in 1.4.0* (in version 1.4.0 and not in 1.3.0), *new in 1.5.0* (on main for the next version 1.5.0, not in 1.4.0) or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
 
@@ -418,11 +418,12 @@ records in `docs/quality/`.
   and 37 original film-inspired palettes. Each has a separate gutter background.
   [Catalog and sources](docs/design/2026-10-12-colorschemes.md) ·
   [Interactive color study](docs/design/colorschemes.html) (open the downloaded HTML locally).
-  Syntax colors cover 25 languages chosen by file extension: C, C++, C#, Rust, Go, Python, JavaScript,
+  Syntax colors cover 26 languages chosen by file extension: C, C++, C#, Rust, Go, Python, JavaScript,
   TypeScript, JSON, YAML, TOML, INI, XML, HTML, CSS, Markdown, PHP, SQL, Lua, PowerShell, shell, CMake,
-  Dockerfile, GDScript and Godot resources. *New in 1.2.0*: Java, Kotlin, Dart, Zig, Terraform, Makefile,
+  Dockerfile, GDScript, Godot resources and (*new in 1.5.0*, #2263) Visual Basic. *New in 1.2.0*: Java, Kotlin, Dart, Zig, Terraform, Makefile,
   Batch, Ruby, Swift, Scala, Haskell, Elixir, R, Perl, Vue and Svelte are recognized as languages
-  (status bar, `:set ft=`, `lsp.<language>.command`) and stay uncolored for now. The language shows at the right of the status bar;
+  (status bar, `:set ft=`, `lsp.<language>.command`) and stay uncolored for now. *New in 1.5.0*: Visual Basic
+  (`.vb` `.bas` `.cls` `.frm` `.vbs`, `:set ft=vb`) is colored and comments with `'`. The language shows at the right of the status bar;
   `:set filetype=` / `:set ft=` changes it and `:syntax on|off` switches coloring for the document
   ([ADR 0156](docs/adr/0156-syntax-colors-are-column-spans-lexed-from-200-lines-above-and-drawn-by-cutting-glyph-runs.md)).
 - **FR-017 font size** — `Ctrl` + `+` / `-` / `0`, Ctrl + wheel (8–40 pt; *new in 1.2.0*, in steps of 0.5 pt
