@@ -1,11 +1,12 @@
-// 補完の確定の `completionItem/resolve`（#2270・ADR 0200 の 2026-12-16 の追補・段 R1）。
+// 補完の確定の `completionItem/resolve`（#2270・ADR 0200 の 2026-12-16 の追補・段 R1 と R2）。
 // rust-analyzer は未 import の名前の候補（flyimport）の `use` の行を resolve の答えにだけ入れる。
-// 通常モードの確定の時だけ頼み（A1）、答えを短く同期で待ち（B1・port の await_answer・時刻は
-// adapter だけが読む）、届いた `additionalTextEdits` を候補に持たせて #2266 の確定の道
-// （commit_completion_entry）へそのまま渡す。本体より前に頼むので、サーバーの本文は確定の前の
-// まま。時間切れは `$/cancelRequest` を送って本体だけ（知らせなし・C）。
+// 確定の時だけ頼み（A1）、答えを短く同期で待ち（B1・port の await_answer・時刻は adapter だけが
+// 読む）、届いた `additionalTextEdits` を候補に持たせて #2266 の確定の道（通常モードは
+// commit_completion_entry・Vim の INSERT は begin_vim_snippet）へそのまま渡す。時間切れは
+// `$/cancelRequest` を送って本体だけ（知らせなし・C）。
 #include "EditorController.hpp"
 
+#include "CompletionEdits.hpp"
 #include "JsonParse.hpp"
 #include "LanguageServerLink.hpp"
 #include "LspAnswers.hpp"
@@ -16,9 +17,11 @@
 #include "LspTextEdit.hpp"
 #include "PendingLspRequest.hpp"
 #include "ServerAbilities.hpp"
+#include "VimState.hpp"
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -86,6 +89,27 @@ core::CompletionEntry EditorController::resolved_entry(core::CompletionEntry ent
     std::erase_if(link_of(slot.value()).pending,
                   [id](const PendingLspRequest &request) { return request.id == id; });
     entry.additional_edits = resolved_edits(body.value());
+    return entry;
+}
+
+// Vim の INSERT の確定（段 R2）。頼む条件・予算・時間切れは通常モードと同じ resolved_entry の 1 本。
+// 再生の中（`@a` `.`）は頼まず待たない（再生は追加の編集を当てない・#2266 の限界）。矩形の INSERT
+// も頼まない（landing_edit_plan が当てない）。録画中は当てるが、届いた字を消す・置き換える編集は
+// 外して本体だけを入れる（再生は追加の編集を当てない）。前から分かっている消す編集の行は
+// choose_auto_vim_row の lands が確定そのものを断るのと違い、ここは確定の後なので編集だけを外す。
+core::CompletionEntry EditorController::vim_resolved_entry(core::CompletionEntry entry)
+{
+    const core::VimState &vim = state_.vim();
+    if (entry.resolve_item == nullptr || !entry.additional_edits.empty() ||
+        replay_depth_.has_value() || vim.block_insert.has_value())
+    {
+        return entry;
+    }
+    entry = resolved_entry(std::move(entry));
+    if (state_.vim().macro_recording.has_value() && core::edits_remove_text(entry.additional_edits))
+    {
+        entry.additional_edits.clear();
+    }
     return entry;
 }
 } // namespace nenenib::application

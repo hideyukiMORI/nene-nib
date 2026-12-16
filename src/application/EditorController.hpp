@@ -2103,8 +2103,10 @@ class EditorController final
     // index は自動の面の行の位置で、engine
     // の語に直せない候補なら面を閉じるだけ（偽・鍵を呑まない）。
     bool choose_auto_vim_row(std::size_t index);
-    // engine の補完の index 番目の候補で確定する（面の行のクリックと同じ 1 歩）。
-    void chosen_vim_row(std::size_t index);
+    // engine の補完の index 番目の候補で確定する（面の行のクリックと同じ 1 歩）。resolved は
+    // choose_auto_vim_row が語を本文に入れる前に resolve を済ませた行（#2270・段 R2・同じ JSON の
+    // 候補にだけ使い、2 度は頼まない）。値なしなら、ここで engine の歩の前に頼む。
+    void chosen_vim_row(std::size_t index, const std::optional<core::CompletionEntry> &resolved);
     // 打鍵で自動に開いた面の確定で入った語を、打った本文としてマクロの録画に積む（#1971）。
     void record_triggered_typed(std::optional<std::size_t> index);
     // 言語サーバーが起きている窓か打ったときの粒がオンの窓で打った Vim の鍵（#1962・#1979）。
@@ -2180,11 +2182,12 @@ class EditorController final
     // 意図の出口の補完の面（settle_completion）と穴埋め（settle_snippet）の 2 つ（apply の長さの
     // 上限のため 1 行にまとめた）。
     void settle_completion_and_snippet();
-    // Vim の engine の補完の確定（index は engine
-    // の語の位置）の前に、確定で入る候補と語の頭を引く（スニペットか追加の編集を持つ候補だけ）。
+    // Vim の engine の補完の確定（index は engine の語の位置）の前に、確定で入る候補と語の頭を引く
+    // （スニペットか追加の編集を持つ候補か、追加の編集を resolve で引く候補だけ・#2270）。
     [[nodiscard]] std::optional<std::pair<core::Offset, core::CompletionEntry>>
     vim_snippet_choice(std::optional<std::size_t> index) const;
-    // engine の確定の後に、その候補の追加の編集を当て（#2266）、スニペットなら穴埋めを始める。
+    // engine の確定の後に、その候補の追加の編集を当て（#2266・resolve で引く候補は確定を確かめた後に
+    // 頼む・#2270）、スニペットなら穴埋めを始める。
     void
     begin_vim_snippet(const std::optional<std::pair<core::Offset, core::CompletionEntry>> &choice);
     // 印つきの本文を読んだ結果 read を range に入れて穴埋めを始める（insert_snippet
@@ -2262,11 +2265,15 @@ class EditorController final
     void commit_completion_entry(const core::OffsetRange &range, const std::string &text,
                                  const core::CompletionEntry &entry);
     // 補完の確定の前の `completionItem/resolve`（#2270・EditorControllerCompletionResolve）。
-    // 通常モードの確定（accept(ChooseCompletion)）だけが呼ぶ。頼める候補なら答えを短く待ち、届いた
-    // 追加の編集を持たせた候補を返す（頼めない・届かなければ entry のまま）。
+    // 通常モードの確定（accept(ChooseCompletion)）と Vim の vim_resolved_entry が呼ぶ。頼める候補なら
+    // 答えを短く待ち、届いた追加の編集を持たせた候補を返す（頼めない・届かなければ entry のまま）。
     [[nodiscard]] core::CompletionEntry resolved_entry(core::CompletionEntry entry);
     // 席 slot に時間切れの後の resolve が答えを待つ列に残っている（その間は頼まない）。
     [[nodiscard]] bool resolve_overdue(LanguageServerSlot slot) const;
+    // Vim の INSERT の確定の resolve（#2270・段 R2）。再生の中・矩形の INSERT では頼まず、録画中に
+    // 届いた字を消す編集は外す（本体だけ）。chosen_vim_row（語の前）と begin_vim_snippet（確定の
+    // 確かめの後）が呼ぶ。
+    [[nodiscard]] core::CompletionEntry vim_resolved_entry(core::CompletionEntry entry);
     // Vim の INSERT の確定の後の追加の編集（INSERT の単位に畳む）。本体の新しい頭を返す。
     [[nodiscard]] core::Offset apply_vim_additional_edits(core::Offset origin,
                                                           const core::CompletionEntry &entry);

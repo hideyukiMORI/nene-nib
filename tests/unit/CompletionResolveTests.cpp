@@ -1,7 +1,7 @@
-// 補完の確定の `completionItem/resolve`（#2270・ADR 0200 の 2026-12-16 の追補・段 R1）。core の
-// 読み（--lsp-answers の中: `data` を持つ項目の JSON・resolve の答えの追加の編集）と、application
-// の通常モードの確定の道（--completion-face の中: 答える・時間切れ・誤り・崩れた形・スイッチの
-// オフ・名乗り・待つ間に子が落ちる・打鍵だけの道では送らない・Vim の INSERT では送らない）。替え玉
+// 補完の確定の `completionItem/resolve`（#2270・ADR 0200 の 2026-12-16 の追補・段 R1 と R2）。
+// core の読み（--lsp-answers の中）と application の確定の道（--completion-face の中）。通常
+// モード: 答える・時間切れ・古さ・誤り・崩れた形・スイッチのオフ・名乗り・待つ間に子が落ちる・
+// 打鍵だけの道では送らない。Vim の INSERT: 語が入る前と後に頼む道・頼まない道。替え玉
 // ScriptedLanguageServer だけを使い、時計は読まない。
 #include "ChooseCompletion.hpp"
 #include "Editing.hpp"
@@ -16,6 +16,7 @@
 #include "JsonParse.hpp"
 #include "JsonValue.hpp"
 #include "LanguageServerLink.hpp"
+#include "LanguageServerTick.hpp"
 #include "LspAnswers.hpp"
 #include "LspJsonRead.hpp"
 #include "MoveCaret.hpp"
@@ -28,6 +29,9 @@
 #include "TestSupport.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
+#include "VimMode.hpp"
+#include "VimRegister.hpp"
+#include "VimState.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WorkCompleted.hpp"
@@ -243,6 +247,32 @@ void verify_resolve_timed_out()
            "after the late (cancelled) answer the commit asks and waits again");
 }
 
+// 古さ: 時間切れの resolve に答えが来なくても、古さ（LanguageServerTick の 2 回）で答えを待つ列から
+// 外れ、次の確定からまた頼む（頼まない期間が終わる・#2312 のレビューの試験の穴）。
+void verify_resolve_aged()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false);
+    listed(editing);
+    chosen(editing);
+    auto &server = editing.language_server();
+    static_cast<void>(editing.controller().apply_frame(app::LanguageServerTick{}));
+    typed(editing, " ");
+    listed(editing);
+    chosen(editing);
+    expect(resolves(editing) == 1U && server.awaits().size() == 1U,
+           "one tick is not yet old enough and the next commit does not ask");
+    static_cast<void>(editing.controller().apply_frame(app::LanguageServerTick{}));
+    typed(editing, " ");
+    listed(editing);
+    server.await_result(resolved_item);
+    chosen(editing);
+    expect(resolves(editing) == 2U && server.awaits().size() == 2U &&
+               text_of(editing) ==
+                   "#include <fake>|int main() {}|x.fakeresolve x.fakeresolve x.fakeresolve",
+           "after the second tick the unanswered resolve is dropped and the commit asks again");
+}
+
 // 誤りの答え・崩れた形・子が待つ間に終わる: 本体だけ（知らせなし）。誤りと終わりは取り消さない。
 void verify_resolve_refused()
 {
@@ -285,7 +315,7 @@ void verify_resolve_refused()
 }
 
 // 頼まない道: スイッチのオフ・`data` の無い候補・追加の編集をもう持つ候補・打鍵だけ（面を開いて
-// 絞る）・Vim の INSERT の確定（段 R2 まで本体だけ）。
+// 絞る）。
 void verify_resolve_not_asked()
 {
     Editing off(lsp_settings(false));
@@ -317,23 +347,251 @@ void verify_resolve_not_asked()
     chosen(held);
     expect(resolves(held) == 0U && text_of(held) == "#include <fake>|int main() {}|x.fakeresolve",
            "an item that already has additional edits commits them without a resolve");
+}
 
-    Editing vim(lsp_settings(true));
-    capable(vim, "int main() {}\n", true);
-    for (const core::VimKey &key : vim_keys_of("ox."))
+// ------------------------------------------------------------------ Vim の INSERT（段 R2）
+
+void pressed(Editing &editing, std::string_view keys)
+{
+    for (const core::VimKey &key : vim_keys_of(keys))
     {
-        static_cast<void>(vim.controller().apply_frame(app::VimKeyPress{key}));
+        static_cast<void>(editing.controller().apply_frame(app::VimKeyPress{key}));
     }
-    auto &server = vim.language_server();
+}
+
+[[nodiscard]] std::string body_of(Editing &editing)
+{
+    return vim_body(editing.controller().frame());
+}
+
+// Vim の INSERT で x. を打ち（打鍵で面が開く）、候補の答えを受ける。
+void vim_listed(Editing &editing, std::string_view keys = "ox.")
+{
+    pressed(editing, keys);
+    auto &server = editing.language_server();
     server.answer(server.requests(completion_method).back(), resolvable_items);
-    static_cast<void>(vim.controller().apply_frame(app::WorkCompleted{}));
-    for (const core::VimKey &key : vim_keys_of("<Tab>"))
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+}
+
+// resolve の要求より前に、確定の語の入った本文の didChange を送ったか（送った本文の順で読む）。
+[[nodiscard]] bool word_sent_before_resolve(Editing &editing)
+{
+    bool word = false;
+    for (const std::string &body : editing.language_server().sent())
     {
-        static_cast<void>(vim.controller().apply_frame(app::VimKeyPress{key}));
+        if (body.find(resolve_method) != std::string::npos)
+        {
+            return word;
+        }
+        word = word || (body.find("textDocument/didChange") != std::string::npos &&
+                        body.find("fakeresolve") != std::string::npos);
     }
-    expect(resolves(vim) == 0U &&
-               vim_body(vim.controller().frame()) == "int main() {}\nx.fakeresolve\n",
-           "the Vim INSERT commit does not ask yet (stage R2) and commits the word");
+    return word;
+}
+
+// resolve の答え（追加の編集 1 つ・edit は LSP の TextEdit の JSON）。
+[[nodiscard]] std::string resolved_with(std::string_view edit)
+{
+    return R"({"label":"fakeresolve","insertText":"fakeresolve","data":{"imports":[{"path":"fake"}]},"additionalTextEdits":[)" +
+           std::string{edit} + "]}";
+}
+
+// 語が本文に入る前に頼む道: 打鍵で開いた面の Tab（choose_auto_vim_row）と行のクリック。届いた
+// import を確定と一緒に当て、INSERT のまま。Esc の後の u 1 回で両方戻る。
+void verify_vim_resolve_before_word()
+{
+    Editing tabbed(lsp_settings(true));
+    capable(tabbed, "int main() {}\n", true);
+    vim_listed(tabbed);
+    tabbed.language_server().await_result(resolved_item);
+    pressed(tabbed, "<Tab>");
+    auto &server = tabbed.language_server();
+    expect(resolves(tabbed) == 1U && server.awaits() == server.requests(resolve_method) &&
+               server.budgets().front() == app::completion_resolve_budget,
+           "the Vim Tab on the list opened by typing asks with the one budget");
+    expect(!word_sent_before_resolve(tabbed),
+           "the Tab asks before the engine puts the word in the text");
+    expect(body_of(tabbed) == "#include <fake>\nint main() {}\nx.fakeresolve\n" &&
+               tabbed.controller().vim_state().mode == core::VimMode::insert &&
+               !tabbed.controller().frame().command_message.has_value(),
+           "the resolved import goes in with the word, INSERT goes on and nothing is said");
+    pressed(tabbed, "<Esc>u");
+    expect(body_of(tabbed) == "int main() {}\n", "one u after Esc takes back the word and import");
+
+    Editing clicked(lsp_settings(true));
+    capable(clicked, "int main() {}\n", true);
+    vim_listed(clicked);
+    clicked.language_server().await_result(resolved_item);
+    static_cast<void>(clicked.controller().apply_frame(app::ChooseCompletion{0}));
+    expect(resolves(clicked) == 1U && !word_sent_before_resolve(clicked) &&
+               body_of(clicked) == "#include <fake>\nint main() {}\nx.fakeresolve\n",
+           "a click on the row asks before the word goes in and applies the import");
+
+    Editing timed_out(lsp_settings(true));
+    capable(timed_out, "int main() {}\n", true);
+    vim_listed(timed_out);
+    pressed(timed_out, "<Tab>");
+    expect(body_of(timed_out) == "int main() {}\nx.fakeresolve\n" &&
+               timed_out.language_server().cancelled() ==
+                   timed_out.language_server().requests(resolve_method) &&
+               !timed_out.controller().frame().command_message.has_value(),
+           "a Vim resolve that times out commits the word only, cancels and says nothing");
+}
+
+// 語がもう本文に入っている道（Ctrl-n の歩の後の Ctrl-y・Enter・行のクリック）: 頼む前に語の入った
+// 本文の didChange を送るので、届く編集の位置は今の本文の位置。語の頭より前（同じ行）の編集は
+// その位置に当たり、本体より後ろに掛かる編集は Vim の INSERT では当てない（本体だけ）。
+void verify_vim_resolve_after_word()
+{
+    Editing control_y(lsp_settings(true));
+    capable(control_y, "int main() {}\n", true);
+    vim_listed(control_y, "oab x.");
+    pressed(control_y, "<C-n>");
+    control_y.language_server().await_result(resolved_with(
+        R"({"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":0}},"newText":"// "})"));
+    pressed(control_y, "<C-y>");
+    expect(resolves(control_y) == 1U && word_sent_before_resolve(control_y),
+           "Ctrl-y asks after the text with the word has gone to the server");
+    expect(body_of(control_y) == "int main() {}\n// ab x.fakeresolve\n" &&
+               control_y.controller().vim_state().mode == core::VimMode::insert,
+           "an edit before the word on the same line lands where the current text has it");
+    pressed(control_y, "<Esc>u");
+    expect(body_of(control_y) == "int main() {}\n", "one u after Esc takes both back");
+
+    Editing entered(lsp_settings(true));
+    capable(entered, "int main() {}\n", true);
+    vim_listed(entered);
+    pressed(entered, "<C-n>");
+    entered.language_server().await_result(resolved_item);
+    pressed(entered, "<CR>");
+    expect(resolves(entered) == 1U && word_sent_before_resolve(entered) &&
+               body_of(entered) == "#include <fake>\nint main() {}\nx.fakeresolve\n" &&
+               entered.controller().vim_state().mode == core::VimMode::insert,
+           "Enter on the chosen word asks after it went in and applies the import");
+
+    Editing clicked(lsp_settings(true));
+    capable(clicked, "int main() {}\n", true);
+    vim_listed(clicked);
+    pressed(clicked, "<C-n>");
+    clicked.language_server().await_result(resolved_item);
+    static_cast<void>(clicked.controller().apply_frame(app::ChooseCompletion{0}));
+    expect(resolves(clicked) == 1U &&
+               body_of(clicked) == "#include <fake>\nint main() {}\nx.fakeresolve\n",
+           "a click on the engine list applies the import");
+
+    Editing after(lsp_settings(true));
+    capable(after, "int main() {}\n", true);
+    vim_listed(after);
+    pressed(after, "<C-n>");
+    after.language_server().await_result(resolved_with(
+        R"({"range":{"start":{"line":1,"character":13},"end":{"line":1,"character":13}},"newText":";"})"));
+    pressed(after, "<C-y>");
+    expect(body_of(after) == "int main() {}\nx.fakeresolve\n",
+           "an edit after the word is not applied in the Vim INSERT (the word only)");
+}
+
+// 頼まない・当てない道（#2266 の限界のまま）: Ctrl-n の暗の確定・矩形の INSERT・`@a` の再生・
+// `.`。録画は打った鍵だけで、録画中に届いた字を消す編集は当てない。
+void verify_vim_resolve_not_asked()
+{
+    Editing implicit(lsp_settings(true));
+    capable(implicit, "int main() {}\n", true);
+    vim_listed(implicit);
+    pressed(implicit, "<C-n>;");
+    expect(resolves(implicit) == 0U && body_of(implicit) == "int main() {}\nx.fakeresolve;\n",
+           "the implicit Ctrl-n commit (typing on) does not ask");
+
+    Editing block(lsp_settings(true));
+    capable(block, "int main() {}\nab\ncd", true);
+    pressed(block, "ggj<C-v>jIx.");
+    auto &block_server = block.language_server();
+    block_server.answer(block_server.requests(completion_method).back(), resolvable_items);
+    static_cast<void>(block.controller().apply_frame(app::WorkCompleted{}));
+    pressed(block, "<Tab><Esc>");
+    expect(resolves(block) == 0U && block_server.awaits().empty() &&
+               body_of(block) == "int main() {}\nx.fakeresolveab\nx.fakeresolvecd",
+           "a block INSERT does not ask and Esc copies the word");
+
+    Editing recording(lsp_settings(true));
+    capable(recording, "int main() {}\n", true);
+    vim_listed(recording, "qaox.");
+    recording.language_server().await_result(resolved_item);
+    pressed(recording, "<Tab><Esc>q");
+    expect(resolves(recording) == 1U &&
+               body_of(recording) == "#include <fake>\nint main() {}\nx.fakeresolve\n",
+           "the import goes in while recording");
+    const core::VimState &vim = recording.controller().vim_state();
+    expect(vim.registers.registers.at(core::vim_register_index(U'a').value_or(0)).value().text ==
+               "ox.fakeresolve\x1b",
+           "the macro holds the typed word only");
+    pressed(recording, "@a.");
+    expect(resolves(recording) == 1U && recording.language_server().awaits().size() == 1U &&
+               body_of(recording) ==
+                   "#include <fake>\nint main() {}\nx.fakeresolve\nx.fakeresolve\nx.fakeresolve\n",
+           "the replay and the repeat neither ask nor wait");
+
+    Editing removing(lsp_settings(true));
+    capable(removing, "int main() {}\n", true);
+    vim_listed(removing, "qaox.");
+    removing.language_server().await_result(resolved_with(
+        R"({"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":2}},"newText":""})"));
+    pressed(removing, "<Tab><Esc>q");
+    expect(resolves(removing) == 1U && body_of(removing) == "int main() {}\nx.fakeresolve\n",
+           "while recording a resolved edit that deletes text is not applied");
+}
+// #2315 のレビューの試験の穴: Vim でスイッチがオフなら頼まない・Ctrl-o を挟んだ後の undo・回数つき
+// の INSERT（3i）・スニペットの場所を持つ候補。
+void verify_vim_resolve_more()
+{
+    Editing off(lsp_settings(false));
+    capable(off, "int main() {}\n", true);
+    vim_listed(off);
+    pressed(off, "<Tab>");
+    expect(resolves(off) == 0U && off.language_server().awaits().empty() &&
+               body_of(off) == "int main() {}\nx.fakeresolve\n",
+           "with the switch off the Vim commit does not ask and commits the word");
+
+    Editing control_o(lsp_settings(true));
+    capable(control_o, "int main() {}\n", true);
+    vim_listed(control_o);
+    control_o.language_server().await_result(resolved_item);
+    pressed(control_o, "<Tab><C-o>0y<Esc>");
+    expect(body_of(control_o) == "#include <fake>\nint main() {}\nyx.fakeresolve\n",
+           "Ctrl-o and more typing after the commit keep the import");
+    pressed(control_o, "u");
+    expect(body_of(control_o) == "#include <fake>\nint main() {}\nx.fakeresolve\n",
+           "the first u takes back the typing after Ctrl-o only");
+    pressed(control_o, "u");
+    expect(body_of(control_o) == "int main() {}\n",
+           "the next u takes back the word and the import together");
+
+    Editing counted(lsp_settings(true));
+    capable(counted, "int main() {}\n", true);
+    vim_listed(counted, "3ix.");
+    counted.language_server().await_result(resolved_item);
+    pressed(counted, "<Tab><Esc>");
+    expect(resolves(counted) == 1U &&
+               body_of(counted) ==
+                   "#include <fake>\nint main() {x.fakeresolvex.fakeresolvex.fakeresolve}\n",
+           "3i asks once, the import goes in once and Esc repeats the typed word");
+    pressed(counted, "u");
+    expect(body_of(counted) == "int main() {}\n", "one u takes back the whole 3i with the import");
+
+    Editing snippet(lsp_settings(true));
+    capable(snippet, "int main() {}\n", true);
+    pressed(snippet, "ox.");
+    auto &server = snippet.language_server();
+    server.answer(
+        server.requests(completion_method).back(),
+        R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})","data":{"k":1}}])j");
+    static_cast<void>(snippet.controller().apply_frame(app::WorkCompleted{}));
+    server.await_result(
+        R"j({"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})","data":{"k":1},"additionalTextEdits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"#include <fake>\n"}]})j");
+    pressed(snippet, "<Tab>");
+    expect(resolves(snippet) == 1U &&
+               body_of(snippet) == "#include <fake>\nint main() {}\nx.foo(a)\n" &&
+               snippet.controller().snippet_active(),
+           "a snippet item asks, the import goes in and the field is chosen");
 }
 } // namespace
 
@@ -347,7 +605,12 @@ void verify_completion_resolve()
     verify_resolve_offer();
     verify_resolve_answered();
     verify_resolve_timed_out();
+    verify_resolve_aged();
     verify_resolve_refused();
     verify_resolve_not_asked();
+    verify_vim_resolve_before_word();
+    verify_vim_resolve_after_word();
+    verify_vim_resolve_not_asked();
+    verify_vim_resolve_more();
 }
 } // namespace nenenib::tests
