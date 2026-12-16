@@ -518,6 +518,8 @@ class EditorWindow final
     void release_start_entry(LPARAM data);
     // 最初の frame を画面に出した直後に FirstFramePresented を 1 回だけ送る（ADR 0172 の決定 3）。
     void signal_first_frame();
+    // 活性化せずに見せた窓を、最初の frame の後に 1 回だけ前へ出す（#895）。
+    void activate_after_first_frame();
     // 面と本文の境のドラッグ（ADR 0162 の追補 D78）。押す・動かす・離す・捕まえを失う・ダブル
     // クリック・カーソル。
     [[nodiscard]] bool explorer_divider_at(std::int32_t x, std::int32_t y) const;
@@ -841,6 +843,10 @@ class EditorWindow final
     bool settings_dismissed_ = false;
     // FirstFramePresented を送ったか（窓で 1 回だけ・ADR 0172 の決定 3）。
     bool first_frame_signaled_ = false;
+    // 最初の ShowWindow の命令と、見せる直前の前面の窓（ADR 0013 の追補 2026-12-16・#895）。
+    // 最初の frame の後に前へ出すかを first_frame_activation が決めるときに読む。
+    int first_show_ = SW_SHOW;
+    HWND foreground_before_show_ = nullptr;
     // プレビューの枠で押したチェックボックス（離したとき・次に押したときに消す）。
     PreviewTaskPress preview_task_press_;
     // プレビューの文字の上で押した位置と、リンクの札の上で押した部品（離したとき・次に押したときに

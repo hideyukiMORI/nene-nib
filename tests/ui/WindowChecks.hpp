@@ -112,6 +112,7 @@ void verify_settings_input();
 void verify_delivery_steps();
 // 窓の角は四角（DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_DONOTROUND・#1488）。窓は作らない。
 void verify_window_corners();
+void verify_first_activation();
 // 描画を失って取消の無い箱を聞く間だけの窓の下地（#1499）。窓は作らない。
 void verify_question_backdrop();
 // 表示言語の ui の文・画面の文字の locale・固定の枠の幅（ADR 0123 の追補 2026-11-13・#1594）。

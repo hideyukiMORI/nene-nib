@@ -23,6 +23,9 @@ namespace nenenib::core
 // renderer の EndDraw が返った直後（Present の前。latency の待ちは描く前で、この間に入る・
 // ADR 0007 の追補）。どちらも frame ごとに
 // 打ち、起動の正典順の外。
+// window_activated は活性化せずに見せた窓を最初の frame の後に前へ出し終えた所（ADR 0013 の
+// 追補 2026-12-16・#895）。前に出さなかった起動（最大化・起こし手の名指し・拒まれた・使う人が
+// 別の窓へ移った）では打たない。起動の正典順の外。
 enum class Milestone : std::uint8_t
 {
     document_opened,
@@ -43,7 +46,8 @@ enum class Milestone : std::uint8_t
     probe_started,
     probe_finished,
     frame_built,
-    frame_drawn
+    frame_drawn,
+    window_activated
 };
 
 // 計測 JSON に出る名前。閉じた選択肢なので既定分岐は書かない（CPP-002）。
@@ -89,6 +93,8 @@ enum class Milestone : std::uint8_t
         return "frame_built";
     case Milestone::frame_drawn:
         return "frame_drawn";
+    case Milestone::window_activated:
+        return "window_activated";
     }
     std::unreachable();
 }

@@ -483,6 +483,11 @@ STARTUP_MILESTONES = ("document_opened", "window_created", "backdrop_applied", "
 QUESTION_SHOWN = "question_shown"
 QUESTION_ANSWERED = "question_answered"
 QUESTION_WAIT_SEGMENT = "questionWait"
+# 活性化せずに見せた窓を最初の frame の後に前へ出し終えた節目（ADR 0013 の追補 2026-12-16・#895）。
+# 起動の正典順の外で、frame_presented -> window_activated を内訳に別に載せる（値には入らない）。
+# 前に出さなかった起動と、この節目より前の exe では載らない。
+ACTIVATED_MILESTONE = "window_activated"
+ACTIVATION_SEGMENT = "activationAfterFirstFrame"
 # 内訳を出すのは起動のベンチだけ。打鍵のベンチは起動の節目を測る刺激ではない。
 STARTUP_BENCHES = ("startup-first-frame", "open-large-file-16mib", GIANT_OPEN_BENCH)
 # 単打の段（#844）。input_received -> frame_built（frame を作り終えた）-> frame_drawn（EndDraw が
@@ -767,6 +772,10 @@ def breakdown(report: dict) -> dict:
         reading = first_reading(marks, milestone)
         segments[milestone] = (reading - previous) / MICROSECONDS_PER_MILLISECOND
         previous = reading
+    if any(entry["milestone"] == ACTIVATED_MILESTONE for entry in marks):
+        segments[ACTIVATION_SEGMENT] = ((first_reading(marks, ACTIVATED_MILESTONE)
+                                         - first_reading(marks, "frame_presented"))
+                                        / MICROSECONDS_PER_MILLISECOND)
     return segments
 
 
@@ -2332,6 +2341,10 @@ def describe(record: dict) -> str:
         if wait is not None:
             lines.append(f"  {name} question wait (median ms, not in the value):"
                          f" {wait['medianMs']:.1f}")
+        activation = parts.get(ACTIVATION_SEGMENT)
+        if activation is not None:
+            lines.append(f"  {name} activation after the first frame (median ms, not in the"
+                         f" value): {activation['medianMs']:.1f}")
     # 単打の段（#844）。1 ms 前後の値なので 3 桁で出す。
     for name in SINGLE_BENCHES:
         parts = record.get("breakdown", {}).get(name)

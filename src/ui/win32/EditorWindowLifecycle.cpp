@@ -7,6 +7,7 @@
 #include "EndSession.hpp"
 #include "ExitCause.hpp"
 #include "ExitPlan.hpp"
+#include "FirstActivation.hpp"
 #include "FirstFramePresented.hpp"
 #include "LayoutRect.hpp"
 #include "Milestone.hpp"
@@ -30,6 +31,7 @@
 #include <bit>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -112,6 +114,19 @@ constexpr std::array<UINT, 6> frame_messages{WM_GETMINMAXINFO, WM_SETTINGCHANGE,
                            WS_OVERLAPPEDWINDOW, bounds.left, bounds.top, core::width_of(bounds),
                            core::height_of(bounds), nullptr, nullptr, instance, nullptr);
 }
+
+// 起こし手が STARTUPINFO で名指しした最初の表示（STARTF_USESHOWWINDOW のときだけ・#895）。
+[[nodiscard]] std::optional<WORD> requested_show() noexcept
+{
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    GetStartupInfoW(&startup);
+    if ((startup.dwFlags & STARTF_USESHOWWINDOW) == 0)
+    {
+        return std::nullopt;
+    }
+    return startup.wShowWindow;
+}
 } // namespace
 
 EditorWindow::EditorWindow(HINSTANCE instance, application::EditorController &controller,
@@ -182,7 +197,10 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     timing_.mark(core::Milestone::backdrop_applied);
     // 配置してから見せる。生成時に (0,0) で見せない（ADR 0008 の決定 7）。device の生成は
     // ドライバの初期化で 160 ms 掛かるので、その前に窓を見せる（ADR 0013 と追補 #1488）。
-    ShowWindow(window_, shown_maximized(fit) ? SW_SHOWMAXIMIZED : SW_SHOW);
+    // 活性化（IME の文脈の生成）は最初の frame の後へ回す（ADR 0013 の追補 2026-12-16・#895）。
+    first_show_ = first_show_command(shown_maximized(fit), requested_show());
+    foreground_before_show_ = GetForegroundWindow();
+    ShowWindow(window_, first_show_);
     timing_.mark(core::Milestone::window_shown);
     // 最初のフレームまで renderer_ は無い。来た入力は門が捨てる（ADR 0013 の決定 5）。
     const auto rendering = start_rendering();
@@ -757,6 +775,19 @@ void EditorWindow::signal_first_frame()
         return;
     }
     send(application::FirstFramePresented{});
+    activate_after_first_frame();
+}
+
+void EditorWindow::activate_after_first_frame()
+{
+    // 拒まれたら何もしない（Windows の標準のまま・タスクバーが点滅し得る）。入力の列を繋ぐ
+    // （AttachThreadInput）などで無理に奪わない。前に出し終えた所を節目 window_activated に打つ。
+    if (activates_after_first_frame(first_show_, foreground_before_show_, GetForegroundWindow(),
+                                    window_) &&
+        SetForegroundWindow(window_) != FALSE)
+    {
+        timing_.mark(core::Milestone::window_activated);
+    }
 }
 
 void EditorWindow::present(RepaintCause cause)

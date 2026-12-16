@@ -1213,6 +1213,51 @@ class MilestoneOrderTests(unittest.TestCase):
         names = {line.strip().rstrip(",") for line in body.splitlines() if line.strip()}
         self.assertTrue(set(speed.KEY_MILESTONES) <= names)
 
+    def test_the_activation_milestone_is_a_core_milestone(self):
+        """ACTIVATED_MILESTONE is spelled as core::Milestone spells it (#895)."""
+        text = (ROOT / "src/core/Milestone.hpp").read_text(encoding="utf-8")
+        body = text[text.index("enum class Milestone"):]
+        body = body[body.index("{") + 1:body.index("}")]
+        names = {line.strip().rstrip(",") for line in body.splitlines() if line.strip()}
+        self.assertIn(speed.ACTIVATED_MILESTONE, names)
+
+
+def startup_report(activated_at: int | None) -> dict:
+    """A startup measurement: the canonical marks 1 ms apart, then window_activated if given."""
+    entries = [{"milestone": name, "qpcMicroseconds": 1000 * (index + 1)}
+               for index, name in enumerate(speed.STARTUP_MILESTONES)]
+    if activated_at is not None:
+        entries.append({"milestone": speed.ACTIVATED_MILESTONE, "qpcMicroseconds": activated_at})
+    return {"processCreationToFirstFrameMs": 30.0, "processCreationToOriginMs": 10.0,
+            "qpcFrequency": 10000000, "marks": entries}
+
+
+class ActivationSegmentTests(unittest.TestCase):
+    """#895: frame_presented -> window_activated is recorded beside the breakdown, not in it."""
+
+    def test_the_activation_after_the_first_frame_is_its_own_segment(self):
+        presented = 1000 * (speed.STARTUP_MILESTONES.index("frame_presented") + 1)
+        segments = speed.breakdown(startup_report(presented + 2500))
+        self.assertEqual(2.5, segments[speed.ACTIVATION_SEGMENT])
+        self.assertEqual([speed.ORIGIN_SEGMENT, *speed.STARTUP_MILESTONES,
+                          speed.ACTIVATION_SEGMENT], list(segments))
+
+    def test_a_start_that_did_not_come_forward_has_no_activation_segment(self):
+        segments = speed.breakdown(startup_report(None))
+        self.assertNotIn(speed.ACTIVATION_SEGMENT, segments)
+
+    def test_describe_prints_the_activation_median_apart_from_the_segments(self):
+        startup = {speed.ORIGIN_SEGMENT: 10.0, **{name: 1.0 for name in speed.STARTUP_MILESTONES}}
+        written = record({})
+        written["breakdown"] = {"startup-first-frame": speed.spread(
+            {segment: [value] for segment, value in
+             {**startup, speed.ACTIVATION_SEGMENT: 2.5}.items()})}
+        text = speed.describe(written)
+        self.assertIn("startup-first-frame activation after the first frame (median ms, not in"
+                      " the value): 2.5", text)
+        self.assertNotIn(speed.ACTIVATION_SEGMENT, text.split("breakdown (median ms):")[1]
+                         .splitlines()[0])
+
 
 SPLIT_WORK = ROOT / "out/conformance/split-verdict"
 
