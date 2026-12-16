@@ -648,17 +648,28 @@ EditorDelivery EditorController::apply(const EditorIntent &intent)
     {
         wanted_x_.reset();
     }
-    fit_command_rows();
-    ask_display();
-    forget_closed_formatted_units();
-    reconcile_language_server();
-    refresh_preview();
+    settle_after();
     auto delivered = timed(delivery());
     // 契約の破れは配達に 1 回だけ載せ、ここで消す（ADR 0133 の追補 2026-10-18）。次の apply の
     // 消去に頼らない。layout を作れない失敗は作り直しの apply で消えるまで frame に載る。
     layout_failure_ = drawing_failure(layout_failure_);
     --intent_depth_;
     return delivered;
+}
+
+// 写した後の片付け（配達の前）。ステータスに出た知らせを `:mes` の履歴へ集めるのは、いちばん外の
+// 意図の出口のここの 1 か所（#2193 の段 2）。apply の長さの上限のため分けた。
+void EditorController::settle_after()
+{
+    fit_command_rows();
+    ask_display();
+    forget_closed_formatted_units();
+    reconcile_language_server();
+    refresh_preview();
+    if (intent_depth_ == 1)
+    {
+        record_message();
+    }
 }
 
 // 写す前の片付け（begin_intent の後）。設定の面は面を開いたまま受ける意図でなければ閉じて保存する
@@ -808,6 +819,8 @@ void EditorController::begin_intent(bool keeps_message)
     if (state_.command_message().has_value() && !keeps_message)
     {
         state_ = state_.with_command_message(std::nullopt);
+        // 同じ知らせがこの意図でまた出たら、履歴に数え直す（`:mes`・#2193 の段 2）。
+        message_seen_.reset();
     }
 }
 

@@ -1689,6 +1689,12 @@ bool EditorController::ran_ex_request(const core::ExResult &result)
         run_delmarks_request(result.delmarks.value());
         return true;
     }
+    // 状態を見るだけの命令（#2193 の段 2）。
+    if (result.view.has_value())
+    {
+        run_view_request(result.view.value());
+        return true;
+    }
     if (result.document.has_value())
     {
         run_document_request(result.document.value());

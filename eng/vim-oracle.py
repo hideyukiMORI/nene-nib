@@ -117,7 +117,8 @@ KEY_TABLE = (("<Esc>", "\\<Esc>", "escape"), ("<CR>", "\\<CR>", "enter"),
              ("<C-o>", "\\<C-o>", "control_o"), ("<C-e>", "\\<C-e>", "control_e"),
              ("<C-y>", "\\<C-y>", "control_y"), ("<Del>", "\\<Del>", "delete_key"),
              ("<Tab>", "\\<Tab>", 0x09), ("<C-n>", "\\<C-n>", "control_n"),
-             ("<C-p>", "\\<C-p>", "control_p"), ("<C-t>", "\\<C-t>", "control_t"))
+             ("<C-p>", "\\<C-p>", "control_p"), ("<C-t>", "\\<C-t>", "control_t"),
+             ("<C-g>", "\\<C-g>", 0x07))
 
 
 def key_names_of(table: tuple) -> dict[str, str]:

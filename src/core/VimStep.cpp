@@ -2415,6 +2415,8 @@ namespace
         return mark_jump_step(state, view, prefix, key);
     case VimPrefix::insert_register:
         return insert_register_step(state, view, key);
+    case VimPrefix::insert_control_g:
+        return detail::insert_control_g_step(state, view, key);
     case VimPrefix::bracket_back:
     case VimPrefix::bracket_forward:
         return bracket_step(state, prefix, key);

@@ -58,7 +58,7 @@ constexpr char32_t control_s_character = 0x13;
 // 本文 → 鍵の写しはこの値を引く。
 constexpr char32_t control_a_character = 0x01;
 constexpr char32_t control_x_character = 0x18;
-// `g Ctrl-g`（表示だけ・#1617 のレビュー M1）。
+// `g Ctrl-g`（表示だけ・#1617 のレビュー M1）と NORMAL の `Ctrl-G`（#2193 の段 2）。
 constexpr char32_t control_g_character = 0x07;
 // `\`（イージーモーションの接頭辞・ADR 0163 の決定 1）。
 constexpr char32_t backslash_character = 0x5C;
@@ -70,7 +70,7 @@ constexpr char32_t control_caret_character = 0x1E;
 // NORMAL の鍵 → 動作の表（ADR 0012 の決定 5 / ADR 0015 の決定 6 / CPP-012）。分岐で書くと
 // 関数長で落ちる（T8）。数字は表に無い。回数として積むほうが先で、'0' だけは回数が空のときに
 // 行頭として引かれる。
-constexpr std::array<VimBinding, 87> normal_bindings{
+constexpr std::array<VimBinding, 88> normal_bindings{
     {{U'h', VimAction::move_left},
      {U'j', VimAction::move_down},
      {line_feed, VimAction::move_down},
@@ -156,6 +156,7 @@ constexpr std::array<VimBinding, 87> normal_bindings{
      {U'S', VimAction::substitute_line},
      {U'Z', VimAction::prefix_zet},
      {control_caret_character, VimAction::alternate_tab},
+     {control_g_character, VimAction::show_file},
      {backslash_character, VimAction::prefix_leader},
      {U'K', VimAction::language_hover}}};
 
@@ -309,7 +310,9 @@ constexpr std::array<VimActionBinding, vim_action_count> action_groups{
      {VimAction::prefix_zet, VimActionGroup::input_wait},
      {VimAction::alternate_tab, VimActionGroup::tab},
      {VimAction::last_tab, VimActionGroup::tab},
-     {VimAction::comment_operator, VimActionGroup::edit_range}}};
+     {VimAction::comment_operator, VimActionGroup::edit_range},
+     {VimAction::show_character, VimActionGroup::display},
+     {VimAction::show_file, VimActionGroup::display}}};
 
 // オペレータの後ろで範囲になる動作。ここに無い鍵（x i a …）は保留中のオペレータを打ち消す。
 constexpr std::array<VimMotionBinding, 42> motion_bindings{
@@ -391,7 +394,7 @@ constexpr std::array<VimBinding, 39> g_bindings{
      {U'&', VimAction::repeat_substitute_all},
      {U'n', VimAction::select_next_match},
      {U'N', VimAction::select_previous_match},
-     {U'a', VimAction::show_information},
+     {U'a', VimAction::show_character},
      {control_g_character, VimAction::show_information},
      {U'<', VimAction::show_information},
      {U'V', VimAction::show_information},

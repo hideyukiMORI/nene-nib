@@ -80,12 +80,12 @@ namespace
                                   lsp, map, format, preview, print, rechecks_window, substitute,
                                   lines, global, display_language, wrapscan, stopped, indent,
                                   delmarks, restore_window, reads_restore_window, window_path,
-                                  whichwrap] = result;
+                                  whichwrap, view] = result;
     return !tab.has_value() && !palette.has_value() && !document.has_value() &&
            !window.has_value() && !window_path.has_value() && !resize.has_value() &&
            !line.has_value() && !map.has_value() && !preview.has_value() && !print.has_value() &&
            !substitute.has_value() && !lines.has_value() && !global.has_value() &&
-           !stopped.has_value() && !delmarks.has_value();
+           !stopped.has_value() && !delmarks.has_value() && !view.has_value();
 }
 
 // 面が打った行を候補として出すか（#1527）。Ex の入力行と同じ評価が受け、答えが設定の族だけのとき。
@@ -184,8 +184,23 @@ namespace
         return PaletteScope::code_actions;
     case PaletteOrigin::mark:
         return PaletteScope::marks;
+    case PaletteOrigin::register_line:
+        return PaletteScope::registers;
+    case PaletteOrigin::jump_line:
+        return PaletteScope::jumps;
+    case PaletteOrigin::change_line:
+        return PaletteScope::changes;
+    case PaletteOrigin::message_line:
+        return PaletteScope::messages;
     }
     std::unreachable();
+}
+
+// 状態を見るだけの Vim の一覧の行か（#2193 の段 2・files には混ぜない）。
+[[nodiscard]] bool viewed_line(PaletteOrigin origin) noexcept
+{
+    return origin == PaletteOrigin::register_line || origin == PaletteOrigin::jump_line ||
+           origin == PaletteOrigin::change_line || origin == PaletteOrigin::message_line;
 }
 
 // 出どころで絞るのはこの 1 つ（ADR 0060 の決定 3）。files は印のある候補の全部（診断は除く・
@@ -204,7 +219,7 @@ namespace
                origin.value() != PaletteOrigin::reference &&
                origin.value() != PaletteOrigin::symbol &&
                origin.value() != PaletteOrigin::code_action &&
-               origin.value() != PaletteOrigin::mark;
+               origin.value() != PaletteOrigin::mark && !viewed_line(origin.value());
     case PaletteScope::bookmarks:
         return origin.value() == PaletteOrigin::bookmark ||
                origin.value() == PaletteOrigin::bookmarked_tab ||
@@ -220,6 +235,10 @@ namespace
     case PaletteScope::symbols:
     case PaletteScope::code_actions:
     case PaletteScope::marks:
+    case PaletteScope::registers:
+    case PaletteScope::jumps:
+    case PaletteScope::changes:
+    case PaletteScope::messages:
         return scope_of(origin.value()) == scope;
     }
     std::unreachable();
@@ -543,6 +562,14 @@ namespace
         return UiMessage::palette_mark_marks;
     case PaletteOrigin::folder_bookmark:
         return UiMessage::palette_origin_folder_bookmark;
+    case PaletteOrigin::register_line:
+        return UiMessage::palette_mark_registers;
+    case PaletteOrigin::jump_line:
+        return UiMessage::palette_mark_jumps;
+    case PaletteOrigin::change_line:
+        return UiMessage::palette_mark_changes;
+    case PaletteOrigin::message_line:
+        return UiMessage::palette_mark_messages;
     }
     std::unreachable();
 }

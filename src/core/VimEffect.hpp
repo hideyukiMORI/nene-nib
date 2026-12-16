@@ -24,6 +24,7 @@
 #include "VimSelect.hpp"
 #include "VimSwitchTab.hpp"
 #include "VimUndo.hpp"
+#include "VimViewCommand.hpp"
 #include "VimWindowCommand.hpp"
 
 #include <variant>
@@ -38,5 +39,6 @@ using VimEffect =
                  VimInsertString, VimNewLine, VimInsertAt, VimReplaceRange, VimRemoveBlock,
                  VimReplaceBlock, VimInsertBlock, VimUndo, VimRedo, VimOpenCommandLine,
                  VimOpenSearch, VimReplay, VimSwitchTab, VimWindowCommand, VimConfirmSubstitute,
-                 VimLanguageQuery, VimDiagnosticCommand, VimDocumentCommand, PaneSizing>;
+                 VimLanguageQuery, VimDiagnosticCommand, VimDocumentCommand, VimViewCommand,
+                 PaneSizing>;
 } // namespace nenenib::core

@@ -153,6 +153,10 @@ namespace
 {
     return caret_position(view);
 }
+[[nodiscard]] TextPosition change_position(const VimEditorView &view, const VimViewCommand &)
+{
+    return caret_position(view);
+}
 // `:s///c` の答えは置いた当たりの行頭を印に書いて返す（VimStepSubstituteConfirm.cpp）。
 [[nodiscard]] TextPosition change_position(const VimEditorView &view,
                                            const VimConfirmSubstitute &effect)
@@ -311,6 +315,11 @@ namespace
     return false;
 }
 [[nodiscard]] bool replaces(const VimDocumentCommand &) noexcept
+{
+    return false;
+}
+// `Ctrl-G` `ga` は見るだけ（#2193 の段 2）。
+[[nodiscard]] bool replaces(const VimViewCommand &) noexcept
 {
     return false;
 }

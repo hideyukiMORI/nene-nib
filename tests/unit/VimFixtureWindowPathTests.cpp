@@ -80,13 +80,14 @@ constexpr std::size_t insert_ordinary_control = 1;
 // 補完の鍵のうち窓が Vim の鍵として送らない形（#1845）。`Ctrl+N` は INSERT の外では送らず、
 // `Ctrl+P` は補完の面が開いていなければファイルの一覧を開く（engine は Vim どおりに扱えるので、
 // fixture は engine の道で全部の形を持つ）。この理由の飛ばしだけは 0 件でなくてよい。INSERT の外の
-// `Ctrl+T`（窓は新しいタブ・#2194）も同じ理由に数える。
+// `Ctrl+T`（窓は新しいタブ・#2194）と INSERT の `Ctrl+G`（窓は送らない・engine は `map` の右辺の
+// 前置きとして受ける・#2313 のレビュー 1）も同じ理由に数える。
 constexpr std::size_t completion_unsent = 2;
 constexpr std::array<std::string_view, 3> skip_reasons{
     "a control character other than Tab (WM_CHAR drops it and no key sends it)",
     "INSERT Ctrl+V / A / X / E / Y (the window sends the OS paste, select all, cut or nothing)",
-    "Ctrl+N or Ctrl+T outside INSERT or Ctrl+P with the completion closed (the window sends no "
-    "Vim key)"};
+    "Ctrl+N or Ctrl+T outside INSERT, Ctrl+G in INSERT or Ctrl+P with the completion closed (the "
+    "window sends no Vim key)"};
 
 [[nodiscard]] bool control_character(char32_t code) noexcept
 {
@@ -208,16 +209,29 @@ constexpr std::array<std::string_view, 3> skip_reasons{
     return app::EditorIntent{app::VimKeyPress{key}};
 }
 
+// 文字の鍵。Ctrl+G は INSERT の外で Vim の `Ctrl-G`（ui の vim_control_characters の写し・#2193 の
+// 段 2）で、INSERT では窓が送らない。ほかの Tab でない制御文字は窓が送らない。
+[[nodiscard]] WindowSend character_send(char32_t code, core::VimMode mode,
+                                        const app::EditorIntent &press)
+{
+    if (code == U'\x07')
+    {
+        return mode == core::VimMode::insert ? WindowSend{std::unexpected(completion_unsent)}
+                                             : WindowSend{press};
+    }
+    if (code != U'\t' && control_character(code))
+    {
+        return std::unexpected(untypable_control);
+    }
+    return press;
+}
+
 [[nodiscard]] WindowSend vim_send(const core::VimKey &key, core::VimMode mode, bool face_shown)
 {
     const app::EditorIntent press{app::VimKeyPress{key}};
     if (const auto *const character = std::get_if<core::VimCharacter>(&key))
     {
-        if (character->code != U'\t' && control_character(character->code))
-        {
-            return std::unexpected(untypable_control);
-        }
-        return press;
+        return character_send(character->code, mode, press);
     }
     switch (std::get<core::VimSpecialKey>(key))
     {

@@ -23,6 +23,7 @@
 #include "ExSubstituteRequest.hpp"
 #include "ExSyntaxRequest.hpp"
 #include "ExTabRequest.hpp"
+#include "ExViewRequest.hpp"
 #include "ExWindowCommand.hpp"
 #include "ExWindowState.hpp"
 #include "FilePath.hpp"
@@ -127,6 +128,9 @@ struct ExResult
     // `:set whichwrap=` の族が置いた 'whichwrap' の Vim の文字列（#2213 の段 1）。wrapscan と同じく
     // 保存しない窓の記憶で、写すのは controller。
     std::optional<std::string> whichwrap = std::nullopt;
+    // 状態を見るだけの命令（`:reg` `:ju` `:changes` `:mes` `:f` `:as` `:pw`・#2193 の段 2）。
+    // 一覧を開くのと 1 行の知らせを作るのは controller。
+    std::optional<ExViewRequest> view = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

@@ -68,6 +68,7 @@
 #include "ExRootRequest.hpp"
 #include "ExSyntaxRequest.hpp"
 #include "ExTabRequest.hpp"
+#include "ExViewRequest.hpp"
 #include "ExWindowCommand.hpp"
 #include "ExplorerAction.hpp"
 #include "ExplorerEntry.hpp"
@@ -268,6 +269,7 @@
 #include "VimState.hpp"
 #include "VimStep.hpp"
 #include "VimStepSource.hpp"
+#include "VimViewCommand.hpp"
 #include "VisualTextView.hpp"
 #include "WindowActivated.hpp"
 #include "WindowMemory.hpp"
@@ -1462,6 +1464,21 @@ class EditorController final
     void delete_listed_mark();
     void run_delmarks_request(const core::ExDelmarksRequest &request);
     [[nodiscard]] bool marks_requested(const core::ExPaletteRequest &request);
+    // 状態を見るだけの Vim の命令（#2193 の段 2・ADR 0197 の 2026-12-16 の追補・
+    // EditorControllerVimLists.cpp）。Ex の `:reg` `:ju` `:changes` `:mes` `:f` `:as` `:pw` と鍵の
+    // `Ctrl-G` `ga` は run_view_request の 1 本を通る。一覧は Ctrl+P の面の `"` `<` `>` `|` で、
+    // 候補は見せるときに settle_view_lines が 1 回だけ作る（打鍵・起動・開く・保存の道では作ら
+    // ない）。選んでも跳ばずに面を閉じる。知らせの履歴は意図の出口で record_message が集める（窓が
+    // 閉じるまで・上限 200・ファイルに書かない）。
+    void run_view_request(const core::ExViewRequest &request);
+    [[nodiscard]] bool settle_view_lines();
+    void append_view_choices(core::PaletteScope scope, std::vector<core::CommandChoice> &entries);
+    [[nodiscard]] std::vector<std::string> register_view_lines();
+    [[nodiscard]] core::DisplayText file_information() const;
+    void answer_working_folder();
+    void record_message();
+    [[nodiscard]] std::optional<core::DisplayText> palette_subject(core::PaletteScope scope) const;
+    [[nodiscard]] core::VimRegister clipboard_register();
     // 参照の一覧（#1947・ADR 0191 の決定 4・EditorControllerReferences.cpp）。答えは
     // held_references_ に控えて Ctrl+P の一覧を記号 `&` で開き、`&` を見せるときに
     // append_reference_choices が候補と palette_references_ を 1 回作る。選ぶと定義と同じ着地の 1
@@ -1830,6 +1847,8 @@ class EditorController final
     void run_document_request(const core::ExDocumentRequest &request);
     // `ZZ` `ZQ`（#2190）。Ex の `:x` `:q!` と同じ run_document_request へ流す。
     void perform(const core::VimDocumentCommand &effect);
+    // `Ctrl-G` `ga`（#2193 の段 2）。知らせを作るのは Ex と同じ run_view_request。
+    void perform(const core::VimViewCommand &effect);
     // 窓の要求を立て得る命令の後で、再生を打ち切るか（断った・再生の中で窓の要求を立てた・#1569）。
     [[nodiscard]] bool request_cuts_replay(std::size_t refusals, bool requested) const;
     // 印刷（ADR 0177 の決定 1・2・7）。PrintPort を呼ぶのはこの意図の 1 か所だけで、`:hardcopy` も
@@ -2307,6 +2326,7 @@ class EditorController final
     void close_settings_before(const EditorIntent &intent);
     // 写す前の片付けの 3 つ（設定の面・待ちの鍵・`:s///c` の問い）を順に呼ぶ。
     void settle_before(const EditorIntent &intent);
+    void settle_after();
     // 閉じて、開いたときの写しと違えば 1 回だけ書く（失敗は状態と 1 行の知らせと覚え）。
     void close_settings();
     // 窓を閉じるとき（EndSession）に、面で変えて書けなかった設定をもう 1 回だけ書く。
@@ -2841,6 +2861,17 @@ class EditorController final
     bool code_actions_listed_ = false;
     // 参照の答えを頼んだ所の 1 行（#1958 の決め 3）。参照の控えと一緒に置いて捨てる。
     std::optional<core::DisplayText> held_references_subject_;
+    // 状態を見るだけの一覧（#2193 の段 2）。今の一覧で候補を作った出どころ（一覧を開くたびに
+    // 戻す）と、`:reg {名前…}` の名前の字の列と OS のクリップボードを読むか（`:reg` `:di`
+    // が置き、レジスタの候補を作るときに使って消す。Ctrl+P で `"` を打った一覧は全部の名前で
+    // クリップボードを読まない）。
+    std::vector<core::PaletteScope> view_lines_listed_;
+    std::optional<std::string> register_names_;
+    bool register_clipboard_ = false;
+    // Nib がステータスに出した知らせの履歴（`:mes`・古い順・上限は Vim の 200）と、最後に集めた
+    // 知らせ（同じ知らせを意図ごとに数え直さない・begin_intent が知らせを消すときに戻す）。
+    std::deque<core::DisplayText> message_history_;
+    std::optional<core::DisplayText> message_seen_;
     // 今の一覧で参照・記号の候補を作ったか・`%` で頼み直したか（一覧を開くたびに戻す・#1958）。
     bool references_listed_ = false;
     bool symbols_listed_ = false;

@@ -72,6 +72,11 @@ bool palette_previews(PaletteScope scope) noexcept
     case PaletteScope::operations:
     // クイックフィックスの候補はファイルの場所を持たない（#2005）。
     case PaletteScope::code_actions:
+    // 状態を見るだけの Vim の一覧は跳ばないので欄を持たない（#2193 の段 2）。
+    case PaletteScope::registers:
+    case PaletteScope::jumps:
+    case PaletteScope::changes:
+    case PaletteScope::messages:
         return false;
     }
     std::unreachable();

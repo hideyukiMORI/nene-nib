@@ -34,7 +34,12 @@ enum class PaletteOrigin : std::uint8_t
     mark,
     // 登録したフォルダ（root のブックマーク・ADR 0198 の決定 2）。`*` の出どころ（bookmarks）に
     // 混ぜ、files の検索にも出す。選ぶと root を切り替える。
-    folder_bookmark
+    folder_bookmark,
+    // 状態を見るだけの Vim の一覧の行（#2193 の段 2）。出どころは同じ名前の PaletteScope。
+    register_line,
+    jump_line,
+    change_line,
+    message_line
 };
 
 // 行の右に添える補足の文言（ADR 0060 の決定 3）。文は表示言語の文の表（#1019）。
