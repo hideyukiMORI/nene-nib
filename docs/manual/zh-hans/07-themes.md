@@ -87,9 +87,9 @@ NeNe Nib 内置 125 个主题。
 
 对于程序和设置文件，会根据文件扩展名识别语言，为关键字、字符串等着色。这称为语法着色。配色由所选的主题决定。
 
-支持语法着色的语言有以下 25 种。
+支持语法着色的语言有以下 26 种。
 
-C、C++、C#、Rust、Go、Python、JavaScript、TypeScript、JSON、YAML、TOML、INI、XML、HTML、CSS、Markdown、PHP、SQL、Lua、PowerShell、Shell、CMake、Dockerfile、GDScript、Godot 资源
+C、C++、C#、Rust、Go、Python、JavaScript、TypeScript、JSON、YAML、TOML、INI、XML、HTML、CSS、Markdown、PHP、SQL、Lua、PowerShell、Shell、CMake、Dockerfile、GDScript、Godot 资源、Visual Basic
 
 Java、Kotlin、Dart、Zig、Terraform、Makefile、Batch、Ruby、Swift、Scala、Haskell、Elixir、R、Perl、Vue、Svelte 能识别为语言并显示在状态栏中，但不进行着色。
 

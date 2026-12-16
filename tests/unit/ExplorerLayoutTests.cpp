@@ -254,6 +254,11 @@ void verify_mark_roles()
                                                 "plot.r", "tool.pl", "App.vue", "Page.svelte"},
                [&role](std::string_view name) { return role(name).has_value(); }),
            "the languages added without a lexer are muted");
+    // #2263: Visual Basic は字句器を持つが、印は PowerShell・SQL と同じく無し（色の値を足さない）。
+    expect(std::ranges::none_of(std::array<std::string_view, 5>{"a.vb", "Module1.BAS", "Class1.cls",
+                                                                "Form1.frm", "run.vbs"},
+                                [&role](std::string_view name) { return role(name).has_value(); }),
+           "visual basic files are muted");
     expect(core::header_of_path("C:\\proj\\a.hpp") && !core::header_of_path("a.ipp") &&
                !core::header_of_path("hpp") && !core::header_of_path("a.cpp"),
            "headers are the h, hh, hpp and hxx extensions only");

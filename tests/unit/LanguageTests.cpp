@@ -321,9 +321,32 @@ void verify_language_additions()
     }
 }
 
+// #2263: Visual Basic は 1 つの言語（VB.NET の `.vb`・VBA / VB6 の `.bas` `.cls` `.frm`・VBScript
+// の
+// `.vbs`）。`.cls` は LaTeX のクラスでもあるが Visual Basic にする（施主の指定）。
+void verify_visual_basic_extensions()
+{
+    using Row = std::pair<std::string_view, Language>;
+    constexpr std::array<Row, 8> rows{{
+        {"Module1.vb", Language::visual_basic},
+        {"C:\\vba\\Module1.BAS", Language::visual_basic},
+        {"Class1.cls", Language::visual_basic},
+        {"Form1.Frm", Language::visual_basic},
+        {"run.vbs", Language::visual_basic},
+        {"Module1.vbproj", Language::plain},
+        {"vb", Language::plain},
+        {"Form1.frx", Language::plain},
+    }};
+    for (const auto &[path, language] : rows)
+    {
+        expect(core::language_of_path(path) == language,
+               "language_of_path maps the five visual basic extensions");
+    }
+}
+
 void verify_names()
 {
-    constexpr std::array<std::pair<Language, std::string_view>, 42> names{{
+    constexpr std::array<std::pair<Language, std::string_view>, 43> names{{
         {Language::plain, "text"},
         {Language::markdown, "markdown"},
         {Language::html, "html"},
@@ -366,6 +389,7 @@ void verify_names()
         {Language::perl, "perl"},
         {Language::vue, "vue"},
         {Language::svelte, "svelte"},
+        {Language::visual_basic, "vb"},
     }};
     for (const auto &[language, name] : names)
     {
@@ -386,7 +410,7 @@ void verify_names()
 // 呼び名（#1858）。名前・拡張子・別名の順に引き、小文字だけを受ける。
 void verify_language_labels()
 {
-    const std::array<std::pair<std::string_view, Language>, 18> labels{{
+    const std::array<std::pair<std::string_view, Language>, 23> labels{{
         {"cpp", Language::cpp},
         {"cxx", Language::cpp},
         {"c++", Language::cpp},
@@ -405,6 +429,11 @@ void verify_language_labels()
         {"makefile", Language::make},
         {"batch", Language::batch},
         {"hcl", Language::terraform},
+        {"vb", Language::visual_basic},
+        {"vbs", Language::visual_basic},
+        {"vba", Language::visual_basic},
+        {"vbscript", Language::visual_basic},
+        {"visualbasic", Language::visual_basic},
     }};
     for (const auto &[label, language] : labels)
     {
@@ -695,6 +724,7 @@ void verify_language_scope()
     verify_batch4_extensions();
     verify_extension_additions();
     verify_language_additions();
+    verify_visual_basic_extensions();
     verify_names();
     verify_language_labels();
     verify_dialog_pattern();

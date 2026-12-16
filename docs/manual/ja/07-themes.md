@@ -87,9 +87,9 @@ NeNe Nib には 125 のテーマが入っています。
 
 プログラムや設定ファイルでは、ファイルの拡張子から言語を見分けて、キーワードや文字列などに色を付けます。これを構文の色分けと呼びます。色の組み合わせは、選んでいるテーマで決まります。
 
-色分けできる言語は次の 25 です。
+色分けできる言語は次の 26 です。
 
-C・C++・C#・Rust・Go・Python・JavaScript・TypeScript・JSON・YAML・TOML・INI・XML・HTML・CSS・Markdown・PHP・SQL・Lua・PowerShell・シェル・CMake・Dockerfile・GDScript・Godot のリソース
+C・C++・C#・Rust・Go・Python・JavaScript・TypeScript・JSON・YAML・TOML・INI・XML・HTML・CSS・Markdown・PHP・SQL・Lua・PowerShell・シェル・CMake・Dockerfile・GDScript・Godot のリソース・Visual Basic
 
 Java・Kotlin・Dart・Zig・Terraform・Makefile・Batch・Ruby・Swift・Scala・Haskell・Elixir・R・Perl・Vue・Svelte は、言語として見分けてステータスバーに出しますが、色分けはしません。
 

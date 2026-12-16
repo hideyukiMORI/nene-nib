@@ -378,9 +378,17 @@ constexpr auto dockerfile_samples = std::to_array<std::string_view>({
     "# syntax=docker/dockerfile:1",
     "ENV A=\"b\" C=${D}",
 });
+constexpr auto visual_basic_samples = std::to_array<std::string_view>({
+    "Public Sub Main() ' c",
+    "REM remark _",
+    "s = \"a \"\"b\"\"\"c & $\"{x}\"",
+    "#If DEBUG Then : d = #1/2/2020 3:04 PM#",
+    "n = &HFF_FFUL + 1.5E-3D + 2# : Print #1, x",
+    "Dim [Class] As Integer = obj.Select!Get",
+});
 
 // 言語のループの上限。Language の最後の値でなくなったらコンパイルが落ちる。
-constexpr Language last_language = Language::svelte;
+constexpr Language last_language = Language::visual_basic;
 static_assert(std::to_underlying(last_language) + 1U == core::language_count(),
               "last_language is the last value of Language");
 
@@ -388,7 +396,7 @@ static_assert(std::to_underlying(last_language) + 1U == core::language_count(),
 // 字句器を持つのに行が無い言語は verify_lexer_property_scope の試験が落とす。
 using SampleRow = std::pair<Language, Lines>;
 
-constexpr std::array<SampleRow, 25> sample_rows{{
+constexpr std::array<SampleRow, 26> sample_rows{{
     SampleRow{Language::markdown, markdown_samples},
     SampleRow{Language::html, html_samples},
     SampleRow{Language::xml, html_samples},
@@ -414,6 +422,7 @@ constexpr std::array<SampleRow, 25> sample_rows{{
     SampleRow{Language::sql, sql_samples},
     SampleRow{Language::lua, lua_samples},
     SampleRow{Language::dockerfile, dockerfile_samples},
+    SampleRow{Language::visual_basic, visual_basic_samples},
 }};
 
 [[nodiscard]] std::optional<Lines> samples_of(Language language)

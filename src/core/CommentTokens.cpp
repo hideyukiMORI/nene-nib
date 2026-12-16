@@ -21,7 +21,7 @@ constexpr CommentTokens stars{"", "/*", "*/"};
 // なるので、行ごとに言語を照らす）。
 using CommentRow = std::pair<Language, CommentTokens>;
 
-constexpr std::array<CommentRow, 42> comment_table{{
+constexpr std::array<CommentRow, 43> comment_table{{
     {Language::plain, no_comment},
     {Language::markdown, markup},
     {Language::html, markup},
@@ -64,6 +64,7 @@ constexpr std::array<CommentRow, 42> comment_table{{
     {Language::perl, hash},
     {Language::vue, markup},
     {Language::svelte, markup},
+    {Language::visual_basic, CommentTokens{"'", "", ""}},
 }};
 
 [[nodiscard]] consteval bool rows_in_order() noexcept

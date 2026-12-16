@@ -1969,6 +1969,74 @@ constexpr std::array<LexCase, 62> cmake_cases{{
     {"", block, "", block},
 }};
 
+// #2263: Visual Basic（VB.NET・VBA / VB6・VBScript の和・ADR 0156 の決定 23）。語は大小を畳み、
+// メンバー（`.` `!` の直後）は塗らない。`REM` は文の頭だけ・`#…#` は中が日付の形のときだけ・
+// `#If` `#Region` は文の頭だけ・行をまたぐ状態は無い（`_` の後ろのコメントも次の行へ継がない）。
+constexpr std::array<LexCase, 55> visual_basic_cases{{
+    {"Public Function Add(ByVal a As Integer) As Integer", plain,
+     "Kkkkkk Kkkkkkkk    OKkkkk   Kk TttttttO Kk Ttttttt", plain},
+    {"    Dim s As String = \"say \"\"hi\"\"\"", plain, "    Kkk   Kk Tttttt O Ssssssssssss",
+     plain},
+    {"x = 1 ' comment", plain, "  O N Ccccccccc", plain},
+    {"'''<summary>doc</summary>", plain, "Ccccccccccccccccccccccccc", plain},
+    {"REM a remark", plain, "Cccccccccccc", plain},
+    {"  rem lower case", plain, "  Cccccccccccccc", plain},
+    {"x = 1 : Rem after a colon", plain, "  O N O Ccccccccccccccccc", plain},
+    {"REM", plain, "Ccc", plain},
+    {"Remark = 1", plain, "       O N", plain},
+    {"y = 1 Rem x", plain, "  O N", plain},
+    {"Dim c As Char = \"a\"c", plain, "Kkk   Kk Tttt O Ssss", plain},
+    {"Dim d = \"a\"cx", plain, "Kkk   O Sss", plain},
+    {"t = $\"Hello {name}\"", plain, "  O Sssssssssssssss", plain},
+    {"d = #1/15/2020#", plain, "  O Nnnnnnnnnnn", plain},
+    {"d = #2020-01-15 13:45:00#", plain, "  O Nnnnnnnnnnnnnnnnnnnnn", plain},
+    {"d = # 12:00 AM #", plain, "  O Nnnnnnnnnnnn", plain},
+    {"#If DEBUG Then", plain, "Kkk       Kkkk", plain},
+    {"#Region \"Setup\"", plain, "Kkkkkkk Sssssss", plain},
+    {"#End Region", plain, "Kkkk", plain},
+    {"  #Const TRACE = True", plain, "  Kkkkkk       O Vvvv", plain},
+    {"x = 1 : #If", plain, "  O N O Kkk", plain},
+    {"Print #1, \"x\"", plain, "       NO Sss", plain},
+    {"Close #1 : Open \"a\" For Output As #2", plain, "       N O      Sss Kkk        Kk  N",
+     plain},
+    {"n = &HFF + &O17 + &B1010 + &H7FFF_FFFFL", plain, "  O Nnnn O Nnnn O Nnnnnn O Nnnnnnnnnnnn",
+     plain},
+    {"n = &HFF& + &hffus", plain, "  O Nnnnn O Nnnnnn", plain},
+    {"s = a &Hello & b", plain, "  O   O      O", plain},
+    {"x = 1_000_000UL + 1.5E-3 + 10D + 3.14F + 2#", plain,
+     "  O Nnnnnnnnnnn O Nnnnnn O Nnn O Nnnnn O Nn", plain},
+    {"x# = y# / 2 + z#", plain, "   O    O N O", plain},
+    {"x = #1#", plain, "  O  Nn", plain},
+    {"s = Left$(t, 1)", plain, "  O      O O NO", plain},
+    {"obj.Select().Get(1).From", plain, "   O      Ooo   ONOo", plain},
+    {"v = rs!Name", plain, "  O", plain},
+    {"Dim [Class] As Integer", plain, "Kkk         Kk Ttttttt", plain},
+    {"Dim [x As Integer", plain, "Kkk    Kk Ttttttt", plain},
+    {"Property Get Name() As String", plain, "Kkkkkkkk Kkk     Oo Kk Tttttt", plain},
+    {"x = \"open", plain, "  O Sssss", plain},
+    {"MsgBox \"a\" & _", plain, "       Sss O", plain},
+    {"' comment _", plain, "Ccccccccccc", plain},
+    {"If x Is Nothing AndAlso y IsNot Nothing Then", plain,
+     "Kk   Kk Vvvvvvv Kkkkkkk   Kkkkk Vvvvvvv Kkkk", plain},
+    {"y = CInt(z) + CType(o, String).Length", plain, "  O FfffO O O FffffO O TtttttOo", plain},
+    {"VERSION 5.00", plain, "        Nnnn", plain},
+    {"Begin VB.Form Form1", plain, "        O", plain},
+    {"Attribute VB_Name = \"Module1\"", plain, "                  O Sssssssss", plain},
+    {"For Each item In list : Next", plain, "Kkk Kkkk      Kk      O Kkkk", plain},
+    {"Set obj = Nothing", plain, "Kkk     O Vvvvvvv", plain},
+    {"q = From c In cs Where c.Age > 1 Select c", plain, "  O Kkkk   Kk           O    O N Kkkkkk",
+     plain},
+    {"x = .5 + a.b + f(1).c", plain, "  O Nn O  O  O  ONOo", plain},
+    {"On Error Resume Next", plain, "Kk Kkkkk Kkkkkk Kkkk", plain},
+    {"Await Task.Delay(1)", plain, "Kkkkk     O     ONO", plain},
+    {"s = \"日本\" ' 注", plain, "  O Ssss Ccc", plain},
+    {"a = b Mod 2 : c = Not d Xor e Eqv f", plain, "  O   Kkk N O   O Kkk   Kkk   Kkk", plain},
+    {"Me.Text = Null", plain, "KkO     O Vvvv", plain},
+    {"Imports System.Text", plain, "Kkkkkkk       O", plain},
+    {"Wend", plain, "Kkkk", plain},
+    {"x = TRUE Or false", plain, "  O Vvvv Kk Vvvvv", plain},
+}};
+
 void verify_table(std::span<const LexCase> cases)
 {
     for (const LexCase &sample : cases)
@@ -1989,15 +2057,15 @@ void verify_language_table(Language language, std::span<const LexCase> cases)
 void verify_other_languages()
 {
     for (const Language language :
-         {Language::c,        Language::cpp,        Language::json,       Language::python,
-          Language::markdown, Language::javascript, Language::typescript, Language::html,
-          Language::xml,      Language::css,        Language::yaml,       Language::toml,
-          Language::gdscript, Language::dosini,     Language::gdresource, Language::cs,
-          Language::rust,     Language::go,         Language::php,        Language::sql,
-          Language::lua,      Language::dockerfile, Language::powershell, Language::shell,
-          Language::cmake})
+         {Language::c,        Language::cpp,         Language::json,       Language::python,
+          Language::markdown, Language::javascript,  Language::typescript, Language::html,
+          Language::xml,      Language::css,         Language::yaml,       Language::toml,
+          Language::gdscript, Language::dosini,      Language::gdresource, Language::cs,
+          Language::rust,     Language::go,          Language::php,        Language::sql,
+          Language::lua,      Language::dockerfile,  Language::powershell, Language::shell,
+          Language::cmake,    Language::visual_basic})
     {
-        expect(core::has_lexer(language), "the twenty-five languages with a lexer report one");
+        expect(core::has_lexer(language), "the twenty-six languages with a lexer report one");
     }
     // #862 で plain の外の言語はすべて字句器を持った。#1917 で足した 16 言語は字句器を持たず
     // （色なし）、plain と同じく区間なしで状態をそのまま返す。
@@ -2388,6 +2456,38 @@ void verify_batch5_worst_lines()
            "a long cmake line of unclosed references reads in one pass");
 }
 
+// #2263: Visual Basic は行をまたぐ状態を持たない。`_` で終わるコメントの次の行も、ほかの言語が
+// 渡した状態で入った行も、頭から普通の行として読んで plain を渡す（行の継続はコメントを継がない）。
+// 閉じの無い角括弧・`""` の続く文字列・閉じの無い `#`・桁の無い `&H` を並べた長い 1 行も 1 回の
+// 走査で読む（決定 5）。
+void verify_visual_basic_lines()
+{
+    constexpr std::array<std::string_view, 4> lines{"' note _", "x = 1", "s = \"a _", "REM y _"};
+    constexpr std::array<LexKind, 4> kinds{LexKind::plain, LexKind::plain, LexKind::plain,
+                                           LexKind::plain};
+    verify_threading_of(Language::visual_basic, lines, kinds);
+    const LexLine fresh = core::lex_line(Language::visual_basic, plain, "x = 1");
+    for (const LexState &in : {block, raw_xyz})
+    {
+        const LexLine lexed = core::lex_line(Language::visual_basic, in, "x = 1");
+        expect(lexed.spans == fresh.spans && lexed.out == plain,
+               "a visual basic line ignores the state it is handed");
+    }
+    expect(core::syntax_backfill_lines(Language::visual_basic) == 1U &&
+               core::lex_start_state(Language::visual_basic, false) == plain,
+           "visual basic looks back one line and starts plain");
+    const std::string brackets = repeated_text("[a ", 10'000U);
+    expect(well_formed(core::lex_line(Language::visual_basic, plain, brackets).spans, brackets),
+           "a long visual basic line of unclosed brackets reads in one pass");
+    const LexLine quotes =
+        core::lex_line(Language::visual_basic, plain, "\"" + repeated_text("\"\"", 10'000U));
+    expect(quotes.spans.size() == 1U && quotes.out == plain,
+           "a long visual basic string of doubled quotes stays one span on its line");
+    const std::string hashes = repeated_text("#1/ &Hz ", 5'000U);
+    expect(well_formed(core::lex_line(Language::visual_basic, plain, hashes).spans, hashes),
+           "a long visual basic line of open dates and empty hex reads in one pass");
+}
+
 // 表の門（#859）: 表の語は全部通り、先頭バイトか長さで当たる見込みの無い語は表を引かずに落ちる。
 // 大小を問わない表の門は先頭バイトを小文字に畳んで見る。
 constexpr std::array<std::string_view, 4> gate_words{"do", "for", "return", "while"};
@@ -2462,6 +2562,7 @@ void verify_lexer_scope()
     verify_language_table(Language::powershell, powershell_cases);
     verify_language_table(Language::shell, shell_cases);
     verify_language_table(Language::cmake, cmake_cases);
+    verify_language_table(Language::visual_basic, visual_basic_cases);
     verify_other_languages();
     verify_columns();
     verify_state_threading();
@@ -2476,6 +2577,7 @@ void verify_lexer_scope()
     verify_batch4_worst_lines();
     verify_batch5_threading();
     verify_batch5_worst_lines();
+    verify_visual_basic_lines();
     verify_markdown_worst_lines();
     verify_script_worst_line();
 }

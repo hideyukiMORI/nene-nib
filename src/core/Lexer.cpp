@@ -22,6 +22,7 @@
 #include "LexShell.hpp"
 #include "LexSql.hpp"
 #include "LexToml.hpp"
+#include "LexVisualBasic.hpp"
 #include "LexYaml.hpp"
 
 #include <array>
@@ -90,6 +91,7 @@ constexpr std::array<LanguageLexerRow, language_count()> language_lexers{{
     {Language::perl, nullptr},
     {Language::vue, nullptr},
     {Language::svelte, nullptr},
+    {Language::visual_basic, lex_alone<lex_visual_basic>},
 }};
 
 [[nodiscard]] consteval bool lexers_in_order() noexcept
@@ -189,6 +191,7 @@ LexState lex_start_state(Language language, bool from_first_line) noexcept
     case Language::perl:
     case Language::vue:
     case Language::svelte:
+    case Language::visual_basic:
         return LexState{};
     }
     std::unreachable();
@@ -200,6 +203,7 @@ std::size_t syntax_backfill_lines(Language language) noexcept
     {
     case Language::json:
     case Language::dosini:
+    case Language::visual_basic:
         return 1;
     case Language::c:
     case Language::cpp:
