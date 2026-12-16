@@ -77,7 +77,7 @@ std::optional<CommandPaletteView> EditorController::command_palette_view() const
                                 preview_drawn(placement) ? preview_snippet(*palette) : std::nullopt,
                                 {},
                                 palette_empty_line(palette->scope()),
-                                held_references_subject(palette->scope())};
+                                palette_subject(palette->scope())};
         fill_palette_hint(view, *palette);
         return view;
     }
@@ -540,7 +540,11 @@ bool EditorController::bookmark_toggle_allowed() const
            palette->scope() != core::PaletteScope::references &&
            palette->scope() != core::PaletteScope::symbols &&
            palette->scope() != core::PaletteScope::code_actions &&
-           palette->scope() != core::PaletteScope::marks;
+           palette->scope() != core::PaletteScope::marks &&
+           palette->scope() != core::PaletteScope::registers &&
+           palette->scope() != core::PaletteScope::jumps &&
+           palette->scope() != core::PaletteScope::changes &&
+           palette->scope() != core::PaletteScope::messages;
 }
 
 void EditorController::accept(const ToggleBookmark &)

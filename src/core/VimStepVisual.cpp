@@ -662,6 +662,17 @@ namespace
                    VimOpenCommandLine{std::string{"'<,'>"}, caret}};
 }
 
+// VISUAL の `ga` は選択のままキャレットの字の 1 行を頼む（Vim の nv_g_cmd の do_ascii・#2193 の
+// 段 2）。`Ctrl-G` は Vim では選択モードへの切り替えで、Nib は選択のまま何もしない。
+[[nodiscard]] VimStep visual_viewed(const VimState &state, VimAction action)
+{
+    if (action == VimAction::show_file)
+    {
+        return visual_unchanged(state);
+    }
+    return detail::viewed(visual_unchanged(state), action);
+}
+
 // 分類ごとの写し先（CPP-012 / ADR 0006）。分類が増えたらここで落ちる。
 [[nodiscard]] VimStep visual_grouped(const VimState &state, const VimEditorView &view,
                                      VimAction action, VimActionGroup group)
@@ -714,7 +725,7 @@ namespace
     case VimActionGroup::display:
         return detail::finds_illegal_byte(state, action)
                    ? failed(visual_unchanged(state), VimRepeatFailure::refused)
-                   : visual_unchanged(state);
+                   : visual_viewed(state, action);
     // `gd` `K` は VISUAL では表に無い鍵と同じ（選択のまま・ADR 0190 の決定 8）。
     case VimActionGroup::language:
         return visual_unchanged(state);

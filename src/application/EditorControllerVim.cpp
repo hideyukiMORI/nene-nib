@@ -926,9 +926,7 @@ void EditorController::load_vim_clipboard(const core::VimKey &key)
 
 void EditorController::place_vim_clipboard(bool unnamed)
 {
-    const auto pasted = ports_.clipboard.read();
-    auto value = pasted ? core::vim_register_of_clipboard(pasted.value())
-                        : core::VimRegister{std::string{}, core::VimRegisterKind::uninitialized};
+    auto value = clipboard_register();
     state_ = state_.with_vim(unnamed ? core::vim_unnamed_loaded(state_.vim(), std::move(value))
                                      : core::vim_clipboard_loaded(state_.vim(), std::move(value)));
 }

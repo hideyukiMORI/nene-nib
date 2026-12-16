@@ -28,6 +28,13 @@ enum class PaletteScope : std::uint8_t
     // 言語サーバーのクイックフィックスの答え（#2005・ADR 0194 の決定 9・files には混ぜない）。
     code_actions,
     // 今の文書の Vim のマーク（#1932・ADR 0197 の決定 1・files には混ぜない）。
-    marks
+    marks,
+    // 状態を見るだけの Vim の一覧（#2193 の段 2・ADR 0197 の 2026-12-16 の追補・files には
+    // 混ぜない）。レジスタ（`:reg` `:di`）・今の文書のジャンプの列（`:ju`）と変更の列
+    // （`:changes`）・知らせの履歴（`:mes`）。選んでも跳ばずに面を閉じるだけ。
+    registers,
+    jumps,
+    changes,
+    messages
 };
 } // namespace nenenib::core

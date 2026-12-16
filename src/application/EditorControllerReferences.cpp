@@ -157,6 +157,10 @@ refusal_of(core::PaletteScope scope)
     case core::PaletteScope::project_hits:
     case core::PaletteScope::diagnostics:
     case core::PaletteScope::marks:
+    case core::PaletteScope::registers:
+    case core::PaletteScope::jumps:
+    case core::PaletteScope::changes:
+    case core::PaletteScope::messages:
         return std::nullopt;
     }
     std::unreachable();
@@ -438,6 +442,11 @@ bool EditorController::palette_scope_is(core::PaletteScope scope) const
 // と同じ道・#1958 の決め 4）。
 void EditorController::settle_listed_answers()
 {
+    // 状態を見るだけの Vim の一覧（`"` `<` `>` `|`・#2193 の段 2）も見せるときに 1 回だけ作る。
+    if (settle_view_lines())
+    {
+        return;
+    }
     // クイックフィックス（`=`・#2005）は控えた答えを見せるだけで、頼み直さない。
     if (palette_scope_is(core::PaletteScope::code_actions) && !code_actions_listed_)
     {
@@ -506,6 +515,7 @@ void EditorController::reset_listed_answers()
     symbols_listed_ = false;
     symbols_asked_ = false;
     code_actions_listed_ = false;
+    view_lines_listed_.clear();
     palette_references_.clear();
     palette_symbols_.clear();
 }
@@ -607,6 +617,10 @@ std::optional<bool> EditorController::palette_listed_empty(core::PaletteScope sc
     case core::PaletteScope::operations:
     case core::PaletteScope::project_hits:
     case core::PaletteScope::marks:
+    case core::PaletteScope::registers:
+    case core::PaletteScope::jumps:
+    case core::PaletteScope::changes:
+    case core::PaletteScope::messages:
         return std::nullopt;
     }
     std::unreachable();
@@ -683,6 +697,10 @@ EditorController::listed_references_of(core::PaletteOrigin origin) const noexcep
     case core::PaletteOrigin::diagnostic:
     case core::PaletteOrigin::mark:
     case core::PaletteOrigin::folder_bookmark:
+    case core::PaletteOrigin::register_line:
+    case core::PaletteOrigin::jump_line:
+    case core::PaletteOrigin::change_line:
+    case core::PaletteOrigin::message_line:
         return nullptr;
     }
     std::unreachable();
@@ -716,6 +734,14 @@ void EditorController::land_palette_choice(const core::CommandChoice &choice)
     // フォルダのブックマークは root を切り替える（ADR 0198 の決定 4）。
     case core::PaletteOrigin::folder_bookmark:
         choose_folder_bookmark(choice);
+        return;
+    // 状態を見るだけの Vim の一覧（#2193 の段 2）は跳ばずに面を閉じる（`:ju` の行を選んで飛ぶ
+    // 操作は作らない）。
+    case core::PaletteOrigin::register_line:
+    case core::PaletteOrigin::jump_line:
+    case core::PaletteOrigin::change_line:
+    case core::PaletteOrigin::message_line:
+        close_command_input();
         return;
     case core::PaletteOrigin::tab:
     case core::PaletteOrigin::bookmarked_tab:

@@ -121,6 +121,8 @@ character_search_position(const VimEditorView &view, const VimState &state,
                                          VimMotion motion);
 [[nodiscard]] VimStep cancelled(const VimState &state);
 [[nodiscard]] VimStep failed(VimStep step, VimRepeatFailure failure);
+// `ga` と `Ctrl-G` の 1 行の知らせの効果（#2193 の段 2・VimStepOperators.cpp）。
+[[nodiscard]] VimStep viewed(VimStep step, VimAction action);
 [[nodiscard]] VimStep language_queried(const VimState &state, LanguageQueryKind kind,
                                        VimStep unbound);
 [[nodiscard]] VimStep diagnostic_commanded(const VimState &state, DiagnosticCommand command,

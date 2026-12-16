@@ -6,7 +6,7 @@
 
 // measurement: sha256 ab520223eb1fd609ba32ace0933e278848b5d947336e080bb1e687cea523e34e
 
-// shared oracle: sha256 02b5528b72434c6d5fc378ac60d5351b757d692b2a4acfebc5414db8590cc6d6
+// shared oracle: sha256 181562a8bdb08fef6dcea7338aa3c64f9bec3e3b6ea5f3ec2edf9096c16b54db
 
 #pragma once
 

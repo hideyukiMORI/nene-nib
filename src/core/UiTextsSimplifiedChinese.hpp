@@ -683,5 +683,10 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_retab_changed, "已更改 {0} 行的缩进"},
     {UiMessage::notice_retab_unchanged, "没有需要更改的缩进"},
     {UiMessage::notice_retab_too_large, "更改缩进后的文档最多为 {0}"},
+    {UiMessage::palette_mark_registers, "寄存器"},
+    {UiMessage::palette_mark_jumps, "跳转"},
+    {UiMessage::palette_mark_changes, "更改"},
+    {UiMessage::palette_mark_messages, "消息"},
+    {UiMessage::notice_no_working_folder, "没有文件夹（文档未命名，也未设置 root）"},
 }};
 } // namespace nenenib::core

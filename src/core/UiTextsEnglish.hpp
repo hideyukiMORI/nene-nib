@@ -804,5 +804,11 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_retab_changed, "Changed the indent of {0} lines"},
     {UiMessage::notice_retab_unchanged, "No indent to change"},
     {UiMessage::notice_retab_too_large, "The document after changing the indent can be up to {0}"},
+    {UiMessage::palette_mark_registers, "Registers"},
+    {UiMessage::palette_mark_jumps, "Jumps"},
+    {UiMessage::palette_mark_changes, "Changes"},
+    {UiMessage::palette_mark_messages, "Messages"},
+    {UiMessage::notice_no_working_folder,
+     "No folder (the document is untitled and no root is set)"},
 }};
 } // namespace nenenib::core

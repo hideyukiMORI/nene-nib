@@ -544,6 +544,8 @@ void verify_vim_mark_contracts()
     verify_jump_list_limits();
     // マークの一覧と :delmarks（#1932・VimMarkListTests.cpp）。
     verify_vim_mark_list_contracts();
+    // 状態を見るだけの命令（#2193 の段 2・VimViewListTests.cpp）。
+    verify_vim_view_list_contracts();
 }
 
 void verify_vim_mark_scope()
@@ -554,16 +556,19 @@ void verify_vim_mark_scope()
         const std::string_view name = fixture.name;
         if (name.starts_with("percent-") || name.starts_with("mark-") ||
             name.starts_with("jump-mark-") || name.starts_with("change-mark-") ||
-            name.starts_with("jumplist-") || name.starts_with("changelist-"))
+            name.starts_with("jumplist-") || name.starts_with("changelist-") ||
+            name.starts_with("view-"))
         {
             verify_vim_fixture(fixture);
             ++selected;
         }
     }
     // change-mark- は `'.` の 21 件と、Vim の変更の印の 91 件（#1440・ADR 0181）。mark-delmarks- は
-    // `:delmarks` の 18 件（#1932）。
-    expect(selected == 339,
-           "the scope replays the 339 oracle fixtures of %, the marks and the jump lists");
+    // `:delmarks` の 18 件（#1932）。view- は `Ctrl-G` `ga` が undo の単位・回数・`.`・VISUAL を
+    // 動かさない 6 件（#2193 の段 2）。
+    expect(selected == 345,
+           "the scope replays the 345 oracle fixtures of %, the marks, the jump lists and the view "
+           "keys");
     verify_vim_mark_contracts();
 }
 } // namespace nenenib::tests

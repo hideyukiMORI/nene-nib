@@ -106,6 +106,10 @@ namespace
     case core::PaletteScope::symbols:
     case core::PaletteScope::code_actions:
     case core::PaletteScope::marks:
+    case core::PaletteScope::registers:
+    case core::PaletteScope::jumps:
+    case core::PaletteScope::changes:
+    case core::PaletteScope::messages:
         return {};
     }
     std::unreachable();
