@@ -539,6 +539,60 @@ void verify_vim_resolve_not_asked()
     expect(resolves(removing) == 1U && body_of(removing) == "int main() {}\nx.fakeresolve\n",
            "while recording a resolved edit that deletes text is not applied");
 }
+// #2315 のレビューの試験の穴: Vim でスイッチがオフなら頼まない・Ctrl-o を挟んだ後の undo・回数つき
+// の INSERT（3i）・スニペットの場所を持つ候補。
+void verify_vim_resolve_more()
+{
+    Editing off(lsp_settings(false));
+    capable(off, "int main() {}\n", true);
+    vim_listed(off);
+    pressed(off, "<Tab>");
+    expect(resolves(off) == 0U && off.language_server().awaits().empty() &&
+               body_of(off) == "int main() {}\nx.fakeresolve\n",
+           "with the switch off the Vim commit does not ask and commits the word");
+
+    Editing control_o(lsp_settings(true));
+    capable(control_o, "int main() {}\n", true);
+    vim_listed(control_o);
+    control_o.language_server().await_result(resolved_item);
+    pressed(control_o, "<Tab><C-o>0y<Esc>");
+    expect(body_of(control_o) == "#include <fake>\nint main() {}\nyx.fakeresolve\n",
+           "Ctrl-o and more typing after the commit keep the import");
+    pressed(control_o, "u");
+    expect(body_of(control_o) == "#include <fake>\nint main() {}\nx.fakeresolve\n",
+           "the first u takes back the typing after Ctrl-o only");
+    pressed(control_o, "u");
+    expect(body_of(control_o) == "int main() {}\n",
+           "the next u takes back the word and the import together");
+
+    Editing counted(lsp_settings(true));
+    capable(counted, "int main() {}\n", true);
+    vim_listed(counted, "3ix.");
+    counted.language_server().await_result(resolved_item);
+    pressed(counted, "<Tab><Esc>");
+    expect(resolves(counted) == 1U &&
+               body_of(counted) ==
+                   "#include <fake>\nint main() {x.fakeresolvex.fakeresolvex.fakeresolve}\n",
+           "3i asks once, the import goes in once and Esc repeats the typed word");
+    pressed(counted, "u");
+    expect(body_of(counted) == "int main() {}\n", "one u takes back the whole 3i with the import");
+
+    Editing snippet(lsp_settings(true));
+    capable(snippet, "int main() {}\n", true);
+    pressed(snippet, "ox.");
+    auto &server = snippet.language_server();
+    server.answer(
+        server.requests(completion_method).back(),
+        R"j([{"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})","data":{"k":1}}])j");
+    static_cast<void>(snippet.controller().apply_frame(app::WorkCompleted{}));
+    server.await_result(
+        R"j({"label":"foo","insertTextFormat":2,"insertText":"foo(${1:a})","data":{"k":1},"additionalTextEdits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"#include <fake>\n"}]})j");
+    pressed(snippet, "<Tab>");
+    expect(resolves(snippet) == 1U &&
+               body_of(snippet) == "#include <fake>\nint main() {}\nx.foo(a)\n" &&
+               snippet.controller().snippet_active(),
+           "a snippet item asks, the import goes in and the field is chosen");
+}
 } // namespace
 
 void verify_completion_resolve_reading()
@@ -557,5 +611,6 @@ void verify_completion_resolve()
     verify_vim_resolve_before_word();
     verify_vim_resolve_after_word();
     verify_vim_resolve_not_asked();
+    verify_vim_resolve_more();
 }
 } // namespace nenenib::tests

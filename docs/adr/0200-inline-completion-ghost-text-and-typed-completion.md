@@ -205,17 +205,18 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
    |---|---|---|
    | 打鍵で開いた面の `Tab`・↑↓ の後の `Enter` と `Ctrl-y`・行のクリック | `choose_auto_vim_row` | `Ctrl-n` で engine へ移す前（語が本文に入る前）。届いた行を `chosen_vim_row` へ渡し、同じ項目の JSON（`resolve_item` のポインタ）の候補にだけ移す（2 度は頼まない） |
    | engine の列の行のクリック・元の接頭辞を選んでいる `Tab` | `chosen_vim_row` | engine の歩（`CompletionChoice`）の前 |
-   | `Ctrl-n` の歩の後の `Ctrl-y`・`Enter`・`Tab` | `engine_confirm_took`・`typed_vim_key_with_language` | 語はもう本文に入っている。確定の後・追加の編集を当てる直前に頼む |
+   | `Ctrl-n` の歩の後の `Ctrl-y`・`Enter`・`Tab` | `engine_confirm_took`・`typed_vim_key_with_language` | 語はもう本文に入っている。`begin_vim_snippet` が確定の確かめ（INSERT・キャレットが語の終わり・語が本文にある）の後、追加の編集を当てる直前に頼む（確かめは 1 か所・#2315 のレビューの指摘 1） |
    | `Ctrl-n` の暗の確定・手で始めた `Ctrl-n` の列の `Tab` と `Enter`・`.`・`@a` の再生・矩形の INSERT | — | 頼まない・待たない（#2266 の限界のまま） |
 
-3. **届いた編集の位置。** resolve の前に `requestable_slot` が未送信の `didChange` を流すので、届く編集は頼んだ時の今の本文の位置。語が入った後に頼む道は、頼んだ本文と当てる本文が同じ。語が入る前に頼む道は、その後の engine の歩が変えるのは語の頭から後ろだけで、Vim の INSERT は本体より後ろに掛かる編集が 1 つでもあれば追加の編集を当てない（#2266 の `landing_edit_plan`）ので、当たるのは語の頭より前の位置の編集だけで、その位置は歩の前後で同じ。語が入った後の resolve に rust-analyzer が同じ import を返すことは段 0 の実測（版が進んだ後の resolve）に拠る。
-4. **再生・録画。** 再生の中（`replay_depth_`）と矩形の INSERT では頼まない。録画中は頼んで当て、録画は打った鍵だけ（#2266 のまま）。録画中に届いた字を消す・置き換える編集は当てない（再生は追加の編集を当てないので、本体だけが入る再生で受け手の残った壊れた本文になる・`choose_auto_vim_row` の `lands` と同じ読み）。
+3. **届いた編集の位置。** resolve の前に `requestable_slot` が未送信の `didChange` を流すので、届く編集は頼んだ時の今の本文の位置。語が入った後に頼む道は、頼んだ本文と当てる本文が同じ。語が入る前に頼む道は、その後の engine の歩が変えるのは語の頭から後ろだけで、Vim の INSERT は本体より後ろに掛かる編集が 1 つでもあれば追加の編集を当てない（#2266 の `landing_edit_plan`）ので、当たるのは語の頭より前の位置の編集だけで、その位置は歩の前後で同じ。語が入った後の resolve はこの形で測った（2026-12-16・記録 `D:/NeNeNib/evidence/2270-resolve/after-word/`）: 接頭辞で補完を頼み、本文の接頭辞を語に置き換えた `didChange` の後に、最初の答えの項目のまま resolve した。rust-analyzer 1.100.0 は `use` の無いファイル・`use std::fmt;` があるファイル（`use std::{collections::HashMap, fmt};` に書き換える）・`use std::collections::BTreeMap;` があるファイル（`{BTreeMap, HashMap}` にまとめる 2 編集）・同じ行の前に別の語がある行・関数の中の `mod` の中（`mod` の頭に足す）・2 度目の歩き（`HashMap` から `HashSet` に入れ替えた後に `HashSet` の項目）の 6 形、typescript-language-server 6.1.0 は同じ行の前に別の文がある 1 形で、どれも import が返り、編集は語の入る前に頼んだ答えと同じで、全部が語の頭より前に掛かり、語の入った本文に当てると正しい本文になった。
+4. **再生・録画。** 再生の中（`replay_depth_`）と矩形の INSERT では頼まない。録画中は頼んで当て、録画は打った鍵だけ（#2266 のまま）。録画中に resolve で届いた字を消す・置き換える編集は、外して本体だけを入れる（再生は追加の編集を当てないので）。最初の答えから分かっている消す編集の行は `choose_auto_vim_row` の `lands` が確定そのものを断るのと結果が違う（resolve は確定の途中に届くので編集だけを外す・flyimport の resolve は import の挿入だけで、消す編集を返すサーバーの例は無い）。
 
 ### 限界
 
-- 語が入った後に頼む道（`Ctrl-n` の歩の後の確定）は、サーバーの本文に語が入っている。rust-analyzer では同じ import を返したが（段 0）、ほかのサーバーが語の入った本文で別の答えを返すかは測っていない。
+- 語が入った後に頼む道（`Ctrl-n` の歩の後の確定）を測ったのは rust-analyzer の 6 形と TypeScript の 1 形だけ（決定 3）。ほかのサーバー・ほかの形は測っていない。
 - 名前を最後まで打った後の確定（G2）と、段 R1 の待ちの限界（絵の止まり・pyright と TypeScript の毎回の問い合わせ）は Vim でも同じ。
+- 語の前に頼む道（`choose_auto_vim_row`）は Ctrl-n で engine へ移す前に頼むので、移せなかった（`moved` が偽）ときは要求 1 本と最大 150 ms の待ちが無駄になる（当てはしない）。移せるかを前に知るには engine の歩を先に読む形が要り、形が大きく変わるので直さない（#2315 のレビューの指摘 1）。
 
 ### 試験
 
-- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（語が入る前: 打鍵で開いた面の `Tab`・行のクリック・予算・語の入った本文の `didChange` より前に頼む・`Esc` の後の `u` 1 回・時間切れと取り消し。語が入った後: `Ctrl-n` の後の `Ctrl-y`・`Enter`・engine の列のクリック・語の入った本文の `didChange` の後に頼む・同じ行の語の頭より前の編集がその位置に当たる・本体より後ろの編集は本体だけ。頼まない道: `Ctrl-n` の暗の確定・矩形の INSERT・録画中に当てて `@a` と `.` は頼まず待たない・録画中の字を消す編集）。
+- application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（語が入る前: 打鍵で開いた面の `Tab`・行のクリック・予算・語の入った本文の `didChange` より前に頼む・`Esc` の後の `u` 1 回・時間切れと取り消し。語が入った後: `Ctrl-n` の後の `Ctrl-y`・`Enter`・engine の列のクリック・語の入った本文の `didChange` の後に頼む・同じ行の語の頭より前の編集がその位置に当たる・本体より後ろの編集は本体だけ。頼まない道: `Ctrl-n` の暗の確定・矩形の INSERT・録画中に当てて `@a` と `.` は頼まず待たない・録画中の字を消す編集。#2315 のレビューの穴: スイッチのオフ・`Ctrl-o` を挟んだ後の undo・`3i`・スニペットの場所を持つ候補）。

@@ -959,7 +959,8 @@ void EditorController::choose_vim_completion(std::optional<std::size_t> row)
 // resolve で引く候補は、engine がその語を本文に入れる前に頼む（#2270・段 R2）。届く編集は頼んだ時の
 // 本文の位置で、engine の歩が変えるのは語の頭から後ろだけ（語の頭より前の位置はそのまま・本体より
 // 後ろの編集は Vim の INSERT では当てない）。choose_auto_vim_row が頼み済みの行（resolved）は、同じ
-// 項目の JSON の候補にだけ届いた編集を移す（2 度は頼まない）。
+// 項目の JSON の候補にだけ届いた編集を移す。頼み済みの候補は resolve_item を外し、begin_vim_snippet
+// で 2 度は頼まない。
 void EditorController::chosen_vim_row(std::size_t index,
                                       const std::optional<core::CompletionEntry> &resolved)
 {
@@ -968,14 +969,19 @@ void EditorController::chosen_vim_row(std::size_t index,
         record_triggered_typed(index);
     }
     auto snippet = vim_snippet_choice(index);
-    if (!resolved.has_value())
+    if (snippet.has_value())
     {
-        snippet = vim_resolved_choice(std::move(snippet));
-    }
-    else if (snippet.has_value() && snippet.value().second.additional_edits.empty() &&
-             snippet.value().second.resolve_item == resolved.value().resolve_item)
-    {
-        snippet.value().second.additional_edits = resolved.value().additional_edits;
+        core::CompletionEntry &entry = snippet.value().second;
+        if (!resolved.has_value())
+        {
+            entry = vim_resolved_entry(std::move(entry));
+        }
+        else if (entry.additional_edits.empty() &&
+                 entry.resolve_item == resolved.value().resolve_item)
+        {
+            entry.additional_edits = resolved.value().additional_edits;
+        }
+        entry.resolve_item = nullptr;
     }
     static_cast<void>(stepped_vim(VimStepSource{CompletionChoice{index}}));
     begin_vim_snippet(snippet);
@@ -1113,9 +1119,9 @@ bool EditorController::engine_confirm_took(bool tab)
         {
             return false;
         }
-        // 選んだ語はもう本文に入っている（Ctrl-n の歩）。resolve はここで頼む（#2270・段 R2・
-        // 頼む前に語の入った本文の didChange が出るので、届く編集の位置は今の本文の位置）。
-        const auto snippet = vim_resolved_choice(vim_snippet_choice(std::nullopt));
+        // 選んだ語はもう本文に入っている（Ctrl-n の歩）。resolve は begin_vim_snippet が確定の
+        // 確かめの後に頼む（#2270・段 R2）。
+        const auto snippet = vim_snippet_choice(std::nullopt);
         close_completion();
         begin_vim_snippet(snippet);
         return true;
@@ -1360,11 +1366,11 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
         static_cast<void>(typed_vim_key(key));
     }
     typed_vim_character(language);
-    // resolve は Ctrl-y が確定した後に頼む（語は Ctrl-n の歩でもう本文に入っている・#2270・段 R2・
-    // 頼む前に今の本文の didChange が出るので、届く編集の位置は今の本文の位置）。
+    // resolve は begin_vim_snippet が確定の確かめの後に頼む（語は Ctrl-n の歩でもう本文に入って
+    // いる・#2270・段 R2）。
     if (snippet.has_value() && state_.vim().insert_completion == nullptr)
     {
-        begin_vim_snippet(vim_resolved_choice(snippet));
+        begin_vim_snippet(snippet);
     }
 }
 

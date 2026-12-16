@@ -2185,7 +2185,8 @@ class EditorController final
     // （スニペットか追加の編集を持つ候補か、追加の編集を resolve で引く候補だけ・#2270）。
     [[nodiscard]] std::optional<std::pair<core::Offset, core::CompletionEntry>>
     vim_snippet_choice(std::optional<std::size_t> index) const;
-    // engine の確定の後に、その候補の追加の編集を当て（#2266）、スニペットなら穴埋めを始める。
+    // engine の確定の後に、その候補の追加の編集を当て（#2266・resolve で引く候補は確定を確かめた後に
+    // 頼む・#2270）、スニペットなら穴埋めを始める。
     void
     begin_vim_snippet(const std::optional<std::pair<core::Offset, core::CompletionEntry>> &choice);
     // 印つきの本文を読んだ結果 read を range に入れて穴埋めを始める（insert_snippet
@@ -2269,10 +2270,9 @@ class EditorController final
     // 席 slot に時間切れの後の resolve が答えを待つ列に残っている（その間は頼まない）。
     [[nodiscard]] bool resolve_overdue(LanguageServerSlot slot) const;
     // Vim の INSERT の確定の resolve（#2270・段 R2）。再生の中・矩形の INSERT では頼まず、録画中に
-    // 届いた字を消す編集は当てない。vim_resolved_choice は確定の候補と語の頭の組に同じことをする。
+    // 届いた字を消す編集は外す（本体だけ）。chosen_vim_row（語の前）と begin_vim_snippet（確定の
+    // 確かめの後）が呼ぶ。
     [[nodiscard]] core::CompletionEntry vim_resolved_entry(core::CompletionEntry entry);
-    [[nodiscard]] std::optional<std::pair<core::Offset, core::CompletionEntry>>
-    vim_resolved_choice(std::optional<std::pair<core::Offset, core::CompletionEntry>> choice);
     // Vim の INSERT の確定の後の追加の編集（INSERT の単位に畳む）。本体の新しい頭を返す。
     [[nodiscard]] core::Offset apply_vim_additional_edits(core::Offset origin,
                                                           const core::CompletionEntry &entry);
