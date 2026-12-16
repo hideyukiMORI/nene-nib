@@ -359,7 +359,9 @@ EditorController::vim_snippet_choice(std::optional<std::size_t> index) const
     }
     const core::CompletionEntry &entry = session.entries.at(session.shown.at(chosen));
     const bool placing = entry.snippet_stops.has_value() && !entry.snippet_stops.value().empty();
-    if ((!placing && entry.additional_edits.empty()) || engine->words->at(chosen) != entry.insert)
+    // 追加の編集を resolve で引く候補（#2270・段 R2）も確定の道に乗せる。
+    if ((!placing && entry.additional_edits.empty() && entry.resolve_item == nullptr) ||
+        engine->words->at(chosen) != entry.insert)
     {
         return std::nullopt;
     }
