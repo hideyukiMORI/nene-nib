@@ -43,7 +43,9 @@ enum class Milestone : std::uint8_t
     probe_started,
     probe_finished,
     frame_built,
-    frame_drawn
+    frame_drawn,
+    // #2301 の段 3 の実験 S2: 最初の frame の後に窓を前へ出し終えた所（起動の正典順の外）。
+    window_activated
 };
 
 // 計測 JSON に出る名前。閉じた選択肢なので既定分岐は書かない（CPP-002）。
@@ -89,6 +91,8 @@ enum class Milestone : std::uint8_t
         return "frame_built";
     case Milestone::frame_drawn:
         return "frame_drawn";
+    case Milestone::window_activated:
+        return "window_activated";
     }
     std::unreachable();
 }

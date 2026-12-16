@@ -182,7 +182,9 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     timing_.mark(core::Milestone::backdrop_applied);
     // 配置してから見せる。生成時に (0,0) で見せない（ADR 0008 の決定 7）。device の生成は
     // ドライバの初期化で 160 ms 掛かるので、その前に窓を見せる（ADR 0013 と追補 #1488）。
-    ShowWindow(window_, shown_maximized(fit) ? SW_SHOWMAXIMIZED : SW_SHOW);
+    // #2301 の段 3 の実験 S2（#895）: 活性化せずに見せ、最初の frame の後に前へ出す。最大化には
+    // 活性化しない show の命令が無いので、最大化の窓は今のまま（起動のベンチは最大化しない）。
+    ShowWindow(window_, shown_maximized(fit) ? SW_SHOWMAXIMIZED : SW_SHOWNOACTIVATE);
     timing_.mark(core::Milestone::window_shown);
     // 最初のフレームまで renderer_ は無い。来た入力は門が捨てる（ADR 0013 の決定 5）。
     const auto rendering = start_rendering();
@@ -757,6 +759,11 @@ void EditorWindow::signal_first_frame()
         return;
     }
     send(application::FirstFramePresented{});
+    // #2301 の段 3 の実験 S2（#895）: 最初の frame の後に 1 回だけ前へ出す
+    // （作り直しでは呼ばない）。拒まれたら何もしない。前に出し終えた時刻を
+    // 節目 window_activated に打つ。
+    static_cast<void>(SetForegroundWindow(window_));
+    timing_.mark(core::Milestone::window_activated);
 }
 
 void EditorWindow::present(RepaintCause cause)
