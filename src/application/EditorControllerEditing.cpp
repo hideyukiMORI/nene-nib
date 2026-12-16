@@ -520,14 +520,18 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     auto marks = detail::edited_marks(state_.vim_marks(), state_.text(), edit, lines);
     marks.last_change = core::vim_last_change_of(state_.text(), edit);
     marks = core::vim_change_recorded(marks, marks.last_change.value(), started);
-    state_ = state_.with_vim_marks(std::move(marks));
+    // 打鍵ごとに通るので、状態は写さずに move の 1 段ずつで次へ渡す（#2305）。段を 1 つの鎖に
+    // しないのは、確保の失敗で途中の段が投げたときに state_ を move した後の空の値で残さないため
+    // （最後の砦の退避が読む・ADR 0137 の決定 5）。各段は state_ の上で仕事をしてから返す。
+    state_ = std::move(state_).with_vim_marks(std::move(marks));
     auto document = after_edit_at(state_.document(), content);
     forget_syntax_before(edit);
     note_minimap_edit(next, edit);
     language_server_edit(edit);
     adjust_other_by(edit, lines, next);
-    state_ = state_.with_words_edited(edit).with_edit(std::move(next), core::collapsed_at(caret),
-                                                      std::move(history), std::move(document));
+    state_ = std::move(state_).with_words_edited(edit);
+    state_ = std::move(state_).with_edit(std::move(next), core::collapsed_at(caret),
+                                         std::move(history), std::move(document));
     follow_caret();
 }
 
