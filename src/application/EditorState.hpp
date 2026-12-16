@@ -220,7 +220,8 @@ class EditorState final
     // Vim のマーク（ADR 0152 の決定 2）。アクティブな文書のもので、置くのは controller の step_vim
     // （engine の値）と編集の 3 か所（replace・undo・redo）だけ。開いた文書は空。
     [[nodiscard]] const core::VimMarks &vim_marks() const noexcept;
-    [[nodiscard]] EditorState with_vim_marks(core::VimMarks marks) const;
+    [[nodiscard]] EditorState with_vim_marks(core::VimMarks marks) const &;
+    [[nodiscard]] EditorState with_vim_marks(core::VimMarks marks) &&;
     // 言語サーバーの診断（ADR 0161 の決定 2）。アクティブな文書のもので、開いた文書・新しいタブは
     // 空。置くのは controller の診断の受け（届いたとき）と編集の 1 本（ずらす）と、`didClose` の
     // 後の片付けだけ。with_parked_diagnostics は帯の位置 position の読み込み済みの脇の束に置く

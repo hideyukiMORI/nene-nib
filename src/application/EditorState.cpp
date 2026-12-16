@@ -793,11 +793,15 @@ const core::VimMarks &EditorState::vim_marks() const noexcept
     return vim_marks_;
 }
 
-EditorState EditorState::with_vim_marks(core::VimMarks marks) const
+EditorState EditorState::with_vim_marks(core::VimMarks marks) const &
 {
-    EditorState next(*this);
-    next.vim_marks_ = std::move(marks);
-    return next;
+    return EditorState(*this).with_vim_marks(std::move(marks));
+}
+
+EditorState EditorState::with_vim_marks(core::VimMarks marks) &&
+{
+    vim_marks_ = std::move(marks);
+    return std::move(*this);
 }
 
 std::span<const core::Diagnostic> EditorState::diagnostics() const noexcept

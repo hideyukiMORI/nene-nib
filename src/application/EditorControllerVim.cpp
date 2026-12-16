@@ -991,7 +991,7 @@ std::optional<core::VimRepeatFailure> EditorController::triggered_step_vim(const
 std::optional<core::VimRepeatFailure> EditorController::stepped_vim(const VimStepSource &source)
 {
     const core::VimMode before = state_.vim().mode;
-    const auto measured = measured_vim_step(source);
+    auto measured = measured_vim_step(source);
     if (!measured)
     {
         layout_failure_ = measured.error();
@@ -1008,7 +1008,10 @@ std::optional<core::VimRepeatFailure> EditorController::stepped_vim(const VimSte
         }
         return core::VimRepeatFailure::refused;
     }
-    const auto &step = measured.value();
+    // 次の VimState は applied_vim_step が状態へ移す（#2305）。以後 step.next は読まない（鍵の後の
+    // モードは after）。
+    core::VimStep &step = measured.value();
+    const core::VimMode after = step.next.mode;
     // 前の鍵が先頭を確かめ済みで終えたときだけ、鍵の前の行と窓を覚える（#1374）。
     const auto held = held_vim_window(state_, vim_top_kept_ && !pending_follow_.has_value());
     // Vim が changed_* に渡した位置は engine の印が持つ（ADR 0181 の追補 #1374）。u と Ctrl-r は
@@ -1019,7 +1022,7 @@ std::optional<core::VimRepeatFailure> EditorController::stepped_vim(const VimSte
     // 診断の鍵は跳べたら成功の歩（engine の失敗を読み替える・#1939 のレビュー R3 の推奨 3）。
     const bool landed = std::exchange(vim_effect_landed_, outer_landed);
     const core::Offset command_caret = settle_vim_step(
-        step, before,
+        step, before, after,
         held.has_value() && !requests_window(step, held.value().second) ? held : std::nullopt);
     // 鍵の終わりに、動かなかった・消えた前の位置を戻す（決定 5・Vim の checkpcmark）。
     check_vim_marks();
@@ -1064,12 +1067,14 @@ void EditorController::restart_vim_insert(core::Offset command_caret)
 }
 
 // engine の答えを状態へ写す（モード・undo の区切り・戻り先・マーク・効果・知らせ・
-// クリップボード）。
-void EditorController::applied_vim_step(const core::VimStep &step, core::VimMode before)
+// クリップボード）。step.next は状態へ移すので、この後は読まない。
+void EditorController::applied_vim_step(core::VimStep &step, core::VimMode before)
 {
-    state_ = state_.with_vim(step.next);
+    const core::VimMode after = step.next.mode;
+    // 鍵ごとに通るので、状態も次の VimState も写さずに移す（#2305）。
+    state_ = std::move(state_).with_vim(std::move(step.next));
     // INSERT の出入りが undo の区切り（ADR 0012 の決定 6 / ADR 0009 の決定 3 の Vim 側）。
-    if (before != step.next.mode && before != core::VimMode::insert)
+    if (before != after && before != core::VimMode::insert)
     {
         state_ = state_.with_history(state_.history().sealed());
     }
@@ -1104,7 +1109,7 @@ void EditorController::applied_vim_step(const core::VimStep &step, core::VimMode
     }
     // 書けなかった知らせは検索の報せの後に置き、同じ鍵で両方起きたら書けなかった方を見せる。
     send_vim_clipboard(step.clipboard);
-    if (before == core::VimMode::insert && before != step.next.mode)
+    if (before == core::VimMode::insert && before != after)
     {
         state_ = state_.with_history(state_.history().sealed());
     }
@@ -1161,13 +1166,14 @@ void EditorController::note_follow_before_key()
 // （`a` `o` `i` `A` など・下へ 1 行まで）は歩きを妨げない（#1363）。Vim は INSERT へ入った後の
 // edit() の最初の周で update_topline を呼ぶので、入る鍵の 1 行の移動は窓を最小だけ送り、歩いた
 // 答えと同じになる。`.` と `@` の中の INSERT もこの道（再生の頭の `10a` の数字も止めない）。
-void EditorController::mark_typed_follow(core::VimMode before, const core::VimStep &step)
+void EditorController::mark_typed_follow(core::VimMode before, core::VimMode after,
+                                         const core::VimStep &step)
 {
     if (!pending_follow_.has_value() || !follow_walks_)
     {
         return;
     }
-    if (types_text(before, step.effect) || stepped_near(before, step.next.mode))
+    if (types_text(before, step.effect) || stepped_near(before, after))
     {
         pending_typed_ = true;
         walked_follow_ = pending_follow_;
@@ -1207,7 +1213,7 @@ void EditorController::adopt_vim_marks(const std::optional<core::VimMarks> &mark
 {
     if (marks.has_value())
     {
-        state_ = state_.with_vim_marks(marks.value());
+        state_ = std::move(state_).with_vim_marks(marks.value());
     }
 }
 
@@ -1219,6 +1225,7 @@ void EditorController::adopt_vim_marks(const std::optional<core::VimMarks> &mark
 // NORMAL の寄せの後のキャレットで vim_top_still_valid が決め（Vim の changed_common は del_bytes が
 // カーソルを戻した後に呼ばれる）、窓を戻せなければ（keep_vim_window）今までの追従のまま確かめ直す。
 core::Offset EditorController::settle_vim_step(const core::VimStep &step, core::VimMode before,
+                                               core::VimMode after,
                                                const std::optional<HeldVimWindow> &held)
 {
     // 寄せの前のキャレット（INSERT の `Ctrl-o` の始め直す位置が読む・ADR 0182 の決定 2）。
@@ -1235,7 +1242,7 @@ core::Offset EditorController::settle_vim_step(const core::VimStep &step, core::
     {
         vim_top_kept_ = still_valid_vim_top(held.value());
     }
-    mark_typed_follow(before, step);
+    mark_typed_follow(before, after, step);
     return command_caret;
 }
 

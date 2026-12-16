@@ -659,8 +659,9 @@ class EditorController final
     void restart_due_vim_insert(core::Offset command_caret);
     void resume_vim_insert();
     void restart_vim_insert(core::Offset command_caret);
-    // stepped_vim が測った 1 歩を状態へ写す（寄せと先頭の判定の前まで）。
-    void applied_vim_step(const core::VimStep &step, core::VimMode before);
+    // stepped_vim が測った 1 歩を状態へ写す（寄せと先頭の判定の前まで）。step.next は状態へ移す
+    // ので、呼んだ後は読まない（鍵の後のモードは呼ぶ前に控える・#2305）。
+    void applied_vim_step(core::VimStep &step, core::VimMode before);
     [[nodiscard]] std::expected<core::VimStep, TextLayoutFailure>
     measured_vim_step(const VimStepSource &source);
     // engine の要求（表示領域・行の画面行数・行の中の画面行）に 1 つ応えて view へ置く（ADR 0129 の
@@ -2480,7 +2481,7 @@ class EditorController final
     // 鍵の前のキャレットの行と窓（Vim の先頭を前の鍵から引き継ぐかの入力・#1374）。
     using HeldVimWindow = std::pair<core::LineNumber, ScrollState>;
     core::Offset settle_vim_step(const core::VimStep &step, core::VimMode before,
-                                 const std::optional<HeldVimWindow> &held);
+                                 core::VimMode after, const std::optional<HeldVimWindow> &held);
     [[nodiscard]] bool still_valid_vim_top(const HeldVimWindow &held) const;
     // 鍵の前の窓を保てたら true（キャレットが見えたまま・横は追う・#1374）。
     [[nodiscard]] bool keep_vim_window(const ScrollState &held);
@@ -2489,7 +2490,7 @@ class EditorController final
     // INSERT で打った本文の追従（ScrollFollow::vim_typed・#1363）。鍵の前の保留を覚え、鍵の後に
     // 打った本文（と動かない鍵・INSERT へ入る近い鍵）の追従の印を立てる。
     void note_follow_before_key();
-    void mark_typed_follow(core::VimMode before, const core::VimStep &step);
+    void mark_typed_follow(core::VimMode before, core::VimMode after, const core::VimStep &step);
     [[nodiscard]] bool stepped_near(core::VimMode before, core::VimMode after) const;
     // engine を通らない意図の後に、Vim の NORMAL と VISUAL のキャレットが 1 文字の境（NORMAL は行の
     // 最後の文字の上）から外れていたときだけ寄せる。INSERT は寄せない。入口 apply の終わりの 1 か所
