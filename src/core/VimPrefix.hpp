@@ -23,6 +23,8 @@ enum class VimPrefix : std::uint8_t
     mark_exact,
     // INSERT の `Ctrl-r`。次の鍵が挿し込むレジスタの名前（#1040）。
     insert_register,
+    // INSERT の `Ctrl-g`。次の鍵が `u` なら undo の区切り、ほかは何もしない（#2193 の段 2）。
+    insert_control_g,
     // `[` と `]`（#1939 で分けた）。次の 1 鍵を取って失敗する（族は未実装・#1334）。`[d` `]d` は
     // 失敗のまま診断の跳びの効果を添える。
     bracket_back,

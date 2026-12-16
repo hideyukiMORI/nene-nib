@@ -557,7 +557,7 @@ void verify_vim_mark_scope()
         if (name.starts_with("percent-") || name.starts_with("mark-") ||
             name.starts_with("jump-mark-") || name.starts_with("change-mark-") ||
             name.starts_with("jumplist-") || name.starts_with("changelist-") ||
-            name.starts_with("view-"))
+            name.starts_with("view-") || name.starts_with("insert-ctrl-g-"))
         {
             verify_vim_fixture(fixture);
             ++selected;
@@ -565,10 +565,11 @@ void verify_vim_mark_scope()
     }
     // change-mark- は `'.` の 21 件と、Vim の変更の印の 91 件（#1440・ADR 0181）。mark-delmarks- は
     // `:delmarks` の 18 件（#1932）。view- は `Ctrl-G` `ga` が undo の単位・回数・`.`・VISUAL を
-    // 動かさない 6 件（#2193 の段 2）。
-    expect(selected == 345,
-           "the scope replays the 345 oracle fixtures of %, the marks, the jump lists and the view "
-           "keys");
+    // 動かさない 6 件（#2193 の段 2）。insert-ctrl-g- は INSERT の `Ctrl-g` の前置きの 8 件
+    // （`<C-g>` を鍵の名前にしたことで map の右辺が届く・#2313 のレビュー 1）。
+    expect(selected == 353,
+           "the scope replays the 353 oracle fixtures of %, the marks, the jump lists, the view "
+           "keys and INSERT Ctrl-g");
     verify_vim_mark_contracts();
 }
 } // namespace nenenib::tests

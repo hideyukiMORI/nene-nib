@@ -50,6 +50,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <variant>
 #include <vector>
 
@@ -426,6 +427,30 @@ void verify_message_history()
     static_cast<void>(run_ex(controller, "mes clear"));
     expect(total_of(run_ex(controller, "mes")) == 0, ":mes clear empties the history");
 }
+// `<C-g>` が鍵の名前になったので、defaults.vim の定番 `inoremap <C-u> <C-g>u<C-u>` の右辺が流れる。
+// INSERT の `Ctrl-g u` は undo の区切りで、本文に BEL を入れない（#2313 のレビュー 1）。
+void verify_insert_ctrl_g_map()
+{
+    for (const auto &[key, typed, left] :
+         {std::tuple<std::string_view, std::string_view, std::string_view>{"<C-u>", "Afoo bar<C-u>",
+                                                                           "x"},
+          std::tuple<std::string_view, std::string_view, std::string_view>{
+              "<C-w>", "A one two<C-w>", "x one "}})
+    {
+        Editing editing(vim_fixture_reading());
+        open_vim_document(editing, "x");
+        auto &controller = editing.controller();
+        static_cast<void>(
+            run_ex(controller, "inoremap " + std::string(key) + " <C-g>u" + std::string(key)));
+        vim_replay(controller, typed);
+        const std::string erased = whole_vim_body(controller);
+        vim_replay(controller, "<Esc>u");
+        const std::string undone = whole_vim_body(controller);
+        expect(erased == left && !undone.contains('\x07') &&
+                   undone == std::string("x") + std::string(typed.substr(1, typed.size() - 6)),
+               "inoremap {key} <C-g>u{key} makes the erase its own undo step and types no BEL");
+    }
+}
 } // namespace
 
 void verify_vim_view_list_contracts()
@@ -439,5 +464,6 @@ void verify_vim_view_list_contracts()
     verify_register_list_in_palette();
     verify_one_line_notices();
     verify_message_history();
+    verify_insert_ctrl_g_map();
 }
 } // namespace nenenib::tests

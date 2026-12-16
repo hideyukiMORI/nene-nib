@@ -291,7 +291,7 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 The following are not available in the current version.
 
 - Uppercase marks (`'A` to `'Z`)
-- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `".` `"%` `"#` `"/` `"=` registers in `:reg`, the digraph (`Digr`) in `:as` `ga`, VISUAL `Ctrl+G` (Vim's Select mode; it does nothing), and showing the previous command in `":` of `:reg` (Nib shows the current `:reg` line)
+- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `".` `"%` `"#` `"/` `"=` registers in `:reg`, the digraph (`Digr`) in `:as` `ga`, VISUAL `Ctrl+G` (Vim's Select mode; it does nothing), and showing the previous command in `":` of `:reg` (Nib shows the current `:reg` line), and INSERT `Ctrl+G U` `Ctrl+G j` `Ctrl+G k` (they do nothing on the right side of a `map`; `Ctrl+G u` works)
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`
 - `:y` and `:pu` inside `:g` `:v`, `:m` and `:t` there with a destination other than `0` `$` `.` (such as `:g/find/m'a`), and commands other than `d` `s` `m` `t` `j` `>` `<`

@@ -7707,5 +7707,13 @@
   {"name":"view-ga-is-not-repeated-by-dot","text":"abcdef","keys":"xga."},
   {"name":"view-ctrl-g-eats-the-count","text":"abcdef","keys":"3<C-g>x"},
   {"name":"view-ctrl-g-after-an-operator-cancels-it","text":"abc\ndef","keys":"d<C-g>x"},
-  {"name":"view-ga-in-visual-keeps-the-selection","text":"abcdef","keys":"vlgay"}
+  {"name":"view-ga-in-visual-keeps-the-selection","text":"abcdef","keys":"vlgay"},
+  {"name":"insert-ctrl-g-u-breaks-the-undo-unit","text":"","keys":"ifoo<C-g>ubar<Esc>u"},
+  {"name":"insert-ctrl-g-u-then-ctrl-u-is-its-own-undo","text":"x","keys":"Afoo bar<C-g>u<C-u><Esc>u"},
+  {"name":"insert-ctrl-g-u-then-ctrl-w-is-its-own-undo","text":"x","keys":"A one two<C-g>u<C-w><Esc>u"},
+  {"name":"insert-ctrl-g-u-is-not-in-the-dot-record","text":"","keys":"ifoo<C-g>ubar<Esc>0."},
+  {"name":"insert-ctrl-g-u-with-a-count","text":"","keys":"2ifoo<C-g>ubar<Esc>"},
+  {"name":"insert-ctrl-g-big-u-keeps-one-unit","text":"","keys":"ifoo<C-g>Ubar<Esc>u"},
+  {"name":"insert-ctrl-g-esc-cancels-and-stays","text":"","keys":"ifoo<C-g><Esc>bar<Esc>"},
+  {"name":"insert-ctrl-g-unknown-key-is-dropped","text":"","keys":"ifoo<C-g>xbar<Esc>"}
 ]

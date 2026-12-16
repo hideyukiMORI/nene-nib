@@ -1464,12 +1464,11 @@ class EditorController final
     void run_delmarks_request(const core::ExDelmarksRequest &request);
     [[nodiscard]] bool marks_requested(const core::ExPaletteRequest &request);
     // 状態を見るだけの Vim の命令（#2193 の段 2・ADR 0197 の 2026-12-16 の追補・
-    // EditorControllerView.cpp）。Ex の `:reg` `:ju` `:changes` `:mes` `:f` `:as` `:pw` と鍵の
+    // EditorControllerVimLists.cpp）。Ex の `:reg` `:ju` `:changes` `:mes` `:f` `:as` `:pw` と鍵の
     // `Ctrl-G` `ga` は run_view_request の 1 本を通る。一覧は Ctrl+P の面の `"` `<` `>` `|` で、
-    // 候補は見せるときに settle_view_lines が 1
-    // 回だけ作る（打鍵・起動・開く・保存の道では作らない）。
-    // 選んでも跳ばずに面を閉じる。知らせの履歴は意図の出口で record_message が集める（窓が閉じる
-    // まで・上限 200・ファイルに書かない）。
+    // 候補は見せるときに settle_view_lines が 1 回だけ作る（打鍵・起動・開く・保存の道では作ら
+    // ない）。選んでも跳ばずに面を閉じる。知らせの履歴は意図の出口で record_message が集める（窓が
+    // 閉じるまで・上限 200・ファイルに書かない）。
     void run_view_request(const core::ExViewRequest &request);
     [[nodiscard]] bool settle_view_lines();
     void append_view_choices(core::PaletteScope scope, std::vector<core::CommandChoice> &entries);

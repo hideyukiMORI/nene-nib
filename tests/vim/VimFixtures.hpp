@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 7d05dbef2a522e641bf1744082c189b65565318346dcb40ed034d94343f224ad / 7709 fixtures
+// fixtures.json: sha256 80dd49743d439aab9417f7b8349bf3fe729e81f0741fc76f750b45b572bd017d / 7717 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7709> vim_fixtures{{
+constexpr std::array<VimFixture, 7717> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7721,6 +7721,14 @@ constexpr std::array<VimFixture, 7709> vim_fixtures{{
     {"view-ctrl-g-eats-the-count", "abcdef", "3<C-g>x", "bcdef", 1, 1, "a", "v", std::nullopt},
     {"view-ctrl-g-after-an-operator-cancels-it", "abc\ndef", "d<C-g>x", "abc\ndef", 1, 1, "", "", std::nullopt},
     {"view-ga-in-visual-keeps-the-selection", "abcdef", "vlgay", "abcdef", 1, 1, "ab", "v", std::nullopt},
+    {"insert-ctrl-g-u-breaks-the-undo-unit", "", "ifoo<C-g>ubar<Esc>u", "foo", 1, 3, "", "", std::nullopt},
+    {"insert-ctrl-g-u-then-ctrl-u-is-its-own-undo", "x", "Afoo bar<C-g>u<C-u><Esc>u", "xfoo bar", 1, 8, "", "", std::nullopt},
+    {"insert-ctrl-g-u-then-ctrl-w-is-its-own-undo", "x", "A one two<C-g>u<C-w><Esc>u", "x one two", 1, 9, "", "", std::nullopt},
+    {"insert-ctrl-g-u-is-not-in-the-dot-record", "", "ifoo<C-g>ubar<Esc>0.", "foobarfoobar", 1, 6, "", "", std::nullopt},
+    {"insert-ctrl-g-u-with-a-count", "", "2ifoo<C-g>ubar<Esc>", "foobarfoobar", 1, 12, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-keeps-one-unit", "", "ifoo<C-g>Ubar<Esc>u", "", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-g-esc-cancels-and-stays", "", "ifoo<C-g><Esc>bar<Esc>", "foobar", 1, 6, "", "", std::nullopt},
+    {"insert-ctrl-g-unknown-key-is-dropped", "", "ifoo<C-g>xbar<Esc>", "foobar", 1, 6, "", "", std::nullopt},
 }};
 } // namespace nenenib::tests
 // clang-format on
