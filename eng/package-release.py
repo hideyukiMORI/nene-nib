@@ -60,6 +60,12 @@ def validate_output(path: Path, roots: tuple[Path, ...] = OUTPUT_ROOTS) -> Path:
     return absolute
 
 
+# Windows SDK import libraries that bind to an API set instead of "<library>.dll": the name that the
+# linker writes into the executable (shcore: GetDpiForMonitor, ADR 0199). An entry counts only while
+# its library is declared in architecture.json; any other API set stays undeclared and is refused.
+API_SET_IMPORTS = {"shcore": "api-ms-win-shcore-scaling-l1-1-1.dll"}
+
+
 def platform_dlls(architecture: dict) -> set[str]:
     if architecture["runtimeDependencies"]:
         raise ValueError("This package path requires no non-OS runtime dependencies")
@@ -73,7 +79,9 @@ def platform_dlls(architecture: dict) -> set[str]:
         seen.add(module)
         pending.extend(architecture["modules"][module]["dependencies"])
         libraries.update(architecture["platformLibraries"].get(module, []))
-    return {name.lower() + ".dll" for name in libraries}
+    names = {name.lower() for name in libraries}
+    return ({name + ".dll" for name in names}
+            | {dll for name, dll in API_SET_IMPORTS.items() if name in names})
 
 
 def validate_pe(report: str, metadata: dict, version: str, allowed: set[str]) -> list[str]:

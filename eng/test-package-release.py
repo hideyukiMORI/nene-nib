@@ -50,6 +50,22 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             PACKAGE.platform_dlls(architecture)
 
+    def test_api_set_counts_only_with_its_declared_library(self):
+        report = ("Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)\n  Name: KERNEL32.dll\n"
+                  "  Name: api-ms-win-shcore-scaling-l1-1-1.dll\n")
+        meta = {"fileVersion": "1.2.3.0", "productVersion": "1.2.3"}
+        architecture = {"runtimeDependencies": [], "modules": {"app": {"dependencies": []}},
+                        "platformLibraries": {"app": ["kernel32", "shcore"]}}
+        declared = PACKAGE.platform_dlls(architecture)
+        self.assertEqual(PACKAGE.validate_pe(report, meta, "1.2.3", declared),
+                         ["api-ms-win-shcore-scaling-l1-1-1.dll", "kernel32.dll"])
+        other = report + "  Name: api-ms-win-shcore-stream-l1-1-0.dll\n"
+        with self.assertRaises(ValueError):
+            PACKAGE.validate_pe(other, meta, "1.2.3", declared)
+        architecture["platformLibraries"]["app"] = ["kernel32"]
+        with self.assertRaises(ValueError):
+            PACKAGE.validate_pe(report, meta, "1.2.3", PACKAGE.platform_dlls(architecture))
+
     def test_pe_architecture_version_and_imports(self):
         report = "Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)\n  Name: KERNEL32.dll\n"
         meta = {"fileVersion": "1.2.3.0", "productVersion": "1.2.3"}
