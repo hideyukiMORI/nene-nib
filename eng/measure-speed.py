@@ -7,7 +7,9 @@ through eng/window_driver.py, and reads the file back.
 
   startup-first-frame       process creation -> first frame_presented
   startup-window-shown      process creation -> first window_shown (ADR 0013: the window is shown
-                            before the device is created, so this is what "startup" feels like)
+                            before the device is created, so this is when startup is
+                            first seen; since #895 neither startup value covers activation,
+                            which follows the first frame: see activationAfterFirstFrame)
   key-to-frame-single       one WM_CHAR -> the next frame_presented
   key-to-frame-burst-200    200 WM_CHAR posted at once -> the frame that finishes them
   open-large-file-16mib     the same startup measurement with a 16 MiB, 200,000 line argument
