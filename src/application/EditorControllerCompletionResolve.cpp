@@ -92,10 +92,10 @@ core::CompletionEntry EditorController::resolved_entry(core::CompletionEntry ent
     return entry;
 }
 
-// Vim の INSERT の確定（段 R2）。頼む条件・予算・時間切れは通常モードと同じ resolved_entry の 1 本。
-// 再生の中（`@a` `.`）は頼まず待たない（再生は追加の編集を当てない・#2266 の限界）。矩形の INSERT
-// も頼まない（landing_edit_plan が当てない）。録画中は当てるが、届いた字を消す・置き換える編集は
-// 外して本体だけを入れる（再生は追加の編集を当てない）。前から分かっている消す編集の行は
+// Vim の INSERT の確定（段 R2）。頼む条件・予算・時間切れは通常モードと同じ
+// resolved_entry の 1 本。再生の中（`@a` `.`）は頼まず待たない（再生は追加の編集を
+// 当てない・#2266 の限界）。矩形の INSERT も頼まない（landing_edit_plan が当てない）。
+// 録画中は当てるが、届いた字を消す・置き換える編集は外して本体だけを入れる（再生は追加の編集を当てない）。前から分かっている消す編集の行は
 // choose_auto_vim_row の lands が確定そのものを断るのと違い、ここは確定の後なので編集だけを外す。
 core::CompletionEntry EditorController::vim_resolved_entry(core::CompletionEntry entry)
 {
