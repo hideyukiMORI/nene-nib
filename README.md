@@ -217,7 +217,8 @@ records in `docs/quality/`.
     delete them ([ADR 0197](docs/adr/0197-vim-marks-list-in-palette-gutter-letter-and-marks-file.md)); the jump list `Ctrl-o`
     `Ctrl-i` and the change list `g;` `g,` (in Vim mode Ctrl+O is the jump list, so opening a file is Ctrl+Shift+O);
     (*new in 1.5.0*) `:reg [names]` (`:di`), `:ju`, `:changes` and `:mes` list Vim's lines in the same Ctrl+P panel (`"` `<` `>` `|`),
-    and `:f` / `Ctrl-G`, `:as` / `ga` and `:pw` show one line (#2193);
+    and `:f` / `Ctrl-G`, `:as` / `ga` and `:pw` show one line (#2193); `:k` `:ma` set a mark on a line, `:go` goes
+    to a byte, `:ce` `:ri` `:le` align lines (also inside `:g`) and `:r {file}` reads a file in below a line (#2320);
   - `:set relativenumber`, `:set scrolloff=`, virtual columns (Tab = 8, wide = 2), literal CR in LF files,
     Esc everywhere;
   - *new in 1.1.0* easymotion (FR-023, [ADR 0163](docs/adr/0163-easymotion-labels-visible-jump-targets-through-the-engine.md)):

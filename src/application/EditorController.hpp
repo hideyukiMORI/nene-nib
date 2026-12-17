@@ -690,6 +690,9 @@ class EditorController final
     void place_vim_clipboard(bool unnamed);
     // `:pu +` `:pu *` は流す直前に OS の本文の写しを置く（`"+p` と同じ・#2193）。
     void place_put_clipboard(const VimStepSource &source);
+    // `:r {file}`（#2320）。読んで engine の 1 歩へ渡す。断りは再生を打ち切る失敗。
+    [[nodiscard]] std::optional<core::VimRepeatFailure>
+    read_lines_from(const core::ExReadRequest &request);
     void send_vim_clipboard(const std::optional<core::VimRegister> &written);
     // 再生のあいだに積んだ編集を 1 つの undo 単位に畳む（ADR 0046 の決定 3）。
     void merge_replayed_edits(const core::EditHistory &before, const core::TextBuffer &text);

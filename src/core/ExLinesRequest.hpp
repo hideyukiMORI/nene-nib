@@ -20,6 +20,11 @@ namespace nenenib::core
 // `:j!`（空白を入れない）と `:pu!`（上へ）、amount は `:>` `:<` の段（打った `>` `<` の
 // 数）。`:[range]ret[ab][!] [8]`（#2231）は bang が `!`（空白だけの並びも Tab にする）で、range が
 // 空なら本文の全体（Vim の EX_DFLALL）。tabstop は変えないので、受ける数（0 と 8）は持たない。
+// `:[range]k{x}` `:[range]ma[rk] {x}`（#2320）は mark が置く名前（範囲の最後の行）。
+// `:[count]go[to] [count]` は count が打った回数（無ければ範囲の最後の番地・どちらも無ければ 1）。
+// `:[range]ce [width]` `:[range]ri [width]` `:[range]le [indent]` は columns が幅か字下げの桁
+// （Vim の ex_align の atoi の答えを、`:ce` `:ri` の 0 以下は 80（'textwidth' が 0 の既定）に、
+// `:le` の負は 0 に直した値）。
 // どの値も単独で妥当なので公開 aggregate（CPP-003）。
 struct ExLinesRequest
 {
@@ -30,5 +35,7 @@ struct ExLinesRequest
     std::optional<ExRange> destination = std::nullopt;
     bool bang = false;
     std::size_t amount = 1;
+    std::optional<char> mark = std::nullopt;
+    std::size_t columns = 0;
 };
 } // namespace nenenib::core

@@ -159,6 +159,8 @@ void verify_substitute_property_scope();
 void verify_ex_substitute_scope();
 void verify_substitute_confirm_scope();
 void verify_ex_lines_scope();
+// ExLinePlacesTests.cpp（#2320・`:k` `:ma` `:go` `:ce` `:le` `:ri` `:r`・`--ex-lines` の中で流す）
+void verify_ex_line_places();
 // RetabTests.cpp（#2231・字下げを Tab ⇔ 空白に作り直す・`:retab`）
 void verify_retab_scope();
 // OrdinaryIndentTests.cpp（#2250・通常モードの Tab / Shift+Tab / Backspace の字下げ）

@@ -340,6 +340,12 @@ constexpr std::string_view too_long_notice = "E1240: Resulting text too long";
 }
 
 [[nodiscard]] core::VimStep engine_step(const core::VimState &state,
+                                        const core::VimEditorView &view, const ReadLines &read)
+{
+    return core::vim_lines_read(state, view, read.request, read.body);
+}
+
+[[nodiscard]] core::VimStep engine_step(const core::VimState &state,
                                         const core::VimEditorView &view,
                                         const VimStepSource &source)
 {

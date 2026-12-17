@@ -209,6 +209,8 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 | Delete or copy lines | `:[range]d` `:[range]y` |
 | Move, copy, join, indent or put lines | *new in 1.4.0* `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]` (`:>>` for two steps) `:[line]pu[!] [register]` |
 | Rebuild indentation and runs of blanks with Tabs or spaces | *new in 1.4.0* `:[range]ret[ab][!]` (the whole text without a range; spaces with `expandtab`, Tabs otherwise. The Tab width stays 8, so `:retab` takes no number other than 8) |
+| Align lines | *new in 1.5.0* `:[range]ce [width]` (center) `:[range]ri [width]` (right) `:[range]le [indent]` (left). The width is 80 when none is given. The indent follows `expandtab`, and the Tab width is 8 |
+| Read in another file | *new in 1.5.0* `:[line]r {file}` (below the line, `:0r` above the first line. The line breaks follow the current document) |
 | Lines that match or do not match a pattern | `:g/find/d` `:v/find/d` `:g/find/s//replace/`, *new in 1.4.0* `:g/find/m0` `:g/find/t.` `:g/find/j` `:g/find/>` and the like |
 
 - `hlsearch` (colors the matches) and `incsearch` (searches while you type) are on by default.
@@ -224,7 +226,8 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 
 | Category | Keys |
 |---|---|
-| Set and return to marks | `m{a-z}`, `'{a-z}` `` `{a-z} `` |
+| Set and return to marks | `m{a-z}`, `'{a-z}` `` `{a-z} ``, *new in 1.5.0* `:[line]k{a-z}` `:[line]ma {a-z}` |
+| Go to a byte | *new in 1.5.0* `:go [N]` (`[N]go`, counted from the start of the text) |
 | Special marks | `''` (before the jump), `'.` (where you last changed), `'^` `` `^ `` (where you last left INSERT) |
 | Jump list | `Ctrl+O` `Ctrl+I` |
 | Change list | `g;` `g,` |
@@ -259,7 +262,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 |---|---|
 | Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) `:w!` `:wq!` `:x!` `:up!` `:e!` and NORMAL `ZZ` `ZQ`, *new in 1.5.0* `:wa` `:wqa` `:xa` (`:wall` `:wqall` `:xall`) |
 | Go to a line | `:{N}` |
-| Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`, *new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu` (see [Search and substitute](#search-and-substitute) above) |
+| Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`, *new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu`, *new in 1.5.0* `:ce` `:ri` `:le` `:r` `:k` `:ma` `:go` (see [Search and substitute](#search-and-substitute) and [Marks and jumps](#marks-and-jumps) above) |
 | Clear the search highlighting | `:noh` |
 | Show the state | *new in 1.5.0* `:reg` `:di` `:ju` `:changes` (lists), `:mes` (the notice history; `:mes clear` empties it), `:f` and NORMAL `Ctrl+G` (file name and position), `:as` and NORMAL `ga` (the code of the character under the caret), `:pw` (the working folder) |
 | Key mappings | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`, the `noremap` and `unmap` forms, `:let mapleader=` |
@@ -362,6 +365,9 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - After `:g/find/m$`, Vim's `'.` (last change) points at the original place of the last moved line; Nib points at the first moved line. With `:g/find/>`, the column of a mark on a re-indented line can differ from Vim.
 - Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). Nib refuses `:retab` inside `:g`.
 - Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
+- Nib refuses a command joined after `:k` `:ma` `:go` `:ce` `:ri` `:le` `:r` with `|`. Nib also refuses `:go` and `:r` inside `:g`.
+- `:go` counts the bytes of the text from the start. Unlike Vim, it does not count the line breaks of the saved form (`:set ff=`).
+- `:r` refuses a bare `:r` and `:r !{cmd}`. A file larger than 64 MiB cannot be read in yet (Nib shows a one-line notice).
 - A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 
 Next: [Files and projects](04-files-and-projects.md) covers tabs, **Files and Tabs** (`Ctrl+P`), the Explorer, and searching a project.
