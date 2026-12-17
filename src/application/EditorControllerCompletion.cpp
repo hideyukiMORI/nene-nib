@@ -3,7 +3,8 @@
 // （offer_vim_completion）と、engine の状態を面に写す所（follow_vim_completion）だけを持つ。
 // Vim の INSERT で打鍵が自動に開く面（#1962・ADR 0190 の 2026-11-23 の追補）は engine の外で、
 // 通常モードの自動の面と同じ道で絞り、Ctrl-n / Ctrl-p から engine の補完へ移る。
-// 候補を並べるのと絞るのは core::completion_entries / completion_matches、本文の語は
+// 候補を並べるのと絞るのは core::completion_entries / completion_matches（前方一致の後にあいまいな
+// 候補・#2328）、本文の語は
 // insert_completion_list（席 W の入口）、LSP の要求と答えは段 A の request_completion と
 // language_answers の 1 本ずつで、ここは CompletionSession を動かすだけ。面が開いている間の打鍵は
 // 本文へ通し（Ctrl+P の面とは違う）、意図の出口（settle_completion）が絞り直す。
@@ -1312,7 +1313,7 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
     }
     const std::vector<core::CompletionEntry> answered = server_entries(list);
     std::vector<core::CompletionEntry> server;
-    for (const std::size_t position : core::completion_matches(answered, engine->original))
+    for (const std::size_t position : core::completion_prefix_matches(answered, engine->original))
     {
         auto entry = vim_completion_entry(typed.value(), session.origin, answered.at(position));
         if (entry.has_value())

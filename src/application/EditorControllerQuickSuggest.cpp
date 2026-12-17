@@ -5,6 +5,7 @@
 // 構文の色の表と同じ判定）。面の形と鍵は trigger の自動の面と同じ（start_completion の 1 か所）。
 #include "EditorController.hpp"
 
+#include "AsciiCase.hpp"
 #include "AutosaveId.hpp"
 #include "ColorSpan.hpp"
 #include "Column.hpp"
@@ -97,9 +98,21 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
     return core::quick_suggest_quiet(core::lex_line(language, begin, body).spans, column);
 }
 
+// 前方一致の行（core::completion_matches が列の頭に並べる）が 1 つだけで、それが打った名前と同じ
+// 綴りか。あいまいな行（#2328）は数えない（名前を打ち切ったら閉じる・#2257 の決定 5）。
 bool EditorController::spelled_out(const CompletionSession &session) const
 {
-    if (!session.word_start || session.by_hand || session.shown.size() != 1)
+    if (!session.word_start || session.by_hand || session.shown.empty())
+    {
+        return false;
+    }
+    const std::string typed = state_.text().text_range(session.origin, state_.selection().caret);
+    const auto prefixed = [&session, &typed](std::size_t row)
+    {
+        return core::ascii_prefix_ignoring_case(session.entries.at(session.shown.at(row)).filter,
+                                                typed);
+    };
+    if (!prefixed(0) || (session.shown.size() > 1 && prefixed(1)))
     {
         return false;
     }

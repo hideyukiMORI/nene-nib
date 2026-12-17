@@ -276,6 +276,22 @@ void verify_answers_dropped()
     expect(requests(editing) == 4, "every word asked once");
 }
 
+// あいまいな候補（#2328）は同じ綴りの判定に数えない。前方一致の行が打った名前と同じ綴りの 1 つ
+// だけになったら、あいまいな行が残っていても閉じる。
+void verify_spelled_with_fuzzy()
+{
+    Editing editing(quick_settings(true, false));
+    capable(editing, false);
+    static_cast<void>(typed(editing, "s"));
+    static_cast<void>(answered(editing, R"([{"label":"size"},{"label":"setIndexSize"}])"));
+    const auto narrowed = typed(editing, "iz");
+    expect(rows(narrowed) == std::vector<std::string>{"size", "setIndexSize"},
+           "a fuzzy row follows the prefix row while the name is still being typed");
+    static_cast<void>(typed(editing, "e"));
+    expect(!editing.controller().completion_open(),
+           "the face closes once the only prefix row is the typed spelling, fuzzy rows aside");
+}
+
 // 受け入れの 3: コメントと文字列の中では 0 通（字句器の役割）。行をまたぐ状態は構文の覚えから
 // 続ける。字句器の無い言語（`:syntax off`）は中でも開く。数字で始まる語は開かない。
 void verify_comments_and_strings()
@@ -664,6 +680,7 @@ void verify_quick_suggest()
     verify_reached_rules();
     verify_word_start_request();
     verify_answers_dropped();
+    verify_spelled_with_fuzzy();
     verify_comments_and_strings();
     verify_quiet_paths();
     verify_vim_insert();
