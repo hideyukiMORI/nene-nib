@@ -13,9 +13,10 @@
 
 namespace nenenib::adapters::win32
 {
-// 要求のタブごとに file_stamp_at（GetFileAttributesExW の 1 回・中身は開かない）で印を読んだ答え
-// （ADR 0202 の決定 2）。stop
-// が来たら残りのタブは読まずに止める（途中までの答えは呼び手が捨てる）。 ワーカーのスレッドで呼ぶ。
+// 要求のタブごとに file_stamp_at（GetFileAttributesExW の 1 回・中身は開かない。シンボリックリンク
+// だけは先を FILE_READ_ATTRIBUTES で開いて実体の印を読む・#2329）で印を読んだ答え（ADR 0202 の
+// 決定 2）。stop が来たら残りのタブは読まずに止める（途中までの答えは呼び手が捨てる）。ワーカーの
+// スレッドで呼ぶ。
 [[nodiscard]] application::FileStampBatch
 file_stamps_on_disk(const application::FileStampRequest &request, const std::stop_token &stop);
 

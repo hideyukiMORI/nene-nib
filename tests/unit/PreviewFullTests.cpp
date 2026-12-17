@@ -128,6 +128,7 @@
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
+#include "WindowQuit.hpp"
 #include "WorkCompleted.hpp"
 
 #include <algorithm>
@@ -529,7 +530,10 @@ void verify_quit_all_in_full()
     static_cast<void>(run_ex(controller, "w"));
     applied(controller, app::SetPreviewPlacement{PreviewPlacement::full});
     const EditorFrame closed = run_ex(controller, "qa");
-    expect(closed.closing && closed.tabs.size() == 1, ":qa in full closes every saved tab");
+    // #2202 から `:qa` は × と同じく窓を閉じる頼みを立て、タブは次の起動へ残す（まとめ枝 60）。
+    expect(controller.delivery().window_quit == std::optional{app::WindowQuit::checked} &&
+               closed.tabs.size() == 1,
+           ":qa in full asks to close the window when every tab is saved");
 }
 
 // 10. 全面の間の `:q` `:q!` `:wq` `:x`・枠を閉じる・`:only` は全面を抜けて off にするだけ（ADR 0155

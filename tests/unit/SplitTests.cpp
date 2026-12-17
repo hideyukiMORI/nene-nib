@@ -64,6 +64,7 @@
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
+#include "WindowQuit.hpp"
 
 #include <array>
 #include <cstddef>
@@ -780,14 +781,16 @@ void verify_ex_quit_brings_other_document()
     expect(quit.layout == SplitLayout::none && quit.active_tab == 0 && quit.tabs.size() == 2 &&
                joined_lines(quit.lines) == "one",
            ":q on the operated pane leaves the other pane's document operated");
-    // `:qa` は枠だけを閉じず、2 つの枠の文書ごと全部のタブを閉じる（#2190・#2201 のレビュー）。
+    // `:qa` は枠だけを閉じず、窓を閉じる（#2190・#2201 のレビュー）。#2202 から × と同じ閉じ方で、
+    // タブは閉じずに次の起動へ残し、窓を閉じる頼みを 1 つ立てる（まとめ枝 60 で期待を合わせた）。
     Editing all;
     open_vim_document(all, "one");
     applied(all.controller(), app::SplitPane{SplitLayout::vertical});
     applied(all.controller(), app::NewTab{});
     const EditorFrame quit_all = run_ex(all.controller(), "qa");
-    expect(quit_all.closing && quit_all.tabs.size() == 1,
-           ":qa on two panes closes every tab, not only the operated pane");
+    expect(all.controller().delivery().window_quit == std::optional{app::WindowQuit::checked} &&
+               quit_all.tabs.size() == 2,
+           ":qa on two panes closes the window, not only the operated pane");
 }
 
 // 9. もう 1 つの枠だけを送る（決定 11）。収め方は操作中の枠と同じ。
