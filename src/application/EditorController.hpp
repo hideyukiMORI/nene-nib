@@ -2491,6 +2491,8 @@ class EditorController final
     pointed_character(VisualTextView &view, core::TextCaret caret, float x);
     void select_clicked(core::Offset pointed, PointerClicks clicks);
     void select_clicked_in_vim(core::Offset pointed, PointerClicks clicks);
+    // Vim のモードのドラッグと Shift+クリックが VISUAL を始めるか伸ばす（#2188）。
+    void extend_pointed_visual(core::Offset pointed, const PointText &intent);
     // origin は移動の起点（キャレットか、通常モードで選択があるときの選択の端・#1393）。
     [[nodiscard]] bool move_visual(const MoveCaret &intent, core::Offset origin);
     [[nodiscard]] std::expected<core::TextLocation, TextLayoutFailure>
@@ -2709,6 +2711,8 @@ class EditorController final
     // 1 回だけ解決する（ADR 0128 の決定 8）。
     bool pending_clamp_ = false;
     std::optional<float> wanted_x_;
+    // Vim のモードで最後にダブルクリックした文字（後のドラッグが語の単位で伸ばす起点・#2188）。
+    std::optional<core::Offset> pointer_word_origin_;
     // `.` と `@` の再生で流す鍵の列と、それぞれの鍵の入れ子の深さと種類（ADR 0046 の決定 3・4・
     // #1312）。replay_depth_ はいま流している鍵の深さで、再生の外（打った鍵）では空。どれも
     // perform(VimReplay) と queue_replay と replayed_mapped_queue の群だけが書く。

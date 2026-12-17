@@ -21,6 +21,7 @@
 #include "MapTimer.hpp"
 #include "PaneResizeStep.hpp"
 #include "PaneSizing.hpp"
+#include "PointerReach.hpp"
 #include "QuantityText.hpp"
 #include "ReplayLevel.hpp"
 #include "ScopedValue.hpp"
@@ -280,7 +281,14 @@ constexpr std::string_view too_long_notice = "E1240: Resulting text too long";
                                         const core::VimEditorView &view,
                                         const PointerSelection &pointed)
 {
-    return core::vim_pointer_selected(state, view, pointed.selection, pointed.mode);
+    switch (pointed.reach)
+    {
+    case PointerReach::starts:
+        return core::vim_pointer_selected(state, view, pointed.selection, pointed.mode);
+    case PointerReach::extends:
+        return core::vim_pointer_extended(state, view, pointed.selection, pointed.mode);
+    }
+    std::unreachable();
 }
 
 [[nodiscard]] core::VimStep engine_step(const core::VimState &state,

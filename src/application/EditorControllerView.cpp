@@ -7,7 +7,9 @@
 #include "Offset.hpp"
 #include "PlaceCaret.hpp"
 #include "PointerClicks.hpp"
+#include "PointerReach.hpp"
 #include "PointerSelection.hpp"
+#include "PointerShape.hpp"
 #include "ScreenMotion.hpp"
 #include "Selection.hpp"
 #include "TextBuffer.hpp"
@@ -62,6 +64,36 @@ constexpr std::size_t pointed_window_bytes = 64;
         1);
     const auto *span = std::get_if<core::VimTextObjectSpan>(&outcome);
     return span == nullptr ? core::Selection{rest, rest} : span->selection;
+}
+
+// ダブルクリックの後のドラッグの語の単位（#2188・gvim の do_mouse）。指した文字が押した文字より前
+// なら、指した語の頭から押した語の終わりまで（キャレットは頭）、そうでなければ押した語の頭から
+// 指した語の終わりまで（キャレットは終わり）。
+[[nodiscard]] core::Selection dragged_words(const core::TextBuffer &text, core::Offset origin,
+                                            core::Offset pointed)
+{
+    const auto clicked = clicked_word_visual(text, origin);
+    const auto reached = clicked_word_visual(text, core::vim_resting_caret(text, pointed));
+    const auto first = [](core::Selection word) { return std::min(word.anchor, word.caret); };
+    const auto last = [](core::Selection word) { return std::max(word.anchor, word.caret); };
+    if (pointed < origin)
+    {
+        return core::Selection{last(clicked), first(reached)};
+    }
+    return core::Selection{first(clicked), last(reached)};
+}
+
+// NORMAL と INSERT から伸ばす押しが始める VISUAL の種類（Alt は矩形・#2188）。
+[[nodiscard]] core::VimMode pointer_visual_mode(PointerShape shape) noexcept
+{
+    switch (shape)
+    {
+    case PointerShape::characters:
+        return core::VimMode::visual;
+    case PointerShape::block:
+        return core::VimMode::visual_block;
+    }
+    std::unreachable();
 }
 
 // 通常モードの語は VISUAL の選択を描く範囲（vim_visual_range）と同じ写しで半開区間にする。
@@ -454,14 +486,14 @@ void EditorController::accept(const PointText &intent)
     {
         return;
     }
-    switch (intent.clicks)
+    // Vim のモードのドラッグと Shift+クリックは VISUAL を伸ばす（#2188）。通常モードの伸ばしは
+    // 今までどおり PlaceCaret の選択。
+    const bool extends_visual = state_.mode() == core::EditMode::vim &&
+                                intent.anchoring == core::SelectionAnchoring::extend;
+    if (intent.clicks == PointerClicks::single && !extends_visual)
     {
-    case PointerClicks::single:
         accept(PlaceCaret{caret.value().position, intent.anchoring, caret.value().affinity});
         return;
-    case PointerClicks::double_:
-    case PointerClicks::triple:
-        break;
     }
     auto view = visual_view();
     const auto pointed =
@@ -471,7 +503,45 @@ void EditorController::accept(const PointText &intent)
         layout_failure_ = pointed.error();
         return;
     }
+    if (extends_visual)
+    {
+        extend_pointed_visual(pointed.value(), intent);
+        return;
+    }
     select_clicked(pointed.value(), intent.clicks);
+}
+
+// Vim のモードのドラッグと Shift+クリックの VISUAL（#2188）。NORMAL と INSERT はキャレットを錨に
+// `v`（Alt なら
+// `Ctrl-v`）を始め、指した文字がキャレットと同じなら何もしない（動かさずに離した押しは
+// 移動だけ）。VISUAL は種類を変えずにキャレットの側の端を動かす（Vim
+// の近い端を動かす形は入れない）。 ダブルクリックの後のドラッグは語の単位（gvim の do_mouse の
+// find_start_of_word・find_end_of_word）。 行の外の点は VISUAL の Vim
+// と同じく行末（改行）に置く。本文の終わりより先は最後の文字。
+void EditorController::extend_pointed_visual(core::Offset pointed, const PointText &intent)
+{
+    const auto &text = state_.vim_text();
+    const auto current = state_.vim().mode;
+    const bool visual = core::is_visual_mode(current);
+    const auto caret = state_.selection().caret;
+    const core::Offset anchor = visual ? state_.selection().anchor : caret;
+    const core::Offset to =
+        pointed.value >= text.size_bytes() ? core::vim_resting_caret(text, pointed) : pointed;
+    if (!visual && to == caret)
+    {
+        return;
+    }
+    const bool by_words =
+        visual && intent.clicks == PointerClicks::double_ && pointer_word_origin_.has_value();
+    const auto selection = by_words ? dragged_words(text, pointer_word_origin_.value(), to)
+                                    : core::Selection{anchor, to};
+    if (visual && selection == state_.selection())
+    {
+        return;
+    }
+    static_cast<void>(stepped_vim(PointerSelection{
+        selection, visual ? current : pointer_visual_mode(intent.shape), PointerReach::extends}));
+    state_ = state_.with_caret_affinity(core::CaretAffinity::leading);
 }
 
 // 位置解決はキャレットの境目（近いほう）を返すので、点が文字の右半分にあれば境目は次の文字の前に
@@ -551,6 +621,7 @@ void EditorController::select_clicked_in_vim(core::Offset pointed, PointerClicks
     case PointerClicks::single:
         return;
     case PointerClicks::double_:
+        pointer_word_origin_ = rest;
         static_cast<void>(
             stepped_vim(PointerSelection{clicked_word_visual(text, rest), core::VimMode::visual}));
         break;

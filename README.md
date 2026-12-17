@@ -142,7 +142,9 @@ records in `docs/quality/`.
 - **FR-001 one `.exe`, no runtime dependency** — C++23 with clang-cl, Win32, Direct2D / DirectWrite. Done.
 - **FR-002 ordinary editing** — piece table, multi-line, scrolling, selection, Ctrl+C/X/V, Ctrl+Z/Y, click to place
   the caret and drag to select (including reverse selection and scrolling outside the body); double-click selects
-  a word and triple-click a line (VISUAL in Vim mode). *New in 1.4.0* (#2252): in ordinary mode,
+  a word and triple-click a line (VISUAL in Vim mode; *new in 1.5.0* a drag enters VISUAL there too, Alt+drag a
+  block VISUAL, a drag after a double / triple click grows by words / lines, and Shift+click selects from the caret
+  · #2188). *New in 1.4.0* (#2252): in ordinary mode,
   dragging selected text moves it (Ctrl at the release copies it, one Ctrl+Z takes it back; `features=no_dragdrop`
   or `:set nodragdrop` turns it off). Arrow keys and Delete group combining accents, Japanese
   voicing marks and common variation selectors; Backspace removes accents individually and a selector with its
@@ -264,7 +266,7 @@ records in `docs/quality/`.
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
   with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
   flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers
-  `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
+  `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines),
   the rest of commentary (`gcgc`, `gcu`, the `gc` text object) and surround (FR-024).
 - **FR-004 one toggle** — the status bar switches "通常 | Vim" ("Basic | Vim" in English and "标准 | Vim" in
   Simplified Chinese, decision D89), and so does `Ctrl+Shift+Space` in either mode (D61). Done.

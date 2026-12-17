@@ -24,6 +24,7 @@
 #include "PinTab.hpp"
 #include "PointTitleBar.hpp"
 #include "PointerPress.hpp"
+#include "PointerShape.hpp"
 #include "ScrollPaletteList.hpp"
 #include "ScrollPane.hpp"
 #include "ScrollTabs.hpp"
@@ -823,6 +824,9 @@ void EditorWindow::place_caret(LPARAM data, application::PointerClicks clicks)
     const auto anchoring =
         held(VK_SHIFT) ? core::SelectionAnchoring::extend : core::SelectionAnchoring::collapse;
     const POINT point{low_word_of(data), high_word_of(data)};
+    drag_clicks_ = clicks;
+    drag_shape_ =
+        held(VK_MENU) ? application::PointerShape::block : application::PointerShape::characters;
     if (clicks == application::PointerClicks::single &&
         anchoring == core::SelectionAnchoring::collapse && mode_ == core::EditMode::ordinary)
     {
@@ -830,8 +834,9 @@ void EditorWindow::place_caret(LPARAM data, application::PointerClicks clicks)
         return;
     }
     point_text(point, anchoring, clicks);
-    // 語と行を選んだ押しはドラッグを始めない（離したときの位置で選択を縮めない・#1250）。
-    if (clicks == application::PointerClicks::single)
+    // 通常モードの語と行を選んだ押しはドラッグを始めない（離したときの位置で選択を縮めない・
+    // #1250）。Vim のモードは語と行の単位で伸ばす（gvim の do_mouse・#2188）。
+    if (clicks == application::PointerClicks::single || mode_ == core::EditMode::vim)
     {
         begin_selection_drag();
     }

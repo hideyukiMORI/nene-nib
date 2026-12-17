@@ -42,6 +42,7 @@
 #include "PaneSplit.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
+#include "PointerShape.hpp"
 #include "PresentedMilestones.hpp"
 #include "PreviewPoint.hpp"
 #include "PreviewTaskPress.hpp"
@@ -199,6 +200,8 @@ class EditorWindow final
     // 点の本文の位置の意図（point_text と右クリックのメニューの共通の 1 本）。
     [[nodiscard]] application::PointText text_point(POINT point, core::SelectionAnchoring anchoring,
                                                     application::PointerClicks clicks) const;
+    // ドラッグの動きと自動の送りの伸ばし（押しの回数と Alt を添える・#2188）。
+    void extend_text(POINT point);
 
     // ----------------------------------------------------------------
     // 右クリックのメニュー（#1051） EditorWindowContextMenu.cpp の群（ADR 0078
@@ -869,6 +872,9 @@ class EditorWindow final
     bool text_escape_held_ = false;
     // 直前の左の押しの回数・時刻・点（counted_clicks だけが読み書きする）。
     application::PointerClicks last_clicks_ = application::PointerClicks::single;
+    // 本文のドラッグを始めた押しの回数と Alt（ドラッグの PointText に添える・#2188）。
+    application::PointerClicks drag_clicks_ = application::PointerClicks::single;
+    application::PointerShape drag_shape_ = application::PointerShape::characters;
     LONG last_click_time_ = 0;
     POINT last_click_point_{};
     static constexpr UINT_PTR selection_timer = std::to_underlying(WindowTimer::selection);

@@ -326,6 +326,7 @@ void verify_language_root_scope();
 // PointerTests.cpp（#1250・本文のダブルクリックの語とトリプルクリックの行・通常の選択と Vim の
 // VISUAL）
 void verify_pointer_scope();
+void verify_vim_mouse_scope();
 
 // TextDragTests.cpp（#2186 の段 1・選んだ文字をマウスで掴んで動かす・意図の列とバイト列と undo）
 void verify_text_drag_scope();

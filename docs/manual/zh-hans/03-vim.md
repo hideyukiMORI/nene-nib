@@ -78,7 +78,7 @@
 | 删除或复制所选范围 | `d`、`y` | 删除或复制所选范围，并返回 NORMAL。 |
 | 停止选择 | `Esc` | 取消选择并返回 NORMAL。 |
 
-双击选择单词或三击选择行时，会进入 VISUAL。
+双击选择单词或三击选择行时，会进入 VISUAL。也可以用鼠标拖动来选择。拖动会从按下的字符开始进入 VISUAL；按住 `Alt` 拖动会进入矩形 VISUAL，双击后拖动按单词扩展，三击后拖动按行扩展。按住 `Shift` 单击，会选择从当前光标到单击处的范围（在 VISUAL 中只移动光标一侧的端点）。在 INSERT 中拖动时，对所选范围执行删除等操作后会回到 INSERT。
 
 ### 保存与关闭
 
@@ -301,7 +301,6 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 - `:` 行和查找行中的 `Ctrl+D`（候选列表）、`Ctrl+R Ctrl+L`、`Ctrl+R =`、插入文件名的 `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P`（不插入任何内容），`Ctrl+R` 等待寄存器名称期间的 `"` 标记，以及从查找进行中的位置取单词的 `Ctrl+R Ctrl+W`
 - 将 `:` 行和查找行中按单词移动的按键（`Ctrl+←` 等）录制到宏中
 - NORMAL 中的 `R`，以及 VISUAL 中的 `S`
-- 在“Vim”模式下用鼠标拖动进入 VISUAL
 - surround，以及 commentary 的 `gcgc`、`gcu` 和文本对象 `gc`
 - 缩进设置中的 `cindent` `copyindent` `preserveindent` `smarttab`，以及 `=` 和 `gq`
 - `:w` 等命令的文件名中 `%` 和 `*` 的展开
