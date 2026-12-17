@@ -2957,7 +2957,7 @@ class EditorController final
     std::optional<CompletionSession> completion_;
     // 補完の面で選んでいる行の説明の欄の覚え（#2337）: 整えた元の候補の写しと、整えたときの文書の
     // 言語と表示言語と、整えた字の列（無ければ
-    // nullptr）。選んでいる行が変わったときだけ意図の出口の settle_completion_note が 1
+    // nullptr）。選んでいる行が変わったときだけ frame を作るときの settle_completion_note が 1
     // 件だけ整え直す。
     std::optional<std::pair<core::CompletionEntry, std::shared_ptr<const core::CompletionNoteText>>>
         completion_note_;

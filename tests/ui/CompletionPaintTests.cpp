@@ -421,8 +421,12 @@ void verify_note_cut(SoftwareTarget &target, const ContextMenuText &text, const 
     DWRITE_TRIMMING trimming{};
     Microsoft::WRL::ComPtr<IDWriteInlineObject> sign;
     DWRITE_TEXT_METRICS metrics{};
-    expect(core::height_of(panel) == core::to_pixels(core::completion_note_height_dips, dpi) &&
-               doc != nullptr && SUCCEEDED(doc->GetTrimming(&trimming, sign.GetAddressOf())) &&
+    // 行の境目で切るので、欄は上限から 1 行の高さ未満だけ低くなってよい。
+    const auto cap = core::to_pixels(core::completion_note_height_dips, dpi);
+    expect(core::height_of(panel) <= cap &&
+               core::height_of(panel) > cap - core::to_pixels(core::completion_note_line_dips, dpi),
+           "a long note stops at 240 DIP");
+    expect(doc != nullptr && SUCCEEDED(doc->GetTrimming(&trimming, sign.GetAddressOf())) &&
                sign != nullptr && SUCCEEDED(doc->GetMetrics(&metrics)) &&
                doc->GetMaxHeight() <= static_cast<float>(core::height_of(panel)) &&
                metrics.lineCount > 1,

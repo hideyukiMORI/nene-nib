@@ -790,8 +790,6 @@ void EditorController::settle_transient()
     settle_listed_answers();
     // 引数の情報の札が成り立たなくなったら消す（#1959・ADR 0191 の決定 6）のも同じ出口。
     settle_signature_tip();
-    // 補完の面で選んでいる行の説明の欄も同じ出口で、選んだ 1 件だけ整える（#2337）。
-    settle_completion_note();
     // プレビュー欄の窓の要求と取消も同じ出口（選択の移動・面の閉じ・ADR 0189 の決定 4）。
     settle_finder_preview();
     // タブのメニューの帯の変わりも同じ出口（合図で読めないタブが外れた など・#1790）。
@@ -1564,6 +1562,9 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     add_language_server_status(result);
     result.start_screen = start_screen_view();
     result.context_menu = context_menu_view();
+    // 補完の面で選んでいる行の説明の欄は、frame を作るときに選んだ 1 件だけ整える（#2337・答えの
+    // 届いた合図の道も打鍵の道も同じ 1 か所・選んだ行が変わらなければ覚えを使う）。
+    settle_completion_note();
     result.completion = completion_view();
     // ゴーストテキスト（ADR 0200 の決定 2・#2137）。出さないときの分岐は shown_ghost の入口。
     result.ghost = shown_ghost(result);
