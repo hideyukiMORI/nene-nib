@@ -269,7 +269,7 @@ constexpr std::array<OperationChoiceExpected, 89> expected_2{
       "帯・ステータスバー・行番号・木・ミニマップを隠し、本文を中央の 80 桁にします（Esc を 2 "
       "回で戻ります）",
       56U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 85> expected_3{
+constexpr std::array<OperationChoiceExpected, 87> expected_3{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+Shift+O", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -294,6 +294,10 @@ constexpr std::array<OperationChoiceExpected, 85> expected_3{
      {core::EditorOperation::toggle_bookmark, 9U, "ブックマークに付ける・外す", 13U,
       "いまのファイルをブックマークに付け外しします", 22U, "Ctrl+Shift+D", "",
       core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::undo, 10U, "元に戻す", 4U, "直前の編集を取り消します", 12U, "Ctrl+Z",
+      "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::redo, 11U, "やり直す", 4U, "取り消した編集をもう一度行います", 16U,
+      "Ctrl+Shift+Z", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::font_larger, 12U, "文字を大きく", 6U, "本文の文字を 1 段大きくします",
       16U, "Ctrl++", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::font_smaller, 13U, "文字を小さく", 6U, "本文の文字を 1 段小さくします",
@@ -759,7 +763,7 @@ constexpr std::array<OperationChoiceExpected, 89> expected_4{
      {core::EditorOperation::toggle_mode, 15U, "通常 / Vim を切り替える", 15U,
       "編集のしかたを通常と Vim で切り替えます", 22U, "Ctrl+Shift+Space", "",
       core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 13> expected_5{
+constexpr std::array<OperationChoiceExpected, 14> expected_5{
     {{core::EditorOperation::save, 1U, "保存", 2U, "いまのファイルに上書きします", 14U, "Ctrl+S",
       "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
@@ -770,6 +774,8 @@ constexpr std::array<OperationChoiceExpected, 13> expected_5{
      {core::EditorOperation::toggle_bookmark, 9U, "ブックマークに付ける・外す", 13U,
       "いまのファイルをブックマークに付け外しします", 22U, "Ctrl+Shift+D", "",
       core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::redo, 11U, "やり直す", 4U, "取り消した編集をもう一度行います", 16U,
+      "Ctrl+Shift+Z", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::split_horizontal, 17U, "上下に分ける", 6U,
       "本文を上下 2 つの枠に分けて同じ文書を出します", 24U, "Ctrl+Shift+\\", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -839,13 +845,13 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
-     {"", core::EditMode::vim, 256U, 3977472U, expected_3,
+     {"", core::EditMode::vim, 256U, 4025344U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {" ", core::EditMode::ordinary, 256U, 4153088U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {"cTrL+s", core::EditMode::vim, 1024U, 2013184U, expected_5,
+     {"cTrL+s", core::EditMode::vim, 1024U, 2120704U, expected_5,
       "operation-choice-v1\nkey-vim\nvim\ncTrL+"
       "s\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"タブ", core::EditMode::ordinary, 1024U, 891904U, expected_6,
