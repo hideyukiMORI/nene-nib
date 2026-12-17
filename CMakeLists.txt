@@ -95,6 +95,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/FileBookmarkEdit.cpp src/application/FileHistoryEdit.cpp src/application/ImeStance.cpp src/application/ExitPlan.cpp src/application/RenderStep.cpp
     src/application/LineSpanEvaluation.cpp src/application/ComposedLine.cpp src/application/VisualTextView.cpp src/application/GiantLineWindow.cpp src/application/EditorControllerView.cpp
     src/application/EditorControllerEditing.cpp src/application/EditorControllerComment.cpp src/application/EditorControllerTextDrag.cpp src/application/EditorControllerVim.cpp src/application/EditorControllerDocuments.cpp src/application/EditorControllerOutsideChanges.cpp
+    src/application/EditorControllerOutsideChecks.cpp src/application/DiskVerdictRule.cpp
     src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
     src/application/EditorControllerAutosave.cpp src/application/EditorControllerPreview.cpp src/application/PreviewAnchoredBlock.cpp src/application/EditorControllerDetail.cpp
     src/application/PreviewImages.cpp
@@ -237,7 +238,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/UiLanguageTests.cpp
     tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/RetabTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp
-    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/QuickSuggestTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
+    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/OutsideChecksTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/QuickSuggestTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
     tests/unit/GuideTests.cpp
     tests/unit/ExitPlanTests.cpp
     tests/unit/DisplayTests.cpp
@@ -319,7 +320,7 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/Win32AppearanceAdapter.cpp src/adapters/win32/Win32Bell.cpp src/adapters/win32/Win32Clock.cpp src/adapters/win32/Win32UiLanguage.cpp src/adapters/win32/Win32Distribution.cpp src/adapters/win32/Win32ShellRegistration.cpp src/adapters/win32/Win32WslDistributions.cpp
     src/adapters/win32/ClipboardCalls.cpp src/adapters/win32/HtmlClipboardFormat.cpp src/adapters/win32/Win32ClipboardAdapter.cpp
     src/adapters/win32/Win32CodePageAdapter.cpp src/adapters/win32/Win32FontCollationAdapter.cpp
-    src/adapters/win32/Win32FileAdapter.cpp src/adapters/win32/FileStampAt.cpp src/adapters/win32/PlacementCleanup.cpp src/adapters/win32/TemporaryFiles.cpp src/adapters/win32/ProcessInstances.cpp
+    src/adapters/win32/Win32FileAdapter.cpp src/adapters/win32/FileStampAt.cpp src/adapters/win32/FileStampShelf.cpp src/adapters/win32/Win32FileStampAdapter.cpp src/adapters/win32/PlacementCleanup.cpp src/adapters/win32/TemporaryFiles.cpp src/adapters/win32/ProcessInstances.cpp
     src/adapters/win32/Win32TimingAdapter.cpp src/adapters/win32/Win32MotionClock.cpp src/adapters/win32/Win32IdleWatch.cpp
     src/adapters/win32/Win32Worker.cpp src/adapters/win32/LastResortArming.cpp src/adapters/win32/FolderShelf.cpp
     src/adapters/win32/FolderListing.cpp src/adapters/win32/Win32FolderAdapter.cpp
@@ -525,6 +526,17 @@ nenenib_link(nib_language_root_tests nenenib_adapters)
 add_test(NAME nib_adapters_language_root COMMAND nib_language_root_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(nib_adapters_language_root PROPERTIES TIMEOUT 60)
 
+# Issue #2327: 開いているファイルの印を裏で読む本物（Win32FileStampAdapter・ADR 0202 の段 2）を、
+# 一時フォルダの本物のファイルとワーカー 1 本で測る。待つのは合図の受け皿だけなので、止まらない
+# ときはこの制限時間で落ちる。名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
+nenenib_target(nib_file_stamp_tests adapter_tests EXECUTABLE tests/adapters/FileStampAdapterTests.cpp
+    tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_file_stamp_tests nenenib_core)
+nenenib_link(nib_file_stamp_tests nenenib_application)
+nenenib_link(nib_file_stamp_tests nenenib_adapters)
+add_test(NAME nib_adapters_file_stamp COMMAND nib_file_stamp_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(nib_adapters_file_stamp PROPERTIES TIMEOUT 60)
+
 # Issue #1290: 開く道の塊の読みを、塊の境がどこに来ても一括の読みと同じかで見る性質の試験（ADR 0159）。
 # 本物のファイルとワーカー 1 本。名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
 nenenib_target(nib_document_chunk_property_tests adapter_tests EXECUTABLE tests/adapters/DocumentChunkPropertyTests.cpp
@@ -630,7 +642,7 @@ nenenib_target(nib_window_tests window_tests EXECUTABLE
     tests/ui/PaletteLayoutTests.cpp tests/ui/ExplorerPaintTests.cpp tests/ui/PointerPressTests.cpp tests/ui/GuideKeyWidthTests.cpp
     tests/ui/CaptionPressTests.cpp tests/ui/WindowHitTests.cpp
     tests/ui/PrintRenderTests.cpp tests/ui/MemoryXpsTarget.cpp tests/ui/MemoryPackageTarget.cpp
-    tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IdlePlayPaintTests.cpp tests/ui/IdlePlayBackdropTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/GhostTextPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
+    tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IdlePlayPaintTests.cpp tests/ui/IdlePlayBackdropTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/GhostTextPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/TabDiskPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
     tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp
     tests/ui/PreviewCycleKeyTests.cpp tests/ui/MinimapPaintTests.cpp tests/ui/MinimapPressTests.cpp
     tests/ui/StandardKeyTests.cpp

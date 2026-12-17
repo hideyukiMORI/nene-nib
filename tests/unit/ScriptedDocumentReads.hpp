@@ -6,6 +6,7 @@
 #include "DocumentReadOutcome.hpp"
 #include "DocumentReadPort.hpp"
 #include "DocumentReadRequest.hpp"
+#include "DocumentReadThread.hpp"
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "OpenedDocument.hpp"
@@ -47,7 +48,9 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         {
             document.value().stamp = stamp->second;
         }
-        if (document.has_value() && document.value().text.size_bytes() > defer_above_)
+        // 外の変更の比べの読み（worker）は小さなファイルも裏へ回す（製品の adapter と同じ）。
+        if (request.thread == nenenib::application::DocumentReadThread::worker ||
+            (document.has_value() && document.value().text.size_bytes() > defer_above_))
         {
             held_.insert_or_assign(request.ticket, std::move(document));
             return std::nullopt;
@@ -81,6 +84,17 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
     void serve(nenenib::application::DocumentReadOutcome outcome)
     {
         outcomes_.push_back(std::move(outcome));
+    }
+    // 預けた券を全部、頼んだ順に次の collect に載せる。
+    void finish_all()
+    {
+        for (const auto &request : requests_)
+        {
+            if (held_.contains(request.ticket))
+            {
+                finish(request.ticket);
+            }
+        }
     }
     // 預けた券の結果を次の collect に載せる。
     void finish(std::uint64_t ticket)

@@ -42,6 +42,7 @@
 #include "ScriptedClock.hpp"
 #include "ScriptedCodePages.hpp"
 #include "ScriptedDocumentReads.hpp"
+#include "ScriptedFileStamps.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
@@ -599,6 +600,7 @@ void verify_open_failure_adds_no_tab()
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
+    ScriptedFileStamps stamps;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -615,7 +617,8 @@ void verify_open_failure_adds_no_tab()
                                             images,         start_lists,    ui_language,
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
-                                            windows,        file_entries,   snippets},
+                                            windows,        file_entries,   snippets,
+                                            stamps},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }
@@ -1262,6 +1265,7 @@ void verify_recent_after_startup()
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
+    ScriptedFileStamps stamps;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -1279,7 +1283,8 @@ void verify_recent_after_startup()
                     images,         start_lists,    ui_language,
                     project_search, previews,       reveal,
                     links,          language_roots, searches,
-                    windows,        file_entries,   snippets},
+                    windows,        file_entries,   snippets,
+                    stamps},
         nenenib::core::Distribution::unpackaged,
         {open_at("C:\\work\\a.txt"), open_at("C:\\work\\b.txt"), open_at("C:\\work\\c.txt")});
     applied(controller, VisibleLines{10});

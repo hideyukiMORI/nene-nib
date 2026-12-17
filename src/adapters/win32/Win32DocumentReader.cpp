@@ -3,6 +3,7 @@
 #include "BytesReservation.hpp"
 #include "DocumentChunkRead.hpp"
 #include "DocumentReadFinished.hpp"
+#include "DocumentReadThread.hpp"
 #include "FileFailure.hpp"
 #include "FileHandle.hpp"
 #include "FileStampAt.hpp"
@@ -107,8 +108,10 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
     // 印は中身を読む前に同じハンドルで読む（ADR 0202 の決定 1）。同期の道は閉じて開き直すので、
     // 間に外で書かれると印は古く中身は新しい組になり、次の確かめで比べ直す側（安全な向き）へ外れる。
     const auto stamp = disk ? file_stamp_of(*file) : std::nullopt;
-    if (!size.has_value() || size.value() <= synchronous_bytes_ ||
-        size.value() > request.maximum_bytes)
+    // 外の変更の比べの読み（thread が worker・ADR 0202 の決定 4）は小さなファイルも裏で読む。
+    const bool small = size.has_value() && size.value() <= synchronous_bytes_ &&
+                       request.thread == application::DocumentReadThread::caller_when_small;
+    if (!size.has_value() || small || size.value() > request.maximum_bytes)
     {
         file.reset();
         return stamped(synchronous(request), stamp);

@@ -55,7 +55,11 @@ If another app changes or deletes a file you have open, Nib asks before it saves
 - When the question comes from Save while closing a tab or the window, Reload the Outside Version is not offered.
 - To reload yourself, choose Reload in the `F1` list, or type `:e!` in Vim mode. If there are unsaved changes, Nib first asks whether to discard them.
 - To overwrite without being asked, type `:w!` (or `:wq!`, `:x!`, `:up!`) in Vim mode.
-- Nib notices the change only when you save. It does not tell you yet when you come back to the window.
+- Nib also checks when you come back to its window from another app. A tab with no unsaved changes is reloaded without asking, with a one-line notice (`Ctrl+Z` or `u` brings the old text back). A tab with unsaved changes keeps its text, shows `△` before its title and a one-line notice (saving then asks as in the table above). The tab of a deleted file has its title struck through.
+- Other tabs are compared when you switch to them. If only the date changed and the text is the same, Nib says nothing.
+- To check yourself, choose **Check for Outside Changes** in the `F1` list, or type `:checktime` in Vim mode.
+- `:set noautoread` (**Reload Outside Changes** in the settings drawer) turns off the reload without asking. Saving still asks.
+- Nib does not watch the files yet while its window is in the background.
 - Files larger than 64 MiB cannot be reloaded yet; Nib shows a one-line notice instead.
 - A document restored from autosave after a crash is not checked yet; its first save overwrites without asking (a later version will check it).
 - If `:wq`, `:x` or `ZZ` asks and you choose Overwrite, Nib saves but keeps the tab open. Close it again.

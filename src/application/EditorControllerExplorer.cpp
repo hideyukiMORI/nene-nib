@@ -922,11 +922,13 @@ std::optional<ExplorerView> EditorController::explorer_view() const
 // ---------------------------------------------------------------- 読み直し（#2226 の段 1）
 
 // 窓が前面に戻った合図（決め 2 の (b)・5）。状態は頼むまでは変えないので描き直さない。起動の最初の
-// 前面では読み込み済みのフォルダが無いので何も頼まない。
+// 前面では読み込み済みのフォルダが無いので何も頼まない。開いているタブのファイルの外の変更も同じ
+// 合図で裏に確かめる（ADR 0202 の決定 3・段 2・EditorControllerOutsideChecks.cpp）。
 void EditorController::accept(const WindowActivated &)
 {
     repaint_ = false;
     refresh_explorer(false);
+    request_outside_check();
 }
 
 // 操作「エクスプローラーを読み直す」（決め 2 の (c)・面の R と同じ）。

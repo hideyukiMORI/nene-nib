@@ -213,6 +213,9 @@ enum class UiMessage : std::uint16_t
     operation_open_snippet_folder_description,
     operation_reload_snippets_name,
     operation_reload_snippets_description,
+    // 外の変更を確かめる（#2327・ADR 0202 の決定 8・`:checktime`）。
+    operation_check_outside_changes_name,
+    operation_check_outside_changes_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -677,6 +680,14 @@ enum class UiMessage : std::uint16_t
     notice_reload_untitled,
     notice_reload_too_large,
     notice_outside_tab_changed,
+    // 窓が前面に戻った後の確かめの知らせ（#2327・ADR 0202 の決定 4・5・段 2）。聞かずに読み直した・
+    // 未保存の変更があるので読み直さなかった（autoread
+    // がオフで未保存の変更が無いときも同じ文）・外で 消えた（{0}
+    // はファイル名）・消えたファイルが戻った（{0} はファイル名）。
+    notice_outside_reloaded,
+    notice_outside_diverged,
+    notice_outside_missing,
+    notice_outside_returned,
     // 起動画面を放置したときの遊びの演出の設定の行（ADR 0203 の決定 7.1・#2205）。
     settings_idle_play_name,
     settings_idle_play_description,
@@ -708,6 +719,9 @@ enum class UiMessage : std::uint16_t
     // 補完の確定の自動の import の設定の行（#2266・`features=autoimport`）。
     settings_auto_import_name,
     settings_auto_import_description,
+    // 外で変わったファイルの読み直しの設定の行（#2327・ADR 0202 の決定 8・`features=autoread`）。
+    settings_autoread_name,
+    settings_autoread_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

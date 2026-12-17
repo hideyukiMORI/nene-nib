@@ -11,6 +11,7 @@
 #include "DocumentReadOutcome.hpp"
 #include "DocumentReadProgress.hpp"
 #include "DocumentReadRequest.hpp"
+#include "DocumentReadThread.hpp"
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
@@ -248,6 +249,29 @@ void verify_small_synchronous()
            "a missing file fails on the calling thread");
 }
 
+// 外の変更の比べの読み（ADR 0202 の決定 4・#2327）は小さなファイルも worker
+// で読み、呼んだスレッドで 答えない。答えは開く読みと同じ本文と印。
+void verify_small_on_worker_when_asked()
+{
+    adapters::Win32Worker worker;
+    adapters::Win32FileAdapter files;
+    adapters::Win32CodePageAdapter code_pages;
+    adapters::Win32DocumentReader reads(worker, files, code_pages);
+    Arrivals arrived{0};
+    reads.bind([&arrived] { arrived.release(); });
+    const auto asked = reads.request(app::DocumentReadRequest{
+        path_of(small_path), 11, core::outside_compare_bytes, app::DocumentReadThread::worker});
+    expect(!asked.has_value(), "a compare read of a small file goes to the worker");
+    const auto seen = until_finished(reads, arrived, 11);
+    const auto &finished = std::get<app::DocumentReadFinished>(seen.back());
+    const auto now = files.stamp(path_of(small_path));
+    expect(finished.document.has_value() && finished.document.value().text.line_count() == 4 + 1 &&
+               now.has_value() &&
+               finished.document.value().stamp.value_or(app::FileStamp{}) ==
+                   now.value_or(app::FileStamp{1, 1}),
+           "the worker read gives the same text and stamp");
+}
+
 // 開く上限（1 GiB）を 1 バイト超えるファイルは、読む前に呼んだスレッドで too_large になる（ADR 0159
 // の決定 7）。見本は大きさだけを伸ばしたファイル（中身は書かない）。
 void verify_past_open_limit()
@@ -360,6 +384,7 @@ int run_tests()
     write_sample(large_name, large_lines);
     write_sample(small_name, 4);
     verify_small_synchronous();
+    verify_small_on_worker_when_asked();
     verify_large_on_worker();
     verify_cancelled_on_worker();
     verify_past_open_limit();

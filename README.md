@@ -259,8 +259,13 @@ records in `docs/quality/`.
   last saved (its size and last-write time, then the text if only the time moved); if so it writes nothing and
   asks Save As... / Overwrite / Reload the Outside Version / Cancel, or Recreate It Where It Was / Save As... /
   Cancel for a deleted file. `:e!` and **Reload** in the F1 list read the file again as one undo step, and a
-  bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking. Nib notices only when saving for now (#2166,
+  bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking (#2166,
   [ADR 0202](docs/adr/0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) stage 1).
+  Coming back to the window from another app (and `:checktime`, or **Check for Outside Changes** in the F1 list)
+  checks the open files too: a tab without unsaved changes is reloaded as one undo step with a one-line notice,
+  a tab with unsaved changes keeps its text and shows `△` before its title, a deleted file's title is struck
+  through, and other tabs are compared when you switch to them. `:set noautoread` (`features=no_autoread`) turns
+  off the reload without asking; saving still asks (#2327, stage 2).
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
   with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
   flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers

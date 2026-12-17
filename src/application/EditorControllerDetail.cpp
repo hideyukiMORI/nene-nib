@@ -138,6 +138,13 @@ std::optional<std::string> searched_text(const core::SearchLine &line)
             views.push_back(active);
         }
         views.push_back(parked_view(tab));
+        // 外の様子は束の文書の値（ADR 0202 の決定 7）。置いた後に確かめの答えで変わるので、置いた
+        // 時点の表示値ではなく束から写す。まだ読んでいない文書は持たない（agreed のまま）。
+        const auto *const bundle = std::get_if<std::shared_ptr<const DocumentState>>(&tab);
+        if (bundle != nullptr)
+        {
+            views.back().disk = (*bundle)->document.disk;
+        }
         // 脇の無題の題名は置いた時点の言語なので、今の表示言語で作り直す（#1019・経路のある題名は
         // 言語を問わない）。
         auto &parked = views.back();

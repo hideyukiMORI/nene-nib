@@ -20,6 +20,9 @@ enum class ExDocumentVerb : std::uint8_t
     update,
     quit_all,
     quit_all_force,
-    reload
+    reload,
+    // `:checkt[ime]`（#2327・ADR 0202 の決定 8）。開いているタブのファイルが外で変わっていないかを
+    // 裏で確かめる（窓が前面に戻ったときと同じ確かめ）。
+    check_outside
 };
 } // namespace nenenib::core
