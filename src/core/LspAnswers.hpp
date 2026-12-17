@@ -19,6 +19,8 @@ inline constexpr std::size_t lsp_completion_limit = 500;
 // hover の平文の上限（決定 4）。行の数とバイトの数の両方で切る。
 inline constexpr std::size_t lsp_hover_line_limit = 40;
 inline constexpr std::size_t lsp_hover_byte_limit = 4096;
+// 補完の項目の `detail` の上限（バイト・コードポイントを割らない・#2337）。
+inline constexpr std::size_t lsp_completion_detail_byte_limit = 512;
 // 参照の答えで使う場所の上限（ADR 0191 の決定 4）。受け取りの時点で超えた分を捨てる。
 inline constexpr std::size_t lsp_reference_limit = 1000;
 

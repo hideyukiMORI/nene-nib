@@ -73,5 +73,7 @@ struct CompletionSession
     std::vector<core::CompletionEntry> snippets = {};
     std::vector<std::size_t> snippet_sources = {};
     std::shared_ptr<const std::vector<core::UserSnippet>> snippet_book = {};
+    // 最後に絞った打った分（narrow の typed・面の行の当たった字を求める・#2337）。
+    std::string narrowed = {};
 };
 } // namespace nenenib::application

@@ -465,6 +465,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::start_open_folder, "Open Folder"},
     {UiMessage::start_open_folder_detail, "Choose a root and show the Explorer"},
     {UiMessage::notice_completion_none, "No completions"},
+    {UiMessage::completion_note_addition, "Accepting also adds {0}"},
     {UiMessage::notice_snippet_unreadable, "Cannot read the snippet file {0}"},
     {UiMessage::notice_snippet_too_large,
      "The snippet file {0} is larger than {1} and was not read"},
