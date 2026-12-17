@@ -25,6 +25,8 @@
 #include "WideUiText.hpp"
 #include "WindowLines.hpp"
 #include "WorkCompleted.hpp"
+#include "ZenColumn.hpp"
+#include "ZenMode.hpp"
 
 #include <algorithm>
 #include <string>
@@ -123,6 +125,16 @@ void EditorWindow::resize()
 // は最初の 1 行で返る）。
 core::PaneLayouts EditorWindow::body_panes(core::FontSize font_size) const
 {
+    // Zen は入口のここで分かれる（ADR 0208 の決定 5）。renderer と同じ zen_panes の 1 本。
+    if (controller_.zen() == core::ZenMode::on)
+    {
+        RECT client{};
+        GetClientRect(window_, &client);
+        auto settings = controller_.delivery().settings;
+        settings.font_size = font_size;
+        return zen_panes(text_layouts_, settings,
+                         core::LayoutRect{0, 0, client.right, client.bottom}, dpi_);
+    }
     return core::pane_layouts(pane_client(), dpi_, font_size, controller_.pane_split());
 }
 

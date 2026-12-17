@@ -56,7 +56,7 @@ namespace
 
 bool EditorController::minimap_shown() const noexcept
 {
-    return minimap_shown_ && state_.full_preview() == nullptr;
+    return minimap_shown_ && state_.full_preview() == nullptr && zen_ == core::ZenMode::off;
 }
 
 // 設定が変わった後と起動の 1 か所（決定 1）。消したときは覚えを捨てる。
@@ -85,7 +85,7 @@ void EditorController::note_minimap_edit(const core::TextBuffer &after, const co
 // 本文が隠れているので載せない（finish_frame は add_other_pane の後にここを呼ぶ・レビュー L6）。
 void EditorController::add_minimap(EditorFrame &result)
 {
-    if (!minimap_shown_ || result.full_preview.has_value())
+    if (!minimap_shown())
     {
         return;
     }

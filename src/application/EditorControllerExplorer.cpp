@@ -476,7 +476,8 @@ void EditorController::accept(const ResizeExplorer &intent)
 
 std::optional<core::ExplorerWidth> EditorController::explorer_width() const noexcept
 {
-    if (!state_.settings().explorer)
+    // Zen の間は面を隠す（設定の値は変えない・ADR 0208 の決定 3）。
+    if (!state_.settings().explorer || zen_ == core::ZenMode::on)
     {
         return std::nullopt;
     }
@@ -537,7 +538,7 @@ std::size_t EditorController::explorer_page() const noexcept
 
 bool EditorController::explorer_focused() const noexcept
 {
-    return state_.settings().explorer && state_.explorer().focused;
+    return state_.settings().explorer && state_.explorer().focused && zen_ == core::ZenMode::off;
 }
 
 void EditorController::step_explorer(bool down)
@@ -888,7 +889,7 @@ ExplorerRowView EditorController::explorer_row_view(const core::ExplorerRow &row
 // 面の行数（explorer_page）ぶんだけで、frame の費用は木の大きさではなく画面の行数に依る。
 std::optional<ExplorerView> EditorController::explorer_view() const
 {
-    if (!state_.settings().explorer)
+    if (!state_.settings().explorer || zen_ == core::ZenMode::on)
     {
         return std::nullopt;
     }

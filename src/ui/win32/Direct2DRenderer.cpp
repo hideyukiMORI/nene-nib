@@ -68,6 +68,7 @@
 #include "UiTexts.hpp"
 #include "Utf16.hpp"
 #include "Utf8.hpp"
+#include "ZenMode.hpp"
 
 #include <algorithm>
 #include <array>
@@ -2736,6 +2737,11 @@ WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame
     const auto size = context_->GetSize();
     const auto width = static_cast<std::int32_t>(size.width);
     const auto height = static_cast<std::int32_t>(size.height);
+    // Zen は入口のここで分かれる（ADR 0208 の決定 5・普通の形の計算は変えない）。
+    if (frame.zen == core::ZenMode::on)
+    {
+        return zen_shape(frame, width, height);
+    }
     const auto status = status_layout_of(frame, width, height, dpi_);
     // 面が出ていれば本文の枠は面の幅だけ右へ縮めた client から求める（ADR 0162 の決定 2・
     // ADR 0148 の 1 本はそのまま）。面が消えていれば body は client のまま。
@@ -2760,6 +2766,11 @@ WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame
 // （写しの道では演出の下になる・#2205）。
 void Direct2DRenderer::draw_window(const application::EditorFrame &frame, const WindowShape &shape)
 {
+    if (frame.zen == core::ZenMode::on)
+    {
+        draw_zen_window(frame, shape);
+        return;
+    }
     draw_title_bar(frame, shape.title);
     draw_body_area(frame, shape.minimap.body, shape.panes, shape.guide);
     draw_explorer(frame, shape.explorer);

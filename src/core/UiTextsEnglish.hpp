@@ -251,6 +251,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_reload_snippets_name, "Reload Snippets"},
     {UiMessage::operation_reload_snippets_description,
      "Read the files in the snippets folder again"},
+    {UiMessage::operation_toggle_zen_name, "Toggle Zen Mode"},
+    {UiMessage::operation_toggle_zen_description,
+     "Hide the tab bar, status bar, line numbers, tree and minimap, and center the text at 80 "
+     "columns (Esc twice to come back)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -810,5 +814,6 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::palette_mark_messages, "Messages"},
     {UiMessage::notice_no_working_folder,
      "No folder (the document is untitled and no root is set)"},
+    {UiMessage::status_zen_line, "Line {0}"},
 }};
 } // namespace nenenib::core

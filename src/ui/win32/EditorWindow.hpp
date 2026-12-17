@@ -61,6 +61,7 @@
 #include "StartPress.hpp"
 #include "StartScreenView.hpp"
 #include "StatusBarHit.hpp"
+#include "StatusBarLayout.hpp"
 #include "TabCommand.hpp"
 #include "TabSweep.hpp"
 #include "TextDropKind.hpp"
@@ -150,6 +151,7 @@ class EditorWindow final
     void limit_size(LPARAM data) const noexcept;
     // 帯の配置は状態の 4 つの値と窓の幅から毎回作る。表示値は作らない（ADR 0056 の決定 9）。
     [[nodiscard]] core::TitleBarLayout title_bar() const;
+    [[nodiscard]] core::StatusBarLayout status_bar() const;
     [[nodiscard]] core::TitleBarTarget title_bar_target_at(LPARAM data) const;
     [[nodiscard]] std::int32_t title_bar_width() const;
     // 帯の上の押下を扱ったら true（本文とステータスバーへは流さない）。clicks はタブの上の左の
@@ -672,6 +674,9 @@ class EditorWindow final
     void run_indent_to_tabs();
     void run_open_snippet_folder();
     void run_reload_snippets();
+    // Zen の切り替え（#2322・ADR 0208 の決定 2）。状態は controller が持ち、窓は意図を送ってから
+    // 本文の寸法を送り直す。
+    void run_toggle_zen();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

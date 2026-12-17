@@ -257,7 +257,8 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // プレビューの間も通さない）。選んだ文字の掴み（HoldText・DragText・DropText・CancelTextDrag・
 // #2186）もマウスの使う人の操作の側で、どちらにも書かない。スニペットのフォルダを開く・読み直す
 // 操作（OpenSnippetFolder・ReloadSnippets・ADR 0205）も使う人の操作の側で、どちらにも書かない
-// （読んだ結果を届けるのは合図の WorkCompleted）。
+// （読んだ結果を届けるのは合図の WorkCompleted）。Zen の出入り（ToggleZen・ADR 0208）も使う人の
+// 操作の側で、どちらにも書かない。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||
@@ -674,12 +675,18 @@ void EditorController::settle_after()
 
 // 写す前の片付け（begin_intent の後）。設定の面は面を開いたまま受ける意図でなければ閉じて保存する
 // （保存の失敗の知らせを begin_intent が消さない順）。`:s///c` の問いは答えでない意図の前に `q` と
-// 同じに終える（ADR 0168 の決定 6・入口の 1 か所）。apply の長さの上限のため分けた。
+// 同じに終える（ADR 0168 の決定 6・入口の 1 か所）。Zen の Esc の数え（ADR 0208 の決定 7）も
+// ここ。apply の長さの上限のため分けた。
 void EditorController::settle_before(const EditorIntent &intent)
 {
     close_settings_before(intent);
     settle_pending_keys(intent);
     end_question_before(intent);
+    // Zen の間の Esc を数える（ADR 0208 の決定 7）。Zen でない道は真偽 1 つの読みだけ。
+    if (zen_ == core::ZenMode::on)
+    {
+        note_zen_escape(intent);
+    }
 }
 
 // 写す前に、意図をまたいで覚えた印のうち、この意図が保たないものを捨てる。上下の移動の狙いの
@@ -1572,6 +1579,7 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.caret_sparks = caret_sparks_clock_;
     result.typed = typed_serial_;
     result.idle_play = idle_play_view();
+    result.zen = zen_;
 }
 
 std::optional<SyntaxStateCache> &EditorController::syntax_cache(core::PaneSide side) noexcept
@@ -1624,6 +1632,12 @@ void EditorController::add_other_pane(EditorFrame &result, const core::VimPatter
     const auto &other = state_.split().other;
     if (!other.has_value())
     {
+        return;
+    }
+    // Zen の間は操作中の枠だけを見せる（割りは状態に残す・ADR 0208 の決定 4）。1 枠の道は通らない。
+    if (zen_ == core::ZenMode::on)
+    {
+        result.layout = core::SplitLayout::none;
         return;
     }
     std::visit([this, &result, pattern](const auto &view)

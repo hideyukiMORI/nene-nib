@@ -137,6 +137,7 @@
 #include "TogglePreview.hpp"
 #include "TogglePreviewTask.hpp"
 #include "ToggleRestoreWindow.hpp"
+#include "ToggleZen.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "TypeSettingsChoice.hpp"
 #include "UnregisterShell.hpp"
@@ -181,5 +182,5 @@ using EditorIntent = std::variant<
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets>;
+    ReloadSnippets, ToggleZen>;
 } // namespace nenenib::application

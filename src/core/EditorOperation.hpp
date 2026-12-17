@@ -168,6 +168,9 @@ enum class EditorOperation : std::uint8_t
     // 自分で登録するスニペットのフォルダを開く・読み直す（#2264・ADR 0205 の決定 2・5）。鍵なし
     // （両方のモードの F1 の一覧から）。
     open_snippet_folder,
-    reload_snippets
+    reload_snippets,
+    // Zen の切り替え（#2322・ADR 0208）。鍵なし（両方のモードの F1 の一覧から）。状態は
+    // application が持ち、保存しない。待ちの無い Esc を 2 回でも出る（決定 7）。
+    toggle_zen
 };
 } // namespace nenenib::core

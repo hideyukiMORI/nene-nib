@@ -213,6 +213,9 @@ enum class UiMessage : std::uint16_t
     operation_open_snippet_folder_description,
     operation_reload_snippets_name,
     operation_reload_snippets_description,
+    // Zen の切り替え（#2322・ADR 0208 の決定 11）。
+    operation_toggle_zen_name,
+    operation_toggle_zen_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -731,10 +734,12 @@ enum class UiMessage : std::uint16_t
     palette_mark_changes,
     palette_mark_messages,
     notice_no_working_folder,
+    // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
+    status_zen_line,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_no_working_folder) + 1U;
+    std::to_underlying(UiMessage::status_zen_line) + 1U;
 } // namespace nenenib::core

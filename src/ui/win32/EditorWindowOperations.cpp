@@ -82,6 +82,7 @@
 #include "ToggleComment.hpp"
 #include "ToggleExplorer.hpp"
 #include "ToggleRestoreWindow.hpp"
+#include "ToggleZen.hpp"
 #include "ToggleRootBookmark.hpp"
 #include "UiMessage.hpp"
 #include "UnregisterShell.hpp"
@@ -601,6 +602,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::indent_to_tabs, &EditorWindow::run_indent_to_tabs},
         {core::EditorOperation::open_snippet_folder, &EditorWindow::run_open_snippet_folder},
         {core::EditorOperation::reload_snippets, &EditorWindow::run_reload_snippets},
+        {core::EditorOperation::toggle_zen, &EditorWindow::run_toggle_zen},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -751,6 +753,15 @@ void EditorWindow::run_open_snippet_folder()
 void EditorWindow::run_reload_snippets()
 {
     send(application::ReloadSnippets{});
+}
+
+// Zen の出入り（#2322・ADR 0208 の決定 2）。一覧の行と、待ちの無い Esc の 2 回目（controller が
+// operation_request に立てる・決定 7）の両方がここへ来る。本文の幅と行数が変わるので、意図の後に
+// 寸法を送り直す（帯・ステータスバーの高さの所は Zen でも同じ・決定 4）。
+void EditorWindow::run_toggle_zen()
+{
+    send(application::ToggleZen{});
+    send(body_view());
 }
 
 void EditorWindow::run_find()

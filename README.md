@@ -375,6 +375,10 @@ records in `docs/quality/`.
   *New in 1.4.0*: F11 (or "Toggle Full Screen" in F1, in either mode) spreads the window over the whole monitor
   with the tab bar, status bar and explorer still shown; F11, a double-click on the bar or □ goes back (maximized
   if it was), and closing while full screen remembers the place from before.
+  *New in 1.5.0*: Zen mode ("Toggle Zen Mode" in F1, in either mode) hides the tab bar, status bar, line numbers,
+  explorer and minimap and centers the text at 80 columns with one small line at the bottom (mode, line, notices
+  and the `:` line); pressing a do-nothing Esc twice comes back. It works apart from full screen and is never saved
+  ([ADR 0208](docs/adr/0208-zen-hides-the-chrome-through-the-same-layout-functions-and-is-never-saved.md)).
   *New in 1.4.0*: idle play — after about 5 minutes untouched on the start screen, one of the plays turned
   on appears: the letters of the title and the listed names fall as ink drops and gather at the bottom,
   a pen nib writes them with an orange line, or the start screen letters unravel, drift and come back

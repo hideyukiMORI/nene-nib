@@ -219,6 +219,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
      "在资源管理器中打开自定义代码片段的文件夹（不存在时先创建）"},
     {UiMessage::operation_reload_snippets_name, "重新读取代码片段"},
     {UiMessage::operation_reload_snippets_description, "重新读取代码片段文件夹中的文件"},
+    {UiMessage::operation_toggle_zen_name, "切换 Zen 模式"},
+    {UiMessage::operation_toggle_zen_description,
+     "隐藏标签栏、状态栏、行号、文件树和缩略图，将正文居中为 80 列（按两次 Esc 返回）"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
@@ -688,5 +691,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::palette_mark_changes, "更改"},
     {UiMessage::palette_mark_messages, "消息"},
     {UiMessage::notice_no_working_folder, "没有文件夹（文档未命名，也未设置 root）"},
+    {UiMessage::status_zen_line, "第 {0} 行"},
 }};
 } // namespace nenenib::core

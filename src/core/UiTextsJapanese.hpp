@@ -236,6 +236,10 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::operation_reload_snippets_name, "スニペットを読み直す"},
     {UiMessage::operation_reload_snippets_description,
      "スニペットのフォルダのファイルを読み直します"},
+    {UiMessage::operation_toggle_zen_name, "Zen モードの切り替え"},
+    {UiMessage::operation_toggle_zen_description,
+     "帯・ステータスバー・行番号・木・ミニマップを隠し、本文を中央の 80 桁にします（Esc を 2 回で"
+     "戻ります）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},
@@ -760,5 +764,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::palette_mark_messages, "知らせ"},
     {UiMessage::notice_no_working_folder,
      "フォルダがありません（無題の文書で、root もありません）"},
+    {UiMessage::status_zen_line, "{0} 行目"},
 }};
 } // namespace nenenib::core
