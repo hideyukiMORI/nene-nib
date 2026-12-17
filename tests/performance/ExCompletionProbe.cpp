@@ -178,6 +178,8 @@ constexpr auto fixed_candidates =
                                      "set nosnippettabvim",
                                      "set autoimport",
                                      "set noautoimport",
+                                     "set autoread",
+                                     "set noautoread",
                                      "edit",
                                      "buffer",
                                      "ls",

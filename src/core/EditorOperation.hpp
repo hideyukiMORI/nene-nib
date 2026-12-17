@@ -168,6 +168,9 @@ enum class EditorOperation : std::uint8_t
     // 自分で登録するスニペットのフォルダを開く・読み直す（#2264・ADR 0205 の決定 2・5）。鍵なし
     // （両方のモードの F1 の一覧から）。
     open_snippet_folder,
-    reload_snippets
+    reload_snippets,
+    // 外の変更を確かめる（#2327・ADR 0202 の決定 8）。鍵なし（両方のモードの F1 の一覧と Vim の
+    // `:checktime` から）。窓が前面に戻ったときと同じ確かめを裏で頼む。
+    check_outside_changes
 };
 } // namespace nenenib::core

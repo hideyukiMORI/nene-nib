@@ -10,6 +10,7 @@
 #include "DocumentReadPort.hpp"
 #include "FileEntryPort.hpp"
 #include "FilePort.hpp"
+#include "FileStampPort.hpp"
 #include "FolderBookmarkPort.hpp"
 #include "FolderPort.hpp"
 #include "FontFamilyPort.hpp"
@@ -112,5 +113,9 @@ struct EditorPorts
     // 2 つの操作のときと、頼んだ後の合図のときだけ呼び、起動・開く・切り替え・保存・打鍵の道では
     // 呼ばない。
     SnippetPort &snippets;
+    // 開いているファイルの印を裏で読む（ADR 0202 の決定 2・段 2）。窓が前面に戻った合図・
+    // `:checktime` と、頼んだ後の合図のときだけ呼び、起動・開く・切り替え・保存・打鍵の道では
+    // 呼ばない（決定 9）。
+    FileStampPort &stamps;
 };
 } // namespace nenenib::application

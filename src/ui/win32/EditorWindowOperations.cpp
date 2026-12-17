@@ -11,6 +11,7 @@
 #include "BeginFind.hpp"
 #include "BeginGoToLine.hpp"
 #include "BeginReplace.hpp"
+#include "CheckOutsideChanges.hpp"
 #include "ClipboardAction.hpp"
 #include "ClipboardOperation.hpp"
 #include "ClosePane.hpp"
@@ -601,6 +602,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::indent_to_tabs, &EditorWindow::run_indent_to_tabs},
         {core::EditorOperation::open_snippet_folder, &EditorWindow::run_open_snippet_folder},
         {core::EditorOperation::reload_snippets, &EditorWindow::run_reload_snippets},
+        {core::EditorOperation::check_outside_changes, &EditorWindow::run_check_outside_changes},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -751,6 +753,12 @@ void EditorWindow::run_open_snippet_folder()
 void EditorWindow::run_reload_snippets()
 {
     send(application::ReloadSnippets{});
+}
+
+// 外の変更を確かめる（#2327・ADR 0202 の決定 8・`:checktime` と同じ）。確かめるタブは controller。
+void EditorWindow::run_check_outside_changes()
+{
+    send(application::CheckOutsideChanges{});
 }
 
 void EditorWindow::run_find()

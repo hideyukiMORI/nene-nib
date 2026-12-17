@@ -59,6 +59,10 @@ enum class EditorFeature : std::uint8_t
     // 補完の確定で `additionalTextEdits`（自動の
     // import・後置の補完の受け手を消す編集）を一緒に当てる （ADR 0200 の 2026-12-11 の追補・段
     // 3・#2266・`features=autoimport`・既定オン）。オフの間は 追加の編集を持つ候補を面に出さない。
-    auto_import
+    auto_import,
+    // 外で変わったファイルを、未保存の変更が無ければ聞かずに読み直す（Vim の `autoread`・ADR 0202
+    // の決定 8・#2327・`features=autoread`・既定オン）。オフの間は読み直さずに印と 1 行だけ。保存の
+    // 時の確かめと問いはこの切り替えに依らない。
+    autoread
 };
 } // namespace nenenib::core

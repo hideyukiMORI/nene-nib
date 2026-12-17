@@ -7,6 +7,7 @@
 #include "AutosaveStep.hpp"
 #include "BookmarkTarget.hpp"
 #include "CaretMotion.hpp"
+#include "CheckOutsideChanges.hpp"
 #include "ClipboardPort.hpp"
 #include "CodePagePort.hpp"
 #include "CommandChoice.hpp"
@@ -84,6 +85,7 @@
 #include "FilePath.hpp"
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
+#include "FileStampBatch.hpp"
 #include "FindPhase.hpp"
 #include "FinderPreview.hpp"
 #include "FinderPreviews.hpp"
@@ -162,6 +164,8 @@
 #include "OpenedDocument.hpp"
 #include "OpenedRevision.hpp"
 #include "OutsideChange.hpp"
+#include "OutsideCheck.hpp"
+#include "OutsideRead.hpp"
 #include "PaletteDiagnostic.hpp"
 #include "PaletteFolder.hpp"
 #include "PaletteOrigin.hpp"
@@ -1837,6 +1841,40 @@ class EditorController final
     read_now(const core::FilePath &path);
     // 読んだ本文を 1 回の編集で当てて、文書を読み直した値にする（決定 5）。
     void reload_from(OpenedDocument opened);
+    // ---- 外の変更に気付く（ADR 0202 の段 2・EditorControllerOutsideChecks.cpp）
+    // `:checktime` と F1 の操作「外の変更を確かめる」（決定 8）。窓が前面に戻った合図と同じ確かめ。
+    void accept(const CheckOutsideChanges &);
+    // 読み込み済みのタブ（アクティブと脇の束）のうちパスと印のある物を 1 つの要求にして裏で印を
+    // 読ませる（決定 3）。頼める物が無ければ前の確かめも使わない。
+    void request_outside_check();
+    // WorkCompleted の道で印の答えを引く（今の確かめの券の物だけ・頼んでいなければ呼ばない）。
+    void collect_outside_checks();
+    // 1 つのタブの印の答えを disk_verdict の 1 本で裁く。asked は頼んだ時点の文書の印で、文書の印が
+    // それと違えば（間に自分の保存が通った）捨てる。
+    void judge_outside(const FileStampAnswer &answer, FileStamp asked);
+    void judge_outside_batch(const OutsideCheck &check, const FileStampBatch &batch);
+    // アクティブな文書が unverified なら中身の比べの読みを裏で 1 つ頼む（決定 4。歩きの間・頼んで
+    // いる間は頼まない）。意図の出口（follow_reads）で呼ぶ 1 か所で、切り替えた先も ここで読む。
+    void request_outside_read();
+    // 読みの port の結果のうち、外の変更の比べの券の物を受け取る（真なら受け取った）。
+    [[nodiscard]] bool took_outside_outcome(DocumentReadOutcome &outcome);
+    // 届いた比べの読みを採る（reads_held の間は留める）。閉じたタブの読みは取り消す。
+    void settle_outside_reads();
+    void settle_outside_read(const OutsideRead &read,
+                             std::expected<OpenedDocument, FileFailure> document);
+    // 読めなかった比べの読みの裁き（無い → missing・大きすぎる → diverged・ほかは分からない）。
+    void settle_outside_failure(AutosaveId tab, FileFailure failure);
+    // 閉じたタブ（all なら全部）の比べの読みを取り消す。
+    void cancel_outside_reads(bool all);
+    void drop_outside_read(std::uint64_t ticket);
+    // 退避番号 tab の文書（アクティブか読み込み済みの脇の束）。閉じた・まだ読んでいない文書は
+    // nullptr。
+    [[nodiscard]] const Document *outside_document(AutosaveId tab) const;
+    // 退避番号 tab の文書の印と外の様子を置く（アクティブは with_document・脇は
+    // with_parked_disk）。
+    void mark_disk(AutosaveId tab, std::optional<FileStamp> stamp, DiskState disk);
+    // アクティブのときだけ 1 行知らせる（脇のタブの様子は帯の印で見せる）。
+    void tell_outside(AutosaveId tab, core::UiMessage message);
     [[nodiscard]] bool write_ex_document(const core::ExDocumentRequest &request);
     [[nodiscard]] bool write_ex_path(const core::FilePath &path,
                                      const core::ExDocumentRequest &request);
@@ -2914,6 +2952,17 @@ class EditorController final
     // 揃ったがまだ採っていない読みの結果（ADR 0159 の追補 2）。歩き・入力行・面の最中は留め、
     // 終わりの意図で頼んだ順に採る。
     std::vector<DocumentReadFinished> arrived_reads_;
+    // 外の変更の確かめ（ADR 0202 の段 2）。印の確かめの券（頼むたびに進む）・今の確かめ（答えを
+    // 引くまで値あり・新しい確かめで置き換える）・中身の比べの読み（券は read_tickets_ から取る）・
+    // 届いたがまだ採っていない比べの読み（reads_held の間は留める）。
+    std::uint64_t outside_tickets_ = 0;
+    std::optional<OutsideCheck> outside_check_;
+    std::vector<OutsideRead> outside_reads_;
+    std::vector<DocumentReadFinished> outside_arrived_;
+    // 読んでいる間に変わった（changed_while_reading の）タブ（追補 4）。このタブの比べの読みは頼み
+    // 直さず unverified のまま残す。外すのは次の確かめを頼んだとき（前面化・:checktime・操作）と、
+    // ほかの unverified のタブの比べの読みを頼むときだけ。ほかのタブへ移っただけでは外さない。
+    std::optional<AutosaveId> outside_rest_;
     // 起動の復元で見ていたタブが裏の読みになったとき仮に残した無題と、使った順の順位（追補 1）。
     // そのタブへ切り替えたときに無題を外して順位を当てる。
     std::optional<AutosaveId> restore_untitled_;

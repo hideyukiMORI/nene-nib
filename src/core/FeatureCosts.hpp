@@ -27,7 +27,7 @@ inline constexpr std::uint16_t reference_single_key_us = 641;
 // 機能の表（ADR 0170 の決定 1・2・2026-11-18 の追補 1・3）。EditorFeature の宣言の順に 1 行ずつ。
 // 測った数字（single_key_delta_us・bench）は docs/quality/feature-costs.md の行を写したもので、
 // 文書の行と表の一致は試験 `--feature-costs` が見る。数字を変えるときは文書と同じ PR で変える。
-inline constexpr std::array<FeatureCost, 28> feature_costs{{
+inline constexpr std::array<FeatureCost, 29> feature_costs{{
     {EditorFeature::wrap, "wrap", true, FeatureStorage::own_key, 0, "", false,
      UiMessage::settings_wrap_name, UiMessage::settings_wrap_description},
     {EditorFeature::guide, "guide", true, FeatureStorage::own_key, 0, "", false,
@@ -111,6 +111,11 @@ inline constexpr std::array<FeatureCost, 28> feature_costs{{
     // 答えを面の列に足す所だけで読み、打鍵の道に何も足さない（測った数字は無い）。
     {EditorFeature::auto_import, "autoimport", true, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_auto_import_name, UiMessage::settings_auto_import_description},
+    // 外で変わったファイルの読み直し（ADR 0202 の決定 8・#2327）。既定オンなので、切るときは
+    // `no_autoread`。窓が前面に戻った合図の後の確かめの答えでだけ読み、打鍵の道に何も足さない（測った
+    // 数字は無い）。
+    {EditorFeature::autoread, "autoread", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_autoread_name, UiMessage::settings_autoread_description},
 }};
 
 // 表の行が宣言の順に並んでいること（行が欠けた・入れ替わった表はここで落ちる）。
@@ -123,7 +128,7 @@ inline constexpr std::array<FeatureCost, 28> feature_costs{{
             return false;
         }
     }
-    return std::to_underlying(EditorFeature::auto_import) + 1U == feature_costs.size();
+    return std::to_underlying(EditorFeature::autoread) + 1U == feature_costs.size();
 }
 static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature declaration");
 

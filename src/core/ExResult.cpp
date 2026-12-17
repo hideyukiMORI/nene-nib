@@ -1040,7 +1040,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // wrapscan は保存しない窓の記憶、字下げの expandtab・shiftround（#2088・ADR
 // 0196）は設定（settings.v8） に保存する。magic は Nib の 振る舞いが固定（照合器は
 // magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 39> switch_options{{
+constexpr std::array<SwitchOption, 40> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1139,6 +1139,11 @@ constexpr std::array<SwitchOption, 39> switch_options{{
     {feature_cost(EditorFeature::auto_import).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::auto_import); }, true},
+    // 外で変わったファイルの読み直し（Vim の 'autoread'・短い名前も Vim と同じ `ar`・ADR 0202 の
+    // 決定 8・#2327）。
+    {feature_cost(EditorFeature::autoread).name, "ar",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::autoread); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.indent.shift_round; }, true},
     // 'smartindent'（#2194 の段 1・settings.v8 に保存する）。
@@ -2361,11 +2366,11 @@ nohlsearch_command(std::string_view text)
 // ここに 1 行足す（無名名前空間の関数を書き忘れると -Wunused-function で落ちる）。
 using ExCommandParser =
     std::optional<std::expected<ExResult, ExEvaluationFailure>> (*)(std::string_view);
-constexpr std::array<ExCommandParser, 17> command_parsers{
-    nohlsearch_command, map_command,     syntax_command,  preview_command, tab_command,
-    window_command,     split_command,   resize_command,  reload_command,  palette_command,
-    grep_command,       print_command,   version_command, lsp_log_command, delmarks_command,
-    view_command,       document_command};
+constexpr std::array<ExCommandParser, 18> command_parsers{
+    nohlsearch_command, map_command,           syntax_command,  preview_command, tab_command,
+    window_command,     split_command,         resize_command,  reload_command,  palette_command,
+    grep_command,       print_command,         version_command, lsp_log_command, delmarks_command,
+    view_command,       check_outside_command, document_command};
 
 // 表のどの行にも当たらなければ unknown_command。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> remaining_command(std::string_view text)

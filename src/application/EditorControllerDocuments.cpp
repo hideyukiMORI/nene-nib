@@ -100,6 +100,7 @@ constexpr std::size_t maximum_file_bytes = core::maximum_document_bytes;
     case FileFailure::undecodable:
     case FileFailure::unsupported_utf32:
     case FileFailure::insufficient_memory:
+    case FileFailure::changed_while_reading:
         return "Could not write file";
     }
     std::unreachable();
@@ -690,6 +691,10 @@ bool EditorController::document_request_closes(const core::ExDocumentRequest &re
     case core::ExDocumentVerb::reload:
         state_ = state_.with_operation_request(core::EditorOperation::reload_document);
         return false;
+    // `:checktime`（ADR 0202 の決定 8・段 2）。窓が前面に戻ったときと同じ確かめを裏で頼む。
+    case core::ExDocumentVerb::check_outside:
+        accept(CheckOutsideChanges{});
+        return false;
     case core::ExDocumentVerb::quit:
     case core::ExDocumentVerb::quit_force:
         return true;
@@ -1187,6 +1192,10 @@ void EditorController::answer_unopened(const core::FilePath &path, FileFailure f
 // なら開く要求だけ（使う人の新しい開く意図）、そうでなければタブの読みも（EndSession）。
 void EditorController::cancel_readings(bool only_opens)
 {
+    if (!only_opens)
+    {
+        cancel_outside_reads(true);
+    }
     std::vector<DocumentReading> kept;
     for (const DocumentReading &reading : state_.readings())
     {
@@ -1229,6 +1238,10 @@ void EditorController::cancel_closed_tab_reads()
 // 留めた結果を採る。読み込み中の要求が無ければ欄を 1 つ読むだけで抜ける。
 void EditorController::follow_reads()
 {
+    // 外の変更の比べの読み（ADR 0202 の決定 4・段 2）。アクティブが unverified なら頼み（切り替えた
+    // 先もここ）、留めた答えを採る。頼む物も留めた物も無ければ欄を読むだけで抜ける。
+    request_outside_read();
+    settle_outside_reads();
     if (state_.readings().empty())
     {
         return;
@@ -1242,9 +1255,13 @@ void EditorController::collect_reads()
     const AutosaveId active = state_.autosave_ids().at(state_.active_tab());
     for (DocumentReadOutcome &outcome : ports_.reads.collect())
     {
-        adopt_read(std::move(outcome));
+        if (!took_outside_outcome(outcome))
+        {
+            adopt_read(std::move(outcome));
+        }
     }
     settle_reads();
+    settle_outside_reads();
     // 読み終えたタブへ切り替えたら、前の文書の Vim の先頭の判定を捨てる（#1374）。
     if (state_.autosave_ids().at(state_.active_tab()) != active)
     {

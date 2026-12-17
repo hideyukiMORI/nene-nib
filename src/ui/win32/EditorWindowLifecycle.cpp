@@ -89,12 +89,13 @@ constexpr std::array<UINT, 5> context_menu_messages{WM_RBUTTONDOWN, WM_RBUTTONUP
 constexpr std::array<UINT, 11> pointer_messages{
     WM_LBUTTONDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONUP,   WM_MBUTTONDOWN,    WM_MBUTTONUP, WM_MOUSEMOVE,
     WM_MOUSELEAVE,  WM_MOUSEWHEEL,    WM_MOUSEHWHEEL, WM_CAPTURECHANGED, WM_SETCURSOR};
-// 鍵の通知とフォーカスを失ったとき・前面になったとき（WM_ACTIVATE・#2226 の段 1）（key_message の
+// 鍵の通知とフォーカスを失ったとき・ほかのアプリから戻ったとき（WM_ACTIVATEAPP・#2226 の段 1・
+// ADR 0202 の決定 3）（key_message の
 // 1 本へ）。WM_SYSKEYDOWN
 // は設定の面が開いている間の Alt+↓ / Alt+↑ だけ面が受け（選ぶ欄の一覧・#1926）、ほかは key_message
 // が既定処理へ渡す。
 constexpr std::array<UINT, 6> key_messages{WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP,
-                                           WM_CHAR,    WM_KILLFOCUS,  WM_ACTIVATE};
+                                           WM_CHAR,    WM_KILLFOCUS,  WM_ACTIVATEAPP};
 // 窓の大きさ・位置・画面の構成・DPI・外観の通知（frame_message の 1 本へ）。WM_MOVE と
 // WM_DISPLAYCHANGE は全画面の合わせ直し（#2234・ADR 0199 の 2026-12-10 の追補の決定 5）。
 constexpr std::array<UINT, 6> frame_messages{WM_GETMINMAXINFO, WM_SETTINGCHANGE, WM_SIZE,

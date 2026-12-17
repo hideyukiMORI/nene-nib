@@ -3,6 +3,8 @@
 #include "Direct2DRenderer.hpp"
 #include "Direct2DRendererDetail.hpp"
 
+#include "DiskState.hpp"
+#include "DocumentView.hpp"
 #include "EditorFrame.hpp"
 #include "HoverTip.hpp"
 #include "LayoutRect.hpp"
@@ -11,6 +13,8 @@
 #include "PaletteTextRole.hpp"
 #include "RectCovers.hpp"
 #include "RgbColor.hpp"
+#include "TabDiskPaint.hpp"
+#include "TabOutsideMark.hpp"
 #include "TabTip.hpp"
 #include "TabTipBox.hpp"
 #include "TitleBarHit.hpp"
@@ -21,6 +25,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -111,10 +116,13 @@ void Direct2DRenderer::draw_tab(const application::EditorFrame &frame,
     const auto close = core::tab_close_rect(layout, index);
     const auto right = close.has_value() ? close.value().left : tab.right - layout.tab_padding;
     const core::LayoutRect title{tab.left + layout.tab_padding, tab.top, right, tab.bottom};
-    // プレビューのタブの題名は斜体（ADR 0179 の決定 10）。色は普通のタブと同じ。
+    // プレビューのタブの題名は斜体（ADR 0179 の決定
+    // 10）。色は普通のタブと同じ。外で消えたファイルの
+    // 題名は取り消し線、外でも変わっているタブは題名の前に印（ADR 0202 の決定 7）。
     const auto &view = frame.tabs.at(index);
-    write_tab_title(view.title.text(),
-                    view.transient ? tab_transient_format_.Get() : tab_format_.Get(), title,
+    IDWriteTextFormat *const format =
+        view.transient ? tab_transient_format_.Get() : tab_format_.Get();
+    write_tab_title(view, format, draw_outside_mark(frame, view, format, title),
                     lit ? frame.palette.text : frame.palette.muted);
     if (!close.has_value())
     {
@@ -126,14 +134,41 @@ void Direct2DRenderer::draw_tab(const application::EditorFrame &frame,
     draw_cross(close.value(), static_cast<float>(layout.glyph) / 2.0F, scaled(1.0F));
 }
 
-void Direct2DRenderer::write_tab_title(std::string_view text, IDWriteTextFormat *format,
-                                       const core::LayoutRect &title, core::RgbColor color)
+// 印は題名の欄の左端に本文のテーマの warning の色で描き（診断の波線と同じ出どころ・色のトークンは
+// 足さない）、題名の欄を印の幅だけ右へ詰めて返す。diverged でなければ欄をそのまま返す。
+core::LayoutRect Direct2DRenderer::draw_outside_mark(const application::EditorFrame &frame,
+                                                     const application::DocumentView &view,
+                                                     IDWriteTextFormat *format,
+                                                     const core::LayoutRect &title)
 {
+    if (view.disk != application::DiskState::diverged)
+    {
+        return title;
+    }
+    const auto mark = tab_layouts_.obtain(
+        PaletteRowKey{format, PaletteTextRole::plain, core::tab_outside_mark, title, dpi_},
+        [&] { return text_layout(core::tab_outside_mark, format, title); });
+    brush_->SetColor(to_color(frame.body.warning));
+    const auto width = static_cast<std::int32_t>(
+        paint_outside_mark(*context_.Get(), brush_.Get(), mark.Get(), to_rect(title)));
+    return core::LayoutRect{std::min(title.left + width, title.right), title.top, title.right,
+                            title.bottom};
+}
+
+void Direct2DRenderer::write_tab_title(const application::DocumentView &view,
+                                       IDWriteTextFormat *format, const core::LayoutRect &title,
+                                       core::RgbColor color)
+{
+    const std::string_view text = view.title.text();
+    const bool struck = view.disk == application::DiskState::missing;
     // 題名の文字組みは帯の保持から引く（#924）。書式に焼いた文字単位の省略記号ごと保持し、
-    // DrawTextW と同じ画素（tests/ui の GutterLayoutTests）。
+    // DrawTextW と同じ画素（tests/ui の GutterLayoutTests）。取り消し線の題名（外で消えたファイル・
+    // ADR 0202 の決定 7）は保持の layout を書き換えないよう、その frame だけの layout を作る。
     const auto shown =
-        tab_layouts_.obtain(PaletteRowKey{format, PaletteTextRole::plain, text, title, dpi_},
-                            [&] { return text_layout(text, format, title); });
+        struck
+            ? struck_layout(text, format, title)
+            : tab_layouts_.obtain(PaletteRowKey{format, PaletteTextRole::plain, text, title, dpi_},
+                                  [&] { return text_layout(text, format, title); });
     if (!shown)
     {
         return;
@@ -144,6 +179,19 @@ void Direct2DRenderer::write_tab_title(std::string_view text, IDWriteTextFormat 
         D2D1::Point2F(static_cast<float>(title.left), static_cast<float>(title.top)), shown.Get(),
         brush_.Get());
     context_->PopAxisAlignedClip();
+}
+
+Direct2DRenderer::TextLayout Direct2DRenderer::struck_layout(std::string_view text,
+                                                             IDWriteTextFormat *format,
+                                                             const core::LayoutRect &title)
+{
+    if (core::width_of(title) <= 0 || core::height_of(title) <= 0)
+    {
+        return nullptr;
+    }
+    auto made = text_layout(text, format, title);
+    strike_title(made.Get());
+    return made;
 }
 
 void Direct2DRenderer::draw_tabs(const application::EditorFrame &frame,

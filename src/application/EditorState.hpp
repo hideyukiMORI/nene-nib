@@ -4,6 +4,7 @@
 #include "AutosaveId.hpp"
 #include "CommandInput.hpp"
 #include "Composition.hpp"
+#include "DiskState.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
 #include "DisplayLanguage.hpp"
@@ -17,6 +18,7 @@
 #include "EditorSettings.hpp"
 #include "ExplorerState.hpp"
 #include "FileFailure.hpp"
+#include "FileStamp.hpp"
 #include "FindState.hpp"
 #include "InputHistory.hpp"
 #include "Language.hpp"
@@ -238,6 +240,12 @@ class EditorState final
                                                       std::vector<core::Diagnostic> diagnostics,
                                                       std::uint64_t version,
                                                       core::DiagnosticsCount count) const;
+    // 帯の位置 position の読み込み済みの脇の束の文書に、外の変更の印と様子を置く（ADR 0202 の決定
+    // 3・ 4・段
+    // 2。窓が前面に戻った後の確かめの答え）。アクティブ・範囲の外・まだ読んでいない文書なら
+    // 何も変えない（アクティブは with_document で置く）。
+    [[nodiscard]] EditorState with_parked_disk(std::size_t position, std::optional<FileStamp> stamp,
+                                               DiskState disk) const;
     [[nodiscard]] EditorState with_display_inquiry(DisplayInquiry inquiry) const;
     // 本文を仮想桁の索引を持つ写しに置き換える（ADR 0140 の決定 4）。本文の中身・履歴・選択は
     // 変えない。持たせるのは巨大な行の文書を開いたときと、格子にするときだけ。

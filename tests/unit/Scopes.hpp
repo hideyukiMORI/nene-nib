@@ -172,6 +172,8 @@ void verify_bracket_colors_scope();
 // OutsideChangesTests.cpp（ADR 0202 の段 1・#2166・保存の前の確かめと読み直し）と
 // ReloadSpanPropertyTests.cpp（読み直しの 1 区間の性質）。
 void verify_outside_changes_scope();
+// 段 2（#2327）。--outside-changes の中から呼ぶ。
+void verify_outside_checks();
 void verify_reload_span_property_scope();
 // IdlePlayTests.cpp（ADR 0203 の段 1・#2205・起動画面を放置したときの遊びの演出）
 void verify_idle_play_gate_scope();
