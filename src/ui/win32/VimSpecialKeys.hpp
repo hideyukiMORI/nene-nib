@@ -50,10 +50,11 @@ inline constexpr std::array<KeyVimSpecial, 12> vim_specials{
 }
 
 // Vim の INSERT の補完の鍵（#1845・ADR 0169 の決定 3）。`Ctrl+N` は Vim の INSERT で常に
-// engine の `Ctrl-n`（補完を始める・次の候補）。`Ctrl+P` `Ctrl+E` `Ctrl+Y` は補完の面が
-// 見えている間だけ engine の鍵で、見えていなければ空を返して今までの道へ流す（`Ctrl+P` は
-// ファイルの一覧・`Ctrl+E` `Ctrl+Y` は通常モードの表）。言語サーバーの答えを待っているだけで
-// 面がまだ見えていない間も、見えていない側（#1850 の S2）。
+// engine の `Ctrl-n`（補完を始める・次の候補）。`Ctrl+P` `Ctrl+E` は補完の面が見えている間
+// だけ engine の鍵で、見えていなければ空を返して今までの道へ流す（`Ctrl+P` はファイルの一覧・
+// `Ctrl+E` は通常モードの表）。言語サーバーの答えを待っているだけで面がまだ見えていない間も、
+// 見えていない側（#1850 の S2）。`Ctrl+Y` は面が無くても engine の `Ctrl-y`（engine は何もせず、
+// controller が Emmet の `Ctrl+Y ,` の印を立てる・`imap <C-y>` も効く・#2321 の段 2c）。
 // control は Ctrl だけを押していること（Shift か Alt を組んだ鍵は写さない）。
 // inserting は Vim の INSERT で本文に焦点があること。face_shown は補完の面が見えていること。
 [[nodiscard]] constexpr std::optional<core::VimSpecialKey>
@@ -67,13 +68,16 @@ vim_completion_key(WPARAM key, bool control, bool inserting, bool face_shown) no
     {
         return core::VimSpecialKey::control_n;
     }
+    if (key == 'Y')
+    {
+        return core::VimSpecialKey::control_y;
+    }
     if (!face_shown)
     {
         return std::nullopt;
     }
-    constexpr std::array<KeyVimSpecial, 3> open_keys{{{'P', core::VimSpecialKey::control_p},
-                                                      {'E', core::VimSpecialKey::control_e},
-                                                      {'Y', core::VimSpecialKey::control_y}}};
+    constexpr std::array<KeyVimSpecial, 2> open_keys{
+        {{'P', core::VimSpecialKey::control_p}, {'E', core::VimSpecialKey::control_e}}};
     for (const KeyVimSpecial entry : open_keys)
     {
         if (entry.key == key)

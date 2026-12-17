@@ -49,3 +49,17 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 5. **試験。** `--emmet` に、上流の例 441 件（upstream・escape・snippet の表の全部）の跳び先の列を上流の出力の `${N}` の位置から写した期待値（`tests/unit/EmmetStopCases.hpp`・道具は `D:/NeNeNib/scripts/20261217/emmet-stops-expectations.py`）と、通常モードと Vim の INSERT の Tab / Shift+Tab / Esc、undo 1 回、`.` と録画と Vim の INSERT の `u` の段の数がスイッチ `snippets` を切った時（段 1）と同じ事、`p` `ul>li` の中の Tab と「Enter → Tab」と場所の外の Tab が字下げのままの事、入れ子を縛る筋を足した。
 
 限界: 外側の穴埋め（言語サーバーの補完・自分で登録したスニペット）の場所の中で跳び先が 2 つ以上の Emmet を広げると、外側の穴埋めは捨てる（入れ子は持たない・最後の場所 1 つだけの展開は外側の場所の中の編集で外側が続く）。Vim の INSERT で Tab で次の場所へ移ると INSERT の単位と `.` の記録はそこで切れる（穴埋めの既存の限界）。仮の値は Vim の INSERT でも打てば置き換わる（穴埋めの決まり・段 1 では値の頭に字が足された）。
+
+## 追補（2026-12-17・#2321 の段 2c・Vim の INSERT の `Ctrl+Y ,`）
+
+段 2 の採用案（`docs/design/2026-12-17-emmet-keys.md` の 2 章の Vim の INSERT の表と 5 章）のうち、段 2c で入れた所だけ。D133 の 2（Vim の INSERT の鍵は Ctrl+Y のあと `,`・emmet-vim の既定と同じ）。
+
+1. **窓は面の無い INSERT でも Ctrl+Y を送る。** `vim_completion_key`（`src/ui/win32/VimSpecialKeys.hpp`）は INSERT で修飾が Ctrl だけの Ctrl+Y を、面が見えていなくても `control_y` にする。engine は補完が閉じていれば今までどおり何もしない（`completion_accepted`）ので、engine・oracle・fixture は変えない。ADR 0019 の #1232 の追補の決定 3 の `<C-y>` の限界が解け、`imap <C-y>…` が効く（ADR 0019 の 2026-12-17 の追補）。
+2. **印は 1 つ。** 打った鍵の入口（`typed_vim_key_with_language`）は、鍵を流す前の状態で「鍵で広げる言語・INSERT・面（自動で開いた面と engine の補完）が見えていない・`map` の左辺の待ちが空で、この Ctrl+Y が `map` の左辺の頭でない（`key_map_step` が `KeyMapPass`）・engine が次の鍵を待っていない」を満たす Ctrl+Y（`vim_emmet_leads`）なら、流した後に印 `emmet_leader_` を立てる。印は次に打った Vim の鍵の入口（`accept(VimKeyPress)` の頭）と、使う人のほかの操作（`forget_unkept_marks`）で倒す。タイマーは持たない（Ctrl+Y は面が無ければ何もしない鍵なので、待つ間に見える物は変わらない）。
+3. **`,` を取る所は 1 か所。** 入口の順は 面の確定 → 穴埋め → 自分のスニペットの prefix → **Emmet の `,`（`vim_emmet_took`）** → `map` の表 → engine。印の直後の `,` を、INSERT のまま・矩形の INSERT でない・変換中でない・面が無い・`map` の待ちが空・engine が鍵を待っていない・再生の中でないときに取り、F1 と同じ `expanded_abbreviation` の 1 本で展開する（置き換えの `replace` が INSERT の単位を切る・跳び先が 2 つ以上なら段 2a の穴埋め）。`imap <C-y>…` を書いた人は Ctrl+Y が `map` に入るので印が立たず、その人の `map` が勝つ。`,` で始まる `imap`（`inoremap ,, …`）は直前が Ctrl+Y のときだけ Emmet が先（emmet-vim の `<C-y>,` という長い左辺が先に当たるのと同じ結果）。
+4. **取らない `,` は字。** 鍵で広げる言語でない（鍵の言語は HTML・XML・PHP の 3 つ・`emmet_key_languages`。Markdown は D133 の 3 の既定オフで、切り替えの `features=` は段 2b）・展開できる省略記法がキャレットの左に無い・上の条件に当たらない `,` は engine へ流れて字として入る（打った字を黙って捨てない・知らせも出さない）。
+5. **録画中は広げない。** Vim のマクロの録画中は `,` を字として入れ、1 行「マクロの記録中は Emmet の省略記法を展開しません」（`UiMessage::notice_emmet_recording`・3 列）。録った `<C-y>,` の再生も `,` が入るので、録画と再生が食い違わない。
+6. **入口の費用。** 入口の「通るかどうか」の `||` に `emmet_key_language()`（言語の表の 3 つとの比べ）を 1 つ足した。鍵で広げる言語の文書の鍵は `typed_vim_key_with_language` を通るが、言語サーバー・粒・穴埋め・スニペットがどれも無ければ、足すのは真偽の読みと Ctrl+Y / `,` の比べだけ。
+7. **試験。** `nib_tests --emmet` の `EmmetVimKeyTests.cpp`（HTML・XML・PHP で広がる・`u` 1 回・印の無い `,`・間の鍵とクリックで印が消える・テキストと Markdown・省略記法が無い・`inoremap <C-y>x` が勝つ・`inoremap ,,` との前後・engine の補完の確定・`Ctrl-R` の後・矩形の INSERT・録画の知らせと再生・`.` と `u` が F1 の展開と同じ）。`nib_window_tests --completion` の `verify_vim_completion_keys`（面の無い INSERT の Ctrl+Y・INSERT の外と修飾つきは送らない）。
+
+限界: `.` は展開を繰り返さない（展開は engine の外の 1 回の置き換えで、`.` は展開の後に打った字だけを繰り返す・段 1 の決定 6 のまま）。本物の Vim の `i_CTRL-Y`（上の行の字を写す）は入れていない。入れるときは、Ctrl+Y を engine へ流さずに待つ形（emmet-vim の `<C-y>,` という 1 本の `imap`）に変える。

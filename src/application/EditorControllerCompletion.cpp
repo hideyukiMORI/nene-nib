@@ -1353,7 +1353,7 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
 // （ADR 0190 の追補・#1962）。打った鍵の入口（accept(VimKeyPress)）だけが呼ぶので、再生（`.`
 // `@`）・:normal!（press_vim_keys）・IME の確定（type_as_vim_keys）の鍵はここを通らない。`map` の右
 // 辺は鍵の出どころで見分ける（watched_vim_key）。engine の歩は変えない。
-void EditorController::typed_vim_key_with_language(const core::VimKey &key)
+void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool emmet_leader)
 {
     // 粒だけがオンで言語サーバーが起きていない窓は自動の面の鍵を読まない（粒がオフのときと同じ道・
     // #1988 のレビュー L2）。
@@ -1365,11 +1365,15 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
     }
     // 穴埋めの Tab と Esc は面の確定の後・`map` の表の前（#2258）。まだ触っていない場所の既定の
     // 字は、鍵が engine に届く deliver_vim_key で消す（`map` の待ちでは消さない）。自分で登録する
-    // スニペットの prefix ＋ Tab は穴埋めの後（ADR 0205 の決定 8）。
-    if (snippet_vim_key_took(key) || vim_snippet_prefix_took(key))
+    // スニペットの prefix ＋ Tab は穴埋めの後（ADR 0205 の決定 8）。Emmet の `Ctrl+Y ,` の `,` は
+    // その後（ADR 0201 の 2026-12-17 の追補 4）。
+    if (snippet_vim_key_took(key) || vim_snippet_prefix_took(key) ||
+        vim_emmet_took(key, emmet_leader))
     {
         return;
     }
+    // 印は鍵を流す前の状態で決め、流した後に立てる（engine は面の無い Ctrl-y で何もしない）。
+    const bool emmet_leads = vim_emmet_leads(key);
     // engine の補完（Ctrl-n）の Ctrl-y の確定がスニペットの候補なら、確定の後に穴埋めを始める。
     const auto snippet = is_special(key, core::VimSpecialKey::control_y)
                              ? vim_snippet_choice(std::nullopt)
@@ -1382,6 +1386,7 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
         typed_insert_.reset();
         static_cast<void>(typed_vim_key(key));
     }
+    emmet_leader_ = emmet_leads;
     typed_vim_character(language);
     // resolve は begin_vim_snippet が確定の確かめの後に頼む（語は Ctrl-n の歩でもう本文に入って
     // いる・#2270・段 R2）。

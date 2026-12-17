@@ -457,8 +457,9 @@ void verify_note_outgrows_face(SoftwareTarget &target, const ContextMenuText &te
 }
 
 // #1845（ADR 0169 の決定 3）: Vim の INSERT の補完の鍵の振り分け。Ctrl+N は INSERT で常に engine の
-// Ctrl-n、Ctrl+P・Ctrl+E・Ctrl+Y は補完の面が開いている間だけ engine の鍵で、閉じていれば今までの道
-// （Ctrl+P はファイルの一覧）へ流す。INSERT の外・Ctrl 以外の修飾つき・ほかの鍵は写さない。
+// Ctrl-n、Ctrl+P・Ctrl+E は補完の面が開いている間だけ engine の鍵で、閉じていれば今までの道
+// （Ctrl+P はファイルの一覧）へ流す。Ctrl+Y は面が無くても engine の Ctrl-y（Emmet の `Ctrl+Y ,`・
+// #2321 の段 2c）。INSERT の外・Ctrl 以外の修飾つき・ほかの鍵は写さない。
 void verify_vim_completion_keys()
 {
     using nenenib::core::VimSpecialKey;
@@ -467,10 +468,14 @@ void verify_vim_completion_keys()
                vim_completion_key('N', true, true, true) == VimSpecialKey::control_n,
            "Ctrl+N is the engine key Ctrl-n in the Vim INSERT mode, face open or closed");
     expect(!vim_completion_key('P', true, true, false).has_value() &&
-               !vim_completion_key('E', true, true, false).has_value() &&
-               !vim_completion_key('Y', true, true, false).has_value(),
+               !vim_completion_key('E', true, true, false).has_value(),
            "with no face shown (closed, or only waiting for the server) Ctrl+P goes on to the file "
-           "list and Ctrl+E / Ctrl+Y stay as they were");
+           "list and Ctrl+E stays as it was");
+    expect(vim_completion_key('Y', true, true, false) == VimSpecialKey::control_y &&
+               !vim_completion_key('Y', true, false, false).has_value() &&
+               !vim_completion_key('Y', false, true, false).has_value(),
+           "Ctrl+Y is the engine key Ctrl-y in the Vim INSERT mode even with no face shown (the "
+           "Emmet leader), and only there");
     expect(vim_completion_key('P', true, true, true) == VimSpecialKey::control_p &&
                vim_completion_key('E', true, true, true) == VimSpecialKey::control_e &&
                vim_completion_key('Y', true, true, true) == VimSpecialKey::control_y,

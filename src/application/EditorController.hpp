@@ -576,6 +576,15 @@ class EditorController final
     void insert_text(const std::string &utf8);
     // 省略記法を展開して置き換える（#2138・ADR 0201 の決定 4・5）。展開できなければ 1 行知らせる。
     void expand_abbreviation(core::EmmetSyntax syntax);
+    // 展開の本体（F1 と Vim の INSERT の `Ctrl+Y ,` の 1 本）。展開できる省略記法がキャレットの左に
+    // 無ければ本文に触れず偽。
+    [[nodiscard]] bool expanded_abbreviation(core::EmmetSyntax syntax);
+    // Vim の INSERT の `Ctrl+Y ,`（#2321 の段 2c・ADR 0201 の 2026-12-17 の追補 4）。鍵で広げる言語
+    // の文書か（打った鍵の入口の「通るかどうか」の 1 つ）・この Ctrl+Y が印を立てるか（`map` の待ち
+    // に入らず engine に届き、面が見えていない）・印の後の `,` を展開で取ったか。
+    [[nodiscard]] bool emmet_key_language() const noexcept;
+    [[nodiscard]] bool vim_emmet_leads(const core::VimKey &key) const;
+    [[nodiscard]] bool vim_emmet_took(const core::VimKey &key, bool leader);
     void accept(const MoveCaret &intent);
     void accept(const PlaceCaret &intent);
     void accept(const DeleteText &intent);
@@ -2246,7 +2255,8 @@ class EditorController final
     // 言語サーバーが起きている窓か打ったときの粒がオンの窓で打った Vim の鍵（#1962・#1979）。
     // accept(VimKeyPress)が「起きている」と粒の真偽の後ろでだけ呼ぶ。自動で開いた面の鍵を先に読み、
     // 鍵を流した後に typed_vim_character。
-    void typed_vim_key_with_language(const core::VimKey &key);
+    // emmet_leader は直前の打った鍵が Emmet の印を立てた Ctrl+Y だったか（#2321 の段 2c）。
+    void typed_vim_key_with_language(const core::VimKey &key, bool emmet_leader);
     // 自動で開いた面が出ている間の Ctrl-y / Ctrl-e は面を閉じるだけで Vim に渡さない（真）。
     // 文字・Backspace・Ctrl-n / Ctrl-p・Esc 以外の鍵は面を閉じてから Vim に渡す（偽）。
     [[nodiscard]] bool auto_vim_completion_took(const core::VimKey &key);
@@ -2862,6 +2872,10 @@ class EditorController final
     // Vim の INSERT で打った鍵を流している間だけ立つ（typed_vim_key_with_language が ScopedValue で
     // 置く・#2258）。立っている間だけ deliver_vim_key が snippet_field_cleared_before を呼ぶ。
     bool snippet_watch_ = false;
+    // 直前に打った鍵が、面の無い Vim の INSERT で engine に届いた Ctrl+Y だった（#2321 の段 2c）。
+    // 次に打った鍵の入口で倒し、その鍵が `,` なら展開する。使う人のほかの操作でも倒す
+    // （forget_unkept_marks）。
+    bool emmet_leader_ = false;
     // 通常モードの IME の確定を本文へ入れている間（accept(CommitText) の 1 か所が置く）。打ち始めの
     // 面（#2257）は IME の確定では開かない。
     bool typed_by_ime_ = false;
