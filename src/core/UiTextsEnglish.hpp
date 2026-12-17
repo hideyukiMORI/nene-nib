@@ -257,6 +257,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_save_all_name, "Save All"},
     {UiMessage::operation_save_all_description,
      "Save every named tab with unsaved changes without switching tabs (same as :wa)"},
+    {UiMessage::operation_toggle_zen_name, "Toggle Zen Mode"},
+    {UiMessage::operation_toggle_zen_description,
+     "Hide the tab bar, status bar, line numbers, tree and minimap, and center the text at 80 "
+     "columns (Esc twice to come back)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -872,5 +876,7 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Nib does not take `{0}`: it would change how the text is read or saved."},
     {UiMessage::nibrc_fixed_option,
      "Nib's `{0}` is always `{1}` and cannot be changed. This setting has no effect."},
+    {UiMessage::status_zen_line, "Line {0}"},
+    {UiMessage::status_zen_characters, "{0} chars"},
 }};
 } // namespace nenenib::core

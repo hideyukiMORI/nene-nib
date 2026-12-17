@@ -166,6 +166,11 @@ std::optional<std::size_t> explorer_row_of(const core::ExplorerTree &tree,
 // persist_settings の 1 本・焦点だけのときは書かない）。消したときの焦点は sync_explorer が外す。
 void EditorController::accept(const ToggleExplorer &)
 {
+    // Zen の間は隠れた木へ焦点を移さず、設定も書かない（ADR 0208 の決定 3）。
+    if (zen_ == core::ZenMode::on)
+    {
+        return;
+    }
     auto settings = state_.settings();
     if (!settings.explorer)
     {
@@ -476,7 +481,8 @@ void EditorController::accept(const ResizeExplorer &intent)
 
 std::optional<core::ExplorerWidth> EditorController::explorer_width() const noexcept
 {
-    if (!state_.settings().explorer)
+    // Zen の間は面を隠す（設定の値は変えない・ADR 0208 の決定 3）。
+    if (!state_.settings().explorer || zen_ == core::ZenMode::on)
     {
         return std::nullopt;
     }
@@ -517,7 +523,8 @@ void EditorController::set_explorer_root(const core::FilePath &folder)
 
 void EditorController::focus_explorer(bool focused)
 {
-    if (state_.explorer().focused == focused)
+    // Zen の間は隠れた木に焦点を置かない（ADR 0208 の決定 3）。
+    if (state_.explorer().focused == focused || (focused && zen_ == core::ZenMode::on))
     {
         return;
     }
@@ -537,7 +544,7 @@ std::size_t EditorController::explorer_page() const noexcept
 
 bool EditorController::explorer_focused() const noexcept
 {
-    return state_.settings().explorer && state_.explorer().focused;
+    return state_.settings().explorer && state_.explorer().focused && zen_ == core::ZenMode::off;
 }
 
 void EditorController::step_explorer(bool down)
@@ -888,7 +895,7 @@ ExplorerRowView EditorController::explorer_row_view(const core::ExplorerRow &row
 // 面の行数（explorer_page）ぶんだけで、frame の費用は木の大きさではなく画面の行数に依る。
 std::optional<ExplorerView> EditorController::explorer_view() const
 {
-    if (!state_.settings().explorer)
+    if (!state_.settings().explorer || zen_ == core::ZenMode::on)
     {
         return std::nullopt;
     }

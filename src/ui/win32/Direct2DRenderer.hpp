@@ -526,6 +526,12 @@ class Direct2DRenderer final
     void draw_grid_row(GridPainter &painter, const application::EditorFrame &frame,
                        const BodyPane &pane, const application::GridRowView &row);
     [[nodiscard]] std::int32_t gutter_padding(const core::EditorSettings &settings) const;
+    // 行の最初の画面行の行番号と、巨大な行の印 `»`（ADR 0139 の決定 2）。Zen では欄が無い
+    // ので描かない（ADR 0208 の決定 5・翻訳単位は Direct2DRendererGutter.cpp）。
+    void draw_row_number(const application::EditorFrame &frame, const BodyPane &pane,
+                         core::LineNumber number, std::int32_t top);
+    void draw_giant_mark(const application::EditorFrame &frame, const core::BodyLayout &body,
+                         std::int32_t top);
     [[nodiscard]] std::int32_t body_guide_key_width(const application::EditorFrame &frame);
     // 案内の文脈と鍵の幅（起動画面が出ている frame は hidden・ADR 0172 の決定 1）。
     [[nodiscard]] core::GuideRequest guide_request(const application::EditorFrame &frame);
@@ -655,6 +661,16 @@ class Direct2DRenderer final
     // draw は 2 つを続けて描き、写しの道は前者を写しへ描いて、演出を重ねた後に後者を描く。
     void draw_window(const application::EditorFrame &frame, const WindowShape &shape);
     void draw_overlays(const application::EditorFrame &frame, const WindowShape &shape);
+    // Zen の形と描き方（ADR 0208・翻訳単位は Direct2DRendererZen.cpp）。window_shape と draw_window
+    // は Zen の翻訳単位にあり、入口の 1 か所で Zen と普通の形（chrome_shape・draw_chrome）に
+    // 分かれる。帯とステータスバーと行番号の地を描かず、本文は中央の 80 桁の枠、
+    // 下の 1 行はモードと行（入力行と知らせは同じ所）。
+    [[nodiscard]] WindowShape zen_shape(const application::EditorFrame &frame, std::int32_t width,
+                                        std::int32_t height);
+    void draw_zen_window(const application::EditorFrame &frame, const WindowShape &shape);
+    [[nodiscard]] WindowShape chrome_shape(const application::EditorFrame &frame);
+    void draw_chrome(const application::EditorFrame &frame, const WindowShape &shape);
+    void draw_zen_line(const application::EditorFrame &frame, const core::StatusBarLayout &line);
     // EndDraw と描く先の解放と失敗の読み（ミニマップの命令の失敗の印・文字組みの失敗）。
     [[nodiscard]] std::expected<void, RenderFailure>
     ended_window(const application::EditorFrame &frame);

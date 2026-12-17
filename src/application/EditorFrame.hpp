@@ -45,6 +45,7 @@
 #include "TitleBarInput.hpp"
 #include "TitleBarTarget.hpp"
 #include "VimMode.hpp"
+#include "ZenMode.hpp"
 
 #include <array>
 #include <cstddef>
@@ -228,6 +229,12 @@ struct EditorFrame
     // 1）。選んだ文字を掴んで操作中の枠の上を動かしている間だけ値を持つ。 renderer
     // は操作中の枠の印の行に縦の線を描き、その間はふつうのキャレットを描かない。
     std::optional<TextDropView> text_drop{};
+    // Zen か（ADR 0208 の決定 1）。renderer は on のとき帯・ステータスバー・行番号の地を描かず、
+    // core の Zen の配置（zen_body・zen_status_bar）で本文と下の 1 行を描く。
+    core::ZenMode zen = core::ZenMode::off;
+    // Zen の下の 1 行の右の字数（決定 7・改行を除くコードポイント）。Zen でないときと 1 MiB を
+    // 超える本文では値なし。
+    std::optional<std::size_t> zen_characters{};
 };
 
 // 変換中か（本文と入力行のどちらかに変換がある・ADR 0061 の決定 4）。ui が変換中かを見るのは

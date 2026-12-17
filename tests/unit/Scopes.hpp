@@ -195,6 +195,7 @@ void verify_reload_span_property_scope();
 void verify_idle_play_gate_scope();
 void verify_idle_play_scene_scope();
 void verify_idle_play_scope();
+void verify_zen_scope();
 void verify_settings_modal_scope();
 void verify_settings_panel_scope();
 // SettingsChoiceTests.cpp（#1926・選ぶ欄の一覧・`--settings-panel` から呼ぶ）

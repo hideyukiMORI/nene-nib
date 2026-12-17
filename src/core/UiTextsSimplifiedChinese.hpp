@@ -225,6 +225,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::operation_save_all_name, "全部保存"},
     {UiMessage::operation_save_all_description,
      "不切换标签页，保存所有有名称且有未保存更改的标签页（与 :wa 相同）"},
+    {UiMessage::operation_toggle_zen_name, "切换 Zen 模式"},
+    {UiMessage::operation_toggle_zen_description,
+     "隐藏标签栏、状态栏、行号、文件树和缩略图，将正文居中为 80 列（按两次 Esc 返回）"},
     {UiMessage::app_error_window_class, "无法注册窗口类。"},
     {UiMessage::app_error_window_create, "无法创建窗口。"},
     {UiMessage::app_error_rendering_start, "无法使用 Direct2D 开始绘制。"},
@@ -741,5 +744,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::nibrc_reserved_option, "尚不支持 `{0}`。这项设置不会生效。"},
     {UiMessage::nibrc_refused_option, "不能使用 `{0}`：它会改变正文的读取方式或保存格式。"},
     {UiMessage::nibrc_fixed_option, "Nib 的 `{0}` 始终为 `{1}`，无法更改。这项设置不会生效。"},
+    {UiMessage::status_zen_line, "第 {0} 行"},
+    {UiMessage::status_zen_characters, "{0} 字"},
 }};
 } // namespace nenenib::core

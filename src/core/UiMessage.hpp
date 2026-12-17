@@ -219,6 +219,9 @@ enum class UiMessage : std::uint16_t
     // すべて保存（#2202・施主決定 D160 の 4）。
     operation_save_all_name,
     operation_save_all_description,
+    // Zen の切り替え（#2322・ADR 0208 の決定 11）。
+    operation_toggle_zen_name,
+    operation_toggle_zen_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -795,10 +798,14 @@ enum class UiMessage : std::uint16_t
     nibrc_reserved_option,
     nibrc_refused_option,
     nibrc_fixed_option,
+    // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
+    status_zen_line,
+    // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。
+    status_zen_characters,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::nibrc_fixed_option) + 1U;
+    std::to_underlying(UiMessage::status_zen_characters) + 1U;
 } // namespace nenenib::core

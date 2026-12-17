@@ -17,6 +17,9 @@ inline constexpr std::int32_t command_text_inset_dip = 12;
 // あること。右の 4 項目で届かない窓では StatusBarLayout が言語の欄を畳む（ADR 0154 の決定 6・
 // ステータスの案内を消す規則より先）。
 inline constexpr std::int32_t command_input_minimum_dip = 96;
+// `:` の入力欄の右端とステータスの右の項目の最初の左の間（DIP）。Zen の 1 行（zen_status_bar）は
+// 項目をこの幅だけ帯の右に置き、入力欄を帯の右端まで広げる（ADR 0208 の決定 4）。
+inline constexpr std::int32_t command_input_gap_dip = 16;
 
 struct CommandLayout
 {
