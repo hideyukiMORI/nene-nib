@@ -114,15 +114,15 @@ namespace
     item.emplace_back("snippetSupport", core::JsonValue{snippets});
     item.emplace_back("documentationFormat", text_list({"plaintext"}));
     // 確定で `completionItem/resolve` から追加の編集を引く（#2270・ADR 0200 の 2026-12-16 の追補の
-    // 決定 D1・E1）。スイッチ `autoimport` がオンのときだけ、`additionalTextEdits` だけを名乗る
-    // （rust-analyzer はこれで未 import の名前の候補を出す。`detail` などを名乗ると最初の答えから
-    // その欄を外す）。
-    if (auto_import)
-    {
-        core::JsonObject resolve;
-        resolve.emplace_back("properties", text_list({"additionalTextEdits"}));
-        item.emplace_back("resolveSupport", core::JsonValue{std::move(resolve)});
-    }
+    // 決定 D1・E1）。`additionalTextEdits` はスイッチ `autoimport` がオンのときだけ名乗る
+    // （rust-analyzer はこれで未 import の名前の候補を出す）。選んでいる行の説明は resolve で引く
+    // ので（#2347・2026-12-17 の追補）、`documentation` と `detail` はいつも名乗る（名乗ると最初の
+    // 答えからその欄を外すサーバーがあり、選んだ行だけを resolve で引く）。
+    core::JsonObject resolve;
+    resolve.emplace_back("properties",
+                         auto_import ? text_list({"additionalTextEdits", "documentation", "detail"})
+                                     : text_list({"documentation", "detail"}));
+    item.emplace_back("resolveSupport", core::JsonValue{std::move(resolve)});
     core::JsonObject completion;
     completion.emplace_back("completionItem", core::JsonValue{std::move(item)});
     core::JsonObject hover;

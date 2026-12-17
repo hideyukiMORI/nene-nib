@@ -363,6 +363,8 @@ void EditorController::close_completion()
     {
         cancel_lsp_requests(slot, LspRequestKind::completion);
     }
+    // 選んでいる行の説明の resolve も取り消す（#2347・確定の時の resolve は文脈なしで残る）。
+    cancel_note_resolve(nullptr);
     // 打鍵で自動に開いた面から移った engine の補完は、補完の鍵をマクロに積んでいないので、確定する
     // 語を打った本文としてここで積む（#1971・D109）。
     if (triggered_in_engine())

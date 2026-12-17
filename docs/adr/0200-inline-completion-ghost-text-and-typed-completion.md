@@ -287,3 +287,32 @@ hide の決め（D176 の (1)・案の絵 `D:/NeNeNib/outputs/20261217/design/sh
 - `nib_tests --completion-face` の `CompletionKindTests.cpp`: 種類の表（0〜25・知らない番号・種類なし・単語・色）、当たった字（前方一致・あいまい・label の当て直し・結合文字の後ろまで・当たらない・空）、置き場の純関数（右・高さの上限 240・2 行の面でも縮めない・右端で下・キャレットの上の面で上へ伸びる・どこにも入らない・拡大率 100 / 125 / 150 / 200% × キャレットの 3 か所 × 中身の高さ 3 つでキャレットの行と面に掛からず bounds の中・2 枠の左の枠）、説明の欄の字の列（markdown の記号を落とす・平文はそのまま・署名の構文の色・字句器の無い言語・追加の編集の 1 行・何も無い候補・NUL・スニペットの説明と名前だけのスニペット）、500 件の答えで整えるのは選んだ 1 件だけ（整えた回数を数える）、面の道（種類・見えている行の当たった字・説明の無い行で欄なし・選びを動かすと説明が替わる・同じ字の列の参照を渡す・説明だけの行）。`CompletionFaceTests.cpp` の行の欄の矩形は測った種類の欄の幅と空き 8 に直した。
 - `nib_tests --lsp-answers`: `documentation` の読み（文字列・markdown の囲みを残す・plaintext・無い・崩れた形）と `detail` の上限。
 - `nib_window_tests` の `CompletionPaintTests.cpp`: 種類の単語の色・種類の欄と名前の間の空き 8・当たった字の accent と残りの text、8 行の面の横の欄が中身の高さに縮む、2 行の面の横の欄が面より下まで説明を出す、長い説明の欄は 240 DIP で止まり説明の文に省略の印が付く（ダークとライト）。
+
+## 追補（2026-12-17・#2347・段 R2 の説明）: 選んでいる候補の説明を `completionItem/resolve` で引く
+
+段 R1 の追補で作らないと決めた「選んだ時に頼む形（A2）」と「`detail` `documentation` の名乗り（D2）」を、説明の欄（#2337・D176）ができたので設計席が改める（2026-12-17・Issue #2347）。pyright と typescript-language-server は `documentation` を resolve の答えにだけ入れる（段 R1 の段 0 の実測の表）。#2337 の追補の限界の 1 行目（説明は最初の答えに入っている分だけ）をこの追補で置き換える。段 R1 の決定 1（名乗り）・2（読み）・7（列に残る間は頼まない）を下の 1〜3・6 で改め、ほかの決定（予算・待ち・時間切れ）はそのまま。
+
+### 決定
+
+1. **名乗り。** `text_document_capabilities` の 1 か所で、`resolveSupport.properties` をスイッチ `autoimport` がオンなら `["additionalTextEdits","documentation","detail"]`、オフなら `["documentation","detail"]` にする（`additionalTextEdits` の条件は段 R1 のまま）。説明の resolve はスイッチ `autoimport` に縛らない。`resolveProvider` は段 R1 と同じに見ない。
+2. **読みは 1 本。** resolve の答えは `core::lsp_resolved_item`（項目の読み `completion_item` の 1 本・`core::lsp_resolved_additional_edits` を置き換えた）で読み、確定は `additionalTextEdits` だけ、説明は `documentation` と `detail` だけを使う。頼む口は `send_lsp_request` の種類 `completion_resolve` の 1 本で、確定の時の頼みは文脈なし、説明の頼みは文脈 `LspNoteContext`（面の通し番号と候補の項目の JSON）。答えを待つ列の中で 2 つを分けるのはこの文脈だけ。
+3. **落ち着きの合図。** 打鍵の後に落ち着くのを待つ既にある合図は、プレビューの `PreviewTick`（プレビューを見せている間だけの 200 ms おき）・タブの札の `TabTipTick`（札の待ち）・言語サーバーの古さ（30 秒）で、どれも補完の面の間に決まって来るものではない。合図の意味を混ぜないため、タブの札の待ちと同じ形の 1 回のタイマーを 1 つ足した: 窓のタイマー `WindowTimer::completion_note`（10）・落ち着きの長さ 100 ms（`completion_note_settle_milliseconds`）・合図 `CompletionNoteTick`（`is_signal` の 1 本に載る）・配達の `completion_note_timer`（start は張り直し・stop は外す）と窓の段 `follow_completion_note_timer`（`follow_look` より前）。controller は時計を持たない（ARC-007）。
+4. **張り直すのは選んでいる行が変わったときだけ。** いちばん外の意図の出口の `settle_note_wait`（`settle_completion_and_snippet` の 3 つ目）が、選んでいる行（面の通し番号と項目の JSON の組・面が無い・選んでいない行も 1 つの値）を前の出口と比べ、違えばほかの行の説明の頼みを `$/cancelRequest` で取り消し、頼む行（`data` を持ち説明がまだ無い・`note_wanted`）なら start、頼まない行で張っていたら stop を配達に載せる。面が閉じていれば比べは 1 回で抜ける。矢印を押し続ける間（鍵の繰り返しは約 33 ms おき）は張り直しが続いて合図が来ない。面が開いた最初の行も、選んでいる行が出た出口で張る（打鍵で自動に開いてまだ選んでいない面は選んでいる行が無いので張らない）。打鍵の道は頼みを送らず待たない。
+5. **合図で頼むのはその行だけ・同時に 1 つ。** `accept(CompletionNoteTick)` は、そのとき選んでいる行がまだ頼む行で、席が running（`requestable_slot`）で、確定の時の resolve が列に残っておらず（`resolve_overdue`）、説明の頼みがどの席にも飛んでいなければ、その行の項目の JSON をそのまま送る。答えは待たず、合図そのものは描き直さない。
+6. **答えは候補に生のまま足す。** `receive_answer` の `completion_resolve` は、文脈が `LspNoteContext` なら `take_completion_note` へ渡す（文脈なしは段 R1 の遅れた答えで今までどおり捨てる）。同じ面の、同じ項目の JSON を持つ候補（LSP の列 `server` と面の列 `entries` の両方）にだけ、最初の答えに無かった `documentation` と `detail`、スイッチがオンなら空の追加の編集を足し、答えても誤りでも `resolve_item` を外す（面が開いている間は同じ行を頼み直さず、確定でも頼まない・失敗は黙る）。整えるのは #2337 の `settle_completion_note` の 1 本のまま（覚えの比べ `same_note_source` が `documentation` と `detail` を見るので欄が作り直される）。面の幅（`detailed`）・行・選び・本文は動かさない。
+7. **列の世代は項目の JSON の同一で比べる。** 答えが新しくなって候補の列を作り直すと項目の JSON も新しくなり、前の答えはどの候補とも合わずに捨てる。頼みが項目を `shared_ptr` で持つ間は番地が使い回されない。新しい列の行は選んでいる行が変わったものとして取り消しと張り直しを受ける。面の絞り込みで行が動いても、答えは元の候補に付いたまま。
+8. **確定は答えを使い、飛んでいる同じ行の頼みを待つ。** `resolved_entry`（通常モードの確定と Vim の `vim_resolved_entry`）は、答えを受けた候補なら `resolve_item` が外れていて頼まない（追加の編集は候補が持つ）。同じ候補の説明の頼みが飛んでいれば新しく頼まず、その id を段 R1 と同じ予算（150 ms）で待つ。違う候補の頼みは取り消してから段 R1 のとおり頼む。待ちが時間切れなら取り消しを送り、その頼みの文脈を外して段 R1 の遅れた答えと同じに数える（その席では遅れた答えか古さまで確定で頼まない）。確定の待ちは今より長くならない。面を閉じる 1 か所（`close_completion`）は説明の頼みを全部取り消す。
+
+### 限界
+
+- 名乗りに `detail` と `documentation` を足したので、名乗った欄を最初の答えから外すサーバー（rust-analyzer は `resolveSupport.properties` に挙げた欄を最初の答えに入れない）では、面の行の右の補足（`detail`）が選んだ行の resolve の答えまで空になる。答えが来ても面の幅（`detailed`）は次の絞り直しまで変えない。rust-analyzer では測っていない（手元の実物で確かめたのは pyright と typescript-language-server・下の試験）。
+- 説明は選んだ行が落ち着いてから届くので、往復の分（pyright の中央値 0.9 ms・TypeScript 3.2 ms・段 R1 の表）と落ち着きの 100 ms だけ遅れて欄に出る。待つ間は最初の答えの分（`detail` など）だけを出し、「読み込み中」は出さない。
+- 答えの `additionalTextEdits` を候補に足すのはスイッチ `autoimport` がオンのときだけ。答えを受けた行は確定で resolve を頼み直さないので、答えの後に名乗りの欄が変わる（子の起こし直し）ことは考えない。
+- 説明の頼みが失敗した行（`resolve_item` を外した行）は、確定の時の resolve も頼まない（追加の編集は付かない）。
+- Vim の INSERT の engine の補完で、答えから足した字を消す追加の編集は、暗の確定（選んで打ち続ける）では当てない（段 R2 の限界と同じ）。
+
+### 試験
+
+- `nib_tests --lsp-answers`: resolve の答えの `detail` と `documentation` の読み（`lsp_resolved_item`）。
+- `nib_tests --completion-face` の `CompletionResolveTests.cpp`: 名乗り（オンとオフ）、落ち着くまで頼まない（選びを動かすたびに張り直し・送らず待たない・合図でその行だけ・飛んでいる間の合図は送らない・答えは欄だけを替え行と面の幅を動かさない・答えた行と `data` の無い行は張らない・同じ行を 2 度頼まない）、取り消し（選びが動いたら取り消す・遅れた答えは捨てる）、確定（答えの追加の編集を使い頼まない・飛んでいる同じ行を同じ予算で待つ・違う行は取り消して頼む・待ちの時間切れは確定の時の resolve と同じに数える）、誤りの答え（黙る・頼み直さない・確定でも頼まない）、列の世代（前の列の答えを新しい列に足さず、新しい行をまた待つ）、言語サーバーがオフ（張らない・送らない）。替え玉 `ScriptedLanguageServer` だけで、時計は読まない。
+- `nib_window_tests`: 窓のタイマーの番号 10 と 100 ms（`WindowTimerTests.cpp`）、後を追う段の順（`DeliveryStepsTests.cpp`）。

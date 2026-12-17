@@ -246,9 +246,10 @@ bool untouched_untitled(const EditorState &state) noexcept
 // 決定 4・#1789 のタブの札の待ち TabTipTick・ui がプレビューの送りを畳んだ答え
 // PreviewScrollSettled・#1894・キャレットの動きの合図 CaretMotionTick・ADR 0192 の決定
 // 3・起動画面の放置の合図 IdlePlayTick・ADR 0203 の決定 1・窓が前面に戻った知らせ WindowActivated・
-// #2226 の段 1）。「合図か」を決めるのはここの 1 か所
-// （ADR 0062 の追補・#1296）。題名のダブルクリックの PinTab は使う人の操作なので合図ではない（ADR
-// 0179 の決定 4-4）。
+// #2226 の段 1・補完の面で選んでいる行が落ち着いた合図
+// CompletionNoteTick・#2347）。「合図か」を決めるのはここの 1 か所 （ADR 0062
+// の追補・#1296）。題名のダブルクリックの PinTab は使う人の操作なので合図ではない（ADR 0179 の決定
+// 4-4）。
 bool is_signal(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<WorkCompleted>(intent) ||
@@ -262,7 +263,8 @@ bool is_signal(const EditorIntent &intent) noexcept
            std::holds_alternative<CaretMotionTick>(intent) ||
            std::holds_alternative<SettingsChoiceTimeout>(intent) ||
            std::holds_alternative<IdlePlayTick>(intent) ||
-           std::holds_alternative<WindowActivated>(intent);
+           std::holds_alternative<WindowActivated>(intent) ||
+           std::holds_alternative<CompletionNoteTick>(intent);
 }
 
 // 使う人の操作ではない意図。合図（is_signal）と、窓の寸法・外観・帯とエクスプローラーの

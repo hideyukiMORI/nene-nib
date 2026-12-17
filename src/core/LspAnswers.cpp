@@ -294,10 +294,9 @@ std::expected<LspCompletionList, LspAnswerFailure> lsp_completion_items(const Js
     return completion_list(*entries, flag != nullptr && *flag);
 }
 
-std::vector<LspTextEdit> lsp_resolved_additional_edits(const JsonValue &result)
+std::optional<LspCompletionItem> lsp_resolved_item(const JsonValue &result)
 {
-    auto item = completion_item(result);
-    return item.has_value() ? std::move(item.value().additional_edits) : std::vector<LspTextEdit>{};
+    return completion_item(result);
 }
 
 std::optional<std::string> lsp_hover_text(const JsonValue &result)

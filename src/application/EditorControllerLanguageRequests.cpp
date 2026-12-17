@@ -559,8 +559,10 @@ void EditorController::receive_answer(LanguageServerSlot slot, const PendingLspR
         return;
     // 補完の確定の待ちで時間切れになった resolve に遅れて届いた答え（誤りの答え・取り消しの答えを
     // 含む・#2270）。確定はもう本体だけで済んでいるので捨てる。答えを待つ列からは外れたので、この
-    // 席はまた確定で resolve を頼む。
+    // 席はまた確定で resolve を頼む。選んでいる行の説明の resolve（文脈 LspNoteContext・#2347）の
+    // 答えは、同じ面の同じ候補に足す（take_completion_note・ほかは捨てる）。
     case LspRequestKind::completion_resolve:
+        take_completion_note(request, response);
         return;
     }
     state_ = state_.with_language_answers(std::move(answers));

@@ -311,6 +311,7 @@ void EditorController::settle_completion_and_snippet()
 {
     settle_completion();
     settle_snippet();
+    settle_note_wait();
 }
 
 // キャレットが最後の場所（`$0`）に入れば、End・クリック・→ のどれでも終わる（レビュー M1）。
