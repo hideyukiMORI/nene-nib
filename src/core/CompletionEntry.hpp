@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CompletionDocumentation.hpp"
+#include "CompletionKind.hpp"
 #include "CompletionSource.hpp"
 #include "JsonValue.hpp"
 #include "LspRange.hpp"
@@ -20,7 +22,10 @@ namespace nenenib::core
 // 位置・#2258）で、ほかの候補は値なし。additional_edits は確定で一緒に当てる LSP の
 // `additionalTextEdits`（#2266・ほかの候補は空）。resolve_item は `data` を持つ LSP の項目の JSON
 // のまま（`completionItem/resolve` で追加の編集を引く・#2270・ほかの候補は
-// nullptr）。どの欄も単独で妥当な値なので公開 aggregate（CPP-003）。
+// nullptr）。kind は面の行の頭の種類（#2337・LSP は completion_kind_of_lsp・本文の語は word・
+// 自分で登録するスニペットは snippet）、documentation は LSP の `documentation` の
+// まま（#2337・説明の欄の字の列は選んだ行だけ completion_note_text
+// で整える）。どの欄も単独で妥当な値なので 公開 aggregate（CPP-003）。
 struct CompletionEntry
 {
     std::string label;
@@ -32,5 +37,7 @@ struct CompletionEntry
     std::optional<std::vector<LspSnippetStop>> snippet_stops;
     std::vector<LspTextEdit> additional_edits;
     std::shared_ptr<const JsonValue> resolve_item;
+    CompletionKind kind;
+    CompletionDocumentation documentation;
 };
 } // namespace nenenib::core

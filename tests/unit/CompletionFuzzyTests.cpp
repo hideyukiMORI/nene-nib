@@ -8,6 +8,7 @@
 #include "CompletionEntries.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionFuzzy.hpp"
+#include "CompletionKind.hpp"
 #include "CompletionSource.hpp"
 #include "CompletionStep.hpp"
 #include "CompletionView.hpp"
@@ -36,9 +37,17 @@ namespace core = nenenib::core;
 
 [[nodiscard]] core::CompletionEntry entry_of(std::string filter)
 {
-    return core::CompletionEntry{filter,       {},           filter,
-                                 filter,       std::nullopt, core::CompletionSource::buffer,
-                                 std::nullopt, {},           nullptr};
+    return core::CompletionEntry{filter,
+                                 {},
+                                 filter,
+                                 filter,
+                                 std::nullopt,
+                                 core::CompletionSource::buffer,
+                                 std::nullopt,
+                                 {},
+                                 nullptr,
+                                 core::CompletionKind::word,
+                                 {}};
 }
 
 [[nodiscard]] std::vector<core::CompletionEntry> entries_of(const std::vector<std::string> &filters)

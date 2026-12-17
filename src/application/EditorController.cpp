@@ -1569,6 +1569,9 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     add_language_server_status(result);
     result.start_screen = start_screen_view();
     result.context_menu = context_menu_view();
+    // 補完の面で選んでいる行の説明の欄は、frame を作るときに選んだ 1 件だけ整える（#2337・答えの
+    // 届いた合図の道も打鍵の道も同じ 1 か所・選んだ行が変わらなければ覚えを使う）。
+    settle_completion_note();
     result.completion = completion_view();
     // ゴーストテキスト（ADR 0200 の決定 2・#2137）。出さないときの分岐は shown_ghost の入口。
     result.ghost = shown_ghost(result);
