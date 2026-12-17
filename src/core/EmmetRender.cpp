@@ -213,9 +213,8 @@ bool has_field(std::string_view text)
     return false;
 }
 
-// 書いた跳び先を列に足す（ADR 0201 の 2026-12-17 の追補）。同じ番号は最初の 1 つだけ。本文の
-// 終わりの場所を足すと上限 lsp_snippet_stop_limit を越える数になったら、列を空にして足すのを
-// やめる。
+// 書いた跳び先を列に足す（ADR 0201 の 2026-12-17 の追補）。同じ番号は最初の 1 つだけ。上限
+// lsp_snippet_stop_limit を越える数になったら、列を空にして足すのをやめる。
 void note_stop(EmmetOutput &out, std::size_t index, std::size_t begin)
 {
     if (out.stops_overflowed ||
@@ -225,7 +224,7 @@ void note_stop(EmmetOutput &out, std::size_t index, std::size_t begin)
         return;
     }
     if (index > std::numeric_limits<std::uint32_t>::max() ||
-        out.stops.size() + 1U >= lsp_snippet_stop_limit)
+        out.stops.size() >= lsp_snippet_stop_limit)
     {
         out.stops_overflowed = true;
         out.stops.clear();
@@ -450,8 +449,9 @@ std::size_t floor_of(const EmmetNode &node) noexcept
     return node.repeat > floor_cap / once ? floor_cap : std::min(once * node.repeat, floor_cap);
 }
 
-// 回る順の跳び先の列（番号の小さい順・最後に本文の終わりの番号 0・上流の VS Code と同じ）。上限を
-// 越えたなら空。
+// 回る順の跳び先の列（番号の小さい順・最後は番号 0 の最後の場所）。最後の場所は上流の VS Code
+// （vscode-emmet-helper の addFinalTabStop）と同じで、最大の番号の跳び先が仮の値を持たなければ
+// それを最後の場所にし、持つなら本文の終わりに置く。上限を越えたなら空。
 [[nodiscard]] std::vector<LspSnippetStop> cycled_stops(EmmetOutput &out)
 {
     if (out.stops_overflowed)
@@ -460,7 +460,18 @@ std::size_t floor_of(const EmmetNode &node) noexcept
     }
     std::vector<LspSnippetStop> stops = std::move(out.stops);
     std::ranges::sort(stops, {}, &LspSnippetStop::number);
-    stops.push_back(LspSnippetStop{0, out.text.size(), out.text.size(), stops.size()});
+    if (!stops.empty() && stops.back().begin == stops.back().end)
+    {
+        stops.back().number = 0;
+    }
+    else
+    {
+        stops.push_back(LspSnippetStop{0, out.text.size(), out.text.size(), stops.size()});
+    }
+    if (stops.size() > lsp_snippet_stop_limit)
+    {
+        return {};
+    }
     return stops;
 }
 } // namespace
