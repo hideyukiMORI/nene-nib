@@ -2520,13 +2520,21 @@ void verify_palette_set_value_staged()
         expect(first_choice_is(staged_command, staged_command, core::CommandChoiceKind::fill),
                (std::string(staged_command) + " stages the input (#1527)").c_str());
     }
+    // 空の値に意味がある `set root=` `set clipboard=` も、選ぶだけでは差し込む（D161・#2218）。
+    // 入力行の字が候補と同じ（差し込んだ後・打った行・短い名前つき）ときの確定は実行する。
     for (const std::string_view empty_value : {"set clipboard=", "set root="})
     {
-        const auto choices = choices_for(empty_value);
+        const auto choices = choices_for(empty_value.substr(0, empty_value.size() - 1));
         const auto found = std::ranges::find(choices, empty_value, &core::CommandChoice::command);
-        expect(found != choices.end() && found->kind == core::CommandChoiceKind::execute,
-               (std::string(empty_value) + " runs, as its empty value means something").c_str());
+        expect(found != choices.end() && found->kind == core::CommandChoiceKind::fill,
+               (std::string(empty_value) + " stages the input when only picked (#2218)").c_str());
+        const auto typed = choices_for(empty_value);
+        const auto again = std::ranges::find(typed, empty_value, &core::CommandChoice::command);
+        expect(again != typed.end() && again->kind == core::CommandChoiceKind::execute,
+               (std::string(empty_value) + " runs when the input already says it (#2218)").c_str());
     }
+    expect(first_choice_is("se root=", "se root=", core::CommandChoiceKind::execute),
+           "a typed short-name line is kept and runs as typed (#2218)");
     expect(first_choice_is("set display=g", "set display=grid", core::CommandChoiceKind::execute),
            "a refused typed line keeps the candidate it matches first (#1527)");
     const auto refused = choices_for("set so=abc");

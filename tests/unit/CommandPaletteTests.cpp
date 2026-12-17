@@ -2243,6 +2243,38 @@ void verify_font_family_locales()
                                             "set guifont=BIZ UDゴシック", "set guifont=Consolas"},
            "every localized family name is a candidate once");
 }
+// 値を取る候補（`set root=`）は、Enter でもクリックでも選ぶだけでは設定も書き込みも動かない。
+// もう一度の Enter で実行する（#2218・D161）。
+void verify_palette_valued_paths()
+{
+    Editing again;
+    auto &picker = again.controller();
+    static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(picker.apply_frame(app::CommandText{":set root=C:\\proj"}));
+    static_cast<void>(picker.apply_frame(app::SubmitCommand{}));
+    const auto before = again.settings().writes();
+    static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(picker.apply_frame(app::CommandText{":set root"}));
+    const auto picked = picker.apply_frame(app::SubmitCommand{});
+    expect(picked.command_palette.has_value() && picked.command_line.has_value() &&
+               picked.command_line.value().text == ":set root=" &&
+               again.settings().writes() == before && picked.settings.root.has_value(),
+           "Enter on a valued candidate stages it and keeps the value and the file (#2218)");
+    const auto ran = picker.apply_frame(app::SubmitCommand{});
+    expect(!ran.command_palette.has_value() && again.settings().writes() == before + 1 &&
+               !ran.settings.root.has_value(),
+           "Enter on the staged line runs it and clears the value (#2218)");
+    Editing clicking;
+    auto &mouse = clicking.controller();
+    static_cast<void>(mouse.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(mouse.apply_frame(app::CommandText{":set root"}));
+    const auto clicked = mouse.apply_frame(app::ActivateCommandChoice{0});
+    expect(clicked.command_palette.has_value() && clicked.command_line.has_value() &&
+               clicked.command_line.value().text == ":set root=" &&
+               clicking.settings().writes() == 0,
+           "clicking a valued candidate stages it and writes nothing (#2218)");
+}
+
 } // namespace
 
 void verify_command_palette()
@@ -2296,5 +2328,6 @@ void verify_command_palette()
     verify_font_choice_marks();
     verify_font_family_reading();
     verify_font_family_locales();
+    verify_palette_valued_paths();
 }
 } // namespace nenenib::tests
