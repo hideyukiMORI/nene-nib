@@ -113,7 +113,8 @@ void verify_names()
     expect(core::command_completions("q") ==
                std::vector<std::string>{"quit", "quit!", "qall", "qall!", "quitall", "quitall!"},
            "quit and forced quit share the command catalog");
-    expect(core::command_completions("w") == std::vector<std::string>{"write", "wq"},
+    expect(core::command_completions("w") ==
+               std::vector<std::string>{"write", "wq", "wall", "wqall"},
            "the same table produces save completion");
     expect(core::command_completions("wq!").empty() && core::command_completions("write!").empty(),
            "a bang that keeps the same condition is not listed as a separate command");

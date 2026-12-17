@@ -521,9 +521,10 @@ void verify_operation_choices()
                "保存|いまのファイルに上書きします|Ctrl+S",
            "a row shows the name, the description and the key label");
     const auto saved = japanese_choices("ほぞん", EditMode::ordinary);
-    expect(operations_of(saved) ==
-               std::vector<Operation>{EditorOperation::save, EditorOperation::save_as},
-           "the reading finds save and save as, the closer one first");
+    expect(operations_of(saved) == std::vector<Operation>{EditorOperation::save,
+                                                          EditorOperation::save_all,
+                                                          EditorOperation::save_as},
+           "the reading finds save, save all and save as, the closer one first");
     const auto keyed = japanese_choices("ctrl+s", EditMode::ordinary);
     // Ctrl+Space（補完・ADR 0190 の決定 5）も ctrl+s に当たり、短い鍵なので間に入る。
     expect(keyed.size() >= 3 && keyed.at(0).operation == EditorOperation::save &&
@@ -571,8 +572,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{87, 83, 81, 83} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{85, 81, 79, 81},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{88, 84, 82, 84} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{86, 82, 80, 82},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},

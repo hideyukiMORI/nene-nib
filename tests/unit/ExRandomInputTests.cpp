@@ -811,10 +811,23 @@ void verify_controller_trials()
     }
 }
 
-// 窓を閉じる Ex は最後のタブで closing の印を立てるだけで、タブも本文も残る（D22）。
+// 窓を閉じる Ex は最後のタブで closing の印を立てるだけで、タブも本文も残る（D22）。`:qa` の族は
+// タブを閉じずに窓を閉じる頼みを立てる（D160 の 1・#2202）。
 void verify_closing_commands_only_mark()
 {
-    for (const std::string_view command : {"q", "quit!", "wq", "x", "exit", "qa", "qa!", "quitall"})
+    for (const std::string_view command : {"qa", "qa!", "quitall"})
+    {
+        Editing editing;
+        open_vim_document(editing, "abc");
+        static_cast<void>(editing.controller().apply(app::VimKeyPress{core::VimCharacter{U':'}}));
+        static_cast<void>(editing.controller().apply(app::CommandText{std::string(command)}));
+        const auto submitted = editing.controller().apply(app::SubmitCommand{});
+        const auto frame = editing.controller().frame();
+        expect(!submitted.closing && submitted.window_quit.has_value() && frame.tabs.size() == 1 &&
+                   vim_body(frame) == "abc",
+               "a quit all Ex command only asks to close the window and keeps the tab");
+    }
+    for (const std::string_view command : {"q", "quit!", "wq", "x", "exit"})
     {
         Editing editing;
         open_vim_document(editing, "abc");
