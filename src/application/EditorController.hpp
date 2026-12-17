@@ -1894,6 +1894,10 @@ class EditorController final
     // ある未保存のタブを書く。書けないタブがあっても残りを書き、最後に 1 行知らせる。quit なら
     // 残りが無いときだけ窓を閉じる。真なら未保存のタブが 1 つも残っていない。
     [[nodiscard]] bool write_tabs(const SaveEveryTab &intent);
+    // 見ているタブの問いを立てたか（立てたら続き rest を添えてある）。
+    [[nodiscard]] bool asked_about_active(const SaveEveryTab &intent);
+    // 帯の順に全部のタブを書いて 1 行知らせる（見ているタブの確かめは済んでいる）。
+    void write_every_tab(const SaveEveryTab &intent);
     // 書けなかったタブの知らせの材料（名前の前・名前・名前の後ろ）。名前は named_line が 1 行に
     // 収まるよう切る。Vim の報せの形（E141・`:w` の失敗の文）は訳さない。
     using TabMiss = std::tuple<std::string, std::string, std::string>;

@@ -10,6 +10,7 @@
 #include "EditorControllerDetail.hpp"
 #include "FileFailure.hpp"
 #include "OutsideChange.hpp"
+#include "OutsideQuestion.hpp"
 #include "SaveDocument.hpp"
 #include "SaveEveryTab.hpp"
 #include "UiMessage.hpp"
@@ -55,20 +56,45 @@ void EditorController::accept(const SaveEveryTab &intent)
 
 bool EditorController::write_tabs(const SaveEveryTab &intent)
 {
-    // 見ているタブを最初に片付ける（外の変更の問いは今の `:w` と同じ・D160 の 2）。問いを立てたら
-    // 何も書かない。取消なら残りも書かず、ほかの答えの後に ui が続き（rest）を送る。
-    const std::optional<core::FilePath> active = state_.document().path;
-    if (!intent.active_answered && active.has_value() &&
-        active_document_view().save_state == core::SaveState::modified &&
-        !guarded_save(SaveDocument{active.value(), state_.document().encoding}))
+    if (asked_about_active(intent))
     {
-        auto question = state_.outside_question().value();
-        question.rest = SaveEveryTab{intent.quit, intent.vim_messages, true};
-        state_ = state_.with_outside_question(std::move(question));
         return false;
     }
-    // 帯の順に書く。タブは増えも減りもしないので位置はずれない。書けないタブの後も残りを書く
-    // （Vim と同じ）。
+    write_every_tab(intent);
+    const bool clean = !next_unsaved_tab(documents(), 0).has_value();
+    // `:wqa` `:xa` は残りが 1 つでもあれば閉じない（書けた物は書いたまま・Vim と同じ）。
+    if (intent.quit && clean)
+    {
+        quit_window(WindowQuit::checked);
+    }
+    return clean;
+}
+
+// 見ているタブを最初に片付ける（外の変更の問いは今の `:w` と同じ・D160 の 2）。問いを立てたら
+// 何も書かない。取消なら残りも書かず、ほかの答えの後に ui が続き（rest）を送る。
+bool EditorController::asked_about_active(const SaveEveryTab &intent)
+{
+    const std::optional<core::FilePath> active = state_.document().path;
+    if (intent.active_answered || !active.has_value() ||
+        active_document_view().save_state != core::SaveState::modified ||
+        guarded_save(SaveDocument{active.value(), state_.document().encoding}))
+    {
+        return false;
+    }
+    std::optional<OutsideQuestion> question = state_.outside_question();
+    if (!question.has_value())
+    {
+        return false;
+    }
+    question.value().rest = SaveEveryTab{intent.quit, intent.vim_messages, true};
+    state_ = state_.with_outside_question(std::move(question).value());
+    return true;
+}
+
+// 帯の順に書く。タブは増えも減りもしないので位置はずれない。書けないタブの後も残りを書く
+// （Vim と同じ）。
+void EditorController::write_every_tab(const SaveEveryTab &intent)
+{
     std::size_t written = 0;
     std::size_t left = 0;
     std::optional<TabMiss> first_miss;
@@ -87,13 +113,6 @@ bool EditorController::write_tabs(const SaveEveryTab &intent)
         written += outcome.value() ? 1U : 0U;
     }
     tell_tabs_written(intent, written, left, first_miss);
-    const bool clean = !next_unsaved_tab(documents(), 0).has_value();
-    // `:wqa` `:xa` は残りが 1 つでもあれば閉じない（書けた物は書いたまま・Vim と同じ）。
-    if (intent.quit && clean)
-    {
-        quit_window(WindowQuit::checked);
-    }
-    return clean;
 }
 
 std::expected<bool, EditorController::TabMiss> EditorController::write_tab_at(std::size_t position,
