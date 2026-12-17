@@ -736,9 +736,12 @@ enum class UiMessage : std::uint16_t
     notice_no_working_folder,
     // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
     status_zen_line,
+    // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。
+    status_zen_characters,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
-inline constexpr std::size_t ui_message_count = std::to_underlying(UiMessage::status_zen_line) + 1U;
+inline constexpr std::size_t ui_message_count =
+    std::to_underlying(UiMessage::status_zen_characters) + 1U;
 } // namespace nenenib::core

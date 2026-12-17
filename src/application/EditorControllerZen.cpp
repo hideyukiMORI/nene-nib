@@ -4,10 +4,14 @@
 // か所 （apply が zen_ のときだけ note_zen_escape を呼ぶ）。
 #include "EditorController.hpp"
 
+#include "CharacterCount.hpp"
 #include "EditorControllerDetail.hpp"
 #include "EditorOperation.hpp"
 #include "VimSpecialKey.hpp"
 
+#include <cstddef>
+#include <optional>
+#include <utility>
 #include <variant>
 
 namespace nenenib::application
@@ -37,6 +41,11 @@ core::ZenMode EditorController::zen() const noexcept
     return zen_;
 }
 
+void EditorController::hold_zen_escape(bool repeated) noexcept
+{
+    zen_escape_repeated_ = repeated;
+}
+
 void EditorController::accept(const ToggleZen &)
 {
     zen_escapes_ = 0;
@@ -57,7 +66,8 @@ void EditorController::accept(const ToggleZen &)
 // 読まない。operation_request は begin_intent の後に立てるので、この意図の配達に載る。
 void EditorController::note_zen_escape(const EditorIntent &intent)
 {
-    if (detail::not_user_operation(intent))
+    // 押し続けの連打の Esc は数を保つ（数えず、数え直しもしない）。
+    if (detail::not_user_operation(intent) || std::exchange(zen_escape_repeated_, false))
     {
         return;
     }
@@ -95,5 +105,22 @@ bool EditorController::quiet_escape(const EditorIntent &intent) const
                !signature_tip_.has_value() && state_.selection().anchor == state_.selection().caret;
     }
     return false;
+}
+
+std::optional<std::size_t> EditorController::zen_characters()
+{
+    if (zen_ == core::ZenMode::off)
+    {
+        return std::nullopt;
+    }
+    const AutosaveId document = state_.autosave_ids().at(state_.active_tab());
+    const std::size_t revision = state_.history().revision();
+    if (!zen_count_.has_value() || !(zen_count_.value().document == document) ||
+        zen_count_.value().revision != revision)
+    {
+        zen_count_ =
+            ZenCharacterCount{document, revision, core::document_character_count(state_.text())};
+    }
+    return zen_count_.value().count;
 }
 } // namespace nenenib::application

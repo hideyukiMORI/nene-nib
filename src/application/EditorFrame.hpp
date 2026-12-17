@@ -232,6 +232,9 @@ struct EditorFrame
     // Zen か（ADR 0208 の決定 1）。renderer は on のとき帯・ステータスバー・行番号の地を描かず、
     // core の Zen の配置（zen_body・zen_status_bar）で本文と下の 1 行を描く。
     core::ZenMode zen = core::ZenMode::off;
+    // Zen の下の 1 行の右の字数（決定 7・改行を除くコードポイント）。Zen でないときと 1 MiB を
+    // 超える本文では値なし。
+    std::optional<std::size_t> zen_characters{};
 };
 
 // 変換中か（本文と入力行のどちらかに変換がある・ADR 0061 の決定 4）。ui が変換中かを見るのは

@@ -815,5 +815,6 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_no_working_folder,
      "No folder (the document is untitled and no root is set)"},
     {UiMessage::status_zen_line, "Line {0}"},
+    {UiMessage::status_zen_characters, "{0} chars"},
 }};
 } // namespace nenenib::core

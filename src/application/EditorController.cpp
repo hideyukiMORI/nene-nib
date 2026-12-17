@@ -1580,6 +1580,7 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.typed = typed_serial_;
     result.idle_play = idle_play_view();
     result.zen = zen_;
+    result.zen_characters = zen_characters();
 }
 
 std::optional<SyntaxStateCache> &EditorController::syntax_cache(core::PaneSide side) noexcept

@@ -5,6 +5,7 @@
 // 回で出る数え（決定 7）の契約。
 #include "BodyLayout.hpp"
 #include "CancelSelection.hpp"
+#include "CharacterCount.hpp"
 #include "CommandLayout.hpp"
 #include "DevicePixels.hpp"
 #include "EditMode.hpp"
@@ -14,6 +15,7 @@
 #include "EditorFrame.hpp"
 #include "EditorOperation.hpp"
 #include "EditorSettings.hpp"
+#include "EndSession.hpp"
 #include "FontSize.hpp"
 #include "InsertText.hpp"
 #include "LayoutRect.hpp"
@@ -25,6 +27,7 @@
 #include "ScrollLines.hpp"
 #include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
+#include "SessionEnd.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "StatusBarHit.hpp"
@@ -46,6 +49,7 @@
 #include "ZenLayout.hpp"
 #include "ZenMode.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -85,10 +89,34 @@ void verify_zen_body_wide()
                "the zen body leaves the same margin on both sides");
         expect(core::width_of(zen.gutter) == 0 && zen.gutter.left == zen.content.left,
                "the zen body has no gutter");
-        expect(zen.band.top == plain.band.top && zen.band.bottom == plain.band.bottom &&
-                   zen.content.top == plain.content.top && zen.line_height == plain.line_height &&
-                   zen.visible_lines == plain.visible_lines,
-               "the zen body keeps the rows of the one-pane body");
+        expect(zen.line_height == plain.line_height && zen.caret_width == plain.caret_width,
+               "the zen body keeps the line height of the one-pane body");
+        // 上の空きは窓の高さの 12%（900 は 108 画素で 48〜160 DIP の間）、下は帯の 16 DIP 上。
+        const auto line_top = 900 - core::to_pixels(38, dpi);
+        expect(zen.band.top == 108 && zen.content.top == 108 &&
+                   zen.band.bottom == line_top - core::to_pixels(16, dpi) &&
+                   zen.visible_lines ==
+                       static_cast<std::size_t>((zen.band.bottom - 108) / zen.line_height),
+               "the zen body starts 12 percent down and stops 16 DIP above the line");
+    }
+}
+
+// 上の空きは 48〜160 DIP に収め、本文が 5 行入らない低い窓では帯の下まで詰める。
+void verify_zen_body_heights()
+{
+    const auto font = core::default_font_size();
+    for (const auto dpi : {96U, 144U})
+    {
+        const auto tall = core::zen_body(client_of(1600, 3000), dpi, font, advance);
+        const auto short_one = core::zen_body(client_of(1600, 420), dpi, font, advance);
+        expect(tall.band.top == core::to_pixels(160, dpi) &&
+                   short_one.band.top == std::max(core::to_pixels(48, dpi), 50),
+               "the space above the zen body stays between 48 and 160 DIP");
+        const auto low = core::zen_body(client_of(1600, 150), dpi, font, advance);
+        const auto floor = core::body_band(1600, 150, dpi).top;
+        const auto room = low.band.bottom - (5 * low.line_height);
+        expect(low.band.top == std::max(room, floor) && low.band.top < core::to_pixels(48, dpi),
+               "a low window closes the space above so that five rows fit");
     }
 }
 
@@ -173,20 +201,20 @@ void verify_zen_status_bar()
         const auto body =
             core::zen_body(client_of(1600, 900), dpi, core::default_font_size(), advance);
         const auto line = core::zen_status_bar(status, body, dpi);
-        expect(line.band == core::LayoutRect{body.band.left, status.band.top, body.band.right,
-                                             status.band.bottom},
-               "the zen line spans the zen body above the window bottom");
+        expect(line.band == core::LayoutRect{body.band.left, 900 - core::to_pixels(38, dpi),
+                                             body.band.right, 900 - core::to_pixels(10, dpi)},
+               "the zen line is 28 DIP high, spans the zen body and floats 10 DIP up");
         bool none = true;
         for (std::int32_t x = 0; x < 1600; x += 5)
         {
             none = none &&
-                   core::status_bar_hit(line, x, status.band.top + 2) == core::StatusBarHit::none;
+                   core::status_bar_hit(line, x, line.band.top + 2) == core::StatusBarHit::none;
         }
         expect(none, "nothing on the zen line can be pressed");
         const auto command = core::command_layout(line, dpi, 4);
-        expect(command.input == line.band &&
-                   command.visible_rows == core::command_layout(status, dpi, 4).visible_rows,
-               "the input line fills the zen line and keeps the completion rows");
+        expect(command.input == line.band && command.visible_rows == 4 &&
+                   command.panel.bottom == line.band.top,
+               "the input line fills the zen line and the completions sit on it");
     }
 }
 
@@ -330,11 +358,153 @@ void verify_vim_escapes()
     expect(controller.frame().vim_mode == core::VimMode::normal,
            "the counted Esc keeps its vim meaning");
 }
+
+// 折り返す文書でも、出入りで見えている先頭の行とキャレットが跳ばない（幅が変わって画面行の数が
+// 変わっても同じ）。
+void verify_zen_keeps_wrapped_view()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{5, core::TextViewGeometry{100, 20, 96}, 1200, 800});
+    std::string text;
+    for (char letter = 'a'; letter < 'm'; ++letter)
+    {
+        text.append(25, letter);
+        text.push_back('\n');
+    }
+    applied(controller, app::InsertText{text});
+    const auto before = controller.frame();
+    expect(before.lines.front().screen_rows == 3, "the lines wrap in the plain window");
+    applied(controller, app::ToggleZen{});
+    const auto inside = controller.apply_frame(
+        app::VisibleLines{5, core::TextViewGeometry{200, 20, 96}, 1200, 800});
+    expect(inside.first_visible == before.first_visible &&
+               inside.caret.position == before.caret.position,
+           "entering zen keeps the first wrapped line and the caret");
+    applied(controller, app::ToggleZen{});
+    const auto after = controller.apply_frame(
+        app::VisibleLines{5, core::TextViewGeometry{100, 20, 96}, 1200, 800});
+    expect(after.first_visible == before.first_visible &&
+               after.caret.position == before.caret.position,
+           "leaving zen keeps the first wrapped line and the caret");
+}
+
+[[nodiscard]] core::EditorSettings tree_settings()
+{
+    auto settings = core::default_editor_settings();
+    settings.explorer = true;
+    settings.explorer_width = 400;
+    return settings;
+}
+
+// 木を開いたまま Zen で窓を閉じても、Zen でなく閉じたときと同じ物を書く（設定は書かない）。
+// 起こし直すと木と幅が戻り、Zen ではない（割りはどちらの道でも窓の中だけの値）。
+void verify_zen_restart_restores()
+{
+    Editing plain{SettingsReading{tree_settings()}};
+    Editing zen{SettingsReading{tree_settings()}};
+    for (Editing *editing : {&plain, &zen})
+    {
+        applied(editing->controller(), app::VisibleLines{10});
+        applied(editing->controller(), app::SplitPane{core::SplitLayout::vertical});
+    }
+    applied(zen.controller(), app::ToggleZen{});
+    applied(zen.controller(), app::ToggleExplorer{});
+    for (Editing *editing : {&plain, &zen})
+    {
+        applied(editing->controller(), app::EndSession{app::SessionEnd::window_closed});
+    }
+    const auto listed = [](Editing &editing)
+    {
+        const auto &written = editing.session().written();
+        return written.has_value() ? written.value().tabs.size() : std::size_t{99};
+    };
+    expect(zen.settings().writes() == 0 && plain.settings().writes() == 0 &&
+               zen.session().writes() == plain.session().writes() && listed(zen) == listed(plain),
+           "closing in zen writes the same as closing outside it and no settings");
+    Editing again{SettingsReading{tree_settings()}};
+    applied(again.controller(), app::VisibleLines{10});
+    const auto frame = again.controller().frame();
+    const auto width = again.controller().explorer_width();
+    expect(frame.zen == core::ZenMode::off && frame.explorer.has_value() && width.has_value() &&
+               width.value().dips == std::optional<std::int32_t>{400},
+           "the next window starts outside zen with the tree at its width");
+}
+
+// Zen の間は隠れた木へ焦点を移す鍵（Ctrl+Shift+E）が何も変えない（焦点も設定も・決定 3）。
+void verify_zen_tree_key_does_nothing()
+{
+    Editing editing{SettingsReading{tree_settings()}};
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{10});
+    applied(controller, app::ToggleZen{});
+    applied(controller, app::ToggleExplorer{});
+    applied(controller, app::ToggleExplorer{});
+    expect(editing.settings().writes() == 0 && !controller.explorer_focused() &&
+               controller.frame().settings.explorer,
+           "the tree key in zen neither moves the focus nor writes the settings");
+    const auto back = controller.apply_frame(app::ToggleZen{});
+    expect(back.explorer.has_value() && !controller.explorer_focused(),
+           "leaving zen shows the tree without the focus");
+    Editing closed;
+    applied(closed.controller(), app::ToggleZen{});
+    applied(closed.controller(), app::ToggleExplorer{});
+    expect(closed.settings().writes() == 0 && !closed.controller().frame().settings.explorer,
+           "the tree key in zen does not open a closed tree");
+}
+
+// 押し続けの自動の連打の Esc は 2 回目に数えず、数え直しもしない（決定 7）。
+void verify_repeated_escapes()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    type_lines(controller);
+    applied(controller, app::ToggleZen{});
+    expect(!asks_leave(controller.apply(app::CancelSelection{})), "the first Esc is counted");
+    bool held = false;
+    for (int repeat = 0; repeat < 3; ++repeat)
+    {
+        controller.hold_zen_escape(true);
+        held = held || asks_leave(controller.apply(app::CancelSelection{}));
+    }
+    expect(!held, "Esc repeated by holding the key is not the second Esc");
+    controller.hold_zen_escape(false);
+    expect(asks_leave(controller.apply(app::CancelSelection{})),
+           "a new press after holding is the second Esc");
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    applied(controller, app::ToggleZen{});
+    applied(controller, vim(core::VimSpecialKey::escape));
+    controller.hold_zen_escape(true);
+    expect(!asks_leave(controller.apply(vim(core::VimSpecialKey::escape))),
+           "a held Esc in vim is not the second Esc either");
+}
+
+// 字数は改行を除くコードポイント。Zen の間だけ数え、1 MiB を超える本文では出さない（決定 7）。
+void verify_zen_characters()
+{
+    expect(core::character_count("a\r\n\xC3\xA9\xE6\x97\xA5\n") == 3 &&
+               core::character_count("") == 0,
+           "characters are code points without line breaks");
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{3});
+    applied(controller, app::InsertText{"ab\n\xE6\x97\xA5\xE6\x9C\xAC\nx"});
+    expect(!controller.frame().zen_characters.has_value(), "outside zen nothing is counted");
+    applied(controller, app::ToggleZen{});
+    expect(controller.frame().zen_characters == std::optional<std::size_t>{5},
+           "zen counts the characters of the document");
+    applied(controller, app::InsertText{"\xC3\xA9"});
+    expect(controller.frame().zen_characters == std::optional<std::size_t>{6},
+           "an edit counts again");
+    applied(controller, app::InsertText{std::string(core::character_count_limit_bytes, 'a')});
+    expect(!controller.frame().zen_characters.has_value(), "a document over 1 MiB shows no count");
+}
 } // namespace
 
 void verify_zen_scope()
 {
     verify_zen_body_wide();
+    verify_zen_body_heights();
     verify_zen_body_narrow();
     verify_zen_body_estimate_and_fullscreen();
     verify_zen_pane_layouts();
@@ -344,5 +514,10 @@ void verify_zen_scope()
     verify_zen_keeps_view();
     verify_ordinary_escapes();
     verify_vim_escapes();
+    verify_zen_keeps_wrapped_view();
+    verify_zen_restart_restores();
+    verify_zen_tree_key_does_nothing();
+    verify_repeated_escapes();
+    verify_zen_characters();
 }
 } // namespace nenenib::tests

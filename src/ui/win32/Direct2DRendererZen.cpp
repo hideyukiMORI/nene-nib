@@ -34,7 +34,8 @@ namespace
 // 下の 1 行の項目の間（ASCII の空白・CNF-016 は日本語の空白も拒む）。
 constexpr std::string_view zen_line_gap = "    ";
 
-// モード（Vim のときだけ）・行・録画中のマクロを並べた 1 行（決定 6）。字数は出さない（決定 9）。
+// モード（Vim のときだけ）・行・録画中のマクロを並べた 1 行（決定 6）。字数は右に別に書く（決定
+// 7）。
 [[nodiscard]] std::string zen_line_text(const application::EditorFrame &frame)
 {
     std::string text;
@@ -110,9 +111,8 @@ void Direct2DRenderer::draw_zen_window(const application::EditorFrame &frame,
 {
     // 帯・ステータスバー・余白は本文の地のまま（決定 6）。
     fill(core::LayoutRect{0, 0, shape.width, shape.height}, frame.palette.background);
-    // 全面プレビュー（Markdown のプレビューだけの面）も同じ 80 桁の枠に描く。
-    const core::LayoutRect column{shape.body.band.left, 0, shape.body.band.right, shape.height};
-    draw_body_area(frame, column, shape.panes, shape.guide);
+    // 全面プレビュー（Markdown のプレビューだけの面）も同じ 80 桁の列（zen_body）に描く。
+    draw_body_area(frame, shape.body.band, shape.panes, shape.guide);
     draw_zen_line(frame, shape.status);
 }
 
@@ -142,5 +142,13 @@ void Direct2DRenderer::draw_zen_line(const application::EditorFrame &frame,
         break;
     }
     write_status(zen_line_text(frame), guide_note_format_.Get(), line.band, frame.palette.muted);
+    // 字数は 1 行の右（決定 7）。1 MiB を超える本文では値が無く、出さない。
+    if (frame.zen_characters.has_value())
+    {
+        write_right(core::ui_text_filled(core::UiMessage::status_zen_characters, frame.language,
+                                         {std::to_string(frame.zen_characters.value())}),
+                    guide_note_format_.Get(), core::command_row_label(line.band, dpi_),
+                    frame.palette.muted);
+    }
 }
 } // namespace nenenib::ui::win32

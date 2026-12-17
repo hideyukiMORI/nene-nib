@@ -85,8 +85,8 @@ void verify_columns()
         }
     }
     expect(
-        core::ui_message_count == 613,
-        "the table has 613 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+        core::ui_message_count == 614,
+        "the table has 614 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
         "project search mark 1 of #1003, the project search face 8 of #1763, the "
         "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
         "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -108,10 +108,10 @@ void verify_columns()
         "#2205, explorer search 1 #2119, #2166 13, explorer refresh 2 #2226, vim indent rows 6 "
         "and clipboard row 2 #1991, file operations 10+25 #1014, comment 2+2 #2150, fullscreen 2 "
         "#2234, retab 4+3 #2231, drag text 2+1 #2186, snippets 2 #2258, quick suggest 4 #2257, "
-        "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, zen 2+1 "
+        "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, zen 2+2 "
         "#2322)");
-    expect(placed == 94,
-           "94 messages take placeholders (T1a 26, the search progress 3, the "
+    expect(placed == 95,
+           "95 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
@@ -120,7 +120,7 @@ void verify_columns()
            "file names and the 2 applied counts and the 2 refused file names of #2004, the "
            "quick fix empty of #2005, mark #1932, 2 folder notices #2102, 1 #2119, 2 questions "
            "#2166, 17 file operations #1014, the comment limit 1 #2150, 2 retab notices #2231, the "
-           "drop limit 1 #2186, 9 user snippet notices #2264, the zen line 1 #2322)");
+           "drop limit 1 #2186, 9 user snippet notices #2264, the zen line and count 2 #2322)");
 }
 
 // 言語ごとの列を、その言語で読む。

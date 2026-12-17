@@ -765,5 +765,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_no_working_folder,
      "フォルダがありません（無題の文書で、root もありません）"},
     {UiMessage::status_zen_line, "{0} 行目"},
+    {UiMessage::status_zen_characters, "{0} 字"},
 }};
 } // namespace nenenib::core

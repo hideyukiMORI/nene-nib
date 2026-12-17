@@ -692,5 +692,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::palette_mark_messages, "消息"},
     {UiMessage::notice_no_working_folder, "没有文件夹（文档未命名，也未设置 root）"},
     {UiMessage::status_zen_line, "第 {0} 行"},
+    {UiMessage::status_zen_characters, "{0} 字"},
 }};
 } // namespace nenenib::core

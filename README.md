@@ -376,7 +376,7 @@ records in `docs/quality/`.
   with the tab bar, status bar and explorer still shown; F11, a double-click on the bar or □ goes back (maximized
   if it was), and closing while full screen remembers the place from before.
   *New in 1.5.0*: Zen mode ("Toggle Zen Mode" in F1, in either mode) hides the tab bar, status bar, line numbers,
-  explorer and minimap and centers the text at 80 columns with one small line at the bottom (mode, line, notices
+  explorer and minimap and centers the text at 80 columns with one small line at the bottom (mode, line, character count, notices
   and the `:` line); pressing a do-nothing Esc twice comes back. It works apart from full screen and is never saved
   ([ADR 0208](docs/adr/0208-zen-hides-the-chrome-through-the-same-layout-functions-and-is-never-saved.md)).
   *New in 1.4.0*: idle play — after about 5 minutes untouched on the start screen, one of the plays turned

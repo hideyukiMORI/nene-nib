@@ -179,10 +179,10 @@ The settings listed here are saved and are still in effect when you start Nib ag
 ## Zen mode
 
 - **Toggle Zen Mode** in **All Commands** (`F1`, in both Basic mode and Vim mode) hides the tab bar, the status bar, the line numbers, the explorer, and the minimap, and shows the text in the middle of the window, 80 columns wide. In a narrow window it takes the width minus a small margin on each side.
-- Only a small line stays at the bottom: the mode in Vim mode, the caret line ("Line 5"), and the mark while a macro is recorded. Notices such as a save or a search hit, and the `:` and `/` input lines, appear in the same place.
-- Choose **Toggle Zen Mode** again, or press `Esc` twice when it does nothing, to come back (in Vim mode, `Esc` in NORMAL with no command waiting; in Basic mode, `Esc` with no selection). Another key or a click in between starts the count again.
+- Only a small line stays at the bottom: the mode in Vim mode, the caret line ("Line 5"), and the mark while a macro is recorded. The character count of the document ("1234 chars", line breaks not counted) sits on the right; it is not shown for a document over 1 MiB. Notices such as a save or a search hit, and the `:` and `/` input lines, appear in the same place.
+- Choose **Toggle Zen Mode** again, or press `Esc` twice when it does nothing, to come back (in Vim mode, `Esc` in NORMAL with no command waiting; in Basic mode, `Esc` with no selection). Another key or a click in between starts the count again. The repeats of a held `Esc` key are not counted as the second press. The `Esc` that leaves INSERT is not counted either, so pressing `Esc` twice from INSERT keeps Zen mode.
 - When the window is split, only the side you are working in is shown. The split comes back when you leave. When only the Markdown preview is shown, the preview uses the same width.
-- The explorer and minimap settings do not change while they are hidden. They come back as they were.
+- The explorer and minimap settings do not change while they are hidden. They come back as they were. In Zen mode, `Ctrl+Shift+E` (move to the explorer) does nothing.
 - You can move the window by dragging the top edge (where the tab bar was). To close or maximize, use `Alt+F4` or `Win+Up`, or leave Zen mode first.
 - Zen mode and full screen (`F11`) switch separately. With both on, the text sits in the middle of the whole monitor.
 - Zen mode is not saved. The next start always begins in the usual layout.

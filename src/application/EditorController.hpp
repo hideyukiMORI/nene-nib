@@ -274,6 +274,7 @@
 #include "VisualTextView.hpp"
 #include "WindowActivated.hpp"
 #include "WindowMemory.hpp"
+#include "ZenCharacterCount.hpp"
 #include "ZenMode.hpp"
 
 #include <cstddef>
@@ -484,6 +485,9 @@ class EditorController final
     // Zen か（ADR 0208 の決定 1）。窓が本文の枠・帯・ステータスの配置を Zen
     // の関数へ分けるのに読む口。
     [[nodiscard]] core::ZenMode zen() const noexcept;
+    // 押し続けの自動の連打の Esc か（WM_KEYDOWN の前の状態のビット・ADR 0208 の決定 7）。ui が
+    // 鍵を送る前に置き、次の意図の入口で読んで消す。連打の Esc は Zen を出る数に入れない。
+    void hold_zen_escape(bool repeated) noexcept;
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
     // （MessageBox・ShutdownBlockReason・ファイルの選択）を引く口で、frame を作らずに読む。
     // 起動で窓を置く記録（ADR 0199 の決定 6）。「覚える」で記録があるときだけ値を持ち、ui が
@@ -921,6 +925,9 @@ class EditorController final
     void note_zen_escape(const EditorIntent &intent);
     // 数える Esc か（受ける前の状態で決める・決定 7）。
     [[nodiscard]] bool quiet_escape(const EditorIntent &intent) const;
+    // Zen の下の 1 行の字数（決定 7）。Zen でなければ数えず値なし。文書か改訂番号が変わったとき
+    // だけ数え直し、ほかは覚えた値。
+    [[nodiscard]] std::optional<std::size_t> zen_characters();
     // 「覚えるか」を置いて window.v1 をその場で書く（読む → restore を変える → 書く・決定 3）。
     // 書けなければ 1 行知らせる（settings_unsaved）。
     void set_restore_window(bool restore);
@@ -3029,6 +3036,8 @@ class EditorController final
     // Zen の状態と、続けて打った待ちの無い Esc の数（ADR 0208 の決定 1・7）。保存しない。
     core::ZenMode zen_ = core::ZenMode::off;
     std::uint8_t zen_escapes_ = 0;
+    bool zen_escape_repeated_ = false;
+    std::optional<ZenCharacterCount> zen_count_;
     // 最後の frame の見えている論理行の数（add_minimap が面の範囲に使った値・決定 5 の追補）と、
     // 面を押したときのその値（ドラッグの間は押したときの値で送り、折り返しで見えている行の数が
     // 変わってもドラッグを単調に保つ）。0 は frame がまだ無い。

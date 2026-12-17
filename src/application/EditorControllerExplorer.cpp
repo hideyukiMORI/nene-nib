@@ -166,6 +166,11 @@ std::optional<std::size_t> explorer_row_of(const core::ExplorerTree &tree,
 // persist_settings の 1 本・焦点だけのときは書かない）。消したときの焦点は sync_explorer が外す。
 void EditorController::accept(const ToggleExplorer &)
 {
+    // Zen の間は隠れた木へ焦点を移さず、設定も書かない（ADR 0208 の決定 3）。
+    if (zen_ == core::ZenMode::on)
+    {
+        return;
+    }
     auto settings = state_.settings();
     if (!settings.explorer)
     {
@@ -518,7 +523,8 @@ void EditorController::set_explorer_root(const core::FilePath &folder)
 
 void EditorController::focus_explorer(bool focused)
 {
-    if (state_.explorer().focused == focused)
+    // Zen の間は隠れた木に焦点を置かない（ADR 0208 の決定 3）。
+    if (state_.explorer().focused == focused || (focused && zen_ == core::ZenMode::on))
     {
         return;
     }

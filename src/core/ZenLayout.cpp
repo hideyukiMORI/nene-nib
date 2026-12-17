@@ -5,6 +5,7 @@
 #include "GutterDigits.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 
 namespace nenenib::core
@@ -27,6 +28,23 @@ constexpr float estimated_column_em = 0.6F;
     return static_cast<float>(whole) < raw ? whole + 1 : whole;
 }
 
+// 下の 1 行の帯の上端（bottom は窓の client の下端）。
+[[nodiscard]] std::int32_t line_top(std::int32_t bottom, std::uint32_t dpi) noexcept
+{
+    return bottom - to_pixels(zen_line_lift_dips + zen_line_height_dips, dpi);
+}
+
+// 本文の上端。12% の空きを 48〜160 DIP に収め、本文が 5 行入らなければ floor まで詰める。
+[[nodiscard]] std::int32_t body_top(LayoutRect client, std::int32_t floor, std::int32_t bottom,
+                                    std::uint32_t dpi, std::int32_t line_height) noexcept
+{
+    const std::int32_t wanted = client.top + std::clamp((height_of(client) * zen_top_percent) / 100,
+                                                        to_pixels(zen_top_least_dips, dpi),
+                                                        to_pixels(zen_top_most_dips, dpi));
+    const std::int32_t room = std::max(bottom - (zen_least_rows * line_height), floor);
+    return std::min(wanted, room);
+}
+
 // 帯の右端の幅 0 の矩形。
 [[nodiscard]] LayoutRect collapsed_at(std::int32_t x, const LayoutRect &band) noexcept
 {
@@ -37,24 +55,26 @@ constexpr float estimated_column_em = 0.6F;
 BodyLayout zen_body(LayoutRect client, std::uint32_t dpi, FontSize font_size,
                     float advance) noexcept
 {
-    // 縦と行の高さは普通の 1 枠（欄の桁は読まない）と同じ式から借りる。
-    const BodyLayout whole = body_layout_in(body_band(width_of(client), height_of(client), dpi),
-                                            dpi, font_size, gutter_base_digits);
+    // 行の高さとキャレットの幅は普通の 1 枠（欄の桁は読まない）と同じ式から借りる。上へ詰める
+    // 限りは帯の下（帯は描かないが窓を掴める所として残る・決定 4）。
+    const LayoutRect band = body_band(width_of(client), height_of(client), dpi);
+    const BodyLayout whole = body_layout_in(band, dpi, font_size, gutter_base_digits);
     const std::int32_t width = width_of(client);
     const std::int32_t available = std::max(width - (2 * to_pixels(zen_side_margin_dips, dpi)), 0);
     const std::int32_t text =
         std::min(columns_width(dpi, font_size, advance) + whole.caret_width, available);
     const std::int32_t left = client.left + ((width - text) / 2);
-    const std::int32_t first = whole.content.top;
-    const std::int32_t top = client.top + whole.band.top;
-    const std::int32_t bottom = client.top + whole.band.bottom;
-    const std::int32_t shift = client.top;
+    const std::int32_t floor = client.top + band.top;
+    const std::int32_t bottom =
+        std::max(line_top(client.bottom, dpi) - to_pixels(zen_line_gap_dips, dpi), floor);
+    const std::int32_t top = body_top(client, floor, bottom, dpi, whole.line_height);
+    const std::int32_t rows = (bottom - top) / whole.line_height;
     return BodyLayout{.band = LayoutRect{left, top, left + text, bottom},
-                      .gutter = LayoutRect{left, first + shift, left, bottom},
-                      .content = LayoutRect{left, first + shift, left + text, bottom},
+                      .gutter = LayoutRect{left, top, left, bottom},
+                      .content = LayoutRect{left, top, left + text, bottom},
                       .line_height = whole.line_height,
                       .caret_width = whole.caret_width,
-                      .visible_lines = whole.visible_lines};
+                      .visible_lines = static_cast<std::size_t>(std::max(rows, 0))};
 }
 
 PaneLayouts zen_pane_layouts(LayoutRect client, std::uint32_t dpi, FontSize font_size,
@@ -86,7 +106,9 @@ StatusBarLayout zen_status_bar(const StatusBarLayout &status, const BodyLayout &
                                std::uint32_t dpi) noexcept
 {
     StatusBarLayout zen = status;
-    zen.band = LayoutRect{body.band.left, status.band.top, body.band.right, status.band.bottom};
+    const std::int32_t top = line_top(status.band.bottom, dpi);
+    zen.band = LayoutRect{body.band.left, top, body.band.right,
+                          top + to_pixels(zen_line_height_dips, dpi)};
     const auto start = collapsed_at(zen.band.left, zen.band);
     zen.toggle = start;
     zen.toggle_ordinary = start;
