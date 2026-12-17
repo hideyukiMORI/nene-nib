@@ -171,6 +171,9 @@ enum class EditorOperation : std::uint8_t
     reload_snippets,
     // 外の変更を確かめる（#2327・ADR 0202 の決定 8）。鍵なし（両方のモードの F1 の一覧と Vim の
     // `:checktime` から）。窓が前面に戻ったときと同じ確かめを裏で頼む。
-    check_outside_changes
+    check_outside_changes,
+    // すべて保存（#2202・施主決定 D160 の 4）。鍵なし（両方のモードの F1 の一覧とタブの右クリックの
+    // メニューから・Vim の `:wa` と同じ 1 本）。名前のある未保存のタブを切り替えずに全部書く。
+    save_all
 };
 } // namespace nenenib::core

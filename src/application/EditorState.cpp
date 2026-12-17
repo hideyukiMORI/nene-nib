@@ -701,6 +701,7 @@ EditorState EditorState::with_intent_cleared() const
     next.close_request_ = std::nullopt;
     next.operation_request_ = std::nullopt;
     next.tab_sweep_request_ = std::nullopt;
+    next.window_quit_ = std::nullopt;
     next.display_question_ = false;
     next.outside_question_ = std::nullopt;
     return next;
@@ -863,6 +864,25 @@ EditorState EditorState::with_parked_disk(std::size_t position, std::optional<Fi
     auto bundle = *loaded.value();
     bundle.document.stamp = stamp;
     bundle.document.disk = disk;
+    EditorState next(*this);
+    next.parked_.at(parked_index_of(position)) =
+        std::make_shared<const DocumentState>(std::move(bundle));
+    return next;
+}
+
+EditorState EditorState::with_parked_saved(std::size_t position, Document saved) const
+{
+    const auto loaded =
+        position == active_ || position >= tab_count() ? std::nullopt : loaded_at(position);
+    if (!loaded.has_value())
+    {
+        return *this;
+    }
+    auto bundle = *loaded.value();
+    const auto save_state = save_state_of(saved, bundle.history.content_position());
+    bundle.view = DocumentView{core::tab_title_for(saved.path, save_state, display_language_),
+                               saved.path, saved.encoding, save_state, std::nullopt};
+    bundle.document = std::move(saved);
     EditorState next(*this);
     next.parked_.at(parked_index_of(position)) =
         std::make_shared<const DocumentState>(std::move(bundle));
@@ -1095,6 +1115,18 @@ EditorState EditorState::with_tab_sweep_request(std::optional<TabSweep> sweep) c
 {
     EditorState next(*this);
     next.tab_sweep_request_ = sweep;
+    return next;
+}
+
+const std::optional<WindowQuit> &EditorState::window_quit() const noexcept
+{
+    return window_quit_;
+}
+
+EditorState EditorState::with_window_quit(std::optional<WindowQuit> quit) const
+{
+    EditorState next(*this);
+    next.window_quit_ = quit;
     return next;
 }
 

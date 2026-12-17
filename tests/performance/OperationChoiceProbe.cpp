@@ -8,15 +8,18 @@ namespace nenenib::tests::performance
 {
 namespace
 {
-constexpr std::array<OperationChoiceExpected, 2> expected_0{
+constexpr std::array<OperationChoiceExpected, 3> expected_0{
     {{core::EditorOperation::save, 1U, "保存", 2U, "いまのファイルに上書きします", 14U, "Ctrl+S",
       "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::save_all, 87U, "すべて保存", 5U,
+      "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）", 41U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::save_as, 2U, "名前を付けて保存", 8U, "別の名前のファイルに保存します",
       15U, "Ctrl+Shift+S", "", core::CommandChoiceKind::operate, std::nullopt}}};
 constexpr std::array<OperationChoiceExpected, 0> expected_1{{
 
 }};
-constexpr std::array<OperationChoiceExpected, 87> expected_2{
+constexpr std::array<OperationChoiceExpected, 88> expected_2{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -258,8 +261,11 @@ constexpr std::array<OperationChoiceExpected, 87> expected_2{
       std::nullopt},
      {core::EditorOperation::check_outside_changes, 86U, "外の変更を確かめる", 9U,
       "開いているファイルが外で書き換わっていないか確かめます（:checktime と同じ）", 43U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::save_all, 87U, "すべて保存", 5U,
+      "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）", 41U, "", "",
       core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 83> expected_3{
+constexpr std::array<OperationChoiceExpected, 84> expected_3{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+Shift+O", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -491,8 +497,11 @@ constexpr std::array<OperationChoiceExpected, 83> expected_3{
       std::nullopt},
      {core::EditorOperation::check_outside_changes, 86U, "外の変更を確かめる", 9U,
       "開いているファイルが外で書き換わっていないか確かめます（:checktime と同じ）", 43U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::save_all, 87U, "すべて保存", 5U,
+      "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）", 41U, "", "",
       core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 87> expected_4{
+constexpr std::array<OperationChoiceExpected, 88> expected_4{
     {{core::EditorOperation::paste_html, 22U, "HTML のまま貼り付け", 12U,
       "クリップボードの HTML をタグごと貼ります", 23U, "", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -614,6 +623,9 @@ constexpr std::array<OperationChoiceExpected, 87> expected_4{
       std::nullopt},
      {core::EditorOperation::check_outside_changes, 86U, "外の変更を確かめる", 9U,
       "開いているファイルが外で書き換わっていないか確かめます（:checktime と同じ）", 43U, "", "",
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::save_all, 87U, "すべて保存", 5U,
+      "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）", 41U, "", "",
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::list_operations, 8U, "操作の一覧", 5U, "この一覧を開きます", 9U, "F1",
       "", core::CommandChoiceKind::operate, std::nullopt},
@@ -803,7 +815,7 @@ constexpr std::array<OperationChoiceExpected, 0> expected_9{{
 
 }};
 constexpr std::array<OperationChoiceSample, 10> samples{
-    {{"ほぞん", core::EditMode::ordinary, 1024U, 186368U, expected_0,
+    {{"ほぞん", core::EditMode::ordinary, 1024U, 457728U, expected_0,
       "operation-choice-v1\nreading-"
       "ordinary\nordinary\nほぞん\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68"
       "820d98\n"},
@@ -811,14 +823,14 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nmiss-"
       "ordinary\nordinary\nqqq\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820"
       "d98\n"},
-     {"", core::EditMode::ordinary, 256U, 4000256U, expected_2,
+     {"", core::EditMode::ordinary, 256U, 4068096U, expected_2,
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
-     {"", core::EditMode::vim, 256U, 3824640U, expected_3,
+     {"", core::EditMode::vim, 256U, 3892480U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {" ", core::EditMode::ordinary, 256U, 4000256U, expected_4,
+     {" ", core::EditMode::ordinary, 256U, 4068096U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"cTrL+s", core::EditMode::vim, 1024U, 2013184U, expected_5,

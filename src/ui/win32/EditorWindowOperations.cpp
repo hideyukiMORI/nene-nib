@@ -56,6 +56,7 @@
 #include "RunDiagnosticCommand.hpp"
 #include "RunExplorerAction.hpp"
 #include "SaveDocument.hpp"
+#include "SaveEveryTab.hpp"
 #include "SaveGuard.hpp"
 #include "SaveIdentity.hpp"
 #include "SaveQuestion.hpp"
@@ -268,6 +269,27 @@ void EditorWindow::finish_tab_action(std::optional<std::size_t> close_request, b
     }
 }
 
+// checked は controller が未保存の無いのを確かめた後で、× と同じく exit_plan に従う（未保存が
+// 無いので leave_now）。discarding（`:qa!`）は打った命令が「捨てる」の答えなので、確かめずに閉じ、
+// 残る未保存は捨てたことにする（最後のタブの `:q!` が leave へ直に行くのと同じ・ADR 0133）。
+void EditorWindow::finish_window_quit(std::optional<application::WindowQuit> quit)
+{
+    if (!quit.has_value())
+    {
+        return;
+    }
+    switch (quit.value())
+    {
+    case application::WindowQuit::checked:
+        end_window(application::ExitCause::user_close, application::SessionEnd::window_closed);
+        return;
+    case application::WindowQuit::discarding:
+        leave(application::SessionEnd::window_closed);
+        return;
+    }
+    std::unreachable();
+}
+
 void EditorWindow::announce(const application::EditorDelivery &delivery)
 {
     if (!delivery.document.last_failure.has_value())
@@ -356,10 +378,10 @@ void EditorWindow::save_document()
 
 void EditorWindow::save_document_as()
 {
-    save_chosen(std::nullopt);
+    static_cast<void>(save_chosen(std::nullopt));
 }
 
-void EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
+bool EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
 {
     const auto delivery = controller_.delivery();
     const std::wstring suggested =
@@ -369,16 +391,18 @@ void EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
     const auto chosen = choose_file_to_save(window_, suggested, controller_.display_language());
     if (!chosen.has_value())
     {
-        return;
+        return false;
     }
     application::SaveDocument intent{chosen.value(), delivery.document.encoding};
     intent.answering = answering;
     send(intent);
+    return true;
 }
 
 // 外の変更の問い（ADR 0202 の決定 6）。問いは立てた文書と止めた保存の意図を運ぶ（#2166 のレビュー
 // m1）。名前は問いの保存の経路から出し、答えの意図には立てた文書を添える（間にタブが替わっていたら
-// controller が何もしない）。上書きは止めた保存を確かめを飛ばす印つきで送り直す。
+// controller が何もしない）。上書きは止めた保存を確かめを飛ばす印つきで送り直す。すべてのタブを
+// 書く道の問い（#2202）なら、取消でない答えの後に残りを書く続きを送る（取消なら残りも書かない）。
 void EditorWindow::finish_outside_question(std::optional<application::OutsideQuestion> question)
 {
     if (!question.has_value())
@@ -386,6 +410,14 @@ void EditorWindow::finish_outside_question(std::optional<application::OutsideQue
         return;
     }
     const auto &asked = question.value();
+    if (answer_outside_question(asked) && asked.rest.has_value())
+    {
+        send(asked.rest.value());
+    }
+}
+
+bool EditorWindow::answer_outside_question(const application::OutsideQuestion &asked)
+{
     const SaveQuestion shown = outside_question_shown(asked.change, closing_save_);
     const auto answer =
         ask_save(window_, product_name, shown,
@@ -394,15 +426,14 @@ void EditorWindow::finish_outside_question(std::optional<application::OutsideQue
     {
     case OutsideStep::overwrite:
         send(outside_overwrite(asked));
-        return;
+        return true;
     case OutsideStep::save_elsewhere:
-        save_chosen(asked.document);
-        return;
+        return save_chosen(asked.document);
     case OutsideStep::reload:
         send(application::ReloadDocument{asked.document});
-        return;
+        return true;
     case OutsideStep::stay:
-        return;
+        return false;
     }
     std::unreachable();
 }
@@ -603,6 +634,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::open_snippet_folder, &EditorWindow::run_open_snippet_folder},
         {core::EditorOperation::reload_snippets, &EditorWindow::run_reload_snippets},
         {core::EditorOperation::check_outside_changes, &EditorWindow::run_check_outside_changes},
+        {core::EditorOperation::save_all, &EditorWindow::run_save_all},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -759,6 +791,12 @@ void EditorWindow::run_reload_snippets()
 void EditorWindow::run_check_outside_changes()
 {
     send(application::CheckOutsideChanges{});
+}
+
+// すべて保存（#2202・`:wa` と同じ 1 本）。書くタブと知らせは controller。
+void EditorWindow::run_save_all()
+{
+    send(application::SaveEveryTab{});
 }
 
 void EditorWindow::run_find()

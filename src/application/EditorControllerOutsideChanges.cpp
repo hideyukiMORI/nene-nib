@@ -1,6 +1,7 @@
 // 外で書き換わったファイル（ADR 0202・段 1）。保存の前の確かめ（決定 6）と読み直し（決定 5）。
 // 確かめは保存の入口の guarded_save の 1 か所で、FilePort::stamp を呼ぶのもここだけ（決定 9）。
 #include "EditorController.hpp"
+#include "EditorControllerDetail.hpp"
 
 #include "DiskState.hpp"
 #include "Document.hpp"
@@ -19,6 +20,7 @@
 #include "SaveIdentity.hpp"
 #include "SavedText.hpp"
 #include "Selection.hpp"
+#include "TabMissReason.hpp"
 #include "UiMessage.hpp"
 
 #include <cstdint>
@@ -28,6 +30,34 @@
 
 namespace nenenib::application
 {
+// 比べる相手は「保存したら書かれる形」: 保存時点の本文を保存時点の改行の形へ写した物（写し方は
+// encoded_parts と同じ line_endings_converted の 1 本・#2166 のレビュー m2）。
+bool detail::matches_saved(const OpenedDocument &disk, const core::TextBuffer &text,
+                           const core::EditHistory &history, const Document &document)
+{
+    if (disk.encoding != document.saved_encoding.value_or(document.encoding))
+    {
+        return false;
+    }
+    const core::LineEnding body = text.line_ending();
+    const core::LineEnding written =
+        document.saved_line_ending.value_or(save_line_ending_of(document, body));
+    const auto as_written = [body, written](const core::TextBuffer &buffer)
+    {
+        return written == body ? buffer.text()
+                               : core::line_endings_converted(buffer.text(), written);
+    };
+    const std::string after = disk.text.text();
+    const std::size_t position = history.content_position();
+    if (document.saved_position.has_value() && document.saved_position.value() == position)
+    {
+        return as_written(text) == after;
+    }
+    const auto saved = saved_text_of(text, history, document.saved_position);
+    return saved.has_value() && as_written(saved.value()) == after;
+}
+using detail::matches_saved;
+
 bool EditorController::guarded_save(const SaveDocument &intent)
 {
     const Document &document = state_.document();
@@ -89,44 +119,38 @@ bool EditorController::answers_other_tab(const std::optional<AutosaveId> &answer
 
 bool EditorController::agreed_on_disk(const core::FilePath &path, FileStamp stamp)
 {
-    // 比べるのは呼んだスレッドで揃う大きさまで（決定 4・64 MiB を超えるファイルは読まずに聞く）。
-    if (stamp.size <= core::outside_compare_bytes)
+    const auto disk = compared_disk(path, stamp);
+    if (!disk.has_value() ||
+        !matches_saved(disk.value(), state_.text(), state_.history(), state_.document()))
     {
-        const auto disk = read_now(path);
-        if (disk.has_value() && disk.value().has_value() && same_as_saved(disk.value().value()))
-        {
-            Document agreed = state_.document();
-            agreed.stamp = stamp;
-            agreed.disk = DiskState::agreed;
-            state_ = state_.with_document(std::move(agreed));
-            return true;
-        }
+        return false;
     }
-    return false;
+    Document agreed = state_.document();
+    agreed.stamp = stamp;
+    agreed.disk = DiskState::agreed;
+    state_ = state_.with_document(std::move(agreed));
+    return true;
+}
+
+// 比べるのは呼んだスレッドで揃う大きさまで（決定 4・64 MiB を超えるファイルは読まずに聞く）。
+std::optional<OpenedDocument> EditorController::compared_disk(const core::FilePath &path,
+                                                              FileStamp stamp)
+{
+    if (stamp.size > core::outside_compare_bytes)
+    {
+        return std::nullopt;
+    }
+    auto disk = read_now(path);
+    if (!disk.has_value() || !disk.value().has_value())
+    {
+        return std::nullopt;
+    }
+    return std::move(disk.value()).value();
 }
 
 bool EditorController::same_as_saved(const OpenedDocument &disk) const
 {
-    const Document &document = state_.document();
-    if (disk.encoding != document.saved_encoding.value_or(document.encoding))
-    {
-        return false;
-    }
-    // 比べる相手は「保存したら書かれる形」: 保存時点の本文を保存時点の改行の形へ写した物（写し方は
-    // encoded_parts と同じ line_endings_converted の 1 本・#2166 のレビュー m2）。
-    const core::LineEnding body = state_.text().line_ending();
-    const core::LineEnding written =
-        document.saved_line_ending.value_or(save_line_ending_of(document, body));
-    const auto as_written = [body, written](const core::TextBuffer &text)
-    { return written == body ? text.text() : core::line_endings_converted(text.text(), written); };
-    const std::string after = disk.text.text();
-    const std::size_t position = state_.history().content_position();
-    if (document.saved_position.has_value() && document.saved_position.value() == position)
-    {
-        return as_written(state_.text()) == after;
-    }
-    const auto saved = saved_text_of(state_.text(), state_.history(), document.saved_position);
-    return saved.has_value() && as_written(saved.value()) == after;
+    return matches_saved(disk, state_.text(), state_.history(), state_.document());
 }
 
 std::optional<std::expected<OpenedDocument, FileFailure>>
@@ -148,6 +172,10 @@ EditorController::read_now(const core::FilePath &path)
 // 未保存の変更を捨てるかは ui が先に聞いている（`:e!` と F1 の操作・問いの答えは undo で戻せる）。
 void EditorController::accept(const ReloadDocument &intent)
 {
+    if (intent.answering.has_value())
+    {
+        answer_miss_ = std::nullopt;
+    }
     if (answers_other_tab(intent.answering))
     {
         return;
@@ -164,10 +192,15 @@ void EditorController::accept(const ReloadDocument &intent)
         // 64 MiB を超える（読みが裏へ回る）ファイルは段 3 で読み直せるようになる。鐘は鳴らさず
         // 1 行だけ知らせる（無題は Vim の E32 と同じく誤りで、上の reject のまま）。
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reload_too_large));
+        answer_miss_ = intent.answering.has_value() ? std::optional{TabMissReason::reload_too_large}
+                                                    : std::nullopt;
         return;
     }
     if (!read.value())
     {
+        // 読めなかった理由は、すべてのタブを書く続きの文にも使う（#2202 のレビュー 3）。
+        answer_miss_ = intent.answering.has_value() ? std::optional{TabMissReason::reload_unread}
+                                                    : std::nullopt;
         fail(read.value().error());
         return;
     }

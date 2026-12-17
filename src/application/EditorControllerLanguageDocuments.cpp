@@ -358,11 +358,16 @@ void EditorController::close_moved_language_documents(LanguageServerSlot slot,
 // 1 つ読むだけで値なし。
 std::optional<LanguageServerSlot> EditorController::holding_slot() const
 {
+    return holding_slot(state_.autosave_ids().at(state_.active_tab()));
+}
+
+// 退避番号 tab の文書を送ってある席（脇のタブの保存の後の didSave・#2202）。
+std::optional<LanguageServerSlot> EditorController::holding_slot(AutosaveId active) const
+{
     if (language_servers_.awake == 0)
     {
         return std::nullopt;
     }
-    const AutosaveId active = state_.autosave_ids().at(state_.active_tab());
     const auto &links = language_servers_.links;
     const auto found = std::ranges::find_if(language_server_slots,
                                             [&links, active](LanguageServerSlot slot)
@@ -433,13 +438,19 @@ bool EditorController::same_document_uri(std::string_view sent, std::string_view
 // ので送らず、apply の終わりの同期が閉じて開き直す。本文は送った本文（改行の形を写す前）。
 void EditorController::language_server_saved(const core::FilePath &path)
 {
-    const auto slot = holding_slot();
+    language_server_saved(state_.autosave_ids().at(state_.active_tab()), state_.text(), path);
+}
+
+// 脇のタブ（#2202）も同じ 1 本。本文は保存した束の本文。
+void EditorController::language_server_saved(AutosaveId active, const core::TextBuffer &text,
+                                             const core::FilePath &path)
+{
+    const auto slot = holding_slot(active);
     if (!slot.has_value() || link_of(slot.value()).abilities.save == SaveNotice::none)
     {
         return;
     }
     auto &link = link_of(slot.value());
-    const AutosaveId active = state_.autosave_ids().at(state_.active_tab());
     const auto found = std::ranges::find_if(link.documents, [active](const auto &document)
                                             { return document.tab == active; });
     if (found->uri != document_uri(path))
@@ -451,11 +462,10 @@ void EditorController::language_server_saved(const core::FilePath &path)
         slot.value(),
         core::lsp_notification_body(
             "textDocument/didSave",
-            did_save_params(found->uri,
-                            link.abilities.save == SaveNotice::with_text
-                                ? std::optional<std::string>{state_.text().text_range(
-                                      core::Offset{0}, core::Offset{state_.text().size_bytes()})}
-                                : std::nullopt)));
+            did_save_params(found->uri, link.abilities.save == SaveNotice::with_text
+                                            ? std::optional<std::string>{text.text_range(
+                                                  core::Offset{0}, core::Offset{text.size_bytes()})}
+                                            : std::nullopt)));
 }
 
 // `publishDiagnostics`（決定 2・3・5）。uri で送った文書を引き、届いた版の本文で位置を写す。版が

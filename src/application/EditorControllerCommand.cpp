@@ -1008,7 +1008,8 @@ void EditorController::cancel_command_input()
 bool EditorController::window_request_pending() const noexcept
 {
     return state_.close_request().has_value() || state_.operation_request().has_value() ||
-           state_.tab_sweep_request().has_value() || state_.closing();
+           state_.tab_sweep_request().has_value() || state_.closing() ||
+           state_.window_quit().has_value();
 }
 
 // refusals と requested は命令の前の断りの数と窓の要求。打った鍵は窓の要求で後ろを捨てない。

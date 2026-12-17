@@ -144,11 +144,12 @@ constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
 {
     const auto items = core::tab_menu_items(core::TabMenuSituation{named, true, true, true});
     app::ContextMenuView view{menu_left, 0, core::ContextMenuKind::tab, {}, std::nullopt};
-    const std::array<std::string, 8> names{"エクスプローラーで場所を開く",
+    const std::array<std::string, 9> names{"エクスプローラーで場所を開く",
                                            "パスをコピー",
                                            "ファイル名をコピー",
                                            "保存",
                                            "名前を付けて保存",
+                                           "すべて保存",
                                            "タブを閉じる",
                                            "ほかのタブを閉じる",
                                            "右のタブを閉じる"};
@@ -253,14 +254,15 @@ void verify_separator(const MenuStrip &strip, const core::Palette &palette)
     expect(pixel_is(pixels, layout.panel.left - 2, line.top, core::RgbColor{0, 0, 0}),
            "nothing is drawn outside the menu (no shadow)");
 }
-// タブのメニューは同じ部品で 8 行と 2 本の区切り線を描き、無題のタブの薄い行は違う色（#1790）。
+// タブのメニューは同じ部品で 9 行（#2202 ですべて保存を足した）と 2 本の区切り線を描き、無題の
+// タブの薄い行は違う色（#1790）。
 void verify_tab_menu(const MenuStrip &strip, const core::Palette &palette)
 {
     const auto named = tab_view(true);
     const auto probe = strip.layout_of(named, 0);
-    expect(probe.row_count == 8 && probe.separator_count == 2,
-           "the tab menu lays out 8 rows and 2 separators");
-    // 2 本目の区切り線（名前を付けて保存の下・タブを閉じるの上）が bitmap の y 28 に来る高さ。
+    expect(probe.row_count == 9 && probe.separator_count == 2,
+           "the tab menu lays out 9 rows and 2 separators");
+    // 2 本目の区切り線（すべて保存の下・タブを閉じるの上）が bitmap の y 28 に来る高さ。
     const auto top = 28 - probe.separators.at(1).top;
     const auto layout = strip.layout_of(named, top);
     const auto pixels = strip(named, top);
@@ -269,11 +271,11 @@ void verify_tab_menu(const MenuStrip &strip, const core::Palette &palette)
                pixel_is(pixels, line.left + 4, line.top - 2, palette.panel),
            "the second tab menu separator is drawn above close");
     // 最後の行（右のタブを閉じる）が bitmap の y 25 から始まる高さ。
-    const auto last_top = 25 - probe.rows.at(7).top;
+    const auto last_top = 25 - probe.rows.at(8).top;
     const auto last = strip(named, last_top);
-    const auto inside = core::context_menu_row_inside(strip.layout_of(named, last_top), 7);
+    const auto inside = core::context_menu_row_inside(strip.layout_of(named, last_top), 8);
     const core::LayoutRect last_name{inside.left, inside.top, inside.left + 40, inside.bottom};
-    expect(inked(last, last_name, palette.panel) > 0, "the eighth row of the tab menu is drawn");
+    expect(inked(last, last_name, palette.panel) > 0, "the ninth row of the tab menu is drawn");
     // 無題のタブの最初の行（エクスプローラーで場所を開く）は薄い。
     const auto first = core::context_menu_row_inside(probe, 0);
     const core::LayoutRect first_name{first.left, first.top, first.left + 40, first.bottom};

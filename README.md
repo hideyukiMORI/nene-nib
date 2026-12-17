@@ -254,7 +254,11 @@ records in `docs/quality/`.
   *new in 1.4.0*: NORMAL `ZZ` is `:x` and `ZQ` is `:q!` (the same path; counts are ignored as in Vim),
   `:up[date]` writes only when the document changed, `:qa[ll]` / `:quita[ll]` close every tab and the window but
   refuse with Vim's E162 while any tab is unsaved, and `:qa!` closes them all without saving (#2190).
-  `:wa` `:wqa` `:xa` are not there yet.
+  *new in 1.5.0*: `:wa[ll]` writes every named unsaved tab without switching tabs (tabs that cannot be written,
+  have no name or changed outside stay unsaved and one line names the first and counts the rest), `:wqa[ll]` /
+  `:xa[ll]` close the window only when nothing is left, **Save All** does the same from the F1 list and the tab
+  menu, and `:qa` `:qa!` `:wqa` `:xa` close the window like × so the next start restores the tabs (#2202,
+  D160).
   *new in 1.4.0*: saving checks first whether another app changed or deleted the file since it was opened or
   last saved (its size and last-write time, then the text if only the time moved); if so it writes nothing and
   asks Save As... / Overwrite / Reload the Outside Version / Cancel, or Recreate It Where It Was / Save As... /
