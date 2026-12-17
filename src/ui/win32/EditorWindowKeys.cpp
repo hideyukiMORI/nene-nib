@@ -228,6 +228,8 @@ LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
     switch (message)
     {
     case WM_KEYDOWN:
+        // 押し続けの Esc は Zen を出る数に入れない（前の状態のビット・ADR 0208 の決定 7）。
+        controller_.hold_zen_escape(word == VK_ESCAPE && (data & (LPARAM{1} << 30)) != 0);
         // 面の幅のドラッグ中の Esc は押す前の幅へ戻すだけ（Issue #1413）。ミニマップのドラッグ中の
         // Esc はドラッグを終えるだけ（ADR 0171 の決定 5 の追補）。文字を掴んでいる間の Ctrl と
         // Shift は掴みを続ける（#2186 の段 1）。

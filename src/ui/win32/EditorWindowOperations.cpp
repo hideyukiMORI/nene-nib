@@ -85,6 +85,7 @@
 #include "ToggleExplorer.hpp"
 #include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
+#include "ToggleZen.hpp"
 #include "UiMessage.hpp"
 #include "UnregisterShell.hpp"
 #include "UnsavedTab.hpp"
@@ -635,6 +636,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::reload_snippets, &EditorWindow::run_reload_snippets},
         {core::EditorOperation::check_outside_changes, &EditorWindow::run_check_outside_changes},
         {core::EditorOperation::save_all, &EditorWindow::run_save_all},
+        {core::EditorOperation::toggle_zen, &EditorWindow::run_toggle_zen},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -797,6 +799,15 @@ void EditorWindow::run_check_outside_changes()
 void EditorWindow::run_save_all()
 {
     send(application::SaveEveryTab{});
+}
+
+// Zen の出入り（#2322・ADR 0208 の決定 2）。一覧の行と、待ちの無い Esc の 2 回目（controller が
+// operation_request に立てる・決定 7）の両方がここへ来る。本文の幅と行数が変わるので、意図の後に
+// 寸法を送り直す（帯・ステータスバーの高さの所は Zen でも同じ・決定 4）。
+void EditorWindow::run_toggle_zen()
+{
+    send(application::ToggleZen{});
+    send(body_view());
 }
 
 void EditorWindow::run_find()

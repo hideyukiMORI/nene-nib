@@ -19,7 +19,7 @@ constexpr std::array<OperationChoiceExpected, 3> expected_0{
 constexpr std::array<OperationChoiceExpected, 0> expected_1{{
 
 }};
-constexpr std::array<OperationChoiceExpected, 88> expected_2{
+constexpr std::array<OperationChoiceExpected, 89> expected_2{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+O", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -264,8 +264,12 @@ constexpr std::array<OperationChoiceExpected, 88> expected_2{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::save_all, 87U, "すべて保存", 5U,
       "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）", 41U, "", "",
-      core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 84> expected_3{
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_zen, 88U, "Zen モードの切り替え", 12U,
+      "帯・ステータスバー・行番号・木・ミニマップを隠し、本文を中央の 80 桁にします（Esc を 2 "
+      "回で戻ります）",
+      56U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
+constexpr std::array<OperationChoiceExpected, 85> expected_3{
     {{core::EditorOperation::open_file, 0U, "ファイルを開く", 7U,
       "保存してあるファイルを選んで開きます", 18U, "Ctrl+Shift+O", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -500,8 +504,12 @@ constexpr std::array<OperationChoiceExpected, 84> expected_3{
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::save_all, 87U, "すべて保存", 5U,
       "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）", 41U, "", "",
-      core::CommandChoiceKind::operate, std::nullopt}}};
-constexpr std::array<OperationChoiceExpected, 88> expected_4{
+      core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_zen, 88U, "Zen モードの切り替え", 12U,
+      "帯・ステータスバー・行番号・木・ミニマップを隠し、本文を中央の 80 桁にします（Esc を 2 "
+      "回で戻ります）",
+      56U, "", "", core::CommandChoiceKind::operate, std::nullopt}}};
+constexpr std::array<OperationChoiceExpected, 89> expected_4{
     {{core::EditorOperation::paste_html, 22U, "HTML のまま貼り付け", 12U,
       "クリップボードの HTML をタグごと貼ります", 23U, "", "", core::CommandChoiceKind::operate,
       std::nullopt},
@@ -627,6 +635,10 @@ constexpr std::array<OperationChoiceExpected, 88> expected_4{
      {core::EditorOperation::save_all, 87U, "すべて保存", 5U,
       "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）", 41U, "", "",
       core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::toggle_zen, 88U, "Zen モードの切り替え", 12U,
+      "帯・ステータスバー・行番号・木・ミニマップを隠し、本文を中央の 80 桁にします（Esc を 2 "
+      "回で戻ります）",
+      56U, "", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::list_operations, 8U, "操作の一覧", 5U, "この一覧を開きます", 9U, "F1",
       "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::next_pane, 18U, "隣の枠へ", 4U, "もう 1 つの枠へ移ります", 13U, "F6",
@@ -823,14 +835,14 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nmiss-"
       "ordinary\nordinary\nqqq\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820"
       "d98\n"},
-     {"", core::EditMode::ordinary, 256U, 4068096U, expected_2,
+     {"", core::EditMode::ordinary, 256U, 4152576U, expected_2,
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
-     {"", core::EditMode::vim, 256U, 3892480U, expected_3,
+     {"", core::EditMode::vim, 256U, 3976960U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {" ", core::EditMode::ordinary, 256U, 4068096U, expected_4,
+     {" ", core::EditMode::ordinary, 256U, 4152576U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"cTrL+s", core::EditMode::vim, 1024U, 2013184U, expected_5,
