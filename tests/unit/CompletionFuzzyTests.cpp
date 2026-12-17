@@ -2,8 +2,8 @@
 // の 点（語の頭・CamelCase・`_` の後・続いた字・大小の一致・1
 // 字目は語の頭だけ・貪欲にしない・UTF-8・
 // 上限）と当たった字の範囲、面の順（前方一致が列の順のまま上・その下にあいまいな候補を点の順・同じ
-// 点は列の位置の順・決定的）、通常モードの面の道（あいまいな候補が出る・ゴーストは前方一致の行だけ・
-// 確定は語の頭から置き換える・行の当たった字の範囲が frame に届く）。窓も言語サーバーも使わない。
+// 点は列の位置の順・決定的）、升の上限を使い切った後の答え、通常モードの面の道（あいまいな候補が
+// 出る・ゴーストは前方一致の行だけ・確定は語の頭から置き換える）。窓も言語サーバーも使わない。
 #include "ChooseCompletion.hpp"
 #include "CompletionEntries.hpp"
 #include "CompletionEntry.hpp"
@@ -20,9 +20,11 @@
 #include "VisibleLines.hpp"
 
 #include <cstddef>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nenenib::tests
@@ -131,6 +133,35 @@ void verify_order()
     expect(ordered, "the fuzzy part never puts a lower score or a later position first");
 }
 
+// 升の上限: 列の順に使い、使い切ったら残りの候補はあいまいに当てない。前方一致は全部見る。
+void verify_budget()
+{
+    const std::string word = "x_" + std::string(core::completion_fuzzy_word_limit - 2, 'a');
+    const std::size_t cells = core::completion_fuzzy_cells("aa", word);
+    const std::size_t fit = core::completion_fuzzy_cell_budget / cells;
+    std::vector<std::string> filters(fit + 3, word);
+    filters.push_back("aab");
+    const auto entries = entries_of(filters);
+    std::vector<std::size_t> expected{fit + 3};
+    for (std::size_t index = 0; index < fit; ++index)
+    {
+        expected.push_back(index);
+    }
+    expect(cells == 2 * core::completion_fuzzy_word_limit &&
+               core::completion_fuzzy_cells("zz", word) == 0 &&
+               core::completion_fuzzy_cells("", word) == 0,
+           "the cells are the typed letters times the word letters, and a miss costs none");
+    expect(core::completion_matches(entries, "aa") == expected,
+           "fuzzy matching stops once the cell budget is spent, and a later prefix match still "
+           "comes first");
+    const std::string over(core::completion_fuzzy_typed_limit + 1, 'a');
+    expect(core::completion_fuzzy_cells(over, "x_" + over) ==
+                   (core::completion_fuzzy_typed_limit + 1) *
+                       (core::completion_fuzzy_typed_limit + 3) &&
+               !core::completion_fuzzy_score(over, "x_" + over).has_value(),
+           "a query over the limit is still charged to the budget and does not match");
+}
+
 // 通常モードの面: あいまいな候補が前方一致の下に出て、行の当たった字の範囲が frame に届く。
 // ゴーストは前方一致の行だけ。確定は語の頭から置き換える。
 void verify_face()
@@ -148,10 +179,6 @@ void verify_face()
     }
     expect(labels == std::vector<std::string>{"unused", "user_name", "userName"} && face.total == 3,
            "the prefix match stays on top and fuzzy matches follow by score");
-    expect(face.rows.size() == 3 && face.rows.at(0).matched == ranges({{0, 2}}) &&
-               face.rows.at(1).matched == ranges({{0, 1}, {5, 6}}) &&
-               face.rows.at(2).matched == ranges({{0, 1}, {4, 5}}),
-           "each row carries the byte ranges the typed letters matched in its label");
     expect(ghost::ghost_of(narrowed) == "used", "the prefix row shows its ghost text");
     const auto down = ghost::stepped(editing, app::CompletionStep::next);
     expect(ghost::ghost_of(down) == "<none>", "a fuzzy row shows no ghost text");
@@ -165,6 +192,7 @@ void verify_completion_fuzzy()
 {
     verify_scores();
     verify_order();
+    verify_budget();
     verify_face();
 }
 } // namespace nenenib::tests

@@ -21,7 +21,6 @@
 #include "CompletionEntries.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionFace.hpp"
-#include "CompletionFuzzy.hpp"
 #include "CompletionGhost.hpp"
 #include "CompletionRowView.hpp"
 #include "CompletionSession.hpp"
@@ -235,7 +234,6 @@ constexpr std::size_t typed_limit = 1024;
 void narrow(CompletionSession &session, std::string_view typed)
 {
     session.shown = core::completion_matches(session.entries, typed);
-    session.narrowed = typed;
     session.selected = 0;
     session.first = 0;
     session.stepped = false;
@@ -857,7 +855,6 @@ void arrange_vim(CompletionSession &session, bool committing)
         session.entries.push_back(std::move(entry));
     }
     session.shown.resize(session.entries.size());
-    session.narrowed.clear();
     for (std::size_t position = 0; position < session.shown.size(); ++position)
     {
         session.shown.at(position) = position;
@@ -1703,9 +1700,7 @@ std::optional<CompletionView> EditorController::completion_view() const
     for (std::size_t index = 0; index < count; ++index)
     {
         const auto &entry = session.entries.at(session.shown.at(session.first + index));
-        view.rows.push_back(
-            CompletionRowView{entry.label, entry.detail, entry.source,
-                              core::completion_fuzzy_ranges(session.narrowed, entry.label)});
+        view.rows.push_back(CompletionRowView{entry.label, entry.detail, entry.source});
     }
     return view;
 }

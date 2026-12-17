@@ -36,7 +36,9 @@ completion_prefix_matches(std::span<const CompletionEntry> entries, std::string_
 
 // 打った分 typed で絞った面の候補の位置（#2328・ADR 0200 の 2026-12-17 の追補）。先に
 // completion_prefix_matches の候補を列の順のまま、その後に前方一致でなく completion_fuzzy_score
-// で filter に当たる候補を点の大きい順（同じ点は列の位置の小さい順）に並べる。空の typed は全部。
+// で filter に当たる候補を点の大きい順（同じ点は列の位置の小さい順）に並べる。あいまいな照合は
+// 列の順に completion_fuzzy_cell_budget の升まで使い、使い切ったら残りの候補はあいまいには当てない
+// （前方一致は全部見る）。空の typed は全部。
 [[nodiscard]] std::vector<std::size_t> completion_matches(std::span<const CompletionEntry> entries,
                                                           std::string_view typed);
 

@@ -91,6 +91,17 @@ constexpr char32_t first_non_ascii = 0x80U;
     return at < word.size();
 }
 
+// text のコードポイントの数（code_points_in と同じ歩き）。
+[[nodiscard]] std::size_t walked_count(std::string_view text) noexcept
+{
+    std::size_t count = 0;
+    for (Offset at{0}; at.value < text.size(); at = next_code_point(text, at))
+    {
+        ++count;
+    }
+    return count;
+}
+
 // text のコードポイントを store に書いた列。store の大きさを超えたら値なし。
 template <std::size_t Size>
 [[nodiscard]] std::optional<Letters> code_points_in(std::string_view text,
@@ -208,6 +219,15 @@ void next_row(char32_t letter, Letters word, std::span<const std::int32_t> above
     return placed;
 }
 } // namespace
+
+std::size_t completion_fuzzy_cells(std::string_view typed, std::string_view word) noexcept
+{
+    if (typed.empty() || !bytes_in_order(typed, word))
+    {
+        return 0;
+    }
+    return walked_count(typed) * walked_count(word);
+}
 
 std::optional<std::size_t> completion_fuzzy_score(std::string_view typed, std::string_view word)
 {

@@ -23,9 +23,19 @@ namespace nenenib::core
 //   を超えるコードポイントを持つときは外れ（前方一致は CompletionEntries の側で別に当てる）。
 
 // 照合する打った字の上限（コードポイント）。
-inline constexpr std::size_t completion_fuzzy_typed_limit = 64;
+inline constexpr std::size_t completion_fuzzy_typed_limit = 32;
 // 照合する候補の上限（コードポイント）。
-inline constexpr std::size_t completion_fuzzy_word_limit = 256;
+inline constexpr std::size_t completion_fuzzy_word_limit = 128;
+// 1 回の絞り込み（打鍵 1 回）で使う表の升（打った字 × 候補の字）の合計の上限（ADR 0200 の
+// 2026-12-17 の追補の決定 5）。使い切ったら残りの候補はあいまいには当てない。最悪の形（全部の候補が
+// あいまいに当たる）でも約 0.7 ms に収まる値を最適化した probe で決めた。時刻では打ち切らない。
+inline constexpr std::size_t completion_fuzzy_cell_budget = 140'000;
+
+// typed を word に当てるときに数える表の升（typed と word のコードポイントの数の積）。上限を超える
+// 組も同じく数える（割って外れるまでの歩きの費用も升の上限に入れる）。typed が空か、バイトの前判定
+// で外れる（表を作らない）ときは 0。
+[[nodiscard]] std::size_t completion_fuzzy_cells(std::string_view typed,
+                                                 std::string_view word) noexcept;
 
 // typed が word に当たれば点（大きいほど良い）、外れは値なし。
 [[nodiscard]] std::optional<std::size_t> completion_fuzzy_score(std::string_view typed,

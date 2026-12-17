@@ -68,7 +68,7 @@ You can choose the rest of a name you have started typing from a list of suggest
 | Insert the chosen suggestion | `Enter` or `Tab` | Replaces the partial name with the chosen suggestion. |
 | Close the list | `Esc` | Closes the list without inserting anything. |
 
-- If you keep typing while the list is open, the suggestions are narrowed down.
+- If you keep typing while the list is open, the suggestions are narrowed down. Suggestions that start with what you typed stay on top in their usual order, followed by suggestions in which the typed letters appear in order (`gUN` finds `getUserName`, `usrnm` finds `user_name`), best match first. The first letter only matches at the start of a name, a capital letter or after `_`.
 - While a language server is running, typing certain characters, such as `.`, opens the list automatically.
 - While a language server is running, the list also opens automatically when you start typing a name (at its first character). It does not open in comments, in strings (including the `{}` of a Python f-string and the `${}` of a JavaScript template), or in a word that starts with a digit. It is not shown when there are no suggestions or when the only suggestion is the name you typed. If you do not want it, turn it off with **Suggest While Typing** in **Settings** (`Ctrl+,`) or `:set noquicksuggest`.
 - In a list that opened automatically, `Tab` inserts the chosen suggestion or the top one. `Enter` inserts only a suggestion you chose with `↑` / `↓`. If you press `Enter` without choosing one, you get a normal line break. You can also click a suggestion to insert it.
