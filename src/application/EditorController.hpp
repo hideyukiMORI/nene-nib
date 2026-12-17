@@ -2627,7 +2627,10 @@ class EditorController final
     [[nodiscard]] std::optional<CompositionView> command_composed() const;
     // 録画中のマクロの名前。通常モードでは録画が止まっているので出さない（ADR 0046 の決定 8）。
     [[nodiscard]] std::optional<char> recording_name() const;
-    [[nodiscard]] core::GuideContext guide_context() const noexcept;
+    // shown は frame の showcmd の字があるか（#2356・字がある間は案内が引っ込む）。
+    [[nodiscard]] core::GuideContext guide_context(bool shown) const noexcept;
+    // Vim の showcmd の字（#2356）。Vim のモードで設定がオンで入力行が開いていない間だけ。
+    [[nodiscard]] std::string shown_command() const;
     // Vim の NORMAL では IME を切ってあるので変換は来ないはずだが、来たら捨てる（決定 4）。
     // 入力行（面・Ex の行・検索の行）が開いていれば受ける（ADR 0061 の決定 3・#635）。
     [[nodiscard]] bool composition_ignored() const noexcept;

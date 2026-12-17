@@ -59,6 +59,9 @@ enum class EditorFeature : std::uint8_t
     // 補完の確定で `additionalTextEdits`（自動の
     // import・後置の補完の受け手を消す編集）を一緒に当てる （ADR 0200 の 2026-12-11 の追補・段
     // 3・#2266・`features=autoimport`・既定オン）。オフの間は 追加の編集を持つ候補を面に出さない。
-    auto_import
+    auto_import,
+    // Vim の打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（Vim の 'showcmd'・D159・
+    // D170 の (4)(5)・#2356・`features=showcmd`・既定オン）。
+    show_command
 };
 } // namespace nenenib::core

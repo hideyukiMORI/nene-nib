@@ -42,3 +42,7 @@ Nib の `:set` は自分の知る二十数個の名前のほかを全部断り�
 
 - CNF-010（`option_table_checks`）: `src/core/VimOptionTable.hpp` は `eng/vim-options.py` が `eng/vim-options.json` と `eng/vim-option-treatments.json` から作る物とバイト単位で同じ。扱いの無い Vim の名前・2 度決めた名前・Vim に無い名前の扱いは生成器が断る。
 - `nib_tests --set-table`: 表の形（名前の順・短い名前・fixed は Nib の値を持つ・Vim の 421 の名前）、active は今までの道が読み inert と reserved は表の道が答える（今までの道が先に読む名前は active だけ）、`:` の補完の `set ` の候補は全部表にある、書き方と値の検査・知らせの文・E518 と断りの文・並べた行の引数の位置・`.nibrc` の警告と誤りと候補。`--vim-macro` の Ex の再生の表に受けて流す 4 行（Vim 9.1 で通る）。
+
+## 追補（2026-12-17・#2356・施主決定 D159・D170 の (4)）: `showcmd` は active
+
+- `showcmd`（`sc`）を `eng/vim-option-treatments.json` の reserved から active へ移した（表は `--header` で作り直した・active 25・reserved 58）。今までの道の真偽の表（`ExSetCommand.cpp` の `switch_options`）に短い名前 `sc` つきの行を足し、値は `features=` の名前 `showcmd`（既定オン・Vim と同じ）に置く。`set showcmd` `nosc` `sc!` `invsc` `sc?` は他の真偽と同じ道。見た目と字の作り方は ADR 0161 の 2026-12-17 の追補。

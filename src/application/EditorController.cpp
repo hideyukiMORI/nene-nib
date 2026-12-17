@@ -12,7 +12,9 @@
 #include "DisplayText.hpp"
 #include "EasyMotionLabels.hpp"
 #include "EditHistory.hpp"
+#include "EditorFeature.hpp"
 #include "ExResult.hpp"
+#include "FeatureCosts.hpp"
 #include "FolderBatch.hpp"
 #include "FolderProgress.hpp"
 #include "FontValueCandidates.hpp"
@@ -51,6 +53,7 @@
 #include "VimMarkEdits.hpp"
 #include "VimMode.hpp"
 #include "VimSearch.hpp"
+#include "VimShownCommand.hpp"
 #include "VimStep.hpp"
 #include "VimVisualRange.hpp"
 #include "VimWantedColumn.hpp"
@@ -1325,11 +1328,11 @@ DocumentView EditorController::active_document_view() const
                         document.path, document.encoding, save_state, state_.last_failure()};
 }
 
-core::GuideContext EditorController::guide_context() const noexcept
+core::GuideContext EditorController::guide_context(bool shown) const noexcept
 {
     if (state_.settings().guide == core::GuideVisibility::hidden ||
         state_.command_input().has_value() || state_.command_message().has_value() ||
-        recording_name().has_value() || state_.composition().has_value())
+        recording_name().has_value() || state_.composition().has_value() || shown)
     {
         return core::GuideContext::hidden;
     }
@@ -1338,6 +1341,17 @@ core::GuideContext EditorController::guide_context() const noexcept
         return core::GuideContext::untouched_untitled;
     }
     return core::GuideContext::other;
+}
+
+std::string EditorController::shown_command() const
+{
+    if (state_.mode() != core::EditMode::vim || state_.command_input().has_value() ||
+        !core::feature_enabled(state_.settings(), core::EditorFeature::show_command))
+    {
+        return {};
+    }
+    return core::vim_shown_command(state_.vim(), state_.vim_text(), state_.selection(),
+                                   state_.key_map_pending());
 }
 
 core::EditorSettings EditorController::shown_settings() const
@@ -1528,7 +1542,9 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.language = state_.display_language();
     result.mode_label =
         core::mode_label(result.mode, result.vim_mode, insert_paused(state_), result.language);
-    result.guide = core::operation_guide(guide_context(), result.mode, result.language);
+    result.shown_command = shown_command();
+    result.guide = core::operation_guide(guide_context(!result.shown_command.empty()), result.mode,
+                                         result.language);
     // タブの札（#1789）。札が無いときの分岐はこの 1 つ（shown_tab_tip の入口）。
     result.tab_tip = shown_tab_tip();
     // hover の札（ADR 0190 の決定 6）。答えが無いときの分岐はこの 1 つ（shown_hover の入口）。

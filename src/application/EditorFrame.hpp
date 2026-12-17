@@ -228,6 +228,10 @@ struct EditorFrame
     // 1）。選んだ文字を掴んで操作中の枠の上を動かしている間だけ値を持つ。 renderer
     // は操作中の枠の印の行に縦の線を描き、その間はふつうのキャレットを描かない。
     std::optional<TextDropView> text_drop{};
+    // Vim の showcmd の字（#2356・D170 の (4)(5)・core::vim_shown_command）。Vim のモードの NORMAL
+    // と VISUAL で、設定の showcmd がオンで入力行が開いていない間だけ字を持つ。空なら renderer
+    // は欄も 文字組みも作らず、案内（guide）は字がある間だけ引っ込む。
+    std::string shown_command{};
 };
 
 // 変換中か（本文と入力行のどちらかに変換がある・ADR 0061 の決定 4）。ui が変換中かを見るのは

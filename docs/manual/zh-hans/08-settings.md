@@ -137,6 +137,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在“Vim”模式下，INSERT 中 `Tab` 和 `Backspace` 停止的宽度（0 表示不使用，负值跟随 `shiftwidth`，1.4.0 起） | `:set softtabstop=4`（`sts`） | 无 | `0` |
 | 在“Vim”模式下，选择在行首、行尾移到相邻行的键（1.4.0 起） | `:set whichwrap=b,s`（`ww`） | 无 | `b,s` |
 | 在“Vim”模式的复制和粘贴中使用 Windows 剪贴板 | `:set clipboard=unnamed`、`:set clipboard=`（关闭） | Vim 复制粘贴使用 Windows 剪贴板 | 开启（1.4.0 起） |
+| 在“Vim”模式下，在状态栏右侧显示未完成的按键和 VISUAL 选区的大小（*new in 1.5.0*） | `:set showcmd`（`sc`）、`:set noshowcmd` | 显示未完成的按键 | 开启 |
 | 在行尾淡色显示补全列表中按 `Tab` 将插入的文字（1.4.0 起） | `:set ghosttext`、`:set noghosttext` | 幽灵文本 | 开启 |
 | 开始输入名称时打开补全列表（“标准”模式，语言服务器运行的文档；注释和字符串中不打开，1.4.0 起） | `:set quicksuggest`、`:set noquicksuggest` | 输入时补全 | 开启 |
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set quicksuggestvim`、`:set noquicksuggestvim` | 输入时补全（Vim） | 关闭 |
@@ -152,7 +153,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `incsearch`
 - `wrapscan`
 
-- 以下 8 个设置（`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`autoimport`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 和 `snippettabvim` 在开启时写入。
+- 以下 9 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`autoimport`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 和 `snippettabvim` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。

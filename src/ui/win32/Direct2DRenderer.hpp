@@ -546,8 +546,11 @@ class Direct2DRenderer final
                                                const core::StatusBarLayout &layout);
     void draw_toggle(const application::EditorFrame &frame, const core::StatusBarLayout &layout);
     void draw_status_message(const application::EditorFrame &frame, const core::LayoutRect &area);
+    // command は showcmd の欄（書かない frame は幅 0・後ろの文はその手前で切る・#2356）。
     void draw_after_mode(const application::EditorFrame &frame, const core::StatusBarLayout &layout,
-                         const StatusTextLayout &mode);
+                         const StatusTextLayout &mode, const core::LayoutRect &command);
+    // Vim の showcmd の字（#2356）。欄が幅 0 なら何も書かず、枠も使わない。
+    void draw_shown_command(const application::EditorFrame &frame, const core::LayoutRect &area);
     // 左側を描き、モードを描いたときはその文の幅（物理画素）を、そうでなければ 0 を返す。
     // 録画と診断の文の欄は position（行と桁の文字組み）と並べて測った配置
     // （status_bar_fitted・#1658）の中に書く。

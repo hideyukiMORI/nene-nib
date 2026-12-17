@@ -137,6 +137,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 「Vim」モードで、INSERT の `Tab` と `Backspace` が止まる幅（0 は使わない・負は `shiftwidth`・1.4.0 から） | `:set softtabstop=4`（`sts`） | なし | `0` |
 | 「Vim」モードで、行頭・行末で隣の行へ移るキーを選ぶ（1.4.0 から） | `:set whichwrap=b,s`（`ww`） | なし | `b,s` |
 | 「Vim」モードのコピーと貼り付けで Windows のクリップボードを使う | `:set clipboard=unnamed`・`:set clipboard=`（オフ） | Vim のコピーと貼り付けで Windows のクリップボードを使う | オン（1.4.0 から） |
+| 「Vim」モードで、打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（*new in 1.5.0*） | `:set showcmd`（`sc`）・`:set noshowcmd` | 打ちかけの鍵の表示 | オン |
 | 補完の一覧で `Tab` を押すと入る字を、行末に薄く見せる（1.4.0 から） | `:set ghosttext`・`:set noghosttext` | ゴーストテキスト | オン |
 | 名前を打ち始めると補完の一覧を開く（「通常」モード・言語サーバーが動いている文書。コメントと文字列の中は開かない・1.4.0 から） | `:set quicksuggest`・`:set noquicksuggest` | 打ち始めで補完 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set quicksuggestvim`・`:set noquicksuggestvim` | 打ち始めで補完（Vim） | オフ |
@@ -152,7 +153,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 - `incsearch`
 - `wrapscan`
 
-- この 8 つ（`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`autoimport`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim` と `snippettabvim` はオンにしたときに書かれます。
+- この 9 つ（`showcmd`・`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`autoimport`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim` と `snippettabvim` はオンにしたときに書かれます。
 - `scrolloff` は 0〜999 の数で、「通常」モードと「Vim」モードの両方で働きます。
 - `autoindent` が働くのは、「Vim」モードの INSERT の改行と、`o`・`O`・`cc`・`S` です。
 - テーマ・文字の大きさ・フォント・折り返し・行番号・演出の設定は、「テーマと見た目」の章で説明しています。

@@ -798,6 +798,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_auto_import_description,
      "Apply the extra edits a completion brings, such as an import at the top of the file, "
      "together with it (one undo)"},
+    {UiMessage::settings_show_command_name, "Show Pending Keys"},
+    {UiMessage::settings_show_command_description,
+     "In Vim mode, show the keys typed so far (2d, \"a) and the size of the VISUAL selection "
+     "at the right of the status bar"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},

@@ -23,7 +23,7 @@ namespace
 // nib_unit_scopes（--every-scope）で回す。 載せていない物: --minimap-property（Debug で約 28
 // 秒・#2013 の実測）と --vim-window-path-all （全件版・見本版の --vim-fixture-window-path
 // が載っている）。 表は関数の外に置く（CPP-012・関数長の上限は表の行を数えない形で守る）。
-constexpr std::array<std::pair<std::string_view, void (*)()>, 169> contracts{{
+constexpr std::array<std::pair<std::string_view, void (*)()>, 170> contracts{{
     {"--vim-wrapped", verify_vim_wrapped_contracts},
     {"--wrapped-view", verify_wrapped_view_scope},
     {"--edge-arrows", verify_edge_arrows_scope},
@@ -92,6 +92,7 @@ constexpr std::array<std::pair<std::string_view, void (*)()>, 169> contracts{{
     {"--set-table", verify_set_table_scope},
     {"--ui-language", verify_ui_language_scope},
     {"--guide", verify_guide_scope},
+    {"--showcmd", verify_show_command_scope},
     {"--exit-plan", verify_exit_plan_scope},
     {"--virtual-columns", verify_virtual_column_index_scope},
     {"--grid-line", verify_grid_line_scope},
@@ -210,7 +211,7 @@ void verify_file_text_scope()
     verify_document_read_contracts();
 }
 
-constexpr std::array<std::pair<std::string_view, void (*)()>, 194> scopes{{
+constexpr std::array<std::pair<std::string_view, void (*)()>, 195> scopes{{
     {"--body-layout", verify_body_layout_scope},
     {"--vim-wrapped", verify_vim_wrapped_scope},
     {"--wrapped-view", verify_wrapped_view_scope},
@@ -303,6 +304,7 @@ constexpr std::array<std::pair<std::string_view, void (*)()>, 194> scopes{{
     {"--set-table", verify_set_table_scope},
     {"--ui-language", verify_ui_language_scope},
     {"--guide", verify_guide_scope},
+    {"--showcmd", verify_show_command_scope},
     {"--exit-plan", verify_exit_plan_scope},
     {"--virtual-columns", verify_virtual_column_index_scope},
     {"--grid-line", verify_grid_line_scope},
