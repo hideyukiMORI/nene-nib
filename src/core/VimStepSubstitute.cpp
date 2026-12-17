@@ -795,6 +795,22 @@ std::expected<std::size_t, VimSearchNoticeKind> ex_line_resolved(const VimEditor
     return landing_line(view, range);
 }
 
+std::expected<std::size_t, VimSearchNoticeKind> ex_count_resolved(const VimEditorView &view,
+                                                                  const ExRange &range)
+{
+    const std::size_t caret = view.text.position_of(view.selection.caret).line.value;
+    const auto span = addressed_lines(view, range, caret);
+    if (!span)
+    {
+        return std::unexpected(span.error());
+    }
+    if (span.value().first > span.value().second)
+    {
+        return std::unexpected(VimSearchNoticeKind::backwards_range);
+    }
+    return static_cast<std::size_t>(span.value().second);
+}
+
 VimState ex_rested(const VimState &state)
 {
     return rested(state);

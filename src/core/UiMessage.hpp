@@ -685,6 +685,8 @@ enum class UiMessage : std::uint16_t
     notice_reloaded,
     notice_reload_untitled,
     notice_reload_too_large,
+    // `:r {file}` の読みが裏へ回る大きさ（#2320・`:e!` の読み直しと同じ 64 MiB）。
+    notice_read_too_large,
     notice_outside_tab_changed,
     // 窓が前面に戻った後の確かめの知らせ（#2327・ADR 0202 の決定 4・5・段 2）。聞かずに読み直した・
     // 未保存の変更があるので読み直さなかった（autoread

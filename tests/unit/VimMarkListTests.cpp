@@ -271,8 +271,9 @@ void verify_delmarks_words()
     expect(listed.has_value() && listed.value().palette.has_value() &&
                listed.value().palette.value().scope == core::PaletteScope::marks &&
                listed.value().palette.value().query == "abc" &&
-               failure_of("mark") == core::ExFailure::unknown_command,
-           ":marks {names} opens the ' list with the names as the search text");
+               failure_of("mark") == core::ExFailure::argument_required,
+           ":marks {names} opens the ' list with the names as the search text (:mark is its own "
+           "command, #2320)");
 }
 
 // `:delmarks` の注釈（Vim は `\` の付かない `"` から後ろを注釈にする・#2101 のレビュー R1）。

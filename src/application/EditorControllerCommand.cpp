@@ -1588,6 +1588,11 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
         reject(core::ex_failure_message(result.error(), text));
         return core::VimRepeatFailure::refused;
     }
+    // `:r {file}`（#2320）は読んでから engine の 1 歩。読めなければ知らせて再生を打ち切る。
+    if (const auto &read = result.value().read; read.has_value())
+    {
+        return read_lines_from(read.value());
+    }
     // `:s` の族と `:d` `:y` `:g`、範囲だけの行の跳びは engine の 1 歩（ADR 0168 の決定 1・段 3a・
     // #2048）。E486 などの失敗は再生を打ち切る。
     const auto edit = engine_source(result.value());
