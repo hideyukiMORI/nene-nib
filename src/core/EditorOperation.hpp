@@ -174,6 +174,9 @@ enum class EditorOperation : std::uint8_t
     check_outside_changes,
     // すべて保存（#2202・施主決定 D160 の 4）。鍵なし（両方のモードの F1 の一覧とタブの右クリックの
     // メニューから・Vim の `:wa` と同じ 1 本）。名前のある未保存のタブを切り替えずに全部書く。
-    save_all
+    save_all,
+    // Zen の切り替え（#2322・ADR 0208）。鍵なし（両方のモードの F1 の一覧から）。状態は
+    // application が持ち、保存しない。待ちの無い Esc を 2 回でも出る（決定 7）。
+    toggle_zen
 };
 } // namespace nenenib::core

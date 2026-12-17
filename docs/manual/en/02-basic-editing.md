@@ -145,6 +145,7 @@ In Vim mode, `Ctrl+F`, `Ctrl+H`, and `Ctrl+G` keep their Vim functions. To do th
 | Insert the date and time | `F5` | Inserts the current date and time at the caret. |
 | Make text larger or smaller | `Ctrl++` / `Ctrl+-` / hold down `Ctrl` and turn the mouse wheel | Changes the size of the text in steps of 0.5 pt, between 8 and 40 pt. |
 | Restore the text size | `Ctrl+0` | Returns the text to its default size. |
+| Show only the text (Zen mode) | **Toggle Zen Mode** in **All Commands** (`F1`) | Hides the tab bar, status bar, line numbers, explorer, and minimap, and centers the text at 80 columns. Press `Esc` twice when it does nothing to come back (see "Zen mode" in [Settings](08-settings.md)). |
 | Show full screen | `F11` | Spreads the window over the whole monitor. Press `F11` again to go back (see "Full screen" in [Settings](08-settings.md)). |
 | Print | **Print** in **All Commands** (`F1`) | Choose a printer and print the current document. |
 

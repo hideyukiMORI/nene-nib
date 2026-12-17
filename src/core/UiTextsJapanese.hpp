@@ -242,6 +242,10 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::operation_save_all_name, "すべて保存"},
     {UiMessage::operation_save_all_description,
      "名前のあるタブの未保存の変更を、タブを切り替えずに全部保存します（:wa と同じ）"},
+    {UiMessage::operation_toggle_zen_name, "Zen モードの切り替え"},
+    {UiMessage::operation_toggle_zen_description,
+     "帯・ステータスバー・行番号・木・ミニマップを隠し、本文を中央の 80 桁にします（Esc を 2 回で"
+     "戻ります）"},
     {UiMessage::app_error_window_class, "ウィンドウクラスを登録できませんでした。"},
     {UiMessage::app_error_window_create, "ウィンドウを作成できませんでした。"},
     {UiMessage::app_error_rendering_start, "Direct2D で描画を始められませんでした。"},
@@ -821,5 +825,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "`{0}` は使えません。本文の読み方か保存の形が Vim と変わるためです"},
     {UiMessage::nibrc_fixed_option,
      "Nib の `{0}` は `{1}` で、変えられません。この設定は効きません"},
+    {UiMessage::status_zen_line, "{0} 行目"},
+    {UiMessage::status_zen_characters, "{0} 字"},
 }};
 } // namespace nenenib::core

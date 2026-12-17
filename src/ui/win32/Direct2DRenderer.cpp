@@ -89,8 +89,6 @@ namespace
 {
 // 採用案の寸法（docs/design/2026-09-15-look.md 第 2 節）。色は Palette 以外に持たない（ADR 0008）。
 // 画面の文字の大きさは UiTextSizes.hpp（幅の試験と共用）。
-// text の表示の巨大な行の印 `»`（ADR 0139 の決定 2）。
-constexpr std::string_view giant_mark = "\xC2\xBB";
 constexpr std::int32_t caret_inset_dips = 2;
 constexpr std::int32_t newline_mark_dips = 6;
 constexpr std::int32_t block_minimum_dips = 7;
@@ -214,19 +212,6 @@ void windowed_input_line(std::string &shown, std::size_t &at, std::size_t &caret
     shown = shown.substr(window.begin.value, window.end.value - window.begin.value);
     at -= window.begin.value;
     caret -= window.begin.value;
-}
-
-// 行番号の欄の中の文字の枠。右寄せの番号は右に余白を置き、左寄せ（relativenumber のキャレットの
-// 行・#1041）は同じ幅の余白を左にも置く（左右対称）。
-[[nodiscard]] core::LayoutRect
-gutter_number_area(core::LayoutRect cell, core::GutterAlignment alignment, std::int32_t padding)
-{
-    if (alignment == core::GutterAlignment::leading)
-    {
-        cell.left += padding;
-    }
-    cell.right -= padding;
-    return cell;
 }
 
 // 操作中の枠の印（ADR 0148 の 2026-12-10 の追補・#2233）。何を描くかは core の 1 本が決める。
@@ -1588,21 +1573,10 @@ void Direct2DRenderer::draw_line(const application::EditorFrame &frame, const Bo
     {
         fill(row, frame.palette.current_line);
     }
-    const auto padding = gutter_padding(frame.settings);
-    const auto label =
-        core::gutter_label(line.number, pane.caret.position.line, frame.settings.relativenumber);
-    write_gutter(
-        label.text, label.alignment,
-        gutter_number_area({body.gutter.left, top, body.gutter.right, top + body.line_height},
-                           label.alignment, padding),
-        current ? frame.palette.text : frame.palette.gutter);
-    // 巨大な行の印は行番号の隣の 1 文字（ADR 0139 の決定 2）。行番号の右の余白に置く。
+    draw_row_number(frame, pane, line.number, top);
     if (line.window.active)
     {
-        write_gutter(giant_mark, core::GutterAlignment::trailing,
-                     core::LayoutRect{body.gutter.right - padding, top, body.gutter.right,
-                                      top + body.line_height},
-                     frame.palette.giant_mark);
+        draw_giant_mark(frame, body, top);
     }
     const core::LayoutRect area = line_area(body, line);
     context_->PushAxisAlignedClip(to_rect(body.content), D2D1_ANTIALIAS_MODE_ALIASED);
@@ -1664,12 +1638,7 @@ void Direct2DRenderer::draw_grid_row(GridPainter &painter, const application::Ed
     }
     if (row.row == 0)
     {
-        const auto label =
-            core::gutter_label(row.number, pane.caret.position.line, frame.settings.relativenumber);
-        write_gutter(label.text, label.alignment,
-                     gutter_number_area({body.gutter.left, top, body.gutter.right, bottom},
-                                        label.alignment, gutter_padding(frame.settings)),
-                     current ? frame.palette.text : frame.palette.gutter);
+        draw_row_number(frame, pane, row.number, top);
     }
     GridRowCanvas canvas{
         core::LayoutRect{body.content.left, top, body.content.right, bottom},
@@ -1779,7 +1748,11 @@ void Direct2DRenderer::draw_body_area(const application::EditorFrame &frame,
     begin_decorations(frame);
     if (frame.full_preview.has_value())
     {
-        draw_other(frame, full_preview_body(area, dpi_, frame.settings.font_size),
+        // Zen は列（zen_body）にそのまま描く。幅は body_view が送る本文の幅と同じ（ADR 0208）。
+        draw_other(frame,
+                   frame.zen == core::ZenMode::on
+                       ? body
+                       : full_preview_body(area, dpi_, frame.settings.font_size),
                    frame.full_preview.value());
     }
     else
@@ -2731,7 +2704,7 @@ std::expected<void, RenderFailure> Direct2DRenderer::draw(const application::Edi
     return ended_window(frame);
 }
 
-WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame)
+WindowShape Direct2DRenderer::chrome_shape(const application::EditorFrame &frame)
 {
     const auto size = context_->GetSize();
     const auto width = static_cast<std::int32_t>(size.width);
@@ -2758,7 +2731,7 @@ WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame
 
 // 前提: 本文の面の後の層（エクスプローラー・ミニマップ・ステータス・案内）は本文の帯に重ならない
 // （写しの道では演出の下になる・#2205）。
-void Direct2DRenderer::draw_window(const application::EditorFrame &frame, const WindowShape &shape)
+void Direct2DRenderer::draw_chrome(const application::EditorFrame &frame, const WindowShape &shape)
 {
     draw_title_bar(frame, shape.title);
     draw_body_area(frame, shape.minimap.body, shape.panes, shape.guide);

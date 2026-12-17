@@ -105,7 +105,8 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
 // （folders.v1 だけを書く・ADR 0198 の決定 3）と ToggleRestoreWindow（window.v1 だけを書く・ADR
 // 0199）も 同じ。エクスプローラーの読み直し（RefreshExplorer・#2226）とファイル操作
 // （RunExplorerAction・#1014）は面の意図と同じく通す。スニペットのフォルダを開く・読み直す
-// （OpenSnippetFolder・ReloadSnippets・ADR 0205）も本文を書かないので通す。
+// （OpenSnippetFolder・ReloadSnippets・ADR 0205）も本文を書かないので通す。Zen の出入り
+// （ToggleZen・ADR 0208）も通す（プレビューは同じ 80 桁の枠で見せる）。
 [[nodiscard]] bool passes_full_preview_window(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<NewTab>(intent) || std::holds_alternative<SwitchTab>(intent) ||
@@ -120,6 +121,7 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
            std::holds_alternative<ToggleBookmark>(intent) ||
            std::holds_alternative<ToggleRootBookmark>(intent) ||
            std::holds_alternative<ToggleRestoreWindow>(intent) ||
+           std::holds_alternative<ToggleZen>(intent) ||
            std::holds_alternative<OpenOperationList>(intent) ||
            std::holds_alternative<SelectDisplay>(intent) ||
            std::holds_alternative<SelectLanguage>(intent) ||
