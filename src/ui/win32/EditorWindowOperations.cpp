@@ -269,6 +269,27 @@ void EditorWindow::finish_tab_action(std::optional<std::size_t> close_request, b
     }
 }
 
+// checked は controller が未保存の無いのを確かめた後で、× と同じく exit_plan に従う（未保存が
+// 無いので leave_now）。discarding（`:qa!`）は打った命令が「捨てる」の答えなので、確かめずに閉じ、
+// 残る未保存は捨てたことにする（最後のタブの `:q!` が leave へ直に行くのと同じ・ADR 0133）。
+void EditorWindow::finish_window_quit(std::optional<application::WindowQuit> quit)
+{
+    if (!quit.has_value())
+    {
+        return;
+    }
+    switch (quit.value())
+    {
+    case application::WindowQuit::checked:
+        end_window(application::ExitCause::user_close, application::SessionEnd::window_closed);
+        return;
+    case application::WindowQuit::discarding:
+        leave(application::SessionEnd::window_closed);
+        return;
+    }
+    std::unreachable();
+}
+
 void EditorWindow::announce(const application::EditorDelivery &delivery)
 {
     if (!delivery.document.last_failure.has_value())

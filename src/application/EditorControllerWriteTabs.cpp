@@ -15,6 +15,7 @@
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "UnsavedTab.hpp"
+#include "WindowQuit.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -89,7 +90,7 @@ bool EditorController::write_tabs(const SaveEveryTab &intent)
     // `:wqa` `:xa` は残りが 1 つでもあれば閉じない（書けた物は書いたまま・Vim と同じ）。
     if (intent.quit && clean)
     {
-        close_every_tab();
+        quit_window(WindowQuit::checked);
     }
     return clean;
 }

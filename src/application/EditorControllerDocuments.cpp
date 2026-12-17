@@ -601,6 +601,8 @@ bool EditorController::refuse_modified_quit()
 // `:qa` は未保存のタブが 1 つでもあれば閉じずに断る（`:q` が未保存の今のタブで断るのと同じ形・
 // #2190）。名指すのは Vim の check_changed_any と同じく今のタブを先に、無ければ帯の左から最初の
 // 未保存のタブで、文は Vim の E162（名前の無いタブは Vim の buf_spname と同じ `[No Name]`）。
+// 名指したタブが今のタブでなければ、Vim と同じくそのタブへ切り替える（#2202・vim.exe 9.1 で
+// 確かめた・切り替えは reach_tab を通る SwitchTab の 1 本）。
 bool EditorController::refuse_unsaved_tabs()
 {
     const std::vector<DocumentView> tabs = documents();
@@ -611,6 +613,10 @@ bool EditorController::refuse_unsaved_tabs()
     {
         return false;
     }
+    if (unsaved.value() != state_.active_tab())
+    {
+        accept(SwitchTab{unsaved.value()});
+    }
     const auto &path = tabs.at(unsaved.value()).path;
     const std::string name = path.has_value() ? std::string(path.value().text()) : "[No Name]";
     reject(core::DisplayText::parse("E162: No write since last change for buffer \"" + name + "\"")
@@ -618,22 +624,12 @@ bool EditorController::refuse_unsaved_tabs()
     return true;
 }
 
-// `:qa` `:qa!`（#2190）。脇のタブを右から閉じ（アクティブな文書は動かず、まだ読んでいないタブも
-// 読まない）、残ったアクティブなタブは窓を閉じる印を立てる（`:q` を最後のタブまで続けたのと同じ
-// CloseTab の道・D22）。全面プレビューと 2 枠も一緒に閉じる。
-void EditorController::close_every_tab()
+// `:qa` `:qa!` `:wqa` `:xa`（#2190・#2202）。タブは閉じず、× で窓を閉じたときと同じ道で閉じる
+// 頼みを 1 意図だけ立てる（施主決定 D160 の 1・次の起動でタブが戻る・まだ読んでいないタブも
+// 読まない）。全面プレビューと 2 枠も窓と一緒に閉じる。
+void EditorController::quit_window(WindowQuit quit)
 {
-    while (state_.tab_count() > 1)
-    {
-        const std::size_t count = state_.tab_count();
-        const std::size_t last = count - 1;
-        accept(CloseTab{state_.active_tab() == last ? last - 1 : last});
-        if (state_.tab_count() == count)
-        {
-            return;
-        }
-    }
-    accept(CloseTab{state_.active_tab()});
+    state_ = state_.with_window_quit(quit);
 }
 
 // 保存・終了の命令の今のタブを閉じる前の段（ADR 0066）。今のタブを閉じに進むときだけ真で、保存の
@@ -658,11 +654,11 @@ bool EditorController::document_request_closes(const core::ExDocumentRequest &re
     case core::ExDocumentVerb::quit_all:
         if (!refuse_unsaved_tabs())
         {
-            close_every_tab();
+            quit_window(WindowQuit::checked);
         }
         return false;
     case core::ExDocumentVerb::quit_all_force:
-        close_every_tab();
+        quit_window(WindowQuit::discarding);
         return false;
     // `:e!`（ADR 0202 の決定 5）。変更を捨てるかを聞く箱は ui
     // が出すので、一覧から選んだときと同じく 操作を頼む（ADR 0078）。

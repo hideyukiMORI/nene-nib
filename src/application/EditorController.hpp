@@ -278,6 +278,7 @@
 #include "VisualTextView.hpp"
 #include "WindowActivated.hpp"
 #include "WindowMemory.hpp"
+#include "WindowQuit.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -1913,7 +1914,7 @@ class EditorController final
                                      const core::ExDocumentRequest &request);
     [[nodiscard]] bool refuse_modified_quit();
     [[nodiscard]] bool refuse_unsaved_tabs();
-    void close_every_tab();
+    void quit_window(WindowQuit quit);
     [[nodiscard]] bool document_request_closes(const core::ExDocumentRequest &request);
     void run_document_request(const core::ExDocumentRequest &request);
     // `ZZ` `ZQ`（#2190）。Ex の `:x` `:q!` と同じ run_document_request へ流す。

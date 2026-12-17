@@ -11,6 +11,7 @@
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorState.hpp"
+#include "EndSession.hpp"
 #include "Expect.hpp"
 #include "FileStamp.hpp"
 #include "NewTab.hpp"
@@ -21,6 +22,7 @@
 #include "SaveGuard.hpp"
 #include "SelectEditMode.hpp"
 #include "Session.hpp"
+#include "SessionEnd.hpp"
 #include "SessionTab.hpp"
 #include "SwitchTab.hpp"
 #include "TestSupport.hpp"
@@ -28,6 +30,7 @@
 #include "UiTexts.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
+#include "WindowQuit.hpp"
 
 #include <algorithm>
 #include <array>
@@ -233,7 +236,8 @@ void verify_one_order(std::string_view kinds, std::size_t active, std::string_vi
                  after.tabs.at(position).path == before.tabs.at(position).path;
     }
     expect(states, "written tabs are saved, the others stay unsaved and the band keeps its order");
-    expect(after.active_tab == before.active_tab && !after.closing,
+    expect(after.active_tab == before.active_tab && !after.closing &&
+               !controller.delivery().window_quit.has_value(),
            "the active tab stays and the window stays open while tabs are left");
     expect(message(after) == expected_miss(kinds, 3, controller.display_language()),
            "one line names the first tab left from the left and counts the others");
@@ -348,7 +352,10 @@ void verify_clean_runs()
            "a full write of every tab says Written like :w");
     Editing quit(restored_session(), hold_restored);
     prepare(quit, "w");
-    expect(run_ex(quit.controller(), "xa").closing, ":xa closes once every tab is written");
+    const auto closed = run_ex(quit.controller(), "xa");
+    expect(quit.controller().delivery().window_quit == std::optional{app::WindowQuit::checked} &&
+               closed.tabs.size() == 4 && !closed.closing,
+           ":xa asks to close the window like the close button once every tab is written");
     Editing operation(restored_session(), hold_restored);
     prepare(operation, "w");
     const auto counted = operation.controller().apply_frame(app::SaveEveryTab{});
@@ -399,10 +406,27 @@ void verify_active_question_cancelled()
     expect(editing.files().writes() == 0 && !controller.frame().closing,
            "a cancelled question leaves every tab unwritten and the window open");
 }
+
+// `:wqa` で閉じた後も × と同じく一覧が書かれ、次の起動で全部のタブが戻る（施主決定 D160 の 1）。
+// ui は頼みを受けて × と同じ end_window → leave(window_closed) を通し、EndSession を送る。
+void verify_quit_keeps_session()
+{
+    Editing editing(restored_session(), hold_restored);
+    prepare(editing, "w");
+    auto &controller = editing.controller();
+    static_cast<void>(run_ex(controller, "wqa"));
+    expect(controller.delivery().window_quit == std::optional{app::WindowQuit::checked},
+           "wqall asks to close the window once every tab is written");
+    applied(controller, app::EndSession{app::SessionEnd::window_closed});
+    const auto &written = editing.session().written();
+    expect(written.has_value() && written.value().tabs.size() == 4 && written.value().active == 2,
+           "the closed window lists every tab to restore, unloaded tabs included");
+}
 } // namespace
 
 void verify_write_tabs_scope()
 {
+    verify_quit_keeps_session();
     verify_parked_saved();
     verify_clean_runs();
     verify_saved_parked_tab_afterwards();

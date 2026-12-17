@@ -701,6 +701,7 @@ EditorState EditorState::with_intent_cleared() const
     next.close_request_ = std::nullopt;
     next.operation_request_ = std::nullopt;
     next.tab_sweep_request_ = std::nullopt;
+    next.window_quit_ = std::nullopt;
     next.display_question_ = false;
     next.outside_question_ = std::nullopt;
     return next;
@@ -1114,6 +1115,18 @@ EditorState EditorState::with_tab_sweep_request(std::optional<TabSweep> sweep) c
 {
     EditorState next(*this);
     next.tab_sweep_request_ = sweep;
+    return next;
+}
+
+const std::optional<WindowQuit> &EditorState::window_quit() const noexcept
+{
+    return window_quit_;
+}
+
+EditorState EditorState::with_window_quit(std::optional<WindowQuit> quit) const
+{
+    EditorState next(*this);
+    next.window_quit_ = quit;
     return next;
 }
 

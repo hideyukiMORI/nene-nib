@@ -52,6 +52,7 @@
 #include "VimMarks.hpp"
 #include "VimState.hpp"
 #include "VimWhichWrap.hpp"
+#include "WindowQuit.hpp"
 #include "WordTable.hpp"
 
 #include <cstddef>
@@ -384,6 +385,10 @@ class EditorState final
     // 1 つずつ行う）。
     [[nodiscard]] const std::optional<TabSweep> &tab_sweep_request() const noexcept;
     [[nodiscard]] EditorState with_tab_sweep_request(std::optional<TabSweep> sweep) const;
+    // Ex の `:qa` の族が窓を閉じる頼み（#2202・施主決定 D160 の 1）。close_request と同じく 1 意図
+    // だけ立ち、状態は変えない（閉じるのは ui が × と同じ閉じる流れで行う・タブは閉じない）。
+    [[nodiscard]] const std::optional<WindowQuit> &window_quit() const noexcept;
+    [[nodiscard]] EditorState with_window_quit(std::optional<WindowQuit> quit) const;
     // 帯（ADR 0056 の決定 2）。帯の幅は ui が知らせる DIP で、まだ知らないあいだは 0。送り量は
     // DIP。マウスを載せている要素は、載せていなければ nullopt。
     [[nodiscard]] std::int32_t title_bar_width() const noexcept;
@@ -581,6 +586,7 @@ class EditorState final
     std::optional<std::size_t> close_request_;
     std::optional<core::EditorOperation> operation_request_;
     std::optional<TabSweep> tab_sweep_request_;
+    std::optional<WindowQuit> window_quit_;
     std::int32_t title_bar_width_ = 0;
     std::int32_t tab_scroll_ = 0;
     std::optional<core::TitleBarTarget> hovered_;

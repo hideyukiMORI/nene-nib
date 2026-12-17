@@ -29,6 +29,7 @@
 #include "VimRegisterText.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
+#include "WindowQuit.hpp"
 
 #include <array>
 #include <cstddef>
@@ -376,8 +377,9 @@ void verify_all_tab_names()
     }
 }
 
-// `:qa` は未保存のタブが 1 つでもあれば断り（`:q` の E37 と同じ形・Vim の E162）、`:qa!` は捨てて
-// 全部のタブを閉じる。最後のタブは `:q` と同じく closing の印だけ（D22）。
+// `:qa` は未保存のタブが 1 つでもあれば断り（`:q` の E37 と同じ形・Vim の E162）、名指したタブへ
+// 切り替える（Vim と同じ・#2202）。`:qa!` は捨てて窓を閉じる頼みを立てる。どちらもタブは閉じず、
+// × と同じ道で窓を閉じる（次の起動でタブが戻る・施主決定 D160 の 1）。
 void verify_quit_all()
 {
     Editing editing;
@@ -388,23 +390,29 @@ void verify_quit_all()
     const auto refused = run_ex(controller, "qa");
     expect(message(refused) == "E162: No write since last change for buffer \"" +
                                    std::string(sample_path().text()) + "\"" &&
-               !refused.closing && refused.tabs.size() == 2 && refused.active_tab == 1 &&
-               editing.bell().rings() == 1,
-           "qall names the other unsaved tab and closes nothing");
+               !refused.closing && refused.tabs.size() == 2 && refused.active_tab == 0 &&
+               !controller.delivery().window_quit.has_value() && editing.bell().rings() == 1,
+           "qall names the other unsaved tab, goes to it like Vim and closes nothing");
+    applied(controller, app::SwitchTab{1});
     vim_replay(controller, "itext<Esc>");
-    expect(message(run_ex(controller, "quitall")) ==
-               "E162: No write since last change for buffer \"[No Name]\"",
-           "qall names the current unsaved tab first");
+    const auto current = run_ex(controller, "quitall");
+    expect(message(current) == "E162: No write since last change for buffer \"[No Name]\"" &&
+               current.active_tab == 1,
+           "qall names the current unsaved tab first and stays on it");
     const auto forced = run_ex(controller, "qa!");
-    expect(forced.closing && forced.tabs.size() == 1 && editing.files().written_path().empty(),
-           "a forced qall closes every tab without writing");
+    expect(controller.delivery().window_quit == std::optional{app::WindowQuit::discarding} &&
+               !forced.closing && forced.tabs.size() == 2 && editing.files().written_path().empty(),
+           "a forced qall asks to close the window discarding, without writing or closing tabs");
     Editing clean;
     open_named(clean);
     applied(clean.controller(), app::NewTab{});
     applied(clean.controller(), app::SwitchTab{0});
     const auto quit = run_ex(clean.controller(), "qa");
-    expect(quit.closing && quit.tabs.size() == 1 && message(quit).empty(),
-           "qall closes every saved tab and marks the window closing");
+    expect(clean.controller().delivery().window_quit == std::optional{app::WindowQuit::checked} &&
+               quit.tabs.size() == 2 && message(quit).empty(),
+           "qall asks to close the window like the close button and keeps the tabs to restore");
+    applied(clean.controller(), app::SwitchTab{1});
+    expect(!clean.controller().delivery().window_quit.has_value(), "the request lasts one intent");
 }
 
 // `:qa` はまだ読んでいないタブ（前回の一覧から戻したタブ）を読まずに閉じる（#2201 のレビュー）。
@@ -429,8 +437,9 @@ void verify_quit_all_unloaded()
     prepare(editing);
     expect(editing.files().reads() == 1, "only the active restored tab is read at start");
     const auto quit = run_ex(editing.controller(), "qa");
-    expect(quit.closing && quit.tabs.size() == 1 && editing.files().reads() == 1,
-           "qall closes the unloaded tabs without reading them");
+    expect(editing.controller().delivery().window_quit == std::optional{app::WindowQuit::checked} &&
+               quit.tabs.size() == 3 && editing.files().reads() == 1,
+           "qall closes the window without reading the unloaded tabs");
 }
 
 // `:up[date]` は変わっているときだけ `:w`。

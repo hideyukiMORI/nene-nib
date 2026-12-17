@@ -216,7 +216,10 @@ constexpr auto fixed_candidates =
                                      "xit",
                                      "exit",
                                      "update",
-                                     "saveas"});
+                                     "saveas",
+                                     "wall",
+                                     "wqall",
+                                     "xall"});
 constexpr std::string_view theme_command = "colorscheme ";
 const std::array<ExCompletionSample, 12> samples{
     {{"set f", 1024U, "mode=prefix\nprefix=set f\ncatalog=builtins\n"},

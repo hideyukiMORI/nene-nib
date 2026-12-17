@@ -73,6 +73,7 @@
 #include "WindowFailure.hpp"
 #include "WindowFit.hpp"
 #include "WindowPorts.hpp"
+#include "WindowQuit.hpp"
 #include "WindowTimer.hpp"
 
 #include <windows.h>
@@ -163,6 +164,9 @@ class EditorWindow final
     // タブを閉じる流れ（未保存なら切り替えて確かめる・ADR 0056 の決定 6）。
     void close_tab(std::size_t tab);
     void finish_tab_action(std::optional<std::size_t> close_request, bool closing);
+    // `:qa` `:qa!` `:wqa` `:xa`（#2202・施主決定 D160 の 1）。× と同じ道で窓を閉じる（次の起動で
+    // タブが戻る）。
+    void finish_window_quit(std::optional<application::WindowQuit> quit);
     // タブのメニューの「ほかのタブを閉じる」「右のタブを閉じる」（ADR 0078 の追補 #1790）。帯の順に
     // 1 つずつ × と同じ閉じる道で閉じ、未保存のタブでは「保存しますか」（ask_save）を聞いて取消で
     // 止める。アクティブでない相手を先に名指しで閉じ（まだ読んでいないタブは読まない）、アクティブが
