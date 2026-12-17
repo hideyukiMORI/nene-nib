@@ -1357,7 +1357,7 @@ void EditorController::accept(const ExpandAbbreviation &)
 
 // 1 回の編集で置き換え（undo 1 回で戻る・戻り先は replace が書く）、最初の跳び先へ移る。仮の値が
 // あれば通常モードでは選んで打てば置き換わる形にし、Vim の INSERT では仮の値の頭に置く（ADR 0201 の
-// 決定 5）。
+// 決定 5）。跳び先が 2 つ以上なら穴埋めを始め、Tab / Shift+Tab で巡る（2026-12-17 の追補・段 2a）。
 void EditorController::expand_abbreviation(core::EmmetSyntax syntax)
 {
     const auto span = emmet_span(state_, syntax);
@@ -1368,6 +1368,7 @@ void EditorController::expand_abbreviation(core::EmmetSyntax syntax)
     }
     const auto &[range, expansion] = span.value();
     replace(range, expansion.text, core::EditBoundary::separate);
+    enter_snippet(range.begin, expansion.stops);
     const core::Offset begin{range.begin.value + expansion.jump_begin};
     const core::Offset end{range.begin.value + expansion.jump_end};
     if (state_.mode() == core::EditMode::ordinary && begin != end)
