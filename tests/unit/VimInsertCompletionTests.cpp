@@ -101,7 +101,8 @@ app::EditorFrame pressed(Editing &editing, std::string_view keys)
 // 面の表示値（面が無ければ行の無い値）。
 [[nodiscard]] app::CompletionView face_of(const app::EditorFrame &frame)
 {
-    return frame.completion.value_or(app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}});
+    return frame.completion.value_or(
+        app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}, std::nullopt});
 }
 
 [[nodiscard]] std::vector<std::string> rows(const app::EditorFrame &frame)

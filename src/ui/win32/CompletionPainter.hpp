@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CompletionFaceLayout.hpp"
+#include "CompletionLayouts.hpp"
 #include "CompletionNoteLayout.hpp"
 #include "CompletionNoteView.hpp"
 #include "CompletionRowView.hpp"
@@ -30,7 +31,9 @@ namespace nenenib::ui::win32
 // 「…」で切って頭を残す・#2267）で、
 // 選んだ行は current_line の角丸（6 DIP・行の左右 4 DIP の内側）＋ text の 1 DIP の枠（#1929・
 // 設定の焦点の行と同じ形・current_line と panel の差は色では見分けられない）。影は付けない。配置は
-// core::completion_face_layout の 1 本で、行の文字組みは PaletteRowLayouts の保持から引く。書式は
+// core::completion_face_layout の 1 本で、行の文字組みは PaletteRowLayouts の保持から引く（当たった
+// 字を太字にした名前と説明の欄の折り返す文は、焼き方が違うので CompletionLayouts の marks
+// から引く）。書式は
 // 右クリックのメニューと同じ組（名前は面の行の名前の書式・印と補足は鍵の表示の書式）を借りる。
 // 説明の欄（paint_note・#2337）は面と同じ地・縁・角丸で、署名（detail）と説明（documentation）を
 // 名前の書式で折り返して上から置き、両方あれば間に panel_border の 1 DIP
@@ -40,11 +43,8 @@ namespace nenenib::ui::win32
 class CompletionPainter final
 {
   public:
-    // 保持の上限。8 行の印・名前・補足と、送ったときの前後の行と、説明の欄の 2 つ。
-    static constexpr std::size_t retained = 64;
-
     CompletionPainter(ID2D1RenderTarget &target, ID2D1SolidColorBrush &brush,
-                      const ContextMenuText &text, PaletteRowLayouts &layouts) noexcept;
+                      const ContextMenuText &text, CompletionLayouts &layouts) noexcept;
     void paint(const application::CompletionView &view, const core::CompletionFaceLayout &layout,
                const core::Palette &palette, const core::SyntaxPalette &body);
     // 説明の欄を描き、描いた欄の矩形（窓の当たりに使う）を返す。
@@ -53,9 +53,10 @@ class CompletionPainter final
                                 const core::Palette &palette);
 
   private:
+    // UI の色と本文の構文の色の組。
+    using Colors = std::pair<const core::Palette &, const core::SyntaxPalette &>;
     void paint_row(const application::CompletionRowView &row,
-                   const core::CompletionFaceLayout &layout, std::size_t index,
-                   const core::Palette &palette, const core::SyntaxPalette &body);
+                   const core::CompletionFaceLayout &layout, std::size_t index, Colors colors);
     void write_label(const application::CompletionRowView &row, const core::LayoutRect &area,
                      const core::Palette &palette);
     // 書式と文字組みの焼き方の組。
@@ -63,6 +64,8 @@ class CompletionPainter final
     void write(std::string_view text, TextStyle style, const core::LayoutRect &area,
                core::RgbColor color);
     void draw(IDWriteTextLayout &layout, const core::LayoutRect &area, core::RgbColor color);
+    void accent(IDWriteTextLayout &layout, DWRITE_TEXT_RANGE range, const core::LayoutRect &area,
+                core::RgbColor color);
     [[nodiscard]] PaletteRowLayouts::TextLayout made(std::string_view text, TextStyle style,
                                                      const core::LayoutRect &area) const;
     [[nodiscard]] PaletteRowLayouts::TextLayout marked(const application::CompletionRowView &row,
@@ -78,7 +81,8 @@ class CompletionPainter final
     ID2D1SolidColorBrush &brush_;
     ContextMenuText text_;
     PaletteRowLayouts &layouts_;
-    // 太字の名前の保持の鍵（名前の長さ・名前・当たった範囲を畳んだバイト列）の作業場。
+    PaletteRowLayouts &marks_;
+    // 2 つ目の保持の鍵（印・名前の長さ・名前・当たった範囲を畳んだバイト列か、印・文）の作業場。
     std::string marked_key_;
 };
 } // namespace nenenib::ui::win32

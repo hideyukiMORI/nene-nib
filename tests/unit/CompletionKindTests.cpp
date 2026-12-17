@@ -14,6 +14,7 @@
 #include "CompletionKinds.hpp"
 #include "CompletionNote.hpp"
 #include "CompletionNoteLayout.hpp"
+#include "CompletionNoteView.hpp"
 #include "CompletionStep.hpp"
 #include "CompletionView.hpp"
 #include "DevicePixels.hpp"
@@ -31,6 +32,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -145,62 +147,72 @@ using Placed = std::pair<core::CompletionFaceLayout, std::optional<core::Complet
            panel.bottom <= bounds.bottom;
 }
 
-// 置き場の純関数:
-// 右に最小の幅が入れば右、入らなければ面のキャレットと反対の側、そこにも入らなければ
-// 出さない。拡大率 100〜200% と窓の右端と上下のキャレットで、キャレットの行を隠さない。
-void verify_note_layout()
+// 欄の置き場（出さないときは幅 0 の欄・dpi 0）。
+[[nodiscard]] core::CompletionNoteLayout note_of(const Placed &shown)
 {
-    const LayoutRect bounds{0, 40, 1600, 1000};
-    const LayoutRect caret{100, 100, 102, 120};
-    const auto wide = placed(caret, 100, bounds, 96);
-    expect(wide.second.has_value() && wide.second.value().beside &&
-               wide.second.value().area == LayoutRect{468, 122, 828, 322} &&
-               core::completion_note_panel(wide.second.value(), 20) ==
-                   LayoutRect{468, 122, 828, 166},
+    return shown.second.value_or(
+        core::CompletionNoteLayout{LayoutRect{0, 0, 0, 0}, false, false, 0});
+}
+
+constexpr LayoutRect note_bounds{0, 40, 1600, 1000};
+constexpr LayoutRect high_caret{100, 100, 102, 120};
+constexpr LayoutRect low_caret{100, 900, 102, 920};
+
+// 置き場の純関数:
+// 右に最小の幅が入れば右、入らなければ面のキャレットと反対の側、そこにも入らなければ 出さない。
+void verify_note_places()
+{
+    const auto wide = placed(high_caret, 100, note_bounds, 96);
+    const auto right = note_of(wide);
+    expect(wide.second.has_value() && right.beside &&
+               right.area == LayoutRect{468, 122, 828, 322} &&
+               core::completion_note_panel(right, 20) == LayoutRect{468, 122, 828, 166},
            "the note sits 8 DIP right of the face, 360 DIP wide, and shrinks to its content");
-    expect(core::completion_note_panel(wide.second.value(), 4000) == wide.second.value().area &&
+    expect(core::completion_note_panel(right, 4000) == right.area &&
                core::completion_note_inner(LayoutRect{468, 122, 828, 166}, 96) ==
                    LayoutRect{482, 134, 814, 154},
            "a long note is cut at the face height and the text sits inside the padding");
-    const auto edge = placed(caret, 1400, bounds, 96);
-    expect(edge.second.has_value() && !edge.second.value().beside && !edge.second.value().upward &&
-               edge.second.value().area.top == edge.first.panel.bottom + 8 &&
-               edge.second.value().area.right <= bounds.right,
+    const auto edge = placed(high_caret, 1400, note_bounds, 96);
+    const auto under = note_of(edge);
+    expect(edge.second.has_value() && !under.beside && !under.upward &&
+               under.area.top == edge.first.panel.bottom + 8 &&
+               under.area.right <= note_bounds.right,
            "at the right edge of the window the note goes under the face");
-    const LayoutRect low{100, 900, 102, 920};
-    const auto above = placed(low, 1400, bounds, 96);
-    const auto beside_above = placed(low, 100, bounds, 96);
-    expect(above.first.above && above.second.has_value() && !above.second.value().beside &&
-               above.second.value().upward &&
-               above.second.value().area.bottom == above.first.panel.top - 8 &&
-               beside_above.second.has_value() && beside_above.second.value().upward &&
-               core::completion_note_panel(beside_above.second.value(), 20).bottom ==
+    const auto above = placed(low_caret, 1400, note_bounds, 96);
+    const auto beside_above = placed(low_caret, 100, note_bounds, 96);
+    expect(above.first.above && above.second.has_value() && !note_of(above).beside &&
+               note_of(above).upward && note_of(above).area.bottom == above.first.panel.top - 8 &&
+               beside_above.second.has_value() && note_of(beside_above).upward &&
+               core::completion_note_panel(note_of(beside_above), 20).bottom ==
                    beside_above.first.panel.bottom,
            "a face above the caret puts the note above it or beside it, growing upward");
     const LayoutRect narrow{0, 40, 380, 260};
     const LayoutRect middle{20, 140, 22, 160};
     expect(!placed(middle, 20, narrow, 96).second.has_value(),
            "a window with no room beside or beyond the face shows no note");
+    const LayoutRect left_pane{0, 40, 800, 1000};
+    const auto split = placed(LayoutRect{600, 100, 602, 120}, 600, left_pane, 96);
+    expect(split.second.has_value() && note_of(split).area.right <= left_pane.right,
+           "a note in the left of two panes stays inside the bounds it was given");
+}
+
+// 拡大率 100〜200% × キャレットの 3 か所 × 中身の高さ 3 つで、欄はキャレットの行と面に掛からない。
+void verify_note_clear()
+{
     bool clear = true;
     for (const std::uint32_t dpi : {96U, 120U, 144U, 192U})
     {
-        for (const LayoutRect &at : {caret, low, LayoutRect{1500, 500, 1502, 520}})
+        for (const LayoutRect &at : {high_caret, low_caret, LayoutRect{1500, 500, 1502, 520}})
         {
-            for (const std::int32_t content : {0, 20, 4000})
-            {
-                const LayoutRect scaled{at.left, at.top, at.right,
-                                        at.top + core::to_pixels(20, dpi)};
-                clear = clear && clear_of(placed(scaled, at.left, bounds, dpi), scaled, bounds,
-                                          core::to_pixels(content, dpi));
-            }
+            const LayoutRect scaled{at.left, at.top, at.right, at.top + core::to_pixels(20, dpi)};
+            const auto shown = placed(scaled, at.left, note_bounds, dpi);
+            clear = clear && clear_of(shown, scaled, note_bounds, 0) &&
+                    clear_of(shown, scaled, note_bounds, core::to_pixels(20, dpi)) &&
+                    clear_of(shown, scaled, note_bounds, core::to_pixels(4000, dpi));
         }
     }
     expect(clear, "at every scale and caret place the note keeps off the caret line and the "
                   "face and stays inside the window");
-    const LayoutRect left_pane{0, 40, 800, 1000};
-    const auto split = placed(LayoutRect{600, 100, 602, 120}, 600, left_pane, 96);
-    expect(split.second.has_value() && split.second.value().area.right <= left_pane.right,
-           "a note in the left of two panes stays inside the bounds it was given");
 }
 
 [[nodiscard]] const app::CompletionView &face_of(const app::EditorFrame &frame)
@@ -246,7 +258,7 @@ constexpr std::string_view described_items =
 void verify_face_path()
 {
     Editing editing(ghost::lsp_settings(false));
-    ghost::capable(editing, false, "int main() {}\nguessed\n");
+    ghost::capable(editing, false, "int main() {}\ngustav\n");
     static_cast<void>(ghost::typed(editing, "gus"));
     static_cast<void>(ghost::opened(editing));
     const auto shown = ghost::answered(editing, described_items);
@@ -257,7 +269,7 @@ void verify_face_path()
                kind_of(face, "GroupUserSet") == CompletionKind::type &&
                kind_of(face, "GUEST_SLOT") == CompletionKind::constant &&
                kind_of(face, "guess") == CompletionKind::word &&
-               kind_of(face, "guessed") == CompletionKind::word,
+               kind_of(face, "gustav") == CompletionKind::word,
            "each row carries the kind of its candidate and a buffer word is a word");
     bool hit = true;
     for (const auto &row : face.rows)
@@ -269,13 +281,13 @@ void verify_face_path()
     expect(face.selected == 0 && !face.note.has_value(),
            "a chosen row without detail or documentation shows no note");
     const auto described = chosen(editing, shown, "get_user_status");
-    const auto &note = face_of(described).note;
-    expect(note.has_value() && note.value().detail == "fn(u32) -> Status" &&
-               note.value().documentation == "Returns the status.\nlet s = get_user_status(1);",
+    const auto note = face_of(described).note.value_or(app::CompletionNoteView{"<none>", ""});
+    expect(note.detail == "fn(u32) -> Status" &&
+               note.documentation == "Returns the status.\nlet s = get_user_status(1);",
            "moving to a described row shows its signature and its plain documentation");
     const auto slot = chosen(editing, described, "GUEST_SLOT");
-    expect(face_of(slot).note.has_value() && face_of(slot).note.value().detail.empty() &&
-               face_of(slot).note.value().documentation == "A slot.",
+    const auto only = face_of(slot).note.value_or(app::CompletionNoteView{"<none>", ""});
+    expect(only.detail.empty() && only.documentation == "A slot.",
            "a row with only documentation shows the note without a signature");
     const auto plain = chosen(editing, slot, "GroupUserSet");
     expect(!face_of(plain).note.has_value(), "moving to a row without a note takes the note away");
@@ -286,7 +298,8 @@ void verify_completion_kinds()
 {
     verify_kind_table();
     verify_label_hits();
-    verify_note_layout();
+    verify_note_places();
+    verify_note_clear();
     verify_face_path();
 }
 

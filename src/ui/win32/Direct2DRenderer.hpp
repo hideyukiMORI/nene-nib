@@ -13,6 +13,7 @@
 #include "CommandChoice.hpp"
 #include "CommandLayout.hpp"
 #include "CompletionFaceLayout.hpp"
+#include "CompletionLayouts.hpp"
 #include "CompletionPainter.hpp"
 #include "ContextMenuLayout.hpp"
 #include "ContextMenuPainter.hpp"
@@ -755,7 +756,7 @@ class Direct2DRenderer final
     std::optional<core::ContextMenuLayout> context_menu_layout_;
     // 補完の面の文字組みと、面の左端の覚え（面の通し番号と、開いたときのキャレットの左・ADR 0190 の
     // 決定 5）。捨てる時は context_menu_layouts_ と同じ（面を閉じたときも）。
-    PaletteRowLayouts completion_layouts_{CompletionPainter::retained};
+    CompletionLayouts completion_layouts_;
     std::optional<std::pair<std::uint64_t, std::int32_t>> completion_anchor_;
     // この frame の語の頭の x（see_completion_origin が置き、draw_completion
     // が読んで消す・#2268）。 キャレットを本文の行の字組みで描かない道（格子・IME

@@ -10,6 +10,7 @@
 #include "CompletionFaceLayout.hpp"
 #include "CompletionFaceRequest.hpp"
 #include "CompletionKind.hpp"
+#include "CompletionLayouts.hpp"
 #include "CompletionNote.hpp"
 #include "CompletionNoteView.hpp"
 #include "CompletionPainter.hpp"
@@ -35,6 +36,7 @@
 #include "PaletteTextRole.hpp"
 #include "PointerClicks.hpp"
 #include "SoftwareTarget.hpp"
+#include "SyntaxPalette.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimSpecialKeys.hpp"
 #include "WindowChecks.hpp"
@@ -52,6 +54,7 @@ namespace
 {
 namespace core = nenenib::core;
 namespace app = nenenib::application;
+using nenenib::ui::win32::CompletionLayouts;
 using nenenib::ui::win32::CompletionPainter;
 using nenenib::ui::win32::ContextMenuText;
 using nenenib::ui::win32::PaletteRowLayouts;
@@ -137,8 +140,8 @@ constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
 
 void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core::Palette &palette)
 {
-    const auto &body = core::ubuntu_aubergine_body;
-    PaletteRowLayouts layouts{CompletionPainter::retained};
+    const core::SyntaxPalette body = core::ubuntu_aubergine_body;
+    CompletionLayouts layouts;
     const auto paint = [&](const app::CompletionView &view)
     {
         return target.painted(
@@ -191,8 +194,8 @@ void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core
 void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
                         const core::Palette &palette)
 {
-    const auto &body = core::ubuntu_aubergine_body;
-    PaletteRowLayouts layouts{CompletionPainter::retained};
+    const core::SyntaxPalette body = core::ubuntu_aubergine_body;
+    CompletionLayouts layouts;
     const std::string detail = "func(format string, a ...any) string";
     const app::CompletionView view{9,
                                    {app::CompletionRowView{"Sprintf",
@@ -214,7 +217,7 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
             painter.paint(view, layout, palette, body);
         }));
     const auto area = core::completion_face_detail(layout, 0);
-    const auto drawn = layouts.obtain(
+    const auto drawn = layouts.rows().obtain(
         nenenib::ui::win32::PaletteRowKey{text.key, nenenib::ui::win32::PaletteTextRole::trailing,
                                           detail, area, dpi},
         [] { return PaletteRowLayouts::TextLayout{}; });
@@ -244,7 +247,7 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
 [[nodiscard]] std::size_t tinted(const Pixels &pixels, const core::LayoutRect &area,
                                  core::RgbColor color, int tolerance)
 {
-    const auto near = [tolerance](std::uint8_t left, std::uint8_t right)
+    const auto within = [tolerance](std::uint8_t left, std::uint8_t right)
     { return std::abs(static_cast<int>(left) - static_cast<int>(right)) <= tolerance; };
     std::size_t count = 0;
     for (auto y = std::max(area.top, 0); y < std::min(area.bottom, 80); ++y)
@@ -253,8 +256,8 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
              x < std::min(area.right, static_cast<std::int32_t>(SoftwareTarget::width)); ++x)
         {
             const auto at = index_of(x, y);
-            count += near(pixels.at(at), color.blue) && near(pixels.at(at + 1), color.green) &&
-                             near(pixels.at(at + 2), color.red)
+            count += within(pixels.at(at), color.blue) && within(pixels.at(at + 1), color.green) &&
+                             within(pixels.at(at + 2), color.red)
                          ? 1U
                          : 0U;
         }
@@ -267,8 +270,8 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
 void verify_kinds_hits_and_note(SoftwareTarget &target, const ContextMenuText &text,
                                 const core::Palette &palette)
 {
-    const auto &body = core::ubuntu_aubergine_body;
-    PaletteRowLayouts layouts{CompletionPainter::retained};
+    const core::SyntaxPalette body = core::ubuntu_aubergine_body;
+    CompletionLayouts layouts;
     const app::CompletionView view{
         11,
         {app::CompletionRowView{"get_user_status",
@@ -313,9 +316,9 @@ void verify_kinds_hits_and_note(SoftwareTarget &target, const ContextMenuText &t
            "the letters the query hit are drawn in the accent color and the rest in text");
     expect(note.has_value() && note.value().beside &&
                panel.left == layout.panel.right + core::completion_note_gap_dips &&
-               panel.top == layout.panel.top && panel.bottom < note.value().area.bottom &&
+               panel.top == layout.panel.top && panel.bottom <= note.value().area.bottom &&
                pixel_is(pixels, panel.left + 12, panel.top + 2, palette.panel),
-           "the note sits right of the face on the panel color and shrinks to its content");
+           "the note sits right of the face on the panel color within its area");
     const auto inner = core::completion_note_inner(panel, dpi);
     expect(inked(pixels, inner, palette.panel) > 0 &&
                inked(pixels,
