@@ -331,7 +331,7 @@ void verify_problem_texts()
         core::DisplayLanguage::simplified_chinese};
     bool filled = true;
     for (auto kind = std::to_underlying(NibrcProblemKind::too_large);
-         kind <= std::to_underlying(NibrcProblemKind::refused_option); ++kind)
+         kind <= std::to_underlying(NibrcProblemKind::fixed_option); ++kind)
     {
         for (const auto language : languages)
         {

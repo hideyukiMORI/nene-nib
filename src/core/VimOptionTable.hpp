@@ -232,7 +232,7 @@ inline constexpr std::array<VimOptionRow, 405> vim_option_table{{
     {"mzschemedll", "", VimOptionType::text, VimOptionTreatment::inert, "libracket3m_dcgt6o.dll", true, "", true, "", false, false},
     {"mzschemegcdll", "", VimOptionType::text, VimOptionTreatment::inert, "libracket3m_dcgt6o.dll", true, "", true, "", false, false},
     {"nrformats", "nf", VimOptionType::list, VimOptionTreatment::reserved, "bin,octal,hex", true, "bin,octal,hex,alpha,unsigned", true, "bin,hex", true, false},
-    {"number", "nu", VimOptionType::flag, VimOptionTreatment::fixed, "off", true, "", false, "", false, false},
+    {"number", "nu", VimOptionType::flag, VimOptionTreatment::reserved, "off", true, "", false, "on", true, false},
     {"numberwidth", "nuw", VimOptionType::number, VimOptionTreatment::inert, "4", true, "", false, "", false, false},
     {"omnifunc", "ofu", VimOptionType::text, VimOptionTreatment::inert, "", true, "", true, "", false, false},
     {"opendevice", "odev", VimOptionType::flag, VimOptionTreatment::inert, "off", true, "", false, "", false, false},

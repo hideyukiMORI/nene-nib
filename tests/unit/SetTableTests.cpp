@@ -122,15 +122,14 @@ evaluated(std::string_view text)
     const auto named = core::vim_option_named(row.short_name);
     const bool distinct =
         row.short_name.empty() || (named.has_value() && named.value().name == row.name);
-    // Nib の値を持たない fixed は `number` だけ（別の採用案 #2164・今までどおりどの形も断る）。
-    const bool valued =
-        row.treatment != VimOptionTreatment::fixed || row.nib_value_known || row.name == "number";
+    const bool valued = row.treatment != VimOptionTreatment::fixed || row.nib_value_known;
     return sorted && distinct && valued &&
            (!row.nib_only || row.treatment == VimOptionTreatment::active);
 }
 
 // `fontsize` `guifont` `display` の問いは今までの道が答えない（#2336 の前から・`.nibrc` は
-// font_text で読む）。表は今までの道の実行を変えない。
+// font_text で読む・`display` は文書ごとの値で評価が文書を見ない・ADR 0207 の決定 3）。表は
+// 今までの道の実行を変えない。
 [[nodiscard]] bool active_answers(std::string_view name, std::string_view question)
 {
     return name == "fontsize" || name == "guifont" || name == "display" ||
@@ -143,19 +142,21 @@ evaluated(std::string_view text)
     const std::string question = "set " + std::string(row.name) + "?";
     const std::string text = message_of(question);
     const bool unmarked =
-        !text.contains("(no effect in Nib)") && !text.contains("(not supported yet)");
+        !text.starts_with("No effect in Nib: ") && !text.starts_with("Not supported yet: ");
+    // 印は先に置く（長い既定の `highlight` `lispwords` が 1 行の上限で切れても見える）。
     switch (row.treatment)
     {
     case VimOptionTreatment::active:
         return unmarked && active_answers(row.name, question);
-    // 長い既定（`highlight` `lispwords`）は 1 行の上限で切れて印が見えない（`…` で終わる）。
     case VimOptionTreatment::inert:
-        return text.ends_with("(no effect in Nib)") || text.ends_with("…");
+        return text.starts_with("No effect in Nib: " + std::string(row.name));
     case VimOptionTreatment::reserved:
-        return text.ends_with("(not supported yet)") || text.ends_with("…");
+        return row.nib_value_known
+                   ? text == std::string(row.name) + "=" +
+                                 std::string(row.nib_value.substr(0, row.nib_value.find('|')))
+                   : text.starts_with("Not supported yet: " + std::string(row.name));
     case VimOptionTreatment::fixed:
-        return row.nib_value_known ? unmarked && !text.empty()
-                                   : fails_with(question, ExFailure::unsupported_argument);
+        return unmarked && !text.empty();
     case VimOptionTreatment::refused:
         return row.nib_value_known ? !text.empty()
                                    : fails_with(question, ExFailure::refused_option);
@@ -206,15 +207,22 @@ void verify_inert_and_reserved()
             unapplied("set tgc!", VimOptionTreatment::inert, "No effect in Nib: termguicolors") &&
             unapplied("set tgc&", VimOptionTreatment::inert, "No effect in Nib: termguicolors"),
         "inert: 真偽の形は全部受けて 1 行知らせる");
-    expect(message_of("set tgc?") == "termguicolors=off (no effect in Nib)" &&
+    expect(message_of("set tgc?") == "No effect in Nib: termguicolors=off" &&
                message_of("set ls?") == "laststatus=2" &&
-               message_of("set scl?") == "signcolumn=auto (no effect in Nib)",
-           "inert は Vim の既定を答え、fixed は Nib の値を答える");
-    expect(message_of("set brk?") == "breakat= ^I!@*-+;:,./? (not supported yet)",
+               message_of("set scl?") == "No effect in Nib: signcolumn=auto" &&
+               message_of("set hl?").starts_with("No effect in Nib: highlight=8:SpecialKey"),
+           "inert は印を先に置いて Vim の既定を答え、fixed は Nib の値を答える");
+    expect(message_of("set brk?") == "Not supported yet: breakat= ^I!@*-+;:,./?",
            "答えの制御文字は Vim と同じ `^I` の形で見せる（1 行の文は制御文字を持てない）");
     expect(unapplied("set scl=yes", VimOptionTreatment::inert, "No effect in Nib: signcolumn") &&
-               message_of("set scl?") == "signcolumn=auto (no effect in Nib)",
+               message_of("set scl?") == "No effect in Nib: signcolumn=auto",
            "inert は値を覚えない");
+    expect(unapplied("set t_vb=", VimOptionTreatment::inert, "No effect in Nib: t_vb") &&
+               unapplied("set display=lastline", VimOptionTreatment::inert,
+                         "No effect in Nib: display") &&
+               fails_with("set display=bogus", ExFailure::invalid_argument),
+           "Vim の端末の option と、今までの道が読まない Vim の値（`display=lastline`）は知らせて"
+           "受ける");
     expect(fails_with("set tgc=1", ExFailure::invalid_argument) &&
                fails_with("set scl=bogus", ExFailure::invalid_argument) &&
                fails_with("set shm+=Z", ExFailure::illegal_character) &&
@@ -232,8 +240,10 @@ void verify_inert_and_reserved()
         "inert: 足す・負の数・閉じた値で始まる項目・字の並びを除く");
     expect(
         unapplied("set history=1000", VimOptionTreatment::reserved, "Not supported yet: history") &&
-            silent("set history=100", "history=100") &&
-            message_of("set hi?") == "history=100 (not supported yet)" &&
+            silent("set history=100", "history=100") && message_of("set hi?") == "history=100" &&
+            silent("set number", "number=on") && message_of("set nu?") == "number=on" &&
+            unapplied("set nonu", VimOptionTreatment::reserved, "Not supported yet: number") &&
+            message_of("set ul?") == "Not supported yet: undolevels=1000" &&
             unapplied("set nostartofline", VimOptionTreatment::reserved,
                       "Not supported yet: startofline") &&
             silent("set sol", "startofline=on") &&
@@ -250,11 +260,18 @@ void verify_fixed_and_refused()
                silent("set ffs=unix,dos", "fileformats=unix,dos") &&
                silent("set encoding=utf8", "encoding=utf8") && silent("set nobinary", "binary=off"),
            "fixed と refused: Nib の値（同じ意味の書き方・並びの順を問わない）は黙って受ける");
-    expect(fails_with("set ls=1", ExFailure::unsupported_argument) &&
-               fails_with("set compatible", ExFailure::unsupported_argument) &&
-               fails_with("set ls&", ExFailure::unsupported_argument) &&
-               failure_text("set ls=1") == "Not supported: set ls=1",
-           "fixed: 違う値は今の `ts=4` と同じに断る");
+    expect(
+        unapplied("set ls=0", VimOptionTreatment::fixed, "Nib always has laststatus=2") &&
+            unapplied("set compatible", VimOptionTreatment::fixed,
+                      "Nib always has compatible=off") &&
+            unapplied("set noshowmode", VimOptionTreatment::fixed, "Nib always has showmode=on") &&
+            unapplied("set mouse=", VimOptionTreatment::fixed, "Nib always has mouse=a") &&
+            unapplied("set ls&", VimOptionTreatment::fixed, "Nib always has laststatus=2") &&
+            fails_with("set ls=x", ExFailure::invalid_argument),
+        "fixed: 違う値も断らずに受け、Nib の値を知らせる（値の型は検査する・D158）");
+    expect(fails_with("set ts=4", ExFailure::unsupported_argument) &&
+               fails_with("set nomagic", ExFailure::unsupported_argument),
+           "今までの道が値を断る効く物（`tabstop` `magic`）の `:` の行は今のまま");
     expect(fails_with("set enc=latin1", ExFailure::refused_option) &&
                fails_with("set fileencodings=utf-8", ExFailure::refused_option) &&
                fails_with("set binary", ExFailure::refused_option) &&
@@ -300,10 +317,127 @@ void verify_nibrc_warnings()
                core::nibrc_problem_text(reserved, core::DisplayLanguage::english) ==
                    "`undolevels` is not supported yet. This line has no effect.",
            "nibrc: 例 11 の文");
+    const auto fixed = core::nibrc_overlay("set laststatus=0\nset tabstop=4\nset nomagic\n",
+                                           core::default_editor_settings(),
+                                           core::ExWindowState{core::Appearance::dark});
+    expect(
+        fixed.issues.size() == 3 &&
+            std::ranges::all_of(fixed.issues,
+                                [](const core::NibrcIssue &issue)
+                                {
+                                    return issue.problem.kind ==
+                                               core::NibrcProblemKind::fixed_option &&
+                                           issue.severity == core::DiagnosticSeverity::warning;
+                                }) &&
+            core::nibrc_problem_text(fixed.issues.at(1).problem, core::DisplayLanguage::japanese) ==
+                "Nib の `tabstop` は `8` で、変えられません。この行は効きません" &&
+            fixed.issues.at(0).problem.value == "2" && fixed.issues.at(2).problem.value == "on",
+        "nibrc: 変えられない値は警告で、Nib の値（core の定数）を添える");
     const auto typo = core::nibrc_overlay("set cursorlin\n", core::default_editor_settings(),
                                           core::ExWindowState{core::Appearance::dark});
     expect(typo.issues.size() == 1 && typo.issues.front().problem.candidate == "cursorline",
            "nibrc: 候補は効く物と予約から選ぶ（例 1）");
+}
+// よく使う vimrc の行（設計席の一覧・2026-12-17）。1 行に 1 つずつ置いた `.nibrc` は誤り 0 件
+// （警告は可）。断るのが正しい行は vimrc_refused_lines に名指しする。
+constexpr std::array<std::string_view, 72> vimrc_lines{"nocompatible",
+                                                       "number",
+                                                       "relativenumber",
+                                                       "ruler",
+                                                       "showcmd",
+                                                       "showmode",
+                                                       "laststatus=2",
+                                                       "backspace=indent,eol,start",
+                                                       "hidden",
+                                                       "mouse=a",
+                                                       "title",
+                                                       "cursorline",
+                                                       "wildmenu",
+                                                       "wildmode=longest:full,full",
+                                                       "scrolloff=5",
+                                                       "sidescrolloff=8",
+                                                       "nobackup",
+                                                       "nowritebackup",
+                                                       "noswapfile",
+                                                       "undofile",
+                                                       "undodir=~/.vim/undo",
+                                                       "history=1000",
+                                                       "incsearch",
+                                                       "hlsearch",
+                                                       "ignorecase",
+                                                       "smartcase",
+                                                       "wrapscan",
+                                                       "tabstop=4",
+                                                       "shiftwidth=4",
+                                                       "softtabstop=4",
+                                                       "expandtab",
+                                                       "autoindent",
+                                                       "smartindent",
+                                                       "shiftround",
+                                                       "splitright",
+                                                       "splitbelow",
+                                                       "updatetime=300",
+                                                       "timeoutlen=500",
+                                                       "ttimeoutlen=10",
+                                                       "belloff=all",
+                                                       "noerrorbells",
+                                                       "visualbell",
+                                                       "t_vb=",
+                                                       "termguicolors",
+                                                       "background=dark",
+                                                       "signcolumn=yes",
+                                                       "colorcolumn=80",
+                                                       "list",
+                                                       "listchars=tab:>-,trail:.",
+                                                       "nowrap",
+                                                       "linebreak",
+                                                       "breakindent",
+                                                       "showmatch",
+                                                       "matchtime=1",
+                                                       "whichwrap+=h,l",
+                                                       "clipboard=unnamed",
+                                                       "autoread",
+                                                       "nofixendofline",
+                                                       "spelllang=en",
+                                                       "complete-=i",
+                                                       "completeopt=menuone,noselect",
+                                                       "shortmess+=c",
+                                                       "path+=**",
+                                                       "foldmethod=indent",
+                                                       "foldlevel=99",
+                                                       "encoding=utf-8",
+                                                       "fileencoding=utf-8",
+                                                       "fileformats=unix,dos",
+                                                       "guioptions-=T",
+                                                       "guioptions-=m",
+                                                       "lazyredraw",
+                                                       "ttyfast"};
+
+// fileencoding は文書ごとの値で `.nibrc` は決めない（#2326 の document_value）。guioptions は GUI
+// の Vim だけの名前で、表の元の `vim.exe`（端末の版）に無い（設計席の決めを待つ・#2336）。
+constexpr std::array<std::string_view, 3> vimrc_refused_lines{"fileencoding=utf-8", "guioptions-=T",
+                                                              "guioptions-=m"};
+
+[[nodiscard]] std::size_t vimrc_errors(std::string_view argument)
+{
+    const std::string bytes = "set " + std::string(argument) + "\n";
+    const auto overlay = core::nibrc_overlay(bytes, core::default_editor_settings(),
+                                             core::ExWindowState{core::Appearance::dark});
+    return static_cast<std::size_t>(
+        std::ranges::count_if(overlay.issues, [](const core::NibrcIssue &issue)
+                              { return issue.severity == core::DiagnosticSeverity::error; }));
+}
+
+void verify_vimrc_lines()
+{
+    for (const std::string_view argument : vimrc_lines)
+    {
+        const bool refused = std::ranges::contains(vimrc_refused_lines, argument);
+        expect(
+            (vimrc_errors(argument) == 0) != refused,
+            ("vimrc: set " + std::string(argument) + (refused ? " is an error" : " has no error"))
+                .c_str());
+    }
 }
 } // namespace
 
@@ -315,5 +449,6 @@ void verify_set_table_scope()
     verify_fixed_and_refused();
     verify_unknown_and_lines();
     verify_nibrc_warnings();
+    verify_vimrc_lines();
 }
 } // namespace nenenib::tests

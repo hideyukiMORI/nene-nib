@@ -28,29 +28,56 @@ using Parsed = std::tuple<VimOptionRow, char, std::string_view>;
 using Placed = std::expected<std::optional<std::string>, ExFailure>;
 
 constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
+// 受けたが効かない物の 1 行の印（ADR 0207 の決定 1）。
+constexpr std::string_view inert_notice = "No effect in Nib: ";
+constexpr std::string_view reserved_notice = "Not supported yet: ";
+
+// 引数の名前の字。端末の option（`t_vb`）は Vim の do_set と同じく `t_` と 2 字を名前に読む。
+[[nodiscard]] std::string_view name_of(std::string_view argument) noexcept
+{
+    constexpr std::size_t terminal_name_size = 4;
+    if (argument.starts_with("t_") && argument.size() >= terminal_name_size)
+    {
+        return argument.substr(0, terminal_name_size);
+    }
+    const auto stop = std::ranges::find_if_not(argument, ex_option_letter);
+    return argument.substr(0, static_cast<std::size_t>(stop - argument.begin()));
+}
+
+// 名前（`no` `inv` の印つき）を表で引く。
+[[nodiscard]] std::optional<Parsed> looked_up(std::string_view name, std::string_view rest) noexcept
+{
+    if (const auto row = vim_option_named(name))
+    {
+        return Parsed{row.value(), ' ', rest};
+    }
+    if (const auto negated =
+            name.starts_with("no") ? vim_option_named(name.substr(2)) : std::nullopt)
+    {
+        return Parsed{negated.value(), 'n', rest};
+    }
+    if (const auto inverted =
+            name.starts_with("inv") ? vim_option_named(name.substr(3)) : std::nullopt)
+    {
+        return Parsed{inverted.value(), 'i', rest};
+    }
+    return std::nullopt;
+}
+
+// 効く物は今までの道が読む。今までの道が知らない形を表で読むのは Vim の名前（`display=lastline`）
+// の値を置く形だけで、問い・`&`・`<` と Nib だけの名前は今までどおり（#2336 の追補）。
+[[nodiscard]] bool table_reads(const VimOptionRow &row, std::string_view rest) noexcept
+{
+    const bool assigns =
+        rest.starts_with('=') || rest.starts_with(':') || (rest.size() >= 2 && rest[1] == '=');
+    return row.treatment != VimOptionTreatment::active || (!row.nib_only && assigns);
+}
 
 [[nodiscard]] std::optional<Parsed> parsed(std::string_view argument) noexcept
 {
-    const auto stop = std::ranges::find_if_not(argument, ex_option_letter);
-    const std::string_view name =
-        argument.substr(0, static_cast<std::size_t>(stop - argument.begin()));
-    const std::string_view rest = argument.substr(name.size());
-    std::optional<Parsed> found;
-    if (const auto row = vim_option_named(name))
-    {
-        found = Parsed{row.value(), ' ', rest};
-    }
-    else if (const auto negated =
-                 name.starts_with("no") ? vim_option_named(name.substr(2)) : std::nullopt)
-    {
-        found = Parsed{negated.value(), 'n', rest};
-    }
-    else if (const auto inverted =
-                 name.starts_with("inv") ? vim_option_named(name.substr(3)) : std::nullopt)
-    {
-        found = Parsed{inverted.value(), 'i', rest};
-    }
-    if (!found.has_value() || std::get<0>(found.value()).treatment == VimOptionTreatment::active)
+    const std::string_view name = name_of(argument);
+    const auto found = looked_up(name, argument.substr(name.size()));
+    if (!found.has_value() || !table_reads(std::get<0>(found.value()), std::get<2>(found.value())))
     {
         return std::nullopt;
     }
@@ -392,19 +419,16 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     return std::string(row.name) + "=" + std::string(value);
 }
 
+// 問いの答え。効かない物は印を先に置く（長い既定が 1 行の上限で切れても印が見える・#2336 の追補）。
+// Nib の今の振る舞いの値を持つ物（fixed・refused・値のある reserved）はその値を答える。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure> question(const VimOptionRow &row)
 {
+    const std::string vim_value =
+        row.vim_default_known ? value_text(row, row.vim_default) : std::string(row.name);
     switch (row.treatment)
     {
     case VimOptionTreatment::active:
-        return answered(value_text(row, current_of(row)));
     case VimOptionTreatment::fixed:
-        // Nib の値を持たない fixed（`number`・別の採用案 #2164 で決める）は問いも断る（#1561
-        // の形）。
-        if (!row.nib_value_known)
-        {
-            return std::unexpected(ExFailure::unsupported_argument);
-        }
         return answered(value_text(row, current_of(row)));
     case VimOptionTreatment::refused:
         if (!row.nib_value_known)
@@ -413,19 +437,19 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
         }
         return answered(value_text(row, current_of(row)));
     case VimOptionTreatment::inert:
-        return answered(
-            (row.vim_default_known ? value_text(row, row.vim_default) : std::string(row.name)) +
-            " (no effect in Nib)");
+        return answered(std::string(inert_notice) + vim_value);
     case VimOptionTreatment::reserved:
-        return answered(value_text(row, current_of(row)) + " (not supported yet)");
+        return answered(row.nib_value_known ? value_text(row, current_of(row))
+                                            : std::string(reserved_notice) + vim_value);
     }
     std::unreachable();
 }
 
-[[nodiscard]] ExResult unapplied(const VimOptionRow &row, std::string_view notice)
+[[nodiscard]] ExResult unapplied(const VimOptionRow &row, VimOptionTreatment treatment,
+                                 std::string_view notice)
 {
-    ExResult result = answered(std::string(notice) + std::string(row.name));
-    result.unapplied.push_back(ExUnapplied{0, std::string(row.name), row.treatment});
+    ExResult result = answered(notice);
+    result.unapplied.push_back(ExUnapplied{0, std::string(row.name), treatment});
     return result;
 }
 
@@ -440,17 +464,22 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     {
         return std::unexpected(refusal.value());
     }
+    const std::string name(row.name);
     switch (row.treatment)
     {
     case VimOptionTreatment::active:
+        // 今までの道が読まない Vim の値（`display=lastline`）は効き目の無い物と同じに知らせる。
+        return unapplied(row, VimOptionTreatment::inert, std::string(inert_notice) + name);
     case VimOptionTreatment::fixed:
-        return std::unexpected(ExFailure::unsupported_argument);
+        // 断らずに受け、Nib の値を知らせる（D158 の追補・#2336）。
+        return unapplied(row, VimOptionTreatment::fixed,
+                         "Nib always has " + value_text(row, current_of(row)));
     case VimOptionTreatment::refused:
         return std::unexpected(ExFailure::refused_option);
     case VimOptionTreatment::inert:
-        return unapplied(row, "No effect in Nib: ");
+        return unapplied(row, VimOptionTreatment::inert, std::string(inert_notice) + name);
     case VimOptionTreatment::reserved:
-        return unapplied(row, "Not supported yet: ");
+        return unapplied(row, VimOptionTreatment::reserved, std::string(reserved_notice) + name);
     }
     std::unreachable();
 }

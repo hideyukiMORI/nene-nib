@@ -845,5 +845,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::nibrc_reserved_option, "`{0}` is not supported yet. This line has no effect."},
     {UiMessage::nibrc_refused_option,
      "Nib does not take `{0}`: it would change how the text is read or saved."},
+    {UiMessage::nibrc_fixed_option,
+     "Nib's `{0}` is always `{1}` and cannot be changed. This line has no effect."},
 }};
 } // namespace nenenib::core

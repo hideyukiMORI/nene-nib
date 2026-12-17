@@ -718,5 +718,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::nibrc_inert_option, "`{0}` 在 Nib 中不起作用。这一行不会生效。"},
     {UiMessage::nibrc_reserved_option, "尚不支持 `{0}`。这一行不会生效。"},
     {UiMessage::nibrc_refused_option, "不能使用 `{0}`：它会改变正文的读取方式或保存格式。"},
+    {UiMessage::nibrc_fixed_option, "Nib 的 `{0}` 始终为 `{1}`，无法更改。这一行不会生效。"},
 }};
 } // namespace nenenib::core

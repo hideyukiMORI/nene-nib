@@ -13,9 +13,13 @@
 #include "VimOptions.hpp"
 
 #include <algorithm>
+#include <array>
 #include <expected>
 #include <functional>
 #include <map>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -86,6 +90,31 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
 // `:set` の引数の失敗。名前が名前の表に無ければ知らない名前、Nib が断る option なら断り（#2336）、
 // ほかは値か書き方の誤り。知らない名前の近い候補は重ねの終わりに 1 回だけ作る名前の一覧から引く
 // （with_candidates）。
+// 今までの道が値を変えられないとして断る効く物（`tabstop` `magic`・#1561）。vimrc の定番の行
+// （`set tabstop=4`）で保存を止めないよう警告にする（D143・#2336 の追補）。Nib の値は評価の問い
+// （`set tabstop?` が core の vim_tab_stop から答える）から引き、別に持たない。
+constexpr std::array<std::string_view, 2> unchangeable_options{"tabstop", "magic"};
+
+[[nodiscard]] std::optional<NibrcProblem> unchangeable_problem(std::string_view argument,
+                                                               ExFailure failure,
+                                                               const Layer &layer,
+                                                               const ThemeCatalog &themes)
+{
+    const auto spelling = detail::nibrc_spelling(argument);
+    if (failure != ExFailure::unsupported_argument || !spelling.has_value() ||
+        !std::ranges::contains(unchangeable_options, spelling.value().second))
+    {
+        return std::nullopt;
+    }
+    const std::string &key = spelling.value().second;
+    const auto asked = detail::nibrc_asked_value(key, layer.first, layer.second, themes);
+    const std::string text = asked.value_or(std::string{});
+    const std::size_t equals = text.find('=');
+    return NibrcProblem{.kind = NibrcProblemKind::fixed_option,
+                        .name = key,
+                        .value = equals == std::string::npos ? text : text.substr(equals + 1)};
+}
+
 [[nodiscard]] Located set_problem(std::string_view command, ExFailure failure, const Layer &layer,
                                   const ThemeCatalog &themes)
 {
@@ -96,6 +125,10 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     {
         return Located{NibrcProblem{NibrcProblemKind::refused_option, std::string(argument)},
                        range};
+    }
+    if (auto fixed = unchangeable_problem(argument, failure, layer, themes); fixed.has_value())
+    {
+        return Located{std::move(fixed).value(), range};
     }
     if (!name.empty() && !detail::nibrc_spelling(argument).has_value())
     {
@@ -291,6 +324,29 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
 }
 
 // 受けたが効かない `:set` の引数の警告（Inert と Reserved・行は通す・#2336・ADR 0207 の決定 5）。
+// 受けたが効かない引数の警告（#2336）。fixed は表の Nib の値（`|` の前の書き方）を添える。
+[[nodiscard]] NibrcProblem unapplied_problem(const ExUnapplied &entry)
+{
+    switch (entry.treatment)
+    {
+    case VimOptionTreatment::reserved:
+        return NibrcProblem{NibrcProblemKind::reserved_option, entry.name};
+    case VimOptionTreatment::fixed:
+    {
+        const auto row = vim_option_named(entry.name);
+        const std::string_view value = row.has_value() ? row.value().nib_value : std::string_view{};
+        return NibrcProblem{.kind = NibrcProblemKind::fixed_option,
+                            .name = entry.name,
+                            .value = std::string(value.substr(0, value.find('|')))};
+    }
+    case VimOptionTreatment::active:
+    case VimOptionTreatment::inert:
+    case VimOptionTreatment::refused:
+        return NibrcProblem{NibrcProblemKind::inert_option, entry.name};
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] std::vector<Located> unapplied_warnings(std::string_view command,
                                                       const ExResult &result)
 {
@@ -298,12 +354,9 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     std::vector<Located> warnings;
     for (const ExUnapplied &entry : result.unapplied)
     {
-        const bool reserved = entry.treatment == VimOptionTreatment::reserved;
-        warnings.emplace_back(NibrcProblem{reserved ? NibrcProblemKind::reserved_option
-                                                    : NibrcProblemKind::inert_option,
-                                           entry.name},
-                              entry.argument < ranges.size() ? ranges[entry.argument]
-                                                             : whole(command));
+        warnings.emplace_back(unapplied_problem(entry), entry.argument < ranges.size()
+                                                            ? ranges[entry.argument]
+                                                            : whole(command));
     }
     return warnings;
 }

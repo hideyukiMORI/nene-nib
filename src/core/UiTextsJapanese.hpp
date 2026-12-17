@@ -794,5 +794,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::nibrc_reserved_option, "`{0}` はまだ対応していません。この行は効きません"},
     {UiMessage::nibrc_refused_option,
      "`{0}` は使えません。本文の読み方か保存の形が Vim と変わるためです"},
+    {UiMessage::nibrc_fixed_option, "Nib の `{0}` は `{1}` で、変えられません。この行は効きません"},
 }};
 } // namespace nenenib::core
