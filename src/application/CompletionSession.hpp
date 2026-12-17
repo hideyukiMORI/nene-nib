@@ -73,5 +73,8 @@ struct CompletionSession
     std::vector<core::CompletionEntry> snippets = {};
     std::vector<std::size_t> snippet_sources = {};
     std::shared_ptr<const std::vector<core::UserSnippet>> snippet_book = {};
+    // 最後に絞った打った分（narrow が置く・#2328）。面の行の当たった字の範囲（CompletionRowView の
+    // matched）を引く鍵で、engine が持つ Vim の面（arrange_vim）は空（絞らない）。
+    std::string narrowed = {};
 };
 } // namespace nenenib::application

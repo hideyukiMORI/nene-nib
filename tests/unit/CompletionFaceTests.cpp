@@ -866,6 +866,7 @@ void verify_completion_face_contracts()
     verify_completion_resolve();
     verify_ghost_text();
     verify_quick_suggest();
+    verify_completion_fuzzy();
 }
 
 void verify_completion_face_scope()

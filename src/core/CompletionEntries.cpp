@@ -1,6 +1,7 @@
 #include "CompletionEntries.hpp"
 
 #include "CompletionCandidates.hpp"
+#include "CompletionFuzzy.hpp"
 
 #include <algorithm>
 #include <string>
@@ -89,8 +90,8 @@ std::vector<CompletionEntry> completion_entries(std::span<const CompletionEntry>
     return entries;
 }
 
-std::vector<std::size_t> completion_matches(std::span<const CompletionEntry> entries,
-                                            std::string_view prefix)
+std::vector<std::size_t> completion_prefix_matches(std::span<const CompletionEntry> entries,
+                                                   std::string_view prefix)
 {
     std::vector<std::size_t> matches;
     for (std::size_t index = 0; index < entries.size(); ++index)
@@ -99,6 +100,40 @@ std::vector<std::size_t> completion_matches(std::span<const CompletionEntry> ent
         {
             matches.push_back(index);
         }
+    }
+    return matches;
+}
+
+std::vector<std::size_t> completion_matches(std::span<const CompletionEntry> entries,
+                                            std::string_view typed)
+{
+    std::vector<std::size_t> matches;
+    // 前方一致でない候補の（点・位置）。点の降順、同じ点は位置の昇順（std::stable_sort は使わない・
+    // ARC-003）。
+    std::vector<std::pair<std::size_t, std::size_t>> fuzzy;
+    for (std::size_t index = 0; index < entries.size(); ++index)
+    {
+        if (starts_folded(entries[index].filter, typed))
+        {
+            matches.push_back(index);
+            continue;
+        }
+        const auto score = completion_fuzzy_score(typed, entries[index].filter);
+        if (score.has_value())
+        {
+            fuzzy.emplace_back(score.value(), index);
+        }
+    }
+    std::ranges::sort(fuzzy,
+                      [](const auto &left, const auto &right)
+                      {
+                          return left.first != right.first ? left.first > right.first
+                                                           : left.second < right.second;
+                      });
+    matches.reserve(matches.size() + fuzzy.size());
+    for (const auto &scored : fuzzy)
+    {
+        matches.push_back(scored.second);
     }
     return matches;
 }

@@ -105,6 +105,8 @@ void verify_ghost_text();
 void verify_ghost_text_cases();
 // 契約 --completion-face の名前の打ち始めで開く面（#2257・QuickSuggestTests.cpp）。
 void verify_quick_suggest();
+// 契約 --completion-face のあいまいな絞り込み（#2328・CompletionFuzzyTests.cpp）。
+void verify_completion_fuzzy();
 
 // HistoryTests.cpp
 void verify_history_contracts();
