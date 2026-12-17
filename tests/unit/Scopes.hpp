@@ -145,6 +145,7 @@ void verify_tab_menu_contracts();
 void verify_ui_texts_scope();
 // NibrcTests.cpp（手で書くカスタマイズのファイル `.nibrc` の段 1・#2326・ADR 0206）
 void verify_nibrc_scope();
+void verify_set_table_scope();
 // NibrcRewriteTests.cpp（`.nibrc` の書き直しの契約と性質・--nibrc が続けて回す）
 void verify_nibrc_rewrite_contracts();
 void verify_nibrc_review_contracts();

@@ -33,6 +33,10 @@ _HEADING_SLUG_TABLE = importlib.util.spec_from_file_location(
     "heading_slug_table", Path(__file__).resolve().parent / "heading-slug-table.py")
 heading_slug_table = importlib.util.module_from_spec(_HEADING_SLUG_TABLE)
 _HEADING_SLUG_TABLE.loader.exec_module(heading_slug_table)
+_VIM_OPTIONS = importlib.util.spec_from_file_location(
+    "vim_options", Path(__file__).resolve().parent / "vim-options.py")
+vim_options = importlib.util.module_from_spec(_VIM_OPTIONS)
+_VIM_OPTIONS.loader.exec_module(vim_options)
 
 
 @dataclass(frozen=True)
@@ -527,6 +531,37 @@ def wrap_fixture_provenance_checks(root: Path, rules: dict) -> list[Finding]:
     return findings
 
 
+def option_table_checks(root: Path) -> list[Finding]:
+    """CNF-010: src/core/VimOptionTable.hpp is exactly what eng/vim-options.py writes (#2336).
+
+    The names, short names, types and defaults are read from the real Vim 9.1 into
+    eng/vim-options.json (`--measure`, needs Vim); Nib's decision for each name is
+    eng/vim-option-treatments.json. CI has no Vim, so the facts are compared as stored: the C++
+    table must be what `option_table_header` makes of the two files, and every Vim name must have
+    exactly one decision (the generator refuses otherwise). `eng/vim-options.py --header` writes it.
+    """
+    name = "src/core/VimOptionTable.hpp"
+    path = root / name
+    hint = "run eng/vim-options.py --header"
+    try:
+        expected = vim_options.option_table_header(
+            vim_options.load(root / "eng" / "vim-options.json"),
+            vim_options.load(root / "eng" / "vim-option-treatments.json")).encode("utf-8")
+    except SystemExit as refusal:
+        return [Finding("CNF-010", "eng/vim-option-treatments.json", str(refusal))]
+    if not path.is_file():
+        return [Finding("CNF-010", name, f"the generated option table is missing; {hint}")]
+    content = path.read_bytes()
+    if content == expected:
+        return []
+    for number, (stored, wanted) in enumerate(
+            itertools.zip_longest(content.split(b"\n"), expected.split(b"\n")), 1):
+        if stored != wanted:
+            return [Finding("CNF-010", name, f"line {number}: {excerpt(stored)} is not the generated "
+                            f"{excerpt(wanted)}; {hint}")]
+    return [Finding("CNF-010", name, f"differs from the generated option table; {hint}")]
+
+
 def key_names_checks(root: Path) -> list[Finding]:
     """CNF-010: src/core/VimKeyNames.hpp is exactly what eng/vim-oracle.py writes from KEY_TABLE.
 
@@ -991,6 +1026,7 @@ def check(root: Path, today: datetime.date, build_dir: Path | None = None) -> li
     findings.extend(wrap_fixture_provenance_checks(root, rules))
     findings.extend(fixture_list_settings_checks(root, rules))
     findings.extend(key_names_checks(root))
+    findings.extend(option_table_checks(root))
     findings.extend(case_mapping_checks(root))
     findings.extend(markdown_entities_checks(root))
     findings.extend(heading_slug_table_checks(root))

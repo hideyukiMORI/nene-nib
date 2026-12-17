@@ -17,6 +17,9 @@ namespace nenenib::core::detail
     return letter == ' ' || letter == '\t';
 }
 
+// 頭と尾の空白と Tab を落とした字（Ex の行と引数の読み）。
+[[nodiscard]] std::string_view ex_trimmed(std::string_view text) noexcept;
+
 // 行末の注釈（`\` の付かない最初の `"` から後ろ）と、その前の空白と Tab を落とした字。
 [[nodiscard]] std::string_view ex_uncommented(std::string_view text) noexcept;
 
