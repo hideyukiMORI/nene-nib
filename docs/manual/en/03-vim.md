@@ -78,7 +78,7 @@ In Vim mode, **Copy** and **Paste** in the right-click menu still use the Window
 | Delete or copy the selected range | `d` / `y` | Deletes or copies the selected range and goes back to NORMAL. |
 | Stop selecting | `Esc` | Clears the selection and goes back to NORMAL. |
 
-If you select a word with a double-click or a line with a triple-click, you enter VISUAL. You can also select by dragging the mouse. A drag enters VISUAL from the character you pressed; dragging with `Alt` held makes a block VISUAL, and a drag after a double-click or a triple-click grows by whole words or whole lines. `Shift`+click selects from the caret to the clicked character (in VISUAL, only the caret end moves). If you drag while in INSERT, you return to INSERT after acting on the selection (for example, deleting it).
+If you select a word with a double-click or a line with a triple-click, you enter VISUAL. You can also select by dragging the mouse. A drag enters VISUAL from the character you pressed; dragging with `Alt` held makes a block VISUAL, and a drag after a double-click or a triple-click grows by whole words or whole lines. `Shift`+click selects from the caret to the clicked character (in VISUAL, only the caret end moves). If you drag while in INSERT, you return to INSERT after acting on the selection (for example, deleting it). A plain click while in VISUAL ends VISUAL and moves there (back in INSERT if the selection came from a drag in INSERT). A press that only moves a little is still a plain click.
 
 ### Save and close
 

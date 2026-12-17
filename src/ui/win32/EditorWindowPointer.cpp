@@ -825,6 +825,8 @@ void EditorWindow::place_caret(LPARAM data, application::PointerClicks clicks)
         held(VK_SHIFT) ? core::SelectionAnchoring::extend : core::SelectionAnchoring::collapse;
     const POINT point{low_word_of(data), high_word_of(data)};
     drag_clicks_ = clicks;
+    drag_press_point_ = point;
+    drag_moved_ = false;
     drag_shape_ =
         held(VK_MENU) ? application::PointerShape::block : application::PointerShape::characters;
     if (clicks == application::PointerClicks::single &&

@@ -1,11 +1,12 @@
 // Vim のモードのマウスの選択（#2188・D162 の (1)・FR-003）と Ctrl+Z /
 // Ctrl+Shift+Z。替え玉の文字組み は 1 升 10 画素・全角 2 升・幅 0 の結合文字は 0 升で、x
-// は本文の左端からの画素。押しは collapse の PointText、ドラッグと Shift+クリックは extend の
-// PointText（ui が送るのと同じ形）。マウスで選んだ VISUAL
+// は本文の左端からの画素。押しは collapse の PointText、Shift+クリックは extend の押し、ドラッグは
+// extend の動き（PointerReach::extends・ui が送るのと同じ形）。マウスで選んだ VISUAL
 // に鍵を打った結果を、鍵で同じ範囲を選んで同じ鍵を打った結果と比べる。
 #include "ClipboardAction.hpp"
 #include "ClipboardOperation.hpp"
 #include "Column.hpp"
+#include "ComposeText.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
@@ -16,11 +17,15 @@
 #include "PlaceCaret.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
+#include "PointerReach.hpp"
 #include "PointerShape.hpp"
+#include "SaveDocument.hpp"
+#include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
 #include "TestSupport.hpp"
+#include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TextViewGeometry.hpp"
 #include "VimMode.hpp"
@@ -33,6 +38,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace nenenib::tests
 {
@@ -73,14 +79,22 @@ void press(EditorController &controller, std::int64_t row, std::int64_t cell,
 void drag(EditorController &controller, std::int64_t row, std::int64_t cell)
 {
     static_cast<void>(controller.apply(PointText{at_cell(cell), row, SelectionAnchoring::extend,
-                                                 PointerClicks::single, PointerShape::characters}));
+                                                 PointerClicks::single, PointerShape::characters,
+                                                 PointerReach::extends}));
+}
+
+void shift_click(EditorController &controller, std::int64_t row, std::int64_t cell)
+{
+    static_cast<void>(controller.apply(
+        PointText{at_cell(cell), row, SelectionAnchoring::extend, PointerClicks::single}));
 }
 
 // ドラッグの PointText（押しの回数と Alt の形を添える・ui の extend_text と同じ形）。
 [[nodiscard]] PointText dragged_to(std::int64_t row, std::int64_t cell, PointerClicks clicks,
                                    PointerShape shape)
 {
-    return PointText{at_cell(cell), row, SelectionAnchoring::extend, clicks, shape};
+    return PointText{at_cell(cell), row,   SelectionAnchoring::extend,
+                     clicks,        shape, PointerReach::extends};
 }
 
 // マウスの押しとドラッグの 1 本（押した点・離した点・押しの回数・形）。
@@ -218,13 +232,13 @@ void verify_shift_click()
     Editing editing;
     auto &controller = editing.controller();
     prepare(controller);
-    drag(controller, 0, 5);
+    shift_click(controller, 0, 5);
     expect(controller.frame().vim_mode == VimMode::visual, "Shift+click in NORMAL starts v");
     vim_replay(controller, "y");
     expect(controller.vim_state().unnamed_register.value().text == "foo ba",
            "the selection runs from the caret to the clicked character");
     vim_replay(controller, "jVj");
-    drag(controller, 0, 3);
+    shift_click(controller, 0, 3);
     expect(controller.frame().vim_mode == VimMode::visual_line,
            "Shift+click in linewise VISUAL keeps it linewise");
     vim_replay(controller, "y");
@@ -232,8 +246,8 @@ void verify_shift_click()
            "the caret end moves and the anchor stays (not the nearer end)");
 }
 
-// VISUAL の間のふつうのクリックは今のまま（VISUAL のまま押した所で選択を畳む・LinkCardTests の
-// 見出しの跳びと同じ道）。そこからのドラッグは押した所を錨に選び直す。
+// VISUAL の間のふつうのクリックは Vim と同じく NORMAL へ抜けてそこへ動く（D162・FR-003）。前の
+// 選択は `gv` に残り、そこからのドラッグは押した字を錨に選び直す。
 void verify_click_in_visual()
 {
     Editing editing;
@@ -242,13 +256,104 @@ void verify_click_in_visual()
     vim_replay(controller, "vj");
     press(controller, 0, 5);
     const auto clicked = controller.frame();
-    expect(clicked.vim_mode == VimMode::visual &&
+    expect(clicked.vim_mode == VimMode::normal &&
                clicked.caret.position == TextPosition{LineNumber{1}, Column{6}},
-           "a plain click in VISUAL keeps VISUAL and collapses the selection at the click");
+           "a plain click in VISUAL leaves it for NORMAL and moves there like Vim");
+    vim_replay(controller, "gvy");
+    expect(controller.vim_state().unnamed_register.value().text == "foo bar  baz\n\n",
+           "gv after the click selects the VISUAL the click left");
+    press(controller, 0, 5);
     drag(controller, 0, 8);
     vim_replay(controller, "y");
     expect(controller.vim_state().unnamed_register.value().text == "ar  ",
-           "a drag after the click in VISUAL selects again from the pressed character");
+           "a drag from a click selects from the pressed character");
+}
+
+// INSERT のドラッグと `Ctrl-o` の VISUAL の中のクリックは INSERT へ戻ってそこへ動く（Vim 9.1 の
+// 測定）。
+void verify_click_in_insert_visual()
+{
+    for (const std::string_view entered : {std::string_view{"i"}, std::string_view{"A<C-o>vh"}})
+    {
+        Editing editing;
+        auto &controller = editing.controller();
+        prepare(controller);
+        vim_replay(controller, entered);
+        if (entered == "i")
+        {
+            press(controller, 0, 1);
+            drag(controller, 0, 5);
+        }
+        const bool visual = controller.frame().vim_mode == VimMode::visual;
+        press(controller, 0, 8);
+        vim_replay(controller, "Q");
+        expect(visual && controller.frame().vim_mode == VimMode::insert &&
+                   whole_vim_body(controller).starts_with("foo bar Q baz\n"),
+               "a click in an INSERT VISUAL goes back to INSERT at the click like Vim");
+    }
+}
+
+// 押しの手ぶれ（同じ字の上の 0〜2 画素）は VISUAL に入らず、キャレットは今のクリックと同じ
+// （#2188 のレビュー 1・ui は SM_CXDRAG を越えるまで送らないが、送られても同じ字なら動かない）。
+void verify_press_jitter()
+{
+    // 1 行目の o（升 1）の左 1/4・中央・右 3/4 と、3 行目の「日」の右半分（升 1 の中央）。
+    constexpr std::array<std::pair<float, std::int64_t>, 4> presses{
+        {{12.5F, 0}, {15.0F, 0}, {17.5F, 0}, {15.0F, 2}}};
+    for (const auto &[x, row] : presses)
+    {
+        Editing clicking;
+        prepare(clicking.controller());
+        static_cast<void>(clicking.controller().apply(
+            PointText{x, row, SelectionAnchoring::collapse, PointerClicks::single}));
+        const auto clicked = clicking.controller().frame().caret.position;
+        for (const float moved : {0.0F, 1.0F, 2.0F})
+        {
+            Editing editing;
+            auto &controller = editing.controller();
+            prepare(controller);
+            static_cast<void>(controller.apply(
+                PointText{x, row, SelectionAnchoring::collapse, PointerClicks::single}));
+            static_cast<void>(controller.apply(
+                PointText{x + moved, row, SelectionAnchoring::extend, PointerClicks::single,
+                          PointerShape::characters, PointerReach::extends}));
+            expect(controller.frame().vim_mode == VimMode::normal &&
+                       controller.frame().caret.position == clicked,
+                   "a press that shakes on its character stays a click");
+        }
+    }
+    // 右半分を押して右へ引くと、押した字から選ぶ（Vim と同じ）。
+    Editing editing;
+    auto &controller = editing.controller();
+    prepare(controller);
+    static_cast<void>(
+        controller.apply(PointText{17.5F, 0, SelectionAnchoring::collapse, PointerClicks::single}));
+    drag(controller, 0, 4);
+    vim_replay(controller, "y");
+    expect(controller.vim_state().unnamed_register.value().text == "oo b",
+           "a drag from the right half of a character starts at that character");
+}
+
+// Shift+ダブルクリックは今までどおり語を選ぶ（#2188 のレビュー 3）。覚えた語の起点は本文が
+// 変わったら使わない。
+void verify_shift_double_and_stale_word()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    prepare(controller);
+    static_cast<void>(controller.apply(
+        PointText{at_cell(5), 0, SelectionAnchoring::extend, PointerClicks::double_}));
+    vim_replay(controller, "y");
+    expect(controller.vim_state().unnamed_register.value().text == "bar",
+           "Shift+double click selects the word");
+    press(controller, 0, 5);
+    press(controller, 0, 5, PointerClicks::double_);
+    vim_replay(controller, "<Esc>0x");
+    static_cast<void>(
+        controller.apply(dragged_to(0, 9, PointerClicks::double_, PointerShape::characters)));
+    vim_replay(controller, "y");
+    expect(controller.vim_state().unnamed_register.value().text == "oo bar  ba",
+           "a drag after the text changed does not grow from the old word");
 }
 
 // ダブルクリックの後のドラッグは語の単位（gvim の do_mouse）。
@@ -317,13 +422,16 @@ void verify_drag_drops_waits()
     drag(controller, 0, 5);
     expect(whole_vim_body(controller) == sample && controller.frame().vim_mode == VimMode::visual,
            "a drag after d deletes nothing and enters VISUAL");
+    // whole_vim_body は画面の行数を本文の全部に置き直すので、押しの前に寸法を戻す。
+    static_cast<void>(controller.apply(VisibleLines{8, TextViewGeometry{400, 20, 96}}));
     vim_replay(controller, "<Esc>qa");
     press(controller, 0, 1);
     drag(controller, 0, 5);
     vim_replay(controller, "yq");
     const auto index = vim_register_index(U'a').value_or(0);
-    expect(controller.vim_state().registers.registers.at(index).value().text == "y",
-           "a drag while recording a macro is not recorded");
+    const std::string recorded = controller.vim_state().registers.registers.at(index).value().text;
+    expect(recorded == "y",
+           ("a drag while recording a macro is not recorded: " + recorded).c_str());
 }
 
 // 通常モードは Alt の形を読まない（矩形の選択は #2156 の後）。
@@ -371,6 +479,57 @@ void verify_history_keys()
                controller.frame().vim_mode == VimMode::normal,
            "Ctrl+Shift+Z drops a waiting count and operator before redoing");
 }
+
+// Ctrl+Z / Ctrl+Shift+Z は本文に字を打たない（#2188 のレビュー 2）。INSERT のドラッグ・`Ctrl-o` の
+// VISUAL と回数・矩形の INSERT・オペレータ・レジスタの待ち・回数・REPLACE・補完の面・録画中・
+// IME の変換中。戻してやり直すと元の本文に戻る。
+void verify_history_never_types()
+{
+    constexpr std::array<std::string_view, 10> waits{
+        {"i", "i<C-o>v", "i<C-o>2", "<C-v>jI", "d", "\"", "3", "R", "A <C-n>", "qai"}};
+    for (const std::string_view keys : waits)
+    {
+        Editing editing;
+        auto &controller = editing.controller();
+        prepare(controller);
+        vim_replay(controller, keys);
+        if (keys == "i")
+        {
+            press(controller, 0, 1);
+            drag(controller, 0, 5);
+        }
+        const std::string before = whole_vim_body(controller);
+        static_cast<void>(controller.apply(HistoryAction{HistoryDirection::undo}));
+        const std::string undone = whole_vim_body(controller);
+        static_cast<void>(controller.apply(HistoryAction{HistoryDirection::redo}));
+        const std::string message = "Ctrl+Z and Ctrl+Shift+Z type nothing after " +
+                                    std::string(keys) + ": " + undone + " / " +
+                                    whole_vim_body(controller);
+        expect(undone.find('u') == std::string::npos && whole_vim_body(controller) == before,
+               message.c_str());
+    }
+    Editing editing;
+    auto &controller = editing.controller();
+    prepare(controller);
+    vim_replay(controller, "i");
+    static_cast<void>(controller.apply(ComposeText{composed_of("に", {}, 0)}));
+    static_cast<void>(controller.apply(HistoryAction{HistoryDirection::undo}));
+    expect(whole_vim_body(controller) == sample, "Ctrl+Z while the IME composes does nothing");
+}
+
+// 保存の後の 1 編集を Ctrl+Z で戻すと未保存の印が消える。
+void verify_history_saved_mark()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    prepare(controller);
+    static_cast<void>(controller.apply(SaveDocument{sample_path(), TextEncoding::utf8}));
+    vim_replay(controller, "x");
+    const bool marked = controller.frame().document.save_state == SaveState::modified;
+    static_cast<void>(controller.apply(HistoryAction{HistoryDirection::undo}));
+    expect(marked && controller.frame().document.save_state == SaveState::saved,
+           "Ctrl+Z back to the saved text clears the unsaved mark");
+}
 } // namespace
 
 void verify_vim_mouse_scope()
@@ -380,11 +539,16 @@ void verify_vim_mouse_scope()
     verify_still_press();
     verify_shift_click();
     verify_click_in_visual();
+    verify_click_in_insert_visual();
+    verify_press_jitter();
+    verify_shift_double_and_stale_word();
     verify_word_drag();
     verify_insert_drag();
     verify_insert_drag_escape();
     verify_drag_drops_waits();
     verify_ordinary_ignores_block();
     verify_history_keys();
+    verify_history_never_types();
+    verify_history_saved_mark();
 }
 } // namespace nenenib::tests

@@ -605,26 +605,30 @@ void EditorController::undone_marks(const core::Edit &edit, const EditLines &lin
 }
 
 // Vim のモードの Ctrl+Z と Ctrl+Shift+Z（D162 の (1)・#2188）。gVim の mswin.vim と同じく `u` と
-// `Ctrl-R` を `map` を通さずに流す（noremap）。INSERT は `Ctrl-o` を先に流して打ちかけの単位を
-// 閉じ、戻した後も INSERT のまま（`<C-O>u`）。VISUAL は Esc で抜けてから、NORMAL の打ちかけの
-// 回数・オペレータ・レジスタと INSERT の 1 鍵の待ちも Esc で捨ててから流す。INSERT の `Ctrl-o`
-// の後の 1 命令の待ちはそのまま `u` を命令にする。
+// `Ctrl-R` を `map` を通さずに流す（noremap）。VISUAL と打ちかけの待ち（回数・オペレータ・
+// レジスタ・1 鍵の待ち）は先に Esc で抜ける。INSERT かは Esc の**後の**モードで決める（INSERT の
+// ドラッグと `Ctrl-o` の VISUAL・`i<C-o>2` の Esc は INSERT へ戻る・レビュー 2）。INSERT なら
+// `Ctrl-o` を流して打ちかけの単位を閉じ、戻した後も INSERT のまま（`<C-O>u`）。
 void EditorController::history_in_vim(core::HistoryDirection direction)
 {
+    // IME の変換中は鍵を流さない（変換の文字と鍵が混ざらない・レビュー 2）。
+    if (state_.composition().has_value())
+    {
+        return;
+    }
     flush_key_map_pending();
     const core::VimState &vim = state_.vim();
     const bool waits = vim.count.has_value() || vim.pending.has_value() ||
                        vim.input_wait.has_value() || vim.selected_register.has_value();
-    const bool leaves = core::is_visual_mode(vim.mode) || waits;
-    const bool pauses = vim.mode == core::VimMode::insert;
     const core::VimKey key = direction == core::HistoryDirection::undo
                                  ? core::VimKey{core::VimCharacter{U'u'}}
                                  : core::VimKey{core::VimSpecialKey::control_r};
-    if (leaves && deliver_vim_key(core::VimKey{core::VimSpecialKey::escape}).has_value())
+    if ((core::is_visual_mode(vim.mode) || waits) &&
+        deliver_vim_key(core::VimKey{core::VimSpecialKey::escape}).has_value())
     {
         return;
     }
-    if (pauses && state_.vim().mode == core::VimMode::insert &&
+    if (state_.vim().mode == core::VimMode::insert &&
         deliver_vim_key(core::VimKey{core::VimSpecialKey::control_o}).has_value())
     {
         return;
