@@ -19,6 +19,7 @@
 #include "Scopes.hpp"
 #include "TestSupport.hpp"
 #include "ThemeCatalog.hpp"
+#include "VimOptions.hpp"
 
 #include <algorithm>
 #include <array>
@@ -219,7 +220,7 @@ void verify_every_option()
     bool known = true;
     bool returned = true;
     std::size_t tried = 0;
-    for (const std::string &name : core::detail::nibrc_option_names())
+    for (const std::string &name : core::vim_option_suggestions())
     {
         const auto problem = first_problem("set " + name + "=@@@@");
         known = known && problem != NibrcProblemKind::unknown_option;

@@ -6,6 +6,7 @@
 #include "ExResult.hpp"
 #include "ExSettingsOf.hpp"
 #include "FontSize.hpp"
+#include "VimOptions.hpp"
 
 #include <algorithm>
 #include <array>
@@ -16,8 +17,6 @@ namespace nenenib::core::detail
 namespace
 {
 constexpr std::string_view set_prefix = "set ";
-// 2 回あてても同じ値になる字の並びの option（決定 A）。
-constexpr std::array<std::string_view, 2> list_options{"whichwrap", "clipboard"};
 
 // 問いの答えを知らせに持たない字体の option（`fontsize` `guifont` `gfn`）の `key=value`。
 [[nodiscard]] std::optional<std::string> font_text(std::string_view name,
@@ -68,25 +67,6 @@ ExWindowState nibrc_window_of(const EditorSettings &settings, ExWindowState wind
     return window;
 }
 
-std::vector<std::string> nibrc_option_names()
-{
-    std::vector<std::string> names;
-    for (const std::string &candidate : ex_command_candidates())
-    {
-        if (!candidate.starts_with(set_prefix))
-        {
-            continue;
-        }
-        std::string name = candidate.substr(set_prefix.size());
-        name = name.substr(0, name.find('='));
-        if (!name.empty() && std::ranges::find(names, name) == names.end())
-        {
-            names.push_back(std::move(name));
-        }
-    }
-    return names;
-}
-
 std::optional<std::string> nibrc_asked_value(std::string_view name, const EditorSettings &settings,
                                              const ExWindowState &window,
                                              const ThemeCatalog &themes)
@@ -104,25 +84,24 @@ std::optional<std::string> nibrc_asked_value(std::string_view name, const Editor
     return asked_text(answer.value(), settings);
 }
 
-std::optional<std::pair<std::string, std::string>> nibrc_spelling(std::string_view argument,
-                                                                  const EditorSettings &settings,
-                                                                  const ExWindowState &window,
-                                                                  const ThemeCatalog &themes)
+std::optional<std::pair<std::string, std::string>> nibrc_spelling(std::string_view argument)
 {
     const std::string_view name = nibrc_option_name(argument);
     for (const std::string_view prefix :
-         {std::string_view{"inv"}, std::string_view{"no"}, std::string_view{}})
+         {std::string_view{}, std::string_view{"no"}, std::string_view{"inv"}})
     {
         if (!name.starts_with(prefix) || name.size() == prefix.size())
         {
             continue;
         }
         const std::string_view typed = name.substr(prefix.size());
-        const auto asked = nibrc_asked_value(typed, settings, window, themes);
-        if (asked.has_value())
+        if (const auto row = vim_option_named(typed))
         {
-            const std::string &text = asked.value();
-            return std::pair{std::string(typed), text.substr(0, text.find('='))};
+            return std::pair{std::string(typed), std::string(row.value().name)};
+        }
+        if (vim_option_known(typed))
+        {
+            return std::pair{std::string(typed), std::string(typed)};
         }
     }
     return std::nullopt;
@@ -136,8 +115,7 @@ std::string_view nibrc_option_name(std::string_view argument) noexcept
     return argument.substr(0, static_cast<std::size_t>(stop - argument.begin()));
 }
 
-std::vector<NibrcDecided> nibrc_decided(std::string_view command, const EditorSettings &settings,
-                                        const ExWindowState &window, const ThemeCatalog &themes)
+std::vector<NibrcDecided> nibrc_decided(std::string_view command)
 {
     if (const auto scheme = ex_colorscheme_argument_range(command))
     {
@@ -149,7 +127,7 @@ std::vector<NibrcDecided> nibrc_decided(std::string_view command, const EditorSe
     {
         const auto argument =
             command.substr(range.begin.value, range.end.value - range.begin.value);
-        auto spelling = nibrc_spelling(argument, settings, window, themes);
+        auto spelling = nibrc_spelling(argument);
         if (spelling.has_value())
         {
             auto [typed, key] = std::move(spelling).value();
@@ -159,24 +137,11 @@ std::vector<NibrcDecided> nibrc_decided(std::string_view command, const EditorSe
     return decided;
 }
 
-NibrcOptionType nibrc_option_type(std::string_view typed, const EditorSettings &settings,
-                                  const ExWindowState &window, const ThemeCatalog &themes)
+VimOptionType nibrc_option_type(std::string_view typed) noexcept
 {
-    if (nibrc_asked_value("no" + std::string(typed), settings, window, themes).has_value())
-    {
-        return NibrcOptionType::flag;
-    }
-    const auto asked = nibrc_asked_value(typed, settings, window, themes).value_or("");
-    const std::string_view key = std::string_view(asked).substr(0, asked.find('='));
-    if (std::ranges::find(list_options, key) != list_options.end())
-    {
-        return NibrcOptionType::list;
-    }
-    const std::string_view value = nibrc_value_part(asked);
-    const bool digits =
-        !value.empty() &&
-        std::ranges::all_of(value, [](char letter) { return letter >= '0' && letter <= '9'; });
-    return digits ? NibrcOptionType::number : NibrcOptionType::text;
+    // `features=` の名前は表に無く、どれも真偽。
+    const auto row = vim_option_named(typed);
+    return row.has_value() ? row.value().type : VimOptionType::flag;
 }
 
 NibrcArgumentForm nibrc_argument_form(std::string_view argument) noexcept
@@ -194,23 +159,26 @@ NibrcArgumentForm nibrc_argument_form(std::string_view argument) noexcept
     return NibrcArgumentForm::assigned;
 }
 
-bool nibrc_moves_value(std::string_view argument, const EditorSettings &settings,
-                       const ExWindowState &window, const ThemeCatalog &themes)
+bool nibrc_moves_value(std::string_view argument)
 {
-    const auto spelling = nibrc_spelling(argument, settings, window, themes);
+    const auto spelling = nibrc_spelling(argument);
     if (!spelling.has_value())
     {
         return false;
     }
     const NibrcArgumentForm form = nibrc_argument_form(argument);
-    switch (nibrc_option_type(spelling.value().first, settings, window, themes))
+    switch (nibrc_option_type(spelling.value().first))
     {
-    case NibrcOptionType::flag:
+    case VimOptionType::flag:
         return form == NibrcArgumentForm::toggled;
-    case NibrcOptionType::number:
+    case VimOptionType::number:
         return form == NibrcArgumentForm::operated;
-    case NibrcOptionType::list:
-    case NibrcOptionType::text:
+    // 並びと字の並びの `+=` `-=` `^=` は 2 回あてても同じ値になる（決定 A）。文字列と閉じた値の 1
+    // つは動かす書き方を評価が持たない。
+    case VimOptionType::text:
+    case VimOptionType::choice:
+    case VimOptionType::list:
+    case VimOptionType::letters:
         return false;
     }
     std::unreachable();
@@ -221,7 +189,9 @@ bool nibrc_asks(std::string_view argument, const EditorSettings &settings,
 {
     const std::string line = std::string(set_prefix) + std::string(argument);
     const auto answer = evaluate_ex(line, settings, nibrc_window_of(settings, window), themes);
-    if (!answer || ex_answer_kind(answer.value()) != ExAnswerKind::asked)
+    // 受けて効かないと知らせた物（`set all` は一覧で、まだ無い物・#2336）は問いではない。
+    if (!answer || ex_answer_kind(answer.value()) != ExAnswerKind::asked ||
+        !answer.value().unapplied.empty())
     {
         return false;
     }
@@ -229,9 +199,9 @@ bool nibrc_asks(std::string_view argument, const EditorSettings &settings,
     {
         return argument.ends_with('?');
     }
-    const auto spelling = nibrc_spelling(argument, settings, window, themes);
-    return !spelling.has_value() || nibrc_option_type(spelling.value().first, settings, window,
-                                                      themes) != NibrcOptionType::flag;
+    const auto spelling = nibrc_spelling(argument);
+    return !spelling.has_value() ||
+           nibrc_option_type(spelling.value().first) != VimOptionType::flag;
 }
 
 std::string_view nibrc_value_part(std::string_view asked) noexcept

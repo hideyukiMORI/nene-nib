@@ -53,8 +53,7 @@ constexpr std::string_view colorscheme_key = "colorscheme";
         {
             continue;
         }
-        for (auto &[key, typed, range] :
-             detail::nibrc_decided(nibrc_command(bytes, line), before, window, themes))
+        for (auto &[key, typed, range] : detail::nibrc_decided(nibrc_command(bytes, line)))
         {
             deciders.insert_or_assign(std::move(key),
                                       Decider{shifted(range, line.command), std::move(typed)});

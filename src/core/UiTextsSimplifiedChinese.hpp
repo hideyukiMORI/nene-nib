@@ -736,5 +736,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::nibrc_overridden, "`{0}` 在第 {1} 行也设置了。以后面的行（本行）为准。"},
     {UiMessage::nibrc_moving_value,
      "`{0}` 每次启动都会改变值。请写成固定的值（例如 `set sw=4`）。"},
+    {UiMessage::nibrc_inert_option, "`{0}` 在 Nib 中不起作用。这项设置不会生效。"},
+    {UiMessage::nibrc_reserved_option, "尚不支持 `{0}`。这项设置不会生效。"},
+    {UiMessage::nibrc_refused_option, "不能使用 `{0}`：它会改变正文的读取方式或保存格式。"},
+    {UiMessage::nibrc_fixed_option, "Nib 的 `{0}` 始终为 `{1}`，无法更改。这项设置不会生效。"},
 }};
 } // namespace nenenib::core

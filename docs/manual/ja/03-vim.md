@@ -336,7 +336,15 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 
 ### 値を変えられない設定
 
-NeNe Nib のタブ文字の幅は、いつも 8 です。`:set` で今と同じ値（`ts=8` `magic`）を置くのは受け付けますが、違う値（`ts=4` `nomagic` など）は断ります。`:set number` と `:set all&` も断ります。断った行は、マクロや `.` の繰り返しの中では、そこで繰り返しを打ち切ります。
+NeNe Nib のタブ文字の幅は、いつも 8 です。`:set` で今と同じ値（`ts=8` `magic`）を置くのは受け付けますが、違う値（`ts=4` `nomagic` など）は断ります。`:set all&` も断ります。断った行は、マクロや `.` の繰り返しの中では、そこで繰り返しを打ち切ります。
+
+*new in 1.5.0* `:set` は Vim にある設定の名前をすべて知っています。NeNe Nib で効かない設定も断らずに受け、1 行だけ知らせます（音は鳴らさず、マクロも止めません。値の形と選べる値は Vim と同じく調べます）。
+
+- 効き目が無いもの（`termguicolors` `signcolumn` `shortmess` など）は「No effect in Nib: 名前」と知らせ、値は覚えません。`:set signcolumn?` は「No effect in Nib: signcolumn=auto」のように Vim の既定の値を答えます。
+- まだ対応していないもの（`history` `undolevels` `textwidth` `startofline` `cursorline` など）は「Not supported yet: 名前」と知らせます。NeNe Nib が今そのとおりに動く値（行番号はいつも出るので `:set number`、`:set history=100` など）なら、黙って受けます。
+- NeNe Nib がいつもその値で動く設定（`laststatus=2` `ruler` `hidden` `nocompatible` `mouse=a` `backspace=indent,eol,start` など）は、その値なら黙って受け、違う値も断らずに「Nib always has laststatus=2」のように NeNe Nib の値を知らせます。
+- 本文の読み方か保存の形が Vim と変わる設定（`fileencodings` `binary` `bomb` `endofline` と、`utf-8` でない `encoding`・`double` の `ambiwidth` など）は、理由を添えて断ります。
+- Vim に無い名前は、Vim と同じく `E518: Unknown option: 打った名前` と知らせて断ります。
 
 `whichwrap` も Vim と同じ書き方で変えられます（たとえば `:set ww+=h,l,<,>,[,]` で、矢印と `h` `l` が行をまたぎます）。設定ファイルに保存し、はじめは `b,s` です（*new in 1.4.0*。設定ファイルに保存できないときは、命令を断って値を変えません）。`h` `l` の旗は Vim と同じく `X`（`dh`）と `x` `s` `<Del>`（`dl` `cl`）にも効きます。置けない字を書いたときの知らせは `E539: Illegal character` で、Vim のように字と打った形（`<z>: ww=b,z`）は添えません。
 

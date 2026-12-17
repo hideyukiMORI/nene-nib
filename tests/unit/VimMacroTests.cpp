@@ -369,7 +369,7 @@ void verify_macro_replays_ex_line()
 // `exe "normal! :{行}<CR>j"` の両方を測った行をそのまま置く: 本文 abc/def/ghi の 1 行目から、
 // エラーは 1 行目に残り、成功は `j` で 2 行目へ。
 using ExReplayCase = std::pair<std::string_view, std::size_t>;
-constexpr std::array<ExReplayCase, 28> ex_replay_cases{{
+constexpr std::array<ExReplayCase, 32> ex_replay_cases{{
     {"set so!", 1},                 // E488
     {"set invso", 1},               // E474
     {"set noso", 1},                // E474
@@ -404,6 +404,12 @@ constexpr std::array<ExReplayCase, 28> ex_replay_cases{{
     {"3tabnext", 1},      // E16
     {"tabprevious 9", 2}, // 折り返す
     {"tabnext 1", 2},
+    // 名前の表の効かない物・予約・変えられない値・断る物の Nib の値は受けて流す（#2336・ADR 0207・
+    // Vim 9.1 の `-u NONE -es` で 4 行とも通る・D:/NeNeNib/scripts/20261217/2336/probe3.vim）。
+    {"set scl=yes", 2},
+    {"set history=1000", 2},
+    {"set ls=2", 2},
+    {"set nobinary", 2},
 }};
 
 constexpr std::string_view ex_replay_text = "abc\ndef\nghi";

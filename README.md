@@ -234,8 +234,12 @@ records in `docs/quality/`.
   - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts ww si`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
-    of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
-    `number` and `all&` are refused (#1561);
+    of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them
+    and `all&` are refused (#1561); (*new in 1.5.0*) every other Vim option name is accepted with a
+    one-line notice (no effect in Nib / not supported yet, values still checked), Nib's own fixed values
+    (`laststatus=2` `ruler` `hidden` ...) are accepted silently (other values with a notice), options that would change how the text is
+    read or saved (`fileencodings` `binary` ...) are refused with the reason, and unknown names give
+    `E518: Unknown option: <name>` (#2336, [ADR 0207](docs/adr/0207-set-takes-every-vim-option-name-from-one-measured-table.md));
   - *New in 1.3.0*: `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). *New in 1.4.0*: they are saved in
     `settings.v8` (also as **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings**; a command that cannot be saved is refused);
