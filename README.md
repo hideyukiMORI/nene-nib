@@ -644,6 +644,8 @@ records in `docs/quality/`.
   so on, including every upstream HTML snippet name) with the same output as upstream Emmet 2.4.11, in one
   undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
   the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
+  *New in 1.5.0*: after the expansion, `Tab` and `Shift+Tab` walk its places to stop, as in upstream Emmet, through
+  the same snippet walk as completion (#2321).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,

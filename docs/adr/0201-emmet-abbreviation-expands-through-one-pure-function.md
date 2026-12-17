@@ -37,3 +37,15 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 - HTML・XML・PHP・Markdown の文書で、VS Code と同じ出力の省略記法が F1 の一覧から使える。
 - 限界: 鍵が無い（毎回 F1 から選ぶ）。上流の一部（`lorem`・BEM・`label` の変換・`markup.href`・値と子を持つ文字の節の差し込み）は段 2 以降。`!` の最初の跳び先は上流どおり `device-width`（`Document` ではない）。別名の表のうち値が真偽の印 `[disabled.]`（段 1 に無い記法）を使う 9 つの名前 `select:d` `select:disabled` `btn:d` `button:d` `button:disabled` `fst:d` `fset:d` `fieldset:d` `fieldset:disabled` は、黙って別のタグにせず「読めない」で断る（書いた `[x.]` も同じ）。上流は閉じていない `[` `{`（`a[b` `p{x`）を閉じた物として読むが、段 1 は読めないで断る。
 - 別名の表の値は上流（MIT）の写しなので、`THIRD_PARTY_NOTICES.txt` に上流の著作権表示と MIT の全文を足した（設計席の答え・2026-12-06）。
+
+## 追補（2026-12-17・#2321 の段 2a・展開の後の跳び先）
+
+段 2 の採用案（`docs/design/2026-12-17-emmet-keys.md`・枝 `docs/2321-emmet-stage2-design` の PR #2345）の 6 章のうち、段 2a で入れた所だけ。鍵・スイッチ・誤爆の線（2b）と Vim の `Ctrl+Y ,`（2c）は入れていない（展開は F1 の一覧からだけ）。
+
+1. **core は跳び先の列も返す。** `EmmetExpansion` に `stops`（`core::LspSnippetStop` の列）を足した。番号は上流の `state.field` と同じ数え方（空の属性の値・空の要素の中の `${0}` と別名の値の `${N}` に、その値を書く時の起点を足す）で、回る順は番号の小さい順、最後は本文の終わりの番号 0（上流の VS Code と同じ）。`*N` の写しは写しごとに別の番号になり、別々の跳び先になる。1 つの値の中の同じ番号（`p{${1}x${1}}`・上流の VS Code では鏡の連動）は最初の 1 つだけを跳び先にし、ほかは字のまま（スニペットの穴埋めの限界と同じ）。最初の要素は段 1 の `jump_begin` `jump_end` と同じ区間で、段 1 の期待値は 1 件も変えていない。
+2. **上限。** 列が本文の終わりを含めて `lsp_snippet_stop_limit`（64）を越えるなら `stops` は空。書く段は 64 個目を書いた所で列を捨てて足すのをやめる（`span*10000` で 1 万の跳び先を持たない）。
+3. **穴埋めは D168 の仕組みの 1 本。** controller の `expand_abbreviation` は段 1 の `replace` の後に `enter_snippet` で穴埋めの状態を作り、キャレットは段 1 と同じ所に置く（通常モードは仮の値を選ぶ・Vim の INSERT は頭）。`begin_snippet` を通さないのは、Vim で最初の場所に着く道（`land_snippet_field`）が INSERT の単位を切り、展開の直後の打鍵の `.` と `u` が段 1 と変わるため。`insert_placed_snippet` も通さない（Emmet は字下げと改行をもう書いている）。巡る・ずれる・終わるは穴埋めの既存の道のまま（Tab / Shift+Tab・最後の場所に着く・通常モードの Esc・Vim の Esc・場所の外の編集）。Emmet のための巡回は持たない。
+4. **穴埋めを始めない時は段 1 のまま。** 列が 2 つ未満（本文の終わりだけ・`br` `p{hi}`）・上限を越えて空・スイッチ `snippets` がオフ・Vim のマクロの録画中・矩形の INSERT（`snippets_on()` の 1 本）。
+5. **試験。** `--emmet` に、上流の例 441 件（upstream・escape・snippet の表の全部）の跳び先の列を上流の出力の `${N}` の位置から写した期待値（`tests/unit/EmmetStopCases.hpp`・道具は `D:/NeNeNib/scripts/20261217/emmet-stops-expectations.py`）と、通常モードと Vim の INSERT の Tab / Shift+Tab / Esc、undo 1 回、`.` と録画がスイッチ `snippets` を切った時（段 1）と同じ事を縛る筋を足した。
+
+限界: Vim の INSERT で Tab で次の場所へ移ると INSERT の単位と `.` の記録はそこで切れる（穴埋めの既存の限界）。仮の値は Vim の INSERT でも打てば置き換わる（穴埋めの決まり・段 1 では値の頭に字が足された）。

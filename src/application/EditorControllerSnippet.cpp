@@ -148,6 +148,18 @@ void EditorController::begin_snippet(core::Offset at, std::span<const core::LspS
     static_cast<void>(land_snippet_field(0));
 }
 
+void EditorController::enter_snippet(core::Offset at, std::span<const core::LspSnippetStop> stops)
+{
+    if (stops.size() < 2U || !snippets_on())
+    {
+        return;
+    }
+    snippet_ = SnippetSession{.document = state_.autosave_ids().at(state_.active_tab()),
+                              .mode = state_.mode(),
+                              .fields = core::snippet_fields_at(stops, at)};
+    snippet_.value().untouched = !core::is_empty(snippet_.value().fields.front().range);
+}
+
 bool EditorController::land_snippet_field(std::size_t index)
 {
     if (!snippet_.has_value() || index >= snippet_.value().fields.size())

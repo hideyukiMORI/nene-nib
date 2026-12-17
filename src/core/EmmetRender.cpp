@@ -3,15 +3,19 @@
 #include "EmmetEscape.hpp"
 #include "EmmetOutput.hpp"
 #include "EmmetTags.hpp"
+#include "LspSnippet.hpp"
+#include "LspSnippetStop.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -209,6 +213,27 @@ bool has_field(std::string_view text)
     return false;
 }
 
+// 書いた跳び先を列に足す（ADR 0201 の 2026-12-17 の追補）。同じ番号は最初の 1 つだけ。最後の場所
+// （本文の終わり）を足すと lsp_snippet_stop_limit を越える数になったら、列を空にして足すのをやめる。
+void note_stop(EmmetOutput &out, std::size_t index, std::size_t begin)
+{
+    if (out.stops_overflowed ||
+        std::ranges::find_if(out.stops, [index](const LspSnippetStop &stop)
+                             { return stop.number == index; }) != out.stops.end())
+    {
+        return;
+    }
+    if (index > std::numeric_limits<std::uint32_t>::max() ||
+        out.stops.size() + 1U >= lsp_snippet_stop_limit)
+    {
+        out.stops_overflowed = true;
+        out.stops.clear();
+        return;
+    }
+    out.stops.push_back(LspSnippetStop{static_cast<std::uint32_t>(index), begin, out.text.size(),
+                                       out.stops.size()});
+}
+
 // 跳び先を 1 つ書く。仮の値（`:` の後）を書き、番号が今までより小さければ跳び先に残す。
 void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, const FieldMark &field)
 {
@@ -225,6 +250,7 @@ void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, cons
         out.jump_begin = begin;
         out.jump_end = out.text.size();
     }
+    note_stop(out, index, begin);
 }
 
 // mark の印でない 1 字（逃がし `\x` の `x`・印でない `$`）を書き、次に読む位置を返す。列の終わりの
@@ -422,6 +448,20 @@ std::size_t floor_of(const EmmetNode &node) noexcept
     }
     return node.repeat > floor_cap / once ? floor_cap : std::min(once * node.repeat, floor_cap);
 }
+
+// 回る順の跳び先の列（番号の小さい順・最後に本文の終わりの番号 0・上流の VS Code と同じ）。上限を
+// 越えたなら空。
+[[nodiscard]] std::vector<LspSnippetStop> cycled_stops(EmmetOutput &out)
+{
+    if (out.stops_overflowed)
+    {
+        return {};
+    }
+    std::vector<LspSnippetStop> stops = std::move(out.stops);
+    std::ranges::sort(stops, {}, &LspSnippetStop::number);
+    stops.push_back(LspSnippetStop{0, out.text.size(), out.text.size(), stops.size()});
+    return stops;
+}
 } // namespace
 
 std::size_t emmet_output_floor(const EmmetNode &parsed) noexcept
@@ -432,7 +472,8 @@ std::size_t emmet_output_floor(const EmmetNode &parsed) noexcept
 std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root,
                                                            const EmmetRequest &request)
 {
-    EmmetOutput out{request, std::string{}, 0, 1, std::numeric_limits<std::size_t>::max(), 0, 0};
+    EmmetOutput out{request, std::string{}, 0, 1, std::numeric_limits<std::size_t>::max(), 0, 0,
+                    std::vector<LspSnippetStop>{}, false};
     const Siblings items{root.children};
     for (std::size_t index = 0; index < items.size(); ++index)
     {
@@ -442,10 +483,11 @@ std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root
     {
         return std::unexpected(EmmetFailure::too_large);
     }
+    std::vector<LspSnippetStop> stops = cycled_stops(out);
     if (out.jump_index == std::numeric_limits<std::size_t>::max())
     {
-        return EmmetExpansion{out.text, out.text.size(), out.text.size()};
+        return EmmetExpansion{out.text, out.text.size(), out.text.size(), std::move(stops)};
     }
-    return EmmetExpansion{out.text, out.jump_begin, out.jump_end};
+    return EmmetExpansion{out.text, out.jump_begin, out.jump_end, std::move(stops)};
 }
 } // namespace nenenib::core
