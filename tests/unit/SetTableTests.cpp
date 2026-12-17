@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -78,87 +79,121 @@ evaluated(std::string_view text)
            result.value().message.text() == message;
 }
 
+// 並べた行が止まったときの `:` の行の文。
+[[nodiscard]] std::string stopped_text(std::string_view text)
+{
+    const auto result = evaluated(text);
+    if (!result.has_value())
+    {
+        return {};
+    }
+    const std::optional<core::ExEvaluationFailure> &stopped = result.value().stopped;
+    if (!stopped.has_value())
+    {
+        return {};
+    }
+    return std::string(core::ex_failure_message(stopped.value(), text).text());
+}
+
+[[nodiscard]] bool mixed_line()
+{
+    const auto result = evaluated("set tgc ic history=1000");
+    if (!result.has_value())
+    {
+        return false;
+    }
+    const core::ExResult &value = result.value();
+    const auto &unapplied_arguments = value.unapplied;
+    return value.settings.has_value() &&
+           value.settings.value_or(core::default_editor_settings()).ignorecase &&
+           unapplied_arguments.size() == 2 && unapplied_arguments.at(0).argument == 0 &&
+           unapplied_arguments.at(1).argument == 2 &&
+           unapplied_arguments.at(1).treatment == VimOptionTreatment::reserved &&
+           value.message.text() ==
+               "No effect in Nib: termguicolors ignorecase=on Not supported yet: history";
+}
+
+// 表の 1 行の形: 長い名前の順・短い名前はその行だけを指す・fixed は Nib の値を持つ・Nib だけの
+// 名前は効く物。
+[[nodiscard]] bool row_shaped(std::size_t index)
+{
+    const auto &row = core::vim_option_table.at(index);
+    const bool sorted = index == 0 || core::vim_option_table.at(index - 1).name < row.name;
+    const auto named = core::vim_option_named(row.short_name);
+    const bool distinct =
+        row.short_name.empty() || (named.has_value() && named.value().name == row.name);
+    // Nib の値を持たない fixed は `number` だけ（別の採用案 #2164・今までどおりどの形も断る）。
+    const bool valued =
+        row.treatment != VimOptionTreatment::fixed || row.nib_value_known || row.name == "number";
+    return sorted && distinct && valued &&
+           (!row.nib_only || row.treatment == VimOptionTreatment::active);
+}
+
+// `fontsize` `guifont` `display` の問いは今までの道が答えない（#2336 の前から・`.nibrc` は
+// font_text で読む）。表は今までの道の実行を変えない。
+[[nodiscard]] bool active_answers(std::string_view name, std::string_view question)
+{
+    return name == "fontsize" || name == "guifont" || name == "display" ||
+           !fails_with(question, ExFailure::unknown_option);
+}
+
+// 問いの答え（`set x?`）が扱いに合う。今までの道が先に読む名前は active だけ。
+[[nodiscard]] bool row_answers(const core::VimOptionRow &row)
+{
+    const std::string question = "set " + std::string(row.name) + "?";
+    const std::string text = message_of(question);
+    const bool unmarked =
+        !text.contains("(no effect in Nib)") && !text.contains("(not supported yet)");
+    switch (row.treatment)
+    {
+    case VimOptionTreatment::active:
+        return unmarked && active_answers(row.name, question);
+    // 長い既定（`highlight` `lispwords`）は 1 行の上限で切れて印が見えない（`…` で終わる）。
+    case VimOptionTreatment::inert:
+        return text.ends_with("(no effect in Nib)") || text.ends_with("…");
+    case VimOptionTreatment::reserved:
+        return text.ends_with("(not supported yet)") || text.ends_with("…");
+    case VimOptionTreatment::fixed:
+        return row.nib_value_known ? unmarked && !text.empty()
+                                   : fails_with(question, ExFailure::unsupported_argument);
+    case VimOptionTreatment::refused:
+        return row.nib_value_known ? !text.empty()
+                                   : fails_with(question, ExFailure::refused_option);
+    }
+    return false;
+}
+
+[[nodiscard]] bool candidate_listed(const std::string &candidate)
+{
+    if (!candidate.starts_with("set "))
+    {
+        return true;
+    }
+    const std::string name = candidate.substr(4, candidate.find('=') - 4);
+    return core::vim_option_known(name) ||
+           (name.starts_with("no") && core::vim_option_known(name.substr(2)));
+}
+
 void verify_table_shape()
 {
-    bool sorted = true;
-    bool distinct = true;
-    bool valued = true;
+    bool shaped = true;
+    std::size_t vim_rows = 0;
     for (std::size_t index = 0; index < core::vim_option_table.size(); ++index)
     {
-        const auto &row = core::vim_option_table.at(index);
-        sorted = sorted && (index == 0 || core::vim_option_table.at(index - 1).name < row.name);
-        const auto named = core::vim_option_named(row.short_name);
-        distinct = distinct && (row.short_name.empty() ||
-                                (named.has_value() && named.value().name == row.name));
-        const bool needs_value = row.treatment == VimOptionTreatment::fixed;
-        valued = valued && (!needs_value || row.nib_value_known) &&
-                 (!row.nib_only || row.treatment == VimOptionTreatment::active);
+        shaped = shaped && row_shaped(index);
+        vim_rows += core::vim_option_table.at(index).nib_only ? 0U : 1U;
     }
-    expect(sorted, "set table: 長い名前の順で、同じ名前は 2 行ない");
-    expect(distinct, "set table: 短い名前はその行の名前だけを指す");
-    expect(valued, "set table: fixed は Nib の値を持ち、Nib だけの名前は効く物");
-    std::array<std::size_t, 5> tally{};
-    for (const auto &row : core::vim_option_table)
-    {
-        if (!row.nib_only)
-        {
-            ++tally.at(static_cast<std::size_t>(row.treatment));
-        }
-    }
-    expect(tally.at(0) + tally.at(1) + tally.at(2) + tally.at(3) + tally.at(4) == 383,
-           "set table: Vim 9.1 の 383 の名前を全部持つ（eng/vim-options.json）");
+    expect(shaped, "set table: 名前の順・短い名前・fixed の Nib の値・Nib だけの名前は効く物");
+    expect(vim_rows == 383, "set table: Vim 9.1 の 383 の名前を全部持つ（eng/vim-options.json）");
 }
 
 // 今までの道が読む名前と表の active が同じ（表の行を足しても実行は変えない）。
 void verify_active_rows()
 {
-    bool answered = true;
-    bool marked = true;
-    for (const auto &row : core::vim_option_table)
-    {
-        const std::string question = "set " + std::string(row.name) + "?";
-        const auto result = evaluated(question);
-        const std::string text =
-            result.has_value() ? std::string(result.value().message.text()) : std::string{};
-        const bool unmarked = text.find("(no effect in Nib)") == std::string::npos &&
-                              text.find("(not supported yet)") == std::string::npos;
-        switch (row.treatment)
-        {
-        case VimOptionTreatment::active:
-            // `fontsize` `guifont` の問いは評価が答えない（`.nibrc` は font_text で読む）。
-            answered = answered && (row.name == "fontsize" || row.name == "guifont" ||
-                                    !fails_with(question, ExFailure::unknown_option));
-            marked = marked && unmarked;
-            break;
-        case VimOptionTreatment::inert:
-            marked = marked && text.ends_with("(no effect in Nib)");
-            break;
-        case VimOptionTreatment::reserved:
-            marked = marked && text.ends_with("(not supported yet)");
-            break;
-        case VimOptionTreatment::fixed:
-            marked = marked && unmarked && result.has_value();
-            break;
-        case VimOptionTreatment::refused:
-            marked =
-                marked && (row.nib_value_known ? result.has_value()
-                                               : fails_with(question, ExFailure::refused_option));
-            break;
-        }
-    }
-    expect(answered, "set table: active の名前は今までの道が知っている");
-    expect(marked, "set table: 扱いごとの問いの答え（今までの道が先に読む名前は active だけ）");
-    bool listed = true;
-    for (const std::string &candidate : core::ex_command_candidates())
-    {
-        if (candidate.starts_with("set "))
-        {
-            const std::string name = candidate.substr(4, candidate.find('=') - 4);
-            listed = listed && (core::vim_option_known(name) ||
-                                (name.starts_with("no") && core::vim_option_known(name.substr(2))));
-        }
-    }
-    expect(listed, "set table: `:` の補完の `set ` の候補の名前は全部表にある");
+    expect(std::ranges::all_of(core::vim_option_table, row_answers),
+           "set table: 扱いごとの問いの答え（今までの道が先に読む名前は active だけ）");
+    expect(std::ranges::all_of(core::ex_command_candidates(), candidate_listed),
+           "set table: `:` の補完の `set ` の候補の名前は全部表にある");
 }
 
 void verify_inert_and_reserved()
@@ -175,6 +210,8 @@ void verify_inert_and_reserved()
                message_of("set ls?") == "laststatus=2" &&
                message_of("set scl?") == "signcolumn=auto (no effect in Nib)",
            "inert は Vim の既定を答え、fixed は Nib の値を答える");
+    expect(message_of("set brk?") == "breakat= ^I!@*-+;:,./? (not supported yet)",
+           "答えの制御文字は Vim と同じ `^I` の形で見せる（1 行の文は制御文字を持てない）");
     expect(unapplied("set scl=yes", VimOptionTreatment::inert, "No effect in Nib: signcolumn") &&
                message_of("set scl?") == "signcolumn=auto (no effect in Nib)",
            "inert は値を覚えない");
@@ -236,21 +273,9 @@ void verify_unknown_and_lines()
                std::string(core::ex_failure_message(ExFailure::unknown_option).text()) ==
                    "E518: Unknown option",
            "表に無い名前は Vim の E518 に打った引数を添える");
-    const auto stopped = evaluated("set ic foo=1 scs");
-    expect(
-        stopped.has_value() && stopped.value().stopped.has_value() &&
-            core::ex_failure_message(stopped.value().stopped.value(), "set ic foo=1 scs").text() ==
-                "E518: Unknown option: foo=1",
-        "並べた行は止まった引数の名前を添える");
-    const auto mixed = evaluated("set tgc ic history=1000");
-    expect(mixed.has_value() && mixed.value().settings.has_value() &&
-               mixed.value().settings.value().ignorecase && mixed.value().unapplied.size() == 2 &&
-               mixed.value().unapplied.at(0).argument == 0 &&
-               mixed.value().unapplied.at(1).argument == 2 &&
-               mixed.value().unapplied.at(1).treatment == VimOptionTreatment::reserved &&
-               mixed.value().message.text() ==
-                   "No effect in Nib: termguicolors ignorecase=on Not supported yet: history",
-           "並べた行: 効かない引数は止めず、引数の位置を持つ");
+    expect(stopped_text("set ic foo=1 scs") == "E518: Unknown option: foo=1",
+           "並べた行は止まった引数の名前を添える");
+    expect(mixed_line(), "並べた行: 効かない引数は止めず、引数の位置を持つ");
 }
 
 void verify_nibrc_warnings()

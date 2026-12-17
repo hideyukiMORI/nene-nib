@@ -238,6 +238,9 @@ def rows_of(facts: dict, treatments: dict) -> list[dict]:
 
 def cpp_string(text: str) -> str:
     escaped = text.replace("\\", "\\\\").replace('"', '\\"')
+    # 制御文字（`breakat` の Tab・`cedit` の ^F）は 8 進の escape にする（生成物に生の制御文字を置かない）。
+    escaped = "".join(f"\\{ord(letter):03o}" if ord(letter) < 0x20 or ord(letter) == 0x7f else letter
+                      for letter in escaped)
     return f'"{escaped}"'
 
 

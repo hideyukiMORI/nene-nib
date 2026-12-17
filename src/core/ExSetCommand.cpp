@@ -1648,6 +1648,20 @@ unknown_fallback(std::string_view option, const EditorSettings &settings,
     return ex != nullptr && *ex == ExFailure::unknown_option;
 }
 
+// 今までの読みが知らない名前の続き（#1561・#2336）。今までの代わりの読み（unknown_fallback）が
+// 知らなければ、Vim に在る名前の表で読む（ADR 0207）。表の答えは設定を載せないので、窓の決め直し
+// は立たない。
+[[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
+unknown_continued(std::string_view read, std::string_view typed, const EditorSettings &settings,
+                  const ExWindowState &window)
+{
+    if (auto fallback = unknown_fallback(read, settings, window); fallback.has_value())
+    {
+        return fallback;
+    }
+    return detail::ex_table_option(typed);
+}
+
 // 1 つの引数（#1525・#1561）。短い名前を長い名前に、値を変える書き方を今の読みの形へ写してから
 // 読む。
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
@@ -1665,18 +1679,10 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
     auto result = read_set_option(read, settings, window);
     if (!result && is_unknown_option(result.error()))
     {
-        auto fallback = unknown_fallback(read, settings, window);
-        if (fallback.has_value())
+        auto continued = unknown_continued(read, typed, settings, window);
+        if (continued.has_value())
         {
-            result = std::move(fallback).value();
-        }
-    }
-    // 今までの読みが知らない名前は名前の表で読む（Vim に在る名前・#2336・ADR 0207）。
-    if (!result && is_unknown_option(result.error()))
-    {
-        if (auto table = detail::ex_table_option(typed); table.has_value())
-        {
-            return std::move(table).value();
+            result = std::move(continued).value();
         }
     }
     const bool reads = reads_restore_window(option);

@@ -308,35 +308,40 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     return warnings;
 }
 
-// 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。detailed が偽（問題が上限に
-// 達した後）は、評価の失敗の中身を調べ直さない（数えるだけで持たないので）。
-[[nodiscard]] std::optional<Located> layered(std::string_view command, Layer &layer,
-                                             const ThemeCatalog &themes, bool detailed,
-                                             std::vector<Located> &warnings)
+// 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。重ねた行は、受けたが
+// 効かない引数の警告を返す（#2336・ADR 0207 の決定 6）。detailed が偽（問題が上限に達した後）は、
+// 評価の失敗の中身を調べ直さない（数えるだけで持たないので）。
+[[nodiscard]] std::expected<std::vector<Located>, Located>
+layered(std::string_view command, Layer &layer, const ThemeCatalog &themes, bool detailed)
 {
     const auto answer = evaluate_ex(command, layer.first, layer.second, themes);
     if (const auto failure = failure_of(answer))
     {
-        return detailed ? failure_problem(command, failure.value(), layer, themes)
-                        : Located{NibrcProblem{NibrcProblemKind::ex_failure}, whole(command)};
+        return std::unexpected(
+            detailed ? failure_problem(command, failure.value(), layer, themes)
+                     : Located{NibrcProblem{NibrcProblemKind::ex_failure}, whole(command)});
     }
     const ExResult &result = answer.value();
-    if (auto problem = argument_problem(command, layer, themes))
+    auto problem = argument_problem(command, layer, themes);
+    if (!problem.has_value())
     {
-        return problem;
+        problem = refused(command, result);
     }
-    if (auto problem = refused(command, result))
+    if (!problem.has_value() && result.map.has_value())
     {
-        return problem;
+        problem = mapped(command, result.map.value(), layer.first);
+    }
+    if (problem.has_value())
+    {
+        return std::unexpected(std::move(problem).value());
     }
     if (result.map.has_value())
     {
-        return mapped(command, result.map.value(), layer.first);
+        return std::vector<Located>{};
     }
-    warnings = unapplied_warnings(command, result);
     layer.first = ex_settings_of(result, layer.first).value_or(layer.first);
     layer.second = ex_window_of(result, layer.second);
-    return std::nullopt;
+    return unapplied_warnings(command, result);
 }
 
 [[nodiscard]] NibrcIssue issue_of(const NibrcLine &line, Located located)
@@ -464,13 +469,13 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
             break;
         }
         const bool detailed = notes.second.first.size() < nibrc_issue_limit;
-        std::vector<Located> warnings;
-        if (auto problem = layered(command, layer, themes, detailed, warnings))
+        auto warnings = layered(command, layer, themes, detailed);
+        if (!warnings.has_value())
         {
-            note(notes.second, issue_of(line, std::move(problem).value()));
+            note(notes.second, issue_of(line, std::move(warnings).error()));
             continue;
         }
-        for (Located &warning : warnings)
+        for (Located &warning : warnings.value())
         {
             note(notes.second, issue_of(line, std::move(warning)));
         }

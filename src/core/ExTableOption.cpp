@@ -11,6 +11,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -161,29 +163,28 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     return text;
 }
 
-// 文字列の `+=` `-=` `^=`（Vim の do_set_option_string の足す・除く・前に置く）。並びは `,` で
-// 区切った項目で足して除き、同じ項目は 2 度足さない。字の並びと文字列は字のまま足して除く。
-[[nodiscard]] std::string string_operated(const VimOptionRow &row, char operation,
-                                          const std::string &current, std::string_view value)
+// 並びの `+=` `-=` `^=`（Vim の do_set_option_string）。`,` で区切った項目で足して除き、同じ項目は
+// 2 度足さない。
+[[nodiscard]] std::string list_operated(char operation, const std::string &current,
+                                        std::string_view value)
 {
-    if (row.type == VimOptionType::list)
+    auto items = items_of(current);
+    const auto held = std::ranges::find(items, value);
+    if (operation == '-' && held != items.end())
     {
-        auto items = items_of(current);
-        const auto held = std::ranges::find(items, value);
-        if (operation == '-')
-        {
-            if (held != items.end())
-            {
-                items.erase(held);
-            }
-            return joined(items);
-        }
-        if (held == items.end())
-        {
-            items.insert(operation == '^' ? items.begin() : items.end(), value);
-        }
-        return joined(items);
+        items.erase(held);
     }
+    if (operation != '-' && held == items.end())
+    {
+        items.insert(operation == '^' ? items.begin() : items.end(), value);
+    }
+    return joined(items);
+}
+
+// 字の並びと文字列の `+=` `-=` `^=` は字のまま足して除く。
+[[nodiscard]] std::string text_operated(char operation, const std::string &current,
+                                        std::string_view value)
+{
     if (operation != '-')
     {
         return operation == '^' ? std::string(value) + current : current + std::string(value);
@@ -197,25 +198,28 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     return kept;
 }
 
-[[nodiscard]] Placed value_placed(const VimOptionRow &row, char prefix, std::string_view rest)
+// 値だけの書き方（値なし・`?`・`!`・`&`・`<`）。ほかの書き方なら値なし。
+[[nodiscard]] std::optional<Placed> bare_placed(const VimOptionRow &row, std::string_view rest)
 {
-    if (prefix != ' ')
-    {
-        return std::unexpected(ExFailure::invalid_argument);
-    }
     if (rest.empty() || rest == "?")
     {
-        return std::optional<std::string>{};
+        return Placed{std::optional<std::string>{}};
     }
     if (rest == "!")
     {
-        return std::unexpected(ExFailure::trailing_characters);
+        return Placed{std::unexpected(ExFailure::trailing_characters)};
     }
     if (resets(rest) || rest == "<")
     {
-        return std::optional<std::string>{rest == "<" ? current_of(row)
-                                                      : std::string(row.vim_default)};
+        return Placed{std::optional<std::string>{rest == "<" ? current_of(row)
+                                                             : std::string(row.vim_default)}};
     }
+    return std::nullopt;
+}
+
+// `=v` `:v` `+=v` `-=v` `^=v`。
+[[nodiscard]] Placed operated_placed(const VimOptionRow &row, std::string_view rest)
+{
     const bool assigned = rest.starts_with('=') || rest.starts_with(':');
     const bool operating =
         rest.size() >= 2 && rest[1] == '=' && (rest[0] == '+' || rest[0] == '-' || rest[0] == '^');
@@ -233,7 +237,19 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     {
         return std::optional<std::string>{std::string(value)};
     }
-    return std::optional<std::string>{string_operated(row, operation, current_of(row), value)};
+    return std::optional<std::string>{row.type == VimOptionType::list
+                                          ? list_operated(operation, current_of(row), value)
+                                          : text_operated(operation, current_of(row), value)};
+}
+
+[[nodiscard]] Placed value_placed(const VimOptionRow &row, char prefix, std::string_view rest)
+{
+    if (prefix != ' ')
+    {
+        return std::unexpected(ExFailure::invalid_argument);
+    }
+    auto bare = bare_placed(row, rest);
+    return bare.has_value() ? std::move(bare).value() : operated_placed(row, rest);
 }
 
 [[nodiscard]] bool listed_value(std::string_view values, std::string_view item) noexcept
@@ -243,41 +259,46 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
                                [item](std::string_view value) { return item.starts_with(value); });
 }
 
-// 閉じた値の検査（Vim の E474・字の並びは E539）。通れば値なし。
-[[nodiscard]] std::optional<ExFailure> refusal_of_value(const VimOptionRow &row,
-                                                        std::string_view value)
+[[nodiscard]] std::optional<ExFailure> unless(bool accepted, ExFailure failure) noexcept
 {
-    if (value.empty())
-    {
-        return row.empty || row.type == VimOptionType::number || row.type == VimOptionType::flag
-                   ? std::nullopt
-                   : std::optional{ExFailure::invalid_argument};
-    }
+    return accepted ? std::nullopt : std::optional{failure};
+}
+
+[[nodiscard]] bool closed_value(const VimOptionRow &row, std::string_view value)
+{
     switch (row.type)
     {
     case VimOptionType::flag:
     case VimOptionType::number:
     case VimOptionType::text:
-        return std::nullopt;
+    case VimOptionType::letters:
+        return true;
     case VimOptionType::choice:
-    {
-        const auto items = items_of(row.values);
-        return std::ranges::find(items, value) != items.end()
-                   ? std::nullopt
-                   : std::optional{ExFailure::invalid_argument};
-    }
+        return std::ranges::contains(items_of(row.values), value);
     case VimOptionType::list:
         return std::ranges::all_of(items_of(value), [&row](std::string_view item)
-                                   { return !item.empty() && listed_value(row.values, item); })
-                   ? std::nullopt
-                   : std::optional{ExFailure::invalid_argument};
-    case VimOptionType::letters:
-        return std::ranges::all_of(value, [&row](char letter)
-                                   { return letter == ',' || row.values.contains(letter); })
-                   ? std::nullopt
-                   : std::optional{ExFailure::illegal_character};
+                                   { return !item.empty() && listed_value(row.values, item); });
     }
     std::unreachable();
+}
+
+// 閉じた値の検査（Vim の E474・字の並びは E539）。通れば値なし。空は Vim が空を受ける物だけ。
+[[nodiscard]] std::optional<ExFailure> refusal_of_value(const VimOptionRow &row,
+                                                        std::string_view value)
+{
+    if (value.empty())
+    {
+        return unless(row.empty || row.type == VimOptionType::number ||
+                          row.type == VimOptionType::flag,
+                      ExFailure::invalid_argument);
+    }
+    if (row.type == VimOptionType::letters)
+    {
+        return unless(std::ranges::all_of(value, [&row](char letter)
+                                          { return letter == ',' || row.values.contains(letter); }),
+                      ExFailure::illegal_character);
+    }
+    return unless(closed_value(row, value), ExFailure::invalid_argument);
 }
 
 // 並びと字の並びは順を問わずに比べる。
@@ -286,12 +307,9 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     std::vector<std::string> parts;
     if (type == VimOptionType::letters)
     {
-        for (const char letter : value)
+        for (const char letter : value | std::views::filter([](char c) { return c != ','; }))
         {
-            if (letter != ',')
-            {
-                parts.emplace_back(1, letter);
-            }
+            parts.emplace_back(1, letter);
         }
     }
     else
@@ -345,9 +363,28 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     }
 }
 
+// 制御文字は Vim の `:set` の答えと同じ `^I` `^?` の形で見せる（`breakat` の既定は Tab を持つ・
+// 1 行の文は制御文字を持てない）。
+[[nodiscard]] std::string shown(std::string_view text)
+{
+    constexpr char delete_letter = 0x7f;
+    constexpr char control_offset = 0x40;
+    std::string visible;
+    for (const char letter : text)
+    {
+        const bool control = (letter >= 0 && letter < ' ') || letter == delete_letter;
+        visible += control ? std::string{'^', letter == delete_letter
+                                                  ? '?'
+                                                  : static_cast<char>(letter + control_offset)}
+                           : std::string{letter};
+    }
+    return visible;
+}
+
 [[nodiscard]] ExResult answered(std::string_view text)
 {
-    return ExResult{std::nullopt, std::nullopt, std::nullopt, clipped_display_text(text).value()};
+    return ExResult{std::nullopt, std::nullopt, std::nullopt,
+                    clipped_display_text(shown(text)).value()};
 }
 
 [[nodiscard]] std::string value_text(const VimOptionRow &row, std::string_view value)
@@ -360,7 +397,14 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     switch (row.treatment)
     {
     case VimOptionTreatment::active:
+        return answered(value_text(row, current_of(row)));
     case VimOptionTreatment::fixed:
+        // Nib の値を持たない fixed（`number`・別の採用案 #2164 で決める）は問いも断る（#1561
+        // の形）。
+        if (!row.nib_value_known)
+        {
+            return std::unexpected(ExFailure::unsupported_argument);
+        }
         return answered(value_text(row, current_of(row)));
     case VimOptionTreatment::refused:
         if (!row.nib_value_known)
@@ -392,7 +436,7 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
     {
         return answered(value_text(row, value));
     }
-    if (const auto refusal = refusal_of_value(row, value))
+    if (const auto refusal = refusal_of_value(row, value); refusal.has_value())
     {
         return std::unexpected(refusal.value());
     }
@@ -427,10 +471,11 @@ ex_table_option(std::string_view argument)
     {
         return std::unexpected(value.error());
     }
-    if (!value.value().has_value())
+    const std::optional<std::string> &text = value.value();
+    if (!text.has_value())
     {
         return question(row);
     }
-    return placed(row, value.value().value());
+    return placed(row, text.value());
 }
 } // namespace nenenib::core::detail

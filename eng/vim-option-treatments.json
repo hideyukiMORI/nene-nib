@@ -1,5 +1,5 @@
 {
-  "note": "Nib's decision for every name of eng/vim-options.json (#2336, ADR 0207). fixed and refused give Nib's value (alternatives after |); reserved gives the value Nib behaves as now, or null.",
+  "note": "Nib's decision for every name of eng/vim-options.json (#2336, ADR 0207). fixed and refused give Nib's value (alternatives after |); a fixed name with null (number: decided by #2164) refuses every form, as before; reserved gives the value Nib behaves as now, or null.",
   "active": [
     "autoindent",
     "clipboard",
@@ -56,6 +56,7 @@
     "laststatus": "2",
     "lisp": "off",
     "mouse": "a",
+    "number": null,
     "paragraphs": "IPLPPPQPP TPHPLIPpLpItpplpipbp",
     "preserveindent": "off",
     "quoteescape": "\\",
@@ -345,7 +346,6 @@
     "modeline": "off",
     "modelines": null,
     "nrformats": "bin,hex",
-    "number": "on",
     "report": "2",
     "scroll": null,
     "selection": "inclusive",
