@@ -269,6 +269,10 @@ void verify_active_outside_order(std::string_view kinds, std::size_t active)
                question.value().rest.has_value() && question.value().rest.value().active_answered &&
                asked.active_tab == active,
            "the active tab changed outside asks first and nothing is written yet");
+    if (!question.has_value() || !question.value().rest.has_value())
+    {
+        return;
+    }
     editing.files().stamp_writes(saved_stamp);
     auto overwrite = question.value().save;
     overwrite.guard = app::SaveGuard::overwrite;
