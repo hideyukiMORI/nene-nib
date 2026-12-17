@@ -578,6 +578,8 @@ void verify_clock_contracts();
 
 // EmmetTests.cpp（#2138・ADR 0201・Emmet の省略記法の展開）
 void verify_emmet_contracts();
+// EmmetStopsTests.cpp（#2321 の段 2a・展開の後の跳び先・--emmet の中）
+void verify_emmet_stops();
 
 // CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
 void verify_comment_contracts();
