@@ -292,6 +292,10 @@ void verify_format_ex_answers()
            "set fenc? tells the current encoding");
     expect(notice(run_ex(editing, "set ff?")) == "fileformat=unix",
            "set ff? tells the current line ending");
+    // 名前だけの問いも値を答える（Vim の do_set・#2336 の再確認 3）。
+    expect(notice(run_ex(editing, "set ff")) == "fileformat=unix" &&
+               notice(run_ex(editing, "set fileencoding")) == "fileencoding=utf-8",
+           "set ff and set fileencoding tell the current value");
     const auto chosen = run_ex(editing, "set ff=dos");
     expect(line_ending_shown(chosen) == "CRLF" &&
                chosen.document.save_state == core::SaveState::modified,

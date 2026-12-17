@@ -31,6 +31,30 @@ constexpr std::array<std::string_view, 3> default_suffixes{"&", "&vim", "&vi"};
 // 受けたが効かない物の 1 行の印（ADR 0207 の決定 1）。
 constexpr std::string_view inert_notice = "No effect in Nib: ";
 constexpr std::string_view reserved_notice = "Not supported yet: ";
+// 効く物（active）は今までの道が読み、ここへ来るのは今までの道が読まなかった形だけ。Vim の値を
+// 置く形（`display=lastline`）は値を検査して「まだ無い」と知らせて受ける。ほかは断る: 閉じた値の
+// 1 つを選ぶ物を動かす形（`ff+=unix`）は Vim と同じ E474、ほか（`set ff&` `set display?`・Nib
+// だけの名前）は Nib に無い書き方。効く名前に「効き目が無い」とは言わない（#2336 のレビュー 2 と
+// 再確認 1）。
+[[nodiscard]] std::optional<ExFailure> active_refusal(const VimOptionRow &row, bool places,
+                                                      std::string_view rest) noexcept
+{
+    if (row.treatment != VimOptionTreatment::active)
+    {
+        return std::nullopt;
+    }
+    if (row.nib_only || !places)
+    {
+        return ExFailure::unsupported_argument;
+    }
+    if (rest.starts_with('=') || rest.starts_with(':'))
+    {
+        return std::nullopt;
+    }
+    return row.type == VimOptionType::choice ? ExFailure::invalid_argument
+                                             : ExFailure::unsupported_argument;
+}
+
 // 一覧を出す引数（`set` だけの行・`all` `all&` `termcap`）。Nib にまだ無い（#2336 のレビュー 4）。
 constexpr std::array<std::string_view, 3> listing_arguments{"all", "all&", "termcap"};
 
@@ -64,12 +88,6 @@ constexpr std::array<std::string_view, 3> listing_arguments{"all", "all&", "term
         return Parsed{inverted.value(), 'i', rest};
     }
     return std::nullopt;
-}
-
-// 値を置く書き方（`=` `:` `+=` `-=` `^=`）か。
-[[nodiscard]] bool assigns(std::string_view rest) noexcept
-{
-    return rest.starts_with('=') || rest.starts_with(':') || (rest.size() >= 2 && rest[1] == '=');
 }
 
 [[nodiscard]] std::optional<Parsed> parsed(std::string_view argument) noexcept
@@ -500,8 +518,10 @@ constexpr std::array<std::string_view, 3> listing_arguments{"all", "all&", "term
     switch (row.treatment)
     {
     case VimOptionTreatment::active:
-        // 今までの道が読まない Vim の値（`display=lastline`）は効き目の無い物と同じに知らせる。
-        return unapplied(row.name, VimOptionTreatment::inert, name);
+        // 今までの道が読まない Vim
+        // の値（`display=lastline`）は、まだ無い物として知らせる（効く名前に
+        // 「効き目が無い」とは言わない・#2336 の再確認 1）。
+        return unapplied(row.name, VimOptionTreatment::reserved, name);
     case VimOptionTreatment::fixed:
         // 断らずに受け、Nib の値を知らせる（D158 の追補・#2336）。
         return unapplied(row.name, VimOptionTreatment::fixed, value_text(row, current_of(row)));
@@ -557,14 +577,9 @@ ex_table_option(std::string_view argument)
         return std::unexpected(value.error());
     }
     const std::optional<std::string> &text = value.value();
-    // 効く物は今までの道が読む。そこが読まなかった形は、Vim
-    // の値を置く形（`display=lastline`）だけを 表で読み、ほか（`set ff&` `set display?` と Nib
-    // だけの名前）は Nib に無い書き方として断る （表に在る名前に E518 を出さない・#2336 のレビュー
-    // 2）。
-    if (row.treatment == VimOptionTreatment::active &&
-        (row.nib_only || !text.has_value() || !assigns(rest)))
+    if (const auto refusal = active_refusal(row, text.has_value(), rest); refusal.has_value())
     {
-        return std::unexpected(ExFailure::unsupported_argument);
+        return std::unexpected(refusal.value());
     }
     if (!text.has_value())
     {

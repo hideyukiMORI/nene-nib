@@ -219,8 +219,8 @@ void verify_inert_and_reserved()
                message_of("set scl?") == "No effect in Nib: signcolumn=auto",
            "inert は値を覚えない");
     expect(unapplied("set t_vb=", VimOptionTreatment::inert, "No effect in Nib: t_vb") &&
-               unapplied("set display=lastline", VimOptionTreatment::inert,
-                         "No effect in Nib: display") &&
+               unapplied("set display=lastline", VimOptionTreatment::reserved,
+                         "Not supported yet: display") &&
                fails_with("set display=bogus", ExFailure::invalid_argument),
            "Vim の端末の option と、今までの道が読まない Vim の値（`display=lastline`）は知らせて"
            "受ける");
@@ -489,6 +489,46 @@ void verify_review_values()
            "負を受ける数と t_xx は受ける");
 }
 
+// 再確認 1: 効く名前には、どの書き方でも「効き目が無い」と言わない。閉じた値の 1 つを選ぶ物を
+// 動かす形（`ff+=unix`）は Vim と同じ E474。
+[[nodiscard]] bool says_no_effect(std::string_view text)
+{
+    const auto result = evaluated(text);
+    return result.has_value() && result.value().message.text().contains("No effect in Nib");
+}
+
+// 効く 1 つの名前の全部の書き方。
+void verify_active_forms(std::string_view name)
+{
+    constexpr std::array<std::string_view, 13> suffixes{
+        "", "?", "!", "&", "&vim", "<", "=x", ":x", "+=x", "-=x", "^=x", "=", "+=1"};
+    for (const std::string_view prefix : {"", "no", "inv"})
+    {
+        for (const std::string_view suffix : suffixes)
+        {
+            const std::string text =
+                "set " + std::string(prefix) + std::string(name) + std::string(suffix);
+            expect(!says_no_effect(text), (text + " は効き目が無いと言わない").c_str());
+        }
+    }
+}
+
+void verify_active_never_inert()
+{
+    for (const core::VimOptionRow &row : core::vim_option_table)
+    {
+        if (row.treatment == VimOptionTreatment::active)
+        {
+            verify_active_forms(row.name);
+        }
+    }
+    for (const std::string_view text : {"set ff+=unix", "set ff^=unix", "set ff-=unix"})
+    {
+        expect(fails_with(text, ExFailure::invalid_argument),
+               (std::string(text) + " は E474").c_str());
+    }
+}
+
 // レビューの 4・7: 一覧の引数はまだ無い物として受ける・並べた行は種類ごとに印を 1 回。
 void verify_review_notices()
 {
@@ -540,5 +580,6 @@ void verify_set_table_scope()
     verify_review_values();
     verify_review_notices();
     verify_review_nibrc();
+    verify_active_never_inert();
 }
 } // namespace nenenib::tests
