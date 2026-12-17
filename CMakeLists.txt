@@ -49,7 +49,7 @@ nenenib_third_party_target(nenenib_md4c third_party_md4c third_party/md4c/md4c.c
 nenenib_target(nenenib_core core STATIC
     src/core/AppIdentity.cpp src/core/ThemeName.cpp src/core/ThemeDocument.cpp src/core/ThemeChoice.cpp
     src/core/ThemeCatalog.cpp src/core/ThemeLookupFailure.cpp src/core/ExEvaluationFailure.cpp
-    src/core/BookmarkKey.cpp src/core/BodyLayout.cpp src/core/PaneLayouts.cpp src/core/EditAdjust.cpp src/core/EditLinePieces.cpp src/core/CaretMove.cpp src/core/ClipboardText.cpp src/core/CommandLayout.cpp
+    src/core/BookmarkKey.cpp src/core/BodyLayout.cpp src/core/PaneLayouts.cpp src/core/EditAdjust.cpp src/core/PaneOffsets.cpp src/core/CaretMove.cpp src/core/ClipboardText.cpp src/core/CommandLayout.cpp
     src/core/CommandLine.cpp src/core/FontFamilies.cpp src/core/CommandChoice.cpp src/core/SubsequenceScore.cpp src/core/CommandPalette.cpp src/core/PaletteMarks.cpp src/core/Composition.cpp
     src/core/BytesReservation.cpp src/core/DetectedText.cpp src/core/DisplayLine.cpp src/core/DisplayText.cpp src/core/EditorSettings.cpp src/core/FeatureCosts.cpp src/core/SettingsRows.cpp src/core/SettingsChoices.cpp src/core/SettingsPanel.cpp src/core/ExplorerLayout.cpp src/core/ExplorerMark.cpp src/core/Minimap.cpp src/core/MinimapLayout.cpp src/core/ExplorerTree.cpp src/core/ExMapCommand.cpp src/core/ExRange.cpp src/core/ExResult.cpp src/core/ExReloadCommand.cpp src/core/ReloadSpan.cpp src/core/ExSubstituteCommand.cpp src/core/ExLineCommand.cpp src/core/FontSize.cpp src/core/FontValueCandidates.cpp src/core/ExDelmarksCommand.cpp src/core/ExViewCommand.cpp src/core/ExTabCommand.cpp src/core/ExSplitCommand.cpp src/core/ExDocumentPath.cpp src/core/TabMove.cpp
     src/core/EditHistory.cpp src/core/FileFolder.cpp src/core/LspRootMarkers.cpp src/core/FilePath.cpp src/core/InputText.cpp src/core/InputHistory.cpp
@@ -112,7 +112,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerVimLists.cpp
     src/application/EditorControllerLanguageServerRows.cpp
     src/application/EditorControllerReferences.cpp src/application/EditorControllerSignature.cpp
-    src/application/EditorControllerFormatting.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp src/application/EditorControllerAdditionalEdits.cpp src/application/EditorControllerCompletionResolve.cpp
+    src/application/EditorControllerFormatting.cpp src/application/UnitPieces.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp src/application/EditorControllerAdditionalEdits.cpp src/application/EditorControllerCompletionResolve.cpp
     src/application/EditorControllerRename.cpp src/application/EditorControllerWorkspaceEdit.cpp
     src/application/EditorControllerCodeActions.cpp
     src/application/DiagnosticLines.cpp src/application/LastResortPlan.cpp)

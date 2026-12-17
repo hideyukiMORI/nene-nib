@@ -3,10 +3,9 @@
 #include "AutosaveId.hpp"
 #include "Offset.hpp"
 #include "PiecesTop.hpp"
-#include "VimBlockEdit.hpp"
+#include "UnitPieces.hpp"
 
 #include <cstddef>
-#include <vector>
 
 namespace nenenib::application
 {
@@ -15,11 +14,11 @@ namespace nenenib::application
 // でマークともう 1 つの枠を編集ごとに直すために controller が脇に残す。ふつうの単位は持たない
 // （履歴の 1 単位の大きさと打鍵の道は変えない）。document は退避番号、index は履歴の中の位置。
 // at・removed_length・restore は積んだ単位の編集の始まり・消した長さ・戻り先で、単位の本文の写しは
-// 持たない（3 回目のレビュー P3）。引くときは、履歴の単位の removed に pieces を当てると inserted
-// に なるかで照合する（同じ位置に別の単位が積み直されたら合わないので使わない）。pieces
-// は編集の前の 本文の上の重ならない区間を始まりの順に並べた列（newText は文書の改行の形）。公開
-// aggregate （CPP-003）。top は当てる・戻すときの操作中の枠の窓の先頭（Vim の矩形と Ex の行の
-// 命令は unmoved・#2243）。
+// 持たない（3 回目のレビュー P3）。pieces は編集の前の本文の上の重ならない区間を始まりの順に並べた
+// 列の形（区間と入れた長さだけで、本文は持たない・#2243）。引くときは、履歴の単位の removed と
+// inserted の区間の外の本文が一致し長さが合うかで照合する（同じ位置に別の単位が積み直されたら
+// 合わないので使わない）。top は当てる・戻すときの操作中の枠の窓の先頭（Vim の矩形と Ex の行の
+// 命令は unmoved・#2243）。公開 aggregate（CPP-003）。
 struct FormattedUnit
 {
     AutosaveId document;
@@ -27,7 +26,7 @@ struct FormattedUnit
     core::Offset at;
     std::size_t removed_length;
     core::Offset restore;
-    std::vector<core::VimBlockEdit> pieces;
+    UnitPieces pieces;
     PiecesTop top;
 };
 } // namespace nenenib::application

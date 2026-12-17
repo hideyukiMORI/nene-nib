@@ -1687,6 +1687,12 @@ void EditorController::perform(const core::VimReplaceRange &effect)
 void EditorController::apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                                    core::EditBoundary boundary)
 {
+    apply_pieces(document_pieces(edits), caret, boundary, PiecesTop::unmoved);
+}
+
+std::vector<core::VimBlockEdit>
+EditorController::document_pieces(const std::vector<core::VimBlockEdit> &edits) const
+{
     const std::string_view newline = core::newline_of(state_.line_ending());
     std::vector<core::VimBlockEdit> pieces;
     pieces.reserve(edits.size());
@@ -1695,7 +1701,7 @@ void EditorController::apply_block(const std::vector<core::VimBlockEdit> &edits,
         pieces.push_back(
             core::VimBlockEdit{edit.range, with_document_newlines(edit.utf8, newline)});
     }
-    apply_pieces(std::move(pieces), caret, boundary, PiecesTop::unmoved);
+    return pieces;
 }
 
 // 矩形の `c` と `A` の入口は INSERT へ入る鍵なので、消した・埋めた編集に打つ本文が畳まれる
@@ -1758,7 +1764,10 @@ void EditorController::fold_block_into_insert(const std::vector<core::VimBlockEd
     std::string removed = open.removed;
     removed += state_.text().text_range(core::Offset{typed_end},
                                         core::Offset{state_.text().size_bytes() - untouched});
-    apply_block(edits, caret, core::EditBoundary::separate);
+    // 単位はすぐ下で 1 行目の単位と畳み直すので、列を脇に残さない（残しても照合で外れる・#2243）。
+    replace_pieces(spanned_pieces(document_pieces(edits), caret), core::EditBoundary::separate,
+                   PiecesTop::unmoved);
+    move_caret_to(caret, core::SelectionAnchoring::collapse);
     std::string inserted =
         state_.text().text_range(open.at, core::Offset{state_.text().size_bytes() - untouched});
     const std::size_t replaced = state_.history().content_position();

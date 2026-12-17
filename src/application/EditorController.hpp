@@ -1174,7 +1174,6 @@ class EditorController final
     // 2 枠のときだけ close_operated_pane（`:close` と `Ctrl-w c` の 1 本・1 枠では何もしない）。
     void close_operated_pane_if_split();
     // 操作中の枠の編集を、同じ文書を出しているもう 1 つの枠に写す（決定 9）。
-    void adjust_other(std::span<const core::Edit> edits, const core::TextBuffer &after);
     void adjust_other_by(const core::Edit &edit, const EditLines &lines,
                          const core::TextBuffer &after);
     // 編集の始まりの行が覚えの行より前なら、その文書の構文の覚えを捨てる（ADR 0156 の追補 #827）。
@@ -1345,13 +1344,15 @@ class EditorController final
     [[nodiscard]] std::optional<core::UiMessage>
     formatting_refusal(const LanguageFormatting &answered) const;
     // 整形が積んだ単位を脇に残す（#1997 の 2 回目のレビュー P1）。積む前の履歴の位置を渡す。
-    // 列は move で受ける（Vim の矩形と Ex の行の命令の大きな列を写さない・#2243）。
-    void remember_formatted_unit(std::size_t before, core::FormattedSpan formatted, PiecesTop top);
+    // 列は区間と入れた長さだけを残す（本文の写しを持たない・#2243）。
+    void remember_formatted_unit(std::size_t before, const core::FormattedSpan &formatted,
+                                 PiecesTop top);
     // 帯から消えたタブの分を脇の表から外す（3 回目のレビュー P3・意図の終わりの 1 か所）。
     void forget_closed_formatted_units();
-    // 履歴の index 番目の単位が整形の単位なら、その単位（同じ文書・同じ位置・同じ編集のときだけ）。
-    // 列の向きは direction（undo は逆向きの列・redo は同じ列）。ふつうの単位は値なし。
-    [[nodiscard]] std::optional<FormattedUnit>
+    // 履歴の index 番目の単位が整形の単位なら、その単位の本文つきの列と窓の先頭の扱い（同じ文書・
+    // 同じ位置・同じ編集のときだけ）。列の向きは direction（undo は逆向きの列・redo は同じ列）。
+    // ふつうの単位は値なし。
+    [[nodiscard]] std::optional<std::pair<std::vector<core::VimBlockEdit>, PiecesTop>>
     formatted_pieces_at(std::size_t index, const core::Edit &edit,
                         core::HistoryDirection direction);
     // 名前の変更（#2004・ADR 0194 の決定 7・EditorControllerRename.cpp）。F2・`grn`・操作が
@@ -2429,6 +2430,14 @@ class EditorController final
     // 同じ列で写す（#2243）。列は文書の改行の形。
     void apply_pieces(std::vector<core::VimBlockEdit> edits, core::Offset caret,
                       core::EditBoundary boundary, PiecesTop top);
+    // 列（空でない）を覆う 1 つの置き換えの区間と本文、と、それを当てる 1 本（単位は残さない）。
+    [[nodiscard]] core::FormattedSpan spanned_pieces(std::vector<core::VimBlockEdit> edits,
+                                                     core::Offset caret) const;
+    void replace_pieces(const core::FormattedSpan &formatted, core::EditBoundary boundary,
+                        PiecesTop top);
+    // Vim の矩形と Ex の行の命令の行ごとの列（LF 換算）を文書の改行へ直した列。
+    [[nodiscard]] std::vector<core::VimBlockEdit>
+    document_pieces(const std::vector<core::VimBlockEdit> &edits) const;
     // 矩形の INSERT の Esc（ADR 0035 の追補 #1042）。写した編集を 1 行目の INSERT の単位に畳む。
     void fold_block_into_insert(const std::vector<core::VimBlockEdit> &edits, core::Offset caret);
     // `.` の再生（ADR 0030 の決定 7）。鍵を同じ accept の経路へ流すだけで、`.` は記録されない
