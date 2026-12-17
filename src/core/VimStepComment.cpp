@@ -5,7 +5,6 @@
 #include "EditsFit.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
-#include "VimBlockMapping.hpp"
 #include "VimReplaceBlock.hpp"
 
 #include <cstddef>
@@ -80,8 +79,7 @@ VimStep commented(const VimState &state, const VimEditorView &view, CommentedLin
     const Offset caret{text.line_start(lines.first).value +
                        first_non_blank_in(edited_first_line(text, lines.first, edits))};
     return change_noted(restored_at(VimStep{vim_resting_from(state, state.unnamed_register),
-                                            VimReplaceBlock{std::move(edits), caret, std::nullopt,
-                                                            VimBlockMapping::per_edit}},
+                                            VimReplaceBlock{std::move(edits), caret}},
                                     restore),
                         VimChange::changed);
 }

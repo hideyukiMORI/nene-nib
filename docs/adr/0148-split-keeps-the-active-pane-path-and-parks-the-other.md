@@ -143,3 +143,23 @@ hide の感想（2026-12-09）「ペインが分割されているときに、�
 - 全面のプレビューから戻る途中の frame の見え方は確かめていない（全面の間は描かず、戻った frame から描く）。
 
 強制: 契約 **active**（`tests/unit/PaneEmphasisTests.cpp` の `verify_pane_emphasis_contracts`（scope `--split-resize`・全部の組 48 と線の矩形・焦点を取る面の 16 の組と面の名指し・`BodyFocusFacts` の欄の数を `static_assert` で数え、面を足すと落ちる）・`tests/ui/PaneEmphasisPaintTests.cpp` の `verify_pane_emphasis_paint`（`nib_window_tests --pane-emphasis`・受け身の字と行番号が幕の色へ寄る・線・焦点が面へ移ると線が消える・プレビューの枠と 1 枠は変わらない））。renderer が描く順（決定 5）と、frame の 4 つの欄を `BodyFocusFacts` へ写す `detail::body_focused` の写し（試験の中で `EditorFrame` を組めない）は試験で守っていない（**planned**・窓の絵の比較 `verify-window.py --split` は設計席が回す）。
+
+## 追補（2026-12-17・#2243）行をまたぐ編集を畳む道でも、もう 1 つの枠は編集ごとに写す
+
+2026-12-10 の独立レビュー 2 本（#2231 の m1・#2150 の m3）が同じ根を指した。2 枠で同じ文書を見ているとき、行ごとの編集を 1 つの `Edit` に畳む道（Vim の矩形・Ex の行の命令の `apply_block`）では、もう 1 つの枠のキャレットと先頭行が決定 9 の `offset_after_edit` で畳んだ区間の始まりへ寄り、枠が飛んだ（`u` でもう一度飛ぶ）。整形（#1997 の R1）と `gc` `:retab`（`VimBlockMapping::per_edit` の回り道）だけが編集ごとに写していた。
+
+1. **写し方は 1 本。** 決定 9 の規則（`offset_after_edit` を後ろの編集から当てる `with_other_adjusted`）はそのままで、渡す編集の列を決めるのは controller の `adjust_other_by` の 1 か所。列は (a) 編集の列（`FormattingPieces`・整形・通常モードの列の編集・Vim の矩形と Ex の行の命令）ならその列、(b) 行の規則の 1 つの編集（`VimLineMarks`・打鍵・`VimReplaceRange`・列を残していない単位の undo と redo）なら、消した本文と入れた本文の改行の数が同じとき（行を 1 行ずつその場で書き換えた形）だけ core の `edit_line_pieces` が行ごとに読み直した列（i 行目どうしの違う所・頭と尾の同じバイトを除きコードポイントの境で切る）、(c) ほかは畳んだ 1 つの `Edit`。読み直し（`ReloadedBytes`）は (c)。1 枠ともう 1 つの枠が別の文書を見ているときは列を作らない（`adjust_other_by` の入口で戻る）。
+2. **`apply_block` は整形の道に載せる。** 矩形と Ex の行の命令の列を文書の改行へ直してから `apply_pieces`（通常モードの `apply_edits_per_piece` と共用の 1 本）へ渡す。履歴は今のまま 1 単位 1 `Edit` で、単位と列は整形と同じく脇（`FormattedUnit`）に残し、`u` と `Ctrl-r`（通常モードの Ctrl+Z / Ctrl+Y）もその列でマークともう 1 つの枠を写す。`EditLines` の矩形の選択肢（`std::span<const VimBlockEdit>`）は `FormattingPieces` に畳み、`VimBlockMapping`（`folded` / `per_edit`）は外した（`gc` と `:retab` も `apply_block` を通る）。
+3. **操作中の枠の窓の先頭は今までどおり。** 列の単位は `PiecesTop` を持つ。整形と通常モードの列の編集は `kept`（#2269 の先頭を送る読み）、Vim の矩形と Ex の行の命令は `unmoved`（先頭の行番号を動かさない・Vim の `mark_adjust` は操作中の窓の `w_topline` を直さない）で、当てるときも `u` `Ctrl-r` でも同じ値を読む。
+4. **マーク。** 編集の時は今までどおり行ごと（`marks_block_adjusted`・#1361）。`u` と `Ctrl-r` は、列を残した単位なら列で直す（`gc` `:retab` の今までの形が矩形と Ex の行の命令にも広がる。Vim は undo で単位の前のマークを書き戻すので、畳んだ区間の中のマークを消すより近い）。(b) の読み直しはもう 1 つの枠だけで、マークには使わない。
+
+### 費用
+
+1 打鍵の道（1 枠）で足した仕事は `adjust_other_by` の入口の比較 1 つ。2 枠で同じ文書のときの (b) は編集の本文を 1 回なめる（改行を数え、行ごとに頭と尾を比べる）。`apply_block` は列を文書の改行へ直した写しを 1 つ作って脇に残す（今までは畳んだ本文だけを作った）。1 枠でも作るのは、`u` と `Ctrl-r` のマークを列で直すため（決定 4・`gc` `:retab` の今までの形）。10 万行の `:%s` → `u` → `Ctrl-r` は Debug（ASan）で 1 枠 約 2.6 → 3.0 秒・2 枠 約 2.6 → 3.4 秒（文書を開く分を引いた中央値・機械はほかの席と共用）。上限は置かない（越えたら畳む形にすると、同じ編集で `u` の後のマークが列の長さで変わるため）。
+
+### 限界（この追補で採らない）
+
+- 改行の数が変わる 1 つの編集（`J` `gJ`・`VimReplaceRange` の行をまたぐ置き換え・行をまたぐ貼り付け）と、列を残していない単位で改行の数が変わる物（`.` と `@` の再生が畳んだ単位など）の undo と redo は、今までどおり畳んだ 1 つの `Edit` で写す。矩形の INSERT の Esc が 1 行目の単位に畳んだ物（矩形の `I` `A` `c`）は列を残さないが、改行の数が同じなので (b) で行ごとに読み直せる。履歴の 1 単位が編集の列を持てる作り（#2242 の複数のキャレット・#2186 の遠くへの移動と同じ根）は別の段で設計する（#2364）。
+- `:g/{pat}/m0` などの行の並べ替え（`marks_relined`）でも、もう 1 つの枠は (a) の列で写すので、動いた行の上のキャレットは行に付いて行かない（行の中身ではなく位置で写す・決定 9 の規則のまま）。
+
+強制: 契約 **active**（`tests/unit/BlockPanesTests.cpp` の `verify_block_panes_scope`（scope `--block-panes`・`:s`・`:g//d`・`:s` の `\r`・矩形の `>` `<` `I` `A` `d` `c` `r`・行の `>`・CRLF の文書 × もう 1 つの枠の前・中・後 × 編集の後と `u` と `Ctrl-r` の後・`edit_line_pieces` の純関数）と、`tests/unit/CommentTests.cpp`・`tests/unit/RetabTests.cpp` の 2 枠の契約）。

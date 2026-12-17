@@ -9,7 +9,6 @@
 #include "LineNumber.hpp"
 #include "Retab.hpp"
 #include "TextPosition.hpp"
-#include "VimBlockMapping.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacterBoundary.hpp"
 #include "VimMarkPosition.hpp"
@@ -223,8 +222,7 @@ VimStep ex_retabbed(const VimState &state, const VimEditorView &view, const ExLi
         pass.value().first.empty()
             ? VimStep{std::move(next), VimMoveTo{caret}}
             : VimStep{std::move(next), VimReplaceBlock{std::move(pass.value().first), caret,
-                                                       VimMarkPosition{LineNumber{first}, 0},
-                                                       VimBlockMapping::per_edit}};
+                                                       VimMarkPosition{LineNumber{first}, 0}}};
     step.restore = restore;
     step.change = VimChangeMark{VimChange::changed, TextPosition{LineNumber{first}, Column{1}}};
     return step;

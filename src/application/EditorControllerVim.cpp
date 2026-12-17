@@ -21,6 +21,7 @@
 #include "MapTimer.hpp"
 #include "PaneResizeStep.hpp"
 #include "PaneSizing.hpp"
+#include "PiecesTop.hpp"
 #include "QuantityText.hpp"
 #include "ReplayLevel.hpp"
 #include "ScopedValue.hpp"
@@ -37,7 +38,6 @@
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
-#include "VimBlockMapping.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacter.hpp"
 #include "VimClipboardText.hpp"
@@ -1679,31 +1679,23 @@ void EditorController::perform(const core::VimReplaceRange &effect)
                   core::SelectionAnchoring::collapse);
 }
 
-// 矩形の編集（ADR 0035 の決定 3）。行ごとの置き換えを、上の行から下の行までを覆う 1 つの
-// 置き換えに畳んでから既存の replace へ流す。こうすると履歴に入る Edit が 1 つになり、矩形
-// 全体が undo 1 単位になる（固定 Vim も 1 回の `u` で戻す・実測）。改行は文書の形へ直す。
-// マークは畳んだ Edit でなく行ごとの置き換えで直す（Vim の矩形のオペレータは mark_adjust を
-// 呼ばない・#1361）。
+// 矩形の編集（ADR 0035 の決定 3）と Ex の行の命令。行ごとの置き換えを、上の行から下の行までを
+// 覆う 1 つの置き換えに畳んで履歴に積む（Edit が 1 つになり、矩形全体が undo 1 単位・固定 Vim も
+// 1 回の `u` で戻す・実測）。改行は文書の形へ直す。マークは畳んだ Edit でなく行ごとの置き換えで
+// 直し（Vim の矩形のオペレータは mark_adjust を呼ばない・#1361）、もう 1 つの枠も行ごとに写す
+// （#2243）。`u` と `Ctrl-r` も同じ列で写す。操作中の枠の窓の先頭の行番号は動かさない（unmoved）。
 void EditorController::apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                                    core::EditBoundary boundary)
 {
-    if (edits.empty())
-    {
-        move_caret_to(caret, core::SelectionAnchoring::collapse);
-        return;
-    }
     const std::string_view newline = core::newline_of(state_.line_ending());
-    const core::OffsetRange span{edits.front().range.begin, edits.back().range.end};
-    std::string body;
-    core::Offset at = span.begin;
+    std::vector<core::VimBlockEdit> pieces;
+    pieces.reserve(edits.size());
     for (const core::VimBlockEdit &edit : edits)
     {
-        body += state_.text().text_range(at, edit.range.begin);
-        body += with_document_newlines(edit.utf8, newline);
-        at = edit.range.end;
+        pieces.push_back(
+            core::VimBlockEdit{edit.range, with_document_newlines(edit.utf8, newline)});
     }
-    replace(span, body, boundary, std::span<const core::VimBlockEdit>{edits});
-    move_caret_to(caret, core::SelectionAnchoring::collapse);
+    apply_pieces(std::move(pieces), caret, boundary, PiecesTop::unmoved);
 }
 
 // 矩形の `c` と `A` の入口は INSERT へ入る鍵なので、消した・埋めた編集に打つ本文が畳まれる
@@ -1718,16 +1710,7 @@ void EditorController::perform(const core::VimRemoveBlock &effect)
 // の単位の続きの 変更として vim_change_recorded に渡す・#1654）。
 void EditorController::perform(const core::VimReplaceBlock &effect)
 {
-    // 写し方が増えたらここでコンパイルが落ちる（CPP-002）。
-    switch (effect.mapping)
-    {
-    case core::VimBlockMapping::folded:
-        apply_block(effect.edits, effect.caret, vim_boundary());
-        break;
-    case core::VimBlockMapping::per_edit:
-        apply_edits_per_piece(effect.edits, effect.caret, vim_boundary());
-        break;
-    }
+    apply_block(effect.edits, effect.caret, vim_boundary());
     if (!effect.last_change.has_value() || effect.edits.empty())
     {
         return;

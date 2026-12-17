@@ -607,7 +607,8 @@ void verify_edit_adjusts_other_first_line()
            "removing a line above the first line pulls it up by one");
 }
 
-// 矩形の編集は 1 つの置換なので、矩形の中にあったもう 1 つの枠のキャレットは先頭へ畳まれる。
+// 矩形の編集は 1 つの undo の単位だが、もう 1 つの枠は行ごとの置き換えで写す（#2243）。矩形の中に
+// あったもう 1 つの枠のキャレットは、矩形の始まりでなく自分の行の消した所へ寄る。
 void verify_block_edit_folds_other_caret()
 {
     Editing editing;
@@ -617,8 +618,8 @@ void verify_block_edit_folds_other_caret()
     applied(controller, app::SplitPane{SplitLayout::vertical});
     vim_replay(controller, "gg<C-v>jld");
     const EditorFrame removed = controller.frame();
-    expect(joined_lines(removed.lines) == "cd|gh|ijkl" && other_caret_at(removed, 1, 1),
-           "a block removal folds the other caret inside the block to its start");
+    expect(joined_lines(removed.lines) == "cd|gh|ijkl" && other_caret_at(removed, 2, 1),
+           "a block removal folds the other caret inside the block to its own line");
     Editing after;
     open_vim_document(after, "abcd\nefgh\nijkl");
     auto &behind = after.controller();

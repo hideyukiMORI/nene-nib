@@ -30,6 +30,7 @@
 #include "LspWorkspaceEdits.hpp"
 #include "Offset.hpp"
 #include "OpenedRevision.hpp"
+#include "PiecesTop.hpp"
 #include "SaveState.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerEditFile.hpp"
@@ -552,7 +553,7 @@ std::vector<AutosaveId> EditorController::run_server_edits(std::vector<ServerEdi
         places += span.pieces.size();
         const std::size_t before = state_.history().position();
         replace_by_pieces(span.range, span.text, core::EditBoundary::separate, span.pieces);
-        remember_formatted_unit(before, span);
+        remember_formatted_unit(before, span, PiecesTop::kept);
         move_caret_to(span.caret, core::SelectionAnchoring::collapse);
     }
     switch_for_server_edit(origin);

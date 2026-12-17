@@ -174,6 +174,7 @@
 #include "PaneSplit.hpp"
 #include "PendingLspContext.hpp"
 #include "PendingLspRequest.hpp"
+#include "PiecesTop.hpp"
 #include "PointerClicks.hpp"
 #include "PreviewAnchor.hpp"
 #include "PreviewFullRoute.hpp"
@@ -1344,12 +1345,13 @@ class EditorController final
     [[nodiscard]] std::optional<core::UiMessage>
     formatting_refusal(const LanguageFormatting &answered) const;
     // 整形が積んだ単位を脇に残す（#1997 の 2 回目のレビュー P1）。積む前の履歴の位置を渡す。
-    void remember_formatted_unit(std::size_t before, const core::FormattedSpan &formatted);
+    // 列は move で受ける（Vim の矩形と Ex の行の命令の大きな列を写さない・#2243）。
+    void remember_formatted_unit(std::size_t before, core::FormattedSpan formatted, PiecesTop top);
     // 帯から消えたタブの分を脇の表から外す（3 回目のレビュー P3・意図の終わりの 1 か所）。
     void forget_closed_formatted_units();
-    // 履歴の index 番目の単位が整形の単位なら、その単位の編集の列（同じ文書・同じ位置・同じ編集の
-    // ときだけ）。向きは direction（undo は逆向きの列・redo は同じ列）。ふつうの単位は値なし。
-    [[nodiscard]] std::optional<std::vector<core::VimBlockEdit>>
+    // 履歴の index 番目の単位が整形の単位なら、その単位（同じ文書・同じ位置・同じ編集のときだけ）。
+    // 列の向きは direction（undo は逆向きの列・redo は同じ列）。ふつうの単位は値なし。
+    [[nodiscard]] std::optional<FormattedUnit>
     formatted_pieces_at(std::size_t index, const core::Edit &edit,
                         core::HistoryDirection direction);
     // 名前の変更（#2004・ADR 0194 の決定 7・EditorControllerRename.cpp）。F2・`grn`・操作が
@@ -2414,15 +2416,19 @@ class EditorController final
     void perform(const core::VimRemoveBlock &effect);
     void perform(const core::VimReplaceBlock &effect);
     void perform(const core::VimInsertBlock &effect);
+    // Vim の矩形と Ex の行の命令の行ごとの列（改行は LF 換算）を文書の改行へ直し、apply_pieces へ
+    // 窓の先頭を動かさない形（PiecesTop::unmoved）で渡す（#2243）。
     void apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                      core::EditBoundary boundary);
-    // 行ごとの編集の列を per_edit（core::VimBlockMapping）で写す 1 本（行コメントの切り替え
-    // #2150 のレビュー m3・ADR 0165 の追補 A3 と、字下げの作り直し #2231 のレビュー
-    // m1・選んだ文字のドラッグ #2186）。 apply_block と同じく 1 回の置き換えに畳むが、マークともう
-    // 1 つの枠は整形の道 （FormattingPieces と脇に残す単位）で編集ごとに写し、`u` `Ctrl-r` と
-    // Ctrl+Z / Ctrl+Y も 同じ列で写す。共用の apply_block は変えない。
+    // 通常モードの列の編集（行コメント #2150・字下げの作り直し #2231・選んだ文字のドラッグ #2186・
+    // 補完の追加の編集・F1 の字下げ）。apply_pieces へ窓の先頭を送る形（PiecesTop::kept）で渡す。
     void apply_edits_per_piece(std::vector<core::VimBlockEdit> edits, core::Offset caret,
                                core::EditBoundary boundary);
+    // 編集の列を 1 回の置き換え（undo 1 単位）に畳み、マークともう 1 つの枠は整形の道
+    // （FormattingPieces と脇に残す単位）で編集ごとに写す 1 本。`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も
+    // 同じ列で写す（#2243）。列は文書の改行の形。
+    void apply_pieces(std::vector<core::VimBlockEdit> edits, core::Offset caret,
+                      core::EditBoundary boundary, PiecesTop top);
     // 矩形の INSERT の Esc（ADR 0035 の追補 #1042）。写した編集を 1 行目の INSERT の単位に畳む。
     void fold_block_into_insert(const std::vector<core::VimBlockEdit> &edits, core::Offset caret);
     // `.` の再生（ADR 0030 の決定 7）。鍵を同じ accept の経路へ流すだけで、`.` は記録されない
@@ -2455,9 +2461,9 @@ class EditorController final
     // INSERT にいるあいだの編集は 1 つの undo 単位に吸収する（ADR 0015 の決定 5）。
     [[nodiscard]] core::EditBoundary vim_boundary() const noexcept;
 
-    // lines はマークの行の直し方。矩形の行ごとの置き換え（apply_block だけが渡す）ならマークは
-    // 行ごとに直し（marks_block_adjusted・#1361）、VimLineMarks::kept（VimReplaceRange が渡す）なら
-    // 行をその場で書き換えた置き換えでマークの行を動かさない（#1360）。
+    // lines はマークの行の直し方。編集の列（FormattingPieces・矩形も apply_pieces から）なら
+    // マークは行ごとに直し（marks_block_adjusted・#1361）、VimLineMarks::kept（VimReplaceRange
+    // が渡す）なら行をその場で書き換えた置き換えでマークの行を動かさない（#1360）。
     void replace(const core::OffsetRange &range, std::string_view text, core::EditBoundary boundary,
                  EditLines lines = core::VimLineMarks::shifted);
     // 列の単位（FormattingPieces）の置き換え。replace に窓の先頭を送る読みを足す（#2269・#2274）。

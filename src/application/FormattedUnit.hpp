@@ -2,6 +2,7 @@
 
 #include "AutosaveId.hpp"
 #include "Offset.hpp"
+#include "PiecesTop.hpp"
 #include "VimBlockEdit.hpp"
 
 #include <cstddef>
@@ -17,7 +18,8 @@ namespace nenenib::application
 // 持たない（3 回目のレビュー P3）。引くときは、履歴の単位の removed に pieces を当てると inserted
 // に なるかで照合する（同じ位置に別の単位が積み直されたら合わないので使わない）。pieces
 // は編集の前の 本文の上の重ならない区間を始まりの順に並べた列（newText は文書の改行の形）。公開
-// aggregate （CPP-003）。
+// aggregate （CPP-003）。top は当てる・戻すときの操作中の枠の窓の先頭（Vim の矩形と Ex の行の
+// 命令は unmoved・#2243）。
 struct FormattedUnit
 {
     AutosaveId document;
@@ -26,5 +28,6 @@ struct FormattedUnit
     std::size_t removed_length;
     core::Offset restore;
     std::vector<core::VimBlockEdit> pieces;
+    PiecesTop top;
 };
 } // namespace nenenib::application

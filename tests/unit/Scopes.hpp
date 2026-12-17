@@ -149,6 +149,8 @@ void verify_substitute_confirm_scope();
 void verify_ex_lines_scope();
 // RetabTests.cpp（#2231・字下げを Tab ⇔ 空白に作り直す・`:retab`）
 void verify_retab_scope();
+// BlockPanesTests.cpp（#2243・2 枠で行をまたぐ編集のもう 1 つの枠）
+void verify_block_panes_scope();
 // OrdinaryIndentTests.cpp（#2250・通常モードの Tab / Shift+Tab / Backspace の字下げ）
 void verify_ordinary_indent_scope();
 // MatchParenTests.cpp（ADR 0164・matchparen）
