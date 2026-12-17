@@ -296,8 +296,17 @@ class Direct2DRenderer final
                        core::RgbColor color);
     void draw_button_face(const application::EditorFrame &frame, const core::TitleBarLayout &layout,
                           const core::LayoutRect &box, core::TitleBarTarget target);
-    void write_tab_title(std::string_view text, IDWriteTextFormat *format,
+    // タブの題名を書く。外で消えたファイル（missing）の題名は取り消し線（ADR 0202 の決定 7）。
+    void write_tab_title(const application::DocumentView &view, IDWriteTextFormat *format,
                          const core::LayoutRect &title, core::RgbColor color);
+    [[nodiscard]] TextLayout struck_layout(std::string_view text, IDWriteTextFormat *format,
+                                           const core::LayoutRect &title);
+    // 外でも変わっているタブ（diverged）の印を題名の前に描き、題名の欄を印の幅だけ詰めて返す
+    // （ADR 0202 の決定 7）。
+    [[nodiscard]] core::LayoutRect draw_outside_mark(const application::EditorFrame &frame,
+                                                     const application::DocumentView &view,
+                                                     IDWriteTextFormat *format,
+                                                     const core::LayoutRect &title);
     void draw_tab(const application::EditorFrame &frame, const core::TitleBarLayout &layout,
                   std::size_t index);
     void draw_tabs(const application::EditorFrame &frame, const core::TitleBarLayout &layout);

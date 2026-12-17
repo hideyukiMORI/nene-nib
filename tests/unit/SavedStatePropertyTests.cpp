@@ -41,6 +41,7 @@
 #include "MoveCaret.hpp"
 #include "NewLine.hpp"
 #include "OpenDocument.hpp"
+#include "ReloadDocument.hpp"
 #include "SaveDocument.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
@@ -790,7 +791,7 @@ using Ending = std::pair<std::string, bool>;
 void verify_known_endings()
 {
     using Expected = std::pair<Case, Ending>;
-    const std::array<Expected, 5> cases{
+    const std::array<Expected, 7> cases{
         // M1: 1 回目の Ctrl+Z は `>>` だけを戻して保存済み・2 回目は `x` を戻して未保存
         Expected{known_case("abc\n\n", {mode_vim(), keys_step("x"), keys_step(":w<CR>"),
                                         keys_step("j>>"), mode_ordinary(), ctrl_z()}),
@@ -810,7 +811,14 @@ void verify_known_endings()
         Expected{
             known_case("abc\n\n", {mode_vim(), keys_step("x"), keys_step(":w<CR>"),
                                    keys_step("j>>"), keys_step("u"), switch_to(0), switch_to(2)}),
-            Ending{"bc\n\n", true}}};
+            Ending{"bc\n\n", true}},
+        // #2327（ADR 0202 の段 2）: 読み直しの後は保存済み・undo の 1 歩で前の本文に戻って未保存
+        Expected{known_case("abc", {mode_vim(), keys_step("x"),
+                                    intent_step("reload", app::ReloadDocument{})}),
+                 Ending{"abc", true}},
+        Expected{known_case("abc", {mode_vim(), keys_step("x"),
+                                    intent_step("reload", app::ReloadDocument{}), keys_step("u")}),
+                 Ending{"bc", false}}};
     std::size_t broken = 0;
     for (const auto &[input, ending] : cases)
     {

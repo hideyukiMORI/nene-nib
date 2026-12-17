@@ -472,5 +472,6 @@ void verify_outside_changes_scope()
     verify_converted_save_is_quiet();
     verify_compare_edges();
     verify_outside_edges();
+    verify_outside_checks();
 }
 } // namespace nenenib::tests

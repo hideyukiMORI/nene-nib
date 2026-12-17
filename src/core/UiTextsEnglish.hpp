@@ -251,6 +251,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_reload_snippets_name, "Reload Snippets"},
     {UiMessage::operation_reload_snippets_description,
      "Read the files in the snippets folder again"},
+    {UiMessage::operation_check_outside_changes_name, "Check for Outside Changes"},
+    {UiMessage::operation_check_outside_changes_description,
+     "Check whether the open files were changed outside (same as :checktime)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -756,6 +759,12 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_reload_too_large, "Files larger than 64 MiB cannot be reloaded yet"},
     {UiMessage::notice_outside_tab_changed,
      "The tab changed while asking, so nothing was saved or reloaded"},
+    {UiMessage::notice_outside_reloaded,
+     "Reloaded because the file changed outside (Ctrl+Z or u brings back the previous text)"},
+    {UiMessage::notice_outside_diverged,
+     "The file also changed outside. When you save, you can choose which to keep"},
+    {UiMessage::notice_outside_missing, "\"{0}\" was deleted or renamed outside"},
+    {UiMessage::notice_outside_returned, "\"{0}\" is back where it was"},
     {UiMessage::settings_idle_play_name, "Idle Play"},
     {UiMessage::settings_idle_play_description,
      "After 5 minutes untouched on the start screen, one of the plays turned on below appears (a "
@@ -798,6 +807,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_auto_import_description,
      "Apply the extra edits a completion brings, such as an import at the top of the file, "
      "together with it (one undo)"},
+    {UiMessage::settings_autoread_name, "Reload Outside Changes"},
+    {UiMessage::settings_autoread_description,
+     "When an open file changes outside and has no unsaved changes, reload it without asking "
+     "(saving still asks when it is off)"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},

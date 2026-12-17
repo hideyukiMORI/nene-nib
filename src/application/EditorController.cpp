@@ -934,8 +934,11 @@ void EditorController::accept(const RefreshAppearance &)
 void EditorController::accept(const WorkCompleted &)
 {
     collect_autosave();
-    // 開く道の読み（ADR 0159 の決定 9）。今の券の結果だけを採る。
+    // 開く道の読み（ADR 0159 の決定 9）。今の券の結果だけを採る。外の変更の比べの読み（ADR 0202 の
+    // 決定 4）も同じ port から引き分ける。
     collect_reads();
+    // 外の変更の印の答え（ADR 0202 の決定 3・4）。頼んでいなければ呼ばない。
+    collect_outside_checks();
     // エクスプローラーの分は木へ写し、port が空いたら次のフォルダを頼む（ADR 0162 の決定 5）。
     const auto batches = receive_folders();
     request_explorer_folder();
@@ -1321,8 +1324,10 @@ DocumentView EditorController::active_document_view() const
 {
     const auto &document = state_.document();
     const auto save_state = save_state_of(document, state_.history().content_position());
-    return DocumentView{core::tab_title_for(document.path, save_state, state_.display_language()),
-                        document.path, document.encoding, save_state, state_.last_failure()};
+    DocumentView view{core::tab_title_for(document.path, save_state, state_.display_language()),
+                      document.path, document.encoding, save_state, state_.last_failure()};
+    view.disk = document.disk;
+    return view;
 }
 
 core::GuideContext EditorController::guide_context() const noexcept

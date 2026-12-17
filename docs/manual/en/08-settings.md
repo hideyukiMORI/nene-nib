@@ -145,6 +145,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Expand your own snippet with `Tab` when the word before the caret is its prefix, in Basic mode (version 1.4.0 and later) | `:set snippettab`, `:set nosnippettab` | **Expand Snippets with Tab** | On |
 | The same in the INSERT mode of Vim mode (version 1.4.0 and later) | `:set snippettabvim`, `:set nosnippettabvim` | **Expand Snippets with Tab (Vim)** | Off |
 | Apply the extra edits a completion brings (such as an import at the top of the file) together with it; one undo takes them back together. While it is off, completions with extra edits are left out of the list (version 1.4.0 and later) | `:set autoimport`, `:set noautoimport` | **Completion Auto Import** | On |
+| Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (version 1.4.0 and later) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
 
 The settings listed here are saved and are still in effect when you start Nib again. However, these three are not saved. They return to their defaults when you start Nib again.
 
@@ -152,7 +153,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - `incsearch`
 - `wrapscan`
 
-- These eight (`ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `autoimport`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim` or `snippettabvim` when you turned it on.
+- These nine (`ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim` or `snippettabvim` when you turned it on.
 - `scrolloff` is a number from 0 to 999, and it works in both Basic mode and Vim mode.
 - `autoindent` works on line breaks in INSERT in Vim mode, and with `o`, `O`, `cc`, and `S`.
 - The settings for themes, font size, font, wrapping, line numbers, and effects are explained in the [Themes and appearance](07-themes.md) chapter.
