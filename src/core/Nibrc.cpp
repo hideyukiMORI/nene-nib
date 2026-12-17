@@ -170,6 +170,7 @@ constexpr std::array<std::string_view, 2> unchangeable_options{"tabstop", "magic
     case ExFailure::illegal_character:
     case ExFailure::refused_option:
     case ExFailure::not_positive:
+    case ExFailure::mark_name_invalid:
         return std::nullopt;
     }
     std::unreachable();

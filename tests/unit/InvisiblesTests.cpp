@@ -48,6 +48,7 @@
 #include "TextPosition.hpp"
 #include "TextViewGeometry.hpp"
 #include "ThemeDerivation.hpp"
+#include "VimOptionTreatment.hpp"
 #include "VisibleLines.hpp"
 
 #include <algorithm>
@@ -218,8 +219,14 @@ void verify_list_switch()
                !listed(set_by("set invlist", on).value_or(on)) &&
                !listed(set_by("set list&", on).value_or(on)),
            "the switch toggles with ! and inv and resets to off");
-    expect(refused("set listchars=tab:>-", settings) && refused("set listchars", settings),
-           "listchars is not an option Nib knows");
+    // `listchars` は Vim に在って Nib では効かない名前（ADR 0207 の inert）。受けて 1 行知らせ、
+    // Nib の `list` の綴りにはならない（まとめ枝 60・#2336 の表と重ねて直した）。
+    const auto chars = core::evaluate_ex("set listchars=tab:>-", settings, core::Appearance::dark);
+    expect(chars.has_value() && !listed(chars.value().settings.value_or(settings)) &&
+               chars.value().unapplied.size() == 1 &&
+               chars.value().unapplied.front().name == "listchars" &&
+               chars.value().unapplied.front().treatment == core::VimOptionTreatment::inert,
+           "listchars is a Vim name with no effect in Nib, not a spelling of list");
 }
 
 void verify_kind_options()
