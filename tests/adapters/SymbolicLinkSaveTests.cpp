@@ -4,6 +4,7 @@
 #include "FileHandle.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
+#include "FileWriteMode.hpp"
 #include "FindHandle.hpp"
 
 #include <windows.h>
@@ -23,7 +24,16 @@ using nenenib::adapters::win32::FindHandle;
 using nenenib::adapters::win32::Win32FileAdapter;
 using nenenib::application::FileFailure;
 using nenenib::application::FileStamp;
+using nenenib::application::FileWriteMode;
 using nenenib::core::FilePath;
+
+// CI の構成（CMake が環境変数 CI を見て定める・試験は環境変数を読まない ARC-007）では、リンクを
+// 作れないことを失敗にする。
+#if defined(NIB_SYMBOLIC_LINKS_REQUIRED)
+constexpr bool links_required = true;
+#else
+constexpr bool links_required = false;
+#endif
 
 constexpr wchar_t links_root[] = L"nib-adapter-links";
 constexpr wchar_t real_folder[] = L"nib-adapter-links\\dot";
@@ -171,6 +181,51 @@ void verify_dangling_links(Expect expect, Win32FileAdapter &files)
            "a save through a link into a missing folder is unwritable");
     expect(still_link(L"nib-adapter-links\\home\\e.txt") && no_residue(link_folder),
            "the refused save leaves the link and no temporary file");
+    expect(linked(L"nib-adapter-links\\home\\f.txt", absolute(L"nib-adapter-links\\dot\\f.txt"),
+                  false),
+           "a second dangling link is made");
+    const auto stamp = files.stamp(path_of("nib-adapter-links/home/f.txt"));
+    expect(!stamp.has_value() && stamp.error() == FileFailure::not_found,
+           "a dangling link has no stamp and says not_found");
+}
+
+// 断る道: 読み取り専用の実体へのリンクは unwritable で、実体も一時ファイルも変わらない。リンクの
+// 経路への新規保存は already_exists で、実体を書き換えない。
+void verify_refused_links(Expect expect, Win32FileAdapter &files)
+{
+    const std::wstring locked = absolute(L"nib-adapter-links\\dot\\g.txt");
+    put(locked, "kept");
+    static_cast<void>(SetFileAttributesW(locked.c_str(), FILE_ATTRIBUTE_READONLY));
+    expect(linked(L"nib-adapter-links\\home\\g.txt", locked, false), "the read-only link is made");
+    const auto refused = files.write(path_of("nib-adapter-links/home/g.txt"), "lost");
+    expect(!refused.has_value() && refused.error() == FileFailure::unwritable,
+           "a save through a link to a read-only file is unwritable");
+    expect(content(locked).value_or("") == "kept" &&
+               still_link(L"nib-adapter-links\\home\\g.txt") && no_residue(real_folder) &&
+               no_residue(link_folder),
+           "the refused save leaves the read-only file, the link and no temporary file");
+    static_cast<void>(SetFileAttributesW(locked.c_str(), FILE_ATTRIBUTE_NORMAL));
+    const std::wstring held = absolute(L"nib-adapter-links\\dot\\h.txt");
+    put(held, "held");
+    expect(linked(L"nib-adapter-links\\home\\h.txt", held, false), "the link for create is made");
+    const auto created =
+        files.write(path_of("nib-adapter-links/home/h.txt"), "new", FileWriteMode::create_new);
+    expect(!created.has_value() && created.error() == FileFailure::already_exists,
+           "a new save onto a link says already_exists");
+    expect(content(held).value_or("") == "held" && no_residue(real_folder),
+           "the refused new save leaves the linked file as it was");
+}
+
+// CI ではリンクを作れないことを失敗にする（黙って何も見ない穴を塞ぐ）。手元では SKIP の行だけ。
+void report_skipped(Expect expect, DWORD error)
+{
+    std::printf("SKIP: symbolic links cannot be made here (error %lu); the link save tests "
+                "did not run\n",
+                static_cast<unsigned long>(error));
+    if (links_required)
+    {
+        expect(false, "symbolic links can be made on CI");
+    }
 }
 } // namespace
 
@@ -183,13 +238,12 @@ void verify_symbolic_link_saves(Expect expect, Win32FileAdapter &files)
     }
     if (!linked(L"nib-adapter-links\\probe", absolute(L"nib-adapter-links\\dot"), true))
     {
-        std::printf("SKIP: symbolic links cannot be made here (error %lu); the link save tests "
-                    "did not run\n",
-                    static_cast<unsigned long>(GetLastError()));
+        report_skipped(expect, GetLastError());
         return;
     }
     verify_file_link(expect, files);
     verify_chained_links(expect, files);
     verify_dangling_links(expect, files);
+    verify_refused_links(expect, files);
 }
 } // namespace nenenib::tests::adapters

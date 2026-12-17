@@ -241,14 +241,16 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
 // 前の保存が残した一時ファイルは、置き換えが成功した後に回収する。失敗が続く間は、残した一時
 // ファイル（新しいバイト列の写し）を消さない（ADR 0135 の決定 3 と追補・#1689）。成功したら
 // 置いたファイルの印を読んで添える（ADR 0202 の決定 1・読めなければ値なしで保存は成功のまま）。
+// 回収は置いた経路（リンクなら実体）で、印は保存先の経路で file_stamp_at の 1 本から読む（保存の
+// 前の確かめと同じ読み方・#2329）。普通のファイルでは 2 つは同じ経路。
 [[nodiscard]] Stamped reclaimed_after_success(std::expected<void, Failure> placement,
-                                              const std::wstring &target)
+                                              const std::wstring &place, const std::wstring &target)
 {
     if (!placement)
     {
         return std::unexpected(placement.error());
     }
-    reclaim_temporaries_of(target);
+    reclaim_temporaries_of(place);
     const auto stamp = file_stamp_at(target);
     if (!stamp)
     {
@@ -282,9 +284,9 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
 
 // 一時ファイルを書いて置く。名前が既にあれば次の連番で試す（ADR 0135 の決定 2）。置き換えの直前に、
 // 一時ファイルがこのプロセスのこの連番のものかを名前で確かめる（決定 4）。
-[[nodiscard]] Stamped written_through(const std::wstring &place,
-                                      std::span<const std::string_view> parts, Mode mode,
-                                      bool present)
+[[nodiscard]] std::expected<void, Failure> written_through(const std::wstring &place,
+                                                           std::span<const std::string_view> parts,
+                                                           Mode mode, bool present)
 {
     for (std::uint32_t attempt = 0; attempt < temporary_attempts; ++attempt)
     {
@@ -303,7 +305,7 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
         {
             return std::unexpected(Failure::unwritable);
         }
-        return reclaimed_after_success(placed_temporary(place, temporary, mode, present), place);
+        return placed_temporary(place, temporary, mode, present);
     }
     return std::unexpected(Failure::unwritable);
 }
@@ -358,7 +360,8 @@ Stamped Win32FileAdapter::write(const core::FilePath &path, std::span<const std:
     {
         return std::unexpected(Failure::unwritable);
     }
-    return written_through(place, parts, mode, present_at(place, target, attributes));
+    return reclaimed_after_success(
+        written_through(place, parts, mode, present_at(place, target, attributes)), place, target);
 }
 
 std::expected<core::FilePath, Failure> Win32FileAdapter::resolve(const core::FilePath &path)

@@ -359,6 +359,11 @@ nenenib_link(nib_adapter_tests nenenib_core)
 nenenib_link(nib_adapter_tests nenenib_application)
 nenenib_link(nib_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters COMMAND nib_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# CI（GitHub Actions は環境変数 CI を立てる）ではシンボリックリンクを作れないことを失敗にする
+# （#2329）。試験は環境変数を読まない（ARC-007）ので、構成の時に決める。
+if(DEFINED ENV{CI})
+    target_compile_definitions(nib_adapter_tests PRIVATE NIB_SYMBOLIC_LINKS_REQUIRED=1)
+endif()
 
 nenenib_target(nib_theme_tests adapter_tests EXECUTABLE tests/adapters/ThemeCodecTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
