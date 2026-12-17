@@ -318,6 +318,25 @@ void verify_vim_walk()
     expect(body(editing) == "int main() {}\n", "the commit and the typing before it are one unit");
 }
 
+// Vim の穴埋めの途中の Ctrl+Z / Ctrl+Shift+Z は `u` / `Ctrl-R`（#2188 のレビュー 2）。本文に字を
+// 打たず、戻してやり直すと元の本文。
+void verify_vim_history_keys()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", true);
+    pressed(editing, "ox.");
+    answer(editing, call_item);
+    pressed(editing, "<Tab>");
+    const std::string before = body(editing);
+    const bool walking = active(editing) && inserting(editing);
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+    const std::string undone = body(editing);
+    applied(editing.controller(), app::HistoryAction{core::HistoryDirection::redo});
+    expect(walking && undone != before && undone.find("u") == std::string::npos &&
+               body(editing) == before,
+           "Ctrl+Z and Ctrl+Shift+Z in a Vim snippet undo and redo without typing (#2188)");
+}
+
 // Vim の Esc は穴埋めを終えて NORMAL へ。録画中は今までどおりの平文で、録った鍵も変わらない。
 void verify_vim_escape_and_recording()
 {
@@ -701,6 +720,7 @@ void verify_completion_snippets()
     verify_indent_and_entry();
     verify_indent_steps();
     verify_vim_walk();
+    verify_vim_history_keys();
     verify_vim_escape_and_recording();
     verify_ordinary_final_stop();
     verify_vim_final_stop();

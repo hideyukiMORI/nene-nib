@@ -334,6 +334,14 @@ vim_completion_reoffered(const VimState &state,
 [[nodiscard]] VimStep vim_pointer_selected(const VimState &state, const VimEditorView &view,
                                            Selection selection, VimMode mode);
 
+// 本文のドラッグと Shift+クリックの VISUAL（#2188）。vim_pointer_selected
+// と同じく鍵ではなく、待ち・ 回数・オペレータ・レジスタの名指しを捨てる。VISUAL
+// の間は前の選択（`gv`）を覚えずに選択と種類を 置き直し、INSERT からは `Ctrl-o` と同じ印を立てて
+// VISUAL に入る（操作の後に INSERT へ戻る・ Vim の do_mouse の stuffcharReadbuff(Ctrl_O)）。mode は
+// visual・visual_line・visual_block。
+[[nodiscard]] VimStep vim_pointer_extended(const VimState &state, const VimEditorView &view,
+                                           Selection selection, VimMode mode);
+
 // INSERT の `Ctrl-o` の印で INSERT を始め直す（ADR 0182 の決定 2・8）。印が無ければ何も変えない。
 // controller は印が due になった鍵の効果を写した後（キャレットは NORMAL
 // の寄せの後）と、印を待つ間に 開いた入力行を閉じた後（Ex
