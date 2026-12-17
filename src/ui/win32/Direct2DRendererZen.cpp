@@ -19,7 +19,9 @@
 #include "UiTexts.hpp"
 #include "ZenColumn.hpp"
 #include "ZenLayout.hpp"
+#include "ZenMode.hpp"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -52,6 +54,28 @@ constexpr std::string_view zen_line_gap = "    ";
     return text;
 }
 } // namespace
+
+// Zen は入口のここで分かれる（ADR 0208 の決定 5・普通の形の計算は変えない）。
+WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame)
+{
+    if (frame.zen == core::ZenMode::on)
+    {
+        const auto size = context_->GetSize();
+        return zen_shape(frame, static_cast<std::int32_t>(size.width),
+                         static_cast<std::int32_t>(size.height));
+    }
+    return chrome_shape(frame);
+}
+
+void Direct2DRenderer::draw_window(const application::EditorFrame &frame, const WindowShape &shape)
+{
+    if (frame.zen == core::ZenMode::on)
+    {
+        draw_zen_window(frame, shape);
+        return;
+    }
+    draw_chrome(frame, shape);
+}
 
 WindowShape Direct2DRenderer::zen_shape(const application::EditorFrame &frame, std::int32_t width,
                                         std::int32_t height)

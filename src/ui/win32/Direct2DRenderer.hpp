@@ -643,11 +643,14 @@ class Direct2DRenderer final
     void draw_window(const application::EditorFrame &frame, const WindowShape &shape);
     void draw_overlays(const application::EditorFrame &frame, const WindowShape &shape);
     // Zen の形と描き方（ADR 0208・翻訳単位は Direct2DRendererZen.cpp）。window_shape と draw_window
-    // が入口の 1 か所で分かれる。帯とステータスバーと行番号の地を描かず、本文は中央の 80 桁の枠、
+    // は Zen の翻訳単位にあり、入口の 1 か所で Zen と普通の形（chrome_shape・draw_chrome）に
+    // 分かれる。帯とステータスバーと行番号の地を描かず、本文は中央の 80 桁の枠、
     // 下の 1 行はモードと行（入力行と知らせは同じ所）。
     [[nodiscard]] WindowShape zen_shape(const application::EditorFrame &frame, std::int32_t width,
                                         std::int32_t height);
     void draw_zen_window(const application::EditorFrame &frame, const WindowShape &shape);
+    [[nodiscard]] WindowShape chrome_shape(const application::EditorFrame &frame);
+    void draw_chrome(const application::EditorFrame &frame, const WindowShape &shape);
     void draw_zen_line(const application::EditorFrame &frame, const core::StatusBarLayout &line);
     // EndDraw と描く先の解放と失敗の読み（ミニマップの命令の失敗の印・文字組みの失敗）。
     [[nodiscard]] std::expected<void, RenderFailure>
