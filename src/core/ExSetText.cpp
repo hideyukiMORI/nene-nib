@@ -4,6 +4,16 @@
 
 namespace nenenib::core::detail
 {
+std::string_view ex_trimmed(std::string_view text) noexcept
+{
+    const auto first = text.find_first_not_of(" \t");
+    if (first == std::string_view::npos)
+    {
+        return {};
+    }
+    return text.substr(first, text.find_last_not_of(" \t") - first + 1);
+}
+
 std::string_view ex_uncommented(std::string_view text) noexcept
 {
     std::size_t end = text.size();
