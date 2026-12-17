@@ -240,10 +240,10 @@ VS Code の列は、公式の文書と Emmet の拡張のソース（下の出�
 
 段 1 の展開と、スニペットの穴埋め（ADR 0200 の 2026-12-11 の追補・#2258・D168）の仕組みにそのまま載る。
 
-- core: `emmet_expanded` が、本文と一緒に**跳び先の列**（上流の番号の順・同じ番号は先に書いた物・字の中のバイトの範囲）を返す。形は `core::LspSnippetStop` の列と同じにする（最後の場所は本文の終わり・上流の VS Code と同じ）。`jump_begin` `jump_end` はこの列の最初の 1 つと同じになるので、段 1 の試験はそのまま通る。
+- core: `emmet_expanded` が、本文と一緒に**跳び先の列**（上流の番号の順・同じ番号は先に書いた物・字の中のバイトの範囲）を返す。形は `core::LspSnippetStop` の列と同じにする（最後の場所は VS Code（vscode-emmet-helper の `addFinalTabStop`）と同じ規則: 仮の値を持たない最大の番号の跳び先をそのまま最後の場所にし、本文の終わりには足さない）。`jump_begin` `jump_end` はこの列の最初の 1 つと同じになるので、段 1 の試験はそのまま通る。
 - controller: 段 1 の `replace` の後に `begin_snippet(range.begin, stops)` を呼ぶ。`insert_placed_snippet` は通さない（Emmet は字下げと改行をもう書いているので、`lsp_snippet_placed` を通すと 2 重に字下げされる）。
 - 跳び先が 64 を越える（`lsp_snippet_stop_limit`・`li*100` など）か、スイッチ `snippets` がオフか、Vim のマクロの録画中なら、穴埋めを作らず段 1 と同じく最初の跳び先に置くだけ。
-- Tab の順は 2 章の表のとおり「穴埋めが Emmet より先」なので、広げた後の Tab は次の跳び先へ行く。最後の場所（本文の終わり）に着くと穴埋めが終わり、次の Tab はまた Emmet か字下げに戻る。
+- Tab の順は 2 章の表のとおり「穴埋めが Emmet より先」なので、広げた後の Tab は次の跳び先へ行く。最後の場所（`ul>li*3` なら 3 つ目の `li` の中）に着くと穴埋めが終わり、次の Tab はまた Emmet か字下げに戻る。
 - 通常モードは既定の字（`input` の `text` など）を選んだ形、Vim の INSERT は既定の字の頭（穴埋めの決まりのまま・段 1 の決定 5 と同じ）。
 
 ---
