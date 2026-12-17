@@ -130,8 +130,11 @@ void Direct2DRenderer::draw_zen_line(const application::EditorFrame &frame,
         return;
     case StatusLeftState::message:
         // 知らせ（保存した・失敗した・検索の当たり）は 1 行の真ん中。
-        write_status(frame.command_message.value().text(), guide_note_format_.Get(), line.band,
-                     frame.palette.text);
+        if (frame.command_message.has_value())
+        {
+            write_status(frame.command_message.value().text(), guide_note_format_.Get(), line.band,
+                         frame.palette.text);
+        }
         return;
     case StatusLeftState::mode:
     case StatusLeftState::recording:
