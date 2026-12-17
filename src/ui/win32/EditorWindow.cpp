@@ -317,6 +317,8 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
     // が delivery を作り直す前に読んでおく。
     const auto close_request = delivery.close_request;
     const bool closing = delivery.closing;
+    // `:qa` の族の窓を閉じる頼みも同じ（#2202）。
+    const auto window_quit = delivery.window_quit;
     // 一覧で選んだ操作も同じく意図を送った結果の delivery にだけ載る（ADR 0078 の決定 8）。
     const auto operation_request = delivery.operation_request;
     // タブのメニューのまとめて閉じる頼みも同じ（ADR 0078 の追補 #1790）。
@@ -345,10 +347,16 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
     finish_operation(operation_request);
     finish_display_question(display_asked);
     finish_tab_action(close_request, closing);
+    finish_window_quit(window_quit);
     finish_tab_sweep(tab_sweep);
     release_session_block();
     follow_preview_timer();
-    // 起動画面が消えたら押しの記憶を消す（押している間だけ読む・ADR 0172 の追補 24）。
+    forget_start_press();
+}
+
+// 起動画面が消えたら押しの記憶を消す（押している間だけ読む・ADR 0172 の追補 24）。
+void EditorWindow::forget_start_press()
+{
     if (start_pressed_.has_value() && !controller_.start_screen().has_value())
     {
         start_pressed_ = std::nullopt;

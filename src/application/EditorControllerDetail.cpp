@@ -226,6 +226,30 @@ parked_path(const std::shared_ptr<const UnloadedDocument> &tab)
     return core::DisplayText::parse(std::string(prefix) + name + std::string(suffix)).value();
 }
 
+// Ex の保存の失敗の 1 行（Vim の報せの形・訳さない）。`:w` と `:wa` の族（#2202）が共用する。
+[[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept
+{
+    switch (failure)
+    {
+    case FileFailure::already_exists:
+        return "E13: File exists";
+    case FileFailure::unencodable:
+        return "Could not write: text cannot be represented in this encoding";
+    case FileFailure::not_found:
+    case FileFailure::access_denied:
+    case FileFailure::unreadable:
+    case FileFailure::unwritable:
+    case FileFailure::too_large:
+    case FileFailure::too_large_to_decode:
+    case FileFailure::undecodable:
+    case FileFailure::unsupported_utf32:
+    case FileFailure::insufficient_memory:
+    case FileFailure::changed_while_reading:
+        return "Could not write file";
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] bool measured(CommandWindow window) noexcept
 {
     return std::get<0>(window) > 0 && std::get<1>(window) > 0;

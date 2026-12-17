@@ -44,6 +44,7 @@
 #include "SessionEnd.hpp"
 #include "SessionTab.hpp"
 #include "SplitLayout.hpp"
+#include "TabMissReason.hpp"
 #include "TabReach.hpp"
 #include "TabRecency.hpp"
 #include "TabTitle.hpp"
@@ -73,6 +74,7 @@
 
 namespace nenenib::application
 {
+using detail::ex_write_failure;
 using detail::line_within;
 using detail::named_line;
 using detail::named_notice;
@@ -82,29 +84,6 @@ namespace
 {
 // 開く本文の上限（ADR 0159 の決定 7）。値の正本は core の 1 か所。
 constexpr std::size_t maximum_file_bytes = core::maximum_document_bytes;
-
-[[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept
-{
-    switch (failure)
-    {
-    case FileFailure::already_exists:
-        return "E13: File exists";
-    case FileFailure::unencodable:
-        return "Could not write: text cannot be represented in this encoding";
-    case FileFailure::not_found:
-    case FileFailure::access_denied:
-    case FileFailure::unreadable:
-    case FileFailure::unwritable:
-    case FileFailure::too_large:
-    case FileFailure::too_large_to_decode:
-    case FileFailure::undecodable:
-    case FileFailure::unsupported_utf32:
-    case FileFailure::insufficient_memory:
-    case FileFailure::changed_while_reading:
-        return "Could not write file";
-    }
-    std::unreachable();
-}
 
 // 帯の 1 本ぶんの覚える値（ADR 0059 の決定 1）。パスの無いタブ（無題）は値なし（D9）。未保存の
 // 変更があってもパスがあれば入る。カーソルは行と桁、画面の位置は先頭の行。
@@ -623,6 +602,8 @@ bool EditorController::refuse_modified_quit()
 // `:qa` は未保存のタブが 1 つでもあれば閉じずに断る（`:q` が未保存の今のタブで断るのと同じ形・
 // #2190）。名指すのは Vim の check_changed_any と同じく今のタブを先に、無ければ帯の左から最初の
 // 未保存のタブで、文は Vim の E162（名前の無いタブは Vim の buf_spname と同じ `[No Name]`）。
+// 名指したタブが今のタブでなければ、Vim と同じくそのタブへ切り替える（#2202・vim.exe 9.1 で
+// 確かめた・切り替えは reach_tab を通る SwitchTab の 1 本）。
 bool EditorController::refuse_unsaved_tabs()
 {
     const std::vector<DocumentView> tabs = documents();
@@ -633,6 +614,10 @@ bool EditorController::refuse_unsaved_tabs()
     {
         return false;
     }
+    if (unsaved.value() != state_.active_tab())
+    {
+        accept(SwitchTab{unsaved.value()});
+    }
     const auto &path = tabs.at(unsaved.value()).path;
     const std::string name = path.has_value() ? std::string(path.value().text()) : "[No Name]";
     reject(core::DisplayText::parse("E162: No write since last change for buffer \"" + name + "\"")
@@ -640,22 +625,12 @@ bool EditorController::refuse_unsaved_tabs()
     return true;
 }
 
-// `:qa` `:qa!`（#2190）。脇のタブを右から閉じ（アクティブな文書は動かず、まだ読んでいないタブも
-// 読まない）、残ったアクティブなタブは窓を閉じる印を立てる（`:q` を最後のタブまで続けたのと同じ
-// CloseTab の道・D22）。全面プレビューと 2 枠も一緒に閉じる。
-void EditorController::close_every_tab()
+// `:qa` `:qa!` `:wqa` `:xa`（#2190・#2202）。タブは閉じず、× で窓を閉じたときと同じ道で閉じる
+// 頼みを 1 意図だけ立てる（施主決定 D160 の 1・次の起動でタブが戻る・まだ読んでいないタブも
+// 読まない）。全面プレビューと 2 枠も窓と一緒に閉じる。
+void EditorController::quit_window(WindowQuit quit)
 {
-    while (state_.tab_count() > 1)
-    {
-        const std::size_t count = state_.tab_count();
-        const std::size_t last = count - 1;
-        accept(CloseTab{state_.active_tab() == last ? last - 1 : last});
-        if (state_.tab_count() == count)
-        {
-            return;
-        }
-    }
-    accept(CloseTab{state_.active_tab()});
+    state_ = state_.with_window_quit(quit);
 }
 
 // 保存・終了の命令の今のタブを閉じる前の段（ADR 0066）。今のタブを閉じに進むときだけ真で、保存の
@@ -680,11 +655,11 @@ bool EditorController::document_request_closes(const core::ExDocumentRequest &re
     case core::ExDocumentVerb::quit_all:
         if (!refuse_unsaved_tabs())
         {
-            close_every_tab();
+            quit_window(WindowQuit::checked);
         }
         return false;
     case core::ExDocumentVerb::quit_all_force:
-        close_every_tab();
+        quit_window(WindowQuit::discarding);
         return false;
     // `:e!`（ADR 0202 の決定 5）。変更を捨てるかを聞く箱は ui
     // が出すので、一覧から選んだときと同じく 操作を頼む（ADR 0078）。
@@ -694,6 +669,13 @@ bool EditorController::document_request_closes(const core::ExDocumentRequest &re
     // `:checktime`（ADR 0202 の決定 8・段 2）。窓が前面に戻ったときと同じ確かめを裏で頼む。
     case core::ExDocumentVerb::check_outside:
         accept(CheckOutsideChanges{});
+        return false;
+    // `:wa` `:wqa` `:xa`（#2202）。閉じるのも write_tabs の中（残りが無いときだけ）。
+    case core::ExDocumentVerb::write_tabs:
+        static_cast<void>(write_tabs(SaveEveryTab{.vim_messages = true}));
+        return false;
+    case core::ExDocumentVerb::write_quit_tabs:
+        static_cast<void>(write_tabs(SaveEveryTab{.quit = true, .vim_messages = true}));
         return false;
     case core::ExDocumentVerb::quit:
     case core::ExDocumentVerb::quit_force:
@@ -791,10 +773,16 @@ EditorController::source_parts(std::string source, core::TextEncoding encoding, 
 std::expected<std::optional<FileStamp>, FileFailure>
 EditorController::write_document(const SaveDocument &intent)
 {
+    return write_text(state_.text(), state_.document(), intent);
+}
+
+std::expected<std::optional<FileStamp>, FileFailure>
+EditorController::write_text(const core::TextBuffer &text, const Document &document,
+                             const SaveDocument &intent)
+{
     std::string held;
-    const auto parts =
-        encoded_parts(state_.text(), intent.encoding,
-                      save_line_ending_of(state_.document(), state_.text().line_ending()), held);
+    const auto parts = encoded_parts(text, intent.encoding,
+                                     save_line_ending_of(document, text.line_ending()), held);
     if (!parts)
     {
         return std::unexpected(parts.error());
@@ -1345,6 +1333,10 @@ void EditorController::accept(const SaveDocument &intent)
 {
     // 外の変更の確かめ（ADR 0202 の決定 6）。問いを立てたら書かない（ui が聞いて答えを送る）。
     // 問いの答えが別のタブに届いたら何もしない（#2166 のレビュー m1）。
+    if (intent.answering.has_value())
+    {
+        answer_miss_ = std::nullopt;
+    }
     if (answers_other_tab(intent.answering) || !guarded_save(intent))
     {
         return;
@@ -1352,6 +1344,12 @@ void EditorController::accept(const SaveDocument &intent)
     const auto saved = save_document(intent);
     if (!saved)
     {
+        // 問いの答えの上書きが書けなかった理由は、すべてのタブを書く続きの文にも使う（#2202）。
+        if (intent.answering.has_value())
+        {
+            answer_miss_ = saved.error() == FileFailure::unencodable ? TabMissReason::unencodable
+                                                                     : TabMissReason::unwritten;
+        }
         fail(saved.error());
     }
 }

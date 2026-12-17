@@ -1968,7 +1968,7 @@ void verify_operation_list_opens()
     auto frame = controller.apply_frame(app::OpenOperationList{});
     expect(frame.command_line.value_or(core::InputLineView{}).text == "?" &&
                frame.command_palette.value_or(app::CommandPaletteView{}).selected == 0 &&
-               frame.command_palette.value_or(app::CommandPaletteView{}).total == 87 &&
+               frame.command_palette.value_or(app::CommandPaletteView{}).total == 88 &&
                operation_row(frame, 0) == core::EditorOperation::open_file,
            "the operation list opens behind the question mark on the first row");
     expect(!frame.command_message.has_value(), "the operation list clears the one-line message");
@@ -1993,7 +1993,7 @@ void verify_operation_list_opens()
     frame = controller.apply_frame(app::OpenOperationList{});
     const auto vim_list = frame.command_palette.value_or(app::CommandPaletteView{});
     const auto &vim_rows = vim_list.rows;
-    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 81 &&
+    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 82 &&
                std::ranges::none_of(vim_rows, [](const core::CommandChoice &row)
                                     { return row.operation == core::EditorOperation::undo; }),
            "the Ex line gives way to the vim operation list without undo");
@@ -2007,9 +2007,11 @@ void verify_operation_request()
     static_cast<void>(controller.apply_frame(app::VisibleLines{10}));
     static_cast<void>(controller.apply_frame(app::OpenOperationList{}));
     auto frame = controller.apply_frame(app::CommandText{"ほぞん"});
+    // 読みの「ほぞん」は すべてほぞん（#2202）にも当たり、短い読みが先に来る。
     expect(operation_row(frame, 0) == core::EditorOperation::save &&
-               operation_row(frame, 1) == core::EditorOperation::save_as,
-           "the reading narrows the list to save and save as");
+               operation_row(frame, 1) == core::EditorOperation::save_all &&
+               operation_row(frame, 2) == core::EditorOperation::save_as,
+           "the reading narrows the list to save, save all and save as");
     expect(!frame.operation_request.has_value(), "typing requests nothing");
     frame = controller.apply_frame(app::SubmitCommand{});
     expect(!frame.command_palette.has_value() && !frame.command_line.has_value() &&

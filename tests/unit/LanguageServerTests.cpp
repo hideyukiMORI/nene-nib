@@ -51,6 +51,7 @@
 #include "PlaceCaret.hpp"
 #include "QueryLanguage.hpp"
 #include "SaveDocument.hpp"
+#include "SaveEveryTab.hpp"
 #include "Scopes.hpp"
 #include "ScrollLines.hpp"
 #include "SelectAll.hpp"
@@ -2126,6 +2127,27 @@ void verify_did_save()
            "no didSave without the save ability or when saving under another name");
 }
 
+// すべて保存（#2202）で切り替えずに書いた脇のタブにも、そのタブの didSave を送る。
+void verify_parked_did_save()
+{
+    Editing editing(lsp_settings(true));
+    started_with(editing, R"({"textDocumentSync":{"change":2,"save":true}})");
+    applied(editing.controller(), app::InsertText{"x"});
+    applied(editing.controller(), app::NewTab{});
+    static_cast<void>(editing.controller().apply_frame(app::SaveEveryTab{}));
+    const auto sent = editing.language_server().sent();
+    expect(
+        std::ranges::any_of(
+            sent,
+            [](const std::string &body)
+            {
+                return contains(
+                    body,
+                    R"("method":"textDocument/didSave","params":{"textDocument":{"uri":"file:///C:/work/main.cpp"}})");
+            }),
+        "a parked tab saved by save all sends its own didSave");
+}
+
 // 2026-11-20 の追補（#1897）: 診断の URI は定義の着地と同じ規則（パスへ写して same_file）で照合し、
 // ドライブ文字の大小と百分率の符号化の違いで捨てない（小文字のドライブと `%3A` は
 // typescript-language-server の綴り・#1961）。
@@ -2287,6 +2309,7 @@ void verify_language_server_contracts()
     verify_document_sync_kinds();
     verify_unsynced_diagnostics();
     verify_did_save();
+    verify_parked_did_save();
     verify_diagnostics_uri_forms();
     verify_unplaceable_diagnostics_dropped();
     verify_start_failure_notices();

@@ -17,6 +17,7 @@
 #include "TabSweep.hpp"
 #include "TabTipTimer.hpp"
 #include "VimMode.hpp"
+#include "WindowQuit.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -67,5 +68,9 @@ struct EditorDelivery
     // 保存の前の確かめが立てた問い（ADR 0202 の決定 6）。display_question と同じく 1 意図の 1 回
     // だけ立ち、ui は意図を送った結果を受ける 1 か所で announce の後に聞く。
     std::optional<OutsideQuestion> outside_question = std::nullopt;
+    // Ex の `:qa` の族が窓を閉じる頼み（#2202・施主決定 D160 の 1）。close_request と同じく 1
+    // 意図の 1 回だけ立ち、ui は × と同じ閉じる流れ（checked は end_window・discarding は捨てて
+    // leave）で 窓を閉じる。controller はタブを閉じない（次の起動でタブが戻る）。
+    std::optional<WindowQuit> window_quit = std::nullopt;
 };
 } // namespace nenenib::application

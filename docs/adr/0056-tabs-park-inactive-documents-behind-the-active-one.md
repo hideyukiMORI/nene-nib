@@ -89,3 +89,70 @@ Nib は 1 つの窓に 1 つの文書で、タブの帯にはタブが 1 本と�
 | ~~Ctrl+Tab を使った順（MRU）にする~~ | **この却下は誤り**（仕様の D6・FR-005 は最初から「最近使った順」で、設計席が施主に確かめずに上書きした）。施主決定 D23 で使った順に直す。形は [ADR 0058](0058-ctrl-tab-walks-tabs-in-recent-order.md) |
 | 「∨」の一覧のために新しい面を作る | Ctrl+P の面が既に候補の一覧・絞り込み・鍵の操作を持っている。面を 2 つ作らない（ARC-001） |
 | Vim モードでも Ctrl+W でタブを閉じる | Vim の INSERT の Ctrl-W（語の削除）の手癖で、未保存の確認つきとはいえタブが閉じる。施主に説明したとおり Vim の鍵を優先する |
+
+## 追補 2026-12-08（#2202）: 脇のタブを切り替えずに保存する口と、`:wa` `:wqa` `:xa`
+
+- 状態: **受理**（下書き 2026-12-08・施主決定 D160（2026-12-10・hide「全ておすすめで」）で受理・実装 2026-12-17）。採用案は [docs/design/2026-12-08-write-all.md](../design/2026-12-08-write-all.md)（Vim の実測の表つき）
+- Issue: #2202（親 #2189）。起点は #2340（ADR 0202 の段 2・外の変更の印）の枝
+- 前提: 本文の決定 1・2・4・6・[ADR 0010](0010-file-slice-fileport-encoding-detection-atomic-save.md)・[ADR 0059](0059-session-remembers-tabs-and-loads-them-on-view.md)・[ADR 0078](0078-operations-are-one-table-for-keys-and-the-f1-list.md)・[ADR 0133](0133-window-exit-contract.md)・[ADR 0137](0137-autosave-every-30-seconds.md)・[ADR 0161](0161-language-server-diagnostics-are-document-values-drawn-as-underlines.md)・[ADR 0179](0179-the-transient-tab-is-one-window-mark-replaced-by-opening-in-place.md)・[ADR 0181](0181-vim-change-mark-is-one-engine-effect.md)・[ADR 0202](0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md)
+
+### 文脈
+
+保存の道は、アクティブな文書だけを書く（`save_document` → `write_document` が `state_` の本文・文書・履歴を読み、保存時点の置き直しも `with_history(...).with_document(...)`）。タブのメニューの「保存」（#1051）は切り替えてから保存する形で、切り替えは使った順・帯の送り・`reach_tab`・Vim の状態の捨て方（決定 4）を動かす。`:wa` が名前のある未保存のタブを全部書くには、切り替えずに脇の束を書いて「保存済み」に置き直す口が要る。
+
+**本文の「編集の経路が触るのはアクティブな文書だけ」とは両立する。** 保存は本文を変えない。脇の束を切り替えの外で置き換える口は前例がある（`with_parked_diagnostics`・`with_loaded`・#2340 の `with_parked_disk`）。どれも本文・選択・履歴に触れず、使った順・帯の送り・アクティブを動かさない。
+
+Vim の振る舞い（`vim.exe` 9.1 `-es` で測った表は採用案の §3）: `:wa` は変更のあるバッファだけを順に書き、書けないもの（E141・E45・E505・E212）は飛ばして**残りを書き続ける**。`:wqa` と `:xa` は同じ命令で、書けないものが 1 つでもあれば書けたものは書いたまま**終わらない**。今のバッファは変わらない。`:qa` が E162 で断ったときは、断ったバッファへ切り替える（2026-12-17 に `set hidden` の 3 バッファで確かめた: `:qa` の後の `bufname('%')` が変えた `b.txt`）。
+
+### 決定
+
+1. **`EditorState` の口は 1 本: `with_parked_saved(std::size_t position, Document saved)`。** 帯の位置 `position` の読み込み済みの脇の束の文書を `saved` に替え、表示値 `view` を置くとき（`parked_active`）と同じ式で作り直す。本文・選択・履歴・スクロール・マーク・診断・語の表・Vim の値・アクティブ・使った順・帯の送り・退避番号・切り替えの回数は変えない。アクティブ・範囲の外・まだ読んでいない文書なら何も変えない。
+   - 名指しは下書きの退避番号ではなく**帯の位置**にした（今のコードを正とする: 同じ形の `with_parked_disk` `with_parked_diagnostics` が位置で、位置 → 脇の列の写しは `parked_index_of` の 1 か所）。書く道の中ではタブが増えも減りもしないので位置はずれない。
+   - 「保存済みにする」以外の置き換え（パスを変える）にこの口を使わない。名前を付けて保存は今までどおりアクティブだけ。
+2. **controller の道は `write_tabs(SaveEveryTab)` の 1 本**（`EditorControllerWriteTabs.cpp`）。`:wa` の族・F1 の一覧の「すべて保存」・タブのメニューの「すべて保存」・問いの答えの後の続きが全部ここを通る。
+   - **見ているタブを最初に片付ける**: 見ているタブが名前つきの未保存なら、今の保存の確かめ `guarded_save` を先に通す。問いを立てたら（外で変わった・消えた）**何も書かずに**止まり、問いに続き `OutsideQuestion.rest`（`SaveEveryTab` の `active_answered` を立てた値）を添える。ui は答えが取消なら何も送らず（残りも書かない）、上書き・読み直す・別の名前で保存（箱で保存先を選んだとき）なら答えの意図の後に `rest` を送る。続きは見ているタブを書かず（未保存のままなら残りに数える）、残りを帯の順に書く。**Vim の順（前から 1 つずつ聞く）と違う**: 見ているタブの問いは見えている物なので先に聞き、脇のタブは聞かない（D160 の 2）。
+   - 帯の位置を左から歩き、各位置でそのときの `state_` から束を読み直す。**未保存でないタブは飛ばす**（判定は `save_state_of` の 1 か所）。まだ読んでいない文書は未保存になり得ないので読まない・書かない（`reach_tab` も読みの port も呼ばない）。
+   - パスが無い → 書かずに残す（文は Vim の `E141: No file name for buffer {N}`・N は帯の位置の 1 始まり・`:b {N}` と同じ数え方）。
+   - アクティブ → **自分の番で、脇のタブと同じ確かめ（`outside_change_now`）をもう一度通し**、違えば書かずに「外で変わった」として残す（2 度目の問いは出さない）。頭の確かめの後に、帯の前のタブが同じファイルを別の綴り（junction・subst・8.3 名・UNC と割り当てたドライブ）で書いていれば、ここで見つかる（独立レビューの 1・黙って上書きすると先に保存済みと見せたタブの変更が消える）。通れば今の `save_document` をそのまま通す（プレビューの固定・`didSave`・保存時点・`replay_save_unsure_` は今の 1 か所のまま）。問いに答えた後の続きでは書き直さない（「上書き」が通っていれば答えた時点の印で保存済み・通っていなければ残す）。
+   - 脇 → 決定 4 の確かめ → `write_text(束の本文, 束の文書, SaveDocument)`（`write_document` を本文と文書を引数に取る形に分けた 1 本・`encoded_parts` と `FilePort::write` は保存と同じ）→ 成功したら `with_parked_saved(位置, stamped_as(saved_document(...), 印))` → そのタブの `didSave`（`language_server_saved` と `holding_slot` を退避番号と本文を受ける形に開いた。送ってある席が無ければ何もしない）。
+   - **失敗しても止めずに次へ進む**（Vim と同じ）。書けなかったタブの束は変えない。
+   - 切り替えない: `with_switched`・`leave_document`・`enter_document`・`reach_tab` を呼ばない。
+   - 知らせは 1 行。書けなかったタブがあれば、帯の左から最初の 1 つの文と残りの数（`notice_others`「（ほか N 件）」）を `reject` で出す（鳴る・`refusals_` が進むので、マクロと `map` の再生の中なら残りを打ち切る）。残した理由は閉じた enum `TabMissReason` で持ち、文にするのは `tab_miss_line` の 1 か所。`:wa` の族は Vim の報せの形を訳さない（E141・`"a.txt" Could not write file`・文字コードで書けない字）、F1 とタブのメニューの「すべて保存」は `ui_text` の文（`notice_tab_untitled_kept` `notice_tab_unwritten` `notice_tab_unencodable`・CNF-016・D82）。Vim に形の無い理由はどちらも `ui_text`: 外で変わった `notice_tab_outside_kept`・消えた `notice_outside_missing`・問いの答えの読み直しが大きすぎた `notice_reload_too_large`・読めなかった `dialog_file_unreadable`。問いの答えの道（上書き・読み直す）が失敗した理由は controller が `answer_miss_` に 1 つだけ覚え、続きが使って消す（答えの入口で消す）。書けなかった物が無ければ、Ex は `:w` と同じ `Written`（書く物が無ければ何も出さない・Vim と同じ）、操作は `notice_tabs_written`（数）か `notice_tabs_none_unsaved`。
+3. **Ex の名前（core）**: `ExDocumentVerb` に 2 値 `write_tabs`（`:wa[ll]`）と `write_quit_tabs`（`:wqa[ll]` と `:xa[ll]`）を足し、`document_names` に 3 行。`!` は同じ条件（下書きの 4 値から減らした）: Nib には `readonly` の設定が無く、読み取り専用の属性のファイルは今の `:w!` と同じく書けず、外の変更の確かめも飛ばさない（D160 の 3）。ファイル名と範囲は受けない。
+4. **外で書き換わった・消されたファイル（D160 の 2）**: 脇のタブは**書かずに残し**、最後の 1 行で知らせる（束は変えない）。確かめは #2340 の印（`diverged` `missing`）だけに頼らず、**書く直前にタブごとに** ADR 0202 の段 1 と同じ判定を通す（`FilePort::stamp` の 1 回・印が違えば中身を 1 回比べる・64 MiB 超は比べずに「違う」・消えた物を作り直さない）。比べの部分は `matches_saved` / `disk_agrees`（本文・履歴・文書を引数に取る形）に分けてアクティブと脇で共用し、問いを立てる所（`ask_outside`）はアクティブの道にだけ残す。`:wqa` `:xa` は残りが 1 つでもあれば閉じない。
+5. **自動退避**: 新しい道を作らない。保存したタブは次の `AutosaveTick` で `autosave_plan` が `discard` にする。最後の砦（ADR 0137 の追補 #1625）: この口は脇の束の本文と改訂番号を変えず、切り替えの回数も進めない。`:wa` の途中で落ちても、保存を終えたタブはディスクに同じ本文があり、まだのタブは未保存のまま本文も同じ。
+6. **undo と `content_position`**: 保存時点は束の履歴の `content_position()`（脇の履歴は置くときに封じてある）。後でそのタブへ切り替えて `u` で戻すと未保存に戻る。
+7. **`:qa` `:qa!` `:wqa` `:xa` の後の次の起動は × と同じくタブを戻す（D160 の 1・下書きの (A)）。** controller はタブを閉じず、窓を閉じる頼み `window_quit`（`WindowQuit::checked` / `discarding`）を 1 意図だけ立てる（`close_request` と同じ置き方・`begin_intent` が消す・`window_request_pending` に入るので再生を打ち切る）。ui は `checked` を × と同じ `end_window(user_close, window_closed)`（controller が未保存 0 を確かめた後なので `exit_plan` は `leave_now`）、`discarding`（`:qa!`）を確かめずに `leave(window_closed)` へ通す（残る未保存は捨てたことにする）。`:qa!` は打った命令が「捨てる」の答えで、最後のタブの `:q!` が `closing` から直に `leave` するのと同じなので、下書きの `ExitCause` と `ExitPlan` の 1 値ずつは足さない（ADR 0133 の表は変えない）。`:q` を最後のタブまで続けたときは今のまま（D22・一覧は空）。前の `close_every_tab`（脇のタブを 1 本ずつ `CloseTab`・閉じるたびに履歴を読み書き）は消した。
+   - `:qa` の E162 は、名指したタブが今のタブでなければ Vim と同じくそのタブへ切り替える（`SwitchTab` の 1 本・未保存のタブは読み込み済みなので読まない）。
+8. **通常モードの「すべて保存」（D160 の 4）**: `EditorOperation::save_all`（鍵なし・両方のモード）、`operation_texts` に名前・読み・説明、ui の `runner_of` の表に 1 行（`SaveEveryTab{}` を送るだけ）。タブのメニューは保存の群の 3 つ目（`ContextMenuSlot{1, 2, nothing}`・どのタブで開いても全部のタブに効くので、まだ読んでいないタブでも使える）。鍵は求められてから（`KeyChord` に Alt が無い・AltGr の配列の問題は採用案の問い 3）。
+9. **限界と細部（独立レビューの 5）**:
+   - `:wqa` `:xa` で見ているタブの問いに「読み直す」と答えると、読み直して保存済みになった後に残りを書き、残りが無ければ窓が閉じる（読み直しも「片付いた」に数える）。
+   - 書くのは UI のスレッドで、タブを順に同期で書く。遅いディスク（HDD・ネットワークの場所）で多くのタブを書く間は UI が待つ（裏の仕事にしない・保存の 1 本と同じ限界）。
+
+### 強制
+
+| 守る事 | 契約（scope） | 状態 |
+|---|---|---|
+| `with_parked_saved` が文書と表示値だけを替え、本文・履歴・アクティブ・使った順・退避番号・切り替えの回数を変えない。アクティブ・範囲の外では同じ参照 | `--write-tabs`（`verify_parked_saved`） | active |
+| 書ける・無題・書けない・外で変わったタブの 24 の並び × 見ているタブ 5 か所で `:wa` `:wqa` `:xa`: 書けたタブだけ保存済み（書いた中身は本文そのもの）、残りは未保存、帯の順とアクティブは同じ、まだ読んでいないタブは読まず書かず、`stamp` は名前つきの未保存のタブの数（見ているタブは頭と自分の番の 2 回）だけ、本文は 1 バイトも変わらない、1 行は左から最初の 1 つと残りの数、残りがあれば閉じない | `--write-tabs`（`verify_write_tabs_property`） | active |
+| 同じファイルを別の綴りで開いた 2 つ・3 つのタブ（脇が先・見ているのが先・3 つの綴り）: 保存済みと見せたタブの本文は必ずディスクの中身と同じで、書けるのは帯の左の 1 つだけ | `--write-tabs`（`verify_alias_orders`） | active |
+| 書き手が開いたままの diverged の脇のタブ・消された脇のタブ・文字コードで書けない字の脇のタブは書かない、保存の形だけを変えた脇のタブは写して書く、脇のタブの didSave | `--write-tabs`（`verify_parked_diverged` `verify_other_parked_tabs`）・`--language-server`（`verify_parked_did_save`） | active |
+| 「すべて保存」の失敗の文は `ui_text`、`:wa` は Vim の報せの形 | `--write-tabs`（`verify_operation_miss_texts`） | active |
+| 見ているタブが外で変わっていれば先に聞いて何も書かず、上書きの答えの後の続きが残りを書く。取消なら何も書かない | `--write-tabs` | active |
+| 保存した脇のタブは次の `AutosaveTick` で退避が消え、切り替えて `u` で未保存に戻る | `--write-tabs` | active |
+| `:wa[ll][!]` `:wqa[ll][!]` `:xa[ll][!]` の名前・`!` は確かめを飛ばさない・ファイル名と範囲を断る | `--ex-document`（`verify_all_tab_names`） | active |
+| `:qa` `:qa!` `:wqa` `:xa` はタブを閉じず窓を閉じる頼みを 1 意図だけ立て、閉じた後の一覧に全部のタブが載る。E162 は名指したタブへ切り替える | `--ex-document`（`verify_quit_all`）・`--write-tabs`（`verify_quit_keeps_session`） | active |
+| 「すべて保存」の表の行（名前・読み・説明・鍵なし）とタブのメニューの 9 行 | `--operations`・`--context-menu`（タブのメニューの契約）・`nib_window_tests --context-menu`（描画） | active |
+| `ExDocumentVerb` の 2 値・`EditorOperation` の 1 値・`WindowQuit` の写し漏れ | `switch` の網羅性（CPP-002） | active |
+| ui が `window_quit` を × と同じ道へ通す・問いの答えの後に続きを送る | なし（ui の道は窓を出す確かめでだけ見える・手で確かめる） | planned |
+
+### 却下した選択肢
+
+| 選択肢 | 却下の理由 |
+|---|---|
+| タブのメニューの「保存」と同じく、1 本ずつ切り替えて保存して元のタブへ戻る | 使った順・帯の送り・Vim の状態・プレビューの追従・`reach_tab` が動く。最後の砦の「切り替えの回数」が進み、途中で落ちたときに何も退避しなくなる |
+| `save_document` にタブの位置の引数を足す | 本文の却下（既存の関数に位置の引数を足す）と同じ。保存の後始末はアクティブにしか意味が無いものが混ざる |
+| 脇の束の `Document` を何でも置き換えられる口 | パスの変更まで切り替えの外でできてしまい、題名・言語の出どころが 2 つになる |
+| `:wa` で書けないタブがあったらそこで止める | Vim は続ける（実測 S1・S4・S5・S7）。止めると、どこまで書けたかが見えない |
+| 脇のタブの外の変更を 1 つずつ聞く・そのタブへ切り替えて聞く | 採用案の問い 2 の案 2・3。D160 の 2 で案 1（書かずに残して 1 行）に決まった |
+| `:qa!` のために `ExitCause` と `ExitPlan` に 1 値ずつ足す（下書き） | 打った命令が「捨てる」の答えで、最後のタブの `:q!` と同じく直に `leave` すれば足りる。表の行を足しても ui の分岐の数は同じ |
