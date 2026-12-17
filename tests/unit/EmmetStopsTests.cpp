@@ -1,8 +1,9 @@
 // scope `--emmet` の跳び先の契約（#2321 の段 2a・ADR 0201 の 2026-12-17 の追補）。core の
 // emmet_expanded は跳び先の列（上流の番号の順・最後は本文の終わり）を返し、期待値は上流の emmet
-// 2.4.11 の出力の `${N}` の位置を写した物（EmmetStopCases.hpp）。controller は F1 の展開の後、跳び先
-// が 2 つ以上ならスニペットの穴埋め（ADR 0200 の 2026-12-11 の追補・D168）を始め、Tab / Shift+Tab で
-// 巡る。跳び先が上限を越える・スイッチ snippets がオフ・録画中は段 1 のまま。
+// 2.4.11 の出力の `${N}` の位置を写した物（EmmetStopCases.hpp）。controller は F1
+// の展開の後、跳び先 が 2 つ以上ならスニペットの穴埋め（ADR 0200 の 2026-12-11
+// の追補・D168）を始め、Tab / Shift+Tab で 巡る。跳び先が上限を越える・スイッチ snippets
+// がオフ・録画中は段 1 のまま。
 #include "CancelSelection.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
@@ -28,6 +29,8 @@
 #include "SelectionPresence.hpp"
 #include "ShiftIndent.hpp"
 #include "TestSupport.hpp"
+#include "VimKey.hpp"
+#include "VimKeyPress.hpp"
 #include "VimMode.hpp"
 #include "VimNamedRegisters.hpp"
 #include "VimRegister.hpp"
@@ -56,8 +59,7 @@ constexpr std::string_view html_path = "C:\\work\\page.html";
 [[nodiscard]] std::optional<core::EmmetExpansion> expansion_of(std::string_view abbreviation,
                                                                core::EmmetSyntax syntax)
 {
-    auto expansion =
-        core::emmet_expanded(core::EmmetRequest{abbreviation, syntax, "\t", "", "\n"});
+    auto expansion = core::emmet_expanded(core::EmmetRequest{abbreviation, syntax, "\t", "", "\n"});
     return expansion.has_value() ? std::optional{std::move(expansion).value()} : std::nullopt;
 }
 
@@ -91,8 +93,8 @@ constexpr std::string_view html_path = "C:\\work\\page.html";
            stops.front().end == expansion.jump_end && stops.back().number == 0 &&
            stops.back().begin == expansion.text.size() &&
            std::ranges::is_sorted(numbered, {}, &core::LspSnippetStop::number) &&
-           std::ranges::none_of(numbered, [](const core::LspSnippetStop &stop)
-                                { return stop.number == 0; });
+           std::ranges::none_of(numbered,
+                                [](const core::LspSnippetStop &stop) { return stop.number == 0; });
 }
 
 void verify_upstream_stops()
@@ -111,9 +113,9 @@ void verify_upstream_stops()
 void verify_repeats_and_limit()
 {
     const auto repeated = expansion_of("p{${1}x${1}}*2", core::EmmetSyntax::html);
-    expect(repeated.has_value() &&
-               stops_marked(repeated.value()) == "<p>\u20392\u203ax</p>\n<p>\u20394\u203ax</p>"
-                                                 "\u20390\u203a",
+    expect(repeated.has_value() && stops_marked(repeated.value()) ==
+                                       "<p>\u20392\u203ax</p>\n<p>\u20394\u203ax</p>"
+                                       "\u20390\u203a",
            "each repeat numbers its fields anew and a number repeated in one value stops once");
     const std::string most = "ul>li*" + std::to_string(core::lsp_snippet_stop_limit - 1U);
     const auto fitting = expansion_of(most, core::EmmetSyntax::html);
@@ -143,6 +145,15 @@ void open_html(Editing &editing, std::string body)
 void typed(Editing &editing, std::string_view text)
 {
     applied(editing.controller(), app::InsertText{std::string(text)});
+}
+
+// 窓が送る形（VimKeyPress）で鍵を打つ（穴埋めと `map` の入口を通る）。
+void pressed(Editing &editing, std::string_view keys)
+{
+    for (const core::VimKey &key : vim_keys_of(keys))
+    {
+        static_cast<void>(editing.controller().apply_frame(app::VimKeyPress{key}));
+    }
 }
 
 void expand(Editing &editing)
@@ -261,20 +272,20 @@ void verify_vim_walk()
     open_html(editing, "ul>li*3\n");
     auto &controller = editing.controller();
     applied(controller, app::SelectEditMode{core::EditMode::vim});
-    vim_replay(controller, "A");
+    pressed(editing, "A");
     expand(editing);
     expect(active(editing), "Vim INSERT starts the snippet too");
-    vim_replay(controller, "a<Tab>b<Tab>c<Tab>!<Esc>");
-    expect(!active(editing) && body(editing) == "<ul>\n\t<li>a</li>\n\t<li>b</li>\n\t<li>c</li>\n</ul>!\n",
+    pressed(editing, "a<Tab>b<Tab>c<Tab>!<Esc>");
+    expect(!active(editing) &&
+               body(editing) == "<ul>\n\t<li>a</li>\n\t<li>b</li>\n\t<li>c</li>\n</ul>!\n",
            "Tab walks the items in Vim INSERT and then the end of the expansion");
     Editing escaped;
     open_html(escaped, "ul>li*2\n");
     applied(escaped.controller(), app::SelectEditMode{core::EditMode::vim});
-    vim_replay(escaped.controller(), "A");
+    pressed(escaped, "A");
     expand(escaped);
-    vim_replay(escaped.controller(), "x<Esc>");
-    expect(!active(escaped) &&
-               escaped.controller().vim_state().mode == core::VimMode::normal &&
+    pressed(escaped, "x<Esc>");
+    expect(!active(escaped) && escaped.controller().vim_state().mode == core::VimMode::normal &&
                body(escaped) == "<ul>\n\t<li>x</li>\n\t<li></li>\n</ul>\n",
            "Esc ends the snippet and leaves INSERT");
 }
@@ -286,11 +297,11 @@ void verify_vim_walk()
     open_html(editing, "ul>li*2\n");
     auto &controller = editing.controller();
     applied(controller, app::SelectEditMode{core::EditMode::vim});
-    vim_replay(controller, "A");
+    pressed(editing, "A");
     expand(editing);
-    vim_replay(controller, "x<Esc>.");
+    pressed(editing, "x<Esc>.");
     std::string repeated = body(editing);
-    vim_replay(controller, "uu");
+    pressed(editing, "uu");
     return {std::move(repeated), body(editing)};
 }
 
@@ -301,10 +312,10 @@ void verify_vim_walk()
     open_html(editing, "ul>li*2\n");
     auto &controller = editing.controller();
     applied(controller, app::SelectEditMode{core::EditMode::vim});
-    vim_replay(controller, "qaA");
+    pressed(editing, "qaA");
     expand(editing);
     started = active(editing);
-    vim_replay(controller, "x<Esc>q@a");
+    pressed(editing, "x<Esc>q@a");
     const core::VimState &vim = controller.vim_state();
     return {vim.registers.registers.at(core::vim_register_index(U'a').value_or(0)).value().text,
             body(editing)};

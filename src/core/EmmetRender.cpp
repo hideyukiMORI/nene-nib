@@ -213,8 +213,9 @@ bool has_field(std::string_view text)
     return false;
 }
 
-// 書いた跳び先を列に足す（ADR 0201 の 2026-12-17 の追補）。同じ番号は最初の 1 つだけ。最後の場所
-// （本文の終わり）を足すと lsp_snippet_stop_limit を越える数になったら、列を空にして足すのをやめる。
+// 書いた跳び先を列に足す（ADR 0201 の 2026-12-17 の追補）。同じ番号は最初の 1 つだけ。本文の
+// 終わりの場所を足すと上限 lsp_snippet_stop_limit を越える数になったら、列を空にして足すのを
+// やめる。
 void note_stop(EmmetOutput &out, std::size_t index, std::size_t begin)
 {
     if (out.stops_overflowed ||
@@ -472,8 +473,15 @@ std::size_t emmet_output_floor(const EmmetNode &parsed) noexcept
 std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root,
                                                            const EmmetRequest &request)
 {
-    EmmetOutput out{request, std::string{}, 0, 1, std::numeric_limits<std::size_t>::max(), 0, 0,
-                    std::vector<LspSnippetStop>{}, false};
+    EmmetOutput out{request,
+                    std::string{},
+                    0,
+                    1,
+                    std::numeric_limits<std::size_t>::max(),
+                    0,
+                    0,
+                    std::vector<LspSnippetStop>{},
+                    false};
     const Siblings items{root.children};
     for (std::size_t index = 0; index < items.size(); ++index)
     {
