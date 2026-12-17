@@ -322,11 +322,11 @@ void verify_ex_evaluation()
 void verify_ex_rejections()
 {
     const auto settings = core::default_editor_settings();
-    for (const auto text : {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme",
-                            "set", "set number", "set fontsize=41", "set fontsize=12|q",
-                            "colorscheme DRACULA", "colorscheme missing", "set guifont=:h12",
-                            "set guifont=Consolas:b", "set guifont=", "set guifont=Consolas:h12x",
-                            "set guifont=Consolas:hNaN", "colorscheme\n"})
+    for (const auto text :
+         {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme",
+          "set fontsize=41", "set fontsize=12|q", "colorscheme DRACULA", "colorscheme missing",
+          "set guifont=:h12", "set guifont=Consolas:b", "set guifont=", "set guifont=Consolas:h12x",
+          "set guifont=Consolas:hNaN", "colorscheme\n"})
     {
         const auto result = core::evaluate_ex(text, settings, Appearance::dark);
         expect(!result, "unsupported Ex must not partially execute");

@@ -10,11 +10,17 @@
 #include "NibrcLimits.hpp"
 #include "NibrcLines.hpp"
 #include "NibrcOptions.hpp"
+#include "VimOptions.hpp"
 
 #include <algorithm>
+#include <array>
 #include <expected>
 #include <functional>
 #include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -33,6 +39,9 @@ using Decided = std::map<std::string, std::size_t, std::less<>>;
 using Issues = std::pair<std::vector<NibrcIssue>, std::size_t>;
 using Notes = std::pair<Decided, Issues>;
 using Names = std::vector<std::string>;
+// 出した「効かない」警告（種類と名前）。同じ名前の同じ種類は最初の 1 つだけ出す（#2336 のレビュー
+// 3）。
+using Warned = std::set<std::pair<NibrcProblemKind, std::string>, std::less<>>;
 
 [[nodiscard]] OffsetRange whole(std::string_view command) noexcept
 {
@@ -82,16 +91,50 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     return std::nullopt;
 }
 
-// `:set` の引数の失敗。名前が問いにならなければ知らない名前、なれば値か書き方の誤り。
-// 知らない名前の近い候補は重ねの終わりに 1 回だけ作る名前の一覧から引く（with_candidates）。
-[[nodiscard]] Located set_problem(std::string_view command, const Layer &layer,
+// `:set` の引数の失敗。名前が名前の表に無ければ知らない名前、Nib が断る option なら断り（#2336）、
+// ほかは値か書き方の誤り。知らない名前の近い候補は重ねの終わりに 1 回だけ作る名前の一覧から引く
+// （with_candidates）。
+// 今までの道が値を変えられないとして断る効く物（`tabstop` `magic`・#1561）。vimrc の定番の行
+// （`set tabstop=4`）で保存を止めないよう警告にする（D143・#2336 の追補）。Nib の値は評価の問い
+// （`set tabstop?` が core の vim_tab_stop から答える）から引き、別に持たない。
+constexpr std::array<std::string_view, 2> unchangeable_options{"tabstop", "magic"};
+
+[[nodiscard]] std::optional<NibrcProblem> unchangeable_problem(std::string_view argument,
+                                                               ExFailure failure,
+                                                               const Layer &layer,
+                                                               const ThemeCatalog &themes)
+{
+    const auto spelling = detail::nibrc_spelling(argument);
+    if (failure != ExFailure::unsupported_argument || !spelling.has_value() ||
+        !std::ranges::contains(unchangeable_options, spelling.value().second))
+    {
+        return std::nullopt;
+    }
+    const std::string &key = spelling.value().second;
+    const auto asked = detail::nibrc_asked_value(key, layer.first, layer.second, themes);
+    const std::string text = asked.value_or(std::string{});
+    const std::size_t equals = text.find('=');
+    return NibrcProblem{.kind = NibrcProblemKind::fixed_option,
+                        .name = key,
+                        .value = equals == std::string::npos ? text : text.substr(equals + 1)};
+}
+
+[[nodiscard]] Located set_problem(std::string_view command, ExFailure failure, const Layer &layer,
                                   const ThemeCatalog &themes)
 {
     const OffsetRange range = stopped_argument(command, layer, themes).value_or(whole(command));
     const std::string_view argument = part(command, range);
     const std::string_view name = detail::nibrc_option_name(argument);
-    if (!name.empty() &&
-        !detail::nibrc_spelling(argument, layer.first, layer.second, themes).has_value())
+    if (failure == ExFailure::refused_option)
+    {
+        return Located{NibrcProblem{NibrcProblemKind::refused_option, std::string(argument)},
+                       range};
+    }
+    if (auto fixed = unchangeable_problem(argument, failure, layer, themes); fixed.has_value())
+    {
+        return Located{std::move(fixed).value(), range};
+    }
+    if (!name.empty() && !detail::nibrc_spelling(argument).has_value())
     {
         // 範囲は引数の全体のまま。名前の一覧と照らすのは重ねの終わり（with_candidates）。
         return Located{NibrcProblem{NibrcProblemKind::unknown_option, std::string(name)}, range};
@@ -125,6 +168,8 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     case ExFailure::global_pattern_missing:
     case ExFailure::argument_required:
     case ExFailure::illegal_character:
+    case ExFailure::refused_option:
+    case ExFailure::not_positive:
         return std::nullopt;
     }
     std::unreachable();
@@ -150,7 +195,7 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     }
     if (ex_set_argument_ranges(command).has_value())
     {
-        return set_problem(command, layer, themes);
+        return set_problem(command, ex == nullptr ? ExFailure::unknown_option : *ex, layer, themes);
     }
     return Located{NibrcProblem{NibrcProblemKind::ex_failure,
                                 std::string(ex_failure_message(failure, command).text())},
@@ -220,7 +265,7 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     for (const OffsetRange &range : ex_set_argument_ranges(command).value_or({}))
     {
         const std::string_view argument = part(command, range);
-        if (detail::nibrc_moves_value(argument, layer.first, layer.second, themes))
+        if (detail::nibrc_moves_value(argument))
         {
             return Located{NibrcProblem{NibrcProblemKind::moving_value, std::string(argument)},
                            range};
@@ -240,6 +285,46 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     const auto ranges = ex_set_argument_ranges(command);
     return ranges.has_value() && !ranges.value().empty() &&
            ex_answer_kind(result) == ExAnswerKind::asked;
+}
+
+// vimrc の `set fileencoding=utf-8` は「新しい文書の既定」の意味で、Nib の新しい文書はいつも
+// UTF-8 なので黙って受ける（Vim の別名 `utf8` も・#2336）。ほかの値は今までどおり文書ごとの値として
+// 断る（`:` の行の `set fileencoding=` は変えない）。`fenc=utf-8` と `fenc:utf-8` だけで、`+=`
+// などの 動かす形は今までどおり。
+[[nodiscard]] bool new_document_default(std::string_view argument)
+{
+    const auto spelling = detail::nibrc_spelling(argument);
+    const std::size_t equals = detail::nibrc_option_name(argument).size();
+    const bool assigned =
+        equals < argument.size() && (argument[equals] == '=' || argument[equals] == ':');
+    const std::string_view value = assigned ? argument.substr(equals + 1) : std::string_view{};
+    return spelling.has_value() && spelling.value().second == "fileencoding" &&
+           (value == "utf-8" || value == "utf8");
+}
+
+// 行の `:set` の引数のうち新しい文書の既定（上）を空白で消した行（位置は変えないので、ほかの引数の
+// 印はそのまま）。ほかの引数は普通に効かせる（vimrc は 1 行に並べる人が多い・#2336）。引数が
+// どれも既定なら値なし（行は何もしない）。
+[[nodiscard]] std::optional<std::string> without_new_document_default(std::string_view command)
+{
+    std::string kept(command);
+    const auto ranges = ex_set_argument_ranges(command);
+    if (!ranges.has_value())
+    {
+        return kept;
+    }
+    std::size_t blanked = 0;
+    for (const OffsetRange &range : ranges.value())
+    {
+        if (new_document_default(part(command, range)))
+        {
+            kept.replace(range.begin.value, range.end.value - range.begin.value,
+                         range.end.value - range.begin.value, ' ');
+            ++blanked;
+        }
+    }
+    return !ranges.value().empty() && blanked == ranges.value().size() ? std::nullopt
+                                                                       : std::optional{kept};
 }
 
 // 評価の通った行の、許しの表の断り（無ければ値なし）。
@@ -283,33 +368,84 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     return std::nullopt;
 }
 
-// 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。detailed が偽（問題が上限に
-// 達した後）は、評価の失敗の中身を調べ直さない（数えるだけで持たないので）。
-[[nodiscard]] std::optional<Located> layered(std::string_view command, Layer &layer,
-                                             const ThemeCatalog &themes, bool detailed)
+// 受けたが効かない `:set` の引数の警告（Inert と Reserved・行は通す・#2336・ADR 0207 の決定 5）。
+// 受けたが効かない引数の警告（#2336）。fixed は表の Nib の値（`|` の前の書き方）を添える。
+[[nodiscard]] NibrcProblem unapplied_problem(const ExUnapplied &entry)
 {
+    switch (entry.treatment)
+    {
+    case VimOptionTreatment::reserved:
+        return NibrcProblem{NibrcProblemKind::reserved_option, entry.name};
+    case VimOptionTreatment::fixed:
+    {
+        const auto row = vim_option_named(entry.name);
+        const std::string_view value = row.has_value() ? row.value().nib_value : std::string_view{};
+        return NibrcProblem{.kind = NibrcProblemKind::fixed_option,
+                            .name = entry.name,
+                            .value = std::string(value.substr(0, value.find('|')))};
+    }
+    case VimOptionTreatment::active:
+    case VimOptionTreatment::inert:
+    case VimOptionTreatment::refused:
+        return NibrcProblem{NibrcProblemKind::inert_option, entry.name};
+    }
+    std::unreachable();
+}
+
+[[nodiscard]] std::vector<Located> unapplied_warnings(std::string_view command,
+                                                      const ExResult &result)
+{
+    const auto ranges = ex_set_argument_ranges(command).value_or(std::vector<OffsetRange>{});
+    std::vector<Located> warnings;
+    for (const ExUnapplied &entry : result.unapplied)
+    {
+        warnings.emplace_back(unapplied_problem(entry), entry.argument < ranges.size()
+                                                            ? ranges[entry.argument]
+                                                            : whole(command));
+    }
+    return warnings;
+}
+
+// 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。重ねた行は、受けたが
+// 効かない引数の警告を返す（#2336・ADR 0207 の決定 6）。detailed が偽（問題が上限に達した後）は、
+// 評価の失敗の中身を調べ直さない（数えるだけで持たないので）。
+[[nodiscard]] std::expected<std::vector<Located>, Located>
+layered(std::string_view line, Layer &layer, const ThemeCatalog &themes, bool detailed)
+{
+    const auto kept = without_new_document_default(line);
+    if (!kept.has_value())
+    {
+        return std::vector<Located>{};
+    }
+    const std::string_view command = kept.value();
     const auto answer = evaluate_ex(command, layer.first, layer.second, themes);
     if (const auto failure = failure_of(answer))
     {
-        return detailed ? failure_problem(command, failure.value(), layer, themes)
-                        : Located{NibrcProblem{NibrcProblemKind::ex_failure}, whole(command)};
+        return std::unexpected(
+            detailed ? failure_problem(command, failure.value(), layer, themes)
+                     : Located{NibrcProblem{NibrcProblemKind::ex_failure}, whole(command)});
     }
     const ExResult &result = answer.value();
-    if (auto problem = argument_problem(command, layer, themes))
+    auto problem = argument_problem(command, layer, themes);
+    if (!problem.has_value())
     {
-        return problem;
+        problem = refused(command, result);
     }
-    if (auto problem = refused(command, result))
+    if (!problem.has_value() && result.map.has_value())
     {
-        return problem;
+        problem = mapped(command, result.map.value(), layer.first);
+    }
+    if (problem.has_value())
+    {
+        return std::unexpected(std::move(problem).value());
     }
     if (result.map.has_value())
     {
-        return mapped(command, result.map.value(), layer.first);
+        return std::vector<Located>{};
     }
     layer.first = ex_settings_of(result, layer.first).value_or(layer.first);
     layer.second = ex_window_of(result, layer.second);
-    return std::nullopt;
+    return unapplied_warnings(command, result);
 }
 
 [[nodiscard]] NibrcIssue issue_of(const NibrcLine &line, Located located)
@@ -348,6 +484,30 @@ void decide(const NibrcLine &line, std::string_view key, OffsetRange range, Note
     decided.insert_or_assign(std::string(key), line.number);
 }
 
+// 重ねた行の警告を積み、値を決めた鍵を覚える。効かない名前（警告の名前）は値を決めないので
+// overridden の対象にしない。同じ名前の同じ種類の警告は最初の行だけ（#2336 のレビュー 3）。
+void noted_line(const NibrcLine &line, std::string_view command, std::vector<Located> warnings,
+                std::pair<Notes &, Warned &> places)
+{
+    auto &[notes, warned] = places;
+    std::set<std::string, std::less<>> unapplied;
+    for (Located &warning : warnings)
+    {
+        unapplied.insert(warning.first.name);
+        if (warned.emplace(warning.first.kind, warning.first.name).second)
+        {
+            note(notes.second, issue_of(line, std::move(warning)));
+        }
+    }
+    for (const auto &[key, typed, range] : detail::nibrc_decided(command))
+    {
+        if (!unapplied.contains(key))
+        {
+            decide(line, key, range, notes);
+        }
+    }
+}
+
 // 問いの答えを持たない名前（文書ごとの値の `display` など）は一覧にあれば値の誤りにし、引数の
 // 全体に印を付ける。一覧に無ければ近い候補を足し、印を名前だけに縮める。
 void resolve_name(NibrcIssue &issue, std::string_view bytes, const Names &names)
@@ -373,7 +533,7 @@ void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes)
     {
         return;
     }
-    const Names names = detail::nibrc_option_names();
+    const Names names = vim_option_suggestions();
     for (NibrcIssue &issue : issues)
     {
         if (issue.problem.kind == NibrcProblemKind::unknown_option)
@@ -421,6 +581,7 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(issues)};
     }
     Notes notes{Decided{}, Issues{std::move(issues), 0}};
+    Warned warned;
     for (const NibrcLine &line : nibrc_lines(bytes).lines)
     {
         const std::string_view command = nibrc_command(bytes, line);
@@ -437,16 +598,13 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
             break;
         }
         const bool detailed = notes.second.first.size() < nibrc_issue_limit;
-        if (auto problem = layered(command, layer, themes, detailed))
+        auto warnings = layered(command, layer, themes, detailed);
+        if (!warnings.has_value())
         {
-            note(notes.second, issue_of(line, std::move(problem).value()));
+            note(notes.second, issue_of(line, std::move(warnings).error()));
             continue;
         }
-        for (const auto &[key, typed, range] :
-             detail::nibrc_decided(command, layer.first, layer.second, themes))
-        {
-            decide(line, key, range, notes);
-        }
+        noted_line(line, command, std::move(warnings).value(), {notes, warned});
     }
     auto &[kept, dropped] = notes.second;
     with_candidates(kept, bytes);
