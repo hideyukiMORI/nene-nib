@@ -1343,15 +1343,43 @@ core::GuideContext EditorController::guide_context(bool shown) const noexcept
     return core::GuideContext::other;
 }
 
-std::string EditorController::shown_command() const
+std::string EditorController::shown_command()
 {
     if (state_.mode() != core::EditMode::vim || state_.command_input().has_value() ||
         !core::feature_enabled(state_.settings(), core::EditorFeature::show_command))
     {
         return {};
     }
-    return core::vim_shown_command(state_.vim(), state_.vim_text(), state_.selection(),
-                                   state_.key_map_pending());
+    std::string keys = core::vim_shown_keys(state_.vim(), state_.key_map_pending());
+    return keys.empty() ? shown_visual_size() : keys;
+}
+
+std::string EditorController::shown_visual_size()
+{
+    const core::VimState &vim = state_.vim();
+    if (vim.mode == core::VimMode::normal || vim.mode == core::VimMode::insert)
+    {
+        return {};
+    }
+    const AutosaveId document = state_.autosave_ids().at(state_.active_tab());
+    const std::size_t revision = state_.history().revision();
+    if (!shown_size_.has_value() || !(shown_size_.value().document == document) ||
+        shown_size_.value().revision != revision ||
+        !(shown_size_.value().selection == state_.selection()) ||
+        shown_size_.value().mode != vim.mode || shown_size_.value().wanted != vim.wanted_column)
+    {
+        ++shown_sizes_counted_;
+        shown_size_ = ShownSizeMemo{
+            document,           revision,
+            state_.selection(), vim.mode,
+            vim.wanted_column,  core::vim_visual_size(vim, state_.vim_text(), state_.selection())};
+    }
+    return shown_size_.value().size;
+}
+
+std::size_t EditorController::shown_sizes_counted() const noexcept
+{
+    return shown_sizes_counted_;
 }
 
 core::EditorSettings EditorController::shown_settings() const

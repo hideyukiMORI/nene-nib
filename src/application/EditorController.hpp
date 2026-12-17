@@ -211,6 +211,7 @@
 #include "SettingsSection.hpp"
 #include "SettingsView.hpp"
 #include "ShiftIndent.hpp"
+#include "ShownSizeMemo.hpp"
 #include "SignatureTip.hpp"
 #include "SnippetSession.hpp"
 #include "SnippetVariable.hpp"
@@ -528,6 +529,9 @@ class EditorController final
     [[nodiscard]] const LanguageAnswers &language_answers() const noexcept;
     // Ctrl+P の一覧のために参照と記号の当たりを作った数（#1958 のレビュー R1 の契約が読む）。
     [[nodiscard]] std::size_t listed_hits_made() const noexcept;
+    // showcmd の VISUAL の大きさを数えた回数（#2356 のレビューの契約が読む・覚えを使った frame は
+    // 数えない）。
+    [[nodiscard]] std::size_t shown_sizes_counted() const noexcept;
     // アクティブな文書を受ける席の、`initialize` の答えから読んだサーバーの能力（決定 3）。段 B の
     // `triggerCharacters` の照合と試験が読む口で、受ける席が無ければ空。
     [[nodiscard]] const ServerAbilities &language_server_abilities() const
@@ -2630,7 +2634,10 @@ class EditorController final
     // shown は frame の showcmd の字があるか（#2356・字がある間は案内が引っ込む）。
     [[nodiscard]] core::GuideContext guide_context(bool shown) const noexcept;
     // Vim の showcmd の字（#2356）。Vim のモードで設定がオンで入力行が開いていない間だけ。
-    [[nodiscard]] std::string shown_command() const;
+    // VISUAL の大きさは shown_size_ に覚え、同じ文書・改訂番号・選択・モード・狙う桁の frame では
+    // 数え直さない（打ちかけの鍵がある間は数えない）。
+    [[nodiscard]] std::string shown_command();
+    [[nodiscard]] std::string shown_visual_size();
     // Vim の NORMAL では IME を切ってあるので変換は来ないはずだが、来たら捨てる（決定 4）。
     // 入力行（面・Ex の行・検索の行）が開いていれば受ける（ADR 0061 の決定 3・#635）。
     [[nodiscard]] bool composition_ignored() const noexcept;
@@ -2885,6 +2892,10 @@ class EditorController final
     bool signature_invoked_ = false;
     // 参照と記号の当たりを作った数（試験が読む・#1958 のレビュー R1 の契約）。
     std::size_t listed_hits_made_ = 0;
+    // showcmd の VISUAL の大きさの覚えと数えた回数（#2356 のレビュー）。shown_visual_size
+    // だけが書く。
+    std::optional<ShownSizeMemo> shown_size_;
+    std::size_t shown_sizes_counted_ = 0;
     // 面の上で押した行の節の経路（決定 4・ADR 0056 の決定 9）。離したときに同じ節かを比べて消す。
     // 「…」の行と行の外を押したときは値なし（離しても何もしない）。
     std::optional<core::FilePath> explorer_pressed_;

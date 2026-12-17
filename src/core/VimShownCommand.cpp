@@ -18,7 +18,6 @@
 #include "VimRegisterSelection.hpp"
 #include "VimSearchPattern.hpp"
 #include "VimSpecialKey.hpp"
-#include "VimStepDetail.hpp"
 #include "VimTextObjectScope.hpp"
 #include "VirtualColumn.hpp"
 
@@ -312,43 +311,105 @@ static_assert(operator_texts_in_order(), "operator_texts follows VimOperator");
 // 選択の終わりの文字を読む窓のバイト数（結合文字の長い列もこの中に収まるとする）。
 constexpr std::size_t end_character_window = 256;
 
+// content の at から始まる Vim の 1 文字の終わり。ASCII の次が表示できる ASCII（幅 0 でない）か
+// 終わりなら 1 バイトで、ほかは vim_character_end（#2356 のレビュー・ASCII
+// の長い選択を速く数える）。
+[[nodiscard]] Offset counted_character_end(std::string_view content, Offset at)
+{
+    constexpr unsigned char ascii_end = 0x80;
+    constexpr unsigned char printable_first = 0x20;
+    constexpr unsigned char printable_end = 0x7F;
+    const auto byte = [content](std::size_t index)
+    { return static_cast<unsigned char>(content[index]); };
+    const std::size_t next = at.value + 1;
+    if (byte(at.value) < ascii_end &&
+        (next == content.size() || (byte(next) >= printable_first && byte(next) < printable_end)))
+    {
+        return Offset{next};
+    }
+    return vim_character_end(content, at);
+}
+
+// content を頭から stop の文字まで（through なら全部）Vim の 1
+// 文字で数え、字数と読み終えたバイトを返す。
+[[nodiscard]] std::pair<std::size_t, std::size_t> counted_characters(std::string_view content,
+                                                                     std::size_t stop, bool through)
+{
+    std::size_t characters = 0;
+    Offset at{0};
+    while (at.value < content.size() && (through || at.value <= stop))
+    {
+        ++characters;
+        at = counted_character_end(content, at);
+    }
+    return {characters, at.value};
+}
+
 // 1 行の中の文字単位の選択の大きさ。begin から end の文字まで（end が行の終わりなら Vim の NUL の
-// 1 文字 1 バイトを足す・`v$` も行末まで）を Vim の 1 文字で数える。
+// 1 文字 1 バイトを足す・`v$` も行末まで）を Vim の 1 文字で数える。読む範囲が上限を超えたら空。
 [[nodiscard]] std::string characters_size(const VimState &state, const TextBuffer &text,
                                           const Selection &selection)
 {
     const OffsetRange ordered = selection_range(selection);
     const Offset line_end = text.line_end(text.line_containing(ordered.end));
-    const bool to_line_end =
-        selection.caret.value == ordered.end.value &&
-        detail::wanted_column_of(text, state, selection.caret).wish == VimColumnWish::at_line_end;
+    // 狙う桁が無ければ希望は at_column（detail::wanted_column_of
+    // は桁を行頭から数えるので呼ばない）。
+    const bool to_line_end = selection.caret.value == ordered.end.value &&
+                             state.wanted_column.has_value() &&
+                             state.wanted_column.value().wish == VimColumnWish::at_line_end;
     const bool past_content = to_line_end || ordered.end.value >= line_end.value;
+    if ((past_content ? line_end.value : ordered.end.value) - ordered.begin.value >
+        vim_shown_size_limit_bytes)
+    {
+        return {};
+    }
     const std::size_t last =
         past_content ? line_end.value
                      : std::min(line_end.value, ordered.end.value + end_character_window);
     const std::string content = text.text_range(ordered.begin, Offset{last});
-    // end の文字の頭（content の中の位置）。行の終わりを越えるなら内容の全部を数える。
-    const std::size_t stop =
-        past_content ? content.size() : ordered.end.value - ordered.begin.value;
-    std::size_t characters = past_content ? 1 : 0;
-    Offset at{0};
-    while (at.value < content.size() && (past_content || at.value <= stop))
-    {
-        ++characters;
-        at = vim_character_end(content, at);
-    }
-    const std::size_t bytes = at.value + (past_content ? 1 : 0);
+    const auto [counted, read] =
+        counted_characters(content, ordered.end.value - ordered.begin.value, past_content);
+    // 行の終わりを越えるなら Vim の NUL の 1 文字 1 バイト。
+    const std::size_t characters = counted + (past_content ? 1 : 0);
+    const std::size_t bytes = read + (past_content ? 1 : 0);
     return bytes == characters ? std::to_string(characters)
                                : std::to_string(characters) + "-" + std::to_string(bytes);
 }
 
+// 行頭から at までのバイト数（桁の索引を持たない本文で virtual_column が歩く量）。
+[[nodiscard]] std::size_t line_prefix_bytes(const TextBuffer &text, Offset at)
+{
+    return at.value - text.line_start(text.line_containing(at)).value;
+}
+
+// 矩形の桁を数えるのに歩くバイト数。桁の索引（virtual_columns）を持つ本文は索引から引くので 0。
+// 持たない本文は、2 つの角の行頭からの長さ（`$` ならキャレットの行の全部と錨の行頭から）。
+[[nodiscard]] std::size_t block_walk_bytes(const TextBuffer &text, const Selection &selection,
+                                           bool to_line_end)
+{
+    if (text.has_virtual_columns())
+    {
+        return 0;
+    }
+    const LineNumber caret_line = text.line_containing(selection.caret);
+    const std::size_t caret =
+        to_line_end ? text.line_end(caret_line).value - text.line_start(caret_line).value
+                    : line_prefix_bytes(text, selection.caret);
+    return caret + line_prefix_bytes(text, selection.anchor);
+}
+
 // 矩形の幅（Vim の getvcols: 2 つの角の最初の桁の小さいほうから最後の桁の大きいほうまで）。`$` の
 // 矩形はキャレットが行末（内容の幅＋1 の桁）にいるとして数える（実測 `<C-v>j$` は行末まで）。
-[[nodiscard]] std::size_t block_columns(const VimState &state, const TextBuffer &text,
-                                        const Selection &selection)
+// 桁の索引なしで歩く量が上限を超えたら値なし。
+[[nodiscard]] std::optional<std::size_t>
+block_columns(const VimState &state, const TextBuffer &text, const Selection &selection)
 {
     const bool to_line_end = state.wanted_column.has_value() &&
                              state.wanted_column.value().wish == VimColumnWish::at_line_end;
+    if (block_walk_bytes(text, selection, to_line_end) > vim_shown_size_limit_bytes)
+    {
+        return std::nullopt;
+    }
     if (!to_line_end)
     {
         return vim_block_width(text, selection, std::nullopt).columns;
@@ -357,6 +418,15 @@ constexpr std::size_t end_character_window = 256;
     const std::size_t left = std::min(virtual_column(text, selection.anchor).value, caret);
     const std::size_t right = std::max(virtual_column_end(text, selection.anchor).value, caret);
     return right - left + 1;
+}
+
+// 矩形の大きさ（`{行}x{桁}`・桁を数えないなら空）。
+[[nodiscard]] std::string block_size(const VimState &state, const TextBuffer &text,
+                                     const Selection &selection, std::size_t lines)
+{
+    const auto columns = block_columns(state, text, selection);
+    return columns.has_value() ? std::to_string(lines) + "x" + std::to_string(columns.value())
+                               : std::string{};
 }
 
 // 打ちかけの鍵が無い VISUAL の選択の大きさ（Vim の clear_showcmd・前の 10 バイトで切る）。
@@ -376,7 +446,7 @@ constexpr std::size_t end_character_window = 256;
         size = std::to_string(lines);
         break;
     case VimMode::visual_block:
-        size = std::to_string(lines) + "x" + std::to_string(block_columns(state, text, selection));
+        size = block_size(state, text, selection, lines);
         break;
     case VimMode::visual:
         size = lines > 1 ? std::to_string(lines) : characters_size(state, text, selection);
@@ -431,8 +501,7 @@ std::string vim_shown_key(const VimKey &key)
         key);
 }
 
-std::string vim_shown_command(const VimState &state, const TextBuffer &text,
-                              const Selection &selection, std::span<const VimKey> map_pending)
+std::string vim_shown_keys(const VimState &state, std::span<const VimKey> map_pending)
 {
     if (state.mode == VimMode::insert)
     {
@@ -443,10 +512,19 @@ std::string vim_shown_command(const VimState &state, const TextBuffer &text,
     {
         keys += vim_shown_key(key);
     }
-    if (!keys.empty())
-    {
-        return kept_tail(std::move(keys));
-    }
+    return keys.empty() ? std::string{} : kept_tail(std::move(keys));
+}
+
+std::string vim_visual_size(const VimState &state, const TextBuffer &text,
+                            const Selection &selection)
+{
     return visual_size(state, text, selection);
+}
+
+std::string vim_shown_command(const VimState &state, const TextBuffer &text,
+                              const Selection &selection, std::span<const VimKey> map_pending)
+{
+    std::string keys = vim_shown_keys(state, map_pending);
+    return keys.empty() ? vim_visual_size(state, text, selection) : keys;
 }
 } // namespace nenenib::core

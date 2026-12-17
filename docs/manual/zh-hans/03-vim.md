@@ -192,7 +192,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 录制宏期间，状态栏中模式的右侧会显示类似 `recording @a` 的内容。
 
-*new in 1.5.0* 在 NORMAL 和 VISUAL 中，已输入但未完成的按键（`2d`、`"a`、`Ctrl+W` 显示为 `^W` 等）会按 Vim 的写法显示在状态栏右侧、行和列的左边。在 VISUAL 中没有未完成的按键时，显示选区的大小：同一行内为字符数（字节数不同时如日文显示为 `2-6`，即 2 个字符、6 个字节），多行和 VISUAL LINE 为行数，VISUAL BLOCK 为 `3x5`（行 × 列）。显示期间，状态栏的提示（`Ctrl+P` 列表、`F1` 帮助）会暂时隐藏。与 Vim 的 `showcmd` 相同，可用 `:set noshowcmd`（`nosc`）关闭。INSERT 中不显示。
+*new in 1.5.0* 在 NORMAL 和 VISUAL 中，已输入但未完成的按键（`2d`、`"a`、`Ctrl+W` 显示为 `^W` 等）会按 Vim 的写法显示在状态栏右侧、行和列的左边。在 VISUAL 中没有未完成的按键时，显示选区的大小：同一行内为字符数（字节数不同时如日文显示为 `2-6`，即 2 个字符、6 个字节），多行和 VISUAL LINE 为行数，VISUAL BLOCK 为 `3x5`（行 × 列）。显示期间，状态栏的提示（`Ctrl+P` 列表、`F1` 帮助）会暂时隐藏。与 Vim 的 `showcmd` 相同，可用 `:set noshowcmd`（`nosc`）关闭。INSERT 中不显示。同一行内超过 32 KiB 的选区不显示大小。
 
 *new in 1.5.0* 使用 `:reg`（`:registers`）和 `:di`（`:display`）可以按 Vim 的格式（类型、名称、截为一行的内容）在 `Ctrl+P` 面板中列出寄存器（在 `Ctrl+P` 中输入 `"` 也会打开）。在命令后列出名称（如 `:reg ab-`）只显示这些寄存器。只有在输入 `:reg` `:di` 时，`"+` `"*` 才会读取 Windows 剪贴板。
 
