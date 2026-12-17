@@ -395,8 +395,9 @@ void verify_tab_unloaded()
     applied(controller, app::OpenTabMenu{50, 40, 0});
     const auto view = menu_of(controller);
     expect(view.rows.at(reveal_row).enabled && view.rows.at(copy_path_row).enabled &&
-               !view.rows.at(save_row).enabled && !view.rows.at(save_row + 1).enabled,
-           "a tab not read yet keeps the path rows and greys out the saves");
+               !view.rows.at(save_row).enabled && !view.rows.at(save_row + 1).enabled &&
+               view.rows.at(save_all_row).enabled,
+           "a tab not read yet keeps the path rows and save all, and greys out its own saves");
     applied(controller, app::ChooseContextMenu{reveal_row});
     applied(controller, app::OpenTabMenu{50, 40, 2});
     applied(controller, app::ChooseContextMenu{copy_name_row});
