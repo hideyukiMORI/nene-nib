@@ -194,9 +194,9 @@ constexpr std::array<PaletteChoiceSample, 9> samples{{
     return static_cast<std::size_t>(std::ranges::count_if(
         text, [](char unit) { return (static_cast<unsigned char>(unit) & 0xC0U) != 0x80U; }));
 }
-// 埋める候補は「=」で終わる値を取る候補の全部（CommandChoice.cpp の choice_of・#1527・#2218・D161）。
-// 入力行の字が候補と同じ候補（このプローブの入力では `set guifont=` だけで、Ex が空の値を受けない
-// ので埋める）以外は、選ぶと入力欄へ差し込む。
+// 埋める候補は「=」で終わる値を取る候補の全部（choice_of・#1527・#2218・D161）。
+// 入力行の字が候補と同じなら実行するが、このプローブの入力では `set guifont=` だけで、
+// Ex が空の値を受けないので埋める。
 [[nodiscard]] core::CommandChoiceKind kind_of(std::string_view command)
 {
     return command.ends_with('=') ? core::CommandChoiceKind::fill

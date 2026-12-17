@@ -2490,7 +2490,7 @@ void verify_palette_set_forms()
     return !choices.empty() && choices.front().command == command && choices.front().kind == kind;
 }
 
-// 値を取る候補（`set root=`）は、Enter・クリックのどちらで選んでも差し込むだけで、設定も書き込みも動かない。
+// 値を取る候補（`set root=`）は、Enter でもクリックでも選ぶだけでは設定も書き込みも動かない。
 // もう一度の Enter で実行する（#2218・D161）。
 void verify_palette_valued_paths()
 {
@@ -2498,14 +2498,20 @@ void verify_palette_valued_paths()
     open_vim_document(again, std::string(four_lines));
     auto &picker = again.controller();
     static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(picker.apply_frame(app::CommandText{":set root=C:\\proj"}));
+    static_cast<void>(picker.apply_frame(app::SubmitCommand{}));
+    const auto before = again.settings().writes();
+    static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
     static_cast<void>(picker.apply_frame(app::CommandText{":set root"}));
     const auto picked = picker.apply_frame(app::SubmitCommand{});
     expect(picked.command_palette.has_value() && picked.command_line.has_value() &&
-               picked.command_line.value().text == ":set root=" && again.settings().writes() == 0,
-           "Enter on a valued candidate stages it and writes nothing (#2218)");
+               picked.command_line.value().text == ":set root=" &&
+               again.settings().writes() == before && picked.settings.root.has_value(),
+           "Enter on a valued candidate stages it and keeps the value and the file (#2218)");
     const auto ran = picker.apply_frame(app::SubmitCommand{});
-    expect(!ran.command_palette.has_value() && again.settings().writes() == 1,
-           "Enter on the staged line runs it (#2218)");
+    expect(!ran.command_palette.has_value() && again.settings().writes() == before + 1 &&
+               !ran.settings.root.has_value(),
+           "Enter on the staged line runs it and clears the value (#2218)");
     Editing clicking;
     open_vim_document(clicking, std::string(four_lines));
     auto &mouse = clicking.controller();
@@ -2543,7 +2549,7 @@ void verify_palette_set_value_staged()
         expect(first_choice_is(staged_command, staged_command, core::CommandChoiceKind::fill),
                (std::string(staged_command) + " stages the input (#1527)").c_str());
     }
-    // 空の値に意味がある `set clipboard=` `set root=` も、選ぶだけでは実行せず差し込む（D161・#2218）。
+    // 空の値に意味がある `set root=` `set clipboard=` も、選ぶだけでは差し込む（D161・#2218）。
     // 入力行の字が候補と同じ（差し込んだ後・打った行・短い名前つき）ときの確定は実行する。
     for (const std::string_view empty_value : {"set clipboard=", "set root="})
     {
