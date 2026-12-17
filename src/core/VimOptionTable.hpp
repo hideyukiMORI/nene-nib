@@ -21,7 +21,7 @@ inline constexpr std::array<VimOptionRow, 442> vim_option_table{{
     {"arabicshape", "arshape", VimOptionType::flag, VimOptionTreatment::inert, "on", true, "", false, "", false, false, false},
     {"autochdir", "acd", VimOptionType::flag, VimOptionTreatment::inert, "off", true, "", false, "", false, false, false},
     {"autoindent", "ai", VimOptionType::flag, VimOptionTreatment::active, "off", true, "", false, "", false, false, false},
-    {"autoread", "ar", VimOptionType::flag, VimOptionTreatment::reserved, "off", true, "", false, "off", true, false, false},
+    {"autoread", "ar", VimOptionType::flag, VimOptionTreatment::active, "off", true, "", false, "", false, false, false},
     {"autoshelldir", "asd", VimOptionType::flag, VimOptionTreatment::inert, "off", true, "", false, "", false, false, false},
     {"autowrite", "aw", VimOptionType::flag, VimOptionTreatment::fixed, "off", true, "", false, "off", true, false, false},
     {"autowriteall", "awa", VimOptionType::flag, VimOptionTreatment::fixed, "off", true, "", false, "off", true, false, false},

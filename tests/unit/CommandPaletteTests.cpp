@@ -2244,7 +2244,8 @@ void verify_font_family_locales()
            "every localized family name is a candidate once");
 }
 // 値を取る候補（`set root=`）は、Enter でもクリックでも選ぶだけでは設定も書き込みも動かない。
-// もう一度の Enter で実行する（#2218・D161）。
+// もう一度の Enter で実行する（#2218・D161）。打つのは名前の途中まで（`:set root` だけの行は
+// #2336 から値の問いとして受けるので、打った行が先頭の候補になる・まとめ枝 60）。
 void verify_palette_valued_paths()
 {
     Editing again;
@@ -2254,7 +2255,7 @@ void verify_palette_valued_paths()
     static_cast<void>(picker.apply_frame(app::SubmitCommand{}));
     const auto before = again.settings().writes();
     static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
-    static_cast<void>(picker.apply_frame(app::CommandText{":set root"}));
+    static_cast<void>(picker.apply_frame(app::CommandText{":set roo"}));
     const auto picked = picker.apply_frame(app::SubmitCommand{});
     expect(picked.command_palette.has_value() && picked.command_line.has_value() &&
                picked.command_line.value().text == ":set root=" &&
@@ -2267,7 +2268,7 @@ void verify_palette_valued_paths()
     Editing clicking;
     auto &mouse = clicking.controller();
     static_cast<void>(mouse.apply_frame(app::OpenCommandPalette{}));
-    static_cast<void>(mouse.apply_frame(app::CommandText{":set root"}));
+    static_cast<void>(mouse.apply_frame(app::CommandText{":set roo"}));
     const auto clicked = mouse.apply_frame(app::ActivateCommandChoice{0});
     expect(clicked.command_palette.has_value() && clicked.command_line.has_value() &&
                clicked.command_line.value().text == ":set root=" &&

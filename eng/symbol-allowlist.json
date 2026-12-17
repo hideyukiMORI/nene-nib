@@ -64,6 +64,7 @@
       "__std_find_end_1",
       "__std_find_last_trivial_1",
       "__std_min_8u",
+      "__std_max_element_4",
       "__std_search_1",
       "\\?__DOUBLE_POW5_INV_SPLIT@std@@3QAY01\\$\\$CB_KA",
       "\\?__DOUBLE_POW5_SPLIT@std@@3QAY01\\$\\$CB_KA",

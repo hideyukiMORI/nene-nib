@@ -934,8 +934,7 @@ void verify_ex_operator_colon_typed()
     }
 }
 
-// `d:3` は行への移動で、`c:` の空の範囲は INSERT へ入る。Esc と空の行の Backspace はオペレータごと
-// 取り消す（#1549）。
+// `d:3` は行へ移り、`c:` の空の範囲は INSERT。Esc と空の行の BS はオペレータごと消す（#1549）。
 void verify_ex_operator_colon_motion_and_cancel()
 {
     {
@@ -1822,6 +1821,7 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noshiftround",
                                                           "set smartindent",
                                                           "set nosmartindent",
+                                                          "set whichwrap=",
                                                           "set restorewindow",
                                                           "set norestorewindow",
                                                           "set caretmotion",
@@ -2288,7 +2288,7 @@ void verify_ex_command_table()
 // が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 52> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 53> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -2339,6 +2339,7 @@ constexpr std::array<std::string_view, 52> window_keeping_options{"fontsize",
                                                                   "expandtab",
                                                                   "shiftround",
                                                                   "smartindent",
+                                                                  "whichwrap",
                                                                   "restorewindow"};
 
 [[nodiscard]] bool listed_in(const auto &rows, std::string_view name)

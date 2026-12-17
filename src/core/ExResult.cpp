@@ -796,7 +796,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
-constexpr std::array<std::string_view, 89> fixed_candidates{"colorscheme",
+constexpr std::array<std::string_view, 90> fixed_candidates{"colorscheme",
                                                             fontsize_command,
                                                             guifont_command,
                                                             "set incsearch",
@@ -845,6 +845,7 @@ constexpr std::array<std::string_view, 89> fixed_candidates{"colorscheme",
                                                             "set noshiftround",
                                                             "set smartindent",
                                                             "set nosmartindent",
+                                                            "set whichwrap=",
                                                             "set restorewindow",
                                                             "set norestorewindow",
                                                             "set caretmotion",

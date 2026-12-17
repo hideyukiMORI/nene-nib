@@ -1,17 +1,22 @@
 #include "SymbolicLinkSaveTests.hpp"
 
+#include "AutosaveId.hpp"
 #include "FileFailure.hpp"
 #include "FileHandle.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
+#include "FileStampBatch.hpp"
+#include "FileStampRequest.hpp"
 #include "FileWriteMode.hpp"
 #include "FindHandle.hpp"
+#include "Win32FileStampAdapter.hpp"
 
 #include <windows.h>
 
 #include <array>
 #include <cstdio>
 #include <optional>
+#include <stop_token>
 #include <string>
 #include <string_view>
 
@@ -189,6 +194,29 @@ void verify_dangling_links(Expect expect, Win32FileAdapter &files)
            "a dangling link has no stamp and says not_found");
 }
 
+// 裏の印（#2327 の file_stamps_on_disk）もリンクをたどる: 生きたリンクは実体の印（保存の前の
+// 確かめと同じ値）、切れたリンクは not_found（ADR 0202 の決定 2・まとめ枝 60）。
+void verify_link_stamps_on_disk(Expect expect, Win32FileAdapter &files)
+{
+    using nenenib::application::AutosaveId;
+    using nenenib::application::FileStampRequest;
+    const std::stop_source running;
+    const auto batch = nenenib::adapters::win32::file_stamps_on_disk(
+        FileStampRequest{3,
+                         {{AutosaveId{1}, path_of("nib-adapter-links/home/a.txt")},
+                          {AutosaveId{2}, path_of("nib-adapter-links/home/f.txt")}}},
+        running.get_token());
+    const auto held = files.stamp(path_of("nib-adapter-links/home/a.txt"));
+    expect(batch.stamps.size() == 2 && held.has_value() &&
+               batch.stamps.front().second.has_value() &&
+               batch.stamps.front().second.value() == held.value() &&
+               batch.stamps.front().second.value().size == 15,
+           "the background stamp through a link is the stamp of the linked file");
+    expect(batch.stamps.size() == 2 && !batch.stamps.back().second.has_value() &&
+               batch.stamps.back().second.error() == FileFailure::not_found,
+           "the background stamp of a dangling link says not_found");
+}
+
 // 断る道: 読み取り専用の実体へのリンクは unwritable で、実体も一時ファイルも変わらない。リンクの
 // 経路への新規保存は already_exists で、実体を書き換えない。
 void verify_refused_links(Expect expect, Win32FileAdapter &files)
@@ -244,6 +272,7 @@ void verify_symbolic_link_saves(Expect expect, Win32FileAdapter &files)
     verify_file_link(expect, files);
     verify_chained_links(expect, files);
     verify_dangling_links(expect, files);
+    verify_link_stamps_on_disk(expect, files);
     verify_refused_links(expect, files);
 }
 } // namespace nenenib::tests::adapters

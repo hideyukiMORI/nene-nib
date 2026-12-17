@@ -2,6 +2,7 @@
   "note": "Nib's decision for every name of eng/vim-options.json (#2336, ADR 0207). fixed and refused give Nib's value (alternatives after |); reserved gives the value Nib behaves as now, or null.",
   "active": [
     "autoindent",
+    "autoread",
     "clipboard",
     "display",
     "expandtab",
@@ -352,7 +353,6 @@
     "xtermcodes"
   ],
   "reserved": {
-    "autoread": "off",
     "belloff": null,
     "breakat": null,
     "breakindent": "off",

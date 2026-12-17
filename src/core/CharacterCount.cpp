@@ -1,6 +1,6 @@
 #include "CharacterCount.hpp"
 
-#include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -19,6 +19,22 @@ constexpr std::size_t word_bytes = sizeof(std::uint64_t);
 {
     const std::uint64_t differ = word ^ pattern;
     return ~(((differ & low_seven) + low_seven) | differ) & high_bits;
+}
+
+// 立っているビットの数（std::popcount は MSVC STL が CPU の判定 `__isa_available` を core の外へ
+// 出して ARC-003 に当たるので、足し合わせの式で数える・まとめ枝 60）。
+constexpr std::uint64_t pair_bits = 0x5555'5555'5555'5555ULL;
+constexpr std::uint64_t nibble_pairs = 0x3333'3333'3333'3333ULL;
+constexpr std::uint64_t byte_nibbles = 0x0F0F'0F0F'0F0F'0F0FULL;
+constexpr std::uint64_t every_byte = 0x0101'0101'0101'0101ULL;
+constexpr unsigned top_byte_shift = 56U;
+
+[[nodiscard]] std::size_t set_bits(std::uint64_t word) noexcept
+{
+    word -= (word >> 1U) & pair_bits;
+    word = (word & nibble_pairs) + ((word >> 2U) & nibble_pairs);
+    word = (word + (word >> 4U)) & byte_nibbles;
+    return static_cast<std::size_t>((word * every_byte) >> top_byte_shift);
 }
 
 // 数えないバイト（UTF-8 の続きのバイトと LF と CR）の数を 1 バイトずつ。
@@ -48,7 +64,7 @@ std::size_t character_count(std::string_view text) noexcept
         std::memcpy(&word, text.data() + at, word_bytes);
         const std::uint64_t continuation = word & ~(word << 1U) & high_bits;
         const std::uint64_t breaks = bytes_equal(word, every_lf) | bytes_equal(word, every_cr);
-        skipped += static_cast<std::size_t>(std::popcount(continuation | breaks));
+        skipped += set_bits(continuation | breaks);
     }
     return text.size() - skipped - skipped_bytes(text.substr(at));
 }
