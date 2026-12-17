@@ -44,7 +44,9 @@ enum class ExFailure : std::uint8_t
     // 引数版。
     refused_option,
     // 負の値を受けない数の option に負の値（`:set tw=-1`・#2336）。文言は Vim の E487。
-    not_positive
+    not_positive,
+    // `:k` `:mark` の名前がマークにならない字（`:mark ;`・#2320）。文言は Vim の E191。
+    mark_name_invalid
 };
 
 [[nodiscard]] DisplayText ex_failure_message(ExFailure failure);

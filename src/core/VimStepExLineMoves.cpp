@@ -7,6 +7,7 @@
 #include "ExAddressBase.hpp"
 #include "ExLineVerb.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExReadRequest.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
 #include "VimCharacterBoundary.hpp"
@@ -289,6 +290,35 @@ using UndoBlock = std::pair<std::size_t, std::size_t>;
     {
         step.notice = counted_notice(VimSearchNoticeKind::more_lines, lines);
     }
+    return step;
+}
+
+// `:[line]r {file}`（Vim の ex_read の readfile・#2320）。読んだ行を行き先の行の下（0 は 1 行目の
+// 上）へ入れ、キャレットは入れた最初の行の最初の非空白（Vim の readfile は Ex モードの外では
+// from + 1 の行へ beginline・-es の oracle は最後の行へ置くので fixture にしない）。u の戻り先は
+// `:t` と同じ 1 つの塊 (dest, dest + 1)（実測・窓の Vim）。body は LF でつないだ行（最後の改行は
+// 落とした・空の 1 行もある）。
+[[nodiscard]] VimStep read_lines(const VimState &state, const VimEditorView &view, std::size_t dest,
+                                 std::string_view body)
+{
+    const TextBuffer &text = view.text;
+    const Offset at = dest == 0 ? Offset{0} : text.line_end(LineNumber{dest});
+    std::string utf8 = dest == 0 ? std::string{body} + '\n' : '\n' + std::string{body};
+    if (written_bytes(utf8, text) > count_room(text, view.document_limit))
+    {
+        return too_large(state);
+    }
+    const std::size_t first_end = std::min(body.find('\n'), body.size());
+    const Offset caret{at.value + (dest == 0 ? 0 : 1) +
+                       ex_landing_column(body.substr(0, first_end))};
+    VimStep step{ex_rested(state), VimInsertAt{at, std::move(utf8), caret, EditBoundary::separate}};
+    const std::array<UndoBlock, 1> blocks{UndoBlock{dest, 0}};
+    // `:r` は u_save の前にキャレットを動かさない（`:t` は行き先へ動かす）ので、塊 (dest, dest + 1)
+    // にキャレットの行が入るときだけキャレットを残し、それ以外は塊の下の行（本文の外なら最後の
+    // 行）の最初の非空白へ戻る（`:$r` の後の u を窓の Vim で実測）。
+    const std::size_t caret_line = text.line_containing(view.selection.caret).value;
+    const std::size_t below = std::min(undone_line(blocks, caret_line), text.line_count());
+    step.restore = below == caret_line ? view.selection.caret : landing_of(text, below);
     return step;
 }
 
@@ -844,19 +874,63 @@ destination_line(const VimEditorView &view, const ExLinesRequest &request)
 
 namespace detail
 {
-VimStep ex_lines_rearranged(const VimState &state, const VimEditorView &view,
-                            const ExLinesRequest &request)
+VimStep ex_lines_read(const VimState &state, const VimEditorView &view,
+                      const ExReadRequest &request, std::string_view body)
+{
+    const auto line = ex_lines_resolved_from_zero(view, request.range);
+    if (!line)
+    {
+        return refused(state, line.error());
+    }
+    // 空のファイルは入れる行が無い（Vim の readfile は 0 行を読んで本文を変えない）。キャレットは
+    // 次の行（最後の行なら最後の行）の最初の非空白へ動く（窓の Vim 9.1 で測った）。最後の行の
+    // 改行は行の終わりで、行を足さない。
+    if (body.empty())
+    {
+        const std::size_t next = std::min(line.value().second + 1, view.text.line_count());
+        return VimStep{ex_rested(state),
+                       VimMoveTo{Offset{view.text.line_start(LineNumber{next}).value +
+                                        ex_landing_column(view.text.line_text(LineNumber{next}))}}};
+    }
+    return read_lines(state, view, line.value().second,
+                      body.ends_with('\n') ? body.substr(0, body.size() - 1) : body);
+}
+} // namespace detail
+
+namespace
+{
+// 範囲を行の組に解く前に流す命令（`:pu` の 0 行目・`:retab` の全体・`:go` の数）。ほかは値なし。
+[[nodiscard]] std::optional<VimStep>
+unspanned_step(const VimState &state, const VimEditorView &view, const ExLinesRequest &request)
 {
     if (request.verb == ExLineVerb::put_lines)
     {
-        const auto line = ex_lines_resolved_from_zero(view, request.range);
+        const auto line = detail::ex_lines_resolved_from_zero(view, request.range);
         return line ? put_lines_step(state, view, request, line.value().second)
                     : refused(state, line.error());
     }
     // 範囲が無ければ本文の全体（Vim の EX_DFLALL）なので、範囲は自分で解く。
     if (request.verb == ExLineVerb::retab_lines)
     {
-        return ex_retabbed(state, view, request);
+        return detail::ex_retabbed(state, view, request);
+    }
+    // 番地は行でない数（Vim の ADDR_OTHER）なので、本文の行数で止めない。
+    if (request.verb == ExLineVerb::goto_byte)
+    {
+        return detail::ex_byte_reached(state, view, request);
+    }
+    return std::nullopt;
+}
+} // namespace
+
+namespace detail
+{
+VimStep ex_lines_rearranged(const VimState &state, const VimEditorView &view,
+                            const ExLinesRequest &request)
+{
+    if (auto early = unspanned_step(state, view, request))
+    {
+        return std::move(early).value();
     }
     const auto span = ex_lines_resolved(view, request.range);
     if (!span)
@@ -881,10 +955,17 @@ VimStep ex_lines_rearranged(const VimState &state, const VimEditorView &view,
             request.count.has_value()
                 ? counted_span(span.value(), request.count.value(), view.text.line_count())
                 : span.value());
+    case ExLineVerb::mark_line:
+        return ex_line_marked(state, view, request, span.value());
+    case ExLineVerb::center_lines:
+    case ExLineVerb::left_lines:
+    case ExLineVerb::right_lines:
+        return ex_aligned(state, view, request, span.value());
     case ExLineVerb::delete_lines:
     case ExLineVerb::yank_lines:
     case ExLineVerb::put_lines:
     case ExLineVerb::retab_lines:
+    case ExLineVerb::goto_byte:
         break;
     }
     return VimStep{ex_rested(state), VimNoEffect{}};
@@ -912,10 +993,17 @@ VimStep global_lines_rearranged(const VimState &state, const VimEditorView &view
     case ExLineVerb::shift_right:
     case ExLineVerb::shift_left:
         return context_marked(global_shifted(state, view, request, marked), view);
+    case ExLineVerb::mark_line:
+        return global_line_marked(state, view, request, marked);
+    case ExLineVerb::center_lines:
+    case ExLineVerb::left_lines:
+    case ExLineVerb::right_lines:
+        return global_aligned(state, view, request, marked);
     case ExLineVerb::delete_lines:
     case ExLineVerb::yank_lines:
     case ExLineVerb::put_lines:
     case ExLineVerb::retab_lines:
+    case ExLineVerb::goto_byte:
         break;
     }
     return VimStep{ex_rested(state), VimNoEffect{}};
