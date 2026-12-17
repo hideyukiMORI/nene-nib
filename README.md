@@ -519,6 +519,9 @@ records in `docs/quality/`.
   stays hidden for no suggestions or only the typed spelling. Basic mode has it on (`:set noquicksuggest`,
   the settings drawer or `features=no_quicksuggest`), Vim INSERT has it off (`:set quicksuggestvim` or
   `features=quicksuggestvim`; typed keys only, never for `.`, replays, `:normal!` or IME commits).
+  *New in 1.5.0*: fuzzy narrowing (#2328, ADR 0200): suggestions that start with what you typed stay on top in
+  their order, followed by those in which the typed letters appear in order (`gUN` finds `getUserName`), best
+  match first; the first letter matches only at a word start, a capital or after `_`. Vim's own Ctrl-n list stays prefix-only.
   *New in 1.4.0*: completion snippets (#2258, on by default, ADR 0200
   stage 3): a snippet from the language server is inserted with its fields; the first field is selected, Tab and
   Shift+Tab move between the fields, and the last field, Esc or a caret outside the fields ends it. Vim INSERT mode
