@@ -17,6 +17,7 @@
 #include "CompletionEditPlan.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionList.hpp"
+#include "CompletionNoteText.hpp"
 #include "CompletionOpening.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionStep.hpp"
@@ -366,6 +367,11 @@ class EditorController final
     // まだ見えていない面を含む・窓が非アクティブになったときに閉じるかを決める）。
     [[nodiscard]] bool completion_active() const noexcept;
     [[nodiscard]] bool completion_open() const noexcept;
+    // 説明の欄の字の列を整えた回数（#2337・試験が「答えの全件でなく選んだ 1 件だけ」を数える）。
+    [[nodiscard]] std::size_t completion_notes_made() const noexcept
+    {
+        return completion_notes_made_;
+    }
     // key で確定する候補の確定が本文を変えるか（面が見えていなければ偽・#1844 の L1）。
     // 窓が Enter と Tab を面へ送るかを決める安い読みで、偽なら窓は面を閉じて鍵を本文へ通す。
     // 打鍵で自動に開いて使う人がまだ選んでいない面の Enter は偽（#1971）。
@@ -1331,6 +1337,9 @@ class EditorController final
     void settle_typed_signature(std::string_view typed);
     void settle_signature_answer();
     void settle_signature_tip();
+    // 補完の面で選んでいる行の説明の欄（#2337・EditorControllerCompletion.cpp）。
+    void settle_completion_note();
+    [[nodiscard]] const core::CompletionEntry *chosen_completion_entry() const;
     [[nodiscard]] bool signature_allowed() const;
     [[nodiscard]] bool invoke_signature_help();
     [[nodiscard]] std::optional<core::LspSignature> shown_signature(const EditorFrame &frame) const;
@@ -2946,6 +2955,15 @@ class EditorController final
     std::size_t link_opens_pending_ = 0;
     // 開いている補完の面と、面の通し番号（ADR 0190 の決定 1・5）。
     std::optional<CompletionSession> completion_;
+    // 補完の面で選んでいる行の説明の欄の覚え（#2337）: 整えた元の候補の写しと、整えたときの文書の
+    // 言語と表示言語と、整えた字の列（無ければ
+    // nullptr）。選んでいる行が変わったときだけ意図の出口の settle_completion_note が 1
+    // 件だけ整え直す。
+    std::optional<std::pair<core::CompletionEntry, std::shared_ptr<const core::CompletionNoteText>>>
+        completion_note_;
+    std::pair<core::Language, core::DisplayLanguage> completion_note_languages_{
+        core::Language::plain, core::DisplayLanguage::japanese};
+    std::size_t completion_notes_made_ = 0;
     // 穴埋めの途中の状態（ADR 0200 の 2026-12-11 の追補・#2258）。
     std::optional<SnippetSession> snippet_;
     // 補完の追加の編集つきの確定を当てている間だけ真（follow_snippet が編集 1 つずつ写す・#2266）。

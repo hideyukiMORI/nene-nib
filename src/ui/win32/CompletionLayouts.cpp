@@ -41,6 +41,7 @@ HRESULT CompletionLayouts::prepare(ID2D1RenderTarget &target, const core::Theme 
         language_ = language;
         prose_.Reset();
         marks_.clear();
+        note_.reset();
     }
     return brushes_.prepare(target, theme);
 }
@@ -74,5 +75,6 @@ void CompletionLayouts::clear()
     marks_.clear();
     prose_.Reset();
     kind_width_.reset();
+    note_.reset();
 }
 } // namespace nenenib::ui::win32

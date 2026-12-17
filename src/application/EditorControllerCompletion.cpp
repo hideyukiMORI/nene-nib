@@ -22,6 +22,7 @@
 #include "CompletionEntry.hpp"
 #include "CompletionFace.hpp"
 #include "CompletionGhost.hpp"
+#include "CompletionNoteTexts.hpp"
 #include "CompletionRowView.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionSource.hpp"
@@ -51,12 +52,14 @@
 #include "LspRequestKind.hpp"
 #include "LspSnippet.hpp"
 #include "LspSnippetStop.hpp"
+#include "LspTextEdit.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenCompletion.hpp"
 #include "ScopedValue.hpp"
 #include "ScrollCompletion.hpp"
 #include "StepCompletion.hpp"
+#include "SyntaxLines.hpp"
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
@@ -145,6 +148,18 @@ constexpr std::size_t typed_limit = 1024;
 // 自動で開いた面（engine の外）で、使う人がまだ選ぶ行を動かしていないか（#1971）。面はどの行も
 // 選ばずに出し、Tab はいちばん上の候補で確定し、Enter は確定しない。選んでいる位置 selected は
 // 先頭のまま（Tab と行の名指しの無い確定が読む）。
+// 説明の欄の元が同じ候補か（#2337・整えた覚えを使い回すか）。
+[[nodiscard]] bool same_note_source(const core::CompletionEntry &kept,
+                                    const core::CompletionEntry &entry)
+{
+    return kept.label == entry.label && kept.source == entry.source &&
+           kept.detail == entry.detail && kept.documentation.text == entry.documentation.text &&
+           kept.documentation.markdown == entry.documentation.markdown &&
+           std::ranges::equal(kept.additional_edits, entry.additional_edits,
+                              [](const core::LspTextEdit &left, const core::LspTextEdit &right)
+                              { return left.new_text == right.new_text; });
+}
+
 [[nodiscard]] bool awaits_choice(const CompletionSession &session) noexcept
 {
     return !session.by_hand && !session.stepped;
@@ -1708,8 +1723,46 @@ std::optional<CompletionView> EditorController::completion_view() const
     }
     if (view.selected < count)
     {
-        view.note = session.entries.at(session.shown.at(session.selected)).note;
+        view.note = completion_note_.has_value() &&
+                            same_note_source(completion_note_.value().first,
+                                             session.entries.at(session.shown.at(session.selected)))
+                        ? completion_note_.value().second
+                        : nullptr;
     }
     return view;
+}
+
+const core::CompletionEntry *EditorController::chosen_completion_entry() const
+{
+    if (!completion_.has_value() || !shows(completion_.value()))
+    {
+        return nullptr;
+    }
+    const auto &session = completion_.value();
+    return !awaits_choice(session) && session.selected < session.shown.size()
+               ? &session.entries.at(session.shown.at(session.selected))
+               : nullptr;
+}
+
+// 選んでいる行が変わったとき（面が開いた最初の行を含む）だけ、その 1 件の説明の欄を整えて覚える
+// （答えの全件を整えない・#2337）。同じ候補・同じ言語なら覚えた物を使う。表示言語や文書の言語が
+// 変われば覚えを捨てて整え直す（追加の 1 行と画像の代わりの文は今の言語で作る）。
+void EditorController::settle_completion_note()
+{
+    const core::CompletionEntry *chosen = chosen_completion_entry();
+    if (chosen == nullptr)
+    {
+        return;
+    }
+    const std::pair languages{walked_language(state_), state_.display_language()};
+    if (completion_note_.has_value() && languages == completion_note_languages_ &&
+        same_note_source(completion_note_.value().first, *chosen))
+    {
+        return;
+    }
+    completion_note_languages_ = languages;
+    completion_note_ =
+        std::pair{*chosen, core::completion_note_text(*chosen, languages.first, languages.second)};
+    ++completion_notes_made_;
 }
 } // namespace nenenib::application

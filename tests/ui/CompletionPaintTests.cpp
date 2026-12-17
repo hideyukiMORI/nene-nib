@@ -52,6 +52,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace nenenib::tests::ui
@@ -363,7 +364,7 @@ using NotePaint = std::pair<Pixels, std::pair<core::LayoutRect, core::Completion
             const auto note = core::completion_note_layout(layout, bounds);
             if (note.has_value() && view.note != nullptr)
             {
-                panel = painter.paint_note(*view.note, note.value(), theme.ui);
+                panel = painter.paint_note(view.note, note.value(), theme.ui);
             }
         });
     return NotePaint{std::move(pixels), {panel, layout}};
@@ -387,6 +388,46 @@ void verify_note_shrinks(SoftwareTarget &target, const ContextMenuText &text,
                      core::LayoutRect{panel.right + 2, panel.top, panel.right + 40, panel.bottom},
                      core::RgbColor{0, 0, 0}) == 0,
            "the note draws its text inside and nothing beyond its right edge");
+}
+
+// 長い説明の欄は上限 240 DIP で止まり、説明の文は行の境目で切って最後の見える行の終わりを「…」に
+// する（文字組みの高さを見える行までにして省略の印を置く）。
+void verify_note_cut(SoftwareTarget &target, const ContextMenuText &text, const core::Theme &theme)
+{
+    std::string long_text;
+    for (int line = 0; line < 40; ++line)
+    {
+        long_text += "Returns the current status for the user number and logs nothing. ";
+    }
+    const auto view =
+        note_view(8, std::make_shared<const core::CompletionNoteText>(
+                         core::CompletionNoteText{"fn(u32) -> Status", {}, long_text, {}, ""}));
+    CompletionLayouts layouts;
+    const auto layout = layout_of(view);
+    const auto area = core::completion_note_layout(layout, bounds);
+    core::LayoutRect panel{};
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            static_cast<void>(layouts.prepare(surface, theme, core::DisplayLanguage::english));
+            CompletionPainter painter(surface, *brush, text, layouts);
+            if (area.has_value())
+            {
+                panel = painter.paint_note(view.note, area.value(), theme.ui);
+            }
+        }));
+    const auto &kept = layouts.note();
+    const auto doc = kept.has_value() ? std::get<3>(kept.value()).at(2).first : nullptr;
+    DWRITE_TRIMMING trimming{};
+    Microsoft::WRL::ComPtr<IDWriteInlineObject> sign;
+    DWRITE_TEXT_METRICS metrics{};
+    expect(core::height_of(panel) == core::to_pixels(core::completion_note_height_dips, dpi) &&
+               doc != nullptr && SUCCEEDED(doc->GetTrimming(&trimming, sign.GetAddressOf())) &&
+               sign != nullptr && SUCCEEDED(doc->GetMetrics(&metrics)) &&
+               doc->GetMaxHeight() <= static_cast<float>(core::height_of(panel)) &&
+               metrics.lineCount > 1,
+           "a long note stops at 240 DIP and its text ends with an ellipsis on the last line "
+           "that fits");
 }
 
 // 2 行の面の横の説明の欄は面の高さで切られず、面より下まで説明の文が読める。
@@ -553,6 +594,7 @@ void verify_completion_paint()
         verify_kinds_and_hits(target, text, theme);
         verify_note_shrinks(target, text, theme);
         verify_note_outgrows_face(target, text, theme);
+        verify_note_cut(target, text, theme);
     }
 }
 } // namespace nenenib::tests::ui

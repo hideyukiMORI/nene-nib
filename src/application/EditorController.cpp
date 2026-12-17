@@ -790,6 +790,8 @@ void EditorController::settle_transient()
     settle_listed_answers();
     // 引数の情報の札が成り立たなくなったら消す（#1959・ADR 0191 の決定 6）のも同じ出口。
     settle_signature_tip();
+    // 補完の面で選んでいる行の説明の欄も同じ出口で、選んだ 1 件だけ整える（#2337）。
+    settle_completion_note();
     // プレビュー欄の窓の要求と取消も同じ出口（選択の移動・面の閉じ・ADR 0189 の決定 4）。
     settle_finder_preview();
     // タブのメニューの帯の変わりも同じ出口（合図で読めないタブが外れた など・#1790）。

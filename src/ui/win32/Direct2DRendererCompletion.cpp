@@ -118,7 +118,7 @@ void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
         view.note != nullptr ? core::completion_note_layout(layout, bounds) : std::nullopt;
     if (note.has_value())
     {
-        completion_note_ = painter.paint_note(*view.note, note.value(), frame.palette);
+        completion_note_ = painter.paint_note(view.note, note.value(), frame.palette);
     }
 }
 } // namespace nenenib::ui::win32

@@ -18,6 +18,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -335,20 +336,43 @@ void CompletionPainter::write_label(const application::CompletionRowView &row,
     }
 }
 
-core::LayoutRect CompletionPainter::paint_note(const core::CompletionNoteText &note,
-                                               const core::CompletionNoteLayout &layout,
-                                               const core::Palette &palette)
+// 説明の欄の 3 つの塊（署名・追加の 1 行・説明の文）。同じ字の列・同じ大きさ・同じ brush の世代
+// なら覚えた文字組みと見える行の高さを使い、frame ごとに鍵を作らず行を測り直さない。
+const CompletionLayouts::NoteBlocks &
+CompletionPainter::note_blocks(const std::shared_ptr<const core::CompletionNoteText> &note,
+                               const core::LayoutRect &box)
 {
-    const auto widest = core::completion_note_inner(layout.area, text_.dpi);
-    const auto width = core::width_of(widest);
-    const auto budget = core::height_of(widest);
+    auto &kept = layouts_.note();
+    const auto generation = layouts_.brushes().generation();
+    if (kept.has_value() && std::get<0>(kept.value()) == note && std::get<1>(kept.value()) == box &&
+        std::get<2>(kept.value()) == generation)
+    {
+        return std::get<3>(kept.value());
+    }
+    const auto width = core::width_of(box);
     const auto gap = core::to_pixels(core::completion_note_rule_gap_dips, text_.dpi);
     const auto rule = (gap * 2) + core::to_pixels(1, text_.dpi);
-    const Shown sig = signature(note, core::LayoutRect{0, 0, width, budget});
-    const auto room = budget - sig.second - only(sig.second > 0, rule);
-    const Shown add = addition(note, core::LayoutRect{0, 0, width, room});
+    Shown sig = signature(*note, box);
+    const auto room = core::height_of(box) - sig.second - only(sig.second > 0, rule);
+    Shown add = addition(*note, core::LayoutRect{0, 0, width, room});
     const auto left = room - add.second - only(add.second > 0, gap);
-    const Shown doc = documentation(note, core::LayoutRect{0, 0, width, left});
+    Shown doc = documentation(*note, core::LayoutRect{0, 0, width, left});
+    kept = CompletionLayouts::NoteMemo{
+        note, box, generation,
+        CompletionLayouts::NoteBlocks{std::move(sig), std::move(add), std::move(doc)}};
+    return std::get<3>(kept.value());
+}
+
+core::LayoutRect
+CompletionPainter::paint_note(const std::shared_ptr<const core::CompletionNoteText> &note,
+                              const core::CompletionNoteLayout &layout,
+                              const core::Palette &palette)
+{
+    const auto widest = core::completion_note_inner(layout.area, text_.dpi);
+    const auto &[sig, add, doc] =
+        note_blocks(note, core::LayoutRect{0, 0, core::width_of(widest), core::height_of(widest)});
+    const auto gap = core::to_pixels(core::completion_note_rule_gap_dips, text_.dpi);
+    const auto rule = (gap * 2) + core::to_pixels(1, text_.dpi);
     const auto between = only(doc.second > 0 && add.second > 0, gap);
     const auto body = doc.second + between + add.second;
     // 本文（説明の文か追加の 1 行）が 1 行も入らなければ区切りを引かない。
@@ -369,7 +393,7 @@ core::LayoutRect CompletionPainter::paint_note(const core::CompletionNoteText &n
     }
     if (doc.second > 0)
     {
-        shade_code(note, *doc.first.Get(),
+        shade_code(*note, *doc.first.Get(),
                    core::LayoutRect{inner.left, top, inner.right, top + doc.second}, palette);
         top += place(doc, inner, top, palette.text) + between;
     }
@@ -481,11 +505,12 @@ CompletionPainter::Shown CompletionPainter::addition(const core::CompletionNoteT
     return Shown{layout, shown_height(layout, core::height_of(box))};
 }
 
-// 行内コードの地（current_line の角丸・字の左右へ 2 DIP 広げる）。見える行の外の箱は引かない。
+// 行内コードの地（本文の地 background の角丸・面より暗い側・字の左右へ 2 DIP
+// 広げる）。見える行の外の箱は引かない。
 void CompletionPainter::shade_code(const core::CompletionNoteText &note, IDWriteTextLayout &layout,
                                    const core::LayoutRect &area, const core::Palette &palette)
 {
-    brush_.SetColor(to_color(palette.current_line));
+    brush_.SetColor(to_color(palette.background));
     const float inset = scaled(code_inset_dips);
     for (std::size_t index = 0; index < std::min(note.code.size(), code_shade_limit); ++index)
     {

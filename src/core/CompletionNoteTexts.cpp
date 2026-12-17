@@ -1,5 +1,6 @@
 #include "CompletionNoteTexts.hpp"
 
+#include "CompletionSource.hpp"
 #include "MarkdownDocument.hpp"
 #include "MarkdownParse.hpp"
 #include "MarkdownStop.hpp"
@@ -134,6 +135,21 @@ void append_lines_of(std::string &out, std::string_view text)
     }
 }
 
+// NUL を落とした写し（markdown の読みが置き換えの字で 3 倍に膨らませない）。
+[[nodiscard]] std::string without_nul(std::string_view text)
+{
+    std::string kept;
+    kept.reserve(text.size());
+    for (const char value : text)
+    {
+        if (value != '\0')
+        {
+            kept.push_back(value);
+        }
+    }
+    return kept;
+}
+
 // 署名の色の区間（署名が 1 つの切れに収まるときだけ・字句器の無い言語は空）。
 [[nodiscard]] std::vector<PreviewCodeColor> signature_colors(std::string_view signature,
                                                              Language language)
@@ -190,15 +206,22 @@ std::string completion_addition_text(const std::vector<LspTextEdit> &edits)
 std::shared_ptr<const CompletionNoteText>
 completion_note_text(const CompletionEntry &entry, Language language, DisplayLanguage shown)
 {
-    auto [documentation, code] = completion_plain_documentation(entry.documentation, shown);
+    // 自分で登録するスニペットの detail は説明の文（署名ではない・平文）。
+    const bool described = entry.source == CompletionSource::user_snippet;
+    const std::string signature = described ? std::string{} : without_nul(entry.detail);
+    const CompletionDocumentation source =
+        described ? CompletionDocumentation{without_nul(entry.detail), false}
+                  : CompletionDocumentation{without_nul(entry.documentation.text),
+                                            entry.documentation.markdown};
+    auto [documentation, code] = completion_plain_documentation(source, shown);
     const std::string addition = completion_addition_text(entry.additional_edits);
-    if (entry.detail.empty() && documentation.empty() && addition.empty())
+    if (signature.empty() && documentation.empty() && addition.empty())
     {
         return nullptr;
     }
     return std::make_shared<const CompletionNoteText>(CompletionNoteText{
-        .signature = entry.detail,
-        .signature_colors = signature_colors(entry.detail, language),
+        .signature = signature,
+        .signature_colors = signature_colors(signature, language),
         .documentation = std::move(documentation),
         .code = std::move(code),
         .addition = addition.empty()

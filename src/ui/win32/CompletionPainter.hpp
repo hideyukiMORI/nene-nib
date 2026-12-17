@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <d2d1.h>
 #include <dwrite.h>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -36,7 +37,8 @@ namespace nenenib::ui::win32
 // （名前は面の行の名前の書式・印と補足は鍵の表示の書式）を借りる。
 // 説明の欄（paint_note・#2337）は面と同じ地・縁・角丸で、上から署名（等幅の鍵の書式・構文の色）・
 // panel_border の 1 DIP の区切り・説明の文（UI の字体 13 DIP・行の高さ 20・行内コードは等幅で
-// current_line の地）・確定で一緒に足す 1 行（muted の小さい字）。欄の高さは中身に合わせて上限
+// 本文の地 background の角丸）・確定で一緒に足す 1 行（muted
+// の小さい字）。欄の高さは中身に合わせて上限
 // まで（core::completion_note_panel）、はみ出しは行の境目で切り、最後の見える行の終わりを「…」に
 // する。本文が 1 行も入らなければ区切りを引かない。target は製品では Direct2D の描画先、tests/ui
 // は WIC の bitmap の描画先。色は Palette と本文の構文の色のトークンだけで、足していない
@@ -51,7 +53,7 @@ class CompletionPainter final
     void paint(const application::CompletionView &view, const core::CompletionFaceLayout &layout,
                const core::Palette &palette, const core::SyntaxPalette &body);
     // 説明の欄を描き、描いた欄の矩形（窓の当たりに使う）を返す。
-    core::LayoutRect paint_note(const core::CompletionNoteText &note,
+    core::LayoutRect paint_note(const std::shared_ptr<const core::CompletionNoteText> &note,
                                 const core::CompletionNoteLayout &layout,
                                 const core::Palette &palette);
 
@@ -59,7 +61,10 @@ class CompletionPainter final
     // UI の色と本文の構文の色の組。
     using Colors = std::pair<const core::Palette &, const core::SyntaxPalette &>;
     // 文字組みと、その見える行の高さ（物理画素）の組。
-    using Shown = std::pair<PaletteRowLayouts::TextLayout, std::int32_t>;
+    using Shown = CompletionLayouts::NoteBlock;
+    [[nodiscard]] const CompletionLayouts::NoteBlocks &
+    note_blocks(const std::shared_ptr<const core::CompletionNoteText> &note,
+                const core::LayoutRect &box);
     void paint_row(const application::CompletionRowView &row,
                    const core::CompletionFaceLayout &layout, std::size_t index, Colors colors);
     void write_label(const application::CompletionRowView &row, const core::LayoutRect &area,

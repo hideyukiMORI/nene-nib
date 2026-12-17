@@ -32,9 +32,11 @@ completion_plain_documentation(const CompletionDocumentation &documentation,
 // completion_addition_byte_limit で切る）。無ければ空。
 [[nodiscard]] std::string completion_addition_text(const std::vector<LspTextEdit> &edits);
 
-// 候補の説明の欄の字の列（#2337）。LSP の答えが届いたときに 1 回だけ作る。署名（detail）は
-// language の字句器で 1 回だけ読む（字句器の無い言語は単色）。署名・説明・追加の編集のどれも
-// 無ければ nullptr（欄を出さない）。
+// 候補の説明の欄の字の列（#2337）。整える口はこの 1 本で、入力は生の候補（LSP の答えのまま・
+// 自分で登録するスニペット）。面で選んでいる行が変わったときに、その 1 件だけ controller が呼ぶ
+// （答えの全件を整えない）。署名（detail）は language の字句器で読む（字句器の無い言語は単色）。
+// 自分で登録するスニペットの detail は説明の平文として出す。NUL は整える前に落とす。署名・説明・
+// 追加の編集のどれも無ければ nullptr（欄を出さない）。
 [[nodiscard]] std::shared_ptr<const CompletionNoteText>
 completion_note_text(const CompletionEntry &entry, Language language, DisplayLanguage shown);
 } // namespace nenenib::core
