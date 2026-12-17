@@ -100,6 +100,7 @@ constexpr std::size_t maximum_file_bytes = core::maximum_document_bytes;
     case FileFailure::undecodable:
     case FileFailure::unsupported_utf32:
     case FileFailure::insufficient_memory:
+    case FileFailure::changed_while_reading:
         return "Could not write file";
     }
     std::unreachable();

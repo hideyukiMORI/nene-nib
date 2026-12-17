@@ -4,6 +4,7 @@
 // 読まない。裏の仕事は替え玉が預け、試験が finish で届ける（時計で待たない）。
 #include "CancelCommand.hpp"
 #include "CheckOutsideChanges.hpp"
+#include "CloseTab.hpp"
 #include "DiskState.hpp"
 #include "DocumentReadThread.hpp"
 #include "EditMode.hpp"
@@ -54,6 +55,8 @@ constexpr FileStamp saved_stamp{12, 300};
 // note.txt を "alpha\n" と印 opened_stamp で開く（未保存の変更なし）。
 void open_note(Editing &editing)
 {
+    // 起動の最初の前面化（何も頼まない・追補 4）を先に済ませる。
+    applied(editing.controller(), app::WindowActivated{});
     applied(editing.controller(), app::VisibleLines{vim_visible_lines});
     editing.files().hold_at(note, Bytes{"alpha\n"});
     editing.files().hold_stamp(note, opened_stamp);
@@ -350,6 +353,105 @@ void verify_check_time()
     applied(untitled.controller(), app::WindowActivated{});
     expect(untitled.stamps().checks() == 0, "nothing with a stamp asks nothing");
 }
+
+// 起動の最初の前面化は何も頼まない。2 回目から確かめる（追補 4）。
+void verify_first_activation_is_quiet()
+{
+    Editing editing;
+    applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+    editing.files().hold_at(note, Bytes{"alpha\n"});
+    editing.reads().stamp_at(note, opened_stamp);
+    editing.stamps().hold(note, opened_stamp);
+    applied(editing.controller(), app::OpenDocument{core::FilePath::parse(note).value()});
+    applied(editing.controller(), app::WindowActivated{});
+    expect(editing.stamps().checks() == 0, "the first activation after the start asks nothing");
+    applied(editing.controller(), app::WindowActivated{});
+    expect(editing.stamps().checks() == 1, "the next activation checks the open files");
+}
+
+// 答えの前に対象のタブを閉じて確かめ直しても、残った答えは引いて棚を空にする。棚は空から 1 つ以上に
+// なったときだけ合図を出すので、残すと次の確かめの合図が出ない（レビュー 1）。
+void verify_stale_answer_is_drained()
+{
+    Editing editing;
+    editing.files().hold_at(other, Bytes{"other\n"});
+    applied(editing.controller(), app::OpenDocument{core::FilePath::parse(other).value()});
+    open_note(editing);
+    applied(editing.controller(), app::WindowActivated{});
+    applied(editing.controller(), app::CloseTab{1});
+    applied(editing.controller(), app::CheckOutsideChanges{});
+    editing.stamps().finish();
+    applied(editing.controller(), app::WorkCompleted{});
+    open_note(editing);
+    write_outside(editing, note, "alpha\nfrom outside\n", outside_stamp);
+    applied(editing.controller(), app::WindowActivated{});
+    editing.stamps().finish();
+    applied(editing.controller(), app::WorkCompleted{});
+    expect(editing.stamps().signals() == 2 && worker_reads(editing) == 1,
+           "an answer for a closed tab is drained so the next check signals and is judged");
+}
+
+// 読みを頼んだ後・答えの前に打鍵したら、答えでは読み直さず diverged（本文を失わない）。
+void verify_typed_before_answer()
+{
+    Editing editing;
+    open_note(editing);
+    write_outside(editing, note, "alpha\nfrom outside\n", outside_stamp);
+    activate(editing);
+    applied(editing.controller(), app::InsertText{"typed "});
+    const std::string typed = editing.controller().text().text();
+    finish_reads(editing);
+    expect(editing.controller().text().text() == typed &&
+               active_disk(editing) == DiskState::diverged,
+           "typing before the answer keeps the typed text and marks the tab");
+}
+
+// 読みの失敗: 拒否と decode できないは agreed で黙る。読む前と後で印が違ったら unverified のまま、
+// その場では読み直さず、次の前面化で読み直す（追補 4）。
+void verify_failed_reads()
+{
+    for (const auto failure : {app::FileFailure::access_denied, app::FileFailure::undecodable})
+    {
+        Editing editing;
+        open_note(editing);
+        write_outside(editing, note, "alpha\nfrom outside\n", outside_stamp);
+        activate(editing);
+        editing.reads().fail(editing.reads().requests().back().ticket, failure);
+        applied(editing.controller(), app::WorkCompleted{});
+        expect(active_disk(editing) == DiskState::agreed && !has_message(editing) &&
+                   editing.controller().text().text() == "alpha\n",
+               "a refused or undecodable compare read says nothing and changes nothing");
+    }
+    Editing editing;
+    open_note(editing);
+    write_outside(editing, note, "alpha\nfrom outside\n", outside_stamp);
+    activate(editing);
+    editing.reads().fail(editing.reads().requests().back().ticket,
+                         app::FileFailure::changed_while_reading);
+    applied(editing.controller(), app::WorkCompleted{});
+    applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+    expect(active_disk(editing) == DiskState::unverified && worker_reads(editing) == 1 &&
+               editing.controller().text().text() == "alpha\n",
+           "a file that changed while read stays unverified and is not read again at once");
+    activate(editing);
+    finish_reads(editing);
+    expect(worker_reads(editing) == 2 &&
+               editing.controller().text().text() == "alpha\nfrom outside\n",
+           "the next activation reads it again");
+}
+
+// 外で空になったファイルは、未保存の変更が無くても聞かずには読み直さない（書いている途中かも）。
+void verify_emptied_file_is_not_taken()
+{
+    Editing editing;
+    open_note(editing);
+    write_outside(editing, note, "", outside_stamp);
+    activate(editing);
+    finish_reads(editing);
+    expect(editing.controller().text().text() == "alpha\n" &&
+               active_disk(editing) == DiskState::diverged && has_message(editing),
+           "an emptied file is marked instead of replacing the text");
+}
 } // namespace
 
 void verify_outside_checks()
@@ -364,5 +466,10 @@ void verify_outside_checks()
     verify_own_save_crosses_check();
     verify_held_while_midway();
     verify_check_time();
+    verify_first_activation_is_quiet();
+    verify_stale_answer_is_drained();
+    verify_typed_before_answer();
+    verify_failed_reads();
+    verify_emptied_file_is_not_taken();
 }
 } // namespace nenenib::tests

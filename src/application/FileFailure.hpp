@@ -23,6 +23,8 @@ enum class FileFailure : std::uint8_t
     unsupported_utf32,
     unencodable,
     already_exists,
-    insufficient_memory
+    insufficient_memory,
+    // 外の変更の比べの読みで、読む前と読んだ後の同じハンドルの印が違った（ADR 0202 の追補 4）。
+    changed_while_reading
 };
 } // namespace nenenib::application

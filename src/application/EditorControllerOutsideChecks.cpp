@@ -61,6 +61,7 @@ void EditorController::request_outside_check()
         asked.emplace_back(ids.at(position), document->stamp.value());
     }
     outside_check_.reset();
+    outside_rest_.reset();
     if (targets.empty())
     {
         return;
@@ -70,18 +71,16 @@ void EditorController::request_outside_check()
     ports_.stamps.check(FileStampRequest{ticket, std::move(targets)});
 }
 
+// 頼んだ確かめが無くても棚はいつも空にする。棚は空から 1 つ以上になったときだけ合図を出すので、
+// 古い券（答えの前に対象のタブを閉じた・確かめ直した）を残すと次の確かめの合図が出ない。
 void EditorController::collect_outside_checks()
 {
-    if (!outside_check_.has_value())
-    {
-        return;
-    }
     for (const FileStampBatch &batch : ports_.stamps.collect())
     {
         const std::optional<OutsideCheck> check = std::exchange(outside_check_, std::nullopt);
         if (!check.has_value())
         {
-            return;
+            continue;
         }
         if (batch.ticket != check.value().ticket)
         {
@@ -155,6 +154,12 @@ void EditorController::request_outside_read()
         return;
     }
     const AutosaveId tab = state_.autosave_ids().at(state_.active_tab());
+    // 読んでいる間に変わったタブはその場で読み直さず、次の前面化・確かめ・切り替えを待つ。
+    if (outside_rest_.has_value() && outside_rest_.value() == tab)
+    {
+        return;
+    }
+    outside_rest_.reset();
     if (std::ranges::any_of(outside_reads_,
                             [tab](const OutsideRead &read) { return read.tab == tab; }))
     {
@@ -236,7 +241,11 @@ void EditorController::settle_outside_read(const OutsideRead &read,
     }
     const bool unsaved = save_state_of(state_.document(), state_.history().content_position()) !=
                          core::SaveState::saved;
-    if (!unsaved && core::feature_enabled(state_.settings(), core::EditorFeature::autoread))
+    // 書いている途中の空のファイルに差し替えない（外が 0
+    // バイトで本文が空でなければ聞かずに読まない）。
+    const bool emptied = opened.text.size_bytes() == 0 && state_.text().size_bytes() != 0;
+    if (!unsaved && !emptied &&
+        core::feature_enabled(state_.settings(), core::EditorFeature::autoread))
     {
         reload_from(std::move(opened));
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_outside_reloaded));
@@ -268,6 +277,10 @@ void EditorController::settle_outside_failure(AutosaveId tab, FileFailure failur
             tell_outside(tab, core::UiMessage::notice_outside_diverged);
         }
         mark_disk(tab, document.stamp, DiskState::diverged);
+        return;
+    case FileFailure::changed_while_reading:
+        // 読んでいる間に変わった。答えは捨てて unverified のまま、その場では読み直さない。
+        outside_rest_ = tab;
         return;
     case FileFailure::access_denied:
     case FileFailure::unreadable:

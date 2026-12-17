@@ -15,6 +15,7 @@
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
+#include "OutsideDocumentRead.hpp"
 #include "TemporaryTestDirectory.hpp"
 #include "TextEncoding.hpp"
 #include "Win32CodePageAdapter.hpp"
@@ -47,6 +48,8 @@ constexpr wchar_t large_name[] = L"nib-document-reader-large.txt";
 constexpr char large_path[] = "nib-document-reader-large.txt";
 constexpr wchar_t small_name[] = L"nib-document-reader-small.txt";
 constexpr char small_path[] = "nib-document-reader-small.txt";
+constexpr wchar_t grown_name[] = L"nib-document-reader-grown.txt";
+constexpr wchar_t moved_name[] = L"nib-document-reader-moved.txt";
 constexpr wchar_t oversized_name[] = L"nib-document-reader-oversized.txt";
 constexpr char oversized_path[] = "nib-document-reader-oversized.txt";
 constexpr wchar_t utf16_name[] = L"nib-document-reader-utf16.txt";
@@ -259,10 +262,19 @@ void verify_small_on_worker_when_asked()
     adapters::Win32DocumentReader reads(worker, files, code_pages);
     Arrivals arrived{0};
     reads.bind([&arrived] { arrived.release(); });
+    // ほかの道具が書き込みで開いたままでも読める（共有の読み書き消し・追補 4）。
+    const HANDLE writer = CreateFileW(small_name, GENERIC_WRITE,
+                                      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    expect(writer != INVALID_HANDLE_VALUE, "another tool holds the file open for writing");
     const auto asked = reads.request(app::DocumentReadRequest{
         path_of(small_path), 11, core::outside_compare_bytes, app::DocumentReadThread::worker});
     expect(!asked.has_value(), "a compare read of a small file goes to the worker");
     const auto seen = until_finished(reads, arrived, 11);
+    if (writer != INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(writer);
+    }
     const auto &finished = std::get<app::DocumentReadFinished>(seen.back());
     const auto now = files.stamp(path_of(small_path));
     expect(finished.document.has_value() && finished.document.value().text.line_count() == 4 + 1 &&
@@ -270,6 +282,82 @@ void verify_small_on_worker_when_asked()
                finished.document.value().stamp.value_or(app::FileStamp{}) ==
                    now.value_or(app::FileStamp{1, 1}),
            "the worker read gives the same text and stamp");
+}
+
+// 比べの読みは呼んだスレッドでファイルを開かない: 無いファイルも値なしで返り、答えは worker から
+// not_found で届く（届かないネットワークの経路で UI のスレッドが待たない・追補 4）。
+void verify_outside_never_opens_on_caller()
+{
+    adapters::Win32Worker worker;
+    adapters::Win32FileAdapter files;
+    adapters::Win32CodePageAdapter code_pages;
+    adapters::Win32DocumentReader reads(worker, files, code_pages);
+    Arrivals arrived{0};
+    reads.bind([&arrived] { arrived.release(); });
+    const auto asked = reads.request(
+        app::DocumentReadRequest{path_of("nib-document-reader-none.txt"), 12,
+                                 core::outside_compare_bytes, app::DocumentReadThread::worker});
+    expect(!asked.has_value(), "a compare read of a missing file is not answered on the caller");
+    const auto seen = until_finished(reads, arrived, 12);
+    const auto &finished = std::get<app::DocumentReadFinished>(seen.back());
+    expect(!finished.document.has_value() &&
+               finished.document.error() == app::FileFailure::not_found,
+           "the worker answers not_found");
+}
+
+// 読んでいる間に外で書き足されたら changed_while_reading（答えを捨てさせる）。読んでいる間の置き
+// 換えは断られない（ほかの道具の邪魔をしない）。
+void verify_outside_changed_while_reading()
+{
+    write_sample(grown_name, 2);
+    write_sample(moved_name, 3);
+    adapters::Win32CodePageAdapter code_pages;
+    const app::DocumentReadRequest request{path_of("nib-document-reader-grown.txt"), 13,
+                                           core::outside_compare_bytes,
+                                           app::DocumentReadThread::worker};
+    const auto grown = adapters::outside_document_read(
+        request, code_pages,
+        []
+        {
+            const HANDLE appender =
+                CreateFileW(grown_name, FILE_APPEND_DATA,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            DWORD written = 0;
+            static_cast<void>(WriteFile(appender, "more\n", 5, &written, nullptr));
+            CloseHandle(appender);
+        });
+    expect(!grown.document.has_value() &&
+               grown.document.error() == app::FileFailure::changed_while_reading,
+           "a file appended to while read answers changed_while_reading");
+    // 読んでいる間に、ほかの道具が中身を書き直す（CREATE_ALWAYS で切り詰めて書く）・名前を変えて
+    // 退ける、のどちらも断られない。古典の置き換え（MoveFileEx の REPLACE_EXISTING で開いている名前
+    // へ被せる）は OS が開いているハンドルのある名前を消せないので断る（ADR 0202 の追補 4
+    // の限界）。
+    bool rewritten = false;
+    bool renamed = false;
+    const auto kept = adapters::outside_document_read(
+        request, code_pages,
+        [&rewritten, &renamed]
+        {
+            const HANDLE writer = CreateFileW(
+                grown_name, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            rewritten = writer != INVALID_HANDLE_VALUE;
+            if (rewritten)
+            {
+                DWORD written = 0;
+                static_cast<void>(WriteFile(writer, "new\n", 4, &written, nullptr));
+                CloseHandle(writer);
+            }
+            renamed = MoveFileExW(grown_name, moved_name, MOVEFILE_REPLACE_EXISTING) != 0;
+        });
+    expect(rewritten && renamed, "another tool can rewrite and rename the file while it is read");
+    expect(!kept.document.has_value() &&
+               kept.document.error() == app::FileFailure::changed_while_reading,
+           "a file rewritten while read answers changed_while_reading");
+    DeleteFileW(moved_name);
+    DeleteFileW(grown_name);
 }
 
 // 開く上限（1 GiB）を 1 バイト超えるファイルは、読む前に呼んだスレッドで too_large になる（ADR 0159
@@ -385,6 +473,8 @@ int run_tests()
     write_sample(small_name, 4);
     verify_small_synchronous();
     verify_small_on_worker_when_asked();
+    verify_outside_never_opens_on_caller();
+    verify_outside_changed_while_reading();
     verify_large_on_worker();
     verify_cancelled_on_worker();
     verify_past_open_limit();

@@ -55,9 +55,14 @@ class ScriptedFileStamps final : public nenenib::application::FileStampPort
     {
         stamps_.insert_or_assign(std::move(path), stamp);
     }
-    // 預けた答えを全部、次の collect に載せる。
+    // 預けた答えを全部、次の collect に載せる。製品の棚（FileStampShelf）と同じく、たまりが空から
+    // 1 つ以上になったときだけ合図を数える（引かれずに残った答えがあると次の合図は出ない）。
     void finish()
     {
+        if (outcomes_.empty() && !held_.empty())
+        {
+            ++signals_;
+        }
         for (auto &batch : held_)
         {
             outcomes_.push_back(std::move(batch));
@@ -71,6 +76,10 @@ class ScriptedFileStamps final : public nenenib::application::FileStampPort
     [[nodiscard]] std::size_t collects() const noexcept
     {
         return collects_;
+    }
+    [[nodiscard]] std::size_t signals() const noexcept
+    {
+        return signals_;
     }
     [[nodiscard]] const std::vector<nenenib::application::FileStampRequest> &
     requests() const noexcept
@@ -88,5 +97,6 @@ class ScriptedFileStamps final : public nenenib::application::FileStampPort
     std::vector<nenenib::application::FileStampBatch> outcomes_;
     std::size_t checks_ = 0;
     std::size_t collects_ = 0;
+    std::size_t signals_ = 0;
 };
 } // namespace nenenib::tests

@@ -7,6 +7,7 @@
 #include "DocumentReadPort.hpp"
 #include "DocumentReadRequest.hpp"
 #include "DocumentReadThread.hpp"
+#include "FileFailure.hpp"
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "OpenedDocument.hpp"
@@ -95,6 +96,12 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
                 finish(request.ticket);
             }
         }
+    }
+    // 預けた券を、読みの失敗 failure として次の collect に載せる。
+    void fail(std::uint64_t ticket, nenenib::application::FileFailure failure)
+    {
+        held_.insert_or_assign(ticket, std::unexpected(failure));
+        finish(ticket);
     }
     // 預けた券の結果を次の collect に載せる。
     void finish(std::uint64_t ticket)

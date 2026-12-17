@@ -290,6 +290,7 @@ void verify_failed_save(bool named, FileFailure failure)
     case FileFailure::unencodable:
     case FileFailure::already_exists:
     case FileFailure::insufficient_memory:
+    case FileFailure::changed_while_reading:
         return true;
     }
     return false;
