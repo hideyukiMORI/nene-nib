@@ -228,6 +228,7 @@
 #include "SubstituteQuestion.hpp"
 #include "SubstituteReply.hpp"
 #include "SyntaxStateCache.hpp"
+#include "TabMissReason.hpp"
 #include "TabNamePart.hpp"
 #include "TabReach.hpp"
 #include "TabTipTimer.hpp"
@@ -1898,18 +1899,25 @@ class EditorController final
     [[nodiscard]] bool asked_about_active(const SaveEveryTab &intent);
     // 帯の順に全部のタブを書いて 1 行知らせる（見ているタブの確かめは済んでいる）。
     void write_every_tab(const SaveEveryTab &intent);
-    // 書けなかったタブの知らせの材料（名前の前・名前・名前の後ろ）。名前は named_line が 1 行に
-    // 収まるよう切る。Vim の報せの形（E141・`:w` の失敗の文）は訳さない。
-    using TabMiss = std::tuple<std::string, std::string, std::string>;
+    // 書かずに残したタブ（理由と名前・名前は無題なら帯の 1 始まりの番号）。文にするのは
+    // tab_miss_line の 1 か所で、来た道で形が変わる（`:wa` は Vim の報せ・操作は ui_text の文）。
+    using TabMiss = std::pair<TabMissReason, std::string>;
+    // 知らせの材料（名前の前・名前・名前の後ろ）。名前は named_line が 1 行に収まるよう切る。
+    using TabMissLine = std::tuple<std::string, std::string, std::string>;
     // 帯の位置 1 つ。真は書いた、偽は書く物が無い（保存済み・まだ読んでいない）。answered
-    // は見ている タブが問いの答えで片付いた後（書かず、未保存なら残りに数える）。
+    // は見ているタブが問いの答えで片付いた後（書き直さず、未保存なら答えの道の理由で残す）。
     [[nodiscard]] std::expected<bool, TabMiss> write_tab_at(std::size_t position, bool answered);
+    [[nodiscard]] std::expected<bool, TabMiss> write_active_tab(std::size_t position,
+                                                                bool answered);
     [[nodiscard]] std::expected<bool, TabMiss> write_parked_tab(std::size_t position);
-    [[nodiscard]] TabMiss outside_miss(const core::FilePath &path) const;
-    // 脇のタブの保存の前の確かめ（guarded_save と同じ判定・ADR 0202 の決定 6）。問いは立てず束も
-    // 変えない。書いてよければ値なし。
-    [[nodiscard]] std::optional<OutsideChange> parked_outside_change(const DocumentState &bundle,
-                                                                     const core::FilePath &path);
+    // 書く直前の外の変更の確かめ（guarded_save と同じ判定・ADR 0202 の決定 6）。見ているタブも脇の
+    // タブも自分の番で通す（別の綴りの同じファイルを先に書いた後に黙って上書きしない・#2202 の
+    // レビュー）。問いは立てず状態も変えない。書いてよければ値なし。
+    [[nodiscard]] std::optional<TabMissReason> outside_change_now(const Document &document,
+                                                                  const core::TextBuffer &text,
+                                                                  const core::EditHistory &history,
+                                                                  const core::FilePath &path);
+    [[nodiscard]] TabMissLine tab_miss_line(const TabMiss &miss, bool vim_messages) const;
     void tell_tabs_written(const SaveEveryTab &intent, std::size_t written, std::size_t left,
                            const std::optional<TabMiss> &first_miss);
     [[nodiscard]] bool write_ex_document(const core::ExDocumentRequest &request);
@@ -3005,6 +3013,10 @@ class EditorController final
     // 直さず unverified のまま残す。外すのは次の確かめを頼んだとき（前面化・:checktime・操作）と、
     // ほかの unverified のタブの比べの読みを頼むときだけ。ほかのタブへ移っただけでは外さない。
     std::optional<AutosaveId> outside_rest_;
+    // 見ているタブの外の変更の問いに答えた道が書けなかった・読み直せなかった理由（#2202 の
+    // レビュー 3）。すべてのタブを書く続き（rest）が、答えの後も未保存のタブの文に使って消す。
+    // 答えの意図の入口で消し、失敗したときだけ置く。
+    std::optional<TabMissReason> answer_miss_;
     // 起動の復元で見ていたタブが裏の読みになったとき仮に残した無題と、使った順の順位（追補 1）。
     // そのタブへ切り替えたときに無題を外して順位を当てる。
     std::optional<AutosaveId> restore_untitled_;

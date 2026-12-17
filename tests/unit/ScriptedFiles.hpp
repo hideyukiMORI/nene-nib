@@ -63,7 +63,15 @@ class ScriptedFiles final : public FilePort
     // この経路だけ別の中身を返す（起動引数の複数のファイル）。無い経路は hold の中身を返す。
     void hold_at(std::string path, Bytes content)
     {
-        by_path_.insert_or_assign(std::move(path), std::move(content));
+        by_path_.insert_or_assign(key_of(path), std::move(content));
+    }
+
+    // 別の綴り（junction・subst・8.3 名・UNC と割り当てたドライブ）で同じファイル。綴りが違っても
+    // 中身・印・書いた中身を canonical で共有し、書くたびに中身と印が替わる（印は書いた大きさと
+    // 通し番号）。same_file の答えは変えない（綴りで見分けられなかった形・#2202 のレビュー 1）。
+    void alias(std::string spelling, std::string canonical)
+    {
+        aliases_.insert_or_assign(std::move(spelling), std::move(canonical));
     }
 
     // 文字列が違っても同じファイルと答える組（大文字と小文字の違いなど・ADR 0056 の決定 5）。
@@ -94,7 +102,7 @@ class ScriptedFiles final : public FilePort
     // unreadable（保存の前の確かめは「分からない」として保存を続ける）。
     void hold_stamp(std::string path, std::expected<FileStamp, FileFailure> stamp)
     {
-        stamps_.insert_or_assign(std::move(path), stamp);
+        stamps_.insert_or_assign(key_of(path), stamp);
     }
 
     // 次からの write が成功の値に添える印（書いた後の印）。添えた経路の stamp もこの値に替わる。
@@ -129,7 +137,7 @@ class ScriptedFiles final : public FilePort
     // 経路ごとの最後に書けた中身（書いていなければ値なし・#2202）。
     [[nodiscard]] std::optional<std::string> written_at(std::string_view path) const
     {
-        const auto found = written_by_path_.find(path);
+        const auto found = written_by_path_.find(key_of(path));
         return found == written_by_path_.end() ? std::nullopt : std::optional{found->second};
     }
 
@@ -173,7 +181,7 @@ class ScriptedFiles final : public FilePort
         read_path_ = std::string(path.text());
         read_limit_ = maximum_bytes;
         ++reads_;
-        const auto found = by_path_.find(read_path_);
+        const auto found = by_path_.find(key_of(read_path_));
         const Bytes &held = found == by_path_.end() ? content_ : found->second;
         if (!held)
         {
@@ -220,18 +228,27 @@ class ScriptedFiles final : public FilePort
             written_.append(part);
             written_segments_.push_back(part.size());
         }
+        const std::string key = key_of(written_path_);
+        written_by_path_.insert_or_assign(key, written_);
+        if (aliases_.contains(written_path_))
+        {
+            ++alias_writes_;
+            const FileStamp fresh{written_.size(), 1000U + alias_writes_};
+            by_path_.insert_or_assign(key, Bytes{written_});
+            stamps_.insert_or_assign(key, fresh);
+            return fresh;
+        }
         if (write_stamp_.has_value())
         {
-            stamps_.insert_or_assign(written_path_, write_stamp_.value());
+            stamps_.insert_or_assign(key, write_stamp_.value());
         }
-        written_by_path_.insert_or_assign(written_path_, written_);
         return write_stamp_;
     }
 
     [[nodiscard]] std::expected<FileStamp, FileFailure> stamp(const FilePath &path) const override
     {
         ++stamp_checks_;
-        const auto found = stamps_.find(path.text());
+        const auto found = stamps_.find(key_of(path.text()));
         if (found == stamps_.end())
         {
             return std::unexpected(FileFailure::unreadable);
@@ -261,6 +278,14 @@ class ScriptedFiles final : public FilePort
     }
 
   private:
+    [[nodiscard]] std::string key_of(std::string_view path) const
+    {
+        const auto found = aliases_.find(path);
+        return found == aliases_.end() ? std::string(path) : found->second;
+    }
+
+    std::map<std::string, std::string, std::less<>> aliases_;
+    std::size_t alias_writes_ = 0;
     std::vector<std::string> folders_;
     mutable std::size_t folder_checks_ = 0;
     Bytes content_{std::unexpected(FileFailure::not_found)};

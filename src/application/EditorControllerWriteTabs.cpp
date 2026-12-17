@@ -7,12 +7,15 @@
 #include "DiskState.hpp"
 #include "Document.hpp"
 #include "DocumentState.hpp"
+#include "EditHistory.hpp"
 #include "EditorControllerDetail.hpp"
 #include "FileFailure.hpp"
-#include "OutsideChange.hpp"
+#include "FilePath.hpp"
 #include "OutsideQuestion.hpp"
 #include "SaveDocument.hpp"
 #include "SaveEveryTab.hpp"
+#include "TabMissReason.hpp"
+#include "TextBuffer.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "UnsavedTab.hpp"
@@ -22,6 +25,7 @@
 #include <expected>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 
@@ -33,19 +37,65 @@ using detail::named_line;
 
 namespace
 {
-// EditorController::TabMiss と同じ形（名前の前・名前・名前の後ろ）。
-using Miss = std::tuple<std::string, std::string, std::string>;
-
-// 名前の無いタブ（Vim の E141・番号は帯の位置の 1 始まり・`:b {N}` と同じ数え方）。
-[[nodiscard]] Miss untitled_miss(std::size_t position)
+// 名前の無いタブ（番号は帯の位置の 1 始まり・`:b {N}` と同じ数え方）。
+[[nodiscard]] std::pair<TabMissReason, std::string> untitled_miss(std::size_t position)
 {
-    return {"E141: No file name for buffer ", std::to_string(position + 1), ""};
+    return {TabMissReason::untitled, std::to_string(position + 1)};
 }
 
-// 書けなかったタブ（`:w` の失敗と同じ文の前にファイル名・Vim の `"a.txt" E212: …` の形）。
-[[nodiscard]] Miss write_miss(const core::FilePath &path, FileFailure failure)
+// 書けなかったタブ（文字コードで書けない字は別の理由）。
+[[nodiscard]] std::pair<TabMissReason, std::string> write_miss(const core::FilePath &path,
+                                                               FileFailure failure)
 {
-    return {"\"", std::string(path.file_name()), "\" " + std::string(ex_write_failure(failure))};
+    return {failure == FileFailure::unencodable ? TabMissReason::unencodable
+                                                : TabMissReason::unwritten,
+            std::string(path.file_name())};
+}
+
+// 理由 → ui_text の文（F1 とタブのメニュー・外の変更と読み直しの理由は `:wa` でも同じ文）。
+[[nodiscard]] core::UiMessage miss_message(TabMissReason reason) noexcept
+{
+    switch (reason)
+    {
+    case TabMissReason::untitled:
+        return core::UiMessage::notice_tab_untitled_kept;
+    case TabMissReason::unwritten:
+        return core::UiMessage::notice_tab_unwritten;
+    case TabMissReason::unencodable:
+        return core::UiMessage::notice_tab_unencodable;
+    case TabMissReason::outside_changed:
+        return core::UiMessage::notice_tab_outside_kept;
+    case TabMissReason::outside_missing:
+        return core::UiMessage::notice_outside_missing;
+    case TabMissReason::reload_too_large:
+        return core::UiMessage::notice_reload_too_large;
+    case TabMissReason::reload_unread:
+        return core::UiMessage::dialog_file_unreadable;
+    }
+    std::unreachable();
+}
+
+// `:wa` の Vim の報せの形（訳さない）。値なしは Vim に形の無い理由で、ui_text の文を使う。
+[[nodiscard]] std::optional<std::pair<std::string, std::string>>
+vim_miss_parts(TabMissReason reason)
+{
+    switch (reason)
+    {
+    case TabMissReason::untitled:
+        return std::pair<std::string, std::string>{"E141: No file name for buffer ", ""};
+    case TabMissReason::unwritten:
+        return std::pair<std::string, std::string>{
+            "\"", "\" " + std::string(ex_write_failure(FileFailure::unwritable))};
+    case TabMissReason::unencodable:
+        return std::pair<std::string, std::string>{
+            "\"", "\" " + std::string(ex_write_failure(FileFailure::unencodable))};
+    case TabMissReason::outside_changed:
+    case TabMissReason::outside_missing:
+    case TabMissReason::reload_too_large:
+    case TabMissReason::reload_unread:
+        return std::nullopt;
+    }
+    std::unreachable();
 }
 } // namespace
 
@@ -122,6 +172,12 @@ std::expected<bool, EditorController::TabMiss> EditorController::write_tab_at(st
     {
         return write_parked_tab(position);
     }
+    return write_active_tab(position, answered);
+}
+
+std::expected<bool, EditorController::TabMiss>
+EditorController::write_active_tab(std::size_t position, bool answered)
+{
     if (active_document_view().save_state != core::SaveState::modified)
     {
         return false;
@@ -131,13 +187,23 @@ std::expected<bool, EditorController::TabMiss> EditorController::write_tab_at(st
     {
         return std::unexpected(untitled_miss(position));
     }
-    // 問いの答えの後も未保存のまま（上書きに失敗した）なら、書き直さずに残りに数える。
+    // 問いの答えの後も未保存のまま（上書きに失敗した・読み直しが済んでいない）なら、書き直さず、
+    // 答えの道が残した理由で残りに数える（理由が無ければ外で変わったまま）。
     if (answered)
     {
-        return std::unexpected(outside_miss(path.value()));
+        const TabMissReason reason =
+            std::exchange(answer_miss_, std::nullopt).value_or(TabMissReason::outside_changed);
+        return std::unexpected(TabMiss{reason, std::string(path.value().file_name())});
     }
-    // 確かめは write_tabs の頭で済んでいる。保存の後始末（プレビューの固定・didSave・保存時点）は
-    // 今の保存の 1 本のまま。
+    // 頭の確かめの後に、帯の前のタブが同じファイルを別の綴りで書いたかもしれない。自分の番で
+    // もう一度確かめ、違えば書かずに残す（2 度目の問いは出さない・#2202 のレビュー 1）。
+    const auto changed =
+        outside_change_now(state_.document(), state_.text(), state_.history(), path.value());
+    if (changed.has_value())
+    {
+        return std::unexpected(TabMiss{changed.value(), std::string(path.value().file_name())});
+    }
+    // 保存の後始末（プレビューの固定・didSave・保存時点）は今の保存の 1 本のまま。
     const auto saved = save_document(SaveDocument{path.value(), state_.document().encoding});
     if (!saved)
     {
@@ -164,9 +230,10 @@ EditorController::write_parked_tab(std::size_t position)
     }
     const core::FilePath &path = bundle->document.path.value();
     // 外で変わった・消えたファイルは書かずに残す（D160 の 2・黙って上書きも作り直しもしない）。
-    if (parked_outside_change(*bundle, path).has_value())
+    const auto changed = outside_change_now(bundle->document, bundle->text, bundle->history, path);
+    if (changed.has_value())
     {
-        return std::unexpected(outside_miss(path));
+        return std::unexpected(TabMiss{changed.value(), std::string(path.file_name())});
     }
     const SaveDocument intent{path, bundle->document.encoding};
     const auto written = write_text(bundle->text, bundle->document, intent);
@@ -183,10 +250,11 @@ EditorController::write_parked_tab(std::size_t position)
     return true;
 }
 
-std::optional<OutsideChange> EditorController::parked_outside_change(const DocumentState &bundle,
-                                                                     const core::FilePath &path)
+std::optional<TabMissReason> EditorController::outside_change_now(const Document &document,
+                                                                  const core::TextBuffer &text,
+                                                                  const core::EditHistory &history,
+                                                                  const core::FilePath &path)
 {
-    const Document &document = bundle.document;
     if (!document.stamp.has_value())
     {
         return std::nullopt;
@@ -195,26 +263,39 @@ std::optional<OutsideChange> EditorController::parked_outside_change(const Docum
     if (!stamp)
     {
         // 読めない（拒否など）は書きに進み、書けなければ書けなかった理由を知らせる。
-        return stamp.error() == FileFailure::not_found ? std::optional{OutsideChange::missing}
-                                                       : std::nullopt;
+        return stamp.error() == FileFailure::not_found
+                   ? std::optional{TabMissReason::outside_missing}
+                   : std::nullopt;
     }
     if (stamp.value() == document.stamp.value() && document.disk != DiskState::diverged)
     {
         return std::nullopt;
     }
     const auto disk = compared_disk(path, stamp.value());
-    if (disk.has_value() && matches_saved(disk.value(), bundle.text, bundle.history, document))
+    if (disk.has_value() && matches_saved(disk.value(), text, history, document))
     {
         return std::nullopt;
     }
-    return OutsideChange::changed;
+    return TabMissReason::outside_changed;
 }
 
-EditorController::TabMiss EditorController::outside_miss(const core::FilePath &path) const
+EditorController::TabMissLine EditorController::tab_miss_line(const TabMiss &miss,
+                                                              bool vim_messages) const
 {
-    const auto [before, after] = core::first_slot_split(
-        core::ui_text(core::UiMessage::notice_tab_outside_kept, state_.display_language()));
-    return {std::string(before), std::string(path.file_name()), std::string(after)};
+    const auto &[reason, name] = miss;
+    if (vim_messages)
+    {
+        const auto vim = vim_miss_parts(reason);
+        if (vim.has_value())
+        {
+            return {vim.value().first, name, vim.value().second};
+        }
+    }
+    const std::string_view text = core::ui_text(miss_message(reason), state_.display_language());
+    const auto [before, after] = core::first_slot_split(text);
+    // 名前を差し込む欄の無い文（読み直しの理由）は名前を添えない。
+    const bool slotted = before.size() != text.size();
+    return {std::string(before), slotted ? name : std::string{}, std::string(after)};
 }
 
 // 書けなかったタブがあれば、帯の左から最初の 1 つと残りの数を 1 行で（鳴る・再生を打ち切る）。
@@ -224,7 +305,7 @@ void EditorController::tell_tabs_written(const SaveEveryTab &intent, std::size_t
 {
     if (first_miss.has_value())
     {
-        const auto &[before, name, after] = first_miss.value();
+        const auto [before, name, after] = tab_miss_line(first_miss.value(), intent.vim_messages);
         const std::string others =
             left > 1 ? core::ui_text_filled(core::UiMessage::notice_others,
                                             state_.display_language(), {std::to_string(left - 1)})

@@ -20,6 +20,7 @@
 #include "SaveIdentity.hpp"
 #include "SavedText.hpp"
 #include "Selection.hpp"
+#include "TabMissReason.hpp"
 #include "UiMessage.hpp"
 
 #include <cstdint>
@@ -171,6 +172,10 @@ EditorController::read_now(const core::FilePath &path)
 // 未保存の変更を捨てるかは ui が先に聞いている（`:e!` と F1 の操作・問いの答えは undo で戻せる）。
 void EditorController::accept(const ReloadDocument &intent)
 {
+    if (intent.answering.has_value())
+    {
+        answer_miss_ = std::nullopt;
+    }
     if (answers_other_tab(intent.answering))
     {
         return;
@@ -187,10 +192,15 @@ void EditorController::accept(const ReloadDocument &intent)
         // 64 MiB を超える（読みが裏へ回る）ファイルは段 3 で読み直せるようになる。鐘は鳴らさず
         // 1 行だけ知らせる（無題は Vim の E32 と同じく誤りで、上の reject のまま）。
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reload_too_large));
+        answer_miss_ = intent.answering.has_value() ? std::optional{TabMissReason::reload_too_large}
+                                                    : std::nullopt;
         return;
     }
     if (!read.value())
     {
+        // 読めなかった理由は、すべてのタブを書く続きの文にも使う（#2202 のレビュー 3）。
+        answer_miss_ = intent.answering.has_value() ? std::optional{TabMissReason::reload_unread}
+                                                    : std::nullopt;
         fail(read.value().error());
         return;
     }

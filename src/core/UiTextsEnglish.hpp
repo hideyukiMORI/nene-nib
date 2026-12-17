@@ -771,6 +771,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_tabs_written, "Saved tabs: {0}"},
     {UiMessage::notice_tabs_none_unsaved, "No tab has unsaved changes"},
     {UiMessage::notice_tab_outside_kept, "\"{0}\" changed outside, so it was not saved"},
+    {UiMessage::notice_tab_untitled_kept, "Tab {0} has no name, so it was not saved"},
+    {UiMessage::notice_tab_unwritten, "Could not save \"{0}\""},
+    {UiMessage::notice_tab_unencodable,
+     "\"{0}\" has characters the current encoding cannot hold, so it was not saved"},
     {UiMessage::settings_idle_play_name, "Idle Play"},
     {UiMessage::settings_idle_play_description,
      "After 5 minutes untouched on the start screen, one of the plays turned on below appears (a "

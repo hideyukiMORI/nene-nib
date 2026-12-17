@@ -8,14 +8,18 @@
 #include "AutosaveId.hpp"
 #include "AutosaveTick.hpp"
 #include "ChooseContextMenu.hpp"
+#include "CodePageFailure.hpp"
 #include "ContextMenu.hpp"
 #include "ContextMenuItem.hpp"
+#include "DiskState.hpp"
 #include "Document.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorState.hpp"
 #include "EndSession.hpp"
+#include "FileFailure.hpp"
 #include "FileStamp.hpp"
+#include "FirstFramePresented.hpp"
 #include "NewTab.hpp"
 #include "OpenDocument.hpp"
 #include "OpenTabMenu.hpp"
@@ -34,7 +38,9 @@
 #include "UiTexts.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
+#include "WindowActivated.hpp"
 #include "WindowQuit.hpp"
+#include "WorkCompleted.hpp"
 
 #include <algorithm>
 #include <array>
@@ -121,6 +127,33 @@ void add_tab(Editing &editing, char kind)
     {
         editing.files().hold_at(work(name), Bytes{name + "-outside"});
         editing.files().hold_stamp(work(name), outside_stamp);
+    }
+}
+
+// 性質の試験の外の種類: m は外で消された・e は今の文字コード（cp932）で書けない字がある・d は
+// 保存の形（改行）だけを変えた（本文は "d-orig\n" のまま）。
+void add_other_tab(Editing &editing, char kind)
+{
+    auto &controller = editing.controller();
+    const std::string name(1, kind);
+    editing.files().hold_at(work(name), Bytes{name + (kind == 'd' ? "-orig\n" : "-orig")});
+    editing.files().hold_stamp(work(name), opened_stamp);
+    editing.reads().stamp_at(work(name), opened_stamp);
+    applied(controller, app::OpenDocument{work_path(name)});
+    if (kind == 'd')
+    {
+        static_cast<void>(run_ex(controller, "set ff=dos"));
+        return;
+    }
+    vim_replay(controller, "A!<Esc>");
+    if (kind == 'm')
+    {
+        editing.files().hold_stamp(work(name), std::unexpected(app::FileFailure::not_found));
+    }
+    if (kind == 'e')
+    {
+        static_cast<void>(run_ex(controller, "set fenc=cp932"));
+        editing.code_pages().encode_to(std::unexpected(app::CodePageFailure::unencodable));
     }
 }
 
@@ -216,6 +249,14 @@ void prepare(Editing &editing, std::string_view kinds)
     return true;
 }
 
+// 印を確かめる回数: 名前のある未保存のタブ（f o w）に 1 回ずつ、見ているタブが名前のある未保存なら
+// 頭と自分の番の 2 回（#2202 のレビュー 1）。
+[[nodiscard]] std::size_t stamp_checks_wanted(std::string_view kinds, std::size_t active)
+{
+    const char kind = kind_at(kinds, active);
+    return kind == 'w' || kind == 'f' ? 4U : 3U;
+}
+
 // 見ているタブが外で変わっていないときの 1 つの並び。
 void verify_one_order(std::string_view kinds, std::size_t active, std::string_view command)
 {
@@ -248,9 +289,10 @@ void verify_one_order(std::string_view kinds, std::size_t active, std::string_vi
            "one line names the first tab left from the left and counts the others");
     expect(editing.reads().requests().size() == reads + 1 && unloaded_untouched(editing),
            "only the tab changed outside is read to compare and unloaded tabs are never read");
-    expect(editing.files().stamp_checks() == 3 &&
+    expect(editing.files().stamp_checks() == stamp_checks_wanted(kinds, active) &&
                !controller.delivery().outside_question.has_value(),
-           "each named unsaved tab is checked once and no question is asked for a parked tab");
+           "each named unsaved tab is checked just before its write and no question is asked for "
+           "a parked tab");
     expect(bodies_kept(editing, kinds), "no tab body changes by a single byte");
 }
 
@@ -456,10 +498,171 @@ void verify_tab_menu_save_all()
                chosen.active_tab == 2 && unloaded_untouched(editing),
            "save all from the menu of an unloaded tab writes the others without switching");
 }
+
+// 同じファイルを別の綴りで開いた count 個のタブ（帯の順・本文は "s-orig" に番号）を、見ている
+// タブ active で `:wa`。保存済みと見せたタブの本文は必ずディスクの中身と同じ（#2202 のレビュー 1:
+// 脇を書いた後に見ているタブが黙って上書きしない）。書けるのは帯の左の 1 つだけ。
+void verify_alias_order(std::size_t count, std::size_t active)
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{vim_visible_lines});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    const std::string disk = "C:\\disk\\s.txt";
+    std::vector<std::string> spellings;
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        spellings.push_back("C:\\alias" + std::to_string(index) + "\\s.txt");
+        editing.files().alias(spellings.back(), disk);
+    }
+    editing.files().hold_at(disk, Bytes{"s-orig"});
+    editing.files().hold_stamp(disk, opened_stamp);
+    std::vector<std::size_t> positions;
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        editing.reads().stamp_at(spellings.at(index), opened_stamp);
+        applied(controller, app::OpenDocument{core::FilePath::parse(spellings.at(index)).value()});
+        vim_replay(controller, "A" + std::to_string(index) + "<Esc>");
+        positions.push_back(controller.active_tab());
+    }
+    applied(controller, app::SwitchTab{positions.at(active)});
+    const auto after = run_ex(controller, "wa");
+    const std::optional<std::string> on_disk = editing.files().written_at(disk);
+    std::size_t saved = 0;
+    bool agreed = true;
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        if (after.tabs.at(positions.at(index)).save_state != core::SaveState::saved)
+        {
+            continue;
+        }
+        ++saved;
+        applied(controller, app::SwitchTab{positions.at(index)});
+        agreed = agreed && on_disk == std::optional{vim_body(controller.frame())};
+    }
+    expect(saved == 1 && agreed && on_disk == std::optional<std::string>{"s-orig0"},
+           "with one file under several spellings only the leftmost tab is saved and every tab "
+           "shown saved matches the disk");
+}
+
+void verify_alias_orders()
+{
+    verify_alias_order(2, 0);
+    verify_alias_order(2, 1);
+    for (std::size_t active = 0; active < 3; ++active)
+    {
+        verify_alias_order(3, active);
+    }
+}
+
+// 消された・文字コードで書けない・保存の形だけを変えた脇のタブ。消えたファイルは作り直さず、
+// 書けない字は書かず、形だけの変更は CRLF に写して書く。`:wa` は左から最初の 1 つの文。
+void verify_other_parked_tabs()
+{
+    Editing editing(restored_session(), hold_restored);
+    applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    for (const char kind : std::string_view{"med"})
+    {
+        add_other_tab(editing, kind);
+    }
+    auto &controller = editing.controller();
+    applied(controller, app::SwitchTab{1});
+    const auto after = run_ex(controller, "wa");
+    const std::string others =
+        core::ui_text_filled(core::UiMessage::notice_others, controller.display_language(), {"1"});
+    expect(!editing.files().written_at(work("m")).has_value() &&
+               !editing.files().written_at(work("e")).has_value() &&
+               editing.files().written_at(work("d")) == std::optional<std::string>{"d-orig\r\n"},
+           "a deleted file is not recreated, an unencodable tab is not written and a line ending "
+           "change is written");
+    expect(after.tabs.at(2).save_state == core::SaveState::modified &&
+               after.tabs.at(3).save_state == core::SaveState::modified &&
+               after.tabs.at(4).save_state == core::SaveState::saved &&
+               message(after) == core::ui_text_filled(core::UiMessage::notice_outside_missing,
+                                                      controller.display_language(), {"m.txt"}) +
+                                     others,
+           "the deleted tab is named first and the others are counted");
+}
+
+// 種類を足して見ているタブ a から「すべて保存」を送り、出た 1 行を返す（other は add_other_tab の
+// 種類）。
+[[nodiscard]] std::string operation_miss_line(std::string_view kinds, bool other)
+{
+    Editing editing(restored_session(), hold_restored);
+    prepare(editing, other ? "" : kinds);
+    for (const char kind : other ? kinds : std::string_view{})
+    {
+        add_other_tab(editing, kind);
+    }
+    applied(editing.controller(), app::SwitchTab{1});
+    return message(editing.controller().apply_frame(app::SaveEveryTab{}));
+}
+
+// F1 とタブのメニューの「すべて保存」は、書かなかった理由を ui_text の文で言う（`:wa` の Vim の
+// 報せの形にしない・CNF-016・D82）。
+void verify_operation_miss_texts()
+{
+    const auto first_line = operation_miss_line;
+    const auto language = core::DisplayLanguage::japanese;
+    const std::string one = core::ui_text_filled(core::UiMessage::notice_others, language, {"1"});
+    expect(first_line("u", false) ==
+               core::ui_text_filled(core::UiMessage::notice_tab_untitled_kept, language, {"3"}),
+           "save all names an untitled tab by its place in the band");
+    expect(first_line("fu", false) ==
+               core::ui_text_filled(core::UiMessage::notice_tab_unwritten, language, {"f.txt"}) +
+                   one,
+           "save all says a tab could not be saved");
+    expect(first_line("e", true) ==
+               core::ui_text_filled(core::UiMessage::notice_tab_unencodable, language, {"e.txt"}),
+           "save all says the encoding cannot hold the text");
+}
+
+// 書き手が開いたまま（ADR 0202 の追補 4）で diverged の印の脇のタブは、印が開いたときと同じでも
+// 書かない（中身を比べて外で変わったとして残す）。
+void verify_parked_diverged()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    const std::string note = work("n");
+    applied(controller, app::FirstFramePresented{});
+    applied(controller, app::VisibleLines{vim_visible_lines});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    editing.files().hold_at(note, Bytes{"alpha\n"});
+    editing.files().hold_stamp(note, opened_stamp);
+    editing.reads().stamp_at(note, opened_stamp);
+    editing.stamps().hold(note, opened_stamp);
+    applied(controller, app::OpenDocument{work_path("n")});
+    vim_replay(controller, "Ax<Esc>");
+    editing.files().hold_at(note, Bytes{"alpha\nhalf"});
+    editing.reads().stamp_at(note, outside_stamp);
+    editing.stamps().hold(note, outside_stamp);
+    editing.files().hold_stamp(note, outside_stamp);
+    editing.reads().writer_at(note, true);
+    applied(controller, app::WindowActivated{});
+    editing.stamps().finish();
+    applied(controller, app::WorkCompleted{});
+    editing.reads().finish_all();
+    applied(controller, app::WorkCompleted{});
+    expect(controller.frame().tabs.at(controller.active_tab()).disk == app::DiskState::diverged,
+           "a file held open by a writer marks the unsaved tab diverged");
+    // メモリーマップの書き手は印を動かさない。
+    editing.files().hold_stamp(note, opened_stamp);
+    applied(controller, app::NewTab{});
+    const auto after = run_ex(controller, "wa");
+    expect(!editing.files().written_at(note).has_value() &&
+               message(after) == core::ui_text_filled(core::UiMessage::notice_tab_outside_kept,
+                                                      controller.display_language(), {"n.txt"}),
+           "a parked diverged tab is left unwritten even when its stamp did not move");
+}
 } // namespace
 
 void verify_write_tabs_scope()
 {
+    verify_alias_orders();
+    verify_other_parked_tabs();
+    verify_operation_miss_texts();
+    verify_parked_diverged();
     verify_tab_menu_save_all();
     verify_quit_keeps_session();
     verify_parked_saved();

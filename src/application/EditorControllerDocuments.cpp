@@ -44,6 +44,7 @@
 #include "SessionEnd.hpp"
 #include "SessionTab.hpp"
 #include "SplitLayout.hpp"
+#include "TabMissReason.hpp"
 #include "TabReach.hpp"
 #include "TabRecency.hpp"
 #include "TabTitle.hpp"
@@ -1332,6 +1333,10 @@ void EditorController::accept(const SaveDocument &intent)
 {
     // 外の変更の確かめ（ADR 0202 の決定 6）。問いを立てたら書かない（ui が聞いて答えを送る）。
     // 問いの答えが別のタブに届いたら何もしない（#2166 のレビュー m1）。
+    if (intent.answering.has_value())
+    {
+        answer_miss_ = std::nullopt;
+    }
     if (answers_other_tab(intent.answering) || !guarded_save(intent))
     {
         return;
@@ -1339,6 +1344,12 @@ void EditorController::accept(const SaveDocument &intent)
     const auto saved = save_document(intent);
     if (!saved)
     {
+        // 問いの答えの上書きが書けなかった理由は、すべてのタブを書く続きの文にも使う（#2202）。
+        if (intent.answering.has_value())
+        {
+            answer_miss_ = saved.error() == FileFailure::unencodable ? TabMissReason::unencodable
+                                                                     : TabMissReason::unwritten;
+        }
         fail(saved.error());
     }
 }
