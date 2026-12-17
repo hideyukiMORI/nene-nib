@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 ebeaaa78243069110c08feda5a0a550ec07124f3b8ddce6d3ac20103b0285938 / 7777 fixtures
+// fixtures.json: sha256 05189353cb747b5091c7fdf26c4449b576fc4bf6348cfa3264fac3306596fe56 / 7779 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7777> vim_fixtures{{
+constexpr std::array<VimFixture, 7779> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7789,6 +7789,8 @@ constexpr std::array<VimFixture, 7777> vim_fixtures{{
     {"ex-goto-offset", "a\n  bb\nあいう\nd", ":.+2go<CR>", "a\n  bb\nあいう\nd", 2, 1, "", "", std::nullopt},
     {"ex-goto-jump-back", "a\n  bb\nあいう\nd", "jj:go 5<CR>``", "a\n  bb\nあいう\nd", 3, 1, "", "", std::nullopt},
     {"ex-goto-comment", "a\n  bb\nあいう\nd", ":got 3 \"c<CR>", "a\n  bb\nあいう\nd", 2, 1, "", "", std::nullopt},
+    {"ex-mark-ke-is-mark-e", "a\n  bb\n\tccc\nd", "jj:ke<CR>gg`e", "a\n  bb\n\tccc\nd", 3, 2, "", "", std::nullopt},
+    {"ex-mark-ke-in-global", "a\n  bb\n\tccc\nd", ":g/b/ke<CR>gg`e", "a\n  bb\n\tccc\nd", 2, 3, "", "", std::nullopt},
 }};
 } // namespace nenenib::tests
 // clang-format on

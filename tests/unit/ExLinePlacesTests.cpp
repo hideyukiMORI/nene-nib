@@ -86,8 +86,9 @@ void verify_mark_text()
            "a character that is not a mark name is E191");
     expect(placed_fails("mark! a", ExFailure::no_bang_allowed), ":mark! is E477");
     expect(placed_of("m 3").verb == ExLineVerb::move_lines &&
-               !core::lines_command("ke").has_value(),
-           ":m stays :move and :ke is not :k");
+               placed_of("ke").mark == std::optional<char>{'e'} &&
+               !core::lines_command("keepmarks").has_value(),
+           ":m stays :move, :ke marks e and only :kee... is another command (:keepmarks)");
 }
 
 void verify_goto_and_align_text()
@@ -223,8 +224,95 @@ void verify_read_forms()
     empty.files().hold_at("blank.txt", Bytes{std::string{"\n"}});
     vim_normal(empty.controller(), ":r empty.txt<CR>");
     expect(whole_vim_body(empty.controller()) == "a\nb", "an empty file adds no line");
-    vim_normal(empty.controller(), ":r blank.txt<CR>");
+    vim_normal(empty.controller(), "gg:r blank.txt<CR>");
     expect(whole_vim_body(empty.controller()) == "a\n\nb", "a file of one newline adds one line");
+}
+
+// `:r` の読み先の形（#2320 のレビュー）: Shift_JIS・改行の違う文書とファイル・フォルダ・日本語と
+// 空白の名前。実ファイルの名前と読みは adapters の
+// NibAdapterTests（verify_resolved_japanese_name）。
+void verify_read_sources()
+{
+    Editing japanese;
+    open_vim_document(japanese, "a\nb");
+    japanese.files().hold_at("sjis.txt", Bytes{std::string("\x93\xFA\x96\x7B\r\n")});
+    japanese.code_pages().decode_to(std::string("\u65e5\u672c\r\n"));
+    vim_normal(japanese.controller(), ":r sjis.txt<CR>");
+    expect(whole_vim_body(japanese.controller()) == "a\n\u65e5\u672c\nb",
+           "a Shift_JIS file is read through the code page, the line break of the file dropped");
+    Editing lf;
+    open_vim_document(lf, "a\nb");
+    lf.files().hold_at("crlf.txt", Bytes{std::string{"x\r\ny\r\n"}});
+    vim_normal(lf.controller(), ":r crlf.txt<CR>");
+    static_cast<void>(
+        lf.controller().apply_frame(app::SaveDocument{sample_path(), core::TextEncoding::utf8}));
+    expect(lf.files().written() == "a\nx\ny\nb",
+           "a CRLF file read into an LF document keeps the document's LF");
+    Editing folder;
+    open_vim_document(folder, "a\nb");
+    folder.files().hold_at("some-folder", Bytes{std::unexpected(app::FileFailure::unreadable)});
+    expect(!notice_of(folder.controller(), ":r some-folder<CR>").empty() &&
+               whole_vim_body(folder.controller()) == "a\nb",
+           "a folder is refused with one notice and the text stays");
+    Editing named;
+    open_vim_document(named, "a\nb");
+    named.files().hold_at("\u8aad\u307f\u8fbc\u307f \u898b\u672c.txt", Bytes{std::string{"x\ny"}});
+    expect(notice_of(named.controller(), ":r \u8aad\u307f\u8fbc\u307f\\ \u898b\u672c.txt<CR>")
+                   .empty() &&
+               whole_vim_body(named.controller()) == "a\nx\ny\nb",
+           "a name with Japanese and an escaped space is read");
+}
+
+// `:r` の後の u と、空のファイルのキャレット（窓の Vim 9.1 で測った答え）。
+void verify_read_undo_and_empty()
+{
+    const std::string text = "a\n  bb\nccc\nd";
+    for (const char *keys :
+         {"gg:$r other.txt<CR>u", "jj:$r other.txt<CR>u", "gg:2,3r other.txt<CR>u",
+          "G:2,3r other.txt<CR>u", "jjj:2,3r other.txt<CR>u"})
+    {
+        Editing editing;
+        open_vim_document(editing, text);
+        editing.files().hold_at("other.txt", Bytes{std::string{"r1\r\n  r2\r\nr3\r\n"}});
+        vim_normal(editing.controller(), keys);
+        expect(whole_vim_body(editing.controller()) == text &&
+                   caret_at(editing.controller().frame(), 4, 1),
+               (std::string("u after ") + keys + " lands on the line under the block").c_str());
+    }
+    const std::string indented = "a\n  bb\nccc\n  d";
+    const std::array<std::array<std::string_view, 3>, 4> moves{
+        {{"j", ":r empty.txt<CR>", "3,1"},
+         {"G", ":r empty.txt<CR>", "4,3"},
+         {"gg", ":0r empty.txt<CR>", "1,1"},
+         {"gg", ":1r empty.txt<CR>", "2,3"}}};
+    for (const auto &move : moves)
+    {
+        Editing editing;
+        open_vim_document(editing, indented);
+        editing.files().hold_at("empty.txt", Bytes{std::string{}});
+        vim_normal(editing.controller(), std::string(move.at(0)) + std::string(move.at(1)));
+        const auto &caret = editing.controller().frame().caret.position;
+        expect(whole_vim_body(editing.controller()) == indented &&
+                   std::to_string(caret.line.value) + "," + std::to_string(caret.column.value) ==
+                       move.at(2),
+               (std::string("an empty file moves the caret like Vim: ") + std::string(move.at(1)))
+                   .c_str());
+    }
+}
+
+// マークの番地は `:go` で E16（ADR 0168 の ADDR_OTHER）。`:ke` の字面は verify_goto_and_align_text
+// の隣。
+void verify_goto_marks()
+{
+    Editing editing;
+    open_vim_document(editing, "a\n  bb\n\tccc\nd");
+    auto &controller = editing.controller();
+    expect(notice_of(controller, "jmagg:'ago<CR>") == "E16: Invalid range" &&
+               caret_at(controller.frame(), 1, 1),
+           ":'ago is E16 and the caret stays");
+    expect(notice_of(controller, "jVj<Esc>gg:'>go<CR>") == "E16: Invalid range" &&
+               caret_at(controller.frame(), 1, 1),
+           ":'>go is E16 and the caret stays");
 }
 
 void verify_read_failures()
@@ -281,6 +369,9 @@ void verify_ex_line_places()
     verify_align_limit();
     verify_read_lines();
     verify_read_forms();
+    verify_read_sources();
+    verify_read_undo_and_empty();
+    verify_goto_marks();
     verify_read_failures();
 }
 } // namespace nenenib::tests

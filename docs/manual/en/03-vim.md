@@ -356,7 +356,7 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). Nib refuses `:retab` inside `:g`.
 - Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
 - Nib refuses a command joined after `:k` `:ma` `:go` `:ce` `:ri` `:le` `:r` with `|`. Nib also refuses `:go` and `:r` inside `:g`.
-- `:go` counts the bytes of the text from the start. Unlike Vim, it does not count the line breaks of the saved form (`:set ff=`) or a BOM.
+- `:go` counts the bytes of the text from the start. Unlike Vim, it does not count the line breaks of the saved form (`:set ff=`).
 - `:r` refuses a bare `:r` and `:r !{cmd}`. A file larger than 64 MiB cannot be read in yet (Nib shows a one-line notice).
 - A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 

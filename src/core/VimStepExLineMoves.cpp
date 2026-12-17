@@ -313,7 +313,12 @@ using UndoBlock = std::pair<std::size_t, std::size_t>;
                        ex_landing_column(body.substr(0, first_end))};
     VimStep step{ex_rested(state), VimInsertAt{at, std::move(utf8), caret, EditBoundary::separate}};
     const std::array<UndoBlock, 1> blocks{UndoBlock{dest, 0}};
-    step.restore = undo_caret(view, blocks);
+    // `:r` は u_save の前にキャレットを動かさない（`:t` は行き先へ動かす）ので、塊 (dest, dest + 1)
+    // にキャレットの行が入るときだけキャレットを残し、それ以外は塊の下の行（本文の外なら最後の
+    // 行）の最初の非空白へ戻る（`:$r` の後の u を窓の Vim で実測）。
+    const std::size_t caret_line = text.line_containing(view.selection.caret).value;
+    const std::size_t below = std::min(undone_line(blocks, caret_line), text.line_count());
+    step.restore = below == caret_line ? view.selection.caret : landing_of(text, below);
     return step;
 }
 
@@ -877,11 +882,15 @@ VimStep ex_lines_read(const VimState &state, const VimEditorView &view,
     {
         return refused(state, line.error());
     }
-    // 空のファイルは入れる行が無い（Vim の readfile は 0 行を読んで本文を変えない）。最後の行の
+    // 空のファイルは入れる行が無い（Vim の readfile は 0 行を読んで本文を変えない）。キャレットは
+    // 次の行（最後の行なら最後の行）の最初の非空白へ動く（窓の Vim 9.1 で測った）。最後の行の
     // 改行は行の終わりで、行を足さない。
     if (body.empty())
     {
-        return VimStep{ex_rested(state), VimNoEffect{}};
+        const std::size_t next = std::min(line.value().second + 1, view.text.line_count());
+        return VimStep{ex_rested(state),
+                       VimMoveTo{Offset{view.text.line_start(LineNumber{next}).value +
+                                        ex_landing_column(view.text.line_text(LineNumber{next}))}}};
     }
     return read_lines(state, view, line.value().second,
                       body.ends_with('\n') ? body.substr(0, body.size() - 1) : body);

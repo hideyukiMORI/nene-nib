@@ -7775,5 +7775,7 @@
   {"name":"ex-goto-large-range","text":"a\n  bb\nあいう\nd","keys":":100go<CR>"},
   {"name":"ex-goto-offset","text":"a\n  bb\nあいう\nd","keys":":.+2go<CR>"},
   {"name":"ex-goto-jump-back","text":"a\n  bb\nあいう\nd","keys":"jj:go 5<CR>``"},
-  {"name":"ex-goto-comment","text":"a\n  bb\nあいう\nd","keys":":got 3 \"c<CR>"}
+  {"name":"ex-goto-comment","text":"a\n  bb\nあいう\nd","keys":":got 3 \"c<CR>"},
+  {"name":"ex-mark-ke-is-mark-e","text":"a\n  bb\n\tccc\nd","keys":"jj:ke<CR>gg`e"},
+  {"name":"ex-mark-ke-in-global","text":"a\n  bb\n\tccc\nd","keys":":g/b/ke<CR>gg`e"}
 ]

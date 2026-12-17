@@ -95,6 +95,14 @@ goto_count(const VimEditorView &view, const ExLinesRequest &request)
     {
         return 1;
     }
+    // 番地は行でない数（ADDR_OTHER）なので、マークの番地は Vim と同じく E16 で断る。
+    for (const ExAddress &address : request.range.value().addresses)
+    {
+        if (address.base == ExAddressBase::mark)
+        {
+            return std::unexpected(VimSearchNoticeKind::invalid_range);
+        }
+    }
     return detail::ex_count_resolved(view, request.range.value());
 }
 } // namespace

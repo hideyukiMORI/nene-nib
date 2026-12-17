@@ -4,8 +4,12 @@
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
 #include "FileStampAt.hpp"
+#include "FileWriteMode.hpp"
+
+#include <windows.h>
 
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace nenenib::tests::adapters
@@ -64,11 +68,32 @@ void verify_file_stamps(Expect expect, nenenib::adapters::win32::Win32FileAdapte
     expect(!directory.has_value() && directory.error() == FileFailure::unreadable,
            "a folder has no file stamp");
 }
+// `:r {file}`（#2320）が引く名前:
+// 日本語と空白の入った相対名も、解いた名前で書いたバイトを同じ名前で 読み戻せる。
+void verify_japanese_name(Expect expect, nenenib::adapters::win32::Win32FileAdapter &files)
+{
+    const FilePath input = stamp_path("nib-adapter-files/../nib-adapter-files/読み込み 見本.txt");
+    const auto absolute = files.resolve(input);
+    expect(absolute.has_value() && absolute.value().file_name() == "読み込み 見本.txt",
+           "a name with Japanese and a space resolves with the name kept");
+    if (!absolute.has_value())
+    {
+        return;
+    }
+    const std::string_view bytes = "\x82\xa0";
+    const auto written =
+        files.write(absolute.value(), bytes, nenenib::application::FileWriteMode::create_new);
+    const auto read = files.read(input, 16);
+    expect(written.has_value() && read.has_value() && read.value().view() == bytes,
+           "the Japanese name reads back the bytes written through the resolved name");
+    expect(DeleteFileW(L"nib-adapter-files/読み込み 見本.txt") != 0, "remove our created file");
+}
 } // namespace
 
 void verify_file_identity(Expect expect, nenenib::adapters::win32::Win32FileAdapter &files)
 {
     verify_same_file(expect, files);
     verify_file_stamps(expect, files);
+    verify_japanese_name(expect, files);
 }
 } // namespace nenenib::tests::adapters

@@ -670,9 +670,10 @@ moving_command(std::string_view text, std::string_view name)
 
 std::optional<std::expected<ExLinesRequest, ExFailure>> lines_command(std::string_view text)
 {
-    // `:k{x}` は名前と引数の間の空白が要らない（Vim の find_ex_command の特例・`:ke` で始まる名前は
-    // `:keepmarks` などの別の命令）。
-    if (text.starts_with('k') && !text.substr(1).starts_with('e'))
+    // `:k{x}` は名前と引数の間の空白が要らない（Vim の find_ex_command の特例・`:kee`
+    // で始まる名前は
+    // `:keepmarks` などの別の命令・`:ke` は マーク e を置く）。
+    if (text.starts_with('k') && !text.substr(1).starts_with("ee"))
     {
         return mark_argument(text.substr(1));
     }
