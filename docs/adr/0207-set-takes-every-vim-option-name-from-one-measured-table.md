@@ -45,4 +45,8 @@ Nib の `:set` は自分の知る二十数個の名前のほかを全部断り�
 
 ## 追補（2026-12-17・まとめ枝 60・#2358）
 
-- `autoread`（短い名前 `ar`）は #2327（ADR 0202 の決定 8）が `features=` の名前と `:set` の切り替えの行（`switch_options`）で効く物にしたので、表の扱いを reserved から **active** に移した（`eng/vim-option-treatments.json`・生成物 `VimOptionTable.hpp`）。数は active 25・reserved 58。`:set autoread` `noautoread` は「Not supported yet」と言わずに今までの道が効かせる。`features=` の名前で Vim の名前と同じ物は、ほかに `wrap` `autoindent` `list` `clipboard`（どれも active）だけで、reserved のまま残る物は無い。
+- `autoread`（短い名前 `ar`）は #2327（ADR 0202 の決定 8）が `features=` の名前と `:set` の切り替えの行（`switch_options`）で効く物にしたので、表の扱いを reserved から **active** に移した（`eng/vim-option-treatments.json`・生成物 `VimOptionTable.hpp`）。数は active 25・reserved 58（下の #2356 の `showcmd` と合わせた木では active 26・reserved 57）。`:set autoread` `noautoread` は「Not supported yet」と言わずに今までの道が効かせる。`features=` の名前で Vim の名前と同じ物は、ほかに `wrap` `autoindent` `list` `clipboard`（どれも active）だけで、reserved のまま残る物は無い。
+
+## 追補（2026-12-17・#2356・施主決定 D159・D170 の (4)）: `showcmd` は active
+
+- `showcmd`（`sc`）を `eng/vim-option-treatments.json` の reserved から active へ移した（表は `--header` で作り直した・active 25・reserved 58）。今までの道の真偽の表（`ExSetCommand.cpp` の `switch_options`）に短い名前 `sc` つきの行を足し、値は `features=` の名前 `showcmd`（既定オン・Vim と同じ）に置く。`set showcmd` `nosc` `sc!` `invsc` `sc?` は他の真偽と同じ道。見た目と字の作り方は ADR 0161 の 2026-12-17 の追補。

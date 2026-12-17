@@ -99,6 +99,7 @@ constexpr std::string_view off_prefix = "no_";
     case EditorFeature::snippet_tab_vim:
     case EditorFeature::auto_import:
     case EditorFeature::autoread:
+    case EditorFeature::show_command:
         return feature_cost(feature).default_on;
     }
     std::unreachable();
@@ -154,6 +155,7 @@ void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexc
     case EditorFeature::snippet_tab_vim:
     case EditorFeature::auto_import:
     case EditorFeature::autoread:
+    case EditorFeature::show_command:
         return;
     }
     std::unreachable();

@@ -829,6 +829,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_autoread_description,
      "When an open file changes outside and has no unsaved changes, reload it without asking "
      "(saving still asks when it is off)"},
+    {UiMessage::settings_show_command_name, "Show Pending Keys"},
+    {UiMessage::settings_show_command_description,
+     "In Vim mode, show the keys typed so far (2d, \"a) and the size of the VISUAL selection "
+     "at the right of the status bar"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},
