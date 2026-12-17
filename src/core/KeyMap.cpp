@@ -3,6 +3,7 @@
 #include "Offset.hpp"
 #include "Utf8.hpp"
 #include "VimCharacter.hpp"
+#include "VimKeyNames.hpp"
 #include "VimKeyNotation.hpp"
 #include "VimStep.hpp"
 
@@ -355,6 +356,40 @@ std::expected<VimKey, KeyMapFailure> parse_map_leader(std::string_view text)
         return std::unexpected(KeyMapFailure::bad_leader);
     }
     return std::move(keys).value().front();
+}
+
+std::optional<std::string_view> unknown_key_name(std::string_view text)
+{
+    std::size_t at = 0;
+    while (at < text.size())
+    {
+        const auto length = name_length(text.substr(at));
+        if (length == 0)
+        {
+            ++at;
+            continue;
+        }
+        const auto name = text.substr(at, length);
+        if (std::ranges::find(leader_names, name) == leader_names.end() &&
+            !vim_key_of_name(name).has_value())
+        {
+            return name;
+        }
+        at += length;
+    }
+    return std::nullopt;
+}
+
+std::vector<std::string_view> known_key_names()
+{
+    std::vector<std::string_view> names;
+    names.reserve(vim_key_names.size() + 1);
+    for (const auto &key : vim_key_names)
+    {
+        names.push_back(key.text);
+    }
+    names.push_back(leader_names.front());
+    return names;
 }
 
 std::expected<KeyMap, KeyMapFailure> key_map_of(const EditorSettings &settings)

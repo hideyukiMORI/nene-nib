@@ -50,6 +50,11 @@ map_row_of(VimModeSet modes, std::string_view lhs, std::string_view rhs, bool re
 // 本文の右クリックのメニューの Vim の鍵の列も読む（ADR 0078 の追補 #1051）。
 [[nodiscard]] std::expected<std::vector<VimKey>, KeyMapFailure>
 vim_keys_of_notation(std::string_view text);
+// 鍵の記法の文字列で、最初の知らない `<名前>`（鍵の名前の表にも `<leader>` にも無い・ADR 0206 の
+// 決定 6・#2326）。読み手は vim_keys_of_notation と同じ。どれも知っていれば値なし。
+[[nodiscard]] std::optional<std::string_view> unknown_key_name(std::string_view text);
+// 知らない名前の候補に並べる鍵の名前（鍵の名前の表の順と `<leader>`）。
+[[nodiscard]] std::vector<std::string_view> known_key_names();
 // 設定の `maps` と `mapleader` から表を作る（`<leader>` はここで展開する）。
 [[nodiscard]] std::expected<KeyMap, KeyMapFailure> key_map_of(const EditorSettings &settings);
 

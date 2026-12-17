@@ -1,4 +1,6 @@
 #include "ExResult.hpp"
+#include "ExArgumentRanges.hpp"
+#include "ExSetText.hpp"
 #include "PaneDimension.hpp"
 #include "PaneResize.hpp"
 #include "PaneResizeStep.hpp"
@@ -85,12 +87,12 @@ using detail::switch_request;
 using detail::window_option;
 [[nodiscard]] std::string_view trimmed(std::string_view text)
 {
-    const auto first = text.find_first_not_of(' ');
+    const auto first = text.find_first_not_of(" \t");
     if (first == std::string_view::npos)
     {
         return {};
     }
-    return text.substr(first, text.find_last_not_of(' ') - first + 1);
+    return text.substr(first, text.find_last_not_of(" \t") - first + 1);
 }
 
 [[nodiscard]] DisplayText theme_message(const EditorSettings &settings, Appearance appearance)
@@ -1740,7 +1742,8 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
 [[nodiscard]] bool takes_the_rest(std::string_view text) noexcept
 {
     const auto stop = std::ranges::find_if(
-        text, [](char letter) { return letter == ' ' || letter == '=' || letter == ':'; });
+        text,
+        [](char letter) { return detail::ex_set_blank(letter) || letter == '=' || letter == ':'; });
     const std::string_view head = text.substr(0, static_cast<std::size_t>(stop - text.begin()));
     const auto whole = long_name_of(head);
     return (whole.has_value() && whole.value() == "guifont") || head == "root";
@@ -1750,7 +1753,8 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
 [[nodiscard]] std::size_t argument_length(std::string_view text) noexcept
 {
     std::size_t end = 0;
-    while (end < text.size() && (text[end] != ' ' || (end > 0 && text[end - 1] == '\\')))
+    while (end < text.size() &&
+           (!detail::ex_set_blank(text[end]) || (end > 0 && text[end - 1] == '\\')))
     {
         ++end;
     }
@@ -2478,10 +2482,10 @@ unranged_command(std::string_view text, const EditorSettings &settings, const Ex
     {
         return std::move(edited).value();
     }
-    const auto space = text.find(' ');
+    const auto space = text.find_first_of(" \t");
     const auto name = text.substr(0, space);
-    const auto argument =
-        space == std::string_view::npos ? std::string_view{} : trimmed(text.substr(space + 1));
+    const auto argument = detail::ex_uncommented(
+        space == std::string_view::npos ? std::string_view{} : trimmed(text.substr(space + 1)));
     if (name == "colorscheme")
     {
         return colorscheme(argument, settings, window.system_appearance, themes);
@@ -2841,7 +2845,10 @@ std::expected<ExResult, ExEvaluationFailure> evaluate_ex(std::string_view text,
     {
         return std::unexpected(ExFailure::too_long);
     }
-    if (!validate_utf8(text) || has_control_character(text))
+    // Tab を読むのは `:set` 系と `:colorscheme` だけ（引数の区切り・#2326）。
+    const bool tabs = detail::ex_reads_tabs(text, is_set_command);
+    if (!validate_utf8(text) ||
+        has_control_character(tabs ? detail::ex_without_tabs(text) : std::string(text)))
     {
         return std::unexpected(ExFailure::invalid_text);
     }
@@ -2859,6 +2866,55 @@ std::expected<ExResult, ExEvaluationFailure> evaluate_ex(std::string_view text,
         return std::move(ranged).value();
     }
     return unranged_command(text, settings, window, themes);
+}
+
+namespace
+{
+// text の中の部分 part の範囲（part は text の部分列・#2326）。
+[[nodiscard]] OffsetRange range_within(std::string_view text, std::string_view part) noexcept
+{
+    const auto begin = static_cast<std::size_t>(part.data() - text.data());
+    return OffsetRange{Offset{begin}, Offset{begin + part.size()}};
+}
+
+// 範囲の無い 1 命令の名前と引数（unranged_command と同じ分け方）。範囲つきの行は値なし。
+[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>>
+unranged_parts(std::string_view text)
+{
+    if (range_length(text) != 0)
+    {
+        return std::nullopt;
+    }
+    const auto space = text.find_first_of(" \t");
+    const auto argument = detail::ex_uncommented(
+        space == std::string_view::npos ? std::string_view{} : trimmed(text.substr(space + 1)));
+    return std::pair{text.substr(0, space), argument};
+}
+} // namespace
+
+std::optional<std::vector<OffsetRange>> ex_set_argument_ranges(std::string_view text)
+{
+    const auto parts = unranged_parts(trimmed(text));
+    if (!parts.has_value() || !is_set_command(parts.value().first))
+    {
+        return std::nullopt;
+    }
+    std::vector<OffsetRange> ranges;
+    for (const std::string_view argument : set_arguments(parts.value().second))
+    {
+        ranges.push_back(range_within(text, argument));
+    }
+    return ranges;
+}
+
+std::optional<OffsetRange> ex_colorscheme_argument_range(std::string_view text)
+{
+    const auto parts = unranged_parts(trimmed(text));
+    if (!parts.has_value() || parts.value().first != "colorscheme")
+    {
+        return std::nullopt;
+    }
+    return range_within(text, parts.value().second);
 }
 
 std::vector<std::string> ex_command_candidates(const ThemeCatalog &themes)
