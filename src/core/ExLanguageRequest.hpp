@@ -2,14 +2,13 @@
 
 #include "Language.hpp"
 
-#include <optional>
-
 namespace nenenib::core
 {
-// `:set filetype=<名前>` `:set ft=<名前>` と `:set filetype?` `:set ft?`（ADR 0154 の決定 4）。
-// language は選んだ言語で、空は「今の値を知らせる」問い。今の値は文書を持つ controller が答える。
+// `:set filetype=<名前>` `:set ft=<名前>`（ADR 0154 の決定 4）。language は選んだ言語で、置くのは
+// 文書を持つ controller。`?` の問いは評価が ExWindowState.document
+// から答え、要求にしない（#2355）。
 struct ExLanguageRequest
 {
-    std::optional<Language> language;
+    Language language;
 };
 } // namespace nenenib::core

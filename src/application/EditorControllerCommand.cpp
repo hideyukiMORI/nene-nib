@@ -8,6 +8,7 @@
 #include "CommandPalette.hpp"
 #include "DisplayLanguageNames.hpp"
 #include "DisplayText.hpp"
+#include "Document.hpp"
 #include "DocumentByteLimit.hpp"
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
@@ -15,6 +16,7 @@
 #include "ExAddress.hpp"
 #include "ExAddressBase.hpp"
 #include "ExDocumentRequest.hpp"
+#include "ExDocumentValues.hpp"
 #include "ExEvaluationFailure.hpp"
 #include "ExLineRequest.hpp"
 #include "ExLineVerb.hpp"
@@ -1568,12 +1570,17 @@ EditorController::executed_ex(std::string_view text)
 std::expected<core::ExResult, core::ExEvaluationFailure>
 EditorController::evaluated_ex(std::string_view text) const
 {
+    // 文書の値の問い（`:set ft?` `ff?` `fenc?` `display?`）は評価がここから答える（#2355）。
+    const Document &document = state_.document();
+    const core::ExDocumentValues values{state_.language(), document.encoding,
+                                        save_line_ending_of(document, state_.line_ending()),
+                                        state_.display()};
     return core::evaluate_ex(text, state_.settings(),
                              core::ExWindowState{state_.appearance(), state_.vim().highlight,
                                                  state_.vim().incsearch, state_.vim().wrapscan,
                                                  state_.vim_indent(), given_fonts(),
                                                  window_memory_.restore, state_.vim_whichwrap(),
-                                                 state_.vim().joinspaces},
+                                                 state_.vim().joinspaces, values},
                              state_.themes());
 }
 

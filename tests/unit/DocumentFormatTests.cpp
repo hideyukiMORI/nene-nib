@@ -10,8 +10,11 @@
 #include "DocumentFormatKind.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
+#include "EditorFeature.hpp"
 #include "EditorIntent.hpp"
 #include "ExResult.hpp"
+#include "ExWindowState.hpp"
+#include "FeatureCosts.hpp"
 #include "FileFailure.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
@@ -151,10 +154,18 @@ void verify_format_ex_parse()
     expect(ending.has_value() && ending.value().kind == core::DocumentFormatKind::line_ending &&
                ending.value().chosen == core::DocumentFormat{core::LineEnding::crlf},
            "set ff=dos chooses CRLF");
-    const auto asked = format_of("set fileformat?");
-    expect(asked.has_value() && asked.value().kind == core::DocumentFormatKind::line_ending &&
-               !asked.value().chosen.has_value(),
-           "set fileformat? asks for the current value");
+    // 問いは要求にせず、評価に渡した今の文書の値から答える（#2355）。
+    core::ExWindowState window{core::Appearance::dark};
+    window.document.line_ending = core::LineEnding::lf;
+    window.document.encoding = core::TextEncoding::shift_jis;
+    const auto asked =
+        core::evaluate_ex("set fileformat?", core::default_editor_settings(), window);
+    const auto encoding_asked =
+        core::evaluate_ex("set fenc?", core::default_editor_settings(), window);
+    expect(asked.has_value() && !asked.value().format.has_value() &&
+               asked.value().message.text() == "fileformat=unix" && encoding_asked.has_value() &&
+               encoding_asked.value().message.text() == "fileencoding=cp932",
+           "set fileformat? answers the current value of the document");
     const auto unknown = core::evaluate_ex("set fenc=latin1", core::default_editor_settings(),
                                            core::Appearance::dark);
     expect(!unknown.has_value(), "an encoding outside the closed set is refused");
@@ -310,6 +321,45 @@ void verify_format_ex_answers()
            "an unknown name is refused with E474");
 }
 
+// #2355: 文書の値の問いとほかの設定を 1 行に並べても両方通る（Vim 9.1 の `-es` の実測:
+// `set ff list` `set list ff` は fileformat を答えて list を効かせ、`set ff sw=4 list` は sw
+// も置く。 `set ft? ff?` は 2 つを答える。途中の誤り（`set ff foo list`）は E518
+// で止まり、後ろは効かない）。 答えが 2 つ以上のときは `:set sw? ts?` と同じく 1 行に並べる。`set
+// display?` も値を答える。
+void verify_format_mixed_set_lines()
+{
+    Editing editing;
+    open_held(editing, "a\nb");
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    const auto listed = [](const app::EditorFrame &frame)
+    { return core::feature_enabled(frame.settings, core::EditorFeature::list); };
+    static_cast<void>(run_ex(editing, "set nolist"));
+    const auto both = run_ex(editing, "set ff list");
+    expect(notice(both) == "fileformat=unix list=on" && listed(both),
+           "set ff list answers the line ending and turns list on");
+    static_cast<void>(run_ex(editing, "set nolist"));
+    const auto after = run_ex(editing, "set list ff");
+    expect(notice(after) == "list=on fileformat=unix" && listed(after),
+           "set list ff turns list on and answers the line ending");
+    static_cast<void>(run_ex(editing, "set nolist"));
+    const auto three = run_ex(editing, "set ff sw=4 list");
+    expect(notice(three) == "fileformat=unix shiftwidth=4 list=on" && listed(three) &&
+               notice(run_ex(editing, "set sw?")) == "shiftwidth=4",
+           "set ff sw=4 list answers and places both settings");
+    expect(notice(run_ex(editing, "set ft? ff?")) ==
+               notice(run_ex(editing, "set ft?")) + " fileformat=unix",
+           "set ft? ff? answers both on one line like set sw? ts?");
+    static_cast<void>(run_ex(editing, "set nolist"));
+    const auto stopped = run_ex(editing, "set ff foo list");
+    expect(notice(stopped).starts_with("E518") && !listed(stopped),
+           "an unknown name in the middle stops the line before list");
+    expect(notice(run_ex(editing, "set display?")) == "display=text",
+           "set display? answers the display form");
+    static_cast<void>(run_ex(editing, "set display=grid"));
+    expect(notice(run_ex(editing, "set display? ff?")) == "display=grid fileformat=unix",
+           "set display? follows the chosen form");
+}
+
 // 決定 2 の (a)・(c): 面は閉じた enum の全部で、選択は今の値、今の値に印。選ぶと意図。
 void verify_format_palette()
 {
@@ -428,6 +478,7 @@ void verify_document_format_contracts()
     verify_format_unencodable();
     verify_format_same_form_is_free();
     verify_format_ex_answers();
+    verify_format_mixed_set_lines();
     verify_format_palette();
     verify_lists_skip_composition_and_close_lines();
     verify_format_tabs_carry_the_form();

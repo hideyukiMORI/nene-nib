@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Appearance.hpp"
+#include "ExDocumentValues.hpp"
 #include "FontFamilies.hpp"
 #include "VimIndent.hpp"
 #include "VimSearchHighlight.hpp"
@@ -35,5 +36,7 @@ struct ExWindowState
     // 'joinspaces'（#2367・D178・wrapscan と同じく保存しない窓の記憶・Vim と同じく既定は真）。
     // `js!` `invjs` の反転と `js?` の問いが今の値を読む。
     bool joinspaces = true;
+    // 今の文書の値（#2355）。`:set ft?` `ff?` `fenc?` `display?` の問いがここから答える。
+    ExDocumentValues document{};
 };
 } // namespace nenenib::core

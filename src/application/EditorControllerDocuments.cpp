@@ -465,10 +465,7 @@ bool EditorController::answer_current_value(const core::ExResult &result)
 
 void EditorController::answer_language(const core::ExLanguageRequest &request)
 {
-    if (request.language.has_value())
-    {
-        accept(SelectLanguage{request.language.value()});
-    }
+    accept(SelectLanguage{request.language});
     state_ = state_.with_command_message(
         core::DisplayText::parse("filetype=" + std::string(core::language_name(state_.language())))
             .value());
@@ -485,28 +482,11 @@ void EditorController::answer_syntax(const core::ExSyntaxRequest &request)
         core::DisplayText::parse(state_.syntax_enabled() ? "syntax=on" : "syntax=off").value());
 }
 
-// `:set fenc=` `:set ff=` は意図 SelectDocumentFormat で置き、Vim と同じく何も出さない。`?` は今の
-// 値を Vim の名前で 1 行知らせる（ADR 0010 の追補 #1049 の決定 2 の (b)）。
+// `:set fenc=` `:set ff=` は意図 SelectDocumentFormat で置き、Vim と同じく何も出さない（ADR 0010 の
+// 追補 #1049 の決定 2 の (b)）。`?` の問いは評価が ExWindowState.document から答える（#2355）。
 void EditorController::answer_format(const core::ExFormatRequest &request)
 {
-    if (request.chosen.has_value())
-    {
-        accept(SelectDocumentFormat{request.chosen.value()});
-        return;
-    }
-    const Document &document = state_.document();
-    std::string message;
-    switch (request.kind)
-    {
-    case core::DocumentFormatKind::encoding:
-        message = "fileencoding=" + std::string(core::encoding_option_name(document.encoding));
-        break;
-    case core::DocumentFormatKind::line_ending:
-        message = "fileformat=" + std::string(core::line_ending_option_name(
-                                      save_line_ending_of(document, state_.line_ending())));
-        break;
-    }
-    state_ = state_.with_command_message(core::DisplayText::parse(message).value());
+    accept(SelectDocumentFormat{request.chosen});
 }
 
 // `:set clipboard=` は無名と OS の同期を設定に置いて保存し（settings.v8・ADR 0051 の 2026-12-09

@@ -13,6 +13,7 @@
 #include "ExFailure.hpp"
 #include "ExLanguageRequest.hpp"
 #include "ExResult.hpp"
+#include "ExWindowState.hpp"
 #include "FilePath.hpp"
 #include "Language.hpp"
 #include "LanguageTable.hpp"
@@ -457,16 +458,19 @@ void verify_ex_evaluation()
         expect(result.has_value() && !result.value().settings.has_value(),
                ":set filetype= does not touch the settings");
         const auto request = language_request(command);
-        expect(request.has_value() && request.value_or(core::ExLanguageRequest{}).language ==
-                                          std::optional{Language::markdown},
+        expect(request.has_value() &&
+                   request.value_or(core::ExLanguageRequest{}).language == Language::markdown,
                ":set filetype= and :set ft= carry the language");
     }
+    // 問いは要求にせず、評価に渡した今の文書の言語から答える（#2355）。
+    core::ExWindowState window{core::Appearance::dark};
+    window.document.language = Language::markdown;
     for (const std::string_view command : {"set filetype?", "set ft?"})
     {
-        const auto request = language_request(command);
-        expect(request.has_value() &&
-                   !request.value_or(core::ExLanguageRequest{Language::c}).language.has_value(),
-               ":set filetype? asks for the current language");
+        const auto asked = core::evaluate_ex(command, core::default_editor_settings(), window);
+        expect(asked.has_value() && !asked.value().language.has_value() &&
+                   asked.value().message.text() == "filetype=markdown",
+               ":set filetype? answers the current language");
     }
     for (const std::string_view command :
          {"set filetype=nim", "set ft=Markdown", "set ft=", "set ft=c++", "set filetype=py"})
