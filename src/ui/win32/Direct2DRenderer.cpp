@@ -1573,7 +1573,11 @@ void Direct2DRenderer::draw_line(const application::EditorFrame &frame, const Bo
     {
         fill(row, frame.palette.current_line);
     }
-    draw_row_number(frame, pane, line.number, top, line.window.active);
+    draw_row_number(frame, pane, line.number, top);
+    if (line.window.active)
+    {
+        draw_giant_mark(frame, body, top);
+    }
     const core::LayoutRect area = line_area(body, line);
     context_->PushAxisAlignedClip(to_rect(body.content), D2D1_ANTIALIAS_MODE_ALIASED);
     if (line.composed.has_value())
@@ -1634,7 +1638,7 @@ void Direct2DRenderer::draw_grid_row(GridPainter &painter, const application::Ed
     }
     if (row.row == 0)
     {
-        draw_row_number(frame, pane, row.number, top, false);
+        draw_row_number(frame, pane, row.number, top);
     }
     GridRowCanvas canvas{
         core::LayoutRect{body.content.left, top, body.content.right, bottom},

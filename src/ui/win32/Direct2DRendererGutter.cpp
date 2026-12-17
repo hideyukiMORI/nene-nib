@@ -31,29 +31,36 @@ gutter_number_area(core::LayoutRect cell, core::GutterAlignment alignment, std::
 } // namespace
 
 void Direct2DRenderer::draw_row_number(const application::EditorFrame &frame, const BodyPane &pane,
-                                       core::LineNumber number, std::int32_t top, bool giant)
+                                       core::LineNumber number, std::int32_t top)
 {
-    // Zen では行番号の欄が無い（幅 0 の欄に文字組みを作らない・`»` も左の余白に出さない）。
+    // Zen では行番号の欄が無い（幅 0 の欄に文字組みを作らない）。
     if (frame.zen == core::ZenMode::on)
     {
         return;
     }
     const auto &body = pane.body;
-    const auto bottom = top + body.line_height;
-    const auto padding = gutter_padding(frame.settings);
     const bool current = pane.role == PaneRole::active && number == pane.caret.position.line;
     const auto label =
         core::gutter_label(number, pane.caret.position.line, frame.settings.relativenumber);
-    write_gutter(label.text, label.alignment,
-                 gutter_number_area({body.gutter.left, top, body.gutter.right, bottom},
-                                    label.alignment, padding),
-                 current ? frame.palette.text : frame.palette.gutter);
-    // 巨大な行の印は行番号の隣の 1 文字（ADR 0139 の決定 2）。行番号の右の余白に置く。
-    if (giant)
+    write_gutter(
+        label.text, label.alignment,
+        gutter_number_area({body.gutter.left, top, body.gutter.right, top + body.line_height},
+                           label.alignment, gutter_padding(frame.settings)),
+        current ? frame.palette.text : frame.palette.gutter);
+}
+
+// 巨大な行の印は行番号の隣の 1 文字（ADR 0139 の決定 2）。行番号の右の余白に置く。Zen では欄が
+// 無いので描かない（左の余白に出さない）。
+void Direct2DRenderer::draw_giant_mark(const application::EditorFrame &frame,
+                                       const core::BodyLayout &body, std::int32_t top)
+{
+    if (frame.zen == core::ZenMode::on)
     {
-        write_gutter(giant_mark, core::GutterAlignment::trailing,
-                     core::LayoutRect{body.gutter.right - padding, top, body.gutter.right, bottom},
-                     frame.palette.giant_mark);
+        return;
     }
+    write_gutter(giant_mark, core::GutterAlignment::trailing,
+                 core::LayoutRect{body.gutter.right - gutter_padding(frame.settings), top,
+                                  body.gutter.right, top + body.line_height},
+                 frame.palette.giant_mark);
 }
 } // namespace nenenib::ui::win32

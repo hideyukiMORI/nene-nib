@@ -34,15 +34,11 @@ constexpr float estimated_column_em = 0.6F;
     return bottom - to_pixels(zen_line_lift_dips + zen_line_height_dips, dpi);
 }
 
-// 本文の上端。12% の空きを 48〜160 DIP に収め、本文が 5 行入らなければ floor まで詰める。
-[[nodiscard]] std::int32_t body_top(LayoutRect client, std::int32_t floor, std::int32_t bottom,
-                                    std::uint32_t dpi, std::int32_t line_height) noexcept
+// 本文の上の空き（client の上端から）。窓の高さの 12% を 48〜160 DIP に収める。
+[[nodiscard]] std::int32_t top_space(LayoutRect client, std::uint32_t dpi) noexcept
 {
-    const std::int32_t wanted = client.top + std::clamp((height_of(client) * zen_top_percent) / 100,
-                                                        to_pixels(zen_top_least_dips, dpi),
-                                                        to_pixels(zen_top_most_dips, dpi));
-    const std::int32_t room = std::max(bottom - (zen_least_rows * line_height), floor);
-    return std::min(wanted, room);
+    return std::clamp((height_of(client) * zen_top_percent) / 100,
+                      to_pixels(zen_top_least_dips, dpi), to_pixels(zen_top_most_dips, dpi));
 }
 
 // 帯の右端の幅 0 の矩形。
@@ -67,7 +63,10 @@ BodyLayout zen_body(LayoutRect client, std::uint32_t dpi, FontSize font_size,
     const std::int32_t floor = client.top + band.top;
     const std::int32_t bottom =
         std::max(line_top(client.bottom, dpi) - to_pixels(zen_line_gap_dips, dpi), floor);
-    const std::int32_t top = body_top(client, floor, bottom, dpi, whole.line_height);
+    // 本文が 5 行入らなければ上の空きを floor まで詰める。
+    const std::int32_t top =
+        std::min(client.top + top_space(client, dpi),
+                 std::max(bottom - (zen_least_rows * whole.line_height), floor));
     const std::int32_t rows = (bottom - top) / whole.line_height;
     return BodyLayout{.band = LayoutRect{left, top, left + text, bottom},
                       .gutter = LayoutRect{left, top, left, bottom},

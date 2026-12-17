@@ -55,6 +55,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace nenenib::tests
 {
@@ -479,6 +480,35 @@ void verify_repeated_escapes()
            "a held Esc in vim is not the second Esc either");
 }
 
+// 1 バイトずつ数えた字数（8 バイトずつの数えと比べる元）。
+[[nodiscard]] std::size_t plain_count(std::string_view view)
+{
+    std::size_t plain = 0;
+    for (const char byte : view)
+    {
+        const auto unit = static_cast<unsigned char>(byte);
+        plain += ((unit & 0xC0U) != 0x80U && unit != '\n' && unit != '\r') ? 1U : 0U;
+    }
+    return plain;
+}
+
+// 8 バイトずつの数えと 1 バイトずつの数えが、どのバイトとどの位置の始まりでも同じ。
+void verify_word_count()
+{
+    std::string every;
+    for (int value = 0; value < 3 * 256; ++value)
+    {
+        every.push_back(static_cast<char>(value % 256));
+    }
+    bool same = true;
+    for (std::size_t start = 0; start < 16; ++start)
+    {
+        const std::string_view view = std::string_view(every).substr(start);
+        same = same && core::character_count(view) == plain_count(view);
+    }
+    expect(same, "the word-at-a-time count matches the byte-at-a-time count");
+}
+
 // 字数は改行を除くコードポイント。Zen の間だけ数え、1 MiB を超える本文では出さない（決定 7）。
 void verify_zen_characters()
 {
@@ -518,6 +548,7 @@ void verify_zen_scope()
     verify_zen_restart_restores();
     verify_zen_tree_key_does_nothing();
     verify_repeated_escapes();
+    verify_word_count();
     verify_zen_characters();
 }
 } // namespace nenenib::tests

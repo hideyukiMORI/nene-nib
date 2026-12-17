@@ -513,10 +513,12 @@ class Direct2DRenderer final
     void draw_grid_row(GridPainter &painter, const application::EditorFrame &frame,
                        const BodyPane &pane, const application::GridRowView &row);
     [[nodiscard]] std::int32_t gutter_padding(const core::EditorSettings &settings) const;
-    // 行の最初の画面行の行番号と、巨大な行の印 `»`（giant・ADR 0139 の決定 2）。Zen では欄が無い
+    // 行の最初の画面行の行番号と、巨大な行の印 `»`（ADR 0139 の決定 2）。Zen では欄が無い
     // ので描かない（ADR 0208 の決定 5・翻訳単位は Direct2DRendererGutter.cpp）。
     void draw_row_number(const application::EditorFrame &frame, const BodyPane &pane,
-                         core::LineNumber number, std::int32_t top, bool giant);
+                         core::LineNumber number, std::int32_t top);
+    void draw_giant_mark(const application::EditorFrame &frame, const core::BodyLayout &body,
+                         std::int32_t top);
     [[nodiscard]] std::int32_t body_guide_key_width(const application::EditorFrame &frame);
     // 案内の文脈と鍵の幅（起動画面が出ている frame は hidden・ADR 0172 の決定 1）。
     [[nodiscard]] core::GuideRequest guide_request(const application::EditorFrame &frame);

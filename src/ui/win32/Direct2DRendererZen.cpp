@@ -34,8 +34,18 @@ namespace
 // 下の 1 行の項目の間（ASCII の空白・CNF-016 は日本語の空白も拒む）。
 constexpr std::string_view zen_line_gap = "    ";
 
-// モード（Vim のときだけ）・行・録画中のマクロを並べた 1 行（決定 6）。字数は右に別に書く（決定
-// 7）。
+// 3 桁ごとに `,` で区切った数（選ばれた絵の「2,184 字」）。
+[[nodiscard]] std::string grouped(std::size_t value)
+{
+    std::string digits = std::to_string(value);
+    for (auto at = digits.size(); at > 3; at -= 3)
+    {
+        digits.insert(at - 3, 1, ',');
+    }
+    return digits;
+}
+
+// モード（Vim のときだけ）・行・字数・録画中のマクロを並べた 1 行（決定 6・9）。
 [[nodiscard]] std::string zen_line_text(const application::EditorFrame &frame)
 {
     std::string text;
@@ -46,6 +56,13 @@ constexpr std::string_view zen_line_gap = "    ";
     }
     text.append(core::ui_text_filled(core::UiMessage::status_zen_line, frame.language,
                                      {std::to_string(frame.caret.position.line.value)}));
+    // 字数は行の右（決定 9・選ばれた絵の「5 行目　2,184 字」）。1 MiB を超える本文では値が無い。
+    if (frame.zen_characters.has_value())
+    {
+        text.append(zen_line_gap);
+        text.append(core::ui_text_filled(core::UiMessage::status_zen_characters, frame.language,
+                                         {grouped(frame.zen_characters.value())}));
+    }
     if (frame.recording.has_value())
     {
         text.append(zen_line_gap);
@@ -142,13 +159,5 @@ void Direct2DRenderer::draw_zen_line(const application::EditorFrame &frame,
         break;
     }
     write_status(zen_line_text(frame), guide_note_format_.Get(), line.band, frame.palette.muted);
-    // 字数は 1 行の右（決定 7）。1 MiB を超える本文では値が無く、出さない。
-    if (frame.zen_characters.has_value())
-    {
-        write_right(core::ui_text_filled(core::UiMessage::status_zen_characters, frame.language,
-                                         {std::to_string(frame.zen_characters.value())}),
-                    guide_note_format_.Get(), core::command_row_label(line.band, dpi_),
-                    frame.palette.muted);
-    }
 }
 } // namespace nenenib::ui::win32
