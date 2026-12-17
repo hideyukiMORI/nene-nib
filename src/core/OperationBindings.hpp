@@ -225,6 +225,8 @@ inline constexpr std::array<OperationBinding, 109> operation_bindings{{
     {EditorOperation::reload_snippets, OperationModes::both, std::nullopt},
     // 外の変更を確かめる（#2327・ADR 0202 の決定 8）。鍵なし。
     {EditorOperation::check_outside_changes, OperationModes::both, std::nullopt},
+    // すべて保存（#2202・D160 の 4）。鍵なし。
+    {EditorOperation::save_all, OperationModes::both, std::nullopt},
 }};
 
 // 鍵とモード → 操作。表を上から見て、鍵が同じでモードに効く最初の行。値なしは「割り当てが無い」。

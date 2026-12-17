@@ -2066,6 +2066,7 @@ class EditorController final
     void copy_tab_name_at(std::size_t tab, TabNamePart part);
     void save_tab_at(std::size_t tab);
     void save_tab_as_at(std::size_t tab);
+    void save_all_at(std::size_t tab);
     void close_tab_at(std::size_t tab);
     void close_tabs_beside_at(std::size_t tab);
     void close_tabs_right_at(std::size_t tab);

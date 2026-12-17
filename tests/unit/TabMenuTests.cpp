@@ -67,14 +67,16 @@ using core::EditorOperation;
 using core::TabMenuSituation;
 
 // 項目の順と区切り線（施主決定 D98: エクスプローラーで場所を開く・パスをコピー・ファイル名をコピー
-// ｜保存・名前を付けて保存｜閉じる・ほかのタブを閉じる・右のタブを閉じる）。
+// ｜保存・名前を付けて保存・すべて保存（D160 の 4・#2202）｜閉じる・ほかのタブを閉じる・右のタブを
+// 閉じる）。
 using OrderRow = std::pair<EditorOperation, bool>;
-constexpr std::array<OrderRow, 8> tab_order{{
+constexpr std::array<OrderRow, 9> tab_order{{
     {EditorOperation::reveal_in_explorer, false},
     {EditorOperation::copy_path, false},
     {EditorOperation::copy_file_name, false},
     {EditorOperation::save, true},
     {EditorOperation::save_as, false},
+    {EditorOperation::save_all, false},
     {EditorOperation::close_tab, true},
     {EditorOperation::close_other_tabs, false},
     {EditorOperation::close_right_tabs, false},
@@ -84,23 +86,25 @@ constexpr std::size_t reveal_row = 0;
 constexpr std::size_t copy_path_row = 1;
 constexpr std::size_t copy_name_row = 2;
 constexpr std::size_t save_row = 3;
-constexpr std::size_t close_row = 5;
-constexpr std::size_t close_others_row = 6;
-constexpr std::size_t close_right_row = 7;
+constexpr std::size_t save_all_row = 5;
+constexpr std::size_t close_row = 6;
+constexpr std::size_t close_others_row = 7;
+constexpr std::size_t close_right_row = 8;
 
-// 様子 → 8 項目の使える / 使えない（tab_order の順）。
-using EnabledRow = std::pair<TabMenuSituation, std::array<bool, 8>>;
+// 様子 → 9 項目の使える / 使えない（tab_order の順）。すべて保存は全部のタブに効くので、どの
+// タブで開いても使える。
+using EnabledRow = std::pair<TabMenuSituation, std::array<bool, 9>>;
 constexpr std::array<EnabledRow, 5> enabled_rows{{
     // 名前があって読んであり、ほかと右にタブがある: 全部。
-    {{true, true, true, true}, {true, true, true, true, true, true, true, true}},
+    {{true, true, true, true}, {true, true, true, true, true, true, true, true, true}},
     // 無題: パスの 3 つが薄い。保存は使える（名前を付けて保存へ）。
-    {{false, true, true, true}, {false, false, false, true, true, true, true, true}},
+    {{false, true, true, true}, {false, false, false, true, true, true, true, true, true}},
     // まだ読んでいない: 保存の 2 つが薄い（変更が無い）。パスの 3 つは読まずに使える。
-    {{true, false, true, false}, {true, true, true, false, false, true, true, false}},
+    {{true, false, true, false}, {true, true, true, false, false, true, true, true, false}},
     // 1 つだけのタブ: ほかと右を閉じるが薄い。閉じるは使える（最後のタブで窓を閉じる・D21）。
-    {{true, true, false, false}, {true, true, true, true, true, true, false, false}},
+    {{true, true, false, false}, {true, true, true, true, true, true, true, false, false}},
     // 右端のタブ: 右を閉じるだけ薄い。
-    {{true, true, true, false}, {true, true, true, true, true, true, true, false}},
+    {{true, true, true, false}, {true, true, true, true, true, true, true, true, false}},
 }};
 
 void verify_tab_order()
@@ -140,9 +144,10 @@ void verify_tab_keys()
     expect(core::tab_menu_key(EditorOperation::save, core::EditMode::vim) == "Ctrl+S" &&
                core::tab_menu_key(EditorOperation::close_tab, core::EditMode::vim) == "Ctrl+F4",
            "vim shows the keys that close and save in vim");
-    for (const auto operation : {EditorOperation::reveal_in_explorer, EditorOperation::copy_path,
-                                 EditorOperation::copy_file_name, EditorOperation::close_other_tabs,
-                                 EditorOperation::close_right_tabs})
+    for (const auto operation :
+         {EditorOperation::reveal_in_explorer, EditorOperation::copy_path,
+          EditorOperation::copy_file_name, EditorOperation::save_all,
+          EditorOperation::close_other_tabs, EditorOperation::close_right_tabs})
     {
         expect(core::tab_menu_key(operation, core::EditMode::ordinary).empty() &&
                    core::tab_menu_key(operation, core::EditMode::vim).empty(),
@@ -154,10 +159,10 @@ void verify_tab_layout()
 {
     const auto layout = core::context_menu_layout(core::ContextMenuRequest{
         100, 40, core::LayoutRect{0, 0, 800, 600}, 40, 30, 96, core::ContextMenuKind::tab});
-    // 上下の空き 4 + 8 行 × 30 + 区切り 2 本 × (4 + 1 + 4)。
-    expect(layout.row_count == 8 && layout.separator_count == 2 &&
-               core::height_of(layout.panel) == 4 + (8 * 30) + (2 * 9) + 4,
-           "the tab menu is as tall as its 8 rows and 2 separators");
+    // 上下の空き 4 + 9 行 × 30 + 区切り 2 本 × (4 + 1 + 4)。
+    expect(layout.row_count == 9 && layout.separator_count == 2 &&
+               core::height_of(layout.panel) == 4 + (9 * 30) + (2 * 9) + 4,
+           "the tab menu is as tall as its 9 rows and 2 separators");
     expect(layout.panel.left == 100 && layout.panel.top == 40 &&
                layout.rows.at(save_row).top == layout.rows.at(save_row - 1).bottom + 9 &&
                layout.rows.at(close_row).top == layout.rows.at(close_row - 1).bottom + 9,
@@ -244,7 +249,7 @@ void verify_tab_open()
     applied(controller, app::OpenTabMenu{50, 40, 0});
     const auto view = menu_of(controller);
     expect(controller.context_menu_active() && view.kind == core::ContextMenuKind::tab &&
-               view.rows.size() == 8 && view.x == 50 && view.y == 40,
+               view.rows.size() == 9 && view.x == 50 && view.y == 40,
            "a right click on a tab opens the tab menu at the point");
     expect(view.rows.at(reveal_row).name == "エクスプローラーで場所を開く" &&
                view.rows.at(save_row).key == "Ctrl+S" && view.rows.at(close_row).key == "Ctrl+W" &&

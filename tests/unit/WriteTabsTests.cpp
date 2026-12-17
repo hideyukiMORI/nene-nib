@@ -7,6 +7,9 @@
 
 #include "AutosaveId.hpp"
 #include "AutosaveTick.hpp"
+#include "ChooseContextMenu.hpp"
+#include "ContextMenu.hpp"
+#include "ContextMenuItem.hpp"
 #include "Document.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
@@ -16,6 +19,7 @@
 #include "FileStamp.hpp"
 #include "NewTab.hpp"
 #include "OpenDocument.hpp"
+#include "OpenTabMenu.hpp"
 #include "OutsideChange.hpp"
 #include "SaveDocument.hpp"
 #include "SaveEveryTab.hpp"
@@ -25,6 +29,7 @@
 #include "SessionEnd.hpp"
 #include "SessionTab.hpp"
 #include "SwitchTab.hpp"
+#include "TabMenuSituation.hpp"
 #include "TestSupport.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
@@ -35,6 +40,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -422,10 +428,30 @@ void verify_quit_keeps_session()
     expect(written.has_value() && written.value().tabs.size() == 4 && written.value().active == 2,
            "the closed window lists every tab to restore, unloaded tabs included");
 }
+
+// タブのメニューの「すべて保存」は、まだ読んでいないタブで開いても読まずに全部のタブに効き、
+// 切り替えない（`:wa` と同じ 1 本・D160 の 4）。
+void verify_tab_menu_save_all()
+{
+    Editing editing(restored_session(), hold_restored);
+    prepare(editing, "w");
+    auto &controller = editing.controller();
+    const auto items = core::tab_menu_items(core::TabMenuSituation{true, false, true, true});
+    const auto row = std::ranges::find(items, core::EditorOperation::save_all,
+                                       &core::ContextMenuItem::operation);
+    expect(row != items.end() && row->enabled, "the tab menu lists save all, enabled everywhere");
+    applied(controller, app::OpenTabMenu{50, 40, 0});
+    const auto chosen = controller.apply_frame(
+        app::ChooseContextMenu{static_cast<std::size_t>(std::distance(items.begin(), row))});
+    expect(editing.files().written_at(work("w")) == std::optional<std::string>{"w-orig!"} &&
+               chosen.active_tab == 2 && unloaded_untouched(editing),
+           "save all from the menu of an unloaded tab writes the others without switching");
+}
 } // namespace
 
 void verify_write_tabs_scope()
 {
+    verify_tab_menu_save_all();
     verify_quit_keeps_session();
     verify_parked_saved();
     verify_clean_runs();

@@ -216,6 +216,9 @@ enum class UiMessage : std::uint16_t
     // 外の変更を確かめる（#2327・ADR 0202 の決定 8・`:checktime`）。
     operation_check_outside_changes_name,
     operation_check_outside_changes_description,
+    // すべて保存（#2202・施主決定 D160 の 4）。
+    operation_save_all_name,
+    operation_save_all_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,

@@ -100,6 +100,7 @@ inline constexpr std::array<OperationReading, 87> operation_readings{{
     {EditorOperation::open_snippet_folder, "すにぺっとのふぉるだをひらく"},
     {EditorOperation::reload_snippets, "すにぺっとをよみなおす"},
     {EditorOperation::check_outside_changes, "そとのへんこうをたしかめる"},
+    {EditorOperation::save_all, "すべてほぞん"},
 }};
 
 // 操作の読み。switch ではなく表を引く。

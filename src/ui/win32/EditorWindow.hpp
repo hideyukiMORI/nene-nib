@@ -680,6 +680,7 @@ class EditorWindow final
     void run_open_snippet_folder();
     void run_reload_snippets();
     void run_check_outside_changes();
+    void run_save_all();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

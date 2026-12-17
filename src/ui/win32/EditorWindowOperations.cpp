@@ -634,6 +634,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::open_snippet_folder, &EditorWindow::run_open_snippet_folder},
         {core::EditorOperation::reload_snippets, &EditorWindow::run_reload_snippets},
         {core::EditorOperation::check_outside_changes, &EditorWindow::run_check_outside_changes},
+        {core::EditorOperation::save_all, &EditorWindow::run_save_all},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -790,6 +791,12 @@ void EditorWindow::run_reload_snippets()
 void EditorWindow::run_check_outside_changes()
 {
     send(application::CheckOutsideChanges{});
+}
+
+// すべて保存（#2202・`:wa` と同じ 1 本）。書くタブと知らせは controller。
+void EditorWindow::run_save_all()
+{
+    send(application::SaveEveryTab{});
 }
 
 void EditorWindow::run_find()

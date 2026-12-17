@@ -229,6 +229,11 @@ inline constexpr std::array<OperationText, 87> operation_texts{{
     // 外の変更を確かめる（#2327）。
     {EditorOperation::check_outside_changes, UiMessage::operation_check_outside_changes_name,
      UiMessage::operation_check_outside_changes_description},
+    // すべて保存（#2202）。タブのメニューの保存の群の 3
+    // つ目（どのタブで開いても全部のタブに効く）。
+    {EditorOperation::save_all, UiMessage::operation_save_all_name,
+     UiMessage::operation_save_all_description, std::nullopt, std::nullopt, "", "",
+     ContextMenuSlot{1, 2, ContextMenuNeed::nothing}},
 }};
 
 // 操作の文字の行。switch ではなく表を引く。

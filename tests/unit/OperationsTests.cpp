@@ -173,7 +173,7 @@ constexpr std::array<ChordRow, 74> chord_rows{{
 // 操作 → 通常モードで見せる鍵・Vim で見せる鍵（空は鍵なし）・通常で使えるか・Vim で使えるか。
 // EditorOperation の順。
 using ShownRow = std::tuple<EditorOperation, std::string_view, std::string_view, bool, bool>;
-constexpr std::array<ShownRow, 87> shown_rows{{
+constexpr std::array<ShownRow, 88> shown_rows{{
     {EditorOperation::open_file, "Ctrl+O", "Ctrl+Shift+O", true, true},
     {EditorOperation::save, "Ctrl+S", "Ctrl+S", true, true},
     {EditorOperation::save_as, "Ctrl+Shift+S", "Ctrl+Shift+S", true, true},
@@ -300,6 +300,7 @@ constexpr std::array<ShownRow, 87> shown_rows{{
     {EditorOperation::reload_snippets, "", "", true, true},
     // 外の変更を確かめる（#2327・ADR 0202 の決定 8）。鍵なしで両方のモード。
     {EditorOperation::check_outside_changes, "", "", true, true},
+    {EditorOperation::save_all, "", "", true, true},
 }};
 
 // 鍵の表示名。全 OperationKey と、Ctrl → Shift → 鍵の並び。
@@ -492,7 +493,7 @@ void verify_operation_choices()
 {
     const auto ordinary = japanese_choices("", EditMode::ordinary);
     const auto vim = japanese_choices("", EditMode::vim);
-    expect(ordinary.size() == 87 && vim.size() == 83,
+    expect(ordinary.size() == 88 && vim.size() == 84,
            "an empty query lists every operation available in the mode");
     std::vector<Operation> in_order;
     for (const auto &text : nenenib::core::operation_texts)
