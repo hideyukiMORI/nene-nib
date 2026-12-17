@@ -15,7 +15,6 @@
 #include "EditorController.hpp"
 #include "EditorState.hpp"
 #include "EndSession.hpp"
-#include "Expect.hpp"
 #include "FileStamp.hpp"
 #include "NewTab.hpp"
 #include "OpenDocument.hpp"
@@ -290,22 +289,28 @@ void verify_active_outside_order(std::string_view kinds, std::size_t active)
 
 // 書ける・無題・書けない・外で変わったタブの 24 の並び × 見ているタブ 5 か所。`:wa` と `:wqa` と
 // `:xa` を順に回す。
+// 1 つの並びを見ているタブの 5 か所で回す（命令は wa → wqa → xa の順に巡る）。
+void verify_order_everywhere(const std::string &kinds, std::size_t &round)
+{
+    for (std::size_t active = 1; active < kinds.size() + 2; ++active)
+    {
+        if (kind_at(kinds, active) == 'o')
+        {
+            verify_active_outside_order(kinds, active);
+            continue;
+        }
+        constexpr std::array<std::string_view, 3> commands{"wa", "wqa", "xa"};
+        verify_one_order(kinds, active, commands.at(round++ % commands.size()));
+    }
+}
+
 void verify_write_tabs_property()
 {
     std::string kinds = "fouw";
     std::size_t round = 0;
     do
     {
-        for (std::size_t active = 1; active < kinds.size() + 2; ++active)
-        {
-            if (kind_at(kinds, active) == 'o')
-            {
-                verify_active_outside_order(kinds, active);
-                continue;
-            }
-            constexpr std::array<std::string_view, 3> commands{"wa", "wqa", "xa"};
-            verify_one_order(kinds, active, commands.at(round++ % commands.size()));
-        }
+        verify_order_everywhere(kinds, round);
     } while (std::ranges::next_permutation(kinds).found);
 }
 

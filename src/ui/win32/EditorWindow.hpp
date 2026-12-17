@@ -402,6 +402,9 @@ class EditorWindow final
     void receive_timer(WPARAM word);
     void start_signal_timers();
     void follow_preview_timer();
+    // deliver の終わり: 起動画面が消えていたら押しの記憶を消す（deliver の長さを 60 行に収める・
+    // #2202）。
+    void forget_start_press();
     void stop_preview_timer();
     [[nodiscard]] bool previewing() const;
     [[nodiscard]] bool full_previewing() const;

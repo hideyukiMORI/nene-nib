@@ -101,16 +101,16 @@ void EditorController::write_every_tab(const SaveEveryTab &intent)
     for (std::size_t position = 0; position < state_.tab_count(); ++position)
     {
         auto outcome = write_tab_at(position, intent.active_answered);
-        if (!outcome)
+        if (outcome)
         {
-            ++left;
-            if (!first_miss.has_value())
-            {
-                first_miss = std::move(outcome).error();
-            }
+            written += outcome.value() ? 1U : 0U;
             continue;
         }
-        written += outcome.value() ? 1U : 0U;
+        ++left;
+        if (!first_miss.has_value())
+        {
+            first_miss = std::move(outcome).error();
+        }
     }
     tell_tabs_written(intent, written, left, first_miss);
 }

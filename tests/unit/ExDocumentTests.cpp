@@ -353,7 +353,8 @@ void verify_all_tab_names()
     }
     const auto forced =
         core::evaluate_ex("wa!", core::default_editor_settings(), core::Appearance::dark);
-    expect(forced.has_value() && !forced.value().document.value().overwrite,
+    expect(forced.has_value() && forced.value().document.has_value() &&
+               !forced.value().document.value().overwrite,
            "a bang on wall never skips the outside change check");
     for (const std::string_view input : {"wa other", "wqa! other", "xa other", "2wa", "wa!!"})
     {
