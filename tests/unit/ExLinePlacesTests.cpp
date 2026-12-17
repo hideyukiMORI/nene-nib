@@ -27,6 +27,8 @@
 #include "VimRepeatFailure.hpp"
 #include "VimStep.hpp"
 #include "VimTestSupport.hpp"
+#include <array>
+#include <string>
 
 #include <cstddef>
 #include <expected>
@@ -244,8 +246,34 @@ void verify_read_failures()
 }
 } // namespace
 
+namespace
+{
+void verify_goto_bytes()
+{
+    // 「a\n  bb\nあいう\nd」の n 番目のバイト（Vim の goto）。文字の頭のバイトはその文字、途中は
+    // 頭、改行の上は行の最後の文字（桁は文字の数・1 始まり）。
+    constexpr std::array<std::array<std::size_t, 2>, 20> expected{
+        {{1, 1}, {1, 1}, {2, 1}, {2, 2}, {2, 3}, {2, 4}, {2, 4}, {3, 1}, {3, 1}, {3, 1},
+         {3, 2}, {3, 2}, {3, 2}, {3, 3}, {3, 3}, {3, 3}, {3, 3}, {4, 1}, {4, 1}, {4, 1}}};
+    bool all = true;
+    for (std::size_t n = 1; n <= expected.size(); ++n)
+    {
+        Editing editing;
+        open_vim_document(editing, "a\n  bb\n\u3042\u3044\u3046\nd");
+        vim_normal(editing.controller(), ":go " + std::to_string(n) + "<CR>");
+        all = all && caret_at(editing.controller().frame(), expected.at(n - 1).at(0),
+                              expected.at(n - 1).at(1));
+    }
+    expect(
+        all,
+        ":go n lands on the n-th byte (a character's head, a line's last character on a newline)");
+}
+
+} // namespace
+
 void verify_ex_line_places()
 {
+    verify_goto_bytes();
     verify_mark_text();
     verify_goto_and_align_text();
     verify_read_text();

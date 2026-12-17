@@ -65,7 +65,18 @@ using detail::ex_rested;
     {
         return Offset{start};
     }
-    return Offset{start + vim_character_start(body, Offset{std::min(wanted, body.size())}).value};
+    if (wanted >= body.size())
+    {
+        // 改行の上と本文の外は行の最後の文字の頭。
+        return Offset{start + vim_character_start(body, Offset{body.size()}).value};
+    }
+    // 文字の途中のバイトは、その文字の頭（UTF-8 の続きのバイトを戻る）。
+    std::size_t head = wanted;
+    while (head > 0 && (static_cast<unsigned char>(body[head]) & 0xC0U) == 0x80U)
+    {
+        --head;
+    }
+    return Offset{start + head};
 }
 
 // `:go` の数（打った回数・無ければ範囲の最後の番地・どちらも無ければ 1）。
