@@ -199,7 +199,7 @@ void verify_overlay_values()
     const std::string_view bytes = "\" Nib の設定\n"
                                    "set scrolloff=5 nowrap\n"
                                    "set sw=2\n"
-                                   "set sw+=2 et\n"
+                                   "set sw=4 et\n"
                                    "set nohlsearch\n"
                                    "set clipboard=\n"
                                    "colorscheme desert\n"
@@ -215,7 +215,7 @@ void verify_overlay_values()
            "overlay: `:set` の値を重ねる");
     expect(settings.indent.shift_width == 4 && settings.indent.expand_tab &&
                overlay.window.indent.shift_width == 4,
-           "overlay: 上の行まで重ねた値で `sw+=` を評価する");
+           "overlay: 後ろの行の値を重ねる");
     expect(overlay.window.highlight == core::VimSearchHighlight::off,
            "overlay: 窓の記憶だけの値も置く");
     expect(!settings.clipboard_unnamed, "overlay: controller が答える値も置く");
@@ -367,5 +367,6 @@ void verify_nibrc_scope()
     verify_overlay_limit();
     verify_problem_texts();
     verify_nibrc_rewrite_contracts();
+    verify_nibrc_review_contracts();
 }
 } // namespace nenenib::tests

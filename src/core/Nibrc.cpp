@@ -11,6 +11,7 @@
 #include "NibrcLines.hpp"
 #include "NibrcOptions.hpp"
 
+#include <algorithm>
 #include <expected>
 #include <functional>
 #include <map>
@@ -28,7 +29,9 @@ using Located = std::pair<NibrcProblem, OffsetRange>;
 using Layer = std::pair<EditorSettings, ExWindowState>;
 // option の鍵 → 最後に決めた行の番号（警告 overridden のため）と、積んでいる問題。
 using Decided = std::map<std::string, std::size_t, std::less<>>;
-using Notes = std::pair<Decided, std::vector<NibrcIssue>>;
+// 積んでいる問題と、上限 nibrc_issue_limit を超えて数だけ数えた問題。
+using Issues = std::pair<std::vector<NibrcIssue>, std::size_t>;
+using Notes = std::pair<Decided, Issues>;
 using Names = std::vector<std::string>;
 
 [[nodiscard]] OffsetRange whole(std::string_view command) noexcept
@@ -41,10 +44,12 @@ using Names = std::vector<std::string>;
     return command.substr(range.begin.value, range.end.value - range.begin.value);
 }
 
-// 行の中の最初の name の範囲（無ければ行全体）。
+// 引数の中の最初の name の範囲（無ければ行全体）。命令の名前の字には当てない（`nunmap n`）。
 [[nodiscard]] OffsetRange found(std::string_view command, std::string_view name) noexcept
 {
-    const std::size_t at = name.empty() ? std::string_view::npos : command.find(name);
+    const std::size_t blank = command.find_first_of(" \t");
+    const std::size_t start = blank == std::string_view::npos ? command.size() : blank;
+    const std::size_t at = name.empty() ? std::string_view::npos : command.find(name, start);
     return at == std::string_view::npos ? whole(command)
                                         : OffsetRange{Offset{at}, Offset{at + name.size()}};
 }
@@ -78,6 +83,7 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
 }
 
 // `:set` の引数の失敗。名前が問いにならなければ知らない名前、なれば値か書き方の誤り。
+// 知らない名前の近い候補は重ねの終わりに 1 回だけ作る名前の一覧から引く（with_candidates）。
 [[nodiscard]] Located set_problem(std::string_view command, const Layer &layer,
                                   const ThemeCatalog &themes)
 {
@@ -87,9 +93,8 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     if (!name.empty() &&
         !detail::nibrc_spelling(argument, layer.first, layer.second, themes).has_value())
     {
-        return Located{NibrcProblem{NibrcProblemKind::unknown_option, std::string(name),
-                                    candidate_of(name, detail::nibrc_option_names())},
-                       OffsetRange{range.begin, Offset{range.begin.value + name.size()}}};
+        // 範囲は引数の全体のまま。名前の一覧と照らすのは重ねの終わり（with_candidates）。
+        return Located{NibrcProblem{NibrcProblemKind::unknown_option, std::string(name)}, range};
     }
     return Located{NibrcProblem{NibrcProblemKind::invalid_value, std::string(argument)}, range};
 }
@@ -185,6 +190,7 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     case ExMapFailure::unwritable:
         return Located{NibrcProblem{NibrcProblemKind::unwritable_mapping}, whole(command)};
     case ExMapFailure::no_such_mapping:
+        // 外す行は「この鍵に割り当てが無い」の宣言で、無くても誤りにしない（決定 C・layered）。
         return Located{NibrcProblem{NibrcProblemKind::no_such_mapping, request.lhs},
                        found(command, request.lhs)};
     }
@@ -207,11 +213,40 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     return result.language.has_value() ? "filetype" : "display";
 }
 
+// `:set` の引数のうち、問いか今の値から動かす書き方の最初のもの（決定 A・B）。
+[[nodiscard]] std::optional<Located> argument_problem(std::string_view command, const Layer &layer,
+                                                      const ThemeCatalog &themes)
+{
+    for (const OffsetRange &range : ex_set_argument_ranges(command).value_or({}))
+    {
+        const std::string_view argument = part(command, range);
+        if (detail::nibrc_moves_value(argument, layer.first, layer.second, themes))
+        {
+            return Located{NibrcProblem{NibrcProblemKind::moving_value, std::string(argument)},
+                           range};
+        }
+        if (detail::nibrc_asks(argument, layer.first, layer.second, themes))
+        {
+            return Located{NibrcProblem{NibrcProblemKind::question}, range};
+        }
+    }
+    return std::nullopt;
+}
+
+// 変えられない option に今の値を置く `:set` の行（`set magic` `set ts=8`）。何も置かずに通す（決定
+// B）。
+[[nodiscard]] bool fixed_values(std::string_view command, const ExResult &result)
+{
+    const auto ranges = ex_set_argument_ranges(command);
+    return ranges.has_value() && !ranges.value().empty() &&
+           ex_answer_kind(result) == ExAnswerKind::asked;
+}
+
 // 評価の通った行の、許しの表の断り（無ければ値なし）。
 [[nodiscard]] std::optional<Located> refused(std::string_view command, const ExResult &result)
 {
     const auto refusal = nibrc_refusal(ex_answer_kind(result));
-    if (!refusal.has_value())
+    if (!refusal.has_value() || fixed_values(command, result))
     {
         return std::nullopt;
     }
@@ -220,33 +255,57 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
                    whole(command)};
 }
 
-// 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。
-[[nodiscard]] std::optional<Located> layered(std::string_view command, Layer &layer,
-                                             const ThemeCatalog &themes)
+// 評価の失敗か、途中で止まった `:set` の失敗（無ければ値なし）。
+[[nodiscard]] std::optional<ExEvaluationFailure>
+failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
 {
-    const auto answer = evaluate_ex(command, layer.first, layer.second, themes);
     if (!answer)
     {
-        return failure_problem(command, answer.error(), layer, themes);
+        return answer.error();
+    }
+    return answer.value().stopped;
+}
+
+// map の行を重ねる。割り当ての無い鍵を外す行は何もせずに通す（決定 C）。
+[[nodiscard]] std::optional<Located> mapped(std::string_view command, const ExMapRequest &request,
+                                            EditorSettings &settings)
+{
+    auto edited = map_edited(settings, request);
+    if (!edited && edited.error() == ExMapFailure::no_such_mapping)
+    {
+        return std::nullopt;
+    }
+    if (!edited)
+    {
+        return map_problem(command, edited.error(), request);
+    }
+    settings = std::move(edited).value();
+    return std::nullopt;
+}
+
+// 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。detailed が偽（問題が上限に
+// 達した後）は、評価の失敗の中身を調べ直さない（数えるだけで持たないので）。
+[[nodiscard]] std::optional<Located> layered(std::string_view command, Layer &layer,
+                                             const ThemeCatalog &themes, bool detailed)
+{
+    const auto answer = evaluate_ex(command, layer.first, layer.second, themes);
+    if (const auto failure = failure_of(answer))
+    {
+        return detailed ? failure_problem(command, failure.value(), layer, themes)
+                        : Located{NibrcProblem{NibrcProblemKind::ex_failure}, whole(command)};
     }
     const ExResult &result = answer.value();
+    if (auto problem = argument_problem(command, layer, themes))
+    {
+        return problem;
+    }
     if (auto problem = refused(command, result))
     {
         return problem;
     }
-    if (result.stopped.has_value())
-    {
-        return failure_problem(command, result.stopped.value(), layer, themes);
-    }
     if (result.map.has_value())
     {
-        auto edited = map_edited(layer.first, result.map.value());
-        if (!edited)
-        {
-            return map_problem(command, edited.error(), result.map.value());
-        }
-        layer.first = std::move(edited).value();
-        return std::nullopt;
+        return mapped(command, result.map.value(), layer.first);
     }
     layer.first = ex_settings_of(result, layer.first).value_or(layer.first);
     layer.second = ex_window_of(result, layer.second);
@@ -261,6 +320,17 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     return NibrcIssue{line.number, range, severity, std::move(located.first)};
 }
 
+// 問題を積む。上限を超えた分は数だけ数える。
+void note(Issues &issues, NibrcIssue issue)
+{
+    if (issues.first.size() < nibrc_issue_limit)
+    {
+        issues.first.push_back(std::move(issue));
+        return;
+    }
+    ++issues.second;
+}
+
 // 鍵の値を決めた行を覚え、前の行でも決めていれば警告を足す。
 void decide(const NibrcLine &line, std::string_view key, OffsetRange range, Notes &notes)
 {
@@ -268,13 +338,49 @@ void decide(const NibrcLine &line, std::string_view key, OffsetRange range, Note
     const auto earlier = decided.find(key);
     if (earlier != decided.end() && earlier->second != line.number)
     {
-        issues.push_back(issue_of(
-            line,
-            Located{NibrcProblem{
-                        NibrcProblemKind::overridden, std::string(key), {}, 0, earlier->second},
-                    range}));
+        note(issues, issue_of(line, Located{NibrcProblem{NibrcProblemKind::overridden,
+                                                         std::string(key),
+                                                         {},
+                                                         0,
+                                                         earlier->second},
+                                            range}));
     }
     decided.insert_or_assign(std::string(key), line.number);
+}
+
+// 問いの答えを持たない名前（文書ごとの値の `display` など）は一覧にあれば値の誤りにし、引数の
+// 全体に印を付ける。一覧に無ければ近い候補を足し、印を名前だけに縮める。
+void resolve_name(NibrcIssue &issue, std::string_view bytes, const Names &names)
+{
+    const OffsetRange range = issue.range;
+    if (std::ranges::find(names, issue.problem.name) != names.end())
+    {
+        issue.problem =
+            NibrcProblem{NibrcProblemKind::invalid_value, std::string(part(bytes, range))};
+        return;
+    }
+    issue.problem.candidate = candidate_of(issue.problem.name, names);
+    issue.range.end = Offset{range.begin.value + issue.problem.name.size()};
+}
+
+// 知らない名前を名前の一覧と照らす。一覧は 1 回の重ねで 1 回だけ作る。
+void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes)
+{
+    const bool unknown =
+        std::ranges::any_of(issues, [](const NibrcIssue &issue)
+                            { return issue.problem.kind == NibrcProblemKind::unknown_option; });
+    if (!unknown)
+    {
+        return;
+    }
+    const Names names = detail::nibrc_option_names();
+    for (NibrcIssue &issue : issues)
+    {
+        if (issue.problem.kind == NibrcProblemKind::unknown_option)
+        {
+            resolve_name(issue, bytes, names);
+        }
+    }
 }
 
 [[nodiscard]] NibrcIssue too_large_issue()
@@ -314,7 +420,7 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         issues.push_back(too_large_issue());
         return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(issues)};
     }
-    Notes notes{Decided{}, std::move(issues)};
+    Notes notes{Decided{}, Issues{std::move(issues), 0}};
     for (const NibrcLine &line : nibrc_lines(bytes).lines)
     {
         const std::string_view command = nibrc_command(bytes, line);
@@ -324,15 +430,16 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         case NibrcLineKind::comment:
             continue;
         case NibrcLineKind::hash_comment:
-            notes.second.push_back(issue_of(
-                line, Located{NibrcProblem{NibrcProblemKind::hash_comment}, whole(command)}));
+            note(notes.second, issue_of(line, Located{NibrcProblem{NibrcProblemKind::hash_comment},
+                                                      whole(command)}));
             continue;
         case NibrcLineKind::command:
             break;
         }
-        if (auto problem = layered(command, layer, themes))
+        const bool detailed = notes.second.first.size() < nibrc_issue_limit;
+        if (auto problem = layered(command, layer, themes, detailed))
         {
-            notes.second.push_back(issue_of(line, std::move(problem).value()));
+            note(notes.second, issue_of(line, std::move(problem).value()));
             continue;
         }
         for (const auto &[key, typed, range] :
@@ -341,6 +448,8 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
             decide(line, key, range, notes);
         }
     }
-    return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(notes.second)};
+    auto &[kept, dropped] = notes.second;
+    with_candidates(kept, bytes);
+    return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(kept), dropped};
 }
 } // namespace nenenib::core

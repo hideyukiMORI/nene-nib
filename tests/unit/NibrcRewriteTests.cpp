@@ -11,6 +11,7 @@
 #include "TestSupport.hpp"
 #include "ThemeCatalog.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -106,7 +107,7 @@ void verify_rewrite_keeps()
 }
 
 // 性質の試験の行（どれも絶対の形・足し算や反転の形は起動のたびに値が動くので入れない）。
-constexpr std::array<std::string_view, 24> property_lines{
+constexpr std::array<std::string_view, 28> property_lines{
     "set so=2",           "set scrolloff=11", "set wrap",
     "set nowrap",         "set ic",           "set noignorecase",
     "set scs rnu",        "set sw=4",         "set shiftwidth=3 et",
@@ -114,7 +115,9 @@ constexpr std::array<std::string_view, 24> property_lines{
     "set clipboard=",     "set lsp",          "set nolsp",
     "set language=en",    "set fpv=right",    "set ai",
     "colorscheme desert", "\" comment",       "",
-    "set bogus",          "# hash",           "w"};
+    "set bogus",          "# hash",           "w",
+    "set so=3 bogus ic",  "set so=2 \" note", "set\tsw=5\tnoet",
+    "set ic sw+=2"};
 
 // 決まった種の線形合同法（試験の決定性のため・時刻も乱数の源も読まない）。
 [[nodiscard]] std::uint32_t next_random(std::uint32_t &seed) noexcept
@@ -130,7 +133,9 @@ constexpr std::array<std::string_view, 24> property_lines{
     for (std::uint32_t index = 0; index < count; ++index)
     {
         bytes += property_lines.at(next_random(seed) % property_lines.size());
-        bytes += next_random(seed) % 2 == 0 ? "\n" : "\r\n";
+        const bool last = index + 1 == count;
+        constexpr std::array<std::string_view, 3> ends{"\n", "\r\n", ""};
+        bytes += ends.at(next_random(seed) % (last ? 3U : 2U));
     }
     return bytes;
 }
@@ -169,9 +174,26 @@ void changed(core::EditorSettings &after, std::uint32_t &seed)
     }
 }
 
-// 書き直した行の外（行の数・BOM・改行・誤りやコメントの行）がバイト単位で同じか。
+// 誤りのある行の番号（書き直さない行）。
+[[nodiscard]] std::vector<std::size_t> error_lines(std::string_view bytes)
+{
+    std::vector<std::size_t> lines;
+    for (const auto &issue :
+         core::nibrc_overlay(bytes, core::default_editor_settings(), dark_window()).issues)
+    {
+        if (issue.severity == core::DiagnosticSeverity::error)
+        {
+            lines.push_back(issue.line);
+        }
+    }
+    return lines;
+}
+
+// 書き直した行の外（行の数・BOM・改行・誤りやコメントの行・誤りのある命令の行のほかの引数）が
+// バイト単位で同じか。
 [[nodiscard]] bool kept_outside(std::string_view bytes, std::string_view written)
 {
+    const auto errors = error_lines(bytes);
     const auto before = core::nibrc_lines(bytes);
     const auto after = core::nibrc_lines(written);
     if (before.bom != after.bom || before.lines.size() != after.lines.size())
@@ -186,7 +208,9 @@ void changed(core::EditorSettings &after, std::uint32_t &seed)
                               written.substr(now.end, now.next - now.end);
         const bool same_line = bytes.substr(was.begin, was.next - was.begin) ==
                                written.substr(now.begin, now.next - now.begin);
-        if (!same_end || (was.kind != core::NibrcLineKind::command && !same_line))
+        const bool kept = was.kind != core::NibrcLineKind::command ||
+                          std::ranges::find(errors, was.number) != errors.end();
+        if (!same_end || (kept && !same_line))
         {
             return false;
         }

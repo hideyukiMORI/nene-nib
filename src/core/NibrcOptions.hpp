@@ -2,6 +2,8 @@
 
 #include "EditorSettings.hpp"
 #include "ExWindowState.hpp"
+#include "NibrcArgumentForm.hpp"
+#include "NibrcOptionType.hpp"
 #include "OffsetRange.hpp"
 #include "ThemeCatalog.hpp"
 
@@ -45,6 +47,25 @@ using NibrcDecided = std::tuple<std::string, std::string, OffsetRange>;
                                                       const EditorSettings &settings,
                                                       const ExWindowState &window,
                                                       const ThemeCatalog &themes);
+
+// 打った綴りの option の値の型（`no{name}?` が問いになれば flag・'whichwrap' と 'clipboard' は
+// list・値が数字だけなら number・ほかは text）。
+[[nodiscard]] NibrcOptionType nibrc_option_type(std::string_view typed,
+                                                const EditorSettings &settings,
+                                                const ExWindowState &window,
+                                                const ThemeCatalog &themes);
+
+// 引数の書き方。
+[[nodiscard]] NibrcArgumentForm nibrc_argument_form(std::string_view argument) noexcept;
+
+// 引数が今の値から動かす書き方か（決定 A・型ごとの網羅の switch）。名前が読めなければ偽。
+[[nodiscard]] bool nibrc_moves_value(std::string_view argument, const EditorSettings &settings,
+                                     const ExWindowState &window, const ThemeCatalog &themes);
+
+// 引数が問い（値を置かない）か。変えられない option に今の値を置く形（`magic` `ts=8`）は問いで
+// ない（決定 B）。
+[[nodiscard]] bool nibrc_asks(std::string_view argument, const EditorSettings &settings,
+                              const ExWindowState &window, const ThemeCatalog &themes);
 
 // 問いの答え `key=value` の値の部分。
 [[nodiscard]] std::string_view nibrc_value_part(std::string_view asked) noexcept;

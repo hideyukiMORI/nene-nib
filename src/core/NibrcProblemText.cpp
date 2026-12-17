@@ -53,6 +53,7 @@ namespace
     case NibrcProblemKind::long_lhs:
     case NibrcProblemKind::no_such_mapping:
     case NibrcProblemKind::document_value:
+    case NibrcProblemKind::moving_value:
     case NibrcProblemKind::ex_failure:
     case NibrcProblemKind::overridden:
         return std::nullopt;
@@ -87,6 +88,8 @@ namespace
         return ui_text_filled(UiMessage::nibrc_no_such_mapping, language, {problem.name});
     case NibrcProblemKind::document_value:
         return ui_text_filled(UiMessage::nibrc_document_value, language, {problem.name});
+    case NibrcProblemKind::moving_value:
+        return ui_text_filled(UiMessage::nibrc_moving_value, language, {problem.name});
     case NibrcProblemKind::ex_failure:
         return ui_text_filled(UiMessage::nibrc_ex_failure, language, {problem.name});
     case NibrcProblemKind::overridden:
@@ -126,6 +129,7 @@ DiagnosticSeverity nibrc_problem_severity(NibrcProblemKind kind) noexcept
     case NibrcProblemKind::unwritable_mapping:
     case NibrcProblemKind::no_such_mapping:
     case NibrcProblemKind::document_value:
+    case NibrcProblemKind::moving_value:
     case NibrcProblemKind::question:
     case NibrcProblemKind::syntax_command:
     case NibrcProblemKind::command:

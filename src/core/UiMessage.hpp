@@ -757,10 +757,11 @@ enum class UiMessage : std::uint16_t
     nibrc_range,
     nibrc_ex_failure,
     nibrc_overridden,
+    nibrc_moving_value,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::nibrc_overridden) + 1U;
+    std::to_underlying(UiMessage::nibrc_moving_value) + 1U;
 } // namespace nenenib::core

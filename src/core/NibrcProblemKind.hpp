@@ -40,6 +40,9 @@ enum class NibrcProblemKind : std::uint8_t
     question,
     // `:syntax`（色分けは常にオン）。
     syntax_command,
+    // 今の値から動かす書き方（数の `+=` `-=` `^=`・真偽の `!` `inv`・name に引数）。起動のたびに
+    // 値が変わるので誤り（決定 A）。
+    moving_value,
     // `.nibrc` に書けない命令。
     command,
     // 範囲つきの行。

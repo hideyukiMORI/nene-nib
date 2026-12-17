@@ -713,5 +713,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::nibrc_range, "这里的行不能带范围。"},
     {UiMessage::nibrc_ex_failure, "无法读取这一行（{0}）。"},
     {UiMessage::nibrc_overridden, "`{0}` 在第 {1} 行也设置了。以后面的行（本行）为准。"},
+    {UiMessage::nibrc_moving_value,
+     "`{0}` 每次启动都会改变值。请写成固定的值（例如 `set sw=4`）。"},
 }};
 } // namespace nenenib::core

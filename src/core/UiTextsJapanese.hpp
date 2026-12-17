@@ -788,5 +788,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::nibrc_ex_failure, "この行は読めません（{0}）"},
     {UiMessage::nibrc_overridden,
      "`{0}` は {1} 行目でも決めています。後ろの行（この行）が効きます"},
+    {UiMessage::nibrc_moving_value,
+     "`{0}` は起動のたびに値が変わるので、決まった値で書きます（例: `set sw=4`）"},
 }};
 } // namespace nenenib::core

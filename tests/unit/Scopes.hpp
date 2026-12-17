@@ -141,6 +141,7 @@ void verify_ui_texts_scope();
 void verify_nibrc_scope();
 // NibrcRewriteTests.cpp（`.nibrc` の書き直しの契約と性質・--nibrc が続けて回す）
 void verify_nibrc_rewrite_contracts();
+void verify_nibrc_review_contracts();
 // 表示言語の解決と切り替え（ADR 0123 の追補 2026-11-13・#1019 の T1b）。
 void verify_ui_language_scope();
 // FindReplaceTests.cpp

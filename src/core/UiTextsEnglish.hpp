@@ -839,5 +839,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::nibrc_range, "Lines here cannot have a range."},
     {UiMessage::nibrc_ex_failure, "This line cannot be read ({0})."},
     {UiMessage::nibrc_overridden, "`{0}` is also set on line {1}. The later line (this one) wins."},
+    {UiMessage::nibrc_moving_value, "`{0}` changes the value every time Nib starts. Write a fixed "
+                                    "value instead (for example `set sw=4`)."},
 }};
 } // namespace nenenib::core
