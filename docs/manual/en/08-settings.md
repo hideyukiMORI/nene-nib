@@ -57,7 +57,7 @@ Where you type a command depends on the mode.
 | Vim mode | In NORMAL, press `:`, and `:` appears at the bottom of the window. Then type something like `set ignorecase` and press `Enter`. |
 | Basic mode | Press `Ctrl+P` and type `:` to show the list of commands. Then type something like `set ignorecase` to narrow the list, and press `Enter`. |
 
-The `:` list in **Files and Tabs** works in Vim mode too. You do not have to remember every command: type `:set` and the available commands are listed. You can also type a command with a value, such as `:set scrolloff=3`, and press `Enter` to run it.
+The `:` list in **Files and Tabs** works in Vim mode too. You do not have to remember every command: type `:set` and the available commands are listed. You can also type a command with a value, such as `:set scrolloff=3`, and press `Enter` to run it. A candidate that ends with `=` (a setting that takes a value, such as `:set root=` or `:set clipboard=`) is not run when you only pick it from the list. It puts that text in the input line and waits after the `=`; type the value and press `Enter`. To leave the value empty, press `Enter` once more.
 
 - On the `:` line in Vim mode, you can complete command and theme names with `Tab` and `Shift+Tab`. Press `Esc` to stop typing.
 - Add `?` at the end, as in `:set ignorecase?`, to see the current value.
