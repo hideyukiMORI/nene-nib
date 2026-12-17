@@ -254,6 +254,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/PreviewImageTests.cpp
     tests/unit/PreviewTaskTests.cpp tests/unit/LinkCardTests.cpp tests/unit/PreviewTableScrollTests.cpp tests/unit/PreviewScrollTests.cpp
     tests/unit/PointerTests.cpp
+    tests/unit/VimMouseTests.cpp
     tests/unit/PreviewFullTests.cpp
     tests/unit/StartScreenTests.cpp
     tests/unit/HtmlToMarkdownTests.cpp

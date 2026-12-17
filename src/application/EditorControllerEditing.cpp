@@ -986,9 +986,14 @@ void EditorController::insert_pasted(std::string_view pasted)
 // 印も変えない単位）は飛ばし、次の単位を 1 回で戻す・やり直す。範囲が空の changed の単位は未保存
 // の印が変わるので飛ばさず 1 回として消費する。その向きに saved_only の空の単位しか無ければ何も
 // しない（ADR 0181 の追補 9・D82）。Vim の `u` `<C-r>` は perform(VimUndo) / perform(VimRedo)
-// から 1 段ずつ戻す。
+// から 1 段ずつ戻す。Vim のモードの Ctrl+Z / Ctrl+Shift+Z は `u` と `Ctrl-R` の鍵へ流す（#2188）。
 void EditorController::accept(const HistoryAction &intent)
 {
+    if (state_.mode() == core::EditMode::vim)
+    {
+        history_in_vim(intent.direction);
+        return;
+    }
     interrupt_vim_pause();
     interrupt_vim_insert();
     const auto walked = state_.history().past_saved_only_units(intent.direction);

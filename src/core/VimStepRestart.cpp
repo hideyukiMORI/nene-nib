@@ -286,6 +286,29 @@ const std::optional<VimRepeatRecord> &repeated_record(const VimState &state) noe
 }
 } // namespace detail
 
+// 本文のドラッグと Shift+クリックの VISUAL（#2188）。VISUAL を抜けないので前の選択を覚えない。
+// INSERT からは `Ctrl-o` と同じ印を立てる（Vim の do_mouse が VISUAL を始めた後に積む Ctrl_O）。
+// VISUAL が立っている間の ins_esc はキャレットを左へ戻さないので、印の位置は押しが INSERT の
+// キャレットを置いた所のまま。再生の鍵ではない。
+VimStep vim_pointer_extended(const VimState &state, const VimEditorView &view, Selection selection,
+                             VimMode mode)
+{
+    VimState next = vim_operator_cleared(state);
+    if (state.mode == VimMode::insert)
+    {
+        const TextBuffer &text = view.text;
+        const Offset caret = view.selection.caret;
+        const LineNumber line = line_of(text, caret);
+        next.insert_restart = VimInsertRestart{line, caret.value >= text.line_end(line).value,
+                                               detail::restarted_untyped(state), false,
+                                               VimInsertRestartPhase::waiting};
+    }
+    next.mode = mode;
+    next.wanted_column = std::nullopt;
+    next.redoing_visual = false;
+    return VimStep{std::move(next), VimSelect{selection}};
+}
+
 bool vim_insert_paused(const VimState &state) noexcept
 {
     return state.insert_restart.has_value() &&

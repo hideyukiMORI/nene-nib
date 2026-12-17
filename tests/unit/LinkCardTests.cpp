@@ -444,9 +444,9 @@ void verify_heading_jump_vim()
     expect(caret_at(back, 1), "'' goes back to the line before the jump");
 }
 
-// 12b. Vim の VISUAL と operator-pending の途中で跳ぶ（レビュー L4）。道は本文のクリックと同じ
-//      PlaceCaret なので、VISUAL は本文のクリックと同じく VISUAL のまま見出しの行頭で選択を畳み、
-//      待っているオペレータは捨てる（PlaceCaret だけでは残るので jump_to_heading が
+// 12b. Vim の VISUAL と operator-pending の途中で跳ぶ（レビュー L4）。VISUAL は本文のクリックと
+//      同じく抜けて見出しの行頭へ動き（#2188・D162 で Vim と同じ形に変えた・前は VISUAL のまま
+//      畳んだ）、待っているオペレータは捨てる（PlaceCaret だけでは残るので jump_to_heading が
 //      vim_operator_cleared で捨てる・後の `k` は動くだけで消さない）。
 void verify_heading_jump_vim_pending()
 {
@@ -456,9 +456,8 @@ void verify_heading_jump_vim_pending()
     applied(controller, app::SelectEditMode{core::EditMode::vim});
     applied(controller, app::VimKeyPress{core::VimKey{core::VimCharacter{U'v'}}});
     const EditorFrame visual = clicked(editing, 0);
-    expect(caret_at(visual, 7) && visual.vim_mode == core::VimMode::visual,
-           "a heading link in VISUAL lands like a click in the body and keeps VISUAL");
-    applied(controller, app::VimKeyPress{core::VimKey{core::VimCharacter{U'v'}}});
+    expect(caret_at(visual, 7) && visual.vim_mode == core::VimMode::normal,
+           "a heading link in VISUAL lands like a click in the body and leaves VISUAL (#2188)");
     applied(controller, app::VimKeyPress{core::VimKey{core::VimCharacter{U'd'}}});
     const EditorFrame pending = clicked(editing, 2);
     expect(caret_at(pending, 11) && pending.vim_mode == core::VimMode::normal,

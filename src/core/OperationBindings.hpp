@@ -14,9 +14,10 @@ namespace nenenib::core
 {
 // 操作の割り当ての表（ADR 0078 の決定 3）。鍵 → 操作と、一覧に見せる鍵の正本はこの 1 つ。
 // 上から見て最初に当たる行が勝つ。Ctrl+W は通常モードでだけ閉じる（ADR 0056 の決定 10）。
-// ブックマークは通常 Ctrl+D / Vim Ctrl+Shift+D（ADR 0063）。元に戻す・やり直すは通常モードだけ
-// （Vim は u と Ctrl-r）。開くの Ctrl+O は通常モードだけで、Vim では Ctrl+Shift+O（Vim の Ctrl-o は
-// ジャンプの戻り・D71・ADR 0152 の追補 #1037）。通常 / Vim の切り替えは Ctrl+Shift+Space
+// ブックマークは通常 Ctrl+D / Vim Ctrl+Shift+D（ADR 0063）。元に戻す・やり直すの Vim の鍵は
+// Ctrl+Z と Ctrl+Shift+Z だけ（`u` と `Ctrl-r` と同じ・Ctrl+Y
+// は窓の送りに残す・D162・#2188）。開くの Ctrl+O は通常モードだけで、Vim では Ctrl+Shift+O（Vim の
+// Ctrl-o は ジャンプの戻り・D71・ADR 0152 の追補 #1037）。通常 / Vim の切り替えは Ctrl+Shift+Space
 // で両モード（D61）。Ctrl+Space（Shift なし）は通常モードだけ補完の面（ADR 0190 の決定 5）で、Vim
 // では INSERT の Ctrl-@ に残すので行を置かない。
 // 「Shift を見ていなかった今の振る舞いを保つ行」は Shift なしの行のすぐ後ろに置く。見せる鍵は
@@ -24,7 +25,7 @@ namespace nenenib::core
 // Ctrl+Shift+O）。
 // 通常モードの Windows の標準の鍵（施主決定 D82・#1395・ADR 0009 の追補）: Ctrl+N も新しいタブ、
 // Ctrl+Shift+Z はやり直す。どちらも見せる鍵は今までどおり Ctrl+T と Ctrl+Y（先の行）。
-inline constexpr std::array<OperationBinding, 111> operation_bindings{{
+inline constexpr std::array<OperationBinding, 113> operation_bindings{{
     {EditorOperation::open_file, OperationModes::ordinary, KeyChord{true, false, OperationKey::o}},
     // 通常モードでは Shift を見ていなかった今の振る舞いを保つ行で、Vim では開くの鍵（D71）。
     {EditorOperation::open_file, OperationModes::both, KeyChord{true, true, OperationKey::o}},
@@ -66,6 +67,9 @@ inline constexpr std::array<OperationBinding, 111> operation_bindings{{
     // Ctrl+Shift+Z はやり直す（ブラウザの入力欄と VS Code・D82・#1395）。以前は Shift を
     // 見ていなかった元に戻すの行だった。
     {EditorOperation::redo, OperationModes::ordinary, KeyChord{true, true, OperationKey::z}},
+    // Vim のモードの元に戻す・やり直す（D162 の (1)・#2188・gVim の mswin.vim）。
+    {EditorOperation::undo, OperationModes::vim, KeyChord{true, false, OperationKey::z}},
+    {EditorOperation::redo, OperationModes::vim, KeyChord{true, true, OperationKey::z}},
     {EditorOperation::font_larger, OperationModes::both, KeyChord{true, false, OperationKey::plus}},
     // Shift を見ていなかった今の振る舞いを保つ行。
     {EditorOperation::font_larger, OperationModes::both, KeyChord{true, true, OperationKey::plus}},

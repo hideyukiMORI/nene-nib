@@ -269,6 +269,7 @@
 #include "VimMapMode.hpp"
 #include "VimMarks.hpp"
 #include "VimPattern.hpp"
+#include "VimPointerPress.hpp"
 #include "VimRecordedKeys.hpp"
 #include "VimRegister.hpp"
 #include "VimRepeatFailure.hpp"
@@ -600,6 +601,8 @@ class EditorController final
     void accept(const CancelSelection &);
     void accept(const ClipboardAction &intent);
     void accept(const HistoryAction &intent);
+    // Vim のモードの Ctrl+Z / Ctrl+Shift+Z を `u` と `Ctrl-R` の鍵で流す（#2188）。
+    void history_in_vim(core::HistoryDirection direction);
     void accept(const ScrollLines &intent);
     void accept(const VisibleLines &intent);
     void accept(const SelectEditMode &intent);
@@ -2648,6 +2651,12 @@ class EditorController final
     pointed_character(VisualTextView &view, core::TextCaret caret, float x);
     void select_clicked(core::Offset pointed, PointerClicks clicks);
     void select_clicked_in_vim(core::Offset pointed, PointerClicks clicks);
+    // Vim のモードのドラッグと Shift+クリックが VISUAL を始めるか伸ばす（#2188）。
+    void extend_pointed_visual(core::Offset pointed, const PointText &intent);
+    void pointed_in_vim(const PointText &intent, core::Offset pointed, core::TextCaret caret,
+                        bool extends_visual);
+    void leave_vim_visual_for_click();
+    [[nodiscard]] std::optional<VimPointerPress> held_vim_press() const;
     // origin は移動の起点（キャレットか、通常モードで選択があるときの選択の端・#1393）。
     [[nodiscard]] bool move_visual(const MoveCaret &intent, core::Offset origin);
     [[nodiscard]] std::expected<core::TextLocation, TextLayoutFailure>
@@ -2876,6 +2885,9 @@ class EditorController final
     // 1 回だけ解決する（ADR 0128 の決定 8）。
     bool pending_clamp_ = false;
     std::optional<float> wanted_x_;
+    // Vim のモードの本文の押しが覚える物（押した点の下の字・ダブルクリックの字・#2188）。読むのは
+    // held_vim_press の 1 本で、本文・タブ・枠が変わっていれば使わない。
+    std::optional<VimPointerPress> vim_press_;
     // `.` と `@` の再生で流す鍵の列と、それぞれの鍵の入れ子の深さと種類（ADR 0046 の決定 3・4・
     // #1312）。replay_depth_ はいま流している鍵の深さで、再生の外（打った鍵）では空。どれも
     // perform(VimReplay) と queue_replay と replayed_mapped_queue の群だけが書く。
