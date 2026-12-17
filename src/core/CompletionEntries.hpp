@@ -4,6 +4,7 @@
 #include "CompletionEntry.hpp"
 #include "CompletionSource.hpp"
 #include "LspCompletionList.hpp"
+#include "OffsetRange.hpp"
 
 #include <cstddef>
 #include <span>
@@ -48,7 +49,11 @@ completion_prefix_matches(std::span<const CompletionEntry> entries, std::string_
 // completion_prefix_start の 1 本（Vim の実測の形・ADR 0169 の決定 2）。
 [[nodiscard]] bool completion_prefix_kept(std::string_view typed) noexcept;
 
-// 面の行の出どころの印（muted の 1 文字・ADR 0169 の決定 4）。Vim の `complete` の旗の字に合わせ、
-// 本文は `.`、他のタブは `b`、LSP は `o`（omni）、自分で登録するスニペットは `s`。訳さない。
-[[nodiscard]] std::string_view completion_source_mark(CompletionSource source) noexcept;
+// 面の行の名前 label の中で打った分 typed に当たった字のバイト範囲（#2337・前から順・続いた字は
+// 1 つの範囲）。label が typed で始まれば（completion_prefix_matches と同じ畳み方）頭の typed の
+// 長さ、そうでなければ label に completion_fuzzy_ranges で当て直した範囲（絞り込みの鍵 filter と
+// label が違う候補も label に当てる）。範囲の両端は Vim の 1 文字の境まで広げる（結合文字の途中で
+// 切らない・vim_character_end）。空の typed と当たらない label は空（強調しない）。
+[[nodiscard]] std::vector<OffsetRange> completion_label_hits(std::string_view typed,
+                                                             std::string_view label);
 } // namespace nenenib::core

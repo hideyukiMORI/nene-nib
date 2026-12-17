@@ -4,15 +4,19 @@
 
 #include "CompletionFace.hpp"
 #include "CompletionFaceRequest.hpp"
+#include "CompletionNote.hpp"
 #include "CompletionPainter.hpp"
 #include "CompletionView.hpp"
 #include "ContextMenuText.hpp"
 #include "EditorFrame.hpp"
+#include "EditorSettings.hpp"
 #include "LayoutRect.hpp"
+#include "Theme.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 namespace nenenib::ui::win32
@@ -31,8 +35,14 @@ std::optional<std::size_t> Direct2DRenderer::completion_row_at(std::int32_t x, s
 
 bool Direct2DRenderer::completion_covers(std::int32_t x, std::int32_t y) const
 {
-    return completion_layout_.has_value() &&
-           core::contains(completion_layout_.value().first.panel, x, y);
+    return (completion_layout_.has_value() &&
+            core::contains(completion_layout_.value().first.panel, x, y)) ||
+           completion_note_covers(x, y);
+}
+
+bool Direct2DRenderer::completion_note_covers(std::int32_t x, std::int32_t y) const
+{
+    return completion_note_.has_value() && core::contains(completion_note_.value(), x, y);
 }
 
 // 補完の面が出ている frame の語の頭（面の origin_column）の
@@ -58,10 +68,12 @@ void Direct2DRenderer::see_completion_origin(const application::EditorFrame &fra
     }
 }
 
-// 面はキャレットの下（入らなければ上）。キャレットの矩形はこの frame の本文を描いたときの値で、
-// 面の左端は面が出たとき（通し番号が変わったとき）の語の頭の x に留める（打っている間に面を横へ
-// 動かさない）。語の頭は手で開いた面・trigger の面・打ち始めの面のどれも面の origin（trigger の面は
-// trigger の字の直後）で、答えが届いた時のキャレットに依らない（#2268）。語の頭を本文の字組みで
+// 面はキャレットの下（入らなければ上）。選んでいる行に説明があれば、面の右（入らなければ面の
+// キャレットと反対の側）に説明の欄を描く（#2337）。キャレットの矩形はこの frame
+// の本文を描いたときの値で、 面の左端は面が出たとき（通し番号が変わったとき）の語の頭の x
+// に留める（打っている間に面を横へ 動かさない）。語の頭は手で開いた面・trigger
+// の面・打ち始めの面のどれも面の origin（trigger の面は trigger
+// の字の直後）で、答えが届いた時のキャレットに依らない（#2268）。語の頭を本文の字組みで
 // 測れない道（格子・IME の差し込み行）はキャレットの左。bounds
 // は帯とステータスバーを除いた本文の面。描いた配置は当たりのために覚える （描画と当たりが同じ
 // core::completion_face_layout）。
@@ -74,6 +86,7 @@ void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
         completion_layouts_.clear();
         completion_anchor_.reset();
         completion_layout_.reset();
+        completion_note_.reset();
         completion_origin_x_.reset();
         return;
     }
@@ -87,14 +100,25 @@ void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
     completion_origin_x_.reset();
     const core::LayoutRect caret{caret_rectangle_.left, caret_rectangle_.top,
                                  caret_rectangle_.right, caret_rectangle_.bottom};
-    const auto layout = core::completion_face_layout(
-        core::CompletionFaceRequest{caret, completion_anchor_.value().second, bounds,
-                                    view.rows.size(), view.selected, view.detailed, dpi_});
-    completion_layout_ = std::pair{layout, view.first};
+    // 当たった字と署名の色は文字組みに置く brush（描画先とテーマに合わせる・#2337）。
+    std::ignore = completion_layouts_.prepare(
+        *context_.Get(), core::selected_theme(frame.settings, frame.appearance), frame.language);
     CompletionPainter painter(
         *context_.Get(), *brush_.Get(),
         ContextMenuText{dwrite_.Get(), command_format_.Get(), key_format_.Get(), dpi_},
         completion_layouts_);
-    painter.paint(view, layout, frame.palette);
+    const auto layout = core::completion_face_layout(core::CompletionFaceRequest{
+        caret, completion_anchor_.value().second, bounds, view.rows.size(), view.selected,
+        view.detailed, dpi_, painter.kind_width()});
+    completion_layout_ = std::pair{layout, view.first};
+    painter.paint(view, layout, frame.palette, frame.body);
+    // 説明の欄（#2337）。置き場は core::completion_note_layout の 1 本で、入らなければ出さない。
+    completion_note_.reset();
+    const auto note =
+        view.note != nullptr ? core::completion_note_layout(layout, bounds) : std::nullopt;
+    if (note.has_value())
+    {
+        completion_note_ = painter.paint_note(view.note, note.value(), frame.palette);
+    }
 }
 } // namespace nenenib::ui::win32

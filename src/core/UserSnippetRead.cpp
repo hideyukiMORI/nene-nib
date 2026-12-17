@@ -1,5 +1,6 @@
 #include "UserSnippetRead.hpp"
 
+#include "CompletionKind.hpp"
 #include "CompletionSource.hpp"
 #include "JsonParse.hpp"
 #include "JsonValue.hpp"
@@ -318,7 +319,9 @@ std::vector<UserSnippetOffer> user_snippet_offers(std::span<const UserSnippet> b
                                                               CompletionSource::user_snippet,
                                                               std::nullopt,
                                                               {},
-                                                              nullptr},
+                                                              nullptr,
+                                                              CompletionKind::snippet,
+                                                              {}},
                                               index});
         }
     }

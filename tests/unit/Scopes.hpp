@@ -107,6 +107,10 @@ void verify_ghost_text_cases();
 void verify_quick_suggest();
 // 契約 --completion-face のあいまいな絞り込み（#2328・CompletionFuzzyTests.cpp）。
 void verify_completion_fuzzy();
+// 契約 --completion-face の種類の印・当たった字・説明の欄（#2337・CompletionKindTests.cpp）。
+void verify_completion_kinds();
+// --lsp-answers の補完の項目の `documentation` の読み（#2337・CompletionKindTests.cpp）。
+void verify_completion_documentation_reading();
 
 // HistoryTests.cpp
 void verify_history_contracts();

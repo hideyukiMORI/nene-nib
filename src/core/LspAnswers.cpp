@@ -69,6 +69,9 @@ constexpr std::string_view fence = "```";
     return read.has_value() ? std::move(read).value() : std::vector<LspTextEdit>{};
 }
 
+[[nodiscard]] CompletionDocumentation documentation_of(const JsonObject &item);
+[[nodiscard]] std::string detail_of(const JsonObject &item);
+
 [[nodiscard]] std::optional<LspCompletionItem> completion_item(const JsonValue &value)
 {
     const JsonObject *item = json_object_of(value);
@@ -89,7 +92,7 @@ constexpr std::string_view fence = "```";
     }
     return LspCompletionItem{.label = *label,
                              .kind = json_count_member(*item, "kind"),
-                             .detail = text_or(*item, "detail", ""),
+                             .detail = detail_of(*item),
                              .sort_text = text_or(*item, "sortText", *label),
                              .filter_text = text_or(*item, "filterText", *label),
                              .insert_text = std::move(inserted),
@@ -99,7 +102,8 @@ constexpr std::string_view fence = "```";
                              .additional_edits = additional_edits(*item),
                              .resolve_item = json_member(*item, "data").has_value()
                                                  ? std::make_shared<const JsonValue>(value)
-                                                 : nullptr};
+                                                 : nullptr,
+                             .documentation = documentation_of(*item)};
 }
 
 [[nodiscard]] LspCompletionList completion_list(const JsonArray &entries, bool incomplete)
@@ -204,6 +208,41 @@ void append_lines(std::vector<std::string_view> &lines, std::string_view text, b
         text.resize(whole_code_points(std::string_view{text}.substr(0, lsp_hover_byte_limit)));
     }
     return text;
+}
+
+// 補完の項目の `documentation`（#2337）。文字列は平文、`MarkupContent` は hover と同じ読みで、
+// markdown は囲みの行も残す（記号を落とすのは説明の欄を作る completion_note_text の 1 回）。前後の
+// 空行と行とバイトの上限は hover と同じ。無い・崩れた形は空。
+CompletionDocumentation documentation_of(const JsonObject &item)
+{
+    const Member member = json_member(item, "documentation");
+    if (!member.has_value())
+    {
+        return {};
+    }
+    const JsonValue &value = member.value().get();
+    const auto *plain = std::get_if<std::string>(&value.value);
+    const auto marked =
+        plain != nullptr ? std::optional{std::pair{*plain, false}} : marked_text(value);
+    if (!marked.has_value())
+    {
+        return {};
+    }
+    std::vector<std::string_view> lines;
+    append_lines(lines, marked.value().first, false);
+    return CompletionDocumentation{joined(lines).value_or(std::string{}), marked.value().second};
+}
+
+// 補完の項目の `detail`（無ければ空・lsp_completion_detail_byte_limit で切る・#2337）。
+std::string detail_of(const JsonObject &item)
+{
+    std::string detail = text_or(item, "detail", "");
+    if (detail.size() > lsp_completion_detail_byte_limit)
+    {
+        detail.resize(whole_code_points(
+            std::string_view{detail}.substr(0, lsp_completion_detail_byte_limit)));
+    }
+    return detail;
 }
 
 [[nodiscard]] std::optional<LspLocation> location_of(const JsonValue &value)
