@@ -18,6 +18,7 @@
 #include "TestSupport.hpp"
 #include "VimOptionTable.hpp"
 #include "VimOptions.hpp"
+#include "VimSearchHighlight.hpp"
 
 #include <algorithm>
 #include <array>
@@ -566,6 +567,57 @@ void verify_review_nibrc()
                mixed.settings.ignorecase,
            "nibrc: 並べた fileencoding=utf-8 は黙って受け、残りは効かせる");
 }
+
+// 保存しない窓の記憶の真偽（#1561 の wrapscan・#2367 の
+// joinspaces・D178）。置く・反転・既定・問いと、
+// 短い名前が長い名前と同じ答えになること。ExSettingsTests の verify_ex_set_fixed_options
+// から移した。
+void verify_window_switches()
+{
+    const auto defaults = core::default_editor_settings();
+    const core::ExWindowState unwrapped{core::Appearance::dark, core::VimSearchHighlight::on, true,
+                                        false};
+    expect(evaluated("set nows").value().wrapscan == std::optional{false} &&
+               core::evaluate_ex("set ws!", defaults, unwrapped).value().wrapscan ==
+                   std::optional{true} &&
+               core::evaluate_ex("set ws&", defaults, unwrapped).value().wrapscan ==
+                   std::optional{true} &&
+               core::evaluate_ex("set ws?", defaults, unwrapped).value().message.text() ==
+                   "wrapscan=off",
+           "wrapscan is a Vim state option toggled, reset and asked like incsearch");
+    core::ExWindowState single{core::Appearance::dark};
+    single.joinspaces = false;
+    const auto unjoined = evaluated("set nojs");
+    expect(unjoined.value().joinspaces == std::optional{false} &&
+               !unjoined.value().settings.has_value() &&
+               message_of("set nojs") == "joinspaces=off" &&
+               core::evaluate_ex("set js!", defaults, single).value().joinspaces ==
+                   std::optional{true} &&
+               core::evaluate_ex("set js&", defaults, single).value().joinspaces ==
+                   std::optional{true} &&
+               core::evaluate_ex("set js?", defaults, single).value().message.text() ==
+                   "joinspaces=off" &&
+               message_of("set js?") == "joinspaces=on" &&
+               evaluated("set nojs ws").value().joinspaces == std::optional{false} &&
+               evaluated("set nojs ws").value().wrapscan == std::optional{true} &&
+               evaluated("set nojs").value().unapplied.empty(),
+           "joinspaces is a Vim state option toggled, reset and asked like wrapscan");
+    for (const auto *form : {"", "no", "inv"})
+    {
+        for (const auto *tail : {"", "!", "?", "&"})
+        {
+            const auto shorter =
+                core::evaluate_ex(std::string("set ") + form + "js" + tail, defaults, single);
+            const auto longer = core::evaluate_ex(std::string("set ") + form + "joinspaces" + tail,
+                                                  defaults, single);
+            expect(shorter.has_value() == longer.has_value() &&
+                       (!shorter.has_value() ||
+                        (shorter.value().joinspaces == longer.value().joinspaces &&
+                         shorter.value().message.text() == longer.value().message.text())),
+                   (std::string("set ") + form + "js" + tail + " answers as joinspaces").c_str());
+        }
+    }
+}
 } // namespace
 
 void verify_set_table_scope()
@@ -581,5 +633,6 @@ void verify_set_table_scope()
     verify_review_notices();
     verify_review_nibrc();
     verify_active_never_inert();
+    verify_window_switches();
 }
 } // namespace nenenib::tests

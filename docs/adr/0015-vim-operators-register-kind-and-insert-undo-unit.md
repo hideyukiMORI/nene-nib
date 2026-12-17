@@ -200,3 +200,22 @@ ADR 0005（自前 Vim・oracle）・ADR 0009（`Edit`・undo の区切り）・A
 `shiftwidth` `expandtab` `shiftround` を窓の記憶の値（保存しない・既定は今と同じ）にした。engine は
 `VimEditorView.indent` で受け、作り直しは `vim_indent_text` の 1 本（noet は `tabstop` ごとの Tab と残りの
 空白・et は全部空白）。`shiftround` は行単位の `>` `<` だけに効き、矩形には効かない。`tabstop` は 8 のまま。
+
+## 追補（2026-12-18・#2367・施主決定 D178）: `:set nojoinspaces`
+
+決定 9 の「`joinspaces` は Vim 9.1 の既定どおりオン」は既定のまま残し、`:set joinspaces` `nojoinspaces`（短い名前 `js`・
+`js!` `invjs` `js?` `js&`）で選べるようにした（D178 が D159 の `joinspaces` の分を置き換えた・Vim 9.1 の既定も Nib の今の
+振る舞いも空白 2 つ）。
+
+1. **文の終わりの空白を決める所は 1 つ**: 数えると `VimStepOperators.cpp` の `join_spaces` の 1 本で、NORMAL と VISUAL の
+   `J`・Ex の `:j`（`:g` の中も）が `joined_text` を通ってそこへ来る（`gq` は Nib に無い）。`joined_text` は
+   `bool inserts_space` の代わりに閉じた `VimJoinSpacing`（`none` = `gJ` `:j!`・`word` = nojoinspaces・`sentence` =
+   joinspaces）を受け、'joinspaces' を読むのは `detail::join_spacing(state, inserts_space)` の 1 か所。
+2. **値は `VimState.joinspaces`**（既定は真）: 'wrapscan' と同じく窓に 1 つの保存しない Vim の状態で、`settings.v8` に
+   鍵を足さず、`features=` にも足さない（設計席の決め・`.nibrc` が入れば起動ごとに書ける）。Ex の答えは
+   `ExResult.joinspaces`、反転と問いは `ExWindowState.joinspaces` を読み、controller が `apply_unsaved_ex` で写す。
+3. **`cpoptions` の `j`**（`?` `!` の後には足さない）は扱わない（`cpoptions` は ADR 0207 の fixed のまま）。
+4. 実測: `nojoinspaces` の下の `J` `3J` `J.` `Ju` VISUAL の `J`（行と字）`:1,3j` `:j 3` `:g/x/j`、文の終わりが `.` `!`
+   `?`・閉じ括弧（`abc.)` は 1 つ・次の行が `)` なら 0）・Tab（0）・空白（足さない）・全角の句点（`。` は文の終わりに
+   数えない・1 つ）と、`nojs` `invjs` `nojs` の後の `js` `js&`。既定の下の閉じ括弧・全角の句点・`:1,3j` も足した
+   （fixture `joinspaces-`・既存の fixture の期待は変えない）。

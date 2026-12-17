@@ -30,6 +30,20 @@ namespace
     return result;
 }
 
+// `joinspaces` `nojoinspaces`（#2367・D178）。wrapscan と同じく保存しない Vim の状態で、文言は
+// `joinspaces=on` の形。joinspaces の形でなければ値なし。
+[[nodiscard]] std::optional<ExResult> joinspaces_option(std::string_view option)
+{
+    if (option != "joinspaces" && option != "nojoinspaces")
+    {
+        return std::nullopt;
+    }
+    const bool wanted = option == "joinspaces";
+    ExResult result{std::nullopt, std::nullopt, std::nullopt, switch_message("joinspaces", wanted)};
+    result.joinspaces = wanted;
+    return result;
+}
+
 // 字下げの値（ADR 0196 の段 1）。文言は `set wrap` と同じ `name=on` の形と、数は問いと同じ
 // `shiftwidth=N`。字下げの形でなければ値なし。
 [[nodiscard]] std::optional<ExResult> indent_option(std::string_view option,
@@ -185,6 +199,11 @@ std::optional<ExResult> window_option(std::string_view option, const ExWindowSta
     if (wrapscan.has_value())
     {
         return wrapscan;
+    }
+    auto joinspaces = joinspaces_option(option);
+    if (joinspaces.has_value())
+    {
+        return joinspaces;
     }
     auto restore = restore_window_option(option);
     if (restore.has_value())

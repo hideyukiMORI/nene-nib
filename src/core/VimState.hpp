@@ -98,6 +98,11 @@ struct VimState
     // `:set (no)wrapscan` `ws` だけが変える。incsearch と同じく窓に 1 つで、設定ファイルにも
     // セッションにも入れない。読むのは検索の鍵（search_from）と incsearch の preview。
     bool wrapscan = true;
+    // `J` と `:j` が文の終わり（`.` `?` `!`）の後に空白を 2 つ入れるか（Vim の
+    // 'joinspaces'・#2367・ 施主決定 D178）。既定は真（Vim 9.1 と同じ）で、Ex の `:set
+    // (no)joinspaces` `js` だけが変える。 wrapscan と同じく窓に 1
+    // つで、設定ファイルにもセッションにも入れない。読むのは detail::join_spacing の 1 か所。
+    bool joinspaces = true;
     // `.` が VISUAL の変更を再生しているあいだ真（Vim の redo_VIsual_busy・#1039）。再生の VISUAL
     // を 抜けても前の選択（`gv`）を置き換えない（実測）。立てるのは `.` の 1 か所、持ち越すのは
     // vim_step の 1 か所で、再生の鍵が VISUAL にいるあいだだけ続く。
@@ -213,6 +218,7 @@ struct VimState
     next.incsearch = state.incsearch;
     next.clipboard_unnamed = state.clipboard_unnamed;
     next.wrapscan = state.wrapscan;
+    next.joinspaces = state.joinspaces;
     next.registers = state.registers;
     next.numbered = state.numbered;
     next.small_delete = state.small_delete;

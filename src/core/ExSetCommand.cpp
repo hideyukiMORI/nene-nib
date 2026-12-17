@@ -992,7 +992,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // wrapscan は保存しない窓の記憶、字下げの expandtab・shiftround（#2088・ADR
 // 0196）は設定（settings.v8） に保存する。magic は Nib の 振る舞いが固定（照合器は
 // magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 41> switch_options{{
+constexpr std::array<SwitchOption, 42> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1030,6 +1030,9 @@ constexpr std::array<SwitchOption, 41> switch_options{{
      { return window.incsearch; }, true},
     {"wrapscan", "ws", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.wrapscan; }, true},
+    // 'joinspaces'（#2367・D178）。wrapscan と同じく保存しない窓の記憶。
+    {"joinspaces", "js", [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return window.joinspaces; }, true},
     {"magic", "", [](const EditorSettings &, const ExWindowState &) noexcept { return true; },
      false},
     {"expandtab", "et", [](const EditorSettings &, const ExWindowState &window) noexcept
@@ -1789,6 +1792,17 @@ refusal_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     return answer.value().stopped;
 }
 
+// 次の引数が置いた窓の記憶の値を、重ねた答えと窓の状態の両方へ写す（置いていなければ何もしない）。
+template <typename Value>
+void remembered(std::optional<Value> &combined, const std::optional<Value> &next, Value &window)
+{
+    if (next.has_value())
+    {
+        combined = next;
+        window = next.value();
+    }
+}
+
 // 前の引数の答えに次の引数の答えを重ねる。次の引数は重ねた設定と窓の状態で読む（`:set ic ic!` は
 // 置いた後の値を反転する）。
 void merge_set_result(ExResult &combined, ExResult next, EditorSettings &settings,
@@ -1804,31 +1818,12 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
         combined.highlight = next.highlight;
         window.highlight = requested_highlight(window.highlight, next.highlight.value());
     }
-    if (next.incsearch.has_value())
-    {
-        combined.incsearch = next.incsearch;
-        window.incsearch = next.incsearch.value();
-    }
-    if (next.wrapscan.has_value())
-    {
-        combined.wrapscan = next.wrapscan;
-        window.wrapscan = next.wrapscan.value();
-    }
-    if (next.indent.has_value())
-    {
-        combined.indent = next.indent;
-        window.indent = next.indent.value();
-    }
-    if (next.restore_window.has_value())
-    {
-        combined.restore_window = next.restore_window;
-        window.restore_window = next.restore_window.value();
-    }
-    if (next.whichwrap.has_value())
-    {
-        combined.whichwrap = next.whichwrap;
-        window.whichwrap = next.whichwrap.value();
-    }
+    remembered(combined.incsearch, next.incsearch, window.incsearch);
+    remembered(combined.wrapscan, next.wrapscan, window.wrapscan);
+    remembered(combined.joinspaces, next.joinspaces, window.joinspaces);
+    remembered(combined.indent, next.indent, window.indent);
+    remembered(combined.restore_window, next.restore_window, window.restore_window);
+    remembered(combined.whichwrap, next.whichwrap, window.whichwrap);
     if (next.display.has_value())
     {
         combined.display = next.display;

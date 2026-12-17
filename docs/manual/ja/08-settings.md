@@ -138,6 +138,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 「Vim」モードで、行頭・行末で隣の行へ移るキーを選ぶ（1.4.0 から） | `:set whichwrap=b,s`（`ww`） | なし | `b,s` |
 | 「Vim」モードのコピーと貼り付けで Windows のクリップボードを使う | `:set clipboard=unnamed`・`:set clipboard=`（オフ） | Vim のコピーと貼り付けで Windows のクリップボードを使う | オン（1.4.0 から） |
 | 「Vim」モードで、打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（*new in 1.5.0*） | `:set showcmd`（`sc`）・`:set noshowcmd` | 打ちかけの鍵の表示 | オン |
+| 「Vim」モードの `J` と `:j` で行をつなぐとき、文の終わり（`.` `!` `?`）の後に空白を 2 つ入れる。`nojoinspaces` では 1 つ（*new in 1.5.0*） | `:set joinspaces`（`js`）・`:set nojoinspaces` | なし | オン |
 | 補完の一覧で `Tab` を押すと入る字を、行末に薄く見せる（1.4.0 から） | `:set ghosttext`・`:set noghosttext` | ゴーストテキスト | オン |
 | 名前を打ち始めると補完の一覧を開く（「通常」モード・言語サーバーが動いている文書。コメントと文字列の中は開かない・1.4.0 から） | `:set quicksuggest`・`:set noquicksuggest` | 打ち始めで補完 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set quicksuggestvim`・`:set noquicksuggestvim` | 打ち始めで補完（Vim） | オフ |
@@ -148,11 +149,12 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 補完の確定で、候補に付いた別の編集（ファイルの頭の import など）も一緒に当てる。undo 1 回で一緒に戻る。オフの間は、別の編集を持つ候補を一覧に出さない（1.4.0 から） | `:set autoimport`・`:set noautoimport` | 補完の自動の import | オン |
 | ほかのアプリで書き換えられたファイルを、保存していない変更が無ければ聞かずに読み直す。オフでも保存するときは聞く（1.4.0 から） | `:set autoread`・`:set noautoread` | 外の変更を読み直す | オン |
 
-ここに挙げた設定は保存され、次の起動でもそのままです。ただし、次の 3 つは保存されません。次に起動すると既定値に戻ります。
+ここに挙げた設定は保存され、次の起動でもそのままです。ただし、次の 4 つは保存されません。次に起動すると既定値に戻ります。
 
 - `hlsearch`
 - `incsearch`
 - `wrapscan`
+- `joinspaces`
 
 - この 10 個（`showcmd`・`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`autoimport`・`autoread`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim` と `snippettabvim` はオンにしたときに書かれます。
 - `scrolloff` は 0〜999 の数で、「通常」モードと「Vim」モードの両方で働きます。

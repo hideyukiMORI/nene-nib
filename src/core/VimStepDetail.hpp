@@ -17,6 +17,7 @@
 #include "VimCharacterSearchInvocation.hpp"
 #include "VimIndentMarks.hpp"
 #include "VimInsertCompletion.hpp"
+#include "VimJoinSpacing.hpp"
 #include "VimKeyTable.hpp"
 #include "VimLastVisual.hpp"
 #include "VimLayoutNeed.hpp"
@@ -320,7 +321,11 @@ using CommentedLines = std::pair<LineNumber, LineNumber>;
 using JoinedLines = std::pair<LineNumber, LineNumber>;
 // つないだ 1 行と、最後につないだ所（行の中のバイト）。
 using JoinedText = std::pair<std::string, std::size_t>;
-[[nodiscard]] JoinedText joined_text(const TextBuffer &text, JoinedLines lines, bool inserts_space);
+// つなぐ所の空白の決め方（#2367）。inserts_space が偽（`gJ` `:j!`）なら none、真なら 'joinspaces'
+// （state.joinspaces）で sentence か word。'joinspaces' を読むのはこの 1 か所。
+[[nodiscard]] VimJoinSpacing join_spacing(const VimState &state, bool inserts_space) noexcept;
+[[nodiscard]] JoinedText joined_text(const TextBuffer &text, JoinedLines lines,
+                                     VimJoinSpacing spacing);
 [[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
                                    bool inserts_space);
 [[nodiscard]] VimStep swapped_characters(const VimState &state, const VimEditorView &view);

@@ -234,10 +234,11 @@ records in `docs/quality/`.
     still does); the saved bytes stay the same, lines added in Vim mode after deleting every line end in a
     break as in Vim, and text typed into an empty file is saved without one, as Nib has no `fixeol`
     ([ADR 0188](docs/adr/0188-vim-mode-sees-the-body-without-the-final-line-break.md));
-  - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts ww si`), several arguments in one line
+  - `:set` takes Vim's short names (`hls is ic scs rnu so ws js cb et sw ts ww si`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
-    of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them
+    of the text; (*new in 1.5.0*) `:set nojoinspaces` makes `J` and `:j` put one space after a sentence end
+    instead of Vim's two (#2367); `magic` and `ts=8` (the values Nib always has) are accepted and other values of them
     and `all&` are refused (#1561); (*new in 1.5.0*) every other Vim option name is accepted with a
     one-line notice (no effect in Nib / not supported yet, values still checked), Nib's own fixed values
     (`laststatus=2` `ruler` `hidden` ...) are accepted silently (other values with a notice), options that would change how the text is

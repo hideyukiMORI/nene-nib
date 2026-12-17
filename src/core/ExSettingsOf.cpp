@@ -71,7 +71,8 @@ namespace
     const bool saved =
         result.settings.has_value() || result.indent.has_value() || result.whichwrap.has_value();
     const bool remembered = result.highlight.has_value() || result.incsearch.has_value() ||
-                            result.wrapscan.has_value() || result.restore_window.has_value();
+                            result.wrapscan.has_value() || result.restore_window.has_value() ||
+                            result.joinspaces.has_value();
     return saved || remembered;
 }
 
@@ -150,6 +151,7 @@ ExWindowState ex_window_of(const ExResult &result, ExWindowState window)
     }
     window.incsearch = result.incsearch.value_or(window.incsearch);
     window.wrapscan = result.wrapscan.value_or(window.wrapscan);
+    window.joinspaces = result.joinspaces.value_or(window.joinspaces);
     window.restore_window = result.restore_window.value_or(window.restore_window);
     if (result.indent.has_value())
     {
