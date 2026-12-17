@@ -101,6 +101,7 @@
 #include "RunDiagnosticCommand.hpp"
 #include "RunExplorerAction.hpp"
 #include "SaveDocument.hpp"
+#include "SaveEveryTab.hpp"
 #include "ScrollCompletion.hpp"
 #include "ScrollExplorer.hpp"
 #include "ScrollLines.hpp"
@@ -182,5 +183,5 @@ using EditorIntent = std::variant<
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets, CheckOutsideChanges>;
+    ReloadSnippets, CheckOutsideChanges, SaveEveryTab>;
 } // namespace nenenib::application

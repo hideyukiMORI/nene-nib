@@ -869,6 +869,25 @@ EditorState EditorState::with_parked_disk(std::size_t position, std::optional<Fi
     return next;
 }
 
+EditorState EditorState::with_parked_saved(std::size_t position, Document saved) const
+{
+    const auto loaded =
+        position == active_ || position >= tab_count() ? std::nullopt : loaded_at(position);
+    if (!loaded.has_value())
+    {
+        return *this;
+    }
+    auto bundle = *loaded.value();
+    const auto save_state = save_state_of(saved, bundle.history.content_position());
+    bundle.view = DocumentView{core::tab_title_for(saved.path, save_state, display_language_),
+                               saved.path, saved.encoding, save_state, std::nullopt};
+    bundle.document = std::move(saved);
+    EditorState next(*this);
+    next.parked_.at(parked_index_of(position)) =
+        std::make_shared<const DocumentState>(std::move(bundle));
+    return next;
+}
+
 DisplayInquiry EditorState::display_inquiry() const noexcept
 {
     return display_inquiry_;

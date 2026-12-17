@@ -199,6 +199,7 @@
 #include "ResizeSplit.hpp"
 #include "RetabIndent.hpp"
 #include "RunExplorerAction.hpp"
+#include "SaveEveryTab.hpp"
 #include "ScrollState.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerEditFile.hpp"
@@ -1199,6 +1200,7 @@ class EditorController final
     [[nodiscard]] std::optional<LanguageServerSlot> serving_slot(core::Language language) const;
     [[nodiscard]] const LanguageServerLink &active_language_server() const;
     [[nodiscard]] std::optional<LanguageServerSlot> holding_slot() const;
+    [[nodiscard]] std::optional<LanguageServerSlot> holding_slot(AutosaveId tab) const;
     [[nodiscard]] std::optional<LanguageServerSlot> free_slot() const;
     [[nodiscard]] LanguageServerLink &link_of(LanguageServerSlot slot);
     [[nodiscard]] LanguageServerTrouble &trouble_of(std::string_view command,
@@ -1301,6 +1303,9 @@ class EditorController final
     // 保存の成功の後（ADR 0161 の 2026-11-20 の追補）。サーバーが `save` を求め、アクティブな文書を
     // 保存したパスの URI のまま開いていれば、積んだ変更を流してから `didSave` を 1 通送る。
     void language_server_saved(const core::FilePath &path);
+    // 退避番号 tab の文書（脇のタブも・#2202）を本文 text のまま path へ保存した後。
+    void language_server_saved(AutosaveId tab, const core::TextBuffer &text,
+                               const core::FilePath &path);
     [[nodiscard]] bool same_document_uri(std::string_view sent, std::string_view answered) const;
     void receive_diagnostics(LanguageServerSlot slot, const core::LspNotification &notification);
     void place_diagnostics(AutosaveId tab, std::vector<core::Diagnostic> diagnostics,
@@ -1835,6 +1840,11 @@ class EditorController final
     [[nodiscard]] bool answers_other_tab(const std::optional<AutosaveId> &answering);
     // ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（決定 4 の比べ方）。
     [[nodiscard]] bool same_as_saved(const OpenedDocument &disk) const;
+    // 印が違った後の中身の比べ（agreed_on_disk の比べの部分）。本文・履歴・文書を引数に取り、
+    // アクティブと脇の束が共用する（#2202）。
+    [[nodiscard]] bool disk_agrees(const core::FilePath &path, FileStamp stamp,
+                                   const core::TextBuffer &text, const core::EditHistory &history,
+                                   const Document &document);
     // 読みの port で呼んだスレッドに揃う読み（ADR 0159）。裏へ回る大きなファイルは頼みを取り消して
     // 値なし。
     [[nodiscard]] std::optional<std::expected<OpenedDocument, FileFailure>>
@@ -1875,6 +1885,29 @@ class EditorController final
     void mark_disk(AutosaveId tab, std::optional<FileStamp> stamp, DiskState disk);
     // アクティブのときだけ 1 行知らせる（脇のタブの様子は帯の印で見せる）。
     void tell_outside(AutosaveId tab, core::UiMessage message);
+    // ---- すべてのタブを書く（#2202・ADR 0056 の 2026-12-08
+    // の追補・EditorControllerWriteTabs.cpp） F1
+    // の操作「すべて保存」と、見ているタブの問いの答えの後の続き。Ex の `:wa` の族も write_tabs
+    // の同じ 1 本を通る。
+    void accept(const SaveEveryTab &intent);
+    // 見ているタブの外の変更の確かめを先に通し（問いを立てたら何も書かずに偽）、帯の順に名前の
+    // ある未保存のタブを書く。書けないタブがあっても残りを書き、最後に 1 行知らせる。quit なら
+    // 残りが無いときだけ窓を閉じる。真なら未保存のタブが 1 つも残っていない。
+    [[nodiscard]] bool write_tabs(const SaveEveryTab &intent);
+    // 書けなかったタブの知らせの材料（名前の前・名前・名前の後ろ）。名前は named_line が 1 行に
+    // 収まるよう切る。Vim の報せの形（E141・`:w` の失敗の文）は訳さない。
+    using TabMiss = std::tuple<std::string, std::string, std::string>;
+    // 帯の位置 1 つ。真は書いた、偽は書く物が無い（保存済み・まだ読んでいない）。answered
+    // は見ている タブが問いの答えで片付いた後（書かず、未保存なら残りに数える）。
+    [[nodiscard]] std::expected<bool, TabMiss> write_tab_at(std::size_t position, bool answered);
+    [[nodiscard]] std::expected<bool, TabMiss> write_parked_tab(std::size_t position);
+    [[nodiscard]] TabMiss outside_miss(const core::FilePath &path) const;
+    // 脇のタブの保存の前の確かめ（guarded_save と同じ判定・ADR 0202 の決定 6）。問いは立てず束も
+    // 変えない。書いてよければ値なし。
+    [[nodiscard]] std::optional<OutsideChange> parked_outside_change(const DocumentState &bundle,
+                                                                     const core::FilePath &path);
+    void tell_tabs_written(const SaveEveryTab &intent, std::size_t written, std::size_t left,
+                           const std::optional<TabMiss> &first_miss);
     [[nodiscard]] bool write_ex_document(const core::ExDocumentRequest &request);
     [[nodiscard]] bool write_ex_path(const core::FilePath &path,
                                      const core::ExDocumentRequest &request);
@@ -2696,6 +2729,10 @@ class EditorController final
     // 成功の値は書いた後の印（ADR 0202 の決定 1）。
     [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
     write_document(const SaveDocument &intent);
+    // 本文 text と文書 document を intent のとおりに書く 1 本（アクティブの write_document と脇の
+    // タブの保存・#2202 が共用する）。
+    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    write_text(const core::TextBuffer &text, const Document &document, const SaveDocument &intent);
     // 本文を保存の符号化の断片にする 1 本（ADR 0010・ADR 0137 の決定 4・ADR 0149）。保存と
     // 自動退避が共用する。Shift_JIS と UTF-16 は変換した本文を held に持ち、断片はそれを指す。
     // ending は保存の改行の形で、本文の形と違うときだけ写す（ADR 0010 の追補 #1049 の決定 3）。

@@ -73,6 +73,7 @@
 
 namespace nenenib::application
 {
+using detail::ex_write_failure;
 using detail::line_within;
 using detail::named_line;
 using detail::named_notice;
@@ -82,29 +83,6 @@ namespace
 {
 // 開く本文の上限（ADR 0159 の決定 7）。値の正本は core の 1 か所。
 constexpr std::size_t maximum_file_bytes = core::maximum_document_bytes;
-
-[[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept
-{
-    switch (failure)
-    {
-    case FileFailure::already_exists:
-        return "E13: File exists";
-    case FileFailure::unencodable:
-        return "Could not write: text cannot be represented in this encoding";
-    case FileFailure::not_found:
-    case FileFailure::access_denied:
-    case FileFailure::unreadable:
-    case FileFailure::unwritable:
-    case FileFailure::too_large:
-    case FileFailure::too_large_to_decode:
-    case FileFailure::undecodable:
-    case FileFailure::unsupported_utf32:
-    case FileFailure::insufficient_memory:
-    case FileFailure::changed_while_reading:
-        return "Could not write file";
-    }
-    std::unreachable();
-}
 
 // 帯の 1 本ぶんの覚える値（ADR 0059 の決定 1）。パスの無いタブ（無題）は値なし（D9）。未保存の
 // 変更があってもパスがあれば入る。カーソルは行と桁、画面の位置は先頭の行。
@@ -695,6 +673,13 @@ bool EditorController::document_request_closes(const core::ExDocumentRequest &re
     case core::ExDocumentVerb::check_outside:
         accept(CheckOutsideChanges{});
         return false;
+    // `:wa` `:wqa` `:xa`（#2202）。閉じるのも write_tabs の中（残りが無いときだけ）。
+    case core::ExDocumentVerb::write_tabs:
+        static_cast<void>(write_tabs(SaveEveryTab{.vim_messages = true}));
+        return false;
+    case core::ExDocumentVerb::write_quit_tabs:
+        static_cast<void>(write_tabs(SaveEveryTab{.quit = true, .vim_messages = true}));
+        return false;
     case core::ExDocumentVerb::quit:
     case core::ExDocumentVerb::quit_force:
         return true;
@@ -791,10 +776,16 @@ EditorController::source_parts(std::string source, core::TextEncoding encoding, 
 std::expected<std::optional<FileStamp>, FileFailure>
 EditorController::write_document(const SaveDocument &intent)
 {
+    return write_text(state_.text(), state_.document(), intent);
+}
+
+std::expected<std::optional<FileStamp>, FileFailure>
+EditorController::write_text(const core::TextBuffer &text, const Document &document,
+                             const SaveDocument &intent)
+{
     std::string held;
-    const auto parts =
-        encoded_parts(state_.text(), intent.encoding,
-                      save_line_ending_of(state_.document(), state_.text().line_ending()), held);
+    const auto parts = encoded_parts(text, intent.encoding,
+                                     save_line_ending_of(document, text.line_ending()), held);
     if (!parts)
     {
         return std::unexpected(parts.error());

@@ -1,0 +1,412 @@
+// すべてのタブを書く（#2202・ADR 0056 の 2026-12-08 の追補・施主決定 D160）。脇の束を保存済みに
+// 置き直す口（with_parked_saved）・`:wa` `:wqa` `:xa` と操作「すべて保存」の 1 本（write_tabs）。
+// 使う人のファイルを書く道なので、性質の試験が「書けた物だけ保存済み・残りは未保存のまま・本文は
+// 1 バイトも変わらない・見ているタブと帯の並びが動かない・まだ読んでいないタブを読まない」を、
+// 書ける・無題・書けない・外で変わったタブの並びを入れ替えて縛る。
+#include "Scopes.hpp"
+
+#include "AutosaveId.hpp"
+#include "AutosaveTick.hpp"
+#include "Document.hpp"
+#include "Editing.hpp"
+#include "EditorController.hpp"
+#include "EditorState.hpp"
+#include "Expect.hpp"
+#include "FileStamp.hpp"
+#include "NewTab.hpp"
+#include "OpenDocument.hpp"
+#include "OutsideChange.hpp"
+#include "SaveDocument.hpp"
+#include "SaveEveryTab.hpp"
+#include "SaveGuard.hpp"
+#include "SelectEditMode.hpp"
+#include "Session.hpp"
+#include "SessionTab.hpp"
+#include "SwitchTab.hpp"
+#include "TestSupport.hpp"
+#include "UiMessage.hpp"
+#include "UiTexts.hpp"
+#include "VimTestSupport.hpp"
+#include "VisibleLines.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace nenenib::tests
+{
+namespace
+{
+namespace core = nenenib::core;
+namespace app = nenenib::application;
+using app::AutosaveId;
+using app::FileStamp;
+
+constexpr FileStamp opened_stamp{6, 100};
+constexpr FileStamp outside_stamp{9, 200};
+constexpr FileStamp saved_stamp{7, 300};
+
+[[nodiscard]] std::string work(std::string_view name)
+{
+    return "C:\\work\\" + std::string(name) + ".txt";
+}
+
+[[nodiscard]] core::FilePath work_path(std::string_view name)
+{
+    return core::FilePath::parse(work(name)).value();
+}
+
+[[nodiscard]] std::string message(const app::EditorFrame &frame)
+{
+    return frame.command_message.has_value() ? std::string(frame.command_message.value().text())
+                                             : "";
+}
+
+[[nodiscard]] app::SessionTab session_tab(std::string_view name, std::size_t rank)
+{
+    return app::SessionTab{work_path(name),
+                           core::TextPosition{core::LineNumber{1}, core::Column{1}},
+                           core::LineNumber{1}, rank};
+}
+
+// 前回の一覧 [r0, a, r1] から起こす（a だけ読み、r0 と r1 はまだ読んでいないタブ）。
+[[nodiscard]] SessionReading restored_session()
+{
+    return SessionReading{std::optional<app::Session>{
+        app::Session{{session_tab("r0", 1), session_tab("a", 0), session_tab("r1", 2)}, 1}}};
+}
+
+void hold_restored(ScriptedFiles &files)
+{
+    for (const std::string_view name : {"r0", "a", "r1"})
+    {
+        files.hold_at(work(name), Bytes{std::string(name) + "-orig"});
+    }
+}
+
+// 1 字の種類のタブをアクティブの右に足す: w は書ける・f は書けない・o は外で変わった（どれも名前
+// があり、開いたときの印つき）・u は無題。どれも未保存にする（名前のあるタブは "x-orig!"）。
+void add_tab(Editing &editing, char kind)
+{
+    auto &controller = editing.controller();
+    if (kind == 'u')
+    {
+        applied(controller, app::NewTab{});
+        vim_replay(controller, "ibody<Esc>");
+        return;
+    }
+    const std::string name(1, kind);
+    editing.files().hold_at(work(name), Bytes{name + "-orig"});
+    editing.files().hold_stamp(work(name), opened_stamp);
+    editing.reads().stamp_at(work(name), opened_stamp);
+    applied(controller, app::OpenDocument{work_path(name)});
+    vim_replay(controller, "A!<Esc>");
+    if (kind == 'f')
+    {
+        editing.files().refuse_writes_at(work(name), app::FileFailure::unwritable);
+    }
+    if (kind == 'o')
+    {
+        editing.files().hold_at(work(name), Bytes{name + "-outside"});
+        editing.files().hold_stamp(work(name), outside_stamp);
+    }
+}
+
+void prepare(Editing &editing, std::string_view kinds)
+{
+    applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    for (const char kind : kinds)
+    {
+        add_tab(editing, kind);
+    }
+}
+
+// 帯の位置の種類（0 は r0・1 は a・その右に kinds・最後は r1）。
+[[nodiscard]] char kind_at(std::string_view kinds, std::size_t position)
+{
+    if (position == 0 || position == kinds.size() + 2)
+    {
+        return 'r';
+    }
+    return position == 1 ? 'a' : kinds.at(position - 2);
+}
+
+[[nodiscard]] std::string expected_body(char kind)
+{
+    switch (kind)
+    {
+    case 'u':
+        return "body";
+    case 'a':
+        return "a-orig";
+    default:
+        return std::string(1, kind) + "-orig!";
+    }
+}
+
+// 書けなかったタブの 1 行の頭（帯の左から最初の 1 つ）。
+[[nodiscard]] std::string miss_text(char kind, std::size_t position, core::DisplayLanguage language)
+{
+    switch (kind)
+    {
+    case 'u':
+        return "E141: No file name for buffer " + std::to_string(position + 1);
+    case 'f':
+        return "\"f.txt\" Could not write file";
+    default:
+        return core::ui_text_filled(core::UiMessage::notice_tab_outside_kept, language, {"o.txt"});
+    }
+}
+
+[[nodiscard]] std::string expected_miss(std::string_view kinds, std::size_t left,
+                                        core::DisplayLanguage language)
+{
+    for (std::size_t position = 0; position < kinds.size() + 3; ++position)
+    {
+        const char kind = kind_at(kinds, position);
+        if (kind == 'u' || kind == 'f' || kind == 'o')
+        {
+            const std::string others =
+                left > 1 ? core::ui_text_filled(core::UiMessage::notice_others, language,
+                                                {std::to_string(left - 1)})
+                         : std::string{};
+            return miss_text(kind, position, language) + others;
+        }
+    }
+    return "";
+}
+
+// 読みの頼みに、まだ読んでいないタブの経路が無い。
+[[nodiscard]] bool unloaded_untouched(Editing &editing)
+{
+    return std::ranges::none_of(editing.reads().requests(),
+                                [](const app::DocumentReadRequest &request)
+                                {
+                                    return request.path.text() == work("r0") ||
+                                           request.path.text() == work("r1");
+                                }) &&
+           !editing.files().written_at(work("r0")).has_value() &&
+           !editing.files().written_at(work("r1")).has_value();
+}
+
+// 読み込み済みのタブを順に映して本文を確かめる（確かめの最後に切り替える）。
+[[nodiscard]] bool bodies_kept(Editing &editing, std::string_view kinds)
+{
+    for (std::size_t position = 1; position < kinds.size() + 2; ++position)
+    {
+        applied(editing.controller(), app::SwitchTab{position});
+        if (vim_body(editing.controller().frame()) != expected_body(kind_at(kinds, position)))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 見ているタブが外で変わっていないときの 1 つの並び。
+void verify_one_order(std::string_view kinds, std::size_t active, std::string_view command)
+{
+    Editing editing(restored_session(), hold_restored);
+    prepare(editing, kinds);
+    auto &controller = editing.controller();
+    applied(controller, app::SwitchTab{active});
+    const auto before = controller.frame();
+    const std::size_t reads = editing.reads().requests().size();
+    const auto after = run_ex(controller, std::string(command));
+    // 書けたのは w だけで、書いた中身は本文そのもの。
+    expect(editing.files().written_at(work("w")) == std::optional<std::string>{"w-orig!"} &&
+               !editing.files().written_at(work("f")).has_value() &&
+               !editing.files().written_at(work("o")).has_value(),
+           "only the writable tab reaches the disk, with its body as it is");
+    bool states = after.tabs.size() == before.tabs.size();
+    for (std::size_t position = 0; states && position < after.tabs.size(); ++position)
+    {
+        const char kind = kind_at(kinds, position);
+        const auto wanted = kind == 'u' || kind == 'f' || kind == 'o' ? core::SaveState::modified
+                                                                      : core::SaveState::saved;
+        states = after.tabs.at(position).save_state == wanted &&
+                 after.tabs.at(position).path == before.tabs.at(position).path;
+    }
+    expect(states, "written tabs are saved, the others stay unsaved and the band keeps its order");
+    expect(after.active_tab == before.active_tab && !after.closing,
+           "the active tab stays and the window stays open while tabs are left");
+    expect(message(after) == expected_miss(kinds, 3, controller.display_language()),
+           "one line names the first tab left from the left and counts the others");
+    expect(editing.reads().requests().size() == reads + 1 && unloaded_untouched(editing),
+           "only the tab changed outside is read to compare and unloaded tabs are never read");
+    expect(editing.files().stamp_checks() == 3 &&
+               !controller.delivery().outside_question.has_value(),
+           "each named unsaved tab is checked once and no question is asked for a parked tab");
+    expect(bodies_kept(editing, kinds), "no tab body changes by a single byte");
+}
+
+// 見ているタブが外で変わっていた: 今の `:w` と同じ問いを先に立て、何も書かない。上書きの答えの後の
+// 続き（rest）が残りを書く。
+void verify_active_outside_order(std::string_view kinds, std::size_t active)
+{
+    Editing editing(restored_session(), hold_restored);
+    prepare(editing, kinds);
+    auto &controller = editing.controller();
+    applied(controller, app::SwitchTab{active});
+    const auto asked = run_ex(controller, "wa");
+    const auto question = controller.delivery().outside_question;
+    expect(editing.files().writes() == 0 && editing.files().stamp_checks() == 1 &&
+               question.has_value() && question.value().change == app::OutsideChange::changed &&
+               question.value().rest.has_value() && question.value().rest.value().active_answered &&
+               asked.active_tab == active,
+           "the active tab changed outside asks first and nothing is written yet");
+    editing.files().stamp_writes(saved_stamp);
+    auto overwrite = question.value().save;
+    overwrite.guard = app::SaveGuard::overwrite;
+    overwrite.answering = question.value().document;
+    applied(controller, overwrite);
+    const auto rest = controller.apply_frame(question.value().rest.value());
+    expect(editing.files().written_at(work("o")) == std::optional<std::string>{"o-orig!"} &&
+               editing.files().written_at(work("w")) == std::optional<std::string>{"w-orig!"} &&
+               !editing.files().written_at(work("f")).has_value(),
+           "after the overwrite answer the rest is written like :wa");
+    expect(rest.active_tab == active &&
+               message(rest) == expected_miss(std::string(kinds).replace(kinds.find('o'), 1, "w"),
+                                              2, controller.display_language()) &&
+               unloaded_untouched(editing),
+           "the rest leaves the untitled and the unwritable tab and names the first of them");
+    expect(bodies_kept(editing, kinds), "no tab body changes by a single byte");
+}
+
+// 書ける・無題・書けない・外で変わったタブの 24 の並び × 見ているタブ 5 か所。`:wa` と `:wqa` と
+// `:xa` を順に回す。
+void verify_write_tabs_property()
+{
+    std::string kinds = "fouw";
+    std::size_t round = 0;
+    do
+    {
+        for (std::size_t active = 1; active < kinds.size() + 2; ++active)
+        {
+            if (kind_at(kinds, active) == 'o')
+            {
+                verify_active_outside_order(kinds, active);
+                continue;
+            }
+            constexpr std::array<std::string_view, 3> commands{"wa", "wqa", "xa"};
+            verify_one_order(kinds, active, commands.at(round++ % commands.size()));
+        }
+    } while (std::ranges::next_permutation(kinds).found);
+}
+
+// 口の不変条件: アクティブ・範囲の外・まだ読んでいない文書では同じ状態。脇の束は文書と表示値
+// だけが替わり、本文・履歴・使った順・退避番号・切り替えの回数は同じ。
+void verify_parked_saved()
+{
+    using app::EditorState;
+    auto state =
+        EditorState::create(core::Appearance::dark, core::EditMode::ordinary).with_new_tab();
+    state = state.with_switched(0);
+    const auto *bundle = state.parked_bundle_at(1);
+    expect(bundle != nullptr, "the second tab is parked");
+    const auto saved_document =
+        app::saved_document(bundle->document, work_path("w"), core::TextEncoding::utf8,
+                            bundle->history.content_position());
+    expect(state.with_parked_saved(state.active_tab(), saved_document).parked().at(0) ==
+                   state.parked().at(0) &&
+               state.with_parked_saved(9, saved_document).parked().at(0) == state.parked().at(0),
+           "the active tab and a position past the band change nothing");
+    const auto saved = state.with_parked_saved(1, saved_document);
+    const auto *after = saved.parked_bundle_at(1);
+    expect(after != nullptr && after->document.path == std::optional{work_path("w")} &&
+               after->view.save_state == core::SaveState::saved &&
+               after->view.path == std::optional{work_path("w")} &&
+               after->text.text() == bundle->text.text() &&
+               after->history.size() == bundle->history.size() &&
+               saved.active_tab() == state.active_tab() &&
+               saved.autosave_ids() == state.autosave_ids() &&
+               saved.tab_switches() == state.tab_switches() &&
+               std::ranges::equal(saved.recency().order(), state.recency().order()),
+           "a parked bundle becomes saved without touching its body, the band or the order");
+}
+
+// 書く物が無い `:wa` は何も出さない（Vim と同じ）。全部書けた `:wa` は Written、`:wqa` は閉じる。
+// 操作の道は数を出す。
+void verify_clean_runs()
+{
+    Editing clean(restored_session(), hold_restored);
+    prepare(clean, "");
+    const auto nothing = run_ex(clean.controller(), "wa");
+    expect(message(nothing).empty() && clean.files().writes() == 0 && !nothing.closing &&
+               clean.bell().rings() == 0,
+           "a write of every tab with nothing to write says nothing");
+    Editing all(restored_session(), hold_restored);
+    prepare(all, "w");
+    applied(all.controller(), app::SwitchTab{1});
+    const auto written = run_ex(all.controller(), "wa");
+    expect(message(written) == "Written" && written.tabs.at(2).save_state == core::SaveState::saved,
+           "a full write of every tab says Written like :w");
+    Editing quit(restored_session(), hold_restored);
+    prepare(quit, "w");
+    expect(run_ex(quit.controller(), "xa").closing, ":xa closes once every tab is written");
+    Editing operation(restored_session(), hold_restored);
+    prepare(operation, "w");
+    const auto counted = operation.controller().apply_frame(app::SaveEveryTab{});
+    expect(message(counted) == core::ui_text_filled(core::UiMessage::notice_tabs_written,
+                                                    operation.controller().display_language(),
+                                                    {"1"}),
+           "the save-all operation counts the tabs it wrote");
+    expect(message(operation.controller().apply_frame(app::SaveEveryTab{})) ==
+               core::ui_text(core::UiMessage::notice_tabs_none_unsaved,
+                             operation.controller().display_language()),
+           "the save-all operation says so when nothing is left to write");
+}
+
+// 保存した脇のタブへ切り替えて `u` で戻すと未保存に戻る（保存時点は束の履歴の位置）。自動退避は
+// 次の合図で消える。
+void verify_saved_parked_tab_afterwards()
+{
+    Editing editing(restored_session(), hold_restored);
+    prepare(editing, "w");
+    auto &controller = editing.controller();
+    applied(controller, app::SwitchTab{1});
+    applied(controller, app::AutosaveTick{});
+    const auto stored = editing.autosave().stored().size();
+    static_cast<void>(run_ex(controller, "wa"));
+    applied(controller, app::AutosaveTick{});
+    const AutosaveId written = editing.autosave().stored().front().id;
+    expect(stored == 1 && std::ranges::find(editing.autosave().discarded(), written) !=
+                              editing.autosave().discarded().end(),
+           "the autosave of a parked tab written by :wa is discarded on the next tick");
+    applied(controller, app::SwitchTab{2});
+    expect(controller.frame().document.save_state == core::SaveState::saved,
+           "the written tab is still saved when it comes to the front");
+    vim_replay(controller, "u");
+    expect(controller.frame().document.save_state == core::SaveState::modified,
+           "undo after the save brings the unsaved mark back");
+}
+
+// 取消の答え（何も送らない）なら残りも書かない。
+void verify_active_question_cancelled()
+{
+    Editing editing(restored_session(), hold_restored);
+    prepare(editing, "wo");
+    auto &controller = editing.controller();
+    static_cast<void>(run_ex(controller, "wqa"));
+    expect(controller.delivery().outside_question.has_value() && editing.files().writes() == 0,
+           "the question comes first");
+    applied(controller, app::SwitchTab{1});
+    expect(editing.files().writes() == 0 && !controller.frame().closing,
+           "a cancelled question leaves every tab unwritten and the window open");
+}
+} // namespace
+
+void verify_write_tabs_scope()
+{
+    verify_parked_saved();
+    verify_clean_runs();
+    verify_saved_parked_tab_afterwards();
+    verify_active_question_cancelled();
+    verify_write_tabs_property();
+}
+} // namespace nenenib::tests

@@ -182,6 +182,8 @@ class EditorWindow final
     // deliver の announce の後から呼ぶ。その中の send
     // は問いを立てない（overwrite・名前を付けて保存・ 読み直し）ので再入は 1 段で止まる。
     void finish_outside_question(std::optional<application::OutsideQuestion> question);
+    // 問いを聞いて答えの意図を送る。取消（何も送らない）なら偽。
+    [[nodiscard]] bool answer_outside_question(const application::OutsideQuestion &asked);
     [[nodiscard]] LRESULT press_caption(UINT message, WPARAM word, LPARAM data) noexcept;
     void activate_caption(WPARAM word) noexcept;
     // 窓の操作の押しを捕まえている間の WM_LBUTTONUP（#1464）。押しを覚えていなければ false。
@@ -462,7 +464,8 @@ class EditorWindow final
     void save_document_as();
     // 名前を付けて保存の箱から保存する。answering は外の変更の問いの答え「別の名前で保存...」の
     // ときの、問いを立てた文書（ADR 0202 の決定 6・#2166 のレビュー m1）。
-    void save_chosen(std::optional<application::AutosaveId> answering);
+    // 保存先を選んで送ったら真（箱を取り消したら偽）。
+    bool save_chosen(std::optional<application::AutosaveId> answering);
     // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存する（closing_save_
     // を立てる間だけ）。
     void save_while_closing();

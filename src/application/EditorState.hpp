@@ -246,6 +246,12 @@ class EditorState final
     // 何も変えない（アクティブは with_document で置く）。
     [[nodiscard]] EditorState with_parked_disk(std::size_t position, std::optional<FileStamp> stamp,
                                                DiskState disk) const;
+    // 帯の位置 position の読み込み済みの脇の束を、切り替えずに保存済みにする（#2202・ADR 0056 の
+    // 2026-12-08 の追補の決定 1）。束の文書を saved（保存時点・文字コード・改行の形・印を置き直した
+    // 値）に替え、表示値を置くときと同じ式で作り直す。本文・選択・履歴・スクロール・マーク・診断・
+    // アクティブ・使った順・帯の送り・退避番号・切り替えの回数は変えない。アクティブ・範囲の外・
+    // まだ読んでいない文書なら何も変えない（アクティブは保存の道の with_document）。
+    [[nodiscard]] EditorState with_parked_saved(std::size_t position, Document saved) const;
     [[nodiscard]] EditorState with_display_inquiry(DisplayInquiry inquiry) const;
     // 本文を仮想桁の索引を持つ写しに置き換える（ADR 0140 の決定 4）。本文の中身・履歴・選択は
     // 変えない。持たせるのは巨大な行の文書を開いたときと、格子にするときだけ。

@@ -120,6 +120,19 @@ class ScriptedFiles final : public FilePort
         write_failure_ = failure;
     }
 
+    // この経路への write だけを断る（すべてのタブを書く道・#2202）。
+    void refuse_writes_at(std::string path, FileFailure failure)
+    {
+        refused_at_.insert_or_assign(std::move(path), failure);
+    }
+
+    // 経路ごとの最後に書けた中身（書いていなければ値なし・#2202）。
+    [[nodiscard]] std::optional<std::string> written_at(std::string_view path) const
+    {
+        const auto found = written_by_path_.find(path);
+        return found == written_by_path_.end() ? std::nullopt : std::optional{found->second};
+    }
+
     // 次からの write が例外を投げる（欠陥の替え玉・最後の砦の契約 #1625）。
     void throw_on_writes() noexcept
     {
@@ -194,6 +207,11 @@ class ScriptedFiles final : public FilePort
         {
             return std::unexpected(write_failure_.value());
         }
+        const auto refused = refused_at_.find(path.text());
+        if (refused != refused_at_.end())
+        {
+            return std::unexpected(refused->second);
+        }
         written_path_ = std::string(path.text());
         written_.clear();
         written_segments_.clear();
@@ -206,6 +224,7 @@ class ScriptedFiles final : public FilePort
         {
             stamps_.insert_or_assign(written_path_, write_stamp_.value());
         }
+        written_by_path_.insert_or_assign(written_path_, written_);
         return write_stamp_;
     }
 
@@ -260,6 +279,8 @@ class ScriptedFiles final : public FilePort
     std::vector<std::pair<std::string, std::string>> same_;
     std::map<std::string, std::expected<FileStamp, FileFailure>, std::less<>> stamps_;
     std::optional<FileStamp> write_stamp_;
+    std::map<std::string, FileFailure, std::less<>> refused_at_;
+    std::map<std::string, std::string, std::less<>> written_by_path_;
     mutable std::size_t stamp_checks_ = 0;
     std::size_t writes_ = 0;
 };

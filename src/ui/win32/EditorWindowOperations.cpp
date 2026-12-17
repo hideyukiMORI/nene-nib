@@ -56,6 +56,7 @@
 #include "RunDiagnosticCommand.hpp"
 #include "RunExplorerAction.hpp"
 #include "SaveDocument.hpp"
+#include "SaveEveryTab.hpp"
 #include "SaveGuard.hpp"
 #include "SaveIdentity.hpp"
 #include "SaveQuestion.hpp"
@@ -356,10 +357,10 @@ void EditorWindow::save_document()
 
 void EditorWindow::save_document_as()
 {
-    save_chosen(std::nullopt);
+    static_cast<void>(save_chosen(std::nullopt));
 }
 
-void EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
+bool EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
 {
     const auto delivery = controller_.delivery();
     const std::wstring suggested =
@@ -369,16 +370,18 @@ void EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
     const auto chosen = choose_file_to_save(window_, suggested, controller_.display_language());
     if (!chosen.has_value())
     {
-        return;
+        return false;
     }
     application::SaveDocument intent{chosen.value(), delivery.document.encoding};
     intent.answering = answering;
     send(intent);
+    return true;
 }
 
 // 外の変更の問い（ADR 0202 の決定 6）。問いは立てた文書と止めた保存の意図を運ぶ（#2166 のレビュー
 // m1）。名前は問いの保存の経路から出し、答えの意図には立てた文書を添える（間にタブが替わっていたら
-// controller が何もしない）。上書きは止めた保存を確かめを飛ばす印つきで送り直す。
+// controller が何もしない）。上書きは止めた保存を確かめを飛ばす印つきで送り直す。すべてのタブを
+// 書く道の問い（#2202）なら、取消でない答えの後に残りを書く続きを送る（取消なら残りも書かない）。
 void EditorWindow::finish_outside_question(std::optional<application::OutsideQuestion> question)
 {
     if (!question.has_value())
@@ -386,6 +389,14 @@ void EditorWindow::finish_outside_question(std::optional<application::OutsideQue
         return;
     }
     const auto &asked = question.value();
+    if (answer_outside_question(asked) && asked.rest.has_value())
+    {
+        send(asked.rest.value());
+    }
+}
+
+bool EditorWindow::answer_outside_question(const application::OutsideQuestion &asked)
+{
     const SaveQuestion shown = outside_question_shown(asked.change, closing_save_);
     const auto answer =
         ask_save(window_, product_name, shown,
@@ -394,15 +405,14 @@ void EditorWindow::finish_outside_question(std::optional<application::OutsideQue
     {
     case OutsideStep::overwrite:
         send(outside_overwrite(asked));
-        return;
+        return true;
     case OutsideStep::save_elsewhere:
-        save_chosen(asked.document);
-        return;
+        return save_chosen(asked.document);
     case OutsideStep::reload:
         send(application::ReloadDocument{asked.document});
-        return;
+        return true;
     case OutsideStep::stay:
-        return;
+        return false;
     }
     std::unreachable();
 }

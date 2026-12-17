@@ -13,6 +13,7 @@
 #include "EditorState.hpp"
 #include "ExplorerRow.hpp"
 #include "ExplorerTree.hpp"
+#include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
@@ -101,6 +102,7 @@ inline constexpr std::string_view clipped_mark = "…";
 // （notice_others）を付ける。
 [[nodiscard]] core::DisplayText named_line(core::UiMessage message, core::DisplayLanguage language,
                                            std::string name, std::string_view suffix);
+[[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept;
 [[nodiscard]] core::DisplayText named_notice(core::UiMessage message,
                                              core::DisplayLanguage language, std::string name,
                                              std::size_t others);

@@ -139,7 +139,7 @@ void verify_rejections()
                                          "%w",
                                          "w|q",
                                          "quitx",
-                                         "wqall",
+                                         "wqallx",
                                          "ex",
                                          "W"})
     {
@@ -338,9 +338,27 @@ void verify_palette_write()
                !frame.closing,
            "the shared command palette executes the same write operation");
 }
-// `:qa[ll]` `:quita[ll]` `:up[date]` の名前（#2190）。`:wa` `:wqa` `:xa` はまだ無い。
+// `:qa[ll]` `:quita[ll]` `:up[date]` の名前（#2190）と `:wa[ll]` `:wqa[ll]` `:xa[ll]`（#2202・`!`
+// は 同じ条件で、外の変更の確かめも飛ばさない・施主決定 D160 の 3）。
 void verify_all_tab_names()
 {
+    for (const std::string_view name : {"wa", "wal", "wall", "wa!", "wall!"})
+    {
+        expect(request_is(name, Verb::write_tabs), "wall accepts Vim's prefixes and a bang");
+    }
+    for (const std::string_view name : {"wqa", "wqal", "wqall", "xa", "xal", "xall", "wqa!", "xa!"})
+    {
+        expect(request_is(name, Verb::write_quit_tabs), "wqall and xall are the same command");
+    }
+    const auto forced =
+        core::evaluate_ex("wa!", core::default_editor_settings(), core::Appearance::dark);
+    expect(forced.has_value() && !forced.value().document.value().overwrite,
+           "a bang on wall never skips the outside change check");
+    for (const std::string_view input : {"wa other", "wqa! other", "xa other", "2wa", "wa!!"})
+    {
+        expect(!core::evaluate_ex(input, core::default_editor_settings(), core::Appearance::dark),
+               "wall takes no file name and no range");
+    }
     for (const std::string_view name : {"qa", "qal", "qall", "quita", "quital", "quitall"})
     {
         expect(request_is(name, Verb::quit_all), "qall and quitall accept Vim's prefixes");

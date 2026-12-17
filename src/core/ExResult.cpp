@@ -2264,7 +2264,7 @@ grep_command(std::string_view text)
         std::nullopt, ExPaletteRequest{PaletteScope::project_hits, std::string(pattern)}};
 }
 
-constexpr std::array<ExDocumentName, 9> document_names{{
+constexpr std::array<ExDocumentName, 12> document_names{{
     {"write", 1, ExDocumentVerb::write, ExDocumentVerb::write},
     {"quit", 1, ExDocumentVerb::quit, ExDocumentVerb::quit_force},
     {"qall", 2, ExDocumentVerb::quit_all, ExDocumentVerb::quit_all_force},
@@ -2274,13 +2274,18 @@ constexpr std::array<ExDocumentName, 9> document_names{{
     {"exit", 3, ExDocumentVerb::update_quit, ExDocumentVerb::update_quit},
     {"update", 2, ExDocumentVerb::update, ExDocumentVerb::update},
     {"saveas", 3, ExDocumentVerb::save_as, ExDocumentVerb::save_as},
+    // 全部のタブを書く 3 つ（#2202）。`!` は同じ条件。
+    {"wall", 2, ExDocumentVerb::write_tabs, ExDocumentVerb::write_tabs},
+    {"wqall", 3, ExDocumentVerb::write_quit_tabs, ExDocumentVerb::write_quit_tabs},
+    {"xall", 2, ExDocumentVerb::write_quit_tabs, ExDocumentVerb::write_quit_tabs},
 }};
 
-// ファイル名の引数を受けない条件（`:q file` `:qa file`）。`:q! file` `:qa! file` は overwrites
-// の側で断る。
+// ファイル名の引数を受けない条件（`:q file` `:qa file` `:wa file` `:wqa file`）。`!` つきは
+// overwrites の側で断る。
 [[nodiscard]] bool refuses_path(ExDocumentVerb verb) noexcept
 {
-    return verb == ExDocumentVerb::quit || verb == ExDocumentVerb::quit_all;
+    return verb == ExDocumentVerb::quit || verb == ExDocumentVerb::quit_all ||
+           verb == ExDocumentVerb::write_tabs || verb == ExDocumentVerb::write_quit_tabs;
 }
 
 [[nodiscard]] std::expected<ExDocumentRequest, ExFailure>

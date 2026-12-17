@@ -28,6 +28,38 @@
 
 namespace nenenib::application
 {
+namespace
+{
+// ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（決定 4 の比べ方）。比べる
+// 相手は「保存したら書かれる形」: 保存時点の本文を保存時点の改行の形へ写した物（写し方は
+// encoded_parts と同じ line_endings_converted の 1 本・#2166 のレビュー m2）。アクティブと脇の束
+// （#2202）が共用する。
+[[nodiscard]] bool matches_saved(const OpenedDocument &disk, const core::TextBuffer &text,
+                                 const core::EditHistory &history, const Document &document)
+{
+    if (disk.encoding != document.saved_encoding.value_or(document.encoding))
+    {
+        return false;
+    }
+    const core::LineEnding body = text.line_ending();
+    const core::LineEnding written =
+        document.saved_line_ending.value_or(save_line_ending_of(document, body));
+    const auto as_written = [body, written](const core::TextBuffer &buffer)
+    {
+        return written == body ? buffer.text()
+                               : core::line_endings_converted(buffer.text(), written);
+    };
+    const std::string after = disk.text.text();
+    const std::size_t position = history.content_position();
+    if (document.saved_position.has_value() && document.saved_position.value() == position)
+    {
+        return as_written(text) == after;
+    }
+    const auto saved = saved_text_of(text, history, document.saved_position);
+    return saved.has_value() && as_written(saved.value()) == after;
+}
+} // namespace
+
 bool EditorController::guarded_save(const SaveDocument &intent)
 {
     const Document &document = state_.document();
@@ -89,44 +121,34 @@ bool EditorController::answers_other_tab(const std::optional<AutosaveId> &answer
 
 bool EditorController::agreed_on_disk(const core::FilePath &path, FileStamp stamp)
 {
-    // 比べるのは呼んだスレッドで揃う大きさまで（決定 4・64 MiB を超えるファイルは読まずに聞く）。
-    if (stamp.size <= core::outside_compare_bytes)
+    if (!disk_agrees(path, stamp, state_.text(), state_.history(), state_.document()))
     {
-        const auto disk = read_now(path);
-        if (disk.has_value() && disk.value().has_value() && same_as_saved(disk.value().value()))
-        {
-            Document agreed = state_.document();
-            agreed.stamp = stamp;
-            agreed.disk = DiskState::agreed;
-            state_ = state_.with_document(std::move(agreed));
-            return true;
-        }
+        return false;
     }
-    return false;
+    Document agreed = state_.document();
+    agreed.stamp = stamp;
+    agreed.disk = DiskState::agreed;
+    state_ = state_.with_document(std::move(agreed));
+    return true;
+}
+
+// 比べるのは呼んだスレッドで揃う大きさまで（決定 4・64 MiB を超えるファイルは読まずに聞く）。
+bool EditorController::disk_agrees(const core::FilePath &path, FileStamp stamp,
+                                   const core::TextBuffer &text, const core::EditHistory &history,
+                                   const Document &document)
+{
+    if (stamp.size > core::outside_compare_bytes)
+    {
+        return false;
+    }
+    const auto disk = read_now(path);
+    return disk.has_value() && disk.value().has_value() &&
+           matches_saved(disk.value().value(), text, history, document);
 }
 
 bool EditorController::same_as_saved(const OpenedDocument &disk) const
 {
-    const Document &document = state_.document();
-    if (disk.encoding != document.saved_encoding.value_or(document.encoding))
-    {
-        return false;
-    }
-    // 比べる相手は「保存したら書かれる形」: 保存時点の本文を保存時点の改行の形へ写した物（写し方は
-    // encoded_parts と同じ line_endings_converted の 1 本・#2166 のレビュー m2）。
-    const core::LineEnding body = state_.text().line_ending();
-    const core::LineEnding written =
-        document.saved_line_ending.value_or(save_line_ending_of(document, body));
-    const auto as_written = [body, written](const core::TextBuffer &text)
-    { return written == body ? text.text() : core::line_endings_converted(text.text(), written); };
-    const std::string after = disk.text.text();
-    const std::size_t position = state_.history().content_position();
-    if (document.saved_position.has_value() && document.saved_position.value() == position)
-    {
-        return as_written(state_.text()) == after;
-    }
-    const auto saved = saved_text_of(state_.text(), state_.history(), document.saved_position);
-    return saved.has_value() && as_written(saved.value()) == after;
+    return matches_saved(disk, state_.text(), state_.history(), state_.document());
 }
 
 std::optional<std::expected<OpenedDocument, FileFailure>>
