@@ -185,7 +185,8 @@ void verify_table_shape()
         vim_rows += core::vim_option_table.at(index).nib_only ? 0U : 1U;
     }
     expect(shaped, "set table: 名前の順・短い名前・fixed の Nib の値・Nib だけの名前は効く物");
-    expect(vim_rows == 383, "set table: Vim 9.1 の 383 の名前を全部持つ（eng/vim-options.json）");
+    expect(vim_rows == 421, "set table: Vim 9.1 の名前を全部持つ（`:set` が並べる 383 と、ほかの版"
+                            "（GUI など）の 38・eng/vim-options.json）");
 }
 
 // 今までの道が読む名前と表の active が同じ（表の行を足しても実行は変えない）。
@@ -223,6 +224,11 @@ void verify_inert_and_reserved()
                fails_with("set display=bogus", ExFailure::invalid_argument),
            "Vim の端末の option と、今までの道が読まない Vim の値（`display=lastline`）は知らせて"
            "受ける");
+    expect(unapplied("set go-=T", VimOptionTreatment::inert, "No effect in Nib: guioptions") &&
+               unapplied("set linespace=2", VimOptionTreatment::inert,
+                         "No effect in Nib: linespace") &&
+               fails_with("set linespace=x", ExFailure::invalid_argument),
+           "ほかの版の名前（Vim の文書の一覧から・GUI の `guioptions` など）も受けて知らせる");
     expect(fails_with("set tgc=1", ExFailure::invalid_argument) &&
                fails_with("set scl=bogus", ExFailure::invalid_argument) &&
                fails_with("set shm+=Z", ExFailure::illegal_character) &&
@@ -413,10 +419,9 @@ constexpr std::array<std::string_view, 72> vimrc_lines{"nocompatible",
                                                        "lazyredraw",
                                                        "ttyfast"};
 
-// fileencoding は文書ごとの値で `.nibrc` は決めない（#2326 の document_value）。guioptions は GUI
-// の Vim だけの名前で、表の元の `vim.exe`（端末の版）に無い（設計席の決めを待つ・#2336）。
-constexpr std::array<std::string_view, 3> vimrc_refused_lines{"fileencoding=utf-8", "guioptions-=T",
-                                                              "guioptions-=m"};
+// 断るのが正しい行は無い（`fileencoding=utf-8` は新しい文書の既定として黙って受け、`guioptions` は
+// GUI の版の名前として効き目の無い物・#2336）。
+constexpr std::array<std::string_view, 0> vimrc_refused_lines{};
 
 [[nodiscard]] std::size_t vimrc_errors(std::string_view argument)
 {
@@ -430,6 +435,9 @@ constexpr std::array<std::string_view, 3> vimrc_refused_lines{"fileencoding=utf-
 
 void verify_vimrc_lines()
 {
+    expect(vimrc_errors("fileencoding=utf-8") == 0, "nibrc: fileencoding=utf-8 は黙って受ける");
+    expect(vimrc_errors("fenc=utf8") == 0, "nibrc: fenc=utf8 も黙って受ける");
+    expect(vimrc_errors("fileencoding=cp932") == 1, "nibrc: fileencoding のほかの値は断る");
     for (const std::string_view argument : vimrc_lines)
     {
         const bool refused = std::ranges::contains(vimrc_refused_lines, argument);

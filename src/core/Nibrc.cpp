@@ -282,6 +282,33 @@ constexpr std::array<std::string_view, 2> unchangeable_options{"tabstop", "magic
            ex_answer_kind(result) == ExAnswerKind::asked;
 }
 
+// vimrc の `set fileencoding=utf-8` は「新しい文書の既定」の意味で、Nib の新しい文書はいつも
+// UTF-8 なので黙って受ける（Vim の別名 `utf8` も・#2336）。`:set` の引数がどれもこの形の行だけで、
+// ほかの値は今までどおり文書ごとの値として断る（`:` の行の `set fileencoding=` は変えない）。
+[[nodiscard]] bool new_document_default(std::string_view command)
+{
+    const auto ranges = ex_set_argument_ranges(command);
+    if (!ranges.has_value() || ranges.value().empty())
+    {
+        return false;
+    }
+    return std::ranges::all_of(
+        ranges.value(),
+        [command](const OffsetRange &range)
+        {
+            const std::string_view argument = part(command, range);
+            const auto spelling = detail::nibrc_spelling(argument);
+            // `fenc=utf-8` と `fenc:utf-8` だけ（`+=` などの動かす形は今までどおり）。
+            const std::size_t equals = detail::nibrc_option_name(argument).size();
+            const bool assigned =
+                equals < argument.size() && (argument[equals] == '=' || argument[equals] == ':');
+            const std::string_view value =
+                assigned ? argument.substr(equals + 1) : std::string_view{};
+            return spelling.has_value() && spelling.value().second == "fileencoding" &&
+                   (value == "utf-8" || value == "utf8");
+        });
+}
+
 // 評価の通った行の、許しの表の断り（無ければ値なし）。
 [[nodiscard]] std::optional<Located> refused(std::string_view command, const ExResult &result)
 {
@@ -367,6 +394,10 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
 [[nodiscard]] std::expected<std::vector<Located>, Located>
 layered(std::string_view command, Layer &layer, const ThemeCatalog &themes, bool detailed)
 {
+    if (new_document_default(command))
+    {
+        return std::vector<Located>{};
+    }
     const auto answer = evaluate_ex(command, layer.first, layer.second, themes);
     if (const auto failure = failure_of(answer))
     {
