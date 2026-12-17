@@ -24,6 +24,7 @@
 #include "ExMapVerb.hpp"
 #include "ExRange.hpp"
 #include "ExResult.hpp"
+#include "ExSettingsOf.hpp"
 #include "ExTabRequest.hpp"
 #include "ExTabVerb.hpp"
 #include "FindPhase.hpp"
@@ -1621,26 +1622,12 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     return noted_ex_result(text, result.value());
 }
 
-// Ex の答えが保存する設定（無ければ値なし）。`settings` の欄（あれば）か今の設定に、字下げの値と
-// 'whichwrap' を重ねる（どれも settings.v8 に保存する・ADR 0196 の 2026-12-09 の追補）。
-// 段 C で `:setlocal` を分けて読むので、core の答えでは別の欄のまま持つ。
+// Ex の答えが保存する設定（無ければ値なし）。写しは core の ex_settings_of の 1 本で、`.nibrc` の
+// 重ねと同じ関数を通る（ADR 0206 の決定 5・#2326）。
 std::optional<core::EditorSettings>
 EditorController::saved_ex_settings(const core::ExResult &result) const
 {
-    if (!result.settings.has_value() && !result.indent.has_value() && !result.whichwrap.has_value())
-    {
-        return std::nullopt;
-    }
-    core::EditorSettings settings = result.settings.value_or(state_.settings());
-    if (result.indent.has_value())
-    {
-        settings.indent = result.indent.value();
-    }
-    if (result.whichwrap.has_value())
-    {
-        settings.whichwrap = result.whichwrap.value();
-    }
-    return settings;
+    return core::ex_settings_of(result, state_.settings());
 }
 
 // 写した答えの知らせ。複数の引数の `:set` が途中で止まった（#1561）なら、前の引数の分は写したまま、

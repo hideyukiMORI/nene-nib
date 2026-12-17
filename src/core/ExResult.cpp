@@ -1,4 +1,5 @@
 #include "ExResult.hpp"
+#include "ExArgumentRanges.hpp"
 #include "PaneDimension.hpp"
 #include "PaneResize.hpp"
 #include "PaneResizeStep.hpp"
@@ -2849,6 +2850,55 @@ std::expected<ExResult, ExEvaluationFailure> evaluate_ex(std::string_view text,
         return std::move(ranged).value();
     }
     return unranged_command(text, settings, window, themes);
+}
+
+namespace
+{
+// text の中の部分 part の範囲（part は text の部分列・#2326）。
+[[nodiscard]] OffsetRange range_within(std::string_view text, std::string_view part) noexcept
+{
+    const auto begin = static_cast<std::size_t>(part.data() - text.data());
+    return OffsetRange{Offset{begin}, Offset{begin + part.size()}};
+}
+
+// 範囲の無い 1 命令の名前と引数（unranged_command と同じ分け方）。範囲つきの行は値なし。
+[[nodiscard]] std::optional<std::pair<std::string_view, std::string_view>>
+unranged_parts(std::string_view text)
+{
+    if (range_length(text) != 0)
+    {
+        return std::nullopt;
+    }
+    const auto space = text.find(' ');
+    const auto argument =
+        space == std::string_view::npos ? std::string_view{} : trimmed(text.substr(space + 1));
+    return std::pair{text.substr(0, space), argument};
+}
+} // namespace
+
+std::optional<std::vector<OffsetRange>> ex_set_argument_ranges(std::string_view text)
+{
+    const auto parts = unranged_parts(trimmed(text));
+    if (!parts.has_value() || !is_set_command(parts.value().first))
+    {
+        return std::nullopt;
+    }
+    std::vector<OffsetRange> ranges;
+    for (const std::string_view argument : set_arguments(parts.value().second))
+    {
+        ranges.push_back(range_within(text, argument));
+    }
+    return ranges;
+}
+
+std::optional<OffsetRange> ex_colorscheme_argument_range(std::string_view text)
+{
+    const auto parts = unranged_parts(trimmed(text));
+    if (!parts.has_value() || parts.value().first != "colorscheme")
+    {
+        return std::nullopt;
+    }
+    return range_within(text, parts.value().second);
 }
 
 std::vector<std::string> ex_command_candidates(const ThemeCatalog &themes)

@@ -1,0 +1,52 @@
+#pragma once
+
+#include <cstdint>
+
+namespace nenenib::core
+{
+// `.nibrc` の 1 行の問題の種類（ADR 0206 の決定 6・#2326）。文は nibrc_problem_text が `ui_text`
+// の行から作る。overridden だけが警告で、ほかは誤り（重さは nibrc_problem_severity の 1 か所）。
+enum class NibrcProblemKind : std::uint8_t
+{
+    // ファイルが nibrc_byte_limit を超える（全体を読まない）。
+    too_large,
+    // 行の頭の `#`（コメントは `"`）。
+    hash_comment,
+    // 1 行が `:` の入力行の上限を超える。
+    line_too_long,
+    // UTF-8 で読めない字か制御文字。
+    invalid_text,
+    // `:set` の知らない名前（name に打った名前・candidate に近い名前）。
+    unknown_option,
+    // `:set` の名前は在るが、値か書き方が受けられない（name に打った引数）。
+    invalid_value,
+    // `:colorscheme` の知らない配色（name・candidate）。
+    unknown_theme,
+    // map の知らない鍵の名前（name・candidate）。
+    unknown_key,
+    // map の左辺が長すぎる（limit に上限の打鍵の数）。
+    long_lhs,
+    // `mapleader` が 1 つの鍵でない。
+    bad_leader,
+    // map の左辺か右辺が無い。
+    empty_keys,
+    // 設定の行に書けない割り当て。
+    unwritable_mapping,
+    // 外す割り当てが無い（name に左辺）。
+    no_such_mapping,
+    // 文書ごとの値（name に option の名前）。
+    document_value,
+    // 値を置かない行（問い・一覧）。
+    question,
+    // `:syntax`（色分けは常にオン）。
+    syntax_command,
+    // `.nibrc` に書けない命令。
+    command,
+    // 範囲つきの行。
+    range,
+    // ほかの Ex の失敗（name に `:` の行と同じ Vim の形の英語の知らせ）。
+    ex_failure,
+    // 同じ値を前の行でも決めている（警告・name に名前・line に前の行）。
+    overridden
+};
+} // namespace nenenib::core
