@@ -1991,12 +1991,11 @@ void verify_operation_list_opens()
     static_cast<void>(controller.apply_frame(SelectEditMode{EditMode::vim}));
     static_cast<void>(controller.apply_frame(VimKeyPress{VimCharacter{U':'}}));
     frame = controller.apply_frame(app::OpenOperationList{});
+    // Vim の一覧は Ctrl+Z / Ctrl+Shift+Z の undo と redo の 2 行が増えた（#2188・行の中身は
+    // OperationsTests が見る。rows は見えている窓だけ）。
     const auto vim_list = frame.command_palette.value_or(app::CommandPaletteView{});
-    const auto &vim_rows = vim_list.rows;
-    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 80 &&
-               std::ranges::none_of(vim_rows, [](const core::CommandChoice &row)
-                                    { return row.operation == core::EditorOperation::undo; }),
-           "the Ex line gives way to the vim operation list without undo");
+    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 82,
+           "the Ex line gives way to the vim operation list with undo and redo (#2188)");
 }
 
 // 一覧で選ぶと面が閉じて、頼まれた操作が 1 意図だけ立つ（Enter でもクリックでも）。

@@ -110,7 +110,7 @@ NORMAL で `:` を打つと、画面の下に命令を打つ行が出ます。�
 | やりたいこと | 「通常」モード | 「Vim」モード |
 |---|---|---|
 | 保存する | `Ctrl+S` | `Ctrl+S`（同じ）か `:w` |
-| 元に戻す・やり直す | `Ctrl+Z`・`Ctrl+Y` | `u`・`Ctrl+R` |
+| 元に戻す・やり直す | `Ctrl+Z`・`Ctrl+Y` | `u`・`Ctrl+R`、または `Ctrl+Z`・`Ctrl+Shift+Z`（INSERT の間も使え、INSERT のまま戻ります。`Ctrl+Y` は Vim の画面を送るキー） |
 | ファイルを開く | `Ctrl+O` | `Ctrl+Shift+O`（`Ctrl+O` は前にいた位置へ戻る Vim のキー） |
 | タブを閉じる | `Ctrl+W` | `Ctrl+F4` か `:q`（`Ctrl+W` は Vim の画面の分割のキー） |
 | 新しいタブ | `Ctrl+T`・`Ctrl+N` | `Ctrl+T`（INSERT の間は Vim の字下げのキー・`Ctrl+N` は Vim のキー） |

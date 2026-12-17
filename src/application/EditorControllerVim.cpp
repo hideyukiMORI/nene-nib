@@ -11,6 +11,7 @@
 #include "ExResult.hpp"
 #include "FeatureCosts.hpp"
 #include "FindState.hpp"
+#include "HistoryDirection.hpp"
 #include "InputLinePrompt.hpp"
 #include "KeyMap.hpp"
 #include "KeyMapEmit.hpp"
@@ -601,6 +602,34 @@ void EditorController::undone_marks(const core::Edit &edit, const EditLines &lin
     // を立てない・#1037）。
     marks = core::vim_change_recorded(marks, marks.last_change.value(), false);
     state_ = state_.with_vim_marks(std::move(marks));
+}
+
+// Vim のモードの Ctrl+Z と Ctrl+Shift+Z（D162 の (1)・#2188）。gVim の mswin.vim と同じく `u` と
+// `Ctrl-R` を `map` を通さずに流す（noremap）。INSERT は `Ctrl-o` を先に流して打ちかけの単位を
+// 閉じ、戻した後も INSERT のまま（`<C-O>u`）。VISUAL は Esc で抜けてから、NORMAL の打ちかけの
+// 回数・オペレータ・レジスタと INSERT の 1 鍵の待ちも Esc で捨ててから流す。INSERT の `Ctrl-o`
+// の後の 1 命令の待ちはそのまま `u` を命令にする。
+void EditorController::history_in_vim(core::HistoryDirection direction)
+{
+    flush_key_map_pending();
+    const core::VimState &vim = state_.vim();
+    const bool waits = vim.count.has_value() || vim.pending.has_value() ||
+                       vim.input_wait.has_value() || vim.selected_register.has_value();
+    const bool leaves = core::is_visual_mode(vim.mode) || waits;
+    const bool pauses = vim.mode == core::VimMode::insert;
+    const core::VimKey key = direction == core::HistoryDirection::undo
+                                 ? core::VimKey{core::VimCharacter{U'u'}}
+                                 : core::VimKey{core::VimSpecialKey::control_r};
+    if (leaves && deliver_vim_key(core::VimKey{core::VimSpecialKey::escape}).has_value())
+    {
+        return;
+    }
+    if (pauses && state_.vim().mode == core::VimMode::insert &&
+        deliver_vim_key(core::VimKey{core::VimSpecialKey::control_o}).has_value())
+    {
+        return;
+    }
+    static_cast<void>(deliver_vim_key(key));
 }
 
 // 窓は入力行の鍵を VimKeyPress ではなく CommandText / EditCommand / SubmitCommand /

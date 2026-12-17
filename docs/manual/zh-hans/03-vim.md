@@ -110,7 +110,7 @@
 | 任务 | “标准”模式 | “Vim”模式 |
 |---|---|---|
 | 保存 | `Ctrl+S` | `Ctrl+S`（相同）或 `:w` |
-| 撤销、重做 | `Ctrl+Z`、`Ctrl+Y` | `u`、`Ctrl+R` |
+| 撤销、重做 | `Ctrl+Z`、`Ctrl+Y` | `u`、`Ctrl+R`，或 `Ctrl+Z`、`Ctrl+Shift+Z`（在 INSERT 中也可使用，并保持 INSERT；`Ctrl+Y` 是 Vim 滚动画面的键） |
 | 打开文件 | `Ctrl+O` | `Ctrl+Shift+O`（`Ctrl+O` 是返回上一个位置的 Vim 按键） |
 | 关闭标签页 | `Ctrl+W` | `Ctrl+F4` 或 `:q`（`Ctrl+W` 是 Vim 拆分窗格的按键） |
 | 新建标签页 | `Ctrl+T`、`Ctrl+N` | `Ctrl+T`（INSERT 中是 Vim 的缩进键；`Ctrl+N` 是 Vim 的按键） |

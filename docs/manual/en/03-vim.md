@@ -110,7 +110,7 @@ Vim mode gives priority to Vim keys, so some keys work differently from Basic mo
 | To do this | Basic mode | Vim mode |
 |---|---|---|
 | Save | `Ctrl+S` | `Ctrl+S` (the same) or `:w` |
-| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R` |
+| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R`, or `Ctrl+Z` / `Ctrl+Shift+Z` (these also work in INSERT and keep you in INSERT; `Ctrl+Y` is the Vim key that scrolls the view) |
 | Open a file | `Ctrl+O` | `Ctrl+Shift+O` (`Ctrl+O` is the Vim key that goes back to where you were before) |
 | Close a tab | `Ctrl+W` | `Ctrl+F4` or `:q` (`Ctrl+W` is the Vim key for split windows) |
 | New tab | `Ctrl+T` / `Ctrl+N` | `Ctrl+T` (in INSERT it is the Vim indent key; `Ctrl+N` is a Vim key) |

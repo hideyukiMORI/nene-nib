@@ -9,6 +9,8 @@
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
+#include "HistoryAction.hpp"
+#include "HistoryDirection.hpp"
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
 #include "PlaceCaret.hpp"
@@ -343,6 +345,32 @@ void verify_ordinary_ignores_block()
     expect(!characters.empty() && ordinary_dragged(PointerShape::block) == characters,
            "an ordinary-mode Alt+drag still selects characters");
 }
+
+void verify_history_keys()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    prepare(controller);
+    vim_replay(controller, "x");
+    static_cast<void>(controller.apply(HistoryAction{HistoryDirection::undo}));
+    expect(whole_vim_body(controller) == sample && controller.frame().vim_mode == VimMode::normal,
+           "Ctrl+Z in NORMAL is u");
+    static_cast<void>(controller.apply(HistoryAction{HistoryDirection::redo}));
+    expect(whole_vim_body(controller).starts_with("oo bar"), "Ctrl+Shift+Z in NORMAL is Ctrl-R");
+    vim_replay(controller, "vl");
+    static_cast<void>(controller.apply(HistoryAction{HistoryDirection::undo}));
+    expect(whole_vim_body(controller) == sample && controller.frame().vim_mode == VimMode::normal,
+           "Ctrl+Z in VISUAL leaves VISUAL and undoes instead of lowercasing");
+    vim_replay(controller, "AQR");
+    static_cast<void>(controller.apply(HistoryAction{HistoryDirection::undo}));
+    expect(whole_vim_body(controller) == sample && controller.frame().vim_mode == VimMode::insert,
+           "Ctrl+Z in INSERT closes the typed unit, undoes it and stays in INSERT");
+    vim_replay(controller, "<Esc>2d");
+    static_cast<void>(controller.apply(HistoryAction{HistoryDirection::redo}));
+    expect(whole_vim_body(controller).find("QR") != std::string::npos &&
+               controller.frame().vim_mode == VimMode::normal,
+           "Ctrl+Shift+Z drops a waiting count and operator before redoing");
+}
 } // namespace
 
 void verify_vim_mouse_scope()
@@ -357,5 +385,6 @@ void verify_vim_mouse_scope()
     verify_insert_drag_escape();
     verify_drag_drops_waits();
     verify_ordinary_ignores_block();
+    verify_history_keys();
 }
 } // namespace nenenib::tests

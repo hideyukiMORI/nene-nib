@@ -561,6 +561,8 @@ class EditorController final
     void accept(const CancelSelection &);
     void accept(const ClipboardAction &intent);
     void accept(const HistoryAction &intent);
+    // Vim のモードの Ctrl+Z / Ctrl+Shift+Z を `u` と `Ctrl-R` の鍵で流す（#2188）。
+    void history_in_vim(core::HistoryDirection direction);
     void accept(const ScrollLines &intent);
     void accept(const VisibleLines &intent);
     void accept(const SelectEditMode &intent);

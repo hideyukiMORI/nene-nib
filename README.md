@@ -171,7 +171,7 @@ records in `docs/quality/`.
     `p P`, `Ctrl-a Ctrl-x` and VISUAL `g Ctrl-a`; counts multiply
     (operator × motion);
   - text objects `iw aw iW aW`, quotes, brackets (with the `b` / `B` aliases), `ip ap is as` and `it at`;
-  - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r, `.` (also in VISUAL);
+  - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r (*new in 1.5.0* also Ctrl+Z / Ctrl+Shift+Z in any mode · #2188), `.` (also in VISUAL);
     *new in 1.1.0* `:set autoindent` (`ai`, off by default) copies the indent of the current line on Enter in INSERT
     and on `o` `O` `cc` `S`; *new in 1.4.0* INSERT `Ctrl-t` `Ctrl-d` (`0 Ctrl-d` `^ Ctrl-d`) indent the line one
     `shiftwidth` deeper or shallower, and `:set smartindent` (`si`, off by default, saved) indents after a line
