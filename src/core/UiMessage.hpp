@@ -762,10 +762,37 @@ enum class UiMessage : std::uint16_t
     palette_mark_changes,
     palette_mark_messages,
     notice_no_working_folder,
+    // 手で書くカスタマイズのファイル `.nibrc` の行の問題（ADR 0206 の決定 6・#2326）。文は
+    // nibrc_problem_text が NibrcProblemKind ごとに選び、{0} {1} に打った名前・候補・上限・行を
+    // 差し込む。
+    nibrc_too_large,
+    nibrc_hash_comment,
+    nibrc_line_too_long,
+    nibrc_invalid_text,
+    nibrc_unknown_option,
+    nibrc_unknown_option_candidate,
+    nibrc_invalid_value,
+    nibrc_unknown_theme,
+    nibrc_unknown_theme_candidate,
+    nibrc_unknown_key,
+    nibrc_unknown_key_candidate,
+    nibrc_long_lhs,
+    nibrc_bad_leader,
+    nibrc_empty_keys,
+    nibrc_unwritable_mapping,
+    nibrc_no_such_mapping,
+    nibrc_document_value,
+    nibrc_question,
+    nibrc_syntax_command,
+    nibrc_command,
+    nibrc_range,
+    nibrc_ex_failure,
+    nibrc_overridden,
+    nibrc_moving_value,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_no_working_folder) + 1U;
+    std::to_underlying(UiMessage::nibrc_moving_value) + 1U;
 } // namespace nenenib::core
