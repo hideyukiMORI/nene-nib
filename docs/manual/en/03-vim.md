@@ -96,8 +96,10 @@ In NORMAL, type `:` to show a line at the bottom of the screen where you type co
 | Overwrite even if changed outside | `:w!` `:wq!` `:x!` `:up!` | Saves over the file without asking, even if another app changed it. *new in 1.4.0* |
 | Reload from the file | `:e!` | Discards the changes and reads the file again. `u` brings back the text from before the reload. *new in 1.4.0* |
 | Check for outside changes | `:checktime` | Checks whether another app changed the open files. *new in 1.4.0* |
-| Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes and the name of that tab is shown. *new in 1.4.0* |
+| Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes, Nib switches to that tab and shows its name. *new in 1.4.0* *new in 1.5.0* As when you close the window with ×, the tabs come back the next time you start Nib without a file. |
 | Close every tab without saving | `:qa!` | Discards the changes and closes every tab and the window. *new in 1.4.0* |
+| Save every tab | `:wa` | Saves every named tab with unsaved changes, without switching tabs. A tab that cannot be saved (no name, cannot be written, or changed by another app) is left unsaved, and Nib shows the first one and how many are left. If the current tab was changed by another app, Nib asks first, as with `:w`. *new in 1.5.0* |
+| Save every tab and close | `:wqa` `:xa` | Saves like `:wa` and closes the window when every tab is saved (the tabs come back the next time). If any tab is left unsaved, the window stays open. *new in 1.5.0* |
 | Cancel the command | `Esc` | Closes the command line. |
 
 ### Return to Basic mode
@@ -255,7 +257,7 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 
 | Category | Commands |
 |---|---|
-| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) `:w!` `:wq!` `:x!` `:up!` `:e!` and NORMAL `ZZ` `ZQ` |
+| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) `:w!` `:wq!` `:x!` `:up!` `:e!` and NORMAL `ZZ` `ZQ`, *new in 1.5.0* `:wa` `:wqa` `:xa` (`:wall` `:wqall` `:xall`) |
 | Go to a line | `:{N}` |
 | Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`, *new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu` (see [Search and substitute](#search-and-substitute) above) |
 | Clear the search highlighting | `:noh` |
@@ -306,7 +308,6 @@ The following are not available in the current version.
 - surround, and commentary's `gcgc`, `gcu`, and `gc` text object
 - The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
-- `:wa` `:wqa` `:xa`, which save every tab
 - `:b {N}` to go to a tab by number, `:bnext {N}` with a count, and `:tabmove #` (after the last used tab)
 - More than two panes (with two panes, `:split` and the like only show a notice), and `Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
 
