@@ -17,6 +17,7 @@
 #include "CompletionEditPlan.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionList.hpp"
+#include "CompletionNoteAnswer.hpp"
 #include "CompletionNoteText.hpp"
 #include "CompletionNoteTick.hpp"
 #include "CompletionNoteTimer.hpp"
@@ -1353,6 +1354,10 @@ class EditorController final
     [[nodiscard]] std::optional<std::int64_t>
     note_resolve_flying(LanguageServerSlot slot, const core::JsonValue *item) const;
     void take_completion_note(const PendingLspRequest &request, const core::LspResponse &response);
+    [[nodiscard]] const CompletionNoteAnswer *
+    note_answer_of(const core::CompletionEntry &entry) const;
+    [[nodiscard]] bool note_wanted(const core::CompletionEntry &entry) const;
+    [[nodiscard]] std::string_view note_detail(const core::CompletionEntry &entry) const;
     [[nodiscard]] bool signature_allowed() const;
     [[nodiscard]] bool invoke_signature_help();
     [[nodiscard]] std::optional<core::LspSignature> shown_signature(const EditorFrame &frame) const;

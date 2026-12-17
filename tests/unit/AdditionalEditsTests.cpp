@@ -374,7 +374,7 @@ void undone(Editing &editing)
 
 // 前に 1 つ（ファイルの頭の import）。確定と一緒に当たり、キャレットは語の終わり、undo 1 回で
 // 確定の前に戻る。補完の項目の能力の resolveSupport は `additionalTextEdits`（#2270）と、選んで
-// いる行の説明の `documentation` `detail`（#2347）。
+// いる行の説明の `documentation`（#2347・`detail` は名乗らない）。
 void verify_import_before()
 {
     Editing editing(lsp_settings(true));
@@ -382,7 +382,7 @@ void verify_import_before()
     // 補完の項目の能力（codeAction の resolveSupport は別の欄）。
     expect(
         editing.language_server().sent().front().find(
-            R"("completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"],"resolveSupport":{"properties":["additionalTextEdits","documentation","detail"]}})") !=
+            R"("completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"],"resolveSupport":{"properties":["additionalTextEdits","documentation"]}})") !=
             std::string::npos,
         "initialize offers completionItem/resolve for additionalTextEdits (#2270) and the note "
         "(#2347)");

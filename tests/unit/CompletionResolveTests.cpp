@@ -106,9 +106,13 @@ void verify_resolve_reading()
 
 constexpr std::string_view source_path = "C:\\work\\main.cpp";
 constexpr std::string_view clangd_command = R"("C:\LLVM\bin\clangd.exe" --log=error)";
-// resolveProvider を名乗らない（rust-analyzer が `additionalTextEdits` だけの client に返す形）。
+// resolveProvider を名乗る（#2347・名乗らないサーバーには頼まない）。
 constexpr std::string_view capabilities_answer =
-    R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["."]}}}})";
+    R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["."],"resolveProvider":true}}}})";
+// resolveProvider を名乗らない（`additionalTextEdits` だけを名乗る client に rust-analyzer
+// が返す形）。
+constexpr std::string_view unresolving_answer =
+    R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["."],"resolveProvider":false}}}})";
 constexpr std::string_view completion_method = "textDocument/completion";
 constexpr std::size_t shown_lines = 6;
 
@@ -130,13 +134,14 @@ constexpr std::string_view resolved_item =
     return SettingsReading{std::optional<core::EditorSettings>{std::move(settings)}};
 }
 
-void capable(Editing &editing, std::string_view text, bool vim)
+void capable(Editing &editing, std::string_view text, bool vim,
+             std::string_view capabilities = capabilities_answer)
 {
     editing.files().hold_at(std::string(source_path), Bytes{std::string(text)});
     applied(editing.controller(), app::OpenDocument{core::FilePath::parse(source_path).value()});
     editing.language_server().serve(app::ServerStarted{});
     static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
-    editing.language_server().serve(app::ServerMessage{std::string{capabilities_answer}});
+    editing.language_server().serve(app::ServerMessage{std::string{capabilities}});
     static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
     static_cast<void>(editing.controller().apply(app::VisibleLines{shown_lines}));
     applied(editing.controller(),
@@ -180,21 +185,21 @@ void chosen(Editing &editing)
 }
 
 // 名乗り（D1・E1・#2347）: スイッチ autoimport がオンなら `additionalTextEdits` を名乗り、オフなら
-// 名乗らない。選んでいる行の説明の `documentation` と `detail` はいつも名乗る。
+// 名乗らない。選んでいる行の説明の `documentation` はいつも名乗り、`detail` は名乗らない（名乗ると
+// 最初の答えから行の右の補足を外すサーバーがある）。
 void verify_resolve_offer()
 {
     Editing on(lsp_settings(true));
     capable(on, "int main() {}\n", false);
     expect(
         on.language_server().sent().front().find(
-            R"("completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"],"resolveSupport":{"properties":["additionalTextEdits","documentation","detail"]}})") !=
+            R"("completionItem":{"snippetSupport":true,"documentationFormat":["plaintext"],"resolveSupport":{"properties":["additionalTextEdits","documentation"]}})") !=
             std::string::npos,
         "initialize offers completionItem/resolve for additionalTextEdits and the note");
     Editing off(lsp_settings(false));
     capable(off, "int main() {}\n", false);
     expect(off.language_server().sent().front().find(
-               R"("resolveSupport":{"properties":["documentation","detail"]})") !=
-               std::string::npos,
+               R"("resolveSupport":{"properties":["documentation"]})") != std::string::npos,
            "with the switch off initialize offers the resolve of the note only");
 }
 
@@ -382,11 +387,12 @@ void pressed(Editing &editing, std::string_view keys)
 }
 
 // Vim の INSERT で x. を打ち（打鍵で面が開く）、候補の答えを受ける。
-void vim_listed(Editing &editing, std::string_view keys = "ox.")
+void vim_listed(Editing &editing, std::string_view keys = "ox.",
+                std::string_view items = resolvable_items)
 {
     pressed(editing, keys);
     auto &server = editing.language_server();
-    server.answer(server.requests(completion_method).back(), resolvable_items);
+    server.answer(server.requests(completion_method).back(), items);
     static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
 }
 
@@ -702,7 +708,7 @@ void verify_note_settles()
     const auto shown = face(editing);
     expect(shown.note != nullptr && shown.note->documentation == "Fakes it." &&
                shown.note->signature == "fake()" && shown.selected == 0U &&
-               shown.rows.size() == 3U && !shown.detailed &&
+               shown.rows.size() == 3U && !shown.detailed && shown.rows.at(0).detail.empty() &&
                !editing.controller().frame().command_message.has_value(),
            "the answer fills the note and moves neither the row, the face nor its width");
     const auto other = stepped(editing);
@@ -714,6 +720,10 @@ void verify_note_settles()
     settled(editing);
     expect(resolves(editing) == 1U && face(editing).note != nullptr,
            "the answered row is not asked again and keeps its note");
+    typed(editing, "f");
+    const auto narrowed = face(editing);
+    expect(narrowed.rows.size() == 1U && narrowed.rows.at(0).detail.empty() && !narrowed.detailed,
+           "a key after the answer does not widen the face with the answer's detail");
 }
 
 // 取り消し・古い答え: 選びが動いたら飛んでいる頼みを取り消し、後から届いた答えは捨てる。
@@ -798,8 +808,9 @@ void verify_note_commit()
            "a timed out wait on the flying resolve is cancelled and counts as overdue");
 }
 
-// 失敗・resolve を持たないサーバー（誤りの答え）: 黙って何もしない。その行は面が開いている間に
-// 頼み直さない（確定でも頼まない）。
+// 失敗・resolve を持たないサーバー（誤りの答え）:
+// 黙って何もしない。その行の説明は面が開いている間に
+// 頼み直さない。確定は今までどおり頼む（説明の頼みが取り消された行も）。
 void verify_note_refused()
 {
     Editing editing(lsp_settings(true));
@@ -816,10 +827,24 @@ void verify_note_refused()
     settled(editing);
     expect(!settling(returned) && resolves(editing) == 1U,
            "the failed row is not asked again while the face is open");
+    editing.language_server().await_result(resolved_item);
     chosen(editing);
-    expect(resolves(editing) == 1U && editing.language_server().awaits().empty() &&
-               text_of(editing) == "int main() {}|x.fakeresolve",
-           "the commit of the failed row does not ask either and commits the word");
+    expect(resolves(editing) == 2U && editing.language_server().awaits().size() == 1U &&
+               text_of(editing) == "#include <fake>|int main() {}|x.fakeresolve",
+           "the commit of the failed row still asks and applies the import");
+
+    Editing cancelled(lsp_settings(true));
+    capable(cancelled, "int main() {}\n", false);
+    listed(cancelled, noted_items);
+    static_cast<void>(stepped(cancelled));
+    settled(cancelled);
+    static_cast<void>(stepped(cancelled));
+    static_cast<void>(stepped(cancelled, app::CompletionStep::previous));
+    cancelled.language_server().await_result(resolved_item);
+    chosen(cancelled);
+    expect(cancelled.language_server().cancelled().size() == 1U && resolves(cancelled) == 2U &&
+               text_of(cancelled) == "#include <fake>|int main() {}|x.fakeresolve",
+           "the commit of a row whose note resolve was cancelled asks and applies the import");
 }
 
 // 列の世代: 面の答えが新しくなって候補の列を作り直したら、前の列の候補に頼んだ答えは新しい列に
@@ -838,13 +863,91 @@ void verify_note_generation()
     settled(editing);
     const std::int64_t old = last_resolve(editing);
     typed(editing, "k");
-    expect(resolves(editing) == 1U && server.cancelled().empty(),
-           "typing that keeps the chosen row keeps its resolve");
+    expect(server.cancelled() == std::vector<std::int64_t>{old},
+           "asking for a new list cancels the flying note resolve");
+    settled(editing);
+    expect(resolves(editing) == 1U, "no note is asked while the list request flies");
     server.answer(server.requests(completion_method).back(), incomplete);
     server.answer(old, described("Old.", false));
     const auto renewed = editing.controller().apply(app::WorkCompleted{});
     expect(settling(renewed) && face(editing).note == nullptr,
            "the answer for the earlier list does not land on the new list and its row waits again");
+    settled(editing);
+    expect(resolves(editing) == 2U, "the new list's row is asked once it settles");
+}
+
+// resolveProvider を名乗らないサーバー: 説明も確定も頼まない（1 本の判断・#2347）。
+void verify_note_unresolving()
+{
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", false, unresolving_answer);
+    listed(editing, noted_items);
+    static_cast<void>(stepped(editing));
+    settled(editing);
+    expect(resolves(editing) == 0U, "a server without resolveProvider is not asked for the note");
+    chosen(editing);
+    expect(resolves(editing) == 0U && editing.language_server().awaits().empty() &&
+               text_of(editing) == "int main() {}|x.fakeresolve",
+           "nor for the commit, which puts the word only");
+}
+
+// Vim の engine の面: Ctrl-n 2 回で選んだ行を頼み、その答えの追加の編集は確定で使わない（語は既に
+// 本文にあり、確定までに本文が動く）。確定の resolve がもう一度頼み、import は 1 回だけ入る。
+void verify_note_engine_face()
+{
+    constexpr std::string_view other_items =
+        R"([{"label":"fakeresolve","insertText":"fakeresolve","data":{"imports":[{"path":"fake"}]}},{"label":"other","insertText":"other","data":{"k":2}}])";
+    const auto other_with = [](std::string_view header)
+    {
+        return R"j({"label":"other","insertText":"other","data":{"k":2},"documentation":"Other.","additionalTextEdits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":")j" +
+               std::string{header} + R"(\n"}]})";
+    };
+    Editing editing(lsp_settings(true));
+    capable(editing, "int main() {}\n", true);
+    vim_listed(editing, "ox.", other_items);
+    pressed(editing, "<C-n><C-n>");
+    settled(editing);
+    const auto sent = editing.language_server().notifications(resolve_method);
+    expect(resolves(editing) == 1U && sent.size() == 1U &&
+               sent.front().find(R"("label":"other")") != std::string::npos,
+           "Ctrl-n twice and a settled tick ask for the second row only");
+    served(editing, answer_body(last_resolve(editing), other_with("#include <stale>")));
+    editing.language_server().await_result(other_with("#include <other>"));
+    pressed(editing, "<C-y>");
+    expect(resolves(editing) == 2U &&
+               body_of(editing) == "#include <other>\nint main() {}\nx.other\n",
+           "the commit asks again and puts the import in once, not the note answer's edits");
+}
+
+// 面が閉じた後: 閉じると飛んでいる説明の resolve を取り消し、後から届いた答えは何もしない。
+void verify_note_closed()
+{
+    Editing editing(lsp_settings(false));
+    capable(editing, "int main() {}\n", false);
+    listed(editing, noted_items);
+    static_cast<void>(stepped(editing));
+    settled(editing);
+    const std::int64_t asked = last_resolve(editing);
+    static_cast<void>(editing.controller().apply_frame(app::CloseCompletion{}));
+    expect(editing.language_server().cancelled() == std::vector<std::int64_t>{asked},
+           "closing the face cancels the flying note resolve");
+    served(editing, answer_body(asked, described("Late.", false)));
+    expect(!editing.controller().frame().completion.has_value() &&
+               !editing.controller().frame().command_message.has_value(),
+           "an answer after the face closed shows nothing and says nothing");
+}
+
+// 待ちの頼みは意図ごとの値: 選びを動かした意図が張った start は、次の意図（選びを動かさない）の
+// 配達には載らない（入口で空にする）。
+void verify_note_timer_cleared()
+{
+    Editing editing(lsp_settings(false));
+    capable(editing, "int main() {}\n", false);
+    listed(editing, noted_items);
+    const auto moved = stepped(editing);
+    const auto next = editing.controller().apply(app::WorkCompleted{});
+    expect(settling(moved) && !next.completion_note_timer.has_value(),
+           "the wait asked by one intent is not repeated by the next intent's delivery");
 }
 
 // 言語サーバーがオフ: 本文の語だけの面は待ちを張らず、何も送らない。
@@ -888,5 +991,9 @@ void verify_completion_resolve()
     verify_note_refused();
     verify_note_generation();
     verify_note_without_server();
+    verify_note_unresolving();
+    verify_note_engine_face();
+    verify_note_closed();
+    verify_note_timer_cleared();
 }
 } // namespace nenenib::tests

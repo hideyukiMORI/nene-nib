@@ -17,6 +17,9 @@ struct ServerAbilities
 {
     bool completion = false;
     std::vector<std::string> trigger_characters = {};
+    // `completionProvider.resolveProvider`（#2347）。偽なら `completionItem/resolve` を頼まない
+    // （確定の時も選んだ行の説明も）。
+    bool completion_resolve = false;
     bool hover = false;
     bool definition = false;
     // `referencesProvider`（#1947・ADR 0191 の決定 2）。

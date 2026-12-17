@@ -342,6 +342,8 @@ bool EditorController::request_completion(std::uint64_t session,
     {
         return false;
     }
+    // 列を頼み直す間は選んだ行の説明を頼まない（#2347・答えで列が作り直される）。
+    cancel_note_resolve(nullptr);
     const LanguageServerDocument &document = active_document_of(slot.value());
     auto params = position_params(document.uri, request_position(slot.value()));
     params.emplace_back("context", completion_context(trigger));

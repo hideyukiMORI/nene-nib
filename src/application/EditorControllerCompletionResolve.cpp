@@ -12,6 +12,7 @@
 #include "EditorController.hpp"
 
 #include "CompletionEdits.hpp"
+#include "CompletionNoteAnswer.hpp"
 #include "JsonParse.hpp"
 #include "LanguageServerLink.hpp"
 #include "LspAnswers.hpp"
@@ -31,6 +32,7 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <variant>
@@ -77,35 +79,23 @@ resolved_item_of(const core::LspResponse &response)
     return keep != nullptr && note != nullptr && note->item.get() == keep;
 }
 
-// 説明の resolve の答え item（値なしは誤り・読めない答え）を候補 entry に足す。最初の答えに無かった
-// `documentation` と `detail`、edits（スイッチ autoimport）なら空の追加の編集。答えても失敗しても
-// resolve_item を外す（同じ行を頼み直さない）。
-void note_answered(core::CompletionEntry &entry, const std::optional<core::LspCompletionItem> &item,
-                   bool edits)
+// 説明の resolve の答え item を候補 entry に足す: 最初の答えに無かった `documentation` と、used
+// （確定が答えを使う）なら空の追加の編集。`detail` は候補に書かない（説明の欄にだけ使う）。
+void note_answered(core::CompletionEntry &entry, const core::LspCompletionItem &item, bool used)
 {
-    entry.resolve_item = nullptr;
-    if (!item.has_value())
-    {
-        return;
-    }
     if (entry.documentation.text.empty())
     {
-        entry.documentation = item.value().documentation;
+        entry.documentation = item.documentation;
     }
-    if (entry.detail.empty())
+    if (used && entry.additional_edits.empty())
     {
-        entry.detail = item.value().detail;
-    }
-    if (edits && entry.additional_edits.empty())
-    {
-        entry.additional_edits = item.value().additional_edits;
+        entry.additional_edits = item.additional_edits;
     }
 }
 
-// 説明を頼む行: `data` を持ち（resolve_item・答えか失敗を受けたら外れる）、説明がまだ無い。
-[[nodiscard]] bool note_wanted(const core::CompletionEntry &entry) noexcept
+[[nodiscard]] bool completion_request(const PendingLspRequest &request) noexcept
 {
-    return entry.resolve_item != nullptr && entry.documentation.text.empty();
+    return request.kind == LspRequestKind::completion;
 }
 } // namespace
 
@@ -121,21 +111,25 @@ bool EditorController::resolve_overdue(LanguageServerSlot slot) const
 
 // 頼むのは、スイッチ autoimport がオンで、候補が `data` を持ち（resolve_item）追加の編集を持た
 // ず、アクティブな文書を開いた席が running で、その席に時間切れの後の resolve が残っていない
-// ときだけ（サーバーの `resolveProvider` は見ない: rust-analyzer は `additionalTextEdits` だけを
-// 名乗る client に false を返すが resolve に答える）。時間切れなら要求は答えを待つ列に残し、遅れた
+// ときだけ。サーバーが `completionProvider.resolveProvider` を名乗らなければ頼まない（#2347・
+// 選んだ行の説明と同じ 1 本の判断 requestable_slot(completion_resolve)・`documentation` を名乗る
+// ので rust-analyzer も true を返す）。時間切れなら要求は答えを待つ列に残し、遅れた
 // 答え（取り消しの答えを含む）か古さか席の止まりで下りるまで、その席では頼まない（止まった子で
 // 確定のたびに待たない）。子の終わりは取り消しを送らない（列は止まりで空になる）。
-// 選んだ時の説明の resolve（#2347）が答えを受けた候補は resolve_item が外れていて頼まない（追加
-// の編集は答えから候補に移してある）。同じ候補の説明の resolve が飛んでいれば新しく頼まずその答えを
+// 選んだ時の説明の resolve（#2347）の答えを使う候補（CompletionNoteAnswer.used）は頼まない（追加
+// の編集は答えから候補に移してある）。説明の頼みが誤り・取り消し・古さで終わった候補は今までどおり
+// 頼む。同じ候補の説明の resolve が飛んでいれば新しく頼まずその答えを
 // 同じ予算で待ち（時間切れなら確定の時の resolve と同じに列に残す）、違う候補のものは取り消す。
 core::CompletionEntry EditorController::resolved_entry(core::CompletionEntry entry)
 {
-    if (entry.resolve_item == nullptr || !entry.additional_edits.empty() || !auto_import_on())
+    const CompletionNoteAnswer *answer = note_answer_of(entry);
+    if (entry.resolve_item == nullptr || !entry.additional_edits.empty() || !auto_import_on() ||
+        (answer != nullptr && answer->used))
     {
         return entry;
     }
     cancel_note_resolve(entry.resolve_item.get());
-    const auto slot = requestable_slot(&ServerAbilities::completion);
+    const auto slot = requestable_slot(&ServerAbilities::completion_resolve);
     const auto id =
         slot.has_value() ? commit_resolve_id(slot.value(), entry.resolve_item) : std::nullopt;
     if (!slot.has_value() || !id.has_value())
@@ -270,8 +264,9 @@ void EditorController::settle_note_wait()
     }
 }
 
-// 落ち着いた合図（#2347）。そのとき選んでいる行がまだ説明を頼む行で、席が running で、確定の時の
-// resolve が残っておらず、説明の resolve が 1 つも飛んでいなければ、その行だけを頼む（答えは
+// 落ち着いた合図（#2347）。そのとき選んでいる行がまだ説明を頼む行で、席が running で
+// `resolveProvider` を名乗り、確定の時の resolve と列の頼み（completion）が残っておらず、説明の
+// resolve が 1 つも飛んでいなければ、その行だけを頼む（答えは
 // 待たない・見えるものは変わらないので描き直さない）。
 void EditorController::accept(const CompletionNoteTick &)
 {
@@ -282,8 +277,9 @@ void EditorController::accept(const CompletionNoteTick &)
     {
         return;
     }
-    const auto slot = requestable_slot(&ServerAbilities::completion);
+    const auto slot = requestable_slot(&ServerAbilities::completion_resolve);
     if (!slot.has_value() || resolve_overdue(slot.value()) ||
+        std::ranges::any_of(link_of(slot.value()).pending, completion_request) ||
         std::ranges::any_of(language_server_slots, [this](LanguageServerSlot each)
                             { return std::ranges::any_of(link_of(each).pending, note_request); }))
     {
@@ -294,10 +290,12 @@ void EditorController::accept(const CompletionNoteTick &)
         LspNoteContext{.session = completion_.value().id, .item = chosen->resolve_item});
 }
 
-// 説明の resolve の答え（#2347）。同じ面の、同じ項目の JSON を持つ候補（LSP の列と面の列の両方）
-// にだけ足す: 最初の答えに無かった `documentation` と `detail`、スイッチ autoimport がオンなら
-// 追加の編集（確定で使う）。答えても失敗しても resolve_item を外し、面が開いている間は同じ行を
-// 頼み直さない（確定でも頼まない）。面の幅（detailed）・行・選びは動かさない。
+// 説明の resolve の答え（#2347）。同じ面のときだけ、答えを noted に覚え（誤りも・その行の説明は
+// 頼み直さない）、同じ項目の JSON を持つ候補（LSP の列と面の列の両方）に最初の答えに無かった
+// `documentation` を足す。`detail` は覚えるだけで説明の欄にだけ使う（面の行の右と幅は変えない）。
+// 追加の編集は、スイッチ autoimport がオンで Vim の engine の面でないときだけ候補に移し、確定は
+// それを使って頼み直さない（engine の面は語を本文に入れてから確定までに本文が動くので、確定の
+// resolve に任せる）。
 void EditorController::take_completion_note(const PendingLspRequest &request,
                                             const core::LspResponse &response)
 {
@@ -307,16 +305,51 @@ void EditorController::take_completion_note(const PendingLspRequest &request,
         return;
     }
     const auto item = resolved_item_of(response);
-    const bool edits = auto_import_on();
-    const auto settle = [&note, &item, edits](core::CompletionEntry &entry)
+    const bool used =
+        item.has_value() && auto_import_on() && state_.vim().insert_completion == nullptr;
+    CompletionSession &session = completion_.value();
+    session.noted.push_back(CompletionNoteAnswer{
+        .item = note->item, .detail = item.has_value() ? item.value().detail : "", .used = used});
+    if (!item.has_value())
+    {
+        return;
+    }
+    const auto settle = [&note, &item, used](core::CompletionEntry &entry)
     {
         if (entry.resolve_item == note->item)
         {
-            note_answered(entry, item, edits);
+            note_answered(entry, item.value(), used);
         }
     };
-    CompletionSession &session = completion_.value();
     std::ranges::for_each(session.server, settle);
     std::ranges::for_each(session.entries, settle);
+}
+
+// 候補 entry の説明の resolve の答え（面が無い・まだ届いていなければ nullptr）。
+const CompletionNoteAnswer *
+EditorController::note_answer_of(const core::CompletionEntry &entry) const
+{
+    if (!completion_.has_value() || entry.resolve_item == nullptr)
+    {
+        return nullptr;
+    }
+    const auto &noted = completion_.value().noted;
+    const auto found = std::ranges::find_if(noted, [&entry](const CompletionNoteAnswer &answer)
+                                            { return answer.item == entry.resolve_item; });
+    return found != noted.end() ? &*found : nullptr;
+}
+
+// 説明を頼む行: `data` を持ち、説明がまだ無く、説明の答え（誤りを含む）がまだ届いていない。
+bool EditorController::note_wanted(const core::CompletionEntry &entry) const
+{
+    return entry.resolve_item != nullptr && entry.documentation.text.empty() &&
+           note_answer_of(entry) == nullptr;
+}
+
+// 説明の欄に使う `detail`: 候補が持つもの、無ければ説明の resolve の答えのもの（#2347）。
+std::string_view EditorController::note_detail(const core::CompletionEntry &entry) const
+{
+    const CompletionNoteAnswer *answer = entry.detail.empty() ? note_answer_of(entry) : nullptr;
+    return answer != nullptr ? std::string_view{answer->detail} : std::string_view{entry.detail};
 }
 } // namespace nenenib::application
