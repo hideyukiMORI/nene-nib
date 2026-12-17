@@ -14,25 +14,32 @@
 #include "CompletionKinds.hpp"
 #include "CompletionNote.hpp"
 #include "CompletionNoteLayout.hpp"
-#include "CompletionNoteView.hpp"
+#include "CompletionNoteText.hpp"
+#include "CompletionNoteTexts.hpp"
 #include "CompletionStep.hpp"
 #include "CompletionView.hpp"
 #include "DevicePixels.hpp"
+#include "DisplayLanguage.hpp"
 #include "Editing.hpp"
 #include "EditorFrame.hpp"
 #include "GhostTextSupport.hpp"
 #include "JsonParse.hpp"
+#include "Language.hpp"
 #include "LayoutRect.hpp"
 #include "LspAnswers.hpp"
+#include "LspTextEdit.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "Scopes.hpp"
 #include "TestSupport.hpp"
+#include "UiMessage.hpp"
+#include "UiTexts.hpp"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -110,6 +117,8 @@ void verify_label_hits()
     expect(core::completion_label_hits("ma", " main()") == span(1, 3) &&
                core::completion_label_hits("ma", "max(a, b)") == span(0, 2),
            "a label that differs from the filter is matched again on the label");
+    expect(core::completion_label_hits("cafe", "cafe\xCC\x81_value") == span(0, 6),
+           "a highlight that ends before a combining mark takes the mark with its letter");
     expect(core::completion_label_hits("zz", "main").empty() &&
                core::completion_label_hits("", "main").empty(),
            "a label the letters do not reach and an empty query highlight nothing");
@@ -125,10 +134,10 @@ void verify_label_hits()
 using Placed = std::pair<core::CompletionFaceLayout, std::optional<core::CompletionNoteLayout>>;
 
 [[nodiscard]] Placed placed(const LayoutRect &caret, std::int32_t x, const LayoutRect &bounds,
-                            std::uint32_t dpi)
+                            std::uint32_t dpi, std::size_t rows = 8)
 {
     const auto face = core::completion_face_layout(
-        core::CompletionFaceRequest{caret, x, bounds, 8, 0, true, dpi});
+        core::CompletionFaceRequest{caret, x, bounds, rows, 0, true, dpi});
     return Placed{face, core::completion_note_layout(face, bounds)};
 }
 
@@ -165,13 +174,17 @@ void verify_note_places()
     const auto wide = placed(high_caret, 100, note_bounds, 96);
     const auto right = note_of(wide);
     expect(wide.second.has_value() && right.beside &&
-               right.area == LayoutRect{468, 122, 828, 322} &&
+               right.area == LayoutRect{468, 122, 828, 362} &&
                core::completion_note_panel(right, 20) == LayoutRect{468, 122, 828, 166},
            "the note sits 8 DIP right of the face, 360 DIP wide, and shrinks to its content");
     expect(core::completion_note_panel(right, 4000) == right.area &&
                core::completion_note_inner(LayoutRect{468, 122, 828, 166}, 96) ==
                    LayoutRect{482, 134, 814, 154},
-           "a long note is cut at the face height and the text sits inside the padding");
+           "a long note is cut at 240 DIP and the text sits inside the padding");
+    const auto two = placed(high_caret, 100, note_bounds, 96, 2);
+    expect(two.second.has_value() && core::height_of(two.first.panel) == 56 &&
+               note_of(two).area == LayoutRect{468, 122, 828, 362},
+           "a face of two rows does not cut the note to its own height");
     const auto edge = placed(high_caret, 1400, note_bounds, 96);
     const auto under = note_of(edge);
     expect(edge.second.has_value() && !under.beside && !under.upward &&
@@ -278,19 +291,70 @@ void verify_face_path()
     }
     expect(hit && face.rows.at(0).hits == span(0, 3),
            "each shown row carries the letters the query hit");
-    expect(face.selected == 0 && !face.note.has_value(),
+    expect(face.selected == 0 && face.note == nullptr,
            "a chosen row without detail or documentation shows no note");
     const auto described = chosen(editing, shown, "get_user_status");
-    const auto note = face_of(described).note.value_or(app::CompletionNoteView{"<none>", ""});
-    expect(note.detail == "fn(u32) -> Status" &&
-               note.documentation == "Returns the status.\nlet s = get_user_status(1);",
-           "moving to a described row shows its signature and its plain documentation");
+    const auto note = face_of(described).note;
+    expect(note != nullptr && note->signature == "fn(u32) -> Status" &&
+               note->documentation == "Returns the status.\nlet s = get_user_status(1);" &&
+               note->code == span(20, 47) && note->addition.empty(),
+           "moving to a described row shows its signature and its documentation without the "
+           "markdown marks, the fenced code marked as code");
+    const auto again = chosen(editing, described, "get_user_status");
+    expect(face_of(again).note == note, "the face passes the note it holds instead of a copy");
     const auto slot = chosen(editing, described, "GUEST_SLOT");
-    const auto only = face_of(slot).note.value_or(app::CompletionNoteView{"<none>", ""});
-    expect(only.detail.empty() && only.documentation == "A slot.",
+    const auto only = face_of(slot).note;
+    expect(only != nullptr && only->signature.empty() && only->documentation == "A slot.",
            "a row with only documentation shows the note without a signature");
     const auto plain = chosen(editing, slot, "GroupUserSet");
-    expect(!face_of(plain).note.has_value(), "moving to a row without a note takes the note away");
+    expect(face_of(plain).note == nullptr, "moving to a row without a note takes the note away");
+}
+[[nodiscard]] std::shared_ptr<const core::CompletionNoteText>
+note_text(std::string detail, core::CompletionDocumentation documentation,
+          std::vector<core::LspTextEdit> edits, core::Language language)
+{
+    core::CompletionEntry entry{};
+    entry.detail = std::move(detail);
+    entry.documentation = std::move(documentation);
+    entry.additional_edits = std::move(edits);
+    return core::completion_note_text(entry, language, core::DisplayLanguage::japanese);
+}
+
+// 説明の欄の字の列: markdown の記号を落とし、署名を字句器で 1 回読み、追加の編集を 1 行にする。
+void verify_note_text()
+{
+    const auto marked = note_text(
+        "",
+        core::CompletionDocumentation{
+            "# Title\n**Bold** and _it_ and [a link](https://example.com) and ![img](x.png) "
+            "with `code`\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n- item",
+            true},
+        {}, core::Language::plain);
+    expect(marked != nullptr &&
+               marked->documentation == "Title\nBold and it and a link and [画像: img] with "
+                                        "code\na  b\n1  2\n• item" &&
+               marked->code == span(52, 56),
+           "markdown loses its marks: links keep their words, images their stand-in text, "
+           "tables their cells, inline code is marked");
+    const auto plain = note_text("", core::CompletionDocumentation{"**kept** `as is`", false}, {},
+                                 core::Language::plain);
+    expect(plain != nullptr && plain->documentation == "**kept** `as is`" && plain->code.empty(),
+           "plain documentation is kept as it is");
+    const auto rust = note_text("fn get(id: u32) -> Status", {}, {}, core::Language::rust);
+    expect(rust != nullptr && !rust->signature_colors.empty() &&
+               rust->signature_colors.front().begin == core::Offset{0},
+           "the signature is read once by the lexer of the document's language");
+    expect(note_text("fn get(id: u32)", {}, {}, core::Language::plain)->signature_colors.empty(),
+           "a language without a lexer leaves the signature in one color");
+    const core::LspTextEdit import{{}, "use crate::users;\n"};
+    const auto added = note_text("", {}, {import}, core::Language::plain);
+    expect(added != nullptr &&
+               added->addition == core::ui_text_filled(core::UiMessage::completion_note_addition,
+                                                       core::DisplayLanguage::japanese,
+                                                       {"use crate::users;"}),
+           "an additional edit becomes the last line of the note");
+    expect(note_text("", {}, {}, core::Language::rust) == nullptr,
+           "an entry with nothing to show has no note");
 }
 } // namespace
 
@@ -300,6 +364,7 @@ void verify_completion_kinds()
     verify_label_hits();
     verify_note_places();
     verify_note_clear();
+    verify_note_text();
     verify_face_path();
 }
 
@@ -317,20 +382,39 @@ void verify_completion_documentation_reading()
         const auto list = core::lsp_completion_items(value.value());
         return list.has_value() && list.value().items.size() == 1
                    ? list.value().items.front().documentation
-                   : std::string{"<none>"};
+                   : core::CompletionDocumentation{"<none>", false};
     };
-    expect(read(R"([{"label":"a","documentation":"```\nkept\n```"}])") == "```\nkept\n```",
-           "a plain string documentation is kept as it is");
+    const auto text = [&](std::string_view body) { return read(body).text; };
+    expect(read(R"([{"label":"a","documentation":"```\nkept\n```"}])").text == "```\nkept\n```" &&
+               !read(R"([{"label":"a","documentation":"x"}])").markdown,
+           "a plain string documentation is kept as it is and is not markdown");
+    const auto markdown = read(
+        R"([{"label":"a","documentation":{"kind":"markdown","value":"\nOne.\n```c\nint a;\n```\n\n"}}])");
+    expect(markdown.markdown && markdown.text == "One.\n```c\nint a;\n```",
+           "markdown documentation keeps its fences for the note and drops the blank lines "
+           "around it");
     expect(
-        read(
-            R"([{"label":"a","documentation":{"kind":"markdown","value":"\nOne.\n```c\nint a;\n```\n\n"}}])") ==
-            "One.\nint a;",
-        "markdown documentation drops the fence lines and the blank lines around it");
-    expect(read(R"([{"label":"a","documentation":{"kind":"plaintext","value":"```x"}}])") == "```x",
-           "plaintext markup keeps fence-like lines");
-    expect(read(R"([{"label":"a"}])").empty() &&
-               read(R"([{"label":"a","documentation":3}])").empty() &&
-               read(R"([{"label":"a","documentation":{"kind":"markdown"}}])").empty(),
+        text(R"([{"label":"a","documentation":{"kind":"plaintext","value":"```x"}}])") == "```x" &&
+            !read(R"([{"label":"a","documentation":{"kind":"plaintext","value":"x"}}])").markdown,
+        "plaintext markup keeps fence-like lines and is not markdown");
+    expect(text(R"([{"label":"a"}])").empty() &&
+               text(R"([{"label":"a","documentation":3}])").empty() &&
+               text(R"([{"label":"a","documentation":{"kind":"markdown"}}])").empty(),
            "a missing or malformed documentation is empty");
+    const std::string long_detail(600, 'x');
+    const auto detail_size = [&]() -> std::size_t
+    {
+        const auto value = core::parse_json(R"([{"label":"a","detail":")" + long_detail + R"("}])");
+        if (!value.has_value())
+        {
+            return 0;
+        }
+        const auto list = core::lsp_completion_items(value.value());
+        return list.has_value() && list.value().items.size() == 1
+                   ? list.value().items.front().detail.size()
+                   : 0;
+    }();
+    expect(detail_size == core::lsp_completion_detail_byte_limit,
+           "a long detail is cut at its limit");
 }
 } // namespace nenenib::tests

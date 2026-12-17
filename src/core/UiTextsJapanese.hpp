@@ -430,6 +430,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::start_open_folder, "フォルダを開く"},
     {UiMessage::start_open_folder_detail, "ルートを選んでエクスプローラーを出す"},
     {UiMessage::notice_completion_none, "補完の候補がありません"},
+    {UiMessage::completion_note_addition, "確定すると {0} も足します"},
     {UiMessage::notice_snippet_unreadable, "スニペットのファイル {0} を読めません"},
     {UiMessage::notice_snippet_too_large, "スニペットのファイル {0} は {1} を超えるので読みません"},
     {UiMessage::notice_snippet_not_json,

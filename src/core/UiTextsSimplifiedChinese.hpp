@@ -394,6 +394,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::start_open_folder, "打开文件夹"},
     {UiMessage::start_open_folder_detail, "选择根文件夹并显示资源管理器"},
     {UiMessage::notice_completion_none, "没有补全候选"},
+    {UiMessage::completion_note_addition, "确认时还会添加 {0}"},
     {UiMessage::notice_snippet_unreadable, "无法读取代码片段文件 {0}"},
     {UiMessage::notice_snippet_too_large, "代码片段文件 {0} 超过 {1}，未读取"},
     {UiMessage::notice_snippet_not_json, "代码片段文件 {0} 不是有效的 JSON，已跳过"},

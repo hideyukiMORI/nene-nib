@@ -9,11 +9,14 @@
 #include "CompletionView.hpp"
 #include "ContextMenuText.hpp"
 #include "EditorFrame.hpp"
+#include "EditorSettings.hpp"
 #include "LayoutRect.hpp"
+#include "Theme.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <tuple>
 #include <utility>
 
 namespace nenenib::ui::win32
@@ -97,22 +100,25 @@ void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
     completion_origin_x_.reset();
     const core::LayoutRect caret{caret_rectangle_.left, caret_rectangle_.top,
                                  caret_rectangle_.right, caret_rectangle_.bottom};
-    const auto layout = core::completion_face_layout(
-        core::CompletionFaceRequest{caret, completion_anchor_.value().second, bounds,
-                                    view.rows.size(), view.selected, view.detailed, dpi_});
-    completion_layout_ = std::pair{layout, view.first};
+    // 当たった字と署名の色は文字組みに置く brush（描画先とテーマに合わせる・#2337）。
+    std::ignore = completion_layouts_.prepare(
+        *context_.Get(), core::selected_theme(frame.settings, frame.appearance), frame.language);
     CompletionPainter painter(
         *context_.Get(), *brush_.Get(),
         ContextMenuText{dwrite_.Get(), command_format_.Get(), key_format_.Get(), dpi_},
         completion_layouts_);
+    const auto layout = core::completion_face_layout(core::CompletionFaceRequest{
+        caret, completion_anchor_.value().second, bounds, view.rows.size(), view.selected,
+        view.detailed, dpi_, painter.kind_width()});
+    completion_layout_ = std::pair{layout, view.first};
     painter.paint(view, layout, frame.palette, frame.body);
     // 説明の欄（#2337）。置き場は core::completion_note_layout の 1 本で、入らなければ出さない。
     completion_note_.reset();
     const auto note =
-        view.note.has_value() ? core::completion_note_layout(layout, bounds) : std::nullopt;
+        view.note != nullptr ? core::completion_note_layout(layout, bounds) : std::nullopt;
     if (note.has_value())
     {
-        completion_note_ = painter.paint_note(view.note.value(), note.value(), frame.palette);
+        completion_note_ = painter.paint_note(*view.note, note.value(), frame.palette);
     }
 }
 } // namespace nenenib::ui::win32

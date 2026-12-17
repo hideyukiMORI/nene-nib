@@ -52,7 +52,8 @@ completion_prefix_matches(std::span<const CompletionEntry> entries, std::string_
 // 面の行の名前 label の中で打った分 typed に当たった字のバイト範囲（#2337・前から順・続いた字は
 // 1 つの範囲）。label が typed で始まれば（completion_prefix_matches と同じ畳み方）頭の typed の
 // 長さ、そうでなければ label に completion_fuzzy_ranges で当て直した範囲（絞り込みの鍵 filter と
-// label が違う候補も label に当てる）。空の typed と当たらない label は空（強調しない）。
+// label が違う候補も label に当てる）。範囲の両端は Vim の 1 文字の境まで広げる（結合文字の途中で
+// 切らない・vim_character_end）。空の typed と当たらない label は空（強調しない）。
 [[nodiscard]] std::vector<OffsetRange> completion_label_hits(std::string_view typed,
                                                              std::string_view label);
 } // namespace nenenib::core

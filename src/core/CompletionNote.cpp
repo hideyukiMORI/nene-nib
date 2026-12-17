@@ -14,8 +14,8 @@ namespace
            to_pixels(completion_note_line_dips, dpi);
 }
 
-// 面の右の置き場。高さは面と最小の高さの大きい方で、面の上の辺（面がキャレットの上なら下の辺）
-// から bounds の中まで。
+// 面の右の置き場。高さは上限 240 で、面の上の辺（面がキャレットの上なら下の辺）から bounds の
+// 中まで。
 [[nodiscard]] std::optional<CompletionNoteLayout> beside(const CompletionFaceLayout &face,
                                                          const LayoutRect &bounds) noexcept
 {
@@ -26,7 +26,7 @@ namespace
     {
         return std::nullopt;
     }
-    const auto height = std::max(height_of(face.panel), least_height(dpi));
+    const auto height = to_pixels(completion_note_height_dips, dpi);
     const LayoutRect area = face.above
                                 ? LayoutRect{left, std::max(bounds.top, face.panel.bottom - height),
                                              left + width, face.panel.bottom}
@@ -51,7 +51,7 @@ namespace
         return std::nullopt;
     }
     const auto left = std::clamp(face.panel.left, bounds.left, bounds.right - width);
-    const auto wanted = std::max(height_of(face.panel), least_height(dpi));
+    const auto wanted = to_pixels(completion_note_height_dips, dpi);
     const LayoutRect area =
         face.above ? LayoutRect{left, std::max(bounds.top, face.panel.top - gap - wanted),
                                 left + width, face.panel.top - gap}

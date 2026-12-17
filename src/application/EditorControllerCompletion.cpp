@@ -22,7 +22,6 @@
 #include "CompletionEntry.hpp"
 #include "CompletionFace.hpp"
 #include "CompletionGhost.hpp"
-#include "CompletionNoteView.hpp"
 #include "CompletionRowView.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionSource.hpp"
@@ -1698,7 +1697,7 @@ std::optional<CompletionView> EditorController::completion_view() const
                         .total = session.shown.size(),
                         .detailed = session.detailed,
                         .origin_column = state_.text().position_of(session.origin).column,
-                        .note = std::nullopt};
+                        .note = nullptr};
     view.rows.reserve(count);
     for (std::size_t index = 0; index < count; ++index)
     {
@@ -1709,11 +1708,7 @@ std::optional<CompletionView> EditorController::completion_view() const
     }
     if (view.selected < count)
     {
-        const auto &chosen = session.entries.at(session.shown.at(session.selected));
-        if (!chosen.detail.empty() || !chosen.documentation.empty())
-        {
-            view.note = CompletionNoteView{chosen.detail, chosen.documentation};
-        }
+        view.note = session.entries.at(session.shown.at(session.selected)).note;
     }
     return view;
 }

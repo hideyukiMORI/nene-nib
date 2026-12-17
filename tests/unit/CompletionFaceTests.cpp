@@ -167,15 +167,16 @@ void verify_face_layout()
     const LayoutRect bounds{0, 40, 800, 600};
     const LayoutRect caret{100, 100, 102, 120};
     const auto below = core::completion_face_layout(
-        core::CompletionFaceRequest{caret, 100, bounds, 8, 0, false, 96});
+        core::CompletionFaceRequest{caret, 100, bounds, 8, 0, false, 96, 30});
     expect(!below.above && below.rows == 8 && below.first == 0 &&
                below.panel == LayoutRect{100, 122, 340, 322},
            "the face opens under the caret, 240 DIP wide and eight rows tall");
-    expect(core::completion_face_row(below, 1) == LayoutRect{100, 150, 340, 174} &&
-               core::completion_face_mark(below, 0) == LayoutRect{110, 126, 146, 150} &&
-               core::completion_face_label(below, 0) == LayoutRect{146, 126, 330, 150} &&
-               core::width_of(core::completion_face_detail(below, 0)) == 0,
-           "a row holds the kind word and the label, and no detail column");
+    expect(
+        core::completion_face_row(below, 1) == LayoutRect{100, 150, 340, 174} &&
+            core::completion_face_mark(below, 0) == LayoutRect{110, 126, 140, 150} &&
+            core::completion_face_label(below, 0) == LayoutRect{148, 126, 330, 150} &&
+            core::width_of(core::completion_face_detail(below, 0)) == 0,
+        "a row holds the measured kind word, 8 DIP of space and the label, and no detail column");
     const LayoutRect low{100, 500, 102, 520};
     const auto above = core::completion_face_layout(
         core::CompletionFaceRequest{low, 100, bounds, 8, 0, false, 96});
@@ -186,9 +187,9 @@ void verify_face_layout()
     expect(!few.above && few.rows == 2 && few.panel == LayoutRect{100, 522, 340, 578},
            "a short list still fits under a low caret");
     const auto wide = core::completion_face_layout(
-        core::CompletionFaceRequest{caret, 700, bounds, 3, 0, true, 96});
+        core::CompletionFaceRequest{caret, 700, bounds, 3, 0, true, 96, 30});
     expect(wide.detailed && wide.panel == LayoutRect{440, 122, 800, 202} &&
-               core::completion_face_label(wide, 0) == LayoutRect{486, 126, 670, 150} &&
+               core::completion_face_label(wide, 0) == LayoutRect{488, 126, 670, 150} &&
                core::completion_face_detail(wide, 0) == LayoutRect{680, 126, 790, 150},
            "a detailed face is 360 DIP wide, kept inside the bounds, with the detail on the right");
     const LayoutRect tight{0, 0, 300, 150};
@@ -272,7 +273,7 @@ void capable(Editing &editing, std::string_view answer = capable_answer)
 [[nodiscard]] app::CompletionView face_of(const app::EditorFrame &frame)
 {
     return frame.completion.value_or(
-        app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}, std::nullopt});
+        app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}, nullptr});
 }
 
 [[nodiscard]] std::vector<std::string> rows(const app::EditorFrame &frame)

@@ -10,6 +10,7 @@
 #include "CompletionEditRequest.hpp"
 #include "CompletionEdits.hpp"
 #include "CompletionEntries.hpp"
+#include "CompletionNoteTexts.hpp"
 #include "CompletionSource.hpp"
 #include "DocumentByteLimit.hpp"
 #include "EditBoundary.hpp"
@@ -17,6 +18,7 @@
 #include "EditorControllerDetail.hpp"
 #include "EditorFeature.hpp"
 #include "FeatureCosts.hpp"
+#include "Language.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
 #include "LspSnippet.hpp"
@@ -26,6 +28,7 @@
 #include "OffsetRange.hpp"
 #include "ScopedValue.hpp"
 #include "SnippetPlacement.hpp"
+#include "SyntaxLines.hpp"
 #include "TextBuffer.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimInsertStart.hpp"
@@ -60,6 +63,13 @@ EditorController::server_entries(const core::LspCompletionList &list) const
     {
         std::erase_if(entries, [](const core::CompletionEntry &entry)
                       { return !entry.additional_edits.empty(); });
+    }
+    // 説明の欄の字の列は答えが届いたこの 1 回だけ作る（署名は今の文書の言語の字句器で読み、
+    // markdown は記号を落とす・#2337）。
+    const core::Language language = walked_language(state_);
+    for (core::CompletionEntry &entry : entries)
+    {
+        entry.note = core::completion_note_text(entry, language, state_.display_language());
     }
     return entries;
 }

@@ -6,11 +6,13 @@
 #include "CompletionKinds.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
+#include "VimCharacterBoundary.hpp"
 
 #include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -68,6 +70,31 @@ budgeted_score(std::string_view typed, std::string_view filter, std::size_t &bud
 {
     return std::ranges::any_of(server, [word](const CompletionEntry &entry)
                                { return entry.label == word || entry.insert == word; });
+}
+
+// 当たった範囲を Vim の 1 文字（code point と直後の幅 0 の列・vim_character_end）の境まで広げる
+// （`cafe◌́` を `cafe` で引いても結合文字の途中で色を切らない・#2337）。広げて重なった範囲は 1 つに
+// 畳む。
+[[nodiscard]] std::vector<OffsetRange> whole_characters(std::string_view label,
+                                                        std::vector<OffsetRange> ranges)
+{
+    std::vector<OffsetRange> whole;
+    for (const OffsetRange &range : ranges)
+    {
+        const Offset begin = vim_character_continues(label, range.begin)
+                                 ? vim_character_start(label, range.begin)
+                                 : range.begin;
+        const Offset end = vim_character_continues(label, range.end)
+                               ? vim_character_end(label, vim_character_start(label, range.end))
+                               : range.end;
+        if (!whole.empty() && whole.back().end.value >= begin.value)
+        {
+            whole.back().end = Offset{std::max(whole.back().end.value, end.value)};
+            continue;
+        }
+        whole.push_back(OffsetRange{begin, end});
+    }
+    return whole;
 }
 } // namespace
 
@@ -182,10 +209,8 @@ std::vector<OffsetRange> completion_label_hits(std::string_view typed, std::stri
     {
         return {};
     }
-    if (starts_folded(label, typed))
-    {
-        return {OffsetRange{Offset{0}, Offset{typed.size()}}};
-    }
-    return completion_fuzzy_ranges(typed, label);
+    return whole_characters(label, starts_folded(label, typed)
+                                       ? std::vector{OffsetRange{Offset{0}, Offset{typed.size()}}}
+                                       : completion_fuzzy_ranges(typed, label));
 }
 } // namespace nenenib::core

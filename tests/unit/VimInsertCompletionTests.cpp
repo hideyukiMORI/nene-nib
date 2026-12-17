@@ -102,7 +102,7 @@ app::EditorFrame pressed(Editing &editing, std::string_view keys)
 [[nodiscard]] app::CompletionView face_of(const app::EditorFrame &frame)
 {
     return frame.completion.value_or(
-        app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}, std::nullopt});
+        app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}, nullptr});
 }
 
 [[nodiscard]] std::vector<std::string> rows(const app::EditorFrame &frame)

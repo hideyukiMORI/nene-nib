@@ -3,7 +3,8 @@
 // 敷かれて左右 4 DIP は地のまま・出どころの印と名前が行の左に、補足が行の右端にあってその間に墨が
 // 無い・面の外に何も描かない（影なし）・行の文字組みの保持が描き直しで増えないことを、ダークとライトで確かめる。配置は製品と
 // 同じ core::completion_face_layout。窓・device は作らない。字の画素は字体に依るので、Segoe UI と
-// Consolas が無い機械では測らない（QLT-013）。
+// Consolas が無い機械では測らない（QLT-013）。#2337 の種類の欄・当たった字・説明の欄の高さも同じ
+// bitmap で測る。
 #include "Appearance.hpp"
 #include "BuiltinThemes.hpp"
 #include "CompletionFace.hpp"
@@ -12,7 +13,7 @@
 #include "CompletionKind.hpp"
 #include "CompletionLayouts.hpp"
 #include "CompletionNote.hpp"
-#include "CompletionNoteView.hpp"
+#include "CompletionNoteText.hpp"
 #include "CompletionPainter.hpp"
 #include "CompletionPointer.hpp"
 #include "CompletionRowView.hpp"
@@ -20,7 +21,9 @@
 #include "CompletionStep.hpp"
 #include "CompletionView.hpp"
 #include "ContextMenuText.hpp"
+#include "DevicePixels.hpp"
 #include "DirectWriteFactory.hpp"
+#include "DisplayLanguage.hpp"
 #include "EditMode.hpp"
 #include "EditorOperation.hpp"
 #include "IndentShift.hpp"
@@ -37,6 +40,7 @@
 #include "PointerClicks.hpp"
 #include "SoftwareTarget.hpp"
 #include "SyntaxPalette.hpp"
+#include "Theme.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimSpecialKeys.hpp"
 #include "WindowChecks.hpp"
@@ -45,8 +49,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace nenenib::tests::ui
 {
@@ -129,7 +135,7 @@ constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
         3,
         true,
         core::Column{1},
-        std::nullopt};
+        nullptr};
 }
 
 [[nodiscard]] core::CompletionFaceLayout layout_of(const app::CompletionView &view)
@@ -208,7 +214,7 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
                                    1,
                                    true,
                                    core::Column{1},
-                                   std::nullopt};
+                                   nullptr};
     const auto layout = layout_of(view);
     static_cast<void>(target.painted(
         [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
@@ -266,11 +272,12 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
 }
 
 // #2337: 行の頭の種類の短い単語は構文の色、名前の当たった字は accent で、当たっていない字は text。
-// 説明の欄は面の右に面の地と同じ色で、中身の高さに縮み、署名と説明を描く。
-void verify_kinds_hits_and_note(SoftwareTarget &target, const ContextMenuText &text,
-                                const core::Palette &palette)
+// 当たった字の色は文字組みに置いた brush で、字を描き重ねない。
+void verify_kinds_and_hits(SoftwareTarget &target, const ContextMenuText &text,
+                           const core::Theme &theme)
 {
-    const core::SyntaxPalette body = core::ubuntu_aubergine_body;
+    const core::Palette &palette = theme.ui;
+    const core::SyntaxPalette body = theme.body;
     CompletionLayouts layouts;
     const app::CompletionView view{
         11,
@@ -289,42 +296,116 @@ void verify_kinds_hits_and_note(SoftwareTarget &target, const ContextMenuText &t
         2,
         true,
         core::Column{1},
-        app::CompletionNoteView{"fn(u32) -> Status", "Returns the status."}};
-    const auto layout = layout_of(view);
-    const auto note = core::completion_note_layout(layout, bounds);
-    core::LayoutRect panel{};
+        nullptr};
+    core::CompletionFaceLayout layout{};
     const auto pixels = target.painted(
         [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
         {
+            static_cast<void>(layouts.prepare(surface, theme, core::DisplayLanguage::english));
             CompletionPainter painter(surface, *brush, text, layouts);
+            layout = core::completion_face_layout(core::CompletionFaceRequest{
+                caret, face_left, bounds, view.rows.size(), view.selected, view.detailed, dpi,
+                painter.kind_width()});
             painter.paint(view, layout, palette, body);
-            if (note.has_value())
-            {
-                panel = painter.paint_note(view.note.value(), note.value(), palette);
-            }
         });
     expect(tinted(pixels, core::completion_face_mark(layout, 0), body.function, 48) > 0 &&
                tinted(pixels, core::completion_face_mark(layout, 1), body.string, 48) > 0 &&
                tinted(pixels, core::completion_face_mark(layout, 0), body.string, 16) == 0,
            "the kind word takes the syntax color of its kind");
+    const auto mark = core::completion_face_mark(layout, 0);
     const auto label = core::completion_face_label(layout, 0);
+    expect(layout.kind_width > 0 && label.left - mark.right == core::to_pixels(8, dpi) &&
+               inked(pixels, core::LayoutRect{mark.right, mark.top, label.left, mark.bottom},
+                     palette.panel) == 0,
+           "the kind column is as wide as its widest word and 8 DIP of space part it from the "
+           "label");
     const core::LayoutRect head{label.left, label.top, label.left + 18, label.bottom};
     const core::LayoutRect tail{label.left + 40, label.top, label.right - 120, label.bottom};
     expect(tinted(pixels, head, palette.accent, 48) > 0 &&
                tinted(pixels, tail, palette.accent, 48) == 0 &&
                tinted(pixels, tail, palette.text, 48) > 0,
            "the letters the query hit are drawn in the accent color and the rest in text");
-    expect(note.has_value() && note.value().beside &&
-               panel.left == layout.panel.right + core::completion_note_gap_dips &&
-               panel.top == layout.panel.top && panel.bottom <= note.value().area.bottom &&
-               pixel_is(pixels, panel.left + 12, panel.top + 2, palette.panel),
-           "the note sits right of the face on the panel color within its area");
+}
+
+[[nodiscard]] app::CompletionView note_view(std::size_t rows,
+                                            std::shared_ptr<const core::CompletionNoteText> note)
+{
+    app::CompletionView view{13, {}, 0, 0, rows, true, core::Column{1}, std::move(note)};
+    for (std::size_t row = 0; row < rows; ++row)
+    {
+        view.rows.push_back(app::CompletionRowView{"get_user_status",
+                                                   "fn(u32) -> Status",
+                                                   core::CompletionSource::language_server,
+                                                   core::CompletionKind::function,
+                                                   {}});
+    }
+    return view;
+}
+
+// 説明の欄を描いた画素と欄の矩形と面の配置。
+using NotePaint = std::pair<Pixels, std::pair<core::LayoutRect, core::CompletionFaceLayout>>;
+
+[[nodiscard]] NotePaint paint_note(SoftwareTarget &target, const ContextMenuText &text,
+                                   const core::Theme &theme, const app::CompletionView &view)
+{
+    CompletionLayouts layouts;
+    const auto layout = layout_of(view);
+    core::LayoutRect panel{};
+    auto pixels = target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            static_cast<void>(layouts.prepare(surface, theme, core::DisplayLanguage::english));
+            CompletionPainter painter(surface, *brush, text, layouts);
+            painter.paint(view, layout, theme.ui, theme.body);
+            const auto note = core::completion_note_layout(layout, bounds);
+            if (note.has_value() && view.note != nullptr)
+            {
+                panel = painter.paint_note(*view.note, note.value(), theme.ui);
+            }
+        });
+    return NotePaint{std::move(pixels), {panel, layout}};
+}
+
+// 8 行の面の横の短い説明の欄は、面の高さに伸びず中身の高さに縮む。
+void verify_note_shrinks(SoftwareTarget &target, const ContextMenuText &text,
+                         const core::Theme &theme)
+{
+    const auto note = std::make_shared<const core::CompletionNoteText>(
+        core::CompletionNoteText{"fn(u32) -> Status", {}, "Returns the status.", {}, ""});
+    const auto [pixels, placed] = paint_note(target, text, theme, note_view(8, note));
+    const auto &[panel, layout] = placed;
+    expect(layout.rows == 8 && panel.left == layout.panel.right + core::completion_note_gap_dips &&
+               panel.top == layout.panel.top && panel.bottom < layout.panel.bottom &&
+               pixel_is(pixels, panel.left + 12, panel.top + 2, theme.ui.panel),
+           "the note sits right of the face on the panel color and shrinks to its content");
     const auto inner = core::completion_note_inner(panel, dpi);
-    expect(inked(pixels, inner, palette.panel) > 0 &&
+    expect(inked(pixels, inner, theme.ui.panel) > 0 &&
                inked(pixels,
                      core::LayoutRect{panel.right + 2, panel.top, panel.right + 40, panel.bottom},
                      core::RgbColor{0, 0, 0}) == 0,
            "the note draws its text inside and nothing beyond its right edge");
+}
+
+// 2 行の面の横の説明の欄は面の高さで切られず、面より下まで説明の文が読める。
+void verify_note_outgrows_face(SoftwareTarget &target, const ContextMenuText &text,
+                               const core::Theme &theme)
+{
+    const auto note = std::make_shared<const core::CompletionNoteText>(core::CompletionNoteText{
+        "fn(u32) -> Status",
+        {},
+        "Returns the current status for the user number. Returns Unknown when the number is "
+        "not found. Logs nothing and never blocks.",
+        {},
+        ""});
+    const auto [pixels, placed] = paint_note(target, text, theme, note_view(2, note));
+    const auto &[panel, layout] = placed;
+    const auto inner = core::completion_note_inner(panel, dpi);
+    expect(layout.rows == 2 && panel.top == layout.panel.top &&
+               panel.bottom > layout.panel.bottom + core::completion_note_line_dips &&
+               inked(pixels, core::LayoutRect{inner.left, layout.panel.bottom + 4, inner.right, 80},
+                     theme.ui.panel) > 0,
+           "beside a face of two rows the note keeps its own height and its text shows below the "
+           "face");
 }
 
 // #1845（ADR 0169 の決定 3）: Vim の INSERT の補完の鍵の振り分け。Ctrl+N は INSERT で常に engine の
@@ -463,7 +544,12 @@ void verify_completion_paint()
     {
         verify_face(target, text, core::palette_for(appearance));
         verify_long_detail(target, text, core::palette_for(appearance));
-        verify_kinds_hits_and_note(target, text, core::palette_for(appearance));
+    }
+    for (const core::Theme &theme : {core::builtin_themes[0], core::builtin_themes[1]})
+    {
+        verify_kinds_and_hits(target, text, theme);
+        verify_note_shrinks(target, text, theme);
+        verify_note_outgrows_face(target, text, theme);
     }
 }
 } // namespace nenenib::tests::ui

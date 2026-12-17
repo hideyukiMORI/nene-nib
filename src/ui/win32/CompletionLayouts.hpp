@@ -1,21 +1,45 @@
 #pragma once
 
+#include "DisplayLanguage.hpp"
 #include "PaletteRowLayouts.hpp"
+#include "PreviewBrushes.hpp"
+#include "Theme.hpp"
 
 #include <cstddef>
+#include <cstdint>
+#include <d2d1.h>
+#include <dwrite.h>
+#include <optional>
+#include <wrl/client.h>
 
 namespace nenenib::ui::win32
 {
-// 補完の面の文字組みの保持（#2337）。rows は行の種類の単語・名前・補足（PaletteTextRole
-// の焼き方）、 marks
-// は焼き方が違う物（当たった字を太字にした名前と説明の欄の折り返す文・鍵の文字列の頭に印の 1
-// バイト）。捨てるのは両方まとめて（書式の作り直し・面を閉じたとき）。
+// 補完の面の文字組みの保持と、面と説明の欄が使う描画の道具（#2337）。rows は行の種類の単語・名前・
+// 補足（PaletteTextRole の焼き方）、marks は焼き方が違う物（当たった字に accent の色を置いた名前・
+// 説明の欄の署名と文と追加の編集の 1 行・鍵の文字列の頭に印の 1 バイト）。brushes は文字組みの範囲
+// に置く色（当たった字・署名の構文の色）、prose は説明の文の書式（UI の字体 13 DIP・行の高さ
+// 20 DIP）、kind_width は行の頭の種類の短い単語のいちばん広い幅の覚え。捨てるのは保持と書式と幅を
+// まとめて（書式の作り直し・面を閉じたとき）。
 class CompletionLayouts final
 {
   public:
     // それぞれの上限。8 行の印・名前・補足と、送ったときの前後の行。
     static constexpr std::size_t retained = 64;
 
+    // 描く frame の初めに呼ぶ。brush を描画先とテーマに合わせ、表示言語が変われば説明の文の書式を
+    // 捨てる。
+    [[nodiscard]] HRESULT prepare(ID2D1RenderTarget &target, const core::Theme &theme,
+                                  core::DisplayLanguage language);
+    [[nodiscard]] const PreviewBrushes &brushes() const noexcept
+    {
+        return brushes_;
+    }
+    // 説明の文の書式（無いか dpi が違えば作る・作れなければ nullptr）。
+    [[nodiscard]] IDWriteTextFormat *prose(IDWriteFactory &dwrite, std::uint32_t dpi);
+    [[nodiscard]] std::optional<std::int32_t> &kind_width() noexcept
+    {
+        return kind_width_;
+    }
     [[nodiscard]] PaletteRowLayouts &rows() noexcept
     {
         return rows_;
@@ -24,11 +48,7 @@ class CompletionLayouts final
     {
         return marks_;
     }
-    void clear()
-    {
-        rows_.clear();
-        marks_.clear();
-    }
+    void clear();
     [[nodiscard]] std::size_t size() const noexcept
     {
         return rows_.size() + marks_.size();
@@ -37,5 +57,10 @@ class CompletionLayouts final
   private:
     PaletteRowLayouts rows_{retained};
     PaletteRowLayouts marks_{retained};
+    PreviewBrushes brushes_;
+    Microsoft::WRL::ComPtr<IDWriteTextFormat> prose_;
+    std::uint32_t prose_dpi_ = 0;
+    core::DisplayLanguage language_ = core::DisplayLanguage::japanese;
+    std::optional<std::int32_t> kind_width_;
 };
 } // namespace nenenib::ui::win32

@@ -383,6 +383,9 @@ enum class UiMessage : std::uint16_t
     start_open_folder,
     start_open_folder_detail,
     notice_completion_none,
+    // 補完の説明の欄の最後の 1 行（#2337）。{0}
+    // は確定で一緒に足す追加の編集（`additionalTextEdits`）の文。
+    completion_note_addition,
     // 自分で登録するスニペットを読んだときの知らせ（#2264・ADR 0205 の決定 4・5）。{0} はファイルの
     // 名前、too_large の {1} は上限の大きさ、skipped_items の {1} は飛ばした項目の数、
     // too_many_files と too_many の {1} は上限の数。more は 2 つ目からの数（{0} は最初の知らせ・{1}
