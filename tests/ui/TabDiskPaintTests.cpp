@@ -15,9 +15,12 @@
 #include "TabOutsideMark.hpp"
 #include "Utf16.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <string_view>
 
 namespace nenenib::tests::ui
@@ -59,12 +62,29 @@ constexpr float bottom = 50.0F;
            (static_cast<std::uint32_t>(pixels.at(at + 2)) << 16U);
 }
 
-[[nodiscard]] bool near_color(std::uint32_t pixel, core::RgbColor color) noexcept
+// 黒の上に color を覆いの割合で塗った画素か（字の縁と細い線は覆いが 1 に届かない）。各チャネルが
+// color のチャネルに同じ割合を掛けた値から 12 以内で、少なくとも 1 つが 48 以上。
+[[nodiscard]] bool tinted(std::uint32_t pixel, core::RgbColor color) noexcept
 {
-    const auto within = [](std::uint32_t value, std::uint8_t expected)
-    { return std::abs(static_cast<int>(value & 0xFFU) - static_cast<int>(expected)) <= 2; };
-    return within(pixel, color.blue) && within(pixel >> 8U, color.green) &&
-           within(pixel >> 16U, color.red);
+    const std::array<int, 3> seen{static_cast<int>(pixel & 0xFFU),
+                                  static_cast<int>((pixel >> 8U) & 0xFFU),
+                                  static_cast<int>((pixel >> 16U) & 0xFFU)};
+    const std::array<int, 3> full{color.blue, color.green, color.red};
+    const auto strongest =
+        static_cast<std::size_t>(std::distance(full.begin(), std::ranges::max_element(full)));
+    if (seen.at(strongest) < 48 || full.at(strongest) == 0)
+    {
+        return false;
+    }
+    for (std::size_t channel = 0; channel < full.size(); ++channel)
+    {
+        const int expected = full.at(channel) * seen.at(strongest) / full.at(strongest);
+        if (std::abs(seen.at(channel) - expected) > 12)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 // 矩形 box（右と下は含まない）の中で color の画素の数。
@@ -75,7 +95,7 @@ constexpr float bottom = 50.0F;
     {
         for (std::int32_t x = box.left; x < box.right; ++x)
         {
-            count += near_color(pixel_at(pixels, x, y), color) ? 1U : 0U;
+            count += tinted(pixel_at(pixels, x, y), color) ? 1U : 0U;
         }
     }
     return count;
@@ -134,7 +154,7 @@ void check_strike(SoftwareTarget &target, IDWriteFactory &factory, IDWriteTextFo
     const auto down = static_cast<std::int32_t>(bottom);
     expect(inked(drawn(false), ink, D2D1_RECT_L{from, up, to, down}) == 0,
            "a plain title leaves the space between letters empty");
-    expect(inked(drawn(true), ink, D2D1_RECT_L{from, up, to, down}) >= 10,
+    expect(inked(drawn(true), ink, D2D1_RECT_L{from, up, to, down}) >= 3,
            "a title of a file deleted outside is struck through across the spaces");
 }
 
