@@ -1,7 +1,8 @@
 // scope `--zen` の単体テスト（ADR 0208）。Zen の配置の純関数（zen_body・zen_pane_layouts・
 // zen_title_bar・zen_status_bar）を幅 × 拡大率 × 面で縛り、application の出入り（隠す物の値を
-// 変えない・frame の木とミニマップともう 1 つの枠が値なし・先頭の行とキャレットが跳ばない・保存しない）
-// と、待ちの無い Esc を 2 回で出る数え（決定 7）の契約。
+// 変えない・frame の木とミニマップともう 1
+// つの枠が値なし・先頭の行とキャレットが跳ばない・保存しない） と、待ちの無い Esc を 2
+// 回で出る数え（決定 7）の契約。
 #include "BodyLayout.hpp"
 #include "CancelSelection.hpp"
 #include "CommandLayout.hpp"
@@ -85,8 +86,7 @@ void verify_zen_body_wide()
         expect(core::width_of(zen.gutter) == 0 && zen.gutter.left == zen.content.left,
                "the zen body has no gutter");
         expect(zen.band.top == plain.band.top && zen.band.bottom == plain.band.bottom &&
-                   zen.content.top == plain.content.top &&
-                   zen.line_height == plain.line_height &&
+                   zen.content.top == plain.content.top && zen.line_height == plain.line_height &&
                    zen.visible_lines == plain.visible_lines,
                "the zen body keeps the rows of the one-pane body");
     }
@@ -101,8 +101,8 @@ void verify_zen_body_narrow()
         const auto margin = core::to_pixels(core::zen_side_margin_dips, dpi);
         const auto zen = core::zen_body(client_of(400, 600), dpi, font, advance);
         expect(zen.band.left == margin && zen.band.right == 400 - margin &&
-                   zen.content == core::LayoutRect{margin, zen.content.top, 400 - margin,
-                                                   zen.content.bottom},
+                   zen.content ==
+                       core::LayoutRect{margin, zen.content.top, 400 - margin, zen.content.bottom},
                "a narrow window gives the zen body all but the two margins");
         const auto tiny = core::zen_body(client_of(2 * margin - 1, 600), dpi, font, advance);
         expect(core::width_of(tiny.content) == 0 && core::width_of(tiny.band) == 0,
@@ -150,11 +150,10 @@ void verify_zen_title_bar()
         bool caption = true;
         for (std::int32_t x = band.left; x < band.right; x += 7)
         {
-            caption = caption &&
-                      core::title_bar_target(title, x, band.top + 1).hit ==
-                          core::TitleBarHit::caption &&
-                      core::title_bar_target(title, x, band.bottom - 1).hit ==
-                          core::TitleBarHit::caption;
+            caption =
+                caption &&
+                core::title_bar_target(title, x, band.top + 1).hit == core::TitleBarHit::caption &&
+                core::title_bar_target(title, x, band.bottom - 1).hit == core::TitleBarHit::caption;
         }
         expect(caption && title.tab_count == 0 && core::width_of(title.close) == 0 &&
                    core::width_of(title.viewport) == 0,
@@ -171,8 +170,8 @@ void verify_zen_status_bar()
     for (const auto dpi : {96U, 144U})
     {
         const auto status = core::status_bar_layout(1600, 900, dpi);
-        const auto body = core::zen_body(client_of(1600, 900), dpi, core::default_font_size(),
-                                         advance);
+        const auto body =
+            core::zen_body(client_of(1600, 900), dpi, core::default_font_size(), advance);
         const auto line = core::zen_status_bar(status, body, dpi);
         expect(line.band == core::LayoutRect{body.band.left, status.band.top, body.band.right,
                                              status.band.bottom},
@@ -180,8 +179,8 @@ void verify_zen_status_bar()
         bool none = true;
         for (std::int32_t x = 0; x < 1600; x += 5)
         {
-            none = none && core::status_bar_hit(line, x, status.band.top + 2) ==
-                               core::StatusBarHit::none;
+            none = none &&
+                   core::status_bar_hit(line, x, status.band.top + 2) == core::StatusBarHit::none;
         }
         expect(none, "nothing on the zen line can be pressed");
         const auto command = core::command_layout(line, dpi, 4);
@@ -211,9 +210,8 @@ void verify_zen_hides_without_changing()
     applied(controller, app::ToggleExplorer{});
     applied(controller, app::SplitPane{core::SplitLayout::vertical});
     const auto before = controller.frame();
-    expect(before.explorer.has_value() && before.minimap.has_value() &&
-               before.other.has_value() && controller.explorer_focused() &&
-               before.zen == core::ZenMode::off,
+    expect(before.explorer.has_value() && before.minimap.has_value() && before.other.has_value() &&
+               controller.explorer_focused() && before.zen == core::ZenMode::off,
            "the window starts with the tree, the minimap and two panes");
     const auto zen = controller.apply_frame(app::ToggleZen{});
     expect(zen.zen == core::ZenMode::on && controller.zen() == core::ZenMode::on &&

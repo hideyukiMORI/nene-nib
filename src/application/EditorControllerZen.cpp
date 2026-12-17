@@ -1,7 +1,7 @@
 // Zen（ADR 0208）。状態は controller の zen_ の 1 つで、設定にもセッションにも保存しない。隠す物の
 // 値（木・ミニマップ・割り）は変えず、読む口（explorer_view / explorer_width / explorer_focused・
-// minimap_shown・add_other_pane）が「出ていない」と答える。Esc を 2 回で出る数えは意図の入口の 1 か所
-// （apply が zen_ のときだけ note_zen_escape を呼ぶ）。
+// minimap_shown・add_other_pane）が「出ていない」と答える。Esc を 2 回で出る数えは意図の入口の 1
+// か所 （apply が zen_ のときだけ note_zen_escape を呼ぶ）。
 #include "EditorController.hpp"
 
 #include "EditorControllerDetail.hpp"
@@ -92,8 +92,7 @@ bool EditorController::quiet_escape(const EditorIntent &intent) const
     if (std::holds_alternative<CancelSelection>(intent))
     {
         return state_.mode() == core::EditMode::ordinary && !snippet_.has_value() &&
-               !signature_tip_.has_value() &&
-               state_.selection().anchor == state_.selection().caret;
+               !signature_tip_.has_value() && state_.selection().anchor == state_.selection().caret;
     }
     return false;
 }

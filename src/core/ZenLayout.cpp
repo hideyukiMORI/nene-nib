@@ -18,10 +18,10 @@ constexpr float estimated_column_em = 0.6F;
 [[nodiscard]] std::int32_t columns_width(std::uint32_t dpi, FontSize font_size,
                                          float advance) noexcept
 {
-    const float column =
-        advance > 0.0F ? advance
-                       : font_size_dips(font_size) * estimated_column_em *
-                             static_cast<float>(dpi) / static_cast<float>(reference_dpi);
+    const float column = advance > 0.0F
+                             ? advance
+                             : font_size_dips(font_size) * estimated_column_em *
+                                   static_cast<float>(dpi) / static_cast<float>(reference_dpi);
     const float raw = column * static_cast<float>(zen_columns);
     const auto whole = static_cast<std::int32_t>(raw);
     return static_cast<float>(whole) < raw ? whole + 1 : whole;
@@ -38,12 +38,10 @@ BodyLayout zen_body(LayoutRect client, std::uint32_t dpi, FontSize font_size,
                     float advance) noexcept
 {
     // 縦と行の高さは普通の 1 枠（欄の桁は読まない）と同じ式から借りる。
-    const BodyLayout whole =
-        body_layout_in(body_band(width_of(client), height_of(client), dpi), dpi, font_size,
-                       gutter_base_digits);
+    const BodyLayout whole = body_layout_in(body_band(width_of(client), height_of(client), dpi),
+                                            dpi, font_size, gutter_base_digits);
     const std::int32_t width = width_of(client);
-    const std::int32_t available =
-        std::max(width - (2 * to_pixels(zen_side_margin_dips, dpi)), 0);
+    const std::int32_t available = std::max(width - (2 * to_pixels(zen_side_margin_dips, dpi)), 0);
     const std::int32_t text =
         std::min(columns_width(dpi, font_size, advance) + whole.caret_width, available);
     const std::int32_t left = client.left + ((width - text) / 2);

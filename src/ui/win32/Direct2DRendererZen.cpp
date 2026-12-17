@@ -69,17 +69,16 @@ WindowShape Direct2DRenderer::zen_shape(const application::EditorFrame &frame, s
     {
         guide = std::monostate{};
     }
-    return WindowShape{
-        width,
-        height,
-        core::zen_title_bar(
-            core::title_bar_layout(application::title_bar_input(frame, width, dpi_))),
-        line,
-        core::explorer_layout(client, dpi_, std::nullopt),
-        core::minimap_layout(client, dpi_, frame.settings.font_size, false),
-        panes,
-        body,
-        guide};
+    return WindowShape{width,
+                       height,
+                       core::zen_title_bar(core::title_bar_layout(
+                           application::title_bar_input(frame, width, dpi_))),
+                       line,
+                       core::explorer_layout(client, dpi_, std::nullopt),
+                       core::minimap_layout(client, dpi_, frame.settings.font_size, false),
+                       panes,
+                       body,
+                       guide};
 }
 
 void Direct2DRenderer::draw_zen_window(const application::EditorFrame &frame,
@@ -102,8 +101,7 @@ void Direct2DRenderer::draw_zen_line(const application::EditorFrame &frame,
     case StatusLeftState::command_input:
         // 入力行（`:` `/`）と補完の面は今の描き方で、1 行の左右に置く（ZenCommand の絵）。
         fill_rounded(line.band, frame.palette.status, static_cast<float>(line.corner_radius));
-        draw_command(frame,
-                     core::command_input_label(core::command_layout(line, dpi_, 0), dpi_));
+        draw_command(frame, core::command_input_label(core::command_layout(line, dpi_, 0), dpi_));
         draw_completions(frame, line);
         return;
     case StatusLeftState::message:

@@ -235,8 +235,8 @@
 #include "TextPosition.hpp"
 #include "TitleBarInput.hpp"
 #include "ToggleRestoreWindow.hpp"
-#include "ToggleZen.hpp"
 #include "ToggleRootBookmark.hpp"
+#include "ToggleZen.hpp"
 #include "TrashOutcome.hpp"
 #include "TrashQuestion.hpp"
 #include "UiMessage.hpp"
@@ -481,7 +481,8 @@ class EditorController final
     // とき（本文が隠れている間は面を出さない・レビュー L6）。Zen の間も出さない（ADR 0208 の決定
     // 3）。frame の minimap と同じ条件。
     [[nodiscard]] bool minimap_shown() const noexcept;
-    // Zen か（ADR 0208 の決定 1）。窓が本文の枠・帯・ステータスの配置を Zen の関数へ分けるのに読む口。
+    // Zen か（ADR 0208 の決定 1）。窓が本文の枠・帯・ステータスの配置を Zen
+    // の関数へ分けるのに読む口。
     [[nodiscard]] core::ZenMode zen() const noexcept;
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
     // （MessageBox・ShutdownBlockReason・ファイルの選択）を引く口で、frame を作らずに読む。

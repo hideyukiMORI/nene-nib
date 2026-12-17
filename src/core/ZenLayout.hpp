@@ -26,8 +26,8 @@ inline constexpr std::int32_t zen_side_margin_dips = 24;
 
 // Zen の枠の配置。2 枠に割っていても zen_body の 1 枠（second と divider は値なし）で、
 // active_pane_layout は側を問わずこの枠を返す（操作中の枠だけを見せる・決定 4）。
-[[nodiscard]] PaneLayouts zen_pane_layouts(LayoutRect client, std::uint32_t dpi,
-                                           FontSize font_size, float advance) noexcept;
+[[nodiscard]] PaneLayouts zen_pane_layouts(LayoutRect client, std::uint32_t dpi, FontSize font_size,
+                                           float advance) noexcept;
 
 // 帯の矩形だけを残し、タブ・「＋」・「∨」・窓の操作を帯の右端の幅 0 にした配置（タブの数 0）。
 // title_bar_target は帯の中を caption と答えるので、上端は窓を掴める所として残る（決定 4）。

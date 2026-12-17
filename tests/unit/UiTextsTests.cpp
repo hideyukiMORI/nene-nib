@@ -108,7 +108,8 @@ void verify_columns()
         "#2205, explorer search 1 #2119, #2166 13, explorer refresh 2 #2226, vim indent rows 6 "
         "and clipboard row 2 #1991, file operations 10+25 #1014, comment 2+2 #2150, fullscreen 2 "
         "#2234, retab 4+3 #2231, drag text 2+1 #2186, snippets 2 #2258, quick suggest 4 #2257, "
-        "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, zen 2+1 #2322)");
+        "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, zen 2+1 "
+        "#2322)");
     expect(placed == 94,
            "94 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
