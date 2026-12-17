@@ -37,3 +37,16 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 - HTML・XML・PHP・Markdown の文書で、VS Code と同じ出力の省略記法が F1 の一覧から使える。
 - 限界: 鍵が無い（毎回 F1 から選ぶ）。上流の一部（`lorem`・BEM・`label` の変換・`markup.href`・値と子を持つ文字の節の差し込み）は段 2 以降。`!` の最初の跳び先は上流どおり `device-width`（`Document` ではない）。別名の表のうち値が真偽の印 `[disabled.]`（段 1 に無い記法）を使う 9 つの名前 `select:d` `select:disabled` `btn:d` `button:d` `button:disabled` `fst:d` `fset:d` `fieldset:d` `fieldset:disabled` は、黙って別のタグにせず「読めない」で断る（書いた `[x.]` も同じ）。上流は閉じていない `[` `{`（`a[b` `p{x`）を閉じた物として読むが、段 1 は読めないで断る。
 - 別名の表の値は上流（MIT）の写しなので、`THIRD_PARTY_NOTICES.txt` に上流の著作権表示と MIT の全文を足した（設計席の答え・2026-12-06）。
+
+## 追補（2026-12-17・#2321・案・段 2 の鍵の順と跳び先）
+
+状態: **案**（調べの席の下書き・設計席の裁定と hide の答え（採用案の「hide に聞くこと」1〜3）の前）。採用案: [docs/design/2026-12-17-emmet-keys.md](../design/2026-12-17-emmet-keys.md)。D133 は聞き直さない。
+
+1. **通常モードの Tab の順。** 補完の面（D110）→ 穴埋め（`snippet_tab_took`）→ 自分のスニペットの prefix（ADR 0205 の決定 8）→ **Emmet** → 字下げ（#2250）。Shift+Tab は Emmet を通らない。選択があれば Emmet は見ない（D144）。ADR 0200 の 2026-12-11 の追補の決定 8 の表の「Emmet の Tab は 3 の段に並ぶ」を、この順に読み替える。
+2. **Tab で広げる線は純関数 1 本。** 言語とスイッチ・選択なし・キャレットの直後が行の終わりか空白か `<`・字句器の役割がコメント / 文字列 / 属性の値 / 開きタグの中 / PHP のコード / `<script>` `<style>` の中でない（語の打ち始めの面の `quick_suggest_quiet` と同じ借り方）・段 1 の切り出しで展開が成功する・省略記法の始まりが行の最初の空白でない字か `>` の直後・記号を含まないただの名前は HTML の要素の名前（新しい表 1 つ）か別名の表の名前か `-` を含む名前（XML は名前を問わず、`>` の直後のただの名前は広げない）。Ctrl+E・`Ctrl+Y ,`・F1 は明示の鍵で、この線を掛けず段 1 の切り出しのまま。
+3. **スイッチは `features=` の名前 3 つ**（D91・設定の版を上げない）: `emmet`（既定オン・HTML / XML / PHP で鍵で広げる）・`emmetmarkdown`（既定オフ）・`emmettab`（既定オン・通常モードの Tab でも広げる。切ると Ctrl+E だけ）。Ctrl+E は `emmet` がオンで対象の言語ならいつも効く。F1 の操作はスイッチに関わらない。
+4. **Vim の INSERT の `Ctrl+Y ,`。** 窓は面の無い INSERT でも Ctrl+Y を `control_y` として送る（engine は今までどおり何もしない・ADR 0019 の決定 3 の `<C-y>` の限界が解け、`imap <C-y>…` が効く）。打った鍵の入口で、Ctrl+Y が `map` の待ちに入らず engine に届いたときに印を 1 つ立て、次に打った `,` を `map` の表の前で取って展開する。面が見えている間の Ctrl+Y は面の確定（D110）で印を立てない。録画中・再生の中・engine が鍵を待つ間・矩形の INSERT では取らず、`,` は字として入る（録画中は 1 行で知らせる）。展開の前に INSERT の単位を切る（`interrupt_vim_insert`）。engine・oracle・fixture は変えない。
+5. **跳び先は穴埋めに載せる。** `emmet_expanded` は本文と跳び先の列（`LspSnippetStop` と同じ形・上流の番号の順・最後は本文の終わり）を返し、controller は段 1 の `replace` の後に `begin_snippet` を呼ぶ（`insert_placed_snippet` は字下げが 2 重になるので通さない）。跳び先が `lsp_snippet_stop_limit` を越える・`snippets` がオフ・録画中なら段 1 と同じく最初の跳び先に置くだけ。
+6. **段。** 2a 跳び先 → 2b 通常モードの鍵とスイッチ → 2c Vim の `Ctrl+Y ,` → 2d 選択を包む（F1 の操作・名前の変更と同じ入力行）→ 2e `@-` `@N` と `href` → 2f JSX / TSX / Vue / Svelte。段 3（CSS）は別の Issue。
+
+未決（hide に聞く）: Tab の線を VS Code より厳しくするか・HTML の言語サーバーの面が出ている間の記号を含む記法の Tab・JSX / TSX / Vue / Svelte の既定。
