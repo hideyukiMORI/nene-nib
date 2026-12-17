@@ -2286,6 +2286,11 @@ class EditorController final
     // 字を入れた位置 at から数えた場所 stops で穴埋めを始め、最初の場所へ行く。場所が最後の場所だけ
     // なら状態を作らずにそこへ置くだけ。
     void begin_snippet(core::Offset at, std::span<const core::LspSnippetStop> stops);
+    // 字を入れた位置 at から数えた場所 stops で穴埋めを始め、最初の場所に居ることにする（Emmet の
+    // 展開・ADR 0201 の 2026-12-17 の追補）。キャレットは呼び出し元が最初の場所に置き、Vim の
+    // INSERT の単位は切らない（`.` と undo を段 1 の展開と同じにする）。場所が 2 つ未満か
+    // snippets_on() が偽なら何もしない。
+    void enter_snippet(core::Offset at, std::span<const core::LspSnippetStop> stops);
     // index の場所へ行く（通常モードは既定の字を選ぶ・Vim の INSERT
     // はクリックと同じ道で頭に置く）。 最後の場所なら穴埋めを終える。場所が無ければ偽。
     [[nodiscard]] bool land_snippet_field(std::size_t index);

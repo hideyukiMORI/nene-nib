@@ -1016,5 +1016,6 @@ void verify_emmet_contracts()
     verify_vim_insert_undo();
     verify_window_head();
     verify_refusals();
+    verify_emmet_stops();
 }
 } // namespace nenenib::tests
