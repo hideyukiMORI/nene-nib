@@ -697,6 +697,7 @@ void EditorController::settle_before(const EditorIntent &intent)
 void EditorController::forget_unkept_marks(const EditorIntent &intent)
 {
     settle_tab_tip(intent);
+    completion_note_timer_.reset();
     settle_hover(intent);
     // 起動画面の遊びの演出も使う人の操作で止め、意図はそのまま流す（ADR 0203 の決定 5）。
     settle_idle_play_before(intent);
@@ -756,6 +757,7 @@ EditorDelivery EditorController::timed(EditorDelivery delivered) const
     delivered.map_timer = map_timer_;
     delivered.tab_tip_timer = tab_tip_timer_;
     delivered.idle_play_timer = idle_play_timer_;
+    delivered.completion_note_timer = completion_note_timer_;
     return delivered;
 }
 

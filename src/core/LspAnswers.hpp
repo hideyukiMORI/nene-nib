@@ -2,6 +2,7 @@
 
 #include "JsonValue.hpp"
 #include "LspAnswerFailure.hpp"
+#include "LspCompletionItem.hpp"
 #include "LspCompletionList.hpp"
 #include "LspLocation.hpp"
 #include "LspTextEdit.hpp"
@@ -36,11 +37,12 @@ inline constexpr std::size_t lsp_reference_limit = 1000;
 [[nodiscard]] std::expected<LspCompletionList, LspAnswerFailure>
 lsp_completion_items(const JsonValue &result);
 
-// `completionItem/resolve` の答え（`CompletionItem` 1 つ・#2270・ADR 0200 の 2026-12-16 の追補）の
-// `additionalTextEdits`。読みは lsp_completion_items の項目と同じ 1 本で、ほかの欄（`insertText`・
-// `textEdit` は仕様が resolve で変えることを禁じる）は使わない。null・object でない・label の無い
-// 答え・崩れた形・欄の無い答えは空。
-[[nodiscard]] std::vector<LspTextEdit> lsp_resolved_additional_edits(const JsonValue &result);
+// `completionItem/resolve` の答え（`CompletionItem` 1 つ・#2270・ADR 0200 の 2026-12-16 の追補）。
+// 読みは lsp_completion_items の項目と同じ 1 本で、使う側は `additionalTextEdits`（確定）と
+// `documentation` `detail`（選んでいる行の説明の欄・#2347・2026-12-17 の追補）だけを読む
+// （`insertText`・`textEdit` は仕様が resolve で変えることを禁じる）。null・object でない・label の
+// 無い答えは値なし。崩れた形の欄は項目の読みと同じに空。
+[[nodiscard]] std::optional<LspCompletionItem> lsp_resolved_item(const JsonValue &result);
 
 // `textDocument/hover` の答え → 平文。`contents` の `MarkupContent`（plaintext と markdown）・
 // `MarkedString`（文字列と `{language, value}`）・その配列を受け、配列は改行でつなぐ。markdown の

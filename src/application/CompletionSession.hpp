@@ -3,6 +3,7 @@
 #include "AutosaveId.hpp"
 #include "CompletionCandidate.hpp"
 #include "CompletionEntry.hpp"
+#include "CompletionNoteAnswer.hpp"
 #include "Offset.hpp"
 #include "UserSnippet.hpp"
 
@@ -75,5 +76,7 @@ struct CompletionSession
     std::shared_ptr<const std::vector<core::UserSnippet>> snippet_book = {};
     // 最後に絞った打った分（narrow の typed・面の行の当たった字を求める・#2337）。
     std::string narrowed = {};
+    // 選んだ行の説明の resolve に届いた答え（#2347・答えか誤りが届いた行だけ・届いた順）。
+    std::vector<CompletionNoteAnswer> noted = {};
 };
 } // namespace nenenib::application
