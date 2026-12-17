@@ -58,9 +58,18 @@ std::optional<VimOptionRow> vim_option_named(std::string_view name) noexcept
         // 端末の option（`t_vb` など・Vim は `:set all`
         // に並べない）は名前の表に無く、どれも文字列の
         // 効き目の無い物（#2336）。行の名前は打った名前を指す。
-        return VimOptionRow{
-            name,  "",   VimOptionType::text, VimOptionTreatment::inert, "", false, "", true, "",
-            false, false};
+        return VimOptionRow{.name = name,
+                            .short_name = "",
+                            .type = VimOptionType::text,
+                            .treatment = VimOptionTreatment::inert,
+                            .vim_default = "",
+                            .vim_default_known = false,
+                            .values = "",
+                            .empty = true,
+                            .nib_value = "",
+                            .nib_value_known = false,
+                            .nib_only = false,
+                            .negative = false};
     }
     const auto found = std::ranges::find_if(vim_option_table, [name](const VimOptionRow &row)
                                             { return row.name == name || row.short_name == name; });

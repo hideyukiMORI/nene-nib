@@ -15,5 +15,7 @@ struct ExUnapplied
     std::size_t argument;
     std::string name;
     VimOptionTreatment treatment;
+    // 知らせの印の後ろの字（名前か、fixed は `laststatus=2`）。
+    std::string shown = {};
 };
 } // namespace nenenib::core

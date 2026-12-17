@@ -497,5 +497,14 @@
     "root": {
       "type": "text"
     }
+  },
+  "item_forms": {
+    "complete": [
+      "k*",
+      "s*"
+    ],
+    "wildmode": [
+      ":"
+    ]
   }
 }

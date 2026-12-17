@@ -25,5 +25,7 @@ struct VimOptionRow
     std::string_view nib_value;
     bool nib_value_known;
     bool nib_only;
+    // 数の option が負の値を受けるか（Vim の実測・受けなければ E487・#2336 のレビュー 5）。
+    bool negative;
 };
 } // namespace nenenib::core

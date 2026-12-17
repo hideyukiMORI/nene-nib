@@ -42,7 +42,9 @@ enum class ExFailure : std::uint8_t
     // Vim に在るが Nib が断る option（捨てると本文の読み方か保存の形が Vim と変わる・#2336・ADR
     // 0207 の決定 1）。文言は理由つきの Nib の言葉で、入力を添えるのは ex_failure_message の 2
     // 引数版。
-    refused_option
+    refused_option,
+    // 負の値を受けない数の option に負の値（`:set tw=-1`・#2336）。文言は Vim の E487。
+    not_positive
 };
 
 [[nodiscard]] DisplayText ex_failure_message(ExFailure failure);

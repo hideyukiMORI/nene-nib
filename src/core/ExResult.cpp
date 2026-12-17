@@ -1178,6 +1178,8 @@ DisplayText ex_failure_message(ExFailure failure)
     case ExFailure::refused_option:
         return DisplayText::parse("Not supported in Nib: it changes how the text is read or saved")
             .value();
+    case ExFailure::not_positive:
+        return DisplayText::parse("E487: Argument must be positive").value();
     }
     std::unreachable();
 }

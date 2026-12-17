@@ -65,6 +65,16 @@ TREATMENTS_ORDER = ("active", "fixed", "inert", "reserved", "refused")
 UNTOUCHED = ("term", "ttytype", "encoding", "termencoding", "key", "shell", "shellcmdflag",
              "shellxquote", "shellquote", "shellredir", "shellpipe", "columns", "lines",
              "runtimepath", "packpath", "verbosefile", "viminfo", "viminfofile")
+# Defaults that depend on the machine, not on Vim: the locale (`helplang`), the terminal
+# (`background`, the size), the platform and its shell, the installed interpreters (`*dll`), the
+# memory, and the flags this probe starts Vim with (`viminfo` under `-i NONE`). Their default is not
+# recorded (`null`), like the defaults that name a folder.
+MACHINE_DEFAULTS = ("helplang", "background", "columns", "lines", "scroll", "window", "maxmem",
+                    "maxmemtot", "term", "ttytype", "termencoding", "encoding", "fileformat",
+                    "fileformats", "isprint", "grepprg", "keywordprg", "printfont", "shellcmdflag",
+                    "shellpipe", "shellredir", "shellxescape", "shellxquote", "shellquote",
+                    "viminfo", "viminfofile", "luadll", "mzschemedll", "mzschemegcdll", "perldll",
+                    "pythondll", "pythonthreedll", "rubydll", "tcldll", "winptydll")
 
 PROBE = r"""
 language messages C
@@ -107,7 +117,7 @@ for s:name in getcompletion('', 'option')
   endif
   let s:value = eval('&' . s:name)
   let s:asked = trim(execute('set ' . s:name . '?'))
-  let s:row = {'name': s:name, 'short': '', 'values': [], 'empty': v:true}
+  let s:row = {'name': s:name, 'short': '', 'values': [], 'empty': v:true, 'negative': v:false}
   if has_key(s:shorts, s:name)
     let s:short = s:shorts[s:name]
     let s:answer = trim(execute('silent! set ' . s:short . '?'))
@@ -148,6 +158,7 @@ for s:name in getcompletion('', 'option')
   else
     let s:row.type = 'number'
     let s:row.default = string(s:value)
+    let s:row.negative = index(s:untouched, s:name) < 0 && s:takes(s:name, -1)
   endif
   call add(s:out, json_encode(s:row))
 endfor
@@ -187,9 +198,11 @@ def documented(measured: list[dict]) -> list[dict]:
         kind, default = headings.get(name, ("string", None))
         if kind == "boolean":
             kind, default = "flag", default
+        # What a heading does not say is not checked: a documented number may be negative.
         rows.append({"name": name, "short": names[name],
                      "type": {"flag": "flag", "number": "number"}.get(kind, "text"),
-                     "default": default, "values": [], "empty": kind == "string"})
+                     "default": None if name in MACHINE_DEFAULTS else default, "values": [],
+                     "empty": kind == "string", "negative": kind == "number"})
     return rows
 
 
@@ -216,6 +229,7 @@ def measure(work_root: Path | None) -> dict:
         rows = json.loads(out.read_text(encoding="utf-8"))
     rows.sort(key=lambda row: row["name"])
     for row in rows:
+        row["negative"] = bool(row["negative"])
         # A closed option whose only completion is its own value (`commentstring` `cedit`) has no
         # list of values to check against: its form is checked by Vim's own code, not by a list.
         if row["values"] == [row["default"]]:
@@ -224,6 +238,8 @@ def measure(work_root: Path | None) -> dict:
             row["values"] = []
             row["empty"] = row["type"] == "text"
         row["empty"] = bool(row["empty"])
+        if row["name"] in MACHINE_DEFAULTS:
+            row["default"] = None
     return {"note": FACTS_NOTE, "vim": vim_version(), "options": rows,
             "documented": documented(rows)}
 
@@ -233,13 +249,15 @@ def facts_text(facts: dict) -> str:
              '  "options": [']
     options = facts["options"]
     for index, row in enumerate(options):
-        ordered = {key: row[key] for key in ("name", "short", "type", "default", "values", "empty")}
+        ordered = {key: row[key] for key in ("name", "short", "type", "default", "values", "empty",
+                                            "negative")}
         comma = "," if index + 1 < len(options) else ""
         lines.append("    " + json.dumps(ordered, ensure_ascii=False, separators=(",", ": ")) + comma)
     lines += ["  ],", '  "documented": [']
     extra = facts["documented"]
     for index, row in enumerate(extra):
-        ordered = {key: row[key] for key in ("name", "short", "type", "default", "values", "empty")}
+        ordered = {key: row[key] for key in ("name", "short", "type", "default", "values", "empty",
+                                            "negative")}
         comma = "," if index + 1 < len(extra) else ""
         lines.append("    " + json.dumps(ordered, ensure_ascii=False, separators=(",", ": ")) + comma)
     lines += ["  ]", "}", ""]
@@ -277,9 +295,13 @@ def rows_of(facts: dict, treatments: dict) -> list[dict]:
         fixed = None
         for section in ("fixed", "refused", "reserved"):
             fixed = treatments[section].get(fact["name"], fixed)
+        # The forms an item may take beyond the listed values (`k{dict}` of `complete`, the
+        # `longest:full` of `wildmode`): `k*` is `k` with anything after it, `:` joins listed values.
+        values = fact["values"] + treatments["item_forms"].get(fact["name"], [])
         rows.append({"name": fact["name"], "short": fact["short"], "type": fact["type"],
-                     "treatment": treatment, "default": fact["default"], "values": fact["values"],
-                     "empty": fact["empty"], "fixed": fixed, "nib": False})
+                     "treatment": treatment, "default": fact["default"], "values": values,
+                     "empty": fact["empty"], "fixed": fixed, "nib": False,
+                     "negative": fact["negative"]})
     for name, row in treatments["nib"].items():
         if name in vim_names:
             raise SystemExit(f"{name}: Nib's own option has a Vim name")
@@ -287,7 +309,7 @@ def rows_of(facts: dict, treatments: dict) -> list[dict]:
             raise SystemExit(f"{name}: unknown type {row['type']}")
         rows.append({"name": name, "short": row.get("short", ""), "type": row["type"],
                      "treatment": "active", "default": None, "values": [], "empty": True,
-                     "fixed": None, "nib": True})
+                     "fixed": None, "nib": True, "negative": True})
     # A short name of a documented option that names another row (`lsp` of `linespace` is Nib's
     # own `lsp`) is not kept: a name must point at one row.
     taken: set[str] = set()
@@ -342,7 +364,8 @@ def option_table_header(facts: dict, treatments: dict) -> str:
                  "true" if row["empty"] else "false",
                  cpp_string(fixed if fixed is not None else ""),
                  "true" if fixed is not None else "false",
-                 "true" if row["nib"] else "false"]
+                 "true" if row["nib"] else "false",
+                 "true" if row["negative"] else "false"]
         lines.append("    {" + ", ".join(cells) + "},")
     lines += ["}};", "} // namespace nenenib::core", "// clang-format on", ""]
     return "\n".join(lines)

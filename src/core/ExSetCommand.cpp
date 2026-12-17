@@ -1659,6 +1659,17 @@ unknown_continued(std::string_view read, std::string_view typed, const EditorSet
     {
         return fallback;
     }
+    // 名前だけの引数は、値を持つ option なら問い（Vim の do_set・`set ff` は `set ff?`）。今までの
+    // 道が問いを読めれば答える（#2336 のレビュー 2）。
+    if (!read.empty() &&
+        std::ranges::all_of(read, [](char letter) { return letter >= 'a' && letter <= 'z'; }))
+    {
+        auto asked = read_set_option(std::string(read) + "?", settings, window);
+        if (asked.has_value())
+        {
+            return asked;
+        }
+    }
     return detail::ex_table_option(typed);
 }
 
@@ -1848,9 +1859,46 @@ at_argument(std::expected<ExResult, ExEvaluationFailure> answer, std::size_t ind
     {
         return false;
     }
-    message += (message.empty() ? "" : " ") + std::string(next.value().message.text());
+    if (next.value().unapplied.empty())
+    {
+        message += (message.empty() ? "" : " ") + std::string(next.value().message.text());
+    }
     merge_set_result(combined, std::move(next).value(), place.first, place.second);
     return true;
+}
+
+// 並べた行の効かない引数の知らせ。種類の印は 1 回だけ置き、名前を「, 」で並べる（`Not supported
+// yet: textwidth, colorcolumn`・#2336 のレビュー 7）。種類は最初に出た順。
+[[nodiscard]] std::string unapplied_text(const std::vector<ExUnapplied> &entries)
+{
+    std::vector<std::pair<std::string_view, std::string>> kinds;
+    for (const ExUnapplied &entry : entries)
+    {
+        const std::string_view prefix = detail::ex_unapplied_prefix(entry.treatment);
+        auto kind =
+            std::ranges::find(kinds, prefix, &std::pair<std::string_view, std::string>::first);
+        if (kind == kinds.end())
+        {
+            kinds.emplace_back(prefix, entry.shown);
+            continue;
+        }
+        kind->second += ", " + entry.shown;
+    }
+    std::string text;
+    for (const auto &[prefix, names] : kinds)
+    {
+        text += (text.empty() ? "" : " ") + std::string(prefix) + names;
+    }
+    return text;
+}
+
+// 効いた物の答えの後に、効かない引数の知らせを並べる。
+[[nodiscard]] std::string with_unapplied(std::string message,
+                                         const std::vector<ExUnapplied> &entries)
+{
+    const std::string unapplied = unapplied_text(entries);
+    message += (message.empty() || unapplied.empty() ? "" : " ") + unapplied;
+    return message;
 }
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
@@ -1879,7 +1927,7 @@ set_command(std::string_view argument, const EditorSettings &settings, const ExW
             break;
         }
     }
-    combined.message = clipped_display_text(message).value();
+    combined.message = clipped_display_text(with_unapplied(message, combined.unapplied)).value();
     return combined;
 }
 } // namespace

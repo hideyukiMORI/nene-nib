@@ -110,7 +110,7 @@ evaluated(std::string_view text)
            unapplied_arguments.at(1).argument == 2 &&
            unapplied_arguments.at(1).treatment == VimOptionTreatment::reserved &&
            value.message.text() ==
-               "No effect in Nib: termguicolors ignorecase=on Not supported yet: history";
+               "ignorecase=on No effect in Nib: termguicolors Not supported yet: history";
 }
 
 // 表の 1 行の形: 長い名前の順・短い名前はその行だけを指す・fixed は Nib の値を持つ・Nib だけの
@@ -319,9 +319,9 @@ void verify_nibrc_warnings()
            "nibrc: inert と reserved は警告で行を通し、refused は誤り");
     const core::NibrcProblem reserved{core::NibrcProblemKind::reserved_option, "undolevels"};
     expect(core::nibrc_problem_text(reserved, core::DisplayLanguage::japanese) ==
-                   "`undolevels` はまだ対応していません。この行は効きません" &&
+                   "`undolevels` はまだ対応していません。この設定は効きません" &&
                core::nibrc_problem_text(reserved, core::DisplayLanguage::english) ==
-                   "`undolevels` is not supported yet. This line has no effect.",
+                   "`undolevels` is not supported yet. This setting has no effect.",
            "nibrc: 例 11 の文");
     const auto fixed = core::nibrc_overlay("set laststatus=0\nset tabstop=4\nset nomagic\n",
                                            core::default_editor_settings(),
@@ -336,7 +336,7 @@ void verify_nibrc_warnings()
                                            issue.severity == core::DiagnosticSeverity::warning;
                                 }) &&
             core::nibrc_problem_text(fixed.issues.at(1).problem, core::DisplayLanguage::japanese) ==
-                "Nib の `tabstop` は `8` で、変えられません。この行は効きません" &&
+                "Nib の `tabstop` は `8` で、変えられません。この設定は効きません" &&
             fixed.issues.at(0).problem.value == "2" && fixed.issues.at(2).problem.value == "on",
         "nibrc: 変えられない値は警告で、Nib の値（core の定数）を添える");
     const auto typo = core::nibrc_overlay("set cursorlin\n", core::default_editor_settings(),
@@ -447,6 +447,85 @@ void verify_vimrc_lines()
                 .c_str());
     }
 }
+[[nodiscard]] core::NibrcOverlay overlay_of(std::string_view bytes)
+{
+    return core::nibrc_overlay(bytes, core::default_editor_settings(),
+                               core::ExWindowState{core::Appearance::dark});
+}
+
+[[nodiscard]] bool not_e518(std::string_view text)
+{
+    const auto result = evaluated(text);
+    return result.has_value() || !failure_text(text).starts_with("E518");
+}
+
+// レビュー（2026-12-17）の 1・2・5: 閉じた値は項目ごとに一致・表に在る名前に E518 を出さない・
+// 負の数。
+void verify_review_values()
+{
+    for (const std::string_view text : {"set nf=hexfoo", "set ve=allx", "set cot=menuonexyz",
+                                        "set wim=fullx", "set bo=allfoo", "set ve=block\\ all"})
+    {
+        expect(fails_with(text, ExFailure::invalid_argument),
+               (std::string(text) + " は E474（先頭の一致では通さない）").c_str());
+    }
+    for (const std::string_view text : {"set wim=longest:full,full", "set cpt=kfoo,sbar,kspell"})
+    {
+        expect(evaluated(text).has_value(), (std::string(text) + " は受ける").c_str());
+    }
+    for (const std::string_view text :
+         {"set fileformat", "set filetype", "set fileencoding", "set ff&", "set ff&vim", "set ff",
+          "set nosw", "set magic!", "set display?", "set display&"})
+    {
+        expect(not_e518(text), (std::string(text) + " は E518 にしない").c_str());
+    }
+    expect(fails_with("set nosw", ExFailure::invalid_argument), "set nosw は E474");
+    const auto asked = evaluated("set ff");
+    expect(asked.has_value() && asked.value().format.has_value(), "set ff は値を問う");
+    expect(fails_with("set tw=-1", ExFailure::not_positive) &&
+               failure_text("set report=-1").starts_with("E487: Argument must be positive"),
+           "負を受けない数は E487");
+    expect(evaluated("set matchtime=-1").has_value() && evaluated("set t_vb=").has_value(),
+           "負を受ける数と t_xx は受ける");
+}
+
+// レビューの 4・7: 一覧の引数はまだ無い物として受ける・並べた行は種類ごとに印を 1 回。
+void verify_review_notices()
+{
+    expect(
+        unapplied("set all", VimOptionTreatment::reserved, "Not supported yet: all") &&
+            unapplied("set all&", VimOptionTreatment::reserved, "Not supported yet: all") &&
+            unapplied("set termcap", VimOptionTreatment::reserved, "Not supported yet: termcap") &&
+            unapplied("set", VimOptionTreatment::reserved, "Not supported yet: set"),
+        "set all・all&・termcap・set だけはまだ対応していない");
+    expect(message_of("set tw=80 cc=80") == "Not supported yet: textwidth, colorcolumn",
+           "並べた行は種類ごとに印を 1 回だけ置く");
+    const auto listing = overlay_of("set all\nset termcap\n");
+    expect(listing.issues.size() == 2 &&
+               std::ranges::all_of(listing.issues,
+                                   [](const core::NibrcIssue &issue)
+                                   {
+                                       return issue.severity == core::DiagnosticSeverity::warning &&
+                                              issue.problem.candidate.empty();
+                                   }),
+           "nibrc: set all は警告で候補を付けない");
+}
+
+// レビューの 3 と fileencoding の並べた行（設計席 2026-12-17）。
+void verify_review_nibrc()
+{
+    const auto twice = overlay_of("set history=1000\nset history=2000\nset tw=80\n");
+    expect(twice.issues.size() == 2 &&
+               std::ranges::none_of(
+                   twice.issues, [](const core::NibrcIssue &issue)
+                   { return issue.problem.kind == core::NibrcProblemKind::overridden; }),
+           "nibrc: 効かない名前は上書きを言わず、同じ名前の同じ警告は 1 つ");
+    const auto mixed = overlay_of("set encoding=utf-8 fileencoding=utf-8 ignorecase\n");
+    expect(std::ranges::none_of(mixed.issues, [](const core::NibrcIssue &issue)
+                                { return issue.severity == core::DiagnosticSeverity::error; }) &&
+               mixed.settings.ignorecase,
+           "nibrc: 並べた fileencoding=utf-8 は黙って受け、残りは効かせる");
+}
 } // namespace
 
 void verify_set_table_scope()
@@ -458,5 +537,8 @@ void verify_set_table_scope()
     verify_unknown_and_lines();
     verify_nibrc_warnings();
     verify_vimrc_lines();
+    verify_review_values();
+    verify_review_notices();
+    verify_review_nibrc();
 }
 } // namespace nenenib::tests

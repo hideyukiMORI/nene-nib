@@ -189,7 +189,9 @@ bool nibrc_asks(std::string_view argument, const EditorSettings &settings,
 {
     const std::string line = std::string(set_prefix) + std::string(argument);
     const auto answer = evaluate_ex(line, settings, nibrc_window_of(settings, window), themes);
-    if (!answer || ex_answer_kind(answer.value()) != ExAnswerKind::asked)
+    // 受けて効かないと知らせた物（`set all` は一覧で、まだ無い物・#2336）は問いではない。
+    if (!answer || ex_answer_kind(answer.value()) != ExAnswerKind::asked ||
+        !answer.value().unapplied.empty())
     {
         return false;
     }
