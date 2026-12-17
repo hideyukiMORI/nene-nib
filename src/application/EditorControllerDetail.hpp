@@ -4,9 +4,11 @@
 #include "CompositionView.hpp"
 #include "DisplayLanguage.hpp"
 #include "DisplayText.hpp"
+#include "Document.hpp"
 #include "DocumentState.hpp"
 #include "DocumentView.hpp"
 #include "Edit.hpp"
+#include "EditHistory.hpp"
 #include "EditLines.hpp"
 #include "EditMode.hpp"
 #include "EditorIntent.hpp"
@@ -18,6 +20,7 @@
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
 #include "LspTextEdit.hpp"
+#include "OpenedDocument.hpp"
 #include "ParkedTab.hpp"
 #include "ScrollExtent.hpp"
 #include "SearchLine.hpp"
@@ -103,6 +106,10 @@ inline constexpr std::string_view clipped_mark = "…";
 [[nodiscard]] core::DisplayText named_line(core::UiMessage message, core::DisplayLanguage language,
                                            std::string name, std::string_view suffix);
 [[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept;
+// ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（ADR 0202 の決定 4 の
+// 比べ方・定義は EditorControllerOutsideChanges.cpp）。アクティブと脇の束（#2202）が共用する。
+[[nodiscard]] bool matches_saved(const OpenedDocument &disk, const core::TextBuffer &text,
+                                 const core::EditHistory &history, const Document &document);
 [[nodiscard]] core::DisplayText named_notice(core::UiMessage message,
                                              core::DisplayLanguage language, std::string name,
                                              std::size_t others);

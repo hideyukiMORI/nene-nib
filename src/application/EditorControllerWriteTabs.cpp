@@ -27,6 +27,7 @@
 namespace nenenib::application
 {
 using detail::ex_write_failure;
+using detail::matches_saved;
 using detail::named_line;
 
 namespace
@@ -178,8 +179,12 @@ std::optional<OutsideChange> EditorController::parked_outside_change(const Docum
         return stamp.error() == FileFailure::not_found ? std::optional{OutsideChange::missing}
                                                        : std::nullopt;
     }
-    if ((stamp.value() == document.stamp.value() && document.disk != DiskState::diverged) ||
-        disk_agrees(path, stamp.value(), bundle.text, bundle.history, document))
+    if (stamp.value() == document.stamp.value() && document.disk != DiskState::diverged)
+    {
+        return std::nullopt;
+    }
+    const auto disk = compared_disk(path, stamp.value());
+    if (disk.has_value() && matches_saved(disk.value(), bundle.text, bundle.history, document))
     {
         return std::nullopt;
     }

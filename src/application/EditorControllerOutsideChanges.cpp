@@ -1,6 +1,7 @@
 // 外で書き換わったファイル（ADR 0202・段 1）。保存の前の確かめ（決定 6）と読み直し（決定 5）。
 // 確かめは保存の入口の guarded_save の 1 か所で、FilePort::stamp を呼ぶのもここだけ（決定 9）。
 #include "EditorController.hpp"
+#include "EditorControllerDetail.hpp"
 
 #include "DiskState.hpp"
 #include "Document.hpp"
@@ -28,14 +29,10 @@
 
 namespace nenenib::application
 {
-namespace
-{
-// ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（決定 4 の比べ方）。比べる
-// 相手は「保存したら書かれる形」: 保存時点の本文を保存時点の改行の形へ写した物（写し方は
-// encoded_parts と同じ line_endings_converted の 1 本・#2166 のレビュー m2）。アクティブと脇の束
-// （#2202）が共用する。
-[[nodiscard]] bool matches_saved(const OpenedDocument &disk, const core::TextBuffer &text,
-                                 const core::EditHistory &history, const Document &document)
+// 比べる相手は「保存したら書かれる形」: 保存時点の本文を保存時点の改行の形へ写した物（写し方は
+// encoded_parts と同じ line_endings_converted の 1 本・#2166 のレビュー m2）。
+bool detail::matches_saved(const OpenedDocument &disk, const core::TextBuffer &text,
+                           const core::EditHistory &history, const Document &document)
 {
     if (disk.encoding != document.saved_encoding.value_or(document.encoding))
     {
@@ -58,7 +55,7 @@ namespace
     const auto saved = saved_text_of(text, history, document.saved_position);
     return saved.has_value() && as_written(saved.value()) == after;
 }
-} // namespace
+using detail::matches_saved;
 
 bool EditorController::guarded_save(const SaveDocument &intent)
 {
@@ -121,7 +118,9 @@ bool EditorController::answers_other_tab(const std::optional<AutosaveId> &answer
 
 bool EditorController::agreed_on_disk(const core::FilePath &path, FileStamp stamp)
 {
-    if (!disk_agrees(path, stamp, state_.text(), state_.history(), state_.document()))
+    const auto disk = compared_disk(path, stamp);
+    if (!disk.has_value() ||
+        !matches_saved(disk.value(), state_.text(), state_.history(), state_.document()))
     {
         return false;
     }
@@ -133,17 +132,19 @@ bool EditorController::agreed_on_disk(const core::FilePath &path, FileStamp stam
 }
 
 // 比べるのは呼んだスレッドで揃う大きさまで（決定 4・64 MiB を超えるファイルは読まずに聞く）。
-bool EditorController::disk_agrees(const core::FilePath &path, FileStamp stamp,
-                                   const core::TextBuffer &text, const core::EditHistory &history,
-                                   const Document &document)
+std::optional<OpenedDocument> EditorController::compared_disk(const core::FilePath &path,
+                                                              FileStamp stamp)
 {
     if (stamp.size > core::outside_compare_bytes)
     {
-        return false;
+        return std::nullopt;
     }
-    const auto disk = read_now(path);
-    return disk.has_value() && disk.value().has_value() &&
-           matches_saved(disk.value().value(), text, history, document);
+    auto disk = read_now(path);
+    if (!disk.has_value() || !disk.value().has_value())
+    {
+        return std::nullopt;
+    }
+    return std::move(disk.value()).value();
 }
 
 bool EditorController::same_as_saved(const OpenedDocument &disk) const

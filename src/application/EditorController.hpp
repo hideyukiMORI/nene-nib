@@ -1841,11 +1841,10 @@ class EditorController final
     [[nodiscard]] bool answers_other_tab(const std::optional<AutosaveId> &answering);
     // ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（決定 4 の比べ方）。
     [[nodiscard]] bool same_as_saved(const OpenedDocument &disk) const;
-    // 印が違った後の中身の比べ（agreed_on_disk の比べの部分）。本文・履歴・文書を引数に取り、
-    // アクティブと脇の束が共用する（#2202）。
-    [[nodiscard]] bool disk_agrees(const core::FilePath &path, FileStamp stamp,
-                                   const core::TextBuffer &text, const core::EditHistory &history,
-                                   const Document &document);
+    // 印が違った後に比べるディスクの本文（読めない・比べない大きさなら値なし）。比べるのは
+    // detail::matches_saved で、アクティブと脇の束が共用する（#2202）。
+    [[nodiscard]] std::optional<OpenedDocument> compared_disk(const core::FilePath &path,
+                                                              FileStamp stamp);
     // 読みの port で呼んだスレッドに揃う読み（ADR 0159）。裏へ回る大きなファイルは頼みを取り消して
     // 値なし。
     [[nodiscard]] std::optional<std::expected<OpenedDocument, FileFailure>>
