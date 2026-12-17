@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <d2d1.h>
 #include <dwrite.h>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -81,6 +82,9 @@ class CompletionPainter final
     // 説明の文の行内コードの地（見える行の中だけ）。
     void shade_code(const core::CompletionNoteText &note, IDWriteTextLayout &layout,
                     const core::LayoutRect &area, const core::Palette &palette);
+    // 行内コードの外接の矩形の地（見える行の中の矩形だけ・字の左右へ inset 広げる）。
+    void boxes_in(std::span<const DWRITE_HIT_TEST_METRICS> boxes, const core::LayoutRect &area,
+                  float inset);
     // 折り返す塊を box の高さで行の境目に切り、はみ出せば最後の見える行の終わりを「…」にする。
     [[nodiscard]] PaletteRowLayouts::TextLayout fitted(PaletteRowLayouts::TextLayout layout,
                                                        IDWriteTextFormat &format,

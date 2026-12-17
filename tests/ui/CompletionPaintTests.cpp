@@ -73,6 +73,9 @@ constexpr std::int32_t face_left = 40;
 // キャレットは bitmap の上の外に置き、面の最初の 3 行が bitmap（高さ 80）に写る。
 constexpr core::LayoutRect caret{face_left, -20, face_left + 2, -2};
 constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
+// 種類の欄の幅（製品は renderer が書式で測る・ここでは Consolas 12 の `const` より広い固定の値）。
+// 測った幅の道は verify_kinds_and_hits が CompletionPainter::kind_width で確かめる。
+constexpr std::int32_t kind_width = 36;
 
 [[nodiscard]] Format format_of(IDWriteFactory2 &factory, const wchar_t *family, float size)
 {
@@ -141,7 +144,7 @@ constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
 [[nodiscard]] core::CompletionFaceLayout layout_of(const app::CompletionView &view)
 {
     return core::completion_face_layout(core::CompletionFaceRequest{
-        caret, face_left, bounds, view.rows.size(), view.selected, view.detailed, dpi});
+        caret, face_left, bounds, view.rows.size(), view.selected, view.detailed, dpi, kind_width});
 }
 
 void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core::Palette &palette)

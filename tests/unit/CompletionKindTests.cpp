@@ -133,12 +133,16 @@ void verify_label_hits()
 // 面の配置と説明の欄の置き場。
 using Placed = std::pair<core::CompletionFaceLayout, std::optional<core::CompletionNoteLayout>>;
 
-[[nodiscard]] Placed placed(const LayoutRect &caret, std::int32_t x, const LayoutRect &bounds,
-                            std::uint32_t dpi, std::size_t rows = 8)
+[[nodiscard]] Placed placed(const core::CompletionFaceRequest &request)
 {
-    const auto face = core::completion_face_layout(
-        core::CompletionFaceRequest{caret, x, bounds, rows, 0, true, dpi});
-    return Placed{face, core::completion_note_layout(face, bounds)};
+    const auto face = core::completion_face_layout(request);
+    return Placed{face, core::completion_note_layout(face, request.bounds)};
+}
+
+[[nodiscard]] Placed placed(const LayoutRect &caret, std::int32_t x, const LayoutRect &bounds,
+                            std::uint32_t dpi)
+{
+    return placed(core::CompletionFaceRequest{caret, x, bounds, 8, 0, true, dpi});
 }
 
 // 欄はキャレットの行（bounds の幅いっぱい）にも面にも掛からず、bounds の中。
@@ -181,7 +185,8 @@ void verify_note_places()
                core::completion_note_inner(LayoutRect{468, 122, 828, 166}, 96) ==
                    LayoutRect{482, 134, 814, 154},
            "a long note is cut at 240 DIP and the text sits inside the padding");
-    const auto two = placed(high_caret, 100, note_bounds, 96, 2);
+    const auto two =
+        placed(core::CompletionFaceRequest{high_caret, 100, note_bounds, 2, 0, true, 96});
     expect(two.second.has_value() && core::height_of(two.first.panel) == 56 &&
                note_of(two).area == LayoutRect{468, 122, 828, 362},
            "a face of two rows does not cut the note to its own height");
@@ -368,39 +373,25 @@ void verify_completion_kinds()
     verify_face_path();
 }
 
-// --lsp-answers: 補完の項目の `documentation`（文字列は平文・MarkupContent の markdown は囲みの行
-// を外す・前後の空行を落とす・崩れた形は空）。
-void verify_completion_documentation_reading()
+namespace
 {
-    const auto read = [](std::string_view body)
+// 1 つの項目の答えの `documentation`（読めなければ印の文）。
+[[nodiscard]] core::CompletionDocumentation documentation_read(std::string_view body)
+{
+    const auto value = core::parse_json(body);
+    if (!value.has_value())
     {
-        const auto value = core::parse_json(body);
-        if (!value.has_value())
-        {
-            return std::string{"<unparsed>"};
-        }
-        const auto list = core::lsp_completion_items(value.value());
-        return list.has_value() && list.value().items.size() == 1
-                   ? list.value().items.front().documentation
-                   : core::CompletionDocumentation{"<none>", false};
-    };
-    const auto text = [&](std::string_view body) { return read(body).text; };
-    expect(read(R"([{"label":"a","documentation":"```\nkept\n```"}])").text == "```\nkept\n```" &&
-               !read(R"([{"label":"a","documentation":"x"}])").markdown,
-           "a plain string documentation is kept as it is and is not markdown");
-    const auto markdown = read(
-        R"([{"label":"a","documentation":{"kind":"markdown","value":"\nOne.\n```c\nint a;\n```\n\n"}}])");
-    expect(markdown.markdown && markdown.text == "One.\n```c\nint a;\n```",
-           "markdown documentation keeps its fences for the note and drops the blank lines "
-           "around it");
-    expect(
-        text(R"([{"label":"a","documentation":{"kind":"plaintext","value":"```x"}}])") == "```x" &&
-            !read(R"([{"label":"a","documentation":{"kind":"plaintext","value":"x"}}])").markdown,
-        "plaintext markup keeps fence-like lines and is not markdown");
-    expect(text(R"([{"label":"a"}])").empty() &&
-               text(R"([{"label":"a","documentation":3}])").empty() &&
-               text(R"([{"label":"a","documentation":{"kind":"markdown"}}])").empty(),
-           "a missing or malformed documentation is empty");
+        return core::CompletionDocumentation{"<unparsed>", false};
+    }
+    const auto list = core::lsp_completion_items(value.value());
+    return list.has_value() && list.value().items.size() == 1
+               ? list.value().items.front().documentation
+               : core::CompletionDocumentation{"<none>", false};
+}
+
+// `detail` は上限で切る。
+void verify_detail_limit()
+{
     const std::string long_detail(600, 'x');
     const auto detail_size = [&]() -> std::size_t
     {
@@ -416,5 +407,33 @@ void verify_completion_documentation_reading()
     }();
     expect(detail_size == core::lsp_completion_detail_byte_limit,
            "a long detail is cut at its limit");
+}
+} // namespace
+
+// --lsp-answers: 補完の項目の `documentation`（文字列は平文・MarkupContent の markdown は囲みの行
+// を外す・前後の空行を落とす・崩れた形は空）。
+void verify_completion_documentation_reading()
+{
+    const auto text = [](std::string_view body) { return documentation_read(body).text; };
+    expect(documentation_read(R"([{"label":"a","documentation":"```\nkept\n```"}])").text ==
+                   "```\nkept\n```" &&
+               !documentation_read(R"([{"label":"a","documentation":"x"}])").markdown,
+           "a plain string documentation is kept as it is and is not markdown");
+    const auto markdown = documentation_read(
+        R"([{"label":"a","documentation":{"kind":"markdown","value":"\nOne.\n```c\nint a;\n```\n\n"}}])");
+    expect(markdown.markdown && markdown.text == "One.\n```c\nint a;\n```",
+           "markdown documentation keeps its fences for the note and drops the blank lines "
+           "around it");
+    expect(text(R"([{"label":"a","documentation":{"kind":"plaintext","value":"```x"}}])") ==
+                   "```x" &&
+               !documentation_read(
+                    R"([{"label":"a","documentation":{"kind":"plaintext","value":"x"}}])")
+                    .markdown,
+           "plaintext markup keeps fence-like lines and is not markdown");
+    expect(text(R"([{"label":"a"}])").empty() &&
+               text(R"([{"label":"a","documentation":3}])").empty() &&
+               text(R"([{"label":"a","documentation":{"kind":"markdown"}}])").empty(),
+           "a missing or malformed documentation is empty");
+    verify_detail_limit();
 }
 } // namespace nenenib::tests

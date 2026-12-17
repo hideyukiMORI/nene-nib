@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -166,6 +167,39 @@ constexpr std::size_t code_boxes = 8;
     const DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
     return SUCCEEDED(dwrite.CreateEllipsisTrimmingSign(&format, sign.GetAddressOf())) &&
            SUCCEEDED(layout.SetTrimming(&trimming, sign.Get()));
+}
+
+// 署名の構文の色の区間に本文の構文の色の brush を置く。
+void inked(IDWriteTextLayout &layout, const core::CompletionNoteText &note,
+           const PreviewBrushes &brushes)
+{
+    for (const core::PreviewCodeColor &color : note.signature_colors)
+    {
+        const auto range = utf16_range(note.signature, core::OffsetRange{color.begin, color.end});
+        auto *ink = brushes.of(preview_syntax_ink(color.role));
+        if (range.has_value() && ink != nullptr)
+        {
+            std::ignore = layout.SetDrawingEffect(ink, range.value());
+        }
+    }
+}
+
+// 説明の文の行内コードと囲みのコードを等幅の字体 mono にする。
+void monospaced(IDWriteTextLayout &layout, const core::CompletionNoteText &note,
+                const std::wstring &mono)
+{
+    if (mono.empty())
+    {
+        return;
+    }
+    for (const core::OffsetRange &code : note.code)
+    {
+        const auto range = utf16_range(note.documentation, code);
+        if (range.has_value())
+        {
+            std::ignore = layout.SetFontFamilyName(mono.c_str(), range.value());
+        }
+    }
 }
 } // namespace
 
@@ -377,16 +411,7 @@ CompletionPainter::Shown CompletionPainter::signature(const core::CompletionNote
             {
                 return nullptr;
             }
-            for (const core::PreviewCodeColor &color : note.signature_colors)
-            {
-                const auto range =
-                    utf16_range(note.signature, core::OffsetRange{color.begin, color.end});
-                auto *ink = layouts_.brushes().of(preview_syntax_ink(color.role));
-                if (range.has_value() && ink != nullptr)
-                {
-                    std::ignore = made_layout->SetDrawingEffect(ink, range.value());
-                }
-            }
+            inked(*made_layout.Get(), note, layouts_.brushes());
             return fitted(made_layout, *text_.key, box);
         });
     return Shown{layout, shown_height(layout, core::height_of(box))};
@@ -420,15 +445,7 @@ CompletionPainter::Shown CompletionPainter::documentation(const core::Completion
             {
                 return nullptr;
             }
-            const std::wstring mono = family_of(*text_.key);
-            for (const core::OffsetRange &code : note.code)
-            {
-                const auto range = utf16_range(note.documentation, code);
-                if (range.has_value() && !mono.empty())
-                {
-                    std::ignore = made_layout->SetFontFamilyName(mono.c_str(), range.value());
-                }
-            }
+            monospaced(*made_layout.Get(), note, family_of(*text_.key));
             return fitted(made_layout, *prose, box);
         });
     return Shown{layout, shown_height(layout, core::height_of(box))};
@@ -482,18 +499,22 @@ void CompletionPainter::shade_code(const core::CompletionNoteText &note, IDWrite
         {
             continue;
         }
-        for (std::size_t part = 0; part < std::min<std::size_t>(count, boxes.size()); ++part)
+        boxes_in(std::span{boxes}.first(std::min<std::size_t>(count, boxes.size())), area, inset);
+    }
+}
+
+void CompletionPainter::boxes_in(std::span<const DWRITE_HIT_TEST_METRICS> boxes,
+                                 const core::LayoutRect &area, float inset)
+{
+    for (const DWRITE_HIT_TEST_METRICS &box : boxes)
+    {
+        if (box.top + box.height <= static_cast<float>(area.bottom) + 0.5F)
         {
-            const auto &box = boxes.at(part);
-            if (box.top + box.height <= static_cast<float>(area.bottom) + 0.5F)
-            {
-                target_.FillRoundedRectangle(
-                    D2D1::RoundedRect(D2D1::RectF(box.left - inset, box.top,
-                                                  box.left + box.width + inset,
-                                                  box.top + box.height),
-                                      scaled(code_radius_dips), scaled(code_radius_dips)),
-                    &brush_);
-            }
+            target_.FillRoundedRectangle(
+                D2D1::RoundedRect(D2D1::RectF(box.left - inset, box.top,
+                                              box.left + box.width + inset, box.top + box.height),
+                                  scaled(code_radius_dips), scaled(code_radius_dips)),
+                &brush_);
         }
     }
 }
