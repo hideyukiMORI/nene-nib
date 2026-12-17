@@ -1,8 +1,10 @@
 #include "CompletionEntries.hpp"
 
 #include "CompletionCandidates.hpp"
+#include "CompletionFuzzy.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -22,6 +24,29 @@ constexpr char ascii_case_gap = 'a' - 'A';
     return text.size() >= prefix.size() &&
            std::ranges::equal(text.substr(0, prefix.size()), prefix,
                               [](char left, char right) { return folded(left) == folded(right); });
+}
+
+// 升の残り budget の中で filter にあいまいに当てた点。升が足りなければ残りを 0 にして（以後の
+// 候補はあいまいに当てない・ADR 0200 の 2026-12-17 の追補の決定 5）外れ。列の順に使うので決定的。
+[[nodiscard]] std::optional<std::size_t>
+budgeted_score(std::string_view typed, std::string_view filter, std::size_t &budget)
+{
+    if (budget == 0)
+    {
+        return std::nullopt;
+    }
+    const std::size_t cells = completion_fuzzy_cells(typed, filter);
+    if (cells == 0)
+    {
+        return std::nullopt;
+    }
+    if (cells > budget)
+    {
+        budget = 0;
+        return std::nullopt;
+    }
+    budget -= cells;
+    return completion_fuzzy_score(typed, filter);
 }
 
 [[nodiscard]] CompletionEntry entry_of(const LspCompletionItem &item)
@@ -89,8 +114,8 @@ std::vector<CompletionEntry> completion_entries(std::span<const CompletionEntry>
     return entries;
 }
 
-std::vector<std::size_t> completion_matches(std::span<const CompletionEntry> entries,
-                                            std::string_view prefix)
+std::vector<std::size_t> completion_prefix_matches(std::span<const CompletionEntry> entries,
+                                                   std::string_view prefix)
 {
     std::vector<std::size_t> matches;
     for (std::size_t index = 0; index < entries.size(); ++index)
@@ -99,6 +124,41 @@ std::vector<std::size_t> completion_matches(std::span<const CompletionEntry> ent
         {
             matches.push_back(index);
         }
+    }
+    return matches;
+}
+
+std::vector<std::size_t> completion_matches(std::span<const CompletionEntry> entries,
+                                            std::string_view typed)
+{
+    std::vector<std::size_t> matches;
+    // 前方一致でない候補の（点・位置）。点の降順、同じ点は位置の昇順（std::stable_sort は使わない・
+    // ARC-003）。
+    std::vector<std::pair<std::size_t, std::size_t>> fuzzy;
+    std::size_t budget = completion_fuzzy_cell_budget;
+    for (std::size_t index = 0; index < entries.size(); ++index)
+    {
+        if (starts_folded(entries[index].filter, typed))
+        {
+            matches.push_back(index);
+            continue;
+        }
+        const auto score = budgeted_score(typed, entries[index].filter, budget);
+        if (score.has_value())
+        {
+            fuzzy.emplace_back(score.value(), index);
+        }
+    }
+    std::ranges::sort(fuzzy,
+                      [](const auto &left, const auto &right)
+                      {
+                          return left.first != right.first ? left.first > right.first
+                                                           : left.second < right.second;
+                      });
+    matches.reserve(matches.size() + fuzzy.size());
+    for (const auto &scored : fuzzy)
+    {
+        matches.push_back(scored.second);
     }
     return matches;
 }
