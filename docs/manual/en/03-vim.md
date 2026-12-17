@@ -334,7 +334,15 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 
 ### Settings whose values cannot be changed
 
-In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set number` and `:set all&` are also rejected. A rejected line stops a macro or a `.` repeat at that point.
+In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set all&` is also rejected. A rejected line stops a macro or a `.` repeat at that point.
+
+*new in 1.5.0* `:set` knows every option name Vim has. Options that do nothing in NeNe Nib are accepted with a one-line notice instead of being rejected (no beep, and macros keep running; the form of the value and the values you can choose are still checked as in Vim).
+
+- Options with no effect (`termguicolors` `signcolumn` `shortmess` and others) say "No effect in Nib: name" and the value is not kept. `:set signcolumn?` answers Vim's default.
+- Options not supported yet (`history` `undolevels` `textwidth` `startofline` `cursorline` and others) say "Not supported yet: name". A value NeNe Nib already behaves as (`:set number`, `:set history=100`) is accepted silently.
+- Options NeNe Nib always has one value for (`laststatus=2` `ruler` `hidden` `nocompatible` `mouse=a` `backspace=indent,eol,start` and others) accept that value silently and reject other values, like `ts=4`.
+- Options that would change how the text is read or saved (`fileencodings` `binary` `bomb` `endofline`, an `encoding` other than `utf-8`, `ambiwidth=double` and others) are rejected with the reason.
+- A name Vim does not have is rejected with `E518: Unknown option: the name you typed`, as in Vim.
 
 `whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). It is saved in the settings file, and Nib starts with `b,s` the first time (*new in 1.4.0*; if the settings file cannot be saved, the command is refused and the value does not change). As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
 

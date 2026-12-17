@@ -56,6 +56,9 @@ namespace
     case NibrcProblemKind::moving_value:
     case NibrcProblemKind::ex_failure:
     case NibrcProblemKind::overridden:
+    case NibrcProblemKind::inert_option:
+    case NibrcProblemKind::reserved_option:
+    case NibrcProblemKind::refused_option:
         return std::nullopt;
     }
     std::unreachable();
@@ -95,6 +98,12 @@ namespace
     case NibrcProblemKind::overridden:
         return ui_text_filled(UiMessage::nibrc_overridden, language,
                               {problem.name, std::to_string(problem.line)});
+    case NibrcProblemKind::inert_option:
+        return ui_text_filled(UiMessage::nibrc_inert_option, language, {problem.name});
+    case NibrcProblemKind::reserved_option:
+        return ui_text_filled(UiMessage::nibrc_reserved_option, language, {problem.name});
+    case NibrcProblemKind::refused_option:
+        return ui_text_filled(UiMessage::nibrc_refused_option, language, {problem.name});
     case NibrcProblemKind::hash_comment:
     case NibrcProblemKind::invalid_text:
     case NibrcProblemKind::bad_leader:
@@ -135,8 +144,11 @@ DiagnosticSeverity nibrc_problem_severity(NibrcProblemKind kind) noexcept
     case NibrcProblemKind::command:
     case NibrcProblemKind::range:
     case NibrcProblemKind::ex_failure:
+    case NibrcProblemKind::refused_option:
         return DiagnosticSeverity::error;
     case NibrcProblemKind::overridden:
+    case NibrcProblemKind::inert_option:
+    case NibrcProblemKind::reserved_option:
         return DiagnosticSeverity::warning;
     }
     std::unreachable();

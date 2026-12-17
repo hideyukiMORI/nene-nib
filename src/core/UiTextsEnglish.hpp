@@ -841,5 +841,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::nibrc_overridden, "`{0}` is also set on line {1}. The later line (this one) wins."},
     {UiMessage::nibrc_moving_value, "`{0}` changes the value every time Nib starts. Write a fixed "
                                     "value instead (for example `set sw=4`)."},
+    {UiMessage::nibrc_inert_option, "`{0}` has no effect in Nib. This line has no effect."},
+    {UiMessage::nibrc_reserved_option, "`{0}` is not supported yet. This line has no effect."},
+    {UiMessage::nibrc_refused_option,
+     "Nib does not take `{0}`: it would change how the text is read or saved."},
 }};
 } // namespace nenenib::core

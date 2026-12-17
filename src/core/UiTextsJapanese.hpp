@@ -790,5 +790,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "`{0}` は {1} 行目でも決めています。後ろの行（この行）が効きます"},
     {UiMessage::nibrc_moving_value,
      "`{0}` は起動のたびに値が変わるので、決まった値で書きます（例: `set sw=4`）"},
+    {UiMessage::nibrc_inert_option, "`{0}` は Nib では効き目がありません。この行は効きません"},
+    {UiMessage::nibrc_reserved_option, "`{0}` はまだ対応していません。この行は効きません"},
+    {UiMessage::nibrc_refused_option,
+     "`{0}` は使えません。本文の読み方か保存の形が Vim と変わるためです"},
 }};
 } // namespace nenenib::core

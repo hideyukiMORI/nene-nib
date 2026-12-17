@@ -1,6 +1,7 @@
 #include "ExSetCommand.hpp"
 #include "ExArgumentRanges.hpp"
 #include "ExSetText.hpp"
+#include "ExTableOption.hpp"
 #include "PaneDimension.hpp"
 #include "PaneResize.hpp"
 #include "PaneResizeStep.hpp"
@@ -1670,6 +1671,14 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
             result = std::move(fallback).value();
         }
     }
+    // 今までの読みが知らない名前は名前の表で読む（Vim に在る名前・#2336・ADR 0207）。
+    if (!result && is_unknown_option(result.error()))
+    {
+        if (auto table = detail::ex_table_option(typed); table.has_value())
+        {
+            return std::move(table).value();
+        }
+    }
     const bool reads = reads_restore_window(option);
     return std::move(result).transform(
         [&read, reads](ExResult value)
@@ -1798,6 +1807,7 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     {
         combined.display = next.display;
     }
+    std::ranges::move(next.unapplied, std::back_inserter(combined.unapplied));
     combined.rechecks_window = combined.rechecks_window || next.rechecks_window;
     combined.reads_restore_window = combined.reads_restore_window || next.reads_restore_window;
 }
@@ -1808,6 +1818,20 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
 // 引数で止まり、前に置いた値は残す・実測）。設定は重ねた 1 つなので保存は 1 回。
 // 重ねている設定と窓の状態（次の引数はこれで読む）。
 using SetPlace = std::pair<EditorSettings, ExWindowState>;
+
+// 受けたが効かない引数に、行の中の位置を書く（ExUnapplied の argument）。
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+at_argument(std::expected<ExResult, ExEvaluationFailure> answer, std::size_t index)
+{
+    if (answer.has_value())
+    {
+        for (ExUnapplied &entry : answer.value().unapplied)
+        {
+            entry.argument = index;
+        }
+    }
+    return answer;
+}
 
 // 次の引数の答えを重ねられれば重ねて知らせを並べる（止まった引数の答えでも、`sw=-1` の sw=8 の
 // ように値を持つなら写す・Vim の do_set は誤りの前に値を置く）。重ねたら真。
@@ -1837,7 +1861,7 @@ set_command(std::string_view argument, const EditorSettings &settings, const ExW
     std::string message;
     for (std::size_t index = 0; index < arguments.size(); ++index)
     {
-        auto next = set_option(arguments[index], place.first, place.second);
+        auto next = at_argument(set_option(arguments[index], place.first, place.second), index);
         combined.stopped = refusal_of(next);
         const bool placed = stacked(combined, message, std::move(next), place);
         if (combined.stopped.has_value() && index == 0 && !placed)

@@ -1141,9 +1141,7 @@ DisplayText ex_failure_message(ExFailure failure)
     case ExFailure::unknown_command:
         return DisplayText::parse("Unknown command").value();
     case ExFailure::unknown_option:
-        return DisplayText::parse(
-                   "Use set fontsize=, set guifont=, set (no)hlsearch or set (no)guide")
-            .value();
+        return DisplayText::parse("E518: Unknown option").value();
     case ExFailure::unknown_theme:
         return DisplayText::parse("Unknown colorscheme (Tab lists names)").value();
     case ExFailure::invalid_font_size:
@@ -1177,6 +1175,9 @@ DisplayText ex_failure_message(ExFailure failure)
         return DisplayText::parse("E471: Argument required").value();
     case ExFailure::illegal_character:
         return DisplayText::parse("E539: Illegal character").value();
+    case ExFailure::refused_option:
+        return DisplayText::parse("Not supported in Nib: it changes how the text is read or saved")
+            .value();
     }
     std::unreachable();
 }

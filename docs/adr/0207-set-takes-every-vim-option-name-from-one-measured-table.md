@@ -1,0 +1,43 @@
+# ADR 0207 — `:set` は Vim 9.1 から機械で読んだ 1 つの名前の表で全部の名前を受け、効かない物は扱いを分けて 1 行知らせる
+
+- 状態: 提案（実装の席・2026-12-17）
+- 日付: 2026-12-17
+- Issue: #2336（#2196 の段 1）
+- 前提: 施主決定 D158・D159・D163、採用案の材料 `docs/design/2026-12-08-set-options.md`（枝 `docs/2196-set-options-table`）、ADR 0022（`:set` と Ex）と追補 #1561（並べた引数・変えられない値の行）、ADR 0153（鐘）、ADR 0206（`.nibrc`・#2326）、ADR 0054（生成物の表と CNF-010）
+- 規則: ARC-001 / ARC-010、CPP-002 / CPP-005 / CPP-011、CNF-010 / CNF-016
+
+## 文脈
+
+Nib の `:set` は自分の知る二十数個の名前のほかを全部断り、知らせは古い案内の文（`Use set fontsize=, ...`）だった。Vim の使う人の「いつもの 1 行」（`set laststatus=2` `set noswapfile` `set termguicolors`）が断られ、鐘が鳴り、マクロと map の右辺がそこで止まる。施主決定 D158 は「Vim に実在する名前だけを受け、効き目の無い物（Inert）と予約（Reserved）も受けて 1 行知らせる。表に無い名前は打った名前つきで断る。効き目の無い物でも値の型と列挙は検査する。表は Vim 9.1 から機械で照合する」と決めた。`.nibrc`（ADR 0206）も同じ評価を通るので、同じ表から警告を作る。
+
+## 決定
+
+1. **扱いは 5 つ**（`VimOptionTreatment`）。
+   - **active**: 今までの `:set` の道が読む名前（表に行を足すだけで実行は変えない）。`magic` と `tabstop` の「今の値だけ受ける」は今までの道の表（#1561）に残し、active に数える。
+   - **fixed**: Nib の振る舞いが 1 つに決まっている（`laststatus=2` `ruler` `hidden` `nocompatible` `mouse=a` `backspace=indent,eol,start` など 47）。その値なら黙って受けて `name=value` と答え、違う値は今の `ts=4` と同じ `unsupported_argument`（`Not supported: set ls=1`）で断る。違う値で鍵の結果が Vim と変わる物（`delcombine` `digraph` `cpoptions` `paragraphs` `keymodel` など）もここに置いた。
+   - **inert**: Nib では効き目が無い（端末・GUI・プラグインの仕組み・見た目の加減など 237）。値の型と閉じた値を検査して受け、`No effect in Nib: <長い名前>` と 1 行知らせ、値を覚えない。問い（`x?`）は Vim の既定を `name=value (no effect in Nib)` と答える。
+   - **reserved**: 受けるが実装前（D158・D159・D163 と採用案の乙: `history` `undolevels` `textwidth` `startofline` `joinspaces` `showcmd` `belloff` `cursorline` `number` `linebreak` `showbreak` 折りたたみ・スペルなど 59）。Nib の今の振る舞いの値（`history=100` `number` `startofline`）なら黙って受け、違う値は `Not supported yet: <長い名前>` と 1 行知らせる。問いは今の振る舞いの値（無ければ Vim の既定）を `(not supported yet)` を添えて答える。
+   - **refused**: 断る（17）。**線の引き方**: 捨てると本文の読み方か保存の形が Vim と変わる物（`encoding` `fileencodings` `fileformats` `ambiwidth` `binary` `bomb` `endofline` `endoffile` `fixendofline` `key` `cryptmethod` `textmode` `textauto`）と、本文を守る旗（`readonly` `modifiable` `write` `modified`）。見た目・鍵の待ち・端末・外の道具は、捨てても本文が失われも読み違えられもしないので断らない（inert か reserved）。Nib の値がある物（`encoding=utf-8`・`ambiwidth=single`・`fileformats=dos,unix`・`nobinary` など）はその値だけ黙って受ける。ほかは新しい `ExFailure::refused_option` で、`:` の行は `Not supported in Nib: <引数> (it changes how the text is read or saved)`。
+2. **表は 1 つ**（`src/core/VimOptionTable.hpp` の `vim_option_table`・行は `VimOptionRow`）。列は長い名前・短い名前・型（`VimOptionType`: flag / number / text / choice / list / letters）・扱い・Vim の既定・閉じた値・空を受けるか・Nib の値（`|` で同じ意味の別の書き方）・Nib だけの名前か。Vim の 383 の名前と Nib だけの 22 の名前（`guide` `fontsize` `guifont` `caretmotion` など。`features=` の名前は `feature_costs` の 1 つのまま表に写さない）。表は生成物で、手で書かない。
+   - 事実（名前・短い名前・型・既定・閉じた値）は `eng/vim-options.py --measure` が本物の Vim 9.1（`eng/vim-oracle.py` と同じ exe・`-u NONE -i NONE -N -n -es`・窓を出さない）から読んで `eng/vim-options.json` に置く。型は `type(&name)` と `:set name?` の答え、閉じているかは作った値（`zzzq`）を Vim が断るか、閉じた値は `:set name=<Tab>` の補完の列で、値の 1 つずつを Vim が受けることを確かめた物だけ（`key:value` の形の物は text）。短い名前は `options.txt` の組を Vim の `:set short?` の答えで確かめた物だけ。この機械の場所を含む既定（パス）は持たない。
+   - 扱いは `eng/vim-option-treatments.json`（施主決定と採用案から設計を写した 1 か所）。`--header` が 2 つから C++ の表を書き、全部の Vim の名前にちょうど 1 つの扱いが無ければ断る。CI に Vim は無いので、CNF-010 が「表が 2 つのファイルから作った物と同じ」を照らす（前例: `--key-names`）。
+3. **書き方は表の型から 1 本**（`detail::ex_table_option`）。今までの道が `unknown_option` を返した引数だけを読む（先に今までの道・表の active の行と表に無い名前は今までどおり）。
+   - 真偽: `x` `nox` `invx` `x!` `x&` `x&vim` `x&vi` `x<` `x?` `nox?`。`x=…` `x+=…` は E474。
+   - 真偽でない物: `x` と `x?` は問い、`x=v` `x:v` `x+=v` `x-=v` `x^=v` `x&` `x<`。`nox` `invx` は E474、`x!` は E488。数は符号つき（`ttimeoutlen=-1`）、数でなければ E474。並び（list）は項目で足して除き（同じ項目は 2 度足さない）、字の並び（letters）と文字列は字のまま。
+   - 値の検査: choice は閉じた値の 1 つ、list は各項目が閉じた値か閉じた値で始まる（`longest:full` `kspell`）、letters は各字が閉じた字か `,`（外れると E539）、空は Vim が空を受ける物だけ。text は検査しない（形は Vim の中の読みが決めるので、Nib が真似て誤って断るより受ける側に倒す）。
+   - 比べ方: 数は数で、list と letters は順を問わず、ほかは字のまま。Nib の値と同じかを先に見る（`bs=2` のような同じ意味の書き方を通す）。
+4. **答えは効いた / 効き目なし / 予約を区別して届く**。`ExResult.unapplied`（`ExUnapplied{引数の位置, 長い名前, inert|reserved}`）に受けたが効かない引数を積み、並べた行は引数の位置を書いて重ねる。知らせは `message` に今までどおり並ぶ（`No effect in Nib: termguicolors ignorecase=on Not supported yet: history`）。受けた物（fixed・reserved・inert・refused の Nib の値）は断りではないので、鐘は鳴らず（ADR 0153）、マクロ・`.`・map の右辺を打ち切らない。
+5. **知らない名前は Vim の E518**: `ExFailure::unknown_option` の文を `E518: Unknown option`、入力つきの文（`ex_failure_message(failure, input)`）は `:set` の行の引数のうち表にも `features=` にも無い名前の最初の引数を添える（`E518: Unknown option: foo=1`・Vim 9.1 の実測と同じく引数のまま）。失敗の型（`ExEvaluationFailure`）は変えない。
+6. **`.nibrc`**: 名前と型は表から引く 1 本に寄せた（`nibrc_spelling` と `nibrc_option_type` は表を引き、`NibrcOptionType` は消して `VimOptionType` を読む）。並び・字の並びの `+=` は今までどおり誤りにしない（決定 A）。inert と reserved は警告 `inert_option` `reserved_option`（行は誤りにせず、ほかの引数は効く・例 11 の文と、効き目の無い物の文の 3 言語）、refused は誤り `refused_option`。「〜ですか」の候補（`vim_option_suggestions`）は効く物と予約の長い名前・短い名前・真偽の `no` の形と `features=` の名前だけ（inert と fixed と refused は勧めない）。
+7. **やらないこと（段 1）**: 既定の変更（D159 の `startofline` `showcmd`）・新しく効く option・`:` の補完と Ctrl+P の候補に数百の名前を足すこと（候補は今の効く物だけ）・`ExLineCommand` と `VimStepEx*`。
+
+## 結果
+
+- Vim の使う人の vimrc の行は、Nib に当たる物が無くても止まらずに流れ、何が効かないかが 1 行で分かる。誤った値（`set scl=bogus`）と打ち間違い（`set nrformats=alpah`）は今までどおり断る。
+- 表の事実は Vim から読み直せる（`--measure`）。Vim の版を上げたら読み直し、新しい名前は扱いを決めるまで `--header` が断る。
+- 限界: 閉じた値の検査は補完の列から作るので、Vim が受ける細かい形（`k{辞書}`・`wildmode` の `:` で繋いだ形）は「閉じた値で始まる」で受ける側に倒した。text の値は検査しない。既定がこの機械の場所に依る 8 つ（`shell` `runtimepath` など）は既定を答えない。
+
+## 強制
+
+- CNF-010（`option_table_checks`）: `src/core/VimOptionTable.hpp` は `eng/vim-options.py` が `eng/vim-options.json` と `eng/vim-option-treatments.json` から作る物とバイト単位で同じ。扱いの無い Vim の名前・2 度決めた名前・Vim に無い名前の扱いは生成器が断る。
+- `nib_tests --set-table`: 表の形（名前の順・短い名前・fixed は Nib の値を持つ・Vim の 383 の名前）、active は今までの道が読み inert と reserved は表の道が答える（今までの道が先に読む名前は active だけ）、`:` の補完の `set ` の候補は全部表にある、書き方と値の検査・知らせの文・E518 と断りの文・並べた行の引数の位置・`.nibrc` の警告と誤りと候補。`--vim-macro` の Ex の再生の表に受けて流す 4 行（Vim 9.1 で通る）。

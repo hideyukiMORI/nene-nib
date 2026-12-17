@@ -5,7 +5,8 @@
 namespace nenenib::core
 {
 // `.nibrc` の 1 行の問題の種類（ADR 0206 の決定 6・#2326）。文は nibrc_problem_text が `ui_text`
-// の行から作る。overridden だけが警告で、ほかは誤り（重さは nibrc_problem_severity の 1 か所）。
+// の行から作る。overridden・inert_option・reserved_option が警告で、ほかは誤り（重さは
+// nibrc_problem_severity の 1 か所）。
 enum class NibrcProblemKind : std::uint8_t
 {
     // ファイルが nibrc_byte_limit を超える（全体を読まない）。
@@ -50,6 +51,12 @@ enum class NibrcProblemKind : std::uint8_t
     // ほかの Ex の失敗（name に `:` の行と同じ Vim の形の英語の知らせ）。
     ex_failure,
     // 同じ値を前の行でも決めている（警告・name に名前・line に前の行）。
-    overridden
+    overridden,
+    // Nib では効き目の無い option（警告・name に長い名前・#2336・ADR 0207）。行は通す。
+    inert_option,
+    // まだ対応していない option（警告・name に長い名前・#2336）。行は通す。
+    reserved_option,
+    // Nib が断る option（name に打った引数・#2336）。
+    refused_option
 };
 } // namespace nenenib::core

@@ -10,6 +10,7 @@
 #include "NibrcLimits.hpp"
 #include "NibrcLines.hpp"
 #include "NibrcOptions.hpp"
+#include "VimOptions.hpp"
 
 #include <algorithm>
 #include <expected>
@@ -82,16 +83,21 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     return std::nullopt;
 }
 
-// `:set` の引数の失敗。名前が問いにならなければ知らない名前、なれば値か書き方の誤り。
-// 知らない名前の近い候補は重ねの終わりに 1 回だけ作る名前の一覧から引く（with_candidates）。
-[[nodiscard]] Located set_problem(std::string_view command, const Layer &layer,
+// `:set` の引数の失敗。名前が名前の表に無ければ知らない名前、Nib が断る option なら断り（#2336）、
+// ほかは値か書き方の誤り。知らない名前の近い候補は重ねの終わりに 1 回だけ作る名前の一覧から引く
+// （with_candidates）。
+[[nodiscard]] Located set_problem(std::string_view command, ExFailure failure, const Layer &layer,
                                   const ThemeCatalog &themes)
 {
     const OffsetRange range = stopped_argument(command, layer, themes).value_or(whole(command));
     const std::string_view argument = part(command, range);
     const std::string_view name = detail::nibrc_option_name(argument);
-    if (!name.empty() &&
-        !detail::nibrc_spelling(argument, layer.first, layer.second, themes).has_value())
+    if (failure == ExFailure::refused_option)
+    {
+        return Located{NibrcProblem{NibrcProblemKind::refused_option, std::string(argument)},
+                       range};
+    }
+    if (!name.empty() && !detail::nibrc_spelling(argument).has_value())
     {
         // 範囲は引数の全体のまま。名前の一覧と照らすのは重ねの終わり（with_candidates）。
         return Located{NibrcProblem{NibrcProblemKind::unknown_option, std::string(name)}, range};
@@ -125,6 +131,7 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     case ExFailure::global_pattern_missing:
     case ExFailure::argument_required:
     case ExFailure::illegal_character:
+    case ExFailure::refused_option:
         return std::nullopt;
     }
     std::unreachable();
@@ -150,7 +157,7 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     }
     if (ex_set_argument_ranges(command).has_value())
     {
-        return set_problem(command, layer, themes);
+        return set_problem(command, ex == nullptr ? ExFailure::unknown_option : *ex, layer, themes);
     }
     return Located{NibrcProblem{NibrcProblemKind::ex_failure,
                                 std::string(ex_failure_message(failure, command).text())},
@@ -220,7 +227,7 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     for (const OffsetRange &range : ex_set_argument_ranges(command).value_or({}))
     {
         const std::string_view argument = part(command, range);
-        if (detail::nibrc_moves_value(argument, layer.first, layer.second, themes))
+        if (detail::nibrc_moves_value(argument))
         {
             return Located{NibrcProblem{NibrcProblemKind::moving_value, std::string(argument)},
                            range};
@@ -283,10 +290,29 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     return std::nullopt;
 }
 
+// 受けたが効かない `:set` の引数の警告（Inert と Reserved・行は通す・#2336・ADR 0207 の決定 5）。
+[[nodiscard]] std::vector<Located> unapplied_warnings(std::string_view command,
+                                                      const ExResult &result)
+{
+    const auto ranges = ex_set_argument_ranges(command).value_or(std::vector<OffsetRange>{});
+    std::vector<Located> warnings;
+    for (const ExUnapplied &entry : result.unapplied)
+    {
+        const bool reserved = entry.treatment == VimOptionTreatment::reserved;
+        warnings.emplace_back(NibrcProblem{reserved ? NibrcProblemKind::reserved_option
+                                                    : NibrcProblemKind::inert_option,
+                                           entry.name},
+                              entry.argument < ranges.size() ? ranges[entry.argument]
+                                                             : whole(command));
+    }
+    return warnings;
+}
+
 // 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。detailed が偽（問題が上限に
 // 達した後）は、評価の失敗の中身を調べ直さない（数えるだけで持たないので）。
 [[nodiscard]] std::optional<Located> layered(std::string_view command, Layer &layer,
-                                             const ThemeCatalog &themes, bool detailed)
+                                             const ThemeCatalog &themes, bool detailed,
+                                             std::vector<Located> &warnings)
 {
     const auto answer = evaluate_ex(command, layer.first, layer.second, themes);
     if (const auto failure = failure_of(answer))
@@ -307,6 +333,7 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     {
         return mapped(command, result.map.value(), layer.first);
     }
+    warnings = unapplied_warnings(command, result);
     layer.first = ex_settings_of(result, layer.first).value_or(layer.first);
     layer.second = ex_window_of(result, layer.second);
     return std::nullopt;
@@ -373,7 +400,7 @@ void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes)
     {
         return;
     }
-    const Names names = detail::nibrc_option_names();
+    const Names names = vim_option_suggestions();
     for (NibrcIssue &issue : issues)
     {
         if (issue.problem.kind == NibrcProblemKind::unknown_option)
@@ -437,13 +464,17 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
             break;
         }
         const bool detailed = notes.second.first.size() < nibrc_issue_limit;
-        if (auto problem = layered(command, layer, themes, detailed))
+        std::vector<Located> warnings;
+        if (auto problem = layered(command, layer, themes, detailed, warnings))
         {
             note(notes.second, issue_of(line, std::move(problem).value()));
             continue;
         }
-        for (const auto &[key, typed, range] :
-             detail::nibrc_decided(command, layer.first, layer.second, themes))
+        for (Located &warning : warnings)
+        {
+            note(notes.second, issue_of(line, std::move(warning)));
+        }
+        for (const auto &[key, typed, range] : detail::nibrc_decided(command))
         {
             decide(line, key, range, notes);
         }
