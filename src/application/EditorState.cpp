@@ -851,6 +851,24 @@ EditorState EditorState::with_parked_diagnostics(std::size_t position,
     return next;
 }
 
+EditorState EditorState::with_parked_disk(std::size_t position, std::optional<FileStamp> stamp,
+                                          DiskState disk) const
+{
+    const auto loaded =
+        position == active_ || position >= tab_count() ? std::nullopt : loaded_at(position);
+    if (!loaded.has_value())
+    {
+        return *this;
+    }
+    auto bundle = *loaded.value();
+    bundle.document.stamp = stamp;
+    bundle.document.disk = disk;
+    EditorState next(*this);
+    next.parked_.at(parked_index_of(position)) =
+        std::make_shared<const DocumentState>(std::move(bundle));
+    return next;
+}
+
 DisplayInquiry EditorState::display_inquiry() const noexcept
 {
     return display_inquiry_;

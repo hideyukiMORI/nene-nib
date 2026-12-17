@@ -16,5 +16,8 @@ struct OpenedDocument
     core::TextBuffer text;
     core::TextEncoding encoding;
     std::optional<FileStamp> stamp = std::nullopt;
+    // 外の変更の比べの読みで、読む前にほかの書き手がファイルを書き込みで開いていた（ADR 0202 の
+    // 追補 4）。開く道の読みでは見ない（いつも偽）。
+    bool writer_open = false;
 };
 } // namespace nenenib::application

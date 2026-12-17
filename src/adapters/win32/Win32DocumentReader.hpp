@@ -30,6 +30,8 @@ inline constexpr std::size_t document_chunk_bytes = 64U * 1024U * 1024U;
 // 1 回確保し、worker に塊の仕事を積んで値なしを返す。進み具合と終わりは棚にたまり、合図は bind
 // で後から受け取る。HWND も窓メッセージの番号も知らない。std::bad_alloc はどちらの道でも
 // 境界で受けて insufficient_memory にする（決定 6）。
+// thread が worker の要求（外の変更の比べの読み・ADR 0202 の決定 4 と追補 4）は大きさに依らず、
+// 開くところから worker で OutsideDocumentRead が読み、呼んだスレッドではファイルに触れない。
 class Win32DocumentReader final : public application::DocumentReadPort
 {
   public:
@@ -53,6 +55,7 @@ class Win32DocumentReader final : public application::DocumentReadPort
   private:
     [[nodiscard]] application::DocumentReadOutcome
     synchronous(const application::DocumentReadRequest &request);
+    void outside(application::DocumentReadRequest request);
 
     Win32Worker &worker_;
     application::CodePagePort &code_pages_;

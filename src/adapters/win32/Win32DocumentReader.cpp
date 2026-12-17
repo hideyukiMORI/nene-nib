@@ -3,10 +3,12 @@
 #include "BytesReservation.hpp"
 #include "DocumentChunkRead.hpp"
 #include "DocumentReadFinished.hpp"
+#include "DocumentReadThread.hpp"
 #include "FileFailure.hpp"
 #include "FileHandle.hpp"
 #include "FileStampAt.hpp"
 #include "NativePath.hpp"
+#include "OutsideDocumentRead.hpp"
 #include "Utf16.hpp"
 
 #include <windows.h>
@@ -90,6 +92,11 @@ Win32DocumentReader::synchronous(const application::DocumentReadRequest &request
 std::optional<application::DocumentReadOutcome>
 Win32DocumentReader::request(application::DocumentReadRequest request)
 {
+    if (request.thread == application::DocumentReadThread::worker)
+    {
+        outside(std::move(request));
+        return std::nullopt;
+    }
     const std::wstring wide = core::to_utf16(request.path.text()).value_or(std::wstring{});
     if (wide.empty())
     {
@@ -107,8 +114,8 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
     // 印は中身を読む前に同じハンドルで読む（ADR 0202 の決定 1）。同期の道は閉じて開き直すので、
     // 間に外で書かれると印は古く中身は新しい組になり、次の確かめで比べ直す側（安全な向き）へ外れる。
     const auto stamp = disk ? file_stamp_of(*file) : std::nullopt;
-    if (!size.has_value() || size.value() <= synchronous_bytes_ ||
-        size.value() > request.maximum_bytes)
+    const bool small = size.has_value() && size.value() <= synchronous_bytes_;
+    if (!size.has_value() || small || size.value() > request.maximum_bytes)
     {
         file.reset();
         return stamped(synchronous(request), stamp);
@@ -135,6 +142,23 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
                                           size.value(), chunk_bytes_)](
                      const std::stop_token &stop) mutable { job.run(stop); });
     return std::nullopt;
+}
+
+// 外の変更の比べの読み（ADR 0202 の決定 4 と追補 4）。開くところから worker で行い、呼んだ
+// スレッドではファイルに触れない。取り消された券と止める合図の後は読まない。
+void Win32DocumentReader::outside(application::DocumentReadRequest request)
+{
+    shelf_->start(request.ticket);
+    worker_.post(
+        [shelf = shelf_, &code_pages = code_pages_,
+         request = std::move(request)](const std::stop_token &stop)
+        {
+            if (stop.stop_requested() || !shelf->wanted(request.ticket))
+            {
+                return;
+            }
+            shelf->finish(outside_document_read(request, code_pages));
+        });
 }
 
 void Win32DocumentReader::cancel(std::uint64_t ticket)

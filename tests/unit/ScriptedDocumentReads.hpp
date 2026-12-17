@@ -6,6 +6,8 @@
 #include "DocumentReadOutcome.hpp"
 #include "DocumentReadPort.hpp"
 #include "DocumentReadRequest.hpp"
+#include "DocumentReadThread.hpp"
+#include "FileFailure.hpp"
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "OpenedDocument.hpp"
@@ -17,6 +19,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,7 +50,13 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         {
             document.value().stamp = stamp->second;
         }
-        if (document.has_value() && document.value().text.size_bytes() > defer_above_)
+        if (document.has_value() && writers_.contains(request.path.text()))
+        {
+            document.value().writer_open = true;
+        }
+        // 外の変更の比べの読み（worker）は小さなファイルも裏へ回す（製品の adapter と同じ）。
+        if (request.thread == nenenib::application::DocumentReadThread::worker ||
+            (document.has_value() && document.value().text.size_bytes() > defer_above_))
         {
             held_.insert_or_assign(request.ticket, std::move(document));
             return std::nullopt;
@@ -72,6 +81,16 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
     {
         stamps_.insert_or_assign(std::move(path), stamp);
     }
+    // この経路をほかの書き手が書き込みで開いたまま（ADR 0202 の追補 4）か。以後の読みに添える。
+    void writer_at(std::string path, bool open)
+    {
+        if (open)
+        {
+            writers_.insert(std::move(path));
+            return;
+        }
+        writers_.erase(path);
+    }
     // 本文がこの大きさ（バイト）を超える要求を裏へ回す。
     void defer_above(std::size_t bytes) noexcept
     {
@@ -81,6 +100,23 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
     void serve(nenenib::application::DocumentReadOutcome outcome)
     {
         outcomes_.push_back(std::move(outcome));
+    }
+    // 預けた券を全部、頼んだ順に次の collect に載せる。
+    void finish_all()
+    {
+        for (const auto &request : requests_)
+        {
+            if (held_.contains(request.ticket))
+            {
+                finish(request.ticket);
+            }
+        }
+    }
+    // 預けた券を、読みの失敗 failure として次の collect に載せる。
+    void fail(std::uint64_t ticket, nenenib::application::FileFailure failure)
+    {
+        held_.insert_or_assign(ticket, std::unexpected(failure));
+        finish(ticket);
     }
     // 預けた券の結果を次の collect に載せる。
     void finish(std::uint64_t ticket)
@@ -116,5 +152,6 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         held_;
     std::size_t collects_ = 0;
     std::map<std::string, nenenib::application::FileStamp, std::less<>> stamps_;
+    std::set<std::string, std::less<>> writers_;
 };
 } // namespace nenenib::tests

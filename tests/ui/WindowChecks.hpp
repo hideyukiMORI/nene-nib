@@ -64,6 +64,8 @@ void verify_idle_play_backdrop();
 void verify_motion_label_paint();
 // タブの札の文の切り方と地・縁・字（#1789）。
 void verify_tab_tip_paint();
+// タブの題名の外の変更の印（#2327・ADR 0202 の決定 7）。
+void verify_tab_disk_paint();
 void verify_substitute_confirm_paint();
 // ミニマップの絵（ADR 0171 の決定 4・7・#1017 の段 1）。
 void verify_minimap_paint();

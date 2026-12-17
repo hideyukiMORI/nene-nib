@@ -14,6 +14,7 @@
 #include "ScriptedCodePages.hpp"
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFileEntries.hpp"
+#include "ScriptedFileStamps.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
@@ -98,7 +99,8 @@ class ScrollProbeEditing final
                                         language_server_search_,
                                         window_placement_,
                                         file_entries_,
-                                        snippets_};
+                                        snippets_,
+                                        stamps_};
     }
 
     ScriptedAppearance appearance_{Reading{core::Appearance::dark}};
@@ -134,6 +136,7 @@ class ScrollProbeEditing final
     ScriptedWindowPlacement window_placement_;
     ScriptedFileEntries file_entries_;
     ScriptedSnippets snippets_;
+    ScriptedFileStamps stamps_;
     application::EditorController controller_;
 };
 } // namespace nenenib::tests::preview

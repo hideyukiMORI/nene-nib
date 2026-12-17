@@ -13,6 +13,7 @@
 #include "CancelTextDrag.hpp"
 #include "CaretMotionTick.hpp"
 #include "ChangeSetting.hpp"
+#include "CheckOutsideChanges.hpp"
 #include "ChooseCompletion.hpp"
 #include "ChooseContextMenu.hpp"
 #include "ChooseSettingsChoice.hpp"
@@ -181,5 +182,5 @@ using EditorIntent = std::variant<
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets>;
+    ReloadSnippets, CheckOutsideChanges>;
 } // namespace nenenib::application

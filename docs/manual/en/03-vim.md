@@ -95,6 +95,7 @@ In NORMAL, type `:` to show a line at the bottom of the screen where you type co
 | Save only if changed | `:up` | Saves like `:w`, but only when there are changes. *new in 1.4.0* |
 | Overwrite even if changed outside | `:w!` `:wq!` `:x!` `:up!` | Saves over the file without asking, even if another app changed it. *new in 1.4.0* |
 | Reload from the file | `:e!` | Discards the changes and reads the file again. `u` brings back the text from before the reload. *new in 1.4.0* |
+| Check for outside changes | `:checktime` | Checks whether another app changed the open files. *new in 1.4.0* |
 | Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes and the name of that tab is shown. *new in 1.4.0* |
 | Close every tab without saving | `:qa!` | Discards the changes and closes every tab and the window. *new in 1.4.0* |
 | Cancel the command | `Esc` | Closes the command line. |

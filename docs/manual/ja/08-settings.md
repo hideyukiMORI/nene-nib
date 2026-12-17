@@ -145,6 +145,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 自分で登録したスニペットを、キャレットの前の語が prefix と同じときに `Tab` で展開する（「通常」モード・1.4.0 から） | `:set snippettab`・`:set nosnippettab` | スニペットを Tab で展開 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set snippettabvim`・`:set nosnippettabvim` | スニペットを Tab で展開（Vim） | オフ |
 | 補完の確定で、候補に付いた別の編集（ファイルの頭の import など）も一緒に当てる。undo 1 回で一緒に戻る。オフの間は、別の編集を持つ候補を一覧に出さない（1.4.0 から） | `:set autoimport`・`:set noautoimport` | 補完の自動の import | オン |
+| ほかのアプリで書き換えられたファイルを、保存していない変更が無ければ聞かずに読み直す。オフでも保存するときは聞く（1.4.0 から） | `:set autoread`・`:set noautoread` | 外の変更を読み直す | オン |
 
 ここに挙げた設定は保存され、次の起動でもそのままです。ただし、次の 3 つは保存されません。次に起動すると既定値に戻ります。
 
@@ -152,7 +153,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 - `incsearch`
 - `wrapscan`
 
-- この 8 つ（`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`autoimport`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim` と `snippettabvim` はオンにしたときに書かれます。
+- この 9 つ（`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`autoimport`・`autoread`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim` と `snippettabvim` はオンにしたときに書かれます。
 - `scrolloff` は 0〜999 の数で、「通常」モードと「Vim」モードの両方で働きます。
 - `autoindent` が働くのは、「Vim」モードの INSERT の改行と、`o`・`O`・`cc`・`S` です。
 - テーマ・文字の大きさ・フォント・折り返し・行番号・演出の設定は、「テーマと見た目」の章で説明しています。
