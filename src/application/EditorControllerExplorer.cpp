@@ -924,7 +924,9 @@ std::optional<ExplorerView> EditorController::explorer_view() const
 // 窓が前面に戻った合図（決め 2 の (b)・5）。状態は頼むまでは変えないので描き直さない。起動の最初の
 // 前面では読み込み済みのフォルダが無いので何も頼まない。開いているタブのファイルの外の変更も同じ
 // 合図で裏に確かめる（ADR 0202 の決定 3・段 2・EditorControllerOutsideChecks.cpp）。
-// 起動の最初の前面化は、開いた文書を読んだばかりなので外の変更を確かめない（ADR 0202 の追補 4）。
+// 起動の表示の間（最初の frame の合図 FirstFramePresented より前・ShowWindow が送る前面化）に来た
+// 前面化は、開いた文書を読んだばかりなので外の変更を確かめない（ADR 0202 の追補
+// 4）。前面に出られずに 起動したときは、後で初めて Nib へ戻った前面化から確かめる。
 // エクスプローラーは読み込み済みのフォルダだけを読み直すので、起動の最初の前面化では読み込み済みが
 // 無く何も頼まない（ADR 0162 の決め 2 の (b)）。起動の後にフォルダを読み込んでから最初に前面へ来た
 // ときの読み直しは今のまま残す。
@@ -932,7 +934,7 @@ void EditorController::accept(const WindowActivated &)
 {
     repaint_ = false;
     refresh_explorer(false);
-    if (std::exchange(activated_before_, true))
+    if (first_frame_presented_)
     {
         request_outside_check();
     }

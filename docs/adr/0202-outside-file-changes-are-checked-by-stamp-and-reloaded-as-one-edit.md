@@ -105,7 +105,7 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 - 起動（前回のタブの復元を含む）・開く・新しいタブ・打鍵・枠の操作: `check` 0 回・`stamp` 0 回・読みの port の追加の要求 0 回。
 - 保存（印のある文書の Ctrl+S）: `stamp` がちょうど 1 回・`check` 0 回・印が同じなら読みの port の要求 0 回。名前を付けて保存（行き先が別のファイル）と `:w 名前` は `stamp` 0 回。
 - 切り替え: 段 1 は 0 回。段 2 から、行き先のタブが `unverified` のときだけ読みの port の裏の要求が 1 回（`stamp` と同期の読みは 0 回）。
-- 起動の最初の前面化（`WindowActivated` の 1 回目）: `check` 0 回（追補 4）。比べの読みは呼んだスレッドでファイルを開かない（追補 4）。採用案の 3.1 の「切り替えた先を裏で確かめる」は、決定 3 の `WindowActivated` が脇のタブにも置く `unverified` で満たす（切り替えのたびに `check` は頼まない）。
+- 起動の表示の間の前面化（最初の frame の合図 `FirstFramePresented` より前の `WindowActivated`）: `check` 0 回（追補 4）。比べの読みは呼んだスレッドでファイルを開かない（追補 4）。採用案の 3.1 の「切り替えた先を裏で確かめる」は、決定 3 の `WindowActivated` が脇のタブにも置く `unverified` で満たす（切り替えのたびに `check` は頼まない）。
 - `AutosavePort`・`HistoryPort` の今の行は変えない。
 
 ### 10. 段
@@ -194,10 +194,12 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 ## 追補 4（2026-12-17・#2327・段 2 の独立レビューへの設計席の裁定）
 
 - **棚はいつも空にする。** `collect_outside_checks` は頼んだ確かめが無くても `FileStampPort::collect` を呼ぶ。棚（`FileStampShelf`）は空から 1 つ以上になったときだけ合図を出すので、答えの前に対象のタブを閉じて確かめ直したときに古い券を残すと、次の確かめの合図が出ない。替え玉 `ScriptedFileStamps` も同じ決まりで合図を数える（`verify_stale_answer_is_drained`）。
-- **起動の最初の前面化は外の変更を確かめない。** 開いた文書を読んだばかりなので、`accept(WindowActivated)` で `activated_before_` の 1 つを見て、最初の 1 回は `check` を頼まない。エクスプローラーは「読み込み済みのフォルダだけを読み直す」形のまま（起動の最初の前面化では読み込み済みが無く何も頼まない）にした。同じ旗でエクスプローラーも止めると、起動の後にフォルダを読み込んでから初めて前面へ来たときの読み直し（`--explorer` の 6 つの検査が見ている ADR 0162 の振る舞い）が消えるため。
+- **起動の表示の間の前面化は外の変更を確かめない。** 開いた文書を読んだばかりなので、`accept(WindowActivated)` は最初の frame の合図（`FirstFramePresented`・`first_frame_presented_`）より前に来た前面化では `check` を頼まない。`ShowWindow` が送る `WM_ACTIVATEAPP` はこの間に届く。「最初に来た前面化」を飲む形（再レビューの前の `activated_before_`）は、前面に出られずに起動したとき（ほかのアプリが前面を持ったまま）に、後で初めて Nib へ戻ったときの確かめを消すので採らない（`verify_startup_activation` の 2 通り）。エクスプローラーは「読み込み済みのフォルダだけを読み直す」形のまま（起動の最初の前面化では読み込み済みが無く何も頼まない）にした。同じ旗でエクスプローラーも止めると、起動の後にフォルダを読み込んでから初めて前面へ来たときの読み直し（`--explorer` の 6 つの検査が見ている ADR 0162 の振る舞い）が消えるため。
 - **比べの読みは開くところから worker で。** `Win32DocumentReader::request` は `DocumentReadThread::worker` の要求を受けたら呼んだスレッドでファイルに触れず、`OutsideDocumentRead` を worker に積む（届かないネットワークの経路で切り替えが止まらない・決定 4）。ふだんの「開く」道の形は変えない。読みは開く道と同じ `read_all`（`FileReadCalls` に移して共有）と `opened_document_of`、印は `file_stamp_of` の 1 本。
-- **ほかの道具の邪魔をしない。** 比べの読みは `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` で開き、読む前と読んだ後の印を同じハンドルから読む。違えば `FileFailure::changed_while_reading` で答え、controller は答えを捨てて `unverified` のまま、その場では読み直さない（`outside_rest_`）。次の前面化・`:checktime`・切り替えで確かめ直す。
+- **ほかの道具の邪魔をしない。** 比べの読みは `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` で開き、読む前と読んだ後の印を同じハンドルから読む。違えば `FileFailure::changed_while_reading` で答え、controller は答えを捨てて `unverified` のまま、その場では読み直さない（`outside_rest_`）。次の確かめ（前面化・`:checktime`・操作）で確かめ直す。`outside_rest_` はほかの `unverified` のタブの比べの読みを頼むときにも外れるが、ほかのタブへ移っただけでは外れない。
 - **書いている途中の空のファイルに差し替えない。** 外の中身が 0 バイトで開いている本文が空でなければ、未保存の変更が無くても聞かずには読み直さず、`diverged` の印と 1 行にする。
-- 静かな道（決定 9）に足す行: 起動の最初の前面化は `FileStampPort::check` 0 回（`verify_quiet_start_with_files`）。切り替えで頼む比べの読みは呼んだスレッドでファイルを開かない（`nib_adapters_document_reader` の `verify_outside_never_opens_on_caller`）。
+- **書き手が開いたままのファイルは自動で差し替えない（再レビュー）。** メモリーマップで埋める書き手は時刻も大きさも動かさない（実測: 閉じた後 10 秒まで）。埋めている途中に前面化が当たると、後ろが NUL の半端な中身で差し替わり、その読みの印を採るとその後の保存が印の確かめを素通りして、外の完成した中身を黙って潰す。そこで比べの読みは、読む前に書き込みの共有を許さない開き方（`FILE_SHARE_READ | FILE_SHARE_DELETE`）で 1 回だけ開いてすぐ閉じ、共有違反なら答え `OpenedDocument::writer_open` を立てる（読みそのものは今の共有の開き方のまま）。controller は書き手が居て中身が違えば、未保存の変更が無くても差し替えず、0 バイトのときと同じく `diverged` の印と 1 行にする。中身が同じなら `agreed`。書き手が居る間の読みから取った印は採らず、開いた時の印を残す（保存の確かめが効き、書き手が閉じた後の確かめは今までどおり読み直す・`verify_writer_open_is_not_taken`・`nib_adapters_document_reader` の `verify_outside_writer_open`）。
+- 静かな道（決定 9）に足す行: 起動の表示の間の前面化は `FileStampPort::check` 0 回（`verify_quiet_start_with_files`）。切り替えで頼む比べの読みは呼んだスレッドでファイルを開かない（`nib_adapters_document_reader` の `verify_outside_never_opens_on_caller`）。
 - **限界。** 消してから作り直す途中（保存の置き換えをしない道具）に前面化が当たると、その時点で `missing` の印と 1 行が出て、印は次の前面化（か `:checktime`）まで残る。ファイルが戻ったら「元の場所に戻りました」の 1 行で比べ直す。
 - **限界（共有の開き方）。** 共有の読み書き消しで開いても、比べの読みが開いている数ミリ秒の間は、開いている名前へ別のファイルを被せる古典の置き換え（`MoveFileEx` の `REPLACE_EXISTING`）を OS が断る（ハンドルのある名前を消せない）。その場で書き直す・名前を変えて退ける・追記する道具は断られない（`nib_adapters_document_reader` の `verify_outside_changed_while_reading`）。
+- **限界（書き手の見分け）。** 見分けるのは今ハンドルを書き込みで開いている書き手だけ。ハンドルを閉じてマップだけ残した書き手（共有の確かめはハンドルを閉じたときに外れる）と、SMB・FAT の時刻の粒（書き終えても印が動かない）は見分けられない。
