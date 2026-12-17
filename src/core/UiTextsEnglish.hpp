@@ -751,6 +751,8 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_emmet_unreadable, "No abbreviation to expand left of the caret"},
     {UiMessage::notice_emmet_selection, "Clear the selection before expanding"},
     {UiMessage::notice_emmet_insert_only, "Choose it in INSERT mode"},
+    {UiMessage::notice_emmet_recording,
+     "Emmet abbreviations are not expanded while recording a macro"},
     {UiMessage::dialog_outside_changed_question,
      "\"{0}\" was changed outside Nib after it was opened.\nIf you save, the outside changes will "
      "be lost."},

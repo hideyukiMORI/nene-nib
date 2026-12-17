@@ -708,6 +708,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_emmet_unreadable, "キャレットの左に展開できる省略記法がありません"},
     {UiMessage::notice_emmet_selection, "選択を外してから展開してください"},
     {UiMessage::notice_emmet_insert_only, "INSERT モードで選んでください"},
+    {UiMessage::notice_emmet_recording, "マクロの記録中は Emmet の省略記法を展開しません"},
     {UiMessage::dialog_outside_changed_question,
      "「{0}」は、開いた後に外で書き換えられています。\n保存すると、外の変更は失われます。"},
     {UiMessage::dialog_outside_missing_question,

@@ -644,6 +644,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_emmet_unreadable, "光标左侧没有可展开的缩写"},
     {UiMessage::notice_emmet_selection, "请先取消选择再展开"},
     {UiMessage::notice_emmet_insert_only, "请在 INSERT 模式下选择"},
+    {UiMessage::notice_emmet_recording, "录制宏时不展开 Emmet 缩写"},
     {UiMessage::dialog_outside_changed_question,
      "“{0}”在打开后已被外部修改。\n如果保存，外部的修改将会丢失。"},
     {UiMessage::dialog_outside_missing_question, "“{0}”已在外部被删除或重命名。\n请选择保存位置。"},
