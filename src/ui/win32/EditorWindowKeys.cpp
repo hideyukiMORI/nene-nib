@@ -975,16 +975,9 @@ void EditorWindow::walk_recent_tab(core::TabCommand command)
     }
 }
 
+// Vim のモードで何の鍵にするか（`u` と `Ctrl-R`・#2188）は controller が決める。
 void EditorWindow::send_history(core::HistoryDirection direction)
 {
-    switch (mode_)
-    {
-    case core::EditMode::vim:
-        // Vim では u と Ctrl-r が履歴を動かす。Ctrl+Z / Ctrl+Y はそちらに譲る。
-        return;
-    case core::EditMode::ordinary:
-        break;
-    }
     send(application::HistoryAction{direction});
 }
 

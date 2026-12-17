@@ -238,8 +238,10 @@ void EditorController::jump_to_heading(std::string_view fragment)
         state_ = state_.with_vim_marks(std::move(marks).value());
     }
     // 待っているオペレータと回数は捨てる（見出しの行がオペレータの動きにならない・メニューの
-    // 実行と同じ vim_operator_cleared の 1 本・VISUAL は保つ）。
+    // 実行と同じ vim_operator_cleared の 1 本）。VISUAL は本文のクリックと同じく抜ける（#2188・
+    // D162・FR-003）。
     state_ = state_.with_vim(core::vim_operator_cleared(state_.vim()));
+    leave_vim_visual_for_click();
     accept(
         PlaceCaret{core::TextPosition{line, core::Column{1}}, core::SelectionAnchoring::collapse});
     anchor_preview_at(line);

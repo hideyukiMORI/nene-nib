@@ -78,7 +78,7 @@ In Vim mode, **Copy** and **Paste** in the right-click menu still use the Window
 | Delete or copy the selected range | `d` / `y` | Deletes or copies the selected range and goes back to NORMAL. |
 | Stop selecting | `Esc` | Clears the selection and goes back to NORMAL. |
 
-If you select a word with a double-click or a line with a triple-click, you enter VISUAL.
+If you select a word with a double-click or a line with a triple-click, you enter VISUAL. You can also select by dragging the mouse. A drag enters VISUAL from the character you pressed; dragging with `Alt` held makes a block VISUAL, and a drag after a double-click or a triple-click grows by whole words or whole lines. `Shift`+click selects from the caret to the clicked character (in VISUAL, only the caret end moves). If you drag while in INSERT, you return to INSERT after acting on the selection (for example, deleting it). A plain click while in VISUAL ends VISUAL and moves there (back in INSERT if the selection came from a drag in INSERT). A press that only moves a little is still a plain click.
 
 ### Save and close
 
@@ -113,7 +113,7 @@ Vim mode gives priority to Vim keys, so some keys work differently from Basic mo
 | To do this | Basic mode | Vim mode |
 |---|---|---|
 | Save | `Ctrl+S` | `Ctrl+S` (the same) or `:w` |
-| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R` |
+| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R`, or `Ctrl+Z` / `Ctrl+Shift+Z` (these also work in INSERT and keep you in INSERT; `Ctrl+Y` is the Vim key that scrolls the view) |
 | Open a file | `Ctrl+O` | `Ctrl+Shift+O` (`Ctrl+O` is the Vim key that goes back to where you were before) |
 | Close a tab | `Ctrl+W` | `Ctrl+F4` or `:q` (`Ctrl+W` is the Vim key for split windows) |
 | New tab | `Ctrl+T` / `Ctrl+N` | `Ctrl+T` (in INSERT it is the Vim indent key; `Ctrl+N` is a Vim key) |
@@ -309,7 +309,6 @@ The following are not available in the current version.
 - `Ctrl+D` (the list of candidates), `Ctrl+R Ctrl+L`, `Ctrl+R =` and the file-name keys `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P` (they insert nothing) on the `:` and search lines, the `"` mark while `Ctrl+R` waits for a register name, and `Ctrl+R Ctrl+W` taking the word from the position of an ongoing search
 - Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
 - `R` in NORMAL and `S` in VISUAL
-- Entering VISUAL by dragging the mouse in Vim mode
 - surround, and commentary's `gcgc`, `gcu`, and `gc` text object
 - The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
