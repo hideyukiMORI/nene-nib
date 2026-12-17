@@ -155,7 +155,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 增加或减少数字 | `Ctrl+A` `Ctrl+X`，VISUAL 中的 `g Ctrl+A` |
 | 文本对象 | `iw` `aw` `iW` `aW`，引号（如 `i"` `a"`），括号（如 `i(` `a{`，也可以使用 `b` `B`），`ip` `ap` `is` `as` `it` `at` |
 | 进入 INSERT | `i` `a` `I` `A` `gI` `o` `O`（可以加次数），`gi` |
-| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`） |
+| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`），*new in 1.5.0* 展开 Emmet 缩写 `Ctrl+Y ,`（[基本编辑](02-basic-editing.md)） |
 | 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R` |
 | 切换注释 | *new in 1.4.0* `gc{移动}` `gcc`（次数为行数），VISUAL 中的 `gc` |
 

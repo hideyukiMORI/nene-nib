@@ -645,7 +645,9 @@ records in `docs/quality/`.
   undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
   the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
   *New in 1.5.0*: when the expansion has two or more places to stop, `Tab` and `Shift+Tab` walk them through the
-  same snippet walk as completion, ending at the last place as VS Code does (#2321).
+  same snippet walk as completion, ending at the last place as VS Code does (#2321). In Vim mode's INSERT,
+  `Ctrl+Y ,` expands it too (emmet-vim's key, in HTML, XML and PHP; a user's `imap <C-y>…` wins, and `,` is
+  typed when there is nothing to expand or while recording a macro).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,

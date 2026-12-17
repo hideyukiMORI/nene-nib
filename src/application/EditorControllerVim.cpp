@@ -601,6 +601,8 @@ void EditorController::undone_marks(const core::Edit &edit, const EditLines &lin
 // の表）を通る。
 void EditorController::accept(const VimKeyPress &intent)
 {
+    // Emmet の印（#2321 の段 2c）はこの鍵を読んだら倒す（取るのは印の直後の `,` だけ）。
+    const bool emmet_leader = std::exchange(emmet_leader_, false);
     if (state_.command_input().has_value())
     {
         static_cast<void>(declined_trash());
@@ -611,11 +613,13 @@ void EditorController::accept(const VimKeyPress &intent)
     // 途中（#2258）も同じ入口を通る。
     // 自分で登録するスニペットの prefix ＋ Tab（ADR 0205 の決定 8）も同じ入口の 1 か所。読んだ物が
     // 無い・スイッチ snippettabvim がオフなら、この 1 分岐の中で抜ける（#2264 のレビュー m2）。
+    // Emmet の `Ctrl+Y ,`（#2321 の段 2c）も、鍵で広げる言語の文書だけがこの入口を通る。
     if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value() ||
         (user_snippets_ != nullptr &&
-         core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)))
+         core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)) ||
+        emmet_key_language())
     {
-        typed_vim_key_with_language(intent.key);
+        typed_vim_key_with_language(intent.key, emmet_leader);
         return;
     }
     static_cast<void>(typed_vim_key(intent.key));

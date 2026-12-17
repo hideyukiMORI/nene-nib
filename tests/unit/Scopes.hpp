@@ -561,6 +561,8 @@ void verify_clock_contracts();
 void verify_emmet_contracts();
 // EmmetStopsTests.cpp（#2321 の段 2a・展開の後の跳び先・--emmet の中）
 void verify_emmet_stops();
+// EmmetVimKeyTests.cpp（#2321 の段 2c・Vim の INSERT の `Ctrl+Y ,`・--emmet の中）
+void verify_emmet_vim_key();
 
 // CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
 void verify_comment_contracts();
