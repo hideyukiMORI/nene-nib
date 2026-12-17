@@ -110,7 +110,8 @@ void verify_columns()
         "#2234, retab 4+3 #2231, drag text 2+1 #2186, snippets 2 #2258, quick suggest 4 #2257, "
         "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, outside checks "
         "2+4+2 #2327, write all 6+2 #2202, nibrc 24 #2326, set table 4 #2336, the :r too large "
-        "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd 2 #2356)");
+        "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd "
+        "2 #2356)");
     expect(placed == 122,
            "122 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

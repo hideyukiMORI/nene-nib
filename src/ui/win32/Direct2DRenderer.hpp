@@ -738,6 +738,9 @@ class Direct2DRenderer final
     TextFormat guide_label_format_;
     TextFormat guide_note_format_;
     TextFormat guide_status_format_;
+    // Zen の下の 1 行（案内の注と同じ字体と大きさ・中央寄せ・帯の幅を超えたら文字単位の省略記号・
+    // #2358）。
+    TextFormat zen_line_format_;
     // 空の文書の案内の鍵の箱の幅（#1122）。鍵 3 本の文字列（モードで変わる）が前と同じなら
     // 測り直さない。書式（DPI と字体）を作り直す create_guide_formats で捨てる。
     std::optional<std::array<std::string, 3>> measured_guide_keys_;

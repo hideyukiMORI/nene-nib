@@ -320,7 +320,7 @@ void verify_packaged()
                port.touches() == 0,
            "neither operation touches the shell registration in the packaged build");
     applied(controller, app::SelectEditMode{core::EditMode::vim});
-    expect(listed() == 81, "the packaged vim normal list has no registration rows");
+    expect(listed() == 83, "the packaged vim normal list has no registration rows");
 }
 } // namespace
 
