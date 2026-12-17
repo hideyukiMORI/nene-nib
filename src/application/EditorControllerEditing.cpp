@@ -19,6 +19,8 @@
 #include "EmmetExtract.hpp"
 #include "EmmetRequest.hpp"
 #include "HtmlToMarkdown.hpp"
+#include "KeyMap.hpp"
+#include "KeyMapPass.hpp"
 #include "Language.hpp"
 #include "LineEnding.hpp"
 #include "OrdinaryCharacterBoundary.hpp"
@@ -264,6 +266,23 @@ constexpr std::array emmet_languages{
         return std::nullopt;
     }
     return found->second;
+}
+
+// 鍵（Vim の INSERT の `Ctrl+Y ,`）で広げる言語（D133 の 3・#2321 の段 2c）。Markdown は鍵では広げ
+// ない（既定オフ・切り替えの `features=` は段 2b）。F1 の操作は表 emmet_languages の全部で広げる。
+constexpr std::array emmet_key_languages{core::Language::html, core::Language::php,
+                                         core::Language::xml};
+
+[[nodiscard]] bool is_comma(const core::VimKey &key) noexcept
+{
+    const auto *character = std::get_if<core::VimCharacter>(&key);
+    return character != nullptr && character->code == U',';
+}
+
+[[nodiscard]] bool is_control_y(const core::VimKey &key) noexcept
+{
+    const auto *special = std::get_if<core::VimSpecialKey>(&key);
+    return special != nullptr && *special == core::VimSpecialKey::control_y;
 }
 
 // 展開を断る理由（ADR 0201 の決定 6）。Vim は INSERT だけ（NORMAL と VISUAL の鍵の意味を黙って変え
@@ -1360,11 +1379,18 @@ void EditorController::accept(const ExpandAbbreviation &)
 // 決定 5）。跳び先が 2 つ以上なら穴埋めを始め、Tab / Shift+Tab で巡る（2026-12-17 の追補・段 2a）。
 void EditorController::expand_abbreviation(core::EmmetSyntax syntax)
 {
+    if (!expanded_abbreviation(syntax))
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_emmet_unreadable));
+    }
+}
+
+bool EditorController::expanded_abbreviation(core::EmmetSyntax syntax)
+{
     const auto span = emmet_span(state_, syntax);
     if (!span.has_value())
     {
-        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_emmet_unreadable));
-        return;
+        return false;
     }
     const auto &[range, expansion] = span.value();
     replace(range, expansion.text, core::EditBoundary::separate);
@@ -1375,9 +1401,61 @@ void EditorController::expand_abbreviation(core::EmmetSyntax syntax)
     {
         state_ = state_.with_selection(core::Selection{begin, end});
         follow_caret();
-        return;
+        return true;
     }
     move_caret_to(begin, core::SelectionAnchoring::collapse);
+    return true;
+}
+
+bool EditorController::emmet_key_language() const noexcept
+{
+    return std::ranges::find(emmet_key_languages, state_.language()) != emmet_key_languages.end();
+}
+
+// 印を立てる Ctrl+Y（打った鍵の入口が鍵を流す前に読む）。面（自動で開いた面と engine の補完）が
+// 見えている間は面の確定、`map` の左辺の待ちに入る・右辺に替わる鍵は使う人の `map` が勝つ。engine
+// が次の鍵を待つ間（`Ctrl-R` の後など）の Ctrl+Y はその引数なので立てない。
+bool EditorController::vim_emmet_leads(const core::VimKey &key) const
+{
+    const core::VimState &vim = state_.vim();
+    if (!is_control_y(key) || !emmet_key_language() || vim.mode != core::VimMode::insert ||
+        vim.insert_completion != nullptr || completion_active() ||
+        !state_.key_map_pending().empty() || vim_waits_for_key())
+    {
+        return false;
+    }
+    const auto mode = key_map_mode(key);
+    return key_map_.mappings.empty() || !mode.has_value() ||
+           std::holds_alternative<core::KeyMapPass>(
+               core::key_map_step(key_map_, mode.value(), {}, key));
+}
+
+// 印の後の `,`（打った鍵の入口・穴埋めと自分のスニペットの後・`map` の表の前）。展開は F1 と同じ
+// 1 本で、展開の置き換えが INSERT の単位を切る（replace の interrupt_vim_insert）。矩形の INSERT・
+// 変換中・面の間・`map` の左辺の待ち・engine が鍵を待つ間・再生の中は取らない。録画中は広げず 1 行
+// 知らせる（録った鍵の再生と同じく `,` が入る）。取らない `,` と、展開できる省略記法がキャレットの
+// 左に無い `,` は字として入る（打った字を捨てない）。
+bool EditorController::vim_emmet_took(const core::VimKey &key, bool leader)
+{
+    const core::VimState &vim = state_.vim();
+    if (!leader || !is_comma(key) || vim.mode != core::VimMode::insert ||
+        vim.block_insert.has_value() || state_.composition().has_value() ||
+        vim.insert_completion != nullptr || completion_active() ||
+        !state_.key_map_pending().empty() || vim_waits_for_key() || replay_depth_.has_value())
+    {
+        return false;
+    }
+    const auto syntax = emmet_syntax_of(state_.language());
+    if (!syntax.has_value() || !emmet_key_language())
+    {
+        return false;
+    }
+    if (vim.macro_recording.has_value())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_emmet_recording));
+        return false;
+    }
+    return expanded_abbreviation(syntax.value());
 }
 
 void EditorController::accept(const CancelComposition &)

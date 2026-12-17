@@ -716,6 +716,12 @@ void EditorController::forget_unkept_marks(const EditorIntent &intent)
     {
         static_cast<void>(take_explorer_g());
     }
+    // Emmet の `Ctrl+Y` の印（#2321 の段 2c）も、打った Vim の鍵（入口で倒す）と使う人の操作でない
+    // 意図のほかで消す（クリック・ホイール・タブの切り替えの後の `,` は字）。
+    if (!std::holds_alternative<VimKeyPress>(intent) && !not_user_operation(intent))
+    {
+        emmet_leader_ = false;
+    }
     // 右クリックのメニューも、メニューの意図と使う人の操作でない意図のほかで閉じる（#1051）。
     close_context_menu_before(intent);
     // 補完の面も、面の意図・文字の入力・手前への削除・使う人の操作でない意図のほかで閉じる
