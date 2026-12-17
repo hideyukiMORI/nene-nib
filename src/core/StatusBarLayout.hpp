@@ -5,6 +5,7 @@
 #include "StatusBarHit.hpp"
 #include "StatusItems.hpp"
 #include "StatusServerItem.hpp"
+#include "StatusTextWidths.hpp"
 
 #include <array>
 #include <cstdint>
@@ -70,13 +71,26 @@ inline constexpr std::int32_t status_text_gap_dips = 6;
                                                 std::int32_t mode_width,
                                                 std::int32_t position_width) noexcept;
 
+// showcmd の欄の幅（#2356・D170 の (4)・Vim の 10 字ぶん）。
+inline constexpr std::int32_t status_command_width_dips = 72;
+
+// Vim の showcmd の欄（#2356・D170 の (4)）。fitted は status_bar_fitted の配置、widths はモードの
+// 文と行と桁の文の幅（物理画素）、marked は表示形式の印を書く frame
+// か。 右端は印を書くなら印の左、書かないなら右寄せの行と桁の文の左から間を空けた所で、幅は
+// status_command_width_dips。モードの文の右から status_text_gap_dips を空けて入らない（狭い窓）か、
+// 行と桁を落とした配置なら幅 0 で、呼ぶ側は書かない（落とす順は 案内 → showcmd → 印 → 行と桁）。
+[[nodiscard]] LayoutRect status_command_area(const StatusBarLayout &fitted, std::uint32_t dpi,
+                                             StatusTextWidths widths, bool marked) noexcept;
+
 // モードの文の後ろの欄（録画の `recording @a`・ADR 0046 の決定 8 と、キャレットの上の診断の文・
 // ADR 0161 の 2026-11-24 の追補）。left はモードの文の右端から間を空けた位置（物理画素）、fitted は
-// status_bar_fitted の配置、marked は表示形式の印を書く frame か。右端は印を書くなら印の手前、
-// 書かないなら行と桁の手前。間が無い（細い窓でトグルとモードで左側が埋まる）なら幅 0 の欄で、
-// 呼ぶ側は何も書かない。
+// status_bar_fitted の配置、marked は表示形式の印を書く frame か、command は showcmd の欄
+// （status_command_area・書かない frame は幅 0）。右端は showcmd
+// を書くならその手前、印を書くなら印の
+// 手前、どちらも書かないなら行と桁の手前。間が無い（細い窓でトグルとモードで左側が埋まる）なら
+// 幅 0 の欄で、呼ぶ側は何も書かない。
 [[nodiscard]] LayoutRect status_after_mode(const StatusBarLayout &fitted, std::int32_t left,
-                                           bool marked) noexcept;
+                                           bool marked, const LayoutRect &command) noexcept;
 
 [[nodiscard]] StatusBarHit status_bar_hit(const StatusBarLayout &layout, std::int32_t x,
                                           std::int32_t y) noexcept;

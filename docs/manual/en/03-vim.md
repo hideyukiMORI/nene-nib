@@ -195,6 +195,8 @@ With block `p` `P`, if the column to paste at falls in the middle of a full-widt
 
 While a macro is being recorded, something like `recording @a` appears to the right of the mode in the status bar.
 
+*new in 1.5.0* In NORMAL and VISUAL, the keys you have typed but not finished (`2d`, `"a`, `^W` for `Ctrl+W`, and so on) appear at the right of the status bar, just left of the line and column, written the way Vim writes them. In VISUAL, while no keys are pending, the size of the selection appears instead: the number of characters within one line (as `2-6`, 2 characters and 6 bytes, when the byte count differs, as with Japanese), the number of lines for several lines and for VISUAL LINE, and `3x5` (lines x columns) for VISUAL BLOCK. While they show, the status bar guide (`Ctrl+P` list, `F1` help) steps aside. Like Vim's `showcmd`, `:set noshowcmd` (`nosc`) turns it off. Nothing shows in INSERT. The size does not show for a selection of more than 32 KiB within one line.
+
 *new in 1.5.0* `:reg` (`:registers`) and `:di` (`:display`) list the registers in the `Ctrl+P` panel the way Vim shows them (type, name, and the content cut to one line); typing `"` in `Ctrl+P` opens the same list. Names after the command (`:reg ab-`) show only those registers. `"+` and `"*` read the Windows clipboard only when you type `:reg` or `:di`.
 
 ### Search and substitute

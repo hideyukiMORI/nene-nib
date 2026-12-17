@@ -181,6 +181,8 @@ constexpr auto fixed_candidates =
                                      "set noautoimport",
                                      "set autoread",
                                      "set noautoread",
+                                     "set showcmd",
+                                     "set noshowcmd",
                                      "edit",
                                      "buffer",
                                      "ls",

@@ -63,6 +63,9 @@ enum class EditorFeature : std::uint8_t
     // 外で変わったファイルを、未保存の変更が無ければ聞かずに読み直す（Vim の `autoread`・ADR 0202
     // の決定 8・#2327・`features=autoread`・既定オン）。オフの間は読み直さずに印と 1 行だけ。保存の
     // 時の確かめと問いはこの切り替えに依らない。
-    autoread
+    autoread,
+    // Vim の打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（Vim の 'showcmd'・D159・
+    // D170 の (4)(5)・#2356・`features=showcmd`・既定オン）。
+    show_command
 };
 } // namespace nenenib::core

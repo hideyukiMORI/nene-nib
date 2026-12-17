@@ -337,7 +337,7 @@ inline constexpr std::array<VimOptionRow, 442> vim_option_table{{
     {"shortmess", "shm", VimOptionType::letters, VimOptionTreatment::inert, "filnxtToOS", true, "rmfixlnwaWtToOsAIcCqFS", true, "", false, false, false},
     {"shortname", "sn", VimOptionType::flag, VimOptionTreatment::inert, "off", true, "", false, "", false, false, false},
     {"showbreak", "sbr", VimOptionType::text, VimOptionTreatment::reserved, "", true, "", true, "", true, false, false},
-    {"showcmd", "sc", VimOptionType::flag, VimOptionTreatment::reserved, "on", true, "", false, "off", true, false, false},
+    {"showcmd", "sc", VimOptionType::flag, VimOptionTreatment::active, "on", true, "", false, "", false, false, false},
     {"showcmdloc", "sloc", VimOptionType::choice, VimOptionTreatment::inert, "last", true, "last,statusline,tabline", true, "", false, false, false},
     {"showfulltag", "sft", VimOptionType::flag, VimOptionTreatment::inert, "off", true, "", false, "", false, false, false},
     {"showmatch", "sm", VimOptionType::flag, VimOptionTreatment::fixed, "off", true, "", false, "off", true, false, false},

@@ -208,6 +208,8 @@ void verify_minimap_pointer_scope();
 
 // GuideTests.cpp
 void verify_guide_scope();
+// ShowCommandTests.cpp（Vim の 'showcmd'・#2356・--showcmd）。
+void verify_show_command_scope();
 
 // LexerTests.cpp（#815・段 2 の ADR 0156 の決定 1〜6・lex_line）
 void verify_lexer_scope();

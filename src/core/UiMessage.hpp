@@ -747,6 +747,9 @@ enum class UiMessage : std::uint16_t
     // 外で変わったファイルの読み直しの設定の行（#2327・ADR 0202 の決定 8・`features=autoread`）。
     settings_autoread_name,
     settings_autoread_description,
+    // showcmd の設定の行（#2356・`features=showcmd`・`:set showcmd`）。
+    settings_show_command_name,
+    settings_show_command_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

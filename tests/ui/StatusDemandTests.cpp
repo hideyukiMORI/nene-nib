@@ -49,7 +49,46 @@ constexpr core::DiagnosticCounts counted{2, 1, core::DiagnosticsCount::truncated
                                         core::default_editor_settings().font_size);
     const auto guide =
         core::operation_guide_layout(core::GuideRequest{context, 0}, body, status, dpi);
-    return win32::status_layout_demand(left, status, guide);
+    return win32::status_layout_demand(left, status, guide, false);
+}
+
+// showcmd の字がある frame（#2356）。字がある間は案内が引っ込む（application の guide_context）
+// ので、案内の文脈は hidden で数える。
+[[nodiscard]] std::size_t command_demand_at(std::int32_t width_dips, std::uint32_t dpi,
+                                            StatusLeftState left,
+                                            const core::DiagnosticCounts &counts)
+{
+    const auto status = status_at(width_dips, dpi, counts);
+    const auto body = core::body_layout(status.band.right, status.band.bottom, dpi,
+                                        core::default_editor_settings().font_size);
+    const auto guide = core::operation_guide_layout(
+        core::GuideRequest{core::GuideContext::hidden, 0}, body, status, dpi);
+    return win32::status_layout_demand(left, status, guide, true);
+}
+
+// showcmd の 1 枠（#2356・D170 の (4)）。モードの frame で 8（件数で 9）、録画中と診断の文の frame
+// で 10（件数を含む）。入力行と知らせの frame は書かない。どれも上限 12 に収まる。
+void verify_command_demand()
+{
+    for (const std::uint32_t dpi : {96U, 120U, 144U})
+    {
+        expect(command_demand_at(900, dpi, StatusLeftState::mode, no_counts) == 8 &&
+                   command_demand_at(900, dpi, StatusLeftState::mode, counted) == 9,
+               "showcmd takes the guide's place: 8, or 9 with the count");
+        expect(command_demand_at(900, dpi, StatusLeftState::recording, counted) == 10 &&
+                   command_demand_at(900, dpi, StatusLeftState::diagnostic, counted) == 10,
+               "recording or the diagnostic text with showcmd and the count use 10");
+        expect(command_demand_at(900, dpi, StatusLeftState::message, counted) == 6 &&
+                   command_demand_at(900, dpi, StatusLeftState::command_input, counted) == 5,
+               "the notice and the input line do not write showcmd");
+        for (const auto left :
+             {StatusLeftState::mode, StatusLeftState::recording, StatusLeftState::diagnostic,
+              StatusLeftState::message, StatusLeftState::command_input})
+        {
+            expect(command_demand_at(900, dpi, left, counted) <= win32::status_layout_capacity,
+                   "showcmd never goes over the 12 retained layouts");
+        }
+    }
 }
 
 [[nodiscard]] std::size_t demand_at(std::int32_t width_dips, std::uint32_t dpi,
@@ -123,10 +162,11 @@ void verify_status_demand()
         const auto narrow =
             core::status_bar_layout(core::to_pixels(360, dpi), core::to_pixels(450, dpi), dpi);
         expect(win32::status_layout_demand(StatusLeftState::mode, narrow,
-                                           core::OperationGuideLayout{core::StatusGuideLayout{}}) ==
-                   10,
+                                           core::OperationGuideLayout{core::StatusGuideLayout{}},
+                                           false) == 10,
                "a folded status bar with the guide would use 10");
     }
     verify_status_left_order();
+    verify_command_demand();
 }
 } // namespace nenenib::tests::ui

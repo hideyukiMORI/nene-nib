@@ -12,7 +12,9 @@
 #include "DisplayText.hpp"
 #include "EasyMotionLabels.hpp"
 #include "EditHistory.hpp"
+#include "EditorFeature.hpp"
 #include "ExResult.hpp"
+#include "FeatureCosts.hpp"
 #include "FolderBatch.hpp"
 #include "FolderProgress.hpp"
 #include "FontValueCandidates.hpp"
@@ -51,6 +53,7 @@
 #include "VimMarkEdits.hpp"
 #include "VimMode.hpp"
 #include "VimSearch.hpp"
+#include "VimShownCommand.hpp"
 #include "VimStep.hpp"
 #include "VimVisualRange.hpp"
 #include "VimWantedColumn.hpp"
@@ -1346,11 +1349,11 @@ DocumentView EditorController::active_document_view() const
     return view;
 }
 
-core::GuideContext EditorController::guide_context() const noexcept
+core::GuideContext EditorController::guide_context(bool shown) const noexcept
 {
     if (state_.settings().guide == core::GuideVisibility::hidden ||
         state_.command_input().has_value() || state_.command_message().has_value() ||
-        recording_name().has_value() || state_.composition().has_value())
+        recording_name().has_value() || state_.composition().has_value() || shown)
     {
         return core::GuideContext::hidden;
     }
@@ -1359,6 +1362,45 @@ core::GuideContext EditorController::guide_context() const noexcept
         return core::GuideContext::untouched_untitled;
     }
     return core::GuideContext::other;
+}
+
+std::string EditorController::shown_command()
+{
+    if (state_.mode() != core::EditMode::vim || state_.command_input().has_value() ||
+        !core::feature_enabled(state_.settings(), core::EditorFeature::show_command))
+    {
+        return {};
+    }
+    std::string keys = core::vim_shown_keys(state_.vim(), state_.key_map_pending());
+    return keys.empty() ? shown_visual_size() : keys;
+}
+
+std::string EditorController::shown_visual_size()
+{
+    const core::VimState &vim = state_.vim();
+    if (vim.mode == core::VimMode::normal || vim.mode == core::VimMode::insert)
+    {
+        return {};
+    }
+    const AutosaveId document = state_.autosave_ids().at(state_.active_tab());
+    const std::size_t revision = state_.history().revision();
+    if (!shown_size_.has_value() || !(shown_size_.value().document == document) ||
+        shown_size_.value().revision != revision ||
+        !(shown_size_.value().selection == state_.selection()) ||
+        shown_size_.value().mode != vim.mode || shown_size_.value().wanted != vim.wanted_column)
+    {
+        ++shown_sizes_counted_;
+        shown_size_ = ShownSizeMemo{
+            document,           revision,
+            state_.selection(), vim.mode,
+            vim.wanted_column,  core::vim_visual_size(vim, state_.vim_text(), state_.selection())};
+    }
+    return shown_size_.value().size;
+}
+
+std::size_t EditorController::shown_sizes_counted() const noexcept
+{
+    return shown_sizes_counted_;
 }
 
 core::EditorSettings EditorController::shown_settings() const
@@ -1550,7 +1592,9 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.language = state_.display_language();
     result.mode_label =
         core::mode_label(result.mode, result.vim_mode, insert_paused(state_), result.language);
-    result.guide = core::operation_guide(guide_context(), result.mode, result.language);
+    result.shown_command = shown_command();
+    result.guide = core::operation_guide(guide_context(!result.shown_command.empty()), result.mode,
+                                         result.language);
     // タブの札（#1789）。札が無いときの分岐はこの 1 つ（shown_tab_tip の入口）。
     result.tab_tip = shown_tab_tip();
     // hover の札（ADR 0190 の決定 6）。答えが無いときの分岐はこの 1 つ（shown_hover の入口）。
