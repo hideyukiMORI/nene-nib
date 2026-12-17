@@ -114,15 +114,15 @@ namespace
     item.emplace_back("snippetSupport", core::JsonValue{snippets});
     item.emplace_back("documentationFormat", text_list({"plaintext"}));
     // 確定で `completionItem/resolve` から追加の編集を引く（#2270・ADR 0200 の 2026-12-16 の追補の
-    // 決定 D1・E1）。スイッチ `autoimport` がオンのときだけ、`additionalTextEdits` だけを名乗る
-    // （rust-analyzer はこれで未 import の名前の候補を出す。`detail` などを名乗ると最初の答えから
-    // その欄を外す）。
-    if (auto_import)
-    {
-        core::JsonObject resolve;
-        resolve.emplace_back("properties", text_list({"additionalTextEdits"}));
-        item.emplace_back("resolveSupport", core::JsonValue{std::move(resolve)});
-    }
+    // 決定 D1・E1）。`additionalTextEdits` はスイッチ `autoimport` がオンのときだけ名乗る
+    // （rust-analyzer はこれで未 import の名前の候補を出す）。選んでいる行の説明は resolve で引く
+    // ので（#2347・2026-12-17 の追補）、`documentation` はいつも名乗る。`detail` は名乗らない
+    // （名乗ると rust-analyzer が最初の答えから外し、面の行の右の補足が消える）。
+    core::JsonObject resolve;
+    resolve.emplace_back("properties", auto_import
+                                           ? text_list({"additionalTextEdits", "documentation"})
+                                           : text_list({"documentation"}));
+    item.emplace_back("resolveSupport", core::JsonValue{std::move(resolve)});
     core::JsonObject completion;
     completion.emplace_back("completionItem", core::JsonValue{std::move(item)});
     core::JsonObject hover;
@@ -363,6 +363,7 @@ void read_code_action(ServerAbilities &abilities, const core::JsonObject &capabi
     }
     ServerAbilities abilities{.completion = false,
                               .trigger_characters = {},
+                              .completion_resolve = false,
                               .hover = provided(*capabilities, "hoverProvider"),
                               .definition = provided(*capabilities, "definitionProvider"),
                               .references = provided(*capabilities, "referencesProvider"),
@@ -390,6 +391,10 @@ void read_code_action(ServerAbilities &abilities, const core::JsonObject &capabi
         return abilities;
     }
     abilities.completion = true;
+    const auto resolve = core::json_member(*completion, "resolveProvider");
+    const bool *flag =
+        resolve.has_value() ? std::get_if<bool>(&resolve.value().get().value) : nullptr;
+    abilities.completion_resolve = flag != nullptr && *flag;
     const auto triggers = core::json_member(*completion, "triggerCharacters");
     const auto *list = triggers.has_value()
                            ? std::get_if<core::JsonArray>(&triggers.value().get().value)

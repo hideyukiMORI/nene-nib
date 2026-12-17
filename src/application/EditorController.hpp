@@ -18,7 +18,10 @@
 #include "CompletionEditPlan.hpp"
 #include "CompletionEntry.hpp"
 #include "CompletionList.hpp"
+#include "CompletionNoteAnswer.hpp"
 #include "CompletionNoteText.hpp"
+#include "CompletionNoteTick.hpp"
+#include "CompletionNoteTimer.hpp"
 #include "CompletionOpening.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionStep.hpp"
@@ -1382,6 +1385,21 @@ class EditorController final
     // 補完の面で選んでいる行の説明の欄（#2337・EditorControllerCompletion.cpp）。
     void settle_completion_note();
     [[nodiscard]] const core::CompletionEntry *chosen_completion_entry() const;
+    // 選んでいる行の説明を `completionItem/resolve` で引く（#2347・ADR 0200 の 2026-12-17 の
+    // 追補・EditorControllerCompletionResolve.cpp）。意図の出口（いちばん外の意図だけ）で選んでいる
+    // 行が変わったら、飛んでいる頼みを取り消して落ち着きの待ちを張り直す（settle_note_wait）。
+    // 待ちが切れた合図で、その行だけを頼む（accept(CompletionNoteTick)）。答えは
+    // take_completion_note が同じ面の同じ項目の候補に足す。
+    void accept(const CompletionNoteTick &);
+    void settle_note_wait();
+    void cancel_note_resolve(const core::JsonValue *keep);
+    [[nodiscard]] std::optional<std::int64_t>
+    note_resolve_flying(LanguageServerSlot slot, const core::JsonValue *item) const;
+    void take_completion_note(const PendingLspRequest &request, const core::LspResponse &response);
+    [[nodiscard]] const CompletionNoteAnswer *
+    note_answer_of(const core::CompletionEntry &entry) const;
+    [[nodiscard]] bool note_wanted(const core::CompletionEntry &entry) const;
+    [[nodiscard]] std::string_view note_detail(const core::CompletionEntry &entry) const;
     [[nodiscard]] bool signature_allowed() const;
     [[nodiscard]] bool invoke_signature_help();
     [[nodiscard]] std::optional<core::LspSignature> shown_signature(const EditorFrame &frame) const;
@@ -2328,8 +2346,8 @@ class EditorController final
                                 std::span<const core::VimBlockEdit> pieces);
     // 意図の出口: 文書・モードが変わったか、キャレットが全部の場所の外なら終わる。
     void settle_snippet();
-    // 意図の出口の補完の面（settle_completion）と穴埋め（settle_snippet）の 2 つ（apply の長さの
-    // 上限のため 1 行にまとめた）。
+    // 意図の出口の補完の面（settle_completion）と穴埋め（settle_snippet）と説明の落ち着きの待ち
+    // （settle_note_wait・#2347）の 3 つ（apply の長さの上限のため 1 行にまとめた）。
     void settle_completion_and_snippet();
     // Vim の engine の補完の確定（index は engine の語の位置）の前に、確定で入る候補と語の頭を引く
     // （スニペットか追加の編集を持つ候補か、追加の編集を resolve で引く候補だけ・#2270）。
@@ -2420,6 +2438,11 @@ class EditorController final
     [[nodiscard]] core::CompletionEntry resolved_entry(core::CompletionEntry entry);
     // 席 slot に時間切れの後の resolve が答えを待つ列に残っている（その間は頼まない）。
     [[nodiscard]] bool resolve_overdue(LanguageServerSlot slot) const;
+    // 確定で待つ resolve の id（飛んでいる同じ項目の説明の resolve
+    // か、新しく送ったもの・#2347）と、 待ちの時間切れの後始末。
+    [[nodiscard]] std::optional<std::int64_t>
+    commit_resolve_id(LanguageServerSlot slot, const std::shared_ptr<const core::JsonValue> &item);
+    void resolve_timed_out(LanguageServerSlot slot, std::int64_t id);
     // Vim の INSERT の確定の resolve（#2270・段 R2）。再生の中・矩形の INSERT では頼まず、録画中に
     // 届いた字を消す編集は外す（本体だけ）。chosen_vim_row（語の前）と begin_vim_snippet（確定の
     // 確かめの後）が呼ぶ。
@@ -3205,6 +3228,13 @@ class EditorController final
     // この意図が頼むタブの札の待ちのタイマー（EditorDelivery.tab_tip_timer・#1789）。apply の
     // 入口で空に戻し、札の段を変える所（帯の hover・合図・入口の消す 1 か所）だけが置く。
     std::optional<TabTipTimer> tab_tip_timer_;
+    // 補完の説明の落ち着きの待ち（#2347）。completion_note_timer_ はこの意図が頼むタイマー（入口で
+    // 空にし、出口の settle_note_wait だけが置く）、completion_note_seen_ は前の意図の出口で選んで
+    // いた行（面の通し番号と項目の JSON・面が無い・選んでいない行は 0 と nullptr）、
+    // completion_note_armed_ は待ちを張らせて合図がまだ来ていないこと。
+    std::optional<CompletionNoteTimer> completion_note_timer_;
+    std::pair<std::uint64_t, std::shared_ptr<const core::JsonValue>> completion_note_seen_{};
+    bool completion_note_armed_ = false;
     // 最後に届いたキャレットの動きの進み（ADR 0192 の決定 3）。CaretMotionTick だけが置き、
     // frame が写す。
     core::CaretMotionClock caret_motion_clock_{};

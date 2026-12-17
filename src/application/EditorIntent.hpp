@@ -29,6 +29,7 @@
 #include "CloseTab.hpp"
 #include "CommandText.hpp"
 #include "CommitText.hpp"
+#include "CompletionNoteTick.hpp"
 #include "ComposeText.hpp"
 #include "CopyTabName.hpp"
 #include "CycleFinderPreview.hpp"
@@ -184,5 +185,5 @@ using EditorIntent = std::variant<
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen>;
+    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick>;
 } // namespace nenenib::application

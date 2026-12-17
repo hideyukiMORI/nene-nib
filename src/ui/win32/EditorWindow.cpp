@@ -5,6 +5,7 @@
 #include "CancelComposition.hpp"
 #include "CaretMotionTick.hpp"
 #include "CommitText.hpp"
+#include "CompletionNoteTick.hpp"
 #include "DeliveryFacts.hpp"
 #include "DeliveryStep.hpp"
 #include "DeliverySteps.hpp"
@@ -258,6 +259,10 @@ void EditorWindow::receive_timer(WPARAM word)
     case WindowTimer::idle_play:
         send_idle_play_tick();
         return;
+    case WindowTimer::completion_note:
+        KillTimer(window_, word);
+        send(application::CompletionNoteTick{});
+        return;
     }
 }
 
@@ -400,6 +405,9 @@ void EditorWindow::delivery_step(DeliveryStep step, PaneArrangement previous_lay
         return;
     case DeliveryStep::follow_idle_play_timer:
         follow_idle_play_timer(window_, delivery.idle_play_timer);
+        return;
+    case DeliveryStep::follow_completion_note_timer:
+        follow_completion_note_timer(window_, delivery.completion_note_timer);
         return;
     case DeliveryStep::announce_font_size:
         announce_settings(delivery);

@@ -149,11 +149,12 @@ constexpr std::size_t typed_limit = 1024;
 // 選ばずに出し、Tab はいちばん上の候補で確定し、Enter は確定しない。選んでいる位置 selected は
 // 先頭のまま（Tab と行の名指しの無い確定が読む）。
 // 説明の欄の元が同じ候補か（#2337・整えた覚えを使い回すか）。
+// detail は説明の欄に使う `detail`（候補のもの・無ければ説明の resolve の答えのもの・#2347）。
 [[nodiscard]] bool same_note_source(const core::CompletionEntry &kept,
-                                    const core::CompletionEntry &entry)
+                                    const core::CompletionEntry &entry, std::string_view detail)
 {
-    return kept.label == entry.label && kept.source == entry.source &&
-           kept.detail == entry.detail && kept.documentation.text == entry.documentation.text &&
+    return kept.label == entry.label && kept.source == entry.source && kept.detail == detail &&
+           kept.documentation.text == entry.documentation.text &&
            kept.documentation.markdown == entry.documentation.markdown &&
            std::ranges::equal(kept.additional_edits, entry.additional_edits,
                               [](const core::LspTextEdit &left, const core::LspTextEdit &right)
@@ -1728,9 +1729,9 @@ std::optional<CompletionView> EditorController::completion_view() const
     }
     if (view.selected < count)
     {
-        view.note = completion_note_.has_value() &&
-                            same_note_source(completion_note_.value().first,
-                                             session.entries.at(session.shown.at(session.selected)))
+        const auto &chosen = session.entries.at(session.shown.at(session.selected));
+        view.note = completion_note_.has_value() && same_note_source(completion_note_.value().first,
+                                                                     chosen, note_detail(chosen))
                         ? completion_note_.value().second
                         : nullptr;
     }
@@ -1761,13 +1762,17 @@ void EditorController::settle_completion_note()
     }
     const std::pair languages{walked_language(state_), state_.display_language()};
     if (completion_note_.has_value() && languages == completion_note_languages_ &&
-        same_note_source(completion_note_.value().first, *chosen))
+        same_note_source(completion_note_.value().first, *chosen, note_detail(*chosen)))
     {
         return;
     }
+    // 説明の欄の元は候補の写しで、`detail` だけ説明の resolve の答えで補う（#2347・候補の列には
+    // 書かない）。
+    core::CompletionEntry source = *chosen;
+    source.detail = std::string{note_detail(*chosen)};
     completion_note_languages_ = languages;
-    completion_note_ =
-        std::pair{*chosen, core::completion_note_text(*chosen, languages.first, languages.second)};
+    auto text = core::completion_note_text(source, languages.first, languages.second);
+    completion_note_ = std::pair{std::move(source), std::move(text)};
     ++completion_notes_made_;
 }
 } // namespace nenenib::application

@@ -342,6 +342,8 @@ bool EditorController::request_completion(std::uint64_t session,
     {
         return false;
     }
+    // 列を頼み直す間は選んだ行の説明を頼まない（#2347・答えで列が作り直される）。
+    cancel_note_resolve(nullptr);
     const LanguageServerDocument &document = active_document_of(slot.value());
     auto params = position_params(document.uri, request_position(slot.value()));
     params.emplace_back("context", completion_context(trigger));
@@ -559,8 +561,10 @@ void EditorController::receive_answer(LanguageServerSlot slot, const PendingLspR
         return;
     // 補完の確定の待ちで時間切れになった resolve に遅れて届いた答え（誤りの答え・取り消しの答えを
     // 含む・#2270）。確定はもう本体だけで済んでいるので捨てる。答えを待つ列からは外れたので、この
-    // 席はまた確定で resolve を頼む。
+    // 席はまた確定で resolve を頼む。選んでいる行の説明の resolve（文脈 LspNoteContext・#2347）の
+    // 答えは、同じ面の同じ候補に足す（take_completion_note・ほかは捨てる）。
     case LspRequestKind::completion_resolve:
+        take_completion_note(request, response);
         return;
     }
     state_ = state_.with_language_answers(std::move(answers));

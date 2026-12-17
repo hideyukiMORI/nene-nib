@@ -1,5 +1,6 @@
 #pragma once
 
+#include "CompletionNoteTimer.hpp"
 #include "IdlePlay.hpp"
 #include "IdlePlayTimer.hpp"
 #include "MapTimer.hpp"
@@ -22,8 +23,9 @@ namespace nenenib::ui::win32
 // 鍵を積んだ間だけの 1 回）、tab_tip はタブの札の待ち（#1789・タブに載せた間だけの 1 回）、
 // caret_motion はキャレットの動きの合図（ADR 0192 の決定 3・動いている間だけ）、settings_choice は
 // 設定の選ぶ欄の一覧の頭文字の 1 秒（#1926・一覧へ字を送るたびに張り直す 1 回）、idle_play は
-// 起動画面の放置の合図（ADR 0203 の決定 1・数える場面の間だけの 30 秒おき）。増えたら下の switch が
-// 落ちる（CPP-002）。
+// 起動画面の放置の合図（ADR 0203 の決定 1・数える場面の間だけの 30 秒おき）、completion_note は
+// 補完の面で選んでいる行の落ち着きの待ち（#2347・選んでいる行が変わるたびに張り直す 1 回）。
+// 増えたら下の switch が落ちる（CPP-002）。
 enum class WindowTimer : UINT_PTR
 {
     selection = 1,
@@ -35,6 +37,7 @@ enum class WindowTimer : UINT_PTR
     caret_motion = 7,
     settings_choice = 8,
     idle_play = 9,
+    completion_note = 10,
 };
 
 // 自動退避の合図の間隔（D47 の 30 秒）。時刻は読まず、OS のタイマーに数えさせる。
@@ -58,6 +61,11 @@ inline constexpr UINT settings_choice_typing_milliseconds = 1'000;
 // タブの札の待ち（#1789）の既定。OS の載せの待ち時間（SPI_GETMOUSEHOVERTIME）が読めないときの
 // Windows の既定の 400 ms。
 inline constexpr UINT default_tab_tip_milliseconds = 400;
+
+// 補完の面で選んでいる行の落ち着きの待ち（#2347・ADR 0200 の 2026-12-17 の追補の 100 ms）。
+// 矢印を押し続ける間（鍵の繰り返しは約 33 ms おき）は張り直しが続いて切れない。時刻は読まず、OS の
+// タイマーに数えさせる。
+inline constexpr UINT completion_note_settle_milliseconds = 100;
 
 // キャレットの動きの合図の間隔（ADR 0192 の決定 3）。OS のタイマーの最小（USER_TIMER_MINIMUM）の
 // 10 ms。経過は合図の間隔で数えず、時計の port で測る。
@@ -123,6 +131,7 @@ using IdlePlayStep = std::pair<std::uint32_t, std::uint32_t>;
     case WindowTimer::caret_motion:
     case WindowTimer::settings_choice:
     case WindowTimer::idle_play:
+    case WindowTimer::completion_note:
         return timer;
     }
     return std::nullopt;
@@ -187,6 +196,27 @@ inline void follow_idle_play_timer(HWND window,
         return;
     case application::IdlePlayTimer::stop:
         static_cast<void>(KillTimer(window, std::to_underlying(WindowTimer::idle_play)));
+        return;
+    }
+}
+// controller が頼んだ補完の説明の落ち着きの待ちのタイマーを張る・外す（#2347）。start は張り直しで
+// 待ちを数え直す。頼みが無ければ何もしない。
+inline void
+follow_completion_note_timer(HWND window,
+                             std::optional<application::CompletionNoteTimer> request) noexcept
+{
+    if (!request.has_value())
+    {
+        return;
+    }
+    switch (request.value())
+    {
+    case application::CompletionNoteTimer::start:
+        static_cast<void>(SetTimer(window, std::to_underlying(WindowTimer::completion_note),
+                                   completion_note_settle_milliseconds, nullptr));
+        return;
+    case application::CompletionNoteTimer::stop:
+        static_cast<void>(KillTimer(window, std::to_underlying(WindowTimer::completion_note)));
         return;
     }
 }
