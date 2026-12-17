@@ -26,6 +26,21 @@ namespace
     }
     std::unreachable();
 }
+// showcmd の枠（#2356）。モードを描く左側の状態でだけ書く（入力行と知らせの frame は書かない）。
+[[nodiscard]] std::size_t command_demand(StatusLeftState left) noexcept
+{
+    switch (left)
+    {
+    case StatusLeftState::command_input:
+    case StatusLeftState::message:
+        return 0;
+    case StatusLeftState::mode:
+    case StatusLeftState::recording:
+    case StatusLeftState::diagnostic:
+        return 1;
+    }
+    std::unreachable();
+}
 } // namespace
 
 StatusLeftState status_left_of(const StatusLeftInputs &inputs) noexcept
@@ -59,7 +74,7 @@ StatusLeftState status_left_state(const application::EditorFrame &frame) noexcep
 }
 
 std::size_t status_layout_demand(StatusLeftState left, const core::StatusBarLayout &status,
-                                 const core::OperationGuideLayout &guide) noexcept
+                                 const core::OperationGuideLayout &guide, bool command) noexcept
 {
     std::size_t items = 0;
     for (const auto &item : status.items)
@@ -69,6 +84,6 @@ std::size_t status_layout_demand(StatusLeftState left, const core::StatusBarLayo
     items += core::width_of(status.diagnostics) > 0 ? 1 : 0;
     const auto *const shown = std::get_if<core::StatusGuideLayout>(&guide);
     const std::size_t guide_demand = shown == nullptr ? 0 : shown->rows.size() * 2;
-    return left_demand(left) + items + guide_demand;
+    return left_demand(left) + items + guide_demand + (command ? command_demand(left) : 0);
 }
 } // namespace nenenib::ui::win32

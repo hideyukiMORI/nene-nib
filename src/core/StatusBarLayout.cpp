@@ -34,6 +34,8 @@ constexpr std::int32_t server_width_dips = 168;
 // 28 DIP で終わるので重ならない。
 constexpr std::int32_t display_gap_dips = 2;
 constexpr std::int32_t display_width_dips = 24;
+// showcmd の欄と右の文（行と桁の文か表示形式の印）の間（#2356・採用案の絵の 10 px）。
+constexpr std::int32_t command_gap_dips = 10;
 
 [[nodiscard]] LayoutRect toggle_box(std::int32_t band_top, std::int32_t band_height,
                                     std::uint32_t dpi) noexcept
@@ -214,9 +216,27 @@ StatusBarLayout status_bar_fitted(const StatusBarLayout &layout, std::uint32_t d
     return fitted;
 }
 
-LayoutRect status_after_mode(const StatusBarLayout &fitted, std::int32_t left, bool marked) noexcept
+LayoutRect status_command_area(const StatusBarLayout &fitted, std::uint32_t dpi,
+                               StatusTextWidths widths, bool marked) noexcept
 {
-    const auto right = marked ? fitted.display.left : fitted.items.at(0).left;
+    const auto &position = fitted.items.front();
+    const auto right = (marked && width_of(fitted.display) > 0 ? fitted.display.left
+                                                               : position.right - widths.position) -
+                       to_pixels(command_gap_dips, dpi);
+    const auto left = right - to_pixels(status_command_width_dips, dpi);
+    const auto limit = fitted.mode.left + widths.mode + to_pixels(status_text_gap_dips, dpi);
+    if (width_of(position) <= 0 || left < limit)
+    {
+        return LayoutRect{position.left, fitted.band.top, position.left, fitted.band.bottom};
+    }
+    return LayoutRect{left, fitted.band.top, right, fitted.band.bottom};
+}
+
+LayoutRect status_after_mode(const StatusBarLayout &fitted, std::int32_t left, bool marked,
+                             const LayoutRect &command) noexcept
+{
+    const auto beside = marked ? fitted.display.left : fitted.items.at(0).left;
+    const auto right = width_of(command) > 0 ? std::min(beside, command.left) : beside;
     return LayoutRect{left, fitted.band.top, std::max(left, right), fitted.band.bottom};
 }
 

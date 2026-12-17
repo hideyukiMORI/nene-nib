@@ -778,6 +778,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_autoread_description,
      "開いているファイルが外で書き換わったら、未保存の変更が無ければ聞かずに読み直す（オフでも"
      "保存する時には聞く）"},
+    {UiMessage::settings_show_command_name, "打ちかけの鍵の表示"},
+    {UiMessage::settings_show_command_description,
+     "Vim のモードで、打ちかけの鍵（2d・\"a など）と VISUAL の大きさをステータスバーの右に出す"},
     {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
     {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
     {UiMessage::notice_text_drop_too_large, "文字を落とした結果は {0} までです"},

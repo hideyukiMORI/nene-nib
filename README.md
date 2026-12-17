@@ -248,6 +248,11 @@ records in `docs/quality/`.
     `Backspace` keys follow `expandtab` and `softtabstop` as in Vim (#1991).
   - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
     the INSERT arrows cross to the next or previous line, as in Vim (#2213). *New in 1.4.0*: it is saved in `settings.v8` (a command that cannot be saved is refused).
+  - *new in 1.5.0*: `showcmd` (`sc`, on by default as in Vim) shows the pending keys of NORMAL and VISUAL
+    (`2d` `"a` `^W`, as Vim writes them, also while a `map` waits for its left side) and the VISUAL size (`5`,
+    `2-6` for 2 characters in 6 bytes, `3` lines, `3x5` for a block) at the right of the status bar, left of the
+    line and column; the status bar guide steps aside while it shows. `:set noshowcmd` or **Show Pending Keys**
+    in **Settings** turns it off (`features=no_showcmd`) (#2356).
 
   Basic Ex `:w`, `:q`, `:q!`, `:wq`, `:x` and `:{N}` work on the current tab. `:q` refuses unsaved changes;
   `:wq` always writes, while `:x` writes only changes. These saves accept filenames: `:w name` names an
