@@ -267,6 +267,8 @@ VS Code の列は、公式の文書と Emmet の拡張のソース（下の出�
 
 ## 8. hide に聞くこと
 
+**答え（2026-12-18・D177）: 1 と 2 は VS Code と同じを既定にし、設定でもう片方を選べるようにする。3 はおすすめどおり（Vue・Svelte オン、JSX・TSX オフ）。** §2 の表と「Tab で広げる条件」は、設定でオンにする厳しい形の仕様として残す。既定の形は段 2b の席が VS Code の `isValidLocationForEmmetAbbreviation` に合わせて表を書き直す。設定は `features=` の名前 2 つ（案: `emmetstrict`・`emmetfirst`、どちらも既定オフ）を §3 に足す。下はそのときの問い。
+
 1. **Tab で広げる線を VS Code より厳しくするか。**
    - 決めること: 文章の途中の語（`<p>Use a` の `a`）や、HTML のタグの名前でない語（`hello`）の後の Tab を、広げずにふつうの Tab にするか。
    - VS Code は両方とも広げる（`<a href="">` や `<hello></hello>` になる）。

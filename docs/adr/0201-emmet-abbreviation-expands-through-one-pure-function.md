@@ -49,4 +49,4 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 5. **跳び先は穴埋めに載せる。** `emmet_expanded` は本文と跳び先の列（`LspSnippetStop` と同じ形・上流の番号の順・最後の場所は VS Code の `addFinalTabStop` と同じ規則で、仮の値を持たない最大の番号の跳び先。本文の終わりには足さない。`p` `ul>li` は跳び先が 1 つなので穴埋めを始めず、中の Tab は字下げのまま）を返し、controller は段 1 の `replace` の後に `begin_snippet` を呼ぶ（`insert_placed_snippet` は字下げが 2 重になるので通さない）。跳び先が `lsp_snippet_stop_limit` を越える・`snippets` がオフ・録画中なら段 1 と同じく最初の跳び先に置くだけ。
 6. **段。** 2a 跳び先 → 2b 通常モードの鍵とスイッチ → 2c Vim の `Ctrl+Y ,` → 2d 選択を包む（F1 の操作・名前の変更と同じ入力行）→ 2e `@-` `@N` と `href` → 2f JSX / TSX / Vue / Svelte。段 3（CSS）は別の Issue。
 
-未決（hide に聞く）: Tab の線を VS Code より厳しくするか・HTML の言語サーバーの面が出ている間の記号を含む記法の Tab・JSX / TSX / Vue / Svelte の既定。
+hide の答え（2026-12-18・D177）: Tab の線と、補完の面が出ている間の Tab は VS Code と同じを既定にし、上の決定の厳しい線と「記号を含む記法は Emmet が先」は `features=` の名前で選べる形にする（どちらも既定オフ）。JSX / TSX は既定オフ、Vue / Svelte は既定オン。
