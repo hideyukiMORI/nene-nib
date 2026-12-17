@@ -6,7 +6,8 @@
 //   1. 落ちない・止まらない（ASan / UBSan と CTest の TIMEOUT）
 //   2. 結果は成功か閉じた失敗で、報せの文字列は空でない妥当な UTF-8（例外は出ない）
 //   3. ファイルの替え玉への書き込みは、確定した行の名前が core の Ex の名前の表の `write` `wq`
-//      `xit` `exit` `saveas` `update`（最短の略称以上・範囲の前置きなし）のときだけ 1 回まで。
+//      `xit` `exit` `saveas` `update` `wall` `wqall`
+//      `xall`（最短の略称以上・範囲の前置きなし）のときだけ 1 回まで。
 //      設定の替え玉への書き込みは名前が `colorscheme` か `set` のときだけ 1 回まで。検索の行と
 //      取消は 0 回
 //   4. 補完（Tab / Shift+Tab）と履歴の歩きをランダムな位置で押しても、入力行は妥当な UTF-8 で、
@@ -432,13 +433,16 @@ constexpr std::array<std::string_view, 5> documents{
 // 不変量 3 の許しは core の Ex の名前の表（`src/core/ExResult.cpp` の `document_names` と
 // `evaluate_ex` の入口）に寄せる。表は core の無名名前空間にあるので、名前と最短の長さを写す。
 // 表が変わったらここも直す（`:e` は edit で、`exit` の前方一致として許さない）。
-constexpr std::array<std::pair<std::string_view, std::size_t>, 6> file_writers{{
+constexpr std::array<std::pair<std::string_view, std::size_t>, 9> file_writers{{
     {"write", 1},
     {"wq", 2},
     {"xit", 1},
     {"exit", 3},
     {"saveas", 3},
     {"update", 2},
+    {"wall", 2},
+    {"wqall", 3},
+    {"xall", 2},
 }};
 
 // core と同じく両端の空白だけを外す（`:` は外さない。`::w` は core でも名前にならない）。
@@ -807,10 +811,23 @@ void verify_controller_trials()
     }
 }
 
-// 窓を閉じる Ex は最後のタブで closing の印を立てるだけで、タブも本文も残る（D22）。
+// 窓を閉じる Ex は最後のタブで closing の印を立てるだけで、タブも本文も残る（D22）。`:qa` の族は
+// タブを閉じずに窓を閉じる頼みを立てる（D160 の 1・#2202）。
 void verify_closing_commands_only_mark()
 {
-    for (const std::string_view command : {"q", "quit!", "wq", "x", "exit", "qa", "qa!", "quitall"})
+    for (const std::string_view command : {"qa", "qa!", "quitall"})
+    {
+        Editing editing;
+        open_vim_document(editing, "abc");
+        static_cast<void>(editing.controller().apply(app::VimKeyPress{core::VimCharacter{U':'}}));
+        static_cast<void>(editing.controller().apply(app::CommandText{std::string(command)}));
+        const auto submitted = editing.controller().apply(app::SubmitCommand{});
+        const auto frame = editing.controller().frame();
+        expect(!submitted.closing && submitted.window_quit.has_value() && frame.tabs.size() == 1 &&
+                   vim_body(frame) == "abc",
+               "a quit all Ex command only asks to close the window and keeps the tab");
+    }
+    for (const std::string_view command : {"q", "quit!", "wq", "x", "exit"})
     {
         Editing editing;
         open_vim_document(editing, "abc");

@@ -30,13 +30,14 @@ Right-click a tab (or the × on it) to open the following menu. It is the same i
 | **Copy File Name** | Copies the file name to the clipboard. |
 | **Save** | Saves changes to the file in that tab. |
 | **Save As** | Saves the document in that tab with another name. |
+| **Save All** | Saves every named tab with unsaved changes, without switching tabs (the same as `:wa` in Vim mode). It works on every tab, whichever tab you open the menu on. *new in 1.5.0* |
 | **Close Tab** | Closes that tab. |
 | **Close Other Tabs** | Closes every tab except that one. |
 | **Close Tabs to the Right** | Closes the tabs to the right of that tab. |
 
 - An **Untitled** tab has no path, so **Reveal in File Explorer**, **Copy Path**, and **Copy File Name** are dimmed and cannot be chosen.
 - When you close several tabs at once, Nib asks whether to save each tab that has unsaved changes. If you choose **Cancel**, Nib stops closing tabs.
-- You cannot open this menu from the keyboard (`Shift+F10` and the Menu key open the right-click menu of the text). **Reveal in File Explorer**, **Copy Path**, **Copy File Name**, **Close Other Tabs**, and **Close Tabs to the Right** can also be run on the current tab from **All Commands** (`F1`).
+- You cannot open this menu from the keyboard (`Shift+F10` and the Menu key open the right-click menu of the text). **Reveal in File Explorer**, **Copy Path**, **Copy File Name**, **Close Other Tabs**, and **Close Tabs to the Right** can also be run on the current tab from **All Commands** (`F1`). **Save All** is in **All Commands** (`F1`) too (it has no key).
 
 ### Tabs when you start Nib again
 

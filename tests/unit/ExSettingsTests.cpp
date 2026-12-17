@@ -558,8 +558,8 @@ void verify_command_completions()
     line = line.edited(CommandEdit::home);
     expect(!line.completion_index().has_value(), "manual movement resets completion");
     const auto first = core::CommandLine::empty().edited(CommandEdit::complete_previous);
-    // 名前だけの候補の末尾は文書の命令の最後の `saveas`（ADR 0067）。
-    expect(first.text() == "saveas", "backwards completion starts at the last command");
+    // 名前だけの候補の末尾は文書の命令の最後の `xall`（ADR 0067・#2202）。
+    expect(first.text() == "xall", "backwards completion starts at the last command");
     expect(core::command_completions("set f") == completion_set_f, "option prefix");
     const auto unknown = core::CommandLine::empty().inserted("unknown").value();
     expect(unknown.edited(CommandEdit::complete_next).text() == "unknown",
@@ -1932,7 +1932,10 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "xit",
                                                           "exit",
                                                           "update",
-                                                          "saveas"};
+                                                          "saveas",
+                                                          "wall",
+                                                          "wqall",
+                                                          "xall"};
 const auto completion_themes = expected_theme_commands();
 
 std::vector<std::string> expected_all_commands()

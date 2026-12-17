@@ -216,6 +216,9 @@ enum class UiMessage : std::uint16_t
     // 外の変更を確かめる（#2327・ADR 0202 の決定 8・`:checktime`）。
     operation_check_outside_changes_name,
     operation_check_outside_changes_description,
+    // すべて保存（#2202・施主決定 D160 の 4）。
+    operation_save_all_name,
+    operation_save_all_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -688,6 +691,17 @@ enum class UiMessage : std::uint16_t
     notice_outside_diverged,
     notice_outside_missing,
     notice_outside_returned,
+    // すべてのタブを書く道（#2202・ADR 0056 の 2026-12-08 の追補）の知らせ。書いたタブの数（{0}・F1
+    // の操作「すべて保存」の成功）・書くタブが無い・外で変わったので書かなかったタブ（{0} は
+    // ファイル名・書けなかった最初のタブの文で、後ろに notice_others が付く）。F1 とタブのメニュー
+    // から来たときの、名前の無いタブ（{0} は帯の 1 始まりの番号）・書けなかったタブ・今の文字コード
+    // で書けない字があるタブ（{0} はファイル名・`:wa` は Vim の報せの形のまま）。
+    notice_tabs_written,
+    notice_tabs_none_unsaved,
+    notice_tab_outside_kept,
+    notice_tab_untitled_kept,
+    notice_tab_unwritten,
+    notice_tab_unencodable,
     // 起動画面を放置したときの遊びの演出の設定の行（ADR 0203 の決定 7.1・#2205）。
     settings_idle_play_name,
     settings_idle_play_description,

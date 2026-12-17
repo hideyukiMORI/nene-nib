@@ -3,6 +3,9 @@
 #include "AutosaveId.hpp"
 #include "OutsideChange.hpp"
 #include "SaveDocument.hpp"
+#include "SaveEveryTab.hpp"
+
+#include <optional>
 
 namespace nenenib::application
 {
@@ -16,5 +19,8 @@ struct OutsideQuestion
     OutsideChange change;
     AutosaveId document;
     SaveDocument save;
+    // すべてのタブを書く道（#2202）で見ているタブに立てた問いなら、その続き。ui は答えが取消で
+    // なければ、答えの意図の後にこれを送る（取消なら残りも書かない）。
+    std::optional<SaveEveryTab> rest = std::nullopt;
 };
 } // namespace nenenib::application

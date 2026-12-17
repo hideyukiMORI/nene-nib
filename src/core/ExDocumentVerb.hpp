@@ -23,6 +23,11 @@ enum class ExDocumentVerb : std::uint8_t
     reload,
     // `:checkt[ime]`（#2327・ADR 0202 の決定 8）。開いているタブのファイルが外で変わっていないかを
     // 裏で確かめる（窓が前面に戻ったときと同じ確かめ）。
-    check_outside
+    check_outside,
+    // `:wa[ll]` と `:wqa[ll]` `:xa[ll]`（#2202・ADR 0056 の 2026-12-08 の追補）。名前のある未保存の
+    // タブを切り替えずに全部書き、write_quit_tabs は残りが無ければ窓を閉じる。`!` は同じ条件（Nib
+    // には readonly の設定が無く、外の変更の確かめも飛ばさない・施主決定 D160）。
+    write_tabs,
+    write_quit_tabs
 };
 } // namespace nenenib::core
