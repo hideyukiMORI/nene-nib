@@ -22,6 +22,7 @@
 #include "CompletionEntry.hpp"
 #include "CompletionFace.hpp"
 #include "CompletionGhost.hpp"
+#include "CompletionNoteView.hpp"
 #include "CompletionRowView.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionSource.hpp"
@@ -234,6 +235,7 @@ constexpr std::size_t typed_limit = 1024;
 void narrow(CompletionSession &session, std::string_view typed)
 {
     session.shown = core::completion_matches(session.entries, typed);
+    session.narrowed.assign(typed);
     session.selected = 0;
     session.first = 0;
     session.stepped = false;
@@ -1695,12 +1697,23 @@ std::optional<CompletionView> EditorController::completion_view() const
                         .first = session.first,
                         .total = session.shown.size(),
                         .detailed = session.detailed,
-                        .origin_column = state_.text().position_of(session.origin).column};
+                        .origin_column = state_.text().position_of(session.origin).column,
+                        .note = std::nullopt};
     view.rows.reserve(count);
     for (std::size_t index = 0; index < count; ++index)
     {
         const auto &entry = session.entries.at(session.shown.at(session.first + index));
-        view.rows.push_back(CompletionRowView{entry.label, entry.detail, entry.source});
+        view.rows.push_back(
+            CompletionRowView{entry.label, entry.detail, entry.source, entry.kind,
+                              core::completion_label_hits(session.narrowed, entry.label)});
+    }
+    if (view.selected < count)
+    {
+        const auto &chosen = session.entries.at(session.shown.at(session.selected));
+        if (!chosen.detail.empty() || !chosen.documentation.empty())
+        {
+            view.note = CompletionNoteView{chosen.detail, chosen.documentation};
+        }
     }
     return view;
 }

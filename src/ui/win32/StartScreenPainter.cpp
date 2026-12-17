@@ -447,6 +447,8 @@ PaletteRowLayouts::TextLayout StartScreenPainter::made(std::string_view text, Te
     {
     case PaletteTextRole::plain:
     case PaletteTextRole::trailing:
+    case PaletteTextRole::marked:
+    case PaletteTextRole::wrapped:
         return layout;
     case PaletteTextRole::trimmed:
         break;

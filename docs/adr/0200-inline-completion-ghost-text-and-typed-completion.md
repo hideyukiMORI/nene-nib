@@ -260,3 +260,30 @@ D152 の順の「あいまいな絞り込み」。棚卸し（#2235）の差の 
 
 - `nib_tests --completion-face` の `CompletionFuzzyTests.cpp`: 点の表（CamelCase・`_` の後・大小・続いた字が語の頭より重い・1 字目は語の頭だけ・貪欲にしない・UTF-8 の境目・上限の前後）と範囲、面の順（前方一致が列の順のまま上・点の降順・同じ点は位置の順・2 回同じ答え）、升の上限を使い切った後の答え（前方一致は残る）、通常モードの面の道（あいまいな候補が前方一致の下に出る・ゴーストは前方一致の行だけ・あいまいな行の確定）。`--completion-face` の `QuickSuggestTests.cpp` に、前方一致の行が打った綴りの 1 つだけならあいまいな行があっても閉じる試験。`--completion-face` の `VimInsertCompletionTests.cpp` に、Vim の Ctrl-n の列に後から届いた答えのうち、前方一致でない候補（`myArray`）が混ざらない試験。
 - 費用（参考値・2026-12-17・同じ機械でほかの席のビルドが走る混んだ中・`clang-cl /O2` の小さな probe `D:/NeNeNib/temp/2328/probe/`・`completion_matches` と同じ輪）。ふつうの形（ASCII の識別子 5,000 件・20〜30 バイト・中央値 101 回）は、当たり 0 件（`zq`）108 µs・`g` 144 µs（511 件）・`gUN` 120 µs・`usrnm` 145 µs（前方一致だけは約 10〜45 µs）。最悪の形（5,000 件が全部あいまいに当たる・`x_aaa…` に `aa…`・中央値 41 回）は、上限が無い版で打った字 2・候補 50 字が 2.7 ms・11 字と 128 字が 21 ms・32 字と 128 字が 55 ms（独立レビューの計測では上限 64 / 256 の版で 11 字・252 字が 36〜39 ms、64 字・252 字が 195 ms）、14 万升の上限の後は 0.69 ms・0.41 ms・0.36 ms、上限を超える 64 字は 0.03 ms。点を付ける道は確保をしない（打った字と候補を積んだ配列に割り、表は 2 行だけ）。
+
+## 追補（2026-12-17・#2337・D176 の (1)）: 補完の面の種類の短い単語・当たった字の強調・説明の欄
+
+hide の決め（D176 の (1)・案の絵 `D:/NeNeNib/outputs/20261217/design/sheet.png` と `project/Main.dc.html`・`CompletionNarrow.dc.html`）を補完の面に入れる。#2328 の追補の決定 6（当たった字は frame に載せない）と限界の「当たった字は描かない」をこの追補で置き換える。
+
+### 決定
+
+1. **種類は core の表 1 つ。** 閉じた `core::CompletionKind`（`function` `type` `variable` `constant` `module` `keyword` `word` `snippet`）。LSP の `CompletionItemKind`（1〜25）は `completion_kind_of_lsp` の表 1 つで畳む（Method・Function・Constructor → fn、Class・Interface・Enum・Struct・TypeParameter → type、Field・Variable・Property・Reference・Event → var、Unit・Value・Color・EnumMember・Constant → const、Module・File・Folder → mod、Keyword・Operator → key、Snippet → snip、Text → word）。知らない番号と種類なしは word。本文の語（このタブ・他のタブ）は word、自分で登録するスニペット（ADR 0205）は snip。種類は `CompletionEntry.kind` が持ち、`completion_entries_of` が 1 回だけ写す。
+2. **短い単語と色。** 単語は `completion_kind_word`（`fn` `type` `var` `const` `mod` `key` `word` `snip`）の網羅の `switch`。訳さない印なので `UiMessage` に入れない（どの表示言語でも同じ ASCII・CNF-016 の外）。色は `completion_kind_color` がテーマの本文の構文の色（`SyntaxPalette`）から引く（function・type・foreground・constant・operators・keyword・comment・string）。新しい色のトークンは足さない（ADR 0008 の決定 8）。行の頭の欄は出どころの 1 文字の 16 DIP から絵の 36 DIP に広げた（`completion_face_mark_dips`）。出どころの 1 文字の印（`completion_source_mark`）は描く所が無くなったので消した。
+3. **当たった字。** `core::completion_label_hits(typed, label)` の 1 本: label が typed で始まれば（前方一致と同じ畳み方）頭の typed の長さ、そうでなければ label に `completion_fuzzy_ranges` で当て直す（`filterText` と label が違う候補も label に当てる）。当たらない label と空の typed は強調しない。求めるのは `completion_view` が frame に載せる見えている行（最大 8）だけで、全部の候補を frame ごとに歩かない。typed は `narrow` が最後に絞った打った分（`CompletionSession.narrowed`）。Vim の Ctrl-n の engine の列は `narrow` を通らないので強調しない。
+4. **当たった字の描き方。** 名前の文字組みは補完の面の今の保持（`PaletteRowLayouts`）に載せ、当たった字のある名前は焼き方 `PaletteTextRole::marked`（当たった範囲を太字・保持の鍵に範囲を畳む）で作る。色は文字組みに焼かず、text で描いた後に当たった字の所だけを切り抜いて accent で描き重ねる（筆を増やさない・保持が色に依らない）。
+5. **説明の欄の中身。** 選んでいる行の `detail`（署名）と `documentation`（説明）で、どちらかがあるときだけ `CompletionView.note` に載る（無い行では欄を出さない）。`documentation` は最初の答えの項目から `lsp_completion_items` が読む（文字列は平文、`MarkupContent` は hover と同じ読み: markdown の囲みの行を外し、前後の空行を落とし、hover と同じ行とバイトの上限）。文字だけで、リンクは開かず画像は出さない。新しい頼みの口は作らない。
+6. **説明の欄の置き場は純関数 1 つ。** `core::completion_note_layout(面の配置, bounds)`: 面の右に最小の幅（200 DIP）が入れば右（面との空き 8・幅は最大 360・高さは面と最小の高さの大きい方まで）、入らなければ面のキャレットと反対の側（面がキャレットの下なら下・上なら上）に面と同じ左端（bounds の中へ寄せる）、そこにも最小の幅と最小の高さ（上下の空き 12 × 2 と 1 行 20）が入らなければ出さない。面がキャレットの上にあるときは欄を下の辺に揃えて上へ伸ばすので、どの置き場もキャレットの行に掛からない。欄の高さは中身に合わせ（`completion_note_panel`・area の高さで切る）、はみ出しは切る（欄の中の送りは無い）。描画と窓の当たりが描いた欄の矩形を読む。
+7. **欄の上の押しとホイールは何もしない。** 左の押しは本文へ渡さず行を覚えない、右・中の押しは面を閉じない、ホイールは面の行も送らない（`completion_note_covers`）。
+8. **見た目。** 欄は面と同じ地（panel）・縁（panel_border の 1 DIP）・角丸 10 DIP。署名と説明は面の行の名前の書式で折り返して上から置き（焼き方 `PaletteTextRole::wrapped`）、両方あれば間に panel_border の 1 DIP の線（上下の空き 8）。`:` の行の候補と Ctrl+P の面は変えない（補完の面だけの部品）。
+
+### 限界
+
+- **説明は最初の答えに入っている分だけ。** pyright と typescript-language-server は `documentation` を `completionItem/resolve` の答えにだけ入れるので、署名だけが出る。選んだ行で resolve を頼む形（#2270 の段 R1 で作らないと決めた A2）と `documentation` の名乗り（D2）は、resolve の頼み方を変えるので入れていない（依頼書の止まる条件・設計席の決め待ち）。
+- 絵の「確定すると use crate::users; も足します」の行（確定で足す import の 1 行）は出さない（resolve で引く import は確定の時にしか分からない）。
+- 説明の中の Markdown は囲みの行を外すだけで、強調・リンク・見出しの記号は字のまま出る（hover と同じ）。
+
+### 試験
+
+- `nib_tests --completion-face` の `CompletionKindTests.cpp`: 種類の表（0〜25・知らない番号・種類なし・単語・色）、当たった字（前方一致・あいまい・label の当て直し・当たらない・空）、置き場の純関数（右・右端で下・キャレットの上の面で上へ伸びる・どこにも入らない・拡大率 100 / 125 / 150 / 200% × キャレットの 3 か所 × 中身の高さ 3 つでキャレットの行と面に掛からず bounds の中・2 枠の左の枠）、面の道（種類・見えている行の当たった字・説明の無い行で欄なし・選びを動かすと説明が替わる・説明だけの行）。`CompletionFaceTests.cpp` の行の欄の矩形は種類の欄の幅（36 DIP）に直した。
+- `nib_tests --lsp-answers`: `documentation` の読み（文字列・markdown の囲み・plaintext・無い・崩れた形）。
+- `nib_window_tests` の `CompletionPaintTests.cpp`: 種類の単語の色・当たった字の accent と残りの text・欄が面の右に地の色で中身の高さに縮む（ダークとライト）。

@@ -513,6 +513,10 @@ records in `docs/quality/`.
   *New in 1.5.0*: fuzzy narrowing (#2328, ADR 0200): suggestions that start with what you typed stay on top in
   their order, followed by those in which the typed letters appear in order (`gUN` finds `getUserName`), best
   match first; the first letter matches only at a word start, a capital or after `_`. Vim's own Ctrl-n list stays prefix-only.
+  *New in 1.5.0*: the completion list shows each suggestion's kind as a short word in the theme's syntax colour
+  (`fn` `type` `var` `const` `mod` `key` `snip` `word`, the same in every language), the typed letters in bold
+  accent, and the chosen suggestion's signature and description in a box to the right of the list (under it when
+  the right has no room; text only, cut at the list's height) (#2337, D176).
   *New in 1.4.0*: completion snippets (#2258, on by default, ADR 0200
   stage 3): a snippet from the language server is inserted with its fields; the first field is selected, Tab and
   Shift+Tab move between the fields, and the last field, Esc or a caret outside the fields ends it. Vim INSERT mode

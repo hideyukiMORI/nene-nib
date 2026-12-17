@@ -2424,7 +2424,10 @@ Direct2DRenderer::TextLayout Direct2DRenderer::made_palette_text(std::string_vie
     }
     switch (role)
     {
+    // marked と wrapped は補完の面だけが使う（CompletionPainter・#2337）。
     case PaletteTextRole::plain:
+    case PaletteTextRole::marked:
+    case PaletteTextRole::wrapped:
         return made;
     case PaletteTextRole::trimmed:
         return SUCCEEDED(trim_by_character(made.Get())) ? made : nullptr;

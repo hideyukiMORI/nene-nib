@@ -1,14 +1,22 @@
 #include "CompletionPainter.hpp"
 
-#include "CompletionEntries.hpp"
 #include "CompletionFace.hpp"
+#include "CompletionKinds.hpp"
+#include "CompletionNote.hpp"
 #include "DevicePixels.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "PaletteRowKey.hpp"
 #include "Utf16.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 
 namespace nenenib::ui::win32
 {
@@ -49,6 +57,40 @@ constexpr std::int32_t row_inset_dips = 4;
            SUCCEEDED(sign->GetMetrics(&metrics)) &&
            metrics.width <= static_cast<float>(core::width_of(area));
 }
+
+// 名前の中のバイト位置 → UTF-16 の位置（DirectWrite の範囲）。読めない名前は値なし。
+[[nodiscard]] std::optional<UINT32> utf16_at(std::string_view text, core::Offset at)
+{
+    const auto length = core::utf16_length(text.substr(0, std::min(at.value, text.size())));
+    return length.has_value() ? std::optional{static_cast<UINT32>(length.value())} : std::nullopt;
+}
+
+[[nodiscard]] std::optional<DWRITE_TEXT_RANGE> utf16_range(std::string_view text,
+                                                           const core::OffsetRange &range)
+{
+    const auto begin = utf16_at(text, range.begin);
+    const auto end = utf16_at(text, range.end);
+    return begin.has_value() && end.has_value() && end.value() > begin.value()
+               ? std::optional{DWRITE_TEXT_RANGE{begin.value(), end.value() - begin.value()}}
+               : std::nullopt;
+}
+
+template <typename Value> void append_bytes(std::string &out, Value value)
+{
+    const auto bytes = std::bit_cast<std::array<char, sizeof(Value)>>(value);
+    out.append(bytes.data(), bytes.size());
+}
+
+// 文字組みの高さ（物理画素・切り上げ）。無ければ 0。
+[[nodiscard]] std::int32_t height_of_text(IDWriteTextLayout *layout)
+{
+    DWRITE_TEXT_METRICS metrics{};
+    if (layout == nullptr || FAILED(layout->GetMetrics(&metrics)))
+    {
+        return 0;
+    }
+    return static_cast<std::int32_t>(std::ceil(metrics.height));
+}
 } // namespace
 
 CompletionPainter::CompletionPainter(ID2D1RenderTarget &target, ID2D1SolidColorBrush &brush,
@@ -63,16 +105,21 @@ float CompletionPainter::scaled(float dips) const noexcept
     return dips * static_cast<float>(text_.dpi) / static_cast<float>(core::reference_dpi);
 }
 
-void CompletionPainter::paint(const application::CompletionView &view,
-                              const core::CompletionFaceLayout &layout,
-                              const core::Palette &palette)
+void CompletionPainter::fill_panel(const core::LayoutRect &area, const core::Palette &palette)
 {
-    const auto panel = D2D1::RoundedRect(to_rect(layout.panel), scaled(panel_radius_dips),
-                                         scaled(panel_radius_dips));
+    const auto panel =
+        D2D1::RoundedRect(to_rect(area), scaled(panel_radius_dips), scaled(panel_radius_dips));
     brush_.SetColor(to_color(palette.panel));
     target_.FillRoundedRectangle(panel, &brush_);
     brush_.SetColor(to_color(palette.panel_border));
     target_.DrawRoundedRectangle(panel, &brush_, scaled(1.0F));
+}
+
+void CompletionPainter::paint(const application::CompletionView &view,
+                              const core::CompletionFaceLayout &layout,
+                              const core::Palette &palette, const core::SyntaxPalette &body)
+{
+    fill_panel(layout.panel, palette);
     const auto inset = core::to_pixels(row_inset_dips, text_.dpi);
     const std::size_t count = std::min(layout.rows, view.rows.size() - layout.first);
     for (std::size_t index = 0; index < count; ++index)
@@ -88,7 +135,7 @@ void CompletionPainter::paint(const application::CompletionView &view,
                                          &brush_);
             frame(chosen, palette.text);
         }
-        paint_row(view.rows.at(shown), layout, index, palette);
+        paint_row(view.rows.at(shown), layout, index, palette, body);
     }
 }
 
@@ -108,17 +155,105 @@ void CompletionPainter::frame(const core::LayoutRect &area, core::RgbColor color
 
 void CompletionPainter::paint_row(const application::CompletionRowView &row,
                                   const core::CompletionFaceLayout &layout, std::size_t index,
-                                  const core::Palette &palette)
+                                  const core::Palette &palette, const core::SyntaxPalette &body)
 {
-    write(core::completion_source_mark(row.source), TextStyle{text_.key, PaletteTextRole::plain},
-          core::completion_face_mark(layout, index), palette.muted);
-    write(row.label, TextStyle{text_.name, PaletteTextRole::plain},
-          core::completion_face_label(layout, index), palette.text);
+    write(core::completion_kind_word(row.kind), TextStyle{text_.key, PaletteTextRole::plain},
+          core::completion_face_mark(layout, index), core::completion_kind_color(body, row.kind));
+    write_label(row, core::completion_face_label(layout, index), palette);
     if (layout.detailed && !row.detail.empty())
     {
         write(row.detail, TextStyle{text_.key, PaletteTextRole::trailing},
               core::completion_face_detail(layout, index), palette.muted);
     }
+}
+
+// 名前。当たった字があれば、太字にした文字組み（保持の鍵に範囲を畳む）を text で描き、当たった字の
+// 所だけを切り抜いて accent で描き重ねる（色ごとの筆を文字組みに焼かない・保持を色に依らせない）。
+void CompletionPainter::write_label(const application::CompletionRowView &row,
+                                    const core::LayoutRect &area, const core::Palette &palette)
+{
+    if (row.hits.empty())
+    {
+        write(row.label, TextStyle{text_.name, PaletteTextRole::plain}, area, palette.text);
+        return;
+    }
+    marked_key_.clear();
+    append_bytes(marked_key_, row.label.size());
+    marked_key_.append(row.label);
+    for (const core::OffsetRange &hit : row.hits)
+    {
+        append_bytes(marked_key_, hit.begin.value);
+        append_bytes(marked_key_, hit.end.value);
+    }
+    const auto layout = layouts_.obtain(
+        PaletteRowKey{text_.name, PaletteTextRole::marked, marked_key_, area, text_.dpi},
+        [&] { return marked(row, area); });
+    if (layout == nullptr)
+    {
+        return;
+    }
+    draw(*layout.Get(), area, palette.text);
+    for (const core::OffsetRange &hit : row.hits)
+    {
+        const auto range = utf16_range(row.label, hit);
+        std::array<DWRITE_HIT_TEST_METRICS, 4> metrics{};
+        UINT32 count = 0;
+        if (!range.has_value() || FAILED(layout->HitTestTextRange(
+                                      range.value().startPosition, range.value().length,
+                                      static_cast<float>(area.left), static_cast<float>(area.top),
+                                      metrics.data(), static_cast<UINT32>(metrics.size()), &count)))
+        {
+            continue;
+        }
+        for (std::size_t part = 0; part < std::min<std::size_t>(count, metrics.size()); ++part)
+        {
+            const auto &box = metrics.at(part);
+            target_.PushAxisAlignedClip(D2D1::RectF(box.left, static_cast<float>(area.top),
+                                                    box.left + box.width,
+                                                    static_cast<float>(area.bottom)),
+                                        D2D1_ANTIALIAS_MODE_ALIASED);
+            draw(*layout.Get(), area, palette.accent);
+            target_.PopAxisAlignedClip();
+        }
+    }
+}
+
+core::LayoutRect CompletionPainter::paint_note(const application::CompletionNoteView &note,
+                                               const core::CompletionNoteLayout &layout,
+                                               const core::Palette &palette)
+{
+    const auto widest = core::completion_note_inner(layout.area, text_.dpi);
+    const auto detail = note.detail.empty() ? nullptr : wrapped(note.detail, widest);
+    const auto documentation =
+        note.documentation.empty() ? nullptr : wrapped(note.documentation, widest);
+    const auto rule_gap = core::to_pixels(core::completion_note_rule_gap_dips, text_.dpi);
+    const auto rule = core::to_pixels(1, text_.dpi);
+    const auto detail_height = height_of_text(detail.Get());
+    const auto split = detail != nullptr && documentation != nullptr ? (rule_gap * 2) + rule : 0;
+    const auto panel = core::completion_note_panel(layout, detail_height + split +
+                                                               height_of_text(documentation.Get()));
+    fill_panel(panel, palette);
+    const auto inner = core::completion_note_inner(panel, text_.dpi);
+    target_.PushAxisAlignedClip(to_rect(inner), D2D1_ANTIALIAS_MODE_ALIASED);
+    if (detail != nullptr)
+    {
+        draw(*detail.Get(), inner, palette.text);
+    }
+    if (split != 0)
+    {
+        const auto top = inner.top + detail_height + rule_gap;
+        brush_.SetColor(to_color(palette.panel_border));
+        target_.FillRectangle(to_rect(core::LayoutRect{inner.left, top, inner.right, top + rule}),
+                              &brush_);
+    }
+    if (documentation != nullptr)
+    {
+        const auto top = inner.top + detail_height + split;
+        draw(*documentation.Get(), core::LayoutRect{inner.left, top, inner.right, inner.bottom},
+             palette.text);
+    }
+    target_.PopAxisAlignedClip();
+    return panel;
 }
 
 void CompletionPainter::write(std::string_view text, TextStyle style, const core::LayoutRect &area,
@@ -131,10 +266,46 @@ void CompletionPainter::write(std::string_view text, TextStyle style, const core
     {
         return;
     }
+    draw(*layout.Get(), area, color);
+}
+
+void CompletionPainter::draw(IDWriteTextLayout &layout, const core::LayoutRect &area,
+                             core::RgbColor color)
+{
     brush_.SetColor(to_color(color));
     target_.DrawTextLayout(
-        D2D1::Point2F(static_cast<float>(area.left), static_cast<float>(area.top)), layout.Get(),
+        D2D1::Point2F(static_cast<float>(area.left), static_cast<float>(area.top)), &layout,
         &brush_, D2D1_DRAW_TEXT_OPTIONS_CLIP);
+}
+
+// 当たった字を太字にした名前の文字組み。読めない範囲は太字にしない。
+PaletteRowLayouts::TextLayout CompletionPainter::marked(const application::CompletionRowView &row,
+                                                        const core::LayoutRect &area) const
+{
+    auto layout = made(row.label, TextStyle{text_.name, PaletteTextRole::marked}, area);
+    if (layout == nullptr)
+    {
+        return nullptr;
+    }
+    for (const core::OffsetRange &hit : row.hits)
+    {
+        const auto range = utf16_range(row.label, hit);
+        if (range.has_value() &&
+            FAILED(layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range.value())))
+        {
+            return nullptr;
+        }
+    }
+    return layout;
+}
+
+// 説明の欄の折り返す文（欄の内側の幅で折り返し、上に寄せる）。
+PaletteRowLayouts::TextLayout CompletionPainter::wrapped(std::string_view text,
+                                                         const core::LayoutRect &area)
+{
+    return layouts_.obtain(
+        PaletteRowKey{text_.name, PaletteTextRole::wrapped, text, area, text_.dpi},
+        [&] { return made(text, TextStyle{text_.name, PaletteTextRole::wrapped}, area); });
 }
 
 PaletteRowLayouts::TextLayout CompletionPainter::made(std::string_view text, TextStyle style,
@@ -154,7 +325,13 @@ PaletteRowLayouts::TextLayout CompletionPainter::made(std::string_view text, Tex
     {
     case PaletteTextRole::plain:
     case PaletteTextRole::trimmed:
+    case PaletteTextRole::marked:
         return layout;
+    case PaletteTextRole::wrapped:
+        return SUCCEEDED(layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP)) &&
+                       SUCCEEDED(layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR))
+                   ? layout
+                   : nullptr;
     case PaletteTextRole::trailing:
         return trailing_trimmed(*text_.dwrite, *style.first, *layout.Get(), area) ? layout
                                                                                   : nullptr;

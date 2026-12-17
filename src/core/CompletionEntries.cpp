@@ -2,6 +2,10 @@
 
 #include "CompletionCandidates.hpp"
 #include "CompletionFuzzy.hpp"
+#include "CompletionKind.hpp"
+#include "CompletionKinds.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
 
 #include <algorithm>
 #include <optional>
@@ -51,10 +55,12 @@ budgeted_score(std::string_view typed, std::string_view filter, std::size_t &bud
 
 [[nodiscard]] CompletionEntry entry_of(const LspCompletionItem &item)
 {
-    return CompletionEntry{
-        item.label,         item.detail,           item.filter_text,
-        item.insert_text,   item.edit_range,       CompletionSource::language_server,
-        item.snippet_stops, item.additional_edits, item.resolve_item};
+    return CompletionEntry{item.label,         item.detail,
+                           item.filter_text,   item.insert_text,
+                           item.edit_range,    CompletionSource::language_server,
+                           item.snippet_stops, item.additional_edits,
+                           item.resolve_item,  completion_kind_of_lsp(item.kind),
+                           item.documentation};
 }
 
 // 語 word が LSP の候補のどれかと同じ綴りか。
@@ -108,7 +114,9 @@ std::vector<CompletionEntry> completion_entries(std::span<const CompletionEntry>
                                               word.source,
                                               std::nullopt,
                                               {},
-                                              nullptr});
+                                              nullptr,
+                                              CompletionKind::word,
+                                              {}});
         }
     }
     return entries;
@@ -168,19 +176,16 @@ bool completion_prefix_kept(std::string_view typed) noexcept
     return completion_prefix_start(typed, typed.size()) == 0;
 }
 
-std::string_view completion_source_mark(CompletionSource source) noexcept
+std::vector<OffsetRange> completion_label_hits(std::string_view typed, std::string_view label)
 {
-    switch (source)
+    if (typed.empty())
     {
-    case CompletionSource::buffer:
-        return ".";
-    case CompletionSource::other_buffers:
-        return "b";
-    case CompletionSource::language_server:
-        return "o";
-    case CompletionSource::user_snippet:
-        return "s";
+        return {};
     }
-    std::unreachable();
+    if (starts_folded(label, typed))
+    {
+        return {OffsetRange{Offset{0}, Offset{typed.size()}}};
+    }
+    return completion_fuzzy_ranges(typed, label);
 }
 } // namespace nenenib::core

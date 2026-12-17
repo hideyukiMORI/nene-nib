@@ -98,6 +98,7 @@ void EditorWindow::close_completion_outside()
 }
 
 // 面の上の左の押しは覚えるだけ（離したときに同じ行なら確定する）。面の上の押しは本文へ渡さない。
+// 説明の欄の上の押しも本文へ渡さず、行を覚えない（何もしない・#2337）。
 // 面の外の押しは受けず、今までどおり本文へ渡る（controller がその意図の前に面を閉じる）。
 bool EditorWindow::press_completion(LPARAM data)
 {
@@ -123,7 +124,8 @@ void EditorWindow::lose_completion_press(UINT message)
     }
 }
 
-// 面の上の右ボタン・中ボタンの押しは面を閉じるだけ（本文へ渡さない・#1844 の L3b）。受けたら真。
+// 面の上の右ボタン・中ボタンの押しは面を閉じるだけ（本文へ渡さない・#1844 の L3b）。説明の欄の上の
+// 押しは何もしない（面を閉じず、本文へ渡さない・#2337）。受けたら真。
 bool EditorWindow::close_completion_under(LPARAM data)
 {
     const POINT point{low_word_of(data), high_word_of(data)};
@@ -133,7 +135,10 @@ bool EditorWindow::close_completion_under(LPARAM data)
     {
         return false;
     }
-    send(application::CloseCompletion{});
+    if (!renderer_->completion_note_covers(point.x, point.y))
+    {
+        send(application::CloseCompletion{});
+    }
     return true;
 }
 
@@ -166,6 +171,12 @@ bool EditorWindow::scroll_completion(std::int32_t delta, LPARAM data)
     {
         completion_wheel_remainder_ = 0;
         return false;
+    }
+    // 説明の欄の上のホイールは何もしない（欄は送らない・面の行も送らない・#2337）。
+    if (renderer_->completion_note_covers(point.x, point.y))
+    {
+        completion_wheel_remainder_ = 0;
+        return true;
     }
     // 1 刻みの行数は OS の設定から。1 画面の設定なら面の行数。
     const auto turn =

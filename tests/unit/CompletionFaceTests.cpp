@@ -85,7 +85,7 @@ constexpr std::size_t shown_lines = 4;
 [[nodiscard]] core::LspCompletionItem item(std::string label, std::string sort)
 {
     return core::LspCompletionItem{label,        std::nullopt, {}, std::move(sort), label, label,
-                                   std::nullopt, std::nullopt, {}, nullptr};
+                                   std::nullopt, std::nullopt, {}, nullptr,         {}};
 }
 
 [[nodiscard]] std::vector<std::string> labels_of(const std::vector<CompletionEntry> &entries)
@@ -159,10 +159,6 @@ void verify_prefix_kept()
     expect(core::completion_prefix_kept("\xE6\x97\xA5\xE6\x9C\xAC") &&
                !core::completion_prefix_kept("a\xE6\x97\xA5"),
            "a run of one non-ASCII class is a prefix and a change of class ends it");
-    expect(core::completion_source_mark(CompletionSource::buffer) == "." &&
-               core::completion_source_mark(CompletionSource::other_buffers) == "b" &&
-               core::completion_source_mark(CompletionSource::language_server) == "o",
-           "each source has its one-character mark");
 }
 
 // ADR 0169 の決定 4: キャレットの下（入らなければ上）・幅 240（補足つきは 360）・最大 8 行。
@@ -176,10 +172,10 @@ void verify_face_layout()
                below.panel == LayoutRect{100, 122, 340, 322},
            "the face opens under the caret, 240 DIP wide and eight rows tall");
     expect(core::completion_face_row(below, 1) == LayoutRect{100, 150, 340, 174} &&
-               core::completion_face_mark(below, 0) == LayoutRect{110, 126, 126, 150} &&
-               core::completion_face_label(below, 0) == LayoutRect{126, 126, 330, 150} &&
+               core::completion_face_mark(below, 0) == LayoutRect{110, 126, 146, 150} &&
+               core::completion_face_label(below, 0) == LayoutRect{146, 126, 330, 150} &&
                core::width_of(core::completion_face_detail(below, 0)) == 0,
-           "a row holds the source mark and the label, and no detail column");
+           "a row holds the kind word and the label, and no detail column");
     const LayoutRect low{100, 500, 102, 520};
     const auto above = core::completion_face_layout(
         core::CompletionFaceRequest{low, 100, bounds, 8, 0, false, 96});
@@ -192,7 +188,7 @@ void verify_face_layout()
     const auto wide = core::completion_face_layout(
         core::CompletionFaceRequest{caret, 700, bounds, 3, 0, true, 96});
     expect(wide.detailed && wide.panel == LayoutRect{440, 122, 800, 202} &&
-               core::completion_face_label(wide, 0) == LayoutRect{466, 126, 670, 150} &&
+               core::completion_face_label(wide, 0) == LayoutRect{486, 126, 670, 150} &&
                core::completion_face_detail(wide, 0) == LayoutRect{680, 126, 790, 150},
            "a detailed face is 360 DIP wide, kept inside the bounds, with the detail on the right");
     const LayoutRect tight{0, 0, 300, 150};
@@ -867,6 +863,7 @@ void verify_completion_face_contracts()
     verify_ghost_text();
     verify_quick_suggest();
     verify_completion_fuzzy();
+    verify_completion_kinds();
 }
 
 void verify_completion_face_scope()

@@ -162,6 +162,9 @@ class Direct2DRenderer final
     [[nodiscard]] std::optional<std::size_t> completion_row_at(std::int32_t x,
                                                                std::int32_t y) const;
     [[nodiscard]] bool completion_covers(std::int32_t x, std::int32_t y) const;
+    // 最後に描いた補完の説明の欄の中か（#2337・面の中は含まない）。欄を描いていなければ偽。
+    // completion_covers は欄の中も真。
+    [[nodiscard]] bool completion_note_covers(std::int32_t x, std::int32_t y) const;
     // 最後に描いた設定の面（施主決定 D102・#1836）。描いた配置（core::settings_layout の 1 本）を
     // そのまま引く。面を描いていなければ outside・値なし。
     // - settings_target_at: 点（クライアントの物理画素）の下の部品。
@@ -760,6 +763,8 @@ class Direct2DRenderer final
     std::optional<std::int32_t> completion_origin_x_;
     // 最後に描いた補完の面の配置と、その表示値の first（当たりが描画と同じ値を読む）。
     std::optional<std::pair<core::CompletionFaceLayout, std::size_t>> completion_layout_;
+    // 最後に描いた補完の説明の欄の矩形（#2337・当たりが描画と同じ値を読む）。
+    std::optional<core::LayoutRect> completion_note_;
     // 設定の面の書式（最初に描くときに作る）・文字組み・最後に描いた配置と帯（#1836）。書式の
     // 作り直しで書式と文字組みを捨て、面を閉じたら文字組みと配置を捨てる。
     SettingsPanelFormats settings_formats_;

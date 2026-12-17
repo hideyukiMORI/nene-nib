@@ -5,9 +5,13 @@
 // 同じ core::completion_face_layout。窓・device は作らない。字の画素は字体に依るので、Segoe UI と
 // Consolas が無い機械では測らない（QLT-013）。
 #include "Appearance.hpp"
+#include "BuiltinThemes.hpp"
 #include "CompletionFace.hpp"
 #include "CompletionFaceLayout.hpp"
 #include "CompletionFaceRequest.hpp"
+#include "CompletionKind.hpp"
+#include "CompletionNote.hpp"
+#include "CompletionNoteView.hpp"
 #include "CompletionPainter.hpp"
 #include "CompletionPointer.hpp"
 #include "CompletionRowView.hpp"
@@ -21,6 +25,8 @@
 #include "IndentShift.hpp"
 #include "IndentShiftKey.hpp"
 #include "LayoutRect.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "OperationBindings.hpp"
 #include "OperationShortcut.hpp"
 #include "Palette.hpp"
@@ -36,6 +42,8 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <optional>
 #include <string>
 
 namespace nenenib::tests::ui
@@ -104,14 +112,21 @@ constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
 {
     return app::CompletionView{
         7,
-        {app::CompletionRowView{"main", "int ()", core::CompletionSource::language_server},
-         app::CompletionRowView{"max", "", core::CompletionSource::buffer},
-         app::CompletionRowView{"mix", "", core::CompletionSource::other_buffers}},
+        {app::CompletionRowView{"main",
+                                "int ()",
+                                core::CompletionSource::language_server,
+                                core::CompletionKind::function,
+                                {}},
+         app::CompletionRowView{
+             "max", "", core::CompletionSource::buffer, core::CompletionKind::word, {}},
+         app::CompletionRowView{
+             "mix", "", core::CompletionSource::other_buffers, core::CompletionKind::word, {}}},
         selected,
         0,
         3,
         true,
-        core::Column{1}};
+        core::Column{1},
+        std::nullopt};
 }
 
 [[nodiscard]] core::CompletionFaceLayout layout_of(const app::CompletionView &view)
@@ -122,6 +137,7 @@ constexpr core::LayoutRect bounds{0, -1000, 1300, 1000};
 
 void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core::Palette &palette)
 {
+    const auto &body = core::ubuntu_aubergine_body;
     PaletteRowLayouts layouts{CompletionPainter::retained};
     const auto paint = [&](const app::CompletionView &view)
     {
@@ -129,7 +145,7 @@ void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core
             [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
             {
                 CompletionPainter painter(surface, *brush, text, layouts);
-                painter.paint(view, layout_of(view), palette);
+                painter.paint(view, layout_of(view), palette, body);
             });
     };
     const auto view = sample_view(1);
@@ -155,7 +171,7 @@ void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core
     const core::LayoutRect gap{label.left + 60, label.top, detail.right - 60, label.bottom};
     const core::LayoutRect note{detail.right - 50, detail.top, detail.right, detail.bottom};
     expect(inked(pixels, mark, palette.panel) > 0 && inked(pixels, name, palette.panel) > 0,
-           "a row draws the source mark and the candidate name on the left");
+           "a row draws the kind word and the candidate name on the left");
     expect(inked(pixels, note, palette.panel) > 0 && inked(pixels, gap, palette.panel) == 0,
            "the detail sits at the right end with nothing between it and the name");
     const auto plain = core::completion_face_detail(layout, 2);
@@ -175,22 +191,27 @@ void verify_face(SoftwareTarget &target, const ContextMenuText &text, const core
 void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
                         const core::Palette &palette)
 {
+    const auto &body = core::ubuntu_aubergine_body;
     PaletteRowLayouts layouts{CompletionPainter::retained};
     const std::string detail = "func(format string, a ...any) string";
-    const app::CompletionView view{
-        9,
-        {app::CompletionRowView{"Sprintf", detail, core::CompletionSource::language_server}},
-        0,
-        0,
-        1,
-        true,
-        core::Column{1}};
+    const app::CompletionView view{9,
+                                   {app::CompletionRowView{"Sprintf",
+                                                           detail,
+                                                           core::CompletionSource::language_server,
+                                                           core::CompletionKind::function,
+                                                           {}}},
+                                   0,
+                                   0,
+                                   1,
+                                   true,
+                                   core::Column{1},
+                                   std::nullopt};
     const auto layout = layout_of(view);
     static_cast<void>(target.painted(
         [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
         {
             CompletionPainter painter(surface, *brush, text, layouts);
-            painter.paint(view, layout, palette);
+            painter.paint(view, layout, palette, body);
         }));
     const auto area = core::completion_face_detail(layout, 0);
     const auto drawn = layouts.obtain(
@@ -217,6 +238,90 @@ void verify_long_detail(SoftwareTarget &target, const ContextMenuText &text,
                metrics.width <= static_cast<FLOAT>(core::width_of(area)) + 0.5F,
            "a detail wider than its column keeps its head inside the column (cut at the end with "
            "an ellipsis, no piece of a character at the left edge)");
+}
+
+// 矩形の中で color に近い（各色の差が tolerance 以内の）画素の数。
+[[nodiscard]] std::size_t tinted(const Pixels &pixels, const core::LayoutRect &area,
+                                 core::RgbColor color, int tolerance)
+{
+    const auto near = [tolerance](std::uint8_t left, std::uint8_t right)
+    { return std::abs(static_cast<int>(left) - static_cast<int>(right)) <= tolerance; };
+    std::size_t count = 0;
+    for (auto y = std::max(area.top, 0); y < std::min(area.bottom, 80); ++y)
+    {
+        for (auto x = std::max(area.left, 0);
+             x < std::min(area.right, static_cast<std::int32_t>(SoftwareTarget::width)); ++x)
+        {
+            const auto at = index_of(x, y);
+            count += near(pixels.at(at), color.blue) && near(pixels.at(at + 1), color.green) &&
+                             near(pixels.at(at + 2), color.red)
+                         ? 1U
+                         : 0U;
+        }
+    }
+    return count;
+}
+
+// #2337: 行の頭の種類の短い単語は構文の色、名前の当たった字は accent で、当たっていない字は text。
+// 説明の欄は面の右に面の地と同じ色で、中身の高さに縮み、署名と説明を描く。
+void verify_kinds_hits_and_note(SoftwareTarget &target, const ContextMenuText &text,
+                                const core::Palette &palette)
+{
+    const auto &body = core::ubuntu_aubergine_body;
+    PaletteRowLayouts layouts{CompletionPainter::retained};
+    const app::CompletionView view{
+        11,
+        {app::CompletionRowView{"get_user_status",
+                                "fn(u32) -> Status",
+                                core::CompletionSource::language_server,
+                                core::CompletionKind::function,
+                                {core::OffsetRange{core::Offset{0}, core::Offset{3}}}},
+         app::CompletionRowView{"gusher",
+                                "",
+                                core::CompletionSource::user_snippet,
+                                core::CompletionKind::snippet,
+                                {}}},
+        1,
+        0,
+        2,
+        true,
+        core::Column{1},
+        app::CompletionNoteView{"fn(u32) -> Status", "Returns the status."}};
+    const auto layout = layout_of(view);
+    const auto note = core::completion_note_layout(layout, bounds);
+    core::LayoutRect panel{};
+    const auto pixels = target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            CompletionPainter painter(surface, *brush, text, layouts);
+            painter.paint(view, layout, palette, body);
+            if (note.has_value())
+            {
+                panel = painter.paint_note(view.note.value(), note.value(), palette);
+            }
+        });
+    expect(tinted(pixels, core::completion_face_mark(layout, 0), body.function, 48) > 0 &&
+               tinted(pixels, core::completion_face_mark(layout, 1), body.string, 48) > 0 &&
+               tinted(pixels, core::completion_face_mark(layout, 0), body.string, 16) == 0,
+           "the kind word takes the syntax color of its kind");
+    const auto label = core::completion_face_label(layout, 0);
+    const core::LayoutRect head{label.left, label.top, label.left + 18, label.bottom};
+    const core::LayoutRect tail{label.left + 40, label.top, label.right - 120, label.bottom};
+    expect(tinted(pixels, head, palette.accent, 48) > 0 &&
+               tinted(pixels, tail, palette.accent, 48) == 0 &&
+               tinted(pixels, tail, palette.text, 48) > 0,
+           "the letters the query hit are drawn in the accent color and the rest in text");
+    expect(note.has_value() && note.value().beside &&
+               panel.left == layout.panel.right + core::completion_note_gap_dips &&
+               panel.top == layout.panel.top && panel.bottom < note.value().area.bottom &&
+               pixel_is(pixels, panel.left + 12, panel.top + 2, palette.panel),
+           "the note sits right of the face on the panel color and shrinks to its content");
+    const auto inner = core::completion_note_inner(panel, dpi);
+    expect(inked(pixels, inner, palette.panel) > 0 &&
+               inked(pixels,
+                     core::LayoutRect{panel.right + 2, panel.top, panel.right + 40, panel.bottom},
+                     core::RgbColor{0, 0, 0}) == 0,
+           "the note draws its text inside and nothing beyond its right edge");
 }
 
 // #1845（ADR 0169 の決定 3）: Vim の INSERT の補完の鍵の振り分け。Ctrl+N は INSERT で常に engine の
@@ -355,6 +460,7 @@ void verify_completion_paint()
     {
         verify_face(target, text, core::palette_for(appearance));
         verify_long_detail(target, text, core::palette_for(appearance));
+        verify_kinds_hits_and_note(target, text, core::palette_for(appearance));
     }
 }
 } // namespace nenenib::tests::ui

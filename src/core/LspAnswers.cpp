@@ -69,6 +69,8 @@ constexpr std::string_view fence = "```";
     return read.has_value() ? std::move(read).value() : std::vector<LspTextEdit>{};
 }
 
+[[nodiscard]] std::string documentation_of(const JsonObject &item);
+
 [[nodiscard]] std::optional<LspCompletionItem> completion_item(const JsonValue &value)
 {
     const JsonObject *item = json_object_of(value);
@@ -99,7 +101,8 @@ constexpr std::string_view fence = "```";
                              .additional_edits = additional_edits(*item),
                              .resolve_item = json_member(*item, "data").has_value()
                                                  ? std::make_shared<const JsonValue>(value)
-                                                 : nullptr};
+                                                 : nullptr,
+                             .documentation = documentation_of(*item)};
 }
 
 [[nodiscard]] LspCompletionList completion_list(const JsonArray &entries, bool incomplete)
@@ -204,6 +207,28 @@ void append_lines(std::vector<std::string_view> &lines, std::string_view text, b
         text.resize(whole_code_points(std::string_view{text}.substr(0, lsp_hover_byte_limit)));
     }
     return text;
+}
+
+// 補完の項目の `documentation`（#2337）。文字列は平文、`MarkupContent` は hover と同じ読み
+// （markdown なら囲みの行を外す）で、前後の空行と上限も hover と同じ。無い・崩れた形は空。
+std::string documentation_of(const JsonObject &item)
+{
+    const Member member = json_member(item, "documentation");
+    if (!member.has_value())
+    {
+        return {};
+    }
+    const JsonValue &value = member.value().get();
+    const auto *plain = std::get_if<std::string>(&value.value);
+    const auto marked =
+        plain != nullptr ? std::optional{std::pair{*plain, false}} : marked_text(value);
+    if (!marked.has_value())
+    {
+        return {};
+    }
+    std::vector<std::string_view> lines;
+    append_lines(lines, marked.value().first, marked.value().second);
+    return joined(lines).value_or(std::string{});
 }
 
 [[nodiscard]] std::optional<LspLocation> location_of(const JsonValue &value)
