@@ -2490,10 +2490,39 @@ void verify_palette_set_forms()
     return !choices.empty() && choices.front().command == command && choices.front().kind == kind;
 }
 
+// 値を取る候補（`set root=`）は、Enter・クリックのどちらで選んでも差し込むだけで、設定も書き込みも動かない。
+// もう一度の Enter で実行する（#2218・D161）。
+void verify_palette_valued_paths()
+{
+    Editing again;
+    open_vim_document(again, std::string(four_lines));
+    auto &picker = again.controller();
+    static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(picker.apply_frame(app::CommandText{":set root"}));
+    const auto picked = picker.apply_frame(app::SubmitCommand{});
+    expect(picked.command_palette.has_value() && picked.command_line.has_value() &&
+               picked.command_line.value().text == ":set root=" && again.settings().writes() == 0,
+           "Enter on a valued candidate stages it and writes nothing (#2218)");
+    const auto ran = picker.apply_frame(app::SubmitCommand{});
+    expect(!ran.command_palette.has_value() && again.settings().writes() == 1,
+           "Enter on the staged line runs it (#2218)");
+    Editing clicking;
+    open_vim_document(clicking, std::string(four_lines));
+    auto &mouse = clicking.controller();
+    static_cast<void>(mouse.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(mouse.apply_frame(app::CommandText{":set root"}));
+    const auto clicked = mouse.apply_frame(app::ActivateCommandChoice{0});
+    expect(clicked.command_palette.has_value() && clicked.command_line.has_value() &&
+               clicked.command_line.value().text == ":set root=" &&
+               clicking.settings().writes() == 0,
+           "clicking a valued candidate stages it and writes nothing (#2218)");
+}
+
 // 値の無い候補（`set scrolloff=`）を選ぶと、`set fontsize=` と同じに入力欄をその文字に置き換えて
 // 面を開いたままにし、設定を書かない。続けて値を打って確定すると効く（#1527）。
 void verify_palette_set_value_staged()
 {
+    verify_palette_valued_paths();
     Editing editor;
     open_vim_document(editor, std::string(four_lines));
     auto &controller = editor.controller();
@@ -2514,13 +2543,21 @@ void verify_palette_set_value_staged()
         expect(first_choice_is(staged_command, staged_command, core::CommandChoiceKind::fill),
                (std::string(staged_command) + " stages the input (#1527)").c_str());
     }
+    // 空の値に意味がある `set clipboard=` `set root=` も、選ぶだけでは実行せず差し込む（D161・#2218）。
+    // 入力行の字が候補と同じ（差し込んだ後・打った行・短い名前つき）ときの確定は実行する。
     for (const std::string_view empty_value : {"set clipboard=", "set root="})
     {
-        const auto choices = choices_for(empty_value);
+        const auto choices = choices_for(empty_value.substr(0, empty_value.size() - 1));
         const auto found = std::ranges::find(choices, empty_value, &core::CommandChoice::command);
-        expect(found != choices.end() && found->kind == core::CommandChoiceKind::execute,
-               (std::string(empty_value) + " runs, as its empty value means something").c_str());
+        expect(found != choices.end() && found->kind == core::CommandChoiceKind::fill,
+               (std::string(empty_value) + " stages the input when only picked (#2218)").c_str());
+        const auto typed = choices_for(empty_value);
+        const auto again = std::ranges::find(typed, empty_value, &core::CommandChoice::command);
+        expect(again != typed.end() && again->kind == core::CommandChoiceKind::execute,
+               (std::string(empty_value) + " runs when the input already says it (#2218)").c_str());
     }
+    expect(first_choice_is("se root=", "se root=", core::CommandChoiceKind::execute),
+           "a typed short-name line is kept and runs as typed (#2218)");
     expect(first_choice_is("set display=g", "set display=grid", core::CommandChoiceKind::execute),
            "a refused typed line keeps the candidate it matches first (#1527)");
     const auto refused = choices_for("set so=abc");

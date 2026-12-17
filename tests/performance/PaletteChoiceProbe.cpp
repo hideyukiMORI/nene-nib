@@ -194,25 +194,13 @@ constexpr std::array<PaletteChoiceSample, 9> samples{{
     return static_cast<std::size_t>(std::ranges::count_if(
         text, [](char unit) { return (static_cast<unsigned char>(unit) & 0xC0U) != 0x80U; }));
 }
-// 埋める候補は、空の値を Ex が受けない「=」で終わる 11 個（CommandChoice.cpp の choice_of・#1527・
-// `set caretmotiontime=` は ADR 0192・`set paneresizestep=` は #1972・`set indentguidecolorcount=`
-// `set indentguidewidth=` は ADR 0193・`set shiftwidth=` は #2088）。 空の値に意味がある `set
-// clipboard=` `set root=` は実行する。
+// 埋める候補は「=」で終わる値を取る候補の全部（CommandChoice.cpp の choice_of・#1527・#2218・D161）。
+// 入力行の字が候補と同じ候補（このプローブの入力では `set guifont=` だけで、Ex が空の値を受けない
+// ので埋める）以外は、選ぶと入力欄へ差し込む。
 [[nodiscard]] core::CommandChoiceKind kind_of(std::string_view command)
 {
-    constexpr std::array<std::string_view, 11> fills{"set fontsize=",
-                                                     "set guifont=",
-                                                     "set scrolloff=",
-                                                     "set filetype=",
-                                                     "set ft=",
-                                                     "let mapleader=",
-                                                     "set caretmotiontime=",
-                                                     "set paneresizestep=",
-                                                     "set indentguidecolorcount=",
-                                                     "set indentguidewidth=",
-                                                     "set shiftwidth="};
-    return std::ranges::find(fills, command) != fills.end() ? core::CommandChoiceKind::fill
-                                                            : core::CommandChoiceKind::execute;
+    return command.ends_with('=') ? core::CommandChoiceKind::fill
+                                  : core::CommandChoiceKind::execute;
 }
 [[nodiscard]] bool catalog_equal(const core::ThemeCatalog &catalog,
                                  const PaletteChoiceSample &sample)
