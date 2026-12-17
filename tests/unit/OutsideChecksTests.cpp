@@ -12,6 +12,7 @@
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FileWriteMode.hpp"
+#include "FirstFramePresented.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "InsertText.hpp"
@@ -55,8 +56,8 @@ constexpr FileStamp saved_stamp{12, 300};
 // note.txt を "alpha\n" と印 opened_stamp で開く（未保存の変更なし）。
 void open_note(Editing &editing)
 {
-    // 起動の最初の前面化（何も頼まない・追補 4）を先に済ませる。
-    applied(editing.controller(), app::WindowActivated{});
+    // 起動の表示を済ませる（その後の前面化から確かめる・追補 4）。
+    applied(editing.controller(), app::FirstFramePresented{});
     applied(editing.controller(), app::VisibleLines{vim_visible_lines});
     editing.files().hold_at(note, Bytes{"alpha\n"});
     editing.files().hold_stamp(note, opened_stamp);
@@ -354,19 +355,29 @@ void verify_check_time()
     expect(untitled.stamps().checks() == 0, "nothing with a stamp asks nothing");
 }
 
-// 起動の最初の前面化は何も頼まない。2 回目から確かめる（追補 4）。
-void verify_first_activation_is_quiet()
+// 起動の表示の間（最初の frame の合図の前）に来た前面化は何も頼まない。次の前面化から確かめる。
+// 前面に出られずに起動したときは、後で初めて戻った前面化が確かめる（追補 4）。
+void verify_startup_activation()
 {
-    Editing editing;
-    applied(editing.controller(), app::VisibleLines{vim_visible_lines});
-    editing.files().hold_at(note, Bytes{"alpha\n"});
-    editing.reads().stamp_at(note, opened_stamp);
-    editing.stamps().hold(note, opened_stamp);
-    applied(editing.controller(), app::OpenDocument{core::FilePath::parse(note).value()});
-    applied(editing.controller(), app::WindowActivated{});
-    expect(editing.stamps().checks() == 0, "the first activation after the start asks nothing");
-    applied(editing.controller(), app::WindowActivated{});
-    expect(editing.stamps().checks() == 1, "the next activation checks the open files");
+    for (const bool shown_in_front : {true, false})
+    {
+        Editing editing;
+        applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+        editing.files().hold_at(note, Bytes{"alpha\n"});
+        editing.reads().stamp_at(note, opened_stamp);
+        editing.stamps().hold(note, opened_stamp);
+        applied(editing.controller(), app::OpenDocument{core::FilePath::parse(note).value()});
+        if (shown_in_front)
+        {
+            applied(editing.controller(), app::WindowActivated{});
+        }
+        applied(editing.controller(), app::FirstFramePresented{});
+        expect(editing.stamps().checks() == 0, "the start display asks nothing");
+        applied(editing.controller(), app::WindowActivated{});
+        expect(editing.stamps().checks() == 1,
+               shown_in_front ? "the next activation checks the open files"
+                              : "the first return to a window started behind checks the files");
+    }
 }
 
 // 答えの前に対象のタブを閉じて確かめ直しても、残った答えは引いて棚を空にする。棚は空から 1 つ以上に
@@ -452,6 +463,40 @@ void verify_emptied_file_is_not_taken()
                active_disk(editing) == DiskState::diverged && has_message(editing),
            "an emptied file is marked instead of replacing the text");
 }
+
+// ほかの書き手が書き込みで開いたまま（メモリーマップで埋める途中かも）のファイルは、未保存の変更が
+// 無くても差し替えず、その読みの印を採らない。その後の保存は外の変更を聞く。書き手が閉じた後の
+// 確かめは今までどおり読み直す（追補 4）。
+void verify_writer_open_is_not_taken()
+{
+    Editing editing;
+    open_note(editing);
+    write_outside(editing, note, "alpha\nhalf", outside_stamp);
+    editing.reads().writer_at(note, true);
+    activate(editing);
+    finish_reads(editing);
+    expect(editing.controller().text().text() == "alpha\n" &&
+               active_disk(editing) == DiskState::diverged && has_message(editing),
+           "a file held open by a writer is marked instead of replacing the text");
+    Editing saving;
+    open_note(saving);
+    write_outside(saving, note, "alpha\nhalf", outside_stamp);
+    saving.reads().writer_at(note, true);
+    activate(saving);
+    finish_reads(saving);
+    applied(saving.controller(), app::InsertText{"x"});
+    applied(saving.controller(), save_note());
+    expect(saving.files().writes() == 0 &&
+               saving.controller().delivery().outside_question.has_value(),
+           "a save after a read beside a writer asks about the outside change");
+    write_outside(editing, note, "alpha\nwhole\n", outside_stamp);
+    editing.reads().writer_at(note, false);
+    activate(editing);
+    finish_reads(editing);
+    expect(editing.controller().text().text() == "alpha\nwhole\n" &&
+               active_disk(editing) == DiskState::agreed,
+           "after the writer closes the next check reloads the file");
+}
 } // namespace
 
 void verify_outside_checks()
@@ -466,10 +511,11 @@ void verify_outside_checks()
     verify_own_save_crosses_check();
     verify_held_while_midway();
     verify_check_time();
-    verify_first_activation_is_quiet();
+    verify_startup_activation();
     verify_stale_answer_is_drained();
     verify_typed_before_answer();
     verify_failed_reads();
     verify_emptied_file_is_not_taken();
+    verify_writer_open_is_not_taken();
 }
 } // namespace nenenib::tests

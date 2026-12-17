@@ -50,6 +50,8 @@ constexpr wchar_t small_name[] = L"nib-document-reader-small.txt";
 constexpr char small_path[] = "nib-document-reader-small.txt";
 constexpr wchar_t grown_name[] = L"nib-document-reader-grown.txt";
 constexpr wchar_t moved_name[] = L"nib-document-reader-moved.txt";
+constexpr wchar_t held_name[] = L"nib-document-reader-held.txt";
+constexpr char held_path[] = "nib-document-reader-held.txt";
 constexpr wchar_t oversized_name[] = L"nib-document-reader-oversized.txt";
 constexpr char oversized_path[] = "nib-document-reader-oversized.txt";
 constexpr wchar_t utf16_name[] = L"nib-document-reader-utf16.txt";
@@ -360,6 +362,49 @@ void verify_outside_changed_while_reading()
     DeleteFileW(grown_name);
 }
 
+// 比べの読みの答え（書き手が居るか）。読めなければ偽。
+[[nodiscard]] bool read_with_writer(const app::DocumentReadFinished &finished)
+{
+    return finished.document.has_value() && finished.document.value().writer_open;
+}
+
+// ほかの道具が書き込みで開いたまま（追記のハンドル・メモリーマップ）なら、読めて「書き手が居る」と
+// 答える。閉じた後の読みは書き手を言わない（ADR 0202 の追補 4）。
+void verify_outside_writer_open()
+{
+    write_sample(held_name, 2);
+    adapters::Win32CodePageAdapter code_pages;
+    const app::DocumentReadRequest request{path_of(held_path), 14, core::outside_compare_bytes,
+                                           app::DocumentReadThread::worker};
+    constexpr DWORD shared = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    const HANDLE appender = CreateFileW(held_name, FILE_APPEND_DATA, shared, nullptr, OPEN_EXISTING,
+                                        FILE_ATTRIBUTE_NORMAL, nullptr);
+    expect(appender != INVALID_HANDLE_VALUE, "another tool holds the file open to append");
+    expect(read_with_writer(adapters::outside_document_read(request, code_pages)),
+           "a file held open to append is read and answers that a writer is there");
+    CloseHandle(appender);
+    const HANDLE mapper = CreateFileW(held_name, GENERIC_READ | GENERIC_WRITE, shared, nullptr,
+                                      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const HANDLE mapping = CreateFileMappingW(mapper, nullptr, PAGE_READWRITE, 0, 0, nullptr);
+    void *view = mapping == nullptr ? nullptr : MapViewOfFile(mapping, FILE_MAP_WRITE, 0, 0, 0);
+    expect(view != nullptr, "another tool maps the file for writing");
+    expect(read_with_writer(adapters::outside_document_read(request, code_pages)),
+           "a file mapped for writing answers that a writer is there");
+    if (view != nullptr)
+    {
+        UnmapViewOfFile(view);
+    }
+    if (mapping != nullptr)
+    {
+        CloseHandle(mapping);
+    }
+    CloseHandle(mapper);
+    const auto alone = adapters::outside_document_read(request, code_pages);
+    expect(alone.document.has_value() && !read_with_writer(alone),
+           "after the writer closes the read names no writer");
+    DeleteFileW(held_name);
+}
+
 // 開く上限（1 GiB）を 1 バイト超えるファイルは、読む前に呼んだスレッドで too_large になる（ADR 0159
 // の決定 7）。見本は大きさだけを伸ばしたファイル（中身は書かない）。
 void verify_past_open_limit()
@@ -475,6 +520,7 @@ int run_tests()
     verify_small_on_worker_when_asked();
     verify_outside_never_opens_on_caller();
     verify_outside_changed_while_reading();
+    verify_outside_writer_open();
     verify_large_on_worker();
     verify_cancelled_on_worker();
     verify_past_open_limit();

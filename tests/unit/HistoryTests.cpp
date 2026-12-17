@@ -399,8 +399,8 @@ void verify_record_failures()
 }
 
 // 起動引数のファイルで起動する道は、履歴・同じフォルダ・自動退避・ベル・Markdown・ファイル操作
-// （#1014）・外の変更の印の口に触れない（最初の前面化を含む）。起動画面が無ければ最初の frame
-// の合図でも読みを頼まない（ADR 0172 の 決定 3）。
+// （#1014）・外の変更の印の口に触れない（起動の表示の間の前面化を含む）。起動画面が無ければ最初の
+// frame の合図でも読みを頼まない（ADR 0172 の 決定 3）。
 void verify_quiet_start_with_files()
 {
     Editing editing(SessionReading{std::nullopt}, {work_open('a'), work_open('b')},
@@ -410,9 +410,10 @@ void verify_quiet_start_with_files()
                         stamp_work(reads);
                     });
     auto &controller = editing.controller();
-    applied(controller, nenenib::application::FirstFramePresented{});
-    // 起動の最初の前面化は、読んだばかりの文書の印を確かめない（ADR 0202 の追補 4）。
+    // 起動の表示の間（最初の frame の合図の前・ShowWindow）の前面化は、読んだばかりの文書の印を
+    // 確かめない（ADR 0202 の追補 4）。
     applied(controller, nenenib::application::WindowActivated{});
+    applied(controller, nenenib::application::FirstFramePresented{});
     expect(controller.frame().tabs.size() == 2 && editing.history().reads() == 0 &&
                editing.history().writes() == 0 && editing.folders().requests().empty() &&
                editing.folders().collects() == 0 && editing.autosave().touches() == 0 &&

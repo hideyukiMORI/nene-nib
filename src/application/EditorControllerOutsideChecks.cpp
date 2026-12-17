@@ -154,7 +154,7 @@ void EditorController::request_outside_read()
         return;
     }
     const AutosaveId tab = state_.autosave_ids().at(state_.active_tab());
-    // 読んでいる間に変わったタブはその場で読み直さず、次の前面化・確かめ・切り替えを待つ。
+    // 読んでいる間に変わったタブはその場で読み直さず、次の確かめを待つ。
     if (outside_rest_.has_value() && outside_rest_.value() == tab)
     {
         return;
@@ -232,7 +232,10 @@ void EditorController::settle_outside_read(const OutsideRead &read,
         return;
     }
     OpenedDocument opened = std::move(document).value();
-    const std::optional<FileStamp> seen = opened.stamp.has_value() ? opened.stamp : read.asked;
+    // 書き手が開いたままの間に読んだ印は採らない。メモリーマップの書き手は時刻も大きさも動かさない
+    // ので、採ると後の保存の確かめが素通りする（追補 4）。
+    const std::optional<FileStamp> seen =
+        opened.stamp.has_value() && !opened.writer_open ? opened.stamp : read.asked;
     if (same_as_saved(opened))
     {
         // 時刻だけの変化（git checkout・touch・同期）は何も言わない（採用案 3.2）。
@@ -241,10 +244,10 @@ void EditorController::settle_outside_read(const OutsideRead &read,
     }
     const bool unsaved = save_state_of(state_.document(), state_.history().content_position()) !=
                          core::SaveState::saved;
-    // 書いている途中の空のファイルに差し替えない（外が 0
-    // バイトで本文が空でなければ聞かずに読まない）。
+    // 書いている途中のファイルに差し替えない: 外が 0 バイトで本文が空でない（追補 4）・書き手が
+    // 書き込みで開いたまま（追補 4）のどちらも、未保存の変更が無くても聞かずには読み直さない。
     const bool emptied = opened.text.size_bytes() == 0 && state_.text().size_bytes() != 0;
-    if (!unsaved && !emptied &&
+    if (!unsaved && !emptied && !opened.writer_open &&
         core::feature_enabled(state_.settings(), core::EditorFeature::autoread))
     {
         reload_from(std::move(opened));

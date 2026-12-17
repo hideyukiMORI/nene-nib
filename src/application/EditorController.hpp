@@ -3001,12 +3001,10 @@ class EditorController final
     std::optional<OutsideCheck> outside_check_;
     std::vector<OutsideRead> outside_reads_;
     std::vector<DocumentReadFinished> outside_arrived_;
-    // 読んでいる間に変わったタブ（追補 4）。そのタブがアクティブな間は比べの読みを頼み直さない。
-    // 次の確かめ（前面化・:checktime）か、ほかのタブへ移ったときに外す。
+    // 読んでいる間に変わった（changed_while_reading の）タブ（追補 4）。このタブの比べの読みは頼み
+    // 直さず unverified のまま残す。外すのは次の確かめを頼んだとき（前面化・:checktime・操作）と、
+    // ほかの unverified のタブの比べの読みを頼むときだけ。ほかのタブへ移っただけでは外さない。
     std::optional<AutosaveId> outside_rest_;
-    // 窓が前面に来た知らせを一度でも受けたか。起動の最初の前面化は開いた文書を読んだばかりなので
-    // 外の変更を確かめない（ADR 0202 の追補 4）。
-    bool activated_before_ = false;
     // 起動の復元で見ていたタブが裏の読みになったとき仮に残した無題と、使った順の順位（追補 1）。
     // そのタブへ切り替えたときに無題を外して順位を当てる。
     std::optional<AutosaveId> restore_untitled_;

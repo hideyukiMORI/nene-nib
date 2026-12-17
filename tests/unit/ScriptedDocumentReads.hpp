@@ -19,6 +19,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -49,6 +50,10 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         {
             document.value().stamp = stamp->second;
         }
+        if (document.has_value() && writers_.contains(request.path.text()))
+        {
+            document.value().writer_open = true;
+        }
         // 外の変更の比べの読み（worker）は小さなファイルも裏へ回す（製品の adapter と同じ）。
         if (request.thread == nenenib::application::DocumentReadThread::worker ||
             (document.has_value() && document.value().text.size_bytes() > defer_above_))
@@ -75,6 +80,16 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
     void stamp_at(std::string path, nenenib::application::FileStamp stamp)
     {
         stamps_.insert_or_assign(std::move(path), stamp);
+    }
+    // この経路をほかの書き手が書き込みで開いたまま（ADR 0202 の追補 4）か。以後の読みに添える。
+    void writer_at(std::string path, bool open)
+    {
+        if (open)
+        {
+            writers_.insert(std::move(path));
+            return;
+        }
+        writers_.erase(path);
     }
     // 本文がこの大きさ（バイト）を超える要求を裏へ回す。
     void defer_above(std::size_t bytes) noexcept
@@ -137,5 +152,6 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         held_;
     std::size_t collects_ = 0;
     std::map<std::string, nenenib::application::FileStamp, std::less<>> stamps_;
+    std::set<std::string, std::less<>> writers_;
 };
 } // namespace nenenib::tests
