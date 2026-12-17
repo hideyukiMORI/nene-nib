@@ -319,7 +319,7 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/Win32AppearanceAdapter.cpp src/adapters/win32/Win32Bell.cpp src/adapters/win32/Win32Clock.cpp src/adapters/win32/Win32UiLanguage.cpp src/adapters/win32/Win32Distribution.cpp src/adapters/win32/Win32ShellRegistration.cpp src/adapters/win32/Win32WslDistributions.cpp
     src/adapters/win32/ClipboardCalls.cpp src/adapters/win32/HtmlClipboardFormat.cpp src/adapters/win32/Win32ClipboardAdapter.cpp
     src/adapters/win32/Win32CodePageAdapter.cpp src/adapters/win32/Win32FontCollationAdapter.cpp
-    src/adapters/win32/Win32FileAdapter.cpp src/adapters/win32/FileStampAt.cpp src/adapters/win32/PlacementCleanup.cpp src/adapters/win32/TemporaryFiles.cpp src/adapters/win32/ProcessInstances.cpp
+    src/adapters/win32/Win32FileAdapter.cpp src/adapters/win32/FileStampAt.cpp src/adapters/win32/SymbolicLinks.cpp src/adapters/win32/PlacementCleanup.cpp src/adapters/win32/TemporaryFiles.cpp src/adapters/win32/ProcessInstances.cpp
     src/adapters/win32/Win32TimingAdapter.cpp src/adapters/win32/Win32MotionClock.cpp src/adapters/win32/Win32IdleWatch.cpp
     src/adapters/win32/Win32Worker.cpp src/adapters/win32/LastResortArming.cpp src/adapters/win32/FolderShelf.cpp
     src/adapters/win32/FolderListing.cpp src/adapters/win32/Win32FolderAdapter.cpp
@@ -353,12 +353,17 @@ nenenib_system_link(nenenib_adapters ole32)
 
 # QLT-013: adapters/win32 のファイル読み書きは、GetTempPathW の下の試験ごとの一時フォルダ
 # （tests/adapters/TemporaryTestDirectory・#1103）で往復させる（ADR 0010）。中核の分岐カバレッジ（coverage-policy.json）の対象には入れない。
-nenenib_target(nib_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibAdapterTests.cpp tests/adapters/SettingsVersionSixTests.cpp tests/adapters/SettingsReleasedSixTests.cpp tests/adapters/SettingsVersionSevenTests.cpp tests/adapters/SettingsReleasedSevenTests.cpp tests/adapters/SettingsVersionEightTests.cpp tests/adapters/SettingsReleasedEightTests.cpp tests/adapters/SettingsLspCommandTests.cpp tests/adapters/IdleWatchAdapterTests.cpp tests/adapters/FileIdentityTests.cpp
+nenenib_target(nib_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibAdapterTests.cpp tests/adapters/SettingsVersionSixTests.cpp tests/adapters/SettingsReleasedSixTests.cpp tests/adapters/SettingsVersionSevenTests.cpp tests/adapters/SettingsReleasedSevenTests.cpp tests/adapters/SettingsVersionEightTests.cpp tests/adapters/SettingsReleasedEightTests.cpp tests/adapters/SettingsLspCommandTests.cpp tests/adapters/IdleWatchAdapterTests.cpp tests/adapters/FileIdentityTests.cpp tests/adapters/SymbolicLinkSaveTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
 nenenib_link(nib_adapter_tests nenenib_core)
 nenenib_link(nib_adapter_tests nenenib_application)
 nenenib_link(nib_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters COMMAND nib_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# CI（GitHub Actions は環境変数 CI を立てる）ではシンボリックリンクを作れないことを失敗にする
+# （#2329）。試験は環境変数を読まない（ARC-007）ので、構成の時に決める。
+if(DEFINED ENV{CI})
+    target_compile_definitions(nib_adapter_tests PRIVATE NIB_SYMBOLIC_LINKS_REQUIRED=1)
+endif()
 
 nenenib_target(nib_theme_tests adapter_tests EXECUTABLE tests/adapters/ThemeCodecTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)

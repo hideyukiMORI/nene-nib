@@ -6,6 +6,7 @@
 #include "FileStampAt.hpp"
 #include "NativePath.hpp"
 #include "PlacementCleanup.hpp"
+#include "SymbolicLinks.hpp"
 #include "TemporaryFiles.hpp"
 #include "Utf16.hpp"
 
@@ -155,24 +156,34 @@ written_temporary(const std::wstring &temporary, std::span<const std::string_vie
 }
 
 // 既存なら ReplaceFileW が属性と ACL を保ったまま入れ替え、無ければ MoveFileExW で置く（決定 6）。
-[[nodiscard]] bool replaced(const std::wstring &target, const std::wstring &temporary)
+// 在るかは write の入口で 1 回だけ読んだ答え（#2329）。一時ファイルを書く間に外で消えていたら
+// （ERROR_FILE_NOT_FOUND）、前の形（置く直前に在るかを読む）と同じく MoveFileExW で置く。
+[[nodiscard]] bool replaced(const std::wstring &target, const std::wstring &temporary, bool present)
 {
     const std::wstring native_target = native_path(target);
     const std::wstring native_temporary = native_path(temporary);
-    if (GetFileAttributesW(native_target.c_str()) != INVALID_FILE_ATTRIBUTES)
+    if (present)
     {
-        return ReplaceFileW(native_target.c_str(), native_temporary.c_str(), nullptr,
-                            REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr) != 0;
+        if (ReplaceFileW(native_target.c_str(), native_temporary.c_str(), nullptr,
+                         REPLACEFILE_IGNORE_MERGE_ERRORS, nullptr, nullptr) != 0)
+        {
+            return true;
+        }
+        if (GetLastError() != ERROR_FILE_NOT_FOUND)
+        {
+            return false;
+        }
     }
     return MoveFileExW(native_temporary.c_str(), native_target.c_str(),
                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
-[[nodiscard]] bool placed(const std::wstring &target, const std::wstring &temporary, Mode mode)
+[[nodiscard]] bool placed(const std::wstring &target, const std::wstring &temporary, Mode mode,
+                          bool present)
 {
     switch (mode)
     {
     case Mode::replace:
-        return replaced(target, temporary);
+        return replaced(target, temporary, present);
     case Mode::create_new:
         return MoveFileExW(native_path(temporary).c_str(), native_path(target).c_str(),
                            MOVEFILE_WRITE_THROUGH) != 0;
@@ -214,16 +225,11 @@ written_temporary(const std::wstring &temporary, std::span<const std::string_vie
     std::unreachable();
 }
 
-// 置き換えの直前に、一時ファイルがこのプロセスのこの連番のものかを名前で確かめる（決定 4）。
-[[nodiscard]] std::expected<void, Failure> placed_temporary(const std::wstring &target,
-                                                            const std::wstring &temporary,
-                                                            std::uint32_t sequence, Mode mode)
+// 一時ファイルを保存先の名前へ置く。置けなければ失敗の番号で始末を決める（追補・#1689）。
+[[nodiscard]] std::expected<void, Failure>
+placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode mode, bool present)
 {
-    if (!owned_temporary(temporary, target, sequence))
-    {
-        return std::unexpected(Failure::unwritable);
-    }
-    if (!placed(target, temporary, mode))
+    if (!placed(target, temporary, mode, present))
     {
         const DWORD error = GetLastError();
         return cleaned_after_failure(target, temporary, placement_cleanup(error, mode),
@@ -235,20 +241,73 @@ written_temporary(const std::wstring &temporary, std::span<const std::string_vie
 // 前の保存が残した一時ファイルは、置き換えが成功した後に回収する。失敗が続く間は、残した一時
 // ファイル（新しいバイト列の写し）を消さない（ADR 0135 の決定 3 と追補・#1689）。成功したら
 // 置いたファイルの印を読んで添える（ADR 0202 の決定 1・読めなければ値なしで保存は成功のまま）。
+// 回収は置いた経路（リンクなら実体）で、印は保存先の経路で file_stamp_at の 1 本から読む（保存の
+// 前の確かめと同じ読み方・#2329）。普通のファイルでは 2 つは同じ経路。
 [[nodiscard]] Stamped reclaimed_after_success(std::expected<void, Failure> placement,
-                                              const std::wstring &target)
+                                              const std::wstring &place, const std::wstring &target)
 {
     if (!placement)
     {
         return std::unexpected(placement.error());
     }
-    reclaim_temporaries_of(target);
+    reclaim_temporaries_of(place);
     const auto stamp = file_stamp_at(target);
     if (!stamp)
     {
         return std::optional<application::FileStamp>{};
     }
     return std::optional{stamp.value()};
+}
+
+// 置く経路（#2329）。シンボリックリンクなら実体の経路、そうでなければ保存先のまま。attributes は
+// write の入口で 1 回だけ読んだ保存先の属性。実体を求められなければ空。
+[[nodiscard]] std::wstring placement_target(const std::wstring &target, DWORD attributes)
+{
+    if (!symbolic_link(target, attributes))
+    {
+        return target;
+    }
+    return linked_target(target);
+}
+
+// 置く経路にファイルが在るか。保存先のままなら入口の答えを使い、OS に問い直さない（リンクの
+// 実体だけを読む）。
+[[nodiscard]] bool present_at(const std::wstring &place, const std::wstring &target,
+                              DWORD attributes)
+{
+    if (place == target)
+    {
+        return attributes != INVALID_FILE_ATTRIBUTES;
+    }
+    return GetFileAttributesW(native_path(place).c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+// 一時ファイルを書いて置く。名前が既にあれば次の連番で試す（ADR 0135 の決定 2）。置き換えの直前に、
+// 一時ファイルがこのプロセスのこの連番のものかを名前で確かめる（決定 4）。
+[[nodiscard]] std::expected<void, Failure> written_through(const std::wstring &place,
+                                                           std::span<const std::string_view> parts,
+                                                           Mode mode, bool present)
+{
+    for (std::uint32_t attempt = 0; attempt < temporary_attempts; ++attempt)
+    {
+        const std::uint32_t sequence = next_temporary_sequence();
+        const std::wstring temporary = temporary_name(place, sequence);
+        const auto written = written_temporary(temporary, parts);
+        if (!written)
+        {
+            return std::unexpected(written.error());
+        }
+        if (!written.value())
+        {
+            continue;
+        }
+        if (!owned_temporary(temporary, place, sequence))
+        {
+            return std::unexpected(Failure::unwritable);
+        }
+        return placed_temporary(place, temporary, mode, present);
+    }
+    return std::unexpected(Failure::unwritable);
 }
 } // namespace
 
@@ -289,27 +348,20 @@ Stamped Win32FileAdapter::write(const core::FilePath &path, std::span<const std:
     {
         return std::unexpected(Failure::unwritable);
     }
-    if (mode == Mode::create_new &&
-        GetFileAttributesW(native_path(target).c_str()) != INVALID_FILE_ATTRIBUTES)
+    // 保存先の属性は 1 回だけ読む（新規保存の「既に在る」・置き換えの「在るか」・リンクの見分け）。
+    const DWORD attributes = GetFileAttributesW(native_path(target).c_str());
+    if (mode == Mode::create_new && attributes != INVALID_FILE_ATTRIBUTES)
     {
         return std::unexpected(Failure::already_exists);
     }
-    for (std::uint32_t attempt = 0; attempt < temporary_attempts; ++attempt)
+    // シンボリックリンクなら実体を置き換える（#2329）。一時ファイル・回収・印は全部実体の経路で。
+    const std::wstring place = placement_target(target, attributes);
+    if (place.empty())
     {
-        const std::uint32_t sequence = next_temporary_sequence();
-        const std::wstring temporary = temporary_name(target, sequence);
-        const auto written = written_temporary(temporary, parts);
-        if (!written)
-        {
-            return std::unexpected(written.error());
-        }
-        if (written.value())
-        {
-            return reclaimed_after_success(placed_temporary(target, temporary, sequence, mode),
-                                           target);
-        }
+        return std::unexpected(Failure::unwritable);
     }
-    return std::unexpected(Failure::unwritable);
+    return reclaimed_after_success(
+        written_through(place, parts, mode, present_at(place, target, attributes)), place, target);
 }
 
 std::expected<core::FilePath, Failure> Win32FileAdapter::resolve(const core::FilePath &path)
