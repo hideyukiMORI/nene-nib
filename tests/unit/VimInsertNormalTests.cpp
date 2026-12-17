@@ -310,11 +310,13 @@ void verify_click_and_interrupts()
     Editing undone;
     open_vim_document(undone, std::string(words));
     vim_replay(undone.controller(), "iX<C-o>");
+    // Vim のモードの Ctrl+Z は `u` の鍵（D162 の (1)・#2188・gVim の mswin.vim）なので、`<C-o>` の
+    // 1 つの命令として戻し、INSERT を始め直す。
     static_cast<void>(undone.controller().apply(app::HistoryAction{core::HistoryDirection::undo}));
-    vim_replay(undone.controller(), "l");
-    expect(undone.controller().vim_state().mode == core::VimMode::normal &&
-               !core::vim_insert_paused(undone.controller().vim_state()),
-           "Ctrl+Z drops the restart and stays in NORMAL");
+    expect(undone.controller().vim_state().mode == core::VimMode::insert &&
+               !core::vim_insert_paused(undone.controller().vim_state()) &&
+               whole_vim_body(undone.controller()) == std::string(words),
+           "Ctrl+Z after Ctrl-o runs u as its one command and INSERT restarts (D162, #2188)");
     Editing selected;
     open_vim_document(selected, std::string(words));
     vim_replay(selected.controller(), "iX<C-o>");
@@ -357,16 +359,16 @@ void verify_mark_drops()
     expect(cancelled.controller().vim_state().mode == core::VimMode::normal &&
                core::vim_insert_paused(cancelled.controller().vim_state()),
            "a cancel without an input line (a notice, the palette) keeps waiting for the command");
-    // Ctrl+Z は印を捨ててから、通常の undo（空の単位を飛ばす・#1541）で `<C-o>` の前に打った分を
-    // 戻す。
+    // Ctrl+Z は `u` の鍵（D162 の (1)・#2188）で、`<C-o>` の命令として前に打った分を戻し、印を
+    // 使って INSERT へ戻る（Vim の `<C-o>u`）。
     Editing undone;
     open_vim_document(undone, std::string(words));
     vim_replay(undone.controller(), "iab<C-o>");
     static_cast<void>(undone.controller().apply(app::HistoryAction{core::HistoryDirection::undo}));
     expect(whole_vim_body(undone.controller()) == std::string(words) &&
                !core::vim_insert_paused(undone.controller().vim_state()) &&
-               undone.controller().vim_state().mode == core::VimMode::normal,
-           "Ctrl+Z while waiting undoes the typed text and leaves NORMAL");
+               undone.controller().vim_state().mode == core::VimMode::insert,
+           "Ctrl+Z while waiting undoes the typed text as the Ctrl-o command and INSERT restarts");
 }
 
 // 窓を決め直す `:set`（#1553）の後も、Ex の行は命令 1 つで INSERT を始め直す（決め直しが先で、

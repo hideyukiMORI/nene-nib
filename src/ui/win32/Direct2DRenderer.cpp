@@ -609,18 +609,27 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_guide_formats(const 
         make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, guide_note_format_);
     const auto status =
         make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, guide_status_format_);
-    if (FAILED(key) || FAILED(label) || FAILED(note) || FAILED(status))
+    const auto zen =
+        make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, zen_line_format_);
+    if (FAILED(key) || FAILED(label) || FAILED(note) || FAILED(status) || FAILED(zen))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
-    const std::array<TextFormat, 4> every{guide_key_format_, guide_label_format_,
-                                          guide_note_format_, guide_status_format_};
+    const std::array<TextFormat, 5> every{guide_key_format_, guide_label_format_,
+                                          guide_note_format_, guide_status_format_,
+                                          zen_line_format_};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
     guide_note_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    zen_line_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    // Zen の下の 1 行は帯の幅で切り、末尾を文字単位の省略記号にする（#2358）。
+    if (FAILED(trim_by_character(zen_line_format_.Get())))
+    {
+        return std::unexpected(RenderFailure::directwrite);
+    }
     return {};
 }
 

@@ -1459,8 +1459,7 @@ void verify_ex_smartcase()
     }
 }
 
-// 行番号の相対表示（#1041）。`rnu` と長い名前・`no` の形は保存する設定に載り、問いは settings を
-// 空のまま返す。
+// 行番号の相対表示（#1041）。`rnu` と長い名前と `no` の形は保存の設定に載り、問いは空の settings。
 void verify_ex_relativenumber()
 {
     const auto defaults = core::default_editor_settings();
@@ -2286,8 +2285,7 @@ void verify_ex_command_table()
 // Ex の候補にある `set …` の option は、全部が「決め直す」か「決め直さない」のどちらかに分類されて
 // いる（レビュー V-1553 の L2）。option を候補に足して分類を書き忘れると落ちる。分類は Vim 9.1 の
 // optiondefs.h の旗（`P_RWIN` `P_RALL` が決め直す・ADR 0019 の #1524 の追補の決定 2 の表）。値まで
-// 書いた候補（`set wrap` `set display=grid` など）は、評価した答えの `rechecks_window`
-// が分類と同じ。
+// 書いた候補（`set wrap` `set display=grid` など）は評価した答えの `rechecks_window` が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
 constexpr std::array<std::string_view, 54> window_keeping_options{"fontsize",
@@ -2464,8 +2462,7 @@ void verify_ex_set_form_table()
 }
 
 // 面の `:` から打った `:set` の形の確定は、Ex の入力行と同じに効く（#1527）。表は #1561 の
-// Vim 9.1 の実測の形のうち Nib が受ける全部。確定は同じ evaluate_command → persist_settings の 1
-// 本。
+// Vim 9.1 の実測の形のうち Nib が受ける全部。確定は evaluate_command → persist_settings の 1 本。
 void verify_palette_set_forms()
 {
     for (const auto &[text, flows] : vim_set_forms)
