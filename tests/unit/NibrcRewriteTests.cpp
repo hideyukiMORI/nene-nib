@@ -47,8 +47,7 @@ template <typename Change>
 
 [[nodiscard]] core::ThemeChoice builtin_theme(std::string_view name)
 {
-    const auto theme =
-        core::ThemeCatalog::builtins().find(core::ThemeName::parse(name).value());
+    const auto theme = core::ThemeCatalog::builtins().find(core::ThemeName::parse(name).value());
     return theme.value();
 }
 
@@ -59,32 +58,27 @@ void verify_rewrite_spellings()
            "rewrite: その引数の字だけを替える");
     expect(rewritten("set so=5\n", [](auto &after) { after.scrolloff = 7; }) == "set so=7\n",
            "rewrite: 短い名前の綴りのまま値だけ");
-    expect(rewritten("set nowrap\n",
-                     [](auto &after) { after.wrapping = core::LineWrapping::wrap; }) ==
-               "set wrap\n",
+    expect(rewritten("set nowrap\n", [](auto &after)
+                     { after.wrapping = core::LineWrapping::wrap; }) == "set wrap\n",
            "rewrite: 真偽は name に");
     expect(rewritten("set ic\n", [](auto &after) { after.ignorecase = false; }) == "set noic\n",
            "rewrite: 真偽は noname に（短い名前のまま）");
-    expect(rewritten("set ww+=h\n", [](auto &after) { after.whichwrap = "b,s"; }) ==
-               "set ww=b,s\n",
+    expect(rewritten("set ww+=h\n", [](auto &after) { after.whichwrap = "b,s"; }) == "set ww=b,s\n",
            "rewrite: 足し算の形は name=<全部> に");
-    expect(rewritten("set fpv=off\n",
-                     [](auto &after) { after.finder_preview = core::FinderPreview::right; }) ==
-               "set fpv=right\n",
+    expect(rewritten("set fpv=off\n", [](auto &after)
+                     { after.finder_preview = core::FinderPreview::right; }) == "set fpv=right\n",
            "rewrite: 値が off の名前の選択を真偽と取り違えない");
     expect(rewritten("set clipboard=\n", [](auto &after) { after.clipboard_unnamed = true; }) ==
                "set clipboard=unnamed\n",
            "rewrite: controller が答える値（clipboard）");
     expect(rewritten("set nolsp\n", [](auto &after) { after.lsp = true; }) == "set lsp\n",
            "rewrite: controller が答える値（lsp）");
-    expect(rewritten("set language=en\n",
-                     [](auto &after)
+    expect(rewritten("set language=en\n", [](auto &after)
                      { after.ui_language = core::DisplayLanguageChoice::japanese; }) ==
                "set language=ja\n",
            "rewrite: controller が答える値（language）");
-    expect(rewritten("colorscheme desert\n",
-                     [](auto &after) { after.theme = builtin_theme("morning"); }) ==
-               "colorscheme morning\n",
+    expect(rewritten("colorscheme desert\n", [](auto &after)
+                     { after.theme = builtin_theme("morning"); }) == "colorscheme morning\n",
            "rewrite: `:colorscheme` の配色の名前");
 }
 
@@ -113,12 +107,14 @@ void verify_rewrite_keeps()
 
 // 性質の試験の行（どれも絶対の形・足し算や反転の形は起動のたびに値が動くので入れない）。
 constexpr std::array<std::string_view, 24> property_lines{
-    "set so=2",          "set scrolloff=11",   "set wrap",           "set nowrap",
-    "set ic",            "set noignorecase",   "set scs rnu",        "set sw=4",
-    "set shiftwidth=3 et", "set noet",          "set ww=b,s,h,l",     "set clipboard=unnamed",
-    "set clipboard=",    "set lsp",            "set nolsp",          "set language=en",
-    "set fpv=right",     "set ai",             "colorscheme desert", "\" comment",
-    "",                  "set bogus",          "# hash",             "w"};
+    "set so=2",           "set scrolloff=11", "set wrap",
+    "set nowrap",         "set ic",           "set noignorecase",
+    "set scs rnu",        "set sw=4",         "set shiftwidth=3 et",
+    "set noet",           "set ww=b,s,h,l",   "set clipboard=unnamed",
+    "set clipboard=",     "set lsp",          "set nolsp",
+    "set language=en",    "set fpv=right",    "set ai",
+    "colorscheme desert", "\" comment",       "",
+    "set bogus",          "# hash",           "w"};
 
 // 決まった種の線形合同法（試験の決定性のため・時刻も乱数の源も読まない）。
 [[nodiscard]] std::uint32_t next_random(std::uint32_t &seed) noexcept
@@ -212,7 +208,8 @@ void verify_rewrite_property()
         {
             changed(after, seed);
         }
-        const std::string written = core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window());
+        const std::string written =
+            core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window());
         const bool again = core::same_settings(overlaid(written, after), after);
         if (!again || !kept_outside(bytes, written))
         {

@@ -101,7 +101,8 @@ namespace
     case NibrcProblemKind::syntax_command:
     case NibrcProblemKind::command:
     case NibrcProblemKind::range:
-        return std::string(ui_text(plain_message(problem.kind).value_or(UiMessage::nibrc_command), language));
+        return std::string(
+            ui_text(plain_message(problem.kind).value_or(UiMessage::nibrc_command), language));
     }
     std::unreachable();
 }

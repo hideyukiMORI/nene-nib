@@ -118,8 +118,7 @@ std::string nibrc_rewritten(std::string_view bytes, const NibrcChange &change,
         }
     }
     std::ranges::sort(replacements, std::greater<>{},
-                      [](const Replacement &replacement)
-                      { return replacement.first.begin.value; });
+                      [](const Replacement &replacement) { return replacement.first.begin.value; });
     for (const auto &[range, written] : replacements)
     {
         text.replace(range.begin.value, range.end.value - range.begin.value, written);

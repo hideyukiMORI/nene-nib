@@ -19,8 +19,8 @@ namespace
                        result.resize.has_value() || result.window_path.has_value() ||
                        result.view.has_value() || result.print.has_value() ||
                        result.preview.has_value() || result.root.has_value();
-    const bool paused = result.highlight.has_value() &&
-                        result.highlight.value() == VimSearchHighlight::suspended;
+    const bool paused =
+        result.highlight.has_value() && result.highlight.value() == VimSearchHighlight::suspended;
     const bool log = result.lsp.has_value() && result.lsp.value() == ExLspRequest::log;
     return edits || moves || paused || log;
 }
@@ -122,8 +122,7 @@ ExAnswerKind ex_answer_kind(const ExResult &result) noexcept
     return places_value(result) ? ExAnswerKind::placed : ExAnswerKind::asked;
 }
 
-std::optional<EditorSettings> ex_settings_of(const ExResult &result,
-                                             const EditorSettings &settings)
+std::optional<EditorSettings> ex_settings_of(const ExResult &result, const EditorSettings &settings)
 {
     if (!result.settings.has_value() && !result.indent.has_value() &&
         !result.whichwrap.has_value() && !answers_setting(result))

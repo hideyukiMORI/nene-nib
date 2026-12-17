@@ -31,16 +31,18 @@ namespace nenenib::core
 [[nodiscard]] std::string nibrc_problem_text(const NibrcProblem &problem, DisplayLanguage language);
 
 // settings（settings.vN の値）と window（窓の記憶・OS の明暗・字体の一覧）の上に、行を上から順に
-// 重ねる（決定 5）。各行は前の行まで重ねた値で評価する（`sw+=2` `ic!` が上の行の値を読む）。誤りの行
-// は重ねない（行の途中の引数で止まった `:set` も行ごと飛ばす）。window の字下げと 'whichwrap' は
-// settings の値から始める（どちらも settings.v8 の値の写し）。
+// 重ねる（決定 5）。各行は前の行まで重ねた値で評価する（`sw+=2` `ic!`
+// が上の行の値を読む）。誤りの行 は重ねない（行の途中の引数で止まった `:set`
+// も行ごと飛ばす）。window の字下げと 'whichwrap' は settings の値から始める（どちらも settings.v8
+// の値の写し）。
 [[nodiscard]] NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &settings,
                                          const ExWindowState &window,
                                          const ThemeCatalog &themes = ThemeCatalog::builtins());
 
-// 画面や `:set` で change.before から change.after へ変えた値を、その値を決めている最後の誤りの無い行の、その
-// 引数の字だけで書き直した本文（決定 8・D173）。行の無い値は足さない。綴り（`so=` `ic`）は打った
-// まま値だけを替え、真偽は `name` か `noname`、足し算の形（`ww+=h`）は `name=<全部>` に置き換える。
+// 画面や `:set` で change.before から change.after
+// へ変えた値を、その値を決めている最後の誤りの無い行の、その 引数の字だけで書き直した本文（決定
+// 8・D173）。行の無い値は足さない。綴り（`so=` `ic`）は打った まま値だけを替え、真偽は `name` か
+// `noname`、足し算の形（`ww+=h`）は `name=<全部>` に置き換える。
 // コメント・空の行・順・BOM・改行・誤りの行・ほかの引数はバイトのまま。書き直す値が無ければ bytes
 // のまま。map の行はまだ書き直さない（段 4）。
 [[nodiscard]] std::string nibrc_rewritten(std::string_view bytes, const NibrcChange &change,

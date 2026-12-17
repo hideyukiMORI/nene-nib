@@ -131,9 +131,9 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
     if (const auto *theme = std::get_if<ThemeLookupFailure>(&failure))
     {
         const std::string name(theme->name.text());
-        return Located{NibrcProblem{NibrcProblemKind::unknown_theme, name,
-                                    candidate_of(name, themes.names())},
-                       ex_colorscheme_argument_range(command).value_or(whole(command))};
+        return Located{
+            NibrcProblem{NibrcProblemKind::unknown_theme, name, candidate_of(name, themes.names())},
+            ex_colorscheme_argument_range(command).value_or(whole(command))};
     }
     const auto *ex = std::get_if<ExFailure>(&failure);
     const auto shaped = ex == nullptr ? std::nullopt : shaped_failure(*ex);
@@ -155,8 +155,8 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
 // map の知らない鍵（左辺か右辺の最初の知らない `<名前>` と、近い鍵の名前）。
 [[nodiscard]] Located unknown_key_problem(std::string_view command, const ExMapRequest &request)
 {
-    const auto name = unknown_key_name(request.lhs).or_else([&request]
-                                                            { return unknown_key_name(request.rhs); });
+    const auto name =
+        unknown_key_name(request.lhs).or_else([&request] { return unknown_key_name(request.rhs); });
     if (!name.has_value())
     {
         return Located{NibrcProblem{NibrcProblemKind::unknown_key, request.lhs}, whole(command)};
@@ -269,9 +269,10 @@ void decide(const NibrcLine &line, std::string_view key, OffsetRange range, Note
     if (earlier != decided.end() && earlier->second != line.number)
     {
         issues.push_back(issue_of(
-            line, Located{NibrcProblem{NibrcProblemKind::overridden, std::string(key), {}, 0,
-                                       earlier->second},
-                          range}));
+            line,
+            Located{NibrcProblem{
+                        NibrcProblemKind::overridden, std::string(key), {}, 0, earlier->second},
+                    range}));
     }
     decided.insert_or_assign(std::string(key), line.number);
 }
@@ -323,8 +324,8 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         case NibrcLineKind::comment:
             continue;
         case NibrcLineKind::hash_comment:
-            notes.second.push_back(
-                issue_of(line, Located{NibrcProblem{NibrcProblemKind::hash_comment}, whole(command)}));
+            notes.second.push_back(issue_of(
+                line, Located{NibrcProblem{NibrcProblemKind::hash_comment}, whole(command)}));
             continue;
         case NibrcLineKind::command:
             break;

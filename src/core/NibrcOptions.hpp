@@ -1,8 +1,8 @@
 #pragma once
 
 #include "EditorSettings.hpp"
-#include "OffsetRange.hpp"
 #include "ExWindowState.hpp"
+#include "OffsetRange.hpp"
 #include "ThemeCatalog.hpp"
 
 #include <optional>

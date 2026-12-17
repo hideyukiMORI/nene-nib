@@ -13,5 +13,6 @@ namespace nenenib::core
 [[nodiscard]] NibrcText nibrc_lines(std::string_view bytes);
 
 // 行の中身（行の頭の空白と `:` を落とした所から改行の前まで）。Ex の評価に渡す字。
-[[nodiscard]] std::string_view nibrc_command(std::string_view bytes, const NibrcLine &line) noexcept;
+[[nodiscard]] std::string_view nibrc_command(std::string_view bytes,
+                                             const NibrcLine &line) noexcept;
 } // namespace nenenib::core

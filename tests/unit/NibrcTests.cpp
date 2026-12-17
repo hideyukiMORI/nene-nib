@@ -73,10 +73,10 @@ void verify_nibrc_lines()
     const auto text = core::nibrc_lines(bytes);
     expect(text.bom == 3, "nibrc: 先頭の BOM を読み飛ばす");
     expect(text.lines.size() == 8, "nibrc: 最後の改行の無い行も 1 行に数える");
-    const std::array<NibrcLineKind, 8> kinds{
-        NibrcLineKind::command, NibrcLineKind::blank,        NibrcLineKind::blank,
-        NibrcLineKind::comment, NibrcLineKind::hash_comment, NibrcLineKind::command,
-        NibrcLineKind::blank,   NibrcLineKind::command};
+    const std::array<NibrcLineKind, 8> kinds{NibrcLineKind::command,      NibrcLineKind::blank,
+                                             NibrcLineKind::blank,        NibrcLineKind::comment,
+                                             NibrcLineKind::hash_comment, NibrcLineKind::command,
+                                             NibrcLineKind::blank,        NibrcLineKind::command};
     bool same = text.lines.size() == kinds.size();
     for (std::size_t index = 0; same && index < kinds.size(); ++index)
     {
@@ -121,7 +121,9 @@ void verify_argument_ranges()
                line.substr(ranges.value()[1].begin.value, 2) == "et" &&
                ranges.value()[0].begin.value == 5,
            "ranges: 範囲は行の先頭からのバイトの位置");
-    expect(core::ex_set_argument_ranges("se guifont=Cascadia Mono:h12").value_or(std::vector<core::OffsetRange>{}).size() == 1,
+    expect(core::ex_set_argument_ranges("se guifont=Cascadia Mono:h12")
+                   .value_or(std::vector<core::OffsetRange>{})
+                   .size() == 1,
            "ranges: guifont= は行の残り全部");
     expect(!core::ex_set_argument_ranges("1,3set wrap").has_value() &&
                !core::ex_set_argument_ranges("colorscheme desert").has_value(),
@@ -135,8 +137,7 @@ void verify_answer_kinds()
 {
     const auto kind_of = [](std::string_view text)
     {
-        const auto answer =
-            core::evaluate_ex(text, core::default_editor_settings(), dark_window());
+        const auto answer = core::evaluate_ex(text, core::default_editor_settings(), dark_window());
         return answer ? std::optional{core::ex_answer_kind(answer.value())} : std::nullopt;
     };
     using core::ExAnswerKind;
@@ -205,7 +206,10 @@ void verify_overlay_values()
                                    "let mapleader=\",\"\n"
                                    "nnoremap <leader>w :w<CR>\n";
     const auto overlay = overlay_of(bytes);
-    expect(overlay.issues.empty(), "overlay: 誤りの無いファイルは問題が無い");
+    expect(overlay.issues.size() == 1 &&
+               overlay.issues.front().problem.kind == NibrcProblemKind::overridden &&
+               overlay.issues.front().line == 4,
+           "overlay: 誤りの無いファイルは、同じ値を 2 行で決めた警告だけ");
     const auto &settings = overlay.settings;
     expect(settings.scrolloff == 5 && settings.wrapping == core::LineWrapping::no_wrap,
            "overlay: `:set` の値を重ねる");
@@ -283,7 +287,8 @@ void verify_overlay_details()
            "overlay details: 途中で止まった `:set` は止まった引数に印");
     expect(overlay.settings.scrolloff == 6, "overlay details: 誤りの行を飛ばして続きを重ねる");
     const auto stopped = overlay_of("set so=4 bogus\n");
-    expect(stopped.settings.scrolloff == 0, "overlay details: 途中で止まった行は前の引数も置かない");
+    expect(stopped.settings.scrolloff == 0,
+           "overlay details: 途中で止まった行は前の引数も置かない");
     expect(issues[0].severity == core::DiagnosticSeverity::error, "overlay details: 誤りの重さ");
 }
 
@@ -302,8 +307,8 @@ void verify_overlay_overridden()
                    issue_text(bytes, issue) == "scrolloff=5",
                "overridden: 後ろの行に、前の行の番号と長い名前");
     }
-    expect(overlay.settings.scrolloff == 5 && overlay.settings.wrapping ==
-                                                  core::LineWrapping::no_wrap,
+    expect(overlay.settings.scrolloff == 5 &&
+               overlay.settings.wrapping == core::LineWrapping::no_wrap,
            "overridden: 後ろの行が効く（警告の行も重ねる）");
 }
 

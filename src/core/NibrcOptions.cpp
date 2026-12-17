@@ -79,13 +79,14 @@ std::optional<std::string> nibrc_asked_value(std::string_view name, const Editor
     return asked_text(answer.value(), settings);
 }
 
-std::optional<std::pair<std::string, std::string>>
-nibrc_spelling(std::string_view argument, const EditorSettings &settings,
-               const ExWindowState &window, const ThemeCatalog &themes)
+std::optional<std::pair<std::string, std::string>> nibrc_spelling(std::string_view argument,
+                                                                  const EditorSettings &settings,
+                                                                  const ExWindowState &window,
+                                                                  const ThemeCatalog &themes)
 {
     const std::string_view name = nibrc_option_name(argument);
-    for (const std::string_view prefix : {std::string_view{"inv"}, std::string_view{"no"},
-                                          std::string_view{}})
+    for (const std::string_view prefix :
+         {std::string_view{"inv"}, std::string_view{"no"}, std::string_view{}})
     {
         if (!name.starts_with(prefix) || name.size() == prefix.size())
         {
