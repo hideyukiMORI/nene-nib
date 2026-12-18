@@ -69,6 +69,7 @@ To reset all settings, rename the settings file. The file is kept instead of del
 4. Start Nib. Your settings are now the defaults.
 
 - If there is no `settings.v8`, Nib reads the settings file of an older version (such as `settings.v7`). That is why you need to rename every file that starts with `settings.v`.
+- If you keep a hand-written `.nibrc` (see the [Settings](08-settings.md) chapter), its lines are layered at every start. To get the defaults back, rename `%USERPROFILE%\.nibrc` (and `%USERPROFILE%\.config\nib\nibrc`) too.
 - To get your original settings back, close Nib, then change the names back.
 - The tabs from your last session, recently closed files, and bookmarks are kept in separate files, so they stay as they are.
 - To make Nib return to its initial state, including those, rename the `NeNeNib` folder instead of the files (for example, to `NeNeNib.bak`). To restore it, delete the newly created `NeNeNib` folder, then rename your folder back to `NeNeNib`.

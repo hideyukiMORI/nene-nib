@@ -40,6 +40,7 @@
 #include "Win32LinkOpenAdapter.hpp"
 #include "Win32MarkdownAdapter.hpp"
 #include "Win32MotionClock.hpp"
+#include "Win32NibrcAdapter.hpp"
 #include "Win32PreviewAdapter.hpp"
 #include "Win32Printer.hpp"
 #include "Win32ProjectSearchAdapter.hpp"
@@ -411,6 +412,8 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
     nib_adapters::Win32FileStampAdapter stamps(worker);
+    // 置き場の名前を作るだけで、ファイルには触れない（読むのは最初の frame の後・ADR 0206）。
+    nib_adapters::Win32NibrcAdapter nibrc(files, nib_adapters::home_nibrc_places());
     nenenib::application::EditorController controller(
         nenenib::application::EditorPorts{appearance,     clipboard,      files,
                                           code_pages,     settings,       themes,
@@ -423,7 +426,7 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
                                           project_search, previews,       reveal,
                                           links,          language_roots, servers,
                                           windows,        file_entries,   snippets,
-                                          stamps},
+                                          stamps,         nibrc},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     return run_window(instance, controller,

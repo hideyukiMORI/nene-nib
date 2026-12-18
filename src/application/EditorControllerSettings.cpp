@@ -524,9 +524,11 @@ void EditorController::retry_unsaved_settings()
     static_cast<void>(write_settings(state_.settings()));
 }
 
-// 面の切り替えをその場で効かせる（保存しない・追補 2）。persist_settings の書いた後の同期と同じ
-// adopt_settings を通し、表示言語は `:set language=` と同じく解決し直し、言語サーバーをオンにした
-// ときは `:set lsp` と同じく諦めた数を戻す（起動と停止は apply の出口の reconcile が行う）。
+// 設定をその場で効かせる（保存しない）1 本。設定の面の切り替え（追補 2）と、起動で重ねる
+// `.nibrc`（ADR 0206 の 2026-12-18 の追補 3・#2373）がここを通る。persist_settings の書いた後の
+// 同期と同じ adopt_settings を通し、表示言語は `:set language=` と同じく解決し直し、言語サーバーを
+// オンにしたときは `:set lsp` と同じく諦めた数を戻す（起動と停止は apply の出口の reconcile が
+// 行う）。
 void EditorController::preview_settings(core::EditorSettings settings)
 {
     const auto &before = state_.settings();
@@ -547,11 +549,18 @@ void EditorController::preview_settings(core::EditorSettings settings)
     follow_language_server_commands(commands_before, state_.settings().lsp_commands);
     if (language_changed)
     {
-        const auto choice = state_.settings().ui_language;
-        const bool follows_windows = choice == core::DisplayLanguageChoice::system;
-        state_ = state_.with_display_language(core::resolved_language(
-            choice, follows_windows ? ports_.ui_language.observe() : std::nullopt));
+        resolve_display_language();
     }
+}
+
+// 設定の希望値（ui_language）から表示言語を解決し直す 1 本（`:set language=`・設定の面・
+// `.nibrc`）。OS を観測するのは system を選んだときだけ（ADR 0123 の 2026-11-13 の追補の決定 2）。
+void EditorController::resolve_display_language()
+{
+    const auto choice = state_.settings().ui_language;
+    const bool follows_windows = choice == core::DisplayLanguageChoice::system;
+    state_ = state_.with_display_language(core::resolved_language(
+        choice, follows_windows ? ports_.ui_language.observe() : std::nullopt));
 }
 
 // 探す欄で絞った後に見えている行（core::settings_rows の添字・表の順）。

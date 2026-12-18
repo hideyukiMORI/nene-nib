@@ -331,7 +331,7 @@ void verify_problem_texts()
         core::DisplayLanguage::simplified_chinese};
     bool filled = true;
     for (auto kind = std::to_underlying(NibrcProblemKind::too_large);
-         kind <= std::to_underlying(NibrcProblemKind::fixed_option); ++kind)
+         kind <= std::to_underlying(NibrcProblemKind::window_value); ++kind)
     {
         for (const auto language : languages)
         {
@@ -368,5 +368,6 @@ void verify_nibrc_scope()
     verify_problem_texts();
     verify_nibrc_rewrite_contracts();
     verify_nibrc_review_contracts();
+    verify_nibrc_startup_contracts();
 }
 } // namespace nenenib::tests
