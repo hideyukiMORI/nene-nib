@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 a2bf5dad18c7b2e03f7c67b6a2f3cd9b0c7bddc998da2744efedf4676a7d166a / 7804 fixtures
+// fixtures.json: sha256 6774f73764e5ec728ded95561f4a32e883618e57cd3a40447d9c58c673c1b13d / 7832 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7804> vim_fixtures{{
+constexpr std::array<VimFixture, 7832> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -2423,6 +2423,34 @@ constexpr std::array<VimFixture, 7804> vim_fixtures{{
     {"joinspaces-off-ex-j-count", "a.\n  b?\nc!\nd", ":j 3<CR>", "a. b? c!\nd", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0\nset nojoinspaces"},
     {"joinspaces-off-ex-global-j", "x.\ny\nx!\nz", ":g/x/j<CR>", "x. y\nx! z", 2, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0\nset nojoinspaces"},
     {"joinspaces-on-ex-j-range", "a.\n  b?\nc!\nd", ":1,3j<CR>", "a.  b?  c!\nd", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"joinspaces-on-macro", "a.\nb\nc!\nd\ne", "2@a", "a.  b\nc!  d\ne", 3, 1, "", "", std::nullopt, VimMacroFixture{'a', "Jj"}},
+    {"joinspaces-on-J-after-a-period-and-two-spaces", "abc.  \ndef", "J", "abc.  def", 1, 7, "", "", std::nullopt},
+    {"joinspaces-on-J-after-a-period-and-three-spaces", "abc.   \ndef", "J", "abc.   def", 1, 8, "", "", std::nullopt},
+    {"joinspaces-on-J-on-an-empty-line", "\nabc.\ndef", "J", "abc.\ndef", 1, 1, "", "", std::nullopt},
+    {"joinspaces-on-J-before-an-empty-line", "abc.\n\ndef", "J", "abc.\ndef", 1, 4, "", "", std::nullopt},
+    {"joinspaces-on-J-on-an-empty-line-before-an-empty-line", "\n\nabc.", "J", "\nabc.", 1, 1, "", "", std::nullopt},
+    {"joinspaces-on-count-J-over-an-empty-line", "a.\n\nb.\nc", "3J", "a. b.\nc", 1, 3, "", "", std::nullopt},
+    {"joinspaces-on-count-J-from-an-empty-line", "\na.\nb?\nc", "3J", "a.  b?\nc", 1, 3, "", "", std::nullopt},
+    {"joinspaces-on-ex-j-bang", "a.\n  b?\nc!\nd", ":1,3j!<CR>", "a.  b?c!\nd", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"joinspaces-on-ex-j-range-over-an-empty-line", "a.\n\nb!\nc", ":1,3j<CR>", "a. b!\nc", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"joinspaces-on-J-after-a-period-and-a-double-quote", "say \"hi.\"\nnext", "J", "say \"hi.\" next", 1, 10, "", "", std::nullopt},
+    {"joinspaces-on-J-after-a-period-and-a-single-quote", "say 'hi.'\nnext", "J", "say 'hi.' next", 1, 10, "", "", std::nullopt},
+    {"joinspaces-on-J-after-a-period-and-a-bracket", "see [x.]\nnext", "J", "see [x.] next", 1, 9, "", "", std::nullopt},
+    {"joinspaces-on-J-after-a-question-mark-and-a-paren", "(why?)\nnext", "J", "(why?) next", 1, 7, "", "", std::nullopt},
+    {"joinspaces-off-macro", "a.\nb\nc!\nd\ne", "2@a", "a. b\nc! d\ne", 3, 1, "", "", std::nullopt, VimMacroFixture{'a', "Jj"}, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-after-a-period-and-two-spaces", "abc.  \ndef", "J", "abc.  def", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-after-a-period-and-three-spaces", "abc.   \ndef", "J", "abc.   def", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-on-an-empty-line", "\nabc.\ndef", "J", "abc.\ndef", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-before-an-empty-line", "abc.\n\ndef", "J", "abc.\ndef", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-on-an-empty-line-before-an-empty-line", "\n\nabc.", "J", "\nabc.", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-count-J-over-an-empty-line", "a.\n\nb.\nc", "3J", "a. b.\nc", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-count-J-from-an-empty-line", "\na.\nb?\nc", "3J", "a. b?\nc", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-ex-j-bang", "a.\n  b?\nc!\nd", ":1,3j!<CR>", "a.  b?c!\nd", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0\nset nojoinspaces"},
+    {"joinspaces-off-ex-j-range-over-an-empty-line", "a.\n\nb!\nc", ":1,3j<CR>", "a. b!\nc", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0\nset nojoinspaces"},
+    {"joinspaces-off-J-after-a-period-and-a-double-quote", "say \"hi.\"\nnext", "J", "say \"hi.\" next", 1, 10, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-after-a-period-and-a-single-quote", "say 'hi.'\nnext", "J", "say 'hi.' next", 1, 10, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-after-a-period-and-a-bracket", "see [x.]\nnext", "J", "see [x.] next", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
+    {"joinspaces-off-J-after-a-question-mark-and-a-paren", "(why?)\nnext", "J", "(why?) next", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set nojoinspaces"},
     {"shift-right-then-dot-with-a-count", "a\nb\nc", ">>2.", "\t\ta\n\tb\nc", 1, 3, "", "", std::nullopt},
     {"percent-paren-forward", "a (b) c", "f(%", "a (b) c", 1, 5, "", "", std::nullopt},
     {"percent-from-before", "a (b) c", "%", "a (b) c", 1, 5, "", "", std::nullopt},
