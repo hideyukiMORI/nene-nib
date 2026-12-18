@@ -75,6 +75,7 @@
 #include "ExTabRequest.hpp"
 #include "ExViewRequest.hpp"
 #include "ExWindowCommand.hpp"
+#include "ExWindowState.hpp"
 #include "ExplorerAction.hpp"
 #include "ExplorerEntry.hpp"
 #include "ExplorerFolder.hpp"
@@ -158,6 +159,8 @@
 #include "LspWorkspaceEditFailure.hpp"
 #include "MapTimer.hpp"
 #include "MinimapCache.hpp"
+#include "NibrcFailure.hpp"
+#include "NibrcOverlay.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenFailureReply.hpp"
@@ -1814,6 +1817,8 @@ class EditorController final
     [[nodiscard]] std::optional<core::VimRepeatFailure> evaluate_command(std::string_view text);
     [[nodiscard]] std::expected<core::ExResult, core::ExEvaluationFailure>
     evaluated_ex(std::string_view text) const;
+    // Ex の評価と `.nibrc` の重ねが読む窓の状態（#1525・#2373）。
+    [[nodiscard]] core::ExWindowState ex_window_state() const;
     [[nodiscard]] std::expected<core::ExResult, core::ExEvaluationFailure>
     executed_ex(std::string_view text);
     void list_font_families();
@@ -2528,6 +2533,13 @@ class EditorController final
     // 配達に載せる IME の構え（面が開いている間は閉じ直さない・#1836）。
     [[nodiscard]] ImeStance shown_ime_stance() const;
 
+    // ---------------------------------------------------------------- `.nibrc`（ADR 0206）
+    // EditorControllerNibrc.cpp の群だけが読み書きする。起動で 1 回読んで重ねる（決定 3・#2373）。
+    void accept(const ReadNibrc &);
+    [[nodiscard]] core::DisplayText nibrc_failure_notice(NibrcFailure failure) const;
+    void note_nibrc(core::DisplayText notice);
+    void adopt_nibrc(const core::NibrcOverlay &overlay);
+
     // ---------------------------------------------------------------- 起動画面（ADR 0172）
     // EditorControllerStartScreen.cpp の群だけが読み書きする。
     // 最初の frame の合図（決定 3）。以後は起動画面の鍵を受け、出口が起動画面を数え始める。
@@ -2992,6 +3004,8 @@ class EditorController final
     std::size_t unreached_tabs_ = 0;
     // 起動の途中（コンストラクタの中）は表示形式の問いを判定しない（ADR 0140 の決定 2）。
     bool starting_ = true;
+    // `.nibrc` を読んだか（ADR 0206 の決定 3・#2373）。窓で 1 回だけ読む。
+    bool nibrc_read_ = false;
     // 面が同じフォルダを頼んだ控え（ADR 0062 の決定 14・15）。券は面を開くたびに進み、ほかは
     // 面を開くときに置き直す。面が閉じている間は読まない。
     PaletteFolder palette_folder_;

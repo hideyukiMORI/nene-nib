@@ -829,6 +829,11 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "`{0}` は使えません。本文の読み方か保存の形が Vim と変わるためです"},
     {UiMessage::nibrc_fixed_option,
      "Nib の `{0}` は `{1}` で、変えられません。この設定は効きません"},
+    {UiMessage::nibrc_skipped, "`.nibrc` の {0} 行目を飛ばしました: {1}"},
+    {UiMessage::nibrc_skipped_more, "`.nibrc` の {0} 行目ほか {1} 行を飛ばしました: {2}"},
+    {UiMessage::nibrc_unreadable, "`.nibrc` を読めませんでした"},
+    {UiMessage::nibrc_wide_encoding,
+     "`.nibrc` は UTF-16 で保存されているので読みません。UTF-8 で保存すると読みます"},
     {UiMessage::status_zen_line, "{0} 行目"},
     {UiMessage::status_zen_characters, "{0} 字"},
 }};

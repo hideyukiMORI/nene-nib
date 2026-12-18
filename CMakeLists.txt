@@ -99,7 +99,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerZen.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
     src/application/EditorControllerAutosave.cpp src/application/EditorControllerPreview.cpp src/application/PreviewAnchoredBlock.cpp src/application/EditorControllerDetail.cpp
     src/application/PreviewImages.cpp
-    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerExplorerFiles.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/EditorControllerQuickSuggest.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
+    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerExplorerFiles.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/EditorControllerQuickSuggest.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerNibrc.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
     src/application/DisplayQuestion.cpp src/application/GridCells.cpp src/application/GridLineRows.cpp
     src/application/AutosavePlan.cpp src/application/PasteKind.cpp src/application/VimEndOfLine.cpp
     src/application/AutosavePlan.cpp src/application/SyntaxLines.cpp src/application/DocumentDecoding.cpp src/application/SavedText.cpp
@@ -239,6 +239,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/SetTableTests.cpp
     tests/unit/NibrcRewriteTests.cpp
     tests/unit/NibrcReviewTests.cpp
+    tests/unit/NibrcStartupTests.cpp
     tests/unit/UiLanguageTests.cpp
     tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/ExLinePlacesTests.cpp tests/unit/RetabTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp
@@ -318,7 +319,7 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/Win32SessionAdapter.cpp src/adapters/win32/TextLines.cpp
     src/adapters/win32/BookmarkCodec.cpp src/adapters/win32/BookmarkFile.cpp
     src/adapters/win32/Win32BookmarkAdapter.cpp src/adapters/win32/Win32FolderBookmarkAdapter.cpp
-    src/adapters/win32/WindowPlacementCodec.cpp src/adapters/win32/Win32WindowPlacementAdapter.cpp
+    src/adapters/win32/WindowPlacementCodec.cpp src/adapters/win32/Win32WindowPlacementAdapter.cpp src/adapters/win32/Win32NibrcAdapter.cpp
     src/adapters/win32/SynchronousDocumentReader.cpp src/adapters/win32/Win32DocumentReader.cpp
     src/adapters/win32/DocumentReadShelf.cpp src/adapters/win32/DocumentChunkRead.cpp
     src/adapters/win32/HistoryCodec.cpp src/adapters/win32/Win32HistoryAdapter.cpp
@@ -399,6 +400,16 @@ nenenib_link(nib_window_placement_tests nenenib_application)
 nenenib_link(nib_window_placement_tests nenenib_adapters)
 add_test(NAME nib_window_placements COMMAND nib_window_placement_tests
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# #2373（ADR 0206 の段 2）: `.nibrc` の 2 つの置き場と読み（無い・大きい・BOM・CRLF・読めない・リンク）を
+# 一時のフォルダで試す。使う人の本物の %USERPROFILE%\.nibrc には触れない。名前は nib_adapters で始め、
+# `ctest -R nib_adapters` に入る。
+nenenib_target(nib_nibrc_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibrcAdapterTests.cpp
+    tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_nibrc_adapter_tests nenenib_core)
+nenenib_link(nib_nibrc_adapter_tests nenenib_application)
+nenenib_link(nib_nibrc_adapter_tests nenenib_adapters)
+add_test(NAME nib_adapters_nibrc COMMAND nib_nibrc_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 nenenib_target(nib_history_tests adapter_tests EXECUTABLE tests/adapters/HistoryAdapterTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
@@ -653,7 +664,7 @@ nenenib_target(nib_window_tests window_tests EXECUTABLE
     tests/ui/CaptionPressTests.cpp tests/ui/WindowHitTests.cpp
     tests/ui/PrintRenderTests.cpp tests/ui/MemoryXpsTarget.cpp tests/ui/MemoryPackageTarget.cpp
     tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IdlePlayPaintTests.cpp tests/ui/IdlePlayBackdropTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/GhostTextPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/TabDiskPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
-    tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp
+    tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp tests/ui/OpeningStepsTests.cpp
     tests/ui/PreviewCycleKeyTests.cpp tests/ui/MinimapPaintTests.cpp tests/ui/MinimapPressTests.cpp
     tests/ui/StandardKeyTests.cpp
     tests/ui/WordDeletionKeyTests.cpp tests/ui/PreviewImagePaintTests.cpp

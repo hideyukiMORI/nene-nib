@@ -368,5 +368,6 @@ void verify_nibrc_scope()
     verify_problem_texts();
     verify_nibrc_rewrite_contracts();
     verify_nibrc_review_contracts();
+    verify_nibrc_startup_contracts();
 }
 } // namespace nenenib::tests

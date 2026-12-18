@@ -30,6 +30,16 @@ namespace nenenib::core
 // 問題の文（`ui_text` の行に名前・候補・上限・行を差し込む・CNF-016）。
 [[nodiscard]] std::string nibrc_problem_text(const NibrcProblem &problem, DisplayLanguage language);
 
+// 起動で重ねた後の 1 行（ADR 0206 の決定 6・#2373）。誤り（error）の行が無ければ値なし（警告は
+// 起動では知らせない）。最初の誤りの行の番号とその文、ほかに飛ばした行の数（上限を超えて数だけ
+// 数えた誤りも含む）を `ui_text` の行に差し込む。
+[[nodiscard]] std::optional<std::string> nibrc_skipped_text(const NibrcOverlay &overlay,
+                                                            DisplayLanguage language);
+
+// UTF-16 か UTF-32 の BOM で始まる（#2373）。`.nibrc` は UTF-8 だけなので、行に分けずに 1 行で
+// 知らせる（メモ帳の「Unicode」で保存したファイルが行ごとの誤りの山にならない・採用案 §1.4）。
+[[nodiscard]] bool nibrc_wide_encoding(std::string_view bytes) noexcept;
+
 // settings（settings.vN の値）と window（窓の記憶・OS の明暗・字体の一覧）の上に、行を上から順に
 // 重ねる（決定 5）。各行は前の行まで重ねた値で評価する（`sw+=2` `ic!`
 // が上の行の値を読む）。誤りの行 は重ねない（行の途中の引数で止まった `:set`

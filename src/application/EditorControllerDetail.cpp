@@ -278,7 +278,8 @@ bool untouched_untitled(const EditorState &state) noexcept
 // PreviewScrollSettled・#1894・キャレットの動きの合図 CaretMotionTick・ADR 0192 の決定
 // 3・起動画面の放置の合図 IdlePlayTick・ADR 0203 の決定 1・窓が前面に戻った知らせ WindowActivated・
 // #2226 の段 1・補完の面で選んでいる行が落ち着いた合図
-// CompletionNoteTick・#2347）。「合図か」を決めるのはここの 1 か所 （ADR 0062
+// CompletionNoteTick・#2347・起動で `.nibrc` を 1 回読む合図 ReadNibrc・ADR 0206 の決定 3・
+// #2373）。「合図か」を決めるのはここの 1 か所 （ADR 0062
 // の追補・#1296）。題名のダブルクリックの PinTab は使う人の操作なので合図ではない（ADR 0179 の決定
 // 4-4）。
 bool is_signal(const EditorIntent &intent) noexcept
@@ -295,7 +296,8 @@ bool is_signal(const EditorIntent &intent) noexcept
            std::holds_alternative<SettingsChoiceTimeout>(intent) ||
            std::holds_alternative<IdlePlayTick>(intent) ||
            std::holds_alternative<WindowActivated>(intent) ||
-           std::holds_alternative<CompletionNoteTick>(intent);
+           std::holds_alternative<CompletionNoteTick>(intent) ||
+           std::holds_alternative<ReadNibrc>(intent);
 }
 
 // 使う人の操作ではない意図。合図（is_signal）と、窓の寸法・外観・帯とエクスプローラーの

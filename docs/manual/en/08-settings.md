@@ -196,6 +196,29 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - If settings cannot be saved, a one-line message appears. If they cannot be saved when you close **Settings**, Nib tries again when you close the window.
 - Settings are saved in `settings.v8` in `%LOCALAPPDATA%\NeNeNib`. The location is explained at the end of the [Installing and first start](01-install.md) chapter.
 
+## Write customizations by hand in `.nibrc` *new in 1.5.0*
+
+Put a text file of the same lines you type after `:` for `:set` and `:map`, and NeNe Nib layers it over your settings at every start (much like Vim's `vimrc`).
+
+- The file is `%USERPROFILE%\.nibrc` (directly in your user folder). Only when it is missing, `%USERPROFILE%\.config\nib\nibrc` is read. When both exist, only the one in your user folder is read.
+- Write one command per line, the same way you type it after `:`. A `:` at the start of a line is allowed.
+
+```vim
+" a line starting with " is a comment
+set nowrap
+set scrolloff=5
+set sw=4 et
+colorscheme desert
+let mapleader=","
+nnoremap <leader>w :w<CR>
+```
+
+- You can write `set`, `colorscheme`, the `map` family (`nnoremap` and so on) and `let mapleader` lines. Values that belong to each open document (such as `fileformat`) and commands such as `w` and `q` cannot be written.
+- The file is read once at start, after the first screen appears and before any key you type. Changing the file while NeNe Nib is running takes effect at the next start.
+- Lines with mistakes are skipped and the other lines take effect. The status bar shows the number of the first line with a mistake, the reason (with a close name when there is one) and how many other lines were skipped.
+- The encoding is UTF-8 (a BOM is fine; CRLF and LF line ends are both fine). The size limit is 64 KiB.
+- Starting NeNe Nib writes neither `settings.v8` nor `.nibrc`. When you change a setting later with `:set` or the Settings panel, the values in effect at that moment (including the ones `.nibrc` layered) are saved to `settings.v8`.
+
 ## Going further: Use settings files from older versions
 
 - If there is no `settings.v8`, Nib reads the settings file of an older version, in this order: `settings.v7` from 1.3.0, then `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v8` the first time you change a setting. In that case the four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" (when the file read is `settings.v6` or older), and the Vim indent, `whichwrap` and clipboard settings start at `shiftwidth=8`, spaces off, `smartindent` off, `whichwrap=b,s` and the Windows clipboard **on**.

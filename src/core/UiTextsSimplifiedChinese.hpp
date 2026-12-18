@@ -748,6 +748,10 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::nibrc_reserved_option, "尚不支持 `{0}`。这项设置不会生效。"},
     {UiMessage::nibrc_refused_option, "不能使用 `{0}`：它会改变正文的读取方式或保存格式。"},
     {UiMessage::nibrc_fixed_option, "Nib 的 `{0}` 始终为 `{1}`，无法更改。这项设置不会生效。"},
+    {UiMessage::nibrc_skipped, "已跳过 `.nibrc` 的第 {0} 行：{1}"},
+    {UiMessage::nibrc_skipped_more, "已跳过 `.nibrc` 的第 {0} 行和另外 {1} 行：{2}"},
+    {UiMessage::nibrc_unreadable, "无法读取 `.nibrc`。"},
+    {UiMessage::nibrc_wide_encoding, "`.nibrc` 以 UTF-16 保存，不会读取。请以 UTF-8 保存。"},
     {UiMessage::status_zen_line, "第 {0} 行"},
     {UiMessage::status_zen_characters, "{0} 字"},
 }};

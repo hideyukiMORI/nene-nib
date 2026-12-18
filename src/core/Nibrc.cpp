@@ -10,6 +10,7 @@
 #include "NibrcLimits.hpp"
 #include "NibrcLines.hpp"
 #include "NibrcOptions.hpp"
+#include "TextEncoding.hpp"
 #include "VimOptions.hpp"
 
 #include <algorithm>
@@ -21,6 +22,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -35,8 +37,8 @@ using Located = std::pair<NibrcProblem, OffsetRange>;
 using Layer = std::pair<EditorSettings, ExWindowState>;
 // option の鍵 → 最後に決めた行の番号（警告 overridden のため）と、積んでいる問題。
 using Decided = std::map<std::string, std::size_t, std::less<>>;
-// 積んでいる問題と、上限 nibrc_issue_limit を超えて数だけ数えた問題。
-using Issues = std::pair<std::vector<NibrcIssue>, std::size_t>;
+// 積んでいる問題と、上限 nibrc_issue_limit を超えて数だけ数えた問題と、そのうちの誤り（#2373）。
+using Issues = std::tuple<std::vector<NibrcIssue>, std::size_t, std::size_t>;
 using Notes = std::pair<Decided, Issues>;
 using Names = std::vector<std::string>;
 // 出した「効かない」警告（種類と名前）。同じ名前の同じ種類は最初の 1 つだけ出す（#2336 のレビュー
@@ -460,12 +462,17 @@ layered(std::string_view line, Layer &layer, const ThemeCatalog &themes, bool de
 // 問題を積む。上限を超えた分は数だけ数える。
 void note(Issues &issues, NibrcIssue issue)
 {
-    if (issues.first.size() < nibrc_issue_limit)
+    auto &[kept, dropped, dropped_errors] = issues;
+    if (kept.size() < nibrc_issue_limit)
     {
-        issues.first.push_back(std::move(issue));
+        kept.push_back(std::move(issue));
         return;
     }
-    ++issues.second;
+    ++dropped;
+    if (issue.severity == DiagnosticSeverity::error)
+    {
+        ++dropped_errors;
+    }
 }
 
 // 鍵の値を決めた行を覚え、前の行でも決めていれば警告を足す。
@@ -551,6 +558,13 @@ void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes)
 }
 } // namespace
 
+bool nibrc_wide_encoding(std::string_view bytes) noexcept
+{
+    return bytes.starts_with(utf16_le_byte_order_mark()) ||
+           bytes.starts_with(utf16_be_byte_order_mark()) ||
+           bytes.starts_with(utf32_be_byte_order_mark());
+}
+
 std::optional<NibrcProblemKind> nibrc_refusal(ExAnswerKind kind) noexcept
 {
     switch (kind)
@@ -581,7 +595,7 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         issues.push_back(too_large_issue());
         return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(issues)};
     }
-    Notes notes{Decided{}, Issues{std::move(issues), 0}};
+    Notes notes{Decided{}, Issues{std::move(issues), 0, 0}};
     Warned warned;
     for (const NibrcLine &line : nibrc_lines(bytes).lines)
     {
@@ -598,7 +612,7 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         case NibrcLineKind::command:
             break;
         }
-        const bool detailed = notes.second.first.size() < nibrc_issue_limit;
+        const bool detailed = std::get<0>(notes.second).size() < nibrc_issue_limit;
         auto warnings = layered(command, layer, themes, detailed);
         if (!warnings.has_value())
         {
@@ -607,8 +621,9 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         }
         noted_line(line, command, std::move(warnings).value(), {notes, warned});
     }
-    auto &[kept, dropped] = notes.second;
+    auto &[kept, dropped, dropped_errors] = notes.second;
     with_candidates(kept, bytes);
-    return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(kept), dropped};
+    return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(kept), dropped,
+                        dropped_errors};
 }
 } // namespace nenenib::core

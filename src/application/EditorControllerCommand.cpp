@@ -1568,12 +1568,15 @@ EditorController::executed_ex(std::string_view text)
 std::expected<core::ExResult, core::ExEvaluationFailure>
 EditorController::evaluated_ex(std::string_view text) const
 {
-    return core::evaluate_ex(text, state_.settings(),
-                             core::ExWindowState{state_.appearance(), state_.vim().highlight,
-                                                 state_.vim().incsearch, state_.vim().wrapscan,
-                                                 state_.vim_indent(), given_fonts(),
-                                                 window_memory_.restore, state_.vim_whichwrap()},
-                             state_.themes());
+    return core::evaluate_ex(text, state_.settings(), ex_window_state(), state_.themes());
+}
+
+core::ExWindowState EditorController::ex_window_state() const
+{
+    return core::ExWindowState{state_.appearance(),    state_.vim().highlight,
+                               state_.vim().incsearch, state_.vim().wrapscan,
+                               state_.vim_indent(),    given_fonts(),
+                               window_memory_.restore, state_.vim_whichwrap()};
 }
 
 // 評価した Ex の答えを写す（evaluate_command とオペレータ待ちの `:` が共用する 1 本・#1549）。

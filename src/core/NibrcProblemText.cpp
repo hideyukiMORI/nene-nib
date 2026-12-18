@@ -3,6 +3,9 @@
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -162,5 +165,26 @@ DiagnosticSeverity nibrc_problem_severity(NibrcProblemKind kind) noexcept
 std::string nibrc_problem_text(const NibrcProblem &problem, DisplayLanguage language)
 {
     return filled_text(problem, language);
+}
+
+std::optional<std::string> nibrc_skipped_text(const NibrcOverlay &overlay, DisplayLanguage language)
+{
+    const auto is_error = [](const NibrcIssue &issue)
+    { return issue.severity == DiagnosticSeverity::error; };
+    const auto first = std::ranges::find_if(overlay.issues, is_error);
+    if (first == overlay.issues.end())
+    {
+        return std::nullopt;
+    }
+    const std::string line = std::to_string(first->line);
+    const std::string text = nibrc_problem_text(first->problem, language);
+    const auto others = static_cast<std::size_t>(std::ranges::count_if(overlay.issues, is_error)) -
+                        1U + overlay.dropped_errors;
+    if (others == 0)
+    {
+        return ui_text_filled(UiMessage::nibrc_skipped, language, {line, text});
+    }
+    return ui_text_filled(UiMessage::nibrc_skipped_more, language,
+                          {line, std::to_string(others), text});
 }
 } // namespace nenenib::core

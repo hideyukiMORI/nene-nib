@@ -804,6 +804,13 @@ enum class UiMessage : std::uint16_t
     nibrc_reserved_option,
     nibrc_refused_option,
     nibrc_fixed_option,
+    // 起動で `.nibrc` を読んだ後の 1 行（ADR 0206 の決定 6・#2373）。{0} は最初の誤りの行、{1} は
+    // その行の文（nibrc_problem_text）か、ほかに飛ばした行の数（{2} がその行の文）。
+    nibrc_skipped,
+    nibrc_skipped_more,
+    // 在るのに読めない・UTF-16 か UTF-32 の BOM で始まる（#2373）。
+    nibrc_unreadable,
+    nibrc_wide_encoding,
     // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
     status_zen_line,
     // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。
