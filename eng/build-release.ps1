@@ -68,7 +68,7 @@ try {
     # 製品の速さと見え方で hide が見るのはサニタイザの掛かっていない Release（ADR 0006 / 0011）。
     # 警告集合と clang-tidy は Debug と同じ 1 本が掛かる（迂回路は作らない）。
     $configure = [Diagnostics.Stopwatch]::StartNew()
-    & cmake -S $source -B $buildDirectory -G Ninja -DCMAKE_BUILD_TYPE=Release
+    & cmake -S $source -B $buildDirectory -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=ON
     if ($LASTEXITCODE -ne 0) { throw 'QLT-002: CMake configure failed for the release build.' }
     $configure.Stop()
     $build = [Diagnostics.Stopwatch]::StartNew()

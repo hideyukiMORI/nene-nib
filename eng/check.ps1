@@ -21,7 +21,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'QLT-004: formatting failed.' }
     New-Item -ItemType Directory -Force -Path build/.cmake/api/v1/query | Out-Null
     New-Item -ItemType File -Force -Path build/.cmake/api/v1/query/codemodel-v2 | Out-Null
-    & cmake --fresh -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+    & cmake --fresh -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNENENIB_CLANG_TIDY=ON
     if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
     & cmake --build build --clean-first
     if ($LASTEXITCODE -ne 0) { throw 'QLT-002: compilation or clang-tidy failed.' }
@@ -40,7 +40,7 @@ try {
     # 速さは製品の速さで測る。Debug の exe は ASan / UBSan が掛かっているので、サニタイザを
     # 当てていない Release 構成の NeNeNib だけをここで作る（ADR 0006 / 0011）。警告集合と
     # clang-tidy は同じものが掛かる（迂回路は作らない）。差分ビルドなので --fresh は当てない。
-    & cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+    & cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=ON
     if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed for the Release measurement build.' }
     & cmake --build build-release --target NeNeNib
     if ($LASTEXITCODE -ne 0) { throw 'QLT-002: the Release measurement build failed.' }

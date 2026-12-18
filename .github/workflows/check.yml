@@ -69,13 +69,15 @@ jobs:
           exit $LASTEXITCODE
   # ADR 0136: PR の最終 HEAD が製品としてビルドでき、単体テストが通ることの機械の裏付け。
   # 構成は Release 1 つ（実機のゲートの Release の段と同じ命令）。Debug と速さは実機のまま。
+  # clang-tidy はこの job では掛けず、並ぶ job `tidy` が同じ行の集合を 3 つに分けて回す（ADR 0136 の 2026-12-18 の追補・#2393）。
   # 道具は速さの計測の workflow の Release の段と同じく toolchain.ps1 が整えて版を照合する。
   # env は step ごとに切れるので、各 step で toolchain.ps1 を読み直す。
   build-and-test:
     name: build-and-test
     runs-on: windows-2022
     # #1752: Release の全 target のビルドだけで 25〜44 分かかり、45 分で切れた。待つ時間だけを上げる。
-    # #2390: 1 か月後は 67〜89 分で、90 分でも切れた。縮める調べは #1753。
+    # #2390: 1 か月後は 67〜89 分で、90 分でも切れた。縮める調べは #1753。tidy を外した形は 17〜21 分（#2393）。
+    # 上限は入った後の実績を見てから別の Issue で下げる。
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -106,7 +108,7 @@ jobs:
           # eng/symbols.py reads the static libraries from the CMake File API reply (ADR 0136 addendum, #1024).
           New-Item -ItemType Directory -Force -Path build-release/.cmake/api/v1/query | Out-Null
           New-Item -ItemType File -Force -Path build-release/.cmake/api/v1/query/codemodel-v2 | Out-Null
-          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=OFF
           exit $LASTEXITCODE
       - name: Build all Release targets
         shell: pwsh
@@ -134,3 +136,42 @@ jobs:
           path: build-release/Testing/Temporary/LastTest.log
           if-no-files-found: ignore
           retention-days: 30
+  # ADR 0136 の 2026-12-18 の追補（#2393）: clang-tidy は手元と同じ configure（tidy の option は既定のオン）から
+  # CMake が書いた tidy の行（`ninja -t commands` の co-compile）を全部拾い、行の順位の剰余で shard に分けて回す。
+  # 行の集合・.clang-tidy・引数は build-and-test がコンパイルする行と同じ。行が読めない・0 本・tidy が非 0 なら落ちる。
+  # shard の数は matrix の並びの 1 か所（道具には job-index と job-total を渡す）。
+  tidy:
+    name: tidy (${{ matrix.shard }})
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.expected_head }}
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      - name: Configure Release with clang-tidy
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=ON
+          exit $LASTEXITCODE
+      - name: clang-tidy shard (QLT-002)
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          python eng/tidy-shards.py --build-dir build-release --shard ${{ strategy.job-index }} --count ${{ strategy.job-total }}
+          exit $LASTEXITCODE
