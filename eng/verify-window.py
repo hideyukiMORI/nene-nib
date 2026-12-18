@@ -112,9 +112,11 @@ confirms it: the palette closes and the body ground stays the scheme previewed o
 is read from the selection face at the left of each row (core::palette_layout in DIPs).
 Issue #683 adds the split (ADR 0148 decisions 6, 8 and 11), which `--split` also runs alone: three
 lines are typed, Ctrl+backslash (sent as VK_OEM_5, the ¥ key) splits left and right (splitVertical.png: the
-divider is panel_border and the rows away from the caret are the same picture in both panes), `a`
-is typed (splitTyped.png: the right pane changes too), F6 moves the accent caret to the right pane
-(splitSwitched.png), a click in the left pane brings it back (splitClicked.png), Ctrl+Shift+F4
+divider is panel_border, the rows away from the caret in the passive right pane are the left pane's
+pixels under the veil with the ink at the same places, and only the left pane has the accent line
+along its top edge, #2233), `a` is typed (splitTyped.png: the right pane changes too), F6 moves the
+accent caret and the line to the right pane (splitSwitched.png), a click in the left pane brings
+them back (splitClicked.png), Ctrl+Shift+F4
 closes the operated left pane (splitClosed.png: no divider, the caret left in the right pane on the
 third row remains) and Ctrl+Shift+backslash (sent as VK_OEM_102, the ろ key)
 splits top and bottom (splitHorizontal.png); the Vim toggle shows the block in the top pane and the
@@ -1174,23 +1176,47 @@ def verify_typing(window, ground: dict, output: Path) -> dict:
 
 
 def verify_block_caret(window, ground: dict) -> dict:
-    """The Vim toggle turns the bar caret into a block one character wide (採用案 第 1 節)."""
+    """The Vim toggle turns the bar caret into a block one character wide (採用案 第 1 節).
+
+    The text is "abc" and a line break, with the bar on the empty row two. A text that ends with a
+    line break has one line fewer in Vim (#1741・ADR 0188): row two is not a Vim line, so the block
+    lands on "a" in row one and row two is plain background. Going back to the ordinary mode keeps
+    the caret where Vim left it (a bar on row one); Down puts it back on row two for the sections
+    after this one. The shapes are counted as accent pixels in the first cell, because the glyph
+    under the block is painted over it (Issue #22).
+    """
     width, height, dpi, body = ground["size"]
     toggle = toggle_points(width, height, dpi)
-    inside_block = body["contentLeft"] + to_pixels(5, dpi)
-    middle = row_middle(body, 1)
-    bar = pixel(capture(window, width, height), width, inside_block, middle)
+    bar_frame = capture(window, width, height)
     click(window, toggle["vim"][0], toggle["vim"][1])
-    time.sleep(0.5)
-    block = pixel(capture(window, width, height), width, inside_block, middle)
+    vim_frame, _ = await_accent(window, (width, height), first_cell_box(body, 0, dpi), True)
     click(window, toggle["ordinary"][0], toggle["ordinary"][1])
     time.sleep(0.5)
-    restored = pixel(capture(window, width, height), width, inside_block, middle)
-    shapes = {"pixelBesideBarCaret": bar, "pixelInsideBlockCaret": block,
-              "pixelAfterReturningToOrdinary": restored}
-    assert bar != list(ACCENT), f"the ordinary caret is wider than a bar: {bar}"
-    assert block == list(ACCENT), f"the Vim caret is not a block: {block}"
-    assert restored == bar, "the caret did not go back to a bar"
+    restored_frame = capture(window, width, height)
+    press(window, VK_DOWN)
+    time.sleep(0.5)
+    moved_frame = capture(window, width, height)
+    cells = [first_cell_box(body, row, dpi) for row in (0, 1)]
+    shapes = {
+        "barCellAccent": [accent_count(bar_frame, width, cell) for cell in cells],
+        "blockCellAccent": [accent_count(vim_frame, width, cell) for cell in cells],
+        "vimRowTwoGround": row_ground(vim_frame, width, body, 1),
+        "vimRowTwoGutterInk": ink(vim_frame, width, gutter_box(body, 1, dpi),
+                                  gutter_grounds(bar_frame, width, body,
+                                                 [ground["background"], ground["current"],
+                                                  list(ACCENT)])),
+        "restoredCellAccent": [accent_count(restored_frame, width, cell) for cell in cells],
+        "caretPixelRowTwoAfterDown": caret_pixel(moved_frame, width, body, 1),
+    }
+    bar, block, restored = (shapes[name] for name in
+                            ("barCellAccent", "blockCellAccent", "restoredCellAccent"))
+    assert bar[1] > 0, f"the ordinary caret is not on row two: {bar}"
+    assert block[0] > 3 * bar[1], f"the Vim caret on row one is not a block: {block} (bar {bar})"
+    assert block[1] == 0, f"the Vim caret is still on row two: {block}"
+    assert shapes["vimRowTwoGround"] == ground["background"], "row two is a Vim line (#1741)"
+    assert shapes["vimRowTwoGutterInk"] == 0, "the line number 2 is drawn in Vim (#1741)"
+    assert 0 < 3 * restored[0] < block[0], f"the caret did not go back to a bar on row one: {restored}"
+    assert shapes["caretPixelRowTwoAfterDown"] == list(ACCENT), "Down did not reach row two"
     return shapes
 
 
@@ -2018,6 +2044,12 @@ def grid_moves(window, opened: bytes, size: tuple, frames: Path | None) -> dict:
 # 既定のテーマの panel_border（src/core/BuiltinTheme.hpp・採用案の境界の案 A）。
 DIVIDER_DIPS = 1
 PANEL_BORDER = {"light": (0xD5, 0xD9, 0xE0), "dark": (0x5A, 0x2A, 0x4C)}
+# 操作中の枠の印（#2233・ADR 0148 の 2026-12-10 の追補）。値は src/core/PaneEmphasis.hpp の
+# pane_line_dips（操作中の枠の帯の上端に accent で引く線の太さ）と pane_veil_alpha（受け身の本文の枠の
+# 帯に background を重ねる濃さ・255 分の 64）。重ねた色は Direct2D の丸めで各成分 ±1 ずれる。
+PANE_LINE_DIPS = 2
+PANE_VEIL_ALPHA = 64
+PANE_VEIL_TOLERANCE = 1
 VK_F6 = 0x75
 VK_OEM_5 = 0xDC
 VK_OEM_102 = 0xE2
@@ -2044,13 +2076,46 @@ def backslash_keys() -> dict:
             "mapped": {"VK_OEM_5": "0xDC", "VK_OEM_102": "0xE2"}}
 
 
-def same_box(pixels: bytes, width: int, box: tuple, shift: tuple) -> bool:
-    """Whether box and box moved by shift (dx, dy) hold the same pixels."""
+def veiled(colour: list, ground: tuple) -> list:
+    """colour under the passive pane's veil: ground over it at PANE_VEIL_ALPHA / 255."""
+    return [(value * (255 - PANE_VEIL_ALPHA) + base * PANE_VEIL_ALPHA) / 255
+            for value, base in zip(colour, ground)]
+
+
+def veiled_rows(pixels: bytes, width: int, box: tuple, shift: int, ground: tuple) -> dict:
+    """Compare box in the active pane with the same box shift pixels to the right in the passive
+    pane: every passive pixel is the active one under the veil (±PANE_VEIL_TOLERANCE), and the
+    pixels with ink (not the ground) sit at the same places in both panes."""
     left, top, right, bottom = box
-    dx, dy = shift
-    return all(pixels[(y * width + left) * 4:(y * width + right) * 4]
-               == pixels[((y + dy) * width + left + dx) * 4:((y + dy) * width + right + dx) * 4]
-               for y in range(top, bottom))
+    unveiled, ink_left, ink_right, ink_apart = 0, 0, 0, 0
+    passive_ground = veiled(list(ground), ground)
+    for y in range(top, bottom):
+        for x in range(left, right):
+            active, passive = pixel(pixels, width, x, y), pixel(pixels, width, x + shift, y)
+            if any(abs(value - expected) > PANE_VEIL_TOLERANCE
+                   for value, expected in zip(passive, veiled(active, ground))):
+                unveiled += 1
+            has_ink = (active != list(ground),
+                       any(abs(value - expected) > PANE_VEIL_TOLERANCE
+                           for value, expected in zip(passive, passive_ground)))
+            ink_left += has_ink[0]
+            ink_right += has_ink[1]
+            ink_apart += has_ink[0] != has_ink[1]
+    return {"unveiledPixels": unveiled, "inkActive": ink_left, "inkPassive": ink_right,
+            "inkApart": ink_apart}
+
+
+def pane_line_accent(pixels: bytes, width: int, dpi: int, band: tuple) -> int:
+    """Accent pixels along the top edge of a pane's band: the active pane's line (#2233) is
+    PANE_LINE_DIPS thick there and a whole band wide."""
+    left, top, right, _ = band
+    return accent_count(pixels, width, (left, top, right, top + max(to_pixels(PANE_LINE_DIPS, dpi), 1)))
+
+
+def pane_lines(pixels: bytes, width: int, dpi: int, bands: list) -> list:
+    """For each pane band: whether the active pane's line covers its top edge."""
+    full = [(band[2] - band[0]) * max(to_pixels(PANE_LINE_DIPS, dpi), 1) for band in bands]
+    return [pane_line_accent(pixels, width, dpi, band) == area for band, area in zip(bands, full)]
 
 
 def box_changed(before: bytes, after: bytes, width: int, box: tuple) -> bool:
@@ -2130,10 +2195,19 @@ def drive_split(window, appearance: str, frames: Path | None) -> dict:
     _, divider = pane_bands(width, height, dpi, "vertical")
     record["verticalDivider"] = divider_colours(vertical, width, divider)
     assert record["verticalDivider"] == [PANEL_BORDER[appearance]], record["verticalDivider"]
+    # キャレットから離れた 2 行は、受け身の右の枠では左の画素に幕を重ねた色で、字の在る所が同じ
+    # （#2233 の幕・同じ文書の 2 枠）。操作中の左の枠だけが上端に線を持つ。
+    bands, _ = pane_bands(width, height, dpi, "vertical")
     rows = (left["contentLeft"], left["firstRowTop"], left["bandRight"],
             left["firstRowTop"] + left["lineHeight"] * 2)
-    record["rowsAlike"] = same_box(vertical, width, rows, (right["contentLeft"] - left["contentLeft"], 0))
-    assert record["rowsAlike"], "the rows away from the caret differ between the panes"
+    record["rowsVeiled"] = veiled_rows(vertical, width, rows,
+                                       right["contentLeft"] - left["contentLeft"],
+                                       PALETTE[appearance])
+    assert record["rowsVeiled"]["unveiledPixels"] == 0, record["rowsVeiled"]
+    assert record["rowsVeiled"]["inkActive"] > 0, record["rowsVeiled"]
+    assert record["rowsVeiled"]["inkApart"] == 0, record["rowsVeiled"]
+    record["verticalLine"] = pane_lines(vertical, width, dpi, bands)
+    assert record["verticalLine"] == [True, False], record["verticalLine"]
     write_text(window, "a")
     typed_split = split_posted(window, vertical, size, frames, "splitTyped")
     caret_row = (right["contentLeft"], left["firstRowTop"] + left["lineHeight"] * 2,
@@ -2145,11 +2219,15 @@ def drive_split(window, appearance: str, frames: Path | None) -> dict:
     record["switchedAccent"] = [accent_count(switched, width, pane_body_box(pane, 3))
                                 for pane in (left, right)]
     assert record["switchedAccent"][0] == 0 and record["switchedAccent"][1] > 0, record
+    record["switchedLine"] = pane_lines(switched, width, dpi, bands)
+    assert record["switchedLine"] == [False, True], record["switchedLine"]
     click(window, left["contentLeft"] + to_pixels(4, dpi), row_middle(left, 0))
     clicked = split_posted(window, switched, size, frames, "splitClicked")
     record["clickedAccent"] = [accent_count(clicked, width, pane_body_box(pane, 3))
                                for pane in (left, right)]
     assert record["clickedAccent"][0] > 0 and record["clickedAccent"][1] == 0, record
+    record["clickedLine"] = pane_lines(clicked, width, dpi, bands)
+    assert record["clickedLine"] == [True, False], record["clickedLine"]
     closed = split_chord(window, clicked, size, frames, "splitClosed",
                          ([VK_CONTROL, VK_SHIFT], VK_F4))
     record["closedDivider"] = divider_colours(closed, width, divider)
@@ -2370,36 +2448,47 @@ def autosave_root(environment: dict) -> Path:
     return Path(environment["LOCALAPPDATA"]) / "NeNeNib" / "autosave"
 
 
-def await_autosaved(folder: Path, text: str, seconds: float = 5.0) -> list[str]:
-    """The names of the bodies in the folder that hold exactly the text, once the worker wrote one."""
+def process_folders(root: Path, pid: int) -> list[Path]:
+    """The autosave folders of one process: the worker names its folder by the pid and the
+    process creation time, "<pid>-<created>" in hex, and by "<pid>" alone only when the creation
+    time cannot be read (#1634・ADR 0137 の 2026-11-13 の追補・AutosaveFolder.cpp の folder_text)."""
+    if not root.is_dir():
+        return []
+    return [folder for folder in sorted(root.iterdir()) if folder.is_dir()
+            and (folder.name == f"{pid:x}" or folder.name.startswith(f"{pid:x}-"))]
+
+
+def await_autosaved(root: Path, pid: int, text: str, seconds: float = 5.0) -> tuple[str, list[str]]:
+    """The process's folder and the names of its bodies that hold exactly the text, once the
+    worker wrote one; ("", []) when none came."""
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
-        if folder.is_dir():
+        for folder in process_folders(root, pid):
             found = [body.name for body in sorted(folder.glob("*.body"))
                      if body.read_bytes() == text.encode("utf-8")]
             if found and (folder / "autosave.v1").is_file():
-                return found
+                return folder.name, found
         time.sleep(0.05)
-    return []
+    return "", []
 
 
 def autosave_and_kill(executable: Path, environment: dict) -> dict:
     """(a) Type into the empty untitled tab, send the tick, see the body written, then kill."""
     process, window = started(executable, environment, keep_session=False)
-    folder = autosave_root(environment) / f"{process.pid:x}"
+    root = autosave_root(environment)
     try:
-        step = {"askedOnCleanStart": bool(await_dialog(process, 0.5)), "folder": folder.name}
+        step = {"askedOnCleanStart": bool(await_dialog(process, 0.5))}
         assert not step["askedOnCleanStart"], "a clean profile asked about remnants"
         write_text(window, AUTOSAVE_TEXT)
         time.sleep(TAB_SETTLE_SECONDS)
         tick_autosave(window)
-        step["bodies"] = await_autosaved(folder, AUTOSAVE_TEXT)
-        assert step["bodies"], f"the tick wrote no body holding the typed text into {folder}"
+        step["folder"], step["bodies"] = await_autosaved(root, process.pid, AUTOSAVE_TEXT)
+        assert step["bodies"], f"the tick wrote no body holding the typed text into {root}"
         process.kill()
         step["killExitCode"] = process.wait(timeout=5)
     finally:
         stop(process)
-    step["remnantLeft"] = folder.is_dir()
+    step["remnantLeft"] = (root / step["folder"]).is_dir()
     assert step["remnantLeft"], "killing the process removed its autosave folder"
     return step
 
@@ -2421,7 +2510,7 @@ def restore_after_kill(executable: Path, environment: dict, appearance: str,
         snapshot(frames, window, "autosaveRestored")
         # 戻った本文は未保存のタブなので、次の合図がこのプロセスの退避として同じ本文を書く。
         tick_autosave(window)
-        step["bodiesAgain"] = await_autosaved(root / f"{process.pid:x}", AUTOSAVE_TEXT)
+        _, step["bodiesAgain"] = await_autosaved(root, process.pid, AUTOSAVE_TEXT)
         assert step["bodiesAgain"], "the restored tab does not hold the typed text"
         close(window)
         step["unsavedConfirmationDismissed"] = dismiss_dialog(process, IDNO)
@@ -2445,7 +2534,7 @@ def declined_then_restarted(executable: Path, environment: dict) -> dict:
         write_text(window, AUTOSAVE_TEXT)
         time.sleep(TAB_SETTLE_SECONDS)
         tick_autosave(window)
-        step["bodies"] = await_autosaved(root / f"{process.pid:x}", AUTOSAVE_TEXT)
+        _, step["bodies"] = await_autosaved(root, process.pid, AUTOSAVE_TEXT)
         assert step["bodies"], "the tick wrote no body before closing"
         close(window)
         step["answeredNo"] = dismiss_dialog(process, IDNO)
