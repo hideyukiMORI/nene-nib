@@ -112,10 +112,11 @@ constexpr std::array<ChordRow, 74> chord_rows{{
     {ctrl_shift(OperationKey::v), EditorOperation::paste_plain, EditorOperation::paste_plain},
     // Shift なしの Ctrl+V は通常モードの貼り付け（#1051・ui は写さず今の道で受ける）。
     {ctrl(OperationKey::v), EditorOperation::paste, std::nullopt},
-    // エクスプローラー（ADR 0162 の決定 7）。Ctrl+E（Shift なし）は割り当てない。
+    // エクスプローラー（ADR 0162 の決定 7）。Ctrl+E（Shift なし）は通常モードだけ Emmet の展開
+    // （#2366）で、Vim は画面の送りのまま。
     {ctrl_shift(OperationKey::e), EditorOperation::toggle_explorer,
      EditorOperation::toggle_explorer},
-    {ctrl(OperationKey::e), std::nullopt, std::nullopt},
+    {ctrl(OperationKey::e), EditorOperation::expand_abbreviation, std::nullopt},
     // 日時の挿入（ADR 0175 の決定 3）。修飾なしの F5 だけ・両モード。
     {KeyChord{false, false, OperationKey::f5}, EditorOperation::insert_date_time,
      EditorOperation::insert_date_time},
@@ -274,8 +275,8 @@ constexpr std::array<ShownRow, 89> shown_rows{{
     {EditorOperation::quick_fix, "Ctrl+.", "Ctrl+.", true, true},
     // 今のフォルダのブックマーク（#1978 の段 R1）。鍵なしで両方のモード。
     {EditorOperation::toggle_root_bookmark, "", "", true, true},
-    // Emmet の省略記法を展開（#2138）。鍵なしで両方のモード。
-    {EditorOperation::expand_abbreviation, "", "", true, true},
+    // Emmet の省略記法を展開（#2138）。通常モードは Ctrl+E（#2366）、Vim は鍵なし。
+    {EditorOperation::expand_abbreviation, "Ctrl+E", "", true, true},
     // 窓の位置と大きさを覚える（#2108）。鍵なしで両方のモード。
     {EditorOperation::toggle_restore_window, "", "", true, true},
     // 読み直す（#2166・ADR 0202 の決定 5）。鍵なしで両方のモード（`:e!` と同じ）。

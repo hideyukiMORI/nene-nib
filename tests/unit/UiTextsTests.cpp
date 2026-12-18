@@ -85,8 +85,8 @@ void verify_columns()
         }
     }
     expect(
-        core::ui_message_count == 663,
-        "the table has 663 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+        core::ui_message_count == 673,
+        "the table has 673 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
         "project search mark 1 of #1003, the project search face 8 of #1763, the "
         "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
         "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -111,7 +111,7 @@ void verify_columns()
         "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, outside checks "
         "2+4+2 #2327, write all 6+2 #2202, nibrc 24 #2326, set table 4 #2336, the :r too large "
         "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd "
-        "2 #2356)");
+        "2 #2356, emmet keys 10 #2366)");
     expect(placed == 122,
            "122 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

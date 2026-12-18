@@ -145,6 +145,11 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 言語サーバーの補完のスニペットを穴埋めとして入れ、`Tab` と `Shift+Tab` で場所を回る（1.4.0 から） | `:set snippets`・`:set nosnippets` | 補完のスニペット | オン |
 | 自分で登録したスニペットを、キャレットの前の語が prefix と同じときに `Tab` で展開する（「通常」モード・1.4.0 から） | `:set snippettab`・`:set nosnippettab` | スニペットを Tab で展開 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set snippettabvim`・`:set nosnippettabvim` | スニペットを Tab で展開（Vim） | オフ |
+| HTML・XML・PHP で Emmet の省略記法をキー（「通常」モードの `Tab` と `Ctrl+E`・「Vim」モードの INSERT の `Ctrl+Y ,`）で展開する。切っても `F1` の一覧からは展開できる（*new in 1.5.0*） | `:set emmet`・`:set noemmet` | Emmet を鍵で展開 | オン |
+| 「通常」モードで `Tab` でも展開する。切るとキーは `Ctrl+E` だけ（*new in 1.5.0*） | `:set emmettab`・`:set noemmettab` | Emmet を Tab で展開 | オン |
+| Markdown の文書でもキーで展開する（*new in 1.5.0*） | `:set emmetmarkdown`・`:set noemmetmarkdown` | Markdown でも Emmet | オフ |
+| `Tab` で展開するのを、行の頭か `>` の直後の要素の名前・別名・記号を含む省略記法だけにする（*new in 1.5.0*） | `:set emmetstrict`・`:set noemmetstrict` | Emmet の Tab を厳しく | オフ |
+| 補完の一覧が出ているとき、記号を含む省略記法（`ul>li` など）の後の `Tab` を Emmet の展開にする（*new in 1.5.0*） | `:set emmetfirst`・`:set noemmetfirst` | 補完より Emmet を先に | オフ |
 | 補完の確定で、候補に付いた別の編集（ファイルの頭の import など）も一緒に当てる。undo 1 回で一緒に戻る。オフの間は、別の編集を持つ候補を一覧に出さない（1.4.0 から） | `:set autoimport`・`:set noautoimport` | 補完の自動の import | オン |
 | ほかのアプリで書き換えられたファイルを、保存していない変更が無ければ聞かずに読み直す。オフでも保存するときは聞く（1.4.0 から） | `:set autoread`・`:set noautoread` | 外の変更を読み直す | オン |
 
@@ -154,7 +159,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 - `incsearch`
 - `wrapscan`
 
-- この 10 個（`showcmd`・`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`autoimport`・`autoread`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim` と `snippettabvim` はオンにしたときに書かれます。
+- この 15 個（`showcmd`・`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`emmet`・`emmettab`・`emmetmarkdown`・`emmetstrict`・`emmetfirst`・`autoimport`・`autoread`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim`・`snippettabvim`・`emmetmarkdown`・`emmetstrict`・`emmetfirst` はオンにしたときに書かれます。
 - `scrolloff` は 0〜999 の数で、「通常」モードと「Vim」モードの両方で働きます。
 - `autoindent` が働くのは、「Vim」モードの INSERT の改行と、`o`・`O`・`cc`・`S` です。
 - テーマ・文字の大きさ・フォント・折り返し・行番号・演出の設定は、「テーマと見た目」の章で説明しています。

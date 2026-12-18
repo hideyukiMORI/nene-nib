@@ -750,6 +750,18 @@ enum class UiMessage : std::uint16_t
     // showcmd の設定の行（#2356・`features=showcmd`・`:set showcmd`）。
     settings_show_command_name,
     settings_show_command_description,
+    // Emmet の鍵の設定の行（#2366・ADR 0201 の 2026-12-18 の追補・`features=emmet` `emmettab`
+    // `emmetmarkdown` `emmetstrict` `emmetfirst`）。
+    settings_emmet_name,
+    settings_emmet_description,
+    settings_emmet_tab_name,
+    settings_emmet_tab_description,
+    settings_emmet_markdown_name,
+    settings_emmet_markdown_description,
+    settings_emmet_strict_name,
+    settings_emmet_strict_description,
+    settings_emmet_first_name,
+    settings_emmet_first_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

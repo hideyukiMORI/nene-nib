@@ -726,7 +726,10 @@ EditorController::completion_edit(const CompletionSession &session, std::size_t 
 // 確定しない（改行を通す）、Tab は先頭の候補で確定する（#1971）。
 bool EditorController::completion_commits(CompletionCommitKey key) const
 {
-    if (!completion_.has_value() || !shows(completion_.value()))
+    // 記号を含む省略記法の後の Tab を Emmet へ回す設定（`features=emmetfirst`・D177 の (2)・
+    // #2366）。既定は面の確定（D110）。
+    if (!completion_.has_value() || !shows(completion_.value()) ||
+        (key == CompletionCommitKey::tab && emmet_comes_first()))
     {
         return false;
     }

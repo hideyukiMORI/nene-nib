@@ -26,6 +26,30 @@ constexpr std::array boolean_attributes{
     "novalidate"sv,      "readonly"sv, "required"sv, "reversed"sv,  "selected"sv,
     "typemustmatch"sv};
 
+// HTML Living Standard
+// の要素の索引（https://html.spec.whatwg.org/multipage/indices.html#elements-3・ 2026-12-18
+// に読んだ・#2366）。
+constexpr std::array html_elements{
+    "a"sv,        "abbr"sv,    "address"sv,  "area"sv,     "article"sv,    "aside"sv,
+    "audio"sv,    "b"sv,       "base"sv,     "bdi"sv,      "bdo"sv,        "blockquote"sv,
+    "body"sv,     "br"sv,      "button"sv,   "canvas"sv,   "caption"sv,    "cite"sv,
+    "code"sv,     "col"sv,     "colgroup"sv, "data"sv,     "datalist"sv,   "dd"sv,
+    "del"sv,      "details"sv, "dfn"sv,      "dialog"sv,   "div"sv,        "dl"sv,
+    "dt"sv,       "em"sv,      "embed"sv,    "fieldset"sv, "figcaption"sv, "figure"sv,
+    "footer"sv,   "form"sv,    "h1"sv,       "h2"sv,       "h3"sv,         "h4"sv,
+    "h5"sv,       "h6"sv,      "head"sv,     "header"sv,   "hgroup"sv,     "hr"sv,
+    "html"sv,     "i"sv,       "iframe"sv,   "img"sv,      "input"sv,      "ins"sv,
+    "kbd"sv,      "label"sv,   "legend"sv,   "li"sv,       "link"sv,       "main"sv,
+    "map"sv,      "mark"sv,    "menu"sv,     "meta"sv,     "meter"sv,      "nav"sv,
+    "noscript"sv, "object"sv,  "ol"sv,       "optgroup"sv, "option"sv,     "output"sv,
+    "p"sv,        "picture"sv, "pre"sv,      "progress"sv, "q"sv,          "rp"sv,
+    "rt"sv,       "ruby"sv,    "s"sv,        "samp"sv,     "script"sv,     "search"sv,
+    "section"sv,  "select"sv,  "slot"sv,     "small"sv,    "source"sv,     "span"sv,
+    "strong"sv,   "style"sv,   "sub"sv,      "summary"sv,  "sup"sv,        "table"sv,
+    "tbody"sv,    "td"sv,      "template"sv, "textarea"sv, "tfoot"sv,      "th"sv,
+    "thead"sv,    "time"sv,    "title"sv,    "tr"sv,       "track"sv,      "u"sv,
+    "ul"sv,       "var"sv,     "video"sv,    "wbr"sv};
+
 using ImplicitName = std::pair<std::string_view, std::string_view>;
 
 constexpr std::array implicit_names{
@@ -67,6 +91,11 @@ bool emmet_inline_element(std::string_view name) noexcept
 bool emmet_boolean_attribute(std::string_view name) noexcept
 {
     return listed(boolean_attributes, name);
+}
+
+bool emmet_html_element(std::string_view name) noexcept
+{
+    return listed(html_elements, name);
 }
 
 std::string_view emmet_implicit_name(std::string_view parent) noexcept

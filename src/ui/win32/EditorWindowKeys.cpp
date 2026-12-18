@@ -462,7 +462,10 @@ void EditorWindow::press_key(WPARAM word)
     const auto chord = held_chord(word);
     const auto operation =
         chord.has_value() ? core::operation_for(chord.value(), mode_) : std::nullopt;
-    if (operation.has_value() && !keeps_block_key(operation.value()))
+    // 鍵の口で今は何もしない操作（対象でない言語の Ctrl+E・#2366）は表に無い鍵と同じに後ろへ流す。
+    // 決めるのは controller の問いの 1 本。
+    if (operation.has_value() && !keeps_block_key(operation.value()) &&
+        controller_.takes_operation_key(operation.value()))
     {
         run_operation(operation.value());
         return;
