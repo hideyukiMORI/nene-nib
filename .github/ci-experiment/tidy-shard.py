@@ -3,7 +3,7 @@
 The lines come from `ninja -t commands` of a build dir configured with the unchanged
 CMAKE_CXX_CLANG_TIDY. Each `cmake -E __run_co_compile --tidy=<list> --source=<src> -- <compile>`
 edge becomes `<list...> <src> -- <compile>`, which is what cmcmd.cxx HandleTidy runs.
-Usage: tidy-shard.py <build-dir> <shard> <count> <out.json> [weights.json]
+Usage: tidy-shard.py <build-dir> <shard> <count> <out.json> [weights.json] [only-substring]
 """
 import concurrent.futures
 import hashlib
@@ -61,8 +61,10 @@ def run(build, e):
 
 def main():
     build, shard, count, out = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4]
-    weights = json.load(open(sys.argv[5], encoding="utf-8")) if len(sys.argv) > 5 else {}
+    weights = json.load(open(sys.argv[5], encoding="utf-8")) if len(sys.argv) > 5 and sys.argv[5] != "-" else {}
     every = edges(build)
+    if len(sys.argv) > 6:
+        every = [e for e in every if sys.argv[6] in e["source"]]
     mine = assign(list(every), shard, count, weights)
     print(f"co-compile edges: {len(every)}; shard {shard}/{count}: {len(mine)}", flush=True)
     if every:
