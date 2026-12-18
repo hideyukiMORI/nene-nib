@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -37,10 +38,10 @@ namespace
 }
 
 // 消す本文がある 1 つの置き換えの中（始まりを含む）の at。placed は編集の後の置き換えの頭。
-[[nodiscard]] Offset through_piece(Offset at, const VimBlockEdit &piece, Offset placed) noexcept
+[[nodiscard]] Offset through_piece(Offset at, OffsetRange range, std::string_view inserted,
+                                   Offset placed) noexcept
 {
-    const std::string_view inserted = piece.utf8;
-    const std::size_t relative = at.value - piece.range.begin.value;
+    const std::size_t relative = at.value - range.begin.value;
     if (relative == 0 || inserted.empty())
     {
         return placed;
@@ -91,20 +92,31 @@ namespace
 }
 } // namespace
 
+std::optional<Offset> offset_at_piece(Offset at, OffsetRange range, std::string_view inserted,
+                                      Offset placed)
+{
+    if (at < range.begin)
+    {
+        return Offset{at.value + placed.value - range.begin.value};
+    }
+    if (range.begin != range.end && at < range.end)
+    {
+        return through_piece(at, range, inserted, placed);
+    }
+    return std::nullopt;
+}
+
 Offset offset_after_pieces(std::span<const VimBlockEdit> pieces, Offset at)
 {
     std::size_t added = 0;
     std::size_t removed = 0;
     for (const VimBlockEdit &piece : pieces)
     {
-        if (at < piece.range.begin)
+        const auto landed = offset_at_piece(at, piece.range, piece.utf8,
+                                            Offset{piece.range.begin.value + added - removed});
+        if (landed.has_value())
         {
-            break;
-        }
-        if (piece.range.begin != piece.range.end && at < piece.range.end)
-        {
-            return through_piece(at, piece,
-                                 Offset{piece.range.begin.value + added - removed});
+            return landed.value();
         }
         added += piece.utf8.size();
         removed += piece.range.end.value - piece.range.begin.value;
@@ -116,7 +128,7 @@ Offset offset_after_line_edit(const TextBuffer &before, const TextBuffer &after,
                               Offset at)
 {
     const Offset removed_end{edit.at.value + edit.removed.size()};
-    if (at <= edit.at || removed_end <= at || before.line_count() != after.line_count())
+    if (at < edit.at || !(at < removed_end) || before.line_count() != after.line_count())
     {
         return offset_after_edit(at, edit);
     }
@@ -133,8 +145,7 @@ Offset offset_after_line_edit(const TextBuffer &before, const TextBuffer &after,
     const std::array changed{VimBlockEdit{
         OffsetRange{Offset{head}, Offset{old_text.size() - tail}},
         std::string(std::string_view{new_text}.substr(head, new_text.size() - head - tail))}};
-    const Offset relative =
-        offset_after_pieces(changed, Offset{at.value - old_part.begin.value});
+    const Offset relative = offset_after_pieces(changed, Offset{at.value - old_part.begin.value});
     return Offset{new_part.begin.value + relative.value};
 }
 } // namespace nenenib::core

@@ -1176,6 +1176,9 @@ class EditorController final
     // 操作中の枠の編集を、同じ文書を出しているもう 1 つの枠に写す（決定 9）。
     void adjust_other_by(const core::Edit &edit, const EditLines &lines,
                          const core::TextBuffer &after);
+    // もう 1 つの枠が操作中の枠と同じ文書を見ているとき、写す 2 つの位置（キャレット・先頭行の
+    // 行頭）。1 枠・別の文書では値なし（何も読まない）。
+    [[nodiscard]] std::optional<std::pair<core::Offset, core::Offset>> other_spots() const;
     // 編集の始まりの行が覚えの行より前なら、その文書の構文の覚えを捨てる（ADR 0156 の追補 #827）。
     // 編集の 1 か所（replace・undo・redo）が本文を置く前に呼ぶ。
     void forget_syntax_before(const core::Edit &edit);
@@ -1349,12 +1352,16 @@ class EditorController final
                                  PiecesTop top);
     // 帯から消えたタブの分を脇の表から外す（3 回目のレビュー P3・意図の終わりの 1 か所）。
     void forget_closed_formatted_units();
-    // 履歴の index 番目の単位が整形の単位なら、その単位の本文つきの列と窓の先頭の扱い（同じ文書・
-    // 同じ位置・同じ編集のときだけ）。列の向きは direction（undo は逆向きの列・redo は同じ列）。
-    // ふつうの単位は値なし。
-    [[nodiscard]] std::optional<std::pair<std::vector<core::VimBlockEdit>, PiecesTop>>
-    formatted_pieces_at(std::size_t index, const core::Edit &edit,
-                        core::HistoryDirection direction);
+    // 履歴の index 番目の単位が脇に残した列の単位なら、その単位（同じ文書・同じ位置・同じ編集のとき
+    // だけ・表の中の単位を指す）。ふつうの単位は nullptr。
+    [[nodiscard]] const FormattedUnit *formatted_unit_at(std::size_t index, const core::Edit &edit);
+    // 列の単位の undo と redo で、もう 1 つの枠とマークを単位の列で直し、操作中の枠の窓の先頭の行頭
+    // を返す（kept の単位だけ・#2243）。本文の写しは改行のある編集と kept の先頭のためだけに作る。
+    // edit は履歴の単位（編集の前 → 後の向き）、next は後の本文。
+    [[nodiscard]] std::optional<core::Offset> follow_unit(const FormattedUnit &unit,
+                                                          const core::Edit &edit,
+                                                          core::HistoryDirection direction,
+                                                          const core::TextBuffer &next);
     // 名前の変更（#2004・ADR 0194 の決定 7・EditorControllerRename.cpp）。F2・`grn`・操作が
     // request_rename_target へ入り、変えられる所の答え（無ければすぐ）で入力行を開き、Enter で
     // 名前の変更を頼み、答えを apply_workspace_edit の 1 本で当てる。

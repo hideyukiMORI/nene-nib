@@ -11,8 +11,8 @@
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
-#include "PaneOffsets.hpp"
 #include "PaneFrame.hpp"
+#include "PaneOffsets.hpp"
 #include "PlaceCaret.hpp"
 #include "Scopes.hpp"
 #include "Selection.hpp"
@@ -126,6 +126,7 @@ constexpr std::array cases{
     PaneCase{":s at the start of the match", lines, ":2,9s/foo/FOOO/<CR>", at(6, 4), at(6, 4), 0},
     PaneCase{":s in the match", lines, ":2,9s/foo/FOOO/<CR>", at(6, 5), at(6, 5), 0},
     PaneCase{"gU over the lines", lines, "2GgU7j", at(6, 4), at(6, 4), 0},
+    PaneCase{"VG~ from the start of the edit", lines, "ggVG~", at(1, 1), at(1, 1), 0},
     PaneCase{"block r over the caret", lines, "2G0<C-v>7jlrZ", at(6, 2), at(6, 2), 0},
     PaneCase{":g//d before", lines, ":2,9g/x[cg]/d<CR>", at(1, 8), at(1, 8), 0},
     PaneCase{":g//d inside", lines, ":2,9g/x[cg]/d<CR>", at(6, 8), at(5, 8), -1},

@@ -1,11 +1,18 @@
 #pragma once
 
 #include "AutosaveId.hpp"
+#include "Edit.hpp"
+#include "HistoryDirection.hpp"
 #include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "PiecesTop.hpp"
 #include "UnitPieces.hpp"
+#include "VimBlockEdit.hpp"
 
 #include <cstddef>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace nenenib::application
 {
@@ -29,4 +36,52 @@ struct FormattedUnit
     UnitPieces pieces;
     PiecesTop top;
 };
+
+// 単位の列を、direction の向きの編集が当たる今の本文の上の置き換えとして始まりの順に読み、
+// visit(区間, 入れる本文, 編集の後の置き換えの頭) に渡す（visit が偽なら止める・#2243）。本文は
+// 写さず、履歴の単位 edit（編集の前 → 後の向き）の removed と inserted を指す。redo は編集の前の
+// 本文の上の区間と inserted の切れ端、undo は編集の後の本文の上の区間 [始まり + 手前の差の和,
+// + 入れた長さ) と removed の切れ端。
+template <class Visit>
+void each_unit_piece(const FormattedUnit &unit, const core::Edit &edit,
+                     core::HistoryDirection direction, Visit &&visit)
+{
+    std::size_t removed_before = 0;
+    std::size_t added_before = 0;
+    unit.pieces.each(
+        unit.at,
+        [&](core::OffsetRange range, std::size_t length)
+        {
+            const std::size_t removed = range.end.value - range.begin.value;
+            const core::Offset placed{range.begin.value - removed_before + added_before};
+            removed_before += removed;
+            added_before += length;
+            const std::string_view inserted = edit.inserted;
+            const std::string_view taken = edit.removed;
+            switch (direction)
+            {
+            case core::HistoryDirection::redo:
+                return visit(range, inserted.substr(placed.value - edit.at.value, length), placed);
+            case core::HistoryDirection::undo:
+                return visit(core::OffsetRange{placed, core::Offset{placed.value + length}},
+                             taken.substr(range.begin.value - edit.at.value, removed), range.begin);
+            }
+            std::unreachable();
+        });
+}
+
+// 単位の列で at を写す（もう 1 つの枠・core::offset_at_piece の 1 本・位置より後ろは読まない）。
+[[nodiscard]] core::Offset unit_offset(const FormattedUnit &unit, const core::Edit &edit,
+                                       core::HistoryDirection direction, core::Offset at);
+
+// 単位の列に、消す本文か入れる本文に改行のある編集があるか（行の数を動かす編集・見つけたら止める）。
+[[nodiscard]] bool unit_moves_lines(const FormattedUnit &unit, const core::Edit &edit,
+                                    core::HistoryDirection direction);
+
+// 単位の列を本文つきの列にする。lines_only なら、消す本文か入れる本文に改行がある編集だけ（マーク
+// は改行の無い編集で動かないので、marks_block_adjusted の答えは全部の列と同じ・#2243）。
+[[nodiscard]] std::vector<core::VimBlockEdit> unit_pieces(const FormattedUnit &unit,
+                                                          const core::Edit &edit,
+                                                          core::HistoryDirection direction,
+                                                          bool lines_only);
 } // namespace nenenib::application

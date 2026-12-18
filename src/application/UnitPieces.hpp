@@ -22,6 +22,7 @@ class UnitPieces
     UnitPieces(core::Offset at, std::span<const core::VimBlockEdit> pieces);
 
     // 列を始まりの順に読み、編集の前の本文の上の区間と入れた長さを visit(range, inserted) に渡す。
+    // visit が偽を返したら、そこで止める（もう 1 つの枠の位置は、位置より後ろの編集を読まない）。
     template <class Visit> void each(core::Offset at, Visit &&visit) const
     {
         std::size_t read = 0;
@@ -31,7 +32,10 @@ class UnitPieces
             const std::size_t begin = end + number_at(read);
             end = begin + number_at(read);
             const std::size_t inserted = number_at(read);
-            visit(core::OffsetRange{core::Offset{begin}, core::Offset{end}}, inserted);
+            if (!visit(core::OffsetRange{core::Offset{begin}, core::Offset{end}}, inserted))
+            {
+                return;
+            }
         }
     }
 

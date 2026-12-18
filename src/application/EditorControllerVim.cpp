@@ -1683,7 +1683,11 @@ void EditorController::perform(const core::VimReplaceRange &effect)
 // 覆う 1 つの置き換えに畳んで履歴に積む（Edit が 1 つになり、矩形全体が undo 1 単位・固定 Vim も
 // 1 回の `u` で戻す・実測）。改行は文書の形へ直す。マークは畳んだ Edit でなく行ごとの置き換えで
 // 直し（Vim の矩形のオペレータは mark_adjust を呼ばない・#1361）、もう 1 つの枠も行ごとに写す
-// （#2243）。`u` と `Ctrl-r` も同じ列で写す。操作中の枠の窓の先頭の行番号は動かさない（unmoved）。
+// （#2243）。`u` と `Ctrl-r` のもう 1 つの枠も同じ列で写す（マークは改行の無い列なら動かさず、改行
+// のある列は畳んだ Edit・ADR 0148 の 2026-12-17 の追補の 6）。操作中の枠の窓の先頭の行番号は動かさ
+// ない（unmoved・Vim の mark_adjust は操作中の窓の topline を直さない・fixture
+// ex-global-d-above-the-top-keeps-the-top-line-number と
+// ex-global-s-break-above-the-top-keeps-the-top-line-number が縛り、kept にすると両方落ちる）。
 void EditorController::apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                                    core::EditBoundary boundary)
 {

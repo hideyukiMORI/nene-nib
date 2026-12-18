@@ -1,6 +1,7 @@
 #include "CompletionEdits.hpp"
 #include "EditorController.hpp"
 #include "EditorControllerDetail.hpp"
+#include "FormattedUnit.hpp"
 #include "FormattingPieces.hpp"
 #include "PaneView.hpp"
 #include "PiecesTop.hpp"
@@ -17,7 +18,6 @@
 #include "DisplayText.hpp"
 #include "Edit.hpp"
 #include "EditAdjust.hpp"
-#include "PaneOffsets.hpp"
 #include "EmmetExpand.hpp"
 #include "EmmetExtract.hpp"
 #include "EmmetRequest.hpp"
@@ -26,6 +26,7 @@
 #include "LineEnding.hpp"
 #include "OrdinaryCharacterBoundary.hpp"
 #include "OrdinaryWordBoundary.hpp"
+#include "PaneOffsets.hpp"
 #include "PasteKind.hpp"
 #include "ScopedValue.hpp"
 #include "Selection.hpp"
@@ -404,26 +405,6 @@ top_start_after(const EditorState &state, std::span<const core::VimBlockEdit> pi
     return core::offset_after_edits(pieces, state.text().line_start(state.scroll().first_visible));
 }
 
-// 列の単位の undo と redo の窓の先頭（#2243）。単位の top が kept のときだけ送る（Vim の矩形と Ex
-// の行の命令の単位は unmoved で、窓の先頭の行番号を動かさない）。
-[[nodiscard]] std::optional<core::Offset>
-top_start_of(const EditorState &state,
-             const std::optional<std::pair<std::vector<core::VimBlockEdit>, PiecesTop>> &unit)
-{
-    if (!unit.has_value())
-    {
-        return std::nullopt;
-    }
-    switch (unit.value().second)
-    {
-    case PiecesTop::kept:
-        return top_start_after(state, unit.value().first);
-    case PiecesTop::unmoved:
-        return std::nullopt;
-    }
-    std::unreachable();
-}
-
 void keep_top_at(EditorState &state, std::optional<core::Offset> start)
 {
     if (!start.has_value())
@@ -572,8 +553,8 @@ void EditorController::replace_by_pieces(const core::OffsetRange &range, std::st
 void EditorController::adjust_other_by(const core::Edit &edit, const EditLines &lines,
                                        const core::TextBuffer &after)
 {
-    const PaneView *other = state_.other_pane();
-    if (other == nullptr || !(other->tab == state_.autosave_ids().at(state_.active_tab())))
+    const auto spots = other_spots();
+    if (!spots.has_value())
     {
         return;
     }
@@ -583,9 +564,57 @@ void EditorController::adjust_other_by(const core::Edit &edit, const EditLines &
         return std::visit([&edit, &texts, at](const auto &chosen)
                           { return other_offset(chosen, edit, texts, at); }, lines);
     };
-    const core::Offset caret = moved(other->caret);
-    const core::Offset top = moved(state_.text().line_start(other->first_visible));
-    state_ = state_.with_other_at(caret, top, after);
+    state_ = state_.with_other_at(moved(spots.value().first), moved(spots.value().second), after);
+}
+
+std::optional<std::pair<core::Offset, core::Offset>> EditorController::other_spots() const
+{
+    const PaneView *other = state_.other_pane();
+    if (other == nullptr || !(other->tab == state_.autosave_ids().at(state_.active_tab())))
+    {
+        return std::nullopt;
+    }
+    return std::pair{other->caret, state_.text().line_start(other->first_visible)};
+}
+
+// 列の単位の undo と redo（#2243）。もう 1 つの枠は単位の列を本文を写さずに読んで写す。マークと
+// 窓の先頭は単位の top で分ける: kept（整形と通常モードの列の編集）はマークを改行のある編集だけの
+// 列で直し（改行の無い編集はマークを動かさない）、先頭を送る。unmoved（Vim の矩形と Ex の行の命令）
+// は先頭の行番号を動かさない。
+std::optional<core::Offset> EditorController::follow_unit(const FormattedUnit &unit,
+                                                          const core::Edit &edit,
+                                                          core::HistoryDirection direction,
+                                                          const core::TextBuffer &next)
+{
+    if (const auto spots = other_spots(); spots.has_value())
+    {
+        state_ =
+            state_.with_other_at(unit_offset(unit, edit, direction, spots.value().first),
+                                 unit_offset(unit, edit, direction, spots.value().second), next);
+    }
+    // 今の本文に効く向きの編集（undo は inserted を removed に戻す）。
+    const bool undoing = direction == core::HistoryDirection::undo;
+    const core::Edit applied{edit.at, undoing ? edit.inserted : edit.removed,
+                             undoing ? edit.removed : edit.inserted, edit.at};
+    switch (unit.top)
+    {
+    case PiecesTop::kept:
+        undone_marks(applied, FormattingPieces{unit_pieces(unit, edit, direction, true)});
+        return top_start_after(state_, unit_pieces(unit, edit, direction, false));
+    case PiecesTop::unmoved:
+        // Vim の矩形と Ex の行の命令は 10 万行の列になり得るので、改行のある編集を含む単位は畳んだ
+        // 1 つの編集で直す（この単位を残す前と同じ）。改行の無い列はマークを動かさない。
+        if (unit_moves_lines(unit, edit, direction))
+        {
+            undone_marks(applied);
+        }
+        else
+        {
+            undone_marks(applied, FormattingPieces{});
+        }
+        return std::nullopt;
+    }
+    std::unreachable();
 }
 
 // 空の単位（ADR 0181 の決定 3）。本文の置き換えの口（LSP・ミニマップ・構文の覚え・マークの行の
@@ -1037,15 +1066,19 @@ void EditorController::undo_edit()
     // もう 1 つの枠を直す（#1997 の 2 回目のレビュー P1）。
     forget_syntax_before(edit.value());
     const core::Edit undone{at, edit.value().inserted, edit.value().removed, at};
-    const auto unit = formatted_pieces_at(state_.history().position() - 1, edit.value(),
-                                          core::HistoryDirection::undo);
-    const EditLines lines = unit.has_value() ? EditLines{FormattingPieces{unit.value().first}}
-                                             : EditLines{core::VimLineMarks::shifted};
+    const FormattedUnit *unit = formatted_unit_at(state_.history().position() - 1, edit.value());
     note_minimap_edit(next, undone);
     language_server_edit(undone);
-    adjust_other_by(undone, lines, next);
-    undone_marks(undone, lines);
-    const auto top_start = top_start_of(state_, unit);
+    std::optional<core::Offset> top_start;
+    if (unit != nullptr)
+    {
+        top_start = follow_unit(*unit, edit.value(), core::HistoryDirection::undo, next);
+    }
+    else
+    {
+        adjust_other_by(undone, core::VimLineMarks::shifted, next);
+        undone_marks(undone);
+    }
     state_ = state_.with_words_edited(undone).with_edit(
         std::move(next), core::collapsed_at(caret), state_.history().undone(), state_.document());
     keep_top_at(state_, top_start);
@@ -1078,13 +1111,17 @@ void EditorController::redo_edit()
     language_server_edit(edit.value());
     const core::Edit redone{at, edit.value().removed, edit.value().inserted, at};
     // 整形の単位は同じ編集の列で直す（#1997 の 2 回目のレビュー P1）。
-    const auto unit = formatted_pieces_at(state_.history().position(), edit.value(),
-                                          core::HistoryDirection::redo);
-    const EditLines lines = unit.has_value() ? EditLines{FormattingPieces{unit.value().first}}
-                                             : EditLines{core::VimLineMarks::shifted};
-    adjust_other_by(redone, lines, next);
-    undone_marks(edit.value(), lines);
-    const auto top_start = top_start_of(state_, unit);
+    const FormattedUnit *unit = formatted_unit_at(state_.history().position(), edit.value());
+    std::optional<core::Offset> top_start;
+    if (unit != nullptr)
+    {
+        top_start = follow_unit(*unit, edit.value(), core::HistoryDirection::redo, next);
+    }
+    else
+    {
+        adjust_other_by(redone, core::VimLineMarks::shifted, next);
+        undone_marks(redone);
+    }
     state_ = state_.with_words_edited(edit.value())
                  .with_edit(std::move(next), core::collapsed_at(caret), state_.history().redone(),
                             state_.document());

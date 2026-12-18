@@ -112,7 +112,7 @@ nenenib_target(nenenib_application application STATIC
     src/application/EditorControllerVimLists.cpp
     src/application/EditorControllerLanguageServerRows.cpp
     src/application/EditorControllerReferences.cpp src/application/EditorControllerSignature.cpp
-    src/application/EditorControllerFormatting.cpp src/application/UnitPieces.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp src/application/EditorControllerAdditionalEdits.cpp src/application/EditorControllerCompletionResolve.cpp
+    src/application/EditorControllerFormatting.cpp src/application/UnitPieces.cpp src/application/FormattedUnit.cpp src/application/EditorControllerRetab.cpp src/application/EditorControllerIndent.cpp src/application/EditorControllerSnippet.cpp src/application/EditorControllerUserSnippet.cpp src/application/EditorControllerAdditionalEdits.cpp src/application/EditorControllerCompletionResolve.cpp
     src/application/EditorControllerRename.cpp src/application/EditorControllerWorkspaceEdit.cpp
     src/application/EditorControllerCodeActions.cpp
     src/application/DiagnosticLines.cpp src/application/LastResortPlan.cpp)

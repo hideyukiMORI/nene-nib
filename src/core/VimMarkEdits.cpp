@@ -13,6 +13,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace nenenib::core
 {
@@ -385,25 +386,22 @@ namespace
 
 // ジャンプの列と変更の列の位置（#1037）。前の選択の端と同じ kept_end で直す（Vim の
 // one_adjust_nodel）。
-[[nodiscard]] VimJumpList kept_list(VimJumpList list, const VimMarkShift &shift)
+void keep_list(VimJumpList &list, const VimMarkShift &shift)
 {
     for (std::size_t at = 0; at < list.count; ++at)
     {
         list.entries.at(at) = kept_end(list.entries.at(at), shift);
     }
-    return list;
 }
-} // namespace
 
-// 挿入した行は、行の先頭へ改行で終わる本文を入れたら（P O）その行から下、ほかは下の行だけを
-// 動かす（i<CR> は分けた行のマークを動かさない）。
-VimMarks marks_adjusted(const VimMarks &marks, const TextBuffer &before, const Edit &given)
+// marks_adjusted の中身をその場で当てる（marks_block_adjusted が編集ごとにマークの全部を写さない
+// ため・#2243）。
+void adjust_marks(VimMarks &marks, const TextBuffer &before, const Edit &given)
 {
-    // 改行の無い編集（打鍵の大半）は行をずらさない。本文を写す前に返す（1
-    // 打鍵の道に複写を足さない）。
+    // 改行の無い編集（打鍵の大半）は行をずらさない。
     if (newlines_in(given.removed) == 0 && newlines_in(given.inserted) == 0)
     {
-        return marks;
+        return;
     }
     // 頭と尾を除くのは消した本文と入れた本文の両方があるとき（J gJ の置換）だけで、貼り付けと
     // 削除は写さずにそのまま読む。
@@ -412,35 +410,47 @@ VimMarks marks_adjusted(const VimMarks &marks, const TextBuffer &before, const E
         given.removed.empty() || given.inserted.empty() ? given : store.emplace(narrowed(given));
     if (newlines_in(edit.removed) == 0 && newlines_in(edit.inserted) == 0)
     {
-        return marks;
+        return;
     }
     const VimMarkShift shift = shift_of(before, edit);
-    VimMarks next = marks;
-    for (auto &mark : next.named)
+    for (auto &mark : marks.named)
     {
         mark = shifted(mark, shift);
     }
-    next.previous_context = shifted(marks.previous_context, shift);
-    next.prior_context = shifted(marks.prior_context, shift);
-    next.last_change = shifted(marks.last_change, shift);
-    next.last_insert = shifted(marks.last_insert, shift);
-    next.last_visual = kept_visual(marks.last_visual, shift);
-    next.jumps = kept_list(marks.jumps, shift);
-    next.changes = kept_list(marks.changes, shift);
+    marks.previous_context = shifted(marks.previous_context, shift);
+    marks.prior_context = shifted(marks.prior_context, shift);
+    marks.last_change = shifted(marks.last_change, shift);
+    marks.last_insert = shifted(marks.last_insert, shift);
+    marks.last_visual = kept_visual(marks.last_visual, shift);
+    keep_list(marks.jumps, shift);
+    keep_list(marks.changes, shift);
+}
+} // namespace
+
+// 挿入した行は、行の先頭へ改行で終わる本文を入れたら（P O）その行から下、ほかは下の行だけを
+// 動かす（i<CR> は分けた行のマークを動かさない）。
+VimMarks marks_adjusted(const VimMarks &marks, const TextBuffer &before, const Edit &given)
+{
+    VimMarks next = marks;
+    adjust_marks(next, before, given);
     return next;
 }
 
 VimMarks marks_block_adjusted(const VimMarks &marks, const TextBuffer &before,
                               std::span<const VimBlockEdit> edits)
 {
-    // 下の行から通すと、まだ通していない上の行の位置は編集の前の本文のまま読める。
+    // 下の行から通すと、まだ通していない上の行の位置は編集の前の本文のまま読める。改行の無い編集は
+    // マークを動かさないので、編集を組まずに飛ばす。
     VimMarks next = marks;
     for (auto edit = edits.rbegin(); edit != edits.rend(); ++edit)
     {
         const OffsetRange &range = edit->range;
-        next = marks_adjusted(
-            next, before,
-            Edit{range.begin, before.text_range(range.begin, range.end), edit->utf8, range.begin});
+        std::string removed = before.text_range(range.begin, range.end);
+        if (newlines_in(removed) == 0 && newlines_in(edit->utf8) == 0)
+        {
+            continue;
+        }
+        adjust_marks(next, before, Edit{range.begin, std::move(removed), edit->utf8, range.begin});
     }
     return next;
 }
