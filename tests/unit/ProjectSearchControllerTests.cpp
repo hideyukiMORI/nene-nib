@@ -418,6 +418,37 @@ void verify_open_hit()
            "a hit whose file cannot be opened says so in one line and moves nothing");
 }
 
+// 当たりのファイルを別の綴り（junction などで同じ実体・#2352）で開いているタブへ移ったときも、
+// 当たりの行と桁に着地する（同じ文書の判定の 1 本）。タブは増えない。
+void verify_open_hit_other_spelling()
+{
+    Editing editing = rooted_editing();
+    auto &controller = editing.controller();
+    const std::string body = "one\nyy hello\nthree\nfour";
+    for (const std::string_view spelling : {"C:\\real\\b.txt", "C:\\proj\\b.txt"})
+    {
+        editing.files().hold_at(std::string(spelling), Bytes{body});
+        editing.reads().identity_at(std::string(spelling), "C:\\real\\b.txt");
+    }
+    applied(controller, app::VisibleLines{10});
+    applied(controller, app::OpenDocument{path_of("C:\\real\\b.txt")});
+    applied(controller, app::PlaceCaret{core::TextPosition{core::LineNumber{4}, core::Column{2}},
+                                        core::SelectionAnchoring::collapse});
+    applied(controller, app::NewTab{});
+    open_search(editing, "hello");
+    auto &port = editing.project_search();
+    port.serve(batch_of(port.requests().back().ticket,
+                        {hit_at("C:\\proj\\b.txt", 2, 4, "yy hello")},
+                        {app::ProjectSearchPhase::complete, 1, 1}));
+    applied(controller, app::WorkCompleted{});
+    applied(controller, app::ActivateCommandChoice{0});
+    const auto frame = controller.frame();
+    expect(frame.tabs.size() == 2 && frame.document.path.has_value() &&
+               frame.document.path.value().text() == "C:\\real\\b.txt" &&
+               frame.caret.position.line.value == 2 && frame.caret.position.column.value == 4,
+           "a hit under another spelling of an open tab lands on its line and column there");
+}
+
 // `:grep {pattern}` は `!` の面をその検索語で開く（決定 1）。Ctrl+Shift+F の意図は空の `!` の面。
 void verify_entries()
 {
@@ -497,6 +528,7 @@ void verify_project_search_controller_contracts()
     verify_unrequested_states();
     verify_document_folder();
     verify_open_hit();
+    verify_open_hit_other_spelling();
     verify_entries();
     verify_input_is_not_a_filter();
 }

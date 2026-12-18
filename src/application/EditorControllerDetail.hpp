@@ -16,6 +16,7 @@
 #include "ExplorerRow.hpp"
 #include "ExplorerTree.hpp"
 #include "FileFailure.hpp"
+#include "FileIdentity.hpp"
 #include "FilePath.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
@@ -91,6 +92,11 @@ edits_with_document_newlines(std::vector<core::LspTextEdit> edits, core::LineEnd
 parked_path(const std::shared_ptr<const DocumentState> &tab);
 [[nodiscard]] std::optional<core::FilePath>
 parked_path(const std::shared_ptr<const UnloadedDocument> &tab);
+// 脇のタブの実体の名前（ADR 0056 の 2026-12-18 の追補）。まだ読んでいないタブは持たない。
+[[nodiscard]] const std::optional<FileIdentity> &
+parked_identity(const std::shared_ptr<const DocumentState> &tab);
+[[nodiscard]] std::optional<FileIdentity>
+parked_identity(const std::shared_ptr<const UnloadedDocument> &tab);
 // 帯の位置 position のタブのパス（無題なら無し・まだ読んでいないタブも読まずに・#1790 で
 // EditorControllerTabs.cpp から公開した）。
 [[nodiscard]] std::optional<core::FilePath> tab_path_at(const EditorState &state,

@@ -1,5 +1,7 @@
 #include "FileIdentityTests.hpp"
 
+#include "FinalPathTests.hpp"
+
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
@@ -26,7 +28,8 @@ using nenenib::core::FilePath;
 }
 
 // 同じファイルの判定（ADR 0056 の決定 5）。大文字と小文字だけが違う絶対パスは同じ、違う
-// ファイルは違う。短い名前（8.3）とリンクは解かない（ADR の「残る穴」）。
+// ファイルは違う。経路の比べは短い名前（8.3）とリンクを解かない（解くのは読んだハンドルの実体の
+// 名前・ADR 0056 の 2026-12-18 の追補・FinalPathTests.cpp）。
 void verify_same_file(Expect expect, const nenenib::adapters::win32::Win32FileAdapter &files)
 {
     const auto lower = FilePath::parse("C:\\work\\note.txt");
@@ -48,7 +51,8 @@ void verify_same_file(Expect expect, const nenenib::adapters::win32::Win32FileAd
 void verify_file_stamps(Expect expect, nenenib::adapters::win32::Win32FileAdapter &files)
 {
     const FilePath path = stamp_path("nib-adapter-files/stamped.txt");
-    const auto written = files.write(path, "first").value_or(std::nullopt);
+    const auto written =
+        files.write(path, "first").value_or(nenenib::application::WrittenFile{}).stamp;
     const auto read = files.stamp(path);
     const FileStamp held = read.value_or(FileStamp{});
     expect(written.has_value() && read.has_value() && written.value_or(FileStamp{1, 1}) == held &&
@@ -58,7 +62,8 @@ void verify_file_stamps(Expect expect, nenenib::adapters::win32::Win32FileAdapte
                nenenib::adapters::win32::file_stamp_at(L"nib-adapter-files/stamped.txt")
                        .value_or(FileStamp{1, 1}) == held,
            "the port reads the stamp through file_stamp_at");
-    const auto rewritten = files.write(path, "second content").value_or(std::nullopt);
+    const auto rewritten =
+        files.write(path, "second content").value_or(nenenib::application::WrittenFile{}).stamp;
     expect(rewritten.has_value() && !(rewritten.value_or(held) == held),
            "rewriting the file changes its stamp");
     const auto missing = files.stamp(stamp_path("nib-adapter-files/absent-stamp.txt"));
@@ -95,5 +100,6 @@ void verify_file_identity(Expect expect, nenenib::adapters::win32::Win32FileAdap
     verify_same_file(expect, files);
     verify_file_stamps(expect, files);
     verify_japanese_name(expect, files);
+    verify_final_paths(expect, files);
 }
 } // namespace nenenib::tests::adapters

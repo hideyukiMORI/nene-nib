@@ -62,6 +62,8 @@ using Opened = std::expected<application::OpenedDocument, Failure>;
         return std::unexpected(Failure::unreadable);
     }
     const auto before = file_stamp_of(file);
+    // 読み直しの後の実体の名前も同じハンドルで読む（ADR 0056 の 2026-12-18 の追補）。
+    auto identity = file_identity_of(file);
     auto bytes = read_all(file, request.maximum_bytes);
     if (between)
     {
@@ -80,6 +82,7 @@ using Opened = std::expected<application::OpenedDocument, Failure>;
     if (opened.has_value())
     {
         opened.value().stamp = before;
+        opened.value().identity = std::move(identity);
         opened.value().writer_open = writer_open;
     }
     return opened;

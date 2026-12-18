@@ -89,6 +89,7 @@
 #include "FileBookmarks.hpp"
 #include "FileEntryFailure.hpp"
 #include "FileFailure.hpp"
+#include "FileIdentity.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
@@ -293,6 +294,7 @@
 #include "WindowActivated.hpp"
 #include "WindowMemory.hpp"
 #include "WindowQuit.hpp"
+#include "WrittenFile.hpp"
 #include "ZenCharacterCount.hpp"
 #include "ZenMode.hpp"
 
@@ -1739,6 +1741,24 @@ class EditorController final
     void reveal_active_tab();
     // 開く（決定 5）の枝の材料。同じファイルを開いているタブの帯の位置・何も書いていない無題か。
     [[nodiscard]] std::optional<std::size_t> open_tab_of(const core::FilePath &path) const;
+    // 同じ文書か（経路の文字列か実体の名前・ADR 0056 の 2026-12-18 の追補・#2352）の 1 本と、
+    // それで探す帯の位置（skipped の位置は見ない）。
+    [[nodiscard]] bool same_document(const std::optional<core::FilePath> &tab_path,
+                                     const std::optional<FileIdentity> &tab_identity,
+                                     const core::FilePath &path,
+                                     const std::optional<FileIdentity> &identity) const;
+    [[nodiscard]] std::optional<std::size_t>
+    document_tab_of(const core::FilePath &path, const std::optional<FileIdentity> &identity,
+                    std::optional<std::size_t> skipped) const;
+    // 読んだ実体の名前を、同じ経路の着地（全文検索の当たり・定義・参照）に覚えさせる。
+    [[nodiscard]] bool repeats_server_edit(const std::vector<ServerEditFile> &files,
+                                           const std::variant<AutosaveId, UnopenedFile> &place,
+                                           const core::FilePath &placed) const;
+    [[nodiscard]] core::FilePath placed_path(const std::variant<AutosaveId, UnopenedFile> &place,
+                                             const core::FilePath &path) const;
+    void identify_landing(const core::FilePath &path, const std::optional<FileIdentity> &identity);
+    // 同じファイルを別の綴りで開いているという 1 行（position のタブの経路を差し込む）。
+    void tell_same_file(std::size_t position);
     [[nodiscard]] bool blank_untitled() const;
     // 揃った本文でまだ読んでいないタブを束に置き換える。読めなければ帯から外して 1 行知らせる。
     [[nodiscard]] TabReach loaded_tab(std::size_t position,
@@ -2875,11 +2895,11 @@ class EditorController final
     // 判定済みの列を本文へ渡す。CP932 の変換だけはポートの向こう（ADR 0080）。
     [[nodiscard]] std::expected<core::TextBuffer, FileFailure> decoded(core::DetectedText text);
     // 成功の値は書いた後の印（ADR 0202 の決定 1）。
-    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    [[nodiscard]] std::expected<WrittenFile, FileFailure>
     write_document(const SaveDocument &intent);
     // 本文 text と文書 document を intent のとおりに書く 1 本（アクティブの write_document と脇の
     // タブの保存・#2202 が共用する）。
-    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    [[nodiscard]] std::expected<WrittenFile, FileFailure>
     write_text(const core::TextBuffer &text, const Document &document, const SaveDocument &intent);
     // 本文を保存の符号化の断片にする 1 本（ADR 0010・ADR 0137 の決定 4・ADR 0149）。保存と
     // 自動退避が共用する。Shift_JIS と UTF-16 は変換した本文を held に持ち、断片はそれを指す。

@@ -2,6 +2,7 @@
 
 #include "FileFailure.hpp"
 #include "FileHandle.hpp"
+#include "FileIdentity.hpp"
 #include "FileStamp.hpp"
 
 #include <expected>
@@ -21,4 +22,10 @@ file_stamp_at(const std::wstring &path);
 // 開いたハンドルの印（決定 1）。中身を読む前に GetFileInformationByHandle で読む。file_stamp_at と
 // 同じファイルで同じ値になる（adapter の試験が見る）。読めなければ値なし。
 [[nodiscard]] std::optional<application::FileStamp> file_stamp_of(const FileHandle &file);
+// 開いたハンドルの最終の実パス（ADR 0056 の 2026-12-18 の追補・#2352）。GetFinalPathNameByHandleW
+// を名前の正規化つき・ドライブ文字の形（VOLUME_NAME_DOS）で読み、`\\?\` と `\\?\UNC\` の頭を外す。
+// ドライブ文字の無いボリュームは GUID の形のまま。取れなければ空。ファイルは開かない。
+[[nodiscard]] std::wstring final_path_of(const FileHandle &file);
+// final_path_of を UTF-8 の経路にした実体の名前。取れなければ値なし。
+[[nodiscard]] std::optional<application::FileIdentity> file_identity_of(const FileHandle &file);
 } // namespace nenenib::adapters::win32
