@@ -56,17 +56,6 @@ std::optional<core::FilePath> tab_path_at(const EditorState &state, std::size_t 
 }
 } // namespace detail
 
-void EditorController::adjust_other(std::span<const core::Edit> edits,
-                                    const core::TextBuffer &after)
-{
-    // 1 枠では状態を写さない（1 打鍵の道に写しを足さない）。本文を置く前に呼ぶ（先頭行の行頭は
-    // 編集の前の本文で引く）。
-    if (state_.split().other.has_value())
-    {
-        state_ = state_.with_other_adjusted(edits, after);
-    }
-}
-
 // 2 枠で操作中の枠を閉じる（ADR 0148 の決定 5）。もう 1 つの枠の表示を持ってきてから 1 枠へ。
 // プレビューの枠へは移らないので、プレビューだけを閉じる（本文は閉じない・ADR 0155 の決定 4）。
 void EditorController::close_operated_pane()

@@ -25,10 +25,12 @@
 #include "LspTextEdit.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
+#include "PiecesTop.hpp"
 #include "Selection.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ServerAbilities.hpp"
 #include "UiMessage.hpp"
+#include "UnitPieces.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimIndent.hpp"
 #include "VimMode.hpp"
@@ -77,7 +79,8 @@ namespace
 }
 
 // 履歴の単位の編集が、脇に残した整形の単位と同じか（3 回目のレビュー P3）。始まり・消した長さ・
-// 戻り先が同じで、removed に pieces を当てると inserted になる。どの読みも範囲を確かめてから行う。
+// 戻り先が同じで、列の区間の外の本文が removed と inserted で一致し、長さが合う（列は本文を持たない
+// ので、区間の中の本文は照らさない・#2243）。どの読みも範囲を確かめてから行う。
 [[nodiscard]] bool formatted_unit_fits(const FormattedUnit &unit, const core::Edit &edit)
 {
     if (edit.at != unit.at || edit.restore != unit.restore ||
@@ -89,26 +92,21 @@ namespace
     const std::string_view inserted = edit.inserted;
     std::size_t read = 0;
     std::size_t written = 0;
-    for (const core::VimBlockEdit &piece : unit.pieces)
-    {
-        if (piece.range.begin.value < unit.at.value + read ||
-            piece.range.end.value < piece.range.begin.value ||
-            piece.range.end.value - unit.at.value > removed.size())
-        {
-            return false;
-        }
-        const std::size_t begin = piece.range.begin.value - unit.at.value;
-        const std::string_view kept = removed.substr(read, begin - read);
-        if (!slice_is(inserted, written, kept) ||
-            !slice_is(inserted, written + kept.size(), piece.utf8))
-        {
-            return false;
-        }
-        written += kept.size() + piece.utf8.size();
-        read = piece.range.end.value - unit.at.value;
-    }
+    bool fits = true;
+    unit.pieces.each(unit.at,
+                     [&](core::OffsetRange range, std::size_t length)
+                     {
+                         const std::size_t begin = range.begin.value - unit.at.value;
+                         const std::size_t end = range.end.value - unit.at.value;
+                         fits = fits && read <= begin && end <= removed.size() &&
+                                slice_is(inserted, written, removed.substr(read, begin - read)) &&
+                                written + (begin - read) + length <= inserted.size();
+                         written += (begin - read) + length;
+                         read = std::min(end, removed.size());
+                         return fits;
+                     });
     const std::string_view rest = removed.substr(read);
-    return slice_is(inserted, written, rest) && written + rest.size() == inserted.size();
+    return fits && slice_is(inserted, written, rest) && written + rest.size() == inserted.size();
 }
 } // namespace
 
@@ -263,7 +261,7 @@ void EditorController::settle_formatting_answer()
     const std::size_t before = state_.history().position();
     replace_by_pieces(formatted.range, formatted.text, core::EditBoundary::separate,
                       formatted.pieces);
-    remember_formatted_unit(before, formatted);
+    remember_formatted_unit(before, formatted, PiecesTop::kept);
     leave_visual_for_formatting();
     move_caret_to(formatted.caret, core::SelectionAnchoring::collapse);
 }
@@ -272,7 +270,7 @@ void EditorController::settle_formatting_answer()
 // その単位が頼んだ区間と本文のままのとき（eol の旗の最後の改行を足し引きしていない）だけ残す。同じ
 // 文書の同じ位置かその後ろの古い物は、この単位が積まれた時点で戻せないので外す。
 void EditorController::remember_formatted_unit(std::size_t before,
-                                               const core::FormattedSpan &formatted)
+                                               const core::FormattedSpan &formatted, PiecesTop top)
 {
     const core::EditHistory &history = state_.history();
     const auto edit = history.applied(before);
@@ -285,26 +283,47 @@ void EditorController::remember_formatted_unit(std::size_t before,
     const AutosaveId document = request_context().document;
     std::erase_if(formatted_units_, [document, before](const FormattedUnit &unit)
                   { return unit.document == document && unit.index >= before; });
-    formatted_units_.push_back(FormattedUnit{.document = document,
-                                             .index = before,
-                                             .at = edit.value().at,
-                                             .removed_length = edit.value().removed.size(),
-                                             .restore = edit.value().restore,
-                                             .pieces = formatted.pieces});
+    formatted_units_.push_back(
+        FormattedUnit{.document = document,
+                      .index = before,
+                      .at = edit.value().at,
+                      .removed_length = edit.value().removed.size(),
+                      .restore = edit.value().restore,
+                      .pieces = UnitPieces{edit.value().at, formatted.pieces},
+                      .top = top});
 }
 
 // 行ごとの編集の列を 1 回の置き換え（undo 1 単位）で写し、マークともう 1 つの枠は編集ごとに直す
-// （VimBlockMapping::per_edit の 1 本・行コメント #2150 と字下げの作り直し #2231）。`u` と `Ctrl-r`
+// （通常モードの列の編集・行コメント #2150 と字下げの作り直し #2231）。`u` と `Ctrl-r`
 // も同じ列で直すよう単位を脇に残す。列は写さずに move する。編集は改行を含まない（記号と字下げ
 // だけ）ので、文書の改行の形へ直す所は無い（行の間のバイトは写すだけ）。
 void EditorController::apply_edits_per_piece(std::vector<core::VimBlockEdit> edits,
                                              core::Offset caret, core::EditBoundary boundary)
+{
+    apply_pieces(std::move(edits), caret, boundary, PiecesTop::kept);
+}
+
+// 列を 1 回の置き換えで当てる 1 本（apply_edits_per_piece と Vim の apply_block・#2243）。単位を
+// 脇に残して `u` と `Ctrl-r` も列で写す。
+void EditorController::apply_pieces(std::vector<core::VimBlockEdit> edits, core::Offset caret,
+                                    core::EditBoundary boundary, PiecesTop top)
 {
     if (edits.empty())
     {
         move_caret_to(caret, core::SelectionAnchoring::collapse);
         return;
     }
+    const core::FormattedSpan formatted = spanned_pieces(std::move(edits), caret);
+    const std::size_t before = state_.history().position();
+    replace_pieces(formatted, boundary, top);
+    remember_formatted_unit(before, formatted, top);
+    move_caret_to(caret, core::SelectionAnchoring::collapse);
+}
+
+// 列（空でない）を覆う 1 つの置き換えの区間と本文（列の間のバイトは今の本文から写す）。
+core::FormattedSpan EditorController::spanned_pieces(std::vector<core::VimBlockEdit> edits,
+                                                     core::Offset caret) const
+{
     core::FormattedSpan formatted{
         core::OffsetRange{edits.front().range.begin, edits.back().range.end}, std::string{}, caret,
         std::move(edits)};
@@ -315,10 +334,24 @@ void EditorController::apply_edits_per_piece(std::vector<core::VimBlockEdit> edi
         formatted.text += edit.utf8;
         at = edit.range.end;
     }
-    const std::size_t before = state_.history().position();
-    replace_by_pieces(formatted.range, formatted.text, boundary, formatted.pieces);
-    remember_formatted_unit(before, formatted);
-    move_caret_to(caret, core::SelectionAnchoring::collapse);
+    return formatted;
+}
+
+// 列の置き換えを当てる。top が kept なら窓の先頭を送る読み（replace_by_pieces）を足し、unmoved
+// なら足さない。単位は脇に残さない（呼ぶ側が決める）。
+void EditorController::replace_pieces(const core::FormattedSpan &formatted,
+                                      core::EditBoundary boundary, PiecesTop top)
+{
+    switch (top)
+    {
+    case PiecesTop::kept:
+        replace_by_pieces(formatted.range, formatted.text, boundary, formatted.pieces);
+        return;
+    case PiecesTop::unmoved:
+        replace(formatted.range, formatted.text, boundary, FormattingPieces{formatted.pieces});
+        return;
+    }
+    std::unreachable();
 }
 
 // 帯から消えたタブ（閉じた・一掃した）の分を脇の表から外す（3 回目のレビュー P3）。意図の終わりに
@@ -334,17 +367,14 @@ void EditorController::forget_closed_formatted_units()
                   { return std::ranges::find(ids, unit.document) == ids.end(); });
 }
 
-// 履歴の index 番目の単位の編集の列（#1997 の 2 回目のレビュー P1）。脇に残した単位と文書・位置・
-// 編集が同じときだけ返し、位置が同じで編集が違えば（戻した後に別の単位が積まれた）外す。undo は
-// 今の本文（整形の後）の上の逆向きの列: 各編集の後の区間 [始まり + 手前の差の和, + newText の長さ)
-// を編集の前の本文（単位の removed から切る）で置き換える。redo は残した列のまま。
-std::optional<std::vector<core::VimBlockEdit>>
-EditorController::formatted_pieces_at(std::size_t index, const core::Edit &edit,
-                                      core::HistoryDirection direction)
+// 履歴の index 番目の単位が脇に残した列の単位なら、その単位（#1997 の 2 回目のレビュー P1）。脇に
+// 残した単位と文書・位置・編集が同じときだけ返し、位置が同じで編集が違えば（戻した後に別の単位が
+// 積まれた）外す。返すのは表の中の単位で、表を変えるまで読める。列の本文は写さない（#2243）。
+const FormattedUnit *EditorController::formatted_unit_at(std::size_t index, const core::Edit &edit)
 {
     if (formatted_units_.empty())
     {
-        return std::nullopt;
+        return nullptr;
     }
     const AutosaveId document = request_context().document;
     const auto found =
@@ -352,35 +382,14 @@ EditorController::formatted_pieces_at(std::size_t index, const core::Edit &edit,
                              { return unit.document == document && unit.index == index; });
     if (found == formatted_units_.end())
     {
-        return std::nullopt;
+        return nullptr;
     }
     if (!formatted_unit_fits(*found, edit))
     {
         formatted_units_.erase(found);
-        return std::nullopt;
+        return nullptr;
     }
-    switch (direction)
-    {
-    case core::HistoryDirection::redo:
-        return found->pieces;
-    case core::HistoryDirection::undo:
-        break;
-    }
-    std::vector<core::VimBlockEdit> undone;
-    undone.reserve(found->pieces.size());
-    std::size_t removed_before = 0;
-    std::size_t added_before = 0;
-    for (const core::VimBlockEdit &piece : found->pieces)
-    {
-        const std::size_t length = piece.range.end.value - piece.range.begin.value;
-        const core::Offset begin{piece.range.begin.value - removed_before + added_before};
-        undone.push_back(core::VimBlockEdit{
-            .range = core::OffsetRange{begin, core::Offset{begin.value + piece.utf8.size()}},
-            .utf8 = edit.removed.substr(piece.range.begin.value - edit.at.value, length)});
-        removed_before += length;
-        added_before += piece.utf8.size();
-    }
-    return undone;
+    return &*found;
 }
 
 // Vim の VISUAL を NORMAL へ戻す（整形の答えを当てた後だけ）。NORMAL のキャレットの寄せは意図の

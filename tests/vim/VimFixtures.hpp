@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 05189353cb747b5091c7fdf26c4449b576fc4bf6348cfa3264fac3306596fe56 / 7779 fixtures
+// fixtures.json: sha256 0d40793aae3436e47cf67ad857bda6891003a87f2102cdd8cb3e22427eef1910 / 7781 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7779> vim_fixtures{{
+constexpr std::array<VimFixture, 7781> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -6545,6 +6545,8 @@ constexpr std::array<VimFixture, 7779> vim_fixtures{{
     {"ex-global-range", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":2,5g/a/d<CR>", "l1 a\n  l2 b\n\tl4 b\n  l6 b\nl7 a", 4, 3, "l5 a\n", "V", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"ex-global-range-v", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":2,5v/a/d<CR>", "l1 a\nl3 a\nl5 a\n  l6 b\nl7 a", 3, 1, "\tl4 b\n", "V", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"ex-global-no-match", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":g/zzz/d<CR>x", "l1 a\n l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 2, 1, " ", "v", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-global-d-above-the-top-keeps-the-top-line-number", "01\n02\n03 x\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17 x\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30", ":g/x/d<CR>", "01\n02\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30", 16, 1, "17 x\n", "V", VimViewportFixture{10, 10, 15, 1, 10, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
+    {"ex-global-s-break-above-the-top-keeps-the-top-line-number", "01\n02\n03 x\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17 x\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30", ":g/x/s/ x/\\ra/<CR>", "01\n02\n03\na\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\na\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30", 19, 1, "", "", VimViewportFixture{10, 10, 15, 1, 10, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"ex-global-v-every", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":v/l/d<CR>x", "l1 a\n l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", 2, 1, " ", "v", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"ex-global-all", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":g/l/d<CR>", "", 1, 1, "l7 a\n", "V", VimViewportFixture{20, 1, 2, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"ex-global-reg-a", "l1 a\n  l2 b\nl3 a\n\tl4 b\nl5 a\n  l6 b\nl7 a", ":g/a/d a<CR>", "  l2 b\n\tl4 b\n  l6 b", 3, 3, "l7 a\n", "V", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, std::nullopt, "set scrolloff=0"},
