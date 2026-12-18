@@ -138,6 +138,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | In Vim mode, choose which keys move to the next or previous line at a line's start or end (version 1.4.0 and later) | `:set whichwrap=b,s` (`ww`) | None | `b,s` |
 | In Vim mode, use the Windows clipboard for copy and paste | `:set clipboard=unnamed`, `:set clipboard=` (off) | **Use Windows Clipboard for Vim Copy and Paste** | On (since 1.4.0) |
 | In Vim mode, show the keys typed so far and the size of the VISUAL selection at the right of the status bar (*new in 1.5.0*) | `:set showcmd` (`sc`), `:set noshowcmd` | **Show Pending Keys** | On |
+| In Vim mode, put two spaces after a sentence end (`.` `!` `?`) when `J` and `:j` join lines; with `nojoinspaces`, one space (*new in 1.5.0*) | `:set joinspaces` (`js`), `:set nojoinspaces` | None | On |
 | Show faintly at the line end what `Tab` would put in from the completion list (version 1.4.0 and later) | `:set ghosttext`, `:set noghosttext` | **Ghost Text** | On |
 | Open the completion list when you start typing a name, in Basic mode with a language server (not in comments or strings; version 1.4.0 and later) | `:set quicksuggest`, `:set noquicksuggest` | **Suggest While Typing** | On |
 | The same in the INSERT mode of Vim mode (version 1.4.0 and later) | `:set quicksuggestvim`, `:set noquicksuggestvim` | **Suggest While Typing in Vim** | Off |
@@ -153,11 +154,12 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Apply the extra edits a completion brings (such as an import at the top of the file) together with it; one undo takes them back together. While it is off, completions with extra edits are left out of the list (version 1.4.0 and later) | `:set autoimport`, `:set noautoimport` | **Completion Auto Import** | On |
 | Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (version 1.4.0 and later) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
 
-The settings listed here are saved and are still in effect when you start Nib again. However, these three are not saved. They return to their defaults when you start Nib again.
+The settings listed here are saved and are still in effect when you start Nib again. However, these four are not saved. They return to their defaults when you start Nib again.
 
 - `hlsearch`
 - `incsearch`
 - `wrapscan`
+- `joinspaces`
 
 - These fifteen (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict`, `emmetfirst`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim`, `snippettabvim`, `emmetmarkdown`, `emmetstrict` or `emmetfirst` when you turned it on.
 - `scrolloff` is a number from 0 to 999, and it works in both Basic mode and Vim mode.

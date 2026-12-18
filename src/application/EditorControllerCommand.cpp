@@ -1576,7 +1576,8 @@ core::ExWindowState EditorController::ex_window_state() const
     return core::ExWindowState{state_.appearance(),    state_.vim().highlight,
                                state_.vim().incsearch, state_.vim().wrapscan,
                                state_.vim_indent(),    given_fonts(),
-                               window_memory_.restore, state_.vim_whichwrap()};
+                               window_memory_.restore, state_.vim_whichwrap(),
+                               state_.vim().joinspaces};
 }
 
 // 評価した Ex の答えを写す（evaluate_command とオペレータ待ちの `:` が共用する 1 本・#1549）。
@@ -1747,6 +1748,14 @@ void EditorController::apply_unsaved_ex(const core::ExResult &result)
     {
         core::VimState vim = state_.vim();
         vim.wrapscan = wrapscan.value();
+        state_ = state_.with_vim(std::move(vim));
+    }
+    // 'joinspaces' も Vim の状態で、保存しない（#2367・D178）。
+    const auto &joinspaces = result.joinspaces;
+    if (joinspaces.has_value())
+    {
+        core::VimState vim = state_.vim();
+        vim.joinspaces = joinspaces.value();
         state_ = state_.with_vim(std::move(vim));
     }
     // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10）。設定に載せず window.v1 へその場で書く。

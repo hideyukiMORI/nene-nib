@@ -1247,10 +1247,10 @@ namespace
 
 // J がつなぐ所に入れる空白の数（決定 9・Vim の do_join）。次の行の内容（先頭の空白を落とした後）が
 // 空か `)` で始まるか、ここまでの本文が空か、前の行が Tab で終わるときは入れない。前の行が空白で
-// 終わるときは足さない。joinspaces（Vim 9.1 の既定はオン）で前の行が `.` `?` `!` で終わる（空白の
-// 手前を見る）なら 1 つ足す。
+// 終わるときは足さない。sentence（'joinspaces'・Vim 9.1 の既定はオン・D178）で前の行が `.` `?`
+// `!` で終わる（空白の手前を見る）なら 1 つ足す。文の終わりの空白を決めるのはこの 1 本（#2367）。
 [[nodiscard]] std::size_t join_spaces(std::string_view body, std::string_view previous,
-                                      std::string_view next) noexcept
+                                      std::string_view next, VimJoinSpacing spacing) noexcept
 {
     char last = byte_from_end(previous, 0);
     if (next.empty() || next.front() == ')' || body.empty() || last == '\t')
@@ -1266,12 +1266,22 @@ namespace
     {
         ++spaces;
     }
-    return last == '.' || last == '?' || last == '!' ? spaces + single_step : spaces;
+    const bool sentence_end = last == '.' || last == '?' || last == '!';
+    return spacing == VimJoinSpacing::sentence && sentence_end ? spaces + single_step : spaces;
 }
 } // namespace
 
 namespace detail
 {
+VimJoinSpacing join_spacing(const VimState &state, bool inserts_space) noexcept
+{
+    if (!inserts_space)
+    {
+        return VimJoinSpacing::none;
+    }
+    return state.joinspaces ? VimJoinSpacing::sentence : VimJoinSpacing::word;
+}
+
 // J と gJ（決定 9）。キャレットの行から回数の行（最小 2）をつなぐ。回数が本文の末尾を越えるとき、
 // 2 行なら失敗し、3 行以上なら最後の行まで（Vim の nv_join）。J は次の行の先頭の空白を落として
 // join_spaces の空白を入れ、gJ は何も落とさず入れない。キャレットは最後につないだ所（入れた空白の
@@ -1298,7 +1308,8 @@ namespace detail
 // first から last までの行（2 行以上・どちらも本文の中）をつないだ 1 行と、最後につないだ所（入れた
 // 空白の始まり・行の外なら最後の文字）。つなぐ規則の 1 本で、NORMAL と VISUAL の `J` `gJ` と Ex の
 // `:j`（`:g` の中も・#2193）が共用する。
-[[nodiscard]] JoinedText joined_text(const TextBuffer &text, JoinedLines lines, bool inserts_space)
+[[nodiscard]] JoinedText joined_text(const TextBuffer &text, JoinedLines lines,
+                                     VimJoinSpacing spacing)
 {
     const auto [first, last] = lines;
     std::string previous = text.line_text(first);
@@ -1308,10 +1319,10 @@ namespace detail
     {
         std::string part = text.line_text(LineNumber{line});
         std::size_t spaces = 0;
-        if (inserts_space)
+        if (spacing != VimJoinSpacing::none)
         {
             part.erase(0, indent_of(part).second);
-            spaces = join_spaces(body, previous, part);
+            spaces = join_spaces(body, previous, part, spacing);
         }
         joint = body.size();
         body.append(spaces, ' ');
@@ -1330,7 +1341,7 @@ namespace detail
 [[nodiscard]] VimStep lines_joined(const VimState &state, const TextBuffer &text, JoinedLines lines,
                                    bool inserts_space)
 {
-    auto [body, joint] = joined_text(text, lines, inserts_space);
+    auto [body, joint] = joined_text(text, lines, join_spacing(state, inserts_space));
     const OffsetRange span{text.line_start(lines.first), text.line_end(lines.second)};
     return VimStep{vim_resting_from(state, state.unnamed_register),
                    VimReplaceRange{span, std::move(body), Offset{span.begin.value + joint},

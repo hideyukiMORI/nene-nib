@@ -277,13 +277,14 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 用 `:map` 设置的映射会保存到设置文件中，下次启动后在“Vim”模式下仍可使用。
 
-`:set` 接受 Vim 的短名称（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww` `si`），以及与 Vim 相同的写法（如 `:set ic scs` 在一行中写多个；`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`；`:se` `:setl` `:setg`）。与 Vim 操作相关的主要设置如下。
+`:set` 接受 Vim 的短名称（`hls` `is` `ic` `scs` `rnu` `so` `ws` `js` `cb` `et` `sw` `ts` `ww` `si`），以及与 Vim 相同的写法（如 `:set ic scs` 在一行中写多个；`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`；`:se` `:setl` `:setg`）。与 Vim 操作相关的主要设置如下。
 
 | 设置 | 作用 | 默认值 |
 |---|---|---|
 | `hlsearch`、`incsearch` | 为匹配项着色、输入过程中即开始查找 | 开启 |
 | `ignorecase`、`smartcase` | 不区分大小写查找 | 关闭 |
 | `wrapscan` | 查找到文档末尾后回到开头继续查找 | 开启 |
+| `joinspaces`（`js`） | 用 `J` 和 `:j` 连接行时，在句末（`.` `!` `?`）后插入 2 个空格；`:set nojoinspaces` 时插入 1 个（*new in 1.5.0*） | 开启 |
 | `relativenumber` | 以距光标所在行的距离显示行号 | 关闭 |
 | `scrolloff=` | 光标上下保留的行数 | 0 |
 | `autoindent` | 换行时把缩进应用到下一行 | 关闭 |

@@ -9,7 +9,9 @@ namespace nenenib::tests
 // `:set` の形と、Vim 9.1 がその後ろの鍵を流すか（#1561）。生成物で、手で書かない:
 // D:/NeNeNib/scripts/20261201/v9/gen_set_forms.py が #1561 と #1086（autoindent の行）の実測
 // （`-u NONE --not-a-term`・`:normal! :{形}<CR>x` の x が流れたか）から書く。
-inline constexpr std::array<std::pair<std::string_view, bool>, 388> vim_set_forms{{
+// joinspaces と js の行は同じ測り方の #2367 の実測を
+// D:/NeNeNib/scripts/20261218/2367/add_js_forms.py が nows& の行の後ろへ足した。
+inline constexpr std::array<std::pair<std::string_view, bool>, 414> vim_set_forms{{
     {"set hlsearch", true},
     {"set nohlsearch", true},
     {"set hlsearch!", true},
@@ -205,6 +207,32 @@ inline constexpr std::array<std::pair<std::string_view, bool>, 388> vim_set_form
     {"set ws+=1", false},
     {"set ws!?", false},
     {"set nows&", true},
+    {"set joinspaces", true},
+    {"set nojoinspaces", true},
+    {"set joinspaces!", true},
+    {"set invjoinspaces", true},
+    {"set joinspaces&", true},
+    {"set joinspaces&vim", true},
+    {"set joinspaces?", true},
+    {"set nojoinspaces?", true},
+    {"set joinspaces<", true},
+    {"set joinspaces=1", false},
+    {"set joinspaces+=1", false},
+    {"set joinspaces!?", false},
+    {"set nojoinspaces&", true},
+    {"set js", true},
+    {"set nojs", true},
+    {"set js!", true},
+    {"set invjs", true},
+    {"set js&", true},
+    {"set js&vim", true},
+    {"set js?", true},
+    {"set nojs?", true},
+    {"set js<", true},
+    {"set js=1", false},
+    {"set js+=1", false},
+    {"set js!?", false},
+    {"set nojs&", true},
     {"set magic", true},
     {"set nomagic", true},
     {"set magic!", true},

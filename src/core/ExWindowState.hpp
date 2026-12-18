@@ -32,5 +32,8 @@ struct ExWindowState
     // 'whichwrap' の Vim の文字列（#2213 の段 1・保存しない窓の記憶）。`:set ww?` の問いと
     // `ww+=` `ww-=` `ww^=` の計算が今の値を読む。既定は Vim の b,s。
     std::string whichwrap{vim_default_which_wrap_text};
+    // 'joinspaces'（#2367・D178・wrapscan と同じく保存しない窓の記憶・Vim と同じく既定は真）。
+    // `js!` `invjs` の反転と `js?` の問いが今の値を読む。
+    bool joinspaces = true;
 };
 } // namespace nenenib::core

@@ -344,7 +344,8 @@ using UndoBlock = std::pair<std::size_t, std::size_t>;
                                   bool inserts_space)
 {
     auto [body, joint] =
-        detail::joined_text(text, {LineNumber{span.first}, LineNumber{span.second}}, inserts_space);
+        detail::joined_text(text, {LineNumber{span.first}, LineNumber{span.second}},
+                            detail::join_spacing(state, inserts_space));
     const OffsetRange range{text.line_start(LineNumber{span.first}),
                             text.line_end(LineNumber{span.second})};
     const Offset caret{range.begin.value + ex_landing_column(body)};
@@ -655,8 +656,8 @@ joined_group(std::size_t line, std::optional<std::size_t> count, std::size_t tot
             continue;
         }
         const std::size_t end = group.value();
-        auto [body, joint] =
-            detail::joined_text(text, {LineNumber{line}, LineNumber{end}}, !request.bang);
+        auto [body, joint] = detail::joined_text(text, {LineNumber{line}, LineNumber{end}},
+                                                 detail::join_spacing(state, !request.bang));
         static_cast<void>(joint);
         edits.push_back(VimBlockEdit{
             OffsetRange{text.line_start(LineNumber{line}), text.line_end(LineNumber{end})},

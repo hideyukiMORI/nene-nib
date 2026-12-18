@@ -277,13 +277,14 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 
 `:map` で決めた割り当ては、設定ファイルに保存され、次に起動したときも「Vim」モードで使えます。
 
-`:set` は、Vim の短い名前（`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww` `si`）と、Vim と同じ書き方（`:set ic scs` のように 1 行に複数・`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`・`:se` `:setl` `:setg`）を受け付けます。Vim の操作にかかわる主な設定は次のとおりです。
+`:set` は、Vim の短い名前（`hls` `is` `ic` `scs` `rnu` `so` `ws` `js` `cb` `et` `sw` `ts` `ww` `si`）と、Vim と同じ書き方（`:set ic scs` のように 1 行に複数・`name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`・`:se` `:setl` `:setg`）を受け付けます。Vim の操作にかかわる主な設定は次のとおりです。
 
 | 設定 | 働き | 既定値 |
 |---|---|---|
 | `hlsearch`・`incsearch` | 見つかったところに色を付ける・打っている間から探す | 有効 |
 | `ignorecase`・`smartcase` | 大文字と小文字を区別しないで探す | 無効 |
 | `wrapscan` | 文書の末尾まで探したら先頭に戻って探す | 有効 |
+| `joinspaces`（`js`） | `J` と `:j` で行をつなぐとき、文の終わり（`.` `!` `?`）の後に空白を 2 つ入れる。`:set nojoinspaces` で 1 つ（*new in 1.5.0*） | 有効 |
 | `relativenumber` | 行番号を、キャレットの行からの距離で表示する | 無効 |
 | `scrolloff=` | キャレットの上下に残す行の数 | 0 |
 | `autoindent` | 改行で字下げを次の行にも付ける | 無効 |
