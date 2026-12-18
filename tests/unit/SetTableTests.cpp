@@ -482,7 +482,9 @@ void verify_review_values()
     }
     expect(fails_with("set nosw", ExFailure::invalid_argument), "set nosw は E474");
     const auto asked = evaluated("set ff");
-    expect(asked.has_value() && asked.value().format.has_value(), "set ff は値を問う");
+    expect(asked.has_value() && !asked.value().format.has_value() &&
+               asked.value().message.text() == "fileformat=dos",
+           "set ff は値を問い、今の文書の値（既定は dos）を答える（#2355）");
     expect(fails_with("set tw=-1", ExFailure::not_positive) &&
                failure_text("set report=-1").starts_with("E487: Argument must be positive"),
            "負を受けない数は E487");
