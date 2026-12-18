@@ -5,6 +5,7 @@
 #include "DocumentReadPort.hpp"
 #include "DocumentReadRequest.hpp"
 #include "DocumentReadShelf.hpp"
+#include "FileIdentity.hpp"
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "SynchronousDocumentReader.hpp"
@@ -56,6 +57,8 @@ class Win32DocumentReader final : public application::DocumentReadPort
     [[nodiscard]] application::DocumentReadOutcome
     synchronous(const application::DocumentReadRequest &request);
     void outside(application::DocumentReadRequest request);
+    void remember_marks(std::uint64_t ticket, std::optional<application::FileStamp> stamp,
+                        std::optional<application::FileIdentity> identity);
 
     Win32Worker &worker_;
     application::CodePagePort &code_pages_;
@@ -66,5 +69,7 @@ class Win32DocumentReader final : public application::DocumentReadPort
     // 裏で読んでいる券のハンドルの印（ADR 0202 の決定 1）。request と collect と cancel は UI の
     // スレッドだけが通るのでロックは要らない。揃った結果に collect が添えて外す。
     std::map<std::uint64_t, application::FileStamp> stamps_;
+    // 同じ券のハンドルの実体の名前（ADR 0056 の 2026-12-18 の追補）。印と同じ扱い。
+    std::map<std::uint64_t, application::FileIdentity> identities_;
 };
 } // namespace nenenib::adapters::win32

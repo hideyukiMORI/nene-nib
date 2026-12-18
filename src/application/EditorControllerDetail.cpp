@@ -180,6 +180,18 @@ parked_path(const std::shared_ptr<const UnloadedDocument> &tab)
     return tab->path;
 }
 
+[[nodiscard]] const std::optional<FileIdentity> &
+parked_identity(const std::shared_ptr<const DocumentState> &tab)
+{
+    return tab->document.identity;
+}
+
+[[nodiscard]] std::optional<FileIdentity>
+parked_identity(const std::shared_ptr<const UnloadedDocument> & /*tab*/)
+{
+    return std::nullopt;
+}
+
 // 覚えていた行を本文の範囲の中へ寄せる（行が無ければ最後の行・ADR 0059 の決定 5）。
 [[nodiscard]] core::LineNumber line_within(const core::TextBuffer &text, core::LineNumber line)
 {

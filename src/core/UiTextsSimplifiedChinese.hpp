@@ -772,5 +772,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::nibrc_wide_encoding, "`.nibrc` 不是以 UTF-8 保存的，不会读取。请以 UTF-8 保存。"},
     {UiMessage::status_zen_line, "第 {0} 行"},
     {UiMessage::status_zen_characters, "{0} 字"},
+    {UiMessage::notice_same_file_open, "此文件已以 {0} 打开"},
 }};
 } // namespace nenenib::core

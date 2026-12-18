@@ -912,5 +912,6 @@ inline constexpr UiTextColumn ui_texts_english{{
      "`.nibrc` is not saved as UTF-8, so it is not read. Save it as UTF-8."},
     {UiMessage::status_zen_line, "Line {0}"},
     {UiMessage::status_zen_characters, "{0} chars"},
+    {UiMessage::notice_same_file_open, "This file is already open as {0}"},
 }};
 } // namespace nenenib::core

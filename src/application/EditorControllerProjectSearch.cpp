@@ -3,6 +3,7 @@
 #include "CommandChoice.hpp"
 #include "CommandPalette.hpp"
 #include "FileFolder.hpp"
+#include "FileIdentity.hpp"
 #include "LspLanding.hpp"
 #include "PaletteMarks.hpp"
 #include "PaletteOrigin.hpp"
@@ -281,8 +282,9 @@ void EditorController::land_project_hit()
         return;
     }
     const ProjectHitLanding landing = project_landing_.value();
-    const auto &path = state_.document().path;
-    if (path.has_value() && ports_.files.same_file(path.value(), landing.file))
+    // 別の綴りで開いているタブへ移ったときも着地する（同じ文書の判定の 1 本・#2352）。
+    if (same_document(state_.document().path, state_.document().identity, landing.file,
+                      landing.identity))
     {
         project_landing_.reset();
         set_context_mark();
@@ -294,6 +296,16 @@ void EditorController::land_project_hit()
                              { return ports_.files.same_file(reading.path, landing.file); }))
     {
         project_landing_.reset();
+    }
+}
+
+void EditorController::identify_landing(const core::FilePath &path,
+                                        const std::optional<FileIdentity> &identity)
+{
+    if (project_landing_.has_value() && identity.has_value() &&
+        ports_.files.same_file(project_landing_.value().file, path))
+    {
+        project_landing_.value().identity = identity;
     }
 }
 
