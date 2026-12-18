@@ -1357,9 +1357,10 @@ class EditorController final
     [[nodiscard]] const FormattedUnit *formatted_unit_at(std::size_t index, const core::Edit &edit);
     // 列の単位の undo と redo で、もう 1 つの枠とマークを単位の列で直し、操作中の枠の窓の先頭の行頭
     // を返す（kept の単位だけ・#2243）。本文の写しは改行のある編集と kept の先頭のためだけに作る。
-    // edit は履歴の単位（編集の前 → 後の向き）、next は後の本文。
+    // applied は今の本文に効く向きの編集（undo は履歴の単位を入れ替えた undone・写さずに渡す）、
+    // next は後の本文。
     [[nodiscard]] std::optional<core::Offset> follow_unit(const FormattedUnit &unit,
-                                                          const core::Edit &edit,
+                                                          const core::Edit &applied,
                                                           core::HistoryDirection direction,
                                                           const core::TextBuffer &next);
     // 名前の変更（#2004・ADR 0194 の決定 7・EditorControllerRename.cpp）。F2・`grn`・操作が

@@ -582,29 +582,25 @@ std::optional<std::pair<core::Offset, core::Offset>> EditorController::other_spo
 // 列で直し（改行の無い編集はマークを動かさない）、先頭を送る。unmoved（Vim の矩形と Ex の行の命令）
 // は先頭の行番号を動かさない。
 std::optional<core::Offset> EditorController::follow_unit(const FormattedUnit &unit,
-                                                          const core::Edit &edit,
+                                                          const core::Edit &applied,
                                                           core::HistoryDirection direction,
                                                           const core::TextBuffer &next)
 {
     if (const auto spots = other_spots(); spots.has_value())
     {
         state_ =
-            state_.with_other_at(unit_offset(unit, edit, direction, spots.value().first),
-                                 unit_offset(unit, edit, direction, spots.value().second), next);
+            state_.with_other_at(unit_offset(unit, applied, direction, spots.value().first),
+                                 unit_offset(unit, applied, direction, spots.value().second), next);
     }
-    // 今の本文に効く向きの編集（undo は inserted を removed に戻す）。
-    const bool undoing = direction == core::HistoryDirection::undo;
-    const core::Edit applied{edit.at, undoing ? edit.inserted : edit.removed,
-                             undoing ? edit.removed : edit.inserted, edit.at};
     switch (unit.top)
     {
     case PiecesTop::kept:
-        undone_marks(applied, FormattingPieces{unit_pieces(unit, edit, direction, true)});
-        return top_start_after(state_, unit_pieces(unit, edit, direction, false));
+        undone_marks(applied, FormattingPieces{unit_pieces(unit, applied, direction, true)});
+        return top_start_after(state_, unit_pieces(unit, applied, direction, false));
     case PiecesTop::unmoved:
         // Vim の矩形と Ex の行の命令は 10 万行の列になり得るので、改行のある編集を含む単位は畳んだ
         // 1 つの編集で直す（この単位を残す前と同じ）。改行の無い列はマークを動かさない。
-        if (unit_moves_lines(unit, edit, direction))
+        if (unit_moves_lines(unit, applied, direction))
         {
             undone_marks(applied);
         }
@@ -1072,7 +1068,7 @@ void EditorController::undo_edit()
     std::optional<core::Offset> top_start;
     if (unit != nullptr)
     {
-        top_start = follow_unit(*unit, edit.value(), core::HistoryDirection::undo, next);
+        top_start = follow_unit(*unit, undone, core::HistoryDirection::undo, next);
     }
     else
     {
@@ -1115,7 +1111,7 @@ void EditorController::redo_edit()
     std::optional<core::Offset> top_start;
     if (unit != nullptr)
     {
-        top_start = follow_unit(*unit, edit.value(), core::HistoryDirection::redo, next);
+        top_start = follow_unit(*unit, redone, core::HistoryDirection::redo, next);
     }
     else
     {

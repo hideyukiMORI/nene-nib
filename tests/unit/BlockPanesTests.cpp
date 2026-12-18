@@ -3,16 +3,20 @@
 // 枠のキャレットと先頭行が同じ字に残るか。編集の後・`u` の後・`Ctrl-r` の後を、もう 1 つの枠の
 // 位置（編集の前・中・後）ごとに見る。もう 1 つの枠の位置を写す純関数（offset_after_pieces・
 // offset_after_line_edit）と、乱数の編集の往復（行の数を変えない編集 → u → Ctrl-r → u）も見る。
+#include "AutosaveId.hpp"
 #include "Column.hpp"
 #include "Edit.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
+#include "FormattedUnit.hpp"
+#include "HistoryDirection.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "PaneFrame.hpp"
 #include "PaneOffsets.hpp"
+#include "PiecesTop.hpp"
 #include "PlaceCaret.hpp"
 #include "Scopes.hpp"
 #include "Selection.hpp"
@@ -21,10 +25,12 @@
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 #include "TextPosition.hpp"
+#include "UnitPieces.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -33,6 +39,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace nenenib::tests
 {
@@ -178,6 +185,21 @@ void verify_offset_after_pieces()
            "a line rewritten in place keeps a position on its character");
 }
 
+// 区間の始まりに在る位置（#2365 の再レビュー）: 行の頭に純粋な挿入が来る行は挿入の後ろへ送り、
+// 頭が同じ行はその場に残す。
+void verify_line_edit_starts()
+{
+    const core::TextBuffer before = buffer_of("ab\ncd");
+    const core::Edit marked{core::Offset{0}, "ab\ncd", "Xab\nXcd", core::Offset{0}};
+    expect(core::offset_after_line_edit(before, buffer_of("Xab\nXcd"), marked, core::Offset{0})
+                   .value == 1,
+           "an insertion at the head of the line pushes the start of the edit behind it");
+    const core::Edit tail{core::Offset{0}, "ab\ncd", "aX\ncd", core::Offset{0}};
+    expect(core::offset_after_line_edit(before, buffer_of("aX\ncd"), tail, core::Offset{0}).value ==
+               0,
+           "the start of the edit stays when the line keeps its head");
+}
+
 // 乱数の 2 枠の編集（行の数を変えない）: もう 1 つの枠は同じ行に残り、`u` → `Ctrl-r` → `u` で
 // 元の位置へ戻る（字の長さの変わらない編集は桁まで・変わる編集は行まで）。乱数は固定の種。
 [[nodiscard]] std::size_t next_random(std::uint64_t &seed)
@@ -257,11 +279,119 @@ void verify_random_round_trips()
     }
     expect(failed == 0, "random edits keep the other pane on its line and u brings it back");
 }
+// 単位の列を本文を写さずに読む道（unit_offset・unit_pieces）と、本文つきの列を組んでから
+// offset_after_pieces で写す旧の道（#2365 の前の formatted_pieces_at の形をここで組む）の答えを、
+// 固定の種の乱数の列で全部の位置について突き合わせる（redo と undo の両方）。
+[[nodiscard]] std::vector<core::VimBlockEdit> random_pieces(std::uint64_t &seed,
+                                                            const std::string &text)
+{
+    constexpr std::array<std::string_view, 6> atoms{"",         "x", "YZ", "\n", "\xE3\x81\x82",
+                                                    "e\xCC\x81"};
+    std::vector<core::VimBlockEdit> pieces;
+    std::size_t at = next_random(seed) % 3;
+    while (at < text.size())
+    {
+        const std::size_t end = std::min(text.size(), at + next_random(seed) % 4);
+        std::string inserted;
+        for (std::size_t count = next_random(seed) % 3; count > 0; --count)
+        {
+            inserted += atoms.at(next_random(seed) % atoms.size());
+        }
+        if (end != at || !inserted.empty())
+        {
+            pieces.push_back(core::VimBlockEdit{
+                core::OffsetRange{core::Offset{at}, core::Offset{end}}, std::move(inserted)});
+        }
+        at = end + 1 + next_random(seed) % 4;
+    }
+    return pieces;
+}
+
+// 旧の道の undo の列: 各編集の後の区間を編集の前の本文で置き換える。
+[[nodiscard]] std::vector<core::VimBlockEdit>
+undone_pieces(const std::vector<core::VimBlockEdit> &pieces, const std::string &text)
+{
+    std::vector<core::VimBlockEdit> undone;
+    std::size_t removed_before = 0;
+    std::size_t added_before = 0;
+    for (const core::VimBlockEdit &piece : pieces)
+    {
+        const std::size_t length = piece.range.end.value - piece.range.begin.value;
+        const core::Offset begin{piece.range.begin.value - removed_before + added_before};
+        undone.push_back(core::VimBlockEdit{
+            core::OffsetRange{begin, core::Offset{begin.value + piece.utf8.size()}},
+            text.substr(piece.range.begin.value, length)});
+        removed_before += length;
+        added_before += piece.utf8.size();
+    }
+    return undone;
+}
+
+// 1 回の突き合わせ。違った数を返す。
+[[nodiscard]] std::size_t unit_differences(const std::vector<core::VimBlockEdit> &pieces,
+                                           const std::string &text)
+{
+    const core::Offset start = pieces.front().range.begin;
+    const core::Offset stop = pieces.back().range.end;
+    std::string inserted;
+    for (std::size_t at = start.value; const core::VimBlockEdit &piece : pieces)
+    {
+        inserted += text.substr(at, piece.range.begin.value - at) + piece.utf8;
+        at = piece.range.end.value;
+    }
+    const core::Edit redone{start, text.substr(start.value, stop.value - start.value), inserted,
+                            start};
+    const core::Edit undone{start, redone.inserted, redone.removed, start};
+    const app::FormattedUnit unit{app::AutosaveId{1},     0,     start,
+                                  redone.removed.size(),  start, app::UnitPieces{start, pieces},
+                                  app::PiecesTop::unmoved};
+    const std::vector<core::VimBlockEdit> back = undone_pieces(pieces, text);
+    std::size_t differences = 0;
+    for (std::size_t at = 0; at <= text.size() + inserted.size(); ++at)
+    {
+        const core::Offset offset{at};
+        differences += (at <= text.size() &&
+                        app::unit_offset(unit, redone, core::HistoryDirection::redo, offset) !=
+                            core::offset_after_pieces(pieces, offset))
+                           ? 1U
+                           : 0U;
+        differences += app::unit_offset(unit, undone, core::HistoryDirection::undo, offset) !=
+                               core::offset_after_pieces(back, offset)
+                           ? 1U
+                           : 0U;
+    }
+    const auto same = [](const std::vector<core::VimBlockEdit> &left,
+                         const std::vector<core::VimBlockEdit> &right)
+    {
+        return std::ranges::equal(left, right, [](const auto &one, const auto &other)
+                                  { return one.range == other.range && one.utf8 == other.utf8; });
+    };
+    differences +=
+        same(app::unit_pieces(unit, redone, core::HistoryDirection::redo, false), pieces) ? 0U : 1U;
+    differences +=
+        same(app::unit_pieces(unit, undone, core::HistoryDirection::undo, false), back) ? 0U : 1U;
+    return differences;
+}
+
+void verify_unit_reads_match_pieces()
+{
+    std::uint64_t seed = 2365;
+    std::size_t differences = 0;
+    for (std::size_t round = 0; round < 200; ++round)
+    {
+        const std::string text = random_body(seed);
+        const std::vector<core::VimBlockEdit> pieces = random_pieces(seed, text);
+        differences += pieces.empty() ? 0 : unit_differences(pieces, text);
+    }
+    expect(differences == 0, "reading a unit without copying agrees with the copied pieces");
+}
 } // namespace
 
 void verify_block_panes_scope()
 {
     verify_offset_after_pieces();
+    verify_line_edit_starts();
+    verify_unit_reads_match_pieces();
     verify_random_round_trips();
     for (const PaneCase &given : cases)
     {
