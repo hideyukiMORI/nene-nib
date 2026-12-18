@@ -1231,6 +1231,26 @@ void verify_aliased_uri()
            "two spellings that land on one tab refuse the whole answer");
 }
 
+// どちらも開いていない同じファイルが 2 つの綴りの URI で来たら、読んだ実体の名前で同じと分かり、
+// 2 つ目として答え全体を断る（#2352 の再レビュー 1）。タブは増えず、本文は変わらない。
+void verify_unopened_aliases()
+{
+    constexpr std::string_view other_lib = "C:\\alias\\lib.cpp";
+    Editing editing(lsp_on());
+    editing.files().hold_at(std::string(other_lib), Bytes{std::string(lib_text)});
+    editing.reads().identity_at(std::string(lib_path), "C:\\real\\lib.cpp");
+    editing.reads().identity_at(std::string(other_lib), "C:\\real\\lib.cpp");
+    started(editing, prepared);
+    renamed_to_sum(editing);
+    const auto refused = answered(editing, rename_method,
+                                  R"({"changes":{)" + uri_edits(main_uri, add_to_sum()) + "," +
+                                      uri_edits(lib_uri, add_to_sum()) + "," +
+                                      uri_edits("file:///C:/alias/lib.cpp", add_to_sum()) + "}}");
+    expect(message_of(refused) == notice(editing, core::UiMessage::notice_server_edit_unreadable) &&
+               refused.tabs.size() == 2 && whole_vim_body(editing.controller()) == main_text,
+           "one unopened file under two spellings refuses the whole answer and opens no tab");
+}
+
 // 状態を動かさない検査で断れば、まだ読んでいないタブは読まない（R3・P3）。
 void verify_unread_tab_kept()
 {
@@ -1801,6 +1821,7 @@ void verify_lsp_rename_scope()
     verify_open_then_change_order();
     verify_same_file_spellings();
     verify_aliased_uri();
+    verify_unopened_aliases();
     verify_unread_tab_kept();
     verify_c_header(false);
     verify_c_header(true);

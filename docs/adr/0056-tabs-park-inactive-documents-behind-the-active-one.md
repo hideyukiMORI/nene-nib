@@ -193,8 +193,8 @@ Vim の振る舞い（`vim.exe` 9.1 `-es` で測った表は採用案の §3）:
 |---|---|---|
 | 開く道の読み・外の変更の読み直し・保存の書きが添える実体の名前が、junction・8.3 名・シンボリックリンク・大小の違いで同じ、ハードリンクで違う（作れない形は理由を出して SKIP・junction は権限不要なので作れなければ落ちる） | `nib_adapter_tests`（`FinalPathTests.cpp` の `verify_final_paths`） | active |
 | 名前を付けて保存・同じ綴りの保存・読み直し・エクスプローラーの名前の変更の後の覚え直し。保存は名前を頼む | `nib_tests --same-file` `--explorer-files` | active |
-| 別の綴りのタブへの全文検索の当たりの着地・言語サーバーの編集が別の綴りの URI を開いているタブへ当て、2 つの綴りの重なりを断る | `nib_tests --project-search-controller` `--lsp-rename` | active |
-| `subst` のドライブ（作って必ず外す）・裏の塊の読み（閾値 0 の読み手）が同じ名前。UNC（`\\localhost\<ドライブ>$`）は開ければ 2 つの綴りが同じ名前（開けなければ理由を出して SKIP） | `nib_adapter_tests`（`verify_final_paths`） | active |
+| 別の綴りのタブへの全文検索の当たりの着地・言語サーバーの編集が別の綴りの URI を開いているタブへ当て、2 つの綴りの重なり（開いているタブ・開いていないファイルのどちらも・`ServerEditFile.identity`）を断る | `nib_tests --project-search-controller` `--lsp-rename` | active |
+| `subst` のドライブ（作って必ず外す）・裏の塊の読み（閾値 0 の読み手）が同じ名前。UNC（`\\localhost\<ドライブ>$`）は開ければ UNC 同士の 2 つの綴りが同じ名前（ローカルの名前とは別のまま・下の残る穴・開けなければ理由を出して SKIP） | `nib_adapter_tests`（`verify_final_paths`） | active |
 | 別の綴りで開くとそのタブへ移って 1 行知らせ、本文・未保存・undo が残る（同じ綴りの開きと帯と枠が同じ・2 つの枠でも同じ）。名前が違う・無い読みは別のタブ。まだ読んでいないタブは畳まず知らせ、`:wa` は 1 つだけ書く | `nib_tests --same-file` | active |
 | 起動と open のベンチは不変（QLT-014） | `eng/measure-speed.py` | 実装席では未計測（窓を前に出すので回さない約束・設計席のまとめ枝で測る） |
 

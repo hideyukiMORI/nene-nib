@@ -11,6 +11,7 @@
 #include "EditBoundary.hpp"
 #include "EditHistory.hpp"
 #include "EditorControllerDetail.hpp"
+#include "FileIdentity.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
 #include "FileUri.hpp"
@@ -303,8 +304,10 @@ EditorController::resolve_server_edit(std::vector<ServerEditFile> &files,
     {
         return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_not_a_file)};
     }
-    if (std::ranges::any_of(files, [this, &path](const ServerEditFile &known)
-                            { return ports_.files.same_file(known.path, path.value()); }))
+    // 読む前は綴りで（同じ文書の判定の 1 本・名前はまだ無い）。
+    if (std::ranges::any_of(
+            files, [this, &path](const ServerEditFile &known)
+            { return same_document(known.path, known.identity, path.value(), std::nullopt); }))
     {
         return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_unreadable)};
     }
@@ -319,30 +322,48 @@ EditorController::resolve_server_edit(std::vector<ServerEditFile> &files,
     {
         return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_stale)};
     }
+    if (repeats_server_edit(files, place.value(), placed))
+    {
+        return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_unreadable)};
+    }
     if (const auto *tab = std::get_if<AutosaveId>(&place.value()))
     {
-        // 別の綴りの URI が同じタブに当たった 2 つ目の項目も、同じファイルの 2 つ目として断る
-        // （#2352）。
-        if (std::ranges::any_of(files,
-                                [tab](const ServerEditFile &known)
-                                {
-                                    const auto *other = std::get_if<AutosaveId>(&known.place);
-                                    return other != nullptr && *other == *tab;
-                                }))
-        {
-            return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_unreadable)};
-        }
         const auto checked = server_edit_check(*tab, file, context, placed);
         if (!checked.has_value())
         {
             return std::unexpected{checked.error()};
         }
     }
+    const auto *unopened = std::get_if<UnopenedFile>(&place.value());
+    std::optional<FileIdentity> identity =
+        unopened != nullptr ? unopened->document.identity : std::nullopt;
     files.push_back(ServerEditFile{.place = std::move(place).value(),
                                    .path = placed,
                                    .edits = file.edits,
-                                   .span = std::nullopt});
+                                   .span = std::nullopt,
+                                   .identity = std::move(identity)});
     return {};
+}
+
+// 読んだ後の 2 つ目か（#2352）: 別の綴りの URI が先の項目と同じタブに当たったか、開いていない
+// ファイルの読んだ実体の名前が先の項目と同じ（同じ文書の判定の 1 本）。2 つ目の編集は 1 つ目を
+// 当てた後の位置を指すので、答え全体を断る。
+bool EditorController::repeats_server_edit(const std::vector<ServerEditFile> &files,
+                                           const std::variant<AutosaveId, UnopenedFile> &place,
+                                           const core::FilePath &placed) const
+{
+    const auto *tab = std::get_if<AutosaveId>(&place);
+    const auto *unopened = std::get_if<UnopenedFile>(&place);
+    const std::optional<FileIdentity> identity =
+        unopened != nullptr ? unopened->document.identity : std::nullopt;
+    return std::ranges::any_of(
+        files,
+        [&](const ServerEditFile &known)
+        {
+            const auto *other = std::get_if<AutosaveId>(&known.place);
+            const bool same_tab = tab != nullptr && other != nullptr && *other == *tab;
+            return same_tab || same_document(known.path, known.identity, placed, identity);
+        });
 }
 
 // 当て先がタブならそのタブの綴り、無ければ URI の綴り（#2352）。

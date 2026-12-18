@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AutosaveId.hpp"
+#include "FileIdentity.hpp"
 #include "FilePath.hpp"
 #include "FormattedSpan.hpp"
 #include "LspTextEdit.hpp"
@@ -23,5 +24,8 @@ struct ServerEditFile
     core::FilePath path;
     std::vector<core::LspTextEdit> edits;
     std::optional<core::FormattedSpan> span = std::nullopt;
+    // 開いていないファイルを読んだときの実体の名前（タブは値なし・同じタブかは place で比べる）。
+    // 2 つの綴りで来た同じファイルを 2 つ目として断るのに使う（ADR 0056 の 2026-12-18 の追補）。
+    std::optional<FileIdentity> identity = std::nullopt;
 };
 } // namespace nenenib::application

@@ -1722,6 +1722,9 @@ class EditorController final
     document_tab_of(const core::FilePath &path, const std::optional<FileIdentity> &identity,
                     std::optional<std::size_t> skipped) const;
     // 読んだ実体の名前を、同じ経路の着地（全文検索の当たり・定義・参照）に覚えさせる。
+    [[nodiscard]] bool repeats_server_edit(const std::vector<ServerEditFile> &files,
+                                           const std::variant<AutosaveId, UnopenedFile> &place,
+                                           const core::FilePath &placed) const;
     [[nodiscard]] core::FilePath placed_path(const std::variant<AutosaveId, UnopenedFile> &place,
                                              const core::FilePath &path) const;
     void identify_landing(const core::FilePath &path, const std::optional<FileIdentity> &identity);
