@@ -289,6 +289,40 @@ void verify_unc(Expect expect, win32::Win32FileAdapter &files, win32::Win32Docum
                 same(files, unc, plain) ? "reads as the same file as" : "stays apart from");
 }
 
+// 経路が指す実体（ボリュームの通し番号とファイルの番号）。CI の作業フォルダのように、今の
+// フォルダが再解析点を通る機械では、最終の実パスの綴りは GetFullPathNameW の綴りと同じに
+// ならない。「その名前が同じファイルを指す」は綴りでなく実体で比べる（#2385）。
+[[nodiscard]] std::optional<std::array<DWORD, 3>> entity_of(const std::wstring &path)
+{
+    const win32::FileHandle file(
+        CreateFileW(path.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    BY_HANDLE_FILE_INFORMATION information{};
+    if (!file.valid() || GetFileInformationByHandle(file.get(), &information) == 0)
+    {
+        return std::nullopt;
+    }
+    return std::array<DWORD, 3>{information.dwVolumeSerialNumber, information.nFileIndexHigh,
+                                information.nFileIndexLow};
+}
+
+// 読みが添えた名前が、頼んだ経路と同じ実体を指すか。綴りが違えば 1 行で知らせる。
+[[nodiscard]] bool names_file_at(const Identity &identity, const std::wstring &path)
+{
+    if (!identity.has_value())
+    {
+        return false;
+    }
+    const std::string named(identity.value().final_path.text());
+    if (named != path_of(path).text())
+    {
+        std::printf("NOTE: the final path is spelled %s\n", named.c_str());
+    }
+    const auto wide = nenenib::core::to_utf16(named);
+    const auto asked = entity_of(path);
+    return wide.has_value() && asked.has_value() && entity_of(wide.value()) == asked;
+}
+
 // 保存（一時ファイルのハンドルから作る名前）と外の変更の読み直しも、junction を解いた同じ名前。
 void verify_written_and_reloaded(Expect expect, win32::Win32FileAdapter &files,
                                  win32::Win32DocumentReader &reads)
@@ -327,8 +361,7 @@ void verify_final_paths(Expect expect, win32::Win32FileAdapter &files)
     win32::Win32CodePageAdapter code_pages;
     win32::Win32DocumentReader reads(worker, files, code_pages);
     const Identity plain = read_identity(reads, real);
-    expect(plain.has_value() && files.same_file(plain.value().final_path, path_of(real)),
-           "a plain path reads as its own full path");
+    expect(names_file_at(plain, real), "a plain path reads as a name of the same file");
     std::wstring upper = real;
     CharUpperBuffW(upper.data(), static_cast<DWORD>(upper.size()));
     expect(same(files, read_identity(reads, upper), plain), "another case reads as the same file");
