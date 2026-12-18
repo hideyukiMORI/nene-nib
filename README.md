@@ -12,7 +12,7 @@ Videos of 1.2.0: [caret motion (61 s)](https://youtu.be/hyy7_ePLoRg) · [search 
 
 - **Fast.** Text is on screen 100 ms after launch, and a 16 MiB file opens in 117 ms: 4.5× and 7.8× faster than
   Windows Notepad 11.2609 on the same PC, with default settings and the same window size ([measured with 1.1.0](#speed-and-memory)).
-- **Small and light.** One 5.3 MB executable (5,253,120 bytes in version 1.3.0) with no runtime to install.
+- **Small and light.** One 5.9 MB executable (5,903,872 bytes in version 1.4.0) with no runtime to install.
   After opening a 16 MiB file, 1.1.0 used about a third of the memory Notepad used.
 - **Notepad or Vim, one key apart.** Edit the ordinary Windows way, or switch to a Vim written from scratch and
   replayed against real Vim 9.1 in thousands of tests: motions, operators, text objects, macros, registers, `:s`, `:g` and `map`.
@@ -37,8 +37,8 @@ NeNe Nib は、Windows 11 用の約 5 MB の軽くて速いテキストエディ
 
 ## Get it
 
-- **[Microsoft Store](https://apps.microsoft.com/detail/9nclgdtfq529)**: version 1.3.0, updated by the Store.
-- **ZIP**: [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) on GitHub.
+- **[Microsoft Store](https://apps.microsoft.com/detail/9nclgdtfq529)**: version 1.4.0, updated by the Store.
+- **ZIP**: [v1.4.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0) on GitHub.
 
 Requires Windows 11 x64. Built with C++23, plain Win32, Direct2D and DirectWrite, with no UI library. MIT licensed.
 
@@ -58,7 +58,7 @@ Screenshots of version 1.2.0 with the default font and size; [capture details](d
 <details>
 <summary>Full status of the published versions</summary>
 
-> **Status (2026-12-05):** [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) (GitHub and the Microsoft Store) is the published build for Windows 11 x64; the ones before it were [v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0) (2026-11-27) and [v1.1.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.1.0) (2026-11-23).
+> **Status (2026-12-18):** [v1.4.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0) (GitHub and the Microsoft Store) is the published build for Windows 11 x64; the ones before it were [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) (2026-12-05), [v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0) (2026-11-27) and [v1.1.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.1.0) (2026-11-23).
 > The first version, [v1.0.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.0.0) (a GitHub pre-release, published 2026-11-17), has ordinary editing with Notepad-style find,
 > replace, go to line, printing and date insertion; UTF-8, Shift_JIS and UTF-16 files (UTF-8 up to 1 GiB, read
 > in the background); Japanese IME; 125 built-in themes; syntax colors for 25 languages; a Markdown preview with
@@ -87,9 +87,9 @@ Screenshots of version 1.2.0 with the default font and size; [capture details](d
 > server per language that stays across tab switches (C and C++ share one), jumps between diagnostics,
 > resizable split panes, choice lists and a clearer focus frame in the settings drawer, optional caret motion,
 > typing sparks and indent guides, 16 more recognized languages, font sizes in steps of 0.5 pt, and fixes.
-> Version 1.3.0 is built from the main commit named in its
-> [release record](docs/quality/release-1.3.0-2026-12-02.md); what it adds to 1.2.0 is marked *new in 1.3.0*
-> below: marks for invisible characters and bracket colors (both off by default), language-server quick fixes
+> Version 1.4.0 is built from the main commit named in its
+> [release record](docs/quality/release-1.4.0-2026-12-16.md); what it adds to 1.3.0 is marked *new in 1.4.0*
+> below. Version 1.3.0 ([release record](docs/quality/release-1.3.0-2026-12-02.md)) added, marked *new in 1.3.0*: marks for invisible characters and bracket colors (both off by default), language-server quick fixes
 > (Ctrl+., Vim `gra`), Vim `shiftwidth` `expandtab` `shiftround`, a preview of font sizes and fonts before they
 > are chosen, a list of Vim marks (`:marks`, `'` in Ctrl+P), bookmarks for root folders, Ex lines that are only a
 > range (`:+2`, `:'a`), a manual in Japanese, English and Simplified Chinese ([`docs/manual/`](docs/manual/)), and fixes.
