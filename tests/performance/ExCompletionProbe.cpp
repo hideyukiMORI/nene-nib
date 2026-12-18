@@ -95,6 +95,8 @@ constexpr auto fixed_candidates =
                                      "set nosmartcase",
                                      "set wrapscan",
                                      "set nowrapscan",
+                                     "set joinspaces",
+                                     "set nojoinspaces",
                                      "set relativenumber",
                                      "set norelativenumber",
                                      "set autoindent",

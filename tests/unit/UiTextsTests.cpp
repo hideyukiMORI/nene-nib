@@ -124,8 +124,7 @@ void verify_columns()
            "#2166, 17 file operations #1014, the comment limit 1 #2150, 2 retab notices #2231, the "
            "drop limit 1 #2186, 9 user snippet notices #2264, 2 outside notices #2327, 2 write all "
            "notices #2202, 15 nibrc problems #2326, 4 set table #2336, the zen line and count 2 "
-           "#2322, the completion note 1 #2337, 4 nibrc startup notices #2373, the same file 1 "
-           "#2352)");
+           "#2322, the completion note 1 #2337, 4 nibrc startup notices #2373, same file 1 #2352)");
 }
 
 // 言語ごとの列を、その言語で読む。

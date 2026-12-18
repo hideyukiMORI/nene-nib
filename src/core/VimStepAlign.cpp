@@ -11,7 +11,6 @@
 #include "LineNumber.hpp"
 #include "TextPosition.hpp"
 #include "Utf8.hpp"
-#include "VimBlockMapping.hpp"
 #include "VimCaret.hpp"
 #include "VimIndent.hpp"
 #include "VimMarkPosition.hpp"
@@ -222,8 +221,7 @@ using AlignPass = std::pair<std::vector<VimBlockEdit>, std::optional<std::size_t
         return VimStep{ex_rested(state), VimMoveTo{caret}};
     }
     return VimStep{ex_rested(state), VimReplaceBlock{std::move(edits), caret,
-                                                     VimMarkPosition{LineNumber{last_change}, 0},
-                                                     VimBlockMapping::per_edit}};
+                                                     VimMarkPosition{LineNumber{last_change}, 0}}};
 }
 } // namespace
 
