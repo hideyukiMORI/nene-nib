@@ -30,8 +30,8 @@ enum class OperationKey : std::uint8_t
     // Ctrl+Shift+V の文字だけの貼り付け（ADR 0157 の決定 2）。
     // Shift なしの Ctrl+V は表に行を置かない（ui の今の貼り付けの道のまま）。
     v,
-    // Ctrl+Shift+E のエクスプローラー（ADR 0162 の決定 7）。Shift なしの Ctrl+E
-    // は表に行を置かない。
+    // Ctrl+Shift+E のエクスプローラー（ADR 0162 の決定 7）。Shift なしの Ctrl+E は通常モードの
+    // Emmet の展開（#2366）で、Vim では表に行を置かない。
     e,
     // 修飾なしの F5 の日時の挿入（ADR 0175 の決定 3）。
     f5,

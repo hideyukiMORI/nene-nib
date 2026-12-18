@@ -145,6 +145,11 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Insert snippets from the language server with fields to fill, and move between them with `Tab` and `Shift+Tab` (version 1.4.0 and later) | `:set snippets`, `:set nosnippets` | **Completion Snippets** | On |
 | Expand your own snippet with `Tab` when the word before the caret is its prefix, in Basic mode (version 1.4.0 and later) | `:set snippettab`, `:set nosnippettab` | **Expand Snippets with Tab** | On |
 | The same in the INSERT mode of Vim mode (version 1.4.0 and later) | `:set snippettabvim`, `:set nosnippettabvim` | **Expand Snippets with Tab (Vim)** | Off |
+| In HTML, XML and PHP, expand Emmet abbreviations with keys (`Tab` and `Ctrl+E` in Basic mode, `Ctrl+Y ,` in the INSERT mode of Vim mode). The F1 list still expands when this is off (*new in 1.5.0*) | `:set emmet`, `:set noemmet` | **Expand Emmet with Keys** | On |
+| Also expand with `Tab` in Basic mode. When off, the key is `Ctrl+E` only (*new in 1.5.0*) | `:set emmettab`, `:set noemmettab` | **Expand Emmet with Tab** | On |
+| Expand with keys in Markdown documents too (*new in 1.5.0*) | `:set emmetmarkdown`, `:set noemmetmarkdown` | **Emmet in Markdown** | Off |
+| `Tab` expands only element names, aliases and abbreviations with symbols at the start of a line or right after `>` (*new in 1.5.0*) | `:set emmetstrict`, `:set noemmetstrict` | **Strict Emmet Tab** | Off |
+| While the completion list is shown, `Tab` after an abbreviation with symbols (such as `ul>li`) expands Emmet (*new in 1.5.0*) | `:set emmetfirst`, `:set noemmetfirst` | **Emmet Before Completion** | Off |
 | Apply the extra edits a completion brings (such as an import at the top of the file) together with it; one undo takes them back together. While it is off, completions with extra edits are left out of the list (version 1.4.0 and later) | `:set autoimport`, `:set noautoimport` | **Completion Auto Import** | On |
 | Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (version 1.4.0 and later) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
 
@@ -154,7 +159,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - `incsearch`
 - `wrapscan`
 
-- These ten (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim` or `snippettabvim` when you turned it on.
+- These fifteen (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict`, `emmetfirst`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim`, `snippettabvim`, `emmetmarkdown`, `emmetstrict` or `emmetfirst` when you turned it on.
 - `scrolloff` is a number from 0 to 999, and it works in both Basic mode and Vim mode.
 - `autoindent` works on line breaks in INSERT in Vim mode, and with `o`, `O`, `cc`, and `S`.
 - The settings for themes, font size, font, wrapping, line numbers, and effects are explained in the [Themes and appearance](07-themes.md) chapter.

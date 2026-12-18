@@ -25,7 +25,7 @@ namespace nenenib::core
 // Ctrl+Shift+O）。
 // 通常モードの Windows の標準の鍵（施主決定 D82・#1395・ADR 0009 の追補）: Ctrl+N も新しいタブ、
 // Ctrl+Shift+Z はやり直す。どちらも見せる鍵は今までどおり Ctrl+T と Ctrl+Y（先の行）。
-inline constexpr std::array<OperationBinding, 113> operation_bindings{{
+inline constexpr std::array<OperationBinding, 114> operation_bindings{{
     {EditorOperation::open_file, OperationModes::ordinary, KeyChord{true, false, OperationKey::o}},
     // 通常モードでは Shift を見ていなかった今の振る舞いを保つ行で、Vim では開くの鍵（D71）。
     {EditorOperation::open_file, OperationModes::both, KeyChord{true, true, OperationKey::o}},
@@ -198,7 +198,11 @@ inline constexpr std::array<OperationBinding, 113> operation_bindings{{
     {EditorOperation::quick_fix, OperationModes::both, KeyChord{true, false, OperationKey::period}},
     // 今のフォルダのブックマーク（#1978 の段 R1・ADR 0198 の決定 3）。鍵なし。
     {EditorOperation::toggle_root_bookmark, OperationModes::both, std::nullopt},
-    // Emmet の省略記法を展開（#2138・ADR 0201 の決定 6）。段 1 は鍵なし。
+    // Emmet の省略記法を展開（#2138・ADR 0201 の決定 6）。通常モードは Ctrl+E（D133 の (1)・#2366）
+    // で、鍵で広げる言語でスイッチ emmet がオンのときだけ広げる（ほかは何もしない・controller の
+    // accept(ExpandAbbreviation) の 1 か所）。Vim の Ctrl+E は画面の送りのまま（行を置かない）。
+    {EditorOperation::expand_abbreviation, OperationModes::ordinary,
+     KeyChord{true, false, OperationKey::e}},
     {EditorOperation::expand_abbreviation, OperationModes::both, std::nullopt},
     // 窓の位置と大きさを覚える（#2108・ADR 0199 の決定 10）。鍵なし。
     {EditorOperation::toggle_restore_window, OperationModes::both, std::nullopt},

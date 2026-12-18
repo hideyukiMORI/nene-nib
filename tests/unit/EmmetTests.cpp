@@ -1018,5 +1018,6 @@ void verify_emmet_contracts()
     verify_refusals();
     verify_emmet_stops();
     verify_emmet_vim_key();
+    verify_emmet_tab();
 }
 } // namespace nenenib::tests

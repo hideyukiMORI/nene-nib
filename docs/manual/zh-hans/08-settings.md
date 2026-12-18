@@ -145,6 +145,11 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 将语言服务器补全的代码片段作为待填位置插入，用 `Tab` 和 `Shift+Tab` 在位置之间移动（1.4.0 起） | `:set snippets`、`:set nosnippets` | 补全代码片段 | 开启 |
 | 光标前的词与自定义代码片段的 prefix 相同时，按 `Tab` 展开（“标准”模式，1.4.0 起） | `:set snippettab`、`:set nosnippettab` | 用 Tab 展开代码片段 | 开启 |
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set snippettabvim`、`:set nosnippettabvim` | 用 Tab 展开代码片段（Vim） | 关闭 |
+| 在 HTML、XML、PHP 中用按键（“标准”模式的 `Tab` 和 `Ctrl+E`、“Vim”模式 INSERT 中的 `Ctrl+Y ,`）展开 Emmet 缩写。关闭后仍可从 `F1` 列表展开（*new in 1.5.0*） | `:set emmet`、`:set noemmet` | 用按键展开 Emmet | 开启 |
+| 在“标准”模式下也用 `Tab` 展开。关闭后按键只有 `Ctrl+E`（*new in 1.5.0*） | `:set emmettab`、`:set noemmettab` | 用 Tab 展开 Emmet | 开启 |
+| 在 Markdown 文档中也用按键展开（*new in 1.5.0*） | `:set emmetmarkdown`、`:set noemmetmarkdown` | 在 Markdown 中使用 Emmet | 关闭 |
+| `Tab` 只展开行首或 `>` 之后的元素名、别名和含符号的缩写（*new in 1.5.0*） | `:set emmetstrict`、`:set noemmetstrict` | 严格的 Emmet Tab | 关闭 |
+| 显示补全列表时，含符号的缩写（如 `ul>li`）之后的 `Tab` 展开 Emmet（*new in 1.5.0*） | `:set emmetfirst`、`:set noemmetfirst` | Emmet 优先于补全 | 关闭 |
 | 确认补全时，一并应用候选附带的其他编辑（例如文件开头的 import），撤销一次即可一起撤回。关闭时，带有其他编辑的候选不出现在列表中（1.4.0 起） | `:set autoimport`、`:set noautoimport` | 补全自动导入 | 开启 |
 | 其他应用改写了文件且没有未保存的更改时，不询问直接重新载入；关闭时保存仍会询问（1.4.0 起） | `:set autoread`、`:set noautoread` | 重新载入外部更改 | 开启 |
 
@@ -154,7 +159,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `incsearch`
 - `wrapscan`
 
-- 以下 10 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`autoimport`、`autoread`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 和 `snippettabvim` 在开启时写入。
+- 以下 15 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`emmet`、`emmettab`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`autoimport`、`autoread`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim`、`snippettabvim`、`emmetmarkdown`、`emmetstrict`、`emmetfirst` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。
