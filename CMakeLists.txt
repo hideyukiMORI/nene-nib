@@ -36,7 +36,11 @@ include(eng/targets.cmake)
 # C++23 専用構文だけで書いてあるので、tidy が C++17 で動いたらそこで落ちる。設定が在ることではなく、
 # 落ちることが検査である。
 find_program(NENETIDY clang-tidy REQUIRED)
-set(CMAKE_CXX_CLANG_TIDY "${NENETIDY};--config-file=${CMAKE_SOURCE_DIR}/.clang-tidy;--extra-arg=/clang:-std=c++${CMAKE_CXX_STANDARD};--extra-arg=/EHsc")
+# #1753 experiment only: lets a CI job build without the co-compile tidy while a separate job runs the same tidy lines.
+option(NENENIB_CLANG_TIDY "Run clang-tidy with every compile" ON)
+if(NENENIB_CLANG_TIDY)
+    set(CMAKE_CXX_CLANG_TIDY "${NENETIDY};--config-file=${CMAKE_SOURCE_DIR}/.clang-tidy;--extra-arg=/clang:-std=c++${CMAKE_CXX_STANDARD};--extra-arg=/EHsc")
+endif()
 
 enable_testing()
 nenenib_target(toolchain_smoke verification EXECUTABLE tests/build/ToolchainSmoke.cpp)

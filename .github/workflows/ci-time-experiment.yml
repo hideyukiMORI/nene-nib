@@ -1,0 +1,215 @@
+# #1753 experiment only (never merged to main): measure the build-and-test shapes on windows-2022.
+name: CI time experiment (#1753)
+
+on:
+  push:
+    branches: [ci/1753-ci-time-experiment]
+
+permissions:
+  contents: read
+
+jobs:
+  # A: today's build-and-test steps (check.yml) with the co-compile tidy.
+  baseline:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      - name: Formatting (QLT-004)
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File ./eng/format-check.ps1
+          exit $LASTEXITCODE
+      - name: Configure Release
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          New-Item -ItemType Directory -Force -Path build-release/.cmake/api/v1/query | Out-Null
+          New-Item -ItemType File -Force -Path build-release/.cmake/api/v1/query/codemodel-v2 | Out-Null
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          exit $LASTEXITCODE
+      - name: Build all Release targets
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          cmake --build build-release
+          exit $LASTEXITCODE
+      - name: Linker symbols
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          python eng/symbols.py --build-dir build-release --require core application
+          exit $LASTEXITCODE
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          ctest --test-dir build-release --output-on-failure --no-tests=error
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: baseline-ninja-log
+          path: build-release/.ninja_log
+          retention-days: 30
+
+  # B: the same build and tests without the co-compile tidy (candidate a, build side).
+  notidy:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      - name: Configure Release without tidy
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          New-Item -ItemType Directory -Force -Path build-release/.cmake/api/v1/query | Out-Null
+          New-Item -ItemType File -Force -Path build-release/.cmake/api/v1/query/codemodel-v2 | Out-Null
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=OFF
+          ninja -C build-release -t commands > notidy-commands.txt
+          exit $LASTEXITCODE
+      - name: Build all Release targets
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          cmake --build build-release
+          exit $LASTEXITCODE
+      - name: Linker symbols
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          python eng/symbols.py --build-dir build-release --require core application
+          exit $LASTEXITCODE
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          ctest --test-dir build-release --output-on-failure --no-tests=error
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: notidy-log
+          path: |
+            build-release/.ninja_log
+            notidy-commands.txt
+          retention-days: 30
+
+  # C: the tidy lines CMake would run, sharded, no compile (candidate a, tidy side).
+  tidy:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      - name: Configure Release with tidy
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          exit $LASTEXITCODE
+      - name: Tidy shard
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          python .github/ci-experiment/tidy-shard.py build-release ${{ matrix.shard }} 3 tidy-${{ matrix.shard }}.json
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tidy-${{ matrix.shard }}
+          path: tidy-${{ matrix.shard }}.json
+          retention-days: 30
+
+  # D: candidate b, two build jobs by target group, tidy as today.
+  split:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [unit, rest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      - name: Configure Release
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          New-Item -ItemType Directory -Force -Path build-release/.cmake/api/v1/query | Out-Null
+          New-Item -ItemType File -Force -Path build-release/.cmake/api/v1/query/codemodel-v2 | Out-Null
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          exit $LASTEXITCODE
+      - name: Build the group
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          if ('${{ matrix.group }}' -eq 'unit') { $targets = 'nib_tests nib_vim_replay' }
+          else { $targets = python .github/ci-experiment/split-targets.py build-release nib_tests nib_vim_replay }
+          Write-Host "targets: $targets"
+          cmake --build build-release --target $($targets -split ' ')
+          exit $LASTEXITCODE
+      - name: Run the group's tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          if ('${{ matrix.group }}' -eq 'unit') { ctest --test-dir build-release --output-on-failure -R '^nib_unit' }
+          else { ctest --test-dir build-release --output-on-failure -E '^nib_unit' }
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: split-${{ matrix.group }}-log
+          path: build-release/.ninja_log
+          retention-days: 30
