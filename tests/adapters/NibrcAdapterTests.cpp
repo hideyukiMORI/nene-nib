@@ -187,6 +187,13 @@ void verify_symbolic_link(adapters::Win32FileAdapter &files)
     const auto source = source_of(read);
     expect(source.has_value() && source.value().bytes == "set list\n",
            "a .nibrc that is a symbolic link reads its target");
+    // 指す先が無いリンクは「無い」と同じで、`.config\nib\nibrc` へ進む（読めないとは言わない）。
+    DeleteFileW(L"nib-home/target");
+    put(files, nested_path, "set nowrap\n");
+    const auto dangling = nibrc.read();
+    const auto nested = source_of(dangling);
+    expect(nested.has_value() && nested.value().path.text() == nested_path,
+           "a .nibrc link to nothing reads as no file and the nested one is read");
     remove_files();
 }
 

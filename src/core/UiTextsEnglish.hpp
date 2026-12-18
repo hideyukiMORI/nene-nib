@@ -882,11 +882,14 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Nib does not take `{0}`: it would change how the text is read or saved."},
     {UiMessage::nibrc_fixed_option,
      "Nib's `{0}` is always `{1}` and cannot be changed. This setting has no effect."},
+    {UiMessage::nibrc_window_value, "`{0}` belongs to the window memory, so it has no effect in "
+                                    "`.nibrc`. Type `:set` to keep it."},
     {UiMessage::nibrc_skipped, "Skipped line {0} of `.nibrc`: {1}"},
     {UiMessage::nibrc_skipped_more, "Skipped line {0} of `.nibrc` (and {1} more): {2}"},
+    {UiMessage::nibrc_skipped_count, "Lines skipped in `.nibrc`: {0}"},
     {UiMessage::nibrc_unreadable, "`.nibrc` could not be read."},
     {UiMessage::nibrc_wide_encoding,
-     "`.nibrc` is saved as UTF-16, so it is not read. Save it as UTF-8."},
+     "`.nibrc` is not saved as UTF-8, so it is not read. Save it as UTF-8."},
     {UiMessage::status_zen_line, "Line {0}"},
     {UiMessage::status_zen_characters, "{0} chars"},
 }};

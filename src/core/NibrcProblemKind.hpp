@@ -60,6 +60,10 @@ enum class NibrcProblemKind : std::uint8_t
     refused_option,
     // Nib の値が 1 つに決まっていて変えられない option に違う値を置いた（警告・name に長い名前・
     // value に Nib の値・#2336 の追補）。行は通す（vimrc の定番の行で保存を止めない・D143）。
-    fixed_option
+    fixed_option,
+    // 窓の記憶の値で、`.nibrc` では効かない option（'restorewindow'・name に長い名前・#2373）。
+    // 起動では window.v1 を書かないので写さず、黙って捨てずに誤りとして数える（ADR 0206 の
+    // 2026-12-18 の追補 4）。
+    window_value
 };
 } // namespace nenenib::core

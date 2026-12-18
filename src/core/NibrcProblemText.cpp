@@ -63,6 +63,7 @@ namespace
     case NibrcProblemKind::reserved_option:
     case NibrcProblemKind::refused_option:
     case NibrcProblemKind::fixed_option:
+    case NibrcProblemKind::window_value:
         return std::nullopt;
     }
     std::unreachable();
@@ -111,6 +112,8 @@ namespace
     case NibrcProblemKind::fixed_option:
         return ui_text_filled(UiMessage::nibrc_fixed_option, language,
                               {problem.name, problem.value});
+    case NibrcProblemKind::window_value:
+        return ui_text_filled(UiMessage::nibrc_window_value, language, {problem.name});
     case NibrcProblemKind::hash_comment:
     case NibrcProblemKind::invalid_text:
     case NibrcProblemKind::bad_leader:
@@ -152,6 +155,7 @@ DiagnosticSeverity nibrc_problem_severity(NibrcProblemKind kind) noexcept
     case NibrcProblemKind::range:
     case NibrcProblemKind::ex_failure:
     case NibrcProblemKind::refused_option:
+    case NibrcProblemKind::window_value:
         return DiagnosticSeverity::error;
     case NibrcProblemKind::overridden:
     case NibrcProblemKind::inert_option:
@@ -174,7 +178,14 @@ std::optional<std::string> nibrc_skipped_text(const NibrcOverlay &overlay, Displ
     const auto first = std::ranges::find_if(overlay.issues, is_error);
     if (first == overlay.issues.end())
     {
-        return std::nullopt;
+        // 上限の 100 件が警告で埋まり、誤りが数だけ数えた側にしか無いときも黙らない（行の番号は
+        // 持っていないので数だけ）。
+        if (overlay.dropped_errors == 0)
+        {
+            return std::nullopt;
+        }
+        return ui_text_filled(UiMessage::nibrc_skipped_count, language,
+                              {std::to_string(overlay.dropped_errors)});
     }
     const std::string line = std::to_string(first->line);
     const std::string text = nibrc_problem_text(first->problem, language);

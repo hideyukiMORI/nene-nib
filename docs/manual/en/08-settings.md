@@ -213,7 +213,7 @@ let mapleader=","
 nnoremap <leader>w :w<CR>
 ```
 
-- You can write `set`, `colorscheme`, the `map` family (`nnoremap` and so on) and `let mapleader` lines. Values that belong to each open document (such as `fileformat`) and commands such as `w` and `q` cannot be written.
+- You can write `set`, `colorscheme`, the `map` family (`nnoremap` and so on) and `let mapleader` lines. Values that belong to each open document (such as `fileformat`), whether to remember the window (`restorewindow`) and commands such as `w` and `q` cannot be written.
 - The file is read once at start, after the first screen appears and before any key you type. Changing the file while NeNe Nib is running takes effect at the next start.
 - Lines with mistakes are skipped and the other lines take effect. The status bar shows the number of the first line with a mistake, the reason (with a close name when there is one) and how many other lines were skipped.
 - The encoding is UTF-8 (a BOM is fine; CRLF and LF line ends are both fine). The size limit is 64 KiB.

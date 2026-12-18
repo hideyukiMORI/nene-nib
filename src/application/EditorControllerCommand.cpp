@@ -1813,9 +1813,7 @@ void EditorController::answer_display_language(const core::ExDisplayLanguageRequ
             reject(core::DisplayText::parse("Settings could not be saved").value());
             return;
         }
-        const bool follows_windows = settings.ui_language == core::DisplayLanguageChoice::system;
-        state_ = state_.with_display_language(core::resolved_language(
-            settings.ui_language, follows_windows ? ports_.ui_language.observe() : std::nullopt));
+        resolve_display_language();
     }
     std::string shown = "language=";
     shown += core::display_language_choice_name(settings.ui_language);

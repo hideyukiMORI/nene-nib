@@ -330,9 +330,15 @@ constexpr std::array<std::string_view, 2> unchangeable_options{"tabstop", "magic
                                                                        : std::optional{kept};
 }
 
-// 評価の通った行の、許しの表の断り（無ければ値なし）。
+// 評価の通った行の、許しの表の断り（無ければ値なし）。'restorewindow' は window.v1 の値で、
+// 起動では書かないので写さず誤りとして断る（ADR 0206 の 2026-12-18 の追補 4・#2373）。
 [[nodiscard]] std::optional<Located> refused(std::string_view command, const ExResult &result)
 {
+    if (result.restore_window.has_value())
+    {
+        return Located{NibrcProblem{NibrcProblemKind::window_value, "restorewindow"},
+                       whole(command)};
+    }
     const auto refusal = nibrc_refusal(ex_answer_kind(result));
     if (!refusal.has_value() || fixed_values(command, result))
     {

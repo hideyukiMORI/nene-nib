@@ -1556,6 +1556,7 @@ class EditorController final
     [[nodiscard]] core::DisplayText file_information() const;
     void answer_working_folder();
     void record_message();
+    void remember_message(const core::DisplayText &message);
     [[nodiscard]] std::optional<core::DisplayText> palette_subject(core::PaletteScope scope) const;
     [[nodiscard]] core::VimRegister clipboard_register();
     // 参照の一覧（#1947・ADR 0191 の決定 4・EditorControllerReferences.cpp）。答えは
@@ -2497,8 +2498,10 @@ class EditorController final
     void close_settings();
     // 窓を閉じるとき（EndSession）に、面で変えて書けなかった設定をもう 1 回だけ書く。
     void retry_unsaved_settings();
-    // 面の切り替えをその場で効かせる（保存しない）。
+    // 設定をその場で効かせる（保存しない・設定の面と `.nibrc` の 1 本）。
     void preview_settings(core::EditorSettings settings);
+    // 設定の希望値から表示言語を解決し直す（`:set language=`・設定の面・`.nibrc` の 1 本）。
+    void resolve_display_language();
     // 見えている行の鍵（settings_rows の添字の後ろに「言語サーバー」の節の行と畳みの 1
     // 行・#1945）。
     [[nodiscard]] std::vector<std::size_t> visible_settings_rows() const;

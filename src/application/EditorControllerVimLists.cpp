@@ -266,7 +266,14 @@ void EditorController::record_message()
         return;
     }
     message_seen_ = message;
-    message_history_.push_back(message.value());
+    remember_message(message.value());
+}
+
+// 知らせの履歴に 1 つ積む 1 本（上限を超えたら古い方から落とす）。ステータスに出ない知らせ
+// （起動の途中の知らせの後ろに来た `.nibrc` の知らせ・#2373）もここを通す。
+void EditorController::remember_message(const core::DisplayText &message)
+{
+    message_history_.push_back(message);
     if (message_history_.size() > message_history_limit)
     {
         message_history_.pop_front();

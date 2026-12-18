@@ -213,7 +213,7 @@ let mapleader=","
 nnoremap <leader>w :w<CR>
 ```
 
-- 可以写 `set`、`colorscheme`、`map` 系列（`nnoremap` 等）和 `let mapleader` 的行。每个打开的文档各自的值（如 `fileformat`）以及 `w`、`q` 等命令不能写。
+- 可以写 `set`、`colorscheme`、`map` 系列（`nnoremap` 等）和 `let mapleader` 的行。每个打开的文档各自的值（如 `fileformat`）、是否记住窗口（`restorewindow`）以及 `w`、`q` 等命令不能写。
 - 只在启动时读取一次，在显示第一个画面之后、处理任何按键之前读取。运行期间修改文件，要到下次启动才生效。
 - 有错误的行会被跳过，其余的行照常生效。状态栏会显示第一个出错的行号、原因（有相近的名称时会提示）以及另外跳过的行数。
 - 编码为 UTF-8（可以带 BOM；换行用 CRLF 或 LF 都可以）。大小上限为 64 KiB。
