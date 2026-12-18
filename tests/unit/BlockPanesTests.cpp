@@ -149,6 +149,11 @@ constexpr std::array cases{
     PaneCase{"block c inside", lines, "2G<C-v>7jcZZ<Esc>", at(6, 8), at(6, 9), 0},
     PaneCase{"block r inside", lines, "2G<C-v>7jrZ", at(6, 8), at(6, 8), 0},
     PaneCase{"line > inside", lines, "2G>7j", at(6, 8), at(6, 9), 0},
+    // `:ce` `:le`（#2320・まとめ枝 61 の #2385）は行の長さを変える行ごとの列で、矩形と同じ
+    // apply_block（PiecesTop::unmoved）を通る。行の数は変わらない。
+    PaneCase{":ce inside", lines, ":2,9ce 20<CR>", at(6, 8), at(6, 13), 0},
+    PaneCase{":ce after", lines, ":2,9ce 20<CR>", at(11, 8), at(11, 8), 0},
+    PaneCase{":le inside", lines, ":2,9le 4<CR>", at(6, 8), at(6, 12), 0},
     PaneCase{"CRLF block I inside", crlf, "2G<C-v>7jI--<Esc>", at(6, 8), at(6, 10), 0},
     PaneCase{"CRLF :s with a line break inside", crlf, ":2,9s/foo/X\\rY/<CR>", at(2, 8), at(3, 3),
              0},
