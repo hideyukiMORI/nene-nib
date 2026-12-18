@@ -1581,11 +1581,10 @@ EditorController::evaluated_ex(std::string_view text) const
 
 core::ExWindowState EditorController::ex_window_state() const
 {
-    return core::ExWindowState{state_.appearance(),    state_.vim().highlight,
-                               state_.vim().incsearch, state_.vim().wrapscan,
-                               state_.vim_indent(),    given_fonts(),
-                               window_memory_.restore, state_.vim_whichwrap(),
-                               state_.vim().joinspaces};
+    return core::ExWindowState{
+        state_.appearance(),    state_.vim().highlight, state_.vim().incsearch,
+        state_.vim().wrapscan,  state_.vim_indent(),    given_fonts(),
+        window_memory_.restore, state_.vim_whichwrap(), state_.vim().joinspaces};
 }
 
 // 評価した Ex の答えを写す（evaluate_command とオペレータ待ちの `:` が共用する 1 本・#1549）。
