@@ -11,6 +11,8 @@
 #include "FileStamp.hpp"
 #include "LineNumber.hpp"
 #include "OpenDocument.hpp"
+#include "ReloadDocument.hpp"
+#include "SaveDocument.hpp"
 #include "SaveState.hpp"
 #include "SelectEditMode.hpp"
 #include "Session.hpp"
@@ -19,11 +21,13 @@
 #include "SplitPane.hpp"
 #include "SwitchTab.hpp"
 #include "TestSupport.hpp"
+#include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
+#include "WriteNaming.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -201,6 +205,59 @@ void verify_restored_tabs()
                after.tabs.at(2).save_state == core::SaveState::modified,
            ":wa writes only the left tab; the pre-write check keeps the other one unsaved");
 }
+// 別の綴り（spelling）で開いたら、今の s.txt のタブへ移ったか（帯が増えず、そのタブが前）。
+[[nodiscard]] bool lands_on_s(Editing &editing, std::string_view spelling,
+                              std::string_view identity)
+{
+    editing.files().hold_at(std::string(spelling), Bytes{"s-orig"});
+    editing.reads().identity_at(std::string(spelling), std::string(identity));
+    const std::size_t before = editing.controller().frame().tabs.size();
+    const auto frame = editing.controller().apply_frame(app::OpenDocument{path_of(spelling)});
+    return frame.tabs.size() == before && frame.active_tab == 0;
+}
+
+[[nodiscard]] app::SaveDocument save_to(std::string_view path)
+{
+    return app::SaveDocument{path_of(path), core::TextEncoding::utf8};
+}
+
+// 保存の後の覚えは書いた後の実体の名前（#2352 のレビュー 3・4）。名前を付けて保存した文書は、
+// 新しい名前を別の綴りで開くとそのタブへ移る。同じ綴りの保存でも、書いた後の名前が替われば（リンクの
+// 行き先が替わった）新しい名前で照合する。名前を頼むのは文書の保存だけ（レビュー 6）。
+void verify_saves_learn_identity()
+{
+    Editing editing;
+    open_both(editing);
+    auto &controller = editing.controller();
+    applied(controller, app::SwitchTab{0});
+    editing.files().identify_writes("C:\\work\\new.txt", "C:\\real\\new.txt");
+    applied(controller, save_to("C:\\work\\new.txt"));
+    expect(editing.files().write_naming() == app::WriteNaming::wanted,
+           "a document save asks the port for the placed name's identity");
+    expect(lands_on_s(editing, "C:\\link\\NEW.TXT", "C:\\real\\new.txt"),
+           "after save-as, the new file under another spelling moves to the saved tab");
+    editing.files().identify_writes("C:\\work\\new.txt", "C:\\moved\\new.txt");
+    applied(controller, save_to("C:\\work\\new.txt"));
+    expect(lands_on_s(editing, "C:\\other\\new.txt", "C:\\moved\\new.txt"),
+           "a same-spelling save takes the identity the write found");
+    expect(!lands_on_s(editing, "C:\\stale\\new.txt", "C:\\real\\new.txt"),
+           "the identity from before the save no longer matches");
+}
+
+// 読み直しは実体の名前も読み直す（リンクの行き先が替わった後・#2352 のレビュー 4）。
+void verify_reload_learns_identity()
+{
+    Editing editing;
+    open_both(editing);
+    auto &controller = editing.controller();
+    applied(controller, app::SwitchTab{0});
+    editing.reads().identity_at(std::string(typed), "C:\\real2\\s.txt");
+    applied(controller, app::ReloadDocument{});
+    expect(lands_on_s(editing, "C:\\new\\s.txt", "C:\\real2\\s.txt"),
+           "after a reload, the new target under another spelling moves to the tab");
+    expect(!lands_on_s(editing, "C:\\old\\s.txt", real),
+           "the identity read before the reload no longer matches");
+}
 } // namespace
 
 void verify_same_file_scope()
@@ -209,5 +266,7 @@ void verify_same_file_scope()
     verify_other_files_stay_apart();
     verify_split_panes();
     verify_restored_tabs();
+    verify_saves_learn_identity();
+    verify_reload_learns_identity();
 }
 } // namespace nenenib::tests

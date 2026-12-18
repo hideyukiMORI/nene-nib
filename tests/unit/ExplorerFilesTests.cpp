@@ -289,6 +289,37 @@ void verify_rename()
            "a rename refused for the entry itself names the entry");
 }
 
+// 名前の変更の後も実体の名前は付いて行く（ADR 0056 の 2026-12-18 の追補・#2352）。新しい名前を
+// 別の綴りで開くと動いたタブへ移り、古い名前の実体を指す読みとは同じと見ない。
+void verify_rename_keeps_identity()
+{
+    Editing editing(shown_at(project));
+    editing.reads().identity_at("C:\\proj\\README.md", "C:\\proj\\README.md");
+    loaded_project(editing);
+    open_row(editing, 2, "C:\\proj\\README.md");
+    static_cast<void>(key(editing, ExplorerKeyKind::f2));
+    for (std::size_t erased = 0; erased < std::string_view("README.md").size(); ++erased)
+    {
+        applied(editing.controller(), app::EditCommand{core::CommandEdit::backspace});
+    }
+    static_cast<void>(typed(editing, "READ.md"));
+    const auto renamed = entered(editing);
+    const auto opened_alias = [&](std::string_view identity)
+    {
+        Bytes bytes{"text"};
+        editing.files().hold_at("C:\\alias\\READ.md", std::move(bytes));
+        editing.reads().identity_at("C:\\alias\\READ.md", std::string(identity));
+        return editing.controller().apply_frame(app::OpenDocument{path_of("C:\\alias\\READ.md")});
+    };
+    const auto moved = opened_alias("C:\\proj\\READ.md");
+    expect(moved.tabs.size() == renamed.tabs.size() &&
+               moved.document.path == std::optional{path_of("C:\\proj\\READ.md")},
+           "after a rename, the new name under another spelling moves to the renamed tab");
+    const auto apart = opened_alias("C:\\proj\\README.md");
+    expect(apart.tabs.size() == renamed.tabs.size() + 1,
+           "the old name's identity no longer matches the renamed tab");
+}
+
 // 名前の変更の後の自動退避（レビュー m-4）: 動いたタブは退避の帳面から外れ、次の合図で新しい
 // パスの写しを書く（復元が写しのパスでタブを作るので、古いパスの写しを残さない）。
 void verify_rename_autosave()
@@ -1116,6 +1147,7 @@ void verify_explorer_files_contracts()
     verify_new_file();
     verify_new_folder();
     verify_rename();
+    verify_rename_keeps_identity();
     verify_rename_autosave();
     verify_rename_then_save_or_close();
     verify_refusals();

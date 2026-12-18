@@ -1712,11 +1712,19 @@ class EditorController final
     void reveal_active_tab();
     // 開く（決定 5）の枝の材料。同じファイルを開いているタブの帯の位置・何も書いていない無題か。
     [[nodiscard]] std::optional<std::size_t> open_tab_of(const core::FilePath &path) const;
-    // 実体の名前が同じ読み込み済みのタブの帯の位置（ADR 0056 の 2026-12-18 の追補・#2352）。
-    // skipped の位置は見ない（まだ読んでいなかったタブを読んだときの自分）。名前が無ければ値なし。
+    // 同じ文書か（経路の文字列か実体の名前・ADR 0056 の 2026-12-18 の追補・#2352）の 1 本と、
+    // それで探す帯の位置（skipped の位置は見ない）。
+    [[nodiscard]] bool same_document(const std::optional<core::FilePath> &tab_path,
+                                     const std::optional<FileIdentity> &tab_identity,
+                                     const core::FilePath &path,
+                                     const std::optional<FileIdentity> &identity) const;
     [[nodiscard]] std::optional<std::size_t>
-    identity_tab_of(const std::optional<FileIdentity> &identity,
+    document_tab_of(const core::FilePath &path, const std::optional<FileIdentity> &identity,
                     std::optional<std::size_t> skipped) const;
+    // 読んだ実体の名前を、同じ経路の着地（全文検索の当たり・定義・参照）に覚えさせる。
+    [[nodiscard]] core::FilePath placed_path(const std::variant<AutosaveId, UnopenedFile> &place,
+                                             const core::FilePath &path) const;
+    void identify_landing(const core::FilePath &path, const std::optional<FileIdentity> &identity);
     // 同じファイルを別の綴りで開いているという 1 行（position のタブの経路を差し込む）。
     void tell_same_file(std::size_t position);
     [[nodiscard]] bool blank_untitled() const;

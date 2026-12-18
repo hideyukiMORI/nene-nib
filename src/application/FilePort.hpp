@@ -5,6 +5,7 @@
 #include "FileStamp.hpp"
 #include "FileWriteMode.hpp"
 #include "SealedBytes.hpp"
+#include "WriteNaming.hpp"
 #include "WrittenFile.hpp"
 
 #include <cstddef>
@@ -47,11 +48,17 @@ class FilePort
     {
         return write(path, std::span<const std::string_view>(&bytes, 1), mode);
     }
+    [[nodiscard]] std::expected<WrittenFile, FileFailure>
+    write(const core::FilePath &path, std::span<const std::string_view> parts, FileWriteMode mode)
+    {
+        return write(path, parts, mode, WriteNaming::skipped);
+    }
     // 断片を順に連結したbytesを書く唯一の実装口（ADR 0119）。空列/空断片も許す。
-    // 列と参照先は呼出し中だけ借用し、実装は返却後に保持しない。
+    // 列と参照先は呼出し中だけ借用し、実装は返却後に保持しない。naming が wanted のときだけ
+    // 実体の名前を読む（文書の保存・ADR 0056 の 2026-12-18 の追補）。
     [[nodiscard]] virtual std::expected<WrittenFile, FileFailure>
-    write(const core::FilePath &path, std::span<const std::string_view> parts,
-          FileWriteMode mode) = 0;
+    write(const core::FilePath &path, std::span<const std::string_view> parts, FileWriteMode mode,
+          WriteNaming naming) = 0;
     [[nodiscard]] virtual std::expected<core::FilePath, FileFailure>
     resolve(const core::FilePath &path) = 0;
     // 2 つの経路が同じファイルを指すか（ADR 0056 の決定 5）。比べ方は OS の規則で、adapters が

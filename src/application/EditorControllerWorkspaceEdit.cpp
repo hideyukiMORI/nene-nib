@@ -313,23 +313,47 @@ EditorController::resolve_server_edit(std::vector<ServerEditFile> &files,
     {
         return std::unexpected{place.error()};
     }
-    if (displaced_since(place.value(), path.value(), context.opened, ports_.files))
+    // 別の綴りの URI が開いているタブに当たったら、以後はそのタブの綴りで照合する（#2352）。
+    const core::FilePath placed = placed_path(place.value(), path.value());
+    if (displaced_since(place.value(), placed, context.opened, ports_.files))
     {
         return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_stale)};
     }
     if (const auto *tab = std::get_if<AutosaveId>(&place.value()))
     {
-        const auto checked = server_edit_check(*tab, file, context, path.value());
+        // 別の綴りの URI が同じタブに当たった 2 つ目の項目も、同じファイルの 2 つ目として断る
+        // （#2352）。
+        if (std::ranges::any_of(files,
+                                [tab](const ServerEditFile &known)
+                                {
+                                    const auto *other = std::get_if<AutosaveId>(&known.place);
+                                    return other != nullptr && *other == *tab;
+                                }))
+        {
+            return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_unreadable)};
+        }
+        const auto checked = server_edit_check(*tab, file, context, placed);
         if (!checked.has_value())
         {
             return std::unexpected{checked.error()};
         }
     }
     files.push_back(ServerEditFile{.place = std::move(place).value(),
-                                   .path = path.value(),
+                                   .path = placed,
                                    .edits = file.edits,
                                    .span = std::nullopt});
     return {};
+}
+
+// 当て先がタブならそのタブの綴り、無ければ URI の綴り（#2352）。
+core::FilePath EditorController::placed_path(const std::variant<AutosaveId, UnopenedFile> &place,
+                                             const core::FilePath &path) const
+{
+    const auto *tab = std::get_if<AutosaveId>(&place);
+    const auto position = tab != nullptr ? tab_position_of(*tab) : std::nullopt;
+    const auto shown =
+        position.has_value() ? detail::tab_path_at(state_, position.value()) : std::nullopt;
+    return shown.value_or(path);
 }
 
 // 当て先（決定 5）。タブがあればその退避番号（まだ読んでいなくても、ここでは読まない）、無ければ
@@ -361,6 +385,13 @@ EditorController::server_edit_place(const core::FilePath &path)
     if (!finished->document.has_value())
     {
         return std::unexpected{unreachable()};
+    }
+    // 読んでみると別の綴りで開いているタブと同じ実体なら、読んだ本文は捨ててそのタブの今の本文
+    // （未保存を含む）へ当てる（同じ文書の判定の 1 本・ADR 0056 の 2026-12-18 の追補・#2352）。
+    const auto aliased = document_tab_of(path, finished->document.value().identity, std::nullopt);
+    if (aliased.has_value())
+    {
+        return state_.autosave_ids().at(aliased.value());
     }
     if (!plain_utf8(finished->document.value().encoding))
     {

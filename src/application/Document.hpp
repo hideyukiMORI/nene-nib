@@ -116,9 +116,8 @@ struct Document
 // 保存が成功した文書（ADR 0010 の決定 7・追補 #1049 の決定 1）。保存の改行の形は保ち、保存時点の
 // 形は今の形になる。印は書いた後の印（ADR 0202 の決定 1・読めなければ値なし）で、外の様子は合う。
 // 書いた後の印は stamped_as で添える（引数を 4 つまでに保つ）。
-// 実体の名前は、同じ綴りへの保存なら読んだときの値を保つ（置き換えは同じ名前に置くので最終の
-// 実パスは替わらない・ADR 0056 の 2026-12-18 の追補）。綴りが替わる保存は値なしにし、stamped_as が
-// 書いた後の値を添える。
+// 実体の名前は、同じ綴りへの保存なら読んだときの値を控えに残す（stamped_as が書いた後の値を
+// 取れなかったときだけ使う・ADR 0056 の 2026-12-18 の追補）。綴りが替わる保存は値なし。
 [[nodiscard]] inline Document saved_document(const Document &document, core::FilePath path,
                                              core::TextEncoding encoding, std::size_t position)
 {
@@ -136,12 +135,13 @@ struct Document
 }
 
 // ファイルと合った文書に、そのときの印を添える（ADR 0202 の決定 1・保存の後）。実体の名前は
-// saved_document が保った値を先に使い、無ければ書いた後の値（ADR 0056 の 2026-12-18 の追補）。
+// 書いた後の値を新しい覚えにし（開いた後にリンクの行き先が替わってもずれない）、取れなかった
+// ときだけ saved_document が残した値を保つ（ADR 0056 の 2026-12-18 の追補）。
 [[nodiscard]] inline Document stamped_as(Document document, const WrittenFile &written)
 {
     document.stamp = written.stamp;
     document.disk = DiskState::agreed;
-    if (!document.identity.has_value())
+    if (written.identity.has_value())
     {
         document.identity = written.identity;
     }

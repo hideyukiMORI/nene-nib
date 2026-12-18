@@ -32,7 +32,7 @@ class Win32FileAdapter final : public application::FilePort
     // ファイルを書いたハンドルから作る（ADR 0056 の 2026-12-18 の追補・開き直さない）。
     [[nodiscard]] std::expected<application::WrittenFile, application::FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
-          application::FileWriteMode mode) override;
+          application::FileWriteMode mode, application::WriteNaming naming) override;
     [[nodiscard]] std::expected<core::FilePath, application::FileFailure>
     resolve(const core::FilePath &path) override;
     // 経路は absolute_file_path が作った絶対パス。大文字と小文字を区別しない序数比較で比べる。

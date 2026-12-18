@@ -1,6 +1,7 @@
 #include "FinalPathTests.hpp"
 
 #include "DocumentReadFinished.hpp"
+#include "DocumentReadOutcome.hpp"
 #include "DocumentReadRequest.hpp"
 #include "DocumentReadThread.hpp"
 #include "FileHandle.hpp"
@@ -13,17 +14,20 @@
 #include "Win32DocumentReader.hpp"
 #include "Win32FileAdapter.hpp"
 #include "Win32Worker.hpp"
+#include "WriteNaming.hpp"
 #include "WrittenFile.hpp"
 
 #include <windows.h>
 #include <winioctl.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <optional>
+#include <semaphore>
 #include <span>
 #include <string>
 #include <string_view>
@@ -138,6 +142,35 @@ void report_skipped(const char *what, DWORD error)
     return finished->document.value().identity;
 }
 
+// 裏の塊の読み（64 MiB を超えるファイルの道）の実体の名前。閾値を 0 にした読み手で、同じ道を
+// 小さなファイルで通す（collect が券の印と名前を添える）。
+[[nodiscard]] Identity chunked_identity(win32::Win32FileAdapter &files, const std::wstring &path)
+{
+    win32::Win32Worker worker;
+    win32::Win32CodePageAdapter code_pages;
+    win32::Win32DocumentReader reads(worker, files, code_pages, 0, 2);
+    std::counting_semaphore<> arrived{0};
+    reads.bind([&arrived] { arrived.release(); });
+    if (reads.request(app::DocumentReadRequest{path_of(path), 4, 1024}).has_value())
+    {
+        return std::nullopt;
+    }
+    for (;;)
+    {
+        arrived.acquire();
+        const auto outcomes = reads.collect();
+        const auto found = std::ranges::find_if(
+            outcomes, [](const app::DocumentReadOutcome &outcome)
+            { return std::holds_alternative<app::DocumentReadFinished>(outcome); });
+        if (found != outcomes.end())
+        {
+            const auto &finished = std::get<app::DocumentReadFinished>(*found);
+            return finished.document.has_value() ? finished.document.value().identity
+                                                 : std::nullopt;
+        }
+    }
+}
+
 [[nodiscard]] bool same(const win32::Win32FileAdapter &files, const Identity &left,
                         const Identity &right)
 {
@@ -149,6 +182,7 @@ void clean()
 {
     DeleteFileW(L"nib-adapter-identity\\real\\long file name.txt");
     DeleteFileW(L"nib-adapter-identity\\real\\saved.txt");
+    DeleteFileW(L"nib-adapter-identity\\real\\quiet.txt");
     DeleteFileW(L"nib-adapter-identity\\hard.txt");
     DeleteFileW(L"nib-adapter-identity\\link.txt");
     RemoveDirectoryW(junction_folder);
@@ -192,12 +226,82 @@ void verify_other_names(Expect expect, win32::Win32FileAdapter &files,
            "the two names of a hard link keep different final paths (separate tabs)");
 }
 
+// 空いているドライブ文字（Z から下へ）。無ければ 0。
+[[nodiscard]] wchar_t free_drive_letter()
+{
+    const DWORD used = GetLogicalDrives();
+    for (wchar_t letter = L'Z'; letter >= L'F'; --letter)
+    {
+        if ((used & (1UL << static_cast<unsigned>(letter - L'A'))) == 0)
+        {
+            return letter;
+        }
+    }
+    return 0;
+}
+
+// subst（DefineDosDeviceW・権限は要らない）のドライブ越しの名前も同じファイル。作ったドライブは
+// 結果に依らず外す。空きの文字が無いか作れなければ理由を出して飛ばす。
+void verify_subst(Expect expect, win32::Win32FileAdapter &files, win32::Win32DocumentReader &reads,
+                  const Identity &plain)
+{
+    const wchar_t letter = free_drive_letter();
+    const std::array<wchar_t, 3> drive{letter, L':', L'\0'};
+    const std::wstring target = absolute(real_folder);
+    if (letter == 0 || DefineDosDeviceW(0, drive.data(), target.c_str()) == 0)
+    {
+        report_skipped("a subst drive", GetLastError());
+        return;
+    }
+    const std::wstring through = std::wstring(drive.data()) + L"\\" + leaf;
+    expect(same(files, read_identity(reads, through), plain),
+           "a path on a subst drive reads as the same file");
+    expect(DefineDosDeviceW(DDD_REMOVE_DEFINITION | DDD_EXACT_MATCH_ON_REMOVE, drive.data(),
+                            target.c_str()) != 0,
+           "the subst drive is removed");
+}
+
+// \\localhost\<ドライブ>$ の管理共有越し（UNC）。開けなければ（管理共有が無い・権限が無い）理由を
+// 出して飛ばす。UNC の最終の実パスは \\localhost\… のままで、ローカルの名前とは同じと見ない（ADR
+// 0056 の 2026-12-18 の追補の残る穴）。ここでは UNC の 2 つの綴りが同じ名前になることを確かめる。
+void verify_unc(Expect expect, win32::Win32FileAdapter &files, win32::Win32DocumentReader &reads,
+                const Identity &plain)
+{
+    const std::wstring real = absolute(std::wstring(real_folder) + L"\\" + leaf);
+    if (real.size() < 3 || real.at(1) != L':')
+    {
+        report_skipped("a UNC path (the test folder is not on a drive letter)", 0);
+        return;
+    }
+    const std::wstring tail = real.substr(2);
+    const std::wstring lower = std::wstring(L"\\\\localhost\\") + real.at(0) + L"$" + tail;
+    const Identity unc = read_identity(reads, lower);
+    if (!unc.has_value())
+    {
+        report_skipped("a UNC path through the localhost admin share", GetLastError());
+        return;
+    }
+    std::wstring upper = lower;
+    CharUpperBuffW(upper.data(), static_cast<DWORD>(upper.size()));
+    expect(same(files, read_identity(reads, upper), unc),
+           "two spellings of one UNC path read as the same file");
+    std::printf("NOTE: the UNC path %s the local path\n",
+                same(files, unc, plain) ? "reads as the same file as" : "stays apart from");
+}
+
 // 保存（一時ファイルのハンドルから作る名前）と外の変更の読み直しも、junction を解いた同じ名前。
 void verify_written_and_reloaded(Expect expect, win32::Win32FileAdapter &files,
                                  win32::Win32DocumentReader &reads)
 {
     const std::wstring through = absolute(std::wstring(junction_folder) + L"\\saved.txt");
-    const auto written = files.write(path_of(through), "saved", app::FileWriteMode::create_new);
+    constexpr std::string_view saved = "saved";
+    // 文書の保存と同じく名前を頼む。頼まない書き（設定・一覧・自動退避）は名前を添えない。
+    const auto written = files.write(path_of(through), std::span<const std::string_view>(&saved, 1),
+                                     app::FileWriteMode::create_new, app::WriteNaming::wanted);
+    const auto unnamed = files.write(path_of(absolute(std::wstring(real_folder) + L"\\quiet.txt")),
+                                     "quiet", app::FileWriteMode::create_new);
+    expect(unnamed.has_value() && !unnamed.value().identity.has_value(),
+           "a write that does not ask for the name reads no name");
     const Identity read_back =
         read_identity(reads, absolute(std::wstring(real_folder) + L"\\saved.txt"));
     expect(written.has_value() && same(files, written.value().identity, read_back),
@@ -240,7 +344,13 @@ void verify_final_paths(Expect expect, win32::Win32FileAdapter &files)
                     plain),
                "a path through a junction reads as the same file");
         verify_written_and_reloaded(expect, files, reads);
+        expect(same(files,
+                    chunked_identity(files, absolute(std::wstring(junction_folder) + L"\\" + leaf)),
+                    plain),
+               "the chunked read on the worker names the same file through a junction");
     }
+    verify_subst(expect, files, reads, plain);
+    verify_unc(expect, files, reads, plain);
     verify_other_names(expect, files, reads, plain);
     clean();
 }

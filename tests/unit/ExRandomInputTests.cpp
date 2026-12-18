@@ -103,11 +103,11 @@ class CountedFiles final : public app::FilePort
     }
 
     [[nodiscard]] std::expected<nenenib::application::WrittenFile, FileFailure>
-    write(const FilePath &path, std::span<const std::string_view> parts,
-          FileWriteMode mode) override
+    write(const FilePath &path, std::span<const std::string_view> parts, FileWriteMode mode,
+          WriteNaming naming) override
     {
         ++writes_;
-        return inner_->write(path, parts, mode);
+        return inner_->write(path, parts, mode, naming);
     }
 
     [[nodiscard]] std::expected<FilePath, FileFailure> resolve(const FilePath &path) override
