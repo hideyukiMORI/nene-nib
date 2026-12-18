@@ -1,4 +1,3 @@
-#include "AbbreviationAsk.hpp"
 #include "CompletionEdits.hpp"
 #include "EditorController.hpp"
 #include "EditorControllerDetail.hpp"
@@ -27,6 +26,7 @@
 #include "EmmetTabPlace.hpp"
 #include "EmmetTabRequest.hpp"
 #include "FeatureCosts.hpp"
+#include "GiantLineWindow.hpp"
 #include "HtmlToMarkdown.hpp"
 #include "KeyMap.hpp"
 #include "KeyMapPass.hpp"
@@ -380,14 +380,22 @@ using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
 
 // Tab の切り出し（#2366・ADR 0201 の 2026-12-18 の追補 3）。遡る字は窓の手前の最大
 // emmet_tab_backtrack_limit バイト（行をまたぐ）、後ろの字はキャレットから行の終わりの手前まで。
-[[nodiscard]] std::optional<EmmetSpan> emmet_tab_span_of(const EditorState &state,
-                                                         core::EmmetSyntax syntax,
-                                                         core::EmmetTabPlace place, bool strict)
+// 場所は text と置いて決め、字句器の場所は取れた後に呼び出し元が見る（text のほかの場所は既定でも
+// 厳しい線でも断るので、答えは場所を先に渡したときと同じ）。キャレットの左が空か空白なら遡りの字
+// を写さない。
+using EmmetTabTake = std::pair<EmmetWindow, core::EmmetTabClaim>;
+
+[[nodiscard]] std::optional<EmmetTabTake> emmet_tab_take(const EditorState &state,
+                                                         core::EmmetSyntax syntax, bool strict)
 {
+    EmmetWindow window = emmet_window(state);
+    if (window.second.empty() || window.second.back() == ' ' || window.second.back() == '\t')
+    {
+        return std::nullopt;
+    }
     const core::TextBuffer &text = state.text();
     const core::Offset caret = state.selection().caret;
     const core::LineNumber line = text.line_containing(caret);
-    const EmmetWindow window = emmet_window(state);
     const std::size_t back = window.first - std::min(window.first, core::emmet_tab_backtrack_limit);
     const std::string earlier = text.text_range(core::Offset{back}, core::Offset{window.first});
     const core::Offset line_end = text.line_end(line);
@@ -395,12 +403,12 @@ using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
         text.text_range(caret, core::Offset{std::min(line_end.value, caret.value + 1)});
     const auto claim = core::emmet_tab_claim(
         core::EmmetTabRequest{earlier, window.second, window.first == text.line_start(line).value,
-                              after, syntax, place, strict});
+                              after, syntax, core::EmmetTabPlace::text, strict});
     if (!claim.has_value())
     {
         return std::nullopt;
     }
-    return emmet_span_at(state, syntax, window, claim.value());
+    return EmmetTabTake{std::move(window), claim.value()};
 }
 
 // 編集で行がずれたマーク（ADR 0152 の決定 6）の選択肢ごとの 1 つ。行をその場で書き換えた置き換え
@@ -1408,13 +1416,11 @@ void EditorController::accept(const InsertDateTime &)
     std::unreachable();
 }
 
-void EditorController::accept(const ExpandAbbreviation &intent)
+void EditorController::accept(const ExpandAbbreviation &)
 {
     // 変換中は IME の確定を待つ。入力行が開いていれば本文に触れない（一覧から選んだ後は閉じてい
-    // る）。鍵（通常モードの Ctrl+E・#2366）は鍵で広げる言語でスイッチ emmet がオンのときだけで、
-    // ほかは今までどおり何もしない（知らせも出さない）。
-    if (state_.composition().has_value() || command_line_active() ||
-        (intent.ask == AbbreviationAsk::key && !emmet_key_language()))
+    // る）。
+    if (state_.composition().has_value() || command_line_active())
     {
         return;
     }
@@ -1478,16 +1484,25 @@ void EditorController::expand_emmet(core::OffsetRange range, const core::EmmetEx
 std::optional<std::pair<core::OffsetRange, core::EmmetExpansion>>
 EditorController::emmet_tab_span() const
 {
+    // 安い断り（スイッチ・言語・選択・巨大な行）を先に、字句器は記法が取れた後に 1 回だけ。巨大な
+    // 行は場所を見分けられないので Tab では広げない（F1 と Ctrl+E は広げる・#2366 の決め 5）。
     const core::EditorSettings &settings = state_.settings();
     const auto syntax = emmet_syntax_of(state_.language());
     if (!syntax.has_value() || state_.mode() != core::EditMode::ordinary ||
         core::has_selection(state_.selection()) || !emmet_key_language() ||
-        !core::feature_enabled(settings, core::EditorFeature::emmet_tab))
+        !core::feature_enabled(settings, core::EditorFeature::emmet_tab) ||
+        giant_line_index(state_.text(), state_.text().line_containing(state_.selection().caret)) !=
+            nullptr)
     {
         return std::nullopt;
     }
-    return emmet_tab_span_of(state_, syntax.value(), emmet_tab_place(),
-                             core::feature_enabled(settings, core::EditorFeature::emmet_strict));
+    const auto take = emmet_tab_take(
+        state_, syntax.value(), core::feature_enabled(settings, core::EditorFeature::emmet_strict));
+    if (!take.has_value() || emmet_tab_place() != core::EmmetTabPlace::text)
+    {
+        return std::nullopt;
+    }
+    return emmet_span_at(state_, syntax.value(), take.value().first, take.value().second);
 }
 
 // 通常モードの Tab（#2366）。広げたら穴埋めが始まり、次の Tab は跳び先へ（段 2a）。
@@ -1514,6 +1529,11 @@ bool EditorController::emmet_comes_first() const
     const auto span = emmet_tab_span();
     return span.has_value() && core::emmet_symbolic(state_.text().text_range(
                                    span.value().first.begin, span.value().first.end));
+}
+
+bool EditorController::takes_operation_key(core::EditorOperation operation) const noexcept
+{
+    return operation != core::EditorOperation::expand_abbreviation || emmet_key_language();
 }
 
 bool EditorController::emmet_key_language() const noexcept

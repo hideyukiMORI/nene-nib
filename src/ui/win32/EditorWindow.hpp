@@ -780,9 +780,6 @@ class EditorWindow final
     std::int32_t explorer_wheel_remainder_ = 0;
     // 面の上で左を押して、まだ離していない（離したときにだけ PointExplorer の released を送る）。
     bool explorer_pressed_ = false;
-    // 操作の鍵（press_key の操作の表の道）から run_operation を流している間だけ立つ。Emmet の展開が
-    // 頼んだ口（一覧か Ctrl+E の鍵か・#2366）を意図に添えるためだけに読む。
-    bool running_operation_key_ = false;
     // 境を押してから離すまで（D78）。値は押した点と面の右端のずれ（物理画素）で、動かした点から
     // ずれを引いた所を面の右端にする。grab_x は押した点の x（同じ点の WM_MOUSEMOVE を幅の変更に
     // しない）、dragged は最後に送った幅（DIP・捕まえを失ったときに離したのと同じに送る）。

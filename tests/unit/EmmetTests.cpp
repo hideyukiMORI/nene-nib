@@ -879,7 +879,7 @@ void verify_ordinary_expansion()
     open_at(editing, html_path, "\n");
     auto &controller = editing.controller();
     applied(controller, app::InsertText{"ul>li*2"});
-    applied(controller, app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(controller, app::ExpandAbbreviation{});
     applied(controller, app::InsertText{"x"});
     expect(saved(editing, html_path) == "<ul>\n\t<li>x</li>\n\t<li></li>\n</ul>\n",
            "the abbreviation becomes the HTML and the caret stops inside the first empty element");
@@ -896,14 +896,14 @@ void verify_placeholder_and_end()
     open_at(editing, html_path, "\n");
     auto &controller = editing.controller();
     applied(controller, app::InsertText{"input"});
-    applied(controller, app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(controller, app::ExpandAbbreviation{});
     applied(controller, app::InsertText{"email"});
     expect(saved(editing, html_path) == "<input type=\"email\">\n",
            "the placeholder is selected, so typing replaces it");
     Editing ending;
     open_at(ending, xml_path, "\n");
     applied(ending.controller(), app::InsertText{"br"});
-    applied(ending.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(ending.controller(), app::ExpandAbbreviation{});
     applied(ending.controller(), app::InsertText{"x"});
     expect(saved(ending, xml_path) == "<br/>x\n",
            "XML closes an empty element with /> and an expansion without a tab stop ends the caret "
@@ -919,7 +919,7 @@ void verify_vim_insert_layout()
     applied(controller, app::SelectEditMode{core::EditMode::vim});
     static_cast<void>(run_ex(controller, "set sw=2 et"));
     vim_replay(controller, "A");
-    applied(controller, app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(controller, app::ExpandAbbreviation{});
     vim_replay(controller, "x<Esc>");
     expect(saved(editing, html_path) == "  <div><ul>\r\n    <li>x</li>\r\n  </ul>\r\n",
            "the expansion keeps the line's indent, indents by shiftwidth and uses the document's "
@@ -934,7 +934,7 @@ void verify_vim_insert_undo()
     auto &controller = editing.controller();
     applied(controller, app::SelectEditMode{core::EditMode::vim});
     vim_replay(controller, "A");
-    applied(controller, app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(controller, app::ExpandAbbreviation{});
     vim_replay(controller, "<Esc>");
     const bool expanded_first = vim_body(controller.frame()) == "<ul>\n\t<li></li>\n</ul>\n";
     vim_replay(controller, "u");
@@ -951,7 +951,7 @@ void verify_window_head()
     open_at(longer, html_path, "b" + whole + "\n");
     applied(longer.controller(), app::SelectEditMode{core::EditMode::vim});
     vim_replay(longer.controller(), "A");
-    applied(longer.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(longer.controller(), app::ExpandAbbreviation{});
     expect(vim_body(longer.controller().frame()) == "b" + whole + "\n" &&
                notice(longer) == "キャレットの左に展開できる省略記法がありません",
            "a run that reaches the head of the window is refused");
@@ -959,7 +959,7 @@ void verify_window_head()
     open_at(fitting, html_path, whole + "\n");
     applied(fitting.controller(), app::SelectEditMode{core::EditMode::vim});
     vim_replay(fitting.controller(), "A");
-    applied(fitting.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(fitting.controller(), app::ExpandAbbreviation{});
     expect(vim_body(fitting.controller().frame()) == "<" + whole + "></" + whole + ">\n",
            "a run that starts at the line start and fits the window expands");
 }
@@ -972,7 +972,7 @@ void verify_refusals()
     open_at(vim, html_path, "ul>li\n");
     applied(vim.controller(), app::SelectEditMode{core::EditMode::vim});
     vim_replay(vim.controller(), "d");
-    applied(vim.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(vim.controller(), app::ExpandAbbreviation{});
     expect(vim_body(vim.controller().frame()) == "ul>li\n" &&
                notice(vim) == "INSERT モードで選んでください" &&
                !vim.controller().vim_state().pending.has_value(),
@@ -981,21 +981,21 @@ void verify_refusals()
     open_at(selected, html_path, "\n");
     applied(selected.controller(), app::InsertText{"ul>li"});
     applied(selected.controller(), app::SelectAll{});
-    applied(selected.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(selected.controller(), app::ExpandAbbreviation{});
     expect(notice(selected) == "選択を外してから展開してください" &&
                saved(selected, html_path) == "ul>li\n",
            "a selection is refused in stage 1");
     Editing plain;
     open_at(plain, text_path, "\n");
     applied(plain.controller(), app::InsertText{"ul>li"});
-    applied(plain.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(plain.controller(), app::ExpandAbbreviation{});
     expect(notice(plain) == "この言語では Emmet の省略記法を展開できません" &&
                saved(plain, text_path) == "ul>li\n",
            "a language outside the table is refused");
     Editing unreadable;
     open_at(unreadable, html_path, "\n");
     applied(unreadable.controller(), app::InsertText{"div) "});
-    applied(unreadable.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(unreadable.controller(), app::ExpandAbbreviation{});
     expect(notice(unreadable) == "キャレットの左に展開できる省略記法がありません" &&
                saved(unreadable, html_path) == "div) \n",
            "nothing to expand left of the caret is said in one line");

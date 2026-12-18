@@ -135,9 +135,9 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
 }
 
 // Tab の Emmet が読むキャレットの所の字句の場所（#2366・ADR 0201 の 2026-12-18 の追補 3）。行頭から
-// キャレットまでを字句器へ通した後の状態で、コメント・`<script>` `<style>` の中身と CDATA・PHP の
-// コードを見分け、そのほかはキャレットの直前の字の役割（引用符の中とコメント）を語の打ち始めの面
-// と同じ quick_suggest_quiet で見る。
+// キャレットまでを字句器へ 1 回通した後の状態で、コメント・`<script>` `<style>` の中身と CDATA・
+// PHP のコードを見分ける。属性の値と開きタグの中は core の emmet_tab_claim が遡りで見る。呼ぶのは
+// 安い断り（スイッチ・言語・選択・巨大な行・記法が無い）の後だけ。
 core::EmmetTabPlace EditorController::emmet_tab_place() const
 {
     const core::Language language = walked_language(state_);
@@ -149,20 +149,9 @@ core::EmmetTabPlace EditorController::emmet_tab_place() const
     {
         return core::EmmetTabPlace::text;
     }
-    const core::Offset start = text.line_start(line);
-    const std::string body = text.text_range(start, text.line_end(line));
-    const std::string_view head =
-        std::string_view{body}.substr(0, std::min(body.size(), caret.value - start.value));
-    const core::EmmetTabPlace place =
-        lexed_place(language, core::lex_line(language, begin.value(), head).out);
-    if (place != core::EmmetTabPlace::text || head.empty())
-    {
-        return place;
-    }
-    const core::Column column{core::code_point_count(head)};
-    return core::quick_suggest_quiet(core::lex_line(language, begin.value(), body).spans, column)
-               ? core::EmmetTabPlace::quoted
-               : core::EmmetTabPlace::text;
+    ++emmet_place_lexes_;
+    const std::string head = text.text_range(text.line_start(line), caret);
+    return lexed_place(language, core::lex_line(language, begin.value(), head).out);
 }
 
 // 前方一致の行（core::completion_matches が列の頭に並べる）が 1 つだけで、それが打った名前と同じ

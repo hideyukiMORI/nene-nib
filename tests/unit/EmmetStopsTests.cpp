@@ -163,7 +163,7 @@ void pressed(Editing &editing, std::string_view keys)
 
 void expand(Editing &editing)
 {
-    applied(editing.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(editing.controller(), app::ExpandAbbreviation{});
 }
 
 void tab(Editing &editing, bool back)

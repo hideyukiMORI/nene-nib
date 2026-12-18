@@ -390,6 +390,16 @@ class EditorController final
     {
         return completion_notes_made_;
     }
+    // 操作の鍵をこの操作に渡すか（#2366）。偽は鍵の口で今は何もしない操作で、窓は表に無い鍵と
+    // 同じに後ろへ流し、意図を送らない（Ctrl+E の Emmet は鍵で広げる言語でスイッチ emmet が
+    // オンのときだけ・F1 の一覧からはいつでも）。
+    [[nodiscard]] bool takes_operation_key(core::EditorOperation operation) const noexcept;
+    // Tab の Emmet が場所を見るために行を字句器へ通した回数（#2366・試験が「安い断りの後だけ・
+    // 1 回」を数える）。
+    [[nodiscard]] std::size_t emmet_place_lexes() const noexcept
+    {
+        return emmet_place_lexes_;
+    }
     // key で確定する候補の確定が本文を変えるか（面が見えていなければ偽・#1844 の L1）。
     // 窓が Enter と Tab を面へ送るかを決める安い読みで、偽なら窓は面を閉じて鍵を本文へ通す。
     // 打鍵で自動に開いて使う人がまだ選んでいない面の Enter は偽（#1971）。
@@ -2206,7 +2216,8 @@ class EditorController final
     // 本）。字句器の無い言語と巨大な行は 値なし。
     [[nodiscard]] std::optional<core::LexState> line_lex_begin(core::Language language,
                                                                core::LineNumber line) const;
-    // キャレットの所の字句の場所（Tab の Emmet・#2366）。字句器の無い言語・巨大な行は text。
+    // キャレットの所の字句の場所（Tab の Emmet・#2366）。行頭からキャレットまでを字句器へ 1 回
+    // 通す。字句器の無い言語は text（巨大な行は呼ぶ前に断る）。
     [[nodiscard]] core::EmmetTabPlace emmet_tab_place() const;
     // 打ち始めの面で、候補が打った語と同じ綴りの 1 つだけになったか（出さない・#2257）。
     // 答えを待たないなら閉じ（lives）、isIncomplete の出し直しを待つ間は隠す（shows）。
@@ -3178,6 +3189,7 @@ class EditorController final
     std::pair<core::Language, core::DisplayLanguage> completion_note_languages_{
         core::Language::plain, core::DisplayLanguage::japanese};
     std::size_t completion_notes_made_ = 0;
+    mutable std::size_t emmet_place_lexes_ = 0;
     // 穴埋めの途中の状態（ADR 0200 の 2026-12-11 の追補・#2258）。
     std::optional<SnippetSession> snippet_;
     // 補完の追加の編集つきの確定を当てている間だけ真（follow_snippet が編集 1 つずつ写す・#2266）。

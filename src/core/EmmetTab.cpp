@@ -5,6 +5,7 @@
 #include "EmmetTags.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -172,6 +173,49 @@ namespace
     return letter == '<' ? std::optional{!found_space} : std::nullopt;
 }
 
+// 最後のタグの頭（`<` の後ろに英字か `/`・`\` で逃がした `<` は除く）。無ければ値なし。
+[[nodiscard]] std::optional<std::size_t> last_tag_head(std::string_view text) noexcept
+{
+    for (std::size_t at = text.size(); at > 1; --at)
+    {
+        if (text[at - 2] == '<' && (is_letter(text[at - 1]) || text[at - 1] == '/') &&
+            (at < 3 || text[at - 3] != '\\'))
+        {
+            return at - 2;
+        }
+    }
+    return std::nullopt;
+}
+
+// 開きタグの中か（属性の名前と値・行をまたぐタグも）。VS Code はキャレットが開きタグの終わりと閉じ
+// タグの始まりの間に無ければ断る（HTML の木）。Nib は最後のタグの頭から引用符を数えて読み、引用符の
+// 外の `>` に会わずに終われば中とする（属性の値の中の `>` で遡りが止まらないように）。
+[[nodiscard]] bool inside_open_tag(std::string_view text) noexcept
+{
+    const auto head = last_tag_head(text);
+    if (!head.has_value())
+    {
+        return false;
+    }
+    char quote = '\0';
+    for (const char letter : text.substr(head.value()))
+    {
+        if (quote != '\0')
+        {
+            quote = letter == quote ? '\0' : quote;
+        }
+        else if (letter == '"' || letter == '\'')
+        {
+            quote = letter;
+        }
+        else if (letter == '>')
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 // `isValidLocationForEmmetAbbreviation` の HTML の枝の遡り。text は省略記法の手前の字で、最後の
 // `<` か `>`（`\` で逃がしたもの・`<?`・`=>` を除く）まで遡り、`<` の前に空白があればタグの中。
 [[nodiscard]] bool location_valid(std::string_view text) noexcept
@@ -181,7 +225,9 @@ namespace
     {
         return true;
     }
-    if (text.back() == '<')
+    // `<?php` `<?xml` の `<?` の直後（処理命令の名前）と開きタグの中は広げない（#2366 の決め
+    // 1・6）。
+    if (text.back() == '<' || text.ends_with("<?") || inside_open_tag(text))
     {
         return false;
     }
@@ -236,8 +282,7 @@ namespace
 [[nodiscard]] bool strict_claims(const EmmetTabRequest &request, const EmmetTabClaim &claim)
 {
     const std::string_view before = request.before;
-    if (request.place != EmmetTabPlace::text ||
-        !(request.after.empty() || contains(" \t\r<", request.after.front())))
+    if (!(request.after.empty() || contains(" \t\r<", request.after.front())))
     {
         return false;
     }
@@ -247,7 +292,14 @@ namespace
     {
         return false;
     }
+    // 記号で終わる形（名前の無いクラスや
+    // id・続きの無い演算子）は文の句点と見分けられないので広げない （`<p>Thanks.|`・#2366 の決め
+    // 2）。
     const std::string_view abbreviation = before.substr(claim.abbreviation);
+    if (contains(".#>+^*@([{", abbreviation.back()))
+    {
+        return false;
+    }
     return emmet_symbolic(abbreviation) || strict_name(abbreviation, request.syntax, after_tag);
 }
 } // namespace
@@ -256,7 +308,7 @@ std::optional<EmmetTabClaim> emmet_tab_claim(const EmmetTabRequest &request)
 {
     const std::string_view before = request.before;
     if (before.empty() || before.back() == ' ' || before.back() == '\t' ||
-        request.place == EmmetTabPlace::comment || request.place == EmmetTabPlace::embedded)
+        request.place != EmmetTabPlace::text)
     {
         return std::nullopt;
     }

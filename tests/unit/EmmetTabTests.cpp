@@ -4,12 +4,14 @@
 // 通りで 試す。広げる行は F1 の展開と同じ本文、広げない行は `features=no_emmettab` の Tab
 // と同じ本文（ 1 バイトも変えない）を期待値にする。順（面 → 穴埋め → prefix → Emmet →
 // 字下げ）・undo 1 回・ IME の変換中・格子表示・選択・複数行・スイッチと Ctrl+E も見る。
-#include "AbbreviationAsk.hpp"
 #include "Column.hpp"
 #include "CompletionCommitKey.hpp"
 #include "ComposeText.hpp"
+#include "DisplayForm.hpp"
 #include "Editing.hpp"
+#include "EditorController.hpp"
 #include "EditorFeature.hpp"
+#include "EditorOperation.hpp"
 #include "EditorSettings.hpp"
 #include "EmmetSyntax.hpp"
 #include "EmmetTab.hpp"
@@ -19,19 +21,23 @@
 #include "ExpandAbbreviation.hpp"
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
+#include "GiantLine.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
 #include "IndentShift.hpp"
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
+#include "Offset.hpp"
 #include "OpenCompletion.hpp"
 #include "OpenDocument.hpp"
 #include "PlaceCaret.hpp"
 #include "Scopes.hpp"
 #include "SelectAll.hpp"
+#include "SelectDisplay.hpp"
 #include "SelectionAnchoring.hpp"
 #include "ShiftIndent.hpp"
 #include "TestSupport.hpp"
+#include "TextBuffer.hpp"
 #include "TextPosition.hpp"
 #include "UserSnippetBook.hpp"
 #include "UserSnippetRead.hpp"
@@ -96,8 +102,8 @@ constexpr std::array table_cases{
     TabCase{13, html_path, "<!-- ul>li|\n", indent, indent},
     TabCase{14, html_path, "    |\n", indent, indent},
     TabCase{16, html_path, "di|v\n", expand, indent},
-    TabCase{17, php_path, "<?php if ($a) { echo|\n", expand, indent},
-    TabCase{18, php_path, "<?php header|\n", expand, indent},
+    TabCase{17, php_path, "<?php if ($a) { echo|\n", indent, indent},
+    TabCase{18, php_path, "<?php header|\n", indent, indent},
     TabCase{19, php_path, "<?php $a = 1; ?>\nul>li|\n", expand, expand},
     TabCase{20, xml_path, "item|\n", expand, expand},
     TabCase{21, xml_path, "<name>value|\n", expand, indent},
@@ -114,6 +120,20 @@ constexpr std::array table_cases{
     TabCase{108, text_path, "div|\n", indent, indent},
     TabCase{109, html_path, "<div>\n\tp|\n</div>\n", expand, expand},
     TabCase{110, html_path, "a => b|\n", expand, indent},
+    // レビュー（#2377）の場面: 属性の値の中の `>`・行をまたぐ開きタグ・句点で終わる文・PHP の
+    // コード（`<?php` の直後・行をまたぐコード・コメント）・`<!--` の直後。
+    TabCase{111, html_path, "<div v-if=\"n > 0\" class=\"foo|\n", indent, indent},
+    TabCase{112, html_path, "<button x-show=\"count > 0\" @click=\"open|\n", indent, indent},
+    TabCase{113, html_path, "<a title=\"x>y\" href=\"foo|\n", indent, indent},
+    TabCase{114, html_path, "<div\n  v-if=\"n > 0\"\n  cl|\n", indent, indent},
+    TabCase{115, html_path, "<div title=\"a>b\">ul|\n", expand, expand},
+    TabCase{116, html_path, "<p>Thanks.|\n", expand, indent},
+    TabCase{117, html_path, "<p>end.|\n", expand, indent},
+    TabCase{118, html_path, "Note.|\n", expand, indent},
+    TabCase{119, php_path, "<?php|\n", indent, indent},
+    TabCase{120, php_path, "<?php\nif ($a) {\n} else|\n", indent, indent},
+    TabCase{121, php_path, "<?php // ul>li|\n", indent, indent},
+    TabCase{122, html_path, "<!--note|\n", indent, indent},
 };
 
 [[nodiscard]] SettingsReading with_features(std::initializer_list<std::string_view> names)
@@ -186,7 +206,7 @@ void tab(Editing &editing)
 {
     Editing editing;
     opened(editing, path, marked);
-    applied(editing.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
+    applied(editing.controller(), app::ExpandAbbreviation{});
     return body(editing);
 }
 
@@ -234,6 +254,15 @@ void verify_angle_and_markdown()
                tabbed({"emmetmarkdown", "no_emmet"}, markdown_path, "div|\n") ==
                    tabbed({}, markdown_path, "div|\n"),
            "Markdown expands with Tab only with emmetmarkdown (and emmet) on");
+    // emmetmarkdown をオンにした既定は VS Code と同じく文の語も広げる（厳しくしたい人は
+    // emmetstrict）。
+    expect(tabbed({"emmetmarkdown"}, markdown_path, "# Title|\n") ==
+                   listed(markdown_path, "# Title|\n") &&
+               tabbed({"emmetmarkdown"}, markdown_path, "Some text here|\n") ==
+                   listed(markdown_path, "Some text here|\n") &&
+               tabbed({"emmetmarkdown", "emmetstrict"}, markdown_path, "Some text here|\n") ==
+                   tabbed({"no_emmettab"}, markdown_path, "Some text here|\n"),
+           "with emmetmarkdown the default Tab expands a word of a sentence like VS Code");
 }
 
 // 広げた後: undo 1 回で戻る・穴埋めが始まり次の Tab は跳び先へ（穴埋めが Emmet より先）。
@@ -336,34 +365,102 @@ void verify_order()
            "with emmetfirst a plain word still commits the completion list");
 }
 
-// Ctrl+E（鍵の口）: 鍵で広げる言語でスイッチ emmet がオンのときだけ広げ、ほかは何もしない（知らせ
-// も出さない）。F1 の一覧はスイッチに依らない。
+// Ctrl+E（鍵の口）: 鍵で広げる言語でスイッチ emmet がオンのときだけ窓が意図を送り、ほかは表に無い
+// 鍵と同じ（意図を送らないので、出ていた知らせも本文もそのまま）。F1 の一覧はスイッチに依らない。
 void verify_control_e()
 {
     const auto pressed = [](std::initializer_list<std::string_view> features, std::string_view path,
-                            std::string_view marked, app::AbbreviationAsk ask)
+                            std::string_view marked)
     {
         Editing editing(with_features(features));
         opened(editing, path, marked);
-        applied(editing.controller(), app::ExpandAbbreviation{ask});
+        // 窓の press_key と同じ判定（controller の問いの 1 本）。
+        if (editing.controller().takes_operation_key(core::EditorOperation::expand_abbreviation))
+        {
+            applied(editing.controller(), app::ExpandAbbreviation{});
+        }
         const auto &message = editing.controller().frame().command_message;
         return std::pair{body(editing), message.has_value()};
     };
-    const auto key = app::AbbreviationAsk::key;
-    expect(pressed({}, html_path, "<p>Use a|\n", key) ==
+    expect(pressed({}, html_path, "<p>Use a|\n") ==
                    std::pair{std::string("<p>Use <a href=\"\"></a>\n"), false} &&
-               pressed({"emmetstrict", "no_emmettab"}, html_path, "hello|\n", key).first ==
+               pressed({"emmetstrict", "no_emmettab"}, html_path, "hello|\n").first ==
                    "<hello></hello>\n",
            "Ctrl+E expands without the Tab line and without the Tab switch");
-    expect(pressed({}, text_path, "div|\n", key) == std::pair{std::string("div\n"), false} &&
-               pressed({}, markdown_path, "div|\n", key) ==
-                   std::pair{std::string("div\n"), false} &&
-               pressed({"no_emmet"}, html_path, "div|\n", key) ==
-                   std::pair{std::string("div\n"), false},
+    expect(pressed({}, text_path, "div|\n") == std::pair{std::string("div\n"), false} &&
+               pressed({}, markdown_path, "div|\n") == std::pair{std::string("div\n"), false} &&
+               pressed({"no_emmet"}, html_path, "div|\n") == std::pair{std::string("div\n"), false},
            "Ctrl+E outside the key languages or with emmet off does nothing and says nothing");
-    expect(pressed({"no_emmet"}, html_path, "div|\n", app::AbbreviationAsk::listed).first ==
-               "<div></div>\n",
-           "the F1 command still expands with emmet off");
+    // 出ていた知らせ（F1 の一覧から選んで断られた 1 行）は、対象でない言語の Ctrl+E の後も残る。
+    Editing noticed;
+    opened(noticed, text_path, "div|\n");
+    applied(noticed.controller(), app::ExpandAbbreviation{});
+    const auto notice_of = [](app::EditorController &controller)
+    {
+        const auto &message = controller.frame().command_message;
+        return message.has_value() ? std::string(message.value().text()) : std::string{};
+    };
+    const std::string before = notice_of(noticed.controller());
+    const bool sent =
+        noticed.controller().takes_operation_key(core::EditorOperation::expand_abbreviation);
+    expect(!before.empty() && !sent && notice_of(noticed.controller()) == before &&
+               noticed.controller().takes_operation_key(core::EditorOperation::save),
+           "outside the key languages Ctrl+E sends no intent and the shown notice stays");
+    expect(
+        listed(html_path, "div|\n") == "<div></div>\n" &&
+            []
+            {
+                Editing off(with_features({"no_emmet"}));
+                opened(off, html_path, "div|\n");
+                applied(off.controller(), app::ExpandAbbreviation{});
+                return body(off) == "<div></div>\n";
+            }(),
+        "the F1 command still expands with emmet off");
+}
+
+// 安い断りの後だけ字句器を 1 回（#2377 のレビュー 4）: 行頭の字下げ・空白の後・記法の無い Tab は
+// 字句器を通さず、取れる記法の Tab は 1 回だけ。巨大な行は Tab で広げない（F1 は広げる・決め 5）。
+void verify_tab_cost()
+{
+    const auto lexes = [](std::string_view marked)
+    {
+        Editing editing;
+        opened(editing, html_path, marked);
+        const std::size_t first = editing.controller().emmet_place_lexes();
+        tab(editing);
+        return editing.controller().emmet_place_lexes() - first;
+    };
+    expect(lexes("    |\n") == 0U && lexes("|\n") == 0U && lexes("div |\n") == 0U &&
+               lexes("(foo)|\n") == 0U && lexes("div|\n") == 1U,
+           "the Tab reads the lexer once and only after the cheap refusals");
+    const std::string giant = "<!--\n" + std::string(core::giant_line_threshold + 10, 'q') + " div";
+    const core::TextPosition end{core::LineNumber{2},
+                                 core::Column{core::giant_line_threshold + 10 + 5}};
+    const auto on_giant =
+        [&giant, &end](std::initializer_list<std::string_view> features, bool by_tab)
+    {
+        Editing editing(with_features(features));
+        editing.files().hold_at(std::string(html_path), Bytes{giant});
+        applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+        applied(editing.controller(), app::OpenDocument{core::FilePath::parse(html_path).value()});
+        static_cast<void>(editing.controller().apply(app::SelectDisplay{core::DisplayForm::text}));
+        applied(editing.controller(), app::PlaceCaret{end, core::SelectionAnchoring::collapse});
+        if (by_tab)
+        {
+            tab(editing);
+        }
+        else
+        {
+            applied(editing.controller(), app::ExpandAbbreviation{});
+        }
+        const core::TextBuffer &text = editing.controller().text();
+        const std::size_t size = text.size_bytes();
+        return text.text_range(core::Offset{size - std::min<std::size_t>(size, 16U)},
+                               core::Offset{size});
+    };
+    expect(on_giant({}, true) == on_giant({"no_emmettab"}, true) &&
+               on_giant({}, false).ends_with("<div></div>"),
+           "on a giant line Tab does not expand and the F1 command still does");
 }
 
 // 純関数の線の見本（controller を通さない・遡りの上限と `\` で逃がした `<`）。
@@ -379,6 +476,9 @@ void verify_pure_line()
     const std::string far = "<p " + std::string(core::emmet_tab_backtrack_limit, 'x') + " ";
     expect(!claims("", "<p x a") && claims(far, "a") && claims("", "\\<p x a"),
            "the location check walks back to an unescaped < within the VS Code limit");
+    expect(!claims("<div v-if=\"n > 0\"\n  ", "cl") && claims("<div title=\"a>b\">", "ul") &&
+               !claims("", "<?php") && !claims("<?", "xml"),
+           "an open tag over lines and the name right after <? do not expand");
     expect(core::emmet_symbolic("ul>li") && core::emmet_symbolic(".a") &&
                !core::emmet_symbolic("my-card") && !core::emmet_symbolic("a:link"),
            "symbols are > + ^ * ( ) . # [ ] { } $ @ !");
@@ -393,6 +493,7 @@ void verify_emmet_tab()
     verify_quiet_states();
     verify_order();
     verify_control_e();
+    verify_tab_cost();
     verify_pure_line();
 }
 } // namespace nenenib::tests
