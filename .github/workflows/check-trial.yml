@@ -1,0 +1,155 @@
+# #2393 trial only (never merged): the PR head check.yml, started by push. The check job drops only the
+# PR record step (it needs the merge inputs); build-and-test and tidy are verbatim.
+name: Check trial (#2393)
+
+on:
+  push:
+    branches: [ci/1753-ci-time-experiment]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+
+jobs:
+  check:
+    name: check
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      # #568: 規約の検査より先に conformance の自己テストを回し、契約の遅れ（#554）を merge 前に止める。
+      - name: Conformance self-tests
+        shell: pwsh
+        run: |
+          python eng/test-conformance.py
+          exit $LASTEXITCODE
+      # #648: 木そのものの検査（CNF-001〜012・build dir 無しの字句と名前）。自己テストだけでは木の違反を止めない。
+      # 違反の文言は日本語を含み得る。windows-2022 の stdout は cp1252 なので UTF-8 に固定する（#94）。
+      - name: Conformance (tree)
+        env:
+          PYTHONUTF8: '1'
+        shell: pwsh
+        run: |
+          python eng/conformance.py
+          exit $LASTEXITCODE
+      # 実装の検証結果は PR に記録し、入力が不変なら再利用する（ADR 0021）。
+      # 正典の merge-pr.py が非文書変更のマージ直前だけ起動する（ADR 0118）。
+  # ADR 0136: PR の最終 HEAD が製品としてビルドでき、単体テストが通ることの機械の裏付け。
+  # 構成は Release 1 つ（実機のゲートの Release の段と同じ命令）。Debug と速さは実機のまま。
+  # clang-tidy はこの job では掛けず、並ぶ job `tidy` が同じ行の集合を 3 つに分けて回す（ADR 0136 の 2026-12-18 の追補・#2393）。
+  # 道具は速さの計測の workflow の Release の段と同じく toolchain.ps1 が整えて版を照合する。
+  # env は step ごとに切れるので、各 step で toolchain.ps1 を読み直す。
+  build-and-test:
+    name: build-and-test
+    runs-on: windows-2022
+    # #1752: Release の全 target のビルドだけで 25〜44 分かかり、45 分で切れた。待つ時間だけを上げる。
+    # #2390: 1 か月後は 67〜89 分で、90 分でも切れた。縮める調べは #1753。tidy を外した形は 17〜21 分（#2393）。
+    # 上限は入った後の実績を見てから別の Issue で下げる。
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      # #1057: 整形の検査（QLT-004）は eng/format-check.ps1 の 1 本で、手元の全件ゲートと同じものを呼ぶ。
+      # clang-format 19.1.5 は clang-cl と同じ VS の LLVM から来て、版は toolchain.ps1 が照合する（ADR 0136 の決定 8）。
+      - name: Formatting (QLT-004)
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File ./eng/format-check.ps1
+          exit $LASTEXITCODE
+      - name: Configure Release
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          # eng/symbols.py reads the static libraries from the CMake File API reply (ADR 0136 addendum, #1024).
+          New-Item -ItemType Directory -Force -Path build-release/.cmake/api/v1/query | Out-Null
+          New-Item -ItemType File -Force -Path build-release/.cmake/api/v1/query/codemodel-v2 | Out-Null
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=OFF
+          exit $LASTEXITCODE
+      - name: Build all Release targets
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          cmake --build build-release
+          exit $LASTEXITCODE
+      - name: Linker symbols (ARC-003 / ARC-007 / CPP-013)
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          python eng/symbols.py --build-dir build-release --require core application
+          exit $LASTEXITCODE
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          ctest --test-dir build-release --output-on-failure --no-tests=error
+          exit $LASTEXITCODE
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: build-and-test-log
+          path: build-release/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+          retention-days: 30
+  # ADR 0136 の 2026-12-18 の追補（#2393）: clang-tidy は手元と同じ configure（tidy の option は既定のオン）から
+  # CMake が書いた tidy の行（`ninja -t commands` の co-compile）を全部拾い、行の順位の剰余で shard に分けて回す。
+  # 行の集合・.clang-tidy・引数は build-and-test がコンパイルする行と同じ。行が読めない・0 本・tidy が非 0 なら落ちる。
+  # shard の数は matrix の並びの 1 か所（道具には job-index と job-total を渡す）。
+  tidy:
+    name: tidy (${{ matrix.shard }})
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read pinned Python version
+        id: versions
+        shell: pwsh
+        run: |
+          $version = (Get-Content eng/tool-versions.json -Raw | ConvertFrom-Json).python
+          "python=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: ${{ steps.versions.outputs.python }}
+      - name: Configure Release with clang-tidy
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          exit $LASTEXITCODE
+      - name: clang-tidy shard (QLT-002)
+        shell: pwsh
+        run: |
+          . ./eng/toolchain.ps1
+          python eng/tidy-shards.py --build-dir build-release --shard ${{ strategy.job-index }} --count ${{ strategy.job-total }}
+          exit $LASTEXITCODE
