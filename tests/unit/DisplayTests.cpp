@@ -45,6 +45,7 @@
 #include "ScriptedLanguageServerSearch.hpp"
 #include "ScriptedLinkOpen.hpp"
 #include "ScriptedMarkdown.hpp"
+#include "ScriptedNibrc.hpp"
 #include "ScriptedPreview.hpp"
 #include "ScriptedPrinter.hpp"
 #include "ScriptedProjectSearch.hpp"
@@ -226,7 +227,6 @@ void verify_startup_question_restored()
 // 起動（引数・前回のタブ）は最後にアクティブになった文書だけを聞き、ほかは見るときに聞く。
 void verify_startup_question()
 {
-    verify_startup_question_restored();
     ScriptedAppearance appearance{Reading{core::Appearance::dark}};
     ScriptedClipboard clipboard;
     ScriptedFiles files;
@@ -256,6 +256,7 @@ void verify_startup_question()
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
+    ScriptedNibrc nibrc;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -274,7 +275,7 @@ void verify_startup_question()
                          project_search, previews,       reveal,
                          links,          language_roots, searches,
                          windows,        file_entries,   snippets,
-                         stamps},
+                         stamps,         nibrc},
         nenenib::core::Distribution::unpackaged, {open_of(giant_path), open_of(small_path)});
     expect(!controller.delivery().display_question,
            "starting with a small file last does not ask about the giant one yet");
@@ -684,6 +685,7 @@ void verify_startup_before_layout()
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
+    ScriptedNibrc nibrc;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -701,7 +703,7 @@ void verify_startup_before_layout()
                                  project_search, previews,       reveal,
                                  links,          language_roots, searches,
                                  windows,        file_entries,   snippets,
-                                 stamps};
+                                 stamps,         nibrc};
     app::EditorController started(ports, nenenib::core::Distribution::unpackaged,
                                   {open_of(giant_path)});
     expect(started.delivery().display_question, "starting with a giant line asks");
@@ -710,8 +712,7 @@ void verify_startup_before_layout()
     expect(!first.display_question && shown.display_pending && shown.lines.empty() &&
                text_layouts.requests() == 0,
            "starting with a giant line draws the first frame without laying out the body");
-    app::EditorController plain(ports, nenenib::core::Distribution::unpackaged,
-                                {open_of(small_path)});
+    app::EditorController plain(ports, core::Distribution::unpackaged, {open_of(small_path)});
     expect(!plain.delivery().display_question && !plain.frame().display_pending,
            "starting with a small file neither asks nor waits");
 }
@@ -1351,6 +1352,7 @@ void verify_display_contracts()
     verify_asks_grid();
     verify_asks_grid_reads_no_line();
     verify_question_once();
+    verify_startup_question_restored();
     verify_startup_question();
     verify_select_display();
     verify_ex_display();

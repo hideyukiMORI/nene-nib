@@ -201,6 +201,29 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - 无法保存时，会显示一行消息。如果在关闭“设置”时未能保存，会在关闭窗口时再次保存。
 - 设置保存在 `%LOCALAPPDATA%\NeNeNib` 中的 `settings.v8` 中。其位置在“安装与首次启动”一章的末尾说明。
 
+## 手写的自定义文件 `.nibrc` *new in 1.5.0*
+
+放一个文本文件，写上与 `:set`、`:map` 在 `:` 后输入的相同的行，NeNe Nib 每次启动时都会把它叠加在设置之上（用法接近 Vim 的 `vimrc`）。
+
+- 位置是 `%USERPROFILE%\.nibrc`（用户文件夹的正下方）。只有它不存在时，才读取 `%USERPROFILE%\.config\nib\nibrc`。两者都存在时，只读取用户文件夹正下方的那一个。
+- 每行写一个命令，与在 `:` 后输入的形式相同。行首的 `:` 可有可无。
+
+```vim
+" 以 " 开头的行是注释
+set nowrap
+set scrolloff=5
+set sw=4 et
+colorscheme desert
+let mapleader=","
+nnoremap <leader>w :w<CR>
+```
+
+- 可以写 `set`、`colorscheme`、`map` 系列（`nnoremap` 等）和 `let mapleader` 的行。每个打开的文档各自的值（如 `fileformat`）、是否记住窗口（`restorewindow`）以及 `w`、`q` 等命令不能写。
+- 只在启动时读取一次，在显示第一个画面之后、处理任何按键之前读取。运行期间修改文件，要到下次启动才生效。
+- 有错误的行会被跳过，其余的行照常生效。状态栏会显示第一个出错的行号、原因（有相近的名称时会提示）以及另外跳过的行数。
+- 编码为 UTF-8（可以带 BOM；换行用 CRLF 或 LF 都可以）。大小上限为 64 KiB。
+- 启动时既不改写 `settings.v8` 也不改写 `.nibrc`。启动后用 `:set` 或“设置”更改设置时，会把当时生效的值（包括 `.nibrc` 叠加的值）保存到 `settings.v8`。
+
 ## 深入了解：设置文件与旧版本
 
 - 没有 `settings.v8` 时，会依次读取旧版本的设置文件：1.3.0 的 `settings.v7`、1.2.0 的 `settings.v6`、1.1.0 的 `settings.v5`、1.0.0 的 `settings.v4`。读取的旧文件不会改写，第一次更改设置时会创建 `settings.v8`。此时，如果读取的是 `settings.v6` 或更旧的文件，不可见字符的 4 种标记（换行、Tab、全角空格、空格）的初始值依次为开启、开启、开启、仅行尾；Vim 缩进、`whichwrap` 和剪贴板的初始值为：缩进宽度 8、不用空格、`smartindent` 关闭、`whichwrap=b,s`、使用 Windows 剪贴板（开启）。

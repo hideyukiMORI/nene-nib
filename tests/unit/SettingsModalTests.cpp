@@ -52,6 +52,7 @@
 #include "PreviewPlacement.hpp"
 #include "PreviewTick.hpp"
 #include "QueryLanguage.hpp"
+#include "ReadNibrc.hpp"
 #include "RevertSettings.hpp"
 #include "Scopes.hpp"
 #include "ScrollExplorer.hpp"
@@ -606,7 +607,8 @@ void verify_language_server_switch()
 }
 
 // 60 行・8 行の窓・so=4 の Vim の窓（VimViewTests の #1524 の窓と同じ）で `3<C-e>` の後の窓。
-[[nodiscard]] std::pair<std::size_t, std::size_t> wrap_switched(bool through_panel)
+// through は `:set nowrap`（ex）・設定の面（panel）・`.nibrc` の起動の重ね（nibrc・#2373）。
+[[nodiscard]] std::pair<std::size_t, std::size_t> wrap_switched(std::string_view through)
 {
     Editing editing;
     auto &controller = editing.controller();
@@ -629,7 +631,12 @@ void verify_language_server_switch()
     {
         static_cast<void>(controller.apply(app::VimKeyPress{key}));
     }
-    if (through_panel)
+    if (through == "nibrc")
+    {
+        editing.nibrc().serve("set nowrap\n");
+        static_cast<void>(controller.apply(app::ReadNibrc{}));
+    }
+    else if (through == "panel")
     {
         static_cast<void>(controller.apply(app::OpenSettings{}));
         focus_on(controller, core::EditorFeature::wrap);
@@ -652,11 +659,13 @@ void verify_language_server_switch()
 // #1524）。
 void verify_vim_wrap_window()
 {
-    const auto by_ex = wrap_switched(false);
+    const auto by_ex = wrap_switched("ex");
     expect(by_ex == std::pair<std::size_t, std::size_t>{55, 60},
            "#1524 :set nowrap re-decides the window before the next key");
-    expect(wrap_switched(true) == by_ex,
+    expect(wrap_switched("panel") == by_ex,
            "switching wrap in the panel re-decides the Vim window like :set nowrap");
+    expect(wrap_switched("nibrc") == by_ex,
+           "set nowrap layered from .nibrc re-decides the Vim window like the panel (#2373)");
 }
 
 // 面が開いたまま窓を閉じて書けないとき、同じ EndSession の中で書こうとするのは 1 回だけ（#1835 の

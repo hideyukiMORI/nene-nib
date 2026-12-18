@@ -261,7 +261,9 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // #2186）もマウスの使う人の操作の側で、どちらにも書かない。スニペットのフォルダを開く・読み直す
 // 操作（OpenSnippetFolder・ReloadSnippets・ADR 0205）も使う人の操作の側で、どちらにも書かない
 // （読んだ結果を届けるのは合図の WorkCompleted）。Zen の出入り（ToggleZen・ADR 0208）も使う人の
-// 操作の側で、どちらにも書かない。
+// 操作の側で、どちらにも書かない。起動で `.nibrc` を 1 回読む合図（ReadNibrc・ADR 0206 の決定 3・
+// #2373）は使う人の操作ではないので、is_signal の 1 本を経て歩きを続け、begin_intent でも知らせを
+// 消さない（読んだ知らせはこの意図が立てる）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||

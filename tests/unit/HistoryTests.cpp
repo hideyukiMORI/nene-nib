@@ -32,6 +32,7 @@
 #include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
 #include "PointExplorer.hpp"
+#include "ReadNibrc.hpp"
 #include "SaveDocument.hpp"
 #include "Scopes.hpp"
 #include "ScriptedAppearance.hpp"
@@ -563,6 +564,31 @@ void verify_quiet_restore()
            "the clock, the printer, the shell registration nor the preview images");
 }
 
+// 起動で `.nibrc` を読むのは窓の合図 ReadNibrc の 1 回だけで、起動では設定を書かない。開く・
+// 切り替え・新しいタブ・保存・打鍵の道は読まない（ADR 0206 の決定 3・#2373）。
+void verify_quiet_nibrc()
+{
+    Editing editing;
+    hold_work(editing.files());
+    auto &controller = editing.controller();
+    editing.nibrc().serve("set scrolloff=2\n");
+    applied(controller, nenenib::application::FirstFramePresented{});
+    const std::size_t before = editing.nibrc().reads();
+    applied(controller, nenenib::application::ReadNibrc{});
+    applied(controller, VisibleLines{3});
+    open_work(editing, "ab");
+    applied(controller, work_open('a'));
+    applied(controller, SwitchTab{1});
+    applied(controller, NewTab{});
+    applied(controller, InsertText{"typed"});
+    applied(controller,
+            SaveDocument{path_of("C:\\work\\nibrc.txt"), nenenib::core::TextEncoding::utf8});
+    applied(controller, nenenib::application::ReadNibrc{});
+    expect(before == 0 && editing.nibrc().reads() == 1 && editing.settings().writes() == 0,
+           ".nibrc is read once by the start signal, the start writes no settings, and opening, "
+           "switching, new tabs, typing and saving never read it again");
+}
+
 // 起動・開く・切り替え・新しいタブ・保存・打鍵の道では、履歴を読まない・書かない（D24・決定 8）。
 void verify_quiet_paths()
 {
@@ -639,6 +665,7 @@ void verify_history_contracts()
     verify_end_session_records();
     verify_record_failures();
     verify_quiet_paths();
+    verify_quiet_nibrc();
 }
 
 void verify_history_scope()

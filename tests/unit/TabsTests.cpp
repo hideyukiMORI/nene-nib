@@ -54,6 +54,7 @@
 #include "ScriptedLanguageServerSearch.hpp"
 #include "ScriptedLinkOpen.hpp"
 #include "ScriptedMarkdown.hpp"
+#include "ScriptedNibrc.hpp"
 #include "ScriptedPreview.hpp"
 #include "ScriptedPrinter.hpp"
 #include "ScriptedProjectSearch.hpp"
@@ -601,6 +602,7 @@ void verify_open_failure_adds_no_tab()
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
+    ScriptedNibrc nibrc;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -618,7 +620,7 @@ void verify_open_failure_adds_no_tab()
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
                                             windows,        file_entries,   snippets,
-                                            stamps},
+                                            stamps,         nibrc},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }
@@ -1266,6 +1268,7 @@ void verify_recent_after_startup()
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
+    ScriptedNibrc nibrc;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -1284,7 +1287,7 @@ void verify_recent_after_startup()
                     project_search, previews,       reveal,
                     links,          language_roots, searches,
                     windows,        file_entries,   snippets,
-                    stamps},
+                    stamps,         nibrc},
         nenenib::core::Distribution::unpackaged,
         {open_at("C:\\work\\a.txt"), open_at("C:\\work\\b.txt"), open_at("C:\\work\\c.txt")});
     applied(controller, VisibleLines{10});

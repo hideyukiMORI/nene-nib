@@ -87,6 +87,7 @@
 #include "PreviewTick.hpp"
 #include "PrintDocument.hpp"
 #include "QueryLanguage.hpp"
+#include "ReadNibrc.hpp"
 #include "RefreshAppearance.hpp"
 #include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
@@ -185,5 +186,5 @@ using EditorIntent = std::variant<
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick>;
+    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick, ReadNibrc>;
 } // namespace nenenib::application

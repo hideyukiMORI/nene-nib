@@ -85,8 +85,8 @@ void verify_columns()
         }
     }
     expect(
-        core::ui_message_count == 673,
-        "the table has 673 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+        core::ui_message_count == 679,
+        "the table has 679 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
         "project search mark 1 of #1003, the project search face 8 of #1763, the "
         "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
         "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -111,9 +111,9 @@ void verify_columns()
         "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, outside checks "
         "2+4+2 #2327, write all 6+2 #2202, nibrc 24 #2326, set table 4 #2336, the :r too large "
         "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd "
-        "2 #2356, emmet keys 10 #2366)");
-    expect(placed == 122,
-           "122 messages take placeholders (T1a 26, the search progress 3, the "
+        "2 #2356, emmet keys 10 #2366, nibrc startup notices 6 #2373)");
+    expect(placed == 126,
+           "126 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
@@ -124,7 +124,7 @@ void verify_columns()
            "#2166, 17 file operations #1014, the comment limit 1 #2150, 2 retab notices #2231, the "
            "drop limit 1 #2186, 9 user snippet notices #2264, 2 outside notices #2327, 2 write all "
            "notices #2202, 15 nibrc problems #2326, 4 set table #2336, the zen line and count 2 "
-           "#2322, the completion note 1 #2337)");
+           "#2322, the completion note 1 #2337, 4 nibrc startup notices #2373)");
 }
 
 // 言語ごとの列を、その言語で読む。

@@ -288,7 +288,8 @@ controller_with(Editing &editing, ScriptedWindowPlacement &windows)
                          windows,
                          editing.file_entries(),
                          editing.snippets(),
-                         editing.stamps()},
+                         editing.stamps(),
+                         editing.nibrc()},
         core::Distribution::unpackaged);
 }
 

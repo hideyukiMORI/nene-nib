@@ -34,6 +34,7 @@
 #include "LinkCardTarget.hpp"
 #include "Milestone.hpp"
 #include "MinimapGrab.hpp"
+#include "OpeningStep.hpp"
 #include "OperationTexts.hpp"
 #include "OutsideQuestion.hpp"
 #include "PaneLayouts.hpp"
@@ -128,6 +129,8 @@ class EditorWindow final
     EditorWindow(HINSTANCE instance, application::EditorController &controller, WindowPorts ports,
                  RendererSources sources);
     [[nodiscard]] std::expected<void, WindowFailure> initialize();
+    // 最初の frame の後の 1 段（opening_steps・ADR 0206 の決定 3・#2373）。
+    void opening_step(OpeningStep step, const application::EditorDelivery &opened);
     [[nodiscard]] std::expected<void, WindowFailure> start_rendering();
     // 本物の device がまだなら子窓に仮の renderer を、
     // そうでなければ（仮が作れなくても）本窓に作る。
