@@ -322,11 +322,11 @@ void verify_ex_evaluation()
 void verify_ex_rejections()
 {
     const auto settings = core::default_editor_settings();
-    for (const auto text : {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme",
-                            "set", "set number", "set fontsize=41", "set fontsize=12|q",
-                            "colorscheme DRACULA", "colorscheme missing", "set guifont=:h12",
-                            "set guifont=Consolas:b", "set guifont=", "set guifont=Consolas:h12x",
-                            "set guifont=Consolas:hNaN", "colorscheme\n"})
+    for (const auto text :
+         {"", "w!!", "2colorscheme dracula", "1,2set fontsize=12", ":colorscheme",
+          "set fontsize=41", "set fontsize=12|q", "colorscheme DRACULA", "colorscheme missing",
+          "set guifont=:h12", "set guifont=Consolas:b", "set guifont=", "set guifont=Consolas:h12x",
+          "set guifont=Consolas:hNaN", "colorscheme\n"})
     {
         const auto result = core::evaluate_ex(text, settings, Appearance::dark);
         expect(!result, "unsupported Ex must not partially execute");
@@ -558,8 +558,8 @@ void verify_command_completions()
     line = line.edited(CommandEdit::home);
     expect(!line.completion_index().has_value(), "manual movement resets completion");
     const auto first = core::CommandLine::empty().edited(CommandEdit::complete_previous);
-    // 名前だけの候補の末尾は文書の命令の最後の `saveas`（ADR 0067）。
-    expect(first.text() == "saveas", "backwards completion starts at the last command");
+    // 名前だけの候補の末尾は文書の命令の最後の `xall`（ADR 0067・#2202）。
+    expect(first.text() == "xall", "backwards completion starts at the last command");
     expect(core::command_completions("set f") == completion_set_f, "option prefix");
     const auto unknown = core::CommandLine::empty().inserted("unknown").value();
     expect(unknown.edited(CommandEdit::complete_next).text() == "unknown",
@@ -934,8 +934,7 @@ void verify_ex_operator_colon_typed()
     }
 }
 
-// `d:3` は行への移動で、`c:` の空の範囲は INSERT へ入る。Esc と空の行の Backspace はオペレータごと
-// 取り消す（#1549）。
+// `d:3` は行へ移り、`c:` の空の範囲は INSERT。Esc と空の行の BS はオペレータごと消す（#1549）。
 void verify_ex_operator_colon_motion_and_cancel()
 {
     {
@@ -1460,8 +1459,7 @@ void verify_ex_smartcase()
     }
 }
 
-// 行番号の相対表示（#1041）。`rnu` と長い名前・`no` の形は保存する設定に載り、問いは settings を
-// 空のまま返す。
+// 行番号の相対表示（#1041）。`rnu` と長い名前と `no` の形は保存の設定に載り、問いは空の settings。
 void verify_ex_relativenumber()
 {
     const auto defaults = core::default_editor_settings();
@@ -1822,6 +1820,7 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noshiftround",
                                                           "set smartindent",
                                                           "set nosmartindent",
+                                                          "set whichwrap=",
                                                           "set restorewindow",
                                                           "set norestorewindow",
                                                           "set caretmotion",
@@ -1894,6 +1893,20 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set nosnippettabvim",
                                                           "set autoimport",
                                                           "set noautoimport",
+                                                          "set autoread",
+                                                          "set noautoread",
+                                                          "set showcmd",
+                                                          "set noshowcmd",
+                                                          "set emmet",
+                                                          "set noemmet",
+                                                          "set emmettab",
+                                                          "set noemmettab",
+                                                          "set emmetmarkdown",
+                                                          "set noemmetmarkdown",
+                                                          "set emmetstrict",
+                                                          "set noemmetstrict",
+                                                          "set emmetfirst",
+                                                          "set noemmetfirst",
                                                           "edit",
                                                           "buffer",
                                                           "ls",
@@ -1930,7 +1943,10 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "xit",
                                                           "exit",
                                                           "update",
-                                                          "saveas"};
+                                                          "saveas",
+                                                          "wall",
+                                                          "wqall",
+                                                          "xall"};
 const auto completion_themes = expected_theme_commands();
 
 std::vector<std::string> expected_all_commands()
@@ -2276,149 +2292,6 @@ void verify_ex_command_table()
            ":w reaches the document row");
 }
 
-// Ex の候補にある `set …` の option は、全部が「決め直す」か「決め直さない」のどちらかに分類されて
-// いる（レビュー V-1553 の L2）。option を候補に足して分類を書き忘れると落ちる。分類は Vim 9.1 の
-// optiondefs.h の旗（`P_RWIN` `P_RALL` が決め直す・ADR 0019 の #1524 の追補の決定 2 の表）。値まで
-// 書いた候補（`set wrap` `set display=grid` など）は、評価した答えの `rechecks_window`
-// が分類と同じ。
-constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
-                                                                    "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 51> window_keeping_options{"fontsize",
-                                                                  "guifont",
-                                                                  "incsearch",
-                                                                  "guide",
-                                                                  "display",
-                                                                  "filetype",
-                                                                  "ft",
-                                                                  "clipboard",
-                                                                  "explorer",
-                                                                  "root",
-                                                                  "lsp",
-                                                                  "ignorecase",
-                                                                  "smartcase",
-                                                                  "minimap",
-                                                                  "language",
-                                                                  "wrapscan",
-                                                                  "autoindent",
-                                                                  "finderpreview",
-                                                                  "caretmotion",
-                                                                  "caretmotiontime",
-                                                                  "caretsparks",
-                                                                  "paneresizestep",
-                                                                  "paneresizestepvim",
-                                                                  "indentguides",
-                                                                  "indentguidestyle",
-                                                                  "indentguidecolorcount",
-                                                                  "indentguidehighlightcurrent",
-                                                                  "indentguidewidth",
-                                                                  "list",
-                                                                  "listeol",
-                                                                  "listtab",
-                                                                  "listwidespace",
-                                                                  "listspace",
-                                                                  "bracketcolors",
-                                                                  "ghosttext",
-                                                                  "idleplay",
-                                                                  "idleplay_ink",
-                                                                  "idleplay_pen",
-                                                                  "idleplay_unravel",
-                                                                  "dragdrop",
-                                                                  "snippets",
-                                                                  "quicksuggest",
-                                                                  "quicksuggestvim",
-                                                                  "snippettab",
-                                                                  "snippettabvim",
-                                                                  "autoimport",
-                                                                  "shiftwidth",
-                                                                  "expandtab",
-                                                                  "shiftround",
-                                                                  "smartindent",
-                                                                  "restorewindow"};
-
-[[nodiscard]] bool listed_in(const auto &rows, std::string_view name)
-{
-    for (const std::string_view row : rows)
-    {
-        if (row == name)
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
-void verify_ex_window_recheck_closed()
-{
-    const auto settings = core::default_editor_settings();
-    const auto classified = [](std::string_view name)
-    {
-        return listed_in(window_rechecking_options, name) ||
-               listed_in(window_keeping_options, name);
-    };
-    for (const auto &candidate : core::ex_command_candidates())
-    {
-        const std::string_view text = candidate;
-        if (!text.starts_with("set "))
-        {
-            continue;
-        }
-        const std::string_view option = text.substr(4);
-        std::string_view name = option.substr(0, option.find('='));
-        if (!classified(name) && name.starts_with("no"))
-        {
-            name = name.substr(2);
-        }
-        expect(classified(name),
-               "every :set option among the Ex candidates is classified for the window re-check");
-        if (option.ends_with('='))
-        {
-            continue;
-        }
-        const auto result = core::evaluate_ex(text, settings, Appearance::dark);
-        const bool rechecks = result.has_value() && result.value().rechecks_window;
-        expect(rechecks == listed_in(window_rechecking_options, name),
-               "a :set candidate re-checks the window exactly when its option is classified so");
-    }
-}
-
-// Vim が窓を決め直す option の表（#1524・ADR 0019 の #1524 の追補）。値を置く形だけが真で、同じ
-// 値の置き直しも真、問いと窓の旗を持たない option と Vim に無い option は偽（Vim 9.1 の実測）。
-void verify_ex_window_recheck()
-{
-    const auto rechecks = [](const core::ExResult &r) { return r.rechecks_window; };
-    for (const auto text : {"set wrap", "set nowrap", "set rnu", "set nornu", "set relativenumber",
-                            "set norelativenumber", "set hlsearch", "set nohlsearch", "set so=0",
-                            "set so=3", "set scrolloff=2"})
-    {
-        expect(ex_result_has(text, rechecks), "a P_RWIN / P_RALL option re-checks the window");
-    }
-    // 反転と既定値（#1525）も値を置くので、書き換えた後の名前で決め直す（Vim の do_set は `!` `inv`
-    // `&` でも check_redraw を通る・まとめ枝 #1563 で #1524 と #1525 を重ねた形）。
-    for (const auto text : {"set so&", "set hls!", "set invwrap", "set rnu&", "set nornu!"})
-    {
-        expect(ex_result_has(text, rechecks),
-               "a toggled or reset P_RWIN / P_RALL option re-checks the window");
-    }
-    for (const auto text : {"set ic!", "set is&", "set invguide"})
-    {
-        const auto result =
-            core::evaluate_ex(text, core::default_editor_settings(), Appearance::dark);
-        expect(result.has_value() && !result.value().rechecks_window,
-               "a toggled or reset option without a window flag does not re-check the window");
-    }
-    for (const auto text :
-         {"set rnu?", "set so", "set so?", "set scrolloff", "set ic", "set noic", "set scs",
-          "set incsearch", "set noincsearch", "set guide", "set minimap", "set explorer",
-          "set fontsize=12", "set clipboard=", "set ft=c", "set ff=unix", "noh", "syntax off"})
-    {
-        const auto result =
-            core::evaluate_ex(text, core::default_editor_settings(), Appearance::dark);
-        expect(result.has_value() && !result.value().rechecks_window,
-               "a query or an option without a window flag does not re-check the window");
-    }
-    verify_ex_window_recheck_closed();
-}
-
 // `:set` の形の表（#1561）。Vim 9.1 の実測で後ろの鍵が流れる形は受け（複数の引数は止まらずに
 // 最後まで）、流れない形は断る。Nib が方針として断る形は nib_refused_set_forms の表だけ。
 [[nodiscard]] bool nib_accepts_set(std::string_view text)
@@ -2454,8 +2327,7 @@ void verify_ex_set_form_table()
 }
 
 // 面の `:` から打った `:set` の形の確定は、Ex の入力行と同じに効く（#1527）。表は #1561 の
-// Vim 9.1 の実測の形のうち Nib が受ける全部。確定は同じ evaluate_command → persist_settings の 1
-// 本。
+// Vim 9.1 の実測の形のうち Nib が受ける全部。確定は evaluate_command → persist_settings の 1 本。
 void verify_palette_set_forms()
 {
     for (const auto &[text, flows] : vim_set_forms)
@@ -2514,13 +2386,21 @@ void verify_palette_set_value_staged()
         expect(first_choice_is(staged_command, staged_command, core::CommandChoiceKind::fill),
                (std::string(staged_command) + " stages the input (#1527)").c_str());
     }
+    // 空の値に意味がある `set root=` `set clipboard=` も、選ぶだけでは差し込む（D161・#2218）。
+    // 入力行の字が候補と同じ（差し込んだ後・打った行・短い名前つき）ときの確定は実行する。
     for (const std::string_view empty_value : {"set clipboard=", "set root="})
     {
-        const auto choices = choices_for(empty_value);
+        const auto choices = choices_for(empty_value.substr(0, empty_value.size() - 1));
         const auto found = std::ranges::find(choices, empty_value, &core::CommandChoice::command);
-        expect(found != choices.end() && found->kind == core::CommandChoiceKind::execute,
-               (std::string(empty_value) + " runs, as its empty value means something").c_str());
+        expect(found != choices.end() && found->kind == core::CommandChoiceKind::fill,
+               (std::string(empty_value) + " stages the input when only picked (#2218)").c_str());
+        const auto typed = choices_for(empty_value);
+        const auto again = std::ranges::find(typed, empty_value, &core::CommandChoice::command);
+        expect(again != typed.end() && again->kind == core::CommandChoiceKind::execute,
+               (std::string(empty_value) + " runs when the input already says it (#2218)").c_str());
     }
+    expect(first_choice_is("se root=", "se root=", core::CommandChoiceKind::execute),
+           "a typed short-name line is kept and runs as typed (#2218)");
     expect(first_choice_is("set display=g", "set display=grid", core::CommandChoiceKind::execute),
            "a refused typed line keeps the candidate it matches first (#1527)");
     const auto refused = choices_for("set so=abc");

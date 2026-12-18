@@ -59,6 +59,23 @@ enum class EditorFeature : std::uint8_t
     // 補完の確定で `additionalTextEdits`（自動の
     // import・後置の補完の受け手を消す編集）を一緒に当てる （ADR 0200 の 2026-12-11 の追補・段
     // 3・#2266・`features=autoimport`・既定オン）。オフの間は 追加の編集を持つ候補を面に出さない。
-    auto_import
+    auto_import,
+    // 外で変わったファイルを、未保存の変更が無ければ聞かずに読み直す（Vim の `autoread`・ADR 0202
+    // の決定 8・#2327・`features=autoread`・既定オン）。オフの間は読み直さずに印と 1 行だけ。保存の
+    // 時の確かめと問いはこの切り替えに依らない。
+    autoread,
+    // Vim の打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（Vim の 'showcmd'・D159・
+    // D170 の (4)(5)・#2356・`features=showcmd`・既定オン）。
+    show_command,
+    // Emmet の鍵（#2366・#2321 の段 2b・D133・D177・ADR 0201 の 2026-12-18 の追補）。`emmet`（既定
+    // オン・HTML・XML・PHP で鍵で広げる）・`emmettab`（既定オン・通常モードの Tab でも広げる）・
+    // `emmetmarkdown`（既定オフ・Markdown でも鍵で広げる）・`emmetstrict`（既定オフ・Tab で広げる
+    // 場面を厳しい線にする・D177 の (1)）・`emmetfirst`（既定オフ・補完の面より記号を含む省略記法を
+    // 先にする・D177 の (2)）。
+    emmet,
+    emmet_tab,
+    emmet_markdown,
+    emmet_strict,
+    emmet_first
 };
 } // namespace nenenib::core

@@ -66,7 +66,8 @@ constexpr std::array<ChordRow, 74> chord_rows{{
      EditorOperation::list_operations},
     {ctrl(OperationKey::d), EditorOperation::toggle_bookmark, std::nullopt},
     {ctrl_shift(OperationKey::d), std::nullopt, EditorOperation::toggle_bookmark},
-    {ctrl(OperationKey::z), EditorOperation::undo, std::nullopt},
+    // Vim の Ctrl+Z は `u`（D162 の (1)・#2188）。Ctrl+Y は Vim の窓の送りのまま（表の外）。
+    {ctrl(OperationKey::z), EditorOperation::undo, EditorOperation::undo},
     {ctrl(OperationKey::y), EditorOperation::redo, std::nullopt},
     {ctrl(OperationKey::plus), EditorOperation::font_larger, EditorOperation::font_larger},
     {ctrl(OperationKey::minus), EditorOperation::font_smaller, EditorOperation::font_smaller},
@@ -79,11 +80,11 @@ constexpr std::array<ChordRow, 74> chord_rows{{
     // 値なし。
     {ctrl(OperationKey::i), EditorOperation::complete, std::nullopt},
     {ctrl_shift(OperationKey::i), std::nullopt, std::nullopt},
-    // Shift を見ていなかった今の振る舞いを保つ行（Vim の Ctrl+Shift+Z / Y は値なし）。
+    // Shift を見ていなかった今の振る舞いを保つ行（Vim の Ctrl+Shift+Y は値なし）。
     {ctrl_shift(OperationKey::o), EditorOperation::open_file, EditorOperation::open_file},
     {ctrl_shift(OperationKey::p), EditorOperation::list_files, EditorOperation::list_files},
-    // Ctrl+Shift+Z はやり直す（D82・#1395）。Vim では値なし。
-    {ctrl_shift(OperationKey::z), EditorOperation::redo, std::nullopt},
+    // Ctrl+Shift+Z はやり直す（D82・#1395）。Vim でも `Ctrl-R` と同じ（D162 の (1)・#2188）。
+    {ctrl_shift(OperationKey::z), EditorOperation::redo, EditorOperation::redo},
     {ctrl_shift(OperationKey::y), EditorOperation::redo, std::nullopt},
     {ctrl_shift(OperationKey::plus), EditorOperation::font_larger, EditorOperation::font_larger},
     {ctrl_shift(OperationKey::minus), EditorOperation::font_smaller, EditorOperation::font_smaller},
@@ -111,10 +112,11 @@ constexpr std::array<ChordRow, 74> chord_rows{{
     {ctrl_shift(OperationKey::v), EditorOperation::paste_plain, EditorOperation::paste_plain},
     // Shift なしの Ctrl+V は通常モードの貼り付け（#1051・ui は写さず今の道で受ける）。
     {ctrl(OperationKey::v), EditorOperation::paste, std::nullopt},
-    // エクスプローラー（ADR 0162 の決定 7）。Ctrl+E（Shift なし）は割り当てない。
+    // エクスプローラー（ADR 0162 の決定 7）。Ctrl+E（Shift なし）は通常モードだけ Emmet の展開
+    // （#2366）で、Vim は画面の送りのまま。
     {ctrl_shift(OperationKey::e), EditorOperation::toggle_explorer,
      EditorOperation::toggle_explorer},
-    {ctrl(OperationKey::e), std::nullopt, std::nullopt},
+    {ctrl(OperationKey::e), EditorOperation::expand_abbreviation, std::nullopt},
     // 日時の挿入（ADR 0175 の決定 3）。修飾なしの F5 だけ・両モード。
     {KeyChord{false, false, OperationKey::f5}, EditorOperation::insert_date_time,
      EditorOperation::insert_date_time},
@@ -173,7 +175,7 @@ constexpr std::array<ChordRow, 74> chord_rows{{
 // 操作 → 通常モードで見せる鍵・Vim で見せる鍵（空は鍵なし）・通常で使えるか・Vim で使えるか。
 // EditorOperation の順。
 using ShownRow = std::tuple<EditorOperation, std::string_view, std::string_view, bool, bool>;
-constexpr std::array<ShownRow, 86> shown_rows{{
+constexpr std::array<ShownRow, 89> shown_rows{{
     {EditorOperation::open_file, "Ctrl+O", "Ctrl+Shift+O", true, true},
     {EditorOperation::save, "Ctrl+S", "Ctrl+S", true, true},
     {EditorOperation::save_as, "Ctrl+Shift+S", "Ctrl+Shift+S", true, true},
@@ -184,8 +186,8 @@ constexpr std::array<ShownRow, 86> shown_rows{{
     {EditorOperation::list_files, "Ctrl+P", "Ctrl+P", true, true},
     {EditorOperation::list_operations, "F1", "F1", true, true},
     {EditorOperation::toggle_bookmark, "Ctrl+D", "Ctrl+Shift+D", true, true},
-    {EditorOperation::undo, "Ctrl+Z", "", true, false},
-    {EditorOperation::redo, "Ctrl+Y", "", true, false},
+    {EditorOperation::undo, "Ctrl+Z", "Ctrl+Z", true, true},
+    {EditorOperation::redo, "Ctrl+Y", "Ctrl+Shift+Z", true, true},
     {EditorOperation::font_larger, "Ctrl++", "Ctrl++", true, true},
     {EditorOperation::font_smaller, "Ctrl+-", "Ctrl+-", true, true},
     {EditorOperation::font_reset, "Ctrl+0", "Ctrl+0", true, true},
@@ -273,8 +275,8 @@ constexpr std::array<ShownRow, 86> shown_rows{{
     {EditorOperation::quick_fix, "Ctrl+.", "Ctrl+.", true, true},
     // 今のフォルダのブックマーク（#1978 の段 R1）。鍵なしで両方のモード。
     {EditorOperation::toggle_root_bookmark, "", "", true, true},
-    // Emmet の省略記法を展開（#2138）。鍵なしで両方のモード。
-    {EditorOperation::expand_abbreviation, "", "", true, true},
+    // Emmet の省略記法を展開（#2138）。通常モードは Ctrl+E（#2366）、Vim は鍵なし。
+    {EditorOperation::expand_abbreviation, "Ctrl+E", "", true, true},
     // 窓の位置と大きさを覚える（#2108）。鍵なしで両方のモード。
     {EditorOperation::toggle_restore_window, "", "", true, true},
     // 読み直す（#2166・ADR 0202 の決定 5）。鍵なしで両方のモード（`:e!` と同じ）。
@@ -298,6 +300,11 @@ constexpr std::array<ShownRow, 86> shown_rows{{
     // スニペットのフォルダを開く・読み直す（#2264・ADR 0205）。鍵なしで両方のモード。
     {EditorOperation::open_snippet_folder, "", "", true, true},
     {EditorOperation::reload_snippets, "", "", true, true},
+    // 外の変更を確かめる（#2327・ADR 0202 の決定 8）。鍵なしで両方のモード。
+    {EditorOperation::check_outside_changes, "", "", true, true},
+    {EditorOperation::save_all, "", "", true, true},
+    // Zen の切り替え（#2322・ADR 0208 の決定 11）。鍵なしで両方のモード。
+    {EditorOperation::toggle_zen, "", "", true, true},
 }};
 
 // 鍵の表示名。全 OperationKey と、Ctrl → Shift → 鍵の並び。
@@ -490,7 +497,7 @@ void verify_operation_choices()
 {
     const auto ordinary = japanese_choices("", EditMode::ordinary);
     const auto vim = japanese_choices("", EditMode::vim);
-    expect(ordinary.size() == 86 && vim.size() == 82,
+    expect(ordinary.size() == 89 && vim.size() == 87,
            "an empty query lists every operation available in the mode");
     std::vector<Operation> in_order;
     for (const auto &text : nenenib::core::operation_texts)
@@ -498,13 +505,13 @@ void verify_operation_choices()
         in_order.emplace_back(text.operation);
     }
     expect(operations_of(ordinary) == in_order, "an empty query keeps the order of the table");
-    expect(std::ranges::none_of(vim,
-                                [](const nenenib::core::CommandChoice &choice)
-                                {
-                                    return choice.operation == EditorOperation::undo ||
-                                           choice.operation == EditorOperation::redo;
-                                }),
-           "the vim list has no undo and no redo");
+    expect(std::ranges::count_if(vim,
+                                 [](const nenenib::core::CommandChoice &choice)
+                                 {
+                                     return choice.operation == EditorOperation::undo ||
+                                            choice.operation == EditorOperation::redo;
+                                 }) == 2,
+           "the vim list has undo and redo on Ctrl+Z and Ctrl+Shift+Z (#2188)");
     expect(std::ranges::all_of(ordinary,
                                [](const nenenib::core::CommandChoice &choice)
                                {
@@ -518,9 +525,10 @@ void verify_operation_choices()
                "保存|いまのファイルに上書きします|Ctrl+S",
            "a row shows the name, the description and the key label");
     const auto saved = japanese_choices("ほぞん", EditMode::ordinary);
-    expect(operations_of(saved) ==
-               std::vector<Operation>{EditorOperation::save, EditorOperation::save_as},
-           "the reading finds save and save as, the closer one first");
+    expect(operations_of(saved) == std::vector<Operation>{EditorOperation::save,
+                                                          EditorOperation::save_all,
+                                                          EditorOperation::save_as},
+           "the reading finds save, save all and save as, the closer one first");
     const auto keyed = japanese_choices("ctrl+s", EditMode::ordinary);
     // Ctrl+Space（補完・ADR 0190 の決定 5）も ctrl+s に当たり、短い鍵なので間に入る。
     expect(keyed.size() >= 3 && keyed.at(0).operation == EditorOperation::save &&
@@ -568,8 +576,8 @@ void verify_packaged_operation_choices()
         }
         return counted;
     };
-    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{86, 82, 80, 82} &&
-               sizes(Distribution::packaged) == std::vector<std::size_t>{84, 80, 78, 80},
+    expect(sizes(Distribution::unpackaged) == std::vector<std::size_t>{89, 87, 85, 87} &&
+               sizes(Distribution::packaged) == std::vector<std::size_t>{87, 85, 83, 85},
            "the packaged list has two rows fewer than the zip list in every mode");
     const auto packaged = nenenib::core::operation_choices(
         "", PaletteMode{EditMode::ordinary, ContextMenuMode::ordinary, Distribution::packaged},

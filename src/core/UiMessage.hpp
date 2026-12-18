@@ -213,6 +213,15 @@ enum class UiMessage : std::uint16_t
     operation_open_snippet_folder_description,
     operation_reload_snippets_name,
     operation_reload_snippets_description,
+    // 外の変更を確かめる（#2327・ADR 0202 の決定 8・`:checktime`）。
+    operation_check_outside_changes_name,
+    operation_check_outside_changes_description,
+    // すべて保存（#2202・施主決定 D160 の 4）。
+    operation_save_all_name,
+    operation_save_all_description,
+    // Zen の切り替え（#2322・ADR 0208 の決定 11）。
+    operation_toggle_zen_name,
+    operation_toggle_zen_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -383,6 +392,9 @@ enum class UiMessage : std::uint16_t
     start_open_folder,
     start_open_folder_detail,
     notice_completion_none,
+    // 補完の説明の欄の最後の 1 行（#2337）。{0}
+    // は確定で一緒に足す追加の編集（`additionalTextEdits`）の文。
+    completion_note_addition,
     // 自分で登録するスニペットを読んだときの知らせ（#2264・ADR 0205 の決定 4・5）。{0} はファイルの
     // 名前、too_large の {1} は上限の大きさ、skipped_items の {1} は飛ばした項目の数、
     // too_many_files と too_many の {1} は上限の数。more は 2 つ目からの数（{0} は最初の知らせ・{1}
@@ -663,6 +675,9 @@ enum class UiMessage : std::uint16_t
     notice_emmet_unreadable,
     notice_emmet_selection,
     notice_emmet_insert_only,
+    // Vim のマクロの録画中は `Ctrl+Y ,` で広げない（#2321 の段 2c・ADR 0201 の 2026-12-17 の追補
+    // 4）。
+    notice_emmet_recording,
     // 外で書き換わったファイル（#2166・ADR 0202 の決定 5・6）。保存の前の問い 2 つ（{0}
     // はファイル名） とボタン 4 つ（キャンセルは dialog_save_button_cancel）・`:e!`
     // の変更を捨てる問い・読み直しの 知らせ 3 つ・操作「読み直す」の名前と説明。
@@ -676,7 +691,28 @@ enum class UiMessage : std::uint16_t
     notice_reloaded,
     notice_reload_untitled,
     notice_reload_too_large,
+    // `:r {file}` の読みが裏へ回る大きさ（#2320・`:e!` の読み直しと同じ 64 MiB）。
+    notice_read_too_large,
     notice_outside_tab_changed,
+    // 窓が前面に戻った後の確かめの知らせ（#2327・ADR 0202 の決定 4・5・段 2）。聞かずに読み直した・
+    // 未保存の変更があるので読み直さなかった（autoread
+    // がオフで未保存の変更が無いときも同じ文）・外で 消えた（{0}
+    // はファイル名）・消えたファイルが戻った（{0} はファイル名）。
+    notice_outside_reloaded,
+    notice_outside_diverged,
+    notice_outside_missing,
+    notice_outside_returned,
+    // すべてのタブを書く道（#2202・ADR 0056 の 2026-12-08 の追補）の知らせ。書いたタブの数（{0}・F1
+    // の操作「すべて保存」の成功）・書くタブが無い・外で変わったので書かなかったタブ（{0} は
+    // ファイル名・書けなかった最初のタブの文で、後ろに notice_others が付く）。F1 とタブのメニュー
+    // から来たときの、名前の無いタブ（{0} は帯の 1 始まりの番号）・書けなかったタブ・今の文字コード
+    // で書けない字があるタブ（{0} はファイル名・`:wa` は Vim の報せの形のまま）。
+    notice_tabs_written,
+    notice_tabs_none_unsaved,
+    notice_tab_outside_kept,
+    notice_tab_untitled_kept,
+    notice_tab_unwritten,
+    notice_tab_unencodable,
     // 起動画面を放置したときの遊びの演出の設定の行（ADR 0203 の決定 7.1・#2205）。
     settings_idle_play_name,
     settings_idle_play_description,
@@ -708,6 +744,24 @@ enum class UiMessage : std::uint16_t
     // 補完の確定の自動の import の設定の行（#2266・`features=autoimport`）。
     settings_auto_import_name,
     settings_auto_import_description,
+    // 外で変わったファイルの読み直しの設定の行（#2327・ADR 0202 の決定 8・`features=autoread`）。
+    settings_autoread_name,
+    settings_autoread_description,
+    // showcmd の設定の行（#2356・`features=showcmd`・`:set showcmd`）。
+    settings_show_command_name,
+    settings_show_command_description,
+    // Emmet の鍵の設定の行（#2366・ADR 0201 の 2026-12-18 の追補・`features=emmet` `emmettab`
+    // `emmetmarkdown` `emmetstrict` `emmetfirst`）。
+    settings_emmet_name,
+    settings_emmet_description,
+    settings_emmet_tab_name,
+    settings_emmet_tab_description,
+    settings_emmet_markdown_name,
+    settings_emmet_markdown_description,
+    settings_emmet_strict_name,
+    settings_emmet_strict_description,
+    settings_emmet_first_name,
+    settings_emmet_first_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,
@@ -731,10 +785,58 @@ enum class UiMessage : std::uint16_t
     palette_mark_changes,
     palette_mark_messages,
     notice_no_working_folder,
+    // 手で書くカスタマイズのファイル `.nibrc` の行の問題（ADR 0206 の決定 6・#2326）。文は
+    // nibrc_problem_text が NibrcProblemKind ごとに選び、{0} {1} に打った名前・候補・上限・行を
+    // 差し込む。
+    nibrc_too_large,
+    nibrc_hash_comment,
+    nibrc_line_too_long,
+    nibrc_invalid_text,
+    nibrc_unknown_option,
+    nibrc_unknown_option_candidate,
+    nibrc_invalid_value,
+    nibrc_unknown_theme,
+    nibrc_unknown_theme_candidate,
+    nibrc_unknown_key,
+    nibrc_unknown_key_candidate,
+    nibrc_long_lhs,
+    nibrc_bad_leader,
+    nibrc_empty_keys,
+    nibrc_unwritable_mapping,
+    nibrc_no_such_mapping,
+    nibrc_document_value,
+    nibrc_question,
+    nibrc_syntax_command,
+    nibrc_command,
+    nibrc_range,
+    nibrc_ex_failure,
+    nibrc_overridden,
+    nibrc_moving_value,
+    nibrc_inert_option,
+    nibrc_reserved_option,
+    nibrc_refused_option,
+    nibrc_fixed_option,
+    nibrc_window_value,
+    // 起動で `.nibrc` を読んだ後の 1 行（ADR 0206 の決定 6・#2373）。{0} は最初の誤りの行、{1} は
+    // その行の文（nibrc_problem_text）か、ほかに飛ばした行の数（{2} がその行の文）。
+    nibrc_skipped,
+    nibrc_skipped_more,
+    // 誤りが上限を超えて数だけ数えた側にしか無いとき（{0} は飛ばした行の数・#2373）。
+    nibrc_skipped_count,
+    // 在るのに読めない・UTF-16 か UTF-32 の BOM で始まる（#2373）。
+    nibrc_unreadable,
+    nibrc_wide_encoding,
+    // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
+    status_zen_line,
+    // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。
+    status_zen_characters,
+    // 同じファイルを別の綴りで開いた（#2352・ADR 0056 の 2026-12-18 の追補・{0} は既に開いている
+    // タブの経路）。
+    notice_same_file_open,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_no_working_folder) + 1U;
+    std::to_underlying(UiMessage::notice_same_file_open) + 1U;
 } // namespace nenenib::core

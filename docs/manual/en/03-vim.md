@@ -78,7 +78,7 @@ In Vim mode, **Copy** and **Paste** in the right-click menu still use the Window
 | Delete or copy the selected range | `d` / `y` | Deletes or copies the selected range and goes back to NORMAL. |
 | Stop selecting | `Esc` | Clears the selection and goes back to NORMAL. |
 
-If you select a word with a double-click or a line with a triple-click, you enter VISUAL.
+If you select a word with a double-click or a line with a triple-click, you enter VISUAL. You can also select by dragging the mouse. A drag enters VISUAL from the character you pressed; dragging with `Alt` held makes a block VISUAL, and a drag after a double-click or a triple-click grows by whole words or whole lines. `Shift`+click selects from the caret to the clicked character (in VISUAL, only the caret end moves). If you drag while in INSERT, you return to INSERT after acting on the selection (for example, deleting it). A plain click while in VISUAL ends VISUAL and moves there (back in INSERT if the selection came from a drag in INSERT). A press that only moves a little is still a plain click.
 
 ### Save and close
 
@@ -95,8 +95,11 @@ In NORMAL, type `:` to show a line at the bottom of the screen where you type co
 | Save only if changed | `:up` | Saves like `:w`, but only when there are changes. *new in 1.4.0* |
 | Overwrite even if changed outside | `:w!` `:wq!` `:x!` `:up!` | Saves over the file without asking, even if another app changed it. *new in 1.4.0* |
 | Reload from the file | `:e!` | Discards the changes and reads the file again. `u` brings back the text from before the reload. *new in 1.4.0* |
-| Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes and the name of that tab is shown. *new in 1.4.0* |
+| Check for outside changes | `:checktime` | Checks whether another app changed the open files. *new in 1.4.0* |
+| Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes, Nib switches to that tab and shows its name. *new in 1.4.0* *new in 1.5.0* As when you close the window with ×, the tabs come back the next time you start Nib without a file. |
 | Close every tab without saving | `:qa!` | Discards the changes and closes every tab and the window. *new in 1.4.0* |
+| Save every tab | `:wa` | Saves every named tab with unsaved changes, without switching tabs. A tab that cannot be saved (no name, cannot be written, or changed by another app) is left unsaved, and Nib shows the first one and how many are left. If the current tab was changed by another app, Nib asks first, as with `:w`. *new in 1.5.0* |
+| Save every tab and close | `:wqa` `:xa` | Saves like `:wa` and closes the window when every tab is saved (the tabs come back the next time). If any tab is left unsaved, the window stays open. *new in 1.5.0* |
 | Cancel the command | `Esc` | Closes the command line. |
 
 ### Return to Basic mode
@@ -110,7 +113,7 @@ Vim mode gives priority to Vim keys, so some keys work differently from Basic mo
 | To do this | Basic mode | Vim mode |
 |---|---|---|
 | Save | `Ctrl+S` | `Ctrl+S` (the same) or `:w` |
-| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R` |
+| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R`, or `Ctrl+Z` / `Ctrl+Shift+Z` (these also work in INSERT and keep you in INSERT; `Ctrl+Y` is the Vim key that scrolls the view) |
 | Open a file | `Ctrl+O` | `Ctrl+Shift+O` (`Ctrl+O` is the Vim key that goes back to where you were before) |
 | Close a tab | `Ctrl+W` | `Ctrl+F4` or `:q` (`Ctrl+W` is the Vim key for split windows) |
 | New tab | `Ctrl+T` / `Ctrl+N` | `Ctrl+T` (in INSERT it is the Vim indent key; `Ctrl+N` is a Vim key) |
@@ -155,7 +158,7 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Increasing and decreasing numbers | `Ctrl+A` `Ctrl+X`, `g Ctrl+A` in VISUAL |
 | Text objects | `iw` `aw` `iW` `aW`, quotes (`i"`, `a"`, and so on), brackets (`i(`, `a{`, and so on; `b` and `B` also work), `ip` `ap` `is` `as` `it` `at` |
 | Entering INSERT | `i` `a` `I` `A` `gI` `o` `O` (a count can be added), `gi` |
-| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`) |
+| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`), *new in 1.5.0* expand an Emmet abbreviation `Ctrl+Y ,` ([basic editing](02-basic-editing.md)) |
 | Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` |
 | Toggling comments | *new in 1.4.0* `gc{motion}` `gcc` (a count is a number of lines), `gc` in VISUAL |
 
@@ -192,6 +195,8 @@ With block `p` `P`, if the column to paste at falls in the middle of a full-widt
 
 While a macro is being recorded, something like `recording @a` appears to the right of the mode in the status bar.
 
+*new in 1.5.0* In NORMAL and VISUAL, the keys you have typed but not finished (`2d`, `"a`, `^W` for `Ctrl+W`, and so on) appear at the right of the status bar, just left of the line and column, written the way Vim writes them. In VISUAL, while no keys are pending, the size of the selection appears instead: the number of characters within one line (as `2-6`, 2 characters and 6 bytes, when the byte count differs, as with Japanese), the number of lines for several lines and for VISUAL LINE, and `3x5` (lines x columns) for VISUAL BLOCK. While they show, the status bar guide (`Ctrl+P` list, `F1` help) steps aside. Like Vim's `showcmd`, `:set noshowcmd` (`nosc`) turns it off. Nothing shows in INSERT. The size does not show for a selection of more than 32 KiB within one line.
+
 *new in 1.5.0* `:reg` (`:registers`) and `:di` (`:display`) list the registers in the `Ctrl+P` panel the way Vim shows them (type, name, and the content cut to one line); typing `"` in `Ctrl+P` opens the same list. Names after the command (`:reg ab-`) show only those registers. `"+` and `"*` read the Windows clipboard only when you type `:reg` or `:di`.
 
 ### Search and substitute
@@ -206,6 +211,8 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 | Delete or copy lines | `:[range]d` `:[range]y` |
 | Move, copy, join, indent or put lines | *new in 1.4.0* `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]` (`:>>` for two steps) `:[line]pu[!] [register]` |
 | Rebuild indentation and runs of blanks with Tabs or spaces | *new in 1.4.0* `:[range]ret[ab][!]` (the whole text without a range; spaces with `expandtab`, Tabs otherwise. The Tab width stays 8, so `:retab` takes no number other than 8) |
+| Align lines | *new in 1.5.0* `:[range]ce [width]` (center) `:[range]ri [width]` (right) `:[range]le [indent]` (left). The width is 80 when none is given. The indent follows `expandtab`, and the Tab width is 8 |
+| Read in another file | *new in 1.5.0* `:[line]r {file}` (below the line, `:0r` above the first line. The line breaks follow the current document) |
 | Lines that match or do not match a pattern | `:g/find/d` `:v/find/d` `:g/find/s//replace/`, *new in 1.4.0* `:g/find/m0` `:g/find/t.` `:g/find/j` `:g/find/>` and the like |
 
 - `hlsearch` (colors the matches) and `incsearch` (searches while you type) are on by default.
@@ -221,7 +228,8 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 
 | Category | Keys |
 |---|---|
-| Set and return to marks | `m{a-z}`, `'{a-z}` `` `{a-z} `` |
+| Set and return to marks | `m{a-z}`, `'{a-z}` `` `{a-z} ``, *new in 1.5.0* `:[line]k{a-z}` `:[line]ma {a-z}` |
+| Go to a byte | *new in 1.5.0* `:go [N]` (`[N]go`, counted from the start of the text) |
 | Special marks | `''` (before the jump), `'.` (where you last changed), `'^` `` `^ `` (where you last left INSERT) |
 | Jump list | `Ctrl+O` `Ctrl+I` |
 | Change list | `g;` `g,` |
@@ -254,9 +262,9 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 
 | Category | Commands |
 |---|---|
-| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) `:w!` `:wq!` `:x!` `:up!` `:e!` and NORMAL `ZZ` `ZQ` |
+| Saving and quitting | `:w` `:w name` `:w! name` `:saveas name` `:saveas! name` `:q` `:q!` `:wq` `:x`, *new in 1.4.0* `:up` `:qa` `:qa!` (`:quitall`) `:w!` `:wq!` `:x!` `:up!` `:e!` and NORMAL `ZZ` `ZQ`, *new in 1.5.0* `:wa` `:wqa` `:xa` (`:wall` `:wqall` `:xall`) |
 | Go to a line | `:{N}` |
-| Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`, *new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu` (see [Search and substitute](#search-and-substitute) above) |
+| Substitute and line commands | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`, *new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu`, *new in 1.5.0* `:ce` `:ri` `:le` `:r` `:k` `:ma` `:go` (see [Search and substitute](#search-and-substitute) and [Marks and jumps](#marks-and-jumps) above) |
 | Clear the search highlighting | `:noh` |
 | Show the state | *new in 1.5.0* `:reg` `:di` `:ju` `:changes` (lists), `:mes` (the notice history; `:mes clear` empties it), `:f` and NORMAL `Ctrl+G` (file name and position), `:as` and NORMAL `ga` (the code of the character under the caret), `:pw` (the working folder) |
 | Key mappings | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`, the `noremap` and `unmap` forms, `:let mapleader=` |
@@ -301,11 +309,9 @@ The following are not available in the current version.
 - `Ctrl+D` (the list of candidates), `Ctrl+R Ctrl+L`, `Ctrl+R =` and the file-name keys `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P` (they insert nothing) on the `:` and search lines, the `"` mark while `Ctrl+R` waits for a register name, and `Ctrl+R Ctrl+W` taking the word from the position of an ongoing search
 - Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
 - `R` in NORMAL and `S` in VISUAL
-- Entering VISUAL by dragging the mouse in Vim mode
 - surround, and commentary's `gcgc`, `gcu`, and `gc` text object
 - The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
-- `:wa` `:wqa` `:xa`, which save every tab
 - `:b {N}` to go to a tab by number, `:bnext {N}` with a count, and `:tabmove #` (after the last used tab)
 - More than two panes (with two panes, `:split` and the like only show a notice), and `Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
 
@@ -334,7 +340,15 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 
 ### Settings whose values cannot be changed
 
-In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set number` and `:set all&` are also rejected. A rejected line stops a macro or a `.` repeat at that point.
+In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set all&` is also rejected. A rejected line stops a macro or a `.` repeat at that point.
+
+*new in 1.5.0* `:set` knows every option name Vim has. Options that do nothing in NeNe Nib are accepted with a one-line notice instead of being rejected (no beep, and macros keep running; the form of the value and the values you can choose are still checked as in Vim).
+
+- Options with no effect (`termguicolors` `signcolumn` `shortmess` and others) say "No effect in Nib: name" and the value is not kept. `:set signcolumn?` answers Vim's default, as "No effect in Nib: signcolumn=auto".
+- Options not supported yet (`history` `undolevels` `textwidth` `startofline` `cursorline` and others) say "Not supported yet: name". A value NeNe Nib already behaves as (`:set number`, as line numbers are always shown, or `:set history=100`) is accepted silently.
+- Options NeNe Nib always has one value for (`laststatus=2` `ruler` `hidden` `nocompatible` `mouse=a` `backspace=indent,eol,start` and others) accept that value silently; other values are accepted too, with a notice such as "Nib always has laststatus=2".
+- Options that would change how the text is read or saved (`fileencodings` `binary` `bomb` `endofline`, an `encoding` other than `utf-8`, `ambiwidth=double` and others) are rejected with the reason.
+- A name Vim does not have is rejected with `E518: Unknown option: the name you typed`, as in Vim.
 
 `whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). It is saved in the settings file, and Nib starts with `b,s` the first time (*new in 1.4.0*; if the settings file cannot be saved, the command is refused and the value does not change). As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
 
@@ -352,6 +366,9 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - After `:g/find/m$`, Vim's `'.` (last change) points at the original place of the last moved line; Nib points at the first moved line. With `:g/find/>`, the column of a mark on a re-indented line can differ from Vim.
 - Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). Nib refuses `:retab` inside `:g`.
 - Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
+- Nib refuses a command joined after `:k` `:ma` `:go` `:ce` `:ri` `:le` `:r` with `|`. Nib also refuses `:go` and `:r` inside `:g`.
+- `:go` counts the bytes of the text from the start. Unlike Vim, it does not count the line breaks of the saved form (`:set ff=`).
+- `:r` refuses a bare `:r` and `:r !{cmd}`. A file larger than 64 MiB cannot be read in yet (Nib shows a one-line notice).
 - A command that writes into the read-only register `":`, such as `":cw` or `":c` in VISUAL, does nothing in Nib and beeps (Vim enters INSERT without deleting). After refusing `":dd` and the like, the cursor does not move, unlike Vim.
 
 Next: [Files and projects](04-files-and-projects.md) covers tabs, **Files and Tabs** (`Ctrl+P`), the Explorer, and searching a project.

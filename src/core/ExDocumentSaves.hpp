@@ -23,6 +23,9 @@ namespace nenenib::core
     case ExDocumentVerb::quit_all:
     case ExDocumentVerb::quit_all_force:
     case ExDocumentVerb::reload:
+    case ExDocumentVerb::check_outside:
+    case ExDocumentVerb::write_tabs:
+    case ExDocumentVerb::write_quit_tabs:
         return false;
     }
     std::unreachable();
@@ -46,6 +49,9 @@ namespace nenenib::core
     case ExDocumentVerb::quit_all:
     case ExDocumentVerb::quit_all_force:
     case ExDocumentVerb::reload:
+    case ExDocumentVerb::check_outside:
+    case ExDocumentVerb::write_tabs:
+    case ExDocumentVerb::write_quit_tabs:
         return false;
     }
     std::unreachable();

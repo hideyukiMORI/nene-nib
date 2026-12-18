@@ -191,12 +191,14 @@ void EditorWindow::lose_focus()
     zoom_wheel_remainder_ = 0;
 }
 
-// 窓が前面になったとき（WM_ACTIVATE の下位の語が WA_INACTIVE でない・#2226 の段 1）。使う人の操作
-// ではない合図で、開いていて読み込み済みのエクスプローラーのフォルダを読み直すかは controller が
-// 決める（届いていないフォルダには重ねて頼まない）。
+// ほかのアプリから Nib へアクティブが移ったとき（WM_ACTIVATEAPP の wParam が真・ADR 0202 の決定
+// 3）。 使う人の操作ではない合図で、開いていて読み込み済みのエクスプローラーのフォルダを読み直すか
+// （#2226 の段 1・届いていないフォルダには重ねて頼まない）と、開いているタブのファイルの外の変更を
+// 確かめるかは controller が決める。WM_ACTIVATE と WM_SETFOCUS は使わない: Nib 自身の TaskDialog・
+// MessageBox・ファイルの箱を閉じたときにも本窓へ届き、問いを閉じた瞬間に次の確かめが走る。
 void EditorWindow::activate_window(WPARAM word)
 {
-    if (static_cast<WORD>(word) != WA_INACTIVE)
+    if (word != FALSE)
     {
         send(application::WindowActivated{});
     }
@@ -226,6 +228,8 @@ LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
     switch (message)
     {
     case WM_KEYDOWN:
+        // 押し続けの Esc は Zen を出る数に入れない（前の状態のビット・ADR 0208 の決定 7）。
+        controller_.hold_zen_escape(word == VK_ESCAPE && (data & (LPARAM{1} << 30)) != 0);
         // 面の幅のドラッグ中の Esc は押す前の幅へ戻すだけ（Issue #1413）。ミニマップのドラッグ中の
         // Esc はドラッグを終えるだけ（ADR 0171 の決定 5 の追補）。文字を掴んでいる間の Ctrl と
         // Shift は掴みを続ける（#2186 の段 1）。
@@ -255,8 +259,9 @@ LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
     case WM_KILLFOCUS:
         lose_focus();
         break;
-    case WM_ACTIVATE:
-        // 前面になった知らせを送ってから既定処理（焦点を置く）へ渡す（#2226 の段 1）。
+    case WM_ACTIVATEAPP:
+        // ほかのアプリから戻った知らせを送ってから既定処理へ渡す（#2226 の段 1・ADR 0202 の決定
+        // 3）。
         activate_window(word);
         break;
     default:
@@ -457,7 +462,10 @@ void EditorWindow::press_key(WPARAM word)
     const auto chord = held_chord(word);
     const auto operation =
         chord.has_value() ? core::operation_for(chord.value(), mode_) : std::nullopt;
-    if (operation.has_value() && !keeps_block_key(operation.value()))
+    // 鍵の口で今は何もしない操作（対象でない言語の Ctrl+E・#2366）は表に無い鍵と同じに後ろへ流す。
+    // 決めるのは controller の問いの 1 本。
+    if (operation.has_value() && !keeps_block_key(operation.value()) &&
+        controller_.takes_operation_key(operation.value()))
     {
         run_operation(operation.value());
         return;
@@ -970,16 +978,9 @@ void EditorWindow::walk_recent_tab(core::TabCommand command)
     }
 }
 
+// Vim のモードで何の鍵にするか（`u` と `Ctrl-R`・#2188）は controller が決める。
 void EditorWindow::send_history(core::HistoryDirection direction)
 {
-    switch (mode_)
-    {
-    case core::EditMode::vim:
-        // Vim では u と Ctrl-r が履歴を動かす。Ctrl+Z / Ctrl+Y はそちらに譲る。
-        return;
-    case core::EditMode::ordinary:
-        break;
-    }
     send(application::HistoryAction{direction});
 }
 

@@ -220,3 +220,101 @@ D168（1.4.0 に入れる）を受けて決定 7・8 を実装した。設計席
 ### 試験
 
 - application: `nib_tests --completion-face` の `CompletionResolveTests.cpp`（語が入る前: 打鍵で開いた面の `Tab`・行のクリック・予算・語の入った本文の `didChange` より前に頼む・`Esc` の後の `u` 1 回・時間切れと取り消し。語が入った後: `Ctrl-n` の後の `Ctrl-y`・`Enter`・engine の列のクリック・語の入った本文の `didChange` の後に頼む・同じ行の語の頭より前の編集がその位置に当たる・本体より後ろの編集は本体だけ。頼まない道: `Ctrl-n` の暗の確定・矩形の INSERT・録画中に当てて `@a` と `.` は頼まず待たない・録画中の字を消す編集。#2315 のレビューの穴: スイッチのオフ・`Ctrl-o` を挟んだ後の undo・`3i`・スニペットの場所を持つ候補）。
+
+## 追補（2026-12-17・#2328・D152）: 補完の候補のあいまいな絞り込みと点の順
+
+D152 の順の「あいまいな絞り込み」。棚卸し（#2235）の差の (3)（`gUN` で `getUserName`、`usrnm` で `user_name` が出ない）を埋める。調べた今の形は作業木の `out/reports/probe-2328.md`。
+
+### 決定
+
+1. **絞り込みは core の 1 本。** 面の絞り込みは今までどおり `core::completion_matches`（`CompletionEntries.cpp`）の 1 本で、application の `narrow` が打鍵ごとに呼ぶ。中で先に前方一致（`filter` の頭・ASCII の大小だけ畳む・今の判定のまま）の候補を**列の順のまま**並べ、その後に前方一致でない候補のうち `core::completion_fuzzy_score`（`CompletionFuzzy.hpp`）が当てた物を**点の降順・同じ点は列の位置の昇順**で足す（`std::ranges::sort` の比べに位置まで入れる・`std::stable_sort` は使わない・ARC-003）。LSP の候補・自分のスニペット・本文の語のどれも同じ列を通る（列の作り方 `completion_entries` は変えない）。前方一致の候補の並びと既存の試験の期待は変わらない。
+2. **Ctrl+P の照合の核とは分ける。** Ctrl+P の面と操作の一覧の `subsequence_score`（ADR 0091 の決定 2・#912）は貪欲な部分列で、点は「候補の長さ＋飛ばした量（最初の字までは 4 倍）」。語の頭・CamelCase・`_` の後を見る点にすると Ctrl+P の順（#712 の前方一致の点 0 を含む）と性質の試験の突き合わせが変わるので、照合の核を共有しない。共有するのは ASCII の畳み（`AsciiCase.hpp` の前方一致）と UTF-8 の歩き（`Utf8.hpp`）だけ。補完の側を Ctrl+P へ広げるかは別の Issue で決める。
+3. **点の表。** 打った字のコードポイントが候補の中に順に現れること（部分列）を当たりとし、当てた字ごとの点の和を点にする（大きいほど良い）。
+
+   | 当てた字の性質 | 点 |
+   |---|---|
+   | 当てた字 1 つ | 1 |
+   | 前の字が直前の位置に当たっている（続いた字） | 8 |
+   | 打った字と候補の字の大小が同じ | 1 |
+   | 候補の頭 | 8 |
+   | ASCII の英数字でない ASCII の字（`_` `-` `.` 空白など）の後 | 6 |
+   | ASCII の小文字か数字の後の ASCII の大文字（CamelCase の頭） | 6 |
+
+   続いた字（8）は語の頭 1 つ（6）より重い（`my_user` の `us` が `m_u_s` より上）。一番良い当て方は全部の当て方から選ぶ（表を作る動的計画・貪欲にしない・`a_xab_b` の `ab` は `a` と最後の `b`）。表を作る前に、1 字目を一番前の語の頭に置いて残りを貪欲に当てられるかで外れを安く決める。畳むのは ASCII の A〜Z だけで、ロケールと表示幅の表を使わない。
+4. **1 字目は語の頭だけ。** 打った最初の字は、候補の頭・区切りの後・CamelCase の頭にだけ当てる（VS Code と同じ）。1 字だけ打ったときに、語の中ほどにその字を持つ候補で面を溢れさせない。ASCII でない字の後の字は語の頭と読まない。
+5. **上限（独立レビューの後の設計席の決め・2026-12-17）。** 1 件の照合は、打った字が 32 コードポイント（`completion_fuzzy_typed_limit`）を超える・候補が 128 コードポイント（`completion_fuzzy_word_limit`）を超えるとき外れ（前方一致はそのまま当たる）。加えて、1 回の絞り込みで使う表の升（打った字 × 候補の字のコードポイントの数の積・`completion_fuzzy_cells`）の合計に上限 `completion_fuzzy_cell_budget`（14 万升）を置く。升はバイトの前判定に通った候補だけが列の順に使い（上限を超える組も歩いた分として数える）、足りない候補に当たったら残りの候補はあいまいには当てない（前方一致は全部見る）。列の順に使うので答えは決まったまま。時刻では打ち切らない。上限の値は最悪の形（候補が全部あいまいに当たる）で約 0.7 ms に収まるように、最適化した probe で決めた（下の費用）。目安の 25 万升では打った字 2・候補 50 字の形が 1.3 ms だった（1 件ごとの歩きの費用が升に比べて重い）。
+6. **当たった字の範囲は core の関数まで。** `core::completion_fuzzy_ranges`（label の中の当たった字のバイト範囲・続いた字は 1 つに畳む）と試験は置くが、描く道ができるまで frame には載せない（`CompletionRowView` は変えない）。見えている行だけ引くこと・label と filter が違うときの扱いを含め、描画の Issue #2337 で繋ぐ（Ctrl+P の面にも強調の道は無い）。
+7. **ゴーストと確定は今の道のまま。** ゴーストは Tab の行の確定の字が打った字で始まるときだけ出る（`ghost_remainder`）ので、あいまいな候補が Tab の行でも出ない。前方一致の候補は上に残るので、ゴーストが出る行は今と同じ。確定で置き換える範囲（語の頭からキャレット・LSP の `textEdit`）は変えない。
+8. **Vim の `complete` の意味は変えない。** engine が持つ Vim の Ctrl-n の列に後から届いた LSP の候補を足す所（`merge_vim_completion_answer`）は、前方一致だけの `core::completion_prefix_matches` を使う（Vim の補完は前方一致・oracle の意味）。本文の語を集める所（`insert_completion`・Vim の規則の前方一致）も変えないので、本文の語のあいまいな候補は、面を開いたときの接頭辞で集めた語の中から当たる。Vim の INSERT の自動の面（#1962）は通常モードと同じ `narrow` を通る。
+9. **`filterText` と `sortText`。** 照合の鍵は今までどおり `filter`（`filterText`、無ければ label）、列の順は `completion_entries_of` の `sortText` の順のまま。`isIncomplete` の問い直しも今の形のまま。
+10. **名前を打ち切ったら閉じる（#2257 の決定 5）は守る。** 打ち始めの面の `spelled_out` は「前方一致の行（列の頭に並ぶ）が 1 つだけで、それが打った名前と同じ綴り」で決め、あいまいな行は数えない。`size` と打ち、候補が {`size`, `setIndexSize`} なら閉じる。
+
+### 限界
+
+- 本文の語は面を開いたときの接頭辞の前方一致で集めるので、`name` と打って開いた面に `user_name` は出ない（語の頭の字から始まる語の中だけで当たる）。
+- 点は字の位置だけを見る。候補の長さ・最近使ったか・LSP の `sortText` との混ぜ方は見ない（同じ点は列の順＝ `sortText` の順）。
+- 当たった字は描かない（決定 6・#2337）。
+- 升の上限（決定 5）を使い切ると、列の後ろの方の候補はあいまいには出ない（前方一致の候補は出る）。
+
+### 試験と費用
+
+- `nib_tests --completion-face` の `CompletionFuzzyTests.cpp`: 点の表（CamelCase・`_` の後・大小・続いた字が語の頭より重い・1 字目は語の頭だけ・貪欲にしない・UTF-8 の境目・上限の前後）と範囲、面の順（前方一致が列の順のまま上・点の降順・同じ点は位置の順・2 回同じ答え）、升の上限を使い切った後の答え（前方一致は残る）、通常モードの面の道（あいまいな候補が前方一致の下に出る・ゴーストは前方一致の行だけ・あいまいな行の確定）。`--completion-face` の `QuickSuggestTests.cpp` に、前方一致の行が打った綴りの 1 つだけならあいまいな行があっても閉じる試験。`--completion-face` の `VimInsertCompletionTests.cpp` に、Vim の Ctrl-n の列に後から届いた答えのうち、前方一致でない候補（`myArray`）が混ざらない試験。
+- 費用（参考値・2026-12-17・同じ機械でほかの席のビルドが走る混んだ中・`clang-cl /O2` の小さな probe `D:/NeNeNib/temp/2328/probe/`・`completion_matches` と同じ輪）。ふつうの形（ASCII の識別子 5,000 件・20〜30 バイト・中央値 101 回）は、当たり 0 件（`zq`）108 µs・`g` 144 µs（511 件）・`gUN` 120 µs・`usrnm` 145 µs（前方一致だけは約 10〜45 µs）。最悪の形（5,000 件が全部あいまいに当たる・`x_aaa…` に `aa…`・中央値 41 回）は、上限が無い版で打った字 2・候補 50 字が 2.7 ms・11 字と 128 字が 21 ms・32 字と 128 字が 55 ms（独立レビューの計測では上限 64 / 256 の版で 11 字・252 字が 36〜39 ms、64 字・252 字が 195 ms）、14 万升の上限の後は 0.69 ms・0.41 ms・0.36 ms、上限を超える 64 字は 0.03 ms。点を付ける道は確保をしない（打った字と候補を積んだ配列に割り、表は 2 行だけ）。
+
+## 追補（2026-12-17・#2337・D176 の (1)）: 補完の面の種類の短い単語・当たった字の強調・説明の欄
+
+hide の決め（D176 の (1)・案の絵 `D:/NeNeNib/outputs/20261217/design/sheet.png` と `project/Main.dc.html`・`CompletionNarrow.dc.html`）を補完の面に入れる。#2328 の追補の決定 6（当たった字は frame に載せない）と限界の「当たった字は描かない」をこの追補で置き換える。
+
+### 決定
+
+1. **種類は core の表 1 つ。** 閉じた `core::CompletionKind`（`function` `type` `variable` `constant` `module` `keyword` `word` `snippet`）。LSP の `CompletionItemKind`（1〜25）は `completion_kind_of_lsp` の表 1 つで畳む（Method・Function・Constructor → fn、Class・Interface・Enum・Struct・TypeParameter → type、Field・Variable・Property・Reference・Event → var、Unit・Value・Color・EnumMember・Constant → const、Module・File・Folder → mod、Keyword・Operator → key、Snippet → snip、Text → word）。知らない番号と種類なしは word。本文の語（このタブ・他のタブ）は word、自分で登録するスニペット（ADR 0205）は snip。種類は `CompletionEntry.kind` が持ち、`completion_entries_of` が 1 回だけ写す。
+2. **短い単語と色。** 単語は `completion_kind_word`（`fn` `type` `var` `const` `mod` `key` `word` `snip`）の網羅の `switch`。訳さない印なので `UiMessage` に入れない（どの表示言語でも同じ ASCII・CNF-016 の外）。色は `completion_kind_color` がテーマの本文の構文の色（`SyntaxPalette`）から引く（function・type・foreground・constant・operators・keyword・comment・string）。新しい色のトークンは足さない（ADR 0008 の決定 8）。行の頭の欄の幅は字体で決まるので、renderer が 8 つの単語のいちばん広い字組みを今の鍵の書式で測り（`CompletionPainter::kind_width`・面を開くたびに 1 回）、`CompletionFaceRequest.kind_width` で配置に渡す。名前は欄の後ろに空き 8 DIP（`completion_face_kind_gap_dips`）を置いて始める（`const` が名前に接しない）。出どころの 1 文字の印（`completion_source_mark`）は描く所が無くなったので消した。
+3. **当たった字。** `core::completion_label_hits(typed, label)` の 1 本: label が typed で始まれば（前方一致と同じ畳み方）頭の typed の長さ、そうでなければ label に `completion_fuzzy_ranges` で当て直す（`filterText` と label が違う候補も label に当てる）。範囲の両端は Vim の 1 文字の境（`vim_character_start` / `vim_character_end`・仮想桁の表の幅 0 の 1 つ）まで広げ、結合文字の途中で色を切らない（`cafe◌́` を `cafe` で引くと結合文字まで）。当たらない label と空の typed は強調しない。求めるのは `completion_view` が frame に載せる見えている行（最大 8）だけで、全部の候補を frame ごとに歩かない。typed は `narrow` が最後に絞った打った分（`CompletionSession.narrowed`）。Vim の Ctrl-n の engine の列は `narrow` を通らないので強調しない。
+4. **当たった字の描き方。** 当たった字のある名前は、当たった範囲に accent の brush を drawing effect として置いた文字組みを 2 つ目の保持（`CompletionLayouts` の marks・鍵の文字列の頭に印の 1 バイトと brush の世代と範囲を畳む）に置き、text の色で 1 回だけ描く。字を描き重ねず、太さも名前のほかの字と同じ（太字にしない）。brush はプレビューと同じ `PreviewBrushes`（役割ごとの brush・描画先が変われば作り直して世代を上げ、テーマだけの変更は色を置き直す）を `CompletionLayouts` が 1 組持ち、描く frame の初めに `prepare` する。行の保持の焼き方 `PaletteTextRole` は増やさない（`Direct2DRenderer.cpp` が CNF-014 の 3,000 行の上限にあり、その switch に値を足せない）。
+5. **説明の欄の中身は選んだ 1 件だけ整える。** `lsp_completion_items` は `documentation` を `CompletionDocumentation`（文字列か `MarkupContent` の本文と markdown の印・前後の空行と行とバイトの上限は hover と同じ）で、`detail` を上限 512 バイト（`lsp_completion_detail_byte_limit`・コードポイントを割らない）で読み、候補は答えを生のまま持つ。整える口は `core::completion_note_text(候補, 文書の言語, 表示言語)` の 1 本で、入力は生の候補。controller は frame を作るときの `settle_completion_note` で、面で選んでいる行（面が開いた最初の行を含む・Vim の補完の道も同じ面）が変わったときだけその 1 件を整えて覚える（同じ候補・同じ言語なら覚えを使う・言語が変われば整え直す）。答えの全件は整えない（500 件の答えで全件を整えると UI のスレッドで 70〜110 ms・`isIncomplete` のサーバーでは打鍵ごとだった）。整えた字の列 `CompletionNoteText`: 署名（`detail`）は今の文書の言語の字句器で読んだ色の区間（`preview_code_piece_colors`・字句器の無い言語は単色）、説明は markdown なら `parse_markdown` で読んで記号を落とした平文（`**` `_` `` ` `` リンクと画像の角括弧と丸括弧・表の `|` 見出しの `#`・リンクは字だけ・画像は代わりの文だけ・表の升の間は空白 2 つ・箇条書きは印・水平線と HTML のブロックは出さない）と行内コードと囲みのコードの範囲、確定で一緒に足す追加の編集（`additionalTextEdits`・最初の答えに在るときだけ）の 1 行（`UiMessage::completion_note_addition`）。NUL は整える前に落とす。自分で登録するスニペット（ADR 0205）の `detail` は説明の平文として出し、説明の無いスニペットは欄を出さない。`completion_view` は覚えた字の列の参照を渡すだけで、frame ごとに読まない・写さない。署名・説明・追加の編集のどれも無い行では欄を出さない。リンクは開かず画像は出さない。新しい頼みの口は作らない（選んだ行で resolve を頼む段は #2347 で、この口の入力を resolve の答えに替える）。
+6. **説明の欄の置き場は純関数 1 つ。** `core::completion_note_layout(面の配置, bounds)`: 面の右に最小の幅（200 DIP）が入れば右（面との空き 8・幅は最大 360・高さは上限 240 DIP まで・面の行の数に縛らない）、入らなければ面のキャレットと反対の側（面がキャレットの下なら下・上なら上）に面と同じ左端（bounds の中へ寄せる）、そこにも最小の幅と最小の高さ（上下の空き 12 × 2 と 1 行 20）が入らなければ出さない。面がキャレットの上にあるときは欄を下の辺に揃えて上へ伸ばすので、どの置き場もキャレットの行に掛からない。欄の高さは中身に合わせ（`completion_note_panel`・area の高さで切る）、面が 1〜2 行でも説明が読める。はみ出しは行の境目で切り、最後の見える行の終わりを「…」にする（DirectWrite の省略の印・欄の中の送りは無い）。描画と窓の当たりが描いた欄の矩形を読む。
+7. **欄の上の押しとホイールは何もしない。** 左の押しは本文へ渡さず行を覚えない、右・中の押しは面を閉じない、ホイールは面の行も送らない（`completion_note_covers`）。
+8. **見た目。** 欄は面と同じ地（panel）・縁（panel_border の 1 DIP）・角丸 10 DIP・内側の余白は左右 14・上下 12。上から署名（等幅の鍵の書式・構文の色の brush）、panel_border の 1 DIP の区切り（上下の空き 8）、説明の文（UI の字体 13 DIP・一様な行の高さ 20 DIP の書式を `CompletionLayouts` が持つ・行内コードは鍵の書式の等幅の字体で本文の地 background の角丸・面より暗い側）、確定で一緒に足す 1 行（muted・11.5 DIP・折り返さず「…」）。高さが足りなければ署名・追加の 1 行・説明の文の順に入れ、説明の文が 1 行も入らず追加の 1 行も無ければ区切りを引かない。文字組みは同じ 2 つ目の保持で、3 つの塊の文字組みと見える行の高さは字の列・欄の大きさ・brush の世代が同じ間は覚えて使う（frame ごとに鍵を作らず行を測り直さない）。`:` の行の候補と Ctrl+P の面は変えない（補完の面だけの部品）。
+
+### 限界
+
+- **説明は最初の答えに入っている分だけ。** pyright と typescript-language-server は `documentation` を `completionItem/resolve` の答えにだけ入れるので、署名だけが出る。選んだ行で resolve を頼む形（#2270 の段 R1 で作らないと決めた A2）と `documentation` の名乗り（D2）は、resolve の頼み方を変えるので入れていない（依頼書の止まる条件・設計席の決め待ち）。
+- 確定で一緒に足す 1 行は最初の答えの `additionalTextEdits` だけ（resolve で引く import は確定の時にしか分からない・#2347）。
+- 説明の文の太字・斜体・見出しの大きさは出さない（記号を落とした平文と行内コードだけ）。
+
+### 試験
+
+- `nib_tests --completion-face` の `CompletionKindTests.cpp`: 種類の表（0〜25・知らない番号・種類なし・単語・色）、当たった字（前方一致・あいまい・label の当て直し・結合文字の後ろまで・当たらない・空）、置き場の純関数（右・高さの上限 240・2 行の面でも縮めない・右端で下・キャレットの上の面で上へ伸びる・どこにも入らない・拡大率 100 / 125 / 150 / 200% × キャレットの 3 か所 × 中身の高さ 3 つでキャレットの行と面に掛からず bounds の中・2 枠の左の枠）、説明の欄の字の列（markdown の記号を落とす・平文はそのまま・署名の構文の色・字句器の無い言語・追加の編集の 1 行・何も無い候補・NUL・スニペットの説明と名前だけのスニペット）、500 件の答えで整えるのは選んだ 1 件だけ（整えた回数を数える）、面の道（種類・見えている行の当たった字・説明の無い行で欄なし・選びを動かすと説明が替わる・同じ字の列の参照を渡す・説明だけの行）。`CompletionFaceTests.cpp` の行の欄の矩形は測った種類の欄の幅と空き 8 に直した。
+- `nib_tests --lsp-answers`: `documentation` の読み（文字列・markdown の囲みを残す・plaintext・無い・崩れた形）と `detail` の上限。
+- `nib_window_tests` の `CompletionPaintTests.cpp`: 種類の単語の色・種類の欄と名前の間の空き 8・当たった字の accent と残りの text、8 行の面の横の欄が中身の高さに縮む、2 行の面の横の欄が面より下まで説明を出す、長い説明の欄は 240 DIP で止まり説明の文に省略の印が付く（ダークとライト）。
+
+## 追補（2026-12-17・#2347・段 R2 の説明）: 選んでいる候補の説明を `completionItem/resolve` で引く
+
+段 R1 の追補で作らないと決めた「選んだ時に頼む形（A2）」と「`detail` `documentation` の名乗り（D2）」を、説明の欄（#2337・D176）ができたので設計席が改める（2026-12-17・Issue #2347）。pyright と typescript-language-server は `documentation` を resolve の答えにだけ入れる（段 R1 の段 0 の実測の表）。#2337 の追補の限界の 1 行目（説明は最初の答えに入っている分だけ）をこの追補で置き換える。段 R1 の決定 1（名乗り）・2（読み）・7（列に残る間は頼まない）を下の 1〜3・6 で改め、ほかの決定（予算・待ち・時間切れ）はそのまま。
+
+### 決定
+
+1. **名乗り。** `text_document_capabilities` の 1 か所で、`resolveSupport.properties` をスイッチ `autoimport` がオンなら `["additionalTextEdits","documentation"]`、オフなら `["documentation"]` にする（`additionalTextEdits` の条件は段 R1 のまま）。説明の resolve はスイッチ `autoimport` に縛らない。`detail` は名乗らない（名乗った欄を最初の答えから外すサーバーで、面の行の右の補足が消えて面の幅が揺れる・2026-12-17 のレビュー）。
+2. **読みは 1 本。** resolve の答えは `core::lsp_resolved_item`（項目の読み `completion_item` の 1 本・`core::lsp_resolved_additional_edits` を置き換えた）で読み、確定は `additionalTextEdits` だけ、説明は `documentation` と `detail` だけを使う。頼む口は `send_lsp_request` の種類 `completion_resolve` の 1 本で、確定の時の頼みは文脈なし、説明の頼みは文脈 `LspNoteContext`（面の通し番号と候補の項目の JSON）。答えを待つ列の中で 2 つを分けるのはこの文脈だけ。
+3. **落ち着きの合図。** 打鍵の後に落ち着くのを待つ既にある合図は、プレビューの `PreviewTick`（プレビューを見せている間だけの 200 ms おき）・タブの札の `TabTipTick`（札の待ち）・言語サーバーの古さ（30 秒）で、どれも補完の面の間に決まって来るものではない。合図の意味を混ぜないため、タブの札の待ちと同じ形の 1 回のタイマーを 1 つ足した: 窓のタイマー `WindowTimer::completion_note`（10）・落ち着きの長さ 100 ms（`completion_note_settle_milliseconds`）・合図 `CompletionNoteTick`（`is_signal` の 1 本に載る）・配達の `completion_note_timer`（start は張り直し・stop は外す・意図の入口で空にする）と窓の段 `follow_completion_note_timer`（`follow_look` より前）。controller は時計を持たない（ARC-007）。
+4. **張り直すのは選んでいる行が変わったときだけ。** いちばん外の意図の出口の `settle_note_wait`（`settle_completion_and_snippet` の 3 つ目）が、選んでいる行（面の通し番号と項目の JSON の組・面が無い・選んでいない行も 1 つの値）を前の出口と比べ、違えばほかの行の説明の頼みを `$/cancelRequest` で取り消し、頼む行（`data` を持ち説明がまだ無く、説明の答えがまだ届いていない・`note_wanted`）なら start、頼まない行で張っていたら stop を配達に載せる。面が閉じていれば比べは 1 回で抜ける。矢印を押し続ける間（鍵の繰り返しは約 33 ms おき）は張り直しが続いて合図が来ない。面が開いた最初の行も、選んでいる行が出た出口で張る（打鍵で自動に開いてまだ選んでいない面は選んでいる行が無いので張らない）。打鍵の道は頼みを送らず待たない。
+5. **合図で頼むのはその行だけ・同時に 1 つ・能力と列の頼みを見る。** `accept(CompletionNoteTick)` は、そのとき選んでいる行がまだ頼む行で、席が running でサーバーが `completionProvider.resolveProvider` を名乗り（`requestable_slot(&ServerAbilities::completion_resolve)`）、確定の時の resolve が列に残っておらず（`resolve_overdue`）、列の頼み（`textDocument/completion`）が飛んでおらず、説明の頼みがどの席にも飛んでいなければ、その行の項目の JSON をそのまま送る。答えは待たず、合図そのものは描き直さない。列を頼み直す口（`request_completion`）は、飛んでいる説明の頼みを全部取り消してから送る（答えで列が作り直される）。`resolveProvider` は段 R1 の確定の時の resolve も同じ 1 本の判断で見る（段 R1 の「見ない」を改めた・`documentation` を名乗るので rust-analyzer も true を返す）。ほかの能力と同じに `initialize` の答えだけから読む（動的な登録 `client/registerCapability` は Nib がどの能力にも名乗らず受けない）。
+6. **答えは面の覚えに置き、候補には説明だけを足す。** `receive_answer` の `completion_resolve` は、文脈が `LspNoteContext` なら `take_completion_note` へ渡す（文脈なしは段 R1 の遅れた答えで今までどおり捨てる）。同じ面のときだけ、答えを面の `CompletionSession::noted`（`CompletionNoteAnswer`: 項目の JSON・答えの `detail`・確定が答えを使うか `used`）に覚え（誤りの答えも覚え、その行の説明は面が開いている間に頼み直さない・失敗は黙る）、同じ項目の JSON を持つ候補（LSP の列 `server` と面の列 `entries` の両方）に最初の答えに無かった `documentation` を足す。答えの `detail` は候補に書かず、説明の欄にだけ使う（`note_detail`: 候補の `detail` が空なら覚えた答えのもの）。面の幅（`detailed`）と行の右の補足は最初の答えのままで、答えの後の打鍵でも変わらない。追加の編集は、スイッチがオンで Vim の engine の面でないときだけ候補に足し、`used` を立てる。整えるのは #2337 の `settle_completion_note` の 1 本のまま（覚えの比べ `same_note_source` が `documentation` と説明の欄の `detail` を見るので欄が作り直される）。行・選び・本文は動かさない。
+7. **列の世代は項目の JSON の同一で比べる。** 答えが新しくなって候補の列を作り直すと項目の JSON も新しくなり、前の答えはどの候補とも合わずに捨てる。頼みが項目を `shared_ptr` で持つ間は番地が使い回されない。新しい列の行は選んでいる行が変わったものとして取り消しと張り直しを受ける。面の絞り込みで行が動いても、答えは元の候補に付いたまま。
+8. **確定は使える答えを使い、飛んでいる同じ行の頼みを待つ。** `resolved_entry`（通常モードの確定と Vim の `vim_resolved_entry`）は、答えを使う候補（`used`）なら頼まない（追加の編集は候補が持つ）。説明の頼みが誤り・取り消し・時間切れで終わった行と、engine の面で答えた行は、段 R1 のとおり頼む（自動の import を失わない）。同じ候補の説明の頼みが飛んでいれば新しく頼まず、その id を段 R1 と同じ予算（150 ms）で待つ。違う候補の頼みは取り消してから段 R1 のとおり頼む。待ちが時間切れなら取り消しを送り、その頼みの文脈を外して段 R1 の遅れた答えと同じに数える（その席では遅れた答えか古さまで確定で頼まない）。確定の待ちは今より長くならない。面が閉じると、意図の出口の `settle_note_wait` が「選んでいる行が無くなった」として説明の頼みを全部取り消す（取り消しの口は `cancel_note_resolve` の 1 本・閉じる口には書かない）。
+9. **Vim の engine の面は答えの追加の編集を使わない。** engine の面は Ctrl-n で選んだ語をその場で本文に入れ、説明の頼みはその後に送る。確定までに語が別の行の語に替わる・打ち足すと、答えの追加の編集（同じ行の位置を指すもの）がずれるので、確定は段 R2（#2290）のとおり語の入った本文を送ってから頼み直す。説明（`documentation` と `detail`）は使う。
+
+### 限界
+
+- 説明は選んだ行が落ち着いてから届くので、往復の分（pyright の中央値 0.9 ms・TypeScript 3.2 ms・段 R1 の表）と落ち着きの 100 ms だけ遅れて欄に出る。待つ間は最初の答えの分（`detail` など）だけを出し、「読み込み中」は出さない。
+- 答えを使う行は確定で resolve を頼み直さないので、答えの後に名乗りの欄が変わる（子の起こし直し）ことは考えない。通常モードの面は語を確定で入れるので、答えの後に打ち足した字は語より後ろにあり、ファイルの頭の import の位置は動かない。
+- `resolveProvider` を名乗らないサーバーには説明も確定の追加の編集も頼まない。rust-analyzer は `resolveSupport.properties` に何かあれば名乗る（手元では測っていない・確かめたのは pyright と typescript-language-server・下の試験）。
+- Vim の INSERT の engine の補完で、答えから足した字を消す追加の編集は、暗の確定（選んで打ち続ける）では当てない（段 R2 の限界と同じ）。
+- 入れ子の意図の出口では比べない（いちばん外の出口だけ）。入れ子になるのは起動引数のファイルを開く間だけで、そこに面は無い。
+
+### 試験
+
+- `nib_tests --lsp-answers`: resolve の答えの `detail` と `documentation` の読み（`lsp_resolved_item`）。
+- `nib_tests --completion-face` の `CompletionResolveTests.cpp`: 名乗り（オンとオフ・`detail` を名乗らない）、落ち着くまで頼まない（選びを動かすたびに張り直し・送らず待たない・合図でその行だけ・飛んでいる間の合図は送らない・答えは欄だけを替え行と面の幅を動かさない・答えの後の 1 字で面の幅が変わらない・答えた行と `data` の無い行は張らない・同じ行を 2 度頼まない）、取り消し（選びが動いたら取り消す・遅れた答えは捨てる）、確定（答えの追加の編集を使い頼まない・飛んでいる同じ行を同じ予算で待つ・違う行は取り消して頼む・待ちの時間切れは確定の時の resolve と同じに数える）、誤りの答え（黙る・説明は頼み直さない・確定は頼んで import を入れる）と取り消された行の確定、列の世代（列の頼みで取り消す・列の頼みが飛ぶ間は頼まない・前の列の答えを新しい列に足さず、新しい行をまた待つ）、`resolveProvider` の無いサーバー（説明も確定も頼まない）、Vim の engine の面（Ctrl-n 2 回の行を頼み、確定は頼み直して import を 1 回だけ入れる）、面を閉じた後（取り消し・遅れた答えは何もしない）、待ちの頼みは次の意図に載らない、言語サーバーがオフ（張らない・送らない）。替え玉 `ScriptedLanguageServer` だけで、時計は読まない。
+- `nib_tests --language-server`: `initialize` の名乗り。
+- `nib_window_tests`: 窓のタイマーの番号 10 と 100 ms（`WindowTimerTests.cpp`）、後を追う段の順（`DeliveryStepsTests.cpp`）。

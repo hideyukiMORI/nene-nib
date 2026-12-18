@@ -24,6 +24,7 @@
 #include "ExMapVerb.hpp"
 #include "ExRange.hpp"
 #include "ExResult.hpp"
+#include "ExSettingsOf.hpp"
 #include "ExTabRequest.hpp"
 #include "ExTabVerb.hpp"
 #include "FindPhase.hpp"
@@ -1008,7 +1009,8 @@ void EditorController::cancel_command_input()
 bool EditorController::window_request_pending() const noexcept
 {
     return state_.close_request().has_value() || state_.operation_request().has_value() ||
-           state_.tab_sweep_request().has_value() || state_.closing();
+           state_.tab_sweep_request().has_value() || state_.closing() ||
+           state_.window_quit().has_value();
 }
 
 // refusals と requested は命令の前の断りの数と窓の要求。打った鍵は窓の要求で後ろを捨てない。
@@ -1566,12 +1568,15 @@ EditorController::executed_ex(std::string_view text)
 std::expected<core::ExResult, core::ExEvaluationFailure>
 EditorController::evaluated_ex(std::string_view text) const
 {
-    return core::evaluate_ex(text, state_.settings(),
-                             core::ExWindowState{state_.appearance(), state_.vim().highlight,
-                                                 state_.vim().incsearch, state_.vim().wrapscan,
-                                                 state_.vim_indent(), given_fonts(),
-                                                 window_memory_.restore, state_.vim_whichwrap()},
-                             state_.themes());
+    return core::evaluate_ex(text, state_.settings(), ex_window_state(), state_.themes());
+}
+
+core::ExWindowState EditorController::ex_window_state() const
+{
+    return core::ExWindowState{state_.appearance(),    state_.vim().highlight,
+                               state_.vim().incsearch, state_.vim().wrapscan,
+                               state_.vim_indent(),    given_fonts(),
+                               window_memory_.restore, state_.vim_whichwrap()};
 }
 
 // 評価した Ex の答えを写す（evaluate_command とオペレータ待ちの `:` が共用する 1 本・#1549）。
@@ -1585,6 +1590,11 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     {
         reject(core::ex_failure_message(result.error(), text));
         return core::VimRepeatFailure::refused;
+    }
+    // `:r {file}`（#2320）は読んでから engine の 1 歩。読めなければ知らせて再生を打ち切る。
+    if (const auto &read = result.value().read; read.has_value())
+    {
+        return read_lines_from(read.value());
     }
     // `:s` の族と `:d` `:y` `:g`、範囲だけの行の跳びは engine の 1 歩（ADR 0168 の決定 1・段 3a・
     // #2048）。E486 などの失敗は再生を打ち切る。
@@ -1621,26 +1631,12 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     return noted_ex_result(text, result.value());
 }
 
-// Ex の答えが保存する設定（無ければ値なし）。`settings` の欄（あれば）か今の設定に、字下げの値と
-// 'whichwrap' を重ねる（どれも settings.v8 に保存する・ADR 0196 の 2026-12-09 の追補）。
-// 段 C で `:setlocal` を分けて読むので、core の答えでは別の欄のまま持つ。
+// Ex の答えが保存する設定（無ければ値なし）。写しは core の ex_settings_of の 1 本で、`.nibrc` の
+// 重ねと同じ関数を通る（ADR 0206 の決定 5・#2326）。
 std::optional<core::EditorSettings>
 EditorController::saved_ex_settings(const core::ExResult &result) const
 {
-    if (!result.settings.has_value() && !result.indent.has_value() && !result.whichwrap.has_value())
-    {
-        return std::nullopt;
-    }
-    core::EditorSettings settings = result.settings.value_or(state_.settings());
-    if (result.indent.has_value())
-    {
-        settings.indent = result.indent.value();
-    }
-    if (result.whichwrap.has_value())
-    {
-        settings.whichwrap = result.whichwrap.value();
-    }
-    return settings;
+    return core::ex_settings_of(result, state_.settings());
 }
 
 // 写した答えの知らせ。複数の引数の `:set` が途中で止まった（#1561）なら、前の引数の分は写したまま、
@@ -1817,9 +1813,7 @@ void EditorController::answer_display_language(const core::ExDisplayLanguageRequ
             reject(core::DisplayText::parse("Settings could not be saved").value());
             return;
         }
-        const bool follows_windows = settings.ui_language == core::DisplayLanguageChoice::system;
-        state_ = state_.with_display_language(core::resolved_language(
-            settings.ui_language, follows_windows ? ports_.ui_language.observe() : std::nullopt));
+        resolve_display_language();
     }
     std::string shown = "language=";
     shown += core::display_language_choice_name(settings.ui_language);

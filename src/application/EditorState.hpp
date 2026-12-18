@@ -4,6 +4,7 @@
 #include "AutosaveId.hpp"
 #include "CommandInput.hpp"
 #include "Composition.hpp"
+#include "DiskState.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
 #include "DisplayLanguage.hpp"
@@ -17,6 +18,7 @@
 #include "EditorSettings.hpp"
 #include "ExplorerState.hpp"
 #include "FileFailure.hpp"
+#include "FileStamp.hpp"
 #include "FindState.hpp"
 #include "InputHistory.hpp"
 #include "Language.hpp"
@@ -50,6 +52,7 @@
 #include "VimMarks.hpp"
 #include "VimState.hpp"
 #include "VimWhichWrap.hpp"
+#include "WindowQuit.hpp"
 #include "WordTable.hpp"
 
 #include <cstddef>
@@ -238,6 +241,18 @@ class EditorState final
                                                       std::vector<core::Diagnostic> diagnostics,
                                                       std::uint64_t version,
                                                       core::DiagnosticsCount count) const;
+    // 帯の位置 position の読み込み済みの脇の束の文書に、外の変更の印と様子を置く（ADR 0202 の決定
+    // 3・ 4・段
+    // 2。窓が前面に戻った後の確かめの答え）。アクティブ・範囲の外・まだ読んでいない文書なら
+    // 何も変えない（アクティブは with_document で置く）。
+    [[nodiscard]] EditorState with_parked_disk(std::size_t position, std::optional<FileStamp> stamp,
+                                               DiskState disk) const;
+    // 帯の位置 position の読み込み済みの脇の束を、切り替えずに保存済みにする（#2202・ADR 0056 の
+    // 2026-12-08 の追補の決定 1）。束の文書を saved（保存時点・文字コード・改行の形・印を置き直した
+    // 値）に替え、表示値を置くときと同じ式で作り直す。本文・選択・履歴・スクロール・マーク・診断・
+    // アクティブ・使った順・帯の送り・退避番号・切り替えの回数は変えない。アクティブ・範囲の外・
+    // まだ読んでいない文書なら何も変えない（アクティブは保存の道の with_document）。
+    [[nodiscard]] EditorState with_parked_saved(std::size_t position, Document saved) const;
     [[nodiscard]] EditorState with_display_inquiry(DisplayInquiry inquiry) const;
     // 本文を仮想桁の索引を持つ写しに置き換える（ADR 0140 の決定 4）。本文の中身・履歴・選択は
     // 変えない。持たせるのは巨大な行の文書を開いたときと、格子にするときだけ。
@@ -370,6 +385,10 @@ class EditorState final
     // 1 つずつ行う）。
     [[nodiscard]] const std::optional<TabSweep> &tab_sweep_request() const noexcept;
     [[nodiscard]] EditorState with_tab_sweep_request(std::optional<TabSweep> sweep) const;
+    // Ex の `:qa` の族が窓を閉じる頼み（#2202・施主決定 D160 の 1）。close_request と同じく 1 意図
+    // だけ立ち、状態は変えない（閉じるのは ui が × と同じ閉じる流れで行う・タブは閉じない）。
+    [[nodiscard]] const std::optional<WindowQuit> &window_quit() const noexcept;
+    [[nodiscard]] EditorState with_window_quit(std::optional<WindowQuit> quit) const;
     // 帯（ADR 0056 の決定 2）。帯の幅は ui が知らせる DIP で、まだ知らないあいだは 0。送り量は
     // DIP。マウスを載せている要素は、載せていなければ nullopt。
     [[nodiscard]] std::int32_t title_bar_width() const noexcept;
@@ -566,6 +585,7 @@ class EditorState final
     std::optional<std::size_t> close_request_;
     std::optional<core::EditorOperation> operation_request_;
     std::optional<TabSweep> tab_sweep_request_;
+    std::optional<WindowQuit> window_quit_;
     std::int32_t title_bar_width_ = 0;
     std::int32_t tab_scroll_ = 0;
     std::optional<core::TitleBarTarget> hovered_;

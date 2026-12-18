@@ -145,6 +145,7 @@ In Vim mode, `Ctrl+F`, `Ctrl+H`, and `Ctrl+G` keep their Vim functions. To do th
 | Insert the date and time | `F5` | Inserts the current date and time at the caret. |
 | Make text larger or smaller | `Ctrl++` / `Ctrl+-` / hold down `Ctrl` and turn the mouse wheel | Changes the size of the text in steps of 0.5 pt, between 8 and 40 pt. |
 | Restore the text size | `Ctrl+0` | Returns the text to its default size. |
+| Show only the text (Zen mode) | **Toggle Zen Mode** in **All Commands** (`F1`) | Hides the tab bar, status bar, line numbers, explorer, and minimap, and centers the text at 80 columns. Press `Esc` twice when it does nothing to come back (see "Zen mode" in [Settings](08-settings.md)). |
 | Show full screen | `F11` | Spreads the window over the whole monitor. Press `F11` again to go back (see "Full screen" in [Settings](08-settings.md)). |
 | Print | **Print** in **All Commands** (`F1`) | Choose a printer and print the current document. |
 
@@ -172,7 +173,17 @@ In HTML, XML, PHP, and Markdown documents, a short form such as `ul>li.item*3` (
 | `div#main>p{Hello}` | a `<div id="main">` with `<p>Hello</p>` inside |
 | `!` | an HTML5 skeleton |
 
-After the expansion, the caret stops in the first empty attribute or empty tag. When there is a placeholder value, such as `text` in `input`, the value is selected, so typing replaces it (in Vim mode's INSERT, the caret stops at the start of the value). For something with no place to stop, such as `br`, the caret stops at the end of the expansion. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. It has no key yet.
+After the expansion, the caret stops in the first empty attribute or empty tag. When there is a placeholder value, such as `text` in `input`, the value is selected, so typing replaces it (in Vim mode's INSERT, the caret stops at the start of the value). For something with no place to stop, such as `br`, the caret stops at the end of the expansion. One `Ctrl+Z` (`u` in Vim mode) brings the abbreviation back. *New in 1.5.0*: when there are two or more places to stop, `Tab` moves to the next one and `Shift+Tab` to the previous one (for `ul>li*3`, inside each of the three `<li>`). The walk ends at the last place, and `Tab` then indents as usual. With only one place to stop, such as `p` or `ul>li`, there is no walk, and `Tab` indents. In Vim mode's INSERT, `Tab` moves to the next one, and typing replaces a placeholder value. `Esc` stops the walk. The expansion keeps the line's indent, and one level is the `:set shiftwidth` value (one Tab by default). In Vim mode, choose it in INSERT mode. *New in 1.5.0*: in Vim mode's INSERT, pressing `Ctrl+Y` and then `,` also expands it (the same key as emmet-vim, in HTML, XML and PHP documents). When there is no abbreviation to expand on the left, and while recording a macro, `,` is typed as usual. If you write your own `imap <C-y>…`, your `map` comes first. *New in 1.5.0*: in Basic mode, in HTML, XML and PHP documents, `Tab` after an abbreviation expands it, and `Ctrl+E` does too (Tab expands where VS Code's Emmet does). When there is no abbreviation to expand on the left, right after a space, with a selection, inside a comment or `<script>` `<style>`, and inside an opening tag, `Tab` indents as before. While the completion list is shown, `Tab` accepts the list, and your own snippet's prefix comes before Emmet.
+
+| What you typed (the caret at the end) | `Tab` |
+|---|---|
+| `ul>li*3` | Expands |
+| `<li>a` | Expands to `<li><a href=""></a>` |
+| `<p>Use a` | Expands (also in running text; **Strict Emmet Tab** below stops it) |
+| `div ` (a space after it) | Indents |
+| `<div clas` | Indents (inside a tag) |
+
+You can choose where `Tab` expands in the settings: turn off **Expand Emmet with Tab** (`emmettab`) and only `Ctrl+E` expands; turn on **Strict Emmet Tab** (`emmetstrict`) and `Tab` expands only element names, aliases and abbreviations with symbols at the start of a line or right after `>` (`hello` and a word in running text keep `Tab`); turn on **Emmet Before Completion** (`emmetfirst`) and `Tab` after an abbreviation with symbols, such as `ul>li`, expands even while the completion list is shown. To expand with keys in Markdown documents too, turn on **Emmet in Markdown** (`emmetmarkdown`). Turning off **Expand Emmet with Keys** (`emmet`) stops the keys (the F1 list still expands), and `Ctrl+Y ,` in Vim mode types `,`.
 
 ## Indent with the Tab key
 

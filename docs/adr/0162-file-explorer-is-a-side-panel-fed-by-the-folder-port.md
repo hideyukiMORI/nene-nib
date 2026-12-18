@@ -181,3 +181,7 @@ hide の報告（Issue #2226・「新規保存しても木に出ない」）の�
 6. **静かな道。** 起動・開く・切り替え・上書き保存・打鍵の道は `FolderPort` を呼ばない（(a) の比べは文字列だけの `same_file` でディスクに触れない）。
 7. **限界。** 1 回の読み直しは木を丸ごと作り直し（不変の木）、控え 1 つごとに節を経路で引く。前面に戻った 1 回の費用は開いたフォルダの数 × 節の数で、大きな木・届かないネットワークのフォルダ（列挙の間 worker がふさがる）での費用は**測っていない**。Nib 自身のダイアログが閉じたときも (b) が届く（害は小さいので残す）。
 8. **契約。** application `--explorer` の `verify_refresh_after_save_as`・`verify_refresh_needs_new_file`・`verify_refresh_on_activation`・`verify_refresh_operation`・`verify_refresh_failure_is_quiet`・`verify_refresh_after_showing`・`verify_refresh_after_save_while_listing`、`--background-work` の `expect_unmoved`（`WindowActivated`）、core `--explorer-tree` の `verify_reload_keeps_branches`、`--operations` の表。ui の `WM_ACTIVATE` → `WindowActivated` の写しは窓の自動の試験が無い（施主の試用で確かめる）。
+
+## 追補（2026-12-17・#2327・ADR 0202 の段 2 から）
+
+- 追補（#2226）のきっかけ (b) の写しを `WM_ACTIVATE` から `WM_ACTIVATEAPP`（`wParam` が真）へ移した（ADR 0202 の決定 3 と追補 3）。同じ意図 `WindowActivated` を外の変更の確かめと共用するため。別のアプリから Nib へ戻ったときの読み直しは変わらず、Nib 自身のダイアログを閉じたときの読み直し（「害は小さいので残す」としていたもの）は起きなくなる。

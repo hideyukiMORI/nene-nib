@@ -24,6 +24,7 @@
 #include "PinTab.hpp"
 #include "PointTitleBar.hpp"
 #include "PointerPress.hpp"
+#include "PointerShape.hpp"
 #include "ScrollPaletteList.hpp"
 #include "ScrollPane.hpp"
 #include "ScrollTabs.hpp"
@@ -41,6 +42,8 @@
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
 #include "WindowHit.hpp"
+#include "ZenLayout.hpp"
+#include "ZenMode.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -365,7 +368,25 @@ core::TitleBarLayout EditorWindow::title_bar() const
 {
     RECT client{};
     GetClientRect(window_, &client);
-    return core::title_bar_layout(controller_.title_bar_input(client.right, dpi_));
+    const auto layout = core::title_bar_layout(controller_.title_bar_input(client.right, dpi_));
+    // Zen は帯の矩形だけ（窓を掴める所・ADR 0208 の決定 4）。描画と同じ zen_title_bar。
+    return controller_.zen() == core::ZenMode::on ? core::zen_title_bar(layout) : layout;
+}
+
+// ステータスバーの当たりの配置（描画の status_layout_of と同じ欄の形）。Zen は下の 1 行で、
+// どこも押せない（ADR 0208 の決定 4・5）。
+core::StatusBarLayout EditorWindow::status_bar() const
+{
+    RECT client{};
+    GetClientRect(window_, &client);
+    const auto item = core::status_server_item(controller_.diagnostic_counts(),
+                                               controller_.language_server_served());
+    const auto layout = core::status_bar_layout(client.right, client.bottom, dpi_, item);
+    if (controller_.zen() == core::ZenMode::off)
+    {
+        return layout;
+    }
+    return core::zen_status_bar(layout, active_body(controller_.delivery().settings), dpi_);
 }
 
 core::TitleBarTarget EditorWindow::title_bar_target_at(LPARAM data) const
@@ -652,11 +673,7 @@ void EditorWindow::click_client(LPARAM data, application::PointerClicks clicks)
     {
         return;
     }
-    RECT client{};
-    GetClientRect(window_, &client);
-    const auto item = core::status_server_item(controller_.diagnostic_counts(),
-                                               controller_.language_server_served());
-    const auto layout = core::status_bar_layout(client.right, client.bottom, dpi_, item);
+    const auto layout = status_bar();
     const bool in_status = core::contains(layout.band, low_word_of(data), high_word_of(data));
     if (controller_.command_line_active() && in_status)
     {
@@ -823,6 +840,11 @@ void EditorWindow::place_caret(LPARAM data, application::PointerClicks clicks)
     const auto anchoring =
         held(VK_SHIFT) ? core::SelectionAnchoring::extend : core::SelectionAnchoring::collapse;
     const POINT point{low_word_of(data), high_word_of(data)};
+    drag_clicks_ = clicks;
+    drag_press_point_ = point;
+    drag_moved_ = false;
+    drag_shape_ =
+        held(VK_MENU) ? application::PointerShape::block : application::PointerShape::characters;
     if (clicks == application::PointerClicks::single &&
         anchoring == core::SelectionAnchoring::collapse && mode_ == core::EditMode::ordinary)
     {
@@ -830,8 +852,9 @@ void EditorWindow::place_caret(LPARAM data, application::PointerClicks clicks)
         return;
     }
     point_text(point, anchoring, clicks);
-    // 語と行を選んだ押しはドラッグを始めない（離したときの位置で選択を縮めない・#1250）。
-    if (clicks == application::PointerClicks::single)
+    // 通常モードの語と行を選んだ押しはドラッグを始めない（離したときの位置で選択を縮めない・
+    // #1250）。Vim のモードは語と行の単位で伸ばす（gvim の do_mouse・#2188）。
+    if (clicks == application::PointerClicks::single || mode_ == core::EditMode::vim)
     {
         begin_selection_drag();
     }

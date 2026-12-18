@@ -105,6 +105,12 @@ void verify_ghost_text();
 void verify_ghost_text_cases();
 // 契約 --completion-face の名前の打ち始めで開く面（#2257・QuickSuggestTests.cpp）。
 void verify_quick_suggest();
+// 契約 --completion-face のあいまいな絞り込み（#2328・CompletionFuzzyTests.cpp）。
+void verify_completion_fuzzy();
+// 契約 --completion-face の種類の印・当たった字・説明の欄（#2337・CompletionKindTests.cpp）。
+void verify_completion_kinds();
+// --lsp-answers の補完の項目の `documentation` の読み（#2337・CompletionKindTests.cpp）。
+void verify_completion_documentation_reading();
 
 // HistoryTests.cpp
 void verify_history_contracts();
@@ -137,6 +143,14 @@ void verify_context_menu_scope();
 void verify_tab_menu_contracts();
 // 表示言語の文の表と読む口（ADR 0123 の追補 2026-11-13・#1019 の T1a）。
 void verify_ui_texts_scope();
+// NibrcTests.cpp（手で書くカスタマイズのファイル `.nibrc` の段 1・#2326・ADR 0206）
+void verify_nibrc_scope();
+void verify_set_table_scope();
+// NibrcRewriteTests.cpp（`.nibrc` の書き直しの契約と性質・--nibrc が続けて回す）
+void verify_nibrc_rewrite_contracts();
+void verify_nibrc_review_contracts();
+// NibrcStartupTests.cpp（`.nibrc` の段 2・起動の 1 回の読み・#2373・--nibrc が続けて回す）
+void verify_nibrc_startup_contracts();
 // 表示言語の解決と切り替え（ADR 0123 の追補 2026-11-13・#1019 の T1b）。
 void verify_ui_language_scope();
 // FindReplaceTests.cpp
@@ -147,6 +161,8 @@ void verify_substitute_property_scope();
 void verify_ex_substitute_scope();
 void verify_substitute_confirm_scope();
 void verify_ex_lines_scope();
+// ExLinePlacesTests.cpp（#2320・`:k` `:ma` `:go` `:ce` `:le` `:ri` `:r`・`--ex-lines` の中で流す）
+void verify_ex_line_places();
 // RetabTests.cpp（#2231・字下げを Tab ⇔ 空白に作り直す・`:retab`）
 void verify_retab_scope();
 // BlockPanesTests.cpp（#2243・2 枠で行をまたぐ編集のもう 1 つの枠）
@@ -174,11 +190,17 @@ void verify_bracket_colors_scope();
 // OutsideChangesTests.cpp（ADR 0202 の段 1・#2166・保存の前の確かめと読み直し）と
 // ReloadSpanPropertyTests.cpp（読み直しの 1 区間の性質）。
 void verify_outside_changes_scope();
+// すべてのタブを書く `:wa` の族と操作「すべて保存」（#2202）。
+void verify_write_tabs_scope();
+void verify_same_file_scope();
+// 段 2（#2327）。--outside-changes の中から呼ぶ。
+void verify_outside_checks();
 void verify_reload_span_property_scope();
 // IdlePlayTests.cpp（ADR 0203 の段 1・#2205・起動画面を放置したときの遊びの演出）
 void verify_idle_play_gate_scope();
 void verify_idle_play_scene_scope();
 void verify_idle_play_scope();
+void verify_zen_scope();
 void verify_settings_modal_scope();
 void verify_settings_panel_scope();
 // SettingsChoiceTests.cpp（#1926・選ぶ欄の一覧・`--settings-panel` から呼ぶ）
@@ -191,6 +213,8 @@ void verify_minimap_pointer_scope();
 
 // GuideTests.cpp
 void verify_guide_scope();
+// ShowCommandTests.cpp（Vim の 'showcmd'・#2356・--showcmd）。
+void verify_show_command_scope();
 
 // LexerTests.cpp（#815・段 2 の ADR 0156 の決定 1〜6・lex_line）
 void verify_lexer_scope();
@@ -328,6 +352,7 @@ void verify_language_root_scope();
 // PointerTests.cpp（#1250・本文のダブルクリックの語とトリプルクリックの行・通常の選択と Vim の
 // VISUAL）
 void verify_pointer_scope();
+void verify_vim_mouse_scope();
 
 // TextDragTests.cpp（#2186 の段 1・選んだ文字をマウスで掴んで動かす・意図の列とバイト列と undo）
 void verify_text_drag_scope();
@@ -480,6 +505,7 @@ void verify_ex_settings();
 // ExWhichWrapTests.cpp（verify_ex_settings が呼ぶ・#2213）
 void verify_ex_which_wrap();
 void verify_ex_soft_tab();
+void verify_ex_window_recheck();
 
 // ExFileTests.cpp
 void verify_ex_files_contracts();
@@ -561,6 +587,12 @@ void verify_clock_contracts();
 
 // EmmetTests.cpp（#2138・ADR 0201・Emmet の省略記法の展開）
 void verify_emmet_contracts();
+// EmmetStopsTests.cpp（#2321 の段 2a・展開の後の跳び先・--emmet の中）
+void verify_emmet_stops();
+// EmmetVimKeyTests.cpp（#2321 の段 2c・Vim の INSERT の `Ctrl+Y ,`・--emmet の中）
+void verify_emmet_vim_key();
+// EmmetTabTests.cpp（#2366・#2321 の段 2b・通常モードの Tab と Ctrl+E・--emmet の中）
+void verify_emmet_tab();
 
 // CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
 void verify_comment_contracts();

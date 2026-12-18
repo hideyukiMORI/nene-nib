@@ -12,7 +12,7 @@ Videos of 1.2.0: [caret motion (61 s)](https://youtu.be/hyy7_ePLoRg) · [search 
 
 - **Fast.** Text is on screen 100 ms after launch, and a 16 MiB file opens in 117 ms: 4.5× and 7.8× faster than
   Windows Notepad 11.2609 on the same PC, with default settings and the same window size ([measured with 1.1.0](#speed-and-memory)).
-- **Small and light.** One 5.3 MB executable (5,253,120 bytes in version 1.3.0) with no runtime to install.
+- **Small and light.** One 5.9 MB executable (5,903,872 bytes in version 1.4.0) with no runtime to install.
   After opening a 16 MiB file, 1.1.0 used about a third of the memory Notepad used.
 - **Notepad or Vim, one key apart.** Edit the ordinary Windows way, or switch to a Vim written from scratch and
   replayed against real Vim 9.1 in thousands of tests: motions, operators, text objects, macros, registers, `:s`, `:g` and `map`.
@@ -37,8 +37,8 @@ NeNe Nib は、Windows 11 用の約 5 MB の軽くて速いテキストエディ
 
 ## Get it
 
-- **[Microsoft Store](https://apps.microsoft.com/detail/9nclgdtfq529)**: version 1.3.0, updated by the Store.
-- **ZIP**: [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) on GitHub.
+- **[Microsoft Store](https://apps.microsoft.com/detail/9nclgdtfq529)**: version 1.4.0, updated by the Store.
+- **ZIP**: [v1.4.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0) on GitHub.
 
 Requires Windows 11 x64. Built with C++23, plain Win32, Direct2D and DirectWrite, with no UI library. MIT licensed.
 
@@ -58,7 +58,7 @@ Screenshots of version 1.2.0 with the default font and size; [capture details](d
 <details>
 <summary>Full status of the published versions</summary>
 
-> **Status (2026-12-05):** [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) (GitHub and the Microsoft Store) is the published build for Windows 11 x64; the ones before it were [v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0) (2026-11-27) and [v1.1.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.1.0) (2026-11-23).
+> **Status (2026-12-18):** [v1.4.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0) (GitHub and the Microsoft Store) is the published build for Windows 11 x64; the ones before it were [v1.3.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.3.0) (2026-12-05), [v1.2.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.2.0) (2026-11-27) and [v1.1.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.1.0) (2026-11-23).
 > The first version, [v1.0.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.0.0) (a GitHub pre-release, published 2026-11-17), has ordinary editing with Notepad-style find,
 > replace, go to line, printing and date insertion; UTF-8, Shift_JIS and UTF-16 files (UTF-8 up to 1 GiB, read
 > in the background); Japanese IME; 125 built-in themes; syntax colors for 25 languages; a Markdown preview with
@@ -87,9 +87,9 @@ Screenshots of version 1.2.0 with the default font and size; [capture details](d
 > server per language that stays across tab switches (C and C++ share one), jumps between diagnostics,
 > resizable split panes, choice lists and a clearer focus frame in the settings drawer, optional caret motion,
 > typing sparks and indent guides, 16 more recognized languages, font sizes in steps of 0.5 pt, and fixes.
-> Version 1.3.0 is built from the main commit named in its
-> [release record](docs/quality/release-1.3.0-2026-12-02.md); what it adds to 1.2.0 is marked *new in 1.3.0*
-> below: marks for invisible characters and bracket colors (both off by default), language-server quick fixes
+> Version 1.4.0 is built from the main commit named in its
+> [release record](docs/quality/release-1.4.0-2026-12-16.md); what it adds to 1.3.0 is marked *new in 1.4.0*
+> below. Version 1.3.0 ([release record](docs/quality/release-1.3.0-2026-12-02.md)) added, marked *new in 1.3.0*: marks for invisible characters and bracket colors (both off by default), language-server quick fixes
 > (Ctrl+., Vim `gra`), Vim `shiftwidth` `expandtab` `shiftround`, a preview of font sizes and fonts before they
 > are chosen, a list of Vim marks (`:marks`, `'` in Ctrl+P), bookmarks for root folders, Ex lines that are only a
 > range (`:+2`, `:'a`), a manual in Japanese, English and Simplified Chinese ([`docs/manual/`](docs/manual/)), and fixes.
@@ -142,7 +142,9 @@ records in `docs/quality/`.
 - **FR-001 one `.exe`, no runtime dependency** — C++23 with clang-cl, Win32, Direct2D / DirectWrite. Done.
 - **FR-002 ordinary editing** — piece table, multi-line, scrolling, selection, Ctrl+C/X/V, Ctrl+Z/Y, click to place
   the caret and drag to select (including reverse selection and scrolling outside the body); double-click selects
-  a word and triple-click a line (VISUAL in Vim mode). *New in 1.4.0* (#2252): in ordinary mode,
+  a word and triple-click a line (VISUAL in Vim mode; *new in 1.5.0* a drag enters VISUAL there too, Alt+drag a
+  block VISUAL, a drag after a double / triple click grows by words / lines, and Shift+click selects from the caret
+  · #2188). *New in 1.4.0* (#2252): in ordinary mode,
   dragging selected text moves it (Ctrl at the release copies it, one Ctrl+Z takes it back; `features=no_dragdrop`
   or `:set nodragdrop` turns it off). Arrow keys and Delete group combining accents, Japanese
   voicing marks and common variation selectors; Backspace removes accents individually and a selector with its
@@ -169,7 +171,7 @@ records in `docs/quality/`.
     `p P`, `Ctrl-a Ctrl-x` and VISUAL `g Ctrl-a`; counts multiply
     (operator × motion);
   - text objects `iw aw iW aW`, quotes, brackets (with the `b` / `B` aliases), `ip ap is as` and `it at`;
-  - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r, `.` (also in VISUAL);
+  - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r (*new in 1.5.0* also Ctrl+Z / Ctrl+Shift+Z in any mode · #2188), `.` (also in VISUAL);
     *new in 1.1.0* `:set autoindent` (`ai`, off by default) copies the indent of the current line on Enter in INSERT
     and on `o` `O` `cc` `S`; *new in 1.4.0* INSERT `Ctrl-t` `Ctrl-d` (`0 Ctrl-d` `^ Ctrl-d`) indent the line one
     `shiftwidth` deeper or shallower, and `:set smartindent` (`si`, off by default, saved) indents after a line
@@ -217,7 +219,8 @@ records in `docs/quality/`.
     delete them ([ADR 0197](docs/adr/0197-vim-marks-list-in-palette-gutter-letter-and-marks-file.md)); the jump list `Ctrl-o`
     `Ctrl-i` and the change list `g;` `g,` (in Vim mode Ctrl+O is the jump list, so opening a file is Ctrl+Shift+O);
     (*new in 1.5.0*) `:reg [names]` (`:di`), `:ju`, `:changes` and `:mes` list Vim's lines in the same Ctrl+P panel (`"` `<` `>` `|`),
-    and `:f` / `Ctrl-G`, `:as` / `ga` and `:pw` show one line (#2193);
+    and `:f` / `Ctrl-G`, `:as` / `ga` and `:pw` show one line (#2193); `:k` `:ma` set a mark on a line, `:go` goes
+    to a byte, `:ce` `:ri` `:le` align lines (also inside `:g`) and `:r {file}` reads a file in below a line (#2320);
   - `:set relativenumber`, `:set scrolloff=`, virtual columns (Tab = 8, wide = 2), literal CR in LF files,
     Esc everywhere;
   - *new in 1.1.0* easymotion (FR-023, [ADR 0163](docs/adr/0163-easymotion-labels-visible-jump-targets-through-the-engine.md)):
@@ -234,8 +237,12 @@ records in `docs/quality/`.
   - `:set` takes Vim's short names (`hls is ic scs rnu so ws cb et sw ts ww si`), several arguments in one line
     (`:set ic scs`; a wrong one stops the line and keeps the ones before it), `name?` `noname?` `name&`
     `name<` `name:val` `+=` `-=` `^=`, and `:se` `:setl` `:setg`; `:set nowrapscan` stops searches at the end
-    of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them,
-    `number` and `all&` are refused (#1561);
+    of the text; `magic` and `ts=8` (the values Nib always has) are accepted and other values of them
+    and `all&` are refused (#1561); (*new in 1.5.0*) every other Vim option name is accepted with a
+    one-line notice (no effect in Nib / not supported yet, values still checked), Nib's own fixed values
+    (`laststatus=2` `ruler` `hidden` ...) are accepted silently (other values with a notice), options that would change how the text is
+    read or saved (`fileencodings` `binary` ...) are refused with the reason, and unknown names give
+    `E518: Unknown option: <name>` (#2336, [ADR 0207](docs/adr/0207-set-takes-every-vim-option-name-from-one-measured-table.md));
   - *New in 1.3.0*: `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). *New in 1.4.0*: they are saved in
     `settings.v8` (also as **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings**; a command that cannot be saved is refused);
@@ -243,6 +250,11 @@ records in `docs/quality/`.
     `Backspace` keys follow `expandtab` and `softtabstop` as in Vim (#1991).
   - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
     the INSERT arrows cross to the next or previous line, as in Vim (#2213). *New in 1.4.0*: it is saved in `settings.v8` (a command that cannot be saved is refused).
+  - *new in 1.5.0*: `showcmd` (`sc`, on by default as in Vim) shows the pending keys of NORMAL and VISUAL
+    (`2d` `"a` `^W`, as Vim writes them, also while a `map` waits for its left side) and the VISUAL size (`5`,
+    `2-6` for 2 characters in 6 bytes, `3` lines, `3x5` for a block) at the right of the status bar, left of the
+    line and column; the status bar guide steps aside while it shows. `:set noshowcmd` or **Show Pending Keys**
+    in **Settings** turns it off (`features=no_showcmd`) (#2356).
 
   Basic Ex `:w`, `:q`, `:q!`, `:wq`, `:x` and `:{N}` work on the current tab. `:q` refuses unsaved changes;
   `:wq` always writes, while `:x` writes only changes. These saves accept filenames: `:w name` names an
@@ -254,17 +266,26 @@ records in `docs/quality/`.
   *new in 1.4.0*: NORMAL `ZZ` is `:x` and `ZQ` is `:q!` (the same path; counts are ignored as in Vim),
   `:up[date]` writes only when the document changed, `:qa[ll]` / `:quita[ll]` close every tab and the window but
   refuse with Vim's E162 while any tab is unsaved, and `:qa!` closes them all without saving (#2190).
-  `:wa` `:wqa` `:xa` are not there yet.
+  *new in 1.5.0*: `:wa[ll]` writes every named unsaved tab without switching tabs (tabs that cannot be written,
+  have no name or changed outside stay unsaved and one line names the first and counts the rest), `:wqa[ll]` /
+  `:xa[ll]` close the window only when nothing is left, **Save All** does the same from the F1 list and the tab
+  menu, and `:qa` `:qa!` `:wqa` `:xa` close the window like × so the next start restores the tabs (#2202,
+  D160).
   *new in 1.4.0*: saving checks first whether another app changed or deleted the file since it was opened or
   last saved (its size and last-write time, then the text if only the time moved); if so it writes nothing and
   asks Save As... / Overwrite / Reload the Outside Version / Cancel, or Recreate It Where It Was / Save As... /
   Cancel for a deleted file. `:e!` and **Reload** in the F1 list read the file again as one undo step, and a
-  bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking. Nib notices only when saving for now (#2166,
+  bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking (#2166,
   [ADR 0202](docs/adr/0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) stage 1).
+  Coming back to the window from another app (and `:checktime`, or **Check for Outside Changes** in the F1 list)
+  checks the open files too: a tab without unsaved changes is reloaded as one undo step with a one-line notice,
+  a tab with unsaved changes keeps its text and shows `△` before its title, a deleted file's title is struck
+  through, and other tabs are compared when you switch to them. `:set noautoread` (`features=no_autoread`) turns
+  off the reload without asking; saving still asks (#2327, stage 2).
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
   with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
   flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers
-  `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines), dragging into VISUAL with the mouse in Vim mode,
+  `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines),
   the rest of commentary (`gcgc`, `gcu`, the `gc` text object) and surround (FR-024).
 - **FR-004 one toggle** — the status bar switches "通常 | Vim" ("Basic | Vim" in English and "标准 | Vim" in
   Simplified Chinese, decision D89), and so does `Ctrl+Shift+Space` in either mode (D61). Done.
@@ -375,6 +396,10 @@ records in `docs/quality/`.
   *New in 1.4.0*: F11 (or "Toggle Full Screen" in F1, in either mode) spreads the window over the whole monitor
   with the tab bar, status bar and explorer still shown; F11, a double-click on the bar or □ goes back (maximized
   if it was), and closing while full screen remembers the place from before.
+  *New in 1.5.0*: Zen mode ("Toggle Zen Mode" in F1, in either mode) hides the tab bar, status bar, line numbers,
+  explorer and minimap and centers the text at 80 columns with one small line at the bottom (mode, line, character count, notices
+  and the `:` line); pressing a do-nothing Esc twice comes back. It works apart from full screen and is never saved
+  ([ADR 0208](docs/adr/0208-zen-hides-the-chrome-through-the-same-layout-functions-and-is-never-saved.md)).
   *New in 1.4.0*: idle play — after about 5 minutes untouched on the start screen, one of the plays turned
   on appears: the letters of the title and the listed names fall as ink drops and gather at the bottom,
   a pen nib writes them with an orange line, or the start screen letters unravel, drift and come back
@@ -510,6 +535,13 @@ records in `docs/quality/`.
   stays hidden for no suggestions or only the typed spelling. Basic mode has it on (`:set noquicksuggest`,
   the settings drawer or `features=no_quicksuggest`), Vim INSERT has it off (`:set quicksuggestvim` or
   `features=quicksuggestvim`; typed keys only, never for `.`, replays, `:normal!` or IME commits).
+  *New in 1.5.0*: fuzzy narrowing (#2328, ADR 0200): suggestions that start with what you typed stay on top in
+  their order, followed by those in which the typed letters appear in order (`gUN` finds `getUserName`), best
+  match first; the first letter matches only at a word start, a capital or after `_`. Vim's own Ctrl-n list stays prefix-only.
+  *New in 1.5.0*: the completion list shows each suggestion's kind as a short word in the theme's syntax colour
+  (`fn` `type` `var` `const` `mod` `key` `snip` `word`, the same in every language), the typed letters in bold
+  accent, and the chosen suggestion's signature and description in a box to the right of the list (under it when
+  the right has no room; text only, cut at the list's height) (#2337, D176).
   *New in 1.4.0*: completion snippets (#2258, on by default, ADR 0200
   stage 3): a snippet from the language server is inserted with its fields; the first field is selected, Tab and
   Shift+Tab move between the fields, and the last field, Esc or a caret outside the fields ends it. Vim INSERT mode
@@ -644,6 +676,13 @@ records in `docs/quality/`.
   so on, including every upstream HTML snippet name) with the same output as upstream Emmet 2.4.11, in one
   undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
   the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
+  *New in 1.5.0*: when the expansion has two or more places to stop, `Tab` and `Shift+Tab` walk them through the
+  same snippet walk as completion, ending at the last place as VS Code does (#2321). In Vim mode's INSERT,
+  `Ctrl+Y ,` expands it too (emmet-vim's key, in HTML, XML and PHP; a user's `imap <C-y>…` wins, and `,` is
+  typed when there is nothing to expand or while recording a macro). In Basic mode, `Tab` after an abbreviation
+  (where VS Code's Emmet expands on Tab) and `Ctrl+E` expand it in HTML, XML and PHP; a completion list and your
+  own snippet's prefix come first, and `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict` (a stricter Tab) and
+  `emmetfirst` (an abbreviation with symbols before the completion list) in `features=` choose (#2366).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,
@@ -661,6 +700,11 @@ records in `docs/quality/`.
   `:let mapleader=` are stored as `map.<mode>.<lhs>=` and `mapleader` lines in `settings.v8` and applied at the
   window entry, in Vim mode only
   ([ADR 0176](docs/adr/0176-vim-map-is-a-settings-row-applied-by-one-key-table-at-the-window-entry.md)).
+- **Hand-written customizations (`.nibrc`)** — *New in 1.5.0*: `%USERPROFILE%\.nibrc` (else
+  `%USERPROFILE%\.config\nib\nibrc`) holds the same `set`, `colorscheme`, `map` and `let mapleader` lines you
+  type after `:`. It is read once at start, after the first frame and before any key, layered over
+  `settings.v8` without writing either file; lines with mistakes are skipped with one status line naming the
+  first of them ([ADR 0206](docs/adr/0206-nibrc-is-read-after-the-first-frame-and-checked-by-the-ex-evaluator.md)).
 - **FR-033 Windows right-click registration** — the F1 operation "Add to Windows Right-Click Menu"
   (「Windows の右クリックに登録する」) adds NeNe Nib to the File Explorer right-click menu and "Open with" under
   `HKCU` without administrator rights; "Remove from Windows Right-Click Menu" (「登録を外す」) removes it. The

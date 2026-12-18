@@ -89,8 +89,6 @@ namespace
 {
 // 採用案の寸法（docs/design/2026-09-15-look.md 第 2 節）。色は Palette 以外に持たない（ADR 0008）。
 // 画面の文字の大きさは UiTextSizes.hpp（幅の試験と共用）。
-// text の表示の巨大な行の印 `»`（ADR 0139 の決定 2）。
-constexpr std::string_view giant_mark = "\xC2\xBB";
 constexpr std::int32_t caret_inset_dips = 2;
 constexpr std::int32_t newline_mark_dips = 6;
 constexpr std::int32_t block_minimum_dips = 7;
@@ -103,8 +101,6 @@ constexpr std::int32_t wave_thickness_dips = 1;
 constexpr std::int32_t wave_amplitude_dips = 1;
 constexpr std::int32_t wave_period_dips = 4;
 
-// モード表示の文字と `recording @a` のあいだ（ADR 0046 の決定 8）。
-constexpr float recording_gap_dips = 12.0F;
 // 一覧の行の題名と場所（`detail`）のあいだ（ADR 0057 の決定 7）。
 constexpr float palette_detail_gap_dips = 12.0F;
 // 一覧の行の右端の鍵の枠（docs/design/2026-10-06-guide.md の 5 節・ADR 0078 の決定 12）。左右の
@@ -214,19 +210,6 @@ void windowed_input_line(std::string &shown, std::size_t &at, std::size_t &caret
     shown = shown.substr(window.begin.value, window.end.value - window.begin.value);
     at -= window.begin.value;
     caret -= window.begin.value;
-}
-
-// 行番号の欄の中の文字の枠。右寄せの番号は右に余白を置き、左寄せ（relativenumber のキャレットの
-// 行・#1041）は同じ幅の余白を左にも置く（左右対称）。
-[[nodiscard]] core::LayoutRect
-gutter_number_area(core::LayoutRect cell, core::GutterAlignment alignment, std::int32_t padding)
-{
-    if (alignment == core::GutterAlignment::leading)
-    {
-        cell.left += padding;
-    }
-    cell.right -= padding;
-    return cell;
 }
 
 // 操作中の枠の印（ADR 0148 の 2026-12-10 の追補・#2233）。何を描くかは core の 1 本が決める。
@@ -626,18 +609,27 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_guide_formats(const 
         make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, guide_note_format_);
     const auto status =
         make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, guide_status_format_);
-    if (FAILED(key) || FAILED(label) || FAILED(note) || FAILED(status))
+    const auto zen =
+        make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, zen_line_format_);
+    if (FAILED(key) || FAILED(label) || FAILED(note) || FAILED(status) || FAILED(zen))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
-    const std::array<TextFormat, 4> every{guide_key_format_, guide_label_format_,
-                                          guide_note_format_, guide_status_format_};
+    const std::array<TextFormat, 5> every{guide_key_format_, guide_label_format_,
+                                          guide_note_format_, guide_status_format_,
+                                          zen_line_format_};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
     guide_note_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    zen_line_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    // Zen の下の 1 行は帯の幅で切り、末尾を文字単位の省略記号にする（#2358）。
+    if (FAILED(trim_by_character(zen_line_format_.Get())))
+    {
+        return std::unexpected(RenderFailure::directwrite);
+    }
     return {};
 }
 
@@ -1588,21 +1580,10 @@ void Direct2DRenderer::draw_line(const application::EditorFrame &frame, const Bo
     {
         fill(row, frame.palette.current_line);
     }
-    const auto padding = gutter_padding(frame.settings);
-    const auto label =
-        core::gutter_label(line.number, pane.caret.position.line, frame.settings.relativenumber);
-    write_gutter(
-        label.text, label.alignment,
-        gutter_number_area({body.gutter.left, top, body.gutter.right, top + body.line_height},
-                           label.alignment, padding),
-        current ? frame.palette.text : frame.palette.gutter);
-    // 巨大な行の印は行番号の隣の 1 文字（ADR 0139 の決定 2）。行番号の右の余白に置く。
+    draw_row_number(frame, pane, line.number, top);
     if (line.window.active)
     {
-        write_gutter(giant_mark, core::GutterAlignment::trailing,
-                     core::LayoutRect{body.gutter.right - padding, top, body.gutter.right,
-                                      top + body.line_height},
-                     frame.palette.giant_mark);
+        draw_giant_mark(frame, body, top);
     }
     const core::LayoutRect area = line_area(body, line);
     context_->PushAxisAlignedClip(to_rect(body.content), D2D1_ANTIALIAS_MODE_ALIASED);
@@ -1664,12 +1645,7 @@ void Direct2DRenderer::draw_grid_row(GridPainter &painter, const application::Ed
     }
     if (row.row == 0)
     {
-        const auto label =
-            core::gutter_label(row.number, pane.caret.position.line, frame.settings.relativenumber);
-        write_gutter(label.text, label.alignment,
-                     gutter_number_area({body.gutter.left, top, body.gutter.right, bottom},
-                                        label.alignment, gutter_padding(frame.settings)),
-                     current ? frame.palette.text : frame.palette.gutter);
+        draw_row_number(frame, pane, row.number, top);
     }
     GridRowCanvas canvas{
         core::LayoutRect{body.content.left, top, body.content.right, bottom},
@@ -1779,7 +1755,11 @@ void Direct2DRenderer::draw_body_area(const application::EditorFrame &frame,
     begin_decorations(frame);
     if (frame.full_preview.has_value())
     {
-        draw_other(frame, full_preview_body(area, dpi_, frame.settings.font_size),
+        // Zen は列（zen_body）にそのまま描く。幅は body_view が送る本文の幅と同じ（ADR 0208）。
+        draw_other(frame,
+                   frame.zen == core::ZenMode::on
+                       ? body
+                       : full_preview_body(area, dpi_, frame.settings.font_size),
                    frame.full_preview.value());
     }
     else
@@ -2099,10 +2079,17 @@ std::int32_t Direct2DRenderer::draw_status_left(const application::EditorFrame &
     const auto &mode = status_text_layout(frame.mode_label, mode_format_.Get(), layout.mode);
     draw_status_text(mode, layout.mode, frame.palette.text);
     const auto mode_width = text_extent(mode.layout.Get());
-    draw_after_mode(
-        frame,
-        core::status_bar_fitted(layout, dpi_, mode_width, text_extent(position.layout.Get())),
-        mode);
+    const auto position_width = text_extent(position.layout.Get());
+    const auto fitted = core::status_bar_fitted(layout, dpi_, mode_width, position_width);
+    // showcmd の欄（#2356）。字の無い frame は欄を測らない（打鍵の道に仕事を足さない）。
+    const bool marked =
+        !core::display_form_label(frame.display).empty() && core::width_of(fitted.display) > 0;
+    const auto shown_area =
+        frame.shown_command.empty()
+            ? core::LayoutRect{}
+            : core::status_command_area(fitted, dpi_, {mode_width, position_width}, marked);
+    draw_after_mode(frame, fitted, mode, shown_area);
+    draw_shown_command(frame, shown_area);
     return mode_width;
 }
 
@@ -2117,43 +2104,6 @@ void Direct2DRenderer::draw_status_message(const application::EditorFrame &frame
     context_->PushAxisAlignedClip(to_rect(area), D2D1_ANTIALIAS_MODE_ALIASED);
     write_status(frame.command_message.value().text(), command_format_.Get(), area,
                  frame.palette.text);
-    context_->PopAxisAlignedClip();
-}
-
-// モード表示の文字の直後から右の項目の手前までの欄（core::status_after_mode）に、録画中のマクロ
-// （ADR 0046 の決定 8・Vim のコマンド行と同じ `recording @a` を muted）か、キャレットの上の診断の文
-// （ADR 0161 の 2026-11-24 の追補・text）を書く。2 つは排他（録画中は文が無い）。
-// 長い文は欄で切る。色はトークンだけ（ADR 0008 決定 8）。
-void Direct2DRenderer::draw_after_mode(const application::EditorFrame &frame,
-                                       const core::StatusBarLayout &layout,
-                                       const StatusTextLayout &mode)
-{
-    const bool recording = frame.recording.has_value();
-    if (!recording && !frame.diagnostic_message.has_value())
-    {
-        return;
-    }
-    DWRITE_TEXT_METRICS metrics{};
-    if (!mode.layout || FAILED(mode.layout->GetMetrics(&metrics)))
-    {
-        return;
-    }
-    const auto left = layout.mode.left +
-                      static_cast<std::int32_t>(std::ceil(metrics.widthIncludingTrailingWhitespace +
-                                                          scaled(recording_gap_dips)));
-    // 表示形式の印を書く frame は印の手前まで（印は layout の欄に書く・#1658）。
-    const bool marked =
-        !core::display_form_label(frame.display).empty() && core::width_of(layout.display) > 0;
-    const auto area = core::status_after_mode(layout, left, marked);
-    if (core::width_of(area) <= 0)
-    {
-        return;
-    }
-    const std::string shown = recording ? std::string("recording @") + frame.recording.value()
-                                        : std::string(frame.diagnostic_message.value().text());
-    context_->PushAxisAlignedClip(to_rect(area), D2D1_ANTIALIAS_MODE_ALIASED);
-    write_status(shown, command_format_.Get(), area,
-                 recording ? frame.palette.muted : frame.palette.text);
     context_->PopAxisAlignedClip();
 }
 
@@ -2731,7 +2681,7 @@ std::expected<void, RenderFailure> Direct2DRenderer::draw(const application::Edi
     return ended_window(frame);
 }
 
-WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame)
+WindowShape Direct2DRenderer::chrome_shape(const application::EditorFrame &frame)
 {
     const auto size = context_->GetSize();
     const auto width = static_cast<std::int32_t>(size.width);
@@ -2758,7 +2708,7 @@ WindowShape Direct2DRenderer::window_shape(const application::EditorFrame &frame
 
 // 前提: 本文の面の後の層（エクスプローラー・ミニマップ・ステータス・案内）は本文の帯に重ならない
 // （写しの道では演出の下になる・#2205）。
-void Direct2DRenderer::draw_window(const application::EditorFrame &frame, const WindowShape &shape)
+void Direct2DRenderer::draw_chrome(const application::EditorFrame &frame, const WindowShape &shape)
 {
     draw_title_bar(frame, shape.title);
     draw_body_area(frame, shape.minimap.body, shape.panes, shape.guide);

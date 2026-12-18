@@ -3,6 +3,7 @@
 #include "TextLayoutFailure.hpp"
 
 #include "Appearance.hpp"
+#include "CompletionNoteTimer.hpp"
 #include "CompositionView.hpp"
 #include "DocumentView.hpp"
 #include "EditMode.hpp"
@@ -17,6 +18,7 @@
 #include "TabSweep.hpp"
 #include "TabTipTimer.hpp"
 #include "VimMode.hpp"
+#include "WindowQuit.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -60,6 +62,9 @@ struct EditorDelivery
     // 起動画面の放置の合図のタイマー（ADR 0203 の決定 1）。この意図で「数える場面か」が変わったら
     // start か stop、変わらなかったら空。
     std::optional<IdlePlayTimer> idle_play_timer = std::nullopt;
+    // 補完の説明の落ち着きの待ちのタイマー（#2347）。この意図が補完の面で選んでいる行を変えたら、
+    // 説明を頼める行なら start（張り直し）、頼めない行で待ちを張っていたら stop、変えなかったら空。
+    std::optional<CompletionNoteTimer> completion_note_timer = std::nullopt;
     // タブのメニューの「ほかのタブを閉じる」「右のタブを閉じる」（ADR 0078 の追補 #1790）。
     // close_request と同じく 1 意図の 1 回だけ立ち、ui は意図を送った結果を受ける 1 か所でこれを
     // 見て、帯の順に 1 つずつ × と同じ閉じる流れを呼ぶ。controller はタブを閉じない。
@@ -67,5 +72,9 @@ struct EditorDelivery
     // 保存の前の確かめが立てた問い（ADR 0202 の決定 6）。display_question と同じく 1 意図の 1 回
     // だけ立ち、ui は意図を送った結果を受ける 1 か所で announce の後に聞く。
     std::optional<OutsideQuestion> outside_question = std::nullopt;
+    // Ex の `:qa` の族が窓を閉じる頼み（#2202・施主決定 D160 の 1）。close_request と同じく 1
+    // 意図の 1 回だけ立ち、ui は × と同じ閉じる流れ（checked は end_window・discarding は捨てて
+    // leave）で 窓を閉じる。controller はタブを閉じない（次の起動でタブが戻る）。
+    std::optional<WindowQuit> window_quit = std::nullopt;
 };
 } // namespace nenenib::application

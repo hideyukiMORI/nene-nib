@@ -78,7 +78,7 @@
 | 删除或复制所选范围 | `d`、`y` | 删除或复制所选范围，并返回 NORMAL。 |
 | 停止选择 | `Esc` | 取消选择并返回 NORMAL。 |
 
-双击选择单词或三击选择行时，会进入 VISUAL。
+双击选择单词或三击选择行时，会进入 VISUAL。也可以用鼠标拖动来选择。拖动会从按下的字符开始进入 VISUAL；按住 `Alt` 拖动会进入矩形 VISUAL，双击后拖动按单词扩展，三击后拖动按行扩展。按住 `Shift` 单击，会选择从当前光标到单击处的范围（在 VISUAL 中只移动光标一侧的端点）。在 INSERT 中拖动时，对所选范围执行删除等操作后会回到 INSERT。在 VISUAL 中普通单击，会结束 VISUAL 并移动到该处（如果是在 INSERT 中拖动选择的，则回到 INSERT）。按下后只稍微移动，仍视为普通单击。
 
 ### 保存与关闭
 
@@ -95,8 +95,11 @@
 | 仅在有更改时保存 | `:up` | 与 `:w` 一样保存，但仅在有更改时。*new in 1.4.0* |
 | 即使被外部修改也覆盖 | `:w!` `:wq!` `:x!` `:up!` | 即使文件已被其他应用修改，也不询问直接覆盖保存。*new in 1.4.0* |
 | 从文件重新载入 | `:e!` | 放弃更改并从文件重新载入。按 `u` 可恢复重新载入之前的内容。*new in 1.4.0* |
-| 关闭所有标签页 | `:qa` | 关闭所有标签页和窗口。只要有一个标签页有未保存的更改，就不关闭，并显示该标签页的名称。*new in 1.4.0* |
+| 检查外部更改 | `:checktime` | 检查打开的文件是否被其他应用改写。*new in 1.4.0* |
+| 关闭所有标签页 | `:qa` | 关闭所有标签页和窗口。只要有一个标签页有未保存的更改，就不关闭，切换到该标签页并显示其名称。*new in 1.4.0* *new in 1.5.0* 与用窗口的 × 关闭时一样，下次不指定文件启动时，标签页会恢复。 |
 | 不保存就关闭所有标签页 | `:qa!` | 放弃更改，关闭所有标签页和窗口。*new in 1.4.0* |
+| 保存所有标签页 | `:wa` | 不切换标签页，保存所有有名称且未保存的标签页。无法保存的标签页（没有名称、无法写入、已被其他应用修改）保持未保存，并显示第一个及剩余的数量。如果当前标签页已被其他应用修改，会像 `:w` 一样先询问。*new in 1.5.0* |
+| 全部保存后关闭 | `:wqa` `:xa` | 与 `:wa` 一样保存，全部保存后关闭窗口（下次启动时标签页会恢复）。只要有一个标签页未能保存，就不关闭。*new in 1.5.0* |
 | 取消命令 | `Esc` | 关闭输入命令的行。 |
 
 ### 返回“标准”模式
@@ -110,7 +113,7 @@
 | 任务 | “标准”模式 | “Vim”模式 |
 |---|---|---|
 | 保存 | `Ctrl+S` | `Ctrl+S`（相同）或 `:w` |
-| 撤销、重做 | `Ctrl+Z`、`Ctrl+Y` | `u`、`Ctrl+R` |
+| 撤销、重做 | `Ctrl+Z`、`Ctrl+Y` | `u`、`Ctrl+R`，或 `Ctrl+Z`、`Ctrl+Shift+Z`（在 INSERT 中也可使用，并保持 INSERT；`Ctrl+Y` 是 Vim 滚动画面的键） |
 | 打开文件 | `Ctrl+O` | `Ctrl+Shift+O`（`Ctrl+O` 是返回上一个位置的 Vim 按键） |
 | 关闭标签页 | `Ctrl+W` | `Ctrl+F4` 或 `:q`（`Ctrl+W` 是 Vim 拆分窗格的按键） |
 | 新建标签页 | `Ctrl+T`、`Ctrl+N` | `Ctrl+T`（INSERT 中是 Vim 的缩进键；`Ctrl+N` 是 Vim 的按键） |
@@ -155,7 +158,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 增加或减少数字 | `Ctrl+A` `Ctrl+X`，VISUAL 中的 `g Ctrl+A` |
 | 文本对象 | `iw` `aw` `iW` `aW`，引号（如 `i"` `a"`），括号（如 `i(` `a{`，也可以使用 `b` `B`），`ip` `ap` `is` `as` `it` `at` |
 | 进入 INSERT | `i` `a` `I` `A` `gI` `o` `O`（可以加次数），`gi` |
-| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`） |
+| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`），*new in 1.5.0* 展开 Emmet 缩写 `Ctrl+Y ,`（[基本编辑](02-basic-editing.md)） |
 | 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R` |
 | 切换注释 | *new in 1.4.0* `gc{移动}` `gcc`（次数为行数），VISUAL 中的 `gc` |
 
@@ -192,6 +195,8 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 录制宏期间，状态栏中模式的右侧会显示类似 `recording @a` 的内容。
 
+*new in 1.5.0* 在 NORMAL 和 VISUAL 中，已输入但未完成的按键（`2d`、`"a`、`Ctrl+W` 显示为 `^W` 等）会按 Vim 的写法显示在状态栏右侧、行和列的左边。在 VISUAL 中没有未完成的按键时，显示选区的大小：同一行内为字符数（字节数不同时如日文显示为 `2-6`，即 2 个字符、6 个字节），多行和 VISUAL LINE 为行数，VISUAL BLOCK 为 `3x5`（行 × 列）。显示期间，状态栏的提示（`Ctrl+P` 列表、`F1` 帮助）会暂时隐藏。与 Vim 的 `showcmd` 相同，可用 `:set noshowcmd`（`nosc`）关闭。INSERT 中不显示。同一行内超过 32 KiB 的选区不显示大小。
+
 *new in 1.5.0* 使用 `:reg`（`:registers`）和 `:di`（`:display`）可以按 Vim 的格式（类型、名称、截为一行的内容）在 `Ctrl+P` 面板中列出寄存器（在 `Ctrl+P` 中输入 `"` 也会打开）。在命令后列出名称（如 `:reg ab-`）只显示这些寄存器。只有在输入 `:reg` `:di` 时，`"+` `"*` 才会读取 Windows 剪贴板。
 
 ### 查找与替换
@@ -206,6 +211,8 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 删除或复制行 | `:[范围]d` `:[范围]y` |
 | 移动、复制、合并、缩进或粘贴行 | *new in 1.4.0* `:[范围]m {行}` `:[范围]t {行}`（`:co`）`:[范围]j[!] [次数]` `:[范围]> [次数]` `:[范围]< [次数]`（`:>>` 为两级）`:[行]pu[!] [寄存器]` |
 | 用 Tab 或空格重建缩进和连续空白 | *new in 1.4.0* `:[范围]ret[ab][!]`（没有范围时为全部；`expandtab` 时为空格，否则为 Tab。Tab 的宽度保持为 8，`:retab` 不接受 8 以外的数字） |
+| 对齐行 | *new in 1.5.0* `:[范围]ce [宽度]`（居中）`:[范围]ri [宽度]`（右对齐）`:[范围]le [缩进]`（左对齐）。不写宽度时为 80。缩进遵循 `expandtab`，Tab 的宽度为 8 |
+| 读入其他文件 | *new in 1.5.0* `:[行]r {文件}`（放在该行下面，`:0r` 放在第一行上面。换行符的形式与当前文档一致） |
 | 匹配或不匹配模式的行 | `:g/查找/d` `:v/查找/d` `:g/查找/s//替换/`，*new in 1.4.0* `:g/查找/m0` `:g/查找/t.` `:g/查找/j` `:g/查找/>` 等 |
 
 - `hlsearch`（为匹配项着色）和 `incsearch`（输入过程中即开始查找）默认为开启。
@@ -221,7 +228,8 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 | 类别 | 按键 |
 |---|---|
-| 设置标记与返回 | `m{a-z}`，`'{a-z}` `` `{a-z} `` |
+| 设置标记与返回 | `m{a-z}`，`'{a-z}` `` `{a-z} ``，*new in 1.5.0* `:[行]k{a-z}` `:[行]ma {a-z}` |
+| 跳到第几个字节 | *new in 1.5.0* `:go [N]`（`[N]go`，从正文开头算起） |
 | 特殊标记 | `''`（跳转之前）、`'.`（最后一次更改的位置）、`'^` `` `^ ``（最后一次退出 INSERT 的位置） |
 | 跳转历史记录 | `Ctrl+O` `Ctrl+I` |
 | 更改历史记录 | `g;` `g,` |
@@ -254,9 +262,9 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 | 类别 | 命令 |
 |---|---|
-| 保存与退出 | `:w` `:w 名称` `:w! 名称` `:saveas 名称` `:saveas! 名称` `:q` `:q!` `:wq` `:x`，*new in 1.4.0* `:up` `:qa` `:qa!`（`:quitall`）`:w!` `:wq!` `:x!` `:up!` `:e!` 和 NORMAL 的 `ZZ` `ZQ` |
+| 保存与退出 | `:w` `:w 名称` `:w! 名称` `:saveas 名称` `:saveas! 名称` `:q` `:q!` `:wq` `:x`，*new in 1.4.0* `:up` `:qa` `:qa!`（`:quitall`）`:w!` `:wq!` `:x!` `:up!` `:e!` 和 NORMAL 的 `ZZ` `ZQ`，*new in 1.5.0* `:wa` `:wqa` `:xa`（`:wall` `:wqall` `:xall`） |
 | 转到行 | `:{N}` |
-| 替换与行命令 | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`，*new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu`（见上面的“查找与替换”） |
+| 替换与行命令 | `:s` `:&` `:&&` `:~` `:d` `:y` `:g` `:v`，*new in 1.4.0* `:m` `:t` `:co` `:j` `:>` `:<` `:pu`，*new in 1.5.0* `:ce` `:ri` `:le` `:r` `:k` `:ma` `:go`（见上面的“查找与替换”和“标记与跳转”） |
 | 清除查找着色 | `:noh` |
 | 查看状态 | *new in 1.5.0* `:reg` `:di` `:ju` `:changes`（列表），`:mes`（通知的历史，`:mes clear` 清空），`:f` 和 NORMAL 的 `Ctrl+G`（文件名与位置），`:as` 和 NORMAL 的 `ga`（光标处字符的编码），`:pw`（工作文件夹） |
 | 按键映射 | `:map` `:nmap` `:imap` `:vmap` `:xmap` `:omap`，`noremap` 和 `unmap` 形式，`:let mapleader=` |
@@ -301,11 +309,9 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 - `:` 行和查找行中的 `Ctrl+D`（候选列表）、`Ctrl+R Ctrl+L`、`Ctrl+R =`、插入文件名的 `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P`（不插入任何内容），`Ctrl+R` 等待寄存器名称期间的 `"` 标记，以及从查找进行中的位置取单词的 `Ctrl+R Ctrl+W`
 - 将 `:` 行和查找行中按单词移动的按键（`Ctrl+←` 等）录制到宏中
 - NORMAL 中的 `R`，以及 VISUAL 中的 `S`
-- 在“Vim”模式下用鼠标拖动进入 VISUAL
 - surround，以及 commentary 的 `gcgc`、`gcu` 和文本对象 `gc`
 - 缩进设置中的 `cindent` `copyindent` `preserveindent` `smarttab`，以及 `=` 和 `gq`
 - `:w` 等命令的文件名中 `%` 和 `*` 的展开
-- 保存所有标签页的 `:wa` `:wqa` `:xa`
 - 按编号转到标签页的 `:b {N}`、带次数的 `:bnext {N}`、移到最近使用的标签页之后的 `:tabmove #`
 - 三个以上的窗格（已有两个窗格时，`:split` 等只显示提示），以及 `Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
 
@@ -334,7 +340,15 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 ### 无法更改值的设置
 
-NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`ts=8` `magic`），但拒绝不同的值（如 `ts=4` `nomagic`）。`:set number` 和 `:set all&` 也会拒绝。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
+NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`ts=8` `magic`），但拒绝不同的值（如 `ts=4` `nomagic`）。`:set all&` 也会拒绝。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
+
+*new in 1.5.0* `:set` 认识 Vim 的全部设置名。在 NeNe Nib 中不起作用的设置也不会拒绝，而是接受并显示一行提示（不响铃，宏也不会中止；值的写法和可选的值仍像 Vim 一样检查）。
+
+- 不起作用的设置（`termguicolors` `signcolumn` `shortmess` 等）显示“No effect in Nib: 名称”，并且不记住值。`:set signcolumn?` 会像“No effect in Nib: signcolumn=auto”这样回答 Vim 的默认值。
+- 尚不支持的设置（`history` `undolevels` `textwidth` `startofline` `cursorline` 等）显示“Not supported yet: 名称”。如果是 NeNe Nib 当前就按其运行的值（行号始终显示，所以 `:set number`，以及 `:set history=100` 等），则不显示提示直接接受。
+- NeNe Nib 始终只有一个值的设置（`laststatus=2` `ruler` `hidden` `nocompatible` `mouse=a` `backspace=indent,eol,start` 等），该值不显示提示直接接受；其他值也会接受，并像“Nib always has laststatus=2”这样提示 NeNe Nib 的值。
+- 会改变正文读取方式或保存格式的设置（`fileencodings` `binary` `bomb` `endofline`，以及不是 `utf-8` 的 `encoding`、`double` 的 `ambiwidth` 等）会附上理由拒绝。
+- Vim 中没有的名称会像 Vim 一样显示 `E518: Unknown option: 输入的名称` 并拒绝。
 
 `whichwrap` 也可以用与 Vim 相同的写法更改（例如 `:set ww+=h,l,<,>,[,]` 让方向键和 `h` `l` 跨行移动）。会保存到设置文件中，初始值为 `b,s`（*new in 1.4.0*。无法保存设置文件时，命令会被拒绝，值不会改变）。与 Vim 相同，`h` `l` 标志也作用于 `X`（`dh`）和 `x` `s` `<Del>`（`dl` `cl`）。写入无效字符时提示 `E539: Illegal character`，不像 Vim 那样附带该字符和输入的写法（`<z>: ww=b,z`）。
 
@@ -352,6 +366,9 @@ NeNe Nib 的制表符宽度始终为 8。`:set` 接受与当前相同的值（`t
 - `:g/查找/m$` 之后，Vim 的 `'.`（最后修改处）指向最后移动的行原来的位置，Nib 指向第一个移动的行。`:g/查找/>` 时，重新缩进的行上的标记的列可能与 Vim 不同。
 - Nib 会拒绝在 `:retab` 后面用 `|` 连接的命令。`:retab x` 的消息为 E474（Vim 为 E475）。Nib 会拒绝 `:g` 中的 `:retab`。
 - Vim 的 `'[` `']` 标记（最后修改范围的两端）还没有。
+- Nib 会拒绝在 `:k` `:ma` `:go` `:ce` `:ri` `:le` `:r` 后面用 `|` 连接的命令。Nib 也会拒绝 `:g` 中的 `:go` 和 `:r`。
+- `:go` 从正文开头计算字节。与 Vim 不同，它不计算保存时的换行符形式（`:set ff=`）。
+- `:r` 会拒绝不带名称的 `:r` 和 `:r !{命令}`。暂时无法读入超过 64 MiB 的文件（会显示一行通知）。
 - 像 `":cw` 或 VISUAL 中的 `":c` 这样写入只读寄存器 `":` 的命令，在 Nib 中不执行并发出提示音（Vim 不删除就进入 INSERT）。拒绝 `":dd` 等命令后，光标不会像 Vim 那样移动。
 
 下一章“[文件与项目](04-files-and-projects.md)”将介绍标签页、`Ctrl+P` 列表、资源管理器和项目搜索。

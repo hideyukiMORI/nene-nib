@@ -324,8 +324,8 @@ void verify_moving_command_text()
                lines_fail("pu %", ExFailure::unsupported_argument) &&
                lines_fail("pu a b", ExFailure::trailing_characters),
            ":pu reads ! and a register name (a digit is a register)");
-    expect(!core::lines_command("ma").has_value() && !core::lines_command("p").has_value(),
-           ":ma is :mark and :p is :print, not :move and :put");
+    expect(lines_fail("ma", ExFailure::argument_required) && !core::lines_command("p").has_value(),
+           ":ma is :mark (#2320) and :p is :print, not :move and :put");
 }
 
 void verify_moving_notices()
@@ -514,5 +514,6 @@ void verify_ex_lines_scope()
     verify_moving_review_fixes();
     verify_global_moving_edges();
     verify_document_limit();
+    verify_ex_line_places();
 }
 } // namespace nenenib::tests

@@ -3,10 +3,12 @@
 #include "BytesReservation.hpp"
 #include "DocumentChunkRead.hpp"
 #include "DocumentReadFinished.hpp"
+#include "DocumentReadThread.hpp"
 #include "FileFailure.hpp"
 #include "FileHandle.hpp"
 #include "FileStampAt.hpp"
 #include "NativePath.hpp"
+#include "OutsideDocumentRead.hpp"
 #include "Utf16.hpp"
 
 #include <windows.h>
@@ -35,16 +37,25 @@ namespace
     return static_cast<std::uint64_t>(size.QuadPart);
 }
 
-// 揃った読みに印を添える（ADR 0202 の決定 1）。失敗と進み具合には添えない。
-[[nodiscard]] application::DocumentReadOutcome stamped(application::DocumentReadOutcome outcome,
-                                                       std::optional<application::FileStamp> stamp)
+// 揃った読みに印と実体の名前を添える（ADR 0202 の決定 1・ADR 0056 の 2026-12-18 の追補）。失敗と
+// 進み具合には添えない。
+[[nodiscard]] application::DocumentReadOutcome
+stamped(application::DocumentReadOutcome outcome, std::optional<application::FileStamp> stamp,
+        std::optional<application::FileIdentity> identity)
 {
     auto *const finished = std::get_if<application::DocumentReadFinished>(&outcome);
     if (finished != nullptr && finished->document.has_value())
     {
         finished->document.value().stamp = stamp;
+        finished->document.value().identity = std::move(identity);
     }
     return outcome;
+}
+// ディスクのファイルのハンドルだけから実体の名前を読む（ADR 0056 の 2026-12-18 の追補）。
+[[nodiscard]] std::optional<application::FileIdentity> disk_identity(bool disk,
+                                                                     const FileHandle &file)
+{
+    return disk ? file_identity_of(file) : std::nullopt;
 }
 } // namespace
 
@@ -90,6 +101,11 @@ Win32DocumentReader::synchronous(const application::DocumentReadRequest &request
 std::optional<application::DocumentReadOutcome>
 Win32DocumentReader::request(application::DocumentReadRequest request)
 {
+    if (request.thread == application::DocumentReadThread::worker)
+    {
+        outside(std::move(request));
+        return std::nullopt;
+    }
     const std::wstring wide = core::to_utf16(request.path.text()).value_or(std::wstring{});
     if (wide.empty())
     {
@@ -107,11 +123,13 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
     // 印は中身を読む前に同じハンドルで読む（ADR 0202 の決定 1）。同期の道は閉じて開き直すので、
     // 間に外で書かれると印は古く中身は新しい組になり、次の確かめで比べ直す側（安全な向き）へ外れる。
     const auto stamp = disk ? file_stamp_of(*file) : std::nullopt;
-    if (!size.has_value() || size.value() <= synchronous_bytes_ ||
-        size.value() > request.maximum_bytes)
+    // 実体の名前も同じハンドルで読む（ADR 0056 の 2026-12-18 の追補・開く回数を増やさない）。
+    auto identity = disk_identity(disk, *file);
+    const bool small = size.has_value() && size.value() <= synchronous_bytes_;
+    if (!size.has_value() || small || size.value() > request.maximum_bytes)
     {
         file.reset();
-        return stamped(synchronous(request), stamp);
+        return stamped(synchronous(request), stamp, std::move(identity));
     }
     // 予約は UI スレッドで 1 回だけ（ADR 0141 の追補 10）。足りなければ頼まずに値で返す。
     std::optional<core::BytesReservation> reservation;
@@ -126,10 +144,7 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
             request.ticket, std::unexpected(application::FileFailure::insufficient_memory)};
     }
     shelf_->start(request.ticket);
-    if (stamp.has_value())
-    {
-        stamps_.insert_or_assign(request.ticket, stamp.value());
-    }
+    remember_marks(request.ticket, stamp, std::move(identity));
     worker_.post([job = DocumentChunkRead(shelf_, worker_, code_pages_, std::move(file),
                                           std::move(reservation).value(), request.ticket,
                                           size.value(), chunk_bytes_)](
@@ -137,13 +152,47 @@ Win32DocumentReader::request(application::DocumentReadRequest request)
     return std::nullopt;
 }
 
+// 外の変更の比べの読み（ADR 0202 の決定 4 と追補 4）。開くところから worker で行い、呼んだ
+// スレッドではファイルに触れない。取り消された券と止める合図の後は読まない。
+void Win32DocumentReader::outside(application::DocumentReadRequest request)
+{
+    shelf_->start(request.ticket);
+    worker_.post(
+        [shelf = shelf_, &code_pages = code_pages_,
+         request = std::move(request)](const std::stop_token &stop)
+        {
+            if (stop.stop_requested() || !shelf->wanted(request.ticket))
+            {
+                return;
+            }
+            shelf->finish(outside_document_read(request, code_pages));
+        });
+}
+
+// 裏で読む券の印と実体の名前を覚える（collect が添えて外す）。
+void Win32DocumentReader::remember_marks(std::uint64_t ticket,
+                                         std::optional<application::FileStamp> stamp,
+                                         std::optional<application::FileIdentity> identity)
+{
+    if (stamp.has_value())
+    {
+        stamps_.insert_or_assign(ticket, stamp.value());
+    }
+    if (identity.has_value())
+    {
+        identities_.insert_or_assign(ticket, std::move(identity).value());
+    }
+}
+
 void Win32DocumentReader::cancel(std::uint64_t ticket)
 {
     shelf_->cancel(ticket);
     stamps_.erase(ticket);
+    identities_.erase(ticket);
 }
 
-// 裏で揃った読みには、頼んだときにハンドルから読んだ印を添える（ADR 0202 の決定 1）。
+// 裏で揃った読みには、頼んだときにハンドルから読んだ印と実体の名前を添える（ADR 0202 の決定 1・
+// ADR 0056 の 2026-12-18 の追補）。
 std::vector<application::DocumentReadOutcome> Win32DocumentReader::collect()
 {
     auto outcomes = shelf_->take();
@@ -154,14 +203,16 @@ std::vector<application::DocumentReadOutcome> Win32DocumentReader::collect()
         {
             continue;
         }
-        const auto found = stamps_.find(finished->ticket);
-        if (found == stamps_.end())
+        const std::uint64_t ticket = finished->ticket;
+        const auto stamp = stamps_.extract(ticket);
+        auto identity = identities_.extract(ticket);
+        if (stamp.empty() && identity.empty())
         {
             continue;
         }
-        const application::FileStamp stamp = found->second;
-        stamps_.erase(found);
-        outcome = stamped(std::move(outcome), stamp);
+        outcome = stamped(
+            std::move(outcome), stamp.empty() ? std::nullopt : std::optional{stamp.mapped()},
+            identity.empty() ? std::nullopt : std::optional{std::move(identity.mapped())});
     }
     return outcomes;
 }

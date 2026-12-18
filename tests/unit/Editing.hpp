@@ -14,6 +14,7 @@
 #include "ScriptedCodePages.hpp"
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFileEntries.hpp"
+#include "ScriptedFileStamps.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedFolderBookmarks.hpp"
 #include "ScriptedFolders.hpp"
@@ -25,6 +26,7 @@
 #include "ScriptedLanguageServerSearch.hpp"
 #include "ScriptedLinkOpen.hpp"
 #include "ScriptedMarkdown.hpp"
+#include "ScriptedNibrc.hpp"
 #include "ScriptedPreview.hpp"
 #include "ScriptedPrinter.hpp"
 #include "ScriptedProjectSearch.hpp"
@@ -256,6 +258,14 @@ class Editing final
     {
         return snippets_;
     }
+    [[nodiscard]] ScriptedFileStamps &stamps() noexcept
+    {
+        return stamps_;
+    }
+    [[nodiscard]] ScriptedNibrc &nibrc() noexcept
+    {
+        return nibrc_;
+    }
 
   private:
     [[nodiscard]] nenenib::application::EditorPorts
@@ -306,7 +316,9 @@ class Editing final
                                                  language_server_search_,
                                                  window_placement_,
                                                  file_entries_,
-                                                 snippets_};
+                                                 snippets_,
+                                                 stamps_,
+                                                 nibrc_};
     }
 
     ScriptedAppearance appearance_{Reading{Appearance::dark}};
@@ -342,6 +354,8 @@ class Editing final
     ScriptedWindowPlacement window_placement_;
     ScriptedFileEntries file_entries_;
     ScriptedSnippets snippets_;
+    ScriptedFileStamps stamps_;
+    ScriptedNibrc nibrc_;
     EditorController controller_;
 };
 } // namespace nenenib::tests

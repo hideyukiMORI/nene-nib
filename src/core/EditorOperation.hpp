@@ -168,6 +168,15 @@ enum class EditorOperation : std::uint8_t
     // 自分で登録するスニペットのフォルダを開く・読み直す（#2264・ADR 0205 の決定 2・5）。鍵なし
     // （両方のモードの F1 の一覧から）。
     open_snippet_folder,
-    reload_snippets
+    reload_snippets,
+    // 外の変更を確かめる（#2327・ADR 0202 の決定 8）。鍵なし（両方のモードの F1 の一覧と Vim の
+    // `:checktime` から）。窓が前面に戻ったときと同じ確かめを裏で頼む。
+    check_outside_changes,
+    // すべて保存（#2202・施主決定 D160 の 4）。鍵なし（両方のモードの F1 の一覧とタブの右クリックの
+    // メニューから・Vim の `:wa` と同じ 1 本）。名前のある未保存のタブを切り替えずに全部書く。
+    save_all,
+    // Zen の切り替え（#2322・ADR 0208）。鍵なし（両方のモードの F1 の一覧から）。状態は
+    // application が持ち、保存しない。待ちの無い Esc を 2 回でも出る（決定 7）。
+    toggle_zen
 };
 } // namespace nenenib::core

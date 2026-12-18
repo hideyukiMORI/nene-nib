@@ -34,6 +34,7 @@
 #include "LinkCardTarget.hpp"
 #include "Milestone.hpp"
 #include "MinimapGrab.hpp"
+#include "OpeningStep.hpp"
 #include "OperationTexts.hpp"
 #include "OutsideQuestion.hpp"
 #include "PaneLayouts.hpp"
@@ -42,6 +43,7 @@
 #include "PaneSplit.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
+#include "PointerShape.hpp"
 #include "PresentedMilestones.hpp"
 #include "PreviewPoint.hpp"
 #include "PreviewTaskPress.hpp"
@@ -61,6 +63,7 @@
 #include "StartPress.hpp"
 #include "StartScreenView.hpp"
 #include "StatusBarHit.hpp"
+#include "StatusBarLayout.hpp"
 #include "TabCommand.hpp"
 #include "TabSweep.hpp"
 #include "TextDropKind.hpp"
@@ -73,6 +76,7 @@
 #include "WindowFailure.hpp"
 #include "WindowFit.hpp"
 #include "WindowPorts.hpp"
+#include "WindowQuit.hpp"
 #include "WindowTimer.hpp"
 
 #include <windows.h>
@@ -125,6 +129,8 @@ class EditorWindow final
     EditorWindow(HINSTANCE instance, application::EditorController &controller, WindowPorts ports,
                  RendererSources sources);
     [[nodiscard]] std::expected<void, WindowFailure> initialize();
+    // 最初の frame の後の 1 段（opening_steps・ADR 0206 の決定 3・#2373）。
+    void opening_step(OpeningStep step, const application::EditorDelivery &opened);
     [[nodiscard]] std::expected<void, WindowFailure> start_rendering();
     // 本物の device がまだなら子窓に仮の renderer を、
     // そうでなければ（仮が作れなくても）本窓に作る。
@@ -150,6 +156,7 @@ class EditorWindow final
     void limit_size(LPARAM data) const noexcept;
     // 帯の配置は状態の 4 つの値と窓の幅から毎回作る。表示値は作らない（ADR 0056 の決定 9）。
     [[nodiscard]] core::TitleBarLayout title_bar() const;
+    [[nodiscard]] core::StatusBarLayout status_bar() const;
     [[nodiscard]] core::TitleBarTarget title_bar_target_at(LPARAM data) const;
     [[nodiscard]] std::int32_t title_bar_width() const;
     // 帯の上の押下を扱ったら true（本文とステータスバーへは流さない）。clicks はタブの上の左の
@@ -163,6 +170,9 @@ class EditorWindow final
     // タブを閉じる流れ（未保存なら切り替えて確かめる・ADR 0056 の決定 6）。
     void close_tab(std::size_t tab);
     void finish_tab_action(std::optional<std::size_t> close_request, bool closing);
+    // `:qa` `:qa!` `:wqa` `:xa`（#2202・施主決定 D160 の 1）。× と同じ道で窓を閉じる（次の起動で
+    // タブが戻る）。
+    void finish_window_quit(std::optional<application::WindowQuit> quit);
     // タブのメニューの「ほかのタブを閉じる」「右のタブを閉じる」（ADR 0078 の追補 #1790）。帯の順に
     // 1 つずつ × と同じ閉じる道で閉じ、未保存のタブでは「保存しますか」（ask_save）を聞いて取消で
     // 止める。アクティブでない相手を先に名指しで閉じ（まだ読んでいないタブは読まない）、アクティブが
@@ -182,6 +192,8 @@ class EditorWindow final
     // deliver の announce の後から呼ぶ。その中の send
     // は問いを立てない（overwrite・名前を付けて保存・ 読み直し）ので再入は 1 段で止まる。
     void finish_outside_question(std::optional<application::OutsideQuestion> question);
+    // 問いを聞いて答えの意図を送る。取消（何も送らない）なら偽。
+    [[nodiscard]] bool answer_outside_question(const application::OutsideQuestion &asked);
     [[nodiscard]] LRESULT press_caption(UINT message, WPARAM word, LPARAM data) noexcept;
     void activate_caption(WPARAM word) noexcept;
     // 窓の操作の押しを捕まえている間の WM_LBUTTONUP（#1464）。押しを覚えていなければ false。
@@ -199,6 +211,8 @@ class EditorWindow final
     // 点の本文の位置の意図（point_text と右クリックのメニューの共通の 1 本）。
     [[nodiscard]] application::PointText text_point(POINT point, core::SelectionAnchoring anchoring,
                                                     application::PointerClicks clicks) const;
+    // ドラッグの動きと自動の送りの伸ばし（押しの回数と Alt を添える・#2188）。
+    void extend_text(POINT point);
 
     // ----------------------------------------------------------------
     // 右クリックのメニュー（#1051） EditorWindowContextMenu.cpp の群（ADR 0078
@@ -244,8 +258,8 @@ class EditorWindow final
     // 窓が焦点を失ったときの片付け（選択のドラッグ・Ctrl+Tab の歩き・帯の hover・補完の面・hover の
     // 札・字の大きさのホイールの残り）。
     void lose_focus();
-    // 窓が前面になったとき（WM_ACTIVATE）の知らせ（#2226 の段 1）。読み直すかは controller
-    // が決める。
+    // ほかのアプリから戻ったとき（WM_ACTIVATEAPP の真）の知らせ（#2226 の段 1・ADR 0202 の決定
+    // 3）。 読み直すか・外の変更を確かめるかは controller が決める。
     void activate_window(WPARAM word);
     // 面の行のクリック（押した行と離した行が同じときだけ確定）と面の上のホイール（#1844 の R1）。
     // 面が受けたら真で、本文へ渡さない。
@@ -396,6 +410,9 @@ class EditorWindow final
     void receive_timer(WPARAM word);
     void start_signal_timers();
     void follow_preview_timer();
+    // deliver の終わり: 起動画面が消えていたら押しの記憶を消す（deliver の長さを 60 行に収める・
+    // #2202）。
+    void forget_start_press();
     void stop_preview_timer();
     [[nodiscard]] bool previewing() const;
     [[nodiscard]] bool full_previewing() const;
@@ -462,7 +479,8 @@ class EditorWindow final
     void save_document_as();
     // 名前を付けて保存の箱から保存する。answering は外の変更の問いの答え「別の名前で保存...」の
     // ときの、問いを立てた文書（ADR 0202 の決定 6・#2166 のレビュー m1）。
-    void save_chosen(std::optional<application::AutosaveId> answering);
+    // 保存先を選んで送ったら真（箱を取り消したら偽）。
+    bool save_chosen(std::optional<application::AutosaveId> answering);
     // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存する（closing_save_
     // を立てる間だけ）。
     void save_while_closing();
@@ -672,6 +690,11 @@ class EditorWindow final
     void run_indent_to_tabs();
     void run_open_snippet_folder();
     void run_reload_snippets();
+    void run_check_outside_changes();
+    void run_save_all();
+    // Zen の切り替え（#2322・ADR 0208 の決定 2）。状態は controller が持ち、窓は意図を送ってから
+    // 本文の寸法を送り直す。
+    void run_toggle_zen();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();
@@ -869,6 +892,13 @@ class EditorWindow final
     bool text_escape_held_ = false;
     // 直前の左の押しの回数・時刻・点（counted_clicks だけが読み書きする）。
     application::PointerClicks last_clicks_ = application::PointerClicks::single;
+    // 本文のドラッグを始めた押しの回数と Alt（ドラッグの PointText に添える・#2188）。
+    application::PointerClicks drag_clicks_ = application::PointerClicks::single;
+    application::PointerShape drag_shape_ = application::PointerShape::characters;
+    // 本文のドラッグの押しの点と、そこから OS のドラッグの距離を越えたか（Vim のモードは越えるまで
+    // 伸ばさない・手ぶれのクリックで VISUAL に入れない・#2188 のレビュー 1）。
+    POINT drag_press_point_{};
+    bool drag_moved_ = false;
     LONG last_click_time_ = 0;
     POINT last_click_point_{};
     static constexpr UINT_PTR selection_timer = std::to_underlying(WindowTimer::selection);

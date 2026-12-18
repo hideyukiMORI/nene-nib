@@ -27,7 +27,7 @@ inline constexpr std::uint16_t reference_single_key_us = 641;
 // 機能の表（ADR 0170 の決定 1・2・2026-11-18 の追補 1・3）。EditorFeature の宣言の順に 1 行ずつ。
 // 測った数字（single_key_delta_us・bench）は docs/quality/feature-costs.md の行を写したもので、
 // 文書の行と表の一致は試験 `--feature-costs` が見る。数字を変えるときは文書と同じ PR で変える。
-inline constexpr std::array<FeatureCost, 28> feature_costs{{
+inline constexpr std::array<FeatureCost, 35> feature_costs{{
     {EditorFeature::wrap, "wrap", true, FeatureStorage::own_key, 0, "", false,
      UiMessage::settings_wrap_name, UiMessage::settings_wrap_description},
     {EditorFeature::guide, "guide", true, FeatureStorage::own_key, 0, "", false,
@@ -111,6 +111,30 @@ inline constexpr std::array<FeatureCost, 28> feature_costs{{
     // 答えを面の列に足す所だけで読み、打鍵の道に何も足さない（測った数字は無い）。
     {EditorFeature::auto_import, "autoimport", true, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_auto_import_name, UiMessage::settings_auto_import_description},
+    // 外で変わったファイルの読み直し（ADR 0202 の決定 8・#2327）。既定オンなので、切るときは
+    // `no_autoread`。窓が前面に戻った合図の後の確かめの答えでだけ読み、打鍵の道に何も足さない（測った
+    // 数字は無い）。
+    {EditorFeature::autoread, "autoread", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_autoread_name, UiMessage::settings_autoread_description},
+    // showcmd（#2356）。既定オン（Vim と同じ・D159）なので、切るときは `no_showcmd`。打鍵の道には
+    // 何も足さず、frame が待ちの状態から字を作る（待ちの無い frame は字も文字組みも作らない）。
+    {EditorFeature::show_command, "showcmd", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_show_command_name, UiMessage::settings_show_command_description},
+    // Emmet の鍵（#2366・ADR 0201 の 2026-12-18 の追補）。既定オンの 2 つを切るときは `no_emmet`
+    // `no_emmettab`、既定オフの 3 つは入れるときに名前を書く。通常モードの Tab の 1
+    // 分岐（鍵で広げる 言語の文書の Tab だけ）と、Vim
+    // の鍵の入口の既存の言語の比べの後ろで読み、ふつうの字の打鍵に
+    // 何も足さない（測った数字は無い）。
+    {EditorFeature::emmet, "emmet", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_emmet_name, UiMessage::settings_emmet_description},
+    {EditorFeature::emmet_tab, "emmettab", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_emmet_tab_name, UiMessage::settings_emmet_tab_description},
+    {EditorFeature::emmet_markdown, "emmetmarkdown", false, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_emmet_markdown_name, UiMessage::settings_emmet_markdown_description},
+    {EditorFeature::emmet_strict, "emmetstrict", false, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_emmet_strict_name, UiMessage::settings_emmet_strict_description},
+    {EditorFeature::emmet_first, "emmetfirst", false, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_emmet_first_name, UiMessage::settings_emmet_first_description},
 }};
 
 // 表の行が宣言の順に並んでいること（行が欠けた・入れ替わった表はここで落ちる）。
@@ -123,7 +147,7 @@ inline constexpr std::array<FeatureCost, 28> feature_costs{{
             return false;
         }
     }
-    return std::to_underlying(EditorFeature::auto_import) + 1U == feature_costs.size();
+    return std::to_underlying(EditorFeature::emmet_first) + 1U == feature_costs.size();
 }
 static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature declaration");
 

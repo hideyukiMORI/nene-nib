@@ -1,5 +1,7 @@
 #include "ScriptedDocumentReads.hpp"
+#include "ScriptedFileStamps.hpp"
 #include "ScriptedLanguageServer.hpp"
+#include "ScriptedNibrc.hpp"
 #include "ScriptedShellRegistration.hpp"
 #include "ScriptedSnippets.hpp"
 #include "ScriptedTextLayouts.hpp"
@@ -277,6 +279,8 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
     ScriptedWindowPlacement windows;
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
+    ScriptedFileStamps stamps;
+    ScriptedNibrc nibrc;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -293,7 +297,8 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
                                                  images,         start_lists,    ui_language,
                                                  project_search, previews,       reveal,
                                                  links,          language_roots, searches,
-                                                 windows,        file_entries,   snippets},
+                                                 windows,        file_entries,   snippets,
+                                                 stamps,         nibrc},
                                 nenenib::core::Distribution::unpackaged,
                                 {app::OpenDocument{FilePath::parse("initial.txt").value()}}};
     check(controller);

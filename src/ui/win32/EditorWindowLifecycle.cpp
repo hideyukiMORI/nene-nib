@@ -10,8 +10,10 @@
 #include "FirstFramePresented.hpp"
 #include "LayoutRect.hpp"
 #include "Milestone.hpp"
+#include "OpeningSteps.hpp"
 #include "PointerPress.hpp"
 #include "PreviewScrollSettled.hpp"
+#include "ReadNibrc.hpp"
 #include "RenderFault.hpp"
 #include "RenderNext.hpp"
 #include "RenderStep.hpp"
@@ -89,12 +91,13 @@ constexpr std::array<UINT, 5> context_menu_messages{WM_RBUTTONDOWN, WM_RBUTTONUP
 constexpr std::array<UINT, 11> pointer_messages{
     WM_LBUTTONDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONUP,   WM_MBUTTONDOWN,    WM_MBUTTONUP, WM_MOUSEMOVE,
     WM_MOUSELEAVE,  WM_MOUSEWHEEL,    WM_MOUSEHWHEEL, WM_CAPTURECHANGED, WM_SETCURSOR};
-// 鍵の通知とフォーカスを失ったとき・前面になったとき（WM_ACTIVATE・#2226 の段 1）（key_message の
+// 鍵の通知とフォーカスを失ったとき・ほかのアプリから戻ったとき（WM_ACTIVATEAPP・#2226 の段 1・
+// ADR 0202 の決定 3）（key_message の
 // 1 本へ）。WM_SYSKEYDOWN
 // は設定の面が開いている間の Alt+↓ / Alt+↑ だけ面が受け（選ぶ欄の一覧・#1926）、ほかは key_message
 // が既定処理へ渡す。
 constexpr std::array<UINT, 6> key_messages{WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP,
-                                           WM_CHAR,    WM_KILLFOCUS,  WM_ACTIVATE};
+                                           WM_CHAR,    WM_KILLFOCUS,  WM_ACTIVATEAPP};
 // 窓の大きさ・位置・画面の構成・DPI・外観の通知（frame_message の 1 本へ）。WM_MOVE と
 // WM_DISPLAYCHANGE は全画面の合わせ直し（#2234・ADR 0199 の 2026-12-10 の追補の決定 5）。
 constexpr std::array<UINT, 6> frame_messages{WM_GETMINMAXINFO, WM_SETTINGCHANGE, WM_SIZE,
@@ -213,20 +216,43 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     {
         return rendering;
     }
-    // 題名は起動引数で開いた文書にも追従する（ADR 0010 の決定 13）。
-    update_title(controller_.delivery());
-    // 開けなかった理由も 1 行出す。窓が出てから出すので、利用者は空の無題で作業を続けられる。
-    announce(opened);
-    announce_settings(opened);
-    // 起動の問い（ADR 0140 の決定 2）。答えを待つ間の frame
-    // は本文を描かない（display_pending）ので、 最初の frame
-    // は本文の文字組みを作らずに出ている。印は最初の frame の意図が消すので、起動の delivery
-    // で控えた値を読む。
-    finish_display_question(opened.display_question);
-    start_signal_timers();
-    // 起動の問いは最初の frame の後、メッセージの配りが始まってから（決定 6）。
-    static_cast<void>(PostMessageW(window_, autosave_question_message, 0, 0));
+    // 最初の frame の後の段（`.nibrc` の読みが先頭・順は opening_steps の 1 か所・#2373）。
+    run_opening_steps([this, &opened](OpeningStep step) { opening_step(step, opened); });
     return {};
+}
+
+// 最初の frame の後の 1 段を写す（順は opening_steps・ADR 0206 の決定 3）。
+void EditorWindow::opening_step(OpeningStep step, const application::EditorDelivery &opened)
+{
+    switch (step)
+    {
+    case OpeningStep::read_nibrc:
+        // 値が違えば 1 回描き直す（描くのは窓のループの WM_PAINT）。
+        send(application::ReadNibrc{});
+        return;
+    case OpeningStep::update_title:
+        // 題名は起動引数で開いた文書にも追従する（ADR 0010 の決定 13）。
+        update_title(controller_.delivery());
+        return;
+    case OpeningStep::announce:
+        // 開けなかった理由も 1 行出す。窓が出てから出すので、利用者は空の無題で作業を続けられる。
+        announce(opened);
+        announce_settings(opened);
+        return;
+    case OpeningStep::ask_display:
+        // 起動の問い（ADR 0140 の決定 2）。答えを待つ間の frame は本文を描かない
+        // （display_pending）ので、最初の frame は本文の文字組みを作らずに出ている。印は最初の
+        // frame の意図が消すので、起動の delivery で控えた値を読む。
+        finish_display_question(opened.display_question);
+        return;
+    case OpeningStep::start_timers:
+        start_signal_timers();
+        return;
+    case OpeningStep::post_autosave_question:
+        // 起動の問いは最初の frame の後、メッセージの配りが始まってから（決定 6）。
+        static_cast<void>(PostMessageW(window_, autosave_question_message, 0, 0));
+        return;
+    }
 }
 
 void EditorWindow::apply_backdrop(const application::EditorDelivery &delivery)

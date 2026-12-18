@@ -27,6 +27,7 @@
 #include "Win32DocumentReader.hpp"
 #include "Win32FileAdapter.hpp"
 #include "Win32FileEntryAdapter.hpp"
+#include "Win32FileStampAdapter.hpp"
 #include "Win32FolderAdapter.hpp"
 #include "Win32FolderBookmarkAdapter.hpp"
 #include "Win32FontCollationAdapter.hpp"
@@ -39,6 +40,7 @@
 #include "Win32LinkOpenAdapter.hpp"
 #include "Win32MarkdownAdapter.hpp"
 #include "Win32MotionClock.hpp"
+#include "Win32NibrcAdapter.hpp"
 #include "Win32PreviewAdapter.hpp"
 #include "Win32Printer.hpp"
 #include "Win32ProjectSearchAdapter.hpp"
@@ -368,11 +370,10 @@ int run_window(HINSTANCE instance, nenenib::application::EditorController &contr
 }
 
 // 節目の受け手は常に居る。--measure が無ければ何も積まない状態のまま（決定 2）。
-int run(HINSTANCE instance)
+// 計測の受け手を結んだ後の本体。合成ルートの adapter を作り、窓を回す。
+int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
+                 nenenib::adapters::win32::Win32TimingAdapter &timing)
 {
-    const std::vector<std::wstring> given = command_arguments();
-    nenenib::adapters::win32::Win32TimingAdapter timing;
-    bind_measure(timing, given);
     nenenib::adapters::win32::Win32AppearanceAdapter appearance;
     nenenib::adapters::win32::Win32ClipboardAdapter clipboard;
     nenenib::adapters::win32::Win32FileAdapter files;
@@ -410,6 +411,9 @@ int run(HINSTANCE instance)
     nib_adapters::Win32LinkOpenAdapter links(worker);
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
+    nib_adapters::Win32FileStampAdapter stamps(worker);
+    // 置き場の名前を作るだけで、ファイルには触れない（読むのは最初の frame の後・ADR 0206）。
+    nib_adapters::Win32NibrcAdapter nibrc(files, nib_adapters::home_nibrc_places());
     nenenib::application::EditorController controller(
         nenenib::application::EditorPorts{appearance,     clipboard,      files,
                                           code_pages,     settings,       themes,
@@ -421,13 +425,22 @@ int run(HINSTANCE instance)
                                           images,         start_lists,    ui_language,
                                           project_search, previews,       reveal,
                                           links,          language_roots, servers,
-                                          windows,        file_entries,   snippets},
+                                          windows,        file_entries,   snippets,
+                                          stamps,         nibrc},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     return run_window(instance, controller,
                       {timing, text_layouts, warmup, clipboard, language_server}, folders, autosave,
                       markdown, reads, images, start_lists, project_search, previews, reveal, links,
-                      language_roots, servers, file_entries, snippets);
+                      language_roots, servers, file_entries, snippets, stamps);
+}
+
+int run(HINSTANCE instance)
+{
+    const std::vector<std::wstring> given = command_arguments();
+    nenenib::adapters::win32::Win32TimingAdapter timing;
+    bind_measure(timing, given);
+    return run_measured(instance, given, timing);
 }
 } // namespace
 

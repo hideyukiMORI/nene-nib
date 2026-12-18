@@ -19,10 +19,12 @@
 #include "ExPaletteRequest.hpp"
 #include "ExPreviewRequest.hpp"
 #include "ExPrintRequest.hpp"
+#include "ExReadRequest.hpp"
 #include "ExRootRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "ExSyntaxRequest.hpp"
 #include "ExTabRequest.hpp"
+#include "ExUnapplied.hpp"
 #include "ExViewRequest.hpp"
 #include "ExWindowCommand.hpp"
 #include "ExWindowState.hpp"
@@ -131,6 +133,12 @@ struct ExResult
     // 状態を見るだけの命令（`:reg` `:ju` `:changes` `:mes` `:f` `:as` `:pw`・#2193 の段 2）。
     // 一覧を開くのと 1 行の知らせを作るのは controller。
     std::optional<ExViewRequest> view = std::nullopt;
+    // 受けたが効かない `:set` の引数（Inert と Reserved・#2336・ADR 0207 の決定 4）。知らせは
+    // message に並び、`.nibrc` はこれを警告にする。
+    std::vector<ExUnapplied> unapplied = {};
+    // `:[line]r[ead] {file}`（#2320・#2193 の段 3）。ファイルを読んで復号するのは controller で、
+    // 行を入れるのは engine の vim_lines_read（`:t` と同じ 1 回の効果）。
+    std::optional<ExReadRequest> read = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>

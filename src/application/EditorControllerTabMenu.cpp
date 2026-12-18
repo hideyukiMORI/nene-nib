@@ -117,12 +117,13 @@ EditorController::tab_menu_runner(core::EditorOperation operation) noexcept
 {
     // 1 行は操作と関数（行の型を足さず std::pair の別名・CPP-011）。
     using TabMenuRow = std::pair<core::EditorOperation, TabMenuRunner>;
-    static constexpr std::array<TabMenuRow, 8> runners{{
+    static constexpr std::array<TabMenuRow, 9> runners{{
         {core::EditorOperation::reveal_in_explorer, &EditorController::reveal_tab_at},
         {core::EditorOperation::copy_path, &EditorController::copy_tab_path_at},
         {core::EditorOperation::copy_file_name, &EditorController::copy_tab_file_name_at},
         {core::EditorOperation::save, &EditorController::save_tab_at},
         {core::EditorOperation::save_as, &EditorController::save_tab_as_at},
+        {core::EditorOperation::save_all, &EditorController::save_all_at},
         {core::EditorOperation::close_tab, &EditorController::close_tab_at},
         {core::EditorOperation::close_other_tabs, &EditorController::close_tabs_beside_at},
         {core::EditorOperation::close_right_tabs, &EditorController::close_tabs_right_at},
@@ -198,6 +199,12 @@ void EditorController::save_tab_at(std::size_t tab)
 void EditorController::save_tab_as_at(std::size_t tab)
 {
     run_on_tab(tab, core::EditorOperation::save_as);
+}
+
+// すべて保存（#2202）はどのタブで開いても全部のタブに効く。切り替えない（`:wa` と同じ 1 本）。
+void EditorController::save_all_at(std::size_t /*tab*/)
+{
+    static_cast<void>(write_tabs(SaveEveryTab{}));
 }
 
 // 保存の 2 つはアクティブな文書に効く今の道（ui の save_document / save_document_as）なので、先に

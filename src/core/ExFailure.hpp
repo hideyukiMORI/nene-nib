@@ -38,7 +38,15 @@ enum class ExFailure : std::uint8_t
     // 引数の要る命令に引数が無い（`:delmarks`・#1932・ADR 0197 の決定 5）。文言は Vim の E471。
     argument_required,
     // 'whichwrap' の値に置けない字（`:set whichwrap=b,z`・#2213）。文言は Vim の E539。
-    illegal_character
+    illegal_character,
+    // Vim に在るが Nib が断る option（捨てると本文の読み方か保存の形が Vim と変わる・#2336・ADR
+    // 0207 の決定 1）。文言は理由つきの Nib の言葉で、入力を添えるのは ex_failure_message の 2
+    // 引数版。
+    refused_option,
+    // 負の値を受けない数の option に負の値（`:set tw=-1`・#2336）。文言は Vim の E487。
+    not_positive,
+    // `:k` `:mark` の名前がマークにならない字（`:mark ;`・#2320）。文言は Vim の E191。
+    mark_name_invalid
 };
 
 [[nodiscard]] DisplayText ex_failure_message(ExFailure failure);

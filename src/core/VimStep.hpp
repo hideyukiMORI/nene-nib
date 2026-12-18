@@ -4,6 +4,7 @@
 #include "ExGlobalRequest.hpp"
 #include "ExLineRequest.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExReadRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
@@ -309,6 +310,13 @@ vim_completion_reoffered(const VimState &state,
 [[nodiscard]] VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
                                        const ExLinesRequest &request);
 
+// Ex の `:[line]r[ead] {file}` の 1 歩（#2320・#2193 の段 3）。body は controller が読んで復号し、
+// LF に写したファイルの本文（空なら何もしない）。行き先の行の下（0 は 1 行目の上）へ 1 回の効果で
+// 入れ、キャレットは入れた最初の行の最初の非空白、undo の戻り先は `:t` と同じ規則（窓の Vim 9.1 の
+// 実測）。文書の上限を超えるなら too_large。
+[[nodiscard]] VimStep vim_lines_read(const VimState &state, const VimEditorView &view,
+                                     const ExReadRequest &request, std::string_view body);
+
 // Ex の `:[range]g/{pat}/{cmd}` `:g!` `:v` の 1 歩（ADR 0168 の決定 5・段
 // 3a）。範囲（既定は全体）の 行を 1 回走って当たる（`:v` は当たらない）行の集合を決め、`:d`
 // はその行を 1 つの編集で消し、
@@ -324,6 +332,14 @@ vim_completion_reoffered(const VimState &state,
 // 捨て方）、前が VISUAL なら前の選択（`gv`）を鍵と同じ 1 か所で覚える。効果は VimSelect で、
 // selection は VISUAL の選択（caret は含む側の端）、mode は visual か visual_line。
 [[nodiscard]] VimStep vim_pointer_selected(const VimState &state, const VimEditorView &view,
+                                           Selection selection, VimMode mode);
+
+// 本文のドラッグと Shift+クリックの VISUAL（#2188）。vim_pointer_selected
+// と同じく鍵ではなく、待ち・ 回数・オペレータ・レジスタの名指しを捨てる。VISUAL
+// の間は前の選択（`gv`）を覚えずに選択と種類を 置き直し、INSERT からは `Ctrl-o` と同じ印を立てて
+// VISUAL に入る（操作の後に INSERT へ戻る・ Vim の do_mouse の stuffcharReadbuff(Ctrl_O)）。mode は
+// visual・visual_line・visual_block。
+[[nodiscard]] VimStep vim_pointer_extended(const VimState &state, const VimEditorView &view,
                                            Selection selection, VimMode mode);
 
 // INSERT の `Ctrl-o` の印で INSERT を始め直す（ADR 0182 の決定 2・8）。印が無ければ何も変えない。

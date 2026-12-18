@@ -49,11 +49,11 @@ nenenib_third_party_target(nenenib_md4c third_party_md4c third_party/md4c/md4c.c
 nenenib_target(nenenib_core core STATIC
     src/core/AppIdentity.cpp src/core/ThemeName.cpp src/core/ThemeDocument.cpp src/core/ThemeChoice.cpp
     src/core/ThemeCatalog.cpp src/core/ThemeLookupFailure.cpp src/core/ExEvaluationFailure.cpp
-    src/core/BookmarkKey.cpp src/core/BodyLayout.cpp src/core/PaneLayouts.cpp src/core/EditAdjust.cpp src/core/PaneOffsets.cpp src/core/CaretMove.cpp src/core/ClipboardText.cpp src/core/CommandLayout.cpp
+    src/core/BookmarkKey.cpp src/core/BodyLayout.cpp src/core/PaneLayouts.cpp src/core/ZenLayout.cpp src/core/CharacterCount.cpp src/core/EditAdjust.cpp src/core/PaneOffsets.cpp src/core/CaretMove.cpp src/core/ClipboardText.cpp src/core/CommandLayout.cpp
     src/core/CommandLine.cpp src/core/FontFamilies.cpp src/core/CommandChoice.cpp src/core/SubsequenceScore.cpp src/core/CommandPalette.cpp src/core/PaletteMarks.cpp src/core/Composition.cpp
-    src/core/BytesReservation.cpp src/core/DetectedText.cpp src/core/DisplayLine.cpp src/core/DisplayText.cpp src/core/EditorSettings.cpp src/core/FeatureCosts.cpp src/core/SettingsRows.cpp src/core/SettingsChoices.cpp src/core/SettingsPanel.cpp src/core/ExplorerLayout.cpp src/core/ExplorerMark.cpp src/core/Minimap.cpp src/core/MinimapLayout.cpp src/core/ExplorerTree.cpp src/core/ExMapCommand.cpp src/core/ExRange.cpp src/core/ExResult.cpp src/core/ExReloadCommand.cpp src/core/ReloadSpan.cpp src/core/ExSubstituteCommand.cpp src/core/ExLineCommand.cpp src/core/FontSize.cpp src/core/FontValueCandidates.cpp src/core/ExDelmarksCommand.cpp src/core/ExViewCommand.cpp src/core/ExTabCommand.cpp src/core/ExSplitCommand.cpp src/core/ExDocumentPath.cpp src/core/TabMove.cpp
+    src/core/BytesReservation.cpp src/core/DetectedText.cpp src/core/DisplayLine.cpp src/core/DisplayText.cpp src/core/EditorSettings.cpp src/core/FeatureCosts.cpp src/core/SettingsRows.cpp src/core/SettingsChoices.cpp src/core/SettingsPanel.cpp src/core/ExplorerLayout.cpp src/core/ExplorerMark.cpp src/core/Minimap.cpp src/core/MinimapLayout.cpp src/core/ExplorerTree.cpp src/core/ExMapCommand.cpp src/core/ExRange.cpp src/core/ExResult.cpp src/core/ExSetCommand.cpp src/core/ExTableOption.cpp src/core/VimOptions.cpp src/core/ExReloadCommand.cpp src/core/ReloadSpan.cpp src/core/ExSubstituteCommand.cpp src/core/ExLineCommand.cpp src/core/FontSize.cpp src/core/FontValueCandidates.cpp src/core/ExDelmarksCommand.cpp src/core/ExViewCommand.cpp src/core/ExTabCommand.cpp src/core/ExSplitCommand.cpp src/core/ExDocumentPath.cpp src/core/TabMove.cpp
     src/core/EditHistory.cpp src/core/FileFolder.cpp src/core/LspRootMarkers.cpp src/core/FilePath.cpp src/core/InputText.cpp src/core/InputHistory.cpp
-    src/core/DateTimeText.cpp src/core/EmmetEscape.cpp src/core/EmmetExpand.cpp src/core/EmmetExtract.cpp src/core/EmmetParse.cpp src/core/EmmetRender.cpp src/core/EmmetResolve.cpp src/core/EmmetSnippets.cpp src/core/EmmetTags.cpp src/core/PrintPages.cpp src/core/KeyChord.cpp src/core/KeyMap.cpp src/core/ModeLabel.cpp src/core/OperationBindings.cpp src/core/OperationGuide.cpp src/core/OperationGuideLayout.cpp src/core/StartScreen.cpp src/core/StartScreenLayout.cpp src/core/StartPress.cpp src/core/OperationTexts.cpp src/core/OrdinaryCharacterBoundary.cpp src/core/OrdinaryWordBoundary.cpp src/core/Palette.cpp src/core/PaletteLayout.cpp src/core/ContextMenu.cpp src/core/FinderPreview.cpp src/core/CaretGlide.cpp src/core/CaretSparks.cpp src/core/IdlePlay.cpp src/core/IdlePlayPen.cpp src/core/IdlePlayInk.cpp src/core/IdlePlayUnravel.cpp src/core/IdlePlayParts.cpp src/core/IdlePlayChoice.cpp src/core/IdlePlayScenes.cpp src/core/PaneResizeStep.cpp src/core/PaneEmphasis.cpp src/core/BodyFocusFacts.cpp src/core/IndentGuide.cpp src/core/Retab.cpp src/core/OrdinaryIndent.cpp src/core/ExFeatureOptions.cpp src/core/Invisibles.cpp src/core/BracketDepth.cpp src/core/ExWindowOptions.cpp src/core/ExWhichWrapOption.cpp src/core/ExNumberValue.cpp
+    src/core/DateTimeText.cpp src/core/EmmetEscape.cpp src/core/EmmetExpand.cpp src/core/EmmetExtract.cpp src/core/EmmetParse.cpp src/core/EmmetRender.cpp src/core/EmmetResolve.cpp src/core/EmmetSnippets.cpp src/core/EmmetTags.cpp src/core/EmmetTab.cpp src/core/PrintPages.cpp src/core/KeyChord.cpp src/core/KeyMap.cpp src/core/ModeLabel.cpp src/core/OperationBindings.cpp src/core/OperationGuide.cpp src/core/OperationGuideLayout.cpp src/core/StartScreen.cpp src/core/StartScreenLayout.cpp src/core/StartPress.cpp src/core/OperationTexts.cpp src/core/OrdinaryCharacterBoundary.cpp src/core/OrdinaryWordBoundary.cpp src/core/Palette.cpp src/core/PaletteLayout.cpp src/core/ContextMenu.cpp src/core/FinderPreview.cpp src/core/CaretGlide.cpp src/core/CaretSparks.cpp src/core/IdlePlay.cpp src/core/IdlePlayPen.cpp src/core/IdlePlayInk.cpp src/core/IdlePlayUnravel.cpp src/core/IdlePlayParts.cpp src/core/IdlePlayChoice.cpp src/core/IdlePlayScenes.cpp src/core/PaneResizeStep.cpp src/core/PaneEmphasis.cpp src/core/BodyFocusFacts.cpp src/core/IndentGuide.cpp src/core/Retab.cpp src/core/OrdinaryIndent.cpp src/core/ExFeatureOptions.cpp src/core/Invisibles.cpp src/core/BracketDepth.cpp src/core/ExWindowOptions.cpp src/core/ExWhichWrapOption.cpp src/core/ExNumberValue.cpp src/core/ExSetText.cpp src/core/ExSettingsOf.cpp src/core/ClosestName.cpp src/core/NibrcLines.cpp src/core/NibrcOptions.cpp src/core/Nibrc.cpp src/core/NibrcProblemText.cpp src/core/NibrcRewrite.cpp
     src/core/NewlineIndex.cpp src/core/ScrollBounds.cpp src/core/GutterLabels.cpp src/core/SearchLine.cpp
     src/core/LiteralPattern.cpp src/core/ProjectSearchRules.cpp src/core/ProjectQuery.cpp src/core/ProjectHits.cpp src/core/ProjectHitRows.cpp src/core/GoToLineInput.cpp src/core/SubstituteAll.cpp src/core/SubstituteReplacement.cpp src/core/ShellRegistration.cpp src/core/WslPlaces.cpp
     src/core/StatusBarLayout.cpp src/core/StatusItems.cpp src/core/LineEndingConversion.cpp
@@ -63,11 +63,11 @@ nenenib_target(nenenib_core core STATIC
     src/core/VimSearch.cpp src/core/VimSearchNotice.cpp src/core/VimSearchObject.cpp src/core/VimSearchWalk.cpp src/core/VimSearchSnapshot.cpp src/core/VimRecordedKeys.cpp
     src/core/EasyMotion.cpp src/core/VimStepEasyMotion.cpp
     src/core/VimStep.cpp src/core/VimStepBlock.cpp src/core/VimStepChange.cpp src/core/VimStepComment.cpp src/core/VimStepCompletion.cpp src/core/VimStepDetail.cpp src/core/VimStepIndent.cpp src/core/VimStepInsert.cpp src/core/VimStepMotions.cpp src/core/VimStepOperators.cpp src/core/VimStepPut.cpp
-    src/core/VimStepRanges.cpp src/core/VimStepRecording.cpp src/core/VimStepReplace.cpp src/core/VimStepRestart.cpp src/core/VimStepSearch.cpp src/core/VimStepSoftTab.cpp src/core/VimStepSubstitute.cpp src/core/VimStepSubstituteConfirm.cpp src/core/VimStepExLines.cpp src/core/VimStepExLineMoves.cpp src/core/VimStepRetab.cpp src/core/VimStepTextObjects.cpp src/core/VimStepVisual.cpp src/core/VimStepNumbers.cpp
+    src/core/VimStepRanges.cpp src/core/VimStepRecording.cpp src/core/VimStepReplace.cpp src/core/VimStepRestart.cpp src/core/VimStepSearch.cpp src/core/VimStepSoftTab.cpp src/core/VimStepSubstitute.cpp src/core/VimStepSubstituteConfirm.cpp src/core/VimStepExLines.cpp src/core/VimStepExLineMoves.cpp src/core/VimStepRetab.cpp src/core/VimStepAlign.cpp src/core/VimStepExPlaces.cpp src/core/VimStepTextObjects.cpp src/core/VimStepVisual.cpp src/core/VimStepNumbers.cpp src/core/VimShownCommand.cpp
     src/core/VimScreenGeometry.cpp src/core/VimCursorCorrect.cpp src/core/VimScreenLine.cpp src/core/VimToplineUpdate.cpp src/core/VimScreenRows.cpp src/core/VimHorizontalScroll.cpp
     src/core/VimTextObjectRange.cpp src/core/VimParagraphObject.cpp src/core/VimParagraphStart.cpp src/core/VimSentenceObject.cpp src/core/VimTagObject.cpp
     src/core/VimVisualRange.cpp src/core/VimVisualReselect.cpp
-    src/core/VimWordMotion.cpp src/core/VimKeywordRuns.cpp src/core/WordTable.cpp src/core/CompletionCandidates.cpp src/core/QuickSuggest.cpp src/core/CompletionEntries.cpp src/core/CompletionFace.cpp src/core/VirtualColumn.cpp src/core/VirtualColumnIndex.cpp
+    src/core/VimWordMotion.cpp src/core/VimKeywordRuns.cpp src/core/WordTable.cpp src/core/CompletionCandidates.cpp src/core/QuickSuggest.cpp src/core/CompletionEntries.cpp src/core/CompletionFuzzy.cpp src/core/CompletionKinds.cpp src/core/CompletionFace.cpp src/core/CompletionNote.cpp src/core/CompletionNoteTexts.cpp src/core/VirtualColumn.cpp src/core/VirtualColumnIndex.cpp
     src/core/Grid.cpp src/core/GiantLine.cpp src/core/DisplayFormLabel.cpp src/core/SaveQuestionText.cpp src/core/LanguageTable.cpp src/core/CommentTokens.cpp src/core/CommentToggle.cpp src/core/EditsFit.cpp src/core/CompletionEdits.cpp src/core/TextDropping.cpp
     src/core/ResolvedLanguage.cpp src/core/UiTexts.cpp
     src/core/DisplayLanguageNames.cpp src/core/QuantityText.cpp
@@ -95,10 +95,11 @@ nenenib_target(nenenib_application application STATIC
     src/application/FileBookmarkEdit.cpp src/application/FileHistoryEdit.cpp src/application/ImeStance.cpp src/application/ExitPlan.cpp src/application/RenderStep.cpp
     src/application/LineSpanEvaluation.cpp src/application/ComposedLine.cpp src/application/VisualTextView.cpp src/application/GiantLineWindow.cpp src/application/EditorControllerView.cpp
     src/application/EditorControllerEditing.cpp src/application/EditorControllerComment.cpp src/application/EditorControllerTextDrag.cpp src/application/EditorControllerVim.cpp src/application/EditorControllerDocuments.cpp src/application/EditorControllerOutsideChanges.cpp
-    src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
+    src/application/EditorControllerOutsideChecks.cpp src/application/EditorControllerWriteTabs.cpp src/application/DiskVerdictRule.cpp
+    src/application/EditorControllerTabs.cpp src/application/EditorControllerTabEx.cpp src/application/EditorControllerCommand.cpp src/application/EditorControllerPalette.cpp src/application/EditorControllerWindow.cpp src/application/EditorControllerZen.cpp src/application/EditorControllerProjectSearch.cpp src/application/EditorControllerFinderPreview.cpp src/application/PreviewLines.cpp
     src/application/EditorControllerAutosave.cpp src/application/EditorControllerPreview.cpp src/application/PreviewAnchoredBlock.cpp src/application/EditorControllerDetail.cpp
     src/application/PreviewImages.cpp
-    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerExplorerFiles.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/EditorControllerQuickSuggest.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
+    src/application/EditorControllerExplorer.cpp src/application/EditorControllerExplorerKeys.cpp src/application/EditorControllerExplorerFiles.cpp src/application/EditorControllerShell.cpp src/application/EditorControllerContextMenu.cpp src/application/EditorControllerLinkCard.cpp src/application/EditorControllerSettings.cpp src/application/EditorControllerCompletion.cpp src/application/EditorControllerQuickSuggest.cpp src/application/CompletionGhost.cpp src/application/EditorControllerTabMenu.cpp src/application/EditorControllerStartScreen.cpp src/application/EditorControllerNibrc.cpp src/application/EditorControllerIdlePlay.cpp src/application/EditorControllerEasyMotion.cpp src/application/EasyMotionLabels.cpp
     src/application/DisplayQuestion.cpp src/application/GridCells.cpp src/application/GridLineRows.cpp
     src/application/AutosavePlan.cpp src/application/PasteKind.cpp src/application/VimEndOfLine.cpp
     src/application/AutosavePlan.cpp src/application/SyntaxLines.cpp src/application/DocumentDecoding.cpp src/application/SavedText.cpp
@@ -191,11 +192,12 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/CommandPaletteTests.cpp
     tests/unit/ExSettingsTests.cpp
     tests/unit/ExSoftTabTests.cpp
+    tests/unit/ExWindowRecheckTests.cpp
     tests/unit/ExWhichWrapTests.cpp
     tests/unit/VimViewTests.cpp
     tests/unit/ExFileTests.cpp
-    tests/unit/ExDocumentTests.cpp
-    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
+    tests/unit/ExDocumentTests.cpp tests/unit/WriteTabsTests.cpp tests/unit/SameFileTests.cpp
+    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/EmmetStopsTests.cpp tests/unit/EmmetVimKeyTests.cpp tests/unit/EmmetTabTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
     tests/unit/OrdinaryCharacterTests.cpp
     tests/unit/OrdinaryWordTests.cpp
     tests/unit/VimVisualBlockTests.cpp
@@ -214,7 +216,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/EditingPropertyTests.cpp
     tests/unit/ControllerMixedPropertyTests.cpp
     tests/unit/SavedStatePropertyTests.cpp
-    tests/unit/SplitTests.cpp tests/unit/SplitResizeTests.cpp tests/unit/PaneEmphasisTests.cpp
+    tests/unit/SplitTests.cpp tests/unit/SplitResizeTests.cpp tests/unit/PaneEmphasisTests.cpp tests/unit/ZenTests.cpp
     tests/unit/GutterWidthTests.cpp
     tests/unit/SessionTests.cpp tests/unit/WindowPlacementTests.cpp
     tests/unit/BookmarkTests.cpp tests/unit/FolderBookmarkTests.cpp
@@ -234,11 +236,16 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/ContextMenuTests.cpp
     tests/unit/TabMenuTests.cpp
     tests/unit/UiTextsTests.cpp
+    tests/unit/NibrcTests.cpp
+    tests/unit/SetTableTests.cpp
+    tests/unit/NibrcRewriteTests.cpp
+    tests/unit/NibrcReviewTests.cpp
+    tests/unit/NibrcStartupTests.cpp
     tests/unit/UiLanguageTests.cpp
-    tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/RetabTests.cpp tests/unit/BlockPanesTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
+    tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/ExLinePlacesTests.cpp tests/unit/RetabTests.cpp tests/unit/BlockPanesTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp
-    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/QuickSuggestTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
-    tests/unit/GuideTests.cpp
+    tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/OutsideChecksTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/QuickSuggestTests.cpp tests/unit/CompletionFuzzyTests.cpp tests/unit/CompletionKindTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
+    tests/unit/GuideTests.cpp tests/unit/ShowCommandTests.cpp
     tests/unit/ExitPlanTests.cpp
     tests/unit/DisplayTests.cpp
     tests/unit/MarkdownTests.cpp
@@ -249,6 +256,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/PreviewImageTests.cpp
     tests/unit/PreviewTaskTests.cpp tests/unit/LinkCardTests.cpp tests/unit/PreviewTableScrollTests.cpp tests/unit/PreviewScrollTests.cpp
     tests/unit/PointerTests.cpp
+    tests/unit/VimMouseTests.cpp
     tests/unit/PreviewFullTests.cpp
     tests/unit/StartScreenTests.cpp
     tests/unit/HtmlToMarkdownTests.cpp
@@ -312,14 +320,14 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/Win32SessionAdapter.cpp src/adapters/win32/TextLines.cpp
     src/adapters/win32/BookmarkCodec.cpp src/adapters/win32/BookmarkFile.cpp
     src/adapters/win32/Win32BookmarkAdapter.cpp src/adapters/win32/Win32FolderBookmarkAdapter.cpp
-    src/adapters/win32/WindowPlacementCodec.cpp src/adapters/win32/Win32WindowPlacementAdapter.cpp
+    src/adapters/win32/WindowPlacementCodec.cpp src/adapters/win32/Win32WindowPlacementAdapter.cpp src/adapters/win32/Win32NibrcAdapter.cpp
     src/adapters/win32/SynchronousDocumentReader.cpp src/adapters/win32/Win32DocumentReader.cpp
     src/adapters/win32/DocumentReadShelf.cpp src/adapters/win32/DocumentChunkRead.cpp
     src/adapters/win32/HistoryCodec.cpp src/adapters/win32/Win32HistoryAdapter.cpp
     src/adapters/win32/Win32AppearanceAdapter.cpp src/adapters/win32/Win32Bell.cpp src/adapters/win32/Win32Clock.cpp src/adapters/win32/Win32UiLanguage.cpp src/adapters/win32/Win32Distribution.cpp src/adapters/win32/Win32ShellRegistration.cpp src/adapters/win32/Win32WslDistributions.cpp
     src/adapters/win32/ClipboardCalls.cpp src/adapters/win32/HtmlClipboardFormat.cpp src/adapters/win32/Win32ClipboardAdapter.cpp
     src/adapters/win32/Win32CodePageAdapter.cpp src/adapters/win32/Win32FontCollationAdapter.cpp
-    src/adapters/win32/Win32FileAdapter.cpp src/adapters/win32/FileStampAt.cpp src/adapters/win32/PlacementCleanup.cpp src/adapters/win32/TemporaryFiles.cpp src/adapters/win32/ProcessInstances.cpp
+    src/adapters/win32/Win32FileAdapter.cpp src/adapters/win32/FileStampAt.cpp src/adapters/win32/SymbolicLinks.cpp src/adapters/win32/FileStampShelf.cpp src/adapters/win32/Win32FileStampAdapter.cpp src/adapters/win32/FileReadCalls.cpp src/adapters/win32/OutsideDocumentRead.cpp src/adapters/win32/PlacementCleanup.cpp src/adapters/win32/TemporaryFiles.cpp src/adapters/win32/ProcessInstances.cpp
     src/adapters/win32/Win32TimingAdapter.cpp src/adapters/win32/Win32MotionClock.cpp src/adapters/win32/Win32IdleWatch.cpp
     src/adapters/win32/Win32Worker.cpp src/adapters/win32/LastResortArming.cpp src/adapters/win32/FolderShelf.cpp
     src/adapters/win32/FolderListing.cpp src/adapters/win32/Win32FolderAdapter.cpp
@@ -353,12 +361,17 @@ nenenib_system_link(nenenib_adapters ole32)
 
 # QLT-013: adapters/win32 のファイル読み書きは、GetTempPathW の下の試験ごとの一時フォルダ
 # （tests/adapters/TemporaryTestDirectory・#1103）で往復させる（ADR 0010）。中核の分岐カバレッジ（coverage-policy.json）の対象には入れない。
-nenenib_target(nib_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibAdapterTests.cpp tests/adapters/SettingsVersionSixTests.cpp tests/adapters/SettingsReleasedSixTests.cpp tests/adapters/SettingsVersionSevenTests.cpp tests/adapters/SettingsReleasedSevenTests.cpp tests/adapters/SettingsVersionEightTests.cpp tests/adapters/SettingsReleasedEightTests.cpp tests/adapters/SettingsLspCommandTests.cpp tests/adapters/IdleWatchAdapterTests.cpp tests/adapters/FileIdentityTests.cpp
+nenenib_target(nib_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibAdapterTests.cpp tests/adapters/SettingsVersionSixTests.cpp tests/adapters/SettingsReleasedSixTests.cpp tests/adapters/SettingsVersionSevenTests.cpp tests/adapters/SettingsReleasedSevenTests.cpp tests/adapters/SettingsVersionEightTests.cpp tests/adapters/SettingsReleasedEightTests.cpp tests/adapters/SettingsLspCommandTests.cpp tests/adapters/IdleWatchAdapterTests.cpp tests/adapters/FileIdentityTests.cpp tests/adapters/FinalPathTests.cpp tests/adapters/SymbolicLinkSaveTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
 nenenib_link(nib_adapter_tests nenenib_core)
 nenenib_link(nib_adapter_tests nenenib_application)
 nenenib_link(nib_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters COMMAND nib_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+# CI（GitHub Actions は環境変数 CI を立てる）ではシンボリックリンクを作れないことを失敗にする
+# （#2329）。試験は環境変数を読まない（ARC-007）ので、構成の時に決める。
+if(DEFINED ENV{CI})
+    target_compile_definitions(nib_adapter_tests PRIVATE NIB_SYMBOLIC_LINKS_REQUIRED=1)
+endif()
 
 nenenib_target(nib_theme_tests adapter_tests EXECUTABLE tests/adapters/ThemeCodecTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
@@ -388,6 +401,16 @@ nenenib_link(nib_window_placement_tests nenenib_application)
 nenenib_link(nib_window_placement_tests nenenib_adapters)
 add_test(NAME nib_window_placements COMMAND nib_window_placement_tests
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# #2373（ADR 0206 の段 2）: `.nibrc` の 2 つの置き場と読み（無い・大きい・BOM・CRLF・読めない・リンク）を
+# 一時のフォルダで試す。使う人の本物の %USERPROFILE%\.nibrc には触れない。名前は nib_adapters で始め、
+# `ctest -R nib_adapters` に入る。
+nenenib_target(nib_nibrc_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibrcAdapterTests.cpp
+    tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_nibrc_adapter_tests nenenib_core)
+nenenib_link(nib_nibrc_adapter_tests nenenib_application)
+nenenib_link(nib_nibrc_adapter_tests nenenib_adapters)
+add_test(NAME nib_adapters_nibrc COMMAND nib_nibrc_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 nenenib_target(nib_history_tests adapter_tests EXECUTABLE tests/adapters/HistoryAdapterTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
@@ -525,6 +548,17 @@ nenenib_link(nib_language_root_tests nenenib_adapters)
 add_test(NAME nib_adapters_language_root COMMAND nib_language_root_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(nib_adapters_language_root PROPERTIES TIMEOUT 60)
 
+# Issue #2327: 開いているファイルの印を裏で読む本物（Win32FileStampAdapter・ADR 0202 の段 2）を、
+# 一時フォルダの本物のファイルとワーカー 1 本で測る。待つのは合図の受け皿だけなので、止まらない
+# ときはこの制限時間で落ちる。名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
+nenenib_target(nib_file_stamp_tests adapter_tests EXECUTABLE tests/adapters/FileStampAdapterTests.cpp
+    tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_file_stamp_tests nenenib_core)
+nenenib_link(nib_file_stamp_tests nenenib_application)
+nenenib_link(nib_file_stamp_tests nenenib_adapters)
+add_test(NAME nib_adapters_file_stamp COMMAND nib_file_stamp_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(nib_adapters_file_stamp PROPERTIES TIMEOUT 60)
+
 # Issue #1290: 開く道の塊の読みを、塊の境がどこに来ても一括の読みと同じかで見る性質の試験（ADR 0159）。
 # 本物のファイルとワーカー 1 本。名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
 nenenib_target(nib_document_chunk_property_tests adapter_tests EXECUTABLE tests/adapters/DocumentChunkPropertyTests.cpp
@@ -591,13 +625,13 @@ add_test(NAME nib_adapters_last_resort COMMAND nib_last_resort_tests $<TARGET_FI
 set_tests_properties(nib_adapters_last_resort PROPERTIES TIMEOUT 180)
 
 nenenib_target(nenenib_window ui_win32 STATIC
-    src/ui/win32/CoverWindow.cpp src/ui/win32/DeviceWarmup.cpp src/ui/win32/Direct2DRenderer.cpp src/ui/win32/Direct2DRendererContextMenu.cpp src/ui/win32/Direct2DRendererSettings.cpp src/ui/win32/Direct2DRendererCaretMotion.cpp src/ui/win32/Direct2DRendererBackdrop.cpp src/ui/win32/FrameBackdrop.cpp src/ui/win32/EditorWindowIdlePlay.cpp src/ui/win32/IdlePlayPainter.cpp src/ui/win32/PaneEmphasisPainter.cpp src/ui/win32/Direct2DRendererPanes.cpp src/ui/win32/Direct2DRendererDecorations.cpp src/ui/win32/CaretMotionFollower.cpp src/ui/win32/CaretSparksFollower.cpp src/ui/win32/Direct2DRendererCompletion.cpp src/ui/win32/Direct2DRendererPreview.cpp src/ui/win32/Direct2DRendererTitleBar.cpp src/ui/win32/Direct2DRendererDetail.cpp src/ui/win32/Direct2DRendererMotionLabels.cpp src/ui/win32/MotionLabelBox.cpp src/ui/win32/TabTipLayout.cpp src/ui/win32/HoverTipLayout.cpp src/ui/win32/LinkCardFormats.cpp src/ui/win32/LinkCardLayout.cpp src/ui/win32/Direct2DRendererLinkCard.cpp src/ui/win32/InputLinePromptText.cpp src/ui/win32/EditorWindow.cpp src/ui/win32/EditorWindowDetail.cpp src/ui/win32/EditorWindowLifecycle.cpp src/ui/win32/EditorWindowPointer.cpp src/ui/win32/EditorWindowCaretMotion.cpp src/ui/win32/EditorWindowKeys.cpp
+    src/ui/win32/CoverWindow.cpp src/ui/win32/DeviceWarmup.cpp src/ui/win32/Direct2DRenderer.cpp src/ui/win32/Direct2DRendererContextMenu.cpp src/ui/win32/Direct2DRendererSettings.cpp src/ui/win32/Direct2DRendererCaretMotion.cpp src/ui/win32/Direct2DRendererBackdrop.cpp src/ui/win32/Direct2DRendererZen.cpp src/ui/win32/Direct2DRendererGutter.cpp src/ui/win32/FrameBackdrop.cpp src/ui/win32/EditorWindowIdlePlay.cpp src/ui/win32/IdlePlayPainter.cpp src/ui/win32/PaneEmphasisPainter.cpp src/ui/win32/Direct2DRendererPanes.cpp src/ui/win32/Direct2DRendererStatusAfter.cpp src/ui/win32/Direct2DRendererDecorations.cpp src/ui/win32/CaretMotionFollower.cpp src/ui/win32/CaretSparksFollower.cpp src/ui/win32/Direct2DRendererCompletion.cpp src/ui/win32/Direct2DRendererPreview.cpp src/ui/win32/Direct2DRendererTitleBar.cpp src/ui/win32/Direct2DRendererDetail.cpp src/ui/win32/Direct2DRendererMotionLabels.cpp src/ui/win32/MotionLabelBox.cpp src/ui/win32/TabTipLayout.cpp src/ui/win32/HoverTipLayout.cpp src/ui/win32/LinkCardFormats.cpp src/ui/win32/LinkCardLayout.cpp src/ui/win32/Direct2DRendererLinkCard.cpp src/ui/win32/InputLinePromptText.cpp src/ui/win32/EditorWindow.cpp src/ui/win32/EditorWindowDetail.cpp src/ui/win32/EditorWindowLifecycle.cpp src/ui/win32/EditorWindowPointer.cpp src/ui/win32/EditorWindowCaretMotion.cpp src/ui/win32/EditorWindowKeys.cpp
     src/ui/win32/EditorWindowOperations.cpp src/ui/win32/EditorWindowContextMenu.cpp src/ui/win32/EditorWindowSettings.cpp src/ui/win32/SettingsInput.cpp src/ui/win32/EditorWindowCompletion.cpp src/ui/win32/EditorWindowLinkCard.cpp src/ui/win32/EditorWindowTableScroll.cpp src/ui/win32/EditorWindowIme.cpp src/ui/win32/EditorWindowExplorer.cpp src/ui/win32/EditorWindowSplit.cpp src/ui/win32/EditorPointer.cpp src/ui/win32/FileDialog.cpp src/ui/win32/FileDrop.cpp
     src/ui/win32/FileFailureText.cpp src/ui/win32/FullscreenWindow.cpp
     src/ui/win32/FontFallbackCache.cpp src/ui/win32/FallbackSegmentMemo.cpp src/ui/win32/FontFallbackKey.cpp src/ui/win32/FallbackRunSource.cpp src/ui/win32/PrimaryFontCoverage.cpp src/ui/win32/ScriptRunSink.cpp
-    src/ui/win32/BodyGlyphCollector.cpp src/ui/win32/ReplacedTints.cpp src/ui/win32/InvisibleMarkBoxes.cpp src/ui/win32/InvisibleMarkUnits.cpp src/ui/win32/BodyTextLayouts.cpp src/ui/win32/SystemFontFamilies.cpp src/ui/win32/Win32Printer.cpp src/ui/win32/PrintComposition.cpp src/ui/win32/PrintDialog.cpp src/ui/win32/PrintPageDrawing.cpp src/ui/win32/PrintPaperSizes.cpp src/ui/win32/PrintRendering.cpp src/ui/win32/TextLayoutPoint.cpp src/ui/win32/GutterTextLayouts.cpp src/ui/win32/PaletteRowLayouts.cpp src/ui/win32/ExplorerPainter.cpp src/ui/win32/KeycapPainter.cpp src/ui/win32/StartScreenPainter.cpp src/ui/win32/ContextMenuPainter.cpp src/ui/win32/SettingsPanelPainter.cpp src/ui/win32/SettingsPanelFormats.cpp src/ui/win32/CompletionPainter.cpp src/ui/win32/ExplorerShapes.cpp src/ui/win32/LineUtf16Evaluation.cpp src/ui/win32/PresentedMilestones.cpp src/ui/win32/StatusLayoutDemand.cpp src/ui/win32/GuideKeyWidth.cpp src/ui/win32/WindowLines.cpp src/ui/win32/WindowCorners.cpp src/ui/win32/WindowPlacementCalls.cpp src/ui/win32/WindowBackdrop.cpp
+    src/ui/win32/BodyGlyphCollector.cpp src/ui/win32/ReplacedTints.cpp src/ui/win32/InvisibleMarkBoxes.cpp src/ui/win32/InvisibleMarkUnits.cpp src/ui/win32/BodyTextLayouts.cpp src/ui/win32/SystemFontFamilies.cpp src/ui/win32/Win32Printer.cpp src/ui/win32/PrintComposition.cpp src/ui/win32/PrintDialog.cpp src/ui/win32/PrintPageDrawing.cpp src/ui/win32/PrintPaperSizes.cpp src/ui/win32/PrintRendering.cpp src/ui/win32/TextLayoutPoint.cpp src/ui/win32/GutterTextLayouts.cpp src/ui/win32/PaletteRowLayouts.cpp src/ui/win32/ExplorerPainter.cpp src/ui/win32/KeycapPainter.cpp src/ui/win32/StartScreenPainter.cpp src/ui/win32/ContextMenuPainter.cpp src/ui/win32/SettingsPanelPainter.cpp src/ui/win32/SettingsPanelFormats.cpp src/ui/win32/CompletionPainter.cpp src/ui/win32/CompletionLayouts.cpp src/ui/win32/ExplorerShapes.cpp src/ui/win32/LineUtf16Evaluation.cpp src/ui/win32/PresentedMilestones.cpp src/ui/win32/StatusLayoutDemand.cpp src/ui/win32/GuideKeyWidth.cpp src/ui/win32/WindowLines.cpp src/ui/win32/WindowCorners.cpp src/ui/win32/WindowPlacementCalls.cpp src/ui/win32/WindowBackdrop.cpp
     src/ui/win32/PreviewTextLayouts.cpp src/ui/win32/PreviewBlockTops.cpp src/ui/win32/PreviewScrollFold.cpp src/ui/win32/PreviewBrushes.cpp src/ui/win32/PreviewMetrics.cpp src/ui/win32/PreviewTableMetrics.cpp
-    src/ui/win32/PreviewPane.cpp src/ui/win32/MinimapPicture.cpp src/ui/win32/FullPreviewBody.cpp src/ui/win32/SaveQuestion.cpp
+    src/ui/win32/PreviewPane.cpp src/ui/win32/MinimapPicture.cpp src/ui/win32/FullPreviewBody.cpp src/ui/win32/ZenColumn.cpp src/ui/win32/SaveQuestion.cpp
     src/ui/win32/PreviewInlineImages.cpp src/ui/win32/PreviewImageObject.cpp src/ui/win32/PreviewBitmaps.cpp
     src/ui/win32/ProjectHitPainter.cpp src/ui/win32/PreviewPanePainter.cpp)
 nenenib_link(nenenib_window nenenib_core)
@@ -630,8 +664,8 @@ nenenib_target(nib_window_tests window_tests EXECUTABLE
     tests/ui/PaletteLayoutTests.cpp tests/ui/ExplorerPaintTests.cpp tests/ui/PointerPressTests.cpp tests/ui/GuideKeyWidthTests.cpp
     tests/ui/CaptionPressTests.cpp tests/ui/WindowHitTests.cpp
     tests/ui/PrintRenderTests.cpp tests/ui/MemoryXpsTarget.cpp tests/ui/MemoryPackageTarget.cpp
-    tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IdlePlayPaintTests.cpp tests/ui/IdlePlayBackdropTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/GhostTextPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
-    tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp
+    tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IdlePlayPaintTests.cpp tests/ui/IdlePlayBackdropTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/GhostTextPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/TabDiskPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
+    tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp tests/ui/OpeningStepsTests.cpp
     tests/ui/PreviewCycleKeyTests.cpp tests/ui/MinimapPaintTests.cpp tests/ui/MinimapPressTests.cpp
     tests/ui/StandardKeyTests.cpp
     tests/ui/WordDeletionKeyTests.cpp tests/ui/PreviewImagePaintTests.cpp

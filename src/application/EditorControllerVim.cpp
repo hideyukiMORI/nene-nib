@@ -11,6 +11,7 @@
 #include "ExResult.hpp"
 #include "FeatureCosts.hpp"
 #include "FindState.hpp"
+#include "HistoryDirection.hpp"
 #include "InputLinePrompt.hpp"
 #include "KeyMap.hpp"
 #include "KeyMapEmit.hpp"
@@ -22,6 +23,7 @@
 #include "PaneResizeStep.hpp"
 #include "PaneSizing.hpp"
 #include "PiecesTop.hpp"
+#include "PointerReach.hpp"
 #include "QuantityText.hpp"
 #include "ReplayLevel.hpp"
 #include "ScopedValue.hpp"
@@ -280,7 +282,14 @@ constexpr std::string_view too_long_notice = "E1240: Resulting text too long";
                                         const core::VimEditorView &view,
                                         const PointerSelection &pointed)
 {
-    return core::vim_pointer_selected(state, view, pointed.selection, pointed.mode);
+    switch (pointed.reach)
+    {
+    case PointerReach::starts:
+        return core::vim_pointer_selected(state, view, pointed.selection, pointed.mode);
+    case PointerReach::extends:
+        return core::vim_pointer_extended(state, view, pointed.selection, pointed.mode);
+    }
+    std::unreachable();
 }
 
 [[nodiscard]] core::VimStep engine_step(const core::VimState &state,
@@ -337,6 +346,12 @@ constexpr std::string_view too_long_notice = "E1240: Resulting text too long";
                                         const SnippetFieldClear &clear)
 {
     return core::vim_snippet_field_cleared(state, view, clear.range);
+}
+
+[[nodiscard]] core::VimStep engine_step(const core::VimState &state,
+                                        const core::VimEditorView &view, const ReadLines &read)
+{
+    return core::vim_lines_read(state, view, read.request, read.body);
 }
 
 [[nodiscard]] core::VimStep engine_step(const core::VimState &state,
@@ -595,12 +610,46 @@ void EditorController::undone_marks(const core::Edit &edit, const EditLines &lin
     state_ = state_.with_vim_marks(std::move(marks));
 }
 
+// Vim のモードの Ctrl+Z と Ctrl+Shift+Z（D162 の (1)・#2188）。gVim の mswin.vim と同じく `u` と
+// `Ctrl-R` を `map` を通さずに流す（noremap）。VISUAL と打ちかけの待ち（回数・オペレータ・
+// レジスタ・1 鍵の待ち）は先に Esc で抜ける。INSERT かは Esc の**後の**モードで決める（INSERT の
+// ドラッグと `Ctrl-o` の VISUAL・`i<C-o>2` の Esc は INSERT へ戻る・レビュー 2）。INSERT なら
+// `Ctrl-o` を流して打ちかけの単位を閉じ、戻した後も INSERT のまま（`<C-O>u`）。
+void EditorController::history_in_vim(core::HistoryDirection direction)
+{
+    // IME の変換中は鍵を流さない（変換の文字と鍵が混ざらない・レビュー 2）。
+    if (state_.composition().has_value())
+    {
+        return;
+    }
+    flush_key_map_pending();
+    const core::VimState &vim = state_.vim();
+    const bool waits = vim.count.has_value() || vim.pending.has_value() ||
+                       vim.input_wait.has_value() || vim.selected_register.has_value();
+    const core::VimKey key = direction == core::HistoryDirection::undo
+                                 ? core::VimKey{core::VimCharacter{U'u'}}
+                                 : core::VimKey{core::VimSpecialKey::control_r};
+    if ((core::is_visual_mode(vim.mode) || waits) &&
+        deliver_vim_key(core::VimKey{core::VimSpecialKey::escape}).has_value())
+    {
+        return;
+    }
+    if (state_.vim().mode == core::VimMode::insert &&
+        deliver_vim_key(core::VimKey{core::VimSpecialKey::control_o}).has_value())
+    {
+        return;
+    }
+    static_cast<void>(deliver_vim_key(key));
+}
+
 // 窓は入力行の鍵を VimKeyPress ではなく CommandText / EditCommand / SubmitCommand /
 // CancelCommand で送る。入力行（設定一覧を含む）が開いているあいだに届いた Vim の鍵は捨てる
 // （ごみ箱の問いは取り消す・#1014 のレビュー n-1）。閉じていれば打った鍵の入口（`map`
 // の表）を通る。
 void EditorController::accept(const VimKeyPress &intent)
 {
+    // Emmet の印（#2321 の段 2c）はこの鍵を読んだら倒す（取るのは印の直後の `,` だけ）。
+    const bool emmet_leader = std::exchange(emmet_leader_, false);
     if (state_.command_input().has_value())
     {
         static_cast<void>(declined_trash());
@@ -611,11 +660,13 @@ void EditorController::accept(const VimKeyPress &intent)
     // 途中（#2258）も同じ入口を通る。
     // 自分で登録するスニペットの prefix ＋ Tab（ADR 0205 の決定 8）も同じ入口の 1 か所。読んだ物が
     // 無い・スイッチ snippettabvim がオフなら、この 1 分岐の中で抜ける（#2264 のレビュー m2）。
+    // Emmet の `Ctrl+Y ,`（#2321 の段 2c）も、鍵で広げる言語の文書だけがこの入口を通る。
     if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value() ||
         (user_snippets_ != nullptr &&
-         core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)))
+         core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)) ||
+        emmet_key_language())
     {
-        typed_vim_key_with_language(intent.key);
+        typed_vim_key_with_language(intent.key, emmet_leader);
         return;
     }
     static_cast<void>(typed_vim_key(intent.key));

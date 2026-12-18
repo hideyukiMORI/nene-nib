@@ -2216,18 +2216,18 @@ void verify_status_after_mode()
     using nenenib::core::status_after_mode;
     using nenenib::core::width_of;
     const auto layout = status_bar_layout(640, 360, 96);
-    expect(status_after_mode(layout, 180, false) ==
+    expect(status_after_mode(layout, 180, false, LayoutRect{}) ==
                    LayoutRect{180, layout.band.top, 304, layout.band.bottom} &&
-               status_after_mode(layout, 180, true) ==
+               status_after_mode(layout, 180, true, LayoutRect{}) ==
                    LayoutRect{180, layout.band.top, 278, layout.band.bottom},
            "the text after the mode ends before the line and column, or before the mark");
     const auto narrow = status_bar_layout(360, 200, 96);
-    const auto full = status_after_mode(narrow, narrow.items.at(0).left + 5, false);
+    const auto full = status_after_mode(narrow, narrow.items.at(0).left + 5, false, LayoutRect{});
     expect(
         width_of(full) == 0 && full.left == narrow.items.at(0).left + 5,
         "when the toggle and the mode fill the left side there is no room and nothing is written");
     const auto dropped = nenenib::core::status_bar_fitted(narrow, 96, 40, 70);
-    expect(status_after_mode(dropped, 180, false).right == narrow.items.at(0).right,
+    expect(status_after_mode(dropped, 180, false, LayoutRect{}).right == narrow.items.at(0).right,
            "a dropped line and column leaves its place to the text after the mode");
 }
 

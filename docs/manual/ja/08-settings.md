@@ -57,7 +57,7 @@ NeNe Nib の設定は、2 つの方法で変えられます。1 つは `Ctrl+,` 
 | 「Vim」モード | NORMAL で `:` を押すと、画面の下に `:` が出ます。続けて `set ignorecase` のように打って `Enter` を押します。 |
 | 「通常」モード | `Ctrl+P` を押してから `:` を打つと、命令の一覧が出ます。続けて `set ignorecase` のように打つと一覧が絞られるので、`Enter` を押します。 |
 
-`Ctrl+P` の `:` の一覧は「Vim」モードでも使えます。命令をすべて覚えていなくても、`:set` と打てば、使える命令が並びます。`:set scrolloff=3` のように値を付けた命令も、そのまま打って `Enter` で使えます。
+`Ctrl+P` の `:` の一覧は「Vim」モードでも使えます。命令をすべて覚えていなくても、`:set` と打てば、使える命令が並びます。`:set scrolloff=3` のように値を付けた命令も、そのまま打って `Enter` で使えます。 `:set root=` や `:set clipboard=` のように `=` で終わる候補（値を取る設定）は、一覧から選ぶだけでは実行せず、入力の行にその文字を入れて `=` の後ろで待ちます。値を打って `Enter` で実行します。値を空にしたいときは、そのまま `Enter` をもう一度押します。
 
 - 「Vim」モードの `:` の行では、`Tab`・`Shift+Tab` で命令やテーマの名前を補えます。`Esc` で打つのをやめます。
 - `:set ignorecase?` のように最後に `?` を付けると、今の値が出ます。
@@ -137,6 +137,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 「Vim」モードで、INSERT の `Tab` と `Backspace` が止まる幅（0 は使わない・負は `shiftwidth`・1.4.0 から） | `:set softtabstop=4`（`sts`） | なし | `0` |
 | 「Vim」モードで、行頭・行末で隣の行へ移るキーを選ぶ（1.4.0 から） | `:set whichwrap=b,s`（`ww`） | なし | `b,s` |
 | 「Vim」モードのコピーと貼り付けで Windows のクリップボードを使う | `:set clipboard=unnamed`・`:set clipboard=`（オフ） | Vim のコピーと貼り付けで Windows のクリップボードを使う | オン（1.4.0 から） |
+| 「Vim」モードで、打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（*new in 1.5.0*） | `:set showcmd`（`sc`）・`:set noshowcmd` | 打ちかけの鍵の表示 | オン |
 | 補完の一覧で `Tab` を押すと入る字を、行末に薄く見せる（1.4.0 から） | `:set ghosttext`・`:set noghosttext` | ゴーストテキスト | オン |
 | 名前を打ち始めると補完の一覧を開く（「通常」モード・言語サーバーが動いている文書。コメントと文字列の中は開かない・1.4.0 から） | `:set quicksuggest`・`:set noquicksuggest` | 打ち始めで補完 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set quicksuggestvim`・`:set noquicksuggestvim` | 打ち始めで補完（Vim） | オフ |
@@ -144,7 +145,13 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 言語サーバーの補完のスニペットを穴埋めとして入れ、`Tab` と `Shift+Tab` で場所を回る（1.4.0 から） | `:set snippets`・`:set nosnippets` | 補完のスニペット | オン |
 | 自分で登録したスニペットを、キャレットの前の語が prefix と同じときに `Tab` で展開する（「通常」モード・1.4.0 から） | `:set snippettab`・`:set nosnippettab` | スニペットを Tab で展開 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set snippettabvim`・`:set nosnippettabvim` | スニペットを Tab で展開（Vim） | オフ |
+| HTML・XML・PHP で Emmet の省略記法をキー（「通常」モードの `Tab` と `Ctrl+E`・「Vim」モードの INSERT の `Ctrl+Y ,`）で展開する。切っても `F1` の一覧からは展開できる（*new in 1.5.0*） | `:set emmet`・`:set noemmet` | Emmet を鍵で展開 | オン |
+| 「通常」モードで `Tab` でも展開する。切るとキーは `Ctrl+E` だけ（*new in 1.5.0*） | `:set emmettab`・`:set noemmettab` | Emmet を Tab で展開 | オン |
+| Markdown の文書でもキーで展開する（*new in 1.5.0*） | `:set emmetmarkdown`・`:set noemmetmarkdown` | Markdown でも Emmet | オフ |
+| `Tab` で展開するのを、行の頭か `>` の直後の要素の名前・別名・記号を含む省略記法だけにする（*new in 1.5.0*） | `:set emmetstrict`・`:set noemmetstrict` | Emmet の Tab を厳しく | オフ |
+| 補完の一覧が出ているとき、記号を含む省略記法（`ul>li` など）の後の `Tab` を Emmet の展開にする（*new in 1.5.0*） | `:set emmetfirst`・`:set noemmetfirst` | 補完より Emmet を先に | オフ |
 | 補完の確定で、候補に付いた別の編集（ファイルの頭の import など）も一緒に当てる。undo 1 回で一緒に戻る。オフの間は、別の編集を持つ候補を一覧に出さない（1.4.0 から） | `:set autoimport`・`:set noautoimport` | 補完の自動の import | オン |
+| ほかのアプリで書き換えられたファイルを、保存していない変更が無ければ聞かずに読み直す。オフでも保存するときは聞く（1.4.0 から） | `:set autoread`・`:set noautoread` | 外の変更を読み直す | オン |
 
 ここに挙げた設定は保存され、次の起動でもそのままです。ただし、次の 3 つは保存されません。次に起動すると既定値に戻ります。
 
@@ -152,7 +159,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 - `incsearch`
 - `wrapscan`
 
-- この 8 つ（`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`autoimport`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim` と `snippettabvim` はオンにしたときに書かれます。
+- この 15 個（`showcmd`・`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`emmet`・`emmettab`・`emmetmarkdown`・`emmetstrict`・`emmetfirst`・`autoimport`・`autoread`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim`・`snippettabvim`・`emmetmarkdown`・`emmetstrict`・`emmetfirst` はオンにしたときに書かれます。
 - `scrolloff` は 0〜999 の数で、「通常」モードと「Vim」モードの両方で働きます。
 - `autoindent` が働くのは、「Vim」モードの INSERT の改行と、`o`・`O`・`cc`・`S` です。
 - テーマ・文字の大きさ・フォント・折り返し・行番号・演出の設定は、「テーマと見た目」の章で説明しています。
@@ -176,12 +183,46 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 - 全画面の間に元のモニターを外したり解像度を下げたりして、元の位置と大きさが画面に収まらなくなったときは、今の画面の真ん中の既定の大きさへ戻ります。
 - 全画面のままウィンドウを閉じたときは、全画面にする前の位置と大きさを覚えます。次の起動は全画面では始まりません。
 
+## Zen モード
+
+- `F1` の一覧の「Zen モードの切り替え」（「通常」モードと「Vim」モードの両方）で、タブの帯・ステータスバー・行番号・エクスプローラー・ミニマップを隠し、本文を画面の中央に 80 桁の幅で出します。窓が狭いときは、左右に少し余白を残した幅になります。
+- 下には小さな 1 行だけが残り、Vim モードのときのモード、キャレットの行（「5 行目」）、マクロの録画中の印が出ます。行の右には文書の字数（「2,184 字」・改行は数えません）が出ます。1 MiB を超える文書では字数を出しません。保存した・検索の当たりなどの知らせと、`:` と `/` の入力の行も同じ所に出ます。
+- もう一度「Zen モードの切り替え」を選ぶか、何もしない `Esc` を 2 回続けて押すと元に戻ります（Vim モードでは待っている命令の無い NORMAL の `Esc`、「通常」モードでは選択の無いときの `Esc`。間にほかのキーやクリックが入ると数え直します）。`Esc` を押し続けたときの連打は 2 回目に数えません。INSERT を抜ける `Esc` も数えないので、INSERT から続けて 2 回押しても Zen モードのままです。
+- 2 つに分けていたときは、操作している側だけを出します。戻ると分けた形のまま出ます。Markdown のプレビューだけを出しているときは、プレビューを同じ幅で出します。
+- 隠している間も、エクスプローラーやミニマップの設定は変わりません。戻ると元どおりに出ます。Zen モードの間は、エクスプローラーへ移る `Ctrl+Shift+E` も何もしません。
+- 上の端（タブの帯があった高さ）をつかむとウィンドウを動かせます。閉じる・最大化は `Alt+F4`・`Win+↑` か、Zen モードを抜けてから行います。
+- 全画面（`F11`）とは別々に切り替わります。両方を使うと、モニターの全部の中央に本文が出ます。
+- Zen モードは保存しません。次の起動はいつも普通の形で始まります。
+
 ## 設定の保存
 
 - 「設定」で変えた設定は、「設定」を閉じるときに保存します。
 - `:set` や `:colorscheme` で変えた設定は、その場で保存します。
 - 保存できなかったときは、1 行のメッセージが出ます。「設定」を閉じるときに保存できなかったときは、ウィンドウを閉じるときにもう一度保存します。
 - 設定は `%LOCALAPPDATA%\NeNeNib` の `settings.v8` に保存します。場所は「インストールと初回起動」の章の終わりで説明しています。
+
+## 手で書くカスタマイズのファイル `.nibrc` *new in 1.5.0*
+
+`:set` や `:map` と同じ行を書いたテキストのファイルを置くと、起動するたびに設定の上に重ねて効かせます（Vim の `vimrc` に近い使い方です）。
+
+- 置き場は `%USERPROFILE%\.nibrc`（ユーザーのフォルダの直下）です。無いときだけ `%USERPROFILE%\.config\nib\nibrc` を読みます。両方あるときは直下の 1 枚だけを読みます。
+- 1 行に 1 つ、`:` の後に打つのと同じ形で書きます。行の頭の `:` は無くてもかまいません。
+
+```vim
+" 行の頭の " はコメントです
+set nowrap
+set scrolloff=5
+set sw=4 et
+colorscheme desert
+let mapleader=","
+nnoremap <leader>w :w<CR>
+```
+
+- 書けるのは `set`・`colorscheme`・`map` の仲間（`nnoremap` など）・`let mapleader` の行です。開いている文書ごとの値（`fileformat` など）・窓の位置を覚えるか（`restorewindow`）や、`w` `q` などの命令は書けません。
+- 読むのは起動したときの 1 回だけで、最初の画面を出した後、打ったキーより前に読みます。起動している間にファイルを書き換えても、次の起動まで効きません。
+- 間違った行は飛ばして、ほかの行を効かせます。ステータスバーに、最初に間違った行の番号と理由（近い名前があれば「〜ですか」）と、ほかに飛ばした行の数が出ます。
+- 文字コードは UTF-8 です（BOM はあってもかまいません。改行は CRLF でも LF でもかまいません）。大きさの上限は 64 KiB です。
+- 起動したときには、`settings.v8` も `.nibrc` も書き換えません。起動した後に `:set` や「設定」で設定を変えると、そのときに効いている値（`.nibrc` で重ねた値も含みます）を `settings.v8` に保存します。
 
 ## 詳しく知りたい人へ: 設定ファイルと古いバージョン
 

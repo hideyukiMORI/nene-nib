@@ -1968,7 +1968,7 @@ void verify_operation_list_opens()
     auto frame = controller.apply_frame(app::OpenOperationList{});
     expect(frame.command_line.value_or(core::InputLineView{}).text == "?" &&
                frame.command_palette.value_or(app::CommandPaletteView{}).selected == 0 &&
-               frame.command_palette.value_or(app::CommandPaletteView{}).total == 86 &&
+               frame.command_palette.value_or(app::CommandPaletteView{}).total == 89 &&
                operation_row(frame, 0) == core::EditorOperation::open_file,
            "the operation list opens behind the question mark on the first row");
     expect(!frame.command_message.has_value(), "the operation list clears the one-line message");
@@ -1991,12 +1991,11 @@ void verify_operation_list_opens()
     static_cast<void>(controller.apply_frame(SelectEditMode{EditMode::vim}));
     static_cast<void>(controller.apply_frame(VimKeyPress{VimCharacter{U':'}}));
     frame = controller.apply_frame(app::OpenOperationList{});
+    // Vim の一覧は Ctrl+Z / Ctrl+Shift+Z の undo と redo の 2 行が増えた（#2188・行の中身は
+    // OperationsTests が見る。rows は見えている窓だけ）。
     const auto vim_list = frame.command_palette.value_or(app::CommandPaletteView{});
-    const auto &vim_rows = vim_list.rows;
-    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 80 &&
-               std::ranges::none_of(vim_rows, [](const core::CommandChoice &row)
-                                    { return row.operation == core::EditorOperation::undo; }),
-           "the Ex line gives way to the vim operation list without undo");
+    expect(frame.command_line.value_or(core::InputLineView{}).text == "?" && vim_list.total == 85,
+           "the Ex line gives way to the vim operation list with undo and redo (#2188)");
 }
 
 // 一覧で選ぶと面が閉じて、頼まれた操作が 1 意図だけ立つ（Enter でもクリックでも）。
@@ -2007,9 +2006,11 @@ void verify_operation_request()
     static_cast<void>(controller.apply_frame(app::VisibleLines{10}));
     static_cast<void>(controller.apply_frame(app::OpenOperationList{}));
     auto frame = controller.apply_frame(app::CommandText{"ほぞん"});
+    // 読みの「ほぞん」は すべてほぞん（#2202）にも当たり、短い読みが先に来る。
     expect(operation_row(frame, 0) == core::EditorOperation::save &&
-               operation_row(frame, 1) == core::EditorOperation::save_as,
-           "the reading narrows the list to save and save as");
+               operation_row(frame, 1) == core::EditorOperation::save_all &&
+               operation_row(frame, 2) == core::EditorOperation::save_as,
+           "the reading narrows the list to save, save all and save as");
     expect(!frame.operation_request.has_value(), "typing requests nothing");
     frame = controller.apply_frame(app::SubmitCommand{});
     expect(!frame.command_palette.has_value() && !frame.command_line.has_value() &&
@@ -2241,6 +2242,39 @@ void verify_font_family_locales()
                                             "set guifont=BIZ UDゴシック", "set guifont=Consolas"},
            "every localized family name is a candidate once");
 }
+// 値を取る候補（`set root=`）は、Enter でもクリックでも選ぶだけでは設定も書き込みも動かない。
+// もう一度の Enter で実行する（#2218・D161）。打つのは名前の途中まで（`:set root` だけの行は
+// #2336 から値の問いとして受けるので、打った行が先頭の候補になる・まとめ枝 60）。
+void verify_palette_valued_paths()
+{
+    Editing again;
+    auto &picker = again.controller();
+    static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(picker.apply_frame(app::CommandText{":set root=C:\\proj"}));
+    static_cast<void>(picker.apply_frame(app::SubmitCommand{}));
+    const auto before = again.settings().writes();
+    static_cast<void>(picker.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(picker.apply_frame(app::CommandText{":set roo"}));
+    const auto picked = picker.apply_frame(app::SubmitCommand{});
+    expect(picked.command_palette.has_value() && picked.command_line.has_value() &&
+               picked.command_line.value().text == ":set root=" &&
+               again.settings().writes() == before && picked.settings.root.has_value(),
+           "Enter on a valued candidate stages it and keeps the value and the file (#2218)");
+    const auto ran = picker.apply_frame(app::SubmitCommand{});
+    expect(!ran.command_palette.has_value() && again.settings().writes() == before + 1 &&
+               !ran.settings.root.has_value(),
+           "Enter on the staged line runs it and clears the value (#2218)");
+    Editing clicking;
+    auto &mouse = clicking.controller();
+    static_cast<void>(mouse.apply_frame(app::OpenCommandPalette{}));
+    static_cast<void>(mouse.apply_frame(app::CommandText{":set roo"}));
+    const auto clicked = mouse.apply_frame(app::ActivateCommandChoice{0});
+    expect(clicked.command_palette.has_value() && clicked.command_line.has_value() &&
+               clicked.command_line.value().text == ":set root=" &&
+               clicking.settings().writes() == 0,
+           "clicking a valued candidate stages it and writes nothing (#2218)");
+}
+
 } // namespace
 
 void verify_command_palette()
@@ -2294,5 +2328,6 @@ void verify_command_palette()
     verify_font_choice_marks();
     verify_font_family_reading();
     verify_font_family_locales();
+    verify_palette_valued_paths();
 }
 } // namespace nenenib::tests

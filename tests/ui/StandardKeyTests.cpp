@@ -154,8 +154,9 @@ void verify_new_tab_and_redo_keys()
     {
         expect(operation_for(redo.value(), EditMode::ordinary) == EditorOperation::redo,
                "Ctrl+Shift+Z redoes in the ordinary mode");
-        expect(!operation_for(redo.value(), EditMode::vim).has_value(),
-               "Ctrl+Shift+Z runs no operation in the Vim mode");
+        // Vim のモードの Ctrl+Shift+Z は `Ctrl-R`（D162 の (1)・#2188）。
+        expect(operation_for(redo.value(), EditMode::vim) == EditorOperation::redo,
+               "Ctrl+Shift+Z redoes in the Vim mode too (#2188)");
     }
 }
 // ルートのフォルダを選ぶ Ctrl+Shift+R（施主決定 2026-11-11・#1495）。窓は Vim の鍵の前に操作の表を

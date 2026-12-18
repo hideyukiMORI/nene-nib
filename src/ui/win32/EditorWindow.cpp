@@ -5,6 +5,7 @@
 #include "CancelComposition.hpp"
 #include "CaretMotionTick.hpp"
 #include "CommitText.hpp"
+#include "CompletionNoteTick.hpp"
 #include "DeliveryFacts.hpp"
 #include "DeliveryStep.hpp"
 #include "DeliverySteps.hpp"
@@ -25,6 +26,8 @@
 #include "WideUiText.hpp"
 #include "WindowLines.hpp"
 #include "WorkCompleted.hpp"
+#include "ZenColumn.hpp"
+#include "ZenMode.hpp"
 
 #include <algorithm>
 #include <string>
@@ -123,6 +126,16 @@ void EditorWindow::resize()
 // は最初の 1 行で返る）。
 core::PaneLayouts EditorWindow::body_panes(core::FontSize font_size) const
 {
+    // Zen は入口のここで分かれる（ADR 0208 の決定 5）。renderer と同じ zen_panes の 1 本。
+    if (controller_.zen() == core::ZenMode::on)
+    {
+        RECT client{};
+        GetClientRect(window_, &client);
+        auto settings = controller_.delivery().settings;
+        settings.font_size = font_size;
+        return zen_panes(text_layouts_, settings,
+                         core::LayoutRect{0, 0, client.right, client.bottom}, dpi_);
+    }
     return core::pane_layouts(pane_client(), dpi_, font_size, controller_.pane_split());
 }
 
@@ -246,6 +259,10 @@ void EditorWindow::receive_timer(WPARAM word)
     case WindowTimer::idle_play:
         send_idle_play_tick();
         return;
+    case WindowTimer::completion_note:
+        KillTimer(window_, word);
+        send(application::CompletionNoteTick{});
+        return;
     }
 }
 
@@ -317,6 +334,8 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
     // が delivery を作り直す前に読んでおく。
     const auto close_request = delivery.close_request;
     const bool closing = delivery.closing;
+    // `:qa` の族の窓を閉じる頼みも同じ（#2202）。
+    const auto window_quit = delivery.window_quit;
     // 一覧で選んだ操作も同じく意図を送った結果の delivery にだけ載る（ADR 0078 の決定 8）。
     const auto operation_request = delivery.operation_request;
     // タブのメニューのまとめて閉じる頼みも同じ（ADR 0078 の追補 #1790）。
@@ -345,10 +364,16 @@ void EditorWindow::deliver(const application::EditorIntent &intent)
     finish_operation(operation_request);
     finish_display_question(display_asked);
     finish_tab_action(close_request, closing);
+    finish_window_quit(window_quit);
     finish_tab_sweep(tab_sweep);
     release_session_block();
     follow_preview_timer();
-    // 起動画面が消えたら押しの記憶を消す（押している間だけ読む・ADR 0172 の追補 24）。
+    forget_start_press();
+}
+
+// 起動画面が消えたら押しの記憶を消す（押している間だけ読む・ADR 0172 の追補 24）。
+void EditorWindow::forget_start_press()
+{
     if (start_pressed_.has_value() && !controller_.start_screen().has_value())
     {
         start_pressed_ = std::nullopt;
@@ -380,6 +405,9 @@ void EditorWindow::delivery_step(DeliveryStep step, PaneArrangement previous_lay
         return;
     case DeliveryStep::follow_idle_play_timer:
         follow_idle_play_timer(window_, delivery.idle_play_timer);
+        return;
+    case DeliveryStep::follow_completion_note_timer:
+        follow_completion_note_timer(window_, delivery.completion_note_timer);
         return;
     case DeliveryStep::announce_font_size:
         announce_settings(delivery);

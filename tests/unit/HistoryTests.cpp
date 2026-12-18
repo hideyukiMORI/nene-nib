@@ -1,4 +1,5 @@
 #include "ScriptedDocumentReads.hpp"
+#include "ScriptedFileStamps.hpp"
 #include "ScriptedLanguageServer.hpp"
 #include "ScriptedShellRegistration.hpp"
 #include "ScriptedSnippets.hpp"
@@ -31,6 +32,7 @@
 #include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
 #include "PointExplorer.hpp"
+#include "ReadNibrc.hpp"
 #include "SaveDocument.hpp"
 #include "Scopes.hpp"
 #include "ScriptedAppearance.hpp"
@@ -71,6 +73,7 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "VisibleLines.hpp"
+#include "WindowActivated.hpp"
 #include "WorkCompleted.hpp"
 
 #include <cstddef>
@@ -397,69 +400,39 @@ void verify_record_failures()
 }
 
 // 起動引数のファイルで起動する道は、履歴・同じフォルダ・自動退避・ベル・Markdown・ファイル操作
-// （#1014）の口に触れない。起動画面が無ければ最初の frame の合図でも読みを頼まない（ADR 0172 の
-// 決定 3）。
+// （#1014）・外の変更の印の口に触れない（起動の表示の間の前面化を含む）。起動画面が無ければ最初の
+// frame の合図でも読みを頼まない（ADR 0172 の 決定 3）。
 void verify_quiet_start_with_files()
 {
-    ScriptedAppearance appearance{Reading{Appearance::dark}};
-    ScriptedClipboard clipboard;
-    ScriptedFiles files;
-    hold_work(files);
-    ScriptedCodePages code_pages;
-    ScriptedSettings settings;
-    ScriptedThemes themes;
-    ScriptedSession session;
-    ScriptedHistory history;
-    ScriptedFolders folders;
-    ScriptedAutosave autosave;
-    ScriptedFonts fonts;
-    ScriptedBell bell;
-    ScriptedClock wall_clock;
-    ScriptedPrinter printer;
-    ScriptedShellRegistration shell_registration;
-    ScriptedImages images;
-    ScriptedStartLists start_lists;
-    ScriptedUiLanguage ui_language;
-    ScriptedProjectSearch project_search;
-    ScriptedPreview previews;
-    ScriptedReveal reveal;
-    ScriptedLinkOpen links;
-    ScriptedLanguageRoots language_roots;
-    ScriptedLanguageServerSearch searches;
-    ScriptedWindowPlacement windows;
-    ScriptedFileEntries file_entries;
-    ScriptedSnippets snippets;
-    ScriptedMarkdown markdown;
-    ScriptedBookmarks bookmarks;
-    ScriptedFolderBookmarks folder_marks;
-    ScriptedTextLayouts text_layouts;
-    ScriptedDocumentReads reads{files, code_pages};
-    ScriptedLanguageServer language_server;
-    EditorController controller(EditorPorts{appearance,     clipboard,      files,
-                                            code_pages,     settings,       themes,
-                                            session,        history,        folders,
-                                            bookmarks,      folder_marks,   text_layouts,
-                                            autosave,       fonts,          bell,
-                                            markdown,       reads,          language_server,
-                                            wall_clock,     printer,        shell_registration,
-                                            images,         start_lists,    ui_language,
-                                            project_search, previews,       reveal,
-                                            links,          language_roots, searches,
-                                            windows,        file_entries,   snippets},
-                                nenenib::core::Distribution::unpackaged,
-                                {work_open('a'), work_open('b')});
+    Editing editing(SessionReading{std::nullopt}, {work_open('a'), work_open('b')},
+                    [](ScriptedFiles &files, ScriptedDocumentReads &reads)
+                    {
+                        hold_work(files);
+                        stamp_work(reads);
+                    });
+    auto &controller = editing.controller();
+    // 起動の表示の間（最初の frame の合図の前・ShowWindow）の前面化は、読んだばかりの文書の印を
+    // 確かめない（ADR 0202 の追補 4）。
+    applied(controller, nenenib::application::WindowActivated{});
     applied(controller, nenenib::application::FirstFramePresented{});
-    expect(controller.frame().tabs.size() == 2 && history.reads() == 0 && history.writes() == 0 &&
-               folders.requests().empty() && folders.collects() == 0 && autosave.touches() == 0 &&
-               fonts.lists() == 0 && bell.rings() == 0 && markdown.requests().empty() &&
-               markdown.collects() == 0 && language_server.touches() == 0 &&
-               wall_clock.calls() == 0 && printer.jobs().empty() &&
-               shell_registration.touches() == 0 && images.touches() == 0 &&
-               start_lists.touches() == 0 && previews.touches() == 0 && links.touches() == 0 &&
-               language_roots.touches() == 0 && searches.touches() == 0 &&
-               folder_marks.touches() == 0 && files.folder_checks() == 0 && windows.reads() == 1 &&
-               windows.writes() == 0 && file_entries.touches() == 0 && snippets.touches() == 1,
-           "start with files: one window.v1 read, one snippet read after the first frame");
+    expect(controller.frame().tabs.size() == 2 && editing.history().reads() == 0 &&
+               editing.history().writes() == 0 && editing.folders().requests().empty() &&
+               editing.folders().collects() == 0 && editing.autosave().touches() == 0 &&
+               editing.fonts().lists() == 0 && editing.bell().rings() == 0 &&
+               editing.markdown().requests().empty() && editing.markdown().collects() == 0 &&
+               editing.language_server().touches() == 0 && editing.wall_clock().calls() == 0 &&
+               editing.printer().jobs().empty() && editing.shell_registration().touches() == 0 &&
+               editing.images().touches() == 0 && editing.start_lists().touches() == 0 &&
+               editing.previews().touches() == 0 && editing.links().touches() == 0 &&
+               editing.language_roots().touches() == 0 &&
+               editing.language_server_search().touches() == 0 &&
+               editing.folder_bookmarks().touches() == 0 && editing.files().folder_checks() == 0 &&
+               editing.window_placement().reads() == 1 &&
+               editing.window_placement().writes() == 0 && editing.file_entries().touches() == 0 &&
+               editing.snippets().touches() == 1 && editing.stamps().checks() == 0 &&
+               editing.stamps().collects() == 0,
+           "start with files: one window.v1 read, one snippet read after the first frame, no "
+           "outside stamps");
 }
 
 // 面が出ていても、開く・切り替え・新しいタブ・打鍵・保存はフォルダの entries を頼まない
@@ -591,6 +564,31 @@ void verify_quiet_restore()
            "the clock, the printer, the shell registration nor the preview images");
 }
 
+// 起動で `.nibrc` を読むのは窓の合図 ReadNibrc の 1 回だけで、起動では設定を書かない。開く・
+// 切り替え・新しいタブ・保存・打鍵の道は読まない（ADR 0206 の決定 3・#2373）。
+void verify_quiet_nibrc()
+{
+    Editing editing;
+    hold_work(editing.files());
+    auto &controller = editing.controller();
+    editing.nibrc().serve("set scrolloff=2\n");
+    applied(controller, nenenib::application::FirstFramePresented{});
+    const std::size_t before = editing.nibrc().reads();
+    applied(controller, nenenib::application::ReadNibrc{});
+    applied(controller, VisibleLines{3});
+    open_work(editing, "ab");
+    applied(controller, work_open('a'));
+    applied(controller, SwitchTab{1});
+    applied(controller, NewTab{});
+    applied(controller, InsertText{"typed"});
+    applied(controller,
+            SaveDocument{path_of("C:\\work\\nibrc.txt"), nenenib::core::TextEncoding::utf8});
+    applied(controller, nenenib::application::ReadNibrc{});
+    expect(before == 0 && editing.nibrc().reads() == 1 && editing.settings().writes() == 0,
+           ".nibrc is read once by the start signal, the start writes no settings, and opening, "
+           "switching, new tabs, typing and saving never read it again");
+}
+
 // 起動・開く・切り替え・新しいタブ・保存・打鍵の道では、履歴を読まない・書かない（D24・決定 8）。
 void verify_quiet_paths()
 {
@@ -644,11 +642,12 @@ void verify_quiet_paths()
                editing.folder_bookmarks().touches() == 0 && editing.files().folder_checks() == 0 &&
                editing.files().stamp_checks() == 0 && editing.window_placement().reads() == 1 &&
                editing.window_placement().writes() == 0 && editing.snippets().requests() == 1 &&
-               editing.snippets().touches() == 1,
+               editing.snippets().touches() == 1 && editing.stamps().checks() == 0 &&
+               editing.stamps().collects() == 0,
            "opening, switching, new tabs, saving and typing never touch the history, the folder, "
            "autosave, the bell, the clipboard, the language server (lsp off), the clock, the "
-           "printer, the preview images, the explorer reveal nor the snippet folder (read once "
-           "after the first frame), and only opening asks the read port");
+           "printer, the preview images, the explorer reveal, the outside stamps nor the snippet "
+           "folder (read once after the first frame), and only opening asks the read port");
     verify_quiet_explorer();
     verify_quiet_transient_clicks();
     verify_quiet_after_start_lists();
@@ -666,6 +665,7 @@ void verify_history_contracts()
     verify_end_session_records();
     verify_record_failures();
     verify_quiet_paths();
+    verify_quiet_nibrc();
 }
 
 void verify_history_scope()

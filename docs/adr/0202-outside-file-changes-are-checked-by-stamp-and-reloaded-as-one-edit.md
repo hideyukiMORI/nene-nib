@@ -32,7 +32,7 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 - **裏の口**は仕事の種類ごとの port として application に `FileStampPort` を宣言する（`FolderPort` の `list` / `collect` と同じ形・ADR 0004 / 0062）。
   - `void check(FileStampRequest request)`: `FileStampRequest{std::uint64_t ticket; std::vector<FileStampTarget> targets;}`。`FileStampTarget` はタブの名指し `AutosaveId`（帯の位置・題名で名指ししない・CLAUDE.md の自動退避の節）とパスの組を `std::pair` の別名で書く（CPP-011）。頼んですぐ戻り、前の要求はやめてよい（新しい ticket の答えだけを使う）。
   - `std::vector<FileStampBatch> collect()`: `FileStampBatch{ticket; std::vector<std::pair<AutosaveId, std::expected<FileStamp, FileFailure>>> stamps;}`。完了の知らせは今の `work_message` → `WorkCompleted` → `accept(WorkCompleted)` の `collect_*` の列に 1 本足す。
-  - adapter は `Win32Worker` の上で、パスごとに `GetFileAttributesExW` を 1 回読む（中身を開かない・OneDrive の手元に無いファイルを取り寄せない）。`ERROR_FILE_NOT_FOUND` と `ERROR_PATH_NOT_FOUND` は `FileFailure::not_found`（→ `missing`）、それ以外の失敗（拒否・共有違反・ネットワーク）は `unreadable` で、application は「分からない」として何も変えない（`missing` にしない）。
+  - adapter は `Win32Worker` の上で、パスごとに `GetFileAttributesExW` を 1 回読む（中身を開かない・OneDrive の手元に無いファイルを取り寄せない）。シンボリックリンク（tag が `IO_REPARSE_TAG_SYMLINK`）だけは、リンク自身の印（大きさ 0・リンクの時刻）ではなく、たどった先を `FILE_READ_ATTRIBUTES` で開いて実体の印を読む（中身は読まない・cloud の tag は開かない・#2329・まとめ枝 60 で決定 2 に写した）。切れたリンクは `not_found`。`ERROR_FILE_NOT_FOUND` と `ERROR_PATH_NOT_FOUND` は `FileFailure::not_found`（→ `missing`）、それ以外の失敗（拒否・共有違反・ネットワーク）は `unreadable` で、application は「分からない」として何も変えない（`missing` にしない）。
 - **同期の口**は `FilePort` に `[[nodiscard]] virtual std::expected<FileStamp, FileFailure> stamp(const core::FilePath &path) const = 0;` を足す（`folder_exists` と同じく UI スレッドの同期の問い）。呼ぶのは決定 6 の保存の直前の確かめの 1 か所だけ（起動・開く・切り替え・打鍵・自動退避では呼ばない・決定 9 で数える）。保存そのものが UI スレッドで同期なので（ADR 0010 の決定 12）、その直前の 1 回を worker へ回すと保存の順が崩れる。中身は裏の口と同じ adapter の関数 `file_stamp_at(path)` の 1 本。
 - 開くときの印（決定 1 のハンドルからの読み）と、`file_stamp_at` の答えは、同じファイルで同じ値になること（adapter の試験・決定 11）。
 
@@ -104,7 +104,8 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 
 - 起動（前回のタブの復元を含む）・開く・新しいタブ・打鍵・枠の操作: `check` 0 回・`stamp` 0 回・読みの port の追加の要求 0 回。
 - 保存（印のある文書の Ctrl+S）: `stamp` がちょうど 1 回・`check` 0 回・印が同じなら読みの port の要求 0 回。名前を付けて保存（行き先が別のファイル）と `:w 名前` は `stamp` 0 回。
-- 切り替え: 段 1 は 0 回。段 2 から、行き先のタブが `unverified` のときだけ読みの port の裏の要求が 1 回（`stamp` と同期の読みは 0 回）。採用案の 3.1 の「切り替えた先を裏で確かめる」は、決定 3 の `WindowActivated` が脇のタブにも置く `unverified` で満たす（切り替えのたびに `check` は頼まない）。
+- 切り替え: 段 1 は 0 回。段 2 から、行き先のタブが `unverified` のときだけ読みの port の裏の要求が 1 回（`stamp` と同期の読みは 0 回）。
+- 起動の表示の間の前面化（最初の frame の合図 `FirstFramePresented` より前の `WindowActivated`）: `check` 0 回（追補 4）。比べの読みは呼んだスレッドでファイルを開かない（追補 4）。採用案の 3.1 の「切り替えた先を裏で確かめる」は、決定 3 の `WindowActivated` が脇のタブにも置く `unverified` で満たす（切り替えのたびに `check` は頼まない）。
 - `AutosavePort`・`HistoryPort` の今の行は変えない。
 
 ### 10. 段
@@ -129,9 +130,11 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 | 読み直しは 1 回の undo で戻る・区間の外のキャレットを保つ | **active**（段 1・`nib_tests --outside-changes` と `--reload-span-property`・#2166） |
 | 書いた後の印・開いたときの印・`file_stamp_at` が同じ値 | **active**（段 1・`nib_adapter_tests --files` と `nib_adapters_document_reader` の印の行・#2166） |
 | 起動・開く・切り替え・打鍵・名前を付けた保存・枠で `stamp` を呼ばない・印のある文書の保存で `stamp` 1 回 | **active**（段 1・`verify_quiet_paths`（`--history`）の `stamp_checks() == 0` と `--outside-changes` の 1 回・#2166） |
-| 起動・開く・切り替え・打鍵で段 2 の `FileStampPort` を呼ばない | **planned**（段 2 の `verify_quiet_paths` の行） |
-| `WindowActivated` と `FileStampTick` が歩き・知らせ・録画・undo を動かさない | **planned**（段 2・3） |
-| 保存の確かめが `autoread` と `watchfiles` に依らない | **planned**（段 2 の `--outside-changes`） |
+| 起動・開く・切り替え・打鍵で段 2 の `FileStampPort` を呼ばない | **active**（段 2・`verify_quiet_paths`（`--history`）の `stamps().checks() == 0` と `collects() == 0`・#2327） |
+| `WindowActivated` が歩き・知らせ・録画・undo を動かさない | **active**（段 2・`--background-work` の `expect_unmoved`・#2327） |
+| `FileStampTick` が歩き・知らせ・録画・undo を動かさない | **planned**（段 3） |
+| 保存の確かめが `autoread` に依らない | **active**（段 2・`--outside-changes` の `verify_noautoread`・#2327） |
+| 保存の確かめが `watchfiles` に依らない | **planned**（段 3） |
 | 閉じた選択肢（`DiskState`・`OutsideQuestion`・`SaveQuestion`・`SaveAnswer`）の分岐に `default` を書かない | **active**（CPP-002・clang の `-Wswitch` と conformance） |
 | 問いと知らせの文は `ui_text` の 3 列 | **active**（CNF-016） |
 | 8 本のゲートの不変 | **active**（QLT-014・速さに関わる PR） |
@@ -177,3 +180,26 @@ hide は D134 で振る舞いを決めた: 未保存の変更が無ければ聞�
 - **読み直しは読んだバイトの通り（M1）。** 読み直しの `replace` は `EditLines` の `ReloadedBytes` を渡し、Vim の eol の旗の文書の最後の改行の足し引き（`vim_end_of_line_kept`）を通さない（第 2 の置き換えの道は作らない）。eol の旗は改行の形と同じく読んだ本文から決め直す（`EditorState::with_vim_end_of_line_redecided`・undo に載せない）。当てた後の本文が読んだ本文とバイトで同じときだけ `reloaded_document` を置き、違えば未保存のまま（印は古いままで、次の保存がもう一度聞く）。
 - **問いはタブを名指しする（m1）。** `OutsideQuestion` は `{OutsideChange change; AutosaveId document; SaveDocument save;}`。ui は答えの意図（`SaveDocument::answering`・`ReloadDocument::answering`）に `document` を添え、上書きは `save` を `overwrite` で送り直す（ui の `sending_save_` は消した）。答えが届いたときにアクティブな文書が `document` と違えば、controller は書かず読み直さず 1 行知らせる（`answers_other_tab`）。問いを立てる `ask_outside` は Ex の失敗と同じく断りの数を進め、再生（マクロ・map・`:normal` 相当）の残りの鍵を打ち切る。同じ意図の中で保存が通ったら問いを消す。
 - **比べの相手は書かれる形（m2）。** `same_as_saved` は保存時点の本文を保存時点の改行の形へ `line_endings_converted` で写してからディスクの本文と比べる（`encoded_parts` と同じ写し方）。`:set ff=` で形を変えて保存した文書は、時刻だけの変化で聞かない（D134 の (5)）。文字コードを手で選んだ文書で判別が別の値を返す中身（Shift_JIS を選んだ ASCII だけの本文）は、まだ聞く側に倒れる。
+
+## 追補 3（2026-12-17・#2327・段 2 の実装の席の決め）
+
+- **合図を `WM_ACTIVATEAPP` へ寄せた（ADR 0162 の決定のきっかけ (b) と 1 本にする）。** 段 2 の前は ADR 0162（#2226）が同じ意図 `WindowActivated` を `WM_ACTIVATE` で送っていた（Nib のダイアログを閉じたときも届くのを「害は小さい」として残していた）。決定 3 は `WM_ACTIVATEAPP` を求めるので、意図を 2 つに分けず、送る所（`EditorWindowKeys.cpp` の `activate_window`）を `WM_ACTIVATEAPP` の真の 1 か所にした。エクスプローラーは別のアプリから戻ったときに読み直し、Nib 自身のダイアログを閉じたときには読み直さなくなる（ADR 0162 が許していた副作用だけが消える）。Nib は窓ごとに別のプロセスなので、Nib の 2 つの窓の間の行き来でも届く。
+- **確かめの答えと読みの答えは、頼んだときの印と今の文書の印が同じときだけ採る。** 自分の保存が間に入ると文書の印が書いた後の印に替わるので、古い答え（保存の前の印の答え・保存の前のバイトの読み）は捨てる。比べの読みは `DocumentReadRequest::thread = DocumentReadThread::worker`（小さなファイルも裏・決定 4）で、`state_.readings()` に載せない（「読み込み中」を出さない）。答えは券で照らし、`reads_held()` の間は採らず、意図の出口で採る。読みを頼んだタブがアクティブでなくなっていれば捨て、`unverified` のまま残す（戻ったときに読み直す）。
+- **比べの読みが失敗したとき。** `not_found` は `missing`、`too_large` は `diverged`（決定 4 の 64 MiB と同じ）、ほかの失敗（拒否・使用中・decode できない など）は `agreed` に戻して何も言わない（`unverified` のままだと意図ごとに読み直しを頼み続けるため）。印の読み（`check`）の失敗は `not_found` だけが `missing` で、ほかは何も変えない。
+- **`diverged` の印は同じ外の版で 2 回知らせない。** `diverged` を置くときに文書の印を読んだ印へ替える（次の合図は `unchanged`）。保存の確かめは `disk == diverged` のあいだ印が同じでも問う（段 1 の `guarded_save`）。`missing` と `diverged` の 1 行は、すでに同じ状態のタブには出さない。脇のタブの `missing` と戻った知らせは名前つき（「『note.txt』は…」）、比べの結果の 1 行はアクティブなタブの分だけ出す。
+- **タブの印の形（決定 7 の「`/design` で決める」）。** 設計で形が決まっていないので、いちばん控えめな形として白抜きの三角 `△`（U+25B3・core の `tab_outside_mark` の 1 つ）を題名の前に `SyntaxPalette::warning` の色で描き、題名の欄をその幅だけ詰める。取り消し線の題名は帯の題名の保持を書き換えないよう、その frame だけの字組みを作る（`missing` のタブだけの費用）。形は施主の試用で変えてよい（定数 1 つ）。
+- **`:checktime` は Ex の補完の候補に足していない**（補完の一覧の試験と probe を動かさないため）。`:checkt` 以上の綴りで動き、引数は `unsupported_argument`。
+- `autoread` は `EditorFeature` の最後の `auto_import` の後ろ、`feature_costs` は `listed`・既定オン、設定の面は編集の群の `autoimport` の後ろ。`watchfiles` は段 3 で足す。
+
+## 追補 4（2026-12-17・#2327・段 2 の独立レビューへの設計席の裁定）
+
+- **棚はいつも空にする。** `collect_outside_checks` は頼んだ確かめが無くても `FileStampPort::collect` を呼ぶ。棚（`FileStampShelf`）は空から 1 つ以上になったときだけ合図を出すので、答えの前に対象のタブを閉じて確かめ直したときに古い券を残すと、次の確かめの合図が出ない。替え玉 `ScriptedFileStamps` も同じ決まりで合図を数える（`verify_stale_answer_is_drained`）。
+- **起動の表示の間の前面化は外の変更を確かめない。** 開いた文書を読んだばかりなので、`accept(WindowActivated)` は最初の frame の合図（`FirstFramePresented`・`first_frame_presented_`）より前に来た前面化では `check` を頼まない。`ShowWindow` が送る `WM_ACTIVATEAPP` はこの間に届く。「最初に来た前面化」を飲む形（再レビューの前の `activated_before_`）は、前面に出られずに起動したとき（ほかのアプリが前面を持ったまま）に、後で初めて Nib へ戻ったときの確かめを消すので採らない（`verify_startup_activation` の 2 通り）。エクスプローラーは「読み込み済みのフォルダだけを読み直す」形のまま（起動の最初の前面化では読み込み済みが無く何も頼まない）にした。同じ旗でエクスプローラーも止めると、起動の後にフォルダを読み込んでから初めて前面へ来たときの読み直し（`--explorer` の 6 つの検査が見ている ADR 0162 の振る舞い）が消えるため。
+- **比べの読みは開くところから worker で。** `Win32DocumentReader::request` は `DocumentReadThread::worker` の要求を受けたら呼んだスレッドでファイルに触れず、`OutsideDocumentRead` を worker に積む（届かないネットワークの経路で切り替えが止まらない・決定 4）。ふだんの「開く」道の形は変えない。読みは開く道と同じ `read_all`（`FileReadCalls` に移して共有）と `opened_document_of`、印は `file_stamp_of` の 1 本。
+- **ほかの道具の邪魔をしない。** 比べの読みは `FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE` で開き、読む前と読んだ後の印を同じハンドルから読む。違えば `FileFailure::changed_while_reading` で答え、controller は答えを捨てて `unverified` のまま、その場では読み直さない（`outside_rest_`）。次の確かめ（前面化・`:checktime`・操作）で確かめ直す。`outside_rest_` はほかの `unverified` のタブの比べの読みを頼むときにも外れるが、ほかのタブへ移っただけでは外れない。
+- **書いている途中の空のファイルに差し替えない。** 外の中身が 0 バイトで開いている本文が空でなければ、未保存の変更が無くても聞かずには読み直さず、`diverged` の印と 1 行にする。
+- **書き手が開いたままのファイルは自動で差し替えない（再レビュー）。** メモリーマップで埋める書き手は時刻も大きさも動かさない（実測: 閉じた後 10 秒まで）。埋めている途中に前面化が当たると、後ろが NUL の半端な中身で差し替わり、その読みの印を採るとその後の保存が印の確かめを素通りして、外の完成した中身を黙って潰す。そこで比べの読みは、読む前に書き込みの共有を許さない開き方（`FILE_SHARE_READ | FILE_SHARE_DELETE`）で 1 回だけ開いてすぐ閉じ、共有違反なら答え `OpenedDocument::writer_open` を立てる（読みそのものは今の共有の開き方のまま）。controller は書き手が居て中身が違えば、未保存の変更が無くても差し替えず、0 バイトのときと同じく `diverged` の印と 1 行にする。中身が同じなら `agreed`。書き手が居る間の読みから取った印は採らず、開いた時の印を残す（保存の確かめが効き、書き手が閉じた後の確かめは今までどおり読み直す・`verify_writer_open_is_not_taken`・`nib_adapters_document_reader` の `verify_outside_writer_open`）。
+- 静かな道（決定 9）に足す行: 起動の表示の間の前面化は `FileStampPort::check` 0 回（`verify_quiet_start_with_files`）。切り替えで頼む比べの読みは呼んだスレッドでファイルを開かない（`nib_adapters_document_reader` の `verify_outside_never_opens_on_caller`）。
+- **限界。** 消してから作り直す途中（保存の置き換えをしない道具）に前面化が当たると、その時点で `missing` の印と 1 行が出て、印は次の前面化（か `:checktime`）まで残る。ファイルが戻ったら「元の場所に戻りました」の 1 行で比べ直す。
+- **限界（共有の開き方）。** 共有の読み書き消しで開いても、比べの読みが開いている数ミリ秒の間は、開いている名前へ別のファイルを被せる古典の置き換え（`MoveFileEx` の `REPLACE_EXISTING`）を OS が断る（ハンドルのある名前を消せない）。その場で書き直す・名前を変えて退ける・追記する道具は断られない（`nib_adapters_document_reader` の `verify_outside_changed_while_reading`）。
+- **限界（書き手の見分け）。** 見分けるのは今ハンドルを書き込みで開いている書き手だけ。ハンドルを閉じてマップだけ残した書き手（共有の確かめはハンドルを閉じたときに外れる）と、SMB・FAT の時刻の粒（書き終えても印が動かない）は見分けられない。

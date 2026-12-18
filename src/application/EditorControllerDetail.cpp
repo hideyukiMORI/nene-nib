@@ -138,6 +138,13 @@ std::optional<std::string> searched_text(const core::SearchLine &line)
             views.push_back(active);
         }
         views.push_back(parked_view(tab));
+        // 外の様子は束の文書の値（ADR 0202 の決定 7）。置いた後に確かめの答えで変わるので、置いた
+        // 時点の表示値ではなく束から写す。まだ読んでいない文書は持たない（agreed のまま）。
+        const auto *const bundle = std::get_if<std::shared_ptr<const DocumentState>>(&tab);
+        if (bundle != nullptr)
+        {
+            views.back().disk = (*bundle)->document.disk;
+        }
         // 脇の無題の題名は置いた時点の言語なので、今の表示言語で作り直す（#1019・経路のある題名は
         // 言語を問わない）。
         auto &parked = views.back();
@@ -171,6 +178,18 @@ parked_path(const std::shared_ptr<const DocumentState> &tab)
 parked_path(const std::shared_ptr<const UnloadedDocument> &tab)
 {
     return tab->path;
+}
+
+[[nodiscard]] const std::optional<FileIdentity> &
+parked_identity(const std::shared_ptr<const DocumentState> &tab)
+{
+    return tab->document.identity;
+}
+
+[[nodiscard]] std::optional<FileIdentity>
+parked_identity(const std::shared_ptr<const UnloadedDocument> & /*tab*/)
+{
+    return std::nullopt;
 }
 
 // 覚えていた行を本文の範囲の中へ寄せる（行が無ければ最後の行・ADR 0059 の決定 5）。
@@ -219,6 +238,30 @@ parked_path(const std::shared_ptr<const UnloadedDocument> &tab)
     return core::DisplayText::parse(std::string(prefix) + name + std::string(suffix)).value();
 }
 
+// Ex の保存の失敗の 1 行（Vim の報せの形・訳さない）。`:w` と `:wa` の族（#2202）が共用する。
+[[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept
+{
+    switch (failure)
+    {
+    case FileFailure::already_exists:
+        return "E13: File exists";
+    case FileFailure::unencodable:
+        return "Could not write: text cannot be represented in this encoding";
+    case FileFailure::not_found:
+    case FileFailure::access_denied:
+    case FileFailure::unreadable:
+    case FileFailure::unwritable:
+    case FileFailure::too_large:
+    case FileFailure::too_large_to_decode:
+    case FileFailure::undecodable:
+    case FileFailure::unsupported_utf32:
+    case FileFailure::insufficient_memory:
+    case FileFailure::changed_while_reading:
+        return "Could not write file";
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] bool measured(CommandWindow window) noexcept
 {
     return std::get<0>(window) > 0 && std::get<1>(window) > 0;
@@ -246,9 +289,11 @@ bool untouched_untitled(const EditorState &state) noexcept
 // 決定 4・#1789 のタブの札の待ち TabTipTick・ui がプレビューの送りを畳んだ答え
 // PreviewScrollSettled・#1894・キャレットの動きの合図 CaretMotionTick・ADR 0192 の決定
 // 3・起動画面の放置の合図 IdlePlayTick・ADR 0203 の決定 1・窓が前面に戻った知らせ WindowActivated・
-// #2226 の段 1）。「合図か」を決めるのはここの 1 か所
-// （ADR 0062 の追補・#1296）。題名のダブルクリックの PinTab は使う人の操作なので合図ではない（ADR
-// 0179 の決定 4-4）。
+// #2226 の段 1・補完の面で選んでいる行が落ち着いた合図
+// CompletionNoteTick・#2347・起動で `.nibrc` を 1 回読む合図 ReadNibrc・ADR 0206 の決定 3・
+// #2373）。「合図か」を決めるのはここの 1 か所 （ADR 0062
+// の追補・#1296）。題名のダブルクリックの PinTab は使う人の操作なので合図ではない（ADR 0179 の決定
+// 4-4）。
 bool is_signal(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<WorkCompleted>(intent) ||
@@ -262,7 +307,9 @@ bool is_signal(const EditorIntent &intent) noexcept
            std::holds_alternative<CaretMotionTick>(intent) ||
            std::holds_alternative<SettingsChoiceTimeout>(intent) ||
            std::holds_alternative<IdlePlayTick>(intent) ||
-           std::holds_alternative<WindowActivated>(intent);
+           std::holds_alternative<WindowActivated>(intent) ||
+           std::holds_alternative<CompletionNoteTick>(intent) ||
+           std::holds_alternative<ReadNibrc>(intent);
 }
 
 // 使う人の操作ではない意図。合図（is_signal）と、窓の寸法・外観・帯とエクスプローラーの

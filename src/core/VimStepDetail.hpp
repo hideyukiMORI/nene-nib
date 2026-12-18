@@ -5,6 +5,7 @@
 #include "EasyMotionKind.hpp"
 #include "ExLinesRequest.hpp"
 #include "ExRange.hpp"
+#include "ExReadRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "LanguageQueryKind.hpp"
 #include "SubstituteConfirmation.hpp"
@@ -169,6 +170,10 @@ ex_lines_resolved_from_zero(const VimEditorView &view, const std::optional<ExRan
 // マークが無ければ E20。逆向きは問わない。
 [[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
 ex_line_resolved(const VimEditorView &view, const ExRange &range);
+// 行でない数の番地（`:go` の ADDR_OTHER・#2320）。最後の番地の数を本文の行数で止めずに返す。負は
+// E16、逆向きは E493、マークが無ければ E20。
+[[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
+ex_count_resolved(const VimEditorView &view, const ExRange &range);
 // Ex の命令の後の状態（鍵を食べ終えた NORMAL・`.`
 // の直前の変更は保つ・オペレータ待ちならそのまま）。
 [[nodiscard]] VimState ex_rested(const VimState &state);
@@ -202,6 +207,25 @@ ex_line_resolved(const VimEditorView &view, const ExRange &range);
 // `:[range]ret[ab][!]`（#2231・VimStepRetab.cpp）。範囲が無ければ本文の全体。
 [[nodiscard]] VimStep ex_retabbed(const VimState &state, const VimEditorView &view,
                                   const ExLinesRequest &request);
+// `:[range]k{x}` `:ma {x}` は範囲の最後の行にマークを置き、`:g` の中は最後の当たった行に置く。
+// `:go [count]` は本文の count 番目のバイトへ跳ぶ（#2320・VimStepExPlaces.cpp）。
+[[nodiscard]] VimStep ex_line_marked(const VimState &state, const VimEditorView &view,
+                                     const ExLinesRequest &request, ExLineSpan span);
+[[nodiscard]] VimStep global_line_marked(const VimState &state, const VimEditorView &view,
+                                         const ExLinesRequest &request,
+                                         std::span<const std::size_t> marked);
+[[nodiscard]] VimStep ex_byte_reached(const VimState &state, const VimEditorView &view,
+                                      const ExLinesRequest &request);
+// `:ce` `:le` `:ri` の範囲の行と `:g` の当たった行（#2320・VimStepAlign.cpp）。
+[[nodiscard]] VimStep ex_aligned(const VimState &state, const VimEditorView &view,
+                                 const ExLinesRequest &request, ExLineSpan span);
+[[nodiscard]] VimStep global_aligned(const VimState &state, const VimEditorView &view,
+                                     const ExLinesRequest &request,
+                                     std::span<const std::size_t> marked);
+// `:[line]r {file}` の行を入れる（#2320・VimStepExLineMoves.cpp）。body は読んだ本文を LF に
+// 写したもの（最後の改行はあっても無くてもよい・空なら何もしない）。
+[[nodiscard]] VimStep ex_lines_read(const VimState &state, const VimEditorView &view,
+                                    const ExReadRequest &request, std::string_view body);
 [[nodiscard]] VimMotionRange characters_between(Offset first, Offset second);
 [[nodiscard]] std::optional<VimMotionRange> lines_below(const TextBuffer &text, LineNumber line,
                                                         std::size_t steps);

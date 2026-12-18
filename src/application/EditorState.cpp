@@ -1,6 +1,7 @@
 #include "EditorState.hpp"
 
 #include "FileFolder.hpp"
+#include "FileIdentity.hpp"
 #include "SaveState.hpp"
 #include "SearchLine.hpp"
 #include "TabTitle.hpp"
@@ -176,6 +177,25 @@ unloaded_of(const std::shared_ptr<const UnloadedDocument> &tab)
         return std::nullopt;
     }
     return std::move(moved).value();
+}
+
+// 名前を変えた文書の実体の名前（ADR 0056 の 2026-12-18 の追補・#2352）。実体の名前が変えた綴りの
+// 下にあれば同じ規則で写し、無ければ値なしへ落とす（古い名前のまま残すと、その名前に後から出来た
+// 別のファイルを同じと見てしまう。値なしは経路の文字列の比べだけになる安全な側）。
+[[nodiscard]] std::optional<FileIdentity>
+moved_identity(const std::optional<FileIdentity> &identity, const core::FilePath &from,
+               const core::FilePath &to)
+{
+    if (!identity.has_value())
+    {
+        return std::nullopt;
+    }
+    auto moved = moved_path(identity.value().final_path, from, to);
+    if (!moved.has_value())
+    {
+        return std::nullopt;
+    }
+    return FileIdentity{std::move(moved).value()};
 }
 } // namespace
 
@@ -700,6 +720,7 @@ EditorState EditorState::with_intent_cleared() const
     next.close_request_ = std::nullopt;
     next.operation_request_ = std::nullopt;
     next.tab_sweep_request_ = std::nullopt;
+    next.window_quit_ = std::nullopt;
     next.display_question_ = false;
     next.outside_question_ = std::nullopt;
     return next;
@@ -844,6 +865,43 @@ EditorState EditorState::with_parked_diagnostics(std::size_t position,
     bundle.diagnostics = shared_diagnostics(std::move(diagnostics));
     bundle.diagnostics_version = version;
     bundle.diagnostics_count = count;
+    EditorState next(*this);
+    next.parked_.at(parked_index_of(position)) =
+        std::make_shared<const DocumentState>(std::move(bundle));
+    return next;
+}
+
+EditorState EditorState::with_parked_disk(std::size_t position, std::optional<FileStamp> stamp,
+                                          DiskState disk) const
+{
+    const auto loaded =
+        position == active_ || position >= tab_count() ? std::nullopt : loaded_at(position);
+    if (!loaded.has_value())
+    {
+        return *this;
+    }
+    auto bundle = *loaded.value();
+    bundle.document.stamp = stamp;
+    bundle.document.disk = disk;
+    EditorState next(*this);
+    next.parked_.at(parked_index_of(position)) =
+        std::make_shared<const DocumentState>(std::move(bundle));
+    return next;
+}
+
+EditorState EditorState::with_parked_saved(std::size_t position, Document saved) const
+{
+    const auto loaded =
+        position == active_ || position >= tab_count() ? std::nullopt : loaded_at(position);
+    if (!loaded.has_value())
+    {
+        return *this;
+    }
+    auto bundle = *loaded.value();
+    const auto save_state = save_state_of(saved, bundle.history.content_position());
+    bundle.view = DocumentView{core::tab_title_for(saved.path, save_state, display_language_),
+                               saved.path, saved.encoding, save_state, std::nullopt};
+    bundle.document = std::move(saved);
     EditorState next(*this);
     next.parked_.at(parked_index_of(position)) =
         std::make_shared<const DocumentState>(std::move(bundle));
@@ -1076,6 +1134,18 @@ EditorState EditorState::with_tab_sweep_request(std::optional<TabSweep> sweep) c
 {
     EditorState next(*this);
     next.tab_sweep_request_ = sweep;
+    return next;
+}
+
+const std::optional<WindowQuit> &EditorState::window_quit() const noexcept
+{
+    return window_quit_;
+}
+
+EditorState EditorState::with_window_quit(std::optional<WindowQuit> quit) const
+{
+    EditorState next(*this);
+    next.window_quit_ = quit;
     return next;
 }
 
@@ -1473,6 +1543,7 @@ EditorState EditorState::with_paths_moved(const core::FilePath &from,
     if (active.has_value())
     {
         next.document_.path = active;
+        next.document_.identity = moved_identity(document_.identity, from, to);
         next.language_ = language_of(next.document_);
     }
     for (ParkedTab &tab : next.parked_)
@@ -1492,6 +1563,7 @@ ParkedTab EditorState::moved_tab(const std::shared_ptr<const DocumentState> &bun
     }
     DocumentState moved = *bundle;
     moved.document.path = path;
+    moved.document.identity = moved_identity(bundle->document.identity, from, to);
     moved.view.path = path;
     moved.view.title = core::tab_title_for(path, moved.view.save_state, display_language_);
     moved.language = language_of(moved.document);

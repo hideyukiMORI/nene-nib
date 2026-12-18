@@ -101,7 +101,8 @@ app::EditorFrame pressed(Editing &editing, std::string_view keys)
 // 面の表示値（面が無ければ行の無い値）。
 [[nodiscard]] app::CompletionView face_of(const app::EditorFrame &frame)
 {
-    return frame.completion.value_or(app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}});
+    return frame.completion.value_or(
+        app::CompletionView{0, {}, 0, 0, 0, false, core::Column{1}, nullptr});
 }
 
 [[nodiscard]] std::vector<std::string> rows(const app::EditorFrame &frame)
@@ -430,15 +431,16 @@ void verify_server_candidates()
            "the first Ctrl-n shows the buffer words at once and asks the server once at the caret");
     const auto filled = answered(
         editing,
-        R"j([{"label":"max","sortText":"b"},{"label":"main","sortText":"a","detail":"int ()"},{"label":"zeta"}])j");
+        R"j([{"label":"max","sortText":"b"},{"label":"main","sortText":"a","detail":"int ()"},{"label":"zeta"},{"label":"myArray"}])j");
     const app::CompletionView view = face_of(filled);
     expect(rows(filled) == std::vector<std::string>{"main", "max", "map"} &&
                chosen(filled) == "map" && body(editing) == "int main() {}\nmap map\n" &&
                view.rows.front().source == core::CompletionSource::language_server &&
                view.rows.front().detail == "int ()" && view.detailed &&
                view.rows.back().source == core::CompletionSource::buffer,
-           "the answer goes before the buffer words, narrowed by the prefix, and the chosen word "
-           "and the text do not move");
+           "the answer goes before the buffer words, narrowed by the prefix only (a fuzzy match "
+           "such as myArray stays out of Vim's list), and the chosen word and the text do not "
+           "move");
     expect(!editing.controller().language_answers().completion.has_value(),
            "the answer is taken out of the state once the face has it");
     const auto stepped = pressed(editing, "<C-p>");

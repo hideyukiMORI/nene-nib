@@ -30,13 +30,14 @@ Right-click a tab (or the × on it) to open the following menu. It is the same i
 | **Copy File Name** | Copies the file name to the clipboard. |
 | **Save** | Saves changes to the file in that tab. |
 | **Save As** | Saves the document in that tab with another name. |
+| **Save All** | Saves every named tab with unsaved changes, without switching tabs (the same as `:wa` in Vim mode). It works on every tab, whichever tab you open the menu on. *new in 1.5.0* |
 | **Close Tab** | Closes that tab. |
 | **Close Other Tabs** | Closes every tab except that one. |
 | **Close Tabs to the Right** | Closes the tabs to the right of that tab. |
 
 - An **Untitled** tab has no path, so **Reveal in File Explorer**, **Copy Path**, and **Copy File Name** are dimmed and cannot be chosen.
 - When you close several tabs at once, Nib asks whether to save each tab that has unsaved changes. If you choose **Cancel**, Nib stops closing tabs.
-- You cannot open this menu from the keyboard (`Shift+F10` and the Menu key open the right-click menu of the text). **Reveal in File Explorer**, **Copy Path**, **Copy File Name**, **Close Other Tabs**, and **Close Tabs to the Right** can also be run on the current tab from **All Commands** (`F1`).
+- You cannot open this menu from the keyboard (`Shift+F10` and the Menu key open the right-click menu of the text). **Reveal in File Explorer**, **Copy Path**, **Copy File Name**, **Close Other Tabs**, and **Close Tabs to the Right** can also be run on the current tab from **All Commands** (`F1`). **Save All** is in **All Commands** (`F1`) too (it has no key).
 
 ### Tabs when you start Nib again
 
@@ -55,7 +56,11 @@ If another app changes or deletes a file you have open, Nib asks before it saves
 - When the question comes from Save while closing a tab or the window, Reload the Outside Version is not offered.
 - To reload yourself, choose Reload in the `F1` list, or type `:e!` in Vim mode. If there are unsaved changes, Nib first asks whether to discard them.
 - To overwrite without being asked, type `:w!` (or `:wq!`, `:x!`, `:up!`) in Vim mode.
-- Nib notices the change only when you save. It does not tell you yet when you come back to the window.
+- Nib also checks when you come back to its window from another app. A tab with no unsaved changes is reloaded without asking, with a one-line notice (`Ctrl+Z` or `u` brings the old text back). A tab with unsaved changes keeps its text, shows `△` before its title and a one-line notice (saving then asks as in the table above). The tab of a deleted file has its title struck through.
+- Other tabs are compared when you switch to them. If only the date changed and the text is the same, Nib says nothing.
+- To check yourself, choose **Check for Outside Changes** in the `F1` list, or type `:checktime` in Vim mode.
+- `:set noautoread` (**Reload Outside Changes** in the settings drawer) turns off the reload without asking. Saving still asks.
+- Nib does not watch the files yet while its window is in the background.
 - Files larger than 64 MiB cannot be reloaded yet; Nib shows a one-line notice instead.
 - A document restored from autosave after a crash is not checked yet; its first save overwrites without asking (a later version will check it).
 - If `:wq`, `:x` or `ZZ` asks and you choose Overwrite, Nib saves but keeps the tab open. Close it again.

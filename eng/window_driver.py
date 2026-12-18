@@ -486,6 +486,25 @@ def prepare_settings(environment: dict, bare_profile: bool, legacy_profile: bool
         raise AssertionError(f"{path} must say clipboard= (empty) for a tool start, not {shared!r}")
 
 
+def tool_home(environment: dict) -> dict:
+    """The environment a tool start gives the editor: USERPROFILE is the tool profile too (#2373).
+
+    The editor reads the hand-written customization file from %USERPROFILE%\\.nibrc, else
+    %USERPROFILE%\\.config\\nib\\nibrc (ADR 0206 decision 1), the same way it reads every other
+    file of its own from an environment variable. A tool start already points LOCALAPPDATA (and
+    APPDATA) at its own profile; pointing USERPROFILE at the same folder keeps the user's real
+    .nibrc out of the checks and the speed benches, with no switch of the product's own. A
+    profile holds no .nibrc unless the caller wrote one there. The user's own LOCALAPPDATA is
+    left as it is (that start is the user's real environment).
+    """
+    profile = environment.get("LOCALAPPDATA")
+    own = os.environ.get("LOCALAPPDATA")
+    if not profile or (own and os.path.normcase(os.path.abspath(profile)) ==
+                       os.path.normcase(os.path.abspath(own))):
+        return environment
+    return dict(environment, USERPROFILE=str(profile))
+
+
 def start(executable: Path, environment: dict, arguments: list[str] | None = None,
           seconds: float = 5.0, *, keep_session: bool = False,
           bare_profile: bool = False,
@@ -501,7 +520,8 @@ def start(executable: Path, environment: dict, arguments: list[str] | None = Non
     prepare_settings(environment, bare_profile, legacy_profile)
     if not keep_session:
         forget_session(environment)
-    process = subprocess.Popen([str(executable), *(arguments or [])], env=environment)
+    process = subprocess.Popen([str(executable), *(arguments or [])],
+                               env=tool_home(environment))
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         window = owned_window(process.pid, WINDOW_CLASS)

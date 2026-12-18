@@ -5,10 +5,13 @@
 #include "Direct2DRenderer.hpp"
 #include "DragText.hpp"
 #include "DropText.hpp"
+#include "EditMode.hpp"
 #include "EditorWindowDetail.hpp"
 #include "PointPreview.hpp"
 #include "PointText.hpp"
 #include "PointerClicks.hpp"
+#include "PointerReach.hpp"
+#include "PointerShape.hpp"
 #include "ScrollLines.hpp"
 #include "SelectionAnchoring.hpp"
 #include "TextDragPhase.hpp"
@@ -39,6 +42,25 @@ application::PointText EditorWindow::text_point(POINT point, core::SelectionAnch
         static_cast<std::int64_t>(std::max(point.y - body.content.top, 0L) / body.line_height);
     return application::PointText{static_cast<float>(point.x - body.content.left), row, anchoring,
                                   clicks};
+}
+
+void EditorWindow::extend_text(POINT point)
+{
+    selection_point_ = point;
+    // Vim のモードは押した点から OS のドラッグの距離（選んだ文字の掴みと同じ
+    // beyond_drag_distance）を 越えるまで伸ばさない（手ぶれのクリックで VISUAL に入れない・#2188
+    // のレビュー 1）。通常モードは 今のまま。
+    if (mode_ == core::EditMode::vim && !drag_moved_ &&
+        !beyond_drag_distance(drag_press_point_, point,
+                              SIZE{GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG)}))
+    {
+        return;
+    }
+    drag_moved_ = true;
+    auto pointed = text_point(point, core::SelectionAnchoring::extend, drag_clicks_);
+    pointed.shape = drag_shape_;
+    pointed.reach = application::PointerReach::extends;
+    send(pointed);
 }
 
 // プレビューの枠は移る先ではないので、押しても本文のキャレットは動かさない（ADR 0155）。押した点の
@@ -130,7 +152,7 @@ void EditorWindow::end_preview_drag()
 
 void EditorWindow::begin_selection_drag()
 {
-    if (mode_ != core::EditMode::ordinary || controller_.is_composing() || window_ == nullptr)
+    if (controller_.is_composing() || window_ == nullptr)
     {
         return;
     }
@@ -189,7 +211,7 @@ void EditorWindow::drag_selection(LPARAM data)
         drag_text(point);
         return;
     }
-    point_text(point, core::SelectionAnchoring::extend, application::PointerClicks::single);
+    extend_text(point);
 }
 
 void EditorWindow::scroll_selection()
@@ -219,7 +241,7 @@ void EditorWindow::scroll_selection()
         drag_text(point);
         return;
     }
-    point_text(point, core::SelectionAnchoring::extend, application::PointerClicks::single);
+    extend_text(point);
 }
 
 // 落とす点（#2186 の段 1）。どこへ落とせるかは text_drop_inside の 1 本。

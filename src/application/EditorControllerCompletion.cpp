@@ -3,7 +3,8 @@
 // （offer_vim_completion）と、engine の状態を面に写す所（follow_vim_completion）だけを持つ。
 // Vim の INSERT で打鍵が自動に開く面（#1962・ADR 0190 の 2026-11-23 の追補）は engine の外で、
 // 通常モードの自動の面と同じ道で絞り、Ctrl-n / Ctrl-p から engine の補完へ移る。
-// 候補を並べるのと絞るのは core::completion_entries / completion_matches、本文の語は
+// 候補を並べるのと絞るのは core::completion_entries / completion_matches（前方一致の後にあいまいな
+// 候補・#2328）、本文の語は
 // insert_completion_list（席 W の入口）、LSP の要求と答えは段 A の request_completion と
 // language_answers の 1 本ずつで、ここは CompletionSession を動かすだけ。面が開いている間の打鍵は
 // 本文へ通し（Ctrl+P の面とは違う）、意図の出口（settle_completion）が絞り直す。
@@ -21,6 +22,7 @@
 #include "CompletionEntry.hpp"
 #include "CompletionFace.hpp"
 #include "CompletionGhost.hpp"
+#include "CompletionNoteTexts.hpp"
 #include "CompletionRowView.hpp"
 #include "CompletionSession.hpp"
 #include "CompletionSource.hpp"
@@ -50,12 +52,14 @@
 #include "LspRequestKind.hpp"
 #include "LspSnippet.hpp"
 #include "LspSnippetStop.hpp"
+#include "LspTextEdit.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenCompletion.hpp"
 #include "ScopedValue.hpp"
 #include "ScrollCompletion.hpp"
 #include "StepCompletion.hpp"
+#include "SyntaxLines.hpp"
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 #include "VimBlockEdit.hpp"
@@ -144,6 +148,19 @@ constexpr std::size_t typed_limit = 1024;
 // 自動で開いた面（engine の外）で、使う人がまだ選ぶ行を動かしていないか（#1971）。面はどの行も
 // 選ばずに出し、Tab はいちばん上の候補で確定し、Enter は確定しない。選んでいる位置 selected は
 // 先頭のまま（Tab と行の名指しの無い確定が読む）。
+// 説明の欄の元が同じ候補か（#2337・整えた覚えを使い回すか）。
+// detail は説明の欄に使う `detail`（候補のもの・無ければ説明の resolve の答えのもの・#2347）。
+[[nodiscard]] bool same_note_source(const core::CompletionEntry &kept,
+                                    const core::CompletionEntry &entry, std::string_view detail)
+{
+    return kept.label == entry.label && kept.source == entry.source && kept.detail == detail &&
+           kept.documentation.text == entry.documentation.text &&
+           kept.documentation.markdown == entry.documentation.markdown &&
+           std::ranges::equal(kept.additional_edits, entry.additional_edits,
+                              [](const core::LspTextEdit &left, const core::LspTextEdit &right)
+                              { return left.new_text == right.new_text; });
+}
+
 [[nodiscard]] bool awaits_choice(const CompletionSession &session) noexcept
 {
     return !session.by_hand && !session.stepped;
@@ -233,6 +250,7 @@ constexpr std::size_t typed_limit = 1024;
 void narrow(CompletionSession &session, std::string_view typed)
 {
     session.shown = core::completion_matches(session.entries, typed);
+    session.narrowed.assign(typed);
     session.selected = 0;
     session.first = 0;
     session.stepped = false;
@@ -708,7 +726,10 @@ EditorController::completion_edit(const CompletionSession &session, std::size_t 
 // 確定しない（改行を通す）、Tab は先頭の候補で確定する（#1971）。
 bool EditorController::completion_commits(CompletionCommitKey key) const
 {
-    if (!completion_.has_value() || !shows(completion_.value()))
+    // 記号を含む省略記法の後の Tab を Emmet へ回す設定（`features=emmetfirst`・D177 の (2)・
+    // #2366）。既定は面の確定（D110）。
+    if (!completion_.has_value() || !shows(completion_.value()) ||
+        (key == CompletionCommitKey::tab && emmet_comes_first()))
     {
         return false;
     }
@@ -1312,7 +1333,7 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
     }
     const std::vector<core::CompletionEntry> answered = server_entries(list);
     std::vector<core::CompletionEntry> server;
-    for (const std::size_t position : core::completion_matches(answered, engine->original))
+    for (const std::size_t position : core::completion_prefix_matches(answered, engine->original))
     {
         auto entry = vim_completion_entry(typed.value(), session.origin, answered.at(position));
         if (entry.has_value())
@@ -1336,7 +1357,7 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
 // （ADR 0190 の追補・#1962）。打った鍵の入口（accept(VimKeyPress)）だけが呼ぶので、再生（`.`
 // `@`）・:normal!（press_vim_keys）・IME の確定（type_as_vim_keys）の鍵はここを通らない。`map` の右
 // 辺は鍵の出どころで見分ける（watched_vim_key）。engine の歩は変えない。
-void EditorController::typed_vim_key_with_language(const core::VimKey &key)
+void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool emmet_leader)
 {
     // 粒だけがオンで言語サーバーが起きていない窓は自動の面の鍵を読まない（粒がオフのときと同じ道・
     // #1988 のレビュー L2）。
@@ -1348,11 +1369,15 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
     }
     // 穴埋めの Tab と Esc は面の確定の後・`map` の表の前（#2258）。まだ触っていない場所の既定の
     // 字は、鍵が engine に届く deliver_vim_key で消す（`map` の待ちでは消さない）。自分で登録する
-    // スニペットの prefix ＋ Tab は穴埋めの後（ADR 0205 の決定 8）。
-    if (snippet_vim_key_took(key) || vim_snippet_prefix_took(key))
+    // スニペットの prefix ＋ Tab は穴埋めの後（ADR 0205 の決定 8）。Emmet の `Ctrl+Y ,` の `,` は
+    // その後（ADR 0201 の 2026-12-17 の追補 4）。
+    if (snippet_vim_key_took(key) || vim_snippet_prefix_took(key) ||
+        vim_emmet_took(key, emmet_leader))
     {
         return;
     }
+    // 印は鍵を流す前の状態で決め、流した後に立てる（engine は面の無い Ctrl-y で何もしない）。
+    const bool emmet_leads = vim_emmet_leads(key);
     // engine の補完（Ctrl-n）の Ctrl-y の確定がスニペットの候補なら、確定の後に穴埋めを始める。
     const auto snippet = is_special(key, core::VimSpecialKey::control_y)
                              ? vim_snippet_choice(std::nullopt)
@@ -1365,6 +1390,7 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key)
         typed_insert_.reset();
         static_cast<void>(typed_vim_key(key));
     }
+    emmet_leader_ = emmet_leads;
     typed_vim_character(language);
     // resolve は begin_vim_snippet が確定の確かめの後に頼む（語は Ctrl-n の歩でもう本文に入って
     // いる・#2270・段 R2）。
@@ -1694,13 +1720,62 @@ std::optional<CompletionView> EditorController::completion_view() const
                         .first = session.first,
                         .total = session.shown.size(),
                         .detailed = session.detailed,
-                        .origin_column = state_.text().position_of(session.origin).column};
+                        .origin_column = state_.text().position_of(session.origin).column,
+                        .note = nullptr};
     view.rows.reserve(count);
     for (std::size_t index = 0; index < count; ++index)
     {
         const auto &entry = session.entries.at(session.shown.at(session.first + index));
-        view.rows.push_back(CompletionRowView{entry.label, entry.detail, entry.source});
+        view.rows.push_back(
+            CompletionRowView{entry.label, entry.detail, entry.source, entry.kind,
+                              core::completion_label_hits(session.narrowed, entry.label)});
+    }
+    if (view.selected < count)
+    {
+        const auto &chosen = session.entries.at(session.shown.at(session.selected));
+        view.note = completion_note_.has_value() && same_note_source(completion_note_.value().first,
+                                                                     chosen, note_detail(chosen))
+                        ? completion_note_.value().second
+                        : nullptr;
     }
     return view;
+}
+
+const core::CompletionEntry *EditorController::chosen_completion_entry() const
+{
+    if (!completion_.has_value() || !shows(completion_.value()))
+    {
+        return nullptr;
+    }
+    const auto &session = completion_.value();
+    return !awaits_choice(session) && session.selected < session.shown.size()
+               ? &session.entries.at(session.shown.at(session.selected))
+               : nullptr;
+}
+
+// 選んでいる行が変わったとき（面が開いた最初の行を含む）だけ、その 1 件の説明の欄を整えて覚える
+// （答えの全件を整えない・#2337）。同じ候補・同じ言語なら覚えた物を使う。表示言語や文書の言語が
+// 変われば覚えを捨てて整え直す（追加の 1 行と画像の代わりの文は今の言語で作る）。
+void EditorController::settle_completion_note()
+{
+    const core::CompletionEntry *chosen = chosen_completion_entry();
+    if (chosen == nullptr)
+    {
+        return;
+    }
+    const std::pair languages{walked_language(state_), state_.display_language()};
+    if (completion_note_.has_value() && languages == completion_note_languages_ &&
+        same_note_source(completion_note_.value().first, *chosen, note_detail(*chosen)))
+    {
+        return;
+    }
+    // 説明の欄の元は候補の写しで、`detail` だけ説明の resolve の答えで補う（#2347・候補の列には
+    // 書かない）。
+    core::CompletionEntry source = *chosen;
+    source.detail = std::string{note_detail(*chosen)};
+    completion_note_languages_ = languages;
+    auto text = core::completion_note_text(source, languages.first, languages.second);
+    completion_note_ = std::pair{std::move(source), std::move(text)};
+    ++completion_notes_made_;
 }
 } // namespace nenenib::application

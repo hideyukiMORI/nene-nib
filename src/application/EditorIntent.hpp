@@ -13,6 +13,7 @@
 #include "CancelTextDrag.hpp"
 #include "CaretMotionTick.hpp"
 #include "ChangeSetting.hpp"
+#include "CheckOutsideChanges.hpp"
 #include "ChooseCompletion.hpp"
 #include "ChooseContextMenu.hpp"
 #include "ChooseSettingsChoice.hpp"
@@ -28,6 +29,7 @@
 #include "CloseTab.hpp"
 #include "CommandText.hpp"
 #include "CommitText.hpp"
+#include "CompletionNoteTick.hpp"
 #include "ComposeText.hpp"
 #include "CopyTabName.hpp"
 #include "CycleFinderPreview.hpp"
@@ -85,6 +87,7 @@
 #include "PreviewTick.hpp"
 #include "PrintDocument.hpp"
 #include "QueryLanguage.hpp"
+#include "ReadNibrc.hpp"
 #include "RefreshAppearance.hpp"
 #include "RefreshExplorer.hpp"
 #include "RegisterShell.hpp"
@@ -100,6 +103,7 @@
 #include "RunDiagnosticCommand.hpp"
 #include "RunExplorerAction.hpp"
 #include "SaveDocument.hpp"
+#include "SaveEveryTab.hpp"
 #include "ScrollCompletion.hpp"
 #include "ScrollExplorer.hpp"
 #include "ScrollLines.hpp"
@@ -138,6 +142,7 @@
 #include "TogglePreviewTask.hpp"
 #include "ToggleRestoreWindow.hpp"
 #include "ToggleRootBookmark.hpp"
+#include "ToggleZen.hpp"
 #include "TypeSettingsChoice.hpp"
 #include "UnregisterShell.hpp"
 #include "VimKeyPress.hpp"
@@ -181,5 +186,5 @@ using EditorIntent = std::variant<
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets>;
+    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick, ReadNibrc>;
 } // namespace nenenib::application

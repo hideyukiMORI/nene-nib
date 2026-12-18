@@ -57,7 +57,7 @@ Where you type a command depends on the mode.
 | Vim mode | In NORMAL, press `:`, and `:` appears at the bottom of the window. Then type something like `set ignorecase` and press `Enter`. |
 | Basic mode | Press `Ctrl+P` and type `:` to show the list of commands. Then type something like `set ignorecase` to narrow the list, and press `Enter`. |
 
-The `:` list in **Files and Tabs** works in Vim mode too. You do not have to remember every command: type `:set` and the available commands are listed. You can also type a command with a value, such as `:set scrolloff=3`, and press `Enter` to run it.
+The `:` list in **Files and Tabs** works in Vim mode too. You do not have to remember every command: type `:set` and the available commands are listed. You can also type a command with a value, such as `:set scrolloff=3`, and press `Enter` to run it. A candidate that ends with `=` (a setting that takes a value, such as `:set root=` or `:set clipboard=`) is not run when you only pick it from the list. It puts that text in the input line and waits after the `=`; type the value and press `Enter`. To leave the value empty, press `Enter` once more.
 
 - On the `:` line in Vim mode, you can complete command and theme names with `Tab` and `Shift+Tab`. Press `Esc` to stop typing.
 - Add `?` at the end, as in `:set ignorecase?`, to see the current value.
@@ -137,6 +137,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | In Vim mode, the width at which the INSERT `Tab` and `Backspace` keys stop (0 means not used, a negative value follows `shiftwidth`; version 1.4.0 and later) | `:set softtabstop=4` (`sts`) | None | `0` |
 | In Vim mode, choose which keys move to the next or previous line at a line's start or end (version 1.4.0 and later) | `:set whichwrap=b,s` (`ww`) | None | `b,s` |
 | In Vim mode, use the Windows clipboard for copy and paste | `:set clipboard=unnamed`, `:set clipboard=` (off) | **Use Windows Clipboard for Vim Copy and Paste** | On (since 1.4.0) |
+| In Vim mode, show the keys typed so far and the size of the VISUAL selection at the right of the status bar (*new in 1.5.0*) | `:set showcmd` (`sc`), `:set noshowcmd` | **Show Pending Keys** | On |
 | Show faintly at the line end what `Tab` would put in from the completion list (version 1.4.0 and later) | `:set ghosttext`, `:set noghosttext` | **Ghost Text** | On |
 | Open the completion list when you start typing a name, in Basic mode with a language server (not in comments or strings; version 1.4.0 and later) | `:set quicksuggest`, `:set noquicksuggest` | **Suggest While Typing** | On |
 | The same in the INSERT mode of Vim mode (version 1.4.0 and later) | `:set quicksuggestvim`, `:set noquicksuggestvim` | **Suggest While Typing in Vim** | Off |
@@ -144,7 +145,13 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Insert snippets from the language server with fields to fill, and move between them with `Tab` and `Shift+Tab` (version 1.4.0 and later) | `:set snippets`, `:set nosnippets` | **Completion Snippets** | On |
 | Expand your own snippet with `Tab` when the word before the caret is its prefix, in Basic mode (version 1.4.0 and later) | `:set snippettab`, `:set nosnippettab` | **Expand Snippets with Tab** | On |
 | The same in the INSERT mode of Vim mode (version 1.4.0 and later) | `:set snippettabvim`, `:set nosnippettabvim` | **Expand Snippets with Tab (Vim)** | Off |
+| In HTML, XML and PHP, expand Emmet abbreviations with keys (`Tab` and `Ctrl+E` in Basic mode, `Ctrl+Y ,` in the INSERT mode of Vim mode). The F1 list still expands when this is off (*new in 1.5.0*) | `:set emmet`, `:set noemmet` | **Expand Emmet with Keys** | On |
+| Also expand with `Tab` in Basic mode. When off, the key is `Ctrl+E` only (*new in 1.5.0*) | `:set emmettab`, `:set noemmettab` | **Expand Emmet with Tab** | On |
+| Expand with keys in Markdown documents too (*new in 1.5.0*) | `:set emmetmarkdown`, `:set noemmetmarkdown` | **Emmet in Markdown** | Off |
+| `Tab` expands only element names, aliases and abbreviations with symbols at the start of a line or right after `>` (*new in 1.5.0*) | `:set emmetstrict`, `:set noemmetstrict` | **Strict Emmet Tab** | Off |
+| While the completion list is shown, `Tab` after an abbreviation with symbols (such as `ul>li`) expands Emmet (*new in 1.5.0*) | `:set emmetfirst`, `:set noemmetfirst` | **Emmet Before Completion** | Off |
 | Apply the extra edits a completion brings (such as an import at the top of the file) together with it; one undo takes them back together. While it is off, completions with extra edits are left out of the list (version 1.4.0 and later) | `:set autoimport`, `:set noautoimport` | **Completion Auto Import** | On |
+| Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (version 1.4.0 and later) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
 
 The settings listed here are saved and are still in effect when you start Nib again. However, these three are not saved. They return to their defaults when you start Nib again.
 
@@ -152,7 +159,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - `incsearch`
 - `wrapscan`
 
-- These eight (`ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `autoimport`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim` or `snippettabvim` when you turned it on.
+- These fifteen (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict`, `emmetfirst`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim`, `snippettabvim`, `emmetmarkdown`, `emmetstrict` or `emmetfirst` when you turned it on.
 - `scrolloff` is a number from 0 to 999, and it works in both Basic mode and Vim mode.
 - `autoindent` works on line breaks in INSERT in Vim mode, and with `o`, `O`, `cc`, and `S`.
 - The settings for themes, font size, font, wrapping, line numbers, and effects are explained in the [Themes and appearance](07-themes.md) chapter.
@@ -176,12 +183,46 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - If the earlier position and size no longer fit on a screen when you go back (for example, you unplugged that monitor or lowered the resolution while the window was full screen), the window goes back to the default size in the middle of the current screen.
 - If you close the window while it is full screen, NeNe Nib remembers the position and size from before full screen. The next start does not begin in full screen.
 
+## Zen mode
+
+- **Toggle Zen Mode** in **All Commands** (`F1`, in both Basic mode and Vim mode) hides the tab bar, the status bar, the line numbers, the explorer, and the minimap, and shows the text in the middle of the window, 80 columns wide. In a narrow window it takes the width minus a small margin on each side.
+- Only a small line stays at the bottom: the mode in Vim mode, the caret line ("Line 5"), and the mark while a macro is recorded. The character count of the document ("2,184 chars", line breaks not counted) follows the line; it is not shown for a document over 1 MiB. Notices such as a save or a search hit, and the `:` and `/` input lines, appear in the same place.
+- Choose **Toggle Zen Mode** again, or press `Esc` twice when it does nothing, to come back (in Vim mode, `Esc` in NORMAL with no command waiting; in Basic mode, `Esc` with no selection). Another key or a click in between starts the count again. The repeats of a held `Esc` key are not counted as the second press. The `Esc` that leaves INSERT is not counted either, so pressing `Esc` twice from INSERT keeps Zen mode.
+- When the window is split, only the side you are working in is shown. The split comes back when you leave. When only the Markdown preview is shown, the preview uses the same width.
+- The explorer and minimap settings do not change while they are hidden. They come back as they were. In Zen mode, `Ctrl+Shift+E` (move to the explorer) does nothing.
+- You can move the window by dragging the top edge (where the tab bar was). To close or maximize, use `Alt+F4` or `Win+Up`, or leave Zen mode first.
+- Zen mode and full screen (`F11`) switch separately. With both on, the text sits in the middle of the whole monitor.
+- Zen mode is not saved. The next start always begins in the usual layout.
+
 ## Save settings
 
 - Settings you change in **Settings** are saved when you close **Settings**.
 - Settings you change with `:set` or `:colorscheme` are saved at that moment.
 - If settings cannot be saved, a one-line message appears. If they cannot be saved when you close **Settings**, Nib tries again when you close the window.
 - Settings are saved in `settings.v8` in `%LOCALAPPDATA%\NeNeNib`. The location is explained at the end of the [Installing and first start](01-install.md) chapter.
+
+## Write customizations by hand in `.nibrc` *new in 1.5.0*
+
+Put a text file of the same lines you type after `:` for `:set` and `:map`, and NeNe Nib layers it over your settings at every start (much like Vim's `vimrc`).
+
+- The file is `%USERPROFILE%\.nibrc` (directly in your user folder). Only when it is missing, `%USERPROFILE%\.config\nib\nibrc` is read. When both exist, only the one in your user folder is read.
+- Write one command per line, the same way you type it after `:`. A `:` at the start of a line is allowed.
+
+```vim
+" a line starting with " is a comment
+set nowrap
+set scrolloff=5
+set sw=4 et
+colorscheme desert
+let mapleader=","
+nnoremap <leader>w :w<CR>
+```
+
+- You can write `set`, `colorscheme`, the `map` family (`nnoremap` and so on) and `let mapleader` lines. Values that belong to each open document (such as `fileformat`), whether to remember the window (`restorewindow`) and commands such as `w` and `q` cannot be written.
+- The file is read once at start, after the first screen appears and before any key you type. Changing the file while NeNe Nib is running takes effect at the next start.
+- Lines with mistakes are skipped and the other lines take effect. The status bar shows the number of the first line with a mistake, the reason (with a close name when there is one) and how many other lines were skipped.
+- The encoding is UTF-8 (a BOM is fine; CRLF and LF line ends are both fine). The size limit is 64 KiB.
+- Starting NeNe Nib writes neither `settings.v8` nor `.nibrc`. When you change a setting later with `:set` or the Settings panel, the values in effect at that moment (including the ones `.nibrc` layered) are saved to `settings.v8`.
 
 ## Going further: Use settings files from older versions
 

@@ -80,12 +80,12 @@ namespace
                                   lsp, map, format, preview, print, rechecks_window, substitute,
                                   lines, global, display_language, wrapscan, stopped, indent,
                                   delmarks, restore_window, reads_restore_window, window_path,
-                                  whichwrap, view] = result;
+                                  whichwrap, view, unapplied, read] = result;
     return !tab.has_value() && !palette.has_value() && !document.has_value() &&
            !window.has_value() && !window_path.has_value() && !resize.has_value() &&
            !line.has_value() && !map.has_value() && !preview.has_value() && !print.has_value() &&
            !substitute.has_value() && !lines.has_value() && !global.has_value() &&
-           !stopped.has_value() && !delmarks.has_value() && !view.has_value();
+           !stopped.has_value() && !delmarks.has_value() && !view.has_value() && !read.has_value();
 }
 
 // 面が打った行を候補として出すか（#1527）。Ex の入力行と同じ評価が受け、答えが設定の族だけのとき。
@@ -98,16 +98,25 @@ namespace
     return result.has_value() && settings_only(result.value());
 }
 
-[[nodiscard]] CommandChoice choice_of(std::string command)
+// 候補の字（command）が「=」で終わり値を待つ形か。名前の一覧は持たず、字から決める（D161）。
+[[nodiscard]] bool awaits_value(std::string_view command) noexcept
+{
+    return command.ends_with('=');
+}
+
+// query は面の入力行の字（`:` を除く）。候補の字と同じなら、その候補はもう差し込んである（または
+// 打った行そのものなので）確定で実行する（空の値にしたい人の道・D161）。
+[[nodiscard]] CommandChoice choice_of(std::string command, std::string_view query = {})
 {
     // 打った値（`set guifont=…`）の候補は入力行の上限まで長くなるので、名前の欄は 1 行に切る
     // （実行する命令は command の全文・#1568）。
     auto label = clipped_display_text(command).value();
-    // 値の無い候補（`set fontsize=` `set guifont=` `set scrolloff=` `set ft=`）のうち、空の値を
-    // Ex が受けないものは、選ぶと入力欄をその文字に置き換えて面を開いたままにする（#1527）。空の
-    // 値に意味がある `set clipboard=` `set root=` はそのまま実行する。
-    const auto kind = command.ends_with('=') && !offered(command) ? CommandChoiceKind::fill
-                                                                  : CommandChoiceKind::execute;
+    // 値を取る候補（`=` で終わる物: `set fontsize=` `set guifont=` `set scrolloff=` `set ft=`
+    // `set root=` `set clipboard=` など）は、選ぶと実行せず入力欄をその文字に置き換えて面を開いた
+    // ままにする（#1527・#2218・D161）。空の値を実行して設定が消えるのを避けるため。入力行の字が
+    // 候補と同じ（差し込んだ後の確定・打った行）で、空の値を Ex が受けるときだけ実行する。
+    const bool runs = !awaits_value(command) || (command == query && offered(command));
+    const auto kind = runs ? CommandChoiceKind::execute : CommandChoiceKind::fill;
     return CommandChoice{std::move(label), std::move(command), kind, std::nullopt,
                          std::nullopt,     std::nullopt,       {}};
 }
@@ -117,7 +126,7 @@ namespace
 [[nodiscard]] std::vector<CommandChoice> font_choices(std::string_view query,
                                                       const CommandLine &input)
 {
-    std::vector<CommandChoice> choices{choice_of(std::string(query))};
+    std::vector<CommandChoice> choices{choice_of(std::string(query), query)};
     // 生成した字の値（FontValueCandidates）の行に見せる印を付ける。補完の列はその値を同じ順で
     // 後ろに持つので、並べて照らす（ADR 0150 の 2026-12-01 の追補の決定 3）。
     const auto generated = font_value_candidates(query, input.fonts());
@@ -128,7 +137,7 @@ namespace
         next += previews ? 1 : 0;
         if (command != query)
         {
-            choices.push_back(choice_of(std::move(command)));
+            choices.push_back(choice_of(std::move(command), query));
             choices.back().previews = previews;
         }
     }
@@ -405,11 +414,11 @@ template <std::ranges::sized_range Positions>
         const auto score = command_score(query, command);
         if (score.has_value() && score.value() == 0)
         {
-            choices.push_back(choice_of(std::move(command)));
+            choices.push_back(choice_of(std::move(command), query));
         }
         else if (score.has_value())
         {
-            matches.push_back(CommandMatch{choice_of(std::move(command)), score.value()});
+            matches.push_back(CommandMatch{choice_of(std::move(command), query), score.value()});
         }
     }
     std::sort(matches.begin(), matches.end(), before);
@@ -463,11 +472,11 @@ std::vector<CommandChoice> palette_choices(const CommandLine &input)
     auto choices = ranked_choices(query, input.catalog());
     if (choices.empty() && query.starts_with("colorscheme "))
     {
-        return {choice_of(std::string(query))};
+        return {choice_of(std::string(query), query)};
     }
     if (typed_command(query, choices))
     {
-        choices.insert(choices.begin(), choice_of(std::string(query)));
+        choices.insert(choices.begin(), choice_of(std::string(query), query));
     }
     for (auto &choice : choices)
     {

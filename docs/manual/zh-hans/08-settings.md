@@ -57,7 +57,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | “Vim”模式 | 在 NORMAL 下按 `:`，窗口底部会显示 `:`。接着输入 `set ignorecase` 这样的内容并按 `Enter`。 |
 | “标准”模式 | 按 `Ctrl+P` 后输入 `:`，会显示命令列表。接着输入 `set ignorecase` 这样的内容，列表会缩小范围，然后按 `Enter`。 |
 
-`Ctrl+P` 的 `:` 列表在“Vim”模式下也可以使用。即使没有记住所有命令，只要输入 `:set`，就会列出可用的命令。`:set scrolloff=3` 这样带值的命令，也可以直接输入并按 `Enter` 使用。
+`Ctrl+P` 的 `:` 列表在“Vim”模式下也可以使用。即使没有记住所有命令，只要输入 `:set`，就会列出可用的命令。`:set scrolloff=3` 这样带值的命令，也可以直接输入并按 `Enter` 使用。以 `=` 结尾的候选（需要值的设置，例如 `:set root=` 和 `:set clipboard=`）只在列表中选中时不会执行，而是把这段文字放进输入行，光标停在 `=` 之后。输入值后按 `Enter` 执行；想让值为空时，直接再按一次 `Enter`。
 
 - 在“Vim”模式的 `:` 行中，可以用 `Tab`、`Shift+Tab` 补全命令和主题名称。按 `Esc` 取消输入。
 - 像 `:set ignorecase?` 这样在末尾加 `?`，会显示当前值。
@@ -137,6 +137,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在“Vim”模式下，INSERT 中 `Tab` 和 `Backspace` 停止的宽度（0 表示不使用，负值跟随 `shiftwidth`，1.4.0 起） | `:set softtabstop=4`（`sts`） | 无 | `0` |
 | 在“Vim”模式下，选择在行首、行尾移到相邻行的键（1.4.0 起） | `:set whichwrap=b,s`（`ww`） | 无 | `b,s` |
 | 在“Vim”模式的复制和粘贴中使用 Windows 剪贴板 | `:set clipboard=unnamed`、`:set clipboard=`（关闭） | Vim 复制粘贴使用 Windows 剪贴板 | 开启（1.4.0 起） |
+| 在“Vim”模式下，在状态栏右侧显示未完成的按键和 VISUAL 选区的大小（*new in 1.5.0*） | `:set showcmd`（`sc`）、`:set noshowcmd` | 显示未完成的按键 | 开启 |
 | 在行尾淡色显示补全列表中按 `Tab` 将插入的文字（1.4.0 起） | `:set ghosttext`、`:set noghosttext` | 幽灵文本 | 开启 |
 | 开始输入名称时打开补全列表（“标准”模式，语言服务器运行的文档；注释和字符串中不打开，1.4.0 起） | `:set quicksuggest`、`:set noquicksuggest` | 输入时补全 | 开启 |
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set quicksuggestvim`、`:set noquicksuggestvim` | 输入时补全（Vim） | 关闭 |
@@ -144,7 +145,13 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 将语言服务器补全的代码片段作为待填位置插入，用 `Tab` 和 `Shift+Tab` 在位置之间移动（1.4.0 起） | `:set snippets`、`:set nosnippets` | 补全代码片段 | 开启 |
 | 光标前的词与自定义代码片段的 prefix 相同时，按 `Tab` 展开（“标准”模式，1.4.0 起） | `:set snippettab`、`:set nosnippettab` | 用 Tab 展开代码片段 | 开启 |
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set snippettabvim`、`:set nosnippettabvim` | 用 Tab 展开代码片段（Vim） | 关闭 |
+| 在 HTML、XML、PHP 中用按键（“标准”模式的 `Tab` 和 `Ctrl+E`、“Vim”模式 INSERT 中的 `Ctrl+Y ,`）展开 Emmet 缩写。关闭后仍可从 `F1` 列表展开（*new in 1.5.0*） | `:set emmet`、`:set noemmet` | 用按键展开 Emmet | 开启 |
+| 在“标准”模式下也用 `Tab` 展开。关闭后按键只有 `Ctrl+E`（*new in 1.5.0*） | `:set emmettab`、`:set noemmettab` | 用 Tab 展开 Emmet | 开启 |
+| 在 Markdown 文档中也用按键展开（*new in 1.5.0*） | `:set emmetmarkdown`、`:set noemmetmarkdown` | 在 Markdown 中使用 Emmet | 关闭 |
+| `Tab` 只展开行首或 `>` 之后的元素名、别名和含符号的缩写（*new in 1.5.0*） | `:set emmetstrict`、`:set noemmetstrict` | 严格的 Emmet Tab | 关闭 |
+| 显示补全列表时，含符号的缩写（如 `ul>li`）之后的 `Tab` 展开 Emmet（*new in 1.5.0*） | `:set emmetfirst`、`:set noemmetfirst` | Emmet 优先于补全 | 关闭 |
 | 确认补全时，一并应用候选附带的其他编辑（例如文件开头的 import），撤销一次即可一起撤回。关闭时，带有其他编辑的候选不出现在列表中（1.4.0 起） | `:set autoimport`、`:set noautoimport` | 补全自动导入 | 开启 |
+| 其他应用改写了文件且没有未保存的更改时，不询问直接重新载入；关闭时保存仍会询问（1.4.0 起） | `:set autoread`、`:set noautoread` | 重新载入外部更改 | 开启 |
 
 这里列出的设置会保存，下次启动时仍然有效。但以下 3 个设置不会保存，下次启动时会恢复为默认值。
 
@@ -152,7 +159,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `incsearch`
 - `wrapscan`
 
-- 以下 8 个设置（`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`autoimport`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim` 和 `snippettabvim` 在开启时写入。
+- 以下 15 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`emmet`、`emmettab`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`autoimport`、`autoread`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim`、`snippettabvim`、`emmetmarkdown`、`emmetstrict`、`emmetfirst` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。
@@ -176,12 +183,46 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - 如果在全屏期间拔下了原来的显示器或降低了分辨率，导致原来的位置和大小无法放入屏幕，恢复时窗口会以默认大小显示在当前屏幕的中央。
 - 在全屏状态下关闭窗口时，会记住进入全屏之前的位置和大小。下次启动不会以全屏开始。
 
+## Zen 模式
+
+- 在 `F1` 的列表中选择“切换 Zen 模式”（“标准”模式和“Vim”模式均可），会隐藏标签栏、状态栏、行号、资源管理器和缩略图，并将正文以 80 列的宽度显示在窗口中央。窗口较窄时，宽度为左右各留少许空白后的宽度。
+- 底部只保留一行小字：Vim 模式下的模式名、光标所在行（“第 5 行”）以及录制宏时的标记。行号右侧显示文档的字数（“2,184 字”，不计换行）。超过 1 MiB 的文档不显示字数。保存、搜索命中等提示，以及 `:` 和 `/` 的输入行，也显示在同一位置。
+- 再次选择“切换 Zen 模式”，或连续按两次不起作用的 `Esc`，即可恢复（Vim 模式下为没有等待中命令的 NORMAL 的 `Esc`，“标准”模式下为没有选择时的 `Esc`。中间按了其他键或点击鼠标，会重新计数）。按住 `Esc` 时的自动连按不算作第二次。退出 INSERT 的 `Esc` 也不计数，因此在 INSERT 中连续按两次 `Esc` 仍保持 Zen 模式。
+- 窗口分为两栏时，只显示正在操作的一栏。恢复后仍保持分栏。只显示 Markdown 预览时，预览以同样的宽度显示。
+- 隐藏期间，资源管理器和缩略图的设置不会改变。恢复后照原样显示。Zen 模式下，移到资源管理器的 `Ctrl+Shift+E` 也不起作用。
+- 拖动窗口上端（原标签栏的高度）可以移动窗口。关闭和最大化请使用 `Alt+F4`、`Win+↑`，或先退出 Zen 模式。
+- Zen 模式与全屏（`F11`）分别切换。两者同时使用时，正文显示在整个显示器的中央。
+- Zen 模式不会保存。下次启动总是以通常的布局开始。
+
 ## 设置的保存
 
 - 在“设置”中更改的设置，会在关闭“设置”时保存。
 - 用 `:set` 或 `:colorscheme` 更改的设置，会当场保存。
 - 无法保存时，会显示一行消息。如果在关闭“设置”时未能保存，会在关闭窗口时再次保存。
 - 设置保存在 `%LOCALAPPDATA%\NeNeNib` 中的 `settings.v8` 中。其位置在“安装与首次启动”一章的末尾说明。
+
+## 手写的自定义文件 `.nibrc` *new in 1.5.0*
+
+放一个文本文件，写上与 `:set`、`:map` 在 `:` 后输入的相同的行，NeNe Nib 每次启动时都会把它叠加在设置之上（用法接近 Vim 的 `vimrc`）。
+
+- 位置是 `%USERPROFILE%\.nibrc`（用户文件夹的正下方）。只有它不存在时，才读取 `%USERPROFILE%\.config\nib\nibrc`。两者都存在时，只读取用户文件夹正下方的那一个。
+- 每行写一个命令，与在 `:` 后输入的形式相同。行首的 `:` 可有可无。
+
+```vim
+" 以 " 开头的行是注释
+set nowrap
+set scrolloff=5
+set sw=4 et
+colorscheme desert
+let mapleader=","
+nnoremap <leader>w :w<CR>
+```
+
+- 可以写 `set`、`colorscheme`、`map` 系列（`nnoremap` 等）和 `let mapleader` 的行。每个打开的文档各自的值（如 `fileformat`）、是否记住窗口（`restorewindow`）以及 `w`、`q` 等命令不能写。
+- 只在启动时读取一次，在显示第一个画面之后、处理任何按键之前读取。运行期间修改文件，要到下次启动才生效。
+- 有错误的行会被跳过，其余的行照常生效。状态栏会显示第一个出错的行号、原因（有相近的名称时会提示）以及另外跳过的行数。
+- 编码为 UTF-8（可以带 BOM；换行用 CRLF 或 LF 都可以）。大小上限为 64 KiB。
+- 启动时既不改写 `settings.v8` 也不改写 `.nibrc`。启动后用 `:set` 或“设置”更改设置时，会把当时生效的值（包括 `.nibrc` 叠加的值）保存到 `settings.v8`。
 
 ## 深入了解：设置文件与旧版本
 

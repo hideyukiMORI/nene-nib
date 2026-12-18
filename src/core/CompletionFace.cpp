@@ -58,7 +58,8 @@ CompletionFaceLayout completion_face_layout(const CompletionFaceRequest &request
                                 rows,
                                 above,
                                 request.detailed,
-                                dpi};
+                                dpi,
+                                std::max(request.kind_width, 0)};
 }
 
 std::optional<std::size_t> completion_face_hit(const CompletionFaceLayout &layout, std::int32_t x,
@@ -86,15 +87,15 @@ LayoutRect completion_face_mark(const CompletionFaceLayout &layout, std::size_t 
 {
     const auto row = completion_face_row(layout, index);
     const auto left = row.left + to_pixels(completion_face_padding_dips, layout.dpi);
-    return LayoutRect{left, row.top, left + to_pixels(completion_face_mark_dips, layout.dpi),
-                      row.bottom};
+    return LayoutRect{left, row.top, left + layout.kind_width, row.bottom};
 }
 
 LayoutRect completion_face_label(const CompletionFaceLayout &layout, std::size_t index) noexcept
 {
     const auto row = completion_face_row(layout, index);
     const auto padding = to_pixels(completion_face_padding_dips, layout.dpi);
-    const auto left = row.left + padding + to_pixels(completion_face_mark_dips, layout.dpi);
+    const auto left = row.left + padding + layout.kind_width +
+                      to_pixels(completion_face_kind_gap_dips, layout.dpi);
     // 補足の欄があるときの名前は、補足の無い面と同じ幅まで（広げた分が補足の欄）。
     const auto right = layout.detailed
                            ? row.left + to_pixels(completion_face_width_dips, layout.dpi) - padding

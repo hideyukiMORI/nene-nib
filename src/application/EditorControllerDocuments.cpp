@@ -20,10 +20,12 @@
 #include "ExDocumentVerb.hpp"
 #include "ExFormatRequest.hpp"
 #include "ExLanguageRequest.hpp"
+#include "ExReadRequest.hpp"
 #include "ExResult.hpp"
 #include "ExSyntaxRequest.hpp"
 #include "FileHistory.hpp"
 #include "FileHistoryEdit.hpp"
+#include "FileIdentity.hpp"
 #include "Language.hpp"
 #include "LanguageTable.hpp"
 #include "LineEndingConversion.hpp"
@@ -36,6 +38,7 @@
 #include "PrintJob.hpp"
 #include "PrintPages.hpp"
 #include "QuantityText.hpp"
+#include "ReadLines.hpp"
 #include "ReadingTarget.hpp"
 #include "SaveGuard.hpp"
 #include "SaveState.hpp"
@@ -44,6 +47,7 @@
 #include "SessionEnd.hpp"
 #include "SessionTab.hpp"
 #include "SplitLayout.hpp"
+#include "TabMissReason.hpp"
 #include "TabReach.hpp"
 #include "TabRecency.hpp"
 #include "TabTitle.hpp"
@@ -56,6 +60,7 @@
 #include "Utf16.hpp"
 #include "VimMarkEdits.hpp"
 #include "VimState.hpp"
+#include "VimStepSource.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -73,37 +78,17 @@
 
 namespace nenenib::application
 {
+using detail::ex_write_failure;
 using detail::line_within;
 using detail::named_line;
 using detail::named_notice;
+using detail::parked_identity;
 using detail::parked_path;
 
 namespace
 {
 // 開く本文の上限（ADR 0159 の決定 7）。値の正本は core の 1 か所。
 constexpr std::size_t maximum_file_bytes = core::maximum_document_bytes;
-
-[[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept
-{
-    switch (failure)
-    {
-    case FileFailure::already_exists:
-        return "E13: File exists";
-    case FileFailure::unencodable:
-        return "Could not write: text cannot be represented in this encoding";
-    case FileFailure::not_found:
-    case FileFailure::access_denied:
-    case FileFailure::unreadable:
-    case FileFailure::unwritable:
-    case FileFailure::too_large:
-    case FileFailure::too_large_to_decode:
-    case FileFailure::undecodable:
-    case FileFailure::unsupported_utf32:
-    case FileFailure::insufficient_memory:
-        return "Could not write file";
-    }
-    std::unreachable();
-}
 
 // 帯の 1 本ぶんの覚える値（ADR 0059 の決定 1）。パスの無いタブ（無題）は値なし（D9）。未保存の
 // 変更があってもパスがあれば入る。カーソルは行と桁、画面の位置は先頭の行。
@@ -622,6 +607,8 @@ bool EditorController::refuse_modified_quit()
 // `:qa` は未保存のタブが 1 つでもあれば閉じずに断る（`:q` が未保存の今のタブで断るのと同じ形・
 // #2190）。名指すのは Vim の check_changed_any と同じく今のタブを先に、無ければ帯の左から最初の
 // 未保存のタブで、文は Vim の E162（名前の無いタブは Vim の buf_spname と同じ `[No Name]`）。
+// 名指したタブが今のタブでなければ、Vim と同じくそのタブへ切り替える（#2202・vim.exe 9.1 で
+// 確かめた・切り替えは reach_tab を通る SwitchTab の 1 本）。
 bool EditorController::refuse_unsaved_tabs()
 {
     const std::vector<DocumentView> tabs = documents();
@@ -632,6 +619,10 @@ bool EditorController::refuse_unsaved_tabs()
     {
         return false;
     }
+    if (unsaved.value() != state_.active_tab())
+    {
+        accept(SwitchTab{unsaved.value()});
+    }
     const auto &path = tabs.at(unsaved.value()).path;
     const std::string name = path.has_value() ? std::string(path.value().text()) : "[No Name]";
     reject(core::DisplayText::parse("E162: No write since last change for buffer \"" + name + "\"")
@@ -639,22 +630,12 @@ bool EditorController::refuse_unsaved_tabs()
     return true;
 }
 
-// `:qa` `:qa!`（#2190）。脇のタブを右から閉じ（アクティブな文書は動かず、まだ読んでいないタブも
-// 読まない）、残ったアクティブなタブは窓を閉じる印を立てる（`:q` を最後のタブまで続けたのと同じ
-// CloseTab の道・D22）。全面プレビューと 2 枠も一緒に閉じる。
-void EditorController::close_every_tab()
+// `:qa` `:qa!` `:wqa` `:xa`（#2190・#2202）。タブは閉じず、× で窓を閉じたときと同じ道で閉じる
+// 頼みを 1 意図だけ立てる（施主決定 D160 の 1・次の起動でタブが戻る・まだ読んでいないタブも
+// 読まない）。全面プレビューと 2 枠も窓と一緒に閉じる。
+void EditorController::quit_window(WindowQuit quit)
 {
-    while (state_.tab_count() > 1)
-    {
-        const std::size_t count = state_.tab_count();
-        const std::size_t last = count - 1;
-        accept(CloseTab{state_.active_tab() == last ? last - 1 : last});
-        if (state_.tab_count() == count)
-        {
-            return;
-        }
-    }
-    accept(CloseTab{state_.active_tab()});
+    state_ = state_.with_window_quit(quit);
 }
 
 // 保存・終了の命令の今のタブを閉じる前の段（ADR 0066）。今のタブを閉じに進むときだけ真で、保存の
@@ -679,16 +660,27 @@ bool EditorController::document_request_closes(const core::ExDocumentRequest &re
     case core::ExDocumentVerb::quit_all:
         if (!refuse_unsaved_tabs())
         {
-            close_every_tab();
+            quit_window(WindowQuit::checked);
         }
         return false;
     case core::ExDocumentVerb::quit_all_force:
-        close_every_tab();
+        quit_window(WindowQuit::discarding);
         return false;
     // `:e!`（ADR 0202 の決定 5）。変更を捨てるかを聞く箱は ui
     // が出すので、一覧から選んだときと同じく 操作を頼む（ADR 0078）。
     case core::ExDocumentVerb::reload:
         state_ = state_.with_operation_request(core::EditorOperation::reload_document);
+        return false;
+    // `:checktime`（ADR 0202 の決定 8・段 2）。窓が前面に戻ったときと同じ確かめを裏で頼む。
+    case core::ExDocumentVerb::check_outside:
+        accept(CheckOutsideChanges{});
+        return false;
+    // `:wa` `:wqa` `:xa`（#2202）。閉じるのも write_tabs の中（残りが無いときだけ）。
+    case core::ExDocumentVerb::write_tabs:
+        static_cast<void>(write_tabs(SaveEveryTab{.vim_messages = true}));
+        return false;
+    case core::ExDocumentVerb::write_quit_tabs:
+        static_cast<void>(write_tabs(SaveEveryTab{.quit = true, .vim_messages = true}));
         return false;
     case core::ExDocumentVerb::quit:
     case core::ExDocumentVerb::quit_force:
@@ -783,40 +775,118 @@ EditorController::source_parts(std::string source, core::TextEncoding encoding, 
     return std::vector<std::string_view>{held};
 }
 
-std::expected<std::optional<FileStamp>, FileFailure>
-EditorController::write_document(const SaveDocument &intent)
+std::expected<WrittenFile, FileFailure> EditorController::write_document(const SaveDocument &intent)
+{
+    return write_text(state_.text(), state_.document(), intent);
+}
+
+std::expected<WrittenFile, FileFailure> EditorController::write_text(const core::TextBuffer &text,
+                                                                     const Document &document,
+                                                                     const SaveDocument &intent)
 {
     std::string held;
-    const auto parts =
-        encoded_parts(state_.text(), intent.encoding,
-                      save_line_ending_of(state_.document(), state_.text().line_ending()), held);
+    const auto parts = encoded_parts(text, intent.encoding,
+                                     save_line_ending_of(document, text.line_ending()), held);
     if (!parts)
     {
         return std::unexpected(parts.error());
     }
-    return ports_.files.write(intent.path, parts.value(), intent.mode);
+    return ports_.files.write(intent.path, parts.value(), intent.mode, WriteNaming::wanted);
 }
 
-// 同じファイルを開いているタブの帯の位置（決定 5 の (a)）。比べ方は FilePort が OS の規則で決める。
+// 同じファイルを開いているタブの帯の位置（決定 5 の (a)）。経路の文字列だけで比べる（読む前の
+// 道・読まずに答える道）。読んだ実体の名前が手元に在る道は document_tab_of を呼ぶ。
 std::optional<std::size_t> EditorController::open_tab_of(const core::FilePath &path) const
 {
-    const auto &active = state_.document().path;
-    if (active.has_value() && ports_.files.same_file(active.value(), path))
+    return document_tab_of(path, std::nullopt, std::nullopt);
+}
+
+// 同じ文書か（ADR 0056 の決定 5 と 2026-12-18 の追補・#2352）。経路の文字列が同じ（FilePort::
+// same_file）か、両方が実体の名前を持ち、2 つの最終の実パスが同じ（同じ same_file）。着地・
+// 開いているかの判定・言語サーバーの当て先はどれもこの 1 本を読む。
+bool EditorController::same_document(const std::optional<core::FilePath> &tab_path,
+                                     const std::optional<FileIdentity> &tab_identity,
+                                     const core::FilePath &path,
+                                     const std::optional<FileIdentity> &identity) const
+{
+    if (tab_path.has_value() && ports_.files.same_file(tab_path.value(), path))
+    {
+        return true;
+    }
+    return tab_identity.has_value() && identity.has_value() &&
+           ports_.files.same_file(tab_identity.value().final_path, identity.value().final_path);
+}
+
+// 同じ文書を開いているタブの帯の位置（same_document の 1 本）。skipped の位置は見ない（まだ読んで
+// いなかったタブを読んだときの自分）。まだ読んでいないタブは経路だけで当たる（ADR 0059 の決定 4）。
+std::optional<std::size_t>
+EditorController::document_tab_of(const core::FilePath &path,
+                                  const std::optional<FileIdentity> &identity,
+                                  std::optional<std::size_t> skipped) const
+{
+    const auto same = [&](const std::optional<core::FilePath> &other_path,
+                          const std::optional<FileIdentity> &other_identity, std::size_t position)
+    { return position != skipped && same_document(other_path, other_identity, path, identity); };
+    if (same(state_.document().path, state_.document().identity, state_.active_tab()))
     {
         return state_.active_tab();
     }
     const auto &parked = state_.parked();
     for (std::size_t index = 0; index < parked.size(); ++index)
     {
-        const std::optional<core::FilePath> other =
-            std::visit([](const auto &value) { return parked_path(value); }, parked.at(index));
-        if (other.has_value() && ports_.files.same_file(other.value(), path))
+        // 脇の束は帯の位置からアクティブを抜いた順。アクティブより右は 1 つずれる。
+        const std::size_t position = index < state_.active_tab() ? index : index + 1;
+        const std::optional<core::FilePath> other_path =
+            std::visit([](const auto &value) -> std::optional<core::FilePath>
+                       { return parked_path(value); }, parked.at(index));
+        const std::optional<FileIdentity> other_identity =
+            std::visit([](const auto &value) -> std::optional<FileIdentity>
+                       { return parked_identity(value); }, parked.at(index));
+        if (same(other_path, other_identity, position))
         {
-            // 脇の束は帯の位置からアクティブを抜いた順。アクティブより右は 1 つずれる。
-            return index < state_.active_tab() ? index : index + 1;
+            return position;
         }
     }
     return std::nullopt;
+}
+
+void EditorController::tell_same_file(std::size_t position)
+{
+    const auto path = detail::tab_path_at(state_, position);
+    if (!path.has_value())
+    {
+        return;
+    }
+    state_ = state_.with_command_message(
+        ui_notice(core::UiMessage::notice_same_file_open, {path.value().text()}));
+}
+
+// `:[line]r {file}`（#2320・#2193 の段 3）。ファイル名は `:tabedit {file}` と同じく port が解き、
+// 読みと復号は `:e!` と同じ read_now（開く道と同じ読みの port と判定・復号の 1 本）。読みが裏へ
+// 回る大きさ（64 MiB 超）は `:e!` と同じくまだ読まない。読めないファイルは一覧から開けなかったとき
+// と同じ 1 行の知らせ。本文は LF に写して engine の 1 歩へ渡し、文書の改行の形へ戻すのは効果を
+// 写す道（貼り付けと同じ・D19）。
+std::optional<core::VimRepeatFailure>
+EditorController::read_lines_from(const core::ExReadRequest &request)
+{
+    const auto resolved = ports_.files.resolve(request.path);
+    const core::FilePath path = resolved.has_value() ? resolved.value() : request.path;
+    auto read = read_now(path);
+    if (!read.has_value())
+    {
+        reject(ui_notice(core::UiMessage::notice_read_too_large));
+        return core::VimRepeatFailure::refused;
+    }
+    if (!read.value())
+    {
+        reject(unreached_message(path, 0, state_.display_language()));
+        return core::VimRepeatFailure::refused;
+    }
+    const core::TextBuffer &text = read.value().value().text;
+    std::string body = text.line_ending() == core::LineEnding::lf
+                           ? text.text()
+                           : core::line_endings_converted(text.text(), core::LineEnding::lf);
+    return stepped_vim(VimStepSource{ReadLines{request, std::move(body)}});
 }
 
 // 何も書いていない無題（決定 5 の (b)）。やり直しも含めて編集が 1 つも無いこと。
@@ -1050,14 +1120,24 @@ std::optional<std::size_t> EditorController::tab_position_of(AutosaveId tab) con
 void EditorController::open_read(const core::FilePath &path, OpenedDocument opened,
                                  OpenedAs opened_as)
 {
+    identify_landing(path, opened.identity);
     const auto open = open_tab_of(path);
     if (open.has_value())
     {
         reach_open_tab(open.value(), opened_as);
         return;
     }
+    // 別の綴りの同じファイル（ADR 0056 の 2026-12-18 の追補）。読んだ本文は捨て、そのタブへ移って
+    // 1 行知らせる。移った先の本文・undo・未保存は変えない。
+    const auto same = document_tab_of(path, opened.identity, std::nullopt);
+    if (same.has_value())
+    {
+        reach_open_tab(same.value(), opened_as);
+        tell_same_file(same.value());
+        return;
+    }
     state_ = state_.with_composition(std::nullopt);
-    Document document = opened_record(path, opened.encoding, opened.text, opened.stamp);
+    Document document = opened_record(path, opened);
     // プレビューのタブがあれば置き換える（ADR 0179 の決定 3-2）。前の文書は閉じる道で外れるが、
     // 使う人が閉じたのではないので履歴に書かない（決定 5）。
     if (opened_as == OpenedAs::transient && state_.transient().has_value())
@@ -1187,6 +1267,10 @@ void EditorController::answer_unopened(const core::FilePath &path, FileFailure f
 // なら開く要求だけ（使う人の新しい開く意図）、そうでなければタブの読みも（EndSession）。
 void EditorController::cancel_readings(bool only_opens)
 {
+    if (!only_opens)
+    {
+        cancel_outside_reads(true);
+    }
     std::vector<DocumentReading> kept;
     for (const DocumentReading &reading : state_.readings())
     {
@@ -1229,6 +1313,10 @@ void EditorController::cancel_closed_tab_reads()
 // 留めた結果を採る。読み込み中の要求が無ければ欄を 1 つ読むだけで抜ける。
 void EditorController::follow_reads()
 {
+    // 外の変更の比べの読み（ADR 0202 の決定 4・段 2）。アクティブが unverified なら頼み（切り替えた
+    // 先もここ）、留めた答えを採る。頼む物も留めた物も無ければ欄を読むだけで抜ける。
+    request_outside_read();
+    settle_outside_reads();
     if (state_.readings().empty())
     {
         return;
@@ -1242,9 +1330,13 @@ void EditorController::collect_reads()
     const AutosaveId active = state_.autosave_ids().at(state_.active_tab());
     for (DocumentReadOutcome &outcome : ports_.reads.collect())
     {
-        adopt_read(std::move(outcome));
+        if (!took_outside_outcome(outcome))
+        {
+            adopt_read(std::move(outcome));
+        }
     }
     settle_reads();
+    settle_outside_reads();
     // 読み終えたタブへ切り替えたら、前の文書の Vim の先頭の判定を捨てる（#1374）。
     if (state_.autosave_ids().at(state_.active_tab()) != active)
     {
@@ -1328,6 +1420,10 @@ void EditorController::accept(const SaveDocument &intent)
 {
     // 外の変更の確かめ（ADR 0202 の決定 6）。問いを立てたら書かない（ui が聞いて答えを送る）。
     // 問いの答えが別のタブに届いたら何もしない（#2166 のレビュー m1）。
+    if (intent.answering.has_value())
+    {
+        answer_miss_ = std::nullopt;
+    }
     if (answers_other_tab(intent.answering) || !guarded_save(intent))
     {
         return;
@@ -1335,6 +1431,12 @@ void EditorController::accept(const SaveDocument &intent)
     const auto saved = save_document(intent);
     if (!saved)
     {
+        // 問いの答えの上書きが書けなかった理由は、すべてのタブを書く続きの文にも使う（#2202）。
+        if (intent.answering.has_value())
+        {
+            answer_miss_ = saved.error() == FileFailure::unencodable ? TabMissReason::unencodable
+                                                                     : TabMissReason::unwritten;
+        }
         fail(saved.error());
     }
 }
@@ -1471,9 +1573,17 @@ TabReach EditorController::loaded_tab(std::size_t position,
         return TabReach::dropped;
     }
     OpenedDocument opened = std::move(document).value();
-    Document record = opened_record(tab.path, opened.encoding, opened.text, opened.stamp);
+    Document record = opened_record(tab.path, opened);
     state_ = state_.with_loaded(position,
                                 reached_bundle(std::move(opened.text), std::move(record), tab));
+    // 読んだら、ほかの読んであるタブと同じ実体かを見る（ADR 0056 の 2026-12-18 の追補）。タブは
+    // 畳まず（復元でタブが勝手に消えない）、1 行だけ知らせる。2 つのタブの保存は書く直前の確かめ
+    // （ADR 0202・#2351）が守る。
+    const auto same = document_tab_of(tab.path, opened.identity, position);
+    if (same.has_value())
+    {
+        tell_same_file(same.value());
+    }
     return TabReach::reached;
 }
 

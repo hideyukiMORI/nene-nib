@@ -286,7 +286,14 @@ void verify_setting()
                    std::vector<std::string>{"a", "b", "minimap"},
            "other feature names keep their order");
     // `minimap!` は反転として受ける（#1525・ExSettingsTests の verify_ex_set_toggle）。
-    expect(!core::evaluate_ex("set mm", defaults, core::Appearance::dark).has_value(),
+    // `mm` は Vim の `maxmem` の短い名前（ADR 0207 の inert・名前だけは問い）。受けて 1
+    // 行答え、ミニマップの 綴りにはならない（まとめ枝 60・#2336 の表と重ねて直した）。`set
+    // minimapx` は表に無い名前。
+    const auto maxmem = core::evaluate_ex("set mm", defaults, core::Appearance::dark);
+    expect(maxmem.has_value() && !core::minimap_shown(maxmem.value().settings.value_or(defaults)) &&
+               message_of(maxmem).find("maxmem") != std::string::npos,
+           "mm is Vim's maxmem, not a spelling of minimap");
+    expect(!core::evaluate_ex("set minimapx", defaults, core::Appearance::dark).has_value(),
            "other spellings are refused");
 }
 

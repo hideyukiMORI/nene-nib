@@ -12,7 +12,9 @@
 #include "DisplayText.hpp"
 #include "EasyMotionLabels.hpp"
 #include "EditHistory.hpp"
+#include "EditorFeature.hpp"
 #include "ExResult.hpp"
+#include "FeatureCosts.hpp"
 #include "FolderBatch.hpp"
 #include "FolderProgress.hpp"
 #include "FontValueCandidates.hpp"
@@ -51,6 +53,7 @@
 #include "VimMarkEdits.hpp"
 #include "VimMode.hpp"
 #include "VimSearch.hpp"
+#include "VimShownCommand.hpp"
 #include "VimStep.hpp"
 #include "VimVisualRange.hpp"
 #include "VimWantedColumn.hpp"
@@ -257,7 +260,10 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // プレビューの間も通さない）。選んだ文字の掴み（HoldText・DragText・DropText・CancelTextDrag・
 // #2186）もマウスの使う人の操作の側で、どちらにも書かない。スニペットのフォルダを開く・読み直す
 // 操作（OpenSnippetFolder・ReloadSnippets・ADR 0205）も使う人の操作の側で、どちらにも書かない
-// （読んだ結果を届けるのは合図の WorkCompleted）。
+// （読んだ結果を届けるのは合図の WorkCompleted）。Zen の出入り（ToggleZen・ADR 0208）も使う人の
+// 操作の側で、どちらにも書かない。起動で `.nibrc` を 1 回読む合図（ReadNibrc・ADR 0206 の決定 3・
+// #2373）は使う人の操作ではないので、is_signal の 1 本を経て歩きを続け、begin_intent でも知らせを
+// 消さない（読んだ知らせはこの意図が立てる）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||
@@ -674,12 +680,18 @@ void EditorController::settle_after()
 
 // 写す前の片付け（begin_intent の後）。設定の面は面を開いたまま受ける意図でなければ閉じて保存する
 // （保存の失敗の知らせを begin_intent が消さない順）。`:s///c` の問いは答えでない意図の前に `q` と
-// 同じに終える（ADR 0168 の決定 6・入口の 1 か所）。apply の長さの上限のため分けた。
+// 同じに終える（ADR 0168 の決定 6・入口の 1 か所）。Zen の Esc の数え（ADR 0208 の決定 7）も
+// ここ。apply の長さの上限のため分けた。
 void EditorController::settle_before(const EditorIntent &intent)
 {
     close_settings_before(intent);
     settle_pending_keys(intent);
     end_question_before(intent);
+    // Zen の間の Esc を数える（ADR 0208 の決定 7）。Zen でない道は真偽 1 つの読みだけ。
+    if (zen_ == core::ZenMode::on)
+    {
+        note_zen_escape(intent);
+    }
 }
 
 // 写す前に、意図をまたいで覚えた印のうち、この意図が保たないものを捨てる。上下の移動の狙いの
@@ -690,6 +702,7 @@ void EditorController::settle_before(const EditorIntent &intent)
 void EditorController::forget_unkept_marks(const EditorIntent &intent)
 {
     settle_tab_tip(intent);
+    completion_note_timer_.reset();
     settle_hover(intent);
     // 起動画面の遊びの演出も使う人の操作で止め、意図はそのまま流す（ADR 0203 の決定 5）。
     settle_idle_play_before(intent);
@@ -708,6 +721,12 @@ void EditorController::forget_unkept_marks(const EditorIntent &intent)
     if (!std::holds_alternative<ExplorerKey>(intent) && !not_user_operation(intent))
     {
         static_cast<void>(take_explorer_g());
+    }
+    // Emmet の `Ctrl+Y` の印（#2321 の段 2c）も、打った Vim の鍵（入口で倒す）と使う人の操作でない
+    // 意図のほかで消す（クリック・ホイール・タブの切り替えの後の `,` は字）。
+    if (!std::holds_alternative<VimKeyPress>(intent) && !not_user_operation(intent))
+    {
+        emmet_leader_ = false;
     }
     // 右クリックのメニューも、メニューの意図と使う人の操作でない意図のほかで閉じる（#1051）。
     close_context_menu_before(intent);
@@ -743,6 +762,7 @@ EditorDelivery EditorController::timed(EditorDelivery delivered) const
     delivered.map_timer = map_timer_;
     delivered.tab_tip_timer = tab_tip_timer_;
     delivered.idle_play_timer = idle_play_timer_;
+    delivered.completion_note_timer = completion_note_timer_;
     return delivered;
 }
 
@@ -808,10 +828,11 @@ void EditorController::begin_intent(bool keeps_message)
     // 格子表示を聞く印も同じく 1 意図だけ（ADR 0140 の決定 2）。
     // タブのメニューのまとめて閉じる頼みも同じく 1 意図だけ（ADR 0078 の追補 #1790）。
     // 保存の前の確かめの問いも同じく 1 意図だけ（ADR 0202 の決定 6）。
+    // `:qa` の族の窓を閉じる頼みも同じく 1 意図だけ（#2202）。
     if (state_.last_failure().has_value() || state_.closing() ||
         state_.close_request().has_value() || state_.operation_request().has_value() ||
         state_.tab_sweep_request().has_value() || state_.display_question() ||
-        state_.outside_question().has_value())
+        state_.outside_question().has_value() || state_.window_quit().has_value())
     {
         state_ = state_.with_intent_cleared();
     }
@@ -934,8 +955,11 @@ void EditorController::accept(const RefreshAppearance &)
 void EditorController::accept(const WorkCompleted &)
 {
     collect_autosave();
-    // 開く道の読み（ADR 0159 の決定 9）。今の券の結果だけを採る。
+    // 開く道の読み（ADR 0159 の決定 9）。今の券の結果だけを採る。外の変更の比べの読み（ADR 0202 の
+    // 決定 4）も同じ port から引き分ける。
     collect_reads();
+    // 外の変更の印の答え（ADR 0202 の決定 3・4）。頼んでいなければ呼ばない。
+    collect_outside_checks();
     // エクスプローラーの分は木へ写し、port が空いたら次のフォルダを頼む（ADR 0162 の決定 5）。
     const auto batches = receive_folders();
     request_explorer_folder();
@@ -1321,15 +1345,17 @@ DocumentView EditorController::active_document_view() const
 {
     const auto &document = state_.document();
     const auto save_state = save_state_of(document, state_.history().content_position());
-    return DocumentView{core::tab_title_for(document.path, save_state, state_.display_language()),
-                        document.path, document.encoding, save_state, state_.last_failure()};
+    DocumentView view{core::tab_title_for(document.path, save_state, state_.display_language()),
+                      document.path, document.encoding, save_state, state_.last_failure()};
+    view.disk = document.disk;
+    return view;
 }
 
-core::GuideContext EditorController::guide_context() const noexcept
+core::GuideContext EditorController::guide_context(bool shown) const noexcept
 {
     if (state_.settings().guide == core::GuideVisibility::hidden ||
         state_.command_input().has_value() || state_.command_message().has_value() ||
-        recording_name().has_value() || state_.composition().has_value())
+        recording_name().has_value() || state_.composition().has_value() || shown)
     {
         return core::GuideContext::hidden;
     }
@@ -1338,6 +1364,45 @@ core::GuideContext EditorController::guide_context() const noexcept
         return core::GuideContext::untouched_untitled;
     }
     return core::GuideContext::other;
+}
+
+std::string EditorController::shown_command()
+{
+    if (state_.mode() != core::EditMode::vim || state_.command_input().has_value() ||
+        !core::feature_enabled(state_.settings(), core::EditorFeature::show_command))
+    {
+        return {};
+    }
+    std::string keys = core::vim_shown_keys(state_.vim(), state_.key_map_pending());
+    return keys.empty() ? shown_visual_size() : keys;
+}
+
+std::string EditorController::shown_visual_size()
+{
+    const core::VimState &vim = state_.vim();
+    if (vim.mode == core::VimMode::normal || vim.mode == core::VimMode::insert)
+    {
+        return {};
+    }
+    const AutosaveId document = state_.autosave_ids().at(state_.active_tab());
+    const std::size_t revision = state_.history().revision();
+    if (!shown_size_.has_value() || !(shown_size_.value().document == document) ||
+        shown_size_.value().revision != revision ||
+        !(shown_size_.value().selection == state_.selection()) ||
+        shown_size_.value().mode != vim.mode || shown_size_.value().wanted != vim.wanted_column)
+    {
+        ++shown_sizes_counted_;
+        shown_size_ = ShownSizeMemo{
+            document,           revision,
+            state_.selection(), vim.mode,
+            vim.wanted_column,  core::vim_visual_size(vim, state_.vim_text(), state_.selection())};
+    }
+    return shown_size_.value().size;
+}
+
+std::size_t EditorController::shown_sizes_counted() const noexcept
+{
+    return shown_sizes_counted_;
 }
 
 core::EditorSettings EditorController::shown_settings() const
@@ -1444,6 +1509,7 @@ EditorDelivery EditorController::delivery() const
                              std::nullopt};
     delivered.tab_sweep = state_.tab_sweep_request();
     delivered.outside_question = state_.outside_question();
+    delivered.window_quit = state_.window_quit();
     return delivered;
 }
 
@@ -1528,7 +1594,9 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.language = state_.display_language();
     result.mode_label =
         core::mode_label(result.mode, result.vim_mode, insert_paused(state_), result.language);
-    result.guide = core::operation_guide(guide_context(), result.mode, result.language);
+    result.shown_command = shown_command();
+    result.guide = core::operation_guide(guide_context(!result.shown_command.empty()), result.mode,
+                                         result.language);
     // タブの札（#1789）。札が無いときの分岐はこの 1 つ（shown_tab_tip の入口）。
     result.tab_tip = shown_tab_tip();
     // hover の札（ADR 0190 の決定 6）。答えが無いときの分岐はこの 1 つ（shown_hover の入口）。
@@ -1562,6 +1630,9 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     add_language_server_status(result);
     result.start_screen = start_screen_view();
     result.context_menu = context_menu_view();
+    // 補完の面で選んでいる行の説明の欄は、frame を作るときに選んだ 1 件だけ整える（#2337・答えの
+    // 届いた合図の道も打鍵の道も同じ 1 か所・選んだ行が変わらなければ覚えを使う）。
+    settle_completion_note();
     result.completion = completion_view();
     // ゴーストテキスト（ADR 0200 の決定 2・#2137）。出さないときの分岐は shown_ghost の入口。
     result.ghost = shown_ghost(result);
@@ -1572,6 +1643,8 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     result.caret_sparks = caret_sparks_clock_;
     result.typed = typed_serial_;
     result.idle_play = idle_play_view();
+    result.zen = zen_;
+    result.zen_characters = zen_characters();
 }
 
 std::optional<SyntaxStateCache> &EditorController::syntax_cache(core::PaneSide side) noexcept
@@ -1624,6 +1697,12 @@ void EditorController::add_other_pane(EditorFrame &result, const core::VimPatter
     const auto &other = state_.split().other;
     if (!other.has_value())
     {
+        return;
+    }
+    // Zen の間は操作中の枠だけを見せる（割りは状態に残す・ADR 0208 の決定 4）。1 枠の道は通らない。
+    if (zen_ == core::ZenMode::on)
+    {
+        result.layout = core::SplitLayout::none;
         return;
     }
     std::visit([this, &result, pattern](const auto &view)

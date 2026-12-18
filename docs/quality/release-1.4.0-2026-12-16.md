@@ -1,6 +1,7 @@
 # 1.4.0 の公開（2026-12-16・公開の記録の前半）
 
-公開の記録の前半（文書の席・#2298・節立ては [release-1.3.0-2026-12-02.md](release-1.3.0-2026-12-02.md) と同じ）。この PR で書いたのは「決め」・「範囲」と表・「中身の一覧」・「この版が書く設定の版と鍵の集合」・「公開元」の分かる所・「根拠」・「既知の限界」・「残るリスク」で、**「梱包」「GitHub の公開」「Microsoft Store の提出」「公開の結果」は設計席が本番の梱包と公開の後に埋める**。**この記録を置いた時点では、1.4.0 はまだ梱包も公開も申請もしていない**（公開版は 1.3.0・公開元 `6ca9b4be`）。
+公開の記録の前半（文書の席・#2298・節立ては [release-1.3.0-2026-12-02.md](release-1.3.0-2026-12-02.md) と同じ）。この PR で書いたのは「決め」・「範囲」と表・「中身の一覧」・「この版が書く設定の版と鍵の集合」・「公開元」の分かる所・「根拠」・「既知の限界」・「残るリスク」で、**「梱包」「GitHub の公開」「Microsoft Store の提出」「公開の結果」は設計席が本番の梱包と公開の後に埋める**。**この記録を置いた時点では、1.4.0 はまだ梱包も公開も申請もしていなかった**（公開版は 1.3.0・公開元 `6ca9b4be`）。
+**追記（2026-12-18・#2371）**: 梱包・Store の申請と認定・GitHub の公開まで済み、下の 4 節を埋めた。公開版は 1.4.0。
 **公開元は #2303 の PR の merge の commit**。はじめは文書 PR #2299（#2298）の merge の commit `02bd8084` を公開元にしたが、梱包が import の検査で止まった（下の「梱包」の節の「1 回目」）。道具の直し #2303 を main に入れ、その commit を公開元に取り直した。この記録の下の「この文書 PR」「この PR」は #2299 のこと。1.4.0 は Microsoft Store の 5 回目の申請（4 回目の「更新」）。手順の正本は [DEVELOPMENT_WORKFLOW.md](../DEVELOPMENT_WORKFLOW.md) の公開の節、Store の欄は [submission.md](../store/submission.md) と [msix.md](../store/msix.md)、掲載文は [listing.md](../store/listing.md)（PR #2300）、スクリーンショットは [screenshots.md](../store/screenshots.md)（1.3.0 の 6 枚のまま）、リポジトリの外の下書きと道具は `D:/NeNeNib/evidence/v1.4.0-release/`（下書きの一覧 `README.md`・中身の根拠 `whats-in-1.4.0.md`・公開の文の下書き `release-notes.md`・手順書の差 `checklist-delta.md`・道具 `publish.ps1` `verify-publication.py` `release-smoke.py`）。
 
 ## 決め（2026-12-06〜12-16・施主 hide と設計席）
@@ -157,18 +158,18 @@ Vim の fixture は `tests/vim/fixtures.json` が 7,703 件（1.3.0 の公開元
 
 ## 梱包
 
-本番は未実施（設計席が公開元の Release の exe で梱包した後に、物・bytes・SHA-256 と照合の欄を埋める）。
+2 回目（公開元 `1b699c86`・作業木 `D:/NeNeNib/worktrees/v1.4.0`）で通った。物は exe `NeNeNib.exe`（5,903,872 bytes・SHA-256 `1a1b9d59e9e1fa7de71f8265f3925002038f176cdba23f6ad7c62a8a349aa8c4`）・ZIP `NeNeNib-1.4.0-windows-x64.zip`（2,408,119 bytes・`ddeedb5e42fd8903f89ac9892db22bed21925f2b496477d30adcfac986b8b90e`）・Store 用 MSIX `NeNeNib-1.4.0.0-windows-x64-store.msix`（2,556,415 bytes・`abc7e32380caa67b1060deab121ec11d5baffe53116a80b4b3da3f26ddb814ca`）。照合の全部は `D:/NeNeNib/evidence/v1.4.0-release/final-verification.md`（短い起動 pass・自己署名の導入と WACK は回していない）。
 
 **1 回目（2026-12-16 09:12〜09:19 JST・公開元を `02bd8084` とした木）は失敗**: Release のビルドは通り、`eng/package-release.py` の import の検査が `Missing or undeclared dynamic imports: {'api-ms-win-shcore-scaling-l1-1-1.dll'}` で止めた。ZIP と MSIX は作っていない。`shcore` は #2108 で `eng/architecture.json` に宣言済み（ADR 0199 の決定 5）だが、exe には API set の名前で載り、検査は「宣言の名前 + `.dll`」としか比べていなかった。#2303 で、宣言した library と API set の名前の表を 1 行置いた。library を宣言していない木と、表に無い API set は今までどおり落ちる（`eng/test-package-release.py`）。1 回目の exe の import 16 個は、直した検査で全部が宣言済みと出た。途中の出力は `D:/NeNeNib/releases/v1.4.0-failed-02bd8084/`。
 
 ## GitHub の公開
 
-未実施（Store の認定の後に、日本語・英語・簡体中文の 3 段の本文で出す・D129 の (2)・道具は `D:/NeNeNib/evidence/v1.4.0-release/publish.ps1` と `verify-publication.py`）。
+tag `v1.4.0` → 公開元 `1b699c862dc4976801a96040c8e5c3698643c33b`・https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0 ・publishedAt 2026-12-17T23:57:09Z（2026-12-18 08:57 JST）・release id 487193595・添付は `NeNeNib-1.4.0-windows-x64.zip`（SHA-256 `ddeedb5e42fd8903f89ac9892db22bed21925f2b496477d30adcfac986b8b90e`）と `SHA256SUMS`。本文は日本語・英語・簡体中文の 3 段（D129 の (2)）。再取得の照合 `verify-publication.py` は pass（記録 `D:/NeNeNib/releases/v1.4.0/zip/publication-verification.json`・ログ `D:/NeNeNib/outputs/20261218/verify-publication-140.log`）。公開は hide の許可（2026-12-17）を受けて設計席が行った。
 
 ## Microsoft Store の提出
 
-未実施（更新の申請は、梱包の照合が通った後に設計席が Partner Center で出す・hide の了承 2026-12-16。WACK は上の「残るリスク」のとおり、この公開では回していない）。
+更新の申請（Submission 6）は 2026-12-16 10:53 JST ごろ提出した（hide の了承 2026-12-16・載せた物と変えていない物は `D:/NeNeNib/evidence/v1.4.0-release/final-verification.md`・[submission.md](../store/submission.md)）。**2026-12-18 08:56 JST に、公開の目録（displaycatalog・市場 JP と US）が 1.4.0.0 に変わったのを設計席が確かめた**（08:46 の時点は 1.3.0.0）。認定の時刻そのものは紙に無い。WACK は回していない（hide の決め 2026-12-16）。この PC の Store 版は確かめた時点で `1.3.0.0`（`Get-AppxPackage *NeNeNib*`・更新はしていない）。
 
 ## 公開の結果
 
-未実施。
+公開版は 1.4.0（Microsoft Store と GitHub）。公開元は main `1b699c862dc4976801a96040c8e5c3698643c33b`。GitHub の再取得の照合は pass。`settings.v8` の鍵の集合はこの版で閉じた（足すなら `settings.v9`・見本 `released_v8_settings`）。main の凍結はここで解き、次の版（1.5.0・D142 D143 D171）の PR を入れる。

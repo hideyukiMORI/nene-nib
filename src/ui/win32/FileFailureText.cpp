@@ -41,6 +41,7 @@ core::UiMessage file_failure_message(application::FileFailure failure) noexcept
     case Failure::access_denied:
         return UiMessage::dialog_file_access_denied;
     case Failure::unreadable:
+    case Failure::changed_while_reading:
         return UiMessage::dialog_file_unreadable;
     case Failure::unwritable:
         return UiMessage::dialog_file_unwritable;
@@ -86,6 +87,7 @@ std::wstring file_failure_text(application::FileFailure failure, core::DisplayLa
     case application::FileFailure::unsupported_utf32:
     case application::FileFailure::unencodable:
     case application::FileFailure::insufficient_memory:
+    case application::FileFailure::changed_while_reading:
         return wide_ui_text(message, language);
     }
     std::unreachable();
