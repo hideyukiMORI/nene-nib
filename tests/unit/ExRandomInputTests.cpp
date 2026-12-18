@@ -102,7 +102,7 @@ class CountedFiles final : public app::FilePort
         return inner_->read(path, maximum_bytes);
     }
 
-    [[nodiscard]] std::expected<std::optional<nenenib::application::FileStamp>, FileFailure>
+    [[nodiscard]] std::expected<nenenib::application::WrittenFile, FileFailure>
     write(const FilePath &path, std::span<const std::string_view> parts,
           FileWriteMode mode) override
     {

@@ -831,5 +831,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "Nib の `{0}` は `{1}` で、変えられません。この設定は効きません"},
     {UiMessage::status_zen_line, "{0} 行目"},
     {UiMessage::status_zen_characters, "{0} 字"},
+    {UiMessage::notice_same_file_open, "同じファイルを {0} で開いています"},
 }};
 } // namespace nenenib::core

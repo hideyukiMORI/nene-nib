@@ -8,6 +8,8 @@
 #include "DocumentReadRequest.hpp"
 #include "DocumentReadThread.hpp"
 #include "FileFailure.hpp"
+#include "FileIdentity.hpp"
+#include "FilePath.hpp"
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "OpenedDocument.hpp"
@@ -50,6 +52,12 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         {
             document.value().stamp = stamp->second;
         }
+        const auto identity = identities_.find(request.path.text());
+        if (document.has_value() && identity != identities_.end())
+        {
+            document.value().identity = nenenib::application::FileIdentity{
+                nenenib::core::FilePath::parse(identity->second).value()};
+        }
         if (document.has_value() && writers_.contains(request.path.text()))
         {
             document.value().writer_open = true;
@@ -80,6 +88,12 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
     void stamp_at(std::string path, nenenib::application::FileStamp stamp)
     {
         stamps_.insert_or_assign(std::move(path), stamp);
+    }
+    // この経路の読みに添える実体の名前（ADR 0056 の 2026-12-18 の追補・#2352）。決めていない経路の
+    // 読みは名前なし（経路の文字列の比べだけ）。
+    void identity_at(std::string path, std::string identity)
+    {
+        identities_.insert_or_assign(std::move(path), std::move(identity));
     }
     // この経路をほかの書き手が書き込みで開いたまま（ADR 0202 の追補 4）か。以後の読みに添える。
     void writer_at(std::string path, bool open)
@@ -152,6 +166,7 @@ class ScriptedDocumentReads final : public nenenib::application::DocumentReadPor
         held_;
     std::size_t collects_ = 0;
     std::map<std::string, nenenib::application::FileStamp, std::less<>> stamps_;
+    std::map<std::string, std::string, std::less<>> identities_;
     std::set<std::string, std::less<>> writers_;
 };
 } // namespace nenenib::tests

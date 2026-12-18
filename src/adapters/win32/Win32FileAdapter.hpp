@@ -5,6 +5,7 @@
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "SealedBytes.hpp"
+#include "WrittenFile.hpp"
 
 #include <windows.h>
 
@@ -27,14 +28,16 @@ class Win32FileAdapter final : public application::FilePort
     using application::FilePort::write;
     [[nodiscard]] std::expected<core::SealedBytes, application::FileFailure>
     read(const core::FilePath &path, std::size_t maximum_bytes) override;
-    // 置き換えが成功した後に目的の経路の印を読んで返す（ADR 0202 の決定 1）。
-    [[nodiscard]] std::expected<std::optional<application::FileStamp>, application::FileFailure>
+    // 置き換えが成功した後に目的の経路の印を読んで返す（ADR 0202 の決定 1）。実体の名前は一時
+    // ファイルを書いたハンドルから作る（ADR 0056 の 2026-12-18 の追補・開き直さない）。
+    [[nodiscard]] std::expected<application::WrittenFile, application::FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           application::FileWriteMode mode) override;
     [[nodiscard]] std::expected<core::FilePath, application::FileFailure>
     resolve(const core::FilePath &path) override;
     // 経路は absolute_file_path が作った絶対パス。大文字と小文字を区別しない序数比較で比べる。
-    // 短い名前（8.3）とリンクは解かない（ADR 0056 の「残る穴」）。
+    // 短い名前（8.3）とリンクは解かない。別の綴りの同じファイルは、読んだハンドルの実体の名前
+    // （FileIdentity）を同じこの比べで比べる（ADR 0056 の 2026-12-18 の追補）。
     [[nodiscard]] bool same_file(const core::FilePath &left,
                                  const core::FilePath &right) const override;
     // GetFileAttributesW の 1 回。失敗（無い・拒まれた・経路が変換できない）は「無い」。

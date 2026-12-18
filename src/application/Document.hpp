@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DiskState.hpp"
+#include "FileIdentity.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
 #include "IndentGuide.hpp"
@@ -8,9 +9,11 @@
 #include "Language.hpp"
 #include "LanguageTable.hpp"
 #include "LineEnding.hpp"
+#include "OpenedDocument.hpp"
 #include "SaveState.hpp"
 #include "TextBuffer.hpp"
 #include "TextEncoding.hpp"
+#include "WrittenFile.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -44,6 +47,11 @@ struct Document
     std::optional<FileStamp> stamp = std::nullopt;
     // 外の様子（決定 1）。段 1 で立てるのは agreed と missing（保存の直前にファイルが無かった）。
     DiskState disk = DiskState::agreed;
+    // 実体の名前（ADR 0056 の 2026-12-18 の追補・#2352）。値なしは「知らない」（無題・取れ
+    // なかった・自動退避から戻した文書・まだ読んでいない文書）で、同じファイルかは経路の文字列の
+    // 比べだけ。書くのは opened_record・saved_document・stamped_as・reloaded_as と、名前の変更
+    // （EditorState::with_paths_moved）だけ。
+    std::optional<FileIdentity> identity = std::nullopt;
 };
 // saved_position は保存時点の EditHistory::content_position（本文を変えたと
 // 数える単位の数・ADR 0181 の決定 4）。履歴の位置ではないので、本文を変えない
@@ -108,19 +116,35 @@ struct Document
 // 保存が成功した文書（ADR 0010 の決定 7・追補 #1049 の決定 1）。保存の改行の形は保ち、保存時点の
 // 形は今の形になる。印は書いた後の印（ADR 0202 の決定 1・読めなければ値なし）で、外の様子は合う。
 // 書いた後の印は stamped_as で添える（引数を 4 つまでに保つ）。
+// 実体の名前は、同じ綴りへの保存なら読んだときの値を保つ（置き換えは同じ名前に置くので最終の
+// 実パスは替わらない・ADR 0056 の 2026-12-18 の追補）。綴りが替わる保存は値なしにし、stamped_as が
+// 書いた後の値を添える。
 [[nodiscard]] inline Document saved_document(const Document &document, core::FilePath path,
                                              core::TextEncoding encoding, std::size_t position)
 {
-    return Document{std::move(path),      encoding,     position,
-                    document.line_ending, std::nullopt, std::nullopt,
-                    document.indent_unit, std::nullopt, DiskState::agreed};
+    const bool same_spelling = document.path.has_value() && document.path.value() == path;
+    return Document{std::move(path),
+                    encoding,
+                    position,
+                    document.line_ending,
+                    std::nullopt,
+                    std::nullopt,
+                    document.indent_unit,
+                    std::nullopt,
+                    DiskState::agreed,
+                    same_spelling ? document.identity : std::nullopt};
 }
 
-// ファイルと合った文書に、そのときの印を添える（ADR 0202 の決定 1・保存の後）。
-[[nodiscard]] inline Document stamped_as(Document document, std::optional<FileStamp> stamp)
+// ファイルと合った文書に、そのときの印を添える（ADR 0202 の決定 1・保存の後）。実体の名前は
+// saved_document が保った値を先に使い、無ければ書いた後の値（ADR 0056 の 2026-12-18 の追補）。
+[[nodiscard]] inline Document stamped_as(Document document, const WrittenFile &written)
 {
-    document.stamp = stamp;
+    document.stamp = written.stamp;
     document.disk = DiskState::agreed;
+    if (!document.identity.has_value())
+    {
+        document.identity = written.identity;
+    }
     return document;
 }
 
@@ -133,7 +157,20 @@ struct Document
 {
     return Document{document.path,        encoding,     position,
                     std::nullopt,         std::nullopt, std::nullopt,
-                    document.indent_unit, stamp,        DiskState::agreed};
+                    document.indent_unit, stamp,        DiskState::agreed,
+                    document.identity};
+}
+
+// 読み直した本文の実体の名前を添える（ADR 0056 の 2026-12-18 の追補）。読めた値を先に使い、
+// 取れなければ前の値を保つ（同じ経路を読み直したので）。
+[[nodiscard]] inline Document reloaded_as(Document document,
+                                          const std::optional<FileIdentity> &identity)
+{
+    if (identity.has_value())
+    {
+        document.identity = identity;
+    }
+    return document;
 }
 
 // 段の幅の推し当ての入口（ADR 0193 の決定 7 と 2026-11-23 の追補）。名前のある文書だけが本文の
@@ -147,14 +184,14 @@ guessed_unit_of(const std::optional<core::FilePath> &path, const core::TextBuffe
 }
 
 // 開いた本文から作る文書（ADR 0193 の決定 7）。開く道（open_read）とまだ読んでいない文書を読む道
-// （loaded_tab）はどちらもここを通る。印は読みの結果の印（ADR 0202 の決定 1）。
-[[nodiscard]] inline Document opened_record(core::FilePath path, core::TextEncoding encoding,
-                                            const core::TextBuffer &text,
-                                            std::optional<FileStamp> stamp)
+// （loaded_tab）はどちらもここを通る。印と実体の名前は読みの結果の値（ADR 0202 の決定 1・ADR 0056
+// の 2026-12-18 の追補）。
+[[nodiscard]] inline Document opened_record(core::FilePath path, const OpenedDocument &opened)
 {
-    Document document{std::move(path), encoding, std::size_t{0}};
-    document.indent_unit = guessed_unit_of(document.path, text);
-    document.stamp = stamp;
+    Document document{std::move(path), opened.encoding, std::size_t{0}};
+    document.indent_unit = guessed_unit_of(document.path, opened.text);
+    document.stamp = opened.stamp;
+    document.identity = opened.identity;
     return document;
 }
 

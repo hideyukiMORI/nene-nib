@@ -884,5 +884,6 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Nib's `{0}` is always `{1}` and cannot be changed. This setting has no effect."},
     {UiMessage::status_zen_line, "Line {0}"},
     {UiMessage::status_zen_characters, "{0} chars"},
+    {UiMessage::notice_same_file_open, "This file is already open as {0}"},
 }};
 } // namespace nenenib::core

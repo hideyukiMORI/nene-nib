@@ -750,5 +750,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::nibrc_fixed_option, "Nib 的 `{0}` 始终为 `{1}`，无法更改。这项设置不会生效。"},
     {UiMessage::status_zen_line, "第 {0} 行"},
     {UiMessage::status_zen_characters, "{0} 字"},
+    {UiMessage::notice_same_file_open, "此文件已以 {0} 打开"},
 }};
 } // namespace nenenib::core

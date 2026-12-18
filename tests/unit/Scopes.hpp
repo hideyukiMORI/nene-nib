@@ -188,6 +188,7 @@ void verify_bracket_colors_scope();
 void verify_outside_changes_scope();
 // すべてのタブを書く `:wa` の族と操作「すべて保存」（#2202）。
 void verify_write_tabs_scope();
+void verify_same_file_scope();
 // 段 2（#2327）。--outside-changes の中から呼ぶ。
 void verify_outside_checks();
 void verify_reload_span_property_scope();

@@ -69,7 +69,7 @@ When you start Nib again, the tabs you had open (saved files only) are restored,
 | Save with a new name | `Ctrl+Shift+S` | The **Save As** dialog box appears every time, even if the document already has a name. |
 | Close a tab | `Ctrl+W` or `Ctrl+F4` | Closes the current tab. |
 
-- You can also open a file by dragging it from File Explorer and dropping it on the window. If you drag and drop several files at once, each opens in its own tab. If a file is already open, Nib switches to that tab.
+- You can also open a file by dragging it from File Explorer and dropping it on the window. If you drag and drop several files at once, each opens in its own tab. If a file is already open, Nib switches to that tab. This also happens when you open the same file under another name (a junction, a symbolic link, or a short 8.3 name); the status bar then says "This file is already open as …" (another name of a hard link opens as a separate file).
 - A tab with unsaved changes shows "● " before its name.
 - If you try to close a tab or the window while there are unsaved changes, Nib asks "Your changes have not been saved. Do you want to save them?" Choose **Save**, **Don't Save**, or **Cancel**.
 - Pressing `Esc` does not close the Nib window. In Basic mode, `Esc` only clears the selection.

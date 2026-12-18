@@ -863,7 +863,7 @@ class LimitRecordingFiles final : public nenenib::application::FilePort
         return files_.read(path, maximum_bytes);
     }
 
-    [[nodiscard]] std::expected<std::optional<nenenib::application::FileStamp>,
+    [[nodiscard]] std::expected<nenenib::application::WrittenFile,
                                 nenenib::application::FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           nenenib::application::FileWriteMode mode) override

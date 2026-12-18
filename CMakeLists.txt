@@ -195,7 +195,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/ExWhichWrapTests.cpp
     tests/unit/VimViewTests.cpp
     tests/unit/ExFileTests.cpp
-    tests/unit/ExDocumentTests.cpp tests/unit/WriteTabsTests.cpp
+    tests/unit/ExDocumentTests.cpp tests/unit/WriteTabsTests.cpp tests/unit/SameFileTests.cpp
     tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/EmmetStopsTests.cpp tests/unit/EmmetVimKeyTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
     tests/unit/OrdinaryCharacterTests.cpp
     tests/unit/OrdinaryWordTests.cpp
@@ -359,7 +359,7 @@ nenenib_system_link(nenenib_adapters ole32)
 
 # QLT-013: adapters/win32 のファイル読み書きは、GetTempPathW の下の試験ごとの一時フォルダ
 # （tests/adapters/TemporaryTestDirectory・#1103）で往復させる（ADR 0010）。中核の分岐カバレッジ（coverage-policy.json）の対象には入れない。
-nenenib_target(nib_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibAdapterTests.cpp tests/adapters/SettingsVersionSixTests.cpp tests/adapters/SettingsReleasedSixTests.cpp tests/adapters/SettingsVersionSevenTests.cpp tests/adapters/SettingsReleasedSevenTests.cpp tests/adapters/SettingsVersionEightTests.cpp tests/adapters/SettingsReleasedEightTests.cpp tests/adapters/SettingsLspCommandTests.cpp tests/adapters/IdleWatchAdapterTests.cpp tests/adapters/FileIdentityTests.cpp tests/adapters/SymbolicLinkSaveTests.cpp
+nenenib_target(nib_adapter_tests adapter_tests EXECUTABLE tests/adapters/NibAdapterTests.cpp tests/adapters/SettingsVersionSixTests.cpp tests/adapters/SettingsReleasedSixTests.cpp tests/adapters/SettingsVersionSevenTests.cpp tests/adapters/SettingsReleasedSevenTests.cpp tests/adapters/SettingsVersionEightTests.cpp tests/adapters/SettingsReleasedEightTests.cpp tests/adapters/SettingsLspCommandTests.cpp tests/adapters/IdleWatchAdapterTests.cpp tests/adapters/FileIdentityTests.cpp tests/adapters/FinalPathTests.cpp tests/adapters/SymbolicLinkSaveTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
 nenenib_link(nib_adapter_tests nenenib_core)
 nenenib_link(nib_adapter_tests nenenib_application)

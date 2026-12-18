@@ -43,7 +43,7 @@ class GatedFiles final : public application::FilePort
         return files_.read(path, maximum_bytes);
     }
 
-    [[nodiscard]] std::expected<std::optional<application::FileStamp>, application::FileFailure>
+    [[nodiscard]] std::expected<application::WrittenFile, application::FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           application::FileWriteMode mode) override
     {

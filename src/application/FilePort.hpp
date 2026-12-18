@@ -5,6 +5,7 @@
 #include "FileStamp.hpp"
 #include "FileWriteMode.hpp"
 #include "SealedBytes.hpp"
+#include "WrittenFile.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -32,22 +33,23 @@ class FilePort
     // 成功値は core が予約して埋めた封印済みの列で、可変の口を持たない（ADR 0141 決定 2）。
     [[nodiscard]] virtual std::expected<core::SealedBytes, FileFailure>
     read(const core::FilePath &path, std::size_t maximum_bytes) = 0;
-    // 既存の保存は replace。実際の書き込みは mode 付きの一つだけ（ADR 0067）。成功の値は書いた後の
-    // ファイルの印（ADR 0202 の決定 1）で、置き換えの後に読めなければ値なし（保存は成功のまま）。
-    // 印の要らない呼び手（設定・一覧・自動退避）は値を捨てる。
-    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
-    write(const core::FilePath &path, std::string_view bytes)
+    // 既存の保存は replace。実際の書き込みは mode 付きの一つだけ（ADR 0067）。成功の値は書いた
+    // 後のファイルの印（ADR 0202 の決定 1）と置いた名前の実体の名前（ADR 0056 の追補 #2352）で、
+    // 読めなければそれぞれ値なし（保存は成功のまま）。要らない呼び手（設定・一覧・自動退避）は
+    // 値を捨てる。
+    [[nodiscard]] std::expected<WrittenFile, FileFailure> write(const core::FilePath &path,
+                                                                std::string_view bytes)
     {
         return write(path, bytes, FileWriteMode::replace);
     }
-    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
+    [[nodiscard]] std::expected<WrittenFile, FileFailure>
     write(const core::FilePath &path, std::string_view bytes, FileWriteMode mode)
     {
         return write(path, std::span<const std::string_view>(&bytes, 1), mode);
     }
     // 断片を順に連結したbytesを書く唯一の実装口（ADR 0119）。空列/空断片も許す。
     // 列と参照先は呼出し中だけ借用し、実装は返却後に保持しない。
-    [[nodiscard]] virtual std::expected<std::optional<FileStamp>, FileFailure>
+    [[nodiscard]] virtual std::expected<WrittenFile, FileFailure>
     write(const core::FilePath &path, std::span<const std::string_view> parts,
           FileWriteMode mode) = 0;
     [[nodiscard]] virtual std::expected<core::FilePath, FileFailure>

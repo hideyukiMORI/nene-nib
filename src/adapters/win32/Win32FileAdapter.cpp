@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace nenenib::adapters::win32
@@ -22,7 +23,10 @@ namespace
 {
 using Failure = application::FileFailure;
 using Mode = application::FileWriteMode;
-using Stamped = std::expected<std::optional<application::FileStamp>, Failure>;
+using Stamped = std::expected<application::WrittenFile, Failure>;
+// 一時ファイルを書けた後の値。値なしは「名前が既にあった」、値は一時ファイルの最終の実パス（取れ
+// なければ空）。
+using Written = std::expected<std::optional<std::wstring>, Failure>;
 
 // WriteFile が 1 回に受け取れるのは DWORD の分まで。上限ではなく分割で書く（決定 6）。
 constexpr std::size_t write_chunk_bytes = 32U * 1024U * 1024U;
@@ -74,22 +78,24 @@ constexpr std::uint32_t temporary_attempts = 8;
 }
 
 // 作れなかった一時ファイルは自分のものではないので消さない（ADR 0067）。名前が既にあれば
-// false を返し、呼び出し側が次の連番で試す（ADR 0135 の決定 2）。
-[[nodiscard]] std::expected<bool, Failure> refused_creation(DWORD error) noexcept
+// 値なしを返し、呼び出し側が次の連番で試す（ADR 0135 の決定 2）。
+[[nodiscard]] Written refused_creation(DWORD error)
 {
     if (error == ERROR_FILE_EXISTS || error == ERROR_ALREADY_EXISTS)
     {
-        return false;
+        return std::optional<std::wstring>{};
     }
     return std::unexpected(failure_of(error, Failure::unwritable));
 }
 
 // どのモードでも CREATE_NEW・共有 0 で作り、全断片を書いて閉じる（ADR 0135 の決定 2）。
-// 書けたら true、名前が既にあれば false。
-[[nodiscard]] std::expected<bool, Failure>
-written_temporary(const std::wstring &temporary, std::span<const std::string_view> parts)
+// 書けたら閉じる前に同じハンドルで読んだ最終の実パス（ADR 0056 の 2026-12-18 の追補）、名前が
+// 既にあれば値なし。
+[[nodiscard]] Written written_temporary(const std::wstring &temporary,
+                                        std::span<const std::string_view> parts)
 {
     std::expected<void, Failure> written;
+    std::wstring final_path;
     {
         const FileHandle file(CreateFileW(native_path(temporary).c_str(), GENERIC_WRITE, 0, nullptr,
                                           CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
@@ -98,13 +104,42 @@ written_temporary(const std::wstring &temporary, std::span<const std::string_vie
             return refused_creation(GetLastError());
         }
         written = write_parts(file, parts);
+        final_path = final_path_of(file);
     }
     if (!written)
     {
         DeleteFileW(native_path(temporary).c_str());
         return std::unexpected(written.error());
     }
-    return true;
+    return std::optional{std::move(final_path)};
+}
+
+// 置いた名前の実体の名前（追補）。一時ファイルは置く名前に印を足した名前で同じフォルダに在るので、
+// その最終の実パスから足した印を外すと、フォルダの綴りを解いた置いた名前になる。外せなければ値なし。
+[[nodiscard]] std::optional<application::FileIdentity>
+placed_identity(const std::wstring &final_temporary, const std::wstring &temporary,
+                const std::wstring &place)
+{
+    const std::wstring_view marker = std::wstring_view(temporary).substr(place.size());
+    // ends_with は UCRT の wmemcmp（8 バイトの読み）で、奇数の位置から始まる印の写しを揃って
+    // いない番地から読む（UBSan が落とす）。1 字ずつ比べる。
+    if (final_temporary.size() <= marker.size() ||
+        !std::equal(marker.rbegin(), marker.rend(), final_temporary.rbegin()))
+    {
+        return std::nullopt;
+    }
+    const auto utf8 = core::to_utf8(
+        std::wstring_view(final_temporary).substr(0, final_temporary.size() - marker.size()));
+    if (!utf8.has_value())
+    {
+        return std::nullopt;
+    }
+    auto parsed = core::FilePath::parse(utf8.value());
+    if (!parsed.has_value())
+    {
+        return std::nullopt;
+    }
+    return application::FileIdentity{std::move(parsed).value()};
 }
 
 // 既存なら ReplaceFileW が属性と ACL を保ったまま入れ替え、無ければ MoveFileExW で置く（決定 6）。
@@ -195,8 +230,9 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
 // 置いたファイルの印を読んで添える（ADR 0202 の決定 1・読めなければ値なしで保存は成功のまま）。
 // 回収は置いた経路（リンクなら実体）で、印は保存先の経路で file_stamp_at の 1 本から読む（保存の
 // 前の確かめと同じ読み方・#2329）。普通のファイルでは 2 つは同じ経路。
-[[nodiscard]] Stamped reclaimed_after_success(std::expected<void, Failure> placement,
-                                              const std::wstring &place, const std::wstring &target)
+[[nodiscard]] Stamped
+reclaimed_after_success(std::expected<std::optional<application::FileIdentity>, Failure> placement,
+                        const std::wstring &place, const std::wstring &target)
 {
     if (!placement)
     {
@@ -204,11 +240,8 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
     }
     reclaim_temporaries_of(place);
     const auto stamp = file_stamp_at(target);
-    if (!stamp)
-    {
-        return std::optional<application::FileStamp>{};
-    }
-    return std::optional{stamp.value()};
+    return application::WrittenFile{stamp.has_value() ? std::optional{stamp.value()} : std::nullopt,
+                                    std::move(placement).value()};
 }
 
 // 置く経路（#2329）。シンボリックリンクなら実体の経路、そうでなければ保存先のまま。attributes は
@@ -235,10 +268,11 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
 }
 
 // 一時ファイルを書いて置く。名前が既にあれば次の連番で試す（ADR 0135 の決定 2）。置き換えの直前に、
-// 一時ファイルがこのプロセスのこの連番のものかを名前で確かめる（決定 4）。
-[[nodiscard]] std::expected<void, Failure> written_through(const std::wstring &place,
-                                                           std::span<const std::string_view> parts,
-                                                           Mode mode, bool present)
+// 一時ファイルがこのプロセスのこの連番のものかを名前で確かめる（決定 4）。置けたら置いた名前の
+// 実体の名前（取れなければ値なし・ADR 0056 の 2026-12-18 の追補）。
+[[nodiscard]] std::expected<std::optional<application::FileIdentity>, Failure>
+written_through(const std::wstring &place, std::span<const std::string_view> parts, Mode mode,
+                bool present)
 {
     for (std::uint32_t attempt = 0; attempt < temporary_attempts; ++attempt)
     {
@@ -249,7 +283,7 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
         {
             return std::unexpected(written.error());
         }
-        if (!written.value())
+        if (!written.value().has_value())
         {
             continue;
         }
@@ -257,7 +291,12 @@ placed_temporary(const std::wstring &target, const std::wstring &temporary, Mode
         {
             return std::unexpected(Failure::unwritable);
         }
-        return placed_temporary(place, temporary, mode, present);
+        const auto placement = placed_temporary(place, temporary, mode, present);
+        if (!placement)
+        {
+            return std::unexpected(placement.error());
+        }
+        return placed_identity(written.value().value_or(std::wstring{}), temporary, place);
     }
     return std::unexpected(Failure::unwritable);
 }

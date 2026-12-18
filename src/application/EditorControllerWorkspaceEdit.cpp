@@ -612,8 +612,7 @@ void EditorController::enter_server_edit_file(ServerEditFile &file)
         return;
     }
     auto *unopened = std::get_if<UnopenedFile>(&file.place);
-    Document document = opened_record(unopened->path, unopened->document.encoding,
-                                      unopened->document.text, unopened->document.stamp);
+    Document document = opened_record(unopened->path, unopened->document);
     place_opened(std::move(unopened->document.text), std::move(document));
 }
 
