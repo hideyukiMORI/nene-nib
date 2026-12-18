@@ -214,7 +214,7 @@ constexpr std::array<OperationChoiceExpected, 89> expected_2{
       "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）",
       49U, "", "", core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::expand_abbreviation, 71U, "Emmet の省略記法を展開", 14U,
-      "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "", "",
+      "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "Ctrl+E", "",
       core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_restore_window, 72U, "窓の位置と大きさを覚える", 12U,
       "前回閉じた位置と大きさで窓を開くかを切り替えます（:set restorewindow! と同じ）", 49U, "", "",
@@ -593,9 +593,6 @@ constexpr std::array<OperationChoiceExpected, 89> expected_4{
      {core::EditorOperation::toggle_root_bookmark, 70U, "今のフォルダのブックマーク", 13U,
       "ルートのフォルダをブックマークに付け外しします（Ctrl+P の * で選ぶとルートが変わります）",
       49U, "", "", core::CommandChoiceKind::operate, std::nullopt},
-     {core::EditorOperation::expand_abbreviation, 71U, "Emmet の省略記法を展開", 14U,
-      "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "", "",
-      core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_restore_window, 72U, "窓の位置と大きさを覚える", 12U,
       "前回閉じた位置と大きさで窓を開くかを切り替えます（:set restorewindow! と同じ）", 49U, "", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -721,6 +718,9 @@ constexpr std::array<OperationChoiceExpected, 89> expected_4{
       "キャレットの所か選択の範囲の直し方とリファクタリングを言語サーバーに聞き、一覧から選んで当て"
       "ます",
       48U, "Ctrl+.", "", core::CommandChoiceKind::operate, std::nullopt},
+     {core::EditorOperation::expand_abbreviation, 71U, "Emmet の省略記法を展開", 14U,
+      "キャレットの左の省略記法（ul>li*3 など）を HTML に展開します", 37U, "Ctrl+E", "",
+      core::CommandChoiceKind::operate, std::nullopt},
      {core::EditorOperation::toggle_comment, 80U, "コメントの切り替え", 9U,
       "キャレットの行か選択した行をコメントにします（全部コメントなら外します）", 36U, "Ctrl+/", "",
       core::CommandChoiceKind::operate, std::nullopt},
@@ -841,14 +841,14 @@ constexpr std::array<OperationChoiceSample, 10> samples{
       "operation-choice-v1\nmiss-"
       "ordinary\nordinary\nqqq\n1024\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820"
       "d98\n"},
-     {"", core::EditMode::ordinary, 256U, 4153088U, expected_2,
+     {"", core::EditMode::ordinary, 256U, 4154624U, expected_2,
       "operation-choice-v1\nall-"
       "ordinary\nordinary\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98"
       "\n"},
      {"", core::EditMode::vim, 256U, 4025344U, expected_3,
       "operation-choice-v1\nall-"
       "vim\nvim\n\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
-     {" ", core::EditMode::ordinary, 256U, 4153088U, expected_4,
+     {" ", core::EditMode::ordinary, 256U, 4154624U, expected_4,
       "operation-choice-v1\nspace-ordinary\nordinary\n "
       "\n256\n55b30a1557204a36ed235a4349521f2742ab0a887bf0f6765a358f0f68820d98\n"},
      {"cTrL+s", core::EditMode::vim, 1024U, 2120704U, expected_5,

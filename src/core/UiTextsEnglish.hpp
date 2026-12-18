@@ -833,6 +833,26 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_show_command_description,
      "In Vim mode, show the keys typed so far (2d, \"a) and the size of the VISUAL selection "
      "at the right of the status bar"},
+    {UiMessage::settings_emmet_name, "Expand Emmet with Keys"},
+    {UiMessage::settings_emmet_description,
+     "In HTML, XML and PHP, expand the Emmet abbreviation left of the caret with a key (Tab and "
+     "Ctrl+E in ordinary mode, Ctrl+Y , in Vim INSERT mode). The F1 command still expands when "
+     "this is off"},
+    {UiMessage::settings_emmet_tab_name, "Expand Emmet with Tab"},
+    {UiMessage::settings_emmet_tab_description,
+     "In ordinary mode, Tab also expands an abbreviation left of the caret. When off, the key is "
+     "Ctrl+E only"},
+    {UiMessage::settings_emmet_markdown_name, "Emmet in Markdown"},
+    {UiMessage::settings_emmet_markdown_description,
+     "Expand Emmet abbreviations with keys in Markdown documents too"},
+    {UiMessage::settings_emmet_strict_name, "Strict Emmet Tab"},
+    {UiMessage::settings_emmet_strict_description,
+     "Tab expands only element names, aliases and abbreviations with symbols at the start of a "
+     "line or right after >. A word in running text keeps Tab"},
+    {UiMessage::settings_emmet_first_name, "Emmet Before Completion"},
+    {UiMessage::settings_emmet_first_description,
+     "While the completion list is shown, Tab after an abbreviation with symbols (such as ul>li) "
+     "expands Emmet"},
     {UiMessage::notice_comment_language, "This language has no comment marks to toggle"},
     {UiMessage::notice_comment_too_large, "The result of commenting out is limited to {0}"},
     {UiMessage::notice_text_drop_too_large, "The result of dropping text is limited to {0}"},

@@ -500,6 +500,7 @@ void verify_ex_settings();
 // ExWhichWrapTests.cpp（verify_ex_settings が呼ぶ・#2213）
 void verify_ex_which_wrap();
 void verify_ex_soft_tab();
+void verify_ex_window_recheck();
 
 // ExFileTests.cpp
 void verify_ex_files_contracts();
@@ -585,6 +586,8 @@ void verify_emmet_contracts();
 void verify_emmet_stops();
 // EmmetVimKeyTests.cpp（#2321 の段 2c・Vim の INSERT の `Ctrl+Y ,`・--emmet の中）
 void verify_emmet_vim_key();
+// EmmetTabTests.cpp（#2366・#2321 の段 2b・通常モードの Tab と Ctrl+E・--emmet の中）
+void verify_emmet_tab();
 
 // CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
 void verify_comment_contracts();

@@ -66,6 +66,16 @@ enum class EditorFeature : std::uint8_t
     autoread,
     // Vim の打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（Vim の 'showcmd'・D159・
     // D170 の (4)(5)・#2356・`features=showcmd`・既定オン）。
-    show_command
+    show_command,
+    // Emmet の鍵（#2366・#2321 の段 2b・D133・D177・ADR 0201 の 2026-12-18 の追補）。`emmet`（既定
+    // オン・HTML・XML・PHP で鍵で広げる）・`emmettab`（既定オン・通常モードの Tab でも広げる）・
+    // `emmetmarkdown`（既定オフ・Markdown でも鍵で広げる）・`emmetstrict`（既定オフ・Tab で広げる
+    // 場面を厳しい線にする・D177 の (1)）・`emmetfirst`（既定オフ・補完の面より記号を含む省略記法を
+    // 先にする・D177 の (2)）。
+    emmet,
+    emmet_tab,
+    emmet_markdown,
+    emmet_strict,
+    emmet_first
 };
 } // namespace nenenib::core

@@ -4,7 +4,9 @@
 #include "SettingsReleasedEightTests.hpp"
 
 #include "DisplayLanguageChoice.hpp"
+#include "EditorFeature.hpp"
 #include "EditorSettings.hpp"
+#include "FeatureCosts.hpp"
 #include "FinderPreview.hpp"
 #include "IndentGuideStyle.hpp"
 #include "ListSpace.hpp"
@@ -147,6 +149,28 @@ void verify_missing_keys(Expect expect, const EditorSettings &released)
                "a 1.4.0 v8 without one later key takes that default and keeps the rest");
     }
 }
+// Emmet の `features=` の名前（#2366）。名前を持たない 1.4.0 の v8 は表の既定（emmet と emmettab が
+// オン・ほかはオフ）で読み、切った・入れた名前は版を上げずに `features=` の行で往復する（D91）。
+void verify_emmet_names(Expect expect, const EditorSettings &released)
+{
+    using core::EditorFeature;
+    expect(core::feature_enabled(released, EditorFeature::emmet) &&
+               core::feature_enabled(released, EditorFeature::emmet_tab) &&
+               !core::feature_enabled(released, EditorFeature::emmet_markdown) &&
+               !core::feature_enabled(released, EditorFeature::emmet_strict) &&
+               !core::feature_enabled(released, EditorFeature::emmet_first),
+           "a 1.4.0 v8 without the Emmet names reads their defaults");
+    EditorSettings chosen = core::feature_set(released, EditorFeature::emmet, false);
+    chosen = core::feature_set(std::move(chosen), EditorFeature::emmet_strict, true);
+    const std::string written = encode_settings(chosen);
+    const auto back = decode_settings(written, SettingsVersion::v8);
+    expect(written.find("no_emmet,emmetstrict") != std::string::npos && back &&
+               core::same_settings(back.value(), chosen) &&
+               !core::feature_enabled(back.value(), EditorFeature::emmet) &&
+               core::feature_enabled(back.value(), EditorFeature::emmet_strict),
+           "the Emmet names go through the features line without a new settings version");
+}
+
 } // namespace
 
 bool released_v8_values(const EditorSettings &settings)
@@ -186,5 +210,6 @@ void verify_released_v8_codec(Expect expect)
     verify_refused_values(expect);
     verify_versions_kept_apart(expect);
     verify_missing_keys(expect, read.value_or(core::default_editor_settings()));
+    verify_emmet_names(expect, read.value_or(core::default_editor_settings()));
 }
 } // namespace nenenib::tests::adapters
