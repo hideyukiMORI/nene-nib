@@ -138,6 +138,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在“Vim”模式下，选择在行首、行尾移到相邻行的键（1.4.0 起） | `:set whichwrap=b,s`（`ww`） | 无 | `b,s` |
 | 在“Vim”模式的复制和粘贴中使用 Windows 剪贴板 | `:set clipboard=unnamed`、`:set clipboard=`（关闭） | Vim 复制粘贴使用 Windows 剪贴板 | 开启（1.4.0 起） |
 | 在“Vim”模式下，在状态栏右侧显示未完成的按键和 VISUAL 选区的大小（*new in 1.5.0*） | `:set showcmd`（`sc`）、`:set noshowcmd` | 显示未完成的按键 | 开启 |
+| 在“Vim”模式下用 `J` 和 `:j` 连接行时，在句末（`.` `!` `?`）后插入 2 个空格；`nojoinspaces` 时插入 1 个（*new in 1.5.0*） | `:set joinspaces`（`js`）、`:set nojoinspaces` | 无 | 开启 |
 | 在行尾淡色显示补全列表中按 `Tab` 将插入的文字（1.4.0 起） | `:set ghosttext`、`:set noghosttext` | 幽灵文本 | 开启 |
 | 开始输入名称时打开补全列表（“标准”模式，语言服务器运行的文档；注释和字符串中不打开，1.4.0 起） | `:set quicksuggest`、`:set noquicksuggest` | 输入时补全 | 开启 |
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set quicksuggestvim`、`:set noquicksuggestvim` | 输入时补全（Vim） | 关闭 |
@@ -153,11 +154,12 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 确认补全时，一并应用候选附带的其他编辑（例如文件开头的 import），撤销一次即可一起撤回。关闭时，带有其他编辑的候选不出现在列表中（1.4.0 起） | `:set autoimport`、`:set noautoimport` | 补全自动导入 | 开启 |
 | 其他应用改写了文件且没有未保存的更改时，不询问直接重新载入；关闭时保存仍会询问（1.4.0 起） | `:set autoread`、`:set noautoread` | 重新载入外部更改 | 开启 |
 
-这里列出的设置会保存，下次启动时仍然有效。但以下 3 个设置不会保存，下次启动时会恢复为默认值。
+这里列出的设置会保存，下次启动时仍然有效。但以下 4 个设置不会保存，下次启动时会恢复为默认值。
 
 - `hlsearch`
 - `incsearch`
 - `wrapscan`
+- `joinspaces`
 
 - 以下 15 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`emmet`、`emmettab`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`autoimport`、`autoread`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim`、`snippettabvim`、`emmetmarkdown`、`emmetstrict`、`emmetfirst` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。

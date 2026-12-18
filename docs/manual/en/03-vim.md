@@ -277,13 +277,14 @@ In NORMAL or VISUAL, press `\\` (`\` twice) followed by one of the keys below, a
 
 Mappings you make with `:map` are saved in the settings file, and you can use them in Vim mode the next time you start Nib.
 
-`:set` accepts the short Vim names (`hls` `is` `ic` `scs` `rnu` `so` `ws` `cb` `et` `sw` `ts` `ww` `si`) and the same forms as Vim (several on one line, as in `:set ic scs`; `name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`; `:se` `:setl` `:setg`). The main settings related to Vim editing are as follows.
+`:set` accepts the short Vim names (`hls` `is` `ic` `scs` `rnu` `so` `ws` `js` `cb` `et` `sw` `ts` `ww` `si`) and the same forms as Vim (several on one line, as in `:set ic scs`; `name?` `noname?` `name&` `name<` `name:val` `+=` `-=` `^=`; `:se` `:setl` `:setg`). The main settings related to Vim editing are as follows.
 
 | Setting | What it does | Default |
 |---|---|---|
 | `hlsearch` / `incsearch` | Color the matches / search while you type | On |
 | `ignorecase` / `smartcase` | Search without matching uppercase and lowercase | Off |
 | `wrapscan` | After searching to the end of the document, continue from the start | On |
+| `joinspaces` (`js`) | Put two spaces after a sentence end (`.` `!` `?`) when `J` and `:j` join lines; `:set nojoinspaces` puts one (*new in 1.5.0*) | On |
 | `relativenumber` | Show line numbers as the distance from the caret line | Off |
 | `scrolloff=` | The number of lines to keep above and below the caret | 0 |
 | `autoindent` | Give the next line the same indent when you start a new line | Off |

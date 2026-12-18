@@ -1809,6 +1809,8 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set nosmartcase",
                                                           "set wrapscan",
                                                           "set nowrapscan",
+                                                          "set joinspaces",
+                                                          "set nojoinspaces",
                                                           "set relativenumber",
                                                           "set norelativenumber",
                                                           "set autoindent",
@@ -2627,7 +2629,8 @@ void verify_ex_set_short_names()
            "set gfn= places the font family");
 }
 
-// 値を変えられない option と wrapscan（#1561）。
+// 値を変えられない option（#1561・wrapscan と joinspaces は SetTableTests の
+// verify_window_switches）。
 void verify_ex_set_fixed_options()
 {
     const auto defaults = core::default_editor_settings();
@@ -2651,16 +2654,6 @@ void verify_ex_set_fixed_options()
                        core::ExFailure::unsupported_argument,
                (std::string(text) + " is not supported").c_str());
     }
-    const core::ExWindowState unwrapped{Appearance::dark, core::VimSearchHighlight::on, true,
-                                        false};
-    expect(core::evaluate_ex("set nows", defaults, Appearance::dark).value().wrapscan ==
-                   std::optional{false} &&
-               core::evaluate_ex("set ws!", defaults, unwrapped).value().wrapscan ==
-                   std::optional{true} &&
-               core::evaluate_ex("set ws&", defaults, unwrapped).value().wrapscan ==
-                   std::optional{true} &&
-               message_of(core::evaluate_ex("set ws?", defaults, unwrapped)) == "wrapscan=off",
-           "wrapscan is a Vim state option toggled, reset and asked like incsearch");
 }
 
 // 'smartindent'（#2194）も sw et sr と同じ窓の記憶の値で、`si` `nosi` `si!` `si&` `si?`

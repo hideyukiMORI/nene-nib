@@ -195,7 +195,7 @@ inline constexpr std::array<VimOptionRow, 442> vim_option_table{{
     {"isident", "isi", VimOptionType::text, VimOptionTreatment::inert, "@,48-57,_,128-167,224-235", true, "", true, "", false, false, false},
     {"iskeyword", "isk", VimOptionType::text, VimOptionTreatment::reserved, "@,48-57,_,192-255", true, "", true, "@,48-57,_,192-255", true, false, false},
     {"isprint", "isp", VimOptionType::text, VimOptionTreatment::fixed, "", false, "", true, "@,~-255", true, false, false},
-    {"joinspaces", "js", VimOptionType::flag, VimOptionTreatment::reserved, "on", true, "", false, "on", true, false, false},
+    {"joinspaces", "js", VimOptionType::flag, VimOptionTreatment::active, "on", true, "", false, "", false, false, false},
     {"jumpoptions", "jop", VimOptionType::choice, VimOptionTreatment::fixed, "", true, "stack", true, "", true, false, false},
     {"key", "", VimOptionType::text, VimOptionTreatment::refused, "", true, "", true, "", false, false, false},
     {"keymap", "kmp", VimOptionType::text, VimOptionTreatment::fixed, "", true, "", true, "", true, false, false},

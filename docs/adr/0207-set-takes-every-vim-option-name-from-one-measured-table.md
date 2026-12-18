@@ -50,3 +50,11 @@ Nib の `:set` は自分の知る二十数個の名前のほかを全部断り�
 ## 追補（2026-12-17・#2356・施主決定 D159・D170 の (4)）: `showcmd` は active
 
 - `showcmd`（`sc`）を `eng/vim-option-treatments.json` の reserved から active へ移した（表は `--header` で作り直した・active 25・reserved 58）。今までの道の真偽の表（`ExSetCommand.cpp` の `switch_options`）に短い名前 `sc` つきの行を足し、値は `features=` の名前 `showcmd`（既定オン・Vim と同じ）に置く。`set showcmd` `nosc` `sc!` `invsc` `sc?` は他の真偽と同じ道。見た目と字の作り方は ADR 0161 の 2026-12-17 の追補。
+
+## 追補（2026-12-18・#2367・施主決定 D178）: `joinspaces` は active
+
+- `joinspaces`（`js`）を `eng/vim-option-treatments.json` の reserved から active へ移した（表は `--header` で作り直した・
+  active 27・reserved 56）。今までの道の真偽の表（`ExSetCommand.cpp` の `switch_options`）に `js` つきの行を足し、値は
+  'wrapscan' と同じ保存しない窓の記憶（`ExWindowState.joinspaces`・`VimState.joinspaces`）。決定 1 の reserved の
+  「`joinspaces` は今の振る舞い（on）のまま。D159 の前提は聞き直し中」は D178 で決着した（既定は on のまま・ADR 0015 の
+  2026-12-18 の追補）。`:` の補完の候補に `set joinspaces` `set nojoinspaces` を足した（効く物だけ）。

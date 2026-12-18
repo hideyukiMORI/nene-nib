@@ -139,6 +139,9 @@ struct ExResult
     // `:[line]r[ead] {file}`（#2320・#2193 の段 3）。ファイルを読んで復号するのは controller で、
     // 行を入れるのは engine の vim_lines_read（`:t` と同じ 1 回の効果）。
     std::optional<ExReadRequest> read = std::nullopt;
+    // `:set (no)joinspaces` の値（#2367・D178）。wrapscan と同じく保存しない Vim の状態で、写すのは
+    // controller。
+    std::optional<bool> joinspaces = std::nullopt;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
