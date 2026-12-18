@@ -282,24 +282,28 @@ clipboard_option(std::string_view option)
     std::unreachable();
 }
 
-// 言語は文書ごとの値で設定に載せないので settings は空のまま返す（ADR 0154 の決定 1・4）。
-// 問いの文言は今の値を知る controller が `filetype=<名前>` に書き換えるので、ここでは名前だけ。
-[[nodiscard]] ExResult language_result(std::optional<Language> language)
+// 文書の値の問いの答え（#2355）。値は評価に渡された今の文書の値（ExWindowState.document）で、要求を
+// 持たないので、ほかの引数と 1 行に並べて重ねられる（`:set ff list`）。
+[[nodiscard]] ExResult document_answer(const std::string &message)
 {
-    const auto message = language.has_value()
-                             ? "filetype=" + std::string(language_name(language.value()))
-                             : std::string("filetype");
-    return ExResult{.settings = std::nullopt,
-                    .highlight = std::nullopt,
-                    .incsearch = std::nullopt,
-                    .message = DisplayText::parse(message).value(),
-                    .language = ExLanguageRequest{language}};
+    return ExResult{std::nullopt, std::nullopt, std::nullopt, DisplayText::parse(message).value()};
+}
+
+// 言語は文書ごとの値で設定に載せないので settings は空のまま返す（ADR 0154 の決定 1・4）。
+[[nodiscard]] ExResult language_result(Language language)
+{
+    return ExResult{
+        .settings = std::nullopt,
+        .highlight = std::nullopt,
+        .incsearch = std::nullopt,
+        .message = DisplayText::parse("filetype=" + std::string(language_name(language))).value(),
+        .language = ExLanguageRequest{language}};
 }
 
 // `filetype=<名前>` `ft=<名前>` と `filetype?` `ft?`。名前が言語の表に無ければ E474（Vim は任意の
 // 文字列を受けるが、Nib の言語は閉じている・決定 4 と 8）。言語の option でなければ空。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
-language_option(std::string_view option)
+language_option(std::string_view option, const ExDocumentValues &document)
 {
     for (const auto name : detail::ex_language_options)
     {
@@ -310,7 +314,7 @@ language_option(std::string_view option)
         const auto rest = option.substr(name.size());
         if (rest == "?")
         {
-            return language_result(std::nullopt);
+            return document_answer("filetype=" + std::string(language_name(document.language)));
         }
         if (!rest.starts_with('='))
         {
@@ -321,7 +325,7 @@ language_option(std::string_view option)
         {
             return std::unexpected(ExFailure::invalid_argument);
         }
-        return language_result(language);
+        return language_result(language.value());
     }
     return std::nullopt;
 }
@@ -330,9 +334,7 @@ language_option(std::string_view option)
 constexpr std::array<std::string_view, 2> encoding_options{"fileencoding", "fenc"};
 constexpr std::array<std::string_view, 2> line_ending_options{"fileformat", "ff"};
 
-// 保存の形は文書の値で設定に載せない。問いの文言は今の値を知る controller が `fileencoding=<名前>`
-// `fileformat=<名前>` に書き換えるので、ここでは欄の名前だけ。
-// 欄の名前（完全な形）。
+// 保存の形は文書の値で設定に載せない。欄の名前（完全な形）。
 [[nodiscard]] std::string_view format_option_name(DocumentFormatKind kind) noexcept
 {
     switch (kind)
@@ -345,7 +347,7 @@ constexpr std::array<std::string_view, 2> line_ending_options{"fileformat", "ff"
     std::unreachable();
 }
 
-[[nodiscard]] ExResult format_result(DocumentFormatKind kind, std::optional<DocumentFormat> chosen)
+[[nodiscard]] ExResult format_result(DocumentFormatKind kind, DocumentFormat chosen)
 {
     return ExResult{.settings = std::nullopt,
                     .highlight = std::nullopt,
@@ -369,11 +371,25 @@ constexpr std::array<std::string_view, 2> line_ending_options{"fileformat", "ff"
     std::unreachable();
 }
 
+// 問いの答えの今の値の Vim の名前（#2355）。
+[[nodiscard]] std::string_view format_value_name(DocumentFormatKind kind,
+                                                 const ExDocumentValues &document) noexcept
+{
+    switch (kind)
+    {
+    case DocumentFormatKind::encoding:
+        return encoding_option_name(document.encoding);
+    case DocumentFormatKind::line_ending:
+        return line_ending_option_name(document.line_ending);
+    }
+    std::unreachable();
+}
+
 // `name=<値>` と `name?`。値が表に無ければ E474（Vim は任意の文字コードを受けるが、Nib の文字コード
 // は閉じている）。欄の名前でなければ空。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 format_option_of(std::string_view option, DocumentFormatKind kind,
-                 std::span<const std::string_view> names)
+                 std::span<const std::string_view> names, const ExDocumentValues &document)
 {
     for (const auto name : names)
     {
@@ -384,7 +400,8 @@ format_option_of(std::string_view option, DocumentFormatKind kind,
         const auto rest = option.substr(name.size());
         if (rest == "?")
         {
-            return format_result(kind, std::nullopt);
+            return document_answer(std::string(format_option_name(kind)) + "=" +
+                                   std::string(format_value_name(kind, document)));
         }
         if (!rest.starts_with('='))
         {
@@ -395,30 +412,37 @@ format_option_of(std::string_view option, DocumentFormatKind kind,
         {
             return std::unexpected(ExFailure::invalid_argument);
         }
-        return format_result(kind, chosen);
+        return format_result(kind, chosen.value());
     }
     return std::nullopt;
 }
 
 // 文書の値の option（言語・保存の形）。どれにも当たらなければ空。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
-document_option(std::string_view option)
+document_option(std::string_view option, const ExDocumentValues &document)
 {
-    auto language = language_option(option);
+    // 表示形式の問いも今の文書の値から答える（#2355）。答えの文は選ぶ形と同じ display_result の文。
+    if (option == "display?")
+    {
+        return document_answer(std::string(display_result(document.display).message.text()));
+    }
+    auto language = language_option(option, document);
     if (language.has_value())
     {
         return language;
     }
-    auto encoding = format_option_of(option, DocumentFormatKind::encoding, encoding_options);
+    auto encoding =
+        format_option_of(option, DocumentFormatKind::encoding, encoding_options, document);
     if (encoding.has_value())
     {
         return encoding;
     }
-    return format_option_of(option, DocumentFormatKind::line_ending, line_ending_options);
+    return format_option_of(option, DocumentFormatKind::line_ending, line_ending_options, document);
 }
 
 // 設定に載せない名前の option（検索の強調・incsearch・表示形式・言語・クリップボード）。
-[[nodiscard]] std::expected<ExResult, ExEvaluationFailure> unsaved_option(std::string_view option)
+[[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
+unsaved_option(std::string_view option, const ExDocumentValues &document)
 {
     if (option == "hlsearch")
     {
@@ -444,10 +468,10 @@ document_option(std::string_view option)
     {
         return display_result(DisplayForm::grid);
     }
-    auto document = document_option(option);
-    if (document.has_value())
+    auto value = document_option(option, document);
+    if (value.has_value())
     {
-        return std::move(document).value();
+        return std::move(value).value();
     }
     auto clipboard = clipboard_option(option);
     if (clipboard.has_value())
@@ -1389,7 +1413,7 @@ read_set_option(std::string_view option, const EditorSettings &settings,
     {
         return std::move(answered).value();
     }
-    return unsaved_option(option);
+    return unsaved_option(option, window.document);
 }
 
 // ------------------------------------------------ `:set` の形（#1561・ADR 0022 の追補）

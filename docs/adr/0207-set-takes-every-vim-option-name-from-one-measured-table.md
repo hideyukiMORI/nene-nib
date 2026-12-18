@@ -58,3 +58,26 @@ Nib の `:set` は自分の知る二十数個の名前のほかを全部断り�
   'wrapscan' と同じ保存しない窓の記憶（`ExWindowState.joinspaces`・`VimState.joinspaces`）。決定 1 の reserved の
   「`joinspaces` は今の振る舞い（on）のまま。D159 の前提は聞き直し中」は D178 で決着した（既定は on のまま・ADR 0015 の
   2026-12-18 の追補）。`:` の補完の候補に `set joinspaces` `set nojoinspaces` を足した（効く物だけ）。
+
+## 追補（2026-12-18・#2355）: 文書の値の問いは評価が答え、1 行に並べられる
+
+決定 3 の限界「名前だけの問いと設定を 1 行に並べた行（`set ff list`）は問いの答えが出ない」と「`set display?` は答えない」を
+取り除いた。
+
+1. **評価から文書の値を読む口は 1 本**: `ExWindowState.document`（`ExDocumentValues`: 言語・文字コード・保存の改行の形・
+   表示形式）。値を置くのは controller の `evaluated_ex` の 1 か所（改行は `save_line_ending_of` の保存の形）。文書を
+   持たない評価（`.nibrc`・候補の判定・試験）は既定値（新しい文書の値: `plain`・UTF-8・CRLF・`text`）を読む。
+2. **問いは要求にしない**: `ft?` `fenc?` `ff?`（名前だけの `ft` `ff` `fileencoding` も Vim と同じく問い）と `display?` は、
+   評価が `filetype=<名前>` `fileencoding=<名前>` `fileformat=<名前>` `display=text|grid` の答えを作る。答えは要求を
+   持たないので、並べた行の左から順の重ね（`stacked`）がほかの引数と同じに扱い、答えが 2 つ以上なら `:set sw? ts?`
+   と同じく 1 行に並べる（Vim は行を分けて出すが、Nib の知らせは 1 行）。controller の問いの道（`answer_format` と
+   `answer_language` の問いの枝）は消し、`ExFormatRequest.chosen` と `ExLanguageRequest.language` は値を必ず持つ
+   （選ぶ形だけが要求）。
+3. 選ぶ形（`ff=unix` `ft=c`）は今までどおり要求で、1 つの引数でだけ受ける（並べた行では止まる）。Vim は `set ff=unix list`
+   も通すが、本 Issue の範囲の外。
+4. 実測（Vim 9.1・`-u NONE -i NONE -N -n -es`・`language messages C`・道具
+   `D:/NeNeNib/scripts/20261218/2355/probe.vim`）: `set ff list` と `set list ff` は `fileformat=dos` を答えて list を
+   立て、`set ff sw=4 list` は sw=4 も置き、`set ft? ff?` は 2 つを答え、`set ff foo list` は E518 で止まって list を
+   立てない。試験は `nib_tests --document-format` の `verify_format_mixed_set_lines`。
+5. `.nibrc` の `set ff?` `set ft?` `set ff`（名前だけの問い）は今までどおり断るが、断る種類は「文書の値」
+   （`NibrcProblemKind::document_value`）から「問い」（`question`）に変わる。評価がこれらを要求でなく答えとして返すため。
