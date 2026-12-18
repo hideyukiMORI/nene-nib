@@ -1,6 +1,7 @@
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFileStamps.hpp"
 #include "ScriptedLanguageServer.hpp"
+#include "ScriptedNibrc.hpp"
 #include "ScriptedShellRegistration.hpp"
 #include "ScriptedSnippets.hpp"
 #include "ScriptedTextLayouts.hpp"
@@ -561,6 +562,7 @@ void verify_recency_ranked()
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
+    ScriptedNibrc nibrc;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -578,7 +580,7 @@ void verify_recency_ranked()
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
                                             windows,        file_entries,   snippets,
-                                            stamps},
+                                            stamps,         nibrc},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }

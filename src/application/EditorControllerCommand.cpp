@@ -1568,12 +1568,15 @@ EditorController::executed_ex(std::string_view text)
 std::expected<core::ExResult, core::ExEvaluationFailure>
 EditorController::evaluated_ex(std::string_view text) const
 {
-    return core::evaluate_ex(text, state_.settings(),
-                             core::ExWindowState{state_.appearance(), state_.vim().highlight,
-                                                 state_.vim().incsearch, state_.vim().wrapscan,
-                                                 state_.vim_indent(), given_fonts(),
-                                                 window_memory_.restore, state_.vim_whichwrap()},
-                             state_.themes());
+    return core::evaluate_ex(text, state_.settings(), ex_window_state(), state_.themes());
+}
+
+core::ExWindowState EditorController::ex_window_state() const
+{
+    return core::ExWindowState{state_.appearance(),    state_.vim().highlight,
+                               state_.vim().incsearch, state_.vim().wrapscan,
+                               state_.vim_indent(),    given_fonts(),
+                               window_memory_.restore, state_.vim_whichwrap()};
 }
 
 // 評価した Ex の答えを写す（evaluate_command とオペレータ待ちの `:` が共用する 1 本・#1549）。
@@ -1810,9 +1813,7 @@ void EditorController::answer_display_language(const core::ExDisplayLanguageRequ
             reject(core::DisplayText::parse("Settings could not be saved").value());
             return;
         }
-        const bool follows_windows = settings.ui_language == core::DisplayLanguageChoice::system;
-        state_ = state_.with_display_language(core::resolved_language(
-            settings.ui_language, follows_windows ? ports_.ui_language.observe() : std::nullopt));
+        resolve_display_language();
     }
     std::string shown = "language=";
     shown += core::display_language_choice_name(settings.ui_language);

@@ -10,8 +10,10 @@
 #include "FirstFramePresented.hpp"
 #include "LayoutRect.hpp"
 #include "Milestone.hpp"
+#include "OpeningSteps.hpp"
 #include "PointerPress.hpp"
 #include "PreviewScrollSettled.hpp"
+#include "ReadNibrc.hpp"
 #include "RenderFault.hpp"
 #include "RenderNext.hpp"
 #include "RenderStep.hpp"
@@ -214,20 +216,43 @@ std::expected<void, WindowFailure> EditorWindow::initialize()
     {
         return rendering;
     }
-    // 題名は起動引数で開いた文書にも追従する（ADR 0010 の決定 13）。
-    update_title(controller_.delivery());
-    // 開けなかった理由も 1 行出す。窓が出てから出すので、利用者は空の無題で作業を続けられる。
-    announce(opened);
-    announce_settings(opened);
-    // 起動の問い（ADR 0140 の決定 2）。答えを待つ間の frame
-    // は本文を描かない（display_pending）ので、 最初の frame
-    // は本文の文字組みを作らずに出ている。印は最初の frame の意図が消すので、起動の delivery
-    // で控えた値を読む。
-    finish_display_question(opened.display_question);
-    start_signal_timers();
-    // 起動の問いは最初の frame の後、メッセージの配りが始まってから（決定 6）。
-    static_cast<void>(PostMessageW(window_, autosave_question_message, 0, 0));
+    // 最初の frame の後の段（`.nibrc` の読みが先頭・順は opening_steps の 1 か所・#2373）。
+    run_opening_steps([this, &opened](OpeningStep step) { opening_step(step, opened); });
     return {};
+}
+
+// 最初の frame の後の 1 段を写す（順は opening_steps・ADR 0206 の決定 3）。
+void EditorWindow::opening_step(OpeningStep step, const application::EditorDelivery &opened)
+{
+    switch (step)
+    {
+    case OpeningStep::read_nibrc:
+        // 値が違えば 1 回描き直す（描くのは窓のループの WM_PAINT）。
+        send(application::ReadNibrc{});
+        return;
+    case OpeningStep::update_title:
+        // 題名は起動引数で開いた文書にも追従する（ADR 0010 の決定 13）。
+        update_title(controller_.delivery());
+        return;
+    case OpeningStep::announce:
+        // 開けなかった理由も 1 行出す。窓が出てから出すので、利用者は空の無題で作業を続けられる。
+        announce(opened);
+        announce_settings(opened);
+        return;
+    case OpeningStep::ask_display:
+        // 起動の問い（ADR 0140 の決定 2）。答えを待つ間の frame は本文を描かない
+        // （display_pending）ので、最初の frame は本文の文字組みを作らずに出ている。印は最初の
+        // frame の意図が消すので、起動の delivery で控えた値を読む。
+        finish_display_question(opened.display_question);
+        return;
+    case OpeningStep::start_timers:
+        start_signal_timers();
+        return;
+    case OpeningStep::post_autosave_question:
+        // 起動の問いは最初の frame の後、メッセージの配りが始まってから（決定 6）。
+        static_cast<void>(PostMessageW(window_, autosave_question_message, 0, 0));
+        return;
+    }
 }
 
 void EditorWindow::apply_backdrop(const application::EditorDelivery &delivery)

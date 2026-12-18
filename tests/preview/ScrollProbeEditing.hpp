@@ -26,6 +26,7 @@
 #include "ScriptedLanguageServerSearch.hpp"
 #include "ScriptedLinkOpen.hpp"
 #include "ScriptedMarkdown.hpp"
+#include "ScriptedNibrc.hpp"
 #include "ScriptedPreview.hpp"
 #include "ScriptedPrinter.hpp"
 #include "ScriptedProjectSearch.hpp"
@@ -100,7 +101,8 @@ class ScrollProbeEditing final
                                         window_placement_,
                                         file_entries_,
                                         snippets_,
-                                        stamps_};
+                                        stamps_,
+                                        nibrc_};
     }
 
     ScriptedAppearance appearance_{Reading{core::Appearance::dark}};
@@ -137,6 +139,7 @@ class ScrollProbeEditing final
     ScriptedFileEntries file_entries_;
     ScriptedSnippets snippets_;
     ScriptedFileStamps stamps_;
+    ScriptedNibrc nibrc_;
     application::EditorController controller_;
 };
 } // namespace nenenib::tests::preview

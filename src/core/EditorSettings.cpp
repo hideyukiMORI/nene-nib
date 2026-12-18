@@ -65,6 +65,25 @@ bool affects_line_height(const EditorSettings &before, const EditorSettings &aft
            before.font_family.text() != after.font_family.text();
 }
 
+bool affects_look(const EditorSettings &before, const EditorSettings &after)
+{
+    EditorSettings drawn = after;
+    drawn.lsp_commands = before.lsp_commands;
+    drawn.maps = before.maps;
+    drawn.mapleader = before.mapleader;
+    drawn.ignorecase = before.ignorecase;
+    drawn.smartcase = before.smartcase;
+    drawn.autoindent = before.autoindent;
+    drawn.finder_preview = before.finder_preview;
+    drawn.caret_motion_time = before.caret_motion_time;
+    drawn.pane_resize_step = before.pane_resize_step;
+    drawn.pane_resize_step_vim = before.pane_resize_step_vim;
+    drawn.indent = before.indent;
+    drawn.whichwrap = before.whichwrap;
+    drawn.clipboard_unnamed = before.clipboard_unnamed;
+    return !same_settings(before, drawn);
+}
+
 EditorSettings default_editor_settings()
 {
     return EditorSettings{default_font_size(), DisplayText::parse("Cascadia Code").value(),

@@ -1,6 +1,7 @@
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFileStamps.hpp"
 #include "ScriptedLanguageServer.hpp"
+#include "ScriptedNibrc.hpp"
 #include "ScriptedShellRegistration.hpp"
 #include "ScriptedSnippets.hpp"
 #include "ScriptedTextLayouts.hpp"
@@ -456,7 +457,8 @@ class AppearanceFakes final
                                                  window_placement,
                                                  file_entries,
                                                  snippets,
-                                                 stamps};
+                                                 stamps,
+                                                 nibrc};
     }
 
   private:
@@ -487,6 +489,7 @@ class AppearanceFakes final
     ScriptedFileEntries file_entries;
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
+    ScriptedNibrc nibrc;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
