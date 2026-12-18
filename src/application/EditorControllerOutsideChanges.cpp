@@ -230,9 +230,10 @@ void EditorController::reload_from(OpenedDocument opened)
                     ? state_.text()
                     : state_.text().with_line_ending(opened.text.line_ending());
     const bool exact = text.text() == opened.text.text();
-    auto document = exact ? reloaded_document(state_.document(), opened.encoding,
-                                              history.content_position(), opened.stamp)
-                          : state_.document();
+    auto document = reloaded_as(exact ? reloaded_document(state_.document(), opened.encoding,
+                                                          history.content_position(), opened.stamp)
+                                      : state_.document(),
+                                opened.identity);
     state_ = state_.with_edit(std::move(text), state_.selection(), history, std::move(document))
                  .with_vim_end_of_line_redecided();
     // 再生の前の単位を戻した後の読み直しも、保存と同じく保存時点を確かでないと覚える（#1672）。

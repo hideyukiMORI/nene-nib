@@ -10,6 +10,7 @@
 #include "FileWriteMode.hpp"
 #include "FindHandle.hpp"
 #include "Win32FileStampAdapter.hpp"
+#include "WrittenFile.hpp"
 
 #include <windows.h>
 
@@ -138,7 +139,8 @@ void verify_file_link(Expect expect, Win32FileAdapter &files)
     const FileStamp held = stamp.value_or(FileStamp{});
     expect(stamp.has_value() && held.size == 9,
            "the stamp read through the link is the stamp of the linked file");
-    expect(written.value_or(std::nullopt).value_or(FileStamp{1, 1}) == held,
+    expect(written.value_or(nenenib::application::WrittenFile{}).stamp.value_or(FileStamp{1, 1}) ==
+               held,
            "the stamp a save through a link returns is the stamp read through the link");
     put(real, "changed outside");
     expect(!(files.stamp(path_of("nib-adapter-links/home/a.txt")).value_or(held) == held),

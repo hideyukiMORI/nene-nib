@@ -2,6 +2,7 @@
 
 #include "EditAdjust.hpp"
 #include "FileFolder.hpp"
+#include "FileIdentity.hpp"
 #include "SaveState.hpp"
 #include "SearchLine.hpp"
 #include "TabTitle.hpp"
@@ -177,6 +178,25 @@ unloaded_of(const std::shared_ptr<const UnloadedDocument> &tab)
         return std::nullopt;
     }
     return std::move(moved).value();
+}
+
+// 名前を変えた文書の実体の名前（ADR 0056 の 2026-12-18 の追補・#2352）。実体の名前が変えた綴りの
+// 下にあれば同じ規則で写し、無ければ値なしへ落とす（古い名前のまま残すと、その名前に後から出来た
+// 別のファイルを同じと見てしまう。値なしは経路の文字列の比べだけになる安全な側）。
+[[nodiscard]] std::optional<FileIdentity>
+moved_identity(const std::optional<FileIdentity> &identity, const core::FilePath &from,
+               const core::FilePath &to)
+{
+    if (!identity.has_value())
+    {
+        return std::nullopt;
+    }
+    auto moved = moved_path(identity.value().final_path, from, to);
+    if (!moved.has_value())
+    {
+        return std::nullopt;
+    }
+    return FileIdentity{std::move(moved).value()};
 }
 } // namespace
 
@@ -1524,6 +1544,7 @@ EditorState EditorState::with_paths_moved(const core::FilePath &from,
     if (active.has_value())
     {
         next.document_.path = active;
+        next.document_.identity = moved_identity(document_.identity, from, to);
         next.language_ = language_of(next.document_);
     }
     for (ParkedTab &tab : next.parked_)
@@ -1543,6 +1564,7 @@ ParkedTab EditorState::moved_tab(const std::shared_ptr<const DocumentState> &bun
     }
     DocumentState moved = *bundle;
     moved.document.path = path;
+    moved.document.identity = moved_identity(bundle->document.identity, from, to);
     moved.view.path = path;
     moved.view.title = core::tab_title_for(path, moved.view.save_state, display_language_);
     moved.language = language_of(moved.document);

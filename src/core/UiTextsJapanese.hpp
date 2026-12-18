@@ -857,5 +857,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "`.nibrc` は UTF-8 で保存されていないので読みません。UTF-8 で保存してください"},
     {UiMessage::status_zen_line, "{0} 行目"},
     {UiMessage::status_zen_characters, "{0} 字"},
+    {UiMessage::notice_same_file_open, "同じファイルを {0} で開いています"},
 }};
 } // namespace nenenib::core

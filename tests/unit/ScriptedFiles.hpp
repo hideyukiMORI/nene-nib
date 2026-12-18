@@ -5,6 +5,7 @@
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "SealedBytes.hpp"
+#include "WrittenFile.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,9 +23,12 @@
 namespace nenenib::tests
 {
 using nenenib::application::FileFailure;
+using nenenib::application::FileIdentity;
 using nenenib::application::FilePort;
 using nenenib::application::FileStamp;
 using nenenib::application::FileWriteMode;
+using nenenib::application::WriteNaming;
+using nenenib::application::WrittenFile;
 using nenenib::core::FilePath;
 using nenenib::core::SealedBytes;
 using Bytes = std::expected<std::string, FileFailure>;
@@ -43,6 +47,12 @@ class ScriptedFiles final : public FilePort
     [[nodiscard]] FileWriteMode write_mode() const noexcept
     {
         return write_mode_;
+    }
+
+    // 最後の write が実体の名前を頼んだか（文書の保存だけが頼む・#2352）。
+    [[nodiscard]] WriteNaming write_naming() const noexcept
+    {
+        return write_naming_;
     }
 
     [[nodiscard]] const std::string &resolve_input() const noexcept
@@ -72,6 +82,13 @@ class ScriptedFiles final : public FilePort
     void alias(std::string spelling, std::string canonical)
     {
         aliases_.insert_or_assign(std::move(spelling), std::move(canonical));
+    }
+
+    // 書いた経路に添える実体の名前（#2352）。決めていない経路の書きは値なし。読みの実体の名前は
+    // ScriptedDocumentReads::identity_at が決める。
+    void identify_writes(std::string path, std::string identity)
+    {
+        write_identities_.insert_or_assign(std::move(path), std::move(identity));
     }
 
     // 文字列が違っても同じファイルと答える組（大文字と小文字の違いなど・ADR 0056 の決定 5）。
@@ -201,12 +218,13 @@ class ScriptedFiles final : public FilePort
                                    });
     }
 
-    [[nodiscard]] std::expected<std::optional<FileStamp>, FileFailure>
-    write(const FilePath &path, std::span<const std::string_view> parts,
-          FileWriteMode mode) override
+    [[nodiscard]] std::expected<WrittenFile, FileFailure>
+    write(const FilePath &path, std::span<const std::string_view> parts, FileWriteMode mode,
+          WriteNaming naming) override
     {
         ++writes_;
         write_mode_ = mode;
+        write_naming_ = naming;
         if (throws_on_write_)
         {
             throw std::runtime_error("scripted write defect");
@@ -236,13 +254,13 @@ class ScriptedFiles final : public FilePort
             const FileStamp fresh{written_.size(), 1000U + alias_writes_};
             by_path_.insert_or_assign(key, Bytes{written_});
             stamps_.insert_or_assign(key, fresh);
-            return fresh;
+            return WrittenFile{fresh, identity_of(written_path_, naming)};
         }
         if (write_stamp_.has_value())
         {
             stamps_.insert_or_assign(key, write_stamp_.value());
         }
-        return write_stamp_;
+        return WrittenFile{write_stamp_, identity_of(written_path_, naming)};
     }
 
     [[nodiscard]] std::expected<FileStamp, FileFailure> stamp(const FilePath &path) const override
@@ -278,6 +296,18 @@ class ScriptedFiles final : public FilePort
     }
 
   private:
+    // 本物の adapter と同じく、名前を頼んだ書き（文書の保存）だけに添える。
+    [[nodiscard]] std::optional<FileIdentity> identity_of(std::string_view path,
+                                                          WriteNaming naming) const
+    {
+        const auto found = write_identities_.find(path);
+        if (naming == WriteNaming::skipped || found == write_identities_.end())
+        {
+            return std::nullopt;
+        }
+        return FileIdentity{FilePath::parse(found->second).value()};
+    }
+
     [[nodiscard]] std::string key_of(std::string_view path) const
     {
         const auto found = aliases_.find(path);
@@ -285,6 +315,7 @@ class ScriptedFiles final : public FilePort
     }
 
     std::map<std::string, std::string, std::less<>> aliases_;
+    std::map<std::string, std::string, std::less<>> write_identities_;
     std::size_t alias_writes_ = 0;
     std::vector<std::string> folders_;
     mutable std::size_t folder_checks_ = 0;
@@ -293,6 +324,7 @@ class ScriptedFiles final : public FilePort
     std::optional<std::expected<FilePath, FileFailure>> resolved_;
     std::string resolve_input_;
     FileWriteMode write_mode_ = FileWriteMode::replace;
+    WriteNaming write_naming_ = WriteNaming::skipped;
     std::optional<FileFailure> write_failure_;
     std::string written_;
     std::vector<std::size_t> written_segments_;

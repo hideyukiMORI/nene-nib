@@ -1,7 +1,10 @@
 #pragma once
 
+#include "FileIdentity.hpp"
 #include "FilePath.hpp"
 #include "LandingPlace.hpp"
+
+#include <optional>
 
 namespace nenenib::application
 {
@@ -13,5 +16,8 @@ struct ProjectHitLanding
 {
     core::FilePath file;
     LandingPlace at;
+    // file を読んだときの実体の名前（ADR 0056 の 2026-12-18 の追補・#2352）。読む前と、読まずに
+    // 開いているタブへ移ったときは値なし。別の綴りのタブへ移ったときの着地の照合に使う。
+    std::optional<FileIdentity> identity = std::nullopt;
 };
 } // namespace nenenib::application

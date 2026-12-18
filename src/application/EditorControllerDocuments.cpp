@@ -25,6 +25,7 @@
 #include "ExSyntaxRequest.hpp"
 #include "FileHistory.hpp"
 #include "FileHistoryEdit.hpp"
+#include "FileIdentity.hpp"
 #include "Language.hpp"
 #include "LanguageTable.hpp"
 #include "LineEndingConversion.hpp"
@@ -81,6 +82,7 @@ using detail::ex_write_failure;
 using detail::line_within;
 using detail::named_line;
 using detail::named_notice;
+using detail::parked_identity;
 using detail::parked_path;
 
 namespace
@@ -773,15 +775,14 @@ EditorController::source_parts(std::string source, core::TextEncoding encoding, 
     return std::vector<std::string_view>{held};
 }
 
-std::expected<std::optional<FileStamp>, FileFailure>
-EditorController::write_document(const SaveDocument &intent)
+std::expected<WrittenFile, FileFailure> EditorController::write_document(const SaveDocument &intent)
 {
     return write_text(state_.text(), state_.document(), intent);
 }
 
-std::expected<std::optional<FileStamp>, FileFailure>
-EditorController::write_text(const core::TextBuffer &text, const Document &document,
-                             const SaveDocument &intent)
+std::expected<WrittenFile, FileFailure> EditorController::write_text(const core::TextBuffer &text,
+                                                                     const Document &document,
+                                                                     const SaveDocument &intent)
 {
     std::string held;
     const auto parts = encoded_parts(text, intent.encoding,
@@ -790,29 +791,74 @@ EditorController::write_text(const core::TextBuffer &text, const Document &docum
     {
         return std::unexpected(parts.error());
     }
-    return ports_.files.write(intent.path, parts.value(), intent.mode);
+    return ports_.files.write(intent.path, parts.value(), intent.mode, WriteNaming::wanted);
 }
 
-// 同じファイルを開いているタブの帯の位置（決定 5 の (a)）。比べ方は FilePort が OS の規則で決める。
+// 同じファイルを開いているタブの帯の位置（決定 5 の (a)）。経路の文字列だけで比べる（読む前の
+// 道・読まずに答える道）。読んだ実体の名前が手元に在る道は document_tab_of を呼ぶ。
 std::optional<std::size_t> EditorController::open_tab_of(const core::FilePath &path) const
 {
-    const auto &active = state_.document().path;
-    if (active.has_value() && ports_.files.same_file(active.value(), path))
+    return document_tab_of(path, std::nullopt, std::nullopt);
+}
+
+// 同じ文書か（ADR 0056 の決定 5 と 2026-12-18 の追補・#2352）。経路の文字列が同じ（FilePort::
+// same_file）か、両方が実体の名前を持ち、2 つの最終の実パスが同じ（同じ same_file）。着地・
+// 開いているかの判定・言語サーバーの当て先はどれもこの 1 本を読む。
+bool EditorController::same_document(const std::optional<core::FilePath> &tab_path,
+                                     const std::optional<FileIdentity> &tab_identity,
+                                     const core::FilePath &path,
+                                     const std::optional<FileIdentity> &identity) const
+{
+    if (tab_path.has_value() && ports_.files.same_file(tab_path.value(), path))
+    {
+        return true;
+    }
+    return tab_identity.has_value() && identity.has_value() &&
+           ports_.files.same_file(tab_identity.value().final_path, identity.value().final_path);
+}
+
+// 同じ文書を開いているタブの帯の位置（same_document の 1 本）。skipped の位置は見ない（まだ読んで
+// いなかったタブを読んだときの自分）。まだ読んでいないタブは経路だけで当たる（ADR 0059 の決定 4）。
+std::optional<std::size_t>
+EditorController::document_tab_of(const core::FilePath &path,
+                                  const std::optional<FileIdentity> &identity,
+                                  std::optional<std::size_t> skipped) const
+{
+    const auto same = [&](const std::optional<core::FilePath> &other_path,
+                          const std::optional<FileIdentity> &other_identity, std::size_t position)
+    { return position != skipped && same_document(other_path, other_identity, path, identity); };
+    if (same(state_.document().path, state_.document().identity, state_.active_tab()))
     {
         return state_.active_tab();
     }
     const auto &parked = state_.parked();
     for (std::size_t index = 0; index < parked.size(); ++index)
     {
-        const std::optional<core::FilePath> other =
-            std::visit([](const auto &value) { return parked_path(value); }, parked.at(index));
-        if (other.has_value() && ports_.files.same_file(other.value(), path))
+        // 脇の束は帯の位置からアクティブを抜いた順。アクティブより右は 1 つずれる。
+        const std::size_t position = index < state_.active_tab() ? index : index + 1;
+        const std::optional<core::FilePath> other_path =
+            std::visit([](const auto &value) -> std::optional<core::FilePath>
+                       { return parked_path(value); }, parked.at(index));
+        const std::optional<FileIdentity> other_identity =
+            std::visit([](const auto &value) -> std::optional<FileIdentity>
+                       { return parked_identity(value); }, parked.at(index));
+        if (same(other_path, other_identity, position))
         {
-            // 脇の束は帯の位置からアクティブを抜いた順。アクティブより右は 1 つずれる。
-            return index < state_.active_tab() ? index : index + 1;
+            return position;
         }
     }
     return std::nullopt;
+}
+
+void EditorController::tell_same_file(std::size_t position)
+{
+    const auto path = detail::tab_path_at(state_, position);
+    if (!path.has_value())
+    {
+        return;
+    }
+    state_ = state_.with_command_message(
+        ui_notice(core::UiMessage::notice_same_file_open, {path.value().text()}));
 }
 
 // `:[line]r {file}`（#2320・#2193 の段 3）。ファイル名は `:tabedit {file}` と同じく port が解き、
@@ -1074,14 +1120,24 @@ std::optional<std::size_t> EditorController::tab_position_of(AutosaveId tab) con
 void EditorController::open_read(const core::FilePath &path, OpenedDocument opened,
                                  OpenedAs opened_as)
 {
+    identify_landing(path, opened.identity);
     const auto open = open_tab_of(path);
     if (open.has_value())
     {
         reach_open_tab(open.value(), opened_as);
         return;
     }
+    // 別の綴りの同じファイル（ADR 0056 の 2026-12-18 の追補）。読んだ本文は捨て、そのタブへ移って
+    // 1 行知らせる。移った先の本文・undo・未保存は変えない。
+    const auto same = document_tab_of(path, opened.identity, std::nullopt);
+    if (same.has_value())
+    {
+        reach_open_tab(same.value(), opened_as);
+        tell_same_file(same.value());
+        return;
+    }
     state_ = state_.with_composition(std::nullopt);
-    Document document = opened_record(path, opened.encoding, opened.text, opened.stamp);
+    Document document = opened_record(path, opened);
     // プレビューのタブがあれば置き換える（ADR 0179 の決定 3-2）。前の文書は閉じる道で外れるが、
     // 使う人が閉じたのではないので履歴に書かない（決定 5）。
     if (opened_as == OpenedAs::transient && state_.transient().has_value())
@@ -1517,9 +1573,17 @@ TabReach EditorController::loaded_tab(std::size_t position,
         return TabReach::dropped;
     }
     OpenedDocument opened = std::move(document).value();
-    Document record = opened_record(tab.path, opened.encoding, opened.text, opened.stamp);
+    Document record = opened_record(tab.path, opened);
     state_ = state_.with_loaded(position,
                                 reached_bundle(std::move(opened.text), std::move(record), tab));
+    // 読んだら、ほかの読んであるタブと同じ実体かを見る（ADR 0056 の 2026-12-18 の追補）。タブは
+    // 畳まず（復元でタブが勝手に消えない）、1 行だけ知らせる。2 つのタブの保存は書く直前の確かめ
+    // （ADR 0202・#2351）が守る。
+    const auto same = document_tab_of(tab.path, opened.identity, position);
+    if (same.has_value())
+    {
+        tell_same_file(same.value());
+    }
     return TabReach::reached;
 }
 
