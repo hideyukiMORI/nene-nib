@@ -223,7 +223,7 @@ def build_tests(commit: str) -> tuple[Path | None, str]:
                 git("worktree", "remove", "--force", str(worktree))
             git("worktree", "add", "--detach", str(worktree), commit)
         script = (f". '{ROOT / 'eng/toolchain.ps1'}'; "
-                  f"cmake -S '{source}' -B '{directory}' -G Ninja -DCMAKE_BUILD_TYPE=Debug; "
+                  f"cmake -S '{source}' -B '{directory}' -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNENENIB_CLANG_TIDY=ON; "
                   "if ($LASTEXITCODE -ne 0) { exit 1 }; "
                   f"cmake --build '{directory}' --target nib_tests; exit $LASTEXITCODE")
         code = run_quiet(["pwsh", "-NoProfile", "-Command", script], log)

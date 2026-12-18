@@ -145,7 +145,7 @@ jobs:
         shell: pwsh
         run: |
           . ./eng/toolchain.ps1
-          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=ON
           exit $LASTEXITCODE
       - name: clang-tidy shard (QLT-002)
         shell: pwsh
