@@ -119,6 +119,18 @@ class VerificationPolicy(unittest.TestCase):
         # ADR 0136（D46）: check job は規約と記録だけ。build-and-test job は PR の最終 HEAD を Release で
         # 全 target ビルドして ctest を回すが、全件ゲート・速さ・カバレッジ・Debug は呼ばない。
         check_job, build_job = workflow.split("\n  build-and-test:", 1)
+        # #2393（ADR 0136 の 2026-12-18 の追補）: build-and-test は tidy を外し、並ぶ tidy の job が手元と同じ
+        # configure（既定のオン）の tidy の行を全部 shard で回す。tidy を外す所は build-and-test の 1 か所だけ。
+        build_job, tidy_job = build_job.split("\n  tidy:", 1)
+        self.assertEqual(1, workflow.count("NENENIB_CLANG_TIDY"))
+        self.assertIn("-DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=OFF\n", build_job)
+        self.assertIn("cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release\n", tidy_job)
+        self.assertIn("ref: ${{ inputs.expected_head }}", tidy_job)
+        self.assertIn("python eng/tidy-shards.py --build-dir build-release --shard ${{ strategy.job-index }} "
+                      "--count ${{ strategy.job-total }}", tidy_job)
+        self.assertLess(tidy_job.index("cmake -S . -B build-release"), tidy_job.index("eng/tidy-shards.py"))
+        self.assertIn("option(NENENIB_CLANG_TIDY", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))
+        self.assertNotIn("NENENIB_CLANG_TIDY", (ROOT / "eng/check.ps1").read_text(encoding="utf-8"))
         for command in ("check.ps1", "ctest", "cmake --build", "measure-speed", "coverage.py"):
             self.assertNotIn(command, check_job)
         # #568: check job は規約の検査より先に conformance の自己テストを回す（契約の遅れを merge 前に止める）。

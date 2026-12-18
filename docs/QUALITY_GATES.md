@@ -108,7 +108,7 @@ PR に「確認する退行」「対象・依存」「検証結果（コマン�
 CIは非文書変更のマージ直前だけ、`eng/merge-pr.py --execute`が`check.yml`を手動起動する（Issue #430・[ADR 0118](adr/0118-ci-only-at-merge-except-documentation.md)）。
 PR作成・Ready・push・本文編集では起動しない。`docs/`配下、ルートの`.md`、`LICENSE`、`THIRD_PARTY_NOTICES.txt`だけの変更はマージ時もCI不要。
 文書のみは差分と必要な目視で確認し、代替の検証スクリプトや長い検証記録を作らない。renameは変更前のパスも判定する。
-CIの`check` jobはconformanceの自己テストと木の検査（#568・#648）・Git規約・記録の存在・空白を確認し、並列の`build-and-test` jobはPRの最終HEADをReleaseで全targetビルドしてctestを回す（[ADR 0136](adr/0136-ci-builds-product-and-tests-in-release.md)・D46。Debug（ASan / UBSan）と速さは実機のまま）。統合道具は対象runの成功とPR/head/workflowの一致を確認してからマージする。
+CIの`check` jobはconformanceの自己テストと木の検査（#568・#648）・Git規約・記録の存在・空白を確認し、並列の`build-and-test` jobはPRの最終HEADをReleaseで全targetビルドしてctestを回し、並ぶ`tidy` job（3 shard）が同じ行の集合にclang-tidyを掛ける（2026-12-18 の追補・#2393・[ADR 0136](adr/0136-ci-builds-product-and-tests-in-release.md)・D46。Debug（ASan / UBSan）と速さは実機のまま）。統合道具は対象runの成功とPR/head/workflowの一致を確認してからマージする。
 CI 成功は検証記録の代わりではなく、製品の動作も保証しない。関連入力の不変性と検証の十分性はレビューし、フックや merge のために同じテストを繰り返さない。
 
 本件が原因の失敗は修正する。無関係と判断できる既存失敗は、その根拠と別 Issue を記録して本件を継続する。

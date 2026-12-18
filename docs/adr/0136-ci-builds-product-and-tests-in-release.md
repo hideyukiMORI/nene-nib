@@ -54,3 +54,34 @@ CI の中身は Git 規約・検証記録・差分空白の確認だけで（ADR
 - `check.yml` の `build-and-test` の `timeout-minutes` を 90 → 180、`eng/merge-pr.py` の `WATCH_SECONDS` を 5400 → 10800（同じ値）。**検査の中身・閾値・除外・重大度は変えない**（2026-11-16 の追補と同じく、変えるのは待つ時間だけ）。
 - 上の追補の「90 分」は、この追補で 180 分に読み替える。
 - 上限を 2 回上げた。次に届く前に時間を縮める（#1753 の続き）。merge の直前の CI が 1 時間を超えると、まとめ枝を 1 日に出せる回数が減り、直しの 1 往復が 3 時間になる。
+
+## 追補（2026-12-18・#2393）: clang-tidy を別の job（3 shard）に分けて並べる
+
+「Build all Release targets」の時間の約 75〜78% は clang-tidy だった（#1753 の実験・windows-2022・枝 `ci/1753-ci-time-experiment`・run [50285924958](https://github.com/hideyukiMORI/nene-nib/actions/runs/50285924958) と [50289101274](https://github.com/hideyukiMORI/nene-nib/actions/runs/50289101274)）。
+
+| 形 | 実測（分） |
+|---|---|
+| 今の形（co-compile の tidy つき全 target ＋ symbols ＋ ctest） | ビルド 67.9・job 70.2 |
+| tidy なしのビルド ＋ symbols ＋ ctest | ビルド 15.6〜19.4・job 16.9〜21.1 |
+| tidy の行だけ 3 shard | 12.2 / 15.7 / 16.6（job 最大 17.2）・CPU 合計 10,534 秒 |
+| target の群で 2 job（tidy つき） | 63.5 と 44.7 |
+
+決定:
+
+1. **CMake に option `NENENIB_CLANG_TIDY` を 1 つ足す（既定はオン＝今と同じ）。** オフにするのは `check.yml` の `build-and-test` の configure だけ。手元のゲート `eng/check.ps1`・`eng/prove-gates.py`・`eng/build-release.ps1` は変えない（コンパイルと同時に掛ける）。
+2. **`check.yml` に job `tidy`（matrix 3 shard）を足す。** 手元と同じ configure（option の既定のオン）の build dir から、`eng/tidy-shards.py` が `ninja -t commands` の co-compile の行（`cmake -E __run_co_compile --tidy=<list> --source=<src> -- <compile>`）を全部拾い、CMake の HandleTidy と同じ形 `<list…> <src> -- <compile>` で clang-tidy を起こす。分け方は行の文字列の整列順位の剰余（純関数）。shard の数は matrix の並びの 1 か所で、道具には `strategy.job-index` と `job-total` を渡す。各 shard は全体の本数と自分の本数をログに出す。
+3. **決定 2 の「同じ命令」は「同じ行の集合」に読み替える。** 翻訳単位 × 引数・`.clang-tidy`・tidy の引数（`--extra-arg` と CMake が足す `--extra-arg-before=--driver-mode=cl`）は CMake が書いた行そのもの。実験の 2 回とも、shard の和は全 1057 行で重複も欠けも無く、行の compile の部分は tidy なしの configure の C++ のコンパイル行 1057 本と文字列で一致した。`ToolchainSmoke.cpp` に `reinterpret_cast` を植えると、その行は `cppcoreguidelines-pro-type-reinterpret-cast` で非 0 を返した（run 50289101274 の job `tidy-negative`）。
+4. **守りは道具の自己試験。** `tests/conformance/test_tidy_shards.py`（shard の和が全部・重複なし・行が 0 本なら落ちる・co-compile の行の形が読めなければ落ちる・tidy が非 0 なら道具も非 0）と `tests/conformance/test_verification_policy.py`（option をオフにするのは `build-and-test` の 1 か所・`tidy` の job は既定の configure から道具を呼ぶ）。shard の和を照合する job は足さない（`actions/download-artifact` の新しい pin が要る。和は純関数の構成と自己試験で守る）。所見で落ちることを毎回確かめる job も入れない。
+5. 同じソースが複数の target に出る 24 行（`tests/adapters/TemporaryTestDirectory.cpp` など）は、今と同じ集合のまま 1 行ずつ回す。
+6. `eng/merge-pr.py` と `WATCH_SECONDS` は変えない。run の conclusion は全 job を含む（決定 4）。tidy が落ちてもビルドと試験は止まらずに走り切り、run は失敗になる（今は tidy の失敗でビルドが止まる。結論は同じ）。
+
+上限との関係: 2026-11-16（45 → 90 分）と 2026-12-18・#2390（90 → 180 分）の追補で上げた上限は、この追補では下げない。入った後の実績を見てから別の Issue で下げる。
+
+却下した選択肢:
+
+- target の群で `build-and-test` を 2 job に分ける（tidy つき）: 実測 63.5 分で −7 分だけ。`nenenib_core` と `nenenib_application` を両方の job が作り直す。
+- 重い翻訳単位の include を軽くする: この形の後に効くのはビルドの job の側だけで、見込み −1〜−3 分。ソースの変更なので急がない。
+- tidy を 4 shard 以上にする: 長い方はビルドの job（17〜21 分）で、合図は早くならない（4 shard も 12.1〜16.0 分）。
+- static analyzer を外す・変えた所だけ tidy を掛ける: 検査の集合が減る（QLT-010）。
+
+限界: この追補の PR 自身の merge の CI は main の `check.yml` の定義で走る（ADR 0143）ので、新しい形が本番で初めて走るのは入った後の最初の merge になる。PR の head の `check.yml` と同じ中身を実験の枝で push 起動して全 job が緑の run を取った（PR に記録）。co-compile の行の形は CMake の版（`eng/tool-versions.json` で固定）に依り、形が変われば道具が落ちる（素通りしない）。runner を同時に 4 台使う（公開リポジトリで費用は増えない）。
