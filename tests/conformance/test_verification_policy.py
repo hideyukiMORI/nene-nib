@@ -4,6 +4,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -122,21 +123,16 @@ class VerificationPolicy(unittest.TestCase):
         # #2393（ADR 0136 の 2026-12-18 の追補）: build-and-test は tidy を外し、並ぶ tidy の job が手元と同じ
         # configure（既定のオン）の tidy の行を全部 shard で回す。tidy を外す所は build-and-test の 1 か所だけ。
         build_job, tidy_job = build_job.split("\n  tidy:", 1)
-        self.assertEqual(1, workflow.count("NENENIB_CLANG_TIDY"))
         self.assertIn("-DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=OFF\n", build_job)
-        self.assertIn("cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release\n", tidy_job)
+        self.assertIn("cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DNENENIB_CLANG_TIDY=ON\n", tidy_job)
         self.assertIn("ref: ${{ inputs.expected_head }}", tidy_job)
         self.assertIn("python eng/tidy-shards.py --build-dir build-release --shard ${{ strategy.job-index }} "
                       "--count ${{ strategy.job-total }}", tidy_job)
         self.assertLess(tidy_job.index("cmake -S . -B build-release"), tidy_job.index("eng/tidy-shards.py"))
-        self.assertIn("option(NENENIB_CLANG_TIDY", (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"))
-        self.assertNotIn("NENENIB_CLANG_TIDY", (ROOT / "eng/check.ps1").read_text(encoding="utf-8"))
-        for command in ("check.ps1", "ctest", "cmake --build", "measure-speed", "coverage.py"):
-            self.assertNotIn(command, check_job)
-        # #568: check job は規約の検査より先に conformance の自己テストを回す（契約の遅れを merge 前に止める）。
-        self.assertIn("python eng/test-conformance.py", check_job)
-        self.assertLess(check_job.index("python eng/test-conformance.py"),
-                        check_job.index("./eng/validate-git.ps1"))
+        # tidy の job は落ちたら run を落とす: 失敗を飲む・飛ばす・ほかの shard を止めて所見を隠す形を書かない。
+        self.assertIn("fail-fast: false", tidy_job)
+        self.assertNotIn("continue-on-error", tidy_job)
+        self.assertNotRegex(tidy_job, r"(?m)^\s+if:")
         for command in ("cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release",
                         "cmake --build build-release", "ctest --test-dir build-release",
                         "build-release/.cmake/api/v1/query/codemodel-v2",
@@ -160,6 +156,30 @@ class VerificationPolicy(unittest.TestCase):
                          "#!/bin/sh\nexec git diff --cached --check")
         self.assertFalse((ROOT / ".githooks/pre-push").exists())
         self.assertFalse((ROOT / ".githooks/pre-merge-commit").exists())
+
+    def test_clang_tidy_is_off_only_in_the_ci_build_job(self):
+        # #2393（ADR 0136 の 2026-12-18 の追補）: 既定はオン。オフは check.yml の build-and-test の 1 か所だけで、
+        # 手元の configure はオンを明示する（古い build dir の CMakeCache に残ったオフで tidy が抜けないように）。
+        cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertRegex(cmake, r'option\(NENENIB_CLANG_TIDY "[^"]*" ON\)')
+        self.assertRegex(cmake, r"if\(NENENIB_CLANG_TIDY\)\n\s+set\(CMAKE_CXX_CLANG_TIDY ")
+        offs = []
+        for path in sorted([*(ROOT / "eng").rglob("*"), *(ROOT / ".github/workflows").rglob("*")]):
+            if path.is_file() and path.suffix in {".ps1", ".py", ".yml", ".yaml", ".cmake", ".json", ".sh"}:
+                text = path.read_text(encoding="utf-8")
+                offs += [(path.relative_to(ROOT).as_posix(), line) for line in text.splitlines()
+                         if re.search(r"NENENIB_CLANG_TIDY\W*(?:=|:)\W*(?:OFF|FALSE|0|NO)\b", line, re.I)]
+        self.assertEqual([".github/workflows/check.yml"], [path for path, _ in offs])
+        workflow = (ROOT / ".github/workflows/check.yml").read_text(encoding="utf-8")
+        build_job = workflow.split("\n  build-and-test:", 1)[1].split("\n  tidy:", 1)[0]
+        self.assertEqual(1, len(offs))
+        self.assertIn(offs[0][1].strip(), build_job)
+        for tool, configures in (("eng/check.ps1", 2), ("eng/build-release.ps1", 1), ("eng/prove-gates.py", 2),
+                                 ("eng/protected-diff.py", 1)):
+            text = (ROOT / tool).read_text(encoding="utf-8")
+            with self.subTest(tool=tool):
+                self.assertEqual(configures, len(re.findall(r"-DCMAKE_BUILD_TYPE=\w+", text)))
+                self.assertEqual(configures, len(re.findall(r'-DCMAKE_BUILD_TYPE=\w+(?: |",\s*")-DNENENIB_CLANG_TIDY=ON', text)))
 
     def test_merge_dispatch_uses_the_record_validator_and_expected_head(self):
         title = "ci(verification): 差分に必要な検証を選ぶ (#61)"

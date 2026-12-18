@@ -314,7 +314,7 @@ def prove_tool_versions(root: Path, evidence: list) -> None:
     parts[-1] = str(int(parts[-1]) + 1)
     shifted = ".".join(parts)
     configure = (f". '{root / 'eng/toolchain.ps1'}'; "
-                 "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug; exit $LASTEXITCODE")
+                 "cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DNENENIB_CLANG_TIDY=ON; exit $LASTEXITCODE")
     command = ["pwsh", "-NoProfile", "-Command", configure]
     versions_file.write_text(original.replace(f'"llvm": "{actual}"', f'"llvm": "{shifted}"'), encoding="utf-8")
     diagnostic = f"QLT-011: clang-cl must be {shifted}"
@@ -337,7 +337,8 @@ def main() -> None:
         copy_repository_files(root)
         source = root / "tests/build/ToolchainSmoke.cpp"
         original = source.read_text(encoding="utf-8")
-        configure = ["cmake", "-S", ".", "-B", "build", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug"]
+        configure = ["cmake", "-S", ".", "-B", "build", "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug",
+                     "-DNENENIB_CLANG_TIDY=ON"]
         build = ["cmake", "--build", "build", "--target", "toolchain_smoke", "--clean-first"]
         run(configure, root, True)
         run(build, root, True)

@@ -1,15 +1,19 @@
 """The clang-tidy shards cover CMake's tidy lines exactly once and fail closed (ADR 0136 addendum, #2393)."""
 
 import contextlib
+import hashlib
 import importlib.util
 import io
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("tidy_shards", ROOT / "eng/tidy-shards.py")
+assert spec is not None and spec.loader is not None
 tidy_shards = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tidy_shards)
 
@@ -60,6 +64,22 @@ class TidyLinesTests(unittest.TestCase):
             self.assertEqual([line.edge for line in tidy_shards.shard_lines(forward, shard, 3)],
                              [line.edge for line in tidy_shards.shard_lines(backward, shard, 3)])
 
+    def test_quoted_tidy_path_with_spaces_round_trips(self):
+        tidy = "C:/Program Files (x86)/Microsoft Visual Studio/VC/Tools/Llvm/bin/clang-tidy.exe;" \
+               "--config-file=D:/a/nib/.clang-tidy;--extra-arg=/EHsc"
+        line = tidy_shards.tidy_lines(edge("src\\core\\A.cpp", tidy=tidy))[0]
+        self.assertEqual(tuple(tidy.split(";")), line.tidy)
+        self.assertTrue(line.command().startswith(
+            '"C:/Program Files (x86)/Microsoft Visual Studio/VC/Tools/Llvm/bin/clang-tidy.exe" --config-file='))
+
+    def test_digest_is_of_all_sorted_lines_in_any_order(self):
+        forward = tidy_shards.tidy_lines(COMMANDS)
+        backward = tidy_shards.tidy_lines("\n".join(reversed(COMMANDS.splitlines())))
+        expected = hashlib.sha256("\n".join(sorted(line.edge for line in forward)).encode("utf-8")).hexdigest()
+        self.assertEqual(expected, tidy_shards.lines_digest(forward))
+        self.assertEqual(expected, tidy_shards.lines_digest(backward))
+        self.assertNotEqual(expected, tidy_shards.lines_digest(forward[1:]))
+
     def test_no_tidy_lines_fails(self):
         without_tidy = "C:\\LLVM\\bin\\clang-cl.exe /nologo -TP -c -- D:\\a\\nib\\src\\core\\A.cpp\n"
         for commands in ("", without_tidy):
@@ -86,7 +106,9 @@ class TidyLinesTests(unittest.TestCase):
 class RunShardTests(unittest.TestCase):
     def run_with_fake_tidy(self, sources: list[str]) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as folder:
-            fake = Path(folder) / "fake_tidy.py"
+            # A folder with spaces and parentheses: the quoted --tidy list reaches the process intact.
+            fake = Path(folder) / "Program Files (x86)" / "fake_tidy.py"
+            fake.parent.mkdir()
             fake.write_text("import sys\nprint('checked', sys.argv[1])\n"
                             "sys.exit(1 if 'Bad' in sys.argv[1] else 0)\n", encoding="utf-8")
             tidy = f"{sys.executable};{fake}"
@@ -99,7 +121,7 @@ class RunShardTests(unittest.TestCase):
     def test_clean_lines_pass_and_report_the_counts(self):
         code, output = self.run_with_fake_tidy(["src\\core\\A.cpp", "src\\core\\B.cpp"])
         self.assertEqual(0, code)
-        self.assertIn("clang-tidy lines: 2 in all; shard 0 of 1: 2", output)
+        self.assertRegex(output, r"clang-tidy lines: 2 in all \(sha256 [0-9a-f]{64}\); shard 0 of 1: 2")
         self.assertIn("checked D:\\a\\nib\\src\\core\\A.cpp", output)
 
     def test_a_failing_tidy_fails_the_shard(self):
@@ -107,6 +129,47 @@ class RunShardTests(unittest.TestCase):
         self.assertEqual(1, code)
         self.assertIn("clang-tidy failed (1): D:\\a\\nib\\src\\core\\Bad.cpp", output)
         self.assertIn("2 lines, 1 failed", output)
+
+
+class MainExitTests(unittest.TestCase):
+    def main_with(self, commands_of) -> tuple[int, str]:
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
+            code = tidy_shards.main(["--build-dir", ".", "--shard", "0", "--count", "3"], commands_of)
+        return code, errors.getvalue()
+
+    def test_ninja_failing_fails(self):
+        def failing(build_dir: str) -> str:
+            raise subprocess.CalledProcessError(1, ["ninja", "-C", build_dir, "-t", "commands"])
+        code, errors = self.main_with(failing)
+        self.assertEqual(2, code)
+        self.assertIn("CalledProcessError", errors)
+
+    def test_ninja_missing_fails(self):
+        def missing(build_dir: str) -> str:
+            raise FileNotFoundError(2, "ninja was not found", build_dir)
+        self.assertEqual(2, self.main_with(missing)[0])
+
+    def test_unreadable_lines_fail(self):
+        code, errors = self.main_with(lambda build_dir: "cmake -E __run_co_compile --source=a.cpp -- clang-cl a.cpp")
+        self.assertEqual(2, code)
+        self.assertIn("TidyLinesUnreadable", errors)
+
+    def test_tidy_that_cannot_start_fails(self):
+        tidy = "D:/no/such/folder/clang-tidy-missing.exe;--extra-arg=/EHsc"
+        self.assertEqual(2, self.main_with(lambda build_dir: edge("src\\core\\A.cpp", tidy=tidy))[0])
+
+    def test_worker_exception_fails(self):
+        with mock.patch.object(tidy_shards, "run_line", side_effect=RuntimeError("worker broke")):
+            code, errors = self.main_with(lambda build_dir: COMMANDS)
+        self.assertEqual(2, code)
+        self.assertIn("worker broke", errors)
+
+    def test_shard_outside_the_count_fails(self):
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors), contextlib.redirect_stdout(io.StringIO()):
+            code = tidy_shards.main(["--build-dir", ".", "--shard", "3", "--count", "3"], lambda build_dir: COMMANDS)
+        self.assertEqual(2, code)
 
 
 if __name__ == "__main__":
