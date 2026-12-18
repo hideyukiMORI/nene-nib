@@ -20,6 +20,7 @@
 #include "OpenCommandPalette.hpp"
 #include "OperationBindings.hpp"
 #include "OperationShortcut.hpp"
+#include "ScopedValue.hpp"
 #include "SearchHop.hpp"
 #include "SelectionAnchoring.hpp"
 #include "SettleRecentTab.hpp"
@@ -464,6 +465,7 @@ void EditorWindow::press_key(WPARAM word)
         chord.has_value() ? core::operation_for(chord.value(), mode_) : std::nullopt;
     if (operation.has_value() && !keeps_block_key(operation.value()))
     {
+        const application::ScopedValue by_key{running_operation_key_, true};
         run_operation(operation.value());
         return;
     }

@@ -14,4 +14,7 @@ namespace nenenib::core
 // 名前を省いた要素（`.a`）の名前。親が表にあればその値（`ul` → `li`）、親が行内の要素なら `span`、
 // ほかは `div`。parent は最も近い名前のある祖先の名前で、無ければ空。
 [[nodiscard]] std::string_view emmet_implicit_name(std::string_view parent) noexcept;
+// HTML の要素の名前か（HTML Living Standard の要素の索引・大小を区別しない）。Tab の厳しい線
+// （`features=emmetstrict`・#2366）が「ただの名前」を広げるかを決める表で、出力の形には使わない。
+[[nodiscard]] bool emmet_html_element(std::string_view name) noexcept;
 } // namespace nenenib::core

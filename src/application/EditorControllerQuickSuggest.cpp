@@ -13,9 +13,11 @@
 #include "CompletionSession.hpp"
 #include "EditMode.hpp"
 #include "EditorFeature.hpp"
+#include "EmmetTabPlace.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
 #include "Language.hpp"
+#include "LexKind.hpp"
 #include "LexState.hpp"
 #include "Lexer.hpp"
 #include "LineNumber.hpp"
@@ -36,6 +38,29 @@
 
 namespace nenenib::application
 {
+namespace
+{
+// 行頭からキャレットまでを読んだ字句器の状態 → Emmet の Tab の場所。PHP は `?>` の外だけが HTML
+// （中は plain の delimiter `php`・PHP の文字列とコメントも中）。HTML と XML の行をまたぐ
+// raw_string は `<script>` `<style>` の中身と CDATA。
+[[nodiscard]] core::EmmetTabPlace lexed_place(core::Language language,
+                                              const core::LexState &state) noexcept
+{
+    const bool php = language == core::Language::php;
+    switch (state.kind)
+    {
+    case core::LexKind::plain:
+        return php && core::lex_delimiter(state) == "php" ? core::EmmetTabPlace::code
+                                                          : core::EmmetTabPlace::text;
+    case core::LexKind::block_comment:
+        return php ? core::EmmetTabPlace::code : core::EmmetTabPlace::comment;
+    case core::LexKind::raw_string:
+        return php ? core::EmmetTabPlace::code : core::EmmetTabPlace::embedded;
+    }
+    std::unreachable();
+}
+} // namespace
+
 void EditorController::open_word_start_completion(std::string_view typed)
 {
     core::EditorFeature feature = core::EditorFeature::quick_suggest;
@@ -68,16 +93,15 @@ void EditorController::open_word_start_completion(std::string_view typed)
 
 // 行頭の字句の状態は、操作中の枠の構文の覚え（見えている最初の行の行頭）の写しから続けて歩く（打つ
 // 行は見えているので、歩くのは見えている行の数まで・覚えが使えなければ字句器の遡りの行数まで）。
-// 覚えそのものは書き換えない（frame の遡りの始まりを動かさない）。歩いた後のキャレットの行だけを
-// 字句器へ通し、打った字の桁の区間の役割を見る。
-bool EditorController::quiet_for_suggest(core::Offset at) const
+// 覚えそのものは書き換えない（frame の遡りの始まりを動かさない）。字句器の無い言語と巨大な行は
+// 値なし。
+std::optional<core::LexState> EditorController::line_lex_begin(core::Language language,
+                                                               core::LineNumber line) const
 {
-    const core::Language language = walked_language(state_);
     const core::TextBuffer &text = state_.text();
-    const core::LineNumber line = text.line_containing(at);
     if (!core::has_lexer(language) || giant_line_index(text, line) != nullptr)
     {
-        return false;
+        return std::nullopt;
     }
     const std::optional<SyntaxStateCache> &kept =
         state_.split().active_side == core::PaneSide::first ? first_syntax_ : second_syntax_;
@@ -88,14 +112,57 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
     std::size_t lexed = 0;
     const SyntaxStateCache key{state_.autosave_ids().at(state_.active_tab()), language, line,
                                core::LexState{}};
-    const core::LexState begin =
-        syntax_begin(text, key, borrowed, lexed).value_or(core::LexState{});
+    return syntax_begin(text, key, borrowed, lexed).value_or(core::LexState{});
+}
+
+// 歩いた後のキャレットの行だけを字句器へ通し、打った字の桁の区間の役割を見る。
+bool EditorController::quiet_for_suggest(core::Offset at) const
+{
+    const core::Language language = walked_language(state_);
+    const core::TextBuffer &text = state_.text();
+    const core::LineNumber line = text.line_containing(at);
+    const auto begin = line_lex_begin(language, line);
+    if (!begin.has_value())
+    {
+        return false;
+    }
     const core::Offset start = text.line_start(line);
     const std::string body = text.text_range(start, text.line_end(line));
     const std::string_view before =
         std::string_view{body}.substr(0, std::min(body.size(), at.value - start.value));
     const core::Column column{core::code_point_count(before) + 1};
-    return core::quick_suggest_quiet(core::lex_line(language, begin, body).spans, column);
+    return core::quick_suggest_quiet(core::lex_line(language, begin.value(), body).spans, column);
+}
+
+// Tab の Emmet が読むキャレットの所の字句の場所（#2366・ADR 0201 の 2026-12-18 の追補 3）。行頭から
+// キャレットまでを字句器へ通した後の状態で、コメント・`<script>` `<style>` の中身と CDATA・PHP の
+// コードを見分け、そのほかはキャレットの直前の字の役割（引用符の中とコメント）を語の打ち始めの面
+// と同じ quick_suggest_quiet で見る。
+core::EmmetTabPlace EditorController::emmet_tab_place() const
+{
+    const core::Language language = walked_language(state_);
+    const core::TextBuffer &text = state_.text();
+    const core::Offset caret = state_.selection().caret;
+    const core::LineNumber line = text.line_containing(caret);
+    const auto begin = line_lex_begin(language, line);
+    if (!begin.has_value())
+    {
+        return core::EmmetTabPlace::text;
+    }
+    const core::Offset start = text.line_start(line);
+    const std::string body = text.text_range(start, text.line_end(line));
+    const std::string_view head =
+        std::string_view{body}.substr(0, std::min(body.size(), caret.value - start.value));
+    const core::EmmetTabPlace place =
+        lexed_place(language, core::lex_line(language, begin.value(), head).out);
+    if (place != core::EmmetTabPlace::text || head.empty())
+    {
+        return place;
+    }
+    const core::Column column{core::code_point_count(head)};
+    return core::quick_suggest_quiet(core::lex_line(language, begin.value(), body).spans, column)
+               ? core::EmmetTabPlace::quoted
+               : core::EmmetTabPlace::text;
 }
 
 // 前方一致の行（core::completion_matches が列の頭に並べる）が 1 つだけで、それが打った名前と同じ

@@ -151,7 +151,7 @@ void verify_not_taken()
     else
     {
         pressed(editing, "A");
-        applied(editing.controller(), app::ExpandAbbreviation{});
+        applied(editing.controller(), app::ExpandAbbreviation{app::AbbreviationAsk::listed});
     }
     pressed(editing, "x<Esc>.");
     std::string dotted = body(editing);

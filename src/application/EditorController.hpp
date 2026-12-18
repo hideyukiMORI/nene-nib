@@ -56,7 +56,9 @@
 #include "EditorOperation.hpp"
 #include "EditorPorts.hpp"
 #include "EditorState.hpp"
+#include "EmmetExpansion.hpp"
 #include "EmmetSyntax.hpp"
+#include "EmmetTabPlace.hpp"
 #include "ExClipboardRequest.hpp"
 #include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
@@ -134,6 +136,7 @@
 #include "LanguageServerTrouble.hpp"
 #include "LanguageServers.hpp"
 #include "LanguageSymbols.hpp"
+#include "LexState.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
 #include "LineView.hpp"
@@ -587,6 +590,18 @@ class EditorController final
     // 展開の本体（F1 と Vim の INSERT の `Ctrl+Y ,` の 1 本）。展開できる省略記法がキャレットの左に
     // 無ければ本文に触れず偽。
     [[nodiscard]] bool expanded_abbreviation(core::EmmetSyntax syntax);
+    // 置き換えて跳び先へ（展開の 3 つの入口の 1 本・undo 1 回で戻る）。
+    void expand_emmet(core::OffsetRange range, const core::EmmetExpansion &expansion);
+    // 通常モードの Tab の Emmet（#2366・ADR 0201 の 2026-12-18 の追補 2・3）。穴埋めと自分の
+    // スニペットの prefix の後・字下げの前の 1 段。スイッチ（emmet・emmettab）・言語・選択・場所
+    // （emmet_tab_place）・既定か厳しい線（emmetstrict）を見て、広げたら真。
+    [[nodiscard]] bool emmet_tab_took();
+    // 補完の面が見えている間の Tab を Emmet に回すか（`features=emmetfirst`・D177 の (2)）。Tab が
+    // 取れる省略記法で、記号を含むときだけ真。
+    [[nodiscard]] bool emmet_comes_first() const;
+    // Tab が取る区間と展開（取らなければ値なし）。
+    [[nodiscard]] std::optional<std::pair<core::OffsetRange, core::EmmetExpansion>>
+    emmet_tab_span() const;
     // Vim の INSERT の `Ctrl+Y ,`（#2321 の段 2c・ADR 0201 の 2026-12-17 の追補 4）。鍵で広げる言語
     // の文書か（打った鍵の入口の「通るかどうか」の 1 つ）・この Ctrl+Y が印を立てるか（`map` の待ち
     // に入らず engine に届き、面が見えていない）・印の後の `,` を展開で取ったか。
@@ -2187,6 +2202,12 @@ class EditorController final
     // 言語・`:syntax off`・巨大な行は偽。行頭の字句の状態は操作中の枠の構文の覚えの写しから続け、
     // 覚えを書き換えない（#2257）。
     [[nodiscard]] bool quiet_for_suggest(core::Offset at) const;
+    // 行頭の字句の状態（quiet_for_suggest と emmet_tab_place の 1
+    // 本）。字句器の無い言語と巨大な行は 値なし。
+    [[nodiscard]] std::optional<core::LexState> line_lex_begin(core::Language language,
+                                                               core::LineNumber line) const;
+    // キャレットの所の字句の場所（Tab の Emmet・#2366）。字句器の無い言語・巨大な行は text。
+    [[nodiscard]] core::EmmetTabPlace emmet_tab_place() const;
     // 打ち始めの面で、候補が打った語と同じ綴りの 1 つだけになったか（出さない・#2257）。
     // 答えを待たないなら閉じ（lives）、isIncomplete の出し直しを待つ間は隠す（shows）。
     [[nodiscard]] bool spelled_out(const CompletionSession &session) const;

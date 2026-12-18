@@ -7,6 +7,7 @@
 #include "PaneSizing.hpp"
 #include "ResizePane.hpp"
 
+#include "AbbreviationAsk.hpp"
 #include "AutosaveId.hpp"
 #include "BeginFind.hpp"
 #include "BeginGoToLine.hpp"
@@ -953,9 +954,13 @@ void EditorWindow::run_insert_date_time()
 }
 
 // Emmet の省略記法の展開（#2138・ADR 0201 の決定 6）。断る理由と知らせは controller が決める。
+// 頼んだ口は鍵（通常モードの Ctrl+E）か一覧かだけを添え、言語とスイッチは controller が見る
+// （#2366・ADR 0201 の 2026-12-18 の追補 4）。
 void EditorWindow::run_expand_abbreviation()
 {
-    send(application::ExpandAbbreviation{});
+    send(application::ExpandAbbreviation{running_operation_key_
+                                             ? application::AbbreviationAsk::key
+                                             : application::AbbreviationAsk::listed});
 }
 
 // 保存の形の面はステータスバーのクリックと同じ意図（ADR 0010 の追補 #1049 の決定 2）。
