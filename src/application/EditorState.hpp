@@ -440,14 +440,13 @@ class EditorState final
     [[nodiscard]] EditorState with_side_flipped() const;
     // 境界の位置を置く（ADR 0148 の 2026-11-22 の追補の決定 1）。1 枠なら何もしない。
     [[nodiscard]] EditorState with_split_share(core::SplitShare share) const;
-    // 操作中の枠の文書に当てる編集 edit（本文はまだ edit の前・after が edit の後の本文）を、同じ
-    // 文書を出しているもう 1 つの枠のキャレットと先頭行に写す（決定 9）。キャレットは
-    // offset_after_edit、先頭行は「その行の行頭の offset を offset_after_edit で写し、after で
-    // 行番号に戻す」の 1 つの規則。違う文書を出しているとき・1 枠では何も変えない。undo は
-    // inserted と removed を入れ替えた編集を渡す。edits は編集の前の本文の上の重ならない編集を
-    // 始まりの順に並べた列で、後ろから写す（整形と矩形の道は編集ごとに直す・#1997 のレビュー R1）。
-    [[nodiscard]] EditorState with_other_adjusted(std::span<const core::Edit> edits,
-                                                  const core::TextBuffer &after) const;
+    // 同じ文書を出しているもう 1 つの枠のキャレットと先頭行を、編集の後の本文 after の上の位置へ
+    // 置く（決定 9）。写すのは controller の adjust_other_by の 1 か所で（offset_after_edit・列の道
+    // は core::offset_after_pieces と offset_after_line_edit・#2243）、caret はキャレットを、
+    // top_start は先頭行の行頭を写した位置。先頭行は top_start を after で行番号に戻す。違う文書を
+    // 出しているとき・1 枠では何も変えない。
+    [[nodiscard]] EditorState with_other_at(core::Offset caret, core::Offset top_start,
+                                            const core::TextBuffer &after) const;
     // もう 1 つの枠の先頭行と画面行を置く（ScrollPane）。1 枠では何も変えない。
     [[nodiscard]] EditorState with_other_scrolled(core::LineNumber first_visible,
                                                   std::size_t first_row) const;
