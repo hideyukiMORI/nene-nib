@@ -75,7 +75,8 @@ jobs:
     name: build-and-test
     runs-on: windows-2022
     # #1752: Release の全 target のビルドだけで 25〜44 分かかり、45 分で切れた。待つ時間だけを上げる。
-    timeout-minutes: 90
+    # #2390: 1 か月後は 67〜89 分で、90 分でも切れた。縮める調べは #1753。
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
