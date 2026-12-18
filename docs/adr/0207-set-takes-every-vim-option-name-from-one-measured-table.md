@@ -79,3 +79,5 @@ Nib の `:set` は自分の知る二十数個の名前のほかを全部断り�
    `D:/NeNeNib/scripts/20261218/2355/probe.vim`）: `set ff list` と `set list ff` は `fileformat=dos` を答えて list を
    立て、`set ff sw=4 list` は sw=4 も置き、`set ft? ff?` は 2 つを答え、`set ff foo list` は E518 で止まって list を
    立てない。試験は `nib_tests --document-format` の `verify_format_mixed_set_lines`。
+5. `.nibrc` の `set ff?` `set ft?` `set ff`（名前だけの問い）は今までどおり断るが、断る種類は「文書の値」
+   （`NibrcProblemKind::document_value`）から「問い」（`question`）に変わる。評価がこれらを要求でなく答えとして返すため。
