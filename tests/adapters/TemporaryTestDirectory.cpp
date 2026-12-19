@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include <charconv>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <format>
@@ -92,8 +93,9 @@ std::optional<std::wstring> temporary_root()
 std::optional<std::uint32_t> owner_of(std::wstring_view entry, std::wstring_view name)
 {
     const auto suffix = std::wstring(L"-") + std::wstring(name);
-    if (!entry.starts_with(prefix) || !entry.ends_with(suffix) ||
-        entry.size() <= prefix.size() + suffix.size())
+    if (entry.size() <= prefix.size() + suffix.size() ||
+        !nenenib::tests::wide_text_at(entry, 0, prefix) ||
+        !nenenib::tests::wide_text_at(entry, entry.size() - suffix.size(), suffix))
     {
         return std::nullopt;
     }
@@ -139,6 +141,25 @@ void reclaim_stale(const std::wstring &root, std::wstring_view name, std::uint32
 
 namespace nenenib::tests
 {
+// `part` が `whole` の `at` から始まる位置に在るか。1 字ずつ比べる。`ends_with` / `starts_with` は
+// UCRT の `wmemcmp` へ行き、揃っていない番地を 8 バイトずつ読むので Debug の UBSan
+// が落ちる（#2376）。
+bool wide_text_at(std::wstring_view whole, std::size_t at, std::wstring_view part)
+{
+    if (at > whole.size() || whole.size() - at < part.size())
+    {
+        return false;
+    }
+    for (std::size_t index = 0; index < part.size(); ++index)
+    {
+        if (whole[at + index] != part[index])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 std::expected<std::wstring, std::uint32_t> temporary_test_directory(std::wstring_view name)
 {
     const auto root = temporary_root();
