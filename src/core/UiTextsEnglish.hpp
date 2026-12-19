@@ -673,6 +673,8 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::notice_server_edit_busy, "The answer arrived during input, so it was not applied"},
     {UiMessage::notice_server_edit_unreadable,
      "Could not read the language server's answer, so it was not applied"},
+    {UiMessage::notice_server_edit_repeated_file,
+     "The answer edits the same file twice, so it was not applied"},
     {UiMessage::notice_server_edit_resource_operation,
      "The change creates, renames or deletes files, so it was not applied"},
     {UiMessage::notice_server_edit_needs_confirmation,

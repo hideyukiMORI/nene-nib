@@ -634,6 +634,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_server_edit_busy, "答えが入力の途中に届いたので、当てませんでした"},
     {UiMessage::notice_server_edit_unreadable,
      "言語サーバーの答えを読めなかったので、当てませんでした"},
+    {UiMessage::notice_server_edit_repeated_file,
+     "同じファイルへの編集が 2 つ届いたので、当てませんでした"},
     {UiMessage::notice_server_edit_resource_operation,
      "ファイルを作る・名前を変える・消す変更を含むので、当てませんでした"},
     {UiMessage::notice_server_edit_needs_confirmation,

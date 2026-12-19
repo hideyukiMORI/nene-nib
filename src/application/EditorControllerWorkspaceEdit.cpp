@@ -310,7 +310,7 @@ EditorController::resolve_server_edit(std::vector<ServerEditFile> &files,
             files, [this, &path](const ServerEditFile &known)
             { return same_document(known.path, known.identity, path.value(), std::nullopt); }))
     {
-        return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_unreadable)};
+        return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_repeated_file)};
     }
     auto place = server_edit_place(path.value());
     if (!place.has_value())
@@ -325,7 +325,7 @@ EditorController::resolve_server_edit(std::vector<ServerEditFile> &files,
     }
     if (repeats_server_edit(files, place.value(), placed))
     {
-        return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_unreadable)};
+        return std::unexpected{ui_notice(core::UiMessage::notice_server_edit_repeated_file)};
     }
     if (const auto *tab = std::get_if<AutosaveId>(&place.value()))
     {
