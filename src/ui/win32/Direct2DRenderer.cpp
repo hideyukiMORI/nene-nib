@@ -237,8 +237,8 @@ Direct2DRenderer::create(HWND window, std::uint32_t dpi, application::TimingPort
 {
     Direct2DRenderer renderer(sources.text_layouts);
     renderer.dpi_ = dpi;
-    renderer.formatted_language_ = sources.language;
-    return started(std::move(renderer), window, timing, sources.warmup);
+    renderer.formats_.language = sources.language;
+    return started(std::move(renderer), window, timing, sources);
 }
 
 std::expected<Direct2DRenderer, RenderFailure>
@@ -247,16 +247,16 @@ Direct2DRenderer::create_provisional(HWND cover, std::uint32_t dpi, application:
 {
     Direct2DRenderer renderer(sources.text_layouts);
     renderer.dpi_ = dpi;
-    renderer.formatted_language_ = sources.language;
+    renderer.formats_.language = sources.language;
     renderer.provisional_ = true;
-    return started(std::move(renderer), cover, timing, sources.warmup);
+    return started(std::move(renderer), cover, timing, sources);
 }
 
 std::expected<Direct2DRenderer, RenderFailure>
 Direct2DRenderer::started(Direct2DRenderer renderer, HWND window, application::TimingPort &timing,
-                          DeviceWarmup &warmup)
+                          const RendererSources &sources)
 {
-    const auto ready = renderer.initialize(window, timing, warmup);
+    const auto ready = renderer.initialize(window, timing, sources);
     if (!ready)
     {
         return std::unexpected(ready.error());
@@ -265,11 +265,13 @@ Direct2DRenderer::started(Direct2DRenderer renderer, HWND window, application::T
 }
 
 // 段ごとに節目を打つ（Issue #19）。device lost で作り直すと同じ節目が再び積まれるが、
-// 計測器は最初の出現だけを読むので起動の内訳は濁らない。
-std::expected<void, RenderFailure>
-Direct2DRenderer::initialize(HWND window, application::TimingPort &timing, DeviceWarmup &warmup)
+// 計測器は最初の出現だけを読むので起動の内訳は濁らない。書式を渡された renderer（本物の device の
+// 採用・#2370）では text_formats_created までの区間が書式を作らない分だけ縮む。
+std::expected<void, RenderFailure> Direct2DRenderer::initialize(HWND window,
+                                                                application::TimingPort &timing,
+                                                                const RendererSources &sources)
 {
-    auto device = create_device(warmup);
+    auto device = create_device(sources.warmup);
     if (!device)
     {
         return std::unexpected(device.error());
@@ -293,7 +295,7 @@ Direct2DRenderer::initialize(HWND window, application::TimingPort &timing, Devic
         return context;
     }
     timing.mark(core::Milestone::context_created);
-    const auto formats = create_text_formats();
+    const auto formats = prepare_text_formats(sources.handed);
     if (!formats)
     {
         return formats;
@@ -430,7 +432,7 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_context()
 const wchar_t *Direct2DRenderer::family(const wchar_t *preferred, const wchar_t *fallback) const
 {
     Microsoft::WRL::ComPtr<IDWriteFontCollection> collection;
-    if (FAILED(dwrite_->GetSystemFontCollection(collection.GetAddressOf(), FALSE)))
+    if (FAILED(formats_.factory->GetSystemFontCollection(collection.GetAddressOf(), FALSE)))
     {
         return fallback;
     }
@@ -446,36 +448,38 @@ const wchar_t *Direct2DRenderer::family(const wchar_t *preferred, const wchar_t 
 HRESULT Direct2DRenderer::make_format(const wchar_t *face, float size_dips,
                                       DWRITE_FONT_WEIGHT weight, TextFormat &format)
 {
-    return dwrite_->CreateTextFormat(
+    return formats_.factory->CreateTextFormat(
         face, nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-        scaled(size_dips), ui_locale_name(formatted_language_), format.ReleaseAndGetAddressOf());
+        scaled(size_dips), ui_locale_name(formats_.language), format.ReleaseAndGetAddressOf());
 }
 
 HRESULT Direct2DRenderer::make_italic_format(const wchar_t *face, float size_dips,
                                              DWRITE_FONT_WEIGHT weight, TextFormat &format)
 {
-    return dwrite_->CreateTextFormat(
+    return formats_.factory->CreateTextFormat(
         face, nullptr, weight, DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_STRETCH_NORMAL,
-        scaled(size_dips), ui_locale_name(formatted_language_), format.ReleaseAndGetAddressOf());
+        scaled(size_dips), ui_locale_name(formats_.language), format.ReleaseAndGetAddressOf());
 }
 
 void Direct2DRenderer::align_text_formats()
 {
-    const std::array<TextFormat, 6> every{tab_format_,    tab_transient_format_, toggle_format_,
-                                          status_format_, mode_format_,          command_format_};
+    const std::array<TextFormat, 6> every{formats_.tab,    formats_.tab_transient,
+                                          formats_.toggle, formats_.status,
+                                          formats_.mode,   formats_.command};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
-    toggle_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-    status_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+    formats_.toggle->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    formats_.status->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
 }
 
 HRESULT Direct2DRenderer::trim_by_character(IDWriteTextFormat *format)
 {
     Microsoft::WRL::ComPtr<IDWriteInlineObject> ellipsis;
-    const HRESULT made = dwrite_->CreateEllipsisTrimmingSign(format, ellipsis.GetAddressOf());
+    const HRESULT made =
+        formats_.factory->CreateEllipsisTrimmingSign(format, ellipsis.GetAddressOf());
     if (FAILED(made))
     {
         return made;
@@ -484,8 +488,28 @@ HRESULT Direct2DRenderer::trim_by_character(IDWriteTextFormat *format)
     return format->SetTrimming(&trimming, ellipsis.Get());
 }
 
+// 渡された箱が今の DPI と表示言語に合えば同じ書式をそのまま使い、作らない（判定は
+// handed_text_formats の 1 か所・#2370）。合わない・渡されていなければ作る。
+std::expected<void, RenderFailure>
+Direct2DRenderer::prepare_text_formats(const std::optional<TextFormatBox> &handed)
+{
+    auto kept = handed_text_formats(handed, dpi_, formats_.language);
+    if (kept.has_value())
+    {
+        formats_ = std::move(kept).value();
+        return {};
+    }
+    return create_text_formats();
+}
+
+const TextFormatBox &Direct2DRenderer::text_formats() const noexcept
+{
+    return formats_;
+}
+
 std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
 {
+    formats_.whole = false;
     // 書式を解放する前に比較用の借用ポインタも消す（ADR 0070）。
     status_layouts_ = {};
     palette_layouts_.clear();
@@ -506,7 +530,7 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
     Microsoft::WRL::ComPtr<IUnknown> unknown;
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory7),
                                    unknown.GetAddressOf())) ||
-        FAILED(unknown.As(&dwrite_)))
+        FAILED(unknown.As(&formats_.factory)))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
@@ -514,17 +538,17 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
     // 6）。
     const wchar_t *interface_face = family(L"Segoe UI Variable Text", L"Segoe UI");
     const HRESULT tab =
-        make_format(interface_face, tab_text_dips, DWRITE_FONT_WEIGHT_NORMAL, tab_format_);
+        make_format(interface_face, tab_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.tab);
     const HRESULT transient = make_italic_format(interface_face, tab_text_dips,
-                                                 DWRITE_FONT_WEIGHT_NORMAL, tab_transient_format_);
+                                                 DWRITE_FONT_WEIGHT_NORMAL, formats_.tab_transient);
     const HRESULT toggle =
-        make_format(interface_face, ui_text_dips, DWRITE_FONT_WEIGHT_SEMI_BOLD, toggle_format_);
+        make_format(interface_face, ui_text_dips, DWRITE_FONT_WEIGHT_SEMI_BOLD, formats_.toggle);
     const HRESULT status =
-        make_format(interface_face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, status_format_);
+        make_format(interface_face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.status);
     const HRESULT mode =
-        make_format(interface_face, ui_text_dips, DWRITE_FONT_WEIGHT_BOLD, mode_format_);
+        make_format(interface_face, ui_text_dips, DWRITE_FONT_WEIGHT_BOLD, formats_.mode);
     const HRESULT command = make_format(family(L"Cascadia Code", L"Consolas"), ui_text_dips,
-                                        DWRITE_FONT_WEIGHT_NORMAL, command_format_);
+                                        DWRITE_FONT_WEIGHT_NORMAL, formats_.command);
     if (FAILED(tab) || FAILED(transient) || FAILED(toggle) || FAILED(status) || FAILED(mode) ||
         FAILED(command))
     {
@@ -536,13 +560,13 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
     {
         return guide;
     }
-    if (FAILED(trim_by_character(tab_format_.Get())) ||
-        FAILED(trim_by_character(tab_transient_format_.Get())) ||
+    if (FAILED(trim_by_character(formats_.tab.Get())) ||
+        FAILED(trim_by_character(formats_.tab_transient.Get())) ||
         !create_explorer_formats(interface_face) || !create_tab_tip_format(interface_face))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
-    return create_body_formats(core::EditorSettings{formatted_size_, formatted_family_,
+    return create_body_formats(core::EditorSettings{formats_.font_size, formats_.font_family,
                                                     std::nullopt, core::GuideVisibility::shown});
 }
 
@@ -551,13 +575,13 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
 // ルート名とアクティブな文書の行。作れなければ偽。
 bool Direct2DRenderer::create_explorer_formats(const wchar_t *face)
 {
-    if (FAILED(make_format(face, tab_text_dips, DWRITE_FONT_WEIGHT_NORMAL, explorer_format_)) ||
+    if (FAILED(make_format(face, tab_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.explorer)) ||
         FAILED(make_format(face, tab_text_dips, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                           explorer_strong_format_)))
+                           formats_.explorer_strong)))
     {
         return false;
     }
-    const std::array<TextFormat, 2> every{explorer_format_, explorer_strong_format_};
+    const std::array<TextFormat, 2> every{formats_.explorer, formats_.explorer_strong};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
@@ -574,24 +598,24 @@ bool Direct2DRenderer::create_project_hit_formats(const wchar_t *body_face)
 {
     const wchar_t *interface_face = family(L"Segoe UI Variable Text", L"Segoe UI");
     if (FAILED(
-            make_format(body_face, hit_line_dips, DWRITE_FONT_WEIGHT_NORMAL, hit_line_format_)) ||
+            make_format(body_face, hit_line_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.hit_line)) ||
         FAILED(make_format(interface_face, hit_place_dips, DWRITE_FONT_WEIGHT_NORMAL,
-                           hit_place_format_)) ||
+                           formats_.hit_place)) ||
         FAILED(make_format(interface_face, palette_progress_dips, DWRITE_FONT_WEIGHT_NORMAL,
-                           palette_progress_format_)))
+                           formats_.palette_progress)))
     {
         return false;
     }
-    const std::array<TextFormat, 3> every{hit_line_format_, hit_place_format_,
-                                          palette_progress_format_};
+    const std::array<TextFormat, 3> every{formats_.hit_line, formats_.hit_place,
+                                          formats_.palette_progress};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
-    palette_progress_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-    return SUCCEEDED(trim_by_character(hit_line_format_.Get())) &&
-           SUCCEEDED(trim_by_character(hit_place_format_.Get()));
+    formats_.palette_progress->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+    return SUCCEEDED(trim_by_character(formats_.hit_line.Get())) &&
+           SUCCEEDED(trim_by_character(formats_.hit_place.Get()));
 }
 
 std::expected<void, RenderFailure> Direct2DRenderer::create_guide_formats(const wchar_t *face)
@@ -602,31 +626,31 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_guide_formats(const 
     measured_start_keys_.reset();
     measured_start_key_width_ = 0;
     const auto key = make_format(family(L"Cascadia Code", L"Consolas"), guide_key_dips,
-                                 DWRITE_FONT_WEIGHT_NORMAL, guide_key_format_);
+                                 DWRITE_FONT_WEIGHT_NORMAL, formats_.guide_key);
     const auto label =
-        make_format(face, guide_label_dips, DWRITE_FONT_WEIGHT_NORMAL, guide_label_format_);
+        make_format(face, guide_label_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.guide_label);
     const auto note =
-        make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, guide_note_format_);
+        make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.guide_note);
     const auto status =
-        make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, guide_status_format_);
+        make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.guide_status);
     const auto zen =
-        make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, zen_line_format_);
+        make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.zen_line);
     if (FAILED(key) || FAILED(label) || FAILED(note) || FAILED(status) || FAILED(zen))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
-    const std::array<TextFormat, 5> every{guide_key_format_, guide_label_format_,
-                                          guide_note_format_, guide_status_format_,
-                                          zen_line_format_};
+    const std::array<TextFormat, 5> every{formats_.guide_key, formats_.guide_label,
+                                          formats_.guide_note, formats_.guide_status,
+                                          formats_.zen_line};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
-    guide_note_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-    zen_line_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    formats_.guide_note->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+    formats_.zen_line->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
     // Zen の下の 1 行は帯の幅で切り、末尾を文字単位の省略記号にする（#2358）。
-    if (FAILED(trim_by_character(zen_line_format_.Get())))
+    if (FAILED(trim_by_character(formats_.zen_line.Get())))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
@@ -637,6 +661,7 @@ std::expected<void, RenderFailure>
 Direct2DRenderer::create_body_formats(const core::EditorSettings &settings)
 {
     // 書式の寿命をキーに含める。生成が失敗しても古い行番号資源は持ち越さない。
+    formats_.whole = false;
     backdrop_.discard();
     gutter_layouts_.clear();
     label_format_.Reset();
@@ -655,7 +680,7 @@ Direct2DRenderer::create_body_formats(const core::EditorSettings &settings)
 
     const auto made_gutter =
         make_format(face, gutter_text_dips * ratio, DWRITE_FONT_WEIGHT_NORMAL, gutter);
-    // 面の行の名前・説明（`command_format_`）と右端の欄（112 DIP）は本文の大きさに追従しないので、
+    // 面の行の名前・説明（`formats_.command`）と右端の欄（112 DIP）は本文の大きさに追従しないので、
     // 鍵も倍率を掛けない 12 DIP に固定する（ADR 0078 の決定 12・#312）。
     const auto made_key = make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, key);
     // 起動画面の題は UI の字体で本文の字の 1.5 倍（ADR 0172 の決定 5・採用案の表）。行の字は
@@ -675,23 +700,26 @@ Direct2DRenderer::create_body_formats(const core::EditorSettings &settings)
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
     gutter->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-    gutter_format_ = std::move(gutter);
-    key_format_ = std::move(key);
-    start_title_format_ = std::move(start_title);
-    formatted_size_ = settings.font_size;
-    formatted_family_ = settings.font_family;
+    formats_.gutter = std::move(gutter);
+    formats_.key = std::move(key);
+    formats_.start_title = std::move(start_title);
+    formats_.font_size = settings.font_size;
+    formats_.font_family = settings.font_family;
+    // 作り終えた箱だけを渡す（作り直しの入口で whole を下ろす・#2370）。
+    formats_.dpi = dpi_;
+    formats_.whole = true;
     return {};
 }
 
 std::expected<void, RenderFailure> Direct2DRenderer::set_language(core::DisplayLanguage language)
 {
-    if (formatted_language_ == language)
+    if (formats_.language == language)
     {
         return {};
     }
     // 画面の文字の書式の locale が変わる。DPI の変化と同じ道で全部の UI 書式を作り直す（保持の
     // 枠は create_text_formats の入口で書式より先に消える・ADR 0070）。
-    formatted_language_ = language;
+    formats_.language = language;
     // 書式が変われば窓の絵の写しも古い（ADR 0203 の 2026-12-09 の追補の決定 6）。
     backdrop_.discard();
     return create_text_formats();
@@ -699,8 +727,8 @@ std::expected<void, RenderFailure> Direct2DRenderer::set_language(core::DisplayL
 
 std::expected<void, RenderFailure> Direct2DRenderer::set_font(const core::EditorSettings &settings)
 {
-    if (formatted_size_.points() == settings.font_size.points() &&
-        formatted_family_.text() == settings.font_family.text())
+    if (formats_.font_size.points() == settings.font_size.points() &&
+        formats_.font_family.text() == settings.font_family.text())
     {
         return {};
     }
@@ -805,7 +833,7 @@ void Direct2DRenderer::write_gutter(std::string_view text, core::GutterAlignment
     auto layout = retained.value_or(nullptr);
     if (!layout)
     {
-        layout = text_layout(text, gutter_format_.Get(), area);
+        layout = text_layout(text, formats_.gutter.Get(), area);
         if (layout && alignment == core::GutterAlignment::leading &&
             FAILED(layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING)))
         {
@@ -864,9 +892,10 @@ Direct2DRenderer::TextLayout Direct2DRenderer::text_layout(std::string_view text
     const auto wide = widen(text);
     TextLayout made;
     // 折り返さず幅で切る（ADR 0009 の決定 6）。書式の側に NO_WRAP を立ててある。
-    if (FAILED(dwrite_->CreateTextLayout(wide.c_str(), static_cast<UINT32>(wide.size()), format,
-                                         static_cast<float>(core::width_of(area)),
-                                         static_cast<float>(core::height_of(area)), &made)))
+    if (FAILED(formats_.factory->CreateTextLayout(wide.c_str(), static_cast<UINT32>(wide.size()),
+                                                  format, static_cast<float>(core::width_of(area)),
+                                                  static_cast<float>(core::height_of(area)),
+                                                  &made)))
     {
         return nullptr;
     }
@@ -1729,7 +1758,7 @@ void Direct2DRenderer::draw_other(const application::EditorFrame &frame,
                                           static_cast<std::int32_t>(preview_side_margin(dpi_)),
                                       area.top, area.right, std::min(area.top + row, area.bottom)};
         context_->PushAxisAlignedClip(to_rect(notice), D2D1_ANTIALIAS_MODE_ALIASED);
-        write(other.notice.value().text(), command_format_.Get(), notice, frame.palette.text);
+        write(other.notice.value().text(), formats_.command.Get(), notice, frame.palette.text);
         context_->PopAxisAlignedClip();
         area.top = notice.bottom;
     }
@@ -1837,7 +1866,7 @@ std::int32_t Direct2DRenderer::body_guide_key_width(const application::EditorFra
         return measured_guide_key_width_;
     }
     measured_guide_key_width_ =
-        guide_key_width(*dwrite_.Get(), *guide_key_format_.Get(), frame.guide.entries,
+        guide_key_width(*formats_.factory.Get(), *formats_.guide_key.Get(), frame.guide.entries,
                         scaled(guide_key_padding_dips));
     measured_guide_keys_ = keys;
     return measured_guide_key_width_;
@@ -1857,15 +1886,15 @@ void Direct2DRenderer::draw_body_guide(const application::EditorFrame &frame,
         const auto &row = body->rows.at(index);
         const auto &entry = frame.guide.entries.at(index);
         context_->PushAxisAlignedClip(to_rect(row.key), D2D1_ANTIALIAS_MODE_ALIASED);
-        draw_keycap(entry.key, guide_key_format_.Get(), row.key, style);
+        draw_keycap(entry.key, formats_.guide_key.Get(), row.key, style);
         context_->PopAxisAlignedClip();
         context_->PushAxisAlignedClip(to_rect(row.label), D2D1_ANTIALIAS_MODE_ALIASED);
-        write(entry.body_name, guide_label_format_.Get(), row.label, frame.palette.muted);
+        write(entry.body_name, formats_.guide_label.Get(), row.label, frame.palette.muted);
         context_->PopAxisAlignedClip();
     }
     context_->PushAxisAlignedClip(to_rect(body->note), D2D1_ANTIALIAS_MODE_ALIASED);
     write(core::ui_text(core::UiMessage::guide_note_disappears, frame.language),
-          guide_note_format_.Get(), body->note, frame.palette.muted);
+          formats_.guide_note.Get(), body->note, frame.palette.muted);
     context_->PopAxisAlignedClip();
 }
 
@@ -1882,8 +1911,8 @@ std::int32_t Direct2DRenderer::start_key_width(const std::array<core::GuideEntry
     {
         return measured_start_key_width_;
     }
-    measured_start_key_width_ = guide_key_width(*dwrite_.Get(), *guide_key_format_.Get(), keys,
-                                                scaled(guide_key_padding_dips));
+    measured_start_key_width_ = guide_key_width(*formats_.factory.Get(), *formats_.guide_key.Get(),
+                                                keys, scaled(guide_key_padding_dips));
     measured_start_keys_ = shown;
     return measured_start_key_width_;
 }
@@ -1917,9 +1946,9 @@ void Direct2DRenderer::draw_start_screen(const application::EditorFrame &frame,
                                                         frame.mode, frame.language)
                                 .key;
     StartScreenPainter painter(*context_.Get(), *brush_.Get(),
-                               StartScreenText{dwrite_.Get(), start_title_format_.Get(),
-                                               explorer_format_.Get(), guide_status_format_.Get(),
-                                               guide_key_format_.Get(), guide_label_format_.Get(),
+                               StartScreenText{formats_.factory.Get(), formats_.start_title.Get(),
+                                               formats_.explorer.Get(), formats_.guide_status.Get(),
+                                               formats_.guide_key.Get(), formats_.guide_label.Get(),
                                                guide_keycap_style(frame.palette), new_key, open_key,
                                                folder_key, dpi_, frame.language},
                                start_layouts_);
@@ -1957,10 +1986,10 @@ void Direct2DRenderer::draw_status_guide(const application::EditorFrame &frame,
         const auto &row = status->rows.at(index);
         const auto &entry = frame.guide.entries.at(entries.at(index));
         context_->PushAxisAlignedClip(to_rect(row.key), D2D1_ANTIALIAS_MODE_ALIASED);
-        write_status(entry.key, status_format_.Get(), row.key, frame.palette.text);
+        write_status(entry.key, formats_.status.Get(), row.key, frame.palette.text);
         context_->PopAxisAlignedClip();
         context_->PushAxisAlignedClip(to_rect(row.label), D2D1_ANTIALIAS_MODE_ALIASED);
-        write_status(entry.short_name, guide_status_format_.Get(), row.label, frame.palette.muted);
+        write_status(entry.short_name, formats_.guide_status.Get(), row.label, frame.palette.muted);
         context_->PopAxisAlignedClip();
     }
 }
@@ -1973,9 +2002,9 @@ void Direct2DRenderer::draw_toggle(const application::EditorFrame &frame,
     const auto &selected = vim ? layout.toggle_vim : layout.toggle_ordinary;
     fill_rounded(selected, frame.palette.accent, static_cast<float>(layout.segment_radius));
     write_status(core::ui_text(core::UiMessage::status_mode_basic, frame.language),
-                 toggle_format_.Get(), layout.toggle_ordinary,
+                 formats_.toggle.Get(), layout.toggle_ordinary,
                  vim ? frame.palette.muted : frame.palette.on_accent);
-    write_status("Vim", toggle_format_.Get(), layout.toggle_vim,
+    write_status("Vim", formats_.toggle.Get(), layout.toggle_vim,
                  vim ? frame.palette.on_accent : frame.palette.muted);
 }
 
@@ -2013,7 +2042,7 @@ std::int32_t Direct2DRenderer::draw_status_bar(const application::EditorFrame &f
     // 箱は測らない配置の枠のままで、右端（右寄せ）も今までと同じ。モードを描かない frame（`:` の
     // 入力・知らせ）は測らない配置のまま。
     const auto &position = status_text_layout(frame.status_items.front().text(),
-                                              status_format_.Get(), layout.items.front());
+                                              formats_.status.Get(), layout.items.front());
     const auto mode_width = draw_status_left(frame, layout, position);
     const auto shown = mode_width > 0 ? core::status_bar_fitted(layout, dpi_, mode_width,
                                                                 text_extent(position.layout.Get()))
@@ -2029,7 +2058,7 @@ std::int32_t Direct2DRenderer::draw_status_bar(const application::EditorFrame &f
         {
             continue;
         }
-        write_status(frame.status_items.at(index).text(), status_format_.Get(),
+        write_status(frame.status_items.at(index).text(), formats_.status.Get(),
                      layout.items.at(index), frame.palette.muted);
     }
     // 診断の件数（言語の右・ADR 0161 の決定 4）。0 件なら項目も幅も無く、枠も使わない。言語サーバー
@@ -2041,7 +2070,7 @@ std::int32_t Direct2DRenderer::draw_status_bar(const application::EditorFrame &f
     if (counted.has_value() && core::width_of(layout.diagnostics) > 0)
     {
         auto *const format =
-            frame.language_server_served ? guide_status_format_.Get() : status_format_.Get();
+            frame.language_server_served ? formats_.guide_status.Get() : formats_.status.Get();
         context_->PushAxisAlignedClip(to_rect(layout.diagnostics), D2D1_ANTIALIAS_MODE_ALIASED);
         write_status(counted.value().text(), format, layout.diagnostics, frame.palette.muted);
         context_->PopAxisAlignedClip();
@@ -2050,7 +2079,7 @@ std::int32_t Direct2DRenderer::draw_status_bar(const application::EditorFrame &f
     const auto mark = core::display_form_label(frame.display);
     if (!mark.empty())
     {
-        write_right(mark, status_format_.Get(), shown.display, frame.palette.muted);
+        write_right(mark, formats_.status.Get(), shown.display, frame.palette.muted);
     }
     return mode_width;
 }
@@ -2076,7 +2105,7 @@ std::int32_t Direct2DRenderer::draw_status_left(const application::EditorFrame &
         break;
     }
     draw_toggle(frame, layout);
-    const auto &mode = status_text_layout(frame.mode_label, mode_format_.Get(), layout.mode);
+    const auto &mode = status_text_layout(frame.mode_label, formats_.mode.Get(), layout.mode);
     draw_status_text(mode, layout.mode, frame.palette.text);
     const auto mode_width = text_extent(mode.layout.Get());
     const auto position_width = text_extent(position.layout.Get());
@@ -2102,7 +2131,7 @@ void Direct2DRenderer::draw_status_message(const application::EditorFrame &frame
         return;
     }
     context_->PushAxisAlignedClip(to_rect(area), D2D1_ANTIALIAS_MODE_ALIASED);
-    write_status(frame.command_message.value().text(), command_format_.Get(), area,
+    write_status(frame.command_message.value().text(), formats_.command.Get(), area,
                  frame.palette.text);
     context_->PopAxisAlignedClip();
 }
@@ -2129,7 +2158,7 @@ void Direct2DRenderer::draw_command(const application::EditorFrame &frame,
         composed = at + composition.utf8.size();
     }
     windowed_input_line(shown, at, caret, composed);
-    const auto text = text_layout(shown, command_format_.Get(), area);
+    const auto text = text_layout(shown, formats_.command.Get(), area);
     if (!text)
     {
         return;
@@ -2244,7 +2273,7 @@ void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
         return;
     }
     context_->PushAxisAlignedClip(to_rect(label), D2D1_ANTIALIAS_MODE_ALIASED);
-    write(candidate, command_format_.Get(), label,
+    write(candidate, formats_.command.Get(), label,
           active ? frame.palette.on_accent : frame.palette.text);
     context_->PopAxisAlignedClip();
 }
@@ -2310,7 +2339,7 @@ Direct2DRenderer::TextLayout Direct2DRenderer::palette_key_text(std::string_view
     {
         return nullptr;
     }
-    return palette_text(key, key_format_.Get(), PaletteTextRole::plain, row);
+    return palette_text(key, formats_.key.Get(), PaletteTextRole::plain, row);
 }
 
 core::LayoutRect Direct2DRenderer::palette_choice_note(const core::CommandChoice &choice,
@@ -2340,7 +2369,7 @@ void Direct2DRenderer::write_palette_note(std::string_view text, const core::Lay
     {
         return;
     }
-    const auto shown = palette_text(text, status_format_.Get(), PaletteTextRole::trailing, area);
+    const auto shown = palette_text(text, formats_.status.Get(), PaletteTextRole::trailing, area);
     if (!shown)
     {
         return;
@@ -2412,7 +2441,7 @@ void Direct2DRenderer::draw_palette_label(const application::EditorFrame &frame,
     // 名前は場所の有無によらず同じ文字組みで、面の保持から引く（#900）。DrawTextW と同じ画素
     // （tests/ui の GutterLayoutTests）。
     const auto title =
-        palette_text(choice.label.text(), command_format_.Get(), PaletteTextRole::plain, label);
+        palette_text(choice.label.text(), formats_.command.Get(), PaletteTextRole::plain, label);
     if (!title)
     {
         return;
@@ -2447,7 +2476,7 @@ void Direct2DRenderer::draw_palette_detail(const application::EditorFrame &frame
     {
         return;
     }
-    const auto detail = palette_text(choice.detail.value().text(), command_format_.Get(),
+    const auto detail = palette_text(choice.detail.value().text(), formats_.command.Get(),
                                      PaletteTextRole::trimmed, place);
     if (!detail)
     {
@@ -2468,8 +2497,8 @@ void Direct2DRenderer::draw_project_hit(const application::EditorFrame &frame,
 
 ProjectHitText Direct2DRenderer::project_hit_text() const
 {
-    return ProjectHitText{dwrite_.Get(), hit_line_format_.Get(), hit_place_format_.Get(),
-                          palette_progress_format_.Get(), dpi_};
+    return ProjectHitText{formats_.factory.Get(), formats_.hit_line.Get(), formats_.hit_place.Get(),
+                          formats_.palette_progress.Get(), dpi_};
 }
 
 // 入力行に描く文（プロンプト・打った文字・変換中の文字）の幅とキャレットの棒（3 DIP）。draw_command
@@ -2487,7 +2516,7 @@ std::int32_t Direct2DRenderer::typed_width(const application::EditorFrame &frame
     {
         shown += frame.command_composition.value().utf8;
     }
-    const auto measured = text_layout(shown, command_format_.Get(), area);
+    const auto measured = text_layout(shown, formats_.command.Get(), area);
     DWRITE_TEXT_METRICS metrics{};
     if (!measured || FAILED(measured->GetMetrics(&metrics)))
     {
@@ -2527,7 +2556,7 @@ void Direct2DRenderer::draw_palette_choices(const application::EditorFrame &fram
     if (palette.total == 0)
     {
         // 行の名前と同じ欄に書く（ADR 0060 の決定 9）。面の左端に寄せない。#309
-        write(empty_palette_text(palette, frame.language), mode_format_.Get(),
+        write(empty_palette_text(palette, frame.language), formats_.mode.Get(),
               core::palette_row_label(core::palette_row(layout, 0), dpi_, false),
               frame.palette.muted);
         return;
@@ -2558,11 +2587,11 @@ void Direct2DRenderer::draw_palette_footer(const application::EditorFrame &frame
                           ? palette.subject.value().text()
                           : core::ui_text(core::UiMessage::palette_footer_hint, frame.language);
     context_->PushAxisAlignedClip(to_rect(hint_area), D2D1_ANTIALIAS_MODE_ALIASED);
-    write(hint, mode_format_.Get(), hint_area, frame.palette.muted);
+    write(hint, formats_.mode.Get(), hint_area, frame.palette.muted);
     context_->PopAxisAlignedClip();
     const core::LayoutRect count_area{split, area.top, area.right, area.bottom};
     context_->PushAxisAlignedClip(to_rect(count_area), D2D1_ANTIALIAS_MODE_ALIASED);
-    write(std::to_string(position) + " / " + std::to_string(total), status_format_.Get(),
+    write(std::to_string(position) + " / " + std::to_string(total), formats_.status.Get(),
           count_area, frame.palette.muted);
     context_->PopAxisAlignedClip();
 }
@@ -2578,7 +2607,7 @@ void Direct2DRenderer::draw_palette_hint(const application::EditorFrame &frame,
     // 右端までの幅を測って core の配置に渡し、出す最初の組の左端で切る（#1640）。
     const auto text = frame.command_palette.value().hint.value().text();
     const auto shown =
-        palette_text(text, status_format_.Get(), PaletteTextRole::trailing, layout.input);
+        palette_text(text, formats_.status.Get(), PaletteTextRole::trailing, layout.input);
     DWRITE_TEXT_METRICS metrics{};
     if (!shown || FAILED(shown->GetMetrics(&metrics)))
     {
@@ -2769,8 +2798,8 @@ void Direct2DRenderer::draw_explorer(const application::EditorFrame &frame,
         return;
     }
     ExplorerPainter painter(*context_.Get(), *brush_.Get(),
-                            ExplorerText{dwrite_.Get(), explorer_format_.Get(),
-                                         explorer_strong_format_.Get(), dpi_, frame.language},
+                            ExplorerText{formats_.factory.Get(), formats_.explorer.Get(),
+                                         formats_.explorer_strong.Get(), dpi_, frame.language},
                             explorer_layouts_, explorer_shapes_);
     painter.paint(frame.explorer.value(), layout, frame.palette, frame.body);
 }

@@ -51,10 +51,10 @@ std::optional<core::LayoutRect> Direct2DRenderer::settings_search_rectangle() co
 bool Direct2DRenderer::settings_formats_made()
 {
     return settings_formats_.made(
-        *dwrite_.Get(),
+        *formats_.factory.Get(),
         {family(L"Segoe UI Variable Text", L"Segoe UI"), family(L"Cascadia Code", L"Consolas")},
         static_cast<float>(dpi_) / static_cast<float>(core::reference_dpi),
-        ui_locale_name(formatted_language_));
+        ui_locale_name(formats_.language));
 }
 
 std::optional<std::int32_t>
@@ -68,9 +68,9 @@ Direct2DRenderer::settings_revealed(const application::SettingsView &view,
     {
         return std::nullopt;
     }
-    const SettingsPanelPainter painter(*context_.Get(), *brush_.Get(),
-                                       settings_formats_.text(dwrite_.Get(), dpi_, language),
-                                       settings_layouts_);
+    const SettingsPanelPainter painter(
+        *context_.Get(), *brush_.Get(),
+        settings_formats_.text(formats_.factory.Get(), dpi_, language), settings_layouts_);
     const auto layout = painter.arranged(view, settings_area_);
     const auto moved = section.has_value()
                            ? core::settings_scroll_revealing_section(layout, section.value())
@@ -97,9 +97,9 @@ void Direct2DRenderer::draw_settings(const application::EditorFrame &frame,
         return;
     }
     const auto &view = frame.settings_panel.value();
-    SettingsPanelPainter painter(*context_.Get(), *brush_.Get(),
-                                 settings_formats_.text(dwrite_.Get(), dpi_, frame.language),
-                                 settings_layouts_);
+    SettingsPanelPainter painter(
+        *context_.Get(), *brush_.Get(),
+        settings_formats_.text(formats_.factory.Get(), dpi_, frame.language), settings_layouts_);
     settings_area_ = area;
     settings_layout_ = painter.arranged(view, area);
     painter.paint(view, settings_layout_.value(), frame.palette, frame.body.error);
@@ -122,9 +122,9 @@ Direct2DRenderer::settings_choice_arranged(const application::SettingsView &view
     {
         return std::nullopt;
     }
-    const SettingsPanelPainter painter(*context_.Get(), *brush_.Get(),
-                                       settings_formats_.text(dwrite_.Get(), dpi_, language),
-                                       settings_layouts_);
+    const SettingsPanelPainter painter(
+        *context_.Get(), *brush_.Get(),
+        settings_formats_.text(formats_.factory.Get(), dpi_, language), settings_layouts_);
     return painter.arranged_choice(view, painter.arranged(view, settings_area_));
 }
 

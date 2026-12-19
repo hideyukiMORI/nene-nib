@@ -358,7 +358,7 @@ int run_window(HINSTANCE instance, nenenib::application::EditorController &contr
     timing.mark(nenenib::core::Milestone::document_opened);
     const auto window = nenenib::ui::win32::EditorWindow::create(
         instance, controller, window_ports(timing),
-        {text_layouts, warmup, controller.display_language()});
+        {text_layouts, warmup, controller.display_language(), std::nullopt});
     if (!window)
     {
         return report(reason_of(window.error()));

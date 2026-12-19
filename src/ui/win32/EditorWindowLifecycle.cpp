@@ -35,6 +35,7 @@
 #include <bit>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -318,8 +319,9 @@ std::expected<Direct2DRenderer, RenderFailure> EditorWindow::create_renderer()
             return covered;
         }
     }
-    return Direct2DRenderer::create(window_, dpi_, timing_,
-                                    {text_layouts_, warmup_, controller_.display_language()});
+    return Direct2DRenderer::create(
+        window_, dpi_, timing_,
+        {text_layouts_, warmup_, controller_.display_language(), std::nullopt});
 }
 
 std::expected<Direct2DRenderer, RenderFailure> EditorWindow::create_provisional_renderer()
@@ -339,7 +341,8 @@ std::expected<Direct2DRenderer, RenderFailure> EditorWindow::create_provisional_
         }
     }
     return Direct2DRenderer::create_provisional(
-        cover_->handle(), dpi_, timing_, {text_layouts_, warmup_, controller_.display_language()});
+        cover_->handle(), dpi_, timing_,
+        {text_layouts_, warmup_, controller_.display_language(), std::nullopt});
 }
 
 void EditorWindow::place_window(const core::WindowFit &fit)
@@ -883,8 +886,12 @@ void EditorWindow::adopt_device()
     {
         return;
     }
+    // DirectWrite の factory と書式は device に依らないので、仮の renderer の箱を渡す（DPI
+    // と表示言語 が違えば受け手が作り直す・#2370）。仮の renderer
+    // は子窓に結んだまま残り、同じ書式を共有する。
     auto adopted = Direct2DRenderer::create(
-        window_, dpi_, timing_, {text_layouts_, warmup_, controller_.display_language()});
+        window_, dpi_, timing_,
+        {text_layouts_, warmup_, controller_.display_language(), renderer_->text_formats()});
     if (!adopted)
     {
         abandon();
@@ -924,7 +931,8 @@ void EditorWindow::retire_cover()
 
 bool EditorWindow::recover()
 {
-    // 古い renderer（swap chain と device）を先に手放してから作る。2 つを同時に持たない。
+    // 古い renderer（swap chain と device）を先に手放してから作る。2 つを同時に持たない。書式の箱は
+    // 渡さない（文字組みの失敗の作り直しも通るので、factory と書式も作り直す・#2370）。
     renderer_.reset();
     return start_rendering().has_value();
 }

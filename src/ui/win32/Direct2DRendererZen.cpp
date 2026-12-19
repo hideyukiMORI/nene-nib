@@ -150,7 +150,7 @@ void Direct2DRenderer::draw_zen_line(const application::EditorFrame &frame,
         // `…` にして切る（#2358）。
         if (frame.command_message.has_value())
         {
-            write_status(frame.command_message.value().text(), zen_line_format_.Get(), line.band,
+            write_status(frame.command_message.value().text(), formats_.zen_line.Get(), line.band,
                          frame.palette.text);
         }
         return;
@@ -159,6 +159,6 @@ void Direct2DRenderer::draw_zen_line(const application::EditorFrame &frame,
     case StatusLeftState::diagnostic:
         break;
     }
-    write_status(zen_line_text(frame), zen_line_format_.Get(), line.band, frame.palette.muted);
+    write_status(zen_line_text(frame), formats_.zen_line.Get(), line.band, frame.palette.muted);
 }
 } // namespace nenenib::ui::win32

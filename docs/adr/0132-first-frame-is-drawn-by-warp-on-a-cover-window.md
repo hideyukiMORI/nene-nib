@@ -52,3 +52,15 @@ GPU が無い環境では 2 つ目の WARP を本窓に結ぶので、今日と�
 `WaitForCommitCompletion` だけでは、差し替えの標本（10 ms ごと）で子窓が消えた直後の 1 標本に Mica の地（32,32,32）が出た（2026-10-15・3560e5e）。本窓の最初の frame が合成される前に子窓が消えていたので、`DwmFlush` を足した。
 `key-to-frame-single` が本物の device で測れているのは、`eng/measure-speed.py` の待ち（1.1 s）が差し替え（約 170 ms）より長いから。待ちを縮めるときは、打鍵が差し替えの後であることを条件に足す。
 HWND に最初に結んだ swap chain の種類が後の Present の経路を決める、という DWM / DXGI 側の挙動は実測に基づく推定で、文書の根拠は無い。
+
+## 追補 2026-12-19（#2370 の 1 本目）: 画面の文字の書式は仮の renderer から本物へ渡す
+
+決定 3 の差し替えで、本物の renderer は DirectWrite の factory と起動で作る 24 の書式を仮の renderer と同じ値でもう 1 回作っていた（区間 `text_formats_created`・約 2.2 ms・UI のスレッド）。
+
+1. **書式は 1 つの箱 `TextFormatBox`（`src/ui/win32/TextFormatBox.hpp`）に入れる。** factory・24 の書式と、作ったときの鍵（DPI・表示言語・本文の字体の大きさと名前）と、作り終えたかの印 `whole` を持つ。書式を作る関数（`create_text_formats` ほか）は今のまま renderer にあり、箱に書く。面を開いたときに作る書式（イージーモーションの印・設定の面・リンクの札・補完の説明）は箱の外のまま。
+2. **渡すのは本物の device の採用（`adopt_device`）の 1 か所だけ。** 窓は `RendererSources::handed` に仮の renderer の箱を入れ、受け手の `initialize` は `handed_text_formats`（判定の 1 か所）が値を返せば書式を作らずにその箱を使う。値を返すのは、箱が作り終えていて（`whole`）、DPI と表示言語が今の窓と同じときだけ。違えば今日どおり作る。本文の字体は箱が持ったまま渡り、最初の `render` の `set_font` が frame の設定と比べて違えば本文の書式を作り直す（今日の仮の renderer と同じ道）。
+3. **箱は複製で渡し、同じ書式を共有する。** 仮の renderer は子窓に結んだまま `retire_cover` まで残る（ADR 0133 の 2026-12-15 の追補）ので、書式を持ち去らない。書式は作った後に変えない（描く間の寄せは layout に掛ける）ので共有して壊れない。渡した書式は同じポインタのままなので、ステータスの枠（ADR 0070）の鍵の書式の同一性は保たれ、受け手の保持は空から始まる（今日と同じ）。
+4. **device lost の作り直し（`recover`）では渡さない。** DirectWrite の書式は device に依らない資源だが、`recover` は文字組みの失敗（ADR 0133 の 2026-10-18 の追補の `unavailable`）でも通るので、factory と書式も作り直す方が直る見込みがある。古い renderer を先に解放してから作る順（決定 6）は変えない。起動の最初の renderer（仮・本物）も渡さない。
+5. **節目は変えない。** 受け手も `context_created` の後に `text_formats_created` を打つ。渡したときはこの区間が書式を作らない分だけ縮む。判定の表は `nib_window_tests --text-formats`（同じポインタが渡る・DPI・表示言語・作りかけの箱は渡さない・本文の字体は箱と一緒に渡る）。
+
+限界: 渡したことを窓の試験で直に見る道は無い（`nib_window_tests` は窓を作らない・ADR 0077）。速さの効きは `measure-speed.py --pair` で設計席が測る（#2370 の受け入れ条件）。
