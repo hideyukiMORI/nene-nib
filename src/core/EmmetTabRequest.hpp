@@ -1,7 +1,7 @@
 #pragma once
 
 #include "EmmetSyntax.hpp"
-#include "EmmetTabPlace.hpp"
+#include "MarkupPlace.hpp"
 
 #include <string_view>
 
@@ -19,7 +19,7 @@ struct EmmetTabRequest
     bool line_head = true;
     std::string_view after;
     EmmetSyntax syntax = EmmetSyntax::html;
-    EmmetTabPlace place = EmmetTabPlace::text;
+    MarkupPlace place = MarkupPlace::text;
     // 厳しい線（`features=emmetstrict`・D177 の (1)）。
     bool strict = false;
 };

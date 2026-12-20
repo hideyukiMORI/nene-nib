@@ -1,10 +1,10 @@
 # ADR 0209 — 閉じタグの自動挿入は core の純関数 1 本で決め、打った字の入口 1 本から呼び、Vim では入った字として録る
 
-- 状態: 提案（下書き・設計の下書きの席・2026-12-19。決定 4・5・6・7 の一部は hide の答えの前で、採用案の §7 の問いの答えで書き直す。受理は段 2 の PR のレビューの後）
+- 状態: 受理（2026-12-20・段 2 の PR・#2413。決定 5・6・7 と問い 3 は hide の答え D181 のとおりで、下書きの「hide の答えの前」を外した）
 - 日付: 2026-12-19
 - Issue: #2128・関係 #2147（入力支援どうしの取り合い）・#2171（対のタグの同時の改名）・#2138 / #2321（Emmet）
 - 前提: ADR 0030（`.` は鍵の再生）/ 0050（レジスタの書き手）/ 0052（`Edit.restore`）/ 0139・0140（巨大な行）/ 0181（`VimStep.change`）/ 0190 の 2026-11-23 の追補（打った字の入口 `typed_for_language`）/ 0201 の段 2b・2c の追補（Emmet の Tab の判定・字句の場所）
-- 施主決定: D180（2026-12-19・PR #2399 で仕様へ）・D133 の (4)・D177・D110・D82
+- 施主決定: D180（2026-12-19・PR #2399 で仕様へ）・D181（2026-12-20・残りの 4 点）・D133 の (4)・D177・D110・D82
 - 規則: ARC-001 / ARC-003 / ARC-010 / ARC-012、CPP-002 / CPP-005 / CPP-011、CNF-016
 - 採用案: [docs/design/2026-12-19-closing-tag.md](../design/2026-12-19-closing-tag.md)
 
@@ -34,15 +34,15 @@ hide の依頼（2026-12-03・#2128）: HTML / XML で開きタグを打ち終�
    打鍵の `/` では言語サーバーの補完の面を開かない。
 4. **通常モードの undo。** 閉じタグは `replace(キャレット, 字, EditBoundary::separate)` の 1 回で入れ、キャレットを閉じタグの前
    （`</` の補いは後ろ）に置く。Ctrl+Z の 1 回目で閉じタグだけ消える（D180 の 5）。
-5. **Vim の INSERT は鍵の列として engine に流す（採用案の案 A・hide の答えの前）。** 閉じタグを engine の外で書かず、
+5. **Vim の INSERT は鍵の列として engine に流す（採用案の案 A・D181 の (1)）。** 閉じタグを engine の外で書かず、
    `<C-g>u` ＋ 閉じタグの字 ＋ `<C-g>U<Left>` を閉じタグの字の数 ＋ `<C-g>u` の列を、出どころ typed でない鍵として流す
    （閉じタグの中の `/` `>` で判定が再び走らない）。`.` の記録には engine の道でそのまま入り、録画には D110 と同じ書き手
    `vim_macro_typed` で同じ列を足す。再生の中では判定を走らせない（D180 の 4）が、録った字が同じ本文を作る。engine に
    `<C-g>U` の後の同じ行の `<Left>` `<Right>`（INSERT を切らない）を足す（本物の Vim の `i_CTRL-G_U`・oracle で測る）。
-6. **Vim の undo の単位（採用案の案 U1・hide の答えの前）。** 閉じタグの前と後ろの `<C-g>u` で単位を切り、「打った開きタグ」
+6. **Vim の undo の単位（採用案の案 U1・D181 の (2)）。** 閉じタグの前と後ろの `<C-g>u` で単位を切り、「打った開きタグ」
    「閉じタグ」「その後に打った字」を別の単位にする（通常モードと同じ数え方）。本物の Vim（1 回の INSERT が 1 単位）と `u` の
    回数が食い違う所は採用案の §4.3 の表。
-7. **切り替えは `features=closetag` の 1 つ（既定オン・hide の答えの前）。** `EditorFeature` に 1 値・`feature_costs` は `listed`・
+7. **切り替えは `features=closetag` の 1 つ（既定オン・D181 の (4)）。** `EditorFeature` に 1 値・`feature_costs` は `listed`・
    設定の面は編集の節の Emmet の行の後ろ・`:set closetag`。名前の無い古い設定ファイルは表の既定（オン）で読み、切ったとき
    だけ `no_closetag` を書く（設定の版を上げない・D91）。対象の言語は HTML・XML・PHP の 3 つの表 1 つ（Markdown はオフ）。
 8. **巨大な行では入れない。** 字句器を通さない行なので場所を見分けられない（Emmet の Tab と同じ）。
@@ -98,3 +98,42 @@ hide の依頼（2026-12-03・#2128）: HTML / XML で開きタグを打ち終�
 限界: 矩形の INSERT（`<C-v>I`）の中の `<C-g>U` の移動は、矩形の覚えを動かさない形で扱い、fixture で測っていない。
 前の矢印で区切った後の `<C-g>U<Left>` の後にすぐ Esc したときの Vim の redo（区切りの Esc の後ろに `<C-g>U<Left>` が
 付く）は写さない。`:normal!` の oracle は 1 本の中の undo を区切らないので、`u` の fixture は変更が 1 つの鍵列だけで書いた。
+
+## 追補（2026-12-20・段 2・#2413）: core の判定と共用の読み
+
+使う人に見える物は変えない段（application は名前の付け替えだけ）。
+
+1. **判定**: `core::closing_tag_for(ClosingTagRequest) -> std::optional<ClosingTagInsert>`（`src/core/ClosingTag.*`）。
+   `ClosingTagRequest` は `before`（窓の頭からキャレットまで・最後の字が打った字）・`begin`（窓の頭の字句の状態・値なしは
+   巨大な行などで入れない）・`after`（キャレットの後ろ・最大 `closing_tag_after_limit` = 256 バイト）・`language`。
+   打った字は `before` の最後の字で読む（2 つ目の欄を持たない）。答えは閉じた和型 `ClosingTagInsert`
+   = `std::variant<ClosingTagClose, ClosingTagName>`。`ClosingTagClose`（`>` の答え・`</div>`）はキャレットを入れた字の頭に、
+   `ClosingTagName`（`</` の答え・`div>`・後ろが `>` なら `div`）は入れた字の終わりに置く。
+2. **言語 → 形の表**は `closing_tag_syntax(Language)` の 1 つ（HTML・PHP → html・XML → xml）。形の型は Emmet の `EmmetSyntax`
+   をそのまま使う（同じ 2 値の enum を作らない）。Emmet の言語の表（Markdown を含む・application）とは対象が違うので別の表。
+3. **窓**: 上限は `closing_tag_open_limit`（4,096）と `closing_tag_scan_limit`（64 KiB）の定数、行の頭への揃え方は
+   `closing_tag_window_head(read, line_head)` の純関数（改行が無ければ値なしで、呼び出し元はキャレットの行の頭から読む）。
+   切り出し（`text_range`・`whole_code_points`・巨大な行の断り）は段 3 の controller。
+4. **共用の読み**（`src/core/MarkupTagScan.*`）: Emmet の `EmmetTab.cpp` の `last_tag_head` と `inside_open_tag` を
+   `markup_last_tag_head` と `markup_open_tag`（答え `MarkupOpenTag{head, quoted}`）へ移し、引用符を数えて `>` を探す 1 歩を
+   `markup_tag_end` にした。Emmet は `markup_open_tag(text).has_value()`、閉じタグの `>` は「値があり引用符の外」、`</` の積み
+   下ろしは `markup_tag_end` で開きタグの終わりを読む。名前の字は `markup_name_end`（HTML は空白・`/`・`>` まで、XML は英数字・
+   `_` `:` `-` `.`・0x80 以上）、名前の比べは `markup_same_name`（HTML だけ大小を畳む）。
+5. **字句の場所**: `EmmetTabPlace` を `MarkupPlace`（`MarkupPlace.hpp`）に、`EditorController::emmet_tab_place` を
+   `markup_place` に改めた。字句器の状態 → 場所の写し（application の `lexed_place`）は core の `markup_place_of` へ移し、
+   行をまたぐ窓を通す `markup_place(language, begin, text)` を足した（Emmet は今までどおり行の頭からキャレットまでを渡す）。
+   Emmet の試験（`--emmet`）は期待を変えずに通る（型の名前の 2 行だけを書き換えた）。数える覚え `emmet_place_lexes_` の名前は
+   段 3 で閉じタグも数えるときに改める。
+6. **空要素の表**は `markup_void_element` の 13 個の 1 つ（HTML Living Standard の 13.1.2・`constexpr`・名前順の
+   `static_assert`）。Emmet の出力の空要素（`EmmetSnippets.cpp` の `br` → `br/` など）は上流の emmet 2.4.11 の snippet の
+   データを写した物で、出力の形を決める表なので寄せない（寄せると Emmet の出力が上流と変わる）。`HtmlToMarkdown.cpp` の
+   `void_other` は Markdown への写し方の分類（古い `param` を含む）で、これも別の役の表として残す。
+7. **`</` の積み下ろし**は字句器の色の区間を使わず、窓を頭から 1 度読む（PHP の `?>` の外の HTML は字句器が区間を作らない
+   ため）。窓の頭の字句の状態から、コメント・`<script>` `<style>` の中身・CDATA・PHP のコードの途中で始まる窓はその終わりまで
+   飛ばす。数えない物は空要素・自己終了・コメント・CDATA（XML）・宣言 `<!`・処理命令と PHP の `<?` 〜 `?>`・引用符の中・
+   `<script>` `<style>` の中身。閉じタグは同じ名前のいちばん内側とその内側を降ろす（無ければ何もしない）。補う場所の断りは
+   コメントと PHP のコードと XML の CDATA の中（HTML の `<script>` `<style>` の中身はその名前だけが積まれているので補う）。
+
+追加の限界: タグの頭は Emmet と同じ読み（`<` の後ろに ASCII の英字）なので、XML の `_` `:` 0x80 以上で始まる名前は閉じ
+ない。PHP の HTML の部分のコメント（`<!-- <div` の `>`）は字句器が区間を作らないので入れてしまう（Emmet の Tab と同じ）。
+`</` の積み下ろしは PHP の文字列の中の `?>` をコードの終わりと読む。

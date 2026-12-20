@@ -26,7 +26,6 @@
 #include "EmmetRequest.hpp"
 #include "EmmetTab.hpp"
 #include "EmmetTabClaim.hpp"
-#include "EmmetTabPlace.hpp"
 #include "EmmetTabRequest.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
@@ -36,6 +35,7 @@
 #include "Language.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
+#include "MarkupPlace.hpp"
 #include "OrdinaryCharacterBoundary.hpp"
 #include "OrdinaryWordBoundary.hpp"
 #include "PaneOffsets.hpp"
@@ -407,7 +407,7 @@ using EmmetTabTake = std::pair<EmmetWindow, core::EmmetTabClaim>;
         text.text_range(caret, core::Offset{std::min(line_end.value, caret.value + 1)});
     const auto claim = core::emmet_tab_claim(
         core::EmmetTabRequest{earlier, window.second, window.first == text.line_start(line).value,
-                              after, syntax, core::EmmetTabPlace::text, strict});
+                              after, syntax, core::MarkupPlace::text, strict});
     if (!claim.has_value())
     {
         return std::nullopt;
@@ -1544,7 +1544,7 @@ EditorController::emmet_tab_span() const
     }
     const auto take = emmet_tab_take(
         state_, syntax.value(), core::feature_enabled(settings, core::EditorFeature::emmet_strict));
-    if (!take.has_value() || emmet_tab_place() != core::EmmetTabPlace::text)
+    if (!take.has_value() || markup_place() != core::MarkupPlace::text)
     {
         return std::nullopt;
     }

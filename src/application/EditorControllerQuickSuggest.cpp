@@ -13,14 +13,14 @@
 #include "CompletionSession.hpp"
 #include "EditMode.hpp"
 #include "EditorFeature.hpp"
-#include "EmmetTabPlace.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
 #include "Language.hpp"
-#include "LexKind.hpp"
 #include "LexState.hpp"
 #include "Lexer.hpp"
 #include "LineNumber.hpp"
+#include "MarkupPlace.hpp"
+#include "MarkupTagScan.hpp"
 #include "Offset.hpp"
 #include "PaneSide.hpp"
 #include "QuickSuggest.hpp"
@@ -38,29 +38,6 @@
 
 namespace nenenib::application
 {
-namespace
-{
-// 行頭からキャレットまでを読んだ字句器の状態 → Emmet の Tab の場所。PHP は `?>` の外だけが HTML
-// （中は plain の delimiter `php`・PHP の文字列とコメントも中）。HTML と XML の行をまたぐ
-// raw_string は `<script>` `<style>` の中身と CDATA。
-[[nodiscard]] core::EmmetTabPlace lexed_place(core::Language language,
-                                              const core::LexState &state) noexcept
-{
-    const bool php = language == core::Language::php;
-    switch (state.kind)
-    {
-    case core::LexKind::plain:
-        return php && core::lex_delimiter(state) == "php" ? core::EmmetTabPlace::code
-                                                          : core::EmmetTabPlace::text;
-    case core::LexKind::block_comment:
-        return php ? core::EmmetTabPlace::code : core::EmmetTabPlace::comment;
-    case core::LexKind::raw_string:
-        return php ? core::EmmetTabPlace::code : core::EmmetTabPlace::embedded;
-    }
-    std::unreachable();
-}
-} // namespace
-
 void EditorController::open_word_start_completion(std::string_view typed)
 {
     core::EditorFeature feature = core::EditorFeature::quick_suggest;
@@ -134,11 +111,12 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
     return core::quick_suggest_quiet(core::lex_line(language, begin.value(), body).spans, column);
 }
 
-// Tab の Emmet が読むキャレットの所の字句の場所（#2366・ADR 0201 の 2026-12-18 の追補 3）。行頭から
-// キャレットまでを字句器へ 1 回通した後の状態で、コメント・`<script>` `<style>` の中身と CDATA・
-// PHP のコードを見分ける。属性の値と開きタグの中は core の emmet_tab_claim が遡りで見る。呼ぶのは
-// 安い断り（スイッチ・言語・選択・巨大な行・記法が無い）の後だけ。
-core::EmmetTabPlace EditorController::emmet_tab_place() const
+// Tab の Emmet が読むキャレットの所の字句の場所（#2366・ADR 0201 の 2026-12-18 の追補 3・閉じタグ
+// と共用の名前・#2128 の段 2）。行頭からキャレットまでを字句器へ 1 回通した後の状態で、コメント・
+// `<script>` `<style>` の中身と CDATA・PHP のコードを見分ける（core::markup_place）。属性の値と
+// 開きタグの中は core の emmet_tab_claim が遡りで見る。呼ぶのは安い断り（スイッチ・言語・選択・
+// 巨大な行・記法が無い）の後だけ。
+core::MarkupPlace EditorController::markup_place() const
 {
     const core::Language language = walked_language(state_);
     const core::TextBuffer &text = state_.text();
@@ -147,11 +125,11 @@ core::EmmetTabPlace EditorController::emmet_tab_place() const
     const auto begin = line_lex_begin(language, line);
     if (!begin.has_value())
     {
-        return core::EmmetTabPlace::text;
+        return core::MarkupPlace::text;
     }
     ++emmet_place_lexes_;
     const std::string head = text.text_range(text.line_start(line), caret);
-    return lexed_place(language, core::lex_line(language, begin.value(), head).out);
+    return core::markup_place(language, begin.value(), head);
 }
 
 // 前方一致の行（core::completion_matches が列の頭に並べる）が 1 つだけで、それが打った名前と同じ
