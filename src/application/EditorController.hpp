@@ -58,7 +58,6 @@
 #include "EditorState.hpp"
 #include "EmmetExpansion.hpp"
 #include "EmmetSyntax.hpp"
-#include "EmmetTabPlace.hpp"
 #include "ExClipboardRequest.hpp"
 #include "ExDelmarksRequest.hpp"
 #include "ExDisplayLanguageRequest.hpp"
@@ -162,6 +161,7 @@
 #include "LspWorkspaceEdit.hpp"
 #include "LspWorkspaceEditFailure.hpp"
 #include "MapTimer.hpp"
+#include "MarkupPlace.hpp"
 #include "MinimapCache.hpp"
 #include "NibrcFailure.hpp"
 #include "NibrcOverlay.hpp"
@@ -610,7 +610,7 @@ class EditorController final
     void expand_emmet(core::OffsetRange range, const core::EmmetExpansion &expansion);
     // 通常モードの Tab の Emmet（#2366・ADR 0201 の 2026-12-18 の追補 2・3）。穴埋めと自分の
     // スニペットの prefix の後・字下げの前の 1 段。スイッチ（emmet・emmettab）・言語・選択・場所
-    // （emmet_tab_place）・既定か厳しい線（emmetstrict）を見て、広げたら真。
+    // （markup_place）・既定か厳しい線（emmetstrict）を見て、広げたら真。
     [[nodiscard]] bool emmet_tab_took();
     // 補完の面が見えている間の Tab を Emmet に回すか（`features=emmetfirst`・D177 の (2)）。Tab が
     // 取れる省略記法で、記号を含むときだけ真。
@@ -2249,13 +2249,14 @@ class EditorController final
     // 言語・`:syntax off`・巨大な行は偽。行頭の字句の状態は操作中の枠の構文の覚えの写しから続け、
     // 覚えを書き換えない（#2257）。
     [[nodiscard]] bool quiet_for_suggest(core::Offset at) const;
-    // 行頭の字句の状態（quiet_for_suggest と emmet_tab_place の 1
+    // 行頭の字句の状態（quiet_for_suggest と markup_place の 1
     // 本）。字句器の無い言語と巨大な行は 値なし。
     [[nodiscard]] std::optional<core::LexState> line_lex_begin(core::Language language,
                                                                core::LineNumber line) const;
-    // キャレットの所の字句の場所（Tab の Emmet・#2366）。行頭からキャレットまでを字句器へ 1 回
-    // 通す。字句器の無い言語は text（巨大な行は呼ぶ前に断る）。
-    [[nodiscard]] core::EmmetTabPlace emmet_tab_place() const;
+    // キャレットの所の字句の場所（Tab の Emmet・#2366・閉じタグと共用の名前・#2128）。行頭から
+    // キャレットまでを字句器へ 1 回通す（core::markup_place）。字句器の無い言語は text（巨大な行
+    // は呼ぶ前に断る）。
+    [[nodiscard]] core::MarkupPlace markup_place() const;
     // 打ち始めの面で、候補が打った語と同じ綴りの 1 つだけになったか（出さない・#2257）。
     // 答えを待たないなら閉じ（lives）、isIncomplete の出し直しを待つ間は隠す（shows）。
     [[nodiscard]] bool spelled_out(const CompletionSession &session) const;
