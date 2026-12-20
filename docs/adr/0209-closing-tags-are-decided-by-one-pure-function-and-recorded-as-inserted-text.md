@@ -106,3 +106,34 @@ hide の依頼（2026-12-03・#2128）: HTML / XML で開きタグを打ち終�
 追加の限界: タグの頭は Emmet と同じ読み（`<` の後ろに ASCII の英字）なので、XML の `_` `:` 0x80 以上で始まる名前は閉じ
 ない。PHP の HTML の部分のコメント（`<!-- <div` の `>`）は字句器が区間を作らないので入れてしまう（Emmet の Tab と同じ）。
 `</` の積み下ろしは PHP の文字列の中の `?>` をコードの終わりと読む。
+
+## 追補（2026-12-20・段 3・#2419）: 通常モードの閉じタグと `features=closetag`
+
+使う人に見える最初の段。Vim の INSERT は段 4 で、この段では本文も字句器の回数も変わらない（`--closing-tag` が縛る）。
+
+1. **入口は `typed_character` の 1 本**（`typed_for_language` を改名）。頭に閉じタグの段 `completed_closing_tag` を置き、呼ぶ側
+   （`insert_text`）に在った「言語サーバーが起きているか」（`awake`）の見張りをその後ろへ移した。`</` の名前を補ったら真を返し、
+   その打鍵の `/` は言語サーバーへ渡さない（`<` で待っていた補完の面は出口の今の決まりで閉じる）。補わなかった `/` と、閉じタグを
+   入れた `>` は今までどおり言語サーバーへ渡る。
+2. **断りの順**（安い順・前で断れば後ろは走らない）: 打った字がちょうど `>` か `/` の 1 字 → 通常モード → IME の確定でない
+   （`typed_by_ime_`）→ 対象の言語 → スイッチ `closetag` → キャレットの行が巨大でない → 手前の字だけで決まる断り →（ここから
+   字句器）窓の頭の字句の状態 → `closing_tag_for`。
+3. **手前の字だけで決まる断りも core に置く**: `closing_tag_possible(before)`（`</` で終わるか、開きタグの中の `>` で終わるか）。偽なら
+   `closing_tag_for` は必ず値なしで、PHP の `->` や文章の `>` `/` で窓の頭の字句の状態を遡らない（最大 200 行）ために、状態を
+   求める前に問う。決めるのは `closing_tag_for` の 1 本のまま。
+4. **窓の切り出し**は `EditorControllerClosingTag.cpp` の `tag_window`。`closing_tag_open_limit`（`</` は断りの後に
+   `closing_tag_scan_limit` で読み直す）の手前を読み、頭は `closing_tag_window_head` で行の頭に揃え、行の頭が無ければキャレットの行の
+   頭から読む。頭は必ず行の頭なので字の途中から始まらず、後ろ（`closing_tag_after_limit`）は `whole_code_points` で切る。窓の頭の行の
+   状態は `line_lex_begin` の 1 本で、言語は文書の言語（`:syntax off` でも閉じタグは入る）。キャレットの行が巨大なら窓も切らずに
+   断り（core に値なしの `begin` を渡したときと同じ答え・行の頭からの写しを避ける）、窓の頭の行が巨大なら `begin` は値なしになる。
+5. **書き込みと undo**は決定 4 のとおり `replace(…, EditBoundary::separate)` の 1 回。穴埋めの場所の中では場所の中の編集と数えられ、
+   穴埋めは続く。
+6. **切り替え**は `EditorFeature::close_tag`（`closetag`・既定オン・`listed`）。設定の面は編集の節の Emmet の 5 行の後ろ。名前の無い
+   設定ファイルはオンで読み、切ったときだけ `no_closetag` を書く（`settings.v8` の鍵の集合は変えない）。
+7. **数える覚え**は Emmet と共用の `markup_place_lexes_`（`emmet_place_lexes_` を改名）。
+8. **試験**: `nib_tests --closing-tag` に `ClosingTagOrdinaryTests.cpp`（採用案 §2 の表の 28 行を 1 字を打つ道で・表の外の行・
+   undo と redo・スイッチのオフ・IME の確定と複数の字と貼り付け・選択の置き換え・字句器の回数・巨大な行・64 KiB の内と外・
+   `:syntax off`・2 枠・穴埋め・Vim のモード・言語サーバーの面との順）、`nib_adapter_tests` に `no_closetag` の往復。
+
+追加の限界: 窓の頭の行が巨大な行（文書の 1 行目が巨大で、手前 64 KiB に収まる）なら `</` を補わない（場所を見分けられない）。窓の頭の
+字句の状態は構文の色と同じ 200 行の遡りで決めるので、200 行より長い `<script>` やコメントの途中から始まる窓は読み違えうる。

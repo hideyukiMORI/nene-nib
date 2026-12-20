@@ -171,6 +171,22 @@ void verify_emmet_names(Expect expect, const EditorSettings &released)
            "the Emmet names go through the features line without a new settings version");
 }
 
+// 閉じタグの `features=closetag`（#2419・ADR 0209 の決定 7）。名前を持たない 1.4.0 の v8 は既定（オ
+// ン）で読み、切ったときだけ `no_closetag` を書いて版を上げずに往復する（D91）。
+void verify_close_tag_name(Expect expect, const EditorSettings &released)
+{
+    using core::EditorFeature;
+    const EditorSettings off = core::feature_set(released, EditorFeature::close_tag, false);
+    const std::string written = encode_settings(off);
+    const auto back = decode_settings(written, SettingsVersion::v8);
+    expect(core::feature_enabled(released, EditorFeature::close_tag) &&
+               encode_settings(released).find("closetag") == std::string::npos &&
+               written.find("no_closetag") != std::string::npos && back &&
+               core::same_settings(back.value(), off) &&
+               !core::feature_enabled(back.value(), EditorFeature::close_tag),
+           "closetag is on by default and no_closetag goes through the features line of v8");
+}
+
 } // namespace
 
 bool released_v8_values(const EditorSettings &settings)
@@ -211,5 +227,6 @@ void verify_released_v8_codec(Expect expect)
     verify_versions_kept_apart(expect);
     verify_missing_keys(expect, read.value_or(core::default_editor_settings()));
     verify_emmet_names(expect, read.value_or(core::default_editor_settings()));
+    verify_close_tag_name(expect, read.value_or(core::default_editor_settings()));
 }
 } // namespace nenenib::tests::adapters

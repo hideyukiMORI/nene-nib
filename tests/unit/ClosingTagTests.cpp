@@ -3,7 +3,7 @@
 // Vim の行は無い）を純関数の表の試験にする。期待は「打った後」の本文で、`|` はキャレット。ほかに
 // 空要素の 13 個と大文字・引用符・名前の字・`</` の積み下ろし・窓の頭の字句の状態・窓の上限の前後・
 // 巨大な行。Emmet と共用の読み（MarkupTagScan）は `--emmet` が期待を変えずに縛る。controller の筋は
-// 段 3・4。
+// ClosingTagOrdinaryTests.cpp（通常モード・段 3）。
 #include "ClosingTag.hpp"
 #include "ClosingTagClose.hpp"
 #include "ClosingTagInsert.hpp"
@@ -251,6 +251,27 @@ void verify_limits()
                !core::closing_tag_syntax(core::Language::vue).has_value(),
            "HTML, PHP and XML only (Markdown is off)");
 }
+
+// 安い断り（段 3）は必要な条件だけ: 入れる行はどれも通り、開きタグの外の `>` と `</` でない `/` は
+// 断る。
+void verify_possible()
+{
+    const bool kept = std::ranges::all_of(
+        table,
+        [](const Row &row)
+        {
+            const auto &[language, begin, before, after, expected] = row;
+            return core::closing_tag_possible(before) ||
+                   !core::closing_tag_for(core::ClosingTagRequest{before, begin, after, language})
+                        .has_value();
+        });
+    expect(kept && core::closing_tag_possible("<div>") && core::closing_tag_possible("x</"),
+           "the cheap refusal never drops a row that closes");
+    expect(!core::closing_tag_possible("") && !core::closing_tag_possible("<?php $a->") &&
+               !core::closing_tag_possible("<p>a >") && !core::closing_tag_possible("a/") &&
+               !core::closing_tag_possible("<div"),
+           "a > outside a tag and a / without < are refused by the text alone");
+}
 } // namespace
 
 void verify_closing_tag_contracts()
@@ -261,5 +282,7 @@ void verify_closing_tag_contracts()
     verify_slash();
     verify_window_begin();
     verify_limits();
+    verify_possible();
+    verify_closing_tag_ordinary();
 }
 } // namespace nenenib::tests

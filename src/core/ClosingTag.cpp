@@ -282,6 +282,13 @@ std::optional<std::size_t> closing_tag_window_head(std::string_view read, bool l
     return newline + 1U;
 }
 
+bool closing_tag_possible(std::string_view before) noexcept
+{
+    return before.ends_with("</") ||
+           (before.ends_with('>') &&
+            markup_open_tag(before.substr(0, before.size() - 1U)).has_value());
+}
+
 std::optional<ClosingTagInsert> closing_tag_for(const ClosingTagRequest &request)
 {
     const auto syntax = closing_tag_syntax(request.language);

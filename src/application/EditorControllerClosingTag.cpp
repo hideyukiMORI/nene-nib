@@ -1,0 +1,125 @@
+// 閉じタグの自動挿入の通常モード（#2128 の段 3・#2419・ADR 0209 の段 3 の追補）。入口は
+// typed_character の 1 本で、判定は core::closing_tag_for の 1 本。ここは安い断りの順と、
+// キャレットの周りの切り出しと、答えを本文に入れる所だけを持つ。
+#include "EditorController.hpp"
+
+#include "ClosingTag.hpp"
+#include "ClosingTagClose.hpp"
+#include "ClosingTagInsert.hpp"
+#include "ClosingTagName.hpp"
+#include "ClosingTagRequest.hpp"
+#include "EditBoundary.hpp"
+#include "EditMode.hpp"
+#include "EditorFeature.hpp"
+#include "FeatureCosts.hpp"
+#include "GiantLineWindow.hpp"
+#include "Language.hpp"
+#include "LineNumber.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
+#include "SelectionAnchoring.hpp"
+#include "TextBuffer.hpp"
+#include "Utf8.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+
+namespace nenenib::application
+{
+namespace
+{
+// キャレットの手前の窓（頭の行と、その行頭からキャレットまでの字）。最大 limit バイトを読み、
+// 頭は行の頭に揃える（core::closing_tag_window_head・行の頭は字の途中にならない）。窓の中に行の
+// 頭が無ければキャレットの行の頭から読む（巨大でない行だけが来る）。
+using TagWindow = std::pair<core::LineNumber, std::string>;
+
+[[nodiscard]] TagWindow tag_window(const core::TextBuffer &text, core::Offset caret,
+                                   std::size_t limit)
+{
+    const core::Offset from{caret.value - std::min(caret.value, limit)};
+    std::string read = text.text_range(from, caret);
+    const bool line_head = text.line_start(text.line_containing(from)) == from;
+    const auto head = core::closing_tag_window_head(read, line_head);
+    if (!head.has_value())
+    {
+        const core::LineNumber line = text.line_containing(caret);
+        return TagWindow{line, text.text_range(text.line_start(line), caret)};
+    }
+    read.erase(0, head.value());
+    return TagWindow{text.line_containing(core::Offset{from.value + head.value()}),
+                     std::move(read)};
+}
+
+// キャレットから行の終わりまで（最大 closing_tag_after_limit バイト・字の途中で切らない）。
+[[nodiscard]] std::string tag_after(const core::TextBuffer &text, core::Offset caret)
+{
+    const core::Offset line_end = text.line_end(text.line_containing(caret));
+    std::string after = text.text_range(
+        caret, core::Offset{std::min(line_end.value, caret.value + core::closing_tag_after_limit)});
+    after.resize(core::whole_code_points(after));
+    return after;
+}
+} // namespace
+
+// 断りの順（採用案 §5 の速さ）: 打った字がちょうど `>` か `/` の 1 字（ほかの打鍵はここで終わる）→
+// 通常モード → IME の確定でない → 言語 → スイッチ。窓と字句器はこの後。
+bool EditorController::completed_closing_tag(std::string_view typed)
+{
+    if ((typed != ">" && typed != "/") || state_.mode() != core::EditMode::ordinary ||
+        typed_by_ime_ || !core::closing_tag_syntax(state_.language()).has_value() ||
+        !core::feature_enabled(state_.settings(), core::EditorFeature::close_tag))
+    {
+        return false;
+    }
+    const auto tag = closing_tag_at_caret(typed);
+    if (!tag.has_value())
+    {
+        return false;
+    }
+    // 1 回の置き換えを別の undo の単位で入れる（Ctrl+Z の 1 回目で閉じタグだけ消える・決定 4）。
+    const core::Offset caret = state_.selection().caret;
+    replace(
+        core::OffsetRange{caret, caret},
+        std::visit([](const auto &insert) -> std::string_view { return insert.text; }, tag.value()),
+        core::EditBoundary::separate);
+    if (std::holds_alternative<core::ClosingTagName>(tag.value()))
+    {
+        return true;
+    }
+    move_caret_to(caret, core::SelectionAnchoring::collapse);
+    return false;
+}
+
+// 続きの断り: 巨大な行（場所を見分けられない・行を写さない）→ 手前の字だけで決まる断り（`</` でない
+// `/`・開きタグの中でない `>`）。字句器を通すのはその後。言語は `:syntax off` でも文書の言語で読む
+// （色を消しても閉じタグは入る）。窓の頭の行が巨大なら line_lex_begin が値なしで、core が断る。
+std::optional<core::ClosingTagInsert>
+EditorController::closing_tag_at_caret(std::string_view typed) const
+{
+    const core::TextBuffer &text = state_.text();
+    const core::Offset caret = state_.selection().caret;
+    if (giant_line_index(text, text.line_containing(caret)) != nullptr)
+    {
+        return std::nullopt;
+    }
+    TagWindow window = tag_window(text, caret, core::closing_tag_open_limit);
+    if (!window.second.ends_with(typed) || !core::closing_tag_possible(window.second))
+    {
+        return std::nullopt;
+    }
+    if (typed == "/")
+    {
+        window = tag_window(text, caret, core::closing_tag_scan_limit);
+    }
+    ++markup_place_lexes_;
+    const core::Language language = state_.language();
+    const std::string after = tag_after(text, caret);
+    return core::closing_tag_for(core::ClosingTagRequest{
+        window.second, line_lex_begin(language, window.first), after, language});
+}
+} // namespace nenenib::application

@@ -29,6 +29,11 @@ inline constexpr std::size_t closing_tag_after_limit = 256;
 [[nodiscard]] std::optional<std::size_t> closing_tag_window_head(std::string_view read,
                                                                  bool line_head) noexcept;
 
+// 手前の字だけで決まる安い断り（#2128 の段 3・採用案 §5 の速さ）。偽なら、before で終わる窓の
+// closing_tag_for は必ず値なし（窓の頭の字句の状態を求める前と、`</` の長い窓を読む前に問う）。真は
+// 「入れるかもしれない」だけで、決めるのは closing_tag_for。before は closing_tag_open_limit の窓。
+[[nodiscard]] bool closing_tag_possible(std::string_view before) noexcept;
+
 // 打った字とキャレットの周り → 入れる閉じタグ（#2128 の段 2・ADR 0209 の決定 1・D180・D181）。
 // `>` で開きタグを打ち終えたら閉じタグ、`</` を打ったら直近の閉じていない
 // タグの名前を補う。入れないのは次のとき（キャレットの後ろに字が在っても入れる・D181 の 3）:

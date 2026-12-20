@@ -185,6 +185,22 @@ After the expansion, the caret stops in the first empty attribute or empty tag. 
 
 You can choose where `Tab` expands in the settings: turn off **Expand Emmet with Tab** (`emmettab`) and only `Ctrl+E` expands; turn on **Strict Emmet Tab** (`emmetstrict`) and `Tab` expands only element names, aliases and abbreviations with symbols at the start of a line or right after `>` (`hello` and a word in running text keep `Tab`); turn on **Emmet Before Completion** (`emmetfirst`) and `Tab` after an abbreviation with symbols, such as `ul>li`, expands even while the completion list is shown. To expand with keys in Markdown documents too, turn on **Emmet in Markdown** (`emmetmarkdown`). Turning off **Expand Emmet with Keys** (`emmet`) stops the keys (the F1 list still expands), and `Ctrl+Y ,` in Vim mode types `,`.
 
+## Close tags automatically
+
+*New in 1.5.0*: in Basic mode, in HTML, XML and PHP documents, typing the `>` of `<div>` adds `</div>` and leaves the caret between the tags. Typing `</` fills in the name of the nearest open tag.
+
+| Before (`\|` is the caret) | You type | After |
+|---|---|---|
+| `<div class="a"\|` | `>` | `<div class="a">\|</div>` |
+| `<ul><li>a</li><\|` | `/` | `<ul><li>a</li></ul>\|` |
+| `<br\|` | `>` | `<br>\|` (an element with no closing tag) |
+
+- The first `Ctrl+Z` takes back only the added closing tag (or the filled name). What you typed stays.
+- Nothing is added for elements with no closing tag, such as `<br>` and `<img>` (in HTML and PHP), for tags ending in `/>`, when the same closing tag is already right after the caret, inside comments and quotes, in the contents of `<script>` and `<style>`, and in PHP code.
+- Nothing is added for pasted text, for text committed by an input method, or in a very long line (over 16,384 characters).
+- `</` fills in a name only when the opening tag is within the 64 KB before the caret. A `<li>` or `<p>` whose closing tag was left out counts as open.
+- To turn it off, turn off **Close Tags Automatically** (`closetag`) in the settings.
+
 ## Indent with the Tab key
 
 *new in 1.4.0* In Basic mode, `Tab`, `Shift+Tab` and `Backspace` handle indentation as VS Code does. The indent width and whether to write spaces or Tabs follow **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings** (the same values as `:set shiftwidth` and `:set expandtab` in Vim mode). If you have not changed them (Tabs), `Tab` and `Backspace` without a selection still type one Tab and delete one character.

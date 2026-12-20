@@ -439,13 +439,20 @@ void EditorController::accept(const OpenCompletion &)
     start_completion(CompletionOpening::by_hand, std::nullopt);
 }
 
-// 打った文字の後の言語サーバーの入口（#1962）。補完の自動の面と、引数の情報（#1959・ADR 0191 の
-// 決定 6）の 2 つ。通常モードの accept(InsertText) と Vim の INSERT の打った文字の両方が
-// ここへ来る。名前の打ち始めの面（ADR 0200 の決定 7・#2257）は、打つ前に面が無く、trigger の面が
-// 開かなかったときだけ（trigger が勝つ・面が出ている間は出さない）。
-void EditorController::typed_for_language(std::string_view typed)
+// 打った文字の後の入口（#1962・#2419）。通常モードの accept(InsertText) と Vim の INSERT の打った
+// 文字の両方がここへ来る。順は閉じタグ（ADR 0209 の決定 3・9）→ 言語サーバーの補完の自動の面と
+// 引数の情報（#1959・ADR 0191 の決定 6）。`</` の名前を補った打鍵の `/` は言語サーバーへ渡さない。
+// 名前の打ち始めの面（ADR 0200 の決定 7・#2257）は、打つ前に面が無く、trigger の面が開かなかった
+// ときだけ（trigger が勝つ・面が出ている間は出さない）。
+void EditorController::typed_character(std::string_view typed)
 {
-    if (active_language_server().phase == LanguageServerPhase::running)
+    if (completed_closing_tag(typed))
+    {
+        return;
+    }
+    // `triggerCharacters` の照合は「言語サーバーが起きている」の真偽の後ろ（ADR 0190 の決定 10）。
+    if (language_servers_.awake != 0 &&
+        active_language_server().phase == LanguageServerPhase::running)
     {
         const bool shown = completion_.has_value();
         open_triggered_completion(typed);
@@ -1477,7 +1484,7 @@ void EditorController::typed_vim_character(bool language)
     }
     if (language)
     {
-        typed_for_language(typed);
+        typed_character(typed);
     }
 }
 
