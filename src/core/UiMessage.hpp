@@ -599,6 +599,7 @@ enum class UiMessage : std::uint16_t
     notice_server_edit_stale,
     notice_server_edit_busy,
     notice_server_edit_unreadable,
+    notice_server_edit_repeated_file,
     notice_server_edit_resource_operation,
     notice_server_edit_needs_confirmation,
     notice_server_edit_too_many_files,

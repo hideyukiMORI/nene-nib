@@ -1189,7 +1189,8 @@ void verify_same_file_spellings()
         answered(editing, rename_method,
                  R"({"changes":{)" + uri_edits(main_uri, add_to_sum()) + "," +
                      uri_edits("file:///c:/work/main.cpp", edit_json(1, 20, 23, "sum")) + "}}");
-    expect(message_of(frame) == notice(editing, core::UiMessage::notice_server_edit_unreadable) &&
+    expect(message_of(frame) ==
+                   notice(editing, core::UiMessage::notice_server_edit_repeated_file) &&
                whole_vim_body(editing.controller()) == main_text,
            "two spellings of one file refuse the whole answer");
 }
@@ -1226,7 +1227,8 @@ void verify_aliased_uri()
                                   R"({"changes":{)" + uri_edits(main_uri, add_to_sum()) + "," +
                                       uri_edits(header_uri, add_to_sum()) + "," +
                                       uri_edits(alias_uri, add_to_sum()) + "}}");
-    expect(message_of(refused) == notice(twice, core::UiMessage::notice_server_edit_unreadable) &&
+    expect(message_of(refused) ==
+                   notice(twice, core::UiMessage::notice_server_edit_repeated_file) &&
                refused.tabs.size() == 2,
            "two spellings that land on one tab refuse the whole answer");
 }
@@ -1246,7 +1248,8 @@ void verify_unopened_aliases()
                                   R"({"changes":{)" + uri_edits(main_uri, add_to_sum()) + "," +
                                       uri_edits(lib_uri, add_to_sum()) + "," +
                                       uri_edits("file:///C:/alias/lib.cpp", add_to_sum()) + "}}");
-    expect(message_of(refused) == notice(editing, core::UiMessage::notice_server_edit_unreadable) &&
+    expect(message_of(refused) ==
+                   notice(editing, core::UiMessage::notice_server_edit_repeated_file) &&
                refused.tabs.size() == 2 && whole_vim_body(editing.controller()) == main_text,
            "one unopened file under two spellings refuses the whole answer and opens no tab");
 }
