@@ -1,9 +1,8 @@
 // #2370: 仮の renderer の画面の文字の書式の箱を本物の renderer へ渡す判定（handed_text_formats の
-// 1 か所・ADR 0132 の 2026-12-19 の追補）。渡せば同じ factory
-// と書式（同じポインタ）をそのまま使い、 書式を作らない。作り終えていない箱・DPI
-// か表示言語が違う箱は渡さない（受け手が作り直す）。 本文の字体は箱が持ったまま渡り、受け手の
-// set_font が frame の設定と比べる。本物の DirectWrite の factory と書式を使う（窓・device
-// は作らない・ADR 0077）。
+// 1 か所・ADR 0132 の 2026-12-19 の追補）。渡せば同じ factory と書式（同じポインタ）を
+// そのまま使い、書式を作らない。作り終えていない箱・DPI か表示言語が違う箱は渡さない
+// （受け手が作り直す）。本文の字体は箱が持ったまま渡り、受け手の set_font が frame の設定と
+// 比べる。本物の DirectWrite の factory と書式を使う（窓・device は作らない・ADR 0077）。
 #include "DirectWriteFactory.hpp"
 #include "DisplayLanguage.hpp"
 #include "FontSize.hpp"

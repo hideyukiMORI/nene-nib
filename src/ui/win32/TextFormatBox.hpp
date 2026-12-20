@@ -12,11 +12,11 @@
 
 namespace nenenib::ui::win32
 {
-// renderer の画面の文字の書式の箱（#2370・ADR 0132 の 2026-12-19 の追補）。DirectWrite の factory
-// と 起動で作る 24 の書式は device に依らない資源なので、仮の renderer（WARP）の箱を本物の renderer
-// へ 渡して作り直さない。dpi・language・font_size・font_family
-// は書式を作ったときの値で、作り直すかの 鍵。whole
-// は最後の作り直しが終わりまで通ったとき真（途中で落ちた箱は渡さない）。
+// renderer の画面の文字の書式の箱（#2370・ADR 0132 の 2026-12-19 の追補）。
+// DirectWrite の factory と起動で作る 24 の書式は device に依らない資源なので、
+// 仮の renderer（WARP）の箱を本物の renderer へ渡して作り直さない。
+// dpi・language・font_size・font_family は書式を作ったときの値で、作り直すかの鍵。
+// whole は最後の作り直しが終わりまで通ったとき真（途中で落ちた箱は渡さない）。
 // 書式の同一性（ポインタ）はステータスの枠（ADR 0070）と行の保持の鍵なので、渡した箱は同じ物の
 // まま使う（複製は参照を数えるだけで、書式を作らない）。描く間に書式を変えない。
 struct TextFormatBox final

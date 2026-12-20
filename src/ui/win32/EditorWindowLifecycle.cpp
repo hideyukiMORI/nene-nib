@@ -886,9 +886,9 @@ void EditorWindow::adopt_device()
     {
         return;
     }
-    // DirectWrite の factory と書式は device に依らないので、仮の renderer の箱を渡す（DPI
-    // と表示言語 が違えば受け手が作り直す・#2370）。仮の renderer
-    // は子窓に結んだまま残り、同じ書式を共有する。
+    // DirectWrite の factory と書式は device に依らないので、仮の renderer の箱を渡す
+    // （DPI と表示言語が違えば受け手が作り直す・#2370）。
+    // 仮の renderer は子窓に結んだまま残り、同じ書式を共有する。
     auto adopted = Direct2DRenderer::create(
         window_, dpi_, timing_,
         {text_layouts_, warmup_, controller_.display_language(), renderer_->text_formats()});
