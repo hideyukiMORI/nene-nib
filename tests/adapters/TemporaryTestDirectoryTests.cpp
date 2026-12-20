@@ -16,15 +16,24 @@
 
 namespace
 {
-std::size_t failures = 0;
-std::size_t checks = 0;
+std::size_t &failures()
+{
+    static std::size_t count = 0;
+    return count;
+}
+
+std::size_t &checks()
+{
+    static std::size_t count = 0;
+    return count;
+}
 
 void expect(bool condition, const char *description)
 {
-    ++checks;
+    ++checks();
     if (!condition)
     {
-        ++failures;
+        ++failures();
         std::fprintf(stderr, "FAIL: %s\n", description);
     }
 }
@@ -119,12 +128,12 @@ int main()
     {
         verify_name(name);
     }
-    if (failures != 0)
+    if (failures() != 0)
     {
-        std::fprintf(stderr, "Temporary test directory: %zu of %zu checks failed\n", failures,
-                     checks);
+        std::fprintf(stderr, "Temporary test directory: %zu of %zu checks failed\n", failures(),
+                     checks());
         return 1;
     }
-    std::printf("Temporary test directory passed: %zu checks\n", checks);
+    std::printf("Temporary test directory passed: %zu checks\n", checks());
     return 0;
 }
