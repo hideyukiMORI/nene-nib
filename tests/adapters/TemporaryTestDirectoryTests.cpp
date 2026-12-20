@@ -4,6 +4,8 @@
 // Debug の UBSan が落とす。窓も OS の共有の状態も触らない。時刻は読まない。
 #include "TemporaryTestDirectory.hpp"
 
+#include "TemporaryFiles.hpp"
+
 #include <windows.h>
 
 #include <cstddef>
@@ -11,8 +13,10 @@
 #include <cstdio>
 #include <expected>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -38,10 +42,40 @@ void expect(bool condition, const char *description)
     }
 }
 
-// Windows の pid は 4 の倍数なので、奇数の pid のプロセスは無い（死んだ pid の代わり）。
-// 桁数は 1〜10。名前の尻の比べの先頭の番地が桁ごとに 1 字ずつずれる。
-constexpr std::uint32_t dead_pids[] = {1,      13,      133,      1333,      13331,
-                                       133331, 1333331, 13333331, 133333331, 1333333331};
+// 死んだ pid の代わりに置く pid。Windows の pid は 4 の倍数だが、OpenProcess は下位 2 bit を
+// 見ないので、奇数の pid（13 は 12）が生きた pid を開くことがある（#2416）。桁数ごと（1〜10）に
+// 奇数の候補を並べ、置く直前に process_alive で死んでいると確かめた最初の 1 つだけを使う。
+// 死んだ候補が無い桁は置かない。名前の尻の比べの先頭の番地が桁ごとに 1 字ずつずれる。
+std::optional<std::uint32_t> dead_pid_of(std::size_t digits)
+{
+    for (const std::uint64_t digit : {1U, 3U, 5U, 7U, 9U})
+    {
+        std::uint64_t pid = 0;
+        for (std::size_t i = 0; i < digits; ++i)
+        {
+            pid = pid * 10 + digit;
+        }
+        const auto candidate = static_cast<std::uint32_t>(pid);
+        if (pid <= UINT32_MAX && !nenenib::adapters::win32::process_alive(candidate))
+        {
+            return candidate;
+        }
+    }
+    return std::nullopt;
+}
+
+std::vector<std::uint32_t> dead_pids()
+{
+    std::vector<std::uint32_t> found;
+    for (std::size_t digits = 1; digits <= 10; ++digits)
+    {
+        if (const auto pid = dead_pid_of(digits); pid.has_value())
+        {
+            found.push_back(pid.value());
+        }
+    }
+    return found;
+}
 
 std::wstring root()
 {
@@ -76,7 +110,9 @@ void plant(std::uint32_t pid, std::wstring_view name)
 // name の長さを変え（1 字・2 字・8 字・9 字・13 字）、残骸を桁ごとに置いてから作る。
 void verify_name(std::wstring_view name)
 {
-    for (const auto pid : dead_pids)
+    const auto dead = dead_pids();
+    expect(!dead.empty(), "at least one digit count has a dead pid to plant");
+    for (const auto pid : dead)
     {
         plant(pid, name);
     }
@@ -91,7 +127,7 @@ void verify_name(std::wstring_view name)
     const auto directory = nenenib::tests::temporary_test_directory(name);
     expect(directory.has_value(), "the folder is made beside dead remnants");
     bool all_gone = true;
-    for (const auto pid : dead_pids)
+    for (const auto pid : dead)
     {
         all_gone = all_gone && !exists(remnant_of(pid, name));
     }
