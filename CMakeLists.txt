@@ -418,6 +418,16 @@ nenenib_link(nib_nibrc_adapter_tests nenenib_application)
 nenenib_link(nib_nibrc_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters_nibrc COMMAND nib_nibrc_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
+# #2376: 試験の置き場の道具が、前の走りの残骸（死んだ pid の `nib-tests-<pid>-<name>`）が在っても
+# UBSan に落ちず、その残骸を消すことを試す。名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
+nenenib_target(nib_temporary_directory_tests adapter_tests EXECUTABLE
+    tests/adapters/TemporaryTestDirectoryTests.cpp tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_temporary_directory_tests nenenib_core)
+nenenib_link(nib_temporary_directory_tests nenenib_application)
+nenenib_link(nib_temporary_directory_tests nenenib_adapters)
+add_test(NAME nib_adapters_temporary_directory COMMAND nib_temporary_directory_tests
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
 nenenib_target(nib_history_tests adapter_tests EXECUTABLE tests/adapters/HistoryAdapterTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
 nenenib_link(nib_history_tests nenenib_core)

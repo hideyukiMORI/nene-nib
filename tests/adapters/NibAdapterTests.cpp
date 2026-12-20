@@ -2543,7 +2543,7 @@ bool process_alive(DWORD process)
 // `test-<10 進の pid>` の pid。形が違えば 0。
 DWORD shell_test_process(std::wstring_view name)
 {
-    if (!name.starts_with(shell_test_prefix))
+    if (!nenenib::tests::wide_text_at(name, 0, shell_test_prefix))
     {
         return 0;
     }
