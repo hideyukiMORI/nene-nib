@@ -282,6 +282,8 @@ ui は `EditorWindowOperations.cpp` の表（`runner_of`）に 1 行と小さな
 
 席は `D:\NeNeNib\worktrees\<名前>` を自分で切り、ファイルを書く道具とコマンドに絶対パスを渡す。相対パスで本体の checkout に書いた事故があった（#303）。席が権限で止められた操作を、設計席が黙って代わりに行わない。
 席が設計の穴で止まって報告するのは正しい動きで、同じ工程の続きは同じ席に答えを送って再開する。
+役目を終えた作業木は merge のその場で外す。`merge-pr.py --execute` が merge の後に `eng/worktree-cleanup.py` を呼び、その PR の作業木と `build` の junction の先（SSD の出力）を片付ける（枝は消さない・失敗しても merge の結果は変わらない・#2408）。
+席を出す前に `python eng/worktree-cleanup.py` の一覧を見て、`REMOVABLE` が残っていれば先に `--remove` で外す。`KEEP` の理由（変更が残る・届かない commit・OPEN の PR）は人が見て決める。
 
 ### 背景の席の使い方の決まりは 1 つ: 品質が同じなら、トークンの効率が高い方法を選ぶ
 
