@@ -16,7 +16,6 @@
 #include "EmmetSyntax.hpp"
 #include "EmmetTab.hpp"
 #include "EmmetTabClaim.hpp"
-#include "EmmetTabPlace.hpp"
 #include "EmmetTabRequest.hpp"
 #include "ExpandAbbreviation.hpp"
 #include "FeatureCosts.hpp"
@@ -27,6 +26,7 @@
 #include "IndentShift.hpp"
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
+#include "MarkupPlace.hpp"
 #include "Offset.hpp"
 #include "OpenCompletion.hpp"
 #include "OpenDocument.hpp"
@@ -470,7 +470,7 @@ void verify_pure_line()
     {
         return core::emmet_tab_claim(core::EmmetTabRequest{earlier, before, true, "",
                                                            core::EmmetSyntax::html,
-                                                           core::EmmetTabPlace::text, false})
+                                                           core::MarkupPlace::text, false})
             .has_value();
     };
     const std::string far = "<p " + std::string(core::emmet_tab_backtrack_limit, 'x') + " ";
