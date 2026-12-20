@@ -35,7 +35,7 @@ production コード・ビルド・依存・方針・利用者向けドキュメ
 10. 影響した規則 ID を 1 つずつ自己レビューする
 11. 必要な検証と再利用根拠を PR に記録して Ready にする。工程・文書・SHA の変更だけで測り直さない
 12. 記録の妥当性をレビューし、下記の`eng/merge-pr.py`でsquash mergeする。CIはこの実行時だけ起動し、文書のみなら起動しない（QLT-012・ADR 0118）。レビュー済みの PR が並ぶときは、まとめ枝に 1 PR = 1 commit で積んで手元の検証と CI を 1 回にし、`--integration` で rebase merge する（[ADR 0021 追補](adr/0021-diff-scoped-verification-and-result-reuse.md)・#1220）
-13. 作業木を畳み、ローカル枝を消す（merge した PR の remote 枝は自動的に消える。まとめ枝で閉じた元の PR の枝は自動では消えない）
+13. 作業木を畳み、ローカル枝を消す（merge した PR の remote 枝は自動的に消える。まとめ枝で閉じた元の PR の枝は自動では消えない）。作業木は `merge-pr.py --execute` が merge の後に畳む（下の「役目を終えた作業木を外す」・#2408）
 
 ---
 
@@ -68,6 +68,17 @@ CI待機が切れた場合は表示された`--ci-run <ID>`を同じ指定に加
 終了0だけで完了とはせず、同repoのPR番号/headがMERGEDでmergeCommitが得られたことを読み取る。未確認なら再試行せず成否不明として扱う。
 PR metadata/rulesの読取と統合は原子的ではないため、操作中にこれらを並行変更しない。競合時に自動復旧やqueueの取消は行わない。
 GitHub UIや直接のgh操作まで機械強制するものではなく、規約のplanned/不能の区別は維持する。
+
+### 役目を終えた作業木を外す（#2408）
+
+`merge-pr.py --execute` は merge を確かめた後に `eng/worktree-cleanup.py` を呼び、その PR の枝の作業木（まとめ枝なら、まとめ枝の枝と閉じた元の PR の head の作業木）だけを外す。`build` が SSD への junction なら、先に junction を外してから作業木を外し、指していた出力を消す。枝は消さない。
+外すのは、追跡ファイルに変更が無く、未追跡が `out/`・build の出力（`build` `build-*`）・`__pycache__` だけで、HEAD が remote か手元のほかの枝から届く作業木だけ。満たさない物は触らず、名前と理由を 1 行ずつ出す。片付けの行は stderr に出し、失敗しても merge の終了コードは変わらない。plan（`--execute` 無し）は外す予定を出すだけ。
+席を出す前とまとめて片付けるときは、一覧の口（既定・何も変えない）を見る。PR が MERGED か CLOSED で OPEN の PR が無い枝、PR の無い枝は枝名の番号の Issue が CLOSED の枝を「役目を終えた」と数える。detached HEAD・本体の checkout・自分の居る作業木は外さない。
+
+```text
+python eng/worktree-cleanup.py [--outputs-root <build の出力の置き場>]   # 一覧（作業木の無い出力は ORPHAN として出すだけ）
+python eng/worktree-cleanup.py --remove                                   # 役目を終えて安全な物を外す
+```
 
 Issue・ブランチ・コミット・PR の形は [COMMIT_CONVENTIONS.md](COMMIT_CONVENTIONS.md)（GIT-001〜004）だけが定める。ここには複製しない。
 1 つの PR にアーキテクチャ移行・無関係な整理・依存更新・機能追加を混ぜない。
