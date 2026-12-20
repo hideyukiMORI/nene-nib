@@ -566,9 +566,10 @@ void verify_vim_mark_scope()
     // change-mark- は `'.` の 21 件と、Vim の変更の印の 91 件（#1440・ADR 0181）。mark-delmarks- は
     // `:delmarks` の 18 件（#1932）。view- は `Ctrl-G` `ga` が undo の単位・回数・`.`・VISUAL を
     // 動かさない 6 件（#2193 の段 2）。insert-ctrl-g- は INSERT の `Ctrl-g` の前置きの 8 件
-    // （`<C-g>` を鍵の名前にしたことで map の右辺が届く・#2313 のレビュー 1）。
-    expect(selected == 353,
-           "the scope replays the 353 oracle fixtures of %, the marks, the jump lists, the view "
+    // （`<C-g>` を鍵の名前にしたことで map の右辺が届く・#2313 のレビュー 1）と、`<C-g>U` の後の
+    // 左右の移動の 22 件（#2128 の段 1）。
+    expect(selected == 375,
+           "the scope replays the 375 oracle fixtures of %, the marks, the jump lists, the view "
            "keys and INSERT Ctrl-g");
     verify_vim_mark_contracts();
 }

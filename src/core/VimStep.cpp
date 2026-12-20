@@ -2567,6 +2567,7 @@ namespace
     next.block_insert = std::nullopt;
     next.auto_indented = false;
     next.typed_space = false;
+    next.arrow_keeps_insert = false;
     next.indent_marks = VimIndentMarks{};
     next.easy_motion = std::nullopt;
     next.completion_offer = nullptr;
@@ -2929,9 +2930,12 @@ VimStep vim_step(const VimState &state, const VimEditorView &view, VimKey key)
     {
         return vim_step(detail::completion_settled(state), view, std::move(key));
     }
-    auto step = register_count_kept(auto_indent_noted(
-        state, view.text,
-        insert_start_kept(state, stepped(insert_started(state, view, key), view, key), key), key));
+    auto step = detail::arrow_keep_settled(
+        state,
+        register_count_kept(auto_indent_noted(
+            state, view.text,
+            insert_start_kept(state, stepped(insert_started(state, view, key), view, key), key),
+            key)));
     if (step.layout_request.has_value() || step.row_request.has_value() || step.viewport_request)
     {
         return step;

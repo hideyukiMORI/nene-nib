@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 13d3b86805d2f86fea78a1bea87ca3ef32159b4d5dd008068e5bcbb5a9baf3e6 / 7834 fixtures
+// fixtures.json: sha256 1cc9c5054581bb15da1730ae528244c2a9c6122c1b0229a0dec1798e6e0305e1 / 7856 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7834> vim_fixtures{{
+constexpr std::array<VimFixture, 7856> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7784,6 +7784,28 @@ constexpr std::array<VimFixture, 7834> vim_fixtures{{
     {"insert-ctrl-g-big-u-keeps-one-unit", "", "ifoo<C-g>Ubar<Esc>u", "", 1, 1, "", "", std::nullopt},
     {"insert-ctrl-g-esc-cancels-and-stays", "", "ifoo<C-g><Esc>bar<Esc>", "foobar", 1, 6, "", "", std::nullopt},
     {"insert-ctrl-g-unknown-key-is-dropped", "", "ifoo<C-g>xbar<Esc>", "foobar", 1, 6, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-keeps-typing", "", "iab<C-g>U<Left>c<Esc>", "acb", 1, 2, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-then-undo", "", "iab<C-g>U<Left>c<Esc>u", "", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-dot", "", "iab<C-g>U<Left>c<Esc>0.", "acbacb", 1, 2, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-right-dot", "xy", "iab<C-g>U<Right>c<Esc>0.", "abacbxcy", 1, 4, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-right-then-undo", "xy", "iab<C-g>U<Right>c<Esc>u", "xy", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-past-the-start-then-undo", "xy", "Aab<C-g>U<Left><C-g>U<Left><C-g>U<Left>z<Esc>u", "xy", 1, 2, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-with-a-count", "", "3iab<C-g>U<Left>c<Esc>", "acacacbbb", 1, 6, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-right-with-a-count", "xy", "3iab<C-g>U<Right>c<Esc>", "abxcabycabc", 1, 11, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-at-the-line-start", "x", "i<C-g>U<Left>c<Esc>$.", "ccx", 1, 2, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-right-at-the-line-end", "x", "A<C-g>U<Right>c<Esc>0.", "xcc", 1, 3, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-then-ctrl-g-u-undo", "", "iab<C-g>U<Left><C-g>uc<Esc>u", "ab", 1, 2, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-then-ctrl-g-u-dot", "", "iab<C-g>U<Left><C-g>uc<Esc>0.", "acbacb", 1, 2, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-second-left-breaks", "", "iab<C-g>U<Left><Left>c<Esc>0.", "ccab", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-over-wide", "あい", "Aう<C-g>U<Left><C-g>U<Left>z<Esc>0.", "あzいzうう", 1, 8, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-left-over-combining", "aé", "Ab<C-g>U<Left><C-g>U<Left>z<Esc>0.", "azézbb", 1, 6, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-right-over-combining", "éx", "ib<C-g>U<Right><C-g>U<Right>z<Esc>", "béxz", 1, 6, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-keeps-the-start-for-ctrl-w", "x y", "Aab<C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left>z<C-w><Esc>", " yab", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-keeps-the-start-for-ctrl-u", "x y", "Aab<C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left>z<C-u><Esc>", " yab", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-closing-tag-keys-dot", "", "i<div><C-g>u</div><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>uhi<Esc>0.", "<div>hi</div><div>hi</div>", 1, 7, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-closing-tag-keys-undo", "", "i<div><C-g>u</div><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>U<Left><C-g>u<Esc>u", "<div>", 1, 5, "", "", std::nullopt},
+    {"insert-ctrl-g-big-u-in-a-macro", "x", "@a", "xacb", 1, 3, "", "", std::nullopt, VimMacroFixture{'a', "Aab<C-g>U<Left>c<Esc>"}},
+    {"insert-ctrl-g-big-u-left-wraps-with-whichwrap", "ab\ncd", "jI<C-g>U<Left>Y<Esc>j$.", "abY\ncYd", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set whichwrap=["},
     {"ex-align-center-all", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce<CR>", "\t\t\t\t      abc\n\t\t\t\t      de f  \n\t\t\t\t   x\ty\n\n   \n\t\t\t\t      あい", 1, 11, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
     {"ex-align-center-width", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce 20<CR>", "\tabc\n\tde f  \n     x\ty\n\n   \n\tあい", 1, 2, "", "", std::nullopt},
     {"ex-align-center-narrow", "abc\n   de f  \n\tx\ty\n\n   \nあい", ":%ce 2<CR>", "abc\nde f  \nx\ty\n\n   \nあい", 1, 1, "", "", std::nullopt},
