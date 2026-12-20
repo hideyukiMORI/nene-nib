@@ -294,6 +294,41 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
                                  insert_moved(state, view.text, view.selection.caret, motion));
 }
 
+// 回数の鍵の列に key を足す（#1093）。回数の無い INSERT では何もしない。
+[[nodiscard]] VimState insert_recorded(const VimState &state, VimKey key)
+{
+    VimState next = state;
+    if (next.insert_repeat.has_value())
+    {
+        VimInsertRepeat &repeat = next.insert_repeat.value();
+        repeat.keys = repeat.keys.appended(key);
+    }
+    return next;
+}
+
+// `<C-g>U` の後の同じ行の中の左右の移動（Vim の start_arrow_with_change の end_change が偽・
+// #2128 の段 1）。INSERT を切らないので、回数の反復を残して `<C-g>` `U` と矢印を鍵の列に足し
+// （Vim の redo にも同じ 3 つが入る）、undo の単位を切らない移動を返す。`.` の記録は
+// insert_recording が kept_move で足す。
+[[nodiscard]] VimStep insert_kept_move(const VimState &state, VimSpecialKey arrow, Offset to)
+{
+    VimState next = insert_recorded(state, VimKey{VimCharacter{detail::control_g_code}});
+    next = insert_recorded(next, VimKey{VimCharacter{U'U'}});
+    next = insert_recorded(next, VimKey{arrow});
+    return VimStep{std::move(next), VimMoveTo{to, VimMoveUndo::kept}};
+}
+
+// 左右の矢印の行き先へ動く。`<C-g>U` の後なら INSERT を切らない（insert_kept_move）。
+[[nodiscard]] VimStep insert_arrowed(const VimState &state, const VimEditorView &view,
+                                     VimSpecialKey arrow, Offset to)
+{
+    if (detail::arrow_kept(state, view, VimKey{arrow}))
+    {
+        return insert_kept_move(state, arrow, to);
+    }
+    return insert_moved_to(state, to);
+}
+
 // INSERT の `<Left>`（Vim の ins_left と oneleft・#1136）。'whichwrap' に `[` が無ければ（既定の
 // b,s）行頭では止まり、何も変えずに INSERT を続ける（回数もそのまま・ADR 0049 の追補）。`[` が
 // あれば行頭から前の行の内容の終わりへ移る（Vim の coladvance(MAXCOL)・#2213）。ほかは Vim の
@@ -320,7 +355,8 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
         const Offset start = vim_character_start(content, Offset{content.size()});
         if (start.value > 0 || begin == line_start)
         {
-            return insert_moved_to(state, Offset{begin.value + start.value});
+            return insert_arrowed(state, view, VimSpecialKey::arrow_left,
+                                  Offset{begin.value + start.value});
         }
         window *= 2;
     }
@@ -343,19 +379,8 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     {
         return insert_moved_to(state, text.line_start(LineNumber{line.value + 1}));
     }
-    return insert_moved_to(state, vim_character_after(text, caret, line_end));
-}
-
-// 回数の鍵の列に key を足す（#1093）。回数の無い INSERT では何もしない。
-[[nodiscard]] VimState insert_recorded(const VimState &state, VimKey key)
-{
-    VimState next = state;
-    if (next.insert_repeat.has_value())
-    {
-        VimInsertRepeat &repeat = next.insert_repeat.value();
-        repeat.keys = repeat.keys.appended(key);
-    }
-    return next;
+    return insert_arrowed(state, view, VimSpecialKey::arrow_right,
+                          vim_character_after(text, caret, line_end));
 }
 
 // 消す鍵（Backspace・Ctrl-w・Ctrl-u）を回数の鍵の列に足す（#1093）。何も消せずに止まった鍵
@@ -584,6 +609,14 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
 [[nodiscard]] VimStep replayed_key(const VimState &state, const VimEditorView &view,
                                    VimCharacter key)
 {
+    // 列に待ちを開く鍵が載るのは `<C-g>U` の後の左右の移動だけ（insert_kept_move・#2128 の段 1）。
+    // 待ちの後の `U` は打った鍵と同じ insert_control_g_step を通す。
+    if (state.input_wait.has_value() &&
+        std::holds_alternative<VimPrefix>(state.input_wait.value()) &&
+        std::get<VimPrefix>(state.input_wait.value()) == VimPrefix::insert_control_g)
+    {
+        return detail::insert_control_g_step(state, view, VimKey{key});
+    }
     return insert_character(state, view, key);
 }
 
@@ -631,7 +664,43 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
                 document_caret_after(replaced->range.begin, replaced->utf8, replaced->caret,
                                      text.line_ending())};
     }
+    // `<C-g>U` の後の左右の移動（#2128 の段 1）。本文は変えずにキャレットだけ動く。
+    if (const auto *const moved = std::get_if<VimMoveTo>(&effect))
+    {
+        return {text, moved->caret};
+    }
     return {text, caret};
+}
+
+// 流し直した 1 鍵の後の、元の本文の尾（手を付けていない後ろの部分）が始まる写しの上の位置
+// （#2128 の段 1）。挿入は尾より手前なら尾を送り、尾の中なら挿した所から後ろを尾にする。削除と
+// 置き換えは、消す範囲が尾に掛かれば消した頭から後ろを尾にする。移動は尾を変えない。`<C-g>U` の
+// 左右の移動が無い列では、尾は流し直しのキャレットと同じ所に来る。sizes は効果の前と後の本文の
+// バイト数。
+using ByteSizes = std::pair<std::size_t, std::size_t>;
+[[nodiscard]] Offset untouched_tail(const VimEffect &effect, Offset caret, ByteSizes sizes,
+                                    Offset tail)
+{
+    const auto [before, after] = sizes;
+    const std::size_t grown = after - std::min(after, before);
+    const std::size_t shrunk = before - std::min(after, before);
+    OffsetRange cut{caret, caret};
+    if (const auto *const removed = std::get_if<VimRemoveRange>(&effect))
+    {
+        cut = removed->range;
+    }
+    else if (const auto *const replaced = std::get_if<VimReplaceRange>(&effect))
+    {
+        cut = replaced->range;
+    }
+    else if (!std::holds_alternative<VimInsertString>(effect) &&
+             !std::holds_alternative<VimNewLine>(effect))
+    {
+        return tail;
+    }
+    const std::size_t erased = cut.end.value - cut.begin.value;
+    const Offset kept = cut.end.value > tail.value ? cut.begin : Offset{tail.value - erased};
+    return Offset{kept.value + erased + grown - shrunk};
 }
 
 // [begin, end) の本文を LF の改行で写す（#1093）。効果の本文は LF で数え、controller が文書の
@@ -670,20 +739,24 @@ using AutoIndentTrim = std::pair<OffsetRange, Offset>;
     return Offset{std::min(low.value, touched.value)};
 }
 
-// 鍵の列を残りの周だけ本文の写しへ流し直した本文・キャレット・消した手前の端と、最後の周の後に
-// 字下げを写した印が残ったか（#1093・#1086）。周の終わりに本文が文書の上限（view.document_limit）を
-// 超えたら、残りの周を流さずに too_large（#1341）。写しの本文は文書の改行の形で入るので、CRLF の
-// 改行も 2 バイトに数える。
-using ReplayedRounds = std::tuple<TextBuffer, Offset, Offset, bool>;
+// 鍵の列を残りの周だけ本文の写しへ流し直した本文・キャレット・消した手前の端・元の本文の尾の
+// 始まり（untouched_tail）と、最後の周の後に字下げを写した印が残ったか（#1093・#1086）。周の
+// 終わりに本文が文書の上限（view.document_limit）を超えたら、残りの周を流さずに
+// too_large（#1341）。 写しの本文は文書の改行の形で入るので、CRLF の改行も 2
+// バイトに数える。`<C-g>U` の印は打った鍵と 同じく 1 鍵で消える（arrow_keep_settled・#2128 の段
+// 1）。
+using ReplayedRounds = std::tuple<TextBuffer, Offset, Offset, Offset, bool>;
 [[nodiscard]] std::expected<ReplayedRounds, VimRepeatFailure>
 replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t remaining,
                 const std::vector<VimKey> &keys)
 {
     VimState replaying = state;
     replaying.insert_repeat = std::nullopt;
+    replaying.arrow_keeps_insert = false;
     TextBuffer text = view.text;
     Offset caret = view.selection.caret;
     Offset low = caret;
+    Offset tail = caret;
     for (std::size_t round = 0; round < remaining; ++round)
     {
         for (const VimKey &key : keys)
@@ -693,12 +766,16 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
             replay_view.document_limit = view.document_limit;
             replay_view.autoindent = view.autoindent;
             replay_view.indent = view.indent;
-            // whichwrap は写さない: 矢印で入力の記録が切れるので、繰り返す鍵に `<Left>` `<Right>`
-            // は 無い（fixture `ww-insert-count-with-left-*`・#2213 のレビュー n2）。
-            VimStep keyed = detail::auto_indent_noted(
-                replaying, text, replayed_key(replaying, replay_view, key), key);
+            // whichwrap は写さない: 行をまたぐ矢印で入力の記録が切れるので、繰り返す鍵の
+            // `<Left>` `<Right>` は `<C-g>U` の後の同じ行の中の移動だけ（fixture
+            // `ww-insert-count-with-left-*`・#2213 のレビュー n2）。
+            VimStep keyed = detail::arrow_keep_settled(
+                replaying, detail::auto_indent_noted(
+                               replaying, text, replayed_key(replaying, replay_view, key), key));
             replaying = std::move(keyed.next);
             auto replayed = replayed_effect(text, caret, keyed.effect);
+            tail = untouched_tail(keyed.effect, caret,
+                                  ByteSizes{text.size_bytes(), replayed.first.size_bytes()}, tail);
             text = std::move(replayed.first);
             caret = replayed.second;
             low = touched_low(keyed.effect, caret, low);
@@ -708,28 +785,31 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
             return std::unexpected(VimRepeatFailure::too_large);
         }
     }
-    return ReplayedRounds{std::move(text), caret, low, replaying.auto_indented};
+    return ReplayedRounds{std::move(text), caret, low, tail, replaying.auto_indented};
 }
 
 // 流し直しの最後の周が字下げを写した行で終わったら、Esc と同じにその字下げを消す（#1086・
-// `3o<Esc>` の最後の行も空・実測）。流し直しのキャレットの後ろは元の本文の尾なので、消すのは
-// キャレットが行末で、消す範囲がキャレットで終わるときだけ（尾を変えない）。欲しい列は消す前の桁。
-[[nodiscard]] std::tuple<TextBuffer, Offset, Offset> replay_trimmed(ReplayedRounds rounds,
-                                                                    VimStep &step)
+// `3o<Esc>` の最後の行も空・実測）。消すのはキャレットが行末で、消す範囲がキャレットで終わる
+// ときだけ（尾を変えない）。欲しい列は消す前の桁。
+using TrimmedReplay = std::tuple<TextBuffer, Offset, Offset, Offset>;
+[[nodiscard]] TrimmedReplay replay_trimmed(ReplayedRounds rounds, VimStep &step)
 {
-    auto &[text, caret, low, indented] = rounds;
+    auto &[text, caret, low, tail, indented] = rounds;
     if (indented)
     {
         const auto [removed, cursor] = auto_indent_trim(text, caret);
         if (!is_empty(removed) && removed.end == caret)
         {
             step.next = trimmed_wanted(std::move(step.next), text, caret);
-            text = text.erase(removed.begin, removed.end);
+            TextBuffer trimmed = text.erase(removed.begin, removed.end);
+            tail = untouched_tail(VimRemoveRange{removed}, caret,
+                                  ByteSizes{text.size_bytes(), trimmed.size_bytes()}, tail);
+            text = std::move(trimmed);
             caret = removed.begin;
             low = Offset{std::min(low.value, caret.value)};
         }
     }
-    return std::tuple{std::move(text), caret, low};
+    return TrimmedReplay{std::move(text), caret, low, tail};
 }
 
 // 回数の残りの周で鍵の列を流し直す（#1093・Vim の start_redo_ins）。2 周目からの消す鍵は前の周
@@ -738,15 +818,17 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
 // またいで持ち越す（Vim の Insstart_orig も同じ INSERT のまま）。効果は、消した手前の端から Esc
 // のキャレットまでを流し直した本文に置き換える 1 つで、undo は INSERT の 1 単位に吸収する。
 [[nodiscard]] VimStep replayed_insert(const VimEditorView &view, VimStep step,
-                                      const std::tuple<TextBuffer, Offset, Offset> &replayed)
+                                      const TrimmedReplay &replayed)
 {
     const Offset escaped = view.selection.caret;
-    const auto &[text, caret, low] = replayed;
-    // 流し直しのキャレットの後ろは手を付けていない元の本文の尾で、`<Del>` が前方を消した周の分
-    // だけ元の本文の Esc の位置より先まで食う（#1325）。置き換えの終わりは尾の長さから決める。
-    const Offset consumed{view.text.size_bytes() - (text.size_bytes() - caret.value)};
-    // 流し直しが手前も前方も消さず何も残さなければ、本文は Esc の前のまま（`2o<C-w>`）。
-    if (low == escaped && caret == escaped && consumed == escaped)
+    const auto &[text, caret, low, tail] = replayed;
+    // 尾は手を付けていない元の本文の後ろで、`<Del>` が前方を消した周の分だけ元の本文の Esc の
+    // 位置より先まで食う（#1325）。置き換えの終わりは尾の長さから決める。`<C-g>U` の左右の移動が
+    // 無ければ尾は流し直しのキャレットと同じ所（#2128 の段 1）。
+    const Offset consumed{view.text.size_bytes() - (text.size_bytes() - tail.value)};
+    // 流し直しが手前も前方も消さず何も残さず、キャレットも動かなければ、本文は Esc の前のまま
+    // （`2o<C-w>`）。
+    if (low == escaped && caret == escaped && tail == escaped && consumed == escaped)
     {
         return step;
     }
@@ -754,8 +836,9 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
     // より前にあるので、置き換えの範囲をその文字の頭から取る（本文は前と同じ文字）。
     const std::size_t retreat = caret.value - backward_characters(text, caret, single_step).value;
     const Offset begin{std::min(low.value, caret.value - retreat)};
-    std::string body = lf_text(text, begin, caret);
-    const Offset rest{begin.value + body.size() - retreat};
+    std::string body = lf_text(text, begin, tail);
+    const std::size_t to_caret = caret == tail ? body.size() : lf_text(text, begin, caret).size();
+    const Offset rest{begin.value + to_caret - retreat};
     step.insert_left = retreat;
     step.effect = VimReplaceRange{OffsetRange{begin, consumed}, std::move(body), rest,
                                   EditBoundary::absorb, VimLineMarks::shifted};
@@ -1330,20 +1413,68 @@ namespace detail
 {
 // INSERT の `Ctrl-g {鍵}`（Vim の ins_ctrl_g・#2193 の段 2）。`u` は undo の区切りで、INSERT の
 // 中の移動と同じ道（VimMoveTo で controller が単位を切る）に今のキャレットのまま乗せる。入力の
-// 記録（`.` と回数）と始めの位置（Vim は Insstart_orig を動かさない）は変えない。`U`（次の左右の
-// 移動で区切らない）・`j` `k`（始めの桁へ上下）・ほかの鍵は作らず、次の鍵ごと捨てる（Esc も
-// 待ちを取り消すだけで INSERT のまま・Vim の実測）。待ちの間の割り込みは `Ctrl-r`
+// 記録（`.` と回数）と始めの位置（Vim は Insstart_orig を動かさない）は変えない。`U` は次の鍵が
+// 同じ行の中の `<Left>` `<Right>` なら INSERT を切らない印を立てる（Vim の dont_sync_undo の
+// MAYBE・#2128 の段 1・arrow_kept）。`j` `k`（始めの桁へ上下）・ほかの鍵は作らず、次の鍵ごと
+// 捨てる（Esc も待ちを取り消すだけで INSERT のまま・Vim の実測）。待ちの間の割り込みは `Ctrl-r`
 // と同じ入力の待ち。
 [[nodiscard]] VimStep insert_control_g_step(const VimState &state, const VimEditorView &view,
                                             const VimKey &key)
 {
     VimState next = finished_input_wait(state);
     const auto *const character = std::get_if<VimCharacter>(&key);
+    if (character != nullptr && character->code == U'U')
+    {
+        next.arrow_keeps_insert = true;
+        return VimStep{std::move(next), VimNoEffect{}};
+    }
     if (character == nullptr || character->code != U'u')
     {
         return VimStep{std::move(next), VimNoEffect{}};
     }
     return VimStep{std::move(next), VimMoveTo{view.selection.caret}};
+}
+
+// `<C-g>U` の直後の、同じ行の中で動く `<Left>` `<Right>` か（Vim の ins_left の oneleft が OK・
+// ins_right の gchar_cursor が NUL でない枝・i_CTRL-G_U）。行の端で動かない矢印（ビープ）と
+// 'whichwrap' で行をまたぐ矢印（Vim は start_arrow で INSERT を切る）は含まない。
+bool arrow_kept(const VimState &state, const VimEditorView &view, const VimKey &key)
+{
+    const auto *const special = std::get_if<VimSpecialKey>(&key);
+    if (!state.arrow_keeps_insert || state.mode != VimMode::insert ||
+        state.input_wait.has_value() || special == nullptr)
+    {
+        return false;
+    }
+    const TextBuffer &text = view.text;
+    const Offset caret = view.selection.caret;
+    const LineNumber line = line_of(text, caret);
+    if (*special == VimSpecialKey::arrow_left)
+    {
+        return caret.value > text.line_start(line).value;
+    }
+    if (*special == VimSpecialKey::arrow_right)
+    {
+        return caret.value < text.line_end(line).value;
+    }
+    return false;
+}
+
+bool kept_move(const VimEffect &effect) noexcept
+{
+    const auto *const moved = std::get_if<VimMoveTo>(&effect);
+    return moved != nullptr && moved->undo == VimMoveUndo::kept;
+}
+
+// 印は立てた鍵の次の 1 鍵だけ効く（Vim の edit の `dont_sync_undo == MAYBE ? TRUE : FALSE` と
+// ins_left / ins_right の終わりの FALSE）。鍵の前に立っていた印は消し、この鍵が立てた印だけ残す。
+VimStep arrow_keep_settled(const VimState &before, VimStep step)
+{
+    if (before.arrow_keeps_insert)
+    {
+        step.next.arrow_keeps_insert = false;
+    }
+    return step;
 }
 
 // INSERT の `Ctrl-r {name}`（#1040）。名前 → 選択は `"` `@` と同じ register_selection_of、読みは
@@ -1512,6 +1643,18 @@ namespace
 }
 } // namespace
 
+namespace
+{
+// 始めの位置の印を立てない移動の鍵か。端で動かない矢印と PgUp / PgDn（Vim は start_arrow を
+// 呼ばない）と、`<C-g>U` の後の左右の移動（start_arrow_common は end_change が偽なら arrow_used
+// を立てず、Insstart を動かさない・#2128 の段 1）。
+[[nodiscard]] bool arrow_keeps_start(const VimState &state, const VimEditorView &view,
+                                     const VimKey &key)
+{
+    return arrow_stays(view, key) || arrow_kept(state, view, key);
+}
+} // namespace
+
 // INSERT の鍵の前に始めの位置を整える（#1040）。最初の鍵ではキャレットから置き（INSERT へ入る
 // 命令の効果は controller が写すので、入った後の最初の鍵で読むのが Vim の Insstart と同じ位置）、
 // 移動の鍵では印を立て、印の後の最初の移動でない鍵で arrow_stopped を通す。
@@ -1529,10 +1672,10 @@ namespace
     const VimInsertStart here{line, caret.value - view.text.line_start(line).value, false};
     const bool moving = !state.input_wait.has_value() && restarts_insert(key);
     VimInsertStart start = state.insert_start.value_or(here);
-    if (moving && arrow_stays(view, key))
+    if (moving && arrow_keeps_start(state, view, key))
     {
         // 端で動かない矢印と PgUp / PgDn は印を立てず、前の印も止めない（Vim は start_arrow
-        // を呼ばない）。
+        // を呼ばない）。`<C-g>U` の後の左右の移動も同じ（arrow_keeps_start）。
         next.insert_start = start;
         return next;
     }

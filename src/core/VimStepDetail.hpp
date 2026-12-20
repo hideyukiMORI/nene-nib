@@ -482,6 +482,12 @@ smart_indented_character(const VimState &state, const VimEditorView &view, VimCh
 // INSERT の `Ctrl-g {鍵}`（#2193 の段 2・VimStepInsert.cpp）。
 [[nodiscard]] VimStep insert_control_g_step(const VimState &state, const VimEditorView &view,
                                             const VimKey &key);
+// `<C-g>U` の印（VimState.arrow_keeps_insert・#2128 の段 1）。arrow_kept は鍵が印の後の同じ行の
+// 中の `<Left>` `<Right>` か、kept_move は効果がその移動か、arrow_keep_settled は鍵の後に印を
+// 消す 1 か所（その鍵が立てた印だけを残す・vim_step と回数の流し直しが通す）。
+[[nodiscard]] bool arrow_kept(const VimState &state, const VimEditorView &view, const VimKey &key);
+[[nodiscard]] bool kept_move(const VimEffect &effect) noexcept;
+[[nodiscard]] VimStep arrow_keep_settled(const VimState &before, VimStep step);
 [[nodiscard]] VimStep insert_register_step(const VimState &state, const VimEditorView &view,
                                            const VimKey &key);
 // INSERT の補完（VimStepCompletion.cpp・#1845・ADR 0169 の決定 3）。completion_ends は開いている

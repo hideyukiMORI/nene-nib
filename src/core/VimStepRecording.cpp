@@ -739,6 +739,22 @@ namespace
     return appended(arrow_pending(before) ? restarted_insert() : std::move(record), std::move(key));
 }
 
+// `<C-g>U` の後の INSERT を切らない左右の移動の記録（Vim の start_arrow_with_change が redo に
+// Ctrl-G・U・矢印を足す・#2128 の段 1）。`<C-g>` と `U` は待ちの鍵として記録に残っていないので、
+// 矢印と一緒に 3 つを足す。区切った後（前の矢印の印が立っている）なら、次の打鍵が `i` から
+// 取り直すので記録を変えない。
+[[nodiscard]] VimRepeatRecord kept_arrow_recording(const VimState &before, VimRepeatRecord record,
+                                                   VimKey key)
+{
+    if (arrow_pending(before))
+    {
+        return record;
+    }
+    record = appended(std::move(record), VimKey{VimCharacter{detail::control_g_code}});
+    record = appended(std::move(record), VimKey{VimCharacter{U'U'}});
+    return appended(std::move(record), std::move(key));
+}
+
 // 始め直した INSERT の最初の打鍵か（ADR 0182 の決定 6・#1137 の `1i`）。始め直しは記録を持たずに
 // 入り、移動・何も消せない鍵・Esc と `Ctrl-o` は記録も直前の変更も変えない（何も打たずに Esc した
 // `.` は `Ctrl-o` の時点の記録のまま）。
@@ -818,6 +834,11 @@ completion_kept(const VimState &before, const VimRepeatRecord &record, const Vim
     if (auto kept = completion_kept(before, record, key))
     {
         next.recording = std::move(kept).value();
+        return next;
+    }
+    if (detail::kept_move(effect))
+    {
+        next.recording = kept_arrow_recording(before, std::move(record), std::move(key));
         return next;
     }
     if (next.mode == VimMode::normal)

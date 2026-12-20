@@ -591,7 +591,7 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     const core::Offset caret{range.begin.value + typed.size()};
     const std::size_t before = state_.history().position();
     const std::size_t content = state_.history().content_position();
-    auto history = state_.history().pushed(edit, boundary);
+    auto history = state_.history().pushed(edit, boundary, state_.text());
     // 行がずれたマークを直し、最後の変更の位置を置く（ADR 0152 の決定 6・7）。変更の列には、
     // 新しい undo の単位を始めた編集かを添えて置く（追補 #1037・Vim の b_new_change）。`.` と `@`
     // の 再生は命令ごとに積んでから 1 単位に畳むので、再生の中は最初の編集だけが新しい単位 （Vim

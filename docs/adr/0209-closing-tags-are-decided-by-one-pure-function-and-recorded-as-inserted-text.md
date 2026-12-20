@@ -67,3 +67,34 @@ hide の依頼（2026-12-03・#2128）: HTML / XML で開きタグを打ち終�
   中だけ。テキストの中の `a <b` の `<` はタグの頭と読む（Emmet と同じ）。対のタグの同時の改名（#2171）・JSX / TSX / Vue /
   Svelte は別の段。録ったマクロのレジスタの中身に `<C-g>U<Left>` の列が見える（決定 5 のとき）。
 - ほかのエディタの振る舞いの出どころと未確認の所は採用案の §6。
+
+## 追補（2026-12-20・段 1・#2414）— engine の `<C-g>U`
+
+決定 5 の鍵の列が要る engine の `<C-g>U`（Vim の `i_CTRL-G_U`）を作った。閉じタグはまだ知らない。
+
+1. **印は状態に 1 つ。** `<C-g>U` は `VimState.arrow_keeps_insert` を立てる（Vim の `dont_sync_undo` の MAYBE）。印はどの
+   鍵の後も 1 鍵で消える（`arrow_keep_settled` の 1 か所・`vim_step` と回数の流し直しが通す）。`input_discarded` と
+   `vim_resting_from` は持ち越さない。
+2. **INSERT を切らない移動の判定は `arrow_kept` の 1 本。** 印の直後の `<Left>` `<Right>` で、同じ行の中で動くときだけ
+   （Vim の `ins_left` の `oneleft` が OK・`ins_right` の `gchar_cursor` が NUL でない枝）。行の端（ビープ）と `whichwrap`
+   で行をまたぐ矢印は今のまま INSERT を切る（Vim の `start_arrow`）。始めの位置（Insstart）の印は立てない
+   （`insert_started`・`<C-w>` `<C-u>` が戻れる左端が動かない）。
+3. **undo は効果の値で伝える。** `VimMoveTo.undo`（`VimMoveUndo::sealed` か `kept`）を足し、controller の
+   `perform(VimMoveTo)` は INSERT の中で `sealed` のときだけ単位を切る。`kept` を返すのは `insert_kept_move` だけ。
+   移動の後の打鍵は INSERT の単位の外（入れた本文の前後の元の本文）に入り得るので、INSERT の打鍵（absorb）を積む前に
+   `EditHistory::bridged` が間の元の本文を両側に付けて `absorbed` の枝へ届かせる（`u` 1 回で INSERT ごと戻る・
+   fixture `insert-ctrl-g-big-u-right-then-undo` `insert-ctrl-g-big-u-left-past-the-start-then-undo`）。本文とマークに
+   写すのは元の編集で、延ばすのは積む値だけ。
+4. **記録は Vim の redo と同じ 3 つ。** `.` の記録と回数の鍵の列に `<C-g>` `U` と矢印を足す（Vim の
+   `start_arrow_with_change`）。前の矢印で区切った後なら記録を変えない（次の打鍵が `i` から取り直す）。回数の流し直しは
+   待ちの後の `U` を打った鍵と同じ `insert_control_g_step` に通し、移動をキャレットへ写す。置き換えの終わりは流し直しの
+   キャレットではなく「元の本文の尾」の始まり（`untouched_tail`）から決める（`<C-g>U<Right>` で尾の中へ入り、
+   `<C-g>U<Left>` で入れた字の手前へ戻るため）。矢印の無い列では尾はキャレットと同じ所で、今までと同じ置き換えになる。
+5. **実測は採用案の想定どおり。** 本物の Vim 9.1 で、`<C-g>U<Left>` は `.` の記録に入り（`.` が閉じタグの列ごと同じ本文を
+   作る）、回数の反復も切らない。undo の単位を切らない事は Vim のヘルプ（`:help i_CTRL-G_U`）と Vim の `ins_left` の
+   読みに依り（`:normal!` の oracle は 1 本の中を区切らない）、Nib の側は `u` で INSERT ごと戻る fixture と、`<C-g>u` を
+   続けた形で縛る。fixture は `insert-ctrl-g-big-u-` の 22 件（マクロの 1 件を含む）。
+
+限界: 矩形の INSERT（`<C-v>I`）の中の `<C-g>U` の移動は、矩形の覚えを動かさない形で扱い、fixture で測っていない。
+前の矢印で区切った後の `<C-g>U<Left>` の後にすぐ Esc したときの Vim の redo（区切りの Esc の後ろに `<C-g>U<Left>` が
+付く）は写さない。`:normal!` の oracle は 1 本の中の undo を区切らないので、`u` の fixture は変更が 1 つの鍵列だけで書いた。
