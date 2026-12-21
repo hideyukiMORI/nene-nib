@@ -17,36 +17,33 @@ bool Direct2DRenderer::create_preview_pane_formats(const wchar_t *body_face)
 {
     const wchar_t *interface_face = family(L"Segoe UI Variable Text", L"Segoe UI");
     if (FAILED(make_format(body_face, preview_line_dips, DWRITE_FONT_WEIGHT_NORMAL,
-                           preview_line_format_)) ||
+                           formats_.preview_line)) ||
         FAILED(make_format(body_face, preview_line_dips, DWRITE_FONT_WEIGHT_NORMAL,
-                           preview_number_format_)) ||
+                           formats_.preview_number)) ||
         FAILED(make_format(interface_face, preview_heading_dips, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                           preview_name_format_)) ||
+                           formats_.preview_name)) ||
         FAILED(make_format(interface_face, preview_heading_dips, DWRITE_FONT_WEIGHT_NORMAL,
-                           preview_note_format_)))
+                           formats_.preview_note)))
     {
         return false;
     }
-    const std::array<TextFormat, 4> every{preview_line_format_, preview_number_format_,
-                                          preview_name_format_, preview_note_format_};
+    const std::array<TextFormat, 4> every{formats_.preview_line, formats_.preview_number,
+                                          formats_.preview_name, formats_.preview_note};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
-    preview_number_format_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-    return SUCCEEDED(trim_by_character(preview_name_format_.Get())) &&
-           SUCCEEDED(trim_by_character(preview_note_format_.Get()));
+    formats_.preview_number->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
+    return SUCCEEDED(trim_by_character(formats_.preview_name.Get())) &&
+           SUCCEEDED(trim_by_character(formats_.preview_note.Get()));
 }
 
 PreviewPaneText Direct2DRenderer::preview_pane_text() const
 {
-    return PreviewPaneText{dwrite_.Get(),
-                           preview_line_format_.Get(),
-                           preview_number_format_.Get(),
-                           preview_name_format_.Get(),
-                           preview_note_format_.Get(),
-                           dpi_};
+    return PreviewPaneText{formats_.factory.Get(),        formats_.preview_line.Get(),
+                           formats_.preview_number.Get(), formats_.preview_name.Get(),
+                           formats_.preview_note.Get(),   dpi_};
 }
 
 void Direct2DRenderer::draw_preview_pane(const application::EditorFrame &frame,

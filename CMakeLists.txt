@@ -691,7 +691,7 @@ nenenib_target(nib_window_tests window_tests EXECUTABLE
     tests/ui/CompletionPaintTests.cpp
     tests/ui/SettingsPanelPaintTests.cpp tests/ui/SettingsInputTests.cpp tests/ui/DeliveryStepsTests.cpp
     tests/ui/SplitPressTests.cpp tests/ui/TextDragPointerTests.cpp tests/ui/PaneEmphasisPaintTests.cpp
-    tests/ui/FullscreenWindowTests.cpp)
+    tests/ui/FullscreenWindowTests.cpp tests/ui/TextFormatHandTests.cpp)
 nenenib_link(nib_window_tests nenenib_core)
 nenenib_link(nib_window_tests nenenib_application)
 nenenib_link(nib_window_tests nenenib_window)

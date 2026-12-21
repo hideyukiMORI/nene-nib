@@ -78,6 +78,7 @@
 #include "StatusLayoutDemand.hpp"
 #include "StatusTextLayout.hpp"
 #include "TabTipLayout.hpp"
+#include "TextFormatBox.hpp"
 #include "TextLayoutFailure.hpp"
 #include "TextLayoutPoint.hpp"
 #include "TimingPort.hpp"
@@ -144,6 +145,9 @@ class Direct2DRenderer final
     // 最後に描いたキャレットの物理画素。窓が IME の候補窓をその直下に置く（ADR 0014 の決定 6）。
     // 変換中は変換中のキャレット（GCS_CURSORPOS の位置）になる。
     [[nodiscard]] RECT caret_rectangle() const noexcept;
+    // 画面の文字の書式の箱（#2370）。本物の device を採用するとき、窓が仮の renderer の箱を
+    // RendererSources::handed に渡す（ほかの道では渡さない）。
+    [[nodiscard]] const TextFormatBox &text_formats() const noexcept;
     // create_provisional で作った（WARP で子窓に描いている）とき真。
     [[nodiscard]] bool provisional() const noexcept;
     // 最後の Commit が DWM に取り込まれるまで待つ。差し替えで子窓を壊す前の 1 か所だけが呼ぶ
@@ -239,9 +243,9 @@ class Direct2DRenderer final
     explicit Direct2DRenderer(BodyTextLayouts &text_layouts);
     [[nodiscard]] static std::expected<Direct2DRenderer, RenderFailure>
     started(Direct2DRenderer renderer, HWND window, application::TimingPort &timing,
-            DeviceWarmup &warmup);
+            const RendererSources &sources);
     [[nodiscard]] std::expected<void, RenderFailure>
-    initialize(HWND window, application::TimingPort &timing, DeviceWarmup &warmup);
+    initialize(HWND window, application::TimingPort &timing, const RendererSources &sources);
     // 箱から受け取った factory を返す（自分で作ったときは空・swap chain が作る）。
     [[nodiscard]] std::expected<Microsoft::WRL::ComPtr<IDXGIFactory2>, RenderFailure>
     create_device(DeviceWarmup &warmup);
@@ -250,6 +254,8 @@ class Direct2DRenderer final
     [[nodiscard]] std::expected<void, RenderFailure> bind_composition(HWND window);
     [[nodiscard]] std::expected<void, RenderFailure> create_context();
     [[nodiscard]] std::expected<void, RenderFailure> acquire_surface();
+    [[nodiscard]] std::expected<void, RenderFailure>
+    prepare_text_formats(const std::optional<TextFormatBox> &handed);
     [[nodiscard]] std::expected<void, RenderFailure> create_text_formats();
     // 表示言語が書式を作ったときと違えば、画面の文字の書式を作り直す（UI 書式の再作成の道）。
     [[nodiscard]] std::expected<void, RenderFailure> set_language(core::DisplayLanguage language);
@@ -703,51 +709,14 @@ class Direct2DRenderer final
     // buffer 0 の寿命の間だけ保持し、ResizeBuffers の前に解放する（ADR 0083）。
     Microsoft::WRL::ComPtr<ID2D1Bitmap1> surface_;
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;
-    Microsoft::WRL::ComPtr<IDWriteFactory7> dwrite_;
-    TextFormat tab_format_;
-    // プレビューのタブの題名（ADR 0179 の決定 10）。tab_format_ と同じ字体・大きさ・省略記号の
-    // 斜体。色は変えない。帯の保持は書式の同一性を鍵に含むので、普通の題名と分かれる。
-    TextFormat tab_transient_format_;
-    TextFormat toggle_format_;
-    TextFormat status_format_;
-    TextFormat mode_format_;
-    TextFormat command_format_;
-    TextFormat gutter_format_;
+    // DirectWrite の factory と画面の文字の書式（#2370）。仮の renderer から本物へ渡す箱。
+    TextFormatBox formats_;
     // イージーモーションの印の字（ensure_label_format・#1800）。
     TextFormat label_format_;
-    // 面の行の右端の鍵。本文の字体・UI の大きさ・左寄せ（幅を測るので右寄せにしない）。
-    TextFormat key_format_;
-    // エクスプローラーの面の名前。UI
-    // の字体・タブの題名と同じ大きさ（本文の字の大きさに追従しない）・ 文字単位の省略記号（ADR
-    // 0162・#1390）。strong は semibold（ルート名とアクティブな文書）。
-    TextFormat explorer_format_;
-    TextFormat explorer_strong_format_;
-    // 全文検索の当たりの行の上の段（本文の字体・12.5 DIP）と下の段（UI の字体・11 DIP）。どちらも
-    // 文字単位の省略記号。進み具合は UI の字体・11.5 DIP の右寄せ（ADR 0167 の決定 5・採用案）。
-    TextFormat hit_line_format_;
-    TextFormat hit_place_format_;
-    TextFormat palette_progress_format_;
-    // プレビュー欄の本文と行番号（本文の字体・12.5 DIP・本文は折り返さず切る・行番号は右寄せ）と
-    // 見出しの名前（UI の字体・11.5 DIP の semibold・文字単位の省略記号）とほかの文（11.5 DIP）
-    // （ADR 0189 の決定 5・採用案）。
-    TextFormat preview_line_format_;
-    TextFormat preview_number_format_;
-    TextFormat preview_name_format_;
-    TextFormat preview_note_format_;
-    TextFormat guide_key_format_;
-    TextFormat guide_label_format_;
-    TextFormat guide_note_format_;
-    TextFormat guide_status_format_;
-    // Zen の下の 1 行（案内の注と同じ字体と大きさ・中央寄せ・帯の幅を超えたら文字単位の省略記号・
-    // #2358）。
-    TextFormat zen_line_format_;
     // 空の文書の案内の鍵の箱の幅（#1122）。鍵 3 本の文字列（モードで変わる）が前と同じなら
     // 測り直さない。書式（DPI と字体）を作り直す create_guide_formats で捨てる。
     std::optional<std::array<std::string, 3>> measured_guide_keys_;
     std::int32_t measured_guide_key_width_ = 0;
-    // 起動画面の題（UI の字体・本文の字の 1.5 倍）。本文の書式と一緒に作り直す（ADR 0172 の
-    // 決定 5）。行の字はエクスプローラーの面の書式を共用する（追補 2026-11-11 の 21）。
-    TextFormat start_title_format_;
     // 起動画面の鍵の枠の列の幅（measured_guide_keys_ と同じ形・書式の作り直しで捨てる）。
     std::optional<std::array<std::string, 3>> measured_start_keys_;
     std::int32_t measured_start_key_width_ = 0;
@@ -762,8 +731,7 @@ class Direct2DRenderer final
     PaletteRowLayouts preview_layouts_{PreviewPanePainter::layout_limit};
     // タブの題名の文字組み。同じ型で、書式・DPI の作り直しでだけ捨てる（#924）。
     PaletteRowLayouts tab_layouts_;
-    // タブの札の文の書式と文字組みの保持（#1789・上限 1）。保持は書式の作り直しで捨てる。
-    TextFormat tab_tip_format_;
+    // タブの札の文字組みの保持（#1789・上限 1）。保持は書式の作り直しで捨てる。
     TabTipLayout tab_tip_layout_;
     HoverTipLayout hover_tip_layout_;
     // 引数の情報の札の layout（hover の札と別の 1 本・#1959）。
@@ -847,10 +815,5 @@ class Direct2DRenderer final
     std::int32_t body_bottom_ = std::numeric_limits<std::int32_t>::max();
     std::uint32_t dpi_ = 96;
     bool provisional_ = false;
-    // DirectWrite 資源の無効化キー。設定の所有者は EditorState（ADR 0020）。
-    core::FontSize formatted_size_ = core::default_font_size();
-    core::DisplayText formatted_family_ = core::default_editor_settings().font_family;
-    // 画面の文字の書式を作った表示言語（locale の鍵・ADR 0123 の追補 2026-11-13 の決定 9）。
-    core::DisplayLanguage formatted_language_ = core::DisplayLanguage::japanese;
 };
 } // namespace nenenib::ui::win32

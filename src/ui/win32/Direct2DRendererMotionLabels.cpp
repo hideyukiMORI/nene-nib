@@ -124,10 +124,10 @@ bool Direct2DRenderer::ensure_label_format()
     {
         return true;
     }
-    const std::wstring requested = core::to_utf16(formatted_family_.text()).value_or(L"");
+    const std::wstring requested = core::to_utf16(formats_.font_family.text()).value_or(L"");
     const wchar_t *face = family(requested.c_str(), L"Consolas");
     TextFormat made;
-    if (FAILED(make_format(face, motion_label_text_dips(core::font_size_dips(formatted_size_)),
+    if (FAILED(make_format(face, motion_label_text_dips(core::font_size_dips(formats_.font_size)),
                            DWRITE_FONT_WEIGHT_BOLD, made)) ||
         FAILED(made->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)) ||
         FAILED(made->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)) ||

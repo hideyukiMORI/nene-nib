@@ -34,10 +34,10 @@ LinkCardTarget Direct2DRenderer::link_card_target_at(std::int32_t x, std::int32_
 bool Direct2DRenderer::link_card_formats_made()
 {
     return link_card_formats_.made(
-        *dwrite_.Get(),
+        *formats_.factory.Get(),
         {family(L"Segoe UI Variable Text", L"Segoe UI"), family(L"Cascadia Mono", L"Consolas")},
         static_cast<float>(dpi_) / static_cast<float>(core::reference_dpi),
-        ui_locale_name(formatted_language_));
+        ui_locale_name(formats_.language));
 }
 
 void Direct2DRenderer::draw_link_card(const application::EditorFrame &frame,
@@ -63,7 +63,7 @@ void Direct2DRenderer::draw_link_card(const application::EditorFrame &frame,
                      to_color(frame.palette.text), to_color(frame.body.comment),
                      to_color(refused ? frame.body.error : frame.palette.text),
                      to_color(frame.body.function), to_color(frame.palette.background)}};
-    link_card_paint_ = link_card_paint(*dwrite_.Get(), link_card_formats_, content,
+    link_card_paint_ = link_card_paint(*formats_.factory.Get(), link_card_formats_, content,
                                        LinkCardPlace{link, area, dpi_});
     if (link_card_paint_.has_value())
     {
