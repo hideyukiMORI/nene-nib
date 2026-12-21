@@ -35,7 +35,8 @@ namespace
 {
 // キャレットの手前の窓（頭の行と、その行頭からキャレットまでの字）。最大 limit バイトを読み、
 // 頭は行の頭に揃える（core::closing_tag_window_head・行の頭は字の途中にならない）。窓の中に行の
-// 頭が無ければキャレットの行の頭から読む（巨大でない行だけが来る）。
+// 頭が無ければキャレットの行の頭から読む（巨大でない行だけが来る）。頭の行が巨大なら（字句の状態を
+// 求められない）頭を次の行の頭へ進める。キャレットの行は巨大でないので、進めるのはその行まで。
 using TagWindow = std::pair<core::LineNumber, std::string>;
 
 [[nodiscard]] TagWindow tag_window(const core::TextBuffer &text, core::Offset caret,
@@ -45,14 +46,25 @@ using TagWindow = std::pair<core::LineNumber, std::string>;
     std::string read = text.text_range(from, caret);
     const bool line_head = text.line_start(text.line_containing(from)) == from;
     const auto head = core::closing_tag_window_head(read, line_head);
+    const core::LineNumber caret_line = text.line_containing(caret);
     if (!head.has_value())
     {
-        const core::LineNumber line = text.line_containing(caret);
-        return TagWindow{line, text.text_range(text.line_start(line), caret)};
+        return TagWindow{caret_line, text.text_range(text.line_start(caret_line), caret)};
     }
-    read.erase(0, head.value());
-    return TagWindow{text.line_containing(core::Offset{from.value + head.value()}),
-                     std::move(read)};
+    core::LineNumber line = text.line_containing(core::Offset{from.value + head.value()});
+    while (line.value < caret_line.value && giant_line_index(text, line) != nullptr)
+    {
+        line = core::LineNumber{line.value + 1U};
+    }
+    read.erase(0, text.line_start(line).value - from.value);
+    return TagWindow{line, std::move(read)};
+}
+
+// 打った `/` の手前の 1 バイトが `<` か（`</` でなければ窓を写さずに断る・URL の `//` など）。
+[[nodiscard]] bool after_angle(const core::TextBuffer &text, core::Offset caret)
+{
+    return caret.value >= 2U &&
+           text.text_range(core::Offset{caret.value - 2U}, caret) == std::string_view{"</"};
 }
 
 // キャレットから行の終わりまで（最大 closing_tag_after_limit バイト・字の途中で切らない）。
@@ -95,26 +107,27 @@ bool EditorController::completed_closing_tag(std::string_view typed)
     return false;
 }
 
-// 続きの断り: 巨大な行（場所を見分けられない・行を写さない）→ 手前の字だけで決まる断り（`</` でない
-// `/`・開きタグの中でない `>`）。字句器を通すのはその後。言語は `:syntax off` でも文書の言語で読む
-// （色を消しても閉じタグは入る）。窓の頭の行が巨大なら line_lex_begin が値なしで、core が断る。
+// 続きの断り: 巨大な行（場所を見分けられない・行を写さない）→ `<` の後でない `/`（窓を写さない）→
+// 手前の字だけで決まる断り（core::closing_tag_possible）。字句器を通すのはその後。`>` は 4 KiB、
+// `</` は 64 KiB の窓を読む。言語は `:syntax off`
+// でも文書の言語で読む（色を消しても閉じタグは入る）。 窓の頭の行が巨大なら tag_window
+// が頭を次の行へ進める。
 std::optional<core::ClosingTagInsert>
 EditorController::closing_tag_at_caret(std::string_view typed) const
 {
     const core::TextBuffer &text = state_.text();
     const core::Offset caret = state_.selection().caret;
-    if (giant_line_index(text, text.line_containing(caret)) != nullptr)
+    const bool slash = typed == "/";
+    if (giant_line_index(text, text.line_containing(caret)) != nullptr ||
+        (slash && !after_angle(text, caret)))
     {
         return std::nullopt;
     }
-    TagWindow window = tag_window(text, caret, core::closing_tag_open_limit);
+    const TagWindow window = tag_window(
+        text, caret, slash ? core::closing_tag_scan_limit : core::closing_tag_open_limit);
     if (!window.second.ends_with(typed) || !core::closing_tag_possible(window.second))
     {
         return std::nullopt;
-    }
-    if (typed == "/")
-    {
-        window = tag_window(text, caret, core::closing_tag_scan_limit);
     }
     ++markup_place_lexes_;
     const core::Language language = state_.language();

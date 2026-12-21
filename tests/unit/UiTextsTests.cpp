@@ -64,6 +64,36 @@ constexpr std::array<core::DisplayLanguage, core::display_language_count> langua
     return bits;
 }
 
+// 表の件数の内訳（足した Issue ごと）。
+constexpr const char *message_tally =
+    "the table has 683 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+    "project search mark 1 of #1003, the project search face 8 of #1763, the "
+    "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
+    "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
+    "registration notice 1 of #1809, the completion operation 2 and notice 1 of "
+    "#1833, the language queries 9 of #1834, the settings panel 54 of #1828, its screen "
+    "4 of #1836, the screen fixes 8 of #1836 and the tab menu 5 operations 10 and "
+    "notices 3 of #1790, the link card 17 of #1869, its heading notice 1 and the "
+    "language server start notices 3 of #1897, the diagnostics 4 operations 8 and "
+    "the mark and notices 3 of #1939, the 3 pane size operations 6 of #1941, the "
+    "language server rows 12 of #1945 less the command line note 1, the language "
+    "server log 4 of #1942, the caret motion rows 4 of #1933, the references "
+    "operation 2 and the mark and notices 4 of #1947, the symbols operation 2 and "
+    "the mark and notices 3 of #1955, the symbols cut notice, the 3 empty lines and "
+    "the references subject of #1958, the signature operation 2 and notices 2 of "
+    "#1959, the typing sparks rows 2 of #1979, the indent guide rows and values 14 of #1975, "
+    "the pane resize rows 6 of #1972, formatting 4+6 of #1993, rename 2+1+17 of #2004, "
+    "quick fix 2+1+5 of #2005, invisible rows 15 of #1977, bracket colors 2 of #2093, "
+    "marks 2 #1932, root 8 #2102, emmet 6 #2138, window 2 #2108, ghost 2 #2137, idle 2+6 "
+    "#2205, explorer search 1 #2119, #2166 13, explorer refresh 2 #2226, vim indent rows 6 "
+    "and clipboard row 2 #1991, file operations 10+25 #1014, comment 2+2 #2150, fullscreen 2 "
+    "#2234, retab 4+3 #2231, drag text 2+1 #2186, snippets 2 #2258, quick suggest 4 #2257, "
+    "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, outside checks "
+    "2+4+2 #2327, write all 6+2 #2202, nibrc 24 #2326, set table 4 #2336, the :r too large "
+    "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd "
+    "2 #2356, emmet keys 10 #2366, nibrc startup 6 #2373, same 1 #2352, repeated 1 #2383, "
+    "closetag 2 #2419)";
+
 void verify_columns()
 {
     expect(core::ui_message_count == core::ui_texts_japanese.size() &&
@@ -84,34 +114,7 @@ void verify_columns()
                    "every text is non-empty and has the Japanese placeholders");
         }
     }
-    expect(
-        core::ui_message_count == 681,
-        "the table has 681 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
-        "project search mark 1 of #1003, the project search face 8 of #1763, the "
-        "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
-        "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
-        "registration notice 1 of #1809, the completion operation 2 and notice 1 of "
-        "#1833, the language queries 9 of #1834, the settings panel 54 of #1828, its screen "
-        "4 of #1836, the screen fixes 8 of #1836 and the tab menu 5 operations 10 and "
-        "notices 3 of #1790, the link card 17 of #1869, its heading notice 1 and the "
-        "language server start notices 3 of #1897, the diagnostics 4 operations 8 and "
-        "the mark and notices 3 of #1939, the 3 pane size operations 6 of #1941, the "
-        "language server rows 12 of #1945 less the command line note 1, the language "
-        "server log 4 of #1942, the caret motion rows 4 of #1933, the references "
-        "operation 2 and the mark and notices 4 of #1947, the symbols operation 2 and "
-        "the mark and notices 3 of #1955, the symbols cut notice, the 3 empty lines and "
-        "the references subject of #1958, the signature operation 2 and notices 2 of "
-        "#1959, the typing sparks rows 2 of #1979, the indent guide rows and values 14 of #1975, "
-        "the pane resize rows 6 of #1972, formatting 4+6 of #1993, rename 2+1+17 of #2004, "
-        "quick fix 2+1+5 of #2005, invisible rows 15 of #1977, bracket colors 2 of #2093, "
-        "marks 2 #1932, root 8 #2102, emmet 6 #2138, window 2 #2108, ghost 2 #2137, idle 2+6 "
-        "#2205, explorer search 1 #2119, #2166 13, explorer refresh 2 #2226, vim indent rows 6 "
-        "and clipboard row 2 #1991, file operations 10+25 #1014, comment 2+2 #2150, fullscreen 2 "
-        "#2234, retab 4+3 #2231, drag text 2+1 #2186, snippets 2 #2258, quick suggest 4 #2257, "
-        "user snippets 4+10+4 #2264, auto import 2 #2266, vim view marks 4+1 #2193, outside checks "
-        "2+4+2 #2327, write all 6+2 #2202, nibrc 24 #2326, set table 4 #2336, the :r too large "
-        "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd "
-        "2 #2356, emmet keys 10 #2366, nibrc startup 6 #2373, same 1 #2352, repeated 1 #2383)");
+    expect(core::ui_message_count == 683, message_tally);
     expect(placed == 127,
            "127 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

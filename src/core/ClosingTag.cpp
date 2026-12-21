@@ -192,15 +192,27 @@ std::size_t scanned(std::string_view text, std::size_t from, EmmetSyntax syntax,
     return markup_same_name(after.substr(2U, end - 2U), name, syntax);
 }
 
-// `>` で開きタグを打ち終えたとき（採用案 §2 の 1〜13・18〜28）。開きタグの読みは Emmet の Tab と
-// 共用（markup_open_tag）。字句器は安い断りの後に通す。
+// `>` の手前（head）で閉じる開きタグ。値なしは開きタグの外・引用符の中・`</` の頭・`/>`。字句器
+// の前の安い断りで、after_open と closing_tag_possible の共用（開きタグの読みは Emmet の Tab
+// と共用の markup_open_tag）。
+[[nodiscard]] std::optional<MarkupOpenTag> closable_open_tag(std::string_view head) noexcept
+{
+    const auto tag = markup_open_tag(head);
+    if (!tag.has_value() || tag.value().quoted || head[tag.value().head + 1U] == '/' ||
+        head.ends_with('/'))
+    {
+        return std::nullopt;
+    }
+    return tag;
+}
+
+// `>` で開きタグを打ち終えたとき（採用案 §2 の 1〜13・18〜28）。字句器は安い断りの後に通す。
 std::optional<ClosingTagInsert> after_open(const ClosingTagRequest &request, EmmetSyntax syntax,
                                            const LexState &begin)
 {
     const std::string_view head = request.before.substr(0, request.before.size() - 1U);
-    const auto tag = markup_open_tag(head);
-    if (!tag.has_value() || tag.value().quoted || head[tag.value().head + 1U] == '/' ||
-        head.ends_with('/'))
+    const auto tag = closable_open_tag(head);
+    if (!tag.has_value())
     {
         return std::nullopt;
     }
@@ -286,7 +298,7 @@ bool closing_tag_possible(std::string_view before) noexcept
 {
     return before.ends_with("</") ||
            (before.ends_with('>') &&
-            markup_open_tag(before.substr(0, before.size() - 1U)).has_value());
+            closable_open_tag(before.substr(0, before.size() - 1U)).has_value());
 }
 
 std::optional<ClosingTagInsert> closing_tag_for(const ClosingTagRequest &request)

@@ -252,8 +252,14 @@ void verify_limits()
            "HTML, PHP and XML only (Markdown is off)");
 }
 
-// 安い断り（段 3）は必要な条件だけ: 入れる行はどれも通り、開きタグの外の `>` と `</` でない `/` は
-// 断る。
+// 表の外で安い断りに掛かる窓（引用符の中・閉じタグの頭・自己終了・開きタグの外）。
+constexpr std::array refused_windows{"<a href='x>"sv, "<a href=\"x>"sv, "<div></div>"sv,
+                                     "</div>"sv,      "<br/>"sv,        "<item />"sv,
+                                     "a >"sv,         "<>"sv,           "\\<div>"sv};
+
+// 安い断り（段 3）は必要な条件だけ: 表の全行で「安い断りが偽なら closing_tag_for も値なし」が
+// 成り立ち（偽 → 偽の向きだけ）、入れる行はどれも通る。開きタグの外の `>`・`</` でない
+// `/`・引用符の 中・閉じタグの頭・自己終了は字句器の前で断る。
 void verify_possible()
 {
     const bool kept = std::ranges::all_of(
@@ -271,6 +277,17 @@ void verify_possible()
                !core::closing_tag_possible("<p>a >") && !core::closing_tag_possible("a/") &&
                !core::closing_tag_possible("<div"),
            "a > outside a tag and a / without < are refused by the text alone");
+    const bool refused = std::ranges::none_of(
+        refused_windows,
+        [](std::string_view before)
+        {
+            return core::closing_tag_possible(before) ||
+                   core::closing_tag_for(
+                       core::ClosingTagRequest{before, line_head, "", core::Language::html})
+                       .has_value();
+        });
+    expect(refused,
+           "a quoted >, a closing tag and a self closing tag are refused before the lexer");
 }
 } // namespace
 

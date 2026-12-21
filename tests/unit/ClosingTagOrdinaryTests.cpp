@@ -346,6 +346,30 @@ void verify_slash_window()
     expect(filled(600U) && !filled(700U), "</ looks back 64 KiB and no further");
 }
 
+// `</` の窓の頭の行が巨大なら頭を次の行へ進める（1 行目が 16,385 字の minified HTML でも、その後の
+// 64 KiB の中の `<section>` は補う）。巨大な行の中の開きタグは数えない（採用案 §9）。
+void verify_giant_window_head()
+{
+    const std::string giant = "<html>" + std::string(core::giant_line_threshold + 10U, 'q');
+    const auto slashed = [](const std::string &text)
+    {
+        Editing editing;
+        editing.files().hold_at(std::string(html_path), Bytes{text});
+        applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+        applied(editing.controller(), app::OpenDocument{core::FilePath::parse(html_path).value()});
+        static_cast<void>(editing.controller().apply(app::SelectDisplay{core::DisplayForm::text}));
+        applied(editing.controller(), app::MoveCaret{core::CaretMotion::document_end,
+                                                     core::SelectionAnchoring::collapse});
+        type(editing, "/");
+        return body(editing);
+    };
+    expect(slashed(giant + "\n<section>\n  <p>a</p>\n<").ends_with("\n</section>") &&
+               slashed(giant + "\n<section><").ends_with("\n<section></section>"),
+           "</ past a giant first line completes the tag below it");
+    expect(slashed(giant + "\n<p>a</p>\n<").ends_with("\n</"),
+           "an open tag inside the giant line is not counted");
+}
+
 // `:syntax off` でも入る・2 枠で同じ文書を見ていても操作中の枠の打鍵だけ。
 void verify_views()
 {
@@ -456,6 +480,7 @@ void verify_closing_tag_ordinary()
     verify_cost();
     verify_giant_line();
     verify_slash_window();
+    verify_giant_window_head();
     verify_views();
     verify_snippet();
     verify_vim_unchanged();
