@@ -1,6 +1,7 @@
 # 依頼書の型 — 実装席
 
 > 正本は [ADR 0038](../adr/0038-model-per-seat-and-scripted-preparation.md)（席ごとのモデル）と [ADR 0039](../adr/0039-implementation-seat-per-step-and-small-tool-output.md)（工程ごとの席・道具出力）。
+> 席を出す前に `python eng/worktree-cleanup.py`（一覧・何も変えない）を見て、`REMOVABLE` が空か確かめる。残っていれば先に `--remove` で外す（#2408）。
 > この型を `D:\NeNeNib\briefs\` に写して埋め（リポジトリの外の作業場所は D ドライブ・施主指示 2026-09-30。C ドライブの scratchpad と Temp は使わない）、Agent（`subagent_type: general-purpose`）にパスを渡す。モデルは設計席がその仕事を見て決め（施主指示 2026-11-15・ADR 0038 の追補）、別名（`opus` `sonnet` `haiku`）で書いて版の番号は書かない。`model` を省いた席は設計席のモデルで走る。小さい chore は依頼書を別に書かず、Issue 本文と ADR を指して席とモデルと工程を 1 行で伝える。
 
 ```markdown

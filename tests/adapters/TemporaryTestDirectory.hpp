@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <string>
@@ -17,4 +18,9 @@ namespace nenenib::tests
 temporary_test_directory(std::wstring_view name);
 // cwd を一時フォルダの親へ戻してから、temporary_test_directory が返した置き場を中身ごと消す。
 void remove_temporary_test_directory(const std::wstring &directory);
+// `part` が `whole` の `at`
+// から始まる位置に在るか。試験の道具が置き場や鍵の名前を読むときの比べで、 `starts_with` /
+// `ends_with` / `==` の代わりに使う（UCRT の `wmemcmp` が揃っていない番地を 8 バイト
+// ずつ読み、Debug の UBSan が落ちる・#2376）。1 字ずつ比べる。
+[[nodiscard]] bool wide_text_at(std::wstring_view whole, std::size_t at, std::wstring_view part);
 } // namespace nenenib::tests

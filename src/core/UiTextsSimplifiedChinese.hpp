@@ -582,6 +582,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_server_edit_stale, "答复到达前文档已更改，因此未应用"},
     {UiMessage::notice_server_edit_busy, "答复在输入过程中到达，因此未应用"},
     {UiMessage::notice_server_edit_unreadable, "无法读取语言服务器的答复，因此未应用"},
+    {UiMessage::notice_server_edit_repeated_file, "答复对同一文件包含两处编辑，因此未应用"},
     {UiMessage::notice_server_edit_resource_operation,
      "更改包含创建、重命名或删除文件，因此未应用"},
     {UiMessage::notice_server_edit_needs_confirmation, "更改需要确认，因此未应用"},

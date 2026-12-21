@@ -175,6 +175,38 @@ EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary, VimChan
                        content_ + counted(change));
 }
 
+EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary,
+                                const TextBuffer &text) const
+{
+    return pushed(bridged(edit, boundary, text), boundary);
+}
+
+Edit EditHistory::bridged(const Edit &edit, EditBoundary boundary, const TextBuffer &text) const
+{
+    if (boundary != EditBoundary::absorb || tail_ != EditBoundary::absorb || position_ == 0)
+    {
+        return edit;
+    }
+    const Edit &previous = entry_at(position_ - 1).edit;
+    if (is_empty_edit(previous))
+    {
+        return edit;
+    }
+    const Offset end{previous.at.value + previous.inserted.size()};
+    if (edit.at.value > end.value)
+    {
+        std::string gap = text.text_range(end, edit.at);
+        return Edit{end, gap + edit.removed, gap + edit.inserted, edit.restore};
+    }
+    const Offset erased{edit.at.value + edit.removed.size()};
+    if (erased.value < previous.at.value)
+    {
+        std::string gap = text.text_range(erased, previous.at);
+        return Edit{edit.at, edit.removed + gap, edit.inserted + gap, edit.restore};
+    }
+    return edit;
+}
+
 std::expected<Edit, HistoryFailure> EditHistory::undo() const
 {
     if (position_ == 0)

@@ -47,6 +47,9 @@ CONFORMANCE_RECORD = re.compile(r"(?m)^.*conformance\.py.*(?<![0-9])0 violation"
 SPEC = importlib.util.spec_from_file_location("git_conventions", ROOT / "eng/git-conventions.py")
 CONVENTIONS = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CONVENTIONS)
+CLEANUP_SPEC = importlib.util.spec_from_file_location("worktree_cleanup", ROOT / "eng/worktree-cleanup.py")
+CLEANUP = importlib.util.module_from_spec(CLEANUP_SPEC)
+CLEANUP_SPEC.loader.exec_module(CLEANUP)
 
 
 class MergeRefused(ValueError):
@@ -62,6 +65,38 @@ def run_gh(arguments: list[str], timeout: float | None = None) -> subprocess.Com
         timeout = WATCH_SECONDS if arguments[:2] == ["run", "watch"] else 60
     return subprocess.run(["gh", *arguments], cwd=ROOT, shell=False, capture_output=True,
                           text=True, encoding="utf-8", timeout=timeout, check=False)
+
+
+REAL_RUNNER = run_gh
+
+
+def tidy_worktrees(branches: list[str], heads: list[str], remove: bool) -> None:
+    """#2408: the worktrees of what has just landed; other worktrees are not touched."""
+    CLEANUP.tidy_named(branches, heads, remove, sys.stderr)
+
+
+def tidy_after(tidy, branches: list[str], heads: list[str], remove: bool) -> None:
+    """Run the worktree cleanup; a failure is only reported and never changes the merge's exit code (#2408).
+
+    Its lines go to stderr: stdout stays the merge record. Without --execute nothing is removed (the plan).
+    """
+    if tidy is None:
+        return
+    names = [name for name in branches if isinstance(name, str) and name]
+    print(json.dumps({"worktreeCleanup": "remove" if remove else "plan", "branches": names, "heads": heads},
+                     ensure_ascii=False), file=sys.stderr, flush=True)
+    try:
+        tidy(names, heads, remove)
+    except Exception as error:  # noqa: BLE001 — the merge has its outcome already; report and go on.
+        print(json.dumps({"worktreeCleanupFailed": f"{type(error).__name__}: {error}"}, ensure_ascii=False),
+              file=sys.stderr, flush=True)
+
+
+def source_heads(commits: list[dict], closed: list | None = None) -> list[str]:
+    """The heads of the stacked PRs (only the closed ones when `closed` is given)."""
+    numbers = None if closed is None else {entry["number"] for entry in closed}
+    return [commit["source"]["head"] for commit in commits if commit["source"] is not None and
+            (numbers is None or commit["source"]["number"] in numbers)]
 
 
 def read_json(arguments: list[str], runner) -> object:
@@ -379,7 +414,7 @@ def check_landed_exactly(landed: object, commits: list[dict], merge_commit: str)
         raise MergeRefused("The last stacked commit on main is not the PR's merge commit")
 
 
-def resume_after_merge(options, runner) -> int:
+def resume_after_merge(options, runner, tidy=None) -> int:
     """#1345: only the post-merge check and the closing, after a run that stopped once the merge landed.
 
     Never merges, never starts CI, and closes nothing unless main holds the stacked commits exactly.
@@ -399,9 +434,12 @@ def resume_after_merge(options, runner) -> int:
     print(json.dumps({"resume": True, "mergeCommit": merge_commit, "verified": True, "sources": sources},
                      ensure_ascii=False), flush=True)
     if not options.execute:
+        tidy_after(tidy, [], [options.expected_head, *source_heads(commits)], False)
         return 0
     closed, not_closed = close_sources(options.number, commits, landed["commits"], runner, resume=True)
-    return report_closing(options, commits, closed, not_closed, options.merge_base)
+    code = report_closing(options, commits, closed, not_closed, options.merge_base)
+    tidy_after(tidy, [], [options.expected_head, *source_heads(commits, closed)], True)
+    return code
 
 
 def report_closing(options, commits: list[dict], closed: list, not_closed: list, merge_base: str) -> int:
@@ -539,7 +577,7 @@ def commit_hash(value: str) -> str:
     return value
 
 
-def main(argv=None, runner=run_gh) -> int:
+def main(argv=None, runner=run_gh, tidy=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("number", type=positive_number)
     parser.add_argument("--expected-head", type=commit_hash, required=True)
@@ -557,9 +595,12 @@ def main(argv=None, runner=run_gh) -> int:
         parser.error("--resume-after-merge needs --integration and --merge-base, and takes no --ci-run")
     if options.merge_base is not None and not options.resume_after_merge:
         parser.error("--merge-base is only for --resume-after-merge")
+    if tidy is None and runner is REAL_RUNNER:
+        # #2408: only a real merge cleans real worktrees; an injected runner (the tests) cleans nothing.
+        tidy = tidy_worktrees
     if options.resume_after_merge:
         try:
-            return resume_after_merge(options, runner)
+            return resume_after_merge(options, runner, tidy)
         except (OSError, UnicodeError, ValueError, subprocess.TimeoutExpired) as error:
             print(f"Resume refused: {error}; nothing was closed", file=sys.stderr)
             return 2
@@ -592,6 +633,7 @@ def main(argv=None, runner=run_gh) -> int:
             plan.update({"integration": True, "commits": len(commits)})
         print(json.dumps(plan, ensure_ascii=False), flush=True)
         if not options.execute:
+            tidy_after(tidy, [record.get("headRefName")], source_heads(commits), False)
             return 0
         if docs_only and not recorded:
             raise MergeRefused("Documentation-only merge requires a recorded eng/conformance.py result with 0 violation(s)")
@@ -617,6 +659,7 @@ def main(argv=None, runner=run_gh) -> int:
         print(json.dumps({"observedAfterMerge": merged}, ensure_ascii=False), flush=True)
         merge_commit = observed_merge(merged, options.number, options.expected_head)
         if not options.integration:
+            tidy_after(tidy, [record.get("headRefName")], [], True)
             return 0
         progress.update({"merged": True, "mergeCommit": merge_commit})
         inspect = "main"
@@ -627,7 +670,9 @@ def main(argv=None, runner=run_gh) -> int:
             raise MergeRefused(f"main gained {total} commit(s) but the PR has {len(commits)}")
         progress["mainChecked"] = True
         closed, not_closed = close_sources(options.number, commits, landed["commits"], runner)
-        return report_closing(options, commits, closed, not_closed, merge_base)
+        code = report_closing(options, commits, closed, not_closed, merge_base)
+        tidy_after(tidy, [record.get("headRefName")], source_heads(commits, closed), True)
+        return code
     except (OSError, UnicodeError, ValueError, subprocess.TimeoutExpired) as error:
         if executing and options.integration:
             # #1345: say how far the run got; nothing was closed, since closing comes after every read.

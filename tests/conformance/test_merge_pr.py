@@ -88,7 +88,7 @@ class MergeBoundary(unittest.TestCase):
                latest=None, ci_run=None, dispatch_exit=0, watch_exit=0, run_view=None,
                integration=False, commits=None, compare=None, landed=None, sources=None, close_exit=0,
                landed_failures=(), resume=False, on_main=None, merge_base=MERGE_BASE,
-               read_failures=None):
+               read_failures=None, tidy=None):
         calls = []
         landed_failures = list(landed_failures)
         # #1501: {marker: [failure, ...]}; the first calls whose API path or "pr view" / "run view" contains
@@ -201,7 +201,8 @@ class MergeBoundary(unittest.TestCase):
             result = MERGE.main(["900", "--expected-head", HEAD, *(["--execute"] if execute else []),
                                  *(["--ci-run", str(ci_run)] if ci_run else []),
                                  *(["--integration"] if integration else []),
-                                 *(["--resume-after-merge", "--merge-base", merge_base] if resume else [])], runner)
+                                 *(["--resume-after-merge", "--merge-base", merge_base] if resume else [])],
+                                runner, tidy)
         return result, calls, output.getvalue(), error.getvalue()
 
     def test_plan_never_mutates_and_keeps_issue_distinct_from_pr(self):
@@ -1023,6 +1024,71 @@ class IntegrationMerge(unittest.TestCase):
                     MERGE.main(["900", "--expected-head", HEAD, *arguments], runner)
                 self.assertEqual(error.exception.code, 2)
                 runner.assert_not_called()
+
+
+class WorktreeCleanupAfterMerge(unittest.TestCase):
+    """#2408: the merged PR's worktrees are cleaned right after the merge; the cleanup never changes the result."""
+
+    invoke = MergeBoundary.invoke
+
+    def tidied(self, failing=False, **options):
+        self.tidies = []
+
+        def tidy(branches, heads, remove):
+            self.tidies.append((branches, heads, remove))
+            if failing:
+                raise OSError("the worktree is in use")
+        return self.invoke(tidy=tidy, **options)
+
+    def test_squash_merge_cleans_only_its_branch_after_the_merge(self):
+        result, calls, output, error = self.tidied(execute=True)
+        self.assertEqual(result, 0, error)
+        self.assertEqual(self.tidies, [(["fix/42-subject"], [], True)])
+        self.assertEqual(json.loads(output.splitlines()[-1])["observedAfterMerge"], MERGED)
+
+    def test_plan_only_lists_what_would_be_cleaned(self):
+        result, calls, output, error = self.tidied()
+        self.assertEqual(result, 0, error)
+        self.assertEqual(self.tidies, [(["fix/42-subject"], [], False)])
+        self.assertFalse(json.loads(output)["execute"])
+
+    def test_a_failing_cleanup_is_reported_and_keeps_the_exit_code(self):
+        result, calls, output, error = self.tidied(failing=True, execute=True)
+        self.assertEqual(result, 0)
+        self.assertIn("worktreeCleanupFailed", error)
+        self.assertIn("the worktree is in use", error)
+        result, calls, output, error = self.tidied(failing=True, execute=True, integration=True,
+                                                   rules=INTEGRATION_RULES)
+        self.assertEqual(result, 0)
+        self.assertIn("worktreeCleanupFailed", error)
+
+    def test_no_cleanup_when_the_merge_fails(self):
+        result, calls, output, error = self.tidied(execute=True, merge_exit=1)
+        self.assertEqual(result, 1)
+        self.assertEqual(self.tidies, [])
+
+    def test_integration_cleans_its_branch_and_the_closed_stacked_heads(self):
+        sources = {"1157": {"headRefOid": SOURCE_HEADS["1157"], "state": "OPEN"},
+                   "1160": {"headRefOid": "f" * 40, "state": "OPEN"}}
+        result, calls, output, error = self.tidied(execute=True, integration=True, rules=INTEGRATION_RULES,
+                                                   sources=sources)
+        self.assertEqual(result, 0, error)
+        self.assertEqual(self.tidies, [(["fix/42-subject"], [SOURCE_HEADS["1157"]], True)])
+
+    def test_resume_cleans_the_integration_head_and_the_closed_stacked_heads(self):
+        result, calls, output, error = self.tidied(execute=True, integration=True, rules=INTEGRATION_RULES,
+                                                   resume=True, landed=RESUME_LANDED)
+        self.assertEqual(result, 0, error)
+        self.assertEqual(self.tidies, [([], [HEAD, SOURCE_HEADS["1157"], SOURCE_HEADS["1160"]], True)])
+        result, calls, output, error = self.tidied(integration=True, rules=INTEGRATION_RULES, resume=True,
+                                                   landed=RESUME_LANDED)
+        self.assertEqual(self.tidies, [([], [HEAD, SOURCE_HEADS["1157"], SOURCE_HEADS["1160"]], False)])
+
+    def test_an_injected_runner_never_cleans_real_worktrees(self):
+        with patch.object(MERGE, "tidy_worktrees", side_effect=AssertionError("real cleanup")):
+            result, calls, output, error = self.invoke(execute=True)
+        self.assertEqual(result, 0, error)
+
 
 if __name__ == "__main__":
     unittest.main()

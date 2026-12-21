@@ -594,6 +594,9 @@ void verify_emmet_vim_key();
 // EmmetTabTests.cpp（#2366・#2321 の段 2b・通常モードの Tab と Ctrl+E・--emmet の中）
 void verify_emmet_tab();
 
+// ClosingTagTests.cpp（#2128 の段 2・ADR 0209・閉じタグを入れるかの純関数と Emmet と共用の読み）
+void verify_closing_tag_contracts();
+
 // CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
 void verify_comment_contracts();
 

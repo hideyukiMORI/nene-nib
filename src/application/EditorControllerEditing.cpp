@@ -26,7 +26,6 @@
 #include "EmmetRequest.hpp"
 #include "EmmetTab.hpp"
 #include "EmmetTabClaim.hpp"
-#include "EmmetTabPlace.hpp"
 #include "EmmetTabRequest.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
@@ -36,6 +35,7 @@
 #include "Language.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
+#include "MarkupPlace.hpp"
 #include "OrdinaryCharacterBoundary.hpp"
 #include "OrdinaryWordBoundary.hpp"
 #include "PaneOffsets.hpp"
@@ -407,7 +407,7 @@ using EmmetTabTake = std::pair<EmmetWindow, core::EmmetTabClaim>;
         text.text_range(caret, core::Offset{std::min(line_end.value, caret.value + 1)});
     const auto claim = core::emmet_tab_claim(
         core::EmmetTabRequest{earlier, window.second, window.first == text.line_start(line).value,
-                              after, syntax, core::EmmetTabPlace::text, strict});
+                              after, syntax, core::MarkupPlace::text, strict});
     if (!claim.has_value())
     {
         return std::nullopt;
@@ -591,7 +591,7 @@ void EditorController::replace(const core::OffsetRange &asked, std::string_view 
     const core::Offset caret{range.begin.value + typed.size()};
     const std::size_t before = state_.history().position();
     const std::size_t content = state_.history().content_position();
-    auto history = state_.history().pushed(edit, boundary);
+    auto history = state_.history().pushed(edit, boundary, state_.text());
     // 行がずれたマークを直し、最後の変更の位置を置く（ADR 0152 の決定 6・7）。変更の列には、
     // 新しい undo の単位を始めた編集かを添えて置く（追補 #1037・Vim の b_new_change）。`.` と `@`
     // の 再生は命令ごとに積んでから 1 単位に畳むので、再生の中は最初の編集だけが新しい単位 （Vim
@@ -1544,7 +1544,7 @@ EditorController::emmet_tab_span() const
     }
     const auto take = emmet_tab_take(
         state_, syntax.value(), core::feature_enabled(settings, core::EditorFeature::emmet_strict));
-    if (!take.has_value() || emmet_tab_place() != core::EmmetTabPlace::text)
+    if (!take.has_value() || markup_place() != core::MarkupPlace::text)
     {
         return std::nullopt;
     }

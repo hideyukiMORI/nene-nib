@@ -168,6 +168,10 @@ struct VimState
     // が 確定した行は書かない（打った鍵が無い）。鍵を食べ終わっても（vim_resting_from でも）保つ。
     // 空なら `":` は空のレジスタ。
     std::shared_ptr<const std::string> last_command_line = nullptr;
+    // INSERT の `<C-g>U` を打った直後か（Vim の dont_sync_undo・#2128 の段 1）。次の鍵が同じ行の
+    // 中の `<Left>` `<Right>` なら INSERT を切らない（arrow_kept）。立てるのは `<C-g>U`、どの鍵の
+    // 後も 1 鍵で消える（arrow_keep_settled）。vim_resting_from と input_discarded は持ち越さない。
+    bool arrow_keeps_insert = false;
 };
 
 // 鍵を 1 つ食べ終わったあとの NORMAL。回数・オペレータ・欲しい列は空で、無名レジスタだけ残る。

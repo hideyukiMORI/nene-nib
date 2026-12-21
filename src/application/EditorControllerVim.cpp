@@ -1615,10 +1615,11 @@ void EditorController::interrupt_vim_wait_for_open()
 }
 
 // Vim の鍵による移動。入力記録を残すか捨てるかは engine が決めている（insert_moved が捨て、
-// i a I A の入りは残す）ので、ここは undo の単位を切るだけにする（ARC-004）。
+// i a I A の入りは残す）ので、ここは undo の単位を切るだけにする（ARC-004）。`<C-g>U` の後の
+// 左右の移動（undo が kept）は切らない（#2128 の段 1）。
 void EditorController::perform(const core::VimMoveTo &effect)
 {
-    if (state_.vim().mode == core::VimMode::insert)
+    if (state_.vim().mode == core::VimMode::insert && effect.undo == core::VimMoveUndo::sealed)
     {
         state_ = state_.with_history(state_.history().sealed());
     }

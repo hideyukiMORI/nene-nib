@@ -5,6 +5,7 @@
 #include "HistoryDirection.hpp"
 #include "HistoryFailure.hpp"
 #include "HistoryUnit.hpp"
+#include "TextBuffer.hpp"
 #include "VimChange.hpp"
 
 #include <cstddef>
@@ -38,6 +39,19 @@ class EditHistory final
     // 打鍵（coalesce）は畳まない。
     [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary,
                                      VimChange change) const;
+    // INSERT の打鍵（boundary が
+    // absorb）を積む前に、末尾の単位から離れた編集を単位の端まで延ばした編集 （#2128 の段
+    // 1）。`<C-g>U` の左右の移動は INSERT を切らずに単位の外（入れた本文の前後の
+    // 元の本文）へキャレットを運ぶので、間の元の本文（text は編集の前の本文）を両側に付けて
+    // absorbed の「頭の前」「終わりの後ろ」の枝に届かせる。末尾が absorb の単位でない・空の単位・
+    // 離れていない編集はそのまま返す。本文とマークに写すのは元の編集で、延ばすのは積む値だけ。
+    // absorb でない編集もそのまま返す。
+    [[nodiscard]] Edit bridged(const Edit &edit, EditBoundary boundary,
+                               const TextBuffer &text) const;
+    // bridged を通してから積む（controller の replace が本文の置き換えを積む 1 か所・text は
+    // 編集の前の本文）。
+    [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary,
+                                     const TextBuffer &text) const;
     [[nodiscard]] std::expected<Edit, HistoryFailure> undo() const;
     [[nodiscard]] std::expected<Edit, HistoryFailure> redo() const;
     // 末尾の単位を閉じた次の履歴。保存の直後に呼ぶと、続く入力が保存時点の単位に混ざらない

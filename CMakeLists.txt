@@ -59,7 +59,7 @@ nenenib_target(nenenib_core core STATIC
     src/core/CommandLine.cpp src/core/FontFamilies.cpp src/core/CommandChoice.cpp src/core/SubsequenceScore.cpp src/core/CommandPalette.cpp src/core/PaletteMarks.cpp src/core/Composition.cpp
     src/core/BytesReservation.cpp src/core/DetectedText.cpp src/core/DisplayLine.cpp src/core/DisplayText.cpp src/core/EditorSettings.cpp src/core/FeatureCosts.cpp src/core/SettingsRows.cpp src/core/SettingsChoices.cpp src/core/SettingsPanel.cpp src/core/ExplorerLayout.cpp src/core/ExplorerMark.cpp src/core/Minimap.cpp src/core/MinimapLayout.cpp src/core/ExplorerTree.cpp src/core/ExMapCommand.cpp src/core/ExRange.cpp src/core/ExResult.cpp src/core/ExSetCommand.cpp src/core/ExTableOption.cpp src/core/VimOptions.cpp src/core/ExReloadCommand.cpp src/core/ReloadSpan.cpp src/core/ExSubstituteCommand.cpp src/core/ExLineCommand.cpp src/core/FontSize.cpp src/core/FontValueCandidates.cpp src/core/ExDelmarksCommand.cpp src/core/ExViewCommand.cpp src/core/ExTabCommand.cpp src/core/ExSplitCommand.cpp src/core/ExDocumentPath.cpp src/core/TabMove.cpp
     src/core/EditHistory.cpp src/core/FileFolder.cpp src/core/LspRootMarkers.cpp src/core/FilePath.cpp src/core/InputText.cpp src/core/InputHistory.cpp
-    src/core/DateTimeText.cpp src/core/EmmetEscape.cpp src/core/EmmetExpand.cpp src/core/EmmetExtract.cpp src/core/EmmetParse.cpp src/core/EmmetRender.cpp src/core/EmmetResolve.cpp src/core/EmmetSnippets.cpp src/core/EmmetTags.cpp src/core/EmmetTab.cpp src/core/PrintPages.cpp src/core/KeyChord.cpp src/core/KeyMap.cpp src/core/ModeLabel.cpp src/core/OperationBindings.cpp src/core/OperationGuide.cpp src/core/OperationGuideLayout.cpp src/core/StartScreen.cpp src/core/StartScreenLayout.cpp src/core/StartPress.cpp src/core/OperationTexts.cpp src/core/OrdinaryCharacterBoundary.cpp src/core/OrdinaryWordBoundary.cpp src/core/Palette.cpp src/core/PaletteLayout.cpp src/core/ContextMenu.cpp src/core/FinderPreview.cpp src/core/CaretGlide.cpp src/core/CaretSparks.cpp src/core/IdlePlay.cpp src/core/IdlePlayPen.cpp src/core/IdlePlayInk.cpp src/core/IdlePlayUnravel.cpp src/core/IdlePlayParts.cpp src/core/IdlePlayChoice.cpp src/core/IdlePlayScenes.cpp src/core/PaneResizeStep.cpp src/core/PaneEmphasis.cpp src/core/BodyFocusFacts.cpp src/core/IndentGuide.cpp src/core/Retab.cpp src/core/OrdinaryIndent.cpp src/core/ExFeatureOptions.cpp src/core/Invisibles.cpp src/core/BracketDepth.cpp src/core/ExWindowOptions.cpp src/core/ExWhichWrapOption.cpp src/core/ExNumberValue.cpp src/core/ExSetText.cpp src/core/ExSettingsOf.cpp src/core/ClosestName.cpp src/core/NibrcLines.cpp src/core/NibrcOptions.cpp src/core/Nibrc.cpp src/core/NibrcProblemText.cpp src/core/NibrcRewrite.cpp
+    src/core/DateTimeText.cpp src/core/EmmetEscape.cpp src/core/EmmetExpand.cpp src/core/EmmetExtract.cpp src/core/EmmetParse.cpp src/core/EmmetRender.cpp src/core/EmmetResolve.cpp src/core/EmmetSnippets.cpp src/core/EmmetTags.cpp src/core/EmmetTab.cpp src/core/MarkupTagScan.cpp src/core/ClosingTag.cpp src/core/PrintPages.cpp src/core/KeyChord.cpp src/core/KeyMap.cpp src/core/ModeLabel.cpp src/core/OperationBindings.cpp src/core/OperationGuide.cpp src/core/OperationGuideLayout.cpp src/core/StartScreen.cpp src/core/StartScreenLayout.cpp src/core/StartPress.cpp src/core/OperationTexts.cpp src/core/OrdinaryCharacterBoundary.cpp src/core/OrdinaryWordBoundary.cpp src/core/Palette.cpp src/core/PaletteLayout.cpp src/core/ContextMenu.cpp src/core/FinderPreview.cpp src/core/CaretGlide.cpp src/core/CaretSparks.cpp src/core/IdlePlay.cpp src/core/IdlePlayPen.cpp src/core/IdlePlayInk.cpp src/core/IdlePlayUnravel.cpp src/core/IdlePlayParts.cpp src/core/IdlePlayChoice.cpp src/core/IdlePlayScenes.cpp src/core/PaneResizeStep.cpp src/core/PaneEmphasis.cpp src/core/BodyFocusFacts.cpp src/core/IndentGuide.cpp src/core/Retab.cpp src/core/OrdinaryIndent.cpp src/core/ExFeatureOptions.cpp src/core/Invisibles.cpp src/core/BracketDepth.cpp src/core/ExWindowOptions.cpp src/core/ExWhichWrapOption.cpp src/core/ExNumberValue.cpp src/core/ExSetText.cpp src/core/ExSettingsOf.cpp src/core/ClosestName.cpp src/core/NibrcLines.cpp src/core/NibrcOptions.cpp src/core/Nibrc.cpp src/core/NibrcProblemText.cpp src/core/NibrcRewrite.cpp
     src/core/NewlineIndex.cpp src/core/ScrollBounds.cpp src/core/GutterLabels.cpp src/core/SearchLine.cpp
     src/core/LiteralPattern.cpp src/core/ProjectSearchRules.cpp src/core/ProjectQuery.cpp src/core/ProjectHits.cpp src/core/ProjectHitRows.cpp src/core/GoToLineInput.cpp src/core/SubstituteAll.cpp src/core/SubstituteReplacement.cpp src/core/ShellRegistration.cpp src/core/WslPlaces.cpp
     src/core/StatusBarLayout.cpp src/core/StatusItems.cpp src/core/LineEndingConversion.cpp
@@ -203,7 +203,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/VimViewTests.cpp
     tests/unit/ExFileTests.cpp
     tests/unit/ExDocumentTests.cpp tests/unit/WriteTabsTests.cpp tests/unit/SameFileTests.cpp
-    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/EmmetStopsTests.cpp tests/unit/EmmetVimKeyTests.cpp tests/unit/EmmetTabTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
+    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/EmmetStopsTests.cpp tests/unit/EmmetVimKeyTests.cpp tests/unit/EmmetTabTests.cpp tests/unit/ClosingTagTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
     tests/unit/OrdinaryCharacterTests.cpp
     tests/unit/OrdinaryWordTests.cpp
     tests/unit/VimVisualBlockTests.cpp
@@ -417,6 +417,16 @@ nenenib_link(nib_nibrc_adapter_tests nenenib_core)
 nenenib_link(nib_nibrc_adapter_tests nenenib_application)
 nenenib_link(nib_nibrc_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters_nibrc COMMAND nib_nibrc_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+
+# #2376: 試験の置き場の道具が、前の走りの残骸（死んだ pid の `nib-tests-<pid>-<name>`）が在っても
+# UBSan に落ちず、その残骸を消すことを試す。名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
+nenenib_target(nib_temporary_directory_tests adapter_tests EXECUTABLE
+    tests/adapters/TemporaryTestDirectoryTests.cpp tests/adapters/TemporaryTestDirectory.cpp)
+nenenib_link(nib_temporary_directory_tests nenenib_core)
+nenenib_link(nib_temporary_directory_tests nenenib_application)
+nenenib_link(nib_temporary_directory_tests nenenib_adapters)
+add_test(NAME nib_adapters_temporary_directory COMMAND nib_temporary_directory_tests
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 
 nenenib_target(nib_history_tests adapter_tests EXECUTABLE tests/adapters/HistoryAdapterTests.cpp
     tests/adapters/TemporaryTestDirectory.cpp)
