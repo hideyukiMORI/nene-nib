@@ -13,6 +13,7 @@
 #include "VimInsertRestart.hpp"
 #include "VimInsertRestartPhase.hpp"
 #include "VimInsertStart.hpp"
+#include "VimKey.hpp"
 #include "VimMacroRecording.hpp"
 #include "VimMode.hpp"
 #include "VimNamedRegisters.hpp"
@@ -33,6 +34,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -168,12 +170,14 @@ struct VimState
     // が 確定した行は書かない（打った鍵が無い）。鍵を食べ終わっても（vim_resting_from でも）保つ。
     // 空なら `":` は空のレジスタ。
     std::shared_ptr<const std::string> last_command_line = nullptr;
-    // `".` の本文（最後に挿入した本文・Vim の get_last_insert_save・#769）。源は `.` の記録
-    // （recording）の INSERT の鍵で、INSERT を離れる鍵（Esc・`Ctrl-o`）の記録の 1 か所
-    // （insert_recording）が、記録の頭の insert_record_from 個（INSERT へ入る命令の鍵）を除いた鍵を
-    // vim_inserted_text で本文にして置く。閉じタグ・補完・`Ctrl-r` が入れた字も `.` と同じく入る。
-    // 鍵を食べ終わっても（vim_resting_from でも）保つ。空のポインタは「まだ挿入していない」。
-    std::shared_ptr<const std::string> last_insert = nullptr;
+    // `".` の鍵（最後に挿入した鍵・Vim の get_last_insert・#769）。源は `.` の記録（recording）の
+    // INSERT の鍵で、INSERT を離れる鍵（Esc・`Ctrl-o`）の記録の 1 か所（insert_recording）が、記録の
+    // 頭の insert_record_from 個（INSERT へ入る命令の鍵）を除いた鍵を置く。閉じタグ・補完・`Ctrl-r`
+    // が入れた字も `.` と同じく入る。本文で持たないのは、文字として入れた制御文字（貼り付け・
+    // `Ctrl-r a` の中身の Esc など）と鍵の Esc を本文では分けられないから（流し直しの `".p`
+    // `<C-r>.` は `.` と同じ鍵を流す）。読む本文は vim_inserted_text で作る。鍵を食べ終わっても
+    // （vim_resting_from でも）保つ。空のポインタは「まだ挿入していない」。
+    std::shared_ptr<const std::vector<VimKey>> last_insert = nullptr;
     // INSERT のあいだの `.` の記録の頭の鍵の数（Vim の new_insert_skip・#769）。INSERT
     // へ入った鍵と、 矢印の後に記録を `i` から取り直した鍵（restarted_insert）が置く。INSERT
     // の外では読まない。

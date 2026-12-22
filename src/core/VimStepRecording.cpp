@@ -747,14 +747,15 @@ namespace
     return next;
 }
 
-// INSERT を離れる鍵の前の記録から、INSERT へ入った鍵（頭の from 個）を除いた `".` の本文（#769）。
-[[nodiscard]] std::shared_ptr<const std::string> inserted_of(const VimRepeatRecord &record,
-                                                             std::size_t from)
+// INSERT を離れる鍵の前の記録から、INSERT へ入った鍵（頭の from 個）を除いた `".` の鍵（#769）。
+// 記録の鍵は 1 回だけ写し、頭を消す。
+[[nodiscard]] std::shared_ptr<const std::vector<VimKey>> inserted_of(const VimRepeatRecord &record,
+                                                                    std::size_t from)
 {
-    const std::vector<VimKey> keys = record.keys.owned_keys();
-    const std::span<const VimKey> typed =
-        std::span<const VimKey>{keys}.subspan(std::min(from, keys.size()));
-    return std::make_shared<const std::string>(vim_inserted_text(typed));
+    std::vector<VimKey> keys = record.keys.owned_keys();
+    keys.erase(keys.begin(),
+               keys.begin() + static_cast<std::ptrdiff_t>(std::min(from, keys.size())));
+    return std::make_shared<const std::vector<VimKey>>(std::move(keys));
 }
 
 // 何も消せない消す鍵と行の端で動かない矢印（ビープ）は記録を変えない（#1093・#1136）。区切った

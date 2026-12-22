@@ -1491,14 +1491,18 @@ namespace
 // `.` と `".` に残る。まだ挿入していないか空なら何も入れない。
 [[nodiscard]] VimStep inserted_again(const VimState &state, VimState next)
 {
-    std::vector<VimKey> typed =
-        state.last_insert == nullptr ? std::vector<VimKey>{} : vim_keys_of_text(*state.last_insert);
-    if (typed.empty())
+    if (state.last_insert == nullptr || state.last_insert->empty())
     {
         return VimStep{std::move(next), VimNoEffect{}};
     }
-    return VimStep{std::move(next),
-                   VimReplay{std::move(typed), std::nullopt, VimReplayKind::repeat, single_step}};
+    // 再生の上限を超える鍵は流す前に断り、1 行知らせる（半端な挿入を残さない・D75）。INSERT のまま。
+    if (state.last_insert->size() > vim_replay_key_limit)
+    {
+        return detail::failed(VimStep{std::move(next), VimNoEffect{}}, VimRepeatFailure::too_large);
+    }
+    // 流すのは `.` の記録と同じ鍵（文字として入れた制御文字も文字のまま入る）。
+    return VimStep{std::move(next), VimReplay{*state.last_insert, std::nullopt,
+                                              VimReplayKind::repeat, single_step}};
 }
 } // namespace
 

@@ -11,6 +11,7 @@
 #include "VimNumberedRegisters.hpp"
 #include "VimRegister.hpp"
 #include "VimRegisterKind.hpp"
+#include "VimRegisterText.hpp"
 #include "VirtualColumn.hpp"
 
 #include <algorithm>
@@ -312,7 +313,7 @@ std::vector<std::string> vim_register_lines(const VimState &state, std::string_v
     }
     if (state.last_insert != nullptr)
     {
-        append_spoken(lines, names, '.', *state.last_insert);
+        append_spoken(lines, names, '.', vim_inserted_text(*state.last_insert));
     }
     if (state.last_command_line != nullptr)
     {

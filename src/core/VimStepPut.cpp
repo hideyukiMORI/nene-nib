@@ -265,10 +265,11 @@ namespace
     std::unreachable();
 }
 
-// 選択を消す鍵（VISUAL の `p` は `d`・`P` は `"_d`）。NORMAL は空。
+// 選択を消す鍵（VISUAL の `p` は `d`・`P` は `"_d`）。NORMAL は空。VISUAL かどうかは閉じた
+// switch の is_visual_mode の 1 本で分ける（CPP-002）。
 [[nodiscard]] std::vector<VimKey> removal_keys(const VimState &state, VimPutSide side)
 {
-    if (state.mode == VimMode::normal || state.mode == VimMode::insert)
+    if (!is_visual_mode(state.mode))
     {
         return {};
     }
@@ -283,7 +284,7 @@ namespace
 // 捨てる（頭の `d` が今の選択を消す）。
 [[nodiscard]] VimState put_replay_state(const VimState &state)
 {
-    if (state.mode == VimMode::normal || state.mode == VimMode::insert)
+    if (!is_visual_mode(state.mode))
     {
         return vim_resting_from(state, state.unnamed_register);
     }
@@ -312,15 +313,19 @@ std::optional<VimStep> inserted_put(const VimState &state, const VimEditorView &
     {
         return failed(cancelled(state), VimRepeatFailure::refused);
     }
-    const std::vector<VimKey> typed = vim_keys_of_text(*state.last_insert);
+    // 流すのは `.` の記録と同じ鍵（文字として入れた制御文字も文字のまま入る・#769 のレビュー）。
+    const std::vector<VimKey> &typed = *state.last_insert;
     const std::size_t count = count_of(state.count);
-    if (!typed.empty() && count > vim_replay_key_limit / typed.size())
+    std::vector<VimKey> keys = removal_keys(state, side);
+    // 流す鍵の全部（消す鍵・`a` か `i`・本文 × 回数・Esc）が再生の上限を超えるなら、流す前に断る
+    // （途中で止めて半端な挿入を残さない・施主決定 D75 の上限のまま）。
+    const std::size_t frame = keys.size() + 2U;
+    if (!typed.empty() && count > (vim_replay_key_limit - frame) / typed.size())
     {
         return failed(cancelled(state), VimRepeatFailure::too_large);
     }
-    std::vector<VimKey> keys = removal_keys(state, side);
-    const bool after = state.mode == VimMode::normal ? side == VimPutSide::after
-                                                     : appends_after_removal(state, view);
+    const bool after = is_visual_mode(state.mode) ? appends_after_removal(state, view)
+                                                  : side == VimPutSide::after;
     keys.emplace_back(VimCharacter{after ? U'a' : U'i'});
     for (std::size_t round = 0; round < count; ++round)
     {

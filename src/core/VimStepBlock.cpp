@@ -9,6 +9,7 @@
 #include "VimLineColumns.hpp"
 #include "VimNumberedRule.hpp"
 #include "VimPutSide.hpp"
+#include "VimRegisterText.hpp"
 #include "VimSpecialKey.hpp"
 
 #include <algorithm>
@@ -914,7 +915,8 @@ namespace detail
     case VimRegisterTarget::last_insert:
         return state.last_insert == nullptr
                    ? VimRegister{"", VimRegisterKind::uninitialized}
-                   : VimRegister{*state.last_insert, VimRegisterKind::characters};
+                   : VimRegister{vim_inserted_text(*state.last_insert),
+                                 VimRegisterKind::characters};
     case VimRegisterTarget::last_search:
         return state.last_search.has_value()
                    ? VimRegister{std::string{state.last_search.value().text()},

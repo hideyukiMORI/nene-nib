@@ -12,16 +12,30 @@
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorIntent.hpp"
+#include "FilePath.hpp"
+#include "Offset.hpp"
+#include "OpenDocument.hpp"
 #include "Scopes.hpp"
+#include "ScriptedFiles.hpp"
+#include "Selection.hpp"
 #include "TestSupport.hpp"
+#include "TextBuffer.hpp"
+#include "VimCharacter.hpp"
+#include "VimEditorView.hpp"
+#include "VimKey.hpp"
 #include "VimMode.hpp"
 #include "VimNamedRegisters.hpp"
+#include "VimNoEffect.hpp"
 #include "VimNumberedRegisters.hpp"
 #include "VimPatternCase.hpp"
 #include "VimRegister.hpp"
+#include "VimRegisterText.hpp"
+#include "VimRepeatFailure.hpp"
+#include "VimReplay.hpp"
 #include "VimSearchDirection.hpp"
 #include "VimSearchSnapshot.hpp"
 #include "VimSmartcase.hpp"
+#include "VimSpecialKey.hpp"
 #include "VimState.hpp"
 #include "VimStep.hpp"
 #include "VimTestSupport.hpp"
@@ -34,6 +48,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <variant>
 #include <vector>
 
 namespace nenenib::tests
@@ -42,6 +57,7 @@ namespace
 {
 namespace core = nenenib::core;
 using application::EditorController;
+using application::OpenDocument;
 using application::SelectEditMode;
 using application::VisibleLines;
 using core::EditMode;
@@ -54,7 +70,11 @@ constexpr std::string_view two = "one two\nthree";
 constexpr std::string_view three = "one two\nthree\nfour";
 constexpr std::string_view sample_name = "C:\\work\\note.txt";
 
-constexpr std::array<MeasuredCase, 14> measured{{
+constexpr std::string_view escaped = "a\x1b"
+                                    "b";
+constexpr std::string_view control_r_dot = "\x12.";
+
+constexpr std::array<MeasuredCase, 22> measured{{
     // `".p` の挿入は 1 つの undo の単位（前の `ixy` は残る）。VISUAL は消すのと入れるのが 1 単位。
     {"dot-undo", two, "ixy<Esc>j\".pu", "xyone two\nthree", 2, 3},
     {"dot-visual-p-undo", three, "ixy<Esc>jlvl\".pu", "xyone two\nthree\nfour", 2, 3},
@@ -75,6 +95,31 @@ constexpr std::array<MeasuredCase, 14> measured{{
     // `@"` は無名（x が消した `o`）を流す。測りは feedkeys の終わりで INSERT を抜けるので、
     // ここは `<Esc>` を足して同じ所で比べる。
     {"q-unnamed-at", two, "q\"xq@\"<Esc>", "ne two\n\nthree", 2, 1},
+    // `<C-o>` は挿入をいったん終えるので、その間の `".` は今の挿入で打った字（#769 のレビュー）。
+    {"ctrl-o-dot-p", two, "ixy<Esc>jA12<C-o>\".p<Esc>", "xyone two\nthree1212", 2, 9},
+    {"ctrl-o-dot-P-middle", two, "ixy<Esc>j0a12<C-o>\".P<Esc>", "xyone two\nt1212hree", 2, 4},
+    // 矩形の `I` の後の `".` は打った字だけ。
+    {"block-insert-dot", three, "<C-v>jIab<Esc>G$\".p", "abone two\nabthree\nfourab", 3, 6},
+    // `3".p` の後の `.` は流し直した挿入（`a` ＋ 3 回分の本文）をもう一度。
+    {"count-dot-then-repeat", two, "ixy<Esc>j3\".p.", "xyone two\nthxyxyxyxyxyxyree", 2, 14},
+    // `@q` の中の `<C-r>.` の挿入は `u` 1 回で `@q` ごと戻る。
+    {"macro-ctrl-r-dot-undo", two, "ixy<Esc>qqA<C-r>.<Esc>qj@qu", "xyone twoxy\nthree", 2, 5},
+    // 文字として入れた制御文字は、流し直しても文字のまま入り、命令として走らない（Vim は `".` に
+    // `^V` を前置きして持つ・Nib は鍵のまま持つ）。Esc は `<C-r><C-r>a` の Vim と同じ形を測った。
+    {"literal-escape-dot-p", escaped, "\"ay$o<C-r>a<Esc>\".p", "a\x1b"
+                                                              "b\na\x1b"
+                                                              "ba\x1b"
+                                                              "b",
+     2, 6},
+    {"literal-escape-ctrl-r-dot", escaped, "\"ay$o<C-r>a<Esc>o<C-r>.<Esc>",
+     "a\x1b"
+     "b\na\x1b"
+     "b\na\x1b"
+     "b",
+     3, 3},
+    // 文字の `^R.` を `<C-r>.` で入れ直しても入れ子にならない（Nib の契約・Vim の `<C-r><C-r>` と同じ）。
+    {"literal-control-r-ctrl-r-dot", control_r_dot, "\"ay$o<C-r>a<Esc>o<C-r>.<Esc>",
+     "\x12.\n\x12.\n\x12.", 3, 2},
     // `@%` は E354 で何もしない。
     {"pct-at", two, "@%", two, 1, 1},
 }};
@@ -165,6 +210,52 @@ void verify_file_name()
            "an untitled document has an empty \"%");
 }
 
+// 文字として入れた制御文字は `".` の本文に字のまま載る（Vim は `^V` を前置きする・追補の限界）。
+// 再生の上限を超える `".` は、`".p` も `<C-r>.` も流す前に断り、本文を変えない（D75）。
+void verify_literal_and_limit()
+{
+    Editing editing;
+    open_vim_document(editing, std::string{escaped});
+    auto &controller = editing.controller();
+    vim_replay(controller, "\"ay$o<C-r>a<Esc>");
+    expect(register_text(controller, U'.') == escaped,
+           "\". holds an inserted Esc character as the character");
+
+    core::VimState state =
+        core::vim_resting_state(core::VimRegister{"", core::VimRegisterKind::uninitialized});
+    state.last_insert = std::make_shared<const std::vector<core::VimKey>>(
+        core::vim_replay_key_limit + 1U, core::VimKey{core::VimCharacter{U'x'}});
+    state.mode = core::VimMode::insert;
+    const auto text = core::TextBuffer::from_utf8("").value();
+    const core::VimEditorView view{text, core::collapsed_at(core::Offset{0}), std::nullopt};
+    auto step = core::vim_step(state, view, core::VimKey{core::VimSpecialKey::control_r});
+    step = core::vim_step(step.next, view, core::VimKey{core::VimCharacter{U'.'}});
+    expect(step.failure == std::optional{core::VimRepeatFailure::too_large} &&
+               std::holds_alternative<core::VimNoEffect>(step.effect) &&
+               step.next.mode == core::VimMode::insert,
+           "<C-r>. over the replay limit is refused before any key runs and stays in INSERT");
+}
+
+// `"%` は文書の名前の綴りのまま（日本語のパスも）。
+void verify_wide_file_name()
+{
+    Editing editing;
+    editing.files().hold(Bytes{std::string{two}});
+    applied(editing.controller(), VisibleLines{vim_visible_lines});
+    const auto path = core::FilePath::parse("C:\\作業\\メモ.txt");
+    expect(path.has_value(), "a path with Japanese letters parses");
+    applied(editing.controller(), OpenDocument{path.value()});
+    applied(editing.controller(), SelectEditMode{EditMode::vim});
+    auto &controller = editing.controller();
+    vim_replay(controller, "\"%P");
+    expect(whole_vim_body(controller) == "C:\\作業\\メモ.txtone two\nthree",
+           "\"%P puts a path with Japanese letters");
+    expect(core::vim_register_lines(controller.vim_state(), "%", false,
+                                    "C:\\作業\\メモ.txt") ==
+               std::vector<std::string>{"  c  \"%   C:\\作業\\メモ.txt"},
+           ":reg % lists a path with Japanese letters");
+}
+
 // `q"` の録画中は `recording @"` と出す名前を持つ。
 void verify_unnamed_recording()
 {
@@ -186,7 +277,7 @@ void verify_register_lines()
 {
     core::VimState state =
         core::vim_resting_state(core::VimRegister{"", core::VimRegisterKind::uninitialized});
-    state.last_insert = std::make_shared<const std::string>("xy");
+    state.last_insert = std::make_shared<const std::vector<core::VimKey>>(core::vim_keys_of_text("xy"));
     state.last_command_line = std::make_shared<const std::string>("s/o/O/");
     state.last_search =
         core::VimSearchSnapshot::from("o", core::VimSearchDirection::forward,
@@ -200,7 +291,7 @@ void verify_register_lines()
            ":reg %/ lists only those names");
     expect(core::vim_register_lines(state, "%", false, "").empty(),
            ":reg % lists nothing for an untitled document");
-    state.last_insert = std::make_shared<const std::string>("");
+    state.last_insert = std::make_shared<const std::vector<core::VimKey>>();
     expect(core::vim_register_lines(state, ".", false, "") == Lines{"  c  \".   "},
            ":reg . lists an empty last insert");
 }
@@ -214,5 +305,7 @@ void verify_vim_readonly_registers_scope()
     verify_file_name();
     verify_unnamed_recording();
     verify_register_lines();
+    verify_literal_and_limit();
+    verify_wide_file_name();
 }
 } // namespace nenenib::tests
