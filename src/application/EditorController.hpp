@@ -277,6 +277,7 @@
 #include "VimKeySource.hpp"
 #include "VimLineMarks.hpp"
 #include "VimMapMode.hpp"
+#include "VimMarkPosition.hpp"
 #include "VimMarks.hpp"
 #include "VimPattern.hpp"
 #include "VimPointerPress.hpp"
@@ -2660,6 +2661,8 @@ class EditorController final
     void perform(const core::VimRemoveBlock &effect);
     void perform(const core::VimReplaceBlock &effect);
     void perform(const core::VimInsertBlock &effect);
+    // engine が添えた `'.` を置き直す（VimReplaceBlock と `:sort` の VimReplaceRange・#2435）。
+    void record_last_change(const core::VimMarkPosition &at);
     // Vim の矩形と Ex の行の命令の行ごとの列（改行は LF 換算）を文書の改行へ直し、apply_pieces へ
     // 窓の先頭を動かさない形（PiecesTop::unmoved）で渡す（#2243）。
     void apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
