@@ -809,7 +809,7 @@ namespace
     const auto selection = name.has_value()
                                ? detail::register_selection_of(static_cast<char32_t>(name.value()))
                                : std::nullopt;
-    const VimRegister source = detail::register_read(state, selection);
+    const VimRegister source = detail::register_read(state, view.file_name, selection);
     const bool black_hole = name == std::optional<char>{'_'};
     VimState reading = state;
     reading.selected_register = selection;
@@ -900,7 +900,8 @@ VimStep ex_lines_read(const VimState &state, const VimEditorView &view,
 
 namespace
 {
-// 範囲を行の組に解く前に流す命令（`:pu` の 0 行目・`:retab` の全体・`:go` の数）。ほかは値なし。
+// 範囲を行の組に解く前に流す命令（`:pu` の 0 行目・`:retab` と `:sort` の全体・`:go`
+// の数）。ほかは値なし。
 [[nodiscard]] std::optional<VimStep>
 unspanned_step(const VimState &state, const VimEditorView &view, const ExLinesRequest &request)
 {
@@ -914,6 +915,10 @@ unspanned_step(const VimState &state, const VimEditorView &view, const ExLinesRe
     if (request.verb == ExLineVerb::retab_lines)
     {
         return detail::ex_retabbed(state, view, request);
+    }
+    if (request.verb == ExLineVerb::sort_lines)
+    {
+        return detail::ex_sorted(state, view, request);
     }
     // 番地は行でない数（Vim の ADDR_OTHER）なので、本文の行数で止めない。
     if (request.verb == ExLineVerb::goto_byte)
@@ -967,6 +972,7 @@ VimStep ex_lines_rearranged(const VimState &state, const VimEditorView &view,
     case ExLineVerb::put_lines:
     case ExLineVerb::retab_lines:
     case ExLineVerb::goto_byte:
+    case ExLineVerb::sort_lines:
         break;
     }
     return VimStep{ex_rested(state), VimNoEffect{}};
@@ -1005,6 +1011,7 @@ VimStep global_lines_rearranged(const VimState &state, const VimEditorView &view
     case ExLineVerb::put_lines:
     case ExLineVerb::retab_lines:
     case ExLineVerb::goto_byte:
+    case ExLineVerb::sort_lines:
         break;
     }
     return VimStep{ex_rested(state), VimNoEffect{}};

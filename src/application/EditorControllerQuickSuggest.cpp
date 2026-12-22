@@ -1,6 +1,5 @@
-// 名前の打ち始めで補完の面を開く（ADR 0200 の決定 7・8・段 2・#2257）。入口は typed_for_language の
-// 1 本（CLAUDE.md §2
-// の「打った文字を言語サーバーへ渡す入口」）で、ここは呼ばれた後の照合だけを持つ: スイッチ・IME
+// 名前の打ち始めで補完の面を開く（ADR 0200 の決定 7・8・段 2・#2257）。入口は typed_character の
+// 1 本（CLAUDE.md §2 の「打った文字の入口」）で、ここは呼ばれた後の照合だけを持つ: スイッチ・IME
 // の確定・語の頭（core::quick_suggest_reached）・コメントと文字列の中（字句器の役割・
 // 構文の色の表と同じ判定）。面の形と鍵は trigger の自動の面と同じ（start_completion の 1 か所）。
 #include "EditorController.hpp"
@@ -127,7 +126,7 @@ core::MarkupPlace EditorController::markup_place() const
     {
         return core::MarkupPlace::text;
     }
-    ++emmet_place_lexes_;
+    ++markup_place_lexes_;
     const std::string head = text.text_range(text.line_start(line), caret);
     return core::markup_place(language, begin.value(), head);
 }

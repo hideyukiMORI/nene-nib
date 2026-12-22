@@ -195,6 +195,8 @@ constexpr auto fixed_candidates =
                                      "set noemmetstrict",
                                      "set emmetfirst",
                                      "set noemmetfirst",
+                                     "set closetag",
+                                     "set noclosetag",
                                      "edit",
                                      "buffer",
                                      "ls",

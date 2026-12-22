@@ -128,5 +128,8 @@ void verify_language_texts();
 // 2 枠の境界の押し・ドラッグ・Esc・ダブルクリック・全面プレビューの間の押し（ADR 0148 の
 // 2026-11-22 の追補の決定 3・#1941）。窓は作らない。
 void verify_split_presses();
+// TabDragPressTests.cpp（#2437・ADR 0056 の 2026-12-22 の追補）。帯のタブのドラッグの押し・
+// しきい値・入れ替え・帯の端の送り・Esc・離し。窓は作らない。
+void verify_tab_drag_presses();
 void verify_pane_emphasis_paint();
 } // namespace nenenib::tests::ui

@@ -182,7 +182,7 @@ records in `docs/quality/`.
     VISUAL `J gJ X D Y` and `C R s I A` as in Vim; VISUAL `p P` (characterwise, linewise and blockwise) replace
     the selection with the register text, and `P` leaves the registers unchanged;
   - registers: unnamed, named `"a`-`"z` / `"A`-`"Z`, numbered `"0`-`"9`, small delete `"-`, black hole `"_`,
-    clipboard `"+` `"*` (and `:set clipboard=unnamed`, *on by default since 1.4.0*: `y` `d` `x` `c` without a register also write the Windows clipboard and `p` reads it; `:set clipboard=` turns it off, saved in `settings.v8`; **Use Windows Clipboard for Vim Copy and Paste** in **Settings**); macros `q @ @@` with counts; a replay by `.` or `@`
+    clipboard `"+` `"*` (and `:set clipboard=unnamed`, *on by default since 1.4.0*: `y` `d` `x` `c` without a register also write the Windows clipboard and `p` reads it; `:set clipboard=` turns it off, saved in `settings.v8`; **Use Windows Clipboard for Vim Copy and Paste** in **Settings**), *new in 1.5.0* the read-only `".` (the last insert, typed again by `".p` and `Ctrl-R .`), `"/` (the last search) and `"%` (the whole path, as `:f` shows it, #769); macros `q @ @@` with counts (*new in 1.5.0* `q"` records into `"0` like `q0`, and `@.` runs the last insert); a replay by `.` or `@`
     stops after 100,000 keys, drops the rest and says so in one line (decision D75);
   - search `/ ? n N * #` with `hlsearch` and `incsearch` on by default (`:noh`, Ctrl-G / Ctrl-T while typing),
     `gn` `gN` select the last search's match (also after an operator: `cgn` + `.` changes the next one),
@@ -221,6 +221,7 @@ records in `docs/quality/`.
     (*new in 1.5.0*) `:reg [names]` (`:di`), `:ju`, `:changes` and `:mes` list Vim's lines in the same Ctrl+P panel (`"` `<` `>` `|`),
     and `:f` / `Ctrl-G`, `:as` / `ga` and `:pw` show one line (#2193); `:k` `:ma` set a mark on a line, `:go` goes
     to a byte, `:ce` `:ri` `:le` align lines (also inside `:g`) and `:r {file}` reads a file in below a line (#2320);
+    `:[range]sort[!]` sorts lines with `i` `u` `n` `x` `o` `b` `f`, `/pattern/` and `r` like Vim (#2435);
   - `:set relativenumber`, `:set scrolloff=`, virtual columns (Tab = 8, wide = 2), literal CR in LF files,
     Esc everywhere;
   - *new in 1.1.0* easymotion (FR-023, [ADR 0163](docs/adr/0163-easymotion-labels-visible-jump-targets-through-the-engine.md)):
@@ -285,8 +286,8 @@ records in `docs/quality/`.
   off the reload without asking; saving still asks (#2327, stage 2).
   Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
   with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
-  flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, read-only registers
-  `". ": "/ "%`, NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines),
+  flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, the registers `"#` `"=`,
+  NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines),
   the rest of commentary (`gcgc`, `gcu`, the `gc` text object) and surround (FR-024).
 - **FR-004 one toggle** — the status bar switches "通常 | Vim" ("Basic | Vim" in English and "标准 | Vim" in
   Simplified Chinese, decision D89), and so does `Ctrl+Shift+Space` in either mode (D61). Done.
@@ -304,7 +305,9 @@ records in `docs/quality/`.
   Reveal in File Explorer, Copy Path, Copy File Name, Close Other Tabs and Close Tabs to the Right are also in
   the F1 list for the active tab, without a key
   ([ADR 0078](docs/adr/0078-operations-are-one-table-for-keys-and-the-f1-list.md)). The menu does not open
-  from the keyboard (Shift+F10 and the menu key open the text menu). Done; reordering by drag is planned.
+  from the keyboard (Shift+F10 and the menu key open the text menu). Done. *New in 1.5.0*: drag a tab sideways to
+  reorder it; it swaps places as the pointer passes the next tab's center, Esc puts it back, an overflowing band
+  scrolls when the pointer goes past its end, and the most recently used order does not change (D182, #2437).
   Split panes (decision D64, [ADR 0148](docs/adr/0148-split-keeps-the-active-pane-path-and-parks-the-other.md)):
   Ctrl+\ splits side by side and Ctrl+Shift+\ one above the other, F6 moves to the other pane and Ctrl+Shift+F4
   closes it; Vim uses `Ctrl-w {s v w W p h j k l c q o}` and `:only`. Two panes at most; the layout is not
@@ -686,6 +689,11 @@ records in `docs/quality/`.
   `emmetfirst` (an abbreviation with symbols before the completion list) in `features=` choose (#2366).
   *New in 1.5.0*: numbering modifiers `$@-` (backwards), `$@N` (from N) and `$@-N` give upstream's numbers
   (`li.item$@-*3` → `item3` `item2` `item1`, #2426).
+  *New in 1.5.0*: in Basic mode and Vim's INSERT, in HTML, XML and the HTML parts of PHP, typing `>` at the end of
+  an opening tag adds its closing tag after the caret, and `</` fills in the name of the nearest open tag; one
+  `Ctrl+Z` (or `u`) takes back only the added text, `.` and macros repeat it as typed text, and `closetag` in
+  `features=` turns it off (#2419, #2429,
+  [ADR 0209](docs/adr/0209-closing-tags-are-decided-by-one-pure-function-and-recorded-as-inserted-text.md)).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,

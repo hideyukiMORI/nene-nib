@@ -171,6 +171,19 @@ std::string vim_register_text(std::span<const VimKey> keys)
     return text;
 }
 
+std::string vim_inserted_text(std::span<const VimKey> keys)
+{
+    std::vector<VimKey> typed{keys.begin(), keys.end()};
+    for (VimKey &key : typed)
+    {
+        if (key == VimKey{VimSpecialKey::enter})
+        {
+            key = VimKey{VimCharacter{U'\n'}};
+        }
+    }
+    return vim_register_text(typed);
+}
+
 std::vector<VimKey> vim_keys_of_text(std::string_view text)
 {
     std::vector<VimKey> keys;

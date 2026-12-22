@@ -870,6 +870,11 @@ namespace
 [[nodiscard]] VimStep put_action(const VimState &state, const VimEditorView &view, VimAction action)
 {
     const VimPutSide side = action == VimAction::put_after ? VimPutSide::after : VimPutSide::before;
+    // `".p` `".P` は挿入を流し直す（#769・inserted_put）。
+    if (auto replayed = detail::inserted_put(state, view, side))
+    {
+        return std::move(replayed).value();
+    }
     return put_step(state, view, side);
 }
 
@@ -2700,14 +2705,15 @@ bool vim_register_names_clipboard(char32_t name) noexcept
     return selection.has_value() && selection.value().target == VimRegisterTarget::clipboard;
 }
 
-std::optional<std::string> vim_register_text_of(const VimState &state, char32_t name)
+std::optional<std::string> vim_register_text_of(const VimState &state, std::string_view file_name,
+                                                char32_t name)
 {
     const auto selection = register_selection_of(name);
     if (!selection.has_value())
     {
         return std::nullopt;
     }
-    return register_read(state, selection).text;
+    return register_read(state, file_name, selection).text;
 }
 
 bool vim_reads_clipboard(const VimState &state, const VimKey &key) noexcept

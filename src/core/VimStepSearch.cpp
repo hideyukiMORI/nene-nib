@@ -323,7 +323,7 @@ namespace
     const auto &[text, selection, viewport, source, tabs, layout, navigation, row_landing,
                  view_marks, mark_landing, search_case, scroll_margin, autoindent, indent,
                  whichwrap, uncounted_pane_cells, document_limit, capture_limit, empty_text,
-                 language] = view;
+                 language, file_name] = view;
     static_cast<void>(selection);
     const VimEditorView over{.text = text,
                              .selection = selected,
@@ -344,7 +344,8 @@ namespace
                              .document_limit = document_limit,
                              .capture_limit = capture_limit,
                              .empty_text = empty_text,
-                             .language = language};
+                             .language = language,
+                             .file_name = file_name};
     VimStep step = visual_operator_applied(visual, over, operation_of(state));
     VimMarks marks = step.marks.value_or(*view.marks);
     marks.last_visual =

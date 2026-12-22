@@ -78,6 +78,9 @@ enum class VimSearchNoticeKind : std::uint8_t
     more_lines,
     // `:>` `:<` が 3 行以上を動かした（Vim の op_shift の報せ）。N lines >ed M time(s)（pattern は
     // `>` か `<`・lines は段の数）
-    lines_shifted
+    lines_shifted,
+    // `:sort` の旗とパターンの字面の誤り（#2435・Vim の E475 E474 E654・Vim は読む前に u_save する
+    // ので engine が saved_only の単位と一緒に出す）。E474: Invalid argument
+    invalid_argument
 };
 } // namespace nenenib::core

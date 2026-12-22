@@ -426,9 +426,9 @@ void verify_tab_cost()
     {
         Editing editing;
         opened(editing, html_path, marked);
-        const std::size_t first = editing.controller().emmet_place_lexes();
+        const std::size_t first = editing.controller().markup_place_lexes();
         tab(editing);
-        return editing.controller().emmet_place_lexes() - first;
+        return editing.controller().markup_place_lexes() - first;
     };
     expect(lexes("    |\n") == 0U && lexes("|\n") == 0U && lexes("div |\n") == 0U &&
                lexes("(foo)|\n") == 0U && lexes("div|\n") == 1U,

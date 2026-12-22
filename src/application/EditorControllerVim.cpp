@@ -662,8 +662,10 @@ void EditorController::accept(const VimKeyPress &intent)
     // 途中（#2258）も同じ入口を通る。
     // 自分で登録するスニペットの prefix ＋ Tab（ADR 0205 の決定 8）も同じ入口の 1 か所。読んだ物が
     // 無い・スイッチ snippettabvim がオフなら、この 1 分岐の中で抜ける（#2264 のレビュー m2）。
-    // Emmet の `Ctrl+Y ,`（#2321 の段 2c）も、鍵で広げる言語の文書だけがこの入口を通る。
+    // Emmet の `Ctrl+Y ,`（#2321 の段 2c）も、鍵で広げる言語の文書だけがこの入口を通る。閉じタグ
+    // （#2429）も、閉じタグの言語でスイッチ closetag がオンの文書だけ。
     if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value() ||
+        closing_tag_watched() ||
         (user_snippets_ != nullptr &&
          core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)) ||
         emmet_key_language())
@@ -1731,6 +1733,11 @@ void EditorController::perform(const core::VimReplaceRange &effect)
     move_caret_to(core::document_caret_after(effect.range.begin, effect.utf8, effect.caret,
                                              state_.line_ending()),
                   core::SelectionAnchoring::collapse);
+    // engine が `'.` を添えた置き換え（`:sort`・#2435）は VimReplaceBlock と同じに置き直す。
+    if (effect.last_change.has_value())
+    {
+        record_last_change(effect.last_change.value());
+    }
 }
 
 // 矩形の編集（ADR 0035 の決定 3）と Ex の行の命令。行ごとの置き換えを、上の行から下の行までを
@@ -1779,9 +1786,16 @@ void EditorController::perform(const core::VimReplaceBlock &effect)
     {
         return;
     }
+    record_last_change(effect.last_change.value());
+}
+
+// engine が添えた `'.` を、畳んだ Edit が置いた `'.` と変更の列の最後の位置の代わりに置く（同じ
+// undo の単位の続きの変更として vim_change_recorded に渡す・#1654）。
+void EditorController::record_last_change(const core::VimMarkPosition &at)
+{
     auto marks = state_.vim_marks();
-    marks.last_change = effect.last_change.value();
-    marks = core::vim_change_recorded(marks, effect.last_change.value(), false);
+    marks.last_change = at;
+    marks = core::vim_change_recorded(marks, at, false);
     state_ = state_.with_vim_marks(std::move(marks));
 }
 
@@ -1852,7 +1866,13 @@ void EditorController::fold_block_into_insert(const std::vector<core::VimBlockEd
 // スタックを食わない。`[count]@a` は 1 周ずつ積む（#1341・queue_replay）。
 void EditorController::perform(const core::VimReplay &effect)
 {
-    state_ = state_.with_history(state_.history().sealed());
+    // INSERT の `<C-r>.`（#769）は打ち直しの鍵を INSERT の中で流す。Vim では同じ挿入の 1 単位の
+    // ままなので、履歴を閉じず、畳みもしない（undo は挿入を丸ごと戻す・実測）。
+    const bool typing = !replay_depth_.has_value() && state_.vim().mode == core::VimMode::insert;
+    if (!typing)
+    {
+        state_ = state_.with_history(state_.history().sealed());
+    }
     if (effect.reselect.has_value())
     {
         state_ = state_.with_selection(core::vim_visual_reselect(
@@ -1882,13 +1902,19 @@ void EditorController::perform(const core::VimReplay &effect)
         replayed_mapped_queue();
     }
     replay_depth_ = std::nullopt;
-    close_replayed_unit();
+    if (!typing)
+    {
+        close_replayed_unit();
+    }
     replay_history_ = std::nullopt;
     replay_text_ = std::nullopt;
     // 再生の中の印は再生の終わりで倒す（再生の外の保存に残さない・#1672）。
     replay_undone_ = false;
     replay_save_unsure_ = false;
-    state_ = state_.with_history(state_.history().sealed());
+    if (!typing)
+    {
+        state_ = state_.with_history(state_.history().sealed());
+    }
 }
 
 std::size_t EditorController::replay_waits() const noexcept
@@ -2360,6 +2386,7 @@ EditorController::measured_vim_step(const VimStepSource &source)
         state_.settings().pane_resize_step, state_.settings().pane_resize_step_vim);
     view.empty_text = state_.vim_empty_text();
     view.language = state_.language();
+    view.file_name = vim_file_name();
     auto step = engine_step(state_.vim(), view, source);
     // どの要求も同じ 1 歩（鍵か行番号）をもう一度流す。viewport は 1 度渡したら以後も渡したまま。
     // 回数の上限は持たない。同じ問いの立て直しと viewport の二重要求は inconsistent で止まり、

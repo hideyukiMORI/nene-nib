@@ -4,6 +4,7 @@
 #include "ExAddressBase.hpp"
 #include "ExDocumentPath.hpp"
 #include "ExRange.hpp"
+#include "ExSortCommand.hpp"
 #include "ExSubstituteCommand.hpp"
 #include "VirtualColumn.hpp"
 
@@ -45,10 +46,12 @@ constexpr std::size_t three_letters = 3;
 // 数字は回数）。
 constexpr std::string_view register_marks = "-_+*";
 // `:pu` が読むレジスタの英数字の外の名前（Vim の valid_yank_reg の reading・`:` は最後の Ex の行・
-// #2192）。数字は回数ではなくレジスタ（`:put` は EX_COUNT を持たない）。
-constexpr std::string_view put_marks = "-_+*:";
-// Vim が読めて Nib がまだ読まないレジスタ（`.` `%` `#` `/` と式の `=`）。
-constexpr std::string_view unread_marks = ".%#/=";
+// #2192・`/` は最後の検索と `%` は文書の名前・#769）。数字は回数ではなくレジスタ（`:put` は
+// EX_COUNT を持たない）。
+constexpr std::string_view put_marks = "-_+*:/%";
+// Vim が読めて Nib の `:pu` がまだ読まないレジスタ（`.` は Vim の do_put が挿入として流し直す）。
+// `#` と式の `=` も同じ。
+constexpr std::string_view unread_marks = ".#=";
 // `:m` `:t` の番地の後ろで Nib がまだ読まない続き（検索の番地・`|` の後ろの命令）。
 constexpr std::string_view unread_address_marks = "/?\\|";
 // 表示のフラグ（Vim の get_flags・`:j l` は行を表示する）。Nib はまだ表示しない。
@@ -491,8 +494,8 @@ shift_command(std::string_view text)
 }
 
 // 名前の字（英字の名前と `>` `<`）から、`:m` `:t` `:co` `:j` `:>` `:<` `:pu` `:ret` と `:ma` `:go`
-// `:ce` `:le` `:ri` の引数を読む。どれでもなければ値なし（Vim の find_ex_command の省略・`:c` は
-// change・`:p` は print で、どちらも Nib の外）。
+// `:ce` `:le` `:ri` と `:sor`（#2435）の引数を読む。どれでもなければ値なし（Vim の find_ex_command
+// の省略・`:c` は change・`:p` は print で、どちらも Nib の外）。
 [[nodiscard]] std::optional<std::expected<ExLinesRequest, ExFailure>>
 moving_command(std::string_view text, std::string_view name)
 {
@@ -521,6 +524,10 @@ moving_command(std::string_view text, std::string_view name)
     if (name.size() >= three_letters && abbreviates(retab_name, name))
     {
         return retab_argument(rest);
+    }
+    if (is_sort_command(name))
+    {
+        return sort_argument(rest);
     }
     return placing_command(rest, name);
 }
@@ -553,8 +560,8 @@ moving_command(std::string_view text, std::string_view name)
 
 // `:g` の中で受ける行の命令か（段 3a の `:d`・#2193 の段 1 の `:m` `:t`（行き先は
 // global_destination）・
-// `:j`・`:>` `:<`・#2320 の `:k` `:ma` `:ce` `:le` `:ri`）。`:y` と `:pu` と `:retab` と `:go` は
-// まだ受けない。
+// `:j`・`:>` `:<`・#2320 の `:k` `:ma` `:ce` `:le` `:ri`）。`:y` と `:pu` と `:retab` と `:go` と
+// `:sort`（#2435）はまだ受けない。
 [[nodiscard]] bool global_lines(const ExLinesRequest &request) noexcept
 {
     switch (request.verb)
@@ -575,6 +582,7 @@ moving_command(std::string_view text, std::string_view name)
     case ExLineVerb::put_lines:
     case ExLineVerb::retab_lines:
     case ExLineVerb::goto_byte:
+    case ExLineVerb::sort_lines:
         return false;
     }
     std::unreachable();

@@ -309,10 +309,10 @@ controller は編集の中身・`edits.front()`・改訂番号から「Vim が�
 各 piece は手前までの `prefix_bytes` と `prefix_newlines` を持ち、位置 → piece は `TextBuffer::piece_at`、行 → piece は `piece_of_newline` の二分探索で引く（ADR 0183・#1474）。0 番目から線形に歩かない。
 累積を埋めるのは `TextBuffer.cpp` の `placed` の 1 か所（構築・collect・挿入はどれもここを通る）。最後に読んだ位置などの覚えは持たない。塊の列（段 2）は段 1 の実測の後。
 
-### 打った文字を言語サーバーへ渡す入口は `typed_for_language` の 1 本
+### 打った文字の入口は `typed_character` の 1 本（閉じタグ → 言語サーバー）
 
-通常モードの `InsertText` も Vim の INSERT の 1 文字も、`EditorController::typed_for_language(打った文字)` を通って自動の補完（`open_triggered_completion`）へ行く（#1962・ADR 0190 の 2026-11-23 の追補）。Vim の側で「使う人が打った鍵か」を決めるのは `deliver_vim_key` の `watched_vim_key`（`typed_watch_` が立つ間だけ）と `typed_vim_character` で、再生・`:normal!`・IME の確定は通らない。engine は言語サーバーを知らないまま。
-引数の情報（段 S6 c）など打鍵で頼む物を足すときは、この入口に並べる。別の入口を作らない。`initialize` で名乗る能力は `text_document_capabilities` の 1 か所で、実装した物だけを名乗る（#1961）。
+通常モードの `InsertText` も Vim の INSERT の 1 文字も、`EditorController::typed_character(打った文字)` を通る（#1962・ADR 0190 の 2026-11-23 の追補・#2419 で `typed_for_language` から改名）。中の順は、閉じタグ（`completed_closing_tag`・判定は core の `closing_tag_for` の 1 本・ADR 0209・いまは通常モードだけ）→「言語サーバーが起きているか」の見張り → 自動の補完（`open_triggered_completion`）と引数の情報。呼ぶ側で言語サーバーを見張らない。`</` の名前を補った打鍵の `/` は言語サーバーへ渡さない。Vim の側で「使う人が打った鍵か」を決めるのは `deliver_vim_key` の `watched_vim_key`（`typed_watch_` が立つ間だけ）と `typed_vim_character` で、再生・`:normal!`・IME の確定は通らない。engine は言語サーバーを知らないまま。
+打鍵で動く物を足すときは、この入口に並べる。別の入口を作らない。閉じタグの段は、打った字がちょうど `>` か `/` の 1 字でなければ字の比べだけで抜ける（窓の切り出しと字句器を断りより前に置かない）。`initialize` で名乗る能力は `text_document_capabilities` の 1 か所で、実装した物だけを名乗る（#1961）。
 
 ### 言語サーバーの root の「同じフォルダか・下にあるか」は core の `FileFolder` の 1 本
 

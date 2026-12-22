@@ -321,7 +321,9 @@ void verify_moving_command_text()
                put.register_name == std::optional<char>{'a'} &&
                lines_of("put 3").register_name == std::optional<char>{'3'} &&
                !lines_of("pu \"x").register_name.has_value() &&
-               lines_fail("pu %", ExFailure::unsupported_argument) &&
+               lines_of("pu %").register_name == std::optional<char>{'%'} &&
+               lines_of("pu /").register_name == std::optional<char>{'/'} &&
+               lines_fail("pu .", ExFailure::unsupported_argument) &&
                lines_fail("pu a b", ExFailure::trailing_characters),
            ":pu reads ! and a register name (a digit is a register)");
     expect(lines_fail("ma", ExFailure::argument_required) && !core::lines_command("p").has_value(),
@@ -515,5 +517,6 @@ void verify_ex_lines_scope()
     verify_global_moving_edges();
     verify_document_limit();
     verify_ex_line_places();
+    verify_ex_sort();
 }
 } // namespace nenenib::tests

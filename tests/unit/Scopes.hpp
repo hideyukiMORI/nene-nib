@@ -48,6 +48,7 @@ void verify_tabs_contracts();
 void verify_tabs_scope();
 // タブとバッファの Ex と Ctrl-^ g<Tab>（#2191）。
 void verify_tab_ex_contracts();
+void verify_tab_drag_contracts();
 // タブの札（#1789・ADR 0056 の #1789 の追補）。
 void verify_tab_tip_contracts();
 // TransientTabTests.cpp / TransientTabPropertyTests.cpp（#1397・ADR 0179 のプレビューのタブ）
@@ -163,6 +164,8 @@ void verify_substitute_confirm_scope();
 void verify_ex_lines_scope();
 // ExLinePlacesTests.cpp（#2320・`:k` `:ma` `:go` `:ce` `:le` `:ri` `:r`・`--ex-lines` の中で流す）
 void verify_ex_line_places();
+// ExSortTests.cpp（#2435・`:sort`・`--ex-lines` の中で流す）
+void verify_ex_sort();
 // RetabTests.cpp（#2231・字下げを Tab ⇔ 空白に作り直す・`:retab`）
 void verify_retab_scope();
 // BlockPanesTests.cpp（#2243・2 枠で行をまたぐ編集のもう 1 つの枠）
@@ -578,6 +581,8 @@ void verify_command_line_keys();
 
 // VimRepeatExTests.cpp（#2192 の段 B・`@:` と読むだけの `":`・Vim 9.1 を手で測った表）
 void verify_vim_repeat_ex_scope();
+// VimReadOnlyRegisterTests.cpp（#769・読むだけの `".` `"/` `"%` と `q"`・fixture にできない形）
+void verify_vim_readonly_registers_scope();
 
 // BellTests.cpp
 void verify_bell_contracts();
@@ -596,6 +601,10 @@ void verify_emmet_tab();
 
 // ClosingTagTests.cpp（#2128 の段 2・ADR 0209・閉じタグを入れるかの純関数と Emmet と共用の読み）
 void verify_closing_tag_contracts();
+// ClosingTagOrdinaryTests.cpp（#2419・#2128 の段 3・通常モードの閉じタグ・--closing-tag の中）
+void verify_closing_tag_ordinary();
+// ClosingTagVimTests.cpp（#2429・#2128 の段 4・Vim の INSERT の閉じタグ・--closing-tag の中）
+void verify_closing_tag_vim();
 
 // CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
 void verify_comment_contracts();

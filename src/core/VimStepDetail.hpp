@@ -208,6 +208,9 @@ ex_count_resolved(const VimEditorView &view, const ExRange &range);
 // `:[range]ret[ab][!]`（#2231・VimStepRetab.cpp）。範囲が無ければ本文の全体。
 [[nodiscard]] VimStep ex_retabbed(const VimState &state, const VimEditorView &view,
                                   const ExLinesRequest &request);
+// `:[range]sor[t]`（#2435・VimStepSort.cpp）。範囲が無ければ本文の全体。
+[[nodiscard]] VimStep ex_sorted(const VimState &state, const VimEditorView &view,
+                                const ExLinesRequest &request);
 // `:[range]k{x}` `:ma {x}` は範囲の最後の行にマークを置き、`:g` の中は最後の当たった行に置く。
 // `:go [count]` は本文の count 番目のバイトへ跳ぶ（#2320・VimStepExPlaces.cpp）。
 [[nodiscard]] VimStep ex_line_marked(const VimState &state, const VimEditorView &view,
@@ -402,9 +405,19 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
 // 矩形レジスタの行（本文は LF で区切られ、末尾に改行は無い・VimStepBlock.cpp）。矩形の `p` と
 // Ex の `:pu`（#2193）が読む。
 [[nodiscard]] std::vector<std::string> block_register_lines(std::string_view body);
-[[nodiscard]] VimRegister register_read(const VimState &state,
+// 選んだレジスタの本文（ADR 0050・読みの 1 本）。file_name は `"%`
+// の本文（VimEditorView.file_name）。
+[[nodiscard]] VimRegister register_read(const VimState &state, std::string_view file_name,
                                         const std::optional<VimRegisterSelection> &chosen);
+// 読むだけのレジスタ（`":` `".` `"/` `"%`）か。書く命令は registers_written が断る（#769）。
+[[nodiscard]] bool reads_only(VimRegisterTarget target) noexcept;
 [[nodiscard]] bool refuses_put(const VimState &state, const VimRegister &source);
+// `".p` `".P`（NORMAL と VISUAL・#769）。`".` を選んでいなければ値なし。Vim の do_put は `".` を
+// 貼らず、`a`（`p`）か `i`（`P`）と挿入の本文を回数ぶんと Esc
+// を先読みへ積む（stuff_inserted）ので、 同じ鍵の列を VimReplay で流す。VISUAL は先に選択を
+// `d`（`P` は `"_d`）で消す鍵を頭に置く。
+[[nodiscard]] std::optional<VimStep> inserted_put(const VimState &state, const VimEditorView &view,
+                                                  VimPutSide side);
 [[nodiscard]] VimStep put_step(const VimState &state, const VimEditorView &view, VimPutSide side);
 // VISUAL の `p` `P`（#1418・矩形は #1461・Vim の nv_put_opt）。
 // 選択を消してからレジスタの本文で置き換える。

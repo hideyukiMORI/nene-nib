@@ -27,7 +27,7 @@ inline constexpr std::uint16_t reference_single_key_us = 641;
 // 機能の表（ADR 0170 の決定 1・2・2026-11-18 の追補 1・3）。EditorFeature の宣言の順に 1 行ずつ。
 // 測った数字（single_key_delta_us・bench）は docs/quality/feature-costs.md の行を写したもので、
 // 文書の行と表の一致は試験 `--feature-costs` が見る。数字を変えるときは文書と同じ PR で変える。
-inline constexpr std::array<FeatureCost, 35> feature_costs{{
+inline constexpr std::array<FeatureCost, 36> feature_costs{{
     {EditorFeature::wrap, "wrap", true, FeatureStorage::own_key, 0, "", false,
      UiMessage::settings_wrap_name, UiMessage::settings_wrap_description},
     {EditorFeature::guide, "guide", true, FeatureStorage::own_key, 0, "", false,
@@ -135,6 +135,11 @@ inline constexpr std::array<FeatureCost, 35> feature_costs{{
      UiMessage::settings_emmet_strict_name, UiMessage::settings_emmet_strict_description},
     {EditorFeature::emmet_first, "emmetfirst", false, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_emmet_first_name, UiMessage::settings_emmet_first_description},
+    // 閉じタグの自動挿入（#2419・ADR 0209 の決定 7）。既定オンなので、切るときは `no_closetag`。
+    // 打った字がちょうど `>` か `/` の 1 字のときだけ読み、ほかの打鍵に足すのは字の比べだけ（測った
+    // 数字は無い）。
+    {EditorFeature::close_tag, "closetag", true, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_close_tag_name, UiMessage::settings_close_tag_description},
 }};
 
 // 表の行が宣言の順に並んでいること（行が欠けた・入れ替わった表はここで落ちる）。
@@ -147,7 +152,7 @@ inline constexpr std::array<FeatureCost, 35> feature_costs{{
             return false;
         }
     }
-    return std::to_underlying(EditorFeature::emmet_first) + 1U == feature_costs.size();
+    return std::to_underlying(EditorFeature::close_tag) + 1U == feature_costs.size();
 }
 static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature declaration");
 
