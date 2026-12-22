@@ -1786,21 +1786,64 @@ void verify_edit_mode()
 }
 
 // 節目は閉じた選択肢で、名前は計測 JSON の正本である（ADR 0011 の決定 1・Issue #19）。
-// 並びは起動の経路の正典順で、eng/measure-speed.py の STARTUP_MILESTONES と同じ。
+// 並びの前の 15 は起動の経路の正典順で、eng/measure-speed.py の STARTUP_MILESTONES と同じ。後ろの
+// 10 は正典順の外（調べの道具・単打の段 #844・面の書式 #2370 の 2 本目）。
+constexpr std::array<Milestone, 25> ordered_milestones{Milestone::document_opened,
+                                                       Milestone::window_created,
+                                                       Milestone::backdrop_applied,
+                                                       Milestone::window_shown,
+                                                       Milestone::device_created,
+                                                       Milestone::swap_chain_created,
+                                                       Milestone::composition_bound,
+                                                       Milestone::context_created,
+                                                       Milestone::text_formats_created,
+                                                       Milestone::input_received,
+                                                       Milestone::frame_presented,
+                                                       Milestone::body_presented,
+                                                       Milestone::device_adopted,
+                                                       Milestone::question_shown,
+                                                       Milestone::question_answered,
+                                                       Milestone::probe_started,
+                                                       Milestone::probe_finished,
+                                                       Milestone::frame_built,
+                                                       Milestone::frame_drawn,
+                                                       Milestone::panel_formats_started,
+                                                       Milestone::project_search_formats_created,
+                                                       Milestone::preview_formats_created,
+                                                       Milestone::tip_formats_created,
+                                                       Milestone::zen_formats_created,
+                                                       Milestone::tree_formats_created};
+constexpr std::array<std::string_view, 25> milestone_names{"document_opened",
+                                                           "window_created",
+                                                           "backdrop_applied",
+                                                           "window_shown",
+                                                           "device_created",
+                                                           "swap_chain_created",
+                                                           "composition_bound",
+                                                           "context_created",
+                                                           "text_formats_created",
+                                                           "input_received",
+                                                           "frame_presented",
+                                                           "body_presented",
+                                                           "device_adopted",
+                                                           "question_shown",
+                                                           "question_answered",
+                                                           "probe_started",
+                                                           "probe_finished",
+                                                           "frame_built",
+                                                           "frame_drawn",
+                                                           "panel_formats_started",
+                                                           "project_search_formats_created",
+                                                           "preview_formats_created",
+                                                           "tip_formats_created",
+                                                           "zen_formats_created",
+                                                           "tree_formats_created"};
+
 void verify_milestone()
 {
-    constexpr std::array<Milestone, 15> ordered{
-        Milestone::document_opened,   Milestone::window_created,  Milestone::backdrop_applied,
-        Milestone::window_shown,      Milestone::device_created,  Milestone::swap_chain_created,
-        Milestone::composition_bound, Milestone::context_created, Milestone::text_formats_created,
-        Milestone::input_received,    Milestone::frame_presented, Milestone::body_presented,
-        Milestone::device_adopted,    Milestone::question_shown,  Milestone::question_answered};
-    constexpr std::array<std::string_view, 15> expected_names{
-        "document_opened",      "window_created",     "backdrop_applied",  "window_shown",
-        "device_created",       "swap_chain_created", "composition_bound", "context_created",
-        "text_formats_created", "input_received",     "frame_presented",   "body_presented",
-        "device_adopted",       "question_shown",     "question_answered"};
-    std::array<std::string_view, 15> seen{};
+    const auto &ordered = ordered_milestones;
+    const auto &expected_names = milestone_names;
+    std::array<std::string_view, 25> seen{};
     for (std::size_t index = 0; index < ordered.size(); ++index)
     {
         seen[index] = milestone_name(ordered[index]);

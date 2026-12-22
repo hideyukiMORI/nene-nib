@@ -19,6 +19,9 @@ namespace nenenib::ui::win32
 // whole は最後の作り直しが終わりまで通ったとき真（途中で落ちた箱は渡さない）。
 // 書式の同一性（ポインタ）はステータスの枠（ADR 0070）と行の保持の鍵なので、渡した箱は同じ物の
 // まま使う（複製は参照を数えるだけで、書式を作らない）。描く間に書式を変えない。
+// 普通の最初の frame に出ない面の書式（PanelFormat の 5 群・10 の書式）は起動では作らず、その面を
+// 最初に描く frame で箱の口 panel_formats_ready が作る（#2370 の 2 本目・ADR 0132 の 2026-12-22 の
+// 追補）。作っていない間は空のポインタ。
 struct TextFormatBox final
 {
     Microsoft::WRL::ComPtr<IDWriteFactory7> factory;
@@ -63,6 +66,9 @@ struct TextFormatBox final
     core::FontSize font_size = core::default_font_size();
     core::DisplayText font_family = core::default_editor_settings().font_family;
     bool whole = false;
+    // 描く側の入口の守り（panel_formats_drawable）が、作っていない面の書式に当たった回数。0 のまま
+    // が正しい（panels_drawn と描く側の条件が組になっている印・#2370 の 2 本目）。
+    std::uint32_t missed_panels = 0;
 };
 
 // 渡された箱をそのまま使うかの判定の 1 か所（#2370）。作り終えた箱で、DPI と表示言語が今の窓と
