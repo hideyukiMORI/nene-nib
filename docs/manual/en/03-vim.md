@@ -162,6 +162,8 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` |
 | Toggling comments | *new in 1.4.0* `gc{motion}` `gcc` (a count is a number of lines), `gc` in VISUAL |
 
+*New in 1.5.0*: in HTML, XML and PHP documents, typing the `>` of `<div>` in INSERT adds `</div>`, and typing `</` fills in the name of the open tag ([basic editing](02-basic-editing.md)). `u` takes back the closing tag as its own step, and `.` and macros repeat the added closing tag too. `:set noclosetag` turns it off.
+
 When you turn on `:set autoindent` (`ai`), `Enter` in INSERT and `o` `O` `cc` `S` give the next line the same indent as the current line. It is off by default.
 
 *new in 1.4.0* When you turn on `:set smartindent` (`si`), `Enter` in INSERT and `o` `O` indent the next line one level deeper after a line that ends in `{` or starts with `if` `else` `while` `do` `for` `switch`; a `}` typed first on a new line goes back to the indent of the line with the matching `{`, and a line starting with `#` loses its indent. It is off by default.
