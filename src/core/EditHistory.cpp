@@ -1,5 +1,7 @@
 #include "EditHistory.hpp"
 
+#include "TracedUnit.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <memory>
@@ -45,6 +47,12 @@ constexpr std::size_t history_block_entries = 256;
         return 0;
     }
     std::unreachable();
+}
+
+// 件の列の形。traced の件は TracedUnit として作ったので、基底から引き戻して読む（#2384）。
+[[nodiscard]] std::shared_ptr<const EditTrace> trace_of(const HistoryUnit &unit)
+{
+    return unit.traced ? static_cast<const TracedUnit &>(unit).trace : nullptr;
 }
 
 // 区切り方ごとの畳み方。separate は畳まない＝新しい単位を開く（ADR 0009 / ADR 0015）。
@@ -168,17 +176,18 @@ EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary, VimChan
             // 畳んだ件は列を持たない（列は畳んだ 1 区間の一部しか言わない・#2384）。
             const VimChange joined = merged_change(previous.change, change);
             const std::size_t content = content_ - counted(previous.change) + counted(joined);
-            auto blocks = kept_with(position_ - 1,
-                                    std::make_shared<const HistoryUnit>(
-                                        HistoryUnit{std::move(merged.value()), joined, nullptr}));
+            auto blocks = kept_with(position_ - 1, std::make_shared<const HistoryUnit>(HistoryUnit{
+                                                       std::move(merged.value()), joined, false}));
             return EditHistory(std::move(blocks), position_, position_, boundary, revision_ + 1,
                                content);
         }
     }
     // raw 入力の所有移管は受けない。呼出元に残る可変 alias からこの entry を隔離する。
-    auto blocks =
-        kept_with(position_,
-                  std::make_shared<const HistoryUnit>(HistoryUnit{edit, change, std::move(trace)}));
+    auto blocks = kept_with(
+        position_, trace == nullptr
+                       ? std::make_shared<const HistoryUnit>(HistoryUnit{edit, change, false})
+                       : std::make_shared<const TracedUnit>(
+                             TracedUnit{HistoryUnit{edit, change, true}, std::move(trace)}));
     const std::size_t size = position_ + 1;
     return EditHistory(std::move(blocks), size, size, boundary, revision_ + 1,
                        content_ + counted(change));
@@ -247,7 +256,7 @@ std::shared_ptr<const EditTrace> EditHistory::undo_trace() const
     {
         return nullptr;
     }
-    return entry_at(position_ - 1).trace;
+    return trace_of(entry_at(position_ - 1));
 }
 
 std::shared_ptr<const EditTrace> EditHistory::redo_trace() const
@@ -256,7 +265,7 @@ std::shared_ptr<const EditTrace> EditHistory::redo_trace() const
     {
         return nullptr;
     }
-    return entry_at(position_).trace;
+    return trace_of(entry_at(position_));
 }
 
 std::optional<Edit> EditHistory::applied(std::size_t index) const

@@ -80,10 +80,10 @@
 
 ### 案 B: 単位は畳んだ 1 Edit のまま、列の形（本文なし）を単位の中に正式に持つ
 
-- 公開の形: `HistoryUnit` に `std::shared_ptr<const EditTrace> trace`（無ければ空）を 1 欄足す。`EditTrace` は今の `UnitPieces`（区間と入れた長さの可変長の数の列）と `PiecesTop` を core へ移した物。`EditHistory` に `pushed(edit, boundary, change, trace)` と、戻す・やり直す件の列を読む `undo_trace()` `redo_trace()`（`const EditTrace *` か `shared_ptr`）を足す。`undo()` `redo()` の `Edit` の意味は変えない。
+- 公開の形: 件に `std::shared_ptr<const EditTrace> trace` を持たせる（実装は列の単位の件だけを `HistoryUnit` を基底に持つ `TracedUnit` で作り、`HistoryUnit` には詰め物の中の印 `traced` だけを足す・ふつうの件の大きさを変えない・2026-12-22）。`EditTrace` は今の `UnitPieces`（区間と入れた長さの可変長の数の列）と `PiecesTop` を core へ移した物。`EditHistory` に `pushed(edit, boundary, change, trace)` と、戻す・やり直す件の列を読む `undo_trace()` `redo_trace()`（`const EditTrace *` か `shared_ptr`）を足す。`undo()` `redo()` の `Edit` の意味は変えない。
 - 触る呼び出し元: core は `EditHistory` の 2〜3 関数。application は `remember_formatted_unit`・`formatted_unit_at`・`formatted_unit_fits`・`forget_closed_formatted_units`・表 `formatted_units_` を消し、`replace` が `FormattingPieces` のときに列を `pushed` へ渡す 1 か所と、`undo_edit` `redo_edit` の `formatted_unit_at` の 2 か所を `undo_trace()` `redo_trace()` の読みに替える。`follow_unit` `each_unit_piece` `unit_offset` `unit_pieces` `unit_moves_lines` は引数の型を `FormattedUnit` から `EditTrace` に替えるだけ。tests は `BlockPanesTests.cpp:350` の `FormattedUnit` の直組み 1 か所。
 - undo/redo: 本文は今のまま 1 回の `replaced`。列は件の中にあるので照合が要らず O(1) で引ける。
-- メモリ: 列のある単位だけが列（1 編集に数バイト）を持つ。今の表は文書ごとに「その位置より後ろを捨てる」だけで実質ほぼ同じ物を残しているので、増えるのは「表が照合で外していた単位の分」だけ。ふつうの単位は `shared_ptr` の空の 16 バイトが件に増えるだけで確保は増えない（件はもともと 1 回 `make_shared`）。
+- メモリ: 列のある単位だけが列（1 編集に数バイト）を持つ。今の表は文書ごとに「その位置より後ろを捨てる」だけで実質ほぼ同じ物を残しているので、増えるのは「表が照合で外していた単位の分」だけ。ふつうの単位は件の大きさも確保の数も変わらない（実装では列の単位の件だけを `HistoryUnit` を基底に持つ `TracedUnit` で作り、見分けは詰め物の中の印 `traced`・空の `shared_ptr` の欄を足した最初の形は打鍵の道の件が 16 バイト増えて `nib_probe_expectations` の予算を越えた・2026-12-22）。
 - piece table: 変わらない。
 - 4 つの Issue:
   - #2384: 解ける（表と照合が消える・O(1)）。
@@ -106,7 +106,7 @@
 
 | 段 | PR の中身 | 受け入れ条件 | 試験の見当 |
 | --- | --- | --- | --- |
-| 1 | `UnitPieces` と `PiecesTop` を core の `EditTrace` へ移す・`HistoryUnit` に列の欄・`EditHistory` の `pushed`（列つき）と `undo_trace` `redo_trace`・脇の表と照合を消す・`follow_unit` 系の引数の型を替える。ADR 0148 の 2026-12-17 の追補 4 と ADR 0180 / 0181 に追補 | 振る舞いは次の 1 形を除いて変えない: 列のある単位（補完の追加の編集の `absorb`・矩形の `c` `A`）へ INSERT の打鍵が畳まれ、差し引きで元の Edit と同じ形に戻った単位（例: `i` の直後に補完を確定して auto-import の行が増える → `x` → BS → Esc → 2 枠で `u`）は、前の作りは照合が通って列で写し、段 1 は畳んだ 1 区間で写す（2026-12-17 より前の答え・段 2 で直す・打鍵の道で本文を比べ直さない）。`:s///c` が 1 か所だけ置いた単位は列を引き継ぐ（#2384 のレビュー 1）。`--block-panes` の全件（乱数の 200 回の往復を含む）・整形・`CommentTests` `RetabTests` の 2 枠の契約・`--edit-history` 系の性質の試験が不変。新しい性質: 列は `undone` `redone` `sealed` `revised_beyond` を通っても件に付いたまま・同じ位置へ別の単位を積むと前の列は見えない・畳んだ（`coalesce` `absorb`）件は列を持たない | `nib_tests --block-panes`・`--edit-history`・`--edit-history-property`・整形と通常モードの列の編集の scope。`u` の再計測（下の 4 章） |
+| 1 | `UnitPieces` と `PiecesTop` を core の `EditTrace` へ移す・件に列（`TracedUnit` と印 `traced`）・`EditHistory` の `pushed`（列つき）と `undo_trace` `redo_trace`・脇の表と照合を消す・`follow_unit` 系の引数の型を替える。ADR 0148 の 2026-12-17 の追補 4 と ADR 0180 / 0181 に追補 | 振る舞いは次の 1 形を除いて変えない: 列のある単位（補完の追加の編集の `absorb`・矩形の `c` `A`）へ INSERT の打鍵が畳まれ、差し引きで元の Edit と同じ形に戻った単位（例: `i` の直後に補完を確定して auto-import の行が増える → `x` → BS → Esc → 2 枠で `u`）は、前の作りは照合が通って列で写し、段 1 は畳んだ 1 区間で写す（2026-12-17 より前の答え・段 2 で直す・打鍵の道で本文を比べ直さない）。`:s///c` が 1 か所だけ置いた単位は列を引き継ぐ（#2384 のレビュー 1）。`--block-panes` の全件（乱数の 200 回の往復を含む）・整形・`CommentTests` `RetabTests` の 2 枠の契約・`--edit-history` 系の性質の試験が不変。新しい性質: 列は `undone` `redone` `sealed` `revised_beyond` を通っても件に付いたまま・同じ位置へ別の単位を積むと前の列は見えない・畳んだ（`coalesce` `absorb`）件は列を持たない | `nib_tests --block-panes`・`--edit-history`・`--edit-history-property`・整形と通常モードの列の編集の scope。`u` の再計測（下の 4 章） |
 | 2 | `EditTrace` を集合の順の列へ・畳み直しの 3 か所が列をつなぐ・`u` は逆の順に写す | 再生（`.` `3.` `@a` `5@a`）・`:s///c`・矩形の `I` `A` `c` の Esc の後の `u` `Ctrl-r` で、もう 1 つの枠が区間の中で飛ばない（行まで一致・長さの変わらない物は桁まで）。列のある単位（補完の追加の編集の `absorb`・矩形の `c` `A`）へ INSERT の打鍵が畳まれ、差し引きで元の Edit と同じ形に戻った単位の `u` `Ctrl-r` も列で写す（段 1 が 2026-12-17 より前の答えに戻した形）。1 枠の fixture は全件不変 | `--block-panes` に再生と `:s///c` と矩形 INSERT の往復の組・乱数の往復に「2〜4 個の編集を再生で畳む」形を足す |
 | 3 | `J` `gJ` `:j` と行をまたぐ `VimReplaceRange` が列を添える・`EditLines` に「マークは行の規則・枠は列」の組を足す | `J` の後・`u` の後・`Ctrl-r` の後で、つないだ 2 行目以降に居た枠が同じ字の上に残る。マークと `'.` は今の答えのまま（oracle の fixture 全件不変） | `--block-panes` に `J` `3J` `gJ` `:j` `:g/x/j`・CRLF・字下げの深い行・貼り付けの組 |
 | 4 | （#2242 の設計の段で決める） | — | — |
@@ -120,7 +120,7 @@
 
 ## 4. 速さ
 
-- **打鍵の道**: 1 打鍵の `pushed` は今も件を 1 つ `make_shared` する（`EditHistory.cpp:164` `:171`）。段 1 で件に足すのは空の `shared_ptr`（16 バイト）だけで、確保の数は増えない。`HistoryUnit` は 1 回の `make_shared` の中で少し大きくなる（今は `Edit` の `std::string` 2 本 ＋ `Offset` 2 つ ＋ 印 1 つ）。打鍵の基準（QLT-014 の 8 本）は設計席が静かな機械でまとめ枝で測る。段 2・3 も打鍵の道（`coalesce` `absorb`）には列を作らない。
+- **打鍵の道**: 1 打鍵の `pushed` は今も件を 1 つ `make_shared` する（`EditHistory.cpp:164` `:171`）。段 1 でふつうの件は大きさも確保の数も変えない（列の単位の件だけを `TracedUnit` で作り、`HistoryUnit` には詰め物の中の印 `traced` だけを足す・`nib_probe_expectations` の `keystroke-cost` の予算が 1 バイトの増えも縛る）。打鍵の基準（QLT-014 の 8 本）は設計席が静かな機械でまとめ枝で測る。段 2・3 も打鍵の道（`coalesce` `absorb`）には列を作らない。
 - **`u` `Ctrl-r`**: #2384 の残り（`:g/5/d` の `u` 1 枠 54.7 → 56.9 ms・2 枠 55.3 → 57.2 ms・+3〜4%）のうち照合の分が消え、列の読みの分だけが残る見込み。測り直しは #2243 と同じ道具（`D:/NeNeNib/temp/2243/probe.cpp` の `cost` を Release で・比べは `cost.py`・54 万行約 16 MiB・`:%s/foo/FOOO/` `:g/5/d` `gg>G` × 1 枠 / 2 枠・前 = 段 1 の起点の main と交互に 5 回の中央値と最小値・負荷を測る前に数回読む・ほかのセッションが止まっている時に）。照合の分だけを分けたいときは、段 1 の枝で `formatted_unit_fits` を残したまま呼ぶだけの版を作って 3 者で比べる（記録だけ）。
 - **段 2**: 再生の畳みは今も `covering_edit` が前後の**全文**を写して比べている（`EditorControllerVim.cpp:2157` の `text.text()` と `state_.text().text()`）。列をつなぐ費用は再生した単位の列の長さに比例し、全文の写しより小さい。全文の写し自体は別の穴（下の 6 章）。
 - **段 4**: 列を 1 周で当てる口が `replaced` の O(P) を増やさない形でなければ採らない（`replace-all-100000-after-{1,8000}-pieces` の probe で比べる）。
