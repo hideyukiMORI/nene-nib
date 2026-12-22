@@ -1051,6 +1051,9 @@ class EditorController final
     // enter_document の順で、どの意図もこの 1 本を通る。
     void accept(const NewTab &);
     void accept(const SwitchTab &intent);
+    // 帯のタブのドラッグ（ADR 0056 の 2026-12-22 の追補）。`:tabmove` と同じ with_tab_moved の 1
+    // 本。
+    void accept(const DragTab &intent);
     // 使った順の歩きと確定（ADR 0058 の決定 3）。歩きの 1 歩も上の切り替えと同じ 1 本を通る。
     void accept(const WalkRecentTab &intent);
     void accept(const SettleRecentTab &);
