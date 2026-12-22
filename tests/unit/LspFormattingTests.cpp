@@ -855,6 +855,29 @@ void verify_marks_between_edits()
            "after Ctrl-r the mark between two edits stays on its line");
 }
 
+// 整形の単位は列の形を持つ。Vim のモードで本文の全部を消す答えは eol の旗の最後の改行も消す
+// （区間が頼んだ物と変わる）ので、その単位は列を持たない（#2384 のレビュー 6）。
+void verify_unit_trace_and_end_of_line()
+{
+    Editing apart(lsp_on());
+    started(apart, both_providers);
+    applied(apart.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(asked(apart, core::LanguageQueryKind::format_document));
+    static_cast<void>(answered(apart, formatting_method, apart_edits()));
+    expect(apart.controller().history().undo_trace() != nullptr,
+           "a formatting unit carries its trace");
+    Editing cleared(lsp_on());
+    started(cleared, both_providers);
+    applied(cleared.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(asked(cleared, core::LanguageQueryKind::format_document));
+    static_cast<void>(answered(
+        cleared, formatting_method,
+        R"([{"newText":"","range":{"start":{"line":0,"character":0},"end":{"line":9,"character":1}}}])"));
+    expect(body(cleared).empty() && cleared.controller().history().position() == 1 &&
+               cleared.controller().history().undo_trace() == nullptr,
+           "a formatting whose range the end of line flag widened carries no trace");
+}
+
 // 通常モードの Ctrl+Z / Ctrl+Y も、もう 1 つの枠を編集ごとに直す（2 回目のレビュー P1）。
 void verify_other_pane_on_ctrl_z()
 {
@@ -1190,6 +1213,7 @@ void verify_lsp_formatting_scope()
     verify_undo_property();
     verify_edges();
     verify_marks_and_other_pane();
+    verify_unit_trace_and_end_of_line();
     verify_switch_busy_and_sync();
     verify_busy_states();
     verify_recording_applies();

@@ -512,7 +512,7 @@ void verify_trace_travels_with_unit()
 
 // 戻した後に同じ位置へ別の単位を積むと、前の列は見えない（照合は要らない・#2384）。古い履歴の値
 // は列を持ったまま。畳んだ（coalesce・absorb）件は列を持たず、列つきで積んでも前の単位へ畳まれたら
-// 列を捨てる。bridged が延ばした編集も列を持たない。
+// 列を捨てる。bridged が延ばした編集は末尾の単位へ畳まれるので、同じく列を持たない。
 void verify_trace_replaced_and_folded()
 {
     const auto trace = two_piece_trace();
@@ -544,7 +544,8 @@ void verify_trace_replaced_and_folded()
     const TextBuffer text = TextBuffer::from_utf8("abcdef").value();
     const EditHistory bridged =
         open.pushed(Edit{Offset{4}, "", "q", Offset{4}}, EditBoundary::absorb, text, trace);
-    expect(bridged.undo_trace() == nullptr, "an edit that bridged extends leaves no trace");
+    expect(bridged.size() == 1 && bridged.undo_trace() == nullptr,
+           "an edit that bridged extends folds into the unit and leaves no trace");
 }
 } // namespace
 

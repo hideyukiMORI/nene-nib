@@ -58,9 +58,8 @@ class EditHistory final
     // 編集の前の本文）。
     [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary,
                                      const TextBuffer &text) const;
-    // bridged を通してから列の形 trace つきで積む（controller の replace
-    // の列の単位・#2384）。bridged
-    // が編集を延ばしたときは列と単位の区間が合わないので列を持たせない。
+    // bridged を通してから列の形 trace つきで積む（controller の replace の列の単位・#2384）。
+    // bridged が延ばした編集は末尾の単位へ畳まれるので、列を持たない。
     [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary,
                                      const TextBuffer &text,
                                      std::shared_ptr<const EditTrace> trace) const;

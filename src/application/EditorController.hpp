@@ -2695,6 +2695,10 @@ class EditorController final
     [[nodiscard]] std::optional<EditorState> other_pane_viewed() const;
     // `:s///c` の 1 歩（ADR 0168 の決定 6）。置く当たりを写し、問いを開くか続けるか終える。
     void perform(const core::VimConfirmSubstitute &effect);
+    // `:s///c` の問いが 1 単位だけ置き、畳んだ Edit
+    // がその単位と同じなら、その単位の列の形（#2384）。
+    [[nodiscard]] std::shared_ptr<const core::EditTrace>
+    kept_question_trace(const SubstituteQuestion &question, const core::Edit &covering) const;
     // INSERT にいるあいだの編集は 1 つの undo 単位に吸収する（ADR 0015 の決定 5）。
     [[nodiscard]] core::EditBoundary vim_boundary() const noexcept;
 

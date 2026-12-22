@@ -156,6 +156,9 @@ constexpr std::array cases{
     PaneCase{"CRLF block I inside", crlf, "2G<C-v>7jI--<Esc>", at(6, 8), at(6, 10), 0},
     PaneCase{"CRLF :s with a line break inside", crlf, ":2,9s/foo/X\\rY/<CR>", at(2, 8), at(3, 3),
              0},
+    // `:s///c` が 1 か所だけ置いた単位は、畳み直しても列の形を引き継ぐ（#2384 のレビュー 1・前の
+    // 作りの照合が通っていた形）。`u` で枠は区間の中の同じ桁へ戻る。
+    PaneCase{":s///c of one match", lines, ":%s/^xa foo/Z\\ry/c<CR>y", at(1, 3), at(2, 1), 0},
     PaneCase{"CRLF :s with a line break after", crlf, ":2,9s/foo/X\\rY/<CR>", at(11, 8), at(19, 8),
              8},
 };
@@ -387,10 +390,35 @@ void verify_unit_reads_match_pieces()
     }
     expect(differences == 0, "reading a unit without copying agrees with the copied pieces");
 }
+// 単位が列の形を持つか（#2384 のレビュー 6）。矩形の `r` と行の `>` は持ち、`.` の再生が 1 単位
+// だけ積んだときも残る。矩形の `I` の Esc は 1 行目の単位と畳み直すので持たない。
+void verify_unit_traces()
+{
+    Editing block;
+    open_vim_document(block, std::string(lines));
+    vim_replay(block.controller(), "2G0<C-v>7jrZ");
+    expect(block.controller().history().undo_trace() != nullptr,
+           "a block r unit carries its trace");
+    Editing insert;
+    open_vim_document(insert, std::string(lines));
+    vim_replay(insert.controller(), "2G<C-v>7jIzz<Esc>");
+    expect(insert.controller().history().position() == 1 &&
+               insert.controller().history().undo_trace() == nullptr,
+           "a block I folded into the typed unit carries no trace");
+    Editing repeated;
+    open_vim_document(repeated, std::string(lines));
+    vim_replay(repeated.controller(), "2G0<C-v>jrZ");
+    vim_replay(repeated.controller(), "4G.");
+    expect(repeated.controller().history().position() == 2 &&
+               repeated.controller().history().undo_trace() != nullptr,
+           "a replay that pushes one unit keeps its trace");
+}
+
 } // namespace
 
 void verify_block_panes_scope()
 {
+    verify_unit_traces();
     verify_offset_after_pieces();
     verify_line_edit_starts();
     verify_unit_reads_match_pieces();

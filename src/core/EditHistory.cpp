@@ -193,13 +193,8 @@ EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary,
 EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary, const TextBuffer &text,
                                 std::shared_ptr<const EditTrace> trace) const
 {
-    Edit stored = bridged(edit, boundary, text);
-    // bridged は間の元の本文を頭か尾に付けるだけなので、延ばしたかは長さで分かる。
-    if (stored.removed.size() != edit.removed.size())
-    {
-        trace = nullptr;
-    }
-    return pushed(stored, boundary, VimChange::changed, std::move(trace));
+    // bridged が延ばした編集は末尾の単位の端に届くので必ず畳まれ、畳んだ件は列を持たない。
+    return pushed(bridged(edit, boundary, text), boundary, VimChange::changed, std::move(trace));
 }
 
 Edit EditHistory::bridged(const Edit &edit, EditBoundary boundary, const TextBuffer &text) const

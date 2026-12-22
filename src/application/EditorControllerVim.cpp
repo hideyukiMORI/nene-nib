@@ -2209,9 +2209,28 @@ void EditorController::merge_question_edits(const SubstituteQuestion &question,
     // 履歴は今の値より大きくする（ADR 0137 の決定 2・ADR 0168 の段 2a の追補 14）。
     const auto edit = covering_edit(question.text.text(), state_.text().text(), restore);
     const core::EditHistory folded =
-        edit.has_value() ? question.history.pushed(edit.value(), core::EditBoundary::separate)
+        edit.has_value() ? question.history.pushed(edit.value(), core::EditBoundary::separate,
+                                                   core::VimChange::changed,
+                                                   kept_question_trace(question, edit.value()))
                          : question.history.sealed();
     state_ = state_.with_history(folded.revised_beyond(state_.history().revision()));
+}
+
+// 問いの間に置いたのが 1 単位だけで、畳んだ Edit がその単位の Edit と同じなら、その単位の列の形
+// （#2384 のレビュー 1）。畳み直しても同じ単位なので、`u` `Ctrl-r` は今までどおり列で写す。ほかは空
+// （2 単位以上をつなぐのは #2364 の段 2）。
+std::shared_ptr<const core::EditTrace>
+EditorController::kept_question_trace(const SubstituteQuestion &question,
+                                      const core::Edit &covering) const
+{
+    const core::EditHistory &history = state_.history();
+    const auto placed = history.undo();
+    if (history.position() != question.history.position() + 1 || !placed.has_value() ||
+        !(placed.value() == covering))
+    {
+        return nullptr;
+    }
+    return history.undo_trace();
 }
 
 // Vim の u は戻した単位が覚えた戻り先（最初の編集の瞬間のキャレット）へ置き、行末の 1 つ先などの
