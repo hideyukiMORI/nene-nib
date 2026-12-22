@@ -45,7 +45,8 @@ namespace nenenib::core
 [[nodiscard]] std::vector<Diagnostic> nibrc_diagnostics(const NibrcOverlay &overlay,
                                                         DisplayLanguage language);
 
-// 「カスタマイズを開く」で `.nibrc` がどこにも無いときに開く雛形（#2443・採用案 §6 の段 3）。行の頭が
+// 「カスタマイズを開く」で `.nibrc` がどこにも無いときに開く雛形（#2443・採用案 §6 の段
+// 3）。行の頭が
 // `"` のコメントだけの行（説明 2 行と、例の 2 行）で、改行は CRLF（新しく作るファイルは Windows の
 // 標準・採用案 §1.4）。どの行も重ねても何も変えない。
 [[nodiscard]] std::string nibrc_template(DisplayLanguage language);

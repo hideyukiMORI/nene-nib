@@ -2,8 +2,8 @@
 
 #include "CaretAffinity.hpp"
 #include "Diagnostic.hpp"
-#include "DiagnosticsOrigin.hpp"
 #include "DiagnosticsCount.hpp"
+#include "DiagnosticsOrigin.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
 #include "Document.hpp"

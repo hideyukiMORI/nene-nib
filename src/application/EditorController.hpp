@@ -2606,9 +2606,9 @@ class EditorController final
     [[nodiscard]] core::DisplayText nibrc_failure_notice(NibrcFailure failure) const;
     void note_nibrc(core::DisplayText notice);
     void adopt_nibrc(const core::NibrcOverlay &overlay);
-    // 段 3a（#2443）: 「カスタマイズを開く」と、`.nibrc` のタブの診断。診断を作り直すかは意図の出口の
-    // settle_nibrc_diagnostics の 1 か所が決め、作るのは check_nibrc の 1 本（core の検査 1 本と
-    // nibrc_diagnostics の写し）。
+    // 段 3a（#2443）: 「カスタマイズを開く」と、`.nibrc`
+    // のタブの診断。診断を作り直すかは意図の出口の settle_nibrc_diagnostics の 1
+    // か所が決め、作るのは check_nibrc の 1 本（core の検査 1 本と nibrc_diagnostics の写し）。
     void accept(const OpenCustomization &);
     void accept(const NibrcCheckTick &);
     [[nodiscard]] bool nibrc_document() const noexcept;
@@ -3095,7 +3095,8 @@ class EditorController final
     bool starting_ = true;
     // `.nibrc` を読んだか（ADR 0206 の決定 3・#2373）。窓で 1 回だけ読む。
     bool nibrc_read_ = false;
-    // `.nibrc` のタブの診断を最後に作った鍵（#2443）。タブの退避番号・本文の改訂番号・表示言語の組で、
+    // `.nibrc`
+    // のタブの診断を最後に作った鍵（#2443）。タブの退避番号・本文の改訂番号・表示言語の組で、
     // 同じなら作り直さない。nibrc_check_timer_ はこの意図が頼む落ち着きの待ち（出口の
     // settle_nibrc_diagnostics が毎回決める）。
     using NibrcChecked = std::tuple<AutosaveId, std::size_t, core::DisplayLanguage>;

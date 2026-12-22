@@ -23,7 +23,8 @@ enum class DeliveryStep : std::uint8_t
     follow_idle_play_timer,
     // 補完の説明の落ち着きの待ちのタイマー（#2347）。delivery を作り直す follow_look より前。
     follow_completion_note_timer,
-    // `.nibrc` のタブの検査の落ち着きの待ちのタイマー（#2443）。delivery を作り直す follow_look より前。
+    // `.nibrc` のタブの検査の落ち着きの待ちのタイマー（#2443）。delivery を作り直す follow_look
+    // より前。
     follow_nibrc_check_timer,
     // 字の大きさを変えた意図の後の知らせ。
     announce_font_size,

@@ -129,8 +129,9 @@ void EditorController::adopt_nibrc(const core::NibrcOverlay &overlay)
     repaint_ = repaint_ || redraw;
 }
 
-// 「カスタマイズを開く」（#2443・D174・採用案 §6 の段 3）。効いている方（found・起動の読みと同じ決め）
-// を開く道は Ctrl+O と同じ open_document の 1 本で、開けなければ 1 行の知らせ。どちらも無ければ直下の
+// 「カスタマイズを開く」（#2443・D174・採用案 §6 の段
+// 3）。効いている方（found・起動の読みと同じ決め） を開く道は Ctrl+O と同じ open_document の 1
+// 本で、開けなければ 1 行の知らせ。どちらも無ければ直下の
 // 名前で雛形のタブを開く。ファイルはここでは作らず、保存したときに作る（起動と開く道でファイルを
 // 書かない・ADR 0206 の 2026-12-23 の追補 2）。雛形のタブはまだ在らないファイルなので未保存の印が
 // 付き、閉じるときは「保存しますか」を聞く。同じ名前のタブが既に開いていればそこへ切り替える。
@@ -160,8 +161,7 @@ void EditorController::accept(const OpenCustomization &)
     }
     interrupt_vim_wait_for_open();
     state_ = state_.with_composition(std::nullopt);
-    place_opened(std::move(text).value(),
-                 Document{direct, core::TextEncoding::utf8, std::nullopt});
+    place_opened(std::move(text).value(), Document{direct, core::TextEncoding::utf8, std::nullopt});
     mark_opened(OpenedAs::pinned);
 }
 
@@ -240,8 +240,8 @@ void EditorController::check_nibrc()
     const std::string bytes = text.text_range(core::Offset{0}, core::Offset{text.size_bytes()});
     const auto overlay =
         core::nibrc_overlay(bytes, state_.settings(), ex_window_state(), state_.themes());
-    const auto count = overlay.dropped > 0 ? core::DiagnosticsCount::truncated
-                                           : core::DiagnosticsCount::complete;
+    const auto count =
+        overlay.dropped > 0 ? core::DiagnosticsCount::truncated : core::DiagnosticsCount::complete;
     const std::size_t revision = state_.history().revision();
     state_ = state_.with_diagnostics(core::nibrc_diagnostics(overlay, state_.display_language()),
                                      revision, count, DiagnosticsOrigin::nibrc);

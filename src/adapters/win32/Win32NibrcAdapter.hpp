@@ -39,7 +39,8 @@ class Win32NibrcAdapter final : public application::NibrcPort
   private:
     // read と found の決めの 1 本（#2443）。置き場の列を順に読み、「無い」と答えなかった最初の
     // 置き場の位置とその読みの答え。どれも無ければ値なし。
-    using Present = std::pair<std::size_t, std::expected<core::SealedBytes, application::FileFailure>>;
+    using Present =
+        std::pair<std::size_t, std::expected<core::SealedBytes, application::FileFailure>>;
     [[nodiscard]] std::optional<Present> first_present();
 
     application::FilePort &files_;

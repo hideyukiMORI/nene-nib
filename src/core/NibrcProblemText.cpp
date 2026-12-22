@@ -10,8 +10,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -209,8 +209,8 @@ std::vector<Diagnostic> nibrc_diagnostics(const NibrcOverlay &overlay, DisplayLa
     diagnostics.reserve(overlay.issues.size());
     for (const NibrcIssue &issue : overlay.issues)
     {
-        diagnostics.push_back(Diagnostic{issue.range, issue.severity,
-                                         nibrc_problem_text(issue.problem, language)});
+        diagnostics.push_back(
+            Diagnostic{issue.range, issue.severity, nibrc_problem_text(issue.problem, language)});
     }
     return diagnostics;
 }
@@ -220,15 +220,16 @@ std::string nibrc_template(DisplayLanguage language)
     constexpr std::string_view comment = "\" ";
     constexpr std::string_view line_end = "\r\n";
     std::string text;
-    for (const UiMessage message : {UiMessage::nibrc_template_intro, UiMessage::nibrc_template_comment})
+    for (const UiMessage message :
+         {UiMessage::nibrc_template_intro, UiMessage::nibrc_template_comment})
     {
         text += comment;
         text += ui_text(message, language);
         text += line_end;
     }
     // 例の行は `:` の行に打つ字そのもの（訳さない）。
-    for (const std::string_view example : {std::string_view{"set scrolloff=5"},
-                                           std::string_view{"nnoremap <leader>w :w<CR>"}})
+    for (const std::string_view example :
+         {std::string_view{"set scrolloff=5"}, std::string_view{"nnoremap <leader>w :w<CR>"}})
     {
         text += comment;
         text += example;

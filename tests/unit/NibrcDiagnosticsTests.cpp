@@ -1,6 +1,7 @@
 // #2443: `.nibrc` の段 3a（#2200 の段 3 の前半・ADR 0206 の 2026-12-23 の追補）。F1 の操作
-// 「カスタマイズを開く」と、`.nibrc` のタブの診断（ADR 0161 の部品）。ファイルには触れない（替え玉の
-// 口 ScriptedNibrc と ScriptedFiles）。--nibrc が続けて回す。
+// 「カスタマイズを開く」と、`.nibrc` のタブの診断（ADR 0161
+// の部品）。ファイルには触れない（替え玉の 口 ScriptedNibrc と ScriptedFiles）。--nibrc
+// が続けて回す。
 #include "CaretMotion.hpp"
 #include "Diagnostic.hpp"
 #include "DiagnosticCommand.hpp"
@@ -27,12 +28,14 @@
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nenenib::tests
 {
@@ -93,6 +96,42 @@ constexpr std::string_view samples_text = "\" samples\r\n"
                                           "set scrolloff=3\r\n"
                                           "set scrolloff=4\r\n";
 
+// 1 つの言語で、問題ごとに 1 つの診断（範囲・重さ・表の行の文・問題の行の上）か。
+[[nodiscard]] bool mapped_in(const core::NibrcOverlay &overlay, core::DisplayLanguage language)
+{
+    const auto diagnostics = core::nibrc_diagnostics(overlay, language);
+    if (diagnostics.size() != overlay.issues.size())
+    {
+        return false;
+    }
+    for (std::size_t index = 0; index < diagnostics.size(); ++index)
+    {
+        const core::Diagnostic &diagnostic = diagnostics.at(index);
+        const auto &issue = overlay.issues.at(index);
+        if (diagnostic.range != issue.range || diagnostic.severity != issue.severity ||
+            diagnostic.message != core::nibrc_problem_text(issue.problem, language) ||
+            diagnostic.message.empty() ||
+            line_at(samples_text, diagnostic.range.begin.value) != issue.line)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// 見本の行 sample に、その重さの診断があるか。
+[[nodiscard]] bool diagnosed_on(const std::vector<core::Diagnostic> &diagnostics,
+                                const Sample &sample)
+{
+    return std::ranges::any_of(diagnostics,
+                               [&sample](const core::Diagnostic &diagnostic)
+                               {
+                                   return line_at(samples_text, diagnostic.range.begin.value) ==
+                                              sample.line &&
+                                          diagnostic.severity == sample.severity;
+                               });
+}
+
 // 見本の 11 行（例 1・3〜10・12）。行の番号・重さ・文（3 言語）・範囲がその行の中にあること。
 void verify_sample_diagnostics()
 {
@@ -107,44 +146,18 @@ void verify_sample_diagnostics()
                                                {10, core::DiagnosticSeverity::error},
                                                {11, core::DiagnosticSeverity::warning},
                                                {12, core::DiagnosticSeverity::warning}}};
-    const auto overlay = core::nibrc_overlay(samples_text, core::default_editor_settings(),
-                                             core::ExWindowState{});
-    for (const core::DisplayLanguage language :
-         {core::DisplayLanguage::japanese, core::DisplayLanguage::english,
-          core::DisplayLanguage::simplified_chinese})
-    {
-        const auto diagnostics = core::nibrc_diagnostics(overlay, language);
-        bool matched = diagnostics.size() == overlay.issues.size();
-        for (std::size_t index = 0; matched && index < diagnostics.size(); ++index)
-        {
-            const core::Diagnostic &diagnostic = diagnostics.at(index);
-            const auto &issue = overlay.issues.at(index);
-            matched = diagnostic.range == issue.range && diagnostic.severity == issue.severity &&
-                      diagnostic.message == core::nibrc_problem_text(issue.problem, language) &&
-                      !diagnostic.message.empty() &&
-                      line_at(samples_text, diagnostic.range.begin.value) == issue.line;
-        }
-        expect(matched, "each .nibrc problem maps to one diagnostic with the row text of the "
-                        "display language, on the line of the problem");
-    }
-    // 見本の行は 1 つずつ問題を持つ（line 11 は 12 行目に上書きされたという警告）。
+    const auto overlay =
+        core::nibrc_overlay(samples_text, core::default_editor_settings(), core::ExWindowState{});
+    expect(mapped_in(overlay, core::DisplayLanguage::japanese) &&
+               mapped_in(overlay, core::DisplayLanguage::english) &&
+               mapped_in(overlay, core::DisplayLanguage::simplified_chinese),
+           "each .nibrc problem maps to one diagnostic with the row text of the display "
+           "language, on the line of the problem");
     const auto diagnostics = core::nibrc_diagnostics(overlay, core::DisplayLanguage::english);
-    std::size_t found = 0;
-    for (const Sample &sample : expected)
-    {
-        for (const core::Diagnostic &diagnostic : diagnostics)
-        {
-            if (line_at(samples_text, diagnostic.range.begin.value) == sample.line &&
-                diagnostic.severity == sample.severity)
-            {
-                ++found;
-                break;
-            }
-        }
-    }
-    expect(found >= 10 && core::nibrc_diagnostics(overlay, core::DisplayLanguage::english)
-                                  .front()
-                                  .message.find("cursorline") != std::string::npos,
+    const auto found = std::ranges::count_if(expected, [&diagnostics](const Sample &sample)
+                                             { return diagnosed_on(diagnostics, sample); });
+    expect(found >= 10 && !diagnostics.empty() &&
+               diagnostics.front().message.find("cursorline") != std::string::npos,
            "the design samples (unknown name, on-off value, theme, key name, long left side, "
            "leader, document value, syntax, hash comment, overridden) are diagnosed on their "
            "lines");
@@ -228,12 +241,12 @@ void verify_tab_diagnostics()
     const std::string body = "set nowrap\r\nset cursorlin\r\n";
     editing.files().hold_at(std::string(direct_path), Bytes{body});
     editing.files().hold_at("C:\\work\\plain.txt", Bytes{body});
-    applied(editing.controller(), app::OpenDocument{core::FilePath::parse("C:\\work\\plain.txt").value()});
+    applied(editing.controller(),
+            app::OpenDocument{core::FilePath::parse("C:\\work\\plain.txt").value()});
     expect(counts_of(editing).errors == 0 && counts_of(editing).warnings == 0,
            "a document that is not .nibrc gets no .nibrc diagnostics");
     applied(editing.controller(), app::OpenCustomization{});
-    expect(counts_of(editing) ==
-               core::DiagnosticCounts{1, 0, core::DiagnosticsCount::complete},
+    expect(counts_of(editing) == core::DiagnosticCounts{1, 0, core::DiagnosticsCount::complete},
            "the .nibrc tab is diagnosed as soon as it opens");
     const auto jumped =
         editing.controller().apply(app::RunDiagnosticCommand{core::DiagnosticCommand::next});

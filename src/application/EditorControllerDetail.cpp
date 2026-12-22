@@ -291,7 +291,8 @@ bool untouched_untitled(const EditorState &state) noexcept
 // 3・起動画面の放置の合図 IdlePlayTick・ADR 0203 の決定 1・窓が前面に戻った知らせ WindowActivated・
 // #2226 の段 1・補完の面で選んでいる行が落ち着いた合図
 // CompletionNoteTick・#2347・起動で `.nibrc` を 1 回読む合図 ReadNibrc・ADR 0206 の決定 3・
-// #2373・`.nibrc` のタブの本文が落ち着いた合図 NibrcCheckTick・#2443）。「合図か」を決めるのはここの 1 か所 （ADR 0062
+// #2373・`.nibrc` のタブの本文が落ち着いた合図
+// NibrcCheckTick・#2443）。「合図か」を決めるのはここの 1 か所 （ADR 0062
 // の追補・#1296）。題名のダブルクリックの PinTab は使う人の操作なので合図ではない（ADR 0179 の決定
 // 4-4）。
 bool is_signal(const EditorIntent &intent) noexcept
