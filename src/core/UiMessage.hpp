@@ -766,6 +766,9 @@ enum class UiMessage : std::uint16_t
     settings_emmet_strict_description,
     settings_emmet_first_name,
     settings_emmet_first_description,
+    // 閉じタグの自動挿入の設定の行（#2419・ADR 0209 の決定 7・`features=closetag`）。
+    settings_close_tag_name,
+    settings_close_tag_description,
     // 行コメントの記号の無い言語（plain と JSON）でコメントを切り替えようとした（#2150・ADR 0165 の
     // 追補 A4-3）。操作の名前と説明は操作の群（operation_refresh_explorer_description の後ろ）。
     notice_comment_language,

@@ -689,6 +689,10 @@ records in `docs/quality/`.
   `emmetfirst` (an abbreviation with symbols before the completion list) in `features=` choose (#2366).
   *New in 1.5.0*: numbering modifiers `$@-` (backwards), `$@N` (from N) and `$@-N` give upstream's numbers
   (`li.item$@-*3` → `item3` `item2` `item1`, #2426).
+  *New in 1.5.0*: in Basic mode, in HTML, XML and the HTML parts of PHP, typing `>` at the end of an opening tag
+  adds its closing tag after the caret, and `</` fills in the name of the nearest open tag; one `Ctrl+Z` takes back
+  only the added text, and `closetag` in `features=` turns it off (#2419,
+  [ADR 0209](docs/adr/0209-closing-tags-are-decided-by-one-pure-function-and-recorded-as-inserted-text.md)).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,

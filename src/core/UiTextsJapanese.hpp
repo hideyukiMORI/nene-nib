@@ -804,6 +804,10 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_emmet_first_name, "補完より Emmet を先に"},
     {UiMessage::settings_emmet_first_description,
      "補完の一覧が出ているとき、記号を含む省略記法（ul>li など）の後の Tab を Emmet の展開にする"},
+    {UiMessage::settings_close_tag_name, "閉じタグを自動で入れる"},
+    {UiMessage::settings_close_tag_description,
+     "HTML・XML・PHP で、> でタグを打ち終えたら閉じタグを入れ、</ "
+     "を打ったら閉じていないタグの名前を補う"},
     {UiMessage::notice_comment_language, "この言語にはコメントの記号がありません"},
     {UiMessage::notice_comment_too_large, "コメントにした結果は {0} までです"},
     {UiMessage::notice_text_drop_too_large, "文字を落とした結果は {0} までです"},
