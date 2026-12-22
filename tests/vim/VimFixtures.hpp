@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 8f2406b4b4991a2f0d38aca8d5c4eacef0bcce6c9d6653729b6d796ad598b200 / 7911 fixtures
+// fixtures.json: sha256 37166554cc48f685621d94bb695119637c0122b2073f132dfb7dcda93f60c300 / 7923 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7911> vim_fixtures{{
+constexpr std::array<VimFixture, 7923> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7890,8 +7890,8 @@ constexpr std::array<VimFixture, 7911> vim_fixtures{{
     {"ex-sort-o-octal", "0o17\n017\n18\n9\nz\n-07\n0x7", ":sort o<CR>", "z\n-07\n0o17\n9\n0x7\n18\n017", 1, 1, "", "", std::nullopt},
     {"ex-sort-b-binary", "-0b11\n2\n0b101\nx1\n0B10\n0b2\n0x1", ":sort b<CR>", "2\n-0b11\n0b2\n0x1\nx1\n0B10\n0b101", 1, 1, "", "", std::nullopt},
     {"ex-sort-f-float", "1.5\n-2e3\nabc\n +3\n\ninf\n-inf\n0x1p3\n1e999\n-1e999\n1e-400\n.5\n1.\n+-2\n++4", ":sort f<CR>", "-inf\n-1e999\n\n-2e3\n+-2\nabc\n1e-400\n.5\n1.\n1.5\n +3\n++4\n0x1p3\ninf\n1e999", 1, 1, "", "", std::nullopt},
-    {"ex-sort-two-formats-refused", "b\na", ":sort nx<CR>", "b\na", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}},
-    {"ex-sort-unknown-flag-refused", "b\na", ":sort z<CR>", "b\na", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}},
+    {"ex-sort-two-formats-refused", "b\na", ":sort nx<CR>", "b\na", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}, std::nullopt, VimChangeFixture{false, false, true}},
+    {"ex-sort-unknown-flag-refused", "b\na", ":sort z<CR>", "b\na", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}, std::nullopt, VimChangeFixture{false, false, true}},
     {"ex-sort-comment-after-flags", "b\na", ":sort i \"note<CR>", "a\nb", 1, 1, "", "", std::nullopt},
     {"ex-sort-pattern-skips-match", "a2\nb1\nc3\nnone", ":sort /./<CR>", "b1\na2\nc3\nnone", 1, 1, "", "", std::nullopt},
     {"ex-sort-pattern-r-uses-match", "x b2\ny a1\nz c3\nnone", ":sort /[a-z]\\d/ r<CR>", "none\ny a1\nx b2\nz c3", 1, 1, "", "", std::nullopt},
@@ -7904,8 +7904,8 @@ constexpr std::array<VimFixture, 7911> vim_fixtures{{
     {"ex-sort-pattern-follows-ignorecase", "B2\na1\nb1", ":sort /b/<CR>", "a1\nb1\nB2", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set ic"},
     {"ex-sort-pattern-ignores-smartcase", "B2\na1\nb1", ":sort /B/<CR>", "a1\nb1\nB2", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set ic scs"},
     {"ex-sort-pattern-case-sensitive", "B2\na1\nb1", ":sort /b/<CR>", "B2\na1\nb1", 1, 1, "", "", std::nullopt},
-    {"ex-sort-second-pattern-refused", "b2\na1", ":sort /\\d/ /x/<CR>", "b2\na1", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}},
-    {"ex-sort-open-pattern-refused", "b2\na1", ":sort /\\d<CR>", "b2\na1", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}},
+    {"ex-sort-second-pattern-refused", "b2\na1", ":sort /\\d/ /x/<CR>", "b2\na1", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}, std::nullopt, VimChangeFixture{false, false, true}},
+    {"ex-sort-open-pattern-refused", "b2\na1", ":sort /\\d<CR>", "b2\na1", 2, 1, "", "", VimViewportFixture{10, 1, 2, 1, 1, 5}, std::nullopt, VimChangeFixture{false, false, true}},
     {"ex-sort-undo-keeps-caret-inside", "z\nc\nb\na\ny", "3G$:2,4sort<CR>u", "z\nc\nb\na\ny", 3, 1, "", "", std::nullopt},
     {"ex-sort-undo-keeps-caret-below", "z\nc\nb\na\ny", "5G:2,4sort<CR>u", "z\nc\nb\na\ny", 5, 1, "", "", std::nullopt},
     {"ex-sort-undo-first-changed-line", "q\nw\nc\nb\n  a\nx\ny", ":4,6sort<CR>u", "q\nw\nc\nb\n  a\nx\ny", 4, 1, "", "", std::nullopt},
@@ -7918,11 +7918,23 @@ constexpr std::array<VimFixture, 7911> vim_fixtures{{
     {"ex-sort-unique-drops-tail-marks", "a\na\nb\nc\nd\ne", "2Gma3Gmb5Gmc:1,4sort u<CR>'c", "a\nb\nc\nd\ne", 4, 1, "", "", std::nullopt},
     {"ex-sort-unique-drops-mark-at-cut", "a\na\nb\nc\nd\ne", "3Gmb:1,4sort u<CR>'b", "a\nb\nc\nd\ne", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}},
     {"ex-sort-visual-range", "c\nb\na\nd", "Vjj:sort<CR>", "a\nb\nc\nd", 1, 1, "", "", std::nullopt},
-    {"ex-sort-crlf-free-tabs", "a\tb\na b\na", ":sort<CR>", "a\na\tb\na b", 1, 1, "", "", std::nullopt},
+    {"ex-sort-tab-sorts-before-space", "a\tb\na b\na", ":sort<CR>", "a\na\tb\na b", 1, 1, "", "", std::nullopt},
     {"ex-sort-dot-repeat-is-not-sort", "b\na\nd\nc", ":sort<CR>x.", "\nb\nc\nd", 1, 1, "a", "v", std::nullopt},
     {"ex-sort-abbreviation-sor", "b\na", ":sor<CR>", "a\nb", 1, 1, "", "", std::nullopt},
     {"ex-sort-u-dot-mark-blank-lines", "\n\na", ":sort u<CR>G`.", "\na", 1, 1, "", "", std::nullopt},
     {"ex-sort-u-dot-mark-with-range", "x\n\n\na\ny", ":2,4sort u<CR>G`.", "x\n\na\ny", 2, 1, "", "", std::nullopt},
+    {"ex-sort-n-dash-without-digits", "x-\ny\n1", ":sort n<CR>", "y\nx-\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-x-dash-without-digits", "x-\ny\n1", ":sort x<CR>", "y\nx-\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-o-dash-without-digits", "x-\ny\n1", ":sort o<CR>", "y\nx-\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-b-dash-without-digits", "x-\ny\n1", ":sort b<CR>", "y\nx-\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-undo-unique-keeps-caret-below", "q\nb\nb\na\nx\ny", "5G:1,4sort u<CR>u", "q\nb\nb\na\nx\ny", 5, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, true, false}},
+    {"ex-sort-undo-unique-caret-to-first-change", "x\ny\na\nb\nb", ":3,5sort u<CR>u", "x\ny\na\nb\nb", 5, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, true, false}},
+    {"ex-sort-one-line-skips-bad-flag", "b\na", ":1sort z<CR>", "b\na", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, false, false}},
+    {"ex-sort-f-double-sign-is-zero", "1\n--5\n-2\n0x-5", ":sort f<CR>", "-2\n--5\n0x-5\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-r-without-pattern", "b\na", ":sort r<CR>", "a\nb", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-pattern-matches-nothing", "b\na", ":sort /zzz/<CR>", "b\na", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, false, true}},
+    {"ex-sort-f-huge-decimal-is-infinite", "1\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n-1", ":sort f<CR>", "-1\n1\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-f-tiny-hex-is-zero", "1\n0x1p-99999\n-1", ":sort f<CR>", "-1\n0x1p-99999\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
 }};
 } // namespace nenenib::tests
 // clang-format on

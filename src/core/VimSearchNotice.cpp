@@ -198,6 +198,8 @@ DisplayText vim_search_message(const VimSearchNotice &notice)
         return not_found_message(notice.pattern, global_every_line_prefix);
     case VimSearchNoticeKind::not_supported:
         return message_of("Not supported");
+    case VimSearchNoticeKind::invalid_argument:
+        return message_of("E474: Invalid argument");
     case VimSearchNoticeKind::move_into_itself:
     case VimSearchNoticeKind::nothing_in_register:
     case VimSearchNoticeKind::lines_moved:

@@ -368,7 +368,7 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 - After `:g/find/m$`, Vim's `'.` (last change) points at the original place of the last moved line; Nib points at the first moved line. With `:g/find/>`, the column of a mark on a re-indented line can differ from Vim.
 - Nib refuses a command joined after `:retab` with `|`. `:retab x` gives E474 (Vim gives E475). Nib refuses `:retab` inside `:g`.
 - Vim's `'[` `']` marks (the ends of the last changed text) do not exist yet.
-- Nib refuses a command joined after `:sort` with `|`, `:sort l` (locale order) and `:sort` inside `:g`. Every flag error gives E474 (Vim also gives E475 and E654). Vim makes an empty undo step even for a flag error and does not read the flags of a one-line range; Nib reports the flag error first and makes no undo step. Lines with NaN (`nan`) under `f` sort where `-inf` sorts in Nib.
+- Nib refuses a command joined after `:sort` with `|`, `:sort l` (locale order) and `:sort` inside `:g`. Every flag error gives E474 (Vim also gives E475 and E654). Lines with NaN (`nan`) under `f` sort where `-inf` sorts in Nib.
 - Nib refuses a command joined after `:k` `:ma` `:go` `:ce` `:ri` `:le` `:r` with `|`. Nib also refuses `:go` and `:r` inside `:g`.
 - `:go` counts the bytes of the text from the start. Unlike Vim, it does not count the line breaks of the saved form (`:set ff=`).
 - `:r` refuses a bare `:r` and `:r !{cmd}`. A file larger than 64 MiB cannot be read in yet (Nib shows a one-line notice).

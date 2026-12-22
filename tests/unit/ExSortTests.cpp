@@ -14,10 +14,12 @@
 #include "ExSortKey.hpp"
 #include "ExSortOptions.hpp"
 #include "Offset.hpp"
+#include "SaveDocument.hpp"
 #include "Scopes.hpp"
 #include "Selection.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
+#include "TextEncoding.hpp"
 #include "VimEditorView.hpp"
 #include "VimReplaceRange.hpp"
 #include "VimStep.hpp"
@@ -55,6 +57,13 @@ using nenenib::core::ExSortKey;
 {
     const auto parsed = core::lines_command(text);
     return parsed.has_value() && !parsed.value().has_value() && parsed.value().error() == failure;
+}
+
+// 字面の誤り（Vim の E475 E474 E654）は失敗にせず印を立てる（断るのは範囲を解いた engine）。
+[[nodiscard]] bool marked_invalid(std::string_view text)
+{
+    const auto sort = sort_of(text).sort;
+    return sort.has_value() && sort.value().invalid;
 }
 
 void verify_sort_names()
@@ -108,14 +117,11 @@ void verify_sort_patterns()
 
 void verify_sort_failures()
 {
-    expect(sort_fails("sort z", ExFailure::invalid_argument) &&
-               sort_fails("sort nx", ExFailure::invalid_argument) &&
-               sort_fails("sort n f", ExFailure::invalid_argument) &&
-               sort_fails("sort nn", ExFailure::invalid_argument) &&
-               sort_fails("sort /a/ /b/", ExFailure::invalid_argument) &&
-               sort_fails("sort /a", ExFailure::invalid_argument) &&
-               sort_fails("sort 1", ExFailure::invalid_argument),
-           "Vim's E475 E474 E654 are E474 in Nib");
+    expect(marked_invalid("sort z") && marked_invalid("sort nx") && marked_invalid("sort n f") &&
+               marked_invalid("sort nn") && marked_invalid("sort /a/ /b/") &&
+               marked_invalid("sort /a") && marked_invalid("sort 1") &&
+               !marked_invalid("sort n /a/ i"),
+           "Vim's E475 E474 E654 are marked for the engine to refuse");
     expect(sort_fails("sort l", ExFailure::unsupported_argument) &&
                sort_fails("sort i | p", ExFailure::unsupported_argument) &&
                sort_fails("sort \\a\\", ExFailure::unsupported_argument) &&
@@ -151,6 +157,41 @@ void verify_sort_notices()
            "dropping more than 'report' lines says so");
     vim_normal(controller, "u");
     expect(whole_vim_body(controller) == "c\nc\nc\nc\nb", "one u brings the lines back");
+    expect(notice_of(controller, ":1sort z<CR>").empty(),
+           "a one-line range returns before Vim reads the flags");
+}
+
+// 改行の形と最後の改行は fixture（-es の Vim は LF だけ）にできないので、保存で確かめる。
+void verify_sort_line_endings()
+{
+    Editing crlf;
+    open_vim_document(crlf, "c\r\nb\r\na\r\n");
+    vim_normal(crlf.controller(), ":sort<CR>");
+    static_cast<void>(
+        crlf.controller().apply_frame(app::SaveDocument{sample_path(), core::TextEncoding::utf8}));
+    expect(crlf.files().written() == "a\r\nb\r\nc\r\n",
+           "a CRLF document keeps its line ending and final newline");
+    Editing final_newline;
+    open_vim_document(final_newline, "c\nb\na\n");
+    vim_normal(final_newline.controller(), ":sort<CR>");
+    expect(whole_vim_body(final_newline.controller()) == "a\nb\nc\n",
+           "sorting the whole document keeps its final newline");
+}
+
+// NaN は Vim の比べ方では順が決まらない（qsort しだい）ので、Nib は数の無い行と同じく一番前に
+// 置く（決めた順・ADR 0168 の 2026-12-22 の追補）。
+void verify_sort_nan()
+{
+    Editing editing;
+    open_vim_document(editing, "1\nnan\n-5");
+    vim_normal(editing.controller(), ":sort f<CR>");
+    expect(whole_vim_body(editing.controller()) == "nan\n-5\n1", "NaN sorts first under :sort f");
+    // NUL は fixture の本文に書けない。Vim は NL として持ち、strtod が空白として飛ばす（実測）。
+    Editing nul;
+    open_vim_document(nul, std::string{"3\n"} + '\0' + "2\n1");
+    vim_normal(nul.controller(), ":sort f<CR>");
+    expect(whole_vim_body(nul.controller()) == std::string{"1\n"} + '\0' + "2\n3",
+           "a leading NUL is a blank to :sort f");
 }
 
 // 番号 n の行（`row 0000123` の後ろを x で埋めた 31 バイト）。
@@ -198,6 +239,8 @@ void verify_ex_sort()
     verify_sort_patterns();
     verify_sort_failures();
     verify_sort_notices();
+    verify_sort_line_endings();
+    verify_sort_nan();
     verify_large_sort();
 }
 } // namespace nenenib::tests

@@ -127,6 +127,12 @@ option_read(ExSortOptions &options, std::size_t &formats, std::string_view text,
     while (at < text.size() && text[at] != '"')
     {
         const auto next = option_read(options, formats, text, at);
+        // 字面の誤りは engine が断る（範囲が 1 行なら Vim は読まずに返る）。
+        if (!next && next.error() == ExFailure::invalid_argument)
+        {
+            options.invalid = true;
+            return formats;
+        }
         if (!next)
         {
             return std::unexpected(next.error());
@@ -160,7 +166,7 @@ std::expected<ExLinesRequest, ExFailure> sort_argument(std::string_view text)
     // 数の種類は 1 つだけ（Vim の E474）。
     if (formats.value() > 1)
     {
-        return std::unexpected(ExFailure::invalid_argument);
+        options.invalid = true;
     }
     request.sort = std::move(options);
     return request;

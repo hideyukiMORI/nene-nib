@@ -236,9 +236,11 @@ using IntegerKey = std::pair<bool, std::int64_t>;
     {
         ++at;
     }
+    // 数字の無い行でも、行の終わりが `-` なら Vim は 1 字戻って `-` から読むので「数 0 の行」になる
+    // （`x-` は数の無い行より後ろ・#2436 のレビュー 1）。
     if (at == text.size())
     {
-        return IntegerKey{false, 0};
+        return IntegerKey{text.ends_with('-'), 0};
     }
     const bool negative = at > 0 && text[at - 1] == '-';
     const std::uint64_t magnitude =
@@ -254,8 +256,9 @@ using IntegerKey = std::pair<bool, std::int64_t>;
 
 [[nodiscard]] bool is_c_space(char letter) noexcept
 {
+    // NUL は Vim のメモリでは NL なので、strtod は空白として飛ばす（#2436 のレビュー）。
     return letter == ' ' || letter == '\t' || letter == '\n' || letter == '\v' || letter == '\f' ||
-           letter == '\r';
+           letter == '\r' || letter == '\0';
 }
 
 [[nodiscard]] std::string_view skipped_blanks(std::string_view text) noexcept
@@ -303,6 +306,12 @@ using IntegerKey = std::pair<bool, std::int64_t>;
     if (hex)
     {
         number.remove_prefix(2);
+    }
+    // strtod は符号の後（と 0x の後）にもう 1 つの符号を読まないので 0。from_chars は先頭の `-` を
+    // 読むので、ここで断つ（`--5` `0x-5` は 0・#2436 のレビュー 4）。
+    if (number.starts_with('-'))
+    {
+        return 0.0;
     }
     double value = 0.0;
     const auto [end, failure] =
@@ -475,7 +484,9 @@ using SortPass = std::pair<std::vector<std::size_t>, bool>;
 {
     const TextBuffer &text = view.text;
     const std::size_t caret = text.line_containing(view.selection.caret).value;
-    if (caret + 1 >= first && caret <= first + kept.size())
+    // Vim の u_undoredo は戻した後の範囲（元の行の数）の中のキャレットを残し、外なら上から最初に
+    // 違う行へ置く（比べるのは短い方の行の数まで・#2436 のレビュー 2）。
+    if (caret + 1 >= first && caret <= first + lines.size())
     {
         return view.selection.caret;
     }
@@ -484,7 +495,7 @@ using SortPass = std::pair<std::vector<std::size_t>, bool>;
     {
         ++changed;
     }
-    const std::size_t line = changed < kept.size() ? first + changed : first;
+    const std::size_t line = changed < lines.size() ? first + changed : first;
     return vim_first_non_blank(text, text.line_start(LineNumber{line}));
 }
 
@@ -663,6 +674,13 @@ VimStep ex_sorted(const VimState &state, const VimEditorView &view, const ExLine
         return VimStep{ex_rested(state), VimNoEffect{}};
     }
     const ExSortOptions options = request.sort.value_or(ExSortOptions{});
+    // 旗の誤りは Vim が u_save の後に断るので、本文を変えない単位を作る（#2436 のレビュー 3）。
+    if (options.invalid)
+    {
+        return change_noted(ex_noticed(state, notice_of(VimSearchNoticeKind::invalid_argument),
+                                       VimRepeatFailure::refused),
+                            VimChange::saved_only);
+    }
     const auto pattern = sort_pattern(state, view, options);
     if (!pattern)
     {
