@@ -45,6 +45,15 @@
 - move した後の `TextBuffer` と `EditHistory` は束が null になり、読むと落ちる（前の版でも move した後の値は欄と列が食い違っていた・tidy の `bugprone-use-after-move` が使う所を止める・レビュー V-1481 の L3）。
 - 行の長さに比例する分（行頭から桁を歩く O(桁)・巨大な行の全角と Tab の塊を歩く分・frame の行の写し）は #1451 に残す。
 
+## 追補（2026-12-22・#2384）件は単位の列の形を共有で持てる
+
+単位を組んだ編集の列の形（`std::shared_ptr<const EditTrace>`・ADR 0148 の 2026-12-17 の追補の 4）を件に持たせた。列の単位の件だけを `TracedUnit`（`HistoryUnit` を基底に持ち `std::shared_ptr<const EditTrace> trace` を足した型・仮想関数なし）で 1 回の `make_shared` で作り、ふつうの件は `HistoryUnit` のまま。見分けは `HistoryUnit` の印の欄の後ろの詰め物に置いた `bool traced` で、件の大きさは変わらない（2026-12-22 の最初の形は `HistoryUnit` に `shared_ptr` の欄を足し、打鍵の道の件が 16 バイト大きくなって `nib_probe_expectations` の予算（`keystroke-cost ordinary-1000-lines`・`lsp-diagnostics-100` が +1024 バイト = 64 打鍵 × 16 バイト）を越えた・予算は動かさない・QLT-010）。採用案 `docs/design/2026-12-22-history-unit-edit-list.md` の案 C の段 1（#2364）。
+
+1. **列は件と一緒に共有する。** 列は不変で、件の写し（塊の列の共有・`kept_with`）では参照だけが写る。`sealed` `undone` `redone` `revised_beyond` は件を変えないので列も付いたまま。同じ位置へ別の単位を積む（redo の枝を捨てる）と前の件ごと列も見えない。古い履歴の値は前の列を持ったまま。
+2. **列を持つのは新しい単位を開いた件だけ。** `pushed(edit, boundary, change, trace)` と `pushed(edit, boundary, text, trace)` は、前の単位へ畳んだら（`coalesce` `absorb`）畳んだ件に列を持たせない（前の件の列も捨てる）。`bridged` が延ばした編集も持たない。読む口は `undo_trace()` `redo_trace()`（`undo()` `redo()` と同じ件の列・無ければ空）。
+3. **打鍵の道の件は 1 バイトも大きくしない。** ふつうの件は `HistoryUnit` のまま（`traced` は詰め物の中）で、件の `make_shared` は 1 回のまま。列は `EditHistory::undo_trace` `redo_trace` が印を見て `TracedUnit` へ引き戻して O(1) で返す（探しは無い）。`undo()` `redo()` の `Edit` の意味・`restore`・`revision()`・`content_position()`・空の単位は変えない。列の単位へ打鍵が畳まれて差し引きで元の形に戻った単位は列を持たず、`u` `Ctrl-r` のもう 1 つの枠は畳んだ 1 区間で写す（2026-12-17 より前の答え・打鍵の道で本文を比べ直さない・#2364 の段 2 で直す・ADR 0148 の 2026-12-17 の追補の 4）。
+4. 強制: `--edit-history-property` の `verify_trace_travels_with_unit`（戻す・やり直す・封じる・改訂番号の引き上げ・塊の境を通っても同じ列）と `verify_trace_replaced_and_folded`（同じ位置へ積み直すと前の列は見えない・`coalesce` `absorb` で畳んだ件と `bridged` が延ばした件は列を持たない）。
+
 ## 却下した選択肢
 
 - **B: hot path の写しを `&&` 版（`std::move(state_).with_*`）に寄せる。** 型は変えずに済むが、変える所が意図の経路に散らばって守りにくい。`pushed` と `sealed` の O(件数) も残る。

@@ -11,6 +11,7 @@
 #include "VimNumberedRegisters.hpp"
 #include "VimRegister.hpp"
 #include "VimRegisterKind.hpp"
+#include "VimRegisterText.hpp"
 #include "VirtualColumn.hpp"
 
 #include <algorithm>
@@ -190,6 +191,21 @@ void append_register(std::vector<std::string> &lines, std::string_view names, ch
     lines.push_back(register_line(name, register_type(value.kind), register_content(value)));
 }
 
+// 読むだけのレジスタ（`.` `:` `%` `/`）の 1 行（Vim の ex_display の dis_msg・1 行の桁で切る）。
+// 本文が空でも足す（Vim は値があれば出す）。
+void append_spoken(std::vector<std::string> &lines, std::string_view names, char name,
+                   std::string_view text)
+{
+    if (!names.empty() && names.find(name) == std::string_view::npos)
+    {
+        return;
+    }
+    std::ptrdiff_t budget = static_cast<std::ptrdiff_t>(vim_view_columns) - message_margin;
+    std::string content;
+    append_clipped(content, text, budget);
+    lines.push_back(register_line(name, 'c', std::move(content)));
+}
+
 // 行の中身（Vim の mark_line）。先頭の空白と Tab を飛ばし、累計の桁が limit に届く字の手前で切る。
 [[nodiscard]] std::string marked_line(const TextBuffer &text, LineNumber line, std::size_t limit)
 {
@@ -275,7 +291,7 @@ void append_multibyte(std::string &out, char32_t value)
 } // namespace
 
 std::vector<std::string> vim_register_lines(const VimState &state, std::string_view names,
-                                            bool clipboard)
+                                            bool clipboard, std::string_view file_name)
 {
     std::vector<std::string> lines;
     append_register(lines, names, '"', state.unnamed_register.value());
@@ -295,13 +311,21 @@ std::vector<std::string> vim_register_lines(const VimState &state, std::string_v
         append_register(lines, names, '*', state.clipboard.value());
         append_register(lines, names, '+', state.clipboard.value());
     }
-    if (state.last_command_line != nullptr &&
-        (names.empty() || names.find(':') != std::string_view::npos))
+    if (state.last_insert != nullptr)
     {
-        std::ptrdiff_t budget = static_cast<std::ptrdiff_t>(vim_view_columns) - message_margin;
-        std::string content;
-        append_clipped(content, *state.last_command_line, budget);
-        lines.push_back(register_line(':', 'c', std::move(content)));
+        append_spoken(lines, names, '.', vim_inserted_text(*state.last_insert));
+    }
+    if (state.last_command_line != nullptr)
+    {
+        append_spoken(lines, names, ':', *state.last_command_line);
+    }
+    if (!file_name.empty())
+    {
+        append_spoken(lines, names, '%', file_name);
+    }
+    if (state.last_search.has_value())
+    {
+        append_spoken(lines, names, '/', state.last_search.value().text());
     }
     return lines;
 }

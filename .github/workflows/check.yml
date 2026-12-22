@@ -77,8 +77,8 @@ jobs:
     runs-on: windows-2022
     # #1752: Release の全 target のビルドだけで 25〜44 分かかり、45 分で切れた。待つ時間だけを上げる。
     # #2390: 1 か月後は 67〜89 分で、90 分でも切れた。縮める調べは #1753。tidy を外した形は 17〜21 分（#2393）。
-    # 上限は入った後の実績を見てから別の Issue で下げる。
-    timeout-minutes: 180
+    # #2424: 新しい形の実績は 7 回で 23〜29 分。上限は最長の約 2 倍。
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -143,7 +143,7 @@ jobs:
   tidy:
     name: tidy (${{ matrix.shard }})
     runs-on: windows-2022
-    timeout-minutes: 180
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

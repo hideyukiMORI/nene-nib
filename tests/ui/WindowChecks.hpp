@@ -88,6 +88,11 @@ void verify_quick_fix_key();
 void verify_comment_key();
 // FullscreenWindowTests.cpp（#2234・ADR 0199 の 2026-12-10 の追補・F11 と全画面の出入り）。
 void verify_fullscreen_window();
+// TextFormatHandTests.cpp（#2370・仮の renderer の書式の箱を本物へ渡す判定）
+void verify_text_format_handoff();
+// PanelFormatTests.cpp（#2370 の 2 本目・面の書式はその面を最初に描くときに作る・--text-formats
+// で回す）
+void verify_panel_formats();
 // 通常モードの Windows の標準の鍵（Ctrl+N・Ctrl+Shift+Z・Ctrl / Shift+Insert・Shift+Delete・D82・
 // #1395）。
 void verify_standard_keys();
@@ -123,5 +128,8 @@ void verify_language_texts();
 // 2 枠の境界の押し・ドラッグ・Esc・ダブルクリック・全面プレビューの間の押し（ADR 0148 の
 // 2026-11-22 の追補の決定 3・#1941）。窓は作らない。
 void verify_split_presses();
+// TabDragPressTests.cpp（#2437・ADR 0056 の 2026-12-22 の追補）。帯のタブのドラッグの押し・
+// しきい値・入れ替え・帯の端の送り・Esc・離し。窓は作らない。
+void verify_tab_drag_presses();
 void verify_pane_emphasis_paint();
 } // namespace nenenib::tests::ui

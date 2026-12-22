@@ -42,7 +42,7 @@ void Direct2DRenderer::draw_context_menu(const application::EditorFrame &frame, 
     const auto &view = frame.context_menu.value();
     ContextMenuPainter painter(
         *context_.Get(), *brush_.Get(),
-        ContextMenuText{dwrite_.Get(), command_format_.Get(), key_format_.Get(), dpi_},
+        ContextMenuText{formats_.factory.Get(), formats_.command.Get(), formats_.key.Get(), dpi_},
         context_menu_layouts_);
     const auto widths = painter.measure(view);
     context_menu_layout_ = core::context_menu_layout(

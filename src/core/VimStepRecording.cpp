@@ -7,7 +7,9 @@
 #include "VimRegisterTarget.hpp"
 #include "VimRegisterText.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -49,6 +51,15 @@ using detail::visual_operated_mode;
 using detail::waits_for_leader;
 using detail::wanted_column_of;
 
+namespace
+{
+// 録画の書き先の番号（`q{0-9}` と `q"`・#769）。`"` は番号 0。ほかの名前は値なし。
+[[nodiscard]] std::optional<std::size_t> recorded_number(char32_t name) noexcept
+{
+    return name == U'"' ? std::optional<std::size_t>{0} : vim_numbered_index(name);
+}
+} // namespace
+
 namespace detail
 {
 // ---------------------------------------------------------------- マクロ（ADR 0046）
@@ -64,13 +75,14 @@ namespace detail
 }
 
 // `q{a-z}` は新しい録画、`q{A-Z}` は追記の録画（決定 2）。`q{0-9}` はその数字へ録る（追記なし・
-// ADR 0050 の決定 6）。ほかの鍵（`q-` を含む）はビープして何もしない。
-// モードと欲しい列はそのまま（VISUAL の `q` も同じ）。
+// ADR 0050 の決定 6）。`q"` は `q0` と同じ（Vim の stuff_yank は `"` を番号 0
+// へ書き、無名の指す先を 戻す・#769）で、名前は `"` のまま持つ（`recording @"`）。ほかの鍵（`q-`
+// を含む）はビープして何も しない。モードと欲しい列はそのまま（VISUAL の `q` も同じ）。
 [[nodiscard]] VimStep started_macro(const VimState &state, const VimKey &key)
 {
     VimState next = finished_input_wait(state);
     const char32_t name = macro_name_of(key).value_or(char32_t{});
-    if (vim_numbered_index(name).has_value())
+    if (recorded_number(name).has_value())
     {
         next.macro_recording =
             VimMacroRecording{static_cast<char>(name), VimRecordedKeys::from({}), false};
@@ -120,7 +132,7 @@ namespace
         keys.pop_back();
     }
     const std::string text = vim_register_text(keys);
-    const auto numbered = vim_numbered_index(static_cast<char32_t>(recording.name));
+    const auto numbered = recorded_number(static_cast<char32_t>(recording.name));
     if (numbered.has_value())
     {
         next.numbered.registers.at(numbered.value()) =
@@ -162,11 +174,14 @@ namespace
 {
 // 再生するレジスタの選択（ADR 0048 の決定 6・ADR 0050 の決定 5・6）。名前 → 選択は `"` と同じ
 // register_selection_of で解く（a〜z・A〜Z・`"`・`0`〜`9`・`-`・`+` `*`・ADR 0051 の
-// 決定 5）。`_` はレジスタを持たないので名前にならない。
+// 決定 5・`:` `.`・#769）。`_` はレジスタを持たないので名前にならない。`%` は Vim の do_execreg が
+// E354 で断る。`/` は Vim の get_yank_register が名前の無い番号 0 に読み替えるので `"0` を流す
+// （`yl/x<CR>@/` は `"0` を実行する・#769 の実測）。
 [[nodiscard]] std::optional<VimRegisterSelection> replayed_selection(char32_t name)
 {
-    const auto selection = register_selection_of(name);
-    if (!selection.has_value() || selection.value().target == VimRegisterTarget::black_hole)
+    const auto selection = register_selection_of(name == U'/' ? U'0' : name);
+    if (!selection.has_value() || selection.value().target == VimRegisterTarget::black_hole ||
+        selection.value().target == VimRegisterTarget::file_name)
     {
         return std::nullopt;
     }
@@ -233,8 +248,9 @@ namespace detail
         return escaped_or_refused(state, key);
     }
     next.last_macro = selection.value().name;
+    // `"%` は再生しない（replayed_selection）ので文書の名前は読まない。
     std::vector<VimKey> keys =
-        replayed_register_keys(register_read(state, selection), selection.value().target);
+        replayed_register_keys(register_read(state, {}, selection), selection.value().target);
     if (keys.empty())
     {
         return failed(VimStep{std::move(next), VimNoEffect{}}, VimRepeatFailure::refused);
@@ -658,7 +674,7 @@ namespace
 // 本文を記録する（Vim の redo も Tab のまま・`.` で桁から数え直す・fixture
 // soft-tab-register-tab-dot・#1991 のレビュー m2）。
 [[nodiscard]] std::string inserted_register_text(const VimState &before, const VimEffect &effect,
-                                                 const VimKey &key)
+                                                 const VimKey &key, std::string_view file_name)
 {
     if (const auto *const inserted = std::get_if<VimInsertAt>(&effect))
     {
@@ -672,13 +688,13 @@ namespace
     {
         return {};
     }
-    return register_read(before, register_selection_of(character->code)).text;
+    return register_read(before, file_name, register_selection_of(character->code)).text;
 }
 
 [[nodiscard]] std::vector<VimKey> typed_keys_of(const VimState &before, const VimEffect &effect,
-                                                const VimKey &key)
+                                                const VimKey &key, std::string_view file_name)
 {
-    const std::string body = inserted_register_text(before, effect, key);
+    const std::string body = inserted_register_text(before, effect, key, file_name);
     std::vector<VimKey> keys;
     for (Offset at{0}; at.value < body.size(); at = next_code_point(body, at))
     {
@@ -717,6 +733,29 @@ namespace
         record = appended(std::move(record), std::move(one));
     }
     return record;
+}
+
+// 矢印で区切った後に記録を `i` から取り直した鍵か（restarted_insert を通った道・#769）。取り直した
+// なら `".` が除く頭は `i` の 1 鍵。restarting は取り直しの道を通った枝か（待ちを開く鍵・補完の鍵・
+// 移動でない打鍵）。
+[[nodiscard]] VimState restart_noted(const VimState &before, VimState next, bool restarting)
+{
+    if (restarting && arrow_pending(before))
+    {
+        next.insert_record_from = restarted_insert().keys.size();
+    }
+    return next;
+}
+
+// INSERT を離れる鍵の前の記録から、INSERT へ入った鍵（頭の from 個）を除いた `".` の鍵（#769）。
+// 記録の鍵は 1 回だけ写し、頭を消す。
+[[nodiscard]] std::shared_ptr<const std::vector<VimKey>> inserted_of(const VimRepeatRecord &record,
+                                                                     std::size_t from)
+{
+    std::vector<VimKey> keys = record.keys.owned_keys();
+    keys.erase(keys.begin(),
+               keys.begin() + static_cast<std::ptrdiff_t>(std::min(from, keys.size())));
+    return std::make_shared<const std::vector<VimKey>>(std::move(keys));
 }
 
 // 何も消せない消す鍵と行の端で動かない矢印（ビープ）は記録を変えない（#1093・#1136）。区切った
@@ -799,34 +838,16 @@ completion_kept(const VimState &before, const VimRepeatRecord &record, const Vim
     return kept;
 }
 
-// INSERT の記録（決定 4）。Esc で 1 つの変更として確定する。区切った後に何も打たずに Esc すれば
-// 記録は区切る前のまま（`ix<Left><Esc>.` は `x` を・`vlcZ<Home><Esc>.`
-// は大きさごと繰り返す・#1137）。 VISUAL から入った挿入は記録を持たないので、確定もしない（決定
-// 5）。 `Ctrl-r {name}` は鍵ではなく入れた本文を記録する（Vim の redo も本文・oracle
-// で実測・#1040）。
-[[nodiscard]] VimState insert_recording(const VimState &before, VimState next,
-                                        const VimEffect &effect, VimKey key)
+// 待ちの外の INSERT の鍵の記録（insert_recording の続き）。next.recording は鍵の前の記録で、
+// 鍵の後の記録か、Esc・`Ctrl-o` なら直前の変更と `".` の本文（#769）にする。
+[[nodiscard]] VimState typed_insert(const VimState &before, VimState next, const VimEffect &effect,
+                                    VimKey key)
 {
-    const bool fresh = restarts_recording(before, next, effect, key);
-    if (!before.recording.has_value() && !fresh)
+    if (!next.recording.has_value())
     {
         return next;
     }
-    // 始め直した後の最初の打鍵は `1i` から取り直し（arrow_pending が真なので restarted_insert を
-    // 通る）、INSERT の前の変更を置いて印を下ろす。
-    VimRepeatRecord record =
-        before.recording.has_value() ? before.recording.value() : restarted_insert();
-    if (fresh)
-    {
-        next.change_before_insert = before.last_change;
-        next.insert_restart = std::nullopt;
-    }
-    if (next.input_wait.has_value() || before.input_wait.has_value())
-    {
-        next.recording =
-            waited_recording(before, std::move(record), next, typed_keys_of(before, effect, key));
-        return next;
-    }
+    VimRepeatRecord record = next.recording.value();
     if (beeped(key, effect))
     {
         return beeped_recording(before, std::move(next));
@@ -834,7 +855,7 @@ completion_kept(const VimState &before, const VimRepeatRecord &record, const Vim
     if (auto kept = completion_kept(before, record, key))
     {
         next.recording = std::move(kept).value();
-        return next;
+        return restart_noted(before, std::move(next), true);
     }
     if (detail::kept_move(effect))
     {
@@ -843,11 +864,52 @@ completion_kept(const VimState &before, const VimRepeatRecord &record, const Vim
     }
     if (next.mode == VimMode::normal)
     {
+        next.recording = std::nullopt;
+        next.last_insert = inserted_of(record, next.insert_record_from);
         next.last_change = appended(std::move(record), left_by_escape(std::move(key)));
         return next;
     }
+    const bool typing = !restarts_insert(key);
     next.recording = typed_recording(before, std::move(record), std::move(key));
-    return next;
+    return restart_noted(before, std::move(next), typing);
+}
+
+// INSERT の記録（決定 4）。Esc で 1 つの変更として確定する。区切った後に何も打たずに Esc すれば
+// 記録は区切る前のまま（`ix<Left><Esc>.` は `x` を・`vlcZ<Home><Esc>.`
+// は大きさごと繰り返す・#1137）。 VISUAL から入った挿入は記録を持たないので、確定もしない（決定
+// 5）。 `Ctrl-r {name}` は鍵ではなく入れた本文を記録する（Vim の redo も本文・oracle
+// で実測・#1040）。
+// step.next を鍵の後の記録にする（効果は読むだけ）。
+void insert_recording(const VimState &before, VimStep &step, VimKey key, std::string_view file_name)
+{
+    VimState &next = step.next;
+    const bool fresh = restarts_recording(before, next, step.effect, key);
+    if (!before.recording.has_value() && !fresh)
+    {
+        return;
+    }
+    // 始め直した後の最初の打鍵は `1i` から取り直し（arrow_pending が真なので restarted_insert を
+    // 通る）、INSERT の前の変更を置いて印を下ろす。
+    VimRepeatRecord record =
+        before.recording.has_value() ? before.recording.value() : restarted_insert();
+    // `".` が除く記録の頭（#769）。取り直した記録（restarted_insert）は頭の `i` だけを除く。
+    next.insert_record_from =
+        before.recording.has_value() ? before.insert_record_from : restarted_insert().keys.size();
+    if (fresh)
+    {
+        next.change_before_insert = before.last_change;
+        next.insert_restart = std::nullopt;
+    }
+    if (next.input_wait.has_value() || before.input_wait.has_value())
+    {
+        next.recording = waited_recording(before, std::move(record), next,
+                                          typed_keys_of(before, step.effect, key, file_name));
+        const bool waiting = next.input_wait.has_value();
+        step.next = restart_noted(before, std::move(step.next), waiting);
+        return;
+    }
+    next.recording = std::move(record);
+    step.next = typed_insert(before, std::move(step.next), step.effect, std::move(key));
 }
 
 // `g` の次の鍵 `i`（`gi`）か。`g` の後に INSERT へ入るほかの命令（`gI` など）は記録を変えない。
@@ -1086,6 +1148,21 @@ completion_kept(const VimState &before, const VimRepeatRecord &record, const Vim
 }
 } // namespace
 
+namespace
+{
+// INSERT へ入った鍵の後の記録の鍵の数（`".` が除く頭・Vim の new_insert_skip・#769）。記録の無い
+// INSERT（`.` の再生の種など）は 0。
+[[nodiscard]] VimStep insert_entered(const VimState &before, VimStep step)
+{
+    if (before.mode != VimMode::insert && step.next.mode == VimMode::insert)
+    {
+        step.next.insert_record_from =
+            step.next.recording.has_value() ? step.next.recording.value().keys.size() : 0;
+    }
+    return step;
+}
+} // namespace
+
 namespace detail
 {
 // 記録の更新はこの 1 か所だけ（ARC-001）。鍵の意味ではなく、前のモードと効果で分ける。
@@ -1111,13 +1188,13 @@ namespace detail
     case VimMode::visual:
     case VimMode::visual_line:
     case VimMode::visual_block:
-        return visual_recorded(before, view, std::move(step), key);
+        return insert_entered(before, visual_recorded(before, view, std::move(step), key));
     case VimMode::insert:
-        step.next = insert_recording(before, std::move(step.next), step.effect, key);
+        insert_recording(before, step, key, view.file_name);
         return step;
     case VimMode::normal:
         step.next = normal_recorded(before, std::move(step.next), step.effect, key);
-        return step;
+        return insert_entered(before, std::move(step));
     }
     std::unreachable();
 }

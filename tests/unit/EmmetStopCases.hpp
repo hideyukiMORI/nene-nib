@@ -7,7 +7,9 @@
 // だけ）。最後の場所 ‹0› は VS Code（vscode-emmet-helper・MIT）の addFinalTabStop と同じで、
 // 最大の番号の跳び先が仮の値を持たなければそれ、持つなら本文の終わり。道具は
 // D:/NeNeNib/scripts/20261217/emmet-stops-expectations.py。上流の著作権表示と MIT の全文は
-// THIRD_PARTY_NOTICES.txt にある。
+// THIRD_PARTY_NOTICES.txt にある。終わりの 72 件は段 2e の番号の修飾と `a{…}`
+// の例（numbering_cases・ href_cases の順・道具は
+// D:/NeNeNib/scripts/20261222/emmet-2e-expectations.py）。
 #include "EmmetSyntax.hpp"
 
 #include <array>
@@ -18,7 +20,7 @@ namespace nenenib::tests
 {
 using EmmetStopCase = std::tuple<std::string_view, nenenib::core::EmmetSyntax, std::string_view>;
 
-inline constexpr std::array<EmmetStopCase, 441> emmet_stop_cases{{
+inline constexpr std::array<EmmetStopCase, 513> emmet_stop_cases{{
     {"ul>li.item*3", nenenib::core::EmmetSyntax::html,
      "<ul>\n\t<li class=\"item\">‹1›</li>\n\t<li class=\"item\">‹2›</li>\n\t<li "
      "class=\"item\">‹0›</li>\n</ul>"},
@@ -633,5 +635,139 @@ inline constexpr std::array<EmmetStopCase, 441> emmet_stop_cases{{
     {"c", nenenib::core::EmmetSyntax::html, "<!-- ‹0› -->"},
     {"cc:ie", nenenib::core::EmmetSyntax::html, "<!--[if IE]>‹0›<![endif]-->"},
     {"cc:noie", nenenib::core::EmmetSyntax::html, "<!--[if !IE]><!-->‹0›<!--<![endif]-->"},
+    {"li.a$@-*3", nenenib::core::EmmetSyntax::html,
+     "<li class=\"a3\">‹1›</li>\n<li class=\"a2\">‹2›</li>\n<li class=\"a1\">‹0›</li>"},
+    {"li.a$@3*3", nenenib::core::EmmetSyntax::html,
+     "<li class=\"a3\">‹1›</li>\n<li class=\"a4\">‹2›</li>\n<li class=\"a5\">‹0›</li>"},
+    {"li.a$@-3*3", nenenib::core::EmmetSyntax::html,
+     "<li class=\"a5\">‹1›</li>\n<li class=\"a4\">‹2›</li>\n<li class=\"a3\">‹0›</li>"},
+    {"li.a$$@-*3", nenenib::core::EmmetSyntax::html,
+     "<li class=\"a03\">‹1›</li>\n<li class=\"a02\">‹2›</li>\n<li class=\"a01\">‹0›</li>"},
+    {"li.a$$$@5*2", nenenib::core::EmmetSyntax::html,
+     "<li class=\"a005\">‹1›</li>\n<li class=\"a006\">‹0›</li>"},
+    {"li{$@-}*3", nenenib::core::EmmetSyntax::html, "<li>3</li>\n<li>2</li>\n<li>1</li>‹0›"},
+    {"h$@-*3", nenenib::core::EmmetSyntax::html, "<h3>‹1›</h3>\n<h2>‹2›</h2>\n<h1>‹0›</h1>"},
+    {"p[x$@-=1]*2", nenenib::core::EmmetSyntax::html, "<p x2=\"1\">‹1›</p>\n<p x1=\"1\">‹0›</p>"},
+    {"p[x=\"$@-\"]*2", nenenib::core::EmmetSyntax::html, "<p x=\"2\">‹1›</p>\n<p x=\"1\">‹0›</p>"},
+    {"p[x='a$@3b']*2", nenenib::core::EmmetSyntax::html,
+     "<p x=\"a3b\">‹1›</p>\n<p x=\"a4b\">‹0›</p>"},
+    {"p#i$@2*2", nenenib::core::EmmetSyntax::html, "<p id=\"i2\">‹1›</p>\n<p id=\"i3\">‹0›</p>"},
+    {"p.a$@0*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a0\">‹1›</p>\n<p class=\"a1\">‹0›</p>"},
+    {"p.a$@-0*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a1\">‹1›</p>\n<p class=\"a0\">‹0›</p>"},
+    {"p.a$@*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a1\">‹1›</p>\n<p class=\"a2\">‹0›</p>"},
+    {"p.a$@x*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a1x\">‹1›</p>\n<p class=\"a2x\">‹0›</p>"},
+    {"p.a$@--*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a2-\">‹1›</p>\n<p class=\"a1-\">‹0›</p>"},
+    {"p.a$@-07*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a8\">‹1›</p>\n<p class=\"a7\">‹0›</p>"},
+    {"p.a$$@-07*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a08\">‹1›</p>\n<p class=\"a07\">‹0›</p>"},
+    {"p{$$@-10}*3", nenenib::core::EmmetSyntax::html, "<p>12</p>\n<p>11</p>\n<p>10</p>‹0›"},
+    {"p.a$@-$$@2*3", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a302\">‹1›</p>\n<p class=\"a203\">‹2›</p>\n<p class=\"a104\">‹0›</p>"},
+    {"p.$@-x*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"2x\">‹1›</p>\n<p class=\"1x\">‹0›</p>"},
+    {"p.a$@-*12", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a12\">‹1›</p>\n<p class=\"a11\">‹2›</p>\n<p class=\"a10\">‹3›</p>\n<p "
+     "class=\"a9\">‹4›</p>\n<p class=\"a8\">‹5›</p>\n<p class=\"a7\">‹6›</p>\n<p "
+     "class=\"a6\">‹7›</p>\n<p class=\"a5\">‹8›</p>\n<p class=\"a4\">‹9›</p>\n<p "
+     "class=\"a3\">‹10›</p>\n<p class=\"a2\">‹11›</p>\n<p class=\"a1\">‹0›</p>"},
+    {"ul*2>li.x$@-*2", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x2\">‹1›</li>\n\t<li class=\"x1\">‹2›</li>\n</ul>\n<ul>\n\t<li "
+     "class=\"x2\">‹3›</li>\n\t<li class=\"x1\">‹0›</li>\n</ul>"},
+    {"ul*2>li.x$@-", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x2\">‹1›</li>\n</ul>\n<ul>\n\t<li class=\"x1\">‹0›</li>\n</ul>"},
+    {"ul*2>li.x$@-*3>b.y$@-", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x3\"><b class=\"y3\">‹1›</b></li>\n\t<li class=\"x2\"><b "
+     "class=\"y2\">‹2›</b></li>\n\t<li class=\"x1\"><b "
+     "class=\"y1\">‹3›</b></li>\n</ul>\n<ul>\n\t<li class=\"x3\"><b "
+     "class=\"y3\">‹4›</b></li>\n\t<li class=\"x2\"><b class=\"y2\">‹5›</b></li>\n\t<li "
+     "class=\"x1\"><b class=\"y1\">‹0›</b></li>\n</ul>"},
+    {"ul*2>li.x$@-*3>span{$@-}", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x3\"><span>3</span></li>\n\t<li class=\"x2\"><span>2</span></li>\n\t<li "
+     "class=\"x1\"><span>1</span></li>\n</ul>\n<ul>\n\t<li class=\"x3\"><span>3</span></li>\n\t<li "
+     "class=\"x2\"><span>2</span></li>\n\t<li class=\"x1\"><span>1</span></li>\n</ul>‹0›"},
+    {"ul*3>(li.a$@-+li.b$@2)", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a3\">‹1›</li>\n\t<li class=\"b2\">‹2›</li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a2\">‹3›</li>\n\t<li class=\"b3\">‹4›</li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a1\">‹5›</li>\n\t<li class=\"b4\">‹0›</li>\n</ul>"},
+    {"ul>li*3>(span.a$@-)*2", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li><span class=\"a2\">‹1›</span><span class=\"a1\">‹2›</span></li>\n\t<li><span "
+     "class=\"a2\">‹3›</span><span class=\"a1\">‹4›</span></li>\n\t<li><span "
+     "class=\"a2\">‹5›</span><span class=\"a1\">‹0›</span></li>\n</ul>"},
+    {"(p.a$@-)*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a2\">‹1›</p>\n<p class=\"a1\">‹0›</p>"},
+    {"p$@-*2>{x$@-}", nenenib::core::EmmetSyntax::html, "<p2>x2</p2>\n<p1>x1</p1>‹0›"},
+    {"ul>li*3>a.$@-{$@2}", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li><a href=\"‹1›\" class=\"3\">2</a></li>\n\t<li><a href=\"‹2›\" "
+     "class=\"2\">3</a></li>\n\t<li><a href=\"‹0›\" class=\"1\">4</a></li>\n</ul>"},
+    {"li$@-", nenenib::core::EmmetSyntax::html, "<li1>‹0›</li1>"},
+    {"li$@5", nenenib::core::EmmetSyntax::html, "<li1>‹0›</li1>"},
+    {"li.a$@-5", nenenib::core::EmmetSyntax::html, "<li class=\"a1\">‹0›</li>"},
+    {"p.a$@", nenenib::core::EmmetSyntax::html, "<p class=\"a1\">‹0›</p>"},
+    {"p.a$@-", nenenib::core::EmmetSyntax::html, "<p class=\"a1\">‹0›</p>"},
+    {"li.a$@-*0", nenenib::core::EmmetSyntax::html, "<li class=\"a1\">‹0›</li>"},
+    {"p.a$@0*0", nenenib::core::EmmetSyntax::html, "<p class=\"a0\">‹0›</p>"},
+    {"ul*2>li.x$*1", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x1\">‹1›</li>\n</ul>\n<ul>\n\t<li class=\"x1\">‹0›</li>\n</ul>"},
+    {"ul*2>li.x$@-*1", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x1\">‹1›</li>\n</ul>\n<ul>\n\t<li class=\"x1\">‹0›</li>\n</ul>"},
+    {"p.a$@^*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a1\">‹1›</p>\n<p class=\"a2\">‹0›</p>"},
+    {"ul*2>li.a$@^*2", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a1\">‹1›</li>\n\t<li class=\"a2\">‹2›</li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a3\">‹3›</li>\n\t<li class=\"a4\">‹0›</li>\n</ul>"},
+    {"ul*2>li.a$@^-*2", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a2\">‹1›</li>\n\t<li class=\"a1\">‹2›</li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a4\">‹3›</li>\n\t<li class=\"a3\">‹0›</li>\n</ul>"},
+    {"ul*2>li.a$@^3*2", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a3\">‹1›</li>\n\t<li class=\"a4\">‹2›</li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a5\">‹3›</li>\n\t<li class=\"a6\">‹0›</li>\n</ul>"},
+    {"ul*2>li*2>span.a$@^^*2", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li><span class=\"a1\">‹1›</span><span class=\"a2\">‹2›</span></li>\n\t<li><span "
+     "class=\"a1\">‹3›</span><span class=\"a2\">‹4›</span></li>\n</ul>\n<ul>\n\t<li><span "
+     "class=\"a3\">‹5›</span><span class=\"a4\">‹6›</span></li>\n\t<li><span "
+     "class=\"a3\">‹7›</span><span class=\"a4\">‹0›</span></li>\n</ul>"},
+    {"ul*2>li*2>span.a$@^*2", nenenib::core::EmmetSyntax::html,
+     "<ul>\n\t<li><span class=\"a1\">‹1›</span><span class=\"a2\">‹2›</span></li>\n\t<li><span "
+     "class=\"a3\">‹3›</span><span class=\"a4\">‹4›</span></li>\n</ul>\n<ul>\n\t<li><span "
+     "class=\"a1\">‹5›</span><span class=\"a2\">‹6›</span></li>\n\t<li><span "
+     "class=\"a3\">‹7›</span><span class=\"a4\">‹0›</span></li>\n</ul>"},
+    {"p{\\$@-}*2", nenenib::core::EmmetSyntax::html, "<p>$@-</p>\n<p>$@-</p>‹0›"},
+    {"p{$@-${1}}*2", nenenib::core::EmmetSyntax::html, "<p>2‹2›</p>\n<p>1‹0›</p>"},
+    {"p{a@b$@2}*2", nenenib::core::EmmetSyntax::html, "<p>a@b2</p>\n<p>a@b3</p>‹0›"},
+    {"p.a$@99999999999*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a99999999999\">‹1›</p>\n<p class=\"a100000000000\">‹0›</p>"},
+    {"p.a$@999999999999999*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a999999999999999\">‹1›</p>\n<p class=\"a1000000000000000\">‹0›</p>"},
+    {"p.a$@-999999999999999*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a1000000000000000\">‹1›</p>\n<p class=\"a999999999999999\">‹0›</p>"},
+    {"p.a$@0000000000000000000003*2", nenenib::core::EmmetSyntax::html,
+     "<p class=\"a3\">‹1›</p>\n<p class=\"a4\">‹0›</p>"},
+    {"a{http://x.com}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">http://x.com</a>"},
+    {"a{https://x.com/a?b=1&c=2}", nenenib::core::EmmetSyntax::html,
+     "<a href=\"‹0›\">https://x.com/a?b=1&c=2</a>"},
+    {"a{www.x.com}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">www.x.com</a>"},
+    {"a{mail@x.com}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">mail@x.com</a>"},
+    {"a{ftp://x}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">ftp://x</a>"},
+    {"a{//x}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">//x</a>"},
+    {"a[href=x]{http://y}", nenenib::core::EmmetSyntax::html, "<a href=\"x\">http://y</a>‹0›"},
+    {"a[href=x]{mail@y.z}", nenenib::core::EmmetSyntax::html, "<a href=\"x\">mail@y.z</a>‹0›"},
+    {"a[href]{http://x}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">http://x</a>"},
+    {"a{http://x\"<>&}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">http://x\"<>&</a>"},
+    {"a{http://x\\{y\\}}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">http://x{y}</a>"},
+    {"a{http://x\\$}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\">http://x$</a>"},
+    {"a:link{http://y}", nenenib::core::EmmetSyntax::html, "<a href=\"http://‹0›\">http://y</a>"},
+    {"a:mail{a@b.c}", nenenib::core::EmmetSyntax::html, "<a href=\"mailto:‹0›\">a@b.c</a>"},
+    {"a{http://x$}*2", nenenib::core::EmmetSyntax::html,
+     "<a href=\"‹1›\">http://x1</a><a href=\"‹0›\">http://x2</a>"},
+    {"a.c{http://x}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\" class=\"c\">http://x</a>"},
+    {"a#i{www.x}", nenenib::core::EmmetSyntax::html, "<a href=\"‹0›\" id=\"i\">www.x</a>"},
+    {"p>a{http://x}", nenenib::core::EmmetSyntax::html, "<p><a href=\"‹0›\">http://x</a></p>"},
+    {"a{${1:http://x}}", nenenib::core::EmmetSyntax::html, "<a href=\"‹1›\">‹3:http://x›</a>‹0›"},
 }};
 } // namespace nenenib::tests

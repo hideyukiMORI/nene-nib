@@ -63,16 +63,21 @@ VimRecordedKeys VimRecordedKeys::appended(const VimKey &key) const
     return VimRecordedKeys(Storage{std::make_shared<const Chunks>(std::move(next))});
 }
 
-std::vector<VimKey> VimRecordedKeys::owned_keys() const
+std::size_t VimRecordedKeys::size() const
 {
-    const Chunks &entries = chunks();
     std::size_t count = 0;
-    for (const auto &entry : entries)
+    for (const auto &entry : chunks())
     {
         count += entry->size();
     }
+    return count;
+}
+
+std::vector<VimKey> VimRecordedKeys::owned_keys() const
+{
+    const Chunks &entries = chunks();
     std::vector<VimKey> result;
-    result.reserve(count);
+    result.reserve(size());
     for (const auto &entry : entries)
     {
         result.insert(result.end(), entry->begin(), entry->end());

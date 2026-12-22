@@ -214,6 +214,27 @@ register_after(const TextBuffer &text, const VimMotionRange &range, VimOperator 
 // 繋ぐ・繋げなければ refused）、数字はその位置へ、`"-` は小削除へ置き換える。`""` と選択の無い
 // yank は `"0` へ置く。選択の無い削除・変更はここでは何も書かない。`"_` は呼び出し元が先に返す。
 // `"+` `"*` は表へ置かない（OS へ出す本文は registers_written が組にして返す・ADR 0051 の決定 6）。
+// 名前つき（a〜z）への書き込み。追記なら ADR 0048 の決定 4 で繋ぎ、繋げなければ refused。
+[[nodiscard]] std::expected<VimState, VimRepeatFailure>
+letter_written(VimState state, const VimRegisterSelection &selection,
+               const VimRegisterSnapshot &value)
+{
+    VimRegisterSnapshot &target = state.registers.registers.at(
+        vim_register_index(static_cast<char32_t>(selection.name)).value_or(0));
+    if (!selection.append)
+    {
+        target = value;
+        return state;
+    }
+    const std::optional<VimRegister> written = appended_register(target.value(), value.value());
+    if (!written.has_value())
+    {
+        return std::unexpected(VimRepeatFailure::refused);
+    }
+    target = VimRegisterSnapshot::from(written.value());
+    return state;
+}
+
 [[nodiscard]] std::expected<VimState, VimRepeatFailure>
 named_written(VimState state, const VimRegisterSnapshot &value, VimOperator operation)
 {
@@ -254,28 +275,18 @@ named_written(VimState state, const VimRegisterSnapshot &value, VimOperator oper
         return state;
     case VimRegisterTarget::clipboard:
         return state;
-    // `":` は読むだけ（Vim の op_yank / op_delete は valid_yank_reg(…, TRUE) が偽でビープし、本文も
-    // レジスタも変えない・#2192 の実測）。書き手のこの 1 か所で断るので、NORMAL・VISUAL・矩形・
-    // Ex の行のどの道も呼び出し元の refused_register で止まる。
+    // `":` `".` `"/` `"%` は読むだけ（Vim の op_yank / op_delete は valid_yank_reg(…, TRUE) が偽で
+    // ビープし、本文もレジスタも変えない・#2192 と #769 の実測）。書き手のこの 1 か所で断るので、
+    // NORMAL・VISUAL・矩形・Ex の行のどの道も呼び出し元の refused_register で止まる。
     case VimRegisterTarget::last_command_line:
+    case VimRegisterTarget::last_insert:
+    case VimRegisterTarget::last_search:
+    case VimRegisterTarget::file_name:
         return std::unexpected(VimRepeatFailure::refused);
     case VimRegisterTarget::named:
-        break;
+        return letter_written(std::move(state), selection, value);
     }
-    VimRegisterSnapshot &target =
-        state.registers.registers.at(vim_register_index(name).value_or(0));
-    if (!selection.append)
-    {
-        target = value;
-        return state;
-    }
-    const std::optional<VimRegister> written = appended_register(target.value(), value.value());
-    if (!written.has_value())
-    {
-        return std::unexpected(VimRepeatFailure::refused);
-    }
-    target = VimRegisterSnapshot::from(written.value());
-    return state;
+    std::unreachable();
 }
 
 // レジスタの値が 1 行に収まらないか（行単位か、本文に改行を含む・ADR 0050 の決定 4）。複数行の
@@ -395,13 +406,12 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 
 // 書けなかった命令（矩形が絡む追記・決定 4）と名前にならない鍵（決定 2）。回数と保留と選んだ
 // レジスタを捨ててビープする。VISUAL は選択を保ったまま残る（ほかの効かない鍵と同じ）。ただし
-// 読むだけの `":` へ書いた VISUAL のオペレータは、Vim が VISUAL を終えてからオペレータを断るので
-// NORMAL へ戻る（#2192 の実測・キャレットは動かさない）。
+// 読むだけのレジスタ（`":` `".` `"/` `"%`）へ書いた VISUAL のオペレータは、Vim が VISUAL を終えて
+// からオペレータを断るので NORMAL へ戻る（#2192 と #769 の実測・キャレットは動かさない）。
 [[nodiscard]] VimStep refused_register(const VimState &state)
 {
     VimState next = vim_resting_from(state, state.unnamed_register);
-    if (state.selected_register.has_value() &&
-        state.selected_register.value().target == VimRegisterTarget::last_command_line)
+    if (state.selected_register.has_value() && reads_only(state.selected_register.value().target))
     {
         return failed(VimStep{std::move(next), VimNoEffect{}}, VimRepeatFailure::refused);
     }
@@ -422,6 +432,26 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 
 namespace detail
 {
+bool reads_only(VimRegisterTarget target) noexcept
+{
+    switch (target)
+    {
+    case VimRegisterTarget::named:
+    case VimRegisterTarget::unnamed:
+    case VimRegisterTarget::black_hole:
+    case VimRegisterTarget::numbered:
+    case VimRegisterTarget::small_delete:
+    case VimRegisterTarget::clipboard:
+        return false;
+    case VimRegisterTarget::last_command_line:
+    case VimRegisterTarget::last_insert:
+    case VimRegisterTarget::last_search:
+    case VimRegisterTarget::file_name:
+        return true;
+    }
+    std::unreachable();
+}
+
 // 行を消す範囲。最終行を消すときだけ 1 つ前の行の末尾から始める（改行を 1 つだけ消すため）。
 // 行単位の `d` と VISUAL の `p` `P`（#1418）が共用する。
 [[nodiscard]] OffsetRange removed_lines_range(const TextBuffer &text, const VimMotionRange &range)

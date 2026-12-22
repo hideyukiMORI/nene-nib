@@ -48,6 +48,7 @@ void verify_tabs_contracts();
 void verify_tabs_scope();
 // タブとバッファの Ex と Ctrl-^ g<Tab>（#2191）。
 void verify_tab_ex_contracts();
+void verify_tab_drag_contracts();
 // タブの札（#1789・ADR 0056 の #1789 の追補）。
 void verify_tab_tip_contracts();
 // TransientTabTests.cpp / TransientTabPropertyTests.cpp（#1397・ADR 0179 のプレビューのタブ）
@@ -578,6 +579,8 @@ void verify_command_line_keys();
 
 // VimRepeatExTests.cpp（#2192 の段 B・`@:` と読むだけの `":`・Vim 9.1 を手で測った表）
 void verify_vim_repeat_ex_scope();
+// VimReadOnlyRegisterTests.cpp（#769・読むだけの `".` `"/` `"%` と `q"`・fixture にできない形）
+void verify_vim_readonly_registers_scope();
 
 // BellTests.cpp
 void verify_bell_contracts();

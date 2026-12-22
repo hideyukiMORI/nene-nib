@@ -25,11 +25,13 @@ inline constexpr std::string_view vim_registers_title = "Type Name Content";
 inline constexpr std::string_view vim_jumps_title = " jump line  col file/text";
 inline constexpr std::string_view vim_changes_title = "change line  col text";
 
-// `:reg {名前…}` の行（Vim の ex_display）。順は `"` → 0〜9 → a〜z → `-` → `*` `+` → `:`。
-// names が空でなければ、その字の列に含まれる名前だけ（大文字は小文字の名前に当たらない・実測）。
-// 空のレジスタは出さない。`*` `+` は clipboard が真のときだけ state.clipboard を読む。
+// `:reg {名前…}` の行（Vim の ex_display）。順は `"` → 0〜9 → a〜z → `-` → `*` `+` → `.` → `:`
+// → `%` → `/`（#769）。names が空でなければ、その字の列に含まれる名前だけ（大文字は小文字の名前に
+// 当たらない・実測）。空のレジスタは出さない（`".` は一度挿入すれば空の本文でも出す）。`*` `+` は
+// clipboard が真のときだけ state.clipboard を読む。file_name は `"%` の本文（無題は空で出さない）。
 [[nodiscard]] std::vector<std::string> vim_register_lines(const VimState &state,
-                                                          std::string_view names, bool clipboard);
+                                                          std::string_view names, bool clipboard,
+                                                          std::string_view file_name);
 
 // `:ju`（Vim の ex_jumps）と `:changes`（ex_changes）の行。ジャンプの列は vim_jumps_cleaned で
 // 片付けてから並べ、今の位置が末尾の後ろなら最後に `>` だけの行。

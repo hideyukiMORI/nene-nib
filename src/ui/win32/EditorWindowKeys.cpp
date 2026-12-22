@@ -178,6 +178,8 @@ constexpr std::array<std::pair<WPARAM, char32_t>, 2> vim_control_characters{{
 void EditorWindow::lose_focus()
 {
     end_selection_drag();
+    // 帯のタブのドラッグはその時点の位置で終える（ADR 0056 の 2026-12-22 の追補）。
+    lose_tab_drag();
     settle_tab_walk();
     // 窓が非アクティブになったら帯の hover を外し、タブの札を消す（#1789）。マウスが戻れば
     // WM_MOUSEMOVE が載せ直す。
@@ -273,8 +275,9 @@ LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
 // ドラッグ中の Esc（面の幅とミニマップ）を受けたか。
 bool EditorWindow::take_drag_escape(WPARAM word, LPARAM data)
 {
-    return word == VK_ESCAPE && (take_explorer_escape(data) || take_minimap_escape(data) ||
-                                 take_split_escape(data) || take_text_drag_escape(data));
+    return word == VK_ESCAPE &&
+           (take_explorer_escape(data) || take_minimap_escape(data) || take_split_escape(data) ||
+            take_text_drag_escape(data) || take_tab_drag_escape(data));
 }
 
 // ドラッグ中の鍵を受けたか（Esc と、文字を掴んでいる間の Ctrl・Shift・key_message の複雑さの上限
