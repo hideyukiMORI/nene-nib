@@ -284,7 +284,7 @@ written_lines(const VimState &state, const TextBuffer &text, std::span<const Lin
 
 // `:d` と `:y`（このファイル）か、行を動かす・写す・つなぐ・ずらす・貼る命令（#2193 の段 1・
 // VimStepExLineMoves.cpp）と `:retab`（#2231・VimStepRetab.cpp）と `:k` `:go` `:ce` `:le` `:ri`
-// （#2320）か。
+// （#2320）と `:sort`（#2435・VimStepSort.cpp）か。
 [[nodiscard]] bool removes_or_yanks(ExLineVerb verb) noexcept
 {
     switch (verb)
@@ -304,6 +304,7 @@ written_lines(const VimState &state, const TextBuffer &text, std::span<const Lin
     case ExLineVerb::center_lines:
     case ExLineVerb::left_lines:
     case ExLineVerb::right_lines:
+    case ExLineVerb::sort_lines:
         return false;
     }
     std::unreachable();
@@ -451,6 +452,7 @@ VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
     case ExLineVerb::center_lines:
     case ExLineVerb::left_lines:
     case ExLineVerb::right_lines:
+    case ExLineVerb::sort_lines:
         break;
     }
     return detail::ex_lines_rearranged(state, view, request);

@@ -72,6 +72,13 @@ vim_mark_set(const VimMarks &marks, char32_t name, const VimMarkPosition &at);
 [[nodiscard]] VimMarks marks_block_adjusted(const VimMarks &marks, const TextBuffer &before,
                                             std::span<const VimBlockEdit> edits);
 
+// 行を足し引きせずに書き直した後で、範囲の終わりの行を減らした（`:sort u`・#2435）マークを直す
+// （Vim の mark_adjust(first, last, MAXLNUM, -lifted)）。[first, last]
+// の行のマークは消し（前の選択の 端とジャンプの列と変更の列は first へ寄せる）、last
+// より下の行のマークは lifted 行だけ上げる。 ほかの行は動かさない。lifted が 0 なら何も変えない。
+[[nodiscard]] VimMarks marks_lines_dropped(const VimMarks &marks, LineNumber first, LineNumber last,
+                                           std::size_t lifted);
+
 // Lines rearranged without changing their count (`:m` and `:g/{pat}/m0`, #2193). Vim's do_move
 // calls mark_adjust so that a mark follows its line: the i-th line of the block that starts at
 // first (before the edit) moves to line relined[i] (after the edit) and keeps its column. Lines

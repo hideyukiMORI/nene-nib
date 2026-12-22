@@ -4,7 +4,9 @@
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "VimLineMarks.hpp"
+#include "VimMarkPosition.hpp"
 
+#include <optional>
 #include <string>
 
 namespace nenenib::core
@@ -20,5 +22,9 @@ struct VimReplaceRange
     Offset caret;
     EditBoundary boundary;
     VimLineMarks lines;
+    // 編集の後の本文の `'.`（と変更の列の最後の位置）。値が無ければ controller が Edit から決める
+    // （vim_last_change_of）。`:sort` は Vim の changed_lines(line1, 0) の位置で、行を書き直した
+    // Edit からは決まらない（行を落とした形が J に見える・#2435）。
+    std::optional<VimMarkPosition> last_change = std::nullopt;
 };
 } // namespace nenenib::core
