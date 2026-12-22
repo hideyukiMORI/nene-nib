@@ -6,6 +6,7 @@
 #include "CaretMotionTick.hpp"
 #include "CommitText.hpp"
 #include "CompletionNoteTick.hpp"
+#include "NibrcCheckTick.hpp"
 #include "DeliveryFacts.hpp"
 #include "DeliveryStep.hpp"
 #include "DeliverySteps.hpp"
@@ -266,6 +267,10 @@ void EditorWindow::receive_timer(WPARAM word)
     case WindowTimer::tab_drag:
         step_tab_drag_edge();
         return;
+    case WindowTimer::nibrc_check:
+        KillTimer(window_, word);
+        send(application::NibrcCheckTick{});
+        return;
     }
 }
 
@@ -411,6 +416,9 @@ void EditorWindow::delivery_step(DeliveryStep step, PaneArrangement previous_lay
         return;
     case DeliveryStep::follow_completion_note_timer:
         follow_completion_note_timer(window_, delivery.completion_note_timer);
+        return;
+    case DeliveryStep::follow_nibrc_check_timer:
+        follow_nibrc_check_timer(window_, delivery.nibrc_check_timer);
         return;
     case DeliveryStep::announce_font_size:
         announce_settings(delivery);

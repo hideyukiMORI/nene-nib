@@ -572,6 +572,7 @@ void verify_quiet_nibrc()
     hold_work(editing.files());
     auto &controller = editing.controller();
     editing.nibrc().serve("set scrolloff=2\n");
+    editing.nibrc().place(true, false);
     applied(controller, nenenib::application::FirstFramePresented{});
     const std::size_t before = editing.nibrc().reads();
     applied(controller, nenenib::application::ReadNibrc{});
@@ -584,7 +585,8 @@ void verify_quiet_nibrc()
     applied(controller,
             SaveDocument{path_of("C:\\work\\nibrc.txt"), nenenib::core::TextEncoding::utf8});
     applied(controller, nenenib::application::ReadNibrc{});
-    expect(before == 0 && editing.nibrc().reads() == 1 && editing.settings().writes() == 0,
+    expect(before == 0 && editing.nibrc().reads() == 1 && editing.nibrc().finds() == 0 &&
+               editing.settings().writes() == 0,
            ".nibrc is read once by the start signal, the start writes no settings, and opening, "
            "switching, new tabs, typing and saving never read it again");
 }

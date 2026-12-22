@@ -261,6 +261,10 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::operation_toggle_zen_description,
      "Hide the tab bar, status bar, line numbers, tree and minimap, and center the text at 80 "
      "columns (Esc twice to come back)"},
+    {UiMessage::operation_open_customization_name, "Open Customization"},
+    {UiMessage::operation_open_customization_description,
+     "Open `.nibrc`, the settings file you write by hand (if there is none, it is created in your "
+     "home folder when you save)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -912,6 +916,11 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::nibrc_unreadable, "`.nibrc` could not be read."},
     {UiMessage::nibrc_wide_encoding,
      "`.nibrc` is not saved as UTF-8, so it is not read. Save it as UTF-8."},
+    {UiMessage::nibrc_template_intro,
+     "Nib customization. Write one line as you would type it after `:set` or `:map`."},
+    {UiMessage::nibrc_template_comment,
+     "Lines starting with \" are comments. Remove the \" from an example below to use it."},
+    {UiMessage::nibrc_no_place, "The home folder is unknown, so `.nibrc` cannot be opened."},
     {UiMessage::status_zen_line, "Line {0}"},
     {UiMessage::status_zen_characters, "{0} chars"},
     {UiMessage::notice_same_file_open, "This file is already open as {0}"},

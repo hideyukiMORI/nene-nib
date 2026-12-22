@@ -1,10 +1,12 @@
 #pragma once
 
+#include "FilePath.hpp"
 #include "NibrcFailure.hpp"
 #include "NibrcSource.hpp"
 
 #include <expected>
 #include <optional>
+#include <span>
 
 namespace nenenib::application
 {
@@ -13,7 +15,12 @@ namespace nenenib::application
 // `%USERPROFILE%\.config\nib\nibrc`・ D174）。どちらも無ければ値なし。呼ぶのは起動の 1
 // 回（窓が最初の frame を描いた後の合図
 // ReadNibrc）だけで、開く・切り替え・保存・打鍵の道では呼ばない（verify_quiet_paths）。書く口は
-// 段 3（Nib の中の保存）で足す。
+// 段 3 の後半（Nib の中の保存）で足す。
+//
+// 段 3a（#2443）の 2 つ: places は置き場の列（読む順・USERPROFILE が分からなければ空）で、
+// 「`.nibrc` のタブか」を core::same_folder の畳み方で比べるために読む（ファイルに触れない）。found は
+// 「カスタマイズを開く」が開く置き場で、read と同じ決め（読みが「無い」と答えなかった最初の置き場・
+// 在るのに読めない・大きすぎる置き場もここで止まる）。どちらも無ければ値なし。呼ぶのはその操作だけ。
 class NibrcPort
 {
   public:
@@ -25,5 +32,7 @@ class NibrcPort
     NibrcPort &operator=(NibrcPort &&) = delete;
 
     [[nodiscard]] virtual std::expected<std::optional<NibrcSource>, NibrcFailure> read() = 0;
+    [[nodiscard]] virtual std::span<const core::FilePath> places() const noexcept = 0;
+    [[nodiscard]] virtual std::optional<core::FilePath> found() = 0;
 };
 } // namespace nenenib::application

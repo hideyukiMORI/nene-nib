@@ -100,7 +100,12 @@ void verify_order(adapters::Win32FileAdapter &files)
     adapters::Win32NibrcAdapter nibrc(files, places());
     const auto none = nibrc.read();
     expect(none.has_value() && !none.value().has_value(), "no .nibrc in either place reads none");
+    expect(!nibrc.found().has_value() && nibrc.places().size() == 2 &&
+               nibrc.places().front().text() == direct_path,
+           "no .nibrc in either place is found nowhere, and the places keep their order (#2443)");
     put(files, nested_path, "set nowrap\n");
+    expect(nibrc.found().has_value() && nibrc.found().value().text() == nested_path,
+           "without the direct file the nested one is the one to open (#2443)");
     const auto nested = nibrc.read();
     const auto nested_source = source_of(nested);
     expect(nested_source.has_value() && nested_source.value().bytes == "set nowrap\n" &&
@@ -112,6 +117,8 @@ void verify_order(adapters::Win32FileAdapter &files)
     expect(direct_source.has_value() && direct_source.value().bytes == "set wrap\n" &&
                direct_source.value().path.text() == direct_path,
            "the direct file wins and only one file is read (no mixing)");
+    expect(nibrc.found().has_value() && nibrc.found().value().text() == direct_path,
+           "with both files the direct one, which is in effect, is the one to open (#2443)");
     adapters::Win32NibrcAdapter nowhere(files, {});
     const auto empty = nowhere.read();
     expect(empty.has_value() && !empty.value().has_value(), "no places read as no file");
@@ -143,6 +150,8 @@ void verify_limit(adapters::Win32FileAdapter &files)
     put(files, direct_path, std::string(core::nibrc_byte_limit + 1U, '"'));
     const auto over = nibrc.read();
     expect(!over && over.error() == Failure::too_large, "a .nibrc over 64 KiB is too large");
+    expect(nibrc.found().has_value() && nibrc.found().value().text() == direct_path,
+           "a .nibrc over 64 KiB is still the one to open, to fix it (#2443)");
     remove_files();
 }
 
@@ -155,6 +164,8 @@ void verify_unreadable(adapters::Win32FileAdapter &files)
     const auto folder = nibrc.read();
     expect(!folder && folder.error() == Failure::unreadable,
            "a folder named .nibrc is unreadable and the nested file is not read instead");
+    expect(nibrc.found().has_value() && nibrc.found().value().text() == direct_path,
+           "opening stops at the same place as reading (#2443)");
     RemoveDirectoryW(L"nib-home/.nibrc");
     put(files, direct_path, "set wrap\n");
     const HANDLE held = CreateFileW(L"nib-home/.nibrc", GENERIC_READ | GENERIC_WRITE, 0, nullptr,

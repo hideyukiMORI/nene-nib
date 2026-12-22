@@ -65,6 +65,10 @@ struct EditorDelivery
     // 補完の説明の落ち着きの待ちのタイマー（#2347）。この意図が補完の面で選んでいる行を変えたら、
     // 説明を頼める行なら start（張り直し）、頼めない行で待ちを張っていたら stop、変えなかったら空。
     std::optional<CompletionNoteTimer> completion_note_timer = std::nullopt;
+    // `.nibrc` のタブの検査の落ち着きの待ち（#2443・ADR 0206 の 2026-12-23 の追補）。この意図が
+    // `.nibrc` のタブの本文を変えたら真で、ui は 1 回のタイマーを張り直す（偽なら何もしない・張った
+    // タイマーは切れて合図 NibrcCheckTick を 1 回送る）。
+    bool nibrc_check_timer = false;
     // タブのメニューの「ほかのタブを閉じる」「右のタブを閉じる」（ADR 0078 の追補 #1790）。
     // close_request と同じく 1 意図の 1 回だけ立ち、ui は意図を送った結果を受ける 1 か所でこれを
     // 見て、帯の順に 1 つずつ × と同じ閉じる流れを呼ぶ。controller はタブを閉じない。

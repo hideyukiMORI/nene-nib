@@ -711,6 +711,7 @@ class EditorWindow final
     // Zen の切り替え（#2322・ADR 0208 の決定 2）。状態は controller が持ち、窓は意図を送ってから
     // 本文の寸法を送り直す。
     void run_toggle_zen();
+    void run_open_customization();
     void run_choose_line_ending();
     void run_print();
     void run_register_shell();

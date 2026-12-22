@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Diagnostic.hpp"
 #include "DiagnosticSeverity.hpp"
 #include "DisplayLanguage.hpp"
 #include "EditorSettings.hpp"
@@ -14,6 +15,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -35,6 +37,18 @@ namespace nenenib::core
 // 数えた誤りも含む）を `ui_text` の行に差し込む。
 [[nodiscard]] std::optional<std::string> nibrc_skipped_text(const NibrcOverlay &overlay,
                                                             DisplayLanguage language);
+
+// 重ねた結果の問題を、言語サーバーと同じ診断の部品（ADR 0161）の値へ写す 1 本（ADR 0206 の決定 6・
+// #2443 の段 3a）。範囲は問題の範囲（overlay を作った本文の先頭からのバイト）のまま、重さは問題の
+// 重さ、文は nibrc_problem_text（language の表の行）。順は問題の順（行の順）。上限を超えて数だけ
+// 数えた問題は写さない（件数の `+` は呼び手が overlay.dropped から決める）。
+[[nodiscard]] std::vector<Diagnostic> nibrc_diagnostics(const NibrcOverlay &overlay,
+                                                        DisplayLanguage language);
+
+// 「カスタマイズを開く」で `.nibrc` がどこにも無いときに開く雛形（#2443・採用案 §6 の段 3）。行の頭が
+// `"` のコメントだけの行（説明 2 行と、例の 2 行）で、改行は CRLF（新しく作るファイルは Windows の
+// 標準・採用案 §1.4）。どの行も重ねても何も変えない。
+[[nodiscard]] std::string nibrc_template(DisplayLanguage language);
 
 // UTF-16 か UTF-32 の BOM で始まる（#2373）。`.nibrc` は UTF-8 だけなので、行に分けずに 1 行で
 // 知らせる（メモ帳の「Unicode」で保存したファイルが行ごとの誤りの山にならない・採用案 §1.4）。

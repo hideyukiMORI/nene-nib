@@ -152,6 +152,8 @@ void verify_nibrc_rewrite_contracts();
 void verify_nibrc_review_contracts();
 // NibrcStartupTests.cpp（`.nibrc` の段 2・起動の 1 回の読み・#2373・--nibrc が続けて回す）
 void verify_nibrc_startup_contracts();
+// NibrcDiagnosticsTests.cpp（`.nibrc` の段 3a・開く操作とタブの診断・#2443・--nibrc が続けて回す）
+void verify_nibrc_diagnostics_contracts();
 // 表示言語の解決と切り替え（ADR 0123 の追補 2026-11-13・#1019 の T1b）。
 void verify_ui_language_scope();
 // FindReplaceTests.cpp
