@@ -48,14 +48,32 @@ using Text = std::expected<std::string, EmmetFailure>;
     return text[at] == '\\' && at + 1 < text.size() ? 2U : 1U;
 }
 
+// 番号の修飾の頭（上流の repeaterNumber）: 逃がしていない `$` の直後の `@` と、続く `^` の並びの長
+// さ。`-` と数字は名前の文字なので、ここでは数えない。修飾の無い所は 0。
+[[nodiscard]] std::size_t modifier_size(std::string_view rest, std::size_t at) noexcept
+{
+    if (at >= rest.size() || rest[at] != '@')
+    {
+        return 0;
+    }
+    std::size_t size = 1;
+    while (at + size < rest.size() && rest[at + size] == '^')
+    {
+        ++size;
+    }
+    return size;
+}
+
 // 名前の文字の並び。逃がし `\x` は `x` が何でも名前に含め、`\x` のまま残す（emmet_unescaped が
-// 後で外す・`div\.x` → `div.x`）。
+// 後で外す・`div\.x` → `div.x`）。番号 `$` の後の修飾 `@^-N` も名前に含める（`li.a$@-3`）。
 [[nodiscard]] std::string read_name(std::string_view &rest)
 {
     std::size_t size = 0;
     while (size < rest.size() && (rest[size] == '\\' || is_name_character(rest[size])))
     {
+        const bool number = rest[size] == '$';
         size += letter_size(rest, size);
+        size += number ? modifier_size(rest, size) : 0U;
     }
     std::string name(rest.substr(0, size));
     rest.remove_prefix(size);
@@ -260,6 +278,7 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
             return std::unexpected(count.error());
         }
         node.repeat = count.value();
+        node.counted = true;
     }
     node.self_closing = consumed(rest, '/');
     return {};

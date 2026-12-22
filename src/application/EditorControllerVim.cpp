@@ -11,6 +11,8 @@
 #include "ExResult.hpp"
 #include "FeatureCosts.hpp"
 #include "FindState.hpp"
+#include "FormattedSpan.hpp"
+#include "FormattingPieces.hpp"
 #include "HistoryDirection.hpp"
 #include "InputLinePrompt.hpp"
 #include "KeyMap.hpp"
@@ -1745,7 +1747,7 @@ void EditorController::perform(const core::VimReplaceRange &effect)
 void EditorController::apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                                    core::EditBoundary boundary)
 {
-    apply_pieces(document_pieces(edits), caret, boundary, PiecesTop::unmoved);
+    apply_pieces(document_pieces(edits), caret, boundary, core::PiecesTop::unmoved);
 }
 
 std::vector<core::VimBlockEdit>
@@ -1822,9 +1824,11 @@ void EditorController::fold_block_into_insert(const std::vector<core::VimBlockEd
     std::string removed = open.removed;
     removed += state_.text().text_range(core::Offset{typed_end},
                                         core::Offset{state_.text().size_bytes() - untouched});
-    // 単位はすぐ下で 1 行目の単位と畳み直すので、列を脇に残さない（残しても照合で外れる・#2243）。
-    replace_pieces(spanned_pieces(document_pieces(edits), caret), core::EditBoundary::separate,
-                   PiecesTop::unmoved);
+    // 単位はすぐ下で 1 行目の単位と畳み直すので、列の形を持たせない（畳んだ 1 区間と合わない・
+    // #2243・#2384）。窓の先頭は動かさない（unmoved の道と同じ replace）。
+    const core::FormattedSpan spanned = spanned_pieces(document_pieces(edits), caret);
+    replace(spanned.range, spanned.text, core::EditBoundary::separate,
+            FormattingPieces{spanned.pieces, std::nullopt});
     move_caret_to(caret, core::SelectionAnchoring::collapse);
     std::string inserted =
         state_.text().text_range(open.at, core::Offset{state_.text().size_bytes() - untouched});
@@ -1850,7 +1854,13 @@ void EditorController::fold_block_into_insert(const std::vector<core::VimBlockEd
 // スタックを食わない。`[count]@a` は 1 周ずつ積む（#1341・queue_replay）。
 void EditorController::perform(const core::VimReplay &effect)
 {
-    state_ = state_.with_history(state_.history().sealed());
+    // INSERT の `<C-r>.`（#769）は打ち直しの鍵を INSERT の中で流す。Vim では同じ挿入の 1 単位の
+    // ままなので、履歴を閉じず、畳みもしない（undo は挿入を丸ごと戻す・実測）。
+    const bool typing = !replay_depth_.has_value() && state_.vim().mode == core::VimMode::insert;
+    if (!typing)
+    {
+        state_ = state_.with_history(state_.history().sealed());
+    }
     if (effect.reselect.has_value())
     {
         state_ = state_.with_selection(core::vim_visual_reselect(
@@ -1880,13 +1890,19 @@ void EditorController::perform(const core::VimReplay &effect)
         replayed_mapped_queue();
     }
     replay_depth_ = std::nullopt;
-    close_replayed_unit();
+    if (!typing)
+    {
+        close_replayed_unit();
+    }
     replay_history_ = std::nullopt;
     replay_text_ = std::nullopt;
     // 再生の中の印は再生の終わりで倒す（再生の外の保存に残さない・#1672）。
     replay_undone_ = false;
     replay_save_unsure_ = false;
-    state_ = state_.with_history(state_.history().sealed());
+    if (!typing)
+    {
+        state_ = state_.with_history(state_.history().sealed());
+    }
 }
 
 std::size_t EditorController::replay_waits() const noexcept
@@ -2207,9 +2223,28 @@ void EditorController::merge_question_edits(const SubstituteQuestion &question,
     // 履歴は今の値より大きくする（ADR 0137 の決定 2・ADR 0168 の段 2a の追補 14）。
     const auto edit = covering_edit(question.text.text(), state_.text().text(), restore);
     const core::EditHistory folded =
-        edit.has_value() ? question.history.pushed(edit.value(), core::EditBoundary::separate)
+        edit.has_value() ? question.history.pushed(edit.value(), core::EditBoundary::separate,
+                                                   core::VimChange::changed,
+                                                   kept_question_trace(question, edit.value()))
                          : question.history.sealed();
     state_ = state_.with_history(folded.revised_beyond(state_.history().revision()));
+}
+
+// 問いの間に置いたのが 1 単位だけで、畳んだ Edit がその単位の Edit と同じなら、その単位の列の形
+// （#2384 のレビュー 1）。畳み直しても同じ単位なので、`u` `Ctrl-r` は今までどおり列で写す。ほかは空
+// （2 単位以上をつなぐのは #2364 の段 2）。
+std::shared_ptr<const core::EditTrace>
+EditorController::kept_question_trace(const SubstituteQuestion &question,
+                                      const core::Edit &covering) const
+{
+    const core::EditHistory &history = state_.history();
+    const auto placed = history.undo();
+    if (history.position() != question.history.position() + 1 || !placed.has_value() ||
+        !(placed.value() == covering))
+    {
+        return nullptr;
+    }
+    return history.undo_trace();
 }
 
 // Vim の u は戻した単位が覚えた戻り先（最初の編集の瞬間のキャレット）へ置き、行末の 1 つ先などの
@@ -2339,6 +2374,7 @@ EditorController::measured_vim_step(const VimStepSource &source)
         state_.settings().pane_resize_step, state_.settings().pane_resize_step_vim);
     view.empty_text = state_.vim_empty_text();
     view.language = state_.language();
+    view.file_name = vim_file_name();
     auto step = engine_step(state_.vim(), view, source);
     // どの要求も同じ 1 歩（鍵か行番号）をもう一度流す。viewport は 1 度渡したら以後も渡したまま。
     // 回数の上限は持たない。同じ問いの立て直しと viewport の二重要求は inconsistent で止まり、

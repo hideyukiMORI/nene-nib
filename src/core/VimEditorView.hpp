@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace nenenib::core
@@ -82,6 +83,9 @@ struct VimEditorView
     // 文書の言語（#1000・ADR 0165 の追補 A5）。controller が EditorState::language() を写し、engine
     // は `gc` が行コメントの記号を引くときだけ読む。
     Language language = Language::plain;
+    // 文書の名前（`"%`・#769）。controller が今の文書のパスを `:f` と同じ綴り（パスの全体）で
+    // 貸し、engine は `"%` を読むときだけ読む。無題の文書は空（`"%` は空のレジスタ）。
+    std::string_view file_name{};
 };
 
 // 本文に行が 1 つも無いか（Vim の ML_EMPTY・ADR 0188 の決定 3 (c)）。

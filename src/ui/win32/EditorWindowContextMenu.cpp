@@ -76,9 +76,11 @@ bool EditorWindow::in_other_text_body(POINT point) const
 // レビューの推奨 1）。
 void EditorWindow::press_right(LPARAM data)
 {
-    // 起動画面の遊びの演出の最中の本文の帯の右の押しは止めるだけ（離してもメニューを開かない・
-    // ADR 0203 の決定
-    // 5）。本文とタブの両方の覚えを消す（古いタブの押しで離しがメニューを開かない）。
+    // タブを掴んだままの右の押しは、タブのドラッグをその時点の位置で終える（メニューの間に端の送りが
+    // 続かない・#2439 のレビュー）。
+    lose_tab_drag();
+    // 起動画面の遊びの演出の最中の本文の帯の右の押しは止めるだけ（離してもメニューを開かない・ADR
+    // 0203 の決定 5）。本文とタブの両方の覚えを消す（古いタブの押しで離しがメニューを開かない）。
     if (swallow_idle_press(WM_RBUTTONDOWN, data))
     {
         right_pressed_ = std::nullopt;

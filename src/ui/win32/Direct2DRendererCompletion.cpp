@@ -105,7 +105,7 @@ void Direct2DRenderer::draw_completion(const application::EditorFrame &frame,
         *context_.Get(), core::selected_theme(frame.settings, frame.appearance), frame.language);
     CompletionPainter painter(
         *context_.Get(), *brush_.Get(),
-        ContextMenuText{dwrite_.Get(), command_format_.Get(), key_format_.Get(), dpi_},
+        ContextMenuText{formats_.factory.Get(), formats_.command.Get(), formats_.key.Get(), dpi_},
         completion_layouts_);
     const auto layout = core::completion_face_layout(core::CompletionFaceRequest{
         caret, completion_anchor_.value().second, bounds, view.rows.size(), view.selected,

@@ -11,6 +11,8 @@
 #include "LspSignature.hpp"
 #include "PaletteRowKey.hpp"
 #include "PaletteTextRole.hpp"
+#include "PanelFormat.hpp"
+#include "PanelTextFormats.hpp"
 #include "RectCovers.hpp"
 #include "RgbColor.hpp"
 #include "TabDiskPaint.hpp"
@@ -20,7 +22,6 @@
 #include "TitleBarHit.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
-#include "UiTextSizes.hpp"
 #include "Utf16.hpp"
 
 #include <algorithm>
@@ -42,15 +43,6 @@ namespace
 
 using detail::to_color;
 using detail::to_rect;
-
-bool Direct2DRenderer::create_tab_tip_format(const wchar_t *face)
-{
-    if (FAILED(make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, tab_tip_format_)))
-    {
-        return false;
-    }
-    return SUCCEEDED(tab_tip_format_->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP));
-}
 
 void Direct2DRenderer::draw_cross(const core::LayoutRect &box, float half, float stroke)
 {
@@ -121,7 +113,7 @@ void Direct2DRenderer::draw_tab(const application::EditorFrame &frame,
     // 題名は取り消し線、外でも変わっているタブは題名の前に印（ADR 0202 の決定 7）。
     const auto &view = frame.tabs.at(index);
     IDWriteTextFormat *const format =
-        view.transient ? tab_transient_format_.Get() : tab_format_.Get();
+        view.transient ? formats_.tab_transient.Get() : formats_.tab.Get();
     write_tab_title(view, format, draw_outside_mark(frame, view, format, title),
                     lit ? frame.palette.text : frame.palette.muted);
     if (!close.has_value())
@@ -265,9 +257,14 @@ void Direct2DRenderer::draw_tab_tip(const application::EditorFrame &frame,
     {
         return;
     }
+    // 守り: panels_drawn と組（作るのは描く前の panel_formats_ready・#2370 の 2 本目）。
+    if (!panel_formats_drawable(formats_, PanelFormat::tips))
+    {
+        return;
+    }
     const std::size_t tab = frame.tab_tip.value();
     const std::string text = core::tab_tip_text(frame.tabs.at(tab).path, frame.language);
-    static_cast<void>(tab_tip_layout_.fitted(*dwrite_.Get(), tab_tip_format_.Get(), text,
+    static_cast<void>(tab_tip_layout_.fitted(*formats_.factory.Get(), formats_.tab_tip.Get(), text,
                                              core::tab_tip_text_limit(layout.band.right, dpi_)));
     const auto paint = tab_tip_layout_.painted(layout, tab, frame.palette, dpi_);
     if (paint.has_value())
@@ -292,9 +289,14 @@ void Direct2DRenderer::draw_hover_tip(const application::EditorFrame &frame,
     {
         return;
     }
-    static_cast<void>(
-        hover_tip_layout_.fitted(*dwrite_.Get(), tab_tip_format_.Get(), frame.hover.value(),
-                                 core::hover_tip_text_limit(core::width_of(area), dpi_)));
+    // 守り: panels_drawn と組（作るのは描く前の panel_formats_ready・#2370 の 2 本目）。
+    if (!panel_formats_drawable(formats_, PanelFormat::tips))
+    {
+        return;
+    }
+    static_cast<void>(hover_tip_layout_.fitted(
+        *formats_.factory.Get(), formats_.tab_tip.Get(), frame.hover.value(),
+        core::hover_tip_text_limit(core::width_of(area), dpi_)));
     const core::LayoutRect caret{caret_rectangle_.left, caret_rectangle_.top,
                                  caret_rectangle_.right, caret_rectangle_.bottom};
     const auto paint = hover_tip_layout_.painted(caret, area, frame.palette, dpi_);
@@ -337,10 +339,15 @@ void Direct2DRenderer::draw_signature_tip(const application::EditorFrame &frame,
     {
         return;
     }
+    // 守り: panels_drawn と組（作るのは描く前の panel_formats_ready・#2370 の 2 本目）。
+    if (!panel_formats_drawable(formats_, PanelFormat::tips))
+    {
+        return;
+    }
     const core::LspSignature &signature = frame.signature.value();
-    static_cast<void>(
-        signature_tip_layout_.fitted(*dwrite_.Get(), tab_tip_format_.Get(), signature.label,
-                                     core::hover_tip_text_limit(core::width_of(area), dpi_)));
+    static_cast<void>(signature_tip_layout_.fitted(
+        *formats_.factory.Get(), formats_.tab_tip.Get(), signature.label,
+        core::hover_tip_text_limit(core::width_of(area), dpi_)));
     if (!signature_tip_layout_.emphasized(signature_emphasis(signature)))
     {
         return;

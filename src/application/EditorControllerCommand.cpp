@@ -905,7 +905,7 @@ void EditorController::register_pasted(char32_t name)
     {
         place_vim_clipboard(false);
     }
-    const auto body = core::vim_register_text_of(state_.vim(), name);
+    const auto body = core::vim_register_text_of(state_.vim(), vim_file_name(), name);
     if (!body.has_value() || body.value().empty())
     {
         return;

@@ -346,6 +346,142 @@ constexpr std::array<UpstreamCase, 23> escape_cases{{
     {"\\", core::EmmetSyntax::html, "‹›"},
 }};
 
+// 番号の修飾（#2321 の段 2e）: `$@-` は逆順・`$@N` は N から・`$@-N` は逆順で N で終わる・`$@^` は
+// 上った祖先の番号 × 回数を足す（上流の repeaterNumber）。回数 `*` を書いた節は `*1` `*0`
+// でも自分の 番号を持ち、回数の無い所は修飾によらず 1。期待値は上流の出力（道具は
+// D:/NeNeNib/scripts/20261222/emmet-2e-expectations.py・上流は D:/NeNeNib/temp/2321-2e の npm の
+// emmet@2.4.11）。
+constexpr std::array<UpstreamCase, 53> numbering_cases{{
+    {"li.a$@-*3", core::EmmetSyntax::html,
+     "<li class=\"a3\">‹›</li>\n<li class=\"a2\"></li>\n<li class=\"a1\"></li>"},
+    {"li.a$@3*3", core::EmmetSyntax::html,
+     "<li class=\"a3\">‹›</li>\n<li class=\"a4\"></li>\n<li class=\"a5\"></li>"},
+    {"li.a$@-3*3", core::EmmetSyntax::html,
+     "<li class=\"a5\">‹›</li>\n<li class=\"a4\"></li>\n<li class=\"a3\"></li>"},
+    {"li.a$$@-*3", core::EmmetSyntax::html,
+     "<li class=\"a03\">‹›</li>\n<li class=\"a02\"></li>\n<li class=\"a01\"></li>"},
+    {"li.a$$$@5*2", core::EmmetSyntax::html,
+     "<li class=\"a005\">‹›</li>\n<li class=\"a006\"></li>"},
+    {"li{$@-}*3", core::EmmetSyntax::html, "<li>3</li>\n<li>2</li>\n<li>1</li>‹›"},
+    {"h$@-*3", core::EmmetSyntax::html, "<h3>‹›</h3>\n<h2></h2>\n<h1></h1>"},
+    {"p[x$@-=1]*2", core::EmmetSyntax::html, "<p x2=\"1\">‹›</p>\n<p x1=\"1\"></p>"},
+    {"p[x=\"$@-\"]*2", core::EmmetSyntax::html, "<p x=\"2\">‹›</p>\n<p x=\"1\"></p>"},
+    {"p[x='a$@3b']*2", core::EmmetSyntax::html, "<p x=\"a3b\">‹›</p>\n<p x=\"a4b\"></p>"},
+    {"p#i$@2*2", core::EmmetSyntax::html, "<p id=\"i2\">‹›</p>\n<p id=\"i3\"></p>"},
+    {"p.a$@0*2", core::EmmetSyntax::html, "<p class=\"a0\">‹›</p>\n<p class=\"a1\"></p>"},
+    {"p.a$@-0*2", core::EmmetSyntax::html, "<p class=\"a1\">‹›</p>\n<p class=\"a0\"></p>"},
+    {"p.a$@*2", core::EmmetSyntax::html, "<p class=\"a1\">‹›</p>\n<p class=\"a2\"></p>"},
+    {"p.a$@x*2", core::EmmetSyntax::html, "<p class=\"a1x\">‹›</p>\n<p class=\"a2x\"></p>"},
+    {"p.a$@--*2", core::EmmetSyntax::html, "<p class=\"a2-\">‹›</p>\n<p class=\"a1-\"></p>"},
+    {"p.a$@-07*2", core::EmmetSyntax::html, "<p class=\"a8\">‹›</p>\n<p class=\"a7\"></p>"},
+    {"p.a$$@-07*2", core::EmmetSyntax::html, "<p class=\"a08\">‹›</p>\n<p class=\"a07\"></p>"},
+    {"p{$$@-10}*3", core::EmmetSyntax::html, "<p>12</p>\n<p>11</p>\n<p>10</p>‹›"},
+    {"p.a$@-$$@2*3", core::EmmetSyntax::html,
+     "<p class=\"a302\">‹›</p>\n<p class=\"a203\"></p>\n<p class=\"a104\"></p>"},
+    {"p.$@-x*2", core::EmmetSyntax::html, "<p class=\"2x\">‹›</p>\n<p class=\"1x\"></p>"},
+    {"p.a$@-*12", core::EmmetSyntax::html,
+     "<p class=\"a12\">‹›</p>\n<p class=\"a11\"></p>\n<p class=\"a10\"></p>\n<p "
+     "class=\"a9\"></p>\n<p class=\"a8\"></p>\n<p class=\"a7\"></p>\n<p class=\"a6\"></p>\n<p "
+     "class=\"a5\"></p>\n<p class=\"a4\"></p>\n<p class=\"a3\"></p>\n<p class=\"a2\"></p>\n<p "
+     "class=\"a1\"></p>"},
+    {"ul*2>li.x$@-*2", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x2\">‹›</li>\n\t<li class=\"x1\"></li>\n</ul>\n<ul>\n\t<li "
+     "class=\"x2\"></li>\n\t<li class=\"x1\"></li>\n</ul>"},
+    {"ul*2>li.x$@-", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x2\">‹›</li>\n</ul>\n<ul>\n\t<li class=\"x1\"></li>\n</ul>"},
+    {"ul*2>li.x$@-*3>b.y$@-", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x3\"><b class=\"y3\">‹›</b></li>\n\t<li class=\"x2\"><b "
+     "class=\"y2\"></b></li>\n\t<li class=\"x1\"><b class=\"y1\"></b></li>\n</ul>\n<ul>\n\t<li "
+     "class=\"x3\"><b class=\"y3\"></b></li>\n\t<li class=\"x2\"><b class=\"y2\"></b></li>\n\t<li "
+     "class=\"x1\"><b class=\"y1\"></b></li>\n</ul>"},
+    {"ul*2>li.x$@-*3>span{$@-}", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x3\"><span>3</span></li>\n\t<li class=\"x2\"><span>2</span></li>\n\t<li "
+     "class=\"x1\"><span>1</span></li>\n</ul>\n<ul>\n\t<li class=\"x3\"><span>3</span></li>\n\t<li "
+     "class=\"x2\"><span>2</span></li>\n\t<li class=\"x1\"><span>1</span></li>\n</ul>‹›"},
+    {"ul*3>(li.a$@-+li.b$@2)", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a3\">‹›</li>\n\t<li class=\"b2\"></li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a2\"></li>\n\t<li class=\"b3\"></li>\n</ul>\n<ul>\n\t<li class=\"a1\"></li>\n\t<li "
+     "class=\"b4\"></li>\n</ul>"},
+    {"ul>li*3>(span.a$@-)*2", core::EmmetSyntax::html,
+     "<ul>\n\t<li><span class=\"a2\">‹›</span><span class=\"a1\"></span></li>\n\t<li><span "
+     "class=\"a2\"></span><span class=\"a1\"></span></li>\n\t<li><span class=\"a2\"></span><span "
+     "class=\"a1\"></span></li>\n</ul>"},
+    {"(p.a$@-)*2", core::EmmetSyntax::html, "<p class=\"a2\">‹›</p>\n<p class=\"a1\"></p>"},
+    {"p$@-*2>{x$@-}", core::EmmetSyntax::html, "<p2>x2</p2>\n<p1>x1</p1>‹›"},
+    {"ul>li*3>a.$@-{$@2}", core::EmmetSyntax::html,
+     "<ul>\n\t<li><a href=\"‹›\" class=\"3\">2</a></li>\n\t<li><a href=\"\" "
+     "class=\"2\">3</a></li>\n\t<li><a href=\"\" class=\"1\">4</a></li>\n</ul>"},
+    {"li$@-", core::EmmetSyntax::html, "<li1>‹›</li1>"},
+    {"li$@5", core::EmmetSyntax::html, "<li1>‹›</li1>"},
+    {"li.a$@-5", core::EmmetSyntax::html, "<li class=\"a1\">‹›</li>"},
+    {"p.a$@", core::EmmetSyntax::html, "<p class=\"a1\">‹›</p>"},
+    {"p.a$@-", core::EmmetSyntax::html, "<p class=\"a1\">‹›</p>"},
+    {"li.a$@-*0", core::EmmetSyntax::html, "<li class=\"a1\">‹›</li>"},
+    {"p.a$@0*0", core::EmmetSyntax::html, "<p class=\"a0\">‹›</p>"},
+    {"ul*2>li.x$*1", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x1\">‹›</li>\n</ul>\n<ul>\n\t<li class=\"x1\"></li>\n</ul>"},
+    {"ul*2>li.x$@-*1", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"x1\">‹›</li>\n</ul>\n<ul>\n\t<li class=\"x1\"></li>\n</ul>"},
+    {"p.a$@^*2", core::EmmetSyntax::html, "<p class=\"a1\">‹›</p>\n<p class=\"a2\"></p>"},
+    {"ul*2>li.a$@^*2", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a1\">‹›</li>\n\t<li class=\"a2\"></li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a3\"></li>\n\t<li class=\"a4\"></li>\n</ul>"},
+    {"ul*2>li.a$@^-*2", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a2\">‹›</li>\n\t<li class=\"a1\"></li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a4\"></li>\n\t<li class=\"a3\"></li>\n</ul>"},
+    {"ul*2>li.a$@^3*2", core::EmmetSyntax::html,
+     "<ul>\n\t<li class=\"a3\">‹›</li>\n\t<li class=\"a4\"></li>\n</ul>\n<ul>\n\t<li "
+     "class=\"a5\"></li>\n\t<li class=\"a6\"></li>\n</ul>"},
+    {"ul*2>li*2>span.a$@^^*2", core::EmmetSyntax::html,
+     "<ul>\n\t<li><span class=\"a1\">‹›</span><span class=\"a2\"></span></li>\n\t<li><span "
+     "class=\"a1\"></span><span class=\"a2\"></span></li>\n</ul>\n<ul>\n\t<li><span "
+     "class=\"a3\"></span><span class=\"a4\"></span></li>\n\t<li><span class=\"a3\"></span><span "
+     "class=\"a4\"></span></li>\n</ul>"},
+    {"ul*2>li*2>span.a$@^*2", core::EmmetSyntax::html,
+     "<ul>\n\t<li><span class=\"a1\">‹›</span><span class=\"a2\"></span></li>\n\t<li><span "
+     "class=\"a3\"></span><span class=\"a4\"></span></li>\n</ul>\n<ul>\n\t<li><span "
+     "class=\"a1\"></span><span class=\"a2\"></span></li>\n\t<li><span class=\"a3\"></span><span "
+     "class=\"a4\"></span></li>\n</ul>"},
+    {"p{\\$@-}*2", core::EmmetSyntax::html, "<p>$@-</p>\n<p>$@-</p>‹›"},
+    {"p{$@-${1}}*2", core::EmmetSyntax::html, "<p>2‹›</p>\n<p>1</p>"},
+    {"p{a@b$@2}*2", core::EmmetSyntax::html, "<p>a@b2</p>\n<p>a@b3</p>‹›"},
+    {"p.a$@99999999999*2", core::EmmetSyntax::html,
+     "<p class=\"a99999999999\">‹›</p>\n<p class=\"a100000000000\"></p>"},
+    {"p.a$@999999999999999*2", core::EmmetSyntax::html,
+     "<p class=\"a999999999999999\">‹›</p>\n<p class=\"a1000000000000000\"></p>"},
+    {"p.a$@-999999999999999*2", core::EmmetSyntax::html,
+     "<p class=\"a1000000000000000\">‹›</p>\n<p class=\"a999999999999999\"></p>"},
+    {"p.a$@0000000000000000000003*2", core::EmmetSyntax::html,
+     "<p class=\"a3\">‹›</p>\n<p class=\"a4\"></p>"},
+}};
+
+// `a{…}` の href（#2321 の段 2e）: 上流の `markup.href` は包む文字（段 2d の wrap の options.text）
+// だけを見て、`{}` の文字からは href を埋めない（2.4.11 の convert の insertHref）。期待値は上の
+// 道具で打った上流の出力で、`{}` の URL・メールの 4 形でも href は空のまま。
+constexpr std::array<UpstreamCase, 19> href_cases{{
+    {"a{http://x.com}", core::EmmetSyntax::html, "<a href=\"‹›\">http://x.com</a>"},
+    {"a{https://x.com/a?b=1&c=2}", core::EmmetSyntax::html,
+     "<a href=\"‹›\">https://x.com/a?b=1&c=2</a>"},
+    {"a{www.x.com}", core::EmmetSyntax::html, "<a href=\"‹›\">www.x.com</a>"},
+    {"a{mail@x.com}", core::EmmetSyntax::html, "<a href=\"‹›\">mail@x.com</a>"},
+    {"a{ftp://x}", core::EmmetSyntax::html, "<a href=\"‹›\">ftp://x</a>"},
+    {"a{//x}", core::EmmetSyntax::html, "<a href=\"‹›\">//x</a>"},
+    {"a[href=x]{http://y}", core::EmmetSyntax::html, "<a href=\"x\">http://y</a>‹›"},
+    {"a[href=x]{mail@y.z}", core::EmmetSyntax::html, "<a href=\"x\">mail@y.z</a>‹›"},
+    {"a[href]{http://x}", core::EmmetSyntax::html, "<a href=\"‹›\">http://x</a>"},
+    {"a{http://x\"<>&}", core::EmmetSyntax::html, "<a href=\"‹›\">http://x\"<>&</a>"},
+    {"a{http://x\\{y\\}}", core::EmmetSyntax::html, "<a href=\"‹›\">http://x{y}</a>"},
+    {"a{http://x\\$}", core::EmmetSyntax::html, "<a href=\"‹›\">http://x$</a>"},
+    {"a:link{http://y}", core::EmmetSyntax::html, "<a href=\"http://‹›\">http://y</a>"},
+    {"a:mail{a@b.c}", core::EmmetSyntax::html, "<a href=\"mailto:‹›\">a@b.c</a>"},
+    {"a{http://x$}*2", core::EmmetSyntax::html,
+     "<a href=\"‹›\">http://x1</a><a href=\"\">http://x2</a>"},
+    {"a.c{http://x}", core::EmmetSyntax::html, "<a href=\"‹›\" class=\"c\">http://x</a>"},
+    {"a#i{www.x}", core::EmmetSyntax::html, "<a href=\"‹›\" id=\"i\">www.x</a>"},
+    {"p>a{http://x}", core::EmmetSyntax::html, "<p><a href=\"‹›\">http://x</a></p>"},
+    {"a{${1:http://x}}", core::EmmetSyntax::html, "<a href=\"‹›\">http://x</a>"},
+}};
+
 // 別名の表（EmmetSnippets.cpp）の全部の名前のうち、段 1 の記法で書ける物の上流の出力（同じ道具・名
 // 前は上流の markupSnippets の並び）。値が `[disabled.]` を使う名前は refused_snippets で断る。
 constexpr std::array<UpstreamCase, 193> snippet_cases{{
@@ -608,7 +744,10 @@ constexpr std::array<LayoutCase, 3> layout_cases{{
 // 行頭からキャレットまでの文字 → 省略記法の始まり（上流の extract の start）。
 using ExtractCase = std::tuple<std::string_view, std::optional<std::size_t>>;
 
-const std::array<ExtractCase, 51> extract_cases{{
+const std::array<ExtractCase, 54> extract_cases{{
+    {"x li.a$@-3*3", 2U},
+    {"<p>ul>li.a$@^-*2", 3U},
+    {"a{$@-}*2", 0U},
     {"<2>", std::nullopt},
     {"<1x>", std::nullopt},
     {"<->", std::nullopt},
@@ -691,6 +830,8 @@ void verify_upstream_cases()
     verify_upstream(upstream_cases);
     verify_upstream(escape_cases);
     verify_upstream(snippet_cases);
+    verify_upstream(numbering_cases);
+    verify_upstream(href_cases);
 }
 
 void verify_layout_cases()
@@ -744,6 +885,14 @@ void verify_failures()
            "an abbreviation longer than the limit is refused as too large");
     expect(failure_of("a*999999999") == core::EmmetFailure::too_large,
            "a repeat count far beyond the limit is refused as too large");
+    // 番号の始まり N は emmet_number_limit まで（上流は JavaScript の数で、大きな N
+    // は桁が丸まる）。 逃がした `\$` の後の `@` は上流でも読めない。
+    expect(failure_of("p.a$@1000000000000000*2") == core::EmmetFailure::too_large &&
+               failure_of("p{$@-1000000000000000}*2") == core::EmmetFailure::too_large &&
+               failure_of("p[x=$@^99999999999999999999]") == core::EmmetFailure::too_large &&
+               !failure_of("p.a$@999999999999999*2").has_value() &&
+               failure_of("p.a\\$@-*2") == core::EmmetFailure::unreadable,
+           "a numbering start beyond the limit is refused as too large");
     expect(failure_of("!*2000") == core::EmmetFailure::too_large,
            "snippets that widen past the element limit are refused after they are resolved");
     // 名前の字は下限（emmet_output_floor）に数えないので、長い名前の 5,000 個は書く段で越える。
@@ -784,9 +933,11 @@ void verify_snippet_table()
 // 1,048,575 が通り、1,024 字で 1,049,599 が書く段で断られ、1,025 字は下限で断られる）。
 void verify_output_floor()
 {
-    for (const auto &cases : {std::span<const UpstreamCase>{upstream_cases},
-                              std::span<const UpstreamCase>{escape_cases},
-                              std::span<const UpstreamCase>{snippet_cases}})
+    for (const auto &cases :
+         {std::span<const UpstreamCase>{upstream_cases},
+          std::span<const UpstreamCase>{escape_cases}, std::span<const UpstreamCase>{snippet_cases},
+          std::span<const UpstreamCase>{numbering_cases},
+          std::span<const UpstreamCase>{href_cases}})
     {
         for (const auto &[abbreviation, syntax, expected] : cases)
         {

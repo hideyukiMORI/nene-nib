@@ -34,7 +34,7 @@ void Direct2DRenderer::draw_shown_command(const application::EditorFrame &frame,
         return;
     }
     context_->PushAxisAlignedClip(to_rect(area), D2D1_ANTIALIAS_MODE_ALIASED);
-    write_status(frame.shown_command, guide_status_format_.Get(), area, frame.palette.text);
+    write_status(frame.shown_command, formats_.guide_status.Get(), area, frame.palette.text);
     context_->PopAxisAlignedClip();
 }
 
@@ -71,7 +71,7 @@ void Direct2DRenderer::draw_after_mode(const application::EditorFrame &frame,
     const std::string shown = recording ? std::string("recording @") + frame.recording.value()
                                         : std::string(frame.diagnostic_message.value().text());
     context_->PushAxisAlignedClip(to_rect(area), D2D1_ANTIALIAS_MODE_ALIASED);
-    write_status(shown, command_format_.Get(), area,
+    write_status(shown, formats_.command.Get(), area,
                  recording ? frame.palette.muted : frame.palette.text);
     context_->PopAxisAlignedClip();
 }

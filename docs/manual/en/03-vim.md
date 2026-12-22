@@ -192,8 +192,11 @@ With block `p` `P`, if the column to paste at falls in the middle of a full-widt
 | Numbered registers | `"0` to `"9` |
 | Small deletes and discarding | `"-` / `"_` |
 | Windows clipboard | `"+` `"*`, `:set clipboard=unnamed` (shares the unnamed register with the clipboard) |
-| Macros | `q{register}` to start recording and `q` to stop, `@{register}` `@@` (a count can be added) |
+| Macros | `q{register}` to start recording and `q` to stop, `@{register}` `@@` (a count can be added). *new in 1.5.0* `q"` records into `"0`, the same as `q0` |
 | The last `:` command | `":` (read-only; insert it with `":p` or `Ctrl+R :`), `@:` runs the same command again (a count can be added) |
+| *new in 1.5.0* The last inserted text | `".` (read-only; as in Vim, `".p` `".P` type the insert again, and so does `Ctrl+R .` in INSERT; `@.` runs the text as commands) |
+| *new in 1.5.0* The last search | `"/` (read-only; insert it with `"/p` or `Ctrl+R /`; the pattern of `:s` counts too) |
+| *new in 1.5.0* The document name | `"%` (read-only; the whole path, the same as `:f`; empty for a document without a name) |
 
 While a macro is being recorded, something like `recording @a` appears to the right of the mode in the status bar.
 
@@ -302,13 +305,13 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 The following are not available in the current version.
 
 - Uppercase marks (`'A` to `'Z`)
-- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `".` `"%` `"#` `"/` `"=` registers in `:reg`, the digraph (`Digr`) in `:as` `ga`, VISUAL `Ctrl+G` (Vim's Select mode; it does nothing), and showing the previous command in `":` of `:reg` (Nib shows the current `:reg` line), and INSERT `Ctrl+G j` `Ctrl+G k` (they do nothing on the right side of a `map`; `Ctrl+G u` works, and so does `Ctrl+G U`, which keeps the next left or right arrow within the line from breaking the insert)
+- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `"#` `"=` registers in `:reg`, the digraph (`Digr`) in `:as` `ga`, VISUAL `Ctrl+G` (Vim's Select mode; it does nothing), and showing the previous command in `":` of `:reg` (Nib shows the current `:reg` line), and INSERT `Ctrl+G j` `Ctrl+G k` (they do nothing on the right side of a `map`; `Ctrl+G u` works, and so does `Ctrl+G U`, which keeps the next left or right arrow within the line from breaking the insert)
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
 - `:sort`
 - `:y` and `:pu` inside `:g` `:v`, `:m` and `:t` there with a destination other than `0` `$` `.` (such as `:g/find/m'a`), and commands other than `d` `s` `m` `t` `j` `>` `<`
 - A search as the destination of `:m` and `:t` (`:m /find/`), and the print flags (`l` `p` `#`) after `:j` `:>` `:<`
-- The registers `".` `"%` `"#` `"/` `"=` for `:pu`
-- The read-only registers `".` `"/` `"%` (without `"/`, `Ctrl+R /` on the `:` and search lines inserts nothing)
+- The registers `".` `"#` `"=` for `:pu`
+- The read-only registers `"#` `"=`
 - `Ctrl+D` (the list of candidates), `Ctrl+R Ctrl+L`, `Ctrl+R =` and the file-name keys `Ctrl+R Ctrl+F` `Ctrl+R Ctrl+P` (they insert nothing) on the `:` and search lines, the `"` mark while `Ctrl+R` waits for a register name, and `Ctrl+R Ctrl+W` taking the word from the position of an ongoing search
 - Recording the word-by-word keys of the `:` and search lines (`Ctrl+←` and so on) in a macro
 - `R` in NORMAL and `S` in VISUAL
