@@ -808,11 +808,7 @@ void EditorController::accept(const InsertText &intent)
 void EditorController::insert_text(const std::string &utf8)
 {
     replace(core::selection_range(state_.selection()), utf8, core::EditBoundary::coalesce);
-    // `triggerCharacters` の照合は「言語サーバーが起きている」の真偽の後ろ（ADR 0190 の決定 10）。
-    if (language_servers_.awake != 0)
-    {
-        typed_for_language(utf8);
-    }
+    typed_character(utf8);
 }
 
 void EditorController::accept(const MoveCaret &intent)

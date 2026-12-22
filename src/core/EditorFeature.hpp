@@ -76,6 +76,10 @@ enum class EditorFeature : std::uint8_t
     emmet_tab,
     emmet_markdown,
     emmet_strict,
-    emmet_first
+    emmet_first,
+    // 閉じタグの自動挿入（#2128 の段 3・#2419・ADR 0209 の決定 7・D181 の
+    // (4)・`features=closetag`・ 既定オン）。`>` で閉じタグを入れるのと `</`
+    // で名前を補うのの両方・通常モードと Vim の INSERT の両方を 1 つで切り替える。
+    close_tag
 };
 } // namespace nenenib::core
