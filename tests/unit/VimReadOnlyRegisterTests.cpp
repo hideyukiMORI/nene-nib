@@ -71,7 +71,7 @@ constexpr std::string_view three = "one two\nthree\nfour";
 constexpr std::string_view sample_name = "C:\\work\\note.txt";
 
 constexpr std::string_view escaped = "a\x1b"
-                                    "b";
+                                     "b";
 constexpr std::string_view control_r_dot = "\x12.";
 
 constexpr std::array<MeasuredCase, 22> measured{{
@@ -106,10 +106,11 @@ constexpr std::array<MeasuredCase, 22> measured{{
     {"macro-ctrl-r-dot-undo", two, "ixy<Esc>qqA<C-r>.<Esc>qj@qu", "xyone twoxy\nthree", 2, 5},
     // 文字として入れた制御文字は、流し直しても文字のまま入り、命令として走らない（Vim は `".` に
     // `^V` を前置きして持つ・Nib は鍵のまま持つ）。Esc は `<C-r><C-r>a` の Vim と同じ形を測った。
-    {"literal-escape-dot-p", escaped, "\"ay$o<C-r>a<Esc>\".p", "a\x1b"
-                                                              "b\na\x1b"
-                                                              "ba\x1b"
-                                                              "b",
+    {"literal-escape-dot-p", escaped, "\"ay$o<C-r>a<Esc>\".p",
+     "a\x1b"
+     "b\na\x1b"
+     "ba\x1b"
+     "b",
      2, 6},
     {"literal-escape-ctrl-r-dot", escaped, "\"ay$o<C-r>a<Esc>o<C-r>.<Esc>",
      "a\x1b"
@@ -117,7 +118,8 @@ constexpr std::array<MeasuredCase, 22> measured{{
      "b\na\x1b"
      "b",
      3, 3},
-    // 文字の `^R.` を `<C-r>.` で入れ直しても入れ子にならない（Nib の契約・Vim の `<C-r><C-r>` と同じ）。
+    // 文字の `^R.` を `<C-r>.` で入れ直しても入れ子にならない（Nib の契約・Vim の `<C-r><C-r>`
+    // と同じ）。
     {"literal-control-r-ctrl-r-dot", control_r_dot, "\"ay$o<C-r>a<Esc>o<C-r>.<Esc>",
      "\x12.\n\x12.\n\x12.", 3, 2},
     // `@%` は E354 で何もしない。
@@ -250,8 +252,7 @@ void verify_wide_file_name()
     vim_replay(controller, "\"%P");
     expect(whole_vim_body(controller) == "C:\\作業\\メモ.txtone two\nthree",
            "\"%P puts a path with Japanese letters");
-    expect(core::vim_register_lines(controller.vim_state(), "%", false,
-                                    "C:\\作業\\メモ.txt") ==
+    expect(core::vim_register_lines(controller.vim_state(), "%", false, "C:\\作業\\メモ.txt") ==
                std::vector<std::string>{"  c  \"%   C:\\作業\\メモ.txt"},
            ":reg % lists a path with Japanese letters");
 }
@@ -277,7 +278,8 @@ void verify_register_lines()
 {
     core::VimState state =
         core::vim_resting_state(core::VimRegister{"", core::VimRegisterKind::uninitialized});
-    state.last_insert = std::make_shared<const std::vector<core::VimKey>>(core::vim_keys_of_text("xy"));
+    state.last_insert =
+        std::make_shared<const std::vector<core::VimKey>>(core::vim_keys_of_text("xy"));
     state.last_command_line = std::make_shared<const std::string>("s/o/O/");
     state.last_search =
         core::VimSearchSnapshot::from("o", core::VimSearchDirection::forward,

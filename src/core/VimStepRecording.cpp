@@ -750,7 +750,7 @@ namespace
 // INSERT を離れる鍵の前の記録から、INSERT へ入った鍵（頭の from 個）を除いた `".` の鍵（#769）。
 // 記録の鍵は 1 回だけ写し、頭を消す。
 [[nodiscard]] std::shared_ptr<const std::vector<VimKey>> inserted_of(const VimRepeatRecord &record,
-                                                                    std::size_t from)
+                                                                     std::size_t from)
 {
     std::vector<VimKey> keys = record.keys.owned_keys();
     keys.erase(keys.begin(),

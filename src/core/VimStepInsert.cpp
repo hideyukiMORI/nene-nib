@@ -1495,14 +1495,15 @@ namespace
     {
         return VimStep{std::move(next), VimNoEffect{}};
     }
-    // 再生の上限を超える鍵は流す前に断り、1 行知らせる（半端な挿入を残さない・D75）。INSERT のまま。
+    // 再生の上限を超える鍵は流す前に断り、1 行知らせる。
+    // 半端な挿入を残さない（D75）。INSERT のまま。
     if (state.last_insert->size() > vim_replay_key_limit)
     {
         return detail::failed(VimStep{std::move(next), VimNoEffect{}}, VimRepeatFailure::too_large);
     }
     // 流すのは `.` の記録と同じ鍵（文字として入れた制御文字も文字のまま入る）。
-    return VimStep{std::move(next), VimReplay{*state.last_insert, std::nullopt,
-                                              VimReplayKind::repeat, single_step}};
+    return VimStep{std::move(next),
+                   VimReplay{*state.last_insert, std::nullopt, VimReplayKind::repeat, single_step}};
 }
 } // namespace
 

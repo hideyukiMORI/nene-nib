@@ -324,8 +324,8 @@ std::optional<VimStep> inserted_put(const VimState &state, const VimEditorView &
     {
         return failed(cancelled(state), VimRepeatFailure::too_large);
     }
-    const bool after = is_visual_mode(state.mode) ? appends_after_removal(state, view)
-                                                  : side == VimPutSide::after;
+    const bool after =
+        is_visual_mode(state.mode) ? appends_after_removal(state, view) : side == VimPutSide::after;
     keys.emplace_back(VimCharacter{after ? U'a' : U'i'});
     for (std::size_t round = 0; round < count; ++round)
     {

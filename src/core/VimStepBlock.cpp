@@ -913,10 +913,9 @@ namespace detail
     // `".` `"/` `"%` も文字単位（Vim の get_spec_reg・#769）。まだ無ければ空のレジスタ（E29・
     // E35・E353 と同じく貼れない）。
     case VimRegisterTarget::last_insert:
-        return state.last_insert == nullptr
-                   ? VimRegister{"", VimRegisterKind::uninitialized}
-                   : VimRegister{vim_inserted_text(*state.last_insert),
-                                 VimRegisterKind::characters};
+        return state.last_insert == nullptr ? VimRegister{"", VimRegisterKind::uninitialized}
+                                            : VimRegister{vim_inserted_text(*state.last_insert),
+                                                          VimRegisterKind::characters};
     case VimRegisterTarget::last_search:
         return state.last_search.has_value()
                    ? VimRegister{std::string{state.last_search.value().text()},
