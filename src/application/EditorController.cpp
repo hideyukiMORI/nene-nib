@@ -669,7 +669,6 @@ void EditorController::settle_after()
 {
     fit_command_rows();
     ask_display();
-    forget_closed_formatted_units();
     reconcile_language_server();
     refresh_preview();
     if (intent_depth_ == 1)

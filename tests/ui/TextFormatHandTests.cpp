@@ -93,5 +93,7 @@ void verify_text_format_handoff()
     verify_same_formats_are_handed(box.value());
     verify_other_keys_are_remade(box.value());
     verify_body_font_travels(box.value());
+    // 面の書式を最初に描くときに作る箱の口（#2370 の 2 本目）も同じ scope で回す。
+    verify_panel_formats();
 }
 } // namespace nenenib::tests::ui

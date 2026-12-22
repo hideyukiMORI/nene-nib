@@ -23,8 +23,8 @@ namespace nenenib::core
 // 列の 1 つの置き換え（編集の前の本文の上の区間 range・入れた本文 inserted・編集の後の置き換えの
 // 頭 placed）での at の行き先。at が置き換えより手前なら手前の置き換えの差だけずらした位置、消す
 // 本文がある置き換えの中（始まりを含む）なら上の規則の位置、ほかは値なし（呼ぶ側は差を足して次の
-// 置き換えへ進む）。offset_after_pieces と、脇に残した単位の `u` `Ctrl-r`（本文を写さずに列を
-// 読む・application の unit_offset）が通る 1 本。
+// 置き換えへ進む）。offset_after_pieces と、列の形を持つ単位の `u` `Ctrl-r`（本文を写さずに列を
+// 読む・application の unit_offset・#2384）が通る 1 本。
 [[nodiscard]] std::optional<Offset> offset_at_piece(Offset at, OffsetRange range,
                                                     std::string_view inserted, Offset placed);
 

@@ -2,6 +2,7 @@
 
 #include "Edit.hpp"
 #include "EditBoundary.hpp"
+#include "EditTrace.hpp"
 #include "HistoryDirection.hpp"
 #include "HistoryFailure.hpp"
 #include "HistoryUnit.hpp"
@@ -39,6 +40,11 @@ class EditHistory final
     // 打鍵（coalesce）は畳まない。
     [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary,
                                      VimChange change) const;
+    // 列の形 trace つきで積む（#2384）。新しい単位を開いたときだけ件に trace を持たせ、前の単位へ
+    // 畳んだ（coalesce・absorb）ときは畳んだ件に列を持たせない（前の件の列も捨てる）。trace
+    // が空なら 上の pushed と同じ。
+    [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary, VimChange change,
+                                     std::shared_ptr<const EditTrace> trace) const;
     // INSERT の打鍵（boundary が
     // absorb）を積む前に、末尾の単位から離れた編集を単位の端まで延ばした編集 （#2128 の段
     // 1）。`<C-g>U` の左右の移動は INSERT を切らずに単位の外（入れた本文の前後の
@@ -52,8 +58,17 @@ class EditHistory final
     // 編集の前の本文）。
     [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary,
                                      const TextBuffer &text) const;
+    // bridged を通してから列の形 trace つきで積む（controller の replace の列の単位・#2384）。
+    // bridged が延ばした編集は末尾の単位へ畳まれるので、列を持たない。
+    [[nodiscard]] EditHistory pushed(const Edit &edit, EditBoundary boundary,
+                                     const TextBuffer &text,
+                                     std::shared_ptr<const EditTrace> trace) const;
     [[nodiscard]] std::expected<Edit, HistoryFailure> undo() const;
     [[nodiscard]] std::expected<Edit, HistoryFailure> redo() const;
+    // undo / redo が返す単位の列の形（#2384）。列を持たない単位と、戻す・やり直す単位が無いときは
+    // 空。列は件の中にあるので、同じ位置へ別の単位を積み直せば前の列は見えない（照合は要らない）。
+    [[nodiscard]] std::shared_ptr<const EditTrace> undo_trace() const;
+    [[nodiscard]] std::shared_ptr<const EditTrace> redo_trace() const;
     // 末尾の単位を閉じた次の履歴。保存の直後に呼ぶと、続く入力が保存時点の単位に混ざらない
     // （ADR 0010 の決定 7）。位置は動かさない。
     [[nodiscard]] EditHistory sealed() const;
