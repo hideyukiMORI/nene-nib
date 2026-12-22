@@ -20,7 +20,6 @@
 #include "TitleBarHit.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
-#include "UiTextSizes.hpp"
 #include "Utf16.hpp"
 
 #include <algorithm>
@@ -42,15 +41,6 @@ namespace
 
 using detail::to_color;
 using detail::to_rect;
-
-bool Direct2DRenderer::create_tab_tip_format(const wchar_t *face)
-{
-    if (FAILED(make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.tab_tip)))
-    {
-        return false;
-    }
-    return SUCCEEDED(formats_.tab_tip->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP));
-}
 
 void Direct2DRenderer::draw_cross(const core::LayoutRect &box, float half, float stroke)
 {

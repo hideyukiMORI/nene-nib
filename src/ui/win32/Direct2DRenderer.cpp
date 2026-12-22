@@ -48,6 +48,8 @@
 #include "PaneEmphasisRequest.hpp"
 #include "PaneLayouts.hpp"
 #include "PaneRole.hpp"
+#include "PanelFormat.hpp"
+#include "PanelTextFormats.hpp"
 #include "PreviewMetrics.hpp"
 #include "PreviewTextStyle.hpp"
 #include "ProjectHitPainter.hpp"
@@ -431,34 +433,21 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_context()
 
 const wchar_t *Direct2DRenderer::family(const wchar_t *preferred, const wchar_t *fallback) const
 {
-    Microsoft::WRL::ComPtr<IDWriteFontCollection> collection;
-    if (FAILED(formats_.factory->GetSystemFontCollection(collection.GetAddressOf(), FALSE)))
-    {
-        return fallback;
-    }
-    UINT32 index = 0;
-    BOOL present = FALSE;
-    if (FAILED(collection->FindFamilyName(preferred, &index, &present)))
-    {
-        return fallback;
-    }
-    return present != FALSE ? preferred : fallback;
+    return present_family(*formats_.factory.Get(), preferred, fallback);
 }
 
 HRESULT Direct2DRenderer::make_format(const wchar_t *face, float size_dips,
                                       DWRITE_FONT_WEIGHT weight, TextFormat &format)
 {
-    return formats_.factory->CreateTextFormat(
-        face, nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
-        scaled(size_dips), ui_locale_name(formats_.language), format.ReleaseAndGetAddressOf());
+    return made_text_format(formats_, dpi_, {face, size_dips, weight, DWRITE_FONT_STYLE_NORMAL},
+                            format);
 }
 
 HRESULT Direct2DRenderer::make_italic_format(const wchar_t *face, float size_dips,
                                              DWRITE_FONT_WEIGHT weight, TextFormat &format)
 {
-    return formats_.factory->CreateTextFormat(
-        face, nullptr, weight, DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_STRETCH_NORMAL,
-        scaled(size_dips), ui_locale_name(formats_.language), format.ReleaseAndGetAddressOf());
+    return made_text_format(formats_, dpi_, {face, size_dips, weight, DWRITE_FONT_STYLE_ITALIC},
+                            format);
 }
 
 void Direct2DRenderer::align_text_formats()
@@ -477,15 +466,7 @@ void Direct2DRenderer::align_text_formats()
 
 HRESULT Direct2DRenderer::trim_by_character(IDWriteTextFormat *format)
 {
-    Microsoft::WRL::ComPtr<IDWriteInlineObject> ellipsis;
-    const HRESULT made =
-        formats_.factory->CreateEllipsisTrimmingSign(format, ellipsis.GetAddressOf());
-    if (FAILED(made))
-    {
-        return made;
-    }
-    const DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0};
-    return format->SetTrimming(&trimming, ellipsis.Get());
+    return trimmed_by_character(*formats_.factory.Get(), format);
 }
 
 // 渡された箱が今の DPI と表示言語に合えば同じ書式をそのまま使い、作らない（判定は
@@ -507,10 +488,11 @@ const TextFormatBox &Direct2DRenderer::text_formats() const noexcept
     return formats_;
 }
 
-std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
+// 書式を解放する前に比較用の借用ポインタも消す（ADR 0070）。面の書式（#2370 の 2 本目）も捨て、
+// 次にその面を描く frame で今の鍵で作り直す。
+void Direct2DRenderer::forget_text_formats()
 {
     formats_.whole = false;
-    // 書式を解放する前に比較用の借用ポインタも消す（ADR 0070）。
     status_layouts_ = {};
     palette_layouts_.clear();
     preview_layouts_.clear();
@@ -527,6 +509,15 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
     settings_formats_.reset();
     link_card_formats_.reset();
     link_card_paint_.reset();
+    for (const auto panel : every_panel_format)
+    {
+        forget_panel_formats(formats_, panel);
+    }
+}
+
+std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
+{
+    forget_text_formats();
     Microsoft::WRL::ComPtr<IUnknown> unknown;
     if (FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory7),
                                    unknown.GetAddressOf())) ||
@@ -562,7 +553,7 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
     }
     if (FAILED(trim_by_character(formats_.tab.Get())) ||
         FAILED(trim_by_character(formats_.tab_transient.Get())) ||
-        !create_explorer_formats(interface_face) || !create_tab_tip_format(interface_face))
+        !create_explorer_formats(interface_face))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
@@ -571,51 +562,18 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_text_formats()
 }
 
 // エクスプローラーの面の名前（採用案 B・#1390）。タブの帯の題名と同じ UI の字体と大きさで、本文の
-// 字の大きさに追従しない。長い名前は文字単位の省略記号で切る（タブの題名と同じ規則）。semibold は
-// ルート名とアクティブな文書の行。作れなければ偽。
+// 字の大きさに追従しない。長い名前は文字単位の省略記号で切る（タブの題名と同じ規則）。起動画面の
+// 行も使うので起動で作る。semibold（ルート名とアクティブな文書の行）は面の書式で、木を最初に描く
+// frame で作る（PanelFormat::tree・#2370 の 2 本目）。作れなければ偽。
 bool Direct2DRenderer::create_explorer_formats(const wchar_t *face)
 {
-    if (FAILED(make_format(face, tab_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.explorer)) ||
-        FAILED(make_format(face, tab_text_dips, DWRITE_FONT_WEIGHT_SEMI_BOLD,
-                           formats_.explorer_strong)))
+    if (FAILED(make_format(face, tab_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.explorer)))
     {
         return false;
     }
-    const std::array<TextFormat, 2> every{formats_.explorer, formats_.explorer_strong};
-    for (const auto &format : every)
-    {
-        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        if (FAILED(trim_by_character(format.Get())))
-        {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool Direct2DRenderer::create_project_hit_formats(const wchar_t *body_face)
-{
-    const wchar_t *interface_face = family(L"Segoe UI Variable Text", L"Segoe UI");
-    if (FAILED(
-            make_format(body_face, hit_line_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.hit_line)) ||
-        FAILED(make_format(interface_face, hit_place_dips, DWRITE_FONT_WEIGHT_NORMAL,
-                           formats_.hit_place)) ||
-        FAILED(make_format(interface_face, palette_progress_dips, DWRITE_FONT_WEIGHT_NORMAL,
-                           formats_.palette_progress)))
-    {
-        return false;
-    }
-    const std::array<TextFormat, 3> every{formats_.hit_line, formats_.hit_place,
-                                          formats_.palette_progress};
-    for (const auto &format : every)
-    {
-        format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-        format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-    }
-    formats_.palette_progress->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
-    return SUCCEEDED(trim_by_character(formats_.hit_line.Get())) &&
-           SUCCEEDED(trim_by_character(formats_.hit_place.Get()));
+    formats_.explorer->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+    formats_.explorer->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    return SUCCEEDED(trim_by_character(formats_.explorer.Get()));
 }
 
 std::expected<void, RenderFailure> Direct2DRenderer::create_guide_formats(const wchar_t *face)
@@ -633,27 +591,18 @@ std::expected<void, RenderFailure> Direct2DRenderer::create_guide_formats(const 
         make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.guide_note);
     const auto status =
         make_format(face, ui_text_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.guide_status);
-    const auto zen =
-        make_format(face, guide_note_dips, DWRITE_FONT_WEIGHT_NORMAL, formats_.zen_line);
-    if (FAILED(key) || FAILED(label) || FAILED(note) || FAILED(status) || FAILED(zen))
+    if (FAILED(key) || FAILED(label) || FAILED(note) || FAILED(status))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
-    const std::array<TextFormat, 5> every{formats_.guide_key, formats_.guide_label,
-                                          formats_.guide_note, formats_.guide_status,
-                                          formats_.zen_line};
+    const std::array<TextFormat, 4> every{formats_.guide_key, formats_.guide_label,
+                                          formats_.guide_note, formats_.guide_status};
     for (const auto &format : every)
     {
         format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
     }
     formats_.guide_note->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-    formats_.zen_line->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
-    // Zen の下の 1 行は帯の幅で切り、末尾を文字単位の省略記号にする（#2358）。
-    if (FAILED(trim_by_character(formats_.zen_line.Get())))
-    {
-        return std::unexpected(RenderFailure::directwrite);
-    }
     return {};
 }
 
@@ -671,6 +620,10 @@ Direct2DRenderer::create_body_formats(const core::EditorSettings &settings)
     start_layouts_.clear();
     context_menu_layouts_.clear();
     completion_layouts_.clear();
+    // 本文の字体で作る面の書式（全文検索の当たり・プレビュー欄）は捨て、その面を次に描く frame で
+    // 新しい字体で作る（#2370 の 2 本目）。行の保持は上で消してある。
+    forget_panel_formats(formats_, PanelFormat::project_search);
+    forget_panel_formats(formats_, PanelFormat::preview);
     const std::wstring requested = core::to_utf16(settings.font_family.text()).value();
     const wchar_t *face = family(requested.c_str(), L"Consolas");
     const float ratio = core::font_size_ratio(settings.font_size);
@@ -688,8 +641,7 @@ Direct2DRenderer::create_body_formats(const core::EditorSettings &settings)
     const auto made_start_title = make_format(family(L"Segoe UI Variable Display", L"Segoe UI"),
                                               core::font_size_dips(settings.font_size) * 1.5F,
                                               DWRITE_FONT_WEIGHT_NORMAL, start_title);
-    if (FAILED(made_gutter) || FAILED(made_key) || FAILED(made_start_title) ||
-        !create_project_hit_formats(face) || !create_preview_pane_formats(face))
+    if (FAILED(made_gutter) || FAILED(made_key) || FAILED(made_start_title))
     {
         return std::unexpected(RenderFailure::directwrite);
     }
@@ -2863,6 +2815,12 @@ std::expected<void, RenderFailure> Direct2DRenderer::render(const application::E
     if (!formatted)
     {
         return formatted;
+    }
+    // 面の書式はその面を最初に描く frame で作る（箱の口の 1 か所・#2370 の 2 本目）。描く前なので
+    // 失敗は今の描画の失敗の道（作り直し 1 回 → abandon・ADR 0133）に乗る。
+    if (!panel_formats_ready(formats_, panels_drawn(frame), dpi_, timing))
+    {
+        return std::unexpected(RenderFailure::directwrite);
     }
     // flip model の待機可能オブジェクトで、描く前に 1 frame ぶんだけ待つ（ADR 0007 の追補・#888）。
     // 窓のスレッドに APC を積む物は無いので alertable にしない（ADR 0133 の 2026-12-15 の追補）。

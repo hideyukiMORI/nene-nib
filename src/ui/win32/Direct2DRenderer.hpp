@@ -256,20 +256,13 @@ class Direct2DRenderer final
     [[nodiscard]] std::expected<void, RenderFailure> acquire_surface();
     [[nodiscard]] std::expected<void, RenderFailure>
     prepare_text_formats(const std::optional<TextFormatBox> &handed);
+    // 書式を借りる保持と面の書式を捨てる（create_text_formats の入口・ADR 0070）。
+    void forget_text_formats();
     [[nodiscard]] std::expected<void, RenderFailure> create_text_formats();
     // 表示言語が書式を作ったときと違えば、画面の文字の書式を作り直す（UI 書式の再作成の道）。
     [[nodiscard]] std::expected<void, RenderFailure> set_language(core::DisplayLanguage language);
     [[nodiscard]] std::expected<void, RenderFailure> create_guide_formats(const wchar_t *face);
     [[nodiscard]] bool create_explorer_formats(const wchar_t *face);
-    // タブの札の文（#1789）。UI の字体・12 DIP・折り返さない・左寄せ。作れなければ偽。
-    [[nodiscard]] bool create_tab_tip_format(const wchar_t *face);
-    // 全文検索の当たりの行の 2 段と入力欄の右の進み具合（ADR 0167 の決定
-    // 5・採用案の寸法）。上の段は 本文の字体 body_face、下の段と進み具合は UI
-    // の字体。作れなければ偽。
-    [[nodiscard]] bool create_project_hit_formats(const wchar_t *body_face);
-    // プレビュー欄の本文・行番号（本文の字体 body_face・12.5 DIP）と見出し（UI の字体・11.5 DIP・
-    // ADR 0189 の決定 5）。作れなければ偽。
-    [[nodiscard]] bool create_preview_pane_formats(const wchar_t *body_face);
     [[nodiscard]] std::expected<void, RenderFailure>
     create_body_formats(const core::EditorSettings &settings);
     void align_text_formats();

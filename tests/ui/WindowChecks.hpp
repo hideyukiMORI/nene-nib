@@ -90,6 +90,9 @@ void verify_comment_key();
 void verify_fullscreen_window();
 // TextFormatHandTests.cpp（#2370・仮の renderer の書式の箱を本物へ渡す判定）
 void verify_text_format_handoff();
+// PanelFormatTests.cpp（#2370 の 2 本目・面の書式はその面を最初に描くときに作る・--text-formats
+// で回す）
+void verify_panel_formats();
 // 通常モードの Windows の標準の鍵（Ctrl+N・Ctrl+Shift+Z・Ctrl / Shift+Insert・Shift+Delete・D82・
 // #1395）。
 void verify_standard_keys();
