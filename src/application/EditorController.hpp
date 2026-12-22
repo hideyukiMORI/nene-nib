@@ -1587,6 +1587,8 @@ class EditorController final
     void append_view_choices(core::PaletteScope scope, std::vector<core::CommandChoice> &entries);
     [[nodiscard]] std::vector<std::string> register_view_lines();
     [[nodiscard]] core::DisplayText file_information() const;
+    // `"%` の本文（#769）。今の文書のパスを `:f` と同じ綴りで（無題は空）。
+    [[nodiscard]] std::string_view vim_file_name() const noexcept;
     void answer_working_folder();
     void record_message();
     void remember_message(const core::DisplayText &message);

@@ -87,7 +87,7 @@ constexpr std::array<MeasuredCase, 24> measured{{
 
 [[nodiscard]] std::string colon_register(const EditorController &controller)
 {
-    return core::vim_register_text_of(controller.vim_state(), U':').value_or("<none>");
+    return core::vim_register_text_of(controller.vim_state(), {}, U':').value_or("<none>");
 }
 
 [[nodiscard]] std::string named_register(const EditorController &controller, char32_t name)

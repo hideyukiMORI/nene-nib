@@ -22,4 +22,10 @@ namespace nenenib::core
 // （レジスタの本文は TextBuffer か vim_register_text 由来なので常に満たす）。
 // 検索を含まない鍵列では vim_keys_of_text(vim_register_text(keys)) == keys（契約）。
 [[nodiscard]] std::vector<VimKey> vim_keys_of_text(std::string_view text);
+
+// INSERT で打った鍵 → `".` の本文（Vim の get_last_insert_save・#769）。vim_register_text
+// と同じ写しで、 改行の鍵（`<CR>`）だけは Vim の ins_eol が redo に積む `\n` にする（`".`
+// の本文は改行を `\n` で 持ち、`".p` `@.` `<C-r>.` は vim_keys_of_text で `<NL>` の鍵に戻す・INSERT
+// の改行は同じ）。
+[[nodiscard]] std::string vim_inserted_text(std::span<const VimKey> keys);
 } // namespace nenenib::core

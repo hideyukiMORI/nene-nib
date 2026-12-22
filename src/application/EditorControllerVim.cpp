@@ -1852,7 +1852,13 @@ void EditorController::fold_block_into_insert(const std::vector<core::VimBlockEd
 // スタックを食わない。`[count]@a` は 1 周ずつ積む（#1341・queue_replay）。
 void EditorController::perform(const core::VimReplay &effect)
 {
-    state_ = state_.with_history(state_.history().sealed());
+    // INSERT の `<C-r>.`（#769）は打ち直しの鍵を INSERT の中で流す。Vim では同じ挿入の 1 単位の
+    // ままなので、履歴を閉じず、畳みもしない（undo は挿入を丸ごと戻す・実測）。
+    const bool typing = !replay_depth_.has_value() && state_.vim().mode == core::VimMode::insert;
+    if (!typing)
+    {
+        state_ = state_.with_history(state_.history().sealed());
+    }
     if (effect.reselect.has_value())
     {
         state_ = state_.with_selection(core::vim_visual_reselect(
@@ -1882,13 +1888,19 @@ void EditorController::perform(const core::VimReplay &effect)
         replayed_mapped_queue();
     }
     replay_depth_ = std::nullopt;
-    close_replayed_unit();
+    if (!typing)
+    {
+        close_replayed_unit();
+    }
     replay_history_ = std::nullopt;
     replay_text_ = std::nullopt;
     // 再生の中の印は再生の終わりで倒す（再生の外の保存に残さない・#1672）。
     replay_undone_ = false;
     replay_save_unsure_ = false;
-    state_ = state_.with_history(state_.history().sealed());
+    if (!typing)
+    {
+        state_ = state_.with_history(state_.history().sealed());
+    }
 }
 
 std::size_t EditorController::replay_waits() const noexcept
@@ -2360,6 +2372,7 @@ EditorController::measured_vim_step(const VimStepSource &source)
         state_.settings().pane_resize_step, state_.settings().pane_resize_step_vim);
     view.empty_text = state_.vim_empty_text();
     view.language = state_.language();
+    view.file_name = vim_file_name();
     auto step = engine_step(state_.vim(), view, source);
     // どの要求も同じ 1 歩（鍵か行番号）をもう一度流す。viewport は 1 度渡したら以後も渡したまま。
     // 回数の上限は持たない。同じ問いの立て直しと viewport の二重要求は inconsistent で止まり、

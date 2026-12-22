@@ -187,7 +187,7 @@ void verify_register_lines()
     state = stored(state, 'd', VimRegister{"c1\nc2", VimRegisterKind::characters});
     state =
         stored(state, 'e', VimRegister{"b1\nb22", VimRegisterKind::block, core::VimBlockWidth{3}});
-    expect(core::vim_register_lines(state, "bcde", false) ==
+    expect(core::vim_register_lines(state, "bcde", false, {}) ==
                Lines{"  c  \"b   one^Itwo^Mthree^Aend", "  l  \"c   l1^Jl2^J", "  c  \"d   c1^Jc2",
                      "  b  \"e   b1^Jb22"},
            "control characters are ^I ^M ^A, lines join with ^J and linewise ends with ^J "
@@ -208,13 +208,13 @@ void verify_register_lines()
         japanese += "\xE6\x97\xA5\xE6\x9C\xAC";
     }
     expect(
-        core::vim_register_lines(state, "fgh", false) ==
+        core::vim_register_lines(state, "fgh", false, {}) ==
             Lines{
                 "  c  \"f   abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghi",
                 "  c  \"g   " + japanese, "  l  \"h   a^Jb^Jc^Jd^J"},
         "the content is cut to 69 cells of the 80 columns (reg-long)");
-    expect(core::vim_register_lines(state, "A", false).empty() &&
-               core::vim_register_lines(state, "zq", false).empty(),
+    expect(core::vim_register_lines(state, "A", false, {}).empty() &&
+               core::vim_register_lines(state, "zq", false, {}).empty(),
            "an uppercase name does not match and empty registers are not listed (reg-empty)");
     core::VimState listed = empty_vim_state();
     listed.unnamed_register = core::VimRegisterSnapshot::from(
@@ -223,10 +223,10 @@ void verify_register_lines()
         stored(listed, '0', VimRegister{"al\nga", VimRegisterKind::block, core::VimBlockWidth{2}});
     listed = stored(listed, 'a', VimRegister{"third ", VimRegisterKind::characters});
     listed = stored(listed, '-', VimRegister{"line", VimRegisterKind::characters});
-    expect(core::vim_register_lines(listed, "\"0-a1b", false) ==
+    expect(core::vim_register_lines(listed, "\"0-a1b", false, {}) ==
                    Lines{"  b  \"\"   al^Jga", "  b  \"0   al^Jga", "  c  \"a   third ",
                          "  c  \"-   line"} &&
-               core::vim_register_lines(listed, "\"", false) == Lines{"  b  \"\"   al^Jga"},
+               core::vim_register_lines(listed, "\"", false, {}) == Lines{"  b  \"\"   al^Jga"},
            "the order is \" then 0-9 then a-z then - whatever the order of the names (reg-basic)");
 }
 
@@ -364,12 +364,13 @@ void verify_register_list_in_palette()
     const auto all = run_ex(controller, "reg");
     expect(editing.clipboard().reads() == before + 1 &&
                labels_of(all) == Lines{"  c  \"\"   alpha ", "  c  \"a   alpha ", "  l  \"*   os^J",
-                                       "  l  \"+   os^J", "  c  \":   reg"},
+                                       "  l  \"+   os^J", "  c  \":   reg",
+                                       "  c  \"%   C:\\work\\note.txt"},
            ":reg reads the clipboard once and lists * and + (ScriptedClipboard only)");
     applied(controller, app::CancelCommand{});
     applied(controller, app::OpenCommandPalette{});
     const auto typed = controller.apply_frame(app::CommandText{"\""});
-    expect(editing.clipboard().reads() == before + 1 && labels_of(typed).size() == 3,
+    expect(editing.clipboard().reads() == before + 1 && labels_of(typed).size() == 4,
            "typing \" in Ctrl+P lists the registers without reading the clipboard");
 }
 
