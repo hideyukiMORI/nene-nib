@@ -662,8 +662,10 @@ void EditorController::accept(const VimKeyPress &intent)
     // 途中（#2258）も同じ入口を通る。
     // 自分で登録するスニペットの prefix ＋ Tab（ADR 0205 の決定 8）も同じ入口の 1 か所。読んだ物が
     // 無い・スイッチ snippettabvim がオフなら、この 1 分岐の中で抜ける（#2264 のレビュー m2）。
-    // Emmet の `Ctrl+Y ,`（#2321 の段 2c）も、鍵で広げる言語の文書だけがこの入口を通る。
+    // Emmet の `Ctrl+Y ,`（#2321 の段 2c）も、鍵で広げる言語の文書だけがこの入口を通る。閉じタグ
+    // （#2429）も、閉じタグの言語でスイッチ closetag がオンの文書だけ。
     if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value() ||
+        closing_tag_watched() ||
         (user_snippets_ != nullptr &&
          core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)) ||
         emmet_key_language())

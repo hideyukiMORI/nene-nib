@@ -162,6 +162,8 @@ NeNe Nib の Vim の操作は、Vim を組み込んだものではなく、一�
 | 繰り返し・取り消し | `.`（VISUAL でも）、`u`、`Ctrl+R` |
 | コメントの切り替え | *new in 1.4.0* `gc{移動}` `gcc`（回数は行数）、VISUAL の `gc` |
 
+*new in 1.5.0* HTML・XML・PHP の文書では、INSERT で `<div>` の `>` を打つと `</div>` が入り、`</` と打つと閉じていないタグの名前が補われます（[基本の編集](02-basic-editing.md)）。`u` は閉じタグの前と後ろで分かれて戻り、`.` とマクロは入った閉じタグも繰り返します。`:set noclosetag` で切れます。
+
 `:set autoindent`（`ai`）を有効にすると、INSERT の `Enter` と `o` `O` `cc` `S` で、今の行の字下げを次の行にも付けます。はじめは無効です。
 
 *new in 1.4.0* `:set smartindent`（`si`）を有効にすると、`{` で終わる行や `if` `else` `while` `do` `for` `switch` で始まる行の次の行を 1 段深くし、新しい行の最初に打った `}` は対になる `{` の行の字下げに戻し、`#` で始まる行は字下げを外します（INSERT の `Enter` と `o` `O`）。はじめは無効です。
