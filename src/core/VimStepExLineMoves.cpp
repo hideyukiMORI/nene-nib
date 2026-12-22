@@ -809,7 +809,7 @@ namespace
     const auto selection = name.has_value()
                                ? detail::register_selection_of(static_cast<char32_t>(name.value()))
                                : std::nullopt;
-    const VimRegister source = detail::register_read(state, selection);
+    const VimRegister source = detail::register_read(state, view.file_name, selection);
     const bool black_hole = name == std::optional<char>{'_'};
     VimState reading = state;
     reading.selected_register = selection;

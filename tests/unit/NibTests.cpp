@@ -23,7 +23,7 @@ namespace
 // nib_unit_scopes（--every-scope）で回す。 載せていない物: --minimap-property（Debug で約 28
 // 秒・#2013 の実測）と --vim-window-path-all （全件版・見本版の --vim-fixture-window-path
 // が載っている）。 表は関数の外に置く（CPP-012・関数長の上限は表の行を数えない形で守る）。
-constexpr std::array<std::pair<std::string_view, void (*)()>, 176> contracts{{
+constexpr std::array<std::pair<std::string_view, void (*)()>, 177> contracts{{
     {"--vim-wrapped", verify_vim_wrapped_contracts},
     {"--wrapped-view", verify_wrapped_view_scope},
     {"--edge-arrows", verify_edge_arrows_scope},
@@ -171,6 +171,7 @@ constexpr std::array<std::pair<std::string_view, void (*)()>, 176> contracts{{
     {"--input-line-limit", verify_input_line_limit_scope},
     {"--command-line-edit", verify_command_line_edit_scope},
     {"--vim-repeat-ex", verify_vim_repeat_ex_scope},
+    {"--vim-readonly-registers", verify_vim_readonly_registers_scope},
     {"--project-search", verify_project_search_contracts},
     {"--project-search-controller", verify_project_search_controller_contracts},
     {"--finder-layout", verify_finder_layout_contracts},
@@ -217,7 +218,7 @@ void verify_file_text_scope()
     verify_document_read_contracts();
 }
 
-constexpr std::array<std::pair<std::string_view, void (*)()>, 201> scopes{{
+constexpr std::array<std::pair<std::string_view, void (*)()>, 202> scopes{{
     {"--body-layout", verify_body_layout_scope},
     {"--vim-wrapped", verify_vim_wrapped_scope},
     {"--wrapped-view", verify_wrapped_view_scope},
@@ -391,6 +392,7 @@ constexpr std::array<std::pair<std::string_view, void (*)()>, 201> scopes{{
     {"--input-line-property", verify_input_line_property_scope},
     {"--command-line-edit", verify_command_line_edit_scope},
     {"--vim-repeat-ex", verify_vim_repeat_ex_scope},
+    {"--vim-readonly-registers", verify_vim_readonly_registers_scope},
     {"--project-search", verify_project_search_contracts},
     {"--project-search-controller", verify_project_search_controller_contracts},
     {"--finder-layout", verify_finder_layout_contracts},

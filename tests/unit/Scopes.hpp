@@ -578,6 +578,8 @@ void verify_command_line_keys();
 
 // VimRepeatExTests.cpp（#2192 の段 B・`@:` と読むだけの `":`・Vim 9.1 を手で測った表）
 void verify_vim_repeat_ex_scope();
+// VimReadOnlyRegisterTests.cpp（#769・読むだけの `".` `"/` `"%` と `q"`・fixture にできない形）
+void verify_vim_readonly_registers_scope();
 
 // BellTests.cpp
 void verify_bell_contracts();

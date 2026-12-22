@@ -158,6 +158,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/CommandLineEditTests.cpp
     tests/unit/CommandLineKeysTests.cpp
     tests/unit/VimRepeatExTests.cpp
+    tests/unit/VimReadOnlyRegisterTests.cpp
     tests/unit/InputLinePropertyTests.cpp
     tests/unit/VimWindowTests.cpp
     tests/unit/VimClipboardTests.cpp

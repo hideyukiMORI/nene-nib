@@ -168,6 +168,16 @@ struct VimState
     // が 確定した行は書かない（打った鍵が無い）。鍵を食べ終わっても（vim_resting_from でも）保つ。
     // 空なら `":` は空のレジスタ。
     std::shared_ptr<const std::string> last_command_line = nullptr;
+    // `".` の本文（最後に挿入した本文・Vim の get_last_insert_save・#769）。源は `.` の記録
+    // （recording）の INSERT の鍵で、INSERT を離れる鍵（Esc・`Ctrl-o`）の記録の 1 か所
+    // （insert_recording）が、記録の頭の insert_record_from 個（INSERT へ入る命令の鍵）を除いた鍵を
+    // vim_inserted_text で本文にして置く。閉じタグ・補完・`Ctrl-r` が入れた字も `.` と同じく入る。
+    // 鍵を食べ終わっても（vim_resting_from でも）保つ。空のポインタは「まだ挿入していない」。
+    std::shared_ptr<const std::string> last_insert = nullptr;
+    // INSERT のあいだの `.` の記録の頭の鍵の数（Vim の new_insert_skip・#769）。INSERT
+    // へ入った鍵と、 矢印の後に記録を `i` から取り直した鍵（restarted_insert）が置く。INSERT
+    // の外では読まない。
+    std::size_t insert_record_from = 0;
     // INSERT の `<C-g>U` を打った直後か（Vim の dont_sync_undo・#2128 の段 1）。次の鍵が同じ行の
     // 中の `<Left>` `<Right>` なら INSERT を切らない（arrow_kept）。立てるのは `<C-g>U`、どの鍵の
     // 後も 1 鍵で消える（arrow_keep_settled）。vim_resting_from と input_discarded は持ち越さない。
@@ -239,6 +249,7 @@ struct VimState
     next.change_before_insert = state.change_before_insert;
     next.last_substitute = state.last_substitute;
     next.last_command_line = state.last_command_line;
+    next.last_insert = state.last_insert;
     return next;
 }
 

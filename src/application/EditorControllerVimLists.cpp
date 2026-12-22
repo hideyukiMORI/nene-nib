@@ -149,6 +149,14 @@ core::DisplayText EditorController::file_information() const
     return core::clipped_display_text(line).value();
 }
 
+// `"%` は `:f` と同じパスの全体（Nib は作業フォルダを持たないので、Vim の相対の名前に縮めない・
+// #769）。無題の文書は空で、`"%` は空のレジスタになる。
+std::string_view EditorController::vim_file_name() const noexcept
+{
+    const auto &path = state_.document().path;
+    return path.has_value() ? path.value().text() : std::string_view{};
+}
+
 // `:pw`。Nib は作業フォルダを持たないので、全文検索と同じ root（設定の root か、文書のフォルダ）を
 // 答える。どちらも無ければ 1 行知らせる。
 void EditorController::answer_working_folder()
@@ -178,10 +186,10 @@ std::vector<std::string> EditorController::register_view_lines()
     const std::string names = std::exchange(register_names_, std::nullopt).value_or(std::string{});
     if (!std::exchange(register_clipboard_, false))
     {
-        return core::vim_register_lines(state_.vim(), names, false);
+        return core::vim_register_lines(state_.vim(), names, false, vim_file_name());
     }
     return core::vim_register_lines(core::vim_clipboard_loaded(state_.vim(), clipboard_register()),
-                                    names, true);
+                                    names, true, vim_file_name());
 }
 
 void EditorController::append_view_choices(core::PaletteScope scope,

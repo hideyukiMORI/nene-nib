@@ -878,7 +878,7 @@ namespace detail
 // `@A` も同じ）、数字は `"0`〜`"9` の表の 1 本、`"-` は小削除、選択が無いか `""` なら無名、`"_`
 // は空（空のレジスタと同じく何も貼らない）、`"+` `"*` は controller が置いた写し（ADR 0051 の
 // 決定 5）。
-[[nodiscard]] VimRegister register_read(const VimState &state,
+[[nodiscard]] VimRegister register_read(const VimState &state, std::string_view file_name,
                                         const std::optional<VimRegisterSelection> &chosen)
 {
     if (!chosen.has_value())
@@ -909,6 +909,20 @@ namespace detail
         return state.last_command_line == nullptr
                    ? VimRegister{"", VimRegisterKind::uninitialized}
                    : VimRegister{*state.last_command_line, VimRegisterKind::characters};
+    // `".` `"/` `"%` も文字単位（Vim の get_spec_reg・#769）。まだ無ければ空のレジスタ（E29・
+    // E35・E353 と同じく貼れない）。
+    case VimRegisterTarget::last_insert:
+        return state.last_insert == nullptr
+                   ? VimRegister{"", VimRegisterKind::uninitialized}
+                   : VimRegister{*state.last_insert, VimRegisterKind::characters};
+    case VimRegisterTarget::last_search:
+        return state.last_search.has_value()
+                   ? VimRegister{std::string{state.last_search.value().text()},
+                                 VimRegisterKind::characters}
+                   : VimRegister{"", VimRegisterKind::uninitialized};
+    case VimRegisterTarget::file_name:
+        return file_name.empty() ? VimRegister{"", VimRegisterKind::uninitialized}
+                                 : VimRegister{std::string{file_name}, VimRegisterKind::characters};
     }
     std::unreachable();
 }
@@ -916,10 +930,12 @@ namespace detail
 
 namespace
 {
-[[nodiscard]] VimInsertBlock put_block(const VimState &state, const TextBuffer &text, Offset caret,
+[[nodiscard]] VimInsertBlock put_block(const VimState &state, const VimEditorView &view,
                                        VimPutSide side)
 {
-    const VimRegister source = register_read(state, state.selected_register);
+    const TextBuffer &text = view.text;
+    const Offset caret = view.selection.caret;
+    const VimRegister source = register_read(state, view.file_name, state.selected_register);
     const std::vector<std::string> lines = block_register_lines(source.text);
     const std::size_t width = source.width.has_value() ? source.width.value().columns : single_step;
     const std::size_t count = count_of(state.count);
@@ -966,7 +982,7 @@ namespace
 {
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
-    const VimRegister source = register_read(state, state.selected_register);
+    const VimRegister source = register_read(state, view.file_name, state.selected_register);
     const std::size_t width = source.width.has_value() ? source.width.value().columns : single_step;
     const std::size_t count = count_of(state.count);
     const std::size_t lead = std::max(put_column(text, caret, side), vim_tab_stop) +
@@ -1024,7 +1040,7 @@ namespace detail
 {
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
-    const VimRegister source = register_read(state, state.selected_register);
+    const VimRegister source = register_read(state, view.file_name, state.selected_register);
     const bool black_hole = state.selected_register.has_value() &&
                             state.selected_register.value().target == VimRegisterTarget::black_hole;
     if (!black_hole && refuses_put(state, source))
@@ -1045,7 +1061,7 @@ namespace detail
         // 本文が空の矩形（空の行で始まる矩形の `C` `c`）も 1 行・幅つきの矩形として貼り、幅の
         // ぶんを空白で埋める（Vim の do_put の MBLOCK は y_size 1 の空の行を幅まで埋める・#1158）。
         return VimStep{vim_resting_from(state, state.unnamed_register),
-                       put_block(state, text, caret, side)};
+                       put_block(state, view, side)};
     }
     if (source.text.empty())
     {
