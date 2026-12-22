@@ -5,15 +5,21 @@
 // 列を、毎回 std::vector を写す素朴な参照の模型と照合する（件数・位置・改訂番号・undo / redo の
 // 答え・適用済みの編集）。空の単位と本文の位置（#1440・ADR 0181）は、空の単位を混ぜた列（seed
 // 1440〜1442）で同じ模型と照合し（本文の位置は模型が [0, 位置) の changed を数え直す）、空の単位の
-// 畳み方と undo / redo の往復は手で書いた形でも確かめる。
+// 畳み方と undo / redo の往復は手で書いた形でも確かめる。単位の列の形（EditTrace・#2384）は、
+// 戻す・やり直す・封じる・改訂番号の引き上げ・塊の境を通っても件に付いたままで、同じ位置へ別の
+// 単位を積むと前の列は見えず、前の単位へ畳んだ件は列を持たないことを確かめる。
 #include "Edit.hpp"
 #include "EditBoundary.hpp"
 #include "EditHistory.hpp"
+#include "EditTrace.hpp"
 #include "HistoryFailure.hpp"
 #include "Offset.hpp"
+#include "OffsetRange.hpp"
+#include "PiecesTop.hpp"
 #include "Scopes.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
+#include "VimBlockEdit.hpp"
 #include "VimChange.hpp"
 
 #include <algorithm>
@@ -21,6 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <memory>
 #include <optional>
 #include <random>
 #include <string>
@@ -454,6 +461,92 @@ void verify_empty_units()
     expect(base.pushed(empty, EditBoundary::absorb, VimChange::changed).size() == 2,
            "an empty unit never folds into the unit before it");
 }
+
+// 列の単位を 1 つ（at 2 の 2 区間の列・区間は [2, 3) と [5, 6)）。
+[[nodiscard]] std::shared_ptr<const core::EditTrace> two_piece_trace()
+{
+    const std::array pieces{core::VimBlockEdit{core::OffsetRange{Offset{2}, Offset{3}}, "X"},
+                            core::VimBlockEdit{core::OffsetRange{Offset{5}, Offset{6}}, "YY"}};
+    return std::make_shared<const core::EditTrace>(Offset{2}, pieces, core::PiecesTop::kept);
+}
+
+[[nodiscard]] Edit two_piece_edit()
+{
+    return Edit{Offset{2}, "cde", "XdeYY", Offset{2}};
+}
+
+// 列は件の中にあるので、戻す・やり直す・封じる・改訂番号の引き上げ・塊の境を通っても同じ列が
+// 見える（#2384）。
+void verify_trace_travels_with_unit()
+{
+    const auto trace = two_piece_trace();
+    const EditHistory traced = EditHistory::empty().pushed(two_piece_edit(), EditBoundary::separate,
+                                                           VimChange::changed, trace);
+    expect(traced.undo_trace() == trace && traced.redo_trace() == nullptr,
+           "a unit pushed with a trace gives it back for undo");
+    const EditHistory undone = traced.undone();
+    expect(undone.redo_trace() == trace && undone.undo_trace() == nullptr,
+           "after undo the same trace is there for redo");
+    expect(undone.redone().undo_trace() == trace, "after redo the trace is there for undo again");
+    expect(traced.sealed().undo_trace() == trace &&
+               traced.revised_beyond(traced.revision() + 5).undo_trace() == trace,
+           "sealing and raising the revision keep the trace");
+    EditHistory deep = traced;
+    for (std::size_t index = 0; index < 300; ++index)
+    {
+        deep = deep.pushed(numbered(index + 10), EditBoundary::separate);
+    }
+    EditHistory back = deep;
+    bool untraced = true;
+    for (std::size_t index = 0; index < 300; ++index)
+    {
+        untraced = untraced && back.undo_trace() == nullptr;
+        back = back.undone();
+    }
+    expect(untraced && back.undo_trace() == trace && back.undone().redo_trace() == trace,
+           "units without a trace have none and the trace survives across history blocks");
+    expect(EditHistory::empty().undo_trace() == nullptr &&
+               EditHistory::empty().redo_trace() == nullptr,
+           "an empty history has no trace");
+}
+
+// 戻した後に同じ位置へ別の単位を積むと、前の列は見えない（照合は要らない・#2384）。古い履歴の値
+// は列を持ったまま。畳んだ（coalesce・absorb）件は列を持たず、列つきで積んでも前の単位へ畳まれたら
+// 列を捨てる。bridged が延ばした編集は末尾の単位へ畳まれるので、同じく列を持たない。
+void verify_trace_replaced_and_folded()
+{
+    const auto trace = two_piece_trace();
+    const EditHistory traced = EditHistory::empty().pushed(two_piece_edit(), EditBoundary::separate,
+                                                           VimChange::changed, trace);
+    const EditHistory replaced = traced.undone().pushed(two_piece_edit(), EditBoundary::separate);
+    expect(replaced.undo_trace() == nullptr && replaced.undone().redo_trace() == nullptr &&
+               traced.undo_trace() == trace,
+           "a unit pushed at the same place hides the old trace and the old history keeps it");
+    const EditHistory open =
+        EditHistory::empty().pushed(Edit{Offset{0}, "", "ab", Offset{0}}, EditBoundary::absorb);
+    const EditHistory folded_in = open.pushed(Edit{Offset{2}, "", "c", Offset{2}},
+                                              EditBoundary::absorb, VimChange::changed, trace);
+    expect(folded_in.size() == 1 && folded_in.undo_trace() == nullptr,
+           "a traced edit folded into the unit before it leaves no trace");
+    const EditHistory typed_open = EditHistory::empty().pushed(
+        Edit{Offset{0}, "", "ab", Offset{0}}, EditBoundary::coalesce, VimChange::changed, trace);
+    const EditHistory coalesced =
+        typed_open.pushed(Edit{Offset{2}, "", "c", Offset{2}}, EditBoundary::coalesce);
+    expect(typed_open.undo_trace() == trace && coalesced.size() == 1 &&
+               coalesced.undo_trace() == nullptr,
+           "typing coalesced into a traced unit drops the trace");
+    const EditHistory absorbing = EditHistory::empty().pushed(
+        Edit{Offset{0}, "", "ab", Offset{0}}, EditBoundary::absorb, VimChange::changed, trace);
+    const EditHistory absorbed_typing =
+        absorbing.pushed(Edit{Offset{1}, "", "z", Offset{1}}, EditBoundary::absorb);
+    expect(absorbed_typing.size() == 1 && absorbed_typing.undo_trace() == nullptr,
+           "typing absorbed into a traced unit drops the trace");
+    const TextBuffer text = TextBuffer::from_utf8("abcdef").value();
+    const EditHistory bridged =
+        open.pushed(Edit{Offset{4}, "", "q", Offset{4}}, EditBoundary::absorb, text, trace);
+    expect(bridged.size() == 1 && bridged.undo_trace() == nullptr,
+           "an edit that bridged extends folds into the unit and leaves no trace");
+}
 } // namespace
 
 void verify_edit_history_property_scope()
@@ -463,6 +556,8 @@ void verify_edit_history_property_scope()
     verify_folding_at_block_heads();
     verify_shared_pieces();
     verify_empty_units();
+    verify_trace_travels_with_unit();
+    verify_trace_replaced_and_folded();
     for (const std::uint64_t seed : {std::uint64_t{1473}, std::uint64_t{1474}, std::uint64_t{1475}})
     {
         verify_against_model(seed, 3000, false);
