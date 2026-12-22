@@ -684,6 +684,8 @@ records in `docs/quality/`.
   (where VS Code's Emmet expands on Tab) and `Ctrl+E` expand it in HTML, XML and PHP; a completion list and your
   own snippet's prefix come first, and `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict` (a stricter Tab) and
   `emmetfirst` (an abbreviation with symbols before the completion list) in `features=` choose (#2366).
+  *New in 1.5.0*: numbering modifiers `$@-` (backwards), `$@N` (from N) and `$@-N` give upstream's numbers
+  (`li.item$@-*3` → `item3` `item2` `item1`, #2426).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
   or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,
