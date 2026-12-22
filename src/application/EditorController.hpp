@@ -3113,6 +3113,9 @@ class EditorController final
     using NibrcChecked = std::tuple<AutosaveId, std::size_t, core::DisplayLanguage>;
     std::optional<NibrcChecked> nibrc_checked_;
     bool nibrc_check_timer_ = false;
+    // 落ち着きの待ちを最後に頼んだときの本文の改訂番号（検査で消す）。同じ改訂番号のまま流れる意図
+    // （本文を変えない合図・操作）では張り直さない（#2443 のレビュー A）。
+    std::optional<std::size_t> nibrc_timed_revision_;
     // 面が同じフォルダを頼んだ控え（ADR 0062 の決定 14・15）。券は面を開くたびに進み、ほかは
     // 面を開くときに置き直す。面が閉じている間は読まない。
     PaletteFolder palette_folder_;

@@ -7,6 +7,7 @@
 #include "ExAnswerKind.hpp"
 #include "ExWindowState.hpp"
 #include "NibrcChange.hpp"
+#include "NibrcIssue.hpp"
 #include "NibrcOverlay.hpp"
 #include "NibrcProblem.hpp"
 #include "NibrcProblemKind.hpp"
@@ -44,6 +45,10 @@ namespace nenenib::core
 // 数えた問題は写さない（件数の `+` は呼び手が overlay.dropped から決める）。
 [[nodiscard]] std::vector<Diagnostic> nibrc_diagnostics(const NibrcOverlay &overlay,
                                                         DisplayLanguage language);
+
+// ファイルが nibrc_byte_limit を超えるときの 1 件（ファイル全体の問題・行 0・範囲は先頭の空・
+// #2326）。重ねは全体を読まずにこれだけを置き、`.nibrc` のタブの診断も同じ 1 件にする（#2443）。
+[[nodiscard]] NibrcIssue nibrc_too_large_issue();
 
 // 「カスタマイズを開く」で `.nibrc` がどこにも無いときに開く雛形（#2443・採用案 §6 の段
 // 3）。行の頭が

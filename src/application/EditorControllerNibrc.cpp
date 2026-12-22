@@ -225,7 +225,13 @@ void EditorController::settle_nibrc_diagnostics()
                         std::get<2>(nibrc_checked_.value()) == std::get<2>(now);
     if (edited)
     {
-        nibrc_check_timer_ = true;
+        // 張るのはこの意図で本文の改訂番号が変わったときだけ（本文を変えない合図や操作
+        // （PreviewTick・CaretMotionTick など）で張り直すと、落ち着きの待ちが切れない）。
+        if (nibrc_timed_revision_ != std::optional{std::get<1>(now)})
+        {
+            nibrc_timed_revision_ = std::get<1>(now);
+            nibrc_check_timer_ = true;
+        }
         return;
     }
     check_nibrc();
@@ -234,12 +240,18 @@ void EditorController::settle_nibrc_diagnostics()
 // `.nibrc` の検査を 1 回やり直して、アクティブな文書の診断に置く（#2443）。検査は起動の重ねと同じ
 // core の nibrc_overlay の 1 本（土台は今の設定と窓の状態）、写しは nibrc_diagnostics の 1 本。
 // 上限を超えて数だけ数えた問題があれば件数に `+` を付ける（ADR 0161 の決定 2 と同じ打ち切り）。
+// 本文が上限（64 KiB）を超えるなら全文を写さず、起動の読み（`NibrcPort::read` の too_large）と
+// 同じく「大きすぎて読まない」の 1 件だけ（1 行目の頭）にする。
 void EditorController::check_nibrc()
 {
     const core::TextBuffer &text = state_.text();
-    const std::string bytes = text.text_range(core::Offset{0}, core::Offset{text.size_bytes()});
     const auto overlay =
-        core::nibrc_overlay(bytes, state_.settings(), ex_window_state(), state_.themes());
+        text.size_bytes() > core::nibrc_byte_limit
+            ? core::NibrcOverlay{state_.settings(),
+                                 ex_window_state(),
+                                 {core::nibrc_too_large_issue()}}
+            : core::nibrc_overlay(text.text_range(core::Offset{0}, core::Offset{text.size_bytes()}),
+                                  state_.settings(), ex_window_state(), state_.themes());
     const auto count =
         overlay.dropped > 0 ? core::DiagnosticsCount::truncated : core::DiagnosticsCount::complete;
     const std::size_t revision = state_.history().revision();
@@ -247,6 +259,7 @@ void EditorController::check_nibrc()
                                      revision, count, DiagnosticsOrigin::nibrc);
     nibrc_checked_ = NibrcChecked{state_.autosave_ids().at(state_.active_tab()), revision,
                                   state_.display_language()};
+    nibrc_timed_revision_.reset();
     repaint_ = true;
 }
 } // namespace nenenib::application

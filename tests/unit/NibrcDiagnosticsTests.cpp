@@ -2,15 +2,21 @@
 // 「カスタマイズを開く」と、`.nibrc` のタブの診断（ADR 0161
 // の部品）。ファイルには触れない（替え玉の 口 ScriptedNibrc と ScriptedFiles）。--nibrc
 // が続けて回す。
+#include "Appearance.hpp"
 #include "CaretMotion.hpp"
+#include "CaretMotionTick.hpp"
 #include "Diagnostic.hpp"
 #include "DiagnosticCommand.hpp"
 #include "DiagnosticCounts.hpp"
 #include "DiagnosticSeverity.hpp"
 #include "DiagnosticsCount.hpp"
+#include "DiagnosticsOrigin.hpp"
 #include "DisplayLanguage.hpp"
+#include "DisplayText.hpp"
+#include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorSettings.hpp"
+#include "EditorState.hpp"
 #include "ExWindowState.hpp"
 #include "FilePath.hpp"
 #include "InsertText.hpp"
@@ -18,13 +24,18 @@
 #include "NewTab.hpp"
 #include "Nibrc.hpp"
 #include "NibrcCheckTick.hpp"
+#include "NibrcLimits.hpp"
 #include "NibrcOverlay.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "OpenCustomization.hpp"
 #include "OpenDocument.hpp"
+#include "PreviewTick.hpp"
 #include "RunDiagnosticCommand.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "SelectionAnchoring.hpp"
+#include "SwitchTab.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 
@@ -259,6 +270,15 @@ void verify_tab_diagnostics()
     const auto typed = editing.controller().apply(app::InsertText{"x"});
     expect(typed.nibrc_check_timer && counts_of(editing).errors == 1,
            "typing in a .nibrc tab asks for the settle timer and keeps the old diagnostics");
+    // 本文を変えない合図（プレビューの間引き・キャレットの動き）は落ち着きの待ちを張り直さない。
+    bool rearmed = false;
+    for (int round = 0; round < 3; ++round)
+    {
+        rearmed = rearmed || editing.controller().apply(app::PreviewTick{}).nibrc_check_timer ||
+                  editing.controller().apply(app::CaretMotionTick{}).nibrc_check_timer;
+    }
+    expect(!rearmed && counts_of(editing).errors == 1,
+           "signals that do not change the text do not restart the settle timer (#2443 review A)");
     applied(editing.controller(), app::NibrcCheckTick{});
     expect(counts_of(editing).errors == 2, "the settle signal checks the text again");
     // 2 行目の綴りを直すと、その診断は落ち着いた後に消える（1 行目の誤りは残る）。
@@ -274,13 +294,57 @@ void verify_tab_diagnostics()
     const auto settled = editing.controller().apply(app::NibrcCheckTick{});
     expect(!settled.nibrc_check_timer && counts_of(editing).errors == 1,
            "a settle signal with nothing new changes nothing");
-    // ほかの文書の打鍵は落ち着きの待ちを頼まない。
-    applied(editing.controller(), app::NewTab{});
-    const auto other = editing.controller().apply(app::InsertText{"set cursorlin"});
-    expect(!other.nibrc_check_timer && counts_of(editing).errors == 0,
-           "typing in another document asks for no .nibrc work");
+    // 名前のある `.nibrc` でない文書の打鍵は、置き場との比べを通っても落ち着きの待ちを頼まず、
+    // 診断も出ない。
+    applied(editing.controller(), app::SwitchTab{0});
+    const auto other = editing.controller().apply(app::InsertText{"set cursorlin\r\n"});
+    expect(active_path(editing) == std::optional{std::string("C:\\work\\plain.txt")} &&
+               !other.nibrc_check_timer && counts_of(editing).errors == 0 &&
+               counts_of(editing).warnings == 0,
+           "typing in a named document that is not .nibrc asks for no .nibrc work");
     expect(editing.files().writes() == 0 && editing.settings().writes() == 0,
            "diagnosing a .nibrc tab writes nothing");
+}
+// 64 KiB を超える `.nibrc` は全文を検査せず、起動の読みと同じ「大きすぎて読まない」の 1 件だけ。
+void verify_too_large_tab()
+{
+    Editing editing;
+    editing.nibrc().place(true, false);
+    std::string body;
+    while (body.size() <= core::nibrc_byte_limit)
+    {
+        body += "set cursorlin\r\n";
+    }
+    editing.files().hold_at(std::string(direct_path), Bytes{body});
+    applied(editing.controller(), app::OpenCustomization{});
+    const auto frame = editing.controller().frame();
+    const auto expected = core::nibrc_problem_text(core::nibrc_too_large_issue().problem,
+                                                   editing.controller().display_language());
+    expect(counts_of(editing) == core::DiagnosticCounts{1, 0, core::DiagnosticsCount::complete} &&
+               frame.diagnostic_message.has_value() &&
+               frame.diagnostic_message.value().text() == expected,
+           "a .nibrc over 64 KiB gets only the too-large diagnostic at the start (#2443 review C)");
+}
+
+// 脇に置いた `.nibrc` の診断を持つ束には、言語サーバーの診断を置かない（出どころを混ぜない）。
+void verify_parked_origin()
+{
+    const std::vector<core::Diagnostic> nibrc{
+        core::Diagnostic{core::OffsetRange{core::Offset{0}, core::Offset{1}},
+                         core::DiagnosticSeverity::error, "nibrc"}};
+    const auto state = app::EditorState::create(core::Appearance::dark, core::EditMode::ordinary)
+                           .with_diagnostics(nibrc, 1, core::DiagnosticsCount::complete,
+                                             app::DiagnosticsOrigin::nibrc)
+                           .with_new_tab();
+    const std::vector<core::Diagnostic> server{
+        core::Diagnostic{core::OffsetRange{core::Offset{0}, core::Offset{1}},
+                         core::DiagnosticSeverity::warning, "server"}};
+    const auto placed = state.with_parked_diagnostics(0, server, 2, {});
+    const auto back = placed.with_switched(0);
+    expect(placed.parked().at(0) == state.parked().at(0) &&
+               back.diagnostics_origin() == app::DiagnosticsOrigin::nibrc &&
+               back.diagnostics().size() == 1 && back.diagnostics().front().message == "nibrc",
+           "language server diagnostics do not land on a parked tab holding .nibrc diagnostics");
 }
 } // namespace
 
@@ -292,5 +356,7 @@ void verify_nibrc_diagnostics_contracts()
     verify_open_found();
     verify_open_template();
     verify_tab_diagnostics();
+    verify_too_large_tab();
+    verify_parked_origin();
 }
 } // namespace nenenib::tests
