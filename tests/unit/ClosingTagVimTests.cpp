@@ -15,7 +15,10 @@
 #include "EditorSettings.hpp"
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
+#include "Offset.hpp"
+#include "OffsetRange.hpp"
 #include "OpenDocument.hpp"
+#include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "SelectEditMode.hpp"
 #include "ServerMessage.hpp"
@@ -239,6 +242,73 @@ void verify_cost()
            "a > outside an open tag and a / without < refuse before the lexer");
 }
 
+// 矩形の INSERT（`<C-v>…I` `A`）では入れない（Esc で字がほかの行へ写る・Emmet と自分のスニペットと
+// 同じ断り）。
+void verify_block_insert()
+{
+    expect(typed_in(true, html_path, "a\nb\n", "<C-v>jI<div>x<Esc>") == "<div>xa\n<div>xb\n",
+           "a block insert copies <div>x to every line without a closing tag");
+}
+
+// 1 鍵の引数を待つ間の `>`（`<C-r>` のレジスタの名前）と `<C-o>` の NORMAL
+// の命令（`>>`）では入らない。 INSERT の `<C-v>` は窓の貼り付けで字を待たず、REPLACE（`R`）と
+// `<C-k>` の二重字は Nib に無い。
+void verify_waits()
+{
+    expect(typed_in(true, html_path, "\n", "i<div<C-r>>x<Esc>") == "<divx\n",
+           "a > given to <C-r> names a register and adds no tag");
+    expect(typed_in(true, html_path, "\n", "i<div<C-o>>>x<Esc>") == "\tx<div\n",
+           "the > of a NORMAL command after <C-o> adds no tag");
+}
+
+// 回数のマクロと `"A` の追記（D181 の 1・録った鍵の列をそのまま繰り返す）。
+void verify_counts()
+{
+    Editing macro;
+    open_vim(macro, html_path, "a\n");
+    pressed(macro, "qao<li>item<Esc>q5@a");
+    std::string lines = "a\n";
+    for (int line = 0; line < 6; ++line)
+    {
+        lines += "<li>item</li>\n";
+    }
+    expect(body(macro) == lines, "5@a repeats the line with its closing tag five times");
+    Editing append;
+    open_vim(append, html_path, "a\n");
+    pressed(append, "qao<li><Esc>qqAo<p><Esc>q@a");
+    expect(body(append) == "a\n<li></li>\n<p></p>\n<li></li>\n<p></p>\n",
+           "a recording appended with qA keeps both closing tags");
+}
+
+// `i<div><Esc>` の後に `u` を戻し切ったら未保存の印が消える（`<C-g>u` が空の単位を残さない）。
+void verify_saved_mark()
+{
+    Editing editing;
+    open_vim(editing, html_path, "\n");
+    pressed(editing, "i<div><Esc>");
+    const bool modified =
+        editing.controller().frame().document.save_state == core::SaveState::modified;
+    pressed(editing, "uu");
+    expect(modified && body(editing) == "\n" &&
+               editing.controller().frame().document.save_state == core::SaveState::saved,
+           "undoing everything typed clears the unsaved mark");
+}
+
+// 穴埋めの場所の中の `>`: 閉じタグは場所の中の編集で、穴埋めは続く（採用案 §4.2）。
+void verify_snippet()
+{
+    Editing editing;
+    open_vim(editing, html_path, "\n");
+    pressed(editing, "i");
+    editing.controller().insert_snippet(core::OffsetRange{core::Offset{0}, core::Offset{0}},
+                                        "${1:a} ${2:b}");
+    pressed(editing, "<i>");
+    expect(editing.controller().snippet_active() && body(editing) == "<i></i> b\n",
+           "a closing tag inside a field keeps the snippet going in Vim INSERT");
+    pressed(editing, "x<Tab>y<Esc>");
+    expect(body(editing) == "<i>x</i> y\n", "Tab goes on to the next field after the closing tag");
+}
+
 constexpr std::string_view slash_answer =
     R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["<","/",">"]}}}})";
 
@@ -273,6 +343,31 @@ void verify_language_server()
            "a / that fills the name asks no completion in Vim INSERT");
     expect(asked("Aa").first == 1U, "a / that fills nothing asks as before");
 }
+
+constexpr std::string_view open_answer =
+    R"({"jsonrpc":"2.0","id":1,"result":{"capabilities":{"positionEncoding":"utf-8","textDocumentSync":2,"completionProvider":{"triggerCharacters":["<"]}}}})";
+
+// 自動の面が開いたままで `>` を打つ: 閉じタグを流した後、面は古い位置に残らない。
+void verify_open_face()
+{
+    Editing editing(served_settings());
+    open_vim(editing, html_path, "\n");
+    editing.language_server().serve(app::ServerStarted{});
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    editing.language_server().serve(app::ServerMessage{std::string{open_answer}});
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    pressed(editing, "i<");
+    auto &server = editing.language_server();
+    server.answer(server.requests("textDocument/completion").back(),
+                  R"([{"label":"div"},{"label":"dialog"}])");
+    static_cast<void>(editing.controller().apply_frame(app::WorkCompleted{}));
+    pressed(editing, "d");
+    const bool shown = editing.controller().frame().completion.has_value();
+    pressed(editing, "iv>");
+    const auto &face = editing.controller().frame().completion;
+    expect(shown && !face.has_value() && body(editing) == "<div></div>\n",
+           "the face opened by < closes when > adds the closing tag");
+}
 } // namespace
 
 void verify_closing_tag_vim()
@@ -285,5 +380,11 @@ void verify_closing_tag_vim()
     verify_typed_only();
     verify_cost();
     verify_language_server();
+    verify_block_insert();
+    verify_waits();
+    verify_counts();
+    verify_saved_mark();
+    verify_snippet();
+    verify_open_face();
 }
 } // namespace nenenib::tests

@@ -194,8 +194,14 @@ hide の依頼（2026-12-03・#2128）: HTML / XML で開きタグを打ち終�
    にも掛からないので閉じタグの中の `/` `>` で判定は再び走らない）。録画中で再生の中でなければ、流した後に同じ列を
    `vim_macro_typed` で足す（engine は mapped の鍵を録らないので 2 重にならない）。`.` の記録には engine の道（`<C-g>u` は記録に
    入らず、`<C-g>U<Left>` は段 1 の `insert_kept_move` が入れる）でそのまま入る。
-5. **通らない道**: 再生（`.` `@a`）・`:normal!`（`press_vim_keys`）・Vim の IME の確定（`type_as_vim_keys`）・`map` の右辺・fixture の
+5. **矩形の INSERT では入れない**: `completed_closing_tag` のモードの断り（`closing_mode`）の 1 か所で、Vim は INSERT で
+   `block_insert` が無いときだけ（`<C-v>…I` `A` の字は Esc でほかの行へ写る・Emmet の `Ctrl+Y ,` と自分のスニペットと同じ断り）。
+   `>` を含む複数鍵の `imap` の左辺の待ち（`inoremap >> X`）に入った `>` も、待ちが切れて字として流れても入らない（限界）。
+6. **通らない道**: 再生（`.` `@a`）・`:normal!`（`press_vim_keys`）・Vim の IME の確定（`type_as_vim_keys`）・`map` の右辺・fixture の
    再生の口（`press_vim_key`）は `typed_watch_` を立てないので、oracle の fixture と fuzz の本文は変わらない。
-6. **試験**: `nib_tests --closing-tag` に `ClosingTagVimTests.cpp`（鍵の列の形と結合文字・`>` と `</` と後ろの `>`・キャレットの後ろの字・
+7. **試験**: `nib_tests --closing-tag` に `ClosingTagVimTests.cpp`（鍵の列の形と結合文字・`>` と `</` と後ろの `>`・キャレットの後ろの字・
    空要素と引用符・切ったスイッチと Markdown・`u` の 3 単位と `<C-r>`・`.` とスイッチを切った後の `.`・録画の中身と `@a` とスイッチを
-   切った後の `@a`・切って録ったマクロ・`:normal!` の口（`press_vim_keys`・Nib の Ex に `:normal` は無い）・`inoremap >`・Vim の IME の確定・字句器の回数・言語サーバーとの順）。
+   切った後の `@a`・切って録ったマクロ・`5@a`・`qA` の追記・`:normal!` の口（`press_vim_keys`・Nib の Ex に `:normal` は無い）・`inoremap >`・Vim の IME の確定・
+   `<C-r>` の名前と `<C-o>` の `>>`・矩形の INSERT・戻し切った後の未保存の印・穴埋めの中・開いていた自動の面・字句器の回数・言語サーバーとの順）。
+   回数つきの INSERT（`3i<li><Esc>` は `<li><li><li></li></li></li>`・`o<li><Esc>3.` は `<li>` `<li>` `<li></li></li></li>` の 3 行）は、
+   同じ鍵の列を本物の Vim 9.1 に流した結果と同じで、試験では縛っていない（設計席の裁定待ち）。

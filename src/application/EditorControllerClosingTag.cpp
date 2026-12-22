@@ -12,6 +12,7 @@
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
 #include "EditorFeature.hpp"
+#include "EditorState.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
 #include "Language.hpp"
@@ -84,6 +85,18 @@ using TagWindow = std::pair<core::LineNumber, std::string>;
     after.resize(core::whole_code_points(after));
     return after;
 }
+
+// 閉じタグを入れるモードか: 通常モードは IME の確定でない打鍵、Vim は INSERT で矩形の INSERT でない
+// とき（`<C-v>…I` `A` の字は Esc でほかの行へ写る・Emmet と自分のスニペットと同じ断り）。
+[[nodiscard]] bool closing_mode(const EditorState &state, bool by_ime)
+{
+    if (state.mode() != core::EditMode::vim)
+    {
+        return !by_ime;
+    }
+    const core::VimState &vim = state.vim();
+    return vim.mode == core::VimMode::insert && !vim.block_insert.has_value();
+}
 } // namespace
 
 bool EditorController::closing_tag_watched() const noexcept
@@ -93,13 +106,12 @@ bool EditorController::closing_tag_watched() const noexcept
 }
 
 // 断りの順（採用案 §5 の速さ）: 打った字がちょうど `>` か `/` の 1 字（ほかの打鍵はここで終わる）→
-// 通常モードで IME の確定でないか、Vim の INSERT（Vim の IME の確定は打った鍵の道を通らない）→
-// 言語 → スイッチ。窓と字句器はこの後。
+// 閉じタグを入れるモード（closing_mode・Vim の IME の確定は打った鍵の道を通らない）→ 言語 →
+// スイッチ。窓と字句器はこの後。
 bool EditorController::completed_closing_tag(std::string_view typed)
 {
     const bool vim = state_.mode() == core::EditMode::vim;
-    if ((typed != ">" && typed != "/") ||
-        (vim ? state_.vim().mode != core::VimMode::insert : typed_by_ime_) ||
+    if ((typed != ">" && typed != "/") || !closing_mode(state_, typed_by_ime_) ||
         !closing_tag_watched())
     {
         return false;
