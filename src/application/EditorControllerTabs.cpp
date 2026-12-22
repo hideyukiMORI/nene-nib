@@ -170,6 +170,18 @@ void EditorController::accept(const SwitchTab &intent)
     enter_document();
 }
 
+// 掴んだタブがアクティブなときだけ、位置を付け替えて見える所へ送る（読みを待っている・途中で
+// ほかのタブへ移ったときは何もしない）。本文・Vim の待ち・undo・使った順の並びに触れない。
+void EditorController::accept(const DragTab &intent)
+{
+    if (intent.tab != state_.active_tab())
+    {
+        return;
+    }
+    state_ = state_.with_tab_moved(intent.position);
+    reveal_active_tab();
+}
+
 void EditorController::accept(const WalkRecentTab &intent)
 {
     auto destination = core::tab_recency_walked(state_.recency(), state_.active_tab(), intent.step);

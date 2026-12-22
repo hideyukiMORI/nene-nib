@@ -24,8 +24,9 @@ namespace nenenib::ui::win32
 // caret_motion はキャレットの動きの合図（ADR 0192 の決定 3・動いている間だけ）、settings_choice は
 // 設定の選ぶ欄の一覧の頭文字の 1 秒（#1926・一覧へ字を送るたびに張り直す 1 回）、idle_play は
 // 起動画面の放置の合図（ADR 0203 の決定 1・数える場面の間だけの 30 秒おき）、completion_note は
-// 補完の面で選んでいる行の落ち着きの待ち（#2347・選んでいる行が変わるたびに張り直す 1 回）。
-// 増えたら下の switch が落ちる（CPP-002）。
+// 補完の面で選んでいる行の落ち着きの待ち（#2347・選んでいる行が変わるたびに張り直す 1
+// 回）、tab_drag はタブのドラッグの間に点があふれた帯の端の外にあるときの送り（ADR 0056 の
+// 2026-12-22 の追補・その 間だけ）。増えたら下の switch が落ちる（CPP-002）。
 enum class WindowTimer : UINT_PTR
 {
     selection = 1,
@@ -38,6 +39,7 @@ enum class WindowTimer : UINT_PTR
     settings_choice = 8,
     idle_play = 9,
     completion_note = 10,
+    tab_drag = 11,
 };
 
 // 自動退避の合図の間隔（D47 の 30 秒）。時刻は読まず、OS のタイマーに数えさせる。
@@ -66,6 +68,10 @@ inline constexpr UINT default_tab_tip_milliseconds = 400;
 // 矢印を押し続ける間（鍵の繰り返しは約 33 ms おき）は張り直しが続いて切れない。時刻は読まず、OS の
 // タイマーに数えさせる。
 inline constexpr UINT completion_note_settle_milliseconds = 100;
+
+// タブのドラッグで点があふれた帯の端の外にある間、掴んだタブを 1 つずつ動かして帯を送る間隔（ADR
+// 0056 の 2026-12-22 の追補の決定 3）。時刻は読まず、OS のタイマーに数えさせる。
+inline constexpr UINT tab_drag_edge_milliseconds = 150;
 
 // キャレットの動きの合図の間隔（ADR 0192 の決定 3）。OS のタイマーの最小（USER_TIMER_MINIMUM）の
 // 10 ms。経過は合図の間隔で数えず、時計の port で測る。
@@ -132,6 +138,7 @@ using IdlePlayStep = std::pair<std::uint32_t, std::uint32_t>;
     case WindowTimer::settings_choice:
     case WindowTimer::idle_play:
     case WindowTimer::completion_note:
+    case WindowTimer::tab_drag:
         return timer;
     }
     return std::nullopt;

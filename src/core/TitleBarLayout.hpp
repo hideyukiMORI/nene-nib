@@ -78,6 +78,18 @@ struct TitleBarLayout
 title_bar_released(const std::optional<TitleBarTarget> &pressed,
                    const TitleBarTarget &released) noexcept;
 
+// ドラッグで掴んだタブ（帯の位置 dragged）を、点の横位置 x で落とす帯の位置（ADR 0056 の
+// 2026-12-22 の追補の決定 2・#2437）。x が右隣のタブの中央を越えるたびに 1 つ右、左隣の中央を
+// 越えるたびに 1 つ左（ブラウザと同じ）。タブの幅は全部同じなので、入れ替えた後の同じ x は
+// 戻りの判定を越えない（振れない）。あふれた帯では x を見えているタブの領域に収めてから比べる
+// （見えていないタブの中央は越えない）。範囲の外の dragged はそのまま返す。
+[[nodiscard]] std::size_t tab_drag_destination(const TitleBarLayout &layout, std::size_t dragged,
+                                               std::int32_t x) noexcept;
+
+// あふれた帯で、点の横位置 x がタブの領域の左の外なら -1、右の外なら +1、ほかと、あふれていない
+// 帯は 0（ドラッグの間に帯を送る向き・追補の決定 3）。
+[[nodiscard]] int tab_drag_edge(const TitleBarLayout &layout, std::int32_t x) noexcept;
+
 // 窓の最小の大きさ（幅 360 × 高さ 200 DIP・ADR 0056 の決定 8）を物理画素の矩形 {0, 0, 幅, 高さ}
 // で返す。ui は WM_GETMINMAXINFO の ptMinTrackSize に写すだけ。
 [[nodiscard]] LayoutRect minimum_window(std::uint32_t dpi) noexcept;

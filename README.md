@@ -304,7 +304,9 @@ records in `docs/quality/`.
   Reveal in File Explorer, Copy Path, Copy File Name, Close Other Tabs and Close Tabs to the Right are also in
   the F1 list for the active tab, without a key
   ([ADR 0078](docs/adr/0078-operations-are-one-table-for-keys-and-the-f1-list.md)). The menu does not open
-  from the keyboard (Shift+F10 and the menu key open the text menu). Done; reordering by drag is planned.
+  from the keyboard (Shift+F10 and the menu key open the text menu). Done. *New in 1.5.0*: drag a tab sideways to
+  reorder it; it swaps places as the pointer passes the next tab's center, Esc puts it back, an overflowing band
+  scrolls when the pointer goes past its end, and the most recently used order does not change (D182, #2437).
   Split panes (decision D64, [ADR 0148](docs/adr/0148-split-keeps-the-active-pane-path-and-parks-the-other.md)):
   Ctrl+\ splits side by side and Ctrl+Shift+\ one above the other, F6 moves to the other pane and Ctrl+Shift+F4
   closes it; Vim uses `Ctrl-w {s v w W p h j k l c q o}` and `:only`. Two panes at most; the layout is not

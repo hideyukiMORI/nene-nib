@@ -123,6 +123,7 @@ LRESULT EditorWindow::pointer_message(UINT message, WPARAM word, LPARAM data)
             caption_step(message, core::TitleBarTarget{core::TitleBarHit::none, 0}, left_pressed_)
                 .first;
         start_pressed_ = std::nullopt;
+        lose_tab_drag();
         lose_completion_press(message);
         end_minimap_drag(message);
         static_cast<void>(release_table_bar());
@@ -180,8 +181,9 @@ void EditorWindow::move_pointer(LPARAM data)
         return;
     }
     // ミニマップを押している間の動きは面の送りだけ（帯の hover・境のカーソルを動かさない）。
-    // プレビューの表の棒をつかんでいる間の動きもその表の送りだけ（#1883）。
-    if (drag_minimap(data) || drag_table_bar(data))
+    // プレビューの表の棒をつかんでいる間の動きもその表の送りだけ（#1883）。帯のタブのドラッグの間の
+    // 動きもタブの並べ替えだけ（ADR 0056 の 2026-12-22 の追補）。
+    if (drag_minimap(data) || drag_table_bar(data) || drag_tab(data))
     {
         return;
     }
@@ -223,7 +225,9 @@ void EditorWindow::release_left(LPARAM data)
         return;
     }
     // 境を押していたら、離したのは境のドラッグの終わりだけ（面の行・帯・本文の離しにしない・D78）。
-    if (release_explorer_divider(data) || release_split_divider(data))
+    // 帯のタブを動かしていたら、離したのはドラッグの終わりだけ（×・「＋」・「∨」を動かさない・ADR
+    // 0056 の 2026-12-22 の追補）。動かす前の離しは下の帯の離しへ流す。
+    if (release_explorer_divider(data) || release_split_divider(data) || release_tab_drag())
     {
         return;
     }
@@ -410,6 +414,9 @@ bool EditorWindow::click_title_bar(LPARAM data, application::PointerClicks click
             return true;
         }
         send(application::SwitchTab{target.tab});
+        // 切り替えが成ったタブだけを掴む（押したまま横へ動かすと並べ替え・ADR 0056 の 2026-12-22 の
+        // 追補）。
+        grab_tab(target, data);
         return true;
     // ×・「＋」・「∨」は離したときに動かす（窓の操作と同じ）。タブの札は押した時点で消す（#1789）。
     case core::TitleBarHit::tab_close:

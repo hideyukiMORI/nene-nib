@@ -12,6 +12,7 @@ Tabs appear in the title bar at the top of the window.
 |---|---|---|
 | Open a new tab | `Ctrl+T` (also `Ctrl+N` in Basic mode), or `+` on the tab strip | An empty **Untitled** tab opens. |
 | Switch tabs | Click a tab | Switches to the document in that tab. |
+| Change the order of tabs | Drag a tab sideways | The tab swaps places each time the pointer passes the middle of the next tab, and stays where you release it. Press `Esc` during the drag to put it back. When the tabs do not fit on the strip, drag past the end of the strip to scroll it. The order you last used them in (`Ctrl+Tab`) does not change. |
 | Switch in the order you last used them | `Ctrl+Tab` (`Ctrl+Shift+Tab` for the reverse order) | Each time you press `Tab` while holding down `Ctrl`, Nib moves to the next tab in the order you last used them. The tab is chosen when you release `Ctrl`. |
 | Close a tab | `Ctrl+F4` (also `Ctrl+W` in Basic mode), the × on the tab, or middle-click the tab | Closes that tab. |
 | Choose from the list of tabs | `∨`, which appears when the tabs do not fit on the strip | A list of the open tabs appears. |
