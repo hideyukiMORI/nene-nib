@@ -35,6 +35,7 @@
 #include "EditorControllerDetail.hpp"
 #include "EditorFeature.hpp"
 #include "EditorFrame.hpp"
+#include "EditorState.hpp"
 #include "FeatureCosts.hpp"
 #include "GhostText.hpp"
 #include "InsertText.hpp"
@@ -1360,8 +1361,9 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
 
 // ------------------------------------------------- Vim の INSERT で打鍵が自動に開く面（#1962）
 
-// 言語サーバーが起きている窓か、打ったときの粒（ADR 0192 の追補・#1979）がオンの窓で打った Vim の鍵
-// （ADR 0190 の追補・#1962）。打った鍵の入口（accept(VimKeyPress)）だけが呼ぶので、再生（`.`
+// 言語サーバーが起きている窓か、打ったときの粒（ADR 0192 の追補・#1979）がオンの窓か、閉じタグが
+// 働き得る文書（#2429）で打った Vim の鍵（ADR 0190
+// の追補・#1962）。打った鍵の入口（accept(VimKeyPress)）だけが呼ぶので、再生（`.`
 // `@`）・:normal!（press_vim_keys）・IME の確定（type_as_vim_keys）の鍵はここを通らない。`map` の右
 // 辺は鍵の出どころで見分ける（watched_vim_key）。engine の歩は変えない。
 void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool emmet_leader)
@@ -1389,16 +1391,19 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool
     const auto snippet = is_special(key, core::VimSpecialKey::control_y)
                              ? vim_snippet_choice(std::nullopt)
                              : std::nullopt;
-    // 言語サーバーが running でなく粒もオフなら見張らない（1 文字ごとに文字列を作らない）。
+    // 言語サーバーが running でなく粒もオフで閉じタグも働かないなら見張らない（1 文字ごとに文字列を
+    // 作らない）。
     const bool language = active_language_server().phase == LanguageServerPhase::running;
+    const bool closing = closing_tag_watched();
     {
-        const ScopedValue<bool> watch{typed_watch_, language || state_.settings().caret_sparks};
+        const ScopedValue<bool> watch{typed_watch_,
+                                      language || closing || state_.settings().caret_sparks};
         const ScopedValue<bool> snippet_watch{snippet_watch_, snippet_.has_value()};
         typed_insert_.reset();
         static_cast<void>(typed_vim_key(key));
     }
     emmet_leader_ = emmet_leads;
-    typed_vim_character(language);
+    typed_vim_character(language, closing);
     // resolve は begin_vim_snippet が確定の確かめの後に頼む（語は Ctrl-n の歩でもう本文に入って
     // いる・#2270・段 R2）。
     if (snippet.has_value() && state_.vim().insert_completion == nullptr)
@@ -1455,10 +1460,31 @@ bool EditorController::auto_vim_completion_took(const core::VimKey &key)
     return false;
 }
 
+namespace
+{
+// character の UTF-8 が、流す前のキャレット before の直後から今のキャレットまでにそのまま入って
+// いれば、その UTF-8（typed_vim_character の確かめ）。
+[[nodiscard]] std::optional<std::string>
+landed_character(const EditorState &state, core::VimCharacter character, core::Offset before)
+{
+    std::string typed;
+    core::append_utf8(typed, character.code);
+    const core::Offset caret = state.selection().caret;
+    if (caret.value != before.value + typed.size() ||
+        state.text().text_range(before, caret) != typed)
+    {
+        return std::nullopt;
+    }
+    return typed;
+}
+} // namespace
+
 // 鍵の後も INSERT で、最後に流した打った文字が流す前のキャレットの直後にそのまま入ったときだけ（1
 // 文字で抜ける鍵・貼り付け・1 鍵の引数で入った文字は渡さない）。粒がオンなら打鍵の通し番号を進め
-// （#1979）、language（鍵を流す前に言語サーバーが running だった）なら言語サーバーへ渡す。
-void EditorController::typed_vim_character(bool language)
+// （#1979）、language（鍵を流す前に言語サーバーが running だった）か、閉じタグが働き得る文書で字が
+// `>` か `/` なら typed_character へ渡す（閉じタグ → 言語サーバーの順・#2429）。閉じタグだけで
+// 見張っている文書のほかの字は、本文を読まずにここで終わる（採用案 §5 の速さ）。
+void EditorController::typed_vim_character(bool language, bool closing)
 {
     if (!typed_insert_.has_value())
     {
@@ -1466,23 +1492,23 @@ void EditorController::typed_vim_character(bool language)
     }
     const auto [character, before] = typed_insert_.value();
     typed_insert_.reset();
-    if (state_.mode() != core::EditMode::vim || state_.vim().mode != core::VimMode::insert)
+    const bool tag = closing && (character.code == U'>' || character.code == U'/');
+    if (state_.mode() != core::EditMode::vim || state_.vim().mode != core::VimMode::insert ||
+        (!language && !tag && !state_.settings().caret_sparks))
     {
         return;
     }
-    std::string typed;
-    core::append_utf8(typed, character.code);
-    const core::Offset caret = state_.selection().caret;
-    if (caret.value != before.value + typed.size() ||
-        state_.text().text_range(before, caret) != typed)
+    const auto landed = landed_character(state_, character, before);
+    if (!landed.has_value())
     {
         return;
     }
+    const std::string &typed = landed.value();
     if (state_.settings().caret_sparks)
     {
         ++typed_serial_;
     }
-    if (language)
+    if (language || tag)
     {
         typed_character(typed);
     }

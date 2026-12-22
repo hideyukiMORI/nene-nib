@@ -605,6 +605,8 @@ void verify_emmet_tab();
 void verify_closing_tag_contracts();
 // ClosingTagOrdinaryTests.cpp（#2419・#2128 の段 3・通常モードの閉じタグ・--closing-tag の中）
 void verify_closing_tag_ordinary();
+// ClosingTagVimTests.cpp（#2429・#2128 の段 4・Vim の INSERT の閉じタグ・--closing-tag の中）
+void verify_closing_tag_vim();
 
 // CommentTests.cpp（#2150・#1000・ADR 0165 の追補・行コメントの切り替え）
 void verify_comment_contracts();

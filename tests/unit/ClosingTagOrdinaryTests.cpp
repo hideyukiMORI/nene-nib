@@ -2,7 +2,8 @@
 // 追補）。採用案 `docs/design/2026-12-19-closing-tag.md` の §2 の表の 28 行を、文書を開いて最後の
 // 1 字だけを打つ道で通す。ほかに undo と redo・スイッチ・IME の確定と貼り付けと複数の字・選択の
 // 置き換え・言語サーバーの面との順・穴埋めの中・巨大な行・窓の上限・`:syntax off`・2 枠・Vim の
-// モードで変わらない事・字句器を通した回数。OS のクリップボードには触らない（替え玉だけ）。
+// fixture の再生の口で変わらない事・字句器を通した回数。OS
+// のクリップボードには触らない（替え玉だけ）。
 #include "CaretMotion.hpp"
 #include "ClipboardAction.hpp"
 #include "ClipboardOperation.hpp"
@@ -403,7 +404,9 @@ void verify_snippet()
     expect(body(editing) == "<i>x</i> y\n", "Tab goes on to the next field after the closing tag");
 }
 
-// Vim の INSERT はこの段では変えない（段 4）。
+// fixture の再生の口（press_vim_key・`vim_replay`）は打った鍵の入口（VimKeyPress）を通らないので、
+// Vim の INSERT でも閉じタグは入らない（oracle の fixture の本文を変えない・Vim の INSERT の筋は
+// ClosingTagVimTests.cpp・段 4）。
 void verify_vim_unchanged()
 {
     const auto typed = [](bool on)

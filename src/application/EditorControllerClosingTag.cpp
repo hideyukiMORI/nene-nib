@@ -1,6 +1,6 @@
-// 閉じタグの自動挿入の通常モード（#2128 の段 3・#2419・ADR 0209 の段 3 の追補）。入口は
-// typed_character の 1 本で、判定は core::closing_tag_for の 1 本。ここは安い断りの順と、
-// キャレットの周りの切り出しと、答えを本文に入れる所だけを持つ。
+// 閉じタグの自動挿入の通常モード（#2128 の段 3・#2419・ADR 0209 の段 3 の追補）と Vim の INSERT
+// （段 4・#2429・段 4 の追補）。入口は typed_character の 1 本で、判定は core::closing_tag_for の
+// 1 本。ここは安い断りの順と、キャレットの周りの切り出しと、答えを本文に入れる所だけを持つ。
 #include "EditorController.hpp"
 
 #include "ClosingTag.hpp"
@@ -8,18 +8,26 @@
 #include "ClosingTagInsert.hpp"
 #include "ClosingTagName.hpp"
 #include "ClosingTagRequest.hpp"
+#include "ClosingTagVimKeys.hpp"
 #include "EditBoundary.hpp"
 #include "EditMode.hpp"
 #include "EditorFeature.hpp"
+#include "EditorState.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
 #include "Language.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
+#include "ScopedValue.hpp"
 #include "SelectionAnchoring.hpp"
 #include "TextBuffer.hpp"
 #include "Utf8.hpp"
+#include "VimKey.hpp"
+#include "VimKeySource.hpp"
+#include "VimMode.hpp"
+#include "VimState.hpp"
+#include "VimStep.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -28,6 +36,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace nenenib::application
 {
@@ -76,15 +85,34 @@ using TagWindow = std::pair<core::LineNumber, std::string>;
     after.resize(core::whole_code_points(after));
     return after;
 }
+
+// 閉じタグを入れるモードか: 通常モードは IME の確定でない打鍵、Vim は INSERT で矩形の INSERT でない
+// とき（`<C-v>…I` `A` の字は Esc でほかの行へ写る・Emmet と自分のスニペットと同じ断り）。
+[[nodiscard]] bool closing_mode(const EditorState &state, bool by_ime)
+{
+    if (state.mode() != core::EditMode::vim)
+    {
+        return !by_ime;
+    }
+    const core::VimState &vim = state.vim();
+    return vim.mode == core::VimMode::insert && !vim.block_insert.has_value();
+}
 } // namespace
 
+bool EditorController::closing_tag_watched() const noexcept
+{
+    return core::closing_tag_syntax(state_.language()).has_value() &&
+           core::feature_enabled(state_.settings(), core::EditorFeature::close_tag);
+}
+
 // 断りの順（採用案 §5 の速さ）: 打った字がちょうど `>` か `/` の 1 字（ほかの打鍵はここで終わる）→
-// 通常モード → IME の確定でない → 言語 → スイッチ。窓と字句器はこの後。
+// 閉じタグを入れるモード（closing_mode・Vim の IME の確定は打った鍵の道を通らない）→ 言語 →
+// スイッチ。窓と字句器はこの後。
 bool EditorController::completed_closing_tag(std::string_view typed)
 {
-    if ((typed != ">" && typed != "/") || state_.mode() != core::EditMode::ordinary ||
-        typed_by_ime_ || !core::closing_tag_syntax(state_.language()).has_value() ||
-        !core::feature_enabled(state_.settings(), core::EditorFeature::close_tag))
+    const bool vim = state_.mode() == core::EditMode::vim;
+    if ((typed != ">" && typed != "/") || !closing_mode(state_, typed_by_ime_) ||
+        !closing_tag_watched())
     {
         return false;
     }
@@ -92,6 +120,11 @@ bool EditorController::completed_closing_tag(std::string_view typed)
     if (!tag.has_value())
     {
         return false;
+    }
+    if (vim)
+    {
+        vim_closing_tag(tag.value());
+        return std::holds_alternative<core::ClosingTagName>(tag.value());
     }
     // 1 回の置き換えを別の undo の単位で入れる（Ctrl+Z の 1 回目で閉じタグだけ消える・決定 4）。
     const core::Offset caret = state_.selection().caret;
@@ -105,6 +138,28 @@ bool EditorController::completed_closing_tag(std::string_view typed)
     }
     move_caret_to(caret, core::SelectionAnchoring::collapse);
     return false;
+}
+
+// 鍵の列は打った鍵でないので、engine は録画に積まない（vim_key_recorded_in_macro）。録画中なら
+// 流した後に同じ列を打った字として足す（D110 の補完の確定と同じ書き手・D181 の 1）。再生の中は
+// typed_watch_ が立たないのでここへ来ない（`.` `@a` `:normal!` は録った字をそのまま流す）。
+void EditorController::vim_closing_tag(const core::ClosingTagInsert &tag)
+{
+    const std::vector<core::VimKey> keys = core::closing_tag_vim_keys(tag);
+    {
+        const ScopedValue<core::VimKeySource> source{unit_source_, core::VimKeySource::mapped};
+        for (const core::VimKey &key : keys)
+        {
+            static_cast<void>(deliver_vim_key(key));
+        }
+    }
+    if (replay_depth_.has_value() || !state_.vim().macro_recording.has_value())
+    {
+        return;
+    }
+    core::VimState vim = state_.vim();
+    core::vim_macro_typed(vim, keys);
+    state_ = state_.with_vim(std::move(vim));
 }
 
 // 続きの断り: 巨大な行（場所を見分けられない・行を写さない）→ `<` の後でない `/`（窓を写さない）→

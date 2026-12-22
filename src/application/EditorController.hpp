@@ -2239,10 +2239,18 @@ class EditorController final
     // （ADR 0209 の決定 3）→ 言語サーバー（補完の面と引数の情報）の順で、「言語サーバーが起きて
     // いる」の真偽はこの中で閉じタグの後に見る（ADR 0190 の決定 10）。typed は今打った文字。
     void typed_character(std::string_view typed);
-    // 閉じタグの段（#2128 の段 3・EditorControllerClosingTag.cpp）。打った字がちょうど `>` か `/`
-    // の 1 字のときだけ core::closing_tag_for に問い、答えを本文に入れる。`</` の名前を補ったら真
-    // （その打鍵の `/` は言語サーバーへ渡さない）。Vim のモードではまだ走らせない（段 4）。
+    // 閉じタグの段（#2128 の段 3・4・EditorControllerClosingTag.cpp）。打った字がちょうど `>` か
+    // `/` の 1 字のときだけ core::closing_tag_for に問い、答えを本文に入れる（通常モードは 1 回の
+    // 置き換え・Vim の INSERT は vim_closing_tag の鍵の列）。`</` の名前を補ったら真（その打鍵の
+    // `/` は言語サーバーへ渡さない）。
     bool completed_closing_tag(std::string_view typed);
+    // 閉じタグが働き得る文書か（言語が HTML・PHP・XML でスイッチ closetag がオン・#2128 の段 4）。
+    // Vim の打った鍵を見張るか（typed_watch_）を決める安い読みで、字句器も窓も読まない。
+    [[nodiscard]] bool closing_tag_watched() const noexcept;
+    // 閉じタグを Vim の INSERT へ鍵の列（core::closing_tag_vim_keys）として流し、録画中なら同じ
+    // 列を打った字として録る（D181・採用案 §4.1 の案 A）。流す鍵の出どころは mapped で、表を引き
+    // 直さず（deliver_vim_key）、打った鍵の見張り（watched_vim_key）にも掛からない。
+    void vim_closing_tag(const core::ClosingTagInsert &tag);
     // キャレットの周り（手前の窓・窓の頭の字句の状態・後ろ）を切り出して core::closing_tag_for に
     // 問うた答え。typed は今打った `>` か `/`。安い断り（巨大な行・core::closing_tag_possible）の後
     // だけ字句器を通す。
@@ -2358,8 +2366,9 @@ class EditorController final
     void chosen_vim_row(std::size_t index, const std::optional<core::CompletionEntry> &resolved);
     // 打鍵で自動に開いた面の確定で入った語を、打った本文としてマクロの録画に積む（#1971）。
     void record_triggered_typed(std::optional<std::size_t> index);
-    // 言語サーバーが起きている窓か打ったときの粒がオンの窓で打った Vim の鍵（#1962・#1979）。
-    // accept(VimKeyPress)が「起きている」と粒の真偽の後ろでだけ呼ぶ。自動で開いた面の鍵を先に読み、
+    // 言語サーバーが起きている窓か打ったときの粒がオンの窓か閉じタグが働き得る文書で打った Vim の
+    // 鍵（#1962・#1979・#2429）。accept(VimKeyPress)が「起きている」と粒と閉じタグの真偽の後ろで
+    // だけ呼ぶ。自動で開いた面の鍵を先に読み、
     // 鍵を流した後に typed_vim_character。
     // emmet_leader は直前の打った鍵が Emmet の印を立てた Ctrl+Y だったか（#2321 の段 2c）。
     void typed_vim_key_with_language(const core::VimKey &key, bool emmet_leader);
@@ -2369,8 +2378,10 @@ class EditorController final
     // deliver_vim_key が engine に流す鍵ごとに typed_insert_ を書き直す（typed_watch_ の間だけ）。
     void watched_vim_key(const core::VimKey &key);
     // 打った鍵を流し終えた後、最後に流した鍵が typed_insert_ の 1 文字で、それが流す前のキャレット
-    // の直後にそのまま入ったなら、粒の通し番号を進め、language なら typed_character へ渡す。
-    void typed_vim_character(bool language);
+    // の直後にそのまま入ったなら、粒の通し番号を進め、language（言語サーバーが running）か
+    // closing（閉じタグが働き得る・字が `>` か `/`）なら typed_character へ渡す。どれも無ければ
+    // 本文を読まずに終わる。
+    void typed_vim_character(bool language, bool closing);
     void follow_vim_completion();
     void choose_vim_completion(std::optional<std::size_t> row);
     void settle_vim_completion(CompletionSession &session);
@@ -3026,9 +3037,9 @@ class EditorController final
     // 再生の外で engine に流す鍵の出どころ（typed か mapped）。typed_unit が表に当たった単位の
     // 間だけ mapped にする。再生の中は replayed が勝つ（measured_vim_step）。
     core::VimKeySource unit_source_ = core::VimKeySource::typed;
-    // 言語サーバーが running か打ったときの粒がオンの窓で打った鍵を流している間だけ立つ
-    // （typed_vim_key_with_language が ScopedValue で置く・#1962）。立っている間だけ
-    // deliver_vim_key が watched_vim_key を呼ぶ。
+    // 言語サーバーが running か打ったときの粒がオンの窓か閉じタグが働き得る文書（#2429）で打った
+    // 鍵を流している間だけ立つ（typed_vim_key_with_language が ScopedValue
+    // で置く・#1962）。立っている間だけ deliver_vim_key が watched_vim_key を呼ぶ。
     bool typed_watch_ = false;
     // Vim の INSERT で打った鍵を流している間だけ立つ（typed_vim_key_with_language が ScopedValue で
     // 置く・#2258）。立っている間だけ deliver_vim_key が snippet_field_cleared_before を呼ぶ。
