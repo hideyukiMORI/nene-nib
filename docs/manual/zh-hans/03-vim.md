@@ -162,6 +162,8 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R` |
 | 切换注释 | *new in 1.4.0* `gc{移动}` `gcc`（次数为行数），VISUAL 中的 `gc` |
 
+*new in 1.5.0* 在 HTML、XML、PHP 文档中，在 INSERT 中输入 `<div>` 的 `>` 会插入 `</div>`，输入 `</` 会补全未关闭的标签名（[基本编辑](02-basic-editing.md)）。`u` 会把结束标签作为单独的一步撤销，`.` 和宏也会重复插入的结束标签。用 `:set noclosetag` 关闭。
+
 开启 `:set autoindent`（`ai`）后，在 INSERT 中按 `Enter`，以及使用 `o` `O` `cc` `S` 时，会把当前行的缩进应用到下一行。默认为关闭。
 
 *new in 1.4.0* 开启 `:set smartindent`（`si`）后，在 INSERT 中按 `Enter` 以及使用 `o` `O` 时，以 `{` 结尾或以 `if` `else` `while` `do` `for` `switch` 开头的行的下一行会加深一级缩进；在新行开头输入的 `}` 会回到对应 `{` 所在行的缩进；以 `#` 开头的行会去掉缩进。默认为关闭。

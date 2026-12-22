@@ -255,6 +255,25 @@ def check_contains_main(comparison: object, count: int) -> str:
     return base["sha"]
 
 
+def check_holds_main(comparison: object) -> None:
+    """#2444: a squash merge must find main's tip among the PR head's ancestors.
+
+    CI runs on the PR head's tree, so only then is the tree CI passed the tree main gets: two PRs that each
+    add a row to one table and write the same declared size (#2439 / #2438) otherwise merge without a conflict.
+    Ancestry is GitHub's compare of main and the head, read at the call; never the local main.
+    """
+    if not isinstance(comparison, dict) or type(comparison.get("behind_by")) is not int:
+        raise MergeRefused("Branch comparison with main is malformed")
+    if comparison["behind_by"] != 0:
+        raise MergeRefused(f"PR head is {comparison['behind_by']} commit(s) behind main: merge main into the "
+                           "branch, verify and push it, then run again")
+
+
+def guards_current_main(options, docs_only: bool) -> bool:
+    """The squash path for a change CI checks; documentation-only merges are exempt (#2444)."""
+    return not options.integration and not docs_only
+
+
 def close_once(source: dict, comment: str, runner) -> str | None:
     """Close one stacked PR; on a timeout or a 5xx read it again and close again only while OPEN (#1345).
 
@@ -537,8 +556,10 @@ def run_ci(number: int, head: str, record: dict, runner, run_id: int | None) -> 
     return {"id": run_id, "url": run.get("html_url"), "conclusion": "success"}
 
 
-def read_final(options, record: dict, rules: object, commits: list, ci_run: int | None, runner) -> str | None:
-    """Read the PR, the rules and (for a stack) the compare just before the merge; return the merge base.
+def read_final(options, record: dict, rules: object, commits: list, ci_run: int | None, runner,
+               docs_only: bool = False) -> str | None:
+    """Read the PR, the rules and the compare (a stack, or a squash CI checks) just before the merge; return
+    the merge base of a stack.
 
     #1503 L1: a wait can make the earlier copies minutes old, so a round with a wait is read again from the
     start (FINAL_READ_ROUNDS in all); a round without a wait reads each once, as before.
@@ -556,6 +577,9 @@ def read_final(options, record: dict, rules: object, commits: list, ci_run: int 
             # main can move while CI runs; the rebased tree must still be the tree CI passed.
             merge_base = check_contains_main(read_waiting(api_command(f"compare/main...{options.expected_head}"),
                                                           runner, waits), len(commits))
+        elif guards_current_main(options, docs_only):
+            # #2444: main can move during the CI run too; the head must still hold main's tip.
+            check_holds_main(read_waiting(api_command(f"compare/main...{options.expected_head}"), runner, waits))
         if not waits:
             return merge_base
         if round_number < FINAL_READ_ROUNDS:
@@ -624,11 +648,17 @@ def main(argv=None, runner=run_gh, tidy=None) -> int:
         docs_only = documentation_only(pages, record.get("changedFiles"))
         if docs_only and any(rule["type"] == "required_status_checks" for rule in rules):
             raise MergeRefused("Documentation-only merge is still blocked by required status checks in the ruleset")
+        guarded = guards_current_main(options, docs_only)
+        if guarded:
+            # #2444: checked before CI starts, and again just before the merge (read_final).
+            check_holds_main(read_waiting(api_command(f"compare/main...{options.expected_head}"), runner))
         recorded = conformance_recorded(record.get("body"))
         plan = {"execute": options.execute, "repository": REPOSITORY, "number": options.number,
                 "head": options.expected_head, "subject": record["title"],
                 "ci": "skip (documentation only)" if docs_only else "run before merge",
                 "conformanceRecorded": recorded,
+                "currentMain": "head holds main (before CI and before merge)" if guarded else
+                "skip (documentation only)" if docs_only else "integration compare",
                 "branchRules": rules, "command": ["gh", *command]}
         if options.integration:
             plan.update({"integration": True, "commits": len(commits)})
@@ -643,15 +673,17 @@ def main(argv=None, runner=run_gh, tidy=None) -> int:
             verified = run_ci(options.number, options.expected_head, record, runner, options.ci_run)
             ci_run = verified["id"]
             print(json.dumps({"verifiedCI": verified}), flush=True)
-        merge_base = read_final(options, record, rules, commits, ci_run, runner)
+        merge_base = read_final(options, record, rules, commits, ci_run, runner, docs_only)
         progress["mergeBase"] = merge_base
         executing = True
         # The squash path reads as before; the integration path waits on post-merge reads (#1345).
         reader = read_waiting if options.integration else read_json
         # V-1263 F-3: main must not move while waiting; keep the window to seconds as before the wait.
-        before_retry = (lambda: check_contains_main(reader(api_command(f"compare/main...{options.expected_head}"),
-                                                           runner), len(commits))) \
-            if options.integration else None
+        # #2444: the squash path that checks main checks it again before a repeated call, the same way.
+        compare = api_command(f"compare/main...{options.expected_head}")
+        before_retry = (lambda: check_contains_main(reader(compare, runner), len(commits))) \
+            if options.integration else (lambda: check_holds_main(read_waiting(compare, runner))) \
+            if guarded else None
         code = merge_once(command, options.number, options.expected_head, runner, before_retry, reader)
         if code:
             return code

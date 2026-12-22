@@ -154,7 +154,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在 `.jsx` 和 `.tsx` 文档中也用按键以 JSX 形式（`className`、`htmlFor`）展开（*new in 1.5.0*） | `:set emmetjsx`、`:set noemmetjsx` | 在 JSX 和 TSX 中使用 Emmet | 关闭 |
 | 在 `.vue` 文档的模板中也用按键展开（`Tab` 在 `<script>`、`<style>` 内不展开，*new in 1.5.0*） | `:set emmetvue`、`:set noemmetvue` | 在 Vue 中使用 Emmet | 开启 |
 | 在 `.svelte` 文档的标记中也用按键展开（同上，*new in 1.5.0*） | `:set emmetsvelte`、`:set noemmetsvelte` | 在 Svelte 中使用 Emmet | 开启 |
-| 在 HTML、XML、PHP 中，输入 `>` 完成开始标签时插入结束标签，输入 `</` 时补全未关闭的标签名（“标准”模式，*new in 1.5.0*） | `:set closetag`、`:set noclosetag` | 自动插入结束标签 | 开启 |
+| 在 HTML、XML、PHP 中，输入 `>` 完成开始标签时插入结束标签，输入 `</` 时补全未关闭的标签名（“标准”模式和“Vim”模式的 INSERT，*new in 1.5.0*） | `:set closetag`、`:set noclosetag` | 自动插入结束标签 | 开启 |
 | 确认补全时，一并应用候选附带的其他编辑（例如文件开头的 import），撤销一次即可一起撤回。关闭时，带有其他编辑的候选不出现在列表中（1.4.0 起） | `:set autoimport`、`:set noautoimport` | 补全自动导入 | 开启 |
 | 其他应用改写了文件且没有未保存的更改时，不询问直接重新载入；关闭时保存仍会询问（1.4.0 起） | `:set autoread`、`:set noautoread` | 重新载入外部更改 | 开启 |
 

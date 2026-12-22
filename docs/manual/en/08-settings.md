@@ -154,7 +154,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Expand with keys in `.jsx` and `.tsx` files too, in the JSX form (`className`, `htmlFor`) (*new in 1.5.0*) | `:set emmetjsx`, `:set noemmetjsx` | **Emmet in JSX and TSX** | Off |
 | Expand with keys in the template of `.vue` files too (`Tab` does not expand inside `<script>` or `<style>`) (*new in 1.5.0*) | `:set emmetvue`, `:set noemmetvue` | **Emmet in Vue** | On |
 | Expand with keys in the markup of `.svelte` files too (the same) (*new in 1.5.0*) | `:set emmetsvelte`, `:set noemmetsvelte` | **Emmet in Svelte** | On |
-| In HTML, XML and PHP, typing `>` at the end of an opening tag adds its closing tag, and `</` fills in the name of the open tag, in Basic mode (*new in 1.5.0*) | `:set closetag`, `:set noclosetag` | **Close Tags Automatically** | On |
+| In HTML, XML and PHP, typing `>` at the end of an opening tag adds its closing tag, and `</` fills in the name of the open tag, in Basic mode and Vim mode's INSERT (*new in 1.5.0*) | `:set closetag`, `:set noclosetag` | **Close Tags Automatically** | On |
 | Apply the extra edits a completion brings (such as an import at the top of the file) together with it; one undo takes them back together. While it is off, completions with extra edits are left out of the list (version 1.4.0 and later) | `:set autoimport`, `:set noautoimport` | **Completion Auto Import** | On |
 | Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (version 1.4.0 and later) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
 

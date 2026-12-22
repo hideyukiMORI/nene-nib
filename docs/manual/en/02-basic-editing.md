@@ -191,7 +191,7 @@ You can choose where `Tab` expands in the settings: turn off **Expand Emmet with
 
 ## Close tags automatically
 
-*New in 1.5.0*: in Basic mode, in HTML, XML and PHP documents, typing the `>` of `<div>` adds `</div>` and leaves the caret between the tags. Typing `</` fills in the name of the nearest open tag.
+*New in 1.5.0*: in Basic mode and in Vim mode's INSERT, in HTML, XML and PHP documents, typing the `>` of `<div>` adds `</div>` and leaves the caret between the tags. Typing `</` fills in the name of the nearest open tag.
 
 | Before (`\|` is the caret) | You type | After |
 |---|---|---|
@@ -200,6 +200,7 @@ You can choose where `Tab` expands in the settings: turn off **Expand Emmet with
 | `<br\|` | `>` | `<br>\|` (an element with no closing tag) |
 
 - The first `Ctrl+Z` takes back only the added closing tag (or the filled name). What you typed stays.
+- In Vim mode, after typing `i<div>hi` and `Esc`, the first `u` takes back `hi`, the second the closing tag and the third the typed `<div>`. `.` and macros (`q`) repeat the added closing tag like typed text (switching the setting after recording does not change the result). When `>` is mapped, as with `:inoremap >`, the mapping comes first and no closing tag is added.
 - Nothing is added for elements with no closing tag, such as `<br>` and `<img>` (in HTML and PHP), for tags ending in `/>`, when the same closing tag is already right after the caret, inside comments and quotes, in the contents of `<script>` and `<style>`, and in PHP code.
 - Nothing is added for pasted text, for text committed by an input method, or in a very long line (over 16,384 characters).
 - `</` fills in a name only when the opening tag is within the 64 KB before the caret. A `<li>` or `<p>` whose closing tag was left out counts as open.

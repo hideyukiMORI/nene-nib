@@ -154,7 +154,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | `.jsx` と `.tsx` の文書でもキーで展開する（`className`・`htmlFor` の JSX の形・*new in 1.5.0*） | `:set emmetjsx`・`:set noemmetjsx` | JSX・TSX でも Emmet | オフ |
 | `.vue` の文書のテンプレートでもキーで展開する（`Tab` は `<script>` `<style>` の中では展開しない・*new in 1.5.0*） | `:set emmetvue`・`:set noemmetvue` | Vue でも Emmet | オン |
 | `.svelte` の文書のマークアップでもキーで展開する（同上・*new in 1.5.0*） | `:set emmetsvelte`・`:set noemmetsvelte` | Svelte でも Emmet | オン |
-| HTML・XML・PHP で、`>` でタグを打ち終えたら閉じタグを入れ、`</` を打ったら閉じていないタグの名前を補う（「通常」モード・*new in 1.5.0*） | `:set closetag`・`:set noclosetag` | 閉じタグを自動で入れる | オン |
+| HTML・XML・PHP で、`>` でタグを打ち終えたら閉じタグを入れ、`</` を打ったら閉じていないタグの名前を補う（「通常」モードと「Vim」モードの INSERT・*new in 1.5.0*） | `:set closetag`・`:set noclosetag` | 閉じタグを自動で入れる | オン |
 | 補完の確定で、候補に付いた別の編集（ファイルの頭の import など）も一緒に当てる。undo 1 回で一緒に戻る。オフの間は、別の編集を持つ候補を一覧に出さない（1.4.0 から） | `:set autoimport`・`:set noautoimport` | 補完の自動の import | オン |
 | ほかのアプリで書き換えられたファイルを、保存していない変更が無ければ聞かずに読み直す。オフでも保存するときは聞く（1.4.0 から） | `:set autoread`・`:set noautoread` | 外の変更を読み直す | オン |
 

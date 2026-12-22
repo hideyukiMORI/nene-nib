@@ -325,6 +325,7 @@ root は印（`lsp_root_markers`）を文書のフォルダから上へ探し、
 2 本の PR が表に 1 つずつ足すと git が畳んで宣言の大きさと中身がずれる。積むたびに `tests/unit/NibTests.cpp` の `contracts` と `scopes`、`tests/ui/NibWindowTests.cpp` の `groups` を数え直す（数は現物を数える。ここに写さない）。
 oracle の測定コードを変えた PR は、枝の commit を `--reuse-ref` にして main 側にだけある fixture を測る。製品のコードが衝突したら、設計席が手で解かず、席にまとめ枝を自分の枝へ merge させてからその差分を積む（#1551・入力行の鎖）。
 まとめ枝の上に設計席が足す直しの commit も、本文に `Closes #<まとめ枝の Issue>` を書く（`Refs` だと `merge-pr.py --integration` が断る・#2015）。
+1 本ずつの squash も、`merge-pr.py` が PR の head が main の先端を含まなければ CI の前と merge の直前に断る（文書のみは免除・#2444）。断られたら main を枝へ取り込み、表の宣言の数を現物で数え直し、検証して push してからやり直す。
 merge の前に main が動いていないか確かめる。動いていたら、まとめ枝を組む前に main へ入れる物を済ませるか、`origin/main` から組み直す（#2020）。
 PR 本文に `Closes #N` の字を 2 回書かない（説明の文の中でも GIT-001 で断られる・#2020）。
 ---

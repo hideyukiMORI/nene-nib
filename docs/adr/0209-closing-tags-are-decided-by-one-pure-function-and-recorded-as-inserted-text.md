@@ -175,3 +175,34 @@ hide の依頼（2026-12-03・#2128）: HTML / XML で開きタグを打ち終�
 - 窓の頭の字句の状態は構文の色と同じ 200 行の遡りで決めるので、200 行より長い `<script>` やコメントの途中から始まる窓は読み違えうる。
 - 4 KiB を超え巨大の手前（16,384 字以下）の行では、窓の中に行の頭が無いので、`>` と `</` を打つたびにキャレットの行をその頭から写す
   （最大で巨大の手前の 1 行・断りの `closing_tag_possible` もその写しの上で問う）。
+
+## 追補（2026-12-22・段 4・#2429）: Vim の INSERT の閉じタグ
+
+決定 5 と 6（D181 の 1 と 2）を Vim の INSERT に入れた段。判定・窓・断りの順は段 3 と同じ 1 本（`completed_closing_tag` →
+`closing_tag_at_caret` → `closing_tag_for`）で、違うのは答えを本文に入れる所だけ。
+
+1. **見張りの条件**: `accept(VimKeyPress)` の入口と `typed_vim_key_with_language` の `typed_watch_` に「閉じタグが働き得る文書」
+   （`closing_tag_watched`・言語が HTML・PHP・XML でスイッチ `closetag` がオン・表の比べ 2 つで、窓も字句器も読まない）を足した。
+   入口は増やさない（`typed_watch_` → `watched_vim_key` → `typed_vim_character` → `typed_character` の 1 本）。
+2. **ほかの鍵で余計に働かない**: `typed_vim_character(language, closing)` は、言語サーバーが running でなく粒もオフのとき、字が
+   `>` か `/` でなければ本文を読まずに終わる（採用案 §5 の速さ・`text_range` の前に断る）。閉じタグだけで見張る文書の打鍵で
+   足したのは、鍵ごとの `watched_vim_key`（字とキャレットの覚え）と字の比べ 1 つ。字句器を通すのは段 3 と同じく `>` と `</` の
+   打鍵で安い断りを通った 1 回だけ（`--closing-tag` が数える）。
+3. **鍵の列は core の純関数** `closing_tag_vim_keys(ClosingTagInsert)`（`ClosingTagVimKeys.cpp`）。`<C-g>u`・入れる字・`>` の閉じタグなら
+   入れた字の Vim の 1 文字（`vim_character_end`・結合文字を割らない）ごとに `<C-g>U<Left>`・`<C-g>u`。`</` の名前は戻らない。
+4. **流し方**: `vim_closing_tag` が出どころ `mapped` で `deliver_vim_key` へ 1 鍵ずつ流す（`map` の表を引き直さず、`watched_vim_key`
+   にも掛からないので閉じタグの中の `/` `>` で判定は再び走らない）。録画中で再生の中でなければ、流した後に同じ列を
+   `vim_macro_typed` で足す（engine は mapped の鍵を録らないので 2 重にならない）。`.` の記録には engine の道（`<C-g>u` は記録に
+   入らず、`<C-g>U<Left>` は段 1 の `insert_kept_move` が入れる）でそのまま入る。
+5. **矩形の INSERT では入れない**: `completed_closing_tag` のモードの断り（`closing_mode`）の 1 か所で、Vim は INSERT で
+   `block_insert` が無いときだけ（`<C-v>…I` `A` の字は Esc でほかの行へ写る・Emmet の `Ctrl+Y ,` と自分のスニペットと同じ断り）。
+   `>` を含む複数鍵の `imap` の左辺の待ち（`inoremap >> X`）に入った `>` も、待ちが切れて字として流れても入らない（限界）。
+6. **通らない道**: 再生（`.` `@a`）・`:normal!`（`press_vim_keys`）・Vim の IME の確定（`type_as_vim_keys`）・`map` の右辺・fixture の
+   再生の口（`press_vim_key`）は `typed_watch_` を立てないので、oracle の fixture と fuzz の本文は変わらない。
+7. **試験**: `nib_tests --closing-tag` に `ClosingTagVimTests.cpp`（鍵の列の形と結合文字・`>` と `</` と後ろの `>`・キャレットの後ろの字・
+   空要素と引用符・切ったスイッチと Markdown・`u` の 3 単位と `<C-r>`・`.` とスイッチを切った後の `.`・録画の中身と `@a` とスイッチを
+   切った後の `@a`・切って録ったマクロ・`5@a`・`qA` の追記・`:normal!` の口（`press_vim_keys`・Nib の Ex に `:normal` は無い）・`inoremap >`・Vim の IME の確定・
+   `<C-r>` の名前と `<C-o>` の `>>`・矩形の INSERT・戻し切った後の未保存の印・穴埋めの中・開いていた自動の面・字句器の回数・言語サーバーとの順）。
+   限界: 回数つきの INSERT と回数つきの `.` は入れ子や崩れた形になる（`3i<li><Esc>` は `<li><li><li></li></li></li>`・`o<li><Esc>3.` は
+   `<li>` `<li>` `<li></li></li></li>` の 3 行）。案 A の帰結で、同じ鍵の列を本物の Vim 9.1 に流した結果と同じなので受け、試験で今の形を
+   縛った（形は hide の試用で聞く）。Nib の INSERT の `<C-v>` は貼り付けで字を待たないので、`<C-v>>` の `>` でも閉じタグが入る。

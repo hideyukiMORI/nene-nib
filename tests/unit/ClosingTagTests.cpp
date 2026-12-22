@@ -301,5 +301,6 @@ void verify_closing_tag_contracts()
     verify_limits();
     verify_possible();
     verify_closing_tag_ordinary();
+    verify_closing_tag_vim();
 }
 } // namespace nenenib::tests

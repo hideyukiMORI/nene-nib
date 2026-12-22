@@ -109,12 +109,13 @@ CIは非文書変更のマージ直前だけ、`eng/merge-pr.py --execute`が`ch
 PR作成・Ready・push・本文編集では起動しない。`docs/`配下、ルートの`.md`、`LICENSE`、`THIRD_PARTY_NOTICES.txt`だけの変更はマージ時もCI不要。
 文書のみは差分と必要な目視で確認し、代替の検証スクリプトや長い検証記録を作らない。renameは変更前のパスも判定する。
 CIの`check` jobはconformanceの自己テストと木の検査（#568・#648）・Git規約・記録の存在・空白を確認し、並列の`build-and-test` jobはPRの最終HEADをReleaseで全targetビルドしてctestを回し、並ぶ`tidy` job（3 shard）が同じ行の集合にclang-tidyを掛ける（2026-12-18 の追補・#2393・[ADR 0136](adr/0136-ci-builds-product-and-tests-in-release.md)・D46。Debug（ASan / UBSan）と速さは実機のまま）。統合道具は対象runの成功とPR/head/workflowの一致を確認してからマージする。
+CIはPRのheadの木で走るので、非文書変更のsquash mergeはheadが今のmainの先端を祖先に含むことを、CIを起動する前とmergeの直前の2回GitHubのcompareで確かめ、含まなければ断る（#2444）。こうしてCIが見た木とmerge後の木を一致させる。まとめ枝は従来どおり先端を含むことを求める。
 CI 成功は検証記録の代わりではなく、製品の動作も保証しない。関連入力の不変性と検証の十分性はレビューし、フックや merge のために同じテストを繰り返さない。
 
 本件が原因の失敗は修正する。無関係と判断できる既存失敗は、その根拠と別 Issue を記録して本件を継続する。
 無関係な全件再試行や別件修正へ脱線せず、成功するまで繰り返して不安定なテストを合格扱いにしない。
 
-- 機械強制: **active**（`eng/validate-git.ps1` が検証記録の欄を要求し、正典の統合道具 `eng/merge-pr.py` が非文書変更で `check.yml` を起動して PR の最終 HEAD を Release で全 target ビルドし ctest を回す。初回の run 38816724375 の `build-and-test` 10 分 8 秒・成功を [gate-proofs](quality/gate-proofs.md#1-f-ci-の製品ビルドと単体テストadr-0136d46) に引用・ADR 0136・D46 / D49。守れていない部分: 文書のみなら起動しない、GitHub UI や直接 CLI の merge まで対象別に強制するものではない、結果の真偽・再利用条件・失敗との因果はレビュー事項）
+- 機械強制: **active**（`eng/validate-git.ps1` が検証記録の欄を要求し、正典の統合道具 `eng/merge-pr.py` が非文書変更で `check.yml` を起動して PR の最終 HEAD を Release で全 target ビルドし ctest を回す。初回の run 38816724375 の `build-and-test` 10 分 8 秒・成功を [gate-proofs](quality/gate-proofs.md#1-f-ci-の製品ビルドと単体テストadr-0136d46) に引用・ADR 0136・D46 / D49。非文書変更の squash は head が main の先端を含まなければ CI の前と merge の直前に断る（反例は `tests/conformance/test_merge_pr.py` の `SquashHoldsMain`・#2444）。守れていない部分: 文書のみなら起動せず main の先端も求めない、最後の確認から merge の命令までの数秒に main が動く筋は残る、GitHub UI や直接 CLI の merge まで対象別に強制するものではない、結果の真偽・再利用条件・失敗との因果はレビュー事項）
 
 ### QLT-013 — 環境依存の主張は正直に名付ける
 

@@ -693,9 +693,10 @@ records in `docs/quality/`.
   `emmetvue` `emmetsvelte`, on by default), and with `emmetjsx` (off by default) `.jsx` and `.tsx` files expand in
   upstream's JSX form (`className`, `htmlFor`, `<br />`, `styleName={styles.a}`); there `Tab` expands only after
   the `>` that ends a tag (#2446).
-  *New in 1.5.0*: in Basic mode, in HTML, XML and the HTML parts of PHP, typing `>` at the end of an opening tag
-  adds its closing tag after the caret, and `</` fills in the name of the nearest open tag; one `Ctrl+Z` takes back
-  only the added text, and `closetag` in `features=` turns it off (#2419,
+  *New in 1.5.0*: in Basic mode and Vim's INSERT, in HTML, XML and the HTML parts of PHP, typing `>` at the end of
+  an opening tag adds its closing tag after the caret, and `</` fills in the name of the nearest open tag; one
+  `Ctrl+Z` (or `u`) takes back only the added text, `.` and macros repeat it as typed text, and `closetag` in
+  `features=` turns it off (#2419, #2429,
   [ADR 0209](docs/adr/0209-closing-tags-are-decided-by-one-pure-function-and-recorded-as-inserted-text.md)).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
