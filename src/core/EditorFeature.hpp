@@ -80,6 +80,13 @@ enum class EditorFeature : std::uint8_t
     // 閉じタグの自動挿入（#2128 の段 3・#2419・ADR 0209 の決定 7・D181 の
     // (4)・`features=closetag`・ 既定オン）。`>` で閉じタグを入れるのと `</`
     // で名前を補うのの両方・通常モードと Vim の INSERT の両方を 1 つで切り替える。
-    close_tag
+    close_tag,
+    // Emmet の鍵で広げる文書を足す（#2321 の段 2f・D177 の (3)・ADR 0201 の段 2f の追補）。
+    // `emmetjsx`（既定オフ・`.jsx` `.tsx` で上流の jsx の形）・`emmetvue`（既定オン・`.vue` の
+    // テンプレート）・`emmetsvelte`（既定オン・`.svelte` のマークアップ）。どれも `emmet`
+    // もオンのとき。
+    emmet_jsx,
+    emmet_vue,
+    emmet_svelte
 };
 } // namespace nenenib::core

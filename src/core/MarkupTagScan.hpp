@@ -30,18 +30,24 @@ namespace nenenib::core
 // レビュー）。頭が `</` でも値を返す（見分けるのは呼び出し元）。
 [[nodiscard]] std::optional<MarkupOpenTag> markup_open_tag(std::string_view text) noexcept;
 
-// from から始まるタグの名前の終わり。HTML は空白・`/`・`>` の手前まで（HTML の字句の決まり）、XML
-// は ASCII の英数字・`_` `:` `-` `.` と 0x80 以上の字が続く間。
+// from から始まるタグの名前の終わり。HTML（と JSX）は空白・`/`・`>` の手前まで（HTML の字句の決ま
+// り）、XML は ASCII の英数字・`_` `:` `-` `.` と 0x80 以上の字が続く間。
 [[nodiscard]] std::size_t markup_name_end(std::string_view text, std::size_t from,
                                           EmmetSyntax syntax) noexcept;
 
-// 2 つのタグの名前が同じか。HTML は ASCII の大小を畳み、XML は畳まない。
+// 2 つのタグの名前が同じか。HTML は ASCII の大小を畳み、XML と JSX は畳まない。
 [[nodiscard]] bool markup_same_name(std::string_view left, std::string_view right,
                                     EmmetSyntax syntax) noexcept;
 
 // HTML の空要素か（HTML Living Standard の 13.1.2 の 13 個・大小を問わない）。表は core のこの
 // 1 か所。
 [[nodiscard]] bool markup_void_element(std::string_view name) noexcept;
+
+// Vue・Svelte の文書の 1 行（キャレットの行は行頭からキャレットまで）の中の最後の区画のタグ
+// （#2321 の段 2f）。`<script` `<style` の開きは embedded、`</script` `</style` の閉じは text
+// （名前は大小を問わず、後ろは空白・`>`・`/`・行の終わり）。どれも無ければ値なし。字句器の無い 2 つ
+// の言語で、Tab の Emmet がテンプレートの部分だけで広げるのに読む。
+[[nodiscard]] std::optional<MarkupPlace> markup_section_mark(std::string_view line) noexcept;
 
 // 字句器の状態 → 場所。PHP は `?>` の外だけが HTML（中は plain の delimiter `php`・PHP の文字列と
 // コメントも中）。HTML と XML の行をまたぐ raw_string は `<script>` `<style>` の中身と CDATA。

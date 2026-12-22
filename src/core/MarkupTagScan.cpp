@@ -101,6 +101,7 @@ std::size_t markup_name_end(std::string_view text, std::size_t from, EmmetSyntax
     switch (syntax)
     {
     case EmmetSyntax::html:
+    case EmmetSyntax::jsx:
         while (at < text.size() && html_name(text[at]))
         {
             ++at;
@@ -123,6 +124,7 @@ bool markup_same_name(std::string_view left, std::string_view right, EmmetSyntax
     case EmmetSyntax::html:
         return ascii_equal_ignoring_case(left, right);
     case EmmetSyntax::xml:
+    case EmmetSyntax::jsx:
         return left == right;
     }
     std::unreachable();
@@ -132,6 +134,24 @@ bool markup_void_element(std::string_view name) noexcept
 {
     return std::ranges::any_of(void_elements, [name](std::string_view element)
                                { return ascii_equal_ignoring_case(name, element); });
+}
+
+std::optional<MarkupPlace> markup_section_mark(std::string_view line) noexcept
+{
+    std::optional<MarkupPlace> mark;
+    for (std::size_t angle = line.find('<'); angle != std::string_view::npos;
+         angle = line.find('<', angle + 1))
+    {
+        const bool closing = line.substr(angle + 1).starts_with('/');
+        const std::size_t from = std::min(angle + (closing ? 2U : 1U), line.size());
+        const std::string_view name =
+            line.substr(from, markup_name_end(line, from, EmmetSyntax::html) - from);
+        if (ascii_equal_ignoring_case(name, "script") || ascii_equal_ignoring_case(name, "style"))
+        {
+            mark = closing ? MarkupPlace::text : MarkupPlace::embedded;
+        }
+    }
+    return mark;
 }
 
 MarkupPlace markup_place_of(Language language, const LexState &state) noexcept

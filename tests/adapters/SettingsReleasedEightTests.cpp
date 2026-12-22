@@ -187,6 +187,32 @@ void verify_close_tag_name(Expect expect, const EditorSettings &released)
            "closetag is on by default and no_closetag goes through the features line of v8");
 }
 
+// Emmet の鍵で広げる文書の `features=emmetjsx` `emmetvue` `emmetsvelte`（#2321 の段 2f・D177 の
+// (3)）。名前を持たない 1.4.0 の v8 は表の既定（jsx はオフ・vue と svelte
+// はオン）で読み、既定と違う ときだけ `emmetjsx` `no_emmetvue` `no_emmetsvelte`
+// を書いて版を上げずに往復する（D91）。
+void verify_emmet_language_names(Expect expect, const EditorSettings &released)
+{
+    using core::EditorFeature;
+    EditorSettings changed = core::feature_set(released, EditorFeature::emmet_jsx, true);
+    changed = core::feature_set(std::move(changed), EditorFeature::emmet_vue, false);
+    changed = core::feature_set(std::move(changed), EditorFeature::emmet_svelte, false);
+    const std::string kept = encode_settings(released);
+    const std::string written = encode_settings(changed);
+    const auto back = decode_settings(written, SettingsVersion::v8);
+    expect(!core::feature_enabled(released, EditorFeature::emmet_jsx) &&
+               core::feature_enabled(released, EditorFeature::emmet_vue) &&
+               core::feature_enabled(released, EditorFeature::emmet_svelte) &&
+               kept.find("emmetjsx") == std::string::npos &&
+               kept.find("emmetvue") == std::string::npos &&
+               kept.find("emmetsvelte") == std::string::npos &&
+               written.find("emmetjsx") != std::string::npos &&
+               written.find("no_emmetvue") != std::string::npos &&
+               written.find("no_emmetsvelte") != std::string::npos && back &&
+               core::same_settings(back.value(), changed),
+           "the Emmet language names go through the features line of v8 with their defaults");
+}
+
 } // namespace
 
 bool released_v8_values(const EditorSettings &settings)
@@ -228,5 +254,6 @@ void verify_released_v8_codec(Expect expect)
     verify_missing_keys(expect, read.value_or(core::default_editor_settings()));
     verify_emmet_names(expect, read.value_or(core::default_editor_settings()));
     verify_close_tag_name(expect, read.value_or(core::default_editor_settings()));
+    verify_emmet_language_names(expect, read.value_or(core::default_editor_settings()));
 }
 } // namespace nenenib::tests::adapters

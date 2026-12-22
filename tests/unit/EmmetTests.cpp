@@ -925,7 +925,8 @@ void verify_snippet_table()
 
 [[nodiscard]] std::size_t floor_of(std::string_view abbreviation)
 {
-    return core::emmet_output_floor(core::emmet_parsed(abbreviation).value());
+    return core::emmet_output_floor(
+        core::emmet_parsed(abbreviation, core::EmmetSyntax::html).value());
 }
 
 // 解く段の前の下限（emmet_output_floor）: 通る列では実際の本文より大きくならず、`p{4,000 字}*9999`
@@ -1170,5 +1171,6 @@ void verify_emmet_contracts()
     verify_emmet_stops();
     verify_emmet_vim_key();
     verify_emmet_tab();
+    verify_emmet_jsx();
 }
 } // namespace nenenib::tests

@@ -689,6 +689,10 @@ records in `docs/quality/`.
   `emmetfirst` (an abbreviation with symbols before the completion list) in `features=` choose (#2366).
   *New in 1.5.0*: numbering modifiers `$@-` (backwards), `$@N` (from N) and `$@-N` give upstream's numbers
   (`li.item$@-*3` → `item3` `item2` `item1`, #2426).
+  *New in 1.5.0*: Vue and Svelte files expand with keys too (HTML form; `Tab` not inside `<script>` or `<style>`;
+  `emmetvue` `emmetsvelte`, on by default), and with `emmetjsx` (off by default) `.jsx` and `.tsx` files expand in
+  upstream's JSX form (`className`, `htmlFor`, `<br />`, `styleName={styles.a}`); there `Tab` expands only after
+  the `>` that ends a tag (#2446).
   *New in 1.5.0*: in Basic mode, in HTML, XML and the HTML parts of PHP, typing `>` at the end of an opening tag
   adds its closing tag after the caret, and `</` fills in the name of the nearest open tag; one `Ctrl+Z` takes back
   only the added text, and `closetag` in `features=` turns it off (#2419,

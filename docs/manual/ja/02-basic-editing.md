@@ -187,6 +187,8 @@ HTML・XML・PHP・Markdown の文書では、`ul>li.item*3` のような短い�
 
 `Tab` で広げる場面は設定で選べます: 「Emmet を Tab で展開」（`emmettab`）を切ると `Tab` は広げず `Ctrl+E` だけ、「Emmet の Tab を厳しく」（`emmetstrict`）を入れると行の頭か `>` の直後の要素の名前・別名・記号を含む省略記法だけ（`hello` や文章の途中の語は `Tab` のまま）、「補完より Emmet を先に」（`emmetfirst`）を入れると補完の一覧が出ていても `ul>li` のような記号を含む省略記法の後の `Tab` で広がります。Markdown の文書でもキーで広げるには「Markdown でも Emmet」（`emmetmarkdown`）を入れます。「Emmet を鍵で展開」（`emmet`）を切るとキーでは広げず（`F1` の一覧からは広げられます）、「Vim」モードの `Ctrl+Y ,` も `,` が入ります。
 
+*new in 1.5.0* Vue（`.vue`）と Svelte（`.svelte`）の文書でも、HTML と同じ形でキーで広げられます（既定でオン・「Vue でも Emmet」（`emmetvue`）と「Svelte でも Emmet」（`emmetsvelte`）で切れます）。`<script>` と `<style>` の中の `Tab` は広げず、今までどおりの字下げです。JSX（`.jsx`）と TSX（`.tsx`）の文書では、「JSX・TSX でも Emmet」（`emmetjsx`）を入れるとキーで広げられ、`class` は `className`、`for` は `htmlFor`、空のタグは `<br />` の JSX の形になります（`..a` は `styleName={styles.a}`、`.{cls}` は `className={cls}`、`Foo.Bar` は部品の名前）。JSX の `Tab` は、手前にタグの終わりの `>` があるマークアップの所（`return <ul>li*3`）だけで広げ、`const x = foo` のような JavaScript のコードの中では字下げのままです（この線は今後変わることがあります）。コードの中でも `Ctrl+E` と `F1` の一覧からは広げられます。`.js` と `.ts` の文書は対象外です。
+
 ## 閉じタグを自動で入れる
 
 *new in 1.5.0* 「通常」モードで HTML・XML・PHP の文書を編集しているとき、`<div>` の `>` を打つと `</div>` が入り、キャレットはタグの間に残ります。`</` と打つと、直近の閉じていないタグの名前が補われます。

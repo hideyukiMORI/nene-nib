@@ -35,6 +35,7 @@
 #include "Language.hpp"
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
+#include "LspLanguageId.hpp"
 #include "MarkupPlace.hpp"
 #include "OrdinaryCharacterBoundary.hpp"
 #include "OrdinaryWordBoundary.hpp"
@@ -67,6 +68,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -262,31 +264,43 @@ constexpr std::size_t single_page_line = 1;
     std::unreachable();
 }
 
-// 文書の言語 → Emmet の出力の形（ADR 0201 の決定 3）。表に無い言語は展開しない（JSX・TSX・Vue・
-// Svelte は段 2）。
-using EmmetLanguage = std::pair<core::Language, core::EmmetSyntax>;
+// 文書 → Emmet の出力の形と、鍵（通常モードの Tab と Ctrl+E・Vim の INSERT の `Ctrl+Y ,`）で広げる
+// のに `features=emmet` のほかに要るスイッチ（ADR 0201 の決定 3・D133 の 3・D177 の 3・#2321 の段
+// 2b・2c・2f）。文書は言語サーバーの languageId（core::lsp_language_id の 1 本・`.jsx` `.tsx` は
+// 拡張子で javascriptreact と typescriptreact）で引く。表に無い文書は展開しない。F1
+// の操作は表の全部 でスイッチに依らず広げる。
+using EmmetLanguage =
+    std::tuple<std::string_view, core::EmmetSyntax, std::optional<core::EditorFeature>>;
 
 constexpr std::array emmet_languages{
-    EmmetLanguage{core::Language::html, core::EmmetSyntax::html},
-    EmmetLanguage{core::Language::php, core::EmmetSyntax::html},
-    EmmetLanguage{core::Language::markdown, core::EmmetSyntax::html},
-    EmmetLanguage{core::Language::xml, core::EmmetSyntax::xml}};
+    EmmetLanguage{"html", core::EmmetSyntax::html, std::nullopt},
+    EmmetLanguage{"php", core::EmmetSyntax::html, std::nullopt},
+    EmmetLanguage{"xml", core::EmmetSyntax::xml, std::nullopt},
+    EmmetLanguage{"markdown", core::EmmetSyntax::html, core::EditorFeature::emmet_markdown},
+    EmmetLanguage{"vue", core::EmmetSyntax::html, core::EditorFeature::emmet_vue},
+    EmmetLanguage{"svelte", core::EmmetSyntax::html, core::EditorFeature::emmet_svelte},
+    EmmetLanguage{"javascriptreact", core::EmmetSyntax::jsx, core::EditorFeature::emmet_jsx},
+    EmmetLanguage{"typescriptreact", core::EmmetSyntax::jsx, core::EditorFeature::emmet_jsx}};
 
-[[nodiscard]] std::optional<core::EmmetSyntax> emmet_syntax_of(core::Language language) noexcept
+[[nodiscard]] const EmmetLanguage *emmet_language_of(const EditorState &state) noexcept
 {
-    const auto found = std::ranges::find(emmet_languages, language, &EmmetLanguage::first);
-    if (found == emmet_languages.end())
+    const auto &path = state.document().path;
+    const std::string_view id = core::lsp_language_id(
+        state.language(), path.has_value() ? path.value().text() : std::string_view{});
+    const auto found = std::ranges::find_if(emmet_languages, [id](const EmmetLanguage &row)
+                                            { return std::get<0>(row) == id; });
+    return found == emmet_languages.end() ? nullptr : &*found;
+}
+
+[[nodiscard]] std::optional<core::EmmetSyntax> emmet_syntax_of(const EditorState &state) noexcept
+{
+    const EmmetLanguage *row = emmet_language_of(state);
+    if (row == nullptr)
     {
         return std::nullopt;
     }
-    return found->second;
+    return std::get<1>(*row);
 }
-
-// 鍵（通常モードの Tab と Ctrl+E・Vim の INSERT の `Ctrl+Y ,`）で広げる言語（D133 の 3・#2321 の
-// 段 2b・2c）。`features=emmet` がオンのとき。Markdown は `features=emmetmarkdown` もオンのときだけ
-// （emmet_key_language）。F1 の操作は表 emmet_languages の全部でスイッチに依らず広げる。
-constexpr std::array emmet_key_languages{core::Language::html, core::Language::php,
-                                         core::Language::xml};
 
 [[nodiscard]] bool is_comma(const core::VimKey &key) noexcept
 {
@@ -1497,7 +1511,7 @@ void EditorController::accept(const ExpandAbbreviation &)
         state_ = state_.with_command_message(ui_notice(refusal.value()));
         return;
     }
-    const auto syntax = emmet_syntax_of(state_.language());
+    const auto syntax = emmet_syntax_of(state_);
     if (!syntax.has_value())
     {
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_emmet_language));
@@ -1549,7 +1563,7 @@ EditorController::emmet_tab_span() const
     // 安い断り（スイッチ・言語・選択・巨大な行）を先に、字句器は記法が取れた後に 1 回だけ。巨大な
     // 行は場所を見分けられないので Tab では広げない（F1 と Ctrl+E は広げる・#2366 の決め 5）。
     const core::EditorSettings &settings = state_.settings();
-    const auto syntax = emmet_syntax_of(state_.language());
+    const auto syntax = emmet_syntax_of(state_);
     if (!syntax.has_value() || state_.mode() != core::EditMode::ordinary ||
         core::has_selection(state_.selection()) || !emmet_key_language() ||
         !core::feature_enabled(settings, core::EditorFeature::emmet_tab) ||
@@ -1600,15 +1614,13 @@ bool EditorController::takes_operation_key(core::EditorOperation operation) cons
 
 bool EditorController::emmet_key_language() const noexcept
 {
-    const core::Language language = state_.language();
+    const EmmetLanguage *row = emmet_language_of(state_);
     const core::EditorSettings &settings = state_.settings();
-    if (language == core::Language::markdown)
-    {
-        return core::feature_enabled(settings, core::EditorFeature::emmet) &&
-               core::feature_enabled(settings, core::EditorFeature::emmet_markdown);
-    }
-    return std::ranges::find(emmet_key_languages, language) != emmet_key_languages.end() &&
-           core::feature_enabled(settings, core::EditorFeature::emmet);
+    return row != nullptr && core::feature_enabled(settings, core::EditorFeature::emmet) &&
+           std::get<2>(*row)
+               .transform([&settings](core::EditorFeature feature)
+                          { return core::feature_enabled(settings, feature); })
+               .value_or(true);
 }
 
 // 印を立てる Ctrl+Y（打った鍵の入口が鍵を流す前に読む）。面（自動で開いた面と engine の補完）が
@@ -1644,7 +1656,7 @@ bool EditorController::vim_emmet_took(const core::VimKey &key, bool leader)
     {
         return false;
     }
-    const auto syntax = emmet_syntax_of(state_.language());
+    const auto syntax = emmet_syntax_of(state_);
     if (!syntax.has_value() || !emmet_key_language())
     {
         return false;

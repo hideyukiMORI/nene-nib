@@ -3,6 +3,7 @@
 #include "EmmetEscape.hpp"
 #include "EmmetParse.hpp"
 #include "EmmetSnippets.hpp"
+#include "EmmetSyntax.hpp"
 #include "EmmetTags.hpp"
 
 #include <algorithm>
@@ -165,7 +166,8 @@ numbered_attribute(const EmmetAttribute &attribute, const Repeaters &repeaters)
     {
         return std::unexpected(name.has_value() ? value.error() : name.error());
     }
-    return EmmetAttribute{emmet_unescaped(name.value()), std::move(value).value()};
+    return EmmetAttribute{emmet_unescaped(name.value()), std::move(value).value(),
+                          attribute.expression, attribute.multiple};
 }
 
 // 子を除いた節の写しに番号を置いた物。要素と属性の名前はここで逃がしを外す（別名の表を引くのも
@@ -277,7 +279,7 @@ Unrolled unrolled_children(const Nodes &nodes, Repeaters &repeaters, std::size_t
 {
     std::size_t count = 0;
     Repeaters repeaters;
-    auto unrolled = emmet_parsed(abbreviation)
+    auto unrolled = emmet_parsed(abbreviation, EmmetSyntax::html)
                         .and_then([&count, &repeaters](const EmmetNode &parsed)
                                   { return unrolled_children(parsed.children, repeaters, count); });
     if (!unrolled.has_value())
@@ -377,6 +379,8 @@ Unrolled resolved_nodes(Nodes nodes, SnippetStack &stack)
 }
 
 // 同じ名前の属性を最初の位置に 1 つにまとめる。class は空白でつなぎ、ほかは後の値で置き換える。
+// 印（multiple）は最初の物のまま、式（expression）は class なら最初の物のまま、ほかはどちらかが式
+// なら式（上流の mergeAttributes と mergeDeclarations）。
 void merge_attributes(std::vector<EmmetAttribute> &attributes)
 {
     std::vector<EmmetAttribute> merged;
@@ -388,8 +392,9 @@ void merge_attributes(std::vector<EmmetAttribute> &attributes)
             merged.push_back(std::move(attribute));
             continue;
         }
-        found->value = attribute.name == "class" ? joined_classes(found->value, attribute.value)
-                                                 : attribute.value;
+        const bool joined = attribute.name == "class";
+        found->value = joined ? joined_classes(found->value, attribute.value) : attribute.value;
+        found->expression = found->expression || (!joined && attribute.expression);
     }
     attributes = std::move(merged);
 }

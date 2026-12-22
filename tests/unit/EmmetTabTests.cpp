@@ -84,7 +84,7 @@ using TabCase = std::tuple<int, std::string_view, std::string_view, TabOutcome, 
 constexpr TabOutcome expand = TabOutcome::expand;
 constexpr TabOutcome indent = TabOutcome::tab;
 
-// 設計の文書 §2 の誤爆の線引きの表（JSX の 25・26 は段 2f・選択の 15 は verify_quiet_states）。
+// 設計の文書 §2 の誤爆の線引きの表（JSX の 25・26 は EmmetJsxTests.cpp の jsx_plan_b_cases・選択の 15 は verify_quiet_states）。
 // 4 つ目の欄が既定（VS Code）、5 つ目が厳しい線。
 constexpr std::array table_cases{
     TabCase{1, html_path, "div|\n", expand, expand},
