@@ -170,6 +170,38 @@ void verify_dot()
            ". gives the same text after closetag is switched off");
 }
 
+// `".`（#769・#2429）: 閉じタグは鍵の列（案 A）で入るので、`".` は Vim に同じ鍵の列を流したときと
+// 同じ鍵（`<C-g>u` は残らず `<C-g>U<Left>` は残る）。`".p` と `<C-r>.` と `.` は鍵を流し直し、
+// 判定は走らない（Vim 9.1 の実測・D:/NeNeNib/scripts/20261222/2429-closing-tag-dot/）。
+void verify_last_insert()
+{
+    const auto after = [](std::string_view keys)
+    {
+        Editing editing;
+        open_vim(editing, html_path, "a\nb\n");
+        pressed(editing, keys);
+        const auto &frame = editing.controller().frame();
+        return std::pair{body(editing), frame};
+    };
+    Editing typed;
+    open_vim(typed, html_path, "a\nb\n");
+    pressed(typed, "i<div><Esc>");
+    const auto &inserted = typed.controller().vim_state().last_insert;
+    expect(inserted != nullptr &&
+               *inserted == vim_keys_of("<div></div><C-g>U<Left><C-g>U<Left><C-g>U<Left>"
+                                        "<C-g>U<Left><C-g>U<Left><C-g>U<Left>"),
+           "\". holds the closing tag as Vim holds the same keys");
+    const auto put = after("i<div><Esc>j\".p");
+    expect(put.first == "<div></div>a\nb<div></div>\n" && caret_at(put.second, 2U, 6U),
+           "\".p types the keys again without a second closing tag");
+    const auto read = after("i<div>hi<Esc>jA<C-r>.x<Esc>");
+    expect(read.first == "<div>hi</div>a\nb<div>hix</div>\n" && caret_at(read.second, 2U, 9U),
+           "<C-r>. leaves the caret before the closing tag as Vim does");
+    const auto dot = after("i<div><Esc>j.");
+    expect(dot.first == "<div></div>a\n<div></div>b\n" && caret_at(dot.second, 2U, 5U),
+           ". after i<div> inserts one closing tag");
+}
+
 // 録画（D181 の 1）: 自動で入った字は字で録る。`@a` は録った字をそのまま流し、判定を走らせない。
 void verify_macro()
 {
@@ -386,6 +418,7 @@ void verify_closing_tag_vim()
     verify_rows();
     verify_undo();
     verify_dot();
+    verify_last_insert();
     verify_macro();
     verify_typed_only();
     verify_cost();
