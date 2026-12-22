@@ -278,6 +278,16 @@ void verify_counts()
     pressed(append, "qao<li><Esc>qqAo<p><Esc>q@a");
     expect(body(append) == "a\n<li></li>\n<p></p>\n<li></li>\n<p></p>\n",
            "a recording appended with qA keeps both closing tags");
+    // 回数つきの INSERT と `.` は入れ子や崩れた形になる。案 A（鍵の列で録る・D181）の帰結で、本物の
+    // Vim 9.1 に同じ鍵の列を流した結果と同じ（probe:
+    // D:/NeNeNib/temp/2429/vim/probe.vim）。限界として 受け（採用案 §9）、形は hide の試用で聞く。
+    expect(typed_in(true, html_path, "\n", "3i<li><Esc>") == "<li><li><li></li></li></li>\n",
+           "3i nests the closing tags as Vim does with the same keys");
+    Editing dot;
+    open_vim(dot, html_path, "a\n");
+    pressed(dot, "o<li><Esc>3.");
+    expect(body(dot) == "a\n<li></li>\n<li>\n<li>\n<li></li></li></li>\n",
+           "3. after o<li> splits the lines as Vim does with the same keys");
 }
 
 // `i<div><Esc>` の後に `u` を戻し切ったら未保存の印が消える（`<C-g>u` が空の単位を残さない）。
