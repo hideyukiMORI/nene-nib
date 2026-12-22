@@ -2,6 +2,7 @@
 
 #include "ExLineVerb.hpp"
 #include "ExRange.hpp"
+#include "ExSortOptions.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -25,6 +26,8 @@ namespace nenenib::core
 // `:[range]ce [width]` `:[range]ri [width]` `:[range]le [indent]` は columns が幅か字下げの桁
 // （Vim の ex_align の atoi の答えを、`:ce` `:ri` の 0 以下は 80（'textwidth' が 0 の既定）に、
 // `:le` の負は 0 に直した値）。
+// `:[range]sor[t][!] ...`（#2435）は bang が逆順で、sort
+// が旗とパターン（ほかの命令は値なし）。range が空なら本文の全体（Vim の EX_DFLALL）。
 // どの値も単独で妥当なので公開 aggregate（CPP-003）。
 struct ExLinesRequest
 {
@@ -37,5 +40,6 @@ struct ExLinesRequest
     std::size_t amount = 1;
     std::optional<char> mark = std::nullopt;
     std::size_t columns = 0;
+    std::optional<ExSortOptions> sort = std::nullopt;
 };
 } // namespace nenenib::core

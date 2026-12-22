@@ -394,6 +394,22 @@ void keep_list(VimJumpList &list, const VimMarkShift &shift)
     }
 }
 
+// 行の形 shift をマークの全部に当てる（Vim の mark_adjust の 1 回）。
+void shift_marks(VimMarks &marks, const VimMarkShift &shift)
+{
+    for (auto &mark : marks.named)
+    {
+        mark = shifted(mark, shift);
+    }
+    marks.previous_context = shifted(marks.previous_context, shift);
+    marks.prior_context = shifted(marks.prior_context, shift);
+    marks.last_change = shifted(marks.last_change, shift);
+    marks.last_insert = shifted(marks.last_insert, shift);
+    marks.last_visual = kept_visual(marks.last_visual, shift);
+    keep_list(marks.jumps, shift);
+    keep_list(marks.changes, shift);
+}
+
 // marks_adjusted の中身をその場で当てる（marks_block_adjusted が編集ごとにマークの全部を写さない
 // ため・#2243）。
 void adjust_marks(VimMarks &marks, const TextBuffer &before, const Edit &given)
@@ -412,18 +428,7 @@ void adjust_marks(VimMarks &marks, const TextBuffer &before, const Edit &given)
     {
         return;
     }
-    const VimMarkShift shift = shift_of(before, edit);
-    for (auto &mark : marks.named)
-    {
-        mark = shifted(mark, shift);
-    }
-    marks.previous_context = shifted(marks.previous_context, shift);
-    marks.prior_context = shifted(marks.prior_context, shift);
-    marks.last_change = shifted(marks.last_change, shift);
-    marks.last_insert = shifted(marks.last_insert, shift);
-    marks.last_visual = kept_visual(marks.last_visual, shift);
-    keep_list(marks.jumps, shift);
-    keep_list(marks.changes, shift);
+    shift_marks(marks, shift_of(before, edit));
 }
 } // namespace
 
@@ -433,6 +438,19 @@ VimMarks marks_adjusted(const VimMarks &marks, const TextBuffer &before, const E
 {
     VimMarks next = marks;
     adjust_marks(next, before, given);
+    return next;
+}
+
+VimMarks marks_lines_dropped(const VimMarks &marks, LineNumber first, LineNumber last,
+                             std::size_t lifted)
+{
+    VimMarks next = marks;
+    if (lifted == 0)
+    {
+        return next;
+    }
+    shift_marks(next,
+                VimMarkShift{first, last, first, last, false, false, 0, 0, 0, lifted, 0, false});
     return next;
 }
 
