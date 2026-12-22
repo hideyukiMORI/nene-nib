@@ -13,7 +13,10 @@
 #include "VimCharacterBoundary.hpp"
 #include "VimIndent.hpp"
 #include "VimInsertStart.hpp"
+#include "VimRegisterTarget.hpp"
+#include "VimRegisterText.hpp"
 #include "VimRepeatFailure.hpp"
+#include "VimReplay.hpp"
 #include "VimScrollDirection.hpp"
 #include "VimWhichWrap.hpp"
 #include "VimWordClass.hpp"
@@ -764,6 +767,7 @@ replayed_rounds(const VimState &state, const VimEditorView &view, std::size_t re
             const Selection here = collapsed_at(caret);
             VimEditorView replay_view{text, here, view.viewport};
             replay_view.document_limit = view.document_limit;
+            replay_view.file_name = view.file_name;
             replay_view.autoindent = view.autoindent;
             replay_view.indent = view.indent;
             // whichwrap は写さない: 行をまたぐ矢印で入力の記録が切れるので、繰り返す鍵の
@@ -1373,6 +1377,7 @@ register_piece(const VimState &state, const VimEditorView &typing, std::string_v
         const Selection here = collapsed_at(caret);
         VimEditorView typing{text, here, view.viewport};
         typing.document_limit = view.document_limit;
+        typing.file_name = view.file_name;
         typing.indent = view.indent;
         auto step = register_piece(next, typing, piece);
         if (!step.has_value())
@@ -1477,6 +1482,34 @@ VimStep arrow_keep_settled(const VimState &before, VimStep step)
     return step;
 }
 
+} // namespace detail
+
+namespace
+{
+// INSERT の `Ctrl-r .`（#769）。本文を差し込まず、挿入の鍵をそのまま流す（Vim の insert_reg は
+// stuff_inserted で先読みへ積む・`<BS>` も消す鍵として効く・実測）。流した鍵は打った鍵と同じく
+// `.` と `".` に残る。まだ挿入していないか空なら何も入れない。
+[[nodiscard]] VimStep inserted_again(const VimState &state, VimState next)
+{
+    if (state.last_insert == nullptr || state.last_insert->empty())
+    {
+        return VimStep{std::move(next), VimNoEffect{}};
+    }
+    // 再生の上限を超える鍵は流す前に断り、1 行知らせる。
+    // 半端な挿入を残さない（D75）。INSERT のまま。
+    if (state.last_insert->size() > vim_replay_key_limit)
+    {
+        return detail::failed(VimStep{std::move(next), VimNoEffect{}}, VimRepeatFailure::too_large);
+    }
+    // 流すのは `.` の記録と同じ鍵（文字として入れた制御文字も文字のまま入る）。
+    return VimStep{std::move(next),
+                   VimReplay{*state.last_insert, std::nullopt, VimReplayKind::repeat, single_step}};
+}
+} // namespace
+
+namespace detail
+{
+
 // INSERT の `Ctrl-r {name}`（#1040）。名前 → 選択は `"` `@` と同じ register_selection_of、読みは
 // register_read の 1 本。本文は 1 回の挿入で入れ（undo は INSERT の 1 単位のまま）、回数の入力記録
 // にも本文の文字として足す（#1093）。名前にならない鍵・空のレジスタは何も入れず INSERT
@@ -1492,7 +1525,11 @@ VimStep arrow_keep_settled(const VimState &before, VimStep step)
     {
         return VimStep{std::move(next), VimNoEffect{}};
     }
-    std::string body = register_read(state, selection).text;
+    if (selection.value().target == VimRegisterTarget::last_insert)
+    {
+        return inserted_again(state, std::move(next));
+    }
+    std::string body = register_read(state, view.file_name, selection).text;
     if (body.empty())
     {
         return VimStep{std::move(next), VimNoEffect{}};

@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 37166554cc48f685621d94bb695119637c0122b2073f132dfb7dcda93f60c300 / 7923 fixtures
+// fixtures.json: sha256 8a4ccc1c8cae51cedfa9055d5f1735d6fe8d831dacd44b0137c95f60b50427ca / 7968 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7923> vim_fixtures{{
+constexpr std::array<VimFixture, 7968> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7927,14 +7927,59 @@ constexpr std::array<VimFixture, 7923> vim_fixtures{{
     {"ex-sort-x-dash-without-digits", "x-\ny\n1", ":sort x<CR>", "y\nx-\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
     {"ex-sort-o-dash-without-digits", "x-\ny\n1", ":sort o<CR>", "y\nx-\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
     {"ex-sort-b-dash-without-digits", "x-\ny\n1", ":sort b<CR>", "y\nx-\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
-    {"ex-sort-undo-unique-keeps-caret-below", "q\nb\nb\na\nx\ny", "5G:1,4sort u<CR>u", "q\nb\nb\na\nx\ny", 5, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, true, false}},
-    {"ex-sort-undo-unique-caret-to-first-change", "x\ny\na\nb\nb", ":3,5sort u<CR>u", "x\ny\na\nb\nb", 5, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, true, false}},
+    {"ex-sort-undo-unique-keeps-caret-below", "q\nb\nb\na\nx\ny", "5G:1,4sort u<CR>u", "q\nb\nb\na\nx\ny", 5, 1, "", "", std::nullopt},
+    {"ex-sort-undo-unique-caret-to-first-change", "x\ny\na\nb\nb", ":3,5sort u<CR>u", "x\ny\na\nb\nb", 5, 1, "", "", std::nullopt},
     {"ex-sort-one-line-skips-bad-flag", "b\na", ":1sort z<CR>", "b\na", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, false, false}},
     {"ex-sort-f-double-sign-is-zero", "1\n--5\n-2\n0x-5", ":sort f<CR>", "-2\n--5\n0x-5\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
     {"ex-sort-r-without-pattern", "b\na", ":sort r<CR>", "a\nb", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
     {"ex-sort-pattern-matches-nothing", "b\na", ":sort /zzz/<CR>", "b\na", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{false, false, true}},
     {"ex-sort-f-huge-decimal-is-infinite", "1\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n-1", ":sort f<CR>", "-1\n1\n9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
     {"ex-sort-f-tiny-hex-is-zero", "1\n0x1p-99999\n-1", ":sort f<CR>", "-1\n0x1p-99999\n1", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"readonly-register-dot-p", "one two\nthree", "ixy<Esc>j\".p", "xyone two\nthxyree", 2, 4, "", "", std::nullopt},
+    {"readonly-register-dot-P", "one two\nthree", "ixy<Esc>j\".P", "xyone two\ntxyhree", 2, 3, "", "", std::nullopt},
+    {"readonly-register-dot-count", "one two\nthree", "ixy<Esc>j3\".p", "xyone two\nthxyxyxyree", 2, 8, "", "", std::nullopt},
+    {"readonly-register-dot-backspace", "one two\nthree", "iab<BS>c<Esc>j\".p", "acone two\nthacree", 2, 4, "", "", std::nullopt},
+    {"readonly-register-dot-enter", "one two\nthree", "ia<CR>b<Esc>G\".p", "a\nbone two\nta\nbhree", 4, 1, "", "", std::nullopt},
+    {"readonly-register-dot-arrow-restarts", "one two\nthree", "iab<Left>cd<Esc>j\".p", "acdbone two\nthrcdee", 2, 5, "", "", std::nullopt},
+    {"readonly-register-dot-arrow-untyped", "one two\nthree", "iab<Left><Esc>j\".p", "abone two\ntabhree", 2, 3, "", "", std::nullopt},
+    {"readonly-register-dot-cw", "one two\nthree", "cwXY<Esc>j\".p", "XY two\nthXYree", 2, 4, "one", "v", std::nullopt},
+    {"readonly-register-dot-counted-insert", "one two\nthree", "3ixy<Esc>j\".p", "xyxyxyone two\nthreexy", 2, 7, "", "", std::nullopt},
+    {"readonly-register-dot-empty", "one two\nthree", "ixy<Esc>i<Esc>j\".p", "xyone two\nthree", 2, 1, "", "", std::nullopt},
+    {"readonly-register-dot-then-dot", "one two\nthree\nfour", "ixy<Esc>j\".pj.", "xyone two\nthxyree\nfourxy", 3, 6, "", "", std::nullopt},
+    {"readonly-register-dot-o", "one two\nthree", "oxy<Esc>gg\".p", "oxyne two\nxy\nthree", 1, 3, "", "", std::nullopt},
+    {"readonly-register-dot-ctrl-o", "one two\nthree", "ixy<C-o>lz<Esc>j\".p", "xyozne two\nthreze", 2, 5, "", "", std::nullopt},
+    {"readonly-register-dot-visual-c", "one two\nthree", "vlcZZ<Esc>j\".p", "ZZe two\nthZZree", 2, 4, "on", "v", std::nullopt},
+    {"readonly-register-dot-insert-ctrl-r", "one two\nthree", "ixy<Esc>jA-<C-r>.<Esc>", "xyone two\nthree-xy", 2, 8, "", "", std::nullopt},
+    {"readonly-register-dot-insert-ctrl-r-backspace", "one two\nthree", "iab<BS>c<Esc>jA-<C-r>.<Esc>", "acone two\nthree-ac", 2, 8, "", "", std::nullopt},
+    {"readonly-register-dot-insert-ctrl-r-dot", "one two\nthree\nfour", "ixy<Esc>jAa<C-r>.b<Esc>j.", "xyone two\nthreeaxyb\nfouraxyb", 3, 8, "", "", std::nullopt},
+    {"readonly-register-dot-at", "one two\nthree", "ixx<Esc>0@.", "one two\nthree", 1, 1, "x", "v", std::nullopt},
+    {"readonly-register-dot-at-moves", "one two\nthree", "ij<Esc>gg@.", "jone two\nthree", 2, 1, "", "", std::nullopt},
+    {"readonly-register-dot-at-at", "one two\nthree\nfour", "ij<Esc>gg@.@@", "jone two\nthree\nfour", 3, 1, "", "", std::nullopt},
+    {"readonly-register-dot-command-line", "one two\nthree", "ixy<Esc>:s/<C-r>./Q/<CR>", "Qone two\nthree", 1, 1, "", "", std::nullopt},
+    {"readonly-register-dot-visual-p", "one two\nthree", "ixy<Esc>jvl\".p", "xyone two\ntxyee", 2, 3, "hr", "v", std::nullopt},
+    {"readonly-register-dot-visual-p-dot", "one two\nthree\nfour", "ixy<Esc>jvl\".pjb.", "xyone two\ntxyee\nxyfour", 3, 2, "hr", "v", std::nullopt},
+    {"readonly-register-dot-visual-p-line-end", "one two\nthree\nfour", "ixy<Esc>jllv$\".p", "xyone two\nthrxyfour", 2, 5, "ee\n", "v", std::nullopt},
+    {"readonly-register-dot-visual-p-middle", "one two\nthree\nfour", "ixy<Esc>jlvl\".p", "xyone two\nthxye\nfour", 2, 4, "re", "v", std::nullopt},
+    {"readonly-register-dot-visual-P", "one two\nthree\nfour", "ixy<Esc>jlvl\".P", "xyone two\nthxye\nfour", 2, 4, "", "", std::nullopt},
+    {"readonly-register-dot-visual-p-count", "one two\nthree\nfour", "ixy<Esc>jlvl2\".p", "xyone two\nthxyxye\nfour", 2, 6, "re", "v", std::nullopt},
+    {"readonly-register-dot-visual-p-column-0", "one two\nab\nfour", "ixy<Esc>jv$\".p", "xyone two\naxyfour", 2, 3, "b\n", "v", std::nullopt},
+    {"readonly-register-dot-visual-line-p", "one two\nthree", "ixy<Esc>jV\".p", "xxyyone two", 1, 3, "three\n", "V", std::nullopt},
+    {"readonly-register-dot-visual-line-p-middle", "one two\nthree\nfour", "ixy<Esc>jV\".p", "xyone two\nxyfour", 2, 2, "three\n", "V", std::nullopt},
+    {"readonly-register-dot-visual-line-p-last", "one two\nthree\nfour", "ixy<Esc>GV\".p", "xyone two\ntxyhree", 2, 3, "four\n", "V", std::nullopt},
+    {"readonly-register-dot-visual-line-p-all", "one two\nthree\nfour", "ixy<Esc>ggVG\".p", "xy", 1, 2, "xyone two\nthree\nfour\n", "V", std::nullopt},
+    {"readonly-register-dot-visual-block-p", "one two\nthree\nfour", "ixy<Esc>jl<C-v>jl\".p", "xyone two\nthxye\nfo", 2, 4, "re\nur", "\0262", std::nullopt},
+    {"readonly-register-dot-visual-block-p-end", "one two\nthree\nfour", "ixy<Esc>jll<C-v>j$\".p", "xyone two\nthrxy\nfou", 2, 5, "ee\nr", "\0262", std::nullopt},
+    {"readonly-register-slash-p", "one two\nthree", "/two<CR>j\"/p", "one two\nthreetwo", 2, 8, "", "", std::nullopt},
+    {"readonly-register-slash-P-backward", "one two\nthree", "?two<CR>\"/P", "one twotwo\nthree", 1, 7, "", "", std::nullopt},
+    {"readonly-register-slash-substitute", "one two\nthree", "/two<CR>:s/one/1/<CR>\"/p", "1one two\nthree", 1, 4, "", "", std::nullopt},
+    {"readonly-register-slash-star", "one two\nthree", "*\"/p", "o\\<one\\>ne two\nthree", 1, 8, "", "", std::nullopt},
+    {"readonly-register-slash-count", "one two\nthree", "/two<CR>2\"/p", "one ttwotwowo\nthree", 1, 11, "", "", std::nullopt},
+    {"readonly-register-slash-visual-p", "one two\nthree", "/two<CR>jvl\"/p", "one two\nthretwo", 2, 7, "e", "v", std::nullopt},
+    {"readonly-register-slash-insert-ctrl-r", "one two\nthree", "/two<CR>A-<C-r>/<Esc>", "one two-two\nthree", 1, 11, "", "", std::nullopt},
+    {"readonly-register-slash-at-reads-zero", "one two\nthree", "yl/two<CR>@/", "one two\n\nthree", 2, 1, "o", "v", std::nullopt},
+    {"readonly-register-slash-put-ex", "one two\nthree", "/two<CR>:pu /<CR>", "one two\ntwo\nthree", 2, 1, "", "", std::nullopt},
+    {"ex-sort-pattern-keeps-search-register", "a2\nb1\nx", "/x<CR>:1,2sort /[a-z]/<CR>:$pu /<CR>", "b1\na2\nx\nx", 4, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"ex-sort-last-change-mark-after-pattern", "a2\nb1\nx\ny", "G:1,2sort /[a-z]/<CR>G'.", "b1\na2\nx\ny", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
 }};
 } // namespace nenenib::tests
 // clang-format on

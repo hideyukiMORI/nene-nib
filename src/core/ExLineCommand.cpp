@@ -46,10 +46,12 @@ constexpr std::size_t three_letters = 3;
 // 数字は回数）。
 constexpr std::string_view register_marks = "-_+*";
 // `:pu` が読むレジスタの英数字の外の名前（Vim の valid_yank_reg の reading・`:` は最後の Ex の行・
-// #2192）。数字は回数ではなくレジスタ（`:put` は EX_COUNT を持たない）。
-constexpr std::string_view put_marks = "-_+*:";
-// Vim が読めて Nib がまだ読まないレジスタ（`.` `%` `#` `/` と式の `=`）。
-constexpr std::string_view unread_marks = ".%#/=";
+// #2192・`/` は最後の検索と `%` は文書の名前・#769）。数字は回数ではなくレジスタ（`:put` は
+// EX_COUNT を持たない）。
+constexpr std::string_view put_marks = "-_+*:/%";
+// Vim が読めて Nib の `:pu` がまだ読まないレジスタ（`.` は Vim の do_put が挿入として流し直す）。
+// `#` と式の `=` も同じ。
+constexpr std::string_view unread_marks = ".#=";
 // `:m` `:t` の番地の後ろで Nib がまだ読まない続き（検索の番地・`|` の後ろの命令）。
 constexpr std::string_view unread_address_marks = "/?\\|";
 // 表示のフラグ（Vim の get_flags・`:j l` は行を表示する）。Nib はまだ表示しない。

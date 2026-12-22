@@ -855,6 +855,29 @@ void verify_marks_between_edits()
            "after Ctrl-r the mark between two edits stays on its line");
 }
 
+// 整形の単位は列の形を持つ。Vim のモードで本文の全部を消す答えは eol の旗の最後の改行も消す
+// （区間が頼んだ物と変わる）ので、その単位は列を持たない（#2384 のレビュー 6）。
+void verify_unit_trace_and_end_of_line()
+{
+    Editing apart(lsp_on());
+    started(apart, both_providers);
+    applied(apart.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(asked(apart, core::LanguageQueryKind::format_document));
+    static_cast<void>(answered(apart, formatting_method, apart_edits()));
+    expect(apart.controller().history().undo_trace() != nullptr,
+           "a formatting unit carries its trace");
+    Editing cleared(lsp_on());
+    started(cleared, both_providers);
+    applied(cleared.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(asked(cleared, core::LanguageQueryKind::format_document));
+    static_cast<void>(answered(
+        cleared, formatting_method,
+        R"([{"newText":"","range":{"start":{"line":0,"character":0},"end":{"line":9,"character":1}}}])"));
+    expect(body(cleared).empty() && cleared.controller().history().position() == 1 &&
+               cleared.controller().history().undo_trace() == nullptr,
+           "a formatting whose range the end of line flag widened carries no trace");
+}
+
 // 通常モードの Ctrl+Z / Ctrl+Y も、もう 1 つの枠を編集ごとに直す（2 回目のレビュー P1）。
 void verify_other_pane_on_ctrl_z()
 {
@@ -879,8 +902,8 @@ void verify_other_pane_on_ctrl_z()
            "after Ctrl+Z and Ctrl+Y the mark between two edits stays on its line");
 }
 
-// 整形を `u` で戻した後に同じ履歴の位置へ別の単位が積まれても、脇の表の照合が外れて畳んだ 1 区間で
-// 直し、例外を投げない（3 回目のレビュー P2 の a）。
+// 整形を `u` で戻した後に同じ履歴の位置へ別の単位が積まれても、その単位は列の形を持たないので
+// 畳んだ 1 区間で直し、例外を投げない（3 回目のレビュー P2 の a・#2384 で列は履歴の件の中へ）。
 void verify_unit_replaced_after_undo()
 {
     Editing editing(lsp_on());
@@ -903,8 +926,9 @@ void verify_unit_replaced_after_undo()
            "the mark stays on its line through the replaced unit");
 }
 
-// 整形した文書と同じ履歴の位置に別のタブの単位があっても、そのタブの `u` は脇の表を引かない
-// （3 回目のレビュー P2 の b）。戻って整形したタブの `u` は編集ごとに直す。
+// 整形した文書と同じ履歴の位置に別のタブの単位があっても、そのタブの `u` は整形の列を読まない
+// （3 回目のレビュー P2 の b・列はタブごとの履歴の件の中）。戻って整形したタブの `u`
+// は編集ごとに直す。
 void verify_unit_in_other_tab()
 {
     Editing editing(lsp_on());
@@ -1189,6 +1213,7 @@ void verify_lsp_formatting_scope()
     verify_undo_property();
     verify_edges();
     verify_marks_and_other_pane();
+    verify_unit_trace_and_end_of_line();
     verify_switch_busy_and_sync();
     verify_busy_states();
     verify_recording_applies();

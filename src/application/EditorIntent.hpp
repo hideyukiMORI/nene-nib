@@ -35,6 +35,7 @@
 #include "CycleFinderPreview.hpp"
 #include "DeleteText.hpp"
 #include "DiscardAutosave.hpp"
+#include "DragTab.hpp"
 #include "DragText.hpp"
 #include "DropText.hpp"
 #include "EditCommand.hpp"
@@ -186,5 +187,6 @@ using EditorIntent = std::variant<
     ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick, ReadNibrc>;
+    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick, ReadNibrc,
+    DragTab>;
 } // namespace nenenib::application

@@ -23,6 +23,9 @@ namespace nenenib::core
 // renderer の EndDraw が返った直後（Present の前。latency の待ちは描く前で、この間に入る・
 // ADR 0007 の追補）。どちらも frame ごとに
 // 打ち、起動の正典順の外。
+// panel_formats_started と *_formats_created は、普通の最初の frame に出ない面の書式を、その面を
+// 最初に描く frame で作った前と後（#2370 の 2 本目・ADR 0132 の 2026-12-22 の追補）。面ごとに
+// 1 回（DPI・表示言語・字体で書式を作り直した後は、また最初の 1 回）で、起動の正典順の外。
 enum class Milestone : std::uint8_t
 {
     document_opened,
@@ -43,7 +46,13 @@ enum class Milestone : std::uint8_t
     probe_started,
     probe_finished,
     frame_built,
-    frame_drawn
+    frame_drawn,
+    panel_formats_started,
+    project_search_formats_created,
+    preview_formats_created,
+    tip_formats_created,
+    zen_formats_created,
+    tree_formats_created
 };
 
 // 計測 JSON に出る名前。閉じた選択肢なので既定分岐は書かない（CPP-002）。
@@ -89,6 +98,18 @@ enum class Milestone : std::uint8_t
         return "frame_built";
     case Milestone::frame_drawn:
         return "frame_drawn";
+    case Milestone::panel_formats_started:
+        return "panel_formats_started";
+    case Milestone::project_search_formats_created:
+        return "project_search_formats_created";
+    case Milestone::preview_formats_created:
+        return "preview_formats_created";
+    case Milestone::tip_formats_created:
+        return "tip_formats_created";
+    case Milestone::zen_formats_created:
+        return "zen_formats_created";
+    case Milestone::tree_formats_created:
+        return "tree_formats_created";
     }
     std::unreachable();
 }

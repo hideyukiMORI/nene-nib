@@ -7,10 +7,13 @@
 #include "VimLineColumns.hpp"
 #include "VimMarkEdits.hpp"
 #include "VimPutSide.hpp"
+#include "VimRegisterText.hpp"
+#include "VimReplay.hpp"
 #include "VimVisualRange.hpp"
 #include "VirtualColumn.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <expected>
 #include <optional>
@@ -158,28 +161,28 @@ namespace detail
 // `"` の次の鍵が選ぶレジスタ（決定 2）。a〜z は名前つき、A〜Z は同じ名前への追記、`"` は無名、
 // `_` はブラックホール、`0`〜`9` は数字、`-` は小削除（ADR 0050 の決定 2・回数の桁ではない）、
 // `+` と `*` はクリップボード（ADR 0051 の決定 1・名前は打った鍵のまま）、`:` は読むだけの
-// 最後の Ex の行（#2192）。ほかの鍵は名前を持たない。
+// 最後の Ex の行（#2192）、`.` `/` `%` は読むだけの最後に挿入した本文・最後の検索・文書の名前
+// （#769）。ほかの鍵は名前を持たない。
 [[nodiscard]] std::optional<VimRegisterSelection> register_selection_of(char32_t name)
 {
-    if (name == U'"')
+    // 記号の名前 → 書き先と読み元（`+` `*` は同じ 1 つ・名前は打った鍵のまま）。
+    constexpr std::array<std::pair<char, VimRegisterTarget>, 9> marks{{
+        {'"', VimRegisterTarget::unnamed},
+        {'_', VimRegisterTarget::black_hole},
+        {'-', VimRegisterTarget::small_delete},
+        {'+', VimRegisterTarget::clipboard},
+        {'*', VimRegisterTarget::clipboard},
+        {':', VimRegisterTarget::last_command_line},
+        {'.', VimRegisterTarget::last_insert},
+        {'/', VimRegisterTarget::last_search},
+        {'%', VimRegisterTarget::file_name},
+    }};
+    for (const auto &[mark, target] : marks)
     {
-        return VimRegisterSelection{VimRegisterTarget::unnamed, '"', false};
-    }
-    if (name == U'_')
-    {
-        return VimRegisterSelection{VimRegisterTarget::black_hole, '_', false};
-    }
-    if (name == U'-')
-    {
-        return VimRegisterSelection{VimRegisterTarget::small_delete, '-', false};
-    }
-    if (name == U'+' || name == U'*')
-    {
-        return VimRegisterSelection{VimRegisterTarget::clipboard, static_cast<char>(name), false};
-    }
-    if (name == U':')
-    {
-        return VimRegisterSelection{VimRegisterTarget::last_command_line, ':', false};
+        if (name == static_cast<char32_t>(mark))
+        {
+            return VimRegisterSelection{target, mark, false};
+        }
     }
     if (vim_numbered_index(name).has_value())
     {
@@ -217,6 +220,123 @@ namespace detail
 }
 } // namespace detail
 
+// ---------------------------------------------------------------- `".p` `".P`（#769）
+
+namespace
+{
+// 本文の位置 at の行で、at の桁が 0 より大きく行末にあるか（消した後のキャレットが Vim の
+// b_op_start より左へ寄る・nv_put_opt の dir = FORWARD の条件）。
+[[nodiscard]] bool past_line_end(const TextBuffer &text, Offset at)
+{
+    const LineNumber line = line_of(text, at);
+    return at.value > text.line_start(line).value && at.value >= text.line_end(line).value;
+}
+
+// VISUAL の `".p` が消した後に挿入へ入る鍵（Vim の nv_put_opt の dir）。消した後のキャレットが
+// 消した所より手前（行末や最後の行を消した）なら `a`、ほかは `i`。行単位は最後の行まで消して
+// 上に行が残るとき、文字単位は消した所が消した後の行末のとき、矩形は 1 行目で同じ判定。
+[[nodiscard]] bool appends_after_removal(const VimState &state, const VimEditorView &view)
+{
+    const TextBuffer &text = view.text;
+    switch (state.mode)
+    {
+    case VimMode::normal:
+    case VimMode::insert:
+        return false;
+    case VimMode::visual_line:
+    {
+        const OffsetRange ordered = selection_range(view.selection);
+        return line_of(text, ordered.begin).value > 1 &&
+               line_of(text, ordered.end).value >= text.line_count();
+    }
+    case VimMode::visual:
+    {
+        const OffsetRange removed = vim_visual_range(text, view.selection, state.mode).range;
+        return past_line_end(text.replaced(removed.begin, removed.end, std::string_view{}),
+                             removed.begin);
+    }
+    case VimMode::visual_block:
+    {
+        const VimBlockLine first = block_of(state, view).lines.front();
+        return past_line_end(text.replaced(first.range.begin, first.range.end, std::string_view{}),
+                             first.range.begin);
+    }
+    }
+    std::unreachable();
+}
+
+// 選択を消す鍵（VISUAL の `p` は `d`・`P` は `"_d`）。NORMAL は空。VISUAL かどうかは閉じた
+// switch の is_visual_mode の 1 本で分ける（CPP-002）。
+[[nodiscard]] std::vector<VimKey> removal_keys(const VimState &state, VimPutSide side)
+{
+    if (!is_visual_mode(state.mode))
+    {
+        return {};
+    }
+    if (side == VimPutSide::after)
+    {
+        return {VimKey{VimCharacter{U'd'}}};
+    }
+    return {VimKey{VimCharacter{U'"'}}, VimKey{VimCharacter{U'_'}}, VimKey{VimCharacter{U'd'}}};
+}
+
+// 鍵を流す前の状態。NORMAL は鍵を食べ終わった形、VISUAL は選択と種類を保ったまま回数と名前だけを
+// 捨てる（頭の `d` が今の選択を消す）。
+[[nodiscard]] VimState put_replay_state(const VimState &state)
+{
+    if (!is_visual_mode(state.mode))
+    {
+        return vim_resting_from(state, state.unnamed_register);
+    }
+    VimState next = state;
+    next.count = std::nullopt;
+    next.selected_register = std::nullopt;
+    next.register_count = std::nullopt;
+    next.input_wait = std::nullopt;
+    next.recording = std::nullopt;
+    return next;
+}
+} // namespace
+
+namespace detail
+{
+std::optional<VimStep> inserted_put(const VimState &state, const VimEditorView &view,
+                                    VimPutSide side)
+{
+    if (!state.selected_register.has_value() ||
+        state.selected_register.value().target != VimRegisterTarget::last_insert)
+    {
+        return std::nullopt;
+    }
+    // まだ挿入していなければ E29（本文を変えない）。
+    if (state.last_insert == nullptr)
+    {
+        return failed(cancelled(state), VimRepeatFailure::refused);
+    }
+    // 流すのは `.` の記録と同じ鍵（文字として入れた制御文字も文字のまま入る・#769 のレビュー）。
+    const std::vector<VimKey> &typed = *state.last_insert;
+    const std::size_t count = count_of(state.count);
+    std::vector<VimKey> keys = removal_keys(state, side);
+    // 流す鍵の全部（消す鍵・`a` か `i`・本文 × 回数・Esc）が再生の上限を超えるなら、流す前に断る
+    // （途中で止めて半端な挿入を残さない・施主決定 D75 の上限のまま）。
+    const std::size_t frame = keys.size() + 2U;
+    if (!typed.empty() && count > (vim_replay_key_limit - frame) / typed.size())
+    {
+        return failed(cancelled(state), VimRepeatFailure::too_large);
+    }
+    const bool after =
+        is_visual_mode(state.mode) ? appends_after_removal(state, view) : side == VimPutSide::after;
+    keys.emplace_back(VimCharacter{after ? U'a' : U'i'});
+    for (std::size_t round = 0; round < count; ++round)
+    {
+        keys.insert(keys.end(), typed.begin(), typed.end());
+    }
+    keys.emplace_back(VimSpecialKey::escape);
+    return VimStep{put_replay_state(state),
+                   VimReplay{std::move(keys), std::nullopt, VimReplayKind::repeat, single_step}};
+}
+} // namespace detail
+
 // ---------------------------------------------------------------- VISUAL の p / P（#1418）
 
 namespace
@@ -224,12 +344,12 @@ namespace
 // 貼る本文。Vim の nv_put_opt は選択を消す前に貼るレジスタを取っておき（reg1）、消した後に戻して
 // から貼るので、読むのは消す前の状態（`"1p` `"-p` も消す前の本文・実測）。`"_` は空の文字単位
 // （get_spec_reg が "" を返し、do_put は 1 行の空の本文として貼る＝行単位の VISUAL では空の行）。
-[[nodiscard]] VimRegister visual_put_source(const VimState &state)
+[[nodiscard]] VimRegister visual_put_source(const VimState &state, const VimEditorView &view)
 {
     const bool black_hole = state.selected_register.has_value() &&
                             state.selected_register.value().target == VimRegisterTarget::black_hole;
     return black_hole ? VimRegister{std::string{}, VimRegisterKind::characters}
-                      : register_read(state, state.selected_register);
+                      : register_read(state, view.file_name, state.selected_register);
 }
 
 // 選択を消す一歩。`p` は名前なしの VISUAL の `d`（無名・`"1`・`"-` を書く）、`P` は `"_d`
@@ -400,6 +520,7 @@ using PutRemoval = std::pair<VimStep, OffsetRange>;
     const Selection at = collapsed_at(removed.begin);
     VimEditorView put_view{after, at, std::nullopt};
     put_view.document_limit = view.document_limit;
+    put_view.file_name = view.file_name;
     VimStep put = put_step(state, put_view, VimPutSide::before);
     if (put.failure.has_value())
     {
@@ -668,6 +789,7 @@ stepped_block_put(const VimState &state, const VimEditorView &put, VimPutSide si
 {
     VimEditorView put{after, at, std::nullopt};
     put.document_limit = view.document_limit;
+    put.file_name = view.file_name;
     return put;
 }
 
@@ -682,7 +804,7 @@ block_put_edits(const VimState &state, const VimEditorView &view, const VimEdito
                 VimPutSide key)
 {
     const TextBuffer &after = removed.text;
-    const VimRegister source = visual_put_source(state);
+    const VimRegister source = visual_put_source(state, view);
     if (source.kind == VimRegisterKind::lines && key == VimPutSide::after)
     {
         const Selection end =
@@ -732,7 +854,7 @@ block_put_edits(const VimState &state, const VimEditorView &view, const VimEdito
     {
         return removal;
     }
-    if (refuses_put(state, visual_put_source(state)))
+    if (refuses_put(state, visual_put_source(state, view)))
     {
         return failed(std::move(removal), VimRepeatFailure::refused);
     }
@@ -771,11 +893,15 @@ namespace detail
 // 貼れないレジスタ（E353）でも Vim は先に消してから鳴らす（`lvp` は `b` を消す・実測）。
 [[nodiscard]] VimStep visual_put(const VimState &state, const VimEditorView &view, VimPutSide side)
 {
+    if (auto replayed = inserted_put(state, view, side))
+    {
+        return std::move(replayed).value();
+    }
     if (state.mode == VimMode::visual_block)
     {
         return block_visual_put(state, view, side);
     }
-    const VimRegister source = visual_put_source(state);
+    const VimRegister source = visual_put_source(state, view);
     VimMotionRange range = vim_visual_range(view.text, view.selection, state.mode);
     range.restore = visual_restore(state, view.text, view.selection);
     VimStep removal = visual_put_removal(state, view, range, side);

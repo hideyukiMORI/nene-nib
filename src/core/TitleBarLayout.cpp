@@ -260,6 +260,49 @@ std::optional<TitleBarTarget> title_bar_released(const std::optional<TitleBarTar
     return released;
 }
 
+std::size_t tab_drag_destination(const TitleBarLayout &layout, std::size_t dragged,
+                                 std::int32_t x) noexcept
+{
+    if (dragged >= layout.tab_count)
+    {
+        return dragged;
+    }
+    const std::int32_t last = std::max(layout.viewport.right - 1, layout.viewport.left);
+    const std::int32_t seen = layout.overflowing ? std::clamp(x, layout.viewport.left, last) : x;
+    const auto center = [&layout](std::size_t index)
+    {
+        const LayoutRect tab = tab_rect(layout, index);
+        return tab.left + (width_of(tab) / 2);
+    };
+    std::size_t destination = dragged;
+    while (destination + 1 < layout.tab_count && seen > center(destination + 1))
+    {
+        ++destination;
+    }
+    if (destination != dragged)
+    {
+        return destination;
+    }
+    while (destination > 0 && seen < center(destination - 1))
+    {
+        --destination;
+    }
+    return destination;
+}
+
+int tab_drag_edge(const TitleBarLayout &layout, std::int32_t x) noexcept
+{
+    if (!layout.overflowing)
+    {
+        return 0;
+    }
+    if (x < layout.viewport.left)
+    {
+        return -1;
+    }
+    return x >= layout.viewport.right ? 1 : 0;
+}
+
 std::int32_t title_bar_band_height(std::uint32_t dpi) noexcept
 {
     return to_pixels(band_height_dips, dpi);

@@ -21,6 +21,8 @@ class VimRecordedKeys final
     [[nodiscard]] static VimRecordedKeys from(std::span<const VimKey> keys);
     [[nodiscard]] VimRecordedKeys appended(const VimKey &key) const;
     [[nodiscard]] std::vector<VimKey> owned_keys() const;
+    // 鍵の数（塊の数に比例・INSERT へ入る鍵で 1 回だけ数える・#769）。
+    [[nodiscard]] std::size_t size() const;
 
   private:
     using Chunk = std::vector<VimKey>;

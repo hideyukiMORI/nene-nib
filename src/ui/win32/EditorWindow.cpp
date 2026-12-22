@@ -263,6 +263,9 @@ void EditorWindow::receive_timer(WPARAM word)
         KillTimer(window_, word);
         send(application::CompletionNoteTick{});
         return;
+    case WindowTimer::tab_drag:
+        step_tab_drag_edge();
+        return;
     }
 }
 

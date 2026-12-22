@@ -65,6 +65,9 @@
 #include "StatusBarHit.hpp"
 #include "StatusBarLayout.hpp"
 #include "TabCommand.hpp"
+#include "TabDragPress.hpp"
+#include "TabGrab.hpp"
+#include "TabHeld.hpp"
 #include "TabSweep.hpp"
 #include "TextDropKind.hpp"
 #include "TimingPort.hpp"
@@ -215,9 +218,8 @@ class EditorWindow final
     void extend_text(POINT point);
 
     // ----------------------------------------------------------------
-    // 右クリックのメニュー（#1051） EditorWindowContextMenu.cpp の群（ADR 0078
-    // の追補）。開く・選ぶ・閉じるは意図を送るだけで、 何を出すか・何で閉じるかは controller
-    // が決める。
+    // 右クリックのメニュー（#1051）。EditorWindowContextMenu.cpp の群（ADR 0078 の追補）。
+    // 開く・選ぶ・閉じるは意図を送るだけで、何を出すか・何で閉じるかは controller が決める。
     // 右の押しと離し。押した点と離した点がどちらも操作中の枠の本文の中なら、離したときに開く。
     void press_right(LPARAM data);
     void release_right(LPARAM data);
@@ -573,6 +575,20 @@ class EditorWindow final
     [[nodiscard]] bool release_minimap(LPARAM data);
     void end_minimap_drag(UINT message);
     [[nodiscard]] bool take_minimap_escape(LPARAM data);
+    // 帯のタブのドラッグ（ADR 0056 の 2026-12-22 の追補・EditorWindowTabDrag.cpp）。覚えの次の値と
+    // 送る行き先は TabDragPress.hpp の 1 本。マウスの動くたびに通る所は frame() を呼ばず
+    // title_bar() を読む。掴んだタブは退避番号で名指しする（#2439 のレビュー）。
+    void grab_tab(const core::TitleBarTarget &target,
+                  std::optional<application::AutosaveId> pressed_id, LPARAM data);
+    [[nodiscard]] TabHeld held_tab() const;
+    [[nodiscard]] std::optional<TabGrab> current_tab_grab();
+    [[nodiscard]] bool drag_tab(LPARAM data);
+    [[nodiscard]] bool release_tab_drag();
+    void lose_tab_drag();
+    void step_tab_drag_edge();
+    void follow_tab_drag_timer(bool wanted);
+    [[nodiscard]] bool take_tab_drag_escape(LPARAM data);
+    void move_dragged_tab(const TabDragStep &step);
     [[nodiscard]] bool explorer_divider_cursor(LPARAM data) const;
     // 2 枠の境界のドラッグ（EditorWindowSplit.cpp・ADR 0148 の 2026-11-22 の追補の決定 3）。
     [[nodiscard]] std::optional<std::int32_t> split_divider_start(LPARAM point) const;
@@ -839,6 +855,13 @@ class EditorWindow final
     // 消す（ADR 0056 の決定 9）。
     std::optional<core::TitleBarTarget> left_pressed_;
     std::optional<core::TitleBarTarget> middle_pressed_;
+    // 帯のタブの押しとドラッグ（ADR 0056 の 2026-12-22
+    // の追補・#2437）。押したタブがアクティブになり
+    // 窓が捕まえたときだけ値。離す・捕まえを失う・窓が退く・Esc・右の押し・掴んだタブが居なくなった
+    // ときに消す。取り消した Esc の繰り返しを食べる印と、端の送りのタイマーを張ったかの印も持つ。
+    std::optional<TabGrab> tab_grab_;
+    bool tab_drag_escape_held_ = false;
+    bool tab_drag_ticking_ = false;
     // 起動画面で押した行の位置と中身（離した行と同じときだけ実行し、離したら消す・窓の外へ出た・
     // 捕まえが変わった・起動画面が消えたときも消す・ADR 0172 の決定 4・追補 24）。
     std::optional<core::StartPress> start_pressed_;
