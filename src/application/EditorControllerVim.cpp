@@ -1733,6 +1733,11 @@ void EditorController::perform(const core::VimReplaceRange &effect)
     move_caret_to(core::document_caret_after(effect.range.begin, effect.utf8, effect.caret,
                                              state_.line_ending()),
                   core::SelectionAnchoring::collapse);
+    // engine が `'.` を添えた置き換え（`:sort`・#2435）は VimReplaceBlock と同じに置き直す。
+    if (effect.last_change.has_value())
+    {
+        record_last_change(effect.last_change.value());
+    }
 }
 
 // 矩形の編集（ADR 0035 の決定 3）と Ex の行の命令。行ごとの置き換えを、上の行から下の行までを
@@ -1781,9 +1786,16 @@ void EditorController::perform(const core::VimReplaceBlock &effect)
     {
         return;
     }
+    record_last_change(effect.last_change.value());
+}
+
+// engine が添えた `'.` を、畳んだ Edit が置いた `'.` と変更の列の最後の位置の代わりに置く（同じ
+// undo の単位の続きの変更として vim_change_recorded に渡す・#1654）。
+void EditorController::record_last_change(const core::VimMarkPosition &at)
+{
     auto marks = state_.vim_marks();
-    marks.last_change = effect.last_change.value();
-    marks = core::vim_change_recorded(marks, effect.last_change.value(), false);
+    marks.last_change = at;
+    marks = core::vim_change_recorded(marks, at, false);
     state_ = state_.with_vim_marks(std::move(marks));
 }
 

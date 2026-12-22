@@ -4,6 +4,7 @@
 #include "ExAddressBase.hpp"
 #include "ExDocumentPath.hpp"
 #include "ExRange.hpp"
+#include "ExSortCommand.hpp"
 #include "ExSubstituteCommand.hpp"
 #include "VirtualColumn.hpp"
 
@@ -493,8 +494,8 @@ shift_command(std::string_view text)
 }
 
 // 名前の字（英字の名前と `>` `<`）から、`:m` `:t` `:co` `:j` `:>` `:<` `:pu` `:ret` と `:ma` `:go`
-// `:ce` `:le` `:ri` の引数を読む。どれでもなければ値なし（Vim の find_ex_command の省略・`:c` は
-// change・`:p` は print で、どちらも Nib の外）。
+// `:ce` `:le` `:ri` と `:sor`（#2435）の引数を読む。どれでもなければ値なし（Vim の find_ex_command
+// の省略・`:c` は change・`:p` は print で、どちらも Nib の外）。
 [[nodiscard]] std::optional<std::expected<ExLinesRequest, ExFailure>>
 moving_command(std::string_view text, std::string_view name)
 {
@@ -523,6 +524,10 @@ moving_command(std::string_view text, std::string_view name)
     if (name.size() >= three_letters && abbreviates(retab_name, name))
     {
         return retab_argument(rest);
+    }
+    if (is_sort_command(name))
+    {
+        return sort_argument(rest);
     }
     return placing_command(rest, name);
 }
@@ -555,8 +560,8 @@ moving_command(std::string_view text, std::string_view name)
 
 // `:g` の中で受ける行の命令か（段 3a の `:d`・#2193 の段 1 の `:m` `:t`（行き先は
 // global_destination）・
-// `:j`・`:>` `:<`・#2320 の `:k` `:ma` `:ce` `:le` `:ri`）。`:y` と `:pu` と `:retab` と `:go` は
-// まだ受けない。
+// `:j`・`:>` `:<`・#2320 の `:k` `:ma` `:ce` `:le` `:ri`）。`:y` と `:pu` と `:retab` と `:go` と
+// `:sort`（#2435）はまだ受けない。
 [[nodiscard]] bool global_lines(const ExLinesRequest &request) noexcept
 {
     switch (request.verb)
@@ -577,6 +582,7 @@ moving_command(std::string_view text, std::string_view name)
     case ExLineVerb::put_lines:
     case ExLineVerb::retab_lines:
     case ExLineVerb::goto_byte:
+    case ExLineVerb::sort_lines:
         return false;
     }
     std::unreachable();
