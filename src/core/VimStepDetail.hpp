@@ -208,6 +208,9 @@ ex_count_resolved(const VimEditorView &view, const ExRange &range);
 // `:[range]ret[ab][!]`（#2231・VimStepRetab.cpp）。範囲が無ければ本文の全体。
 [[nodiscard]] VimStep ex_retabbed(const VimState &state, const VimEditorView &view,
                                   const ExLinesRequest &request);
+// `:[range]sor[t]`（#2435・VimStepSort.cpp）。範囲が無ければ本文の全体。
+[[nodiscard]] VimStep ex_sorted(const VimState &state, const VimEditorView &view,
+                                const ExLinesRequest &request);
 // `:[range]k{x}` `:ma {x}` は範囲の最後の行にマークを置き、`:g` の中は最後の当たった行に置く。
 // `:go [count]` は本文の count 番目のバイトへ跳ぶ（#2320・VimStepExPlaces.cpp）。
 [[nodiscard]] VimStep ex_line_marked(const VimState &state, const VimEditorView &view,
