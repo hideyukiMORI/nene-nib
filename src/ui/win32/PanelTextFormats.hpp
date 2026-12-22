@@ -31,6 +31,11 @@ namespace nenenib::ui::win32
 // 群の書式を捨てる。書式を借りる保持（行の文字組み・ステータスの枠）を先に消してから呼ぶ（ADR
 // 0070）。
 void forget_panel_formats(TextFormatBox &box, PanelFormat panel) noexcept;
+// 描く側の入口の守り（panels_drawn
+// と組・入口はここだけを通す）。群を作ってあれば真。作っていなければ 偽で、箱の missed_panels を 1
+// 足す（判定が描く側の条件とずれた印・試験と Debug で読む）。描かずに
+// 返すだけで、描く途中で書式を作らない。
+[[nodiscard]] bool panel_formats_drawable(TextFormatBox &box, PanelFormat panel) noexcept;
 
 // 箱の口（#2370 の 2 本目・ADR 0132 の 2026-12-22 の追補）。drawn の面のうち、まだ作っていない群を
 // 作る。群ごとに panel_formats_started と panel_milestone を打つ（作ってあれば何も打たない）。

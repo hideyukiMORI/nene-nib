@@ -66,6 +66,9 @@ struct TextFormatBox final
     core::FontSize font_size = core::default_font_size();
     core::DisplayText font_family = core::default_editor_settings().font_family;
     bool whole = false;
+    // 描く側の入口の守り（panel_formats_drawable）が、作っていない面の書式に当たった回数。0 のまま
+    // が正しい（panels_drawn と描く側の条件が組になっている印・#2370 の 2 本目）。
+    std::uint32_t missed_panels = 0;
 };
 
 // 渡された箱をそのまま使うかの判定の 1 か所（#2370）。作り終えた箱で、DPI と表示言語が今の窓と

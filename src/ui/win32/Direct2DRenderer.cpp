@@ -2443,6 +2443,11 @@ void Direct2DRenderer::draw_palette_detail(const application::EditorFrame &frame
 void Direct2DRenderer::draw_project_hit(const application::EditorFrame &frame,
                                         const core::LayoutRect &row, const core::ProjectHitRow &hit)
 {
+    // 守り: panels_drawn と組（作るのは描く前の panel_formats_ready・#2370 の 2 本目）。
+    if (!panel_formats_drawable(formats_, PanelFormat::project_search))
+    {
+        return;
+    }
     ProjectHitPainter painter(*context_.Get(), *brush_.Get(), project_hit_text(), palette_layouts_);
     painter.paint(hit, row, frame.palette);
 }
@@ -2613,6 +2618,11 @@ void Direct2DRenderer::draw_palette_progress(const application::EditorFrame &fra
     {
         return;
     }
+    // 守り: panels_drawn と組（作るのは描く前の panel_formats_ready・#2370 の 2 本目）。
+    if (!panel_formats_drawable(formats_, PanelFormat::project_search))
+    {
+        return;
+    }
     ProjectHitPainter painter(*context_.Get(), *brush_.Get(), project_hit_text(), palette_layouts_);
     painter.paint_progress(project.value().line.text(), layout, typed_width(frame, layout.input),
                            frame.palette.muted);
@@ -2747,6 +2757,11 @@ void Direct2DRenderer::draw_explorer(const application::EditorFrame &frame,
         // 面を消したら行の文字組みと形を捨てる。出すたびに作り直す（Ctrl+P の面と同じ・#900）。
         explorer_layouts_.clear();
         explorer_shapes_.clear();
+        return;
+    }
+    // 守り: panels_drawn と組（作るのは描く前の panel_formats_ready・#2370 の 2 本目）。
+    if (!panel_formats_drawable(formats_, PanelFormat::tree))
+    {
         return;
     }
     ExplorerPainter painter(*context_.Get(), *brush_.Get(),

@@ -129,6 +129,43 @@ void verify_forgotten_is_remade(win32::TextFormatBox box)
     expect(timing.marks().size() == 4, "the remade group marks once more");
 }
 
+// 群を作り終えた後に捨てると、群の書式が 1 つも残らない（作る途中で落ちた群は同じ forget で捨てる
+// ので、2 つ目以降の書式で落ちても群の全部が消える）。本物の DirectWrite
+// では群の途中だけを落とせない ので、作りかけを捨てる 1
+// 本（forget_panel_formats）が群の全部の書式に届く事をここで縛る。
+void verify_forget_reaches_every_format(win32::TextFormatBox box)
+{
+    PanelMarks timing;
+    win32::PanelsDrawn every{};
+    every.fill(true);
+    static_cast<void>(win32::panel_formats_ready(box, every, 96, timing));
+    for (const auto panel : win32::every_panel_format)
+    {
+        win32::forget_panel_formats(box, panel);
+    }
+    expect(box.hit_line == nullptr && box.hit_place == nullptr && box.palette_progress == nullptr,
+           "forgetting the project search group drops all three formats");
+    expect(box.preview_line == nullptr && box.preview_number == nullptr &&
+               box.preview_name == nullptr && box.preview_note == nullptr,
+           "forgetting the preview group drops all four formats");
+    expect(box.tab_tip == nullptr && box.zen_line == nullptr && box.explorer_strong == nullptr,
+           "forgetting the one-format groups drops them");
+}
+
+// 描く側の入口の守り（panels_drawn と組）。作っていない群は描かずに返し、当たった回数を箱が数える。
+void verify_drawable_guard(win32::TextFormatBox box)
+{
+    expect(!win32::panel_formats_drawable(box, win32::PanelFormat::preview) &&
+               box.missed_panels == 1,
+           "an entry reaching a panel whose formats were not made is turned back and counted");
+    PanelMarks timing;
+    static_cast<void>(
+        win32::panel_formats_ready(box, drawn_of({win32::PanelFormat::preview}), 96, timing));
+    expect(win32::panel_formats_drawable(box, win32::PanelFormat::preview) &&
+               box.missed_panels == 1,
+           "an entry reaching a made panel draws and is not counted");
+}
+
 void verify_failure_leaves_nothing()
 {
     win32::TextFormatBox box;
@@ -153,6 +190,8 @@ void verify_panel_formats()
     verify_made_once(box.value());
     verify_every_panel(box.value());
     verify_forgotten_is_remade(box.value());
+    verify_forget_reaches_every_format(box.value());
+    verify_drawable_guard(box.value());
     verify_failure_leaves_nothing();
 }
 } // namespace nenenib::tests::ui

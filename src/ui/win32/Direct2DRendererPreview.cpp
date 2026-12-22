@@ -4,6 +4,8 @@
 
 #include "EditorFrame.hpp"
 #include "PaletteLayout.hpp"
+#include "PanelFormat.hpp"
+#include "PanelTextFormats.hpp"
 #include "PreviewPanePainter.hpp"
 #include "PreviewPaneText.hpp"
 
@@ -22,6 +24,11 @@ void Direct2DRenderer::draw_preview_pane(const application::EditorFrame &frame,
                                          const core::PaletteLayout &layout)
 {
     if (!frame.command_palette.has_value())
+    {
+        return;
+    }
+    // 守り: panels_drawn と組（作るのは描く前の panel_formats_ready・#2370 の 2 本目）。
+    if (!panel_formats_drawable(formats_, PanelFormat::preview))
     {
         return;
     }

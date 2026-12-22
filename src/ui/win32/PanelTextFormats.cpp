@@ -247,6 +247,16 @@ void forget_panel_formats(TextFormatBox &box, PanelFormat panel) noexcept
     std::unreachable();
 }
 
+bool panel_formats_drawable(TextFormatBox &box, PanelFormat panel) noexcept
+{
+    if (panel_formats_made(box, panel))
+    {
+        return true;
+    }
+    ++box.missed_panels;
+    return false;
+}
+
 bool panel_formats_ready(TextFormatBox &box, const PanelsDrawn &drawn, std::uint32_t dpi,
                          application::TimingPort &timing)
 {
