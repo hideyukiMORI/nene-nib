@@ -106,9 +106,8 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
 // 0199）も 同じ。エクスプローラーの読み直し（RefreshExplorer・#2226）とファイル操作
 // （RunExplorerAction・#1014）は面の意図と同じく通す。スニペットのフォルダを開く・読み直す
 // （OpenSnippetFolder・ReloadSnippets・ADR 0205）も本文を書かないので通す。Zen の出入り
-// （ToggleZen・ADR 0208）も通す（プレビューは同じ 80
-// 桁の枠で見せる）。帯のタブのドラッグ（DragTab・ ADR 0056 の 2026-12-22
-// の追補）も切り替えと同じく通す。
+// （ToggleZen・ADR 0208）も通す（プレビューは同じ 80 桁の枠で見せる）。帯のタブのドラッグ
+// （DragTab・ADR 0056 の 2026-12-22 の追補）も切り替えと同じく通す。
 [[nodiscard]] bool passes_full_preview_window(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<NewTab>(intent) || std::holds_alternative<SwitchTab>(intent) ||

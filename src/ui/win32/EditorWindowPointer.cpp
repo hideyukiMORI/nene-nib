@@ -413,11 +413,16 @@ bool EditorWindow::click_title_bar(LPARAM data, application::PointerClicks click
             send(application::PinTab{target.tab});
             return true;
         }
-        send(application::SwitchTab{target.tab});
-        // 切り替えが成ったタブだけを掴む（押したまま横へ動かすと並べ替え・ADR 0056 の 2026-12-22 の
-        // 追補）。
-        grab_tab(target, data);
-        return true;
+        {
+            // 切り替えが成ったタブだけを掴む（横へ動かすと並べ替え・ADR 0056 の追補）。
+            // 押したタブは押す前の番号で比べる（読めずに外れると右隣が同じ位置に入る）。
+            const auto &ids = controller_.tab_ids();
+            const auto pressed_id =
+                target.tab < ids.size() ? std::optional{ids.at(target.tab)} : std::nullopt;
+            send(application::SwitchTab{target.tab});
+            grab_tab(target, pressed_id, data);
+            return true;
+        }
     // ×・「＋」・「∨」は離したときに動かす（窓の操作と同じ）。タブの札は押した時点で消す（#1789）。
     case core::TitleBarHit::tab_close:
         send(application::PointTitleBar{target, true});

@@ -2,6 +2,8 @@
 // 位置の純関数（core の tab_drag_destination と tab_drag_edge）と、意図 DragTab が `:tabmove` と
 // 同じ with_tab_moved の 1 本を通ること（使った順・まだ読んでいないタブ・Vim の待ちと undo と
 // 録画・全面プレビュー）。ui の押しとしきい値と Esc は窓の試験 `nib_window_tests --tab-drag`。
+#include "AutosaveId.hpp"
+#include "CloseTab.hpp"
 #include "Column.hpp"
 #include "DragTab.hpp"
 #include "EditMode.hpp"
@@ -43,6 +45,8 @@ namespace nenenib::tests
 {
 namespace
 {
+using nenenib::application::AutosaveId;
+using nenenib::application::CloseTab;
 using nenenib::application::DragTab;
 using nenenib::application::EditorController;
 using nenenib::application::EditorFrame;
@@ -116,6 +120,14 @@ void open_four(Editing &editing)
     }
 }
 
+// 帯の位置 from のタブ（退避番号で名指し）を位置 to へ動かす意図。
+[[nodiscard]] DragTab drag(const EditorController &controller, std::size_t from, std::size_t to)
+{
+    const auto &ids = controller.tab_ids();
+    expect(from < ids.size(), "the dragged tab is on the band");
+    return DragTab{from < ids.size() ? ids.at(from) : AutosaveId{0}, to};
+}
+
 // 帯を「名前…>アクティブ」で読む。
 [[nodiscard]] std::string band(const EditorFrame &frame)
 {
@@ -141,18 +153,46 @@ void verify_drag_moves_active_tab()
     applied(controller, SwitchTab{2});
     applied(controller, SwitchTab{1});
     // 使った順: b（今）→ c → d → a。
-    expect(band(controller.apply_frame(DragTab{1, 2})) == "a c b d >2" &&
-               band(controller.apply_frame(DragTab{2, 3})) == "a c d b >3",
+    expect(band(controller.apply_frame(drag(controller, 1, 2))) == "a c b d >2" &&
+               band(controller.apply_frame(drag(controller, 2, 3))) == "a c d b >3",
            "dragging b to the right swaps it one place at a time");
-    expect(band(controller.apply_frame(DragTab{3, 0})) == "b a c d >0",
+    expect(band(controller.apply_frame(drag(controller, 3, 0))) == "b a c d >0",
            "a drag can land at the start of the band");
-    expect(band(controller.apply_frame(DragTab{2, 3})) == "b a c d >0" &&
-               band(controller.apply_frame(DragTab{0, 9})) == "b a c d >0",
+    expect(band(controller.apply_frame(drag(controller, 2, 3))) == "b a c d >0" &&
+               band(controller.apply_frame(drag(controller, 0, 9))) == "b a c d >0",
            "a drag of a tab that is not active or outside the band changes nothing");
     applied(controller, WalkRecentTab{nenenib::core::TabStep::next});
     const auto walked = controller.apply_frame(SettleRecentTab{});
     expect(band(walked) == "b a c d >2",
            "the recency keeps its order across drags and Ctrl+Tab still goes to c");
+}
+
+// ドラッグの途中に掴んだタブが閉じた（帯の中ボタンも Ctrl+W も controller には CloseTab）。右隣が
+// 同じ位置に入ってアクティブになっても、掴んだタブの番号の DragTab は何も動かさない（#2439 の
+// レビュー）。
+void verify_drag_after_close()
+{
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    applied(controller, SwitchTab{1});
+    const DragTab grabbed_b = drag(controller, 1, 2);
+    expect(band(controller.apply_frame(grabbed_b)) == "a c b d >2",
+           "the grabbed b moves while it is active");
+    // 帯の中ボタン: 掴んだ b（位置 2）を閉じると、右隣の d が位置 2 に入ってアクティブになる。
+    expect(band(controller.apply_frame(CloseTab{2})) == "a c d >2",
+           "closing the grabbed tab puts its right neighbor in its place");
+    const DragTab stale{grabbed_b.tab, 1};
+    expect(band(controller.apply_frame(stale)) == "a c d >2" &&
+               band(controller.apply_frame(DragTab{grabbed_b.tab, 0})) == "a c d >2",
+           "a drag of the closed tab does not move the neighbor that took its place");
+    // Ctrl+W: アクティブなタブ（掴んだ c）を閉じる。
+    applied(controller, SwitchTab{1});
+    const DragTab grabbed_c = drag(controller, 1, 0);
+    applied(controller, CloseTab{controller.active_tab()});
+    const auto after = controller.frame();
+    expect(band(controller.apply_frame(DragTab{grabbed_c.tab, 0})) == band(after),
+           "after Ctrl+W closes the grabbed tab, its drag (and Esc back) moves nothing");
 }
 
 // 並べ替えはまだ読んでいないタブを読まず、一覧は帯の順で書く（決定 4）。
@@ -171,7 +211,7 @@ void verify_drag_unloaded()
             1}}},
         hold_four);
     EditorController &controller = editing.controller();
-    const auto moved = controller.apply_frame(DragTab{1, 2});
+    const auto moved = controller.apply_frame(drag(controller, 1, 2));
     expect(band(moved) == "a c b >2" && editing.files().reads() == 1,
            "dragging between unloaded tabs reads nothing");
     applied(controller,
@@ -196,7 +236,7 @@ void verify_drag_keeps_vim()
     applied(controller, nenenib::application::SelectEditMode{nenenib::core::EditMode::vim});
     applied(controller, SwitchTab{0});
     vim_replay(controller, "0qax2");
-    const auto moved = controller.apply_frame(DragTab{0, 1});
+    const auto moved = controller.apply_frame(drag(controller, 0, 1));
     expect(moved.active_tab == 1 && vim_body(moved) == "lpha" &&
                controller.vim_state().count.has_value() &&
                controller.vim_state().macro_recording.has_value(),
@@ -222,7 +262,7 @@ void verify_drag_reveals_tab()
     applied(controller, nenenib::application::TitleBarWidth{1200});
     applied(controller, SwitchTab{0});
     expect(controller.frame().tab_scroll == 0, "the first tab is in view");
-    expect(controller.apply_frame(DragTab{0, 8}).tab_scroll == 150,
+    expect(controller.apply_frame(drag(controller, 0, 8)).tab_scroll == 150,
            "a tab dragged to the hidden end scrolls the band to show it");
 }
 } // namespace
@@ -231,6 +271,7 @@ void verify_tab_drag_contracts()
 {
     verify_destination();
     verify_drag_moves_active_tab();
+    verify_drag_after_close();
     verify_drag_unloaded();
     verify_drag_keeps_vim();
     verify_drag_reveals_tab();

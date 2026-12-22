@@ -2,8 +2,10 @@
 // 帯の端の送り・Esc・離し。窓は作らず、窓の手続きが押しの覚え tab_grab_ と送る行き先を写す 1 本
 // （TabDragPress.hpp）に点の列を流して確かめる。落ちる位置と送る向きは core の
 // tab_drag_destination と tab_drag_edge（帯の配置は 96 DPI・幅 1200 の実物）。
+#include "AutosaveId.hpp"
 #include "TabDragPress.hpp"
 #include "TabGrab.hpp"
+#include "TabHeld.hpp"
 #include "TitleBarHit.hpp"
 #include "TitleBarInput.hpp"
 #include "TitleBarLayout.hpp"
@@ -23,16 +25,31 @@ namespace
 namespace core = nenenib::core;
 using core::TitleBarHit;
 using core::TitleBarTarget;
+using nenenib::application::AutosaveId;
 using nenenib::ui::win32::band_press_after_tab_drag;
 using nenenib::ui::win32::tab_drag_cancelled;
 using nenenib::ui::win32::tab_drag_edge_stepped;
 using nenenib::ui::win32::tab_drag_edge_wanted;
 using nenenib::ui::win32::tab_drag_followed;
+using nenenib::ui::win32::tab_grab_still;
 using nenenib::ui::win32::tab_grabbed;
 using nenenib::ui::win32::TabGrab;
+using nenenib::ui::win32::TabHeld;
 
 // SM_CXDRAG の既定（96 DPI）。
 constexpr std::int32_t threshold = 4;
+
+// 帯の位置 at のタブの退避番号（試験では 100 + 位置で振る）。
+[[nodiscard]] constexpr AutosaveId id_at(std::size_t at) noexcept
+{
+    return AutosaveId{100 + at};
+}
+
+// 本数 count の帯で位置 at のタブがアクティブ（番号は id_at）。
+[[nodiscard]] constexpr TabHeld held_at(std::size_t at, std::size_t count) noexcept
+{
+    return TabHeld{id_at(at), at, count};
+}
 
 // 幅 1200 DIP の帯（96 DPI）。4 本はタブの幅 200・間 2・左端 8（中央は 108 310 512 714）、9 本は
 // あふれてタブの幅 120（中央は 68 + 122 × 位置）・領域は [8, 954)。
@@ -62,25 +79,53 @@ constexpr std::int32_t threshold = 4;
 [[nodiscard]] TabGrab grabbed(const TitleBarTarget &pressed, std::size_t active, std::size_t tabs,
                               std::int32_t x)
 {
-    const auto grab = tab_grabbed(pressed, active, tabs, x);
+    const auto grab = tab_grabbed(pressed, id_at(pressed.tab), held_at(active, tabs), x);
     expect(grab.has_value(), "the pressed active tab is grabbed");
-    return grab.value_or(TabGrab{0, 0, x, x, false});
+    return grab.value_or(TabGrab{id_at(0), 0, 0, x, x, false});
 }
 
 void verify_grab()
 {
     const TitleBarTarget second{TitleBarHit::tab, 1};
-    const auto grab = tab_grabbed(second, 1, 4, 300);
-    expect(grab.has_value() && grab.value().origin == 1 && grab.value().at == 1 &&
-               grab.value().press_x == 300 && !grab.value().dragging,
-           "pressing the tab that became active grabs it without dragging yet");
-    expect(!tab_grabbed(second, 2, 4, 300).has_value(),
+    const auto grab = tab_grabbed(second, id_at(1), held_at(1, 4), 300);
+    expect(grab.has_value() && grab.value().id == id_at(1) && grab.value().origin == 1 &&
+               grab.value().at == 1 && grab.value().press_x == 300 && !grab.value().dragging,
+           "pressing the tab that became active grabs it by its id without dragging yet");
+    expect(!tab_grabbed(second, id_at(1), held_at(2, 4), 300).has_value(),
            "a tab still being read (not active) is not grabbed");
-    expect(!tab_grabbed(TitleBarTarget{TitleBarHit::tab, 0}, 0, 1, 50).has_value(),
-           "the only tab is not grabbed");
-    expect(!tab_grabbed(TitleBarTarget{TitleBarHit::tab_close, 1}, 1, 4, 300).has_value() &&
-               !tab_grabbed(TitleBarTarget{TitleBarHit::add_tab, 0}, 0, 4, 900).has_value(),
+    // 読めないタブを押すと帯から外れ、右隣（番号 7）が同じ位置 1 に入ってアクティブになる。
+    expect(!tab_grabbed(second, id_at(1), TabHeld{AutosaveId{7}, 1, 3}, 300).has_value(),
+           "pressing an unreadable tab that left the band does not grab the neighbor in its place");
+    expect(!tab_grabbed(second, std::nullopt, held_at(1, 4), 300).has_value(),
+           "a press with no tab id is not grabbed");
+    expect(
+        !tab_grabbed(TitleBarTarget{TitleBarHit::tab, 0}, id_at(0), held_at(0, 1), 50).has_value(),
+        "the only tab is not grabbed");
+    expect(!tab_grabbed(TitleBarTarget{TitleBarHit::tab_close, 1}, id_at(1), held_at(1, 4), 300)
+                   .has_value() &&
+               !tab_grabbed(TitleBarTarget{TitleBarHit::add_tab, 0}, id_at(0), held_at(0, 4), 900)
+                    .has_value(),
            "the close button and the band buttons are not grabbed");
+}
+
+// ドラッグの途中に掴んだタブが閉じた（帯の中ボタン・Ctrl+W）・ほかのタブへ移った。右隣が同じ位置に
+// 入っても番号が違うので、覚えは値なしになり窓は何も動かさずに終える（#2439 のレビュー）。
+void verify_grab_still()
+{
+    const auto layout = band(4, 1);
+    TabGrab grab = grabbed(TitleBarTarget{TitleBarHit::tab, 1}, 1, 4, 300);
+    static_cast<void>(run(grab, layout, {513}));
+    expect(grab.at == 2, "the drag moved the grabbed tab to place 2");
+    const auto still = tab_grab_still(grab, TabHeld{id_at(1), 2, 4});
+    expect(still.has_value() && still.value().at == 2 && still.value().dragging,
+           "while the grabbed tab stays active the grab goes on");
+    expect(!tab_grab_still(grab, TabHeld{AutosaveId{103}, 2, 4}).has_value(),
+           "the grabbed tab closed and the right neighbor took its place: the drag ends");
+    expect(!tab_grab_still(grab, TabHeld{AutosaveId{100}, 0, 4}).has_value(),
+           "another tab became active: the drag ends");
+    const auto moved = tab_grab_still(grab, TabHeld{id_at(1), 1, 4});
+    expect(moved.has_value() && moved.value().at == 1,
+           "a tab closed on the left: the grab follows the grabbed tab to its new place");
 }
 
 void verify_threshold_and_swaps()
@@ -167,6 +212,7 @@ void verify_cancel_and_release()
 void verify_tab_drag_presses()
 {
     verify_grab();
+    verify_grab_still();
     verify_threshold_and_swaps();
     verify_overflowing_band();
     verify_cancel_and_release();

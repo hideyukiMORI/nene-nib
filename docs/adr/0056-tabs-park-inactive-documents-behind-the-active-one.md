@@ -225,21 +225,21 @@ Vim の振る舞い（`vim.exe` 9.1 `-es` で測った表は採用案の §3）:
 
 ### 決定
 
-1. **意図は 1 つ `DragTab { std::size_t tab; std::size_t position; }`**（`src/application/DragTab.hpp`）。controller は `tab` がアクティブなときだけ `with_tab_moved(position)` と `reveal_active_tab()` を通す（`:tabmove` と同じ 1 本・タブの位置を引数に取る別の道を作らない・ARC-001）。違えば何もしない（まだ読んでいないタブを押して読みを待っている・ドラッグの途中に鍵でほかのタブへ移った）。使う人の操作の側で、`is_signal`・`keeps_tab_walk`・`begin_intent` の表に載せない。全面プレビューの間も `SwitchTab` と同じく通す（`passes_full_preview_window`）。本文・選択・undo・Vim の待ち（回数・オペレータ）・録画・`.`・使った順の並びに触れず、まだ読んでいないタブを読まない。一覧 `session.v2` の形は変えない（位置は今までどおり窓を閉じるときに帯の順で書く）。
+1. **意図は 1 つ `DragTab { AutosaveId tab; std::size_t position; }`**（`src/application/DragTab.hpp`）。掴んだタブは帯の位置ではなく**退避番号**（`autosave_ids()`・再利用しない）で名指しする（ドラッグの途中に掴んだタブが閉じると右隣が同じ位置に入るため・#2439 のレビュー）。controller は番号 `tab` のタブがアクティブなときだけ `with_tab_moved(position)` と `reveal_active_tab()` を通す（`:tabmove` と同じ 1 本・タブの位置を引数に取る別の道を作らない・ARC-001）。違えば何もしない（まだ読んでいないタブを押して読みを待っている・ドラッグの途中に鍵でほかのタブへ移った・閉じた）。使う人の操作の側で、`is_signal`・`keeps_tab_walk`・`begin_intent` の表に載せない。全面プレビューの間も `SwitchTab` と同じく通す（`passes_full_preview_window`）。本文・選択・undo・Vim の待ち（回数・オペレータ）・録画・`.`・使った順の並びに触れず、まだ読んでいないタブを読まない。一覧 `session.v2` の形は変えない（位置は今までどおり窓を閉じるときに帯の順で書く）。
 2. **落ちる位置は core の純関数 `tab_drag_destination(layout, dragged, x)`**（`TitleBarLayout.hpp`）。点の横位置が右隣のタブの中央を越えるたびに 1 つ右、左隣の中央を越えるたびに 1 つ左（ブラウザと同じ・D82）。帯のタブの幅は全部同じ（決定 8）なので、入れ替えた直後の同じ点は戻りの判定を越えない（振れない）。一度に複数の中央を越えれば複数動く。あふれた帯では点を見えているタブの領域に収めてから比べ、見えていないタブの中央は越えない。
 3. **あふれた帯（D20）の端**: 点がタブの領域の左右の外にある間、ui のタイマー `WindowTimer::tab_drag`（150 ms おき・`tab_drag_edge_milliseconds`）が掴んだタブをその向きへ 1 つずつ動かし、controller の `reveal_active_tab` が帯を送る。向きは core の `tab_drag_edge(layout, x)`（-1・0・+1・あふれていない帯は 0）。帯の端まで来たら止める。点が領域へ戻れば外す。
-4. **ui の押し（決定 9 は変えない）**: 押したときの切り替え（`SwitchTab`）は今のまま。その後に押したタブがアクティブになり、タブが 2 本以上なら窓が捕まえ（`SetCapture`）、押しを `TabGrab`（押す前の位置・今の位置・押した点・最後の点・始まったか）に覚える。横の動きが `SM_CXDRAG` を越えたらドラッグが始まり、落ちる位置が変わるたびに `DragTab` を送る。覚えの次の値と行き先は `src/ui/win32/TabDragPress.hpp` の純関数の 1 本（`tab_grabbed` `tab_drag_followed` `tab_drag_edge_stepped` `tab_drag_cancelled` `band_press_after_tab_drag`）。マウスの動くたびに通る所は `controller_.frame()` を呼ばず `title_bar_input(幅, DPI)` と `title_bar()` を読む。ドラッグの間の動きは帯の hover・境のカーソル・本文の選択へ渡さない。
+4. **ui の押し（決定 9 は変えない）**: 押したときの切り替え（`SwitchTab`）は今のまま。その後に押したタブがアクティブになり、タブが 2 本以上なら窓が捕まえ（`SetCapture`）、押しを `TabGrab`（退避番号・押す前の位置・今の位置・押した点・最後の点・始まったか）に覚える。押したタブは押す前の番号と切り替えの後のアクティブの番号で比べる（読めずに帯から外れたタブの右隣を掴まない）。動き・端のタイマー・Esc の前に `tab_grab_still` が番号を確かめ、居ない・アクティブでなければ何も動かさずにドラッグを終える。しきい値は `GetSystemMetricsForDpi(SM_CXDRAG, dpi)`。横の動きが `SM_CXDRAG` を越えたらドラッグが始まり、落ちる位置が変わるたびに `DragTab` を送る。覚えの次の値と行き先は `src/ui/win32/TabDragPress.hpp` の純関数の 1 本（`tab_grabbed` `tab_drag_followed` `tab_drag_edge_stepped` `tab_drag_cancelled` `band_press_after_tab_drag`）。マウスの動くたびに通る所は `controller_.frame()` を呼ばず `title_bar_input(幅, DPI)` と `title_bar()` を読む。ドラッグの間の動きは帯の hover・境のカーソル・本文の選択へ渡さない。
 5. **離し**: ドラッグが始まった後の離しはドラッグの終わりだけで、押しの覚え（決定 9 の `left_pressed_`）を消す。×・「＋」・「∨」・窓の操作は動かない。しきい値を越えなかった押し離しは今と同じ（`title_bar_released`）。
-6. **Esc は押す前の位置へ戻す**（幅のドラッグ D78・境界のドラッグ D113 と同じ）。`DragTab{今の位置, 押す前の位置}` を 1 回送り、その Esc を押し続けた繰り返しも離して押し直すまで食べる。ドラッグが始まる前の押しの Esc は食べない。
-7. **捕まえを失った・窓が焦点を失った（Alt+Tab など）はその時点の位置のまま終える**（ブラウザのタブのドラッグと Windows の境のドラッグと同じ。戻すのは Esc だけ）。
+6. **Esc は押す前の位置へ戻す**（幅のドラッグ D78・境界のドラッグ D113 と同じ）。`DragTab{掴んだタブの番号, 押す前の位置}` を 1 回送り、その Esc を押し続けた繰り返しも離して押し直すまで食べる。ドラッグが始まる前の押しの Esc は食べない。
+7. **捕まえを失った・窓が焦点を失った（Alt+Tab など）・右の押し（タブのメニュー）はその時点の位置のまま終える**（ブラウザのタブのドラッグと Windows の境のドラッグと同じ。戻すのは Esc だけ）。
 8. **Vim のモードでも同じ**（帯のマウスはモードによらない）。
 
 ### 強制
 
 | 内容 | 機械 | 状態 |
 |---|---|---|
-| 落ちる位置（中央の越え・振れない・端・あふれた帯の見えている範囲）と送る向き。`DragTab` が使った順を変えず、まだ読んでいないタブを読まず、一覧を帯の順で書き、Vim の回数の待ち・録画・undo を動かさず、あふれた帯で見える所へ送る | `nib_tests --tab-drag` | active |
-| 押し（アクティブになったタブだけ・2 本以上）・しきい値の内側・入れ替え・帯の端の送り・Esc の戻り・ドラッグの後の離しが ×・「＋」・「∨」を動かさない | `nib_window_tests --tab-drag` | active |
+| 落ちる位置（中央の越え・振れない・端・あふれた帯の見えている範囲）と送る向き。`DragTab` が使った順を変えず、まだ読んでいないタブを読まず、一覧を帯の順で書き、Vim の回数の待ち・録画・undo を動かさず、あふれた帯で見える所へ送る。掴んだタブが閉じた後（帯の中ボタン・Ctrl+W）の `DragTab` は右隣を動かさない | `nib_tests --tab-drag` | active |
+| 押し（アクティブになったタブだけ・番号で比べる・読めずに外れたタブの右隣を掴まない・2 本以上）・掴んだタブが閉じた／ほかへ移ったらドラッグを終える・しきい値の内側・入れ替え・帯の端の送り・Esc の戻り・ドラッグの後の離しが ×・「＋」・「∨」を動かさない | `nib_window_tests --tab-drag` | active |
 | タイマーの番号と間隔 | `nib_window_tests --timers` | active |
 | 実機の手触り（捕まえ・`SM_CXDRAG`・Alt+Tab・帯の端のタイマー） | 目視（設計席が施主の了承の下で回す） | 未確認 |
 | 起動と打鍵のベンチは不変（QLT-014） | `eng/measure-speed.py` | 実装席では未計測（窓を前に出すので回さない約束） |

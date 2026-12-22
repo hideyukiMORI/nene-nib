@@ -1,6 +1,8 @@
 #pragma once
 
+#include "AutosaveId.hpp"
 #include "TabGrab.hpp"
+#include "TabHeld.hpp"
 #include "TitleBarHit.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
@@ -20,18 +22,36 @@ namespace nenenib::ui::win32
 // 押しの覚えの次の値と、送る行き先（帯の位置）。
 using TabDragStep = std::pair<TabGrab, std::optional<std::size_t>>;
 
-// 帯のタブの押し（1 回目の押しで、切り替えを送った後）。押したタブがアクティブになり、タブが 2 本
-// 以上あるときだけ覚える（読みを待つタブ・1 本の帯は掴まない）。
-[[nodiscard]] constexpr std::optional<TabGrab> tab_grabbed(const core::TitleBarTarget &pressed,
-                                                           std::size_t active,
-                                                           std::size_t tab_count,
-                                                           std::int32_t x) noexcept
+// 帯のタブの押し（1 回目の押しで、切り替えを送った後）。pressed_id は押す前にその位置に
+// いたタブの退避番号、now は切り替えを送った後のアクティブなタブ（番号と帯の位置）。押したタブ
+// （番号で比べる）がアクティブになり、タブが 2 本以上あるときだけ覚える（読みを待つタブ・
+// 読めずに帯から外れたタブ（右隣が同じ位置に入る）・1 本の帯は掴まない・#2439 のレビュー）。
+[[nodiscard]] constexpr std::optional<TabGrab>
+tab_grabbed(const core::TitleBarTarget &pressed, std::optional<application::AutosaveId> pressed_id,
+            const TabHeld &now, std::int32_t x) noexcept
 {
-    if (pressed.hit != core::TitleBarHit::tab || pressed.tab != active || tab_count < 2)
+    const bool same =
+        pressed_id.has_value() && pressed_id.value() == now.id && pressed.tab == now.at;
+    if (pressed.hit != core::TitleBarHit::tab || !same || now.count < 2)
     {
         return std::nullopt;
     }
-    return TabGrab{pressed.tab, pressed.tab, x, x, false};
+    return TabGrab{now.id, pressed.tab, pressed.tab, x, x, false};
+}
+
+// 動き・タイマー・Esc の前に、掴んだタブ（番号）が今もアクティブかを確かめ、帯の位置を今の値に
+// 揃える。違えば値なし（ドラッグの途中に掴んだタブが閉じた・鍵でほかのタブへ移った）で、窓は何も
+// 動かさずにドラッグを終える。
+[[nodiscard]] constexpr std::optional<TabGrab> tab_grab_still(const TabGrab &held,
+                                                              const TabHeld &now) noexcept
+{
+    if (held.id != now.id)
+    {
+        return std::nullopt;
+    }
+    TabGrab grab = held;
+    grab.at = now.at;
+    return grab;
 }
 
 // 押したまま動いた点 x。横の動きがしきい値 threshold（SM_CXDRAG の画素・押した点から片側）を越えた
