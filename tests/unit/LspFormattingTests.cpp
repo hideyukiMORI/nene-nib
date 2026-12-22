@@ -879,8 +879,8 @@ void verify_other_pane_on_ctrl_z()
            "after Ctrl+Z and Ctrl+Y the mark between two edits stays on its line");
 }
 
-// 整形を `u` で戻した後に同じ履歴の位置へ別の単位が積まれても、脇の表の照合が外れて畳んだ 1 区間で
-// 直し、例外を投げない（3 回目のレビュー P2 の a）。
+// 整形を `u` で戻した後に同じ履歴の位置へ別の単位が積まれても、その単位は列の形を持たないので
+// 畳んだ 1 区間で直し、例外を投げない（3 回目のレビュー P2 の a・#2384 で列は履歴の件の中へ）。
 void verify_unit_replaced_after_undo()
 {
     Editing editing(lsp_on());
@@ -903,8 +903,9 @@ void verify_unit_replaced_after_undo()
            "the mark stays on its line through the replaced unit");
 }
 
-// 整形した文書と同じ履歴の位置に別のタブの単位があっても、そのタブの `u` は脇の表を引かない
-// （3 回目のレビュー P2 の b）。戻って整形したタブの `u` は編集ごとに直す。
+// 整形した文書と同じ履歴の位置に別のタブの単位があっても、そのタブの `u` は整形の列を読まない
+// （3 回目のレビュー P2 の b・列はタブごとの履歴の件の中）。戻って整形したタブの `u`
+// は編集ごとに直す。
 void verify_unit_in_other_tab()
 {
     Editing editing(lsp_on());

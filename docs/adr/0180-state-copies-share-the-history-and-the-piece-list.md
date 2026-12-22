@@ -45,6 +45,15 @@
 - move した後の `TextBuffer` と `EditHistory` は束が null になり、読むと落ちる（前の版でも move した後の値は欄と列が食い違っていた・tidy の `bugprone-use-after-move` が使う所を止める・レビュー V-1481 の L3）。
 - 行の長さに比例する分（行頭から桁を歩く O(桁)・巨大な行の全角と Tab の塊を歩く分・frame の行の写し）は #1451 に残す。
 
+## 追補（2026-12-22・#2384）件は単位の列の形を共有で持てる
+
+`HistoryUnit` に 3 つ目の欄 `trace`（`std::shared_ptr<const EditTrace>`・単位を組んだ編集の列の形・ADR 0148 の 2026-12-17 の追補の 4）を足した。採用案 `docs/design/2026-12-22-history-unit-edit-list.md` の案 C の段 1（#2364）。
+
+1. **列は件と一緒に共有する。** 列は不変で、件の写し（塊の列の共有・`kept_with`）では参照だけが写る。`sealed` `undone` `redone` `revised_beyond` は件を変えないので列も付いたまま。同じ位置へ別の単位を積む（redo の枝を捨てる）と前の件ごと列も見えない。古い履歴の値は前の列を持ったまま。
+2. **列を持つのは新しい単位を開いた件だけ。** `pushed(edit, boundary, change, trace)` と `pushed(edit, boundary, text, trace)` は、前の単位へ畳んだら（`coalesce` `absorb`）畳んだ件に列を持たせない（前の件の列も捨てる）。`bridged` が延ばした編集も持たない。読む口は `undo_trace()` `redo_trace()`（`undo()` `redo()` と同じ件の列・無ければ空）。
+3. **打鍵の道の確保は増やさない。** ふつうの単位の `trace` は空の `shared_ptr`（16 バイト）で、件の `make_shared` は 1 回のまま。`undo()` `redo()` の `Edit` の意味・`restore`・`revision()`・`content_position()`・空の単位は変えない。
+4. 強制: `--edit-history-property` の `verify_trace_travels_with_unit`（戻す・やり直す・封じる・改訂番号の引き上げ・塊の境を通っても同じ列）と `verify_trace_replaced_and_folded`（同じ位置へ積み直すと前の列は見えない・`coalesce` `absorb` で畳んだ件と `bridged` が延ばした件は列を持たない）。
+
 ## 却下した選択肢
 
 - **B: hot path の写しを `&&` 版（`std::move(state_).with_*`）に寄せる。** 型は変えずに済むが、変える所が意図の経路に散らばって守りにくい。`pushed` と `sealed` の O(件数) も残る。

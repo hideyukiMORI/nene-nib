@@ -11,6 +11,8 @@
 #include "ExResult.hpp"
 #include "FeatureCosts.hpp"
 #include "FindState.hpp"
+#include "FormattedSpan.hpp"
+#include "FormattingPieces.hpp"
 #include "HistoryDirection.hpp"
 #include "InputLinePrompt.hpp"
 #include "KeyMap.hpp"
@@ -1743,7 +1745,7 @@ void EditorController::perform(const core::VimReplaceRange &effect)
 void EditorController::apply_block(const std::vector<core::VimBlockEdit> &edits, core::Offset caret,
                                    core::EditBoundary boundary)
 {
-    apply_pieces(document_pieces(edits), caret, boundary, PiecesTop::unmoved);
+    apply_pieces(document_pieces(edits), caret, boundary, core::PiecesTop::unmoved);
 }
 
 std::vector<core::VimBlockEdit>
@@ -1820,9 +1822,11 @@ void EditorController::fold_block_into_insert(const std::vector<core::VimBlockEd
     std::string removed = open.removed;
     removed += state_.text().text_range(core::Offset{typed_end},
                                         core::Offset{state_.text().size_bytes() - untouched});
-    // 単位はすぐ下で 1 行目の単位と畳み直すので、列を脇に残さない（残しても照合で外れる・#2243）。
-    replace_pieces(spanned_pieces(document_pieces(edits), caret), core::EditBoundary::separate,
-                   PiecesTop::unmoved);
+    // 単位はすぐ下で 1 行目の単位と畳み直すので、列の形を持たせない（畳んだ 1 区間と合わない・
+    // #2243・#2384）。窓の先頭は動かさない（unmoved の道と同じ replace）。
+    const core::FormattedSpan spanned = spanned_pieces(document_pieces(edits), caret);
+    replace(spanned.range, spanned.text, core::EditBoundary::separate,
+            FormattingPieces{spanned.pieces, std::nullopt});
     move_caret_to(caret, core::SelectionAnchoring::collapse);
     std::string inserted =
         state_.text().text_range(open.at, core::Offset{state_.text().size_bytes() - untouched});

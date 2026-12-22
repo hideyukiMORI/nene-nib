@@ -50,6 +50,7 @@
 #include "EditBoundary.hpp"
 #include "EditHistory.hpp"
 #include "EditLines.hpp"
+#include "EditTrace.hpp"
 #include "EditorDelivery.hpp"
 #include "EditorFrame.hpp"
 #include "EditorIntent.hpp"
@@ -101,7 +102,6 @@
 #include "FontFamilies.hpp"
 #include "FontSize.hpp"
 #include "FormattedSpan.hpp"
-#include "FormattedUnit.hpp"
 #include "FoundLanguageServer.hpp"
 #include "GhostText.hpp"
 #include "GridLineMarks.hpp"
@@ -1452,20 +1452,12 @@ class EditorController final
     [[nodiscard]] bool server_edit_stale(const LspRequestContext &asked) const;
     [[nodiscard]] std::optional<core::UiMessage>
     formatting_refusal(const LanguageFormatting &answered) const;
-    // 整形が積んだ単位を脇に残す（#1997 の 2 回目のレビュー P1）。積む前の履歴の位置を渡す。
-    // 列は区間と入れた長さだけを残す（本文の写しを持たない・#2243）。
-    void remember_formatted_unit(std::size_t before, const core::FormattedSpan &formatted,
-                                 PiecesTop top);
-    // 帯から消えたタブの分を脇の表から外す（3 回目のレビュー P3・意図の終わりの 1 か所）。
-    void forget_closed_formatted_units();
-    // 履歴の index 番目の単位が脇に残した列の単位なら、その単位（同じ文書・同じ位置・同じ編集のとき
-    // だけ・表の中の単位を指す）。ふつうの単位は nullptr。
-    [[nodiscard]] const FormattedUnit *formatted_unit_at(std::size_t index, const core::Edit &edit);
-    // 列の単位の undo と redo で、もう 1 つの枠とマークを単位の列で直し、操作中の枠の窓の先頭の行頭
-    // を返す（kept の単位だけ・#2243）。本文の写しは改行のある編集と kept の先頭のためだけに作る。
+    // 列の単位（履歴の件が列の形 core::EditTrace を持つ単位・#2384）の undo と redo で、もう 1 つの
+    // 枠とマークを単位の列で直し、操作中の枠の窓の先頭の行頭を返す（kept の単位だけ・#2243）。
+    // 本文の写しは改行のある編集と kept の先頭のためだけに作る。
     // applied は今の本文に効く向きの編集（undo は履歴の単位を入れ替えた undone・写さずに渡す）、
     // next は後の本文。
-    [[nodiscard]] std::optional<core::Offset> follow_unit(const FormattedUnit &unit,
+    [[nodiscard]] std::optional<core::Offset> follow_unit(const core::EditTrace &trace,
                                                           const core::Edit &applied,
                                                           core::HistoryDirection direction,
                                                           const core::TextBuffer &next);
@@ -2662,15 +2654,15 @@ class EditorController final
     void apply_edits_per_piece(std::vector<core::VimBlockEdit> edits, core::Offset caret,
                                core::EditBoundary boundary);
     // 編集の列を 1 回の置き換え（undo 1 単位）に畳み、マークともう 1 つの枠は整形の道
-    // （FormattingPieces と脇に残す単位）で編集ごとに写す 1 本。`u` `Ctrl-r` と Ctrl+Z / Ctrl+Y も
-    // 同じ列で写す（#2243）。列は文書の改行の形。
+    // （FormattingPieces と、積んだ単位の列の形）で編集ごとに写す 1 本。`u` `Ctrl-r` と Ctrl+Z /
+    // Ctrl+Y も同じ列で写す（#2243・#2384）。列は文書の改行の形。
     void apply_pieces(std::vector<core::VimBlockEdit> edits, core::Offset caret,
-                      core::EditBoundary boundary, PiecesTop top);
+                      core::EditBoundary boundary, core::PiecesTop top);
     // 列（空でない）を覆う 1 つの置き換えの区間と本文、と、それを当てる 1 本（単位は残さない）。
     [[nodiscard]] core::FormattedSpan spanned_pieces(std::vector<core::VimBlockEdit> edits,
                                                      core::Offset caret) const;
     void replace_pieces(const core::FormattedSpan &formatted, core::EditBoundary boundary,
-                        PiecesTop top);
+                        core::PiecesTop top);
     // Vim の矩形と Ex の行の命令の行ごとの列（LF 換算）を文書の改行へ直した列。
     [[nodiscard]] std::vector<core::VimBlockEdit>
     document_pieces(const std::vector<core::VimBlockEdit> &edits) const;
@@ -3057,10 +3049,6 @@ class EditorController final
     // 保存時点を写す after_units_folded の unsure）。起点を置く所と再生の終わりが倒す。
     bool replay_undone_ = false;
     bool replay_save_unsure_ = false;
-    // 整形が積んだ undo の単位と編集の列（#1997 の 2 回目のレビュー P1）。整形を当てたときだけ
-    // 足し、同じ文書の同じ位置かその後ろの古い物は足すときに外す。照合に外れた物は引いたときに
-    // 外す。
-    std::vector<FormattedUnit> formatted_units_;
     // 名前の変更の入力行を開いた問い（#2004・ADR 0194 の決定 7）。入力行を開くときに置き、Enter で
     // 使って消す（Esc の後に残っても、次に入力行を開くときに置き直す）。
     std::optional<RenameAsked> rename_asked_;

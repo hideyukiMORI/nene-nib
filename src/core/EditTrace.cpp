@@ -1,6 +1,6 @@
-#include "UnitPieces.hpp"
+#include "EditTrace.hpp"
 
-namespace nenenib::application
+namespace nenenib::core
 {
 namespace
 {
@@ -9,10 +9,10 @@ constexpr std::uint8_t more_bit = 0x80U;
 constexpr unsigned bits_per_byte = 7U;
 } // namespace
 
-UnitPieces::UnitPieces(core::Offset at, std::span<const core::VimBlockEdit> pieces)
+EditTrace::EditTrace(Offset at, std::span<const VimBlockEdit> pieces, PiecesTop top) : top_(top)
 {
     std::size_t end = at.value;
-    for (const core::VimBlockEdit &piece : pieces)
+    for (const VimBlockEdit &piece : pieces)
     {
         push_number(piece.range.begin.value - end);
         push_number(piece.range.end.value - piece.range.begin.value);
@@ -22,7 +22,12 @@ UnitPieces::UnitPieces(core::Offset at, std::span<const core::VimBlockEdit> piec
     bytes_.shrink_to_fit();
 }
 
-void UnitPieces::push_number(std::size_t value)
+PiecesTop EditTrace::top() const noexcept
+{
+    return top_;
+}
+
+void EditTrace::push_number(std::size_t value)
 {
     while (value > low_bits)
     {
@@ -32,7 +37,7 @@ void UnitPieces::push_number(std::size_t value)
     bytes_.push_back(static_cast<std::uint8_t>(value));
 }
 
-std::size_t UnitPieces::number_at(std::size_t &read) const noexcept
+std::size_t EditTrace::number_at(std::size_t &read) const noexcept
 {
     std::size_t value = 0;
     unsigned shift = 0;
@@ -49,4 +54,4 @@ std::size_t UnitPieces::number_at(std::size_t &read) const noexcept
     }
     return value;
 }
-} // namespace nenenib::application
+} // namespace nenenib::core

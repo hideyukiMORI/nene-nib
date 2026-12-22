@@ -153,23 +153,32 @@ EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary) const
 
 EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary, VimChange change) const
 {
+    return pushed(edit, boundary, change, nullptr);
+}
+
+EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary, VimChange change,
+                                std::shared_ptr<const EditTrace> trace) const
+{
     if (tail_ == boundary && position_ > 0)
     {
         const HistoryUnit &previous = entry_at(position_ - 1);
         auto merged = folded(previous.edit, edit, boundary);
         if (merged.has_value())
         {
+            // 畳んだ件は列を持たない（列は畳んだ 1 区間の一部しか言わない・#2384）。
             const VimChange joined = merged_change(previous.change, change);
             const std::size_t content = content_ - counted(previous.change) + counted(joined);
-            auto blocks = kept_with(position_ - 1, std::make_shared<const HistoryUnit>(HistoryUnit{
-                                                       std::move(merged.value()), joined}));
+            auto blocks = kept_with(position_ - 1,
+                                    std::make_shared<const HistoryUnit>(
+                                        HistoryUnit{std::move(merged.value()), joined, nullptr}));
             return EditHistory(std::move(blocks), position_, position_, boundary, revision_ + 1,
                                content);
         }
     }
     // raw 入力の所有移管は受けない。呼出元に残る可変 alias からこの entry を隔離する。
     auto blocks =
-        kept_with(position_, std::make_shared<const HistoryUnit>(HistoryUnit{edit, change}));
+        kept_with(position_,
+                  std::make_shared<const HistoryUnit>(HistoryUnit{edit, change, std::move(trace)}));
     const std::size_t size = position_ + 1;
     return EditHistory(std::move(blocks), size, size, boundary, revision_ + 1,
                        content_ + counted(change));
@@ -179,6 +188,18 @@ EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary,
                                 const TextBuffer &text) const
 {
     return pushed(bridged(edit, boundary, text), boundary);
+}
+
+EditHistory EditHistory::pushed(const Edit &edit, EditBoundary boundary, const TextBuffer &text,
+                                std::shared_ptr<const EditTrace> trace) const
+{
+    Edit stored = bridged(edit, boundary, text);
+    // bridged は間の元の本文を頭か尾に付けるだけなので、延ばしたかは長さで分かる。
+    if (stored.removed.size() != edit.removed.size())
+    {
+        trace = nullptr;
+    }
+    return pushed(stored, boundary, VimChange::changed, std::move(trace));
 }
 
 Edit EditHistory::bridged(const Edit &edit, EditBoundary boundary, const TextBuffer &text) const
@@ -223,6 +244,24 @@ std::expected<Edit, HistoryFailure> EditHistory::redo() const
         return std::unexpected(HistoryFailure::nothing_to_redo);
     }
     return entry_at(position_).edit;
+}
+
+std::shared_ptr<const EditTrace> EditHistory::undo_trace() const
+{
+    if (position_ == 0)
+    {
+        return nullptr;
+    }
+    return entry_at(position_ - 1).trace;
+}
+
+std::shared_ptr<const EditTrace> EditHistory::redo_trace() const
+{
+    if (position_ >= size_)
+    {
+        return nullptr;
+    }
+    return entry_at(position_).trace;
 }
 
 std::optional<Edit> EditHistory::applied(std::size_t index) const

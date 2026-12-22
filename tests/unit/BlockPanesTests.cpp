@@ -3,13 +3,12 @@
 // 枠のキャレットと先頭行が同じ字に残るか。編集の後・`u` の後・`Ctrl-r` の後を、もう 1 つの枠の
 // 位置（編集の前・中・後）ごとに見る。もう 1 つの枠の位置を写す純関数（offset_after_pieces・
 // offset_after_line_edit）と、乱数の編集の往復（行の数を変えない編集 → u → Ctrl-r → u）も見る。
-#include "AutosaveId.hpp"
 #include "Column.hpp"
 #include "Edit.hpp"
+#include "EditTrace.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
-#include "FormattedUnit.hpp"
 #include "HistoryDirection.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
@@ -25,7 +24,7 @@
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 #include "TextPosition.hpp"
-#include "UnitPieces.hpp"
+#include "UnitTrace.hpp"
 #include "VimBlockEdit.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
@@ -347,9 +346,7 @@ undone_pieces(const std::vector<core::VimBlockEdit> &pieces, const std::string &
     const core::Edit redone{start, text.substr(start.value, stop.value - start.value), inserted,
                             start};
     const core::Edit undone{start, redone.inserted, redone.removed, start};
-    const app::FormattedUnit unit{app::AutosaveId{1},     0,     start,
-                                  redone.removed.size(),  start, app::UnitPieces{start, pieces},
-                                  app::PiecesTop::unmoved};
+    const core::EditTrace unit{start, pieces, core::PiecesTop::unmoved};
     const std::vector<core::VimBlockEdit> back = undone_pieces(pieces, text);
     std::size_t differences = 0;
     for (std::size_t at = 0; at <= text.size() + inserted.size(); ++at)

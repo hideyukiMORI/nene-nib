@@ -111,6 +111,10 @@ Nib の engine の効果は「本文を置き換える編集を返すか」し�
 
 - 動いた鍵（#2231 の 2 回目のレビュー m1 の辿り）: (a) 空の行の `>>`・`:>` は印 ＝ 区間の頭 ＝ 前と同じで変わらない。(b) 動く行の無い矩形の `<` `>`（空の編集の `VimReplaceBlock`）は (上の行, 矩形の左の桁) から (上の行, 0) へ動き、Vim の `op_shift` の `changed_lines(start.lnum, 0)` に合う（fixture `block-shift-left-nothing-moves-then-backtick-dot`）。(c) autoindent の `cc` を空白だけの行で打つ形（`indent_kept_change`・効果は `VimMoveTo`）は、既定の `change_position` だと鍵の前のキャレットになって Vim から離れるので、作る所が `change_placed` で字下げの後ろ（Vim の `truncate_line` の `changed_bytes(lnum, ai_col)`）を書く。INSERT を抜けると（Esc でも `<C-o>` でも）字下げが消えて `'.` が置き直されるので fixture では見えず、scope `--vim-change-mark` の `verify_empty_unit_last_change` が印の位置を縛る（fixture `change-blank-line-autoindent-then-backtick-dot` は抜けた後の答えを縛る）。(d) 編集が全部空になった `:g` は、印が最後に流した命令の頭になり、前（キャレット）と違い得る。Vim との突き合わせはしていない。
 
+## 追補（#2384・2026-12-22）: 件の 3 つ目の欄は列の形で、印と空の単位は変えない
+
+`HistoryUnit` は `edit` と `change` に加えて、単位を組んだ編集の列の形 `trace`（ADR 0148 の 2026-12-17 の追補の 4・ADR 0180 の 2026-12-22 の追補）を持つ。印（`change`）・本文の位置（`content_position`）・空の単位・`past_saved_only_units` の飛ばし方は `edit` と `change` だけを読み、`trace` を読まない。空の単位（`push_empty_unit`）は列を持たない（本文に触れない置き換えは `replace` が積まずに戻るので、列の道からも空の単位は積まれない）。空の単位へ INSERT の打鍵が畳まれた件も列を持たない（畳んだ件は列を持たない）。
+
 ## 残る穴
 
 - `'.` の位置（#1475・#793）・`ML_EMPTY`（#980）・`s` `S` の失敗の違い（G1 の表の注）。
