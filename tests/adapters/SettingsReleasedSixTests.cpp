@@ -12,6 +12,7 @@
 #include "SettingsFailure.hpp"
 #include "SettingsVersion.hpp"
 #include "SettingsVersionEightTests.hpp"
+#include "SettingsVersionNineTests.hpp"
 #include "SettingsVersionSevenTests.hpp"
 #include "Win32SettingsAdapter.hpp"
 
@@ -27,6 +28,7 @@ namespace
 {
 using nenenib::adapters::win32::decode_settings;
 using nenenib::adapters::win32::encode_settings;
+using nenenib::adapters::win32::settings_path;
 using nenenib::adapters::win32::SettingsPaths;
 using nenenib::adapters::win32::SettingsVersion;
 using nenenib::adapters::win32::Win32FileAdapter;
@@ -181,8 +183,9 @@ void verify_released_v6_codec(Expect expect)
     const auto read = decode_settings(released_v6_settings, SettingsVersion::v6);
     expect(read && released_v6_values(read.value()),
            "the 1.2.0 settings.v6 is read with every value");
-    expect(read && encode_settings(read.value()) == v7_as_v8(v6_as_v7(released_v6_settings)),
-           "the 1.2.0 settings.v6 is written back as its bytes in the v8 form");
+    expect(read &&
+               encode_settings(read.value()) == v8_as_v9(v7_as_v8(v6_as_v7(released_v6_settings))),
+           "the 1.2.0 settings.v6 is written back as its bytes in the v9 form");
     verify_refused_keys(expect);
     verify_refused_values(expect);
     verify_versions_kept_apart(expect);
@@ -196,19 +199,20 @@ void verify_old_v6_names_file(Expect expect, Win32FileAdapter &files, const Sett
     const auto old =
         renamed(renamed(released_v6_settings, "indent_guide_color_count", "indent_guide_colors"),
                 "indent_guide_highlight_current", "indent_guide_active");
-    expect(files.write(paths.delivered, old).has_value() &&
-               files.write(paths.shipped, released_v5_settings).has_value(),
+    expect(files.write(settings_path(paths, SettingsVersion::v6), old).has_value() &&
+               files.write(settings_path(paths, SettingsVersion::v5), released_v5_settings)
+                   .has_value(),
            "prepare a v6 with the old indent guide names above the 1.1.0 v5 without a v7");
     Win32SettingsAdapter store(files, paths);
     const auto reading = store.read();
     expect(!reading && reading.error() == SettingsFailure::malformed &&
                !store.write(core::default_editor_settings()),
            "a v6 with the old names is refused, does not fall back to v5 and blocks saving");
-    const auto delivered = files.read(paths.delivered, 4096);
-    const auto shipped = files.read(paths.shipped, 4096);
+    const auto delivered = files.read(settings_path(paths, SettingsVersion::v6), 4096);
+    const auto shipped = files.read(settings_path(paths, SettingsVersion::v5), 4096);
     expect(delivered && delivered.value().view() == old && shipped &&
                shipped.value().view() == released_v5_settings &&
-               !files.read(paths.current, 4096).has_value(),
-           "the refused v6 and the v5 stay byte for byte and no v8 is written");
+               !files.read(settings_path(paths, SettingsVersion::v9), 4096).has_value(),
+           "the refused v6 and the v5 stay byte for byte and no v9 is written");
 }
 } // namespace nenenib::tests::adapters
