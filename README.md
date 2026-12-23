@@ -182,7 +182,7 @@ records in `docs/quality/`.
     VISUAL `J gJ X D Y` and `C R s I A` as in Vim; VISUAL `p P` (characterwise, linewise and blockwise) replace
     the selection with the register text, and `P` leaves the registers unchanged;
   - registers: unnamed, named `"a`-`"z` / `"A`-`"Z`, numbered `"0`-`"9`, small delete `"-`, black hole `"_`,
-    clipboard `"+` `"*` (and `:set clipboard=unnamed`, *on by default since 1.4.0*: `y` `d` `x` `c` without a register also write the Windows clipboard and `p` reads it; `:set clipboard=` turns it off, saved in `settings.v9`; **Use Windows Clipboard for Vim Copy and Paste** in **Settings**), *new in 1.5.0* the read-only `".` (the last insert, typed again by `".p` and `Ctrl-R .`), `"/` (the last search) and `"%` (the whole path, as `:f` shows it, #769); macros `q @ @@` with counts (*new in 1.5.0* `q"` records into `"0` like `q0`, and `@.` runs the last insert); a replay by `.` or `@`
+    clipboard `"+` `"*` (and `:set clipboard=unnamed`, *on by default since 1.4.0*: `y` `d` `x` `c` without a register also write the Windows clipboard and `p` reads it; `:set clipboard=` turns it off, saved in the settings file (`settings.v8` in 1.4.0, `settings.v9` from 1.5.0); **Use Windows Clipboard for Vim Copy and Paste** in **Settings**), *new in 1.5.0* the read-only `".` (the last insert, typed again by `".p` and `Ctrl-R .`), `"/` (the last search) and `"%` (the whole path, as `:f` shows it, #769); macros `q @ @@` with counts (*new in 1.5.0* `q"` records into `"0` like `q0`, and `@.` runs the last insert); a replay by `.` or `@`
     stops after 100,000 keys, drops the rest and says so in one line (decision D75);
   - search `/ ? n N * #` with `hlsearch` and `incsearch` on by default (`:noh`, Ctrl-G / Ctrl-T while typing),
     `gn` `gN` select the last search's match (also after an operator: `cgn` + `.` changes the next one),
@@ -251,7 +251,7 @@ records in `docs/quality/`.
     Nib starts with `sw=8 noet nosr`. *New in 1.4.0*: `:set softtabstop=` (`sts`, saved) and the INSERT `Tab` and
     `Backspace` keys follow `expandtab` and `softtabstop` as in Vim (#1991).
   - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
-    the INSERT arrows cross to the next or previous line, as in Vim (#2213). *New in 1.4.0*: it is saved in `settings.v9` (a command that cannot be saved is refused).
+    the INSERT arrows cross to the next or previous line, as in Vim (#2213). *New in 1.4.0*: it is saved in the settings file (`settings.v8` in 1.4.0, `settings.v9` from 1.5.0; a command that cannot be saved is refused).
   - *new in 1.5.0*: `showcmd` (`sc`, on by default as in Vim) shows the pending keys of NORMAL and VISUAL
     (`2d` `"a` `^W`, as Vim writes them, also while a `map` waits for its left side) and the VISUAL size (`5`,
     `2-6` for 2 characters in 6 bytes, `3` lines, `3x5` for a block) at the right of the status bar, left of the

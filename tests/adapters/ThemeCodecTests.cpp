@@ -409,7 +409,8 @@ void verify_catalog_restore(adapters::Win32FileAdapter &files, const core::Theme
         const auto preserved = files.read(path, 4096);
         expect(preserved.value().view() == encoded, "blocked write preserves original bytes");
     }
-    remove_fixture("settings.v8");
+    remove_fixture("settings.v9");
+    remove_fixture("settings.v9.lock");
     remove_fixture("settings.v8.lock");
     remove_fixture("settings.v7.lock");
     remove_fixture("settings.v6.lock");
