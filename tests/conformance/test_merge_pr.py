@@ -665,6 +665,79 @@ class MergeBoundary(unittest.TestCase):
                 runner.assert_not_called()
 
 
+class SquashHoldsMain(unittest.TestCase):
+    """#2444: a squash merge needs main's tip among the head's ancestors, before CI and just before the merge.
+
+    #2439 and #2438 each wrote the same declared table size; CI passed both heads, and main got the folded tree.
+    """
+
+    invoke = MergeBoundary.invoke
+    BEHIND = dict(COMPARE, behind_by=2)
+
+    def compares(self, calls):
+        return sum(f"compare/main...{HEAD}" in " ".join(call) for call in calls)
+
+    def assert_refused(self, result, calls, error):
+        self.assertEqual(result, 2)
+        self.assertNotIn("merge", [call[1] for call in calls])
+        self.assertIn("Merge refused: PR head is 2 commit(s) behind main: merge main into the branch", error)
+        self.assertNotIn("outcome unknown", error)
+
+    def test_head_holding_main_is_compared_before_ci_and_before_the_merge(self):
+        result, calls, output, error = self.invoke(execute=True)
+        self.assertEqual(result, 0, error)
+        self.assertEqual(self.compares(calls), 2)
+        dispatch = next(index for index, call in enumerate(calls) if "POST" in call)
+        compares = [index for index, call in enumerate(calls) if f"compare/main...{HEAD}" in " ".join(call)]
+        merge = next(index for index, call in enumerate(calls) if call[:2] == ["pr", "merge"])
+        self.assertLess(compares[0], dispatch)
+        self.assertLess(dispatch, compares[1])
+        self.assertLess(compares[1], merge)
+        self.assertEqual(json.loads(output.splitlines()[0])["currentMain"],
+                         "head holds main (before CI and before merge)")
+
+    def test_head_behind_main_is_refused_before_ci_even_in_the_plan(self):
+        for execute in (False, True):
+            with self.subTest(execute=execute):
+                result, calls, output, error = self.invoke(compare=self.BEHIND, execute=execute)
+                self.assert_refused(result, calls, error)
+                self.assertFalse(any("POST" in call or call[0] == "run" for call in calls))
+                self.assertEqual(output, "")
+
+    def test_main_moving_during_ci_is_refused_before_merge(self):
+        result, calls, output, error = self.invoke(compare=[COMPARE, self.BEHIND], execute=True)
+        self.assert_refused(result, calls, error)
+        self.assertEqual(sum("POST" in call for call in calls), 1)
+        self.assertEqual(self.compares(calls), 2)
+
+    def test_main_moving_while_waiting_on_a_merge_call_stops_before_the_next_call(self):
+        result, calls, output, error = self.invoke(execute=True, merge_exit=[IN_PROGRESS], merged=[STILL_OPEN],
+                                                  compare=[COMPARE, COMPARE, self.BEHIND])
+        self.assertEqual(result, 2)
+        self.assertEqual([call[1] for call in calls].count("merge"), 1)
+        self.assertEqual(self.compares(calls), 3)
+        self.assertIn("behind main", error)
+        self.assertIn("merge outcome unknown", error)
+
+    def test_malformed_comparison_is_refused(self):
+        for compare in ({"ahead_by": 3}, dict(COMPARE, behind_by="0"), dict(COMPARE, behind_by=None), "behind"):
+            with self.subTest(compare=compare):
+                result, calls, output, error = self.invoke(compare=compare, execute=True)
+                self.assertEqual(result, 2)
+                self.assertNotIn("merge", [call[1] for call in calls])
+                self.assertIn("Branch comparison with main is malformed", error)
+
+    def test_documentation_only_merge_is_exempt(self):
+        # A documentation-only PR runs no CI and changes no table a build reads; it is not compared.
+        record = dict(RECORD, body=RECORDED_BODY)
+        result, calls, output, error = self.invoke(record=record, files=[[{"filename": "docs/quality/x.md"}]],
+                                                  compare=self.BEHIND, execute=True)
+        self.assertEqual(result, 0, error)
+        self.assertEqual(self.compares(calls), 0)
+        self.assertEqual([call[1] for call in calls].count("merge"), 1)
+        self.assertEqual(json.loads(output.splitlines()[0])["currentMain"], "skip (documentation only)")
+
+
 class IntegrationMerge(unittest.TestCase):
     """ADR 0021 追補 決定 3 / 6: the integration branch is rebase-merged once after one CI run."""
 
