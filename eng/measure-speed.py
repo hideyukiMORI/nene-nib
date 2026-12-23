@@ -64,7 +64,7 @@ runs only when --bench names it and is never compared with the reference or adop
 Three more optional benches measure the editor with a language server on (#995 L1d, ADR 0161
 decision 7, D60): they run only when --bench names them, are recorded with --record only, are
 never compared with the eight and have no reference until hide adopts one after the L1 trial. Each
-writes settings.v8 with lsp=on and lsp.cpp.command naming nib_fake_language_server.exe of the
+writes settings.v9 with lsp=on and lsp.cpp.command naming nib_fake_language_server.exe of the
 same build folder as --executable into its own profile (out/speed/profile-lsp), opens
 single-cpp-1000.cpp, and waits until that server runs as the editor's child and the window thread
 went quiet (initialize is answered at once by the fake, and didOpen follows it), before the warmup:
@@ -96,7 +96,7 @@ Two more optional benches record the minimap (#1017, ADR 0171 decision 6) the sa
 only when --bench names them and are never compared with the reference or adopted into it:
 
   minimap-single-key        the key-to-frame-single-cpp trial over single-cpp-1000.cpp with
-                            settings.v8 features=minimap written into its own profile
+                            settings.v9 features=minimap written into its own profile
                             (out/speed/profile-minimap), so every frame copies the held minimap
                             bitmap once and redraws the band of the typed row
   minimap-burst-200         the key-to-frame-burst-200 trial over the same document and profile:
@@ -106,21 +106,21 @@ only when --bench names them and are never compared with the reference or adopte
 One more optional bench records the indent guides (#1975, ADR 0193 decision 6) the same way:
 
   indentguides-single-key   the key-to-frame-single-cpp trial over single-cpp-1000.cpp with
-                            settings.v8 features=indentguides written into its own profile
+                            settings.v9 features=indentguides written into its own profile
                             (out/speed/profile-indentguides), so every frame counts the indent of
                             the visible lines and draws the guides under the text
 
 One more optional bench records the invisible characters (#1977, ADR 0193 decision 6) the same way:
 
   list-single-key           the key-to-frame-single-cpp trial over single-cpp-1000.cpp with
-                            settings.v8 features=list written into its own profile
+                            settings.v9 features=list written into its own profile
                             (out/speed/profile-list), so every frame walks the visible lines for
                             spaces, Tabs and line breaks and draws their marks over the text
 
 One more optional bench records the bracket colors (#2093, ADR 0193 decisions 6 and 11) the same way:
 
   bracketcolors-single-key  the matchparen-single-key trial over matchparen-1000.cpp (the C++
-                            document full of `( ) [ ] { }`, checked by SHA-256) with settings.v8
+                            document full of `( ) [ ] { }`, checked by SHA-256) with settings.v9
                             features=bracketcolors written into its own profile
                             (out/speed/profile-bracketcolors), so every frame counts the bracket
                             depth of the visible lines and cuts the glyph runs at each bracket;
@@ -377,23 +377,23 @@ MATCHPAREN_BENCH = "matchparen-single-key"
 MINIMAP_BENCH = "minimap-single-key"
 # 同じ文書と profile の 200 打鍵（#1017・ADR 0171 の決定 6）。同じく --bench で名指ししたときだけ。
 MINIMAP_BURST_BENCH = "minimap-burst-200"
-# 道具の profile を分ける。features=minimap の settings.v8 がほかのベンチの profile に残らないように。
+# 道具の profile を分ける。features=minimap の settings.v9 がほかのベンチの profile に残らないように。
 MINIMAP_PROFILE = "profile-minimap"
 # インデントガイドをオンにした C++ の文書の 1 打鍵（#1975・ADR 0193 の決定 6）。--bench で名指ししたとき
 # だけ測り、基準値に載せない（オンの費用は別の基準・D60 と同じ考え）。
 INDENT_GUIDES_BENCH = "indentguides-single-key"
-# 道具の profile を分ける。features=indentguides の settings.v8 がほかのベンチの profile に残らないように。
+# 道具の profile を分ける。features=indentguides の settings.v9 がほかのベンチの profile に残らないように。
 INDENT_GUIDES_PROFILE = "profile-indentguides"
 # 不可視文字をオンにした C++ の文書の 1 打鍵（#1977・ADR 0193 の決定 6）。--bench で名指ししたときだけ
 # 測り、基準値に載せない（オンの費用は別の基準・D60 と同じ考え）。
 LIST_BENCH = "list-single-key"
-# 道具の profile を分ける。features=list の settings.v8 がほかのベンチの profile に残らないように。
+# 道具の profile を分ける。features=list の settings.v9 がほかのベンチの profile に残らないように。
 LIST_PROFILE = "profile-list"
 # 括弧の色分けをオンにした括弧の多い C++ の文書の 1 打鍵（#2093・ADR 0193 の決定 6・11）。--bench で
 # 名指ししたときだけ測り、基準値に載せない（オンの費用は別の基準・D60 と同じ考え）。文書と試行は
 # matchparen-single-key と同じで、その差が色分けの増分。
 BRACKET_COLORS_BENCH = "bracketcolors-single-key"
-# 道具の profile を分ける。features=bracketcolors の settings.v8 がほかのベンチの profile に残らないように。
+# 道具の profile を分ける。features=bracketcolors の settings.v9 がほかのベンチの profile に残らないように。
 BRACKET_COLORS_PROFILE = "profile-bracketcolors"
 # 補完の面のゴーストテキストの A/B（#2137・ADR 0200・D131）。--bench で名指ししたときだけ測り、基準値に
 # 載せない（オンの費用は別の基準・D60 と同じ考え）。試行は同じで、違うのは features= に ghosttext が
@@ -444,7 +444,7 @@ LSP_READY_ARGUMENT = f"--diagnostics {LSP_DIAGNOSTICS}"
 LSP_READY_GAP_MS = 100.0
 # lsp-diagnostics-ready の試行ごとの [1 枚目, 2 枚目]（打鍵の input_received からの ms）。記録に残す。
 LSP_READY_FRAMES: list = []
-# 道具の profile を分ける。lsp=on の settings.v8 がオフのベンチの profile に残らないように。
+# 道具の profile を分ける。lsp=on の settings.v9 がオフのベンチの profile に残らないように。
 LSP_PROFILE = "profile-lsp"
 PACED_KEYS = 100
 PACED_CHARACTER = "a"
@@ -1035,7 +1035,7 @@ def bench_minimap(executable: Path, environment: dict, folder: Path,
                   document: Path) -> tuple[dict, dict]:
     """key-to-frame-single over the C++ document with the minimap on (#1017, ADR 0171 decision 6).
 
-    The trial is bench_cpp's over its own profile, whose settings.v8 turns the minimap on; every
+    The trial is bench_cpp's over its own profile, whose settings.v9 turns the minimap on; every
     frame copies the held bitmap once and redraws the band of the typed row.
     """
     return bench_long_line(executable, minimap_environment(environment), folder, document,
@@ -1043,7 +1043,7 @@ def bench_minimap(executable: Path, environment: dict, folder: Path,
 
 
 def minimap_environment(environment: dict) -> dict:
-    """The minimap profile's environment, its settings.v8 written for this trial (features=minimap)."""
+    """The minimap profile's environment, its settings.v9 written for this trial (features=minimap)."""
     profile = OUTPUT / MINIMAP_PROFILE
     profile.mkdir(parents=True, exist_ok=True)
     minimap = dict(environment, LOCALAPPDATA=str(profile), APPDATA=str(profile))
@@ -1055,7 +1055,7 @@ def bench_indent_guides(executable: Path, environment: dict, folder: Path,
                         document: Path) -> tuple[dict, dict]:
     """key-to-frame-single over the C++ document with the indent guides on (#1975, ADR 0193).
 
-    The trial is bench_cpp's over its own profile, whose settings.v8 turns the guides on; every
+    The trial is bench_cpp's over its own profile, whose settings.v9 turns the guides on; every
     frame counts the indent of the visible lines and draws the guides under the text.
     """
     profile = OUTPUT / INDENT_GUIDES_PROFILE
@@ -1069,7 +1069,7 @@ def bench_list(executable: Path, environment: dict, folder: Path,
                document: Path) -> tuple[dict, dict]:
     """key-to-frame-single over the C++ document with the invisible characters on (#1977, ADR 0193).
 
-    The trial is bench_cpp's over its own profile, whose settings.v8 turns the marks on; every
+    The trial is bench_cpp's over its own profile, whose settings.v9 turns the marks on; every
     frame walks the visible lines for spaces, Tabs and line breaks and draws their marks.
     """
     profile = OUTPUT / LIST_PROFILE
@@ -1083,7 +1083,7 @@ def bench_bracket_colors(executable: Path, environment: dict, folder: Path,
                          document: Path) -> tuple[dict, dict]:
     """key-to-frame-single over the bracket document with the bracket colors on (#2093, ADR 0193).
 
-    The trial is bench_matchparen's over its own profile, whose settings.v8 turns the colors on; every
+    The trial is bench_matchparen's over its own profile, whose settings.v9 turns the colors on; every
     frame counts the bracket depth of the visible lines and cuts the glyph runs at each bracket.
     """
     profile = OUTPUT / BRACKET_COLORS_PROFILE
@@ -1315,7 +1315,7 @@ def language_server_of(executable: Path) -> Path:
 
 
 def lsp_environment(environment: dict, server: Path, argument: str) -> dict:
-    """The lsp profile's environment, its settings.v8 written for this trial (lsp=on, cpp)."""
+    """The lsp profile's environment, its settings.v9 written for this trial (lsp=on, cpp)."""
     profile = OUTPUT / LSP_PROFILE
     profile.mkdir(parents=True, exist_ok=True)
     lsp = dict(environment, LOCALAPPDATA=str(profile), APPDATA=str(profile))
@@ -1443,7 +1443,7 @@ def bench_lsp_ready(executable: Path, environment: dict, folder: Path, document:
 
 
 def completion_environment(environment: dict, server: Path, name: str) -> dict:
-    """That completion bench's own profile, its settings.v8 written for this trial (#2137).
+    """That completion bench's own profile, its settings.v9 written for this trial (#2137).
 
     lsp=on with the fake --completion server for cpp; features=ghosttext for the ghost bench and
     features=no_ghosttext for the face bench, so the A/B holds whatever the default becomes.
@@ -1552,7 +1552,7 @@ def bench_completion(executable: Path, environment: dict, folder: Path, document
 
 
 def quick_suggest_environment(environment: dict, server: Path, name: str) -> dict:
-    """That word-start bench's own profile, its settings.v8 written for this trial (#2257).
+    """That word-start bench's own profile, its settings.v9 written for this trial (#2257).
 
     lsp=on with the fake --silent server for cpp (the lsp-single-key server); features=quicksuggest
     or no_quicksuggest, so the A/B holds whatever the default becomes.

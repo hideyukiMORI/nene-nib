@@ -13,6 +13,7 @@
 #include "SettingsReleasedSixTests.hpp"
 #include "SettingsVersion.hpp"
 #include "SettingsVersionEightTests.hpp"
+#include "SettingsVersionNineTests.hpp"
 
 #include <array>
 #include <string>
@@ -161,8 +162,8 @@ void verify_released_v7_codec(Expect expect)
     const auto read = decode_settings(released_v7_settings, SettingsVersion::v7);
     expect(read && released_v7_values(read.value()),
            "the 1.3.0 settings.v7 is read with every value");
-    expect(read && encode_settings(read.value()) == v7_as_v8(released_v7_settings),
-           "the 1.3.0 settings.v7 is written back as its bytes in the v8 form");
+    expect(read && encode_settings(read.value()) == v8_as_v9(v7_as_v8(released_v7_settings)),
+           "the 1.3.0 settings.v7 is written back as its bytes in the v9 form");
     verify_refused_keys(expect);
     verify_refused_values(expect);
     verify_versions_kept_apart(expect);

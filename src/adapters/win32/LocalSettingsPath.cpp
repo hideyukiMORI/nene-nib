@@ -32,21 +32,12 @@ std::expected<SettingsPaths, application::SettingsFailure> local_settings_paths(
     {
         return std::unexpected(Failure::location_unavailable);
     }
-    const auto current = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v8");
-    const auto published = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v7");
-    const auto delivered = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v6");
-    const auto shipped = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v5");
-    const auto released = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v4");
-    const auto prior = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v3");
-    const auto previous = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v2");
-    const auto legacy = core::FilePath::parse(utf8.value() + "/NeNeNib/settings.v1");
-    if (!current || !published || !delivered || !shipped || !released || !prior || !previous ||
-        !legacy)
+    auto paths = settings_paths_in(utf8.value() + "/NeNeNib/");
+    if (!paths.has_value())
     {
         return std::unexpected(Failure::location_unavailable);
     }
-    return SettingsPaths{current.value(),  published.value(), delivered.value(), shipped.value(),
-                         released.value(), prior.value(),     previous.value(),  legacy.value()};
+    return std::move(paths).value();
 }
 
 std::optional<core::FilePath> beside_local_settings(std::string_view name)
@@ -56,7 +47,7 @@ std::optional<core::FilePath> beside_local_settings(std::string_view name)
     {
         return std::nullopt;
     }
-    const auto path = settings.value().current.text();
+    const auto path = settings_path(settings.value(), newest_settings_version).text();
     const auto parent = path.substr(0, path.find_last_of("/\\") + 1);
     auto beside = core::FilePath::parse(std::string(parent) + std::string(name));
     if (!beside)

@@ -127,7 +127,11 @@ class ToolStartSettings(unittest.TestCase):
         fields = driver.settings_fields(self.path, 0.0)
         self.assertEqual(fields, dict(driver.SETTINGS_DEFAULTS))
         self.assertEqual(fields["clipboard"], "")
-        self.assertEqual(fields["version"], "8")
+        self.assertEqual(fields["version"], "9")
+        self.assertEqual(fields["tabstop"], "8")
+        # The tool answers the first question of the Vim mode ahead (#2457): its key checks never
+        # meet the question a later stage shows.
+        self.assertEqual(fields["vim_keys"], "vim")
 
     def test_a_file_the_caller_wrote_is_kept_when_it_shares_nothing(self):
         driver.write_settings(self.environment, {"features": "minimap"})
@@ -137,7 +141,7 @@ class ToolStartSettings(unittest.TestCase):
 
     def test_a_file_that_shares_the_clipboard_or_says_nothing_is_refused(self):
         self.path.parent.mkdir(parents=True)
-        for text in ("version=8\nclipboard=unnamed\n", "version=8\nfont_size=18\n"):
+        for text in ("version=9\nclipboard=unnamed\n", "version=9\nfont_size=18\n"):
             with self.subTest(text=text):
                 self.path.write_text(text, encoding="utf-8")
                 with self.assertRaises(AssertionError):
@@ -171,12 +175,22 @@ class ToolStartSettings(unittest.TestCase):
         self.assertEqual(older.read_text(encoding="utf-8"), "version=1\nfont_size=40\n")
         self.assertFalse(self.path.exists())
 
-    def test_legacy_needs_an_older_version_and_no_v8_and_is_not_bare(self):
+    def test_a_profile_with_only_the_v8_of_1_4_0_is_older_too(self):
+        older = self.path.parent / "settings.v8"
+        older.parent.mkdir(parents=True)
+        older.write_text("version=8\nclipboard=\n", encoding="utf-8")
+        with self.assertRaises(AssertionError):
+            driver.prepare_settings(self.environment, False)
+        self.assertFalse(self.path.exists())
+        driver.prepare_settings(self.environment, False, True)
+        self.assertEqual(older.read_text(encoding="utf-8"), "version=8\nclipboard=\n")
+
+    def test_legacy_needs_an_older_version_and_no_v9_and_is_not_bare(self):
         with self.assertRaises(AssertionError):
             driver.prepare_settings(self.environment, False, True)
-        older = self.path.parent / "settings.v7"
+        older = self.path.parent / "settings.v8"
         older.parent.mkdir(parents=True)
-        older.write_text("version=7\n", encoding="utf-8")
+        older.write_text("version=8\n", encoding="utf-8")
         with self.assertRaises(AssertionError):
             driver.prepare_settings(self.environment, True, True)
         driver.write_settings(self.environment)
