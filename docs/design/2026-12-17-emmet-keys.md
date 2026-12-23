@@ -205,8 +205,8 @@ Nib には VS Code の HTML の木（`@emmetio/html-matcher`）が無いので�
 | 22 | XML | `<list>entry*2\|` | 広げる | 広げる | 記号を含む |
 | 23 | Markdown（既定） | `div\|` | 字下げ | 字下げ | `emmetmarkdown` がオフ（VS Code も既定で対象外） |
 | 24 | Markdown（オン） | `- item\|` | 広げる `- <item></item>` | Tab | 既定: VS Code で Markdown を HTML に写した形。厳しい線: 行の最初の字が `-` |
-| 25 | JSX（`emmetjsx` オン） | `const x = foo\|` | Tab（**hide の確認待ち・仮に案 B**。VS Code のソースの線（案 A）は広げる `<foo></foo>`） | Tab | 遡って `<` にも `>` にも当たらない（JavaScript のコードと読む）。厳しい線: 行の頭でも `>` の直後でもない |
-| 26 | JSX（`emmetjsx` オン） | `return <ul>li*3\|` | 広げる（案 A・案 B とも） | 広げる | 遡るとタグの終わりの `>` に当たる・記号を含む |
+| 25 | JSX（`emmetjsx` オン） | `const x = foo\|` | 広げる `const x = <foo></foo>`（D184・VS Code と同じ・案 A） | Tab | 既定: 遡って `<` にも `>` にも当たらなければ広げる（VS Code のソースの線）。厳しい線: 行の頭でも `>` の直後でもない |
+| 26 | JSX（`emmetjsx` オン） | `return <ul>li*3\|` | 広げる | 広げる | 遡るとタグの終わりの `>` に当たる・記号を含む |
 
 表の外で試験に入れた行: `<div|` は既定・厳しい線とも `<div></div>`（`<` から置き換える・F1 と Ctrl+E は
 今までどおり `<` を残す）、`<script>` の次の行・`<!--` の次の行・XML の CDATA の中は Tab、`(foo)` と `123`
@@ -238,15 +238,14 @@ VS Code と違う所（Nib に同じ木が無い・機能が無いための差�
 - `emmetmarkdown` をオンにした Markdown の既定: `# Title|` `Some text here|` のような文の語も VS Code と同じく
   広げる。厳しくしたい人は `emmetstrict` をオンにする。
 - 巨大な行: Nib は Tab で広げない（F1 と Ctrl+E は広げる）。
-- JSX・TSX（段 2f・#2446・**hide の確認待ちで仮に案 B**）: VS Code（上と同じ commit の
+- JSX・TSX（段 2f・#2446・D184 で VS Code と同じ線＝案 A）: VS Code（上と同じ commit の
   `abbreviationActions.ts`・`util.ts` の `getEmmetMode`）は JSX の文書にも HTML の木と同じ遡りを掛け、
   `<` にも `>` にも当たらなければ広げる（`const x = foo|` → `<foo></foo>`・`console.log|` →
   `<console className="log"></console>`）。jsx だけの区別は `isAbbreviationValid` の頭に `{` を許さない
-  1 つ（`jsxAbbreviationStartRegex`）。実機では確かめていない。Nib は仮に、遡ってタグの終わりの `>`
-  （`=>` を除く）に当たった所だけで広げる（案 B・25 行は Tab・26 行は広げる）。案 A（VS Code のまま）
-  にするのは `EmmetTab.cpp` の `jsx_expands_without_angle` を `true` にするだけ。案 B でも、文字列の中や
-  TypeScript の型引数の `>` の後ろ（`Array<string> = foo|`）は広げる。試験の表は `EmmetJsxTests.cpp`
-  の `jsx_plan_b_cases`（案 A で値が変わる行に印）。
+  1 つ（`jsxAbbreviationStartRegex`）。実機では確かめていない。Nib も同じ線（D184・
+  html と同じ遡りの 1 本・25 行も 26 行も広げる）。コードの中で字下げのままにしたい人は `emmetstrict`。
+  文字列の中や TypeScript の型引数の `>` の後ろ（`Array<string> = foo|`）も広げる。試験の表は
+  `EmmetJsxTests.cpp` の `jsx_tab_cases`。
 - Vue・Svelte（段 2f）: VS Code は拡張機能（Volar など）しだいで、ソースで決められない。Nib は HTML の形で、
   `<script>` `<style>` の中の Tab だけを断る（字句器が無いので、区画のタグを行ごとに上へ探す・
   `core::markup_section_mark`）。
@@ -347,7 +346,7 @@ VS Code と違う所（Nib に同じ木が無い・機能が無いための差�
 | **2c** Vim の `Ctrl+Y ,` | 窓が面の無い INSERT でも Ctrl+Y を送る・印 1 つ・録画中の知らせ・ADR 0019 の追補 | `<C-y>,` で広がる・`imap <C-y>x` が勝つ・`inoremap ,, …` の `,` は直前が Ctrl+Y のときだけ Emmet・録画と再生で `,` が入る・`u` の 1 回で戻る | `--emmet` の controller の筋・ui の純関数 `vim_completion_key` の表・oracle と fuzz は不変 |
 | **2d** 選択を包む | F1 の操作「Emmet で包む」: 選択の上で省略記法を 1 行の入力行で聞き（名前の変更と同じ入力行・ADR 0194 の決定 7）、Enter で包む。`ul>li*` は行ごと。Vim は VISUAL から（NORMAL / INSERT では知らせ） | `ul>li*` で 3 行が 3 つの `<li>`・`div` で 1 つに包む・undo 1 回 | `--emmet`（上流の `wrap` の出力を期待値に） |
 | **2e** 記法の残り | `@-` `@N` `@-N`（番号の向きと始まり・#2426 で `@^` も）。`href` の自動（上流の `markup.href`）は、上流 2.4.11 を実測すると `{}` の文字は見ず包む文字（wrap）だけを見るので、**段 2d へ移した**（2026-12-22・ADR 0201 の段 2e の追補の 5） | 上流 2.4.11 の出力と同じ | `--emmet` の表に上流の出力を足す |
-| **2f** JSX / TSX / Vue / Svelte | 出力の形 `jsx`（`className` `htmlFor`・`<br />`・`{}` の扱い）・Vue と Svelte は HTML の形でテンプレートの部分だけ・スイッチ（問い 3） | 上流の `jsx` の出力と同じ・JS のコードの中の Tab は化けない | `--emmet` と線の表の JSX の行（#2446 で入れた・JSX の Tab の線は hide の確認待ちで仮に案 B・`<br />` は VS Code の xhtml の設定に合わせた・ADR 0201 の 2026-12-23 の追補） |
+| **2f** JSX / TSX / Vue / Svelte | 出力の形 `jsx`（`className` `htmlFor`・`<br />`・`{}` の扱い）・Vue と Svelte は HTML の形でテンプレートの部分だけ・スイッチ（問い 3） | 上流の `jsx` の出力と同じ・JS のコードの中の Tab は化けない | `--emmet` と線の表の JSX の行（#2446 で入れた・JSX の Tab の線は D184 で VS Code と同じ・`<br />` は VS Code の xhtml の設定に合わせた・ADR 0201 の 2026-12-23 の追補） |
 
 - 2a を先にするのは、鍵で広げた後に Tab が次の跳び先へ行かないと、`<li>` の中で Tab が字になって使いにくいから。2a は鍵を足さない（F1 の道だけ）ので、取り合いの表に触れない。
 - #2147 の B（鍵の行き先の純関数 1 本）は 2b の前に入れられれば 2b はそこへ 1 行足すだけになる。間に合わなければ 2b は今の形（`accept(ShiftIndent)` の並び）に 1 段足し、#2147 で畳む。どちらでも順は 2 章の表のまま。

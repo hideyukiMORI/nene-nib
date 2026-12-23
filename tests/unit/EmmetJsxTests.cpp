@@ -2,10 +2,9 @@
 // 追補）。出力の形 jsx の期待値は上流の emmet 2.4.11 の expand（syntax `jsx` に、VS Code が jsx
 // に渡す output.selfClosingStyle `xhtml` を足した形）の出力の写し（道具は
 // D:/NeNeNib/scripts/20261223/emmet-2f-expectations.py・上流は D:/NeNeNib/temp/2321-2f の npm の
-// emmet@2.4.11・最初の跳び先を ‹ › で囲む）。Tab の線の JSX・TSX の行は「案 B の期待」（hide の確認
-// 待ち・仮に案 B: 遡ってタグの終わりの `>` に当たった所だけ広げる）で、案 A（VS Code のまま）なら
-// 値が変わる行に印を付ける。Vue・Svelte は HTML の形で、`<script>` `<style>` の中の Tab
-// は広げない。
+// emmet@2.4.11・最初の跳び先を ‹ › で囲む）。Tab の線の JSX・TSX の行は VS Code と同じ線（D184:
+// 遡って `<` にも `>` にも当たらない JavaScript のコードの所も広げる）。Vue・Svelte は HTML の形
+// で、`<script>` `<style>` の中の Tab は広げない。
 #include "Column.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
@@ -199,37 +198,29 @@ enum class TabOutcome : std::uint8_t
 constexpr TabOutcome expand = TabOutcome::expand;
 constexpr TabOutcome indent = TabOutcome::tab;
 
-// 案 A（VS Code のまま）で既定の欄の値が変わる行の印（変わるのは既定の欄だけ・厳しい線は同じ）。
-enum class PlanA : std::uint8_t
-{
-    same,
-    expands
-};
-
 // JSX・TSX の Tab の線の 1 行: 設計の §2 の番号（表の外は 200 番台）・文書・`|` がキャレット・既定
-// （案 B の期待）・厳しい線・案 A で変わるか。どの行も `features=emmetjsx` を入れて試す。
-using PlanBCase =
-    std::tuple<int, std::string_view, std::string_view, TabOutcome, TabOutcome, PlanA>;
+// （VS Code と同じ線・D184）・厳しい線。どの行も `features=emmetjsx` を入れて試す。
+using JsxTabCase = std::tuple<int, std::string_view, std::string_view, TabOutcome, TabOutcome>;
 
-// 案 B の期待（hide の確認待ち）。PlanA::expands の行は、案 A（遡って `<` にも `>` にも当たらなけれ
-// ば広げる VS Code の線）なら既定の欄が expand になる。
-constexpr std::array jsx_plan_b_cases{
-    PlanBCase{25, jsx_path, "const x = foo|\n", indent, indent, PlanA::expands},
-    PlanBCase{26, jsx_path, "return <ul>li*3|\n", expand, expand, PlanA::same},
-    PlanBCase{201, tsx_path, "const x = foo|\n", indent, indent, PlanA::expands},
-    PlanBCase{202, tsx_path, "return <ul>li*3|\n", expand, expand, PlanA::same},
-    PlanBCase{203, jsx_path, "ul>li*3|\n", indent, indent, PlanA::expands},
-    PlanBCase{204, jsx_path, "console.log|\n", indent, indent, PlanA::expands},
-    PlanBCase{205, jsx_path, "const f = () => li|\n", indent, indent, PlanA::expands},
-    PlanBCase{206, jsx_path, "return (\n  <div>\n    p|\n", expand, expand, PlanA::same},
-    PlanBCase{207, jsx_path, "<Card>Title|\n", expand, expand, PlanA::same},
-    PlanBCase{208, jsx_path, "<ul>{items.map((i) => li|\n", expand, indent, PlanA::same},
-    PlanBCase{209, jsx_path, "<div className=\"a|\n", indent, indent, PlanA::same},
-    PlanBCase{210, jsx_path, "/*\n<p>ul>li|\n", indent, indent, PlanA::same},
-    // 案 B でも広げてしまう所（遡りは字だけを見るので、文字列の中や型引数の `>`
-    // もタグの終わりと読む）。
-    PlanBCase{211, jsx_path, "const s = \"<p>\" + em|\n", expand, indent, PlanA::same},
-    PlanBCase{212, tsx_path, "const list: Array<string> = foo|\n", expand, indent, PlanA::same},
+// 既定の線は VS Code のまま（D184）。遡って `<` にも `>` にも当たらない所（`const x = foo|`・行頭の
+// `ul>li*3|`・`=>` の後ろ）も広げる。厳しい線は html と同じ（行頭と `>` の直後だけ・文の途中は
+// Tab）。
+constexpr std::array jsx_tab_cases{
+    JsxTabCase{25, jsx_path, "const x = foo|\n", expand, indent},
+    JsxTabCase{26, jsx_path, "return <ul>li*3|\n", expand, expand},
+    JsxTabCase{201, tsx_path, "const x = foo|\n", expand, indent},
+    JsxTabCase{202, tsx_path, "return <ul>li*3|\n", expand, expand},
+    JsxTabCase{203, jsx_path, "ul>li*3|\n", expand, expand},
+    JsxTabCase{204, jsx_path, "console.log|\n", expand, expand},
+    JsxTabCase{205, jsx_path, "const f = () => li|\n", expand, indent},
+    JsxTabCase{206, jsx_path, "return (\n  <div>\n    p|\n", expand, expand},
+    JsxTabCase{207, jsx_path, "<Card>Title|\n", expand, expand},
+    JsxTabCase{208, jsx_path, "<ul>{items.map((i) => li|\n", expand, indent},
+    JsxTabCase{209, jsx_path, "<div className=\"a|\n", indent, indent},
+    JsxTabCase{210, jsx_path, "/*\n<p>ul>li|\n", indent, indent},
+    // 遡りは字だけを見るので、文字列の中や型引数の `>` もタグの終わりと読む（VS Code と同じ）。
+    JsxTabCase{211, jsx_path, "const s = \"<p>\" + em|\n", expand, indent},
+    JsxTabCase{212, tsx_path, "const list: Array<string> = foo|\n", expand, indent},
 };
 
 // Vue・Svelte の Tab（既定オン・HTML の形・`<script>` `<style>` の中は Tab）。既定と厳しい線。
@@ -377,17 +368,16 @@ void opened(Editing &editing, std::string_view path, std::string_view marked_tex
                                          : tabbed(on, path, marked_text);
 }
 
-// JSX・TSX の Tab の線（案 B の期待）。広げない行は Tab の本文が emmettab を切った Tab と 1 バイト
-// も違わない。印の行は案 A（VS Code のまま）なら既定の欄が expand になる。
-void verify_jsx_plan_b()
+// JSX・TSX の Tab の線（VS Code と同じ・D184）。広げない行は Tab の本文が emmettab を切った Tab と
+// 1 バイトも違わない。
+void verify_jsx_tab_line()
 {
-    for (const auto &[number, path, marked_text, plan_b, strict, plan_a] : jsx_plan_b_cases)
+    for (const auto &[number, path, marked_text, standard, strict] : jsx_tab_cases)
     {
-        const std::string label = "row " + std::to_string(number) + " " + std::string(marked_text) +
-                                  (plan_a == PlanA::expands ? " (plan A expands)" : "");
+        const std::string label = "row " + std::to_string(number) + " " + std::string(marked_text);
         expect(tabbed({"emmetjsx"}, path, marked_text) ==
-                   expected_of(plan_b, {"emmetjsx", "no_emmettab"}, path, marked_text),
-               ("the default JSX Tab follows plan B: " + label).c_str());
+                   expected_of(standard, {"emmetjsx", "no_emmettab"}, path, marked_text),
+               ("the default JSX Tab follows the VS Code line: " + label).c_str());
         expect(tabbed({"emmetjsx", "emmetstrict"}, path, marked_text) ==
                    expected_of(strict, {"emmetjsx", "no_emmettab"}, path, marked_text),
                ("emmetstrict JSX Tab follows the strict line: " + label).c_str());
@@ -400,12 +390,18 @@ void verify_jsx_plan_b()
     expect(tabbed({"emmetjsx"}, jsx_path, "return <form>label.a|\n") ==
                "return <form><label htmlFor=\"\" className=\"a\"></label>\n",
            "the JSX Tab writes the jsx form");
-    expect(tabbed({"emmetjsx"}, jsx_path, "const x = foo|\n") == "const x = foo\t\n",
-           "the JSX Tab keeps the Tab in the code");
+    expect(tabbed({"emmetjsx"}, jsx_path, "const x = foo|\n") == "const x = <foo></foo>\n" &&
+               tabbed({"emmetjsx"}, jsx_path, "console.log|\n") ==
+                   "<console className=\"log\"></console>\n" &&
+               tabbed({"emmetjsx"}, jsx_path, "const f = () => li|\n") ==
+                   "const f = () => <li></li>\n",
+           "the JSX Tab expands in the code like VS Code (D184)");
+    expect(tabbed({"emmetjsx", "emmetstrict"}, jsx_path, "const x = foo|\n") == "const x = foo\t\n",
+           "emmetstrict keeps the Tab in the code");
 }
 
-// 純関数の線（controller を通さない）。案 B の 1 か所（遡って `<` にも `>` にも当たらない所）だけが
-// html と違い、`<` の前に空白のあるタグの中と `{` で始まる記法は VS Code の jsx の線と同じ。
+// 純関数の線（controller を通さない）。遡りは html と同じ 1 本（`<` にも `>` にも当たらなければ
+// 広げる・D184）で、jsx だけの違いは `{` で始まる記法を断る所（VS Code の jsx の線と同じ）。
 void verify_jsx_pure_line()
 {
     const auto claims =
@@ -416,11 +412,12 @@ void verify_jsx_pure_line()
             .has_value();
     };
     expect(claims("", "foo", core::EmmetSyntax::html) &&
-               !claims("", "foo", core::EmmetSyntax::jsx) &&
-               !claims("const x = ", "foo", core::EmmetSyntax::jsx) &&
+               claims("", "foo", core::EmmetSyntax::jsx) &&
+               claims("const x = ", "foo", core::EmmetSyntax::jsx) &&
+               claims("const f = () => ", "li", core::EmmetSyntax::jsx) &&
                claims("<ul>", "li", core::EmmetSyntax::jsx) &&
                claims("a => <b>", "i", core::EmmetSyntax::jsx),
-           "plan B: in JSX only the place after the end of a tag expands");
+           "JSX backtracks like html and expands in the code like VS Code (D184)");
     expect(!claims("<div ", "a", core::EmmetSyntax::jsx) &&
                !claims("<p>", "{x}", core::EmmetSyntax::jsx) &&
                claims("<p>", "{x}", core::EmmetSyntax::html),
@@ -500,7 +497,7 @@ void verify_emmet_jsx()
     verify_upstream(jsx_cases);
     verify_upstream(expression_cases);
     verify_syntax_kept_apart();
-    verify_jsx_plan_b();
+    verify_jsx_tab_line();
     verify_jsx_pure_line();
     verify_jsx_switches();
     verify_sections();

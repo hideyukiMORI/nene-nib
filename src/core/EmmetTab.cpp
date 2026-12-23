@@ -187,26 +187,15 @@ namespace
     return letter == '<' ? std::optional{!found_space} : std::nullopt;
 }
 
-// JSX・TSX で、遡って `<` にも `>` にも当たらない所（JavaScript のコードと読む所・`const x =
-// foo|`） を広げるか（#2321 の段 2f・hide の確認待ちで仮に案 B）。案
-// B（false）は広げず、タグの終わりの `>` の後ろ（`return <ul>li*3|`）だけで広げる。案 A（VS Code
-// のまま）はここを true にするだけで、遡りの 線のほかの所は変わらない。
-constexpr bool jsx_expands_without_angle = false;
-
-// 遡って `<` にも `>` にも当たらなかったときの答え（VS Code は広げる）。
-[[nodiscard]] constexpr bool open_location_valid(EmmetSyntax syntax) noexcept
-{
-    return syntax != EmmetSyntax::jsx || jsx_expands_without_angle;
-}
-
 // `isValidLocationForEmmetAbbreviation` の HTML の枝の遡り。text は省略記法の手前の字で、最後の
 // `<` か `>`（`\` で逃がしたもの・`<?`・`=>` を除く）まで遡り、`<` の前に空白があればタグの中。
-[[nodiscard]] bool location_valid(std::string_view text, EmmetSyntax syntax) noexcept
+// どちらにも当たらなければ広げる。JSX・TSX も同じ線（`const x = foo|` も広げる・D184）。
+[[nodiscard]] bool location_valid(std::string_view text) noexcept
 {
     text = text.substr(text.size() - std::min(text.size(), emmet_tab_backtrack_limit));
     if (std::ranges::all_of(text, is_blank))
     {
-        return open_location_valid(syntax);
+        return true;
     }
     // `<?php` `<?xml` の `<?` の直後（処理命令の名前）と開きタグの中は広げない（#2366 の決め
     // 1・6）。開きタグの中は閉じタグと共用の読み（VS Code はキャレットが開きタグの終わりと閉じタグ
@@ -225,7 +214,7 @@ constexpr bool jsx_expands_without_angle = false;
             return decided.value();
         }
     }
-    return open_location_valid(syntax);
+    return true;
 }
 
 // 省略記法の切り出し。HTML の `<name` は `<` から置き換える（VS Code の `<(\w+)$`）。
@@ -312,8 +301,7 @@ std::optional<EmmetTabClaim> emmet_tab_claim(const EmmetTabRequest &request)
     }
     std::string backtrack{request.earlier};
     backtrack.append(before.substr(0, claim.value().replaced));
-    if (!location_valid(backtrack, request.syntax) ||
-        (request.strict && !strict_claims(request, claim.value())))
+    if (!location_valid(backtrack) || (request.strict && !strict_claims(request, claim.value())))
     {
         return std::nullopt;
     }
