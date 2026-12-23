@@ -60,6 +60,9 @@ struct SettingsFields
     std::optional<std::string_view> smartindent;
     std::optional<std::string_view> whichwrap;
     std::optional<std::string_view> clipboard;
+    // v9 だけの鍵。Tab の幅と初回の問いの答え（ADR 0170 の 2026-12-23 の追補・#2457）。
+    std::optional<std::string_view> tabstop;
+    std::optional<std::string_view> vim_keys;
     // `lsp.<language>.command` の行（鍵の中の言語の名前と値・読んだ順）。
     std::vector<std::pair<std::string_view, std::string_view>> lsp_commands;
     // Vim の `map.<modes>.<lhs>` の行（鍵の全体と値・ファイルの中の順）と `mapleader`

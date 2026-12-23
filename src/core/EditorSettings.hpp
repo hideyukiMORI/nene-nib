@@ -14,8 +14,10 @@
 #include "Theme.hpp"
 #include "ThemeChoice.hpp"
 #include "VimIndent.hpp"
+#include "VimKeysChoice.hpp"
 #include "VimPatternCase.hpp"
 #include "VimWhichWrap.hpp"
+#include "VirtualColumn.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -111,7 +113,18 @@ struct EditorSettings
     // `clipboard`・ADR 0051 の 2026-12-09 の追補・#2232）。既定はオン（hide の決め 2026-12-09）で、
     // v7 以前を読んだときもオン。
     bool clipboard_unnamed = true;
+    // Tab の幅（Vim の 'tabstop'・settings.v9 の鍵 `tabstop`・施主決定 D185・ADR 0170 の
+    // 2026-12-23 の追補・#2457）。既定は 8 で、v8 以前を読んだときも 8。値は tab_stop_lowest〜
+    // tab_stop_highest。いまは読み書きするだけで、表示と桁にはまだ効かない（効くのは段 2）。
+    std::size_t tab_stop = vim_tab_stop;
+    // Vim のモードを初めてオンにしたときの問いの答え（settings.v9 の鍵 `vim_keys`・D170・D185）。
+    // 既定は ask（まだ聞いていない）で、v8 以前を読んだときも ask。いまは読み書きするだけ。
+    VimKeysChoice vim_keys = VimKeysChoice::ask;
 };
+
+// 'tabstop' の範囲（Vim と同じ 1〜9999・0 と負は E487・10000 以上は E474）。
+inline constexpr std::size_t tab_stop_lowest = 1;
+inline constexpr std::size_t tab_stop_highest = 9999;
 
 // `scrolloff` の上限（Vim の値は任意の非負だが、画面の半分で切り詰めるので 999 で足りる）。
 inline constexpr std::size_t scrolloff_limit = 999;
@@ -130,8 +143,8 @@ inline constexpr std::size_t scrolloff_limit = 999;
                                        const EditorSettings &after) noexcept;
 // 描いた絵に効く値が違うか（ADR 0206 の決定 3・#2373）。振る舞いだけの値（map・mapleader・
 // 言語サーバーの命令・検索の大小・字下げ・'whichwrap'・クリップボード・探して見る面の見せ方・
-// 枠の幅の刻み・キャレットの動きの時間）だけが違えば偽。ほかの値は全部「絵に効く」側に数えるので、
-// 欄を足すと既定で描き直す側に入る（描き直しを漏らさない）。
+// 枠の幅の刻み・キャレットの動きの時間・初回の問いの答え）だけが違えば偽。ほかの値は全部「絵に
+// 効く」側に数えるので、欄を足すと既定で描き直す側に入る（描き直しを漏らさない）。
 [[nodiscard]] bool affects_look(const EditorSettings &before, const EditorSettings &after);
 [[nodiscard]] Theme selected_theme(const EditorSettings &settings,
                                    Appearance system_appearance) noexcept;

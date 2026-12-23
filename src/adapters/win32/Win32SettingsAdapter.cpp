@@ -18,11 +18,13 @@ namespace
 using Failure = application::SettingsFailure;
 // command の行が増えるので 16 KiB（ADR 0170 の決定 3・#1044・正本は core）。
 using core::maximum_settings_bytes;
-// 読む順と lock・bytes の照合の順（v8 → v7 → v6 → v5 → v4 → v3 → v2 → v1・ADR 0170 の
-// 2026-11-16 と 2026-12-09 の追補）。書くのは先頭の版だけ。
-constexpr std::array<SettingsVersion, 8> reading_order{
-    SettingsVersion::v8, SettingsVersion::v7, SettingsVersion::v6, SettingsVersion::v5,
-    SettingsVersion::v4, SettingsVersion::v3, SettingsVersion::v2, SettingsVersion::v1};
+// 読む順と lock・bytes の照合の順（v9 → v8 → v7 → v6 → v5 → v4 → v3 → v2 → v1・ADR 0170 の
+// 2026-11-16・2026-12-09・2026-12-23 の追補）。書くのは先頭の版だけ。
+constexpr std::array<SettingsVersion, settings_version_count> reading_order{
+    SettingsVersion::v9, SettingsVersion::v8, SettingsVersion::v7,
+    SettingsVersion::v6, SettingsVersion::v5, SettingsVersion::v4,
+    SettingsVersion::v3, SettingsVersion::v2, SettingsVersion::v1};
+static_assert(reading_order.front() == newest_settings_version);
 
 [[nodiscard]] std::expected<std::wstring, Failure> lock_name(const core::FilePath &path)
 {
@@ -142,7 +144,7 @@ Win32SettingsAdapter::write_locked(const core::EditorSettings &settings)
     {
         return std::unexpected(Failure::too_large);
     }
-    const auto written = files_.write(paths_.value().current, bytes);
+    const auto written = files_.write(settings_path(paths_.value(), reading_order.front()), bytes);
     if (!written)
     {
         return std::unexpected(Failure::unwritable);

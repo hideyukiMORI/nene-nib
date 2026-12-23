@@ -205,7 +205,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - Settings you change in **Settings** are saved when you close **Settings**.
 - Settings you change with `:set` or `:colorscheme` are saved at that moment.
 - If settings cannot be saved, a one-line message appears. If they cannot be saved when you close **Settings**, Nib tries again when you close the window.
-- Settings are saved in `settings.v8` in `%LOCALAPPDATA%\NeNeNib`. The location is explained at the end of the [Installing and first start](01-install.md) chapter.
+- Settings are saved in `settings.v9` in `%LOCALAPPDATA%\NeNeNib`. The location is explained at the end of the [Installing and first start](01-install.md) chapter.
 
 ## Write customizations by hand in `.nibrc` *new in 1.5.0*
 
@@ -228,14 +228,14 @@ nnoremap <leader>w :w<CR>
 - The file is read once at start, after the first screen appears and before any key you type. Changing the file while NeNe Nib is running takes effect at the next start.
 - Lines with mistakes are skipped and the other lines take effect. The status bar shows the number of the first line with a mistake, the reason (with a close name when there is one) and how many other lines were skipped.
 - The encoding is UTF-8 (a BOM is fine; CRLF and LF line ends are both fine). The size limit is 64 KiB.
-- Starting NeNe Nib writes neither `settings.v8` nor `.nibrc`. When you change a setting later with `:set` or the Settings panel, the values in effect at that moment (including the ones `.nibrc` layered) are saved to `settings.v8`.
+- Starting NeNe Nib writes neither `settings.v9` nor `.nibrc`. When you change a setting later with `:set` or the Settings panel, the values in effect at that moment (including the ones `.nibrc` layered) are saved to `settings.v9`.
 
 ## Going further: Use settings files from older versions
 
-- If there is no `settings.v8`, Nib reads the settings file of an older version, in this order: `settings.v7` from 1.3.0, then `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v8` the first time you change a setting. In that case the four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" (when the file read is `settings.v6` or older), and the Vim indent, `whichwrap` and clipboard settings start at `shiftwidth=8`, spaces off, `smartindent` off, `whichwrap=b,s` and the Windows clipboard **on**.
-- If you change settings in 1.3.0 after `settings.v8` has been created, the change goes into `settings.v7` and does not reach 1.4.0. The same is true the other way around, and likewise between 1.2.0 and the later versions, and between 1.1.0 and the later versions.
+- If there is no `settings.v9`, Nib reads the settings file of an older version, in this order: `settings.v8` from 1.4.0, then `settings.v7` from 1.3.0, then `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v9` the first time you change a setting. In that case the four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" (when the file read is `settings.v6` or older), the Vim indent, `whichwrap` and clipboard settings start at `shiftwidth=8`, spaces off, `smartindent` off, `whichwrap=b,s` and the Windows clipboard **on** (when the file read is `settings.v7` or older), and the Tab width and the answer to the first question of Vim mode start at 8 and "not asked yet" (these two are only stored for now).
+- If you change settings in 1.4.0 after `settings.v9` has been created, the change goes into `settings.v8` and does not reach 1.5.0. The same is true the other way around, and likewise between 1.3.0 and the later versions, between 1.2.0 and the later versions, and between 1.1.0 and the later versions.
 - The settings file can be up to 16 KiB.
 - If the settings file is broken, Nib shows a message and starts with the settings left unchanged, and it does not save settings until you fix the file and restart.
-- Key mappings you create with `:map` in Vim mode are also saved in `settings.v8`.
+- Key mappings you create with `:map` in Vim mode are also saved in `settings.v9`.
 
 Next: [Large files and encodings](09-large-files-and-encodings.md) covers how Nib handles large files and encodings such as Shift_JIS.

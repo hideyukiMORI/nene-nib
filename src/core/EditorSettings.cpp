@@ -27,7 +27,8 @@ bool same_settings(const EditorSettings &left, const EditorSettings &right) noex
            left.indent_guide_width == right.indent_guide_width && left.list_eol == right.list_eol &&
            left.list_tab == right.list_tab && left.list_wide_space == right.list_wide_space &&
            left.list_space == right.list_space && left.indent == right.indent &&
-           left.whichwrap == right.whichwrap && left.clipboard_unnamed == right.clipboard_unnamed;
+           left.whichwrap == right.whichwrap && left.clipboard_unnamed == right.clipboard_unnamed &&
+           left.tab_stop == right.tab_stop && left.vim_keys == right.vim_keys;
 }
 
 VimPatternCase search_case(const EditorSettings &settings) noexcept
@@ -81,6 +82,7 @@ bool affects_look(const EditorSettings &before, const EditorSettings &after)
     drawn.indent = before.indent;
     drawn.whichwrap = before.whichwrap;
     drawn.clipboard_unnamed = before.clipboard_unnamed;
+    drawn.vim_keys = before.vim_keys;
     return !same_settings(before, drawn);
 }
 

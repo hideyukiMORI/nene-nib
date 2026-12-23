@@ -158,3 +158,17 @@ PR #1847（#1836）の実装と独立レビュー（`D:/NeNeNib/outputs/20261118
 5. **契約**: `nib_adapter_tests` に v8 の往復・v7 だけが在るときの読み（既定を補う・`clipboard` はオン・v7 の bytes が変わらない）・v7 に v8 の鍵が在れば拒否・v8 の 7 つの鍵の形の違いと 2 行目の拒否。1.3.0 の書く v7 の見本 `released_v7_settings` は読めて、書き戻すと v8 の形（見本の bytes の版の行を `version=8` にし、`list_space` の後ろに 7 つの既定を足しただけ）になる。
 
 道具: `eng/window_driver.py` の `SETTINGS_FILE` は `settings.v8`、`SETTINGS_DEFAULTS` は v8 の全部の鍵（`clipboard` だけは ADR 0051 の 2026-12-09 の追補の 4 で空）。
+
+## 追補（2026-12-23・#2457・施主決定 D185）: 1.4.0 の後は `settings.v9` に書く
+
+1.4.0（公開元 `1b699c86`）は `settings.v8` を厳密に読み、v8 の鍵の集合は 1.4.0 の公開（2026-12-18）で閉じた。2026-12-09 の追補の 1〜5 の形を 1 段進める。採用案の下書きは `D:/NeNeNib/outputs/20261223/design/settings-v9-draft.md`（§1・§4 の案 1）。
+
+1. **正本は `settings.v9`（`version=9`）。** 鍵の集合は v8 の全部（同じ名前・同じ形・同じ順）に、`clipboard` の後ろ・`lsp.<language>.command` の前へ次の 2 つを足したもの（書く順もこの順）: `tabstop`（Tab の幅・既定 8・10 進・先頭の 0 なし・Vim と同じ 1〜9999）・`vim_keys`（Vim のモードを初めてオンにしたときの問いの答え・D170・閉じた 3 値 `ask` `vim` `windows`・既定 `ask`・大小を区別する）。書くときは毎回 2 つとも書く（`vim_keys=ask` も書く）。
+2. **読む順は v9 → v8 → v7 → v6 → v5 → v4 → v3 → v2 → v1**（`Win32SettingsAdapter` の `reading_order` の 1 か所）。v8 以前を読んだときは 8 と `ask` を補う（1.4.0 以前から上がった人は全員「まだ聞いていない」）。v8 以前に v9 の鍵が在れば、今までどおり未知の鍵として拒否する（v8・v7・v6・v5・v4 の読みは公開した版と同じ厳しさのまま変えない）。v9 は後から足した鍵の形（無ければ既定・有れば厳密・2 行目は拒否）で読む。
+3. **書くのは `settings.v9` だけ。** 設定を変えたときに書き、`settings.v8` 以下の bytes は残す。lock と bytes の照合の順は 2 の読む順。壊れた v9 は v8 へ戻らず保存を拒否する。
+4. **版の機械を 1 本にした。** 版の字（`version=` の値とファイル名 `settings.v<字>`）は `SettingsVersion.hpp` の `settings_version_text` の 1 本で、`encode_settings` の書式も読みの照合も置き場の経路もここから作る（今までは書き出しの `version=8` が直書きだった）。版ごとの経路は `SettingsPaths` の版で引く配列（添字は `SettingsVersion` の値・引くのは `settings_path` の 1 本・組み立ては `settings_paths_in`）で、版ごとの欄の名前は持たない。書く版は `newest_settings_version` の 1 つ。
+5. **段 1（この追補の PR）は読み書きと補いだけ。** 状態は 2 つの値を `EditorSettings` に持って保存へ往復させるだけで、どこにも効かせない: `:set ts=N` は 8 以外を今までどおり断り、`.nibrc` の `tabstop` も今の警告のまま、設定の面に行は無く、問いの面も無い。Tab の幅を効かせるのは段 2、問いの面と答えの効き目は段 3（下書きの §4 の案 1）。1.5.0 より前に v9 を書く公開版は無いので、段 1 と段 2 の間に 8 以外の値が書かれる道は無い。
+6. **v9 を書く最初の公開版は 1.5.0** で、公開した所で v9 の鍵の集合は閉じる（それまでは閉じていない）。閉じた後も版を上げずに足せるのは今までどおり `features=` の名前・`lsp.<name>.command`・`map.` の族。
+7. **契約**: `nib_adapter_tests` の `SettingsVersionNineTests` に v9 の往復（2 つの鍵は `clipboard` の後ろ）・欠けた鍵の既定（8 と `ask`）・境の値（1・9999・3 つの名前）・形の違い（0・10000・先頭の 0・符号・大文字・空）と 2 行目の拒否・v8 と v7 に v9 の鍵が在れば拒否・v8 と v9 の取り違え・v8 だけが在るときの読み（補う・v8 の bytes が変わらない・変えたら v9 に書く・再起動で読み戻す・壊れた v9 は v8 へ戻らない）。1.4.0 の書く v8 の見本 `released_v8_settings` は「1.4.0 が書いた形」として残し、読めて、書き戻すと v9 の形（見本の bytes の版の行を `version=9` にし、`clipboard` の後ろに 2 つの既定を足しただけ）になる（2026-12-09 の追補の 5 が v7 の見本にした事と同じ）。1.5.0 の公開元を切るときに `released_v9_settings` で 1.5.0 の書く形を凍らせる。
+
+道具: `eng/window_driver.py` の `SETTINGS_FILE` は `settings.v9`、`SETTINGS_DEFAULTS` は v9 の全部の鍵。製品の既定と違う値は 2 つで、`clipboard` は空（ADR 0051 の 2026-12-09 の追補の 4）、`vim_keys` は `vim`（段 3 の問いが道具の鍵の検査を止めないように、答えた後の profile で起こす）。道具の profile に v8 以前だけが在れば、今までどおり `legacy_profile` でだけ起こす。

@@ -31,6 +31,7 @@
 #include "SettingsLspCommandTests.hpp"
 #include "SettingsReleasedSixTests.hpp"
 #include "SettingsVersionEightTests.hpp"
+#include "SettingsVersionNineTests.hpp"
 #include "SettingsVersionSevenTests.hpp"
 #include "SettingsVersionSixTests.hpp"
 #include "ShellRegistration.hpp"
@@ -84,6 +85,8 @@ using nenenib::adapters::win32::FindHandle;
 using nenenib::adapters::win32::issued_temporary_sequence;
 using nenenib::adapters::win32::reclaim_temporaries_beside;
 using nenenib::adapters::win32::reclaimable_temporary;
+using nenenib::adapters::win32::settings_path;
+using nenenib::adapters::win32::settings_paths_in;
 using nenenib::adapters::win32::SettingsPaths;
 using nenenib::adapters::win32::SettingsVersion;
 using nenenib::adapters::win32::system_clipboard_calls;
@@ -112,7 +115,7 @@ constexpr std::size_t read_limit = nenenib::core::maximum_document_bytes;
 constexpr wchar_t folder[] = L"nib-adapter-files";
 constexpr wchar_t recorded_marks[] = L"nib-adapter-files/timing.json";
 constexpr wchar_t unrecorded_marks[] = L"nib-adapter-files/silent.json";
-constexpr std::array<const wchar_t *, 22> file_names{
+constexpr std::array<const wchar_t *, 24> file_names{
     L"nib-adapter-files/utf8.txt",
     L"nib-adapter-files/bom.txt",
     L"nib-adapter-files/sjis.txt",
@@ -134,7 +137,9 @@ constexpr std::array<const wchar_t *, 22> file_names{
     L"nib-adapter-files/settings/settings.v7",
     L"nib-adapter-files/settings/settings.v7.lock",
     L"nib-adapter-files/settings/settings.v8",
-    L"nib-adapter-files/settings/settings.v8.lock"};
+    L"nib-adapter-files/settings/settings.v8.lock",
+    L"nib-adapter-files/settings/settings.v9",
+    L"nib-adapter-files/settings/settings.v9.lock"};
 
 std::size_t &failure_count()
 {
@@ -681,7 +686,7 @@ void verify_os_observations()
 void verify_settings_codec()
 {
     const auto defaults = default_editor_settings();
-    const auto decoded = decode_settings(encode_settings(defaults), SettingsVersion::v8);
+    const auto decoded = decode_settings(encode_settings(defaults), SettingsVersion::v9);
     expect(decoded.has_value() && same_settings(decoded.value(), defaults),
            "default settings round trip");
     const auto custom = decode_settings("\xEF\xBB\xBF\r\nversion = 1\r\n"
@@ -696,7 +701,7 @@ void verify_settings_codec()
     expect(custom.value().font_family.text() == "日本語 Font=Test" &&
                custom.value().font_size.points() == 21.25F,
            "custom settings retain their values");
-    const auto round_trip = decode_settings(encode_settings(custom.value()), SettingsVersion::v8);
+    const auto round_trip = decode_settings(encode_settings(custom.value()), SettingsVersion::v9);
     expect(round_trip.has_value() && same_settings(round_trip.value(), custom.value()),
            "custom settings round trip including an explicit theme");
 }
@@ -707,14 +712,14 @@ void verify_bad_settings_fields()
     for (const auto suffix :
          {"version=1\n", "unknown=yes\n", "broken\n", "lsp.No such.command=x\n"})
     {
-        const auto result = decode_settings(valid + suffix, SettingsVersion::v8);
+        const auto result = decode_settings(valid + suffix, SettingsVersion::v9);
         expect(!result && result.error() == SettingsFailure::malformed,
                "duplicate keys, unknown keys and lines without equals are malformed");
     }
     const auto missing = decode_settings("version=1\n", SettingsVersion::v1);
     expect(!missing && missing.error() == SettingsFailure::malformed, "missing fields fail");
     const auto version =
-        decode_settings("version=9\n" + valid.substr(valid.find('\n') + 1), SettingsVersion::v8);
+        decode_settings("version=10\n" + valid.substr(valid.find('\n') + 1), SettingsVersion::v9);
     expect(!version && version.error() == SettingsFailure::unsupported_version,
            "an unknown version is incompatible");
     const auto theme = decode_settings("version=1\ncolorscheme=missing\nfont_family=Consolas\n"
@@ -755,10 +760,10 @@ void verify_settings_versions()
     settings.guide = nenenib::core::GuideVisibility::hidden;
     settings.wrapping = nenenib::core::LineWrapping::no_wrap;
     const auto bytes = encode_settings(settings);
-    const auto decoded = decode_settings(bytes, SettingsVersion::v8);
+    const auto decoded = decode_settings(bytes, SettingsVersion::v9);
     expect(decoded && same_settings(decoded.value(), settings),
-           "guide and wrapping round trip through v8");
-    expect(bytes.starts_with("version=8\n") &&
+           "guide and wrapping round trip through v9");
+    expect(bytes.starts_with("version=9\n") &&
                bytes.ends_with("guide=off\nwrap=off\nui_language=system\nlsp=off\nexplorer=off\n"
                                "root=\nfeatures=\nignorecase=off\nsmartcase=off\n"
                                "relativenumber=off\nscrolloff=0\nexplorer_width=\n"
@@ -768,8 +773,9 @@ void verify_settings_versions()
                                "indent_guide_style=rainbow\nindent_guide_color_count=4\n"
                                "indent_guide_highlight_current=on\nindent_guide_width=4\n"
                                "list_eol=on\nlist_tab=on\nlist_wide_space=on\nlist_space=trail\n" +
-                               std::string(nenenib::tests::adapters::v8_defaults)),
-           "the v8 writer emits the v5, v6 and v7 keys and the v8 keys after list_space");
+                               std::string(nenenib::tests::adapters::v8_defaults) +
+                               std::string(nenenib::tests::adapters::v9_defaults)),
+           "the v9 writer emits the v5 to v8 keys and the v9 keys after clipboard");
     const auto v3 = decode_settings(v3_settings, SettingsVersion::v3);
     expect(v3 && v3.value().guide == nenenib::core::GuideVisibility::hidden &&
                v3.value().wrapping == nenenib::core::LineWrapping::no_wrap &&
@@ -781,10 +787,10 @@ void verify_settings_versions()
                v3.value().finder_preview == nenenib::core::FinderPreview::automatic,
            "v3 keeps its values, stays Japanese and takes the other v4 and v5 defaults");
     nenenib::tests::adapters::verify_v3_refuses_later_keys(expect, v3_settings);
-    expect(!decode_settings(bytes + "wrap=on\n", SettingsVersion::v8), "duplicate wrap refused");
-    expect(!decode_settings(bytes + "guide=on\n", SettingsVersion::v8), "duplicate guide refused");
+    expect(!decode_settings(bytes + "wrap=on\n", SettingsVersion::v9), "duplicate wrap refused");
+    expect(!decode_settings(bytes + "guide=on\n", SettingsVersion::v9), "duplicate guide refused");
     const auto wrong_new = decode_settings(bytes, SettingsVersion::v1);
-    const auto wrong_v3 = decode_settings(v3_settings, SettingsVersion::v8);
+    const auto wrong_v3 = decode_settings(v3_settings, SettingsVersion::v9);
     expect(!wrong_new && wrong_new.error() == SettingsFailure::unsupported_version && !wrong_v3 &&
                wrong_v3.error() == SettingsFailure::unsupported_version,
            "expected filename version must match document version");
@@ -800,21 +806,22 @@ constexpr std::string_view released_v4_settings =
     "explorer_width=320\nlsp.cpp.command=C:\\llvm\\clangd.exe --log=error\n"
     "mapleader=<Space>\nmap.i.jj=!<Esc>\n";
 
-// 1.0.0 の v4 の見本を今の書く形（v8）にした bytes（版の行を 8 にし、explorer_width の後ろに v5 の
+// 1.0.0 の v4 の見本を今の書く形（v9）にした bytes（版の行を 9 にし、explorer_width の後ろに v5 の
 // autoindent=off と finder_preview=auto、v6 の caret_motion=off と caret_motion_time=120 と
 // caret_sparks=off と pane_resize_step=5 と pane_resize_step_vim=off と、インデントガイドの既定
-// と不可視文字と v8 の既定を足す）。
+// と不可視文字と v8 と v9 の既定を足す）。
 std::string released_as_v5()
 {
     std::string bytes(released_v4_settings);
-    bytes.replace(0, std::string_view{"version=4"}.size(), "version=8");
+    bytes.replace(0, std::string_view{"version=4"}.size(), "version=9");
     const std::string_view width = "explorer_width=320\n";
     bytes.insert(bytes.find(width) + width.size(),
                  "autoindent=off\nfinder_preview=auto\ncaret_motion=off\ncaret_motion_time=120\n"
                  "caret_sparks=off\npane_resize_step=5\npane_resize_step_vim=off\n" +
                      std::string(nenenib::tests::adapters::indent_guide_defaults) +
                      std::string(nenenib::tests::adapters::list_defaults) +
-                     std::string(nenenib::tests::adapters::v8_defaults));
+                     std::string(nenenib::tests::adapters::v8_defaults) +
+                     std::string(nenenib::tests::adapters::v9_defaults));
     return bytes;
 }
 
@@ -852,7 +859,7 @@ void verify_released_v4_settings()
                "a v4 holding a v5 key (autoindent, finder_preview) is refused like 1.0.0 refuses "
                "it");
     }
-    const auto as_v5 = decode_settings(released_v4_settings, SettingsVersion::v8);
+    const auto as_v5 = decode_settings(released_v4_settings, SettingsVersion::v9);
     const auto v5_as_v4 = decode_settings(released_as_v5(), SettingsVersion::v4);
     expect(!as_v5 && as_v5.error() == SettingsFailure::unsupported_version && !v5_as_v4 &&
                v5_as_v4.error() == SettingsFailure::unsupported_version,
@@ -908,7 +915,7 @@ void verify_older_settings_versions()
                    in_v1.error() == SettingsFailure::malformed,
                "v1 and v2 reject explorer_width");
     }
-    const auto wrong_old = decode_settings(v1, SettingsVersion::v8);
+    const auto wrong_old = decode_settings(v1, SettingsVersion::v9);
     expect(!wrong_old && wrong_old.error() == SettingsFailure::unsupported_version,
            "a v1 document is not read as v5");
     verify_released_v4_settings();
@@ -928,22 +935,24 @@ void verify_settings_maps()
         MapRow{VimModeSet{false, true, false, false, false}, "jj", "<Esc>", false},
         MapRow{VimModeSet{true, false, true, false, false}, "<leader>w", ":w<CR>", true}};
     const auto bytes = encode_settings(settings);
-    // 固定の鍵の並びは v8 の書き手の検査（list_space の後ろの v8 の鍵）が全部見る。ここはその後ろ。
+    // 固定の鍵の並びは v9 の書き手の検査（list_space の後ろの v8 と v9 の鍵）が全部見る。ここはその
+    // 後ろ。
     expect(bytes.ends_with("list_space=trail\n" +
                            std::string(nenenib::tests::adapters::v8_defaults) +
+                           std::string(nenenib::tests::adapters::v9_defaults) +
                            "mapleader=<Space>\nmap.i.jj=!<Esc>\nmap.nv.<leader>w=:w<CR>\n"),
            "the leader and the map rows follow the other lines in order");
-    const auto decoded = decode_settings(bytes, SettingsVersion::v8);
+    const auto decoded = decode_settings(bytes, SettingsVersion::v9);
     expect(decoded && same_settings(decoded.value(), settings) &&
                encode_settings(decoded.value()) == bytes,
            "map rows and the leader round trip");
     const auto plain = encode_settings(default_editor_settings());
     expect(plain.find("map") == std::string::npos, "no rows and the default leader write nothing");
-    const auto none = decode_settings(plain, SettingsVersion::v8);
+    const auto none = decode_settings(plain, SettingsVersion::v9);
     expect(none && none.value().maps.empty() && none.value().mapleader == "\\",
            "zero rows and no leader line read as the defaults");
     const auto ordered =
-        decode_settings(plain + "map.x.q=b\nmap.n.zz=a\nmap.v.q=c\n", SettingsVersion::v8);
+        decode_settings(plain + "map.x.q=b\nmap.n.zz=a\nmap.v.q=c\n", SettingsVersion::v9);
     expect(ordered && ordered.value().maps.size() == 3 && ordered.value().maps.at(0).rhs == "b" &&
                ordered.value().maps.at(1).rhs == "a" && ordered.value().maps.at(2).rhs == "c",
            "rows keep the order of the file");
@@ -951,7 +960,7 @@ void verify_settings_maps()
                             "map.i.j=<Nope>\n", "map.ii.j=x\n", "map.i=x\n", "mapleader=ab\n",
                             "mapleader=\n", "map.i.j=a\nmap.i.j=b\n", "map.vn.x=a\nmap.nv.x=b\n"})
     {
-        const auto result = decode_settings(plain + line, SettingsVersion::v8);
+        const auto result = decode_settings(plain + line, SettingsVersion::v9);
         expect(!result && result.error() == SettingsFailure::malformed,
                "broken map rows and leaders refuse the whole settings");
     }
@@ -960,10 +969,10 @@ void verify_settings_maps()
     const auto old_leader =
         decode_settings(std::string(v3_settings) + "mapleader=,\n", SettingsVersion::v3);
     expect(!old && !old_leader, "v3 rejects map rows and the leader");
-    const auto spelled = decode_settings(plain + "mapleader=,\nmap.vn.x=a\n", SettingsVersion::v8);
+    const auto spelled = decode_settings(plain + "mapleader=,\nmap.vn.x=a\n", SettingsVersion::v9);
     expect(spelled && spelled.value().mapleader == "," &&
                encode_settings(spelled.value()) == plain + "mapleader=,\nmap.nv.x=a\n" &&
-               decode_settings(encode_settings(spelled.value()), SettingsVersion::v8),
+               decode_settings(encode_settings(spelled.value()), SettingsVersion::v9),
            "a row is written with its canonical key and a comma leader round trips");
     auto other = settings;
     other.maps.pop_back();
@@ -1011,27 +1020,27 @@ void verify_settings_explorer_width(const std::string &bytes)
     const auto chosen = encode_settings(settings);
     expect(chosen.find("\nscrolloff=0\nexplorer_width=320\n") != std::string::npos,
            "a chosen width is written as decimal DIP after scrolloff");
-    const auto decoded = decode_settings(chosen, SettingsVersion::v8);
+    const auto decoded = decode_settings(chosen, SettingsVersion::v9);
     expect(decoded && decoded.value().explorer_width == 320 &&
                encode_settings(decoded.value()) == chosen,
            "a chosen width round trips");
     for (const auto broken : {"", "0", "119", "10000", "0320", "-5", "abc", "320px", "3 20"})
     {
         const auto read =
-            decode_settings(with_setting(bytes, "explorer_width", broken), SettingsVersion::v8);
+            decode_settings(with_setting(bytes, "explorer_width", broken), SettingsVersion::v9);
         expect(read && !read.value().explorer_width.has_value(),
                "an empty or broken width reads as the default formula");
     }
-    expect(!decode_settings(chosen + "explorer_width=200\n", SettingsVersion::v8),
+    expect(!decode_settings(chosen + "explorer_width=200\n", SettingsVersion::v9),
            "a duplicate explorer_width is refused like every key");
     for (const auto edge : {120, 9999})
     {
         const auto read = decode_settings(
-            with_setting(bytes, "explorer_width", std::to_string(edge)), SettingsVersion::v8);
+            with_setting(bytes, "explorer_width", std::to_string(edge)), SettingsVersion::v9);
         expect(read && read.value().explorer_width == edge,
                "the range edges 120 and 9999 are read as chosen widths");
     }
-    const auto empty_twice = decode_settings(bytes + "explorer_width=\n", SettingsVersion::v8);
+    const auto empty_twice = decode_settings(bytes + "explorer_width=\n", SettingsVersion::v9);
     expect(!empty_twice && empty_twice.error() == SettingsFailure::malformed,
            "two empty explorer_width lines are refused as a duplicate");
     expect(!same_settings(settings, default_editor_settings()),
@@ -1052,7 +1061,7 @@ void verify_settings_v4_later_keys()
     {
         stripped = without_setting(stripped, key);
     }
-    const auto older = decode_settings(stripped, SettingsVersion::v8);
+    const auto older = decode_settings(stripped, SettingsVersion::v9);
     expect(older && !older.value().ignorecase && !older.value().smartcase &&
                !older.value().relativenumber && older.value().scrolloff == 0 &&
                !older.value().explorer_width.has_value() && !older.value().autoindent &&
@@ -1061,27 +1070,27 @@ void verify_settings_v4_later_keys()
            "a v5 without the later keys reads them as off, 0 and the default width and writes "
            "them back");
     expect(
-        !decode_settings(bytes + "ignorecase=on\n", SettingsVersion::v8) &&
-            !decode_settings(with_setting(bytes, "smartcase", "yes"), SettingsVersion::v8) &&
-            !decode_settings(bytes + "scrolloff=0\n", SettingsVersion::v8) &&
-            !decode_settings(with_setting(bytes, "autoindent", "1"), SettingsVersion::v8) &&
-            !decode_settings(bytes + "autoindent=off\n", SettingsVersion::v8) &&
-            !decode_settings(with_setting(bytes, "finder_preview", "left"), SettingsVersion::v8) &&
+        !decode_settings(bytes + "ignorecase=on\n", SettingsVersion::v9) &&
+            !decode_settings(with_setting(bytes, "smartcase", "yes"), SettingsVersion::v9) &&
+            !decode_settings(bytes + "scrolloff=0\n", SettingsVersion::v9) &&
+            !decode_settings(with_setting(bytes, "autoindent", "1"), SettingsVersion::v9) &&
+            !decode_settings(bytes + "autoindent=off\n", SettingsVersion::v9) &&
+            !decode_settings(with_setting(bytes, "finder_preview", "left"), SettingsVersion::v9) &&
             !decode_settings(with_setting(bytes, "finder_preview", "automatic"),
-                             SettingsVersion::v8) &&
-            !decode_settings(bytes + "finder_preview=auto\n", SettingsVersion::v8),
+                             SettingsVersion::v9) &&
+            !decode_settings(bytes + "finder_preview=auto\n", SettingsVersion::v9),
         "a present later key is still read strictly");
     // v5 の鍵 autoindent（#1086）。無ければ off、on は往復し、比べにも入る。
     auto indenting = default_editor_settings();
     indenting.autoindent = true;
     const auto indented = encode_settings(indenting);
-    const auto read_back = decode_settings(indented, SettingsVersion::v8);
+    const auto read_back = decode_settings(indented, SettingsVersion::v9);
     expect(indented.find("\nautoindent=on\n") != std::string::npos && read_back &&
                read_back.value().autoindent && encode_settings(read_back.value()) == indented &&
                !same_settings(indenting, default_editor_settings()),
            "autoindent=on round trips and takes part in the settings comparison");
     const auto missing =
-        decode_settings(without_setting(indented, "autoindent"), SettingsVersion::v8);
+        decode_settings(without_setting(indented, "autoindent"), SettingsVersion::v9);
     expect(missing && !missing.value().autoindent, "a v5 without autoindent reads it as off");
     // v5 の鍵 finder_preview（ADR 0189 の決定 1）。4 つの値が往復し、比べにも入る。
     for (const auto preview :
@@ -1091,7 +1100,7 @@ void verify_settings_v4_later_keys()
         auto placed = default_editor_settings();
         placed.finder_preview = preview;
         const auto placed_bytes = encode_settings(placed);
-        const auto placed_back = decode_settings(placed_bytes, SettingsVersion::v8);
+        const auto placed_back = decode_settings(placed_bytes, SettingsVersion::v9);
         expect(placed_back && placed_back.value().finder_preview == preview &&
                    encode_settings(placed_back.value()) == placed_bytes &&
                    (preview == nenenib::core::FinderPreview::automatic) ==
@@ -1118,14 +1127,14 @@ void verify_settings_v4_fields()
                       "features=matchparen,change_marks,todo_marks2\nignorecase=on\nsmartcase=on\n"
                       "relativenumber=on\nscrolloff=999\n") != std::string::npos,
            "v4 writes the language, the switches, the root, the features and the Vim options");
-    const auto decoded = decode_settings(bytes, SettingsVersion::v8);
+    const auto decoded = decode_settings(bytes, SettingsVersion::v9);
     expect(decoded && same_settings(decoded.value(), settings) &&
                decoded.value().features == settings.features,
            "every v4 field round trips with three features");
     for (const auto language : {"system", "ja", "en", "zh-hans", "ko", "es", "de"})
     {
         const auto line = with_setting(bytes, "ui_language", language);
-        const auto read = decode_settings(line, SettingsVersion::v8);
+        const auto read = decode_settings(line, SettingsVersion::v9);
         expect(read && encode_settings(read.value()) == line,
                "each of the seven language values round trips");
     }
@@ -1138,36 +1147,42 @@ void verify_settings_v4_fields()
           Row{"features", ",a"}, Row{"features", "a,"}, Row{"features", "Wrap"},
           Row{"features", "a b"}, Row{"features", "a,a"}, Row{"root", "C:\\a\x01"}})
     {
-        const auto result = decode_settings(with_setting(bytes, key, value), SettingsVersion::v8);
+        const auto result = decode_settings(with_setting(bytes, key, value), SettingsVersion::v9);
         expect(!result && result.error() == SettingsFailure::malformed,
                "invalid v4 values are malformed");
     }
-    const auto empty = decode_settings(with_setting(bytes, "features", ""), SettingsVersion::v8);
+    const auto empty = decode_settings(with_setting(bytes, "features", ""), SettingsVersion::v9);
     expect(empty && empty.value().features.empty(), "an empty feature list is accepted");
-    const auto unrooted = decode_settings(with_setting(bytes, "root", ""), SettingsVersion::v8);
+    const auto unrooted = decode_settings(with_setting(bytes, "root", ""), SettingsVersion::v9);
     expect(unrooted && !unrooted.value().root.has_value(), "an empty root means no root");
     for (const auto key : {"ui_language", "lsp", "explorer", "root", "features", "wrap", "guide"})
     {
-        const auto result = decode_settings(without_setting(bytes, key), SettingsVersion::v8);
+        const auto result = decode_settings(without_setting(bytes, key), SettingsVersion::v9);
         expect(!result && result.error() == SettingsFailure::malformed, "every v4 key is required");
     }
-    expect(!decode_settings(bytes + "features=\n", SettingsVersion::v8) &&
-               !decode_settings(bytes + "root=\n", SettingsVersion::v8),
+    expect(!decode_settings(bytes + "features=\n", SettingsVersion::v9) &&
+               !decode_settings(bytes + "root=\n", SettingsVersion::v9),
            "duplicate v4 keys are refused");
     verify_settings_v4_later_keys();
 }
 
+SettingsPaths settings_paths()
+{
+    auto paths = settings_paths_in("nib-adapter-files/settings/");
+    expect(paths.has_value(), "the test settings paths are valid");
+    return std::move(paths).value();
+}
+
+// 試験の置き場の版の経路。
+FilePath settings_file(SettingsVersion version)
+{
+    return settings_path(settings_paths(), version);
+}
+
 void verify_settings_restart(Win32FileAdapter &files)
 {
-    const auto path = path_of("nib-adapter-files/settings/settings.v8");
-    Win32SettingsAdapter first(
-        files, SettingsPaths{path, path_of("nib-adapter-files/settings/settings.v7"),
-                             path_of("nib-adapter-files/settings/settings.v6"),
-                             path_of("nib-adapter-files/settings/settings.v5"),
-                             path_of("nib-adapter-files/settings/settings.v4"),
-                             path_of("nib-adapter-files/settings/settings.v3"),
-                             path_of("nib-adapter-files/settings/settings.v2"),
-                             path_of("nib-adapter-files/settings/settings.v1")});
+    const auto path = path_of("nib-adapter-files/settings/settings.v9");
+    Win32SettingsAdapter first(files, settings_paths());
     const auto premature = first.write(default_editor_settings());
     expect(!premature && premature.error() == SettingsFailure::not_loaded,
            "writing before loading is refused");
@@ -1178,14 +1193,7 @@ void verify_settings_restart(Win32FileAdapter &files)
     auto settings = default_editor_settings();
     settings.font_size = nenenib::core::FontSize::from_points(21.25F).value();
     expect(first.write(settings).has_value(), "first write creates the settings directory");
-    Win32SettingsAdapter restarted(
-        files, SettingsPaths{path, path_of("nib-adapter-files/settings/settings.v7"),
-                             path_of("nib-adapter-files/settings/settings.v6"),
-                             path_of("nib-adapter-files/settings/settings.v5"),
-                             path_of("nib-adapter-files/settings/settings.v4"),
-                             path_of("nib-adapter-files/settings/settings.v3"),
-                             path_of("nib-adapter-files/settings/settings.v2"),
-                             path_of("nib-adapter-files/settings/settings.v1")});
+    Win32SettingsAdapter restarted(files, settings_paths());
     const auto restored = restarted.read();
     expect(restored.has_value(), "a fresh adapter reads the saved file");
     const auto loaded = restored.value_or(std::nullopt);
@@ -1201,19 +1209,12 @@ void verify_settings_restart(Win32FileAdapter &files)
 
 void verify_settings_lock(Win32FileAdapter &files)
 {
-    const auto path = path_of("nib-adapter-files/settings/settings.v8");
-    Win32SettingsAdapter settings(
-        files, SettingsPaths{path, path_of("nib-adapter-files/settings/settings.v7"),
-                             path_of("nib-adapter-files/settings/settings.v6"),
-                             path_of("nib-adapter-files/settings/settings.v5"),
-                             path_of("nib-adapter-files/settings/settings.v4"),
-                             path_of("nib-adapter-files/settings/settings.v3"),
-                             path_of("nib-adapter-files/settings/settings.v2"),
-                             path_of("nib-adapter-files/settings/settings.v1")});
+    const auto path = path_of("nib-adapter-files/settings/settings.v9");
+    Win32SettingsAdapter settings(files, settings_paths());
     expect(settings.read().has_value(), "the settings adapter loads before lock checks");
     const auto before = read_text(files, path, 4096);
     {
-        const FileHandle lock(CreateFileW(L"nib-adapter-files/settings/settings.v8.lock",
+        const FileHandle lock(CreateFileW(L"nib-adapter-files/settings/settings.v9.lock",
                                           GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
                                           FILE_ATTRIBUTE_NORMAL, nullptr));
         expect(lock.valid(), "the competing lock is acquired");
@@ -1224,14 +1225,14 @@ void verify_settings_lock(Win32FileAdapter &files)
                "lock failure leaves the original bytes intact");
     }
     expect(settings.write(default_editor_settings()).has_value(), "a released lock allows retry");
-    expect(SetFileAttributesW(L"nib-adapter-files/settings/settings.v8", FILE_ATTRIBUTE_READONLY) !=
+    expect(SetFileAttributesW(L"nib-adapter-files/settings/settings.v9", FILE_ATTRIBUTE_READONLY) !=
                0,
            "the settings file becomes read only");
     const auto refused = settings.write(default_editor_settings());
     expect(!refused && refused.error() == SettingsFailure::unwritable,
            "read-only files refuse save");
     expect(read_text(files, path, 4096) == before, "failed replacement preserves settings bytes");
-    expect(SetFileAttributesW(L"nib-adapter-files/settings/settings.v8", FILE_ATTRIBUTE_NORMAL) !=
+    expect(SetFileAttributesW(L"nib-adapter-files/settings/settings.v9", FILE_ATTRIBUTE_NORMAL) !=
                0,
            "the test restores the original attributes");
 }
@@ -1239,16 +1240,9 @@ void verify_settings_lock(Win32FileAdapter &files)
 void verify_rejected_settings(Win32FileAdapter &files, std::string_view bytes,
                               SettingsFailure expected)
 {
-    const auto path = path_of("nib-adapter-files/settings/settings.v8");
+    const auto path = path_of("nib-adapter-files/settings/settings.v9");
     expect(files.write(path, bytes).has_value(), "the invalid settings fixture is written");
-    Win32SettingsAdapter settings(
-        files, SettingsPaths{path, path_of("nib-adapter-files/settings/settings.v7"),
-                             path_of("nib-adapter-files/settings/settings.v6"),
-                             path_of("nib-adapter-files/settings/settings.v5"),
-                             path_of("nib-adapter-files/settings/settings.v4"),
-                             path_of("nib-adapter-files/settings/settings.v3"),
-                             path_of("nib-adapter-files/settings/settings.v2"),
-                             path_of("nib-adapter-files/settings/settings.v1")});
+    Win32SettingsAdapter settings(files, settings_paths());
     const auto loaded = settings.read();
     expect(!loaded && loaded.error() == expected, "invalid settings return their typed failure");
     const auto written = settings.write(default_editor_settings());
@@ -1269,15 +1263,10 @@ void verify_settings_failures(Win32FileAdapter &files)
     expect(!failed && failed.error() == SettingsFailure::location_unavailable,
            "an unavailable location is distinct from missing settings");
     expect(!unavailable.write(default_editor_settings()), "an unavailable location cannot save");
-    Win32SettingsAdapter directory(
-        files, SettingsPaths{path_of("nib-adapter-files/settings"),
-                             path_of("nib-adapter-files/settings/settings.v7"),
-                             path_of("nib-adapter-files/settings/settings.v6"),
-                             path_of("nib-adapter-files/settings/settings.v5"),
-                             path_of("nib-adapter-files/settings/settings.v4"),
-                             path_of("nib-adapter-files/settings/settings.v3"),
-                             path_of("nib-adapter-files/settings/settings.v2"),
-                             path_of("nib-adapter-files/settings/settings.v1")});
+    // 書く版（v9）の経路だけがフォルダ。
+    auto as_folder = settings_paths();
+    as_folder.files.back() = path_of("nib-adapter-files/settings");
+    Win32SettingsAdapter directory(files, as_folder);
     const auto unreadable = directory.read();
     expect(!unreadable && unreadable.error() == SettingsFailure::unreadable,
            "a directory is not mistaken for missing settings");
@@ -1287,20 +1276,9 @@ void verify_settings_failures(Win32FileAdapter &files)
 constexpr std::string_view previous_bytes =
     "version=1\ncolorscheme=neutral-light\nfont_family=Consolas\nfont_size=21.25\n";
 
-SettingsPaths settings_paths()
-{
-    return {path_of("nib-adapter-files/settings/settings.v8"),
-            path_of("nib-adapter-files/settings/settings.v7"),
-            path_of("nib-adapter-files/settings/settings.v6"),
-            path_of("nib-adapter-files/settings/settings.v5"),
-            path_of("nib-adapter-files/settings/settings.v4"),
-            path_of("nib-adapter-files/settings/settings.v3"),
-            path_of("nib-adapter-files/settings/settings.v2"),
-            path_of("nib-adapter-files/settings/settings.v1")};
-}
-
 void reset_settings(Win32FileAdapter &files, std::optional<std::string_view> previous)
 {
+    static_cast<void>(DeleteFileW(L"nib-adapter-files/settings/settings.v9"));
     static_cast<void>(DeleteFileW(L"nib-adapter-files/settings/settings.v8"));
     static_cast<void>(DeleteFileW(L"nib-adapter-files/settings/settings.v7"));
     static_cast<void>(DeleteFileW(L"nib-adapter-files/settings/settings.v6"));
@@ -1311,7 +1289,7 @@ void reset_settings(Win32FileAdapter &files, std::optional<std::string_view> pre
     static_cast<void>(DeleteFileW(L"nib-adapter-files/settings/settings.v1"));
     if (previous.has_value())
     {
-        expect(files.write(settings_paths().legacy, previous.value()).has_value(),
+        expect(files.write(settings_file(SettingsVersion::v1), previous.value()).has_value(),
                "prepare previous settings bytes");
     }
 }
@@ -1326,13 +1304,15 @@ void verify_migration_success(Win32FileAdapter &files)
     expect(loaded.font_size.points() == 21.25F &&
                loaded.guide == nenenib::core::GuideVisibility::shown,
            "v1 retains settings and initializes shown guide");
-    expect(!read_text(files, settings_paths().current, 4096),
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096),
            "loading v1 does not migrate eagerly");
     loaded.guide = nenenib::core::GuideVisibility::hidden;
     expect(store.write(loaded).has_value(), "first changed settings migrate into v5");
-    expect(read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+    expect(read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+               previous_bytes,
            "migration leaves v1 bytes unchanged");
-    expect(read_text(files, settings_paths().current, 4096).value_or("") == encode_settings(loaded),
+    expect(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or("") ==
+               encode_settings(loaded),
            "migration writes v5 including hidden guide");
     // Both reading and locking v1 now fail: current saves must not touch either.
     const FileHandle old_file(CreateFileW(L"nib-adapter-files/settings/settings.v1", GENERIC_WRITE,
@@ -1357,7 +1337,7 @@ void verify_migration_conflict(Win32FileAdapter &files, std::optional<std::strin
     expect(store.read().has_value(), "load migration snapshot before external v1 edit");
     if (after.has_value())
     {
-        expect(files.write(settings_paths().legacy, after.value()).has_value(),
+        expect(files.write(settings_file(SettingsVersion::v1), after.value()).has_value(),
                "old editor creates or changes v1");
     }
     if (!after.has_value())
@@ -1370,8 +1350,9 @@ void verify_migration_conflict(Win32FileAdapter &files, std::optional<std::strin
     const auto result = store.write(changed);
     expect(!result && result.error() == SettingsFailure::changed_externally,
            "v1 change creation and deletion each block migration");
-    expect(!read_text(files, settings_paths().current, 4096), "refused migration creates no v5");
-    const auto remaining = read_text(files, settings_paths().legacy, 4096);
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096),
+           "refused migration creates no v5");
+    const auto remaining = read_text(files, settings_file(SettingsVersion::v1), 4096);
     expect(after.has_value() ? remaining && remaining.value() == after.value() : !remaining,
            "refused migration preserves externally edited v1 bytes");
 }
@@ -1381,7 +1362,7 @@ void verify_migration_locks(Win32FileAdapter &files)
     reset_settings(files, previous_bytes);
     Win32SettingsAdapter store(files, settings_paths());
     expect(store.read().has_value(), "load migration before lock checks");
-    for (const auto name : {L"nib-adapter-files/settings/settings.v8.lock",
+    for (const auto name : {L"nib-adapter-files/settings/settings.v9.lock",
                             L"nib-adapter-files/settings/settings.v7.lock",
                             L"nib-adapter-files/settings/settings.v6.lock",
                             L"nib-adapter-files/settings/settings.v5.lock",
@@ -1396,8 +1377,9 @@ void verify_migration_locks(Win32FileAdapter &files)
         const auto result = store.write(default_editor_settings());
         expect(!result && result.error() == SettingsFailure::unwritable,
                "either migration lock blocks saving without waiting");
-        expect(!read_text(files, settings_paths().current, 4096) &&
-                   read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+        expect(!read_text(files, settings_file(SettingsVersion::v9), 4096) &&
+                   read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+                       previous_bytes,
                "lock refusal leaves current absent and previous bytes intact");
     }
     const FileHandle previous(CreateFileW(L"nib-adapter-files/settings/settings.v1", GENERIC_WRITE,
@@ -1407,7 +1389,8 @@ void verify_migration_locks(Win32FileAdapter &files)
     const auto result = store.write(default_editor_settings());
     expect(!result && result.error() == SettingsFailure::unreadable,
            "migration snapshot read failure blocks save");
-    expect(!read_text(files, settings_paths().current, 4096), "read failure creates no v5");
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096),
+           "read failure creates no v5");
 }
 
 void verify_previous_rejection(Win32FileAdapter &files, std::string_view invalid,
@@ -1419,8 +1402,9 @@ void verify_previous_rejection(Win32FileAdapter &files, std::string_view invalid
     const auto writing = store.write(default_editor_settings());
     expect(!reading && reading.error() == failure && !writing && writing.error() == failure,
            "invalid v1 load blocks all later writes");
-    expect(!read_text(files, settings_paths().current, 4096) &&
-               read_text(files, settings_paths().legacy, read_limit).value_or("") == invalid,
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096) &&
+               read_text(files, settings_file(SettingsVersion::v1), read_limit).value_or("") ==
+                   invalid,
            "invalid previous bytes remain untouched and current remains absent");
 }
 
@@ -1430,13 +1414,14 @@ void verify_migration_current_created(Win32FileAdapter &files)
     Win32SettingsAdapter store(files, settings_paths());
     expect(store.read().has_value(), "load previous before another window creates v2");
     const auto external = encode_settings(default_editor_settings());
-    expect(files.write(settings_paths().current, external).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v9), external).has_value(),
            "another window creates v2");
     const auto result = store.write(default_editor_settings());
     expect(!result && result.error() == SettingsFailure::changed_externally,
            "new current settings block stale migration");
-    expect(read_text(files, settings_paths().current, 4096).value_or("") == external &&
-               read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+    expect(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or("") == external &&
+               read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+                   previous_bytes,
            "refused migration preserves both external current and original previous");
 }
 
@@ -1449,16 +1434,17 @@ void verify_migration_write_failure(Win32FileAdapter &files)
     Win32SettingsAdapter store(fresh, settings_paths());
     expect(store.read().has_value(), "load previous before failed migration write");
     {
-        const HeldNames occupied = occupy_upcoming_names(L"nib-adapter-files/settings/settings.v8");
+        const HeldNames occupied = occupy_upcoming_names(L"nib-adapter-files/settings/settings.v9");
         const auto result = store.write(default_editor_settings());
         expect(!result && result.error() == SettingsFailure::unwritable,
                "failed atomic migration write is reported");
-        expect(!read_text(files, settings_paths().current, 4096) &&
-                   read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+        expect(!read_text(files, settings_file(SettingsVersion::v9), 4096) &&
+                   read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+                       previous_bytes,
                "failed migration write preserves current absence and previous bytes");
     }
     expect(store.write(default_editor_settings()).has_value(), "failed write keeps retry snapshot");
-    expect(no_temporaries_of(L"nib-adapter-files/settings/settings.v8"),
+    expect(no_temporaries_of(L"nib-adapter-files/settings/settings.v9"),
            "the retry reclaims the temporary names that are no longer held");
 }
 
@@ -1468,7 +1454,7 @@ constexpr std::string_view v2_bytes =
 void verify_v2_migration(Win32FileAdapter &files)
 {
     reset_settings(files, previous_bytes);
-    expect(files.write(settings_paths().previous, v2_bytes).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v2), v2_bytes).has_value(),
            "prepare v2 migration source");
     Win32SettingsAdapter store(files, settings_paths());
     const auto reading = store.read();
@@ -1477,16 +1463,18 @@ void verify_v2_migration(Win32FileAdapter &files)
                loaded.guide == nenenib::core::GuideVisibility::hidden &&
                loaded.wrapping == nenenib::core::LineWrapping::wrap,
            "v2 takes precedence over v1 and initializes wrapping");
-    expect(!read_text(files, settings_paths().current, 4096),
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096),
            "reading v2 does not migrate eagerly");
     auto changed = loaded;
     changed.wrapping = nenenib::core::LineWrapping::no_wrap;
     expect(store.write(changed).has_value(), "v2 can migrate to v5 with wrapping disabled");
-    expect(read_text(files, settings_paths().previous, 4096).value_or("") == v2_bytes &&
-               read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+    expect(read_text(files, settings_file(SettingsVersion::v2), 4096).value_or("") == v2_bytes &&
+               read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+                   previous_bytes,
            "v5 migration preserves both older files byte for byte");
-    const auto saved = decode_settings(
-        read_text(files, settings_paths().current, 4096).value_or(""), SettingsVersion::v8);
+    const auto saved =
+        decode_settings(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or(""),
+                        SettingsVersion::v9);
     expect(saved && same_settings(saved.value(), changed), "migrated v5 holds the chosen wrapping");
     const FileHandle old_lock(CreateFileW(L"nib-adapter-files/settings/settings.v2.lock",
                                           GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,
@@ -1500,16 +1488,17 @@ void verify_v2_conflicts(Win32FileAdapter &files)
     reset_settings(files, previous_bytes);
     Win32SettingsAdapter old(files, settings_paths());
     expect(old.read().has_value(), "load v1 while v2, v3, v4 and v5 are absent");
-    expect(files.write(settings_paths().previous, v2_bytes).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v2), v2_bytes).has_value(),
            "another version creates v2");
     const auto raced = old.write(default_editor_settings());
     expect(!raced && raced.error() == SettingsFailure::changed_externally &&
-               !read_text(files, settings_paths().current, 4096),
+               !read_text(files, settings_file(SettingsVersion::v9), 4096),
            "an intervening v2 creation blocks migration from v1");
     Win32SettingsAdapter active(files, settings_paths());
     expect(active.read().has_value(), "load the existing v2 snapshot");
-    expect(files.write(settings_paths().previous, std::string(v2_bytes) + "\n").has_value(),
-           "externally change v2 bytes");
+    expect(
+        files.write(settings_file(SettingsVersion::v2), std::string(v2_bytes) + "\n").has_value(),
+        "externally change v2 bytes");
     const auto changed = active.write(default_editor_settings());
     expect(!changed && changed.error() == SettingsFailure::changed_externally,
            "v2 changes block stale migration");
@@ -1524,18 +1513,21 @@ void verify_v2_conflicts(Win32FileAdapter &files)
 void verify_v2_rejection(Win32FileAdapter &files)
 {
     reset_settings(files, previous_bytes);
-    expect(files.write(settings_paths().previous, "invalid").has_value(), "prepare malformed v2");
+    expect(files.write(settings_file(SettingsVersion::v2), "invalid").has_value(),
+           "prepare malformed v2");
     Win32SettingsAdapter broken(files, settings_paths());
     const auto reading = broken.read();
     expect(!reading && reading.error() == SettingsFailure::malformed,
            "malformed v2 never falls back to valid v1");
     expect(!broken.write(default_editor_settings()) &&
-               read_text(files, settings_paths().previous, 4096).value_or("") == "invalid",
+               read_text(files, settings_file(SettingsVersion::v2), 4096).value_or("") == "invalid",
            "malformed v2 blocks writes and preserves the source");
-    expect(files.write(settings_paths().previous, v2_bytes).has_value(), "restore valid v2");
+    expect(files.write(settings_file(SettingsVersion::v2), v2_bytes).has_value(),
+           "restore valid v2");
     Win32SettingsAdapter current(files, settings_paths());
     expect(current.read().has_value(), "load v2 before a lower-version change");
-    expect(files.write(settings_paths().legacy, "invalid").has_value(), "change lower v1 version");
+    expect(files.write(settings_file(SettingsVersion::v1), "invalid").has_value(),
+           "change lower v1 version");
     expect(current.write(default_editor_settings()).has_value(),
            "a v1 change does not invalidate the higher v2 snapshot");
 }
@@ -1545,8 +1537,8 @@ void verify_v2_rejection(Win32FileAdapter &files)
 void verify_v3_migration(Win32FileAdapter &files)
 {
     reset_settings(files, previous_bytes);
-    expect(files.write(settings_paths().previous, v2_bytes).has_value() &&
-               files.write(settings_paths().prior, v3_settings).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v2), v2_bytes).has_value() &&
+               files.write(settings_file(SettingsVersion::v3), v3_settings).has_value(),
            "prepare v3 above v2 and v1");
     Win32SettingsAdapter store(files, settings_paths());
     const auto reading = store.read();
@@ -1556,19 +1548,22 @@ void verify_v3_migration(Win32FileAdapter &files)
                loaded.ui_language == nenenib::core::DisplayLanguageChoice::japanese &&
                !loaded.explorer && !loaded.root.has_value(),
            "v3 takes precedence over v2 and v1 and fills the v5 defaults");
-    expect(!read_text(files, settings_paths().current, 4096),
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096),
            "reading v3 does not migrate eagerly");
     auto changed = loaded;
     changed.explorer = true;
     changed.root = nenenib::core::FilePath::parse("C:\\work").value();
     changed.features = {"matchparen"};
     expect(store.write(changed).has_value(), "the first change migrates v3 to v5");
-    expect(read_text(files, settings_paths().prior, 4096).value_or("") == v3_settings &&
-               read_text(files, settings_paths().previous, 4096).value_or("") == v2_bytes &&
-               read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+    expect(read_text(files, settings_file(SettingsVersion::v3), 4096).value_or("") == v3_settings &&
+               read_text(files, settings_file(SettingsVersion::v2), 4096).value_or("") ==
+                   v2_bytes &&
+               read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+                   previous_bytes,
            "v5 migration preserves v3, v2 and v1 byte for byte");
-    const auto saved = decode_settings(
-        read_text(files, settings_paths().current, 4096).value_or(""), SettingsVersion::v8);
+    const auto saved =
+        decode_settings(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or(""),
+                        SettingsVersion::v9);
     expect(saved && same_settings(saved.value(), changed),
            "migrated v5 holds the explorer, the root and the features");
     const FileHandle old_lock(CreateFileW(L"nib-adapter-files/settings/settings.v3.lock",
@@ -1581,31 +1576,33 @@ void verify_v3_migration(Win32FileAdapter &files)
 void verify_v3_conflicts(Win32FileAdapter &files)
 {
     reset_settings(files, std::nullopt);
-    expect(files.write(settings_paths().prior, v3_settings).has_value(), "prepare v3");
+    expect(files.write(settings_file(SettingsVersion::v3), v3_settings).has_value(), "prepare v3");
     Win32SettingsAdapter active(files, settings_paths());
     expect(active.read().has_value(), "load the v3 snapshot");
-    expect(files.write(settings_paths().prior, std::string(v3_settings) + "\n").has_value(),
+    expect(files.write(settings_file(SettingsVersion::v3), std::string(v3_settings) + "\n")
+               .has_value(),
            "externally change v3 bytes");
     const auto changed = active.write(default_editor_settings());
     expect(!changed && changed.error() == SettingsFailure::changed_externally &&
-               !read_text(files, settings_paths().current, 4096),
+               !read_text(files, settings_file(SettingsVersion::v9), 4096),
            "a v3 change blocks the stale migration");
     Win32SettingsAdapter raced(files, settings_paths());
     expect(raced.read().has_value(), "load the changed v3 snapshot");
     const auto external = encode_settings(default_editor_settings());
-    expect(files.write(settings_paths().current, external).has_value(), "another window makes v5");
+    expect(files.write(settings_file(SettingsVersion::v9), external).has_value(),
+           "another window makes v5");
     const auto stale = raced.write(default_editor_settings());
     expect(!stale && stale.error() == SettingsFailure::changed_externally &&
-               read_text(files, settings_paths().current, 4096).value_or("") == external,
+               read_text(files, settings_file(SettingsVersion::v9), 4096).value_or("") == external,
            "a new v5 blocks the migration from v3 and stays intact");
-    expect(files.write(settings_paths().current, "invalid").has_value(), "break v5");
+    expect(files.write(settings_file(SettingsVersion::v9), "invalid").has_value(), "break v5");
     Win32SettingsAdapter broken(files, settings_paths());
     const auto reading = broken.read();
     expect(!reading && reading.error() == SettingsFailure::malformed &&
                !broken.write(default_editor_settings()),
            "a malformed v5 never falls back to a valid v3 and blocks writes");
-    expect(read_text(files, settings_paths().current, 4096).value_or("") == "invalid" &&
-               read_text(files, settings_paths().prior, 4096).value_or("") ==
+    expect(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or("") == "invalid" &&
+               read_text(files, settings_file(SettingsVersion::v3), 4096).value_or("") ==
                    std::string(v3_settings) + "\n",
            "a refused v5 load leaves both files untouched");
 }
@@ -1615,27 +1612,31 @@ void verify_v3_conflicts(Win32FileAdapter &files)
 void verify_v4_migration(Win32FileAdapter &files)
 {
     reset_settings(files, previous_bytes);
-    expect(files.write(settings_paths().prior, v3_settings).has_value() &&
-               files.write(settings_paths().released, released_v4_settings).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v3), v3_settings).has_value() &&
+               files.write(settings_file(SettingsVersion::v4), released_v4_settings).has_value(),
            "prepare the 1.0.0 v4 above v3 and v1");
     Win32SettingsAdapter store(files, settings_paths());
     const auto reading = store.read();
     expect(reading && reading.value().has_value() &&
                released_values(reading.value().value_or(default_editor_settings())),
            "v4 takes precedence over v3 and v1 and fills autoindent=off");
-    expect(!read_text(files, settings_paths().current, 4096) &&
-               read_text(files, settings_paths().released, 4096).value_or("") ==
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096) &&
+               read_text(files, settings_file(SettingsVersion::v4), 4096).value_or("") ==
                    released_v4_settings,
            "reading v4 neither writes v5 nor changes v4");
     auto changed = reading.value_or(std::nullopt).value_or(default_editor_settings());
     changed.autoindent = true;
     expect(store.write(changed).has_value(), "the first change writes v5");
-    expect(read_text(files, settings_paths().released, 4096).value_or("") == released_v4_settings &&
-               read_text(files, settings_paths().prior, 4096).value_or("") == v3_settings &&
-               read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+    expect(read_text(files, settings_file(SettingsVersion::v4), 4096).value_or("") ==
+                   released_v4_settings &&
+               read_text(files, settings_file(SettingsVersion::v3), 4096).value_or("") ==
+                   v3_settings &&
+               read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+                   previous_bytes,
            "writing v5 leaves v4, v3 and v1 byte for byte");
-    const auto saved = decode_settings(
-        read_text(files, settings_paths().current, 4096).value_or(""), SettingsVersion::v8);
+    const auto saved =
+        decode_settings(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or(""),
+                        SettingsVersion::v9);
     expect(saved && same_settings(saved.value(), changed),
            "v5 holds autoindent=on and every value read from v4");
     const FileHandle old_lock(CreateFileW(L"nib-adapter-files/settings/settings.v4.lock",
@@ -1666,8 +1667,9 @@ void verify_language_server_use_on_earlier(Win32FileAdapter &files,
     used.lsp_commands = {{"c", clangd}, {"cpp", clangd}};
     expect(reading && reading.value().has_value() && store.write(used).has_value(),
            "Use on an earlier-only profile saves on close");
-    const auto saved = decode_settings(
-        read_text(files, settings_paths().current, 4096).value_or(""), SettingsVersion::v8);
+    const auto saved =
+        decode_settings(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or(""),
+                        SettingsVersion::v9);
     expect(saved && same_settings(saved.value(), used) &&
                saved.value().lsp_commands == used.lsp_commands &&
                read_text(files, earlier, 4096).value_or("") == bytes,
@@ -1677,8 +1679,9 @@ void verify_language_server_use_on_earlier(Win32FileAdapter &files,
 // v4 だけの profile（1.0.0）と v5 だけの profile（1.1.0）の両方で確かめる（ADR 0192 の決定 1）。
 void verify_language_server_use_migration(Win32FileAdapter &files)
 {
-    verify_language_server_use_on_earlier(files, settings_paths().released, released_v4_settings);
-    verify_language_server_use_on_earlier(files, settings_paths().shipped,
+    verify_language_server_use_on_earlier(files, settings_file(SettingsVersion::v4),
+                                          released_v4_settings);
+    verify_language_server_use_on_earlier(files, settings_file(SettingsVersion::v5),
                                           nenenib::tests::adapters::released_v5_settings);
 }
 
@@ -1688,25 +1691,25 @@ void verify_v4_conflicts(Win32FileAdapter &files)
 {
     reset_settings(files, std::nullopt);
     const auto keyed = std::string(released_v4_settings) + "autoindent=on\n";
-    expect(files.write(settings_paths().released, keyed).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v4), keyed).has_value(),
            "prepare a v4 holding the v5 key");
     Win32SettingsAdapter refused(files, settings_paths());
     const auto reading = refused.read();
     expect(!reading && reading.error() == SettingsFailure::malformed &&
                !refused.write(default_editor_settings()),
            "a v4 holding autoindent is refused and blocks writes");
-    expect(!read_text(files, settings_paths().current, 4096) &&
-               read_text(files, settings_paths().released, 4096).value_or("") == keyed,
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096) &&
+               read_text(files, settings_file(SettingsVersion::v4), 4096).value_or("") == keyed,
            "the refused v4 stays as it is and no v5 is made");
-    expect(files.write(settings_paths().released, released_v4_settings).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v4), released_v4_settings).has_value(),
            "restore the 1.0.0 v4");
     Win32SettingsAdapter active(files, settings_paths());
     expect(active.read().has_value(), "load the v4 snapshot");
     const auto edited = std::string(released_v4_settings) + "\n";
-    expect(files.write(settings_paths().released, edited).has_value(), "1.0.0 changes v4");
+    expect(files.write(settings_file(SettingsVersion::v4), edited).has_value(), "1.0.0 changes v4");
     const auto stale = active.write(default_editor_settings());
     expect(!stale && stale.error() == SettingsFailure::changed_externally &&
-               !read_text(files, settings_paths().current, 4096),
+               !read_text(files, settings_file(SettingsVersion::v9), 4096),
            "a v4 change after the load blocks the stale write and makes no v5");
     Win32SettingsAdapter locked(files, settings_paths());
     expect(locked.read().has_value(), "load the changed v4 snapshot");
@@ -1716,17 +1719,17 @@ void verify_v4_conflicts(Win32FileAdapter &files)
                                           FILE_ATTRIBUTE_NORMAL, nullptr));
         const auto result = locked.write(default_editor_settings());
         expect(held.valid() && !result && result.error() == SettingsFailure::unwritable &&
-                   !read_text(files, settings_paths().current, 4096),
+                   !read_text(files, settings_file(SettingsVersion::v9), 4096),
                "a held v4 lock refuses the first v5 write without waiting");
     }
-    expect(files.write(settings_paths().current, "invalid").has_value(), "break v5");
+    expect(files.write(settings_file(SettingsVersion::v9), "invalid").has_value(), "break v5");
     Win32SettingsAdapter broken(files, settings_paths());
     const auto bad = broken.read();
     expect(!bad && bad.error() == SettingsFailure::malformed &&
                !broken.write(default_editor_settings()),
            "a malformed v5 never falls back to a valid v4 and blocks writes");
-    expect(read_text(files, settings_paths().current, 4096).value_or("") == "invalid" &&
-               read_text(files, settings_paths().released, 4096).value_or("") == edited,
+    expect(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or("") == "invalid" &&
+               read_text(files, settings_file(SettingsVersion::v4), 4096).value_or("") == edited,
            "a refused v5 load leaves v5 and v4 untouched");
 }
 
@@ -1738,28 +1741,31 @@ using nenenib::tests::adapters::released_v5_values;
 void verify_v5_migration(Win32FileAdapter &files)
 {
     reset_settings(files, previous_bytes);
-    expect(files.write(settings_paths().released, released_v4_settings).has_value() &&
-               files.write(settings_paths().shipped, released_v5_settings).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v4), released_v4_settings).has_value() &&
+               files.write(settings_file(SettingsVersion::v5), released_v5_settings).has_value(),
            "prepare the 1.1.0 v5 above the 1.0.0 v4 and v1");
     Win32SettingsAdapter store(files, settings_paths());
     const auto reading = store.read();
     expect(reading && reading.value().has_value() &&
                released_v5_values(reading.value().value_or(default_editor_settings())),
            "v5 takes precedence over v4 and v1 and fills the caret motion defaults");
-    expect(!read_text(files, settings_paths().current, 4096) &&
-               read_text(files, settings_paths().shipped, 4096).value_or("") ==
+    expect(!read_text(files, settings_file(SettingsVersion::v9), 4096) &&
+               read_text(files, settings_file(SettingsVersion::v5), 4096).value_or("") ==
                    released_v5_settings,
            "reading v5 neither writes v6 nor changes v5");
     auto changed = reading.value_or(std::nullopt).value_or(default_editor_settings());
     changed.caret_motion = true;
     expect(store.write(changed).has_value(), "the first change writes v6");
-    expect(read_text(files, settings_paths().shipped, 4096).value_or("") == released_v5_settings &&
-               read_text(files, settings_paths().released, 4096).value_or("") ==
+    expect(read_text(files, settings_file(SettingsVersion::v5), 4096).value_or("") ==
+                   released_v5_settings &&
+               read_text(files, settings_file(SettingsVersion::v4), 4096).value_or("") ==
                    released_v4_settings &&
-               read_text(files, settings_paths().legacy, 4096).value_or("") == previous_bytes,
+               read_text(files, settings_file(SettingsVersion::v1), 4096).value_or("") ==
+                   previous_bytes,
            "writing v6 leaves v5, v4 and v1 byte for byte");
-    const auto saved = decode_settings(
-        read_text(files, settings_paths().current, 4096).value_or(""), SettingsVersion::v8);
+    const auto saved =
+        decode_settings(read_text(files, settings_file(SettingsVersion::v9), 4096).value_or(""),
+                        SettingsVersion::v9);
     expect(saved && same_settings(saved.value(), changed),
            "v6 holds caret_motion=on and every value read from v5");
     Win32SettingsAdapter restarted(files, settings_paths());
@@ -1769,14 +1775,14 @@ void verify_v5_migration(Win32FileAdapter &files)
            "with v6 and v5 both present v6 wins");
     reset_settings(files, std::nullopt);
     const auto keyed = std::string(released_v5_settings) + "caret_motion=on\n";
-    expect(files.write(settings_paths().shipped, keyed).has_value(),
+    expect(files.write(settings_file(SettingsVersion::v5), keyed).has_value(),
            "prepare a v5 holding a v6 key");
     Win32SettingsAdapter refused(files, settings_paths());
     const auto blocked = refused.read();
     expect(!blocked && blocked.error() == SettingsFailure::malformed &&
                !refused.write(default_editor_settings()) &&
-               !read_text(files, settings_paths().current, 4096) &&
-               read_text(files, settings_paths().shipped, 4096).value_or("") == keyed,
+               !read_text(files, settings_file(SettingsVersion::v9), 4096) &&
+               read_text(files, settings_file(SettingsVersion::v5), 4096).value_or("") == keyed,
            "a v5 holding caret_motion is refused, blocks writes and makes no v6");
 }
 
@@ -1790,6 +1796,8 @@ void verify_old_v6_names(Win32FileAdapter &files)
     nenenib::tests::adapters::verify_settings_v8_files(expect, files, settings_paths());
     reset_settings(files, std::nullopt);
     nenenib::tests::adapters::verify_settings_v8_broken_v7(expect, files, settings_paths());
+    reset_settings(files, std::nullopt);
+    nenenib::tests::adapters::verify_settings_v9_files(expect, files, settings_paths());
 }
 
 // 長いルートの経路で 16 KiB を超える設定は書かない（次の読込が too_large で止まるため）。
@@ -1799,12 +1807,12 @@ void verify_oversized_settings(Win32FileAdapter &files)
     Win32SettingsAdapter store(files, settings_paths());
     expect(store.read().has_value() && store.write(default_editor_settings()).has_value(),
            "save the defaults before the oversized write");
-    const auto before = read_text(files, settings_paths().current, 16384).value_or("");
+    const auto before = read_text(files, settings_file(SettingsVersion::v9), 16384).value_or("");
     auto huge = default_editor_settings();
     huge.root = nenenib::core::FilePath::parse("C:\\" + std::string(16384, 'a')).value();
     const auto refused = store.write(huge);
     expect(!refused && refused.error() == SettingsFailure::too_large &&
-               read_text(files, settings_paths().current, 16384).value_or("") == before,
+               read_text(files, settings_file(SettingsVersion::v9), 16384).value_or("") == before,
            "settings over 16 KiB are refused and the saved bytes stay");
     expect(store.write(default_editor_settings()).has_value(),
            "a refused oversized write keeps the snapshot for the next save");
@@ -1841,7 +1849,7 @@ void verify_settings_migration(Win32FileAdapter &files)
     reset_settings(files, previous_bytes);
     verify_rejected_settings(files, "invalid", SettingsFailure::malformed);
     // Valid v1 must not conceal an unreadable current path.
-    const FileHandle current(CreateFileW(L"nib-adapter-files/settings/settings.v8", GENERIC_WRITE,
+    const FileHandle current(CreateFileW(L"nib-adapter-files/settings/settings.v9", GENERIC_WRITE,
                                          0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
                                          nullptr));
     Win32SettingsAdapter blocked(files, settings_paths());
@@ -1868,10 +1876,11 @@ void verify_absolute_path()
 constexpr wchar_t temporaries_folder[] = L"nib-adapter-files/temporaries";
 constexpr wchar_t kept_target[] = L"nib-adapter-files/temporaries/kept.txt";
 constexpr wchar_t created_target[] = L"nib-adapter-files/temporaries/created.txt";
-constexpr std::array<const wchar_t *, 13> temporaries_fixtures{
+constexpr std::array<const wchar_t *, 14> temporaries_fixtures{
     kept_target,
     created_target,
-    L"nib-adapter-files/temporaries/settings.v8",
+    L"nib-adapter-files/temporaries/settings.v9",
+    L"nib-adapter-files/temporaries/settings.v9.lock",
     L"nib-adapter-files/temporaries/settings.v8.lock",
     L"nib-adapter-files/temporaries/settings.v7.lock",
     L"nib-adapter-files/temporaries/settings.v6.lock",
@@ -1949,15 +1958,7 @@ void verify_reclaimed_settings_residue(const std::wstring &residue)
 {
     Win32FileAdapter fresh;
     leave_residue(residue);
-    Win32SettingsAdapter store(fresh,
-                               SettingsPaths{path_of("nib-adapter-files/temporaries/settings.v8"),
-                                             path_of("nib-adapter-files/temporaries/settings.v7"),
-                                             path_of("nib-adapter-files/temporaries/settings.v6"),
-                                             path_of("nib-adapter-files/temporaries/settings.v5"),
-                                             path_of("nib-adapter-files/temporaries/settings.v4"),
-                                             path_of("nib-adapter-files/temporaries/settings.v3"),
-                                             path_of("nib-adapter-files/temporaries/settings.v2"),
-                                             path_of("nib-adapter-files/temporaries/settings.v1")});
+    Win32SettingsAdapter store(fresh, settings_paths_in("nib-adapter-files/temporaries/").value());
     expect(store.read().has_value(), "absent settings read before the save");
     expect(store.write(default_editor_settings()).has_value(), "the settings are saved");
     expect(!file_exists(residue), "a settings residue is reclaimed by the settings save");
@@ -2004,7 +2005,7 @@ void verify_reclaimed_beside(std::span<const std::wstring> residues)
     {
         const FileHandle live(held_temporary(residues[2]));
         expect(live.valid(), "a live temporary file beside the settings is held");
-        reclaim_temporaries_beside(path_of("nib-adapter-files/temporaries/settings.v8"));
+        reclaim_temporaries_beside(path_of("nib-adapter-files/temporaries/settings.v9"));
         expect(!file_exists(residues[0]) && !file_exists(residues[1]),
                "start-up reclaims every residue beside the settings");
         expect(file_exists(residues[2]), "start-up keeps a temporary file someone holds");
@@ -2148,7 +2149,7 @@ void verify_temporary_files()
         temporary_beside(kept_target, L"deadbeef-1"),
         upcoming_name(kept_target, 1),
         temporary_beside(kept_target, L"deadbeef-2"),
-        temporary_beside(L"nib-adapter-files/temporaries/settings.v8", L"deadbeef-3"),
+        temporary_beside(L"nib-adapter-files/temporaries/settings.v9", L"deadbeef-3"),
         temporary_beside(L"nib-adapter-files/temporaries/history.v1", L"deadbeef-4"),
         temporary_beside(L"nib-adapter-files/temporaries/session.v2", process_hex() + L"-9"),
         temporary_beside(L"nib-adapter-files/temporaries/bookmarks.v1", L"deadbeef-5"),

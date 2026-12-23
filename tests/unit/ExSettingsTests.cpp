@@ -74,6 +74,7 @@
 #include "VimCharacter.hpp"
 #include "VimIndent.hpp"
 #include "VimKeyPress.hpp"
+#include "VimKeysChoice.hpp"
 #include "VimMode.hpp"
 #include "VimSearchHighlight.hpp"
 #include "VimTestSupport.hpp"
@@ -281,6 +282,28 @@ void verify_settings_failures()
            "a later successful save clears the diagnostic");
 }
 
+// settings.v9 の 2 つの値（#2457 の段 1）は状態に持って保存へ往復させるだけ: ほかの設定を変える
+// Ex の答えも値を失わず、比べ（same_settings）には入り、問いの答えは絵に効かない側に数える。
+void verify_v9_values_carried()
+{
+    auto settings = core::default_editor_settings();
+    settings.tab_stop = 3;
+    settings.vim_keys = core::VimKeysChoice::windows;
+    const auto font =
+        core::evaluate_ex("set guifont=MS Gothic:h18", settings, Appearance::dark).value();
+    const auto changed = font.settings.value_or(core::default_editor_settings());
+    expect(font.settings.has_value() && changed.tab_stop == 3 &&
+               changed.vim_keys == core::VimKeysChoice::windows,
+           "another setting keeps tabstop and vim_keys");
+    auto asked = settings;
+    asked.vim_keys = core::VimKeysChoice::ask;
+    auto wider = settings;
+    wider.tab_stop = 4;
+    expect(!core::same_settings(settings, asked) && !core::same_settings(settings, wider) &&
+               !core::affects_look(settings, asked),
+           "the v9 values count as changes and the answer alone draws nothing new");
+}
+
 void verify_ex_evaluation()
 {
     const auto settings = core::default_editor_settings();
@@ -317,6 +340,7 @@ void verify_ex_evaluation()
     {
         expect(!core::FontSize::parse(text), "invalid point text is rejected before storage");
     }
+    verify_v9_values_carried();
 }
 
 void verify_ex_rejections()

@@ -1,6 +1,7 @@
 // 1.4.0 が書く settings.v8 の見本の試験（ADR 0170 の 2026-12-09 の追補・#2296）。見本を読むと全部の
-// 値が戻り、書き戻すと同じバイト列になり、未知の鍵・形の違う値・同じ鍵の 2 行目は拒み、v7 と取り
-// 違えず、後から足した鍵の行を 1 つ外すと既定を補う。ファイルに触れない。
+// 値が戻り、書き戻すと v9 の形（v9 の 2 つの鍵の既定を足した形・2026-12-23 の追補・#2457）になり、
+// 未知の鍵・形の違う値・同じ鍵の 2 行目は拒み、v7 とも v9 とも取り違えず、後から足した鍵の行を 1 つ
+// 外すと既定を補う。ファイルに触れない。
 #include "SettingsReleasedEightTests.hpp"
 
 #include "DisplayLanguageChoice.hpp"
@@ -14,6 +15,7 @@
 #include "SettingsFailure.hpp"
 #include "SettingsReleasedSevenTests.hpp"
 #include "SettingsVersion.hpp"
+#include "SettingsVersionNineTests.hpp"
 
 #include <array>
 #include <string>
@@ -80,12 +82,13 @@ constexpr std::array<MissingKey, 20> later_keys{{
     {"clipboard", [](EditorSettings &settings) { settings.clipboard_unnamed = true; }},
 }};
 
-// 未知の鍵（v9 で足す候補の `tabstop` `textwidth` を含む）と、v6 で足した鍵の公開前の古い名前は
-// 全体を拒む。
+// 未知の鍵（v9 で足した `tabstop` `vim_keys` と、まだ無い `textwidth` を含む）と、v6 で足した鍵の
+// 公開前の古い名前は全体を拒む（v8 の読みは 1.4.0 と同じ厳しさ・#2457）。
 void verify_refused_keys(Expect expect)
 {
-    for (const auto extra : {"later_key=1\n", "tabstop=4\n", "textwidth=80\n", "list=on\n",
-                             "indent_guide_colors=6\n", "indent_guide_active=off\n"})
+    for (const auto extra :
+         {"later_key=1\n", "tabstop=4\n", "tabstop=8\n", "vim_keys=ask\n", "vim_keys=vim\n",
+          "textwidth=80\n", "list=on\n", "indent_guide_colors=6\n", "indent_guide_active=off\n"})
     {
         const auto refused =
             decode_settings(std::string(released_v8_settings) + extra, SettingsVersion::v8);
@@ -126,7 +129,8 @@ void verify_refused_values(Expect expect)
     }
 }
 
-// 版の取り違え: 1.4.0 の v8 を v7 として読まず、1.3.0 の v7 を v8 として読まない。
+// 版の取り違え: 1.4.0 の v8 を v7 としても v9 としても読まず、1.3.0 の v7 と v9 を v8
+// として読まない （#2457）。
 void verify_versions_kept_apart(Expect expect)
 {
     const auto as_v7 = decode_settings(released_v8_settings, SettingsVersion::v7);
@@ -134,6 +138,11 @@ void verify_versions_kept_apart(Expect expect)
     expect(!as_v7 && as_v7.error() == SettingsFailure::unsupported_version && !v7_as_v8 &&
                v7_as_v8.error() == SettingsFailure::unsupported_version,
            "the 1.4.0 v8 is not read as v7 and the 1.3.0 v7 is not read as v8");
+    const auto as_v9 = decode_settings(released_v8_settings, SettingsVersion::v9);
+    const auto v9_as_v8 = decode_settings(v8_as_v9(released_v8_settings), SettingsVersion::v8);
+    expect(!as_v9 && as_v9.error() == SettingsFailure::unsupported_version && !v9_as_v8 &&
+               v9_as_v8.error() == SettingsFailure::unsupported_version,
+           "the 1.4.0 v8 is not read as v9 and a v9 is not read as v8");
 }
 
 // 後から足した 20 の鍵の行をどれか 1 つ外すと、その欄だけが既定になり、ほかの値は見本のまま。
@@ -163,7 +172,7 @@ void verify_emmet_names(Expect expect, const EditorSettings &released)
     EditorSettings chosen = core::feature_set(released, EditorFeature::emmet, false);
     chosen = core::feature_set(std::move(chosen), EditorFeature::emmet_strict, true);
     const std::string written = encode_settings(chosen);
-    const auto back = decode_settings(written, SettingsVersion::v8);
+    const auto back = decode_settings(written, SettingsVersion::v9);
     expect(written.find("no_emmet,emmetstrict") != std::string::npos && back &&
                core::same_settings(back.value(), chosen) &&
                !core::feature_enabled(back.value(), EditorFeature::emmet) &&
@@ -178,13 +187,13 @@ void verify_close_tag_name(Expect expect, const EditorSettings &released)
     using core::EditorFeature;
     const EditorSettings off = core::feature_set(released, EditorFeature::close_tag, false);
     const std::string written = encode_settings(off);
-    const auto back = decode_settings(written, SettingsVersion::v8);
+    const auto back = decode_settings(written, SettingsVersion::v9);
     expect(core::feature_enabled(released, EditorFeature::close_tag) &&
                encode_settings(released).find("closetag") == std::string::npos &&
                written.find("no_closetag") != std::string::npos && back &&
                core::same_settings(back.value(), off) &&
                !core::feature_enabled(back.value(), EditorFeature::close_tag),
-           "closetag is on by default and no_closetag goes through the features line of v8");
+           "closetag is on by default and no_closetag goes through the features line of v9");
 }
 
 // Emmet の鍵で広げる文書の `features=emmetjsx` `emmetvue` `emmetsvelte`（#2321 の段 2f・D177 の
@@ -246,8 +255,8 @@ void verify_released_v8_codec(Expect expect)
     const auto read = decode_settings(released_v8_settings, SettingsVersion::v8);
     expect(read && released_v8_values(read.value()),
            "the 1.4.0 settings.v8 is read with every value");
-    expect(read && encode_settings(read.value()) == released_v8_settings,
-           "the 1.4.0 settings.v8 is written back as the same bytes");
+    expect(read && encode_settings(read.value()) == v8_as_v9(released_v8_settings),
+           "the 1.4.0 settings.v8 is written back as its bytes in the v9 form");
     verify_refused_keys(expect);
     verify_refused_values(expect);
     verify_versions_kept_apart(expect);
