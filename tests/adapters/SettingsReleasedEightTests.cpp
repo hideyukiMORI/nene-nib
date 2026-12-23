@@ -208,7 +208,7 @@ void verify_emmet_language_names(Expect expect, const EditorSettings &released)
     changed = core::feature_set(std::move(changed), EditorFeature::emmet_svelte, false);
     const std::string kept = encode_settings(released);
     const std::string written = encode_settings(changed);
-    const auto back = decode_settings(written, SettingsVersion::v8);
+    const auto back = decode_settings(written, SettingsVersion::v9);
     expect(!core::feature_enabled(released, EditorFeature::emmet_jsx) &&
                core::feature_enabled(released, EditorFeature::emmet_vue) &&
                core::feature_enabled(released, EditorFeature::emmet_svelte) &&
@@ -219,7 +219,7 @@ void verify_emmet_language_names(Expect expect, const EditorSettings &released)
                written.find("no_emmetvue") != std::string::npos &&
                written.find("no_emmetsvelte") != std::string::npos && back &&
                core::same_settings(back.value(), changed),
-           "the Emmet language names go through the features line of v8 with their defaults");
+           "the Emmet language names go through the features line of v9 with their defaults");
 }
 
 } // namespace
