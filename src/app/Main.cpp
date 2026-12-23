@@ -245,7 +245,9 @@ auto reclaimed_settings_paths()
     auto paths = nenenib::adapters::win32::local_settings_paths();
     if (paths)
     {
-        nenenib::adapters::win32::reclaim_temporaries_beside(paths.value().current);
+        nenenib::adapters::win32::reclaim_temporaries_beside(
+            nenenib::adapters::win32::settings_path(
+                paths.value(), nenenib::adapters::win32::newest_settings_version));
     }
     return paths;
 }

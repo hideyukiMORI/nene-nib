@@ -3,24 +3,26 @@
 #include "FilePath.hpp"
 #include "SettingsVersion.hpp"
 
+#include "TextFailure.hpp"
+
+#include <array>
+#include <expected>
+#include <string_view>
+
 namespace nenenib::adapters::win32
 {
-// 版ごとの設定の経路。current は書く版（v8）、published は 1.3.0 が読み書きする v7、delivered
-// は 1.2.0 が読み書きする v6、shipped は 1.1.0 が読み書きする v5、released は 1.0.0 が読み書きする
-// v4、prior は v3、previous は v2、legacy は v1。古い版は新しい版が無いときだけ読む（ADR 0114・ADR
-// 0170 の 2026-11-16 の追補・ADR 0192 の 決定 1・ADR 0193 の 2026-11-24 の追補 2）。
+// 版ごとの設定の経路。添字は SettingsVersion の値（v1 が 0）で、引くのは settings_path の 1 本。
+// 書くのは newest_settings_version の経路だけで、古い版は新しい版が無いときだけ読む（ADR 0114・
+// ADR 0170 の 2026-11-16 と 2026-12-23 の追補・#2457）。
 struct SettingsPaths
 {
-    core::FilePath current;
-    core::FilePath published;
-    core::FilePath delivered;
-    core::FilePath shipped;
-    core::FilePath released;
-    core::FilePath prior;
-    core::FilePath previous;
-    core::FilePath legacy;
+    std::array<core::FilePath, settings_version_count> files;
 };
 
 [[nodiscard]] const core::FilePath &settings_path(const SettingsPaths &paths,
-                                                  SettingsVersion version) noexcept;
+                                                  SettingsVersion version);
+// 置き場の接頭辞（区切りまで含む）に版ごとのファイル名 `settings.v<版の字>` を足した経路の組。
+// どれかの経路が検証を通らなければ、その失敗。
+[[nodiscard]] std::expected<SettingsPaths, core::TextFailure>
+settings_paths_in(std::string_view folder);
 } // namespace nenenib::adapters::win32

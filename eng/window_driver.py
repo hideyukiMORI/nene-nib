@@ -253,13 +253,14 @@ def forget_session(environment: dict) -> bool:
     return deleted
 
 
-# settings.v8 の全部の鍵と、設定ファイルの無い起動と同じ値（ADR 0170 決定 3 と 2026-11-16・2026-12-09 の追補・#1041・
-# #1380・#1668・ADR 0192 の決定 1・ADR 0193 の決定 4 と 2026-11-24 の追補 2・ADR 0196 の 2026-12-09 の追補）。書くのは
-# 道具の profile だけで、利用者の本物の設定には書かない。製品は v8 → v7 → v6 → … の順に読むので、道具も v8 を書く（古い
-# 版を書くと、同じ profile に残った新しい版に負けて黙って効かない・#1780）。ただ 1 つ clipboard だけは製品の既定（unnamed）
-# と違う空（オフ）を書く: 道具が Vim の y d x を打っても施主の本物のクリップボードを書き換えない（ADR 0051 の 2026-12-09 の
-# 追補の 4）。
-SETTINGS_DEFAULTS = (("version", "8"), ("colorscheme", "system"),
+# settings.v9 の全部の鍵と、設定ファイルの無い起動と同じ値（ADR 0170 決定 3 と 2026-11-16・2026-12-09・2026-12-23 の
+# 追補・#1041・#1380・#1668・ADR 0192 の決定 1・ADR 0193 の決定 4 と 2026-11-24 の追補 2・ADR 0196 の 2026-12-09 の追補・
+# #2457）。書くのは道具の profile だけで、利用者の本物の設定には書かない。製品は v9 → v8 → v7 → … の順に読むので、道具も
+# v9 を書く（古い版を書くと、同じ profile に残った新しい版に負けて黙って効かない・#1780）。製品の既定と違う値は 2 つ:
+# clipboard は空（オフ）を書く: 道具が Vim の y d x を打っても施主の本物のクリップボードを書き換えない（ADR 0051 の
+# 2026-12-09 の追補の 4）。vim_keys は vim を書く: Vim のモードを初めてオンにしたときの問い（後の段・D170）が道具の鍵の
+# 検査を止めないように、答えた後の profile で起こす（#2457）。
+SETTINGS_DEFAULTS = (("version", "9"), ("colorscheme", "system"),
                         ("font_family", "Cascadia Code"), ("font_size", "13.5"), ("guide", "on"),
                         ("wrap", "on"), ("ui_language", "system"), ("lsp", "off"),
                         ("explorer", "off"), ("root", ""), ("features", ""),
@@ -273,15 +274,16 @@ SETTINGS_DEFAULTS = (("version", "8"), ("colorscheme", "system"),
                         ("list_eol", "on"), ("list_tab", "on"), ("list_wide_space", "on"),
                         ("list_space", "trail"), ("shiftwidth", "8"), ("expandtab", "off"),
                         ("shiftround", "off"), ("softtabstop", "0"), ("smartindent", "off"),
-                        ("whichwrap", "b,s"), ("clipboard", ""))
+                        ("whichwrap", "b,s"), ("clipboard", ""), ("tabstop", "8"),
+                        ("vim_keys", "vim"))
 
 
 # 製品が今の版で読み書きする設定ファイルの名前。道具が設定の置き場を決めるのはここと settings_path
-# の 1 か所で、版が上がったとき（settings.v5・#1668・settings.v6・#1933・settings.v7・#1977・settings.v8・#1991）はこの名前だけを
-# 直す（#1784）。道具は今の版の 1 つだけを書くので、v7 を読まない exe（1.2.0 と #1977 より前の main）を道具で動かすと
+# の 1 か所で、版が上がったとき（settings.v5・#1668・settings.v6・#1933・settings.v7・#1977・settings.v8・#1991・
+# settings.v9・#2457）はこの名前だけを直す（#1784）。道具は今の版の 1 つだけを書くので、v7 を読まない exe（1.2.0 と #1977 より前の main）を道具で動かすと
 # 書いた設定は効かず既定のまま動く（minimap・lsp のベンチや verify-settings.py。古い exe を測る道具は
 # 今は無いので直さない・ADR 0192 の限界・#1956 の R5）。
-SETTINGS_FILE = "settings.v8"
+SETTINGS_FILE = "settings.v9"
 
 
 def settings_path(environment: dict) -> Path:
@@ -355,7 +357,7 @@ def await_text(path: Path, expected: str, seconds: float = 5.0) -> str | None:
 
 def write_settings(environment: dict, changed: dict[str, str] | None = None,
                    lsp_commands: dict[str, str] | None = None) -> Path:
-    """Write NeNeNib/settings.v8 of the tool profile the environment names; return its path.
+    """Write NeNeNib/settings.v9 of the tool profile the environment names; return its path.
 
     Every fixed key is written with the value an editor without a settings file uses, except the
     ones named in changed; lsp_commands adds one lsp.<language>.command line per language (ADR
@@ -370,7 +372,7 @@ def write_settings(environment: dict, changed: dict[str, str] | None = None,
     fields = dict(SETTINGS_DEFAULTS)
     unknown = set(changed or {}) - set(fields)
     if unknown:
-        raise AssertionError(f"settings.v8 has no key {sorted(unknown)}")
+        raise AssertionError(f"settings.v9 has no key {sorted(unknown)}")
     fields.update(changed or {})
     lines = [f"{key}={value}" for key, value in fields.items()]
     lines += [f"lsp.{language}.command={command}"
@@ -441,44 +443,63 @@ def refuse_bare(window) -> None:
                              "settings file, so Vim's y d x would write the real clipboard")
 
 
+def settings_files(environment: dict, versions: str = "1-9") -> list[Path]:
+    """The settings files (settings.v<N> and their .lock) of the tool profile, for N in versions."""
+    folder = settings_path(environment).parent
+    return sorted(path for pattern in (f"settings.v[{versions}]", f"settings.v[{versions}].lock")
+                  for path in folder.glob(pattern) if path.is_file())
+
+
+def clear_settings(environment: dict, versions: str, what: str | None) -> None:
+    """Delete the tool profile's settings.v<N> files and locks for N in versions (#2460 review).
+
+    The user's own profile is never cleared: with what named the start is refused, without it the
+    files are left alone (a start over the user's own profile writes nothing either).
+    """
+    own = os.environ.get("LOCALAPPDATA")
+    if own and os.path.normcase(os.path.abspath(environment["LOCALAPPDATA"])) == \
+            os.path.normcase(os.path.abspath(own)):
+        if what is None:
+            return
+        raise AssertionError(f"{what} only starts a tool profile, not the user's own")
+    for path in settings_files(environment, versions):
+        path.unlink(missing_ok=True)
+
+
 def prepare_settings(environment: dict, bare_profile: bool, legacy_profile: bool = False) -> None:
     """Make the tool profile's settings fit the start (the design seat's ruling of 2026-12-10).
 
-    By default the profile holds settings.v8 with the clipboard shared off before the editor starts:
-    it is written with every key at the value of an editor without a settings file (clipboard
-    empty) when the profile has none, and a file the caller wrote (write_settings, or its own
-    bytes) is kept as long as it says clipboard= (empty). A profile holding only an older version
-    (settings.v1 ... v7) is refused: writing v8 would hide the version the check means to read, and
-    reading it would share the clipboard; such a check starts with legacy_profile.
-    bare_profile deletes this profile's settings.v8 instead and writes nothing, as the startup and
-    open benches measured without a settings file; nothing may send keys to that window.
+    By default the profile holds settings.v9 with the clipboard shared off before the editor starts.
+    The tool owns this profile, so the start first deletes every older version it holds
+    (settings.v1 ... v8 and their locks, the design seat's ruling on the #2460 review): a profile
+    kept from an older tool (out/speed/profile) neither stops the start nor hides under v9. Then
+    v9 is written with every key at the value of an editor without a settings file (clipboard
+    empty, vim_keys=vim) when the profile has none, and a file the caller wrote (write_settings,
+    or its own bytes) is kept as long as it says clipboard= (empty).
+    bare_profile deletes every settings file of this profile instead (settings.v1 ... v9 and their
+    locks) and writes nothing, as the startup and open benches are measured without a settings
+    file: a v8 left behind would otherwise be read and the bench would silently start with
+    settings. Nothing may send keys to that window.
     legacy_profile (the design seat's answer of 2026-12-10) is for the checks that read an older
     version on purpose (verify-settings --only unchanged-size, verify-user-themes --only
-    saved-error): the profile must hold an older settings.v1 ... v7 and no settings.v8, and nothing
-    is written. An older version reads with the clipboard shared, and no version stores the edit
-    mode, so the window starts in the ordinary mode where the clipboard is not shared; such a check
-    must not switch the window to Vim.
+    saved-error): the profile must hold an older settings.v1 ... v8 and no settings.v9, and nothing
+    is written or deleted. An older version reads with the clipboard shared, and no version stores
+    the edit mode, so the window starts in the ordinary mode where the clipboard is not shared;
+    such a check must not switch the window to Vim.
     """
     path = settings_path(environment)
     if bare_profile and legacy_profile:
         raise AssertionError("bare_profile and legacy_profile are different starts")
     if legacy_profile:
-        older = sorted(other.name for other in path.parent.glob("settings.v[1-7]"))
+        older = sorted(other.name for other in path.parent.glob("settings.v[1-8]"))
         if path.exists() or not older:
             raise AssertionError(f"legacy_profile needs an older settings file and no {SETTINGS_FILE}")
         return
     if bare_profile:
-        own = os.environ.get("LOCALAPPDATA")
-        if own and os.path.normcase(os.path.abspath(environment["LOCALAPPDATA"])) == \
-                os.path.normcase(os.path.abspath(own)):
-            raise AssertionError("bare_profile only starts a tool profile, not the user's own")
-        path.unlink(missing_ok=True)
+        clear_settings(environment, "1-9", "bare_profile")
         return
+    clear_settings(environment, "1-8", None)
     if not path.is_file():
-        older = sorted(other.name for other in path.parent.glob("settings.v[1-7]"))
-        if older:
-            raise AssertionError(f"the tool profile holds only {older}; writing {SETTINGS_FILE} "
-                                 "would hide it and reading it would share the clipboard")
         write_settings(environment)
         return
     shared = settings_fields(path, 0.0).get("clipboard")

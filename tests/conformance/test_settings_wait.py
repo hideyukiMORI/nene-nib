@@ -127,7 +127,11 @@ class ToolStartSettings(unittest.TestCase):
         fields = driver.settings_fields(self.path, 0.0)
         self.assertEqual(fields, dict(driver.SETTINGS_DEFAULTS))
         self.assertEqual(fields["clipboard"], "")
-        self.assertEqual(fields["version"], "8")
+        self.assertEqual(fields["version"], "9")
+        self.assertEqual(fields["tabstop"], "8")
+        # The tool answers the first question of the Vim mode ahead (#2457): its key checks never
+        # meet the question a later stage shows.
+        self.assertEqual(fields["vim_keys"], "vim")
 
     def test_a_file_the_caller_wrote_is_kept_when_it_shares_nothing(self):
         driver.write_settings(self.environment, {"features": "minimap"})
@@ -137,19 +141,40 @@ class ToolStartSettings(unittest.TestCase):
 
     def test_a_file_that_shares_the_clipboard_or_says_nothing_is_refused(self):
         self.path.parent.mkdir(parents=True)
-        for text in ("version=8\nclipboard=unnamed\n", "version=8\nfont_size=18\n"):
+        for text in ("version=9\nclipboard=unnamed\n", "version=9\nfont_size=18\n"):
             with self.subTest(text=text):
                 self.path.write_text(text, encoding="utf-8")
                 with self.assertRaises(AssertionError):
                     driver.prepare_settings(self.environment, False)
 
-    def test_a_profile_with_only_an_older_version_is_refused_and_left_alone(self):
-        older = self.path.parent / "settings.v1"
+    def test_a_tool_start_clears_the_older_versions_then_writes_v9(self):
+        # A profile kept from an older tool (out/speed/profile with the v8 of 1.4.0) neither stops
+        # the start nor hides under v9 (#2460 review).
+        self.path.parent.mkdir(parents=True)
+        for name, text in (("settings.v1", "version=1\nfont_size=40\n"),
+                           ("settings.v8", "version=8\nclipboard=\n"), ("settings.v8.lock", "")):
+            (self.path.parent / name).write_text(text, encoding="utf-8")
+        driver.prepare_settings(self.environment, False)
+        self.assertEqual(driver.settings_fields(self.path, 0.0), dict(driver.SETTINGS_DEFAULTS))
+        self.assertEqual(driver.settings_files(self.environment, "1-8"), [])
+
+    def test_a_tool_start_keeps_the_v9_it_holds_and_clears_the_rest(self):
+        driver.write_settings(self.environment, {"features": "minimap"})
+        before = self.path.read_bytes()
+        older = self.path.parent / "settings.v7"
+        older.write_text("version=7\n", encoding="utf-8")
+        driver.prepare_settings(self.environment, False)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertFalse(older.exists())
+
+    def test_a_tool_start_over_the_users_own_profile_deletes_nothing(self):
+        older = self.path.parent / "settings.v8"
         older.parent.mkdir(parents=True)
-        older.write_text("version=1\nfont_size=40\n", encoding="utf-8")
-        with self.assertRaises(AssertionError):
-            driver.prepare_settings(self.environment, False)
-        self.assertFalse(self.path.exists())
+        older.write_text("version=8\n", encoding="utf-8")
+        with patch.dict(driver.os.environ, {"LOCALAPPDATA": self.directory.name}):
+            with self.assertRaises(AssertionError):
+                driver.prepare_settings(self.environment, False)
+        self.assertTrue(older.exists())
 
     def test_bare_deletes_the_file_and_writes_nothing(self):
         driver.write_settings(self.environment)
@@ -157,6 +182,16 @@ class ToolStartSettings(unittest.TestCase):
         self.assertFalse(self.path.exists())
         driver.prepare_settings(self.environment, True)
         self.assertFalse(self.path.exists())
+
+    def test_bare_deletes_every_version_so_no_older_file_is_read(self):
+        driver.write_settings(self.environment)
+        for name in ("settings.v1", "settings.v8", "settings.v8.lock", "settings.v9.lock"):
+            (self.path.parent / name).write_text("version=8\n", encoding="utf-8")
+        keep = self.path.parent / "session.v2"
+        keep.write_text("version=2\n", encoding="utf-8")
+        driver.prepare_settings(self.environment, True)
+        self.assertEqual(driver.settings_files(self.environment), [])
+        self.assertTrue(keep.exists())
 
     def test_bare_refuses_the_users_own_profile(self):
         with patch.dict(driver.os.environ, {"LOCALAPPDATA": self.directory.name}):
@@ -171,12 +206,20 @@ class ToolStartSettings(unittest.TestCase):
         self.assertEqual(older.read_text(encoding="utf-8"), "version=1\nfont_size=40\n")
         self.assertFalse(self.path.exists())
 
-    def test_legacy_needs_an_older_version_and_no_v8_and_is_not_bare(self):
+    def test_legacy_starts_the_v8_of_1_4_0_untouched(self):
+        older = self.path.parent / "settings.v8"
+        older.parent.mkdir(parents=True)
+        older.write_text("version=8\nclipboard=\n", encoding="utf-8")
+        driver.prepare_settings(self.environment, False, True)
+        self.assertEqual(older.read_text(encoding="utf-8"), "version=8\nclipboard=\n")
+        self.assertFalse(self.path.exists())
+
+    def test_legacy_needs_an_older_version_and_no_v9_and_is_not_bare(self):
         with self.assertRaises(AssertionError):
             driver.prepare_settings(self.environment, False, True)
-        older = self.path.parent / "settings.v7"
+        older = self.path.parent / "settings.v8"
         older.parent.mkdir(parents=True)
-        older.write_text("version=7\n", encoding="utf-8")
+        older.write_text("version=8\n", encoding="utf-8")
         with self.assertRaises(AssertionError):
             driver.prepare_settings(self.environment, True, True)
         driver.write_settings(self.environment)

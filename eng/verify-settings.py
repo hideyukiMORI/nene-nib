@@ -159,9 +159,10 @@ def verify_font(executable: Path, environment: dict, output: Path) -> dict:
         stop(process)
     result["imeAtEnlargedSize"] = VIEW.verify_ime(executable, environment, appearance, output, 21.5)
     # A manually selected theme and family take the same startup settings path.
-    settings.write_text("version=8\ncolorscheme=neutral-light\nfont_family=Consolas\nfont_size=18\nguide=on\nwrap=on\n"
+    settings.write_text("version=9\ncolorscheme=neutral-light\nfont_family=Consolas\nfont_size=18\nguide=on\nwrap=on\n"
                         "ui_language=system\nlsp=off\nexplorer=off\nroot=\nfeatures=\n"
-                        "ignorecase=off\nsmartcase=off\nrelativenumber=off\nscrolloff=0\nclipboard=\n",
+                        "ignorecase=off\nsmartcase=off\nrelativenumber=off\nscrolloff=0\nclipboard=\n"
+                        "vim_keys=vim\n",
                         encoding="utf-8", newline="\n")
     process, window, _ = start(executable, environment)
     try:
