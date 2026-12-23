@@ -471,7 +471,7 @@ void verify_pure_line()
     {
         return core::emmet_tab_claim(core::EmmetTabRequest{earlier, before, true, "",
                                                            core::EmmetSyntax::html,
-                                                           core::MarkupPlace::text, false})
+                                                           core::MarkupPlace::text, false, false})
             .has_value();
     };
     const std::string far = "<p " + std::string(core::emmet_tab_backtrack_limit, 'x') + " ";

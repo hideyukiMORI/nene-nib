@@ -6,6 +6,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <span>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace nenenib::core
@@ -152,6 +156,74 @@ std::optional<MarkupPlace> markup_section_mark(std::string_view line) noexcept
         }
     }
     return mark;
+}
+
+namespace
+{
+// 区画のタグの名前を読む分（`</script` の 8 バイトと後ろの 1 字より長く取る）。
+constexpr std::size_t section_tag_window = 16;
+
+// piece 番目の片の at から、片をまたいで最大 length バイトを写す。
+[[nodiscard]] std::string section_tag_text(std::span<const std::string_view> segments,
+                                           std::size_t piece, std::size_t at, std::size_t length)
+{
+    std::string window;
+    for (; piece < segments.size() && window.size() < length; ++piece)
+    {
+        window.append(segments[piece].substr(at, length - window.size()));
+        at = 0;
+    }
+    return window;
+}
+} // namespace
+
+namespace
+{
+// piece 番目の片（頭は本文の start バイト目）の caret の手前で、最後の区画のタグの印。
+[[nodiscard]] std::optional<MarkupPlace>
+piece_section_mark(std::span<const std::string_view> segments, std::size_t piece, std::size_t start,
+                   std::size_t caret)
+{
+    const std::string_view segment =
+        segments[piece].substr(0, std::min(segments[piece].size(), caret - start));
+    for (std::size_t at = segment.rfind('<'); at != std::string_view::npos;
+         at = at == 0 ? std::string_view::npos : segment.rfind('<', at - 1))
+    {
+        const std::size_t length = std::min(section_tag_window, caret - (start + at));
+        const std::string tag = section_tag_text(segments, piece, at, length);
+        const auto mark = markup_section_mark(std::string_view{tag}.substr(0, tag.find('<', 1)));
+        if (mark.has_value())
+        {
+            return mark;
+        }
+    }
+    return std::nullopt;
+}
+} // namespace
+
+MarkupPlace markup_section_place(std::span<const std::string_view> segments, std::size_t caret)
+{
+    std::size_t piece = 0;
+    std::size_t start = 0;
+    while (piece + 1 < segments.size() && start + segments[piece].size() < caret)
+    {
+        start += segments[piece].size();
+        ++piece;
+    }
+    for (std::size_t left = std::min(piece + 1, segments.size()); left > 0; --left)
+    {
+        const std::size_t at = left - 1;
+        if (at < piece)
+        {
+            start -= segments[at].size();
+        }
+        const auto mark = piece_section_mark(segments, at, start, caret);
+        if (mark.has_value())
+        {
+            return mark.value();
+        }
+    }
+    return MarkupPlace::text;
 }
 
 MarkupPlace markup_place_of(Language language, const LexState &state) noexcept

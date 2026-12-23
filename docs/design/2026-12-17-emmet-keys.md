@@ -346,7 +346,7 @@ VS Code と違う所（Nib に同じ木が無い・機能が無いための差�
 | **2c** Vim の `Ctrl+Y ,` | 窓が面の無い INSERT でも Ctrl+Y を送る・印 1 つ・録画中の知らせ・ADR 0019 の追補 | `<C-y>,` で広がる・`imap <C-y>x` が勝つ・`inoremap ,, …` の `,` は直前が Ctrl+Y のときだけ Emmet・録画と再生で `,` が入る・`u` の 1 回で戻る | `--emmet` の controller の筋・ui の純関数 `vim_completion_key` の表・oracle と fuzz は不変 |
 | **2d** 選択を包む | F1 の操作「Emmet で包む」: 選択の上で省略記法を 1 行の入力行で聞き（名前の変更と同じ入力行・ADR 0194 の決定 7）、Enter で包む。`ul>li*` は行ごと。Vim は VISUAL から（NORMAL / INSERT では知らせ） | `ul>li*` で 3 行が 3 つの `<li>`・`div` で 1 つに包む・undo 1 回 | `--emmet`（上流の `wrap` の出力を期待値に） |
 | **2e** 記法の残り | `@-` `@N` `@-N`（番号の向きと始まり・#2426 で `@^` も）。`href` の自動（上流の `markup.href`）は、上流 2.4.11 を実測すると `{}` の文字は見ず包む文字（wrap）だけを見るので、**段 2d へ移した**（2026-12-22・ADR 0201 の段 2e の追補の 5） | 上流 2.4.11 の出力と同じ | `--emmet` の表に上流の出力を足す |
-| **2f** JSX / TSX / Vue / Svelte | 出力の形 `jsx`（`className` `htmlFor`・`<br />`・`{}` の扱い）・Vue と Svelte は HTML の形でテンプレートの部分だけ・スイッチ（問い 3） | 上流の `jsx` の出力と同じ・JS のコードの中の Tab は化けない | `--emmet` と線の表の JSX の行（#2446 で入れた・JSX の Tab の線は D184 で VS Code と同じ・`<br />` は VS Code の xhtml の設定に合わせた・ADR 0201 の 2026-12-23 の追補） |
+| **2f** JSX / TSX / Vue / Svelte | 出力の形 `jsx`（`className` `htmlFor`・`<br />`・`{}` の扱い）・Vue と Svelte は HTML の形でテンプレートの部分だけ・スイッチ（問い 3） | 上流の `jsx` の出力と同じ・JSX の Tab は VS Code と同じ所で広げる（D184・コードの中も広げ、`emmetstrict` なら行頭と `>` の直後だけ）・Vue と Svelte の `<script>` `<style>` の中と Svelte の `{式}` の Tab は化けない | `--emmet` と線の表の JSX の行（#2446 で入れた・JSX の Tab の線は D184 で VS Code と同じ・`<br />` は VS Code の xhtml の設定に合わせた・ADR 0201 の 2026-12-23 の追補） |
 
 - 2a を先にするのは、鍵で広げた後に Tab が次の跳び先へ行かないと、`<li>` の中で Tab が字になって使いにくいから。2a は鍵を足さない（F1 の道だけ）ので、取り合いの表に触れない。
 - #2147 の B（鍵の行き先の純関数 1 本）は 2b の前に入れられれば 2b はそこへ 1 行足すだけになる。間に合わなければ 2b は今の形（`accept(ShiftIndent)` の並び）に 1 段足し、#2147 で畳む。どちらでも順は 2 章の表のまま。

@@ -72,7 +72,7 @@ using UpstreamCase = std::tuple<std::string_view, core::EmmetSyntax, std::string
 // jsx の形（class → className・for → htmlFor・続けた印 `..a` → styleName={styles.a}・`.{式}`
 // `#{式}`・部品の名前 `Foo.Bar`・空要素の ` />`）。真偽の印の別名（`select:d` `button:disabled`）は
 // html と同じく断る（段 1 の限界）。
-constexpr std::array<UpstreamCase, 86> jsx_cases{{
+constexpr std::array<UpstreamCase, 91> jsx_cases{{
     {"div.foo", core::EmmetSyntax::jsx, "<div className=\"foo\">‹›</div>"},
     {"label[for=x]", core::EmmetSyntax::jsx, "<label htmlFor=\"x\">‹›</label>"},
     {"br", core::EmmetSyntax::jsx, "<br />‹›"},
@@ -166,6 +166,12 @@ constexpr std::array<UpstreamCase, 86> jsx_cases{{
     {"(header>nav)+main", core::EmmetSyntax::jsx,
      "<header>\n\t<nav>‹›</nav>\n</header>\n<main></main>"},
     {"p*2>{x$}", core::EmmetSyntax::jsx, "<p>x1</p>\n<p>x2</p>‹›"},
+    // 名前の無い印（レビューの 7）。
+    {"div..", core::EmmetSyntax::jsx, "<div styleName={‹›}></div>"},
+    {"div##", core::EmmetSyntax::jsx, "<div id={‹›}></div>"},
+    {"Foo.", core::EmmetSyntax::jsx, "<Foo className=\"‹›\"></Foo>"},
+    {"Foo.Bar.", core::EmmetSyntax::jsx, "<Foo.Bar className=\"‹›\"></Foo.Bar>"},
+    {"p..a..a", core::EmmetSyntax::jsx, "<p styleName={styles['a a']}>‹›</p>"},
 }};
 
 // 属性の値 `{式}`（上流の valueType `expression`）はどの形でも引用符の代わりに `{ }` で書く。
@@ -239,6 +245,15 @@ constexpr std::array section_cases{
     SectionCase{312, svelte_path, "<script>\n  let n = 0;\n  foo|\n</script>\n", indent, indent},
     SectionCase{313, svelte_path, "<style>\n  .box|\n", indent, indent},
     SectionCase{314, svelte_path, "<SCRIPT>\n</Script>\n<p>Use a|\n", expand, indent},
+    // Svelte の頭の `{` は式なので断る（jsx と同じ）。Vue の `{x}` は Vue の記法でないので html
+    // のまま。
+    SectionCase{315, svelte_path, "<p>{count}|\n", indent, indent},
+    SectionCase{316, svelte_path, "{x}|\n", indent, indent},
+    SectionCase{317, svelte_path, "<p>span{x}|\n", expand, expand},
+    SectionCase{309, vue_path, "<template>\n  <p>{x}|\n", expand, expand},
+    // 区画の印の行にマルチバイトの字がある（字の途中で `<` を探さない）。
+    SectionCase{318, svelte_path, "<p>日本語</p><script>\n// 名前\nul>li|\n", indent, indent},
+    SectionCase{319, svelte_path, "<script>// 名前</script><p>日本語 a|\n", expand, indent},
 };
 
 [[nodiscard]] std::string marked(const core::EmmetExpansion &expansion)
@@ -408,7 +423,7 @@ void verify_jsx_pure_line()
         [](std::string_view earlier, std::string_view before, core::EmmetSyntax syntax)
     {
         return core::emmet_tab_claim(core::EmmetTabRequest{earlier, before, true, "", syntax,
-                                                           core::MarkupPlace::text, false})
+                                                           core::MarkupPlace::text, false, false})
             .has_value();
     };
     expect(claims("", "foo", core::EmmetSyntax::html) &&
@@ -468,6 +483,38 @@ void verify_sections()
            "the section mark is the last script or style tag of the line");
 }
 
+// 区画のタグを数十行遡る・片をまたぐ・キャレットの手前だけを読む（core::markup_section_place・
+// 行を写さない）。
+void verify_far_sections()
+{
+    std::string lines;
+    for (int line = 0; line < 60; ++line)
+    {
+        lines += "  <p>line</p>\n";
+    }
+    const std::string far_template = "<template>\n" + lines + "  ul>li|\n";
+    expect(tabbed({}, vue_path, far_template) == listed(vue_path, far_template) &&
+               tabbed({}, vue_path, far_template) != tabbed({"no_emmet"}, vue_path, far_template) &&
+               tabbed({}, vue_path, "<script>\n" + lines + "  ul>li|\n") ==
+                   tabbed({"no_emmet"}, vue_path, "<script>\n" + lines + "  ul>li|\n"),
+           "the section is found sixty lines up");
+    const std::array<std::string_view, 3> split{"<p>x</p><scr", "ipt>\nlet a = 1;</sc",
+                                                "ript>\n<p>"};
+    const auto at = [&split](std::size_t piece, std::size_t offset)
+    {
+        std::size_t start = 0;
+        for (std::size_t before = 0; before < piece; ++before)
+        {
+            start += split.at(before).size();
+        }
+        return core::markup_section_place(split, start + offset);
+    };
+    expect(at(1, 6) == core::MarkupPlace::embedded && at(2, 9) == core::MarkupPlace::text &&
+               at(0, 12) == core::MarkupPlace::text && at(1, 2) == core::MarkupPlace::text &&
+               core::markup_section_place({}, 0) == core::MarkupPlace::text,
+           "the section tag is read across pieces and only before the caret");
+}
+
 // Vim の INSERT の `Ctrl+Y ,` も同じ鍵の言語の 1 本を読む（emmetjsx・emmetvue）。
 void verify_vim_key()
 {
@@ -487,8 +534,9 @@ void verify_vim_key()
     };
     expect(typed({"emmetjsx"}, tsx_path, "p.a\n") == "<p className=\"a\"></p>\n" &&
                typed({}, tsx_path, "p.a\n") == "p.a,\n" &&
-               typed({}, vue_path, "p.a\n") == "<p class=\"a\"></p>\n",
-           "Ctrl+Y , expands in TSX with emmetjsx and in Vue by default");
+               typed({}, vue_path, "p.a\n") == "<p class=\"a\"></p>\n" &&
+               typed({"no_emmetvue"}, vue_path, "p.a\n") == "p.a,\n",
+           "Ctrl+Y , expands in TSX with emmetjsx and in Vue by default, not with no_emmetvue");
 }
 } // namespace
 
@@ -501,6 +549,7 @@ void verify_emmet_jsx()
     verify_jsx_pure_line();
     verify_jsx_switches();
     verify_sections();
+    verify_far_sections();
     verify_vim_key();
 }
 } // namespace nenenib::tests

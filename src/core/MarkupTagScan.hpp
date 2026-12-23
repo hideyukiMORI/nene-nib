@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace nenenib::core
@@ -48,6 +49,14 @@ namespace nenenib::core
 // （名前は大小を問わず、後ろは空白・`>`・`/`・行の終わり）。どれも無ければ値なし。字句器の無い 2 つ
 // の言語で、Tab の Emmet がテンプレートの部分だけで広げるのに読む。
 [[nodiscard]] std::optional<MarkupPlace> markup_section_mark(std::string_view line) noexcept;
+
+// Vue・Svelte の文書の caret（本文の頭からのバイト）の所。caret の手前で最後の区画のタグ
+// （markup_section_mark の印）が embedded なら embedded、閉じかどれも無ければ text。segments は
+// 本文順の片（TextBuffer::segments）で、後ろから `<` を探し、`<` ごとに名前の分（最大 16 バイト・
+// 次の `<` の手前まで）だけを写す。行も巨大な行も写さず、文書の頭まで遡りの上限を持たない
+// （#2321 の段 2f のレビュー）。
+[[nodiscard]] MarkupPlace markup_section_place(std::span<const std::string_view> segments,
+                                               std::size_t caret);
 
 // 字句器の状態 → 場所。PHP は `?>` の外だけが HTML（中は plain の delimiter `php`・PHP の文字列と
 // コメントも中）。HTML と XML の行をまたぐ raw_string は `<script>` `<style>` の中身と CDATA。

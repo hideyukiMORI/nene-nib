@@ -132,9 +132,10 @@ namespace
 }
 
 // vscode-emmet-helper の `isAbbreviationValid` の HTML と XML と JSX の枝（JSX は頭の `{`
-// を許さず、
-// `{%` `{#` `{{` の断りを通らない・`jsxAbbreviationStartRegex`）。
-[[nodiscard]] bool abbreviation_valid(std::string_view abbreviation, EmmetSyntax syntax) noexcept
+// を許さず、`{%` `{#` `{{` の断りを通らない・`jsxAbbreviationStartRegex`）。brace_expression は
+// 頭の `{` が言語の式の文書（Svelte）で、jsx と同じ理由で頭の `{` を断る。
+[[nodiscard]] bool abbreviation_valid(std::string_view abbreviation, EmmetSyntax syntax,
+                                      bool brace_expression) noexcept
 {
     if (abbreviation.empty())
     {
@@ -150,7 +151,7 @@ namespace
         return false;
     }
     const char first = abbreviation.front();
-    return (is_letter(first) || contains(jsx ? ",!([#." : ",!([#.{", first)) &&
+    return (is_letter(first) || contains(jsx || brace_expression ? ",!([#." : ",!([#.{", first)) &&
            std::ranges::any_of(abbreviation, [](char letter)
                                { return is_letter(letter) || letter == ',' || letter == '.'; });
 }
@@ -295,7 +296,8 @@ std::optional<EmmetTabClaim> emmet_tab_claim(const EmmetTabRequest &request)
     }
     const auto claim = claimed_span(before, request.syntax);
     if (!claim.has_value() || (claim.value().replaced == 0 && !request.line_head) ||
-        !abbreviation_valid(before.substr(claim.value().abbreviation), request.syntax))
+        !abbreviation_valid(before.substr(claim.value().abbreviation), request.syntax,
+                            request.brace_expression))
     {
         return std::nullopt;
     }

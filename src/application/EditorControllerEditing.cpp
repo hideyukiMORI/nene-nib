@@ -419,9 +419,12 @@ using EmmetTabTake = std::pair<EmmetWindow, core::EmmetTabClaim>;
     const core::Offset line_end = text.line_end(line);
     const std::string after =
         text.text_range(caret, core::Offset{std::min(line_end.value, caret.value + 1)});
+    // Svelte の頭の `{` は式（`{count}`）なので、jsx と同じく頭が `{` の記法を断る（#2321 の段
+    // 2f のレビュー）。
+    const bool brace_expression = state.language() == core::Language::svelte;
     const auto claim = core::emmet_tab_claim(
         core::EmmetTabRequest{earlier, window.second, window.first == text.line_start(line).value,
-                              after, syntax, core::MarkupPlace::text, strict});
+                              after, syntax, core::MarkupPlace::text, strict, brace_expression});
     if (!claim.has_value())
     {
         return std::nullopt;

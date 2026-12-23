@@ -136,29 +136,14 @@ core::MarkupPlace EditorController::markup_place() const
 }
 
 // Vue・Svelte の文書のキャレットの所（#2321 の段 2f）。2 つの言語には字句器が無いので、キャレットの
-// 行の頭から上へ 1 行ずつ、最後の区画のタグ（core::markup_section_mark）を探す。`<script>`
-// `<style>` の中は embedded、それ以外（テンプレートとマークアップ）は text。Tab
-// の時だけ、安い断りの 後に呼ぶ。
+// 手前の最後の区画のタグを本文の片から後ろへ探す（core::markup_section_place・行を写さない）。
+// `<script>` `<style>` の中は embedded、それ以外（テンプレートとマークアップ）は text。呼ぶのは Tab
+// の Emmet（ShiftIndent と補完の面の Tab）の安い断りの後だけで、打鍵の道には載らない。
 core::MarkupPlace EditorController::markup_section_place() const
 {
     const core::TextBuffer &text = state_.text();
-    const core::Offset caret = state_.selection().caret;
-    core::LineNumber line = text.line_containing(caret);
-    std::string head = text.text_range(text.line_start(line), caret);
-    while (true)
-    {
-        const auto mark = core::markup_section_mark(head);
-        if (mark.has_value())
-        {
-            return mark.value();
-        }
-        if (line.value <= 1)
-        {
-            return core::MarkupPlace::text;
-        }
-        line = core::LineNumber{line.value - 1};
-        head = text.line_text(line);
-    }
+    const auto segments = text.segments();
+    return core::markup_section_place(segments, state_.selection().caret.value);
 }
 
 // 前方一致の行（core::completion_matches が列の頭に並べる）が 1 つだけで、それが打った名前と同じ
