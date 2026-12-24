@@ -1,6 +1,7 @@
-// scope `--ex-lines` の続き（#2084 #2343）。検索の番地の字面（parsed_ex_range）と、oracle の fixture に
-// できない物（報せの文言・検索の履歴・`:\/` が探す最後の検索の持ち方）を確かめる。行の答えと本文と
-// キャレットの正本は fixture（`ex-address-search-` `ex-address-semicolon-`）。
+// scope `--ex-lines` の続き（#2084 #2343）。検索の番地の字面（parsed_ex_range）と、oracle の
+// fixture に できない物（報せの文言・検索の履歴・`:\/`
+// が探す最後の検索の持ち方）を確かめる。行の答えと本文と キャレットの正本は
+// fixture（`ex-address-search-` `ex-address-semicolon-`）。
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
@@ -107,7 +108,8 @@ void verify_search_address_notices()
     auto &controller = editing.controller();
     expect(notice_of(controller, ":/<CR>") == "E35: No previous regular expression" &&
                notice_of(controller, ":\\/d<CR>") == "E35: No previous regular expression" &&
-               notice_of(controller, ":\\&d<CR>") == "E33: No previous substitute regular expression",
+               notice_of(controller, ":\\&d<CR>") ==
+                   "E33: No previous substitute regular expression",
            "nothing to search for is E35 and E33");
     expect(notice_of(controller, ":/zz/d<CR>") == "E486: Pattern not found: zz",
            "no match is E486");
@@ -116,11 +118,10 @@ void verify_search_address_notices()
                notice_of(controller, ":0;/one/<CR>").empty(),
            "a wrapped search says so, and :0; starts before the first line");
     vim_normal(controller, ":set nowrapscan<CR>");
-    expect(notice_of(controller, "3G:/two/<CR>") ==
-                   "E385: Search hit BOTTOM without match for: two" &&
-               notice_of(controller, ":?four?<CR>") ==
-                   "E384: Search hit TOP without match for: four",
-           "nowrapscan names the end it stopped at");
+    expect(
+        notice_of(controller, "3G:/two/<CR>") == "E385: Search hit BOTTOM without match for: two" &&
+            notice_of(controller, ":?four?<CR>") == "E384: Search hit TOP without match for: four",
+        "nowrapscan names the end it stopped at");
 }
 
 // 検索の行を開いて上を ups だけ押したときの入力（履歴の新しい方から）。
@@ -159,11 +160,11 @@ void verify_searched_and_substituted()
     const auto searched = of("a").with_line_offset(1);
     const auto first = of("b").as_substitute(searched.searched());
     const auto second = of("c").as_substitute(first.searched());
-    expect(second.searched().has_value() && second.searched().value().text() == "a" &&
-               second.searched().value().line_offset() == std::optional<std::int64_t>{1},
+    const auto behind = second.searched().value_or(of("none"));
+    expect(behind.text() == "a" && behind.line_offset() == std::optional<std::int64_t>{1},
            "substitutes in a row keep the one search before them");
-    expect(second.as_search().searched().value_or(of("none")).text() == "c",
-           "n turns the substitute pattern into the last search");
+    const auto repeated = second.as_search().searched().value_or(of("none"));
+    expect(repeated.text() == "c", "n turns the substitute pattern into the last search");
     expect(!of("b").as_substitute(std::nullopt).searched().has_value(),
            "a substitute alone leaves no last search");
     const auto recased = second.recased(core::VimPatternCase::ignore);
