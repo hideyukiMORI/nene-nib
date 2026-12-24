@@ -127,6 +127,7 @@ LineView VisualTextView::line_at(core::LineNumber number, std::optional<core::Of
     auto display = core::display_line(text);
     LineView result{number, std::move(text), std::move(display), core::no_selection_span(),
                     {},     std::nullopt};
+    result.tab_stop = state_.text().tab_stop();
     compose(result);
     result.left = offset_of(result) - state_.scroll().horizontal;
     return result;
@@ -151,6 +152,7 @@ LineView VisualTextView::giant_line(core::LineNumber number, const core::Virtual
     LineView result{number, std::move(shown), std::move(display), core::no_selection_span(),
                     {},     std::nullopt};
     result.window = window;
+    result.tab_stop = state_.text().tab_stop();
     compose(result);
     result.left = offset_of(result) - state_.scroll().horizontal;
     return result;
@@ -293,8 +295,8 @@ VisualTextView::SharedLine VisualTextView::shown(core::LineNumber number)
 TextLayoutRequest VisualTextView::request(const LineView &line) const
 {
     return TextLayoutRequest{
-        presented_text(line), layout_settings_, geometry_, core::DisplayForm::text, {},
-        line.window,          line.number};
+        presented_text(line), layout_settings_, geometry_,    core::DisplayForm::text, {},
+        line.window,          line.number,      line.tab_stop};
 }
 
 // 巨大な行は折り返さないので 1 画面行（ADR 0139 の決定 2）。行の全体を読まない。

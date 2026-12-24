@@ -1782,7 +1782,8 @@ void EditorController::accept(const PrintDocument &intent)
                  settings.font_family,
                  settings.font_size,
                  true,
-                 state_.text().line_count()};
+                 state_.text().line_count(),
+                 state_.text().tab_stop()};
     const auto outcome = ports_.print.print(job, intent.settings.value());
     if (outcome)
     {

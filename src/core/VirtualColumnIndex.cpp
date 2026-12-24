@@ -35,6 +35,8 @@ constexpr unsigned char continuation_mask = 0xC0;
 constexpr unsigned char continuation_bits = 0x80;
 
 using Measure = std::size_t VirtualColumnCursor::*;
+// 格子の 1 画面行の升の数（text の索引では 0）と、本文の Tab の幅。
+using Widths = std::pair<std::size_t, TabStop>;
 
 [[nodiscard]] constexpr VirtualColumnCursor zero_cursor() noexcept
 {
@@ -70,12 +72,6 @@ using Measure = std::size_t VirtualColumnCursor::*;
     return (static_cast<unsigned char>(value) & continuation_mask) == continuation_bits;
 }
 
-// column の次の Tab の止まり。止まりの値は column_advance の 1 本から読む（ADR 0034）。
-[[nodiscard]] std::size_t next_stop(std::size_t column) noexcept
-{
-    return column + column_advance(tab_character, column);
-}
-
 [[nodiscard]] std::ptrdiff_t signed_of(std::size_t value) noexcept
 {
     return static_cast<std::ptrdiff_t>(value);
@@ -93,9 +89,10 @@ using Measure = std::size_t VirtualColumnCursor::*;
 }
 
 // 1 文字ぶん state を進め、その文字が始まる升を返す（送りの規則は格子の 1 本・Grid.hpp）。
-std::size_t stepped(VirtualColumnCursor &state, char32_t value, std::size_t columns) noexcept
+std::size_t stepped(VirtualColumnCursor &state, char32_t value, Widths widths) noexcept
 {
-    const auto advance = column_advance(value, state.column);
+    const auto [columns, stop] = widths;
+    const auto advance = column_advance(value, state.column, stop);
     auto start = state.cell;
     if (value != tab_character && columns != 0)
     {
@@ -108,14 +105,14 @@ std::size_t stepped(VirtualColumnCursor &state, char32_t value, std::size_t colu
 }
 
 // bytes を歩いて state を進め、2 升以上の Tab 以外の表示（送りの対象）があったかを返す。
-bool walked(std::string_view bytes, VirtualColumnCursor &state, std::size_t columns) noexcept
+bool walked(std::string_view bytes, VirtualColumnCursor &state, Widths widths) noexcept
 {
     bool wide = false;
     for (std::size_t at = 0; at < bytes.size(); at = next_code_point(bytes, Offset{at}).value)
     {
         const char32_t value = code_point_at(bytes, Offset{at});
-        wide = wide || (value != tab_character && column_advance(value, 0) > 1);
-        static_cast<void>(stepped(state, value, columns));
+        wide = wide || (value != tab_character && column_advance(value, 0, widths.second) > 1);
+        static_cast<void>(stepped(state, value, widths));
     }
     return wide;
 }
@@ -128,7 +125,7 @@ bool walked(std::string_view bytes, VirtualColumnCursor &state, std::size_t colu
 // Tab と '\n' を含まない bytes を walked と同じに歩き、送りの対象があったかを返す。全部の
 // コードポイントが同じバイト数で同じ 1 以上の桁を伸ばすなら、そのバイト数と桁を chunk の
 // uniform_bytes と uniform_cells に書く（#1711）。一様でなければ 0 のまま。
-bool walked_uniform(std::string_view bytes, VirtualColumnCursor &state, std::size_t columns,
+bool walked_uniform(std::string_view bytes, VirtualColumnCursor &state, Widths widths,
                     VirtualColumnChunk &chunk) noexcept
 {
     bool wide = false;
@@ -139,12 +136,12 @@ bool walked_uniform(std::string_view bytes, VirtualColumnCursor &state, std::siz
     {
         const auto next = next_code_point(bytes, Offset{at}).value;
         const char32_t value = code_point_at(bytes, Offset{at});
-        const auto advance = column_advance(value, 0);
+        const auto advance = column_advance(value, 0, widths.second);
         wide = wide || advance > 1;
         unit = at == 0 ? next : unit;
         cells = at == 0 ? advance : cells;
         uniform = uniform && next - at == unit && advance == cells;
-        static_cast<void>(stepped(state, value, columns));
+        static_cast<void>(stepped(state, value, widths));
         at = next;
     }
     if (uniform && cells > 0)
@@ -156,20 +153,20 @@ bool walked_uniform(std::string_view bytes, VirtualColumnCursor &state, std::siz
 }
 
 // '\n' を含まず plain でもない塊の要約。最初の Tab の手前と後ろを分けて歩く。
-void summarize_line_part(VirtualColumnChunk &chunk, std::string_view bytes, std::size_t columns)
+void summarize_line_part(VirtualColumnChunk &chunk, std::string_view bytes, Widths widths)
 {
     auto state = start_of(chunk);
     const auto first_tab = bytes.find('\t');
     chunk.wide = first_tab == std::string_view::npos
-                     ? walked_uniform(bytes, state, columns, chunk)
-                     : walked(bytes.substr(0, first_tab), state, columns);
+                     ? walked_uniform(bytes, state, widths, chunk)
+                     : walked(bytes.substr(0, first_tab), state, widths);
     chunk.lead = state.column - chunk.column;
     if (first_tab != std::string_view::npos)
     {
         chunk.tab = true;
-        static_cast<void>(stepped(state, tab_character, columns));
+        static_cast<void>(stepped(state, tab_character, widths));
         const auto after_tab = state.column;
-        chunk.wide = walked(bytes.substr(first_tab + 1), state, columns) || chunk.wide;
+        chunk.wide = walked(bytes.substr(first_tab + 1), state, widths) || chunk.wide;
         chunk.rest = state.column - after_tab;
     }
     chunk.padding = (state.cell - chunk.cell) - (state.column - chunk.column);
@@ -180,7 +177,7 @@ void summarize_line_part(VirtualColumnChunk &chunk, std::string_view bytes, std:
 // 後ろだけを歩く（そこより前の桁は次の塊に効かない）。plain の塊は歩かず長さから決める。
 // line は呼ぶ側が付ける。
 [[nodiscard]] VirtualColumnChunk summarized(std::string_view bytes, std::size_t start,
-                                            VirtualColumnCursor state, std::size_t columns)
+                                            VirtualColumnCursor state, Widths widths)
 {
     VirtualColumnChunk chunk{};
     chunk.start = start;
@@ -202,11 +199,11 @@ void summarize_line_part(VirtualColumnChunk &chunk, std::string_view bytes, std:
     }
     if (chunk.line_breaks == 0)
     {
-        summarize_line_part(chunk, bytes, columns);
+        summarize_line_part(chunk, bytes, widths);
         return chunk;
     }
     auto tail = zero_cursor();
-    static_cast<void>(walked(tail_bytes, tail, columns));
+    static_cast<void>(walked(tail_bytes, tail, widths));
     chunk.resets = true;
     chunk.rest = tail.column;
     chunk.tail_cell = tail.cell;
@@ -215,28 +212,29 @@ void summarize_line_part(VirtualColumnChunk &chunk, std::string_view bytes, std:
 }
 
 // 塊の終わりの累積。塊を読まずに要約から足す（Tab の余りは最初の Tab で補正する）。
-[[nodiscard]] VirtualColumnCursor end_of(const VirtualColumnChunk &chunk) noexcept
+[[nodiscard]] VirtualColumnCursor end_of(const VirtualColumnChunk &chunk, TabStop stop) noexcept
 {
     if (chunk.resets)
     {
         return VirtualColumnCursor{chunk.rest, chunk.tail_cell, 0, chunk.code_points, 0};
     }
-    const auto column =
-        chunk.tab ? next_stop(chunk.column + chunk.lead) + chunk.rest : chunk.column + chunk.lead;
+    const auto lead = chunk.column + chunk.lead;
+    const auto column = chunk.tab ? lead + stop.advance(lead) + chunk.rest : lead;
     return VirtualColumnCursor{column, chunk.cell + (column - chunk.column) + chunk.padding, 0,
                                chunk.code_point + chunk.code_points, 0};
 }
 
-// 始まりが変わった塊の送りの空きを読み直す必要があるか。空きは桁の 8 の余りと升の columns の
-// 余りだけで決まり、送りの対象が無い塊では 0 のまま。
+// 始まりが変わった塊の送りの空きを読み直す必要があるか。空きは桁の Tab の幅の余りと升の
+// columns の余りだけで決まり、送りの対象が無い塊では 0 のまま。
 [[nodiscard]] bool needs_rescan(const VirtualColumnChunk &chunk, VirtualColumnCursor state,
-                                std::size_t columns) noexcept
+                                Widths widths) noexcept
 {
+    const auto [columns, stop] = widths;
     if (columns == 0 || !chunk.wide || chunk.resets)
     {
         return false;
     }
-    return state.column % vim_tab_stop != chunk.column % vim_tab_stop ||
+    return stop.advance(state.column) != stop.advance(chunk.column) ||
            state.cell % columns != chunk.cell % columns;
 }
 
@@ -276,9 +274,14 @@ void summarize_line_part(VirtualColumnChunk &chunk, std::string_view bytes, std:
 }
 } // namespace
 
-VirtualColumnCursor chunk_end(const VirtualColumnChunk &chunk) noexcept
+VirtualColumnCursor chunk_end(const VirtualColumnChunk &chunk, TabStop stop) noexcept
 {
-    return end_of(chunk);
+    return end_of(chunk, stop);
+}
+
+VirtualColumnIndex::VirtualColumnIndex(std::size_t columns, TabStop stop) noexcept
+    : columns_(columns), stop_(stop)
+{
 }
 
 VirtualColumnIndex VirtualColumnIndex::from_text(const TextBuffer &text)
@@ -293,8 +296,7 @@ VirtualColumnIndex VirtualColumnIndex::for_grid(const TextBuffer &text, std::siz
 
 VirtualColumnIndex VirtualColumnIndex::built(const TextBuffer &text, std::size_t columns)
 {
-    VirtualColumnIndex index;
-    index.columns_ = columns;
+    VirtualColumnIndex index(columns, text.tab_stop());
     index.chunks_.reserve((text.size_bytes() / chunk_bytes) + 1);
     // 読んだばかりの本文は 1 本の piece なので写さずに読む（ADR 0140 の決定 4）。
     const auto segments = text.segments();
@@ -306,7 +308,8 @@ VirtualColumnIndex VirtualColumnIndex::built(const TextBuffer &text, std::size_t
         const auto bytes =
             window_of(text, segments, OffsetRange{Offset{start}, Offset{stop}}, copied);
         const auto cut = cut_point(bytes, chunk_bytes);
-        auto chunk = summarized(bytes.substr(0, cut), start, index.end_state(), columns);
+        auto chunk = summarized(bytes.substr(0, cut), start, index.end_state(),
+                                Widths{columns, text.tab_stop()});
         chunk.line = index.end_line();
         index.chunks_.push_back(chunk);
         start += cut;
@@ -317,7 +320,7 @@ VirtualColumnIndex VirtualColumnIndex::built(const TextBuffer &text, std::size_t
 
 VirtualColumnCursor VirtualColumnIndex::end_state() const noexcept
 {
-    return chunks_.empty() ? zero_cursor() : end_of(chunks_.back());
+    return chunks_.empty() ? zero_cursor() : end_of(chunks_.back(), stop_);
 }
 
 std::size_t VirtualColumnIndex::end_line() const noexcept
@@ -335,7 +338,8 @@ void VirtualColumnIndex::append_cut(const TextBuffer &text, std::size_t begin, s
     while (from < view.size())
     {
         const auto cut = cut_point(view, from + target);
-        auto chunk = summarized(view.substr(from, cut - from), begin + from, end_state(), columns_);
+        auto chunk = summarized(view.substr(from, cut - from), begin + from, end_state(),
+                                Widths{columns_, stop_});
         chunk.line = end_line();
         chunks_.push_back(chunk);
         ++rebuilt_;
@@ -362,12 +366,12 @@ void VirtualColumnIndex::append_carried(const VirtualColumnIndex &old, std::size
         // 始まりが前と同じなら、ここから後ろの累積は変わらない（位置と行の数をずらすだけ）。
         settled = settled || (state.column == chunk.column && state.cell == chunk.cell &&
                               state.code_point == chunk.code_point);
-        if (!settled && needs_rescan(chunk, state, columns_))
+        if (!settled && needs_rescan(chunk, state, Widths{columns_, stop_}))
         {
             const auto bytes =
                 text.text_range(Offset{chunk.start}, Offset{chunk.start + chunk.bytes});
             const auto line = chunk.line;
-            chunk = summarized(bytes, chunk.start, state, columns_);
+            chunk = summarized(bytes, chunk.start, state, Widths{columns_, stop_});
             chunk.line = line;
             ++rebuilt_;
         }
@@ -375,7 +379,7 @@ void VirtualColumnIndex::append_carried(const VirtualColumnIndex &old, std::size
         chunk.cell = state.cell;
         chunk.code_point = state.code_point;
         chunks_.push_back(chunk);
-        state = end_of(chunk);
+        state = end_of(chunk, stop_);
     }
 }
 
@@ -399,8 +403,7 @@ VirtualColumnIndex VirtualColumnIndex::replaced(const TextBuffer &after, Offset 
         old_end += chunks_.at(last).bytes;
     }
     const auto new_end = old_end - removed + inserted.size();
-    VirtualColumnIndex result;
-    result.columns_ = columns_;
+    VirtualColumnIndex result(columns_, stop_);
     result.chunks_.reserve(chunks_.size() + (inserted.size() / chunk_bytes) + 1);
     result.chunks_.assign(chunks_.begin(), std::next(chunks_.begin(), signed_of(first)));
     result.append_cut(after, span_begin, new_end);
@@ -463,7 +466,7 @@ VirtualColumnCursor VirtualColumnIndex::cursor_at(const TextBuffer &text, Offset
     const auto bytes = text.text_range(Offset{from}, Offset{clamped});
     state.scanned = 1;
     state.copied = bytes.size();
-    static_cast<void>(walked(bytes, state, columns_));
+    static_cast<void>(walked(bytes, state, Widths{columns_, stop_}));
     return state;
 }
 
@@ -483,7 +486,8 @@ std::size_t VirtualColumnIndex::scanned_until(std::string_view bytes, VirtualCol
     for (std::size_t at = 0; at < bytes.size(); at = next_code_point(bytes, Offset{at}).value)
     {
         const auto before = state.*measure;
-        const auto cell = stepped(state, core::code_point_at(bytes, Offset{at}), columns_);
+        const auto cell =
+            stepped(state, core::code_point_at(bytes, Offset{at}), Widths{columns_, stop_});
         const auto begin = measure == &VirtualColumnCursor::cell ? cell : before;
         const auto end = state.*measure;
         if (end > begin && target < end)

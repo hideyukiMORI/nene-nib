@@ -204,15 +204,17 @@ void characters(Targets &out, const TextBuffer &text, LineNumber line,
     return kept;
 }
 
-// from バイト目の桁 column から to バイト目までの桁を足した桁（Tab・全角・幅 0 は
+// from バイト目の桁（と Tab の幅）から to バイト目までの桁を足した桁（Tab・全角・幅 0 は
 // column_advance）。
 [[nodiscard]] std::size_t advanced_column(std::string_view content, std::size_t from,
-                                          std::size_t column, std::size_t to) noexcept
+                                          std::pair<std::size_t, TabStop> origin,
+                                          std::size_t to) noexcept
 {
+    auto [column, stop] = origin;
     for (Offset at{from}; at.value < to && at.value < content.size();
          at = next_code_point(content, at))
     {
-        column += column_advance(code_point_at(content, at), column);
+        column += column_advance(code_point_at(content, at), column, stop);
     }
     return column;
 }
@@ -243,7 +245,7 @@ void characters(Targets &out, const TextBuffer &text, LineNumber line,
             walked = 0;
             column = 0;
         }
-        column = advanced_column(content, walked, column, target.value - start);
+        column = advanced_column(content, walked, {column, text.tab_stop()}, target.value - start);
         walked = target.value - start;
         columns.push_back(column);
     }
@@ -255,8 +257,8 @@ void characters(Targets &out, const TextBuffer &text, LineNumber line,
 {
     const LineNumber line = text.line_containing(caret);
     const std::string content = text.line_text(line);
-    return Origin{line.value,
-                  advanced_column(content, 0, 0, caret.value - text.line_start(line).value)};
+    return Origin{line.value, advanced_column(content, 0, {0, text.tab_stop()},
+                                              caret.value - text.line_start(line).value)};
 }
 
 // 前後両方の跳び先（s l）を（行の差・仮想桁の差）の辞書順に並べる（同じならキャレットより後ろが

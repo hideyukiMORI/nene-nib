@@ -75,16 +75,16 @@ core::MinimapRow MinimapCache::row_at(const core::TextBuffer &text, core::LineNu
     if (long_line)
     {
         state = core::LexState{};
-        return core::minimap_row(body, {});
+        return core::minimap_row(body, {}, text.tab_stop());
     }
     if (!source_.lexing)
     {
-        return core::minimap_row(body, {});
+        return core::minimap_row(body, {}, text.tab_stop());
     }
     ++lexed_;
     auto result = core::lex_line(source_.language, state, body);
     state = result.out;
-    return core::minimap_row(body, result.spans);
+    return core::minimap_row(body, result.spans, text.tab_stop());
 }
 
 void MinimapCache::rebuild(const core::TextBuffer &text, const MinimapSource &source,

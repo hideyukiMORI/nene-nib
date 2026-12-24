@@ -58,7 +58,7 @@ EditorSettings minimap_set(EditorSettings settings, bool shown)
     return feature_set(std::move(settings), EditorFeature::minimap, shown);
 }
 
-MinimapRow minimap_row(std::string_view line, std::span<const ColorSpan> colors)
+MinimapRow minimap_row(std::string_view line, std::span<const ColorSpan> colors, TabStop stop)
 {
     MinimapRow row;
     std::size_t column = 0;
@@ -68,7 +68,7 @@ MinimapRow minimap_row(std::string_view line, std::span<const ColorSpan> colors)
     while (at.value < line.size() && column < minimap_columns)
     {
         const char32_t value = code_point_at(line, at);
-        const std::size_t advance = column_advance(value, column);
+        const std::size_t advance = column_advance(value, column, stop);
         const auto role = role_at(colors, span, ordinal);
         if (!blank(value) && advance > 0)
         {

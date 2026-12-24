@@ -33,7 +33,7 @@ namespace
     {
         return std::nullopt;
     }
-    return core::indent_cells(line.text);
+    return core::indent_cells(line.text, text.tab_stop());
 }
 
 // line から上（upward）か下へ screen 行まで、最も近い空でない行の字下げ。
@@ -104,8 +104,8 @@ void mark_indent_guides(const EditorState &state, std::size_t screen, std::vecto
                            ? std::nullopt
                            : nearest_indent(text, lines.back().number, false, reach);
     const auto continued = core::continued_indents(cells, before, after);
-    const std::size_t step =
-        core::indent_guide_step(state.document().indent_unit, state.settings().indent_guide_width);
+    const std::size_t step = core::indent_guide_step(state.document().indent_unit, text.tab_stop(),
+                                                     state.settings().indent_guide_width);
     for (std::size_t index = 0; index < lines.size(); ++index)
     {
         LineView &line = lines.at(index);

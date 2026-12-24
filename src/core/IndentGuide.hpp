@@ -9,6 +9,7 @@
 #include "RainbowColors.hpp"
 #include "RgbColor.hpp"
 #include "SyntaxPalette.hpp"
+#include "TabStop.hpp"
 
 #include <array>
 #include <cstddef>
@@ -25,10 +26,10 @@ class TextBuffer;
 // インデントガイドの純関数（ADR 0193 の決定 5・7・9・#1975）。字下げの数え・段の幅の推し当て・
 // 空の行の続き・強める段の区間・虹の色はここの 1 本ずつで、application と renderer は呼ぶだけ。
 
-// 行頭の字下げの仮想桁（空白は 1 桁・Tab は次の vim_tab_stop の倍数まで・全角空白 U+3000
+// 行頭の字下げの仮想桁（空白は 1 桁・Tab は次の stop の倍数まで・全角空白 U+3000
 // は数えない・ Vim の get_indent_str と同じ規則・決定 7）。line
 // は行頭からの文字列で、字下げの後ろは読まない。
-[[nodiscard]] std::size_t indent_cells(std::string_view line) noexcept;
+[[nodiscard]] std::size_t indent_cells(std::string_view line, TabStop stop) noexcept;
 // 行頭の空白と Tab の列のバイト数。
 [[nodiscard]] std::size_t indent_bytes(std::string_view line) noexcept;
 // 空の行か（空・空白と Tab だけ・CRLF の行の終わりの `\r` も空白と同じに読む）。行の途中の孤立した
@@ -46,19 +47,20 @@ inline constexpr std::size_t indent_guess_bytes = std::size_t{64} * 1024;
 // 行を順に見て、Tab で始まる行は tab に 1 票、空白で始まる行が並ぶ所（一方が空白で始まり、どちらも
 // Tab で始まらない隣り合う空でない行・間の空の行は飛ばす）は字下げの差が 2 / 4 / 8 なら その差に
 // 1 票（差 6 などほかの差は票にしない）。tab の票が空白の票の和より多ければ tab、そうでなければ
-// 最も票の多い差（同数は小さい方）。票の和が 3 未満なら値なし。
+// 最も票の多い差（同数は小さい方）。票の和が 3 未満なら値なし。Tab の幅は本文から推し当てられない
+// ので、票の桁はいつも既定の幅（8）で数え、文書の Tab の幅に依らない（同じ本文なら同じ答え）。
 [[nodiscard]] std::optional<IndentUnit> guessed_indent_unit(std::string_view head) noexcept;
 // 本文の先頭 indent_guess_bytes を読んで推し当てる（開く道の 1 か所が呼ぶ・決定 7）。
 [[nodiscard]] std::optional<IndentUnit> guessed_indent_unit(const TextBuffer &text);
-// 段の幅の桁（tab は vim_tab_stop）。
-[[nodiscard]] std::size_t indent_unit_cells(IndentUnit unit) noexcept;
+// 段の幅の桁（tab は文書の Tab の幅 stop）。
+[[nodiscard]] std::size_t indent_unit_cells(IndentUnit unit, TabStop stop) noexcept;
 
 // 設定の段の幅（settings.v6 の `indent_guide_width`・`:set indentguidewidth=`）。2 / 4 / 8 だけ。
 [[nodiscard]] std::optional<std::uint8_t> indent_guide_width_of(std::string_view text) noexcept;
 // 設定の段の幅の段（2 → 4 → 8・端で止まる）。
 [[nodiscard]] std::uint8_t indent_guide_width_stepped(std::uint8_t width, bool forward) noexcept;
-// 文書の推し当てと設定から、ガイドに使う段の幅の桁。
-[[nodiscard]] std::size_t indent_guide_step(std::optional<IndentUnit> guessed,
+// 文書の推し当て（と文書の Tab の幅）と設定から、ガイドに使う段の幅の桁。
+[[nodiscard]] std::size_t indent_guide_step(std::optional<IndentUnit> guessed, TabStop stop,
                                             std::uint8_t width) noexcept;
 
 // 虹の色の数（settings.v6 の `indent_guide_color_count`・3〜6）。

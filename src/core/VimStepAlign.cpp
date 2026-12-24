@@ -65,20 +65,22 @@ constexpr std::size_t column_limit = std::size_t{1} << 31U;
 }
 
 // column 桁（0 始まり）から置いた text の終わりの桁。
-[[nodiscard]] std::size_t width_from(std::string_view text, std::size_t column) noexcept
+[[nodiscard]] std::size_t width_from(std::string_view text, std::size_t column,
+                                     TabStop stop) noexcept
 {
     for (std::size_t at = 0; at < text.size(); at = next_code_point(text, Offset{at}).value)
     {
-        column += column_advance(code_point_at(text, Offset{at}), column);
+        column += column_advance(code_point_at(text, Offset{at}), column, stop);
     }
     return column;
 }
 
 // `:ri` の本文に Tab があるときの字下げ（Vim の ex_align: 幅に収まるまで減らし、収まったら幅を
 // 超えない所まで増やす）。body は字下げの後ろの本文（末尾の空白を除いた）。
-[[nodiscard]] std::int64_t tab_fitted(std::string_view body, std::int64_t indent, std::size_t width)
+[[nodiscard]] std::int64_t tab_fitted(std::string_view body, std::int64_t indent, std::size_t width,
+                                      TabStop stop)
 {
-    while (indent > 0 && width_from(body, static_cast<std::size_t>(indent)) > width)
+    while (indent > 0 && width_from(body, static_cast<std::size_t>(indent), stop) > width)
     {
         --indent;
     }
@@ -86,7 +88,7 @@ constexpr std::size_t column_limit = std::size_t{1} << 31U;
     {
         return indent;
     }
-    while (width_from(body, static_cast<std::size_t>(indent) + 1) <= width)
+    while (width_from(body, static_cast<std::size_t>(indent) + 1, stop) <= width)
     {
         ++indent;
     }
@@ -94,10 +96,11 @@ constexpr std::size_t column_limit = std::size_t{1} << 31U;
 }
 
 // 行の新しい字下げの桁（Vim の ex_align）。`:ce` `:ri` は空の行と空白だけの行を飛ばす（値なし）。
-[[nodiscard]] std::optional<std::size_t> aligned_indent(std::string_view line, ExLineVerb verb,
-                                                        std::size_t columns)
+[[nodiscard]] std::optional<std::size_t> aligned_indent(std::string_view line,
+                                                        const ExLinesRequest &request, TabStop stop)
 {
-    const std::size_t width = std::min(columns, column_limit);
+    const std::size_t width = std::min(request.columns, column_limit);
+    const ExLineVerb verb = request.verb;
     if (verb == ExLineVerb::left_lines)
     {
         return width;
@@ -108,13 +111,13 @@ constexpr std::size_t column_limit = std::size_t{1} << 31U;
     {
         return std::nullopt;
     }
-    const std::size_t indent = width_from(line.substr(0, start), 0);
-    const auto length = static_cast<std::int64_t>(width_from(body, indent) - indent);
+    const std::size_t indent = width_from(line.substr(0, start), 0, stop);
+    const auto length = static_cast<std::int64_t>(width_from(body, indent, stop) - indent);
     const auto wide = static_cast<std::int64_t>(width);
     std::int64_t wanted = verb == ExLineVerb::center_lines ? (wide - length) / 2 : wide - length;
     if (verb == ExLineVerb::right_lines && body.find('\t') != std::string_view::npos)
     {
-        wanted = tab_fitted(body, wanted, width);
+        wanted = tab_fitted(body, wanted, width, stop);
     }
     return static_cast<std::size_t>(std::max<std::int64_t>(wanted, 0));
 }
@@ -123,7 +126,7 @@ constexpr std::size_t column_limit = std::size_t{1} << 31U;
 [[nodiscard]] std::optional<std::string>
 aligned_line(std::string_view line, const ExLinesRequest &request, const VimIndent &indent)
 {
-    const auto columns = aligned_indent(line, request.verb, request.columns);
+    const auto columns = aligned_indent(line, request, indent.tab_stop);
     if (!columns.has_value())
     {
         return std::nullopt;
@@ -145,7 +148,7 @@ using AlignPass = std::pair<std::vector<VimBlockEdit>, std::optional<std::size_t
     for (const std::size_t line : lines)
     {
         const std::string before = text.line_text(LineNumber{line});
-        const auto columns = aligned_indent(before, request.verb, request.columns);
+        const auto columns = aligned_indent(before, request, text.tab_stop());
         if (!columns.has_value())
         {
             continue;

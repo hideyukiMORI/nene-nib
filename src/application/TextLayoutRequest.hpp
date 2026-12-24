@@ -4,6 +4,7 @@
 #include "EditorSettings.hpp"
 #include "LineNumber.hpp"
 #include "LineWindow.hpp"
+#include "TabStop.hpp"
 #include "TextViewGeometry.hpp"
 
 #include <cstddef>
@@ -31,5 +32,9 @@ struct TextLayoutRequest
     // 描く前に作った layout を行ごとに最後の 1 本だけ残すための名札。
     // 名札の無い問いは今日どおり全体で 1 本だけ。
     std::optional<core::LineNumber> line{};
+    // 本文の Tab の幅（TextBuffer::tab_stop・ADR 0045 の 2026-12-24 の追補・#2463）。保持の鍵で、
+    // 書式の鍵ではない（幅の違う 2 つの文書を並べても書式を作り直さない）。本文でない文字
+    // （入力や題名）と 1 升の測りは Tab を持たないので既定のまま。
+    core::TabStop tab_stop = core::TabStop::standard();
 };
 } // namespace nenenib::application

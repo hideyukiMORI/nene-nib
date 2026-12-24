@@ -1237,8 +1237,14 @@ EditorController::screen_rows_of(const LineView &shown, const core::TextViewGeom
     {
         return 1;
     }
-    return ports_.text_layouts.rows(TextLayoutRequest{
-        presented_text(shown), settings, geometry, core::DisplayForm::text, {}, {}, shown.number});
+    return ports_.text_layouts.rows(TextLayoutRequest{presented_text(shown),
+                                                      settings,
+                                                      geometry,
+                                                      core::DisplayForm::text,
+                                                      {},
+                                                      {},
+                                                      shown.number,
+                                                      shown.tab_stop});
 }
 
 GridLineMarks EditorController::grid_marks(const PaneSource &source, core::LineNumber line,

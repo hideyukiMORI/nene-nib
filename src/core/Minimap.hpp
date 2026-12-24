@@ -54,9 +54,11 @@ inline constexpr std::int64_t minimap_face_contrast_tenths = 15;
 [[nodiscard]] EditorSettings minimap_set(EditorSettings settings, bool shown);
 
 // 1 行の塊の列（決定 3）。line は改行を含まない 1 行、colors はその行の構文の色の区間（桁は
-// code point の序数）。空白（U+0020・Tab・U+3000）は塊にせず、Tab は次の 8 の倍数まで進み、全角は
-// 2 桁。同じ役割で隣り合う文字は 1 つの塊にまとめ、minimap_columns 桁で切る。
-[[nodiscard]] MinimapRow minimap_row(std::string_view line, std::span<const ColorSpan> colors);
+// code point の序数）。空白（U+0020・Tab・U+3000）は塊にせず、Tab は次の stop
+// の倍数まで進み、全角は 2 桁。同じ役割で隣り合う文字は 1 つの塊にまとめ、minimap_columns
+// 桁で切る。
+[[nodiscard]] MinimapRow minimap_row(std::string_view line, std::span<const ColorSpan> colors,
+                                     TabStop stop);
 
 // 面の最上段に来る行（VS Code と同じ比例の送り）。文書が面に収まれば 1 行目。見えている最初の行
 // first_visible の位置の割合を、面に入りきらない行の範囲に写す（first_visible

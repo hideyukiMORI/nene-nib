@@ -63,6 +63,7 @@ constexpr std::string_view set_prefix = "set ";
 ExWindowState nibrc_window_of(const EditorSettings &settings, ExWindowState window)
 {
     window.indent = settings.indent;
+    window.local_indent = IndentOverride{};
     window.whichwrap = settings.whichwrap;
     return window;
 }

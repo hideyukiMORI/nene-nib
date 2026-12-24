@@ -2097,6 +2097,8 @@ class EditorController final
     // Vim が窓を決め直す option（`scrolloff` `wrap` `relativenumber` `hlsearch`）を置いた時点の
     // キャレットで追従を頼み、印を立てる（#1432・#1524）。
     void follow_window_setting();
+    [[nodiscard]] bool placed_ex_values(const core::ExResult &result);
+    void retabbed_width(const std::optional<core::ExLinesRequest> &lines);
     // IME の 3 つ（ADR 0014 の決定 3）。ComposeText と CancelComposition は本文にも履歴にも
     // 触らず、CommitText だけが既存の 1 本（replace / vim_step）を通って本文に入る。
     void accept(const ComposeText &intent);

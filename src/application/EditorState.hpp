@@ -148,11 +148,13 @@ class EditorState final
     // `:set language=` だけ（どちらも T1b）。
     [[nodiscard]] core::DisplayLanguage display_language() const noexcept;
     [[nodiscard]] EditorState with_display_language(core::DisplayLanguage language) const;
-    // Vim の字下げの値（'shiftwidth' 'expandtab' 'shiftround' 'smartindent'・#2088・ADR 0196）。
-    // 正本は設定の既定（EditorSettings.indent・settings.v8・ADR 0196 の 2026-12-09 の追補）で、
-    // 変えるのは設定を写す道（with_settings）だけ。読むのは engine の view を作る所・整形の値・F1
-    // の字下げの作り直し（retab_shift_columns）。
-    [[nodiscard]] const core::VimIndent &vim_indent() const noexcept;
+    // アクティブな文書に効く字下げの値（#2088・ADR 0196）。設定の既定（EditorSettings.indent・
+    // with_settings が写す）に文書の上書き（Document::indent_override・with_indent_override
+    // が置く）を 重ねた core::indent_for の答え（#2463）。text().tab_stop() はいつもこの値の
+    // tab_stop と同じ （fit_tab_stop の 1 か所が保つ）。読むのは engine の view
+    // を作る所・整形の値・F1 の字下げの作り直し（retab_shift_columns）。
+    [[nodiscard]] core::VimIndent vim_indent() const noexcept;
+    [[nodiscard]] EditorState with_indent_override(core::IndentOverride local) const;
     // 'whichwrap' の Vim の文字列（#2213）。正本は設定（EditorSettings.whichwrap）。engine の view
     // には設定を写したときに 1 回だけ解いた旗の組（vim_which_wrap_flags）を渡し、打鍵のたびに文字列
     // を読み直さない（レビュー n1）。
@@ -520,6 +522,14 @@ class EditorState final
     // もう 1 つの枠が tab を出していれば、アクティブの文書の先頭へ向け直す（決定
     // 5）。閉じたタブと、 本文が丸ごと替わるアクティブ（with_opened）の 2 か所。
     void restart_other_showing(AutosaveId tab);
+    // 本文の Tab の幅を文書に効く値に合わせる（#2463）。変えたら真。本文・文書・設定を置く道は
+    // どれも refresh_vim_text を通るので、呼ぶのはそこの 1 か所。
+    bool fit_tab_stop();
+    // 脇に置く束の本文の Tab の幅を、その文書に効く値に合わせる（分割の枠が束を読むので置くときに
+    // 済ませる）。
+    [[nodiscard]] DocumentState fitted(DocumentState bundle) const;
+    // 設定の既定の Tab の幅が変わった後に、幅の変わる束だけを置き直す（ほかは同じ参照のまま）。
+    void refit_parked();
     // vim_text_ を今のモード・旗・本文に合わせる（決定 7）。text_changed が偽で除くかどうかも
     // 変わらなければ作り直さない。
     void refresh_vim_text(bool text_changed);

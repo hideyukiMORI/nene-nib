@@ -68,8 +68,8 @@ namespace
 // 設定か窓の記憶に値を置くか。
 [[nodiscard]] bool places_value(const ExResult &result) noexcept
 {
-    const bool saved =
-        result.settings.has_value() || result.indent.has_value() || result.whichwrap.has_value();
+    const bool saved = result.settings.has_value() || result.indent.has_value() ||
+                       result.local_indent.has_value() || result.whichwrap.has_value();
     const bool remembered = result.highlight.has_value() || result.incsearch.has_value() ||
                             result.wrapscan.has_value() || result.restore_window.has_value() ||
                             result.joinspaces.has_value();
@@ -157,6 +157,7 @@ ExWindowState ex_window_of(const ExResult &result, ExWindowState window)
     {
         window.indent = result.indent.value();
     }
+    window.local_indent = result.local_indent.value_or(window.local_indent);
     if (result.whichwrap.has_value())
     {
         window.whichwrap = result.whichwrap.value();

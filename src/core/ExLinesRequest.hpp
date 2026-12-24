@@ -3,6 +3,7 @@
 #include "ExLineVerb.hpp"
 #include "ExRange.hpp"
 #include "ExSortOptions.hpp"
+#include "TabStop.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -19,8 +20,9 @@ namespace nenenib::core
 // で断る・大きすぎる数は size_t の最大に飽和）。 destination は `:m` `:t`
 // の行き先の番地（字面のまま・0 は 1 行目の上・無ければ engine が E16）、 bang は
 // `:j!`（空白を入れない）と `:pu!`（上へ）、amount は `:>` `:<` の段（打った `>` `<` の
-// 数）。`:[range]ret[ab][!] [8]`（#2231）は bang が `!`（空白だけの並びも Tab にする）で、range が
-// 空なら本文の全体（Vim の EX_DFLALL）。tabstop は変えないので、受ける数（0 と 8）は持たない。
+// 数）。`:[range]ret[ab][!] [N]`（#2231）は bang が `!`（空白だけの並びも Tab にする）で、range が
+// 空なら本文の全体（Vim の EX_DFLALL）。tab_stop は `:retab N` の N（無しと 0 は値なし・#2463）で、
+// 文書の Tab の幅を変えるのは controller。
 // `:[range]k{x}` `:[range]ma[rk] {x}`（#2320）は mark が置く名前（範囲の最後の行）。
 // `:[count]go[to] [count]` は count が打った回数（無ければ範囲の最後の番地・どちらも無ければ 1）。
 // `:[range]ce [width]` `:[range]ri [width]` `:[range]le [indent]` は columns が幅か字下げの桁
@@ -41,5 +43,6 @@ struct ExLinesRequest
     std::optional<char> mark = std::nullopt;
     std::size_t columns = 0;
     std::optional<ExSortOptions> sort = std::nullopt;
+    std::optional<TabStop> tab_stop = std::nullopt;
 };
 } // namespace nenenib::core

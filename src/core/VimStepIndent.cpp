@@ -57,7 +57,7 @@ constexpr char32_t caret_key = U'^';
 {
     const Offset start = text.line_start(line);
     const std::size_t blanks = leading_blank_bytes(text, start, text.line_end(line));
-    return indent_cells(text.text_range(start, Offset{start.value + blanks}));
+    return indent_cells(text.text_range(start, Offset{start.value + blanks}), text.tab_stop());
 }
 
 // [from, limit) が 'cinwords' の語で始まるか（Vim の cin_is_cinword・頭の空白は飛ばす）。
@@ -285,7 +285,8 @@ OpenedIndent opened_indent(const VimState &state, const VimEditorView &view, boo
     const Offset end = text.line_end(line);
     const Offset limit = splits ? view.selection.caret : end;
     const std::size_t blanks = leading_blank_bytes(text, start, limit);
-    std::size_t columns = indent_cells(text.text_range(start, Offset{start.value + blanks}));
+    std::size_t columns =
+        indent_cells(text.text_range(start, Offset{start.value + blanks}), text.tab_stop());
     if (columns == 0)
     {
         columns = state.indent_marks.second_line;
@@ -419,15 +420,14 @@ using ShiftSource = std::tuple<OffsetRange, std::string, std::string, std::size_
 // 1 文字ずつ桁を数え、target 桁を含む文字の頭で止まる。その頭が target より左なら空白を足して
 // target に揃える（足した字下げと、行頭からのバイト）。
 using IndentCaret = std::pair<std::string, std::size_t>;
-[[nodiscard]] IndentCaret caret_in_indent(std::string indent, std::size_t target)
+[[nodiscard]] IndentCaret caret_in_indent(std::string indent, std::size_t target, TabStop stop)
 {
     std::size_t column = 0;
     std::size_t at = 0;
     std::size_t start_column = 0;
     while (at < indent.size())
     {
-        const std::size_t width =
-            indent[at] == '\t' ? vim_tab_stop - column % vim_tab_stop : single_step;
+        const std::size_t width = indent[at] == '\t' ? stop.advance(column) : single_step;
         if (column + width > target)
         {
             break;
@@ -518,9 +518,11 @@ shifted_target(const VimEditorView &view, VimSpecialKey key, std::size_t columns
         const std::size_t landing = fresh.size() + (column - old_indent.size());
         return {std::move(fresh), landing};
     }
-    const std::size_t columns = indent_cells(old_indent);
-    const std::size_t distance = columns - indent_cells(old_indent.substr(0, column));
-    return caret_in_indent(std::move(fresh), moved > distance ? moved - distance : 0);
+    const std::size_t columns = indent_cells(old_indent, indent.tab_stop);
+    const std::size_t distance =
+        columns - indent_cells(old_indent.substr(0, column), indent.tab_stop);
+    return caret_in_indent(std::move(fresh), moved > distance ? moved - distance : 0,
+                           indent.tab_stop);
 }
 } // namespace
 
@@ -533,7 +535,7 @@ VimStep insert_shifted(const VimState &state, const VimEditorView &view, VimSpec
     const bool zeroing = zeroes_indent(state, view, key);
     const ShiftSource source = shift_source(text, caret, zeroing);
     const auto &[range, indent, middle, column] = source;
-    const std::size_t columns = indent_cells(indent);
+    const std::size_t columns = indent_cells(indent, text.tab_stop());
     const auto moved =
         zeroing ? std::optional<std::size_t>{0} : shifted_target(view, key, columns, indent.size());
     if (!moved.has_value())
