@@ -2,6 +2,7 @@
 
 #include "EmmetFailure.hpp"
 #include "EmmetNode.hpp"
+#include "EmmetSyntax.hpp"
 
 #include <cstddef>
 #include <expected>
@@ -22,6 +23,9 @@ inline constexpr std::size_t emmet_number_limit = 999'999'999'999'999;
 // `+`・上る `^`・回数 `*N`・組 `( )`・`#id`・`.class`・`[attr=value]`・`{text}`・番号 `$`
 // とその修飾 `@^-N`・閉じる印 `/`・逃が し `\x`（木には `\x`
 // のまま置く・EmmetEscape）。終わりの演算子（`div>`）と閉じない組（`(div`）は
-// 上流と同じく許す。読めない列（真偽の印 `[x.]` を含む）は unreadable。
-[[nodiscard]] std::expected<EmmetNode, EmmetFailure> emmet_parsed(std::string_view abbreviation);
+// 上流と同じく許す。読めない列（真偽の印 `[x.]` を含む）は unreadable。属性の値 `{式}` はどの形でも
+// 式として読む。syntax が jsx のときだけ、部品の名前 `Foo.Bar`・続けた印 `..a` `##a`・`.{式}`
+// `#{式}` を読む（上流の jsx.enabled・#2321 の段 2f）。別名の表の値は html として読む。
+[[nodiscard]] std::expected<EmmetNode, EmmetFailure> emmet_parsed(std::string_view abbreviation,
+                                                                  EmmetSyntax syntax);
 } // namespace nenenib::core

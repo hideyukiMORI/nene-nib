@@ -106,40 +106,33 @@ constexpr std::string_view off_prefix = "no_";
     case EditorFeature::emmet_strict:
     case EditorFeature::emmet_first:
     case EditorFeature::close_tag:
+    case EditorFeature::emmet_jsx:
+    case EditorFeature::emmet_vue:
+    case EditorFeature::emmet_svelte:
         return feature_cost(feature).default_on;
     }
     std::unreachable();
 }
 
-// 自分の鍵を持つ機能に値を置く（決定 3）。鍵を持たない機能は何もしない。
-void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexcept
+// 自分の鍵の真偽の欄（決定 3）。wrap と guide（真偽でない値）と鍵を持たない機能は値なし。
+[[nodiscard]] bool *own_flag(EditorSettings &settings, EditorFeature feature) noexcept
 {
     switch (feature)
     {
-    case EditorFeature::wrap:
-        settings.wrapping = on ? LineWrapping::wrap : LineWrapping::no_wrap;
-        return;
-    case EditorFeature::guide:
-        settings.guide = on ? GuideVisibility::shown : GuideVisibility::hidden;
-        return;
     case EditorFeature::autoindent:
-        settings.autoindent = on;
-        return;
+        return &settings.autoindent;
     case EditorFeature::explorer:
-        settings.explorer = on;
-        return;
+        return &settings.explorer;
     case EditorFeature::lsp:
-        settings.lsp = on;
-        return;
+        return &settings.lsp;
     case EditorFeature::caret_motion:
-        settings.caret_motion = on;
-        return;
+        return &settings.caret_motion;
     case EditorFeature::caret_sparks:
-        settings.caret_sparks = on;
-        return;
+        return &settings.caret_sparks;
     case EditorFeature::clipboard:
-        settings.clipboard_unnamed = on;
-        return;
+        return &settings.clipboard_unnamed;
+    case EditorFeature::wrap:
+    case EditorFeature::guide:
     case EditorFeature::matchparen:
     case EditorFeature::easymotion:
     case EditorFeature::minimap:
@@ -168,9 +161,30 @@ void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexc
     case EditorFeature::emmet_strict:
     case EditorFeature::emmet_first:
     case EditorFeature::close_tag:
-        return;
+    case EditorFeature::emmet_jsx:
+    case EditorFeature::emmet_vue:
+    case EditorFeature::emmet_svelte:
+        return nullptr;
     }
     std::unreachable();
+}
+
+// 自分の鍵を持つ機能に値を置く（決定 3）。鍵を持たない機能は何もしない。
+void own_key_set(EditorSettings &settings, EditorFeature feature, bool on) noexcept
+{
+    bool *flag = own_flag(settings, feature);
+    if (flag != nullptr)
+    {
+        *flag = on;
+    }
+    else if (feature == EditorFeature::wrap)
+    {
+        settings.wrapping = on ? LineWrapping::wrap : LineWrapping::no_wrap;
+    }
+    else if (feature == EditorFeature::guide)
+    {
+        settings.guide = on ? GuideVisibility::shown : GuideVisibility::hidden;
+    }
 }
 
 // `features=` の名前の列に置く（名前と `no_<名前>` を外し、既定と違うときだけ末尾に書く）。

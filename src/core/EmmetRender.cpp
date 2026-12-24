@@ -1,12 +1,15 @@
 #include "EmmetRender.hpp"
 
+#include "EmmetAttribute.hpp"
 #include "EmmetEscape.hpp"
 #include "EmmetOutput.hpp"
+#include "EmmetSyntax.hpp"
 #include "EmmetTags.hpp"
 #include "LspSnippet.hpp"
 #include "LspSnippetStop.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -290,17 +293,83 @@ void write_value(EmmetOutput &out, std::string_view text)
     out.field += largest.transform([](std::size_t index) { return index + 1; }).value_or(0);
 }
 
-// 属性を書く。値の無い真偽の属性は名前を値にし、ほかの値の無い属性は跳び先にする。
+// JavaScript の予約語（上流の reservedKeywords・`styles.for` と書かず `styles['for']` にする）。
+constexpr std::array<std::string_view, 27> reserved_keywords{
+    "for",    "while",    "of",    "async",  "await",  "const",  "let",        "var",  "continue",
+    "break",  "debugger", "do",    "export", "import", "in",     "instanceof", "new",  "return",
+    "switch", "this",     "throw", "try",    "catch",  "typeof", "void",       "with", "yield"};
+
+[[nodiscard]] constexpr bool is_key_start(char letter) noexcept
+{
+    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') || letter == '_' ||
+           letter == '$';
+}
+
+// `styles.name` と書ける名前か（上流の isPropKey: 予約語でなく `/^[a-zA-Z_$][\w_$]*$/`）。
+[[nodiscard]] bool is_property_key(std::string_view name) noexcept
+{
+    return !name.empty() && is_key_start(name.front()) &&
+           std::ranges::all_of(name, [](char letter)
+                               { return is_key_start(letter) || is_digit(letter); }) &&
+           !std::ranges::contains(reserved_keywords, name);
+}
+
+// jsx の属性の名前（上流の syntax `jsx` の markup.attributes: `class` → `className`・続けた印の
+// `class` → `styleName`・`for` → `htmlFor`）。
+[[nodiscard]] std::string_view jsx_name(const EmmetAttribute &attribute) noexcept
+{
+    if (attribute.name == "class")
+    {
+        return attribute.multiple ? "styleName" : "className";
+    }
+    return attribute.name == "for" ? std::string_view{"htmlFor"} : attribute.name;
+}
+
+// jsx の続けた印の class の値（上流の markup.valuePrefix `class*` → `styles`）。跳び先を含まない
+// 値だけを `styles.a` か `styles['a b']` にする。
+[[nodiscard]] std::optional<std::string> styled_value(const EmmetAttribute &attribute)
+{
+    if (!attribute.multiple || attribute.name != "class" || !attribute.value.has_value() ||
+        attribute.value.value().empty() || has_field(attribute.value.value()))
+    {
+        return std::nullopt;
+    }
+    const std::string &value = attribute.value.value();
+    return is_property_key(value) ? "styles." + value : "styles['" + value + "']";
+}
+
+// 属性を書く。値の無い真偽の属性は名前を値にし、ほかの値の無い属性は跳び先にする。式の値（と jsx の
+// 続けた印）は引用符の代わりに `{ }` で囲む（上流の attrQuote と jsx.enabled）。
 void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
 {
+    const bool jsx = out.request.syntax == EmmetSyntax::jsx;
+    const bool braced = attribute.expression || (jsx && attribute.multiple);
+    const std::optional<std::string> styled = jsx ? styled_value(attribute) : std::nullopt;
     out.text += ' ';
-    out.text += attribute.name;
-    out.text += "=\"";
+    out.text += jsx ? jsx_name(attribute) : std::string_view{attribute.name};
+    out.text += braced ? "={" : "=\"";
     const std::string_view empty =
         emmet_boolean_attribute(attribute.name) ? std::string_view{attribute.name} : "${0}";
-    write_value(out,
-                attribute.value.has_value() ? std::string_view{attribute.value.value()} : empty);
-    out.text += '"';
+    const std::string_view value =
+        attribute.value.has_value() ? std::string_view{attribute.value.value()} : empty;
+    write_value(out, styled.has_value() ? std::string_view{styled.value()} : value);
+    out.text += braced ? '}' : '"';
+}
+
+// 空要素の閉じ方（上流の selfClose: html は `>`・xml は `/>`・jsx は VS Code が渡す xhtml の `
+// />`）。
+[[nodiscard]] std::string_view self_closing_end(EmmetSyntax syntax) noexcept
+{
+    switch (syntax)
+    {
+    case EmmetSyntax::html:
+        return ">";
+    case EmmetSyntax::xml:
+        return "/>";
+    case EmmetSyntax::jsx:
+        return " />";
+    }
+    std::unreachable();
 }
 
 // 要素の文字が塊の要素のタグで始まるか（`{<p>…}`・上流の startsWithBlockTag）。
@@ -369,7 +438,7 @@ void write_element(EmmetOutput &out, const EmmetNode &node)
     }
     if (node.self_closing && node.children.empty() && !node.text.has_value())
     {
-        out.text += out.request.syntax == EmmetSyntax::xml ? "/>" : ">";
+        out.text += self_closing_end(out.request.syntax);
         return;
     }
     out.text += '>';

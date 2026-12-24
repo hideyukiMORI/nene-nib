@@ -116,8 +116,26 @@ namespace
     return false;
 }
 
-// vscode-emmet-helper の `isAbbreviationValid` の HTML と XML の枝。
-[[nodiscard]] bool abbreviation_valid(std::string_view abbreviation) noexcept
+// 括弧が文の中でも組でもない（`(foo)`・括弧の 4 つの正規表現のどれにも当たらない）。
+[[nodiscard]] bool stray_parens(std::string_view abbreviation) noexcept
+{
+    return (contains(abbreviation, '(') || contains(abbreviation, ')')) &&
+           !parens_in_text(abbreviation) && !grouped(abbreviation) &&
+           !quoted_attribute(abbreviation);
+}
+
+// テンプレートの記法の頭（`/^{%|{#|{{/` の写し・#2366 の実装のまま `{#` `{{` は途中でも断る）。
+[[nodiscard]] bool templated(std::string_view abbreviation) noexcept
+{
+    return abbreviation.starts_with("{%") || abbreviation.find("{#") != std::string_view::npos ||
+           abbreviation.find("{{") != std::string_view::npos;
+}
+
+// vscode-emmet-helper の `isAbbreviationValid` の HTML と XML と JSX の枝（JSX は頭の `{`
+// を許さず、`{%` `{#` `{{` の断りを通らない・`jsxAbbreviationStartRegex`）。brace_expression は
+// 頭の `{` が言語の式の文書（Svelte）で、jsx と同じ理由で頭の `{` を断る。
+[[nodiscard]] bool abbreviation_valid(std::string_view abbreviation, EmmetSyntax syntax,
+                                      bool brace_expression) noexcept
 {
     if (abbreviation.empty())
     {
@@ -127,18 +145,13 @@ namespace
     {
         return abbreviation.find_first_not_of('!') == std::string_view::npos;
     }
-    if ((contains(abbreviation, '(') || contains(abbreviation, ')')) &&
-        !parens_in_text(abbreviation) && !grouped(abbreviation) && !quoted_attribute(abbreviation))
-    {
-        return false;
-    }
-    if (abbreviation.starts_with("{%") || abbreviation.find("{#") != std::string_view::npos ||
-        abbreviation.find("{{") != std::string_view::npos)
+    const bool jsx = syntax == EmmetSyntax::jsx;
+    if (stray_parens(abbreviation) || (!jsx && templated(abbreviation)))
     {
         return false;
     }
     const char first = abbreviation.front();
-    return (is_letter(first) || contains(",!([#.{", first)) &&
+    return (is_letter(first) || contains(jsx || brace_expression ? ",!([#." : ",!([#.{", first)) &&
            std::ranges::any_of(abbreviation, [](char letter)
                                { return is_letter(letter) || letter == ',' || letter == '.'; });
 }
@@ -177,6 +190,7 @@ namespace
 
 // `isValidLocationForEmmetAbbreviation` の HTML の枝の遡り。text は省略記法の手前の字で、最後の
 // `<` か `>`（`\` で逃がしたもの・`<?`・`=>` を除く）まで遡り、`<` の前に空白があればタグの中。
+// どちらにも当たらなければ広げる。JSX・TSX も同じ線（`const x = foo|` も広げる・D184）。
 [[nodiscard]] bool location_valid(std::string_view text) noexcept
 {
     text = text.substr(text.size() - std::min(text.size(), emmet_tab_backtrack_limit));
@@ -225,13 +239,21 @@ namespace
 }
 
 // 厳しい線の「ただの名前」（記号を含まない記法）。HTML は要素の名前・Emmet の別名・`-` を含む名前
-// （カスタム要素）だけ、XML は名前を問わないが `>` の直後（`<name>value|`）は広げない。
+// （カスタム要素）だけ、XML は名前を問わないが `>` の直後（`<name>value|`）は広げない。JSX は HTML
+// の 名前に、大文字で始まる部品の名前（`MyCard`）を足す。
+[[nodiscard]] bool strict_html_name(std::string_view name) noexcept
+{
+    return emmet_html_element(name) || emmet_snippet(name).has_value() || contains(name, '-');
+}
+
 [[nodiscard]] bool strict_name(std::string_view name, EmmetSyntax syntax, bool after_tag) noexcept
 {
     switch (syntax)
     {
     case EmmetSyntax::html:
-        return emmet_html_element(name) || emmet_snippet(name).has_value() || contains(name, '-');
+        return strict_html_name(name);
+    case EmmetSyntax::jsx:
+        return (name.front() >= 'A' && name.front() <= 'Z') || strict_html_name(name);
     case EmmetSyntax::xml:
         return !after_tag;
     }
@@ -274,7 +296,8 @@ std::optional<EmmetTabClaim> emmet_tab_claim(const EmmetTabRequest &request)
     }
     const auto claim = claimed_span(before, request.syntax);
     if (!claim.has_value() || (claim.value().replaced == 0 && !request.line_head) ||
-        !abbreviation_valid(before.substr(claim.value().abbreviation)))
+        !abbreviation_valid(before.substr(claim.value().abbreviation), request.syntax,
+                            request.brace_expression))
     {
         return std::nullopt;
     }

@@ -29,7 +29,7 @@ using nenenib::core::Appearance;
 // 書いた候補（`set wrap` `set display=grid` など）は評価した答えの `rechecks_window` が分類と同じ。
 constexpr std::array<std::string_view, 4> window_rechecking_options{"wrap", "relativenumber",
                                                                     "hlsearch", "scrolloff"};
-constexpr std::array<std::string_view, 61> window_keeping_options{"fontsize",
+constexpr std::array<std::string_view, 64> window_keeping_options{"fontsize",
                                                                   "guifont",
                                                                   "incsearch",
                                                                   "guide",
@@ -84,6 +84,9 @@ constexpr std::array<std::string_view, 61> window_keeping_options{"fontsize",
                                                                   "emmetstrict",
                                                                   "emmetfirst",
                                                                   "closetag",
+                                                                  "emmetjsx",
+                                                                  "emmetvue",
+                                                                  "emmetsvelte",
                                                                   "shiftwidth",
                                                                   "expandtab",
                                                                   "shiftround",
