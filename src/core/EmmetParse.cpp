@@ -1,5 +1,7 @@
 #include "EmmetParse.hpp"
 
+#include "EmmetSyntax.hpp"
+
 #include <algorithm>
 #include <utility>
 #include <vector>
@@ -24,6 +26,11 @@ using Text = std::expected<std::string, EmmetFailure>;
 [[nodiscard]] constexpr bool is_digit(char letter) noexcept
 {
     return letter >= '0' && letter <= '9';
+}
+
+[[nodiscard]] constexpr bool is_upper(char letter) noexcept
+{
+    return letter >= 'A' && letter <= 'Z';
 }
 
 [[nodiscard]] bool consumed(std::string_view &rest, char letter) noexcept
@@ -85,6 +92,37 @@ using Text = std::expected<std::string, EmmetFailure>;
 {
     std::string name = read_name(rest);
     return name.empty() ? std::nullopt : std::optional{std::move(name)};
+}
+
+// 名前の頭の字の並び（上流の Literal・番号 `$` と逃がし `\` の手前まで）。
+[[nodiscard]] std::string read_literal(std::string_view &rest)
+{
+    std::size_t size = 0;
+    while (size < rest.size() && rest[size] != '$' && is_name_character(rest[size]))
+    {
+        ++size;
+    }
+    std::string literal(rest.substr(0, size));
+    rest.remove_prefix(size);
+    return literal;
+}
+
+// 要素の名前。jsx は大文字で始まる字の並びの後ろの `.` と大文字で始まる字の並びを続けて名前にする
+// （上流の elementName の jsx の枝・`Foo.Bar.Baz` は部品の名前・`Foo.bar` の `bar` はクラス）。
+[[nodiscard]] std::string element_name(std::string_view &rest, bool jsx)
+{
+    if (!jsx || rest.empty() || !is_upper(rest.front()))
+    {
+        return read_name(rest);
+    }
+    std::string name = read_literal(rest);
+    while (rest.size() > 1 && rest.front() == '.' && is_upper(rest[1]))
+    {
+        rest.remove_prefix(1);
+        name += '.';
+        name += read_literal(rest);
+    }
+    return name + read_name(rest);
 }
 
 // `{` の後から対応する `}` までの文字。入れ子の `{ }`（跳び先の印 `${1:Document}`）を数え、逃がし
@@ -151,6 +189,20 @@ using Text = std::expected<std::string, EmmetFailure>;
     return bare_value(rest);
 }
 
+// `{` で始まる値（上流の valueType `expression`・どの出力の形でも `{ }` で書く）。頭の `{` と、終
+// わりが `}` ならそれを外す（上流は字句の頭と終わりの括弧を外す・`{a}x` は `a}x`）。
+void read_expression(std::string_view &rest, EmmetAttribute &read)
+{
+    std::string value = bare_value(rest);
+    value.erase(0, 1);
+    if (value.ends_with('}'))
+    {
+        value.pop_back();
+    }
+    read.value = std::move(value);
+    read.expression = true;
+}
+
 // 属性の名前の長さと、最後の字の位置。空白・`=`・`]` で終わり、逃がし `\x` は名前に含める。
 using NameExtent = std::pair<std::size_t, std::size_t>;
 
@@ -176,10 +228,15 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     {
         return std::unexpected(EmmetFailure::unreadable);
     }
-    EmmetAttribute read{std::string(rest.substr(0, size)), std::nullopt};
+    EmmetAttribute read{std::string(rest.substr(0, size)), std::nullopt, false, false};
     rest.remove_prefix(size);
     if (!consumed(rest, '='))
     {
+        return read;
+    }
+    if (rest.starts_with('{'))
+    {
+        read_expression(rest, read);
         return read;
     }
     auto value = attribute_value(rest);
@@ -227,18 +284,43 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     return {};
 }
 
+// `#` `.`（mark）の後の値。jsx は続けて書いた印（`..a` `##a`・上流の multiple）と、印の直後の
+// `{式}`（上流の expression・`.{a}`）も読む。
+[[nodiscard]] Step short_attribute(std::string_view &rest, EmmetNode &node, char mark, bool jsx)
+{
+    const std::string_view name = mark == '#' ? "id" : "class";
+    bool multiple = false;
+    while (jsx && consumed(rest, mark))
+    {
+        multiple = true;
+    }
+    if (!jsx || !consumed(rest, '{'))
+    {
+        node.attributes.push_back(
+            EmmetAttribute{std::string(name), optional_name(rest), false, multiple});
+        return {};
+    }
+    auto text = braced_text(rest);
+    if (!text.has_value())
+    {
+        return std::unexpected(text.error());
+    }
+    node.attributes.push_back(
+        EmmetAttribute{std::string(name), std::move(text).value(), true, multiple});
+    return {};
+}
+
 // 名前の後の 1 つの部分（`#id` `.class` `[...]` `{...}`）。読んだら true、部分でなければ false。
-[[nodiscard]] std::expected<bool, EmmetFailure> item_part(std::string_view &rest, EmmetNode &node)
+[[nodiscard]] std::expected<bool, EmmetFailure> item_part(std::string_view &rest, EmmetNode &node,
+                                                          bool jsx)
 {
     if (consumed(rest, '#'))
     {
-        node.attributes.push_back(EmmetAttribute{"id", optional_name(rest)});
-        return true;
+        return short_attribute(rest, node, '#', jsx).transform([] { return true; });
     }
     if (consumed(rest, '.'))
     {
-        node.attributes.push_back(EmmetAttribute{"class", optional_name(rest)});
-        return true;
+        return short_attribute(rest, node, '.', jsx).transform([] { return true; });
     }
     if (consumed(rest, '['))
     {
@@ -284,14 +366,14 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     return {};
 }
 
-[[nodiscard]] Parsed item(std::string_view &rest)
+[[nodiscard]] Parsed item(std::string_view &rest, bool jsx)
 {
     EmmetNode node;
-    node.name = read_name(rest);
+    node.name = element_name(rest, jsx);
     bool any = !node.name.empty();
     while (true)
     {
-        const auto part = item_part(rest, node);
+        const auto part = item_part(rest, node, jsx);
         if (!part.has_value())
         {
             return std::unexpected(part.error());
@@ -309,18 +391,18 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     return repeat_and_close(rest, node).transform([&node] { return std::move(node); });
 }
 
-[[nodiscard]] Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth);
+[[nodiscard]] Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth, bool jsx);
 
 // 1 つの要素か組。組の `)` は列の終わりなら省ける（上流と同じ）。
-[[nodiscard]] Parsed element(std::string_view &rest, std::size_t depth)
+[[nodiscard]] Parsed element(std::string_view &rest, std::size_t depth, bool jsx)
 {
     if (!consumed(rest, '('))
     {
-        return item(rest);
+        return item(rest, jsx);
     }
     EmmetNode group;
     group.group = true;
-    const auto inner = sequence(rest, group, depth);
+    const auto inner = sequence(rest, group, depth, jsx);
     if (!inner.has_value())
     {
         return std::unexpected(inner.error());
@@ -363,7 +445,7 @@ operator_step(std::string_view &rest, std::vector<EmmetNode *> &contexts, EmmetN
 
 // 要素と演算子の並びを root の子に読む。親の列（contexts）の要素は、深い側の子を足している間は
 // 足さないので、指す先は動かない。
-Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth)
+Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth, bool jsx)
 {
     std::vector<EmmetNode *> contexts{&root};
     while (true)
@@ -372,7 +454,7 @@ Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth)
         {
             return std::unexpected(EmmetFailure::too_large);
         }
-        auto read = element(rest, depth + contexts.size());
+        auto read = element(rest, depth + contexts.size(), jsx);
         if (!read.has_value())
         {
             return std::unexpected(read.error());
@@ -392,11 +474,12 @@ Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth)
 }
 } // namespace
 
-std::expected<EmmetNode, EmmetFailure> emmet_parsed(std::string_view abbreviation)
+std::expected<EmmetNode, EmmetFailure> emmet_parsed(std::string_view abbreviation,
+                                                    EmmetSyntax syntax)
 {
     EmmetNode root;
     root.group = true;
-    const auto read = sequence(abbreviation, root, 0);
+    const auto read = sequence(abbreviation, root, 0, syntax == EmmetSyntax::jsx);
     if (!read.has_value())
     {
         return std::unexpected(read.error());

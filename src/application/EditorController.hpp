@@ -2274,6 +2274,8 @@ class EditorController final
     // キャレットまでを字句器へ 1 回通す（core::markup_place）。字句器の無い言語は text（巨大な行
     // は呼ぶ前に断る）。
     [[nodiscard]] core::MarkupPlace markup_place() const;
+    // Vue・Svelte の文書のキャレットの所（`<script>` `<style>` の中か・#2321 の段 2f）。
+    [[nodiscard]] core::MarkupPlace markup_section_place() const;
     // 打ち始めの面で、候補が打った語と同じ綴りの 1 つだけになったか（出さない・#2257）。
     // 答えを待たないなら閉じ（lives）、isIncomplete の出し直しを待つ間は隠す（shows）。
     [[nodiscard]] bool spelled_out(const CompletionSession &session) const;

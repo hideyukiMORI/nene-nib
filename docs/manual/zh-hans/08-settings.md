@@ -151,6 +151,9 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 在 Markdown 文档中也用按键展开（*new in 1.5.0*） | `:set emmetmarkdown`、`:set noemmetmarkdown` | 在 Markdown 中使用 Emmet | 关闭 |
 | `Tab` 只展开行首或 `>` 之后的元素名、别名和含符号的缩写（*new in 1.5.0*） | `:set emmetstrict`、`:set noemmetstrict` | 严格的 Emmet Tab | 关闭 |
 | 显示补全列表时，含符号的缩写（如 `ul>li`）之后的 `Tab` 展开 Emmet（*new in 1.5.0*） | `:set emmetfirst`、`:set noemmetfirst` | Emmet 优先于补全 | 关闭 |
+| 在 `.jsx` 和 `.tsx` 文档中也用按键以 JSX 形式（`className`、`htmlFor`）展开（*new in 1.5.0*） | `:set emmetjsx`、`:set noemmetjsx` | 在 JSX 和 TSX 中使用 Emmet | 关闭 |
+| 在 `.vue` 文档的模板中也用按键展开（`Tab` 在 `<script>`、`<style>` 内不展开，*new in 1.5.0*） | `:set emmetvue`、`:set noemmetvue` | 在 Vue 中使用 Emmet | 开启 |
+| 在 `.svelte` 文档的标记中也用按键展开（同上，*new in 1.5.0*） | `:set emmetsvelte`、`:set noemmetsvelte` | 在 Svelte 中使用 Emmet | 开启 |
 | 在 HTML、XML、PHP 中，输入 `>` 完成开始标签时插入结束标签，输入 `</` 时补全未关闭的标签名（“标准”模式和“Vim”模式的 INSERT，*new in 1.5.0*） | `:set closetag`、`:set noclosetag` | 自动插入结束标签 | 开启 |
 | 确认补全时，一并应用候选附带的其他编辑（例如文件开头的 import），撤销一次即可一起撤回。关闭时，带有其他编辑的候选不出现在列表中（1.4.0 起） | `:set autoimport`、`:set noautoimport` | 补全自动导入 | 开启 |
 | 其他应用改写了文件且没有未保存的更改时，不询问直接重新载入；关闭时保存仍会询问（1.4.0 起） | `:set autoread`、`:set noautoread` | 重新载入外部更改 | 开启 |
@@ -162,7 +165,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `wrapscan`
 - `joinspaces`
 
-- 以下 16 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`emmet`、`emmettab`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`closetag`、`autoimport`、`autoread`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim`、`snippettabvim`、`emmetmarkdown`、`emmetstrict`、`emmetfirst` 在开启时写入。
+- 以下 19 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`emmet`、`emmettab`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`emmetjsx`、`emmetvue`、`emmetsvelte`、`closetag`、`autoimport`、`autoread`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim`、`snippettabvim`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`emmetjsx` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。

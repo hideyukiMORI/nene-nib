@@ -151,6 +151,9 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Expand with keys in Markdown documents too (*new in 1.5.0*) | `:set emmetmarkdown`, `:set noemmetmarkdown` | **Emmet in Markdown** | Off |
 | `Tab` expands only element names, aliases and abbreviations with symbols at the start of a line or right after `>` (*new in 1.5.0*) | `:set emmetstrict`, `:set noemmetstrict` | **Strict Emmet Tab** | Off |
 | While the completion list is shown, `Tab` after an abbreviation with symbols (such as `ul>li`) expands Emmet (*new in 1.5.0*) | `:set emmetfirst`, `:set noemmetfirst` | **Emmet Before Completion** | Off |
+| Expand with keys in `.jsx` and `.tsx` files too, in the JSX form (`className`, `htmlFor`) (*new in 1.5.0*) | `:set emmetjsx`, `:set noemmetjsx` | **Emmet in JSX and TSX** | Off |
+| Expand with keys in the template of `.vue` files too (`Tab` does not expand inside `<script>` or `<style>`) (*new in 1.5.0*) | `:set emmetvue`, `:set noemmetvue` | **Emmet in Vue** | On |
+| Expand with keys in the markup of `.svelte` files too (the same) (*new in 1.5.0*) | `:set emmetsvelte`, `:set noemmetsvelte` | **Emmet in Svelte** | On |
 | In HTML, XML and PHP, typing `>` at the end of an opening tag adds its closing tag, and `</` fills in the name of the open tag, in Basic mode and Vim mode's INSERT (*new in 1.5.0*) | `:set closetag`, `:set noclosetag` | **Close Tags Automatically** | On |
 | Apply the extra edits a completion brings (such as an import at the top of the file) together with it; one undo takes them back together. While it is off, completions with extra edits are left out of the list (version 1.4.0 and later) | `:set autoimport`, `:set noautoimport` | **Completion Auto Import** | On |
 | Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (version 1.4.0 and later) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
@@ -162,7 +165,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - `wrapscan`
 - `joinspaces`
 
-- These sixteen (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict`, `emmetfirst`, `closetag`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim`, `snippettabvim`, `emmetmarkdown`, `emmetstrict` or `emmetfirst` when you turned it on.
+- These nineteen (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict`, `emmetfirst`, `emmetjsx`, `emmetvue`, `emmetsvelte`, `closetag`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim`, `snippettabvim`, `emmetmarkdown`, `emmetstrict`, `emmetfirst` or `emmetjsx` when you turned it on.
 - `scrolloff` is a number from 0 to 999, and it works in both Basic mode and Vim mode.
 - `autoindent` works on line breaks in INSERT in Vim mode, and with `o`, `O`, `cc`, and `S`.
 - The settings for themes, font size, font, wrapping, line numbers, and effects are explained in the [Themes and appearance](07-themes.md) chapter.
