@@ -113,6 +113,9 @@ void verify_search_address_notices()
            "nothing to search for is E35 and E33");
     expect(notice_of(controller, ":/zz/d<CR>") == "E486: Pattern not found: zz",
            "no match is E486");
+    expect(notice_of(controller, ":2m/zz/<CR>") == "E486: Pattern not found: zz" &&
+               vim_body(controller.frame()) == "one\ntwo\nthree\nfour",
+           "a destination without a match is E486 and moves nothing");
     expect(notice_of(controller, "3G:/one/<CR>") == "search hit BOTTOM, continuing at TOP" &&
                notice_of(controller, ":?four?<CR>") == "search hit TOP, continuing at BOTTOM" &&
                notice_of(controller, ":0;/one/<CR>").empty(),
