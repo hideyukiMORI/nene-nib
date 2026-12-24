@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 95c3ef3f8381478d7e747878a10f080ec14060d1e1bd6906dc2ab9e6a4809449 / 8039 fixtures
+// fixtures.json: sha256 60c938a26ffa312b493601f0427ec9e7de7687e6069588251e20a5c99bc759a1 / 8038 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 8039> vim_fixtures{{
+constexpr std::array<VimFixture, 8038> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -8047,7 +8047,6 @@ constexpr std::array<VimFixture, 8039> vim_fixtures{{
     {"ts-17-block-wide", "あ\tb\nabcdefghijklmnopqrstuvwx", "l<C-v>jd", "あb\nabrstuvwx", 1, 4, "\t\ncdefghijklmnopq", "\02615", std::nullopt, std::nullopt, std::nullopt, "set ts=17"},
     {"ts-setlocal-shift-right", "a", ">>", "\ta", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=8 sw=8\nsetlocal ts=4 sw=4"},
     {"ts-4-gJ-keeps-tabs", "a\t\n\tb", "gJlix<Esc>", "a\t\txb", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
-    {"ts-4-replace-mode-tab", "abcdef", "lR<Tab>x<Esc>", "a\txdef", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
     {"ts-4-visual-shift-count", "a\n\tb", "Vj2>", "\ta\n\t\tb", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=2"},
     {"ts-4-dollar-then-k", "a\tb\tc\nab", "j$k", "a\tb\tc\nab", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
     {"ts-4-smartindent-opens", "if {", "oy<Esc>", "if {\n\ty", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4 si"},

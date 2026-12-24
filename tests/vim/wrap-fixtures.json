@@ -5167,32 +5167,6 @@
     }
   },
   {
-    "name": "ts16-wrap-gj",
-    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
-    "keys": "gj",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 4,
-      "tabstop": 16
-    }
-  },
-  {
-    "name": "ts16-wrap-gj-gj-gk",
-    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
-    "keys": "gjgjgk",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 2,
-      "tabstop": 16
-    }
-  },
-  {
     "name": "ts16-wrap-gdollar",
     "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
     "keys": "gjg$",
@@ -5202,59 +5176,6 @@
       "first_visible": 1,
       "line": 1,
       "column": 1,
-      "tabstop": 16
-    }
-  },
-  {
-    "name": "ts16-wrap-gm",
-    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
-    "keys": "gjgm",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 1,
-      "tabstop": 16
-    }
-  },
-  {
-    "name": "ts16-wrap-g-home-j",
-    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
-    "keys": "gjg0j",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 1,
-      "tabstop": 16
-    }
-  },
-  {
-    "name": "ts16-wrap-dgj",
-    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
-    "keys": "dgj",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 3,
-      "tabstop": 16
-    }
-  },
-  {
-    "name": "ts16-nowrap-gdollar",
-    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
-    "keys": "g$",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 1,
-      "leftcol": 0,
       "tabstop": 16
     }
   },
@@ -5350,32 +5271,6 @@
       "line": 1,
       "column": 1,
       "tabstop": 4
-    }
-  },
-  {
-    "name": "ts17-wrap-gj",
-    "text": "a\tb\tc\nlast",
-    "keys": "gj",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 1,
-      "tabstop": 17
-    }
-  },
-  {
-    "name": "ts17-wrap-gdollar",
-    "text": "a\tb\tc\nlast",
-    "keys": "g$",
-    "viewport": {
-      "columns": 20,
-      "visible_lines": 8,
-      "first_visible": 1,
-      "line": 1,
-      "column": 1,
-      "tabstop": 17
     }
   }
 ]

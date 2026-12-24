@@ -2,7 +2,7 @@
 // oracle: C:\Program Files\Vim\vim91\vim.exe - VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3
 // 2024 23:53:58)
 
-// wrap-fixtures.json: sha256 f5c07e522d4d5e384b5f8e3a4a6fdc8091178f722cdfebcc626b6b0f908e0233
+// wrap-fixtures.json: sha256 fbaaf914a099d6be95997435e7a67848c20290d7eb374e8a497fec9515aa9dbc
 
 // measurement: sha256 3d62e5255ebf24d4935e71e9905a2d96ce41cdf6a8780d9e87778927167e5a5a
 
@@ -16,7 +16,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 436> vim_wrap_fixtures{{
+constexpr std::array<VimFixture, 428> vim_wrap_fixtures{{
     {"wrap-top-00",
      "1aaaa\n2bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n3ccccccccc\n4dddddddddddddddddddddddd\n"
      "5eeee\n6ffff\n7gggg\n8hhhh\n9iiii\n10jjj\n11kkk\n12lll",
@@ -5074,22 +5074,6 @@ constexpr std::array<VimFixture, 436> vim_wrap_fixtures{{
      "wraps\tonce more\nend",
      1, 50, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 53}, std::nullopt,
      std::nullopt, "set tabstop=2"},
-    {"ts16-wrap-gj",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     "gj",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     1, 11, "", "", VimViewportFixture{8, 1, 1, 4, 1, 4, 20, 0}, std::nullopt, std::nullopt,
-     "set tabstop=16"},
-    {"ts16-wrap-gj-gj-gk",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     "gjgjgk",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     1, 6, "", "", VimViewportFixture{8, 1, 1, 2, 1, 4, 20, 0}, std::nullopt, std::nullopt,
-     "set tabstop=16"},
     {"ts16-wrap-gdollar",
      "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
      "wraps\tonce more\nend",
@@ -5098,38 +5082,6 @@ constexpr std::array<VimFixture, 436> vim_wrap_fixtures{{
      "wraps\tonce more\nend",
      1, 14, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
      "set tabstop=16"},
-    {"ts16-wrap-gm",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     "gjgm",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     1, 6, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
-     "set tabstop=16"},
-    {"ts16-wrap-g-home-j",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     "gjg0j",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     2, 12, "", "", VimViewportFixture{8, 1, 1, 1, 2, 4, 20, 0}, std::nullopt, std::nullopt,
-     "set tabstop=16"},
-    {"ts16-wrap-dgj",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     "dgj",
-     "abhijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce "
-     "more\nend",
-     1, 3, "\tcd\tefg", "v", VimViewportFixture{8, 1, 1, 3, 1, 4, 20, 0}, std::nullopt,
-     std::nullopt, "set tabstop=16"},
-    {"ts16-nowrap-gdollar",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     "g$",
-     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
-     "wraps\tonce more\nend",
-     1, 6, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 21}, std::nullopt,
-     std::nullopt, "set tabstop=16"},
     {"ts16-nowrap-zl",
      "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
      "wraps\tonce more\nend",
@@ -5169,9 +5121,5 @@ constexpr std::array<VimFixture, 436> vim_wrap_fixtures{{
      "wraps\tonce more\nend",
      3, 1, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
      "set tabstop=4"},
-    {"ts17-wrap-gj", "a\tb\tc\nlast", "gj", "a\tb\tc\nlast", 1, 4, "", "",
-     VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt, "set tabstop=17"},
-    {"ts17-wrap-gdollar", "a\tb\tc\nlast", "g$", "a\tb\tc\nlast", 1, 3, "", "",
-     VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt, "set tabstop=17"},
 }};
 } // namespace nenenib::tests

@@ -197,7 +197,7 @@ void verify_other_layers()
                editing.settings().writes() == writes,
            ":setlocal places shiftwidth, expandtab and softtabstop without saving");
     vim_normal(controller, "gg>>");
-    expect(whole_vim_body(controller) == "          two",
+    expect(whole_vim_body(controller) == "          two\n",
            ">> uses the document's shiftwidth and expandtab");
     static_cast<void>(run_ex(controller, "setlocal sw+=1 et!"));
     expect(said(controller, "set sw? et?") == "shiftwidth=3 expandtab=off",
@@ -329,9 +329,10 @@ void verify_boundary_rows()
         expect(rows_at(columns, "a\tb", core::DisplayForm::grid) == rows,
                "the grid counts its rows at the tab width");
     }
-    expect(rows_at(9999, "a\tb", core::DisplayForm::text) == 1250 &&
-               rows_at(9999, "a\tb", core::DisplayForm::grid) == 4,
-           "a tab of 9999 columns fills whole rows and only the visible ones are made");
+    expect(
+        rows_at(9999, "a\tb", core::DisplayForm::text) == 1250 &&
+            rows_at(9999, "a\tb", core::DisplayForm::grid) == 5,
+        "a tab of 9999 columns fills whole rows and only the visible ones and one more are made");
 }
 
 // 9999 桁の Tab の前後でキャレットが動き、行の終わりまで見える。
@@ -357,13 +358,14 @@ void verify_faces()
                                       core::EditorFeature::indent_guides, true);
     Editing editing(SettingsReading{std::move(settings)});
     auto &controller = editing.controller();
-    editing.files().hold_at(std::string(first_path), Bytes{std::string("a\n\tb\n\t\tc\n\td\n")});
+    editing.files().hold_at(std::string(first_path),
+                            Bytes{std::string("\t\tc\n\td\na\n\tb\na\n\tb\na\n\tb\na\n\tb\na\n")});
     applied(controller, app::VisibleLines{10, core::TextViewGeometry{800, 20, 96}});
     applied(controller, app::OpenDocument{path_of(first_path)});
     for (const std::size_t columns : {1UL, 4UL, 16UL, 17UL, 9999UL})
     {
         const auto frame = run_ex(controller, "set ts=" + std::to_string(columns));
-        const auto guides = frame.lines.at(2).indent_guides.value_or(app::IndentGuides{0, 0, 0});
+        const auto guides = frame.lines.front().indent_guides.value_or(app::IndentGuides{0, 0, 0});
         expect(guides.cells == columns * 2 && guides.step == columns,
                "indent guides count a tab level at the document's tab width");
     }

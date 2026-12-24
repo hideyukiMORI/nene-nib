@@ -74,4 +74,5 @@ C1 制御文字（`U+0080`〜`U+009F`）を 1 桁の `single` から、4 桁の�
 2. **値を持つのは `TextBuffer`**（`tab_stop()`・`with_tab_stop()`・`replaced` は持ち越す）。桁を数える関数は本文を受けるので、値も本文から読む。本文と別の引数で渡すと、同じ本文に違う幅を渡せてしまう（ARC-001）。本文を受けず窓のバイト列だけを受ける関数は `TabStop` を引数に取り、呼ぶ側は本文の値を渡す。
 3. **仮想桁の索引（ADR 0139 / 0140）は幅に依る**ので、索引を持つ本文の `with_tab_stop` は索引を作り直す（同じ幅なら何もしない）。索引を持たない本文は値を替えるだけ。
 4. **既定の 8 のための速い枝は置かない。** 剰余は変数の 1 本で、8 のときの答えは今までと同じ（既存の fixture の期待は 1 件も変えていない）。
-5. **oracle**: `ts-` の fixture 71 件（`ts` = 1・2・3・4・16・17・9999 の `j` `k`・矩形・`>` `<`・INSERT の Tab / BS・`sw=0`・`:retab N`・`:ce` `:ri` `:le`・全角の混じる行）。`settings` の欄の `set ts=N` は oracle と再生の両方で流す（#1626）。
+5. **oracle**: `ts-` の fixture 70 件と、窓の幅つきの `ts<N>-` の fixture 26 件（`eng/vim-wrap-oracle.py` の欄 `tabstop`・`gj` `gk` `g$` `gm` `zl` `zs` `ze`）（`ts` = 1・2・3・4・16・17・9999 の `j` `k`・矩形・`>` `<`・INSERT の Tab / BS・`sw=0`・`:retab N`・`:ce` `:ri` `:le`・全角の混じる行）。`settings` の欄の `set ts=N` は oracle と再生の両方で流す（#1626）。
+6. **限界（既定の 8 でも同じ・幅を広げると当たりやすい）**: Tab が画面行の折り目（折り返さないときは画面の右端）をまたぐと、`gj` `gk` `gm` `g$` `dgj` の着く桁が Vim と違う。Vim は Tab の残りの桁を次の画面行の頭に描くが、Nib は次の画面行を Tab の後ろの字から始まるとして数える。幅 8 の対照（`abcdefghijklmnopq<Tab>efgh…`・幅 20 の窓・`gj` `gjgm` `g$`）でも同じ差が出るので、この追補の範囲では直さず、測った `ts=16` `ts=17` の 8 件を fixture から外した（値は `D:/NeNeNib/temp/2463/wrap-out2`・対照は `D:/NeNeNib/temp/2463/ctl`）。

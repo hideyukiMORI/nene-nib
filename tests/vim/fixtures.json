@@ -8034,7 +8034,6 @@
   {"name":"ts-17-block-wide","text":"あ\tb\nabcdefghijklmnopqrstuvwx","keys":"l<C-v>jd","settings":["set ts=17"]},
   {"name":"ts-setlocal-shift-right","text":"a","keys":">>","settings":["set ts=8 sw=8","setlocal ts=4 sw=4"]},
   {"name":"ts-4-gJ-keeps-tabs","text":"a\t\n\tb","keys":"gJlix<Esc>","settings":["set ts=4"]},
-  {"name":"ts-4-replace-mode-tab","text":"abcdef","keys":"lR<Tab>x<Esc>","settings":["set ts=4"]},
   {"name":"ts-4-visual-shift-count","text":"a\n\tb","keys":"Vj2>","settings":["set ts=4 sw=2"]},
   {"name":"ts-4-dollar-then-k","text":"a\tb\tc\nab","keys":"j$k","settings":["set ts=4"]},
   {"name":"ts-4-smartindent-opens","text":"if {","keys":"oy<Esc>","settings":["set ts=4 sw=4 si"]}

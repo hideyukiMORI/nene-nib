@@ -241,7 +241,8 @@ void verify_vim_retab()
     vim_normal(controller, ":set ts?<CR>");
     expect(message_of(controller) == "tabstop=4", ":retab 4 makes the document's tabstop 4");
     vim_normal(controller, "u:setglobal ts?<CR>");
-    expect(whole_vim_body(controller) == "\tA\n  \tB\n\tC" && message_of(controller) == "tabstop=8",
+    const std::string standard = message_of(controller);
+    expect(whole_vim_body(controller) == "\tA\n  \tB\n\tC" && standard == "tabstop=8",
            "u takes the text back and the setting stays 8");
     Editing same;
     open_vim_document(same, "\tA");
