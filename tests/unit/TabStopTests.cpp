@@ -145,7 +145,7 @@ void verify_text_columns()
                core::virtual_columns_before(four, core::Offset{7}) == 8 &&
                core::line_virtual_width(four, core::LineNumber{1}) == 9,
            "columns follow the width of the text, wide characters included");
-    const auto edited = four.replaced(core::Offset{0}, core::Offset{1}, "xyz").value();
+    const auto edited = four.replaced(core::Offset{0}, core::Offset{1}, "xyz");
     expect(edited.tab_stop() == stop_of(4) &&
                core::virtual_columns_before(edited, core::Offset{4}) == 4,
            "an edit keeps the width");

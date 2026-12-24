@@ -11,6 +11,7 @@
 #include "LineWindow.hpp"
 #include "MotionLabel.hpp"
 #include "SelectionSpan.hpp"
+#include "TabStop.hpp"
 
 #include <cstdint>
 #include <optional>
