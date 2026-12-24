@@ -181,6 +181,9 @@ enum class EditorOperation : std::uint8_t
     // カスタマイズを開く（#2443・ADR 0206・#2200 の段 3a・D174）。鍵なし（両方のモードの F1 の
     // 一覧から）。効いている方の `.nibrc` を開き、どちらも無ければ直下の名前の雛形のタブを開く
     // （ファイルは保存まで作らない）。
-    open_customization
+    open_customization,
+    // Emmet で包む（#2473・#2321 の段 2d・ADR 0201 の 2026-12-25 の追補）。鍵なし（両方のモードの
+    // F1 の一覧から）。選択の上で省略記法を入力行「包む省略記法: 」で聞き、Enter で包む。
+    wrap_abbreviation
 };
 } // namespace nenenib::core

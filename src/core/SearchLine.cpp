@@ -51,6 +51,11 @@ SearchLine SearchLine::opened_explorer(VimSearchDirection direction)
                           : InputLinePrompt::explorer_backward);
 }
 
+SearchLine SearchLine::opened_wrap_abbreviation()
+{
+    return SearchLine(InputText{std::string{}, Offset{0}}, InputLinePrompt::wrap_abbreviation);
+}
+
 SearchLine SearchLine::opened_new_file()
 {
     return SearchLine(InputText{std::string{}, Offset{0}}, InputLinePrompt::explorer_new_file);

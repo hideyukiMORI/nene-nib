@@ -189,6 +189,20 @@ You can choose where `Tab` expands in the settings: turn off **Expand Emmet with
 
 *New in 1.5.0*: Vue (`.vue`) and Svelte (`.svelte`) files expand with keys too, in the HTML form (on by default; turn off **Emmet in Vue** (`emmetvue`) or **Emmet in Svelte** (`emmetsvelte`)). `Tab` inside `<script>` and `<style>` does not expand and indents as before. In JSX (`.jsx`) and TSX (`.tsx`) files, turn on **Emmet in JSX and TSX** (`emmetjsx`) to expand with keys in the JSX form: `class` becomes `className`, `for` becomes `htmlFor` and an empty tag is written `<br />` (`..a` gives `styleName={styles.a}`, `.{cls}` gives `className={cls}` and `Foo.Bar` is a component name). In JSX, `Tab` expands where VS Code does: after the `>` that ends a tag (`return <ul>li*3`) and also in JavaScript code where no `<` or `>` comes before it (`const x = foo` gives `const x = <foo></foo>`). To keep `Tab` for indenting in code, turn on **Strict Emmet Tab** (`emmetstrict`); it expands only at the start of a line and right after a `>`. `Ctrl+E` and the F1 list expand anywhere. In Svelte, an abbreviation that starts with `{` (such as `{count}`) is an expression, so `Tab` does not expand it. Limits: Vue and Svelte have no tokenizer, so a `<script>` or `<style>` inside a comment (`<!-- <script> -->`) is also read as the start of a section. With **Strict Emmet Tab** in JSX, a word that starts with a capital letter (`<p>Hello`) still expands as a component name. A method call continued at the start of a line (`.then`) expands to `<div className="then">`, as in VS Code. `.js` and `.ts` files are not covered.
 
+### Wrap the selection with an abbreviation
+
+*New in 1.5.0*: select some text and choose **Wrap with Emmet** from the `F1` list, and **Abbreviation to wrap with:** appears at the bottom of the window. Type an abbreviation and press `Enter`, and the selected text goes inside its tags. `Esc` changes nothing. One `Ctrl+Z` (`u` in Vim mode) brings the text back. It works in the same languages as expanding an abbreviation.
+
+| Selected text | Abbreviation you type | Result |
+|---|---|---|
+| `Hello` | `p` | `<p>Hello</p>` |
+| Three lines | `div` | The three lines inside one `<div>` |
+| Three lines | `ul>li*` | One `<li>` for each line (a `*` without a number repeats once per line and skips empty lines) |
+| Three lines | `ul>li[title=$#]*>{$#}` | The line's text goes where `$#` is |
+| `www.example.com` | `a` | `<a href="http://www.example.com">www.example.com</a>` (`mailto:` for an email address) |
+
+The line breaks and the indent of the selected text are kept. In Vim mode, select in VISUAL or VISUAL LINE first; after wrapping you are back in NORMAL. A block selection (VISUAL BLOCK) cannot be wrapped.
+
 ## Close tags automatically
 
 *New in 1.5.0*: in Basic mode and in Vim mode's INSERT, in HTML, XML and PHP documents, typing the `>` of `<div>` adds `</div>` and leaves the caret between the tags. Typing `</` fills in the name of the nearest open tag.

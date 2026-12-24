@@ -104,3 +104,20 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 7. **試験。** `nib_tests --emmet` の `EmmetJsxTests.cpp`: 上流の jsx の出力 91 件（名前の無い印 `div..` `div##` `Foo.` `Foo.Bar.` と `p..a..a` を含む）（`select:d` は段 1 と同じく断る）と `{式}` の値の 16 件・html と xml は jsx の記法を読まない事・JSX・TSX の Tab の表 14 行 `jsx_tab_cases`（既定は VS Code の線・厳しい線・`emmetjsx` を切った Tab は 1 バイトも変わらない）・純関数の線・Ctrl+E と F1 と `.js`・Vue と Svelte の表 18 行（テンプレート・`<script>`・`<style>`・コメント・開きタグ・区画のタグの大小・Svelte の `{式}`・マルチバイトの字のある行）と 60 行を遡る区画・片をまたぐ区画のタグ・スイッチ・`Ctrl+Y ,`（`no_emmetvue` では広げない）。VS Code の線は `@emmetio/html-matcher` 0.3.3 に VS Code の `getFlatNode` と遡りの写しを掛けて 20 例を確かめ、表の 206・208・212 行を含めて Nib と同じ答えだった（閉じの無い節の `!close` で断るのは開きタグの中だけで、Nib も断る）。
 
 限界: VS Code と同じく、JavaScript のコードの中の語（`const x = foo|`・`console.log|`）も Tab で広げる。字下げのままにしたい人は `emmetstrict` を入れる（行の頭の記号を含む記法 `console.log|` は厳しい線でも広げる）。遡りは字だけを見るので、文字列の中の `>`（`const s = "<p>" + em|`）や TypeScript の型引数の `>`（`const list: Array<string> = foo|`）の後ろも広げる。VS Code の実機では確かめていない（HTML の木 `@emmetio/html-matcher` が JSX の閉じていない `<ul>` や前にある部品をどう読むかで、遡りの始まりが変わり得る）。JSX の `{/* */}` の中は字句器のコメントの所だけ断る。Vue・Svelte の `<template>` の外のマークアップの所・`<svelte:head>` の中も text として広げる。字句器が無いので、コメントの中の `<script>` `<style>`（`<!-- <script> -->`）も区画のタグと読む。JSX の厳しい線は大文字で始まる語（`<p>Hello|`）を部品の名前として通す。行頭のメソッドの続き `.then|` は `<div className="then">` に広がる（VS Code も記法 `.then` を正しいと読み、手前に `<` も `>` も無いので広げる・厳しい線でも行の頭なので広げる）。
+
+## 追補（2026-12-25・#2473・#2321 の段 2d・選択を包む）
+
+段 2 の採用案（`docs/design/2026-12-17-emmet-keys.md` の §7 の 2d）を入れた。期待値は決定 2 のとおり上流 2.4.11 の `expand` の出力（`text` に行の列を渡した物）。
+
+1. **展開は `emmet_expanded` の 1 本のまま、頼みに包む行 `EmmetRequest.wrapped` を足す。** 空なら今までの展開で、包む文字を置くのは解く段（`EmmetResolve.cpp`・途中の値は `EmmetUnrolling`）だけ。上流の `convert` と同じ順で、(a) `$#` は一番内側の暗黙の回数の行（外なら全部の行）、(b) 数の無い `*`（`EmmetNode.implicit`）は空白でない行の数だけ回し、中に `$#` が無ければ写しごとの一番深い節の文字の終わりに行を足す（最初の暗黙の回数だけ・2 つ目の `p*` は回るだけ）、(c) どちらも無ければ最後の一番深い節に全部の行を足す。包まない展開の `$#` は上流と同じく空で、`.a$#` の `#` を id と読まない（今までは `1` と `#`）。`li*` を包まないときの 1 回は変えない。
+2. **包む文字は字のまま。** `\` `$` `{` `}` を逃がした形で木に置くので、選んだ `${1}` や `$` は跳び先にも番号にもならない。本文の中の改行は書く段が文書の改行と今の字下げにする（上流の `pushString`・空の行にも字下げが付く）。
+3. **href の自動は `core::emmet_href` の 1 本。** 上流の `insertHref` の写しで、(c) の道で包んだ節の名前が `a` のときだけ（`a*` と `ul>li*>a` では上流も埋めない）。URL はそのまま、`www.` `ftp.` は `http://` を足し、メールは `mailto:`、ほかは空の値（跳び先にならない）。書いた `href` の値は残す。
+4. **複数行を包むときは行内の要素もいつも行を分ける。** VS Code の `wrapWithAbbreviation`（commit `66c07126` の `abbreviationActions.ts`）が複数行のときだけ渡す `output.inlineBreak: 1` と同じ（無いと `span*` の結果が 1 行につながる）。jsx の `<br />`（段 2f）と同じく、VS Code が渡す設定を足した上流の出力を期待値にした。
+5. **包む区間と行は core の純関数（`EmmetWrap`）。** VS Code と同じく、2 行目以降の行頭で終わる選択は前の行の終わりまで、1 行目の字下げは区間から外す。基準の字下げは 1 行目の行の字下げで、2 行目からは同じ頭だけを外して深い字下げを残す。2 行以上なら行の終わりの空白を落とす。VS Code は 1 行目より浅い行を前の行とつないで 1 つの `<li>` にするが、Nib はどの行も 1 行と数える。
+6. **操作 `wrap_abbreviation`「Emmet で包む」と入力行「包む省略記法: 」。** 操作は `EditorOperation` の末尾に 1 値・鍵なし（両方のモードの F1 の一覧）。意図 `WrapAbbreviation` が入力行（名前の変更と同じ `SearchLine` の 1 本・`InputLinePrompt::wrap_abbreviation`）を空で開き、確定が今の選択を 1 回の `replace`（`EditBoundary::separate`）で包む。通常モードは展開と同じ `expand_emmet` で跳び先を巡り、Vim は VISUAL（字）と VISUAL LINE から包んで NORMAL に戻り、最初の跳び先に置く（穴埋めは始めない）。言語は `emmet_languages` の表の全部で、スイッチには依らない（F1 の展開と同じ）。
+7. **包まない所は入力行を開かずに 1 行知らせる。** 選択が無い・Vim の NORMAL と INSERT・矩形（VISUAL BLOCK・1 つの区間で表せず、包み方が決まっていない）・表に無い言語・1 MiB を越える選択。全面のプレビューの間は開かず、開いた後に全面へ入った確定も断る。Esc と空の省略記法は何も変えず、読めない省略記法は 1 行知らせて本文と選択を残す。
+8. **上限。** 置いた包む文字の合計が `emmet_output_limit`（1 MiB）を越えれば解く段で断る（`p{$#}*9999`）。書く段は改行ごとにも同じ上限を見る。出力の下限 `emmet_output_floor` は、消え得る字に `#` `@` `^` `-` を足した（`$#` と `$@-` は書かれない）。
+9. **上流に合わせた直し。** 要素の文字が塊の要素のタグで始まるかは上流の `htmlTagRegex` のとおりに読む（`<!--` と `</p>` は当たらない・名前の大小を問わない）。包む文字で起きやすくなるので同じ PR で直した。
+10. **試験。** `nib_tests --emmet` の `EmmetWrapTests.cpp`（上流の出力 227 件 `EmmetWrapCases.hpp`・`$#`・上限・区間・行の分け方）と `EmmetWrapCommandTests.cpp`（通常モードの表・Vim の表・undo 1 回・跳び先・Esc と読めない記法・断る所・全面のプレビュー）。道具は `D:/NeNeNib/scripts/20261225/emmet-2d-expectations.py`。
+
+限界: VS Code は、選択が無ければキャレットの行を包み、選択の端がタグの中にあればその要素の全体へ広げ、打つ間に結果を見せる（どれも入れていない）。上流と同じく、`a` で複数行を包むと、1 行目が URL で空白を含まなければ改行ごと `href` に入る。`.` は包むのを繰り返さず、`gv` は包む前の選択を覚えない（VISUAL を engine の外で終える・整形と同じ）。`li*3.x` は #2431。

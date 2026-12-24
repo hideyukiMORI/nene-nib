@@ -189,6 +189,20 @@
 
 *new in 1.5.0* 在 Vue（`.vue`）和 Svelte（`.svelte`）文档中也能用按键以 HTML 形式展开（默认开启，可关闭“在 Vue 中使用 Emmet”（`emmetvue`）和“在 Svelte 中使用 Emmet”（`emmetsvelte`））。`<script>` 和 `<style>` 内的 `Tab` 不展开，仍为缩进。在 JSX（`.jsx`）和 TSX（`.tsx`）文档中，开启“在 JSX 和 TSX 中使用 Emmet”（`emmetjsx`）后可用按键以 JSX 形式展开：`class` 变为 `className`，`for` 变为 `htmlFor`，空标签写作 `<br />`（`..a` 为 `styleName={styles.a}`，`.{cls}` 为 `className={cls}`，`Foo.Bar` 为组件名）。在 JSX 中，`Tab` 与 VS Code 在相同位置展开：除了前面有结束标签的 `>` 的标记处（`return <ul>li*3`），在前面既没有 `<` 也没有 `>` 的 JavaScript 代码处也会展开（`const x = foo` 变为 `const x = <foo></foo>`）。若希望代码中的 `Tab` 仍为缩进，请开启“严格的 Emmet Tab”（`emmetstrict`），这样只在行首和 `>` 之后展开。`Ctrl+E` 和 `F1` 列表在任何位置都能展开。在 Svelte 中，以 `{` 开头的缩写（如 `{count}`）是表达式，`Tab` 不会展开。限制：Vue 和 Svelte 没有词法分析器，因此注释中的 `<script>` `<style>`（`<!-- <script> -->`）也会被视为区段的开始。在 JSX 中开启“严格的 Emmet Tab”后，以大写字母开头的词（`<p>Hello`）仍会作为组件名展开。行首的方法链（`.then`）也会与 VS Code 一样展开为 `<div className="then">`。`.js` 和 `.ts` 文档不在范围内。
 
+### 用缩写包裹所选文字
+
+*new in 1.5.0* 选择文字后，从 `F1` 列表中选择“用 Emmet 包裹”，窗口底部会显示“用于包裹的缩写：”。输入缩写并按 `Enter`，所选文字就会放入对应的标签中。按 `Esc` 则不做任何更改。按一次 `Ctrl+Z`（“Vim”模式下为 `u`）即可恢复。可用的语言与展开缩写相同。
+
+| 所选文字 | 输入的缩写 | 包裹后 |
+|---|---|---|
+| `你好` | `p` | `<p>你好</p>` |
+| 三行 | `div` | 三行放入一个 `<div>` |
+| 三行 | `ul>li*` | 每行一个 `<li>`（不写数字的 `*` 按行数重复，跳过空行） |
+| 三行 | `ul>li[title=$#]*>{$#}` | 该行的文字放入 `$#` 处 |
+| `www.example.com` | `a` | `<a href="http://www.example.com">www.example.com</a>`（邮件地址则加 `mailto:`） |
+
+所选部分的换行和缩进会保留。在“Vim”模式下，请先在 VISUAL 或 VISUAL LINE 中选择，包裹后回到 NORMAL。矩形选择（VISUAL BLOCK）无法包裹。
+
 ## 自动插入结束标签
 
 *new in 1.5.0* 在“标准”模式和“Vim”模式的 INSERT 中编辑 HTML、XML、PHP 文档时，输入 `<div>` 的 `>` 就会插入 `</div>`，光标留在两个标签之间。输入 `</` 会补全最近的未关闭标签的名称。

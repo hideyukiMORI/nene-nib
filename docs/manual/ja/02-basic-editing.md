@@ -189,6 +189,20 @@ HTML・XML・PHP・Markdown の文書では、`ul>li.item*3` のような短い�
 
 *new in 1.5.0* Vue（`.vue`）と Svelte（`.svelte`）の文書でも、HTML と同じ形でキーで広げられます（既定でオン・「Vue でも Emmet」（`emmetvue`）と「Svelte でも Emmet」（`emmetsvelte`）で切れます）。`<script>` と `<style>` の中の `Tab` は広げず、今までどおりの字下げです。JSX（`.jsx`）と TSX（`.tsx`）の文書では、「JSX・TSX でも Emmet」（`emmetjsx`）を入れるとキーで広げられ、`class` は `className`、`for` は `htmlFor`、空のタグは `<br />` の JSX の形になります（`..a` は `styleName={styles.a}`、`.{cls}` は `className={cls}`、`Foo.Bar` は部品の名前）。JSX の `Tab` は VS Code と同じ所で広げます。手前にタグの終わりの `>` があるマークアップの所（`return <ul>li*3`）に加えて、手前に `<` も `>` も無い JavaScript のコードの所でも広げます（`const x = foo` は `const x = <foo></foo>`）。コードの中の `Tab` を字下げのままにしたいときは「Emmet の Tab を厳しく」（`emmetstrict`）を入れると、行の頭と `>` の直後だけで広げます。`Ctrl+E` と `F1` の一覧はどこでも広げられます。Svelte の `{count}` のように `{` で始まる記法は式なので、`Tab` では広げません。限界: 字句器を持たない Vue と Svelte では、`<!-- <script> -->` のようにコメントの中の `<script>` `<style>` も区画の始まりと読みます。JSX で「Emmet の Tab を厳しく」を入れても、大文字で始まる語（`<p>Hello`）は部品の名前として広げます。行の頭のメソッドの続き（`.then`）も、VS Code と同じく `<div className="then">` に広がります。`.js` と `.ts` の文書は対象外です。
 
+### 選んだ文字を省略記法で包む
+
+*new in 1.5.0* 文字を選んで `F1` の一覧から「Emmet で包む」を選ぶと、画面の下に「包む省略記法: 」と出ます。省略記法を打って `Enter` を押すと、選んだ文字がそのタグの中に入ります。`Esc` なら何も変わりません。`Ctrl+Z`（「Vim」モードは `u`）の 1 回で元に戻ります。省略記法の展開と同じ言語の文書で使えます。
+
+| 選んだ文字 | 打つ省略記法 | 包んだ後 |
+|---|---|---|
+| `こんにちは` | `p` | `<p>こんにちは</p>` |
+| 3 つの行 | `div` | 1 つの `<div>` の中に 3 つの行 |
+| 3 つの行 | `ul>li*` | 行ごとに 1 つの `<li>`（数を書かない `*` は行の数だけ・空の行は飛ばす） |
+| 3 つの行 | `ul>li[title=$#]*>{$#}` | `$#` の所に行の文字が入る |
+| `www.example.com` | `a` | `<a href="http://www.example.com">www.example.com</a>`（メールアドレスなら `mailto:`） |
+
+選んだ所の改行と字下げは保ちます。「Vim」モードでは VISUAL か VISUAL LINE で選んでから使い、包んだ後は NORMAL に戻ります。矩形の選択（VISUAL BLOCK）は包めません。
+
 ## 閉じタグを自動で入れる
 
 *new in 1.5.0* 「通常」モードと「Vim」モードの INSERT で HTML・XML・PHP の文書を編集しているとき、`<div>` の `>` を打つと `</div>` が入り、キャレットはタグの間に残ります。`</` と打つと、直近の閉じていないタグの名前が補われます。

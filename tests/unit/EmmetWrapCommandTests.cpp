@@ -1,0 +1,301 @@
+// scope `--emmet` の、操作「Emmet で包む」の controller の契約（#2473・#2321 の段 2d・ADR 0201 の
+// 2026-12-25 の追補）。選択の上で入力行「包む省略記法: 」を開き、Enter で 1
+// 回の編集で包む。Esc・読め ない省略記法・包めない選択・全面のプレビューの間は本文を変えない。
+#include "CancelCommand.hpp"
+#include "CaretMotion.hpp"
+#include "Column.hpp"
+#include "CommandText.hpp"
+#include "EditMode.hpp"
+#include "Editing.hpp"
+#include "FilePath.hpp"
+#include "HistoryAction.hpp"
+#include "HistoryDirection.hpp"
+#include "InputLinePrompt.hpp"
+#include "InsertText.hpp"
+#include "LineNumber.hpp"
+#include "MoveCaret.hpp"
+#include "OpenDocument.hpp"
+#include "PlaceCaret.hpp"
+#include "PreviewPlacement.hpp"
+#include "SaveDocument.hpp"
+#include "Scopes.hpp"
+#include "SelectAll.hpp"
+#include "SelectEditMode.hpp"
+#include "SelectionAnchoring.hpp"
+#include "SetPreviewPlacement.hpp"
+#include "SubmitCommand.hpp"
+#include "TestSupport.hpp"
+#include "TextEncoding.hpp"
+#include "TextPosition.hpp"
+#include "VimMode.hpp"
+#include "VimState.hpp"
+#include "VimTestSupport.hpp"
+#include "VisibleLines.hpp"
+#include "WrapAbbreviation.hpp"
+
+#include <array>
+#include <cstddef>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <tuple>
+
+namespace nenenib::tests
+{
+namespace
+{
+namespace core = nenenib::core;
+namespace app = nenenib::application;
+
+constexpr std::string_view html_path = "C:\\work\\page.html";
+constexpr std::string_view text_path = "C:\\work\\note.txt";
+constexpr std::string_view markdown_path = "C:\\work\\note.md";
+
+void open_at(Editing &editing, std::string_view path, std::string_view body)
+{
+    editing.files().hold_at(std::string(path), Bytes{std::string(body)});
+    applied(editing.controller(), app::VisibleLines{vim_visible_lines});
+    applied(editing.controller(), app::OpenDocument{core::FilePath::parse(path).value()});
+}
+
+[[nodiscard]] std::string saved(Editing &editing, std::string_view path = html_path)
+{
+    applied(editing.controller(),
+            app::SaveDocument{core::FilePath::parse(path).value(), core::TextEncoding::utf8});
+    return editing.files().written();
+}
+
+[[nodiscard]] std::string notice(Editing &editing)
+{
+    const auto &message = editing.controller().frame().command_message;
+    return message.has_value() ? std::string(message.value().text()) : std::string{};
+}
+
+[[nodiscard]] bool asking(Editing &editing)
+{
+    const auto line = editing.controller().frame().command_line;
+    return line.has_value() && line.value().prompt == core::InputLinePrompt::wrap_abbreviation;
+}
+
+void wrap(Editing &editing, std::string_view abbreviation)
+{
+    applied(editing.controller(), app::WrapAbbreviation{});
+    expect(asking(editing), "the operation asks for the abbreviation in the input line");
+    applied(editing.controller(), app::CommandText{std::string(abbreviation)});
+    applied(editing.controller(), app::SubmitCommand{});
+}
+
+using Place = std::tuple<std::size_t, std::size_t>;
+
+void select(Editing &editing, const Place &anchor, const Place &caret)
+{
+    const auto position = [](const Place &at)
+    {
+        return core::TextPosition{core::LineNumber{std::get<0>(at)}, core::Column{std::get<1>(at)}};
+    };
+    applied(editing.controller(),
+            app::PlaceCaret{position(anchor), core::SelectionAnchoring::collapse});
+    applied(editing.controller(),
+            app::PlaceCaret{position(caret), core::SelectionAnchoring::extend});
+}
+
+// 通常モード: 選択（起点とキャレット・1 から数えた行と桁）・省略記法・包んだ後の本文。改行の形・複
+// 数行の字下げ・行の途中で始まる選択・逆向きの選択・次の行頭で終わる選択。
+void verify_ordinary_wraps()
+{
+    using Row = std::tuple<std::string_view, Place, Place, std::string_view, std::string_view>;
+    constexpr std::array<Row, 9> rows{{
+        {"one\ntwo\n", {1, 1}, {2, 4}, "ul>li*", "<ul>\n\t<li>one</li>\n\t<li>two</li>\n</ul>\n"},
+        {"one\r\ntwo\r\n",
+         {1, 1},
+         {2, 4},
+         "ul>li*",
+         "<ul>\r\n\t<li>one</li>\r\n\t<li>two</li>\r\n</ul>\r\n"},
+        {"\tone\n\t\ttwo\n\n\tthree\n",
+         {1, 1},
+         {4, 7},
+         "div",
+         "\t<div>\n\t\tone\n\t\t\ttwo\n\t\t\n\t\tthree\n\t</div>\n"},
+        {"\tone\n\t\ttwo\n\n\tthree\n",
+         {1, 1},
+         {4, 7},
+         "ul>li*",
+         "\t<ul>\n\t\t<li>one</li>\n\t\t<li>\ttwo</li>\n\t\t<li>three</li>\n\t</ul>\n"},
+        {"say hello now\n", {1, 5}, {1, 10}, "b", "say <b>hello</b> now\n"},
+        {"say hello now\n", {1, 10}, {1, 5}, " b ", "say <b>hello</b> now\n"},
+        {"  a one\n  two b\n", {1, 5}, {2, 6}, "p", "  a <p>\n  \tone\n  \ttwo\n  </p> b\n"},
+        {"one\ntwo\nthree\n", {1, 1}, {3, 1}, "p*", "<p>one</p>\n<p>two</p>\nthree\n"},
+        {"see www.x.com\n",
+         {1, 5},
+         {1, 14},
+         "a",
+         "see <a href=\"http://www.x.com\">www.x.com</a>\n"},
+    }};
+    for (const auto &[body, anchor, caret, abbreviation, expected] : rows)
+    {
+        Editing editing;
+        open_at(editing, html_path, body);
+        select(editing, anchor, caret);
+        wrap(editing, abbreviation);
+        const std::string got = saved(editing);
+        if (got != expected)
+        {
+            std::cerr << abbreviation << "\n got: " << got << "\nwant: " << expected << '\n';
+        }
+        expect(got == expected && !asking(editing), "the selection is wrapped in one edit");
+        applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+        expect(saved(editing) == body, "one undo brings the selection's text back");
+    }
+}
+
+// Vim: VISUAL の字と行で包み、NORMAL に戻る。`u` 1 回で戻る。INSERT ではなく NORMAL
+// なので、跳び先が 2 つ以上でも穴埋めを始めない。溜めた回数は捨てる。
+void verify_vim_wraps()
+{
+    using Row = std::tuple<std::string_view, std::string_view, std::string_view, std::string_view>;
+    constexpr std::array<Row, 5> rows{{
+        {"say hello now\n", "wve", "b", "say <b>hello</b> now\n"},
+        {"  one\n  two\nx\n", "Vj", "ul>li*",
+         "  <ul>\n  \t<li>one</li>\n  \t<li>two</li>\n  </ul>\nx\n"},
+        {"one\r\ntwo\r\n", "Vj", "div", "<div>\r\n\tone\r\n\ttwo\r\n</div>\r\n"},
+        {"one\ntwo", "vj$", "p*", "<p>one</p>\n<p>two</p>"},
+        {"one\ntwo\n", "Vj3", "li*>a",
+         "<li>\n\t<a href=\"\">one</a>\n</li>\n<li>\n\t<a "
+         "href=\"\">two</a>\n</li>\n"},
+    }};
+    for (const auto &[body, keys, abbreviation, expected] : rows)
+    {
+        Editing editing;
+        open_at(editing, html_path, body);
+        applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+        vim_replay(editing.controller(), keys);
+        wrap(editing, abbreviation);
+        const auto &vim = editing.controller().vim_state();
+        expect(vim.mode == core::VimMode::normal && !vim.pending.has_value(),
+               "wrapping leaves VISUAL for NORMAL");
+        const std::string got = saved(editing);
+        if (got != expected)
+        {
+            std::cerr << abbreviation << "\n got: " << got << "\nwant: " << expected << '\n';
+        }
+        expect(got == expected, "VISUAL wraps the characters or the lines it shows");
+        vim_replay(editing.controller(), "u");
+        expect(saved(editing) == body, "one u brings the text back");
+    }
+}
+
+// 跳び先: 通常モードは最初の空の href に止まり、打った字が入る。
+void verify_caret_after_wrap()
+{
+    Editing editing;
+    open_at(editing, html_path, "one\ntwo\n");
+    select(editing, {1, 1}, {2, 4});
+    wrap(editing, "li*>a");
+    applied(editing.controller(), app::InsertText{"x"});
+    expect(saved(editing) == "<li>\n\t<a href=\"x\">one</a>\n</li>\n<li>\n\t<a "
+                             "href=\"\">two</a>\n</li>\n",
+           "the caret stops in the first empty attribute");
+}
+
+// Esc・空の省略記法・読めない省略記法は本文と選択を変えない。
+void verify_nothing_changes()
+{
+    for (const bool vim : {false, true})
+    {
+        Editing editing;
+        open_at(editing, html_path, "one\n");
+        auto &controller = editing.controller();
+        if (vim)
+        {
+            applied(controller, app::SelectEditMode{core::EditMode::vim});
+            vim_replay(controller, "ve");
+        }
+        else
+        {
+            select(editing, {1, 1}, {1, 4});
+        }
+        applied(controller, app::WrapAbbreviation{});
+        applied(controller, app::CommandText{"div"});
+        applied(controller, app::CancelCommand{});
+        expect(!asking(editing) && notice(editing).empty(), "Esc closes the line in silence");
+        wrap(editing, "  ");
+        expect(!asking(editing) && notice(editing).empty(), "an empty abbreviation does nothing");
+        wrap(editing, "div)");
+        expect(notice(editing) == "省略記法を読めないか、包んだ結果が大きすぎます",
+               "an unreadable abbreviation is refused in one line");
+        expect(!vim || controller.vim_state().mode == core::VimMode::visual,
+               "the refusals keep VISUAL");
+        wrap(editing, "b");
+        expect(saved(editing) == "<b>one</b>\n",
+               "the selection survives Esc and the refusals, so it can still be wrapped");
+    }
+}
+
+[[nodiscard]] bool refused(Editing &editing, std::string_view message)
+{
+    applied(editing.controller(), app::WrapAbbreviation{});
+    return !asking(editing) && notice(editing) == message;
+}
+
+// 包めない所では入力行を開かずに 1 行知らせる。
+void verify_wrap_refusals()
+{
+    Editing empty;
+    open_at(empty, html_path, "one\n");
+    expect(refused(empty, "包む文字を選択してから選んでください"), "an empty selection is refused");
+    Editing plain;
+    open_at(plain, text_path, "one\n");
+    applied(plain.controller(), app::SelectAll{});
+    expect(refused(plain, "この言語では Emmet の省略記法を展開できません"),
+           "a language outside the table is refused");
+    using Row = std::tuple<std::string_view, std::string_view>;
+    constexpr std::array<Row, 4> rows{{
+        {"", "VISUAL モードで選んでください"},
+        {"d", "VISUAL モードで選んでください"},
+        {"i", "VISUAL モードで選んでください"},
+        {"<C-v>j", "矩形の選択は包めません"},
+    }};
+    for (const auto &[keys, message] : rows)
+    {
+        Editing vim;
+        open_at(vim, html_path, "one\ntwo\n");
+        applied(vim.controller(), app::SelectEditMode{core::EditMode::vim});
+        vim_replay(vim.controller(), keys);
+        expect(refused(vim, message) && vim_body(vim.controller().frame()) == "one\ntwo\n" &&
+                   !vim.controller().vim_state().pending.has_value(),
+               "Vim wraps only from VISUAL and VISUAL LINE");
+    }
+}
+
+// 全面のプレビューの間は、開くのも、開いた後に全面へ入った確定も本文を変えない。
+void verify_full_preview()
+{
+    constexpr std::string_view read_only = "プレビュー中は編集できません。Esc で戻る";
+    Editing before;
+    open_at(before, markdown_path, "one\n");
+    applied(before.controller(), app::SelectAll{});
+    applied(before.controller(), app::SetPreviewPlacement{app::PreviewPlacement::full});
+    expect(refused(before, read_only), "the full preview does not open the line");
+    Editing during;
+    open_at(during, markdown_path, "one\n");
+    applied(during.controller(), app::SelectAll{});
+    applied(during.controller(), app::WrapAbbreviation{});
+    applied(during.controller(), app::CommandText{"b"});
+    applied(during.controller(), app::SetPreviewPlacement{app::PreviewPlacement::full});
+    applied(during.controller(), app::SubmitCommand{});
+    expect(saved(during, markdown_path) == "one\n",
+           "a line opened before the full preview wraps nothing in it");
+}
+} // namespace
+
+void verify_emmet_wrap_command()
+{
+    verify_ordinary_wraps();
+    verify_vim_wraps();
+    verify_caret_after_wrap();
+    verify_nothing_changes();
+    verify_wrap_refusals();
+    verify_full_preview();
+}
+} // namespace nenenib::tests

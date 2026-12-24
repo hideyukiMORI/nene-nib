@@ -225,6 +225,9 @@ enum class UiMessage : std::uint16_t
     // カスタマイズを開く（#2443・ADR 0206・#2200 の段 3a）。
     operation_open_customization_name,
     operation_open_customization_description,
+    // Emmet で包む（#2473・ADR 0201 の 2026-12-25 の追補）。
+    operation_wrap_abbreviation_name,
+    operation_wrap_abbreviation_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -682,6 +685,13 @@ enum class UiMessage : std::uint16_t
     // Vim のマクロの録画中は `Ctrl+Y ,` で広げない（#2321 の段 2c・ADR 0201 の 2026-12-17 の追補
     // 4）。
     notice_emmet_recording,
+    // Emmet で包む（#2473・ADR 0201 の 2026-12-25 の追補）。入力行のプロンプトと、包めないときの 1
+    // 行 4 つ: 選択が無い・Vim の VISUAL でない・矩形・読めない省略記法か大きすぎる本文。
+    prompt_wrap_abbreviation,
+    notice_wrap_selection,
+    notice_wrap_visual_only,
+    notice_wrap_block,
+    notice_wrap_unreadable,
     // 外で書き換わったファイル（#2166・ADR 0202 の決定 5・6）。保存の前の問い 2 つ（{0}
     // はファイル名） とボタン 4 つ（キャンセルは dialog_save_button_cancel）・`:e!`
     // の変更を捨てる問い・読み直しの 知らせ 3 つ・操作「読み直す」の名前と説明。

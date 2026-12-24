@@ -92,6 +92,7 @@ std::optional<std::string> searched_text(const core::SearchLine &line)
     case core::InputLinePrompt::substitute_confirm:
     case core::InputLinePrompt::jump_character:
     case core::InputLinePrompt::rename:
+    case core::InputLinePrompt::wrap_abbreviation:
     // 面の `/` `?` の語は名前の部分一致で、本文の照合器へ渡さない（#2119）。
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
