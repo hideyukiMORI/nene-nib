@@ -206,7 +206,7 @@ records in `docs/quality/`.
     (`:>>` stacks) and `:[line]pu[!] [x]` (line `0`, character and block registers put as lines, `:pu +` reads
     the clipboard), each one undo step, and `:g/pat/m0` `m$` `m.` `t.` `t0` `t$` `j` `>` `<` inside `:g` `:v`
     (#2193), and `:[range]ret[ab][!]` rebuilds indentation and runs of blanks with Tabs or spaces as Vim does
-    (the Tab width stays 8, so no other number; #2231); the typing preview, the other `:g` commands and `:sort`
+    (#2231; *new in 1.5.0*: `:retab 4` rebuilds them for that Tab width and sets the file's `tabstop`, #2463); the typing preview, the other `:g` commands and `:sort`
     are planned;
   - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
     `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
@@ -245,11 +245,15 @@ records in `docs/quality/`.
     (`laststatus=2` `ruler` `hidden` ...) are accepted silently (other values with a notice), options that would change how the text is
     read or saved (`fileencodings` `binary` ...) are refused with the reason, and unknown names give
     `E518: Unknown option: <name>` (#2336, [ADR 0207](docs/adr/0207-set-takes-every-vim-option-name-from-one-measured-table.md));
-  - *New in 1.3.0*: `:set shiftwidth=` (`sw`; `0` follows the tab width 8), `expandtab` (`et`) and `shiftround` (`sr`) change
+  - *New in 1.3.0*: `:set shiftwidth=` (`sw`; `0` follows `tabstop`), `expandtab` (`et`) and `shiftround` (`sr`) change
     `> <` (lines, VISUAL and blocks) and the indent `autoindent` writes, as in Vim (#2088). *New in 1.4.0*: they are saved in
     `settings.v9` (also as **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings**; a command that cannot be saved is refused);
     Nib starts with `sw=8 noet nosr`. *New in 1.4.0*: `:set softtabstop=` (`sts`, saved) and the INSERT `Tab` and
     `Backspace` keys follow `expandtab` and `softtabstop` as in Vim (#1991).
+  - *New in 1.5.0*: `:set tabstop=` (`ts`, 1 to 9999, 8 unless changed, saved; **Tab Width** in **Settings**) changes the
+    width of a Tab on screen, in column motions, blocks, `> <`, INSERT and `:retab`, in both modes, and `:setlocal`
+    changes `ts` `sw` `et` `sts` for one file without saving (#2463,
+    [ADR 0196](docs/adr/0196-vim-indent-shiftwidth-expandtab-shiftround-from-the-window.md)).
   - `:set whichwrap=` (`ww`, Vim's default `b,s`) chooses which of `<BS>` `<Space>` `h` `l` `<Left>` `<Right>` `~` and
     the INSERT arrows cross to the next or previous line, as in Vim (#2213). *New in 1.4.0*: it is saved in the settings file (`settings.v8` in 1.4.0, `settings.v9` from 1.5.0; a command that cannot be saved is refused).
   - *new in 1.5.0*: `showcmd` (`sc`, on by default as in Vim) shows the pending keys of NORMAL and VISUAL
@@ -696,7 +700,7 @@ records in `docs/quality/`.
   [ADR 0209](docs/adr/0209-closing-tags-are-decided-by-one-pure-function-and-recorded-as-inserted-text.md)).
   *New in 1.4.0*: **Indent with Spaces** and **Indent with Tabs** in the F1 list change the leading indentation
   of the selected lines (or the whole document) in one undo step, in both modes; both count levels (one Tab,
-  or `shiftwidth` spaces), so the columns can move until the Tab width can be changed (#2231,
+  or `shiftwidth` spaces), so the columns move when `shiftwidth` and `tabstop` differ (#2231,
   [ADR 0196](docs/adr/0196-vim-indent-shiftwidth-expandtab-shiftround-from-the-window.md); no key yet).
   *New in 1.4.0*: in ordinary mode `Tab`, `Shift+Tab` and `Backspace` indent as VS Code does: with `expandtab`
   `Tab` types spaces to the next `shiftwidth` stop and `Backspace` in the leading indentation goes back one stop;
@@ -743,7 +747,7 @@ forms, `set ignorecase` / `smartcase` / `relativenumber` / `scrolloff=` / `autoi
 Use `set noguide` to hide shortcut hints and `set guide` to show them again (the default).
 
 Settings are saved in `settings.v9` (*new in 1.5.0*: the keys of `settings.v8` and `tabstop` (8 unless changed) and
-`vim_keys` (`ask` unless answered); both are only stored so far: the tab width stays 8 and nothing asks yet); if it is
+`vim_keys` (`ask` unless answered; only stored so far, nothing asks yet)); if it is
 absent it reads `settings.v8` (the file 1.4.0 reads and writes, with the Vim keys `shiftwidth`, `expandtab`, `shiftround`,
 `softtabstop`, `smartindent`, `whichwrap` and `clipboard`; the new keys start at `tabstop=8` and `vim_keys=ask`) and leaves
 it as it is; a settings change made in 1.4.0 after `settings.v9` exists goes to `settings.v8` and is not seen by 1.5.0,

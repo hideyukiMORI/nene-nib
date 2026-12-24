@@ -114,7 +114,7 @@ Java、Kotlin、Dart、Zig、Terraform、Makefile、Batch、Ruby、Swift、Scala
 | 突出光标所在级 | 突出、不突出 | `:set indentguidehighlightcurrent`、`:set noindentguidehighlightcurrent` |
 | 缩进宽度（缩进参考线每一级的宽度） | 2、4、8（默认为 4） | `:set indentguidewidth=2` 等 |
 
-“缩进宽度”是指每隔几个字符画一条缩进参考线的宽度。在无法从打开的文档的缩进推测宽度时使用。此值仅用于缩进参考线的位置。它与正文的缩进（始终使用制表符，宽度为 8 个字符。请参阅“[Vim 编辑](03-vim.md)”一章）无关，更改此值不会改变正文的缩进。
+“缩进宽度”是指每隔几个字符画一条缩进参考线的宽度。在无法从打开的文档的缩进推测宽度时使用。此值仅用于缩进参考线的位置。它与正文的缩进（由“设置”中的“编辑缩进宽度”“缩进（空格 / Tab）”“制表符宽度”决定。请参阅“[Vim 编辑](03-vim.md)”一章）无关，更改此值不会改变正文的缩进。
 
 ## 缩略图
 

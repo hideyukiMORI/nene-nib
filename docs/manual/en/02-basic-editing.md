@@ -224,7 +224,7 @@ Both count the indentation in levels. Each Tab in the indentation is one level, 
 - "Indent with Spaces" writes each level as spaces of the indent width.
 - "Indent with Tabs" writes each level as one Tab and keeps the leftover spaces.
 - Choosing the same command twice changes nothing the second time, and going to spaces and back to Tabs keeps the number of levels.
-- A Tab is shown 8 columns wide, so when the indent width is not 8 the text moves on screen (for example, with a width of 4, four spaces become one Tab shown 8 columns wide, and one Tab becomes four spaces). Changing the display width of a Tab comes in a later version.
+- When the indent width and the Tab width (both 8 at first) are different, the text moves on screen (for example, with an indent width of 4 and a Tab width of 8, four spaces become one Tab shown 8 columns wide). *New in 1.5.0*: set **Tab Width** in **Settings** to the same number as the indent width, and nothing moves.
 
 A one-line notice tells how many lines changed, and one `Ctrl+Z` (`u` in Vim mode) undoes it. When there is nothing to change, the text stays as it is and a notice says so.
 
