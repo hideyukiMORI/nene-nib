@@ -79,25 +79,25 @@ constexpr std::array<ListSpace, 3> list_space_order{ListSpace::none, ListSpace::
 
 // 字下げの「空白 → Tab」（expandtab の真 → 偽）。
 constexpr std::array<bool, 2> expand_tab_order{true, false};
-// 字下げの幅の段の上下の範囲（範囲の外の `:set sw=0` や 32 から送ると端へ）。
-constexpr std::size_t shift_width_lowest = 1;
-constexpr std::size_t shift_width_highest = 16;
+// 字下げの幅と Tab の幅の段の上下の範囲（範囲の外の `:set sw=0` や 32 から送ると端へ）。
+constexpr std::size_t indent_width_lowest = 1;
+constexpr std::size_t indent_width_highest = 16;
 
 [[nodiscard]] UiMessage expand_tab_title(bool spaces) noexcept
 {
     return spaces ? UiMessage::settings_expand_tab_spaces : UiMessage::settings_expand_tab_tabs;
 }
 
-[[nodiscard]] std::size_t shift_width_stepped(std::size_t width, bool forward) noexcept
+[[nodiscard]] std::size_t indent_width_stepped(std::size_t width, bool forward) noexcept
 {
     if (forward)
     {
-        return width < shift_width_lowest ? shift_width_lowest
-                                          : std::min(width + 1, shift_width_highest);
+        return width < indent_width_lowest ? indent_width_lowest
+                                           : std::min(width + 1, indent_width_highest);
     }
-    return width > shift_width_highest
-               ? shift_width_highest
-               : std::max(width - std::min<std::size_t>(width, 1), shift_width_lowest);
+    return width > indent_width_highest
+               ? indent_width_highest
+               : std::max(width - std::min<std::size_t>(width, 1), indent_width_lowest);
 }
 
 [[nodiscard]] UiMessage list_mark_title(bool shown) noexcept
@@ -147,6 +147,7 @@ template <typename Settings>
     case SettingsValue::list_space:
     case SettingsValue::shift_width:
     case SettingsValue::expand_tab:
+    case SettingsValue::tab_stop:
         return nullptr;
     }
     std::unreachable();
@@ -208,6 +209,8 @@ template <typename Settings>
         return UiMessage::settings_list_space_name;
     case SettingsValue::shift_width:
         return UiMessage::settings_shift_width_name;
+    case SettingsValue::tab_stop:
+        return UiMessage::settings_tab_stop_name;
     case SettingsValue::expand_tab:
         return UiMessage::settings_expand_tab_name;
     }
@@ -252,6 +255,8 @@ template <typename Settings>
         return UiMessage::settings_list_space_description;
     case SettingsValue::shift_width:
         return UiMessage::settings_shift_width_description;
+    case SettingsValue::tab_stop:
+        return UiMessage::settings_tab_stop_description;
     case SettingsValue::expand_tab:
         return UiMessage::settings_expand_tab_description;
     }
@@ -296,6 +301,8 @@ template <typename Settings>
         return "listspace";
     case SettingsValue::shift_width:
         return "shiftwidth";
+    case SettingsValue::tab_stop:
+        return "tabstop";
     case SettingsValue::expand_tab:
         return "expandtab";
     }
@@ -596,6 +603,8 @@ std::string settings_value_text(const EditorSettings &settings, SettingsValue va
         return std::string(ui_text(list_space_title(settings.list_space), language));
     case SettingsValue::shift_width:
         return std::to_string(settings.indent.shift_width);
+    case SettingsValue::tab_stop:
+        return std::to_string(settings.indent.tab_stop.columns());
     case SettingsValue::expand_tab:
         return std::string(ui_text(expand_tab_title(settings.indent.expand_tab), language));
     }
@@ -618,13 +627,21 @@ namespace
     return settings;
 }
 
-// Vim の字下げの既定の 2 行の 1 歩（ADR 0196 の 2026-12-09 の追補）。幅は段、空白 / Tab は選択。
+// 字下げの既定の 2 行と Tab の幅の 1 歩（ADR 0196 の 2026-12-09 と 12-24 の追補）。幅は段、
+// 空白 / Tab は選択。
 [[nodiscard]] EditorSettings indent_value_stepped(EditorSettings settings, SettingsValue value,
                                                   bool forward)
 {
     if (value == SettingsValue::shift_width)
     {
-        settings.indent.shift_width = shift_width_stepped(settings.indent.shift_width, forward);
+        settings.indent.shift_width = indent_width_stepped(settings.indent.shift_width, forward);
+        return settings;
+    }
+    if (value == SettingsValue::tab_stop)
+    {
+        // 段の範囲（1〜16）は TabStop の範囲の中なので、値は必ず在る。
+        settings.indent.tab_stop =
+            TabStop::of(indent_width_stepped(settings.indent.tab_stop.columns(), forward)).value();
         return settings;
     }
     settings.indent.expand_tab = cycled(expand_tab_order, settings.indent.expand_tab, forward);
@@ -688,6 +705,7 @@ EditorSettings settings_value_stepped(EditorSettings settings, SettingsValue val
         return list_value_stepped(std::move(settings), value, forward);
     case SettingsValue::shift_width:
     case SettingsValue::expand_tab:
+    case SettingsValue::tab_stop:
         return indent_value_stepped(std::move(settings), value, forward);
     }
     std::unreachable();
@@ -732,6 +750,7 @@ std::size_t settings_choice_count(const EditorSettings &settings, SettingsValue 
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
+    case SettingsValue::tab_stop:
         return 0;
     }
     std::unreachable();
@@ -775,6 +794,7 @@ std::optional<std::size_t> settings_choice_position(const EditorSettings &settin
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
+    case SettingsValue::tab_stop:
         return std::nullopt;
     }
     std::unreachable();
@@ -834,6 +854,7 @@ EditorSettings settings_choice_applied(EditorSettings settings, SettingsValue va
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
+    case SettingsValue::tab_stop:
         return settings;
     }
     std::unreachable();
@@ -885,6 +906,7 @@ std::vector<std::string> settings_choice_texts(const EditorSettings &settings, S
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
+    case SettingsValue::tab_stop:
         return {};
     }
     std::unreachable();

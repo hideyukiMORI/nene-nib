@@ -75,6 +75,7 @@ constexpr LayoutRect nowhere{0, 0, 0, 0};
     case SettingsValue::indent_guide_width:
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
+    case SettingsValue::tab_stop:
         return SettingsControl::stepper;
     case SettingsValue::font_family:
         return SettingsControl::readonly;

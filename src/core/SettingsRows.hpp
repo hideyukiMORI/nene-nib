@@ -23,7 +23,7 @@ namespace nenenib::core
 // （#1835 のレビュー R4）。面の行はこの表の 1 つから作り、ui は frame の値を読むだけ。
 // 折り返しは「編集」の節、言語サーバーのオン・オフは「機能」の節（要約と組の下に印のある行が並ぶ・
 // #1836 の差し戻し）。「言語サーバー」の節は行を持たず、言語ごとのコマンド（読むだけ）だけが並ぶ。
-inline constexpr std::array<SettingsRow, 51> settings_rows{{
+inline constexpr std::array<SettingsRow, 52> settings_rows{{
     {SettingsSection::display, SettingsValue::theme},
     {SettingsSection::display, SettingsValue::ui_language},
     {SettingsSection::display, EditorFeature::guide},
@@ -64,12 +64,13 @@ inline constexpr std::array<SettingsRow, 51> settings_rows{{
     {SettingsSection::editing, EditorFeature::close_tag},
     {SettingsSection::editing, EditorFeature::auto_import},
     {SettingsSection::editing, EditorFeature::autoread},
-    // Vim の字下げの既定の 2 行とクリップボードの共有は節の最後（ADR 0196 と ADR 0051 の
-    // 2026-12-09 の追補・設計席の裁定 2026-12-10）。Vim のモードの showcmd（#2356）はその 3
+    // 字下げの既定の 2 行・Tab の幅（#2463）・クリップボードの共有は節の最後（ADR 0196 と ADR 0051
+    // の 2026-12-09 の追補・設計席の裁定 2026-12-10）。Vim のモードの showcmd（#2356）はその 4
     // 行の前。
     {SettingsSection::editing, EditorFeature::show_command},
     {SettingsSection::editing, SettingsValue::shift_width},
     {SettingsSection::editing, SettingsValue::expand_tab},
+    {SettingsSection::editing, SettingsValue::tab_stop},
     {SettingsSection::editing, EditorFeature::clipboard},
     {SettingsSection::panes, EditorFeature::explorer},
     {SettingsSection::panes, SettingsValue::finder_preview},

@@ -919,5 +919,8 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::status_zen_line, "Line {0}"},
     {UiMessage::status_zen_characters, "{0} chars"},
     {UiMessage::notice_same_file_open, "This file is already open as {0}"},
+    {UiMessage::settings_tab_stop_name, "Tab Width"},
+    {UiMessage::settings_tab_stop_description,
+     "Columns a Tab expands to on screen, in every mode (:set tabstop)"},
 }};
 } // namespace nenenib::core
