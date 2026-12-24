@@ -22,5 +22,9 @@ struct EmmetTabRequest
     MarkupPlace place = MarkupPlace::text;
     // 厳しい線（`features=emmetstrict`・D177 の (1)）。
     bool strict = false;
+    // 頭の `{` が言語の式か（Svelte の `{count}`・#2321 の段 2f のレビュー）。真なら jsx
+    // と同じく頭が
+    // `{` の記法を断る（出力の形は html のまま）。
+    bool brace_expression = false;
 };
 } // namespace nenenib::core

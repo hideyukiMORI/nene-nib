@@ -117,6 +117,10 @@ bool EditorController::quiet_for_suggest(core::Offset at) const
 // 巨大な行・記法が無い）の後だけ。
 core::MarkupPlace EditorController::markup_place() const
 {
+    if (state_.language() == core::Language::vue || state_.language() == core::Language::svelte)
+    {
+        return markup_section_place();
+    }
     const core::Language language = walked_language(state_);
     const core::TextBuffer &text = state_.text();
     const core::Offset caret = state_.selection().caret;
@@ -129,6 +133,17 @@ core::MarkupPlace EditorController::markup_place() const
     ++markup_place_lexes_;
     const std::string head = text.text_range(text.line_start(line), caret);
     return core::markup_place(language, begin.value(), head);
+}
+
+// Vue・Svelte の文書のキャレットの所（#2321 の段 2f）。2 つの言語には字句器が無いので、キャレットの
+// 手前の最後の区画のタグを本文の片から後ろへ探す（core::markup_section_place・行を写さない）。
+// `<script>` `<style>` の中は embedded、それ以外（テンプレートとマークアップ）は text。呼ぶのは Tab
+// の Emmet（ShiftIndent と補完の面の Tab）の安い断りの後だけで、打鍵の道には載らない。
+core::MarkupPlace EditorController::markup_section_place() const
+{
+    const core::TextBuffer &text = state_.text();
+    const auto segments = text.segments();
+    return core::markup_section_place(segments, state_.selection().caret.value);
 }
 
 // 前方一致の行（core::completion_matches が列の頭に並べる）が 1 つだけで、それが打った名前と同じ

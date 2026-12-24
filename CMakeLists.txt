@@ -204,7 +204,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/VimViewTests.cpp
     tests/unit/ExFileTests.cpp
     tests/unit/ExDocumentTests.cpp tests/unit/WriteTabsTests.cpp tests/unit/SameFileTests.cpp
-    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/EmmetStopsTests.cpp tests/unit/EmmetVimKeyTests.cpp tests/unit/EmmetTabTests.cpp tests/unit/ClosingTagTests.cpp tests/unit/ClosingTagOrdinaryTests.cpp tests/unit/ClosingTagVimTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
+    tests/unit/ExWritePathTests.cpp tests/unit/BellTests.cpp tests/unit/ClockTests.cpp tests/unit/EmmetTests.cpp tests/unit/EmmetStopsTests.cpp tests/unit/EmmetVimKeyTests.cpp tests/unit/EmmetTabTests.cpp tests/unit/EmmetJsxTests.cpp tests/unit/ClosingTagTests.cpp tests/unit/ClosingTagOrdinaryTests.cpp tests/unit/ClosingTagVimTests.cpp tests/unit/CommentTests.cpp tests/unit/TextDragTests.cpp tests/unit/PrintTests.cpp tests/unit/ShellRegistrationTests.cpp tests/unit/VersionInfoTests.cpp
     tests/unit/OrdinaryCharacterTests.cpp
     tests/unit/OrdinaryWordTests.cpp
     tests/unit/VimVisualBlockTests.cpp

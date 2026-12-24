@@ -689,6 +689,12 @@ records in `docs/quality/`.
   `emmetfirst` (an abbreviation with symbols before the completion list) in `features=` choose (#2366).
   *New in 1.5.0*: numbering modifiers `$@-` (backwards), `$@N` (from N) and `$@-N` give upstream's numbers
   (`li.item$@-*3` → `item3` `item2` `item1`, #2426).
+  *New in 1.5.0*: Vue and Svelte files expand with keys too (HTML form; `Tab` not inside `<script>` or `<style>`;
+  `emmetvue` `emmetsvelte`, on by default), and with `emmetjsx` (off by default) `.jsx` and `.tsx` files expand in
+  upstream's JSX form (`className`, `htmlFor`, `<br />`, `styleName={styles.a}`); there `Tab` expands where VS Code
+  does, in JavaScript code too (`const x = foo` → `<foo></foo>`; `emmetstrict` keeps it to line starts and after `>`,
+  #2446). In Svelte, `Tab` leaves `{count}` alone. Attribute values written `{expr}` now come out in braces in every
+  form, as upstream does (`a[href={url}]` → `<a href={url}></a>`; 1.4.0 wrote `href="{url}"`).
   *New in 1.5.0*: in Basic mode and Vim's INSERT, in HTML, XML and the HTML parts of PHP, typing `>` at the end of
   an opening tag adds its closing tag after the caret, and `</` fills in the name of the nearest open tag; one
   `Ctrl+Z` (or `u`) takes back only the added text, `.` and macros repeat it as typed text, and `closetag` in
