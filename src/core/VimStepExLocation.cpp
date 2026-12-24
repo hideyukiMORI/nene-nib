@@ -8,6 +8,7 @@
 #include "ExAddressSearchKind.hpp"
 #include "LineNumber.hpp"
 #include "VimCharacterBoundary.hpp"
+#include "VimCommandMotion.hpp"
 #include "VimMatchRequest.hpp"
 #include "VimSearch.hpp"
 #include "VimSearchHit.hpp"
@@ -309,6 +310,27 @@ VimStep ex_location_noted(VimStep step, const VimEditorView &view, const VimExLo
     // 命令の行き先の検索（`:/a/m/b/`）は範囲の検索の後。
     step.searched.insert(step.searched.begin(), located.searched.begin(), located.searched.end());
     return step;
+}
+
+// 検索か `;` を含む番地へのオペレータ（`d:/pat/`・#2084）。範囲を歩いて行の番地に替え、同じ道へ
+// 流す。オペレータの始まりは歩く前のキャレットのまま（Vim の oap->start）で、`;` が動かした
+// カーソルが残るのは断ったときだけ。
+VimStep ex_located_operation(const VimState &state, const VimEditorView &view,
+                             const VimCommandMotion &motion, const ExRange &range)
+{
+    VimExLocation located = ex_range_located(state, view, range);
+    const VimState next = ex_location_remembered(state, located);
+    VimCommandMotion placed = motion;
+    placed.line = ExLineRequest{located.range};
+    VimStep step = located.failure.has_value()
+                       ? ex_noticed(vim_operator_cleared(next), located.failure.value(),
+                                    VimRepeatFailure::refused)
+                       : vim_command_operated(next, view, placed);
+    if (!step.failure.has_value())
+    {
+        located.cursor.reset();
+    }
+    return ex_location_noted(std::move(step), view, located);
 }
 
 // キャレットのバイトの桁を別の行に置いた位置（Vim は桁を保ち check_cursor_col が行の最後の文字と

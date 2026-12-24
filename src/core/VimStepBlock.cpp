@@ -1090,5 +1090,20 @@ namespace detail
     }
     std::unreachable();
 }
+
+// 矩形の `C` `D` は Vim の v_visop が curswant を MAXCOL にしてから流す（#1361・#1417）。
+// do_pending_operator はその curswant を前の選択（b_visual.vi_curswant）に置き、get_op_vcol は
+// 終わりの桁を一番長い行の行末にする（#1436）。前の選択と覚え直す仮想桁の両方がここを読む。
+[[nodiscard]] VimState block_line_end_state(const VimState &state, VimAction action)
+{
+    if (state.mode != VimMode::visual_block ||
+        (action != VimAction::change_to_line_end && action != VimAction::remove_to_line_end))
+    {
+        return state;
+    }
+    VimState left = state;
+    left.wanted_column = VimWantedColumn{VimColumnWish::at_line_end, VirtualColumn{1}};
+    return left;
+}
 } // namespace detail
 } // namespace nenenib::core

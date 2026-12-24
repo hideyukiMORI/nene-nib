@@ -2838,24 +2838,6 @@ VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
     return step;
 }
 
-namespace detail
-{
-// 矩形の `C` `D` は Vim の v_visop が curswant を MAXCOL にしてから流す（#1361・#1417）。
-// do_pending_operator はその curswant を前の選択（b_visual.vi_curswant）に置き、get_op_vcol は
-// 終わりの桁を一番長い行の行末にする（#1436）。前の選択と覚え直す仮想桁の両方がここを読む。
-[[nodiscard]] VimState block_line_end_state(const VimState &state, VimAction action)
-{
-    if (state.mode != VimMode::visual_block ||
-        (action != VimAction::change_to_line_end && action != VimAction::remove_to_line_end))
-    {
-        return state;
-    }
-    VimState left = state;
-    left.wanted_column = VimWantedColumn{VimColumnWish::at_line_end, VirtualColumn{1}};
-    return left;
-}
-} // namespace detail
-
 namespace
 {
 // VISUAL を抜けた鍵が前の選択を置く 1 か所（ADR 0018 の追補・#1039）。Esc・オペレータ・`c` で
@@ -2961,30 +2943,6 @@ VimStep vim_step(const VimState &state, const VimEditorView &view, VimKey key)
         key);
 }
 
-namespace
-{
-// 検索か `;` を含む番地へのオペレータ（`d:/pat/`・#2084）。範囲を歩いて行の番地に替え、同じ道へ
-// 流す。オペレータの始まりは歩く前のキャレットのまま（Vim の oap->start）で、`;` が動かした
-// カーソルが残るのは断ったときだけ。
-[[nodiscard]] VimStep located_command_operated(const VimState &state, const VimEditorView &view,
-                                               const VimCommandMotion &motion, const ExRange &range)
-{
-    VimExLocation located = detail::ex_range_located(state, view, range);
-    const VimState next = detail::ex_location_remembered(state, located);
-    VimCommandMotion placed = motion;
-    placed.line = ExLineRequest{located.range};
-    VimStep step = located.failure.has_value()
-                       ? detail::ex_noticed(vim_operator_cleared(next), located.failure.value(),
-                                            VimRepeatFailure::refused)
-                       : vim_command_operated(next, view, placed);
-    if (!step.failure.has_value())
-    {
-        located.cursor.reset();
-    }
-    return detail::ex_location_noted(std::move(step), view, located);
-}
-} // namespace
-
 VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
                              const VimCommandMotion &motion)
 {
@@ -2994,7 +2952,7 @@ VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
     }
     if (motion.line.has_value() && ex_range_walks(motion.line.value().range))
     {
-        return located_command_operated(state, view, motion, motion.line.value().range);
+        return detail::ex_located_operation(state, view, motion, motion.line.value().range);
     }
     // 行き先は `:N` と同じ着地（document_last）で、跳ばない命令はキャレットのまま。範囲は検索の
     // 後ろのオペレータと同じ exclusive の 1 本の規則を通り、空の範囲も同じ道（Vim の nv_colon の

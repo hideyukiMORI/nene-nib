@@ -179,6 +179,9 @@ using ExLineSpan = std::pair<std::size_t, std::size_t>;
 // 命令の 1 歩に、歩いた答えの残り（履歴に足すパターン・折り返しの報せ・`;` のカーソル）を添える。
 [[nodiscard]] VimStep ex_location_noted(VimStep step, const VimEditorView &view,
                                         const VimExLocation &located);
+// 検索か `;` を含む番地へのオペレータ（`d:/pat/`）。範囲を歩いてから vim_command_operated へ流す。
+[[nodiscard]] VimStep ex_located_operation(const VimState &state, const VimEditorView &view,
+                                           const VimCommandMotion &motion, const ExRange &range);
 // 範囲を歩いてから、解いた範囲と `;` の後のカーソルで命令 run(状態, view, 範囲) を流す 1 本。歩く
 // 途中の失敗は命令を流さずに報せる。呼ぶのは ex_range_walks が真の範囲だけ。
 template <typename Run>
