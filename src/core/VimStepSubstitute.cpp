@@ -146,8 +146,8 @@ address_base(const VimEditorView &view, const ExAddress &address, std::size_t cu
     return clamped_line(line.value());
 }
 
-// 番地の列を後ろの 2 つの行に（Vim の parse_cmd_range）。負の行は E16。1 つなら同じ行。検索と `;`
-// を 含む範囲は、その前に ex_range_located が番地ごとの行にしている（#2084 #2343）。
+// 番地の列を後ろの 2 つの行に（Vim の parse_cmd_range）。負の行は E16。1 つなら同じ行。
+// 検索と `;` を含む範囲は、その前に ex_range_located が番地ごとの行にしている（#2084 #2343）。
 [[nodiscard]] std::expected<RawSpan, VimSearchNoticeKind>
 addressed_lines(const VimEditorView &view, const ExRange &range, std::size_t caret)
 {
@@ -451,9 +451,8 @@ landing_line(const VimEditorView &view, const ExRange &range)
     return VimMarkPosition{LineNumber{line}, 0};
 }
 
-// 置換か `:g`
-// のパターン（前向きの形）を直前の検索にした値。向きと行の足しは前の検索のまま（無ければ
-// 前向き・足し無し）。
+// 置換か `:g` のパターン（前向きの形）を直前の検索にした値。
+// 向きと行の足しは前の検索のまま（無ければ前向き・足し無し）。
 [[nodiscard]] VimSearchSnapshot pattern_search(const VimState &state, const VimEditorView &view,
                                                std::string_view pattern)
 {

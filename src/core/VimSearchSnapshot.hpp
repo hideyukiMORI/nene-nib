@@ -27,9 +27,9 @@ class VimSearchSnapshot final
 
     [[nodiscard]] static VimSearchSnapshot from(std::string_view text, VimSearchDirection direction,
                                                 VimPatternCase letter_case, VimSmartcase smartcase);
-    // 行の足し（Vim の spats[0].off・`:/pat/+1` の `+1`・#2084）を覚えた値。`n` `N`
-    // と空のパターンの 検索が当たりの行に足し、行単位で動く。空は足し無し（`+0` は 0
-    // 行の足しで、空と違う）。
+    // 行の足し（Vim の spats[0].off・`:/pat/+1` の `+1`・#2084）を覚えた値。
+    // `n` `N` と空のパターンの検索が当たりの行に足し、行単位で動く。空は足し無し
+    // （`+0` は 0 行の足しで、空と違う）。
     [[nodiscard]] VimSearchSnapshot with_line_offset(std::optional<std::int64_t> line_offset) const;
     // 置換のパターンとして覚えた値。searched は置換の前の「最後の検索」で、`:\/` はこちらを探す
     // （Vim の RE_SEARCH と RE_SUBST・#2084）。空は検索をまだしていない。

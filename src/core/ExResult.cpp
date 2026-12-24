@@ -1085,11 +1085,10 @@ std::expected<ExResult, ExEvaluationFailure> evaluate_ex(std::string_view text,
         return std::unexpected(ExFailure::invalid_text);
     }
     text = search_blanks_kept(text);
-    // `|` は命令の区切りで Nib は続けて流さない。`:s` と `:g`
-    // だけは区切りの間（パターンと置き換え）の
-    // `|` を 文字として読む（Vim の ex_substitute と ex_global・ADR 0168 の追補と段
-    // 3a）。範囲の検索の パターンの中の `|` も文字（`:/a|b/`・#2084）。フラグの 後ろと `:g`
-    // の命令の `|` は命令の字面が断る。
+    // `|` は命令の区切りで Nib は続けて流さない。`:s` と `:g` だけは区切りの間の `|` を
+    // 文字として読む（パターンと置き換え・Vim の ex_substitute と ex_global・ADR 0168）。
+    // 範囲の検索のパターンの中の `|` も文字（`:/a|b/`・#2084）。
+    // フラグの後ろと `:g` の命令の `|` は命令の字面が断る。
     if (text.find('|') != std::string_view::npos)
     {
         const std::string_view command = text.substr(range_length(text));

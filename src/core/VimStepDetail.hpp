@@ -474,9 +474,8 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
 [[nodiscard]] VimStep started_replacement(const VimState &state);
 [[nodiscard]] VimStep replacement_key(const VimState &state, const VimEditorView &view, VimKey key);
 [[nodiscard]] VimMode rested_mode(VimMode mode);
-// 直前の検索を書く 1
-// 本と、打ったパターンの検索の値（空は直前の使い直し・無ければ値なし）。検索の鍵と
-// `:s` `:g` と Ex の番地（#2084）が共用する（VimStepSearch.cpp）。
+// 直前の検索を書く 1 本と、打ったパターンの検索の値（空は直前の使い直し・無ければ値なし）。
+// 検索の鍵と `:s` `:g` と Ex の番地（#2084）が共用する（VimStepSearch.cpp）。
 [[nodiscard]] VimState search_remembered(VimState state, VimSearchSnapshot search);
 [[nodiscard]] std::optional<VimSearchSnapshot>
 typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view pattern,

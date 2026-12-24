@@ -107,9 +107,8 @@ typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view patt
 // より長く生きる。
 [[nodiscard]] VimEditorView view_selecting(const VimEditorView &view, const Selection &selection)
 {
-    // 欄を全部ほどいてから名指しで組むので、VimEditorView
-    // に欄が足されるとほどく数が合わずにコンパイルが落ちる （足した欄を黙って既定値にしない・#1617
-    // のレビュー L3）。
+    // 欄を全部ほどいてから名指しで組むので、VimEditorView に欄が足されるとほどく数が合わずに
+    // コンパイルが落ちる（足した欄を黙って既定値にしない・#1617 のレビュー L3）。
     const auto &[text, before, viewport, source, tabs, layout, navigation, row_landing, view_marks,
                  mark_landing, search_case, scroll_margin, autoindent, indent, whichwrap,
                  uncounted_pane_cells, document_limit, capture_limit, empty_text, language,
