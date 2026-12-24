@@ -94,6 +94,19 @@ void verify_walking_ranges()
            "a search and ; walk");
 }
 
+// 端まで届く足しを `;` で重ねてもあふれない（サニタイザが見る）。
+void verify_piled_offsets()
+{
+    Editing editing;
+    open_vim_document(editing, "one\ntwo\nthree");
+    auto &controller = editing.controller();
+    const std::string far(20, '9');
+    vim_normal(controller, ":-" + far + ";-" + far + ";-" + far + ";-" + far + "d<CR>");
+    expect(vim_body(controller.frame()) == "one\ntwo\nthree", "piled negative offsets are refused");
+    vim_normal(controller, ":+" + far + ";+" + far + ";+" + far + ";+" + far + "<CR>");
+    expect(caret_at(controller.frame(), 3U, 1U), "piled positive offsets stay on the last line");
+}
+
 [[nodiscard]] std::string notice_of(app::EditorController &controller, std::string_view keys)
 {
     vim_normal(controller, keys);
@@ -183,6 +196,7 @@ void verify_ex_address_search()
     verify_search_address_length();
     verify_search_address_values();
     verify_walking_ranges();
+    verify_piled_offsets();
     verify_search_address_notices();
     verify_search_address_history();
     verify_searched_and_substituted();

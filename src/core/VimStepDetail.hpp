@@ -226,6 +226,8 @@ ex_count_resolved(const VimEditorView &view, const ExRange &range);
 [[nodiscard]] std::string ex_forward_pattern(std::string_view pattern, char delimiter);
 // 前向きの形のパターンを、direction の区切りで覚える形に（`?` の検索は `?` を逃がす）。
 [[nodiscard]] std::string ex_pattern_toward(std::string_view pattern, VimSearchDirection direction);
+// 覚えた検索のパターンの前向きの形（`?` の検索の `\?` は `?` の文字・`/` は逃がす）。
+[[nodiscard]] std::string ex_forward_search(const VimSearchSnapshot &search);
 // 打った `?` のパターンの `\?` を `?` にした字（Vim が検索の履歴に置く形・#2084）。
 [[nodiscard]] std::string ex_question_plain(std::string_view pattern);
 // 番地 1 つの基点の行（Vim の get_address）。cursor は基点を省いた番地と `.` の行。マークが無ければ

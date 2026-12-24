@@ -625,7 +625,8 @@ counted_lines(LineSpan span, const ExSubstituteRequest &request, const TextBuffe
 renewed_memory(const VimState &state, const ExSubstituteRequest &request)
 {
     const VimSubstituteMemory *const before = state.last_substitute.get();
-    if (request.source != ExSubstituteSource::typed && before == nullptr)
+    const bool substituted_before = before != nullptr && before->replacement.has_value();
+    if (request.source != ExSubstituteSource::typed && !substituted_before)
     {
         return std::unexpected(VimSearchNoticeKind::no_previous_substitute);
     }
@@ -693,7 +694,8 @@ namespace
     // early_refusal がパターンの無い形を断ったので、ここでは値がある。
     const std::string pattern_text = pattern.value_or(std::string{});
     memory.pattern = pattern_text;
-    memory.previous = vim_tilde_expanded(memory.replacement, previous_of(state));
+    memory.previous =
+        vim_tilde_expanded(memory.replacement.value_or(std::string{}), previous_of(state));
     const VimSubstituteFlags flags = memory.flags;
     const auto replacement = SubstituteReplacement::vim(memory.previous);
     // 問いの文の置き換え（Vim の do_sub の sub は regtilde の後）。
@@ -853,6 +855,11 @@ std::size_t ex_landing_column(std::string_view line)
     return landing_column(line, false);
 }
 
+std::string ex_forward_search(const VimSearchSnapshot &search)
+{
+    return forward_text(search);
+}
+
 std::string ex_pattern_toward(std::string_view pattern, VimSearchDirection direction)
 {
     return separated(pattern, direction == VimSearchDirection::forward ? '/' : '?');
@@ -884,12 +891,11 @@ VimState ex_pattern_remembered(VimState next, const VimEditorView &view, std::st
 {
     auto search = pattern_search(next, view, pattern);
     next = search_remembered(std::move(next), std::move(search));
-    if (next.last_substitute != nullptr)
-    {
-        VimSubstituteMemory memory = *next.last_substitute;
-        memory.pattern = std::string(pattern);
-        next.last_substitute = std::make_shared<const VimSubstituteMemory>(std::move(memory));
-    }
+    // `:g` は置換のパターンも覚える（Vim の RE_BOTH）。前の置換が無くても `:\&` が探せる。
+    VimSubstituteMemory memory =
+        next.last_substitute != nullptr ? *next.last_substitute : VimSubstituteMemory{};
+    memory.pattern = std::string(pattern);
+    next.last_substitute = std::make_shared<const VimSubstituteMemory>(std::move(memory));
     return next;
 }
 
@@ -918,11 +924,12 @@ VimStep global_substituted(const VimState &state, const VimEditorView &view,
     }
     const std::string pattern_text = pattern.value_or(std::string{});
     memory.pattern = pattern_text;
-    memory.previous = vim_tilde_expanded(memory.replacement, previous_of(state));
+    memory.previous =
+        vim_tilde_expanded(memory.replacement.value_or(std::string{}), previous_of(state));
     // Vim は選んだ行ごとに `:s` を流し、`~` は前の行の広げた置き換えに解くので、`~`
     // が行ごとに伸びる 形は 1 回の置換に畳めない。段 3a では断る（本文・状態は変えない）。
-    if (marked.size() > 1 &&
-        vim_tilde_expanded(memory.replacement, memory.previous) != memory.previous)
+    if (marked.size() > 1 && vim_tilde_expanded(memory.replacement.value_or(std::string{}),
+                                                memory.previous) != memory.previous)
     {
         return noticed(state, notice_of(VimSearchNoticeKind::not_supported),
                        VimRepeatFailure::refused);

@@ -91,7 +91,12 @@ typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view patt
         return std::nullopt;
     }
     const VimSearchSnapshot &before = last.value();
-    return VimSearchSnapshot::from(before.text(), direction, letter_case, before.smartcase())
+    // 覚えた字は向きの区切りで逃がしてあるので、向きが変わるときは前向きの形に戻してから写す
+    // （`?a\?b` の後の `//` は `a?b` を探す・実測）。
+    const std::string text = before.direction() == direction
+                                 ? std::string(before.text())
+                                 : ex_pattern_toward(ex_forward_search(before), direction);
+    return VimSearchSnapshot::from(text, direction, letter_case, before.smartcase())
         .with_line_offset(before.line_offset());
 }
 

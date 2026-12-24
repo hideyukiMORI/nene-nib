@@ -1,10 +1,10 @@
 #pragma once
 
 #include "ExRange.hpp"
+#include "Offset.hpp"
 #include "VimSearchNotice.hpp"
 #include "VimSearchSnapshot.hpp"
 
-#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -20,8 +20,8 @@ struct VimExLocation
     std::optional<VimSearchNotice> failure;
     // 直前の検索の新しい値（パターン・向き・足し）。空は変わらない（`\/` `\?`）。
     std::optional<VimSearchSnapshot> search;
-    // `;` が動かしたカーソルの行（本文の中・1 始まり）。空は動いていない。
-    std::optional<std::size_t> cursor;
+    // `;` が動かしたカーソル（`;` ごとにその行の中へ桁を寄せた位置）。空は動いていない。
+    std::optional<Offset> cursor;
     // 打ったパターン（検索の履歴に足す・Vim の SEARCH_HIS）。
     std::vector<std::string> searched;
     // 最後の検索が本文の端で折り返した報せ。

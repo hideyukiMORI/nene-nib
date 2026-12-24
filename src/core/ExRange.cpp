@@ -208,10 +208,9 @@ constexpr std::int64_t offset_limit = std::int64_t{1} << 62;
     if (text.starts_with('%'))
     {
         // `%` の後ろの足しは読まない（Vim の parse_cmd_range は `%` の直後で番地を終える・
-        // `:%2y` `:%+1y` は全体・#2019）。
-        address.base = ExAddressBase::last;
+        // `:%2y` `:%+1y` は全体・#2019）。`5;%` の `;` が動かすのは 1 つ目の前だけ。
         range.addresses.push_back(ExAddress{ExAddressBase::number, 1, '\0', 0, semicolon});
-        range.addresses.push_back(address);
+        range.addresses.push_back(ExAddress{ExAddressBase::last, 0, '\0', 0, false});
         return 1;
     }
     std::size_t at = base_read(text, address);

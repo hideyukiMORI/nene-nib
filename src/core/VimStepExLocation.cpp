@@ -219,6 +219,14 @@ searched_line(const Walked &walked, const ExAddressSearch &search, std::int64_t 
         detail::offset_line(view.text, hit.value().position.line, offset).value);
 }
 
+// 行に足しを足した値。`;` で重ねた大きな足しがあふれないよう、どちらも本文より十分に大きい値で
+// 止める（本文の外の行はどれも同じ答えになる）。
+[[nodiscard]] std::int64_t moved_line(std::int64_t line, std::int64_t offset) noexcept
+{
+    constexpr std::int64_t limit = std::int64_t{1} << 61;
+    return std::clamp(line, -limit, limit) + std::clamp(offset, -limit, limit);
+}
+
 // 番地 1 つの行（本文の外と負の値も返す）。cursor はカーソルの行（`:0;` `:-9;` の後ろは 1
 // より小さい）。 検索は、前に解いた行が 1 以上ならその行から、ほかはカーソルから探す（Vim の
 // get_address）。
@@ -238,7 +246,7 @@ searched_line(const Walked &walked, const ExAddressSearch &search, std::int64_t 
         }
         line = base.value();
     }
-    line += address.offset;
+    line = moved_line(line, address.offset);
     const auto last = static_cast<std::int64_t>(view.text.line_count());
     for (const ExAddressSearch &search : address.searches)
     {
@@ -248,7 +256,7 @@ searched_line(const Walked &walked, const ExAddressSearch &search, std::int64_t 
         {
             return found;
         }
-        line = found.value() + search.offset;
+        line = moved_line(found.value(), search.offset);
     }
     return line;
 }
@@ -269,7 +277,10 @@ VimExLocation ex_range_located(const VimState &state, const VimEditorView &view,
         {
             // Vim は `;` でカーソルをその行へ置き、行が 0 より大きいときだけ本文の中へ寄せる。
             cursor = std::min(line, last);
-            located.cursor = static_cast<std::size_t>(std::max<std::int64_t>(cursor, 1));
+            // 桁は `;` ごとに寄せるので、途中の短い行で縮んだ桁は戻らない（実測）。
+            located.cursor = ex_kept_column(
+                view.text, static_cast<std::size_t>(std::max<std::int64_t>(cursor, 1)),
+                ex_location_caret(view, located));
         }
         const auto found = address_line(Walked{state, view}, address, cursor, located);
         if (!found)
@@ -291,9 +302,7 @@ VimState ex_location_remembered(const VimState &state, const VimExLocation &loca
 
 Offset ex_location_caret(const VimEditorView &view, const VimExLocation &located)
 {
-    return located.cursor.has_value()
-               ? ex_kept_column(view.text, located.cursor.value(), view.selection.caret)
-               : view.selection.caret;
+    return located.cursor.value_or(view.selection.caret);
 }
 
 VimStep ex_location_noted(VimStep step, const VimEditorView &view, const VimExLocation &located)
