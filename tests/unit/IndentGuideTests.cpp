@@ -72,13 +72,19 @@ using core::IndentUnit;
 
 void verify_indent_cells()
 {
-    expect(core::indent_cells("") == 0 && core::indent_cells("x") == 0 &&
-               core::indent_cells("    x") == 4 && core::indent_cells("\tx") == 8,
+    constexpr core::TabStop eight = core::TabStop::standard();
+    const core::TabStop four = core::TabStop::of(4).value_or(eight);
+    expect(core::indent_cells("\tx", four) == 4 && core::indent_cells("  \t x", four) == 5 &&
+               core::indent_cells("\t\tx", core::TabStop::of(9999).value_or(eight)) == 19998,
+           "a tab moves to the next stop of the tab width that is asked");
+    expect(core::indent_cells("", eight) == 0 && core::indent_cells("x", eight) == 0 &&
+               core::indent_cells("    x", eight) == 4 && core::indent_cells("\tx", eight) == 8,
            "spaces count one cell and a Tab reaches the next tab stop");
-    expect(core::indent_cells("  \tx") == 8 && core::indent_cells(" \t  x") == 10 &&
-               core::indent_cells("\t\tx") == 16,
+    expect(core::indent_cells("  \tx", eight) == 8 && core::indent_cells(" \t  x", eight) == 10 &&
+               core::indent_cells("\t\tx", eight) == 16,
            "Tabs after spaces stop at the multiple of eight like Vim's get_indent_str");
-    expect(core::indent_cells("\xE3\x80\x80x") == 0 && core::indent_cells("  \xE3\x80\x80x") == 2,
+    expect(core::indent_cells("\xE3\x80\x80x", eight) == 0 &&
+               core::indent_cells("  \xE3\x80\x80x", eight) == 2,
            "an ideographic space ends the indent");
     expect(core::indent_bytes(" \t x") == 3 && core::indent_bytes("x") == 0,
            "the indent bytes are the leading spaces and Tabs");
@@ -135,9 +141,9 @@ void verify_guess_table()
            "lines after the first thousand do not vote");
     expect(core::guessed_indent_unit(buffer_of("a\n  b\n    c\n  d\n")) == IndentUnit::two,
            "the guess reads the head of a body");
-    expect(core::indent_unit_cells(IndentUnit::tab) == 8 &&
-               core::indent_guide_step(std::nullopt, 2) == 2 &&
-               core::indent_guide_step(IndentUnit::four, 8) == 4,
+    expect(core::indent_unit_cells(IndentUnit::tab, core::TabStop::standard()) == 8 &&
+               core::indent_guide_step(std::nullopt, core::TabStop::standard(), 2) == 2 &&
+               core::indent_guide_step(IndentUnit::four, core::TabStop::standard(), 8) == 4,
            "an unguessed document uses the configured width");
 }
 

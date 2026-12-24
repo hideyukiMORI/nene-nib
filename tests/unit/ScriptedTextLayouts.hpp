@@ -18,8 +18,8 @@
 namespace nenenib::tests
 {
 // applicationの画面行契約用。1 升 = 10画素の決定的な文字組み。表示文字列の code point は表示幅の升
-// （column_advance の表・全角 2・Tab は vim_tab_stop の次の止まり・幅 0 は 0）を占め、wrap では幅の
-// 升ごとに折る。行末の 1 升に入らない全角は Vim と同じく次の画面行へ送る（#596）。
+// （column_advance の表・全角 2・Tab は問いの tab_stop の次の止まり・幅 0 は 0）を占め、wrap
+// では幅の 升ごとに折る。行末の 1 升に入らない全角は Vim と同じく次の画面行へ送る（#596）。
 // 実際の字体/Unicodeクラスタの契約はtests/uiのDirectWriteで検証する。
 class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
 {
@@ -36,7 +36,7 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
             return std::unexpected(nenenib::application::TextLayoutFailure::unavailable);
         }
         const auto width = columns(request);
-        const auto cells = cell_starts(request.text, width).back();
+        const auto cells = cell_starts(request.text, width, request.tab_stop).back();
         return cells == 0 ? 1 : (cells - 1) / width + 1;
     }
 
@@ -53,7 +53,7 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
             return std::unexpected(nenenib::application::TextLayoutFailure::unavailable);
         }
         const auto width = columns(request);
-        const auto starts = cell_starts(request.text, width);
+        const auto starts = cell_starts(request.text, width, request.tab_stop);
         const auto count = starts.size() - 1;
         const auto at = std::min(caret.column.value - 1, count);
         const auto cell = starts[at];
@@ -78,7 +78,7 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
             return std::unexpected(nenenib::application::TextLayoutFailure::unavailable);
         }
         const auto width = columns(request);
-        const auto starts = cell_starts(request.text, width);
+        const auto starts = cell_starts(request.text, width, request.tab_stop);
         const auto x = std::clamp(point.x / 10.0F + 0.5F, 0.0F, static_cast<float>(width));
         const auto column = static_cast<std::size_t>(x);
         const auto target = (std::min(point.row, starts.back() / width) * width) + column;
@@ -104,7 +104,7 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
             return std::unexpected(nenenib::application::TextLayoutFailure::unavailable);
         }
         const auto width = columns(request);
-        const auto starts = cell_starts(request.text, width);
+        const auto starts = cell_starts(request.text, width, request.tab_stop);
         const auto count = starts.size() - 1;
         const auto rows = starts.back() == 0 ? 1 : ((starts.back() - 1) / width) + 1;
         const auto *const column = std::get_if<nenenib::core::Column>(&target);
@@ -231,8 +231,8 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
 
     // 表示文字列の各 code point が始まる升と、末尾に全体の升の数。升は行頭からの仮想桁に、行末の 1
     // 升 に入らず次の画面行へ送った全角の空きを足したもの。
-    [[nodiscard]] static std::vector<std::size_t> cell_starts(std::string_view text,
-                                                              std::size_t width)
+    [[nodiscard]] static std::vector<std::size_t>
+    cell_starts(std::string_view text, std::size_t width, nenenib::core::TabStop stop)
     {
         std::vector<std::size_t> starts;
         std::size_t cell = 0;
@@ -241,7 +241,7 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
              at = nenenib::core::next_code_point(text, at))
         {
             const char32_t value = nenenib::core::code_point_at(text, at);
-            const auto advance = nenenib::core::column_advance(value, column);
+            const auto advance = nenenib::core::column_advance(value, column, stop);
             const bool pushed = value != U'\t' && advance > 1 && advance <= width &&
                                 (cell % width) + advance > width;
             cell += pushed ? width - (cell % width) : 0;
@@ -268,7 +268,10 @@ class ScriptedTextLayouts final : public nenenib::application::TextLayoutPort
         if (request.settings.wrapping == nenenib::core::LineWrapping::no_wrap ||
             request.geometry.width <= 0 || request.window.active)
         {
-            return cell_starts(request.text, std::numeric_limits<std::size_t>::max()).back() + 1;
+            return cell_starts(request.text, std::numeric_limits<std::size_t>::max(),
+                               request.tab_stop)
+                       .back() +
+                   1;
         }
         return static_cast<std::size_t>(std::max(request.geometry.width / 10, 1));
     }

@@ -28,6 +28,7 @@
 #include "SettingsSection.hpp"
 #include "SettingsValue.hpp"
 #include "SpeedSummary.hpp"
+#include "TabStop.hpp"
 #include "TestSupport.hpp"
 #include "ThemeChoice.hpp"
 #include "ThemeDocument.hpp"
@@ -462,6 +463,20 @@ void verify_indent_and_backward_steps()
     expect(core::settings_value_text(stepped, SettingsValue::shift_width,
                                      core::DisplayLanguage::english) == "7",
            "the indent width shows its number");
+    // Tab の幅の行（#2463）も同じ 1〜16 の段。`:set` の大きい値は 16 へ戻る。
+    const auto stop_after = [](std::size_t columns, bool forward)
+    {
+        auto settings = core::default_editor_settings();
+        settings.indent.tab_stop = core::TabStop::of(columns).value_or(core::TabStop::standard());
+        return core::settings_value_stepped(settings, SettingsValue::tab_stop, forward,
+                                            std::nullopt)
+            .indent.tab_stop.columns();
+    };
+    expect(stop_after(8, true) == 9 && stop_after(16, true) == 16 && stop_after(4, false) == 3 &&
+               stop_after(1, false) == 1 && stop_after(9999, false) == 16 &&
+               core::settings_value_text(core::default_editor_settings(), SettingsValue::tab_stop,
+                                         core::DisplayLanguage::english) == "8",
+           "the tab width steps by one between 1 and 16 and shows its number");
     const auto defaults = core::default_editor_settings();
     const auto back = [&defaults](SettingsValue value)
     { return core::settings_value_stepped(defaults, value, false, std::nullopt); };
