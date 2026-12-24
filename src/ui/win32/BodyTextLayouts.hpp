@@ -51,12 +51,14 @@ class BodyTextLayouts final : public application::TextLayoutPort
     void begin_frame();
     void end_frame();
     // 書式 form の空白の幅（物理画素・ADR 0193 の決定 9）。書式の鍵ごとに 1
-    // 回測った値で、まだ書式を 作っていなければ値なし（get の後に読む）。Tab の止まりはこの幅の 8
-    // 倍。
+    // 回測った値で、まだ書式を 作っていなければ値なし（get の後に読む）。Tab の止まりはこの幅の
+    // Tab の幅倍。
     [[nodiscard]] std::optional<float> space_width(core::DisplayForm form) const noexcept;
-    // 書式 form の Tab の止まりの間隔（物理画素・SetIncrementalTabStop に渡した値・空白の幅の
-    // tab_stop_spaces 倍）。不可視文字の印の升が書式と同じ止まりを引く（ADR 0193 の決定 10）。
-    [[nodiscard]] std::optional<float> tab_stop_width(core::DisplayForm form) const noexcept;
+    // 書式 form で Tab の幅 stop の止まりの間隔（物理画素・make_layout が SetIncrementalTabStop に
+    // 渡す値・空白の幅の stop 倍）。不可視文字の印の升が本文と同じ止まりを引く（ADR 0193 の
+    // 決定 10）。
+    [[nodiscard]] std::optional<float> tab_stop_width(core::DisplayForm form,
+                                                      core::TabStop stop) const noexcept;
 
   private:
     using TextFormat = Microsoft::WRL::ComPtr<IDWriteTextFormat>;
@@ -82,6 +84,9 @@ class BodyTextLayouts final : public application::TextLayoutPort
     // 0142）。最初の問い合わせの前。
     [[nodiscard]] HRESULT assign_fallback(IDWriteTextLayout *layout, const std::wstring &wide,
                                           const application::TextLayoutRequest &request);
+    // 問いの Tab の幅を layout に当てる（書式ではなく layout ごと・ADR 0045 の追補）。
+    [[nodiscard]] HRESULT place_tab_stop(IDWriteTextLayout *layout,
+                                         const application::TextLayoutRequest &request) const;
     [[nodiscard]] HRESULT align_cells(IDWriteTextLayout *layout, const std::wstring &wide,
                                       const application::TextLayoutRequest &request);
     [[nodiscard]] std::expected<BodyTextLayout, application::TextLayoutFailure>

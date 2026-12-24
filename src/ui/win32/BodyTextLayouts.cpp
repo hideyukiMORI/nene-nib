@@ -20,7 +20,6 @@ namespace nenenib::ui::win32
 namespace
 {
 constexpr auto unavailable = application::TextLayoutFailure::unavailable;
-constexpr float tab_stop_spaces = 8.0F;
 constexpr float spacing_probe_width = 1000.0F;
 // 升の幅と cluster の送りの差がこれより小さければ揃え直さない（物理画素）。
 constexpr float cell_tolerance = 0.01F;
@@ -314,11 +313,6 @@ HRESULT BodyTextLayouts::set_spacing(IDWriteTextFormat *format,
     }
     const float space_advance = std::max(text.widthIncludingTrailingWhitespace, 1.0F);
     spaces_.at(static_cast<std::size_t>(form)) = space_advance;
-    const auto tab = format->SetIncrementalTabStop(space_advance * tab_stop_spaces);
-    if (FAILED(tab))
-    {
-        return tab;
-    }
     const float baseline = (height - line.height) / 2.0F + line.baseline;
     return format->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, height, baseline);
 }
@@ -339,6 +333,7 @@ BodyTextLayouts::make_layout(const application::TextLayoutRequest &request)
         FAILED(factory_->CreateTextLayout(
             wide.value().c_str(), static_cast<UINT32>(wide.value().size()), format,
             static_cast<float>(area.right), static_cast<float>(area.bottom), &made)) ||
+        FAILED(place_tab_stop(made.Get(), request)) ||
         FAILED(assign_fallback(made.Get(), wide.value(), request)) ||
         FAILED(align_cells(made.Get(), wide.value(), request)))
     {
@@ -358,7 +353,15 @@ BodyTextLayouts::make_layout(const application::TextLayoutRequest &request)
     entry.rows = std::max<std::size_t>(metrics.lineCount, 1);
     entry.form = request.form;
     entry.unwrapped = request.window.active;
+    entry.tab_stop = request.tab_stop;
     return entry;
+}
+
+HRESULT BodyTextLayouts::place_tab_stop(IDWriteTextLayout *layout,
+                                        const application::TextLayoutRequest &request) const
+{
+    const auto width = tab_stop_width(request.form, request.tab_stop);
+    return width.has_value() ? layout->SetIncrementalTabStop(width.value()) : E_FAIL;
 }
 
 HRESULT BodyTextLayouts::assign_fallback(IDWriteTextLayout *layout, const std::wstring &wide,
@@ -431,7 +434,8 @@ BodyTextLayouts::get(const application::TextLayoutRequest &request)
     const auto matches = [&request, width](const BodyTextLayout &entry)
     {
         return entry.layout && entry.area.right == width && entry.form == request.form &&
-               entry.unwrapped == request.window.active && entry.text == request.text;
+               entry.unwrapped == request.window.active && entry.tab_stop == request.tab_stop &&
+               entry.text == request.text;
     };
     const auto current = std::ranges::find_if(current_, matches);
     if (current != current_.end())
@@ -672,9 +676,11 @@ std::optional<float> BodyTextLayouts::space_width(core::DisplayForm form) const 
     return spaces_.at(static_cast<std::size_t>(form));
 }
 
-std::optional<float> BodyTextLayouts::tab_stop_width(core::DisplayForm form) const noexcept
+std::optional<float> BodyTextLayouts::tab_stop_width(core::DisplayForm form,
+                                                     core::TabStop stop) const noexcept
 {
-    return space_width(form).transform([](float space) { return space * tab_stop_spaces; });
+    return space_width(form).transform([stop](float space)
+                                       { return space * static_cast<float>(stop.columns()); });
 }
 
 void BodyTextLayouts::begin_frame()

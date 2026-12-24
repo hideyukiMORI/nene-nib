@@ -806,7 +806,7 @@ void Direct2DRenderer::write_gutter(std::string_view text, core::GutterAlignment
 Direct2DRenderer::TextLayout Direct2DRenderer::layout_of(std::string_view text,
                                                          const core::BodyLayout &body,
                                                          const core::EditorSettings &settings,
-                                                         const application::LineWindow &window)
+                                                         const application::LineView &line)
 {
     auto made = body_text_.get(application::TextLayoutRequest{
         text,
@@ -814,7 +814,9 @@ Direct2DRenderer::TextLayout Direct2DRenderer::layout_of(std::string_view text,
         core::TextViewGeometry{std::max(core::width_of(body.content), 1), body.line_height, dpi_},
         core::DisplayForm::text,
         {},
-        window});
+        line.window,
+        std::nullopt,
+        line.tab_stop});
     if (!made)
     {
         text_failure_ = RenderFailure::directwrite;
@@ -1422,7 +1424,7 @@ void Direct2DRenderer::draw_composed_line(const application::EditorFrame &frame,
     const auto &shown = line.composed.value();
     LineUtf16Evaluation positions(shown.text);
     const UINT32 base = positions.units_of(shown.insertion_column);
-    const auto text = layout_of(shown.text, body, frame.settings, line.window);
+    const auto text = layout_of(shown.text, body, frame.settings, line);
     if (!text)
     {
         return;
@@ -1440,7 +1442,7 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
                                        const core::LayoutRect &area,
                                        const application::LineView &line)
 {
-    const auto text = layout_of(line.display.text, pane.body, frame.settings, line.window);
+    const auto text = layout_of(line.display.text, pane.body, frame.settings, line);
     if (!text)
     {
         return;
@@ -1476,7 +1478,7 @@ void Direct2DRenderer::draw_plain_line(const application::EditorFrame &frame, co
         // ゴーストはキャレットの下（縦棒が字の頭に重なって見える・ADR 0200 の決定 3）。
         if (ghosted)
         {
-            draw_ghost(frame, pane.body, area, ghost_point(frame, text.Get(), line));
+            draw_ghost(frame, pane.body, line, ghost_point(frame, text.Get(), line));
         }
         // 印が出ている間のキャレットは印の 1 パス（draw_label_pass）が札の後に描く。
         if (!body_caret_hidden(frame) && !motion_labels_shown(pane.lines))
@@ -1513,7 +1515,7 @@ void Direct2DRenderer::draw_text_drop(const application::EditorFrame &frame, con
 // 右端で切る（BodyTextPainter::draw_ghost）。値の有無と行は application が決める（ARC-011）。
 void Direct2DRenderer::draw_ghost(
     const application::EditorFrame &frame, const core::BodyLayout &body,
-    const core::LayoutRect &area,
+    const application::LineView &line,
     std::expected<TextLayoutPoint, application::TextLayoutFailure> point)
 {
     if (!frame.ghost.has_value())
@@ -1521,15 +1523,21 @@ void Direct2DRenderer::draw_ghost(
         return;
     }
     const auto ghost = body_text_.unretained(application::TextLayoutRequest{
-        frame.ghost.value().text, frame.settings,
+        frame.ghost.value().text,
+        frame.settings,
         core::TextViewGeometry{std::max(core::width_of(body.content), 1), body.line_height, dpi_},
-        core::DisplayForm::text});
+        core::DisplayForm::text,
+        {},
+        {},
+        std::nullopt,
+        line.tab_stop});
     if (!ghost || !point)
     {
         text_failure_ = RenderFailure::directwrite;
         return;
     }
     brush_->SetColor(to_color(ghost_text_color(frame.palette)));
+    const core::LayoutRect area = line_area(body, line);
     body_painter().draw_ghost(D2D1::Point2F(static_cast<float>(area.left) + point.value().x,
                                             static_cast<float>(area.top) + point.value().y),
                               ghost.value().Get(), body.content);

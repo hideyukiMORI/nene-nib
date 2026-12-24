@@ -78,13 +78,14 @@ void Direct2DRenderer::draw_indent_guides(const BodyPane &pane, const core::Layo
                               *paint);
 }
 
-std::vector<InvisibleBox>
-Direct2DRenderer::invisible_boxes_of(IDWriteTextLayout *text, const core::LayoutRect &area,
-                                     const std::vector<InvisibleMark> &marks)
+std::vector<InvisibleBox> Direct2DRenderer::invisible_boxes_of(IDWriteTextLayout *text,
+                                                               const core::LayoutRect &area,
+                                                               const application::LineView &line)
 {
+    const std::vector<InvisibleMark> marks = invisible_marks_of(line);
     auto painter = body_painter();
     const auto *entry = painter.glyph_entry(text, area);
-    const auto stop = body_text_.tab_stop_width(core::DisplayForm::text);
+    const auto stop = body_text_.tab_stop_width(core::DisplayForm::text, line.tab_stop);
     DWRITE_LINE_SPACING_METHOD method{};
     float spacing = 0;
     float baseline = 0;
@@ -129,7 +130,7 @@ void Direct2DRenderer::draw_invisibles(const BodyPane &pane, IDWriteTextLayout *
     const auto height = static_cast<float>(body_line_height_);
     const auto left = static_cast<float>(pane.body.content.left);
     const auto right = static_cast<float>(pane.body.content.right);
-    for (const InvisibleBox &placed : invisible_boxes_of(text, area, invisible_marks_of(line)))
+    for (const InvisibleBox &placed : invisible_boxes_of(text, area, line))
     {
         // 本文の欄の左右の外の印は描かない（#2047 のレビュー R1）。
         if (placed.box.right < left || placed.box.left > right)

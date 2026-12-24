@@ -4,6 +4,7 @@
 #include "DisplayForm.hpp"
 #include "LayoutRect.hpp"
 #include "LineNumber.hpp"
+#include "TabStop.hpp"
 
 #include <dwrite.h>
 #include <limits>
@@ -31,6 +32,8 @@ struct BodyTextLayout
     // 巨大な行の窓の layout は折り返さない（ADR 0139 の決定 4）。同じ文字列でも折り返す layout
     // とは別。
     bool unwrapped = false;
+    // この layout に当てた Tab の幅（#2463）。同じ文字列でも幅が違えば別の layout。
+    core::TabStop tab_stop = core::TabStop::standard();
     // 字形を集めた縦の範囲（layout の座標）。範囲が変われば集め直す（#528）。
     float glyph_top = std::numeric_limits<float>::lowest();
     float glyph_bottom = std::numeric_limits<float>::max();
