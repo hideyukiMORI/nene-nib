@@ -73,20 +73,46 @@ Win32NibrcAdapter::Win32NibrcAdapter(application::FilePort &files,
 {
 }
 
-std::expected<std::optional<application::NibrcSource>, NibrcFailure> Win32NibrcAdapter::read()
+std::optional<Win32NibrcAdapter::Present> Win32NibrcAdapter::first_present()
 {
-    for (const core::FilePath &place : places_)
+    for (std::size_t index = 0; index < places_.size(); ++index)
     {
-        const auto bytes = files_.read(place, core::nibrc_byte_limit);
-        if (bytes)
+        auto bytes = files_.read(places_.at(index), core::nibrc_byte_limit);
+        if (bytes || bytes.error() != FileFailure::not_found)
         {
-            return application::NibrcSource{place, std::string(bytes.value().view())};
-        }
-        if (bytes.error() != FileFailure::not_found)
-        {
-            return std::unexpected(nibrc_failure_of(bytes.error()));
+            return Present{index, std::move(bytes)};
         }
     }
-    return std::optional<application::NibrcSource>{};
+    return std::nullopt;
+}
+
+std::expected<std::optional<application::NibrcSource>, NibrcFailure> Win32NibrcAdapter::read()
+{
+    const auto present = first_present();
+    if (!present.has_value())
+    {
+        return std::optional<application::NibrcSource>{};
+    }
+    const auto &[index, bytes] = present.value();
+    if (!bytes)
+    {
+        return std::unexpected(nibrc_failure_of(bytes.error()));
+    }
+    return application::NibrcSource{places_.at(index), std::string(bytes.value().view())};
+}
+
+std::span<const core::FilePath> Win32NibrcAdapter::places() const noexcept
+{
+    return places_;
+}
+
+std::optional<core::FilePath> Win32NibrcAdapter::found()
+{
+    const auto present = first_present();
+    if (!present.has_value())
+    {
+        return std::nullopt;
+    }
+    return places_.at(present.value().first);
 }
 } // namespace nenenib::adapters::win32

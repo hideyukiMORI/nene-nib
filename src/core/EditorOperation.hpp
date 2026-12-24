@@ -177,6 +177,10 @@ enum class EditorOperation : std::uint8_t
     save_all,
     // Zen の切り替え（#2322・ADR 0208）。鍵なし（両方のモードの F1 の一覧から）。状態は
     // application が持ち、保存しない。待ちの無い Esc を 2 回でも出る（決定 7）。
-    toggle_zen
+    toggle_zen,
+    // カスタマイズを開く（#2443・ADR 0206・#2200 の段 3a・D174）。鍵なし（両方のモードの F1 の
+    // 一覧から）。効いている方の `.nibrc` を開き、どちらも無ければ直下の名前の雛形のタブを開く
+    // （ファイルは保存まで作らない）。
+    open_customization
 };
 } // namespace nenenib::core

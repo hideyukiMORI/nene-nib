@@ -3,6 +3,7 @@
 #include "CaretAffinity.hpp"
 #include "Diagnostic.hpp"
 #include "DiagnosticsCount.hpp"
+#include "DiagnosticsOrigin.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
 #include "Document.hpp"
@@ -65,6 +66,8 @@ struct DocumentState
     SharedDiagnostics diagnostics{};
     std::uint64_t diagnostics_version = 0;
     core::DiagnosticsCount diagnostics_count = core::DiagnosticsCount::complete;
+    // 診断の出どころ（#2443）。列と一緒に置き、言語サーバーの診断は nibrc の文書に置かない。
+    DiagnosticsOrigin diagnostics_origin = DiagnosticsOrigin::language_server;
     // Vim の eol に当たる旗（ADR 0188 の決定 1）。空は「まだ決めていない」で、読んだ文書の束は空の
     // まま置き、広げるとき（開いたとき）に本文から決める。置いた束は今の値を持つ。
     std::optional<VimEndOfLine> vim_eol = std::nullopt;

@@ -4,6 +4,7 @@
 #include "AutosaveId.hpp"
 #include "CommandInput.hpp"
 #include "Composition.hpp"
+#include "DiagnosticsOrigin.hpp"
 #include "DiskState.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
@@ -234,9 +235,12 @@ class EditorState final
     [[nodiscard]] std::span<const core::Diagnostic> diagnostics() const noexcept;
     [[nodiscard]] std::uint64_t diagnostics_version() const noexcept;
     [[nodiscard]] core::DiagnosticsCount diagnostics_count() const noexcept;
+    // 診断の出どころ（#2443）。with_diagnostics が列と一緒に置く。with_parked_diagnostics は言語
+    // サーバーの診断だけを置き、`.nibrc` の診断を持つ束には置かない（出どころを混ぜない）。
+    [[nodiscard]] DiagnosticsOrigin diagnostics_origin() const noexcept;
     [[nodiscard]] EditorState with_diagnostics(std::vector<core::Diagnostic> diagnostics,
-                                               std::uint64_t version,
-                                               core::DiagnosticsCount count) const;
+                                               std::uint64_t version, core::DiagnosticsCount count,
+                                               DiagnosticsOrigin origin) const;
     [[nodiscard]] EditorState with_parked_diagnostics(std::size_t position,
                                                       std::vector<core::Diagnostic> diagnostics,
                                                       std::uint64_t version,
@@ -552,6 +556,7 @@ class EditorState final
     SharedDiagnostics diagnostics_;
     std::uint64_t diagnostics_version_ = 0;
     core::DiagnosticsCount diagnostics_count_ = core::DiagnosticsCount::complete;
+    DiagnosticsOrigin diagnostics_origin_ = DiagnosticsOrigin::language_server;
     std::optional<core::Composition> composition_;
     std::optional<FileFailure> last_failure_;
     // 設定は窓全体で 1 つの不変の値で、変えるのは with_settings だけ。状態の写しは参照を 1 本

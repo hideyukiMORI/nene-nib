@@ -222,6 +222,9 @@ enum class UiMessage : std::uint16_t
     // Zen の切り替え（#2322・ADR 0208 の決定 11）。
     operation_toggle_zen_name,
     operation_toggle_zen_description,
+    // カスタマイズを開く（#2443・ADR 0206・#2200 の段 3a）。
+    operation_open_customization_name,
+    operation_open_customization_description,
     app_error_window_class,
     app_error_window_create,
     app_error_rendering_start,
@@ -837,6 +840,11 @@ enum class UiMessage : std::uint16_t
     // 在るのに読めない・UTF-16 か UTF-32 の BOM で始まる（#2373）。
     nibrc_unreadable,
     nibrc_wide_encoding,
+    // 「カスタマイズを開く」の雛形の説明の 2 行（行の頭の `"` は nibrc_template が足す・#2443）と、
+    // ホームのフォルダが分からず開けないときの 1 行。
+    nibrc_template_intro,
+    nibrc_template_comment,
+    nibrc_no_place,
     // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
     status_zen_line,
     // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。
