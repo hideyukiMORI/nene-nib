@@ -101,6 +101,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -451,9 +452,17 @@ bool EditorWindow::confirm_discard()
     {
         return true;
     }
-    const auto answer = ask_save(window_, product_name, SaveQuestion::unsaved,
-                                 SaveSubject{controller_.display_language()});
-    switch (save_step(SaveQuestion::unsaved, answer))
+    // 誤りが残った `.nibrc` は保存できないので、「保存する」の無い 2 つの答えで聞く（D175 の
+    // (5)）。
+    const SaveQuestion question =
+        controller_.nibrc_save_refused() ? SaveQuestion::nibrc_errors : SaveQuestion::unsaved;
+    const auto delivery = controller_.delivery();
+    const auto &path = delivery.document.path;
+    const auto answer =
+        ask_save(window_, product_name, question,
+                 SaveSubject{controller_.display_language(),
+                             path.has_value() ? path.value().file_name() : std::string_view{}});
+    switch (save_step(question, answer))
     {
     case SaveStep::close_discarding:
         return true;
@@ -482,6 +491,13 @@ bool EditorWindow::confirm_lost_tab()
     // 理由（announce のダイアログ）を見せた後でもう一度聞く。
     while (controller_.delivery().document.save_state != core::SaveState::saved)
     {
+        // 誤りが残った `.nibrc` は保存できず、描けない窓には戻れない。聞かずに自動退避へ残して
+        // 閉じる（次の起動で戻せる・#2472）。
+        if (controller_.nibrc_save_refused())
+        {
+            unsaved_kept_ = true;
+            return true;
+        }
         const auto answer = ask_save(window_, product_name, SaveQuestion::rendering_lost,
                                      SaveSubject{controller_.display_language()});
         switch (save_step(SaveQuestion::rendering_lost, answer))

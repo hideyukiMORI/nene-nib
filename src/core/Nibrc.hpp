@@ -39,6 +39,12 @@ namespace nenenib::core
 [[nodiscard]] std::optional<std::string> nibrc_skipped_text(const NibrcOverlay &overlay,
                                                             DisplayLanguage language);
 
+// Nib の中の保存を断る 1 行（ADR 0206 の決定 6・7・#2472）。誤り（error）が無ければ値なしで、
+// 保存してよい（警告は断らない）。誤りの数・行の番号（先頭の 3 行・残りは `…`）・最初の誤りの文を
+// 差し込む。ファイル全体の問題（行 0・大きすぎる）は行の番号の無い文にする。
+[[nodiscard]] std::optional<std::string> nibrc_refused_text(const NibrcOverlay &overlay,
+                                                            DisplayLanguage language);
+
 // 重ねた結果の問題を、言語サーバーと同じ診断の部品（ADR 0161）の値へ写す 1 本（ADR 0206 の決定 6・
 // #2443 の段 3a）。範囲は問題の範囲（overlay を作った本文の先頭からのバイト）のまま、重さは問題の
 // 重さ、文は nibrc_problem_text（language の表の行）。順は問題の順（行の順）。上限を超えて数だけ

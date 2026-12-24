@@ -43,7 +43,7 @@ utf16_of(core::SaveQuestionText text, core::DisplayLanguage language, std::strin
 [[nodiscard]] SaveAnswer shown_answer(const TASKDIALOGCONFIG &config, SaveQuestion question)
 {
     static bool asking = false;
-    if (asking && question == SaveQuestion::unsaved)
+    if (asking && (question == SaveQuestion::unsaved || question == SaveQuestion::nibrc_errors))
     {
         return SaveAnswer::cancel;
     }

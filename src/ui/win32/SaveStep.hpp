@@ -40,6 +40,7 @@ enum class SaveStep
         case SaveQuestion::changed_outside:
         case SaveQuestion::changed_outside_closing:
         case SaveQuestion::missing_outside:
+        case SaveQuestion::nibrc_errors:
             return SaveStep::stay;
         case SaveQuestion::rendering_lost:
             return SaveStep::close_keeping;

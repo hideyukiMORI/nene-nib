@@ -5,6 +5,7 @@
 #include "EditorController.hpp"
 
 #include "AutosaveId.hpp"
+#include "DiagnosticSeverity.hpp"
 #include "DiagnosticsCount.hpp"
 #include "DiagnosticsOrigin.hpp"
 #include "DisplayText.hpp"
@@ -12,20 +13,28 @@
 #include "EditorSettings.hpp"
 #include "FileFolder.hpp"
 #include "FilePath.hpp"
+#include "LineNumber.hpp"
 #include "Nibrc.hpp"
+#include "NibrcIssue.hpp"
 #include "NibrcLimits.hpp"
+#include "NibrcOverlay.hpp"
 #include "Offset.hpp"
 #include "OpenFailureReply.hpp"
 #include "OpenedAs.hpp"
+#include "SaveDocument.hpp"
+#include "TabMissReason.hpp"
 #include "TextBuffer.hpp"
 #include "TextEncoding.hpp"
 #include "UiMessage.hpp"
+#include "UiTexts.hpp"
 #include "VimState.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -57,8 +66,7 @@ void EditorController::accept(const ReadNibrc &)
         note_nibrc(ui_notice(core::UiMessage::nibrc_wide_encoding));
         return;
     }
-    const auto overlay =
-        core::nibrc_overlay(bytes, state_.settings(), ex_window_state(), state_.themes());
+    const auto overlay = overlay_nibrc(bytes);
     adopt_nibrc(overlay);
     const auto skipped = core::nibrc_skipped_text(overlay, state_.display_language());
     if (!skipped.has_value())
@@ -188,12 +196,29 @@ void EditorController::accept(const NibrcCheckTick &)
 bool EditorController::nibrc_document() const noexcept
 {
     const auto &path = state_.document().path;
-    if (!path.has_value())
-    {
-        return false;
-    }
-    return std::ranges::any_of(ports_.nibrc.places(), [&path](const core::FilePath &place)
-                               { return core::same_folder(place, path.value()); });
+    return path.has_value() && nibrc_place(path.value()).has_value();
+}
+
+// path が置き場の何番目か（読む順）。`.nibrc` のタブか・保存先が `.nibrc` かの比べはこの 1 本。
+std::optional<std::size_t> EditorController::nibrc_place(const core::FilePath &path) const noexcept
+{
+    const auto places = ports_.nibrc.places();
+    const auto found = std::ranges::find_if(places, [&path](const core::FilePath &place)
+                                            { return core::same_folder(place, path); });
+    return found == places.end()
+               ? std::nullopt
+               : std::optional{static_cast<std::size_t>(std::distance(places.begin(), found))};
+}
+
+// 今の設定と窓の状態の上に重ねる（起動・タブの診断・保存の検査・保存の後の 1 本）。上限を超える
+// 中身は行に分けず、「大きすぎて読まない」の 1 件だけにする（起動の読みの too_large と同じ）。
+core::NibrcOverlay EditorController::overlay_nibrc(std::string_view bytes) const
+{
+    return bytes.size() > core::nibrc_byte_limit
+               ? core::NibrcOverlay{state_.settings(),
+                                    ex_window_state(),
+                                    {core::nibrc_too_large_issue()}}
+               : core::nibrc_overlay(bytes, state_.settings(), ex_window_state(), state_.themes());
 }
 
 // 意図の出口で、`.nibrc` のタブの診断をどうするかを決める 1 か所（#2443・ADR 0206 の 2026-12-23 の
@@ -250,8 +275,7 @@ void EditorController::check_nibrc()
             ? core::NibrcOverlay{state_.settings(),
                                  ex_window_state(),
                                  {core::nibrc_too_large_issue()}}
-            : core::nibrc_overlay(text.text_range(core::Offset{0}, core::Offset{text.size_bytes()}),
-                                  state_.settings(), ex_window_state(), state_.themes());
+            : overlay_nibrc(text.text_range(core::Offset{0}, core::Offset{text.size_bytes()}));
     const auto count =
         overlay.dropped > 0 ? core::DiagnosticsCount::truncated : core::DiagnosticsCount::complete;
     const std::size_t revision = state_.history().revision();
@@ -261,5 +285,157 @@ void EditorController::check_nibrc()
                                   state_.display_language()};
     nibrc_timed_revision_.reset();
     repaint_ = true;
+}
+
+namespace
+{
+// 書くバイト列の中の最初の誤りを、本文の位置へ写す。BOM と改行の形の違いで先頭からの位置はずれる
+// ので、行と、行の中のバイトの位置で写す。UTF-8 でない文字コードは行の頭に置く。
+[[nodiscard]] core::Offset first_error_at(std::string_view bytes, const core::NibrcOverlay &overlay,
+                                          const core::TextBuffer &text, core::TextEncoding encoding)
+{
+    const auto first = std::ranges::find(overlay.issues, core::DiagnosticSeverity::error,
+                                         &core::NibrcIssue::severity);
+    if (first == overlay.issues.end() || first->line == 0)
+    {
+        return core::Offset{0};
+    }
+    const core::LineNumber line{first->line};
+    const core::Offset start = text.line_start(line);
+    if (encoding != core::TextEncoding::utf8 && encoding != core::TextEncoding::utf8_bom)
+    {
+        return start;
+    }
+    const std::size_t begin = first->range.begin.value;
+    const std::size_t mark =
+        encoding == core::TextEncoding::utf8_bom ? core::byte_order_mark().size() : 0U;
+    const std::size_t feed = begin == 0 ? std::string_view::npos : bytes.rfind('\n', begin - 1);
+    const std::size_t line_begin = feed == std::string_view::npos ? mark : feed + 1;
+    return core::Offset{
+        std::min(start.value + (begin - std::min(begin, line_begin)), text.line_end(line).value)};
+}
+} // namespace
+
+// path に書いたら、それが効く `.nibrc` になるか: 置き場の 1 つで、読む順で先の置き場が無い（直下が
+// 在る間の `~/.config/nib/nibrc` は効いていない）。置き場でなければファイルに触れずに偽。
+bool EditorController::nibrc_in_effect_at(const core::FilePath &path)
+{
+    const auto place = nibrc_place(path);
+    if (!place.has_value())
+    {
+        return false;
+    }
+    const auto found = ports_.nibrc.found();
+    return !found.has_value() || nibrc_place(found.value()).value_or(0) >= place.value();
+}
+
+// 保存を断るか（D143・#2472）。断るのは、書いた後に効く `.nibrc`
+// への保存だけ。検査は起動とタブの診断と同じ overlay_nibrc の 1
+// 本で、見るのは実際に書くバイト列（起動が読む物）。
+// 文字コードで書けない本文は断らずに保存の道へ進め、今の失敗の道が理由を出す。
+std::optional<EditorController::NibrcRefusal>
+EditorController::nibrc_refusal(const core::TextBuffer &text, const Document &document,
+                                const SaveDocument &intent)
+{
+    if (!nibrc_in_effect_at(intent.path))
+    {
+        return std::nullopt;
+    }
+    std::string held;
+    const auto parts = encoded_parts(text, intent.encoding,
+                                     save_line_ending_of(document, text.line_ending()), held);
+    if (!parts)
+    {
+        return std::nullopt;
+    }
+    std::string bytes;
+    for (const std::string_view part : parts.value())
+    {
+        bytes += part;
+    }
+    if (core::nibrc_wide_encoding(bytes))
+    {
+        return NibrcRefusal{ui_notice(core::UiMessage::nibrc_refused_file,
+                                      {core::ui_text(core::UiMessage::nibrc_wide_encoding,
+                                                     state_.display_language())}),
+                            core::Offset{0}};
+    }
+    const auto overlay = overlay_nibrc(bytes);
+    const auto refused = core::nibrc_refused_text(overlay, state_.display_language());
+    if (!refused.has_value())
+    {
+        return std::nullopt;
+    }
+    // 名前は評価が UTF-8 と字を確かめた後の物。知らせに出来ない字があっても、断るのは変えない。
+    auto notice = core::DisplayText::parse(refused.value());
+    return NibrcRefusal{
+        notice ? std::move(notice).value()
+               : ui_notice(core::UiMessage::notice_tab_nibrc_errors, {intent.path.file_name()}),
+        first_error_at(bytes, overlay, text, intent.encoding)};
+}
+
+bool EditorController::nibrc_save_refused()
+{
+    const Document &document = state_.document();
+    return document.path.has_value() &&
+           nibrc_refusal(state_.text(), document,
+                         SaveDocument{document.path.value(), document.encoding})
+               .has_value();
+}
+
+// 見ている文書の保存を断ったら、最初の誤りへキャレットを置き、タブの診断を今の本文に合わせ、1 行
+// 知らせる（箱は出さない・採用案 §2）。再生の中なら残りの鍵を打ち切る（reject）。
+bool EditorController::refused_nibrc_save(const SaveDocument &intent)
+{
+    auto refusal = nibrc_refusal(state_.text(), state_.document(), intent);
+    if (!refusal.has_value())
+    {
+        return false;
+    }
+    auto &[notice, landing] = refusal.value();
+    land_caret(landing);
+    if (nibrc_document())
+    {
+        check_nibrc();
+    }
+    reject(std::move(notice));
+    if (intent.answering.has_value())
+    {
+        answer_miss_ = TabMissReason::nibrc_errors;
+    }
+    return true;
+}
+
+bool EditorController::may_save(const SaveDocument &intent)
+{
+    return !refused_nibrc_save(intent) && guarded_save(intent);
+}
+
+// 保存が通った後（D167・#2472）。書いたのが今効く 1 枚なら、起動と同じ「読んで重ねる」道で効かせ、
+// settings.vN に効いている値を書く。起動で重ねた値はまだ書いていないことがあるので、値が今と同じ
+// でも書く。書けなければ設定の面と同じく、窓を閉じるときにもう 1 回だけ試す。
+void EditorController::adopt_saved_nibrc(const core::FilePath &path)
+{
+    if (!nibrc_place(path).has_value())
+    {
+        return;
+    }
+    const auto read = ports_.nibrc.read();
+    if (!read)
+    {
+        return;
+    }
+    const std::optional<NibrcSource> &source = read.value();
+    if (!source.has_value() || !core::same_folder(source.value().path, path))
+    {
+        return;
+    }
+    const std::string &bytes = source.value().bytes;
+    if (core::nibrc_wide_encoding(bytes))
+    {
+        return;
+    }
+    adopt_nibrc(overlay_nibrc(bytes));
+    settings_unsaved_ = !write_settings(state_.settings());
 }
 } // namespace nenenib::application

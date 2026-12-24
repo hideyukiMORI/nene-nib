@@ -21,6 +21,8 @@ enum class TabMissReason : std::uint8_t
     // 問いの答えの読み直しが大きすぎて済んでいない。
     reload_too_large,
     // 問いの答えの読み直しで読めなかった。
-    reload_unread
+    reload_unread,
+    // `.nibrc` に誤りがある（D143・#2472）。
+    nibrc_errors
 };
 } // namespace nenenib::application

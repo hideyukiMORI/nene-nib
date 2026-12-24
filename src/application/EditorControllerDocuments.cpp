@@ -560,7 +560,7 @@ bool EditorController::write_ex_path(const core::FilePath &path,
     const SaveDocument intent{path, state_.document().encoding, mode, identity,
                               request.overwrite ? SaveGuard::overwrite : SaveGuard::check};
     // 問いを立てたら書かず、断りも「Written」も出さない（ui が聞いて答えを送る）。
-    if (!guarded_save(intent))
+    if (!may_save(intent))
     {
         return false;
     }
@@ -1404,7 +1404,7 @@ void EditorController::accept(const SaveDocument &intent)
     {
         answer_miss_ = std::nullopt;
     }
-    if (answers_other_tab(intent.answering) || !guarded_save(intent))
+    if (answers_other_tab(intent.answering) || !may_save(intent))
     {
         return;
     }
@@ -1442,6 +1442,7 @@ std::expected<void, FileFailure> EditorController::save_document(const SaveDocum
     explorer_stale_on_show_ = explorer_stale_on_show_ || stale_on_show;
     if (intent.identity == SaveIdentity::retain_document)
     {
+        adopt_saved_nibrc(intent.path);
         return {};
     }
     // 保存の直後に単位を閉じる。続く入力が保存時点の単位に混ざらない（決定 7）。
@@ -1457,6 +1458,7 @@ std::expected<void, FileFailure> EditorController::save_document(const SaveDocum
     // （#1672・after_units_folded の unsure）。
     replay_save_unsure_ = replay_undone_;
     language_server_saved(intent.path);
+    adopt_saved_nibrc(intent.path);
     return {};
 }
 

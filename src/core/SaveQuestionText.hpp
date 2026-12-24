@@ -25,6 +25,10 @@ enum class SaveQuestionText
     overwrite_button,
     reload_button,
     recreate_button,
+    // 誤りが残った `.nibrc` のタブを閉じるときの問い（D175 の (5)・#2472）。{0} はファイル名。
+    nibrc_errors_question,
+    nibrc_fix_button,
+    nibrc_discard_button,
 };
 
 // 文は表示言語の文の表（UiTexts・#1019）から引く。ボタンの `&` は箱のアクセスキー（MessageBox の

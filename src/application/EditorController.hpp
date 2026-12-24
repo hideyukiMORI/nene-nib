@@ -529,6 +529,9 @@ class EditorController final
     // 押し続けの自動の連打の Esc か（WM_KEYDOWN の前の状態のビット・ADR 0208 の決定 7）。ui が
     // 鍵を送る前に置き、次の意図の入口で読んで消す。連打の Esc は Zen を出る数に入れない。
     void hold_zen_escape(bool repeated) noexcept;
+    // 見ているタブが、今の本文では保存を断る `.nibrc` か（D175 の (5)・#2472）。ui が閉じる確認の
+    // 問いの形を選ぶために聞く。`.nibrc` の置き場でなければファイルに触れない。
+    [[nodiscard]] bool nibrc_save_refused();
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
     // （MessageBox・ShutdownBlockReason・ファイルの選択）を引く口で、frame を作らずに読む。
     // 起動で窓を置く記録（ADR 0199 の決定 6）。「覚える」で記録があるときだけ値を持ち、ui が
@@ -1558,6 +1561,9 @@ class EditorController final
     void accept(const RunDiagnosticCommand &intent);
     void perform(const core::VimDiagnosticCommand &effect);
     [[nodiscard]] bool run_diagnostic_command(core::DiagnosticCommand command, std::size_t count);
+    // 診断の始まりへキャレットを置く（跳ぶ前の位置を `''` に覚える）。Vim
+    // の鍵の効果の中かで置き方を 分ける 1 か所で、`]d` と `.nibrc` の保存の断り（#2472）が通る。
+    void land_caret(core::Offset landing);
     [[nodiscard]] bool step_diagnostic(bool forward, std::size_t count);
     [[nodiscard]] bool show_diagnostic_tip(core::Offset at);
     void open_diagnostic_list();
@@ -1957,6 +1963,9 @@ class EditorController final
     void run_palette_request(const core::ExPaletteRequest &request);
     // GUI と Ex の保存は同じ処理で、失敗の表示だけが入口ごとに違う（ADR 0066）。
     [[nodiscard]] std::expected<void, FileFailure> save_document(const SaveDocument &intent);
+    // 見ている文書を書いてよいか。誤りのある `.nibrc` を先に断り（`:w!` でも書かない・上書きを
+    // 選んでも書けないので外の変更は聞かない・D143・#2472）、次に外の変更を確かめる。
+    [[nodiscard]] bool may_save(const SaveDocument &intent);
     // 保存の前の確かめ（ADR 0202 の決定 6）。保存の入口（accept(SaveDocument) と write_ex_path）が
     // save_document の前に通す 1
     // か所。書いてよければ真、外の変更か消えたファイルの問いを立てたら偽。
@@ -2636,6 +2645,17 @@ class EditorController final
     void accept(const OpenCustomization &);
     void accept(const NibrcCheckTick &);
     [[nodiscard]] bool nibrc_document() const noexcept;
+    // 段 3b（#2472）: 保存の検査と断り・保存で効かせる。断るかは nibrc_refusal の 1 本が決め、
+    // 値があれば断る（知らせの 1 行と、最初の誤りの本文の位置）。
+    using NibrcRefusal = std::pair<core::DisplayText, core::Offset>;
+    [[nodiscard]] std::optional<std::size_t> nibrc_place(const core::FilePath &path) const noexcept;
+    [[nodiscard]] bool nibrc_in_effect_at(const core::FilePath &path);
+    [[nodiscard]] core::NibrcOverlay overlay_nibrc(std::string_view bytes) const;
+    [[nodiscard]] std::optional<NibrcRefusal> nibrc_refusal(const core::TextBuffer &text,
+                                                            const Document &document,
+                                                            const SaveDocument &intent);
+    [[nodiscard]] bool refused_nibrc_save(const SaveDocument &intent);
+    void adopt_saved_nibrc(const core::FilePath &path);
     void settle_nibrc_diagnostics();
     void check_nibrc();
 
