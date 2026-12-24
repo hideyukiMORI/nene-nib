@@ -187,6 +187,8 @@
 
 `Tab` 展开的场合可以在设置中选择：关闭“用 Tab 展开 Emmet”（`emmettab`）后只有 `Ctrl+E` 展开；开启“严格的 Emmet Tab”（`emmetstrict`）后，`Tab` 只展开行首或 `>` 之后的元素名、别名和含符号的缩写（`hello` 和正文中的词仍为 `Tab`）；开启“Emmet 优先于补全”（`emmetfirst`）后，即使显示补全列表，`ul>li` 这样含符号的缩写之后的 `Tab` 也会展开。要在 Markdown 文档中也用按键展开，请开启“在 Markdown 中使用 Emmet”（`emmetmarkdown`）。关闭“用按键展开 Emmet”（`emmet`）后按键不再展开（仍可从 `F1` 列表展开），“Vim”模式的 `Ctrl+Y ,` 也会输入 `,`。
 
+*new in 1.5.0* 在 Vue（`.vue`）和 Svelte（`.svelte`）文档中也能用按键以 HTML 形式展开（默认开启，可关闭“在 Vue 中使用 Emmet”（`emmetvue`）和“在 Svelte 中使用 Emmet”（`emmetsvelte`））。`<script>` 和 `<style>` 内的 `Tab` 不展开，仍为缩进。在 JSX（`.jsx`）和 TSX（`.tsx`）文档中，开启“在 JSX 和 TSX 中使用 Emmet”（`emmetjsx`）后可用按键以 JSX 形式展开：`class` 变为 `className`，`for` 变为 `htmlFor`，空标签写作 `<br />`（`..a` 为 `styleName={styles.a}`，`.{cls}` 为 `className={cls}`，`Foo.Bar` 为组件名）。在 JSX 中，`Tab` 与 VS Code 在相同位置展开：除了前面有结束标签的 `>` 的标记处（`return <ul>li*3`），在前面既没有 `<` 也没有 `>` 的 JavaScript 代码处也会展开（`const x = foo` 变为 `const x = <foo></foo>`）。若希望代码中的 `Tab` 仍为缩进，请开启“严格的 Emmet Tab”（`emmetstrict`），这样只在行首和 `>` 之后展开。`Ctrl+E` 和 `F1` 列表在任何位置都能展开。在 Svelte 中，以 `{` 开头的缩写（如 `{count}`）是表达式，`Tab` 不会展开。限制：Vue 和 Svelte 没有词法分析器，因此注释中的 `<script>` `<style>`（`<!-- <script> -->`）也会被视为区段的开始。在 JSX 中开启“严格的 Emmet Tab”后，以大写字母开头的词（`<p>Hello`）仍会作为组件名展开。行首的方法链（`.then`）也会与 VS Code 一样展开为 `<div className="then">`。`.js` 和 `.ts` 文档不在范围内。
+
 ## 自动插入结束标签
 
 *new in 1.5.0* 在“标准”模式和“Vim”模式的 INSERT 中编辑 HTML、XML、PHP 文档时，输入 `<div>` 的 `>` 就会插入 `</div>`，光标留在两个标签之间。输入 `</` 会补全最近的未关闭标签的名称。
