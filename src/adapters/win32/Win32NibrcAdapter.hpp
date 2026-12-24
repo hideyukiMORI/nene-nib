@@ -1,13 +1,18 @@
 #pragma once
 
+#include "FileFailure.hpp"
 #include "FilePath.hpp"
 #include "FilePort.hpp"
 #include "NibrcFailure.hpp"
 #include "NibrcPort.hpp"
 #include "NibrcSource.hpp"
+#include "SealedBytes.hpp"
 
+#include <cstddef>
 #include <expected>
 #include <optional>
+#include <span>
+#include <utility>
 #include <vector>
 
 namespace nenenib::adapters::win32
@@ -28,8 +33,16 @@ class Win32NibrcAdapter final : public application::NibrcPort
     Win32NibrcAdapter(application::FilePort &files, std::vector<core::FilePath> places);
     [[nodiscard]] std::expected<std::optional<application::NibrcSource>, application::NibrcFailure>
     read() override;
+    [[nodiscard]] std::span<const core::FilePath> places() const noexcept override;
+    [[nodiscard]] std::optional<core::FilePath> found() override;
 
   private:
+    // read と found の決めの 1 本（#2443）。置き場の列を順に読み、「無い」と答えなかった最初の
+    // 置き場の位置とその読みの答え。どれも無ければ値なし。
+    using Present =
+        std::pair<std::size_t, std::expected<core::SealedBytes, application::FileFailure>>;
+    [[nodiscard]] std::optional<Present> first_present();
+
     application::FilePort &files_;
     std::vector<core::FilePath> places_;
 };

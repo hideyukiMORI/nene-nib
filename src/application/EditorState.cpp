@@ -811,6 +811,7 @@ EditorState EditorState::with_opened(core::TextBuffer text, Document document) c
     next.diagnostics_.reset();
     next.diagnostics_version_ = 0;
     next.diagnostics_count_ = core::DiagnosticsCount::complete;
+    next.diagnostics_origin_ = DiagnosticsOrigin::language_server;
     next.display_inquiry_ = DisplayInquiry::unjudged;
     // 本文が丸ごと替わるので、同じ文書を見るもう 1 つの枠は先頭に戻す（ADR 0148 の決定 5）。
     next.restart_other_showing(autosave_ids_.at(active_));
@@ -896,13 +897,20 @@ core::DiagnosticsCount EditorState::diagnostics_count() const noexcept
     return diagnostics_count_;
 }
 
+DiagnosticsOrigin EditorState::diagnostics_origin() const noexcept
+{
+    return diagnostics_origin_;
+}
+
 EditorState EditorState::with_diagnostics(std::vector<core::Diagnostic> diagnostics,
-                                          std::uint64_t version, core::DiagnosticsCount count) const
+                                          std::uint64_t version, core::DiagnosticsCount count,
+                                          DiagnosticsOrigin origin) const
 {
     EditorState next(*this);
     next.diagnostics_ = shared_diagnostics(std::move(diagnostics));
     next.diagnostics_version_ = version;
     next.diagnostics_count_ = count;
+    next.diagnostics_origin_ = origin;
     return next;
 }
 
@@ -913,7 +921,7 @@ EditorState EditorState::with_parked_diagnostics(std::size_t position,
 {
     const auto loaded =
         position == active_ || position >= tab_count() ? std::nullopt : loaded_at(position);
-    if (!loaded.has_value())
+    if (!loaded.has_value() || loaded.value()->diagnostics_origin == DiagnosticsOrigin::nibrc)
     {
         return *this;
     }
@@ -1342,6 +1350,7 @@ std::shared_ptr<const DocumentState> EditorState::parked_active() const
                                                                diagnostics_,
                                                                diagnostics_version_,
                                                                diagnostics_count_,
+                                                               diagnostics_origin_,
                                                                vim_eol_,
                                                                words_,
                                                                table_scrolls_});
@@ -1365,6 +1374,7 @@ void EditorState::spread(const DocumentState &tab)
     diagnostics_ = tab.diagnostics;
     diagnostics_version_ = tab.diagnostics_version;
     diagnostics_count_ = tab.diagnostics_count;
+    diagnostics_origin_ = tab.diagnostics_origin;
     vim_ = core::vim_switched_document(vim_, tab.wanted_column, tab.scroll_lines);
     // まだ決めていない束（読んだ文書）と、決めた後に通常モードを通った束はここで本文から決める
     // （ADR 0188 の決定 1）。Vim のモードのままのタブの切り替えでは置いた値を戻すだけ。

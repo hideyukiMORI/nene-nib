@@ -59,9 +59,11 @@
 #include "MoveCaret.hpp"
 #include "NewLine.hpp"
 #include "NewTab.hpp"
+#include "NibrcCheckTick.hpp"
 #include "OpenCommandPalette.hpp"
 #include "OpenCompletion.hpp"
 #include "OpenContextMenu.hpp"
+#include "OpenCustomization.hpp"
 #include "OpenDisplayLanguageList.hpp"
 #include "OpenDocument.hpp"
 #include "OpenDocumentFormatList.hpp"
@@ -188,5 +190,5 @@ using EditorIntent = std::variant<
     WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
     RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
     ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick, ReadNibrc,
-    DragTab>;
+    DragTab, OpenCustomization, NibrcCheckTick>;
 } // namespace nenenib::application

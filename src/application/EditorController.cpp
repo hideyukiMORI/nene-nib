@@ -261,7 +261,9 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // #2186）もマウスの使う人の操作の側で、どちらにも書かない。スニペットのフォルダを開く・読み直す
 // 操作（OpenSnippetFolder・ReloadSnippets・ADR 0205）も使う人の操作の側で、どちらにも書かない
 // （読んだ結果を届けるのは合図の WorkCompleted）。Zen の出入り（ToggleZen・ADR 0208）も使う人の
-// 操作の側で、どちらにも書かない。起動で `.nibrc` を 1 回読む合図（ReadNibrc・ADR 0206 の決定 3・
+// 操作の側で、どちらにも書かない。カスタマイズを開く操作（OpenCustomization・#2443）も使う人の
+// 操作の側で、どちらにも書かない。`.nibrc` のタブの本文が落ち着いた合図（NibrcCheckTick・#2443）は
+// is_signal の 1 本を経る。起動で `.nibrc` を 1 回読む合図（ReadNibrc・ADR 0206 の決定 3・
 // #2373）は使う人の操作ではないので、is_signal の 1 本を経て歩きを続け、begin_intent でも知らせを
 // 消さない（読んだ知らせはこの意図が立てる）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
@@ -669,6 +671,8 @@ void EditorController::settle_after()
 {
     fit_command_rows();
     ask_display();
+    // `.nibrc` のタブの診断（#2443）。言語サーバーが文書を合わせる前に出どころを決める。
+    settle_nibrc_diagnostics();
     reconcile_language_server();
     refresh_preview();
     if (intent_depth_ == 1)
@@ -762,6 +766,7 @@ EditorDelivery EditorController::timed(EditorDelivery delivered) const
     delivered.tab_tip_timer = tab_tip_timer_;
     delivered.idle_play_timer = idle_play_timer_;
     delivered.completion_note_timer = completion_note_timer_;
+    delivered.nibrc_check_timer = nibrc_check_timer_;
     return delivered;
 }
 

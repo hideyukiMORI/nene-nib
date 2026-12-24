@@ -107,7 +107,8 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
 // （RunExplorerAction・#1014）は面の意図と同じく通す。スニペットのフォルダを開く・読み直す
 // （OpenSnippetFolder・ReloadSnippets・ADR 0205）も本文を書かないので通す。Zen の出入り
 // （ToggleZen・ADR 0208）も通す（プレビューは同じ 80 桁の枠で見せる）。帯のタブのドラッグ
-// （DragTab・ADR 0056 の 2026-12-22 の追補）も切り替えと同じく通す。
+// （DragTab・ADR 0056 の 2026-12-22 の追補）も切り替えと同じく通す。カスタマイズを開く
+// （OpenCustomization・#2443）もファイルを開くのと同じく通す。
 [[nodiscard]] bool passes_full_preview_window(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<NewTab>(intent) || std::holds_alternative<SwitchTab>(intent) ||
@@ -143,7 +144,8 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
            std::holds_alternative<RefreshExplorer>(intent) ||
            std::holds_alternative<RunExplorerAction>(intent) ||
            std::holds_alternative<OpenSnippetFolder>(intent) ||
-           std::holds_alternative<ReloadSnippets>(intent);
+           std::holds_alternative<ReloadSnippets>(intent) ||
+           std::holds_alternative<OpenCustomization>(intent);
 }
 
 // 全面プレビューの間も今までどおり写す意図（ADR 0155 の改訂 17）。タブ（帯・Ctrl+Tab・`gt` は鍵の

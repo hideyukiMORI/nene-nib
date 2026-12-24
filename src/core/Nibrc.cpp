@@ -570,11 +570,6 @@ void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes)
     }
 }
 
-[[nodiscard]] NibrcIssue too_large_issue()
-{
-    return NibrcIssue{0, OffsetRange{Offset{0}, Offset{0}}, DiagnosticSeverity::error,
-                      NibrcProblem{NibrcProblemKind::too_large, {}, {}, nibrc_byte_limit / 1024U}};
-}
 } // namespace
 
 bool nibrc_wide_encoding(std::string_view bytes) noexcept
@@ -611,7 +606,7 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
     std::vector<NibrcIssue> issues;
     if (bytes.size() > nibrc_byte_limit)
     {
-        issues.push_back(too_large_issue());
+        issues.push_back(nibrc_too_large_issue());
         return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(issues)};
     }
     Notes notes{Decided{}, Issues{std::move(issues), 0, 0}};
@@ -644,5 +639,11 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
     with_candidates(kept, bytes);
     return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(kept), dropped,
                         dropped_errors};
+}
+
+NibrcIssue nibrc_too_large_issue()
+{
+    return NibrcIssue{0, OffsetRange{Offset{0}, Offset{0}}, DiagnosticSeverity::error,
+                      NibrcProblem{NibrcProblemKind::too_large, {}, {}, nibrc_byte_limit / 1024U}};
 }
 } // namespace nenenib::core

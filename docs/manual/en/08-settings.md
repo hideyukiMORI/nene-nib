@@ -229,6 +229,8 @@ nnoremap <leader>w :w<CR>
 - The file is read once at start, after the first screen appears and before any key you type. Changing the file while NeNe Nib is running takes effect at the next start.
 - Lines with mistakes are skipped and the other lines take effect. The status bar shows the number of the first line with a mistake, the reason (with a close name when there is one) and how many other lines were skipped.
 - The encoding is UTF-8 (a BOM is fine; CRLF and LF line ends are both fine). The size limit is 64 KiB.
+- "Open Customization" in the F1 list opens the `.nibrc` in effect. When there is none, it opens a template with a short explanation and examples, named after the `.nibrc` in your user folder (the file is created when you save).
+- While `.nibrc` is open, lines with mistakes get a wavy underline and the status bar shows how many errors and warnings there are. Put the caret on an underline to see the reason. F8 / Shift+F8 (Vim's `]d` `[d`) move to the next or previous mistake. After you type, the file is checked again a moment after you stop.
 - Starting NeNe Nib writes neither `settings.v9` nor `.nibrc`. When you change a setting later with `:set` or the Settings panel, the values in effect at that moment (including the ones `.nibrc` layered) are saved to `settings.v9`.
 
 ## Going further: Use settings files from older versions
