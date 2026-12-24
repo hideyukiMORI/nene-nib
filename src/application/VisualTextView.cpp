@@ -439,7 +439,10 @@ std::optional<core::TextCaret> VisualTextView::outside_window(const LineView &li
     {
         return std::nullopt;
     }
-    const auto limit = static_cast<double>(text.size_bytes()) * 8.0;
+    // 上限は行末の仮想桁。1 バイトが占める桁は Tab の幅（最大 9999）しだいなので、バイト数からは
+    // 見積もらない（ADR 0140 の 2026-12-24 の追補・索引の塊 1 つを読むだけ）。
+    const auto limit =
+        static_cast<double>(index->virtual_column_at(text, text.line_end(line.number)));
     const auto column = static_cast<std::size_t>(std::clamp(estimate, 0.0, limit));
     const auto offset = index->byte_at_virtual_column(text, line.number, column);
     return core::TextCaret{giant_position_of(*index, text, line.number, offset)};

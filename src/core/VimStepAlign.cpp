@@ -2,7 +2,7 @@
 // 中の同じ命令（#2320・#2193 の段 3・Vim の ex_align）。作り直すのは行の字下げだけで、変わった行の
 // 字下げの区間の編集の列を 1 回の効果（undo 1 単位）で写す（`:retab` と同じ形）。桁は
 // column_advance（display_width の表）の 1 本で数え、字下げは `>` `<` と同じ vim_indent_text
-// （'expandtab' に従う・tabstop は 8）で作る。
+// （'expandtab' と文書の 'tabstop' に従う）で作る。
 #include "VimStepDetail.hpp"
 
 #include "Column.hpp"

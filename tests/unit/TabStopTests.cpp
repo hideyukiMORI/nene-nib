@@ -4,6 +4,7 @@
 // ミニマップ・インデントガイドを確かめる。Vim の鍵の答えの正本は fixture（`ts-`）で、ここは Nib の
 // 層と表示の値を見る。
 #include "AutosaveTick.hpp"
+#include "CaretMotion.hpp"
 #include "Column.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayText.hpp"
@@ -22,14 +23,21 @@
 #include "InsertText.hpp"
 #include "LineNumber.hpp"
 #include "LineView.hpp"
+#include "Minimap.hpp"
+#include "MinimapFrame.hpp"
+#include "MinimapRows.hpp"
+#include "MoveCaret.hpp"
 #include "Offset.hpp"
 #include "OpenDocument.hpp"
 #include "PaneFrame.hpp"
+#include "PointText.hpp"
+#include "PointerClicks.hpp"
 #include "ReloadDocument.hpp"
 #include "SaveDocument.hpp"
 #include "Scopes.hpp"
 #include "SelectDisplay.hpp"
 #include "SelectEditMode.hpp"
+#include "SelectionAnchoring.hpp"
 #include "SettingsFailure.hpp"
 #include "SettingsIssue.hpp"
 #include "SplitLayout.hpp"
@@ -329,6 +337,8 @@ void verify_boundary_rows()
         expect(rows_at(columns, "a\tb", core::DisplayForm::grid) == rows,
                "the grid counts its rows at the tab width");
     }
+    // 1250 は替え玉 ScriptedTextLayouts の数え方（10,000 升 ÷ 8 升）。本物の
+    // DirectWrite の画面行の数を言うものではない。
     expect(
         rows_at(9999, "a\tb", core::DisplayForm::text) == 1250 &&
             rows_at(9999, "a\tb", core::DisplayForm::grid) == 5,
@@ -351,7 +361,7 @@ void verify_wide_caret()
     expect(caret_at(controller.frame(), 2, 3), "a short line stops at its last character");
 }
 
-// ミニマップ・インデントガイドも文書の幅を読む。
+// インデントガイドも文書の幅を読む。
 void verify_faces()
 {
     auto settings = core::feature_set(core::default_editor_settings(),
@@ -370,6 +380,57 @@ void verify_faces()
                "indent guides count a tab level at the document's tab width");
     }
 }
+
+// 巨大な行では 1 バイトが 8 桁を超えて占められる（#2465 のレビュー A1）。通常モードの End と行末の
+// 右のクリックは、Tab の幅に依らず行末に着く。
+void verify_giant_line_end()
+{
+    std::string line;
+    for (std::size_t index = 0; index < 2'500; ++index)
+    {
+        line += "1234567\t";
+    }
+    for (const std::size_t columns : {8UL, 100UL, 9999UL})
+    {
+        Editing editing;
+        auto &controller = editing.controller();
+        editing.files().hold_at(std::string(first_path), Bytes{line});
+        applied(controller, app::VisibleLines{3, core::TextViewGeometry{400, 20, 96}});
+        applied(controller, app::OpenDocument{path_of(first_path)});
+        applied(controller, app::SelectDisplay{core::DisplayForm::text});
+        static_cast<void>(run_ex(controller, "set ts=" + std::to_string(columns)));
+        const auto ended = controller.apply_frame(
+            app::MoveCaret{core::CaretMotion::line_end, core::SelectionAnchoring::collapse});
+        expect(caret_at(ended, 1, line.size() + 1), "End reaches the end of a giant line of tabs");
+        applied(controller,
+                app::MoveCaret{core::CaretMotion::line_start, core::SelectionAnchoring::collapse});
+        const auto clicked = controller.apply_frame(app::PointText{
+            1.0e9F, 0, core::SelectionAnchoring::collapse, app::PointerClicks::single});
+        expect(caret_at(clicked, 1, line.size() + 1),
+               "a click right of a giant line of tabs reaches its end");
+    }
+}
+
+// 幅だけを変えても、ミニマップの窓の行は新しい幅で作り直される（覚えの鍵 MinimapSource.stop）。
+void verify_minimap_follows_width()
+{
+    auto settings =
+        core::feature_set(core::default_editor_settings(), core::EditorFeature::minimap, true);
+    Editing editing(SettingsReading{std::move(settings)});
+    auto &controller = editing.controller();
+    editing.files().hold_at(std::string(first_path), Bytes{std::string("\tx\n")});
+    applied(controller, app::VisibleLines{10, core::TextViewGeometry{800, 20, 96}});
+    applied(controller, app::OpenDocument{path_of(first_path)});
+    const auto first_row = [](const app::EditorFrame &frame)
+    {
+        const auto rows = frame.minimap.has_value() ? frame.minimap.value().rows : nullptr;
+        return rows != nullptr && !rows->rows.empty() ? rows->rows.front() : core::MinimapRow{};
+    };
+    expect(first_row(controller.frame()) == core::minimap_row("\tx", {}, stop_of(8)),
+           "the minimap starts at the width 8");
+    expect(first_row(run_ex(controller, "set ts=3")) == core::minimap_row("\tx", {}, stop_of(3)),
+           "changing only the tab width rebuilds the minimap rows");
+}
 } // namespace
 
 void verify_tab_stop_scope()
@@ -385,5 +446,7 @@ void verify_tab_stop_scope()
     verify_boundary_rows();
     verify_wide_caret();
     verify_faces();
+    verify_giant_line_end();
+    verify_minimap_follows_width();
 }
 } // namespace nenenib::tests
