@@ -158,6 +158,7 @@ void verify_order()
                                   DeliveryStep::follow_tab_tip_timer,
                                   DeliveryStep::follow_idle_play_timer,
                                   DeliveryStep::follow_completion_note_timer,
+                                  DeliveryStep::follow_nibrc_check_timer,
                                   DeliveryStep::announce_font_size,
                                   DeliveryStep::follow_look,
                                   DeliveryStep::follow_split,

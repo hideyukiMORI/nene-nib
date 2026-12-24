@@ -248,6 +248,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/NibrcRewriteTests.cpp
     tests/unit/NibrcReviewTests.cpp
     tests/unit/NibrcStartupTests.cpp
+    tests/unit/NibrcDiagnosticsTests.cpp
     tests/unit/UiLanguageTests.cpp
     tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/ExLinePlacesTests.cpp tests/unit/ExSortTests.cpp tests/unit/RetabTests.cpp tests/unit/BlockPanesTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp

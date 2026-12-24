@@ -4,6 +4,7 @@
 #include "DiagnosticCounts.hpp"
 #include "DiagnosticEdits.hpp"
 #include "DiagnosticNotice.hpp"
+#include "DiagnosticsOrigin.hpp"
 #include "DocumentSync.hpp"
 #include "DocumentUri.hpp"
 #include "FilePath.hpp"
@@ -392,7 +393,7 @@ void EditorController::language_server_edit(const core::Edit &edit)
         state_ = state_.with_diagnostics(
             core::diagnostics_adjusted(
                 std::vector<core::Diagnostic>(diagnostics.begin(), diagnostics.end()), edit),
-            state_.diagnostics_version(), state_.diagnostics_count());
+            state_.diagnostics_version(), state_.diagnostics_count(), state_.diagnostics_origin());
     }
     const auto slot = holding_slot();
     if (!slot.has_value())
@@ -520,8 +521,16 @@ void EditorController::place_diagnostics(AutosaveId tab, std::vector<core::Diagn
     {
         return;
     }
+    // `.nibrc` の診断を持つ文書には置かない（出どころを混ぜない・#2443。脇の束は
+    // with_parked_diagnostics が同じ規則で断る）。
+    if (position.value() == state_.active_tab() &&
+        state_.diagnostics_origin() == DiagnosticsOrigin::nibrc)
+    {
+        return;
+    }
     state_ = position.value() == state_.active_tab()
-                 ? state_.with_diagnostics(std::move(diagnostics), version, count)
+                 ? state_.with_diagnostics(std::move(diagnostics), version, count,
+                                           DiagnosticsOrigin::language_server)
                  : state_.with_parked_diagnostics(position.value(), std::move(diagnostics), version,
                                                   count);
 }

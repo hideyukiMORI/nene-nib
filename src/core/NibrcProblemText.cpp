@@ -1,5 +1,7 @@
 #include "Nibrc.hpp"
 
+#include "Diagnostic.hpp"
+#include "NibrcIssue.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 
@@ -7,7 +9,9 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nenenib::core
 {
@@ -197,5 +201,40 @@ std::optional<std::string> nibrc_skipped_text(const NibrcOverlay &overlay, Displ
     }
     return ui_text_filled(UiMessage::nibrc_skipped_more, language,
                           {line, std::to_string(others), text});
+}
+
+std::vector<Diagnostic> nibrc_diagnostics(const NibrcOverlay &overlay, DisplayLanguage language)
+{
+    std::vector<Diagnostic> diagnostics;
+    diagnostics.reserve(overlay.issues.size());
+    for (const NibrcIssue &issue : overlay.issues)
+    {
+        diagnostics.push_back(
+            Diagnostic{issue.range, issue.severity, nibrc_problem_text(issue.problem, language)});
+    }
+    return diagnostics;
+}
+
+std::string nibrc_template(DisplayLanguage language)
+{
+    constexpr std::string_view comment = "\" ";
+    constexpr std::string_view line_end = "\r\n";
+    std::string text;
+    for (const UiMessage message :
+         {UiMessage::nibrc_template_intro, UiMessage::nibrc_template_comment})
+    {
+        text += comment;
+        text += ui_text(message, language);
+        text += line_end;
+    }
+    // 例の行は `:` の行に打つ字そのもの（訳さない）。
+    for (const std::string_view example :
+         {std::string_view{"set scrolloff=5"}, std::string_view{"nnoremap <leader>w :w<CR>"}})
+    {
+        text += comment;
+        text += example;
+        text += line_end;
+    }
+    return text;
 }
 } // namespace nenenib::core

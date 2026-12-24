@@ -42,15 +42,18 @@ void verify_window_timers()
            "WM_TIMER with the tab tip number is the tab tip tick (#1789)");
     expect(nenenib::ui::win32::default_tab_tip_milliseconds == 400,
            "the tab tip waits the Windows default of 400 ms when the setting is unreadable");
-    expect(!window_timer_of(0).has_value() && !window_timer_of(12).has_value() &&
+    expect(!window_timer_of(0).has_value() && !window_timer_of(13).has_value() &&
                window_timer_of(7) == WindowTimer::caret_motion &&
                window_timer_of(8) == WindowTimer::settings_choice &&
                window_timer_of(9) == WindowTimer::idle_play &&
                window_timer_of(10) == WindowTimer::completion_note &&
-               window_timer_of(11) == WindowTimer::tab_drag,
+               window_timer_of(11) == WindowTimer::tab_drag &&
+               window_timer_of(12) == WindowTimer::nibrc_check,
            "a number the window never set is ignored");
     expect(nenenib::ui::win32::tab_drag_edge_milliseconds == 150,
            "a dragged tab held past the end of an overflowing band moves one place every 150 ms");
+    expect(nenenib::ui::win32::nibrc_check_settle_milliseconds == 300,
+           "a .nibrc tab is checked again 300 ms after its text last changed (#2443)");
     expect(nenenib::ui::win32::completion_note_settle_milliseconds == 100,
            "the completion note waits 100 ms after the chosen row last moved (#2347)");
     expect(nenenib::ui::win32::language_server_interval_milliseconds == 30'000,

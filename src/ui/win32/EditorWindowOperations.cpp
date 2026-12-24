@@ -35,6 +35,7 @@
 #include "LanguageQueryKind.hpp"
 #include "Milestone.hpp"
 #include "OpenCommandPalette.hpp"
+#include "OpenCustomization.hpp"
 #include "OpenDisplayLanguageList.hpp"
 #include "OpenDocument.hpp"
 #include "OpenDocumentFormatList.hpp"
@@ -637,6 +638,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::check_outside_changes, &EditorWindow::run_check_outside_changes},
         {core::EditorOperation::save_all, &EditorWindow::run_save_all},
         {core::EditorOperation::toggle_zen, &EditorWindow::run_toggle_zen},
+        {core::EditorOperation::open_customization, &EditorWindow::run_open_customization},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -808,6 +810,12 @@ void EditorWindow::run_toggle_zen()
 {
     send(application::ToggleZen{});
     send(body_view());
+}
+
+// カスタマイズを開く（#2443・ADR 0206）。どれを開くかは controller が決める。
+void EditorWindow::run_open_customization()
+{
+    send(application::OpenCustomization{});
 }
 
 void EditorWindow::run_find()
