@@ -33,6 +33,7 @@ namespace
 {
 using detail::context_marked;
 using detail::count_room;
+using detail::ex_kept_column;
 using detail::ex_landing_column;
 using detail::ex_lines_resolved;
 using detail::ex_lines_resolved_from_zero;
@@ -88,25 +89,6 @@ constexpr std::size_t report_lines = 2;
 [[nodiscard]] Offset head_of(const TextBuffer &text, std::size_t line)
 {
     return text.line_start(LineNumber{line});
-}
-
-// キャレットのバイトの桁を別の行に置いた位置（Vim は桁を保ち check_cursor_col が行の最後の文字と
-// 文字の頭へ寄せる）。
-[[nodiscard]] Offset kept_column(const TextBuffer &text, std::size_t line, Offset caret)
-{
-    const std::size_t wanted = caret.value - text.line_start(text.line_containing(caret)).value;
-    const std::string body = text.line_text(LineNumber{line});
-    std::size_t at = 0;
-    while (at < body.size())
-    {
-        const std::size_t next = vim_character_end(body, Offset{at}).value;
-        if (next > wanted || next >= body.size())
-        {
-            break;
-        }
-        at = next;
-    }
-    return Offset{text.line_start(LineNumber{line}).value + at};
 }
 
 // 行の列を LF でつないだ本文と、index 番目の行の本文の中の頭。
@@ -370,7 +352,7 @@ using UndoBlock = std::pair<std::size_t, std::size_t>;
         span = counted_span(span, request.count.value(), text.line_count());
         ++addresses;
     }
-    const Offset kept = kept_column(text, span.first, view.selection.caret);
+    const Offset kept = ex_kept_column(text, span.first, view.selection.caret);
     const auto joined = join_span(span, addresses, text.line_count());
     if (!joined.has_value())
     {
@@ -835,7 +817,7 @@ namespace
     const std::string_view last_line = std::string_view{body}.substr(last_line_start(body));
     const Offset caret{at.value + start + ex_landing_column(last_line)};
     VimStep step{ex_rested(state), VimInsertAt{at, std::move(utf8), caret, EditBoundary::separate}};
-    step.restore = kept_column(text, target, view.selection.caret);
+    step.restore = ex_kept_column(text, target, view.selection.caret);
     if (lines_of(body) > report_lines)
     {
         step.notice = counted_notice(VimSearchNoticeKind::more_lines, lines_of(body));
@@ -863,6 +845,18 @@ destination_line(const VimEditorView &view, const ExLinesRequest &request)
 [[nodiscard]] VimStep addressed_move(const VimState &state, const VimEditorView &view,
                                      const ExLinesRequest &request, ExLineSpan span)
 {
+    // 行き先の検索（`:m/pat/`）は、範囲を断る理由が無いときだけ歩く（Vim の ex_copymove・#2084）。
+    if (request.destination.has_value() && ex_range_walks(request.destination.value()))
+    {
+        return detail::ex_located_step(
+            state, view, request.destination.value(),
+            [&request, span](const VimState &next, const VimEditorView &moved, const ExRange &lines)
+            {
+                ExLinesRequest placed = request;
+                placed.destination = lines;
+                return addressed_move(next, moved, placed, span);
+            });
+    }
     const auto dest = destination_line(view, request);
     if (!dest)
     {

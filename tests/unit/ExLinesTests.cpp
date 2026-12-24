@@ -518,5 +518,6 @@ void verify_ex_lines_scope()
     verify_document_limit();
     verify_ex_line_places();
     verify_ex_sort();
+    verify_ex_address_search();
 }
 } // namespace nenenib::tests

@@ -2818,6 +2818,13 @@ VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
     {
         return VimStep{detail::ex_rested(state), VimNoEffect{}};
     }
+    if (ex_range_walks(request.range))
+    {
+        return detail::ex_located_step(
+            state, view, request.range,
+            [](const VimState &next, const VimEditorView &moved, const ExRange &lines)
+            { return vim_line_jumped(next, moved, ExLineRequest{lines}); });
+    }
     const auto line = detail::ex_line_resolved(view, request.range);
     if (!line)
     {
@@ -2954,12 +2961,40 @@ VimStep vim_step(const VimState &state, const VimEditorView &view, VimKey key)
         key);
 }
 
+namespace
+{
+// 検索か `;` を含む番地へのオペレータ（`d:/pat/`・#2084）。範囲を歩いて行の番地に替え、同じ道へ
+// 流す。オペレータの始まりは歩く前のキャレットのまま（Vim の oap->start）で、`;` が動かした
+// カーソルが残るのは断ったときだけ。
+[[nodiscard]] VimStep located_command_operated(const VimState &state, const VimEditorView &view,
+                                               const VimCommandMotion &motion, const ExRange &range)
+{
+    VimExLocation located = detail::ex_range_located(state, view, range);
+    const VimState next = detail::ex_location_remembered(state, located);
+    VimCommandMotion placed = motion;
+    placed.line = ExLineRequest{located.range};
+    VimStep step = located.failure.has_value()
+                       ? detail::ex_noticed(vim_operator_cleared(next), located.failure.value(),
+                                            VimRepeatFailure::refused)
+                       : vim_command_operated(next, view, placed);
+    if (!step.failure.has_value())
+    {
+        located.cursor.reset();
+    }
+    return detail::ex_location_noted(std::move(step), view, located);
+}
+} // namespace
+
 VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
                              const VimCommandMotion &motion)
 {
     if (!state.pending.has_value())
     {
         return VimStep{state, VimNoEffect{}};
+    }
+    if (motion.line.has_value() && ex_range_walks(motion.line.value().range))
+    {
+        return located_command_operated(state, view, motion, motion.line.value().range);
     }
     // 行き先は `:N` と同じ着地（document_last）で、跳ばない命令はキャレットのまま。範囲は検索の
     // 後ろのオペレータと同じ exclusive の 1 本の規則を通り、空の範囲も同じ道（Vim の nv_colon の

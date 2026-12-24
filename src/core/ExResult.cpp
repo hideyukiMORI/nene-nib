@@ -722,20 +722,23 @@ constexpr std::string_view visual_range = "'<,'>";
 
 // `%` の直後に区切りでない字が続くか。Vim は `%` の直後で番地を終え、続きを命令として読んで断る
 // （`:% 2` `:%+1` `:%%` は E492・`:%,5` `:1,%` は受ける・実測 #2048）。マークの名前の `%`
-// は数えない。
+// と検索のパターンの中の `%`（`:/a%b/`・#2084）は数えない。
 [[nodiscard]] bool percent_followed(std::string_view text) noexcept
 {
-    for (std::size_t at = 0; at + 1 < text.size(); ++at)
+    std::size_t at = 0;
+    while (at + 1 < text.size())
     {
-        if (text[at] == '\'')
+        const std::size_t search = ex_address_search_length(text.substr(at));
+        if (search > 0 || text[at] == '\'')
         {
-            ++at;
+            at += std::max<std::size_t>(search, 2);
             continue;
         }
         if (text[at] == '%' && text[at + 1] != ',' && text[at + 1] != ';')
         {
             return true;
         }
+        ++at;
     }
     return false;
 }
@@ -1039,6 +1042,20 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
     append_theme_candidates(candidates, themes, prefix);
     return candidates;
 }
+
+// 前後の空白を落とした行。閉じる区切りの無い検索の番地で終わる行（`:/foo ` の末尾の空白）だけは、
+// 後ろの空白もパターンの字なので残す（#2084）。
+[[nodiscard]] std::string_view search_blanks_kept(std::string_view text)
+{
+    const std::string_view trimmed = ex_trimmed(text);
+    const auto last = text.find_last_not_of(" \t");
+    if (trimmed.empty() || last + 1 == text.size())
+    {
+        return trimmed;
+    }
+    const std::string_view kept = text.substr(last + 1 - trimmed.size());
+    return range_length(kept) == kept.size() ? kept : trimmed;
+}
 } // namespace
 
 std::expected<ExResult, ExEvaluationFailure> evaluate_ex(std::string_view text,
@@ -1067,14 +1084,19 @@ std::expected<ExResult, ExEvaluationFailure> evaluate_ex(std::string_view text,
     {
         return std::unexpected(ExFailure::invalid_text);
     }
-    text = ex_trimmed(text);
+    text = search_blanks_kept(text);
     // `|` は命令の区切りで Nib は続けて流さない。`:s` と `:g`
     // だけは区切りの間（パターンと置き換え）の
-    // `|` を 文字として読む（Vim の ex_substitute と ex_global・ADR 0168 の追補と段 3a）。フラグの
-    // 後ろと `:g` の命令の `|` は命令の字面が断る。
-    if (text.find('|') != std::string_view::npos && !takes_bar(text.substr(range_length(text))))
+    // `|` を 文字として読む（Vim の ex_substitute と ex_global・ADR 0168 の追補と段
+    // 3a）。範囲の検索の パターンの中の `|` も文字（`:/a|b/`・#2084）。フラグの 後ろと `:g`
+    // の命令の `|` は命令の字面が断る。
+    if (text.find('|') != std::string_view::npos)
     {
-        return std::unexpected(ExFailure::unknown_command);
+        const std::string_view command = text.substr(range_length(text));
+        if (command.find('|') != std::string_view::npos && !takes_bar(command))
+        {
+            return std::unexpected(ExFailure::unknown_command);
+        }
     }
     if (auto ranged = ranged_command(text, settings, window, themes))
     {

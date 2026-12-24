@@ -166,6 +166,8 @@ void verify_ex_lines_scope();
 void verify_ex_line_places();
 // ExSortTests.cpp（#2435・`:sort`・`--ex-lines` の中で流す）
 void verify_ex_sort();
+// ExAddressSearchTests.cpp（#2084・検索の番地・`--ex-lines` の中で流す）
+void verify_ex_address_search();
 // RetabTests.cpp（#2231・字下げを Tab ⇔ 空白に作り直す・`:retab`）
 void verify_retab_scope();
 // BlockPanesTests.cpp（#2243・2 枠で行をまたぐ編集のもう 1 つの枠）

@@ -146,17 +146,15 @@ address_base(const VimEditorView &view, const ExAddress &address, std::size_t cu
     return clamped_line(line.value());
 }
 
-// 番地の列を後ろの 2 つの行に（Vim の parse_cmd_range）。`;` の後ろの番地は前の番地の行から
-// 数える。負の行は E16。1 つなら同じ行。
+// 番地の列を後ろの 2 つの行に（Vim の parse_cmd_range）。負の行は E16。1 つなら同じ行。検索と `;`
+// を 含む範囲は、その前に ex_range_located が番地ごとの行にしている（#2084 #2343）。
 [[nodiscard]] std::expected<RawSpan, VimSearchNoticeKind>
 addressed_lines(const VimEditorView &view, const ExRange &range, std::size_t caret)
 {
     RawSpan span{clamped_line(caret), clamped_line(caret)};
-    std::size_t cursor = caret;
     for (const ExAddress &address : range.addresses)
     {
-        cursor = address.after_semicolon ? static_cast<std::size_t>(span.second) : cursor;
-        const auto base = address_base(view, address, cursor);
+        const auto base = address_base(view, address, caret);
         if (!base || base.value() + address.offset < 0)
         {
             return std::unexpected(base ? VimSearchNoticeKind::invalid_range : base.error());
@@ -209,9 +207,7 @@ resolved_lines(const VimEditorView &view, const std::optional<ExRange> &range)
 
 // 範囲だけの行の行き先（Vim の ex_range_without_command・実測 #2048）。最後の番地の行で、本文の
 // 行数を超えたら最後の行・0 は 1 行目。負で断るのは最後の番地だけ（`:-9,3` は 3 行目・`:3,-9` は
-// E16）で、逆向きも問わない（`:3,1` は 1 行目）。`;` の後ろの番地は前の番地の行の上だけを本文の
-// 中へ寄せた行から数える（`:99;+1` は最後の行・`:-9;+1` は -3 で E16・Vim の parse_cmd_range は
-// `;` でカーソルを置き、行が 0 より大きいときだけ check_cursor する・実測 #2048 の R16）。
+// E16）で、逆向きも問わない（`:3,1` は 1 行目）。検索と `;` は ex_range_located が先に解く。
 [[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
 landing_line(const VimEditorView &view, const ExRange &range)
 {
@@ -220,11 +216,7 @@ landing_line(const VimEditorView &view, const ExRange &range)
     std::int64_t line = clamped_line(caret);
     for (const ExAddress &address : range.addresses)
     {
-        const std::int64_t from =
-            address.after_semicolon ? std::min(line, last) : clamped_line(caret);
-        const auto base = address.base == ExAddressBase::current
-                              ? std::expected<std::int64_t, VimSearchNoticeKind>{from}
-                              : address_base(view, address, caret);
+        const auto base = address_base(view, address, caret);
         if (!base)
         {
             return std::unexpected(base.error());
@@ -278,7 +270,7 @@ landing_line(const VimEditorView &view, const ExRange &range)
 // は逃がす）。
 // `?` を区切りにしたパターンの `\?` を `?` の文字にした前向きの形（Vim の skip_regexp_ex の
 // `dirc == '?'`・`:s?a\?b?X?` は `a?b` に当たる・実測）。`/` は逃がす。
-[[nodiscard]] std::string question_unescaped(std::string_view text)
+[[nodiscard]] std::string question_plain(std::string_view text)
 {
     std::string plain;
     plain.reserve(text.size());
@@ -289,7 +281,12 @@ landing_line(const VimEditorView &view, const ExRange &range)
         plain += piece == "\\?" ? std::string_view{"?"} : piece;
         at += length - 1;
     }
-    return separated(plain, '/');
+    return plain;
+}
+
+[[nodiscard]] std::string question_unescaped(std::string_view text)
+{
+    return separated(question_plain(text), '/');
 }
 
 [[nodiscard]] std::string forward_text(const VimSearchSnapshot &search)
@@ -454,22 +451,32 @@ landing_line(const VimEditorView &view, const ExRange &range)
     return VimMarkPosition{LineNumber{line}, 0};
 }
 
+// 置換か `:g`
+// のパターン（前向きの形）を直前の検索にした値。向きと行の足しは前の検索のまま（無ければ
+// 前向き・足し無し）。
+[[nodiscard]] VimSearchSnapshot pattern_search(const VimState &state, const VimEditorView &view,
+                                               std::string_view pattern)
+{
+    const auto &before = state.last_search;
+    const VimSearchDirection direction =
+        before.has_value() ? before.value().direction() : VimSearchDirection::forward;
+    return VimSearchSnapshot::from(detail::ex_pattern_toward(pattern, direction), direction,
+                                   view.search_case, VimSmartcase::honored)
+        .with_line_offset(before.has_value() ? before.value().line_offset() : std::nullopt);
+}
+
 // 前の置換を覚えた状態（Vim の old_sub・reg_prev_sub・subflags・RE_SUBST と RE_LAST）。直前の
 // 検索（`n` が探す）も置換のパターンにし、向きは前の検索のまま（無ければ前向き）・`:nohlsearch` で
 // 止めた強調を戻す（Vim の save_re_pat）。
 [[nodiscard]] VimState remembered(VimState next, const VimEditorView &view,
                                   VimSubstituteMemory memory, std::string_view pattern)
 {
-    const VimSearchDirection direction = next.last_search.has_value()
-                                             ? next.last_search.value().direction()
-                                             : VimSearchDirection::forward;
-    next.last_search = VimSearchSnapshot::from(
-        separated(pattern, direction == VimSearchDirection::forward ? '/' : '?'), direction,
-        view.search_case, VimSmartcase::honored);
-    if (next.highlight == VimSearchHighlight::suspended)
-    {
-        next.highlight = VimSearchHighlight::on;
-    }
+    // `:\/` が探す最後の検索（Vim の RE_SEARCH）は置換では変わらない（#2084）。
+    auto search =
+        pattern_search(next, view, pattern)
+            .as_substitute(next.last_search.has_value() ? next.last_search.value().searched()
+                                                        : std::nullopt);
+    next = detail::search_remembered(std::move(next), std::move(search));
     next.last_substitute = std::make_shared<const VimSubstituteMemory>(std::move(memory));
     return next;
 }
@@ -660,8 +667,11 @@ renewed_memory(const VimState &state, const ExSubstituteRequest &request)
 }
 } // namespace
 
-VimStep vim_substituted(const VimState &state, const VimEditorView &view,
-                        const ExSubstituteRequest &request)
+namespace
+{
+// 範囲を歩き終えた（検索も `;` も無い）`:s` の本体。
+[[nodiscard]] VimStep substituted_lines(const VimState &state, const VimEditorView &view,
+                                        const ExSubstituteRequest &request)
 {
     const auto span = resolved_lines(view, request.range);
     if (!span)
@@ -720,6 +730,24 @@ VimStep vim_substituted(const VimState &state, const VimEditorView &view,
     auto result = substituted(view.text, parsed.value(), replacement, scope);
     return result ? substituted_step(std::move(next), view, std::move(result).value(), end_column)
                   : unsubstituted(std::move(next), result.error(), flags, pattern_text);
+}
+} // namespace
+
+VimStep vim_substituted(const VimState &state, const VimEditorView &view,
+                        const ExSubstituteRequest &request)
+{
+    if (request.range.has_value() && ex_range_walks(request.range.value()))
+    {
+        return detail::ex_located_step(
+            state, view, request.range.value(),
+            [&request](const VimState &next, const VimEditorView &moved, const ExRange &lines)
+            {
+                ExSubstituteRequest placed = request;
+                placed.range = lines;
+                return substituted_lines(next, moved, placed);
+            });
+    }
+    return substituted_lines(state, view, request);
 }
 
 namespace
@@ -826,6 +854,22 @@ std::size_t ex_landing_column(std::string_view line)
     return landing_column(line, false);
 }
 
+std::string ex_pattern_toward(std::string_view pattern, VimSearchDirection direction)
+{
+    return separated(pattern, direction == VimSearchDirection::forward ? '/' : '?');
+}
+
+std::string ex_question_plain(std::string_view pattern)
+{
+    return question_plain(pattern);
+}
+
+std::expected<std::int64_t, VimSearchNoticeKind>
+ex_address_base(const VimEditorView &view, const ExAddress &address, std::size_t cursor)
+{
+    return address_base(view, address, cursor);
+}
+
 std::string ex_forward_pattern(std::string_view pattern, char delimiter)
 {
     return delimiter == '?' ? question_unescaped(pattern) : separated(pattern, '/');
@@ -839,16 +883,8 @@ std::optional<std::string> ex_last_search(const VimState &state)
 
 VimState ex_pattern_remembered(VimState next, const VimEditorView &view, std::string_view pattern)
 {
-    const VimSearchDirection direction = next.last_search.has_value()
-                                             ? next.last_search.value().direction()
-                                             : VimSearchDirection::forward;
-    next.last_search = VimSearchSnapshot::from(
-        separated(pattern, direction == VimSearchDirection::forward ? '/' : '?'), direction,
-        view.search_case, VimSmartcase::honored);
-    if (next.highlight == VimSearchHighlight::suspended)
-    {
-        next.highlight = VimSearchHighlight::on;
-    }
+    auto search = pattern_search(next, view, pattern);
+    next = search_remembered(std::move(next), std::move(search));
     if (next.last_substitute != nullptr)
     {
         VimSubstituteMemory memory = *next.last_substitute;

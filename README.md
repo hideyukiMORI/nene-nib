@@ -210,8 +210,10 @@ records in `docs/quality/`.
     are planned;
   - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
     `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
-    to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. Known limit: search
-    addresses (`:/pat/` `:?pat?` `:\/` `:\?` `:\&`) are not read yet;
+    to the first non-blank, and `''` is not set); `d:+2` `y:'a` use it as a motion. (*new in 1.5.0*) Search
+    addresses (`:/pat/` `:?pat?` `:\/` `:\?` `:\&`) work here and in every command that takes a range
+    (`:/a/,/b/d` `:/foo/s/x/y/` `:m/pat/`); like Vim they become the last search, and `:/pat/+1` keeps its
+    line offset for `n` `N` (#2084);
   - marks `m{a-z}` with `'{a-z}` `` `{a-z} ``, `''`, `'.` and `'^` `` `^ `` (where INSERT was last left)
     ([ADR 0152](docs/adr/0152-vim-marks-are-document-values-adjusted-by-edits.md)); (*new in 1.3.0*) `:marks [names]` and `'`
     in Ctrl+P list the marks of the current document with a preview (choosing one jumps to its column and
