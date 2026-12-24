@@ -6,17 +6,20 @@
 #include "VimMatchRequest.hpp"
 #include "VimMotionRange.hpp"
 #include "VimNumberedRule.hpp"
-#include "VimSearch.hpp"
-#include "VimSearchHit.hpp"
+#include "VimSearchLanding.hpp"
 #include "VimSearchObject.hpp"
 #include "VimSearchObjectRequest.hpp"
-#include "VimSearchRequest.hpp"
+#include "VimSearchOffset.hpp"
 #include "VimSmartcase.hpp"
+#include "VimTypedLanding.hpp"
+#include "VimTypedPlace.hpp"
+#include "VimTypedRequest.hpp"
+#include "VimTypedSearch.hpp"
 #include "VimWordMotion.hpp"
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -39,7 +42,6 @@ using detail::rested_mode;
 using detail::search_action;
 using detail::search_remembered;
 using detail::searched_key;
-using detail::typed_search;
 using detail::view_selecting;
 using detail::visual_operator_applied;
 using detail::visual_resting;
@@ -77,7 +79,7 @@ namespace detail
 }
 
 // 打ったパターンの検索の値。空は直前のパターンと smartcase の扱い（`*` の後の `/<CR>`・Vim の
-// no_scs）と行の足しを使い直し、無ければ値なし（E35）。
+// no_scs）と足しを使い直し、無ければ値なし（E35）。
 [[nodiscard]] std::optional<VimSearchSnapshot>
 typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view pattern,
              VimSearchDirection direction, VimPatternCase letter_case)
@@ -90,22 +92,20 @@ typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view patt
     {
         return std::nullopt;
     }
-    const VimSearchSnapshot &before = last.value();
+    return turned_search(last.value(), direction, letter_case);
+}
+
+[[nodiscard]] VimSearchSnapshot turned_search(const VimSearchSnapshot &before,
+                                              VimSearchDirection direction,
+                                              VimPatternCase letter_case)
+{
     // 覚えた字は向きの区切りで逃がしてあるので、向きが変わるときは前向きの形に戻してから写す
     // （`?a\?b` の後の `//` は `a?b` を探す・実測）。
     const std::string text = before.direction() == direction
                                  ? std::string(before.text())
                                  : ex_pattern_toward(ex_forward_search(before), direction);
     return VimSearchSnapshot::from(text, direction, letter_case, before.smartcase())
-        .with_line_offset(before.line_offset());
-}
-
-// 当たりの行に検索の行の足しを足し、本文の中へ寄せた行（Vim の do_search の off.line）。
-[[nodiscard]] LineNumber offset_line(const TextBuffer &text, LineNumber line, std::int64_t offset)
-{
-    const auto last = static_cast<std::int64_t>(text.line_count());
-    return LineNumber{static_cast<std::size_t>(
-        std::clamp<std::int64_t>(static_cast<std::int64_t>(line.value) + offset, 1, last))};
+        .with_offset(before.offset());
 }
 
 // 選択だけを selection に替えた view。選択は借用の欄なので、selection は返した view
@@ -166,10 +166,9 @@ namespace
 }
 
 // 折り返したときだけ出る報せ（wrapscan は既定で有効）。
-[[nodiscard]] std::optional<VimSearchNotice> wrap_notice(const VimSearchHit &hit,
-                                                         VimSearchDirection direction)
+[[nodiscard]] std::optional<VimSearchNotice> wrap_notice(bool wrapped, VimSearchDirection direction)
 {
-    if (!hit.wrapped)
+    if (!wrapped)
     {
         return std::nullopt;
     }
@@ -204,15 +203,21 @@ namespace
 // は空の範囲を oap->empty にするだけで（cpo-E が既定で無い）、`d` は op_delete が何も書かずに
 // 返り、`c` は INSERT に入り、`y` は空の文字単位を yank する（実測）。1 桁目の `d0` `c0`
 // `y0` と同じ規則なので、performed の空の範囲の扱いがそのまま当てはまる。
+// 足しに `e` のある検索は inclusive で、後ろの端の文字まで覆う（`d/foo/e`・後ろ向きはキャレットの
+// 文字まで・#2469）。
 [[nodiscard]] VimStep search_operated(const VimState &state, const VimEditorView &view,
-                                      const VimSearchRequest &request, Offset destination)
+                                      const VimTypedPlace &place)
 {
-    VimMotionRange range =
-        exclusive_range(view.text, characters_between(request.anchor, destination));
+    const Offset caret = view.selection.caret;
+    const Offset first = operator_start(caret, place.at);
+    const Offset last = first == place.at ? caret : place.at;
+    VimMotionRange range = place.inclusive
+                               ? characters_between(first, detail::inclusive_end(view.text, last))
+                               : exclusive_range(view.text, characters_between(first, last));
     // 検索の移動の削除は 1 行の中でも `"1` へ行く（ADR 0050 の決定 4）。
     range.numbered = VimNumberedRule::always;
     // 後ろ向きで行単位になった y は検索の当たりに着く（Vim の oap->start・#1294）。
-    return performed(state, view, operator_start(request.anchor, destination), range);
+    return performed(state, view, first, range);
 }
 
 // 検索の鍵は `:nohlsearch` で止めた強調を戻す（ADR 0037 の決定 1）。見つからなくても（E486）、
@@ -232,26 +237,24 @@ namespace
 // その寄せた位置がオペレータの範囲の端になる（exclusive なので `d/$` は最後の文字を残す）。VISUAL
 // と INSERT の `Ctrl-o` の命令を待つ間は Vim の check_cursor_col が NUL を許すので寄せない
 // （`v/$d` は改行まで・`i<C-o>d/$` は行の全体を消す・実測）。
-[[nodiscard]] Offset searched_landing(const VimState &state, const TextBuffer &text,
-                                      const VimSearchHit &hit)
+[[nodiscard]] Offset searched_landing(const VimState &state, const TextBuffer &text, Offset at)
 {
-    const Offset at = text.offset_of(hit.position);
     return vim_insert_paused(state) ? at : detail::rested_in(text, at, state.mode);
 }
 
-// 行の足しを持つ検索の着地（`:/pat/+1` の後の `n`・#2084）。足した行の頭で、オペレータの後ろでは
-// 行単位になる（Vim の do_search が 2 を返した normal_search の MLINE）。
+// 行の足しを持つ検索の着地（`/foo/+1` と、その後の `n`・#2084）。足した行の頭で、オペレータの
+// 後ろでは行単位になる（Vim の do_search が 2 を返した normal_search の MLINE）。
 [[nodiscard]] VimStep offset_landed(const VimState &state, const VimEditorView &view,
-                                    const VimSearchRequest &request, LineNumber line)
+                                    Offset destination)
 {
     const TextBuffer &text = view.text;
-    const Offset destination = text.line_start(line);
     if (!state.pending.has_value())
     {
         return search_moved(state, view, destination);
     }
-    const Offset first = operator_start(request.anchor, destination);
-    const Offset last = first == destination ? request.anchor : destination;
+    const Offset caret = view.selection.caret;
+    const Offset first = operator_start(caret, destination);
+    const Offset last = first == destination ? caret : destination;
     VimMotionRange range{OffsetRange{text.line_start(text.line_containing(first)),
                                      text.line_end(text.line_containing(last))},
                          VimRegisterKind::lines};
@@ -260,72 +263,81 @@ namespace
     return performed(state, view, first, range);
 }
 
-// 当たりへの着地。覚えた行の足しがあれば足した行へ、無ければ当たりの字へ。
-[[nodiscard]] VimStep hit_landed(const VimState &state, const VimEditorView &view,
-                                 const VimSearchRequest &request, const VimSearchHit &hit)
+// 足しを当てた位置 place への着地。直前の検索が行の足しを覚えていれば行の頭、ほかは字へ。
+[[nodiscard]] VimStep place_landed(const VimState &state, const VimEditorView &view,
+                                   VimTypedPlace place)
 {
-    const auto offset =
-        state.last_search.has_value() ? state.last_search.value().line_offset() : std::nullopt;
-    if (offset.has_value())
-    {
-        return offset_landed(state, view, request,
-                             detail::offset_line(view.text, hit.position.line, offset.value()));
-    }
-    const Offset destination = searched_landing(state, view.text, hit);
-    return state.pending.has_value() ? search_operated(state, view, request, destination)
-                                     : search_moved(state, view, destination);
+    const bool lines =
+        state.last_search.has_value() && state.last_search.value().line_offset().has_value();
+    place.at = searched_landing(state, view.text, place.at);
+    VimStep step = lines                       ? offset_landed(state, view, place.at)
+                   : state.pending.has_value() ? search_operated(state, view, place)
+                                               : search_moved(state, view, place.at);
+    step.notice = std::move(place.wrapped);
+    // 見つかった検索は飛ぶ鍵（Vim の jump-motions・ADR 0152 の決定 4）。
+    return context_marked(std::move(step), view);
 }
 
-// 解析済みの last_search が正本。回数ぶん探し、着いた先へ 1 本で流す（決定 3・4）。
-[[nodiscard]] VimStep search_from(const VimState &state, const VimEditorView &view,
-                                  const VimSearchRequest &request)
+// 解析済みの last_search が正本。問いの起点から回数ぶん探した着地（決定 3・4）。
+[[nodiscard]] std::expected<VimTypedPlace, VimSearchNotice>
+found_place(const VimState &state, const VimEditorView &view, const VimMatchRequest &request)
 {
     if (!state.last_search.has_value())
     {
-        return search_noticed(state, notice_of(VimSearchNoticeKind::no_previous_pattern));
+        return std::unexpected(notice_of(VimSearchNoticeKind::no_previous_pattern));
     }
     const auto &remembered = state.last_search.value();
     const auto &parsed = remembered.parsed();
     if (!parsed)
     {
-        return search_noticed(state, VimSearchNotice{VimSearchNoticeKind::unsupported_pattern,
-                                                     std::string{}, parsed.error()});
+        return std::unexpected(VimSearchNotice{VimSearchNoticeKind::unsupported_pattern,
+                                               std::string{}, parsed.error()});
     }
-    const auto hit =
-        vim_find_match(view.text, parsed.value(),
-                       VimMatchRequest{view.text.position_of(request.origin), request.direction,
-                                       resolved_count(state), state.wrapscan});
-    if (!hit.has_value())
+    const auto &offset = remembered.offset();
+    const auto found = vim_find_landing(view.text, parsed.value(), request, offset);
+    if (!found)
     {
-        return search_noticed(
-            state, VimSearchNotice{hit.error(), std::string{remembered.text()}, std::nullopt});
+        return std::unexpected(
+            VimSearchNotice{found.error(), std::string{remembered.text()}, std::nullopt});
     }
-    VimStep step = hit_landed(state, view, request, hit.value());
-    step.notice = wrap_notice(hit.value(), request.direction);
-    // 見つかった検索は飛ぶ鍵（Vim の jump-motions・ADR 0152 の決定 4）。
-    return context_marked(std::move(step), view);
+    return VimTypedPlace{found.value().at, found.value().hit,
+                         offset.has_value() && offset.value().kind == VimSearchOffsetKind::end,
+                         wrap_notice(found.value().wrapped, request.direction)};
+}
+
+// 語の検索（`*` `#`）の 1 本。origin は語の先頭で、範囲の端は元のキャレット。
+[[nodiscard]] VimStep search_from(const VimState &state, const VimEditorView &view, Offset origin,
+                                  VimSearchDirection direction)
+{
+    auto place = found_place(state, view,
+                             VimMatchRequest{view.text.position_of(origin), direction,
+                                             resolved_count(state), state.wrapscan});
+    return place.has_value() ? place_landed(state, view, std::move(place).value())
+                             : search_noticed(state, std::move(place).error());
 }
 } // namespace
 
 namespace detail
 {
-// 入力行の Enter（決定 3）。空のパターンは直前を使い直し、無ければ E35。
+// 入力行の Enter（決定 3）。空のパターンは直前を使い直し、無ければ E35。区切りの後ろの足しと `;` の
+// 連なりは vim_typed_landing の 1 本が読む（#2469）。
 // 見つからない検索も last_search を更新する（次の `n` が同じ失敗を繰り返す・実測）。
 [[nodiscard]] VimStep searched_key(const VimState &original, const VimEditorView &view,
                                    const VimSearchPattern &key)
 {
-    auto search = typed_search(original.last_search, key.pattern, key.direction, view.search_case);
-    if (!search.has_value())
-    {
-        return search_noticed(search_highlighted(original),
-                              notice_of(VimSearchNoticeKind::no_previous_pattern));
-    }
-    const VimState remembered = search_remembered(original, std::move(search).value());
     // incsearch の Ctrl-G / Ctrl-T が起点を動かしていればそこから探す。範囲の端は元のキャレット
     // （ADR 0043 の決定 3）。
-    const Offset caret = view.selection.caret;
-    const Offset from = key.from.has_value() ? view.text.offset_of(key.from.value()) : caret;
-    return search_from(remembered, view, VimSearchRequest{from, caret, key.direction});
+    const Offset from =
+        key.from.has_value() ? view.text.offset_of(key.from.value()) : view.selection.caret;
+    VimTypedLanding typed =
+        vim_typed_landing(view.text, original.last_search,
+                          VimTypedRequest{key.pattern, key.direction, view.search_case, from,
+                                          resolved_count(original), original.wrapscan});
+    const VimState state = typed.search.has_value()
+                               ? search_remembered(original, std::move(typed.search).value())
+                               : search_highlighted(original);
+    return typed.place.has_value() ? place_landed(state, view, std::move(typed.place).value())
+                                   : search_noticed(state, std::move(typed.place).error());
 }
 } // namespace detail
 
@@ -343,11 +355,25 @@ namespace
                               notice_of(VimSearchNoticeKind::no_previous_pattern));
     }
     const VimSearchDirection remembered = original.last_search.value().direction();
-    const VimState state = search_remembered(original, original.last_search.value().as_search());
+    const VimSearchSnapshot search = original.last_search.value().as_search();
+    const bool lines = search.line_offset().has_value();
+    const VimState state = search_remembered(original, search);
     const VimSearchDirection direction =
         action == VimAction::repeat_search ? remembered : opposite(remembered);
     const Offset caret = view.selection.caret;
-    return search_from(state, view, VimSearchRequest{caret, caret, direction});
+    VimMatchRequest request{view.text.position_of(caret), direction, resolved_count(state),
+                            state.wrapscan};
+    auto place = found_place(state, view, request);
+    // 足しで元のキャレットに着いたら、回数を 1 つ増やしてもう 1 度（Vim の nv_next・`/z/e+1` の `n`
+    // が 本文の最後の文字に留まらない・#2469）。行の足しと折り返しは数え直さない。
+    if (place.has_value() && !place.value().wrapped.has_value() && !lines &&
+        searched_landing(state, view.text, place.value().at) == caret)
+    {
+        ++request.count;
+        place = found_place(state, view, request);
+    }
+    return place.has_value() ? place_landed(state, view, std::move(place).value())
+                             : search_noticed(state, std::move(place).error());
 }
 
 // `*` / `#` が拾った本文の magic の特殊文字を `\` で escape する（Vim の nv_ident の aux_ptr・
@@ -401,8 +427,7 @@ namespace
         state, VimSearchSnapshot::from(word.has_value() ? "\\<" + text + "\\>" : text, direction,
                                        view.search_case, VimSmartcase::ignored));
     // 探し始めるのは語の先頭だが、範囲の端は元のキャレットである（実測）。
-    VimStep step = search_from(
-        remembered, view, VimSearchRequest{found.value().begin, view.selection.caret, direction});
+    VimStep step = search_from(remembered, view, found.value().begin, direction);
     if (step.failure.has_value())
     {
         return word_start_kept(std::move(step), view, found.value().begin);

@@ -9,6 +9,7 @@
 #include "VimBracketPair.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacterBoundary.hpp"
+#include "VimCharacterStep.hpp"
 #include "VimMode.hpp"
 #include "VimMotionRange.hpp"
 #include "VimParagraphObject.hpp"
@@ -120,70 +121,6 @@ constexpr char32_t escape_character = U'\\';
     return Selection{range.range.begin, object_caret(text, range)};
 }
 
-// Vim の inc()。行の内容の終わりへ、そこからは次の行の先頭へ。本文が尽きたら nullopt。
-[[nodiscard]] std::optional<Offset> advanced(const TextBuffer &text, Offset at)
-{
-    const LineNumber line = line_of(text, at);
-    if (at < text.line_end(line))
-    {
-        return next_in_line(text, at);
-    }
-    if (line.value >= text.line_count())
-    {
-        return std::nullopt;
-    }
-    return text.line_terminator_end(line);
-}
-
-// Vim の incl()。空でない行の内容の終わりは飛ばして、次の行の先頭まで進む。
-[[nodiscard]] std::optional<Offset> advanced_to_text(const TextBuffer &text, Offset at)
-{
-    const auto next = advanced(text, at);
-    if (!next.has_value())
-    {
-        return std::nullopt;
-    }
-    const LineNumber line = line_of(text, next.value());
-    const bool at_line_end = next.value() == text.line_end(line);
-    if (at_line_end && !(next.value() == text.line_start(line)))
-    {
-        return advanced(text, next.value());
-    }
-    return next;
-}
-
-// Vim の dec()。行の先頭からは前の行の内容の終わり（NUL の桁）へ。本文の先頭では nullopt。
-[[nodiscard]] std::optional<Offset> retreated(const TextBuffer &text, Offset at)
-{
-    const LineNumber line = line_of(text, at);
-    if (text.line_start(line) < at)
-    {
-        return previous_in_line(text, at);
-    }
-    if (line.value <= 1)
-    {
-        return std::nullopt;
-    }
-    return text.line_end(LineNumber{line.value - 1});
-}
-
-// Vim の decl()。空でない行の内容の終わりは飛ばして、その行の最後の文字まで戻る。
-[[nodiscard]] std::optional<Offset> retreated_to_text(const TextBuffer &text, Offset at)
-{
-    const auto back = retreated(text, at);
-    if (!back.has_value())
-    {
-        return std::nullopt;
-    }
-    const LineNumber line = line_of(text, back.value());
-    const bool at_line_end = back.value() == text.line_end(line);
-    if (at_line_end && !(back.value() == text.line_start(line)))
-    {
-        return retreated(text, back.value());
-    }
-    return back;
-}
-
 // ------------------------------------------------------------------ 語（決定 2・決定 5）
 
 [[nodiscard]] VimWordClass word_class_of(VimTextObject object)
@@ -261,7 +198,7 @@ constexpr char32_t escape_character = U'\\';
     {
         return std::nullopt;
     }
-    return advanced_to_text(text, end.value());
+    return vim_incremented_to_text(text, end.value());
 }
 
 // 2 つめ以降の単位。incl で 1 つ進めてから、同じ 1 周をもう一度（決定 5 の「積」）。
@@ -271,7 +208,7 @@ constexpr char32_t escape_character = U'\\';
     Offset end = from;
     for (std::size_t step = 0; step < steps; ++step)
     {
-        const auto next = advanced_to_text(text, end);
+        const auto next = vim_incremented_to_text(text, end);
         if (!next.has_value())
         {
             return std::nullopt;
@@ -354,7 +291,7 @@ constexpr char32_t escape_character = U'\\';
     Offset caret = selection.caret;
     for (std::size_t step = 0; step < count; ++step)
     {
-        const auto back = retreated_to_text(text, caret);
+        const auto back = vim_decremented_to_text(text, caret);
         if (!back.has_value())
         {
             return VimTextObjectCancel{Selection{selection.anchor, Offset{0}}};
@@ -383,7 +320,7 @@ constexpr char32_t escape_character = U'\\';
                                                            VimTextObjectRequest request,
                                                            std::size_t count)
 {
-    const Offset back = retreated_to_text(text, begin).value_or(begin);
+    const Offset back = vim_decremented_to_text(text, begin).value_or(begin);
     const Selection backward{begin, back};
     if (is_visual_mode(request.mode))
     {
@@ -1107,7 +1044,7 @@ block_range_from(const TextBuffer &text, Offset open, VimBracketPair pair, VimTe
     const Offset begin = range.range.begin;
     if (is_empty(range.range))
     {
-        return retreated_to_text(text, begin).value_or(begin);
+        return vim_decremented_to_text(text, begin).value_or(begin);
     }
     const Offset caret = object_caret(text, range);
     const LineNumber line = line_of(text, caret);
@@ -1136,7 +1073,7 @@ block_range_from(const TextBuffer &text, Offset open, VimBracketPair pair, VimTe
 [[nodiscard]] std::optional<VimMotionRange>
 inner_block_widened(const TextBuffer &text, const Selection &selection, VimBracketPair pair)
 {
-    const auto from = retreated_to_text(text, selection_range(selection).begin);
+    const auto from = vim_decremented_to_text(text, selection_range(selection).begin);
     if (!from.has_value())
     {
         return std::nullopt;

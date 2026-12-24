@@ -395,6 +395,8 @@ void verify_vim_clipboard_scope();
 
 // VimSearchSnapshotTests.cpp
 void verify_vim_search_snapshot_contracts();
+// SearchOffsetTests.cpp（#2469・検索の区切り・足し・`;` の連なり・`--vim-search` の中で流す）
+void verify_search_offset();
 
 // VimSearchTests.cpp
 void verify_vim_search_contracts();

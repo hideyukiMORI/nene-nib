@@ -82,9 +82,11 @@ edits_with_document_newlines(std::vector<core::LspTextEdit> edits, core::LineEnd
 // 検索の入力行の語を照合器 VimPattern の文字列にした値（`/` `?` は打ったまま・「検索: 」は
 // literal_pattern で逃がした形・ADR 0174 の決定 4）。検索でない入力行（「行: 」）は値なし。
 [[nodiscard]] std::optional<std::string> searched_text(const core::SearchLine &line);
-// 入力中のパターン（incsearch の preview）。大小の旗は確定の検索と同じ設定の値（#1041）。
+// 入力中のパターン（incsearch の
+// preview）。大小の旗は確定の検索と同じ設定の値（#1041）。閉じる区切りの 後ろ（足しと `;`
+// の連なり・`//` の直前の検索）は確定と同じ読みで除く（#2469）。
 [[nodiscard]] std::optional<core::VimPattern> typed_pattern(const core::SearchLine &line,
-                                                            core::VimPatternCase letter_case);
+                                                            const EditorState &state);
 [[nodiscard]] const DocumentView &parked_view(const ParkedTab &tab);
 [[nodiscard]] std::vector<DocumentView> tab_views(const EditorState &state,
                                                   const DocumentView &active);

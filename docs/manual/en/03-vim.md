@@ -209,6 +209,7 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 | Category | Keys and commands |
 |---|---|
 | Search | `/` `?` `n` `N` `*` `#`, `Ctrl+G` `Ctrl+T` while typing, `:noh` |
+| Search with an offset | *new in 1.5.0* `/find/e` (the end of the match) `/find/s+1` `/find/b-1` (from its start) `/find/+1` (lines) `/find/;/next/` (search again from there) |
 | Select a match of the last search | `gn` `gN` (change matches one at a time with `cgn` and `.`) |
 | Uppercase and lowercase | `:set ignorecase` / `:set smartcase` |
 | Substitute | `:[range]s/find/replace/[flags] [count]` |
@@ -225,6 +226,7 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 - On the `:` line and the search line, `↑` `↓` bring back commands and text you typed before.
 - On the `:` line and the search line, `Ctrl+R {register}` inserts a register and `Ctrl+R Ctrl+W` inserts the word under the cursor. `Ctrl+B` `Ctrl+E` move to the start and end of the line, `Ctrl+←` `Ctrl+→` (also `Shift+←` `Shift+→`) move by words, `Ctrl+P` `Ctrl+N` bring back the previous and next history entries (not filtered by what you typed), and `Ctrl+J` works like `Enter`. While this line is open, `Ctrl+P` works as in Vim instead of opening the file list.
 - For the substitute range, you can use `%` `N,M` `.` `$` `'<,'>` `'a,'b` `.,.+N`; for the flags, you can use `g` `i` `I` `n` `e` `&` `c`. Besides `/`, any character that is not a letter can be used as the separator.
+- *new in 1.5.0* After the closing `/` you can write where to land, as in `/find/e`. `e` is the end of the match, and `s` and `b` are its start; each takes a number of characters such as `+1` or `-2`. A number alone (`/find/+1`) goes to the start of the line that many lines from the match. `n`, `N`, and an empty `/` use the same offset again, while `//` searches for the same text without it. `d/find/e` deletes through the last character of the match, and `d/find/+1` deletes whole lines. A `?` search is closed with `?`.
 - *new in 1.5.0* A range can also be a search. `:/find/` moves to the next matching line, `:/start/,/end/d` deletes from one match to the other, and `:/find/s/old/new/` replaces on the matching line. `:?find?` searches upward, `:\/` `:\?` use the last search, and `:\&` uses the last substitute pattern. `:/find/+1` is the line below the match. A search in a range becomes the last search, so `n` `N` continue it.
 - In the replacement, you can use `&`, `\0` to `\9` (groups from `\(` `\)`), `~` `\r` `\u` `\U` `\l` `\L` `\e`.
 - A substitution made by one command is undone with one `u`. So are `:m` `:t` `:j` `:>` `:<` `:pu`, also when `:g` runs them.

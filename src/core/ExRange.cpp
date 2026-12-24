@@ -2,6 +2,7 @@
 
 #include "ExAddressSearch.hpp"
 #include "ExSubstituteCommand.hpp"
+#include "VimSearchCommand.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -129,11 +130,9 @@ constexpr std::int64_t offset_limit = std::int64_t{1} << 62;
     {
         return 0;
     }
-    const std::size_t sign = digit_at(text, 0) ? 0 : 1;
-    const std::size_t digits = digits_from(text, sign);
-    const std::size_t amount = digits == 0 ? 1 : number_of(text.substr(sign, digits));
-    search.line_offset = saturated(0, amount, text.front() == '-');
-    return sign + digits;
+    const auto [amount, length] = vim_search_amount(text);
+    search.line_offset = amount;
+    return length;
 }
 
 // text の先頭の検索 1 つとその足しを searches へ足し、長さを返す。検索でなければ 0。

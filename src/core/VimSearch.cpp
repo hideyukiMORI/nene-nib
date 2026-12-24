@@ -54,30 +54,12 @@ void visit_line_matches(std::string_view line, const VimPattern &pattern, const 
     visit_matches(line, OffsetRange{Offset{0}, Offset{line.size()}}, pattern, visitor);
 }
 
-// 行の中で lower 桁以降にある最も左の一致の始まり。
-[[nodiscard]] std::optional<std::size_t> first_match(std::string_view content,
-                                                     const VimPattern &pattern, std::size_t lower)
-{
-    std::optional<std::size_t> found;
-    visit_line_matches(content, pattern,
-                       [&found, lower](const VimPatternMatch &match)
-                       {
-                           if (match.begin < lower)
-                           {
-                               return true;
-                           }
-                           found = match.begin;
-                           return false;
-                       });
-    return found;
-}
-
-// 行の区切りの一致（vim_line_matches と同じ走査）のうち、置き直した始まりが lower 以降の最初の
+// 行の区切りの一致（vim_line_matches と同じ走査）のうち、（置き直した）始まりが lower 以降の最初の
 // 一致。`\zs` は照合の始まりより後ろに当たりを置くので、照合を lower から始めると at の手前で
 // 始まる区切りの一致を見落とす（`foo\zsbar` の `bar` の上の `gn`・ADR 0184 の決定 5・Vim の
 // searchit が行頭から数える形）。
 [[nodiscard]] std::optional<VimPatternMatch>
-first_placed_match(std::string_view content, const VimPattern &pattern, std::size_t lower)
+first_match(std::string_view content, const VimPattern &pattern, std::size_t lower)
 {
     std::optional<VimPatternMatch> found;
     visit_line_matches(content, pattern,
@@ -93,19 +75,29 @@ first_placed_match(std::string_view content, const VimPattern &pattern, std::siz
     return found;
 }
 
-// 行の中で upper 桁より前にある最後の一致の始まり。
-[[nodiscard]] std::optional<std::size_t> last_match(std::string_view content,
-                                                    const VimPattern &pattern, std::size_t upper)
+// 当たりの、着く端の桁（Vim の searchit の SEARCH_END の後半・#2469）。
+[[nodiscard]] std::size_t edge_column(std::string_view content, const VimPatternMatch &match,
+                                      VimMatchEdge edge)
 {
-    std::optional<std::size_t> found;
+    return edge == VimMatchEdge::begin || match.end == match.begin
+               ? match.begin
+               : vim_character_start(content, Offset{match.end}).value;
+}
+
+// 行の中の一致のうち、accepted が真を返し続ける間の最後の一致。
+template <typename Accepted>
+[[nodiscard]] std::optional<VimPatternMatch>
+last_match(std::string_view content, const VimPattern &pattern, const Accepted &accepted)
+{
+    std::optional<VimPatternMatch> found;
     visit_line_matches(content, pattern,
-                       [&found, upper](const VimPatternMatch &match)
+                       [&found, &accepted](const VimPatternMatch &match)
                        {
-                           if (match.begin >= upper)
+                           if (!accepted(match))
                            {
                                return false;
                            }
-                           found = match.begin;
+                           found = match;
                            return true;
                        });
     return found;
@@ -116,38 +108,76 @@ first_placed_match(std::string_view content, const VimPattern &pattern, std::siz
 // なら起点の行の答えにしない（Vim の searchit の `matchpos.col - (ptr[matchpos.col] == NUL) <
 // start_pos.col + extra_col`・extra_col は起点の 1 文字の長さ）。そうしないと `/$` の `n` が同じ
 // 行の行末に留まる（#1606）。
-[[nodiscard]] std::optional<std::size_t>
+[[nodiscard]] std::optional<VimPatternMatch>
 first_match_past(std::string_view content, const VimPattern &pattern, std::size_t index)
 {
     const auto found = first_match(content, pattern, index + 1);
     const bool on_last =
         vim_character_end(content, Offset{std::min(index, content.size())}).value >= content.size();
-    return found.has_value() && found.value() == content.size() && on_last ? std::nullopt : found;
+    return found.has_value() && found.value().begin == content.size() && on_last ? std::nullopt
+                                                                                 : found;
 }
 
-// 起点の行の一致。前向きは起点の次の桁以降（first_match_past）、後ろ向きは起点より前。
-[[nodiscard]] std::optional<std::size_t> found_in_line(std::string_view content,
-                                                       const VimPattern &pattern,
-                                                       VimSearchDirection direction,
-                                                       std::size_t index)
+// 起点の行の、終わりが起点の文字より後ろにある最初の一致（Vim の searchit の SEARCH_END の 1 回目の
+// `endpos.col - 1 < start_pos.col + extra_col`・#2469）。
+[[nodiscard]] std::optional<VimPatternMatch>
+first_match_ending_past(std::string_view content, const VimPattern &pattern, std::size_t index)
 {
-    return direction == VimSearchDirection::forward ? first_match_past(content, pattern, index)
-                                                    : last_match(content, pattern, index);
+    const std::size_t next =
+        index < content.size() ? vim_character_end(content, Offset{index}).value : index + 1;
+    std::optional<VimPatternMatch> found;
+    visit_line_matches(content, pattern,
+                       [&found, next](const VimPatternMatch &match)
+                       {
+                           if (match.end <= next)
+                           {
+                               return true;
+                           }
+                           found = match;
+                           return false;
+                       });
+    return found;
 }
 
-// 前向きに、行 begin から行 last までを見る（どちらも行の始まり）。値は当たりのバイト位置。
+// 起点の行の一致。前向きは起点の次の桁以降（first_match_past）、後ろ向きは起点より前。終わりへ着く
+// 検索は終わりで比べるが、前向きの 2 回目からは始まりで比べる（Vim の first_match・#2469）。起点が
+// 行頭の後ろ向きは起点の行を見ない。比べる端は request.edge
+// で、前向きの 2 回目からは呼ぶ側が始まりに置く。
+[[nodiscard]] std::optional<VimPatternMatch> found_in_line(std::string_view content,
+                                                           const VimPattern &pattern,
+                                                           const VimMatchRequest &request,
+                                                           std::size_t index)
+{
+    const bool ends = request.edge == VimMatchEdge::end;
+    if (request.direction == VimSearchDirection::forward)
+    {
+        return ends ? first_match_ending_past(content, pattern, index)
+                    : first_match_past(content, pattern, index);
+    }
+    if (index == 0)
+    {
+        return std::nullopt;
+    }
+    return last_match(content, pattern, [index, ends](const VimPatternMatch &match)
+                      { return ends ? match.end <= index : match.begin < index; });
+}
+
+// 前向きに、lines
+// の始まりの行から終わりの行までを見る（どちらも行の始まり）。値は当たりのバイト位置。
 // 起点でない行は行全体を見るので、行の中の最初の一致がその行の答え。
 [[nodiscard]] std::optional<std::size_t>
-found_forward(VimSearchWalk &walk, const VimPattern &pattern, std::size_t begin, std::size_t last)
+found_forward(VimSearchWalk &walk, const VimPattern &pattern, OffsetRange lines, VimMatchEdge edge)
 {
-    std::optional<std::size_t> line = walk.candidate_after(begin);
+    std::optional<std::size_t> line = walk.candidate_after(lines.begin.value);
+    const std::size_t last = lines.end.value;
     while (line.has_value() && line.value() <= last)
     {
         const std::size_t start = line.value();
-        const auto found = first_match(walk.line_at(start), pattern, 0);
+        const std::string_view content = walk.line_at(start);
+        const auto found = first_match(content, pattern, 0);
         if (found.has_value())
         {
-            return start + found.value();
+            return start + edge_column(content, found.value(), edge);
         }
         const auto next = walk.line_after(start);
         line = next.has_value() && start < last ? walk.candidate_after(next.value()) : std::nullopt;
@@ -155,19 +185,22 @@ found_forward(VimSearchWalk &walk, const VimPattern &pattern, std::size_t begin,
     return std::nullopt;
 }
 
-// 後ろ向きに、行 from から行 lowest までを見る。行の中の最後の一致がその行の答え。
+// 後ろ向きに、lines
+// の終わりの行から始まりの行までを見る（どちらも行の始まり）。行の中の最後の一致がその行の答え。
 [[nodiscard]] std::optional<std::size_t>
-found_backward(VimSearchWalk &walk, const VimPattern &pattern, std::size_t from, std::size_t lowest)
+found_backward(VimSearchWalk &walk, const VimPattern &pattern, OffsetRange lines, VimMatchEdge edge)
 {
-    std::optional<std::size_t> line = walk.candidate_before(from);
+    std::optional<std::size_t> line = walk.candidate_before(lines.end.value);
+    const std::size_t lowest = lines.begin.value;
     while (line.has_value() && line.value() >= lowest)
     {
         const std::size_t start = line.value();
         const std::string_view content = walk.line_at(start);
-        const auto found = last_match(content, pattern, content.size() + 1);
+        const auto found =
+            last_match(content, pattern, [](const VimPatternMatch & /*match*/) { return true; });
         if (found.has_value())
         {
-            return start + found.value();
+            return start + edge_column(content, found.value(), edge);
         }
         const auto previous = walk.line_before(start);
         line = previous.has_value() && start > lowest ? walk.candidate_before(previous.value())
@@ -193,36 +226,75 @@ using Landing = std::optional<std::pair<Offset, bool>>;
     if (request.direction == VimSearchDirection::forward)
     {
         const auto next = walk.line_after(first);
-        const auto below = next.has_value()
-                               ? found_forward(walk, pattern, next.value(), walk.last_line())
-                               : std::nullopt;
+        const auto below =
+            next.has_value()
+                ? found_forward(walk, pattern,
+                                OffsetRange{Offset{next.value()}, Offset{walk.last_line()}},
+                                request.edge)
+                : std::nullopt;
         if (below.has_value() || !wrapscan)
         {
             return landing(below, false);
         }
-        return landing(found_forward(walk, pattern, 0, first), true);
+        return landing(
+            found_forward(walk, pattern, OffsetRange{Offset{0}, Offset{first}}, request.edge),
+            true);
     }
     const auto previous = walk.line_before(first);
     const auto above =
-        previous.has_value() ? found_backward(walk, pattern, previous.value(), 0) : std::nullopt;
+        previous.has_value()
+            ? found_backward(walk, pattern, OffsetRange{Offset{0}, Offset{previous.value()}},
+                             request.edge)
+            : std::nullopt;
     if (above.has_value() || !wrapscan)
     {
         return landing(above, false);
     }
-    return landing(found_backward(walk, pattern, walk.last_line(), first), true);
+    return landing(found_backward(walk, pattern,
+                                  OffsetRange{Offset{first}, Offset{walk.last_line()}},
+                                  request.edge),
+                   true);
+}
+
+// 起点が本文の外の 1 回（#2469）。探す向きに本文があれば折り返さずに全部の行を、無ければ折り返して
+// 反対の端から全部の行を見る。
+[[nodiscard]] Landing searched_whole(const TextBuffer &text, const VimPattern &pattern,
+                                     const VimMatchRequest &request)
+{
+    const bool forward = request.direction == VimSearchDirection::forward;
+    const bool ahead = forward == (request.origin == VimMatchOrigin::before_text);
+    if (!ahead && !request.wrapscan)
+    {
+        return std::nullopt;
+    }
+    VimSearchWalk walk(text, pattern);
+    const OffsetRange all{Offset{0}, Offset{walk.last_line()}};
+    return landing(forward ? found_forward(walk, pattern, all, request.edge)
+                           : found_backward(walk, pattern, all, request.edge),
+                   !ahead);
 }
 
 // 1 回ぶんの検索。着いたバイト位置と、本文の端を越えて折り返したか。起点の行では必要な桁を
 // 要求する（前向きは起点の次の桁以降、後ろ向きは起点より前）。向きと折り返しは request から読む。
-[[nodiscard]] Landing searched_once(const TextBuffer &text, Offset from, const VimPattern &pattern,
-                                    const VimMatchRequest &request)
+// again は 2 回目より後か。起点の置き方と、前向きで終わりを比べるのは 1 回目だけ。
+[[nodiscard]] Landing searched_once(const TextBuffer &text, const VimPattern &pattern,
+                                    const VimMatchRequest &request, bool again)
 {
+    if (!again && request.origin != VimMatchOrigin::inside)
+    {
+        return searched_whole(text, pattern, request);
+    }
     VimSearchWalk walk(text, pattern);
-    const VimSearchDirection direction = request.direction;
-    const std::size_t first = text.line_start(text.position_of(from).line).value;
-    const std::size_t index = from.value - first;
-    const auto own = found_in_line(walk.line_at(first), pattern, direction, index);
-    return own.has_value() ? landing(first + own.value(), false)
+    const std::size_t first = text.line_start(request.from.line).value;
+    const std::size_t index = text.offset_of(request.from).value - first;
+    const std::string_view content = walk.line_at(first);
+    VimMatchRequest here = request;
+    if (again && request.direction == VimSearchDirection::forward)
+    {
+        here.edge = VimMatchEdge::begin;
+    }
+    const auto own = found_in_line(content, pattern, here, index);
+    return own.has_value() ? landing(first + edge_column(content, own.value(), request.edge), false)
                            : searched_outside(walk, pattern, first, request);
 }
 
@@ -277,7 +349,7 @@ std::optional<OffsetRange> vim_match_from(const TextBuffer &text, const VimPatte
     const std::string_view line = walk.line_at(start);
     const std::size_t lower = std::min(at.value - start, line.size());
     const auto match =
-        pattern.bounded() ? first_placed_match(line, pattern, lower) : pattern.matched(line, lower);
+        pattern.bounded() ? first_match(line, pattern, lower) : pattern.matched(line, lower);
     if (!match.has_value())
     {
         return std::nullopt;
@@ -332,20 +404,20 @@ namespace
 std::expected<VimSearchHit, VimSearchNoticeKind>
 vim_find_match(const TextBuffer &text, const VimPattern &pattern, const VimMatchRequest &request)
 {
-    Offset at = text.offset_of(request.from);
+    VimMatchRequest next = request;
     bool wrapped = false;
     std::optional<Offset> first = std::nullopt;
     for (std::size_t step = 0; step < request.count; ++step)
     {
-        const auto hit = searched_once(text, at, pattern, request);
+        const auto hit = searched_once(text, pattern, next, step > 0);
         if (!hit.has_value())
         {
             return std::unexpected(missed(request));
         }
-        at = hit.value().first;
+        next.from = text.position_of(hit.value().first);
         wrapped = wrapped || hit.value().second;
-        step = cycled_step(first, at, step, request.count);
+        step = cycled_step(first, hit.value().first, step, request.count);
     }
-    return VimSearchHit{text.position_of(at), wrapped};
+    return VimSearchHit{next.from, wrapped};
 }
 } // namespace nenenib::core

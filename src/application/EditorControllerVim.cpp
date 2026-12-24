@@ -64,14 +64,19 @@
 #include "VimReplayKind.hpp"
 #include "VimRoundTrip.hpp"
 #include "VimSearch.hpp"
+#include "VimSearchCommand.hpp"
 #include "VimSearchDirection.hpp"
+#include "VimSearchLanding.hpp"
 #include "VimSearchNotice.hpp"
+#include "VimSearchOffset.hpp"
 #include "VimSearchPattern.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimStep.hpp"
 #include "VimStepSource.hpp"
 #include "VimSwitchTab.hpp"
 #include "VimTabs.hpp"
+#include "VimTypedRequest.hpp"
+#include "VimTypedSearch.hpp"
 #include "VimVisualReselect.hpp"
 #include "VimWindowCommand.hpp"
 #include "VisualPosition.hpp"
@@ -92,6 +97,7 @@ namespace nenenib::application
 {
 using detail::measured;
 using detail::previewed_line;
+using detail::searched_text;
 using detail::typed_pattern;
 using detail::with_document_newlines;
 
@@ -179,6 +185,41 @@ void placed_after_effect(EditorState &state, const core::VimStep &step)
     return edge;
 }
 
+// Ctrl-G / Ctrl-T の後の起点（当たりの始まり from）を、入力行の検索がそこから次の当たりへ進む位置に
+// 直す（#2469）。確定の検索は文字の足しの分だけ起点を戻し、`e` は当たりの終わりで比べるので、from
+// の 当たりに足しごと着いたキャレットの位置を起点にする。前向きは足しが無くても当たりの最後の文字に
+// 置く: 後から `/e` を打ち足しても、見せている当たりの手前へ戻らない。
+[[nodiscard]] core::TextPosition offset_start(const core::TextBuffer &text,
+                                              const core::VimPattern &pattern,
+                                              core::TextPosition from, const core::SearchLine &line)
+{
+    const auto offset = core::vim_search_command(line.text(), line.direction()).offset;
+    const bool begins = offset.has_value() ? offset.value().kind != core::VimSearchOffsetKind::end
+                                           : line.direction() == core::VimSearchDirection::backward;
+    if (offset.has_value() && offset.value().kind == core::VimSearchOffsetKind::line)
+    {
+        return from;
+    }
+    core::Offset hit = text.offset_of(from);
+    const auto match = core::vim_match_from(text, pattern, hit);
+    if (!begins && match.has_value() && match.value().begin == hit &&
+        !core::is_empty(match.value()))
+    {
+        hit = core::vim_character_before(text, match.value().end, hit);
+    }
+    return text.position_of(core::vim_offset_landed(text, hit, offset));
+}
+
+// Ctrl-G / Ctrl-T が動かすパターン。`;` の連なりは起点から 1 つずつ流すので、当たりを動かす起点を
+// 作れない（無し・#2469）。
+[[nodiscard]] std::optional<core::VimPattern> hopped_pattern(const core::SearchLine &line,
+                                                             const EditorState &state)
+{
+    return core::vim_search_command(line.text(), line.direction()).next.has_value()
+               ? std::nullopt
+               : typed_pattern(line, state);
+}
+
 // 入力中のパターンの次の当たり。検索の起点から入力行の向きへ、確定の鍵と同じ回数だけ探す
 // （ADR 0041 の決定 3・ADR 0043 の決定 1）。解析の失敗と不一致は当たり無し。
 [[nodiscard]] std::optional<core::TextPosition> previewed_match(const EditorState &state,
@@ -189,15 +230,30 @@ void placed_after_effect(EditorState &state, const core::VimStep &step)
     {
         return std::nullopt;
     }
-    const auto pattern = typed_pattern(*line, core::search_case(state.settings()));
+    const auto text = searched_text(*line);
+    if (!text.has_value())
+    {
+        return std::nullopt;
+    }
+    const std::size_t count = core::vim_search_count(state.vim());
+    const core::TextBuffer &buffer = state.vim_text();
+    // 閉じる区切りの後ろ（足しと `;` の連なり）があれば、確定と同じ 1 本で流す（#2469）。
+    if (core::vim_search_command(text.value(), line->direction()).closed)
+    {
+        const auto at = core::vim_typed_match(
+            buffer, state.vim().last_search,
+            core::VimTypedRequest{text.value(), line->direction(),
+                                  core::search_case(state.settings()), buffer.offset_of(from),
+                                  count, state.vim().wrapscan});
+        return at.has_value() ? std::optional{buffer.position_of(at.value())} : std::nullopt;
+    }
+    const auto pattern = typed_pattern(*line, state);
     if (!pattern.has_value())
     {
         return std::nullopt;
     }
-    return found_match(state.vim_text(), pattern.value(),
-                       core::VimMatchRequest{from, line->direction(),
-                                             core::vim_search_count(state.vim()),
-                                             state.vim().wrapscan});
+    return found_match(buffer, pattern.value(),
+                       core::VimMatchRequest{from, line->direction(), count, state.vim().wrapscan});
 }
 
 // 境界が文字の途中か CRLF の間なら、覆う範囲を外へ 1 バイト広げる向きに動かせるか。
@@ -1558,7 +1614,7 @@ void EditorController::accept(const SearchHop &intent)
     {
         return;
     }
-    const auto pattern = typed_pattern(*line, core::search_case(state_.settings()));
+    const auto pattern = hopped_pattern(*line, state_);
     if (!pattern.has_value())
     {
         return;
@@ -1579,7 +1635,9 @@ void EditorController::accept(const SearchHop &intent)
     {
         return;
     }
-    state_ = state_.with_search_preview(SearchPreview{match, preview.value().origin, from.value()});
+    state_ = state_.with_search_preview(
+        SearchPreview{match, preview.value().origin,
+                      offset_start(state_.vim_text(), pattern.value(), from.value(), *line)});
     follow_position(match.value());
 }
 

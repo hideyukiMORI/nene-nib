@@ -1,13 +1,13 @@
 #pragma once
 
 #include "CommandEdit.hpp"
+#include "HistoryEntry.hpp"
 #include "HistoryWalk.hpp"
 #include "InputText.hpp"
 
 #include <cstddef>
 #include <memory>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -25,7 +25,9 @@ class InputHistory final
     [[nodiscard]] std::size_t size() const noexcept;
     // index 番目（古い方から 0・範囲の中であること）。
     [[nodiscard]] std::string_view at(std::size_t index) const;
-    [[nodiscard]] InputHistory remembered(std::string_view entry) const;
+    // separator は打った行の区切り（Vim の `/` `?`・ほかの行は NUL）。同じ字でも区切りが違えば別の
+    // 入力として足す（Vim の in_history・#2469）。
+    [[nodiscard]] InputHistory remembered(std::string_view entry, char separator = '\0') const;
     // 上下の 1 歩（history_previous / history_next）と Ctrl-P / Ctrl-N の 1 歩（history_older /
     // history_newer・接頭辞で絞らない・#2192）。walk が空なら typed から歩きを始める。
     // 前は origin の文字で始まる 1 つ前の履歴、次は 1 つ次で、次が無ければ origin に戻る（回り
@@ -34,11 +36,13 @@ class InputHistory final
                                                      const std::optional<HistoryWalk> &walk,
                                                      CommandEdit direction) const;
     // 歩きが見せる入力。履歴の位置なら全文とその末尾のキャレット、位置が空なら origin。
-    [[nodiscard]] InputText shown(const HistoryWalk &walk) const;
+    // 覚えた区切りが separator と違えば、字の区切りを separator に書き直す（`/foo/e` は `?` の行で
+    // `foo?e`・Vim の getcmdline_int・#2469）。separator が NUL ならそのまま。
+    [[nodiscard]] InputText shown(const HistoryWalk &walk, char separator = '\0') const;
 
   private:
-    explicit InputHistory(std::shared_ptr<const std::vector<std::string>> entries);
+    explicit InputHistory(std::shared_ptr<const std::vector<HistoryEntry>> entries);
 
-    std::shared_ptr<const std::vector<std::string>> entries_;
+    std::shared_ptr<const std::vector<HistoryEntry>> entries_;
 };
 } // namespace nenenib::core

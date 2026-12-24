@@ -185,6 +185,8 @@ records in `docs/quality/`.
     clipboard `"+` `"*` (and `:set clipboard=unnamed`, *on by default since 1.4.0*: `y` `d` `x` `c` without a register also write the Windows clipboard and `p` reads it; `:set clipboard=` turns it off, saved in the settings file (`settings.v8` in 1.4.0, `settings.v9` from 1.5.0); **Use Windows Clipboard for Vim Copy and Paste** in **Settings**), *new in 1.5.0* the read-only `".` (the last insert, typed again by `".p` and `Ctrl-R .`), `"/` (the last search) and `"%` (the whole path, as `:f` shows it, #769); macros `q @ @@` with counts (*new in 1.5.0* `q"` records into `"0` like `q0`, and `@.` runs the last insert); a replay by `.` or `@`
     stops after 100,000 keys, drops the rest and says so in one line (decision D75);
   - search `/ ? n N * #` with `hlsearch` and `incsearch` on by default (`:noh`, Ctrl-G / Ctrl-T while typing),
+    (*new in 1.5.0*) search offsets `/pat/e` `/pat/s+1` `/pat/b-1` `/pat/+1` and chains `/pat/;/next/` as in
+    Vim, kept by `n` `N` and dropped by `//` (#2469),
     `gn` `gN` select the last search's match (also after an operator: `cgn` + `.` changes the next one),
     `:set ignorecase` / `smartcase`, and Up / Down history on the `:` and search lines (*new in 1.1.0*: Ctrl-U
     deletes what is before the cursor and Ctrl-W the word before it on those lines, and Tab is typed as a

@@ -12,6 +12,8 @@
 #include "VimMatchRequest.hpp"
 #include "VimSearch.hpp"
 #include "VimSearchHit.hpp"
+#include "VimSearchLanding.hpp"
+#include "VimSearchOffset.hpp"
 #include "VimSmartcase.hpp"
 #include "VimSubstituteMemory.hpp"
 
@@ -115,7 +117,7 @@ substitute_target(const VimState &state, const VimEditorView &view, VimExLocatio
     VimSearchSnapshot target =
         VimSearchSnapshot::from(detail::ex_pattern_toward(pattern.value(), direction), direction,
                                 view.search_case, VimSmartcase::honored)
-            .with_line_offset(last.has_value() ? last.value().line_offset() : std::nullopt);
+            .with_offset(last.has_value() ? last.value().offset() : std::nullopt);
     located.search = target;
     return target;
 }
@@ -154,7 +156,9 @@ target_of(const VimState &state, const VimEditorView &view, const ExAddressSearc
                            wrapscan || (forward && start == 0)};
 }
 
-// target のパターンの、行 start から direction への当たり。無ければ Vim の searchit の報せ。
+// target のパターンの、行 start から direction への当たり。無ければ Vim の searchit の報せ。target
+// の 足し（`/foo/e+2` の後の `:/`・#2469）は、行の頭から始める後ろ向きだけが起点を動かす（前向きは
+// Vim が桁を MAXCOL に置くので動かさない・実測）。
 [[nodiscard]] std::expected<VimSearchHit, VimSearchNotice> hit_from(const Walked &walked,
                                                                     const VimSearchSnapshot &target,
                                                                     std::int64_t start,
@@ -167,8 +171,12 @@ target_of(const VimState &state, const VimEditorView &view, const ExAddressSearc
         return std::unexpected(VimSearchNotice{VimSearchNoticeKind::unsupported_pattern,
                                                std::string{}, pattern.error()});
     }
-    const auto hit = vim_find_match(view.text, pattern.value(),
-                                    match_from(view, start, direction, state.wrapscan));
+    VimMatchRequest request = match_from(view, start, direction, state.wrapscan);
+    const VimMatchRequest shifted = vim_offset_request(view.text, request, target.offset());
+    request.edge = shifted.edge;
+    const auto hit =
+        vim_find_match(view.text, pattern.value(),
+                       direction == VimSearchDirection::backward && start >= 1 ? shifted : request);
     if (hit)
     {
         return hit.value();
@@ -199,24 +207,26 @@ searched_line(const Walked &walked, const ExAddressSearch &search, std::int64_t 
               VimExLocation &located)
 {
     const auto &[state, view] = walked;
-    const auto target = target_of(state, view, search, located);
-    if (!target)
+    const auto found = target_of(state, view, search, located);
+    if (!found)
     {
-        return std::unexpected(target.error());
+        return std::unexpected(found.error());
     }
     const VimSearchDirection direction = direction_of(search.kind);
-    const auto hit = hit_from(walked, target.value(), start, direction);
+    // 足しを当てるのは打った検索だけ（`\/` は Vim の searchit を直に呼ぶ・実測）。
+    const bool typed =
+        search.kind == ExAddressSearchKind::forward || search.kind == ExAddressSearchKind::backward;
+    const VimSearchSnapshot target =
+        typed ? found.value() : found.value().with_offset(std::nullopt);
+    const auto hit = hit_from(walked, target, start, direction);
     if (!hit)
     {
         return std::unexpected(hit.error());
     }
     located.wrapped = wrapped_notice(hit.value(), start, direction);
-    // 行の足しを当てるのは打った検索だけ（`\/` は Vim の searchit を直に呼ぶ・実測）。
-    const bool typed =
-        search.kind == ExAddressSearchKind::forward || search.kind == ExAddressSearchKind::backward;
-    const std::int64_t offset = typed ? target.value().line_offset().value_or(0) : 0;
-    return static_cast<std::int64_t>(
-        detail::offset_line(view.text, hit.value().position.line, offset).value);
+    const Offset landed =
+        vim_offset_landed(view.text, view.text.offset_of(hit.value().position), target.offset());
+    return static_cast<std::int64_t>(view.text.position_of(landed).line.value);
 }
 
 // 行に足しを足した値。`;` で重ねた大きな足しがあふれないよう、どちらも本文より十分に大きい値で

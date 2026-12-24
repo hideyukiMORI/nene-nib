@@ -6,6 +6,7 @@
 #include "TabTitle.hpp"
 #include "UiTexts.hpp"
 #include "Utf8.hpp"
+#include "VimTypedSearch.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -106,19 +107,15 @@ std::optional<std::string> searched_text(const core::SearchLine &line)
 }
 
 [[nodiscard]] std::optional<core::VimPattern> typed_pattern(const core::SearchLine &line,
-                                                            core::VimPatternCase letter_case)
+                                                            const EditorState &state)
 {
     const auto text = searched_text(line);
     if (!text.has_value())
     {
         return std::nullopt;
     }
-    auto parsed = core::VimPattern::parse(text.value(), line.direction(), letter_case);
-    if (!parsed)
-    {
-        return std::nullopt;
-    }
-    return std::move(parsed).value();
+    return core::vim_typed_pattern(state.vim().last_search, text.value(), line.direction(),
+                                   core::search_case(state.settings()));
 }
 // 脇のタブの表示値。読み込み済みかどうかを区別せずに並べる（ADR 0059 の決定 4）。
 [[nodiscard]] const DocumentView &parked_view(const ParkedTab &tab)

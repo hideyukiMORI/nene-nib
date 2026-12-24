@@ -1370,7 +1370,8 @@ void EditorController::remember(const core::SearchLine &line)
     {
         return;
     }
-    state_ = state_.with_search_history(state_.search_history().remembered(line.text()));
+    state_ = state_.with_search_history(
+        state_.search_history().remembered(line.text(), line.separator()));
 }
 
 void EditorController::remember(const core::CommandPalette & /*palette*/)
