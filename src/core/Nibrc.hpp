@@ -5,12 +5,14 @@
 #include "DisplayLanguage.hpp"
 #include "EditorSettings.hpp"
 #include "ExAnswerKind.hpp"
+#include "ExMapRequest.hpp"
 #include "ExWindowState.hpp"
 #include "NibrcChange.hpp"
 #include "NibrcIssue.hpp"
 #include "NibrcOverlay.hpp"
 #include "NibrcProblem.hpp"
 #include "NibrcProblemKind.hpp"
+#include "NibrcRewrite.hpp"
 #include "ThemeCatalog.hpp"
 
 #include <cstddef>
@@ -87,8 +89,15 @@ nibrc_first_error(std::string_view bytes, const NibrcOverlay &overlay) noexcept;
 // 8・D173）。行の無い値は足さない。綴り（`so=` `ic`）は打った まま値だけを替え、真偽は `name` か
 // `noname`、足し算の形（`ww+=h`）は `name=<全部>` に置き換える。
 // コメント・空の行・順・BOM・改行・誤りの行・ほかの引数はバイトのまま。書き直す値が無ければ bytes
-// のまま。map の行はまだ書き直さない（段 4）。
-[[nodiscard]] std::string nibrc_rewritten(std::string_view bytes, const NibrcChange &change,
-                                          const ExWindowState &window,
-                                          const ThemeCatalog &themes = ThemeCatalog::builtins());
+// のまま。map 系の行は右辺（と noremap の別）、`let mapleader` の行は値を替える（段 4・
+// NibrcMapLines.hpp）。書いても after にならない行は書き直さず、kept に番号を入れる。
+[[nodiscard]] NibrcRewrite nibrc_rewritten(std::string_view bytes, const NibrcChange &change,
+                                           const ExWindowState &window,
+                                           const ThemeCatalog &themes = ThemeCatalog::builtins());
+
+// 外す要求（`:nunmap jj`）の割り当てを決めている `.nibrc` の行の番号（無ければ 0・段 4）。行を
+// 消さないので、呼び手は外さずに断る（採用案 §3.2）。
+[[nodiscard]] std::size_t nibrc_mapping_line(std::string_view bytes, const ExMapRequest &request,
+                                             const EditorSettings &settings,
+                                             const ExWindowState &window);
 } // namespace nenenib::core

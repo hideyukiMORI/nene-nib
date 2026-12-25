@@ -586,7 +586,7 @@ void verify_quiet_nibrc()
             SaveDocument{path_of("C:\\work\\nibrc.txt"), nenenib::core::TextEncoding::utf8});
     applied(controller, nenenib::application::ReadNibrc{});
     expect(before == 0 && editing.nibrc().reads() == 1 && editing.nibrc().finds() == 0 &&
-               editing.settings().writes() == 0,
+               editing.nibrc().rewrites() == 0 && editing.settings().writes() == 0,
            ".nibrc is read once by the start signal, the start writes no settings, and opening, "
            "switching, new tabs, typing and saving never read it again");
 }

@@ -889,6 +889,11 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::dialog_nibrc_lost_question, "描画できなくなったので閉じます。「{0}"
                                             "」は誤りが残っていて保存できず、自動退避にも残せません"
                                             "でした。\n別の名前で保存すると、変更は残ります。"},
+    {UiMessage::nibrc_rewrite_kept,
+     "`.nibrc` の {0} 行目を書き直せませんでした。次の起動では `.nibrc` の値に戻ります"},
+    {UiMessage::nibrc_rewrite_unreadable,
+     "`.nibrc` を読めないので、変えた値を書き直せませんでした"},
+    {UiMessage::nibrc_mapping_decided, "この割り当ては `.nibrc` の {0} 行目で決めています"},
     {UiMessage::status_zen_line, "{0} 行目"},
     {UiMessage::status_zen_characters, "{0} 字"},
     {UiMessage::notice_same_file_open, "同じファイルを {0} で開いています"},

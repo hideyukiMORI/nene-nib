@@ -944,6 +944,11 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::dialog_nibrc_lost_question,
      "NeNe Nib can no longer draw and will close. \"{0}\" still has errors, so it cannot be saved, "
      "and it could not be kept in the autosave.\nSave it under another name to keep your changes."},
+    {UiMessage::nibrc_rewrite_kept,
+     "Line {0} of `.nibrc` was not updated. Its value returns at the next start"},
+    {UiMessage::nibrc_rewrite_unreadable,
+     "`.nibrc` cannot be read, so the changed value was not written to it"},
+    {UiMessage::nibrc_mapping_decided, "This mapping is set on line {0} of `.nibrc`"},
     {UiMessage::status_zen_line, "Line {0}"},
     {UiMessage::status_zen_characters, "{0} chars"},
     {UiMessage::notice_same_file_open, "This file is already open as {0}"},

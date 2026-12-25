@@ -547,6 +547,9 @@ bool EditorController::write_settings(const core::EditorSettings &settings)
         return false;
     }
     state_ = state_.with_settings_failure(std::nullopt);
+    // `.nibrc` に行があれば同じ値に（ADR 0206 の決定 8・#2200 の段 4）。無い窓は値を 1
+    // つ見て抜ける。
+    rewrite_nibrc(settings);
     return true;
 }
 
@@ -674,6 +677,7 @@ void EditorController::settle_after()
     ask_display();
     // `.nibrc` のタブの診断（#2443）。言語サーバーが文書を合わせる前に出どころを決める。
     settle_nibrc_diagnostics();
+    settle_nibrc_rewrite();
     reconcile_language_server();
     refresh_preview();
     if (intent_depth_ == 1)

@@ -66,7 +66,7 @@ constexpr std::array<core::DisplayLanguage, core::display_language_count> langua
 
 // 表の件数の内訳（足した Issue ごと）。
 constexpr const char *message_tally =
-    "the table has 702 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+    "the table has 705 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
     "project search mark 1 of #1003, the project search face 8 of #1763, the "
     "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
     "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -93,7 +93,7 @@ constexpr const char *message_tally =
     "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd "
     "2 #2356, emmet keys 10 #2366, nibrc startup 6 #2373, same 1 #2352, repeated 1 #2383, "
     "closetag 2 #2419, customization 5 #2443, emmet languages 6 #2446, "
-    "nibrc save 8 #2472)";
+    "nibrc save 8 #2472, nibrc rewrite 3 #2483)";
 
 void verify_columns()
 {
@@ -115,9 +115,9 @@ void verify_columns()
                    "every text is non-empty and has the Japanese placeholders");
         }
     }
-    expect(core::ui_message_count == 702, message_tally);
-    expect(placed == 133,
-           "133 messages take placeholders (T1a 26, the search progress 3, the "
+    expect(core::ui_message_count == 705, message_tally);
+    expect(placed == 135,
+           "135 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
@@ -129,7 +129,7 @@ void verify_columns()
            "drop limit 1 #2186, 9 user snippet notices #2264, 2 outside notices #2327, 2 write all "
            "notices #2202, 15 nibrc problems #2326, 4 set table #2336, the zen line and count 2 "
            "#2322, the completion note 1 #2337, 4 nibrc startup notices #2373, same file 1 #2352, "
-           "6 nibrc save notices #2472)");
+           "6 nibrc save notices #2472, 2 nibrc line notices #2483)");
 }
 
 // 言語ごとの列を、その言語で読む。

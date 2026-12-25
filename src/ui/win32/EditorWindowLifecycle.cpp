@@ -2,6 +2,7 @@
 #include "EditorWindowDetail.hpp"
 
 #include "AppIconResource.hpp"
+#include "ClosingConfirm.hpp"
 #include "ClosingSteps.hpp"
 #include "EditorSettings.hpp"
 #include "EndSession.hpp"
@@ -643,16 +644,13 @@ void EditorWindow::leave(application::SessionEnd reason)
     // 来る道（end_window と最後のタブの close_tab）は未保存のタブをすべて確かめ済み。ここで残る
     // 未保存は使う人が「いいえ」と答えて捨てたもの（ADR 0137 の決定 5）。描画を失った後に箱を
     // 出せなかったタブがあれば、捨てたことにしない（ADR 0133 の追補 #1282）。
-    close_through(ClosingRoute::window_closes,
-                  application::EndSession{
-                      .reason = reason,
-                      .unsaved_discarded =
-                          !unsaved_kept_ &&
-                          application::next_unsaved_tab(controller_.documents(), 0).has_value(),
-                      // 隠す段の前に読む（ADR 0199 の決定 7）。全画面の間は入る前の置き方
-                      // （2026-12-10 の追補の決定 6）。
-                      .placement = fullscreen_.placement_of(window_),
-                      .discarded_tabs = lost_discards_});
+    close_through(
+        ClosingRoute::window_closes,
+        // 置き方は隠す段の前に読む（ADR 0199 の決定 7）。全画面の間は入る前の置き方
+        // （2026-12-10 の追補の決定 6）。
+        leaving_session(reason, lost_tabs_,
+                        application::next_unsaved_tab(controller_.documents(), 0).has_value(),
+                        fullscreen_.placement_of(window_)));
 }
 
 void EditorWindow::close_through(ClosingRoute route, const application::EndSession &intent)

@@ -14,8 +14,11 @@
 #include "FilePath.hpp"
 #include "LineNumber.hpp"
 #include "Nibrc.hpp"
+#include "NibrcChange.hpp"
 #include "NibrcLimits.hpp"
 #include "NibrcOverlay.hpp"
+#include "NibrcRewrite.hpp"
+#include "NibrcWriteFailure.hpp"
 #include "Offset.hpp"
 #include "OpenFailureReply.hpp"
 #include "OpenedAs.hpp"
@@ -29,6 +32,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <expected>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -66,6 +70,7 @@ void EditorController::accept(const ReadNibrc &)
     }
     const auto overlay = overlay_nibrc(bytes);
     adopt_nibrc(overlay);
+    nibrc_settled_ = state_.settings();
     const auto skipped = core::nibrc_skipped_text(overlay, state_.display_language());
     if (!skipped.has_value())
     {
@@ -428,6 +433,129 @@ void EditorController::adopt_saved_nibrc(const core::FilePath &path)
         return;
     }
     adopt_nibrc(overlay_nibrc(bytes));
+    // 行と値は揃ったので、続く書きは `.nibrc` を書き直さない。
+    nibrc_settled_ = state_.settings();
     settings_unsaved_ = !write_settings(state_.settings());
+}
+
+// 揃っている値 nibrc_settled_ と違う値を、`.nibrc` の行に書く（ADR 0206 の決定 8・D173・D175 の
+// (1)・#2200 の段 4）。書く直前に読んだ中身に当て、置く間に外で変わったら読み直して当て直す（3 回
+// まで）。書けなければ 1 行知らせ、nibrc_settled_
+// を動かさないので、次の書きと窓を閉じるときに残りも 一緒に当て直す（決定 9）。
+void EditorController::rewrite_nibrc(const core::EditorSettings &settings)
+{
+    if (!nibrc_settled_.has_value() || core::same_settings(nibrc_settled_.value(), settings))
+    {
+        return;
+    }
+    const core::EditorSettings settled = nibrc_settled_.value();
+    constexpr std::size_t attempts = 3;
+    for (std::size_t attempt = 0; attempt < attempts; ++attempt)
+    {
+        if (placed_nibrc_rewrite(settings, settled))
+        {
+            return;
+        }
+    }
+    miss_nibrc_rewrite(ui_notice(core::UiMessage::nibrc_rewrite_unreadable));
+}
+
+// 書けなかった。同じ意図の中（EndSession の入口）ではもう試さない。
+void EditorController::miss_nibrc_rewrite(core::DisplayText notice)
+{
+    nibrc_failed_now_ = true;
+    nibrc_rewrite_notice_ = std::move(notice);
+}
+
+core::DisplayText EditorController::nibrc_kept_notice(std::size_t line) const
+{
+    return ui_notice(core::UiMessage::nibrc_rewrite_kept, {std::to_string(line)});
+}
+
+// 1 回ぶん。外で変わったので当て直すときだけ偽。
+bool EditorController::placed_nibrc_rewrite(const core::EditorSettings &settings,
+                                            const core::EditorSettings &settled)
+{
+    const auto read = ports_.nibrc.read();
+    const auto source = read.value_or(std::nullopt);
+    if (!source.has_value())
+    {
+        // 消えた `.nibrc` は作り直さず、次からは触れない。
+        miss_nibrc_rewrite(ui_notice(core::UiMessage::nibrc_rewrite_unreadable));
+        nibrc_settled_ = read ? std::nullopt : nibrc_settled_;
+        return true;
+    }
+    const auto rewrite =
+        core::nibrc_rewritten(source.value().bytes, core::NibrcChange{settled, settings},
+                              ex_window_state(), state_.themes());
+    const auto placed = rewrite.rewritten != 0 ? ports_.nibrc.rewrite(source.value(), rewrite.bytes)
+                                               : std::expected<void, NibrcWriteFailure>{};
+    if (!placed)
+    {
+        const bool unwritable = placed.error() == NibrcWriteFailure::unwritable;
+        if (unwritable)
+        {
+            miss_nibrc_rewrite(nibrc_kept_notice(rewrite.rewritten));
+        }
+        return unwritable;
+    }
+    nibrc_rewritten_ = nibrc_rewritten_ || rewrite.rewritten != 0;
+    if (rewrite.kept != 0)
+    {
+        nibrc_rewrite_notice_ = nibrc_kept_notice(rewrite.kept);
+    }
+    nibrc_settled_ = settings;
+    return true;
+}
+
+// 意図の出口で、書き直しの知らせを 1 行出す（`:set` の答えは履歴に残してから置き換える）。
+// `.nibrc` を Nib のタブで開いていれば、外で変わったファイルと同じ確かめを 1 回頼む（採用案 §4・
+// ADR 0202: 未保存の変更が無ければ 1 回の編集で読み直し、在れば本文に触れず保存のときに聞く）。
+void EditorController::settle_nibrc_rewrite()
+{
+    if (nibrc_rewrite_notice_.has_value())
+    {
+        record_message();
+        state_ = state_.with_command_message(nibrc_rewrite_notice_.value());
+        nibrc_rewrite_notice_.reset();
+        repaint_ = true;
+    }
+    if (std::exchange(nibrc_rewritten_, false) && nibrc_tab_open())
+    {
+        request_outside_check();
+    }
+}
+
+bool EditorController::nibrc_tab_open() const
+{
+    return std::ranges::any_of(state_.autosave_ids(),
+                               [this](AutosaveId tab)
+                               {
+                                   const Document *const document = outside_document(tab);
+                                   return document != nullptr && document->path.has_value() &&
+                                          nibrc_place(document->path.value()).has_value();
+                               });
+}
+
+// `:unmap` で外す割り当てを `.nibrc` の行が決めていれば、行を消さずに断る（採用案 §3.2）。
+bool EditorController::refused_nibrc_unmap(const core::ExMapRequest &request)
+{
+    if (!nibrc_settled_.has_value())
+    {
+        return false;
+    }
+    const auto source = ports_.nibrc.read().value_or(std::nullopt);
+    if (!source.has_value())
+    {
+        return false;
+    }
+    const std::size_t line = core::nibrc_mapping_line(source.value().bytes, request,
+                                                      state_.settings(), ex_window_state());
+    if (line == 0)
+    {
+        return false;
+    }
+    reject(ui_notice(core::UiMessage::nibrc_mapping_decided, {std::to_string(line)}));
+    return true;
 }
 } // namespace nenenib::application

@@ -2,6 +2,8 @@
 
 #include "AbsolutePath.hpp"
 #include "FileFailure.hpp"
+#include "FileHandle.hpp"
+#include "LockFile.hpp"
 #include "NibrcLimits.hpp"
 #include "Utf16.hpp"
 
@@ -68,8 +70,9 @@ std::vector<core::FilePath> home_nibrc_places()
 }
 
 Win32NibrcAdapter::Win32NibrcAdapter(application::FilePort &files,
-                                     std::vector<core::FilePath> places)
-    : files_(files), places_(std::move(places))
+                                     std::vector<core::FilePath> places,
+                                     std::optional<core::FilePath> lock)
+    : files_(files), places_(std::move(places)), lock_(std::move(lock))
 {
 }
 
@@ -114,5 +117,34 @@ std::optional<core::FilePath> Win32NibrcAdapter::found()
         return std::nullopt;
     }
     return places_.at(present.value().first);
+}
+
+std::expected<void, application::NibrcWriteFailure>
+Win32NibrcAdapter::rewrite(const application::NibrcSource &seen, std::string_view bytes)
+{
+    using application::NibrcWriteFailure;
+    if (!lock_.has_value())
+    {
+        return std::unexpected(NibrcWriteFailure::unwritable);
+    }
+    const FileHandle lock = held_lock_file(lock_.value());
+    if (!lock.valid())
+    {
+        return std::unexpected(NibrcWriteFailure::unwritable);
+    }
+    const auto now = files_.read(seen.path, core::nibrc_byte_limit);
+    if (!now && now.error() != FileFailure::not_found && now.error() != FileFailure::too_large)
+    {
+        return std::unexpected(NibrcWriteFailure::unwritable);
+    }
+    if (!now || now.value().view() != seen.bytes)
+    {
+        return std::unexpected(NibrcWriteFailure::changed);
+    }
+    if (!files_.write(seen.path, bytes))
+    {
+        return std::unexpected(NibrcWriteFailure::unwritable);
+    }
+    return {};
 }
 } // namespace nenenib::adapters::win32

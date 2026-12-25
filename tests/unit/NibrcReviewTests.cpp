@@ -140,9 +140,10 @@ void verify_comments_and_tabs()
     const core::EditorSettings before = overlay_of("set so=3 \" 注釈\n").settings;
     core::EditorSettings after = before;
     after.scrolloff = 7;
-    expect(core::nibrc_rewritten("set so=3 \" 注釈\n", core::NibrcChange{before, after},
-                                 dark_window()) == "set so=7 \" 注釈\n",
-           "review D: 書き直しは注釈のバイトを残す");
+    expect(
+        core::nibrc_rewritten("set so=3 \" 注釈\n", core::NibrcChange{before, after}, dark_window())
+                .bytes == "set so=7 \" 注釈\n",
+        "review D: 書き直しは注釈のバイトを残す");
 }
 
 // 名前の今の答え `key=value`（既定の窓で問う・窓だけの値は動かない）。
@@ -209,7 +210,7 @@ void verify_comments_and_tabs()
         }
         ++tried;
         const std::string written =
-            core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window());
+            core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window()).bytes;
         return asked(name, overlay_of(written).settings) == asked(name, after);
     }
     return true;

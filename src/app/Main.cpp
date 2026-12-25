@@ -371,6 +371,12 @@ int run_window(HINSTANCE instance, nenenib::application::EditorController &contr
     return window.value()->rendering_failed() ? 1 : 0;
 }
 
+// `.nibrc` の書き直しの lock。ホームではなく設定の置き場に作る（ADR 0206 の決定 2）。
+std::optional<nenenib::core::FilePath> nibrc_lock()
+{
+    return nib_adapters::beside_local_settings("nibrc.lock");
+}
+
 // 節目の受け手は常に居る。--measure が無ければ何も積まない状態のまま（決定 2）。
 // 計測の受け手を結んだ後の本体。合成ルートの adapter を作り、窓を回す。
 int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
@@ -415,7 +421,7 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
     nib_adapters::Win32FileStampAdapter stamps(worker);
     // 置き場の名前を作るだけで、ファイルには触れない（読むのは最初の frame の後・ADR 0206）。
-    nib_adapters::Win32NibrcAdapter nibrc(files, nib_adapters::home_nibrc_places());
+    nib_adapters::Win32NibrcAdapter nibrc(files, nib_adapters::home_nibrc_places(), nibrc_lock());
     nenenib::application::EditorController controller(
         nenenib::application::EditorPorts{appearance,     clipboard,      files,
                                           code_pages,     settings,       themes,

@@ -468,6 +468,7 @@ void EditorController::close_settings_before(const EditorIntent &intent)
     // この意図の入口で書こうとして書けなかったか（同じ意図の中の書き直しを飛ばす・#1835 の再確認
     // R-b1）。
     settings_write_failed_now_ = false;
+    nibrc_failed_now_ = false;
     settings_closed_now_ = false;
     if (settings_.has_value() && settings_.value().choice.has_value() &&
         !keeps_settings_choice_open(intent))
@@ -512,6 +513,12 @@ void EditorController::retry_unsaved_settings()
 {
     if (!settings_unsaved_)
     {
+        // `.nibrc` だけ書き直せていない値も、ここでもう 1 回だけ試す（ADR 0206 の決定 9・この意図の
+        // 入口で試して失敗した直後は試さない）。残りが無ければファイルに触れない。
+        if (!nibrc_failed_now_)
+        {
+            rewrite_nibrc(state_.settings());
+        }
         return;
     }
     settings_unsaved_ = false;

@@ -799,6 +799,10 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::dialog_nibrc_lost_question,
      "已无法绘制，窗口即将关闭。“{0}"
      "”仍有错误，无法保存，也未能保留到自动备份。\n用其他名称保存即可保留更改。"},
+    {UiMessage::nibrc_rewrite_kept,
+     "无法改写 `.nibrc` 的第 {0} 行。下次启动时将恢复为 `.nibrc` 中的值"},
+    {UiMessage::nibrc_rewrite_unreadable, "无法读取 `.nibrc`，因此未能写入更改的值"},
+    {UiMessage::nibrc_mapping_decided, "此映射由 `.nibrc` 的第 {0} 行设定"},
     {UiMessage::status_zen_line, "第 {0} 行"},
     {UiMessage::status_zen_characters, "{0} 字"},
     {UiMessage::notice_same_file_open, "此文件已以 {0} 打开"},

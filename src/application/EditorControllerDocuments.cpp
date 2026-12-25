@@ -1582,6 +1582,9 @@ void EditorController::accept(const EndSession &intent)
 {
     // 設定の面で変えて書けなかった設定をもう 1 回だけ書く（ADR 0170 の追補 2・#1835 の R1）。
     retry_unsaved_settings();
+    // 閉じていく窓では知らせも `.nibrc` のタブの確かめ直しも要らない。
+    nibrc_rewrite_notice_.reset();
+    nibrc_rewritten_ = false;
     // 読み込み中の要求は取消で、ファイルは開かれない（ADR 0159 の決定 5・11・追補 1）。
     cancel_readings(false);
     restore_untitled_.reset();

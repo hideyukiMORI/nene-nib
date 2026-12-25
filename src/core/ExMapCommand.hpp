@@ -6,10 +6,12 @@
 #include "ExMapFailure.hpp"
 #include "ExMapRequest.hpp"
 #include "ExResult.hpp"
+#include "VimModeSet.hpp"
 
 #include <expected>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 namespace nenenib::core
@@ -30,6 +32,16 @@ map_command(std::string_view text);
 // 通す。list は設定を変えない。
 [[nodiscard]] std::expected<EditorSettings, ExMapFailure> map_edited(const EditorSettings &settings,
                                                                      const ExMapRequest &request);
+
+// 左辺とモードの比べ（map_edited と `.nibrc` の行の書き直し・ADR 0206 の決定 8 が共用する）。
+// `<Leader>` を `<leader>` に揃えた左辺（追補 17・ほかの綴りは表どおりで大小を区別する）。
+[[nodiscard]] std::string canonical_map_lhs(std::string_view text);
+// 同じモードを持つか（`v` と `x` は同じ VISUAL）。
+[[nodiscard]] bool map_modes_share(VimModeSet left, VimModeSet right) noexcept;
+// modes を外した集合（`v` と `x` は同じ VISUAL なのでどちらかでどちらも外す）。
+[[nodiscard]] VimModeSet map_modes_removed(VimModeSet from, VimModeSet modes) noexcept;
+// そのモードと remap の割り当てを足す命令の完全な名前（`nnoremap`）。表に無い組なら空。
+[[nodiscard]] std::string_view map_add_name(VimModeSet modes, bool remap) noexcept;
 
 [[nodiscard]] DisplayText ex_map_failure_message(ExMapFailure failure);
 } // namespace nenenib::core

@@ -3,7 +3,11 @@
 #include "SaveQuestion.hpp"
 #include "SaveStep.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace nenenib::ui::win32
@@ -74,5 +78,37 @@ LostTabEnd confirm_lost_rendering_tab(const ClosingHooks &hooks)
         }
     }
     return LostTabEnd::saved;
+}
+
+void note_lost_tab(LostTabs &lost, LostTabEnd end, application::AutosaveId tab)
+{
+    switch (end)
+    {
+    case LostTabEnd::saved:
+        return;
+    case LostTabEnd::discarded:
+        lost.discarded.push_back(tab);
+        return;
+    case LostTabEnd::kept:
+        lost.kept = true;
+        return;
+    }
+    std::unreachable();
+}
+
+application::EndSession leaving_session(application::SessionEnd reason, const LostTabs &lost,
+                                        bool unsaved,
+                                        std::optional<core::WindowPlacement> placement)
+{
+    return application::EndSession{.reason = reason,
+                                   .unsaved_discarded = !lost.kept && unsaved,
+                                   .placement = placement,
+                                   .discarded_tabs = lost.discarded};
+}
+
+std::string elsewhere_file_name(std::string_view refused)
+{
+    const std::size_t name = std::min(refused.find_first_not_of('.'), refused.size());
+    return std::string(refused.substr(name)) + ".txt";
 }
 } // namespace nenenib::ui::win32

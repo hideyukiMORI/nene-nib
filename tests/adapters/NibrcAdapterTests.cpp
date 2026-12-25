@@ -6,6 +6,7 @@
 #include "NibrcFailure.hpp"
 #include "NibrcLimits.hpp"
 #include "NibrcSource.hpp"
+#include "NibrcWriteFailure.hpp"
 #include "TemporaryTestDirectory.hpp"
 #include "Utf16.hpp"
 #include "Win32FileAdapter.hpp"
@@ -74,6 +75,12 @@ std::vector<core::FilePath> places()
     return {path_of(direct_path), path_of(nested_path)};
 }
 
+// 書き直しの lock（設定の置き場の代わり・`.nibrc` の隣ではない）。
+[[nodiscard]] std::optional<core::FilePath> lock_place()
+{
+    return path_of("nib-home/settings/nibrc.lock");
+}
+
 // 読んだ答えの 1 枚（無い・失敗なら値なし）。
 using Answer = std::expected<std::optional<nenenib::application::NibrcSource>, Failure>;
 [[nodiscard]] std::optional<nenenib::application::NibrcSource> source_of(const Answer &answer)
@@ -104,7 +111,7 @@ void remove_files()
 // 2 つの置き場の順: 直下が在れば直下だけ、無ければ `.config\nib\nibrc`、どちらも無ければ値なし。
 void verify_order(adapters::Win32FileAdapter &files)
 {
-    adapters::Win32NibrcAdapter nibrc(files, places());
+    adapters::Win32NibrcAdapter nibrc(files, places(), lock_place());
     const auto none = nibrc.read();
     expect(none.has_value() && !none.value().has_value(), "no .nibrc in either place reads none");
     expect(!nibrc.found().has_value() && nibrc.places().size() == 2 &&
@@ -126,7 +133,7 @@ void verify_order(adapters::Win32FileAdapter &files)
            "the direct file wins and only one file is read (no mixing)");
     expect(found_text(nibrc) == direct_path,
            "with both files the direct one, which is in effect, is the one to open (#2443)");
-    adapters::Win32NibrcAdapter nowhere(files, {});
+    adapters::Win32NibrcAdapter nowhere(files, {}, lock_place());
     const auto empty = nowhere.read();
     expect(empty.has_value() && !empty.value().has_value(), "no places read as no file");
     remove_files();
@@ -135,7 +142,7 @@ void verify_order(adapters::Win32FileAdapter &files)
 // BOM と CRLF はバイト列のまま返す（行の分け方は core の nibrc_lines の 1 本）。
 void verify_bytes_untouched(adapters::Win32FileAdapter &files)
 {
-    adapters::Win32NibrcAdapter nibrc(files, places());
+    adapters::Win32NibrcAdapter nibrc(files, places(), lock_place());
     const std::string bytes = "\xEF\xBB\xBF\" comment\r\nset nowrap\r\nset so=3\n";
     put(files, direct_path, bytes);
     const auto read = nibrc.read();
@@ -148,7 +155,7 @@ void verify_bytes_untouched(adapters::Win32FileAdapter &files)
 // 上限ちょうどは読み、1 バイトでも超えれば読まずに too_large。
 void verify_limit(adapters::Win32FileAdapter &files)
 {
-    adapters::Win32NibrcAdapter nibrc(files, places());
+    adapters::Win32NibrcAdapter nibrc(files, places(), lock_place());
     put(files, direct_path, std::string(core::nibrc_byte_limit, '"'));
     const auto limit = nibrc.read();
     const auto source = source_of(limit);
@@ -165,7 +172,7 @@ void verify_limit(adapters::Win32FileAdapter &files)
 // 在るのに読めなければそこで止まり、次の置き場へ逃げない。
 void verify_unreadable(adapters::Win32FileAdapter &files)
 {
-    adapters::Win32NibrcAdapter nibrc(files, places());
+    adapters::Win32NibrcAdapter nibrc(files, places(), lock_place());
     put(files, nested_path, "set nowrap\n");
     expect(CreateDirectoryW(L"nib-home/.nibrc", nullptr) != 0, "a folder named .nibrc is made");
     const auto folder = nibrc.read();
@@ -199,11 +206,18 @@ void verify_symbolic_link(adapters::Win32FileAdapter &files)
         remove_files();
         return;
     }
-    adapters::Win32NibrcAdapter nibrc(files, places());
+    adapters::Win32NibrcAdapter nibrc(files, places(), lock_place());
     const auto read = nibrc.read();
     const auto source = source_of(read);
     expect(source.has_value() && source.value().bytes == "set list\n",
            "a .nibrc that is a symbolic link reads its target");
+    // 書き直しは実体を置き換え、リンクはリンクのまま（dotfiles の人・採用案 §4）。
+    expect(source.has_value() && nibrc.rewrite(source.value(), "set nolist\n").has_value() &&
+               (GetFileAttributesW(L"nib-home/.nibrc") & FILE_ATTRIBUTE_REPARSE_POINT) != 0 &&
+               files.read(path_of("nib-home/target"), core::nibrc_byte_limit)
+                       .transform([](const auto &bytes) { return std::string(bytes.view()); })
+                       .value_or("") == "set nolist\n",
+           "rewriting through a symbolic link replaces its target and keeps the link");
     // 指す先が無いリンクは「無い」と同じで、`.config\nib\nibrc` へ進む（読めないとは言わない）。
     DeleteFileW(L"nib-home/target");
     put(files, nested_path, "set nowrap\n");
@@ -211,6 +225,80 @@ void verify_symbolic_link(adapters::Win32FileAdapter &files)
     const auto nested = source_of(dangling);
     expect(nested.has_value() && nested.value().path.text() == nested_path,
            "a .nibrc link to nothing reads as no file and the nested one is read");
+    remove_files();
+}
+
+using WriteFailure = nenenib::application::NibrcWriteFailure;
+
+// 書き直し（#2200 の段 4）: 読んだ中身のままなら置き、変わっていれば書かず、一時ファイルも lock も
+// `.nibrc` の隣に残さない。無い `.nibrc` は作らない。
+void verify_rewrite(adapters::Win32FileAdapter &files)
+{
+    adapters::Win32NibrcAdapter nibrc(files, places(), lock_place());
+    put(files, direct_path, "set so=3\n");
+    const auto seen = source_of(nibrc.read());
+    expect(seen.has_value(), "the file to rewrite is read");
+    if (!seen.has_value())
+    {
+        return;
+    }
+    expect(nibrc.rewrite(seen.value(), "set so=9\n").has_value() &&
+               source_of(nibrc.read()).value_or(seen.value()).bytes == "set so=9\n",
+           "the rewrite replaces the bytes that were read");
+    const auto stale = nibrc.rewrite(seen.value(), "set so=1\n");
+    expect(!stale && stale.error() == WriteFailure::changed &&
+               source_of(nibrc.read()).value_or(seen.value()).bytes == "set so=9\n",
+           "a file changed since it was read is not overwritten");
+    expect(GetFileAttributesW(L"nib-home/.nibrc.lock") == INVALID_FILE_ATTRIBUTES &&
+               GetFileAttributesW(L"nib-home/settings/nibrc.lock") != INVALID_FILE_ATTRIBUTES,
+           "the lock is kept beside the settings, not in the home folder");
+    DeleteFileW(L"nib-home/.nibrc");
+    const auto gone = nibrc.rewrite(seen.value(), "set so=1\n");
+    expect(!gone && gone.error() == WriteFailure::changed &&
+               GetFileAttributesW(L"nib-home/.nibrc") == INVALID_FILE_ATTRIBUTES,
+           "a file that went away is not made again");
+    remove_files();
+}
+
+// 読み取り専用は外さず書けない・ほかの Nib が lock を持つ間は書けない・lock の置き場が無い。
+void verify_rewrite_refused(adapters::Win32FileAdapter &files)
+{
+    adapters::Win32NibrcAdapter nibrc(files, places(), lock_place());
+    put(files, direct_path, "set so=3\n");
+    const auto seen = source_of(nibrc.read());
+    expect(seen.has_value(), "the file to refuse is read");
+    if (!seen.has_value())
+    {
+        return;
+    }
+    const auto refused = [&seen](adapters::Win32NibrcAdapter &writer)
+    {
+        const auto written = writer.rewrite(seen.value(), "set so=9\n");
+        return !written && written.error() == WriteFailure::unwritable;
+    };
+    SetFileAttributesW(L"nib-home/.nibrc", FILE_ATTRIBUTE_READONLY);
+    expect(refused(nibrc) &&
+               (GetFileAttributesW(L"nib-home/.nibrc") & FILE_ATTRIBUTE_READONLY) != 0,
+           "a read-only .nibrc is not written and stays read-only");
+    SetFileAttributesW(L"nib-home/.nibrc", FILE_ATTRIBUTE_NORMAL);
+    const HANDLE held = CreateFileW(L"nib-home/settings/nibrc.lock", GENERIC_WRITE, 0, nullptr,
+                                    OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    expect(held != INVALID_HANDLE_VALUE && refused(nibrc), "another writer's lock is respected");
+    if (held != INVALID_HANDLE_VALUE)
+    {
+        CloseHandle(held);
+    }
+    adapters::Win32NibrcAdapter lockless(files, places(), std::nullopt);
+    expect(refused(lockless) &&
+               source_of(nibrc.read()).value_or(seen.value()).bytes == "set so=3\n",
+           "without a place for the lock nothing is written");
+    WIN32_FIND_DATAW data{};
+    const HANDLE left = FindFirstFileW(L"nib-home/.nibrc.nib-tmp-*", &data);
+    expect(left == INVALID_HANDLE_VALUE, "no temporary file is left in the home folder");
+    if (left != INVALID_HANDLE_VALUE)
+    {
+        FindClose(left);
+    }
     remove_files();
 }
 
@@ -244,7 +332,11 @@ int run_tests(const std::wstring &directory)
     verify_limit(files);
     verify_unreadable(files);
     verify_symbolic_link(files);
+    verify_rewrite(files);
+    verify_rewrite_refused(files);
     verify_places(directory);
+    DeleteFileW(L"nib-home/settings/nibrc.lock");
+    RemoveDirectoryW(L"nib-home/settings");
     RemoveDirectoryW(nested_folder);
     RemoveDirectoryW(config);
     RemoveDirectoryW(home);

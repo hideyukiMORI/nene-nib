@@ -4,9 +4,12 @@
 #include "Appearance.hpp"
 #include "EditorSettings.hpp"
 #include "ExWindowState.hpp"
+#include "FilePath.hpp"
 #include "FinderPreview.hpp"
+#include "FontSize.hpp"
 #include "Nibrc.hpp"
 #include "NibrcLines.hpp"
+#include "NibrcRewrite.hpp"
 #include "Scopes.hpp"
 #include "TestSupport.hpp"
 #include "ThemeCatalog.hpp"
@@ -43,7 +46,7 @@ template <typename Change>
     const core::EditorSettings before = overlaid(bytes, core::default_editor_settings());
     core::EditorSettings after = before;
     change(after);
-    return core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window());
+    return core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window()).bytes;
 }
 
 [[nodiscard]] core::ThemeChoice builtin_theme(std::string_view name)
@@ -233,7 +236,7 @@ void verify_rewrite_property()
             changed(after, seed);
         }
         const std::string written =
-            core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window());
+            core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window()).bytes;
         const bool again = core::same_settings(overlaid(written, after), after);
         if (!again || !kept_outside(bytes, written))
         {
@@ -242,10 +245,80 @@ void verify_rewrite_property()
     }
     expect(failures == 0, "rewrite property: after の上に重ねると after・行の外はそのまま");
 }
+
+// bytes を重ねた設定に command（map の命令）を打った後の書き直し。
+[[nodiscard]] core::NibrcRewrite remapped(std::string_view bytes, std::string_view command)
+{
+    const core::EditorSettings before = overlaid(bytes, core::default_editor_settings());
+    return core::nibrc_rewritten(bytes, core::NibrcChange{before, overlaid(command, before)},
+                                 dark_window());
+}
+
+void verify_rewrite_maps()
+{
+    expect(remapped("nmap  jj   x\n", "nmap jj dd").bytes == "nmap  jj   dd\n",
+           "rewrite map: 右辺だけを替え、綴りと空白はそのまま");
+    expect(remapped("nn <Leader>w x\n", "nmap <leader>w dd").bytes == "nmap <Leader>w dd\n",
+           "rewrite map: noremap の別が変われば命令の名前も替える");
+    expect(remapped("nmap jj x\nnmap jj y\n", "nmap jj dd").bytes == "nmap jj x\nnmap jj dd\n",
+           "rewrite map: 最後に決めている行だけ");
+    expect(remapped("xmap jj x\n", "vmap jj dd").bytes == "xmap jj dd\n",
+           "rewrite map: `v` と `x` は同じ VISUAL");
+    expect(remapped("nmap jj x\nvmap jj y\n", "map jj dd").bytes == "nmap jj dd\nvmap jj dd\n",
+           "rewrite map: 1 つの命令が決める行は全部");
+    expect(remapped("nunmap jj\n", "nmap jj dd").bytes == "nmap jj dd\n",
+           "rewrite map: 外す行は足す行に");
+    const auto part = remapped("\" a\nmap jj x\n", "nmap jj dd");
+    expect(part.bytes == "\" a\nmap jj x\n" && part.kept == 2 && part.rewritten == 0,
+           "rewrite map: 行の受け持つモードの一部だけの変更は書かず、行を知らせる");
+    expect(remapped("nmap kk x\n", "nmap jj dd").kept == 0, "rewrite map: 行が無ければ何もしない");
+    for (const std::string_view leader :
+         {"','", "'\"'", "\"'\"", "'\\'", "'<'", "\"\\<Space>\"", "\"\\<C-a>\""})
+    {
+        const std::string command = "let mapleader=" + std::string(leader);
+        const auto written = remapped("let mapleader = 'z'\n", command).bytes;
+        expect(overlaid(written, core::default_editor_settings()).mapleader ==
+                   overlaid(command, core::default_editor_settings()).mapleader,
+               "rewrite map: mapleader は読み戻して同じ鍵");
+    }
+}
+
+// 書けない値は書かずに行を知らせる・字体の行は決めている物だけ・長い経路を切り詰めて書かない。
+void verify_rewrite_kept()
+{
+    const auto rewrite = [](std::string_view bytes, const auto &change)
+    {
+        const core::EditorSettings before = overlaid(bytes, core::default_editor_settings());
+        core::EditorSettings after = before;
+        change(after);
+        return core::nibrc_rewritten(bytes, core::NibrcChange{before, after}, dark_window());
+    };
+    const auto system = rewrite("set so=3\ncolorscheme desert\n",
+                                [](auto &after)
+                                {
+                                    after.theme.reset();
+                                    after.scrolloff = 4;
+                                });
+    expect(system.bytes == "set so=4\ncolorscheme desert\n" && system.kept == 2 &&
+               system.rewritten == 1,
+           "rewrite: 配色を Windows に合わせる値は行に書けないので残して知らせる");
+    const auto font = rewrite("set gfn=Cascadia Mono:h12\n", [](auto &after)
+                              { after.font_size = core::FontSize::parse("14").value(); });
+    expect(font.bytes == "set gfn=Cascadia Mono:h14\n" && font.kept == 0,
+           "rewrite: 空白入りの字体の名前");
+    const std::string folder = "C:\\" + std::string(300, 'a');
+    const auto root = rewrite("set root=C:\\work\n", [&folder](auto &after)
+                              { after.root = core::FilePath::parse(folder).value(); });
+    expect(root.bytes.find("\xE2\x80\xA6") == std::string::npos &&
+               (root.kept == 1 || root.bytes == "set root=" + folder + "\n"),
+           "rewrite: 知らせの字で切り詰めた経路を書かない");
+}
 } // namespace
 
 void verify_nibrc_rewrite_contracts()
 {
+    verify_rewrite_maps();
+    verify_rewrite_kept();
     verify_rewrite_spellings();
     verify_rewrite_keeps();
     verify_rewrite_property();

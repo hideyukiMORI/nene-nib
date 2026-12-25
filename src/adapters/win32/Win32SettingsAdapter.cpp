@@ -1,11 +1,9 @@
 #include "Win32SettingsAdapter.hpp"
 
 #include "FileHandle.hpp"
-#include "NativePath.hpp"
-#include "ParentDirectory.hpp"
+#include "LockFile.hpp"
 #include "SettingsByteLimit.hpp"
 #include "SettingsCodec.hpp"
-#include "Utf16.hpp"
 
 #include <array>
 #include <cstddef>
@@ -26,14 +24,10 @@ constexpr std::array<SettingsVersion, settings_version_count> reading_order{
     SettingsVersion::v3, SettingsVersion::v2, SettingsVersion::v1};
 static_assert(reading_order.front() == newest_settings_version);
 
-[[nodiscard]] std::expected<std::wstring, Failure> lock_name(const core::FilePath &path)
+[[nodiscard]] std::expected<core::FilePath, Failure> lock_name(const core::FilePath &path)
 {
-    const auto wide = core::to_utf16(path.text());
-    if (!wide || !ensure_parent_directory(wide.value()))
-    {
-        return std::unexpected(Failure::unwritable);
-    }
-    return wide.value() + L".lock";
+    return core::FilePath::parse(std::string(path.text()) + ".lock")
+        .transform_error([](const auto &) { return Failure::unwritable; });
 }
 } // namespace
 
@@ -163,8 +157,7 @@ Win32SettingsAdapter::write_through(const core::EditorSettings &settings, std::s
     {
         return std::unexpected(name.error());
     }
-    const FileHandle lock(CreateFileW(native_path(name.value()).c_str(), GENERIC_WRITE, 0, nullptr,
-                                      OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+    const FileHandle lock = held_lock_file(name.value());
     if (!lock.valid())
     {
         return std::unexpected(Failure::unwritable);
