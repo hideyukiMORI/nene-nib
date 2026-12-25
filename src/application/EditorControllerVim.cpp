@@ -2260,27 +2260,36 @@ EditorController::kept_question_trace(const SubstituteQuestion &question,
 }
 
 // Vim の u は戻した単位が覚えた戻り先（最初の編集の瞬間のキャレット）へ置き、行末の 1 つ先などの
-// 寄せは step_vim の最後の settle_vim_caret に任せる（ADR 0052 の決定 4）。
-void EditorController::perform(const core::VimUndo &)
+// 寄せは step_vim の最後の settle_vim_caret に任せる（ADR 0052 の決定 4）。回数は 1 単位ずつ戻し、
+// 履歴の端で止まる（余った回数は回さない・ADR 0181 の追補）。
+void EditorController::perform(const core::VimUndo &effect)
 {
-    const auto edit = state_.history().undo();
-    undo_edit();
-    if (edit.has_value())
+    for (std::size_t left = effect.count; left > 0; --left)
     {
+        const auto edit = state_.history().undo();
+        if (!edit.has_value())
+        {
+            return;
+        }
+        undo_edit();
         note_vim_undone(edit.value());
         move_caret_to(edit.value().restore, core::SelectionAnchoring::collapse);
     }
 }
 
 // Vim の Ctrl-r は同じ戻り先の行とバイトの桁を、やり直した後の本文の同じ行と桁へ写す（ADR 0052 の
-// 決定 5）。
-void EditorController::perform(const core::VimRedo &)
+// 決定 5）。回数は VimUndo と同じ。
+void EditorController::perform(const core::VimRedo &effect)
 {
-    const auto edit = state_.history().redo();
-    const core::TextBuffer before = state_.text();
-    redo_edit();
-    if (edit.has_value())
+    for (std::size_t left = effect.count; left > 0; --left)
     {
+        const auto edit = state_.history().redo();
+        if (!edit.has_value())
+        {
+            return;
+        }
+        const core::TextBuffer before = state_.text();
+        redo_edit();
         note_vim_undone(edit.value());
         move_caret_to(core::vim_same_line_and_column(before, edit.value().restore, state_.text()),
                       core::SelectionAnchoring::collapse);
