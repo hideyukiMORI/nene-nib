@@ -46,6 +46,7 @@
 
 #include "VimFixtureTable.hpp"
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -470,6 +471,55 @@ void verify_history_skips_only_saved_only_units()
 // block-shift-left-nothing-moves-then-backtick-dot）。
 namespace
 {
+// `u` `<C-r>` の回数（#1697 の 2）。Vim 9.1 を feedkeys で 1
+// 鍵ずつ流した実測と同じ本文とキャレット。 oracle の :normal! は鍵の全部を 1 つの undo
+// の単位にするので、2 単位以上は fixture にならない。
+struct CountedUndo
+{
+    std::string_view text;
+    std::string_view keys;
+    std::string_view body;
+    std::size_t line;
+    std::size_t column;
+};
+
+constexpr std::array<CountedUndo, 17> counted_undos{{
+    {"abcdef\nabc", "xx2u", "abcdef\nabc", 1, 1},
+    {"abcdef\nabc", "xxx2u", "bcdef\nabc", 1, 1},
+    {"abcdef\nabc", "xxx2u<C-r>", "cdef\nabc", 1, 1},
+    {"abcdef\nabc", "xxx3u2<C-r>", "cdef\nabc", 1, 1},
+    {"abcdef\nabc", "xx2\"a3u", "abcdef\nabc", 1, 1},
+    // 履歴より多い回数は端で止まる。大きな回数も回し切らずに返る。
+    {"abcdef\nabc", "xx9u", "abcdef\nabc", 1, 1},
+    {"abcdef\nabc", "xx9u9<C-r>", "cdef\nabc", 1, 1},
+    {"abcdef\nabc", "xx9999999u", "abcdef\nabc", 1, 1},
+    {"abcdef\nabc", "xx9999999u9999999<C-r>", "cdef\nabc", 1, 1},
+    {"abcdef\nabc", "2u", "abcdef\nabc", 1, 1},
+    {"abcdef\nabc", "2<C-r>", "abcdef\nabc", 1, 1},
+    // 本文に触れない空の単位も 1 つと数える（`~` は数字の上で空の単位を作る）。
+    {"1a\nabc", "lx0~~2u", "1\nabc", 1, 1},
+    {"1a\nabc", "lx0~~3u", "1a\nabc", 1, 2},
+    {"1a\nabc", "lx0~~3u2<C-r>", "1\nabc", 1, 1},
+    // 行が変わる単位では、最後に戻した単位の戻り先に立つ。
+    {"abcdef\nabc", "xjxkx2u", "bcdef\nabc", 2, 1},
+    {"abcdef\nabc", "xjxkx3u2<C-r>", "bcdef\nbc", 2, 1},
+    {"l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8", "jdd3jdd2u2<C-r>", "l1\nl3\nl4\nl5\nl7\nl8", 5, 1},
+}};
+
+void verify_counted_undo()
+{
+    for (const CountedUndo &expected : counted_undos)
+    {
+        Editing editing;
+        open_vim(editing, expected.text);
+        vim_replay(editing.controller(), expected.keys);
+        const std::string body = whole_vim_body(editing.controller());
+        expect(body == expected.body &&
+                   caret_at(editing.controller().frame(), expected.line, expected.column),
+               (std::string(expected.keys) + ": counted undo gave " + body).c_str());
+    }
+}
+
 void verify_empty_unit_last_change()
 {
     Editing blank;
@@ -499,5 +549,6 @@ void verify_vim_change_mark_scope()
     verify_ordinary_history_saved_only_edges();
     verify_history_skips_only_saved_only_units();
     verify_empty_unit_last_change();
+    verify_counted_undo();
 }
 } // namespace nenenib::tests

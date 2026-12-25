@@ -159,7 +159,7 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Text objects | `iw` `aw` `iW` `aW`, quotes (`i"`, `a"`, and so on), brackets (`i(`, `a{`, and so on; `b` and `B` also work), `ip` `ap` `is` `as` `it` `at` |
 | Entering INSERT | `i` `a` `I` `A` `gI` `o` `O` (a count can be added), `gi` |
 | Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`), *new in 1.5.0* expand an Emmet abbreviation `Ctrl+Y ,` ([basic editing](02-basic-editing.md)) |
-| Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` |
+| Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` (*new in 1.5.0* with counts: `3u`, `3 Ctrl+R`) |
 | Toggling comments | *new in 1.4.0* `gc{motion}` `gcc` (a count is a number of lines), `gc` in VISUAL |
 
 *New in 1.5.0*: in HTML, XML and PHP documents, typing the `>` of `<div>` in INSERT adds `</div>`, and typing `</` fills in the name of the open tag ([basic editing](02-basic-editing.md)). `u` takes back the closing tag as its own step, and `.` and macros repeat the added closing tag too. `:set noclosetag` turns it off.

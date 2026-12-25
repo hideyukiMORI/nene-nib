@@ -1076,11 +1076,13 @@ character_search_action(const VimState &state, const VimEditorView &view, VimAct
 {
     if (action == VimAction::undo)
     {
-        return VimStep{vim_resting_from(state, state.unnamed_register), VimUndo{}};
+        return VimStep{vim_resting_from(state, state.unnamed_register),
+                       VimUndo{count_of(state.count)}};
     }
     if (action == VimAction::redo)
     {
-        return VimStep{vim_resting_from(state, state.unnamed_register), VimRedo{}};
+        return VimStep{vim_resting_from(state, state.unnamed_register),
+                       VimRedo{count_of(state.count)}};
     }
     if (action == VimAction::undo_line)
     {
