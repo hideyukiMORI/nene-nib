@@ -296,6 +296,24 @@ private の置き場（リポジトリの外）        public のリポジトリ
 
 ---
 
+### 実測（段 S0・2026-12-25）
+
+裸の console の probe（Release・一般の権利・既定の機器・無音の波形）での値で、製品の中の値ではない。時間は静かな機械の有効な 1 回。記録は `D:/NeNeNib/outputs/20261225b/sound-s0.md`、道具と生の出力は `D:/NeNeNib/probes/xaudio2-s0/`。
+
+| 測った事 | 値 | 段 S2 への意味 |
+|---|---|---|
+| import | xaudio2 は出ない。DLL は `XAudio2Create` まで読み込まれない | 遅延読み込みの設定は要らない |
+| 準備の合計（10 回） | 27.8〜30.3 ms | 「準備中」の表示は要らない。worker のまま |
+| `Stop` → `Flush` → `Submit` → `Start`（800 回） | 中央 2.9 µs・最大 45.5 µs | UI スレッドで呼んでよい |
+| `StartEngine`（止めてすぐ・19 回） | 中央 0.39 ms・最大 0.63 ms | — |
+| **`StartEngine`（10 秒休んだ後・1 回だけ）** | **9.6 ms**（目安 2 ms を超えた） | **§1.6 のとおり worker へ移し、休んだ後の最初の 1 打は鳴らさない** |
+| `StopEngine`（20 回） | 中央 0.38 ms・最大 0.95 ms | worker の仕事のまま |
+| 動いている engine とスリープ | 鳴らしていなくても `SystemExecutionState` に印が立ち、`StopEngine` の 1 秒後に消える（12 回とも） | 休みは要る。engine を放すまでは要らない見込み |
+| スレッドとメモリ | ＋4 本（休むと 1 本減る）・private 約 ＋0.9 MiB | ADR 0211 の「1 本」を直した |
+| `CoIncrementMTAUsage` の後の STA の仕事 | 同じ worker で通る | 準備は worker でよい |
+
+再生の頼みから音のスレッドが読むまでは中央 6.6 ms・最大 9.9 ms。**未確認**: 打鍵 → 耳（録音が要る）・機器が 1 つも無い時と抜いた時と排他で塞がれた時・`powercfg /requests` の表示と PC が実際に眠るか・製品の process の中の値。
+
 ## 7. ADR
 
 [ADR 0211](../adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) に移した。
