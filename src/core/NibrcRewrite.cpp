@@ -319,7 +319,7 @@ std::vector<std::size_t> nibrc_settings_lines(std::string_view bytes,
             const auto name = settings_row_set_name(row.subject);
             if (name == "fontsize")
             {
-                return std::max({line_of(name), line_of(size_key), line_of(font_key)});
+                return std::max(line_of(name), std::max(line_of(size_key), line_of(font_key)));
             }
             return name == font_key ? std::max(line_of(family_key), line_of(font_key))
                                     : line_of(name);
