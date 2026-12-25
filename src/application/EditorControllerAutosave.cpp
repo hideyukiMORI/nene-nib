@@ -2,6 +2,7 @@
 #include "EditorControllerDetail.hpp"
 
 #include "AutosaveForm.hpp"
+#include "AutosaveMark.hpp"
 #include "AutosaveOutcome.hpp"
 #include "AutosavePlan.hpp"
 #include "AutosaveSnapshot.hpp"
@@ -277,7 +278,9 @@ void EditorController::store_planned(AutosaveId id)
         if (store_autosave(id, state_.text(), state_.document(),
                            state_.text().position_of(state_.selection().caret)))
         {
-            autosave_ledger_.insert_or_assign(id, state_.history().revision());
+            autosave_ledger_.insert_or_assign(id, autosave_mark_of(state_.document(),
+                                                                   state_.text().line_ending(),
+                                                                   state_.history().revision()));
         }
         return;
     }
@@ -291,7 +294,8 @@ void EditorController::store_planned(AutosaveId id)
     const DocumentState &tab = *bundle.value();
     if (store_autosave(id, tab.text, tab.document, tab.text.position_of(tab.selection.caret)))
     {
-        autosave_ledger_.insert_or_assign(id, tab.history.revision());
+        autosave_ledger_.insert_or_assign(
+            id, autosave_mark_of(tab.document, tab.text.line_ending(), tab.history.revision()));
     }
 }
 

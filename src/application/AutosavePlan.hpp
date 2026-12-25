@@ -13,7 +13,8 @@ namespace nenenib::application
 {
 // 1 回の AutosaveTick の計画（ADR 0137 の決定 2）。純関数で、帯の順の各タブの仕事と、帳面に
 // 残っていて状態に無い（閉じた）タブの discard を返す。
-// store: 読み込み済み・未保存・改訂番号が帳面と違う（帳面に無いも含む）。
+// store: 読み込み済み・未保存・印（改訂番号と保存の形・追補 #1704）が帳面と違う（帳面に
+// 無いも含む）。
 // discard: 帳面にあって、保存済み・まだ読んでいない・閉じた。
 // oversized: store に当たるが本文が core::maximum_decoded_document_bytes を超える（ADR 0159 の
 // 決定 7・L-4）。書かず、前の退避も消さない。
