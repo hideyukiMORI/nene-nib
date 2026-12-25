@@ -7,28 +7,35 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <utility>
 
 namespace nenenib::core
 {
 namespace
 {
-// at から amount 文字（負は手前）歩く。本文の端で止まったら、その位置を at に残して偽。
-[[nodiscard]] bool walked(const TextBuffer &text, Offset &at, std::int64_t amount)
+// amount の向きの本文の端。前向きは最後の行の内容の終わり、後ろ向きは先頭（Vim の incl / decl）。
+[[nodiscard]] Offset text_edge(const TextBuffer &text, std::int64_t amount)
 {
-    const bool forward = amount > 0;
-    for (std::int64_t left = forward ? amount : -amount; left > 0; --left)
+    return amount > 0 ? text.line_end(LineNumber{text.line_count()}) : Offset{0};
+}
+
+// at から amount 文字（負は手前）歩いた位置。本文の端で止まれば空。1 歩は 1 バイト以上進むので、端
+// までのバイト数を超える足しは歩かずに空と決まる（巨大な足しの費用を本文の大きさで止める・#2469）。
+[[nodiscard]] std::optional<Offset> walked(const TextBuffer &text, Offset at, std::int64_t amount)
+{
+    const std::size_t room = amount > 0 ? text.size_bytes() - at.value : at.value;
+    if (std::cmp_greater(amount > 0 ? amount : -amount, room))
     {
-        const auto next =
-            forward ? vim_incremented_to_text(text, at) : vim_decremented_to_text(text, at);
-        if (!next.has_value())
-        {
-            // 前向きは最後の行の内容の終わり、後ろ向きは本文の先頭に残る（Vim の incl / decl）。
-            at = forward ? text.line_end(text.position_of(at).line) : Offset{0};
-            return false;
-        }
-        at = next.value();
+        return std::nullopt;
     }
-    return true;
+    const auto step = amount > 0 ? &vim_incremented_to_text : &vim_decremented_to_text;
+    std::optional<Offset> now = at;
+    for (std::int64_t left = amount > 0 ? amount : -amount; left > 0 && now.has_value(); --left)
+    {
+        now = step(text, now.value());
+    }
+    return now;
 }
 
 // 文字の足し（行の足しと足し無しは 0）。
@@ -48,16 +55,16 @@ VimMatchRequest vim_offset_request(const TextBuffer &text, VimMatchRequest reque
         request.edge = VimMatchEdge::end;
     }
     const std::int64_t amount = characters_of(offset);
-    if (amount == 0)
+    if (amount == 0 || request.origin == VimMatchOrigin::placed)
     {
         return request;
     }
-    Offset from = text.offset_of(request.from);
-    if (!walked(text, from, -amount))
+    const auto from = walked(text, text.offset_of(request.from), -amount);
+    if (!from.has_value())
     {
         request.origin = amount > 0 ? VimMatchOrigin::before_text : VimMatchOrigin::after_text;
     }
-    request.from = text.position_of(from);
+    request.from = text.position_of(from.value_or(text_edge(text, -amount)));
     return request;
 }
 
@@ -71,8 +78,8 @@ Offset vim_offset_landed(const TextBuffer &text, Offset hit,
         const std::int64_t target = std::clamp<std::int64_t>(line + offset.value().amount, 1, last);
         return text.line_start(LineNumber{static_cast<std::size_t>(target)});
     }
-    static_cast<void>(walked(text, hit, characters_of(offset)));
-    return hit;
+    const std::int64_t amount = characters_of(offset);
+    return walked(text, hit, amount).value_or(text_edge(text, amount));
 }
 
 std::expected<VimSearchLanding, VimSearchNoticeKind>

@@ -204,16 +204,17 @@ namespace
 // 返り、`c` は INSERT に入り、`y` は空の文字単位を yank する（実測）。1 桁目の `d0` `c0`
 // `y0` と同じ規則なので、performed の空の範囲の扱いがそのまま当てはまる。
 // 足しに `e` のある検索は inclusive で、後ろの端の文字まで覆う（`d/foo/e`・後ろ向きはキャレットの
-// 文字まで・#2469）。
+// 文字まで・#2469）。空の行で自分へ戻った `e` は、行末への移動と同じ空の範囲（writing_empty）。
 [[nodiscard]] VimStep search_operated(const VimState &state, const VimEditorView &view,
                                       const VimTypedPlace &place)
 {
     const Offset caret = view.selection.caret;
     const Offset first = operator_start(caret, place.at);
     const Offset last = first == place.at ? caret : place.at;
-    VimMotionRange range = place.inclusive
-                               ? characters_between(first, detail::inclusive_end(view.text, last))
-                               : exclusive_range(view.text, characters_between(first, last));
+    VimMotionRange range =
+        place.inclusive
+            ? writing_empty(characters_between(first, detail::inclusive_end(view.text, last)))
+            : exclusive_range(view.text, characters_between(first, last));
     // 検索の移動の削除は 1 行の中でも `"1` へ行く（ADR 0050 の決定 4）。
     range.numbered = VimNumberedRule::always;
     // 後ろ向きで行単位になった y は検索の当たりに着く（Vim の oap->start・#1294）。
@@ -329,10 +330,11 @@ namespace detail
     // （ADR 0043 の決定 3）。
     const Offset from =
         key.from.has_value() ? view.text.offset_of(key.from.value()) : view.selection.caret;
-    VimTypedLanding typed =
-        vim_typed_landing(view.text, original.last_search,
-                          VimTypedRequest{key.pattern, key.direction, view.search_case, from,
-                                          resolved_count(original), original.wrapscan});
+    VimTypedLanding typed = vim_typed_landing(
+        view.text, original.last_search,
+        VimTypedRequest{key.pattern, key.direction, view.search_case, from,
+                        resolved_count(original), original.wrapscan,
+                        key.from.has_value() ? key.origin : VimMatchOrigin::inside});
     const VimState state = typed.search.has_value()
                                ? search_remembered(original, std::move(typed.search).value())
                                : search_highlighted(original);

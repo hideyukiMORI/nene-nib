@@ -66,9 +66,7 @@
 #include "VimSearch.hpp"
 #include "VimSearchCommand.hpp"
 #include "VimSearchDirection.hpp"
-#include "VimSearchLanding.hpp"
 #include "VimSearchNotice.hpp"
-#include "VimSearchOffset.hpp"
 #include "VimSearchPattern.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimStep.hpp"
@@ -185,31 +183,6 @@ void placed_after_effect(EditorState &state, const core::VimStep &step)
     return edge;
 }
 
-// Ctrl-G / Ctrl-T の後の起点（当たりの始まり from）を、入力行の検索がそこから次の当たりへ進む位置に
-// 直す（#2469）。確定の検索は文字の足しの分だけ起点を戻し、`e` は当たりの終わりで比べるので、from
-// の 当たりに足しごと着いたキャレットの位置を起点にする。前向きは足しが無くても当たりの最後の文字に
-// 置く: 後から `/e` を打ち足しても、見せている当たりの手前へ戻らない。
-[[nodiscard]] core::TextPosition offset_start(const core::TextBuffer &text,
-                                              const core::VimPattern &pattern,
-                                              core::TextPosition from, const core::SearchLine &line)
-{
-    const auto offset = core::vim_search_command(line.text(), line.direction()).offset;
-    const bool begins = offset.has_value() ? offset.value().kind != core::VimSearchOffsetKind::end
-                                           : line.direction() == core::VimSearchDirection::backward;
-    if (offset.has_value() && offset.value().kind == core::VimSearchOffsetKind::line)
-    {
-        return from;
-    }
-    core::Offset hit = text.offset_of(from);
-    const auto match = core::vim_match_from(text, pattern, hit);
-    if (!begins && match.has_value() && match.value().begin == hit &&
-        !core::is_empty(match.value()))
-    {
-        hit = core::vim_character_before(text, match.value().end, hit);
-    }
-    return text.position_of(core::vim_offset_landed(text, hit, offset));
-}
-
 // Ctrl-G / Ctrl-T が動かすパターン。`;` の連なりは起点から 1 つずつ流すので、当たりを動かす起点を
 // 作れない（無し・#2469）。
 [[nodiscard]] std::optional<core::VimPattern> hopped_pattern(const core::SearchLine &line,
@@ -223,8 +196,9 @@ void placed_after_effect(EditorState &state, const core::VimStep &step)
 // 入力中のパターンの次の当たり。検索の起点から入力行の向きへ、確定の鍵と同じ回数だけ探す
 // （ADR 0041 の決定 3・ADR 0043 の決定 1）。解析の失敗と不一致は当たり無し。
 [[nodiscard]] std::optional<core::TextPosition> previewed_match(const EditorState &state,
-                                                                core::TextPosition from)
+                                                                const SearchPreview &preview)
 {
+    const core::TextPosition from = preview.from;
     const core::SearchLine *line = previewed_line(state);
     if (line == nullptr)
     {
@@ -244,7 +218,7 @@ void placed_after_effect(EditorState &state, const core::VimStep &step)
             buffer, state.vim().last_search,
             core::VimTypedRequest{text.value(), line->direction(),
                                   core::search_case(state.settings()), buffer.offset_of(from),
-                                  count, state.vim().wrapscan});
+                                  count, state.vim().wrapscan, preview.placing});
         return at.has_value() ? std::optional{buffer.position_of(at.value())} : std::nullopt;
     }
     const auto pattern = typed_pattern(*line, state);
@@ -1559,11 +1533,11 @@ void EditorController::update_search_preview()
         preview_explorer_search();
         return;
     }
-    const ScrollState origin = preview.value().origin;
-    const core::TextPosition from = preview.value().from;
-    const auto match = previewed_match(state_, from);
-    restore_search_origin(origin);
-    state_ = state_.with_search_preview(SearchPreview{match, origin, from});
+    SearchPreview shown = preview.value();
+    shown.match = previewed_match(state_, shown);
+    const auto match = shown.match;
+    restore_search_origin(shown.origin);
+    state_ = state_.with_search_preview(shown);
     if (match.has_value())
     {
         follow_position(match.value());
@@ -1636,8 +1610,7 @@ void EditorController::accept(const SearchHop &intent)
         return;
     }
     state_ = state_.with_search_preview(
-        SearchPreview{match, preview.value().origin,
-                      offset_start(state_.vim_text(), pattern.value(), from.value(), *line)});
+        SearchPreview{match, preview.value().origin, from.value(), core::VimMatchOrigin::placed});
     follow_position(match.value());
 }
 

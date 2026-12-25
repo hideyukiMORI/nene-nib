@@ -3,6 +3,7 @@
 #include "LineNumber.hpp"
 #include "Utf8.hpp"
 #include "VimCharacterBoundary.hpp"
+#include "VimMatchCycle.hpp"
 #include "VimPatternMatch.hpp"
 #include "VimSearchWalk.hpp"
 
@@ -276,11 +277,13 @@ using Landing = std::optional<std::pair<Offset, bool>>;
 
 // 1 回ぶんの検索。着いたバイト位置と、本文の端を越えて折り返したか。起点の行では必要な桁を
 // 要求する（前向きは起点の次の桁以降、後ろ向きは起点より前）。向きと折り返しは request から読む。
-// again は 2 回目より後か。起点の置き方と、前向きで終わりを比べるのは 1 回目だけ。
+// again は 2 回目より後か。起点の置き方と、前向きで終わりを比べるのは 1 回目だけで、
+// 当たりの始まりに置いた起点（placed）は 1 回目から始まりで比べる。
 [[nodiscard]] Landing searched_once(const TextBuffer &text, const VimPattern &pattern,
                                     const VimMatchRequest &request, bool again)
 {
-    if (!again && request.origin != VimMatchOrigin::inside)
+    const bool placed = request.origin == VimMatchOrigin::placed;
+    if (!again && !placed && request.origin != VimMatchOrigin::inside)
     {
         return searched_whole(text, pattern, request);
     }
@@ -289,7 +292,7 @@ using Landing = std::optional<std::pair<Offset, bool>>;
     const std::size_t index = text.offset_of(request.from).value - first;
     const std::string_view content = walk.line_at(first);
     VimMatchRequest here = request;
-    if (again && request.direction == VimSearchDirection::forward)
+    if ((again || placed) && request.direction == VimSearchDirection::forward)
     {
         here.edge = VimMatchEdge::begin;
     }
@@ -379,34 +382,12 @@ std::optional<OffsetRange> vim_last_match_ending_by(const TextBuffer &text,
     return found;
 }
 
-namespace
-{
-// 折り返しで最初の当たりへ戻ったら、当たりの列は step 歩ごとの繰り返しなので、残りの回数から
-// 繰り返しの分を飛ばす（巨大な回数の `n` `N` `*` `#` が折り返しを回り続けない・#1334）。1 歩の
-// 当たりは位置だけで決まり、戻るまでに折り返しは必ず起きている。
-[[nodiscard]] std::size_t cycled_step(std::optional<Offset> &first, Offset at, std::size_t step,
-                                      std::size_t count)
-{
-    if (!first.has_value())
-    {
-        first = at;
-        return step;
-    }
-    if (!(first.value() == at))
-    {
-        return step;
-    }
-    const std::size_t remaining = count - 1U - step;
-    return step + (remaining / step) * step;
-}
-} // namespace
-
 std::expected<VimSearchHit, VimSearchNoticeKind>
 vim_find_match(const TextBuffer &text, const VimPattern &pattern, const VimMatchRequest &request)
 {
     VimMatchRequest next = request;
     bool wrapped = false;
-    std::optional<Offset> first = std::nullopt;
+    std::optional<VimMatchCycle> cycle;
     for (std::size_t step = 0; step < request.count; ++step)
     {
         const auto hit = searched_once(text, pattern, next, step > 0);
@@ -416,7 +397,7 @@ vim_find_match(const TextBuffer &text, const VimPattern &pattern, const VimMatch
         }
         next.from = text.position_of(hit.value().first);
         wrapped = wrapped || hit.value().second;
-        step = cycled_step(first, hit.value().first, step, request.count);
+        step = vim_cycled_step(cycle, hit.value().first, step, request.count);
     }
     return VimSearchHit{next.from, wrapped};
 }

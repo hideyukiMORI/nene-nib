@@ -38,7 +38,8 @@ linked_search(const std::optional<VimSearchSnapshot> &last, const VimSearchComma
     return offset.has_value() && offset.value().kind == VimSearchOffsetKind::end;
 }
 
-// 検索 1 つを request の位置から流す。search は今の直前の検索で、見つからなくても置き直す。
+// 検索 1 つを request の位置から流す。search は今の直前の検索で、見つからなくても置き直す。答えの
+// at にはまだ足しを当てない。
 [[nodiscard]] std::expected<VimTypedPlace, VimSearchNotice>
 linked(const TextBuffer &text, std::optional<VimSearchSnapshot> &search,
        const VimSearchCommand &command, const VimTypedRequest &request)
@@ -55,11 +56,14 @@ linked(const TextBuffer &text, std::optional<VimSearchSnapshot> &search,
         return std::unexpected(VimSearchNotice{VimSearchNoticeKind::unsupported_pattern,
                                                std::string{}, now.parsed().error()});
     }
+    const VimMatchRequest asked{text.position_of(request.from),
+                                request.direction,
+                                request.count,
+                                request.wrapscan,
+                                VimMatchEdge::begin,
+                                request.origin};
     const auto found =
-        vim_find_landing(text, now.parsed().value(),
-                         VimMatchRequest{text.position_of(request.from), request.direction,
-                                         request.count, request.wrapscan},
-                         now.offset());
+        vim_find_match(text, now.parsed().value(), vim_offset_request(text, asked, now.offset()));
     if (!found)
     {
         return std::unexpected(notice_of(found.error(), now.text()));
@@ -67,8 +71,16 @@ linked(const TextBuffer &text, std::optional<VimSearchSnapshot> &search,
     const auto wrapped = request.direction == VimSearchDirection::forward
                              ? VimSearchNoticeKind::wrapped_to_top
                              : VimSearchNoticeKind::wrapped_to_bottom;
-    return VimTypedPlace{found.value().at, found.value().hit, lands_on_end(now.offset()),
+    const Offset hit = text.offset_of(found.value().position);
+    return VimTypedPlace{hit, hit, lands_on_end(now.offset()),
                          found.value().wrapped ? std::optional{notice_of(wrapped)} : std::nullopt};
+}
+
+// 当たりの端 hit に、search の足しを当てた位置。
+[[nodiscard]] Offset landed(const TextBuffer &text, const std::optional<VimSearchSnapshot> &search,
+                            Offset hit)
+{
+    return search.has_value() ? vim_offset_landed(text, hit, search.value().offset()) : hit;
 }
 
 // 手前の検索から引き継ぐ物を足した答え。終わりの字を含むか（`e`）は 1
@@ -83,7 +95,8 @@ linked(const TextBuffer &text, std::optional<VimSearchSnapshot> &search,
     return place;
 }
 
-// 連なりを端から流す。
+// 連なりを端から流す。最後の検索の足しは当てない（打っている間は当たりだけを見せるので、1
+// 打鍵ごとに 足しの分を歩かない）。
 [[nodiscard]] VimTypedLanding chained(const TextBuffer &text,
                                       const std::optional<VimSearchSnapshot> &last,
                                       VimTypedRequest request)
@@ -110,7 +123,8 @@ linked(const TextBuffer &text, std::optional<VimSearchSnapshot> &search,
                 std::move(search),
                 std::unexpected(notice_of(VimSearchNoticeKind::expected_chained_search))};
         }
-        request.from = place.at;
+        request.from = landed(text, search, place.hit);
+        request.origin = VimMatchOrigin::inside;
         request.direction = next.value();
         request.text = command.next.value().substr(1);
     }
@@ -150,6 +164,10 @@ VimTypedLanding vim_typed_landing(const TextBuffer &text,
                                   const VimTypedRequest &request)
 {
     VimTypedLanding typed = chained(text, last, request);
+    if (typed.place.has_value())
+    {
+        typed.place.value().at = landed(text, typed.search, typed.place.value().hit);
+    }
     if (typed.search.has_value() && typed.search.value().direction() != request.direction)
     {
         typed.search =
@@ -162,7 +180,7 @@ std::optional<Offset> vim_typed_match(const TextBuffer &text,
                                       const std::optional<VimSearchSnapshot> &last,
                                       const VimTypedRequest &request)
 {
-    const VimTypedLanding typed = vim_typed_landing(text, last, request);
+    const VimTypedLanding typed = chained(text, last, request);
     if (!typed.place.has_value() || !typed.search.has_value())
     {
         return std::nullopt;

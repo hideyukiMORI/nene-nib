@@ -198,6 +198,29 @@ void verify_hop_lands(std::string_view typed, std::size_t line, std::size_t colu
            "Enter lands on the hopped match with its offset");
 }
 
+// 足しが本文の端を越える当たりでも、Enter は見せた当たりに足しを当てた所へ着く。
+void verify_hop_across_edges()
+{
+    Editing editing;
+    open_vim_document(editing, "oooo oo\n\noo o\nz");
+    auto &controller = editing.controller();
+    vim_replay(controller, "/");
+    type(controller, "o/s-2");
+    static_cast<void>(controller.apply_frame(app::SearchHop{VimSearchDirection::backward}));
+    static_cast<void>(controller.apply_frame(app::SearchHop{VimSearchDirection::backward}));
+    expect(shown(controller) == Place{1U, 2U}, "the hops show the second match");
+    vim_replay(controller, "<CR>");
+    expect(caret_at(controller.frame(), 1U, 1U), "Enter applies the offset to the shown match");
+    vim_replay(controller, "gg0/");
+    type(controller, "o");
+    static_cast<void>(controller.apply_frame(app::SearchHop{VimSearchDirection::forward}));
+    const Place kept = shown(controller);
+    type(controller, "/e+1");
+    expect(shown(controller) == kept, "an offset typed after a hop keeps the shown match");
+    vim_replay(controller, "<CR>");
+    expect(caret_at(controller.frame(), kept.first, kept.second + 1U), "and Enter adds to it");
+}
+
 void verify_search_offset_hop()
 {
     verify_hop_lands("foo/", 1U, 15U);
@@ -207,6 +230,7 @@ void verify_search_offset_hop()
     verify_hop_lands("foo/s+1", 1U, 16U);
     verify_hop_lands("foo/s-1", 1U, 14U);
     verify_hop_lands("foo/+1", 2U, 1U);
+    verify_hop_across_edges();
     Editing editing;
     open_vim_document(editing, "a foo b foo c foo d\nx foo y\nz");
     auto &controller = editing.controller();

@@ -13,6 +13,9 @@ enum class VimMatchOrigin : std::uint8_t
     // 本文の先頭の前から（前向きは 1 行目の頭の当たりも折り返さずに当たる）
     before_text,
     // 本文の末尾の後ろから
-    after_text
+    after_text,
+    // from は手前の当たりの始まり（incsearch の Ctrl-G / Ctrl-T
+    // が置いた起点）。足しの分を動かさず、 from より後ろ（後ろ向きは手前）の最初の当たりに着く
+    placed
 };
 } // namespace nenenib::core

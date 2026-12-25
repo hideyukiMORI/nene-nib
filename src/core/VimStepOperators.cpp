@@ -160,13 +160,15 @@ constexpr char line_feed_byte = '\n';
 
 // 空の文字単位の範囲はレジスタを書き換えない（空行の D が実測でそう振る舞う）。ただし行末への
 // 移動と語のテキストオブジェクトの範囲を `c` が消すときは空の本文を書く（Vim の op_delete は
-// OP_DELETE だけ空行で先に返り、op_change は空を yank する・#960・#979・ADR 0050 の追補）。
+// OP_DELETE だけ空行で先に返り、op_change は空を yank する・#960・#979・ADR 0050 の追補）。0
+// バイトの文書では `c` も 書かない（Vim の op_delete は ML_EMPTY で先に返る・#2469 の実測）。
 [[nodiscard]] std::optional<VimRegister>
 register_after(const TextBuffer &text, const VimMotionRange &range, VimOperator operation)
 {
     if (range.kind == VimRegisterKind::characters && is_empty(range.range))
     {
-        if (operation == VimOperator::change && range.empty_change == VimEmptyChange::writes_empty)
+        if (operation == VimOperator::change && text.size_bytes() > 0 &&
+            range.empty_change == VimEmptyChange::writes_empty)
         {
             return VimRegister{std::string{}, VimRegisterKind::characters};
         }

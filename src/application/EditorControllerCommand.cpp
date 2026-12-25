@@ -1227,6 +1227,23 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Comma
     return std::nullopt;
 }
 
+namespace
+{
+// 検索の行の Enter の鍵。preview の起点を運ぶ（Ctrl-G / Ctrl-T が無ければキャレットと同じ・ADR 0043
+// の 決定 3）。
+[[nodiscard]] core::VimSearchPattern submitted_pattern(const core::SearchLine &line,
+                                                       const std::optional<SearchPreview> &preview)
+{
+    core::VimSearchPattern pattern{std::string(line.text()), line.direction(), std::nullopt};
+    if (preview.has_value())
+    {
+        pattern.from = preview.value().from;
+        pattern.origin = preview.value().placing;
+    }
+    return pattern;
+}
+} // namespace
+
 // 検索の確定は engine の 1 つの鍵（ADR 0032 の決定 3）。先に入力行を閉じてから送る。
 // 通常モードの「検索: 」は語を逃がした鍵で入力行を開いたまま、「行: 」は `:N` と
 // 同じ着地（ADR 0174 の決定 3・8）。
@@ -1271,11 +1288,8 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
     }
     // Vim も確定の前に入力前の画面へ戻してから本当の検索をする（ex_getln.c の
     // finish_incsearch_highlighting）。着いた先は engine の鍵のあとの follow_caret が見せる。
-    // 鍵は preview の起点を運ぶ（Ctrl-G / Ctrl-T が無ければキャレットと同じ・ADR 0043 の決定 3）。
     const auto preview = state_.search_preview();
-    const std::optional<core::TextPosition> from =
-        preview.has_value() ? std::optional{preview.value().from} : std::nullopt;
-    const core::VimSearchPattern pattern{std::string(line.text()), line.direction(), from};
+    const core::VimSearchPattern pattern = submitted_pattern(line, preview);
     close_command_input();
     if (preview.has_value())
     {
