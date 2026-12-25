@@ -118,6 +118,9 @@ void verify_link_card_paint();
 void verify_settings_panel_paint();
 // #1836 の差し戻し: 設定の面の鍵・文字・マウスの振り分け（SettingsInput の純関数・窓は作らない）。
 void verify_settings_input();
+// Vim のモードの鍵の問いの面（ADR 0210・#2476）。
+void verify_vim_keys_input();
+void verify_vim_keys_paint();
 // #1854: 意図を送った後の段の列（DeliverySteps）。
 // 設定の面を閉じる道で、変換の取り消しの段が 1 回。
 void verify_delivery_steps();

@@ -178,6 +178,7 @@ void verify_ex_address_search();
 void verify_retab_scope();
 // TabStopTests.cpp（#2463・Tab の幅と字下げの文書ごとの層）
 void verify_tab_stop_scope();
+void verify_vim_keys_question_scope();
 // BlockPanesTests.cpp（#2243・2 枠で行をまたぐ編集のもう 1 つの枠）
 void verify_block_panes_scope();
 // OrdinaryIndentTests.cpp（#2250・通常モードの Tab / Shift+Tab / Backspace の字下げ）

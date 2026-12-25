@@ -12,19 +12,21 @@ constexpr std::array<EditorOperation, 3> guide_operations{
     EditorOperation::list_files, EditorOperation::open_file, EditorOperation::list_operations};
 } // namespace
 
-GuideEntry operation_guide_entry(EditorOperation operation, EditMode mode, DisplayLanguage language)
+GuideEntry operation_guide_entry(EditorOperation operation, EditMode mode, DisplayLanguage language,
+                                 VimKeysChoice keys)
 {
     const auto &text = operation_text(operation);
     const auto name = ui_text(text.name, language);
     const auto short_name =
         text.short_name.has_value() ? ui_text(text.short_name.value(), language) : name;
     const auto body_name = operation == EditorOperation::list_operations ? short_name : name;
-    const auto chord = shown_chord(operation, mode);
+    const auto chord = shown_chord(operation, mode, keys);
     return GuideEntry{chord.has_value() ? key_chord_label(chord.value()) : std::string{}, body_name,
                       short_name};
 }
 
-OperationGuide operation_guide(GuideContext context, EditMode mode, DisplayLanguage language)
+OperationGuide operation_guide(GuideContext context, EditMode mode, DisplayLanguage language,
+                               VimKeysChoice keys)
 {
     OperationGuide result{context, {}};
     switch (context)
@@ -36,7 +38,7 @@ OperationGuide operation_guide(GuideContext context, EditMode mode, DisplayLangu
         for (std::size_t index = 0; index < guide_operations.size(); ++index)
         {
             result.entries.at(index) =
-                operation_guide_entry(guide_operations.at(index), mode, language);
+                operation_guide_entry(guide_operations.at(index), mode, language, keys);
         }
         return result;
     }

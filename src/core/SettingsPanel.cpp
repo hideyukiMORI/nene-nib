@@ -68,6 +68,7 @@ constexpr LayoutRect nowhere{0, 0, 0, 0};
     case SettingsValue::list_wide_space:
     case SettingsValue::list_space:
     case SettingsValue::expand_tab:
+    case SettingsValue::vim_keys:
         return SettingsControl::choice;
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
@@ -79,6 +80,8 @@ constexpr LayoutRect nowhere{0, 0, 0, 0};
         return SettingsControl::stepper;
     case SettingsValue::font_family:
         return SettingsControl::readonly;
+    case SettingsValue::vim_keys_list:
+        return SettingsControl::action;
     }
     std::unreachable();
 }

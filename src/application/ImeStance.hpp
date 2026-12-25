@@ -1,8 +1,7 @@
 #pragma once
 
 #include "CommandInput.hpp"
-#include "EditMode.hpp"
-#include "VimMode.hpp"
+#include "ImeMode.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -24,9 +23,10 @@ enum class ImeStance : std::uint8_t
 
 // 編集のモード・Vim のモード・開いている入力・エクスプローラーの面の焦点から構えを決める純関数
 // （ADR 0061 の決定 1）。入力があれば入力の種類が決め、無ければ面に焦点がある間は閉じたまま
-// （NORMAL と同じ・ADR 0162 の決定 4）、どれでもなければモードが決める。
-[[nodiscard]] ImeStance ime_stance_of(core::EditMode mode, core::VimMode vim_mode,
-                                      const std::optional<CommandInput> &input,
+// （NORMAL と同じ・ADR 0162 の決定 4）、どれでもなければモードが決める。Vim のモードで重なる鍵を
+// Windows の側に合わせる答え（ImeMode の keys）なら、NORMAL と VISUAL でも使う人に任せる（ADR 0210
+// の決定 3）。
+[[nodiscard]] ImeStance ime_stance_of(const ImeMode &mode, const std::optional<CommandInput> &input,
                                       bool explorer_focused);
 
 // 設定の面が開いている間の構え（#1836）。decided は ime_stance_of の値。面の探す欄に日本語も

@@ -1,8 +1,10 @@
 // #2200 の段 4: 設定の面・`:set`・`:map` で変えた値を `.nibrc` の行にも書く道（ADR 0206 の決定 8・9
 // と 段 4 の追補・D173・D175 の (1)）。ファイルには触れない（替え玉の口 ScriptedNibrc）。--nibrc が
 // 続けて回す。
+#include "AnswerVimKeys.hpp"
 #include "ChangeSetting.hpp"
 #include "CloseSettings.hpp"
+#include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorFeature.hpp"
 #include "EditorSettings.hpp"
@@ -18,12 +20,14 @@
 #include "ReadNibrc.hpp"
 #include "Scopes.hpp"
 #include "SelectAll.hpp"
+#include "SelectEditMode.hpp"
 #include "SessionEnd.hpp"
 #include "SettingsFailure.hpp"
 #include "SettingsRowView.hpp"
 #include "SettingsRows.hpp"
 #include "SettingsView.hpp"
 #include "TestSupport.hpp"
+#include "VimKeysChoice.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -468,10 +472,41 @@ void verify_tab_stop_line()
                editing.controller().text().tab_stop().columns() == 8,
            ":set ts= writes the settings and the line and releases the document");
 }
+// 重なる鍵の答え `vim_keys`（ADR 0210）は `.nibrc` にも `:set` にも名前を持たない（D158 / D186）。
+// 答えは settings.v9 だけに書き、そのとき文書の `:setlocal` の値はどちらにも混ざらない（#2463・
+// #2476 との合流）。
+void verify_vim_keys_answer()
+{
+    constexpr std::string_view lines = "set ts=4\nset so=3\n";
+    Editing editing;
+    started(editing, lines);
+    typed(editing, "setlocal ts=2");
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    expect(editing.controller().vim_keys_question_open(), "the first Vim mode asks");
+    applied(editing.controller(), app::AnswerVimKeys{core::VimKeysChoice::windows});
+    const auto saved = written_settings(editing);
+    expect(saved.vim_keys == core::VimKeysChoice::windows && saved.indent.tab_stop.columns() == 4 &&
+               editing.settings().writes() == 1 && editing.nibrc().bytes() == lines &&
+               editing.nibrc().rewrites() == 0,
+           "the answer is written to the settings and not to .nibrc");
+    typed(editing, "set vim_keys=vim");
+    expect(written_settings(editing).vim_keys == core::VimKeysChoice::windows &&
+               editing.settings().writes() == 1,
+           ":set has no name for the answer");
+
+    Editing named;
+    started(named, "set vim_keys=windows\n");
+    expect(message_of(named).find("vim_keys") != std::string::npos,
+           "a vim_keys line in .nibrc is told as a mistake");
+    applied(named.controller(), app::SelectEditMode{core::EditMode::vim});
+    expect(named.controller().vim_keys_question_open(),
+           "a vim_keys line in .nibrc answers nothing");
+}
 } // namespace
 
 void verify_nibrc_write_back_contracts()
 {
+    verify_vim_keys_answer();
     verify_setlocal_stays_in_the_document();
     verify_tab_stop_line();
     verify_retry_yields();

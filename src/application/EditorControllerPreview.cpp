@@ -183,7 +183,7 @@ images_of(const core::MarkdownDocument &document, const std::optional<core::File
            std::holds_alternative<StepContextMenu>(intent) ||
            std::holds_alternative<ChooseContextMenu>(intent) ||
            std::holds_alternative<CloseContextMenu>(intent) || detail::is_settings_intent(intent) ||
-           std::holds_alternative<ClickPreviewLink>(intent) ||
+           detail::is_vim_keys_intent(intent) || std::holds_alternative<ClickPreviewLink>(intent) ||
            std::holds_alternative<ActOnLinkCard>(intent) ||
            std::holds_alternative<ScrollPreviewTable>(intent) || passes_full_preview_window(intent);
 }

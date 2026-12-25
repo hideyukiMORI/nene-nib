@@ -885,10 +885,49 @@ enum class UiMessage : std::uint16_t
     // 設定の面の「Tab の幅」の行（#2463・settings.v9 の `tabstop`）。
     settings_tab_stop_name,
     settings_tab_stop_description,
+    // 設定の面の「Vim のモードの鍵」の 2 行（#2476・settings.v9 の `vim_keys`）。Vim と Windows の
+    // 2 つの名前は、問いの面のボタンと同じ文。
+    settings_vim_keys_name,
+    settings_vim_keys_description,
+    settings_vim_keys_vim,
+    settings_vim_keys_windows,
+    settings_vim_keys_list_name,
+    settings_vim_keys_list_description,
+    settings_vim_keys_list_open,
+    // Vim のモードを初めてオンにしたときの問いの面（#2476・ADR 0210）。表の行は
+    // core::vim_key_rows の順で、鍵の名前は key_chord_label（訳さない）。
+    vim_keys_title,
+    vim_keys_description,
+    vim_keys_column_key,
+    vim_keys_column_vim,
+    vim_keys_column_windows,
+    vim_keys_lost,
+    vim_keys_escape_asks,
+    vim_keys_escape_keeps,
+    vim_keys_ime,
+    vim_keys_cut_vim,
+    vim_keys_cut_windows,
+    vim_keys_paste_vim,
+    vim_keys_paste_windows,
+    vim_keys_all_vim,
+    vim_keys_all_windows,
+    vim_keys_redo_vim,
+    vim_keys_redo_windows,
+    vim_keys_find_vim,
+    vim_keys_find_windows,
+    vim_keys_open_vim,
+    vim_keys_open_windows,
+    vim_keys_close_vim,
+    vim_keys_close_windows,
+    vim_keys_tab_vim,
+    vim_keys_tab_windows,
+    vim_keys_ime_vim,
+    vim_keys_ime_windows,
+    notice_ime_ignored,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::settings_tab_stop_description) + 1U;
+    std::to_underlying(UiMessage::notice_ime_ignored) + 1U;
 } // namespace nenenib::core

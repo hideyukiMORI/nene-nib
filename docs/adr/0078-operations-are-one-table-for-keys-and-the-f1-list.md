@@ -152,3 +152,7 @@
 ## 追補（2026-11-22・#1942・LSP 段 S8）: 操作「言語サーバーの記録を開く」と `:LspLog`
 
 1. `EditorOperation` の最後に `open_language_server_log` を足す（`UiMessage` は名前と説明の 2 値を操作の群の最後 `operation_close_right_tabs_description` の後ろに・3 列に 1 行ずつ（操作の文は enum の頭に表の順で並ぶ決まりを `nib_tests` の UiTexts の検査が守る）・知らせ 2 値は 3 列の末尾に・読み「げんごさーばーのきろくをひらく」）。鍵は無く両方のモードの F1 の一覧に載る。ui は `runner_of` の表に 1 行と `run_open_language_server_log`（意図 `OpenLanguageServerLog` を送るだけ）。Ex の `:LspLog` も controller の同じ 1 本（`open_language_server_log`）を通る。中身は ADR 0160 の同じ日の追補。
+
+## 追補（2026-12-25・#2476）: 行のモードに `vim_windows` を足す
+
+決定 3 のモードに「Vim のモードで、重なる鍵を Windows に合わせると答えたときだけ」の `vim_windows` を足し、7 行を同じ操作の Vim の行より前に置いた。鍵を引く関数は答えを引数に取る。正本は [ADR 0210](0210-overlapping-vim-keys-follow-one-answer-through-the-key-table.md)。

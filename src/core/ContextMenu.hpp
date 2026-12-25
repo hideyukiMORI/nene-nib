@@ -11,6 +11,7 @@
 #include "EditorOperation.hpp"
 #include "LayoutRect.hpp"
 #include "TabMenuSituation.hpp"
+#include "VimKeysChoice.hpp"
 
 #include <array>
 #include <cstddef>
@@ -43,17 +44,22 @@ explorer_menu_items(bool entry) noexcept;
 
 // タブのメニューの行の右端の鍵の表示。そのモードで鍵のある操作（保存・名前を付けて保存・閉じる）
 // だけ shown_chord を key_chord_label で、ほかは空。
-[[nodiscard]] std::string tab_menu_key(EditorOperation operation, EditMode mode);
+[[nodiscard]] std::string tab_menu_key(EditorOperation operation, EditMode mode,
+                                       VimKeysChoice keys = VimKeysChoice::vim);
 
 // 行の右端の鍵の表示。通常モードと全面プレビューは通常モードの shown_chord を key_chord_label で、
 // Vim の INSERT は同じ鍵のうち INSERT で効くもの（クリップボードと全選択）、Vim の NORMAL と VISUAL
-// は 表の Vim の鍵の列。無ければ空。
-[[nodiscard]] std::string context_menu_key(EditorOperation operation, ContextMenuMode mode);
+// は 表の Vim の鍵の列。無ければ空。Vim のモードで重なる鍵を Windows の側に合わせる答えなら、その
+// 鍵がある操作はその鍵（windows_chord・ADR 0210）。
+[[nodiscard]] std::string context_menu_key(EditorOperation operation, ContextMenuMode mode,
+                                           VimKeysChoice keys = VimKeysChoice::vim);
 
 // Vim の NORMAL と VISUAL でメニューから選ぶと engine に流す鍵の列（鍵の記法）。ほかの所と、列の
-// 無い項目は空。
-[[nodiscard]] std::string_view context_menu_vim_keys(EditorOperation operation,
-                                                     ContextMenuMode mode) noexcept;
+// 無い項目は空。Windows の側に合わせる答えの「すべて選択」は、鍵の Ctrl+A と同じ字単位の VISUAL の
+// 列で、INSERT でも同じ列（先に INSERT を抜ける・ADR 0210 の決定 3）。
+[[nodiscard]] std::string_view
+context_menu_vim_keys(EditorOperation operation, ContextMenuMode mode,
+                      VimKeysChoice keys = VimKeysChoice::vim) noexcept;
 
 // F1 の一覧から選んだ操作を、Vim の鍵の列の道（メニューと同じ）へ流すか（追補 #1051）。Vim の
 // NORMAL と VISUAL で、メニューに通常モードの条件を持って載る操作（切り取り・コピー・貼り付け・

@@ -307,7 +307,7 @@ void EditorController::settle_language_answers(LspRequestKind kind)
 bool EditorController::faces_closed() const noexcept
 {
     return !state_.command_input().has_value() && !context_menu_active() &&
-           !state_.composition().has_value() && !completion_open() && !settings_open();
+           !state_.composition().has_value() && !completion_open() && !modal_open();
 }
 
 // 問いを出したときと同じ「何も待っていない」状態か。Vim は NORMAL で、オペレータ・回数・レジスタの

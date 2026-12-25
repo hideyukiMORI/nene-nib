@@ -3,6 +3,7 @@
 #include "ActOnLinkCard.hpp"
 #include "ActivateCommandChoice.hpp"
 #include "AdjustFontSize.hpp"
+#include "AnswerVimKeys.hpp"
 #include "AutosaveTick.hpp"
 #include "BeginFind.hpp"
 #include "BeginGoToLine.hpp"
@@ -27,6 +28,7 @@
 #include "CloseSettings.hpp"
 #include "CloseSettingsChoice.hpp"
 #include "CloseTab.hpp"
+#include "CloseVimKeys.hpp"
 #include "CommandText.hpp"
 #include "CommitText.hpp"
 #include "CompletionNoteTick.hpp"
@@ -46,6 +48,7 @@
 #include "FilterSettings.hpp"
 #include "FirstFramePresented.hpp"
 #include "FocusSettingsRow.hpp"
+#include "FocusVimKeysAnswer.hpp"
 #include "HistoryAction.hpp"
 #include "HoldText.hpp"
 #include "HoverExplorer.hpp"
@@ -117,6 +120,7 @@
 #include "ScrollSettings.hpp"
 #include "ScrollSettingsChoice.hpp"
 #include "ScrollTabs.hpp"
+#include "ScrollVimKeys.hpp"
 #include "SearchHop.hpp"
 #include "SelectAll.hpp"
 #include "SelectDisplay.hpp"
@@ -192,5 +196,6 @@ using EditorIntent = std::variant<
     IdlePlayTick, WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu,
     ToggleComment, RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent,
     OpenSnippetFolder, ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen,
-    CompletionNoteTick, ReadNibrc, DragTab, OpenCustomization, NibrcCheckTick, OpenNibrcLine>;
+    CompletionNoteTick, ReadNibrc, DragTab, OpenCustomization, NibrcCheckTick, OpenNibrcLine,
+    AnswerVimKeys, FocusVimKeysAnswer, ScrollVimKeys, CloseVimKeys>;
 } // namespace nenenib::application

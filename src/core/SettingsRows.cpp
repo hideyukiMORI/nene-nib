@@ -27,6 +27,7 @@
 #include "ThemeChoice.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
+#include "VimKeysChoice.hpp"
 
 #include <algorithm>
 #include <array>
@@ -86,6 +87,15 @@ constexpr std::size_t indent_width_highest = 16;
 [[nodiscard]] UiMessage expand_tab_title(bool spaces) noexcept
 {
     return spaces ? UiMessage::settings_expand_tab_spaces : UiMessage::settings_expand_tab_tabs;
+}
+
+// Vim のモードの鍵の「Vim → Windows」（問いの面のボタンの順）と名前。
+constexpr std::array<VimKeysChoice, 2> vim_keys_order{VimKeysChoice::vim, VimKeysChoice::windows};
+
+[[nodiscard]] UiMessage vim_keys_title_of(VimKeysChoice choice) noexcept
+{
+    return follows_windows_keys(choice) ? UiMessage::settings_vim_keys_windows
+                                        : UiMessage::settings_vim_keys_vim;
 }
 
 [[nodiscard]] std::size_t indent_width_stepped(std::size_t width, bool forward) noexcept
@@ -148,6 +158,8 @@ template <typename Settings>
     case SettingsValue::shift_width:
     case SettingsValue::expand_tab:
     case SettingsValue::tab_stop:
+    case SettingsValue::vim_keys:
+    case SettingsValue::vim_keys_list:
         return nullptr;
     }
     std::unreachable();
@@ -213,6 +225,10 @@ template <typename Settings>
         return UiMessage::settings_tab_stop_name;
     case SettingsValue::expand_tab:
         return UiMessage::settings_expand_tab_name;
+    case SettingsValue::vim_keys:
+        return UiMessage::settings_vim_keys_name;
+    case SettingsValue::vim_keys_list:
+        return UiMessage::settings_vim_keys_list_name;
     }
     std::unreachable();
 }
@@ -259,6 +275,10 @@ template <typename Settings>
         return UiMessage::settings_tab_stop_description;
     case SettingsValue::expand_tab:
         return UiMessage::settings_expand_tab_description;
+    case SettingsValue::vim_keys:
+        return UiMessage::settings_vim_keys_description;
+    case SettingsValue::vim_keys_list:
+        return UiMessage::settings_vim_keys_list_description;
     }
     std::unreachable();
 }
@@ -305,6 +325,10 @@ template <typename Settings>
         return "tabstop";
     case SettingsValue::expand_tab:
         return "expandtab";
+    // `:set` の名前は持たない（Vim に無い名前を足さない・D158）。
+    case SettingsValue::vim_keys:
+    case SettingsValue::vim_keys_list:
+        return {};
     }
     std::unreachable();
 }
@@ -607,6 +631,10 @@ std::string settings_value_text(const EditorSettings &settings, SettingsValue va
         return std::to_string(settings.indent.tab_stop.columns());
     case SettingsValue::expand_tab:
         return std::string(ui_text(expand_tab_title(settings.indent.expand_tab), language));
+    case SettingsValue::vim_keys:
+        return std::string(ui_text(vim_keys_title_of(settings.vim_keys), language));
+    case SettingsValue::vim_keys_list:
+        return std::string(ui_text(UiMessage::settings_vim_keys_list_open, language));
     }
     std::unreachable();
 }
@@ -645,6 +673,18 @@ namespace
         return settings;
     }
     settings.indent.expand_tab = cycled(expand_tab_order, settings.indent.expand_tab, forward);
+    return settings;
+}
+
+// まだ答えていなければ、効いている側（Vim）から送る（ADR 0210 の決定
+// 7）。「一覧」の行は同じ表の面を 開くだけで（controller が先に受ける）、値を変えない。
+[[nodiscard]] EditorSettings vim_keys_value_stepped(EditorSettings settings, SettingsValue value,
+                                                    bool forward)
+{
+    if (value == SettingsValue::vim_keys)
+    {
+        settings.vim_keys = cycled(vim_keys_order, vim_keys_in_force(settings.vim_keys), forward);
+    }
     return settings;
 }
 } // namespace
@@ -694,7 +734,6 @@ EditorSettings settings_value_stepped(EditorSettings settings, SettingsValue val
         settings.pane_resize_step = pane_resize_step_stepped(settings.pane_resize_step, forward);
         return settings;
     case SettingsValue::pane_resize_step_vim:
-        // 2 つの選択肢なので、どちらの向きに送っても反対へ。
         settings.pane_resize_step_vim =
             cycled(pane_resize_step_vim_order, settings.pane_resize_step_vim, forward);
         return settings;
@@ -707,6 +746,9 @@ EditorSettings settings_value_stepped(EditorSettings settings, SettingsValue val
     case SettingsValue::expand_tab:
     case SettingsValue::tab_stop:
         return indent_value_stepped(std::move(settings), value, forward);
+    case SettingsValue::vim_keys:
+    case SettingsValue::vim_keys_list:
+        return vim_keys_value_stepped(std::move(settings), value, forward);
     }
     std::unreachable();
 }
@@ -742,6 +784,8 @@ std::size_t settings_choice_count(const EditorSettings &settings, SettingsValue 
         return list_space_order.size();
     case SettingsValue::expand_tab:
         return expand_tab_order.size();
+    case SettingsValue::vim_keys:
+        return vim_keys_order.size();
     // 段の上下と読むだけの欄は一覧を持たない。
     case SettingsValue::font_family:
     case SettingsValue::font_size:
@@ -751,6 +795,7 @@ std::size_t settings_choice_count(const EditorSettings &settings, SettingsValue 
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
     case SettingsValue::tab_stop:
+    case SettingsValue::vim_keys_list:
         return 0;
     }
     std::unreachable();
@@ -787,6 +832,8 @@ std::optional<std::size_t> settings_choice_position(const EditorSettings &settin
         return position_in(list_space_order, settings.list_space);
     case SettingsValue::expand_tab:
         return position_in(expand_tab_order, settings.indent.expand_tab);
+    case SettingsValue::vim_keys:
+        return position_in(vim_keys_order, vim_keys_in_force(settings.vim_keys));
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
@@ -795,6 +842,7 @@ std::optional<std::size_t> settings_choice_position(const EditorSettings &settin
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
     case SettingsValue::tab_stop:
+    case SettingsValue::vim_keys_list:
         return std::nullopt;
     }
     std::unreachable();
@@ -847,6 +895,9 @@ EditorSettings settings_choice_applied(EditorSettings settings, SettingsValue va
         settings.indent.expand_tab =
             value_at(expand_tab_order, position, settings.indent.expand_tab);
         return settings;
+    case SettingsValue::vim_keys:
+        settings.vim_keys = value_at(vim_keys_order, position, settings.vim_keys);
+        return settings;
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
@@ -855,6 +906,7 @@ EditorSettings settings_choice_applied(EditorSettings settings, SettingsValue va
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
     case SettingsValue::tab_stop:
+    case SettingsValue::vim_keys_list:
         return settings;
     }
     std::unreachable();
@@ -899,6 +951,9 @@ std::vector<std::string> settings_choice_texts(const EditorSettings &settings, S
     case SettingsValue::expand_tab:
         return texts_of(expand_tab_order,
                         [&said](bool spaces) { return said(expand_tab_title(spaces)); });
+    case SettingsValue::vim_keys:
+        return texts_of(vim_keys_order,
+                        [&said](VimKeysChoice choice) { return said(vim_keys_title_of(choice)); });
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
@@ -907,6 +962,7 @@ std::vector<std::string> settings_choice_texts(const EditorSettings &settings, S
     case SettingsValue::pane_resize_step:
     case SettingsValue::shift_width:
     case SettingsValue::tab_stop:
+    case SettingsValue::vim_keys_list:
         return {};
     }
     std::unreachable();

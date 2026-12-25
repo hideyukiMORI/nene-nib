@@ -495,10 +495,10 @@ namespace
 {
     if (listed_vim_routed(operation, mode.menu))
     {
-        const auto keys = context_menu_vim_keys(operation, mode.menu);
-        return keys.empty() ? std::nullopt : std::optional{std::string(keys)};
+        const auto keys = context_menu_key(operation, mode.menu, mode.keys);
+        return keys.empty() ? std::nullopt : std::optional{keys};
     }
-    const auto chord = shown_chord(operation, mode.edit);
+    const auto chord = shown_chord(operation, mode.edit, mode.keys);
     return chord.has_value() ? key_chord_label(chord.value()) : std::string{};
 }
 } // namespace

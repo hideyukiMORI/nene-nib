@@ -104,7 +104,7 @@ void EditorController::settle_idle_play_before(const EditorIntent &intent)
 // がオンでも数えない （決定 7.1 の「3 つともオフなら始めない」をタイマーの頼みごと外す・段 2）。
 bool EditorController::idle_play_ground() const noexcept
 {
-    return !command_palette_active() && !settings_open() && !context_menu_.has_value() &&
+    return !command_palette_active() && !modal_open() && !context_menu_.has_value() &&
            state_.split().layout == core::SplitLayout::none &&
            core::feature_enabled(state_.settings(), core::EditorFeature::idle_play) &&
            core::idle_play_any_kind(state_.settings());
