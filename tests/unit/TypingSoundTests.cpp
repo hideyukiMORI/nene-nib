@@ -754,7 +754,7 @@ void verify_absent_build()
                editing.typing_sound().rested() == 0,
            "a build without sounds prepares, plays and rests nothing");
     set_option(editing, "set notypewriter");
-    expect(message_of(editing) == "notypewriter", "turning it off is the plain answer");
+    expect(message_of(editing) == "typewriter=off", "turning it off is the plain answer");
 }
 
 void verify_introduction()
@@ -762,7 +762,7 @@ void verify_introduction()
     Editing editing;
     applied(editing.controller(), app::FirstFramePresented{});
     set_option(editing, "set typewriter");
-    expect(message_of(editing) == "typewriter" &&
+    expect(message_of(editing) == "typewriter=on" &&
                editing.typing_sound().prepared() == std::vector{TypingSoundKind::portable},
            "turning the sound on prepares it");
     sounds_arrive(editing, TypingSoundState::ready);
