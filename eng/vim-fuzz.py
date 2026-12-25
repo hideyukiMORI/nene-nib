@@ -1248,10 +1248,9 @@ def from_fixtures(args: argparse.Namespace) -> int:
     margined = [f for f in windows if scrolloff_of(f) > 0][:args.from_fixtures]
     windowed = flat + margined
     measured = [ORACLE.measure(work, fixture) for fixture in plain]
-    for fixture in set_only + windowed:
-        answer = ORACLE.measure(work, fixture)
-        answer["settings"] = ORACLE.replayed_settings(fixture["settings"])
-        measured.append(answer)
+    # viewport の fixture は `settings` の欄を持たないことがある（余白 0・#1745）。欄を読むのは oracle の
+    # 1 か所に任せる。
+    measured += [ORACLE.measured_record(work, fixture) for fixture in set_only + windowed]
     results = replay(args.replay, work, measured)
     counts = Counter(result["status"] for result in results.values())
     for name, result in results.items():
