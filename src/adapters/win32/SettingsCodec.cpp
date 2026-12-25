@@ -895,11 +895,11 @@ later_on_from(const std::optional<std::string_view> &text, bool &value)
 }
 
 // 'tabstop'（Vim と同じ 1〜9999・#2457）。
-[[nodiscard]] std::optional<std::size_t> tab_stop_of(std::string_view text) noexcept
+[[nodiscard]] std::optional<core::TabStop> tab_stop_of(std::string_view text) noexcept
 {
-    const auto value = decimal_of(text, static_cast<std::int64_t>(core::tab_stop_lowest),
-                                  static_cast<std::int64_t>(core::tab_stop_highest));
-    return value.has_value() ? std::optional{static_cast<std::size_t>(value.value())}
+    const auto value = decimal_of(text, static_cast<std::int64_t>(core::TabStop::lowest),
+                                  static_cast<std::int64_t>(core::TabStop::highest));
+    return value.has_value() ? core::TabStop::of(static_cast<std::size_t>(value.value()))
                              : std::nullopt;
 }
 
@@ -929,7 +929,7 @@ later_on_from(const std::optional<std::string_view> &text, bool &value)
     case SettingsVersion::v9:
         break;
     }
-    const auto tab = later_value_from(fields.tabstop, settings.tab_stop, tab_stop_of);
+    const auto tab = later_value_from(fields.tabstop, settings.indent.tab_stop, tab_stop_of);
     const auto keys =
         later_value_from(fields.vim_keys, settings.vim_keys, core::vim_keys_choice_named);
     if (!tab || !keys)
@@ -1064,7 +1064,7 @@ validated(const SettingsFields &fields, SettingsVersion version, const core::The
         switch_text(settings.indent.shift_round), settings.indent.soft_tab_stop,
         switch_text(settings.indent.smart_indent), settings.whichwrap,
         settings.clipboard_unnamed ? std::string_view{"unnamed"} : std::string_view{},
-        settings.tab_stop, core::vim_keys_choice_name(settings.vim_keys));
+        settings.indent.tab_stop.columns(), core::vim_keys_choice_name(settings.vim_keys));
 }
 
 // `lsp.<language>.command=<値>` の行を言語の名前の順に（固定の鍵の後ろ）。

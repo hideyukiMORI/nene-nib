@@ -369,7 +369,7 @@ using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
     const core::Offset caret = state.selection().caret;
     const core::Offset line_start = text.line_start(text.line_containing(caret));
     const std::string base = emmet_base_indent(text, line_start, caret);
-    const core::VimIndent &indent = state.vim_indent();
+    const core::VimIndent indent = state.vim_indent();
     const std::string unit = core::vim_indent_text(core::vim_shift_columns(indent), indent);
     auto expansion = core::emmet_expanded(
         core::EmmetRequest{std::string_view{window.second}.substr(claim.abbreviation), syntax, unit,

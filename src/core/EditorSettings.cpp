@@ -28,7 +28,7 @@ bool same_settings(const EditorSettings &left, const EditorSettings &right) noex
            left.list_tab == right.list_tab && left.list_wide_space == right.list_wide_space &&
            left.list_space == right.list_space && left.indent == right.indent &&
            left.whichwrap == right.whichwrap && left.clipboard_unnamed == right.clipboard_unnamed &&
-           left.tab_stop == right.tab_stop && left.vim_keys == right.vim_keys;
+           left.vim_keys == right.vim_keys;
 }
 
 VimPatternCase search_case(const EditorSettings &settings) noexcept

@@ -259,8 +259,31 @@ bool EditorState::vim_eol() const noexcept
     return vim_eol_.up;
 }
 
+bool EditorState::fit_tab_stop()
+{
+    const core::TabStop stop = vim_indent().tab_stop;
+    if (text_.tab_stop() == stop)
+    {
+        return false;
+    }
+    text_ = text_.with_tab_stop(stop);
+    return true;
+}
+
+DocumentState EditorState::fitted(DocumentState bundle) const
+{
+    const core::TabStop stop =
+        core::indent_for(settings_->indent, bundle.document.indent_override).tab_stop;
+    if (!(bundle.text.tab_stop() == stop))
+    {
+        bundle.text = bundle.text.with_tab_stop(stop);
+    }
+    return bundle;
+}
+
 void EditorState::refresh_vim_text(bool text_changed)
 {
+    text_changed = fit_tab_stop() || text_changed;
     const std::size_t cut =
         mode_ == core::EditMode::vim && vim_eol_.up ? text_.final_line_break_bytes() : 0;
     if (cut == 0)
@@ -374,8 +397,32 @@ EditorState EditorState::with_settings(core::EditorSettings settings) const
     // 置く（ADR 0196 と ADR 0051 の 2026-12-09 の追補）。engine は読むだけ。
     next.vim_which_wrap_flags_ = core::vim_which_wrap_of(settings.whichwrap);
     next.vim_.clipboard_unnamed = settings.clipboard_unnamed;
+    const bool restopped = !(settings.indent.tab_stop == settings_->indent.tab_stop);
     next.settings_ = std::make_shared<const core::EditorSettings>(std::move(settings));
+    next.refresh_vim_text(false);
+    if (restopped)
+    {
+        next.refit_parked();
+    }
     return next;
+}
+
+void EditorState::refit_parked()
+{
+    for (ParkedTab &tab : parked_)
+    {
+        const auto bundle = loaded_bundle(tab);
+        if (!bundle.has_value())
+        {
+            continue;
+        }
+        const core::TabStop stop =
+            core::indent_for(settings_->indent, bundle.value()->document.indent_override).tab_stop;
+        if (!(bundle.value()->text.tab_stop() == stop))
+        {
+            tab = std::make_shared<const DocumentState>(fitted(*bundle.value()));
+        }
+    }
 }
 
 EditorState EditorState::with_settings_failure(std::optional<SettingsIssue> failure) const
@@ -412,9 +459,17 @@ EditorState EditorState::with_display_language(core::DisplayLanguage language) c
     return next;
 }
 
-const core::VimIndent &EditorState::vim_indent() const noexcept
+core::VimIndent EditorState::vim_indent() const noexcept
 {
-    return settings_->indent;
+    return core::indent_for(settings_->indent, document_.indent_override);
+}
+
+EditorState EditorState::with_indent_override(core::IndentOverride local) const
+{
+    EditorState next(*this);
+    next.document_.indent_override = local;
+    next.refresh_vim_text(false);
+    return next;
 }
 
 const std::string &EditorState::vim_whichwrap() const noexcept
@@ -709,6 +764,7 @@ EditorState EditorState::with_document(Document document) &&
         language_ = language_of(document);
     }
     document_ = std::move(document);
+    refresh_vim_text(false);
     return std::move(*this);
 }
 
@@ -910,6 +966,7 @@ EditorState EditorState::with_parked_saved(std::size_t position, Document saved)
     bundle.view = DocumentView{core::tab_title_for(saved.path, save_state, display_language_),
                                saved.path, saved.encoding, save_state, std::nullopt};
     bundle.document = std::move(saved);
+    bundle = fitted(std::move(bundle));
     EditorState next(*this);
     next.parked_.at(parked_index_of(position)) =
         std::make_shared<const DocumentState>(std::move(bundle));
@@ -1044,7 +1101,8 @@ EditorState EditorState::with_appended(std::vector<DocumentState> documents) con
     for (DocumentState &document : documents)
     {
         next.recency_ = core::tab_recency_opened(next.recency_, next.tab_count());
-        next.parked_.emplace_back(std::make_shared<const DocumentState>(std::move(document)));
+        next.parked_.emplace_back(
+            std::make_shared<const DocumentState>(fitted(std::move(document))));
         next.autosave_ids_.push_back(AutosaveId{next.next_autosave_id_++});
     }
     next.recency_ = core::tab_recency_touched(next.recency_, active_);
@@ -1059,7 +1117,7 @@ EditorState EditorState::with_loaded(std::size_t position, DocumentState bundle)
     }
     EditorState next(*this);
     next.parked_.at(parked_index_of(position)) =
-        std::make_shared<const DocumentState>(std::move(bundle));
+        std::make_shared<const DocumentState>(fitted(std::move(bundle)));
     return next;
 }
 

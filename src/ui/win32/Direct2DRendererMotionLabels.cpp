@@ -161,7 +161,7 @@ void Direct2DRenderer::draw_label_pass(const application::EditorFrame &frame, co
         {
             continue;
         }
-        const auto text = layout_of(line.display.text, body, frame.settings, line.window);
+        const auto text = layout_of(line.display.text, body, frame.settings, line);
         if (text)
         {
             draw_line_labels(frame, text.Get(), line_area(body, line), line);
@@ -185,7 +185,7 @@ void Direct2DRenderer::draw_pass_caret(const application::EditorFrame &frame, co
         {
             continue;
         }
-        const auto text = layout_of(line.display.text, pane.body, frame.settings, line.window);
+        const auto text = layout_of(line.display.text, pane.body, frame.settings, line);
         if (text)
         {
             draw_caret(frame, text.Get(), line_area(pane.body, line), line);

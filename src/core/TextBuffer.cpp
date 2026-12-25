@@ -352,6 +352,7 @@ TextBuffer TextBuffer::replaced(Offset begin, Offset end, std::string_view text)
     TextBuffer result(original_, original_newlines_, columns_, std::move(next), ending_);
     result.add_ = std::move(add);
     result.add_fill_ = fill;
+    result.tab_stop_ = tab_stop_;
     // 索引を持つ本文だけが、触れた塊を作り直して後ろの塊を要約から足す（ADR 0140 の決定 4）。
     if (columns_ != nullptr)
     {
@@ -415,6 +416,27 @@ TextBuffer TextBuffer::with_line_ending(LineEnding ending) const
     TextBuffer next(*this);
     next.ending_ = ending;
     return next;
+}
+
+TabStop TextBuffer::tab_stop() const noexcept
+{
+    return tab_stop_;
+}
+
+TextBuffer TextBuffer::with_tab_stop(TabStop stop) const
+{
+    TextBuffer next(*this);
+    if (stop == tab_stop_)
+    {
+        return next;
+    }
+    next.tab_stop_ = stop;
+    if (columns_ == nullptr)
+    {
+        return next;
+    }
+    next.columns_ = nullptr;
+    return next.with_virtual_columns();
 }
 
 std::size_t TextBuffer::size_bytes() const noexcept

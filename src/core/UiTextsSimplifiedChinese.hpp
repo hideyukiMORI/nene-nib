@@ -792,5 +792,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::status_zen_line, "第 {0} 行"},
     {UiMessage::status_zen_characters, "{0} 字"},
     {UiMessage::notice_same_file_open, "此文件已以 {0} 打开"},
+    {UiMessage::settings_tab_stop_name, "制表符宽度"},
+    {UiMessage::settings_tab_stop_description,
+     "制表符在屏幕上展开为多少列，所有模式都有效（:set tabstop）"},
 }};
 } // namespace nenenib::core

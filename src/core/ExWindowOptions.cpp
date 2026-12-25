@@ -16,6 +16,8 @@ namespace nenenib::core::detail
 {
 namespace
 {
+constexpr std::string_view shift_width_name = "shiftwidth";
+
 // `wrapscan` `nowrapscan`（#1561）。incsearch と同じく保存しない Vim の状態で、文言は
 // `wrapscan=on` の形。wrapscan の形でなければ値なし。
 [[nodiscard]] std::optional<ExResult> wrapscan_option(std::string_view option)
@@ -44,30 +46,74 @@ namespace
     return result;
 }
 
+// 字下げの項目 change（値を持つ項目だけ）を命令の層で置いた答え（#2463）。message
+// は知らせの文。`:set` は設定の既定を変えて今の文書の上書きを外し、`:setlocal` は上書きだけ、
+// `:setglobal` は既定だけを変える。
+[[nodiscard]] ExResult placed_indent(std::string_view message, const ExWindowState &window,
+                                     const IndentOverride &change)
+{
+    ExResult result{std::nullopt, std::nullopt, std::nullopt, DisplayText::parse(message).value()};
+    switch (window.set_scope)
+    {
+    case ExSetScope::both:
+        result.indent = indent_for(window.indent, change);
+        result.local_indent = override_released(window.local_indent, change);
+        break;
+    case ExSetScope::document:
+        result.local_indent = overridden_with(window.local_indent, change);
+        break;
+    case ExSetScope::standard:
+        result.indent = indent_for(window.indent, change);
+        break;
+    }
+    return result;
+}
+
+// `<name>=<値>` の値。名前が違うか、数でなければ値なし。
+[[nodiscard]] std::optional<std::size_t> named_number(std::string_view option,
+                                                      std::string_view name) noexcept
+{
+    if (!option.starts_with(name) || !option.substr(name.size()).starts_with('='))
+    {
+        return std::nullopt;
+    }
+    return number_value(option.substr(name.size() + 1))
+        .transform([](auto value) { return static_cast<std::size_t>(value); });
+}
+
+// 文書ごとの層を持つ字下げの項目のうち、`shiftwidth=N` `tabstop=N` `(no)expandtab`。
+[[nodiscard]] std::optional<IndentOverride> local_indent_change(std::string_view option) noexcept
+{
+    IndentOverride change;
+    if (option == "expandtab" || option == "noexpandtab")
+    {
+        change.expand_tab = option == "expandtab";
+        return change;
+    }
+    change.shift_width = named_number(option, shift_width_name);
+    change.tab_stop = named_number(option, tab_stop_option_name).and_then(TabStop::of);
+    if (!change.shift_width.has_value() && !change.tab_stop.has_value())
+    {
+        return std::nullopt;
+    }
+    return change;
+}
+
 // 字下げの値（ADR 0196 の段 1）。文言は `set wrap` と同じ `name=on` の形と、数は問いと同じ
 // `shiftwidth=N`。字下げの形でなければ値なし。
 [[nodiscard]] std::optional<ExResult> indent_option(std::string_view option,
                                                     const ExWindowState &window)
 {
+    if (const auto change = local_indent_change(option))
+    {
+        const auto &expand = change.value().expand_tab;
+        return placed_indent(expand.has_value() ? switch_message("expandtab", expand.value()).text()
+                                                : option,
+                             window, change.value());
+    }
     VimIndent indent = window.indent;
     std::string message;
-    constexpr std::string_view width_head = "shiftwidth=";
-    if (option.starts_with(width_head))
-    {
-        const auto width = number_value(option.substr(width_head.size()));
-        if (!width.has_value())
-        {
-            return std::nullopt;
-        }
-        indent.shift_width = static_cast<std::size_t>(width.value());
-        message = std::string(option);
-    }
-    else if (option == "expandtab" || option == "noexpandtab")
-    {
-        indent.expand_tab = option == "expandtab";
-        message = std::string(switch_message("expandtab", indent.expand_tab).text());
-    }
-    else if (option == "shiftround" || option == "noshiftround")
+    if (option == "shiftround" || option == "noshiftround")
     {
         indent.shift_round = option == "shiftround";
         message = std::string(switch_message("shiftround", indent.shift_round).text());
@@ -156,7 +202,7 @@ using SoftTabWanted = std::optional<std::optional<std::int64_t>>;
         return std::nullopt;
     }
     const std::string_view rest = option.substr(soft_tab_name.size());
-    VimIndent indent = window.indent;
+    std::int32_t stop = ex_read_indent(window).soft_tab_stop;
     const bool asking = rest.empty() || rest == "?";
     if (!asking)
     {
@@ -165,16 +211,16 @@ using SoftTabWanted = std::optional<std::optional<std::int64_t>>;
         {
             return std::nullopt;
         }
-        indent.soft_tab_stop = static_cast<std::int32_t>(value.value());
+        stop = static_cast<std::int32_t>(value.value());
     }
-    const std::string message =
-        std::string(soft_tab_name) + "=" + std::to_string(indent.soft_tab_stop);
-    ExResult result{std::nullopt, std::nullopt, std::nullopt, DisplayText::parse(message).value()};
+    const std::string message = std::string(soft_tab_name) + "=" + std::to_string(stop);
     if (!asking)
     {
-        result.indent = indent;
+        IndentOverride change;
+        change.soft_tab_stop = stop;
+        return placed_indent(message, window, change);
     }
-    return result;
+    return ExResult{std::nullopt, std::nullopt, std::nullopt, DisplayText::parse(message).value()};
 }
 
 // `restorewindow` `norestorewindow`（ADR 0199 の決定 10）。wrapscan と同じ `restorewindow=on` の
@@ -225,8 +271,10 @@ soft_tab_rewritten(std::string_view option, const ExWindowState &window)
     {
         return std::nullopt;
     }
-    const auto wanted =
-        soft_tab_wanted(option.substr(soft_tab_name.size()), window.indent.soft_tab_stop);
+    // `sts<` は大域の値（設定の既定）を置く形なので、今の値の代わりに既定を渡す。
+    const std::string_view rest = option.substr(soft_tab_name.size());
+    const auto wanted = soft_tab_wanted(rest, rest == "<" ? window.indent.soft_tab_stop
+                                                          : ex_read_indent(window).soft_tab_stop);
     if (!wanted.has_value())
     {
         return std::nullopt;
@@ -240,25 +288,49 @@ soft_tab_rewritten(std::string_view option, const ExWindowState &window)
     return std::string(soft_tab_name) + "=" + std::to_string(value.value());
 }
 
-std::expected<ExResult, ExEvaluationFailure> shift_width_refusal(std::string_view option,
-                                                                 const ExWindowState &window,
-                                                                 ExEvaluationFailure failure)
+VimIndent ex_read_indent(const ExWindowState &window) noexcept
 {
-    constexpr std::string_view name = "shiftwidth";
+    switch (window.set_scope)
+    {
+    case ExSetScope::standard:
+        return window.indent;
+    case ExSetScope::both:
+    case ExSetScope::document:
+        break;
+    }
+    return indent_for(window.indent, window.local_indent);
+}
+
+std::expected<ExResult, ExEvaluationFailure> indent_width_refusal(std::string_view option,
+                                                                  const ExWindowState &window,
+                                                                  ExEvaluationFailure failure)
+{
     const std::size_t equals = option.find('=');
     const std::string_view head = option.substr(0, equals);
-    const bool named =
-        head == name || (head.size() == name.size() + 1 && head.starts_with(name) &&
-                         (head.back() == '+' || head.back() == '-' || head.back() == '^'));
-    if (equals == std::string_view::npos || !named || !numeric_text(option.substr(equals + 1)))
+    const auto named = [head](std::string_view name)
+    {
+        return head == name || (head.size() == name.size() + 1 && head.starts_with(name) &&
+                                (head.back() == '+' || head.back() == '-' || head.back() == '^'));
+    };
+    const bool tabs = named(tab_stop_option_name);
+    if (equals == std::string_view::npos || (!tabs && !named(shift_width_name)) ||
+        !numeric_text(option.substr(equals + 1)))
     {
         return std::unexpected(failure);
     }
-    VimIndent indent = window.indent;
-    indent.shift_width = vim_tab_stop;
-    ExResult result{std::nullopt, std::nullopt, std::nullopt,
-                    DisplayText::parse("shiftwidth=" + std::to_string(vim_tab_stop)).value()};
-    result.indent = indent;
+    const TabStop stop = tabs ? TabStop::standard() : ex_read_indent(window).tab_stop;
+    IndentOverride change;
+    if (tabs)
+    {
+        change.tab_stop = stop;
+    }
+    else
+    {
+        change.shift_width = stop.columns();
+    }
+    ExResult result = placed_indent(std::string(tabs ? tab_stop_option_name : shift_width_name) +
+                                        "=" + std::to_string(stop.columns()),
+                                    window, change);
     result.stopped = failure;
     return result;
 }

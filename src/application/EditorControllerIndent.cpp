@@ -125,7 +125,7 @@ void EditorController::accept(const ShiftIndent &intent)
 // 行の枝）。入れた後の文書が上限を超えるなら本文を変えずに知らせる。
 void EditorController::type_indent_tab()
 {
-    const core::VimIndent &indent = state_.vim_indent();
+    const core::VimIndent indent = state_.vim_indent();
     if (!indent.expand_tab)
     {
         accept(InsertText{std::string("\t")});
@@ -198,7 +198,7 @@ void EditorController::shift_selected_lines(core::IndentShift shift)
 
 std::optional<core::OffsetRange> EditorController::indent_erase_range() const
 {
-    const core::VimIndent &indent = state_.vim_indent();
+    const core::VimIndent indent = state_.vim_indent();
     if (state_.mode() != core::EditMode::ordinary || !indent.expand_tab ||
         core::has_selection(state_.selection()) || keeps_plain_indent_keys())
     {

@@ -117,7 +117,7 @@ void check_boxes(std::string_view family, std::string_view text,
         unmeasured("the invisible marks need a DirectWrite body layout with kept glyphs");
         return;
     }
-    const auto stop = layouts.tab_stop_width(nenenib::core::DisplayForm::text);
+    const auto stop = layouts.tab_stop_width(nenenib::core::DisplayForm::text, request.tab_stop);
     std::vector<win32::InvisibleMark> unresolved;
     const auto boxes = win32::invisible_boxes(
         entry->glyphs, marks,

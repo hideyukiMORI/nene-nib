@@ -250,7 +250,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/NibrcStartupTests.cpp
     tests/unit/NibrcDiagnosticsTests.cpp
     tests/unit/UiLanguageTests.cpp
-    tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/ExLinePlacesTests.cpp tests/unit/ExSortTests.cpp tests/unit/RetabTests.cpp tests/unit/BlockPanesTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
+    tests/unit/FindReplaceTests.cpp tests/unit/ExSubstituteTests.cpp tests/unit/SubstituteConfirmTests.cpp tests/unit/ExLinesTests.cpp tests/unit/ExLinePlacesTests.cpp tests/unit/ExSortTests.cpp tests/unit/RetabTests.cpp tests/unit/TabStopTests.cpp tests/unit/BlockPanesTests.cpp tests/unit/OrdinaryIndentTests.cpp tests/unit/MatchParenTests.cpp tests/unit/MinimapTests.cpp
     tests/unit/MinimapPropertyTests.cpp tests/unit/MinimapPointerTests.cpp
     tests/unit/FeatureCostsTests.cpp tests/unit/CaretMotionTests.cpp tests/unit/CaretSparkTests.cpp tests/unit/IdlePlayTests.cpp tests/unit/IndentGuideTests.cpp tests/unit/IndentGuidePathTests.cpp tests/unit/InvisiblesTests.cpp tests/unit/BracketColorsTests.cpp tests/unit/OutsideChangesTests.cpp tests/unit/OutsideChecksTests.cpp tests/unit/ReloadSpanPropertyTests.cpp tests/unit/GhostTextTests.cpp tests/unit/GhostTextCasesTests.cpp tests/unit/QuickSuggestTests.cpp tests/unit/CompletionFuzzyTests.cpp tests/unit/CompletionKindTests.cpp tests/unit/SettingsModalTests.cpp tests/unit/SettingsPanelTests.cpp tests/unit/SettingsChoiceTests.cpp
     tests/unit/GuideTests.cpp tests/unit/ShowCommandTests.cpp

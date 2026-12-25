@@ -5,6 +5,7 @@
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
 #include "IndentGuide.hpp"
+#include "IndentOverride.hpp"
 #include "IndentUnit.hpp"
 #include "Language.hpp"
 #include "LanguageTable.hpp"
@@ -52,6 +53,11 @@ struct Document
     // 比べだけ。書くのは opened_record・saved_document・stamped_as・reloaded_as と、名前の変更
     // （EditorState::with_paths_moved）だけ。
     std::optional<FileIdentity> identity = std::nullopt;
+    // 字下げの文書ごとの上書き（`:setlocal`・`:retab N`・#2463・ADR 0196 の 2026-12-24 の追補）。
+    // 効く値は core::indent_for
+    // が設定の既定と合わせて決める。保存・読み直し・タブの切り替えで保ち、
+    // 設定・タブの一覧・自動退避には書かない。
+    core::IndentOverride indent_override{};
 };
 // saved_position は保存時点の EditHistory::content_position（本文を変えたと
 // 数える単位の数・ADR 0181 の決定 4）。履歴の位置ではないので、本文を変えない
@@ -131,7 +137,8 @@ struct Document
                     document.indent_unit,
                     std::nullopt,
                     DiskState::agreed,
-                    same_spelling ? document.identity : std::nullopt};
+                    same_spelling ? document.identity : std::nullopt,
+                    document.indent_override};
 }
 
 // ファイルと合った文書に、そのときの印を添える（ADR 0202 の決定 1・保存の後）。実体の名前は
@@ -155,10 +162,17 @@ struct Document
                                                 core::TextEncoding encoding, std::size_t position,
                                                 std::optional<FileStamp> stamp)
 {
-    return Document{document.path,        encoding,     position,
-                    std::nullopt,         std::nullopt, std::nullopt,
-                    document.indent_unit, stamp,        DiskState::agreed,
-                    document.identity};
+    return Document{document.path,
+                    encoding,
+                    position,
+                    std::nullopt,
+                    std::nullopt,
+                    std::nullopt,
+                    document.indent_unit,
+                    stamp,
+                    DiskState::agreed,
+                    document.identity,
+                    document.indent_override};
 }
 
 // 読み直した本文の実体の名前を添える（ADR 0056 の 2026-12-18 の追補）。読めた値を先に使い、

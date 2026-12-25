@@ -6,6 +6,7 @@
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "Piece.hpp"
+#include "TabStop.hpp"
 #include "TextFailure.hpp"
 #include "TextPosition.hpp"
 #include "VirtualColumnIndex.hpp"
@@ -54,6 +55,13 @@ class TextBuffer final
     // 改行の形だけを置き直した本文（読み直し・ADR 0202 の決定 5）。バイト列・piece・索引は共有の
     // まま。呼ぶのは読み直しの 1 か所だけで、undo には載せない（保存の形の値と同じ扱い）。
     [[nodiscard]] TextBuffer with_line_ending(LineEnding ending) const;
+
+    // Tab の幅（ADR 0034 の 2026-12-24 の追補・#2463）。桁の計算と描画が読む 1 つの値で、編集では
+    // 変わらない。読んだ本文は既定の 8 で、文書に効く値（indent_for）を置くのは EditorState だけ。
+    [[nodiscard]] TabStop tab_stop() const noexcept;
+    // Tab の幅だけを置き直した本文。バイト列と piece は共有のまま、仮想桁の索引を持つ本文は索引を
+    // 一から作り直す（塊の要約に幅が焼き込まれている）。同じ幅なら何も作らない。
+    [[nodiscard]] TextBuffer with_tab_stop(TabStop stop) const;
 
     [[nodiscard]] std::size_t size_bytes() const noexcept;
     [[nodiscard]] std::size_t line_count() const noexcept;
@@ -154,5 +162,6 @@ class TextBuffer final
     std::size_t size_bytes_;
     std::size_t newline_count_;
     LineEnding ending_;
+    TabStop tab_stop_ = TabStop::standard();
 };
 } // namespace nenenib::core

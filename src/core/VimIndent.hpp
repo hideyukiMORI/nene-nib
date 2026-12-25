@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TabStop.hpp"
 #include "VirtualColumn.hpp"
 
 #include <cstddef>
@@ -13,7 +14,7 @@ namespace nenenib::core
 // の既定（sw=8・noexpandtab・noshiftround）と同じで、今までの固定の振る舞いのまま。既定の正本は
 // 設定（EditorSettings.indent・settings.v8・ADR 0196 の 2026-12-09 の追補）で、controller が
 // VimEditorView.indent に写す。engine は読むだけ。shift_width の 0 は Vim と同じく tabstop
-// に従う（vim_shift_columns）。
+// に従う（vim_shift_columns）。文書に効く値は indent_for（IndentOverride.hpp）の答え。
 struct VimIndent
 {
     std::size_t shift_width = vim_shift_width;
@@ -25,19 +26,22 @@ struct VimIndent
     // 'softtabstop'（#1991 の段 B・Vim と同じく既定は 0・負は shiftwidth に従う）。既定は
     // settings.v8 の鍵 `softtabstop` に保存する（ADR 0196 の 2026-12-09 の追補）。
     std::int32_t soft_tab_stop = 0;
+    // 'tabstop'（#2463・D185・D186・settings.v9 の鍵 `tabstop`・Vim と同じく既定は 8）。表示と桁は
+    // 本文の TextBuffer::tab_stop を読み、EditorState が同じ値に保つ。
+    TabStop tab_stop = TabStop::standard();
 };
 
 [[nodiscard]] constexpr bool operator==(const VimIndent &left, const VimIndent &right) noexcept
 {
     return left.shift_width == right.shift_width && left.expand_tab == right.expand_tab &&
            left.shift_round == right.shift_round && left.smart_indent == right.smart_indent &&
-           left.soft_tab_stop == right.soft_tab_stop;
+           left.soft_tab_stop == right.soft_tab_stop && left.tab_stop == right.tab_stop;
 }
 
 // `>` `<` の 1 段の桁（Vim の get_sw_value）。'shiftwidth' が 0 なら tabstop。
 [[nodiscard]] constexpr std::size_t vim_shift_columns(const VimIndent &indent) noexcept
 {
-    return indent.shift_width == 0 ? vim_tab_stop : indent.shift_width;
+    return indent.shift_width == 0 ? indent.tab_stop.columns() : indent.shift_width;
 }
 
 // 'softtabstop' の効く幅（Vim の get_sts_value・#1991 の段 B）。負なら 'shiftwidth' の幅、0 なら
@@ -56,7 +60,8 @@ struct VimIndent
 [[nodiscard]] constexpr std::size_t vim_indent_size(std::size_t columns,
                                                     const VimIndent &indent) noexcept
 {
-    return indent.expand_tab ? columns : columns / vim_tab_stop + columns % vim_tab_stop;
+    const std::size_t stop = indent.tab_stop.columns();
+    return indent.expand_tab ? columns : columns / stop + columns % stop;
 }
 
 // 桁 columns の字下げのバイト列（`>` `<` と autoindent が共用する 1 本・ADR 0196 の決定 4）。
@@ -66,8 +71,9 @@ struct VimIndent
     {
         return std::string(columns, ' ');
     }
-    std::string text(columns / vim_tab_stop, '\t');
-    text.append(columns % vim_tab_stop, ' ');
+    const std::size_t stop = indent.tab_stop.columns();
+    std::string text(columns / stop, '\t');
+    text.append(columns % stop, ' ');
     return text;
 }
 } // namespace nenenib::core

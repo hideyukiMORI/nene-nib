@@ -11,6 +11,8 @@ A viewport with "scrolloff" sets that 'scrolloff' before the window is placed (0
 the value every earlier fixture was measured with; #1374). The row carries it as the setting line
 `set scrolloff=N` in the same last field the main oracle writes (`settings_field`, #1626), and the
 replay types that line after it places the window.
+A viewport with "tabstop" sets that 'tabstop' the same way, as the setting line `set tabstop=N`
+(8 when absent, the value every earlier fixture was measured with; #2463).
 """
 
 from __future__ import annotations
@@ -56,6 +58,7 @@ def script(fixture: dict, keys: str) -> str:
                 f"set columns={view['columns']} lines={view['visible_lines'] + 4}",
                 f"{wrapping} nonumber norelativenumber foldcolumn=0",
                 f"set noshowcmd noruler scrolloff={view.get('scrolloff', 0)} scrolljump=1",
+                f"set tabstop={view.get('tabstop', 8)}",
                 f"resize {view['visible_lines']}",
                 f"call cursor({view['line']}, {view['column']})",
                 "call winrestview({'lnum': %d, 'col': %d, 'topline': %d, 'leftcol': %d, "
@@ -132,7 +135,7 @@ def row(record: dict) -> str:
                oracle.literal(result['register']), oracle.literal(result['register_kind']), viewport]
     # 余白は窓の欄ではなく、主の fixture と同じ settings 欄に `set scrolloff=N` の行で書く。再生は
     # 窓を置いた後にその行を流す（#1626・主の oracle の settings_field）。
-    settings = [f"set scrolloff={view['scrolloff']}"] if view.get('scrolloff') else []
+    settings = [f"set {name}={view[name]}" for name in ("scrolloff", "tabstop") if view.get(name)]
     return "    {" + ", ".join(values) + oracle.settings_field(settings, False, False) + "},\n"
 
 

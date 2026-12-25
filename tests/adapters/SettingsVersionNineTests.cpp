@@ -55,7 +55,7 @@ std::string without_key(std::string bytes, std::string_view key)
 EditorSettings changed_settings()
 {
     auto settings = core::default_editor_settings();
-    settings.tab_stop = 4;
+    settings.indent.tab_stop = core::TabStop::of(4).value_or(core::TabStop::standard());
     settings.vim_keys = VimKeysChoice::windows;
     settings.lsp_commands = {{"cpp", "C:\\llvm\\clangd.exe"}};
     return settings;
@@ -67,8 +67,9 @@ void verify_older_written_as_v9(Expect expect)
 {
     const auto eight = decode_settings(released_v8_settings, SettingsVersion::v8);
     const auto defaults = core::default_editor_settings();
-    expect(eight && eight.value().tab_stop == 8 && eight.value().vim_keys == VimKeysChoice::ask &&
-               defaults.tab_stop == 8 && defaults.vim_keys == VimKeysChoice::ask,
+    expect(eight && eight.value().indent.tab_stop.columns() == 8 &&
+               eight.value().vim_keys == VimKeysChoice::ask &&
+               defaults.indent.tab_stop.columns() == 8 && defaults.vim_keys == VimKeysChoice::ask,
            "the 1.4.0 v8 and the defaults take tabstop=8 and vim_keys=ask");
     expect(eight && encode_settings(eight.value()) == v8_as_v9(released_v8_settings),
            "the 1.4.0 v8 is written back in the v9 form with the v9 keys after clipboard");
@@ -110,7 +111,7 @@ void verify_v9_round_trip(Expect expect)
         bare = without_key(bare, key);
     }
     const auto missing = decode_settings(bare, SettingsVersion::v9);
-    expect(missing && missing.value().tab_stop == 8 &&
+    expect(missing && missing.value().indent.tab_stop.columns() == 8 &&
                missing.value().vim_keys == VimKeysChoice::ask,
            "a v9 without the v9 keys takes tabstop=8 and vim_keys=ask");
     for (const auto &[key, value] :
@@ -126,7 +127,8 @@ void verify_v9_round_trip(Expect expect)
     auto other = read.value_or(core::default_editor_settings());
     other.indent.shift_width = 2;
     const auto again = decode_settings(encode_settings(other), SettingsVersion::v9);
-    expect(again && again.value().tab_stop == 4 && again.value().vim_keys == VimKeysChoice::windows,
+    expect(again && again.value().indent.tab_stop.columns() == 4 &&
+               again.value().vim_keys == VimKeysChoice::windows,
            "changing another key keeps tabstop and vim_keys");
 }
 
@@ -182,12 +184,13 @@ void verify_settings_v9_files(Expect expect, Win32FileAdapter &files, const Sett
         Win32SettingsAdapter store(files, paths);
         const auto read = store.read().value_or(std::nullopt);
         const auto settings = read.value_or(core::default_editor_settings());
-        expect(read.has_value() && released_v8_values(settings) && settings.tab_stop == 8 &&
+        expect(read.has_value() && released_v8_values(settings) &&
+                   settings.indent.tab_stop.columns() == 8 &&
                    settings.vim_keys == VimKeysChoice::ask,
                "without a v9 the 1.4.0 v8 is read strictly with tabstop=8 and vim_keys=ask");
         expect(!files.read(nine, 4096).has_value(), "reading writes no v9");
         auto changed = settings;
-        changed.tab_stop = 2;
+        changed.indent.tab_stop = core::TabStop::of(2).value_or(core::TabStop::standard());
         changed.vim_keys = VimKeysChoice::vim;
         expect(store.write(changed).has_value(), "a settings change writes the v9");
         const auto current = files.read(nine, 4096);
@@ -199,7 +202,8 @@ void verify_settings_v9_files(Expect expect, Win32FileAdapter &files, const Sett
     {
         Win32SettingsAdapter restarted(files, paths);
         const auto read = restarted.read().value_or(std::nullopt);
-        expect(read.has_value() && read.value_or(core::default_editor_settings()).tab_stop == 2 &&
+        expect(read.has_value() &&
+                   read.value_or(core::default_editor_settings()).indent.tab_stop.columns() == 2 &&
                    read.value_or(core::default_editor_settings()).vim_keys == VimKeysChoice::vim,
                "a restart reads tabstop and vim_keys back from the v9");
     }

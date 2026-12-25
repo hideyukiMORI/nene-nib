@@ -300,11 +300,11 @@ void step(app::EditorController &controller, Random &random)
     const core::Offset end = text.line_end(line);
     if (end.value - start.value <= core::minimap_line_bytes)
     {
-        return core::minimap_row(text.text_range(start, end), {});
+        return core::minimap_row(text.text_range(start, end), {}, text.tab_stop());
     }
     std::string head = text.text_range(start, core::Offset{start.value + core::minimap_line_bytes});
     head.resize(core::whole_code_points(head));
-    return core::minimap_row(head, {});
+    return core::minimap_row(head, {}, text.tab_stop());
 }
 
 [[nodiscard]] std::set<std::size_t> sampled(const app::MinimapFrame &minimap, Random &random)

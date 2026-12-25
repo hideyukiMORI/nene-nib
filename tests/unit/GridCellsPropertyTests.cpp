@@ -213,7 +213,7 @@ constexpr std::string_view plain_letters = "abcxyzQ ~0";
 {
     const auto [value, length] = decoded_at(model, state.at(placed_offset));
     const auto cell = state.at(placed_cell);
-    const auto advance = column_advance(value, state.at(placed_column));
+    const auto advance = column_advance(value, state.at(placed_column), core::TabStop::standard());
     state.at(placed_value) = value;
     state.at(placed_advance) = advance;
     state.at(placed_start) =

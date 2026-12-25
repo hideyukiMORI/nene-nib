@@ -49,9 +49,15 @@ constexpr std::int32_t header_gap = 16;
                                                         std::string_view text)
 {
     return application::TextLayoutRequest{
-        text, input.settings,
+        text,
+        input.settings,
         core::TextViewGeometry{std::max(core::width_of(input.body.content), 1),
-                               input.body.line_height, core::reference_dpi}};
+                               input.body.line_height, core::reference_dpi},
+        core::DisplayForm::text,
+        {},
+        {},
+        std::nullopt,
+        input.settings.indent.tab_stop};
 }
 
 [[nodiscard]] std::int32_t layout_width(IDWriteTextLayout &layout)

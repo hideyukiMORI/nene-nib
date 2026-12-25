@@ -28,6 +28,7 @@
 #include "SettingsSection.hpp"
 #include "SettingsValue.hpp"
 #include "SpeedSummary.hpp"
+#include "TabStop.hpp"
 #include "TestSupport.hpp"
 #include "ThemeChoice.hpp"
 #include "ThemeDocument.hpp"
@@ -441,6 +442,25 @@ void verify_switch_back_and_names()
                "(about 1.04 ms)",
            "the zero before the second decimal digit is kept (1.04)");
 }
+// Tab の幅の行（#2463）も同じ 1〜16 の段。`:set` の大きい値は 16 へ戻る。
+void verify_tab_width_steps()
+{
+    using core::SettingsValue;
+    const auto stop_after = [](std::size_t columns, bool forward)
+    {
+        auto settings = core::default_editor_settings();
+        settings.indent.tab_stop = core::TabStop::of(columns).value_or(core::TabStop::standard());
+        return core::settings_value_stepped(settings, SettingsValue::tab_stop, forward,
+                                            std::nullopt)
+            .indent.tab_stop.columns();
+    };
+    expect(stop_after(8, true) == 9 && stop_after(16, true) == 16 && stop_after(4, false) == 3 &&
+               stop_after(1, false) == 1 && stop_after(9999, false) == 16 &&
+               core::settings_value_text(core::default_editor_settings(), SettingsValue::tab_stop,
+                                         core::DisplayLanguage::english) == "8",
+           "the tab width steps by one between 1 and 16 and shows its number");
+}
+
 // 字下げの幅の段（1〜16・範囲の外から送ると端へ）と、送りが後ろ向きにも回り込む値の行。
 void verify_indent_and_backward_steps()
 {
@@ -509,5 +529,6 @@ void verify_feature_costs_scope()
     verify_set_names();
     verify_switch_back_and_names();
     verify_indent_and_backward_steps();
+    verify_tab_width_steps();
 }
 } // namespace nenenib::tests

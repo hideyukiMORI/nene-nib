@@ -161,8 +161,9 @@ void verify_grid_chunks()
 {
     const auto cursor = index.cursor_at(text, at);
     const auto peeked = text.text_range(at, Offset{at.value + 4});
-    const auto cells =
-        peeked.empty() ? 0 : column_advance(core::code_point_at(peeked, Offset{0}), cursor.column);
+    const auto cells = peeked.empty() ? 0
+                                      : column_advance(core::code_point_at(peeked, Offset{0}),
+                                                       cursor.column, text.tab_stop());
     if (at.value >= text.line_end(LineNumber{1}).value || cells == 0)
     {
         return true;

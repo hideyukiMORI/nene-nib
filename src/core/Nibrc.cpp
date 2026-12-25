@@ -6,6 +6,7 @@
 #include "ExMapCommand.hpp"
 #include "ExResult.hpp"
 #include "ExSettingsOf.hpp"
+#include "IndentOverride.hpp"
 #include "KeyMap.hpp"
 #include "NibrcLimits.hpp"
 #include "NibrcLines.hpp"
@@ -96,10 +97,10 @@ stopped_argument(std::string_view command, const Layer &layer, const ThemeCatalo
 // `:set` の引数の失敗。名前が名前の表に無ければ知らない名前、Nib が断る option なら断り（#2336）、
 // ほかは値か書き方の誤り。知らない名前の近い候補は重ねの終わりに 1 回だけ作る名前の一覧から引く
 // （with_candidates）。
-// 今までの道が値を変えられないとして断る効く物（`tabstop` `magic`・#1561）。vimrc の定番の行
-// （`set tabstop=4`）で保存を止めないよう警告にする（D143・#2336 の追補）。Nib の値は評価の問い
-// （`set tabstop?` が core の vim_tab_stop から答える）から引き、別に持たない。
-constexpr std::array<std::string_view, 2> unchangeable_options{"tabstop", "magic"};
+// 今までの道が値を変えられないとして断る効く物（`magic`・#1561）。vimrc の行で保存を止めないよう
+// 警告にする（D143・#2336 の追補）。Nib の値は評価の問い（`set magic?`）から引き、別に持たない。
+// `tabstop` は #2463 から値を変えられるので載せない。
+constexpr std::array<std::string_view, 1> unchangeable_options{"magic"};
 
 [[nodiscard]] std::optional<NibrcProblem> unchangeable_problem(std::string_view argument,
                                                                ExFailure failure,
@@ -415,6 +416,18 @@ failure_of(const std::expected<ExResult, ExEvaluationFailure> &answer)
     return warnings;
 }
 
+// `.nibrc` には文書が無いので、`setlocal` が置いた字下げの上書きも設定の既定に畳む（#1561 からの
+// `setlocal` を `set` と同じに読む形のまま・#2463）。
+[[nodiscard]] ExResult without_document(ExResult result, const VimIndent &standard)
+{
+    if (result.local_indent.has_value())
+    {
+        result.indent = indent_for(result.indent.value_or(standard), result.local_indent.value());
+        result.local_indent = std::nullopt;
+    }
+    return result;
+}
+
 // 1 行を重ねる。問題があれば返して重ねない（誤りの行は飛ばす・決定 6）。重ねた行は、受けたが
 // 効かない引数の警告を返す（#2336・ADR 0207 の決定 6）。detailed が偽（問題が上限に達した後）は、
 // 評価の失敗の中身を調べ直さない（数えるだけで持たないので）。
@@ -434,7 +447,7 @@ layered(std::string_view line, Layer &layer, const ThemeCatalog &themes, bool de
             detailed ? failure_problem(command, failure.value(), layer, themes)
                      : Located{NibrcProblem{NibrcProblemKind::ex_failure}, whole(command)});
     }
-    const ExResult &result = answer.value();
+    const ExResult result = without_document(answer.value(), layer.first.indent);
     auto problem = argument_problem(command, layer, themes);
     if (!problem.has_value())
     {

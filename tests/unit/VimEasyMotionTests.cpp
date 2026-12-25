@@ -574,7 +574,7 @@ constexpr std::array<char32_t, 5> characters{U'a', U'b', U'日', U'。', U'e'};
     std::size_t column = 0;
     for (Offset walk{0}; walk.value < end; walk = core::next_code_point(content, walk))
     {
-        column += core::column_advance(core::code_point_at(content, walk), column);
+        column += core::column_advance(core::code_point_at(content, walk), column, text.tab_stop());
     }
     return column;
 }

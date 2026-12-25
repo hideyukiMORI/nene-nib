@@ -4925,5 +4925,352 @@
       "column": 1,
       "scrolloff": 4
     }
+  },
+  {
+    "name": "ts4-wrap-gj",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gj",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 4,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-gj-gj-gk",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjgjgk",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 2,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-gdollar",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjg$",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-gm",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjgm",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-g-home-j",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjg0j",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-dgj",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "dgj",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 3,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-nowrap-gdollar",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "g$",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "leftcol": 0,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-nowrap-zl",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "4zl",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 8,
+      "leftcol": 0,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-nowrap-dollar-zs",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "$zs",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "leftcol": 0,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts2-wrap-gj",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gj",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 4,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-wrap-gj-gj-gk",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjgjgk",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 2,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-wrap-gdollar",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjg$",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-wrap-gm",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjgm",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-wrap-g-home-j",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjg0j",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-wrap-dgj",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "dgj",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 3,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-nowrap-gdollar",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "g$",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "leftcol": 0,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-nowrap-zl",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "4zl",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 8,
+      "leftcol": 0,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts2-nowrap-dollar-zs",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "$zs",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "leftcol": 0,
+      "tabstop": 2
+    }
+  },
+  {
+    "name": "ts16-wrap-gdollar",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "gjg$",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 16
+    }
+  },
+  {
+    "name": "ts16-nowrap-zl",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "4zl",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "leftcol": 0,
+      "tabstop": 16
+    }
+  },
+  {
+    "name": "ts16-nowrap-dollar-zs",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "$zs",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "leftcol": 0,
+      "tabstop": 16
+    }
+  },
+  {
+    "name": "ts4-wrap-gj-wide",
+    "text": "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz",
+    "keys": "gj",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 5,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-gj-gj-wide",
+    "text": "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz",
+    "keys": "gjgj",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-dollar-gk-wide",
+    "text": "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz",
+    "keys": "$gk",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-nowrap-ze-wide",
+    "text": "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz",
+    "keys": "$ze",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "leftcol": 0,
+      "tabstop": 4
+    }
+  },
+  {
+    "name": "ts4-wrap-caret-onto-the-screen-bottom",
+    "text": "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend",
+    "keys": "L",
+    "viewport": {
+      "columns": 20,
+      "visible_lines": 8,
+      "first_visible": 1,
+      "line": 1,
+      "column": 1,
+      "tabstop": 4
+    }
   }
 ]

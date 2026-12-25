@@ -1045,8 +1045,8 @@ first_line_growth(const VimBlockInsert &insert, const TextBuffer &text, const Vi
                                    std::string_view body, std::size_t limit) noexcept
 {
     const std::size_t last = std::min(insert.first.value + insert.lines, text.line_count() + 1);
-    const std::size_t piece =
-        detail::written_bytes(body, text) + std::max(insert.column.value, vim_tab_stop);
+    const std::size_t piece = detail::written_bytes(body, text) +
+                              std::max(insert.column.value, text.tab_stop().columns());
     return detail::fits_repeated(piece, last - insert.first.value, detail::count_room(text, limit));
 }
 
@@ -1083,7 +1083,7 @@ first_line_growth(const VimBlockInsert &insert, const TextBuffer &text, const Vi
     }
     std::string body = block_carried_text(text, insert);
     body += growth.value().first;
-    body = block_copied_body(insert, std::move(body));
+    body = block_copied_body(insert, std::move(body), text.tab_stop());
     // 写す本文が字の途中で始まるか切れるなら写さない（Nib は不正な UTF-8 を作らない・#1687）。
     if (leading_continuations(body) != 0 || whole_code_points(body) != body.size())
     {

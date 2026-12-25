@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 34eea6e325a9ed2476de1190bce4e3ac9c262899dd449562a5186e6ae0505828 / 7980 fixtures
+// fixtures.json: sha256 b4448f7b2d97cb9749a1f9984ac7f6262cc07afa54517efa0c60f9e04b0ddfe6 / 8050 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7980> vim_fixtures{{
+constexpr std::array<VimFixture, 8050> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7992,6 +7992,76 @@ constexpr std::array<VimFixture, 7980> vim_fixtures{{
     {"no-lines-register-dd-yy-writes", "abc", "ddyy", "", 1, 1, "\n", "V", std::nullopt},
     {"no-lines-register-eol-dd-dd", "a\n", "dddd", "", 1, 1, "a\n", "V", std::nullopt},
     {"no-lines-register-eol-x-dd-writes", "a\n", "xdd", "", 1, 1, "\n", "V", std::nullopt},
+    {"ts-4-j-keeps-the-column", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "fcjjjj", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 5, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-k-from-the-last-line", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "G9lkkkk", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-delete-over-tabs", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "l<C-v>jj3ld", "ae\najklmnop\n \nあい\tうえ\t終\nabcdefghijklmnop", 1, 2, "\tbc\td\nbcdefghi\n   x\ty", "\0268", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-shift-right-noet", "\ta\n  b\n   \tc\nあ\td", ">>j>>j>>j>>", "\t\t\ta\n\t\t  b\n\t\t\tc\n\t\tあ\td", 4, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-2-j-keeps-the-column", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "fcjjjj", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 5, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=2"},
+    {"ts-2-k-from-the-last-line", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "G9lkkkk", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=2"},
+    {"ts-2-block-delete-over-tabs", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "l<C-v>jj3ld", "a de\nafghijklmnop\n \nあい\tうえ\t終\nabcdefghijklmnop", 1, 2, "\tbc \nbcde\n x\ty", "\0264", std::nullopt, std::nullopt, std::nullopt, "set ts=2"},
+    {"ts-2-shift-right-noet", "\ta\n  b\n   \tc\nあ\td", ">>j>>j>>j>>", "\t\t\t\t\ta\n\t\t\t\t\tb\n\t\t\t\t\t\tc\n\t\t\t\tあ\td", 4, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=2"},
+    {"ts-1-j-keeps-the-column", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "fcjjjj", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 5, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=1"},
+    {"ts-1-k-from-the-last-line", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "G9lkkkk", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=1"},
+    {"ts-1-block-delete-over-tabs", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "jl<C-v>4lkkjjjd", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=1"},
+    {"ts-1-shift-right-noet", "\ta\n  b\n   \tc\nあ\td", ">>j>>j>>j>>", "\t\t\t\t\t\t\t\t\ta\n\t\t\t\t\t\t\t\t\t\tb\n\t\t\t\t\t\t\t\t\t\t\t\tc\n\t\t\t\t\t\t\t\tあ\td", 4, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=1"},
+    {"ts-3-j-keeps-the-column", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "fcjjjj", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 5, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=3"},
+    {"ts-3-k-from-the-last-line", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "G9lkkkk", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 1, 7, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=3"},
+    {"ts-3-block-delete-over-tabs", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "l<C-v>jj3ld", "ae\nahijklmnop\n \nあい\tうえ\t終\nabcdefghijklmnop", 1, 2, "\tbc\td\nbcdefg\n  x\ty", "\0266", std::nullopt, std::nullopt, std::nullopt, "set ts=3"},
+    {"ts-3-shift-right-noet", "\ta\n  b\n   \tc\nあ\td", ">>j>>j>>j>>", "\t\t\t  a\n\t\t\t b\n\t\t\t\t  c\n\t\t  あ\td", 4, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=3"},
+    {"ts-16-j-keeps-the-column", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "fcjjjj", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 5, 16, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=16"},
+    {"ts-16-k-from-the-last-line", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "G9lkkkk", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=16"},
+    {"ts-16-block-delete-over-tabs", "a\tbc\tde\nabcdefghijklmnop\n\tx\ty\nあい\tうえ\t終\nabcdefghijklmnop", "l<C-v>jj3ld", "ae\na\n \nあい\tうえ\t終\nabcdefghijklmnop", 1, 2, "\tbc\td\nbcdefghijklmnop\n               x\ty", "\02632", std::nullopt, std::nullopt, std::nullopt, "set ts=16"},
+    {"ts-16-shift-right-noet", "\ta\n  b\n   \tc\nあ\td", ">>j>>j>>j>>", "\t        a\n          b\n\t        c\n        あ\td", 4, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=16"},
+    {"ts-4-bar-goes-to-a-column-in-a-tab", "a\tbc\tde", "6|x", "a\tb\tde", 1, 4, "c", "v", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-insert-after-tabs", "\tab\n\tcd\n\tef", "l<C-v>jjIX<Esc>", "\tXab\n\tXcd\n\tXef", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-append-splits-tabs", "a\tb\nabcdefgh\na\tb", "3l<C-v>jjAZ<Esc>", "a\tbZ\nabcdeZfgh\na\tbZ", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-replace-on-tabs", "abcdefgh\na\tb\nabcdefgh", "2l<C-v>jjlrZ", "abZZefgh\na ZZb\nabZZefgh", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-yank-put-pads", "a\tb\nxy\tz\nq", "l<C-v>jy2jp", "a\tb\nxy\tz\nq\t\n y\t", 3, 2, "\t\ny\t", "\0263", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-shift-right", "a\tb\nab\tc\nabcdefg", "l<C-v>jj>", "a\t\t\tb\na\t\t b\tc\na\t\t bcdefg", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-shift-left", "ab\t\tc\nab\t  d", "ll<C-v>j<lt>", "abc\nabd", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-2-block-wide-characters", "あ\tい\nabcdefgh\nう\tえ", "l<C-v>jjld", "あ\nabgh\nう", 1, 1, "\tい\ncdef\n\tえ", "\0264", std::nullopt, std::nullopt, std::nullopt, "set ts=2"},
+    {"ts-4-visual-block-dollar", "a\tb\nabcdefgh\n\tx", "l<C-v>jj$AZ<Esc>", "a\tbZ\nabcdefghZ\n\txZ", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-sw0-shift-right", "a\n\tb", ">>j>>", "\ta\n\t\tb", 2, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=0"},
+    {"ts-4-sw0-et-shift-right", "a\n\tb", ">>j>>", "    a\n        b", 2, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=0 et"},
+    {"ts-2-sw0-shift-left", "\t\ta\n     b", "<lt><lt>j<lt><lt>", "\ta\n     b", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=2 sw=0"},
+    {"ts-4-sw8-builds-two-tabs", "a\n  b", ">>j>>", "\t\ta\n\t\t  b", 2, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=8"},
+    {"ts-4-sw6-tabs-and-spaces", "a\n\tb", ">>j>>", "\t  a\n\t\t  b", 2, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=6"},
+    {"ts-4-shiftround", "     a\n\t b", ">>j<lt><lt>", "\t\ta\n\tb", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4 sr"},
+    {"ts-4-insert-tab-noet", "abc", "A<Tab>x<Tab><BS>y<Esc>", "abc\txy", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-insert-tab-et", "ab", "A<Tab>x<Tab>y<Esc>", "ab  x   y", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 et"},
+    {"ts-4-insert-tab-et-after-wide", "あ", "A<Tab>x<Tab>y<Esc>", "あ  x   y", 1, 10, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 et"},
+    {"ts-4-insert-backspace-et", "", "i<Tab><Tab><BS>x<Esc>", "       x", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 et"},
+    {"ts-4-insert-tab-sts2-noet", "", "i<Tab><Tab><Tab>x<Esc>", "\t  x", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sts=2"},
+    {"ts-4-insert-backspace-sts2-noet", "", "i<Tab><Tab><Tab><BS>x<Esc>", "\tx", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sts=2"},
+    {"ts-4-insert-backspace-sts2-over-a-tab", "\t\tab", "lli<BS>x<Esc>", "\t  xab", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sts=2"},
+    {"ts-2-insert-tab-sts4-noet", "a", "A<Tab>x<Tab><Tab>y<Esc>", "a\t\tx\t\t\t\ty", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=2 sts=4"},
+    {"ts-4-insert-tab-sts-negative", "", "i<Tab><Tab><BS>x<Esc>", "  x", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=2 sts=-1"},
+    {"ts-4-open-line-keeps-the-indent", "\t  a", "oxyz<Esc>", "\t  a\n\t  xyz", 2, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 ai"},
+    {"ts-4-open-line-et-keeps-the-indent", "\t a", "oxyz<Esc>", "\t a\n     xyz", 2, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 ai et"},
+    {"ts-4-insert-shift-keys", "\ta", "A<C-t><C-t><C-d>x<Esc>", "\t\tax", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4"},
+    {"ts-3-insert-shift-keys-tabs", "a", "A<C-t><C-t>x<Esc>", "\t\t  ax", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=3 sw=4"},
+    {"ts-4-ex-shift", "a\nb\n\tc", ":%><CR>", "\ta\n\tb\n\t\tc", 3, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4"},
+    {"ts-4-ex-center-tabs", "\ta\tb", ":ce 20<CR>", "\t   a\tb", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-ex-right-tabs", "a\tb", ":ri 20<CR>", "\t\t\t  a\tb", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-ex-left-indent", "\ta\tb", ":le 6<CR>", "\t  a\tb", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-retab-4-from-8", "\tA\na\tb\n  \t x", ":retab 4<CR>", "\t\tA\na\t\tb\n\t\t x", 1, 2, "", "", std::nullopt},
+    {"ts-retab-4-from-8-et", "\tA\na\tb\nあ\tx", ":retab 4<CR>", "        A\na       b\nあ      x", 1, 8, "", "", std::nullopt, std::nullopt, std::nullopt, "set et"},
+    {"ts-retab-bang-4", "        A\na     b", ":retab! 4<CR>", "\t\tA\na\t  b", 1, 1, "", "", std::nullopt},
+    {"ts-retab-2-then-j-uses-the-new-width", "a\tbc\nabcdefghijkl", ":retab 2<CR>gg$jx", "a\t\t\t\tbc\nabcdefghijk", 2, 11, "l", "v", std::nullopt},
+    {"ts-retab-8-from-4", "\t\tA\na\tb\tc", ":retab 8<CR>", "\tA\na   b\tc", 1, 1, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-retab-0-keeps-4", "  \tA\na\tb", ":retab 0<CR>gg>>", "\t\tA\na\tb", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4"},
+    {"ts-retab-range-4", "\tA\n\tB\n\tC", ":2retab 4<CR>", "\tA\n\t\tB\n\tC", 1, 2, "", "", std::nullopt},
+    {"ts-retab-1", "\tA\na\tb", ":retab 1<CR>", "\t\t\t\t\t\t\t\tA\na\t\t\t\t\t\t\tb", 1, 8, "", "", std::nullopt},
+    {"ts-retab-4-caret-column", "\tA\n\tBCD", "jll:retab 4<CR>", "\t\tA\n\t\tBCD", 2, 4, "", "", std::nullopt},
+    {"ts-retab-4-then-undo", "\tA\na\tb", ":retab 4<CR>u", "\tA\na\tb", 1, 1, "", "", std::nullopt},
+    {"ts-9999-j-k", "a\tb\nabc\na\tb", "$jjk", "a\tb\nabc\na\tb", 2, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=9999"},
+    {"ts-9999-block-delete", "a\tbc\na\tbd", "$<C-v>jd", "a\tb\na\tb", 1, 3, "c\nd", "\0261", std::nullopt, std::nullopt, std::nullopt, "set ts=9999"},
+    {"ts-17-block-wide", "あ\tb\nabcdefghijklmnopqrstuvwx", "l<C-v>jd", "あb\nabrstuvwx", 1, 4, "\t\ncdefghijklmnopq", "\02615", std::nullopt, std::nullopt, std::nullopt, "set ts=17"},
+    {"ts-setlocal-shift-right", "a", ">>", "\ta", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=8 sw=8\nsetlocal ts=4 sw=4"},
+    {"ts-4-gJ-keeps-tabs", "a\t\n\tb", "gJlix<Esc>", "a\t\txb", 1, 4, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-visual-shift-count", "a\n\tb", "Vj2>", "\ta\n\t\tb", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=2"},
+    {"ts-4-dollar-then-k", "a\tb\tc\nab", "j$k", "a\tb\tc\nab", 1, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-smartindent-opens", "if {", "oy<Esc>", "if {\n\ty", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4 si"},
 }};
 } // namespace nenenib::tests
 // clang-format on

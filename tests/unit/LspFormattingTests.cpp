@@ -326,6 +326,12 @@ void verify_formatting_follows_vim_indent()
     expect(tabs.size() == 2 && contains(tabs.back(), R"("tabSize":8)") &&
                contains(tabs.back(), R"("insertSpaces":false)"),
            "with noexpandtab the tab size is the tab width");
+    static_cast<void>(answered(editing, formatting_method, "[]"));
+    vim_replay(editing.controller(), ":setlocal ts=3<CR>");
+    static_cast<void>(asked(editing, core::LanguageQueryKind::format_document));
+    const auto local = editing.language_server().notifications(formatting_method);
+    expect(local.size() == 3 && contains(local.back(), R"("tabSize":3)"),
+           "the tab size is the tab width of the document");
 }
 
 // Vim の `u` は 1 回で元の本文と当てる前のキャレットへ戻る（ADR 0191 の強制）。

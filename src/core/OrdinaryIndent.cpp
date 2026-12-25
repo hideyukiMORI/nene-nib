@@ -22,7 +22,7 @@ namespace
 [[nodiscard]] VimIndent stop_indent(const VimIndent &indent) noexcept
 {
     VimIndent stops = indent;
-    stops.shift_width = indent.expand_tab ? vim_shift_columns(indent) : vim_tab_stop;
+    stops.shift_width = indent.expand_tab ? vim_shift_columns(indent) : indent.tab_stop.columns();
     stops.shift_round = true;
     return stops;
 }
@@ -42,8 +42,8 @@ namespace
         operation = VimOperator::shift_left;
         break;
     }
-    return detail::shifted_columns(indent_cells(indent), detail::ShiftBy{operation, 1},
-                                   stop_indent(setting));
+    return detail::shifted_columns(indent_cells(indent, setting.tab_stop),
+                                   detail::ShiftBy{operation, 1}, stop_indent(setting));
 }
 
 // 行を飛ばすか（VS Code の ShiftCommand の「空の行」と「字下げの無い行」）。
@@ -272,7 +272,7 @@ std::optional<OffsetRange> ordinary_indent_erased(const TextBuffer &text, Offset
     }
     const std::string_view before = std::string_view{blanks}.substr(0, inside);
     // 前の止まり（VS Code の prevIndentTabStop）。from は 1 桁以上（字下げの字はどれも 1 桁以上）。
-    const std::size_t from = indent_cells(before);
+    const std::size_t from = indent_cells(before, indent.tab_stop);
     const std::size_t width = vim_shift_columns(indent);
     const std::size_t wanted = (from - 1) / width * width;
     // 止まりにいちばん近い字の境（VS Code の columnFromVisibleColumn・等しければ手前）。
@@ -281,8 +281,8 @@ std::optional<OffsetRange> ordinary_indent_erased(const TextBuffer &text, Offset
     for (const char unit : before)
     {
         const std::size_t next =
-            column +
-            column_advance(static_cast<char32_t>(static_cast<unsigned char>(unit)), column);
+            column + column_advance(static_cast<char32_t>(static_cast<unsigned char>(unit)), column,
+                                    indent.tab_stop);
         if (next >= wanted)
         {
             kept += (next - wanted < wanted - column) ? 1 : 0;

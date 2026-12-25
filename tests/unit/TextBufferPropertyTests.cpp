@@ -160,8 +160,10 @@ static_assert(crossing_fragments * longest_fragment_bytes() <= crossing_insert_b
         const auto [value, length] = decoded_at(text, state.at(at_offset));
         const bool newline = value == U'\n';
         state.at(at_line) += newline ? 1 : 0;
-        state.at(at_column) =
-            newline ? 0 : state.at(at_column) + column_advance(value, state.at(at_column));
+        state.at(at_column) = newline
+                                  ? 0
+                                  : state.at(at_column) + column_advance(value, state.at(at_column),
+                                                                         core::TabStop::standard());
         state.at(at_code_point) = newline ? 0 : state.at(at_code_point) + 1;
         state.at(at_offset) += length;
     }
@@ -287,7 +289,7 @@ void verify_positions(const TextBuffer &text, const std::vector<Walked> &walk,
     while (at < line.at(line_content_end))
     {
         const auto [value, length] = decoded_at(model, at);
-        const auto advance = column_advance(value, sum);
+        const auto advance = column_advance(value, sum, core::TabStop::standard());
         if (advance > 0 && column < sum + advance)
         {
             return at;

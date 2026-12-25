@@ -118,15 +118,31 @@ using detail::ex_trimmed;
     return input.size() >= shortest && name.starts_with(input);
 }
 
-// `:se[t]` `:setl[ocal]` `:setg[lobal]`（#1561）。Nib の option は値を 1 つしか持たないので、局所と
-// 大域の命令も `:set` と同じに読む（Vim 9.1 の実測: `:setl ic` `:setg ic` も受けて流す）。
-[[nodiscard]] bool is_set_command(std::string_view name) noexcept
+// `:se[t]` `:setl[ocal]` `:setg[lobal]`（#1561）の層。文書ごとの層を持つのは字下げの 4 つだけで、
+// ほかの option は局所と大域の命令も `:set` と同じに読む（Vim 9.1 の実測: `:setl ic` `:setg ic` も
+// 受けて流す）。`:set` の族でなければ値なし。
+[[nodiscard]] std::optional<ExSetScope> set_scope_of(std::string_view name) noexcept
 {
     constexpr std::size_t set_shortest = 2;
     constexpr std::size_t scoped_shortest = 4;
-    return abbreviates(name, "set", set_shortest) ||
-           abbreviates(name, "setlocal", scoped_shortest) ||
-           abbreviates(name, "setglobal", scoped_shortest);
+    if (abbreviates(name, "set", set_shortest))
+    {
+        return ExSetScope::both;
+    }
+    if (abbreviates(name, "setlocal", scoped_shortest))
+    {
+        return ExSetScope::document;
+    }
+    if (abbreviates(name, "setglobal", scoped_shortest))
+    {
+        return ExSetScope::standard;
+    }
+    return std::nullopt;
+}
+
+[[nodiscard]] bool is_set_command(std::string_view name) noexcept
+{
+    return set_scope_of(name).has_value();
 }
 
 // `:noh[lsearch]`（最短は `noh`・`:no` は Vim では noremap）。
@@ -702,9 +718,11 @@ unranged_command(std::string_view text, const EditorSettings &settings, const Ex
     {
         return colorscheme(argument, settings, window.system_appearance, themes);
     }
-    if (is_set_command(name))
+    if (const auto scope = set_scope_of(name))
     {
-        return detail::ex_set_command(argument, settings, window);
+        ExWindowState scoped = window;
+        scoped.set_scope = scope.value();
+        return detail::ex_set_command(argument, settings, scoped);
     }
     return remaining_command(text);
 }

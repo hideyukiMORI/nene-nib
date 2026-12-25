@@ -2,7 +2,9 @@
 
 #include "Appearance.hpp"
 #include "ExDocumentValues.hpp"
+#include "ExSetScope.hpp"
 #include "FontFamilies.hpp"
+#include "IndentOverride.hpp"
 #include "VimIndent.hpp"
 #include "VimSearchHighlight.hpp"
 #include "VimWhichWrap.hpp"
@@ -21,8 +23,8 @@ struct ExWindowState
     bool incsearch = vim_default_incsearch;
     // 'wrapscan'（#1561・Vim と同じく既定は真）。`ws!` `invws` の反転が今の値を読む。
     bool wrapscan = true;
-    // 'shiftwidth' 'expandtab' 'shiftround'（#2088・ADR 0196 の段 1）。設定に載せない窓の記憶で、
-    // `:set sw?` の問い・`sw+=` の計算・`et!` の反転が今の値を読む。
+    // 字下げの設定の既定（#2088・ADR 0196）。文書ごとの上書きは下の local_indent で、`:set sw?` の
+    // 問い・`sw+=` の計算・`et!` の反転は 2 つと層から決めた値（ex_read_indent）を読む。
     VimIndent indent{};
     // 窓が読んだ字体の一覧（読んでいなければ空）。`:set guifont=<名前>` の `:h`
     // を省いた形は、名前が この一覧にあるときだけ受ける（ADR 0150 の 2026-12-01 の追補の決定 7）。
@@ -38,5 +40,8 @@ struct ExWindowState
     bool joinspaces = true;
     // 今の文書の値（#2355）。`:set ft?` `ff?` `fenc?` `display?` の問いがここから答える。
     ExDocumentValues document{};
+    // 今の文書の字下げの上書き（`:setlocal`・#2463）と、読んでいる命令の層。
+    IndentOverride local_indent{};
+    ExSetScope set_scope = ExSetScope::both;
 };
 } // namespace nenenib::core

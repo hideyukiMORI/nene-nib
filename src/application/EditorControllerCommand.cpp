@@ -1581,10 +1581,12 @@ EditorController::evaluated_ex(std::string_view text) const
 
 core::ExWindowState EditorController::ex_window_state() const
 {
-    return core::ExWindowState{
-        state_.appearance(),    state_.vim().highlight, state_.vim().incsearch,
-        state_.vim().wrapscan,  state_.vim_indent(),    given_fonts(),
-        window_memory_.restore, state_.vim_whichwrap(), state_.vim().joinspaces};
+    core::ExWindowState window{
+        state_.appearance(),    state_.vim().highlight,   state_.vim().incsearch,
+        state_.vim().wrapscan,  state_.settings().indent, given_fonts(),
+        window_memory_.restore, state_.vim_whichwrap(),   state_.vim().joinspaces};
+    window.local_indent = state_.document().indent_override;
+    return window;
 }
 
 // 評価した Ex の答えを写す（evaluate_command とオペレータ待ちの `:` が共用する 1 本・#1549）。
@@ -1610,7 +1612,12 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     if (edit.has_value())
     {
         place_put_clipboard(edit.value());
-        return stepped_vim(edit.value());
+        const auto failure = stepped_vim(edit.value());
+        if (!failure.has_value())
+        {
+            retabbed_width(result.value().lines);
+        }
+        return failure;
     }
     const std::size_t refusals = refusals_;
     const bool requested = window_request_pending();
@@ -1629,14 +1636,48 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     {
         follow_window_setting();
     }
-    const auto settings = saved_ex_settings(result.value());
-    if (settings.has_value() && !persist_settings(settings.value()))
+    if (!placed_ex_values(result.value()))
     {
         reject(core::DisplayText::parse("Settings could not be saved").value());
         return core::VimRepeatFailure::refused;
     }
     apply_unsaved_ex(result.value());
     return noted_ex_result(text, result.value());
+}
+
+// 答えが置く文書の字下げの上書きと、保存する設定を置く。文書の上書きを先に置き、設定の保存に
+// 失敗したら戻して偽（`:set ts=` は 2 つを 1 度に変える・#2463）。
+bool EditorController::placed_ex_values(const core::ExResult &result)
+{
+    const core::IndentOverride before = state_.document().indent_override;
+    const core::IndentOverride local = result.local_indent.value_or(before);
+    state_ = state_.with_indent_override(local);
+    const auto settings = saved_ex_settings(result);
+    if (settings.has_value() && !persist_settings(settings.value()))
+    {
+        state_ = state_.with_indent_override(before);
+        return false;
+    }
+    if (!(local == before))
+    {
+        follow_after_settings(false);
+    }
+    return true;
+}
+
+// `:retab N` が本文を作り直した後に、今の文書の Tab の幅を N にする（Vim の ex_retab が置くのも
+// バッファの値だけ・#2463）。窓の決め直しは `:set ts=` と同じ。
+void EditorController::retabbed_width(const std::optional<core::ExLinesRequest> &lines)
+{
+    if (!lines.has_value() || !lines.value().tab_stop.has_value())
+    {
+        return;
+    }
+    core::IndentOverride local = state_.document().indent_override;
+    local.tab_stop = lines.value().tab_stop;
+    follow_window_setting();
+    state_ = state_.with_indent_override(local);
+    follow_after_settings(false);
 }
 
 // Ex の答えが保存する設定（無ければ値なし）。写しは core の ex_settings_of の 1 本で、`.nibrc` の

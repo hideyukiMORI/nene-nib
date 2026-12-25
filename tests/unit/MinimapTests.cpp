@@ -81,36 +81,49 @@ constexpr std::string_view markdown_path = "C:\\work\\minimap.md";
     return MinimapBlock{left, width, value};
 }
 
+[[nodiscard]] core::MinimapRow row_of(std::string_view line,
+                                      std::span<const core::ColorSpan> colors,
+                                      core::TabStop stop = core::TabStop::standard())
+{
+    return core::minimap_row(line, colors, stop);
+}
+
 // 空白は塊にならず、Tab は次の 8 の倍数まで、全角は 2 桁、隣り合う同じ役割は 1 つ（決定 3）。
 void verify_row_blocks()
 {
-    expect(core::minimap_row("ab  cd", {}) == core::MinimapRow{muted(0, 2), muted(4, 2)},
+    expect(row_of("ab  cd", {}) == core::MinimapRow{muted(0, 2), muted(4, 2)},
            "spaces split the blocks and are not drawn");
-    expect(core::minimap_row("\tx", {}) == core::MinimapRow{muted(8, 1)},
+    expect(row_of("\tx", {}) == core::MinimapRow{muted(8, 1)},
            "a tab advances to the next multiple of 8");
-    expect(core::minimap_row("ab\tc", {}) == core::MinimapRow{muted(0, 2), muted(8, 1)},
+    expect(row_of("ab\tc", {}) == core::MinimapRow{muted(0, 2), muted(8, 1)},
            "a tab after two characters still stops at column 8");
-    expect(core::minimap_row("あい　う", {}) == core::MinimapRow{muted(0, 4), muted(6, 2)},
+    const auto stop_of = [](std::size_t columns)
+    { return core::TabStop::of(columns).value_or(core::TabStop::standard()); };
+    expect(row_of("ab\tc", {}, stop_of(4)) == core::MinimapRow{muted(0, 2), muted(4, 1)} &&
+               row_of("\tx", {}, stop_of(17)) == core::MinimapRow{muted(17, 1)} &&
+               row_of("ab\tc", {}, stop_of(9999)) == core::MinimapRow{muted(0, 2)},
+           "a tab follows the document's tab width, and one past the panel draws nothing after it");
+    expect(row_of("あい　う", {}) == core::MinimapRow{muted(0, 4), muted(6, 2)},
            "wide characters take 2 columns and the ideographic space is blank");
     const std::vector<core::ColorSpan> spans{
         core::ColorSpan{core::Column{1}, core::Column{4}, SyntaxRole::keyword},
         core::ColorSpan{core::Column{7}, core::Column{8}, SyntaxRole::number}};
-    expect(core::minimap_row("int x=1;", spans) ==
+    expect(row_of("int x=1;", spans) ==
                core::MinimapRow{role(0, 3, SyntaxRole::keyword), muted(4, 2),
                                 role(6, 1, SyntaxRole::number), muted(7, 1)},
            "the colour spans give the roles and the rest is muted");
-    expect(core::minimap_row(std::string(150, 'a'), {}) ==
+    expect(row_of(std::string(150, 'a'), {}) ==
                core::MinimapRow{muted(0, static_cast<std::uint16_t>(core::minimap_columns))},
            "a long line is cut at 100 columns");
-    expect(core::minimap_row("", {}).empty() && core::minimap_row(" \t ", {}).empty(),
+    expect(row_of("", {}).empty() && row_of(" \t ", {}).empty(),
            "an empty or blank line has no blocks");
     // 結合文字は幅 0 で塊にならず、前の文字に桁を足さない（column_advance の表の 1 本）。
-    expect(core::minimap_row("e\u0301x", {}) == core::MinimapRow{muted(0, 2)},
+    expect(row_of("e\u0301x", {}) == core::MinimapRow{muted(0, 2)},
            "a combining mark takes no column");
     // 制御文字は描く形 `^M` の 2 桁（ADR 0040・同じ表）。
-    expect(core::minimap_row("a\rb", {}) == core::MinimapRow{muted(0, 4)},
+    expect(row_of("a\rb", {}) == core::MinimapRow{muted(0, 4)},
            "a control character takes the two columns of its ^M form");
-    expect(core::minimap_row("\r\tx", {}) == core::MinimapRow{muted(0, 2), muted(8, 1)},
+    expect(row_of("\r\tx", {}) == core::MinimapRow{muted(0, 2), muted(8, 1)},
            "a tab after a control character stops at column 8");
 }
 

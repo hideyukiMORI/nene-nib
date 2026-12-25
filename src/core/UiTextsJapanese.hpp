@@ -881,5 +881,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::status_zen_line, "{0} 行目"},
     {UiMessage::status_zen_characters, "{0} 字"},
     {UiMessage::notice_same_file_open, "同じファイルを {0} で開いています"},
+    {UiMessage::settings_tab_stop_name, "Tab の幅"},
+    {UiMessage::settings_tab_stop_description,
+     "Tab を何桁に広げて見せるか。どのモードでも効きます（:set tabstop）"},
 }};
 } // namespace nenenib::core

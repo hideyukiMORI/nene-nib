@@ -336,7 +336,7 @@ class Direct2DRenderer final
                         D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_CLIP);
     [[nodiscard]] TextLayout layout_of(std::string_view text, const core::BodyLayout &body,
                                        const core::EditorSettings &settings,
-                                       const application::LineWindow &window);
+                                       const application::LineView &line);
     [[nodiscard]] TextLayout text_layout(std::string_view text, IDWriteTextFormat *format,
                                          const core::LayoutRect &area);
     // 折り返し・双方向の全矩形。固定数の上限で選択やIMEの下線を切らない。
@@ -451,9 +451,9 @@ class Direct2DRenderer final
     void draw_plain_line(const application::EditorFrame &frame, const BodyPane &pane,
                          const core::LayoutRect &area, const application::LineView &line);
     // ゴーストテキスト（ADR 0200 の決定 3・#2137）。frame の ghost の行のキャレットの所に重ねる。
-    // 位置は ghost_point（行の layout のキャレットの所）で引き、area の原点に足して描く。
+    // 位置は ghost_point（行の layout のキャレットの所）で引き、行の欄の原点に足して描く。
     void draw_ghost(const application::EditorFrame &frame, const core::BodyLayout &body,
-                    const core::LayoutRect &area,
+                    const application::LineView &line,
                     std::expected<TextLayoutPoint, application::TextLayoutFailure> point);
     [[nodiscard]] static std::expected<TextLayoutPoint, application::TextLayoutFailure>
     ghost_point(const application::EditorFrame &frame, IDWriteTextLayout *text,
@@ -477,9 +477,9 @@ class Direct2DRenderer final
     void draw_line_break(const BodyPane &pane, IDWriteTextLayout *text,
                          const core::LayoutRect &area, const application::LineView &line);
     // 印を描く升（描く先の座標）。保持した字形から引き、引けない行だけ字ごとの HitTestTextRange。
-    [[nodiscard]] std::vector<InvisibleBox>
-    invisible_boxes_of(IDWriteTextLayout *text, const core::LayoutRect &area,
-                       const std::vector<InvisibleMark> &marks);
+    [[nodiscard]] std::vector<InvisibleBox> invisible_boxes_of(IDWriteTextLayout *text,
+                                                               const core::LayoutRect &area,
+                                                               const application::LineView &line);
     // frame の初めに飾りの色の材料を覚えから引く（オフなら真偽 1 つ・ADR 0193 の決定 6）。
     void begin_decorations(const application::EditorFrame &frame);
     void draw_line(const application::EditorFrame &frame, const BodyPane &pane,

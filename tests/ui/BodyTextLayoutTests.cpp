@@ -6,6 +6,7 @@
 
 #include "EditorSettings.hpp"
 #include "EditorState.hpp"
+#include "TabStop.hpp"
 #include "TextBuffer.hpp"
 #include "TextRow.hpp"
 #include "Utf8.hpp"
@@ -142,6 +143,48 @@ void check_two_widths(BodyTextLayouts &layouts, const core::EditorSettings &sett
                first_left.value() != first_right.value() &&
                next_left.value() == first_left.value() && next_right.value() == first_right.value(),
            "two pane widths keep their own layouts across frames");
+}
+
+// #2463: Tab の止まりは layout ごとに当て、幅は entry の鍵（書式の鍵ではない・ADR 0045 の
+// 2026-12-24 の追補）。Tab の後ろの字は、同じ桁まで空白を並べた字と同じ位置に来る。
+void check_tab_stops(BodyTextLayouts &layouts, const core::EditorSettings &settings)
+{
+    const core::TextViewGeometry wide{4000, 29, 96};
+    const auto stop_of = [](std::size_t columns)
+    { return core::TabStop::of(columns).value_or(core::TabStop::standard()); };
+    for (const std::size_t columns : {1UL, 2UL, 4UL, 8UL, 16UL, 17UL, 100UL})
+    {
+        const std::string spaces = "a" + std::string(columns == 1 ? 1 : columns - 1, ' ') + "b";
+        app::TextLayoutRequest tabbed{"a\tb", settings, wide};
+        tabbed.tab_stop = stop_of(columns);
+        const auto after_tab = layouts.locate(tabbed, core::DisplayCaret{core::Column{3}});
+        const auto after_spaces = layouts.locate(app::TextLayoutRequest{spaces, settings, wide},
+                                                 core::DisplayCaret{core::Column{spaces.size()}});
+        expect(after_tab.has_value() && after_spaces.has_value() &&
+                   std::abs(after_tab.value().x - after_spaces.value().x) <= 1,
+               "a tab stops where the same columns of spaces end");
+    }
+    const app::TextLayoutRequest eight{"\tone line", settings, wide};
+    app::TextLayoutRequest four = eight;
+    four.tab_stop = stop_of(4);
+    layouts.begin_frame();
+    const auto first_eight = layouts.get(eight);
+    const auto first_four = layouts.get(four);
+    layouts.end_frame();
+    layouts.begin_frame();
+    const auto next_eight = layouts.get(eight);
+    const auto next_four = layouts.get(four);
+    layouts.end_frame();
+    expect(first_eight && first_four && next_eight && next_four &&
+               first_eight.value() != first_four.value() &&
+               next_eight.value() == first_eight.value() && next_four.value() == first_four.value(),
+           "two tab widths keep their own layouts across frames");
+    app::TextLayoutRequest widest{"a\tb", settings, narrow};
+    widest.tab_stop = stop_of(core::TabStop::highest);
+    const auto rows = layouts.rows(widest);
+    expect(rows.has_value() && rows.value() > 1, "a tab wider than the pane folds into rows");
+    check_round_trip(layouts, widest, 1);
+    check_round_trip(layouts, widest, 3);
 }
 
 void check_input_retention(BodyTextLayouts &layouts, const core::EditorSettings &settings)
@@ -778,6 +821,7 @@ void verify_body_text_layouts()
     check_resources(layouts, settings);
     check_input_retention(layouts, settings);
     check_two_widths(layouts, settings);
+    check_tab_stops(layouts, settings);
     check_line_retention(layouts, settings);
     check_wrapped_pixels(layouts, settings);
     check_horizontal_pixels(layouts, settings);

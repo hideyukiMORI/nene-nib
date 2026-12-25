@@ -400,7 +400,8 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
 [[nodiscard]] std::optional<VimBlockEdit> block_insert_edit(const TextBuffer &text, LineNumber line,
                                                             const VimBlockInsert &insert,
                                                             std::string_view body);
-[[nodiscard]] std::string block_copied_body(const VimBlockInsert &insert, std::string body);
+[[nodiscard]] std::string block_copied_body(const VimBlockInsert &insert, std::string body,
+                                            TabStop stop);
 [[nodiscard]] VimBlockInsert block_insert_moved(const VimBlockInsert &insert,
                                                 const VimEditorView &view, const VimKey &key,
                                                 bool stopped);
