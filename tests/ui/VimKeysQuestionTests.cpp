@@ -12,15 +12,18 @@
 #include "DisplayLanguage.hpp"
 #include "EditorIntent.hpp"
 #include "FocusVimKeysAnswer.hpp"
+#include "IndentShift.hpp"
 #include "LayoutRect.hpp"
 #include "PaletteRowLayouts.hpp"
 #include "ScrollVimKeys.hpp"
 #include "SettingsPanelFormats.hpp"
 #include "SettingsPanelText.hpp"
+#include "ShiftIndent.hpp"
 #include "SoftwareTarget.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "Utf16.hpp"
+#include "VimControlKeys.hpp"
 #include "VimKeyRows.hpp"
 #include "VimKeysChoice.hpp"
 #include "VimKeysInput.hpp"
@@ -29,6 +32,9 @@
 #include "VimKeysPanel.hpp"
 #include "VimKeysPart.hpp"
 #include "VimKeysQuestion.hpp"
+#include "VimMode.hpp"
+#include "VimSpecialKey.hpp"
+#include "VimTabIntent.hpp"
 #include "WindowChecks.hpp"
 
 #include <windows.h>
@@ -277,10 +283,96 @@ void verify_every_language(SoftwareTarget &target, IDWriteFactory &factory)
                         {core::DisplayLanguage::simplified_chinese, L"zh-cn"});
     }
 }
+// ------------------------------------------------------------------ Ctrl の鍵と Tab の写し
+
+using core::VimMode;
+using core::VimSpecialKey;
+using nenenib::ui::win32::vim_completion_control_key;
+using nenenib::ui::win32::vim_control_key;
+
+// Windows の側に譲る鍵は空で、通常モードと同じ共通の表（操作の表・Ctrl+A / X / V の行）へ落ちる。
+void verify_control_keys()
+{
+    constexpr std::array<std::pair<WPARAM, VimSpecialKey>, 4> overlapping{
+        {{'X', VimSpecialKey::control_x},
+         {'V', VimSpecialKey::control_v},
+         {'A', VimSpecialKey::control_a},
+         {'Y', VimSpecialKey::control_y}}};
+    for (const auto mode :
+         {VimMode::normal, VimMode::visual, VimMode::visual_line, VimMode::visual_block})
+    {
+        for (const auto &[key, special] : overlapping)
+        {
+            expect(vim_control_key(key, true, mode, VimKeysChoice::ask) == special &&
+                       vim_control_key(key, true, mode, VimKeysChoice::vim) == special,
+                   "the Vim side sends the overlapping key to the engine");
+            expect(!vim_control_key(key, true, mode, VimKeysChoice::windows).has_value(),
+                   "the Windows side leaves the overlapping key to the shared tables");
+            expect(vim_control_key(key, false, mode, VimKeysChoice::windows) == special,
+                   "a key with Shift or Alt is not one of the nine");
+        }
+        for (const auto choice : {VimKeysChoice::vim, VimKeysChoice::windows})
+        {
+            expect(vim_control_key('Q', true, mode, choice) == VimSpecialKey::control_v &&
+                       vim_control_key('E', true, mode, choice) == VimSpecialKey::control_e &&
+                       vim_control_key('D', true, mode, choice) == VimSpecialKey::control_d,
+                   "Ctrl+Q starts the block selection and the other keys stay with either answer");
+        }
+    }
+}
+
+// INSERT は、譲る鍵が無くても共通の表へ落ちる。Ctrl+Q は表に無い。Ctrl+Y だけは補完の表が先に取る。
+void verify_insert_control_keys()
+{
+    for (const auto choice : {VimKeysChoice::vim, VimKeysChoice::windows})
+    {
+        for (const WPARAM key : {WPARAM{'X'}, WPARAM{'V'}, WPARAM{'A'}, WPARAM{'Q'}, WPARAM{'Y'}})
+        {
+            expect(!vim_control_key(key, true, VimMode::insert, choice).has_value(),
+                   "INSERT sends none of these to the engine");
+        }
+        expect(vim_completion_control_key('N', choice, true, false) == VimSpecialKey::control_n,
+               "Ctrl+N stays the engine key in INSERT");
+    }
+    expect(vim_completion_control_key('Y', VimKeysChoice::vim, true, true) ==
+                   VimSpecialKey::control_y &&
+               !vim_completion_control_key('Y', VimKeysChoice::windows, true, true).has_value(),
+           "Ctrl+Y in INSERT is the engine key only on the Vim side");
+}
+
+[[nodiscard]] std::optional<core::IndentShift> tab_shift(bool shifted, bool snippet, VimMode mode,
+                                                         VimKeysChoice keys)
+{
+    const auto intent = nenenib::ui::win32::vim_tab_intent(shifted, snippet, mode, keys);
+    const auto *shift = std::get_if<app::ShiftIndent>(&intent);
+    return shift == nullptr ? std::nullopt : std::optional{shift->shift};
+}
+
+void verify_tab_intents()
+{
+    using core::IndentShift;
+    for (const auto mode : {VimMode::normal, VimMode::visual})
+    {
+        expect(tab_shift(false, false, mode, VimKeysChoice::windows) == IndentShift::deeper &&
+                   tab_shift(true, false, mode, VimKeysChoice::windows) == IndentShift::shallower,
+               "Tab and Shift+Tab shift the lines on the Windows side");
+        expect(!tab_shift(false, false, mode, VimKeysChoice::vim).has_value() &&
+                   !tab_shift(true, false, mode, VimKeysChoice::ask).has_value(),
+               "Tab is the engine key on the Vim side");
+    }
+    expect(!tab_shift(false, false, VimMode::insert, VimKeysChoice::windows).has_value() &&
+               !tab_shift(true, false, VimMode::insert, VimKeysChoice::windows).has_value() &&
+               !tab_shift(false, true, VimMode::insert, VimKeysChoice::vim).has_value() &&
+               tab_shift(true, true, VimMode::insert, VimKeysChoice::vim) == IndentShift::shallower,
+           "INSERT keeps Tab, and Shift+Tab goes back inside a snippet");
+}
 } // namespace
 
 void verify_vim_keys_input()
 {
+    verify_control_keys();
+    verify_insert_control_keys();
+    verify_tab_intents();
     verify_answer_keys();
     verify_other_keys();
     verify_release();

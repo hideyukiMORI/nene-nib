@@ -341,6 +341,8 @@ class EditorController final
     [[nodiscard]] EditorDelivery delivery() const;
     // composition の有無だけを読む。本文と入力行のどちらに載せるかには依らない。
     [[nodiscard]] bool is_composing() const noexcept;
+    // 開いたままの IME の変換を捨てている途中か（ADR 0210 の決定 3・ui が変換の終わりを送る）。
+    [[nodiscard]] bool dropping_composition() const noexcept;
     // frame と同じ tab_views の薄い入口。本文の行は作らない。
     [[nodiscard]] std::vector<DocumentView> documents() const;
     [[nodiscard]] std::optional<CommandPaletteView> command_palette_view() const;
@@ -2574,6 +2576,12 @@ class EditorController final
     void ask_vim_keys();
     void open_vim_keys_list();
     void close_vim_keys_before(const EditorIntent &intent);
+    // 開いたままの IME の字を捨てるときの 1 行の知らせ（ADR 0210 の決定 3）。
+    [[nodiscard]] bool drops_open_ime() const noexcept;
+    [[nodiscard]] bool keeps_ime_notice(const EditorIntent &intent) const noexcept;
+    void drop_composition(const core::Composition &composition);
+    void drop_commit(std::string_view utf8);
+    void tell_ime_dropped();
     // 設定の面か鍵の問いの面が開いているか（ほかの面を出さない読み）。
     [[nodiscard]] bool modal_open() const noexcept;
     // Windows の側に合わせた Vim のモードの実行。受けたら真。
@@ -3350,6 +3358,8 @@ class EditorController final
     // 開いている鍵の問いの面と、この起動で聞いた印（保存しない・ADR 0210 の決定 5）。
     std::optional<VimKeysQuestion> vim_keys_question_;
     bool vim_keys_asked_ = false;
+    // 捨てている変換が続いているか（知らせは始まりの 1 回だけ）。
+    bool dropped_composition_ = false;
     // 言語サーバーの探し（#1945）。頼んで結果をまだ採っていないか・表の行ごとに最初に見つかった
     // 候補（候補の添字と見つかった物・値なしは見つからない）。まだ 1 度も届いていなければ値なし。
     bool language_server_search_reading_ = false;

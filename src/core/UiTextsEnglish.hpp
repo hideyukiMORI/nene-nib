@@ -978,5 +978,6 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::vim_keys_tab_windows, "Indent"},
     {UiMessage::vim_keys_ime_vim, "Turns off by itself in NORMAL"},
     {UiMessage::vim_keys_ime_windows, "Stays as you left it"},
+    {UiMessage::notice_ime_ignored, "IME text is not entered in {0}. Turn off the IME"},
 }};
 } // namespace nenenib::core

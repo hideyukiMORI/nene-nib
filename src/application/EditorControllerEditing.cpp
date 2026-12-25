@@ -1398,8 +1398,10 @@ void EditorController::accept(const ComposeText &intent)
 {
     if (composition_ignored())
     {
+        drop_composition(intent.composition);
         return;
     }
+    dropped_composition_ = false;
     // 本文と履歴は動かさず、差し込んだ表示中のキャレットへ画面だけを追従する（ADR 0114）。
     state_ = state_.with_composition(intent.composition);
     if (view_geometry_.width > 0 && !state_.command_input().has_value())
@@ -1431,8 +1433,10 @@ void EditorController::accept(const CommitText &intent)
     state_ = state_.with_composition(std::nullopt);
     if (ignored)
     {
+        drop_commit(intent.utf8);
         return;
     }
+    dropped_composition_ = false;
     // 入力行の確定は打った文字と同じ道で入力行に入る。本文にも engine にも行かない（ADR 0061 の
     // 決定 3・#635 の追記）。上限を越えたときの知らせも、検索の preview も同じ道が出す。
     if (command_line_active())
@@ -1689,6 +1693,11 @@ bool EditorController::vim_emmet_took(const core::VimKey &key, bool leader)
 
 void EditorController::accept(const CancelComposition &)
 {
+    // 捨てていた変換の終わりは、本文も画面も動かさない（知らせも残す）。
+    if (std::exchange(dropped_composition_, false) && !state_.composition().has_value())
+    {
+        return;
+    }
     state_ = state_.with_composition(std::nullopt);
     if (view_geometry_.width > 0 && !state_.command_input().has_value())
     {

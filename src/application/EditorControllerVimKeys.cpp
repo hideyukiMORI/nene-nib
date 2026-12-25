@@ -6,6 +6,9 @@
 
 #include "AnswerVimKeys.hpp"
 #include "CloseVimKeys.hpp"
+#include "CommitText.hpp"
+#include "ComposeText.hpp"
+#include "Composition.hpp"
 #include "ContextMenu.hpp"
 #include "ContextMenuMode.hpp"
 #include "EditMode.hpp"
@@ -14,9 +17,10 @@
 #include "EditorSettings.hpp"
 #include "FocusVimKeysAnswer.hpp"
 #include "IndentShift.hpp"
-#include "KeyMap.hpp"
+#include "ModeLabel.hpp"
 #include "ScrollSettings.hpp"
 #include "ScrollVimKeys.hpp"
+#include "UiMessage.hpp"
 #include "VimKeysChoice.hpp"
 #include "VimKeysQuestion.hpp"
 #include "VimMode.hpp"
@@ -69,17 +73,64 @@ bool EditorController::modal_open() const noexcept
     return settings_open() || vim_keys_question_open();
 }
 
-// engine が次の 1 字を待っている間（`f` `r` `"` `Ctrl-W` の後・イージーモーション・`map` の左辺の
-// 途中）と、面に焦点がある間は、答えに依らず今までの鍵のまま（決定 2）。
+// Vim の命令が途中の間（次の 1 字・オペレータ・レジスタの名前の後・回数・イージーモーション・`map`
+// の 左辺＝待ちの判定の 1 本
+// vim_waits_for_key）と、面に焦点がある間は、答えに依らず今までの鍵のまま （決定 2）。
 core::VimKeysChoice EditorController::vim_keys_in_effect() const noexcept
 {
-    const auto &vim = state_.vim();
-    if (state_.mode() != core::EditMode::vim || vim.input_wait.has_value() ||
-        vim.easy_motion.has_value() || !state_.key_map_pending().empty() || explorer_focused())
+    if (state_.mode() != core::EditMode::vim || vim_waits_for_key() || explorer_focused())
     {
         return core::VimKeysChoice::vim;
     }
     return state_.settings().vim_keys;
+}
+
+// 重なる鍵を Windows の側に合わせた NORMAL / VISUAL で、開いたままの IME の字を捨てているか。IME を
+// 閉じる答え（ask / vim）と、面に焦点がある間は偽で、今までどおり黙って捨てる。
+bool EditorController::drops_open_ime() const noexcept
+{
+    return core::follows_windows_keys(state_.settings().vim_keys) && !explorer_focused() &&
+           composition_ignored();
+}
+
+// 捨てられる変換が続いている間の変換と確定は、始まりに出した知らせを消さない。
+bool EditorController::keeps_ime_notice(const EditorIntent &intent) const noexcept
+{
+    return dropped_composition_ && drops_open_ime() &&
+           (std::holds_alternative<ComposeText>(intent) ||
+            std::holds_alternative<CommitText>(intent));
+}
+
+// 捨てる変換の始まりに 1 行だけ知らせる（決定 3）。同じ変換の途中では繰り返さない。
+void EditorController::drop_composition(const core::Composition &composition)
+{
+    if (!drops_open_ime() || composition.utf8.empty() || std::exchange(dropped_composition_, true))
+    {
+        return;
+    }
+    tell_ime_dropped();
+}
+
+// 捨てる確定。変換の始まりで知らせていれば重ねない（始めずに届いた確定だけ知らせる）。
+void EditorController::drop_commit(std::string_view utf8)
+{
+    const bool told = std::exchange(dropped_composition_, false);
+    if (!told && drops_open_ime() && !utf8.empty())
+    {
+        tell_ime_dropped();
+    }
+}
+
+void EditorController::tell_ime_dropped()
+{
+    const auto label = core::mode_label(state_.mode(), state_.vim().mode,
+                                        core::vim_insert_paused(state_.vim()), display_language());
+    state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_ime_ignored, {label}));
+}
+
+bool EditorController::dropping_composition() const noexcept
+{
+    return dropped_composition_;
 }
 
 // 通常モードから Vim のモードへ切り替わった直後に 1 回だけ（決定 5）。まだ答えていない人だけで、

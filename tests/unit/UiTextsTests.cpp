@@ -66,7 +66,7 @@ constexpr std::array<core::DisplayLanguage, core::display_language_count> langua
 
 // 表の件数の内訳（足した Issue ごと）。
 constexpr const char *message_tally =
-    "the table has 730 messages (the overlapping Vim keys 34 of #2476, T1a 197, T1b 4, the About "
+    "the table has 731 messages (the overlapping Vim keys 34+1 of #2476, T1a 197, T1b 4, the About "
     "operation 2 of D90, the "
     "project search mark 1 of #1003, the project search face 8 of #1763, the "
     "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
@@ -116,9 +116,10 @@ void verify_columns()
                    "every text is non-empty and has the Japanese placeholders");
         }
     }
-    expect(core::ui_message_count == 730, message_tally);
-    expect(placed == 127,
-           "127 messages take placeholders (T1a 26, the search progress 3, the "
+    expect(core::ui_message_count == 731, message_tally);
+    expect(placed == 128,
+           "128 messages take placeholders (the ignored IME 1 of #2476, T1a 26, the search "
+           "progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "

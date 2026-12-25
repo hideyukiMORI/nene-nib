@@ -629,7 +629,8 @@ EditorDelivery EditorController::apply(const EditorIntent &intent)
     begin_intent(not_user_operation(intent) || std::holds_alternative<CancelComposition>(intent) ||
                  std::holds_alternative<ScrollTabs>(intent) ||
                  std::holds_alternative<SettleRecentTab>(intent) ||
-                 std::holds_alternative<EndSession>(intent) || keeps_explorer_notice(intent));
+                 std::holds_alternative<EndSession>(intent) || keeps_explorer_notice(intent) ||
+                 keeps_ime_notice(intent));
     settle_before(intent);
     // 写し先が足りなければここでコンパイルが落ちる＝意図が増えたことに機械が気づく（CPP-002）。
     // SelectDisplay は使う人の操作の側（歩きを終え、告知を消す）なので上の 2 つの表に載せない。

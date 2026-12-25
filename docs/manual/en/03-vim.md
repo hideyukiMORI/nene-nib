@@ -140,7 +140,8 @@ Commands that have no key are available from **All Commands** (`F1`) in both mod
 
 - Choose a button with `Tab` or `←` `→` and press `Enter`, or click it. If you close the question with `Esc` or ×, the keys follow Vim this time, and Nib asks again after the next start.
 - To change the answer later, use **Vim Mode Keys** in **Settings** (`Ctrl+,`). **Vim Mode Key List** below it shows the same table.
-- The answer works in NORMAL, VISUAL, and INSERT. While Vim waits for one more character (after `f` or `r`, for example) and inside the `:` and `/` lines, the keys always follow Vim. `Tab` in INSERT does not change.
+- The answer works in NORMAL, VISUAL, and INSERT. While Vim waits for the rest of a command (after `f`, `d`, or `3`, for example) and inside the `:` and `/` lines, the keys always follow Vim. `Tab` in INSERT does not change.
+- With **Use Windows keys**, the IME stays on in NORMAL and VISUAL. While it is on, the keys you type go to the IME: they do not work as commands, and the text is not entered. When the status bar tells you so, turn off the IME.
 - With **Use Windows keys**, these Vim functions are not available on those keys: `Ctrl+O` (one command), `Ctrl+W` (delete a word) and `Ctrl+Y` (accept a completion, copy the character above, Emmet `Ctrl+Y ,`) in INSERT, `Tab` (forward in the jump list) in NORMAL, and the window commands that start with `Ctrl+W`. You can accept a completion with `Enter` or `Tab`, and use commands such as `:split` and `:only` for the panes.
 - `Ctrl+Q` starts a block selection in NORMAL and VISUAL with either answer.
 

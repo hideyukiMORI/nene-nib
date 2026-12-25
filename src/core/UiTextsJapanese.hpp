@@ -923,5 +923,6 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::vim_keys_tab_windows, "字下げ"},
     {UiMessage::vim_keys_ime_vim, "NORMAL では自動で閉じる"},
     {UiMessage::vim_keys_ime_windows, "閉じない（そのまま）"},
+    {UiMessage::notice_ime_ignored, "{0} では日本語入力の字は入りません。IME をオフにしてください"},
 }};
 } // namespace nenenib::core

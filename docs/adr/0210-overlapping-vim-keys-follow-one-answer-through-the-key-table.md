@@ -21,9 +21,11 @@ Vim のモードでは、Ctrl+X / V / A / Y / F / O / W・Tab・IME の 9 つが
    `tab_command_for` `context_menu_key`）は答え `VimKeysChoice` を引数に取る。ui と controller に「windows なら」の分岐を
    置かない。`ask` は `vim` と同じに引く。9 つのほかの鍵は答えで変わらない。右クリックのメニュー・`F1` の一覧・起動画面・
    ステータスの案内が見せる鍵も同じ表から出る。
-2. **効くのは NORMAL・VISUAL・INSERT**（設計席の決め 1）。engine が次の 1 字を待つ間（`f` `r` `"` `Ctrl-W` の後・イージー
-   モーション・`map` の左辺の途中）と `:` `/` の行は今のまま Vim の鍵で、エクスプローラーに焦点がある間も今のまま。答えを
-   読む口は `EditorController::vim_keys_in_effect` の 1 本。
+2. **効くのは NORMAL・VISUAL・INSERT**（設計席の決め 1）。Vim の命令が途中の間（次の 1 字を待つ `f` `r` `"` `Ctrl-W` の後・
+   `d` などのオペレータの後・`"a` の後・`3` などの回数の後・INSERT の `Ctrl-o` の後の命令 1 つ・イージーモーション・`map`
+   の左辺の途中）と `:` `/` の行は今のまま Vim の鍵で、エクスプローラーに焦点がある間も今のまま。答えを
+   読む口は `EditorController::vim_keys_in_effect` の 1 本で、途中かどうかは在る判定 `vim_waits_for_key` の 1 本で決める。
+   `d` の後の Ctrl+V（矩形にする）や `3` の後の Ctrl+A を、打ちかけの命令を捨てて Windows の操作に替えないため。
 3. **実行は今ある 1 本を使う。** 操作は鍵でも一覧でも `run_operation` を通る。
    - 切り取り・貼り付け・すべて選択は、右クリックのメニューと同じ鍵の列（`context_menu_vim_keys`）を engine に流す。
      ただし VISUAL の貼り付けは `"+p` でなく `"+P`。`"+p` は消した字でクリップボードを書き換えるので、続けて
@@ -34,6 +36,9 @@ Vim のモードでは、Ctrl+X / V / A / Y / F / O / W・Tab・IME の 9 つが
      手引きに書く。
    - Ctrl+Q はどちらの答えでも矩形の選択（`Ctrl-V` の別名）。INSERT の Ctrl+Q は今のまま。
    - IME は `windows` なら NORMAL と VISUAL でも使う人が切り替えた状態のまま（`ime_stance_of` の引数）。
+     NORMAL と VISUAL では変換も確定も本文に入らないので、捨てる変換の始まりに 1 回だけ（変換を始めずに届いた確定も）
+     ステータスバーで「NORMAL では日本語入力の字は入りません。IME をオフにしてください」と知らせる。モードの名は今のモード。
+     `ask` / `vim` の人と、エクスプローラーに焦点がある間は知らせない（IME は閉じている）。
 4. **Tab**（設計席の決め 4）: INSERT は今のまま。NORMAL は `>>`、VISUAL は `>`（Shift+Tab は `<<` `<`）を engine に流す。
    Vim の字下げと同じ 1 本なので、`shiftwidth` などの設定・undo・`.` がそのまま効く。真偽は core の `windows_tab_shifts`。
 5. **聞くのは、通常モードから Vim のモードへ切り替わった直後だけ。** 答えが `ask` で、この起動でまだ聞いていないときに
@@ -72,10 +77,11 @@ Vim のモードでは、Ctrl+X / V / A / Y / F / O / W・Tab・IME の 9 つが
 
 - `windows` では、INSERT の Ctrl+Y（補完の確定・上の字の写し）と `Ctrl+Y ,`（Emmet）、Ctrl+I と同じ字の Tab（ジャンプの次）
   が使えない。`map` の左辺がこの鍵の 1 つだけのときは、表が先に取る。
-- NORMAL で IME が開いたままだと、鍵が変換に入ることがある（「閉じない」を選んだ結果）。
+- NORMAL で IME が開いたままだと、鍵が変換に入り、命令として効かない（「閉じない」を選んだ結果）。変換の字は出ず、確定も
+  捨てる。使う人には決定 3 の 1 行で知らせるだけで、IME は閉じない（D162 / D170）。
 - 動きうるベンチは打鍵の道（`key-to-frame`・`burst`）。1 打鍵に足したのは、値の比べと小さな表の走査だけで、測ってはいない。
 
 ## 契約
 
 `nib_tests --vim-keys-question`（表の 1 対 1・ほかの鍵が不変・いつ聞くか・保存と失敗・設定の面・3 つのモードの働き・配置）と
-`nib_window_tests --vim-keys-question`（鍵とマウスの写し・3 言語 × DPI 96 / 144 / 192 × 3 つの窓で字が箱に収まる）。
+`nib_window_tests --vim-keys-question`（鍵とマウスの写し・Ctrl の鍵と Tab の写し `vim_control_key` `vim_tab_intent`・3 言語 × DPI 96 / 144 / 192 × 3 つの窓で字が箱に収まる）。

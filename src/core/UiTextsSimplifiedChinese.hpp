@@ -832,5 +832,6 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::vim_keys_tab_windows, "缩进"},
     {UiMessage::vim_keys_ime_vim, "在 NORMAL 中自动关闭"},
     {UiMessage::vim_keys_ime_windows, "不关闭（保持原样）"},
+    {UiMessage::notice_ime_ignored, "在 {0} 中无法输入输入法的文字。请关闭输入法"},
 }};
 } // namespace nenenib::core

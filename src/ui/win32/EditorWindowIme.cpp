@@ -230,7 +230,7 @@ void EditorWindow::send_composition(const core::Composition &composition)
 
 void EditorWindow::end_composition()
 {
-    if (!controller_.is_composing())
+    if (!controller_.is_composing() && !controller_.dropping_composition())
     {
         return;
     }

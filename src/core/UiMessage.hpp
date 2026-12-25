@@ -893,10 +893,11 @@ enum class UiMessage : std::uint16_t
     vim_keys_tab_windows,
     vim_keys_ime_vim,
     vim_keys_ime_windows,
+    notice_ime_ignored,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::vim_keys_ime_windows) + 1U;
+    std::to_underlying(UiMessage::notice_ime_ignored) + 1U;
 } // namespace nenenib::core

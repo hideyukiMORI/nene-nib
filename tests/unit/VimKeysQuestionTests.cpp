@@ -4,11 +4,15 @@
 #include "AnswerVimKeys.hpp"
 #include "AutosaveTick.hpp"
 #include "BeginFind.hpp"
+#include "CancelComposition.hpp"
 #include "ChangeSetting.hpp"
 #include "ClipboardAction.hpp"
 #include "ClipboardOperation.hpp"
 #include "CloseSettings.hpp"
 #include "CloseVimKeys.hpp"
+#include "CommitText.hpp"
+#include "ComposeText.hpp"
+#include "Composition.hpp"
 #include "ContextMenu.hpp"
 #include "DevicePixels.hpp"
 #include "DisplayLanguage.hpp"
@@ -16,6 +20,7 @@
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
+#include "EditorIntent.hpp"
 #include "EditorOperation.hpp"
 #include "EditorSettings.hpp"
 #include "FocusVimKeysAnswer.hpp"
@@ -24,7 +29,9 @@
 #include "InsertText.hpp"
 #include "KeyChord.hpp"
 #include "LayoutRect.hpp"
+#include "MapRow.hpp"
 #include "NewTab.hpp"
+#include "Offset.hpp"
 #include "OpenSettings.hpp"
 #include "OperationBindings.hpp"
 #include "OperationKey.hpp"
@@ -42,6 +49,7 @@
 #include "TabKey.hpp"
 #include "TabKeyTable.hpp"
 #include "TestSupport.hpp"
+#include "ToggleExplorer.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "VimKeyRows.hpp"
@@ -54,6 +62,7 @@
 #include "VimKeysPart.hpp"
 #include "VimKeysQuestion.hpp"
 #include "VimMode.hpp"
+#include "VimModeSet.hpp"
 #include "VimTestSupport.hpp"
 #include "WindowsTab.hpp"
 #include "WorkCompleted.hpp"
@@ -483,20 +492,129 @@ void verify_waits_keep_vim()
     auto &controller = editing.controller();
     open_with(editing, "one two\nthree\n");
     expect(controller.vim_keys_in_effect() == VimKeysChoice::windows, "NORMAL reads the answer");
-    for (const std::string_view keys : {"f", "r", "\"", "<C-w>", "g"})
+    // 次の 1 字・オペレータ・レジスタの名前の後・回数・イージーモーションの種類の途中。
+    for (const std::string_view keys :
+         {"f", "r", "\"", "<C-w>", "g", "d", "\"a", "3", "d2", "vi", "v3", "\\\\", "i<C-r>"})
     {
         vim_replay(controller, keys);
         expect(controller.vim_keys_in_effect() == VimKeysChoice::vim,
                "a pending key keeps the Vim keys");
-        vim_replay(controller, "<Esc>");
+        vim_replay(controller, "<Esc><Esc>");
         expect(controller.vim_keys_in_effect() == VimKeysChoice::windows,
                "the answer is back after the wait");
     }
+    vim_replay(controller, "\\\\w");
+    expect(controller.vim_state().easy_motion.has_value() &&
+               controller.vim_keys_in_effect() == VimKeysChoice::vim,
+           "the shown jump labels keep the Vim keys");
+    vim_replay(controller, "<Esc>");
     vim_replay(controller, "i");
     expect(controller.vim_keys_in_effect() == VimKeysChoice::windows, "INSERT reads the answer");
     static_cast<void>(controller.apply(to_ordinary));
     expect(controller.vim_keys_in_effect() == VimKeysChoice::vim,
            "the ordinary mode does not read it");
+}
+
+// `map` の左辺の途中と、エクスプローラーに焦点がある間（決定 2）。
+void verify_other_waits_keep_vim()
+{
+    auto settings = settings_with(VimKeysChoice::windows);
+    settings.explorer = true;
+    settings.maps = {
+        core::MapRow{core::VimModeSet{false, true, false, false, false}, "jj", "<Esc>", false}};
+    Editing editing(SettingsReading{settings});
+    auto &controller = editing.controller();
+    open_with(editing, "one\n");
+    vim_replay(controller, "ij");
+    expect(controller.vim_keys_in_effect() == VimKeysChoice::vim,
+           "the first key of a mapped pair keeps the Vim keys");
+    vim_replay(controller, "j");
+    expect(mode_of(controller) == core::VimMode::normal &&
+               controller.vim_keys_in_effect() == VimKeysChoice::windows,
+           "the answer is back after the mapped pair");
+    static_cast<void>(controller.apply(app::ToggleExplorer{}));
+    expect(controller.explorer_focused() && controller.vim_keys_in_effect() == VimKeysChoice::vim,
+           "the focused explorer does not read the answer");
+}
+
+// ------------------------------------------------------------------ 開いたままの IME（決定 3）
+
+constexpr std::string_view no_notice = "-";
+
+[[nodiscard]] app::ComposeText composing(std::string utf8)
+{
+    return app::ComposeText{core::Composition{std::move(utf8), {}, core::Offset{0}}};
+}
+
+[[nodiscard]] std::string notice_after(EditorController &controller,
+                                       const app::EditorIntent &intent)
+{
+    static_cast<void>(controller.apply(intent));
+    const auto message = controller.frame().command_message;
+    return message.has_value() ? std::string(message.value().text()) : std::string(no_notice);
+}
+
+[[nodiscard]] std::string ime_notice(std::string_view mode)
+{
+    return core::ui_text_filled(core::UiMessage::notice_ime_ignored,
+                                core::DisplayLanguage::japanese, {mode});
+}
+
+// 捨てられる変換の始まりに 1 行だけ。続きと確定では出し直さず、消しもしない。
+void verify_ime_notice_once()
+{
+    Editing editing(SettingsReading{settings_with(VimKeysChoice::windows)});
+    auto &controller = editing.controller();
+    open_with(editing, "one\n");
+    const auto normal = ime_notice("NORMAL");
+    expect(notice_after(controller, composing("あ")) == normal && !controller.is_composing() &&
+               controller.dropping_composition(),
+           "a composition dropped in NORMAL is told");
+    static_cast<void>(controller.apply(app::EditorIntent{app::CancelComposition{}}));
+    expect(!controller.dropping_composition(), "the end of the composition is noted");
+    static_cast<void>(notice_after(controller, composing("あ")));
+    expect(notice_after(controller, composing("あい")) == normal &&
+               notice_after(controller, app::CommitText{"愛"}) == normal &&
+               !controller.dropping_composition() && whole_vim_body(controller) == "one\n",
+           "the same composition keeps the one notice and the body stays");
+    vim_replay(controller, "l");
+    expect(!controller.frame().command_message.has_value(), "the next key takes the notice away");
+    expect(notice_after(controller, app::CommitText{"愛"}) == normal,
+           "a commit without a composition is told too");
+    vim_replay(controller, "v");
+    expect(notice_after(controller, composing("あ")) == ime_notice("VISUAL"),
+           "the notice names the mode of the status bar");
+    static_cast<void>(controller.apply(app::CancelComposition{}));
+    vim_replay(controller, "<Esc>i");
+    expect(notice_after(controller, composing("あ")) == no_notice && controller.is_composing() &&
+               notice_after(controller, app::CommitText{"あ"}) == no_notice &&
+               whole_vim_body(controller) != "one\n",
+           "INSERT takes the text without a notice");
+}
+
+// 今までの答えの人と、面に焦点がある間は、今までどおり黙って捨てる。
+void verify_ime_stays_quiet()
+{
+    for (const auto choice : {VimKeysChoice::ask, VimKeysChoice::vim})
+    {
+        Editing editing(SettingsReading{settings_with(choice)});
+        auto &controller = editing.controller();
+        open_vim_document(editing, "one\n");
+        expect(notice_after(controller, composing("あ")) == no_notice &&
+                   notice_after(controller, app::CommitText{"あ"}) == no_notice &&
+                   whole_vim_body(controller) == "one\n",
+               "the Vim side drops the text without a notice");
+    }
+    auto settings = settings_with(VimKeysChoice::windows);
+    settings.explorer = true;
+    Editing editing(SettingsReading{settings});
+    auto &controller = editing.controller();
+    open_with(editing, "one\n");
+    static_cast<void>(controller.apply(app::ToggleExplorer{}));
+    expect(controller.explorer_focused() &&
+               notice_after(controller, composing("あ")) == no_notice &&
+               notice_after(controller, app::CommitText{"あ"}) == no_notice,
+           "the focused explorer drops the text without a notice");
 }
 
 void verify_select_all_and_cut()
@@ -632,6 +750,9 @@ void verify_vim_keys_question_scope()
     verify_list_from_settings();
     verify_setting_row();
     verify_waits_keep_vim();
+    verify_other_waits_keep_vim();
+    verify_ime_notice_once();
+    verify_ime_stays_quiet();
     verify_select_all_and_cut();
     verify_cut_without_selection();
     verify_paste();
