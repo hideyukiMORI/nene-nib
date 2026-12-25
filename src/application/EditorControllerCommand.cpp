@@ -1862,6 +1862,10 @@ void EditorController::run_map_request(const core::ExMapRequest &request)
         reject(core::ex_map_failure_message(settings.error()));
         return;
     }
+    if (request.verb == core::ExMapVerb::remove && refused_nibrc_unmap(request))
+    {
+        return;
+    }
     if (!persist_settings(settings.value()))
     {
         reject(core::DisplayText::parse("Settings could not be saved").value());

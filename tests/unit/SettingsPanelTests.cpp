@@ -107,6 +107,34 @@ constexpr core::SettingsTextWidths short_widths{{40, 40, 40, 20, 40, 60}, {60, 6
     return core::settings_hit(layout, (box.left + box.right) / 2, (box.top + box.bottom) / 2);
 }
 
+// `.nibrc` の札（D176 の (3)）: 名前の右に 8 DIP 空けて置き、入り切らなければ右端の部品の手前で
+// 止める。札の上だけが row_badge で、札の無い行には当たりが無い。
+void verify_badge()
+{
+    auto rows = every_row();
+    const auto choice = row_with(rows, core::SettingsControl::choice);
+    rows.at(choice).title = 60;
+    rows.at(choice).badge = 70;
+    const auto layout = laid(rows, wide_area, 0);
+    const auto &item = row_item(layout, choice);
+    const auto box = core::settings_badge_box(layout, item);
+    expect(box.left == item.box.left + 12 + 60 + 8 && core::width_of(box) == 70 &&
+               core::height_of(box) == 18 &&
+               hit_centre(layout, box) ==
+                   core::SettingsTarget{core::SettingsPart::row_badge, choice} &&
+               core::settings_hit(layout, box.left - 4, box.top + 9) ==
+                   core::SettingsTarget{core::SettingsPart::row, choice},
+           "the .nibrc badge sits right after the title and only it is the badge");
+    rows.at(choice).title = 900;
+    const auto tight = laid(rows, wide_area, 0);
+    const auto &squeezed = row_item(tight, choice);
+    expect(core::settings_badge_box(tight, squeezed).right ==
+                   core::settings_control_box(tight, squeezed).left - 14 &&
+               core::width_of(core::settings_badge_box(tight, squeezed)) == 70 &&
+               core::width_of(core::settings_badge_box(tight, row_item(tight, choice + 1))) == 0,
+           "a long title gives way to the badge and other rows have none");
+}
+
 // 幅 1280 の窓は右に 460 DIP の引き出し。見出し・探す欄・札・行の領域・下の帯の順に並ぶ。
 void verify_drawer()
 {
@@ -417,6 +445,7 @@ void verify_operation()
 
 void verify_settings_panel_scope()
 {
+    verify_badge();
     verify_drawer();
     verify_controls();
     verify_narrow();

@@ -35,7 +35,6 @@
 #include "FontSizeAdjustment.hpp"
 #include "InsertDateTime.hpp"
 #include "LanguageQueryKind.hpp"
-#include "LostTabEnd.hpp"
 #include "Milestone.hpp"
 #include "OpenCommandPalette.hpp"
 #include "OpenCustomization.hpp"
@@ -389,16 +388,22 @@ void EditorWindow::save_document()
 
 void EditorWindow::save_document_as()
 {
-    static_cast<void>(save_chosen(std::nullopt));
+    static_cast<void>(save_chosen(std::nullopt, suggested_file_name()));
 }
 
-bool EditorWindow::save_chosen(std::optional<application::AutosaveId> answering)
+std::wstring EditorWindow::suggested_file_name() const
 {
     const auto delivery = controller_.delivery();
-    const std::wstring suggested =
-        delivery.document.path.has_value()
-            ? widen(delivery.document.path.value().file_name())
-            : wide_ui_text(core::UiMessage::default_file_name, controller_.display_language());
+    const auto &path = delivery.document.path;
+    return path.has_value()
+               ? widen(path.value().file_name())
+               : wide_ui_text(core::UiMessage::default_file_name, controller_.display_language());
+}
+
+bool EditorWindow::save_chosen(std::optional<application::AutosaveId> answering,
+                               const std::wstring &suggested)
+{
+    const auto delivery = controller_.delivery();
     const auto chosen = choose_file_to_save(window_, suggested, controller_.display_language());
     if (!chosen.has_value())
     {
@@ -439,7 +444,7 @@ bool EditorWindow::answer_outside_question(const application::OutsideQuestion &a
         send(outside_overwrite(asked));
         return true;
     case OutsideStep::save_elsewhere:
-        return save_chosen(asked.document);
+        return save_chosen(asked.document, suggested_file_name());
     case OutsideStep::reload:
         send(application::ReloadDocument{asked.document});
         return true;
@@ -473,7 +478,12 @@ ClosingHooks EditorWindow::closing_hooks()
             [this]
         {
             const bool outer = std::exchange(closing_save_, true);
-            static_cast<void>(save_chosen(std::nullopt));
+            // この口を通るのは保存を断られた `.nibrc` だけ（nibrc_errors_lost）。
+            const auto &path = controller_.delivery().document.path;
+            static_cast<void>(
+                save_chosen(std::nullopt, path.has_value()
+                                              ? widen(elsewhere_file_name(path.value().file_name()))
+                                              : suggested_file_name()));
             closing_save_ = outer;
         }};
 }
@@ -498,18 +508,8 @@ void EditorWindow::save_while_closing()
 bool EditorWindow::confirm_lost_tab()
 {
     const auto tab = controller_.tab_ids().at(controller_.active_tab());
-    switch (confirm_lost_rendering_tab(closing_hooks()))
-    {
-    case LostTabEnd::saved:
-        return true;
-    case LostTabEnd::discarded:
-        lost_discards_.push_back(tab);
-        return true;
-    case LostTabEnd::kept:
-        unsaved_kept_ = true;
-        return true;
-    }
-    std::unreachable();
+    note_lost_tab(lost_tabs_, confirm_lost_rendering_tab(closing_hooks()), tab);
+    return true;
 }
 
 bool EditorWindow::confirm_unsaved_tabs(bool (EditorWindow::*confirm)())

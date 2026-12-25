@@ -13,6 +13,7 @@
 #include "SettingsChoiceView.hpp"
 #include "SettingsLayout.hpp"
 #include "SettingsLayoutItem.hpp"
+#include "SettingsLayoutRow.hpp"
 #include "SettingsPanelText.hpp"
 #include "SettingsRowView.hpp"
 #include "SettingsView.hpp"
@@ -79,6 +80,9 @@ class SettingsPanelPainter final
     [[nodiscard]] std::int32_t set_name_floor() const;
 
   private:
+    [[nodiscard]] core::SettingsLayoutRow
+    measured_row(const application::SettingsRowView &row) const;
+    [[nodiscard]] static std::string badge_label(const application::SettingsRowView &row);
     [[nodiscard]] std::string tier_label(const application::SettingsRowView &row) const;
     [[nodiscard]] std::int32_t tier_dots_width(core::CostTier tier) const noexcept;
     [[nodiscard]] std::int32_t tier_width(const application::SettingsRowView &row) const;

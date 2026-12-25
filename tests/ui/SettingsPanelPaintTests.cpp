@@ -294,6 +294,24 @@ void verify_rows(const PanelStrip &strip, const core::Palette &palette)
            "a switch that is off has the toggle face with the knob at the left");
 }
 
+// `.nibrc` の札（D176 の (3)）: panel_border の枠と muted の字。札の無い行には枠が無い。
+void verify_badge(const PanelStrip &strip, const core::Palette &palette)
+{
+    auto view = sample_view(std::nullopt);
+    view.rows.at(wrap_row).nibrc_line = 12;
+    const auto top = strip.top_showing(view, wide_width, wrap_row);
+    const auto layout = strip.layout_of(view, wide_width, top);
+    const auto box = core::settings_badge_box(layout, PanelStrip::row_box(layout, wrap_row));
+    const auto shown = strip(view, wide_width, top);
+    const auto plain = strip(sample_view(std::nullopt), wide_width, top);
+    const auto middle = (box.left + box.right) / 2;
+    expect(core::width_of(box) > 20 && pixel_is(shown, middle, box.top, palette.panel_border) &&
+               pixel_is(shown, middle, box.bottom - 1, palette.panel_border) &&
+               painted_with(shown, box, palette.muted) > 0 &&
+               painted_with(plain, box, palette.panel_border) == 0,
+           "the .nibrc badge is a panel border frame with muted text");
+}
+
 // 段の印: high は heavy の色、low は heavy を使わない。切れない機能は語だけ（スイッチの面が無い）。
 void verify_tiers(const PanelStrip &strip, const core::Palette &palette)
 {
@@ -723,6 +741,7 @@ void verify_settings_panel_paint()
         verify_panel(strip, layouts, palette);
         verify_rows(strip, palette);
         verify_tiers(strip, palette);
+        verify_badge(strip, palette);
         verify_narrow(strip, palette);
         verify_servers(strip, palette);
         verify_choice_list(strip, palette);

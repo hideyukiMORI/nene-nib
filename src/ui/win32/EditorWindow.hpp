@@ -33,6 +33,7 @@
 #include "InputLinePrompt.hpp"
 #include "LayoutRect.hpp"
 #include "LinkCardTarget.hpp"
+#include "LostTabs.hpp"
 #include "Milestone.hpp"
 #include "MinimapGrab.hpp"
 #include "OpeningStep.hpp"
@@ -486,8 +487,11 @@ class EditorWindow final
     void save_document_as();
     // 名前を付けて保存の箱から保存する。answering は外の変更の問いの答え「別の名前で保存...」の
     // ときの、問いを立てた文書（ADR 0202 の決定 6・#2166 のレビュー m1）。
-    // 保存先を選んで送ったら真（箱を取り消したら偽）。
-    bool save_chosen(std::optional<application::AutosaveId> answering);
+    // 保存先を選んで送ったら真（箱を取り消したら偽）。suggested は箱に初めから入れる名前。
+    bool save_chosen(std::optional<application::AutosaveId> answering,
+                     const std::wstring &suggested);
+    // 見ている文書の名前（無題なら既定の名前）。
+    [[nodiscard]] std::wstring suggested_file_name() const;
     // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存する（closing_save_
     // を立てる間だけ）。
     void save_while_closing();
@@ -517,7 +521,7 @@ class EditorWindow final
     // 未保存なら聞く。閉じる・開き直すのを続けてよいときだけ true（ADR 0010 の決定 10）。
     [[nodiscard]] bool confirm_discard();
     // 描画を失った後の「保存しますか」（ADR 0133 の決定 3）。取消は無く、保存するまでか捨てるまで
-    // 聞き直す。箱を出せなかったときは unsaved_kept_ を立てて閉じる側へ。いつも true。
+    // 聞き直す。箱を出せなかったときは lost_tabs_ に残すと覚えて閉じる側へ。いつも true。
     [[nodiscard]] bool confirm_lost_tab();
     // 閉じる確認（ClosingConfirm.hpp）に渡す口と、見ているタブについて聞く箱（#2472）。
     [[nodiscard]] ClosingHooks closing_hooks();
@@ -978,12 +982,8 @@ class EditorWindow final
     // frame の待ちが続けて立たなかった回数（render_step へ渡す・時計は読まない・1 回でも描けたら
     // 0・ADR 0133 の 2026-12-15 の追補・#2287）。
     std::uint32_t skipped_frames_ = 0;
-    // 描画を失った後の「保存しますか」を出せなかった印。leave は未保存を捨てたことにしない
-    // （自動退避を残す・ADR 0133 の追補 #1282）。
-    bool unsaved_kept_ = false;
-    // 描画を失った後の問いに「保存しない」と答えたタブ。leave が EndSession
-    // に添え、ほかのタブを退避に 残すときもこのタブは残さない（ADR 0137 の 2026-12-25 の追補）。
-    std::vector<application::AutosaveId> lost_discards_;
+    // 描画を失った後の確認で聞いたタブの答え。leave が leaving_session で EndSession に写す。
+    LostTabs lost_tabs_;
     // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存に入った間だけ立つ印。外の変更の
     // 問いは読み直すを除いた形（changed_outside_closing）で聞く。
     bool closing_save_ = false;
