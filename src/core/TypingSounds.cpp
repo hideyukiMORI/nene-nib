@@ -1,0 +1,137 @@
+// タイプライターの音の純関数（ADR 0211）。`features=` の名前の読み書きは FeatureCosts の 2
+// 本を通す。
+#include "TypingSounds.hpp"
+
+#include "EditorSettings.hpp"
+#include "FeatureCosts.hpp"
+#include "IntegerHash.hpp"
+#include "TypingSoundCue.hpp"
+#include "TypingSoundKind.hpp"
+#include "VimCharacter.hpp"
+#include "VimKey.hpp"
+#include "VimSpecialKey.hpp"
+
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <variant>
+
+namespace nenenib::core
+{
+namespace
+{
+[[nodiscard]] std::optional<TypingSoundCue> special_cue(VimSpecialKey key) noexcept
+{
+    switch (key)
+    {
+    case VimSpecialKey::enter:
+        return TypingSoundCue::line_break;
+    case VimSpecialKey::backspace:
+    case VimSpecialKey::delete_key:
+    case VimSpecialKey::control_w:
+    case VimSpecialKey::control_u:
+        return TypingSoundCue::erase;
+    case VimSpecialKey::escape:
+    case VimSpecialKey::arrow_left:
+    case VimSpecialKey::arrow_right:
+    case VimSpecialKey::arrow_up:
+    case VimSpecialKey::arrow_down:
+    case VimSpecialKey::control_r:
+    case VimSpecialKey::home:
+    case VimSpecialKey::end:
+    case VimSpecialKey::page_up:
+    case VimSpecialKey::page_down:
+    case VimSpecialKey::control_d:
+    case VimSpecialKey::control_f:
+    case VimSpecialKey::control_b:
+    case VimSpecialKey::control_v:
+    case VimSpecialKey::control_a:
+    case VimSpecialKey::control_x:
+    case VimSpecialKey::control_o:
+    case VimSpecialKey::control_e:
+    case VimSpecialKey::control_y:
+    case VimSpecialKey::control_n:
+    case VimSpecialKey::control_p:
+    case VimSpecialKey::control_t:
+        return std::nullopt;
+    }
+    std::unreachable();
+}
+} // namespace
+
+TypingSoundKind typewriter_kind_of(const EditorSettings &settings) noexcept
+{
+    for (const auto &[kind, name] : typing_sound_kind_names)
+    {
+        if (!name.empty() && feature_name_listed(settings, name))
+        {
+            return kind;
+        }
+    }
+    return typing_sound_kind_names.front().first;
+}
+
+std::optional<TypingSoundKind> typewriter_sound_of(const EditorSettings &settings) noexcept
+{
+    if (!feature_name_listed(settings, typewriter_name))
+    {
+        return std::nullopt;
+    }
+    return typewriter_kind_of(settings);
+}
+
+EditorSettings typewriter_switched(EditorSettings settings, bool on)
+{
+    return feature_name_placed(std::move(settings), typewriter_name, on);
+}
+
+EditorSettings typewriter_kind_chosen(EditorSettings settings, TypingSoundKind kind)
+{
+    for (const auto &[listed, name] : typing_sound_kind_names)
+    {
+        if (!name.empty())
+        {
+            settings = feature_name_placed(std::move(settings), name, listed == kind);
+        }
+    }
+    return settings;
+}
+
+std::uint8_t typing_sound_variants(TypingSoundCue cue) noexcept
+{
+    constexpr std::uint8_t key_sounds = 4;
+    switch (cue)
+    {
+    case TypingSoundCue::key:
+        return key_sounds;
+    case TypingSoundCue::erase:
+    case TypingSoundCue::line_break:
+        return 1;
+    }
+    std::unreachable();
+}
+
+std::uint8_t typing_sound_variant(TypingSoundCue cue, std::uint32_t serial,
+                                  std::optional<std::uint8_t> last) noexcept
+{
+    const std::uint32_t count = typing_sound_variants(cue);
+    const std::uint32_t picked = mixed32(serial) % count;
+    const bool again = last.has_value() && last.value() == picked;
+    return static_cast<std::uint8_t>(again ? (picked + 1U) % count : picked);
+}
+
+std::optional<TypingSoundCue> vim_typing_cue(const VimKey &key) noexcept
+{
+    if (const auto *special = std::get_if<VimSpecialKey>(&key); special != nullptr)
+    {
+        return special_cue(*special);
+    }
+    // 残りは確定した検索の鍵（VimSearchPattern）で、INSERT には来ない。
+    const auto *character = std::get_if<VimCharacter>(&key);
+    if (character == nullptr)
+    {
+        return std::nullopt;
+    }
+    return character->code == U'\n' ? TypingSoundCue::line_break : TypingSoundCue::key;
+}
+} // namespace nenenib::core

@@ -61,6 +61,7 @@
 #include "ScriptedSettings.hpp"
 #include "ScriptedStartLists.hpp"
 #include "ScriptedThemes.hpp"
+#include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "ScrollLines.hpp"
 #include "SelectEditMode.hpp"
@@ -563,6 +564,7 @@ void verify_recency_ranked()
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
     ScriptedNibrc nibrc;
+    ScriptedTypingSound typing_sound;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -580,7 +582,7 @@ void verify_recency_ranked()
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
                                             windows,        file_entries,   snippets,
-                                            stamps,         nibrc},
+                                            stamps,         nibrc,          typing_sound},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }

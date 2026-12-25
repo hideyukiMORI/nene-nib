@@ -18,6 +18,7 @@
 #include "EndSession.hpp"
 #include "FontSize.hpp"
 #include "InsertText.hpp"
+#include "KeyPress.hpp"
 #include "LayoutRect.hpp"
 #include "Minimap.hpp"
 #include "PaneLayouts.hpp"
@@ -465,17 +466,17 @@ void verify_repeated_escapes()
     bool held = false;
     for (int repeat = 0; repeat < 3; ++repeat)
     {
-        controller.hold_zen_escape(true);
+        controller.hold_key(app::KeyPress::repeated_escape);
         held = held || asks_leave(controller.apply(app::CancelSelection{}));
     }
     expect(!held, "Esc repeated by holding the key is not the second Esc");
-    controller.hold_zen_escape(false);
+    controller.hold_key(app::KeyPress::first);
     expect(asks_leave(controller.apply(app::CancelSelection{})),
            "a new press after holding is the second Esc");
     applied(controller, app::SelectEditMode{core::EditMode::vim});
     applied(controller, app::ToggleZen{});
     applied(controller, vim(core::VimSpecialKey::escape));
-    controller.hold_zen_escape(true);
+    controller.hold_key(app::KeyPress::repeated_escape);
     expect(!asks_leave(controller.apply(vim(core::VimSpecialKey::escape))),
            "a held Esc in vim is not the second Esc either");
 }

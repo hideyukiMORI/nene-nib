@@ -19,6 +19,7 @@
 #include "Retab.hpp"
 #include "RetabFailure.hpp"
 #include "Selection.hpp"
+#include "TypingSoundCue.hpp"
 #include "UiMessage.hpp"
 #include "VimIndent.hpp"
 #include "VirtualColumn.hpp"
@@ -142,6 +143,7 @@ void EditorController::type_indent_tab()
         if (retyped.has_value())
         {
             replace(retyped.value().first, retyped.value().second, core::EditBoundary::separate);
+            cue_typing_sound(core::TypingSoundCue::key);
             return;
         }
     }
@@ -191,6 +193,7 @@ void EditorController::shift_selected_lines(core::IndentShift shift)
     apply_edits_per_piece(std::move(edits).value(), after.caret, core::EditBoundary::separate);
     state_ = state_.with_selection(after);
     follow_caret();
+    cue_typing_sound(core::TypingSoundCue::key);
 }
 
 std::optional<core::OffsetRange> EditorController::indent_erase_range() const

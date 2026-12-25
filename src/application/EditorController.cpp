@@ -465,6 +465,7 @@ EditorController::EditorController(EditorPorts ports, core::Distribution distrib
     sync_explorer();
     sync_minimap();
     refresh_key_map();
+    sync_typing_sound();
     // 起動引数のファイルは順にタブで開き、最後に開けたものがアクティブになる（ADR 0056 の決定
     // 13）。失敗は 1 意図だけの値なので、後の引数が消さないよう最後の失敗を控えて載せ直す。
     std::optional<FileFailure> failure;
@@ -559,6 +560,7 @@ void EditorController::adopt_settings(core::EditorSettings settings)
     sync_explorer();
     sync_minimap();
     refresh_key_map();
+    sync_typing_sound();
     follow_after_settings(reshaped);
 }
 

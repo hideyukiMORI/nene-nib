@@ -54,6 +54,7 @@
 #include "ScriptedSnippets.hpp"
 #include "ScriptedStartLists.hpp"
 #include "ScriptedTextLayouts.hpp"
+#include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "SelectDisplay.hpp"
 #include "SelectEditMode.hpp"
@@ -224,6 +225,13 @@ void verify_startup_question_restored()
     }
 }
 
+void expect_never_asked_again(app::EditorController &controller)
+{
+    expect(!controller.apply(app::SwitchTab{1}).display_question &&
+               !controller.apply(app::SwitchTab{0}).display_question,
+           "the giant tab is asked only once");
+}
+
 // 起動（引数・前回のタブ）は最後にアクティブになった文書だけを聞き、ほかは見るときに聞く。
 void verify_startup_question()
 {
@@ -257,6 +265,7 @@ void verify_startup_question()
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
     ScriptedNibrc nibrc;
+    ScriptedTypingSound typing_sound;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -275,7 +284,7 @@ void verify_startup_question()
                          project_search, previews,       reveal,
                          links,          language_roots, searches,
                          windows,        file_entries,   snippets,
-                         stamps,         nibrc},
+                         stamps,         nibrc,          typing_sound},
         nenenib::core::Distribution::unpackaged, {open_of(giant_path), open_of(small_path)});
     expect(!controller.delivery().display_question,
            "starting with a small file last does not ask about the giant one yet");
@@ -283,9 +292,7 @@ void verify_startup_question()
            "walking onto the giant tab with Ctrl held does not ask");
     expect(controller.apply(app::SettleRecentTab{}).display_question,
            "settling the walk on the giant tab asks once");
-    expect(!controller.apply(app::SwitchTab{1}).display_question &&
-               !controller.apply(app::SwitchTab{0}).display_question,
-           "the giant tab is asked only once");
+    expect_never_asked_again(controller);
 }
 
 // SelectDisplay の往復（決定 3）。文書ごとの値で、設定にもタブの一覧にも入れない。
@@ -652,6 +659,13 @@ void verify_index_holders()
            "typing into the 16 MiB grid line rebuilds only the touched chunk");
 }
 
+void expect_small_start_waits_for_nothing(const app::EditorPorts &ports)
+{
+    app::EditorController plain(ports, core::Distribution::unpackaged, {open_of(small_path)});
+    expect(!plain.delivery().display_question && !plain.frame().display_pending,
+           "starting with a small file neither asks nor waits");
+}
+
 // 起動の文書の問い（決定 2）。巨大な行の文書の最初の frame は本文を組まない。問いの無い文書の
 // 起動は待たない。
 void verify_startup_before_layout()
@@ -686,6 +700,7 @@ void verify_startup_before_layout()
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
     ScriptedNibrc nibrc;
+    ScriptedTypingSound typing_sound;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -703,7 +718,7 @@ void verify_startup_before_layout()
                                  project_search, previews,       reveal,
                                  links,          language_roots, searches,
                                  windows,        file_entries,   snippets,
-                                 stamps,         nibrc};
+                                 stamps,         nibrc,          typing_sound};
     app::EditorController started(ports, nenenib::core::Distribution::unpackaged,
                                   {open_of(giant_path)});
     expect(started.delivery().display_question, "starting with a giant line asks");
@@ -712,9 +727,7 @@ void verify_startup_before_layout()
     expect(!first.display_question && shown.display_pending && shown.lines.empty() &&
                text_layouts.requests() == 0,
            "starting with a giant line draws the first frame without laying out the body");
-    app::EditorController plain(ports, core::Distribution::unpackaged, {open_of(small_path)});
-    expect(!plain.delivery().display_question && !plain.frame().display_pending,
-           "starting with a small file neither asks nor waits");
+    expect_small_start_waits_for_nothing(ports);
 }
 
 // 問いは最初の本文の文字組みより前（決定 2・D53）。答えを待つ間は本文の文字組みの port を 1 回も
