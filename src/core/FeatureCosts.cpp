@@ -1,5 +1,6 @@
 // 機能の表の読み口と `features=` の読み書きと要約（ADR 0170 の決定 1・2・5・2026-11-18 の
-// 追補 1・3）。`features=` の名前の列を解釈するのはここの feature_enabled と feature_set の 2 本
+// 追補 1・3）。`features=` の名前の列を解釈するのはここの feature_enabled と feature_set
+// （と、表に行の無い名前の feature_name_listed と feature_name_placed）
 // だけ（ARC-012・ミニマップの minimap_shown / minimap_set もここへ寄せた）。
 #include "FeatureCosts.hpp"
 
@@ -390,6 +391,22 @@ EditorSettings feature_set(EditorSettings settings, EditorFeature feature, bool 
         return settings;
     }
     std::unreachable();
+}
+
+bool feature_name_listed(const EditorSettings &settings, std::string_view name) noexcept
+{
+    return listed(settings, name);
+}
+
+EditorSettings feature_name_placed(EditorSettings settings, std::string_view name, bool on)
+{
+    std::erase_if(settings.features, [name](std::string_view entry)
+                  { return entry == name || names_off(entry, name); });
+    if (on)
+    {
+        settings.features.emplace_back(name);
+    }
+    return settings;
 }
 
 EditorSettings preset_applied(EditorSettings settings, SettingsPreset preset)

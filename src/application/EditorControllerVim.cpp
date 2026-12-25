@@ -658,13 +658,14 @@ void EditorController::accept(const VimKeyPress &intent)
         return;
     }
     // 言語サーバーが起きていなければ、足すのは真偽 1 つの読みだけ（ADR 0190 の決定 10・#1962）。打
-    // ったときの粒（ADR 0192 の追補・#1979）がオフなら、足すのはもう 1 つの真偽の読みだけ。穴埋めの
+    // ったときの粒（ADR 0192 の追補・#1979）とタイプライターの音
+    // （ADR 0210）がどちらもオフなら、足すのはもう 1 つの真偽 typing_watched_ の読みだけ。穴埋めの
     // 途中（#2258）も同じ入口を通る。
     // 自分で登録するスニペットの prefix ＋ Tab（ADR 0205 の決定 8）も同じ入口の 1 か所。読んだ物が
     // 無い・スイッチ snippettabvim がオフなら、この 1 分岐の中で抜ける（#2264 のレビュー m2）。
     // Emmet の `Ctrl+Y ,`（#2321 の段 2c）も、鍵で広げる言語の文書だけがこの入口を通る。閉じタグ
     // （#2429）も、閉じタグの言語でスイッチ closetag がオンの文書だけ。
-    if (language_servers_.awake != 0 || state_.settings().caret_sparks || snippet_.has_value() ||
+    if (language_servers_.awake != 0 || typing_watched_ || snippet_.has_value() ||
         closing_tag_watched() ||
         (user_snippets_ != nullptr &&
          core::feature_enabled(state_.settings(), core::EditorFeature::snippet_tab_vim)) ||

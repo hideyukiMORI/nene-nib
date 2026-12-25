@@ -589,6 +589,9 @@ void verify_vim_readonly_registers_scope();
 // BellTests.cpp
 void verify_bell_contracts();
 
+// TypingSoundTests.cpp（ADR 0210・タイプライターの音の判断と `features=` の名前・替え玉）
+void verify_typing_sound_contracts();
+
 // ClockTests.cpp（ADR 0175・F5 の日時の挿入）
 void verify_clock_contracts();
 

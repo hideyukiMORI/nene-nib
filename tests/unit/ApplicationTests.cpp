@@ -94,6 +94,7 @@
 #include "ScriptedSettings.hpp"
 #include "ScriptedStartLists.hpp"
 #include "ScriptedThemes.hpp"
+#include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "ScrollLines.hpp"
 #include "ScrollState.hpp"
@@ -458,7 +459,8 @@ class AppearanceFakes final
                                                  file_entries,
                                                  snippets,
                                                  stamps,
-                                                 nibrc};
+                                                 nibrc,
+                                                 typing_sound};
     }
 
   private:
@@ -490,6 +492,7 @@ class AppearanceFakes final
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
     ScriptedNibrc nibrc;
+    ScriptedTypingSound typing_sound;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;

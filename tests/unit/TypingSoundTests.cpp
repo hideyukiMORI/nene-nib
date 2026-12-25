@@ -1,0 +1,614 @@
+// scope `--typing-sound`（ADR 0210・#2249 の段 S1）。タイプライターの音の純関数
+// （`features=` の名前の読み書き・音の番号の選び・Vim の鍵の合図）と、
+// どの打鍵で鳴るか・鳴らないかの表（通常モード・Vim・IME・入力行・再生・枠）、鳴らす時（frame
+// の後）と port を呼ばない道。音は出さない（替え玉
+// ScriptedTypingSound）。時計・乱数・ファイルを読まない。
+#include "AdjustFontSize.hpp"
+#include "Appearance.hpp"
+#include "AutosaveTick.hpp"
+#include "CancelComposition.hpp"
+#include "CancelSelection.hpp"
+#include "CaretMotion.hpp"
+#include "ChooseCompletion.hpp"
+#include "ClipboardAction.hpp"
+#include "ClipboardOperation.hpp"
+#include "CommandText.hpp"
+#include "CommitText.hpp"
+#include "ComposeText.hpp"
+#include "DeleteDirection.hpp"
+#include "DeleteText.hpp"
+#include "DeleteUnit.hpp"
+#include "EditMode.hpp"
+#include "Editing.hpp"
+#include "EditorController.hpp"
+#include "EditorFeature.hpp"
+#include "EditorSettings.hpp"
+#include "ExResult.hpp"
+#include "FeatureCosts.hpp"
+#include "FilePath.hpp"
+#include "FirstFramePresented.hpp"
+#include "FontSizeAdjustment.hpp"
+#include "HistoryAction.hpp"
+#include "HistoryDirection.hpp"
+#include "IndentShift.hpp"
+#include "InsertDateTime.hpp"
+#include "InsertText.hpp"
+#include "KeyPress.hpp"
+#include "MapRow.hpp"
+#include "MapTimeout.hpp"
+#include "MoveCaret.hpp"
+#include "NewLine.hpp"
+#include "OpenCommandPalette.hpp"
+#include "OpenCompletion.hpp"
+#include "OpenDocument.hpp"
+#include "PasteCommand.hpp"
+#include "Scopes.hpp"
+#include "SelectAll.hpp"
+#include "SelectEditMode.hpp"
+#include "SelectionAnchoring.hpp"
+#include "ShiftIndent.hpp"
+#include "SplitLayout.hpp"
+#include "SplitPane.hpp"
+#include "SwitchPane.hpp"
+#include "TestSupport.hpp"
+#include "TypingSoundCue.hpp"
+#include "TypingSoundKind.hpp"
+#include "TypingSounds.hpp"
+#include "UserSnippetRead.hpp"
+#include "VimCharacter.hpp"
+#include "VimKey.hpp"
+#include "VimKeyPress.hpp"
+#include "VimModeSet.hpp"
+#include "VimSpecialKey.hpp"
+#include "VimTestSupport.hpp"
+#include "WorkCompleted.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+namespace nenenib::tests
+{
+namespace
+{
+namespace app = nenenib::application;
+using core::TypingSoundCue;
+using core::TypingSoundKind;
+
+[[nodiscard]] core::EditorSettings sound_on()
+{
+    return core::typewriter_switched(core::default_editor_settings(), true);
+}
+
+[[nodiscard]] SettingsReading reading_of(core::EditorSettings settings)
+{
+    return SettingsReading{std::optional<core::EditorSettings>{std::move(settings)}};
+}
+
+// frame を 1 枚出した後に鳴った音。k = 打鍵・e = 消し・n = 改行。
+[[nodiscard]] std::string heard(Editing &editing)
+{
+    editing.controller().play_typing_sounds();
+    std::string sounds;
+    for (const core::TypingSound sound : editing.typing_sound().take_played())
+    {
+        switch (sound.cue)
+        {
+        case TypingSoundCue::key:
+            sounds += 'k';
+            break;
+        case TypingSoundCue::erase:
+            sounds += 'e';
+            break;
+        case TypingSoundCue::line_break:
+            sounds += 'n';
+            break;
+        }
+    }
+    return sounds;
+}
+
+template <typename Intent> [[nodiscard]] std::string heard_after(Editing &editing, Intent intent)
+{
+    applied(editing.controller(), std::move(intent));
+    return heard(editing);
+}
+
+// 1 鍵ごとに frame を 1 枚出す。
+[[nodiscard]] std::string struck(Editing &editing, std::string_view keys)
+{
+    std::string sounds;
+    for (const auto &key : vim_keys_of(keys))
+    {
+        sounds += heard_after(editing, app::VimKeyPress{key});
+    }
+    return sounds;
+}
+
+// ---------------------------------------------------------------- core
+
+void verify_sound_names()
+{
+    const auto settings = core::default_editor_settings();
+    expect(!core::typewriter_sound_of(settings).has_value() &&
+               core::typewriter_kind_of(settings) == TypingSoundKind::portable,
+           "the typewriter sound is off by default and the first kind is chosen");
+    const auto on = core::typewriter_switched(settings, true);
+    expect(on.features.back() == "typewriter" &&
+               core::typewriter_sound_of(on) == std::optional{TypingSoundKind::portable},
+           "features=typewriter alone sounds the first kind");
+    const auto office = core::typewriter_kind_chosen(on, TypingSoundKind::office);
+    const auto electric = core::typewriter_kind_chosen(office, TypingSoundKind::electric);
+    expect(core::typewriter_sound_of(office) == std::optional{TypingSoundKind::office} &&
+               core::typewriter_sound_of(electric) == std::optional{TypingSoundKind::electric} &&
+               !core::feature_name_listed(electric, "typewriter_office"),
+           "choosing a kind drops the names of the other kinds");
+    expect(core::typewriter_kind_chosen(electric, TypingSoundKind::portable).features ==
+               on.features,
+           "choosing the first kind leaves no kind name");
+    const auto silent = core::typewriter_switched(electric, false);
+    expect(!core::typewriter_sound_of(silent).has_value() &&
+               core::typewriter_kind_of(silent) == TypingSoundKind::electric,
+           "turning the sound off keeps the chosen kind");
+}
+
+void verify_sound_names_by_hand()
+{
+    auto settings = core::default_editor_settings();
+    settings.features = {"unknown_name", "typewriter_electric", "typewriter_office", "typewriter"};
+    expect(core::typewriter_sound_of(settings) == std::optional{TypingSoundKind::office},
+           "with two kinds written by hand the earlier row of the table wins");
+    const auto chosen = core::typewriter_kind_chosen(settings, TypingSoundKind::electric);
+    expect(chosen.features ==
+               std::vector<std::string>{"unknown_name", "typewriter", "typewriter_electric"},
+           "choosing a kind leaves one kind name and the unknown names");
+    settings.features = {"typewriter_future", "typewriter"};
+    expect(core::typewriter_sound_of(settings) == std::optional{TypingSoundKind::portable},
+           "an unknown kind name reads as the first kind");
+    settings.features = {"typewriter_office"};
+    expect(!core::typewriter_sound_of(settings).has_value(), "a kind name alone stays silent");
+}
+
+// 製品に音を鳴らす実装が無い間は、機能の表・`:set`・設定の画面に出さない（ADR 0210 の決定 6）。
+void verify_sound_stays_unoffered()
+{
+    expect(!core::feature_named("typewriter").has_value() &&
+               !core::feature_named("typewriter_office").has_value(),
+           "the feature table (the settings panel) does not offer the sound yet");
+    expect(!core::evaluate_ex("set typewriter", core::default_editor_settings(),
+                              core::Appearance::dark)
+                .has_value(),
+           ":set typewriter is still an unknown option");
+}
+
+void verify_sound_variants()
+{
+    std::array<std::size_t, 4> counts{};
+    std::optional<std::uint8_t> last;
+    bool differs = true;
+    for (std::uint32_t serial = 1; serial <= 400; ++serial)
+    {
+        const auto variant = core::typing_sound_variant(TypingSoundCue::key, serial, last);
+        differs = differs && last != std::optional{variant};
+        ++counts.at(variant);
+        last = variant;
+    }
+    expect(differs, "the same key sound never comes twice in a row");
+    expect(counts.at(0) > 50 && counts.at(1) > 50 && counts.at(2) > 50 && counts.at(3) > 50,
+           "all four key sounds are used");
+    expect(core::typing_sound_variant(TypingSoundCue::key, 7, std::nullopt) ==
+               core::typing_sound_variant(TypingSoundCue::key, 7, std::nullopt),
+           "the choice is decided by the keystroke number");
+    expect(core::typing_sound_variant(TypingSoundCue::erase, 5, std::uint8_t{0}) == 0 &&
+               core::typing_sound_variant(TypingSoundCue::line_break, 6, std::uint8_t{0}) == 0,
+           "the erase and the line break have one sound each");
+}
+
+void verify_vim_key_cues()
+{
+    using core::VimSpecialKey;
+    const auto cue = [](core::VimKey key) { return core::vim_typing_cue(key); };
+    expect(cue(core::VimCharacter{U'あ'}) == std::optional{TypingSoundCue::key} &&
+               cue(core::VimCharacter{U'\t'}) == std::optional{TypingSoundCue::key},
+           "a character and a tab are key strokes");
+    expect(cue(VimSpecialKey::enter) == std::optional{TypingSoundCue::line_break} &&
+               cue(core::VimCharacter{U'\n'}) == std::optional{TypingSoundCue::line_break},
+           "Enter and Ctrl-j break the line");
+    for (const auto key : {VimSpecialKey::backspace, VimSpecialKey::delete_key,
+                           VimSpecialKey::control_w, VimSpecialKey::control_u})
+    {
+        expect(cue(key) == std::optional{TypingSoundCue::erase}, "the erasing keys erase");
+    }
+    for (const auto key : {VimSpecialKey::escape, VimSpecialKey::arrow_left, VimSpecialKey::home,
+                           VimSpecialKey::control_n, VimSpecialKey::control_r,
+                           VimSpecialKey::control_t, VimSpecialKey::control_d})
+    {
+        expect(!cue(key).has_value(), "moving, completing, register and shift keys are silent");
+    }
+}
+
+// ---------------------------------------------------------------- 通常モード
+
+void verify_ordinary_typing()
+{
+    Editing editing(reading_of(sound_on()));
+    expect(heard_after(editing, app::InsertText{"a"}) == "k", "a typed character sounds the key");
+    expect(heard_after(editing, app::InsertText{""}).empty(),
+           "a keystroke that leaves the text unchanged is silent");
+    expect(heard_after(editing, app::NewLine{}) == "n", "Enter sounds the carriage and the bell");
+    expect(heard_after(editing, app::DeleteText{core::DeleteDirection::backward,
+                                                core::DeleteUnit::character}) == "e",
+           "Backspace sounds the lighter erase");
+    expect(heard_after(editing, app::DeleteText{core::DeleteDirection::backward,
+                                                core::DeleteUnit::word}) == "e",
+           "Ctrl+Backspace sounds the erase");
+    expect(heard_after(editing, app::DeleteText{core::DeleteDirection::backward,
+                                                core::DeleteUnit::character})
+                   .empty() &&
+               heard_after(editing, app::DeleteText{core::DeleteDirection::forward,
+                                                    core::DeleteUnit::character})
+                   .empty(),
+           "Backspace and Delete with nothing to erase are silent");
+}
+
+void verify_ordinary_tab()
+{
+    Editing editing(reading_of(sound_on()));
+    expect(heard_after(editing, app::ShiftIndent{core::IndentShift::deeper}) == "k",
+           "Tab sounds the key");
+    expect(heard_after(editing, app::ShiftIndent{core::IndentShift::shallower}) == "k",
+           "Shift+Tab that removes an indent sounds the key");
+    expect(heard_after(editing, app::ShiftIndent{core::IndentShift::shallower}).empty(),
+           "Shift+Tab with no indent is silent");
+    auto spaces = sound_on();
+    spaces.indent.expand_tab = true;
+    spaces.indent.shift_width = 4;
+    Editing spaced(reading_of(std::move(spaces)));
+    expect(heard_after(spaced, app::ShiftIndent{core::IndentShift::deeper}) == "k",
+           "Tab that puts spaces sounds the key once");
+}
+
+// 使う人の打鍵でない変更と、動くだけの鍵。
+void verify_ordinary_silence()
+{
+    Editing editing(reading_of(sound_on()));
+    applied(editing.controller(), app::InsertText{"alpha al"});
+    static_cast<void>(heard(editing));
+    editing.clipboard().hold(std::string("pasted"));
+    expect(heard_after(editing, app::PasteCommand{}).empty(), "a paste is silent");
+    expect(heard_after(editing, app::HistoryAction{core::HistoryDirection::undo}).empty() &&
+               heard_after(editing, app::HistoryAction{core::HistoryDirection::redo}).empty() &&
+               heard_after(editing, app::HistoryAction{core::HistoryDirection::undo}).empty(),
+           "undo and redo are silent");
+    expect(heard_after(editing, app::MoveCaret{core::CaretMotion::previous_character,
+                                               core::SelectionAnchoring::collapse})
+                   .empty() &&
+               heard_after(editing, app::MoveCaret{core::CaretMotion::line_end,
+                                                   core::SelectionAnchoring::collapse})
+                   .empty() &&
+               heard_after(editing, app::CancelSelection{}).empty(),
+           "keys that only move are silent");
+    expect(heard_after(editing, app::InsertDateTime{}).empty(), "the inserted date is silent");
+    applied(editing.controller(), app::SelectAll{});
+    expect(heard_after(editing, app::ClipboardAction{app::ClipboardOperation::cut}).empty() &&
+               editing.controller().text().text().empty(),
+           "a cut is silent");
+}
+
+void open_html(Editing &editing, std::string_view text)
+{
+    constexpr std::string_view path = "C:\\work\\page.html";
+    editing.files().hold_at(std::string(path), Bytes{std::string(text)});
+    applied(editing.controller(), app::OpenDocument{core::FilePath::parse(path).value()});
+}
+
+// 1 回目の OpenCompletion はスニペットのフォルダを読ませるだけで、読み終えてから面が出る。
+void verify_ordinary_completion()
+{
+    Editing editing(reading_of(sound_on()));
+    open_html(editing, "");
+    applied(editing.controller(), app::InsertText{"links li"});
+    applied(editing.controller(), app::OpenCompletion{});
+    editing.snippets().serve(core::user_snippet_book({}));
+    applied(editing.controller(), app::WorkCompleted{});
+    applied(editing.controller(), app::OpenCompletion{});
+    static_cast<void>(heard(editing));
+    const bool opened = editing.controller().completion_open();
+    const auto chosen = heard_after(editing, app::ChooseCompletion{});
+    expect(opened, "the completion list opens with the sound on");
+    expect(chosen.empty(), "confirming a completion is silent");
+    expect(editing.controller().text().text() == "links links",
+           "the confirmed completion is in the text");
+}
+
+void verify_closing_tag_sounds_once()
+{
+    Editing editing(reading_of(sound_on()));
+    open_html(editing, "");
+    applied(editing.controller(), app::InsertText{"<b"});
+    static_cast<void>(heard(editing));
+    applied(editing.controller(), app::InsertText{">"});
+    editing.controller().play_typing_sounds();
+    expect(editing.typing_sound().take_played().size() == 1 &&
+               editing.controller().text().text() == "<b></b>",
+           "the closing tag put in by itself adds no sound to the typed >");
+}
+
+void verify_expansions()
+{
+    Editing editing(reading_of(sound_on()));
+    open_html(editing, "");
+    applied(editing.controller(), app::InsertText{"ul>li*2"});
+    static_cast<void>(heard(editing));
+    expect(heard_after(editing, app::ShiftIndent{core::IndentShift::deeper}).empty() &&
+               editing.controller().text().text().starts_with("<ul>"),
+           "Tab that expands an abbreviation is silent");
+    expect(heard_after(editing, app::ShiftIndent{core::IndentShift::deeper}).empty(),
+           "Tab that walks the fields is silent");
+}
+
+// 押しっぱなしの繰り返しは最初の 1 回だけ（3-7）。次に押し直せば鳴る。
+void verify_held_keys()
+{
+    Editing editing(reading_of(sound_on()));
+    auto &controller = editing.controller();
+    controller.hold_key(app::KeyPress::first);
+    std::string sounds = heard_after(editing, app::InsertText{"a"});
+    controller.hold_key(app::KeyPress::repeated);
+    sounds += heard_after(editing, app::InsertText{"a"});
+    sounds += heard_after(editing, app::InsertText{"a"});
+    sounds += heard_after(editing, app::NewLine{});
+    sounds += heard_after(
+        editing, app::DeleteText{core::DeleteDirection::backward, core::DeleteUnit::character});
+    sounds += heard_after(editing, app::ComposeText{composed_of("あ", {}, 3)});
+    applied(controller, app::CancelComposition{});
+    expect(sounds == "k", "a held key sounds only the first time");
+    controller.hold_key(app::KeyPress::first);
+    expect(heard_after(editing, app::InsertText{"b"}) == "k", "a new press sounds again");
+}
+
+// ---------------------------------------------------------------- IME
+
+void verify_composition()
+{
+    Editing editing(reading_of(sound_on()));
+    expect(heard_after(editing, app::ComposeText{composed_of("k", {}, 1)}) == "k" &&
+               heard_after(editing, app::ComposeText{composed_of("か", {}, 3)}) == "k" &&
+               heard_after(editing, app::ComposeText{composed_of("蚊", {}, 3)}) == "k",
+           "every change of the composed text sounds the key");
+    expect(heard_after(editing, app::ComposeText{composed_of("蚊", {}, 0)}).empty(),
+           "moving inside the composition is silent");
+    expect(heard_after(editing, app::CommitText{"蚊"}).empty() &&
+               editing.controller().text().text() == "蚊",
+           "committing the composition is silent, without the bell");
+    static_cast<void>(heard_after(editing, app::ComposeText{composed_of("k", {}, 1)}));
+    expect(heard_after(editing, app::CancelComposition{}).empty(),
+           "cancelling the composition is silent");
+}
+
+void verify_vim_composition()
+{
+    Editing editing(reading_of(sound_on()));
+    open_vim_document(editing, "abc\n");
+    expect(heard_after(editing, app::ComposeText{composed_of("k", {}, 1)}).empty(),
+           "a composition in NORMAL is silent");
+    static_cast<void>(struck(editing, "i"));
+    expect(heard_after(editing, app::ComposeText{composed_of("か", {}, 3)}) == "k" &&
+               heard_after(editing, app::CommitText{"か"}).empty() &&
+               whole_vim_body(editing.controller()) == "かabc\n",
+           "in INSERT the composed text sounds and the commit does not");
+}
+
+// ---------------------------------------------------------------- 入力行
+
+void verify_input_lines()
+{
+    Editing palette(reading_of(sound_on()));
+    applied(palette.controller(), app::OpenCommandPalette{});
+    expect(heard_after(palette, app::CommandText{"a"}).empty() &&
+               heard_after(palette, app::ComposeText{composed_of("か", {}, 3)}).empty() &&
+               heard_after(palette, app::CommitText{"か"}).empty(),
+           "typing and composing in the Ctrl+P panel are silent");
+    for (const std::string_view opener : {":", "/"})
+    {
+        Editing editing(reading_of(sound_on()));
+        open_vim_document(editing, "abc\n");
+        std::string sounds = struck(editing, opener);
+        const bool open = editing.controller().command_line_active();
+        sounds += heard_after(editing, app::CommandText{"b"});
+        sounds += heard_after(editing, app::ComposeText{composed_of("か", {}, 3)});
+        expect(open && sounds.empty(), "typing and composing on the : and / lines are silent");
+    }
+}
+
+// ---------------------------------------------------------------- Vim
+
+// 前もって流す鍵・打つ鍵・鳴る音・打った後の本文・説明。文書は "abc\n" で始まる。
+using VimRow = std::tuple<std::string_view, std::string_view, std::string_view, std::string_view,
+                          const char *>;
+
+constexpr std::array<VimRow, 15> vim_rows{{
+    {"", "ixy", "kk", "xyabc\n", "characters typed in INSERT sound, the i does not"},
+    {"i", "<CR>", "n", "\nabc\n", "Enter in INSERT sounds the bell"},
+    {"i", "<NL>", "n", "\nabc\n", "Ctrl-j in INSERT sounds the bell"},
+    {"i", "<Tab>", "k", "\tabc\n", "Tab in INSERT sounds the key"},
+    {"ixy", "<BS>", "e", "xabc\n", "Backspace in INSERT sounds the erase"},
+    {"i", "<Del>", "e", "bc\n", "Delete in INSERT sounds the erase"},
+    {"ixy z", "<C-w><C-u>", "ee", "abc\n", "Ctrl-w and Ctrl-u in INSERT sound the erase"},
+    {"i", "<BS>", "", "abc\n", "Backspace at the start of the text is silent"},
+    {"i", "<C-t><Right><Esc>", "", "\tabc\n", "shifting, moving and leaving INSERT are silent"},
+    {"", "xddu<C-r>", "", "", "commands that change the text in NORMAL are silent"},
+    {"", "o", "", "abc\n\n", "opening a line with o does not ring the bell"},
+    {"ix<Esc>", ".", "", "xxabc\n", "the dot repeat is silent"},
+    {"qaix<Esc>q", "@a", "", "xxabc\n", "a played macro is silent"},
+    {"yiwi", "<C-r>0", "", "abcabc\n", "text put in from a register is silent"},
+    {"", "rx", "", "xbc\n", "replacing one character is silent"},
+}};
+
+void verify_vim_typing()
+{
+    for (const auto &[before, keys, sounds, after, description] : vim_rows)
+    {
+        Editing editing(reading_of(sound_on()));
+        open_vim_document(editing, "abc\n");
+        static_cast<void>(struck(editing, before));
+        const std::string got = struck(editing, keys);
+        expect(got == sounds, description);
+        expect(whole_vim_body(editing.controller()) == after, description);
+    }
+}
+
+void verify_vim_sources()
+{
+    Editing normal(reading_of(sound_on()));
+    open_vim_document(normal, "abc\n");
+    static_cast<void>(normal.controller().press_vim_keys(vim_keys_of("ix<CR><BS>")));
+    expect(heard(normal).empty(), "keys fed as :normal! are silent");
+    auto settings = sound_on();
+    settings.maps = {
+        core::MapRow{core::VimModeSet{false, true, false, false, false}, "x", "y", false},
+        core::MapRow{core::VimModeSet{false, true, false, false, false}, "jk", "<Esc>", false}};
+    Editing mapped(reading_of(std::move(settings)));
+    open_vim_document(mapped, "abc\n");
+    expect(struck(mapped, "ix").empty() && whole_vim_body(mapped.controller()) == "yabc\n",
+           "the right side of a map is silent");
+    expect(struck(mapped, "j").empty() && struck(mapped, "z") == "k" &&
+               whole_vim_body(mapped.controller()) == "yjzabc\n",
+           "a key held back by a map sounds together with the key that lets it go");
+    expect(struck(mapped, "j").empty() && heard_after(mapped, app::MapTimeout{}).empty() &&
+               whole_vim_body(mapped.controller()) == "yjzjabc\n",
+           "a key let go by the map timeout is silent");
+    expect(heard_after(mapped, app::CommitText{"か"}).empty() &&
+               heard_after(mapped, app::InsertDateTime{}).empty(),
+           "the IME commit and the date in INSERT are silent");
+}
+
+void verify_vim_completion()
+{
+    Editing editing(reading_of(sound_on()));
+    open_vim_document(editing, "alpha\n");
+    expect(struck(editing, "oal") == "kk" && struck(editing, "<C-n>").empty() &&
+               struck(editing, "<C-y>").empty() &&
+               whole_vim_body(editing.controller()) == "alpha\nalpha\n",
+           "completing a word in INSERT is silent");
+    expect(struck(editing, "<CR>") == "n", "Enter after the completion rings the bell");
+}
+
+void verify_vim_closing_tag()
+{
+    Editing editing(reading_of(sound_on()));
+    open_html(editing, "\n");
+    applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+    expect(struck(editing, "i<b>") == "kkk", "the closing tag in INSERT adds no sound");
+    expect(whole_vim_body(editing.controller()) == "<b></b>\n",
+           "the closing tag in INSERT is in the text");
+}
+
+// ---------------------------------------------------------------- 時・port・枠
+
+void verify_sounds_after_the_frame()
+{
+    Editing editing(reading_of(sound_on()));
+    auto &controller = editing.controller();
+    applied(controller, app::InsertText{"a"});
+    applied(controller, app::InsertText{"b"});
+    applied(controller, app::NewLine{});
+    applied(controller, app::InsertText{"c"});
+    applied(controller, app::AutosaveTick{});
+    static_cast<void>(controller.frame());
+    expect(editing.typing_sound().take_played().empty(), "nothing sounds before the frame is out");
+    expect(heard(editing) == "kn", "keys folded into one frame sound once per kind");
+    expect(heard(editing).empty(), "the next frame repeats nothing");
+}
+
+void verify_panes()
+{
+    Editing editing(reading_of(sound_on()));
+    auto &controller = editing.controller();
+    applied(controller, app::InsertText{"a"});
+    static_cast<void>(heard(editing));
+    applied(controller, app::SplitPane{core::SplitLayout::vertical});
+    expect(heard_after(editing, app::InsertText{"b"}) == "k",
+           "the same document in two panes sounds one key");
+    expect(heard_after(editing, app::SwitchPane{}).empty() &&
+               heard_after(editing, app::InsertText{"c"}) == "k",
+           "changing the pane is silent and typing in the other pane sounds");
+}
+
+void verify_preparation()
+{
+    auto settings = core::typewriter_kind_chosen(sound_on(), TypingSoundKind::office);
+    Editing editing(reading_of(std::move(settings)));
+    expect(editing.typing_sound().prepared().empty(), "nothing is prepared before the first frame");
+    applied(editing.controller(), app::FirstFramePresented{});
+    applied(editing.controller(), app::InsertText{"a"});
+    applied(editing.controller(), app::AdjustFontSize{core::FontSizeAdjustment::increase, 1});
+    expect(editing.typing_sound().prepared() == std::vector{TypingSoundKind::office} &&
+               editing.typing_sound().released() == 0,
+           "the chosen kind is prepared once after the first frame and other settings leave it");
+    editing.typing_sound().take_material();
+    applied(editing.controller(), app::AdjustFontSize{core::FontSizeAdjustment::increase, 1});
+    expect(editing.typing_sound().released() == 1 && heard(editing).empty() &&
+               heard_after(editing, app::InsertText{"b"}).empty(),
+           "a sound that goes away is released with its waiting key");
+}
+
+// 既定のオフと、名前はあるが音の入っていないビルド。
+void verify_untouched_port()
+{
+    Editing off;
+    auto &controller = off.controller();
+    applied(controller, app::FirstFramePresented{});
+    static_cast<void>(heard_after(off, app::InsertText{"a"}));
+    static_cast<void>(heard_after(off, app::NewLine{}));
+    static_cast<void>(heard_after(off, app::ComposeText{composed_of("か", {}, 3)}));
+    static_cast<void>(heard_after(off, app::CommitText{"か"}));
+    applied(controller, app::AdjustFontSize{core::FontSizeAdjustment::increase, 1});
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(struck(off, "ix<CR><BS><Esc>"));
+    expect(off.typing_sound().touches() == 0 && controller.frame().typed == 0,
+           "with the sound off no path touches the port");
+    auto sparks = sound_on();
+    sparks.caret_sparks = true;
+    Editing both(reading_of(std::move(sparks)));
+    expect(heard_after(both, app::InsertText{"a"}) == "k" && both.controller().frame().typed == 1,
+           "the sparks and the sound work together");
+    Editing alone(reading_of(sound_on()));
+    expect(heard_after(alone, app::InsertText{"a"}) == "k" && alone.controller().frame().typed == 0,
+           "the sound alone does not count the sparks");
+}
+} // namespace
+
+void verify_typing_sound_contracts()
+{
+    verify_sound_names();
+    verify_sound_names_by_hand();
+    verify_sound_stays_unoffered();
+    verify_sound_variants();
+    verify_vim_key_cues();
+    verify_ordinary_typing();
+    verify_ordinary_tab();
+    verify_ordinary_silence();
+    verify_ordinary_completion();
+    verify_closing_tag_sounds_once();
+    verify_expansions();
+    verify_held_keys();
+    verify_composition();
+    verify_vim_composition();
+    verify_input_lines();
+    verify_vim_typing();
+    verify_vim_sources();
+    verify_vim_completion();
+    verify_vim_closing_tag();
+    verify_sounds_after_the_frame();
+    verify_panes();
+    verify_preparation();
+    verify_untouched_port();
+}
+} // namespace nenenib::tests

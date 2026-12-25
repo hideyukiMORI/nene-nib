@@ -44,6 +44,7 @@
 #include "ScopedValue.hpp"
 #include "Selection.hpp"
 #include "SplitExtent.hpp"
+#include "TypingSoundCue.hpp"
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 #include "VimBlockRange.hpp"
@@ -804,21 +805,30 @@ void EditorController::move_caret_to(core::Offset caret, core::SelectionAnchorin
     follow_caret();
 }
 
-// 打った文字（WM_CHAR・Tab・通常モードの IME の確定）。打ったときの粒（ADR 0192 の追補・#1979）がオ
-// フなら足すのは真偽 1 つの読みだけ。オンなら本文が変わったとき（改訂番号が進んだとき）だけ打鍵の通
-// し番号を進める（空の文字列など本文が変わらなかった打鍵は数えない）。
+// 打った文字（WM_CHAR・Tab・通常モードの IME の確定）。打ったときの粒（ADR 0192 の追補・#1979）と
+// タイプライターの音（ADR 0210）がどちらもオフなら足すのは真偽 1 つの読みだけ。オンなら本文が変わっ
+// たとき（改訂番号が進んだとき）だけ、粒は打鍵の通し番号を進め、音は打鍵の合図を覚える（空の文字列
+// など本文が変わらなかった打鍵は数えない）。IME の確定は音を鳴らさない（変換中の字で鳴らした後）。
 void EditorController::accept(const InsertText &intent)
 {
-    if (!state_.settings().caret_sparks)
+    if (!typing_watched_)
     {
         insert_text(intent.utf8);
         return;
     }
     const std::size_t before = state_.history().revision();
     insert_text(intent.utf8);
-    if (state_.history().revision() != before)
+    if (state_.history().revision() == before)
+    {
+        return;
+    }
+    if (state_.settings().caret_sparks)
     {
         ++typed_serial_;
+    }
+    if (!typed_by_ime_)
+    {
+        cue_typing_sound(core::TypingSoundCue::key);
     }
 }
 
@@ -883,7 +893,24 @@ void EditorController::accept(const CancelSelection &)
     move_caret_to(state_.selection().caret, core::SelectionAnchoring::collapse);
 }
 
+// Backspace と Delete（語の削除も）。音がオンで本文が変わったときだけ消しの合図を覚える（ADR
+// 0210）。
 void EditorController::accept(const DeleteText &intent)
+{
+    if (!typing_sound_.has_value())
+    {
+        delete_text(intent);
+        return;
+    }
+    const std::size_t before = state_.history().revision();
+    delete_text(intent);
+    if (state_.history().revision() != before)
+    {
+        cue_typing_sound(core::TypingSoundCue::erase);
+    }
+}
+
+void EditorController::delete_text(const DeleteText &intent)
 {
     // 通常モードの「空白で字下げ」の Backspace は、行頭の字下げの中なら前の字下げの位置まで消す
     // （#2250・VS Code の useTabStops）。「Tab で字下げ」と当たらない所は今までの 1 文字消し。
@@ -906,8 +933,13 @@ void EditorController::accept(const DeleteText &intent)
 
 void EditorController::accept(const NewLine &)
 {
+    const std::size_t before = state_.history().revision();
     replace(core::selection_range(state_.selection()), core::newline_of(state_.line_ending()),
             core::EditBoundary::separate);
+    if (state_.history().revision() != before)
+    {
+        cue_typing_sound(core::TypingSoundCue::line_break);
+    }
 }
 
 void EditorController::accept(const SelectAll &)
@@ -1384,6 +1416,13 @@ void EditorController::accept(const ComposeText &intent)
     if (composition_ignored())
     {
         return;
+    }
+    // 組み立て中の字が変わるたびに打鍵の音（ADR 0210）。文節の移動だけと入力行の変換は鳴らさない。
+    const auto &composed = state_.composition();
+    if (typing_sound_.has_value() && !command_line_active() &&
+        (!composed.has_value() || composed.value().utf8 != intent.composition.utf8))
+    {
+        cue_typing_sound(core::TypingSoundCue::key);
     }
     // 本文と履歴は動かさず、差し込んだ表示中のキャレットへ画面だけを追従する（ADR 0114）。
     state_ = state_.with_composition(intent.composition);
