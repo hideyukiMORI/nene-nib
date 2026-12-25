@@ -137,7 +137,8 @@ inline constexpr std::size_t scrolloff_limit = 999;
 [[nodiscard]] bool affects_line_height(const EditorSettings &before,
                                        const EditorSettings &after) noexcept;
 // 描いた絵に効く値が違うか（ADR 0206 の決定 3・#2373）。振る舞いだけの値（map・mapleader・
-// 言語サーバーの命令・検索の大小・字下げ・'whichwrap'・クリップボード・探して見る面の見せ方・
+// 言語サーバーの命令・検索の大小・字下げ（Tab の幅 tabstop
+// は絵に効く）・'whichwrap'・クリップボード・探して見る面の見せ方・
 // 枠の幅の刻み・キャレットの動きの時間・初回の問いの答え）だけが違えば偽。ほかの値は全部「絵に
 // 効く」側に数えるので、欄を足すと既定で描き直す側に入る（描き直しを漏らさない）。
 [[nodiscard]] bool affects_look(const EditorSettings &before, const EditorSettings &after);
