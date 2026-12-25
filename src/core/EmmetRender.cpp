@@ -2,6 +2,7 @@
 
 #include "EmmetAttribute.hpp"
 #include "EmmetEscape.hpp"
+#include "EmmetField.hpp"
 #include "EmmetOutput.hpp"
 #include "EmmetSyntax.hpp"
 #include "EmmetTags.hpp"
@@ -17,6 +18,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -25,12 +27,6 @@ namespace nenenib::core
 namespace
 {
 using Siblings = std::span<const EmmetNode>;
-// 跳び先の印（`${N}` `${N:仮の値}`）の番号と、閉じる `}` の位置。
-using FieldMark = std::pair<std::size_t, std::size_t>;
-
-// 跳び先の番号の桁の上限（それより長い列は印として読まず、文字のまま書く）。
-constexpr std::size_t field_digit_limit = 6;
-
 // 名前も属性も無い節（文字だけの節・上流の isSnippet）。
 [[nodiscard]] bool is_snippet(const EmmetNode *node) noexcept
 {
@@ -56,14 +52,12 @@ constexpr std::size_t field_digit_limit = 6;
     return text.find_first_of("\r\n") != std::string_view::npos;
 }
 
-[[nodiscard]] bool has_field(std::string_view text);
-
 // 文字だけの節を行に分けるか（隣も文字だけの節・改行を含む・跳び先の印と子を持つ）。
 [[nodiscard]] bool snippet_breaks(const EmmetNode &node, Siblings items, std::size_t index)
 {
     const std::string_view text = node.text.has_value() ? node.text.value() : std::string_view{};
     return is_snippet(sibling_at(items, index, -1)) || is_snippet(sibling_at(items, index, 1)) ||
-           has_newline(text) || (has_field(text) && !node.children.empty());
+           has_newline(text) || (emmet_first_field(text).has_value() && !node.children.empty());
 }
 
 // 前後に続く行内の節の数（自分を含む）。比べるのは inline_break_count 以上かだけなので、そこで数え
@@ -162,68 +156,6 @@ void newline(EmmetOutput &out, std::ptrdiff_t level)
     return letter >= '0' && letter <= '9';
 }
 
-// at からの 1 字の長さ（逃がし `\x` は 2 字）。
-[[nodiscard]] std::size_t letter_size(std::string_view text, std::size_t at) noexcept
-{
-    return text[at] == '\\' && at + 1 < text.size() ? 2U : 1U;
-}
-
-// from から数えて、入れ子の `{ }` を数えた閉じる `}` の位置。逃がした `\{` `\}` は数えない。
-[[nodiscard]] std::size_t closing_brace(std::string_view text, std::size_t from) noexcept
-{
-    std::size_t depth = 1;
-    for (std::size_t at = from; at < text.size(); at += letter_size(text, at))
-    {
-        depth += text[at] == '{' ? 1U : 0U;
-        depth -= text[at] == '}' ? 1U : 0U;
-        if (depth == 0)
-        {
-            return at;
-        }
-    }
-    return std::string_view::npos;
-}
-
-// mark（`$` の位置）からの跳び先の印（`${N}` `${N:仮の値}`）。印でなければ値なし。
-[[nodiscard]] std::optional<FieldMark> field_at(std::string_view text, std::size_t mark)
-{
-    if (mark + 1 >= text.size() || text[mark + 1] != '{')
-    {
-        return std::nullopt;
-    }
-    std::size_t at = mark + 2;
-    std::size_t index = 0;
-    while (at < text.size() && is_digit(text[at]) && at - mark - 2 < field_digit_limit)
-    {
-        index = index * 10U + static_cast<std::size_t>(text[at] - '0');
-        ++at;
-    }
-    if (at == mark + 2 || at >= text.size() || (text[at] != '}' && text[at] != ':'))
-    {
-        return std::nullopt;
-    }
-    const std::size_t close = text[at] == '}' ? at : closing_brace(text, at + 1);
-    if (close == std::string_view::npos)
-    {
-        return std::nullopt;
-    }
-    return FieldMark{index, close};
-}
-
-// 逃がしていない跳び先の印を含むか。
-bool has_field(std::string_view text)
-{
-    for (std::size_t at = text.find_first_of("\\$"); at != std::string_view::npos;
-         at = text.find_first_of("\\$", at + letter_size(text, at)))
-    {
-        if (text[at] == '$' && field_at(text, at).has_value())
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 // 書いた跳び先を列に足す（ADR 0201 の 2026-12-17 の追補）。同じ番号は最初の 1 つだけ。上限
 // lsp_snippet_stop_limit を越える数になったら、列を空にして足すのをやめる。
 void note_stop(EmmetOutput &out, std::size_t index, std::size_t begin)
@@ -246,15 +178,16 @@ void note_stop(EmmetOutput &out, std::size_t index, std::size_t begin)
 }
 
 // 跳び先を 1 つ書く。仮の値（`:` の後）を書き、番号が今までより小さければ跳び先に残す。
-void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, const FieldMark &field)
+void write_field(EmmetOutput &out, std::string_view text, const EmmetField &field)
 {
+    const auto [mark, number, close] = field;
     const std::size_t colon = text.find(':', mark);
     const std::size_t begin = out.text.size();
-    if (colon != std::string_view::npos && colon < field.second)
+    if (colon != std::string_view::npos && colon < close)
     {
-        out.text.append(emmet_unescaped(text.substr(colon + 1, field.second - colon - 1)));
+        out.text.append(emmet_unescaped(text.substr(colon + 1, close - colon - 1)));
     }
-    const std::size_t index = out.field + field.first;
+    const std::size_t index = out.field + number;
     if (index < out.jump_index)
     {
         out.jump_index = index;
@@ -307,15 +240,15 @@ void write_value(EmmetOutput &out, std::string_view text)
         {
             break;
         }
-        const auto field = text[mark] == '$' ? field_at(text, mark) : std::nullopt;
+        const auto field = text[mark] == '$' ? emmet_field_at(text, mark) : std::nullopt;
         if (!field.has_value())
         {
             at = plain_letter_written(out, text, mark);
             continue;
         }
-        write_field(out, text, mark, field.value());
-        largest = std::max(largest.value_or(0), field.value().first);
-        at = field.value().second + 1;
+        write_field(out, text, field.value());
+        largest = std::max(largest.value_or(0), std::get<1>(field.value()));
+        at = std::get<2>(field.value()) + 1;
     }
     out.field += largest.transform([](std::size_t index) { return index + 1; }).value_or(0);
 }
@@ -357,7 +290,7 @@ constexpr std::array<std::string_view, 27> reserved_keywords{
 [[nodiscard]] std::optional<std::string> styled_value(const EmmetAttribute &attribute)
 {
     if (!attribute.multiple || attribute.name != "class" || !attribute.value.has_value() ||
-        attribute.value.value().empty() || has_field(attribute.value.value()))
+        attribute.value.value().empty() || emmet_first_field(attribute.value.value()).has_value())
     {
         return std::nullopt;
     }
@@ -365,21 +298,43 @@ constexpr std::array<std::string_view, 27> reserved_keywords{
     return is_property_key(value) ? "styles." + value : "styles['" + value + "']";
 }
 
-// 属性を書く。値の無い真偽の属性は名前を値にし、ほかの値の無い属性は跳び先にする。式の値（と jsx の
-// 続けた印）は引用符の代わりに `{ }` で囲む（上流の attrQuote と jsx.enabled）。
+// 書く属性か（上流の shouldOutputAttribute）。名前の無い属性は書かない（`["a"]`）。頭に `!` を付け
+// た属性（`[!title]`）は、値を書いた物（引用符か式なら空でも）だけを書く。
+[[nodiscard]] bool attribute_written(const EmmetAttribute &attribute) noexcept
+{
+    return !attribute.name.empty() &&
+           (!attribute.implied || attribute.quoted || attribute.expression ||
+            (attribute.value.has_value() && !attribute.value.value().empty()));
+}
+
+// 引用符の中に書く字。値の無い真偽の属性は名前を値にし、ほかの値の無い属性は跳び先にする。
+[[nodiscard]] std::string_view attribute_text(const EmmetAttribute &attribute,
+                                              std::string_view name)
+{
+    if (attribute.value.has_value())
+    {
+        return attribute.value.value();
+    }
+    return attribute.boolean || emmet_boolean_attribute(attribute.name) ? name : "${0}";
+}
+
+// 属性を書く。式の値（と jsx の続けた印）は引用符の代わりに `{ }` で囲む（上流の attrQuote と
+// jsx.enabled）。
 void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
 {
+    if (!attribute_written(attribute))
+    {
+        return;
+    }
     const bool jsx = out.request.syntax == EmmetSyntax::jsx;
     const bool braced = attribute.expression || (jsx && attribute.multiple);
     const std::optional<std::string> styled = jsx ? styled_value(attribute) : std::nullopt;
+    const std::string_view name = jsx ? jsx_name(attribute) : std::string_view{attribute.name};
     out.text += ' ';
-    write_lines(out, jsx ? jsx_name(attribute) : std::string_view{attribute.name});
+    write_lines(out, name);
     out.text += braced ? "={" : "=\"";
-    const std::string_view empty =
-        emmet_boolean_attribute(attribute.name) ? std::string_view{attribute.name} : "${0}";
-    const std::string_view value =
-        attribute.value.has_value() ? std::string_view{attribute.value.value()} : empty;
-    write_value(out, styled.has_value() ? std::string_view{styled.value()} : value);
+    write_value(out, styled.has_value() ? std::string_view{styled.value()}
+                                        : attribute_text(attribute, name));
     out.text += braced ? '}' : '"';
 }
 
@@ -413,18 +368,19 @@ void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
 
 // 要素の文字が塊の要素のタグで始まるか（`{<p>…}`・上流の startsWithBlockTag の htmlTagRegex
 // `/^<([\w\-:]+)[\s>]/`・名前は小文字にして比べる）。注釈 `<!--` と閉じるタグ `</p>` は当たらない。
-[[nodiscard]] bool starts_with_block_tag(std::string_view text) noexcept
+[[nodiscard]] bool starts_with_block_tag(std::string_view written)
 {
+    const std::string text = emmet_unescaped(written);
     if (!text.starts_with('<'))
     {
         return false;
     }
     const std::size_t end = text.find_first_of(" \t\r\n>", 1);
-    if (end == std::string_view::npos || end == 1)
+    if (end == std::string::npos || end == 1)
     {
         return false;
     }
-    std::string name(text.substr(1, end - 1));
+    std::string name = text.substr(1, end - 1);
     std::ranges::transform(name, name.begin(), lowered);
     return std::ranges::all_of(name, is_tag_letter) && !emmet_inline_element(name);
 }
@@ -454,8 +410,35 @@ void write_children(EmmetOutput &out, const EmmetNode &node)
     }
 }
 
+// 子を、文字の最初の跳び先の所に書く（`p{a ${1} b}>b`・上流の pushSnippet）。跳び先の仮の値は書かな
+// い。子が行を変えたら、跳び先の後ろの字の頭の空白を落とす。文字に跳び先が無いか子が無ければ、何も
+// 書かずに偽。
+[[nodiscard]] bool wrote_around_children(EmmetOutput &out, const EmmetNode &node)
+{
+    const std::string_view text = node.text.has_value() ? node.text.value() : std::string_view{};
+    const auto field = node.children.empty() ? std::nullopt : emmet_first_field(text);
+    if (!field.has_value())
+    {
+        return false;
+    }
+    write_value(out, text.substr(0, std::get<0>(field.value())));
+    const std::size_t begin = out.text.size();
+    write_children(out, node);
+    std::string_view after = text.substr(std::get<2>(field.value()) + 1);
+    if (has_newline(std::string_view{out.text}.substr(begin)))
+    {
+        after.remove_prefix(std::min(after.find_first_not_of(" \t\r\n"), after.size()));
+    }
+    write_value(out, after);
+    return true;
+}
+
 void write_contents(EmmetOutput &out, const EmmetNode &node)
 {
+    if (wrote_around_children(out, node))
+    {
+        return;
+    }
     if (node.text.has_value())
     {
         const std::string_view text = node.text.value();
@@ -507,14 +490,14 @@ void render_node(EmmetOutput &out, Siblings items, std::size_t index, const Emme
     {
         newline(out, out.level);
     }
-    if (node.name.empty())
+    if (!node.name.empty())
+    {
+        write_element(out, node);
+    }
+    else if (!wrote_around_children(out, node))
     {
         write_value(out, node.text.has_value() ? node.text.value() : std::string_view{});
         write_children(out, node);
-    }
-    else
-    {
-        write_element(out, node);
     }
     if (format && parent != nullptr && index + 1 == items.size())
     {
@@ -532,6 +515,19 @@ constexpr std::size_t floor_cap = emmet_output_limit + 1U;
     return !is_digit(letter) && changed.find(letter) == std::string_view::npos;
 }
 
+// mark からの全部の `${` の後ろが数字か（跳び先の印・数字でなければ変数）。
+[[nodiscard]] bool digits_after_marks(std::string_view text, std::size_t mark) noexcept
+{
+    for (; mark != std::string_view::npos; mark = text.find("${", mark + 2))
+    {
+        if (mark + 2 >= text.size() || !is_digit(text[mark + 2]))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 [[nodiscard]] std::size_t floor_of(const EmmetNode &node) noexcept;
 
 [[nodiscard]] std::size_t floor_of(Siblings nodes) noexcept
@@ -544,15 +540,24 @@ constexpr std::size_t floor_cap = emmet_output_limit + 1U;
     return sum;
 }
 
-// 節 1 つの下限。組の文字は数えない（組を開くと組の文字は残らない）。
+// 節の文字の下限。組の文字は数えない（組を開くと組の文字は残らない）。変数 `${lang}` と、子に替わる
+// 跳び先（仮の値と後ろの空白が消える）があり得る文字も数えない。
+[[nodiscard]] std::size_t text_floor(const EmmetNode &node) noexcept
+{
+    const std::string_view text = node.text.has_value() ? node.text.value() : std::string_view{};
+    const std::size_t mark = text.find("${");
+    const bool changes = mark != std::string_view::npos &&
+                         (!node.children.empty() || !digits_after_marks(text, mark));
+    return node.group || changes
+               ? 0U
+               : static_cast<std::size_t>(std::ranges::count_if(text, always_written));
+}
+
+// 節 1 つの下限。
 std::size_t floor_of(const EmmetNode &node) noexcept
 {
-    const std::size_t own =
-        node.group || !node.text.has_value()
-            ? 0U
-            : static_cast<std::size_t>(std::ranges::count_if(node.text.value(), always_written));
-    const std::size_t once =
-        std::min(std::min(own, floor_cap) + floor_of(Siblings{node.children}), floor_cap);
+    const std::size_t once = std::min(
+        std::min(text_floor(node), floor_cap) + floor_of(Siblings{node.children}), floor_cap);
     if (once == 0)
     {
         return 0;
