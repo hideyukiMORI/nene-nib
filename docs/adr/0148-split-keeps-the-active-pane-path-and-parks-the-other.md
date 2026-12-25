@@ -117,7 +117,7 @@ hide の指示（2026-11-22）「ペインの境界線の位置、つまり幅�
 3. **`:close`** は `Ctrl-w c` と同じく操作中の枠を閉じ、1 枠では何もしない（Vim の E444 は出さない・決定 7 の `Ctrl-w c` と揃える）。
 4. **`Ctrl-w x`**（`VimWindowCommand::exchange`）は 2 つの枠の中身を入れ替え、操作中の枠の側は変えない。`SwitchPane` の 1 本で枠を移ってから、`EditorState::with_side_flipped` で側だけを戻す（Vim は同じ画面の位置の窓にカーソルが残る）。1 枠とプレビューの枠では何もしない。
 5. **`Ctrl-w n`**（`VimWindowCommand::new_pane`）は `:new`。
-6. **Ctrl 付きの別名**は `window_bindings` の同じ命令の行（`Ctrl-s` `Ctrl-h` `Ctrl-j`（`<NL>`）`Ctrl-k` `Ctrl-l` `Ctrl-q` `Ctrl-o` `Ctrl-n` `Ctrl-x`）。特別な鍵で届く `Ctrl-o` `Ctrl-n` `Ctrl-x` は `vim_window_control_character` が同じ値に写す。窓が今 Vim の NORMAL で engine へ送る Ctrl の鍵は `Ctrl-o` `Ctrl-x` だけなので、`Ctrl-w Ctrl-o` と `Ctrl-w Ctrl-x` は窓で効き、`Ctrl-h` `Ctrl-j` `Ctrl-k` `Ctrl-l` `Ctrl-n` `Ctrl-q` は engine の表にだけある（窓から送ると、`Ctrl-w` の後ろでない NORMAL の同じ鍵も engine へ行き、`Ctrl-j` `Ctrl-n` の下へ・`Ctrl-q` の矩形などの振る舞いが変わるので、送るかは後で決める）。`Ctrl-s` は保存の操作、`Ctrl-c` はコピーの操作が先に取るので届かない（Vim の `CTRL-W CTRL-C` は何もしない）。
+6. **Ctrl 付きの別名**は `window_bindings` の同じ命令の行（`Ctrl-s` `Ctrl-h` `Ctrl-j`（`<NL>`）`Ctrl-k` `Ctrl-l` `Ctrl-q` `Ctrl-o` `Ctrl-n` `Ctrl-x`）。特別な鍵で届く `Ctrl-o` `Ctrl-n` `Ctrl-x` は `vim_window_control_character` が同じ値に写す。窓が今 Vim の NORMAL で engine へ送る Ctrl の鍵は `Ctrl-o` `Ctrl-x` だけなので、`Ctrl-w Ctrl-o` と `Ctrl-w Ctrl-x` は窓で効き、`Ctrl-h` `Ctrl-j` `Ctrl-k` `Ctrl-l` `Ctrl-n` `Ctrl-q` は engine の表にだけある（窓から送ると、`Ctrl-w` の後ろでない NORMAL の同じ鍵も engine へ行き、`Ctrl-j` `Ctrl-n` の下へ・`Ctrl-q` の矩形などの振る舞いが変わるので、送るかは後で決める）。`Ctrl-s` は保存の操作、`Ctrl-c` はコピーの操作が先に取るので届かない（Vim の `CTRL-W CTRL-C` は何もしない）。 → 窓からの届き方は 2026-12-25 の追補（#2219）で改めた。
 
 強制: 契約 **active**（`tests/unit/TabExTests.cpp` の `verify_split_names` `verify_split_commands` `verify_split_keys`・`tests/unit/VimWindowTests.cpp` の `window_cases`）。
 
@@ -183,3 +183,16 @@ hide の感想（2026-12-09）「ペインが分割されているときに、�
 - 長さの変わる置き換えの往復では、桁は行の中の相対の位置で写すので、入れた本文より後ろの桁は `u` で元の桁へ戻らないことがある（行は戻る）。
 
 強制: 契約 **active**（`tests/unit/BlockPanesTests.cpp` の `verify_block_panes_scope`（scope `--block-panes`・`:s` の前・始まり・中・後・`:g//d`・`:s` の `\r`・`gU`・編集の始まりに居る枠の `VG~`・矩形の `>` `<` `I` `A` `d` `c` `r`・行の `>`・CRLF の文書 × 編集の後と `u` と `Ctrl-r` の後・`offset_after_pieces` と `offset_after_line_edit` の純関数・固定の種の乱数の 200 回の往復（行の数を変えない編集 → `u` → `Ctrl-r` → `u`・長さの変わらない物は桁まで、変わる物は行まで一致・2026-12-18 の probe で 2000 回: 行のずれ 0・長さの変わらない物の桁のずれ 0・長さの変わる物の桁のずれ 103））と、`tests/unit/CommentTests.cpp`・`tests/unit/RetabTests.cpp` の 2 枠の契約、上の 2 つの fixture）。
+
+## 追補（2026-12-25・#2219）`Ctrl-w` の待ちの間は、続く Ctrl の鍵を操作の表より先に engine へ送る
+
+2026-12-08 の追補の 6 では、窓から届く Ctrl 付きの別名は `Ctrl-o` `Ctrl-x` だけだった。`Ctrl-w` の後の Ctrl+S は保存が走って待ちが残り、Ctrl+C はコピーが先に取った。
+
+1. **送るのは待ちの間だけ。** Vim の NORMAL / VISUAL が `Ctrl-w` の次の鍵を待っている間に限り、Ctrl と一緒に押した A〜Z を全部 engine へ送る。待ちの無いときの Ctrl+S・C・N・H・J などは今までのまま（NORMAL でいつも送る形は採らない・ファイルの保存などの鍵の意味が変わる）。
+2. **待ちの間は操作の表（保存・コピー・新しいタブ）・タブの鍵より engine が先。** `Ctrl-w Ctrl-s` は上下に分け、`Ctrl-w Ctrl-h` `Ctrl-j` `Ctrl-k` `Ctrl-l` は枠を移り、`Ctrl-w Ctrl-n` は `:new`、`Ctrl-w Ctrl-q` は枠を閉じる。窓の命令でない鍵（`Ctrl-t` `Ctrl-p` など）は engine が断って待ちが消える（新しいタブや一覧は開かない）。
+3. **`Ctrl-w Ctrl-c` は待ちを取り消すだけ。** 枠を閉じず、コピーもしない。本物の Vim で打った `Ctrl-C` は割り込みで、命令にならない（`:normal!` や `feedkeys` で流した `Ctrl-C` は `Ctrl-w c` と同じく窓を閉じるが、打鍵では届かない）。
+4. **待っているかは application が答える。** `EditorController::vim_window_waits()` の 1 か所（engine の待ち `VimPrefix::window_command`・`<C-w>` で始まる `map` の左辺の途中で積んだ `Ctrl-w`。INSERT・入力行・エクスプローラーに焦点がある間は偽）。ui はこれを読み、鍵の写しは `VimSpecialKeys.hpp` の `vim_window_wait_key` の 1 本。
+
+限界: Shift か Alt を組んだ鍵（Ctrl+Shift+S など）と、文字でない鍵（Ctrl+Tab・Ctrl+F4）は、待ちの間も今までの操作のまま。録画した `Ctrl-w Ctrl-h` は再生で枠を移らない（レジスタの 0x08 は `<BS>` として読み戻り、`Ctrl-w <BS>` は窓の命令でないので断られる。本物の Vim 9.1 では `Ctrl-w <BS>` も左の枠へ移る・実測。特別な鍵の表の契約を変える話なので、この追補では変えない）。
+
+強制: 契約 **active**（`tests/unit/VimWindowTests.cpp` の `verify_window_waits` `verify_window_control_keys`・`tests/ui/VimSpecialKeyTests.cpp` の `verify_window_wait_keys`）。窓のメッセージから届く道（`press_key` の順）は試験で縛っていない。

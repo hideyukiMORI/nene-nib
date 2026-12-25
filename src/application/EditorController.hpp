@@ -364,6 +364,10 @@ class EditorController final
     // Vim の `:` `/` `?` の行が開いているか（#2192）。窓の Shift+← / Shift+→ を語の左右にし、
     // Ctrl+J を Enter にするのはこの行だけ（通常モードの入力行は Windows の標準のまま・D82）。
     [[nodiscard]] bool vim_command_line_active() const noexcept;
+    // Vim の NORMAL / VISUAL が `Ctrl-w` の次の鍵（窓の命令）を待っているか（ADR 0148 の
+    // 2026-12-25 の追補・#2219）。真の間だけ、窓は Ctrl と一緒に押した文字の鍵を操作の表より先に
+    // engine へ送る。入力行とエクスプローラーに焦点がある間は偽。
+    [[nodiscard]] bool vim_window_waits() const noexcept;
     [[nodiscard]] bool command_palette_active() const noexcept;
     // 本文の右クリックのメニューが開いているか（ADR 0078 の追補 #1051）。窓が鍵とマウスの行き先を
     // 決めるための安い読みで、frame を作らない。

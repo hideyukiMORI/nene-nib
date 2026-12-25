@@ -320,7 +320,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 - 缩进设置中的 `cindent` `copyindent` `preserveindent` `smarttab`，以及 `=` 和 `gq`
 - `:w` 等命令的文件名中 `%` 和 `*` 的展开
 - 按编号转到标签页的 `:b {N}`、带次数的 `:bnext {N}`、移到最近使用的标签页之后的 `:tabmove #`
-- 三个以上的窗格（已有两个窗格时，`:split` 等只显示提示），以及 `Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
+- 三个以上的窗格（已有两个窗格时，`:split` 等只显示提示）
 
 ## 深入了解：与 Vim 的细微差别
 
