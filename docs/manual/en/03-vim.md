@@ -320,7 +320,7 @@ The following are not available in the current version.
 - The indent settings `cindent` `copyindent` `preserveindent` `smarttab`, and `=` and `gq`
 - Expanding `%` and `*` in file names for `:w` and similar commands
 - `:b {N}` to go to a tab by number, `:bnext {N}` with a count, and `:tabmove #` (after the last used tab)
-- More than two panes (with two panes, `:split` and the like only show a notice), and `Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
+- More than two panes (with two panes, `:split` and the like only show a notice)
 
 ## Going further: Detailed differences from Vim
 

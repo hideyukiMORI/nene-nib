@@ -310,7 +310,8 @@ records in `docs/quality/`.
   scrolls when the pointer goes past its end, and the most recently used order does not change (D182, #2437).
   Split panes (decision D64, [ADR 0148](docs/adr/0148-split-keeps-the-active-pane-path-and-parks-the-other.md)):
   Ctrl+\ splits side by side and Ctrl+Shift+\ one above the other, F6 moves to the other pane and Ctrl+Shift+F4
-  closes it; Vim uses `Ctrl-w {s v w W p h j k l c q o}` and `:only`. Two panes at most; the layout is not
+  closes it; Vim uses `Ctrl-w {s v w W p h j k l c q o}` and `:only` (*new in 1.5.0*: the second key also works with
+  Ctrl held, as in `Ctrl-w Ctrl-s`, #2219). Two panes at most; the layout is not
   restored on the next start. *New in 1.4.0*: the pane you are working in has a line along its top edge (in the theme's
   highlight color) and the other text pane is slightly dimmed (a preview pane is not); the line goes away while the
   focus is in the explorer, Ctrl+P or another panel (#2233). *New in 1.2.0*: dragging the border resizes the panes (double-click makes them

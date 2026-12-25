@@ -446,7 +446,8 @@ constexpr std::array<VimBinding, 14> z_bindings{
      {U'+', VimAction::align_below_window_top_first_non_blank},
      {U'^', VimAction::align_above_window_bottom_first_non_blank}}};
 
-// `Ctrl-w` の後ろの鍵 → 窓の命令（ADR 0148 の決定 7）。Ctrl-s は窓が写さないので載せない。
+// `Ctrl-w` の後ろの鍵 → 窓の命令（ADR 0148 の決定 7）。`Ctrl-c` は載せない（待ちを取り消すだけ・
+// 2026-12-25 の追補）。
 constexpr std::array<VimWindowBinding, 26> window_bindings{
     {{U's', VimWindowCommand::split_horizontal},
      {U'S', VimWindowCommand::split_horizontal},

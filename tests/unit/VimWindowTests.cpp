@@ -4,10 +4,13 @@
 #include "EditorController.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
+#include "PaneSide.hpp"
 #include "Scopes.hpp"
 #include "Selection.hpp"
+#include "SplitLayout.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
+#include "ToggleExplorer.hpp"
 #include "VimCharacter.hpp"
 #include "VimEditorView.hpp"
 #include "VimInsertString.hpp"
@@ -295,6 +298,69 @@ void verify_window_controller()
     expect(whole_vim_body(controller) == "c def" && controller.vim_state().mode == VimMode::normal,
            "control-w in INSERT erases the word before the caret instead of a window command");
 }
+
+// 窓は `Ctrl-w` の待ちの間だけ、続く Ctrl の鍵を engine へ送る（#2219）。待っているかを答えるのは
+// controller の 1 か所。
+void verify_window_waits()
+{
+    Editing editing;
+    open_vim_document(editing, "abc def\nghi");
+    EditorController &controller = editing.controller();
+    const auto waits_after = [&controller](std::string_view keys)
+    {
+        vim_replay(controller, keys);
+        const bool waits = controller.vim_window_waits();
+        vim_replay(controller, "<Esc><Esc>");
+        return waits;
+    };
+    expect(!controller.vim_window_waits(), "a resting NORMAL does not wait for a window command");
+    expect(waits_after("<C-w>") && waits_after("2<C-w>") && waits_after("<C-w>3") &&
+               waits_after("v<C-w>") && waits_after("<C-v><C-w>"),
+           "control-w waits in NORMAL and VISUAL, also with counts");
+    expect(!waits_after("f") && !waits_after("g") && !waits_after("d<C-w>") && !waits_after("d") &&
+               !waits_after("i<C-w>") && !waits_after("<C-w>y"),
+           "no other wait is a window wait");
+    vim_replay(controller, ":nnoremap <C-w>m x<CR>:inoremap <C-w>m x<CR>");
+    expect(waits_after("<C-w>"), "a control-w held for a mapping waits too");
+    expect(!waits_after("i<C-w>"), "but not in INSERT, where control-w erases a word");
+    vim_replay(controller, "<C-w>:");
+    expect(!controller.vim_window_waits(), "the key after the wait ends it");
+    vim_replay(controller, "<C-w>");
+    static_cast<void>(controller.apply_frame(nenenib::application::ToggleExplorer{}));
+    expect(controller.explorer_focused() && !controller.vim_window_waits(),
+           "the explorer keeps its own keys");
+}
+
+// 待ちの間に届いた `Ctrl-s` は枠を分け、`Ctrl-h` は枠を移り、`Ctrl-c` は待ちを消すだけ（#2219）。
+// どれもファイルとクリップボードに触れない。
+void verify_window_control_keys()
+{
+    using nenenib::core::PaneSide;
+    using nenenib::core::SplitLayout;
+    using nenenib::core::VimCharacter;
+    Editing editing;
+    open_vim_document(editing, "abc def\nghi");
+    EditorController &controller = editing.controller();
+    const std::size_t saves = editing.files().writes();
+    const std::size_t copies = editing.clipboard().writes();
+    const auto after_window = [&controller](char32_t code)
+    {
+        vim_replay(controller, "<C-w>");
+        static_cast<void>(controller.press_vim_key(VimKey{VimCharacter{code}}));
+        return controller.frame();
+    };
+    expect(after_window(U'\x13').layout == SplitLayout::horizontal,
+           "control-w control-s splits the pane");
+    const PaneSide before = controller.frame().active_side;
+    expect(after_window(U'\x08').active_side != before, "control-w control-h moves to the other");
+    const auto cancelled = after_window(U'\x03');
+    expect(cancelled.layout == SplitLayout::horizontal && !controller.vim_window_waits() &&
+               !controller.vim_state().input_wait.has_value(),
+           "control-w control-c only cancels the wait and closes no pane");
+    expect(after_window(U'\x11').layout == SplitLayout::none, "control-w control-q closes a pane");
+    expect(editing.files().writes() == saves && editing.clipboard().writes() == copies,
+           "none of them saves or copies");
+}
 } // namespace
 
 void verify_vim_window_contracts()
@@ -307,6 +373,8 @@ void verify_vim_window_contracts()
     verify_window_macro();
     verify_window_register_put();
     verify_window_controller();
+    verify_window_waits();
+    verify_window_control_keys();
 }
 
 void verify_vim_window_scope()

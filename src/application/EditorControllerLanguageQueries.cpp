@@ -19,6 +19,8 @@
 #include "UiMessage.hpp"
 #include "VimLanguageQuery.hpp"
 #include "VimMode.hpp"
+#include "VimPrefix.hpp"
+#include "VimSpecialKey.hpp"
 #include "VimState.hpp"
 #include "VimStep.hpp"
 #include "WindowDeactivated.hpp"
@@ -26,6 +28,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace nenenib::application
@@ -340,6 +343,29 @@ bool EditorController::vim_waits_for_key() const noexcept
            vim.selected_register.has_value() || vim.register_count.has_value() ||
            vim.easy_motion.has_value() || core::vim_command_paused(vim) ||
            !state_.key_map_pending().empty();
+}
+
+// 待ちは engine の 1 鍵の待ち（回数を打ち足している間も同じ）か、`map` の左辺の途中で積んだ
+// `Ctrl-w`（`<C-w>` で始まる左辺があると engine へ届くのは次の鍵の後）。INSERT で積んだ `Ctrl-w` は
+// 語を消す鍵なので数えない。
+bool EditorController::vim_window_waits() const noexcept
+{
+    const core::VimState &vim = state_.vim();
+    if (state_.mode() != core::EditMode::vim || vim.mode == core::VimMode::insert ||
+        state_.command_input().has_value() || explorer_focused())
+    {
+        return false;
+    }
+    const auto &pending = state_.key_map_pending();
+    if (!pending.empty())
+    {
+        const auto *const held = std::get_if<core::VimSpecialKey>(&pending.back());
+        return held != nullptr && *held == core::VimSpecialKey::control_w;
+    }
+    const auto *const prefix = vim.input_wait.has_value()
+                                   ? std::get_if<core::VimPrefix>(&vim.input_wait.value())
+                                   : nullptr;
+    return prefix != nullptr && *prefix == core::VimPrefix::window_command;
 }
 
 // hover の答え（決定 6）。入力行・面・メニュー・変換が開いている間と、窓が非アクティブの間に

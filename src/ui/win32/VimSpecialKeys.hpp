@@ -2,6 +2,8 @@
 
 #include "CompletionStep.hpp"
 #include "KeyVimSpecial.hpp"
+#include "VimCharacter.hpp"
+#include "VimKey.hpp"
 #include "VimSpecialKey.hpp"
 
 #include <windows.h>
@@ -101,6 +103,48 @@ vim_completion_key(WPARAM key, bool control, bool inserting, bool face_shown) no
         return std::nullopt;
     }
     return core::VimSpecialKey::control_t;
+}
+
+// `Ctrl-W` の待ちの間に、engine が名前で持つ特別な鍵へ写す Ctrl の鍵（#2219）。表に無い文字の鍵は
+// 制御文字のまま渡す（`Ctrl-H` は 0x08・engine の window_bindings が両方の形を同じ命令に引く）。
+inline constexpr std::array<KeyVimSpecial, 16> vim_window_wait_specials{
+    {{'A', core::VimSpecialKey::control_a},
+     {'B', core::VimSpecialKey::control_b},
+     {'D', core::VimSpecialKey::control_d},
+     {'E', core::VimSpecialKey::control_e},
+     {'F', core::VimSpecialKey::control_f},
+     {'M', core::VimSpecialKey::enter},
+     {'N', core::VimSpecialKey::control_n},
+     {'O', core::VimSpecialKey::control_o},
+     {'P', core::VimSpecialKey::control_p},
+     {'R', core::VimSpecialKey::control_r},
+     {'T', core::VimSpecialKey::control_t},
+     {'U', core::VimSpecialKey::control_u},
+     {'V', core::VimSpecialKey::control_v},
+     {'W', core::VimSpecialKey::control_w},
+     {'X', core::VimSpecialKey::control_x},
+     {'Y', core::VimSpecialKey::control_y}}};
+
+// Vim の NORMAL / VISUAL が `Ctrl-W` の次の鍵を待っている間に、操作の表（保存・コピー）より先に
+// engine へ送る Ctrl の鍵（ADR 0148 の 2026-12-25 の追補・#2219）。送るのは A〜Z の全部。
+// 窓の命令でない鍵（`Ctrl-C` など）は engine が待ちを取り消す。
+// control は Ctrl だけを押していること。Shift か Alt を組んだ鍵と Ctrl+Tab は今までの道のまま。
+// waiting は controller の vim_window_waits()。
+[[nodiscard]] inline std::optional<core::VimKey> vim_window_wait_key(WPARAM key, bool control,
+                                                                     bool waiting)
+{
+    if (!waiting || !control || key < 'A' || key > 'Z')
+    {
+        return std::nullopt;
+    }
+    for (const KeyVimSpecial entry : vim_window_wait_specials)
+    {
+        if (entry.key == key)
+        {
+            return core::VimKey{entry.special};
+        }
+    }
+    return core::VimKey{core::VimCharacter{static_cast<char32_t>(key - 'A' + 1)}};
 }
 
 // Vim のモードの Tab の前に補完の面を閉じるか（#1971）。打鍵で自動に開いた面の Tab は確定の鍵だが、

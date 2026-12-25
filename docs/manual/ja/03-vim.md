@@ -320,7 +320,7 @@ NORMAL と VISUAL で `\\`（`\` を 2 回）を押し、続けて次のキー�
 - 字下げの設定のうち `cindent` `copyindent` `preserveindent` `smarttab`、`=` と `gq`
 - `:w` などのファイル名での `%` や `*` の展開
 - 番号でタブへ移る `:b {N}`、回数つきの `:bnext {N}`、最後に使ったタブの後ろへ動かす `:tabmove #`
-- 3 つ以上の枠（2 つの枠のときの `:split` などは知らせだけ）、`Ctrl+W` `Ctrl+H` `Ctrl+J` `Ctrl+K` `Ctrl+L` `Ctrl+N` `Ctrl+Q` `Ctrl+S` `Ctrl+C`
+- 3 つ以上の枠（2 つの枠のときの `:split` などは知らせだけ）
 
 ## 詳しく知りたい人へ: Vim との細かい違い
 
