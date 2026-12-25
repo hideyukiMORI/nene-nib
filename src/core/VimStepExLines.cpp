@@ -419,6 +419,23 @@ global_pattern(const VimState &state, const ExGlobalRequest &request)
 VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
                          const ExLinesRequest &request)
 {
+    if (request.range.has_value() && request.verb == ExLineVerb::goto_byte &&
+        detail::ex_names_lines(request.range.value()))
+    {
+        return ex_noticed(state, notice_of(VimSearchNoticeKind::invalid_range),
+                          VimRepeatFailure::refused);
+    }
+    if (request.range.has_value() && ex_range_walks(request.range.value()))
+    {
+        return detail::ex_located_step(
+            state, view, request.range.value(),
+            [&request](const VimState &next, const VimEditorView &moved, const ExRange &lines)
+            {
+                ExLinesRequest placed = request;
+                placed.range = lines;
+                return vim_lines_edited(next, moved, placed);
+            });
+    }
     if (!removes_or_yanks(request.verb))
     {
         return detail::ex_lines_rearranged(state, view, request);
@@ -461,10 +478,25 @@ VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
 VimStep vim_lines_read(const VimState &state, const VimEditorView &view,
                        const ExReadRequest &request, std::string_view body)
 {
+    if (request.range.has_value() && ex_range_walks(request.range.value()))
+    {
+        return detail::ex_located_step(
+            state, view, request.range.value(),
+            [&request, body](const VimState &next, const VimEditorView &moved, const ExRange &lines)
+            {
+                ExReadRequest placed = request;
+                placed.range = lines;
+                return detail::ex_lines_read(next, moved, placed, body);
+            });
+    }
     return detail::ex_lines_read(state, view, request, body);
 }
 
-VimStep vim_global(const VimState &state, const VimEditorView &view, const ExGlobalRequest &request)
+namespace
+{
+// 範囲を歩き終えた（検索も `;` も無い）`:g` `:v` の本体。
+[[nodiscard]] VimStep global_over_lines(const VimState &state, const VimEditorView &view,
+                                        const ExGlobalRequest &request)
 {
     const auto span = request.range.has_value()
                           ? ex_lines_resolved(view, request.range)
@@ -500,5 +532,22 @@ VimStep vim_global(const VimState &state, const VimEditorView &view, const ExGlo
         return step;
     }
     return global_run(next, view, request.command, marked);
+}
+} // namespace
+
+VimStep vim_global(const VimState &state, const VimEditorView &view, const ExGlobalRequest &request)
+{
+    if (request.range.has_value() && ex_range_walks(request.range.value()))
+    {
+        return detail::ex_located_step(
+            state, view, request.range.value(),
+            [&request](const VimState &next, const VimEditorView &moved, const ExRange &lines)
+            {
+                ExGlobalRequest placed = request;
+                placed.range = lines;
+                return global_over_lines(next, moved, placed);
+            });
+    }
+    return global_over_lines(state, view, request);
 }
 } // namespace nenenib::core

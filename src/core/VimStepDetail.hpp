@@ -15,6 +15,7 @@
 #include "VimBlockInsert.hpp"
 #include "VimBlockRange.hpp"
 #include "VimCharacterSearchInvocation.hpp"
+#include "VimExLocation.hpp"
 #include "VimIndentMarks.hpp"
 #include "VimInsertCompletion.hpp"
 #include "VimJoinSpacing.hpp"
@@ -27,11 +28,14 @@
 #include "VimPutSide.hpp"
 #include "VimScreenPosition.hpp"
 #include "VimScrollDirection.hpp"
+#include "VimSearchDirection.hpp"
+#include "VimSearchSnapshot.hpp"
 #include "VimStep.hpp"
 #include "VimTextObjectCancel.hpp"
 #include "VimTextObjectSpan.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <optional>
 #include <span>
@@ -158,6 +162,44 @@ character_search_position(const VimEditorView &view, const VimState &state,
 // Ex の行を書き換える命令（`:s` の族・`:d` `:y`・`:g`・ADR 0168）が共用する部品
 // （VimStepSubstitute.cpp）。範囲を解いた最初と最後の行（両端を含む・1 始まり）。
 using ExLineSpan = std::pair<std::size_t, std::size_t>;
+// 報せと失敗だけの 1 歩（状態は ex_rested）。
+[[nodiscard]] VimStep ex_noticed(const VimState &state, VimSearchNotice notice,
+                                 VimRepeatFailure failure);
+// 選択だけを selection に替えた view。選択は借用の欄なので、selection は返した view
+// より長く生きる。
+[[nodiscard]] VimEditorView view_selecting(const VimEditorView &view, const Selection &selection);
+// 検索か `;` を含む範囲（ex_range_walks）を歩いて、番地ごとの行と、直前の検索・カーソルの変化を値で
+// 返す（ADR 0168 の追補・#2084 #2343・VimStepExLocation.cpp）。状態は書かない。
+[[nodiscard]] VimExLocation ex_range_located(const VimState &state, const VimEditorView &view,
+                                             const ExRange &range);
+// 歩いた答えの検索を書いた状態。
+[[nodiscard]] VimState ex_location_remembered(const VimState &state, const VimExLocation &located);
+// 歩いた後のカーソル（`;` が動かしていなければ view のキャレット）。
+[[nodiscard]] Offset ex_location_caret(const VimEditorView &view, const VimExLocation &located);
+// 命令の 1 歩に、歩いた答えの残り（履歴に足すパターン・折り返しの報せ・`;` のカーソル）を添える。
+[[nodiscard]] VimStep ex_location_noted(VimStep step, const VimEditorView &view,
+                                        const VimExLocation &located);
+// 検索か `;` を含む番地へのオペレータ（`d:/pat/`）。範囲を歩いてから vim_command_operated へ流す。
+[[nodiscard]] VimStep ex_located_operation(const VimState &state, const VimEditorView &view,
+                                           const VimCommandMotion &motion, const ExRange &range);
+// 範囲を歩いてから、解いた範囲と `;` の後のカーソルで命令 run(状態, view, 範囲) を流す 1 本。歩く
+// 途中の失敗は命令を流さずに報せる。呼ぶのは ex_range_walks が真の範囲だけ。
+template <typename Run>
+[[nodiscard]] VimStep ex_located_step(const VimState &state, const VimEditorView &view,
+                                      const ExRange &range, const Run &run)
+{
+    const VimExLocation located = ex_range_located(state, view, range);
+    const VimState next = ex_location_remembered(state, located);
+    if (located.failure.has_value())
+    {
+        return ex_location_noted(
+            ex_noticed(next, located.failure.value(), VimRepeatFailure::refused), view, located);
+    }
+    const Selection moved = located.cursor.has_value()
+                                ? collapsed_at(ex_location_caret(view, located))
+                                : view.selection;
+    return ex_location_noted(run(next, view_selecting(view, moved), located.range), view, located);
+}
 // 範囲を行に解く 1 本（Vim の do_one_cmd の後半）。範囲が無ければキャレットの行。逆向きは E493、
 // 本文の外は E16、マークが無ければ E20。
 [[nodiscard]] std::expected<ExLineSpan, VimSearchNoticeKind>
@@ -178,13 +220,20 @@ ex_count_resolved(const VimEditorView &view, const ExRange &range);
 // Ex の命令の後の状態（鍵を食べ終えた NORMAL・`.`
 // の直前の変更は保つ・オペレータ待ちならそのまま）。
 [[nodiscard]] VimState ex_rested(const VimState &state);
-// 報せと失敗だけの 1 歩（状態は ex_rested）。
-[[nodiscard]] VimStep ex_noticed(const VimState &state, VimSearchNotice notice,
-                                 VimRepeatFailure failure);
 // 行の中の最初の非空白の桁（Vim の beginline(BL_WHITE | BL_FIX)・空白だけなら最後の文字）。
 [[nodiscard]] std::size_t ex_landing_column(std::string_view line);
 // 打ったパターンを前向きの検索の形に（区切り delimiter の `\?` は `?` の文字・`/` は逃がす）。
 [[nodiscard]] std::string ex_forward_pattern(std::string_view pattern, char delimiter);
+// 前向きの形のパターンを、direction の区切りで覚える形に（`?` の検索は `?` を逃がす）。
+[[nodiscard]] std::string ex_pattern_toward(std::string_view pattern, VimSearchDirection direction);
+// 覚えた検索のパターンの前向きの形（`?` の検索の `\?` は `?` の文字・`/` は逃がす）。
+[[nodiscard]] std::string ex_forward_search(const VimSearchSnapshot &search);
+// 打った `?` のパターンの `\?` を `?` にした字（Vim が検索の履歴に置く形・#2084）。
+[[nodiscard]] std::string ex_question_plain(std::string_view pattern);
+// 番地 1 つの基点の行（Vim の get_address）。cursor は基点を省いた番地と `.` の行。マークが無ければ
+// E20。
+[[nodiscard]] std::expected<std::int64_t, VimSearchNoticeKind>
+ex_address_base(const VimEditorView &view, const ExAddress &address, std::size_t cursor);
 // 直前の検索のパターンの前向きの形（無ければ値なし）。
 [[nodiscard]] std::optional<std::string> ex_last_search(const VimState &state);
 // `:g` のパターンを直前の検索と置換のパターン（Vim の RE_BOTH・前の置換がある時だけ）に覚えた状態。
@@ -218,6 +267,8 @@ ex_count_resolved(const VimEditorView &view, const ExRange &range);
 [[nodiscard]] VimStep global_line_marked(const VimState &state, const VimEditorView &view,
                                          const ExLinesRequest &request,
                                          std::span<const std::size_t> marked);
+// マークか検索の番地を持つか。`:go` の番地は行でない数（ADDR_OTHER）なので、探さずに E16 で断る。
+[[nodiscard]] bool ex_names_lines(const ExRange &range) noexcept;
 [[nodiscard]] VimStep ex_byte_reached(const VimState &state, const VimEditorView &view,
                                       const ExLinesRequest &request);
 // `:ce` `:le` `:ri` の範囲の行と `:g` の当たった行（#2320・VimStepAlign.cpp）。
@@ -230,6 +281,9 @@ ex_count_resolved(const VimEditorView &view, const ExRange &range);
 // 写したもの（最後の改行はあっても無くてもよい・空なら何もしない）。
 [[nodiscard]] VimStep ex_lines_read(const VimState &state, const VimEditorView &view,
                                     const ExReadRequest &request, std::string_view body);
+// キャレットのバイトの桁を別の行に置いた位置（Vim の check_cursor_col・行の最後の文字と文字の頭へ
+// 寄せる）。
+[[nodiscard]] Offset ex_kept_column(const TextBuffer &text, std::size_t line, Offset caret);
 [[nodiscard]] VimMotionRange characters_between(Offset first, Offset second);
 [[nodiscard]] std::optional<VimMotionRange> lines_below(const TextBuffer &text, LineNumber line,
                                                         std::size_t steps);
@@ -430,6 +484,14 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
 [[nodiscard]] VimStep started_replacement(const VimState &state);
 [[nodiscard]] VimStep replacement_key(const VimState &state, const VimEditorView &view, VimKey key);
 [[nodiscard]] VimMode rested_mode(VimMode mode);
+// 直前の検索を書く 1 本と、打ったパターンの検索の値（空は直前の使い直し・無ければ値なし）。
+// 検索の鍵と `:s` `:g` と Ex の番地（#2084）が共用する（VimStepSearch.cpp）。
+[[nodiscard]] VimState search_remembered(VimState state, VimSearchSnapshot search);
+[[nodiscard]] std::optional<VimSearchSnapshot>
+typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view pattern,
+             VimSearchDirection direction, VimPatternCase letter_case);
+// 当たりの行に検索の行の足しを足し、本文の中へ寄せた行。
+[[nodiscard]] LineNumber offset_line(const TextBuffer &text, LineNumber line, std::int64_t offset);
 [[nodiscard]] VimStep searched_key(const VimState &original, const VimEditorView &view,
                                    const VimSearchPattern &key);
 [[nodiscard]] VimStep search_action(const VimState &state, const VimEditorView &view,

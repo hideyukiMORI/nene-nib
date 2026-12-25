@@ -14,6 +14,9 @@
 #include "VimSmartcase.hpp"
 #include "VimWordMotion.hpp"
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,7 +37,10 @@ using detail::performed;
 using detail::resolved_count;
 using detail::rested_mode;
 using detail::search_action;
+using detail::search_remembered;
 using detail::searched_key;
+using detail::typed_search;
+using detail::view_selecting;
 using detail::visual_operator_applied;
 using detail::visual_resting;
 
@@ -56,6 +62,84 @@ namespace detail
         return mode;
     }
     std::unreachable();
+}
+
+// 直前の検索を書く 1 か所（検索の鍵・`*` `#`・`:s` と `:g`・Ex の番地・#2084）。
+// `:nohlsearch` で止めた強調を戻す（Vim の save_re_pat・ADR 0037 の決定 1）。
+[[nodiscard]] VimState search_remembered(VimState state, VimSearchSnapshot search)
+{
+    state.last_search = std::move(search);
+    if (state.highlight == VimSearchHighlight::suspended)
+    {
+        state.highlight = VimSearchHighlight::on;
+    }
+    return state;
+}
+
+// 打ったパターンの検索の値。空は直前のパターンと smartcase の扱い（`*` の後の `/<CR>`・Vim の
+// no_scs）と行の足しを使い直し、無ければ値なし（E35）。
+[[nodiscard]] std::optional<VimSearchSnapshot>
+typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view pattern,
+             VimSearchDirection direction, VimPatternCase letter_case)
+{
+    if (!pattern.empty())
+    {
+        return VimSearchSnapshot::from(pattern, direction, letter_case, VimSmartcase::honored);
+    }
+    if (!last.has_value() || last.value().text().empty())
+    {
+        return std::nullopt;
+    }
+    const VimSearchSnapshot &before = last.value();
+    // 覚えた字は向きの区切りで逃がしてあるので、向きが変わるときは前向きの形に戻してから写す
+    // （`?a\?b` の後の `//` は `a?b` を探す・実測）。
+    const std::string text = before.direction() == direction
+                                 ? std::string(before.text())
+                                 : ex_pattern_toward(ex_forward_search(before), direction);
+    return VimSearchSnapshot::from(text, direction, letter_case, before.smartcase())
+        .with_line_offset(before.line_offset());
+}
+
+// 当たりの行に検索の行の足しを足し、本文の中へ寄せた行（Vim の do_search の off.line）。
+[[nodiscard]] LineNumber offset_line(const TextBuffer &text, LineNumber line, std::int64_t offset)
+{
+    const auto last = static_cast<std::int64_t>(text.line_count());
+    return LineNumber{static_cast<std::size_t>(
+        std::clamp<std::int64_t>(static_cast<std::int64_t>(line.value) + offset, 1, last))};
+}
+
+// 選択だけを selection に替えた view。選択は借用の欄なので、selection は返した view
+// より長く生きる。
+[[nodiscard]] VimEditorView view_selecting(const VimEditorView &view, const Selection &selection)
+{
+    // 欄を全部ほどいてから名指しで組むので、VimEditorView に欄が足されるとほどく数が合わずに
+    // コンパイルが落ちる（足した欄を黙って既定値にしない・#1617 のレビュー L3）。
+    const auto &[text, before, viewport, source, tabs, layout, navigation, row_landing, view_marks,
+                 mark_landing, search_case, scroll_margin, autoindent, indent, whichwrap,
+                 uncounted_pane_cells, document_limit, capture_limit, empty_text, language,
+                 file_name] = view;
+    static_cast<void>(before);
+    return VimEditorView{.text = text,
+                         .selection = selection,
+                         .viewport = viewport,
+                         .source = source,
+                         .tabs = tabs,
+                         .layout = layout,
+                         .navigation = navigation,
+                         .row_landing = row_landing,
+                         .marks = view_marks,
+                         .mark_landing = mark_landing,
+                         .search_case = search_case,
+                         .scroll_margin = scroll_margin,
+                         .autoindent = autoindent,
+                         .indent = indent,
+                         .whichwrap = whichwrap,
+                         .uncounted_pane_cells = uncounted_pane_cells,
+                         .document_limit = document_limit,
+                         .capture_limit = capture_limit,
+                         .empty_text = empty_text,
+                         .language = language,
+                         .file_name = file_name};
 }
 } // namespace detail
 
@@ -155,6 +239,43 @@ namespace
     return vim_insert_paused(state) ? at : detail::rested_in(text, at, state.mode);
 }
 
+// 行の足しを持つ検索の着地（`:/pat/+1` の後の `n`・#2084）。足した行の頭で、オペレータの後ろでは
+// 行単位になる（Vim の do_search が 2 を返した normal_search の MLINE）。
+[[nodiscard]] VimStep offset_landed(const VimState &state, const VimEditorView &view,
+                                    const VimSearchRequest &request, LineNumber line)
+{
+    const TextBuffer &text = view.text;
+    const Offset destination = text.line_start(line);
+    if (!state.pending.has_value())
+    {
+        return search_moved(state, view, destination);
+    }
+    const Offset first = operator_start(request.anchor, destination);
+    const Offset last = first == destination ? request.anchor : destination;
+    VimMotionRange range{OffsetRange{text.line_start(text.line_containing(first)),
+                                     text.line_end(text.line_containing(last))},
+                         VimRegisterKind::lines};
+    range.numbered = VimNumberedRule::always;
+    range.restore = first;
+    return performed(state, view, first, range);
+}
+
+// 当たりへの着地。覚えた行の足しがあれば足した行へ、無ければ当たりの字へ。
+[[nodiscard]] VimStep hit_landed(const VimState &state, const VimEditorView &view,
+                                 const VimSearchRequest &request, const VimSearchHit &hit)
+{
+    const auto offset =
+        state.last_search.has_value() ? state.last_search.value().line_offset() : std::nullopt;
+    if (offset.has_value())
+    {
+        return offset_landed(state, view, request,
+                             detail::offset_line(view.text, hit.position.line, offset.value()));
+    }
+    const Offset destination = searched_landing(state, view.text, hit);
+    return state.pending.has_value() ? search_operated(state, view, request, destination)
+                                     : search_moved(state, view, destination);
+}
+
 // 解析済みの last_search が正本。回数ぶん探し、着いた先へ 1 本で流す（決定 3・4）。
 [[nodiscard]] VimStep search_from(const VimState &state, const VimEditorView &view,
                                   const VimSearchRequest &request)
@@ -179,9 +300,7 @@ namespace
         return search_noticed(
             state, VimSearchNotice{hit.error(), std::string{remembered.text()}, std::nullopt});
     }
-    const Offset destination = searched_landing(state, view.text, hit.value());
-    VimStep step = state.pending.has_value() ? search_operated(state, view, request, destination)
-                                             : search_moved(state, view, destination);
+    VimStep step = hit_landed(state, view, request, hit.value());
     step.notice = wrap_notice(hit.value(), request.direction);
     // 見つかった検索は飛ぶ鍵（Vim の jump-motions・ADR 0152 の決定 4）。
     return context_marked(std::move(step), view);
@@ -195,21 +314,13 @@ namespace detail
 [[nodiscard]] VimStep searched_key(const VimState &original, const VimEditorView &view,
                                    const VimSearchPattern &key)
 {
-    const VimState state = search_highlighted(original);
-    const std::string_view previous =
-        state.last_search.has_value() ? state.last_search.value().text() : std::string_view{};
-    const std::string_view pattern = key.pattern.empty() ? previous : std::string_view{key.pattern};
-    if (pattern.empty())
+    auto search = typed_search(original.last_search, key.pattern, key.direction, view.search_case);
+    if (!search.has_value())
     {
-        return search_noticed(state, notice_of(VimSearchNoticeKind::no_previous_pattern));
+        return search_noticed(search_highlighted(original),
+                              notice_of(VimSearchNoticeKind::no_previous_pattern));
     }
-    VimState remembered = state;
-    // 空のパターンは直前の smartcase の扱いも引き継ぐ（`*` の後の `/<CR>`・Vim の no_scs）。
-    const VimSmartcase smartcase = key.pattern.empty() && state.last_search.has_value()
-                                       ? state.last_search.value().smartcase()
-                                       : VimSmartcase::honored;
-    remembered.last_search =
-        VimSearchSnapshot::from(pattern, key.direction, view.search_case, smartcase);
+    const VimState remembered = search_remembered(original, std::move(search).value());
     // incsearch の Ctrl-G / Ctrl-T が起点を動かしていればそこから探す。範囲の端は元のキャレット
     // （ADR 0043 の決定 3）。
     const Offset caret = view.selection.caret;
@@ -220,16 +331,19 @@ namespace detail
 
 namespace
 {
-// `n` / `N`（決定 3）。覚えた向きのまま、または反対の向きで探す。last_search は変えない。
+// `n` / `N`（決定 3）。覚えた向きのまま、または反対の向きで探す。文字列と向きは変えない（置換の
+// パターンを探したら、それが最後の検索のパターンになる・Vim の search_regcomp の
+// RE_SEARCH・#2084）。
 [[nodiscard]] VimStep repeated_search(const VimState &original, const VimEditorView &view,
                                       VimAction action)
 {
-    const VimState state = search_highlighted(original);
-    if (!state.last_search.has_value())
+    if (!original.last_search.has_value())
     {
-        return search_noticed(state, notice_of(VimSearchNoticeKind::no_previous_pattern));
+        return search_noticed(search_highlighted(original),
+                              notice_of(VimSearchNoticeKind::no_previous_pattern));
     }
-    const VimSearchDirection remembered = state.last_search.value().direction();
+    const VimSearchDirection remembered = original.last_search.value().direction();
+    const VimState state = search_remembered(original, original.last_search.value().as_search());
     const VimSearchDirection direction =
         action == VimAction::repeat_search ? remembered : opposite(remembered);
     const Offset caret = view.selection.caret;
@@ -283,10 +397,9 @@ namespace
                                              : VimSearchDirection::backward;
     const std::string text = escaped_search_text(
         view.text.text_range(found.value().begin, found.value().end), direction);
-    VimState remembered = state;
-    remembered.last_search =
-        VimSearchSnapshot::from(word.has_value() ? "\\<" + text + "\\>" : text, direction,
-                                view.search_case, VimSmartcase::ignored);
+    const VimState remembered = search_remembered(
+        state, VimSearchSnapshot::from(word.has_value() ? "\\<" + text + "\\>" : text, direction,
+                                       view.search_case, VimSmartcase::ignored));
     // 探し始めるのは語の先頭だが、範囲の端は元のキャレットである（実測）。
     VimStep step = search_from(
         remembered, view, VimSearchRequest{found.value().begin, view.selection.caret, direction});
@@ -317,36 +430,8 @@ namespace
     visual.count = combined_count(state);
     visual.pending = std::nullopt;
     visual.input_wait = std::nullopt;
-    // 選択は借用の欄なので、ほかの欄を写した view を選んだ当たりで組み直す。欄を全部ほどいてから
-    // 名指しで組むので、VimEditorView に欄が足されるとほどく数が合わずにコンパイルが落ちる
-    // （足した欄を黙って既定値にしない・#1617 のレビュー L3）。
-    const auto &[text, selection, viewport, source, tabs, layout, navigation, row_landing,
-                 view_marks, mark_landing, search_case, scroll_margin, autoindent, indent,
-                 whichwrap, uncounted_pane_cells, document_limit, capture_limit, empty_text,
-                 language, file_name] = view;
-    static_cast<void>(selection);
-    const VimEditorView over{.text = text,
-                             .selection = selected,
-                             .viewport = viewport,
-                             .source = source,
-                             .tabs = tabs,
-                             .layout = layout,
-                             .navigation = navigation,
-                             .row_landing = row_landing,
-                             .marks = view_marks,
-                             .mark_landing = mark_landing,
-                             .search_case = search_case,
-                             .scroll_margin = scroll_margin,
-                             .autoindent = autoindent,
-                             .indent = indent,
-                             .whichwrap = whichwrap,
-                             .uncounted_pane_cells = uncounted_pane_cells,
-                             .document_limit = document_limit,
-                             .capture_limit = capture_limit,
-                             .empty_text = empty_text,
-                             .language = language,
-                             .file_name = file_name};
-    VimStep step = visual_operator_applied(visual, over, operation_of(state));
+    VimStep step =
+        visual_operator_applied(visual, view_selecting(view, selected), operation_of(state));
     VimMarks marks = step.marks.value_or(*view.marks);
     marks.last_visual =
         VimLastVisual{VimMode::visual, vim_mark_position_of(view.text, selected.anchor),

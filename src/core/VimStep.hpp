@@ -97,6 +97,9 @@ struct VimStep
     // と行単位の `d` の removed_exactly）で、1 行目から最後の行までを消したと行で決める。none
     // の鍵は changed の印も持つ（Vim の del_lines の changed_lines・出口の lines_emptied）。
     VimLinesLeft lines_left = VimLinesLeft::some;
+    // Ex の番地が探した打ったパターン（`:/pat/d`・Vim の SEARCH_HIS・#2084）。controller が検索の
+    // 履歴に足す。番地に検索の無い鍵と命令は空。
+    std::vector<std::string> searched = {};
 };
 
 // 効果が本文を置き換えるか（ADR 0181 の決定 2）。範囲も本文も空の置き換え・行の無い矩形は
