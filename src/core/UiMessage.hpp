@@ -247,6 +247,8 @@ enum class UiMessage : std::uint16_t
     notice_print_dialog_failed,
     notice_print_render_failed,
     notice_clipboard_unwritten,
+    notice_clipboard_unreadable,
+    notice_map_list_unsupported,
     notice_tab_untitled,
     notice_reveal_not_found,
     notice_reveal_failed,

@@ -510,7 +510,7 @@ void EditorController::answer_clipboard(core::ExClipboardRequest request)
     }
     if (request != core::ExClipboardRequest::show && !persist_settings(settings))
     {
-        reject(core::DisplayText::parse("Settings could not be saved").value());
+        reject(ui_notice(core::UiMessage::settings_unsaved));
         return;
     }
     const bool unnamed = state_.settings().clipboard_unnamed;

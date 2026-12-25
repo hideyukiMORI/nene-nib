@@ -188,7 +188,7 @@ void verify_save_refusals()
     prepare_vim(settings);
     settings.settings().fail(app::SettingsIssue{app::SettingsFailure::unwritable});
     frame = run_ex(settings.controller(), "set fontsize=20");
-    expect(notice(frame) == "Settings could not be saved" && settings.bell().rings() == 1,
+    expect(notice(frame) == "設定を保存できませんでした" && settings.bell().rings() == 1,
            "settings that cannot be saved after :set ring once");
 }
 } // namespace

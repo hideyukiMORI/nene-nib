@@ -475,7 +475,7 @@ void EditorController::accept(const ResizeExplorer &intent)
     }
     if (!persist_settings(std::move(settings)))
     {
-        reject(core::DisplayText::parse("Settings could not be saved").value());
+        reject(ui_notice(core::UiMessage::settings_unsaved));
     }
 }
 
@@ -514,7 +514,7 @@ void EditorController::set_explorer_root(const core::FilePath &folder)
     settings.root = folder;
     if (!persist_settings(std::move(settings)))
     {
-        reject(core::DisplayText::parse("Settings could not be saved").value());
+        reject(ui_notice(core::UiMessage::settings_unsaved));
         return;
     }
     state_ = state_.with_command_message(
