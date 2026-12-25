@@ -353,7 +353,7 @@ void verify_blocked_theme_noop()
     expect(frame.settings_failure == failure,
            "same-setting command cannot clear blocked startup error");
     expect(frame.command_message.value_or(fixed_text("none")).text() ==
-               "Settings could not be saved",
+               "設定を保存できませんでした",
            "blocked no-op must not report a successful setting change");
     expect(editor.settings().writes() == 1 && !editor.settings().written().has_value(),
            "same value still consults the blocked settings port");

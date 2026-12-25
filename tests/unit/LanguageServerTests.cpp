@@ -320,7 +320,7 @@ void verify_switch()
     // 保存できなければ断り、子はそのまま（決定 7「保存できなければ断る」）。
     editing.settings().fail(app::SettingsFailure::unwritable);
     const auto refused = run_ex(editing.controller(), "set nolsp");
-    expect(message(refused) == "Settings could not be saved" &&
+    expect(message(refused) == "設定を保存できませんでした" &&
                !contains(last_sent(editing), R"("method":"shutdown")") &&
                saved_lsp(editing) == std::optional<bool>{true},
            "set nolsp that cannot be saved is refused and keeps the server");

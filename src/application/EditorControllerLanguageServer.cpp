@@ -1442,7 +1442,7 @@ void EditorController::answer_lsp(core::ExLspRequest request)
     }
     if (!persist_settings(std::move(settings)))
     {
-        reject(core::DisplayText::parse("Settings could not be saved").value());
+        reject(ui_notice(core::UiMessage::settings_unsaved));
         return;
     }
     state_ = state_.with_command_message(

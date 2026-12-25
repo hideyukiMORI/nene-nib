@@ -359,7 +359,7 @@ void verify_palette_input_isolation()
     editor.clipboard().hold(std::unexpected(app::ClipboardFailure::read_failed));
     frame = controller.apply_frame(app::PasteCommand{});
     expect(frame.command_message.has_value() &&
-               frame.command_message.value().text() == "Clipboard unavailable" &&
+               frame.command_message.value().text() == "クリップボードを読めませんでした" &&
                frame.command_line.value_or(core::InputLineView{}).text ==
                    ":set guifont=MS Gothic:h17",
            "a clipboard that cannot be read says so and keeps the query");
