@@ -730,7 +730,8 @@ records in `docs/quality/`.
   `%USERPROFILE%\.config\nib\nibrc`) holds the same `set`, `colorscheme`, `map` and `let mapleader` lines you
   type after `:`. It is read once at start, after the first frame and before any key, layered over
   `settings.v9` without writing either file; lines with mistakes are skipped with one status line naming the
-  first of them ([ADR 0206](docs/adr/0206-nibrc-is-read-after-the-first-frame-and-checked-by-the-ex-evaluator.md)).
+  first of them. Saving it inside NeNe Nib applies it at once and updates `settings.v9`; a file with mistakes is
+  not saved, and the caret moves to the first one ([ADR 0206](docs/adr/0206-nibrc-is-read-after-the-first-frame-and-checked-by-the-ex-evaluator.md)).
 - **FR-033 Windows right-click registration** — the F1 operation "Add to Windows Right-Click Menu"
   (「Windows の右クリックに登録する」) adds NeNe Nib to the File Explorer right-click menu and "Open with" under
   `HKCU` without administrator rights; "Remove from Windows Right-Click Menu" (「登録を外す」) removes it. The

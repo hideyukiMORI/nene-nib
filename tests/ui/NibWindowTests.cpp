@@ -17,7 +17,7 @@ namespace
 // 試験の組の表（関数の外に置く・表が伸びて関数の長さの上限を越えた・#1836）。
 namespace ui = nenenib::tests::ui;
 // 群の表（名前 → 検査）。関数の外に置く（行を足しても verify_selected の長さが変わらない）。
-constexpr std::array<std::pair<std::string_view, void (*)()>, 72> groups{{
+constexpr std::array<std::pair<std::string_view, void (*)()>, 73> groups{{
     {"", ui::verify_fallback_keys},
     {"", ui::verify_fallback_cache},
     {"--glyphs", ui::verify_glyph_collector},
@@ -51,6 +51,7 @@ constexpr std::array<std::pair<std::string_view, void (*)()>, 72> groups{{
     {"--minimap", ui::verify_minimap_paint},
     {"--minimap-press", ui::verify_minimap_presses},
     {"--save-question", ui::verify_save_question},
+    {"--closing-confirm", ui::verify_closing_confirm},
     {"--vim-keys", ui::verify_vim_special_keys},
     {"--closing", ui::verify_closing_steps},
     {"--opening", ui::verify_opening_steps},

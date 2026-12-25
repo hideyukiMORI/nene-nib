@@ -7,6 +7,7 @@
 #include "SaveState.hpp"
 #include "UnloadedDocument.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -116,6 +117,21 @@ std::vector<std::pair<AutosaveId, AutosaveStep>> autosave_plan(const EditorState
         if (!present.contains(entry.first))
         {
             plan.emplace_back(entry.first, AutosaveStep::discard);
+        }
+    }
+    return plan;
+}
+
+std::vector<std::pair<AutosaveId, AutosaveStep>>
+ending_autosave_plan(const EditorState &state, const AutosaveLedger &ledger,
+                     const std::vector<AutosaveId> &discarded)
+{
+    auto plan = autosave_plan(state, ledger);
+    for (auto &[id, step] : plan)
+    {
+        if (std::ranges::find(discarded, id) != discarded.end())
+        {
+            step = AutosaveStep::discard;
         }
     }
     return plan;

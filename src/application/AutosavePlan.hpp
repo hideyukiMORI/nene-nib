@@ -22,6 +22,13 @@ namespace nenenib::application
 [[nodiscard]] std::vector<std::pair<AutosaveId, AutosaveStep>>
 autosave_plan(const EditorState &state, const AutosaveLedger &ledger);
 
+// 窓が閉じていくときの最後の退避の計画（ADR 0137 の決定 9 と 2026-12-25 の追補）。autosave_plan の
+// うち、使う人が捨てると答えたタブ discarded だけを discard に替える（帳面に無くても、前に書いた
+// 退避が残っていることがある）。
+[[nodiscard]] std::vector<std::pair<AutosaveId, AutosaveStep>>
+ending_autosave_plan(const EditorState &state, const AutosaveLedger &ledger,
+                     const std::vector<AutosaveId> &discarded);
+
 // 窓が閉じていくとき（EndSession）に退避を消してよいか（ADR 0137 の決定 5）。読み込み済みの
 // タブに未保存が 1 つも無いか、使う人が「保存しますか」に「いいえ」と答えて閉じた
 // （intent.unsaved_discarded）ときだけ真。確かめずに未保存が残る終わり方（OS の終了の強行）

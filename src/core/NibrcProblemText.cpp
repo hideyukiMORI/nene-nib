@@ -2,11 +2,13 @@
 
 #include "Diagnostic.hpp"
 #include "NibrcIssue.hpp"
+#include "TextEncoding.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -132,6 +134,18 @@ namespace
     }
     std::unreachable();
 }
+
+// 断りの文の行の番号の並び（先頭の 3 つ・残りがあれば `…`）。
+[[nodiscard]] std::string listed_lines(const std::vector<NibrcIssue> &errors, std::size_t total)
+{
+    constexpr std::size_t shown = 3;
+    std::string lines = std::to_string(errors.front().line);
+    for (std::size_t index = 1; index < std::min(errors.size(), shown); ++index)
+    {
+        lines += ", " + std::to_string(errors.at(index).line);
+    }
+    return total > shown ? lines + ", …" : lines;
+}
 } // namespace
 
 DiagnosticSeverity nibrc_problem_severity(NibrcProblemKind kind) noexcept
@@ -201,6 +215,49 @@ std::optional<std::string> nibrc_skipped_text(const NibrcOverlay &overlay, Displ
     }
     return ui_text_filled(UiMessage::nibrc_skipped_more, language,
                           {line, std::to_string(others), text});
+}
+
+std::optional<std::string> nibrc_refused_text(const NibrcOverlay &overlay, DisplayLanguage language)
+{
+    std::vector<NibrcIssue> errors;
+    std::ranges::copy_if(overlay.issues, std::back_inserter(errors), [](const NibrcIssue &issue)
+                         { return issue.severity == DiagnosticSeverity::error; });
+    const std::size_t total = errors.size() + overlay.dropped_errors;
+    if (total == 0)
+    {
+        return std::nullopt;
+    }
+    const std::string count = std::to_string(total);
+    if (errors.empty())
+    {
+        // 上限の 100 件が警告で埋まり、誤りが数だけ数えた側にしか無いとき。
+        return ui_text_filled(UiMessage::nibrc_refused_count, language, {count});
+    }
+    const NibrcIssue &first = errors.front();
+    const std::string text = nibrc_problem_text(first.problem, language);
+    if (first.line == 0)
+    {
+        return ui_text_filled(UiMessage::nibrc_refused_file, language, {text});
+    }
+    return ui_text_filled(UiMessage::nibrc_refused, language,
+                          {count, listed_lines(errors, total), text});
+}
+
+std::pair<std::size_t, std::size_t> nibrc_first_error(std::string_view bytes,
+                                                      const NibrcOverlay &overlay) noexcept
+{
+    const auto first =
+        std::ranges::find(overlay.issues, DiagnosticSeverity::error, &NibrcIssue::severity);
+    if (first == overlay.issues.end() || first->line == 0)
+    {
+        return {0, 0};
+    }
+    const std::size_t begin = first->range.begin.value;
+    const std::size_t mark = bytes.starts_with(byte_order_mark()) ? byte_order_mark().size() : 0U;
+    // 誤りの前の最後の改行の次が行の頭（1 行目なら BOM の次）。
+    const std::size_t feed = bytes.substr(0, begin).rfind('\n');
+    const std::size_t line = feed == std::string_view::npos ? mark : feed + 1U;
+    return {first->line, begin - std::min(begin, line)};
 }
 
 std::vector<Diagnostic> nibrc_diagnostics(const NibrcOverlay &overlay, DisplayLanguage language)
