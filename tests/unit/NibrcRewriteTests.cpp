@@ -6,6 +6,7 @@
 #include "ExWindowState.hpp"
 #include "FilePath.hpp"
 #include "FinderPreview.hpp"
+#include "FontFamilies.hpp"
 #include "FontSize.hpp"
 #include "Nibrc.hpp"
 #include "NibrcLines.hpp"
@@ -306,11 +307,28 @@ void verify_rewrite_kept()
                               { after.font_size = core::FontSize::parse("14").value(); });
     expect(font.bytes == "set gfn=Cascadia Mono:h14\n" && font.kept == 0,
            "rewrite: 空白入りの字体の名前");
-    // 大きさは前の行が決めていて、後の行は名前だけ。既定へ戻す `gfn&` は両方を決めている。
-    const auto parts = rewrite("set gfn=Consolas:h12\nset gfn=Cascadia Mono\n", [](auto &after)
-                               { after.font_size = core::FontSize::parse("14").value(); });
-    expect(parts.bytes == "set gfn=Consolas:h14\nset gfn=Cascadia Mono\n" && parts.kept == 0,
+    // 大きさは前の行が決めていて、後の行は名前だけ（字体の一覧に在る名前なので誤りの行ではない）。
+    core::ExWindowState listed = dark_window();
+    listed.fonts = core::FontFamilies::from({"Consolas", "Cascadia Mono"});
+    const std::string_view named = "set gfn=Consolas:h12\nset gfn=Cascadia Mono\n";
+    const auto named_overlay = core::nibrc_overlay(named, core::default_editor_settings(), listed);
+    core::EditorSettings larger = named_overlay.settings;
+    larger.font_size = core::FontSize::parse("14").value();
+    const auto parts =
+        core::nibrc_rewritten(named, core::NibrcChange{named_overlay.settings, larger}, listed);
+    expect(named_overlay.settings.font_family.text() == "Cascadia Mono" &&
+               parts.bytes == "set gfn=Consolas:h14\nset gfn=Cascadia Mono\n" && parts.kept == 0,
            "rewrite: 名前だけの後の行は、大きさを決めている前の行を隠さない");
+    // 区切りの `:` は残す（#2487 の再レビュー L5）。
+    const auto colon = rewrite("set so:3 gfn:Consolas:h12\n",
+                               [](auto &after)
+                               {
+                                   after.scrolloff = 9;
+                                   after.font_size = core::FontSize::parse("14").value();
+                               });
+    expect(colon.bytes == "set so:9 gfn:Consolas:h14\n" && colon.kept == 0,
+           "review L5: 値の区切りの `:` をそのまま残す");
+    // 既定へ戻す `gfn&` は名前と大きさの両方を決めている。
     const auto reset = rewrite("set gfn&\n", [](auto &after)
                                { after.font_size = core::FontSize::parse("14").value(); });
     expect(reset.bytes.starts_with("set gfn=") && reset.bytes.ends_with(":h14\n"),

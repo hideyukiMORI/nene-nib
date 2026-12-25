@@ -56,23 +56,31 @@ constexpr std::string_view size_key = "guifont:h";
     return lines;
 }
 
+// 引数の値の区切り（Ex と同じく名前の直後の `=` か `:`・`+=` などと区切りの無い形は 0）。
+[[nodiscard]] char separator_of(std::string_view argument) noexcept
+{
+    const std::size_t name = detail::nibrc_option_name(argument).size();
+    const char letter = name < argument.size() ? argument[name] : '\0';
+    return letter == '=' || letter == ':' ? letter : '\0';
+}
+
 // 字体の引数 argument を名前と大きさに分けて入れる。名前の綴りの欄は、大きさが続けば `:h`。
 void decide_font(Deciders &deciders, std::string_view argument, Decider whole)
 {
     const auto &[line, range, typed] = whole;
-    const std::size_t equals = argument.find('=');
-    if (equals == std::string_view::npos)
+    if (separator_of(argument) == '\0')
     {
         deciders.erase(std::string(family_key));
         deciders.erase(std::string(size_key));
         deciders.insert_or_assign(std::string(font_key), std::move(whole));
         return;
     }
-    const std::size_t begin = range.begin.value;
-    const std::size_t separator = argument.rfind(":h");
+    const std::size_t name = detail::nibrc_option_name(argument).size() + 1;
+    const std::size_t begin = range.begin.value + name;
+    const std::string_view value = argument.substr(name);
+    const std::size_t separator = value.rfind(":h");
     const bool sized = separator != std::string_view::npos;
-    const OffsetRange family{Offset{begin + equals + 1},
-                             sized ? Offset{begin + separator} : range.end};
+    const OffsetRange family{Offset{begin}, sized ? Offset{begin + separator} : range.end};
     deciders.insert_or_assign(std::string(family_key), Decider{line, family, sized ? ":h" : ""});
     if (sized)
     {
@@ -196,6 +204,12 @@ value_text(std::string_view key, const EditorSettings &settings, const Places &p
     std::string text = plain.has_value()
                            ? now.value()
                            : argument_text(std::get<2>(entry.second), now.value(), after, places);
+    // 使う人の区切りの字（`so:3` の `:`）を残す。
+    const std::size_t typed = std::get<2>(entry.second).size();
+    if (!plain.has_value() && separator_of(written) == ':' && separator_of(text) == '=')
+    {
+        text.at(typed) = ':';
+    }
     if (text == written || holds(plain.value_or("set " + text), after, places.first, places.second))
     {
         return text;

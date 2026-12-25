@@ -389,6 +389,10 @@ void verify_font_parts()
     typed(editing, "set guifont=Cascadia Code:h12.5");
     expect(editing.nibrc().bytes() == "set gfn=Cascadia Code:h20\n",
            "review M3: changing the family keeps the size edited outside");
+    editing.nibrc().serve("set gfn:Cascadia Mono:h20\n");
+    typed(editing, "set fontsize=13");
+    expect(editing.nibrc().bytes() == "set gfn:Cascadia Mono:h13\n",
+           "review L5: the colon form keeps the family edited outside too");
     editing.nibrc().serve("set gfn=Consolas:h20\n");
     editing.nibrc().hold(true);
     typed(editing, "set fontsize=14");
