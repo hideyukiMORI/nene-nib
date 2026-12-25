@@ -6,6 +6,7 @@
 #include "NibrcMapLines.hpp"
 #include "NibrcOptions.hpp"
 #include "NibrcRewrite.hpp"
+#include "SettingsRows.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -219,6 +220,41 @@ NibrcRewrite nibrc_rewritten(std::string_view bytes, const NibrcChange &change,
                               rewrite.kept == 0 ? rewrite.rewritten
                                                 : std::min(rewrite.kept, rewrite.rewritten)}
                : rewrite;
+}
+
+std::vector<std::size_t> nibrc_settings_lines(std::string_view bytes,
+                                              const EditorSettings &settings,
+                                              const ExWindowState &window,
+                                              const ThemeCatalog &themes)
+{
+    std::vector<std::size_t> lines(settings_rows.size(), 0);
+    if (bytes.size() > nibrc_byte_limit)
+    {
+        return lines;
+    }
+    const auto deciders =
+        deciders_of(bytes, error_lines(nibrc_overlay(bytes, settings, window, themes)));
+    const auto line_of = [&deciders](std::string_view key) -> std::size_t
+    {
+        const auto found = deciders.find(key);
+        return found == deciders.end() ? 0 : std::get<0>(found->second);
+    };
+    const auto font = deciders.find("guifont");
+    std::size_t sized = 0;
+    if (font != deciders.end())
+    {
+        const auto &[line, range, typed] = font->second;
+        const auto written = bytes.substr(range.begin.value, range.end.value - range.begin.value);
+        sized = written.find(":h") == std::string_view::npos ? 0 : line;
+    }
+    std::ranges::transform(settings_rows, lines.begin(),
+                           [&](const SettingsRow &row)
+                           {
+                               const auto name = settings_row_set_name(row.subject);
+                               return name == "fontsize" ? std::max(line_of(name), sized)
+                                                         : line_of(name);
+                           });
+    return lines;
 }
 
 std::size_t nibrc_mapping_line(std::string_view bytes, const ExMapRequest &request,

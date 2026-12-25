@@ -210,6 +210,7 @@ void EditorController::accept(const OpenSettings &)
     close_completion();
     drop_hover();
     settings_ = SettingsOpen{state_.settings(), {}, 0};
+    read_settings_nibrc_lines();
     // PC の中の言語サーバーを探すのは面を開いたときだけ（#1945・結果は合図の道で採る）。
     request_language_server_search();
 }
@@ -649,6 +650,18 @@ std::optional<SettingsChoiceView> EditorController::settings_choice_view() const
         open.typed};
 }
 
+// 表の index 番目の行の表示値と、値を決めている `.nibrc` の行の番号（読んでいなければ 0）。
+SettingsRowView EditorController::settings_row_view(std::size_t index) const
+{
+    auto row =
+        row_view(core::settings_rows.at(index), state_.settings(), state_.display_language());
+    if (settings_.has_value() && index < settings_.value().nibrc_lines.size())
+    {
+        row.nibrc_line = settings_.value().nibrc_lines.at(index);
+    }
+    return row;
+}
+
 std::optional<SettingsView> EditorController::settings_view() const
 {
     if (!settings_.has_value())
@@ -689,8 +702,7 @@ std::optional<SettingsView> EditorController::settings_view() const
         }
         if (index < table)
         {
-            view.rows.push_back(
-                row_view(core::settings_rows.at(index), settings, state_.display_language()));
+            view.rows.push_back(settings_row_view(index));
         }
         else if (index - table < servers.size())
         {

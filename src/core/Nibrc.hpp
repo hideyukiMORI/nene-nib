@@ -95,6 +95,14 @@ nibrc_first_error(std::string_view bytes, const NibrcOverlay &overlay) noexcept;
                                            const ExWindowState &window,
                                            const ThemeCatalog &themes = ThemeCatalog::builtins());
 
+// 設定の面の行（settings_rows の順）ごとの、値を決めている最後の誤りの無い行の番号（無ければ 0・
+// D176 の (3)・段 4）。書き直しと同じ「決めている行」の 1 本で、`:h` つきの `guifont` の行は字の
+// 大きさも決める。
+[[nodiscard]] std::vector<std::size_t>
+nibrc_settings_lines(std::string_view bytes, const EditorSettings &settings,
+                     const ExWindowState &window,
+                     const ThemeCatalog &themes = ThemeCatalog::builtins());
+
 // 外す要求（`:nunmap jj`）の割り当てを決めている `.nibrc` の行の番号（無ければ 0・段 4）。行を
 // 消さないので、呼び手は外さずに断る（採用案 §3.2）。
 [[nodiscard]] std::size_t nibrc_mapping_line(std::string_view bytes, const ExMapRequest &request,

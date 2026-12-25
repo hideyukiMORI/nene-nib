@@ -340,7 +340,8 @@ bool is_settings_intent(const EditorIntent &intent) noexcept
            std::holds_alternative<FilterSettings>(intent) ||
            std::holds_alternative<JumpSettingsSection>(intent) ||
            std::holds_alternative<FocusSettingsRow>(intent) ||
-           std::holds_alternative<ScrollSettings>(intent) || is_settings_choice_intent(intent);
+           std::holds_alternative<ScrollSettings>(intent) ||
+           std::holds_alternative<OpenNibrcLine>(intent) || is_settings_choice_intent(intent);
 }
 
 bool is_settings_choice_intent(const EditorIntent &intent) noexcept

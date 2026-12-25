@@ -5,6 +5,7 @@
 #include "EditorController.hpp"
 
 #include "AutosaveId.hpp"
+#include "Column.hpp"
 #include "DiagnosticsCount.hpp"
 #include "DiagnosticsOrigin.hpp"
 #include "DisplayText.hpp"
@@ -12,6 +13,7 @@
 #include "EditorSettings.hpp"
 #include "FileFolder.hpp"
 #include "FilePath.hpp"
+#include "LandingPlace.hpp"
 #include "LineNumber.hpp"
 #include "Nibrc.hpp"
 #include "NibrcChange.hpp"
@@ -21,11 +23,15 @@
 #include "NibrcWriteFailure.hpp"
 #include "Offset.hpp"
 #include "OpenFailureReply.hpp"
+#include "OpenNibrcLine.hpp"
 #include "OpenedAs.hpp"
+#include "ProjectHitLanding.hpp"
 #include "SaveDocument.hpp"
+#include "SettingsOpen.hpp"
 #include "TabMissReason.hpp"
 #include "TextBuffer.hpp"
 #include "TextEncoding.hpp"
+#include "TextPosition.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "VimState.hpp"
@@ -174,6 +180,41 @@ void EditorController::accept(const OpenCustomization &)
     state_ = state_.with_composition(std::nullopt);
     place_opened(std::move(text).value(), Document{direct, core::TextEncoding::utf8, std::nullopt});
     mark_opened(OpenedAs::pinned);
+}
+
+// 札の行の番号（D176 の (3)）。読むのは面を開いたときの 1 回で、開いている間の外の変更は追わない。
+// 読めなければ札を出さない（起動と保存の知らせが理由を出している）。
+void EditorController::read_settings_nibrc_lines()
+{
+    if (!settings_.has_value() || !nibrc_settled_.has_value())
+    {
+        return;
+    }
+    const auto source = ports_.nibrc.read().value_or(std::nullopt);
+    if (!source.has_value())
+    {
+        return;
+    }
+    SettingsOpen &open = settings_.value();
+    open.nibrc_lines = core::nibrc_settings_lines(source.value().bytes, state_.settings(),
+                                                  ex_window_state(), state_.themes());
+    open.nibrc = source.value().path;
+}
+
+// 札を押した: 面を閉じて書いてから開く（書き直しは行の数を変えないので、番号は同じ行を指す）。
+// 着地は全文検索の当たりと同じ 1 本（裏で開く場合も意図の出口で置く）。
+void EditorController::accept(const OpenNibrcLine &intent)
+{
+    if (!settings_.has_value() || !settings_.value().nibrc.has_value())
+    {
+        return;
+    }
+    const core::FilePath path = settings_.value().nibrc.value();
+    close_settings();
+    project_landing_ = ProjectHitLanding{
+        path, LandingPlace{core::TextPosition{core::LineNumber{intent.line}, core::Column{1}}}};
+    open_document(path, OpenFailureReply::notice, OpenedAs::pinned);
+    land_project_hit();
 }
 
 // 落ち着いた合図（#2443）。`.nibrc` のタブのままで本文が最後の検査の後に変わっていれば、ここで

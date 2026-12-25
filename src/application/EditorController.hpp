@@ -172,6 +172,7 @@
 #include "OpenCustomization.hpp"
 #include "OpenFailureReply.hpp"
 #include "OpenLanguageServerLog.hpp"
+#include "OpenNibrcLine.hpp"
 #include "OpenRequest.hpp"
 #include "OpenSnippetFolder.hpp"
 #include "OpenedAs.hpp"
@@ -2646,6 +2647,10 @@ class EditorController final
     // のタブの診断。診断を作り直すかは意図の出口の settle_nibrc_diagnostics の 1
     // か所が決め、作るのは check_nibrc の 1 本（core の検査 1 本と nibrc_diagnostics の写し）。
     void accept(const OpenCustomization &);
+    void accept(const OpenNibrcLine &intent);
+    // 設定の面を開いたときに 1 回だけ読む、札の行の番号（`.nibrc` が効いていない窓では読まない）。
+    void read_settings_nibrc_lines();
+    [[nodiscard]] SettingsRowView settings_row_view(std::size_t index) const;
     void accept(const NibrcCheckTick &);
     [[nodiscard]] bool nibrc_document() const noexcept;
     // 段 3b（#2472）: 保存の検査と断り・保存で効かせる。断るかは nibrc_refusal の 1 本が決め、

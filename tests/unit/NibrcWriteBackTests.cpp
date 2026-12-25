@@ -10,12 +10,15 @@
 #include "FocusSettingsRow.hpp"
 #include "InsertText.hpp"
 #include "OpenDocument.hpp"
+#include "OpenNibrcLine.hpp"
 #include "OpenSettings.hpp"
 #include "ReadNibrc.hpp"
 #include "Scopes.hpp"
 #include "SessionEnd.hpp"
 #include "SettingsFailure.hpp"
+#include "SettingsRowView.hpp"
 #include "SettingsRows.hpp"
+#include "SettingsView.hpp"
 #include "TestSupport.hpp"
 
 #include <algorithm>
@@ -206,10 +209,42 @@ void verify_open_tab()
     expect(editing.stamps().checks() == before + 1, "nothing written asks for no check");
 }
 
+// 設定の面の札（D176 の (3)）: 値を決めている行の番号・無い行は 0・押すと面を閉じてその行を開く。
+// 読むのは面を開いた 1 回だけで、`.nibrc` の無い窓では読まない。
+void verify_badges()
+{
+    Editing editing;
+    editing.files().hold_at(std::string(direct_path),
+                            Bytes{"\" top\nset nowrap\nset wrap gfn=Consolas:h12\nset sw=x\n"});
+    started(editing, "\" top\nset nowrap\nset wrap gfn=Consolas:h12\nset sw=x\n");
+    const std::size_t reads = editing.nibrc().reads();
+    applied(editing.controller(), app::OpenSettings{});
+    const auto line_of = [&editing](std::string_view name) -> std::size_t
+    {
+        const auto view = editing.controller().settings_view();
+        const auto row =
+            std::ranges::find(view.value().rows, name, &app::SettingsRowView::set_name);
+        return row == view.value().rows.end() ? 99 : row->nibrc_line;
+    };
+    expect(line_of("wrap") == 3 && line_of("guifont") == 3 && line_of("fontsize") == 3 &&
+               line_of("shiftwidth") == 0 && line_of("colorscheme") == 0 &&
+               editing.nibrc().reads() == reads + 1,
+           "a settings row names the last good line of .nibrc that sets it");
+    applied(editing.controller(), app::OpenNibrcLine{3});
+    const auto caret = editing.controller().frame().caret.position;
+    expect(!editing.controller().settings_open() && caret.line.value == 3 &&
+               caret.column.value == 1 && editing.controller().text().text().starts_with("\" top"),
+           "pressing the badge closes the panel and lands on the line");
+    Editing plain;
+    applied(plain.controller(), app::ReadNibrc{});
+    applied(plain.controller(), app::OpenSettings{});
+    expect(plain.nibrc().reads() == 1, "without a .nibrc the panel reads nothing");
+}
 } // namespace
 
 void verify_nibrc_write_back_contracts()
 {
+    verify_badges();
     verify_set_rewrites();
     verify_absent();
     verify_current_bytes();

@@ -262,7 +262,8 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // 操作（OpenSnippetFolder・ReloadSnippets・ADR 0205）も使う人の操作の側で、どちらにも書かない
 // （読んだ結果を届けるのは合図の WorkCompleted）。Zen の出入り（ToggleZen・ADR 0208）も使う人の
 // 操作の側で、どちらにも書かない。カスタマイズを開く操作（OpenCustomization・#2443）も使う人の
-// 操作の側で、どちらにも書かない。`.nibrc` のタブの本文が落ち着いた合図（NibrcCheckTick・#2443）は
+// 操作の側で、どちらにも書かない。設定の面の札から `.nibrc` の行を開く操作（OpenNibrcLine・
+// #2200 の段 4）も同じ側。`.nibrc` のタブの本文が落ち着いた合図（NibrcCheckTick・#2443）は
 // is_signal の 1 本を経る。起動で `.nibrc` を 1 回読む合図（ReadNibrc・ADR 0206 の決定 3・
 // #2373）は使う人の操作ではないので、is_signal の 1 本を経て歩きを続け、begin_intent でも知らせを
 // 消さない（読んだ知らせはこの意図が立てる）。

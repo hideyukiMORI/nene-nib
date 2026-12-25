@@ -59,10 +59,13 @@ constexpr float dot_step_dips = 8.0F;
 constexpr float glyph_stroke_dips = 1.25F;
 constexpr float glyph_half_dips = 4.0F;
 constexpr std::int32_t box_padding_dips = 10;
-constexpr std::int32_t title_top_dips = 10;
-constexpr std::int32_t title_height_dips = 18;
+constexpr std::int32_t title_top_dips = core::settings_title_top_dips;
+constexpr std::int32_t title_height_dips = core::settings_title_height_dips;
+// `.nibrc:12` の札の角と、字の左右の余白（採用案の A・D176 の (3)）。
+constexpr float badge_radius_dips = 4.0F;
+constexpr std::int32_t badge_padding_dips = 6;
 constexpr std::int32_t hint_gap_dips = 2;
-constexpr std::int32_t tier_gap_dips = 8;
+constexpr std::int32_t tier_gap_dips = core::settings_title_gap_dips;
 // 切った文の末尾の印（write_tail と `:set` の名前の最小の幅）。
 constexpr std::string_view ellipsis_sign = "…";
 constexpr std::int32_t summary_padding_dips = core::settings_summary_inset_dips;
@@ -132,6 +135,20 @@ std::string_view SettingsPanelPainter::said(core::UiMessage message) const noexc
     return core::ui_text(message, text_.language);
 }
 
+// 設定の行の配置の入力。幅を測るのは札を出す行だけ（D176 の (3)）。
+core::SettingsLayoutRow
+SettingsPanelPainter::measured_row(const application::SettingsRowView &row) const
+{
+    core::SettingsLayoutRow measured{row.row.section,
+                                     core::settings_control_of(row.row.subject, row.switchable)};
+    if (row.nibrc_line != 0)
+    {
+        measured.title = width(said(row.title), text_.strong);
+        measured.badge = width(badge_label(row), text_.mono) + (pixels(badge_padding_dips) * 2);
+    }
+    return measured;
+}
+
 core::SettingsLayout SettingsPanelPainter::arranged(const application::SettingsView &view,
                                                     const core::LayoutRect &area) const
 {
@@ -139,8 +156,7 @@ core::SettingsLayout SettingsPanelPainter::arranged(const application::SettingsV
     rows.reserve(view.rows.size() + view.servers.size() + 1);
     for (const auto &row : view.rows)
     {
-        rows.push_back(core::SettingsLayoutRow{
-            row.row.section, core::settings_control_of(row.row.subject, row.switchable)});
+        rows.push_back(measured_row(row));
     }
     // 「言語サーバー」の節の行（押す物があれば action）と、畳んだ行があれば「ほかの N
     // 言語を見る」。
@@ -469,9 +485,21 @@ void SettingsPanelPainter::paint_row(const application::SettingsRowView &row,
     {
         write_trailing(row.set_name, text_.mono, named, palette_.gutter);
     }
-    const auto used = write(said(row.title), text_.strong, name, palette_.text);
-    paint_tier(row, core::LayoutRect{name.left + used + pixels(tier_gap_dips), name.top, name.right,
-                                     name.bottom});
+    const auto badge = core::settings_badge_box(layout, item);
+    const bool badged = core::width_of(badge) > 0;
+    const auto used = write(
+        said(row.title), text_.strong,
+        core::LayoutRect{name.left, name.top,
+                         badged ? badge.left - pixels(tier_gap_dips) : name.right, name.bottom},
+        palette_.text);
+    if (badged)
+    {
+        outline(badge, badge_radius_dips, palette_.panel_border);
+        write_centered(badge_label(row), text_.mono, badge, palette_.muted);
+    }
+    const auto told = badged ? badge.right : name.left + used;
+    paint_tier(row,
+               core::LayoutRect{told + pixels(tier_gap_dips), name.top, name.right, name.bottom});
     write(said(row.description), text_.note,
           core::LayoutRect{name.left, name.bottom + pixels(hint_gap_dips),
                            control.left - pixels(core::settings_row_gap_dips),
@@ -492,7 +520,8 @@ SettingsPanelPainter::row_title_boxes(const application::SettingsRowView &row,
     const auto left = item.box.left + pixels(core::settings_row_padding_dips);
     const auto top = item.box.top + pixels(title_top_dips);
     const auto bottom = item.box.top + pixels(title_top_dips + title_height_dips);
-    const auto spare = (right - left) - row_title_need(row) - gap;
+    const auto badge = item.badge > 0 ? pixels(tier_gap_dips) + item.badge : 0;
+    const auto spare = (right - left) - row_title_need(row) - badge - gap;
     const auto fitted = layout.narrow ? 0 : std::clamp(spare, 0, set_name_width(row));
     const auto named = fitted < set_name_floor() ? 0 : fitted;
     return {core::LayoutRect{left, top, named > 0 ? right - named - gap : right, bottom},
@@ -513,6 +542,12 @@ std::int32_t SettingsPanelPainter::set_name_width(const application::SettingsRow
 std::int32_t SettingsPanelPainter::set_name_floor() const
 {
     return width(ellipsis_sign, text_.mono);
+}
+
+// `.nibrc:12` の札の字（どの表示言語でも同じ）。
+std::string SettingsPanelPainter::badge_label(const application::SettingsRowView &row)
+{
+    return ".nibrc:" + std::to_string(row.nibrc_line);
 }
 
 // 段の語（「重い」・裏で動く機能は「・裏」を添える）。
