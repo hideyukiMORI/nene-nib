@@ -29,6 +29,8 @@ enum class SaveQuestionText
     nibrc_errors_question,
     nibrc_fix_button,
     nibrc_discard_button,
+    // 描画を失って、自動退避にも残せなかったときの問い（ADR 0206 の 2026-12-25 の追補 8）。
+    nibrc_lost_question,
 };
 
 // 文は表示言語の文の表（UiTexts・#1019）から引く。ボタンの `&` は箱のアクセスキー（MessageBox の

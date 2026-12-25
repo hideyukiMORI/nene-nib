@@ -558,6 +558,9 @@ class EditorController final
     // 読みの取消・言語サーバーには触れない（accept(EndSession) を通さない）。頼んだ退避が全部
     // 書けたら真（上限を超えて書かない文書・flush の時間切れ・書けなかった結果があれば偽）。
     [[nodiscard]] bool back_up_before_defect();
+    // 描画を失って閉じる前に、保存できない見ているタブを退避に残し、残せたかを答える（ADR 0206 の
+    // 2026-12-25 の追補 8）。ui がその確認の中だけで呼ぶ。普段の終わりは呼ばない。
+    [[nodiscard]] bool keep_active_draft();
     // 言語サーバーへの文脈つきの要求（ADR 0190 の決定 1〜3）。段 B / C の意図（補完の面・`K`・
     // `gd`・F12）が呼ぶ口で、それまでは試験が直に呼ぶ。本体は
     // EditorControllerLanguageRequests.cpp。サーバーが running で、その能力を持ち、アクティブな
@@ -3008,6 +3011,8 @@ class EditorController final
     core::TextViewGeometry other_geometry_{};
     std::size_t other_lines_ = 0;
     std::optional<TextLayoutFailure> layout_failure_;
+    // この意図が `.nibrc` の保存を断った知らせ（配達に 1 回だけ載せる・#2472）。
+    std::optional<core::DisplayText> nibrc_refused_;
     // 今の意図が描き直しを要るか（EditorDelivery.repaint）。apply の入口で true に戻し、合図
     // （AutosaveTick / PreviewTick）が何も変えなかったときだけ false にする（#813）。
     bool repaint_ = true;

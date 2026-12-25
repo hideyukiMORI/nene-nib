@@ -857,6 +857,9 @@ enum class UiMessage : std::uint16_t
     dialog_nibrc_errors_question,
     dialog_nibrc_button_fix,
     dialog_nibrc_button_discard,
+    // 描画を失って閉じるとき、誤りが残った `.nibrc` を自動退避にも残せなかった（{0}
+    // はファイル名）。
+    dialog_nibrc_lost_question,
     // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
     status_zen_line,
     // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。

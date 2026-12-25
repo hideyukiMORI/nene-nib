@@ -16,6 +16,8 @@
 #include "ClipboardOperation.hpp"
 #include "ClosePane.hpp"
 #include "CloseTab.hpp"
+#include "ClosingConfirm.hpp"
+#include "ClosingHooks.hpp"
 #include "CopyTabName.hpp"
 #include "CycleFinderPreview.hpp"
 #include "DeleteDirection.hpp"
@@ -33,6 +35,7 @@
 #include "FontSizeAdjustment.hpp"
 #include "InsertDateTime.hpp"
 #include "LanguageQueryKind.hpp"
+#include "LostTabEnd.hpp"
 #include "Milestone.hpp"
 #include "OpenCommandPalette.hpp"
 #include "OpenCustomization.hpp"
@@ -62,7 +65,6 @@
 #include "SaveIdentity.hpp"
 #include "SaveQuestion.hpp"
 #include "SaveState.hpp"
-#include "SaveStep.hpp"
 #include "SaveSubject.hpp"
 #include "SearchHop.hpp"
 #include "SelectAll.hpp"
@@ -295,6 +297,12 @@ void EditorWindow::finish_window_quit(std::optional<application::WindowQuit> qui
 
 void EditorWindow::announce(const application::EditorDelivery &delivery)
 {
+    // 描画を失った後はステータスが描けないので、`.nibrc` の保存を断った理由も箱で見せる（#2472）。
+    if (rendering_failed_ && delivery.nibrc_refused.has_value())
+    {
+        MessageBoxW(window_, widen(delivery.nibrc_refused.value().text()).c_str(), product_name,
+                    MB_OK | MB_ICONWARNING);
+    }
     if (!delivery.document.last_failure.has_value())
     {
         return;
@@ -448,33 +456,35 @@ bool EditorWindow::confirm_discard()
     {
         return false;
     }
-    if (controller_.delivery().document.save_state == core::SaveState::saved)
-    {
-        return true;
-    }
-    // 誤りが残った `.nibrc` は保存できないので、「保存する」の無い 2 つの答えで聞く（D175 の
-    // (5)）。
-    const SaveQuestion question =
-        controller_.nibrc_save_refused() ? SaveQuestion::nibrc_errors : SaveQuestion::unsaved;
+    return confirm_closing_tab(closing_hooks());
+}
+
+// 閉じる確認に渡す口。どれも見ているタブについて答える。
+ClosingHooks EditorWindow::closing_hooks()
+{
+    return ClosingHooks{
+        .saved = [this]
+        { return controller_.delivery().document.save_state == core::SaveState::saved; },
+        .save_refused = [this] { return controller_.nibrc_save_refused(); },
+        .keep_draft = [this] { return controller_.keep_active_draft(); },
+        .ask = [this](SaveQuestion question) { return ask_closing(question); },
+        .save = [this] { save_while_closing(); },
+        .save_elsewhere =
+            [this]
+        {
+            const bool outer = std::exchange(closing_save_, true);
+            static_cast<void>(save_chosen(std::nullopt));
+            closing_save_ = outer;
+        }};
+}
+
+SaveAnswer EditorWindow::ask_closing(SaveQuestion question)
+{
     const auto delivery = controller_.delivery();
     const auto &path = delivery.document.path;
-    const auto answer =
-        ask_save(window_, product_name, question,
-                 SaveSubject{controller_.display_language(),
-                             path.has_value() ? path.value().file_name() : std::string_view{}});
-    switch (save_step(question, answer))
-    {
-    case SaveStep::close_discarding:
-        return true;
-    case SaveStep::stay:
-    case SaveStep::close_keeping:
-        return false;
-    case SaveStep::save:
-        // 保存に失敗したか取り消したときは、まだ未保存のままなので続けない。
-        save_while_closing();
-        return controller_.delivery().document.save_state == core::SaveState::saved;
-    }
-    std::unreachable();
+    return ask_save(window_, product_name, question,
+                    SaveSubject{controller_.display_language(),
+                                path.has_value() ? path.value().file_name() : std::string_view{}});
 }
 
 // 閉じる確認の中の保存。外の変更の問いは読み直すを除いた形で聞く（ADR 0202 の決定 6）。
@@ -487,34 +497,19 @@ void EditorWindow::save_while_closing()
 
 bool EditorWindow::confirm_lost_tab()
 {
-    // 取消は無い（窓は描けないので続けられない）。保存に失敗したか保存先を選ばなかったときは、
-    // 理由（announce のダイアログ）を見せた後でもう一度聞く。
-    while (controller_.delivery().document.save_state != core::SaveState::saved)
+    const auto tab = controller_.tab_ids().at(controller_.active_tab());
+    switch (confirm_lost_rendering_tab(closing_hooks()))
     {
-        // 誤りが残った `.nibrc` は保存できず、描けない窓には戻れない。聞かずに自動退避へ残して
-        // 閉じる（次の起動で戻せる・#2472）。
-        if (controller_.nibrc_save_refused())
-        {
-            unsaved_kept_ = true;
-            return true;
-        }
-        const auto answer = ask_save(window_, product_name, SaveQuestion::rendering_lost,
-                                     SaveSubject{controller_.display_language()});
-        switch (save_step(SaveQuestion::rendering_lost, answer))
-        {
-        case SaveStep::save:
-            save_while_closing();
-            break;
-        case SaveStep::close_discarding:
-        case SaveStep::stay:
-            return true;
-        case SaveStep::close_keeping:
-            // 箱を出せなかった。閉じるが捨てたことにせず、自動退避を残す（ADR 0137 の決定 5）。
-            unsaved_kept_ = true;
-            return true;
-        }
+    case LostTabEnd::saved:
+        return true;
+    case LostTabEnd::discarded:
+        lost_discards_.push_back(tab);
+        return true;
+    case LostTabEnd::kept:
+        unsaved_kept_ = true;
+        return true;
     }
-    return true;
+    std::unreachable();
 }
 
 bool EditorWindow::confirm_unsaved_tabs(bool (EditorWindow::*confirm)())

@@ -88,6 +88,7 @@ void verify_buttons()
         case SaveQuestionText::outside_changed_question:
         case SaveQuestionText::outside_missing_question:
         case SaveQuestionText::nibrc_errors_question:
+        case SaveQuestionText::nibrc_lost_question:
             return false;
         }
         std::unreachable();
@@ -98,7 +99,8 @@ void verify_buttons()
                std::ranges::all_of(save_buttons(SaveQuestion::changed_outside_closing),
                                    answers_match) &&
                std::ranges::all_of(save_buttons(SaveQuestion::missing_outside), answers_match) &&
-               std::ranges::all_of(save_buttons(SaveQuestion::nibrc_errors), answers_match),
+               std::ranges::all_of(save_buttons(SaveQuestion::nibrc_errors), answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::nibrc_errors_lost), answers_match),
            "every button's id answers what its label says");
 }
 
@@ -202,6 +204,20 @@ void verify_nibrc_question()
                save_step(SaveQuestion::nibrc_errors, SaveAnswer::discard) ==
                    SaveStep::close_discarding,
            "going back keeps the tab and discarding closes it");
+    expect(buttons_are(SaveQuestion::nibrc_errors_lost,
+                       {{nenenib::ui::win32::save_elsewhere_button_id,
+                         SaveQuestionText::save_elsewhere_button},
+                        {IDNO, SaveQuestionText::nibrc_discard_button}}) &&
+               save_message(SaveQuestion::nibrc_errors_lost) ==
+                   SaveQuestionText::nibrc_lost_question,
+           "with no draft either, losing the rendering offers another name (default) or discard");
+    expect(save_step(SaveQuestion::nibrc_errors_lost, SaveAnswer::save_elsewhere) ==
+                   SaveStep::save_elsewhere &&
+               save_step(SaveQuestion::nibrc_errors_lost, SaveAnswer::discard) ==
+                   SaveStep::close_discarding &&
+               save_step(SaveQuestion::nibrc_errors_lost, SaveAnswer::cancel) ==
+                   SaveStep::close_keeping,
+           "that question saves elsewhere, discards, or closes without discarding if not shown");
 }
 
 // 答えの後の一歩（ADR 0133 の追補 #1282）。キャンセル（箱を出せなかったも含む）は閉じる確認では

@@ -1,6 +1,9 @@
 // #2472: `.nibrc` の段 3b（#2200 の段 3 の後半・ADR 0206 の 2026-12-25 の追補）。Nib の中の保存の
 // 検査と断り・保存で効かせて settings.vN を揃える・閉じる確認が読む問い。ファイルには触れない
 // （替え玉の口 ScriptedNibrc と ScriptedFiles）。--nibrc が続けて回す。
+#include "AutosaveFailure.hpp"
+#include "AutosaveId.hpp"
+#include "AutosaveTick.hpp"
 #include "DisplayLanguage.hpp"
 #include "DisplayText.hpp"
 #include "EditMode.hpp"
@@ -33,6 +36,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace nenenib::tests
 {
@@ -327,6 +331,58 @@ void verify_kept_draft()
                std::ranges::find(calls, "clear") == calls.end(),
            "a forced end keeps the refused text in the autosave");
 }
+
+// 描画の喪失で頼む見ているタブだけの退避。書けた・書けない（置き場が無いも同じ結果）・時間切れ。
+void verify_active_draft()
+{
+    Editing kept;
+    kept.nibrc().place(true, false);
+    applied(kept.controller(), app::InsertText{"other"});
+    open_edited(kept, direct_path, broken);
+    expect(kept.controller().keep_active_draft() &&
+               kept.autosave().calls() == std::vector<std::string>{"store 1", "flush"},
+           "keeping the draft stores only the tab shown and waits for it");
+    expect(kept.controller().keep_active_draft() && kept.autosave().stored().size() == 1,
+           "a draft already kept is not written again");
+    Editing failed;
+    applied(failed.controller(), app::InsertText{"text"});
+    failed.autosave().fail(app::AutosaveId{0}, app::AutosaveFailure::location_unavailable);
+    expect(!failed.controller().keep_active_draft(), "a draft that was not written is not kept");
+    Editing slow;
+    applied(slow.controller(), app::InsertText{"text"});
+    slow.autosave().flush_returns(false);
+    expect(!slow.controller().keep_active_draft(), "a draft that did not finish is not kept");
+}
+
+// 捨てると答えたタブだけは退避に残さず、ほかの未保存のタブは残す。
+void verify_discarded_tab()
+{
+    Editing editing;
+    applied(editing.controller(), app::InsertText{"dropped"});
+    applied(editing.controller(), app::AutosaveTick{});
+    applied(editing.controller(), app::NewTab{});
+    applied(editing.controller(), app::InsertText{"kept"});
+    applied(editing.controller(), app::EndSession{.reason = app::SessionEnd::rendering_lost,
+                                                  .discarded_tabs = {app::AutosaveId{0}}});
+    expect(editing.autosave().calls() == std::vector<std::string>{"store 0", "store 1", "flush"} &&
+               editing.autosave().discarded() == std::vector{app::AutosaveId{0}} &&
+               editing.autosave().clears() == 0,
+           "a tab answered with no leaves no draft while the others are kept");
+}
+
+// 断った知らせは、その意図の配達にだけ載る（描けない窓では ui が箱で見せる）。
+void verify_refusal_delivered()
+{
+    Editing editing;
+    editing.nibrc().place(false, false);
+    applied(editing.controller(), app::InsertText{"set cursorlin"});
+    const auto refused = editing.controller().apply(saving(direct_path));
+    const auto after = editing.controller().apply(app::InsertText{"e"});
+    expect(refused.nibrc_refused.has_value() &&
+               refused.nibrc_refused.value().text().find("cursorline") != std::string_view::npos &&
+               !after.nibrc_refused.has_value(),
+           "the refusal is delivered once with its reason");
+}
 } // namespace
 
 void verify_nibrc_save_contracts()
@@ -342,5 +398,8 @@ void verify_nibrc_save_contracts()
     verify_every_tab();
     verify_refused_before_question();
     verify_kept_draft();
+    verify_active_draft();
+    verify_discarded_tab();
+    verify_refusal_delivered();
 }
 } // namespace nenenib::tests

@@ -796,6 +796,9 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::dialog_nibrc_errors_question, "“{0}”仍有错误，无法保存。"},
     {UiMessage::dialog_nibrc_button_fix, "返回修改(&B)"},
     {UiMessage::dialog_nibrc_button_discard, "放弃更改并关闭(&N)"},
+    {UiMessage::dialog_nibrc_lost_question,
+     "已无法绘制，窗口即将关闭。“{0}"
+     "”仍有错误，无法保存，也未能保留到自动备份。\n用其他名称保存即可保留更改。"},
     {UiMessage::status_zen_line, "第 {0} 行"},
     {UiMessage::status_zen_characters, "{0} 字"},
     {UiMessage::notice_same_file_open, "此文件已以 {0} 打开"},

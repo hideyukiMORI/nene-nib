@@ -12,6 +12,8 @@ enum class SaveStep
 {
     // 保存の道へ（保存したか、失敗・取消で未保存のままかは呼び手が確かめる）。
     save,
+    // 別の名前で保存の道へ（nibrc_errors_lost だけ）。
+    save_elsewhere,
     // 未保存を捨てて閉じる側へ（EndSession の unsaved_discarded・ADR 0137 の決定 5）。
     close_discarding,
     // 閉じるが捨てたことにしない（自動退避を残し、次の起動で問う）。
@@ -30,8 +32,11 @@ enum class SaveStep
         return SaveStep::save;
     case SaveAnswer::discard:
         return SaveStep::close_discarding;
-    // 外の変更の問いの答え（ADR 0202 の決定 6）はこの問いでは出ないので、キャンセルと同じ側へ倒す。
     case SaveAnswer::save_elsewhere:
+        return question == SaveQuestion::nibrc_errors_lost
+                   ? SaveStep::save_elsewhere
+                   : save_step(question, SaveAnswer::cancel);
+    // 外の変更の問いの答え（ADR 0202 の決定 6）はこの問いでは出ないので、キャンセルと同じ側へ倒す。
     case SaveAnswer::reload:
     case SaveAnswer::cancel:
         switch (question)
@@ -43,6 +48,7 @@ enum class SaveStep
         case SaveQuestion::nibrc_errors:
             return SaveStep::stay;
         case SaveQuestion::rendering_lost:
+        case SaveQuestion::nibrc_errors_lost:
             return SaveStep::close_keeping;
         }
         std::unreachable();

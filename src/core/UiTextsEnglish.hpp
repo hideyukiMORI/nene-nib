@@ -941,6 +941,9 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::dialog_nibrc_errors_question, "\"{0}\" still has errors, so it cannot be saved."},
     {UiMessage::dialog_nibrc_button_fix, "Go &Back and Fix"},
     {UiMessage::dialog_nibrc_button_discard, "Discard Changes a&nd Close"},
+    {UiMessage::dialog_nibrc_lost_question,
+     "NeNe Nib can no longer draw and will close. \"{0}\" still has errors, so it cannot be saved, "
+     "and it could not be kept in the autosave.\nSave it under another name to keep your changes."},
     {UiMessage::status_zen_line, "Line {0}"},
     {UiMessage::status_zen_characters, "{0} chars"},
     {UiMessage::notice_same_file_open, "This file is already open as {0}"},

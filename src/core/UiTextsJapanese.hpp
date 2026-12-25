@@ -886,6 +886,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::dialog_nibrc_errors_question, "「{0}」に誤りが残っているので保存できません。"},
     {UiMessage::dialog_nibrc_button_fix, "戻って直す(&B)"},
     {UiMessage::dialog_nibrc_button_discard, "変更を捨てて閉じる(&N)"},
+    {UiMessage::dialog_nibrc_lost_question, "描画できなくなったので閉じます。「{0}"
+                                            "」は誤りが残っていて保存できず、自動退避にも残せません"
+                                            "でした。\n別の名前で保存すると、変更は残ります。"},
     {UiMessage::status_zen_line, "{0} 行目"},
     {UiMessage::status_zen_characters, "{0} 字"},
     {UiMessage::notice_same_file_open, "同じファイルを {0} で開いています"},

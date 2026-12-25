@@ -651,7 +651,8 @@ void EditorWindow::leave(application::SessionEnd reason)
                           application::next_unsaved_tab(controller_.documents(), 0).has_value(),
                       // 隠す段の前に読む（ADR 0199 の決定 7）。全画面の間は入る前の置き方
                       // （2026-12-10 の追補の決定 6）。
-                      .placement = fullscreen_.placement_of(window_)});
+                      .placement = fullscreen_.placement_of(window_),
+                      .discarded_tabs = lost_discards_});
 }
 
 void EditorWindow::close_through(ClosingRoute route, const application::EndSession &intent)

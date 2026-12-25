@@ -1595,7 +1595,8 @@ void EditorController::accept(const EndSession &intent)
     const bool clears = clears_autosave(state_, intent);
     if (!clears)
     {
-        autosave_now();
+        static_cast<void>(run_autosave_steps(
+            ending_autosave_plan(state_, autosave_ledger_, intent.discarded_tabs)));
         static_cast<void>(ports_.autosave.flush());
     }
     static_cast<void>(ports_.session.write(ended_session(state_, intent.reason)));

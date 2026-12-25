@@ -389,6 +389,7 @@ bool EditorController::refused_nibrc_save(const SaveDocument &intent)
     {
         check_nibrc();
     }
+    nibrc_refused_ = notice;
     reject(std::move(notice));
     if (intent.answering.has_value())
     {

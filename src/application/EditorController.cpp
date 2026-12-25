@@ -615,6 +615,7 @@ EditorDelivery EditorController::apply(const EditorIntent &intent)
         intent_mark_ = intent_mark_of(state_);
     }
     layout_failure_.reset();
+    nibrc_refused_.reset();
     repaint_ = true;
     forget_unkept_marks(intent);
     const auto anchor = caret_anchor_of(state_);
@@ -1514,6 +1515,7 @@ EditorDelivery EditorController::delivery() const
     delivered.tab_sweep = state_.tab_sweep_request();
     delivered.outside_question = state_.outside_question();
     delivered.window_quit = state_.window_quit();
+    delivered.nibrc_refused = nibrc_refused_;
     return delivered;
 }
 

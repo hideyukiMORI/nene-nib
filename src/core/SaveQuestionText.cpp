@@ -41,6 +41,8 @@ namespace
         return UiMessage::dialog_nibrc_button_fix;
     case SaveQuestionText::nibrc_discard_button:
         return UiMessage::dialog_nibrc_button_discard;
+    case SaveQuestionText::nibrc_lost_question:
+        return UiMessage::dialog_nibrc_lost_question;
     }
     std::unreachable();
 }
