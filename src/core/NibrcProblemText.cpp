@@ -2,6 +2,7 @@
 
 #include "Diagnostic.hpp"
 #include "NibrcIssue.hpp"
+#include "TextEncoding.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 
@@ -240,6 +241,23 @@ std::optional<std::string> nibrc_refused_text(const NibrcOverlay &overlay, Displ
     }
     return ui_text_filled(UiMessage::nibrc_refused, language,
                           {count, listed_lines(errors, total), text});
+}
+
+std::pair<std::size_t, std::size_t> nibrc_first_error(std::string_view bytes,
+                                                      const NibrcOverlay &overlay) noexcept
+{
+    const auto first =
+        std::ranges::find(overlay.issues, DiagnosticSeverity::error, &NibrcIssue::severity);
+    if (first == overlay.issues.end() || first->line == 0)
+    {
+        return {0, 0};
+    }
+    const std::size_t begin = first->range.begin.value;
+    const std::size_t mark = bytes.starts_with(byte_order_mark()) ? byte_order_mark().size() : 0U;
+    // 誤りの前の最後の改行の次が行の頭（1 行目なら BOM の次）。
+    const std::size_t feed = bytes.substr(0, begin).rfind('\n');
+    const std::size_t line = feed == std::string_view::npos ? mark : feed + 1U;
+    return {first->line, begin - std::min(begin, line)};
 }
 
 std::vector<Diagnostic> nibrc_diagnostics(const NibrcOverlay &overlay, DisplayLanguage language)

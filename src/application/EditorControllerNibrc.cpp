@@ -5,7 +5,6 @@
 #include "EditorController.hpp"
 
 #include "AutosaveId.hpp"
-#include "DiagnosticSeverity.hpp"
 #include "DiagnosticsCount.hpp"
 #include "DiagnosticsOrigin.hpp"
 #include "DisplayText.hpp"
@@ -15,7 +14,6 @@
 #include "FilePath.hpp"
 #include "LineNumber.hpp"
 #include "Nibrc.hpp"
-#include "NibrcIssue.hpp"
 #include "NibrcLimits.hpp"
 #include "NibrcOverlay.hpp"
 #include "Offset.hpp"
@@ -294,25 +292,18 @@ namespace
 [[nodiscard]] core::Offset first_error_at(std::string_view bytes, const core::NibrcOverlay &overlay,
                                           const core::TextBuffer &text, core::TextEncoding encoding)
 {
-    const auto first = std::ranges::find(overlay.issues, core::DiagnosticSeverity::error,
-                                         &core::NibrcIssue::severity);
-    if (first == overlay.issues.end() || first->line == 0)
+    const auto [number, inside] = core::nibrc_first_error(bytes, overlay);
+    if (number == 0)
     {
         return core::Offset{0};
     }
-    const core::LineNumber line{first->line};
+    const core::LineNumber line{number};
     const core::Offset start = text.line_start(line);
     if (encoding != core::TextEncoding::utf8 && encoding != core::TextEncoding::utf8_bom)
     {
         return start;
     }
-    const std::size_t begin = first->range.begin.value;
-    const std::size_t mark =
-        encoding == core::TextEncoding::utf8_bom ? core::byte_order_mark().size() : 0U;
-    const std::size_t feed = begin == 0 ? std::string_view::npos : bytes.rfind('\n', begin - 1);
-    const std::size_t line_begin = feed == std::string_view::npos ? mark : feed + 1;
-    return core::Offset{
-        std::min(start.value + (begin - std::min(begin, line_begin)), text.line_end(line).value)};
+    return core::Offset{std::min(start.value + inside, text.line_end(line).value)};
 }
 } // namespace
 

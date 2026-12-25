@@ -13,9 +13,11 @@
 #include "NibrcProblemKind.hpp"
 #include "ThemeCatalog.hpp"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace nenenib::core
@@ -44,6 +46,11 @@ namespace nenenib::core
 // 差し込む。ファイル全体の問題（行 0・大きすぎる）は行の番号の無い文にする。
 [[nodiscard]] std::optional<std::string> nibrc_refused_text(const NibrcOverlay &overlay,
                                                             DisplayLanguage language);
+
+// 最初の誤り（error）の行の番号（1 から・誤りが無いかファイル全体の問題なら 0）と、その行の頭
+// （先頭の UTF-8 BOM は数えない）からのバイトの位置（#2472）。bytes は overlay を作った中身。
+[[nodiscard]] std::pair<std::size_t, std::size_t>
+nibrc_first_error(std::string_view bytes, const NibrcOverlay &overlay) noexcept;
 
 // 重ねた結果の問題を、言語サーバーと同じ診断の部品（ADR 0161）の値へ写す 1 本（ADR 0206 の決定 6・
 // #2443 の段 3a）。範囲は問題の範囲（overlay を作った本文の先頭からのバイト）のまま、重さは問題の
