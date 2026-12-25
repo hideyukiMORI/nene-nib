@@ -28,6 +28,12 @@ enum class SaveQuestion
     changed_outside_closing,
     // 外で消えた: 元の場所に作り直す（既定）／別の名前で保存…／キャンセル。
     missing_outside,
+    // 誤りが残った `.nibrc` のタブを閉じる（D175 の (5)・#2472）: 戻って直す（既定・Esc と × も
+    // これ）／変更を捨てて閉じる。保存は出来ないので「保存する」は出さない。
+    nibrc_errors,
+    // 描画を失って閉じるとき、誤りが残った `.nibrc` を自動退避にも残せなかった: 別の名前で保存…
+    // （既定）／変更を捨てて閉じる。取消は無い（窓は描けない）。
+    nibrc_errors_lost,
 };
 
 // 箱のボタン 1 つ（id と文の名前）。行の型を足さず std::pair の別名で書く（CPP-011）。
@@ -63,6 +69,16 @@ inline constexpr std::array<SaveButton, 3> missing_outside_buttons{{
     {IDCANCEL, core::SaveQuestionText::cancel_button},
 }};
 
+inline constexpr std::array<SaveButton, 2> nibrc_errors_buttons{{
+    {IDCANCEL, core::SaveQuestionText::nibrc_fix_button},
+    {IDNO, core::SaveQuestionText::nibrc_discard_button},
+}};
+
+inline constexpr std::array<SaveButton, 2> nibrc_errors_lost_buttons{{
+    {save_elsewhere_button_id, core::SaveQuestionText::save_elsewhere_button},
+    {IDNO, core::SaveQuestionText::nibrc_discard_button},
+}};
+
 // 並びの順に左から出し、先頭が既定のボタン（MB_DEFBUTTON1 と同じ）。
 [[nodiscard]] constexpr std::span<const SaveButton> save_buttons(SaveQuestion question) noexcept
 {
@@ -78,6 +94,10 @@ inline constexpr std::array<SaveButton, 3> missing_outside_buttons{{
         return changed_outside_closing_buttons;
     case SaveQuestion::missing_outside:
         return missing_outside_buttons;
+    case SaveQuestion::nibrc_errors:
+        return nibrc_errors_buttons;
+    case SaveQuestion::nibrc_errors_lost:
+        return nibrc_errors_lost_buttons;
     }
     std::unreachable();
 }
@@ -95,6 +115,10 @@ inline constexpr std::array<SaveButton, 3> missing_outside_buttons{{
         return core::SaveQuestionText::outside_changed_question;
     case SaveQuestion::missing_outside:
         return core::SaveQuestionText::outside_missing_question;
+    case SaveQuestion::nibrc_errors:
+        return core::SaveQuestionText::nibrc_errors_question;
+    case SaveQuestion::nibrc_errors_lost:
+        return core::SaveQuestionText::nibrc_lost_question;
     }
     std::unreachable();
 }

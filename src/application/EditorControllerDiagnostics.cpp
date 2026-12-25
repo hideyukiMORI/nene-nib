@@ -131,8 +131,16 @@ bool EditorController::step_diagnostic(bool forward, std::size_t count)
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_no_diagnostics));
         return false;
     }
+    land_caret(landing.value());
+    // 札の文は着地の位置の診断（Vim の NORMAL が行末の改行の上から 1 字戻しても同じ診断を見せる）。
+    static_cast<void>(show_diagnostic_tip(landing.value()));
+    return true;
+}
+
+void EditorController::land_caret(core::Offset landing)
+{
     set_context_mark();
-    const core::TextPosition position = state_.text().position_of(landing.value());
+    const core::TextPosition position = state_.text().position_of(landing);
     if (in_vim_effect_)
     {
         move_caret_to(core::placed_caret(state_.text(), position, core::CaretUnit::code_point),
@@ -143,9 +151,6 @@ bool EditorController::step_diagnostic(bool forward, std::size_t count)
     {
         accept(PlaceCaret{position, core::SelectionAnchoring::collapse});
     }
-    // 札の文は着地の位置の診断（Vim の NORMAL が行末の改行の上から 1 字戻しても同じ診断を見せる）。
-    static_cast<void>(show_diagnostic_tip(landing.value()));
-    return true;
 }
 
 // at の上の診断の札を hover の札と同じ欄に置く（文脈は今のキャレット・次の操作で消える・ADR 0190

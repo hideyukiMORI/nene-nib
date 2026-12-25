@@ -3,6 +3,7 @@
 #include "Appearance.hpp"
 #include "AutosaveId.hpp"
 #include "BodyLayout.hpp"
+#include "ClosingHooks.hpp"
 #include "ClosingRoute.hpp"
 #include "ClosingStep.hpp"
 #include "CommandEdit.hpp"
@@ -52,7 +53,9 @@
 #include "RendererSources.hpp"
 #include "RepaintCause.hpp"
 #include "RgbColor.hpp"
+#include "SaveAnswer.hpp"
 #include "SaveDocument.hpp"
+#include "SaveQuestion.hpp"
 #include "SessionEnd.hpp"
 #include "SettingsLayout.hpp"
 #include "SettingsPress.hpp"
@@ -516,6 +519,9 @@ class EditorWindow final
     // 描画を失った後の「保存しますか」（ADR 0133 の決定 3）。取消は無く、保存するまでか捨てるまで
     // 聞き直す。箱を出せなかったときは unsaved_kept_ を立てて閉じる側へ。いつも true。
     [[nodiscard]] bool confirm_lost_tab();
+    // 閉じる確認（ClosingConfirm.hpp）に渡す口と、見ているタブについて聞く箱（#2472）。
+    [[nodiscard]] ClosingHooks closing_hooks();
+    [[nodiscard]] SaveAnswer ask_closing(SaveQuestion question);
     void update_title(const application::EditorDelivery &frame);
     void announce(const application::EditorDelivery &frame);
     void announce_settings(const application::EditorDelivery &frame);
@@ -975,6 +981,9 @@ class EditorWindow final
     // 描画を失った後の「保存しますか」を出せなかった印。leave は未保存を捨てたことにしない
     // （自動退避を残す・ADR 0133 の追補 #1282）。
     bool unsaved_kept_ = false;
+    // 描画を失った後の問いに「保存しない」と答えたタブ。leave が EndSession
+    // に添え、ほかのタブを退避に 残すときもこのタブは残さない（ADR 0137 の 2026-12-25 の追補）。
+    std::vector<application::AutosaveId> lost_discards_;
     // 閉じる確認（confirm_discard・confirm_lost_tab）の中から保存に入った間だけ立つ印。外の変更の
     // 問いは読み直すを除いた形（changed_outside_closing）で聞く。
     bool closing_save_ = false;

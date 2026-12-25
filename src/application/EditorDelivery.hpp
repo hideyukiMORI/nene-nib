@@ -80,5 +80,8 @@ struct EditorDelivery
     // 意図の 1 回だけ立ち、ui は × と同じ閉じる流れ（checked は end_window・discarding は捨てて
     // leave）で 窓を閉じる。controller はタブを閉じない（次の起動でタブが戻る）。
     std::optional<WindowQuit> window_quit = std::nullopt;
+    // この意図が `.nibrc` の保存を断った知らせ（command_message と同じ文・#2472）。描画を失った後は
+    // ステータスが描けないので、ui が箱で見せる。
+    std::optional<core::DisplayText> nibrc_refused = std::nullopt;
 };
 } // namespace nenenib::application

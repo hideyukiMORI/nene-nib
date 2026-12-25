@@ -71,6 +71,8 @@ namespace
         return core::UiMessage::notice_reload_too_large;
     case TabMissReason::reload_unread:
         return core::UiMessage::dialog_file_unreadable;
+    case TabMissReason::nibrc_errors:
+        return core::UiMessage::notice_tab_nibrc_errors;
     }
     std::unreachable();
 }
@@ -93,6 +95,7 @@ vim_miss_parts(TabMissReason reason)
     case TabMissReason::outside_missing:
     case TabMissReason::reload_too_large:
     case TabMissReason::reload_unread:
+    case TabMissReason::nibrc_errors:
         return std::nullopt;
     }
     std::unreachable();
@@ -120,13 +123,17 @@ bool EditorController::write_tabs(const SaveEveryTab &intent)
     return clean;
 }
 
-// 見ているタブを最初に片付ける（外の変更の問いは今の `:w` と同じ・D160 の 2）。問いを立てたら
+// 見ているタブを最初に片付ける（外の変更の問いは今の `:w` と同じ・D160 の 2）。誤りのある `.nibrc`
+// は書けないので外の変更を聞かず、自分の番で残りに数える（#2472）。問いを立てたら
 // 何も書かない。取消なら残りも書かず、ほかの答えの後に ui が続き（rest）を送る。
 bool EditorController::asked_about_active(const SaveEveryTab &intent)
 {
     const std::optional<core::FilePath> active = state_.document().path;
     if (intent.active_answered || !active.has_value() ||
         active_document_view().save_state != core::SaveState::modified ||
+        nibrc_refusal(state_.text(), state_.document(),
+                      SaveDocument{active.value(), state_.document().encoding})
+            .has_value() ||
         guarded_save(SaveDocument{active.value(), state_.document().encoding}))
     {
         return false;
@@ -195,6 +202,12 @@ EditorController::write_active_tab(std::size_t position, bool answered)
             std::exchange(answer_miss_, std::nullopt).value_or(TabMissReason::outside_changed);
         return std::unexpected(TabMiss{reason, std::string(path.value().file_name())});
     }
+    const SaveDocument intent{path.value(), state_.document().encoding};
+    if (refused_nibrc_save(intent))
+    {
+        return std::unexpected(
+            TabMiss{TabMissReason::nibrc_errors, std::string(path.value().file_name())});
+    }
     // 頭の確かめの後に、帯の前のタブが同じファイルを別の綴りで書いたかもしれない。自分の番で
     // もう一度確かめ、違えば書かずに残す（2 度目の問いは出さない・#2202 のレビュー 1）。
     const auto changed =
@@ -204,7 +217,7 @@ EditorController::write_active_tab(std::size_t position, bool answered)
         return std::unexpected(TabMiss{changed.value(), std::string(path.value().file_name())});
     }
     // 保存の後始末（プレビューの固定・didSave・保存時点）は今の保存の 1 本のまま。
-    const auto saved = save_document(SaveDocument{path.value(), state_.document().encoding});
+    const auto saved = save_document(intent);
     if (!saved)
     {
         return std::unexpected(write_miss(path.value(), saved.error()));
@@ -229,13 +242,17 @@ EditorController::write_parked_tab(std::size_t position)
         return std::unexpected(untitled_miss(position));
     }
     const core::FilePath &path = bundle->document.path.value();
+    const SaveDocument intent{path, bundle->document.encoding};
+    if (nibrc_refusal(bundle->text, bundle->document, intent).has_value())
+    {
+        return std::unexpected(TabMiss{TabMissReason::nibrc_errors, std::string(path.file_name())});
+    }
     // 外で変わった・消えたファイルは書かずに残す（D160 の 2・黙って上書きも作り直しもしない）。
     const auto changed = outside_change_now(bundle->document, bundle->text, bundle->history, path);
     if (changed.has_value())
     {
         return std::unexpected(TabMiss{changed.value(), std::string(path.file_name())});
     }
-    const SaveDocument intent{path, bundle->document.encoding};
     const auto written = write_text(bundle->text, bundle->document, intent);
     if (!written)
     {
@@ -247,6 +264,7 @@ EditorController::write_parked_tab(std::size_t position)
                                             bundle->history.content_position()),
                              written.value()));
     language_server_saved(state_.autosave_ids().at(position), bundle->text, path);
+    adopt_saved_nibrc(path);
     return true;
 }
 

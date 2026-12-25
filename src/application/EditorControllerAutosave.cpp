@@ -173,6 +173,23 @@ bool EditorController::back_up_before_defect()
                                 { return outcome.failure.has_value(); });
 }
 
+// 見ているタブだけを退避に残す（描画の喪失・ADR 0206 の 2026-12-25 の追補 8）。頼んで flush で
+// 待ち、結果を引く。書けなかった id は collect_autosave が帳面から外すので、帳面が今の文書の印
+// （改訂番号と保存の形・#1704）を持っていれば残っている（上限を超えて書かない本文は前の印のまま）。
+bool EditorController::keep_active_draft()
+{
+    const AutosaveId active = state_.autosave_ids().at(state_.active_tab());
+    auto plan = autosave_plan(state_, autosave_ledger_);
+    std::erase_if(plan, [active](const auto &row) { return row.first != active; });
+    const bool whole = run_autosave_steps(plan);
+    const bool flushed = ports_.autosave.flush();
+    collect_autosave();
+    const auto kept = autosave_ledger_.find(active);
+    return whole && flushed && kept != autosave_ledger_.end() &&
+           kept->second == autosave_mark_of(state_.document(), state_.text().line_ending(),
+                                            state_.history().revision());
+}
+
 // 起動の問いの前の一覧（ADR 0137 の決定 6・7）。起動の道で自動退避に触れるのはこの 1 回だけ。
 // 読めなければ戻すものは無い（問わない）。
 const std::vector<AutosaveRemnant> &EditorController::autosave_remnants()

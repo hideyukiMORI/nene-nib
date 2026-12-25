@@ -35,6 +35,14 @@ namespace
         return UiMessage::dialog_outside_button_reload;
     case SaveQuestionText::recreate_button:
         return UiMessage::dialog_outside_button_recreate;
+    case SaveQuestionText::nibrc_errors_question:
+        return UiMessage::dialog_nibrc_errors_question;
+    case SaveQuestionText::nibrc_fix_button:
+        return UiMessage::dialog_nibrc_button_fix;
+    case SaveQuestionText::nibrc_discard_button:
+        return UiMessage::dialog_nibrc_button_discard;
+    case SaveQuestionText::nibrc_lost_question:
+        return UiMessage::dialog_nibrc_lost_question;
     }
     std::unreachable();
 }

@@ -71,8 +71,10 @@ void verify_buttons()
         case SaveQuestionText::save_button:
             return save_answer_of(button.first) == SaveAnswer::save;
         case SaveQuestionText::discard_button:
+        case SaveQuestionText::nibrc_discard_button:
             return save_answer_of(button.first) == SaveAnswer::discard;
         case SaveQuestionText::cancel_button:
+        case SaveQuestionText::nibrc_fix_button:
             return save_answer_of(button.first) == SaveAnswer::cancel;
         case SaveQuestionText::overwrite_button:
         case SaveQuestionText::recreate_button:
@@ -85,6 +87,8 @@ void verify_buttons()
         case SaveQuestionText::rendering_lost_question:
         case SaveQuestionText::outside_changed_question:
         case SaveQuestionText::outside_missing_question:
+        case SaveQuestionText::nibrc_errors_question:
+        case SaveQuestionText::nibrc_lost_question:
             return false;
         }
         std::unreachable();
@@ -94,7 +98,9 @@ void verify_buttons()
                std::ranges::all_of(save_buttons(SaveQuestion::changed_outside), answers_match) &&
                std::ranges::all_of(save_buttons(SaveQuestion::changed_outside_closing),
                                    answers_match) &&
-               std::ranges::all_of(save_buttons(SaveQuestion::missing_outside), answers_match),
+               std::ranges::all_of(save_buttons(SaveQuestion::missing_outside), answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::nibrc_errors), answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::nibrc_errors_lost), answers_match),
            "every button's id answers what its label says");
 }
 
@@ -185,6 +191,35 @@ void verify_outside_wiring()
            "overwrite sends the stopped save again past the check, naming the tab that asked");
 }
 
+// 誤りが残った `.nibrc` のタブを閉じる問い（D175 の (5)・#2472）。戻って直す（既定・Esc も箱を
+// 出せなかったときも）は閉じず、変更を捨てて閉じるは捨てた扱い。「保存する」は無い。
+void verify_nibrc_question()
+{
+    expect(
+        buttons_are(SaveQuestion::nibrc_errors, {{IDCANCEL, SaveQuestionText::nibrc_fix_button},
+                                                 {IDNO, SaveQuestionText::nibrc_discard_button}}) &&
+            save_message(SaveQuestion::nibrc_errors) == SaveQuestionText::nibrc_errors_question,
+        "closing a .nibrc with errors asks only to go back (default) or to discard");
+    expect(save_step(SaveQuestion::nibrc_errors, SaveAnswer::cancel) == SaveStep::stay &&
+               save_step(SaveQuestion::nibrc_errors, SaveAnswer::discard) ==
+                   SaveStep::close_discarding,
+           "going back keeps the tab and discarding closes it");
+    expect(buttons_are(SaveQuestion::nibrc_errors_lost,
+                       {{nenenib::ui::win32::save_elsewhere_button_id,
+                         SaveQuestionText::save_elsewhere_button},
+                        {IDNO, SaveQuestionText::nibrc_discard_button}}) &&
+               save_message(SaveQuestion::nibrc_errors_lost) ==
+                   SaveQuestionText::nibrc_lost_question,
+           "with no draft either, losing the rendering offers another name (default) or discard");
+    expect(save_step(SaveQuestion::nibrc_errors_lost, SaveAnswer::save_elsewhere) ==
+                   SaveStep::save_elsewhere &&
+               save_step(SaveQuestion::nibrc_errors_lost, SaveAnswer::discard) ==
+                   SaveStep::close_discarding &&
+               save_step(SaveQuestion::nibrc_errors_lost, SaveAnswer::cancel) ==
+                   SaveStep::close_keeping,
+           "that question saves elsewhere, discards, or closes without discarding if not shown");
+}
+
 // 答えの後の一歩（ADR 0133 の追補 #1282）。キャンセル（箱を出せなかったも含む）は閉じる確認では
 // 閉じず、描画を失った後では閉じるが捨てたことにしない（自動退避を残す・ADR 0137 の決定 5）。
 void verify_steps()
@@ -233,5 +268,6 @@ void verify_save_question()
     verify_outside_buttons();
     verify_outside_steps();
     verify_outside_wiring();
+    verify_nibrc_question();
 }
 } // namespace nenenib::tests::ui

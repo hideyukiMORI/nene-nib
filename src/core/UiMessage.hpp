@@ -845,6 +845,21 @@ enum class UiMessage : std::uint16_t
     nibrc_template_intro,
     nibrc_template_comment,
     nibrc_no_place,
+    // 誤りがあるので `.nibrc` の保存を断ったときの 1 行（#2472・ADR 0206 の 2026-12-25 の追補）。
+    // {0} は誤りの数、{1} は行の番号の並び、{2} は最初の誤りの文。
+    nibrc_refused,
+    // 行の番号を持たない誤りだけのとき（{0} は誤りの数）と、ファイル全体の問題（{0} はその文）。
+    nibrc_refused_count,
+    nibrc_refused_file,
+    // すべてのタブを書く道で残したタブ（{0} はファイル名）。
+    notice_tab_nibrc_errors,
+    // 誤りが残ったタブを閉じるときの問い（D175 の (5)・{0} はファイル名）とボタンの 2 つ。
+    dialog_nibrc_errors_question,
+    dialog_nibrc_button_fix,
+    dialog_nibrc_button_discard,
+    // 描画を失って閉じるとき、誤りが残った `.nibrc` を自動退避にも残せなかった（{0}
+    // はファイル名）。
+    dialog_nibrc_lost_question,
     // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
     status_zen_line,
     // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。

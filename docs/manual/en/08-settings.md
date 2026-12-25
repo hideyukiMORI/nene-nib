@@ -226,11 +226,14 @@ nnoremap <leader>w :w<CR>
 ```
 
 - You can write `set`, `colorscheme`, the `map` family (`nnoremap` and so on) and `let mapleader` lines. Values that belong to each open document (such as `fileformat`), whether to remember the window (`restorewindow`) and commands such as `w` and `q` cannot be written. `setlocal` is read as `set` (it does not make a value for one file).
-- The file is read once at start, after the first screen appears and before any key you type. Changing the file while NeNe Nib is running takes effect at the next start.
+- The file is read once at start, after the first screen appears and before any key you type. Changing the file with another program while NeNe Nib is running takes effect at the next start.
 - Lines with mistakes are skipped and the other lines take effect. The status bar shows the number of the first line with a mistake, the reason (with a close name when there is one) and how many other lines were skipped.
 - The encoding is UTF-8 (a BOM is fine; CRLF and LF line ends are both fine). The size limit is 64 KiB.
 - "Open Customization" in the F1 list opens the `.nibrc` in effect. When there is none, it opens a template with a short explanation and examples, named after the `.nibrc` in your user folder (the file is created when you save).
 - While `.nibrc` is open, lines with mistakes get a wavy underline and the status bar shows how many errors and warnings there are. Put the caret on an underline to see the reason. F8 / Shift+F8 (Vim's `]d` `[d`) move to the next or previous mistake. After you type, the file is checked again a moment after you stop.
+- When you save the `.nibrc` in effect inside NeNe Nib, it takes effect at once, without a restart, and is saved to `settings.v9` too. While a line has a mistake the file is not saved: the caret moves to the first mistake and the status bar shows the line numbers and the reason (warnings alone do not stop the save). You can always save it under another name.
+- If you change a setting with `:set` or the Settings panel and then save `.nibrc`, a setting written in `.nibrc` goes back to the value on its line.
+- When you close the tab or the window with mistakes left, choose "Go Back and Fix" or "Discard Changes and Close".
 - Starting NeNe Nib writes neither `settings.v9` nor `.nibrc`. When you change a setting later with `:set` or the Settings panel, the values in effect at that moment (including the ones `.nibrc` layered) are saved to `settings.v9`.
 
 ## Going further: Use settings files from older versions
