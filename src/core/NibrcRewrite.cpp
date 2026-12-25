@@ -5,6 +5,7 @@
 #include "NibrcLines.hpp"
 #include "NibrcMapLines.hpp"
 #include "NibrcOptions.hpp"
+#include "NibrcReplacement.hpp"
 #include "NibrcRewrite.hpp"
 #include "SettingsRows.hpp"
 
@@ -28,6 +29,8 @@ using Decider = std::tuple<std::size_t, OffsetRange, std::string>;
 using Deciders = std::map<std::string, Decider, std::less<>>;
 // 値の字を引く窓の状態と配色の一覧。
 using Places = std::pair<const ExWindowState &, const ThemeCatalog &>;
+// 行が決めている値と、書きたい値。
+using Layers = std::pair<const EditorSettings &, const EditorSettings &>;
 
 constexpr std::string_view colorscheme_key = "colorscheme";
 
@@ -71,63 +74,43 @@ constexpr std::string_view colorscheme_key = "colorscheme";
 
 // 字体の引数。`:h` の無い行（`guifont=Consolas`）は大きさを決めていないので、名前だけを書く。
 [[nodiscard]] std::string font_argument(std::string_view typed, std::string_view written,
-                                        const NibrcChange &change)
+                                        const EditorSettings &line, const EditorSettings &after)
 {
+    const std::string named = std::string(typed) + "=" + std::string(after.font_family.text());
     if (written.find(":h") != std::string_view::npos)
     {
-        return std::string(typed) + "=" + std::string(change.after.font_family.text()) + ":h" +
-               font_size_text(change.after.font_size);
+        return named + ":h" + font_size_text(after.font_size);
     }
-    return change.before.font_family.text() == change.after.font_family.text()
-               ? std::string(written)
-               : std::string(typed) + "=" + std::string(change.after.font_family.text());
+    return line.font_family.text() == after.font_family.text() ? std::string(written) : named;
 }
 
-// 打った綴りの引数を after の値で書いた字（before と同じ値なら written のまま・書けなければ
-// 値なし）。真偽は `name` か `noname`（`no{name}?` が問いになる option だけ）、ほかは
-// `name=<値>`。
-[[nodiscard]] std::optional<std::string> argument_text(std::string_view written,
-                                                       std::string_view typed,
-                                                       const NibrcChange &change,
-                                                       const Places &places)
+// 鍵の値の字 `key=value`（`:colorscheme` は配色の名前・「Windows に合わせる」は行の書き方が無いので
+// 値なし）。
+[[nodiscard]] std::optional<std::string>
+value_text(std::string_view key, const EditorSettings &settings, const Places &places)
 {
-    const auto &[window, themes] = places;
-    const EditorSettings &after = change.after;
-    const auto was = detail::nibrc_asked_value(typed, change.before, window, themes);
-    const auto now = detail::nibrc_asked_value(typed, after, window, themes);
-    if (was == now)
+    if (key == colorscheme_key)
     {
-        return std::string(written);
+        return settings.theme.has_value()
+                   ? std::optional{std::string(settings.theme.value().name())}
+                   : std::nullopt;
     }
-    if (!now.has_value())
-    {
-        return std::nullopt;
-    }
-    if (typed == "guifont" || typed == "gfn")
-    {
-        return font_argument(typed, written, change);
-    }
-    const std::string_view value = detail::nibrc_value_part(now.value());
+    return detail::nibrc_asked_value(key, settings, places.first, places.second);
+}
+
+// 打った綴り typed の引数を after の値 now（`key=value`）で書いた字。真偽は `name` か `noname`
+// （`no{name}?` が問いになる option だけ）、ほかは `name=<値>`。
+[[nodiscard]] std::string argument_text(std::string_view typed, std::string_view now,
+                                        const EditorSettings &after, const Places &places)
+{
+    const std::string_view value = detail::nibrc_value_part(now);
     const std::string negated = "no" + std::string(typed);
-    if (detail::nibrc_asked_value(negated, after, window, themes).has_value() &&
+    if (detail::nibrc_asked_value(negated, after, places.first, places.second).has_value() &&
         (value == "on" || value == "off"))
     {
         return value == "on" ? std::string(typed) : negated;
     }
     return std::string(typed) + "=" + std::string(value);
-}
-
-// `:colorscheme` の名前。「Windows に合わせる」（配色を選ばない）は行の書き方が無いので値なし。
-[[nodiscard]] std::optional<std::string> theme_text(std::string_view written,
-                                                    const NibrcChange &change)
-{
-    if (change.before.theme == change.after.theme)
-    {
-        return std::string(written);
-    }
-    return change.after.theme.has_value()
-               ? std::optional{std::string(change.after.theme.value().name())}
-               : std::nullopt;
 }
 
 // 書いた字の 1 行だけを after に重ねて after のままか（知らせの字を切り詰める長い `root=` や、
@@ -139,51 +122,89 @@ constexpr std::string_view colorscheme_key = "colorscheme";
     return error_lines(overlay).empty() && same_settings(overlay.settings, after);
 }
 
+// 1 つの鍵の、行の綴りのままの引数の字。書けない値・書いても after にならない字は値なし。
+[[nodiscard]] std::optional<std::string> decided_text(const Deciders::value_type &entry,
+                                                      std::string_view written,
+                                                      const Layers &layers, const Places &places)
+{
+    const auto &[key, decider] = entry;
+    const auto &[line, after] = layers;
+    const std::string &typed = std::get<2>(decider);
+    const auto now = value_text(key, after, places);
+    if (!now.has_value())
+    {
+        return std::nullopt;
+    }
+    const bool theme = key == colorscheme_key;
+    const bool font = typed == "guifont" || typed == "gfn";
+    std::string text = theme  ? now.value()
+                       : font ? font_argument(typed, written, line, after)
+                              : argument_text(typed, now.value(), after, places);
+    if (text == written ||
+        holds((theme ? "colorscheme " : "set ") + text, after, places.first, places.second))
+    {
+        return text;
+    }
+    return std::nullopt;
+}
+
 [[nodiscard]] std::vector<NibrcReplacement> option_replacements(std::string_view bytes,
                                                                 const std::set<std::size_t> &errors,
                                                                 const NibrcChange &change,
                                                                 const Places &places)
 {
-    const auto &[window, themes] = places;
+    // 行が決めている値。土台を既定に固定するので、前に読んだ中身の値と比べられる。
+    const EditorSettings lines =
+        nibrc_overlay(bytes, default_editor_settings(), places.first, places.second).settings;
     std::vector<NibrcReplacement> replacements;
-    for (const auto &[key, decider] : deciders_of(bytes, errors))
+    for (const auto &entry : deciders_of(bytes, errors))
     {
-        const auto &[line, range, typed] = decider;
-        const auto written = bytes.substr(range.begin.value, range.end.value - range.begin.value);
-        const bool theme = key == colorscheme_key;
-        auto text =
-            theme ? theme_text(written, change) : argument_text(written, typed, change, places);
-        if (text == std::optional{std::string(written)})
+        const std::string &key = entry.first;
+        const auto &[line, range, typed] = entry.second;
+        const std::string held = value_text(key, lines, places).value_or(std::string{});
+        const bool fresh =
+            value_text(key, change.before, places) != value_text(key, change.after, places);
+        if (!fresh && !detail::nibrc_still_pending(change, key, held))
         {
             continue;
         }
-        if (text.has_value() &&
-            !holds((theme ? "colorscheme " : "set ") + text.value(), change.after, window, themes))
-        {
-            text.reset();
-        }
-        replacements.emplace_back(line, range, std::move(text));
+        const auto written = bytes.substr(range.begin.value, range.end.value - range.begin.value);
+        replacements.push_back({line, range,
+                                decided_text(entry, written, {lines, change.after}, places), key,
+                                held, fresh});
     }
     return replacements;
 }
 
-// 置き換えを後ろから当てる。字の無い置き換え（書き直せない行）と without の行は当てない。
+[[nodiscard]] std::size_t earliest(std::size_t found, std::size_t line) noexcept
+{
+    return found == 0 || line == 0 ? std::max(found, line) : std::min(found, line);
+}
+
+// 置き換えを後ろから当てる。字の無い置き換え（書き直せない行）と without の行は当てない。もう同じ
+// 字の所は書き直しに数えない。
 [[nodiscard]] NibrcRewrite applied(std::string_view bytes,
                                    const std::vector<NibrcReplacement> &replacements,
                                    const std::set<std::size_t> &without)
 {
-    const auto earliest = [](std::size_t found, std::size_t line)
-    { return found == 0 ? line : std::min(found, line); };
     NibrcRewrite rewrite{std::string(bytes)};
-    for (const auto &[line, range, text] : replacements)
+    for (const auto &[line, range, text, key, held, fresh] : replacements)
     {
+        const std::size_t told = fresh ? line : 0;
         if (!text.has_value() || without.contains(line))
         {
-            rewrite.kept = earliest(rewrite.kept, line);
+            rewrite.kept = earliest(rewrite.kept, told);
+            continue;
+        }
+        const std::size_t length = range.end.value - range.begin.value;
+        if (text.value() == bytes.substr(range.begin.value, length))
+        {
             continue;
         }
         rewrite.rewritten = earliest(rewrite.rewritten, line);
-        rewrite.bytes.replace(range.begin.value, range.end.value - range.begin.value, text.value());
+        rewrite.fresh = earliest(rewrite.fresh, told);
+        rewrite.pending.insert_or_assign(key, held);
+        rewrite.bytes.replace(range.begin.value, length, text.value());
     }
     return rewrite;
 }
@@ -205,7 +226,7 @@ NibrcRewrite nibrc_rewritten(std::string_view bytes, const NibrcChange &change,
         return NibrcRewrite{std::string(bytes)};
     }
     std::ranges::sort(replacements, std::greater<>{}, [](const NibrcReplacement &replacement)
-                      { return std::get<1>(replacement).begin.value; });
+                      { return replacement.range.begin.value; });
     NibrcRewrite rewrite = applied(bytes, replacements, {});
     // 書き直しで読めなくなった行（1 行の上限を超えたなど）は書き直さない。行の番号は動かない。
     std::set<std::size_t> broken =
@@ -216,9 +237,7 @@ NibrcRewrite nibrc_rewritten(std::string_view bytes, const NibrcChange &change,
         rewrite = applied(bytes, replacements, broken);
     }
     return rewrite.bytes.size() > nibrc_byte_limit
-               ? NibrcRewrite{std::string(bytes), 0,
-                              rewrite.kept == 0 ? rewrite.rewritten
-                                                : std::min(rewrite.kept, rewrite.rewritten)}
+               ? NibrcRewrite{std::string(bytes), 0, earliest(rewrite.kept, rewrite.fresh)}
                : rewrite;
 }
 

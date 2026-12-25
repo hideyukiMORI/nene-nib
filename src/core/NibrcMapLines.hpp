@@ -2,21 +2,19 @@
 
 #include "ExMapRequest.hpp"
 #include "NibrcChange.hpp"
-#include "OffsetRange.hpp"
+#include "NibrcReplacement.hpp"
 
 #include <cstddef>
-#include <optional>
 #include <set>
-#include <string>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 namespace nenenib::core::detail
 {
-// 書き直しの 1 か所: 行の番号・ファイルの先頭からの範囲・新しい字。字が無ければ、変えた値を決めて
-// いるのに書き直せない行。option の書き直し（NibrcRewrite.cpp）と map の行が同じ形で返す。
-using NibrcReplacement = std::tuple<std::size_t, OffsetRange, std::optional<std::string>>;
+// 前に書けなかった残りに key が在り、行の値がそのときの held のままか（変わっていれば、後から変えた
+// 方を残して当て直さない・D173）。
+[[nodiscard]] bool nibrc_still_pending(const NibrcChange &change, std::string_view key,
+                                       std::string_view held);
 
 // `map` 系と `let mapleader` の行の書き直し（#2200 の段 4・D173・D175 の (1)）。モードと左辺ごとに
 // 最後に決めている行（errors の行は除く）の、その行が受け持つモードの割り当てが全部同じ新しい

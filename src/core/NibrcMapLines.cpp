@@ -103,24 +103,62 @@ void override_earlier(std::vector<MapLine> &lines, const ExMapRequest &request)
     return {name, lhs_end, std::min(command.find_first_not_of(' ', lhs_end), end), end};
 }
 
-// 1 行を新しい割り当てへ替える。名前は noremap の別か足す・外すの別が変わるときだけ替える。
+// 行の割り当ての字（noremap の別と右辺・外す行は `-`）。
+[[nodiscard]] std::string held_mapping(const ExMapRequest &request)
+{
+    if (request.verb != ExMapVerb::add)
+    {
+        return "-";
+    }
+    return (request.remap ? "map " : "noremap ") + request.rhs;
+}
+
+// 1 行を新しい割り当てへ替える。名前は noremap の別か足す・外すの別が変わるときだけ替える。blank は
+// 行の番号・鍵・元の値を入れた、範囲と字の無い置き換え。
 void replace_mapping(std::vector<NibrcReplacement> &replacements, std::string_view command,
-                     const MapLine &entry, const Mapping &now)
+                     const MapLine &entry, const std::pair<NibrcReplacement, Mapping> &target)
 {
     const auto &[line, request, modes] = entry;
+    const NibrcReplacement &blank = target.first;
+    const Mapping &now = target.second;
     const auto [name, lhs_end, rhs, end] = map_parts(command);
     const bool adds = request.verb == ExMapVerb::add;
+    const auto push = [&replacements, &blank](OffsetRange range, std::string text)
+    {
+        replacements.push_back(NibrcReplacement{blank.line, range, std::move(text), blank.key,
+                                                blank.held, blank.fresh});
+    };
     if (!adds || request.remap != now.second)
     {
-        const std::string_view renamed = map_add_name(request.modes, now.second);
-        replacements.emplace_back(line.number, placed(line, 0, name), std::string(renamed));
+        push(placed(line, 0, name), std::string(map_add_name(request.modes, now.second)));
     }
     if (adds)
     {
-        replacements.emplace_back(line.number, placed(line, rhs, end), now.first);
+        push(placed(line, rhs, end), now.first);
         return;
     }
-    replacements.emplace_back(line.number, placed(line, lhs_end, end), " " + now.first);
+    push(placed(line, lhs_end, end), " " + now.first);
+}
+
+// 行が受け持つモードの、変えた後の割り当て。モードごとに違うか、無い（外した）モードがあれば値なし。
+[[nodiscard]] std::optional<Mapping> agreed_mapping(const std::vector<MapRow> &rows,
+                                                    VimModeSet modes, std::string_view lhs)
+{
+    std::optional<Mapping> agreed;
+    for (const VimMapMode mode : map_modes)
+    {
+        if (!mode_set_contains(modes, mode))
+        {
+            continue;
+        }
+        const auto now = effective(rows, mode, lhs);
+        if (!now.has_value() || (agreed.has_value() && agreed != now))
+        {
+            return std::nullopt;
+        }
+        agreed = now;
+    }
+    return agreed;
 }
 
 void rewrite_mapping(std::vector<NibrcReplacement> &replacements, std::string_view command,
@@ -128,30 +166,31 @@ void rewrite_mapping(std::vector<NibrcReplacement> &replacements, std::string_vi
 {
     const auto &[line, request, modes] = entry;
     const std::string lhs = canonical_map_lhs(request.lhs);
-    bool changed = false;
-    bool agreed = true;
-    std::optional<Mapping> target;
+    // 鍵は受け持つモードと左辺。外で行の受け持ちが変われば別の鍵になり、残りは当て直さない。
+    std::string key = "map";
+    bool fresh = false;
     for (const VimMapMode mode : map_modes)
     {
-        if (!mode_set_contains(modes, mode))
-        {
-            continue;
-        }
-        const auto now = effective(change.after.maps, mode, lhs);
-        changed = changed || effective(change.before.maps, mode, lhs) != now;
-        agreed = agreed && now.has_value() && (!target.has_value() || target == now);
-        target = now;
+        const bool own = mode_set_contains(modes, mode);
+        key += own ? '1' : '0';
+        fresh = fresh || (own && effective(change.before.maps, mode, lhs) !=
+                                     effective(change.after.maps, mode, lhs));
     }
-    if (!changed)
+    key += " " + lhs;
+    const std::string held = held_mapping(request);
+    if (!fresh && !nibrc_still_pending(change, key, held))
     {
         return;
     }
-    if (!agreed || !target.has_value())
+    const NibrcReplacement blank{
+        line.number, placed(line, 0, command.size()), std::nullopt, key, held, fresh};
+    const auto target = agreed_mapping(change.after.maps, modes, lhs);
+    if (!target.has_value())
     {
-        replacements.emplace_back(line.number, placed(line, 0, command.size()), std::nullopt);
+        replacements.push_back(blank);
         return;
     }
-    replace_mapping(replacements, command, entry, target.value());
+    replace_mapping(replacements, command, entry, {blank, target.value()});
 }
 
 // `mapleader` の値（鍵の記法）を Vim の文字列で書いた字（`"\<Space>"` `","` `"\\"` `'"'`）。
@@ -166,43 +205,56 @@ void rewrite_mapping(std::vector<NibrcReplacement> &replacements, std::string_vi
 }
 
 void rewrite_leader(std::vector<NibrcReplacement> &replacements, std::string_view bytes,
-                    const NibrcLine &line, const std::string &leader)
+                    const MapLine &entry, const NibrcChange &change)
 {
+    const auto &[line, request, modes] = entry;
+    const std::string key = "mapleader";
+    const bool fresh = change.before.mapleader != change.after.mapleader;
+    if (!fresh && !nibrc_still_pending(change, key, request.rhs))
+    {
+        return;
+    }
     const std::string_view command = nibrc_command(bytes, line);
     const std::size_t end = command.find_last_not_of(' ') + 1;
     const std::size_t value = std::min(command.find_first_not_of(' ', command.find('=') + 1), end);
-    const std::string literal = leader_literal(leader);
+    const std::string literal = leader_literal(change.after.mapleader);
     const auto read = map_request("let mapleader=" + literal);
-    const bool holds = read.has_value() && read.value().rhs == leader;
-    replacements.emplace_back(line.number, placed(line, value, end),
-                              holds ? std::optional{literal} : std::nullopt);
+    const bool holds = read.has_value() && read.value().rhs == change.after.mapleader;
+    replacements.push_back({line.number, placed(line, value, end),
+                            holds ? std::optional{literal} : std::nullopt, key, request.rhs,
+                            fresh});
 }
 } // namespace
+
+bool nibrc_still_pending(const NibrcChange &change, std::string_view key, std::string_view held)
+{
+    const auto found = change.pending.find(key);
+    return found != change.pending.end() && found->second == held;
+}
 
 std::vector<NibrcReplacement> nibrc_map_replacements(std::string_view bytes,
                                                      const std::set<std::size_t> &errors,
                                                      const NibrcChange &change)
 {
-    const bool leader_changed = change.before.mapleader != change.after.mapleader;
     std::vector<NibrcReplacement> replacements;
-    if (!leader_changed && change.before.maps == change.after.maps)
+    if (change.pending.empty() && change.before.mapleader == change.after.mapleader &&
+        change.before.maps == change.after.maps)
     {
         return replacements;
     }
-    std::optional<NibrcLine> leader;
+    std::optional<MapLine> leader;
     for (const MapLine &entry : map_lines(bytes, errors))
     {
-        const NibrcLine &line = std::get<0>(entry);
         if (std::get<1>(entry).verb == ExMapVerb::leader)
         {
-            leader = line;
+            leader = entry;
             continue;
         }
-        rewrite_mapping(replacements, nibrc_command(bytes, line), entry, change);
+        rewrite_mapping(replacements, nibrc_command(bytes, std::get<0>(entry)), entry, change);
     }
-    if (leader_changed && leader.has_value())
+    if (leader.has_value())
     {
-        rewrite_leader(replacements, bytes, leader.value(), change.after.mapleader);
+        rewrite_leader(replacements, bytes, leader.value(), change);
     }
     return replacements;
 }

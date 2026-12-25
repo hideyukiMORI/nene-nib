@@ -18,9 +18,10 @@ namespace
 {
 constexpr std::string_view set_prefix = "set ";
 
-// 問いの答えを知らせに持たない字体の option（`fontsize` `guifont` `gfn`）の `key=value`。
-[[nodiscard]] std::optional<std::string> font_text(std::string_view name,
-                                                   const EditorSettings &settings)
+// 問いの答えの知らせに値が載らない option の `key=value`: 字体（`fontsize` `guifont` `gfn`）と、
+// 長い経路を知らせが切り詰める `root`（#2483）。
+[[nodiscard]] std::optional<std::string> stored_text(std::string_view name,
+                                                     const EditorSettings &settings)
 {
     if (name == "fontsize")
     {
@@ -30,6 +31,11 @@ constexpr std::string_view set_prefix = "set ";
     {
         return "guifont=" + std::string(settings.font_family.text()) + ":h" +
                font_size_text(settings.font_size);
+    }
+    if (name == "root")
+    {
+        return "root=" + (settings.root.has_value() ? std::string(settings.root.value().text())
+                                                    : std::string{});
     }
     return std::nullopt;
 }
@@ -71,9 +77,9 @@ std::optional<std::string> nibrc_asked_value(std::string_view name, const Editor
                                              const ExWindowState &window,
                                              const ThemeCatalog &themes)
 {
-    if (auto font = font_text(name, settings))
+    if (auto stored = stored_text(name, settings))
     {
-        return font;
+        return stored;
     }
     const std::string question = std::string(set_prefix) + std::string(name) + "?";
     const auto answer = evaluate_ex(question, settings, nibrc_window_of(settings, window), themes);

@@ -311,7 +311,7 @@ constexpr unsigned char continuation_mark = 0x80;
     // 札は面を閉じて `.nibrc` のその行を開く（D176 の (3)）。
     case core::SettingsPart::row_badge:
         return target.index < view.rows.size() ? SettingsIntents{application::OpenNibrcLine{
-                                                     view.rows.at(target.index).nibrc_line}}
+                                                     view.rows.at(target.index).row.subject}}
                                                : SettingsIntents{};
     }
     std::unreachable();

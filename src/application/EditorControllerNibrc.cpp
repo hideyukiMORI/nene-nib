@@ -28,6 +28,9 @@
 #include "ProjectHitLanding.hpp"
 #include "SaveDocument.hpp"
 #include "SettingsOpen.hpp"
+#include "SettingsRow.hpp"
+#include "SettingsRows.hpp"
+#include "SettingsSubject.hpp"
 #include "TabMissReason.hpp"
 #include "TextBuffer.hpp"
 #include "TextEncoding.hpp"
@@ -76,7 +79,7 @@ void EditorController::accept(const ReadNibrc &)
     }
     const auto overlay = overlay_nibrc(bytes);
     adopt_nibrc(overlay);
-    nibrc_settled_ = state_.settings();
+    settle_nibrc(bytes);
     const auto skipped = core::nibrc_skipped_text(overlay, state_.display_language());
     if (!skipped.has_value())
     {
@@ -182,6 +185,18 @@ void EditorController::accept(const OpenCustomization &)
     mark_opened(OpenedAs::pinned);
 }
 
+namespace
+{
+// 設定の行 subject の番号（lines は core::settings_rows の順・無ければ 0）。
+[[nodiscard]] std::size_t nibrc_line_of(const std::vector<std::size_t> &lines,
+                                        const core::SettingsSubject &subject)
+{
+    const auto row = std::ranges::find(core::settings_rows, subject, &core::SettingsRow::subject);
+    const auto index = static_cast<std::size_t>(row - core::settings_rows.begin());
+    return index < lines.size() ? lines.at(index) : 0;
+}
+} // namespace
+
 // 札の行の番号（D176 の (3)）。読むのは面を開いたときの 1 回で、開いている間の外の変更は追わない。
 // 読めなければ札を出さない（起動と保存の知らせが理由を出している）。
 void EditorController::read_settings_nibrc_lines()
@@ -210,11 +225,38 @@ void EditorController::accept(const OpenNibrcLine &intent)
         return;
     }
     const core::FilePath path = settings_.value().nibrc.value();
+    const std::size_t line = nibrc_line_of(settings_.value().nibrc_lines, intent.subject);
     close_settings();
-    project_landing_ = ProjectHitLanding{
-        path, LandingPlace{core::TextPosition{core::LineNumber{intent.line}, core::Column{1}}}};
+    const bool opened = open_tab_of(path).has_value();
+    const auto land = [this, &path](std::size_t number)
+    {
+        project_landing_ = ProjectHitLanding{
+            path, LandingPlace{core::TextPosition{core::LineNumber{number}, core::Column{1}}}};
+    };
+    land(line);
     open_document(path, OpenFailureReply::notice, OpenedAs::pinned);
+    if (opened && project_landing_.has_value())
+    {
+        land(nibrc_line_in_tab(intent.subject).value_or(line));
+    }
     land_project_hit();
+}
+
+// 開いていた `.nibrc` のタブの本文で、設定 subject を決めている行（未保存の行の足し引きでディスクの
+// 番号とずれる・#2487 のレビュー L3）。無ければ値なし。
+std::optional<std::size_t>
+EditorController::nibrc_line_in_tab(const core::SettingsSubject &subject) const
+{
+    const core::TextBuffer &text = state_.text();
+    if (!nibrc_document() || text.size_bytes() > core::nibrc_byte_limit)
+    {
+        return std::nullopt;
+    }
+    const std::size_t line =
+        nibrc_line_of(core::nibrc_settings_lines(text.text(), state_.settings(), ex_window_state(),
+                                                 state_.themes()),
+                      subject);
+    return line == 0 ? std::nullopt : std::optional{line};
 }
 
 // 落ち着いた合図（#2443）。`.nibrc` のタブのままで本文が最後の検査の後に変わっていれば、ここで
@@ -475,78 +517,93 @@ void EditorController::adopt_saved_nibrc(const core::FilePath &path)
     }
     adopt_nibrc(overlay_nibrc(bytes));
     // 行と値は揃ったので、続く書きは `.nibrc` を書き直さない。
-    nibrc_settled_ = state_.settings();
+    settle_nibrc(bytes);
     settings_unsaved_ = !write_settings(state_.settings());
 }
 
-// 揃っている値 nibrc_settled_ と違う値を、`.nibrc` の行に書く（ADR 0206 の決定 8・D173・D175 の
-// (1)・#2200 の段 4）。書く直前に読んだ中身に当て、置く間に外で変わったら読み直して当て直す（3 回
-// まで）。書けなければ 1 行知らせ、nibrc_settled_
-// を動かさないので、次の書きと窓を閉じるときに残りも 一緒に当て直す（決定 9）。
+// `.nibrc` の行と揃った（読んで重ねた・保存で効かせた）。残りは無くなり、bytes が最後に読んだ中身。
+void EditorController::settle_nibrc(const std::string &bytes)
+{
+    nibrc_settled_ = state_.settings();
+    nibrc_pending_.clear();
+    nibrc_seen_ = bytes;
+}
+
+// 控え nibrc_settled_ から変わった値と、前に書けなかった残り nibrc_pending_ を `.nibrc` の行に書く
+// （ADR 0206 の決定 8・D173・D175 の (1)・#2200 の段 4）。書く直前に読んだ中身に当て、置く間に外で
+// 変わったら読み直して当て直す（3 回まで）。書けなければ残りに覚え、次の書きと窓を閉じるときに当て
+// 直す（決定 9）。残りを当てるのは、行の値が書けなかったときのままの物だけ。
 void EditorController::rewrite_nibrc(const core::EditorSettings &settings)
 {
-    if (!nibrc_settled_.has_value() || core::same_settings(nibrc_settled_.value(), settings))
+    if (!nibrc_settled_.has_value() ||
+        (nibrc_pending_.empty() && core::same_settings(nibrc_settled_.value(), settings)))
     {
         return;
     }
-    const core::EditorSettings settled = nibrc_settled_.value();
-    constexpr std::size_t attempts = 3;
-    for (std::size_t attempt = 0; attempt < attempts; ++attempt)
+    const core::NibrcChange change{nibrc_settled_.value(), settings, nibrc_pending_};
+    constexpr std::size_t retries = 2;
+    std::size_t retried = 0;
+    while (!placed_nibrc_rewrite(change, retried == retries))
     {
-        if (placed_nibrc_rewrite(settings, settled))
-        {
-            return;
-        }
+        ++retried;
     }
-    miss_nibrc_rewrite(ui_notice(core::UiMessage::nibrc_rewrite_unreadable));
+    nibrc_settled_ = settings;
 }
 
-// 書けなかった。同じ意図の中（EndSession の入口）ではもう試さない。
-void EditorController::miss_nibrc_rewrite(core::DisplayText notice)
+// 1 回ぶん。外で変わったので当て直すときだけ偽（last
+// なら諦めて、書けなかった扱いにする）。読めない・
+// 消えた間は最後に読めた中身で、どの値が残るかだけを決める（戻れば当て直す・ファイルは作らない）。
+bool EditorController::placed_nibrc_rewrite(const core::NibrcChange &change, bool last)
+{
+    auto source = ports_.nibrc.read().value_or(std::nullopt);
+    if (source.has_value() && core::nibrc_wide_encoding(source.value().bytes))
+    {
+        source.reset();
+    }
+    nibrc_seen_ = source.has_value() ? source.value().bytes : nibrc_seen_;
+    auto rewrite = core::nibrc_rewritten(nibrc_seen_, change, ex_window_state(), state_.themes());
+    if (rewrite.kept != 0)
+    {
+        nibrc_rewrite_notice_ = nibrc_kept_notice(rewrite.kept);
+    }
+    if (rewrite.rewritten == 0)
+    {
+        nibrc_pending_.clear();
+        return true;
+    }
+    const auto placed = source.has_value() ? ports_.nibrc.rewrite(source.value(), rewrite.bytes)
+                                           : std::unexpected(NibrcWriteFailure::unwritable);
+    if (placed)
+    {
+        nibrc_pending_.clear();
+        nibrc_seen_ = std::move(rewrite.bytes);
+        nibrc_rewritten_ = true;
+        return true;
+    }
+    if (placed.error() == NibrcWriteFailure::changed && !last)
+    {
+        return false;
+    }
+    miss_nibrc_rewrite(rewrite, source.has_value());
+    return true;
+}
+
+// 書けなかった。残りを覚え、同じ意図の中（EndSession の入口）ではもう試さない。知らせるのは今度
+// 変えた値が残ったときだけで、前からの同じ残りでは出し直さない（#2487 のレビュー M2）。
+void EditorController::miss_nibrc_rewrite(const core::NibrcRewrite &rewrite, bool readable)
 {
     nibrc_failed_now_ = true;
-    nibrc_rewrite_notice_ = std::move(notice);
+    nibrc_pending_ = rewrite.pending;
+    if (rewrite.fresh != 0)
+    {
+        nibrc_rewrite_notice_ = readable ? nibrc_kept_notice(rewrite.fresh)
+                                         : ui_notice(core::UiMessage::nibrc_rewrite_unreadable);
+    }
 }
 
 core::DisplayText EditorController::nibrc_kept_notice(std::size_t line) const
 {
     return ui_notice(core::UiMessage::nibrc_rewrite_kept, {std::to_string(line)});
-}
-
-// 1 回ぶん。外で変わったので当て直すときだけ偽。
-bool EditorController::placed_nibrc_rewrite(const core::EditorSettings &settings,
-                                            const core::EditorSettings &settled)
-{
-    const auto read = ports_.nibrc.read();
-    const auto source = read.value_or(std::nullopt);
-    if (!source.has_value())
-    {
-        // 消えた `.nibrc` は作り直さず、次からは触れない。
-        miss_nibrc_rewrite(ui_notice(core::UiMessage::nibrc_rewrite_unreadable));
-        nibrc_settled_ = read ? std::nullopt : nibrc_settled_;
-        return true;
-    }
-    const auto rewrite =
-        core::nibrc_rewritten(source.value().bytes, core::NibrcChange{settled, settings},
-                              ex_window_state(), state_.themes());
-    const auto placed = rewrite.rewritten != 0 ? ports_.nibrc.rewrite(source.value(), rewrite.bytes)
-                                               : std::expected<void, NibrcWriteFailure>{};
-    if (!placed)
-    {
-        const bool unwritable = placed.error() == NibrcWriteFailure::unwritable;
-        if (unwritable)
-        {
-            miss_nibrc_rewrite(nibrc_kept_notice(rewrite.rewritten));
-        }
-        return unwritable;
-    }
-    nibrc_rewritten_ = nibrc_rewritten_ || rewrite.rewritten != 0;
-    if (rewrite.kept != 0)
-    {
-        nibrc_rewrite_notice_ = nibrc_kept_notice(rewrite.kept);
-    }
-    nibrc_settled_ = settings;
-    return true;
 }
 
 // 意図の出口で、書き直しの知らせを 1 行出す（`:set` の答えは履歴に残してから置き換える）。

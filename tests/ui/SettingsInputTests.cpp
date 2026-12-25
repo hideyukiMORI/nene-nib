@@ -308,7 +308,8 @@ void verify_mouse()
     const SettingsTarget badge{SettingsPart::row_badge, 0};
     const auto opened = settings_release_intents(pressing(badge), badge, badged);
     expect(only<app::OpenNibrcLine>(opened) &&
-               std::get<app::OpenNibrcLine>(opened.back()).line == 12,
+               std::get<app::OpenNibrcLine>(opened.back()).subject ==
+                   badged.rows.front().row.subject,
            "the .nibrc badge opens its line");
     const SettingsTarget minus{SettingsPart::row_minus, size_row};
     const auto stepped = settings_release_intents(pressing(minus), minus, view);

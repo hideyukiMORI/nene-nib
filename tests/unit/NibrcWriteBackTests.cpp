@@ -4,16 +4,20 @@
 #include "ChangeSetting.hpp"
 #include "CloseSettings.hpp"
 #include "Editing.hpp"
+#include "EditorFeature.hpp"
+#include "EditorSettings.hpp"
 #include "EndSession.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
 #include "FocusSettingsRow.hpp"
 #include "InsertText.hpp"
+#include "NibrcFailure.hpp"
 #include "OpenDocument.hpp"
 #include "OpenNibrcLine.hpp"
 #include "OpenSettings.hpp"
 #include "ReadNibrc.hpp"
 #include "Scopes.hpp"
+#include "SelectAll.hpp"
 #include "SessionEnd.hpp"
 #include "SettingsFailure.hpp"
 #include "SettingsRowView.hpp"
@@ -163,9 +167,10 @@ void verify_unwritten()
     expect(editing.nibrc().rewrites() == 0 &&
                message_of(editing).find(".nibrc") != std::string::npos,
            "a .nibrc that went away is reported and not made again");
-    const std::size_t reads = editing.nibrc().reads();
-    typed(editing, "set scrolloff=8");
-    expect(editing.nibrc().reads() == reads, "it is reported once");
+    typed(editing, "set shiftwidth=4");
+    expect(message_of(editing).find(".nibrc") == std::string::npos &&
+               editing.nibrc().rewrites() == 0,
+           "it is reported once");
 }
 
 // `:map` は同じ左辺とモードの行の右辺を書き直し、行が決めている割り当ての `:unmap` は断る。
@@ -230,7 +235,7 @@ void verify_badges()
                line_of("shiftwidth") == 0 && line_of("colorscheme") == 0 &&
                editing.nibrc().reads() == reads + 1,
            "a settings row names the last good line of .nibrc that sets it");
-    applied(editing.controller(), app::OpenNibrcLine{3});
+    applied(editing.controller(), app::OpenNibrcLine{core::EditorFeature::wrap});
     const auto caret = editing.controller().frame().caret.position;
     expect(!editing.controller().settings_open() && caret.line.value == 3 &&
                caret.column.value == 1 && editing.controller().text().text().starts_with("\" top"),
@@ -240,10 +245,161 @@ void verify_badges()
     applied(plain.controller(), app::OpenSettings{});
     expect(plain.nibrc().reads() == 1, "without a .nibrc the panel reads nothing");
 }
+
+[[nodiscard]] core::EditorSettings written_settings(Editing &editing)
+{
+    return editing.settings().written().value_or(core::default_editor_settings());
+}
+
+// 開いている設定の面の、`:set` の名前 name の行の札の番号（無ければ 0）。
+[[nodiscard]] std::size_t badge_line(Editing &editing, std::string_view name)
+{
+    const auto view = editing.controller().settings_view();
+    if (!view.has_value())
+    {
+        return 0;
+    }
+    const auto &rows = view.value().rows;
+    const auto row = std::ranges::find(rows, name, &app::SettingsRowView::set_name);
+    return row == rows.end() ? 0 : row->nibrc_line;
+}
+
+[[nodiscard]] bool told_unwritten(Editing &editing)
+{
+    return message_of(editing).find("書き直せませんでした") != std::string::npos;
+}
+
+// 書けなかった値の当て直し（#2487 のレビュー M1・D173 の「後から変えた方が勝つ」）: 行の値が書けな
+// かったときのままなら当て、外で変わっていたら捨てる。行が動いただけ・綴りが違うだけなら当てる。
+void verify_retry_yields()
+{
+    const auto closed =
+        [](std::string_view before, std::string_view command, std::string_view outside)
+    {
+        Editing editing;
+        started(editing, before);
+        editing.nibrc().hold(true);
+        typed(editing, command);
+        editing.nibrc().hold(false);
+        editing.nibrc().serve(std::string(outside));
+        applied(editing.controller(), app::EndSession{app::SessionEnd::window_closed});
+        return editing.nibrc().bytes();
+    };
+    expect(closed("set so=3\n", "set scrolloff=9", "set so=7\n") == "set so=7\n",
+           "review M1: a line edited after the failed write is not overwritten");
+    expect(closed("set so=3\n", "set scrolloff=9", "\" a\n\nset ic scrolloff=3\n") ==
+               "\" a\n\nset ic scrolloff=9\n",
+           "review M1: the same value on another line is still written");
+    expect(closed("set so=3\n", "set scrolloff=9", "\" gone\n") == "\" gone\n",
+           "review M1: a line removed outside is not added");
+    expect(closed("nmap jj x\n", "nmap jj dd", "nmap jj p\n") == "nmap jj p\n" &&
+               closed("nmap jj x\n", "nmap jj dd", "\" a\nnmap jj x\n") == "\" a\nnmap jj dd\n",
+           "review M1: a mapping follows the same rule");
+    // 1 つは外で変わり、1 つはそのまま: そのままの方だけを当てる。書けない間に外で変わっても同じ。
+    Editing editing;
+    started(editing, "set so=3 sw=2\n");
+    editing.nibrc().hold(true);
+    typed(editing, "set scrolloff=9");
+    typed(editing, "set shiftwidth=4");
+    editing.nibrc().serve("set so=7 sw=2\n");
+    typed(editing, "set expandtab");
+    editing.nibrc().hold(false);
+    typed(editing, "set noexpandtab");
+    expect(editing.nibrc().bytes() == "set so=7 sw=4\n",
+           "review M1: only the value changed outside gives up its retry");
+    typed(editing, "set scrolloff=5");
+    expect(editing.nibrc().bytes() == "set so=5 sw=4\n",
+           "review M1: a value set again later is written");
+}
+
+// 同じ残りの知らせは 1 回（レビュー M2）。関係の無い変更の答えを隠さず、再試行は続ける。
+void verify_told_once()
+{
+    Editing editing;
+    started(editing, "set so=3 sw=2\n");
+    editing.nibrc().hold(true);
+    typed(editing, "set scrolloff=9");
+    expect(told_unwritten(editing), "review M2: the first miss is reported");
+    const std::size_t tried = editing.nibrc().rewrites();
+    typed(editing, "set expandtab");
+    expect(!told_unwritten(editing) && !message_of(editing).empty() &&
+               editing.nibrc().rewrites() == tried + 1,
+           "review M2: an unrelated change keeps its answer and still tries again");
+    typed(editing, "set shiftwidth=4");
+    expect(told_unwritten(editing), "review M2: another value that cannot be written is reported");
+    Editing unreadable;
+    started(unreadable, "set so=3\n");
+    unreadable.nibrc().refuse(app::NibrcFailure::unreadable);
+    typed(unreadable, "set shiftwidth=4");
+    expect(message_of(unreadable).find(".nibrc") == std::string::npos,
+           "review M2: a value without a line is not reported while the file is unreadable");
+    typed(unreadable, "set scrolloff=9");
+    expect(message_of(unreadable).find(".nibrc") != std::string::npos,
+           "review M2: a value with a line is reported when the file is unreadable");
+    typed(unreadable, "set expandtab");
+    expect(message_of(unreadable).find(".nibrc") == std::string::npos,
+           "review M2: the unreadable file is reported once");
+    unreadable.nibrc().serve("set so=3\n");
+    typed(unreadable, "set noexpandtab");
+    expect(unreadable.nibrc().bytes() == "set so=9\n", "review M2: the retry goes on");
+}
+
+// 一瞬消えて戻った `.nibrc`（レビュー L1）: 書き直し・札・`:unmap`
+// の断りが戻る。中身の値は効かせない。
+void verify_comes_back()
+{
+    Editing editing;
+    started(editing, "set so=3\nnmap jj x\n");
+    editing.nibrc().vanish();
+    typed(editing, "set scrolloff=9");
+    editing.nibrc().serve("set so=6 sw=2\nnmap jj x\n");
+    typed(editing, "set expandtab");
+    expect(editing.nibrc().bytes() == "set so=6 sw=2\nnmap jj x\n" &&
+               written_settings(editing).scrolloff == 9 &&
+               written_settings(editing).indent.shift_width == 8,
+           "review L1: the values of a file that came back are not adopted");
+    typed(editing, "nunmap jj");
+    expect(message_of(editing).find("2 行目") != std::string::npos,
+           "review L1: :unmap is refused again");
+    typed(editing, "set scrolloff=8");
+    expect(editing.nibrc().bytes() == "set so=8 sw=2\nnmap jj x\n",
+           "review L1: the lines are written again without a restart");
+    applied(editing.controller(), app::OpenSettings{});
+    expect(badge_line(editing, "shiftwidth") == 1, "review L1: the badges come back");
+}
+
+// 札で開くタブに未保存の行の足し引きがあれば、その本文の同じ設定の行へ着地する（レビュー L3）。
+void verify_badge_in_edited_tab()
+{
+    const auto landed = [](std::string_view typed_text, bool all)
+    {
+        Editing editing;
+        editing.files().hold_at(std::string(direct_path), Bytes{"\" top\nset nowrap\n"});
+        started(editing, "\" top\nset nowrap\n");
+        applied(editing.controller(),
+                app::OpenDocument{core::FilePath::parse(std::string(direct_path)).value()});
+        if (all)
+        {
+            applied(editing.controller(), app::SelectAll{});
+        }
+        applied(editing.controller(), app::InsertText{std::string(typed_text)});
+        applied(editing.controller(), app::OpenSettings{});
+        applied(editing.controller(), app::OpenNibrcLine{core::EditorFeature::wrap});
+        return editing.controller().frame().caret.position.line.value;
+    };
+    expect(landed("\" new\n\n", false) == 4,
+           "review L3: the badge follows the line in an edited tab");
+    expect(landed("set wrap\n\n\n", true) == 1 && landed("\" a\n\n\n", true) == 2,
+           "review L3: another line that sets it, or the line of the file");
+}
 } // namespace
 
 void verify_nibrc_write_back_contracts()
 {
+    verify_retry_yields();
+    verify_told_once();
+    verify_comes_back();
+    verify_badge_in_edited_tab();
     verify_badges();
     verify_set_rewrites();
     verify_absent();

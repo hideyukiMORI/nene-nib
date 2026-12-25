@@ -309,6 +309,11 @@ void verify_rewrite_kept()
     const std::string folder = "C:\\" + std::string(300, 'a');
     const auto root = rewrite("set root=C:\\work\n", [&folder](auto &after)
                               { after.root = core::FilePath::parse(folder).value(); });
+    // 頭の 256 バイトが同じ長い経路どうしも別の値（#2487 のレビュー L2）。
+    const auto longer = rewrite("set root=" + folder + "\\one\n", [&folder](auto &after)
+                                { after.root = core::FilePath::parse(folder + "\\two").value(); });
+    expect(longer.bytes == "set root=" + folder + "\\two\n" && longer.kept == 0,
+           "rewrite: 長い経路は切った字でなく元の値で比べる");
     expect(root.bytes.find("\xE2\x80\xA6") == std::string::npos &&
                (root.kept == 1 || root.bytes == "set root=" + folder + "\n"),
            "rewrite: 知らせの字で切り詰めた経路を書かない");
