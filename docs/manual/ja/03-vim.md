@@ -159,7 +159,7 @@ NeNe Nib の Vim の操作は、Vim を組み込んだものではなく、一�
 | テキストオブジェクト | `iw` `aw` `iW` `aW`、引用符（`i"` `a"` など）、括弧（`i(` `a{` など。`b` `B` も使えます）、`ip` `ap` `is` `as` `it` `at` |
 | INSERT に入る | `i` `a` `I` `A` `gI` `o` `O`（回数を付けられます）、`gi` |
 | INSERT の中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {レジスタ}`、`Ctrl+O`（NORMAL の命令を 1 つ）、*new in 1.4.0* 字下げを 1 段深く・浅く `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`）、*new in 1.5.0* Emmet の省略記法を広げる `Ctrl+Y ,`（[基本の編集](02-basic-editing.md)） |
-| 繰り返し・取り消し | `.`（VISUAL でも）、`u`、`Ctrl+R` |
+| 繰り返し・取り消し | `.`（VISUAL でも）、`u`、`Ctrl+R`（*new in 1.5.0* 回数を付けられます: `3u` `3 Ctrl+R`） |
 | コメントの切り替え | *new in 1.4.0* `gc{移動}` `gcc`（回数は行数）、VISUAL の `gc` |
 
 *new in 1.5.0* HTML・XML・PHP の文書では、INSERT で `<div>` の `>` を打つと `</div>` が入り、`</` と打つと閉じていないタグの名前が補われます（[基本の編集](02-basic-editing.md)）。`u` は閉じタグの前と後ろで分かれて戻り、`.` とマクロは入った閉じタグも繰り返します。`:set noclosetag` で切れます。

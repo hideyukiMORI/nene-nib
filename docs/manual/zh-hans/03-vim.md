@@ -159,7 +159,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 文本对象 | `iw` `aw` `iW` `aW`，引号（如 `i"` `a"`），括号（如 `i(` `a{`，也可以使用 `b` `B`），`ip` `ap` `is` `as` `it` `at` |
 | 进入 INSERT | `i` `a` `I` `A` `gI` `o` `O`（可以加次数），`gi` |
 | INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`），*new in 1.5.0* 展开 Emmet 缩写 `Ctrl+Y ,`（[基本编辑](02-basic-editing.md)） |
-| 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R` |
+| 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R`（*new in 1.5.0* 可加次数：`3u` `3 Ctrl+R`） |
 | 切换注释 | *new in 1.4.0* `gc{移动}` `gcc`（次数为行数），VISUAL 中的 `gc` |
 
 *new in 1.5.0* 在 HTML、XML、PHP 文档中，在 INSERT 中输入 `<div>` 的 `>` 会插入 `</div>`，输入 `</` 会补全未关闭的标签名（[基本编辑](02-basic-editing.md)）。`u` 会把结束标签作为单独的一步撤销，`.` 和宏也会重复插入的结束标签。用 `:set noclosetag` 关闭。
