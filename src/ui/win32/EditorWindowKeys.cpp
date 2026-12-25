@@ -455,9 +455,10 @@ void EditorWindow::press_key(WPARAM word)
     }
     // Vim の INSERT の補完の鍵は操作の表（Ctrl+P の一覧）より先に引く（#1845）。INSERT の字下げの
     // Ctrl+T はタブの鍵（新しいタブ）より先に引く（#2194）。面に焦点があるときの F2 も操作の鍵より
-    // 先に面へ（#1014・面の鍵の表の印の 1 行）。
-    if (press_vim_insert_key(word) || press_tab_key(word) || press_vim_completion_key(word) ||
-        press_explorer_first(word))
+    // 先に面へ（#1014・面の鍵の表の印の 1 行）。Vim の `Ctrl-W` の待ちの間の Ctrl の鍵は、保存や
+    // コピーより先に engine へ（#2219）。
+    if (press_vim_window_key(word) || press_vim_insert_key(word) || press_tab_key(word) ||
+        press_vim_completion_key(word) || press_explorer_first(word))
     {
         return;
     }
@@ -517,6 +518,21 @@ bool EditorWindow::press_vim_completion_key(WPARAM word)
         return false;
     }
     send(application::VimKeyPress{core::VimKey{key.value()}});
+    return true;
+}
+
+// Vim の `Ctrl-W` の待ちの間の Ctrl の鍵（ADR 0148 の 2026-12-25 の追補・#2219）。待っているかは
+// controller が答え、どの鍵を engine へ渡すかは表の関数 vim_window_wait_key が決める。扱ったら
+// true。
+bool EditorWindow::press_vim_window_key(WPARAM word)
+{
+    auto key = vim_window_wait_key(word, held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU),
+                                   controller_.vim_window_waits());
+    if (!key.has_value())
+    {
+        return false;
+    }
+    send(application::VimKeyPress{std::move(key).value()});
     return true;
 }
 
