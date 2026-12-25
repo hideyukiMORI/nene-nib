@@ -2820,6 +2820,13 @@ VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
     {
         return VimStep{detail::ex_rested(state), VimNoEffect{}};
     }
+    if (ex_range_walks(request.range))
+    {
+        return detail::ex_located_step(
+            state, view, request.range,
+            [](const VimState &next, const VimEditorView &moved, const ExRange &lines)
+            { return vim_line_jumped(next, moved, ExLineRequest{lines}); });
+    }
     const auto line = detail::ex_line_resolved(view, request.range);
     if (!line)
     {
@@ -2832,24 +2839,6 @@ VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
     step.next.last_change = state.last_change;
     return step;
 }
-
-namespace detail
-{
-// 矩形の `C` `D` は Vim の v_visop が curswant を MAXCOL にしてから流す（#1361・#1417）。
-// do_pending_operator はその curswant を前の選択（b_visual.vi_curswant）に置き、get_op_vcol は
-// 終わりの桁を一番長い行の行末にする（#1436）。前の選択と覚え直す仮想桁の両方がここを読む。
-[[nodiscard]] VimState block_line_end_state(const VimState &state, VimAction action)
-{
-    if (state.mode != VimMode::visual_block ||
-        (action != VimAction::change_to_line_end && action != VimAction::remove_to_line_end))
-    {
-        return state;
-    }
-    VimState left = state;
-    left.wanted_column = VimWantedColumn{VimColumnWish::at_line_end, VirtualColumn{1}};
-    return left;
-}
-} // namespace detail
 
 namespace
 {
@@ -2962,6 +2951,10 @@ VimStep vim_command_operated(const VimState &state, const VimEditorView &view,
     if (!state.pending.has_value())
     {
         return VimStep{state, VimNoEffect{}};
+    }
+    if (motion.line.has_value() && ex_range_walks(motion.line.value().range))
+    {
+        return detail::ex_located_operation(state, view, motion, motion.line.value().range);
     }
     // 行き先は `:N` と同じ着地（document_last）で、跳ばない命令はキャレットのまま。範囲は検索の
     // 後ろのオペレータと同じ exclusive の 1 本の規則を通り、空の範囲も同じ道（Vim の nv_colon の

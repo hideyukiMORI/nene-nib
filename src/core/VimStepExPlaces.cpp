@@ -95,20 +95,19 @@ goto_count(const VimEditorView &view, const ExLinesRequest &request)
     {
         return 1;
     }
-    // 番地は行でない数（ADDR_OTHER）なので、マークの番地は Vim と同じく E16 で断る。
-    for (const ExAddress &address : request.range.value().addresses)
-    {
-        if (address.base == ExAddressBase::mark)
-        {
-            return std::unexpected(VimSearchNoticeKind::invalid_range);
-        }
-    }
     return detail::ex_count_resolved(view, request.range.value());
 }
 } // namespace
 
 namespace detail
 {
+bool ex_names_lines(const ExRange &range) noexcept
+{
+    return std::ranges::any_of(
+        range.addresses, [](const ExAddress &address)
+        { return address.base == ExAddressBase::mark || !address.searches.empty(); });
+}
+
 VimStep ex_line_marked(const VimState &state, const VimEditorView &view,
                        const ExLinesRequest &request, ExLineSpan span)
 {

@@ -149,12 +149,6 @@ void verify_search_state_branches()
            "only the new state branch changes its remembered search");
 }
 
-[[nodiscard]] bool search_offset_rejected(const application::EditorFrame &frame)
-{
-    return frame.command_message.has_value() &&
-           frame.command_message.value().text() == "Search offset is not supported";
-}
-
 void verify_search_empty_direction_reuse()
 {
     Editing editing;
@@ -165,26 +159,22 @@ void verify_search_empty_direction_reuse()
     const auto forward = controller.vim_state().last_search;
     vim_replay(controller, "?<CR>");
     const auto backward = controller.vim_state().last_search;
-    expect(backward.has_value() && backward.value().text() == "a?" &&
+    expect(backward.has_value() && backward.value().text() == "a\\?" &&
                backward.value().direction() == VimSearchDirection::backward &&
-               !backward.value().parsed().has_value() &&
-               backward.value().parsed().error() == core::VimPatternFailure::offset,
-           "empty backward confirmation remembers its newly parsed failure");
-    expect(search_offset_rejected(controller.frame()) &&
-               controller.frame().lines.front().matches.empty() &&
-               caret_at(controller.frame(), 1U, 6U),
-           "the failed direction neither moves nor paints the previous successful parse");
-    vim_replay(controller, "n");
-    expect(search_offset_rejected(controller.frame()), "repeat reads the same remembered failure");
+               backward.value().parsed().has_value(),
+           "empty backward confirmation escapes the text for its own delimiter");
+    expect(caret_at(controller.frame(), 1U, 1U) &&
+               controller.frame().lines.front().matches.size() == 2U,
+           "the turned search finds the same literal and paints it");
     vim_replay(controller, "/<CR>");
     const auto restored = controller.vim_state().last_search;
-    expect(caret_at(controller.frame(), 1U, 1U) && restored.has_value() &&
+    expect(caret_at(controller.frame(), 1U, 6U) && restored.has_value() &&
                restored.value().parsed().has_value() &&
                controller.frame().lines.front().matches.size() == 2U,
-           "empty forward confirmation reparses the raw text back into a success");
-    expect(forward.has_value() && backward.has_value() && forward.value().parsed().has_value() &&
-               !backward.value().parsed().has_value(),
-           "saved success and failure owners survive later search confirmations");
+           "empty forward confirmation turns the text back and finds the literal");
+    expect(forward.has_value() && forward.value().text() == "a?" &&
+               forward.value().parsed().has_value(),
+           "the saved owner survives later search confirmations");
 }
 
 void verify_search_typing_does_not_fall_back()

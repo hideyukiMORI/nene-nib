@@ -12,6 +12,7 @@
 #include "ExLineCommand.hpp"
 #include "ExLineVerb.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExRange.hpp"
 #include "ExResult.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "HistoryAction.hpp"
@@ -293,9 +294,12 @@ void verify_moving_command_text()
     expect(!lines_of("m").destination.has_value() && lines_of("m").verb == ExLineVerb::move_lines,
            ":m without an address reads (the engine answers E16)");
     expect(lines_fail("m!0", ExFailure::no_bang_allowed) &&
-               lines_fail("m 1,2", ExFailure::unsupported_argument) &&
-               lines_fail("m /a/", ExFailure::unsupported_argument),
-           ":m! is E477, a range or a search address is not read yet");
+               lines_fail("m 1,2", ExFailure::unsupported_argument),
+           ":m! is E477, a range is not a destination");
+    const auto found = lines_of("m /a/").destination.value_or(core::ExRange{});
+    expect(found.addresses.size() == 1 && found.addresses.front().searches.size() == 1 &&
+               found.addresses.front().searches.front().pattern == "a",
+           ":m /a/ reads a search as its destination");
     const auto joined = lines_of("j! 3");
     expect(joined.verb == ExLineVerb::join_lines && joined.bang &&
                joined.count == std::optional<std::size_t>{3} &&
@@ -518,5 +522,6 @@ void verify_ex_lines_scope()
     verify_document_limit();
     verify_ex_line_places();
     verify_ex_sort();
+    verify_ex_address_search();
 }
 } // namespace nenenib::tests

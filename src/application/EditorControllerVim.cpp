@@ -1150,6 +1150,11 @@ void EditorController::applied_vim_step(core::VimStep &step, core::VimMode befor
     {
         walked_follow_ = step.edit_topline;
     }
+    // Ex の番地が探したパターンは検索の履歴に入る（Vim の do_search の SEARCH_HIS・#2084）。
+    for (const std::string &pattern : step.searched)
+    {
+        state_ = state_.with_search_history(state_.search_history().remembered(pattern));
+    }
     // 検索の報せは Ex の結果と同じ 1 本に出し、次の入力で消える（ADR 0032 の決定 5）。
     if (step.notice.has_value())
     {

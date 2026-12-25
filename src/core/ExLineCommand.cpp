@@ -52,8 +52,8 @@ constexpr std::string_view put_marks = "-_+*:/%";
 // Vim が読めて Nib の `:pu` がまだ読まないレジスタ（`.` は Vim の do_put が挿入として流し直す）。
 // `#` と式の `=` も同じ。
 constexpr std::string_view unread_marks = ".#=";
-// `:m` `:t` の番地の後ろで Nib がまだ読まない続き（検索の番地・`|` の後ろの命令）。
-constexpr std::string_view unread_address_marks = "/?\\|";
+// `:m` `:t` の番地の後ろで Nib がまだ読まない続き（`\` の知らない番地・`|` の後ろの命令）。
+constexpr std::string_view unread_address_marks = "\\|";
 // 表示のフラグ（Vim の get_flags・`:j l` は行を表示する）。Nib はまだ表示しない。
 constexpr std::string_view print_flags = "lp#";
 
@@ -215,7 +215,8 @@ register_read(std::string_view text) noexcept
 
 // `:m` `:t` `:co` の引数（名前の後ろ・Vim の ex_copymove の get_address）。番地は 1 つで、無ければ
 // 値なしのまま（engine が E16）。番地の後ろは Vim と同じく読み捨てる（Vim は EX_EXTRA で余りを
-// 問わない・`:2m0x` は動く・実測）が、検索の番地と `|` の後ろの命令は Nib がまだ受けない。
+// 問わない・`:2m0x` は動く・実測）が、`\` の知らない番地（E10）と `|` の後ろの命令は Nib
+// がまだ受けない。
 [[nodiscard]] std::expected<ExLinesRequest, ExFailure> destination_argument(std::string_view text,
                                                                             ExLineVerb verb)
 {
@@ -546,7 +547,7 @@ moving_command(std::string_view text, std::string_view name)
         return false;
     }
     const ExAddress &address = destination.value().addresses.front();
-    if (address.offset != 0)
+    if (address.offset != 0 || !address.searches.empty())
     {
         return false;
     }

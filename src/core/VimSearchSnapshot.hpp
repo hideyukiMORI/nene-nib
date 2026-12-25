@@ -6,8 +6,10 @@
 #include "VimSearchDirection.hpp"
 #include "VimSmartcase.hpp"
 
+#include <cstdint>
 #include <expected>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -25,12 +27,25 @@ class VimSearchSnapshot final
 
     [[nodiscard]] static VimSearchSnapshot from(std::string_view text, VimSearchDirection direction,
                                                 VimPatternCase letter_case, VimSmartcase smartcase);
+    // 行の足し（Vim の spats[0].off・`:/pat/+1` の `+1`・#2084）を覚えた値。
+    // `n` `N` と空のパターンの検索が当たりの行に足し、行単位で動く。空は足し無し
+    // （`+0` は 0 行の足しで、空と違う）。
+    [[nodiscard]] VimSearchSnapshot with_line_offset(std::optional<std::int64_t> line_offset) const;
+    // 置換のパターンとして覚えた値。searched は置換の前の「最後の検索」で、`:\/` はこちらを探す
+    // （Vim の RE_SEARCH と RE_SUBST・#2084）。空は検索をまだしていない。
+    [[nodiscard]] VimSearchSnapshot
+    as_substitute(const std::optional<VimSearchSnapshot> &searched) const;
+    // 検索として使った値（`n` は置換のパターンも検索のパターンにする）。
+    [[nodiscard]] VimSearchSnapshot as_search() const;
+    // 最後の検索のパターン（Vim の RE_SEARCH）。置換だけをして検索をしていなければ空。
+    [[nodiscard]] std::optional<VimSearchSnapshot> searched() const;
     // 同じ文字列・向き・smartcase の扱いを、新しい旗で解き直した値。
     [[nodiscard]] VimSearchSnapshot recased(VimPatternCase letter_case) const;
     [[nodiscard]] std::string_view text() const & noexcept;
     std::string_view text() const && = delete;
     [[nodiscard]] VimSearchDirection direction() const noexcept;
     [[nodiscard]] VimSmartcase smartcase() const noexcept;
+    [[nodiscard]] std::optional<std::int64_t> line_offset() const noexcept;
     [[nodiscard]] const std::expected<VimPattern, VimPatternFailure> &parsed() const & noexcept;
     const std::expected<VimPattern, VimPatternFailure> &parsed() const && = delete;
 
@@ -41,6 +56,10 @@ class VimSearchSnapshot final
         VimSearchDirection direction;
         VimSmartcase smartcase;
         std::expected<VimPattern, VimPatternFailure> parsed;
+        std::optional<std::int64_t> line_offset = std::nullopt;
+        // 置換のパターンか。真なら searched がその前の検索（無ければ空）。
+        bool substitute = false;
+        std::shared_ptr<const Storage> searched = nullptr;
     };
 
     explicit VimSearchSnapshot(std::shared_ptr<const Storage> storage);
