@@ -104,3 +104,19 @@ Nib の今の形: `VimRegisterTarget { named, unnamed, black_hole }`。書き手
 - `Ctrl-r a` の中身の制御文字: Vim の `<C-r>a` は打った鍵として入れる（Esc で INSERT を抜ける）が、Nib は #1093 のとおり本文として入れる（`<C-r><C-r>a` の形）。
 - 再生の上限: 上の 3 のとおり、`vim_replay_key_limit` を超える `".p` `<C-r>.` は断る（Vim は積む）。`@q` の中の `<C-r>.` のように外の再生が数える鍵は、外の再生の上限（D75）で止まる。
 - `q"` の後の無名レジスタ: 決定 6 のまま変えない（上の 6・Vim は無名が `"0` を指す間だけ録った鍵になる）。
+
+## 追補（#1742・2026-12-25）: 行が 1 つも無い本文では、行単位と矩形の削除・変更はどのレジスタも書かない
+
+全部の行を消した後や空のファイルで `dd` `cc` `S` を打つと、消す前に入れたレジスタの中身が空の行で上書きされ、`ddccX<Esc>` の後の `p` で消した行が戻らなかった。
+
+1. Vim の op_delete は `ML_EMPTY`（行が 1 つも無いバッファ）ならレジスタより先に返り、op_change もそれを呼ぶ。Nib も、行が無い本文では行単位と矩形の削除・変更（`dd` `cc` `S` `dG` `dgg` `dip` `cip`・VISUAL の `Vd` `Vc` `vC` `vR` `<C-v>c`・`Vp` が消すとき・名指しの `"a` と追記の `"A`）でどのレジスタも変えない。yank（`yy` `yiw` `vy`）は今までどおり書く（Vim も書く）。
+2. 行が無いかは `vim_has_no_lines(view)`（ADR 0188 の決定 3 (c)）の 1 本で、消す・変える道が書き手へ渡す値を `deleted_register` に通す。`registers_written` の規則は変えない。
+3. 文書の値に印（`ML_EMPTY`）は足さない。
+
+Vim 9.1 の実測は fixture `no-lines-register-*` と `substitute-key-line-empty-doc`。
+
+**残る差**（どれも #980 の印が要る。改行で終わらない文書では、Vim が分ける「行が無い」と「空の 1 行」が Nib では同じ空の本文になる）:
+
+- 文字単位の変更 `C` `c$` `ciw`: `abc` に `ddc$<Esc>` は Vim が `abc\n` のまま、Nib は空を書く。`abc` に `C<Esc>C<Esc>` は Vim も空を書く（fixture `empty-delete-register-c-twice`）ので、印なしではどちらかにしか合わない。
+- `x` などで 1 行だけの本文を空にした後の行単位と矩形: `a` に `xdd` は Vim が `\n` を書き、Nib は `x` で消した `a` を残す（レジスタを失わない側に倒した）。改行で終わる文書は 2 つを本文の形で見分けるので、`xdd` も Vim と同じ（fixture `no-lines-register-eol-x-dd-writes`）。
+- `ddvp` は Nib が空の行を 1 行余分に残す（貼る側の差・前から）。

@@ -253,6 +253,10 @@ using WrittenRegisters = std::pair<VimState, std::optional<VimRegister>>;
 [[nodiscard]] std::expected<WrittenRegisters, VimRepeatFailure>
 registers_written(const VimState &state, const std::optional<VimRegister> &value,
                   VimOperator operation, VimNumberedRule rule);
+// 削除と変更がレジスタへ渡す値。行が 1 つも無い本文の行単位と矩形は値なし（#1742・ADR 0050 の
+// 追補）。
+[[nodiscard]] std::optional<VimRegister> deleted_register(const VimEditorView &view,
+                                                          std::optional<VimRegister> value);
 [[nodiscard]] VimStep with_clipboard(VimStep step, std::optional<VimRegister> clipboard);
 [[nodiscard]] VimStep refused_register(const VimState &state);
 [[nodiscard]] VimStep restored_at(VimStep step, Offset restore);
@@ -282,7 +286,7 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
 [[nodiscard]] Offset visual_restore(const VimState &state, const TextBuffer &text,
                                     const Selection &selection);
 [[nodiscard]] OffsetRange removed_lines_range(const TextBuffer &text, const VimMotionRange &range);
-[[nodiscard]] VimStep removed_exactly(const VimState &state, const TextBuffer &text,
+[[nodiscard]] VimStep removed_exactly(const VimState &state, const VimEditorView &view,
                                       const VimMotionRange &range);
 // 行単位の `c` は autoindent なら 1 行目の字下げを残し（Vim の op_change の b_p_ai・#1086）、
 // 'smartindent' の印を立てる（op_change の can_si = may_do_si()・#2194）。
