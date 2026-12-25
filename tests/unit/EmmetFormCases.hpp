@@ -15,7 +15,7 @@ namespace nenenib::tests
 {
 using EmmetFormCase = std::tuple<std::string_view, nenenib::core::EmmetSyntax, std::string_view>;
 
-inline constexpr std::array<EmmetFormCase, 153> emmet_form_cases{{
+inline constexpr std::array<EmmetFormCase, 162> emmet_form_cases{{
     {"li*3.x", nenenib::core::EmmetSyntax::html,
      "<li class=\"x\">‹1›</li>\n<li class=\"x\">‹2›</li>\n<li class=\"x\">‹0›</li>"},
     {"li*3#a", nenenib::core::EmmetSyntax::html,
@@ -138,6 +138,16 @@ inline constexpr std::array<EmmetFormCase, 153> emmet_form_cases{{
     {"p{\\${lang}}", nenenib::core::EmmetSyntax::html, "<p>${lang}</p>‹0›"},
     {"p{${indentation}x}", nenenib::core::EmmetSyntax::html, "<p>\tx</p>‹0›"},
     {"p{a${newline}b}", nenenib::core::EmmetSyntax::html, "<p>\n\ta\n\tb\n</p>‹0›"},
+    {"p{${1:$}}*2", nenenib::core::EmmetSyntax::html, "<p>‹2:$›</p>\n<p>‹4:$›</p>‹0›"},
+    {"p{${1:a$@-}}*2", nenenib::core::EmmetSyntax::html, "<p>‹2:a$@-›</p>\n<p>‹4:a$@-›</p>‹0›"},
+    {"p{${1:$#}}", nenenib::core::EmmetSyntax::html, "<p>‹2:$#›</p>‹0›"},
+    {"p{${1:${lang}}}", nenenib::core::EmmetSyntax::html, "<p>‹2:${lang}›</p>‹0›"},
+    {"p{${1:a\\$#}}", nenenib::core::EmmetSyntax::html, "<p>‹2:a\\$#›</p>‹0›"},
+    {"p[t=${1:$#}]", nenenib::core::EmmetSyntax::html, "<p t=\"‹2:$#›\">‹0›</p>"},
+    {"p[t=\"${1:$}\"]*2", nenenib::core::EmmetSyntax::html,
+     "<p t=\"‹2:$›\">‹3›</p>\n<p t=\"‹5:$›\">‹0›</p>"},
+    {"p[${1:$#}=x]", nenenib::core::EmmetSyntax::html, "<p ${1:$#}=\"x\">‹0›</p>"},
+    {"p[t={${1:$#}}]", nenenib::core::EmmetSyntax::html, "<p t={‹2:$#›}>‹0›</p>"},
     {"p{$${1}}", nenenib::core::EmmetSyntax::html, "<p>01{1}</p>‹0›"},
     {"p[a=\"$${1}\"]", nenenib::core::EmmetSyntax::html, "<p a=\"01{1}\">‹0›</p>"},
     {"p.a${1}", nenenib::core::EmmetSyntax::html, "<p class=\"a1\">1</p>‹0›"},

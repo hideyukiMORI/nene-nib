@@ -174,10 +174,18 @@ using Modifier = std::tuple<std::size_t, bool, std::size_t, std::size_t>;
     return found == variables.end() ? name : found->second;
 }
 
-// mark の `${` を out に足し、次の位置を返す。数字が続くか閉じない印は跳び先か字なので `${` のまま
-// 残し、変数は値に替える。
+// mark の `${` を out に足し、次の位置を返す。跳び先は仮の値ごと字のまま写し（中の `$` `$#`
+// `${lang}` は印でない・`p{${1:$#}}` は包む文字を置いたと数えない・上流の
+// Field）、変数は値に替え、閉じない印は
+// `${` のまま残す。
 [[nodiscard]] std::size_t marked_copy(std::string_view text, std::size_t mark, std::string &out)
 {
+    if (const auto field = emmet_field_at(text, mark); field.has_value())
+    {
+        const std::size_t end = std::get<2>(field.value()) + 1;
+        out += text.substr(mark, end - mark);
+        return end;
+    }
     const std::size_t begin = mark + 2;
     const std::size_t close = emmet_closing_brace(text, begin);
     if (close == std::string_view::npos || (text[begin] >= '0' && text[begin] <= '9'))

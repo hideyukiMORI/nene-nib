@@ -177,7 +177,8 @@ void note_stop(EmmetOutput &out, std::size_t index, std::size_t begin)
                                        out.stops.size()});
 }
 
-// 跳び先を 1 つ書く。仮の値（`:` の後）を書き、番号が今までより小さければ跳び先に残す。
+// 跳び先を 1 つ書く。仮の値（`:` の後）を字のまま（逃がしも外さない・上流の
+// Field）書き、番号が今までより小さければ跳び先に残す。
 void write_field(EmmetOutput &out, std::string_view text, const EmmetField &field)
 {
     const auto [mark, number, close] = field;
@@ -185,7 +186,7 @@ void write_field(EmmetOutput &out, std::string_view text, const EmmetField &fiel
     const std::size_t begin = out.text.size();
     if (colon != std::string_view::npos && colon < close)
     {
-        out.text.append(emmet_unescaped(text.substr(colon + 1, close - colon - 1)));
+        out.text.append(text.substr(colon + 1, close - colon - 1));
     }
     const std::size_t index = out.field + number;
     if (index < out.jump_index)

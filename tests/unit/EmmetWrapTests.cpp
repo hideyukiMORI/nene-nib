@@ -113,6 +113,99 @@ void verify_wrapped_names()
     }
 }
 
+// 仮の値の中の `$#`（#2482 のレビュー M1）:
+// 字のまま残り、包む文字を置いたと数えないので、包む文字は
+// `$#` を書いていないときと同じ所へ行く。上流の出力の写し。
+void verify_wrapped_placeholders()
+{
+    using Row = std::tuple<std::string_view, std::vector<std::string>, std::string_view>;
+    const std::vector<std::string> one{"one"};
+    const std::vector<std::string> two{"one", "two"};
+    const std::array<Row, 10> rows{{
+        {"p{${1:$#}}>b", one, "<p><b>one</b></p>\u20390\u203a"},
+        {"p{${1:$#}}", one, "<p>\u20392:$#\u203aone</p>\u20390\u203a"},
+        {"p{${1:$#}}*>b", two, "<p>\n\t<b>one</b>\n</p>\n<p>\n\t<b>two</b>\n</p>\u20390\u203a"},
+        {"(p{${1:$#}}>b)*", two, "<p>\n\t<b>one</b>\n</p>\n<p>\n\t<b>two</b>\n</p>\u20390\u203a"},
+        {"p[t=\"${1:$#}\"]", one, "<p t=\"\u20392:$#\u203a\">one</p>\u20390\u203a"},
+        {"{${1:$#}}>b", one, "<b>one</b>\u20390\u203a"},
+        {"p{${1:$#} $#}>b", one, "<p><b>\u20390\u203a</b> one</p>"},
+        {"p{${1:{$#}}}", one, "<p>\u20392:{$#}\u203aone</p>\u20390\u203a"},
+        {"p{${1:${$#}}}", one, "<p>\u20392:${$#}\u203aone</p>\u20390\u203a"},
+        {"p{${lang$#}}", one, "<p>lang$#one</p>\u20390\u203a"},
+    }};
+    for (const auto &[abbreviation, lines, expected] : rows)
+    {
+        const auto expansion = core::emmet_expanded(
+            core::EmmetRequest{abbreviation, core::EmmetSyntax::html, "\t", "", "\n", lines});
+        const std::string got = expansion.has_value() ? marked(expansion.value()) : "refused";
+        if (got != expected)
+        {
+            std::cerr << abbreviation << "\n got: " << got << "\nwant: " << expected << '\n';
+        }
+        expect(got == expected, "a placeholder keeps its $# and the wrapped text goes elsewhere");
+    }
+}
+
+[[nodiscard]] bool keeps_text(std::string_view abbreviation)
+{
+    const std::vector<std::string> lines{"QaQ", "QbQ"};
+    const auto expansion = core::emmet_expanded(
+        core::EmmetRequest{abbreviation, core::EmmetSyntax::html, "\t", "", "\n", lines});
+    return expansion.has_value() && expansion.value().text.contains("QaQ") &&
+           expansion.value().text.contains("QbQ");
+}
+
+// 包む文字は、`$#` をどこに置いても出力に残る（素の形・繰り返しと組の内外・親と子の側）。消えるの
+// は、上流も書かない属性に置いたときだけ（ADR 0201 の #2431 の追補に挙げた形）。
+void verify_wrapped_text_is_kept()
+{
+    constexpr std::array<std::string_view, 27> places{
+        "p",
+        "$#",
+        "x-$#",
+        ".$#",
+        "#$#",
+        "p[$#]",
+        "p[$#=1]",
+        "p[$#.]",
+        "p[t=$#]",
+        "p[t=\"$#\"]",
+        "p[t={$#}]",
+        "p[!t=$#]",
+        "p{$#}",
+        "p{a $# b}",
+        "p{{$#}}",
+        "p{${1} $#}",
+        "p{${1:$#}}",
+        "p{${1:$#}$#}",
+        "p[t=${1:$#}]",
+        "p[t=\"${1:$#}\"]",
+        "p{${lang}}",
+        "p{${lang$#}}",
+        "p{${$#}}",
+        "p{\\$#}",
+        "p[${1:$#}=1]",
+        "a:link[href=$#]",
+        "label[for=$#]",
+    };
+    for (const std::string_view place : places)
+    {
+        const std::string form(place);
+        for (const std::string &whole :
+             {form, form + "*", form + "*2", "(" + form + ")*", "(" + form + ")*2", form + ">b",
+              "(" + form + ">input)*", "ul>" + form, "ul>li*>" + form, "{x}>" + form,
+              "{${1:$#}}>" + form, form + "+b", "b+" + form, form + "*>b*"})
+        {
+            expect(keeps_text(whole), ("the wrapped text stays in the output: " + whole).c_str());
+        }
+    }
+    for (const std::string_view dropped :
+         {"p[!$#]", "p[\"$#\"]", "p[t=$# t=1]", "p[t=$#][t]", "p#$##x"})
+    {
+        expect(!keeps_text(dropped), "upstream writes no attribute here, so the text is dropped");
+    }
+}
+
 // 包まない展開では `$#` は空（上流も text が無ければ空）。`$#` は名前の一部で、`$$#` は番号と `#`。
 void verify_placeholder_without_text()
 {
@@ -205,6 +298,8 @@ void verify_emmet_wrap()
 {
     verify_upstream_wraps();
     verify_wrapped_names();
+    verify_wrapped_placeholders();
+    verify_wrapped_text_is_kept();
     verify_placeholder_without_text();
     verify_wrap_failures();
     verify_wrap_ranges();
