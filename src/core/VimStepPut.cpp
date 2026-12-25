@@ -360,7 +360,7 @@ namespace
     VimState removing = state;
     removing.selected_register =
         side == VimPutSide::before ? register_selection_of(U'_') : std::nullopt;
-    return removed_exactly(removing, view.text, range);
+    return removed_exactly(removing, view, range);
 }
 
 // 行として貼る本文（Vim の PUT_LINE は種類を行単位に読み替える）。文字単位と矩形は末尾に改行を

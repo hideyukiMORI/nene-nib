@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 8a4ccc1c8cae51cedfa9055d5f1735d6fe8d831dacd44b0137c95f60b50427ca / 7968 fixtures
+// fixtures.json: sha256 34eea6e325a9ed2476de1190bce4e3ac9c262899dd449562a5186e6ae0505828 / 7980 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 7968> vim_fixtures{{
+constexpr std::array<VimFixture, 7980> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -7980,6 +7980,18 @@ constexpr std::array<VimFixture, 7968> vim_fixtures{{
     {"readonly-register-slash-put-ex", "one two\nthree", "/two<CR>:pu /<CR>", "one two\ntwo\nthree", 2, 1, "", "", std::nullopt},
     {"ex-sort-pattern-keeps-search-register", "a2\nb1\nx", "/x<CR>:1,2sort /[a-z]/<CR>:$pu /<CR>", "b1\na2\nx\nx", 4, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
     {"ex-sort-last-change-mark-after-pattern", "a2\nb1\nx\ny", "G:1,2sort /[a-z]/<CR>G'.", "b1\na2\nx\ny", 1, 1, "", "", std::nullopt, std::nullopt, VimChangeFixture{true, true, true}},
+    {"substitute-key-line-empty-doc", "x", "ddSX<Esc>", "X", 1, 1, "x\n", "V", std::nullopt},
+    {"no-lines-register-dd-dd", "abc", "dddd", "", 1, 1, "abc\n", "V", std::nullopt},
+    {"no-lines-register-dd-cc", "abc", "ddccX<Esc>", "X", 1, 1, "abc\n", "V", std::nullopt},
+    {"no-lines-register-dd-cc-put", "abc", "ddccX<Esc>p", "X\nabc", 2, 1, "abc\n", "V", std::nullopt},
+    {"no-lines-register-dd-x", "abc", "ddx", "", 1, 1, "abc\n", "V", std::nullopt},
+    {"no-lines-register-dd-visual-line-c", "abc", "ddVcX<Esc>", "X", 1, 1, "abc\n", "V", std::nullopt},
+    {"no-lines-register-dd-visual-d", "abc", "ddvd", "", 1, 1, "abc\n", "V", std::nullopt},
+    {"no-lines-register-dd-block-c", "abc", "dd<C-v>cX<Esc>", "X", 1, 1, "abc\n", "V", std::nullopt},
+    {"no-lines-register-dgg-counted-dd", "- ?", "1dgg1dd", "", 1, 1, "- ?\n", "V", std::nullopt},
+    {"no-lines-register-dd-yy-writes", "abc", "ddyy", "", 1, 1, "\n", "V", std::nullopt},
+    {"no-lines-register-eol-dd-dd", "a\n", "dddd", "", 1, 1, "a\n", "V", std::nullopt},
+    {"no-lines-register-eol-x-dd-writes", "a\n", "xdd", "", 1, 1, "\n", "V", std::nullopt},
 }};
 } // namespace nenenib::tests
 // clang-format on
