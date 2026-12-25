@@ -911,7 +911,7 @@ void verify_root_requests()
     expect(!view_of(controller.frame()).focused, "hiding the panel from Ex gave the focus back");
     editing.settings().fail(app::SettingsFailure::unwritable);
     const auto refused = controller.apply_frame(app::ExplorerRootChosen{path_of("E:\\other")});
-    expect(message_of(refused) == "Settings could not be saved" &&
+    expect(message_of(refused) == "設定を保存できませんでした" &&
                view_of(refused).root == std::optional{path_of("D:\\picked")},
            "a root that cannot be saved is refused and the panel keeps its root");
 }
@@ -1091,7 +1091,7 @@ void verify_resize_remembered_and_hidden()
     static_cast<void>(controller.apply_frame(resized(app::ExplorerResizing::dragged, 250)));
     editing.settings().fail(app::SettingsFailure::unwritable);
     const auto failed = controller.apply_frame(resized(app::ExplorerResizing::released, 250));
-    expect(message_of(failed) == "Settings could not be saved" && width_of(controller) == 400,
+    expect(message_of(failed) == "設定を保存できませんでした" && width_of(controller) == 400,
            "a width that cannot be written is told and the remembered width stays");
     editing.settings().fail(std::nullopt);
     const auto cleared = controller.apply_frame(resized(app::ExplorerResizing::dragged, 260));

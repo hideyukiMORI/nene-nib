@@ -1088,7 +1088,7 @@ void EditorController::accept(const PasteCommand &)
     if (!text)
     {
         state_ =
-            state_.with_command_message(core::DisplayText::parse("Clipboard unavailable").value());
+            state_.with_command_message(ui_notice(core::UiMessage::notice_clipboard_unreadable));
         return;
     }
     accept(CommandText{text.value()});
@@ -1632,7 +1632,7 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     const auto settings = saved_ex_settings(result.value());
     if (settings.has_value() && !persist_settings(settings.value()))
     {
-        reject(core::DisplayText::parse("Settings could not be saved").value());
+        reject(ui_notice(core::UiMessage::settings_unsaved));
         return core::VimRepeatFailure::refused;
     }
     apply_unsaved_ex(result.value());
@@ -1793,7 +1793,7 @@ void EditorController::run_map_request(const core::ExMapRequest &request)
     switch (request.verb)
     {
     case core::ExMapVerb::list:
-        reject(core::DisplayText::parse("Not supported: listing mappings").value());
+        reject(ui_notice(core::UiMessage::notice_map_list_unsupported));
         return;
     case core::ExMapVerb::add:
     case core::ExMapVerb::remove:
@@ -1808,7 +1808,7 @@ void EditorController::run_map_request(const core::ExMapRequest &request)
     }
     if (!persist_settings(settings.value()))
     {
-        reject(core::DisplayText::parse("Settings could not be saved").value());
+        reject(ui_notice(core::UiMessage::settings_unsaved));
     }
 }
 
@@ -1826,7 +1826,7 @@ void EditorController::answer_display_language(const core::ExDisplayLanguageRequ
         settings.ui_language = request.chosen.value();
         if (!persist_settings(settings))
         {
-            reject(core::DisplayText::parse("Settings could not be saved").value());
+            reject(ui_notice(core::UiMessage::settings_unsaved));
             return;
         }
         resolve_display_language();

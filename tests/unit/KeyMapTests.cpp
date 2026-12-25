@@ -1194,13 +1194,13 @@ void verify_ex_commands()
                editing.settings().writes() == writes,
            "an unknown key name is refused without saving");
     static_cast<void>(run_ex(controller, "nmap"));
-    expect(message_is(controller, "Not supported: listing mappings"),
+    expect(message_is(controller, "map の一覧にはまだ対応していません"),
            "the list is not offered yet");
     // 保存できなければ断って鳴らし、表に足さない（Q はまだ x にならない）。
     editing.settings().fail(application::SettingsFailure::unwritable);
     const auto rings = editing.bell().rings();
     static_cast<void>(run_ex(controller, "nnoremap Q x"));
-    expect(message_is(controller, "Settings could not be saved") && editing.bell().rings() > rings,
+    expect(message_is(controller, "設定を保存できませんでした") && editing.bell().rings() > rings,
            "a map that cannot be saved is refused with a ring");
     vim_replay(controller, "Q");
     expect(whole_vim_body(controller) == "bcdef\n", "the refused map does not apply");

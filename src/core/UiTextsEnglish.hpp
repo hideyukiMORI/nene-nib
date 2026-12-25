@@ -285,6 +285,8 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Could not print: The print dialog could not be opened"},
     {UiMessage::notice_print_render_failed, "Could not print: The page could not be drawn"},
     {UiMessage::notice_clipboard_unwritten, "Could not write to the clipboard"},
+    {UiMessage::notice_clipboard_unreadable, "Clipboard unavailable"},
+    {UiMessage::notice_map_list_unsupported, "Not supported: listing mappings"},
     {UiMessage::notice_tab_untitled, "An untitled tab has no path"},
     {UiMessage::notice_reveal_not_found,
      "The file was not found, so File Explorer could not show it"},

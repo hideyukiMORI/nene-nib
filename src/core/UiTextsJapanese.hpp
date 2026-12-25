@@ -268,6 +268,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::notice_print_dialog_failed, "印刷できませんでした: 印刷のダイアログを開けません"},
     {UiMessage::notice_print_render_failed, "印刷できませんでした: ページを描けません"},
     {UiMessage::notice_clipboard_unwritten, "クリップボードに書けませんでした"},
+    {UiMessage::notice_clipboard_unreadable, "クリップボードを読めませんでした"},
+    {UiMessage::notice_map_list_unsupported, "map の一覧にはまだ対応していません"},
     {UiMessage::notice_tab_untitled, "無題のタブにはパスがありません"},
     {UiMessage::notice_reveal_not_found,
      "ファイルが見つからないので、エクスプローラーで開けませんでした"},

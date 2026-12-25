@@ -250,6 +250,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_print_dialog_failed, "无法打印：无法打开打印对话框"},
     {UiMessage::notice_print_render_failed, "无法打印：无法绘制页面"},
     {UiMessage::notice_clipboard_unwritten, "无法写入剪贴板"},
+    {UiMessage::notice_clipboard_unreadable, "无法读取剪贴板"},
+    {UiMessage::notice_map_list_unsupported, "尚不支持列出 map 映射"},
     {UiMessage::notice_tab_untitled, "无标题的标签页没有路径"},
     {UiMessage::notice_reveal_not_found, "找不到文件，无法在文件资源管理器中显示"},
     {UiMessage::notice_reveal_failed, "无法在文件资源管理器中显示该文件"},

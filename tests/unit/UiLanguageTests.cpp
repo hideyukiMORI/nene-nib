@@ -2,6 +2,8 @@
 // 切り替え: 起動の解決（設定 × OS の観測）・`:set language=` の全値と保存・`:set language?`・断り・
 // 操作「表示言語を選ぶ」・切り替えで frame の文が変わる・本文 / undo / レジスタは変わらない・
 // port の回数・全文を英語と中国語で埋めて置き場が残らない。
+#include "CancelCommand.hpp"
+#include "ClipboardFailure.hpp"
 #include "CommandChoice.hpp"
 #include "CommandEdit.hpp"
 #include "CommandPaletteView.hpp"
@@ -21,6 +23,7 @@
 #include "OpenCommandPalette.hpp"
 #include "OpenDisplayLanguageList.hpp"
 #include "OpenOperationList.hpp"
+#include "PasteCommand.hpp"
 #include "QuantityText.hpp"
 #include "SaveQuestionText.hpp"
 #include "Scopes.hpp"
@@ -41,6 +44,7 @@
 
 #include <array>
 #include <cstddef>
+#include <expected>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -217,7 +221,7 @@ void verify_set_language_answers()
     }
     expect(editing.settings().writes() == writes, "a refused :set language= writes nothing");
     editing.settings().fail(app::SettingsIssue{app::SettingsFailure::unwritable});
-    expect(ex_message(controller, "set language=en") == "Settings could not be saved" &&
+    expect(ex_message(controller, "set language=en") == "設定を保存できませんでした" &&
                controller.display_language() == DisplayLanguage::japanese,
            "an unsaved :set language= is refused and keeps the language");
     editing.settings().fail(std::nullopt);
@@ -319,6 +323,43 @@ void verify_notices_follow_language()
                                 {core::grouped_decimal_text(100000)}) ==
                "再生を 100,000 キーで止めました（残りは捨てました）",
            "the replay notice keeps the grouped Japanese number");
+}
+
+// controller が作る断りと知らせも表の文を引く（#2496）。設定の保存の失敗・`map` の一覧の断り・
+// 入力行への貼り付けの読みの失敗を 3 言語で。
+void verify_refusals_follow_language()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    constexpr std::array<std::pair<std::string_view, DisplayLanguage>, 3> rows{
+        {{"set language=en", DisplayLanguage::english},
+         {"set language=zh-hans", DisplayLanguage::simplified_chinese},
+         {"set language=ja", DisplayLanguage::japanese}}};
+    for (const auto &[command, language] : rows)
+    {
+        static_cast<void>(ex_message(controller, std::string(command)));
+        editing.settings().fail(app::SettingsIssue{app::SettingsFailure::unwritable});
+        for (const std::string_view line : {"set fontsize=20", "nnoremap Q x", "set lsp",
+                                            "set clipboard=", "set language=system"})
+        {
+            expect(ex_message(controller, std::string(line)) ==
+                           core::ui_text(UiMessage::settings_unsaved, language) &&
+                       controller.display_language() == language,
+                   "settings that cannot be saved are told in the display language");
+        }
+        editing.settings().fail(std::nullopt);
+        expect(ex_message(controller, "nmap") ==
+                   core::ui_text(UiMessage::notice_map_list_unsupported, language),
+               "the refused map list is told in the display language");
+        editing.clipboard().hold(std::unexpected(app::ClipboardFailure::read_failed));
+        applied(controller, app::OpenCommandPalette{});
+        applied(controller, app::PasteCommand{});
+        expect(message_of(controller.frame()) ==
+                   core::ui_text(UiMessage::notice_clipboard_unreadable, language),
+               "a clipboard that cannot be read is told in the display language");
+        applied(controller, app::CancelCommand{});
+    }
 }
 
 // 切り替えは本文・undo・レジスタを変えない（決定 3・状態の値が 1 つ変わるだけ）。
@@ -466,6 +507,7 @@ void verify_ui_language_scope()
     verify_language_list();
     verify_frame_follows_language();
     verify_notices_follow_language();
+    verify_refusals_follow_language();
     verify_switch_keeps_editing();
     verify_quiet_observation();
     verify_filled_columns();
