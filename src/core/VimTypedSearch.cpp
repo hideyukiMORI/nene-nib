@@ -16,38 +16,21 @@ namespace nenenib::core
 {
 namespace
 {
-// 輪の 1 周で動く物。search は今の直前の検索、place は今までの答え、direction はこの検索の向き。
-struct Walk
-{
-    std::optional<VimSearchSnapshot> search;
-    VimTypedPlace place;
-    VimSearchDirection direction;
-};
-
 [[nodiscard]] VimSearchNotice notice_of(VimSearchNoticeKind kind, std::string_view pattern = {})
 {
     return VimSearchNotice{kind, std::string{pattern}, std::nullopt};
 }
 
-// この検索の値（向きは first）。Vim は向きを 1 つ目の検索の鍵からだけ覚える（`/foo/;?bar?` の後の
-// `n` は前へ探す・実測）。閉じる区切りか字があれば足しを置き直し、`/` だけは前の足しを使う。
+// この検索の値。閉じる区切りか字があれば足しを置き直し、`/` だけは前の足しを使う。
 [[nodiscard]] std::optional<VimSearchSnapshot>
 linked_search(const std::optional<VimSearchSnapshot> &last, const VimSearchCommand &command,
-              VimSearchDirection direction, const VimTypedRequest &request)
+              const VimTypedRequest &request)
 {
-    auto search = detail::typed_search(last, command.pattern, direction, request.letter_case);
-    if (!search.has_value())
-    {
-        return std::nullopt;
-    }
-    if (command.closed || !command.pattern.empty())
-    {
-        search = search.value().with_offset(command.offset);
-    }
-    return direction == request.direction
-               ? std::move(search)
-               : std::optional{
-                     detail::turned_search(search.value(), request.direction, request.letter_case)};
+    auto search =
+        detail::typed_search(last, command.pattern, request.direction, request.letter_case);
+    return search.has_value() && (command.closed || !command.pattern.empty())
+               ? std::optional{search.value().with_offset(command.offset)}
+               : search;
 }
 
 [[nodiscard]] bool lands_on_end(const std::optional<VimSearchOffset> &offset) noexcept
@@ -55,42 +38,82 @@ linked_search(const std::optional<VimSearchSnapshot> &last, const VimSearchComma
     return offset.has_value() && offset.value().kind == VimSearchOffsetKind::end;
 }
 
-// 検索 1 つを今の位置から流す。
-[[nodiscard]] std::expected<void, VimSearchNotice> linked(const TextBuffer &text, Walk &walk,
-                                                          const VimSearchCommand &command,
-                                                          const VimTypedRequest &request)
+// 検索 1 つを request の位置から流す。search は今の直前の検索で、見つからなくても置き直す。
+[[nodiscard]] std::expected<VimTypedPlace, VimSearchNotice>
+linked(const TextBuffer &text, std::optional<VimSearchSnapshot> &search,
+       const VimSearchCommand &command, const VimTypedRequest &request)
 {
-    const VimSearchDirection direction = walk.direction;
-    auto search = linked_search(walk.search, command, direction, request);
-    if (!search.has_value())
+    auto next = linked_search(search, command, request);
+    if (!next.has_value())
     {
         return std::unexpected(notice_of(VimSearchNoticeKind::no_previous_pattern));
     }
-    walk.search = std::move(search);
-    const VimSearchSnapshot &now = walk.search.value();
+    search = next;
+    const VimSearchSnapshot &now = next.value();
     if (!now.parsed())
     {
         return std::unexpected(VimSearchNotice{VimSearchNoticeKind::unsupported_pattern,
                                                std::string{}, now.parsed().error()});
     }
-    const auto found = vim_find_landing(text, now.parsed().value(),
-                                        VimMatchRequest{text.position_of(walk.place.at), direction,
-                                                        request.count, request.wrapscan},
-                                        now.offset());
+    const auto found =
+        vim_find_landing(text, now.parsed().value(),
+                         VimMatchRequest{text.position_of(request.from), request.direction,
+                                         request.count, request.wrapscan},
+                         now.offset());
     if (!found)
     {
         return std::unexpected(notice_of(found.error(), now.text()));
     }
-    walk.place.at = found.value().at;
-    walk.place.hit = found.value().hit;
-    walk.place.inclusive = walk.place.inclusive || lands_on_end(now.offset());
-    if (found.value().wrapped)
+    const auto wrapped = request.direction == VimSearchDirection::forward
+                             ? VimSearchNoticeKind::wrapped_to_top
+                             : VimSearchNoticeKind::wrapped_to_bottom;
+    return VimTypedPlace{found.value().at, found.value().hit, lands_on_end(now.offset()),
+                         found.value().wrapped ? std::optional{notice_of(wrapped)} : std::nullopt};
+}
+
+// 手前の検索から引き継ぐ物を足した答え。終わりの字を含むか（`e`）は 1
+// 度立つと残り、折り返しの報せは 新しい方が勝つ。
+[[nodiscard]] VimTypedPlace carried(VimTypedPlace place, const VimTypedPlace &before)
+{
+    place.inclusive = place.inclusive || before.inclusive;
+    if (!place.wrapped.has_value())
     {
-        walk.place.wrapped = notice_of(direction == VimSearchDirection::forward
-                                           ? VimSearchNoticeKind::wrapped_to_top
-                                           : VimSearchNoticeKind::wrapped_to_bottom);
+        place.wrapped = before.wrapped;
     }
-    return {};
+    return place;
+}
+
+// 連なりを端から流す。
+[[nodiscard]] VimTypedLanding chained(const TextBuffer &text,
+                                      const std::optional<VimSearchSnapshot> &last,
+                                      VimTypedRequest request)
+{
+    std::optional<VimSearchSnapshot> search = last;
+    VimTypedPlace place{request.from, request.from, false, std::nullopt};
+    while (true)
+    {
+        const VimSearchCommand command = vim_search_command(request.text, request.direction);
+        auto one = linked(text, search, command, request);
+        if (!one)
+        {
+            return VimTypedLanding{std::move(search), std::unexpected(one.error())};
+        }
+        place = carried(std::move(one).value(), place);
+        if (!command.next.has_value())
+        {
+            return VimTypedLanding{std::move(search), std::move(place)};
+        }
+        const auto next = vim_chained_direction(command.next.value());
+        if (!next.has_value())
+        {
+            return VimTypedLanding{
+                std::move(search),
+                std::unexpected(notice_of(VimSearchNoticeKind::expected_chained_search))};
+        }
+        request.from = place.at;
+        request.direction = next.value();
+        request.text = command.next.value().substr(1);
+    }
 }
 
 // 連なりの 1 つを読んだ後に見せるパターン。shown
@@ -121,35 +144,18 @@ std::optional<VimSearchDirection> vim_chained_direction(std::string_view text) n
     return text.starts_with('?') ? std::optional{VimSearchDirection::backward} : std::nullopt;
 }
 
+// Vim は向きを 1 つ目の検索の鍵からだけ覚える（`/foo/;?bar?` の後の `n` は前へ探す・実測）。
 VimTypedLanding vim_typed_landing(const TextBuffer &text,
                                   const std::optional<VimSearchSnapshot> &last,
                                   const VimTypedRequest &request)
 {
-    Walk walk{last, VimTypedPlace{request.from, request.from, false, std::nullopt},
-              request.direction};
-    std::string_view rest = request.text;
-    while (true)
+    VimTypedLanding typed = chained(text, last, request);
+    if (typed.search.has_value() && typed.search.value().direction() != request.direction)
     {
-        const VimSearchCommand command = vim_search_command(rest, walk.direction);
-        const auto one = linked(text, walk, command, request);
-        if (!one)
-        {
-            return VimTypedLanding{std::move(walk.search), std::unexpected(one.error())};
-        }
-        if (!command.next.has_value())
-        {
-            return VimTypedLanding{std::move(walk.search), std::move(walk.place)};
-        }
-        const auto next = vim_chained_direction(command.next.value());
-        if (!next.has_value())
-        {
-            return VimTypedLanding{
-                std::move(walk.search),
-                std::unexpected(notice_of(VimSearchNoticeKind::expected_chained_search))};
-        }
-        walk.direction = next.value();
-        rest = command.next.value().substr(1);
+        typed.search =
+            detail::turned_search(typed.search.value(), request.direction, request.letter_case);
     }
+    return typed;
 }
 
 std::optional<Offset> vim_typed_match(const TextBuffer &text,
