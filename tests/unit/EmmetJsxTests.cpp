@@ -71,7 +71,7 @@ using UpstreamCase = std::tuple<std::string_view, core::EmmetSyntax, std::string
 
 // jsx の形（class → className・for → htmlFor・続けた印 `..a` → styleName={styles.a}・`.{式}`
 // `#{式}`・部品の名前 `Foo.Bar`・空要素の ` />`）。真偽の印の別名（`select:d` `button:disabled`）は
-// html と同じく断る（段 1 の限界）。
+// EmmetFormCases.hpp にある。
 constexpr std::array<UpstreamCase, 91> jsx_cases{{
     {"div.foo", core::EmmetSyntax::jsx, "<div className=\"foo\">‹›</div>"},
     {"label[for=x]", core::EmmetSyntax::jsx, "<label htmlFor=\"x\">‹›</label>"},
@@ -289,9 +289,8 @@ void verify_syntax_kept_apart()
                text("label", core::EmmetSyntax::html) == "<label for=\"\"></label>" &&
                text("br", core::EmmetSyntax::html) == "<br>",
            "html keeps class, for, component names and void elements as before");
-    expect(text("select:d", core::EmmetSyntax::jsx) == "(refused)" &&
-               text("p.{a", core::EmmetSyntax::jsx) == "(refused)",
-           "jsx refuses the boolean mark and an unclosed expression like html");
+    expect(text("p.{a", core::EmmetSyntax::jsx) == "(refused)",
+           "jsx refuses an unclosed expression like html");
 }
 
 [[nodiscard]] SettingsReading with_features(std::initializer_list<std::string_view> names)

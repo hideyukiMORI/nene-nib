@@ -483,7 +483,7 @@ constexpr std::array<UpstreamCase, 19> href_cases{{
 }};
 
 // 別名の表（EmmetSnippets.cpp）の全部の名前のうち、段 1 の記法で書ける物の上流の出力（同じ道具・名
-// 前は上流の markupSnippets の並び）。値が `[disabled.]` を使う名前は refused_snippets で断る。
+// 前は上流の markupSnippets の並び）。値が `[disabled.]` を使う名前は EmmetFormCases.hpp にある。
 constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"a", core::EmmetSyntax::html, "<a href=\"‹›\"></a>"},
     {"a:blank", core::EmmetSyntax::html,
@@ -717,12 +717,6 @@ constexpr std::array<UpstreamCase, 193> snippet_cases{{
     {"cc:noie", core::EmmetSyntax::html, "<!--[if !IE]><!-->‹›<!--<![endif]-->"},
 }};
 
-// 値が段 1 に無い記法（真偽の印 `[disabled.]`）を使う別名。黙って別のタグにせず読めないで断る
-// （ADR 0201 の結果の限界）。
-constexpr std::array<std::string_view, 9> refused_snippets{
-    "select:d", "select:disabled", "btn:d",      "button:d",         "button:disabled",
-    "fst:d",    "fset:d",          "fieldset:d", "fieldset:disabled"};
-
 // 字下げ・基準の字下げ・改行を変えた上流の出力（output.indent・output.baseIndent・
 // output.newline）。
 using LayoutCase = std::tuple<std::string_view, core::EmmetSyntax, std::string_view,
@@ -904,22 +898,14 @@ void verify_failures()
            "groups nested deeper than the limit are refused as too large");
 }
 
-// 別名の表: 書ける名前は全部 snippet_cases で上流と比べ、`[disabled.]` を使う名前は読めないで断る。
+// 別名の表: 名前は全部上流と比べる（snippet_cases と、`[disabled.]` を使う 9 つは
+// EmmetFormCases.hpp）。
 void verify_snippet_table()
 {
     for (const auto &[name, syntax, expected] : snippet_cases)
     {
         expect(core::emmet_snippet(name).has_value(),
                "every upstream snippet name is in the table");
-    }
-    for (const std::string_view name : refused_snippets)
-    {
-        expect(core::emmet_snippet(name).has_value() &&
-                   failure_of(name) == core::EmmetFailure::unreadable &&
-                   failure_of(std::string("div>") + std::string(name)) ==
-                       core::EmmetFailure::unreadable,
-               "a snippet whose value uses a notation outside stage 1 is refused, not turned into "
-               "another tag");
     }
 }
 
@@ -1172,6 +1158,7 @@ void verify_emmet_contracts()
     verify_emmet_vim_key();
     verify_emmet_tab();
     verify_emmet_jsx();
+    verify_emmet_forms();
     verify_emmet_wrap();
     verify_emmet_wrap_command();
 }

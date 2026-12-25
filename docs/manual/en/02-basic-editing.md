@@ -182,6 +182,7 @@ After the expansion, the caret stops in the first empty attribute or empty tag. 
 | `ul>li*3` | Expands |
 | `<li>a` | Expands to `<li><a href=""></a>` |
 | `<p>Use a` | Expands (also in running text; **Strict Emmet Tab** below stops it) |
+| `<p>90 km/h` | Expands (words joined by `/` or `*`, such as `and/or` and `w*h`, are read as abbreviations too; **Strict Emmet Tab** below stops this in running text) |
 | `div ` (a space after it) | Indents |
 | `<div clas` | Indents (inside a tag) |
 

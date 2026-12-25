@@ -3,6 +3,7 @@
 #include "EmmetSyntax.hpp"
 
 #include <algorithm>
+#include <array>
 #include <utility>
 #include <vector>
 
@@ -83,16 +84,42 @@ using Text = std::expected<std::string, EmmetFailure>;
     return end - at + modifier_size(rest, end);
 }
 
-// 名前の文字の並び。逃がし `\x` は `x` が何でも名前に含め、`\x` のまま残す（emmet_unescaped が
-// 後で外す・`div\.x` → `div.x`）。番号 `$` の後の修飾 `@^-N`
-// も名前に含める（`li.a$@-3`）。包む文字の印
-// `$#` も名前に含める。
+// at からの名前の 1 字の長さ（名前に使えない字なら 0）。逃がし `\x` は `x` が何でも含める。
+// 番号 `$` は後の修飾 `@^-N`（`li.a$@-3`）と、包む文字の印 `$#` も含める。
+// 数字に挟まれた `/`（`.w-1/2`）と、上流が名前に使う 6 つの字（Ä Ö Ü ä ö ü）も名前の字。
+[[nodiscard]] std::size_t name_letter_size(std::string_view rest, std::size_t at) noexcept
+{
+    constexpr std::array<std::string_view, 6> umlauts{"\u00c4", "\u00d6", "\u00dc",
+                                                      "\u00e4", "\u00f6", "\u00fc"};
+    if (rest[at] == '\\')
+    {
+        return letter_size(rest, at);
+    }
+    if (rest[at] == '$')
+    {
+        return number_size(rest, at);
+    }
+    if (rest[at] == '/')
+    {
+        return at > 0 && at + 1 < rest.size() && is_digit(rest[at - 1]) && is_digit(rest[at + 1])
+                   ? 1U
+                   : 0U;
+    }
+    return is_name_character(rest[at])                          ? 1U
+           : std::ranges::contains(umlauts, rest.substr(at, 2)) ? 2U
+                                                                : 0U;
+}
+
+// 名前の文字の並び。逃がし `\x` は `\x` のまま残す（emmet_unescaped が後で外す・`div\.x` →
+// `div.x`）。
 [[nodiscard]] std::string read_name(std::string_view &rest)
 {
     std::size_t size = 0;
-    while (size < rest.size() && (rest[size] == '\\' || is_name_character(rest[size])))
+    std::size_t letter = 1;
+    while (letter > 0 && size < rest.size())
     {
-        size += rest[size] == '$' ? number_size(rest, size) : letter_size(rest, size);
+        letter = name_letter_size(rest, size);
+        size += letter;
     }
     std::string name(rest.substr(0, size));
     rest.remove_prefix(size);
@@ -172,33 +199,48 @@ using Text = std::expected<std::string, EmmetFailure>;
     return std::unexpected(EmmetFailure::unreadable);
 }
 
-// 引用符の無い値。空白か `]` で終わる。跳び先の印の `{ }` の中の文字と逃がし `\x` は値に含める。
-[[nodiscard]] std::string bare_value(std::string_view &rest)
+// at の `{` から対応する `}` までの長さ。閉じなければ終わりまで。
+[[nodiscard]] std::size_t braced_size(std::string_view rest, std::size_t at) noexcept
 {
     std::size_t depth = 0;
+    for (std::size_t end = at; end < rest.size(); end += letter_size(rest, end))
+    {
+        depth += rest[end] == '{' ? 1U : 0U;
+        depth -= rest[end] == '}' ? 1U : 0U;
+        if (depth == 0)
+        {
+            return end + 1 - at;
+        }
+    }
+    return rest.size() - at;
+}
+
+// 引用符の無い属性の名前と値の長さ（上流の literal）。空白と、stops の字と、開いていない `]` で終わ
+// る。`{ }` の中の字と、入れ子の `[ ]`（`[[a]=b]`）と、逃がし `\x` は含める。
+[[nodiscard]] std::size_t literal_size(std::string_view rest, std::string_view stops) noexcept
+{
+    std::size_t brackets = 0;
     std::size_t at = 0;
-    for (; at < rest.size(); at += letter_size(rest, at))
+    while (at < rest.size())
     {
         const char letter = rest[at];
-        if (depth == 0 && (letter == ' ' || letter == '\t' || letter == ']'))
+        if (stops.contains(letter) || (letter == ']' && brackets == 0))
         {
             break;
         }
-        depth += letter == '{' ? 1U : 0U;
-        depth -= letter == '}' && depth > 0 ? 1U : 0U;
+        brackets += static_cast<std::size_t>(letter == '[');
+        brackets -= static_cast<std::size_t>(letter == ']');
+        at += letter == '{' ? braced_size(rest, at) : letter_size(rest, at);
     }
-    std::string value(rest.substr(0, at));
-    rest.remove_prefix(at);
-    return value;
+    return at;
 }
 
-[[nodiscard]] Text attribute_value(std::string_view &rest)
+[[nodiscard]] std::string bare_value(std::string_view &rest)
 {
-    if (!rest.empty() && (rest.front() == '"' || rest.front() == '\''))
-    {
-        return quoted_value(rest);
-    }
-    return bare_value(rest);
+    const std::size_t size = literal_size(rest, " \t");
+    std::string value(rest.substr(0, size));
+    rest.remove_prefix(size);
+    return value;
 }
 
 // `{` で始まる値（上流の valueType `expression`・どの出力の形でも `{ }` で書く）。頭の `{` と、終
@@ -215,74 +257,77 @@ void read_expression(std::string_view &rest, EmmetAttribute &read)
     read.expression = true;
 }
 
-// 属性の名前の長さと、最後の字の位置。空白・`=`・`]` で終わり、逃がし `\x` は名前に含める。
-using NameExtent = std::pair<std::size_t, std::size_t>;
-
-[[nodiscard]] NameExtent attribute_name_extent(std::string_view rest) noexcept
+// `=` の後の値。引用符か `{` か、そのままの字で、何も書いていなければ値なし（出力では跳び先）。
+[[nodiscard]] Step attribute_value(std::string_view &rest, EmmetAttribute &read)
 {
-    constexpr std::string_view stops = " \t=]";
-    std::size_t size = 0;
-    std::size_t last = 0;
-    while (size < rest.size() && stops.find(rest[size]) == std::string_view::npos)
+    if (rest.starts_with('{'))
     {
-        last = size;
-        size += letter_size(rest, size);
+        read_expression(rest, read);
+        return {};
     }
-    return NameExtent{size, last};
+    if (rest.starts_with('"') || rest.starts_with('\''))
+    {
+        read.quoted = true;
+        return quoted_value(rest).transform([&read](std::string value)
+                                            { read.value = std::move(value); });
+    }
+    std::string value = bare_value(rest);
+    read.value = value.empty() ? std::nullopt : std::optional{std::move(value)};
+    return {};
 }
 
-// `[` の中の 1 つの属性（`name` か `name=value`）。名前の終わりの逃がしていない `.`（上流の真偽の属
-// 性の印 `[disabled.]`）は段 1 に無い記法なので読めない（別名の表の `select:d` なども同じく断る）。
+// `[` の中の 1 つの属性（`name` か `name=value`）。引用符だけの値（`["a"]`）は名前の無い属性。
+// 名前の印 `!` `.` は番号を置いた後に外す（emmet_resolved）。
 [[nodiscard]] std::expected<EmmetAttribute, EmmetFailure> attribute(std::string_view &rest)
 {
-    const auto [size, last] = attribute_name_extent(rest);
-    if (size == 0 || (size == last + 1 && rest[last] == '.'))
+    EmmetAttribute read;
+    if (rest.starts_with('"') || rest.starts_with('\''))
+    {
+        return attribute_value(rest, read).transform([&read] { return std::move(read); });
+    }
+    const std::size_t size = literal_size(rest, " \t=");
+    if (size == 0)
     {
         return std::unexpected(EmmetFailure::unreadable);
     }
-    EmmetAttribute read{std::string(rest.substr(0, size)), std::nullopt, false, false};
+    read.name = rest.substr(0, size);
     rest.remove_prefix(size);
     if (!consumed(rest, '='))
     {
         return read;
     }
-    if (rest.starts_with('{'))
-    {
-        read_expression(rest, read);
-        return read;
-    }
-    auto value = attribute_value(rest);
-    if (!value.has_value())
-    {
-        return std::unexpected(value.error());
-    }
-    read.value = std::move(value).value();
-    return read;
+    return attribute_value(rest, read).transform([&read] { return std::move(read); });
 }
 
-// `[` の後から `]` までの属性の並び。空白で区切る。閉じなければ読めない。
+void skip_blanks(std::string_view &rest) noexcept
+{
+    rest.remove_prefix(std::min(rest.find_first_not_of(" \t"), rest.size()));
+}
+
+// `[` の後から `]` までの属性の並び。空白で区切る。閉じなければ読めない。何も書いていない `[]` は
+// 名前の無い属性を 1 つ置く（`[]` は `<div>`・上流は属性の空の列を持つ）。
 [[nodiscard]] Step attribute_list(std::string_view &rest, std::vector<EmmetAttribute> &into)
 {
-    while (true)
+    skip_blanks(rest);
+    while (!rest.empty() && rest.front() != ']')
     {
-        while (consumed(rest, ' ') || consumed(rest, '\t'))
-        {
-        }
-        if (rest.empty())
-        {
-            return std::unexpected(EmmetFailure::unreadable);
-        }
-        if (consumed(rest, ']'))
-        {
-            return {};
-        }
         auto read = attribute(rest);
         if (!read.has_value())
         {
             return std::unexpected(read.error());
         }
         into.push_back(std::move(read).value());
+        skip_blanks(rest);
     }
+    if (!consumed(rest, ']'))
+    {
+        return std::unexpected(EmmetFailure::unreadable);
+    }
+    if (into.empty())
+    {
+        into.emplace_back();
+    }
+    return {};
 }
 
 [[nodiscard]] Step text_part(std::string_view &rest, EmmetNode &node)
@@ -322,29 +367,6 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     return {};
 }
 
-// 名前の後の 1 つの部分（`#id` `.class` `[...]` `{...}`）。読んだら true、部分でなければ false。
-[[nodiscard]] std::expected<bool, EmmetFailure> item_part(std::string_view &rest, EmmetNode &node,
-                                                          bool jsx)
-{
-    if (consumed(rest, '#'))
-    {
-        return short_attribute(rest, node, '#', jsx).transform([] { return true; });
-    }
-    if (consumed(rest, '.'))
-    {
-        return short_attribute(rest, node, '.', jsx).transform([] { return true; });
-    }
-    if (consumed(rest, '['))
-    {
-        return attribute_list(rest, node.attributes).transform([] { return true; });
-    }
-    if (consumed(rest, '{'))
-    {
-        return text_part(rest, node).transform([] { return true; });
-    }
-    return false;
-}
-
 // `*` の後の数。数の無い `*` と `*0` は 1 回（上流と同じ）。上限を越えれば too_large。
 [[nodiscard]] std::expected<std::size_t, EmmetFailure> repeat_count(std::string_view &rest)
 {
@@ -361,22 +383,62 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     return std::max<std::size_t>(count, 1U);
 }
 
-// 回数 `*N` と閉じる印 `/`。
-[[nodiscard]] Step repeat_and_close(std::string_view &rest, EmmetNode &node)
+// `*` の後の回数を節に書く。
+[[nodiscard]] Step repeat_part(std::string_view &rest, EmmetNode &node)
 {
-    if (consumed(rest, '*'))
-    {
-        const bool digits = !rest.empty() && is_digit(rest.front());
-        const auto count = repeat_count(rest);
-        if (!count.has_value())
+    const bool digits = !rest.empty() && is_digit(rest.front());
+    return repeat_count(rest).transform(
+        [&node, digits](std::size_t count)
         {
-            return std::unexpected(count.error());
-        }
-        node.repeat = count.value();
-        node.implicit = !digits;
-        node.counted = true;
+            node.repeat = count;
+            node.implicit = !digits;
+            node.counted = true;
+        });
+}
+
+// まだ何も書いていない要素か。
+[[nodiscard]] bool unwritten(const EmmetNode &node) noexcept
+{
+    return node.name.empty() && node.attributes.empty() && !node.text.has_value();
+}
+
+// 名前の後の 1 つの部分（`#id` `.class` `[...]` `{...}` と、何かの後の回数 `*N`）。
+// 読んだら true、部分でなければ false。
+// 2 つ目の文字と回数は部分でない（文字は隣の節・上流の element）。
+[[nodiscard]] std::expected<bool, EmmetFailure> item_part(std::string_view &rest, EmmetNode &node,
+                                                          bool jsx)
+{
+    if (consumed(rest, '#'))
+    {
+        return short_attribute(rest, node, '#', jsx).transform([] { return true; });
     }
+    if (consumed(rest, '.'))
+    {
+        return short_attribute(rest, node, '.', jsx).transform([] { return true; });
+    }
+    if (consumed(rest, '['))
+    {
+        return attribute_list(rest, node.attributes).transform([] { return true; });
+    }
+    if (!node.text.has_value() && consumed(rest, '{'))
+    {
+        return text_part(rest, node).transform([] { return true; });
+    }
+    if (!node.counted && !unwritten(node) && consumed(rest, '*'))
+    {
+        return repeat_part(rest, node).transform([] { return true; });
+    }
+    return false;
+}
+
+// 閉じる印 `/` と、その後の回数（`br/*3`）。
+[[nodiscard]] Step close_part(std::string_view &rest, EmmetNode &node)
+{
     node.self_closing = consumed(rest, '/');
+    if (node.self_closing && !node.counted && consumed(rest, '*'))
+    {
+        return repeat_part(rest, node);
+    }
     return {};
 }
 
@@ -384,25 +446,16 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
 {
     EmmetNode node;
     node.name = element_name(rest, jsx);
-    bool any = !node.name.empty();
-    while (true)
+    auto part = item_part(rest, node, jsx);
+    while (part.has_value() && part.value())
     {
-        const auto part = item_part(rest, node, jsx);
-        if (!part.has_value())
-        {
-            return std::unexpected(part.error());
-        }
-        if (!part.value())
-        {
-            break;
-        }
-        any = true;
+        part = item_part(rest, node, jsx);
     }
-    if (!any)
+    if (!part.has_value() || unwritten(node))
     {
-        return std::unexpected(EmmetFailure::unreadable);
+        return std::unexpected(part.has_value() ? EmmetFailure::unreadable : part.error());
     }
-    return repeat_and_close(rest, node).transform([&node] { return std::move(node); });
+    return close_part(rest, node).transform([&node] { return std::move(node); });
 }
 
 [[nodiscard]] Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth, bool jsx);
@@ -421,14 +474,18 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
     {
         return std::unexpected(inner.error());
     }
-    static_cast<void>(consumed(rest, ')'));
-    return repeat_and_close(rest, group).transform([&group] { return std::move(group); });
+    if (!consumed(rest, ')') || !consumed(rest, '*'))
+    {
+        return group;
+    }
+    return repeat_part(rest, group).transform([&group] { return std::move(group); });
 }
 
 // 要素の後の演算子。続きを読むなら true、列の終わりなら false。`>` は今の要素を親にし、`^` は 1 つ
-// につき 1 段上る（根より上へは上らない）。
-[[nodiscard]] std::expected<bool, EmmetFailure>
-operator_step(std::string_view &rest, std::vector<EmmetNode *> &contexts, EmmetNode *last)
+// につき 1 段上る（根より上へは上らない）。演算子が無ければ、次の要素は隣（`p{a}{b}` `br/p`・上流の
+// statements）。
+[[nodiscard]] bool operator_step(std::string_view &rest, std::vector<EmmetNode *> &contexts,
+                                 EmmetNode *last)
 {
     if (at_end(rest))
     {
@@ -442,10 +499,6 @@ operator_step(std::string_view &rest, std::vector<EmmetNode *> &contexts, EmmetN
     if (consumed(rest, '+'))
     {
         return !at_end(rest);
-    }
-    if (rest.front() != '^')
-    {
-        return std::unexpected(EmmetFailure::unreadable);
     }
     while (consumed(rest, '^'))
     {
@@ -475,12 +528,7 @@ Step sequence(std::string_view &rest, EmmetNode &root, std::size_t depth, bool j
         }
         EmmetNode &parent = *contexts.back();
         parent.children.push_back(std::move(read).value());
-        const auto more = operator_step(rest, contexts, &parent.children.back());
-        if (!more.has_value())
-        {
-            return std::unexpected(more.error());
-        }
-        if (!more.value())
+        if (!operator_step(rest, contexts, &parent.children.back()))
         {
             return {};
         }

@@ -11,9 +11,7 @@ namespace
 {
 // 値は上流の emmet（emmetio/emmet 2.4.11・MIT）の markup の snippets（html.json）の全部の行を、上流
 // の並びのまま写した（ADR 0201 の決定 2・上流の 155 鍵 → 名前 202）。`a|b` の別名は 1 行ずつに開
-// き、変数 `${lang}` `${charset}` は上流の既定の値（en・UTF-8）に置いた。真偽の印 `[disabled.]` を
-// 使う 9 つ（select:d・btn:d・fieldset:d など）は段 1 に無い記法なので、引くと展開の全体を読めない
-// で断る（ADR 0201 の結果の限界）。
+// き、変数 `${lang}` `${charset}` は上流の既定の値（en・UTF-8）に置いた。
 constexpr std::array snippets{
     EmmetSnippet{"a", "a[href]"},
     EmmetSnippet{"a:blank", "a[href='http://${0}' target='_blank' rel='noopener noreferrer']"},
