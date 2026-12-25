@@ -466,7 +466,7 @@ void EditorController::outdate_autosave(AutosaveId id)
     const auto found = autosave_ledger_.find(id);
     if (found != autosave_ledger_.end())
     {
-        found->second = std::numeric_limits<std::size_t>::max();
+        found->second.revision = std::numeric_limits<std::size_t>::max();
     }
 }
 

@@ -14,6 +14,7 @@
 #include "Appearance.hpp"
 #include "AutosaveId.hpp"
 #include "AutosaveLedger.hpp"
+#include "AutosaveMark.hpp"
 #include "AutosavePlan.hpp"
 #include "AutosaveStep.hpp"
 #include "Column.hpp"
@@ -26,6 +27,7 @@
 #include "EditorState.hpp"
 #include "EndSession.hpp"
 #include "FilePath.hpp"
+#include "LineEnding.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "SaveState.hpp"
@@ -60,6 +62,7 @@ namespace app = nenenib::application;
 namespace core = nenenib::core;
 using app::AutosaveId;
 using app::AutosaveLedger;
+using app::AutosaveMark;
 using app::AutosaveStep;
 using app::EditorState;
 
@@ -67,14 +70,14 @@ using Random = std::mt19937_64;
 using Plan = std::vector<std::pair<AutosaveId, AutosaveStep>>;
 // 操作の 1 つ: 表 operations の行の番号と引数。
 using Operation = std::pair<std::size_t, std::size_t>;
-// 帳面の 1 行の作り方: 的（帯の位置か、tab_limit 以上なら残骸の番号）・形（今の改訂・違う改訂・
-// 任意の値）・添える値。
+// 帳面の 1 行の作り方: 的（帯の位置か、tab_limit 以上なら残骸の番号）・形（今の印・違う改訂・
+// 任意の値・同じ改訂で違う文字コード）・添える値。
 using LedgerRecipe = std::array<std::size_t, 3>;
 using Case = std::pair<std::vector<Operation>, std::vector<LedgerRecipe>>;
 // 作った状態と、模型が数えた帯の順の退避番号と、次に振られるはずの番号。
 using Built = std::pair<EditorState, std::pair<std::vector<AutosaveId>, std::uint64_t>>;
-// 読み込み済みのタブの値（未保存か・改訂番号）。まだ読んでいないタブは値なし。
-using TabValue = std::optional<std::pair<bool, std::size_t>>;
+// 読み込み済みのタブの値（未保存か・退避の印）。まだ読んでいないタブは値なし。
+using TabValue = std::optional<std::pair<bool, AutosaveMark>>;
 using Check = std::string_view (*)(const Case &);
 
 // Debug で 1 秒以内に収まる回数（#930）。50 倍の走りは rounds を 50 にして手元で回し、commit
@@ -86,6 +89,7 @@ constexpr std::size_t ledger_limit = 12U;
 constexpr std::size_t tab_limit = 16U;
 constexpr std::size_t ledger_exact = 0U;
 constexpr std::size_t ledger_shifted = 1U;
+constexpr std::size_t ledger_recoded = 3U;
 
 [[nodiscard]] std::size_t below(Random &random, std::size_t bound)
 {
@@ -142,6 +146,19 @@ void save(Built &built, std::size_t)
         app::Document{sample_path(), core::TextEncoding::utf8, built.first.history().position()});
 }
 
+// 本文に触れずに保存の形だけを選び直す（追補 #1704）。
+void choose_form(Built &built, std::size_t argument)
+{
+    const app::Document &document = built.first.document();
+    built.first = built.first.with_document(
+        argument % 2U == 0U
+            ? app::with_encoding(document, argument % 4U == 0U ? core::TextEncoding::utf8
+                                                               : core::TextEncoding::shift_jis)
+            : app::with_line_ending(document, built.first.line_ending(),
+                                    argument % 4U == 1U ? core::LineEnding::lf
+                                                        : core::LineEnding::crlf));
+}
+
 // 新しいタブはアクティブの右に入り、次の番号を取る。
 void open_new(Built &built, std::size_t)
 {
@@ -186,9 +203,9 @@ void close(Built &built, std::size_t argument)
 
 using Apply = void (*)(Built &, std::size_t);
 // 打鍵を多めにして、まとめた打鍵と undo の後の別の編集で位置が同じ値に戻る組を作る。
-constexpr std::array<Apply, 12> operations{
-    type_coalesced, type_coalesced, type_separated, type_separated, undo,      redo,
-    save,           open_new,       open_new,       restore,        switch_to, close,
+constexpr std::array<Apply, 13> operations{
+    type_coalesced, type_coalesced, type_separated, type_separated, undo,  redo,        save,
+    open_new,       open_new,       restore,        switch_to,      close, choose_form,
 };
 
 [[nodiscard]] Built built_of(const std::vector<Operation> &steps)
@@ -201,11 +218,19 @@ constexpr std::array<Apply, 12> operations{
     return built;
 }
 
+// 未保存か（save_state_of の写し: 本文の位置か、保存した時点の形のどちらかが違う）。
+[[nodiscard]] bool unsaved_of(const app::Document &document, std::size_t position)
+{
+    const auto &saved = document.saved_position;
+    return !saved.has_value() || saved.value() != position || document.saved_encoding.has_value() ||
+           document.saved_line_ending.has_value();
+}
+
 [[nodiscard]] TabValue value_of(const std::shared_ptr<const app::DocumentState> &tab)
 {
-    const auto &saved = tab->document.saved_position;
-    const bool unsaved = !saved.has_value() || saved.value() != tab->history.content_position();
-    return std::pair{unsaved, tab->history.revision()};
+    return std::pair{
+        unsaved_of(tab->document, tab->history.content_position()),
+        app::autosave_mark_of(tab->document, tab->text.line_ending(), tab->history.revision())};
 }
 
 [[nodiscard]] TabValue value_of(const std::shared_ptr<const app::UnloadedDocument> &)
@@ -221,10 +246,10 @@ constexpr std::array<Apply, 12> operations{
     {
         if (position == state.active_tab())
         {
-            const auto &saved = state.document().saved_position;
-            const bool unsaved =
-                !saved.has_value() || saved.value() != state.history().content_position();
-            values.emplace_back(std::pair{unsaved, state.history().revision()});
+            values.emplace_back(
+                std::pair{unsaved_of(state.document(), state.history().content_position()),
+                          app::autosave_mark_of(state.document(), state.line_ending(),
+                                                state.history().revision())});
             continue;
         }
         const std::size_t parked = position < state.active_tab() ? position : position - 1;
@@ -234,9 +259,27 @@ constexpr std::array<Apply, 12> operations{
     return values;
 }
 
-[[nodiscard]] std::size_t revision_or_zero(const TabValue &value)
+// タブの今の印（値の無いタブは改訂番号 0 の UTF-8・LF）。
+[[nodiscard]] AutosaveMark mark_or_zero(const TabValue &value)
 {
-    return value.has_value() ? value.value().second : 0U;
+    return value.has_value() ? value.value().second
+                             : AutosaveMark{0U, core::TextEncoding::utf8, core::LineEnding::lf};
+}
+
+// 帳面の 1 行の作り方の「形」を、タブの今の印 now に当てる。
+[[nodiscard]] AutosaveMark recipe_mark(AutosaveMark now, std::size_t form, std::size_t extra)
+{
+    if (form == ledger_exact)
+    {
+        return now;
+    }
+    if (form == ledger_recoded)
+    {
+        now.encoding = core::TextEncoding::utf16_be;
+        return now;
+    }
+    now.revision = form == ledger_shifted ? now.revision + 1U + extra : extra;
+    return now;
 }
 
 [[nodiscard]] AutosaveLedger ledger_of(const EditorState &state,
@@ -249,14 +292,13 @@ constexpr std::array<Apply, 12> operations{
     {
         if (target >= tab_limit)
         {
-            ledger.insert_or_assign(AutosaveId{target}, extra);
+            ledger.insert_or_assign(AutosaveId{target},
+                                    recipe_mark(mark_or_zero(std::nullopt), form, extra));
             continue;
         }
         const std::size_t position = target % ids.size();
-        const std::size_t now = revision_or_zero(values.at(position));
-        const std::size_t stored =
-            form == ledger_exact ? now : (form == ledger_shifted ? now + 1U + extra : extra);
-        ledger.insert_or_assign(ids.at(position), stored);
+        ledger.insert_or_assign(ids.at(position),
+                                recipe_mark(mark_or_zero(values.at(position)), form, extra));
     }
     return ledger;
 }
@@ -274,12 +316,13 @@ constexpr std::array<Apply, 12> operations{
     return std::nullopt;
 }
 
-// 帯の番号 id のタブの今の改訂番号（帯に無ければ 0）。
-[[nodiscard]] std::size_t revision_in(const EditorState &state, const std::vector<TabValue> &values,
-                                      AutosaveId id)
+// 帯の番号 id のタブの今の印（帯に無ければ改訂番号 0）。
+[[nodiscard]] AutosaveMark mark_in(const EditorState &state, const std::vector<TabValue> &values,
+                                   AutosaveId id)
 {
     const auto position = position_of(state, id);
-    return position.has_value() ? revision_or_zero(values.at(position.value())) : 0U;
+    return position.has_value() ? mark_or_zero(values.at(position.value()))
+                                : mark_or_zero(std::nullopt);
 }
 
 // 帳面を計画どおりに直す（EditorController::autosave_now の写し）。
@@ -292,7 +335,7 @@ constexpr std::array<Apply, 12> operations{
         switch (step)
         {
         case AutosaveStep::store:
-            ledger.insert_or_assign(id, revision_in(state, values, id));
+            ledger.insert_or_assign(id, mark_in(state, values, id));
             break;
         case AutosaveStep::discard:
             ledger.erase(id);
@@ -343,7 +386,7 @@ constexpr std::array<Apply, 12> operations{
                                                       : "the plan leaves out a tab of the band";
 }
 
-// 不変量 2 の store の側: 読み込み済み・未保存・帳面の改訂と違う、の 3 つが揃うときだけ書く。
+// 不変量 2 の store の側: 読み込み済み・未保存・帳面の印と違う、の 3 つが揃うときだけ書く。
 [[nodiscard]] bool storable(const TabValue &value, const AutosaveLedger &ledger, AutosaveId id)
 {
     if (!value.has_value() || !value.value().first)
@@ -351,7 +394,7 @@ constexpr std::array<Apply, 12> operations{
         return false;
     }
     const auto found = ledger.find(id);
-    return found == ledger.end() || found->second != value.value().second;
+    return found == ledger.end() || !(found->second == value.value().second);
 }
 
 // 不変量 2 の表: 書くのは storable なタブだけで、それ以外は（未保存で変わっていないタブを除き）
@@ -468,7 +511,7 @@ constexpr std::array<Apply, 12> operations{
         // 的の 4 分の 1 は残骸（閉じたタブの番号と、振られていない番号の両方に当たる）。
         const std::size_t target =
             below(random, 4U) == 0U ? below(random, 64U) : below(random, 16U);
-        input.second.push_back({target, below(random, 3U), below(random, 8U)});
+        input.second.push_back({target, below(random, 4U), below(random, 8U)});
     }
     return input;
 }
@@ -611,6 +654,9 @@ void verify_known_cases()
     const Case branched{{{2U, 0U}, {4U, 0U}, {2U, 0U}}, {{0U, ledger_shifted, 0U}}};
     expect(plan_violation(branched).empty(),
            "another edit after undo at the same position is planned by revision");
+    const Case recoded{{{2U, 0U}, {12U, 2U}}, {{0U, ledger_recoded, 0U}}};
+    expect(plan_violation(recoded).empty(),
+           "another save form at the same revision is planned by the mark");
     const Case closed{{{7U, 0U}, {2U, 0U}, {11U, 1U}}, {{17U, 0U, 3U}, {1U, ledger_exact, 0U}}};
     expect(plan_violation(closed).empty(), "the remnant of a closed tab is discarded once");
     const Case unread{{{9U, 0U}}, {{1U, ledger_exact, 0U}}};

@@ -4,6 +4,7 @@
 #include "AutosaveForm.hpp"
 #include "AutosaveId.hpp"
 #include "AutosaveLedger.hpp"
+#include "AutosaveMark.hpp"
 #include "AutosavePlan.hpp"
 #include "AutosaveRemnant.hpp"
 #include "AutosaveSnapshot.hpp"
@@ -142,6 +143,12 @@ using Plan = std::vector<std::pair<AutosaveId, AutosaveStep>>;
                           path, core::TextEncoding::utf8, core::SaveState::saved, std::nullopt}};
 }
 
+// アクティブな文書を今の形で退避したときの印。
+[[nodiscard]] app::AutosaveMark mark_of(const EditorState &state)
+{
+    return app::autosave_mark_of(state.document(), state.line_ending(), state.history().revision());
+}
+
 // 決定 2 の表（読み込み済みのアクティブ）。
 void verify_plan_active()
 {
@@ -149,7 +156,7 @@ void verify_plan_active()
     expect(planned(clean, {}) == "0k", "an untouched tab without a remnant is kept");
     const EditorState once = typed(clean, core::EditBoundary::coalesce);
     expect(planned(once, {}) == "0s", "an unsaved tab never stored is stored");
-    const AutosaveLedger stored{{AutosaveId{0}, once.history().revision()}};
+    const AutosaveLedger stored{{AutosaveId{0}, mark_of(once)}};
     expect(planned(once, stored) == "0k", "an unsaved tab unchanged since its store is kept");
     const EditorState folded = typed(once, core::EditBoundary::coalesce);
     expect(folded.history().position() == once.history().position() &&
@@ -172,11 +179,11 @@ void verify_plan_tabs()
     expect(two.autosave_ids().size() == 2 && two.autosave_ids().at(1) == AutosaveId{1},
            "a new tab takes the next number");
     expect(planned(two, {}) == "0s 1k", "an unsaved parked tab is stored like the active one");
-    const AutosaveLedger closed{{AutosaveId{7}, 3}};
+    const AutosaveLedger closed{{AutosaveId{7}, mark_of(two)}};
     expect(planned(two, closed) == "0s 1k 7d", "a remnant of a closed tab is discarded");
     const EditorState restored = fresh().with_restored({unloaded()});
     expect(planned(restored, {}) == "0k 1k", "a tab not read yet is kept");
-    expect(planned(restored, AutosaveLedger{{AutosaveId{1}, 0}}) == "0k 1d",
+    expect(planned(restored, AutosaveLedger{{AutosaveId{1}, mark_of(restored)}}) == "0k 1d",
            "a tab not read yet with a remnant is discarded");
     const EditorState reopened = two.with_closed(1).with_new_tab();
     expect(reopened.autosave_ids().size() == 2 && reopened.autosave_ids().at(1) == AutosaveId{2},
@@ -902,6 +909,48 @@ void verify_chosen_form_restored()
            "a UTF-8 BOM CRLF document is stored without the BOM and comes back with both");
 }
 
+// 頼んだ退避の数を、合図の後に数える。
+[[nodiscard]] std::size_t stores_after_tick(Editing &editing)
+{
+    applied(editing.controller(), app::AutosaveTick{});
+    return editing.autosave().stored().size();
+}
+
+// 形だけを選び直した文書は次の合図で 1 回だけ書き直す（追補 #1704）。本文に触れない移動と、合図の
+// 間に元の形へ戻した選び直しでは書き直さない。脇のタブも同じ印で比べる。
+void verify_chosen_form_stored_again()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    applied(controller, app::VisibleLines{10});
+    applied(controller, app::InsertText{"ab"});
+    expect(stores_after_tick(editing) == 1, "the unsaved body is stored once");
+    const core::LineEnding body = controller.text().line_ending();
+    const core::LineEnding other =
+        body == core::LineEnding::lf ? core::LineEnding::crlf : core::LineEnding::lf;
+    applied(controller, app::SelectDocumentFormat{core::TextEncoding::shift_jis});
+    expect(stores_after_tick(editing) == 2 &&
+               editing.autosave().stored().back().form.encoding == core::TextEncoding::shift_jis &&
+               bytes_of(editing.autosave().stored().back()) == "ab",
+           "a chosen encoding alone is stored again with the new form");
+    applied(controller, app::SelectDocumentFormat{other});
+    expect(stores_after_tick(editing) == 3 &&
+               editing.autosave().stored().back().form.save == std::optional{other},
+           "a chosen line ending alone is stored again with the new form");
+    applied(controller, app::MoveCaret{core::CaretMotion::previous_character,
+                                       core::SelectionAnchoring::collapse});
+    expect(stores_after_tick(editing) == 3, "a tick with the same form stores nothing");
+    applied(controller, app::SelectDocumentFormat{body});
+    applied(controller, app::SelectDocumentFormat{other});
+    expect(stores_after_tick(editing) == 3, "a form chosen back before the tick stores nothing");
+    applied(controller, app::SelectDocumentFormat{core::TextEncoding::utf8});
+    applied(controller, app::NewTab{});
+    expect(stores_after_tick(editing) == 4 &&
+               editing.autosave().stored().back().id == AutosaveId{0},
+           "a parked tab whose form changed is stored again");
+    expect(stores_after_tick(editing) == 4, "a parked tab with the same form stores nothing");
+}
+
 // 形のある退避の本文が UTF-8 として読めなければ、壊れた退避として知らせて飛ばす（決定 2）。
 void verify_formed_remnant_not_utf8()
 {
@@ -945,6 +994,7 @@ void verify_autosave_contracts()
     verify_sjis_unencodable_stored();
     verify_lf_without_newline_keeps_lf();
     verify_chosen_form_restored();
+    verify_chosen_form_stored_again();
     verify_formed_remnant_not_utf8();
 }
 
