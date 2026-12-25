@@ -80,6 +80,7 @@ bool affects_look(const EditorSettings &before, const EditorSettings &after)
     drawn.pane_resize_step = before.pane_resize_step;
     drawn.pane_resize_step_vim = before.pane_resize_step_vim;
     drawn.indent = before.indent;
+    drawn.indent.tab_stop = after.indent.tab_stop;
     drawn.whichwrap = before.whichwrap;
     drawn.clipboard_unnamed = before.clipboard_unnamed;
     drawn.vim_keys = before.vim_keys;

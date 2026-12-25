@@ -299,9 +299,10 @@ void verify_v9_values_carried()
     asked.vim_keys = core::VimKeysChoice::ask;
     auto wider = settings;
     wider.indent.tab_stop = core::TabStop::of(4).value_or(core::TabStop::standard());
-    expect(!core::same_settings(settings, asked) && !core::same_settings(settings, wider) &&
-               !core::affects_look(settings, asked),
-           "the v9 values count as changes and the answer alone draws nothing new");
+    expect(
+        !core::same_settings(settings, asked) && !core::same_settings(settings, wider) &&
+            !core::affects_look(settings, asked) && core::affects_look(settings, wider),
+        "the v9 values count as changes, tabstop is drawn and the answer alone draws nothing new");
 }
 
 void verify_ex_evaluation()

@@ -113,6 +113,23 @@ void verify_behaviour_values()
            "values that only change behaviour are adopted without a repaint");
 }
 
+// Tab の幅は本文の絵に効くので、違うのが ts
+// だけでも描き直す。ほかの字下げの値だけなら描き直さない。
+void verify_tab_stop_value()
+{
+    Editing wider;
+    wider.nibrc().serve("set ts=2\n");
+    const auto drawn = wider.controller().apply(app::ReadNibrc{});
+    expect(drawn.repaint && drawn.settings.indent.tab_stop.columns() == 2 &&
+               wider.settings().writes() == 0,
+           "tabstop alone is adopted with one repaint");
+    Editing shifted;
+    shifted.nibrc().serve("set sw=2 et\n");
+    const auto kept = shifted.controller().apply(app::ReadNibrc{});
+    expect(!kept.repaint && kept.settings.indent.shift_width == 2,
+           "the other indent values alone are adopted without a repaint");
+}
+
 // 窓の記憶（hlsearch）は Vim の状態へ写し、強調は絵に効くので描き直す。
 void verify_window_values()
 {
@@ -264,6 +281,7 @@ void verify_nibrc_startup_contracts()
     verify_skipped_lines();
     verify_single_error_text();
     verify_behaviour_values();
+    verify_tab_stop_value();
     verify_window_values();
     verify_unread_files();
     verify_window_memory_line();
