@@ -8279,6 +8279,8 @@
   {"name":"search-offset-end-empty-line-delete-backward","text":"ab\n\nx","keys":"yljd?^$?e<CR>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
   {"name":"search-offset-end-empty-line-delete-n","text":"ab\n\nx","keys":"/^$/e<CR>ylgglyljdn","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
   {"name":"search-offset-end-empty-document-change","text":"ab","keys":"ddc/$/e<CR>Q<Esc>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"search-offset-end-empty-match-on-combining","text":"xé","keys":"$?o*?e-<CR>ix<Esc>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"search-offset-start-empty-match-on-combining","text":"xé","keys":"$?o*?s-1<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
   {"name":"search-offset-end-empty-line-yank","text":"ab\n\nx","keys":"yljy/^$/e<CR>","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
   {"name":"search-offset-end-empty-backward-count","text":"oob oob\naa\n\nb","keys":"7?o*?e<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
   {"name":"search-offset-end-empty-backward-large-count","text":"oob oob\naa\n\nb","keys":"100?o*?e<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},

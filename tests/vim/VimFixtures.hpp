@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 e1c5b4659727ae9fa24ab7f101542147f081384c05f60a06d410fce93aa369ea / 8337 fixtures
+// fixtures.json: sha256 daf363fd56eb2e8fbb0c2af05bc11693a6795ec95f2adaeb4a45c2377b893d2b / 8339 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 8337> vim_fixtures{{
+constexpr std::array<VimFixture, 8339> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -8292,6 +8292,8 @@ constexpr std::array<VimFixture, 8337> vim_fixtures{{
     {"search-offset-end-empty-line-delete-backward", "ab\n\nx", "yljd?^$?e<CR>", "ab\n\nx", 2, 1, "a", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
     {"search-offset-end-empty-line-delete-n", "ab\n\nx", "/^$/e<CR>ylgglyljdn", "ab\n\nx", 2, 1, "b", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
     {"search-offset-end-empty-document-change", "ab", "ddc/$/e<CR>Q<Esc>", "Q", 1, 1, "ab\n", "V", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"search-offset-end-empty-match-on-combining", "xé", "$?o*?e-<CR>ix<Esc>", "xxé", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"search-offset-start-empty-match-on-combining", "xé", "$?o*?s-1<CR>x", "é", 1, 1, "x", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
     {"search-offset-end-empty-line-yank", "ab\n\nx", "yljy/^$/e<CR>", "ab\n\nx", 2, 1, "", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
     {"search-offset-end-empty-backward-count", "oob oob\naa\n\nb", "7?o*?e<CR>x", "oob oob\na\n\nb", 2, 1, "a", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
     {"search-offset-end-empty-backward-large-count", "oob oob\naa\n\nb", "100?o*?e<CR>x", "oob oob\na\n\nb", 2, 1, "a", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},

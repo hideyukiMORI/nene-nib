@@ -1,7 +1,6 @@
 #include "VimSearch.hpp"
 
 #include "LineNumber.hpp"
-#include "Utf8.hpp"
 #include "VimCharacterBoundary.hpp"
 #include "VimMatchCycle.hpp"
 #include "VimPatternMatch.hpp"
@@ -20,11 +19,12 @@ namespace nenenib::core
 {
 namespace
 {
-// 数え直しを始める次の位置。長さ 0 の一致は 1 文字進める（ADR 0032 の決定 4 の追記）。
+// 数え直しを始める次の位置。長さ 0 の一致は Vim の 1 文字（結合文字ごと）進める（ADR 0032 の決定 4
+// の 追記・コードポイントで進めると、結合文字の途中の空の一致に着く・#2469）。
 [[nodiscard]] std::size_t advanced(std::string_view content, const VimPatternMatch &match)
 {
     return match.end > match.begin ? match.end
-                                   : next_code_point(content, Offset{match.begin}).value;
+                                   : vim_character_end(content, Offset{match.begin}).value;
 }
 
 // window の始まりから数え、数え直す位置が window の終わりに達したら打ち切る。行の全体は
