@@ -7966,5 +7966,17 @@
   {"name":"readonly-register-slash-at-reads-zero","text":"one two\nthree","keys":"yl/two<CR>@/"},
   {"name":"readonly-register-slash-put-ex","text":"one two\nthree","keys":"/two<CR>:pu /<CR>"},
   {"name":"ex-sort-pattern-keeps-search-register","text":"a2\nb1\nx","keys":"/x<CR>:1,2sort /[a-z]/<CR>:$pu /<CR>","change":true},
-  {"name":"ex-sort-last-change-mark-after-pattern","text":"a2\nb1\nx\ny","keys":"G:1,2sort /[a-z]/<CR>G'.","change":true}
+  {"name":"ex-sort-last-change-mark-after-pattern","text":"a2\nb1\nx\ny","keys":"G:1,2sort /[a-z]/<CR>G'.","change":true},
+  {"name":"substitute-key-line-empty-doc","text":"x","keys":"ddSX<Esc>"},
+  {"name":"no-lines-register-dd-dd","text":"abc","keys":"dddd"},
+  {"name":"no-lines-register-dd-cc","text":"abc","keys":"ddccX<Esc>"},
+  {"name":"no-lines-register-dd-cc-put","text":"abc","keys":"ddccX<Esc>p"},
+  {"name":"no-lines-register-dd-x","text":"abc","keys":"ddx"},
+  {"name":"no-lines-register-dd-visual-line-c","text":"abc","keys":"ddVcX<Esc>"},
+  {"name":"no-lines-register-dd-visual-d","text":"abc","keys":"ddvd"},
+  {"name":"no-lines-register-dd-block-c","text":"abc","keys":"dd<C-v>cX<Esc>"},
+  {"name":"no-lines-register-dgg-counted-dd","text":"- ?","keys":"1dgg1dd"},
+  {"name":"no-lines-register-dd-yy-writes","text":"abc","keys":"ddyy"},
+  {"name":"no-lines-register-eol-dd-dd","text":"a\n","keys":"dddd"},
+  {"name":"no-lines-register-eol-x-dd-writes","text":"a\n","keys":"xdd"}
 ]

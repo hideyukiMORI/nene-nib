@@ -224,7 +224,7 @@ namespace
     switch (operation)
     {
     case VimOperator::remove:
-        return removed_exactly(state, view.text, range);
+        return removed_exactly(state, view, range);
     case VimOperator::change:
         return changed(state, view, range);
     case VimOperator::yank:

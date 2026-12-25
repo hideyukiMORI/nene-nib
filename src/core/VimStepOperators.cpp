@@ -45,6 +45,7 @@ using detail::CommentedLines;
 using detail::completed_character_search;
 using detail::count_of;
 using detail::count_room;
+using detail::deleted_register;
 using detail::failed;
 using detail::finished_input_wait;
 using detail::forward_characters;
@@ -397,6 +398,21 @@ registers_written(const VimState &state, const std::optional<VimRegister> &value
                             clipboard_written(state, value.value())};
 }
 
+// Vim の op_delete は ML_EMPTY（行が 1 つも無いバッファ）ならレジスタより先に返り、op_change も
+// それを呼ぶ（#1742）。行単位と矩形の値は、行が無い本文では書かない。文字単位の空の値
+// （`C` `c$` `ciw`）は書く。改行で終わらない本文では「空の 1 行」と同じ形で、そこでは Vim も
+// 空を書く（ADR 0050 の追補の残る差・#980）。
+[[nodiscard]] std::optional<VimRegister> deleted_register(const VimEditorView &view,
+                                                          std::optional<VimRegister> value)
+{
+    if (vim_has_no_lines(view) && value.has_value() &&
+        value.value().kind != VimRegisterKind::characters)
+    {
+        return std::nullopt;
+    }
+    return value;
+}
+
 // OS へ出す本文を 1 打鍵の結果に添える（ADR 0051 の決定 6）。状態と効果は変えない。
 [[nodiscard]] VimStep with_clipboard(VimStep step, std::optional<VimRegister> clipboard)
 {
@@ -578,11 +594,13 @@ namespace detail
 
 // 範囲をそのまま消す。VISUAL の `d` `x` はここへ直接来る（Vim の op_delete の「奇妙な Vi の
 // 振る舞い」は `!oap->is_VIsual` で守られていて、選択からの削除には掛からない。Issue #53 で実測）。
-[[nodiscard]] VimStep removed_exactly(const VimState &state, const TextBuffer &text,
+[[nodiscard]] VimStep removed_exactly(const VimState &state, const VimEditorView &view,
                                       const VimMotionRange &range)
 {
-    auto written = registers_written(state, register_after(text, range, VimOperator::remove),
-                                     VimOperator::remove, range.numbered);
+    const TextBuffer &text = view.text;
+    auto written = registers_written(
+        state, deleted_register(view, register_after(text, range, VimOperator::remove)),
+        VimOperator::remove, range.numbered);
     if (!written.has_value())
     {
         return refused_register(state);
@@ -612,11 +630,11 @@ namespace detail
 
 namespace
 {
-[[nodiscard]] VimStep removed(const VimState &state, const TextBuffer &text,
+[[nodiscard]] VimStep removed(const VimState &state, const VimEditorView &view,
                               const VimMotionRange &range)
 {
-    const VimMotionRange whole = whole_lines_for_delete(text, range);
-    return detail::empty_removal_noted(removed_exactly(state, text, whole), text, whole,
+    const VimMotionRange whole = whole_lines_for_delete(view.text, range);
+    return detail::empty_removal_noted(removed_exactly(state, view, whole), view.text, whole,
                                        VimOperator::remove);
 }
 } // namespace
@@ -659,8 +677,9 @@ namespace detail
                               const VimMotionRange &range)
 {
     const TextBuffer &text = view.text;
-    auto written = registers_written(state, register_after(text, range, VimOperator::change),
-                                     VimOperator::change, range.numbered);
+    auto written = registers_written(
+        state, deleted_register(view, register_after(text, range, VimOperator::change)),
+        VimOperator::change, range.numbered);
     if (!written.has_value())
     {
         return refused_register(state);
@@ -1470,7 +1489,7 @@ namespace detail
     switch (operation_of(state))
     {
     case VimOperator::remove:
-        return removed(state, text, range);
+        return removed(state, view, range);
     case VimOperator::change:
         return detail::empty_removal_noted(changed(state, view, range), text, range,
                                            VimOperator::change);

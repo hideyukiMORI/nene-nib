@@ -33,6 +33,7 @@ using detail::cased_block;
 using detail::cased_text;
 using detail::count_of;
 using detail::count_room;
+using detail::deleted_register;
 using detail::failed;
 using detail::fits_repeated;
 using detail::line_of;
@@ -141,8 +142,12 @@ replaced_block_edits(const TextBuffer &text, const VimBlockRange &block, char32_
 [[nodiscard]] VimStep operated_block(const VimState &state, const VimEditorView &view,
                                      const VimBlockRange &block, VimOperator operation)
 {
-    auto written = registers_written(state, block_register(view.text, block), operation,
-                                     VimNumberedRule::by_extent);
+    std::optional<VimRegister> value = block_register(view.text, block);
+    if (operation == VimOperator::remove)
+    {
+        value = deleted_register(view, std::move(value));
+    }
+    auto written = registers_written(state, value, operation, VimNumberedRule::by_extent);
     if (!written.has_value())
     {
         return refused_register(state);
@@ -681,8 +686,9 @@ namespace detail
 {
     const VimBlockRange block =
         wish == VimColumnWish::at_line_end ? line_end_block_of(state, view) : block_of(state, view);
-    auto written = registers_written(state, block_register(view.text, block), VimOperator::change,
-                                     VimNumberedRule::by_extent);
+    auto written =
+        registers_written(state, deleted_register(view, block_register(view.text, block)),
+                          VimOperator::change, VimNumberedRule::by_extent);
     if (!written.has_value())
     {
         return refused_register(state);
