@@ -322,6 +322,21 @@ void verify_asked_once()
            "the next start asks again");
 }
 
+// 打った鍵の入口（契約の harness の press_vim_key(s)）も同じく、答えずに閉じてから鍵を流す。
+void verify_vim_key_closes()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    static_cast<void>(controller.apply(to_vim));
+    vim_replay(controller, "ia");
+    expect(!controller.vim_keys_question_open() && whole_vim_body(controller).starts_with("a"),
+           "a Vim key that reaches the engine closes the question first");
+    Editing normal;
+    static_cast<void>(normal.controller().apply(to_vim));
+    vim_normal(normal.controller(), "ib");
+    expect(!normal.controller().vim_keys_question_open(), "so do the keys of :normal!");
+}
+
 void verify_not_asked()
 {
     for (const auto choice : {VimKeysChoice::vim, VimKeysChoice::windows})
@@ -609,6 +624,7 @@ void verify_vim_keys_question_scope()
     verify_tab_and_ime_rules();
     verify_layouts();
     verify_asked_once();
+    verify_vim_key_closes();
     verify_not_asked();
     verify_answer_is_saved();
     verify_failed_save();

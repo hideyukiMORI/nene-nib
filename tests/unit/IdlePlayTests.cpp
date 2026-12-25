@@ -46,6 +46,7 @@
 #include "OpenSettings.hpp"
 #include "PointTitleBar.hpp"
 #include "Scopes.hpp"
+#include "ScriptedSettings.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
 #include "SplitLayout.hpp"
@@ -57,6 +58,7 @@
 #include "VimCharacter.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
+#include "VimKeysChoice.hpp"
 #include "WorkCompleted.hpp"
 
 #include <algorithm>
@@ -1026,10 +1028,19 @@ void verify_grounds_and_keys()
            "a character that stops the play goes into the untitled document");
 }
 
+// Vim のモードの鍵の問い（ADR
+// 0210）に答えた後の設定（問いの面は演出を止めるので、ここでは出さない）。
+[[nodiscard]] SettingsReading answered_vim_keys()
+{
+    auto settings = core::default_editor_settings();
+    settings.vim_keys = core::VimKeysChoice::vim;
+    return settings;
+}
+
 // 起動画面で intents を流してから静かな合図を 11 回送り、演出が始まったか。
 [[nodiscard]] bool plays_after(std::initializer_list<app::EditorIntent> intents)
 {
-    Editing editing;
+    Editing editing(answered_vim_keys());
     auto &controller = editing.controller();
     applied(controller, app::FirstFramePresented{});
     for (const auto &intent : intents)
@@ -1275,7 +1286,7 @@ void verify_kinds_played()
 [[nodiscard]] std::pair<std::size_t, bool>
 signal_changes(std::initializer_list<app::EditorIntent> intents)
 {
-    Editing editing;
+    Editing editing(answered_vim_keys());
     auto &controller = editing.controller();
     applied(controller, app::FirstFramePresented{});
     for (const auto &intent : intents)

@@ -49,6 +49,7 @@
 #include "VimInsertBlock.hpp"
 #include "VimJumpLists.hpp"
 #include "VimKey.hpp"
+#include "VimKeyPress.hpp"
 #include "VimKeySource.hpp"
 #include "VimMapMode.hpp"
 #include "VimMarkEdits.hpp"
@@ -555,6 +556,7 @@ using HeldVimWindow = std::pair<core::LineNumber, ScrollState>;
 // command_key の 1 か所を通り、打った鍵なので <Esc> は取消のまま。
 EditorFrame EditorController::press_vim_key(const core::VimKey &key)
 {
+    close_vim_keys_before(VimKeyPress{key});
     settle_tab_walk_before(false);
     begin_intent(false);
     static_cast<void>(typed_vim_key(key));
@@ -575,6 +577,7 @@ EditorFrame EditorController::press_vim_keys(std::span<const core::VimKey> keys)
     const ScopedValue<core::VimKeySource> source{unit_source_, core::VimKeySource::mapped};
     const auto failed = [this](const core::VimKey &key)
     {
+        close_vim_keys_before(VimKeyPress{key});
         settle_tab_walk_before(false);
         begin_intent(false);
         const bool result = deliver_vim_key(key).has_value();
