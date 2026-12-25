@@ -1086,7 +1086,7 @@ std::optional<EditorController::SearchPattern> EditorController::search_pattern(
     const core::SearchLine *typing = previewed_line(state_);
     if (typing != nullptr)
     {
-        auto parsed = typed_pattern(*typing, core::search_case(state_.settings()));
+        auto parsed = typed_pattern(*typing, state_);
         if (!parsed.has_value())
         {
             return std::nullopt;

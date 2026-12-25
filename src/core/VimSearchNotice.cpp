@@ -105,6 +105,18 @@ constexpr std::string_view global_every_line_prefix = "Pattern found in every li
     return message_of(text);
 }
 
+// 探すパターンが無いときの報せ（E35・E33・`;` の後ろに検索が無い E386）。
+[[nodiscard]] DisplayText unsearchable_message(VimSearchNoticeKind kind)
+{
+    if (kind == VimSearchNoticeKind::no_previous_pattern)
+    {
+        return message_of("E35: No previous regular expression");
+    }
+    return message_of(kind == VimSearchNoticeKind::expected_chained_search
+                          ? "E386: Expected '?' or '/' after ';'"
+                          : "E33: No previous substitute regular expression");
+}
+
 // Ex の範囲と回数の誤り（E16・E20・E493・E939）。
 [[nodiscard]] DisplayText range_message(VimSearchNoticeKind kind)
 {
@@ -154,7 +166,9 @@ DisplayText vim_search_message(const VimSearchNotice &notice)
     case VimSearchNoticeKind::pattern_not_found:
         return not_found_message(notice.pattern);
     case VimSearchNoticeKind::no_previous_pattern:
-        return message_of("E35: No previous regular expression");
+    case VimSearchNoticeKind::no_previous_substitute:
+    case VimSearchNoticeKind::expected_chained_search:
+        return unsearchable_message(notice.kind);
     case VimSearchNoticeKind::no_word_under_cursor:
         return message_of("E348: No string under cursor");
     case VimSearchNoticeKind::wrapped_to_top:
@@ -171,8 +185,6 @@ DisplayText vim_search_message(const VimSearchNotice &notice)
         return counted_message(notice, false);
     case VimSearchNoticeKind::matches:
         return counted_message(notice, true);
-    case VimSearchNoticeKind::no_previous_substitute:
-        return message_of("E33: No previous substitute regular expression");
     case VimSearchNoticeKind::invalid_range:
     case VimSearchNoticeKind::mark_not_set:
     case VimSearchNoticeKind::backwards_range:

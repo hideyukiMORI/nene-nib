@@ -1,5 +1,7 @@
 #include "VimSearchSnapshot.hpp"
 
+#include "VimSearchCommand.hpp"
+
 #include <utility>
 
 namespace nenenib::core
@@ -30,7 +32,7 @@ VimSearchSnapshot VimSearchSnapshot::from(std::string_view text, VimSearchDirect
                                           VimPatternCase letter_case, VimSmartcase smartcase)
 {
     std::string owned{text};
-    auto parsed = VimPattern::parse(owned, direction, applied_case(letter_case, smartcase));
+    auto parsed = vim_search_pattern(owned, direction, applied_case(letter_case, smartcase));
     return VimSearchSnapshot(std::make_shared<const Storage>(
         Storage{std::move(owned), direction, smartcase, std::move(parsed)}));
 }
@@ -39,7 +41,7 @@ VimSearchSnapshot VimSearchSnapshot::recased(VimPatternCase letter_case) const
 {
     Storage next{*storage_};
     next.parsed =
-        VimPattern::parse(next.text, next.direction, applied_case(letter_case, next.smartcase));
+        vim_search_pattern(next.text, next.direction, applied_case(letter_case, next.smartcase));
     if (next.searched != nullptr)
     {
         next.searched = VimSearchSnapshot(next.searched).recased(letter_case).storage_;
@@ -47,15 +49,23 @@ VimSearchSnapshot VimSearchSnapshot::recased(VimPatternCase letter_case) const
     return VimSearchSnapshot(std::make_shared<const Storage>(std::move(next)));
 }
 
-VimSearchSnapshot VimSearchSnapshot::with_line_offset(std::optional<std::int64_t> line_offset) const
+VimSearchSnapshot VimSearchSnapshot::with_offset(std::optional<VimSearchOffset> offset) const
 {
-    if (line_offset == storage_->line_offset)
+    if (offset == storage_->offset)
     {
         return *this;
     }
     Storage next{*storage_};
-    next.line_offset = line_offset;
+    next.offset = offset;
     return VimSearchSnapshot(std::make_shared<const Storage>(std::move(next)));
+}
+
+VimSearchSnapshot VimSearchSnapshot::with_line_offset(std::optional<std::int64_t> line_offset) const
+{
+    return with_offset(
+        line_offset.has_value()
+            ? std::optional{VimSearchOffset{VimSearchOffsetKind::line, line_offset.value()}}
+            : std::nullopt);
 }
 
 VimSearchSnapshot
@@ -91,7 +101,15 @@ std::optional<VimSearchSnapshot> VimSearchSnapshot::searched() const
 
 std::optional<std::int64_t> VimSearchSnapshot::line_offset() const noexcept
 {
-    return storage_->line_offset;
+    const auto &offset = storage_->offset;
+    return offset.has_value() && offset.value().kind == VimSearchOffsetKind::line
+               ? std::optional{offset.value().amount}
+               : std::nullopt;
+}
+
+const std::optional<VimSearchOffset> &VimSearchSnapshot::offset() const & noexcept
+{
+    return storage_->offset;
 }
 
 VimSmartcase VimSearchSnapshot::smartcase() const noexcept

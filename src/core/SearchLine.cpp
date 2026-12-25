@@ -94,6 +94,15 @@ VimSearchDirection SearchLine::direction() const noexcept
                : VimSearchDirection::forward;
 }
 
+char SearchLine::separator() const noexcept
+{
+    if (prompt_ == InputLinePrompt::search_forward)
+    {
+        return '/';
+    }
+    return prompt_ == InputLinePrompt::search_backward ? '?' : '\0';
+}
+
 InputLinePrompt SearchLine::prompt() const noexcept
 {
     return prompt_;
@@ -131,7 +140,7 @@ SearchLine SearchLine::recalled(const InputHistory &history, CommandEdit directi
     {
         return *this;
     }
-    SearchLine line(history.shown(walk.value()), prompt_);
+    SearchLine line(history.shown(walk.value(), separator()), prompt_);
     line.history_walk_ = walk;
     return line;
 }

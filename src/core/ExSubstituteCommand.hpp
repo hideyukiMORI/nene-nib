@@ -22,4 +22,8 @@ substitute_command(std::string_view text);
 // 中の区切りは終わりにしない。区切りが無ければ text の長さ。`:s` と `:g` が同じ 1 本で読む
 // （ADR 0168 の段 3a）。
 [[nodiscard]] std::size_t ex_pattern_end(std::string_view text, char delimiter) noexcept;
+
+// 閉じる `]` の無い最初の `[` の位置（Vim ではここから後ろに区切りは無い・#2469）。無ければ pattern
+// の 長さ。
+[[nodiscard]] std::size_t ex_unclosed_collection(std::string_view pattern) noexcept;
 } // namespace nenenib::core
