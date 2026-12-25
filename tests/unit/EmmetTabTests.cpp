@@ -135,6 +135,18 @@ constexpr std::array table_cases{
     TabCase{120, php_path, "<?php\nif ($a) {\n} else|\n", indent, indent},
     TabCase{121, php_path, "<?php // ul>li|\n", indent, indent},
     TabCase{122, html_path, "<!--note|\n", indent, indent},
+    // `/` と `*` を挟む語（#2431 で上流と同じに読む・既定は VS Code
+    // と同じく広げる・D177）。厳しい線 は文の途中と、記号と数えない `/` だけの語を止め、行の頭と
+    // `>` の直後の `*` `.` は通す。
+    TabCase{123, html_path, "<p>yes and/or|\n", expand, indent},
+    TabCase{124, html_path, "and/or|\n", expand, indent},
+    TabCase{125, html_path, "<p>90 km/h|\n", expand, indent},
+    TabCase{126, html_path, "<p>n/a|\n", expand, indent},
+    TabCase{127, html_path, "see path/to/file|\n", expand, indent},
+    TabCase{128, html_path, "<p>area w*h|\n", expand, indent},
+    TabCase{129, html_path, "w*h|\n", expand, expand},
+    TabCase{130, html_path, "<p>price*2.5|\n", expand, expand},
+    TabCase{131, html_path, "img/logo.png|\n", expand, expand},
 };
 
 [[nodiscard]] SettingsReading with_features(std::initializer_list<std::string_view> names)
@@ -236,7 +248,9 @@ void verify_table()
     expect(tabbed({}, html_path, "div|\n") == "<div></div>\n" &&
                tabbed({}, html_path, "<li>a|\n") == "<li><a href=\"\"></a>\n" &&
                tabbed({}, html_path, "di|v\n") == "<di></di>v\n" &&
-               tabbed({}, html_path, "div |\n") == "div \t\n",
+               tabbed({}, html_path, "div |\n") == "div \t\n" &&
+               tabbed({}, html_path, "and/or|\n") == "<and>\n<or></or>\n" &&
+               tabbed({}, html_path, "<p>90 km/h|\n") == "<p>90 <km>\n<h></h>\n",
            "the table rows give the VS Code text");
 }
 

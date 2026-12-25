@@ -617,6 +617,8 @@ void verify_emmet_vim_key();
 void verify_emmet_tab();
 // EmmetJsxTests.cpp（#2321 の段 2f・JSX・TSX・Vue・Svelte・--emmet の中）
 void verify_emmet_jsx();
+// EmmetFormTests.cpp（#2431・上流と同じにした記法・--emmet の中）
+void verify_emmet_forms();
 // EmmetWrapTests.cpp と EmmetWrapCommandTests.cpp（#2473・#2321 の段 2d・選択を包む・--emmet の中）
 void verify_emmet_wrap();
 void verify_emmet_wrap_command();
