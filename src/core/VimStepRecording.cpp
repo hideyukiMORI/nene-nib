@@ -602,7 +602,6 @@ namespace
     if (auto *search = std::get_if<VimSearchPattern>(&key))
     {
         search->from = std::nullopt;
-        search->origin = VimMatchOrigin::inside;
     }
     return key;
 }

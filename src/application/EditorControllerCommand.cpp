@@ -57,6 +57,7 @@
 #include "VimDocumentCommand.hpp"
 #include "VimKey.hpp"
 #include "VimKeySource.hpp"
+#include "VimMatchOrigin.hpp"
 #include "VimMode.hpp"
 #include "VimPattern.hpp"
 #include "VimRecordedKeys.hpp"
@@ -1229,16 +1230,15 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Comma
 
 namespace
 {
-// 検索の行の Enter の鍵。preview の起点を運ぶ（Ctrl-G / Ctrl-T が無ければキャレットと同じ・ADR 0043
-// の 決定 3）。
+// 検索の行の Enter の鍵。Ctrl-G / Ctrl-T が動かした起点だけを運ぶ（無ければキャレットから・ADR 0043
+// の決定 3）。
 [[nodiscard]] core::VimSearchPattern submitted_pattern(const core::SearchLine &line,
                                                        const std::optional<SearchPreview> &preview)
 {
     core::VimSearchPattern pattern{std::string(line.text()), line.direction(), std::nullopt};
-    if (preview.has_value())
+    if (preview.has_value() && preview.value().placing == core::VimMatchOrigin::placed)
     {
         pattern.from = preview.value().from;
-        pattern.origin = preview.value().placing;
     }
     return pattern;
 }

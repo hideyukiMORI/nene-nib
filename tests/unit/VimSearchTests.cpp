@@ -1440,7 +1440,7 @@ void verify_vim_search_dot()
 
 void verify_vim_search_fixtures()
 {
-    // 検索の 518 件（区切りと足しの 204 件・#2469 と大小の 30 件・#1041 と結合文字の 16 件・#1138
+    // 検索の 517 件（区切りと足しの 203 件・#2469 と大小の 30 件・#1041 と結合文字の 16 件・#1138
     // と結合文字の大小の 13 件・#1147 と始まりの 18 件・#1146 と空の範囲のオペレータの 29 件・#1344
     // と基底の無い結合文字の 29 件・ #1506 と行末の幅の無い当たりの 44 件・#1606
     // を含む）と、鍵の分類の表・次キー待ちを共有する 境界の代表（`.`・r・ f/t・gg）。
@@ -1457,7 +1457,7 @@ void verify_vim_search_fixtures()
             ++selected;
         }
     }
-    expect(selected == 524, "the scope replays 518 search fixtures and 6 shared boundaries");
+    expect(selected == 523, "the scope replays 517 search fixtures and 6 shared boundaries");
 }
 
 // 次の一致を求める 1 本の経路（ADR 0041 の決定 1）。確定の検索の鍵と incsearch の preview が

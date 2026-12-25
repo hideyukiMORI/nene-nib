@@ -334,7 +334,7 @@ namespace detail
         view.text, original.last_search,
         VimTypedRequest{key.pattern, key.direction, view.search_case, from,
                         resolved_count(original), original.wrapscan,
-                        key.from.has_value() ? key.origin : VimMatchOrigin::inside});
+                        key.from.has_value() ? VimMatchOrigin::placed : VimMatchOrigin::inside});
     const VimState state = typed.search.has_value()
                                ? search_remembered(original, std::move(typed.search).value())
                                : search_highlighted(original);
