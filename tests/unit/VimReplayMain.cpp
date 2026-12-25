@@ -18,7 +18,8 @@
 // 前に fixture の再生と同じ apply_vim_fixture_settings で 1 行ずつ `:` の行として打つ（余白の
 // `set scrolloff=N` もここ・#1626）。Nib が断る行は試験の失敗として数える。鍵の記法の表
 // （src/core/VimKeyNames.hpp）に無い `<…>` を含む件と、欄の数が違う行と、数の欄が
-// std::uint32_t の範囲を超える行は `skip <name> <理由>`（#1233）。
+// std::uint32_t の範囲を超える行は `skip <name> <理由>`（#1233）。文字として打つ `<div>` は keys の
+// 欄で `\<div>` と書く（読めば `<div>` のままで、断りだけを外す・#2492）。
 // どちらの形も、最後の欄が `change=<m><c><u>`（各 0 か 1・oracle の fixture の `change` と同じ
 // &modified・changedtick が進んだか・seq_cur が進んだか）なら、Vim の変更の印も比べる
 // （ADR 0181・#1440）。比べる欄は `modified`（未保存の印）・`changed`（`'.` が置かれたか・Vim の
@@ -212,11 +213,17 @@ constexpr std::size_t number_limit = std::numeric_limits<std::uint32_t>::max();
     return std::string(keys.substr(index, stop - index + 1));
 }
 
-// 記法の表（src/core/VimKeyNames.hpp）に無い `<名前>`。
+// 記法の表（src/core/VimKeyNames.hpp）に無い `<名前>`。keys はエスケープを解く前の欄で、`\` の後の
+// 1 文字は文字そのものなので `\<` からは名前が始まらない（#2492）。
 [[nodiscard]] std::optional<std::string> unknown_key_name(std::string_view keys)
 {
     for (std::size_t index = 0; index < keys.size(); ++index)
     {
+        if (keys.at(index) == '\\')
+        {
+            ++index;
+            continue;
+        }
         const auto name = key_name_at(keys, index);
         if (name.has_value() && !names_a_key(keys, index))
         {
@@ -516,7 +523,7 @@ void replay_line(std::string_view line)
                    std::to_string(fields.size()));
         return;
     }
-    const auto unknown = unknown_key_name(unescaped(fields.at(2)));
+    const auto unknown = unknown_key_name(fields.at(2));
     if (unknown.has_value())
     {
         write_line("skip " + name + " unknown key name " + unknown.value());
