@@ -2,7 +2,7 @@
 
 **A fast 5 MB text editor for Windows 11. Write like in Notepad, or press `Ctrl+Shift+Space` for a real Vim.**
 
-<a href="https://apps.microsoft.com/detail/9nclgdtfq529?mode=direct"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get NeNe Nib from the Microsoft Store"></a>
+<a href="https://apps.microsoft.com/detail/9nclgdtfq529?mode=direct&cid=github"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get NeNe Nib from the Microsoft Store"></a>
 
 [![Watch the 28-second NeNe Nib video on YouTube.](https://img.youtube.com/vi/xke9Ph3RQ3M/maxresdefault.jpg)](https://youtu.be/xke9Ph3RQ3M)
 
@@ -33,11 +33,11 @@ NeNe Nib は、Windows 11 用の約 5 MB の軽くて速いテキストエディ
 起動から本文の表示まで 100 ms、16 MiB のファイルは 117 ms で、同じ PC のメモ帳より 4.5 倍と 7.8 倍速く表示します（同じ PC・初期設定・同じ窓の大きさ・メモ帳 11.2609 と比較・1.1.0 で計測・詳しくは下の「Speed and memory」）。
 日本語入力、Shift_JIS、最大 1 GiB の UTF-8 ファイル、Markdown プレビュー、全文検索、125 種類のテーマ、言語サーバー（補完・定義へ移動・名前の変更・クイックフィックスなど）に対応しています。
 1.3.0 では、不可視文字の表示、括弧の色分け、クイックフィックス、フォルダのブックマーク、マークの一覧が加わりました（見た目の 2 つは初期設定ではオフです）。
-[Microsoft Store から入手できます](https://apps.microsoft.com/detail/9nclgdtfq529)。[日本語の紹介動画（28 秒）](https://youtu.be/p6SaOZh6L-A)もあります。1.2.0 の動画は[キャレットの動き（61 秒）](https://youtu.be/Rofgz6c1d7o)と[検索の使い方（65 秒）](https://youtu.be/IHcKylsrUM0)です。
+[Microsoft Store から入手できます](https://apps.microsoft.com/detail/9nclgdtfq529?cid=github)。[日本語の紹介動画（28 秒）](https://youtu.be/p6SaOZh6L-A)もあります。1.2.0 の動画は[キャレットの動き（61 秒）](https://youtu.be/Rofgz6c1d7o)と[検索の使い方（65 秒）](https://youtu.be/IHcKylsrUM0)です。
 
 ## Get it
 
-- **[Microsoft Store](https://apps.microsoft.com/detail/9nclgdtfq529)**: version 1.4.0, updated by the Store.
+- **[Microsoft Store](https://apps.microsoft.com/detail/9nclgdtfq529?cid=github)**: version 1.4.0, updated by the Store.
 - **ZIP**: [v1.4.0](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0) on GitHub.
 
 Requires Windows 11 x64. Built with C++23, plain Win32, Direct2D and DirectWrite, with no UI library. MIT licensed.
