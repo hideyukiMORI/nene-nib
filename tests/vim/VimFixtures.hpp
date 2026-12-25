@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 28c041f1339b1be218d026036ff58d944b7f2c23c6bcf59802a2e23b43e5eefc / 8420 fixtures
+// fixtures.json: sha256 bf26d41beb6f1adbe9d7d8ecc2666fae3299e941d5a5ff3a6fbced9ea638f747 / 8420 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -8018,15 +8018,15 @@ constexpr std::array<VimFixture, 8420> vim_fixtures{{
     {"ts-4-block-replace-on-tabs", "abcdefgh\na\tb\nabcdefgh", "2l<C-v>jjlrZ", "abZZefgh\na ZZb\nabZZefgh", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
     {"ts-4-block-yank-put-pads", "a\tb\nxy\tz\nq", "l<C-v>jy2jp", "a\tb\nxy\tz\nq\t\n y\t", 3, 2, "\t\ny\t", "\0263", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
     {"ts-4-block-shift-right", "a\tb\nab\tc\nabcdefg", "l<C-v>jj>", "a\t\t\tb\na\t\t b\tc\na\t\t bcdefg", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
-    {"ts-4-block-shift-left", "ab\t\tc\nab\t  d", "ll<C-v>j<lt>", "abc\nabd", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
+    {"ts-4-block-shift-left", "ab\t\tc\nab\t  d", "ll<C-v>j<", "abc\nabd", 1, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
     {"ts-2-block-wide-characters", "あ\tい\nabcdefgh\nう\tえ", "l<C-v>jjld", "あ\nabgh\nう", 1, 1, "\tい\ncdef\n\tえ", "\0264", std::nullopt, std::nullopt, std::nullopt, "set ts=2"},
     {"ts-4-visual-block-dollar", "a\tb\nabcdefgh\n\tx", "l<C-v>jj$AZ<Esc>", "a\tbZ\nabcdefghZ\n\txZ", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
     {"ts-4-sw0-shift-right", "a\n\tb", ">>j>>", "\ta\n\t\tb", 2, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=0"},
     {"ts-4-sw0-et-shift-right", "a\n\tb", ">>j>>", "    a\n        b", 2, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=0 et"},
-    {"ts-2-sw0-shift-left", "\t\ta\n     b", "<lt><lt>j<lt><lt>", "\ta\n     b", 1, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=2 sw=0"},
+    {"ts-2-sw0-shift-left", "\t\ta\n     b", "<<j<<", "\ta\n\t b", 2, 3, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=2 sw=0"},
     {"ts-4-sw8-builds-two-tabs", "a\n  b", ">>j>>", "\t\ta\n\t\t  b", 2, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=8"},
     {"ts-4-sw6-tabs-and-spaces", "a\n\tb", ">>j>>", "\t  a\n\t\t  b", 2, 5, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=6"},
-    {"ts-4-shiftround", "     a\n\t b", ">>j<lt><lt>", "\t\ta\n\tb", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4 sr"},
+    {"ts-4-shiftround", "     a\n\t b", ">>j<<", "\t\ta\n\tb", 2, 2, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 sw=4 sr"},
     {"ts-4-insert-tab-noet", "abc", "A<Tab>x<Tab><BS>y<Esc>", "abc\txy", 1, 6, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4"},
     {"ts-4-insert-tab-et", "ab", "A<Tab>x<Tab>y<Esc>", "ab  x   y", 1, 9, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 et"},
     {"ts-4-insert-tab-et-after-wide", "あ", "A<Tab>x<Tab>y<Esc>", "あ  x   y", 1, 10, "", "", std::nullopt, std::nullopt, std::nullopt, "set ts=4 et"},
