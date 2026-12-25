@@ -29,10 +29,13 @@ using Decider = std::tuple<std::size_t, OffsetRange, std::string>;
 using Deciders = std::map<std::string, Decider, std::less<>>;
 // 値の字を引く窓の状態と配色の一覧。
 using Places = std::pair<const ExWindowState &, const ThemeCatalog &>;
-// 行が決めている値と、書きたい値。
-using Layers = std::pair<const EditorSettings &, const EditorSettings &>;
 
 constexpr std::string_view colorscheme_key = "colorscheme";
+// `guifont=名前:h大きさ` は 2 つの値なので、名前と大きさを別の鍵で持つ（Nib で変えた方だけを替え、
+// もう片方は行の今の値を残す・D173）。値の字の無い `guifont&` は `guifont` のまま両方を決める。
+constexpr std::string_view font_key = "guifont";
+constexpr std::string_view family_key = "guifont=";
+constexpr std::string_view size_key = "guifont:h";
 
 [[nodiscard]] OffsetRange shifted(OffsetRange range, std::size_t by) noexcept
 {
@@ -53,6 +56,48 @@ constexpr std::string_view colorscheme_key = "colorscheme";
     return lines;
 }
 
+// 字体の引数 argument を名前と大きさに分けて入れる。名前の綴りの欄は、大きさが続けば `:h`。
+void decide_font(Deciders &deciders, std::string_view argument, Decider whole)
+{
+    const auto &[line, range, typed] = whole;
+    const std::size_t equals = argument.find('=');
+    if (equals == std::string_view::npos)
+    {
+        deciders.erase(std::string(family_key));
+        deciders.erase(std::string(size_key));
+        deciders.insert_or_assign(std::string(font_key), std::move(whole));
+        return;
+    }
+    const std::size_t begin = range.begin.value;
+    const std::size_t separator = argument.rfind(":h");
+    const bool sized = separator != std::string_view::npos;
+    const OffsetRange family{Offset{begin + equals + 1},
+                             sized ? Offset{begin + separator} : range.end};
+    deciders.insert_or_assign(std::string(family_key), Decider{line, family, sized ? ":h" : ""});
+    if (sized)
+    {
+        const OffsetRange size{Offset{begin + separator + 2}, range.end};
+        deciders.insert_or_assign(std::string(size_key), Decider{line, size, std::string{}});
+        deciders.erase(std::string(font_key));
+    }
+}
+
+// 1 行の引数を順に入れる（同じ鍵は後の引数が勝つ）。
+void decide_line(Deciders &deciders, const NibrcLine &line, std::string_view command)
+{
+    for (auto &[key, typed, range] : detail::nibrc_decided(command))
+    {
+        Decider decider{line.number, shifted(range, line.command), std::move(typed)};
+        if (key != font_key)
+        {
+            deciders.insert_or_assign(std::move(key), std::move(decider));
+            continue;
+        }
+        const std::size_t length = range.end.value - range.begin.value;
+        decide_font(deciders, command.substr(range.begin.value, length), std::move(decider));
+    }
+}
+
 [[nodiscard]] Deciders deciders_of(std::string_view bytes, const std::set<std::size_t> &errors)
 {
     Deciders deciders;
@@ -62,26 +107,9 @@ constexpr std::string_view colorscheme_key = "colorscheme";
         {
             continue;
         }
-        for (auto &[key, typed, range] : detail::nibrc_decided(nibrc_command(bytes, line)))
-        {
-            deciders.insert_or_assign(
-                std::move(key),
-                Decider{line.number, shifted(range, line.command), std::move(typed)});
-        }
+        decide_line(deciders, line, nibrc_command(bytes, line));
     }
     return deciders;
-}
-
-// 字体の引数。`:h` の無い行（`guifont=Consolas`）は大きさを決めていないので、名前だけを書く。
-[[nodiscard]] std::string font_argument(std::string_view typed, std::string_view written,
-                                        const EditorSettings &line, const EditorSettings &after)
-{
-    const std::string named = std::string(typed) + "=" + std::string(after.font_family.text());
-    if (written.find(":h") != std::string_view::npos)
-    {
-        return named + ":h" + font_size_text(after.font_size);
-    }
-    return line.font_family.text() == after.font_family.text() ? std::string(written) : named;
 }
 
 // 鍵の値の字 `key=value`（`:colorscheme` は配色の名前・「Windows に合わせる」は行の書き方が無いので
@@ -94,6 +122,14 @@ value_text(std::string_view key, const EditorSettings &settings, const Places &p
         return settings.theme.has_value()
                    ? std::optional{std::string(settings.theme.value().name())}
                    : std::nullopt;
+    }
+    if (key == family_key)
+    {
+        return std::string(settings.font_family.text());
+    }
+    if (key == size_key)
+    {
+        return font_size_text(settings.font_size);
     }
     return detail::nibrc_asked_value(key, settings, places.first, places.second);
 }
@@ -122,26 +158,45 @@ value_text(std::string_view key, const EditorSettings &settings, const Places &p
     return error_lines(overlay).empty() && same_settings(overlay.settings, after);
 }
 
-// 1 つの鍵の、行の綴りのままの引数の字。書けない値・書いても after にならない字は値なし。
-[[nodiscard]] std::optional<std::string> decided_text(const Deciders::value_type &entry,
-                                                      std::string_view written,
-                                                      const Layers &layers, const Places &places)
+// 値の字 now だけを置く鍵（配色と字体の名前・大きさ）を確かめる 1 行。ほかの鍵は値なし。
+[[nodiscard]] std::optional<std::string> plain_command(const Deciders::value_type &entry,
+                                                       const std::string &now,
+                                                       const EditorSettings &after)
 {
     const auto &[key, decider] = entry;
-    const auto &[line, after] = layers;
-    const std::string &typed = std::get<2>(decider);
-    const auto now = value_text(key, after, places);
+    if (key == colorscheme_key)
+    {
+        return "colorscheme " + now;
+    }
+    if (key == size_key)
+    {
+        return "set fontsize=" + now;
+    }
+    if (key != family_key)
+    {
+        return std::nullopt;
+    }
+    const std::string &suffix = std::get<2>(decider);
+    return "set guifont=" + now +
+           (suffix.empty() ? suffix : suffix + font_size_text(after.font_size));
+}
+
+// 1 つの鍵の、行の綴りのままの字。書けない値・書いても after にならない字は値なし。
+[[nodiscard]] std::optional<std::string> decided_text(const Deciders::value_type &entry,
+                                                      std::string_view written,
+                                                      const EditorSettings &after,
+                                                      const Places &places)
+{
+    const auto now = value_text(entry.first, after, places);
     if (!now.has_value())
     {
         return std::nullopt;
     }
-    const bool theme = key == colorscheme_key;
-    const bool font = typed == "guifont" || typed == "gfn";
-    std::string text = theme  ? now.value()
-                       : font ? font_argument(typed, written, line, after)
-                              : argument_text(typed, now.value(), after, places);
-    if (text == written ||
-        holds((theme ? "colorscheme " : "set ") + text, after, places.first, places.second))
+    const auto plain = plain_command(entry, now.value(), after);
+    std::string text = plain.has_value()
+                           ? now.value()
+                           : argument_text(std::get<2>(entry.second), now.value(), after, places);
+    if (text == written || holds(plain.value_or("set " + text), after, places.first, places.second))
     {
         return text;
     }
@@ -169,9 +224,8 @@ value_text(std::string_view key, const EditorSettings &settings, const Places &p
             continue;
         }
         const auto written = bytes.substr(range.begin.value, range.end.value - range.begin.value);
-        replacements.push_back({line, range,
-                                decided_text(entry, written, {lines, change.after}, places), key,
-                                held, fresh});
+        replacements.push_back(
+            {line, range, decided_text(entry, written, change.after, places), key, held, fresh});
     }
     return replacements;
 }
@@ -258,21 +312,18 @@ std::vector<std::size_t> nibrc_settings_lines(std::string_view bytes,
         const auto found = deciders.find(key);
         return found == deciders.end() ? 0 : std::get<0>(found->second);
     };
-    const auto font = deciders.find("guifont");
-    std::size_t sized = 0;
-    if (font != deciders.end())
-    {
-        const auto &[line, range, typed] = font->second;
-        const auto written = bytes.substr(range.begin.value, range.end.value - range.begin.value);
-        sized = written.find(":h") == std::string_view::npos ? 0 : line;
-    }
-    std::ranges::transform(settings_rows, lines.begin(),
-                           [&](const SettingsRow &row)
-                           {
-                               const auto name = settings_row_set_name(row.subject);
-                               return name == "fontsize" ? std::max(line_of(name), sized)
-                                                         : line_of(name);
-                           });
+    std::ranges::transform(
+        settings_rows, lines.begin(),
+        [&](const SettingsRow &row)
+        {
+            const auto name = settings_row_set_name(row.subject);
+            if (name == "fontsize")
+            {
+                return std::max({line_of(name), line_of(size_key), line_of(font_key)});
+            }
+            return name == font_key ? std::max(line_of(family_key), line_of(font_key))
+                                    : line_of(name);
+        });
     return lines;
 }
 

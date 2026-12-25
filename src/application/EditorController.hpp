@@ -2679,6 +2679,7 @@ class EditorController final
     void rewrite_nibrc(const core::EditorSettings &settings);
     void settle_nibrc(const std::string &bytes);
     [[nodiscard]] bool placed_nibrc_rewrite(const core::NibrcChange &change, bool last);
+    void tell_nibrc_rewrite(std::size_t kept, bool readable);
     void miss_nibrc_rewrite(const core::NibrcRewrite &rewrite, bool readable);
     [[nodiscard]] core::DisplayText nibrc_kept_notice(std::size_t line) const;
     void settle_nibrc_rewrite();
@@ -3183,6 +3184,8 @@ class EditorController final
     std::optional<core::EditorSettings> nibrc_settled_;
     std::map<std::string, std::string, std::less<>> nibrc_pending_;
     std::string nibrc_seen_;
+    // 読めない（消えた）事を知らせたか。読めたら数え直す。
+    bool nibrc_missing_told_ = false;
     // この意図の書き直しの知らせ・書き直したか・失敗したか（出口と次の意図の入口で消す）。
     std::optional<core::DisplayText> nibrc_rewrite_notice_;
     bool nibrc_rewritten_ = false;

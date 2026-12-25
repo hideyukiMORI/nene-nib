@@ -527,6 +527,7 @@ void EditorController::settle_nibrc(const std::string &bytes)
     nibrc_settled_ = state_.settings();
     nibrc_pending_.clear();
     nibrc_seen_ = bytes;
+    nibrc_missing_told_ = false;
 }
 
 // 控え nibrc_settled_ から変わった値と、前に書けなかった残り nibrc_pending_ を `.nibrc` の行に書く
@@ -560,11 +561,15 @@ bool EditorController::placed_nibrc_rewrite(const core::NibrcChange &change, boo
     {
         source.reset();
     }
-    nibrc_seen_ = source.has_value() ? source.value().bytes : nibrc_seen_;
-    auto rewrite = core::nibrc_rewritten(nibrc_seen_, change, ex_window_state(), state_.themes());
-    if (rewrite.kept != 0)
+    if (source.has_value())
     {
-        nibrc_rewrite_notice_ = nibrc_kept_notice(rewrite.kept);
+        nibrc_seen_ = source.value().bytes;
+        nibrc_missing_told_ = false;
+    }
+    auto rewrite = core::nibrc_rewritten(nibrc_seen_, change, ex_window_state(), state_.themes());
+    if (std::max(rewrite.kept, rewrite.fresh) != 0)
+    {
+        tell_nibrc_rewrite(rewrite.kept, source.has_value());
     }
     if (rewrite.rewritten == 0)
     {
@@ -594,10 +599,23 @@ void EditorController::miss_nibrc_rewrite(const core::NibrcRewrite &rewrite, boo
 {
     nibrc_failed_now_ = true;
     nibrc_pending_ = rewrite.pending;
-    if (rewrite.fresh != 0)
+    if (rewrite.fresh != 0 && readable)
     {
-        nibrc_rewrite_notice_ = readable ? nibrc_kept_notice(rewrite.fresh)
-                                         : ui_notice(core::UiMessage::nibrc_rewrite_unreadable);
+        nibrc_rewrite_notice_ = nibrc_kept_notice(rewrite.fresh);
+    }
+}
+
+// 今度変えた値の行の知らせ。書き直せない行 kept（無ければ 0）は番号を出す。読めない（消えた）間は
+// 1 回だけで、読めたら数え直す（#2487 の再レビュー L4）。
+void EditorController::tell_nibrc_rewrite(std::size_t kept, bool readable)
+{
+    if (readable && kept != 0)
+    {
+        nibrc_rewrite_notice_ = nibrc_kept_notice(kept);
+    }
+    if (!readable && !std::exchange(nibrc_missing_told_, true))
+    {
+        nibrc_rewrite_notice_ = ui_notice(core::UiMessage::nibrc_rewrite_unreadable);
     }
 }
 

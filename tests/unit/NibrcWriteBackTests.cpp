@@ -167,10 +167,17 @@ void verify_unwritten()
     expect(editing.nibrc().rewrites() == 0 &&
                message_of(editing).find(".nibrc") != std::string::npos,
            "a .nibrc that went away is reported and not made again");
-    typed(editing, "set shiftwidth=4");
+    typed(editing, "set scrolloff=8");
     expect(message_of(editing).find(".nibrc") == std::string::npos &&
                editing.nibrc().rewrites() == 0,
            "it is reported once");
+    // 戻ったら数え直す（#2487 の再レビュー L4）。
+    editing.nibrc().serve("set so=8\n");
+    typed(editing, "set expandtab");
+    editing.nibrc().vanish();
+    typed(editing, "set scrolloff=7");
+    expect(message_of(editing).find(".nibrc") != std::string::npos,
+           "review L4: a file that went away again is reported again");
 }
 
 // `:map` は同じ左辺とモードの行の右辺を書き直し、行が決めている割り当ての `:unmap` は断る。
@@ -368,6 +375,29 @@ void verify_comes_back()
     expect(badge_line(editing, "shiftwidth") == 1, "review L1: the badges come back");
 }
 
+// `guifont=名前:h大きさ` は 2 つの値。Nib で変えた方だけを替え、もう片方は外で直した今の値を残す
+// （#2487 の再レビュー M3・D173）。当て直しも片方ずつ。
+void verify_font_parts()
+{
+    Editing editing;
+    started(editing, "set gfn=Consolas:h12\n");
+    editing.nibrc().serve("set gfn=Cascadia Mono:h12\n");
+    typed(editing, "set fontsize=12.5");
+    expect(editing.nibrc().bytes() == "set gfn=Cascadia Mono:h12.5\n",
+           "review M3: changing the size keeps the family edited outside");
+    editing.nibrc().serve("set gfn=Cascadia Mono:h20\n");
+    typed(editing, "set guifont=Cascadia Code:h12.5");
+    expect(editing.nibrc().bytes() == "set gfn=Cascadia Code:h20\n",
+           "review M3: changing the family keeps the size edited outside");
+    editing.nibrc().serve("set gfn=Consolas:h20\n");
+    editing.nibrc().hold(true);
+    typed(editing, "set fontsize=14");
+    editing.nibrc().hold(false);
+    typed(editing, "set expandtab");
+    expect(editing.nibrc().bytes() == "set gfn=Consolas:h14\n",
+           "review M3: the retry writes only the size");
+}
+
 // 札で開くタブに未保存の行の足し引きがあれば、その本文の同じ設定の行へ着地する（レビュー L3）。
 void verify_badge_in_edited_tab()
 {
@@ -400,6 +430,7 @@ void verify_nibrc_write_back_contracts()
     verify_told_once();
     verify_comes_back();
     verify_badge_in_edited_tab();
+    verify_font_parts();
     verify_badges();
     verify_set_rewrites();
     verify_absent();

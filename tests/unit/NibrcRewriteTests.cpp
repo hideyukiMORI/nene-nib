@@ -306,6 +306,15 @@ void verify_rewrite_kept()
                               { after.font_size = core::FontSize::parse("14").value(); });
     expect(font.bytes == "set gfn=Cascadia Mono:h14\n" && font.kept == 0,
            "rewrite: 空白入りの字体の名前");
+    // 大きさは前の行が決めていて、後の行は名前だけ。既定へ戻す `gfn&` は両方を決めている。
+    const auto parts = rewrite("set gfn=Consolas:h12\nset gfn=Cascadia Mono\n", [](auto &after)
+                               { after.font_size = core::FontSize::parse("14").value(); });
+    expect(parts.bytes == "set gfn=Consolas:h14\nset gfn=Cascadia Mono\n" && parts.kept == 0,
+           "rewrite: 名前だけの後の行は、大きさを決めている前の行を隠さない");
+    const auto reset = rewrite("set gfn&\n", [](auto &after)
+                               { after.font_size = core::FontSize::parse("14").value(); });
+    expect(reset.bytes.starts_with("set gfn=") && reset.bytes.ends_with(":h14\n"),
+           "rewrite: gfn& の行は名前と大きさを書く");
     const std::string folder = "C:\\" + std::string(300, 'a');
     const auto root = rewrite("set root=C:\\work\n", [&folder](auto &after)
                               { after.root = core::FilePath::parse(folder).value(); });
