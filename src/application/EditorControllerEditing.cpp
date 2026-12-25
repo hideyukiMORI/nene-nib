@@ -912,6 +912,10 @@ void EditorController::accept(const NewLine &)
 
 void EditorController::accept(const SelectAll &)
 {
+    if (ran_windows_operation(core::EditorOperation::select_all))
+    {
+        return;
+    }
     interrupt_vim_pause();
     interrupt_vim_insert();
     state_ = state_.with_selection(
@@ -927,10 +931,16 @@ void EditorController::accept(const ClipboardAction &intent)
         copy_selection();
         return;
     case ClipboardOperation::cut:
-        cut_selection();
+        if (!ran_windows_operation(core::EditorOperation::cut))
+        {
+            cut_selection();
+        }
         return;
     case ClipboardOperation::paste:
-        paste_clipboard();
+        if (!ran_windows_operation(core::EditorOperation::paste))
+        {
+            paste_clipboard();
+        }
         return;
     case ClipboardOperation::paste_plain:
         if (pastes_from_os())
@@ -1304,12 +1314,17 @@ void EditorController::accept(const SelectEditMode &intent)
     // 保留の追従は入る前の本文で解く。Vim のモードは eol の文書の最後の空の行を数えないので、
     // 入った後に解くと frame を読んだかどうかで窓が変わる（ADR 0188 の決定 4）。
     // 解くのは通常モードから入るときで、旗が立つ（行の数が変わる）文書だけ。
-    if (state_.mode() != core::EditMode::vim && intent.mode == core::EditMode::vim &&
-        state_.text().final_line_break_bytes() > 0 && view_geometry_.width > 0)
+    const bool entered_vim =
+        state_.mode() != core::EditMode::vim && intent.mode == core::EditMode::vim;
+    if (entered_vim && state_.text().final_line_break_bytes() > 0 && view_geometry_.width > 0)
     {
         settle_follow();
     }
     state_ = state_.with_mode(intent.mode).with_vim(std::move(vim));
+    if (entered_vim)
+    {
+        ask_vim_keys();
+    }
     switch (intent.mode)
     {
     case core::EditMode::ordinary:

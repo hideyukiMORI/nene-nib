@@ -86,11 +86,12 @@ namespace
            std::holds_alternative<ScrollTabs>(intent);
 }
 
-// 面を開いたまま受ける意図（面の意図・使う人の操作でない意図・送るだけの意図）。
+// 面を開いたまま受ける意図（面の意図・上に重なる鍵の一覧の意図（ADR
+// 0210）・使う人の操作でない意図・送るだけの意図）。
 [[nodiscard]] bool keeps_settings_open(const EditorIntent &intent) noexcept
 {
-    return detail::is_settings_intent(intent) || detail::not_user_operation(intent) ||
-           only_scrolls(intent);
+    return detail::is_settings_intent(intent) || detail::is_vim_keys_intent(intent) ||
+           detail::not_user_operation(intent) || only_scrolls(intent);
 }
 
 // 選ぶ欄の一覧を開いたまま受ける意図（#1926）。一覧の意図・焦点の行を見せる面の送りの追従
@@ -267,6 +268,12 @@ void EditorController::accept(const ChangeSetting &intent)
         return;
     }
     const auto &row = core::settings_rows.at(focused.value());
+    // Vim のモードの鍵の一覧の行は値ではなく、同じ表の面を開く（ADR 0210 の決定 7）。
+    if (row.subject == core::SettingsSubject{core::SettingsValue::vim_keys_list})
+    {
+        open_vim_keys_list();
+        return;
+    }
     auto changed =
         changed_settings(row, state_.settings(), intent.forward, settings_.value().opened.theme);
     // 切れない機能の行と字体の行は値が変わらないので、同期を通さない（レビュー L3）。
@@ -499,6 +506,12 @@ void EditorController::close_settings()
     {
         return;
     }
+    save_previewed_settings();
+}
+
+// 先に効かせた設定を 1 回だけ書く（設定の面を閉じるときと、鍵の問いの答え・ADR 0210）。
+void EditorController::save_previewed_settings()
+{
     settings_unsaved_ = !write_settings(state_.settings());
     if (settings_unsaved_)
     {

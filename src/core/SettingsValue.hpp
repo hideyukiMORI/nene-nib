@@ -37,6 +37,11 @@ enum class SettingsValue : std::uint8_t
     shift_width,
     expand_tab,
     // Tab の幅の既定（ADR 0034 の 2026-12-24 の追補・#2463・settings.v9）。幅と同じ段の上下。
-    tab_stop
+    tab_stop,
+    // Vim のモードで重なる 9 つの鍵の答え（ADR 0210・#2476・settings.v9 の `vim_keys`）。Vim /
+    // Windows の選択で、まだ答えていない ask は効いている側の Vim を見せる。vim_keys_list
+    // は値ではなく、同じ 表の面を開く押す物の行。
+    vim_keys,
+    vim_keys_list
 };
 } // namespace nenenib::core

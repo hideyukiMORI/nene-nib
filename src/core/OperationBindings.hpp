@@ -6,6 +6,7 @@
 #include "OperationBinding.hpp"
 #include "OperationKey.hpp"
 #include "OperationModes.hpp"
+#include "VimKeysChoice.hpp"
 
 #include <array>
 #include <optional>
@@ -25,8 +26,12 @@ namespace nenenib::core
 // Ctrl+Shift+O）。
 // 通常モードの Windows の標準の鍵（施主決定 D82・#1395・ADR 0009 の追補）: Ctrl+N も新しいタブ、
 // Ctrl+Shift+Z はやり直す。どちらも見せる鍵は今までどおり Ctrl+T と Ctrl+Y（先の行）。
-inline constexpr std::array<OperationBinding, 115> operation_bindings{{
+// vim_windows の 7 行は、Vim のモードで重なる鍵を Windows の側に合わせると答えた人だけの行（ADR
+// 0210 の決定 1）。同じ操作の Vim の行より前に置く（見せる鍵が通常モードと同じになる）。
+inline constexpr std::array<OperationBinding, 122> operation_bindings{{
     {EditorOperation::open_file, OperationModes::ordinary, KeyChord{true, false, OperationKey::o}},
+    {EditorOperation::open_file, OperationModes::vim_windows,
+     KeyChord{true, false, OperationKey::o}},
     // 通常モードでは Shift を見ていなかった今の振る舞いを保つ行で、Vim では開くの鍵（D71）。
     {EditorOperation::open_file, OperationModes::both, KeyChord{true, true, OperationKey::o}},
     {EditorOperation::save, OperationModes::both, KeyChord{true, false, OperationKey::s}},
@@ -48,6 +53,8 @@ inline constexpr std::array<OperationBinding, 115> operation_bindings{{
     // Markdown のプレビュー（ADR 0155 の決定 3）。
     {EditorOperation::toggle_preview, OperationModes::both, KeyChord{true, true, OperationKey::m}},
     {EditorOperation::close_tab, OperationModes::ordinary, KeyChord{true, false, OperationKey::w}},
+    {EditorOperation::close_tab, OperationModes::vim_windows,
+     KeyChord{true, false, OperationKey::w}},
     {EditorOperation::close_tab, OperationModes::both, KeyChord{true, false, OperationKey::f4}},
     {EditorOperation::recent_tab, OperationModes::both, KeyChord{true, false, OperationKey::tab}},
     {EditorOperation::recent_tab_back, OperationModes::both,
@@ -67,6 +74,7 @@ inline constexpr std::array<OperationBinding, 115> operation_bindings{{
     // Ctrl+Shift+Z はやり直す（ブラウザの入力欄と VS Code・D82・#1395）。以前は Shift を
     // 見ていなかった元に戻すの行だった。
     {EditorOperation::redo, OperationModes::ordinary, KeyChord{true, true, OperationKey::z}},
+    {EditorOperation::redo, OperationModes::vim_windows, KeyChord{true, false, OperationKey::y}},
     // Vim のモードの元に戻す・やり直す（D162 の (1)・#2188・gVim の mswin.vim）。
     {EditorOperation::undo, OperationModes::vim, KeyChord{true, false, OperationKey::z}},
     {EditorOperation::redo, OperationModes::vim, KeyChord{true, true, OperationKey::z}},
@@ -102,6 +110,7 @@ inline constexpr std::array<OperationBinding, 115> operation_bindings{{
     // 無い行で F1 の一覧に載り、選ぶと `/` と `:` の入力行（`find_next` /
     // `find_previous` は `n` / `N` と同じ 1 本）。
     {EditorOperation::find, OperationModes::ordinary, KeyChord{true, false, OperationKey::f}},
+    {EditorOperation::find, OperationModes::vim_windows, KeyChord{true, false, OperationKey::f}},
     {EditorOperation::find, OperationModes::vim, std::nullopt},
     {EditorOperation::find_next, OperationModes::ordinary,
      KeyChord{false, false, OperationKey::f3}},
@@ -131,15 +140,19 @@ inline constexpr std::array<OperationBinding, 115> operation_bindings{{
     // だけで、ui は鍵を写さず今の道のまま受ける（行は一覧とメニューの鍵の表示）。Vim は鍵の無い行で
     // 一覧とメニューに載る（メニューの鍵の表示は operation_texts の vim_hint）。
     {EditorOperation::cut, OperationModes::ordinary, KeyChord{true, false, OperationKey::x}},
+    {EditorOperation::cut, OperationModes::vim_windows, KeyChord{true, false, OperationKey::x}},
     {EditorOperation::cut, OperationModes::vim, std::nullopt},
     {EditorOperation::copy, OperationModes::ordinary, KeyChord{true, false, OperationKey::c}},
     {EditorOperation::copy, OperationModes::vim, std::nullopt},
     {EditorOperation::paste, OperationModes::ordinary, KeyChord{true, false, OperationKey::v}},
+    {EditorOperation::paste, OperationModes::vim_windows, KeyChord{true, false, OperationKey::v}},
     {EditorOperation::paste, OperationModes::vim, std::nullopt},
     {EditorOperation::delete_selection, OperationModes::ordinary,
      KeyChord{false, false, OperationKey::delete_key}},
     {EditorOperation::delete_selection, OperationModes::vim, std::nullopt},
     {EditorOperation::select_all, OperationModes::ordinary, KeyChord{true, false, OperationKey::a}},
+    {EditorOperation::select_all, OperationModes::vim_windows,
+     KeyChord{true, false, OperationKey::a}},
     {EditorOperation::select_all, OperationModes::vim, std::nullopt},
     // プレビュー欄の置き方を次へ（ADR 0189 の決定 3）。面が開いている間の Ctrl+Shift+P は ui の
     // 入力行の鍵（面が閉じているときの Ctrl+Shift+P は上の list_files
@@ -242,11 +255,22 @@ inline constexpr std::array<OperationBinding, 115> operation_bindings{{
 }};
 
 // 鍵とモード → 操作。表を上から見て、鍵が同じでモードに効く最初の行。値なしは「割り当てが無い」。
-[[nodiscard]] std::optional<EditorOperation> operation_for(KeyChord chord, EditMode mode) noexcept;
+// keys は重なる鍵の答え（ADR 0210）。省くと今までの Vim の側なので、製品の鍵の道は必ず渡す。
+[[nodiscard]] std::optional<EditorOperation>
+operation_for(KeyChord chord, EditMode mode, VimKeysChoice keys = VimKeysChoice::vim) noexcept;
 
 // 操作とモード → 一覧に見せる鍵。その操作の、モードに効く最初の行の鍵。鍵の無い行なら値なし。
-[[nodiscard]] std::optional<KeyChord> shown_chord(EditorOperation operation,
-                                                  EditMode mode) noexcept;
+[[nodiscard]] std::optional<KeyChord> shown_chord(EditorOperation operation, EditMode mode,
+                                                  VimKeysChoice keys = VimKeysChoice::vim) noexcept;
+
+// Windows の側に合わせた Vim のモードだけの行（vim_windows）を引く 2 本（ADR 0210 の決定
+// 1）。答えが Windows の側でなければ必ず値なし。windows_operation_for は、Vim の Ctrl の鍵の表と
+// INSERT の補完の 鍵より先に引く所が使う。windows_chord は、メニューと F1 の一覧が Vim
+// の鍵の列の代わりに見せる鍵。
+[[nodiscard]] std::optional<EditorOperation> windows_operation_for(KeyChord chord,
+                                                                   VimKeysChoice keys) noexcept;
+[[nodiscard]] std::optional<KeyChord> windows_chord(EditorOperation operation,
+                                                    VimKeysChoice keys) noexcept;
 
 // 操作がそのモードで使えるか（モードに効く行が 1 つでもあるか）。
 [[nodiscard]] bool operation_available(EditorOperation operation, EditMode mode) noexcept;

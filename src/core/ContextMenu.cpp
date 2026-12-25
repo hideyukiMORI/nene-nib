@@ -251,6 +251,23 @@ static_assert(needs_belong(), "body rows carry body needs and tab rows carry tab
     return chord.has_value() ? key_chord_label(chord.value()) : std::string{};
 }
 
+// Windows の側に合わせた Ctrl+A の鍵の列（文書の全部を字単位の VISUAL で選ぶ・ADR 0210 の決定 3）。
+[[nodiscard]] std::string_view windows_select_all_keys(ContextMenuMode mode) noexcept
+{
+    switch (mode)
+    {
+    case ContextMenuMode::vim_normal:
+        return "gg0vG$";
+    case ContextMenuMode::vim_visual:
+    case ContextMenuMode::vim_insert:
+        return "<Esc>gg0vG$";
+    case ContextMenuMode::ordinary:
+    case ContextMenuMode::reading:
+        return {};
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] std::int32_t separator_height(std::uint32_t dpi) noexcept
 {
     return to_pixels(1, dpi) + (to_pixels(context_menu_gap_dips, dpi) * 2);
@@ -372,13 +389,13 @@ std::string_view explorer_menu_key(EditorOperation operation) noexcept
     return found == keys.end() ? std::string_view{} : found->second;
 }
 
-std::string tab_menu_key(EditorOperation operation, EditMode mode)
+std::string tab_menu_key(EditorOperation operation, EditMode mode, VimKeysChoice keys)
 {
-    const auto chord = shown_chord(operation, mode);
+    const auto chord = shown_chord(operation, mode, keys);
     return chord.has_value() ? key_chord_label(chord.value()) : std::string{};
 }
 
-std::string context_menu_key(EditorOperation operation, ContextMenuMode mode)
+std::string context_menu_key(EditorOperation operation, ContextMenuMode mode, VimKeysChoice keys)
 {
     switch (mode)
     {
@@ -386,6 +403,10 @@ std::string context_menu_key(EditorOperation operation, ContextMenuMode mode)
     case ContextMenuMode::reading:
         return ordinary_label(operation);
     case ContextMenuMode::vim_insert:
+        if (const auto chord = windows_chord(operation, keys); chord.has_value())
+        {
+            return key_chord_label(chord.value());
+        }
         // INSERT で効く鍵は通常モードと同じクリップボードと全選択の鍵だけ（検索・置換の鍵は Vim
         // の鍵）。
         return slot_of(operation_text(operation), ContextMenuKind::body).need ==
@@ -394,13 +415,29 @@ std::string context_menu_key(EditorOperation operation, ContextMenuMode mode)
                    : ordinary_label(operation);
     case ContextMenuMode::vim_normal:
     case ContextMenuMode::vim_visual:
-        return std::string{context_menu_vim_keys(operation, mode)};
+    {
+        const auto listed = context_menu_vim_keys(operation, mode, keys);
+        // 列の無い項目（選択の無い切り取り）は、鍵があっても見せない（選んでも何も起きない）。
+        const auto chord = listed.empty() ? std::nullopt : windows_chord(operation, keys);
+        return chord.has_value() ? key_chord_label(chord.value()) : std::string{listed};
+    }
     }
     std::unreachable();
 }
 
-std::string_view context_menu_vim_keys(EditorOperation operation, ContextMenuMode mode) noexcept
+std::string_view context_menu_vim_keys(EditorOperation operation, ContextMenuMode mode,
+                                       VimKeysChoice keys) noexcept
 {
+    if (operation == EditorOperation::select_all && follows_windows_keys(keys))
+    {
+        return windows_select_all_keys(mode);
+    }
+    // 選択への貼り付けは `"+P`（消した字でクリップボードを書き換えない・ADR 0210 の決定 3）。
+    if (operation == EditorOperation::paste && mode == ContextMenuMode::vim_visual &&
+        follows_windows_keys(keys))
+    {
+        return "\"+P";
+    }
     const auto &text = operation_text(operation);
     switch (mode)
     {

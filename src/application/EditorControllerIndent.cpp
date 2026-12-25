@@ -88,10 +88,12 @@ bool EditorController::keeps_plain_indent_keys() const noexcept
 // 自分で登録するスニペットの prefix の展開（snippet_prefix_took・ADR 0205 の決定 8）、次に通常
 // モードの Tab の Emmet（emmet_tab_took・#2366・IME の変換中と格子表示は見ない）、その後に
 // 字下げ（#2250）。Vim のモードの ShiftIndent は穴埋めの途中の Shift+Tab
-// だけで、穴埋めが取らなければ 今までどおり Tab の文字として engine へ流す。
+// だけで、穴埋めが取らなければ 今までどおり Tab の文字として engine へ流す。重なる鍵を Windows の側
+// に合わせた Vim の NORMAL と VISUAL は行の字下げ（ADR 0210 の決定 4）。
 void EditorController::accept(const ShiftIndent &intent)
 {
     if (command_line_active() || snippet_tab_took(intent.shift) ||
+        shifted_windows_tab(intent.shift) ||
         (intent.shift == core::IndentShift::deeper && snippet_prefix_took()))
     {
         return;

@@ -122,6 +122,28 @@ Vim mode gives priority to Vim keys, so some keys work differently from Basic mo
 
 Commands that have no key are available from **All Commands** (`F1`) in both modes.
 
+### Choose the nine keys that overlap with Windows
+
+*new in 1.5.0* The first time you switch to Vim mode, Nib asks whether nine keys that work differently in Vim and Windows should follow Vim or Windows.
+
+| Key | Vim way | Windows way |
+|---|---|---|
+| `Ctrl+X` | Decrease a number by 1 | Cut |
+| `Ctrl+V` | Start a block selection | Paste (block selection: `Ctrl+Q`) |
+| `Ctrl+A` | Increase a number by 1 | Select all |
+| `Ctrl+Y` | Scroll up one line | Redo |
+| `Ctrl+F` | Scroll down one screen | Find |
+| `Ctrl+O` | Go back to the previous place | Open a file |
+| `Ctrl+W` | Window commands (split, etc.) | Close the tab |
+| `Tab` | Go forward to the next place | Indent (`Shift+Tab` takes it back) |
+| Input method (IME) | Turns off by itself in NORMAL | Stays as you left it |
+
+- Choose a button with `Tab` or `←` `→` and press `Enter`, or click it. If you close the question with `Esc` or ×, the keys follow Vim this time, and Nib asks again after the next start.
+- To change the answer later, use **Vim Mode Keys** in **Settings** (`Ctrl+,`). **Vim Mode Key List** below it shows the same table.
+- The answer works in NORMAL, VISUAL, and INSERT. While Vim waits for one more character (after `f` or `r`, for example) and inside the `:` and `/` lines, the keys always follow Vim. `Tab` in INSERT does not change.
+- With **Use Windows keys**, these Vim functions are not available on those keys: `Ctrl+O` (one command), `Ctrl+W` (delete a word) and `Ctrl+Y` (accept a completion, copy the character above, Emmet `Ctrl+Y ,`) in INSERT, `Tab` (forward in the jump list) in NORMAL, and the window commands that start with `Ctrl+W`. You can accept a completion with `Enter` or `Tab`, and use commands such as `:split` and `:only` for the panes.
+- `Ctrl+Q` starts a block selection in NORMAL and VISUAL with either answer.
+
 ## Reference for Vim users
 
 From here on, this chapter is for people who have used Vim. If you do not know Vim, the first half is enough to use Nib.

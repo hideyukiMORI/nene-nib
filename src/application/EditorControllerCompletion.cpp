@@ -412,7 +412,7 @@ bool EditorController::completion_startable(bool triggered) const
     }
     const auto &selection = state_.selection();
     // 設定の面が開いている間と、この意図の入口で設定の面を閉じた直後は開かない（面どうしの排他）。
-    return !settings_open() && !settings_closed_now_ && !state_.command_input().has_value() &&
+    return !modal_open() && !settings_closed_now_ && !state_.command_input().has_value() &&
            !state_.composition().has_value() && !explorer_focused() &&
            state_.full_preview() == nullptr && selection.anchor == selection.caret;
 }
@@ -902,7 +902,7 @@ void EditorController::offer_vim_completion(const core::VimKey &key)
     const auto direction = core::vim_starts_completion(state_.vim(), key);
     // 設定の面が開いている間と、この意図の入口で設定の面を閉じた直後は始めない（面どうしの排他・
     // completion_startable と同じ読み）。
-    if (!direction.has_value() || state_.composition().has_value() || settings_open() ||
+    if (!direction.has_value() || state_.composition().has_value() || modal_open() ||
         settings_closed_now_)
     {
         return;

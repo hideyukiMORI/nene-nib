@@ -753,7 +753,7 @@ forms, `set ignorecase` / `smartcase` / `relativenumber` / `scrolloff=` / `autoi
 Use `set noguide` to hide shortcut hints and `set guide` to show them again (the default).
 
 Settings are saved in `settings.v9` (*new in 1.5.0*: the keys of `settings.v8` and `tabstop` (8 unless changed) and
-`vim_keys` (`ask` unless answered; only stored so far, nothing asks yet)); if it is
+`vim_keys` (`ask` until the question about the nine overlapping Vim keys is answered, then `vim` or `windows`; ADR 0210)); if it is
 absent it reads `settings.v8` (the file 1.4.0 reads and writes, with the Vim keys `shiftwidth`, `expandtab`, `shiftround`,
 `softtabstop`, `smartindent`, `whichwrap` and `clipboard`; the new keys start at `tabstop=8` and `vim_keys=ask`) and leaves
 it as it is; a settings change made in 1.4.0 after `settings.v9` exists goes to `settings.v8` and is not seen by 1.5.0,

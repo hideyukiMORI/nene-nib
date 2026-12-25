@@ -42,6 +42,7 @@
 #include "WalkRecentTab.hpp"
 #include "WindowActivated.hpp"
 #include "WindowDeactivated.hpp"
+#include "WindowsTab.hpp"
 #include "WordDeletionKey.hpp"
 
 #include <algorithm>
@@ -134,7 +135,9 @@ constexpr char32_t tab_character = U'\t';
 [[nodiscard]] std::optional<core::VimSpecialKey> vim_control_key(WPARAM word,
                                                                  core::VimMode vim) noexcept
 {
-    constexpr std::array<KeyVimSpecial, 5> command_keys{{{'V', core::VimSpecialKey::control_v},
+    // Ctrl+Q は Ctrl+V と同じ矩形の選択（Vim の別名・ADR 0210 の決定 3・どちらの答えでも同じ）。
+    constexpr std::array<KeyVimSpecial, 6> command_keys{{{'V', core::VimSpecialKey::control_v},
+                                                         {'Q', core::VimSpecialKey::control_v},
                                                          {'A', core::VimSpecialKey::control_a},
                                                          {'X', core::VimSpecialKey::control_x},
                                                          {'E', core::VimSpecialKey::control_e},
@@ -207,6 +210,7 @@ void EditorWindow::activate_window(WPARAM word)
 }
 
 // 開いている面が先に受ける鍵と文字（受けたら真・key_message の複雑さの上限のため分けた）。
+// - Vim のモードの鍵の問いの面が開いている間の鍵と文字は面へ（設定の面の上にも重なる・ADR 0210）。
 // - 右クリックのメニューが開いている間の鍵と文字はメニューへ（#1051）。
 // - 設定の面が開いている間の鍵と文字は面へ（本文へ通さない・#1836）。
 // - 補完の面が見えている間の上下・Enter・Tab・Esc は面へ（ADR 0190 の決定 5）。ほかの鍵と文字は
@@ -215,8 +219,9 @@ void EditorWindow::activate_window(WPARAM word)
 //   本文へ通し、controller がその意図の前に札を閉じる。札とほかの面は同時に開かない。
 bool EditorWindow::take_face_key(UINT message, WPARAM word, LPARAM data)
 {
-    return take_link_card_key(message, word, data) || take_context_menu_key(message, word) ||
-           take_settings_key(message, word, data) || take_completion_key(message, word);
+    return take_vim_keys_key(message, word, data) || take_link_card_key(message, word, data) ||
+           take_context_menu_key(message, word) || take_settings_key(message, word, data) ||
+           take_completion_key(message, word);
 }
 
 LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
@@ -455,16 +460,18 @@ void EditorWindow::press_key(WPARAM word)
     }
     // Vim の INSERT の補完の鍵は操作の表（Ctrl+P の一覧）より先に引く（#1845）。INSERT の字下げの
     // Ctrl+T はタブの鍵（新しいタブ）より先に引く（#2194）。面に焦点があるときの F2 も操作の鍵より
-    // 先に面へ（#1014・面の鍵の表の印の 1 行）。
-    if (press_vim_insert_key(word) || press_tab_key(word) || press_vim_completion_key(word) ||
-        press_explorer_first(word))
+    // 先に面へ（#1014・面の鍵の表の印の 1 行）。重なる鍵を Windows の側に合わせた Vim
+    // のモードの鍵は、 Vim の表が先に取る 4 つだけをここで先に引く（ADR 0210）。
+    if (press_windows_key(word) || press_vim_insert_key(word) || press_tab_key(word) ||
+        press_vim_completion_key(word) || press_explorer_first(word))
     {
         return;
     }
     // 操作の鍵は core の表の 1 本で引き、run_operation の 1 本で実行する（ADR 0078 の決定 13）。
     const auto chord = held_chord(word);
-    const auto operation =
-        chord.has_value() ? core::operation_for(chord.value(), mode_) : std::nullopt;
+    const auto operation = chord.has_value() ? core::operation_for(chord.value(), mode_,
+                                                                   controller_.vim_keys_in_effect())
+                                             : std::nullopt;
     // 鍵の口で今は何もしない操作（対象でない言語の Ctrl+E・#2366）は表に無い鍵と同じに後ろへ流す。
     // 決めるのは controller の問いの 1 本。
     if (operation.has_value() && !keeps_block_key(operation.value()) &&
@@ -502,6 +509,38 @@ void EditorWindow::press_key(WPARAM word)
         break;
     }
     press_plain_key(word);
+}
+
+// 重なる鍵を Windows の側に合わせた Vim のモードで、下の共通の表より前に Vim の表が取る鍵（NORMAL
+// と VISUAL の Ctrl+X / V / A と、INSERT の補完の Ctrl+Y・ADR 0210 の決定 1）。効くかは core の表の
+// windows_operation_for が決める。ほかの 3 つ（Ctrl+O / F / W）は共通の表の道で引く。扱ったら
+// true。
+bool EditorWindow::press_windows_key(WPARAM word)
+{
+    constexpr std::array<std::pair<WPARAM, core::OperationKey>, 4> first_keys{{
+        {'X', core::OperationKey::x},
+        {'V', core::OperationKey::v},
+        {'A', core::OperationKey::a},
+        {'Y', core::OperationKey::y},
+    }};
+    if (!held(VK_CONTROL) || held(VK_MENU))
+    {
+        return false;
+    }
+    const auto found =
+        std::ranges::find(first_keys, word, &std::pair<WPARAM, core::OperationKey>::first);
+    if (found == first_keys.end())
+    {
+        return false;
+    }
+    const auto operation = core::windows_operation_for(
+        core::KeyChord{true, held(VK_SHIFT), found->second}, controller_.vim_keys_in_effect());
+    if (!operation.has_value())
+    {
+        return false;
+    }
+    run_operation(operation.value());
+    return true;
 }
 
 // Vim の INSERT の補完の鍵（#1845・ADR 0169 の決定 3）。どの鍵を engine へ渡すかは表の関数
@@ -563,7 +602,8 @@ bool EditorWindow::press_tab_key(WPARAM word)
     {
         return false;
     }
-    const auto command = core::tab_command_for(key.value(), mode_);
+    const auto command =
+        core::tab_command_for(key.value(), mode_, controller_.vim_keys_in_effect());
     if (!command.has_value())
     {
         return false;
@@ -869,6 +909,12 @@ void EditorWindow::press_vim_tab()
     if (held(VK_SHIFT) && controller_.snippet_active())
     {
         send(application::ShiftIndent{tab_indent_shift(true)});
+        return;
+    }
+    // Windows の側に合わせた NORMAL と VISUAL の Tab は行の字下げ（ADR 0210 の決定 4）。
+    if (core::windows_tab_shifts(vim_mode_, controller_.vim_keys_in_effect()))
+    {
+        send(application::ShiftIndent{tab_indent_shift(held(VK_SHIFT))});
         return;
     }
     send(application::VimKeyPress{core::VimKey{core::VimCharacter{tab_character}}});

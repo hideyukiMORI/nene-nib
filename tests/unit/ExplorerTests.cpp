@@ -756,9 +756,9 @@ void verify_ime_and_focus()
     static_cast<void>(key(editing, ExplorerKeyKind::esc));
     expect(!controller.explorer_focused() && controller.delivery().ime == app::ImeStance::as_left,
            "Esc gives the focus back and the IME follows the mode again");
-    expect(app::ime_stance_of(core::EditMode::vim, core::VimMode::insert, std::nullopt, true) ==
+    expect(app::ime_stance_of({core::EditMode::vim, core::VimMode::insert}, std::nullopt, true) ==
                    app::ImeStance::closed &&
-               app::ime_stance_of(core::EditMode::ordinary, core::VimMode::normal,
+               app::ime_stance_of({core::EditMode::ordinary, core::VimMode::normal},
                                   app::CommandInput{core::CommandLine::empty()},
                                   true) == app::ImeStance::closed_once,
            "an open input line still decides the stance over the focused panel");

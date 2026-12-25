@@ -172,3 +172,7 @@ PR #1847（#1836）の実装と独立レビュー（`D:/NeNeNib/outputs/20261118
 7. **契約**: `nib_adapter_tests` の `SettingsVersionNineTests` に v9 の往復（2 つの鍵は `clipboard` の後ろ）・欠けた鍵の既定（8 と `ask`）・境の値（1・9999・3 つの名前）・形の違い（0・10000・先頭の 0・符号・大文字・空）と 2 行目の拒否・v8 と v7 に v9 の鍵が在れば拒否・v8 と v9 の取り違え・v8 だけが在るときの読み（補う・v8 の bytes が変わらない・変えたら v9 に書く・再起動で読み戻す・壊れた v9 は v8 へ戻らない）。1.4.0 の書く v8 の見本 `released_v8_settings` は「1.4.0 が書いた形」として残し、読めて、書き戻すと v9 の形（見本の bytes の版の行を `version=9` にし、`clipboard` の後ろに 2 つの既定を足しただけ）になる（2026-12-09 の追補の 5 が v7 の見本にした事と同じ）。1.5.0 の公開元を切るときに `released_v9_settings` で 1.5.0 の書く形を凍らせる。
 
 道具: `eng/window_driver.py` の `SETTINGS_FILE` は `settings.v9`、`SETTINGS_DEFAULTS` は v9 の全部の鍵。製品の既定と違う値は 2 つで、`clipboard` は空（ADR 0051 の 2026-12-09 の追補の 4）、`vim_keys` は `vim`（段 3 の問いが道具の鍵の検査を止めないように、答えた後の profile で起こす）。道具の profile に v8 以前だけが在れば、今までどおり `legacy_profile` でだけ起こす。
+
+## 追補（2026-12-25・#2476）: `vim_keys` を効かせ、設定の面に 2 行足す
+
+2026-12-23 の追補の段 3。`vim_keys` の意味・いつ聞くか・保存の失敗は [ADR 0210](0210-overlapping-vim-keys-follow-one-answer-through-the-key-table.md)。`settings.v9` の鍵は増やさない。設定の面の「編集」の節に、選ぶ欄「Vim のモードの鍵」と、押す物の行（`SettingsControl::action`）「Vim のモードの鍵の一覧」を足した（行は 57）。どちらにも `:set` の名前は無い（D158）。

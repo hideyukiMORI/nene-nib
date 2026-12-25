@@ -141,6 +141,12 @@ LRESULT EditorWindow::pointer_message(UINT message, WPARAM word, LPARAM data)
 // 左の押し（1 回目と、OS が数えた 2 回目）。
 void EditorWindow::press_left_button(UINT message, LPARAM data)
 {
+    // 鍵の問いの面が開いている間の押しは、2 回目の押しも含めて面だけ（外の幕の上は何もしない・ADR
+    // 0210）。
+    if (press_vim_keys(data))
+    {
+        return;
+    }
     // 起動画面の遊びの演出の最中の本文の帯の押しは止めるだけで、押した所の行を実行しない（ADR 0203
     // の決定 5）。
     if (swallow_idle_press(message, data))
@@ -169,6 +175,10 @@ void EditorWindow::press_left_button(UINT message, LPARAM data)
 
 void EditorWindow::move_pointer(LPARAM data)
 {
+    if (controller_.vim_keys_question_open())
+    {
+        return;
+    }
     // 右クリックのメニューが開いている間の動きは、載せた行だけ（#1051）。
     if (point_context_menu(data))
     {
@@ -199,18 +209,10 @@ void EditorWindow::move_pointer(LPARAM data)
 
 void EditorWindow::release_left(LPARAM data)
 {
-    // 右クリックのメニューの上で押した左の離しは、その行の実行だけ（#1051）。
-    if (release_context_menu(data))
-    {
-        return;
-    }
-    // 設定の面の上で押した左の離しは、その部品だけ（#1836）。
-    if (release_settings(data))
-    {
-        return;
-    }
-    // 補完の面の上で押した左の離しは、その候補の確定だけ（#1844 の R1）。
-    if (release_completion(data))
+    // 面の上で押した左の離しは、その面の部品だけ: 鍵の問いの面（ADR 0210）・右クリックのメニュー
+    // （#1051）・設定の面（#1836）・補完の面の候補の確定（#1844 の R1）。
+    if (release_vim_keys(data) || release_context_menu(data) || release_settings(data) ||
+        release_completion(data))
     {
         return;
     }
@@ -472,6 +474,10 @@ void EditorWindow::release_title_bar(LPARAM data)
 void EditorWindow::press_middle(LPARAM data)
 {
     middle_pressed_ = std::nullopt;
+    if (controller_.vim_keys_question_open())
+    {
+        return;
+    }
     if (swallow_idle_press(WM_MBUTTONDOWN, data))
     {
         return;
@@ -920,6 +926,11 @@ std::int32_t EditorWindow::title_bar_width() const
 void EditorWindow::turn_wheel(WPARAM word, LPARAM data)
 {
     const auto delta = static_cast<std::int16_t>(HIWORD(word));
+    // 鍵の問いの面が開いている間のホイールは、どこの上でも面の送りだけ（ADR 0210）。
+    if (wheel_vim_keys(delta))
+    {
+        return;
+    }
     // Ctrl を押したホイールは、面・エクスプローラー・プレビュー・帯の上でも字の大きさ（ADR 0150 の
     // 追補・#1048）。送りの分岐より前に見る。Ctrl の無いホイールは残りを捨てる。
     if ((GET_KEYSTATE_WPARAM(word) & MK_CONTROL) != 0)

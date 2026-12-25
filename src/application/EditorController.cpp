@@ -21,6 +21,7 @@
 #include "GiantLine.hpp"
 #include "GridLineRows.hpp"
 #include "GridLineSource.hpp"
+#include "ImeMode.hpp"
 #include "ImeStance.hpp"
 #include "IndentGuideLines.hpp"
 #include "InsertCompletion.hpp"
@@ -687,6 +688,7 @@ void EditorController::settle_after()
 // ここ。apply の長さの上限のため分けた。
 void EditorController::settle_before(const EditorIntent &intent)
 {
+    close_vim_keys_before(intent);
     close_settings_before(intent);
     settle_pending_keys(intent);
     end_question_before(intent);
@@ -1490,8 +1492,14 @@ std::optional<core::EditorSettings> EditorController::computed_preview(const std
 // IME の構え。設定の面が開いている間は探す欄のために閉じ直さない（#1836）。
 ImeStance EditorController::shown_ime_stance() const
 {
+    // 鍵の問いの面は字を受けないので、開いている間は閉じておく（ADR 0210 の決定 6）。
+    if (vim_keys_question_open())
+    {
+        return ImeStance::closed;
+    }
     const auto decided =
-        ime_stance_of(state_.mode(), state_.vim().mode, state_.command_input(), explorer_focused());
+        ime_stance_of(ImeMode{state_.mode(), state_.vim().mode, state_.settings().vim_keys},
+                      state_.command_input(), explorer_focused());
     return settings_open() ? ime_stance_in_settings(decided) : decided;
 }
 
@@ -1606,7 +1614,7 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
         core::mode_label(result.mode, result.vim_mode, insert_paused(state_), result.language);
     result.shown_command = shown_command();
     result.guide = core::operation_guide(guide_context(!result.shown_command.empty()), result.mode,
-                                         result.language);
+                                         result.language, state_.settings().vim_keys);
     // タブの札（#1789）。札が無いときの分岐はこの 1 つ（shown_tab_tip の入口）。
     result.tab_tip = shown_tab_tip();
     // hover の札（ADR 0190 の決定 6）。答えが無いときの分岐はこの 1 つ（shown_hover の入口）。
@@ -1649,6 +1657,7 @@ void EditorController::finish_frame(EditorFrame &result, const PaneSource &sourc
     // 落とす位置の印（#2186 の段 1）。掴んでいなければ欄を 1 つ読むだけ。
     result.text_drop = shown_text_drop();
     result.settings_panel = settings_view();
+    result.vim_keys_question = vim_keys_question_;
     result.caret_motion = caret_motion_clock_;
     result.caret_sparks = caret_sparks_clock_;
     result.typed = typed_serial_;

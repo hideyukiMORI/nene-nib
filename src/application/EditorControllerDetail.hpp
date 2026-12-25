@@ -58,6 +58,9 @@ namespace nenenib::application::detail
 // #1836）と選ぶ欄の一覧の意図（is_settings_choice_intent・#1926）。面を開いたまま受ける側と、
 // 全面プレビューの間も通す側（passes_full_preview・#1835 の M1）が共用する 1 本。
 [[nodiscard]] bool is_settings_intent(const EditorIntent &intent) noexcept;
+// Vim のモードの鍵の問いの面の意図 4 つ（ADR 0210）。問いの面と下の設定の面を開いたまま受ける側と、
+// 全面プレビューの間も通す側が共用する 1 本。
+[[nodiscard]] bool is_vim_keys_intent(const EditorIntent &intent) noexcept;
 // 選ぶ欄の一覧の意図（OpenSettingsChoice・PointSettingsChoice・ScrollSettingsChoice・
 // ChooseSettingsChoice・CloseSettingsChoice・TypeSettingsChoice・#1926）。一覧を開いたまま受ける
 // 側が読む。どれも使う人の操作なので keeps_tab_walk にも begin_intent の表にも書かない。

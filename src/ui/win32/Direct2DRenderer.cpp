@@ -506,6 +506,7 @@ void Direct2DRenderer::forget_text_formats()
     context_menu_layouts_.clear();
     completion_layouts_.clear();
     settings_layouts_.clear();
+    vim_keys_layouts_.clear();
     settings_formats_.reset();
     link_card_formats_.reset();
     link_card_paint_.reset();
@@ -1899,9 +1900,9 @@ void Direct2DRenderer::draw_start_screen(const application::EditorFrame &frame,
     // Ctrl+Shift+O・D71。鍵の無い操作は空で枠を描かない・#1480）。
     const auto new_key =
         core::operation_guide_entry(core::EditorOperation::new_tab, frame.mode, frame.language).key;
-    const auto open_key =
-        core::operation_guide_entry(core::EditorOperation::open_file, frame.mode, frame.language)
-            .key;
+    const auto open_key = core::operation_guide_entry(core::EditorOperation::open_file, frame.mode,
+                                                      frame.language, frame.settings.vim_keys)
+                              .key;
     const auto folder_key = core::operation_guide_entry(core::EditorOperation::choose_explorer_root,
                                                         frame.mode, frame.language)
                                 .key;
@@ -2728,6 +2729,7 @@ void Direct2DRenderer::draw_overlays(const application::EditorFrame &frame,
     // 面も無い・ADR 0190 の決定 5）。
     draw_completion(frame, core::LayoutRect{0, title.band.bottom, shape.width, status.band.top});
     draw_settings(frame, core::LayoutRect{0, title.band.bottom, shape.width, status.band.top});
+    draw_vim_keys(frame, core::LayoutRect{0, title.band.bottom, shape.width, status.band.top});
     // 札は面の上・右クリックのメニューの下（メニューが開いている間は出ない・#1789）。
     draw_tab_tip(frame, title);
     draw_hover_tip(frame, shape.minimap.body);

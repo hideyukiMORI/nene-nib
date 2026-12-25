@@ -250,16 +250,18 @@ void EditorController::accept(const CloseContextMenu &)
 void EditorController::run_context_menu_row(const core::ContextMenuItem &item,
                                             core::ContextMenuMode mode)
 {
-    run_operation_keys(item.operation, core::context_menu_vim_keys(item.operation, mode));
+    run_operation_keys(item.operation, core::context_menu_vim_keys(item.operation, mode,
+                                                                   state_.settings().vim_keys));
 }
 
 // F1 の一覧から選んだ操作（追補 #1051 の 7a）。Vim の NORMAL / VISUAL の 5 つだけ Vim の鍵の列。
 void EditorController::run_listed_operation(core::EditorOperation operation)
 {
     const auto mode = context_menu_mode();
-    run_operation_keys(operation, core::listed_vim_routed(operation, mode)
-                                      ? core::context_menu_vim_keys(operation, mode)
-                                      : std::string_view{});
+    run_operation_keys(
+        operation, core::listed_vim_routed(operation, mode)
+                       ? core::context_menu_vim_keys(operation, mode, state_.settings().vim_keys)
+                       : std::string_view{});
 }
 
 // メニューと F1 の一覧の実行の入口の 1 本（追補 #1051）。Vim の鍵の列があれば、待ちの状態（回数・
@@ -274,6 +276,13 @@ void EditorController::run_operation_keys(core::EditorOperation operation, std::
         state_ = state_.with_operation_request(operation);
         return;
     }
+    run_vim_notation(keys);
+}
+
+// 決まった鍵の記法の列を、待ちの状態を捨ててから流す（メニューと、Windows の側に合わせた Tab の
+// 字下げ・ADR 0210）。
+void EditorController::run_vim_notation(std::string_view keys)
+{
     // 表の列は試験が全部読めることを確かめている（読めない列は何も流さない）。
     const auto parsed = core::vim_keys_of_notation(keys);
     if (!parsed.has_value())
@@ -291,9 +300,9 @@ std::string EditorController::menu_row_key(const ContextMenuOpen &menu,
     switch (menu.kind)
     {
     case core::ContextMenuKind::body:
-        return core::context_menu_key(operation, menu.mode);
+        return core::context_menu_key(operation, menu.mode, state_.settings().vim_keys);
     case core::ContextMenuKind::tab:
-        return core::tab_menu_key(operation, state_.mode());
+        return core::tab_menu_key(operation, state_.mode(), state_.settings().vim_keys);
     case core::ContextMenuKind::explorer:
         return std::string(core::explorer_menu_key(operation));
     }

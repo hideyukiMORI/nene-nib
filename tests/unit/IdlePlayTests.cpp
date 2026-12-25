@@ -1237,6 +1237,7 @@ void verify_kinds_played()
            before.signature.has_value() == after.signature.has_value() &&
            before.link_card.has_value() == after.link_card.has_value() &&
            before.settings_panel.has_value() == after.settings_panel.has_value() &&
+           before.vim_keys_question.has_value() == after.vim_keys_question.has_value() &&
            before.ghost.has_value() == after.ghost.has_value() &&
            before.shown_command == after.shown_command &&
            before.text_drop.has_value() == after.text_drop.has_value() &&
@@ -1246,7 +1247,7 @@ void verify_kinds_played()
            same_start_screen(before.start_screen, after.start_screen);
 }
 
-// EditorFrame の欄の全部の名前（69）。下の比べ（same_window_parts と same_faces）は手で選んだ欄
+// EditorFrame の欄の全部の名前（70）。下の比べ（same_window_parts と same_faces）は手で選んだ欄
 // なので、欄が増えたらこの分解がコンパイルで落ちる（「decomposes into N elements」・#2205 の
 // レビュー m3）。落ちたら: 足した欄を動きの合図（CaretMotionTick）が演出の間に変えうるかを見て、
 // 変えないなら same_window_parts か same_faces に比べを足し、変えるなら写しの道
@@ -1264,8 +1265,8 @@ void verify_kinds_played()
                  gutters, active_side, other, full_preview, explorer, minimap, diagnostic_counts,
                  diagnostic_message, language_server_status, language_server_served, start_screen,
                  language, hidden_line_break, context_menu, tab_tip, completion, hover, signature,
-                 link_card, settings_panel, caret_motion, caret_sparks, typed, ghost, idle_play,
-                 text_drop, zen, zen_characters, shown_command] = frame;
+                 link_card, settings_panel, vim_keys_question, caret_motion, caret_sparks, typed,
+                 ghost, idle_play, text_drop, zen, zen_characters, shown_command] = frame;
     return idle_play.has_value();
 }
 

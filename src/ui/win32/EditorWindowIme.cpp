@@ -166,6 +166,12 @@ clauses_of(const std::vector<std::size_t> &boundaries, const std::vector<std::ui
 // 来る＝ vim_specials の表に無いので Vim の鍵にならない（決定 5・既存の形のまま）。
 LRESULT EditorWindow::compose_message(UINT message, WPARAM word, LPARAM data)
 {
+    // 鍵の問いの面は字を受けない。閉じる途中の IME が送る確定も本文へ入れず、OS の既定へ渡して
+    // WM_CHAR を面が飲む（ADR 0210）。
+    if (controller_.vim_keys_question_open())
+    {
+        return DefWindowProcW(window_, message, word, data);
+    }
     // 設定の面が開いている間は OS の変換の窓に任せ、確定を探す欄が WM_CHAR で受ける（#1836）。
     if (const auto handled = compose_settings(message, word, data); handled.has_value())
     {

@@ -343,6 +343,14 @@ bool is_settings_intent(const EditorIntent &intent) noexcept
            std::holds_alternative<ScrollSettings>(intent) || is_settings_choice_intent(intent);
 }
 
+bool is_vim_keys_intent(const EditorIntent &intent) noexcept
+{
+    return std::holds_alternative<AnswerVimKeys>(intent) ||
+           std::holds_alternative<FocusVimKeysAnswer>(intent) ||
+           std::holds_alternative<ScrollVimKeys>(intent) ||
+           std::holds_alternative<CloseVimKeys>(intent);
+}
+
 bool is_settings_choice_intent(const EditorIntent &intent) noexcept
 {
     return std::holds_alternative<OpenSettingsChoice>(intent) ||

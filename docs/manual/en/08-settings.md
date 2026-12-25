@@ -31,7 +31,7 @@ You can change NeNe Nib's settings in two ways. You can use the **Settings** pan
 |---|---|
 | **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width, **Invisible Characters** and the marks for each kind, **Idle Play** and the plays it chooses from |
 | **Text** | **Font** (the font name; display only), **Font Size** |
-| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Ghost Text**, **Suggest While Typing**, **Suggest While Typing in Vim**, **Drag Selected Text**, **Completion Snippets**, **Completion Auto Import**, **Editing Indent Width**, **Indent: Spaces / Tabs**, **Tab Width**, **Use Windows Clipboard for Vim Copy and Paste** |
+| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Ghost Text**, **Suggest While Typing**, **Suggest While Typing in Vim**, **Drag Selected Text**, **Completion Snippets**, **Completion Auto Import**, **Vim Mode Keys**, **Vim Mode Key List** (version 1.5.0 and later), **Editing Indent Width**, **Indent: Spaces / Tabs**, **Tab Width**, **Use Windows Clipboard for Vim Copy and Paste** |
 | **Panes** | **Explorer** (the file tree pane), **Finder Preview** (the preview in **Files and Tabs**), **Pane Resize Step**, **Vim Pane Resize Step** |
 | **Features** | **Matching Brackets** (always on), **Minimap**, **Language Server (LSP)** |
 | **Language Server** | A language server for each language (explained in the [Language servers](06-language-servers.md) chapter) |
