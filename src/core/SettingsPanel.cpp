@@ -221,7 +221,9 @@ void push_heading(SettingsLayout &layout, std::int32_t &y, SettingsSection secti
         {
             push_heading(layout, y, row.section, request.widths.estimate);
         }
-        push_item(layout, y, SettingsLayoutItem{SettingsItemKind::row, nowhere, index, row.control},
+        push_item(layout, y,
+                  SettingsLayoutItem{SettingsItemKind::row, nowhere, index, row.control, row.title,
+                                     row.badge},
                   row.control == SettingsControl::fold ? settings_fold_height_dips
                                                        : settings_row_height_dips);
     }
@@ -273,6 +275,10 @@ void place_items(SettingsLayout &layout, const SettingsLayoutRequest &request)
                                         const SettingsLayoutItem &item, std::int32_t x,
                                         std::int32_t y) noexcept
 {
+    if (contains(settings_badge_box(layout, item), x, y))
+    {
+        return SettingsTarget{SettingsPart::row_badge, item.index};
+    }
     const auto box = settings_control_box(layout, item);
     switch (item.control)
     {
@@ -463,6 +469,22 @@ LayoutRect settings_control_box(const SettingsLayout &layout,
     const auto left = std::max(row.box.left + padding, right - width);
     const auto top = row.box.top + ((height_of(row.box) - height) / 2);
     return LayoutRect{left, top, right, top + height};
+}
+
+LayoutRect settings_badge_box(const SettingsLayout &layout, const SettingsLayoutItem &row) noexcept
+{
+    const auto dpi = layout.dpi;
+    const auto left = row.box.left + to_pixels(settings_row_padding_dips, dpi);
+    const auto top = row.box.top + to_pixels(settings_title_top_dips, dpi);
+    if (row.badge <= 0)
+    {
+        return LayoutRect{left, top, left, top};
+    }
+    const auto end = settings_control_box(layout, row).left - to_pixels(settings_row_gap_dips, dpi);
+    const auto wanted = left + row.title + to_pixels(settings_title_gap_dips, dpi);
+    const auto at = std::max(left, std::min(wanted, end - row.badge));
+    return LayoutRect{at, top, std::max(at, std::min(at + row.badge, end)),
+                      top + to_pixels(settings_title_height_dips, dpi)};
 }
 
 LayoutRect settings_step_box(const SettingsLayout &layout, const LayoutRect &box,

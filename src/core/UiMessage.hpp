@@ -860,6 +860,11 @@ enum class UiMessage : std::uint16_t
     // 描画を失って閉じるとき、誤りが残った `.nibrc` を自動退避にも残せなかった（{0}
     // はファイル名）。
     dialog_nibrc_lost_question,
+    // 変えた値を決めている `.nibrc` の行（{0}）を書き直せなかった・`.nibrc` を読めない・`:unmap` で
+    // 外す割り当てを `.nibrc` の行（{0}）が決めている（#2200 の段 4）。
+    nibrc_rewrite_kept,
+    nibrc_rewrite_unreadable,
+    nibrc_mapping_decided,
     // Zen の下の 1 行の行（#2322・ADR 0208 の決定 7・{0} は 1 から数えた行）。
     status_zen_line,
     // Zen の下の 1 行の右の字数（#2322・ADR 0208 の決定 7・{0} は改行を除くコードポイントの数）。

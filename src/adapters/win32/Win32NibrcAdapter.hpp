@@ -6,12 +6,14 @@
 #include "NibrcFailure.hpp"
 #include "NibrcPort.hpp"
 #include "NibrcSource.hpp"
+#include "NibrcWriteFailure.hpp"
 #include "SealedBytes.hpp"
 
 #include <cstddef>
 #include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -30,11 +32,18 @@ namespace nenenib::adapters::win32
 class Win32NibrcAdapter final : public application::NibrcPort
 {
   public:
-    Win32NibrcAdapter(application::FilePort &files, std::vector<core::FilePath> places);
+    // lock は書き直しどうしの lock のファイル（設定の置き場の `nibrc.lock`・ホームには作らない・
+    // 採用案 §4）。値なしなら書き直しは unwritable。
+    Win32NibrcAdapter(application::FilePort &files, std::vector<core::FilePath> places,
+                      std::optional<core::FilePath> lock);
     [[nodiscard]] std::expected<std::optional<application::NibrcSource>, application::NibrcFailure>
     read() override;
     [[nodiscard]] std::span<const core::FilePath> places() const noexcept override;
     [[nodiscard]] std::optional<core::FilePath> found() override;
+    // 書くのは FilePort::write の 1 本（シンボリックリンクは実体を置き換え、一時ファイルの名前と
+    // 回収は ADR 0135 の 1 か所）。読み取り専用の属性は外さない。
+    [[nodiscard]] std::expected<void, application::NibrcWriteFailure>
+    rewrite(const application::NibrcSource &seen, std::string_view bytes) override;
 
   private:
     // read と found の決めの 1 本（#2443）。置き場の列を順に読み、「無い」と答えなかった最初の
@@ -45,5 +54,6 @@ class Win32NibrcAdapter final : public application::NibrcPort
 
     application::FilePort &files_;
     std::vector<core::FilePath> places_;
+    std::optional<core::FilePath> lock_;
 };
 } // namespace nenenib::adapters::win32

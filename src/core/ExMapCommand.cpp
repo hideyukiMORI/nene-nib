@@ -431,47 +431,19 @@ using EscapedUnit = std::pair<std::string, std::size_t>;
                       let_name);
 }
 
-// `<Leader>` を `<leader>` に揃えた左辺（追補 17・ほかの綴りは表どおりで大小を区別する）。
-[[nodiscard]] std::string canonical_lhs(std::string_view text)
-{
-    std::string value(text);
-    for (auto at = value.find(leader_spelling); at != std::string::npos;
-         at = value.find(leader_spelling, at + leader_canonical.size()))
-    {
-        value.replace(at, leader_spelling.size(), leader_canonical);
-    }
-    return value;
-}
-
-[[nodiscard]] bool shares_mode(VimModeSet left, VimModeSet right) noexcept
-{
-    return (left.normal && right.normal) || (left.insert && right.insert) ||
-           ((left.visual || left.visual_only) && (right.visual || right.visual_only)) ||
-           (left.operator_pending && right.operator_pending);
-}
-
-// modes を外した集合（`v` と `x` は同じ VISUAL なのでどちらかでどちらも外す）。
-[[nodiscard]] VimModeSet modes_removed(VimModeSet from, VimModeSet modes) noexcept
-{
-    const bool visual = modes.visual || modes.visual_only;
-    return VimModeSet{from.normal && !modes.normal, from.insert && !modes.insert,
-                      from.visual && !visual, from.visual_only && !visual,
-                      from.operator_pending && !modes.operator_pending};
-}
-
 // rows の左辺 lhs の行から modes を外し、空になった行を消す。外した行があれば真。
 [[nodiscard]] bool without_modes(std::vector<MapRow> &rows, VimModeSet modes, std::string_view lhs)
 {
-    const auto wanted = canonical_lhs(lhs);
+    const auto wanted = canonical_map_lhs(lhs);
     bool touched = false;
     std::vector<MapRow> kept;
     kept.reserve(rows.size());
     for (MapRow &row : rows)
     {
-        if (shares_mode(row.modes, modes) && canonical_lhs(row.lhs) == wanted)
+        if (map_modes_share(row.modes, modes) && canonical_map_lhs(row.lhs) == wanted)
         {
             touched = true;
-            row.modes = modes_removed(row.modes, modes);
+            row.modes = map_modes_removed(row.modes, modes);
         }
         if (!mode_set_empty(row.modes))
         {
@@ -603,6 +575,40 @@ std::optional<std::expected<ExResult, ExEvaluationFailure>> map_command(std::str
 std::span<const std::string_view> map_command_candidates() noexcept
 {
     return candidates;
+}
+
+std::string canonical_map_lhs(std::string_view text)
+{
+    std::string value(text);
+    for (auto at = value.find(leader_spelling); at != std::string::npos;
+         at = value.find(leader_spelling, at + leader_canonical.size()))
+    {
+        value.replace(at, leader_spelling.size(), leader_canonical);
+    }
+    return value;
+}
+
+bool map_modes_share(VimModeSet left, VimModeSet right) noexcept
+{
+    return (left.normal && right.normal) || (left.insert && right.insert) ||
+           ((left.visual || left.visual_only) && (right.visual || right.visual_only)) ||
+           (left.operator_pending && right.operator_pending);
+}
+
+VimModeSet map_modes_removed(VimModeSet from, VimModeSet modes) noexcept
+{
+    const bool visual = modes.visual || modes.visual_only;
+    return VimModeSet{from.normal && !modes.normal, from.insert && !modes.insert,
+                      from.visual && !visual, from.visual_only && !visual,
+                      from.operator_pending && !modes.operator_pending};
+}
+
+std::string_view map_add_name(VimModeSet modes, bool remap) noexcept
+{
+    const auto row = std::ranges::find_if(
+        map_names, [modes, remap](const ExMapName &entry)
+        { return entry.verb == ExMapVerb::add && entry.modes == modes && entry.remap == remap; });
+    return row == map_names.end() ? std::string_view{} : row->name;
 }
 
 std::expected<EditorSettings, ExMapFailure> map_edited(const EditorSettings &settings,

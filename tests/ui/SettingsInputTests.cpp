@@ -18,6 +18,7 @@
 #include "LanguageServerRowAction.hpp"
 #include "LanguageServerRowState.hpp"
 #include "LanguageServerRowView.hpp"
+#include "OpenNibrcLine.hpp"
 #include "OpenSettingsChoice.hpp"
 #include "PointSettingsChoice.hpp"
 #include "RevertSettings.hpp"
@@ -302,6 +303,14 @@ void verify_mouse()
                 settings_release_intents(pressing(SettingsTarget{SettingsPart::row, size_row}),
                                          SettingsTarget{SettingsPart::row, size_row}, view)),
         "releasing on another part does nothing and a value row only takes the focus");
+    auto badged = view;
+    badged.rows.front().nibrc_line = 12;
+    const SettingsTarget badge{SettingsPart::row_badge, 0};
+    const auto opened = settings_release_intents(pressing(badge), badge, badged);
+    expect(only<app::OpenNibrcLine>(opened) &&
+               std::get<app::OpenNibrcLine>(opened.back()).subject ==
+                   badged.rows.front().row.subject,
+           "the .nibrc badge opens its line");
     const SettingsTarget minus{SettingsPart::row_minus, size_row};
     const auto stepped = settings_release_intents(pressing(minus), minus, view);
     expect(stepped.size() == 2 && std::holds_alternative<app::ChangeSetting>(stepped.back()) &&

@@ -210,6 +210,7 @@ void EditorController::accept(const OpenSettings &)
     close_completion();
     drop_hover();
     settings_ = SettingsOpen{state_.settings(), {}, 0};
+    read_settings_nibrc_lines();
     // PC の中の言語サーバーを探すのは面を開いたときだけ（#1945・結果は合図の道で採る）。
     request_language_server_search();
 }
@@ -468,6 +469,7 @@ void EditorController::close_settings_before(const EditorIntent &intent)
     // この意図の入口で書こうとして書けなかったか（同じ意図の中の書き直しを飛ばす・#1835 の再確認
     // R-b1）。
     settings_write_failed_now_ = false;
+    nibrc_failed_now_ = false;
     settings_closed_now_ = false;
     if (settings_.has_value() && settings_.value().choice.has_value() &&
         !keeps_settings_choice_open(intent))
@@ -512,6 +514,12 @@ void EditorController::retry_unsaved_settings()
 {
     if (!settings_unsaved_)
     {
+        // `.nibrc` だけ書き直せていない値も、ここでもう 1 回だけ試す（ADR 0206 の決定 9・この意図の
+        // 入口で試して失敗した直後は試さない）。残りが無ければファイルに触れない。
+        if (!nibrc_failed_now_)
+        {
+            rewrite_nibrc(state_.settings());
+        }
         return;
     }
     settings_unsaved_ = false;
@@ -642,6 +650,18 @@ std::optional<SettingsChoiceView> EditorController::settings_choice_view() const
         open.typed};
 }
 
+// 表の index 番目の行の表示値と、値を決めている `.nibrc` の行の番号（読んでいなければ 0）。
+SettingsRowView EditorController::settings_row_view(std::size_t index) const
+{
+    auto row =
+        row_view(core::settings_rows.at(index), state_.settings(), state_.display_language());
+    if (settings_.has_value() && index < settings_.value().nibrc_lines.size())
+    {
+        row.nibrc_line = settings_.value().nibrc_lines.at(index);
+    }
+    return row;
+}
+
 std::optional<SettingsView> EditorController::settings_view() const
 {
     if (!settings_.has_value())
@@ -682,8 +702,7 @@ std::optional<SettingsView> EditorController::settings_view() const
         }
         if (index < table)
         {
-            view.rows.push_back(
-                row_view(core::settings_rows.at(index), settings, state_.display_language()));
+            view.rows.push_back(settings_row_view(index));
         }
         else if (index - table < servers.size())
         {

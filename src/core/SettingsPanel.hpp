@@ -40,6 +40,10 @@ inline constexpr std::int32_t settings_fold_height_dips = 36;
 // 行の内側の左右の余白と、行の中の部品どうしの空き（DIP）。
 inline constexpr std::int32_t settings_row_padding_dips = 12;
 inline constexpr std::int32_t settings_row_gap_dips = 14;
+// 行の名前の行の上端と高さ（札の高さも同じ）と、名前・札・段の印の間の空き（DIP）。
+inline constexpr std::int32_t settings_title_top_dips = 10;
+inline constexpr std::int32_t settings_title_height_dips = 18;
+inline constexpr std::int32_t settings_title_gap_dips = 8;
 // 要約の箱（機能の節）の高さ・文の左右の余白・1 行目の高さ（DIP）。1 行目が入り切らなければ箱は
 // 1 行ぶん高い。
 inline constexpr std::int32_t settings_summary_height_dips = 96;
@@ -74,6 +78,10 @@ inline constexpr std::array<SettingsPreset, 3> settings_presets{
 // 72 × 28・押す物の無い行と畳みの行は幅 0・ほかは 172 × 30・行の右の内側に縦の中央）。
 [[nodiscard]] LayoutRect settings_control_box(const SettingsLayout &layout,
                                               const SettingsLayoutItem &row) noexcept;
+// 名前の隣の `.nibrc:12` の札の矩形（D176 の (3)）。名前の字のすぐ右で、右端の部品との間に入り切ら
+// なければ札を優先して左へ寄せる（名前の側を「…」で切る）。札の無い行は幅 0。
+[[nodiscard]] LayoutRect settings_badge_box(const SettingsLayout &layout,
+                                            const SettingsLayoutItem &row) noexcept;
 // 段の上下の欄 box の中の −（plus が偽）と ＋ のボタン。
 [[nodiscard]] LayoutRect settings_step_box(const SettingsLayout &layout, const LayoutRect &box,
                                            bool plus) noexcept;

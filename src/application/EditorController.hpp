@@ -165,14 +165,17 @@
 #include "MapTimer.hpp"
 #include "MarkupPlace.hpp"
 #include "MinimapCache.hpp"
+#include "NibrcChange.hpp"
 #include "NibrcCheckTick.hpp"
 #include "NibrcFailure.hpp"
 #include "NibrcOverlay.hpp"
+#include "NibrcRewrite.hpp"
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "OpenCustomization.hpp"
 #include "OpenFailureReply.hpp"
 #include "OpenLanguageServerLog.hpp"
+#include "OpenNibrcLine.hpp"
 #include "OpenRequest.hpp"
 #include "OpenSnippetFolder.hpp"
 #include "OpenedAs.hpp"
@@ -230,6 +233,7 @@
 #include "Session.hpp"
 #include "SettingsOpen.hpp"
 #include "SettingsSection.hpp"
+#include "SettingsSubject.hpp"
 #include "SettingsView.hpp"
 #include "ShiftIndent.hpp"
 #include "ShownSizeMemo.hpp"
@@ -313,7 +317,9 @@
 #include <cstdint>
 #include <deque>
 #include <expected>
+#include <functional>
 #include <initializer_list>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -2673,6 +2679,12 @@ class EditorController final
     // のタブの診断。診断を作り直すかは意図の出口の settle_nibrc_diagnostics の 1
     // か所が決め、作るのは check_nibrc の 1 本（core の検査 1 本と nibrc_diagnostics の写し）。
     void accept(const OpenCustomization &);
+    void accept(const OpenNibrcLine &intent);
+    // 設定の面を開いたときに 1 回だけ読む、札の行の番号（`.nibrc` が効いていない窓では読まない）。
+    void read_settings_nibrc_lines();
+    [[nodiscard]] std::optional<std::size_t>
+    nibrc_line_in_tab(const core::SettingsSubject &subject) const;
+    [[nodiscard]] SettingsRowView settings_row_view(std::size_t index) const;
     void accept(const NibrcCheckTick &);
     [[nodiscard]] bool nibrc_document() const noexcept;
     // 段 3b（#2472）: 保存の検査と断り・保存で効かせる。断るかは nibrc_refusal の 1 本が決め、
@@ -2688,6 +2700,18 @@ class EditorController final
     void adopt_saved_nibrc(const core::FilePath &path);
     void settle_nibrc_diagnostics();
     void check_nibrc();
+    // 段 4（#2200）: 変えた値を `.nibrc` の行にも書く。呼ぶのは write_settings と、窓を閉じるときの
+    // もう 1 回（retry_unsaved_settings）だけ。知らせと、開いている `.nibrc` のタブの確かめ直しは
+    // 意図の出口の settle_nibrc_rewrite が 1 回だけ行う。
+    void rewrite_nibrc(const core::EditorSettings &settings);
+    void settle_nibrc(const std::string &bytes);
+    [[nodiscard]] bool placed_nibrc_rewrite(const core::NibrcChange &change, bool last);
+    void tell_nibrc_rewrite(std::size_t kept, bool readable);
+    void miss_nibrc_rewrite(const core::NibrcRewrite &rewrite, bool readable);
+    [[nodiscard]] core::DisplayText nibrc_kept_notice(std::size_t line) const;
+    void settle_nibrc_rewrite();
+    [[nodiscard]] bool nibrc_tab_open() const;
+    [[nodiscard]] bool refused_nibrc_unmap(const core::ExMapRequest &request);
 
     // ---------------------------------------------------------------- 起動画面（ADR 0172）
     // EditorControllerStartScreen.cpp の群だけが読み書きする。
@@ -3181,6 +3205,18 @@ class EditorController final
     // 落ち着きの待ちを最後に頼んだときの本文の改訂番号（検査で消す）。同じ改訂番号のまま流れる意図
     // （本文を変えない合図・操作）では張り直さない（#2443 のレビュー A）。
     std::optional<std::size_t> nibrc_timed_revision_;
+    // `.nibrc` の行に当て終えた設定（#2200 の段 4）。書き直しは「これと違う値」と、書けなかった残り
+    // nibrc_pending_（鍵 → 書けなかったときに行にあった値）を当てる。値なしは `.nibrc` を使って
+    // いない窓で、ファイルに触れない。nibrc_seen_ は最後に読めた中身（読めない間に残りを決める）。
+    std::optional<core::EditorSettings> nibrc_settled_;
+    std::map<std::string, std::string, std::less<>> nibrc_pending_;
+    std::string nibrc_seen_;
+    // 読めない（消えた）事を知らせたか。読めたら数え直す。
+    bool nibrc_missing_told_ = false;
+    // この意図の書き直しの知らせ・書き直したか・失敗したか（出口と次の意図の入口で消す）。
+    std::optional<core::DisplayText> nibrc_rewrite_notice_;
+    bool nibrc_rewritten_ = false;
+    bool nibrc_failed_now_ = false;
     // 面が同じフォルダを頼んだ控え（ADR 0062 の決定 14・15）。券は面を開くたびに進み、ほかは
     // 面を開くときに置き直す。面が閉じている間は読まない。
     PaletteFolder palette_folder_;

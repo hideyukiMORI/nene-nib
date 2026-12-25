@@ -9,6 +9,7 @@
 #include "FilterSettings.hpp"
 #include "FocusSettingsRow.hpp"
 #include "JumpSettingsSection.hpp"
+#include "OpenNibrcLine.hpp"
 #include "OpenSettingsChoice.hpp"
 #include "PointSettingsChoice.hpp"
 #include "RevertSettings.hpp"
@@ -244,6 +245,7 @@ constexpr unsigned char continuation_mark = 0x80;
     case core::SettingsPart::row_value:
     case core::SettingsPart::row_minus:
     case core::SettingsPart::row_plus:
+    case core::SettingsPart::row_badge:
         return true;
     }
     std::unreachable();
@@ -306,6 +308,11 @@ constexpr unsigned char continuation_mark = 0x80;
     case core::SettingsPart::row_minus:
     case core::SettingsPart::row_plus:
         return row_clicked(target, view);
+    // 札は面を閉じて `.nibrc` のその行を開く（D176 の (3)）。
+    case core::SettingsPart::row_badge:
+        return target.index < view.rows.size() ? SettingsIntents{application::OpenNibrcLine{
+                                                     view.rows.at(target.index).row.subject}}
+                                               : SettingsIntents{};
     }
     std::unreachable();
 }

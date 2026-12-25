@@ -1,12 +1,16 @@
 // 閉じる確認（ClosingConfirm.hpp・#2472）。替え玉の口で、どの問いを出し何を頼むかを縛る。箱は出さない。
+#include "AutosaveId.hpp"
 #include "ClosingConfirm.hpp"
 #include "ClosingHooks.hpp"
 #include "LostTabEnd.hpp"
+#include "LostTabs.hpp"
 #include "SaveAnswer.hpp"
 #include "SaveQuestion.hpp"
+#include "SessionEnd.hpp"
 #include "WindowChecks.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -127,10 +131,46 @@ void verify_lost_usual()
     expect(confirm_lost_rendering_tab(hooks_of(unshown)) == LostTabEnd::kept,
            "a question that could not be shown keeps the draft");
 }
+
+// 描画の喪失の答えの写し（#2475 の再レビュー L2）: 捨てると答えたタブだけを名指しし、残すタブが 1
+// つ でもあれば未保存を捨てたことにしない。
+void verify_lost_answers()
+{
+    using nenenib::application::AutosaveId;
+    using nenenib::application::SessionEnd;
+    using nenenib::ui::win32::leaving_session;
+    using nenenib::ui::win32::LostTabs;
+    using nenenib::ui::win32::note_lost_tab;
+    LostTabs lost;
+    note_lost_tab(lost, LostTabEnd::saved, AutosaveId{1});
+    note_lost_tab(lost, LostTabEnd::discarded, AutosaveId{2});
+    const auto dropped = leaving_session(SessionEnd::rendering_lost, lost, true, std::nullopt);
+    expect(dropped.reason == SessionEnd::rendering_lost && dropped.unsaved_discarded &&
+               dropped.discarded_tabs == std::vector{AutosaveId{2}},
+           "only the tab answered with discard is named, and its text is given up");
+    note_lost_tab(lost, LostTabEnd::kept, AutosaveId{3});
+    const auto kept = leaving_session(SessionEnd::rendering_lost, lost, true, std::nullopt);
+    expect(!kept.unsaved_discarded && kept.discarded_tabs == std::vector{AutosaveId{2}},
+           "one kept tab keeps the drafts, except of the tab answered with discard");
+    expect(!leaving_session(SessionEnd::window_closed, LostTabs{}, false, std::nullopt)
+                .unsaved_discarded,
+           "nothing unsaved is nothing discarded");
+}
+
+// 別の名前で保存の箱に初めから入れる名前は、断られた名前のままにしない（同 L1）。
+void verify_elsewhere_name()
+{
+    using nenenib::ui::win32::elsewhere_file_name;
+    expect(elsewhere_file_name(".nibrc") == "nibrc.txt" &&
+               elsewhere_file_name("nibrc") == "nibrc.txt",
+           "the name offered for a refused .nibrc is another name");
+}
 } // namespace
 
 void verify_closing_confirm()
 {
+    verify_lost_answers();
+    verify_elsewhere_name();
     verify_closing();
     verify_lost_nibrc();
     verify_lost_usual();
