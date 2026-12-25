@@ -122,7 +122,7 @@ constexpr char32_t control_w_mark = U'|';
 
 using WindowCase = std::pair<std::string_view, VimWindowCommand>;
 
-constexpr std::array<WindowCase, 30> window_cases{{
+constexpr std::array<WindowCase, 29> window_cases{{
     {"|s", VimWindowCommand::split_horizontal},
     {"|S", VimWindowCommand::split_horizontal},
     {"|v", VimWindowCommand::split_vertical},
@@ -141,7 +141,6 @@ constexpr std::array<WindowCase, 30> window_cases{{
     // Ctrl 付きの別名は素の鍵と同じ行（#2191）。特別な鍵で届く形と文字で届く形の両方。
     {"|\x13", VimWindowCommand::split_horizontal},
     {"|\x08", VimWindowCommand::left},
-    {"|<BS>", VimWindowCommand::left},
     {"|<NL>", VimWindowCommand::down},
     {"|\x0b", VimWindowCommand::up},
     {"|\x0c", VimWindowCommand::right},

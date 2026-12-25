@@ -808,12 +808,9 @@ constexpr std::array<std::tuple<VimSpecialKey, VimWrapKey, VimAction>, 3> horizo
         return control_n_character;
     case VimSpecialKey::control_x:
         return control_x_character;
-    // `Ctrl-w <BS>` は `Ctrl-w Ctrl-h`（Vim 9.1 の実測）。録画の 0x08 は
-    // `<BS>` に読み戻る（#2219）。
-    case VimSpecialKey::backspace:
-        return control_h_character;
     case VimSpecialKey::escape:
     case VimSpecialKey::enter:
+    case VimSpecialKey::backspace:
     case VimSpecialKey::arrow_left:
     case VimSpecialKey::arrow_right:
     case VimSpecialKey::arrow_up:

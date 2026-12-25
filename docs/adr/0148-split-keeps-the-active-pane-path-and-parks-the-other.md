@@ -192,8 +192,7 @@ hide の感想（2026-12-09）「ペインが分割されているときに、�
 2. **待ちの間は操作の表（保存・コピー・新しいタブ）・タブの鍵より engine が先。** `Ctrl-w Ctrl-s` は上下に分け、`Ctrl-w Ctrl-h` `Ctrl-j` `Ctrl-k` `Ctrl-l` は枠を移り、`Ctrl-w Ctrl-n` は `:new`、`Ctrl-w Ctrl-q` は枠を閉じる。窓の命令でない鍵（`Ctrl-t` `Ctrl-p` など）は engine が断って待ちが消える（新しいタブや一覧は開かない）。
 3. **`Ctrl-w Ctrl-c` は待ちを取り消すだけ。** 枠を閉じず、コピーもしない。本物の Vim で打った `Ctrl-C` は割り込みで、命令にならない（`:normal!` や `feedkeys` で流した `Ctrl-C` は `Ctrl-w c` と同じく窓を閉じるが、打鍵では届かない）。
 4. **待っているかは application が答える。** `EditorController::vim_window_waits()` の 1 か所（engine の待ち `VimPrefix::window_command`・`<C-w>` で始まる `map` の左辺の途中で積んだ `Ctrl-w`。INSERT・入力行・エクスプローラーに焦点がある間は偽）。ui はこれを読み、鍵の写しは `VimSpecialKeys.hpp` の `vim_window_wait_key` の 1 本。
-5. **`Ctrl-w <BS>` は `Ctrl-w h`。** 本物の Vim も同じ（9.1 で実測）。録画した `Ctrl-w Ctrl-h` の 0x08 はレジスタから `<BS>` として読み戻るので、これが無いとマクロの再生で枠を移れない。
 
-限界: Shift か Alt を組んだ鍵（Ctrl+Shift+S など）と、文字でない鍵（Ctrl+Tab・Ctrl+F4）は、待ちの間も今までの操作のまま。
+限界: Shift か Alt を組んだ鍵（Ctrl+Shift+S など）と、文字でない鍵（Ctrl+Tab・Ctrl+F4）は、待ちの間も今までの操作のまま。録画した `Ctrl-w Ctrl-h` は再生で枠を移らない（レジスタの 0x08 は `<BS>` として読み戻り、`Ctrl-w <BS>` は窓の命令でないので断られる。本物の Vim 9.1 では `Ctrl-w <BS>` も左の枠へ移る・実測。特別な鍵の表の契約を変える話なので、この追補では変えない）。
 
 強制: 契約 **active**（`tests/unit/VimWindowTests.cpp` の `verify_window_waits` `verify_window_control_keys`・`tests/ui/VimSpecialKeyTests.cpp` の `verify_window_wait_keys`）。窓のメッセージから届く道（`press_key` の順）は試験で縛っていない。
