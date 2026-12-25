@@ -950,5 +950,16 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::vim_keys_ime_vim, "NORMAL では自動で閉じる"},
     {UiMessage::vim_keys_ime_windows, "閉じない（そのまま）"},
     {UiMessage::notice_ime_ignored, "{0} では日本語入力の字は入りません。IME をオフにしてください"},
+    {UiMessage::settings_typewriter_name, "タイプライターの音"},
+    {UiMessage::settings_typewriter_description,
+     "打つたびに打鍵の音、Enter で紙送りとベルを鳴らす。音量は Windows の音量ミキサーで変える"},
+    {UiMessage::settings_typing_sound_kind_name, "音の種類"},
+    {UiMessage::settings_typing_sound_kind_description,
+     "音がオンのときは、選ぶと 1 回鳴らして聞かせる"},
+    {UiMessage::settings_typing_sound_portable, "携帯型"},
+    {UiMessage::settings_typing_sound_office, "事務用"},
+    {UiMessage::settings_typing_sound_electric, "電動"},
+    {UiMessage::notice_typing_sound_absent, "このビルドには音が入っていません"},
+    {UiMessage::notice_typing_sound_unheard, "音を鳴らす機器を開けませんでした"},
 }};
 } // namespace nenenib::core

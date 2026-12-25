@@ -123,6 +123,8 @@ void EditorController::accept(const AutosaveTick &)
 {
     repaint_ = false;
     autosave_now();
+    // タイプライターの音の休みと作り直し（ADR 0211 の決定 3）。オフなら真偽 1 つの読みだけ。
+    rest_typing_sound();
 }
 
 // 計画は純関数で、帳面を更新するのはこの道だけ（合図と復元の直後）。本文の写しは UI スレッドで

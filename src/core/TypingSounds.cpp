@@ -1,7 +1,8 @@
-// タイプライターの音の純関数（ADR 0211）。`features=` の名前の読み書きは FeatureCosts の 2
-// 本を通す。
+// タイプライターの音の純関数（ADR 0211）。`features=` の名前の読み書きは FeatureCosts の
+// feature_enabled と feature_set を通す。
 #include "TypingSounds.hpp"
 
+#include "EditorFeature.hpp"
 #include "EditorSettings.hpp"
 #include "FeatureCosts.hpp"
 #include "IntegerHash.hpp"
@@ -61,19 +62,19 @@ namespace
 
 TypingSoundKind typewriter_kind_of(const EditorSettings &settings) noexcept
 {
-    for (const auto &[kind, name] : typing_sound_kind_names)
+    for (const auto &[kind, feature] : typing_sound_kinds)
     {
-        if (!name.empty() && feature_name_listed(settings, name))
+        if (feature.has_value() && feature_enabled(settings, feature.value()))
         {
             return kind;
         }
     }
-    return typing_sound_kind_names.front().first;
+    return typing_sound_kinds.front().first;
 }
 
 std::optional<TypingSoundKind> typewriter_sound_of(const EditorSettings &settings) noexcept
 {
-    if (!feature_name_listed(settings, typewriter_name))
+    if (!feature_enabled(settings, EditorFeature::typewriter))
     {
         return std::nullopt;
     }
@@ -82,16 +83,16 @@ std::optional<TypingSoundKind> typewriter_sound_of(const EditorSettings &setting
 
 EditorSettings typewriter_switched(EditorSettings settings, bool on)
 {
-    return feature_name_placed(std::move(settings), typewriter_name, on);
+    return feature_set(std::move(settings), EditorFeature::typewriter, on);
 }
 
 EditorSettings typewriter_kind_chosen(EditorSettings settings, TypingSoundKind kind)
 {
-    for (const auto &[listed, name] : typing_sound_kind_names)
+    for (const auto &[listed, feature] : typing_sound_kinds)
     {
-        if (!name.empty())
+        if (feature.has_value())
         {
-            settings = feature_name_placed(std::move(settings), name, listed == kind);
+            settings = feature_set(std::move(settings), feature.value(), listed == kind);
         }
     }
     return settings;

@@ -166,7 +166,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - `wrapscan`
 - `joinspaces`
 
-- These nineteen (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict`, `emmetfirst`, `emmetjsx`, `emmetvue`, `emmetsvelte`, `closetag`, `autoimport`, `autoread`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim`, `snippettabvim`, `emmetmarkdown`, `emmetstrict`, `emmetfirst` or `emmetjsx` when you turned it on.
+- These twenty-two (`showcmd`, `ghosttext`, `quicksuggest`, `quicksuggestvim`, `dragdrop`, `snippets`, `snippettab`, `snippettabvim`, `emmet`, `emmettab`, `emmetmarkdown`, `emmetstrict`, `emmetfirst`, `emmetjsx`, `emmetvue`, `emmetsvelte`, `closetag`, `autoimport`, `autoread`, `typewriter`, `typewriter_office`, `typewriter_electric`) are saved on the `features=` line of the settings file. A line is written only when the setting differs from its default: `no_` plus the name for one that is on by default and that you turned off, as in `features=no_dragdrop`, and `quicksuggestvim`, `snippettabvim`, `emmetmarkdown`, `emmetstrict`, `emmetfirst` or `emmetjsx` when you turned it on.
 - `scrolloff` is a number from 0 to 999, and it works in both Basic mode and Vim mode.
 - `autoindent` works on line breaks in INSERT in Vim mode, and with `o`, `O`, `cc`, and `S`.
 - The settings for themes, font size, font, wrapping, line numbers, and effects are explained in the [Themes and appearance](07-themes.md) chapter.

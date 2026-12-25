@@ -1018,7 +1018,7 @@ using SwitchOption = std::tuple<std::string_view, std::string_view, SwitchReader
 // wrapscan は保存しない窓の記憶、字下げの expandtab・shiftround（#2088・ADR
 // 0196）は設定（settings.v8） に保存する。magic は Nib の 振る舞いが固定（照合器は
 // magic）なので、変えられない行（#1561）。
-constexpr std::array<SwitchOption, 51> switch_options{{
+constexpr std::array<SwitchOption, 54> switch_options{{
     {"wrap", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.wrapping == LineWrapping::wrap; }, true},
     {"guide", "", [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1159,6 +1159,16 @@ constexpr std::array<SwitchOption, 51> switch_options{{
     {feature_cost(EditorFeature::emmet_svelte).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::emmet_svelte); }, true},
+    // タイプライターの音（ADR 0211）。
+    {feature_cost(EditorFeature::typewriter).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::typewriter); }, true},
+    {feature_cost(EditorFeature::typewriter_office).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::typewriter_office); }, true},
+    {feature_cost(EditorFeature::typewriter_electric).name, "",
+     [](const EditorSettings &settings, const ExWindowState &) noexcept
+     { return feature_enabled(settings, EditorFeature::typewriter_electric); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return ex_read_indent(window).shift_round; }, true},
     // 'smartindent'（#2194 の段 1・settings.v8 に保存する）。
@@ -1909,6 +1919,7 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     std::ranges::move(next.unapplied, std::back_inserter(combined.unapplied));
     combined.rechecks_window = combined.rechecks_window || next.rechecks_window;
     combined.reads_restore_window = combined.reads_restore_window || next.reads_restore_window;
+    combined.asks_typing_sound = combined.asks_typing_sound || next.asks_typing_sound;
 }
 
 // `:set` の 1 行（#1561）。引数が 1 つなら今までどおりの答え。複数なら左から順に読んで答えを

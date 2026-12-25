@@ -6,6 +6,7 @@
 #include "TypingSoundState.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -25,13 +26,23 @@ class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
     prepare(nenenib::core::TypingSoundKind kind) override
     {
         prepared_.push_back(kind);
+        arrived_.reset();
         return nenenib::application::TypingSoundState::preparing;
     }
     [[nodiscard]] nenenib::application::TypingSoundState
     play(nenenib::core::TypingSound sound) override
     {
         played_.push_back(sound);
-        return nenenib::application::TypingSoundState::ready;
+        return answer_;
+    }
+    void rest() override
+    {
+        ++rested_;
+    }
+    [[nodiscard]] std::optional<nenenib::application::TypingSoundState> collect() override
+    {
+        ++collected_;
+        return std::exchange(arrived_, std::nullopt);
     }
     void release() override
     {
@@ -42,6 +53,16 @@ class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
     void take_material() noexcept
     {
         available_ = false;
+    }
+    // 裏の仕事の結果を届ける（次の WorkCompleted の collect が返す）。
+    void arrive(nenenib::application::TypingSoundState state) noexcept
+    {
+        arrived_ = state;
+    }
+    // これからの play の答え。
+    void answer(nenenib::application::TypingSoundState state) noexcept
+    {
+        answer_ = state;
     }
     // 前に読んでから鳴らした音（読んだら空にする）。
     [[nodiscard]] std::vector<nenenib::core::TypingSound> take_played()
@@ -56,10 +77,14 @@ class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
     {
         return released_;
     }
+    [[nodiscard]] std::size_t rested() const noexcept
+    {
+        return rested_;
+    }
     // port を呼んだ回数の和（verify_quiet_paths が読む）。
     [[nodiscard]] std::size_t touches() const noexcept
     {
-        return asked_ + prepared_.size() + played_.size() + released_;
+        return asked_ + prepared_.size() + played_.size() + released_ + rested_ + collected_;
     }
 
   private:
@@ -67,6 +92,10 @@ class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
     std::vector<nenenib::core::TypingSound> played_;
     mutable std::size_t asked_ = 0;
     std::size_t released_ = 0;
+    std::size_t rested_ = 0;
+    std::size_t collected_ = 0;
+    std::optional<nenenib::application::TypingSoundState> arrived_;
+    nenenib::application::TypingSoundState answer_ = nenenib::application::TypingSoundState::ready;
     bool available_ = true;
 };
 } // namespace nenenib::tests

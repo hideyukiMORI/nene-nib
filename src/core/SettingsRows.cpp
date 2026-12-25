@@ -25,6 +25,9 @@
 #include "SettingsSubject.hpp"
 #include "SettingsValue.hpp"
 #include "ThemeChoice.hpp"
+#include "TypingSoundKind.hpp"
+#include "TypingSoundMaterial.hpp"
+#include "TypingSounds.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "VimKeysChoice.hpp"
@@ -115,6 +118,24 @@ constexpr std::array<VimKeysChoice, 2> vim_keys_order{VimKeysChoice::vim, VimKey
     return shown ? UiMessage::settings_list_mark_shown : UiMessage::settings_list_mark_hidden;
 }
 
+// タイプライターの音の種類の並び（種類の表の順・ADR 0211）と名前。
+constexpr std::array<TypingSoundKind, 3> typing_sound_order{
+    typing_sound_kinds.at(0).first, typing_sound_kinds.at(1).first, typing_sound_kinds.at(2).first};
+
+[[nodiscard]] UiMessage typing_sound_kind_title(TypingSoundKind kind) noexcept
+{
+    switch (kind)
+    {
+    case TypingSoundKind::portable:
+        return UiMessage::settings_typing_sound_portable;
+    case TypingSoundKind::office:
+        return UiMessage::settings_typing_sound_office;
+    case TypingSoundKind::electric:
+        return UiMessage::settings_typing_sound_electric;
+    }
+    std::unreachable();
+}
+
 [[nodiscard]] UiMessage list_space_title(ListSpace space) noexcept
 {
     switch (space)
@@ -160,6 +181,7 @@ template <typename Settings>
     case SettingsValue::tab_stop:
     case SettingsValue::vim_keys:
     case SettingsValue::vim_keys_list:
+    case SettingsValue::typing_sound_kind:
         return nullptr;
     }
     std::unreachable();
@@ -229,6 +251,8 @@ template <typename Settings>
         return UiMessage::settings_vim_keys_name;
     case SettingsValue::vim_keys_list:
         return UiMessage::settings_vim_keys_list_name;
+    case SettingsValue::typing_sound_kind:
+        return UiMessage::settings_typing_sound_kind_name;
     }
     std::unreachable();
 }
@@ -279,6 +303,8 @@ template <typename Settings>
         return UiMessage::settings_vim_keys_description;
     case SettingsValue::vim_keys_list:
         return UiMessage::settings_vim_keys_list_description;
+    case SettingsValue::typing_sound_kind:
+        return UiMessage::settings_typing_sound_kind_description;
     }
     std::unreachable();
 }
@@ -325,9 +351,11 @@ template <typename Settings>
         return "tabstop";
     case SettingsValue::expand_tab:
         return "expandtab";
-    // `:set` の名前は持たない（Vim に無い名前を足さない・D158）。
+    // `:set` の名前は持たない（Vim に無い名前を足さない・D158）。音の種類は種類ごとの名前
+    // （`typewriter_office` など）で、1 つの名前に決まらない。
     case SettingsValue::vim_keys:
     case SettingsValue::vim_keys_list:
+    case SettingsValue::typing_sound_kind:
         return {};
     }
     std::unreachable();
@@ -559,6 +587,16 @@ UiMessage settings_row_description(const SettingsSubject &subject) noexcept
         subject);
 }
 
+bool settings_row_offered(const SettingsRow &row, TypingSoundMaterial material) noexcept
+{
+    if (const auto *feature = std::get_if<EditorFeature>(&row.subject); feature != nullptr)
+    {
+        return feature_offered(*feature, material);
+    }
+    return material == TypingSoundMaterial::included ||
+           row.subject != SettingsSubject{SettingsValue::typing_sound_kind};
+}
+
 std::string_view settings_row_set_name(const SettingsSubject &subject) noexcept
 {
     return std::visit(
@@ -635,6 +673,9 @@ std::string settings_value_text(const EditorSettings &settings, SettingsValue va
         return std::string(ui_text(vim_keys_title_of(settings.vim_keys), language));
     case SettingsValue::vim_keys_list:
         return std::string(ui_text(UiMessage::settings_vim_keys_list_open, language));
+    case SettingsValue::typing_sound_kind:
+        return std::string(
+            ui_text(typing_sound_kind_title(typewriter_kind_of(settings)), language));
     }
     std::unreachable();
 }
@@ -678,9 +719,15 @@ namespace
 
 // まだ答えていなければ、効いている側（Vim）から送る（ADR 0210 の決定
 // 7）。「一覧」の行は同じ表の面を 開くだけで（controller が先に受ける）、値を変えない。
-[[nodiscard]] EditorSettings vim_keys_value_stepped(EditorSettings settings, SettingsValue value,
-                                                    bool forward)
+// タイプライターの音の種類（ADR 0211）も同じ回り。字体は送らない（そのまま返す）。
+[[nodiscard]] EditorSettings named_value_stepped(EditorSettings settings, SettingsValue value,
+                                                 bool forward)
 {
+    if (value == SettingsValue::typing_sound_kind)
+    {
+        const auto kind = cycled(typing_sound_order, typewriter_kind_of(settings), forward);
+        return typewriter_kind_chosen(std::move(settings), kind);
+    }
     if (value == SettingsValue::vim_keys)
     {
         settings.vim_keys = cycled(vim_keys_order, vim_keys_in_force(settings.vim_keys), forward);
@@ -700,8 +747,6 @@ EditorSettings settings_value_stepped(EditorSettings settings, SettingsValue val
     case SettingsValue::ui_language:
         settings.ui_language =
             cycled(listed_display_language_choices, settings.ui_language, forward);
-        return settings;
-    case SettingsValue::font_family:
         return settings;
     case SettingsValue::font_size:
         settings.font_size = adjusted_font_size(
@@ -746,9 +791,11 @@ EditorSettings settings_value_stepped(EditorSettings settings, SettingsValue val
     case SettingsValue::expand_tab:
     case SettingsValue::tab_stop:
         return indent_value_stepped(std::move(settings), value, forward);
+    case SettingsValue::font_family:
     case SettingsValue::vim_keys:
     case SettingsValue::vim_keys_list:
-        return vim_keys_value_stepped(std::move(settings), value, forward);
+    case SettingsValue::typing_sound_kind:
+        return named_value_stepped(std::move(settings), value, forward);
     }
     std::unreachable();
 }
@@ -786,6 +833,8 @@ std::size_t settings_choice_count(const EditorSettings &settings, SettingsValue 
         return expand_tab_order.size();
     case SettingsValue::vim_keys:
         return vim_keys_order.size();
+    case SettingsValue::typing_sound_kind:
+        return typing_sound_order.size();
     // 段の上下と読むだけの欄は一覧を持たない。
     case SettingsValue::font_family:
     case SettingsValue::font_size:
@@ -834,6 +883,8 @@ std::optional<std::size_t> settings_choice_position(const EditorSettings &settin
         return position_in(expand_tab_order, settings.indent.expand_tab);
     case SettingsValue::vim_keys:
         return position_in(vim_keys_order, vim_keys_in_force(settings.vim_keys));
+    case SettingsValue::typing_sound_kind:
+        return position_in(typing_sound_order, typewriter_kind_of(settings));
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
@@ -847,6 +898,24 @@ std::optional<std::size_t> settings_choice_position(const EditorSettings &settin
     }
     std::unreachable();
 }
+
+namespace
+{
+// 選んだ位置の値を置く（settings_choice_applied の分け・関数の長さ）。
+[[nodiscard]] EditorSettings list_mark_applied(EditorSettings settings, SettingsValue value,
+                                               std::size_t position)
+{
+    bool *field = list_mark_of(settings, value);
+    *field = value_at(list_mark_order, position, *field);
+    return settings;
+}
+
+[[nodiscard]] EditorSettings typing_sound_applied(EditorSettings settings, std::size_t position)
+{
+    const auto kind = value_at(typing_sound_order, position, typewriter_kind_of(settings));
+    return typewriter_kind_chosen(std::move(settings), kind);
+}
+} // namespace
 
 EditorSettings settings_choice_applied(EditorSettings settings, SettingsValue value,
                                        std::size_t position, const std::optional<ThemeChoice> &kept)
@@ -883,11 +952,7 @@ EditorSettings settings_choice_applied(EditorSettings settings, SettingsValue va
     case SettingsValue::list_eol:
     case SettingsValue::list_tab:
     case SettingsValue::list_wide_space:
-    {
-        bool *field = list_mark_of(settings, value);
-        *field = value_at(list_mark_order, position, *field);
-        return settings;
-    }
+        return list_mark_applied(std::move(settings), value, position);
     case SettingsValue::list_space:
         settings.list_space = value_at(list_space_order, position, settings.list_space);
         return settings;
@@ -898,6 +963,8 @@ EditorSettings settings_choice_applied(EditorSettings settings, SettingsValue va
     case SettingsValue::vim_keys:
         settings.vim_keys = value_at(vim_keys_order, position, settings.vim_keys);
         return settings;
+    case SettingsValue::typing_sound_kind:
+        return typing_sound_applied(std::move(settings), position);
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:
@@ -954,6 +1021,9 @@ std::vector<std::string> settings_choice_texts(const EditorSettings &settings, S
     case SettingsValue::vim_keys:
         return texts_of(vim_keys_order,
                         [&said](VimKeysChoice choice) { return said(vim_keys_title_of(choice)); });
+    case SettingsValue::typing_sound_kind:
+        return texts_of(typing_sound_order, [&said](TypingSoundKind kind)
+                        { return said(typing_sound_kind_title(kind)); });
     case SettingsValue::font_family:
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:

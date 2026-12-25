@@ -79,3 +79,12 @@ Phase 0 で何を機械で強制できるかを実測した（[phase0-results.js
 
 - [ADR 0003](0003-cpp23-clang-cl-foundation-and-measured-limits.md)（シンボル検査の 3 分類）
 - SPECIFICATION.md 第 3 節
+
+## 追補（2026-12-25・#2505）: OS の部品が自分で作るスレッドは数えない
+
+タイプライターの音（[ADR 0211](0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md)）をオンにすると、XAudio2 が process の中に処理スレッドを作る（段 S0 の probe で ＋4 本・休みで 1 本減る）。この ADR の「UI スレッド＋固定ワーカー 1 系統」は、**Nib のコードが走るスレッド**の数と読む。それは今までどおり 2 本である。
+
+- XAudio2 の callback を登録しない。callback は処理スレッドで走るので、登録した時点で 3 本目に Nib のコードが乗る。`src/` にその名前を書くと CNF-017 が落ちる。
+- 処理スレッドへ渡すのは、engine が生きている間は変わらない PCM のバイト列だけ。
+- engine を作る・休ませる・起こす・壊すのはワーカーの仕事。UI スレッドがするのは鳴らす呼び出しだけで、engine の箱は 1 度に片方のスレッドだけが持つ。
+- 音がオフか、音の入っていないビルドなら、スレッドは増えない。

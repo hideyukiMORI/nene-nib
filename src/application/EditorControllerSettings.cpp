@@ -52,6 +52,7 @@
 #include "StepSettings.hpp"
 #include "ThemeChoice.hpp"
 #include "TypeSettingsChoice.hpp"
+#include "TypingSounds.hpp"
 #include "UiMessage.hpp"
 
 #include <algorithm>
@@ -280,7 +281,9 @@ void EditorController::accept(const ChangeSetting &intent)
     // 切れない機能の行と字体の行は値が変わらないので、同期を通さない（レビュー L3）。
     if (!core::same_settings(changed, state_.settings()))
     {
+        const auto sounded = core::typewriter_sound_of(state_.settings());
         preview_settings(std::move(changed));
+        introduce_typing_sound(sounded);
     }
 }
 
@@ -409,7 +412,9 @@ void EditorController::accept(const ChooseSettingsChoice &)
                                                 settings_.value().opened.theme);
     if (!core::same_settings(chosen, state_.settings()))
     {
+        const auto sounded = core::typewriter_sound_of(state_.settings());
         preview_settings(std::move(chosen));
+        introduce_typing_sound(sounded);
     }
 }
 
@@ -593,10 +598,12 @@ std::vector<std::size_t> EditorController::visible_settings_rows() const
         return visible;
     }
     const auto &query = settings_.value().query;
+    const auto material = typing_sound_material();
     for (std::size_t index = 0; index < core::settings_rows.size(); ++index)
     {
-        if (core::settings_row_matches(core::settings_rows.at(index), query,
-                                       state_.display_language()))
+        const auto &row = core::settings_rows.at(index);
+        if (core::settings_row_offered(row, material) &&
+            core::settings_row_matches(row, query, state_.display_language()))
         {
             visible.push_back(index);
         }

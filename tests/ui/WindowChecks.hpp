@@ -79,6 +79,8 @@ void verify_vim_special_keys();
 void verify_closing_steps();
 // OpeningStepsTests.cpp（最初の frame の後の列・`.nibrc` を鍵より先に読む・#2373）
 void verify_opening_steps();
+// TypingSoundWiringTests.cpp（frame の後の音と押し続けの印のつなぎ・#2505）
+void verify_typing_sound_wiring();
 // Ctrl+Shift+M はどのモードでも操作 toggle_preview（施主決定 D77・#1354）。
 void verify_preview_cycle_key();
 void verify_reference_key();

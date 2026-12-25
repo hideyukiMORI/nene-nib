@@ -1,5 +1,6 @@
 #include "Nibrc.hpp"
 
+#include "FeatureCosts.hpp"
 #include "FontSize.hpp"
 #include "NibrcLimits.hpp"
 #include "NibrcLines.hpp"
@@ -8,6 +9,9 @@
 #include "NibrcReplacement.hpp"
 #include "NibrcRewrite.hpp"
 #include "SettingsRows.hpp"
+#include "SettingsSubject.hpp"
+#include "SettingsValue.hpp"
+#include "TypingSounds.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -309,6 +313,21 @@ NibrcRewrite nibrc_rewritten(std::string_view bytes, const NibrcChange &change,
                : rewrite;
 }
 
+namespace
+{
+// 音の種類の行は `:set` の名前を持たず、種類ごとの名前の行のうち最後の行が決める（ADR 0211）。
+template <typename LineOf> [[nodiscard]] std::size_t sound_kind_line(const LineOf &line_of)
+{
+    std::size_t line = 0;
+    for (const auto &[kind, feature] : typing_sound_kinds)
+    {
+        line = feature.has_value() ? std::max(line, line_of(feature_cost(feature.value()).name))
+                                   : line;
+    }
+    return line;
+}
+} // namespace
+
 std::vector<std::size_t> nibrc_settings_lines(std::string_view bytes,
                                               const EditorSettings &settings,
                                               const ExWindowState &window,
@@ -331,6 +350,10 @@ std::vector<std::size_t> nibrc_settings_lines(std::string_view bytes,
         [&](const SettingsRow &row)
         {
             const auto name = settings_row_set_name(row.subject);
+            if (row.subject == SettingsSubject{SettingsValue::typing_sound_kind})
+            {
+                return sound_kind_line(line_of);
+            }
             if (name == "fontsize")
             {
                 return std::max(line_of(name), std::max(line_of(size_key), line_of(font_key)));

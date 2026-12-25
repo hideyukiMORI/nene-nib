@@ -113,6 +113,17 @@ def concurrency_and_simd(path: str, text: str, rules: dict) -> list[Finding]:
     return findings
 
 
+def audio_callback_checks(path: str, code: str, rules: dict) -> list[Finding]:
+    """CNF-017: src/ registers no XAudio2 callback, so no Nib code runs on the audio thread (ADR 0211).
+
+    The engine's thread lives inside an OS component, where eng/symbols.py cannot see it.
+    """
+    if not path.startswith("src/"):
+        return []
+    named = set(re.findall(r"\b[A-Za-z_]\w*\b", code)).intersection(rules["audioCallbackNames"])
+    return [Finding("CNF-017", path, "audio callback: " + ", ".join(sorted(named)))] if named else []
+
+
 SDK_ABI_MARK = re.compile(r"// SDK-ABI: ([A-Za-z_]\w*)::([A-Za-z_]\w*)")
 SDK_ABI_SUPPRESSION = "// NOLINTNEXTLINE(readability-function-size)"
 SDK_ABI_PATHS = ("src/ui/win32/", "src/adapters/win32/", "tests/ui/")
@@ -214,6 +225,7 @@ def source_checks(path: str, text: str, rules: dict, waivers: dict,
             if Path(include).name in rules["platformHeaders"]:
                 findings.append(Finding("ARC-003", path, f"platform header {include}"))
     findings.extend(concurrency_and_simd(path, text, rules))
+    findings.extend(audio_callback_checks(path, code, rules))
     findings.extend(ui_text_literal_checks(path, text, rules))
     sdk_findings, sdk_covered = sdk_abi_checks(path, text, signatures)
     findings.extend(sdk_findings)

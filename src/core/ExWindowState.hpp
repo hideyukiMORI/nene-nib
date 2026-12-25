@@ -5,6 +5,7 @@
 #include "ExSetScope.hpp"
 #include "FontFamilies.hpp"
 #include "IndentOverride.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "VimIndent.hpp"
 #include "VimSearchHighlight.hpp"
 #include "VimWhichWrap.hpp"
@@ -43,5 +44,7 @@ struct ExWindowState
     // 今の文書の字下げの上書き（`:setlocal`・#2463）と、読んでいる命令の層。
     IndentOverride local_indent{};
     ExSetScope set_scope = ExSetScope::both;
+    // 音が入っているビルドか（ADR 0211）。`.nibrc` の「〜ですか」の候補が読む。
+    TypingSoundMaterial typing_sounds = TypingSoundMaterial::absent;
 };
 } // namespace nenenib::core
