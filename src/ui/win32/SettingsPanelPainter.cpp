@@ -631,8 +631,12 @@ void SettingsPanelPainter::paint_control(const application::SettingsRowView &row
     case core::SettingsControl::readonly:
         paint_value(row.value, box, false);
         return;
-    // 「言語サーバー」の節の部品は設定の行には来ない（paint_server と paint_fold が描く）。
+    // 押す物の行（Vim のモードの鍵の一覧・ADR 0210）。値の字がボタンの字。
     case core::SettingsControl::action:
+        fill_rounded(box, box_radius_dips, palette_.background);
+        paint_button(row.value, box, false, palette_.text);
+        return;
+    // 「言語サーバー」の節の部品は設定の行には来ない（paint_server と paint_fold が描く）。
     case core::SettingsControl::blank:
     case core::SettingsControl::fold:
         return;

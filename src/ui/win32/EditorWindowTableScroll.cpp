@@ -127,7 +127,7 @@ void EditorWindow::hover_table_bar(LPARAM data)
 
 bool EditorWindow::faces_cover(std::int32_t x, std::int32_t y) const
 {
-    if (controller_.command_palette_active())
+    if (controller_.command_palette_active() || controller_.vim_keys_question_open())
     {
         return true;
     }

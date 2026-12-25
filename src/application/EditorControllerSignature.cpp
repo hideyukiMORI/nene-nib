@@ -140,7 +140,7 @@ bool EditorController::signature_allowed() const
     const bool inserting =
         state_.mode() == core::EditMode::ordinary || state_.vim().mode == core::VimMode::insert;
     return inserting && !state_.command_input().has_value() && !context_menu_active() &&
-           !settings_open() && !window_inactive_ && !state_.language_answers().hover.has_value();
+           !modal_open() && !window_inactive_ && !state_.language_answers().hover.has_value();
 }
 
 // 意図の出口で札を消す 1 か所（決定 6）。文書が替わった・キャレットが別の行へ移った・挿入を抜けた・

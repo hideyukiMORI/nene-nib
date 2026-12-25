@@ -84,6 +84,8 @@
 #include "TimingPort.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
+#include "VimKeysLayout.hpp"
+#include "VimKeysPainter.hpp"
 #include "WaveBand.hpp"
 #include "WindowShape.hpp"
 
@@ -188,6 +190,8 @@ class Direct2DRenderer final
     settings_revealed(const application::SettingsView &view, core::DisplayLanguage language,
                       std::optional<core::SettingsSection> section);
     [[nodiscard]] std::optional<core::LayoutRect> settings_search_rectangle() const;
+    // 最後に描いた鍵の問いの面の配置（描いていなければ値なし・当たりと送り・ADR 0210）。
+    [[nodiscard]] const std::optional<core::VimKeysLayout> &vim_keys_layout() const noexcept;
     // 設定の面の選ぶ欄の一覧（#1926）。
     // - settings_choice_layout: 最後に描いた一覧の配置（一覧を描いていなければ値なし・当たり）。
     // - settings_choice_revealed: view の選ぼうとしている行が見える一覧の送り（今のままでよければ
@@ -650,6 +654,8 @@ class Direct2DRenderer final
     // 設定の面（#1836）。area はタイトルバーの下からステータスバーの上まで。面が無い frame は最初の
     // 1 行で返る（書式も配置も作らない）。
     void draw_settings(const application::EditorFrame &frame, const core::LayoutRect &area);
+    // Vim のモードの鍵の問いの面（ADR 0210・Direct2DRendererVimKeys.cpp）。設定の面の上。
+    void draw_vim_keys(const application::EditorFrame &frame, const core::LayoutRect &area);
     [[nodiscard]] bool settings_formats_made();
     // view の選ぶ欄の一覧の配置を最後に描いた帯で作り直す（一覧が無ければ値なし・#1926）。
     [[nodiscard]] std::optional<core::SettingsChoiceLayout>
@@ -770,6 +776,8 @@ class Direct2DRenderer final
     // 最後に描いた選ぶ欄の一覧の配置（#1926・一覧が閉じているか面を閉じたら値なし）。
     std::optional<core::SettingsChoiceLayout> settings_choice_layout_;
     core::LayoutRect settings_area_{};
+    PaletteRowLayouts vim_keys_layouts_{VimKeysPainter::retained};
+    std::optional<core::VimKeysLayout> vim_keys_layout_;
     // other の枠のプレビュー。要素の layout の保持は frame をまたいで再利用する（ADR 0155）。
     PreviewPane preview_;
     MinimapPicture minimap_;

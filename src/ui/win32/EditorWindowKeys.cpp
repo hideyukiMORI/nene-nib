@@ -14,7 +14,6 @@
 #include "KeyChord.hpp"
 #include "KeyMotion.hpp"
 #include "KeyPress.hpp"
-#include "KeyVimSpecial.hpp"
 #include "Milestone.hpp"
 #include "NewTab.hpp"
 #include "Offset.hpp"
@@ -34,12 +33,14 @@
 #include "Utf16.hpp"
 #include "Utf8.hpp"
 #include "VimCharacter.hpp"
+#include "VimControlKeys.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
 #include "VimMode.hpp"
 #include "VimSearchDirection.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimSpecialKeys.hpp"
+#include "VimTabIntent.hpp"
 #include "WalkRecentTab.hpp"
 #include "WindowActivated.hpp"
 #include "WindowDeactivated.hpp"
@@ -77,16 +78,6 @@ constexpr std::array<KeyMotion, 4> control_motions{{{VK_LEFT, core::CaretMotion:
                                                     {VK_RIGHT, core::CaretMotion::next_word},
                                                     {VK_HOME, core::CaretMotion::document_start},
                                                     {VK_END, core::CaretMotion::document_end}}};
-// Ctrl+W は Vim の窓の命令の入口（ADR 0148 の決定 7）。INSERT でも engine へ流し、engine
-// が語を消す（#1040）。Ctrl+O はジャンプの戻り（#1037・D71）で、INSERT では engine が無視する。
-constexpr std::array<KeyVimSpecial, 6> vim_control_specials{
-    {{'D', core::VimSpecialKey::control_d},
-     {'U', core::VimSpecialKey::control_u},
-     {'F', core::VimSpecialKey::control_f},
-     {'B', core::VimSpecialKey::control_b},
-     {'W', core::VimSpecialKey::control_w},
-     {'O', core::VimSpecialKey::control_o}}};
-constexpr char32_t tab_character = U'\t';
 
 // いま押されている修飾と仮想キー → 操作の鍵。Alt と組んだ鍵は写さない（ADR 0078 の決定 2）。
 [[nodiscard]] std::optional<core::KeyChord> held_chord(WPARAM word)
@@ -111,18 +102,6 @@ constexpr char32_t tab_character = U'\t';
     return std::nullopt;
 }
 
-[[nodiscard]] std::optional<core::VimSpecialKey> vim_control_special_for(WPARAM key) noexcept
-{
-    for (const KeyVimSpecial entry : vim_control_specials)
-    {
-        if (entry.key == key)
-        {
-            return entry.special;
-        }
-    }
-    return std::nullopt;
-}
-
 // 押しっぱなしの自動の繰り返しか（WM_KEYDOWN の lParam の前の状態のビット）。
 [[nodiscard]] application::KeyPress key_press_of(WPARAM word, LPARAM data) noexcept
 {
@@ -138,28 +117,6 @@ constexpr char32_t tab_character = U'\t';
 [[nodiscard]] core::SelectionAnchoring anchoring_now() noexcept
 {
     return held(VK_SHIFT) ? core::SelectionAnchoring::extend : core::SelectionAnchoring::collapse;
-}
-
-// Vim モードで Ctrl と一緒に押された鍵（ADR 0019 / ADR 0035 の決定 9）。表に無い鍵と、
-// INSERT の Ctrl+V（OS の貼付）・Ctrl+A・Ctrl+X・Ctrl+E・Ctrl+Y は空を返し、呼ぶ側の通常モードの
-// 表へ落ちる。Ctrl+A / Ctrl+X は NORMAL と VISUAL で数の増減（ADR 0015 の決定 14）、Ctrl+E /
-// Ctrl+Y は窓を 1 行ずつ送る（ADR 0019 の追補 #1232・通常モードの Ctrl+Y のやり直しは変えない）。
-[[nodiscard]] std::optional<core::VimSpecialKey> vim_control_key(WPARAM word,
-                                                                 core::VimMode vim) noexcept
-{
-    constexpr std::array<KeyVimSpecial, 5> command_keys{{{'V', core::VimSpecialKey::control_v},
-                                                         {'A', core::VimSpecialKey::control_a},
-                                                         {'X', core::VimSpecialKey::control_x},
-                                                         {'E', core::VimSpecialKey::control_e},
-                                                         {'Y', core::VimSpecialKey::control_y}}};
-    const auto special = vim_control_special_for(word);
-    // Ctrl+V を矩形の鍵として送るのは、OS の貼り付けをしないモード（INSERT は OS の貼付に譲る）。
-    if (special.has_value() || takes_os_clipboard_keys(core::EditMode::vim, vim))
-    {
-        return special;
-    }
-    const auto command = std::ranges::find(command_keys, word, &KeyVimSpecial::key);
-    return command == command_keys.end() ? std::nullopt : std::optional{command->special};
 }
 
 // Vim の NORMAL / VISUAL で Ctrl と一緒に押された鍵のうち、engine へ制御文字のまま渡す鍵（#2191）。
@@ -220,6 +177,7 @@ void EditorWindow::activate_window(WPARAM word)
 }
 
 // 開いている面が先に受ける鍵と文字（受けたら真・key_message の複雑さの上限のため分けた）。
+// - Vim のモードの鍵の問いの面が開いている間の鍵と文字は面へ（設定の面の上にも重なる・ADR 0210）。
 // - 右クリックのメニューが開いている間の鍵と文字はメニューへ（#1051）。
 // - 設定の面が開いている間の鍵と文字は面へ（本文へ通さない・#1836）。
 // - 補完の面が見えている間の上下・Enter・Tab・Esc は面へ（ADR 0190 の決定 5）。ほかの鍵と文字は
@@ -228,8 +186,9 @@ void EditorWindow::activate_window(WPARAM word)
 //   本文へ通し、controller がその意図の前に札を閉じる。札とほかの面は同時に開かない。
 bool EditorWindow::take_face_key(UINT message, WPARAM word, LPARAM data)
 {
-    return take_link_card_key(message, word, data) || take_context_menu_key(message, word) ||
-           take_settings_key(message, word, data) || take_completion_key(message, word);
+    return take_vim_keys_key(message, word, data) || take_link_card_key(message, word, data) ||
+           take_context_menu_key(message, word) || take_settings_key(message, word, data) ||
+           take_completion_key(message, word);
 }
 
 LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
@@ -478,8 +437,9 @@ void EditorWindow::press_key(WPARAM word)
     }
     // 操作の鍵は core の表の 1 本で引き、run_operation の 1 本で実行する（ADR 0078 の決定 13）。
     const auto chord = held_chord(word);
-    const auto operation =
-        chord.has_value() ? core::operation_for(chord.value(), mode_) : std::nullopt;
+    const auto operation = chord.has_value() ? core::operation_for(chord.value(), mode_,
+                                                                   controller_.vim_keys_in_effect())
+                                             : std::nullopt;
     // 鍵の口で今は何もしない操作（対象でない言語の Ctrl+E・#2366）は表に無い鍵と同じに後ろへ流す。
     // 決めるのは controller の問いの 1 本。
     if (operation.has_value() && !keeps_block_key(operation.value()) &&
@@ -525,8 +485,13 @@ bool EditorWindow::press_vim_completion_key(WPARAM word)
 {
     const bool inserting = mode_ == core::EditMode::vim && vim_mode_ == core::VimMode::insert &&
                            !controller_.explorer_focused();
-    const auto key = vim_completion_key(word, held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU),
-                                        inserting, controller_.completion_active());
+    // 重なる鍵を Windows の側に合わせた答えの Ctrl+Y は、ここで空になって操作の表へ流れる（ADR
+    // 0210）。
+    const bool control = held(VK_CONTROL) && !held(VK_SHIFT) && !held(VK_MENU);
+    const auto key = control
+                         ? vim_completion_control_key(word, controller_.vim_keys_in_effect(),
+                                                      inserting, controller_.completion_active())
+                         : std::nullopt;
     if (!key.has_value())
     {
         return false;
@@ -593,7 +558,8 @@ bool EditorWindow::press_tab_key(WPARAM word)
     {
         return false;
     }
-    const auto command = core::tab_command_for(key.value(), mode_);
+    const auto command =
+        core::tab_command_for(key.value(), mode_, controller_.vim_keys_in_effect());
     if (!command.has_value())
     {
         return false;
@@ -896,12 +862,8 @@ void EditorWindow::press_vim_tab()
     {
         send(application::CloseCompletion{});
     }
-    if (held(VK_SHIFT) && controller_.snippet_active())
-    {
-        send(application::ShiftIndent{tab_indent_shift(true)});
-        return;
-    }
-    send(application::VimKeyPress{core::VimKey{core::VimCharacter{tab_character}}});
+    send(vim_tab_intent(held(VK_SHIFT), controller_.snippet_active(), vim_mode_,
+                        controller_.vim_keys_in_effect()));
 }
 
 void EditorWindow::press_plain_key(WPARAM word)
@@ -942,7 +904,8 @@ void EditorWindow::press_control_key(WPARAM word)
 {
     if (mode_ == core::EditMode::vim)
     {
-        const auto special = vim_control_key(word, vim_mode_);
+        const auto special = vim_control_key(word, !held(VK_SHIFT) && !held(VK_MENU), vim_mode_,
+                                             controller_.vim_keys_in_effect());
         if (special.has_value())
         {
             send(application::VimKeyPress{core::VimKey{special.value()}});

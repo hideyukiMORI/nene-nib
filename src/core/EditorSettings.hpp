@@ -116,7 +116,8 @@ struct EditorSettings
     // v7 以前を読んだときもオン。
     bool clipboard_unnamed = true;
     // Vim のモードを初めてオンにしたときの問いの答え（settings.v9 の鍵 `vim_keys`・D170・D185）。
-    // 既定は ask（まだ聞いていない）で、v8 以前を読んだときも ask。いまは読み書きするだけ。
+    // 既定は ask（まだ聞いていない）で、v8 以前を読んだときも ask。効き目は鍵の表と IME の構え
+    // （ADR 0210）。
     VimKeysChoice vim_keys = VimKeysChoice::ask;
 };
 

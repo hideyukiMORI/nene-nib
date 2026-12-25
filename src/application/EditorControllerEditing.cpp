@@ -968,6 +968,10 @@ void EditorController::accept(const NewLine &)
 
 void EditorController::accept(const SelectAll &)
 {
+    if (ran_windows_operation(core::EditorOperation::select_all))
+    {
+        return;
+    }
     interrupt_vim_pause();
     interrupt_vim_insert();
     state_ = state_.with_selection(
@@ -983,10 +987,16 @@ void EditorController::accept(const ClipboardAction &intent)
         copy_selection();
         return;
     case ClipboardOperation::cut:
-        cut_selection();
+        if (!ran_windows_operation(core::EditorOperation::cut))
+        {
+            cut_selection();
+        }
         return;
     case ClipboardOperation::paste:
-        paste_clipboard();
+        if (!ran_windows_operation(core::EditorOperation::paste))
+        {
+            paste_clipboard();
+        }
         return;
     case ClipboardOperation::paste_plain:
         if (pastes_from_os())
@@ -1360,12 +1370,17 @@ void EditorController::accept(const SelectEditMode &intent)
     // 保留の追従は入る前の本文で解く。Vim のモードは eol の文書の最後の空の行を数えないので、
     // 入った後に解くと frame を読んだかどうかで窓が変わる（ADR 0188 の決定 4）。
     // 解くのは通常モードから入るときで、旗が立つ（行の数が変わる）文書だけ。
-    if (state_.mode() != core::EditMode::vim && intent.mode == core::EditMode::vim &&
-        state_.text().final_line_break_bytes() > 0 && view_geometry_.width > 0)
+    const bool entered_vim =
+        state_.mode() != core::EditMode::vim && intent.mode == core::EditMode::vim;
+    if (entered_vim && state_.text().final_line_break_bytes() > 0 && view_geometry_.width > 0)
     {
         settle_follow();
     }
     state_ = state_.with_mode(intent.mode).with_vim(std::move(vim));
+    if (entered_vim)
+    {
+        ask_vim_keys();
+    }
     switch (intent.mode)
     {
     case core::EditMode::ordinary:
@@ -1439,8 +1454,10 @@ void EditorController::accept(const ComposeText &intent)
 {
     if (composition_ignored())
     {
+        drop_composition(intent.composition);
         return;
     }
+    dropped_composition_ = false;
     // 組み立て中の字が変わるたびに打鍵の音（ADR 0211）。文節の移動だけと入力行の変換は鳴らさない。
     const auto &composed = state_.composition();
     if (typing_sound_.has_value() && !command_line_active() &&
@@ -1479,8 +1496,10 @@ void EditorController::accept(const CommitText &intent)
     state_ = state_.with_composition(std::nullopt);
     if (ignored)
     {
+        drop_commit(intent.utf8);
         return;
     }
+    dropped_composition_ = false;
     // 入力行の確定は打った文字と同じ道で入力行に入る。本文にも engine にも行かない（ADR 0061 の
     // 決定 3・#635 の追記）。上限を越えたときの知らせも、検索の preview も同じ道が出す。
     if (command_line_active())
@@ -1841,6 +1860,11 @@ bool EditorController::vim_emmet_took(const core::VimKey &key, bool leader)
 
 void EditorController::accept(const CancelComposition &)
 {
+    // 捨てていた変換の終わりは、本文も画面も動かさない（知らせも残す）。
+    if (std::exchange(dropped_composition_, false) && !state_.composition().has_value())
+    {
+        return;
+    }
     state_ = state_.with_composition(std::nullopt);
     if (view_geometry_.width > 0 && !state_.command_input().has_value())
     {

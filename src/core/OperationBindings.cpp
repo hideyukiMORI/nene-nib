@@ -4,11 +4,12 @@
 
 namespace nenenib::core
 {
-std::optional<EditorOperation> operation_for(KeyChord chord, EditMode mode) noexcept
+std::optional<EditorOperation> operation_for(KeyChord chord, EditMode mode,
+                                             VimKeysChoice keys) noexcept
 {
     const auto found =
         std::ranges::find_if(operation_bindings, [&](const OperationBinding &row)
-                             { return row.chord == chord && modes_cover(row.modes, mode); });
+                             { return row.chord == chord && modes_cover(row.modes, mode, keys); });
     if (found == operation_bindings.end())
     {
         return std::nullopt;
@@ -16,11 +17,12 @@ std::optional<EditorOperation> operation_for(KeyChord chord, EditMode mode) noex
     return found->operation;
 }
 
-std::optional<KeyChord> shown_chord(EditorOperation operation, EditMode mode) noexcept
+std::optional<KeyChord> shown_chord(EditorOperation operation, EditMode mode,
+                                    VimKeysChoice keys) noexcept
 {
     const auto found = std::ranges::find_if(
         operation_bindings, [&](const OperationBinding &row)
-        { return row.operation == operation && modes_cover(row.modes, mode); });
+        { return row.operation == operation && modes_cover(row.modes, mode, keys); });
     if (found == operation_bindings.end())
     {
         return std::nullopt;
@@ -28,10 +30,35 @@ std::optional<KeyChord> shown_chord(EditorOperation operation, EditMode mode) no
     return found->chord;
 }
 
+std::optional<EditorOperation> windows_operation_for(KeyChord chord, VimKeysChoice keys) noexcept
+{
+    if (!follows_windows_keys(keys))
+    {
+        return std::nullopt;
+    }
+    const auto found = std::ranges::find_if(
+        operation_bindings, [&](const OperationBinding &row)
+        { return row.modes == OperationModes::vim_windows && row.chord == chord; });
+    return found == operation_bindings.end() ? std::nullopt : std::optional{found->operation};
+}
+
+std::optional<KeyChord> windows_chord(EditorOperation operation, VimKeysChoice keys) noexcept
+{
+    if (!follows_windows_keys(keys))
+    {
+        return std::nullopt;
+    }
+    const auto found = std::ranges::find_if(
+        operation_bindings, [&](const OperationBinding &row)
+        { return row.modes == OperationModes::vim_windows && row.operation == operation; });
+    return found == operation_bindings.end() ? std::nullopt : found->chord;
+}
+
+// どの vim_windows の行にも同じ操作の Vim の行がある（契約）ので、答えに依らない。
 bool operation_available(EditorOperation operation, EditMode mode) noexcept
 {
     return std::ranges::any_of(
         operation_bindings, [&](const OperationBinding &row)
-        { return row.operation == operation && modes_cover(row.modes, mode); });
+        { return row.operation == operation && modes_cover(row.modes, mode, VimKeysChoice::vim); });
 }
 } // namespace nenenib::core

@@ -78,6 +78,8 @@
 #include "TitleBarHit.hpp"
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
+#include "VimKeysLayout.hpp"
+#include "VimKeysPart.hpp"
 #include "VimMode.hpp"
 #include "WheelTurn.hpp"
 #include "WindowFailure.hpp"
@@ -281,6 +283,15 @@ class EditorWindow final
     // マウス・ホイール・IME を面の意図にする。開いていなければどれも false / 値なし（今の道へ）。
     // 鍵・文字・マウスを意図の列に写すのは SettingsInput の純関数（窓を作らずに試す）。
     [[nodiscard]] bool take_settings_key(UINT message, WPARAM word, LPARAM data);
+    // Vim のモードの鍵の問いの面（ADR
+    // 0210・EditorWindowVimKeys.cpp）。開いている間の鍵・押し・離し・ ホイールを全部受ける。
+    [[nodiscard]] bool take_vim_keys_key(UINT message, WPARAM word, LPARAM data);
+    void press_vim_keys_key(WPARAM word, LPARAM data);
+    [[nodiscard]] std::optional<core::VimKeysLayout> drawn_vim_keys_layout() const;
+    [[nodiscard]] core::VimKeysPart vim_keys_part_under(LPARAM data) const;
+    [[nodiscard]] bool press_vim_keys(LPARAM data);
+    [[nodiscard]] bool release_vim_keys(LPARAM data);
+    [[nodiscard]] bool wheel_vim_keys(std::int32_t delta);
     [[nodiscard]] bool take_settings_system_key(WPARAM word, const application::SettingsView &view);
     // 面の外の Ctrl+, の長押しの反復か（捨てる＝開閉を繰り返さない）。
     [[nodiscard]] bool swallow_repeated_settings_key(WPARAM word, LPARAM data) const;
@@ -908,6 +919,9 @@ class EditorWindow final
     // 直前の delivery で面が開いていたか（閉じた所を見つける）と、面の外の押しで閉じた直後か。
     bool settings_shown_ = false;
     bool settings_dismissed_ = false;
+    // 鍵の問いの面で押した部品（離したときに同じなら動かす）とホイールの余り（ADR 0210）。
+    std::optional<core::VimKeysPart> vim_keys_pressed_;
+    std::int32_t vim_keys_wheel_remainder_ = 0;
     // FirstFramePresented を送ったか（窓で 1 回だけ・ADR 0172 の決定 3）。
     bool first_frame_signaled_ = false;
     // プレビューの枠で押したチェックボックス（離したとき・次に押したときに消す）。

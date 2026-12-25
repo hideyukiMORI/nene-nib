@@ -68,6 +68,13 @@ void verify_window_wait_keys()
     const auto interrupt = vim_window_wait_key('C', true, true);
     expect(interrupt.has_value() && !window_command_sent('C').has_value(),
            "Ctrl-C after Ctrl-W goes to the engine, not to the copy, and names no window command");
+    // Windows と重なる鍵（ADR 0210）も、待ちの間は答えに依らず engine へ。
+    for (const WPARAM word : {WPARAM{'X'}, WPARAM{'V'}, WPARAM{'A'}, WPARAM{'Y'}, WPARAM{'F'},
+                              WPARAM{'O'}, WPARAM{'W'}})
+    {
+        expect(vim_window_wait_key(word, true, true).has_value(),
+               "an overlapping Ctrl key goes to the engine during the wait");
+    }
     for (const WPARAM word : {WPARAM{VK_TAB}, WPARAM{VK_F4}, WPARAM{VK_LEFT}, WPARAM{'6'}})
     {
         expect(!vim_window_wait_key(word, true, true).has_value(),
