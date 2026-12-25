@@ -490,8 +490,10 @@ repeated(std::string_view body, std::size_t count, const TextBuffer &text, std::
 [[nodiscard]] std::optional<VimSearchSnapshot>
 typed_search(const std::optional<VimSearchSnapshot> &last, std::string_view pattern,
              VimSearchDirection direction, VimPatternCase letter_case);
-// 当たりの行に検索の行の足しを足し、本文の中へ寄せた行。
-[[nodiscard]] LineNumber offset_line(const TextBuffer &text, LineNumber line, std::int64_t offset);
+// 同じパターン・足し・smartcase の扱いのまま、向きだけを替えた検索（字の区切りを逃がし直す）。
+[[nodiscard]] VimSearchSnapshot turned_search(const VimSearchSnapshot &search,
+                                              VimSearchDirection direction,
+                                              VimPatternCase letter_case);
 [[nodiscard]] VimStep searched_key(const VimState &original, const VimEditorView &view,
                                    const VimSearchPattern &key);
 [[nodiscard]] VimStep search_action(const VimState &state, const VimEditorView &view,

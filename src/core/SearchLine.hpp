@@ -49,6 +49,8 @@ class SearchLine final
     [[nodiscard]] bool overflowed() const noexcept;
     // `/` 「検索: 」「置換後: 」「行: 」は forward、`?` は backward。
     [[nodiscard]] VimSearchDirection direction() const noexcept;
+    // Vim の検索の行の区切り（`/` か `?`）。ほかの行は NUL（履歴の区切り・#2469）。
+    [[nodiscard]] char separator() const noexcept;
     // search_forward / search_backward / find / replace_with / go_to_line のどれか。
     [[nodiscard]] InputLinePrompt prompt() const noexcept;
     [[nodiscard]] std::expected<SearchLine, ExFailure> inserted(std::string_view text) const;

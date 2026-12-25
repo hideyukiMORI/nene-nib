@@ -4,6 +4,7 @@
 #include "VimPatternCase.hpp"
 #include "VimPatternFailure.hpp"
 #include "VimSearchDirection.hpp"
+#include "VimSearchOffset.hpp"
 #include "VimSmartcase.hpp"
 
 #include <cstdint>
@@ -27,7 +28,9 @@ class VimSearchSnapshot final
 
     [[nodiscard]] static VimSearchSnapshot from(std::string_view text, VimSearchDirection direction,
                                                 VimPatternCase letter_case, VimSmartcase smartcase);
-    // 行の足し（Vim の spats[0].off・`:/pat/+1` の `+1`・#2084）を覚えた値。
+    // 足し（Vim の spats[0].off・`/foo/e` `/foo/+1`・#2084 #2469）を覚えた値。空は足し無し。
+    [[nodiscard]] VimSearchSnapshot with_offset(std::optional<VimSearchOffset> offset) const;
+    // 行の足し（`:/pat/+1` の `+1`・#2084）を覚えた値（文字の足しは捨てる）。
     // `n` `N` と空のパターンの検索が当たりの行に足し、行単位で動く。空は足し無し
     // （`+0` は 0 行の足しで、空と違う）。
     [[nodiscard]] VimSearchSnapshot with_line_offset(std::optional<std::int64_t> line_offset) const;
@@ -45,6 +48,9 @@ class VimSearchSnapshot final
     std::string_view text() const && = delete;
     [[nodiscard]] VimSearchDirection direction() const noexcept;
     [[nodiscard]] VimSmartcase smartcase() const noexcept;
+    [[nodiscard]] const std::optional<VimSearchOffset> &offset() const & noexcept;
+    const std::optional<VimSearchOffset> &offset() const && = delete;
+    // 行の足し。足し無しと文字の足しは空。
     [[nodiscard]] std::optional<std::int64_t> line_offset() const noexcept;
     [[nodiscard]] const std::expected<VimPattern, VimPatternFailure> &parsed() const & noexcept;
     const std::expected<VimPattern, VimPatternFailure> &parsed() const && = delete;
@@ -56,7 +62,7 @@ class VimSearchSnapshot final
         VimSearchDirection direction;
         VimSmartcase smartcase;
         std::expected<VimPattern, VimPatternFailure> parsed;
-        std::optional<std::int64_t> line_offset = std::nullopt;
+        std::optional<VimSearchOffset> offset = std::nullopt;
         // 置換のパターンか。真なら searched がその前の検索（無ければ空）。
         bool substitute = false;
         std::shared_ptr<const Storage> searched = nullptr;

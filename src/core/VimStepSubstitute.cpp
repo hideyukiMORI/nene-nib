@@ -452,7 +452,7 @@ landing_line(const VimEditorView &view, const ExRange &range)
 }
 
 // 置換か `:g` のパターン（前向きの形）を直前の検索にした値。
-// 向きと行の足しは前の検索のまま（無ければ前向き・足し無し）。
+// 向きと足しは前の検索のまま（無ければ前向き・足し無し）。
 [[nodiscard]] VimSearchSnapshot pattern_search(const VimState &state, const VimEditorView &view,
                                                std::string_view pattern)
 {
@@ -461,7 +461,7 @@ landing_line(const VimEditorView &view, const ExRange &range)
         before.has_value() ? before.value().direction() : VimSearchDirection::forward;
     return VimSearchSnapshot::from(detail::ex_pattern_toward(pattern, direction), direction,
                                    view.search_case, VimSmartcase::honored)
-        .with_line_offset(before.has_value() ? before.value().line_offset() : std::nullopt);
+        .with_offset(before.has_value() ? before.value().offset() : std::nullopt);
 }
 
 // 前の置換を覚えた状態（Vim の old_sub・reg_prev_sub・subflags・RE_SUBST と RE_LAST）。直前の

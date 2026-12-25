@@ -4,6 +4,7 @@
 #include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "VimCaret.hpp"
+#include "VimMatchCycle.hpp"
 #include "VimMatchRequest.hpp"
 #include "VimSearch.hpp"
 #include "VimSearchDirection.hpp"
@@ -156,25 +157,6 @@ backward_end_once(const TextBuffer &text, const VimPattern &pattern, Offset from
     return Found{last_character(text, begin, end), begin};
 }
 
-// 折り返しで最初の答えへ戻ったら、答えの列は step 歩ごとの繰り返しなので残りの回数から繰り返しの
-// 分を飛ばす（巨大な回数の `gN` が回り続けない・vim_find_match の #1334 と同じ形）。1 歩の答えは
-// 起点だけで決まる。
-[[nodiscard]] std::size_t cycled_step(std::optional<Offset> &first, Offset at, std::size_t step,
-                                      std::size_t count)
-{
-    if (!first.has_value())
-    {
-        first = at;
-        return step;
-    }
-    if (!(first.value() == at))
-    {
-        return step;
-    }
-    const std::size_t remaining = count - 1U - step;
-    return step + (remaining / step) * step;
-}
-
 // 後ろ向きの SEARCH_END を count 回（2 回目からは前の答えの pos = 最後の文字から・Vim の
 // searchit の回数の繰り返し）。
 [[nodiscard]] std::optional<Landed> backward_ends(const TextBuffer &text, const VimPattern &pattern,
@@ -184,7 +166,7 @@ backward_end_once(const TextBuffer &text, const VimPattern &pattern, Offset from
     static_cast<void>(direction);
     Found found{from, from};
     bool wrapped = false;
-    std::optional<Offset> first;
+    std::optional<VimMatchCycle> cycle;
     for (std::size_t step = 0; step < count; ++step)
     {
         const auto hit = backward_end_once(text, pattern, found.first, wrapscan);
@@ -194,7 +176,7 @@ backward_end_once(const TextBuffer &text, const VimPattern &pattern, Offset from
         }
         found = found_of(text, pattern, hit.value().first, true);
         wrapped = wrapped || hit.value().second;
-        step = cycled_step(first, found.first, step, count);
+        step = vim_cycled_step(cycle, found.first, step, count);
     }
     return Landed{found, wrapped};
 }

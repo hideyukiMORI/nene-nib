@@ -69,8 +69,26 @@ constexpr std::string_view unsupported_flags = "p#l";
            second == 'I' || (second == 'r' && third != 'e');
 }
 
-// `[` の後ろの集合を飛ばした位置（Vim の skip_anyof の部分集合）。閉じが無ければ末尾。
-[[nodiscard]] std::size_t skipped_collection(std::string_view text, std::size_t at) noexcept
+// 集合の中の at に `[:alpha:]` の形の名前か `[=x=]` `[.x.]` が始まるなら、その長さ（Vim の
+// skip_anyof の get_char_class ほか・#2469）。無ければ 0。
+[[nodiscard]] std::size_t class_length(std::string_view text, std::size_t at) noexcept
+{
+    const char kind = at_or_nul(text, at + 1);
+    if (text[at] != '[' || (kind != ':' && kind != '=' && kind != '.'))
+    {
+        return 0;
+    }
+    std::size_t end = at + 2;
+    while (end < text.size() && text[end] != kind && text[end] != ']')
+    {
+        ++end;
+    }
+    return at_or_nul(text, end) == kind && at_or_nul(text, end + 1) == ']' ? end + 2 - at : 0;
+}
+
+// `[` の後ろの集合を飛ばした位置（Vim の skip_anyof の部分集合）。閉じが無ければ値なし。
+[[nodiscard]] std::optional<std::size_t> skipped_collection(std::string_view text,
+                                                            std::size_t at) noexcept
 {
     std::size_t next = at + 1;
     if (at_or_nul(text, next) == '^')
@@ -83,9 +101,11 @@ constexpr std::string_view unsupported_flags = "p#l";
     }
     while (next < text.size() && text[next] != ']')
     {
-        next += text[next] == '\\' && next + 1 < text.size() ? 2 : 1;
+        const std::size_t named = class_length(text, next);
+        const std::size_t single = text[next] == '\\' && next + 1 < text.size() ? 2 : 1;
+        next += named > 0 ? named : single;
     }
-    return next < text.size() ? next + 1 : text.size();
+    return next < text.size() ? std::optional{next + 1} : std::nullopt;
 }
 
 // 区切りまでのパターンの終わり（Vim の skip_regexp_ex）。`\` の次と `[...]` の中の区切りは終わりに
@@ -97,7 +117,7 @@ constexpr std::string_view unsupported_flags = "p#l";
     {
         if (text[at] == '[')
         {
-            at = skipped_collection(text, at);
+            at = skipped_collection(text, at).value_or(text.size());
             continue;
         }
         at += text[at] == '\\' && at + 1 < text.size() ? 2 : 1;
@@ -260,5 +280,25 @@ substitute_command(std::string_view text)
 std::size_t ex_pattern_end(std::string_view text, char delimiter) noexcept
 {
     return pattern_end(text, delimiter);
+}
+
+std::size_t ex_unclosed_collection(std::string_view pattern) noexcept
+{
+    std::size_t at = 0;
+    while (at < pattern.size())
+    {
+        if (pattern[at] != '[')
+        {
+            at += pattern[at] == '\\' && at + 1 < pattern.size() ? 2 : 1;
+            continue;
+        }
+        const auto next = skipped_collection(pattern, at);
+        if (!next.has_value())
+        {
+            return at;
+        }
+        at = next.value();
+    }
+    return pattern.size();
 }
 } // namespace nenenib::core

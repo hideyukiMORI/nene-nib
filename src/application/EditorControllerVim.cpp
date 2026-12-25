@@ -64,6 +64,7 @@
 #include "VimReplayKind.hpp"
 #include "VimRoundTrip.hpp"
 #include "VimSearch.hpp"
+#include "VimSearchCommand.hpp"
 #include "VimSearchDirection.hpp"
 #include "VimSearchNotice.hpp"
 #include "VimSearchPattern.hpp"
@@ -72,6 +73,8 @@
 #include "VimStepSource.hpp"
 #include "VimSwitchTab.hpp"
 #include "VimTabs.hpp"
+#include "VimTypedRequest.hpp"
+#include "VimTypedSearch.hpp"
 #include "VimVisualReselect.hpp"
 #include "VimWindowCommand.hpp"
 #include "VisualPosition.hpp"
@@ -92,6 +95,7 @@ namespace nenenib::application
 {
 using detail::measured;
 using detail::previewed_line;
+using detail::searched_text;
 using detail::typed_pattern;
 using detail::with_document_newlines;
 
@@ -179,25 +183,51 @@ void placed_after_effect(EditorState &state, const core::VimStep &step)
     return edge;
 }
 
+// Ctrl-G / Ctrl-T が動かすパターン。`;` の連なりは起点から 1 つずつ流すので、当たりを動かす起点を
+// 作れない（無し・#2469）。
+[[nodiscard]] std::optional<core::VimPattern> hopped_pattern(const core::SearchLine &line,
+                                                             const EditorState &state)
+{
+    return core::vim_search_command(line.text(), line.direction()).next.has_value()
+               ? std::nullopt
+               : typed_pattern(line, state);
+}
+
 // 入力中のパターンの次の当たり。検索の起点から入力行の向きへ、確定の鍵と同じ回数だけ探す
 // （ADR 0041 の決定 3・ADR 0043 の決定 1）。解析の失敗と不一致は当たり無し。
 [[nodiscard]] std::optional<core::TextPosition> previewed_match(const EditorState &state,
-                                                                core::TextPosition from)
+                                                                const SearchPreview &preview)
 {
+    const core::TextPosition from = preview.from;
     const core::SearchLine *line = previewed_line(state);
     if (line == nullptr)
     {
         return std::nullopt;
     }
-    const auto pattern = typed_pattern(*line, core::search_case(state.settings()));
+    const auto text = searched_text(*line);
+    if (!text.has_value())
+    {
+        return std::nullopt;
+    }
+    const std::size_t count = core::vim_search_count(state.vim());
+    const core::TextBuffer &buffer = state.vim_text();
+    // 閉じる区切りの後ろ（足しと `;` の連なり）があれば、確定と同じ 1 本で流す（#2469）。
+    if (core::vim_search_command(text.value(), line->direction()).closed)
+    {
+        const auto at = core::vim_typed_match(
+            buffer, state.vim().last_search,
+            core::VimTypedRequest{text.value(), line->direction(),
+                                  core::search_case(state.settings()), buffer.offset_of(from),
+                                  count, state.vim().wrapscan, preview.placing});
+        return at.has_value() ? std::optional{buffer.position_of(at.value())} : std::nullopt;
+    }
+    const auto pattern = typed_pattern(*line, state);
     if (!pattern.has_value())
     {
         return std::nullopt;
     }
-    return found_match(state.vim_text(), pattern.value(),
-                       core::VimMatchRequest{from, line->direction(),
-                                             core::vim_search_count(state.vim()),
-                                             state.vim().wrapscan});
+    return found_match(buffer, pattern.value(),
+                       core::VimMatchRequest{from, line->direction(), count, state.vim().wrapscan});
 }
 
 // 境界が文字の途中か CRLF の間なら、覆う範囲を外へ 1 バイト広げる向きに動かせるか。
@@ -1504,11 +1534,11 @@ void EditorController::update_search_preview()
         preview_explorer_search();
         return;
     }
-    const ScrollState origin = preview.value().origin;
-    const core::TextPosition from = preview.value().from;
-    const auto match = previewed_match(state_, from);
-    restore_search_origin(origin);
-    state_ = state_.with_search_preview(SearchPreview{match, origin, from});
+    SearchPreview shown = preview.value();
+    shown.match = previewed_match(state_, shown);
+    const auto match = shown.match;
+    restore_search_origin(shown.origin);
+    state_ = state_.with_search_preview(shown);
     if (match.has_value())
     {
         follow_position(match.value());
@@ -1559,7 +1589,7 @@ void EditorController::accept(const SearchHop &intent)
     {
         return;
     }
-    const auto pattern = typed_pattern(*line, core::search_case(state_.settings()));
+    const auto pattern = hopped_pattern(*line, state_);
     if (!pattern.has_value())
     {
         return;
@@ -1580,7 +1610,8 @@ void EditorController::accept(const SearchHop &intent)
     {
         return;
     }
-    state_ = state_.with_search_preview(SearchPreview{match, preview.value().origin, from.value()});
+    state_ = state_.with_search_preview(
+        SearchPreview{match, preview.value().origin, from.value(), core::VimMatchOrigin::placed});
     follow_position(match.value());
 }
 
