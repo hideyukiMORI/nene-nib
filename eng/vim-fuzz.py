@@ -101,7 +101,7 @@ cases without settings, viewport or register, the first N cases with settings on
 types each line `replayed_settings` keeps before the keys, #1626), the first N viewport cases with
 `scrolloff` 0 and the first N with `scrolloff` above 0 (only `set scrolloff=` as settings, no
 register, only the four window keys the replayer carries), through the same oracle and expects
-every one `ok`.
+every one `ok`. A fixture that types `<div>` as text is named in `LITERAL_NAMES` (#2492).
 
 Usage:
     python eng/vim-fuzz.py --count 300 --seed 1 --out D:/NeNeNib/outputs/<date>/vim-fuzz-seed1 --shrink
@@ -310,6 +310,14 @@ def load_oracle():
 
 ORACLE = load_oracle()
 UNKNOWN_NAME = re.compile(r"<[A-Za-z][A-Za-z0-9-]*>")
+# 鍵の名前の形をした文字列を文字として打つ fixture と、その文字列（#2492）。ここに無い `<名前>` は
+# 書き誤りとして断る。fixture ごとに名指しし、余りも漏れも tests/conformance/test_vim_fuzz_fixtures.py
+# が落とす。
+LITERAL_NAMES = {
+    "change-mark-macro-shl": "<j>",
+    "insert-ctrl-g-big-u-closing-tag-keys-dot": "<div>",
+    "insert-ctrl-g-big-u-closing-tag-keys-undo": "<div>",
+}
 
 
 def unknown_key_name(keys: str) -> str | None:
@@ -603,6 +611,13 @@ def unescape(value: str) -> str:
     return "".join(out)
 
 
+def escaped_keys(name: str, keys: str) -> str:
+    """The keys field: `\\<div>` where the fixture types `<div>` as text, so the replayer reads the
+    same characters and refuses only the names nobody declared (#2492)."""
+    literal = LITERAL_NAMES.get(name)
+    return escape(keys) if literal is None else escape(keys).replace(literal, "\\" + literal)
+
+
 def replay_line(measured: dict) -> str:
     values = (measured["name"], measured["text"], measured["keys"], measured["expected"],
               str(measured["line"]), str(measured["column"]), measured["register"],
@@ -623,7 +638,9 @@ def replay_line(measured: dict) -> str:
         # 変更の印は最後の 1 欄（--change・ADR 0181・#1440）。
         values += ("change=" + "".join("1" if change[key] else "0"
                                        for key in ("modified", "changed", "undo")),)
-    return "\t".join(escape(value) for value in values)
+    fields = [escape(value) for value in values]
+    fields[2] = escaped_keys(measured["name"], measured["keys"])
+    return "\t".join(fields)
 
 
 def replay(replayer: Path, work: Path, measured: list[dict]) -> dict[str, dict]:

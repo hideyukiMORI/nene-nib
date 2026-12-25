@@ -39,6 +39,25 @@ class FromFixturesTests(unittest.TestCase):
         settings = {m["name"]: m.get("settings") for m in sent}
         self.assertEqual({name: settings[name] for name in bare}, {name: [] for name in bare})
 
+    def test_literal_names_are_declared_exactly(self):
+        """#2492: a `<name>` the key table lacks is a typo unless LITERAL_NAMES names the fixture."""
+        found = {}
+        for table in ("fixtures.json", "wrap-fixtures.json"):
+            for f in json.loads((ROOT / "tests/vim" / table).read_text(encoding="utf-8")):
+                for keys in (f["keys"], f.get("register", {}).get("keys", "")):
+                    name = vim_fuzz.unknown_key_name(keys)
+                    if name is not None:
+                        found[f["name"]] = name
+                        self.assertIsNone(vim_fuzz.unknown_key_name(keys.replace(name, " ")),
+                                          f"{f['name']}: one literal name per fixture")
+        self.assertEqual(found, vim_fuzz.LITERAL_NAMES)
+
+    def test_only_a_declared_name_is_marked_as_text(self):
+        name = "insert-ctrl-g-big-u-closing-tag-keys-dot"
+        self.assertEqual(vim_fuzz.escaped_keys(name, "i<div>\\<Esc>"), "i\\<div>\\\\<Esc>")
+        self.assertEqual(vim_fuzz.unescape(vim_fuzz.escaped_keys(name, "i<div>\\")), "i<div>\\")
+        self.assertEqual(vim_fuzz.escaped_keys("another", "i<div><Esc>"), "i<div><Esc>")
+
 
 if __name__ == "__main__":
     unittest.main()
