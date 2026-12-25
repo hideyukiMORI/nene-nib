@@ -1362,7 +1362,7 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
 // ------------------------------------------------- Vim の INSERT で打鍵が自動に開く面（#1962）
 
 // 言語サーバーが起きている窓か、打ったときの粒（ADR 0192 の追補・#1979）か
-// タイプライターの音（ADR 0210）がオンの窓か、閉じタグが
+// タイプライターの音（ADR 0211）がオンの窓か、閉じタグが
 // 働き得る文書（#2429）で打った Vim の鍵（ADR 0190
 // の追補・#1962）。打った鍵の入口（accept(VimKeyPress)）だけが呼ぶので、再生（`.`
 // `@`）・:normal!（press_vim_keys）・IME の確定（type_as_vim_keys）の鍵はここを通らない。`map` の右
@@ -1419,7 +1419,7 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool
 // mapped）で再生の中でなく、流す前の engine が INSERT で 1 鍵の引数（Ctrl-r のレジスタ・
 // Ctrl-v の文字）を待っていない文字の鍵だけ。左辺の待ちの後に一度に流れた鍵
 // （`inoremap jk <Esc>` の `j.`）も、最後に流した `.` を、それを流す前のキャレットで数える。
-// タイプライターの音（ADR 0210）は同じ条件で、Enter と消しの鍵も見る。
+// タイプライターの音（ADR 0211）は同じ条件で、Enter と消しの鍵も見る。
 void EditorController::watched_vim_key(const core::VimKey &key)
 {
     typed_insert_.reset();

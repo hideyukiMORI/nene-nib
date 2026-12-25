@@ -102,7 +102,7 @@ Ex の保存・終了は core の `ExDocumentName` の表から `ExDocumentVerb`
 
 通常モードの結合文字は core の `ordinary_character_boundary` が移動・着地・方向ごとの削除境界を返す。`CaretMoveRequest` の単位で通常と Vim INSERT の code point 移動を区別する。controller は結果を既存の選択と `replace` に渡し、本文・undo の道を増やさない（ADR 0065）。通常モードの語の境（Ctrl+← →・Ctrl+Backspace / Ctrl+Delete）は core の `ordinary_word_boundary` の 1 本で、`moved_caret` の ordinary の単位と `DeleteText` の `unit = word` が引く（ADR 0009 の追補 #1394）。
 断りの音は型のある `BellPort`（`ring` の 1 本）で、鳴らすかは controller の `reject` の 1 か所が決め、実装は adapters の `Win32Bell`（`MessageBeep`）（ADR 0153）。
-タイプライターの音は型のある `TypingSoundPort` で、どの打鍵で鳴らすかは controller（`EditorControllerTypingSound.cpp`）と core の `TypingSounds` が決め、窓が frame を出した後に `play_typing_sounds` を呼ぶ。いまの実装は音の入っていない `MissingTypingSound` だけで、音は鳴らず設定にも出ない（ADR 0210）。
+タイプライターの音は型のある `TypingSoundPort` で、どの打鍵で鳴らすかは controller（`EditorControllerTypingSound.cpp`）と core の `TypingSounds` が決め、窓が frame を出した後に `play_typing_sounds` を呼ぶ。いまの実装は音の入っていない `MissingTypingSound` だけで、音は鳴らず設定にも出ない（ADR 0211）。
 クリップボードは `ClipboardPort`（`write` / `read` / `html`）。`html` は "HTML Format" の fragment だけを返し、呼ぶのは貼り付けの道だけ。貼り方は application の `paste_kind_of`（文書の言語 × HTML の有無）の 1 か所が決め、HTML → Markdown は core の純関数 `markdown_from_html`、見出しの切り出しは adapters の `html_fragment_of`（ADR 0157）。
 ワーカーへの要求値と完了の受け取り（版番号）もここ（ADR 0004）。Win32・永続化・ファイル・スレッドを知らない。
 構文の色は frame を作るときに枠ごとに 1 回、見えている行の `LineView.colors` に置く。始めの行の状態は controller の枠の側ごとの覚え `SyntaxStateCache` か 200 行の遡りから `SyntaxLines`（`syntax_begin` / `colored_line`）が求め、字句器は core の `lex_line` / `lex_state`、色は core の `syntax_color` の 1 本（ADR 0156）。

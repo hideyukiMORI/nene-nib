@@ -534,9 +534,9 @@ class EditorController final
     [[nodiscard]] core::ZenMode zen() const noexcept;
     // 押した鍵が押しっぱなしの自動の繰り返しか（WM_KEYDOWN の前の状態のビット）。ui が鍵を送る前に
     // 毎回置く。連打の Esc は Zen を出る数に入れず（次の意図の入口で読んで消す・ADR 0208 の決定
-    // 7）、繰り返しの鍵はタイプライターの音を鳴らさない（次の鍵まで残す・ADR 0210 の決定 4）。
+    // 7）、繰り返しの鍵はタイプライターの音を鳴らさない（次の鍵まで残す・ADR 0211 の決定 4）。
     void hold_key(KeyPress press) noexcept;
-    // 覚えた打鍵の音を鳴らす（ADR 0210 の決定 4）。窓が frame を画面に出した直後に毎回呼ぶ。設定が
+    // 覚えた打鍵の音を鳴らす（ADR 0211 の決定 4）。窓が frame を画面に出した直後に毎回呼ぶ。設定が
     // オフなら真偽 1 つを読むだけで、port を呼ばない。
     void play_typing_sounds();
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
@@ -615,7 +615,7 @@ class EditorController final
     // 本文に文字列を入れる 1 本（打った文字と F5 の日時が共用・言語サーバーの照合もここ）。打ったと
     // きの粒の通し番号は進めない（進めるのは accept(InsertText) だけ・#1979）。
     void insert_text(const std::string &utf8);
-    // タイプライターの音（ADR 0210・EditorControllerTypingSound.cpp）。設定を写した後に鳴らす種類を
+    // タイプライターの音（ADR 0211・EditorControllerTypingSound.cpp）。設定を写した後に鳴らす種類を
     // 決め直す・準備を頼む・合図を 1 つ覚える（押しっぱなしの繰り返しは覚えない）。
     void sync_typing_sound();
     void prepare_typing_sound();
@@ -3429,7 +3429,7 @@ class EditorController final
     // 使う人が打った文字が本文に入った打鍵の通し番号（#1979・設定の caret_sparks がオンの間だけ進
     // む）。accept(InsertText) と typed_vim_character の 2 か所だけが進め、frame が写す。
     std::uint32_t typed_serial_ = 0;
-    // タイプライターの音（ADR 0210）。
+    // タイプライターの音（ADR 0211）。
     // typing_sound_ は鳴らす種類（オフか、音の入っていないビルドなら空）。
     // typing_watched_ は粒か音のどちらかがオンか（打った文字の入口が読む 1 つの真偽）。
     // この 2 つは sync_typing_sound だけが置く。

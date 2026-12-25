@@ -798,7 +798,7 @@ std::expected<void, RenderFailure> EditorWindow::draw_frame(RepaintCause cause)
             place_candidate_window();
         }
         signal_first_frame();
-        // 打鍵の音は frame を出した後（節目の外）に鳴らす（ADR 0210 の決定 4）。
+        // 打鍵の音は frame を出した後（節目の外）に鳴らす（ADR 0211 の決定 4）。
         controller_.play_typing_sounds();
         follow_caret_motion();
         // プレビューの送りを畳んで位置が変わったら 1 回だけ返す（#1894・変わらなければ送らない

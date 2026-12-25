@@ -189,7 +189,7 @@ static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature
 // オン・オフを置いた設定。listed は名前と `no_<名前>` を外し、既定と違うときだけ末尾に書く（表に
 // 無い名前とほかの名前の順は変えない）。切れない機能は設定をそのまま返す。
 [[nodiscard]] EditorSettings feature_set(EditorSettings settings, EditorFeature feature, bool on);
-// 機能の表に行の無い既定オフの名前（タイプライターの音・ADR 0210 の決定 6）が
+// 機能の表に行の無い既定オフの名前（タイプライターの音・ADR 0211 の決定 6）が
 // `features=` に在るか、と、在る /
 // 無いを置いた設定。名前の列を解釈する所を増やさないための口で、行のある機能は上の 2 本。
 [[nodiscard]] bool feature_name_listed(const EditorSettings &settings,

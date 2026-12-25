@@ -1,6 +1,6 @@
 # タイプライターの音（#2249）— 採用案と ADR の下書き
 
-> 実装の記録: 段 S1（#2480・2026-12-25）で判断・port・`features=` の名前・替え玉の試験を入れた。設計席の決め（同時の 4 音は「打鍵と消し 3＋改行 1」・設定の行は「編集」の節で段 S2 で出す・種類を選んだ時に 1 回鳴らす）は §1.5・§3.1 のとおり。段 S1 で案と変えた所は [ADR 0210](../adr/0210-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) の「段 S1 の実装」。§8 の問いは施主の答え待ち。
+> 実装の記録: 段 S1（#2480・2026-12-25）で判断・port・`features=` の名前・替え玉の試験を入れた。設計席の決め（同時の 4 音は「打鍵と消し 3＋改行 1」・設定の行は「編集」の節で段 S2 で出す・種類を選んだ時に 1 回鳴らす）は §1.5・§3.1 のとおり。段 S1 で案と変えた所は [ADR 0211](../adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) の「段 S1 の実装」。§8 の問いは施主の答え待ち。
 
 
 - 状態: 下書き（2026-12-25・設計の下書きの席）。ビルド・試験・実機の測りはしていない。
@@ -298,7 +298,7 @@ private の置き場（リポジトリの外）        public のリポジトリ
 
 ## 7. ADR
 
-[ADR 0210](../adr/0210-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) に移した。
+[ADR 0211](../adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) に移した。
 
 ---
 

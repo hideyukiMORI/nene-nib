@@ -7,7 +7,7 @@
 
 namespace nenenib::adapters::win32
 {
-// 音の入っていないビルドのタイプライターの音（ADR 0210・#2249 の段 S1）。available が偽なので
+// 音の入っていないビルドのタイプライターの音（ADR 0211・#2249 の段 S1）。available が偽なので
 // controller はほかの口を呼ばない。音を鳴らす実装は段 S2 で足す。
 class MissingTypingSound final : public application::TypingSoundPort
 {

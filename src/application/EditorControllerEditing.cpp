@@ -806,7 +806,7 @@ void EditorController::move_caret_to(core::Offset caret, core::SelectionAnchorin
 }
 
 // 打った文字（WM_CHAR・Tab・通常モードの IME の確定）。打ったときの粒（ADR 0192 の追補・#1979）と
-// タイプライターの音（ADR 0210）がどちらもオフなら足すのは真偽 1 つの読みだけ。オンなら本文が変わっ
+// タイプライターの音（ADR 0211）がどちらもオフなら足すのは真偽 1 つの読みだけ。オンなら本文が変わっ
 // たとき（改訂番号が進んだとき）だけ、粒は打鍵の通し番号を進め、音は打鍵の合図を覚える（空の文字列
 // など本文が変わらなかった打鍵は数えない）。IME の確定は音を鳴らさない（変換中の字で鳴らした後）。
 void EditorController::accept(const InsertText &intent)
@@ -894,7 +894,7 @@ void EditorController::accept(const CancelSelection &)
 }
 
 // Backspace と Delete（語の削除も）。音がオンで本文が変わったときだけ消しの合図を覚える（ADR
-// 0210）。
+// 0211）。
 void EditorController::accept(const DeleteText &intent)
 {
     if (!typing_sound_.has_value())
@@ -1417,7 +1417,7 @@ void EditorController::accept(const ComposeText &intent)
     {
         return;
     }
-    // 組み立て中の字が変わるたびに打鍵の音（ADR 0210）。文節の移動だけと入力行の変換は鳴らさない。
+    // 組み立て中の字が変わるたびに打鍵の音（ADR 0211）。文節の移動だけと入力行の変換は鳴らさない。
     const auto &composed = state_.composition();
     if (typing_sound_.has_value() && !command_line_active() &&
         (!composed.has_value() || composed.value().utf8 != intent.composition.utf8))

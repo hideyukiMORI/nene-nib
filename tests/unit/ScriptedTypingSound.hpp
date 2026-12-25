@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-// タイプライターの音の替え玉（ADR 0210）。音を出さず、準備の種類・鳴らした音・放した回数を覚える。
+// タイプライターの音の替え玉（ADR 0211）。音を出さず、準備の種類・鳴らした音・放した回数を覚える。
 // 音は入っている側で始まる（設定が既定のオフなら controller はどの口も呼ばない）。
 class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
 {

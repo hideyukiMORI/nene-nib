@@ -1,4 +1,4 @@
-// タイプライターの音の純関数（ADR 0210）。`features=` の名前の読み書きは FeatureCosts の 2
+// タイプライターの音の純関数（ADR 0211）。`features=` の名前の読み書きは FeatureCosts の 2
 // 本を通す。
 #include "TypingSounds.hpp"
 

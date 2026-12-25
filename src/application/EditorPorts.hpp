@@ -122,7 +122,7 @@ struct EditorPorts
     // 手で書くカスタマイズのファイル `.nibrc`（ADR 0206 の決定 2・#2373）。起動の合図 ReadNibrc の
     // 1 回だけ呼び、開く・切り替え・保存・打鍵の道では呼ばない。
     NibrcPort &nibrc;
-    // タイプライターの音（ADR 0210）。設定の `features=typewriter` がオンの
+    // タイプライターの音（ADR 0211）。設定の `features=typewriter` がオンの
     // 間だけ呼び、既定のオフではどの道でも呼ばない。
     TypingSoundPort &typing_sound;
 };

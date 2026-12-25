@@ -6,7 +6,7 @@
 
 namespace nenenib::application
 {
-// タイプライターの音の唯一の入口（ADR 0210 の決定 1）。どの打鍵で何を鳴らすかは controller が決め、
+// タイプライターの音の唯一の入口（ADR 0211 の決定 1）。どの打鍵で何を鳴らすかは controller が決め、
 // 音を出すのは実装（src/adapters/win32）だけ（ARC-007）。どの口も待たずに戻る。設定がオフの間は
 // どれも呼ばない（決定 8）。休みと作り直しの口は、測り（段 S0）の後に段 S2 で足す。
 class TypingSoundPort

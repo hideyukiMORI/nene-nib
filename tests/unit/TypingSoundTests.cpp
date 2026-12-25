@@ -1,4 +1,4 @@
-// scope `--typing-sound`（ADR 0210・#2249 の段 S1）。タイプライターの音の純関数
+// scope `--typing-sound`（ADR 0211・#2249 の段 S1）。タイプライターの音の純関数
 // （`features=` の名前の読み書き・音の番号の選び・Vim の鍵の合図）と、
 // どの打鍵で鳴るか・鳴らないかの表（通常モード・Vim・IME・入力行・再生・枠）、鳴らす時（frame
 // の後）と port を呼ばない道。音は出さない（替え玉
@@ -175,7 +175,7 @@ void verify_sound_names_by_hand()
     expect(!core::typewriter_sound_of(settings).has_value(), "a kind name alone stays silent");
 }
 
-// 製品に音を鳴らす実装が無い間は、機能の表・`:set`・設定の画面に出さない（ADR 0210 の決定 6）。
+// 製品に音を鳴らす実装が無い間は、機能の表・`:set`・設定の画面に出さない（ADR 0211 の決定 6）。
 void verify_sound_stays_unoffered()
 {
     expect(!core::feature_named("typewriter").has_value() &&

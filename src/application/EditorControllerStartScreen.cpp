@@ -175,7 +175,7 @@ void EditorController::accept(const FirstFramePresented &)
 {
     repaint_ = false;
     first_frame_presented_ = true;
-    // 起動でオンのタイプライターの音は、最初の frame の後に準備を頼む（ADR 0210 の決定 3）。
+    // 起動でオンのタイプライターの音は、最初の frame の後に準備を頼む（ADR 0211 の決定 3）。
     prepare_typing_sound();
 }
 
