@@ -23,10 +23,12 @@
 #include "EmmetExpand.hpp"
 #include "EmmetExpansion.hpp"
 #include "EmmetExtract.hpp"
+#include "EmmetRender.hpp"
 #include "EmmetRequest.hpp"
 #include "EmmetTab.hpp"
 #include "EmmetTabClaim.hpp"
 #include "EmmetTabRequest.hpp"
+#include "EmmetWrap.hpp"
 #include "FeatureCosts.hpp"
 #include "GiantLineWindow.hpp"
 #include "HtmlToMarkdown.hpp"
@@ -380,6 +382,28 @@ using EmmetSpan = std::pair<core::OffsetRange, core::EmmetExpansion>;
     }
     return EmmetSpan{core::OffsetRange{core::Offset{window.first + claim.replaced}, caret},
                      std::move(expansion).value()};
+}
+
+// 選択の区間 range を省略記法で包んだ本文（#2473・ADR 0201 の 2026-12-25 の追補）。展開は
+// emmet_expanded の 1 本で、包む行を渡すだけ。基準の字下げは選択の 1 行目の行の字下げ。
+[[nodiscard]] std::optional<core::EmmetExpansion>
+wrapped_expansion(const EditorState &state, core::OffsetRange range, std::string_view abbreviation)
+{
+    const core::TextBuffer &text = state.text();
+    const auto syntax = emmet_syntax_of(state);
+    if (!syntax.has_value())
+    {
+        return std::nullopt;
+    }
+    const core::LineNumber line = text.line_containing(range.begin);
+    const std::string base = emmet_base_indent(text, text.line_start(line), text.line_end(line));
+    const std::vector<std::string> lines =
+        core::emmet_wrap_lines(text.text_range(range.begin, range.end), base);
+    const core::VimIndent &indent = state.vim_indent();
+    const std::string unit = core::vim_indent_text(core::vim_shift_columns(indent), indent);
+    auto expansion = core::emmet_expanded(core::EmmetRequest{
+        abbreviation, syntax.value(), unit, base, core::newline_of(state.line_ending()), lines});
+    return expansion.has_value() ? std::optional{std::move(expansion).value()} : std::nullopt;
 }
 
 // F1・Ctrl+E・`Ctrl+Y ,` の切り出し。窓の頭まで続く列（窓より長いかもしれない）は断る。
@@ -1597,6 +1621,110 @@ void EditorController::expand_emmet(core::OffsetRange range, const core::EmmetEx
         return;
     }
     move_caret_to(begin, core::SelectionAnchoring::collapse);
+}
+
+std::optional<core::OffsetRange> EditorController::wrapped_range() const
+{
+    return core::emmet_wrap_range(state_.text(), highlighted_range());
+}
+
+std::optional<core::UiMessage> EditorController::wrap_refusal() const
+{
+    const bool vim = state_.mode() == core::EditMode::vim;
+    switch (vim ? state_.vim().mode : core::VimMode::visual)
+    {
+    case core::VimMode::normal:
+    case core::VimMode::insert:
+        return core::UiMessage::notice_wrap_visual_only;
+    case core::VimMode::visual_block:
+        return core::UiMessage::notice_wrap_block;
+    case core::VimMode::visual:
+    case core::VimMode::visual_line:
+        break;
+    }
+    // 包みは engine を通らず録画に載らないので、`Ctrl+Y ,` と同じく録画中は断る。
+    if (vim && state_.vim().macro_recording.has_value())
+    {
+        return core::UiMessage::notice_emmet_recording;
+    }
+    const auto range = wrapped_range();
+    if (!range.has_value())
+    {
+        return core::UiMessage::notice_wrap_selection;
+    }
+    if (!emmet_syntax_of(state_).has_value())
+    {
+        return core::UiMessage::notice_emmet_language;
+    }
+    // 包んだ本文は選択より短くならないので、上限を越える選択は写さずに断る。
+    if (range.value().end.value - range.value().begin.value > core::emmet_output_limit)
+    {
+        return core::UiMessage::notice_wrap_unreadable;
+    }
+    return std::nullopt;
+}
+
+void EditorController::accept(const WrapAbbreviation &)
+{
+    // 変換中は IME の確定を待つ。入力行が開いていれば重ねない（一覧から選んだ後は閉じている）。
+    if (state_.composition().has_value() || command_line_active())
+    {
+        return;
+    }
+    const auto refusal = wrap_refusal();
+    if (!refusal.has_value())
+    {
+        state_ = state_.with_command_input(core::SearchLine::opened_wrap_abbreviation());
+        return;
+    }
+    // NORMAL の待ちの途中なら、展開と同じく Esc の道で待ちを取り消す。
+    if (state_.mode() == core::EditMode::vim && state_.vim().mode == core::VimMode::normal &&
+        vim_waiting(state_.vim()))
+    {
+        static_cast<void>(step_vim(core::VimKey{core::VimSpecialKey::escape}));
+    }
+    state_ = state_.with_command_message(ui_notice(refusal.value()));
+}
+
+// 選択は入力行を開いた後に動きうるので、断る理由と区間は今の状態から引き直す。Vim は VISUAL を
+// NORMAL に戻して（溜めた鍵と回数も捨てる）、穴埋めを始めずに最初の跳び先へ移る。
+void EditorController::submit_wrap_abbreviation(const core::SearchLine &line)
+{
+    const std::string typed(line.text());
+    close_command_input();
+    const std::size_t head = typed.find_first_not_of(" \t");
+    if (head == std::string::npos)
+    {
+        return;
+    }
+    const auto refusal = state_.full_preview() != nullptr
+                             ? std::optional{core::UiMessage::notice_preview_full_read_only}
+                             : wrap_refusal();
+    const auto range = wrapped_range();
+    if (refusal.has_value() || !range.has_value())
+    {
+        state_ = state_.with_command_message(
+            ui_notice(refusal.value_or(core::UiMessage::notice_wrap_selection)));
+        return;
+    }
+    const std::string_view abbreviation =
+        std::string_view{typed}.substr(head, typed.find_last_not_of(" \t") + 1 - head);
+    const auto expansion = wrapped_expansion(state_, range.value(), abbreviation);
+    if (!expansion.has_value())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_wrap_unreadable));
+        return;
+    }
+    if (state_.mode() == core::EditMode::ordinary)
+    {
+        expand_emmet(range.value(), expansion.value());
+        return;
+    }
+    replace(range.value(), expansion.value().text, core::EditBoundary::separate);
+    leave_visual_for_formatting();
+    state_ = state_.with_vim(core::vim_cancelled_input(state_.vim()));
+    move_caret_to(core::Offset{range.value().begin.value + expansion.value().jump_begin},
+                  core::SelectionAnchoring::collapse);
 }
 
 std::optional<std::pair<core::OffsetRange, core::EmmetExpansion>>

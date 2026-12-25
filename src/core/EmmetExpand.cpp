@@ -28,7 +28,8 @@ std::expected<EmmetExpansion, EmmetFailure> emmet_expanded(const EmmetRequest &r
     }
     return emmet_parsed(request.abbreviation, request.syntax)
         .and_then(within_output_limit)
-        .and_then([](const EmmetNode &root) { return emmet_resolved(root); })
+        .and_then([&request](const EmmetNode &root)
+                  { return emmet_resolved(root, request.wrapped); })
         .and_then([&request](const EmmetNode &root) { return emmet_rendered(root, request); });
 }
 } // namespace nenenib::core

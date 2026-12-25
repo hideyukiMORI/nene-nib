@@ -237,6 +237,7 @@ fitted_rows(const core::CommandLine &line, CommandWindow window, core::FinderPre
     case core::InputLinePrompt::substitute_confirm:
     case core::InputLinePrompt::jump_character:
     case core::InputLinePrompt::rename:
+    case core::InputLinePrompt::wrap_abbreviation:
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
     case core::InputLinePrompt::explorer_new_file:
@@ -1269,6 +1270,10 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
     case core::InputLinePrompt::rename:
         submit_rename(line);
         return std::nullopt;
+    // Emmet で包む省略記法（#2473・ADR 0201 の 2026-12-25 の追補）。
+    case core::InputLinePrompt::wrap_abbreviation:
+        submit_wrap_abbreviation(line);
+        return std::nullopt;
     // エクスプローラーの面の `/` `?`（#2119 の段 1）とファイル操作の名前（#1014・ADR 0204）。
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
@@ -1286,6 +1291,13 @@ std::optional<core::VimRepeatFailure> EditorController::submit(const core::Searc
     case core::InputLinePrompt::explorer_trash_confirm:
         break;
     }
+    return submit_vim_search(line);
+}
+
+// Vim の `/` `?` の確定。
+std::optional<core::VimRepeatFailure>
+EditorController::submit_vim_search(const core::SearchLine &line)
+{
     // Vim も確定の前に入力前の画面へ戻してから本当の検索をする（ex_getln.c の
     // finish_incsearch_highlighting）。着いた先は engine の鍵のあとの follow_caret が見せる。
     const auto preview = state_.search_preview();
@@ -1380,6 +1392,7 @@ void EditorController::remember(const core::SearchLine &line)
     if (line.prompt() == core::InputLinePrompt::go_to_line ||
         line.prompt() == core::InputLinePrompt::replace_with ||
         line.prompt() == core::InputLinePrompt::rename ||
+        line.prompt() == core::InputLinePrompt::wrap_abbreviation ||
         core::explorer_search_prompt(line.prompt()) || core::explorer_name_prompt(line.prompt()))
     {
         return;

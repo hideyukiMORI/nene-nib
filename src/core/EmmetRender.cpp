@@ -67,45 +67,53 @@ constexpr std::size_t field_digit_limit = 6;
 }
 
 // 前後に続く行内の節の数（自分を含む）。比べるのは inline_break_count 以上かだけなので、そこで数え
-// るのを打ち切る（`span*10000` の各節が並びの全部を歩かない）。
+// るのを打ち切る（`span*10000` の各節が並びの全部を歩かない）。複数行を包むときは VS Code の
+// wrapWithAbbreviation と同じく 1（行内の節もいつも行を分ける・#2473）。
 constexpr std::size_t inline_break_count = 3;
 
-[[nodiscard]] std::size_t adjacent_inline(Siblings items, std::size_t index) noexcept
+[[nodiscard]] std::size_t inline_limit(const EmmetRequest &request) noexcept
+{
+    return request.wrapped.size() > 1 ? 1U : inline_break_count;
+}
+
+[[nodiscard]] std::size_t adjacent_inline(Siblings items, std::size_t index,
+                                          std::size_t limit) noexcept
 {
     std::size_t count = 1;
-    for (std::size_t before = index;
-         count < inline_break_count && before > 0 && is_inline(items[before - 1]); --before)
+    for (std::size_t before = index; count < limit && before > 0 && is_inline(items[before - 1]);
+         --before)
     {
         ++count;
     }
     for (std::size_t after = index + 1;
-         count < inline_break_count && after < items.size() && is_inline(items[after]); ++after)
+         count < limit && after < items.size() && is_inline(items[after]); ++after)
     {
         ++count;
     }
     return count;
 }
 
-[[nodiscard]] bool should_format(const EmmetNode &node, Siblings items, std::size_t index,
-                                 const EmmetNode *parent);
+[[nodiscard]] bool should_format(Siblings items, std::size_t index, const EmmetNode *parent,
+                                 std::size_t limit);
 
 // 行内の節を行に分けるか（上流の shouldFormat の行内の枝）。並びの最初なら塊の要素が並びにある
-// とき、ほかは直前が塊の要素のとき。行内の節が 3 つ以上続くとき（output.inlineBreak）。子に行を
+// とき、ほかは直前が塊の要素のとき。行内の節が 3
+// つ以上続くとき（output.inlineBreak・limit）。子に行を
 // 分ける節があるとき（上流と同じく子も同じ親の下として問う）。
-[[nodiscard]] bool inline_breaks(const EmmetNode &node, Siblings items, std::size_t index,
-                                 const EmmetNode *parent)
+[[nodiscard]] bool inline_breaks(Siblings items, std::size_t index, const EmmetNode *parent,
+                                 std::size_t limit)
 {
     const bool after_block = index == 0 ? !std::ranges::all_of(items, [](const EmmetNode &item)
                                                                { return is_inline(item); })
                                         : !is_inline(items[index - 1]);
-    if (after_block || adjacent_inline(items, index) >= inline_break_count)
+    if (after_block || adjacent_inline(items, index, limit) >= limit)
     {
         return true;
     }
-    const Siblings children{node.children};
+    const Siblings children{items[index].children};
     for (std::size_t child = 0; child < children.size(); ++child)
     {
-        if (should_format(children[child], children, child, parent))
+        if (should_format(children, child, parent, limit))
         {
             return true;
         }
@@ -115,9 +123,9 @@ constexpr std::size_t inline_break_count = 3;
 
 // 節の前で行を分けるか（上流の shouldFormat）。最初の一番上の節と、文字だけの節のただ 1 つの子は
 // 分けない。塊の要素は分ける。
-bool should_format(const EmmetNode &node, Siblings items, std::size_t index,
-                   const EmmetNode *parent)
+bool should_format(Siblings items, std::size_t index, const EmmetNode *parent, std::size_t limit)
 {
+    const EmmetNode &node = items[index];
     if (index == 0 && parent == nullptr)
     {
         return false;
@@ -130,7 +138,7 @@ bool should_format(const EmmetNode &node, Siblings items, std::size_t index,
     {
         return true;
     }
-    return !is_inline(node) || inline_breaks(node, items, index, parent);
+    return !is_inline(node) || inline_breaks(items, index, parent, limit);
 }
 
 // 親の下の字下げの段（一番上・文字だけの節の子・`html` の子は字下げしない・output.formatSkip）。
@@ -266,6 +274,25 @@ void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, cons
     return letter + 1;
 }
 
+// 印の無い字の並びと、要素と属性の名前を書く。包んだ本文の改行（#2473）は文書の改行と今の字下げにする（上流の
+// pushString）。本文が emmet_output_limit を越えたら残りを書かない。
+void write_lines(EmmetOutput &out, std::string_view text)
+{
+    std::size_t at = 0;
+    for (std::size_t end = text.find('\n'); end != std::string_view::npos;
+         end = text.find('\n', at))
+    {
+        out.text.append(text.substr(at, end - at));
+        newline(out, out.level);
+        at = end + 1;
+        if (out.text.size() > emmet_output_limit)
+        {
+            return;
+        }
+    }
+    out.text.append(text.substr(at));
+}
+
 // 値（属性の値・文字）を書く。跳び先の印は仮の値にし、番号は今の起点に足す。書いた後は起点を
 // 一番大きな番号の次へ進める（上流の pushTokens）。逃がし `\x` は `x` の字（`\${` は印にしない）。
 void write_value(EmmetOutput &out, std::string_view text)
@@ -275,7 +302,7 @@ void write_value(EmmetOutput &out, std::string_view text)
     while (at < text.size())
     {
         const std::size_t mark = text.find_first_of("\\$", at);
-        out.text.append(text.substr(at, mark - at));
+        write_lines(out, text.substr(at, mark - at));
         if (mark == std::string_view::npos)
         {
             break;
@@ -346,7 +373,7 @@ void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
     const bool braced = attribute.expression || (jsx && attribute.multiple);
     const std::optional<std::string> styled = jsx ? styled_value(attribute) : std::nullopt;
     out.text += ' ';
-    out.text += jsx ? jsx_name(attribute) : std::string_view{attribute.name};
+    write_lines(out, jsx ? jsx_name(attribute) : std::string_view{attribute.name});
     out.text += braced ? "={" : "=\"";
     const std::string_view empty =
         emmet_boolean_attribute(attribute.name) ? std::string_view{attribute.name} : "${0}";
@@ -372,19 +399,34 @@ void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
     std::unreachable();
 }
 
-// 要素の文字が塊の要素のタグで始まるか（`{<p>…}`・上流の startsWithBlockTag）。
+// タグの名前の字（上流の htmlTagRegex の `[\w\-:]`）。
+[[nodiscard]] constexpr bool is_tag_letter(char letter) noexcept
+{
+    return (is_key_start(letter) && letter != '$') || is_digit(letter) || letter == '-' ||
+           letter == ':';
+}
+
+[[nodiscard]] constexpr char lowered(char letter) noexcept
+{
+    return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
+}
+
+// 要素の文字が塊の要素のタグで始まるか（`{<p>…}`・上流の startsWithBlockTag の htmlTagRegex
+// `/^<([\w\-:]+)[\s>]/`・名前は小文字にして比べる）。注釈 `<!--` と閉じるタグ `</p>` は当たらない。
 [[nodiscard]] bool starts_with_block_tag(std::string_view text) noexcept
 {
     if (!text.starts_with('<'))
     {
         return false;
     }
-    const std::size_t end = text.find_first_of(" \t>", 1);
+    const std::size_t end = text.find_first_of(" \t\r\n>", 1);
     if (end == std::string_view::npos || end == 1)
     {
         return false;
     }
-    return !emmet_inline_element(text.substr(1, end - 1));
+    std::string name(text.substr(1, end - 1));
+    std::ranges::transform(name, name.begin(), lowered);
+    return std::ranges::all_of(name, is_tag_letter) && !emmet_inline_element(name);
 }
 
 // 改行を挟んで 1 段深く書く（inner が真のとき）。
@@ -431,7 +473,7 @@ void write_contents(EmmetOutput &out, const EmmetNode &node)
 void write_element(EmmetOutput &out, const EmmetNode &node)
 {
     out.text += '<';
-    out.text += node.name;
+    write_lines(out, node.name);
     for (const EmmetAttribute &attribute : node.attributes)
     {
         write_attribute(out, attribute);
@@ -444,7 +486,7 @@ void write_element(EmmetOutput &out, const EmmetNode &node)
     out.text += '>';
     write_contents(out, node);
     out.text += "</";
-    out.text += node.name;
+    write_lines(out, node.name);
     out.text += '>';
 }
 
@@ -458,7 +500,7 @@ void render_node(EmmetOutput &out, Siblings items, std::size_t index, const Emme
         return;
     }
     const EmmetNode &node = items[index];
-    const bool format = should_format(node, items, index, parent);
+    const bool format = should_format(items, index, parent, inline_limit(out.request));
     const std::ptrdiff_t step = indent_step(parent);
     out.level += step;
     if (format)
@@ -486,7 +528,7 @@ constexpr std::size_t floor_cap = emmet_output_limit + 1U;
 // 書く段が必ず 1 字ずつ書く字か（write_value で消えたり変わったりし得る字を除く）。
 [[nodiscard]] constexpr bool always_written(char letter) noexcept
 {
-    constexpr std::string_view changed = "\\${}:";
+    constexpr std::string_view changed = "\\${}:#@^-";
     return !is_digit(letter) && changed.find(letter) == std::string_view::npos;
 }
 

@@ -1,10 +1,14 @@
 #include "EmmetResolve.hpp"
 
 #include "EmmetEscape.hpp"
+#include "EmmetHref.hpp"
 #include "EmmetParse.hpp"
+#include "EmmetRender.hpp"
 #include "EmmetSnippets.hpp"
 #include "EmmetSyntax.hpp"
 #include "EmmetTags.hpp"
+#include "EmmetUnrolling.hpp"
+#include "EmmetWrap.hpp"
 
 #include <algorithm>
 #include <array>
@@ -12,6 +16,7 @@
 #include <cstddef>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -28,9 +33,6 @@ using Unrolled = std::expected<Nodes, EmmetFailure>;
 // 解いている途中の別名の省略記法（上流と同じく、同じ別名の中でもう一度同じ別名に当たったら、
 // その要素はそのまま残す・`img` → `img[src alt]/` の `img`）。
 using SnippetStack = std::vector<std::string_view>;
-// 回数を書いた祖先の並び（外から内へ）。1 つは今の番号（0 から）と回数の数（上流の repeater の
-// value と count）。
-using Repeaters = std::vector<std::pair<std::size_t, std::size_t>>;
 using Text = std::expected<std::string, EmmetFailure>;
 
 // index を width 桁に 0 で埋めた数（`$$` → 01）。width が 0 なら空。
@@ -79,37 +81,101 @@ using Modifier = std::tuple<std::size_t, bool, std::size_t, std::size_t>;
 
 // 修飾を当てた番号（上流の RepeaterNumber）。回数の無い所は修飾によらず 1。逆順は最も近い回数の
 // 数から数え、`^` は上った祖先の番号（0 から）× 最も近い回数の数を足す。
-[[nodiscard]] std::size_t number_of(const Repeaters &repeaters, const Modifier &modifier)
+[[nodiscard]] std::size_t number_of(const std::vector<EmmetRound> &rounds, const Modifier &modifier)
 {
-    if (repeaters.empty())
+    if (rounds.empty())
     {
         return 1;
     }
     const auto &[parent, reverse, base, size] = modifier;
-    const auto [round, count] = repeaters.back();
+    const auto [round, count, implicit] = rounds.back();
     std::size_t number = reverse ? base + count - round - 1U : base + round;
-    const std::size_t last = repeaters.size() - 1U;
+    const std::size_t last = rounds.size() - 1U;
     const std::size_t outer = parent > last ? 0U : last - parent;
-    number += outer != last ? count * repeaters.at(outer).first : 0U;
+    number += outer != last ? count * std::get<0>(rounds.at(outer)) : 0U;
     return number;
 }
 
+// 包む 1 行を、印に読まれる字を逃がして text に足す（外すのは値なら書く段、名前なら
+// numbered_copy）。包んだ文字の合計が emmet_output_limit を越えれば偽。
+[[nodiscard]] bool append_wrapped(EmmetUnrolling &unrolling, std::string_view line,
+                                  std::string &text)
+{
+    unrolling.inserted_bytes += line.size() + 1U;
+    if (unrolling.inserted_bytes > emmet_output_limit)
+    {
+        return false;
+    }
+    for (const char letter : line)
+    {
+        text.append(std::string_view{"\\${}"}.contains(letter) ? "\\" : "");
+        text += letter;
+    }
+    return true;
+}
+
+// 包む文字（上流の getText）。position は暗黙の回数の番号で、その番号の空白でない行を、値なしなら
+// 全部の行を改行でつないだ物を返す。包まない展開では空（上流も `$#` を空にする）。合計が上限を
+// 越えれば too_large（`p{$#}*9999` の写しを作り続けない）。
+[[nodiscard]] Text wrapped_text(EmmetUnrolling &unrolling, std::optional<std::size_t> position)
+{
+    unrolling.used = true;
+    std::string text;
+    bool fits = true;
+    if (position.has_value())
+    {
+        fits = position.value() >= unrolling.filled.size() ||
+               append_wrapped(unrolling, unrolling.filled.at(position.value()), text);
+    }
+    else
+    {
+        for (std::size_t index = 0; fits && index < unrolling.lines.size(); ++index)
+        {
+            text.append(index == 0 ? "" : "\n");
+            fits = append_wrapped(unrolling, unrolling.lines[index], text);
+        }
+    }
+    return fits ? Text{std::move(text)} : std::unexpected(EmmetFailure::too_large);
+}
+
+// `$#` の文字（上流の RepeaterPlaceholder）。一番内側の暗黙の回数の行、暗黙の回数の外なら全部の行。
+[[nodiscard]] Text placeholder_text(EmmetUnrolling &unrolling)
+{
+    unrolling.inserted = true;
+    std::optional<std::size_t> position;
+    for (const auto &[round, count, implicit] : unrolling.rounds)
+    {
+        position = implicit ? std::optional{round} : position;
+    }
+    return wrapped_text(unrolling, position);
+}
+
 // run_begin からの `$` の並び（と直後の修飾 `@`）を番号にして out に足し、次の位置を返す。続く `$`
-// の数が桁の数。`${` の最後の `$` は跳び先の印なので残す。
+// の数が桁の数。`${` の最後の `$` は跳び先の印なので残す。1 つだけの
+// `$` の直後の `#` は包む文字の印 `$#`（#2473）。
 [[nodiscard]] std::expected<std::size_t, EmmetFailure> number_run(std::string_view text,
                                                                   std::size_t run_begin,
-                                                                  const Repeaters &repeaters,
+                                                                  EmmetUnrolling &unrolling,
                                                                   std::string &out)
 {
     const std::size_t run_end = std::min(text.find_first_not_of('$', run_begin), text.size());
     const char next = run_end < text.size() ? text[run_end] : '\0';
+    if (next == '#' && run_end == run_begin + 1U)
+    {
+        return placeholder_text(unrolling).transform(
+            [&out, run_end](const std::string &wrapped)
+            {
+                out += wrapped;
+                return run_end + 1U;
+            });
+    }
     const auto modifier =
         next == '@' ? modifier_at(text, run_end + 1U) : Modifier{0U, false, 1U, 0U};
     if (!modifier.has_value())
     {
         return std::unexpected(modifier.error());
     }
-    out += padded(number_of(repeaters, modifier.value()),
+    out += padded(number_of(unrolling.rounds, modifier.value()),
                   run_end - run_begin - (next == '{' ? 1U : 0U));
     out.append(next == '{' ? "$" : "");
     return run_end + (next == '@' ? 1U + std::get<3>(modifier.value()) : 0U);
@@ -117,7 +183,7 @@ using Modifier = std::tuple<std::size_t, bool, std::size_t, std::size_t>;
 
 // 番号の印 `$` を置いた文字（`$@-` `$$@3` の修飾も）。逃がし `\x`（`\$`）は番号にせず `\x` のまま
 // 写す（外すのは名前なら numbered_copy、値なら書く段）。
-[[nodiscard]] Text numbered(std::string_view text, const Repeaters &repeaters)
+[[nodiscard]] Text numbered(std::string_view text, EmmetUnrolling &unrolling)
 {
     std::string out;
     std::size_t at = 0;
@@ -135,7 +201,7 @@ using Modifier = std::tuple<std::size_t, bool, std::size_t, std::size_t>;
             at = run_begin + 2;
             continue;
         }
-        const auto next = number_run(text, run_begin, repeaters, out);
+        const auto next = number_run(text, run_begin, unrolling, out);
         if (!next.has_value())
         {
             return std::unexpected(next.error());
@@ -146,22 +212,22 @@ using Modifier = std::tuple<std::size_t, bool, std::size_t, std::size_t>;
 }
 
 [[nodiscard]] std::expected<std::optional<std::string>, EmmetFailure>
-numbered_value(const std::optional<std::string> &value, const Repeaters &repeaters)
+numbered_value(const std::optional<std::string> &value, EmmetUnrolling &unrolling)
 {
     if (!value.has_value())
     {
         return std::nullopt;
     }
-    return numbered(value.value(), repeaters)
+    return numbered(value.value(), unrolling)
         .transform([](std::string text) { return std::optional{std::move(text)}; });
 }
 
 // 属性の名前（逃がしを外す）と値（逃がしを残す）に番号を置いた物。
 [[nodiscard]] std::expected<EmmetAttribute, EmmetFailure>
-numbered_attribute(const EmmetAttribute &attribute, const Repeaters &repeaters)
+numbered_attribute(const EmmetAttribute &attribute, EmmetUnrolling &unrolling)
 {
-    auto name = numbered(attribute.name, repeaters);
-    auto value = numbered_value(attribute.value, repeaters);
+    auto name = numbered(attribute.name, unrolling);
+    auto value = numbered_value(attribute.value, unrolling);
     if (!name.has_value() || !value.has_value())
     {
         return std::unexpected(name.has_value() ? value.error() : name.error());
@@ -170,32 +236,40 @@ numbered_attribute(const EmmetAttribute &attribute, const Repeaters &repeaters)
                           attribute.expression, attribute.multiple};
 }
 
-// 子を除いた節の写しに番号を置いた物。要素と属性の名前はここで逃がしを外す（別名の表を引くのも
+// 子と属性を除いた節の写しに番号を置いた物。要素の名前はここで逃がしを外す（別名の表を引くのも
 // 書くのも外した名前）。値と文字は書く段まで逃がしを残す（`\${` を跳び先にしない）。
 [[nodiscard]] std::expected<EmmetNode, EmmetFailure> numbered_copy(const EmmetNode &node,
-                                                                   const Repeaters &repeaters)
+                                                                   EmmetUnrolling &unrolling)
 {
     EmmetNode copy;
-    auto name = numbered(node.name, repeaters);
-    auto text = numbered_value(node.text, repeaters);
+    auto name = numbered(node.name, unrolling);
+    auto text = numbered_value(node.text, unrolling);
     if (!name.has_value() || !text.has_value())
     {
         return std::unexpected(name.has_value() ? text.error() : name.error());
     }
     copy.name = emmet_unescaped(name.value());
     copy.text = std::move(text).value();
+    copy.self_closing = node.self_closing;
+    copy.group = node.group;
+    return copy;
+}
+
+// 属性に番号を置いて写す。上流と同じく子を広げた後に呼ぶ（親の属性の `$#` は、子の暗黙の回数が包む
+// 文字を置いた後に数える・`a[title=$#]>b*`）。
+[[nodiscard]] Step numbered_attributes(const EmmetNode &node, EmmetUnrolling &unrolling,
+                                       EmmetNode &copy)
+{
     for (const EmmetAttribute &attribute : node.attributes)
     {
-        auto numbered_one = numbered_attribute(attribute, repeaters);
+        auto numbered_one = numbered_attribute(attribute, unrolling);
         if (!numbered_one.has_value())
         {
             return std::unexpected(numbered_one.error());
         }
         copy.attributes.push_back(std::move(numbered_one).value());
     }
-    copy.self_closing = node.self_closing;
-    copy.group = node.group;
-    return copy;
+    return {};
 }
 
 // 広げた節を並びに置く。組は子を親の並びへ開く。
@@ -214,55 +288,99 @@ numbered_attribute(const EmmetAttribute &attribute, const Repeaters &repeaters)
     return {};
 }
 
-[[nodiscard]] Unrolled unrolled_children(const Nodes &nodes, Repeaters &repeaters,
-                                         std::size_t &count);
+[[nodiscard]] Unrolled unrolled_children(const Nodes &nodes, EmmetUnrolling &unrolling);
 
 // 1 回ぶんの写し（番号を置いた節と、広げた子）を並びに置く。
-[[nodiscard]] Step unrolled_round(const EmmetNode &node, Repeaters &repeaters, Nodes &out,
-                                  std::size_t &count)
+[[nodiscard]] Step unrolled_round(const EmmetNode &node, EmmetUnrolling &unrolling, Nodes &out)
 {
-    auto copy = numbered_copy(node, repeaters);
+    auto copy = numbered_copy(node, unrolling);
     if (!copy.has_value())
     {
         return std::unexpected(copy.error());
     }
-    auto children = unrolled_children(node.children, repeaters, count);
+    auto children = unrolled_children(node.children, unrolling);
     if (!children.has_value())
     {
         return std::unexpected(children.error());
     }
     copy.value().children = std::move(children).value();
-    return placed_into(std::move(copy).value(), out, count);
+    const auto attributes = numbered_attributes(node, unrolling, copy.value());
+    if (!attributes.has_value())
+    {
+        return attributes;
+    }
+    return placed_into(std::move(copy).value(), out, unrolling.count);
+}
+
+// 最後の子を辿った一番深い節（書いた要素の子を入れる所・`!>p` の `p` は `body` の中・包む文字を置く
+// 所）。
+[[nodiscard]] EmmetNode &deepest_of(EmmetNode &node) noexcept
+{
+    EmmetNode *deepest = &node;
+    while (!deepest->children.empty())
+    {
+        deepest = &deepest->children.back();
+    }
+    return *deepest;
+}
+
+// 包む文字を節の文字の終わりに足す（上流の insertText）。position は wrapped_text と同じ。
+[[nodiscard]] Text inserted_text(EmmetNode &node, EmmetUnrolling &unrolling,
+                                 std::optional<std::size_t> position)
+{
+    auto text = wrapped_text(unrolling, position);
+    if (text.has_value())
+    {
+        node.text = node.text.value_or("") + text.value();
+    }
+    return text;
+}
+
+// 1 回ぶんを広げた後、暗黙の回数で `$#` がまだ無ければ、その回の行を一番深い節に置く。
+[[nodiscard]] Step implicit_text(Nodes &out, std::size_t before, EmmetUnrolling &unrolling)
+{
+    const auto [round, count, implicit] = unrolling.rounds.back();
+    if (!implicit || unrolling.lines.empty() || unrolling.inserted || out.size() == before)
+    {
+        return {};
+    }
+    return inserted_text(deepest_of(out.back()), unrolling, round).transform([](const auto &) {});
 }
 
 // 回数を広げる。回数 `*` を書いた節は自分の番号（0 から・回数の数と組で積む）、書いていない節は
-// 最も近い回数を書いた祖先の番号を使う（上流の state.repeaters）。
-[[nodiscard]] Step unrolled_into(const EmmetNode &node, Repeaters &repeaters, Nodes &out,
-                                 std::size_t &count)
+// 最も近い回数を書いた祖先の番号を使う（上流の state.repeaters）。包むときの暗黙の回数 `*` は空白で
+// ない行の数だけ回し、終わったら次の暗黙の回数には置かない（上流の state.inserted）。
+[[nodiscard]] Step unrolled_into(const EmmetNode &node, EmmetUnrolling &unrolling, Nodes &out)
 {
     if (!node.counted)
     {
-        return unrolled_round(node, repeaters, out, count);
+        return unrolled_round(node, unrolling, out);
     }
-    for (std::size_t round = 0; round < node.repeat; ++round)
+    const bool by_lines = node.implicit && !unrolling.lines.empty();
+    const std::size_t repeat = by_lines ? unrolling.filled.size() : node.repeat;
+    for (std::size_t round = 0; round < repeat; ++round)
     {
-        repeaters.emplace_back(round, node.repeat);
-        const auto step = unrolled_round(node, repeaters, out, count);
-        repeaters.pop_back();
+        const std::size_t before = out.size();
+        unrolling.rounds.emplace_back(round, repeat, node.implicit);
+        const auto step = unrolled_round(node, unrolling, out)
+                              .and_then([&out, before, &unrolling]
+                                        { return implicit_text(out, before, unrolling); });
+        unrolling.rounds.pop_back();
         if (!step.has_value())
         {
             return step;
         }
     }
+    unrolling.inserted = unrolling.inserted || node.implicit;
     return {};
 }
 
-Unrolled unrolled_children(const Nodes &nodes, Repeaters &repeaters, std::size_t &count)
+Unrolled unrolled_children(const Nodes &nodes, EmmetUnrolling &unrolling)
 {
     Nodes out;
     for (const EmmetNode &node : nodes)
     {
-        const auto step = unrolled_into(node, repeaters, out, count);
+        const auto step = unrolled_into(node, unrolling, out);
         if (!step.has_value())
         {
             return std::unexpected(step.error());
@@ -277,11 +395,10 @@ Unrolled unrolled_children(const Nodes &nodes, Repeaters &repeaters, std::size_t
 // 展開の全体を unreadable で断る（黙って別のタグにしない・ADR 0201 の結果の限界）。
 [[nodiscard]] Unrolled snippet_nodes(std::string_view abbreviation, SnippetStack &stack)
 {
-    std::size_t count = 0;
-    Repeaters repeaters;
+    EmmetUnrolling unrolling{};
     auto unrolled = emmet_parsed(abbreviation, EmmetSyntax::html)
-                        .and_then([&count, &repeaters](const EmmetNode &parsed)
-                                  { return unrolled_children(parsed.children, repeaters, count); });
+                        .and_then([&unrolling](const EmmetNode &parsed)
+                                  { return unrolled_children(parsed.children, unrolling); });
     if (!unrolled.has_value())
     {
         return unrolled;
@@ -301,17 +418,6 @@ void merged_into(const EmmetNode &from, EmmetNode &top)
     {
         top.text = from.text;
     }
-}
-
-// 最後の子を辿った一番深い節（書いた要素の子を入れる所・`!>p` の `p` は `body` の中）。
-[[nodiscard]] EmmetNode &deepest_of(EmmetNode &node) noexcept
-{
-    EmmetNode *deepest = &node;
-    while (!deepest->children.empty())
-    {
-        deepest = &deepest->children.back();
-    }
-    return *deepest;
 }
 
 [[nodiscard]] std::optional<std::string_view> unresolved_snippet(const EmmetNode &node,
@@ -422,13 +528,64 @@ void transform(Nodes &nodes, std::string_view parent)
     }
     return count;
 }
+
+// `a` の href（上流の insertHref・markup.href）。href の無い `a` と値の無い `[href]` に置く。URL
+// でも メールでもない文字なら空の値（跳び先にはならない）。
+void place_href(EmmetNode &node, std::string_view escaped)
+{
+    std::string text = emmet_unescaped(escaped);
+    std::string href = emmet_href(text);
+    // 前に足した字（`http://` `mailto:`）に逃がす字は無いので、包んだ字の側だけ逃がした形で置く。
+    std::string value = href.empty()
+                            ? std::string{}
+                            : href.substr(0, href.size() - text.size()) + std::string(escaped);
+    const auto found = std::ranges::find(node.attributes, "href", &EmmetAttribute::name);
+    if (found == node.attributes.end())
+    {
+        node.attributes.push_back(EmmetAttribute{"href", std::move(value), false, false});
+    }
+    else if (!found->value.has_value())
+    {
+        found->value = std::move(value);
+    }
+}
+
+// 広げた後、包む文字をまだ 1 度も置いていなければ、最後の一番深い節に全部の行を置く。置く節が無い
+// （空白だけの行を `li*` で包んだ）なら読めない。
+[[nodiscard]] Unrolled with_wrapped_text(Nodes nodes, EmmetUnrolling &unrolling)
+{
+    if (unrolling.lines.empty() || (unrolling.used && !nodes.empty()))
+    {
+        return nodes;
+    }
+    if (nodes.empty())
+    {
+        return std::unexpected(EmmetFailure::unreadable);
+    }
+    EmmetNode &deepest = deepest_of(nodes.back());
+    const auto text = inserted_text(deepest, unrolling, std::nullopt);
+    if (!text.has_value())
+    {
+        return std::unexpected(text.error());
+    }
+    if (deepest.name == "a")
+    {
+        place_href(deepest, text.value());
+    }
+    return nodes;
+}
 } // namespace
 
-std::expected<EmmetNode, EmmetFailure> emmet_resolved(const EmmetNode &root)
+std::expected<EmmetNode, EmmetFailure> emmet_resolved(const EmmetNode &root,
+                                                      std::span<const std::string> wrapped)
 {
-    std::size_t count = 0;
-    Repeaters repeaters;
-    auto unrolled = unrolled_children(root.children, repeaters, count);
+    EmmetUnrolling unrolling{};
+    unrolling.lines = wrapped;
+    std::ranges::copy_if(wrapped, std::back_inserter(unrolling.filled),
+                         [](const std::string &line) { return !emmet_blank_line(line); });
+    auto unrolled = unrolled_children(root.children, unrolling)
+                        .and_then([&unrolling](Nodes nodes)
+                                  { return with_wrapped_text(std::move(nodes), unrolling); });
     if (!unrolled.has_value())
     {
         return std::unexpected(unrolled.error());

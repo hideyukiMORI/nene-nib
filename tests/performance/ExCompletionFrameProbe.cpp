@@ -104,6 +104,7 @@ constexpr std::string_view probe_title = "probe.txt";
     case core::InputLinePrompt::substitute_confirm:
     case core::InputLinePrompt::jump_character:
     case core::InputLinePrompt::rename:
+    case core::InputLinePrompt::wrap_abbreviation:
     case core::InputLinePrompt::explorer_forward:
     case core::InputLinePrompt::explorer_backward:
     case core::InputLinePrompt::explorer_new_file:

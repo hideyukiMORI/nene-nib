@@ -25,7 +25,7 @@ namespace nenenib::core
 // Ctrl+Shift+O）。
 // 通常モードの Windows の標準の鍵（施主決定 D82・#1395・ADR 0009 の追補）: Ctrl+N も新しいタブ、
 // Ctrl+Shift+Z はやり直す。どちらも見せる鍵は今までどおり Ctrl+T と Ctrl+Y（先の行）。
-inline constexpr std::array<OperationBinding, 115> operation_bindings{{
+inline constexpr std::array<OperationBinding, 116> operation_bindings{{
     {EditorOperation::open_file, OperationModes::ordinary, KeyChord{true, false, OperationKey::o}},
     // 通常モードでは Shift を見ていなかった今の振る舞いを保つ行で、Vim では開くの鍵（D71）。
     {EditorOperation::open_file, OperationModes::both, KeyChord{true, true, OperationKey::o}},
@@ -239,6 +239,8 @@ inline constexpr std::array<OperationBinding, 115> operation_bindings{{
     {EditorOperation::toggle_zen, OperationModes::both, std::nullopt},
     // カスタマイズを開く（#2443・ADR 0206）。鍵なし。
     {EditorOperation::open_customization, OperationModes::both, std::nullopt},
+    // Emmet で包む（#2473・ADR 0201）。鍵なし。
+    {EditorOperation::wrap_abbreviation, OperationModes::both, std::nullopt},
 }};
 
 // 鍵とモード → 操作。表を上から見て、鍵が同じでモードに効く最初の行。値なしは「割り当てが無い」。

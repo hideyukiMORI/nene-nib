@@ -46,6 +46,9 @@ std::string prompt_text(core::InputLinePrompt prompt, std::string_view detail,
         return std::string(core::ui_text(core::UiMessage::prompt_new_file, language));
     case core::InputLinePrompt::explorer_new_folder:
         return std::string(core::ui_text(core::UiMessage::prompt_new_folder, language));
+    // Emmet で包む省略記法（#2473）。
+    case core::InputLinePrompt::wrap_abbreviation:
+        return std::string(core::ui_text(core::UiMessage::prompt_wrap_abbreviation, language));
     case core::InputLinePrompt::replace_with:
         return detail.empty()
                    ? std::string(core::ui_text(core::UiMessage::prompt_replace_with, language))

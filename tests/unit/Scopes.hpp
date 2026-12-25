@@ -617,6 +617,9 @@ void verify_emmet_vim_key();
 void verify_emmet_tab();
 // EmmetJsxTests.cpp（#2321 の段 2f・JSX・TSX・Vue・Svelte・--emmet の中）
 void verify_emmet_jsx();
+// EmmetWrapTests.cpp と EmmetWrapCommandTests.cpp（#2473・#2321 の段 2d・選択を包む・--emmet の中）
+void verify_emmet_wrap();
+void verify_emmet_wrap_command();
 
 // ClosingTagTests.cpp（#2128 の段 2・ADR 0209・閉じタグを入れるかの純関数と Emmet と共用の読み）
 void verify_closing_tag_contracts();

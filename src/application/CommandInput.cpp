@@ -207,6 +207,7 @@ namespace
     if (line.prompt() == core::InputLinePrompt::go_to_line ||
         line.prompt() == core::InputLinePrompt::replace_with ||
         line.prompt() == core::InputLinePrompt::rename ||
+        line.prompt() == core::InputLinePrompt::wrap_abbreviation ||
         core::explorer_search_prompt(line.prompt()) || core::explorer_name_prompt(line.prompt()))
     {
         return line;
@@ -257,6 +258,7 @@ namespace
     return line.prompt() == core::InputLinePrompt::go_to_line ||
            line.prompt() == core::InputLinePrompt::replace_with ||
            line.prompt() == core::InputLinePrompt::rename ||
+           line.prompt() == core::InputLinePrompt::wrap_abbreviation ||
            core::explorer_search_prompt(line.prompt()) ||
            core::explorer_name_prompt(line.prompt()) || line.recalls(search, direction);
 }

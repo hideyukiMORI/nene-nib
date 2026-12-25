@@ -704,6 +704,9 @@ records in `docs/quality/`.
   does, in JavaScript code too (`const x = foo` → `<foo></foo>`; `emmetstrict` keeps it to line starts and after `>`,
   #2446). In Svelte, `Tab` leaves `{count}` alone. Attribute values written `{expr}` now come out in braces in every
   form, as upstream does (`a[href={url}]` → `<a href={url}></a>`; 1.4.0 wrote `href="{url}"`).
+  *New in 1.5.0*: **Wrap with Emmet** in the F1 list asks for an abbreviation and wraps the selection in its tags in
+  one undo step (`ul>li*` makes one `<li>` per line, `$#` is the wrapped text, and `a` around a URL or an email
+  address fills in `href`), from Basic mode and from Vim's VISUAL and VISUAL LINE (#2473).
   *New in 1.5.0*: in Basic mode and Vim's INSERT, in HTML, XML and the HTML parts of PHP, typing `>` at the end of
   an opening tag adds its closing tag after the caret, and `</` fills in the name of the nearest open tag; one
   `Ctrl+Z` (or `u`) takes back only the added text, `.` and macros repeat it as typed text, and `closetag` in
