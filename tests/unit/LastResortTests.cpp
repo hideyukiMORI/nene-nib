@@ -6,6 +6,7 @@
 #include "AutosaveFailure.hpp"
 #include "AutosaveId.hpp"
 #include "AutosaveLedger.hpp"
+#include "AutosaveMark.hpp"
 #include "AutosavePlan.hpp"
 #include "AutosaveStep.hpp"
 #include "AutosaveTick.hpp"
@@ -112,8 +113,9 @@ void verify_plan_branches()
     const EditorState moved = typed(two);
     expect(letters(app::last_resort_plan(moved, {}, entered, 1)) == "0s 1k",
            "inside an intent the active tab that moved keeps its previous backup");
-    expect(letters(app::last_resort_plan(moved, AutosaveLedger{{AutosaveId{7}, 1}}, entered, 2)) ==
-               "0s 1k 7d",
+    const AutosaveLedger closed{
+        {AutosaveId{7}, app::autosave_mark_of(moved.document(), moved.line_ending(), 1)}};
+    expect(letters(app::last_resort_plan(moved, closed, entered, 2)) == "0s 1k 7d",
            "the other tabs and closed tabs follow the autosave plan inside a nested intent");
     expect(letters(app::last_resort_plan(moved, {}, entered, 0)) == "0s 1s",
            "outside an intent even a moved active tab is stored");

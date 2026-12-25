@@ -1,5 +1,6 @@
 #include "AutosavePlan.hpp"
 
+#include "AutosaveMark.hpp"
 #include "Document.hpp"
 #include "DocumentByteLimit.hpp"
 #include "DocumentState.hpp"
@@ -18,16 +19,16 @@ namespace nenenib::application
 {
 namespace
 {
-// 1 タブの読み込み済みの値（未保存か・改訂番号・本文のバイト数）。まだ読んでいない文書は値なし。
+// 1 タブの読み込み済みの値（未保存か・退避の印・本文のバイト数）。まだ読んでいない文書は値なし。
 // 補助の型を足さない（CPP-011）ので組で持ち、読むのは下の 3 つの関数だけ。
-using TabRevision = std::tuple<core::SaveState, std::size_t, std::size_t>;
+using TabRevision = std::tuple<core::SaveState, AutosaveMark, std::size_t>;
 
 [[nodiscard]] core::SaveState save_of(const TabRevision &tab) noexcept
 {
     return std::get<0>(tab);
 }
 
-[[nodiscard]] std::size_t revision_number(const TabRevision &tab) noexcept
+[[nodiscard]] const AutosaveMark &mark_of(const TabRevision &tab) noexcept
 {
     return std::get<1>(tab);
 }
@@ -40,8 +41,10 @@ using TabRevision = std::tuple<core::SaveState, std::size_t, std::size_t>;
 [[nodiscard]] std::optional<TabRevision>
 revision_of(const std::shared_ptr<const DocumentState> &tab)
 {
-    return TabRevision{save_state_of(tab->document, tab->history.content_position()),
-                       tab->history.revision(), tab->text.size_bytes()};
+    return TabRevision{
+        save_state_of(tab->document, tab->history.content_position()),
+        autosave_mark_of(tab->document, tab->text.line_ending(), tab->history.revision()),
+        tab->text.size_bytes()};
 }
 
 [[nodiscard]] std::optional<TabRevision>
@@ -57,20 +60,22 @@ revision_of(const std::shared_ptr<const UnloadedDocument> &)
     if (position == state.active_tab())
     {
         return TabRevision{save_state_of(state.document(), state.history().content_position()),
-                           state.history().revision(), state.text().size_bytes()};
+                           autosave_mark_of(state.document(), state.text().line_ending(),
+                                            state.history().revision()),
+                           state.text().size_bytes()};
     }
     const std::size_t parked = position < state.active_tab() ? position : position - 1;
     return std::visit([](const auto &tab) { return revision_of(tab); }, state.parked().at(parked));
 }
 
-// 決定 2 の表の 1 行。stored は帳面に覚えた改訂番号（無ければ値なし）。
+// 決定 2 の表の 1 行。stored は帳面に覚えた印（無ければ値なし）。
 [[nodiscard]] AutosaveStep step_of(const std::optional<TabRevision> &tab,
-                                   const std::optional<std::size_t> &stored)
+                                   const std::optional<AutosaveMark> &stored)
 {
     const bool unsaved = tab.has_value() && save_of(tab.value()) != core::SaveState::saved;
     if (unsaved)
     {
-        if (stored.has_value() && stored.value() == revision_number(tab.value()))
+        if (stored.has_value() && stored.value() == mark_of(tab.value()))
         {
             return AutosaveStep::keep;
         }
@@ -82,7 +87,7 @@ revision_of(const std::shared_ptr<const UnloadedDocument> &)
     return stored.has_value() ? AutosaveStep::discard : AutosaveStep::keep;
 }
 
-[[nodiscard]] std::optional<std::size_t> stored_of(const AutosaveLedger &ledger, AutosaveId id)
+[[nodiscard]] std::optional<AutosaveMark> stored_of(const AutosaveLedger &ledger, AutosaveId id)
 {
     const auto found = ledger.find(id);
     if (found == ledger.end())

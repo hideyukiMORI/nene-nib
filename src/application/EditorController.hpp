@@ -1712,7 +1712,7 @@ class EditorController final
     // 計画が store にした 1 タブを帯から探して頼む。まだ読んでいない文書は計画が store にしない。
     void store_planned(AutosaveId id);
     // 1 タブの本文を保存と同じ符号化で写して頼む（決定 4）。頼めたら真で、呼び手が帳面に
-    // 改訂番号を覚える。
+    // 印を覚える。
     [[nodiscard]] bool store_autosave(AutosaveId id, const core::TextBuffer &text,
                                       const Document &document, core::TextPosition caret);
     // worker の失敗を引き、成功するまで 1 回だけ知らせる（決定 4）。
