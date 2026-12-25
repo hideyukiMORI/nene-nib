@@ -43,6 +43,8 @@ class SearchLine final
     [[nodiscard]] static SearchLine opened_new_file();
     [[nodiscard]] static SearchLine opened_new_folder();
     [[nodiscard]] static SearchLine opened_entry_rename(std::string_view preset);
+    // Emmet で包む省略記法の「包む省略記法: 」（#2473・空で開く）。
+    [[nodiscard]] static SearchLine opened_wrap_abbreviation();
     [[nodiscard]] std::string_view text() const noexcept;
     [[nodiscard]] Offset caret() const noexcept;
     // 行があふれているか（CommandLine::overflowed と同じ規則・InputText の overflows・#1568）。

@@ -16,7 +16,8 @@ namespace nenenib::core
 inline constexpr std::size_t emmet_output_limit = std::size_t{1} << 20U;
 
 // 読んだ木（emmet_parsed の答え）を展開すると必ず書かれるバイト数の下限。文字 `{ }` のうち跳び先・
-// 番号・逃がしで消えたり変わったりし得る字（`\` `$` `{` `}` `:` と数字）を除いた字の数に回数を掛け
+// 番号・逃がしで消えたり変わったりし得る字（`\` `$` `{` `}` `:` `#` `@`
+// `^` `-` と数字）を除いた字の数に回数を掛け
 // て足す（組の文字・属性・タグは数えない）。実際の本文より大きくならないので、これで断る列は書く段
 // でも断られる。emmet_output_limit + 1 で頭打ち。
 [[nodiscard]] std::size_t emmet_output_floor(const EmmetNode &parsed) noexcept;

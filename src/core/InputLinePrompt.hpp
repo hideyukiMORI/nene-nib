@@ -45,7 +45,10 @@ enum class InputLinePrompt : std::uint8_t
     explorer_rename,
     // ごみ箱へ送る前の問い（#1014・ADR 0204 の決定 9）。substitute_confirm と同じくプロンプトの
     // 文字を出さず、文は「「{0}」をごみ箱へ送りますか (y/n)」。文字は答え（y n）としてだけ読む。
-    explorer_trash_confirm
+    explorer_trash_confirm,
+    // Emmet で包む省略記法（「包む省略記法: 」・#2473・ADR 0201 の 2026-12-25 の追補）。空で開き、
+    // Enter で選択を包み Esc でやめる。照合器へも履歴へも渡らない。
+    wrap_abbreviation
 };
 
 // エクスプローラーの面の `/` `?` の入力行か（#2119 の段 1）。

@@ -646,6 +646,12 @@ class EditorController final
     // 展開の本体（F1 と Vim の INSERT の `Ctrl+Y ,` の 1 本）。展開できる省略記法がキャレットの左に
     // 無ければ本文に触れず偽。
     [[nodiscard]] bool expanded_abbreviation(core::EmmetSyntax syntax);
+    // 選択を包めない理由（無ければ値なし・Vim のモードと矩形・選択の有無・言語の順）と、包む区間。
+    [[nodiscard]] std::optional<core::UiMessage> wrap_refusal() const;
+    [[nodiscard]] std::optional<core::OffsetRange> wrapped_range() const;
+    // 「包む省略記法: 」の確定。入力行を閉じ、今の選択を 1 回の編集で包む（undo 1 回）。空なら何も
+    // しない。読めなければ本文を変えずに 1 行知らせる。
+    void submit_wrap_abbreviation(const core::SearchLine &line);
     // 置き換えて跳び先へ（展開の 3 つの入口の 1 本・undo 1 回で戻る）。
     void expand_emmet(core::OffsetRange range, const core::EmmetExpansion &expansion);
     // 通常モードの Tab の Emmet（#2366・ADR 0201 の 2026-12-18 の追補 2・3）。穴埋めと自分の
@@ -1839,6 +1845,9 @@ class EditorController final
     [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const core::CommandLine &line);
     [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const core::CommandPalette &palette);
     [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const core::SearchLine &line);
+    // Vim の `/` `?` の確定（検索だけが engine へ鍵を送る）。
+    [[nodiscard]] std::optional<core::VimRepeatFailure>
+    submit_vim_search(const core::SearchLine &line);
     // `:s///c` の問いの Enter は答えではない（Vim は無視する・ADR 0168 の決定 6）。
     [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const SubstituteQuestion &question);
     [[nodiscard]] std::optional<core::VimRepeatFailure> submit(const JumpCharacter &line);
@@ -2156,6 +2165,9 @@ class EditorController final
     // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
     // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
     void accept(const ExpandAbbreviation &);
+    // Emmet で包む（#2473・ADR 0201 の 2026-12-25 の追補）。包めるなら入力行「包む省略記法: 」を開
+    // き、包めなければ 1 行知らせる。
+    void accept(const WrapAbbreviation &);
     // 行コメントの切り替え（#2150・ADR 0165 の追補
     // A3・A4）。通常モードのキャレットの行か選択の掛かる行 に core の comment_line_edits の 1
     // 本を当て、矩形の編集と同じく 1 回の置き換えに畳む（undo 1 回）。

@@ -93,6 +93,7 @@
 #include "UnsavedTab.hpp"
 #include "VimSearchDirection.hpp"
 #include "WideUiText.hpp"
+#include "WrapAbbreviation.hpp"
 #include "WslPlaces.hpp"
 
 #include <array>
@@ -650,6 +651,7 @@ constexpr std::array<OperationRunner, core::operation_texts.size()> EditorWindow
         {core::EditorOperation::save_all, &EditorWindow::run_save_all},
         {core::EditorOperation::toggle_zen, &EditorWindow::run_toggle_zen},
         {core::EditorOperation::open_customization, &EditorWindow::run_open_customization},
+        {core::EditorOperation::wrap_abbreviation, &EditorWindow::run_wrap_abbreviation},
     }};
 
 EditorWindow::OperationFunction EditorWindow::runner_of(core::EditorOperation operation) noexcept
@@ -975,6 +977,12 @@ void EditorWindow::run_insert_date_time()
 void EditorWindow::run_expand_abbreviation()
 {
     send(application::ExpandAbbreviation{});
+}
+
+// Emmet で包む（#2473）。包めない理由と入力行は controller が決める。
+void EditorWindow::run_wrap_abbreviation()
+{
+    send(application::WrapAbbreviation{});
 }
 
 // 保存の形の面はステータスバーのクリックと同じ意図（ADR 0010 の追補 #1049 の決定 2）。

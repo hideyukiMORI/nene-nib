@@ -71,16 +71,28 @@ using Text = std::expected<std::string, EmmetFailure>;
     return size;
 }
 
+// `$` から始まる番号の長さ。1 つだけの `$` の直後の `#` は包む文字の印 `$#`（上流の
+// repeaterPlaceholder・#2473）で 2 字、ほかは `$` の並びと後ろの修飾。
+[[nodiscard]] std::size_t number_size(std::string_view rest, std::size_t at) noexcept
+{
+    const std::size_t end = std::min(rest.find_first_not_of('$', at), rest.size());
+    if (end == at + 1 && end < rest.size() && rest[end] == '#')
+    {
+        return 2;
+    }
+    return end - at + modifier_size(rest, end);
+}
+
 // 名前の文字の並び。逃がし `\x` は `x` が何でも名前に含め、`\x` のまま残す（emmet_unescaped が
-// 後で外す・`div\.x` → `div.x`）。番号 `$` の後の修飾 `@^-N` も名前に含める（`li.a$@-3`）。
+// 後で外す・`div\.x` → `div.x`）。番号 `$` の後の修飾 `@^-N`
+// も名前に含める（`li.a$@-3`）。包む文字の印
+// `$#` も名前に含める。
 [[nodiscard]] std::string read_name(std::string_view &rest)
 {
     std::size_t size = 0;
     while (size < rest.size() && (rest[size] == '\\' || is_name_character(rest[size])))
     {
-        const bool number = rest[size] == '$';
-        size += letter_size(rest, size);
-        size += number ? modifier_size(rest, size) : 0U;
+        size += rest[size] == '$' ? number_size(rest, size) : letter_size(rest, size);
     }
     std::string name(rest.substr(0, size));
     rest.remove_prefix(size);
@@ -354,12 +366,14 @@ using NameExtent = std::pair<std::size_t, std::size_t>;
 {
     if (consumed(rest, '*'))
     {
+        const bool digits = !rest.empty() && is_digit(rest.front());
         const auto count = repeat_count(rest);
         if (!count.has_value())
         {
             return std::unexpected(count.error());
         }
         node.repeat = count.value();
+        node.implicit = !digits;
         node.counted = true;
     }
     node.self_closing = consumed(rest, '/');

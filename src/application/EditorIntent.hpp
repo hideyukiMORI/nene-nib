@@ -155,6 +155,7 @@
 #include "WindowActivated.hpp"
 #include "WindowDeactivated.hpp"
 #include "WorkCompleted.hpp"
+#include "WrapAbbreviation.hpp"
 
 #include <variant>
 
@@ -187,9 +188,9 @@ using EditorIntent = std::variant<
     PreviewScrollSettled, RunDiagnosticCommand, ResizeSplit, ResizePane, OpenLanguageServerLog,
     CaretMotionTick, OpenSettingsChoice, PointSettingsChoice, ScrollSettingsChoice,
     ChooseSettingsChoice, CloseSettingsChoice, TypeSettingsChoice, SettingsChoiceTimeout,
-    ToggleRootBookmark, ExpandAbbreviation, ToggleRestoreWindow, ReloadDocument, IdlePlayTick,
-    WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu, ToggleComment,
-    RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent, OpenSnippetFolder,
-    ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen, CompletionNoteTick, ReadNibrc,
-    DragTab, OpenCustomization, NibrcCheckTick, OpenNibrcLine>;
+    ToggleRootBookmark, ExpandAbbreviation, WrapAbbreviation, ToggleRestoreWindow, ReloadDocument,
+    IdlePlayTick, WindowActivated, RefreshExplorer, RunExplorerAction, OpenExplorerMenu,
+    ToggleComment, RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent,
+    OpenSnippetFolder, ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen,
+    CompletionNoteTick, ReadNibrc, DragTab, OpenCustomization, NibrcCheckTick, OpenNibrcLine>;
 } // namespace nenenib::application

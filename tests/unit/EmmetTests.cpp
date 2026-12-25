@@ -1172,5 +1172,7 @@ void verify_emmet_contracts()
     verify_emmet_vim_key();
     verify_emmet_tab();
     verify_emmet_jsx();
+    verify_emmet_wrap();
+    verify_emmet_wrap_command();
 }
 } // namespace nenenib::tests
