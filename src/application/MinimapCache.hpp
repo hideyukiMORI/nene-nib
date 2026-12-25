@@ -62,7 +62,7 @@ class MinimapCache final
     std::shared_ptr<MinimapRows> rows_;
     // 窓の行ごとの行頭の字句の状態（rows_ の行の数 + 1・最後は窓の最後の行の終わりの状態）。
     std::vector<core::LexState> states_;
-    MinimapSource source_{AutosaveId{0}, core::Language::plain, false};
+    MinimapSource source_{AutosaveId{0}, core::Language::plain, false, core::TabStop::standard()};
     std::uint64_t serial_ = 0;
     std::uint64_t base_ = 0;
     std::optional<core::MinimapBand> dirty_;

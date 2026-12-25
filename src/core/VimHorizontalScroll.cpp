@@ -59,9 +59,9 @@ using LineBounds = std::pair<Offset, Offset>;
 }
 
 // 1 文字が占める升の数。幅 0 の文字（行頭の孤立した結合文字）と行の内容の終わりも 1 升に数える。
-[[nodiscard]] std::size_t cells_of(char32_t value, std::size_t column) noexcept
+[[nodiscard]] std::size_t cells_of(char32_t value, std::size_t column, TabStop stop) noexcept
 {
-    return std::max<std::size_t>(column_advance(value, column), 1);
+    return std::max<std::size_t>(column_advance(value, column, stop), 1);
 }
 
 // 新しい leftcol の上限。キャレットの行の最後の文字の最初の升（Vim 9.1 の実測・最後の文字が
@@ -80,7 +80,7 @@ using LineBounds = std::pair<Offset, Offset>;
     {
         return virtual_column(text, last).value - 1;
     }
-    const std::size_t width = cells_of(value, 0);
+    const std::size_t width = cells_of(value, 0, text.tab_stop());
     return span.width >= width ? span.width - width : 0;
 }
 
@@ -193,7 +193,7 @@ vim_horizontal_scroll(const VimState &state, const VimEditorView &view, VimActio
     const LineBounds line{text.line_start(number), text.line_end(number)};
     const char32_t value = code_point_of(text, caret, line.second);
     const std::size_t first = span.value().column;
-    const std::size_t last = first + cells_of(value, first) - 1;
+    const std::size_t last = first + cells_of(value, first, text.tab_stop()) - 1;
     const CaretCells cells{first, last, value == tab_character ? last : first};
     const std::size_t count = state.count.has_value() ? state.count.value().value : 1;
     const std::size_t left = std::min(requested_column(action, count, viewport, cells),

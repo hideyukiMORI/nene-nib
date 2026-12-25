@@ -144,7 +144,7 @@ using Walk = std::pair<VisualPosition, std::size_t>;
     Offset at{0};
     while (at.value < shown.size())
     {
-        const auto advance = column_advance(code_point_at(shown, at), column);
+        const auto advance = column_advance(code_point_at(shown, at), column, text.tab_stop());
         if (advance != 0 && target.has_value() && target.value() < column + advance)
         {
             return Offset{span.start.value + at.value};
@@ -383,7 +383,7 @@ using Moves = std::pair<Walk, Walk>;
     std::size_t column = span.start_column;
     for (Offset at{0}; at.value < shown.size(); at = next_code_point(shown, at))
     {
-        column += column_advance(code_point_at(shown, at), column);
+        column += column_advance(code_point_at(shown, at), column, text.tab_stop());
     }
     return column;
 }

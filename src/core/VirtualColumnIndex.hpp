@@ -2,6 +2,7 @@
 
 #include "LineNumber.hpp"
 #include "Offset.hpp"
+#include "TabStop.hpp"
 #include "VirtualColumnChunk.hpp"
 #include "VirtualColumnCursor.hpp"
 
@@ -25,6 +26,9 @@ class TextBuffer;
 //
 // for_grid は格子（ADR 0140）の升も持つ。2 升以上の表示（Tab を除く）が画面行の右端に収まらない
 // ときは次の画面行へ送り、送りの空きも升に数える。升は columns に依るので、幅が変われば作り直す。
+//
+// Tab の幅は作った本文の値（TextBuffer::tab_stop）で、塊の要約に焼き込まれている。幅が変われば
+// 作り直す（TextBuffer::with_tab_stop の 1 か所・ADR 0140 の 2026-12-24 の追補）。
 class VirtualColumnIndex final
 {
   public:
@@ -67,7 +71,7 @@ class VirtualColumnIndex final
     reached_code_point(const TextBuffer &text, LineNumber line, std::size_t ordinal) const;
 
   private:
-    VirtualColumnIndex() = default;
+    VirtualColumnIndex(std::size_t columns, TabStop stop) noexcept;
     [[nodiscard]] static VirtualColumnIndex built(const TextBuffer &text, std::size_t columns);
     [[nodiscard]] std::size_t size_bytes() const noexcept;
     [[nodiscard]] std::size_t chunk_of(std::size_t at) const noexcept;
@@ -91,11 +95,12 @@ class VirtualColumnIndex final
                                             std::size_t VirtualColumnCursor::*measure) const;
 
     std::vector<VirtualColumnChunk> chunks_;
-    std::size_t columns_ = 0;
+    std::size_t columns_;
+    TabStop stop_;
     std::size_t rebuilt_ = 0;
 };
 
-// 塊 chunk の終わりの累積（塊を読まずに要約から足す・'\n' を含む塊は最後の '\n' の後ろの値）。
-// 升は索引を作った columns のもの（text の索引では桁と同じ）。
-[[nodiscard]] VirtualColumnCursor chunk_end(const VirtualColumnChunk &chunk) noexcept;
+// 塊 chunk の終わりの累積（stop は索引を作った本文の Tab の幅・塊を読まずに要約から足す・'\n'
+// を含む塊は最後の '\n' の後ろの値）。 升は索引を作った columns のもの（text の索引では桁と同じ）。
+[[nodiscard]] VirtualColumnCursor chunk_end(const VirtualColumnChunk &chunk, TabStop stop) noexcept;
 } // namespace nenenib::core

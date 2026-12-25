@@ -31,7 +31,7 @@ You can change NeNe Nib's settings in two ways. You can use the **Settings** pan
 |---|---|
 | **Display** | **Color Scheme**, **Display Language**, **Shortcut Guide**, **Indent Guides** and their colors and width, **Invisible Characters** and the marks for each kind, **Idle Play** and the plays it chooses from |
 | **Text** | **Font** (the font name; display only), **Font Size** |
-| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Ghost Text**, **Suggest While Typing**, **Suggest While Typing in Vim**, **Drag Selected Text**, **Completion Snippets**, **Completion Auto Import**, **Editing Indent Width**, **Indent: Spaces / Tabs**, **Use Windows Clipboard for Vim Copy and Paste** |
+| **Editing** | **Wrap Lines**, **Auto Indent**, **Caret Motion**, **Caret Motion Time**, **Typing Sparks**, **Ghost Text**, **Suggest While Typing**, **Suggest While Typing in Vim**, **Drag Selected Text**, **Completion Snippets**, **Completion Auto Import**, **Editing Indent Width**, **Indent: Spaces / Tabs**, **Tab Width**, **Use Windows Clipboard for Vim Copy and Paste** |
 | **Panes** | **Explorer** (the file tree pane), **Finder Preview** (the preview in **Files and Tabs**), **Pane Resize Step**, **Vim Pane Resize Step** |
 | **Features** | **Matching Brackets** (always on), **Minimap**, **Language Server (LSP)** |
 | **Language Server** | A language server for each language (explained in the [Language servers](06-language-servers.md) chapter) |
@@ -130,8 +130,9 @@ Settings that have a name in the "Settings item" column can also be changed in *
 |---|---|---|---|
 | In Vim mode, copy the indent of the previous line on a new line | `:set autoindent` (`ai`) | **Auto Indent** | Off |
 | Use language servers | `:set lsp`, `:set nolsp` | **Language Server (LSP)** | Off |
-| Set how many columns `>` and `<` in Vim mode, and `Tab` and `Shift+Tab` in Basic mode when indenting with spaces, move an indent (Basic mode from 1.4.0; 1 to 16 in Settings; `:set` also takes 0, which follows the tab width 8, and larger values; version 1.4.0 and later) | `:set shiftwidth=4` (`sw=4`) | **Editing Indent Width** | 8 |
+| Set how many columns `>` and `<` in Vim mode, and `Tab` and `Shift+Tab` in Basic mode when indenting with spaces, move an indent (Basic mode from 1.4.0; 1 to 16 in Settings; `:set` also takes 0, which follows the Tab width, and larger values; version 1.4.0 and later) | `:set shiftwidth=4` (`sw=4`) | **Editing Indent Width** | 8 |
 | Write indents with spaces instead of tab characters, in Vim mode and with the `Tab` key in Basic mode (version 1.4.0 and later) | `:set expandtab` (`et`), `:set noexpandtab` | **Indent: Spaces / Tabs** | Off (**Tabs**) |
+| Set the width of a tab character (both modes; 1 to 16 in Settings, 1 to 9999 with `:set`; `:setlocal ts=4` for one file only; version 1.5.0 and later) | `:set tabstop=4` (`ts=4`) | **Tab Width** | 8 |
 | In Vim mode, round the indent to a multiple of `shiftwidth` with `>` and `<` (version 1.4.0 and later) | `:set shiftround` (`sr`) | None | Off |
 | In Vim mode, indent new lines in the C style (version 1.4.0 and later) | `:set smartindent` (`si`) | None | Off |
 | In Vim mode, the width at which the INSERT `Tab` and `Backspace` keys stop (0 means not used, a negative value follows `shiftwidth`; version 1.4.0 and later) | `:set softtabstop=4` (`sts`) | None | `0` |
@@ -224,7 +225,7 @@ let mapleader=","
 nnoremap <leader>w :w<CR>
 ```
 
-- You can write `set`, `colorscheme`, the `map` family (`nnoremap` and so on) and `let mapleader` lines. Values that belong to each open document (such as `fileformat`), whether to remember the window (`restorewindow`) and commands such as `w` and `q` cannot be written.
+- You can write `set`, `colorscheme`, the `map` family (`nnoremap` and so on) and `let mapleader` lines. Values that belong to each open document (such as `fileformat`), whether to remember the window (`restorewindow`) and commands such as `w` and `q` cannot be written. `setlocal` is read as `set` (it does not make a value for one file).
 - The file is read once at start, after the first screen appears and before any key you type. Changing the file while NeNe Nib is running takes effect at the next start.
 - Lines with mistakes are skipped and the other lines take effect. The status bar shows the number of the first line with a mistake, the reason (with a close name when there is one) and how many other lines were skipped.
 - The encoding is UTF-8 (a BOM is fine; CRLF and LF line ends are both fine). The size limit is 64 KiB.
@@ -234,7 +235,7 @@ nnoremap <leader>w :w<CR>
 
 ## Going further: Use settings files from older versions
 
-- If there is no `settings.v9`, Nib reads the settings file of an older version, in this order: `settings.v8` from 1.4.0, then `settings.v7` from 1.3.0, then `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v9` the first time you change a setting. In that case the four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" (when the file read is `settings.v6` or older), the Vim indent, `whichwrap` and clipboard settings start at `shiftwidth=8`, spaces off, `smartindent` off, `whichwrap=b,s` and the Windows clipboard **on** (when the file read is `settings.v7` or older), and the Tab width and the answer to the first question of Vim mode start at 8 and "not asked yet" (these two are only stored for now).
+- If there is no `settings.v9`, Nib reads the settings file of an older version, in this order: `settings.v8` from 1.4.0, then `settings.v7` from 1.3.0, then `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v9` the first time you change a setting. In that case the four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" (when the file read is `settings.v6` or older), the Vim indent, `whichwrap` and clipboard settings start at `shiftwidth=8`, spaces off, `smartindent` off, `whichwrap=b,s` and the Windows clipboard **on** (when the file read is `settings.v7` or older), and the Tab width and the answer to the first question of Vim mode start at 8 and "not asked yet" (the answer is only stored for now).
 - If you change settings in 1.4.0 after `settings.v9` has been created, the change goes into `settings.v8` and does not reach 1.5.0. The same is true the other way around, and likewise between 1.3.0 and the later versions, between 1.2.0 and the later versions, and between 1.1.0 and the later versions.
 - The settings file can be up to 16 KiB.
 - If the settings file is broken, Nib shows a message and starts with the settings left unchanged, and it does not save settings until you fix the file and restart.

@@ -142,7 +142,7 @@ std::size_t VimLineColumns::width() const
 {
     if (copied_.has_value())
     {
-        return virtual_width(copied_.value());
+        return virtual_width(copied_.value(), text_.get().tab_stop());
     }
     const TextBuffer &text = text_.get();
     return text.virtual_columns().value().get().virtual_column_at(text,
@@ -153,7 +153,7 @@ std::size_t VimLineColumns::byte_at(VirtualColumn column) const
 {
     if (copied_.has_value())
     {
-        return byte_at_column(copied_.value(), column);
+        return byte_at_column(copied_.value(), column, text_.get().tab_stop());
     }
     return offset_at_virtual_column(text_.get(), line_, column).value - start_.value;
 }
@@ -162,7 +162,7 @@ VirtualColumn VimLineColumns::column_of(std::size_t byte) const
 {
     if (copied_.has_value())
     {
-        return core::column_of(copied_.value(), byte);
+        return core::column_of(copied_.value(), byte, text_.get().tab_stop());
     }
     return virtual_column(text_.get(), Offset{start_.value + std::min(byte, size_)});
 }
@@ -171,7 +171,7 @@ VirtualColumn VimLineColumns::column_end_of(std::size_t byte) const
 {
     if (copied_.has_value())
     {
-        return core::column_end_of(copied_.value(), byte);
+        return core::column_end_of(copied_.value(), byte, text_.get().tab_stop());
     }
     return virtual_column_end(text_.get(), Offset{start_.value + std::min(byte, size_)});
 }

@@ -431,17 +431,12 @@ inline constexpr std::array<std::pair<std::string_view, bool>, 414> vim_set_form
 // Vim は流すが Nib が断る形（値を変えられない option の違う値・Nib に無い機能・
 // 今の値を知らない `-=`）。断って再生を打ち切るほうが、後ろの鍵を予期しない状態で
 // 流すより安全（#1561 の方針）。expandtab と shiftwidth は窓の記憶に値を持つので
-// #2088 で外した（ADR 0196）。number は Nib が行番号をいつも出すので、D158 で受ける側に
-// 移した（`set nu` は黙って受け、`set nonu` は知らせる・#2336・ADR 0207）。`set all&` は一覧の
-// 形で、まだ無い物として知らせて受ける（#2336 のレビュー 4）。
-inline constexpr std::array<std::string_view, 16> nib_refused_set_forms{
-    "set nomagic",    "set magic!",
-    "set invmagic",   "set tabstop=3",
-    "set tabstop+=1", "set tabstop-=1",
-    "set tabstop^=2", "set tabstop=1000",
-    "set ts=3",       "set ts+=1",
-    "set ts-=1",      "set ts^=2",
-    "set ts=1000",    "set clipboard-=unnamed",
+// #2088 で外した（ADR 0196）。tabstop も #2463 で値を変えられるので外した。number は Nib
+// が行番号をいつも出すので、D158 で受ける側に 移した（`set nu` は黙って受け、`set nonu`
+// は知らせる・#2336・ADR 0207）。`set all&` は一覧の 形で、まだ無い物として知らせて受ける（#2336
+// のレビュー 4）。
+inline constexpr std::array<std::string_view, 6> nib_refused_set_forms{
+    "set nomagic",    "set magic!", "set invmagic", "set clipboard-=unnamed",
     "set ic nomagic", "set ft&",
 };
 } // namespace nenenib::tests

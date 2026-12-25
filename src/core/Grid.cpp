@@ -78,7 +78,7 @@ GridPoint grid_cell_of(const VirtualColumnIndex &index, const TextBuffer &text, 
         const auto base = previous_in_line(text, at);
         return base == at ? point_of(cursor.cell, columns) : grid_cell_of(index, text, base);
     }
-    const auto cells = column_advance(value, cursor.column);
+    const auto cells = column_advance(value, cursor.column, text.tab_stop());
     const auto start =
         value == tab_character ? cursor.cell : grid_placed_cell(cursor.cell, cells, columns);
     return point_of(start, columns);

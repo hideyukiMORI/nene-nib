@@ -2,9 +2,9 @@
 // oracle: C:\Program Files\Vim\vim91\vim.exe - VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3
 // 2024 23:53:58)
 
-// wrap-fixtures.json: sha256 2f739746d785829118f06bbb0ed056cca9b7b903606de5f012e4b92f6b6aafd9
+// wrap-fixtures.json: sha256 fbaaf914a099d6be95997435e7a67848c20290d7eb374e8a497fec9515aa9dbc
 
-// measurement: sha256 ab520223eb1fd609ba32ace0933e278848b5d947336e080bb1e687cea523e34e
+// measurement: sha256 3d62e5255ebf24d4935e71e9905a2d96ce41cdf6a8780d9e87778927167e5a5a
 
 // shared oracle: sha256 181562a8bdb08fef6dcea7338aa3c64f9bec3e3b6ea5f3ec2edf9096c16b54db
 
@@ -16,7 +16,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 402> vim_wrap_fixtures{{
+constexpr std::array<VimFixture, 428> vim_wrap_fixtures{{
     {"wrap-top-00",
      "1aaaa\n2bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n3ccccccccc\n4dddddddddddddddddddddddd\n"
      "5eeee\n6ffff\n7gggg\n8hhhh\n9iiii\n10jjj\n11kkk\n12lll",
@@ -4932,5 +4932,194 @@ constexpr std::array<VimFixture, 402> vim_wrap_fixtures{{
      "\n48\n49\n50\n51\n52\n53\n54\n55\n56\n57\n58\n59\n60",
      60, 1, "", "", VimViewportFixture{8, 53, 57, 1, 56, 4, 20, 0}, std::nullopt, std::nullopt,
      "set scrolloff=4"},
+    {"ts4-wrap-gj",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gj",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 23, "", "", VimViewportFixture{8, 1, 1, 4, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
+    {"ts4-wrap-gj-gj-gk",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjgjgk",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 20, "", "", VimViewportFixture{8, 1, 1, 2, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
+    {"ts4-wrap-gdollar",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjg$",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 35, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
+    {"ts4-wrap-gm",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjgm",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 27, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
+    {"ts4-wrap-g-home-j",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjg0j",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     2, 16, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
+    {"ts4-wrap-dgj",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "dgj",
+     "abtuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend", 1, 3,
+     "\tcd\tefghijklmnopqrs", "v", VimViewportFixture{8, 1, 1, 3, 1, 4, 20, 0}, std::nullopt,
+     std::nullopt, "set tabstop=4"},
+    {"ts4-nowrap-gdollar",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "g$",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 18, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 0}, std::nullopt,
+     std::nullopt, "set tabstop=4"},
+    {"ts4-nowrap-zl",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "4zl",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 8, "", "", VimViewportFixture{8, 1, 1, 8, 1, 4, 0, 0, 20, 0, 4}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
+    {"ts4-nowrap-dollar-zs",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "$zs",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 50, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 57}, std::nullopt,
+     std::nullopt, "set tabstop=4"},
+    {"ts2-wrap-gj",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gj",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 23, "", "", VimViewportFixture{8, 1, 1, 4, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=2"},
+    {"ts2-wrap-gj-gj-gk",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjgjgk",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 20, "", "", VimViewportFixture{8, 1, 1, 2, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=2"},
+    {"ts2-wrap-gdollar",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjg$",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 37, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=2"},
+    {"ts2-wrap-gm",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjgm",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 28, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=2"},
+    {"ts2-wrap-g-home-j",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjg0j",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     2, 18, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=2"},
+    {"ts2-wrap-dgj",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "dgj",
+     "abtuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it wraps\tonce more\nend", 1, 3,
+     "\tcd\tefghijklmnopqrs", "v", VimViewportFixture{8, 1, 1, 3, 1, 4, 20, 0}, std::nullopt,
+     std::nullopt, "set tabstop=2"},
+    {"ts2-nowrap-gdollar",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "g$",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 18, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 0}, std::nullopt,
+     std::nullopt, "set tabstop=2"},
+    {"ts2-nowrap-zl",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "4zl",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 8, "", "", VimViewportFixture{8, 1, 1, 8, 1, 4, 0, 0, 20, 0, 4}, std::nullopt, std::nullopt,
+     "set tabstop=2"},
+    {"ts2-nowrap-dollar-zs",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "$zs",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 50, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 53}, std::nullopt,
+     std::nullopt, "set tabstop=2"},
+    {"ts16-wrap-gdollar",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "gjg$",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 14, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=16"},
+    {"ts16-nowrap-zl",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "4zl",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 4, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 4}, std::nullopt, std::nullopt,
+     "set tabstop=16"},
+    {"ts16-nowrap-dollar-zs",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "$zs",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     1, 50, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 97}, std::nullopt,
+     std::nullopt, "set tabstop=16"},
+    {"ts4-wrap-gj-wide", "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz",
+     "gj", "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz", 1, 33, "", "",
+     VimViewportFixture{8, 1, 1, 5, 1, 4, 20, 0}, std::nullopt, std::nullopt, "set tabstop=4"},
+    {"ts4-wrap-gj-gj-wide",
+     "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz", "gjgj",
+     "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz", 1, 50, "", "",
+     VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt, "set tabstop=4"},
+    {"ts4-wrap-dollar-gk-wide",
+     "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz", "$gk",
+     "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz", 1, 49, "", "",
+     VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt, "set tabstop=4"},
+    {"ts4-nowrap-ze-wide", "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz",
+     "$ze", "あ\tい\tうえおかきくけこ\tさしすせそ\tたち\nabcdefghijklmnopqrstuvwxyz", 1, 53, "", "",
+     VimViewportFixture{8, 1, 1, 1, 1, 4, 0, 0, 20, 0, 24}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
+    {"ts4-wrap-caret-onto-the-screen-bottom",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     "L",
+     "ab\tcd\tefghijklmnopqrstuvwx\tyz0123456789ABCDEFGH\tIJ\nsecond\tline\tis\there and it "
+     "wraps\tonce more\nend",
+     3, 1, "", "", VimViewportFixture{8, 1, 1, 1, 1, 4, 20, 0}, std::nullopt, std::nullopt,
+     "set tabstop=4"},
 }};
 } // namespace nenenib::tests

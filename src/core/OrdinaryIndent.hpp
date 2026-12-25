@@ -25,8 +25,9 @@ class TextBuffer;
 // 通常モード（Vim でないモード）の Tab / Shift+Tab / Backspace の字下げ（#2250・ADR 0196 の
 // 2026-12-10 の追補 #2250）。VS Code の TabOperation・ShiftCommand・DeleteOperations.deleteLeft
 // （editor.useTabStops）を、Nib の値に当てて写す。VS Code の tabSize（Tab の表示の幅）は Nib の
-// vim_tab_stop（8 の固定）、indentSize は vim_shift_columns（字下げの幅）、insertSpaces は
-// expand_tab。値は Vim のモードと同じ VimIndent の 1 組（正本は settings.v8）。
+// tab_stop（文書に効く Tab の幅・#2463）、indentSize は
+// vim_shift_columns（字下げの幅）、insertSpaces は expand_tab。値は Vim のモードと同じ VimIndent の
+// 1 組（正本は settings.v8）。
 
 // 選択の掛かる行（VS Code の ShiftCommand と行コメントの切り替え #2150 の共用の 1 本）。選択が
 // 無ければキャレットの行。選択の終わりが 2 行目以降の行頭なら、その行は含めない。
@@ -47,7 +48,7 @@ class TextBuffer;
 // lines の行の字下げを 1 段動かす編集の列（VS Code の ShiftCommand・useTabStops）。上から並べ、
 // range は行頭の字下げの区間（今の本文の座標）。字下げの桁を止まりへ丸めて 1 段動かし
 // （shifted_columns の丸めの 1 本）、作り直しは vim_indent_text の 1 本。止まりの幅は expand_tab
-// なら字下げの幅、そうでなければ Tab の幅（8）で、Tab で字下げなら Tab だけの列になる。
+// なら字下げの幅、そうでなければ Tab の幅で、Tab で字下げなら Tab だけの列になる。
 // shallower は空の行と字下げの無い行を飛ばし、deeper は 2 行以上なら空の行を飛ばす。作り直した後の
 // 文書が limit を超えるなら too_large。
 // 動かす向きと字下げの値の組。

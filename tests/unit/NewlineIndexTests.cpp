@@ -375,7 +375,8 @@ void verify_columns_absent_by_default()
     std::size_t column = 0;
     for (const char byte : text.text_range(Offset{line_begin}, Offset{at}))
     {
-        column += nenenib::core::column_advance(static_cast<unsigned char>(byte), column);
+        column += nenenib::core::column_advance(static_cast<unsigned char>(byte), column,
+                                                text.tab_stop());
     }
     return {column, at - line_begin};
 }

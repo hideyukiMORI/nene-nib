@@ -61,7 +61,9 @@ using core::LineNumber;
 
 [[nodiscard]] std::string retabbed(std::string_view line, bool bang, bool expand_tab)
 {
-    return core::vim_retabbed_line(line, bang, expand_tab).value_or(std::string{"<none>"});
+    return core::vim_retabbed_line(line, bang, expand_tab,
+                                   {core::TabStop::standard(), core::TabStop::standard()})
+        .value_or(std::string{"<none>"});
 }
 
 // Vim の ex_retab の 1 行（D:/NeNeNib/temp/2231-retab/probe.py で Vim 9.1.0004 を実測した形）。
@@ -198,17 +200,20 @@ void verify_retab_command_text()
 {
     expect(retab_of("retab").verb == core::ExLineVerb::retab_lines && !retab_of("ret").bang &&
                retab_of("reta!").bang && retab_of("retab! 8").bang &&
-               retab_of("retab 0").verb == core::ExLineVerb::retab_lines,
-           ":ret :reta :retab read with ! and the Tab width 0 or 8");
+               retab_of("retab 0").verb == core::ExLineVerb::retab_lines &&
+               !retab_of("retab 0").tab_stop.has_value() &&
+               retab_of("retab 4").tab_stop == core::TabStop::of(4) &&
+               retab_of("retab 9999").tab_stop == core::TabStop::of(9999),
+           ":ret :reta :retab read with ! and the new Tab width (0 keeps it)");
     expect(retab_of("re").verb != core::ExLineVerb::retab_lines, ":re is :read, not :retab");
-    expect(retab_fails("retab 4", core::ExFailure::unsupported_argument) &&
-               retab_fails("retab 4,8", core::ExFailure::unsupported_argument) &&
+    expect(retab_fails("retab 4,8", core::ExFailure::unsupported_argument) &&
                retab_fails("retab | echo", core::ExFailure::unsupported_argument),
-           "a Tab width other than 8 and a following command are refused");
+           "a list of Tab widths and a following command are refused");
     expect(retab_fails("retab x", core::ExFailure::invalid_argument) &&
                retab_fails("retab -1", core::ExFailure::invalid_argument) &&
+               retab_fails("retab 10000", core::ExFailure::invalid_argument) &&
                retab_fails("retab 8x", core::ExFailure::invalid_argument),
-           "an argument that is not a number is invalid");
+           "an argument that is not a number up to 9999 is invalid");
 }
 
 [[nodiscard]] std::string message_of(app::EditorController &controller)
@@ -231,9 +236,14 @@ void verify_vim_retab()
     vim_normal(controller, ":set noet<CR>:3retab!<CR>");
     expect(whole_vim_body(controller) == "\tA\n  \tB\n\tC", ":3retab! changes only line 3");
     vim_normal(controller, ":retab 4<CR>");
-    const std::string refused = message_of(controller);
-    expect(whole_vim_body(controller) == "\tA\n  \tB\n\tC" && !refused.empty(),
-           ":retab 4 (a new tabstop) is refused with a message");
+    expect(whole_vim_body(controller) == "\t\tA\n\t\tB\n\t\tC" && message_of(controller).empty(),
+           ":retab 4 rebuilds the same columns with Tabs of 4");
+    vim_normal(controller, ":set ts?<CR>");
+    expect(message_of(controller) == "tabstop=4", ":retab 4 makes the document's tabstop 4");
+    vim_normal(controller, "u:setglobal ts?<CR>");
+    const std::string standard = message_of(controller);
+    expect(whole_vim_body(controller) == "\tA\n  \tB\n\tC" && standard == "tabstop=8",
+           "u takes the text back and the setting stays 8");
     Editing same;
     open_vim_document(same, "\tA");
     vim_normal(same.controller(), ":retab<CR>");

@@ -68,12 +68,14 @@ namespace nenenib::core
 {
 namespace
 {
+using detail::ex_read_indent;
 using detail::ex_trimmed;
 using detail::indent_guide_color_count_option_name;
 using detail::indent_guide_highlight_current_option_name;
 using detail::indent_guide_option;
 using detail::indent_guide_style_option_name;
 using detail::indent_guide_width_option_name;
+using detail::indent_width_refusal;
 using detail::list_eol_option_name;
 using detail::list_option;
 using detail::list_space_option_name;
@@ -83,7 +85,6 @@ using detail::listed_feature_option;
 using detail::number_value;
 using detail::operated;
 using detail::reads_restore_window;
-using detail::shift_width_refusal;
 using detail::switch_message;
 using detail::switch_request;
 using detail::window_option;
@@ -983,8 +984,8 @@ view_option(std::string_view option, const EditorSettings &settings)
 // 無い。ほかの option（`ignorecase` `smartcase` `incsearch` `clipboard` `filetype` `fileformat`、
 // 端末の Vim では `check_redraw` を通らない `guifont`）と Vim に無い Nib だけの option は載せない
 // （Vim 9.1 の実測・`D:/NeNeNib/scripts/20261112/1524/probe.py`）。option ごとに分岐を書かない。
-constexpr std::array<std::string_view, 6> window_setting_names{"wrap",     "relativenumber", "rnu",
-                                                               "hlsearch", "scrolloff",      "so"};
+constexpr std::array<std::string_view, 7> window_setting_names{
+    "wrap", "relativenumber", "rnu", "hlsearch", "scrolloff", "so", detail::tab_stop_option_name};
 
 // `name` `no<name>` `<name>=<値>` のどれか（問いの `?` と値の無い数の名前は呼び手が除く）。
 [[nodiscard]] bool names_window_setting(std::string_view option) noexcept
@@ -999,7 +1000,8 @@ constexpr std::array<std::string_view, 6> window_setting_names{"wrap",     "rela
 // 値を置いたかは答えの欄で見る（同じ値を置き直す `set nornu` も設定を載せるので真）。
 [[nodiscard]] ExResult with_window_recheck(ExResult result, std::string_view option)
 {
-    result.rechecks_window = (result.settings.has_value() || result.highlight.has_value()) &&
+    result.rechecks_window = (result.settings.has_value() || result.highlight.has_value() ||
+                              result.indent.has_value() || result.local_indent.has_value()) &&
                              names_window_setting(option);
     return result;
 }
@@ -1060,7 +1062,7 @@ constexpr std::array<SwitchOption, 51> switch_options{{
     {"magic", "", [](const EditorSettings &, const ExWindowState &) noexcept { return true; },
      false},
     {"expandtab", "et", [](const EditorSettings &, const ExWindowState &window) noexcept
-     { return window.indent.expand_tab; }, true},
+     { return ex_read_indent(window).expand_tab; }, true},
     // 不可視文字の全体と種類・括弧の色分け（ADR 0193 の決定 3・4・#1977・#2093）。
     {feature_cost(EditorFeature::list).name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
@@ -1158,10 +1160,10 @@ constexpr std::array<SwitchOption, 51> switch_options{{
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return feature_enabled(settings, EditorFeature::emmet_svelte); }, true},
     {"shiftround", "sr", [](const EditorSettings &, const ExWindowState &window) noexcept
-     { return window.indent.shift_round; }, true},
+     { return ex_read_indent(window).shift_round; }, true},
     // 'smartindent'（#2194 の段 1・settings.v8 に保存する）。
     {"smartindent", "si", [](const EditorSettings &, const ExWindowState &window) noexcept
-     { return window.indent.smart_indent; }, true},
+     { return ex_read_indent(window).smart_indent; }, true},
     // 窓の位置と大きさを覚えるか（ADR 0199 の決定 10・Vim に無い Nib だけの option）。
     {"restorewindow", "rsw", [](const EditorSettings &, const ExWindowState &window) noexcept
      { return window.restore_window; }, true},
@@ -1228,15 +1230,16 @@ using NumberReader = std::size_t (*)(const EditorSettings &, const ExWindowState
 // 同じ値を置く形だけを受けて何もしない（真偽の表と同じ・#1561）。
 using NumberOption = std::tuple<std::string_view, std::string_view, NumberReader, bool>;
 
-// `:set` の数の option（#1561）。scrolloff と shiftwidth は設定（shiftwidth は settings.v8・ADR
-// 0196）、 tabstop は固定の値（ADR 0045）。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
+// `:set` の数の option（#1561）。scrolloff・shiftwidth（settings.v8・ADR 0196）・tabstop
+// （settings.v9・#2463）は設定。`=` `:` `+=` `-=` `^=` `&` `<` と問いはこの表から引く。
 constexpr std::array<NumberOption, 5> number_options{{
     {"scrolloff", "so", [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return settings.scrolloff; }, true},
     {"shiftwidth", "sw", [](const EditorSettings &, const ExWindowState &window) noexcept
-     { return window.indent.shift_width; }, true},
-    {"tabstop", "ts",
-     [](const EditorSettings &, const ExWindowState &) noexcept { return vim_tab_stop; }, false},
+     { return ex_read_indent(window).shift_width; }, true},
+    {detail::tab_stop_option_name, "ts",
+     [](const EditorSettings &, const ExWindowState &window) noexcept
+     { return ex_read_indent(window).tab_stop.columns(); }, true},
     {indent_guide_color_count_option_name, "",
      [](const EditorSettings &settings, const ExWindowState &) noexcept
      { return std::size_t{settings.indent_guide_color_count}; }, true},
@@ -1503,8 +1506,27 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 5> value_ali
     return text;
 }
 
+// 計算した値を option に置ける値へ。tabstop は 1〜9999 の外なら値なし、scrolloff は上限に畳む。
+// 計算できなかった値（値なし）は値なしのまま。
+[[nodiscard]] std::optional<std::uint64_t> number_placed(const NumberOption &row,
+                                                         std::optional<std::uint64_t> value)
+{
+    if (!value.has_value())
+    {
+        return std::nullopt;
+    }
+    if (std::get<0>(row) == scrolloff_names.front())
+    {
+        return std::min<std::uint64_t>(value.value(), scrolloff_limit);
+    }
+    const bool refused = std::get<0>(row) == detail::tab_stop_option_name &&
+                         !TabStop::of(static_cast<std::size_t>(value.value())).has_value();
+    return refused ? std::nullopt : value;
+}
+
 // 数の option の `=` `+=` `-=` `^=` を `name=<値>` へ（#1561）。値は今の値から計算し、負と範囲の
 // 外は E474 と同じ失敗（Vim の端末は E487・`-es` は負を受けるが窓のある Vim に揃える）。
+// tabstop は 1〜9999 の外も同じ失敗（Vim の E487 と E474）。
 // scrolloff の上限を超える値は上限に畳む（Vim は画面の半分で切り詰めるので振る舞いは同じ）。
 // 数の option の値の形でなければ値なし。
 [[nodiscard]] std::optional<std::expected<std::string, ExEvaluationFailure>>
@@ -1528,14 +1550,12 @@ number_assigned(std::string_view option, const EditorSettings &settings,
     const auto result = value.has_value()
                             ? operated(operating ? operation : '=', current, value.value())
                             : std::nullopt;
-    if (!result.has_value())
+    const auto placed = number_placed(row.value(), result);
+    if (!placed.has_value())
     {
         return std::unexpected(ExFailure::invalid_argument);
     }
-    const bool scrolled = std::get<0>(row.value()) == scrolloff_names.front();
-    return number_text(row.value(), scrolled
-                                        ? std::min<std::uint64_t>(result.value(), scrolloff_limit)
-                                        : result.value());
+    return number_text(row.value(), placed.value());
 }
 
 // `clipboard+=<値>` `clipboard^=<値>` は `clipboard=<値>`（Nib の値は「無名と OS を同期するか」の 1
@@ -1559,8 +1579,9 @@ clipboard_assigned(std::string_view option)
     return std::nullopt;
 }
 
-// `{name}<`（局所の値を大域の値へ戻す・Vim の OPT_LOCAL）。Nib の option は値を 1 つしか持たない
-// ので、今の値を置き直す形へ（#1561）。真偽と数の表に無ければ値なし。
+// `{name}<`（局所の値を大域の値へ戻す・Vim の OPT_LOCAL）。大域の値を置き直す形へ写す（#1561）。
+// 文書ごとの層を持つ字下げの 4 つは設定の既定の値で、`:set x<` は今の文書の上書きを外す（#2463）。
+// ほかの option は値が 1 つなので今の値。真偽と数の表に無ければ値なし。
 [[nodiscard]] std::optional<std::string> local_copy_text(std::string_view option,
                                                          const EditorSettings &settings,
                                                          const ExWindowState &window)
@@ -1570,15 +1591,17 @@ clipboard_assigned(std::string_view option)
         return std::nullopt;
     }
     const std::string_view name = option.substr(0, option.size() - 1);
+    ExWindowState standard = window;
+    standard.set_scope = ExSetScope::standard;
     const auto switched = switch_named(name);
     if (switched.has_value())
     {
-        return switch_text(switched.value(), switch_value(switched.value(), settings, window));
+        return switch_text(switched.value(), switch_value(switched.value(), settings, standard));
     }
     const auto number = number_named(name);
     if (number.has_value())
     {
-        return number_text(number.value(), number_value_of(number.value(), settings, window));
+        return number_text(number.value(), number_value_of(number.value(), settings, standard));
     }
     return std::nullopt;
 }
@@ -1652,7 +1675,7 @@ asked_option(std::string_view option, const EditorSettings &settings, const ExWi
             .value()};
 }
 
-// 値を変えられない行（magic・tabstop・#1561）の置く形。今の値と同じなら受けて
+// 値を変えられない行（magic・#1561）の置く形。今の値と同じなら受けて
 // 何もしない（文言は問いと同じ）、違えば unsupported_argument（後ろの鍵を予期しない状態で流す
 // より、断って再生を打ち切るほうが安全）。表の行でなければ値なし。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
@@ -1748,7 +1771,7 @@ set_option(std::string_view typed, const EditorSettings &settings, const ExWindo
     auto rewritten = rewritten_option(option, settings, window);
     if (rewritten.has_value() && !rewritten.value().has_value())
     {
-        return shift_width_refusal(option, window, rewritten.value().error());
+        return indent_width_refusal(option, window, rewritten.value().error());
     }
     // 窓の決め直し（#1524）は書き換えた後の形で見る（`so&` `hls!` `invwrap` も値を置く・Vim の
     // do_set は反転と既定値でも check_redraw を通る）。
@@ -1876,6 +1899,7 @@ void merge_set_result(ExResult &combined, ExResult next, EditorSettings &setting
     remembered(combined.wrapscan, next.wrapscan, window.wrapscan);
     remembered(combined.joinspaces, next.joinspaces, window.joinspaces);
     remembered(combined.indent, next.indent, window.indent);
+    remembered(combined.local_indent, next.local_indent, window.local_indent);
     remembered(combined.restore_window, next.restore_window, window.restore_window);
     remembered(combined.whichwrap, next.whichwrap, window.whichwrap);
     if (next.display.has_value())

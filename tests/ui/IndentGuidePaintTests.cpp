@@ -125,8 +125,8 @@ void check_alignment(SoftwareTarget &target, std::string_view family, std::strin
         unmeasured("the indent guide needs a DirectWrite body layout and its space width");
         return;
     }
-    const std::size_t cells = nenenib::core::indent_cells(text);
-    const std::size_t column = nenenib::core::indent_cells(text.substr(0, index));
+    const std::size_t cells = nenenib::core::indent_cells(text, request.tab_stop);
+    const std::size_t column = nenenib::core::indent_cells(text.substr(0, index), request.tab_stop);
     const float guide = static_cast<float>(column) * space.value();
     expect(std::abs(guide - expected.value()) < 1.0F,
            "the guide's x (virtual column times the space width) is the character's x");

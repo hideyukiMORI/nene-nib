@@ -60,6 +60,12 @@ using RetabPass = std::pair<std::vector<VimBlockEdit>, std::vector<SavedLine>>;
         std::string(after.substr(head, after.size() - head - tail))};
 }
 
+// 本文の Tab の幅で数え、`:retab N` の N（無ければ同じ幅）で作り直す。
+[[nodiscard]] RetabStops retab_stops(const VimEditorView &view, const ExLinesRequest &request)
+{
+    return {view.text.tab_stop(), request.tab_stop.value_or(view.text.tab_stop())};
+}
+
 // キャレットの行の作り直した後の本文（範囲の外か Vim が置き換えない行なら元のまま）。
 [[nodiscard]] std::string retabbed_caret_line(const VimEditorView &view,
                                               const ExLinesRequest &request, ExLineSpan span)
@@ -70,7 +76,8 @@ using RetabPass = std::pair<std::vector<VimBlockEdit>, std::vector<SavedLine>>;
     {
         return before;
     }
-    auto after = vim_retabbed_line(before, request.bang, view.indent.expand_tab);
+    auto after =
+        vim_retabbed_line(before, request.bang, view.indent.expand_tab, retab_stops(view, request));
     return after.has_value() ? std::move(after).value() : before;
 }
 
@@ -84,7 +91,8 @@ using RetabPass = std::pair<std::vector<VimBlockEdit>, std::vector<SavedLine>>;
     for (std::size_t line = span.first; line <= span.second; ++line)
     {
         const std::string before = text.line_text(LineNumber{line});
-        const auto after = vim_retabbed_line(before, request.bang, view.indent.expand_tab);
+        const auto after = vim_retabbed_line(before, request.bang, view.indent.expand_tab,
+                                             retab_stops(view, request));
         if (!after.has_value())
         {
             continue;
@@ -107,10 +115,11 @@ using RetabPass = std::pair<std::vector<VimBlockEdit>, std::vector<SavedLine>>;
 
 // 作り直した後のキャレット（Vim の ex_retab の最後の coladvance(curswant)・行は変わらない）。欲しい
 // 列が無ければキャレットの描く桁（Tab は最後の桁）。行より右なら行の最後の文字。offset は編集の後
-// の本文の座標。body はキャレットの行の作り直した後の本文。
+// の本文の座標。body はキャレットの行の作り直した後の本文と、その桁を数える Tab の幅。
 [[nodiscard]] Offset retab_caret(const VimState &state, const VimEditorView &view,
-                                 const RetabPass &pass, std::string_view body)
+                                 const RetabPass &pass, std::pair<std::string_view, TabStop> after)
 {
+    const auto [body, stop] = after;
     const TextBuffer &text = view.text;
     const Offset caret = view.selection.caret;
     const LineNumber line = text.line_containing(caret);
@@ -130,7 +139,7 @@ using RetabPass = std::pair<std::vector<VimBlockEdit>, std::vector<SavedLine>>;
     const VirtualColumn wanted = state.wanted_column.has_value()
                                      ? state.wanted_column.value().column
                                      : caret_virtual_column(text, caret);
-    std::size_t byte = at_end ? body.size() : byte_at_column(body, wanted);
+    std::size_t byte = at_end ? body.size() : byte_at_column(body, wanted, stop);
     if (byte >= body.size() && !body.empty())
     {
         byte = vim_character_start(body, Offset{body.size()}).value;
@@ -208,8 +217,9 @@ VimStep ex_retabbed(const VimState &state, const VimEditorView &view, const ExLi
     VimState next = ex_rested(state);
     // Vim の coladvance は curswant を変えない（`$` の後の `:retab` の後の `j` も行末へ）。
     next.wanted_column = state.wanted_column;
+    const std::string body = retabbed_caret_line(view, request, span.value());
     const Offset caret =
-        retab_caret(state, view, pass.value(), retabbed_caret_line(view, request, span.value()));
+        retab_caret(state, view, pass.value(), {body, retab_stops(view, request).second});
     if (pass.value().second.empty())
     {
         return VimStep{std::move(next), VimMoveTo{caret}};

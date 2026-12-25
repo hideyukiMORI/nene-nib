@@ -145,6 +145,7 @@ PrintComposition::compose(const application::PrintJob &job, application::PrintPa
     auto settings = core::default_editor_settings();
     settings.font_family = job.family;
     settings.font_size = job.size;
+    settings.indent.tab_stop = job.tab_stop;
     // 印刷は紙の幅で折り返す（折り返さない印刷は後続・決定 9）。
     settings.wrapping = core::LineWrapping::wrap;
     PrintComposition composition(std::move(settings), paper, job.gutter,
@@ -189,8 +190,14 @@ bool PrintComposition::add_lines(const application::PrintJob &job)
         state = lexed.out;
         auto display = core::display_line(raw);
         const auto starts = utf16_starts(display.text);
-        const auto rows =
-            layouts_->rows(application::TextLayoutRequest{display.text, settings_, geometry});
+        const auto rows = layouts_->rows(application::TextLayoutRequest{display.text,
+                                                                        settings_,
+                                                                        geometry,
+                                                                        core::DisplayForm::text,
+                                                                        {},
+                                                                        {},
+                                                                        std::nullopt,
+                                                                        job.tab_stop});
         if (!rows)
         {
             return false;

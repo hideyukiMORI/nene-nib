@@ -114,7 +114,7 @@ By default, indent guides use a different color for each level (rainbow colors),
 | **Highlight Caret Level** | **On**, **Off** | `:set indentguidehighlightcurrent`, `:set noindentguidehighlightcurrent` |
 | **Indent Width** (the width of each indent guide level) | 2, 4, 8 (default: 4) | `:set indentguidewidth=2` and so on |
 
-**Indent Width** is how many characters apart the indent guide lines are drawn. It is used when Nib cannot work out the width from the indentation of the opened document. The value is used only to place the indent guide lines. It is separate from the indentation of the text itself (always tab characters, 8 characters wide; see the [Vim editing](03-vim.md) chapter), and changing this value does not change the indentation of the text.
+**Indent Width** is how many characters apart the indent guide lines are drawn. It is used when Nib cannot work out the width from the indentation of the opened document. The value is used only to place the indent guide lines. It is separate from the indentation of the text itself (set by **Editing Indent Width**, **Indent: Spaces / Tabs** and **Tab Width** in **Settings**; see the [Vim editing](03-vim.md) chapter), and changing this value does not change the indentation of the text.
 
 ## Show the minimap
 

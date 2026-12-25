@@ -209,7 +209,8 @@ void verify_indent_window_limit()
            "a giant line of spaces answers the indent cut at the window's limit");
     const auto tabs = buffer_of(std::string(long_run, '\t') + "z");
     expect(core::line_indent_cells(tabs, core::LineNumber{1}) ==
-               std::optional<std::size_t>{core::indent_guess_bytes * core::vim_tab_stop},
+               std::optional<std::size_t>{core::indent_guess_bytes *
+                                          core::TabStop::standard().columns()},
            "the cut counts the Tabs inside the limit");
     const auto under = buffer_of(std::string(core::indent_guess_bytes - 1, ' ') + "z");
     expect(core::line_indent_cells(under, core::LineNumber{1}) ==

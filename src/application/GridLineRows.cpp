@@ -37,13 +37,15 @@ constexpr std::string_view space = " ";
 }
 
 // 変換中の文字列の code point ごとの始まりの升（origin から・末尾は升の和）。
-[[nodiscard]] std::vector<std::size_t> composition_starts(std::string_view utf8, std::size_t origin)
+[[nodiscard]] std::vector<std::size_t> composition_starts(std::string_view utf8, std::size_t origin,
+                                                          core::TabStop stop)
 {
     std::vector<std::size_t> starts{origin};
     for (std::size_t byte = 0; byte < utf8.size();)
     {
-        starts.push_back(starts.back() +
-                         core::column_advance(core::code_point_at(utf8, core::Offset{byte}), 0));
+        starts.push_back(
+            starts.back() +
+            core::column_advance(core::code_point_at(utf8, core::Offset{byte}), 0, stop));
         byte = core::next_code_point(utf8, core::Offset{byte}).value;
     }
     return starts;
@@ -193,7 +195,7 @@ void GridLineRows::walk()
 // 1 文字を升に置く。送りの空き（grid_placed_cell が次の画面行へ送った分）は空白で埋める。
 void GridLineRows::step(core::Offset at, char32_t value, std::string_view drawn)
 {
-    const auto advance = core::column_advance(value, column_);
+    const auto advance = core::column_advance(value, column_, source_.state.text().tab_stop());
     const auto start =
         value == tab_character ? cell_ : core::grid_placed_cell(cell_, advance, columns_);
     if (advance > 0 && start >= source_.end_row * columns_)
@@ -416,7 +418,7 @@ void GridLineRows::compose()
     const auto &composition = composed.value();
     const auto point = source_.caret;
     auto &row = rows_.at(point.row - source_.first_row);
-    const auto inserted = composition_starts(composition.utf8, point.cell);
+    const auto inserted = composition_starts(composition.utf8, point.cell, state.text().tab_stop());
     const auto cells = inserted.back() - point.cell;
     const auto first = insertion_of(row.starts, point.cell);
     const auto position = static_cast<std::size_t>(std::distance(row.starts.begin(), first));

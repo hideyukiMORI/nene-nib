@@ -53,13 +53,13 @@ namespace nenenib::application
 {
 namespace
 {
-// `FormattingOptions`。Vim の字下げの値（窓の記憶・#2088・ADR 0196 の段 1）を渡す。insertSpaces は
-// expandtab、tabSize は expandtab なら 1 段の桁（shiftwidth・0 なら tabstop）、そうでなければ
-// tabstop （Tab の見た目の幅・今は 8 固定）。
+// `FormattingOptions`。文書に効く字下げの値（EditorState::vim_indent・ADR
+// 0196）を渡す。insertSpaces は expandtab、tabSize は expandtab なら 1 段の桁（shiftwidth・0 なら
+// tabstop）、そうでなければ tabstop（Tab の見た目の幅・#2463）。
 [[nodiscard]] core::JsonValue formatting_options(const core::VimIndent &indent)
 {
     const std::size_t size =
-        indent.expand_tab ? core::vim_shift_columns(indent) : core::vim_tab_stop;
+        indent.expand_tab ? core::vim_shift_columns(indent) : indent.tab_stop.columns();
     core::JsonObject options;
     options.emplace_back("tabSize",
                          core::JsonValue{core::json_integer(static_cast<std::int64_t>(size))});

@@ -170,6 +170,8 @@ void verify_ex_line_places();
 void verify_ex_sort();
 // RetabTests.cpp（#2231・字下げを Tab ⇔ 空白に作り直す・`:retab`）
 void verify_retab_scope();
+// TabStopTests.cpp（#2463・Tab の幅と字下げの文書ごとの層）
+void verify_tab_stop_scope();
 // BlockPanesTests.cpp（#2243・2 枠で行をまたぐ編集のもう 1 つの枠）
 void verify_block_panes_scope();
 // OrdinaryIndentTests.cpp（#2250・通常モードの Tab / Shift+Tab / Backspace の字下げ）

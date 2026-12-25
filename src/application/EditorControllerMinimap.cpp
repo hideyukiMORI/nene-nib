@@ -92,7 +92,8 @@ void EditorController::add_minimap(EditorFrame &result)
     const auto &text = state_.text();
     const core::Language language = state_.language();
     const MinimapSource source{state_.autosave_ids().at(state_.active_tab()), language,
-                               state_.syntax_enabled() && core::has_lexer(language)};
+                               state_.syntax_enabled() && core::has_lexer(language),
+                               text.tab_stop()};
     const std::size_t rows =
         core::minimap_layout(core::LayoutRect{0, 0, window_width_, window_height_},
                              view_geometry_.dpi, font_size(), true)

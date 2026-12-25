@@ -89,7 +89,8 @@ void vote_pair(IndentVotes &votes, std::pair<std::size_t, char> previous,
         {
             continue;
         }
-        const std::pair<std::size_t, char> current{indent_cells(line), line.front()};
+        const std::pair<std::size_t, char> current{indent_cells(line, TabStop::standard()),
+                                                   line.front()};
         votes.at(tab_votes) += current.second == '\t' ? 1U : 0U;
         if (previous.has_value())
         {
@@ -201,7 +202,7 @@ constexpr std::size_t rainbow_limit = 6;
 }
 } // namespace
 
-std::size_t indent_cells(std::string_view line) noexcept
+std::size_t indent_cells(std::string_view line, TabStop stop) noexcept
 {
     std::size_t cells = 0;
     for (const char unit : line)
@@ -210,7 +211,7 @@ std::size_t indent_cells(std::string_view line) noexcept
         {
             break;
         }
-        cells = unit == '\t' ? cells + vim_tab_stop - (cells % vim_tab_stop) : cells + 1;
+        cells += unit == '\t' ? stop.advance(cells) : 1;
     }
     return cells;
 }
@@ -246,7 +247,8 @@ std::optional<std::size_t> line_indent_cells(const TextBuffer &text, LineNumber 
             break;
         }
     }
-    return whole && blank_indent_line(piece) ? std::nullopt : std::optional{indent_cells(piece)};
+    return whole && blank_indent_line(piece) ? std::nullopt
+                                             : std::optional{indent_cells(piece, text.tab_stop())};
 }
 
 std::optional<IndentUnit> guessed_indent_unit(std::string_view head) noexcept
@@ -278,7 +280,7 @@ std::optional<IndentUnit> guessed_indent_unit(const TextBuffer &text)
     return guessed_indent_unit(std::string_view(head).substr(0, whole_code_points(head)));
 }
 
-std::size_t indent_unit_cells(IndentUnit unit) noexcept
+std::size_t indent_unit_cells(IndentUnit unit, TabStop stop) noexcept
 {
     switch (unit)
     {
@@ -289,7 +291,7 @@ std::size_t indent_unit_cells(IndentUnit unit) noexcept
     case IndentUnit::eight:
         return 8;
     case IndentUnit::tab:
-        return vim_tab_stop;
+        return stop.columns();
     }
     std::unreachable();
 }
@@ -314,9 +316,10 @@ std::uint8_t indent_guide_width_stepped(std::uint8_t width, bool forward) noexce
     return width <= narrowest ? narrowest : static_cast<std::uint8_t>(width / 2);
 }
 
-std::size_t indent_guide_step(std::optional<IndentUnit> guessed, std::uint8_t width) noexcept
+std::size_t indent_guide_step(std::optional<IndentUnit> guessed, TabStop stop,
+                              std::uint8_t width) noexcept
 {
-    return guessed.has_value() ? indent_unit_cells(guessed.value()) : std::size_t{width};
+    return guessed.has_value() ? indent_unit_cells(guessed.value(), stop) : std::size_t{width};
 }
 
 std::optional<std::uint8_t> indent_guide_color_count_of(std::string_view text) noexcept

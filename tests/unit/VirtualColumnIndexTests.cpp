@@ -40,20 +40,21 @@ void verify_against_lines(const TextBuffer &text, const VirtualColumnIndex &inde
         const auto content = text.line_text(line);
         const auto start = text.line_start(line).value;
         bool columns = index.virtual_column_at(text, Offset{start + content.size()}) ==
-                       column_of(content, content.size()).value - 1;
+                       column_of(content, content.size(), text.tab_stop()).value - 1;
         for (std::size_t at = 0; at < content.size();
              at = core::next_code_point(content, Offset{at}).value)
         {
             columns = columns && index.virtual_column_at(text, Offset{start + at}) ==
-                                     column_of(content, at).value - 1;
+                                     column_of(content, at, text.tab_stop()).value - 1;
         }
         expect(columns, name);
-        const auto width = column_of(content, content.size()).value - 1;
+        const auto width = column_of(content, content.size(), text.tab_stop()).value - 1;
         bool reverse = true;
         for (std::size_t column = 0; column <= width + 2; ++column)
         {
             reverse = reverse && index.byte_at_virtual_column(text, line, column).value ==
-                                     start + byte_at_column(content, VirtualColumn{column + 1});
+                                     start + byte_at_column(content, VirtualColumn{column + 1},
+                                                            text.tab_stop());
         }
         expect(reverse, name);
     }
@@ -80,6 +81,18 @@ void verify_virtual_column_table()
         const auto buffer = buffer_of(text);
         const auto index = VirtualColumnIndex::from_text(buffer);
         verify_against_lines(buffer, index, "the index agrees with the line columns");
+        // Tab の幅の境の値（#2463）。持っている索引は with_tab_stop
+        // が作り直し、別に作った索引と同じ。
+        for (const std::size_t columns : {1UL, 2UL, 4UL, 16UL, 17UL, 9999UL})
+        {
+            const auto wide = buffer.with_virtual_columns().with_tab_stop(
+                core::TabStop::of(columns).value_or(core::TabStop::standard()));
+            const auto &kept = wide.virtual_columns();
+            expect(kept.has_value() && wide.tab_stop().columns() == columns,
+                   "an indexed text keeps its index when the tab width changes");
+            verify_against_lines(wide, VirtualColumnIndex::from_text(wide),
+                                 "the index agrees with the line columns at any tab width");
+        }
     }
     const auto tabs = buffer_of("a\tb\xe6\x97\xa5\t");
     const auto index = VirtualColumnIndex::from_text(tabs);
@@ -139,7 +152,8 @@ void verify_virtual_column_table()
     for (std::size_t at = 0; at < content.size();
          at = core::next_code_point(content, Offset{at}).value)
     {
-        const auto advance = column_advance(core::code_point_at(content, Offset{at}), column);
+        const auto advance =
+            column_advance(core::code_point_at(content, Offset{at}), column, text.tab_stop());
         const Offset here{start + at};
         if (sampled_at(start, at))
         {

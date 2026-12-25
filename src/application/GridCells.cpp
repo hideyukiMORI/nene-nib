@@ -27,9 +27,10 @@ constexpr std::size_t unreachable_cell = std::numeric_limits<std::size_t>::max()
 }
 
 // 1 文字を置いて state を進め、その文字が始まる升を返す。送りは格子の 1 本（grid_placed_cell）。
-std::size_t placed(core::VirtualColumnCursor &state, char32_t value, std::size_t columns) noexcept
+std::size_t placed(core::VirtualColumnCursor &state, char32_t value, std::size_t columns,
+                   core::TabStop stop) noexcept
 {
-    const auto advance = core::column_advance(value, state.column);
+    const auto advance = core::column_advance(value, state.column, stop);
     const auto start =
         value == tab_character ? state.cell : core::grid_placed_cell(state.cell, advance, columns);
     state.column += advance;
@@ -167,7 +168,7 @@ std::optional<std::size_t> GridCells::reached(core::OffsetRange range, std::size
     const bool whole = range.begin.value == part.start && length == part.bytes;
     if (whole && !part.wide && !part.resets)
     {
-        const auto end = core::chunk_end(part);
+        const auto end = core::chunk_end(part, text_.tab_stop());
         const auto cells = end.column - part.column;
         if (target >= state.cell + cells)
         {
@@ -205,8 +206,8 @@ std::optional<std::size_t> GridCells::walked(core::OffsetRange range,
     for (std::size_t inside = 0; inside < bytes.size();
          inside = core::next_code_point(bytes, core::Offset{inside}).value)
     {
-        const auto start =
-            placed(state, core::code_point_at(bytes, core::Offset{inside}), columns_);
+        const auto start = placed(state, core::code_point_at(bytes, core::Offset{inside}), columns_,
+                                  text_.tab_stop());
         if (state.cell > start && target < state.cell)
         {
             return range.begin.value + inside;
@@ -267,7 +268,7 @@ core::GridPoint GridCells::point_of(core::LineNumber line, core::Offset at)
         const auto base = previous_in_line(line, at);
         return base == at ? point_at(cursor.cell, columns_) : point_of(line, base);
     }
-    const auto cells = core::column_advance(value, cursor.column);
+    const auto cells = core::column_advance(value, cursor.column, text_.tab_stop());
     const auto start =
         value == tab_character ? cursor.cell : core::grid_placed_cell(cursor.cell, cells, columns_);
     return point_at(start, columns_);

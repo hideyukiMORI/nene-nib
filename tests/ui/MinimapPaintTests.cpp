@@ -434,7 +434,8 @@ void edit_randomly(application::MinimapCache &cache, core::TextBuffer &text, Ran
                                                         core::LineNumber first_visible,
                                                         std::size_t panel_rows)
 {
-    const application::MinimapSource source{application::AutosaveId{1}, core::Language::cpp, true};
+    const application::MinimapSource source{application::AutosaveId{1}, core::Language::cpp, true,
+                                            core::TabStop::standard()};
     const std::size_t total = text.line_count();
     const auto top = core::minimap_top(first_visible, 30, total, panel_rows);
     const auto window = core::minimap_window(cache.window_of(source), top, panel_rows, total);

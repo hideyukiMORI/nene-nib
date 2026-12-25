@@ -287,18 +287,18 @@ void verify_settings_failures()
 void verify_v9_values_carried()
 {
     auto settings = core::default_editor_settings();
-    settings.tab_stop = 3;
+    settings.indent.tab_stop = core::TabStop::of(3).value_or(core::TabStop::standard());
     settings.vim_keys = core::VimKeysChoice::windows;
     const auto font =
         core::evaluate_ex("set guifont=MS Gothic:h18", settings, Appearance::dark).value();
     const auto changed = font.settings.value_or(core::default_editor_settings());
-    expect(font.settings.has_value() && changed.tab_stop == 3 &&
+    expect(font.settings.has_value() && changed.indent.tab_stop.columns() == 3 &&
                changed.vim_keys == core::VimKeysChoice::windows,
            "another setting keeps tabstop and vim_keys");
     auto asked = settings;
     asked.vim_keys = core::VimKeysChoice::ask;
     auto wider = settings;
-    wider.tab_stop = 4;
+    wider.indent.tab_stop = core::TabStop::of(4).value_or(core::TabStop::standard());
     expect(!core::same_settings(settings, asked) && !core::same_settings(settings, wider) &&
                !core::affects_look(settings, asked),
            "the v9 values count as changes and the answer alone draws nothing new");
@@ -2678,7 +2678,7 @@ void verify_ex_set_fixed_options()
         expect(kept.has_value() && !carries_settings(kept) && message_of(kept) == message,
                (std::string(text) + " is accepted without changing anything").c_str());
     }
-    for (const auto text : {"set nomagic", "set ts=2", "set ts+=1"})
+    for (const auto text : {"set nomagic", "set magic!", "set invmagic"})
     {
         const auto refused = core::evaluate_ex(text, defaults, Appearance::dark);
         expect(!refused.has_value() && std::holds_alternative<core::ExFailure>(refused.error()) &&

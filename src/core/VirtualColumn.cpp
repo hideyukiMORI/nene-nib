@@ -61,33 +61,35 @@ constexpr auto bmp_widths = bmp_width_index();
 }
 
 // 桁 `column`（1 始まり）に置いた 1 文字が伸ばす桁の数。Tab だけが今いる桁に依る。
-[[nodiscard]] std::size_t advance_of(char32_t value, std::size_t column) noexcept
+[[nodiscard]] std::size_t advance_of(char32_t value, std::size_t column, TabStop stop) noexcept
 {
-    return column_advance(value, column - 1);
+    return column_advance(value, column - 1, stop);
 }
 
 // 行頭から `byte` の文字までの桁（1 始まり）＝その文字が占める最初の桁。
-[[nodiscard]] std::size_t column_before(std::string_view line, std::size_t byte) noexcept
+[[nodiscard]] std::size_t column_before(std::string_view line, std::size_t byte,
+                                        TabStop stop) noexcept
 {
     std::size_t column = 1;
     std::size_t at = 0;
     while (at < byte && at < line.size())
     {
-        column += advance_of(code_point_at(line, Offset{at}), column);
+        column += advance_of(code_point_at(line, Offset{at}), column, stop);
         at = next_code_point(line, Offset{at}).value;
     }
     return column;
 }
 
 // `byte` の文字が占める最後の桁。桁を増やさない文字は最初の桁と同じ。
-[[nodiscard]] std::size_t column_through(std::string_view line, std::size_t byte) noexcept
+[[nodiscard]] std::size_t column_through(std::string_view line, std::size_t byte,
+                                         TabStop stop) noexcept
 {
-    const std::size_t column = column_before(line, byte);
+    const std::size_t column = column_before(line, byte, stop);
     if (byte >= line.size())
     {
         return column;
     }
-    const std::size_t advance = advance_of(code_point_at(line, Offset{byte}), column);
+    const std::size_t advance = advance_of(code_point_at(line, Offset{byte}), column, stop);
     return advance == 0 ? column : column + advance - 1;
 }
 
@@ -126,18 +128,18 @@ DisplayWidth display_width(char32_t value) noexcept
     return DisplayWidth::single;
 }
 
-std::size_t column_advance(char32_t value, std::size_t column) noexcept
+std::size_t column_advance(char32_t value, std::size_t column, TabStop stop) noexcept
 {
     if (value == tab_character)
     {
-        return vim_tab_stop - (column % vim_tab_stop);
+        return stop.advance(column);
     }
     return cells_of(display_width(value));
 }
 
-std::size_t virtual_width(std::string_view text) noexcept
+std::size_t virtual_width(std::string_view text, TabStop stop) noexcept
 {
-    return column_before(text, text.size()) - 1;
+    return column_before(text, text.size(), stop) - 1;
 }
 
 std::size_t line_virtual_width(const TextBuffer &text, LineNumber line)
@@ -146,7 +148,7 @@ std::size_t line_virtual_width(const TextBuffer &text, LineNumber line)
     {
         return text.virtual_columns().value().get().virtual_column_at(text, text.line_end(line));
     }
-    return virtual_width(text.line_text(line));
+    return virtual_width(text.line_text(line), text.tab_stop());
 }
 
 std::size_t virtual_columns_before(const TextBuffer &text, Offset at)
@@ -155,29 +157,30 @@ std::size_t virtual_columns_before(const TextBuffer &text, Offset at)
     {
         return text.virtual_columns().value().get().virtual_column_at(text, at);
     }
-    return virtual_width(text.text_range(text.line_start(text.line_containing(at)), at));
+    return virtual_width(text.text_range(text.line_start(text.line_containing(at)), at),
+                         text.tab_stop());
 }
 
-VirtualColumn column_of(std::string_view line, std::size_t byte) noexcept
+VirtualColumn column_of(std::string_view line, std::size_t byte, TabStop stop) noexcept
 {
-    return VirtualColumn{column_before(line, byte)};
+    return VirtualColumn{column_before(line, byte, stop)};
 }
 
-VirtualColumn column_end_of(std::string_view line, std::size_t byte) noexcept
+VirtualColumn column_end_of(std::string_view line, std::size_t byte, TabStop stop) noexcept
 {
-    return VirtualColumn{column_through(line, byte)};
+    return VirtualColumn{column_through(line, byte, stop)};
 }
 
 // 行がその桁より短ければ行の内容の終わり（Vim が NUL を置く桁）で、`Column` で数えていたときの
 // offset_of と同じ止まり方をする。NORMAL でそこから 1 文字ぶん戻すのも、VISUAL で改行まで選ぶのも
 // 呼ぶ側の仕事（ADR 0018 の決定 6）。
-std::size_t byte_at_column(std::string_view line, VirtualColumn column) noexcept
+std::size_t byte_at_column(std::string_view line, VirtualColumn column, TabStop stop) noexcept
 {
     std::size_t at = 0;
     std::size_t current = 1;
     while (at < line.size())
     {
-        const std::size_t advance = advance_of(code_point_at(line, Offset{at}), current);
+        const std::size_t advance = advance_of(code_point_at(line, Offset{at}), current, stop);
         if (advance != 0 && column.value < current + advance)
         {
             return at;
@@ -195,7 +198,7 @@ VirtualColumn virtual_column(const TextBuffer &text, Offset at)
         return VirtualColumn{indexed.value()};
     }
     const auto [line, byte] = line_and_byte(text, at);
-    return column_of(line, byte);
+    return column_of(line, byte, text.tab_stop());
 }
 
 VirtualColumn virtual_column_end(const TextBuffer &text, Offset at)
@@ -212,11 +215,12 @@ VirtualColumn virtual_column_end(const TextBuffer &text, Offset at)
         }
         const std::string head =
             text.text_range(at, Offset{std::min(at.value + longest_code_point_bytes, end.value)});
-        const std::size_t advance = advance_of(code_point_at(head, Offset{0}), column);
+        const std::size_t advance =
+            advance_of(code_point_at(head, Offset{0}), column, text.tab_stop());
         return VirtualColumn{advance == 0 ? column : column + advance - 1};
     }
     const auto [line, byte] = line_and_byte(text, at);
-    return column_end_of(line, byte);
+    return column_end_of(line, byte, text.tab_stop());
 }
 
 VirtualColumn caret_virtual_column(const TextBuffer &text, Offset at)
@@ -227,12 +231,12 @@ VirtualColumn caret_virtual_column(const TextBuffer &text, Offset at)
         const bool on_tab = at.value < text.line_end(line).value &&
                             text.text_range(at, Offset{at.value + 1}) == "	";
         const std::size_t column = indexed.value();
-        return VirtualColumn{on_tab ? column + column_advance(tab_character, column - 1) - 1
-                                    : column};
+        return VirtualColumn{on_tab ? column + text.tab_stop().advance(column - 1) - 1 : column};
     }
     const auto [line, byte] = line_and_byte(text, at);
     const bool on_tab = byte < line.size() && code_point_at(line, Offset{byte}) == tab_character;
-    return VirtualColumn{on_tab ? column_through(line, byte) : column_before(line, byte)};
+    return VirtualColumn{on_tab ? column_through(line, byte, text.tab_stop())
+                                : column_before(line, byte, text.tab_stop())};
 }
 
 Offset offset_at_virtual_column(const TextBuffer &text, LineNumber line, VirtualColumn column)
@@ -243,6 +247,7 @@ Offset offset_at_virtual_column(const TextBuffer &text, LineNumber line, Virtual
         return text.virtual_columns().value().get().byte_at_virtual_column(
             text, line, std::max<std::size_t>(column.value, 1) - 1);
     }
-    return Offset{text.line_start(line).value + byte_at_column(text.line_text(line), column)};
+    return Offset{text.line_start(line).value +
+                  byte_at_column(text.line_text(line), column, text.tab_stop())};
 }
 } // namespace nenenib::core

@@ -215,8 +215,8 @@ While a macro is being recorded, something like `recording @a` appears to the ri
 | Repeat a substitution | `:&` `:&&` `:~`, `&` `g&` in NORMAL |
 | Delete or copy lines | `:[range]d` `:[range]y` |
 | Move, copy, join, indent or put lines | *new in 1.4.0* `:[range]m {line}` `:[range]t {line}` (`:co`) `:[range]j[!] [count]` `:[range]> [count]` `:[range]< [count]` (`:>>` for two steps) `:[line]pu[!] [register]` |
-| Rebuild indentation and runs of blanks with Tabs or spaces | *new in 1.4.0* `:[range]ret[ab][!]` (the whole text without a range; spaces with `expandtab`, Tabs otherwise. The Tab width stays 8, so `:retab` takes no number other than 8) |
-| Align lines | *new in 1.5.0* `:[range]ce [width]` (center) `:[range]ri [width]` (right) `:[range]le [indent]` (left). The width is 80 when none is given. The indent follows `expandtab`, and the Tab width is 8 |
+| Rebuild indentation and runs of blanks with Tabs or spaces | *new in 1.4.0* `:[range]ret[ab][!]` (the whole text without a range; spaces with `expandtab`, Tabs otherwise. *New in 1.5.0*: with a number, such as `:retab 4`, the blanks are rebuilt for Tabs 4 columns wide without moving the text on screen, and the Tab width of that file becomes 4) |
+| Align lines | *new in 1.5.0* `:[range]ce [width]` (center) `:[range]ri [width]` (right) `:[range]le [indent]` (left). The width is 80 when none is given. The indent follows `expandtab` and `tabstop` |
 | Sort lines | *new in 1.5.0* `:[range]sor[t][!] [i] [u] [n\|x\|o\|b\|f] [/pattern/] [r]` (the whole text without a range; `!` reverses, `i` ignores case, `u` keeps one of equal lines, `n` `x` `o` `b` `f` sort on the decimal, hex, octal, binary or float number in the line, `/pattern/` compares what follows the match and `r` compares the match itself) |
 | Read in another file | *new in 1.5.0* `:[line]r {file}` (below the line, `:0r` above the first line. The line breaks follow the current document) |
 | Lines that match or do not match a pattern | `:g/find/d` `:v/find/d` `:g/find/s//replace/`, *new in 1.4.0* `:g/find/m0` `:g/find/t.` `:g/find/j` `:g/find/>` and the like |
@@ -294,7 +294,8 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 | `relativenumber` | Show line numbers as the distance from the caret line | Off |
 | `scrolloff=` | The number of lines to keep above and below the caret | 0 |
 | `autoindent` | Give the next line the same indent when you start a new line | Off |
-| `shiftwidth=` (`sw`) | How many columns `>` and `<` move an indent (`0` uses the tab width, 8) | 8 |
+| `shiftwidth=` (`sw`) | How many columns `>` and `<` move an indent (`0` follows `tabstop`) | 8 |
+| `tabstop=` (`ts`) | *new in 1.5.0* The width of a tab character (1 to 9999), used on screen in both modes and to count columns | 8 |
 | `expandtab` (`et`) | Write the indents of `>` `<`, `autoindent`, `smartindent` and `Ctrl+T` `Ctrl+D` in INSERT with spaces instead of tab characters | Off |
 | `shiftround` (`sr`) | Round the indent to a multiple of `shiftwidth` with `>` and `<` | Off |
 | `smartindent` (`si`) | Indent new lines in the C style after `{`, for `}` and for `#` lines | Off |
@@ -347,7 +348,7 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 
 ### Settings whose values cannot be changed
 
-In Nib, a tab character is always 8 columns wide. `:set` accepts values that are the same as the current ones (`ts=8` `magic`), but rejects different values (such as `ts=4` `nomagic`). `:set all&` is also rejected. A rejected line stops a macro or a `.` repeat at that point.
+`:set` accepts values that are the same as the current ones (`magic`), but rejects different values (such as `nomagic`). `:set all&` is also rejected. A rejected line stops a macro or a `.` repeat at that point.
 
 *new in 1.5.0* `:set` knows every option name Vim has. Options that do nothing in NeNe Nib are accepted with a one-line notice instead of being rejected (no beep, and macros keep running; the form of the value and the values you can choose are still checked as in Vim).
 
@@ -360,6 +361,10 @@ In Nib, a tab character is always 8 columns wide. `:set` accepts values that are
 `whichwrap` is changed the same way as in Vim (for example `:set ww+=h,l,<,>,[,]` lets the arrows and `h` `l` cross lines). It is saved in the settings file, and Nib starts with `b,s` the first time (*new in 1.4.0*; if the settings file cannot be saved, the command is refused and the value does not change). As in Vim, the `h` and `l` flags also apply to `X` (`dh`) and to `x` `s` `<Del>` (`dl` `cl`). A flag Nib cannot place is reported as `E539: Illegal character`, without the character and the typed form that Vim adds (`<z>: ww=b,z`).
 
 `shiftwidth`, `expandtab` and `shiftround` can be changed (for example `:set sw=4 et`), and they apply to `>` `<` (lines, VISUAL and blocks) and to the indent that `autoindent` gives a new line. They are saved in the settings file, and Nib starts with `sw=8` `noet` `nosr` the first time (*new in 1.4.0*; if the settings file cannot be saved, the command is refused and the value does not change). **Editing Indent Width** and **Indent: Spaces / Tabs** in **Settings** change the same values. `softtabstop` (`sts`; `0` at first, a negative value follows `shiftwidth`) can be changed and is saved too. In INSERT the `Tab` key types a tab character with `noexpandtab` and `sts=0`, fills spaces to the next stop with `expandtab`, and stops every `sts` columns when `sts` is not `0` (with `noexpandtab` the spaces fold into tab characters). When `sts` is not `0`, `Backspace` deletes a tab character, or spaces you did not just type in this insert, back to the previous `sts` stop, as in Vim (*new in 1.4.0*). As in Vim, `Ctrl+T` `Ctrl+D` in INSERT always round the indent to a multiple of `shiftwidth`, whatever `shiftround` says. `smartindent` is saved too: Nib starts with `nosi` the first time. Its `cinwords` stay at Vim's default (`if,else,while,do,for,switch`) and cannot be changed.
+
+*New in 1.5.0*: `tabstop` (`ts`) changes the width of a tab character. The same value is used on screen, for the columns of `j` `k` and blocks, for `>` `<`, for the INSERT `Tab` key and for `:retab`, and in Basic mode too. Numbers outside 1 to 9999 are refused; as in Vim, the width is 8 after such a refusal.
+
+*New in 1.5.0*: use `:setlocal` to change one file only (for example `:setlocal ts=4 sw=4`; it works for `tabstop`, `shiftwidth`, `expandtab` and `softtabstop`). A `:setlocal` value is not saved and lasts until you close the tab of that file. `:set` changes and saves the value in the settings, and takes off the `:setlocal` value of the current file. Other files where you have not used `:setlocal` follow the new `:set` value. `:setglobal` changes only the value in the settings. `:setlocal ts<` copies the value in the settings to the current file.
 
 ### Other differences
 

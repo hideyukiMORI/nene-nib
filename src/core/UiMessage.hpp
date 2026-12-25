@@ -852,10 +852,13 @@ enum class UiMessage : std::uint16_t
     // 同じファイルを別の綴りで開いた（#2352・ADR 0056 の 2026-12-18 の追補・{0} は既に開いている
     // タブの経路）。
     notice_same_file_open,
+    // 設定の面の「Tab の幅」の行（#2463・settings.v9 の `tabstop`）。
+    settings_tab_stop_name,
+    settings_tab_stop_description,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_same_file_open) + 1U;
+    std::to_underlying(UiMessage::settings_tab_stop_description) + 1U;
 } // namespace nenenib::core

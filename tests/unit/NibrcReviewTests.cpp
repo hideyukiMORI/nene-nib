@@ -86,8 +86,9 @@ void verify_fixed_values()
     }
     expect(overlay_of("set magic so=3").settings.scrolloff == 3,
            "review B: 同じ行のほかの引数は置く");
-    expect(first_problem("set nomagic").has_value() && first_problem("set ts=4").has_value(),
-           "review B: 違う値は評価の答えのまま誤り");
+    expect(first_problem("set nomagic").has_value() && !first_problem("set ts=4").has_value() &&
+               overlay_of("set ts=4").settings.indent.tab_stop.columns() == 4,
+           "review B: magic の違う値は誤りのまま・tabstop は重ねる（#2463）");
     constexpr std::array<std::string_view, 4> questions{"set sw", "set so=3 so?", "set wrap?",
                                                         "set wrap so"};
     for (const std::string_view line : questions)

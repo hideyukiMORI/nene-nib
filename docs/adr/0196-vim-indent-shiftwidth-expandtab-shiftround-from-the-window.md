@@ -176,3 +176,25 @@ hide の決め（2026-12-10 夜・Issue #2250）: 通常モード（Vim でな�
 5. **今のまま**: 変換中（IME）と格子表示（巨大な行の文書で「はい」と答えた形）の 2 つだけは Tab / Shift+Tab が今までの Tab の 1 文字、Backspace が 1 文字消し（`keeps_plain_indent_keys`）。巨大な行の問いに「いいえ」と答えた文書（折り返さず窓で見せる形）は新しい形で動く。どの道も行を全部は写さない: 行頭の字下げは `leading_indent` が 4 KiB の窓で読んで最初の字下げでない字で止まり、Tab の桁は行頭からキャレットまでだけ（`virtual_columns_before`・索引を持つ本文は索引から引く・Vim の INSERT の Tab と共用の 1 本）、Backspace は直前の 1 バイトが空白か Tab でなければ字下げを読まない。行の全体が空白の巨大な行だけは字下げとして行の全体を読む。全面プレビューは新しい意図を通さない（`passes_full_preview` に書かない・今の `InsertText` の Tab と同じく断る）。入力行・エクスプローラーの面は今までどおり先に鍵を取る。起動と開く道には何も足さない（D67）。
 
 強制: scope `--ordinary-indent`（純関数の答え・選択の形・Backspace の区間・既定の Tab と Backspace のバイト列とキャレットを起点 `aa7edda7` の振る舞いの定数と比べる・空白で字下げの鍵・CRLF・最後の行・全角の後の Tab・選んだ行と undo / redo・`Edit.restore`・マーク・もう 1 つの枠・上限の知らせ・Tab で字下げの選択の追跡・巨大な行の窓の形・Vim のモードと変換中と格子表示）と nib_window_tests の `--completion`（Tab が深く・Shift+Tab が浅く: `tab_indent_shift`）。Vim のモードの fixture（`indent-` `soft-tab-`）は変えない。
+
+## 追補（2026-12-24・#2463・施主決定 D185 / D186）: `tabstop` を効かせ、`:setlocal` の層を足す
+
+段 1 の決定 2 の「窓に 1 つ」を「設定の既定 1 組 ＋ 文書ごとの上書き」に改める。
+
+1. **値**: `VimIndent` に `tab_stop`（ADR 0034 の同日の追補の `TabStop`）を足す。設定の鍵は `settings.v9` の `tabstop`（ADR 0170 の 2026-12-23 の追補）。
+2. **文書の上書きは `core::IndentOverride`**（`tabstop` `shiftwidth` `expandtab` `softtabstop` の 4 つ・どれも「無い」がある）で、`Document` が持つ。効く値は `indent_for(既定, 上書き)` の純関数 1 本で決め、engine・整形・Emmet・通常モードの字下げは今までどおり `EditorState::vim_indent()` を読む。`shiftround` `smartindent` は上書きを持たず、`:setlocal` でも設定の値を変える（今までと同じ）。
+3. **`:set` `:setlocal` `:setglobal`**（`ExSetScope`）:
+   - `:setlocal x=` は今の文書の上書きだけを置く。保存しない。一覧 `session.v2` と自動退避にも書かない（タブを閉じるか終わると消える）。
+   - `:set x=` は設定の既定を変えて保存し、今の文書のその項目の上書きを外す。保存に失敗したら 2 つとも変えない。
+   - `:setglobal x=` は設定の既定だけを変える。
+   - 問いと `+=` `-=` `^=` `!` は、`:set` `:setlocal` では今の文書に効く値、`:setglobal` では既定を読む。`:setlocal x<` は既定の値を上書きに写し、`:set x<` は上書きを外す。
+4. **Vim との違い**: Vim の `:set` は、もう開いているほかのバッファの値を変えない。Nib は、上書きの無いほかの文書も新しい既定に従う（D124 の (1)「設定の既定 ＋ ファイルごと」・設定の面で変えたときと同じ）。
+5. **断り**（Vim 9.1 の実測）: `ts=0` `ts=-1` `ts=10000` `ts-=9`（4 から）は断り、値は 8 になる（`:setlocal` なら今の文書だけ）。`ts=x` は断って値を変えない。`sw=-1` は断って `sw` を今の `ts` にする。
+6. **持ち越し**: 上書きは `Document` の値なので、編集・undo / redo・タブの往復・分割の枠・保存・読み直し・自動退避で変わらない。本文の幅を合わせるのは `EditorState::fit_tab_stop`（今の文書）と `fitted`（脇の束）で、呼ぶ側は合わせ方を書かない。undo は幅を戻さない（Vim と同じ・`:retab N` の後の `u` も N のまま）。
+7. **`:retab N`** は幅 N で作り直し、今の文書の `tabstop` の上書きを N にする（既定は変えない・Vim と同じくバッファの値だけ）。`:retab 0` と数なしは今の幅のまま。幅の列（`4,8`・`vartabstop`）は持たないので断る。
+8. **`.nibrc`** の `set ts=N` は効く（「変えられない」の表は `magic` だけになる）。文書が無いので `setlocal` は `set` と同じに読む。
+9. **LSP** の `tabSize` は、`expandtab` なら 1 段の桁、そうでなければ文書の `tabstop`。
+10. **設定の面**: 「字下げ（空白 / Tab）」の下に「Tab の幅」（1〜16・「編集の字下げの幅」と同じ段）。面で変えるのは既定で、上書きのある文書の幅は変わらない。
+11. **インデントガイド**（ADR 0193）と F1 の「字下げを空白にする / Tab にする」は、文書の Tab の幅で桁を数える。段の幅の推し当ては変えない（Tab を 8 桁に数えて票を取る・`tabstop` で推し当ての答えが変わらない）。
+
+強制: scope `--tab-stop`（層・断り・保存の回数・持ち越し・幅 1・16・17・9999 の折り返しと格子とガイド）・`ts-` の fixture・`nib_window_tests` の本文の文字組み。

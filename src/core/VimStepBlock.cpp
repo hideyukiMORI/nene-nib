@@ -357,7 +357,8 @@ namespace detail
 // 掛かっていたら（`straddled`）、打った本文をその文字の頭の桁から並べ、左の桁を含む Vim の 1 文字
 // （切れればその文字ごと）から後ろだけを写す。左の桁に届かなければ空（固定 Vim の op_insert は
 // 打った後の 1 行目を block_prep(is_del = TRUE) し直し、bd2.textcol から伸びたぶんを読む）。
-[[nodiscard]] std::string block_copied_body(const VimBlockInsert &insert, std::string body)
+[[nodiscard]] std::string block_copied_body(const VimBlockInsert &insert, std::string body,
+                                            TabStop stop)
 {
     if (insert.straddled == 0)
     {
@@ -368,7 +369,7 @@ namespace detail
     Offset at{0};
     while (at.value < body.size() && column < edge)
     {
-        const std::size_t width = column_advance(code_point_at(body, at), column);
+        const std::size_t width = column_advance(code_point_at(body, at), column, stop);
         if (column + width > edge)
         {
             break;
@@ -791,7 +792,7 @@ namespace
 // 1 バイトずつ数えるので、Tab はどこにあっても tabstop ぶん（Tab の後ろの本文で実測）、先頭の
 // バイトは `put_lead_cells`、2 バイト目からの続きのバイトは 1 つにつき 4 桁（不正なバイトの
 // `<xx>`。2〜4 バイトの文字で実測）。表示の幅とは違う、埋めのためだけの数。
-[[nodiscard]] std::size_t put_block_cells(std::string_view line) noexcept
+[[nodiscard]] std::size_t put_block_cells(std::string_view line, TabStop stop) noexcept
 {
     constexpr std::size_t continuation_cells = 4;
     std::size_t cells = 0;
@@ -800,7 +801,7 @@ namespace
     {
         const char32_t value = code_point_at(line, Offset{byte});
         const std::size_t next = next_code_point(line, Offset{byte}).value;
-        cells += value == tab_character ? vim_tab_stop : put_lead_cells(display_width(value));
+        cells += value == tab_character ? stop.columns() : put_lead_cells(display_width(value));
         cells += (next - byte - single_step) * continuation_cells;
         byte = next;
     }
@@ -810,10 +811,12 @@ namespace
 // 貼る 1 行ぶんの本文。回数ぶん並べ、`padded` 個のうしろだけを幅まで空白で埋める。貼り先の
 // 行に本文が続かないときは最後の 1 つを埋めない（固定 Vim の block_prep と同じ・実測）。埋める
 // 数は `put_block_cells` で数える（Vim の do_put の spaces と同じ・#1117）。
-[[nodiscard]] std::string put_block_body(const std::string &line, std::size_t width,
-                                         std::size_t count, std::size_t padded)
+[[nodiscard]] std::string put_block_body(const std::string &line,
+                                         std::pair<std::size_t, TabStop> widths, std::size_t count,
+                                         std::size_t padded)
 {
-    const std::size_t filled = put_block_cells(line);
+    const auto [width, stop] = widths;
+    const std::size_t filled = put_block_cells(line, stop);
     const std::size_t spaces = width > filled ? width - filled : 0;
     std::string body;
     for (std::size_t step = 0; step < count; ++step)
@@ -959,7 +962,8 @@ namespace
         const std::size_t number = first + index;
         if (number > last)
         {
-            rest.push_back(put_block_body(lines.at(index), width, count, count - single_step));
+            rest.push_back(put_block_body(lines.at(index), {width, text.tab_stop()}, count,
+                                          count - single_step));
             continue;
         }
         const VimLineColumns line(text, LineNumber{number});
@@ -967,9 +971,9 @@ namespace
         {
             first_lead = put_lead(line, column);
         }
-        edits.push_back(put_block_line(
-            line, column,
-            put_block_body(lines.at(index), width, count, put_padded(line, column, count))));
+        edits.push_back(put_block_line(line, column,
+                                       put_block_body(lines.at(index), {width, text.tab_stop()},
+                                                      count, put_padded(line, column, count))));
     }
     const Offset at{edits.front().range.begin.value + first_lead};
     if (!rest.empty())
@@ -992,12 +996,12 @@ namespace
     const VimRegister source = register_read(state, view.file_name, state.selected_register);
     const std::size_t width = source.width.has_value() ? source.width.value().columns : single_step;
     const std::size_t count = count_of(state.count);
-    const std::size_t lead = std::max(put_column(text, caret, side), vim_tab_stop) +
+    const std::size_t lead = std::max(put_column(text, caret, side), text.tab_stop().columns()) +
                              newline_of(text.line_ending()).size();
     std::size_t room = count_room(text, view.document_limit);
     for (const std::string &line : block_register_lines(source.text))
     {
-        const std::size_t cells = put_block_cells(line);
+        const std::size_t cells = put_block_cells(line, text.tab_stop());
         const std::size_t piece = line.size() + (width > cells ? width - cells : 0);
         if (room < lead || !fits_repeated(piece, count, room - lead))
         {

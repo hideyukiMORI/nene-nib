@@ -57,7 +57,8 @@ constexpr std::size_t supplementary_hex_width = 8;
 constexpr std::string_view digits = "0123456789abcdef";
 
 // 1 字の見せ方と桁の数（Vim の transchar と ptr2cells）。制御文字は `^X`、DEL は `^?`、ほかは
-// 本文の表示と同じ display_line の置き換え（表示できる字はそのまま）。
+// 本文の表示と同じ display_line の置き換え（表示できる字はそのまま）。Tab は制御文字の枝なので、
+// Tab の幅には依らない。
 [[nodiscard]] std::pair<std::string, std::size_t> shown_character(char32_t value)
 {
     if (value < first_printable)
@@ -70,7 +71,7 @@ constexpr std::string_view digits = "0123456789abcdef";
     }
     std::string utf8;
     append_utf8(utf8, value);
-    return {display_line(utf8).text, column_advance(value, 0)};
+    return {display_line(utf8).text, column_advance(value, 0, TabStop::standard())};
 }
 
 // 数を右寄せの幅 width に（Vim の `%Nd`）。

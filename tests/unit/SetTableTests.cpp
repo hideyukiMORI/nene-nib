@@ -276,9 +276,10 @@ void verify_fixed_and_refused()
             unapplied("set ls&", VimOptionTreatment::fixed, "Nib always has laststatus=2") &&
             fails_with("set ls=x", ExFailure::invalid_argument),
         "fixed: 違う値も断らずに受け、Nib の値を知らせる（値の型は検査する・D158）");
-    expect(fails_with("set ts=4", ExFailure::unsupported_argument) &&
-               fails_with("set nomagic", ExFailure::unsupported_argument),
-           "今までの道が値を断る効く物（`tabstop` `magic`）の `:` の行は今のまま");
+    expect(
+        fails_with("set nomagic", ExFailure::unsupported_argument) &&
+            !fails_with("set ts=4", ExFailure::unsupported_argument),
+        "今までの道が値を断る効く物（`magic`・`tabstop` は #2463 から効く）の `:` の行は今のまま");
     expect(fails_with("set enc=latin1", ExFailure::refused_option) &&
                fails_with("set fileencodings=utf-8", ExFailure::refused_option) &&
                fails_with("set binary", ExFailure::refused_option) &&
@@ -324,11 +325,11 @@ void verify_nibrc_warnings()
                core::nibrc_problem_text(reserved, core::DisplayLanguage::english) ==
                    "`undolevels` is not supported yet. This setting has no effect.",
            "nibrc: 例 11 の文");
-    const auto fixed = core::nibrc_overlay("set laststatus=0\nset tabstop=4\nset nomagic\n",
+    const auto fixed = core::nibrc_overlay("set laststatus=0\nset nomagic\nset tabstop=4\n",
                                            core::default_editor_settings(),
                                            core::ExWindowState{core::Appearance::dark});
     expect(
-        fixed.issues.size() == 3 &&
+        fixed.issues.size() == 2 && fixed.settings.indent.tab_stop.columns() == 4 &&
             std::ranges::all_of(fixed.issues,
                                 [](const core::NibrcIssue &issue)
                                 {
@@ -337,8 +338,8 @@ void verify_nibrc_warnings()
                                            issue.severity == core::DiagnosticSeverity::warning;
                                 }) &&
             core::nibrc_problem_text(fixed.issues.at(1).problem, core::DisplayLanguage::japanese) ==
-                "Nib の `tabstop` は `8` で、変えられません。この設定は効きません" &&
-            fixed.issues.at(0).problem.value == "2" && fixed.issues.at(2).problem.value == "on",
+                "Nib の `magic` は `on` で、変えられません。この設定は効きません" &&
+            fixed.issues.at(0).problem.value == "2" && fixed.issues.at(1).problem.value == "on",
         "nibrc: 変えられない値は警告で、Nib の値（core の定数）を添える");
     const auto typo = core::nibrc_overlay("set cursorlin\n", core::default_editor_settings(),
                                           core::ExWindowState{core::Appearance::dark});
