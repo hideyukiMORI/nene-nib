@@ -269,6 +269,49 @@ void verify_click_in_visual()
            "a drag from a click selects from the pressed character");
 }
 
+// 終えた選択の種類・向き・矩形の `$`・打ちかけの回数とレジスタの名指しのどれでも、クリックは Esc と
+// 同じ選択を `gv` と `'<` `'>` に残し、打ちかけは次の命令に効かない（#1885・Vim 9.1 の測定:
+// どの形も NORMAL で押した字の上に居て、`x` は 1 文字だけを消す）。
+void verify_click_ends_every_visual()
+{
+    constexpr std::array<std::string_view, 8> selections{
+        {"lve", "$vbb", "lV", "lVjj", "l<C-v>3jl", "l<C-v>3j$", "lve3", "lve\"a"}};
+    constexpr std::array<std::string_view, 3> readers{{"gvy", "gv<Esc>", ":'<,'>s/a/Q/g<CR>"}};
+    for (const std::string_view keys : selections)
+    {
+        for (const std::string_view reader : readers)
+        {
+            Editing by_mouse;
+            prepare(by_mouse.controller());
+            vim_replay(by_mouse.controller(), keys);
+            press(by_mouse.controller(), 0, 5);
+            const auto clicked = by_mouse.controller().frame();
+            vim_replay(by_mouse.controller(), reader);
+            Editing by_keys;
+            prepare(by_keys.controller());
+            vim_replay(by_keys.controller(), keys);
+            vim_replay(by_keys.controller(), "<Esc>");
+            vim_replay(by_keys.controller(), reader);
+            const std::string message =
+                "a click leaves the same selection as Esc: " + std::string(keys) + " then " +
+                std::string(reader) + " -> " + observed(by_mouse.controller()) + " vs " +
+                observed(by_keys.controller());
+            expect(clicked.vim_mode == VimMode::normal &&
+                       clicked.caret.position == TextPosition{LineNumber{1}, Column{6}} &&
+                       observed(by_mouse.controller()) == observed(by_keys.controller()),
+                   message.c_str());
+        }
+        Editing removing;
+        prepare(removing.controller());
+        vim_replay(removing.controller(), keys);
+        press(removing.controller(), 0, 5);
+        vim_replay(removing.controller(), "x");
+        expect(whole_vim_body(removing.controller()).starts_with("foo br  baz\n") &&
+                   removing.controller().vim_state().unnamed_register.value().text == "a",
+               "x after the click removes only the character under the caret");
+    }
+}
+
 // INSERT のドラッグと `Ctrl-o` の VISUAL の中のクリックは INSERT へ戻ってそこへ動く（Vim 9.1 の
 // 測定）。
 void verify_click_in_insert_visual()
@@ -539,6 +582,7 @@ void verify_vim_mouse_scope()
     verify_still_press();
     verify_shift_click();
     verify_click_in_visual();
+    verify_click_ends_every_visual();
     verify_click_in_insert_visual();
     verify_press_jitter();
     verify_shift_double_and_stale_word();
