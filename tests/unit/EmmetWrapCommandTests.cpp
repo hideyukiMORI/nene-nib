@@ -268,6 +268,24 @@ void verify_wrap_refusals()
     }
 }
 
+// マクロの録画中は `Ctrl+Y ,` と同じく 1 行知らせて断る（録った鍵の再生と食い違わない・#2479 のレ
+// ビュー L2）。録画が終われば包める。
+void verify_wrap_while_recording()
+{
+    Editing editing;
+    open_at(editing, html_path, "one\n");
+    auto &controller = editing.controller();
+    applied(controller, app::SelectEditMode{core::EditMode::vim});
+    vim_replay(controller, "qave");
+    expect(refused(editing, "マクロの記録中は Emmet の省略記法を展開しません") &&
+               controller.vim_state().mode == core::VimMode::visual &&
+               controller.vim_state().macro_recording.has_value(),
+           "wrapping is refused while a macro is recorded");
+    vim_replay(controller, "q");
+    wrap(editing, "b");
+    expect(saved(editing) == "<b>one</b>\n", "the same selection wraps after the recording");
+}
+
 // 全面のプレビューの間は、開くのも、開いた後に全面へ入った確定も本文を変えない。
 void verify_full_preview()
 {
@@ -296,6 +314,7 @@ void verify_emmet_wrap_command()
     verify_caret_after_wrap();
     verify_nothing_changes();
     verify_wrap_refusals();
+    verify_wrap_while_recording();
     verify_full_preview();
 }
 } // namespace nenenib::tests

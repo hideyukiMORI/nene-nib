@@ -201,7 +201,7 @@ You can choose where `Tab` expands in the settings: turn off **Expand Emmet with
 | Three lines | `ul>li[title=$#]*>{$#}` | The line's text goes where `$#` is |
 | `www.example.com` | `a` | `<a href="http://www.example.com">www.example.com</a>` (`mailto:` for an email address) |
 
-The line breaks and the indent of the selected text are kept. In Vim mode, select in VISUAL or VISUAL LINE first; after wrapping you are back in NORMAL. A block selection (VISUAL BLOCK) cannot be wrapped.
+The line breaks and the indent of the selected text are kept. In Vim mode, select in VISUAL or VISUAL LINE first; after wrapping you are back in NORMAL. A block selection (VISUAL BLOCK) cannot be wrapped, and nothing can be wrapped while a macro is being recorded.
 
 ## Close tags automatically
 

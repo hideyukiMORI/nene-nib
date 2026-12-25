@@ -201,7 +201,7 @@ HTML・XML・PHP・Markdown の文書では、`ul>li.item*3` のような短い�
 | 3 つの行 | `ul>li[title=$#]*>{$#}` | `$#` の所に行の文字が入る |
 | `www.example.com` | `a` | `<a href="http://www.example.com">www.example.com</a>`（メールアドレスなら `mailto:`） |
 
-選んだ所の改行と字下げは保ちます。「Vim」モードでは VISUAL か VISUAL LINE で選んでから使い、包んだ後は NORMAL に戻ります。矩形の選択（VISUAL BLOCK）は包めません。
+選んだ所の改行と字下げは保ちます。「Vim」モードでは VISUAL か VISUAL LINE で選んでから使い、包んだ後は NORMAL に戻ります。矩形の選択（VISUAL BLOCK）と、マクロの記録中は包めません。
 
 ## 閉じタグを自動で入れる
 

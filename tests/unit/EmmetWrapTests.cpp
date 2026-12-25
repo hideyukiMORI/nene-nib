@@ -83,6 +83,36 @@ void verify_upstream_wraps()
     }
 }
 
+// 名前に置いた複数行（#2479 のレビュー L1）: 改行は値と同じく、文書の改行の形と今の字下げになる。上
+// 流の出力（output.newline は CRLF・output.inlineBreak は 1）の写し。
+void verify_wrapped_names()
+{
+    using Row = std::tuple<std::string_view, core::EmmetSyntax, std::string_view, std::string_view>;
+    constexpr std::array<Row, 7> rows{{
+        {"p[data-$#=1]", core::EmmetSyntax::html, "  ", "<p data-a\r\n  b=\"1\"></p>"},
+        {"p[$#]", core::EmmetSyntax::html, "  ", "<p a\r\n  b=\"\"></p>"},
+        {"$#", core::EmmetSyntax::html, "  ", "<a\r\n  b></a\r\n  b>"},
+        {"div>x-$#", core::EmmetSyntax::html, "  ",
+         "<div>\r\n  \t<x-a\r\n  \tb></x-a\r\n  \tb>\r\n  </div>"},
+        {"ul>li[$#=1]>b", core::EmmetSyntax::xml, "\t",
+         "<ul>\r\n\t\t<li a\r\n\t\tb=\"1\">\r\n\t\t\t<b></b>\r\n\t\t</li>\r\n\t</ul>"},
+        {"$#/", core::EmmetSyntax::xml, "  ", "<a\r\n  b/>"},
+        {"Foo[$#={x}]", core::EmmetSyntax::jsx, "  ", "<Foo a\r\n  b={x}></Foo>"},
+    }};
+    const std::vector<std::string> lines{"a", "b"};
+    for (const auto &[abbreviation, syntax, base, expected] : rows)
+    {
+        const auto expansion = core::emmet_expanded(
+            core::EmmetRequest{abbreviation, syntax, "\t", base, "\r\n", lines});
+        const std::string got = expansion.has_value() ? expansion.value().text : "refused";
+        if (got != expected)
+        {
+            std::cerr << abbreviation << "\n got: " << got << "\nwant: " << expected << '\n';
+        }
+        expect(got == expected, "a line break in a name takes the document's form and the indent");
+    }
+}
+
 // 包まない展開では `$#` は空（上流も text が無ければ空）。`$#` は名前の一部で、`$$#` は番号と `#`。
 void verify_placeholder_without_text()
 {
@@ -174,6 +204,7 @@ void verify_wrap_lines()
 void verify_emmet_wrap()
 {
     verify_upstream_wraps();
+    verify_wrapped_names();
     verify_placeholder_without_text();
     verify_wrap_failures();
     verify_wrap_ranges();

@@ -201,7 +201,7 @@
 | 三行 | `ul>li[title=$#]*>{$#}` | 该行的文字放入 `$#` 处 |
 | `www.example.com` | `a` | `<a href="http://www.example.com">www.example.com</a>`（邮件地址则加 `mailto:`） |
 
-所选部分的换行和缩进会保留。在“Vim”模式下，请先在 VISUAL 或 VISUAL LINE 中选择，包裹后回到 NORMAL。矩形选择（VISUAL BLOCK）无法包裹。
+所选部分的换行和缩进会保留。在“Vim”模式下，请先在 VISUAL 或 VISUAL LINE 中选择，包裹后回到 NORMAL。矩形选择（VISUAL BLOCK）无法包裹，录制宏时也无法包裹。
 
 ## 自动插入结束标签
 

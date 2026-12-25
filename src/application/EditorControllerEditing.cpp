@@ -1603,6 +1603,11 @@ std::optional<core::UiMessage> EditorController::wrap_refusal() const
     case core::VimMode::visual_line:
         break;
     }
+    // 包みは engine を通らず録画に載らないので、`Ctrl+Y ,` と同じく録画中は断る。
+    if (vim && state_.vim().macro_recording.has_value())
+    {
+        return core::UiMessage::notice_emmet_recording;
+    }
     const auto range = wrapped_range();
     if (!range.has_value())
     {

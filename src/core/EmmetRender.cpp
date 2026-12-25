@@ -274,7 +274,7 @@ void write_field(EmmetOutput &out, std::string_view text, std::size_t mark, cons
     return letter + 1;
 }
 
-// 印の無い字の並びを書く。包んだ本文の改行（#2473）は文書の改行と今の字下げにする（上流の
+// 印の無い字の並びと、要素と属性の名前を書く。包んだ本文の改行（#2473）は文書の改行と今の字下げにする（上流の
 // pushString）。本文が emmet_output_limit を越えたら残りを書かない。
 void write_lines(EmmetOutput &out, std::string_view text)
 {
@@ -373,7 +373,7 @@ void write_attribute(EmmetOutput &out, const EmmetAttribute &attribute)
     const bool braced = attribute.expression || (jsx && attribute.multiple);
     const std::optional<std::string> styled = jsx ? styled_value(attribute) : std::nullopt;
     out.text += ' ';
-    out.text += jsx ? jsx_name(attribute) : std::string_view{attribute.name};
+    write_lines(out, jsx ? jsx_name(attribute) : std::string_view{attribute.name});
     out.text += braced ? "={" : "=\"";
     const std::string_view empty =
         emmet_boolean_attribute(attribute.name) ? std::string_view{attribute.name} : "${0}";
@@ -473,7 +473,7 @@ void write_contents(EmmetOutput &out, const EmmetNode &node)
 void write_element(EmmetOutput &out, const EmmetNode &node)
 {
     out.text += '<';
-    out.text += node.name;
+    write_lines(out, node.name);
     for (const EmmetAttribute &attribute : node.attributes)
     {
         write_attribute(out, attribute);
@@ -486,7 +486,7 @@ void write_element(EmmetOutput &out, const EmmetNode &node)
     out.text += '>';
     write_contents(out, node);
     out.text += "</";
-    out.text += node.name;
+    write_lines(out, node.name);
     out.text += '>';
 }
 
