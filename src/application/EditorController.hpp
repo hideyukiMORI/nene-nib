@@ -120,6 +120,7 @@
 #include "IntentMark.hpp"
 #include "JsonValue.hpp"
 #include "KeyMap.hpp"
+#include "KeyPress.hpp"
 #include "LandingPlace.hpp"
 #include "Language.hpp"
 #include "LanguageAnswers.hpp"
@@ -261,6 +262,11 @@
 #include "ToggleZen.hpp"
 #include "TrashOutcome.hpp"
 #include "TrashQuestion.hpp"
+#include "TypedVimSound.hpp"
+#include "TypingSound.hpp"
+#include "TypingSoundCue.hpp"
+#include "TypingSoundCues.hpp"
+#include "TypingSoundKind.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
 #include "UserSnippet.hpp"
@@ -530,9 +536,13 @@ class EditorController final
     // Zen か（ADR 0208 の決定 1）。窓が本文の枠・帯・ステータスの配置を Zen
     // の関数へ分けるのに読む口。
     [[nodiscard]] core::ZenMode zen() const noexcept;
-    // 押し続けの自動の連打の Esc か（WM_KEYDOWN の前の状態のビット・ADR 0208 の決定 7）。ui が
-    // 鍵を送る前に置き、次の意図の入口で読んで消す。連打の Esc は Zen を出る数に入れない。
-    void hold_zen_escape(bool repeated) noexcept;
+    // 押した鍵が押しっぱなしの自動の繰り返しか（WM_KEYDOWN の前の状態のビット）。ui が鍵を送る前に
+    // 毎回置く。連打の Esc は Zen を出る数に入れず（次の意図の入口で読んで消す・ADR 0208 の決定
+    // 7）、繰り返しの鍵はタイプライターの音を鳴らさない（次の鍵まで残す・ADR 0211 の決定 4）。
+    void hold_key(KeyPress press) noexcept;
+    // 覚えた打鍵の音を鳴らす（ADR 0211 の決定 4）。窓が frame を画面に出した直後に毎回呼ぶ。設定が
+    // オフなら真偽 1 つを読むだけで、port を呼ばない。
+    void play_typing_sounds();
     // 解決済みの表示言語（ADR 0123 の追補 2026-11-13 の決定 3・#1019）。ui が自分で出す文
     // （MessageBox・ShutdownBlockReason・ファイルの選択）を引く口で、frame を作らずに読む。
     // 起動で窓を置く記録（ADR 0199 の決定 6）。「覚える」で記録があるときだけ値を持ち、ui が
@@ -609,6 +619,16 @@ class EditorController final
     // 本文に文字列を入れる 1 本（打った文字と F5 の日時が共用・言語サーバーの照合もここ）。打ったと
     // きの粒の通し番号は進めない（進めるのは accept(InsertText) だけ・#1979）。
     void insert_text(const std::string &utf8);
+    // タイプライターの音（ADR 0211・EditorControllerTypingSound.cpp）。設定を写した後に鳴らす種類を
+    // 決め直す・準備を頼む・合図を 1 つ覚える（押しっぱなしの繰り返しは覚えない）。
+    void sync_typing_sound();
+    void prepare_typing_sound();
+    void cue_typing_sound(core::TypingSoundCue cue) noexcept;
+    void play_typing_sound(core::TypingSound sound);
+    // Vim の INSERT で打った鍵の合図と流す前の本文の形（watched_vim_key だけが呼ぶ）と、流した後に
+    // 本文が変わっていれば覚える片付け。
+    [[nodiscard]] std::optional<TypedVimSound> watched_vim_sound(const core::VimKey &key) const;
+    void cue_vim_sound();
     // 省略記法を展開して置き換える（#2138・ADR 0201 の決定 4・5）。展開できなければ 1 行知らせる。
     void expand_abbreviation(core::EmmetSyntax syntax);
     // 展開の本体（F1 と Vim の INSERT の `Ctrl+Y ,` の 1 本）。展開できる省略記法がキャレットの左に
@@ -635,6 +655,7 @@ class EditorController final
     void accept(const MoveCaret &intent);
     void accept(const PlaceCaret &intent);
     void accept(const DeleteText &intent);
+    void delete_text(const DeleteText &intent);
     void accept(const NewLine &);
     void accept(const SelectAll &);
     void accept(const CancelSelection &);
@@ -3412,6 +3433,21 @@ class EditorController final
     // 使う人が打った文字が本文に入った打鍵の通し番号（#1979・設定の caret_sparks がオンの間だけ進
     // む）。accept(InsertText) と typed_vim_character の 2 か所だけが進め、frame が写す。
     std::uint32_t typed_serial_ = 0;
+    // タイプライターの音（ADR 0211）。
+    // typing_sound_ は鳴らす種類（オフか、音の入っていないビルドなら空）。
+    // typing_watched_ は粒か音のどちらかがオンか（打った文字の入口が読む 1 つの真偽）。
+    // この 2 つは sync_typing_sound だけが置く。
+    // typing_cues_ は次の frame の後で鳴らす合図。
+    // typing_sound_serial_ と typing_variant_ は打鍵の音の番号の選び。
+    // typed_sound_ は engine へ流している鍵。
+    // key_repeated_ は最後の鍵が押しっぱなしの繰り返しか。
+    std::optional<core::TypingSoundKind> typing_sound_;
+    bool typing_watched_ = false;
+    bool key_repeated_ = false;
+    TypingSoundCues typing_cues_{};
+    std::uint32_t typing_sound_serial_ = 0;
+    std::optional<std::uint8_t> typing_variant_;
+    std::optional<TypedVimSound> typed_sound_;
     // 起動画面の遊びの演出の覚え（ADR 0203 の決定 1・3）。idle_wait_ は放置の数え、idle_play_ は
     // 演出の 1 回（最中と戻りの間だけ値）、idle_last_kind_ は前の回の案（同じ案を 2 回続けない・
     // 段 2）、idle_play_serial_ は始まるたびに進む番号、idle_ground_

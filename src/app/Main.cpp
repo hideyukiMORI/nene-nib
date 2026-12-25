@@ -8,6 +8,7 @@
 #include "LastResortArming.hpp"
 #include "LocalSettingsPath.hpp"
 #include "Milestone.hpp"
+#include "MissingTypingSound.hpp"
 #include "OpenDocument.hpp"
 #include "ResolvedLanguage.hpp"
 #include "ServerSearch.hpp"
@@ -373,6 +374,7 @@ int run_window(HINSTANCE instance, nenenib::application::EditorController &contr
 
 // 節目の受け手は常に居る。--measure が無ければ何も積まない状態のまま（決定 2）。
 // 計測の受け手を結んだ後の本体。合成ルートの adapter を作り、窓を回す。
+// nibrc は置き場の名前を作るだけで、ファイルには触れない（読むのは最初の frame の後・ADR 0206）。
 int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
                  nenenib::adapters::win32::Win32TimingAdapter &timing)
 {
@@ -414,8 +416,8 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
     nib_adapters::Win32LanguageRootAdapter language_roots(worker);
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
     nib_adapters::Win32FileStampAdapter stamps(worker);
-    // 置き場の名前を作るだけで、ファイルには触れない（読むのは最初の frame の後・ADR 0206）。
     nib_adapters::Win32NibrcAdapter nibrc(files, nib_adapters::home_nibrc_places());
+    nib_adapters::MissingTypingSound typing_sound;
     nenenib::application::EditorController controller(
         nenenib::application::EditorPorts{appearance,     clipboard,      files,
                                           code_pages,     settings,       themes,
@@ -428,7 +430,7 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
                                           project_search, previews,       reveal,
                                           links,          language_roots, servers,
                                           windows,        file_entries,   snippets,
-                                          stamps,         nibrc},
+                                          stamps,         nibrc,          typing_sound},
         nib_adapters::current_distribution(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     return run_window(instance, controller,

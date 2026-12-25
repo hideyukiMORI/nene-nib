@@ -689,7 +689,8 @@ void typed_steps(EditorController &controller, const std::vector<Step> &steps)
                                                  editing.file_entries(),
                                                  editing.snippets(),
                                                  editing.stamps(),
-                                                 editing.nibrc()},
+                                                 editing.nibrc(),
+                                                 editing.typing_sound()},
                                 nenenib::core::Distribution::unpackaged};
     open_document(controller, editing.files(), trial.first);
     for (std::size_t index = 0; index < trial.second.size(); ++index)

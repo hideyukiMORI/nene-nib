@@ -41,11 +41,6 @@ core::ZenMode EditorController::zen() const noexcept
     return zen_;
 }
 
-void EditorController::hold_zen_escape(bool repeated) noexcept
-{
-    zen_escape_repeated_ = repeated;
-}
-
 void EditorController::accept(const ToggleZen &)
 {
     zen_escapes_ = 0;

@@ -66,6 +66,7 @@
 #include "ScriptedStartLists.hpp"
 #include "ScriptedTextLayouts.hpp"
 #include "ScriptedThemes.hpp"
+#include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "ScrollLines.hpp"
 #include "ScrollTabs.hpp"
@@ -603,6 +604,7 @@ void verify_open_failure_adds_no_tab()
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
     ScriptedNibrc nibrc;
+    ScriptedTypingSound typing_sound;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -620,7 +622,7 @@ void verify_open_failure_adds_no_tab()
                                             project_search, previews,       reveal,
                                             links,          language_roots, searches,
                                             windows,        file_entries,   snippets,
-                                            stamps,         nibrc},
+                                            stamps,         nibrc,          typing_sound},
                                 nenenib::core::Distribution::unpackaged, initial);
     return controller.frame();
 }
@@ -1269,6 +1271,7 @@ void verify_recent_after_startup()
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
     ScriptedNibrc nibrc;
+    ScriptedTypingSound typing_sound;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -1287,7 +1290,7 @@ void verify_recent_after_startup()
                     project_search, previews,       reveal,
                     links,          language_roots, searches,
                     windows,        file_entries,   snippets,
-                    stamps,         nibrc},
+                    stamps,         nibrc,          typing_sound},
         nenenib::core::Distribution::unpackaged,
         {open_at("C:\\work\\a.txt"), open_at("C:\\work\\b.txt"), open_at("C:\\work\\c.txt")});
     applied(controller, VisibleLines{10});

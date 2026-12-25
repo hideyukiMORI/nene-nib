@@ -37,6 +37,7 @@
 #include "ScriptedSnippets.hpp"
 #include "ScriptedStartLists.hpp"
 #include "ScriptedThemes.hpp"
+#include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "ScriptedWindowPlacement.hpp"
 
@@ -102,7 +103,8 @@ class ScrollProbeEditing final
                                         file_entries_,
                                         snippets_,
                                         stamps_,
-                                        nibrc_};
+                                        nibrc_,
+                                        typing_sound_};
     }
 
     ScriptedAppearance appearance_{Reading{core::Appearance::dark}};
@@ -140,6 +142,7 @@ class ScrollProbeEditing final
     ScriptedSnippets snippets_;
     ScriptedFileStamps stamps_;
     ScriptedNibrc nibrc_;
+    ScriptedTypingSound typing_sound_;
     application::EditorController controller_;
 };
 } // namespace nenenib::tests::preview

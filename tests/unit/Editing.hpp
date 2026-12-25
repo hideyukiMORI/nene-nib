@@ -38,6 +38,7 @@
 #include "ScriptedStartLists.hpp"
 #include "ScriptedTextLayouts.hpp"
 #include "ScriptedThemes.hpp"
+#include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "ScriptedWindowPlacement.hpp"
 #include "ThemeCatalog.hpp"
@@ -266,6 +267,10 @@ class Editing final
     {
         return nibrc_;
     }
+    [[nodiscard]] ScriptedTypingSound &typing_sound() noexcept
+    {
+        return typing_sound_;
+    }
 
   private:
     [[nodiscard]] nenenib::application::EditorPorts
@@ -318,7 +323,8 @@ class Editing final
                                                  file_entries_,
                                                  snippets_,
                                                  stamps_,
-                                                 nibrc_};
+                                                 nibrc_,
+                                                 typing_sound_};
     }
 
     ScriptedAppearance appearance_{Reading{Appearance::dark}};
@@ -356,6 +362,7 @@ class Editing final
     ScriptedSnippets snippets_;
     ScriptedFileStamps stamps_;
     ScriptedNibrc nibrc_;
+    ScriptedTypingSound typing_sound_;
     EditorController controller_;
 };
 } // namespace nenenib::tests

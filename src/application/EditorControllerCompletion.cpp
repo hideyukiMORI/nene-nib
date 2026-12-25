@@ -1361,7 +1361,8 @@ void EditorController::merge_vim_completion_answer(CompletionSession &session,
 
 // ------------------------------------------------- Vim の INSERT で打鍵が自動に開く面（#1962）
 
-// 言語サーバーが起きている窓か、打ったときの粒（ADR 0192 の追補・#1979）がオンの窓か、閉じタグが
+// 言語サーバーが起きている窓か、打ったときの粒（ADR 0192 の追補・#1979）か
+// タイプライターの音（ADR 0211）がオンの窓か、閉じタグが
 // 働き得る文書（#2429）で打った Vim の鍵（ADR 0190
 // の追補・#1962）。打った鍵の入口（accept(VimKeyPress)）だけが呼ぶので、再生（`.`
 // `@`）・:normal!（press_vim_keys）・IME の確定（type_as_vim_keys）の鍵はここを通らない。`map` の右
@@ -1396,12 +1397,13 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool
     const bool language = active_language_server().phase == LanguageServerPhase::running;
     const bool closing = closing_tag_watched();
     {
-        const ScopedValue<bool> watch{typed_watch_,
-                                      language || closing || state_.settings().caret_sparks};
+        const ScopedValue<bool> watch{typed_watch_, language || closing || typing_watched_};
         const ScopedValue<bool> snippet_watch{snippet_watch_, snippet_.has_value()};
         typed_insert_.reset();
+        typed_sound_.reset();
         static_cast<void>(typed_vim_key(key));
     }
+    cue_vim_sound();
     emmet_leader_ = emmet_leads;
     typed_vim_character(language, closing);
     // resolve は begin_vim_snippet が確定の確かめの後に頼む（語は Ctrl-n の歩でもう本文に入って
@@ -1417,19 +1419,23 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool
 // mapped）で再生の中でなく、流す前の engine が INSERT で 1 鍵の引数（Ctrl-r のレジスタ・
 // Ctrl-v の文字）を待っていない文字の鍵だけ。左辺の待ちの後に一度に流れた鍵
 // （`inoremap jk <Esc>` の `j.`）も、最後に流した `.` を、それを流す前のキャレットで数える。
+// タイプライターの音（ADR 0211）は同じ条件で、Enter と消しの鍵も見る。
 void EditorController::watched_vim_key(const core::VimKey &key)
 {
     typed_insert_.reset();
-    const auto *character = std::get_if<core::VimCharacter>(&key);
+    typed_sound_.reset();
     const core::VimState &vim = state_.vim();
-    if (character == nullptr || unit_source_ != core::VimKeySource::typed ||
-        replay_depth_.has_value() || state_.command_input().has_value() ||
-        state_.mode() != core::EditMode::vim || vim.mode != core::VimMode::insert ||
-        vim.input_wait.has_value())
+    if (unit_source_ != core::VimKeySource::typed || replay_depth_.has_value() ||
+        state_.command_input().has_value() || state_.mode() != core::EditMode::vim ||
+        vim.mode != core::VimMode::insert || vim.input_wait.has_value())
     {
         return;
     }
-    typed_insert_ = std::pair{*character, state_.selection().caret};
+    typed_sound_ = watched_vim_sound(key);
+    if (const auto *character = std::get_if<core::VimCharacter>(&key); character != nullptr)
+    {
+        typed_insert_ = std::pair{*character, state_.selection().caret};
+    }
 }
 
 bool EditorController::auto_vim_completion_took(const core::VimKey &key)

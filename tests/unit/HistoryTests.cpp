@@ -589,6 +589,8 @@ void verify_quiet_nibrc()
                editing.settings().writes() == 0,
            ".nibrc is read once by the start signal, the start writes no settings, and opening, "
            "switching, new tabs, typing and saving never read it again");
+    expect(editing.typing_sound().touches() == 0,
+           "with the typing sound off (the default) the same paths never touch its port");
 }
 
 // 起動・開く・切り替え・新しいタブ・保存・打鍵の道では、履歴を読まない・書かない（D24・決定 8）。

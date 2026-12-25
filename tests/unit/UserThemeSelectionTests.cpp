@@ -55,6 +55,7 @@
 #include "ScriptedSettings.hpp"
 #include "ScriptedStartLists.hpp"
 #include "ScriptedThemes.hpp"
+#include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "SettingsFailure.hpp"
 #include "SettingsIssue.hpp"
@@ -281,6 +282,7 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
     ScriptedSnippets snippets;
     ScriptedFileStamps stamps;
     ScriptedNibrc nibrc;
+    ScriptedTypingSound typing_sound;
     ScriptedMarkdown markdown;
     ScriptedBookmarks bookmarks;
     ScriptedFolderBookmarks folder_marks;
@@ -298,7 +300,7 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
                                                  project_search, previews,       reveal,
                                                  links,          language_roots, searches,
                                                  windows,        file_entries,   snippets,
-                                                 stamps,         nibrc},
+                                                 stamps,         nibrc,          typing_sound},
                                 nenenib::core::Distribution::unpackaged,
                                 {app::OpenDocument{FilePath::parse("initial.txt").value()}}};
     check(controller);
