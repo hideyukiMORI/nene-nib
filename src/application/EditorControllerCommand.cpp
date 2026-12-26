@@ -1616,7 +1616,7 @@ core::ExWindowState EditorController::ex_window_state() const
         state_.vim().wrapscan,  state_.settings().indent, given_fonts(),
         window_memory_.restore, state_.vim_whichwrap(),   state_.vim().joinspaces};
     window.local_indent = state_.document().indent_override;
-    window.typing_sounds = typing_sound_material();
+    window.typing_sounds = typing_sound_material_;
     return window;
 }
 
@@ -1728,7 +1728,7 @@ EditorController::noted_ex_result(std::string_view text, const core::ExResult &r
 {
     // 音の入っていないビルドで音をオンにしたら、値は置いてその旨を知らせる（ADR 0211）。
     const bool absent =
-        result.asks_typing_sound && typing_sound_material() == core::TypingSoundMaterial::absent;
+        result.asks_typing_sound && typing_sound_material_ == core::TypingSoundMaterial::absent;
     state_ = state_.with_command_message(
         absent ? std::optional{ui_notice(core::UiMessage::notice_typing_sound_absent)}
                : result.message);

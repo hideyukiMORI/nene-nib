@@ -1,4 +1,5 @@
 #include "Win32TypingSound.hpp"
+#include "TypingSoundMaterial.hpp"
 
 #include <expected>
 #include <functional>
@@ -27,11 +28,6 @@ void Win32TypingSound::bind(std::function<void()> arrived)
     shelf_->bind(std::move(arrived));
 }
 
-bool Win32TypingSound::available() const noexcept
-{
-    return source_.included();
-}
-
 void Win32TypingSound::retire()
 {
     resting_ = false;
@@ -50,7 +46,7 @@ void Win32TypingSound::discard(std::unique_ptr<TypingSoundDeck> deck)
 // 前の箱を壊す仕事が先に載るので、engine は 1 度に 1 個。
 TypingSoundState Win32TypingSound::prepare(core::TypingSoundKind kind)
 {
-    if (!source_.included())
+    if (source_.material() == core::TypingSoundMaterial::absent)
     {
         return TypingSoundState::no_material;
     }

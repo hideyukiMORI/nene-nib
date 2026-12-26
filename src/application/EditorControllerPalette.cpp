@@ -197,7 +197,7 @@ void EditorController::accept(const OpenDocumentFormatList &intent)
                                                        distribution_, state_.settings().vim_keys},
                                      core::CommandLine::empty(state_.themes())
                                          .with_language(state_.display_language())
-                                         .with_typing_sounds(typing_sound_material()))
+                                         .with_typing_sounds(typing_sound_material_))
             .selected_at(current));
 }
 
@@ -296,7 +296,7 @@ void EditorController::open_palette(std::string_view input, std::size_t selected
                                      core::CommandLine::empty(state_.themes())
                                          .with_fonts(given_fonts())
                                          .with_language(state_.display_language())
-                                         .with_typing_sounds(typing_sound_material()))
+                                         .with_typing_sounds(typing_sound_material_))
             .selected_at(selected));
     if (!bookmarks || !folders)
     {

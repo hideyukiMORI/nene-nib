@@ -113,6 +113,7 @@
 #include "TextLayoutFailure.hpp"
 #include "TextPosition.hpp"
 #include "TextViewGeometry.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "VimCharacter.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
@@ -505,11 +506,13 @@ void verify_controller_initial_appearance()
 {
     AppearanceFakes fakes;
     ScriptedAppearance light{Reading{Appearance::light}};
-    EditorController from_light(fakes.ports(light), nenenib::core::Distribution::unpackaged);
+    EditorController from_light(fakes.ports(light), nenenib::core::Distribution::unpackaged,
+                                nenenib::core::TypingSoundMaterial::included);
     expect(from_light.frame().palette.background == RgbColor{0xF4, 0xF5, 0xF7},
            "a readable light setting is used");
     ScriptedAppearance dark{Reading{Appearance::dark}};
-    EditorController from_dark(fakes.ports(dark), nenenib::core::Distribution::unpackaged);
+    EditorController from_dark(fakes.ports(dark), nenenib::core::Distribution::unpackaged,
+                               nenenib::core::TypingSoundMaterial::included);
     expect(from_dark.frame().palette.background == RgbColor{0x30, 0x0A, 0x24},
            "a readable dark setting is used");
 }
@@ -522,7 +525,8 @@ void verify_controller_read_failures()
          {AppearanceReadFailure::unavailable, AppearanceReadFailure::unreadable})
     {
         ScriptedAppearance port{Reading{std::unexpect, failure}};
-        EditorController controller(fakes.ports(port), nenenib::core::Distribution::unpackaged);
+        EditorController controller(fakes.ports(port), nenenib::core::Distribution::unpackaged,
+                                    nenenib::core::TypingSoundMaterial::included);
         expect(controller.frame().palette.background == dark.background,
                "an unreadable setting falls back to dark");
     }
@@ -532,7 +536,8 @@ void verify_controller_refresh()
 {
     AppearanceFakes fakes;
     ScriptedAppearance port{Reading{Appearance::light}};
-    EditorController controller(fakes.ports(port), nenenib::core::Distribution::unpackaged);
+    EditorController controller(fakes.ports(port), nenenib::core::Distribution::unpackaged,
+                                nenenib::core::TypingSoundMaterial::included);
     port.script(Reading{Appearance::dark});
     const auto frame = controller.apply_frame(RefreshAppearance{});
     expect(frame.palette.background == RgbColor{0x30, 0x0A, 0x24},

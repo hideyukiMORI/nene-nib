@@ -84,6 +84,10 @@ using nib_adapters::local_window_placement_path;
 
 constexpr wchar_t product_name[] = L"NeNe Nib";
 
+// タイプライターの音の素材（ADR 0211）。adapter と、controller に渡す値はどちらもここから取る。
+// いまの製品は音なし。
+constexpr auto sound_source = nib_adapters::TypingSoundSource::absent();
+
 nenenib::core::UiMessage reason_of(nenenib::ui::win32::WindowFailure failure) noexcept
 {
     switch (failure)
@@ -426,7 +430,7 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
     nib_adapters::Win32FileStampAdapter stamps(worker);
     nib_adapters::Win32NibrcAdapter nibrc(files, nib_adapters::home_nibrc_places(), nibrc_lock());
-    nib_adapters::Win32TypingSound typing_sound(worker, nib_adapters::TypingSoundSource::absent());
+    nib_adapters::Win32TypingSound typing_sound(worker, sound_source);
     nenenib::application::EditorController controller(
         nenenib::application::EditorPorts{appearance,     clipboard,      files,
                                           code_pages,     settings,       themes,
@@ -440,7 +444,7 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
                                           links,          language_roots, servers,
                                           windows,        file_entries,   snippets,
                                           stamps,         nibrc,          typing_sound},
-        nib_adapters::current_distribution(), initial_documents(given));
+        nib_adapters::current_distribution(), sound_source.material(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     return run_window(instance, controller,
                       {timing, text_layouts, warmup, clipboard, language_server}, folders, autosave,

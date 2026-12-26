@@ -103,6 +103,7 @@ namespace
 namespace app = nenenib::application;
 using core::TypingSoundCue;
 using core::TypingSoundKind;
+using core::TypingSoundMaterial;
 
 [[nodiscard]] core::EditorSettings sound_on()
 {
@@ -246,7 +247,6 @@ void verify_sound_options()
 // 音の入っていないビルドでは、候補・「〜ですか」・設定の行に出さない（ADR 0211・採用案 §3.3）。
 void verify_sound_offers()
 {
-    using core::TypingSoundMaterial;
     const auto &themes = core::ThemeCatalog::builtins();
     expect(!named_in(core::ex_command_candidates(), "typewriter") &&
                !named_in(core::command_completions("set ty", themes), "typewriter") &&
@@ -670,11 +670,10 @@ void verify_preparation()
     expect(editing.typing_sound().prepared() == std::vector{TypingSoundKind::office} &&
                editing.typing_sound().released() == 0,
            "the chosen kind is prepared once after the first frame and other settings leave it");
-    editing.typing_sound().take_material();
-    applied(editing.controller(), app::AdjustFontSize{core::FontSizeAdjustment::increase, 1});
+    static_cast<void>(run_ex(editing.controller(), "set notypewriter"));
     expect(editing.typing_sound().released() == 1 && heard(editing).empty() &&
                heard_after(editing, app::InsertText{"b"}).empty(),
-           "a sound that goes away is released with its waiting key");
+           "a sound that is turned off is released with its waiting key");
 }
 
 // 既定のオフと、名前はあるが音の入っていないビルド。
@@ -725,8 +724,7 @@ void sounds_arrive(Editing &editing, TypingSoundState state)
 
 void verify_absent_build()
 {
-    Editing editing;
-    editing.typing_sound().take_material();
+    Editing editing(std::nullopt, TypingSoundMaterial::absent);
     applied(editing.controller(), app::FirstFramePresented{});
     const auto rows_with = [&editing](std::string_view query)
     {
@@ -750,9 +748,8 @@ void verify_absent_build()
     applied(editing.controller(), app::InsertText{"a"});
     applied(editing.controller(), app::AutosaveTick{});
     applied(editing.controller(), app::WorkCompleted{});
-    expect(heard(editing).empty() && editing.typing_sound().prepared().empty() &&
-               editing.typing_sound().rested() == 0,
-           "a build without sounds prepares, plays and rests nothing");
+    expect(heard(editing).empty() && editing.typing_sound().touches() == 0,
+           "a build without sounds never touches the port even with the sound on");
     set_option(editing, "set notypewriter");
     expect(message_of(editing) == "typewriter=off", "turning it off is the plain answer");
 }

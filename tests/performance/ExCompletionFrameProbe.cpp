@@ -6,10 +6,12 @@
 #include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
 #include "SelectEditMode.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "VimCharacter.hpp"
 #include "VimKeyPress.hpp"
 #include "VisibleLines.hpp"
 #include <algorithm>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -199,7 +201,8 @@ std::expected<std::uint64_t, ProbeFailure>
 probed_ex_completion_frame(ExCompletionWorkload workload, const ExCompletionSample &sample,
                            application::TimingPort &timing)
 {
-    Editing editing;
+    // 候補の列の期待値は、いまの製品と同じ音の入っていないビルドのもの（ADR 0211）。
+    Editing editing(std::nullopt, core::TypingSoundMaterial::absent);
     const auto prompt = prompt_of(workload);
     const auto expected = expected_completions(workload);
     prepare(editing, workload, sample);

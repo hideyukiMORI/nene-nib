@@ -93,6 +93,7 @@
 #include "TitleBarLayout.hpp"
 #include "TitleBarTarget.hpp"
 #include "TitleBarWidth.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "UnsavedTab.hpp"
 #include "VimColumnWish.hpp"
 #include "VimCount.hpp"
@@ -623,7 +624,8 @@ void verify_open_failure_adds_no_tab()
                                             links,          language_roots, searches,
                                             windows,        file_entries,   snippets,
                                             stamps,         nibrc,          typing_sound},
-                                nenenib::core::Distribution::unpackaged, initial);
+                                nenenib::core::Distribution::unpackaged,
+                                nenenib::core::TypingSoundMaterial::included, initial);
     return controller.frame();
 }
 
@@ -1291,7 +1293,7 @@ void verify_recent_after_startup()
                     links,          language_roots, searches,
                     windows,        file_entries,   snippets,
                     stamps,         nibrc,          typing_sound},
-        nenenib::core::Distribution::unpackaged,
+        nenenib::core::Distribution::unpackaged, nenenib::core::TypingSoundMaterial::included,
         {open_at("C:\\work\\a.txt"), open_at("C:\\work\\b.txt"), open_at("C:\\work\\c.txt")});
     applied(controller, VisibleLines{10});
     expect(recent_bodies(controller) == "cba", "three arguments leave the last one most recent");

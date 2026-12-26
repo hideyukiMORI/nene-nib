@@ -13,15 +13,10 @@
 namespace nenenib::tests
 {
 // タイプライターの音の替え玉（ADR 0211）。音を出さず、準備の種類・鳴らした音・放した回数を覚える。
-// 音は入っている側で始まる（設定が既定のオフなら controller はどの口も呼ばない）。
+// 音の入っていないビルドかは替え玉ではなく、controller に渡す core::TypingSoundMaterial で決める。
 class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
 {
   public:
-    [[nodiscard]] bool available() const noexcept override
-    {
-        ++asked_;
-        return available_;
-    }
     [[nodiscard]] nenenib::application::TypingSoundState
     prepare(nenenib::core::TypingSoundKind kind) override
     {
@@ -49,11 +44,6 @@ class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
         ++released_;
     }
 
-    // 音の入っていないビルドにする。
-    void take_material() noexcept
-    {
-        available_ = false;
-    }
     // 裏の仕事の結果を届ける（次の WorkCompleted の collect が返す）。
     void arrive(nenenib::application::TypingSoundState state) noexcept
     {
@@ -84,18 +74,16 @@ class ScriptedTypingSound final : public nenenib::application::TypingSoundPort
     // port を呼んだ回数の和（verify_quiet_paths が読む）。
     [[nodiscard]] std::size_t touches() const noexcept
     {
-        return asked_ + prepared_.size() + played_.size() + released_ + rested_ + collected_;
+        return prepared_.size() + played_.size() + released_ + rested_ + collected_;
     }
 
   private:
     std::vector<nenenib::core::TypingSoundKind> prepared_;
     std::vector<nenenib::core::TypingSound> played_;
-    mutable std::size_t asked_ = 0;
     std::size_t released_ = 0;
     std::size_t rested_ = 0;
     std::size_t collected_ = 0;
     std::optional<nenenib::application::TypingSoundState> arrived_;
     nenenib::application::TypingSoundState answer_ = nenenib::application::TypingSoundState::ready;
-    bool available_ = true;
 };
 } // namespace nenenib::tests

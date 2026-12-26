@@ -9,8 +9,9 @@
 namespace nenenib::application
 {
 // タイプライターの音の唯一の入口（ADR 0211 の決定 1）。どの打鍵で何を鳴らすかは controller が決め、
-// 音を出すのは実装（src/adapters/win32）だけ（ARC-007）。どの口も待たずに戻る。設定がオフの間は
-// どれも呼ばない（決定 8）。
+// 音を出すのは実装（src/adapters/win32）だけ（ARC-007）。どの口も待たずに戻る。設定がオフの間と、
+// 音の入っていないビルド（合成ルートが controller に渡す core::TypingSoundMaterial）では、どれも
+// 呼ばない（決定 8）。
 class TypingSoundPort
 {
   public:
@@ -21,8 +22,6 @@ class TypingSoundPort
     TypingSoundPort &operator=(const TypingSoundPort &) = delete;
     TypingSoundPort &operator=(TypingSoundPort &&) = delete;
 
-    // このビルドに音が入っているか。偽なら設定がオンでも準備も再生も頼まない。
-    [[nodiscard]] virtual bool available() const noexcept = 0;
     // 種類 kind の音の準備を頼む（前の種類は捨てる）。
     [[nodiscard]] virtual TypingSoundState prepare(core::TypingSoundKind kind) = 0;
     // 1 音を鳴らす。準備が済んでいなければ鳴らさずに捨て、ためない。休んでいれば起こすのを頼み、

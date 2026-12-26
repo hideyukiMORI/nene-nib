@@ -55,7 +55,7 @@ void EditorController::hold_key(KeyPress press) noexcept
 void EditorController::sync_typing_sound()
 {
     auto wanted = core::typewriter_sound_of(state_.settings());
-    if (wanted.has_value() && !ports_.typing_sound.available())
+    if (typing_sound_material_ == core::TypingSoundMaterial::absent)
     {
         wanted.reset();
     }
@@ -85,12 +85,6 @@ void EditorController::prepare_typing_sound()
     {
         typing_sound_answer_ = ports_.typing_sound.prepare(typing_sound_.value());
     }
-}
-
-core::TypingSoundMaterial EditorController::typing_sound_material() const noexcept
-{
-    return ports_.typing_sound.available() ? core::TypingSoundMaterial::included
-                                           : core::TypingSoundMaterial::absent;
 }
 
 // 設定を写した後に呼ぶ。準備は sync_typing_sound がもう頼んでいるので、答えの待ちを立てるだけ。

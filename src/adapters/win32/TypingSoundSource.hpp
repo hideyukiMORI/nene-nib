@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TypingSoundKind.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "TypingSoundWaves.hpp"
 
 #include <optional>
@@ -23,9 +24,11 @@ class TypingSoundSource final
     }
     explicit constexpr TypingSoundSource(Read read) noexcept : read_(read) {}
 
-    [[nodiscard]] constexpr bool included() const noexcept
+    // 合成ルートが controller に渡す、このビルドに音が入っているかの値（ADR 0211 の決定 1）。
+    [[nodiscard]] constexpr core::TypingSoundMaterial material() const noexcept
     {
-        return read_ != nullptr;
+        return read_ == nullptr ? core::TypingSoundMaterial::absent
+                                : core::TypingSoundMaterial::included;
     }
     [[nodiscard]] std::optional<TypingSoundWaves> waves(core::TypingSoundKind kind) const
     {

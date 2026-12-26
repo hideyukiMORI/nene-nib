@@ -33,7 +33,6 @@ class Win32TypingSound final : public application::TypingSoundPort
 
     // 合図は worker のスレッドから、準備・休み・再開の結果が届くたびに呼ばれる。
     void bind(std::function<void()> arrived);
-    [[nodiscard]] bool available() const noexcept override;
     [[nodiscard]] application::TypingSoundState prepare(core::TypingSoundKind kind) override;
     [[nodiscard]] application::TypingSoundState play(core::TypingSound sound) override;
     void rest() override;

@@ -6,6 +6,7 @@
 #include "TypingSoundAnswers.hpp"
 #include "TypingSoundCue.hpp"
 #include "TypingSoundKind.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "TypingSoundSource.hpp"
 #include "TypingSoundState.hpp"
 #include "TypingSoundWaves.hpp"
@@ -33,6 +34,7 @@ namespace win32 = nenenib::adapters::win32;
 using nenenib::application::TypingSoundState;
 using nenenib::core::TypingSoundCue;
 using nenenib::core::TypingSoundKind;
+using nenenib::core::TypingSoundMaterial;
 using Wave = std::vector<std::byte>;
 
 std::size_t &failures()
@@ -223,7 +225,8 @@ void verify_absent_material()
     win32::Win32Worker worker;
     {
         win32::Win32TypingSound sound(worker, win32::TypingSoundSource::absent());
-        expect(!sound.available(), "a build without sounds says so");
+        expect(win32::TypingSoundSource::absent().material() == TypingSoundMaterial::absent,
+               "a build without sounds says so");
         expect(sound.prepare(TypingSoundKind::portable) == TypingSoundState::no_material &&
                    sound.play({}) == TypingSoundState::no_material && !sound.collect().has_value(),
                "a build without sounds answers no_material");
@@ -243,7 +246,7 @@ void verify_unreadable_material()
         win32::Win32Worker worker;
         win32::Win32TypingSound sound(worker, win32::TypingSoundSource(read));
         sound.bind([&signal] { signal.release(); });
-        expect(sound.available() &&
+        expect(win32::TypingSoundSource(read).material() == TypingSoundMaterial::included &&
                    sound.prepare(TypingSoundKind::office) == TypingSoundState::preparing,
                "the preparation is asked of the worker");
         expect(arrived(sound, signal) == std::optional{TypingSoundState::failed} &&

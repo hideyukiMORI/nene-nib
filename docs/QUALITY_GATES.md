@@ -122,6 +122,7 @@ CI 成功は検証記録の代わりではなく、製品の動作も保証し�
 単体テストは表示サーバ・実機・実 GPU・実 OS 資源・実物の Vim を必要としない。単体テストが通ったことを「実機で動く」の証拠として扱わない。
 表示・DPI・IME・実 GPU の遅延・oracle の再生成を伴う確認は [quality/gate-proofs.md](quality/gate-proofs.md) に環境と手順を書いて別に記録する。
 ui/win32 の描画の保持の契約（CTest `nib_window`・`tests/ui`・ADR 0077）は窓・GPU を使わず、DirectWrite の factory と WIC のソフトウェアの描画先だけで回す。インストール済みのフォントに依る検査は環境依存と名付け、無い機械では `not measured (environment)` と 1 行言って数に入れない。
+本窓のつなぎの契約（CTest `nib_window_sound`・ADR 0211）だけは本窓と GPU を使う。使う人の画面に出ない別の desktop に作り、描けない環境では同じく 1 行言って数に入れない。
 
 - 機械強制: **planned**
 

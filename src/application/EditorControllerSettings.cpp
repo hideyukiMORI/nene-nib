@@ -598,7 +598,7 @@ std::vector<std::size_t> EditorController::visible_settings_rows() const
         return visible;
     }
     const auto &query = settings_.value().query;
-    const auto material = typing_sound_material();
+    const auto material = typing_sound_material_;
     for (std::size_t index = 0; index < core::settings_rows.size(); ++index)
     {
         const auto &row = core::settings_rows.at(index);

@@ -717,6 +717,26 @@ foreach(library IN ITEMS ole32 d2d1 dwrite windowscodecs)
 endforeach()
 add_test(NAME nib_window COMMAND nib_window_tests)
 
+# #2505: 本窓 EditorWindow が打鍵の音の 2 つの関数（sound_after_frame・hold_pressed_key）を呼ぶ事を、
+# 使う人の画面に出ない別の desktop に作った本窓で確かめる（ADR 0211）。替え玉のポートは tests/unit の
+# inline の足場を借りるので、nib_scroll_probe と同じ土台（preview_tests）に置く。
+nenenib_target(nib_window_sound_tests preview_tests EXECUTABLE tests/preview/WindowSoundTests.cpp)
+nenenib_link(nib_window_sound_tests nenenib_core)
+nenenib_link(nib_window_sound_tests nenenib_application)
+nenenib_link(nib_window_sound_tests nenenib_adapters)
+nenenib_link(nib_window_sound_tests nenenib_window)
+foreach(library IN ITEMS ole32 d2d1 dwrite)
+    nenenib_system_link(nib_window_sound_tests ${library})
+endforeach()
+target_include_directories(nib_window_sound_tests PRIVATE "${CMAKE_SOURCE_DIR}/tests/unit")
+# 本窓は comctl32 の v6（manifest の依存）の箱を結ぶ。この試験は箱を出さず manifest も持たないので、
+# 製品と同じ遅延読み込みにして起動で引かない。
+target_link_options(nib_window_sound_tests PRIVATE /DELAYLOAD:comctl32.dll)
+target_link_libraries(nib_window_sound_tests PRIVATE delayimp)
+add_test(NAME nib_window_sound COMMAND nib_window_sound_tests)
+# 問いの箱が出ると、見えない desktop の上で答えを待ち続けるので、止まりは TIMEOUT で落とす。
+set_tests_properties(nib_window_sound PROPERTIES TIMEOUT 120)
+
 # ADR 0151 の決定 18（#784）: Markdown プレビューを offscreen（WIC の bitmap）に描いて PNG に落とす
 # 確かめの道具。製品の旗は足さず、CTest に登録しない（設計席が PNG を Read で見る）。
 nenenib_target(nib_preview_capture preview_tests EXECUTABLE tests/preview/PreviewCapture.cpp)

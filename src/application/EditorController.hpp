@@ -346,7 +346,10 @@ class EditorController final
   public:
     // 起動引数のファイルは順にタブで開く（ADR 0056 の決定 13）。どれも通常の OpenDocument を通る。
     // distribution は製品の形で、合成ルートが起動時に 1 回 OS に問うた値（ADR 0178 の追補 #1809）。
+    // typing_sounds はこのビルドにタイプライターの音が入っているかの、ビルドで決まる値（ADR 0211 の
+    // 決定 1）。
     EditorController(EditorPorts ports, core::Distribution distribution,
+                     core::TypingSoundMaterial typing_sounds,
                      const std::vector<OpenDocument> &initial = {});
     [[nodiscard]] EditorDelivery apply(const EditorIntent &intent);
     // 試験が意図を流して完全な描画値を読む薄い組み合わせ（ADR 0084）。
@@ -650,8 +653,6 @@ class EditorController final
     void prepare_typing_sound();
     void cue_typing_sound(core::TypingSoundCue cue) noexcept;
     void play_typing_sound(core::TypingSound sound);
-    // このビルドに音が入っているか。設定の行・`:set` の候補・知らせが読む（打鍵の道では読まない）。
-    [[nodiscard]] core::TypingSoundMaterial typing_sound_material() const noexcept;
     // 使う人が設定の面か `:set` で今オンにしたか種類を選んだ（before
     // は変える前に鳴らしていた種類）。 準備の答えを待って、種類を選んだときは打鍵の音を 1
     // 回鳴らし、鳴らせなければ 1 行知らせる。
@@ -3108,6 +3109,9 @@ class EditorController final
     EditorPorts ports_;
     // 製品の形（ADR 0178 の追補 #1809）。F1 の一覧と登録の 2 つの操作だけが読む。
     core::Distribution distribution_;
+    // このビルドに音が入っているか。設定の行・`:set` の候補・知らせと、設定を状態に写した所が読む
+    // （打鍵の道では読まない・port には問わない）。
+    core::TypingSoundMaterial typing_sound_material_;
     EditorState state_;
     core::TextViewGeometry view_geometry_{};
     // 窓の client の物理画素（ADR 0150 の決定 1）。0 は寸法が届く前。
