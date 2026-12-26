@@ -142,7 +142,7 @@ Java、Kotlin、Dart、Zig、Terraform、Makefile、Batch、Ruby、Swift、Scala
 
 ## 打字机声音
 
-可以在每次按键时播放打字声，按 Enter 时播放走纸和铃声（1.5.0 起）。默认关闭。不包含声音的 NeNe Nib（例如自己从源代码构建的版本）不会在“设置”中显示这些项目。
+可以在每次按键时播放打字声，按 Enter 时播放走纸和铃声（1.5.0 起）。默认关闭。
 
 | 想做的事 | 操作 |
 |---|---|

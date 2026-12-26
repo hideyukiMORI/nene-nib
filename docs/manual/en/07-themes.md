@@ -142,7 +142,7 @@ When the start screen is left untouched for about 5 minutes, an idle play appear
 
 ## Typewriter sounds
 
-NeNe Nib can play a key sound each time you type, and a carriage and bell sound when you press Enter (since 1.5.0). It is off by default. A copy of NeNe Nib without the sounds, such as one you build from the source, does not show these settings.
+NeNe Nib can play a key sound each time you type, and a carriage and bell sound when you press Enter (since 1.5.0). It is off by default.
 
 | To do this | Do this |
 |---|---|

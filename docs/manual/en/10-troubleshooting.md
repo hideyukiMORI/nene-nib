@@ -146,7 +146,8 @@ Anyone can read the Issues page. When you paste document contents or screenshots
 
 ## The typewriter sounds do not play
 
-- **Typewriter sounds** is not in **Settings**, or `:set typewriter` shows "This build has no sounds": this copy of NeNe Nib does not include the sounds. Use the one from GitHub or the Microsoft Store.
+- **Typewriter sounds** is not in **Settings**: this copy of NeNe Nib is older than 1.5.0. Update to a newer version.
+- **Typewriter sounds** is off: it is off by default. Turn it on in the **Editing** section of **Settings**.
 - "Could not open an audio device" appears: in Windows **Settings** > **System** > **Sound**, check that a speaker or headphones are selected for output. After you reconnect a device, the sounds come back about 30 seconds after you next type.
 - Nothing appears and nothing plays: in the Windows volume mixer, check that NeNe Nib is not muted and that its volume is not 0.
 

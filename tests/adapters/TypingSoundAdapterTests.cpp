@@ -1,7 +1,8 @@
-// #2505（ADR 0211・段 S2）: タイプライターの音の adapter。WAV の読み・voice
+// #2505・#2515（ADR 0211）: タイプライターの音の adapter。WAV の読み・voice
 // の割り当て・答えの写しは 純関数で試し、XAudio2 の実物には全部 0
 // の波形だけを流す（耳に聞こえない。流す前に全部 0 を 確かめる）。音の機器の無い機械では no_device
 // を合格にする。時計を読まず、worker の合図だけを待つ。
+#include "EmbeddedTypingSounds.hpp"
 #include "TypingSound.hpp"
 #include "TypingSoundAnswers.hpp"
 #include "TypingSoundCue.hpp"
@@ -10,12 +11,15 @@
 #include "TypingSoundSource.hpp"
 #include "TypingSoundState.hpp"
 #include "TypingSoundWaves.hpp"
+#include "TypingSounds.hpp"
 #include "TypingVoiceTurn.hpp"
 #include "TypingWave.hpp"
 #include "Win32TypingSound.hpp"
 #include "Win32Worker.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -179,6 +183,74 @@ void verify_answers()
                    TypingSoundState::ready &&
                win32::typing_play_answer(E_FAIL) == TypingSoundState::failed,
            "a full queue drops one sound, another failure drops the engine");
+}
+
+// ---------------------------------------------------------------- exe に埋めた音（鳴らさない）
+
+[[nodiscard]] int sample_at(std::span<const std::byte> pcm, std::size_t index)
+{
+    const auto low = std::to_integer<std::uint16_t>(pcm[index * 2]);
+    const auto high = std::to_integer<std::uint16_t>(pcm[index * 2 + 1]);
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(low | (high << 8U)));
+}
+
+// 採用案 §4.2 の条件（長さの上限・頂点・頭の無音 2 ms 以下・無音で終わる）に合うか。
+[[nodiscard]] bool fits(std::span<const std::byte> file, std::size_t longest_ms, double peak_db)
+{
+    const auto pcm = win32::typing_wave_pcm(file);
+    if (!pcm.has_value())
+    {
+        return false;
+    }
+    constexpr std::size_t samples_per_ms = win32::typing_wave_rate / 1000;
+    const std::size_t count = pcm.value().size() / sizeof(std::int16_t);
+    int peak = 0;
+    for (std::size_t index = 0; index < count; ++index)
+    {
+        peak = (std::max)(peak, std::abs(sample_at(pcm.value(), index)));
+    }
+    std::size_t onset = 0;
+    while (onset < count && std::abs(sample_at(pcm.value(), onset)) * 100 < peak)
+    {
+        ++onset;
+    }
+    return count <= longest_ms * samples_per_ms && onset <= 2 * samples_per_ms &&
+           std::abs(20.0 * std::log10(peak / 32768.0) - peak_db) <= 0.2 &&
+           sample_at(pcm.value(), count - 1) == 0;
+}
+
+void verify_embedded_sounds()
+{
+    std::vector<std::span<const std::byte>> seen;
+    for (const auto &[kind, feature] : nenenib::core::typing_sound_kinds)
+    {
+        const auto waves = win32::embedded_typing_sounds(kind);
+        expect(waves.has_value(), "every kind of sound is embedded");
+        if (!waves.has_value())
+        {
+            continue;
+        }
+        for (const auto key : waves.value().keys)
+        {
+            expect(fits(key, 150, -14.0), "an embedded key sound meets the conditions");
+            seen.push_back(key);
+        }
+        expect(fits(waves.value().erase, 120, -14.0), "an embedded erase sound meets them");
+        expect(fits(waves.value().line_break, 1500, -8.0), "an embedded line break meets them");
+        seen.push_back(waves.value().erase);
+        seen.push_back(waves.value().line_break);
+    }
+    bool distinct = true;
+    for (std::size_t index = 0; index < seen.size(); ++index)
+    {
+        distinct = distinct &&
+                   std::ranges::none_of(std::span(seen).subspan(index + 1), [&](const auto &later)
+                                        { return std::ranges::equal(later, seen[index]); });
+    }
+    expect(seen.size() == 18 && distinct, "the 18 embedded sounds are all different");
+    expect(win32::TypingSoundSource(&win32::embedded_typing_sounds).material() ==
+               TypingSoundMaterial::included,
+           "the product's source says the sounds are included");
 }
 
 // ---------------------------------------------------------------- 実物（全部 0 の波形）
@@ -466,6 +538,7 @@ int main()
     verify_wave_refusals();
     verify_voice_turns();
     verify_answers();
+    verify_embedded_sounds();
     // DLL を読み込まないことを見る 3 つは、実物より前。
     verify_absent_material();
     verify_unreadable_material();

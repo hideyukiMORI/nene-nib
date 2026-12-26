@@ -1,0 +1,2 @@
+// The sounds the product embeds, embedded in the test as well (Issue #2515).
+#include "../../src/adapters/win32/TypingSounds.rc"

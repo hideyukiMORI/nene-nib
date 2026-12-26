@@ -962,6 +962,97 @@ class ThirdPartyDigestChecks(unittest.TestCase):
         self.assertEqual([], [str(f) for f in cnf.third_party_digest_checks(ROOT, cnf.inventory(ROOT), RULES)])
 
 
+class TypingSoundChecks(unittest.TestCase):
+    """CNF-018 — exe に埋める音は、記録した SHA-256 のバイト列で、種類ごとに過不足が無い（ADR 0211）。
+
+    実物の 4 つの表と 18 本を一時の git リポジトリに写し、1 か所ずつ崩す。
+    """
+
+    KEY = cnf.TYPING_SOUND_FOLDER + "portable-key-1.wav"
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.digests = dict(RULES["typingSoundDigests"])
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=self.root, check=True)
+        for name in (*self.digests, cnf.TYPING_SOUND_KINDS, cnf.TYPING_SOUND_RESOURCES, cnf.TYPING_SOUND_NAMES,
+                     cnf.PRODUCT_RESOURCES):
+            self.write(name, (ROOT / name).read_bytes())
+        self.stage()
+
+    def write(self, name, content):
+        (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / name).write_bytes(content)
+
+    def stage(self):
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+
+    def replace(self, name, old, new):
+        content = (self.root / name).read_bytes()
+        self.assertEqual(1, content.count(old))
+        self.write(name, content.replace(old, new))
+
+    def details(self):
+        rules = dict(RULES, typingSoundDigests=self.digests)
+        return [str(f) for f in cnf.typing_sound_checks(self.root, cnf.inventory(self.root), rules)]
+
+    def assert_only(self, *parts):
+        details = self.details()
+        self.assertEqual(len(parts), len(details), details)
+        for part, detail in zip(parts, details):
+            self.assertIn(part, detail)
+
+    def test_cnf018_the_recorded_sounds_pass(self):
+        self.assertEqual(18, len(self.digests))
+        self.assert_only()
+
+    def test_cnf018_repository_sounds_match_their_tables(self):
+        self.assertEqual([], [str(f) for f in cnf.typing_sound_checks(ROOT, cnf.inventory(ROOT), RULES)])
+
+    def test_cnf018_one_changed_byte_is_refused(self):
+        content = bytearray((self.root / self.KEY).read_bytes())
+        content[100] ^= 1
+        self.write(self.KEY, bytes(content))
+        self.assert_only()  # 作業ツリーだけの変更は見ない。
+        self.stage()
+        self.assert_only(f"CNF-018: {self.KEY}: SHA-256")
+
+    def test_cnf018_a_missing_file_is_refused(self):
+        (self.root / self.KEY).unlink()
+        self.stage()
+        self.assert_only(f"{self.KEY}: listed in typingSoundDigests but not in the git index")
+
+    def test_cnf018_a_missing_record_is_refused(self):
+        del self.digests[self.KEY]
+        self.assert_only(f"{self.KEY}: not in typingSoundDigests")
+
+    def test_cnf018_an_extra_file_is_refused(self):
+        extra = cnf.TYPING_SOUND_FOLDER + "portable-key-5.wav"
+        self.write(extra, b"RIFF")
+        self.assert_only(f"{extra}: no TypingSoundKind has this file")
+
+    def test_cnf018_a_kind_without_sounds_is_refused(self):
+        self.replace(cnf.TYPING_SOUND_KINDS, b"    electric", b"    electric,\n    toy")
+        details = self.details()
+        self.assertEqual(6, sum("toy-" in d and "not in typingSoundDigests" in d for d in details))
+        self.assertTrue(any(cnf.TYPING_SOUND_RESOURCES in d for d in details))
+        self.assertTrue(any(cnf.TYPING_SOUND_NAMES in d for d in details))
+
+    def test_cnf018_a_resource_line_of_another_sound_is_refused(self):
+        self.replace(cnf.TYPING_SOUND_RESOURCES, b"sounds/office-erase.wav", b"sounds/office-break.wav")
+        self.assert_only(f"{cnf.TYPING_SOUND_RESOURCES}: the RCDATA lines")
+
+    def test_cnf018_a_name_under_another_kind_is_refused(self):
+        self.replace(cnf.TYPING_SOUND_NAMES, b"TYPEWRITER_OFFICE_BREAK", b"TYPEWRITER_ELECTRIC_BREAK")
+        self.assert_only(f"{cnf.TYPING_SOUND_NAMES}: the resource names")
+
+    def test_cnf018_a_product_without_the_sounds_is_refused(self):
+        self.replace(cnf.PRODUCT_RESOURCES, b'#include "../adapters/win32/TypingSounds.rc"', b"")
+        self.assert_only(f"{cnf.PRODUCT_RESOURCES}: {cnf.TYPING_SOUND_RESOURCES} is not included")
+
+
 class TranslationUnitSizeChecks(unittest.TestCase):
     """CNF-014 — src/ と tests/ の .cpp は 3,000 行以下（ADR 0158 の決定 6）。third_party/ は見ない。"""
 

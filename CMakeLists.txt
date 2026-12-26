@@ -345,7 +345,7 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/MarkdownShelf.cpp src/adapters/win32/Win32MarkdownAdapter.cpp
     src/adapters/win32/ImageShelf.cpp src/adapters/win32/ImageFileRead.cpp
     src/adapters/win32/ImageDecode.cpp src/adapters/win32/Win32ImageAdapter.cpp
-    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/FileEntryCalls.cpp src/adapters/win32/TrashCall.cpp src/adapters/win32/TrashProgressSink.cpp src/adapters/win32/TrashShelf.cpp src/adapters/win32/Win32FileEntryAdapter.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/TypingWave.cpp src/adapters/win32/TypingSoundDeck.cpp src/adapters/win32/TypingSoundShelf.cpp src/adapters/win32/Win32TypingSound.cpp src/adapters/win32/Win32StartListAdapter.cpp src/adapters/win32/SnippetShelf.cpp src/adapters/win32/SnippetFolderCalls.cpp src/adapters/win32/Win32SnippetAdapter.cpp
+    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/FileEntryCalls.cpp src/adapters/win32/TrashCall.cpp src/adapters/win32/TrashProgressSink.cpp src/adapters/win32/TrashShelf.cpp src/adapters/win32/Win32FileEntryAdapter.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/TypingWave.cpp src/adapters/win32/EmbeddedTypingSounds.cpp src/adapters/win32/TypingSoundDeck.cpp src/adapters/win32/TypingSoundShelf.cpp src/adapters/win32/Win32TypingSound.cpp src/adapters/win32/Win32StartListAdapter.cpp src/adapters/win32/SnippetShelf.cpp src/adapters/win32/SnippetFolderCalls.cpp src/adapters/win32/Win32SnippetAdapter.cpp
     src/adapters/win32/LinkOpenShelf.cpp src/adapters/win32/LinkOpenCall.cpp src/adapters/win32/Win32LinkOpenAdapter.cpp src/adapters/win32/LanguageRootShelf.cpp src/adapters/win32/Win32LanguageRootAdapter.cpp
     src/adapters/win32/AutosaveCodec.cpp src/adapters/win32/AutosaveFolder.cpp
     src/adapters/win32/AutosaveShelf.cpp
@@ -505,10 +505,17 @@ nenenib_link(nib_snippet_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters_snippets COMMAND nib_snippet_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(nib_adapters_snippets PROPERTIES TIMEOUT 60)
 
+# 製品と試験の exe に埋める音（#2515・ADR 0211）。rc の依存の走査は RCDATA のファイルを拾わないので、
+# 差し替えたら rc を作り直すよう名指しする。ファイルの過不足とバイト列は CNF-018 が見る。
+file(GLOB NENENIB_TYPING_SOUNDS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/adapters/win32/sounds/*.wav")
+list(APPEND NENENIB_TYPING_SOUNDS "${CMAKE_SOURCE_DIR}/src/adapters/win32/TypingSounds.rc")
+
 # ADR 0211（#2505）: タイプライターの音の XAudio2 の adapter。波の読みと voice の割り当ては純関数で、実物は
-# 全部 0 の波形だけを流す（耳に聞こえない）。音の機器の無い機械では no_device を合格にする。待つのは
-# 合図のセマフォだけなので TIMEOUT を付ける。
-nenenib_target(nib_typing_sound_tests adapter_tests EXECUTABLE tests/adapters/TypingSoundAdapterTests.cpp)
+# 全部 0 の波形だけを流す（耳に聞こえない）。exe に埋めた本物の音は、バイト列を読むだけで鳴らさない。音の機器の
+# 無い機械では no_device を合格にする。待つのは合図のセマフォだけなので TIMEOUT を付ける。
+nenenib_target(nib_typing_sound_tests adapter_tests EXECUTABLE tests/adapters/TypingSoundAdapterTests.cpp
+    tests/adapters/TypingSoundAdapterTests.rc)
+set_source_files_properties(tests/adapters/TypingSoundAdapterTests.rc PROPERTIES OBJECT_DEPENDS "${NENENIB_TYPING_SOUNDS}")
 nenenib_link(nib_typing_sound_tests nenenib_core)
 nenenib_link(nib_typing_sound_tests nenenib_application)
 nenenib_link(nib_typing_sound_tests nenenib_adapters)
@@ -763,7 +770,7 @@ nenenib_target(NeNeNib app EXECUTABLE src/app/Main.cpp src/app/NeNeNib.rc)
 # rc の ICON が指す生成物（eng/render-app-icon.py・#1580・ADR 0185）。rc の依存の走査は ICON の
 # ファイルを拾わないので、差し替えたら rc を作り直すよう名指しする。
 set_source_files_properties(src/app/NeNeNib.rc PROPERTIES OBJECT_DEPENDS
-    "${CMAKE_SOURCE_DIR}/src/app/NeNeNib.ico;${CMAKE_SOURCE_DIR}/src/ui/win32/AppIconResource.hpp")
+    "${CMAKE_SOURCE_DIR}/src/app/NeNeNib.ico;${CMAKE_SOURCE_DIR}/src/ui/win32/AppIconResource.hpp;${NENENIB_TYPING_SOUNDS}")
 set_source_files_properties("${NENENIB_MANIFEST}" PROPERTIES GENERATED TRUE)
 target_sources(NeNeNib PRIVATE "${NENENIB_MANIFEST}")
 target_include_directories(NeNeNib PRIVATE "${NENENIB_GENERATED_DIR}")

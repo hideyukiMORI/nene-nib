@@ -328,6 +328,19 @@ core の `feature_costs` の表（`src/core/FeatureCosts.hpp`）の測った行�
 - 対応する規則: CPP-013 / ARC-003
 - 機械強制: **active**（正例・反例は `tests/conformance` がゲートで回る。#2505）。名前だけを見るので、別の OS の音の部品の callback は見ない（レビュー事項）
 
+### CNF-018 — exe に埋める音のバイト列と過不足（ADR 0211）
+
+タイプライターの音の WAV は `src/adapters/win32/sounds` に置き、記録は `eng/conformance-rules.json` の `typingSoundDigests`（path → SHA-256）の 1 つ（[ADR 0211](adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) の決定 7）。`eng/conformance.py` の `typing_sound_checks` が次を確かめる。1 つでも外れたら CNF-018。
+
+- 記録の各 path の **git の index の blob** の SHA-256 が記録と一致する（CNF-013 と同じく作業ツリーは読まない）
+- 記録・フォルダの中身・`TypingSounds.rc` の RCDATA の行・`EmbeddedTypingSounds.cpp` の名前の表が、`TypingSoundKind` の全部の値 × 6 つの音（打鍵 4・消し・改行）とちょうど同じ
+- 製品の `src/app/NeNeNib.rc` が `TypingSounds.rc` を取り込んでいる
+
+音を作り直す `eng/render-typing-sounds.py` は numpy が要り、numpy の版が違うとバイト単位の一致を保証できないので、ゲートと CI では流さない。埋めた音が読めて形の条件に合う事は CTest `nib_adapters_typing_sound` が見る。
+
+- 対応する規則: CNF-013 / CPP-002
+- 機械強制: **active**（正例・反例は `tests/conformance` の `TypingSoundChecks` がゲートで回る。#2515）
+
 ---
 
 ## 3. 強制マトリクス
@@ -403,6 +416,7 @@ CNF-006 が「本文に定義があるのにここに行が無い」を拒否す
 | CNF-015 | active | eng/conformance.py の `feature_cost_checks`（ADR 0170・`tests/conformance` の反例・#1828） |
 | CNF-016 | active | eng/conformance.py / tests/conformance（ADR 0123 の 2026-11-13 の追補・許した場所と表の在りかは eng/conformance-rules.json・#1602） |
 | CNF-017 | active | eng/conformance.py の `audio_callback_checks` / tests/conformance（ADR 0211・名前の表は eng/conformance-rules.json・#2505） |
+| CNF-018 | active | eng/conformance.py の `typing_sound_checks` / tests/conformance（ADR 0211・記録は eng/conformance-rules.json の `typingSoundDigests`・照合は git の index の blob・#2515） |
 
 ---
 

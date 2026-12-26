@@ -6,6 +6,7 @@
 #include "ExCompletionProbe.hpp"
 #include "Milestone.hpp"
 #include "PaletteChoiceSample.hpp"
+#include "TypingSoundMaterial.hpp"
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -323,7 +324,9 @@ constexpr std::array<PaletteChoiceSample, 9> samples{{
 detached_choices(PaletteChoiceWorkload workload, const PaletteChoiceSample &sample)
 {
     const auto local_catalog = catalog_of(workload);
-    const auto inserted = core::CommandLine::empty(local_catalog).inserted(sample.input);
+    const auto inserted = core::CommandLine::empty(local_catalog)
+                              .with_typing_sounds(core::TypingSoundMaterial::included)
+                              .inserted(sample.input);
     if (!inserted.has_value())
     {
         return std::unexpected(ProbeFailure::wrong_result);
@@ -336,7 +339,9 @@ pure_probe(PaletteChoiceWorkload workload, const PaletteChoiceSample &sample,
 {
     const auto catalog = catalog_of(workload);
     const auto expected = expected_commands(workload, sample);
-    const auto inserted = core::CommandLine::empty(catalog).inserted(sample.input);
+    const auto inserted = core::CommandLine::empty(catalog)
+                              .with_typing_sounds(core::TypingSoundMaterial::included)
+                              .inserted(sample.input);
     if (!inserted.has_value())
     {
         return std::unexpected(ProbeFailure::wrong_result);

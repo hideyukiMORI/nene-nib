@@ -5,6 +5,7 @@
 #include "DeviceWarmup.hpp"
 #include "EditorController.hpp"
 #include "EditorWindow.hpp"
+#include "EmbeddedTypingSounds.hpp"
 #include "LastResortArming.hpp"
 #include "LocalSettingsPath.hpp"
 #include "Milestone.hpp"
@@ -85,8 +86,8 @@ using nib_adapters::local_window_placement_path;
 constexpr wchar_t product_name[] = L"NeNe Nib";
 
 // タイプライターの音の素材（ADR 0211）。adapter と、controller に渡す値はどちらもここから取る。
-// いまの製品は音なし。
-constexpr auto sound_source = nib_adapters::TypingSoundSource::absent();
+// exe に埋めた音で、読むのは音をオンにしたときの準備の仕事だけ。
+constexpr nib_adapters::TypingSoundSource sound_source(&nib_adapters::embedded_typing_sounds);
 
 nenenib::core::UiMessage reason_of(nenenib::ui::win32::WindowFailure failure) noexcept
 {
@@ -330,8 +331,8 @@ last_resort_for(nenenib::application::EditorController &controller)
 // 起動画面の履歴とブックマークの 1 回の読み（ADR 0172 の決定 3）も同じワーカーを借り、
 // 頼むのは最初の frame の合図のときだけ。履歴と明示登録（ADR 0063）の adapter はその仕事が
 // 借りるので、ワーカーより先に作って後に壊す。
-// タイプライターの音（ADR 0211）も同じワーカーを借りる。いまは音の入っていないビルドなので、仕事も
-// DLL の読み込みも起きない。
+// タイプライターの音（ADR 0211）も同じワーカーを借りる。既定のオフの間は、仕事も
+// DLL の読み込みも、埋めた音の読みも起きない。
 // 表示言語の観測（ADR 0123 の追補 2026-11-13 の決定 2）は controller が起動の 1 回だけ呼ぶ。
 // 字体の一覧は ui/win32 が DirectWrite から読み、adapters が OS の照合順に並べる（#696）。
 // 起動の最初の節目 document_opened は、引数の解析・adapters の構築・

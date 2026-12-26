@@ -8,16 +8,16 @@
 
 namespace nenenib::adapters::win32
 {
-// タイプライターの音の素材を渡す口（ADR 0211 の決定 7・#2249 の段 S2）。Win32TypingSound が worker
-// の 仕事の中で 1 種類ぶんずつ読む。段 S3 は exe に埋めた RCDATA を読む関数で作る。いまの製品は
-// absent（音なし）だけ。
+// タイプライターの音の素材を渡す口（ADR 0211 の決定 7）。Win32TypingSound が worker の仕事の中で
+// 1 種類ぶんずつ読む。製品は exe に埋めた音を読む embedded_typing_sounds を渡し、absent
+// （音なし）は試験だけが使う。
 class TypingSoundSource final
 {
   public:
     // 種類の素材を返す。worker のスレッドから呼ばれる。読めなければ値なし。
     using Read = std::optional<TypingSoundWaves> (*)(core::TypingSoundKind kind);
 
-    // 音の入っていないビルド。
+    // 音の入っていないビルド（製品には無い）。
     [[nodiscard]] static constexpr TypingSoundSource absent() noexcept
     {
         return TypingSoundSource{nullptr};
