@@ -88,9 +88,13 @@ def document_candidates(text):
 
 def listed_feature_candidates():
     """append_listed_feature_candidates: `set <name>` and `set no<name>` of every listed row of
-    feature_costs, in the table's order (ADR 0193 decision 3)."""
+    feature_costs, in the table's order (ADR 0193 decision 3). The typewriter sound rows are left
+    out: a build without the sounds does not offer them (feature_offered, ADR 0211), and the probe
+    asks for the candidates of such a build."""
     candidates = []
     for row in rows(block(read(FEATURE_COSTS), "feature_costs{{")):
+        if "EditorFeature::typewriter" in row:
+            continue
         if "FeatureStorage::listed" in row:
             name = STRING.search(row).group(1)
             candidates += [f"set {name}", f"set no{name}"]

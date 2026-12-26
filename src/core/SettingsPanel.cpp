@@ -69,6 +69,7 @@ constexpr LayoutRect nowhere{0, 0, 0, 0};
     case SettingsValue::list_space:
     case SettingsValue::expand_tab:
     case SettingsValue::vim_keys:
+    case SettingsValue::typing_sound_kind:
         return SettingsControl::choice;
     case SettingsValue::font_size:
     case SettingsValue::caret_motion_time:

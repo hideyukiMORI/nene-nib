@@ -1010,7 +1010,8 @@ void append_language_candidates(std::vector<std::string> &candidates, std::strin
 // `features=` の名前で持つ機能の `set <名前>` `set no<名前>`（表 feature_costs の listed
 // の行から作る・ ADR 0193 の決定 3・名前の別表を書かない）。
 void append_listed_feature_candidates(std::vector<std::string> &candidates,
-                                      std::optional<std::string_view> prefix)
+                                      std::optional<std::string_view> prefix,
+                                      TypingSoundMaterial material)
 {
     const auto append = [&candidates, prefix](std::string command)
     {
@@ -1021,7 +1022,7 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
     };
     for (const FeatureCost &row : feature_costs)
     {
-        if (row.storage == FeatureStorage::listed)
+        if (row.storage == FeatureStorage::listed && feature_offered(row.feature, material))
         {
             append("set " + std::string(row.name));
             append("set no" + std::string(row.name));
@@ -1030,7 +1031,8 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
 }
 
 [[nodiscard]] std::vector<std::string> matching_candidates(const ThemeCatalog &themes,
-                                                           std::optional<std::string_view> prefix)
+                                                           std::optional<std::string_view> prefix,
+                                                           TypingSoundMaterial material)
 {
     std::vector<std::string> candidates;
     candidates.reserve(fixed_candidates.size());
@@ -1041,7 +1043,7 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
             candidates.emplace_back(name);
         }
     }
-    append_listed_feature_candidates(candidates, prefix);
+    append_listed_feature_candidates(candidates, prefix, material);
     for (const ExPaletteName &name : palette_names)
     {
         if (prefix_matches(prefix, name.name))
@@ -1171,15 +1173,17 @@ std::optional<OffsetRange> ex_colorscheme_argument_range(std::string_view text)
     return range_within(text, parts.value().second);
 }
 
-std::vector<std::string> ex_command_candidates(const ThemeCatalog &themes)
+std::vector<std::string> ex_command_candidates(const ThemeCatalog &themes,
+                                               TypingSoundMaterial material)
 {
-    return matching_candidates(themes, std::nullopt);
+    return matching_candidates(themes, std::nullopt, material);
 }
 
 std::vector<std::string> command_completions(std::string_view prefix, const ThemeCatalog &themes,
-                                             const FontFamilies &fonts)
+                                             const FontFamilies &fonts,
+                                             TypingSoundMaterial material)
 {
-    auto candidates = matching_candidates(themes, prefix);
+    auto candidates = matching_candidates(themes, prefix, material);
     // 字体と字の大きさの値は FontValueCandidates の 1 本（ADR 0150 の 2026-12-01 の追補の決定 4）。
     auto values = font_value_candidates(prefix, fonts);
     candidates.insert(candidates.end(), std::make_move_iterator(values.begin()),

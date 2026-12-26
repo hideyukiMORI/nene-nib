@@ -271,6 +271,8 @@
 #include "TypingSoundCue.hpp"
 #include "TypingSoundCues.hpp"
 #include "TypingSoundKind.hpp"
+#include "TypingSoundMaterial.hpp"
+#include "TypingSoundState.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
 #include "UserSnippet.hpp"
@@ -648,6 +650,15 @@ class EditorController final
     void prepare_typing_sound();
     void cue_typing_sound(core::TypingSoundCue cue) noexcept;
     void play_typing_sound(core::TypingSound sound);
+    // このビルドに音が入っているか。設定の行・`:set` の候補・知らせが読む（打鍵の道では読まない）。
+    [[nodiscard]] core::TypingSoundMaterial typing_sound_material() const noexcept;
+    // 使う人が設定の面か `:set` で今オンにしたか種類を選んだ（before
+    // は変える前に鳴らしていた種類）。 準備の答えを待って、種類を選んだときは打鍵の音を 1
+    // 回鳴らし、鳴らせなければ 1 行知らせる。
+    void introduce_typing_sound(std::optional<core::TypingSoundKind> before) noexcept;
+    // 裏の仕事の合図と 30 秒の合図（決定 3・休みと作り直し）。オフなら真偽 1 つの読みだけ。
+    void collect_typing_sound();
+    void rest_typing_sound();
     // Vim の INSERT で打った鍵の合図と流す前の本文の形（watched_vim_key だけが呼ぶ）と、流した後に
     // 本文が変わっていれば覚える片付け。
     [[nodiscard]] std::optional<TypedVimSound> watched_vim_sound(const core::VimKey &key) const;
@@ -3561,6 +3572,13 @@ class EditorController final
     bool typing_watched_ = false;
     bool key_repeated_ = false;
     TypingSoundCues typing_cues_{};
+    // typing_sound_answer_ は port の最後の答えで、typing_sound_asked_ は前の 30
+    // 秒の合図の後に鳴らし たい打鍵があったか（どちらも作り直しを頼むかを決める）。
+    // typing_sound_introduced_ は使う人が今オンにしたか種類を選んだ後の、準備の答えの待ち
+    // （値は鳴らして聞かせるか）。
+    TypingSoundState typing_sound_answer_ = TypingSoundState::preparing;
+    bool typing_sound_asked_ = false;
+    std::optional<bool> typing_sound_introduced_;
     std::uint32_t typing_sound_serial_ = 0;
     std::optional<std::uint8_t> typing_variant_;
     std::optional<TypedVimSound> typed_sound_;

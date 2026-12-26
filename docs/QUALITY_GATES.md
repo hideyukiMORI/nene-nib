@@ -320,6 +320,13 @@ core の `feature_costs` の表（`src/core/FeatureCosts.hpp`）の測った行�
 
 - 機械強制: **active**（正例・反例は `tests/conformance` の `UiTextChecks` がゲートで回る。2026-11-13・Issue #1602）
 
+### CNF-017 — XAudio2 の callback を登録しない（ADR 0211）
+
+`src/` のコード（コメントと文字列を除く）に `RegisterForCallbacks` `IXAudio2EngineCallback` `IXAudio2VoiceCallback` の名前があれば CNF-017（正本は `eng/conformance-rules.json` の `audioCallbackNames`・[ADR 0211](adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) の決定 2）。callback は XAudio2 の処理スレッドで走るので、登録した時点で Nib のコードが 3 本目のスレッドに乗る。そのスレッドは OS の部品の中で作られ、`eng/symbols.py` には見えない。
+
+- 対応する規則: CPP-013 / ARC-003
+- 機械強制: **active**（正例・反例は `tests/conformance` がゲートで回る。#2505）。名前だけを見るので、別の OS の音の部品の callback は見ない（レビュー事項）
+
 ---
 
 ## 3. 強制マトリクス
@@ -394,6 +401,7 @@ CNF-006 が「本文に定義があるのにここに行が無い」を拒否す
 | CNF-014 | active | eng/conformance.py / tests/conformance（ADR 0158・3,000 行・PR #1053） |
 | CNF-015 | active | eng/conformance.py の `feature_cost_checks`（ADR 0170・`tests/conformance` の反例・#1828） |
 | CNF-016 | active | eng/conformance.py / tests/conformance（ADR 0123 の 2026-11-13 の追補・許した場所と表の在りかは eng/conformance-rules.json・#1602） |
+| CNF-017 | active | eng/conformance.py の `audio_callback_checks` / tests/conformance（ADR 0211・名前の表は eng/conformance-rules.json・#2505） |
 
 ---
 

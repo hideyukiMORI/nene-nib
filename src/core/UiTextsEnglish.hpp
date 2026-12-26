@@ -1005,5 +1005,17 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::vim_keys_ime_vim, "Turns off by itself in NORMAL"},
     {UiMessage::vim_keys_ime_windows, "Stays as you left it"},
     {UiMessage::notice_ime_ignored, "IME text is not entered in {0}. Turn off the IME"},
+    {UiMessage::settings_typewriter_name, "Typewriter sounds"},
+    {UiMessage::settings_typewriter_description,
+     "Plays a key sound as you type, and a carriage and bell on Enter. Change the volume in the "
+     "Windows volume mixer"},
+    {UiMessage::settings_typing_sound_kind_name, "Sound type"},
+    {UiMessage::settings_typing_sound_kind_description,
+     "When sounds are on, choosing one plays it once"},
+    {UiMessage::settings_typing_sound_portable, "Portable"},
+    {UiMessage::settings_typing_sound_office, "Office"},
+    {UiMessage::settings_typing_sound_electric, "Electric"},
+    {UiMessage::notice_typing_sound_absent, "This build has no sounds"},
+    {UiMessage::notice_typing_sound_unheard, "Could not open an audio device"},
 }};
 } // namespace nenenib::core

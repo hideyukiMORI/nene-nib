@@ -61,16 +61,17 @@ namespace
 } // namespace
 
 CommandLine::CommandLine(std::string text, Offset caret, ThemeCatalog themes, FontFamilies fonts,
-                         DisplayLanguage language)
+                         DisplayLanguage language, TypingSoundMaterial typing_sounds)
     : text_(std::move(text)), caret_(caret), completion_rows_(command_completion_row_limit),
-      themes_(std::move(themes)), fonts_(std::move(fonts)), language_(language)
+      themes_(std::move(themes)), fonts_(std::move(fonts)), language_(language),
+      typing_sounds_(typing_sounds)
 {
 }
 
 CommandLine CommandLine::empty(ThemeCatalog themes)
 {
     return CommandLine({}, Offset{0}, std::move(themes), FontFamilies::none(),
-                       DisplayLanguage::japanese);
+                       DisplayLanguage::japanese, TypingSoundMaterial::absent);
 }
 
 const FontFamilies &CommandLine::fonts() const & noexcept
@@ -83,6 +84,18 @@ CommandLine CommandLine::with_fonts(FontFamilies fonts) const
     CommandLine next = *this;
     next.fonts_ = std::move(fonts);
     return next;
+}
+
+CommandLine CommandLine::with_typing_sounds(TypingSoundMaterial material) const
+{
+    CommandLine next = *this;
+    next.typing_sounds_ = material;
+    return next;
+}
+
+TypingSoundMaterial CommandLine::typing_sounds() const noexcept
+{
+    return typing_sounds_;
 }
 
 CommandLine CommandLine::with_font_size(FontSize size) const
@@ -132,7 +145,7 @@ InputText CommandLine::input() const
 std::vector<std::string> CommandLine::completions() const
 {
     const auto &prefix = completion_seed_.has_value() ? completion_seed_.value() : text_;
-    return command_completions(prefix, themes_, fonts_);
+    return command_completions(prefix, themes_, fonts_, typing_sounds_);
 }
 
 std::optional<std::size_t> CommandLine::completion_index() const noexcept
@@ -179,7 +192,8 @@ std::expected<CommandLine, ExFailure> CommandLine::inserted(std::string_view tex
     }
     const auto caret = next.value().caret;
     const bool lost = next.value().lost;
-    CommandLine line(std::move(next).value().text, caret, themes_, fonts_, language_);
+    CommandLine line(std::move(next).value().text, caret, themes_, fonts_, language_,
+                     typing_sounds_);
     line.completion_rows_ = completion_rows_;
     line.lost_ = lost;
     return line;
@@ -210,7 +224,7 @@ CommandLine CommandLine::completed(CommandEdit direction) const
     }
     std::string filled = candidates.front().substr(0, common);
     const Offset caret{filled.size()};
-    CommandLine next(std::move(filled), caret, themes_, fonts_, language_);
+    CommandLine next(std::move(filled), caret, themes_, fonts_, language_, typing_sounds_);
     next.completion_rows_ = completion_rows_;
     next.lost_ = lost_;
     return next;
@@ -229,7 +243,7 @@ CommandLine CommandLine::current_font_size(const std::vector<std::string> &candi
     const std::size_t at = on_step || below == 0 ? below : below - 1;
     std::string shown = std::string(fontsize_command) + font_size_text(size);
     const Offset caret{shown.size()};
-    CommandLine next(std::move(shown), caret, themes_, fonts_, language_);
+    CommandLine next(std::move(shown), caret, themes_, fonts_, language_, typing_sounds_);
     next.completion_seed_ = text_;
     next.completion_index_ = std::min(at, candidates.size() - 1);
     next.completion_rows_ = completion_rows_;
@@ -248,7 +262,7 @@ CommandLine CommandLine::cycled(const std::vector<std::string> &candidates,
     std::string seed = completion_seed_.value_or(text_);
     std::string shown = index.has_value() ? candidates[index.value()] : seed;
     const Offset caret{shown.size()};
-    CommandLine next(std::move(shown), caret, themes_, fonts_, language_);
+    CommandLine next(std::move(shown), caret, themes_, fonts_, language_, typing_sounds_);
     next.completion_seed_ = std::move(seed);
     next.completion_index_ = index;
     next.completion_rows_ = completion_rows_;
@@ -295,7 +309,7 @@ CommandLine CommandLine::edited(CommandEdit edit) const
     }
     InputText next = edited_input(input(), edit);
     const auto caret = next.caret;
-    CommandLine line(std::move(next.text), caret, themes_, fonts_, language_);
+    CommandLine line(std::move(next.text), caret, themes_, fonts_, language_, typing_sounds_);
     line.completion_rows_ = completion_rows_;
     line.lost_ = next.lost;
     return line;
@@ -315,7 +329,7 @@ CommandLine CommandLine::recalled(const InputHistory &history, CommandEdit direc
     }
     InputText shown = history.shown(walk.value());
     const auto caret = shown.caret;
-    CommandLine line(std::move(shown.text), caret, themes_, fonts_, language_);
+    CommandLine line(std::move(shown.text), caret, themes_, fonts_, language_, typing_sounds_);
     line.completion_rows_ = completion_rows_;
     line.lost_ = shown.lost;
     line.history_walk_ = walk;

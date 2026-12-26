@@ -314,6 +314,10 @@ private の置き場（リポジトリの外）        public のリポジトリ
 
 再生の頼みから音のスレッドが読むまでは中央 6.6 ms・最大 9.9 ms。**未確認**: 打鍵 → 耳（録音が要る）・機器が 1 つも無い時と抜いた時と排他で塞がれた時・`powercfg /requests` の表示と PC が実際に眠るか・製品の process の中の値。
 
+### 実装の記録（段 S2・#2505・2026-12-25）
+
+この案と違う形にした所と理由は [ADR 0211](../adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) の「段 S2 の実装」。違いは 3 つ: §1.6 の `StartEngine` は worker（上の実測）・§1.8 の箱は mutex で共有せず 1 つずつ受け渡す・種類を選んだときの 1 回は音がオンのときだけ鳴らす。
+
 ## 7. ADR
 
 [ADR 0211](../adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) に移した。

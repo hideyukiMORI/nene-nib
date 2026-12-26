@@ -144,6 +144,23 @@ class SourceChecks(unittest.TestCase):
     def test_cnf009_simd_in_tests_passes(self):
         self.assertNotIn("CPP-018", self.ids("#include <immintrin.h>", "tests/unit/BlendTests.cpp"))
 
+    # CNF-017 — XAudio2 の callback を src/ で登録しない（ADR 0211・音のスレッドに Nib のコードを乗せない）。
+    def test_cnf017_audio_callbacks_in_src_are_refused(self):
+        for source in ["engine->RegisterForCallbacks(&watch);",
+                       "class Watch final : public IXAudio2EngineCallback {};",
+                       "class Watch final : public IXAudio2VoiceCallback {};"]:
+            for path in ["src/adapters/win32/TypingSoundDeck.cpp", "src/ui/win32/Window.cpp"]:
+                with self.subTest(source=source, path=path):
+                    self.assertIn("CNF-017", self.ids(source, path))
+
+    def test_cnf017_playing_without_callbacks_passes(self):
+        self.assertNotIn("CNF-017", self.ids("// RegisterForCallbacks は呼ばない\nvoice->Start(0);",
+                                             "src/adapters/win32/TypingSoundDeck.cpp"))
+
+    def test_cnf017_tests_are_out_of_scope(self):
+        self.assertNotIn("CNF-017", self.ids("IXAudio2VoiceCallback *watch = nullptr;",
+                                             "tests/adapters/TypingSoundAdapterTests.cpp"))
+
     # CNF-009 — md4c.h を読むのは src/core/MarkdownParse.cpp だけ（ADR 0151 の決定 5・#765）。
     def test_cnf009_md4c_in_markdown_parse_passes(self):
         for include in ["#include <md4c.h>", '#include "md4c.h"']:

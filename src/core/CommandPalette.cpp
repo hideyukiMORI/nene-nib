@@ -384,6 +384,7 @@ std::expected<CommandPalette, ExFailure> CommandPalette::filled(std::string_view
     auto input = CommandLine::empty(input_.catalog())
                      .with_fonts(input_.fonts())
                      .with_language(input_.language())
+                     .with_typing_sounds(input_.typing_sounds())
                      .inserted(":" + std::string(command));
     if (!input)
     {

@@ -1,0 +1,388 @@
+// #2505（ADR 0211・段 S2）: タイプライターの音の adapter。WAV の読み・voice
+// の割り当て・答えの写しは 純関数で試し、XAudio2 の実物には全部 0
+// の波形だけを流す（耳に聞こえない。流す前に全部 0 を 確かめる）。音の機器の無い機械では no_device
+// を合格にする。時計を読まず、worker の合図だけを待つ。
+#include "TypingSound.hpp"
+#include "TypingSoundAnswers.hpp"
+#include "TypingSoundCue.hpp"
+#include "TypingSoundKind.hpp"
+#include "TypingSoundSource.hpp"
+#include "TypingSoundState.hpp"
+#include "TypingSoundWaves.hpp"
+#include "TypingVoiceTurn.hpp"
+#include "TypingWave.hpp"
+#include "Win32TypingSound.hpp"
+#include "Win32Worker.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <iterator>
+#include <optional>
+#include <semaphore>
+#include <span>
+#include <stop_token>
+#include <string_view>
+#include <vector>
+#include <windows.h>
+
+namespace
+{
+namespace win32 = nenenib::adapters::win32;
+using nenenib::application::TypingSoundState;
+using nenenib::core::TypingSoundCue;
+using nenenib::core::TypingSoundKind;
+using Wave = std::vector<std::byte>;
+
+std::size_t &failures()
+{
+    static std::size_t count = 0;
+    return count;
+}
+
+std::size_t &checks()
+{
+    static std::size_t count = 0;
+    return count;
+}
+
+void expect(bool held, std::string_view what)
+{
+    ++checks();
+    if (!held)
+    {
+        ++failures();
+        std::printf("FAILED: %.*s\n", static_cast<int>(what.size()), what.data());
+    }
+}
+
+void put_name(Wave &wave, std::string_view name)
+{
+    std::ranges::transform(name, std::back_inserter(wave),
+                           [](char letter) { return static_cast<std::byte>(letter); });
+}
+
+void put_number(Wave &wave, std::uint32_t value, std::size_t size)
+{
+    for (std::size_t index = 0; index < size; ++index)
+    {
+        wave.push_back(static_cast<std::byte>((value >> (index * 8U)) & 0xFFU));
+    }
+}
+
+// 全部 0 の PCM 16 bit・モノラルの WAV。
+[[nodiscard]] Wave silent_wave(std::uint32_t pcm_bytes, std::uint32_t rate = 48'000)
+{
+    Wave wave;
+    put_name(wave, "RIFF");
+    put_number(wave, 36 + pcm_bytes, 4);
+    put_name(wave, "WAVEfmt ");
+    put_number(wave, 16, 4);
+    put_number(wave, 1, 2);
+    put_number(wave, 1, 2);
+    put_number(wave, rate, 4);
+    put_number(wave, rate * 2, 4);
+    put_number(wave, 2, 2);
+    put_number(wave, 16, 2);
+    put_name(wave, "data");
+    put_number(wave, pcm_bytes, 4);
+    wave.resize(wave.size() + pcm_bytes, std::byte{0});
+    return wave;
+}
+
+// ---------------------------------------------------------------- 純関数
+
+constexpr std::size_t header_size = 44;
+
+[[nodiscard]] bool refused(const Wave &wave)
+{
+    return !win32::typing_wave_pcm(wave).has_value();
+}
+
+[[nodiscard]] Wave with_byte(Wave wave, std::size_t at, std::uint8_t value)
+{
+    wave.at(at) = std::byte{value};
+    return wave;
+}
+
+void verify_wave_reading()
+{
+    const Wave whole = silent_wave(96);
+    const auto pcm = win32::typing_wave_pcm(whole);
+    expect(pcm.has_value() && pcm.value().size() == 96 &&
+               pcm.value().data() == whole.data() + header_size,
+           "a PCM 16-bit 48 kHz mono wave yields its samples without a copy");
+    Wave listed = silent_wave(4);
+    Wave odd;
+    put_name(odd, "LIST");
+    put_number(odd, 3, 4);
+    odd.resize(odd.size() + 4, std::byte{0});
+    listed.insert(listed.begin() + 12, odd.begin(), odd.end());
+    listed.at(4) = static_cast<std::byte>(listed.size() - 8);
+    expect(win32::typing_wave_pcm(listed).has_value(),
+           "an unknown odd-sized chunk before the format is stepped over");
+}
+
+void verify_wave_refusals()
+{
+    const Wave whole = silent_wave(8);
+    bool every_cut = true;
+    for (std::size_t size = 0; size < whole.size(); ++size)
+    {
+        every_cut = every_cut && !win32::typing_wave_pcm(std::span(whole).first(size)).has_value();
+    }
+    expect(every_cut, "a wave cut at any byte is refused");
+    expect(refused(silent_wave(0)), "a wave without samples is refused");
+    expect(refused(silent_wave(8, 44'100)), "another sample rate is refused");
+    expect(refused(with_byte(whole, 20, 3)), "a float format is refused");
+    expect(refused(with_byte(whole, 22, 2)), "stereo is refused");
+    expect(refused(with_byte(whole, 34, 8)), "8-bit samples are refused");
+    expect(refused(with_byte(whole, 0, 'X')) && refused(with_byte(whole, 8, 'X')),
+           "a file that is not RIFF WAVE is refused");
+    expect(refused(with_byte(whole, 40, 9)), "samples longer than the file are refused");
+    expect(refused(with_byte(whole, 43, 0xFF)), "a huge sample size is refused");
+    expect(refused(with_byte(whole, 4, 0xFF)), "a RIFF size longer than the file is refused");
+    expect(refused(with_byte(whole, 40, 7)), "half a sample is refused");
+    Wave unformatted = whole;
+    unformatted.erase(unformatted.begin() + 12, unformatted.begin() + 36);
+    unformatted.at(4) = static_cast<std::byte>(unformatted.size() - 8);
+    expect(refused(unformatted), "samples before a format are refused");
+}
+
+void verify_voice_turns()
+{
+    win32::TypingVoiceTurn turn;
+    std::vector<std::size_t> voices;
+    for (const auto cue : {TypingSoundCue::key, TypingSoundCue::erase, TypingSoundCue::line_break,
+                           TypingSoundCue::key, TypingSoundCue::key, TypingSoundCue::line_break,
+                           TypingSoundCue::erase})
+    {
+        voices.push_back(turn.next(cue));
+    }
+    expect(voices == std::vector<std::size_t>{0, 1, 3, 2, 0, 3, 1},
+           "keys and erases take three voices oldest first, the line break keeps its own");
+}
+
+void verify_answers()
+{
+    expect(win32::typing_open_failure(HRESULT_FROM_WIN32(ERROR_NOT_FOUND)) ==
+                   TypingSoundState::no_device &&
+               win32::typing_open_failure(E_FAIL) == TypingSoundState::failed,
+           "only a missing device opens as no_device");
+    expect(win32::typing_play_answer(S_OK) == TypingSoundState::ready &&
+               win32::typing_play_answer(static_cast<HRESULT>(0x88960001U)) ==
+                   TypingSoundState::ready &&
+               win32::typing_play_answer(E_FAIL) == TypingSoundState::failed,
+           "a full queue drops one sound, another failure drops the engine");
+}
+
+// ---------------------------------------------------------------- 実物（全部 0 の波形）
+
+[[nodiscard]] const Wave &silence()
+{
+    // 打鍵の長さ（150 ms）。
+    static const Wave wave = silent_wave(14'400);
+    return wave;
+}
+
+std::optional<win32::TypingSoundWaves> silent_waves(TypingSoundKind /*kind*/)
+{
+    const std::span<const std::byte> wave = silence();
+    return win32::TypingSoundWaves{{wave, wave, wave, wave}, wave, wave};
+}
+
+std::optional<win32::TypingSoundWaves> broken_waves(TypingSoundKind /*kind*/)
+{
+    return win32::TypingSoundWaves{};
+}
+
+std::optional<win32::TypingSoundWaves> unread_waves(TypingSoundKind /*kind*/)
+{
+    return std::nullopt;
+}
+
+// 合図を 1 つ待って結果を引く。
+[[nodiscard]] std::optional<TypingSoundState> arrived(win32::Win32TypingSound &sound,
+                                                      std::counting_semaphore<> &signal)
+{
+    signal.acquire();
+    return sound.collect();
+}
+
+// 載っている仕事が全部済むまで待つ（ワーカーは載せた順に 1 つずつ走る）。
+void settle(win32::Win32Worker &worker)
+{
+    std::binary_semaphore done(0);
+    worker.post([&done](const std::stop_token &) { done.release(); });
+    done.acquire();
+}
+
+void verify_absent_material()
+{
+    win32::Win32Worker worker;
+    {
+        win32::Win32TypingSound sound(worker, win32::TypingSoundSource::absent());
+        expect(!sound.available(), "a build without sounds says so");
+        expect(sound.prepare(TypingSoundKind::portable) == TypingSoundState::no_material &&
+                   sound.play({}) == TypingSoundState::no_material && !sound.collect().has_value(),
+               "a build without sounds answers no_material");
+        sound.rest();
+        sound.release();
+    }
+    expect(!worker.started(), "a build without sounds never wakes the worker");
+    expect(GetModuleHandleW(L"xaudio2_9.dll") == nullptr,
+           "a build without sounds never loads the audio engine");
+}
+
+void verify_unreadable_material()
+{
+    for (const auto read : {&broken_waves, &unread_waves})
+    {
+        std::counting_semaphore<> signal(0);
+        win32::Win32Worker worker;
+        win32::Win32TypingSound sound(worker, win32::TypingSoundSource(read));
+        sound.bind([&signal] { signal.release(); });
+        expect(sound.available() &&
+                   sound.prepare(TypingSoundKind::office) == TypingSoundState::preparing,
+               "the preparation is asked of the worker");
+        expect(arrived(sound, signal) == std::optional{TypingSoundState::failed} &&
+                   sound.play({}) == TypingSoundState::failed,
+               "sounds that cannot be read end as failed");
+    }
+    expect(GetModuleHandleW(L"xaudio2_9.dll") == nullptr,
+           "unreadable sounds never reach the audio engine");
+}
+
+[[nodiscard]] bool plays_every_sound(win32::Win32TypingSound &sound)
+{
+    bool ready = true;
+    for (std::uint8_t variant = 0; variant < 4; ++variant)
+    {
+        ready = ready && sound.play({TypingSoundCue::key, variant}) == TypingSoundState::ready;
+    }
+    return ready && sound.play({TypingSoundCue::erase, 0}) == TypingSoundState::ready &&
+           sound.play({TypingSoundCue::line_break, 0}) == TypingSoundState::ready;
+}
+
+void verify_rest_and_wake(win32::Win32TypingSound &sound, std::counting_semaphore<> &signal,
+                          win32::Win32Worker &worker)
+{
+    sound.rest();
+    settle(worker);
+    expect(!sound.collect().has_value() && plays_every_sound(sound),
+           "the first signal after a sound does not rest");
+    sound.rest();
+    sound.rest();
+    expect(sound.play({}) == TypingSoundState::preparing,
+           "a sound while the engine is being rested is dropped");
+    expect(arrived(sound, signal) == std::optional{TypingSoundState::ready},
+           "the rested engine comes back");
+    expect(sound.play({}) == TypingSoundState::preparing,
+           "the first sound after a rest is dropped and wakes the engine");
+    expect(arrived(sound, signal) == std::optional{TypingSoundState::ready} &&
+               plays_every_sound(sound),
+           "the engine sounds again after the wake");
+    sound.rest();
+    sound.rest();
+    expect(arrived(sound, signal) == std::optional{TypingSoundState::ready},
+           "an unused engine rests again");
+    sound.rest();
+    settle(worker);
+    expect(!sound.collect().has_value(), "a resting engine is not rested twice");
+}
+
+// 待ち行列（64）を越えて続けて鳴らしても engine を捨てない。
+void verify_burst(win32::Win32TypingSound &sound)
+{
+    bool ready = true;
+    for (std::size_t count = 0; count < 400; ++count)
+    {
+        ready = ready && sound.play({TypingSoundCue::line_break, 0}) == TypingSoundState::ready;
+    }
+    expect(ready, "a burst longer than the queue drops sounds, not the engine");
+}
+
+void verify_replacement(win32::Win32TypingSound &sound, std::counting_semaphore<> &signal,
+                        win32::Win32Worker &worker)
+{
+    expect(sound.prepare(TypingSoundKind::office) == TypingSoundState::preparing &&
+               sound.prepare(TypingSoundKind::electric) == TypingSoundState::preparing &&
+               sound.play({}) == TypingSoundState::preparing,
+           "a new kind is prepared behind the old one");
+    settle(worker);
+    // 1 つ目の準備は、2 つ目を頼む前に終わっていれば合図だけ残り、結果は捨てられている。
+    signal.acquire();
+    while (signal.try_acquire())
+    {
+    }
+    expect(sound.collect() == std::optional{TypingSoundState::ready} &&
+               !sound.collect().has_value() && plays_every_sound(sound),
+           "only the last kind arrives");
+    sound.release();
+    settle(worker);
+    expect(sound.play({}) == TypingSoundState::no_material && !sound.collect().has_value(),
+           "a released sound is silent and leaves nothing behind");
+}
+
+void verify_silent_engine()
+{
+    const auto pcm = win32::typing_wave_pcm(silence());
+    const bool silent = pcm.has_value() && std::ranges::all_of(pcm.value(), [](std::byte byte)
+                                                               { return byte == std::byte{0}; });
+    expect(silent, "every sample given to the real engine is zero");
+    if (!silent)
+    {
+        return;
+    }
+    std::counting_semaphore<> signal(0);
+    win32::Win32Worker worker;
+    win32::Win32TypingSound sound(worker, win32::TypingSoundSource(&silent_waves));
+    sound.bind([&signal] { signal.release(); });
+    expect(sound.prepare(TypingSoundKind::portable) == TypingSoundState::preparing &&
+               sound.play({}) == TypingSoundState::preparing,
+           "sounds before the engine is ready are dropped");
+    const auto opened = arrived(sound, signal);
+    if (opened == std::optional{TypingSoundState::no_device})
+    {
+        expect(sound.play({}) == TypingSoundState::no_device, "without a device it stays silent");
+        std::printf("not measured: this machine has no audio device\n");
+        return;
+    }
+    expect(opened == std::optional{TypingSoundState::ready} && plays_every_sound(sound),
+           "the engine opens on the worker and every sound is accepted");
+    verify_rest_and_wake(sound, signal, worker);
+    expect(sound.prepare(TypingSoundKind::portable) == TypingSoundState::preparing &&
+               arrived(sound, signal) == std::optional{TypingSoundState::ready},
+           "a resting engine is replaced by a running one");
+    verify_burst(sound);
+    verify_replacement(sound, signal, worker);
+}
+
+// 準備の途中と、engine が手元にある間に adapter が壊れる（窓を閉じた・ワーカーは後に壊れる）。
+void verify_early_end()
+{
+    win32::Win32Worker worker;
+    {
+        win32::Win32TypingSound sound(worker, win32::TypingSoundSource(&silent_waves));
+        static_cast<void>(sound.prepare(TypingSoundKind::portable));
+    }
+    settle(worker);
+    expect(worker.started(), "an adapter destroyed while preparing leaves the worker running");
+}
+} // namespace
+
+int main()
+{
+    verify_wave_reading();
+    verify_wave_refusals();
+    verify_voice_turns();
+    verify_answers();
+    // DLL を読み込まないことを見る 2 つは、実物より前。
+    verify_absent_material();
+    verify_unreadable_material();
+    verify_silent_engine();
+    verify_early_end();
+    std::printf("Typing sound: %zu checks, %zu failures\n", checks(), failures());
+    return failures() == 0 ? 0 : 1;
+}

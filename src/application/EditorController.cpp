@@ -1001,6 +1001,8 @@ void EditorController::accept(const WorkCompleted &)
     collect_language_server_search();
     // 自分で登録するスニペットの読みとフォルダを開く頼み（ADR 0205）。頼んでいなければ呼ばない。
     collect_user_snippets();
+    // タイプライターの音の準備・休み・再開（ADR 0211）。オフなら呼ばない。
+    collect_typing_sound();
     append_palette_folders(batches);
 }
 

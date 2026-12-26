@@ -42,6 +42,9 @@ enum class SettingsValue : std::uint8_t
     // Windows の選択で、まだ答えていない ask は効いている側の Vim を見せる。vim_keys_list
     // は値ではなく、同じ 表の面を開く押す物の行。
     vim_keys,
-    vim_keys_list
+    vim_keys_list,
+    // タイプライターの音の種類（ADR 0211・#2249）。設定の鍵を持たず、`features=` の種類の名前を選ぶ
+    // 欄で、音の入っていないビルドでは行を出さない。
+    typing_sound_kind
 };
 } // namespace nenenib::core
