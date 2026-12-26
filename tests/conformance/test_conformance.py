@@ -1069,6 +1069,27 @@ class UiTextChecks(unittest.TestCase):
     def test_cnf016_tests_pass(self):
         self.assertEqual([], self.literal_ids('expect(text == "保存しますか");\n', "tests/ui/Painter.cpp"))
 
+    def key_lines(self, source, path=cnf.JAPANESE_UI_COLUMN):
+        return [f.detail.split(":")[0] for f in cnf.key_wording_checks(path, source) if f.rule == "CNF-016"]
+
+    def test_cnf016_key_written_as_lock_fails(self):
+        self.assertEqual(["line 2"], self.key_lines('a, "キーで展開"\nb, "鍵で展開"\n'))
+        self.assertEqual(["line 2"], self.key_lines("キーを押す\n鍵を押す\n", "docs/manual/ja/03-vim.md"))
+
+    def test_cnf016_key_wording_passes(self):
+        self.assertEqual([], self.key_lines('// 鍵の表\na, "1 打鍵の見込み"\nb, "キーで展開"\n'))
+        self.assertEqual([], self.key_lines("鍵の表\n", "docs/adr/0210-x.md"))
+        self.assertEqual([], self.key_lines('a, "鍵"\n', "src/core/UiTextsEnglish.hpp"))
+
+    def test_cnf016_key_wording_repository_passes(self):
+        paths = [path.as_posix() for path in cnf.inventory(ROOT)]
+        self.assertIn(cnf.JAPANESE_UI_COLUMN, paths)
+        self.assertTrue(any(path.startswith(cnf.JAPANESE_MANUAL) for path in paths))
+        self.assertEqual([], [str(f) for path in paths
+                              if path == cnf.JAPANESE_UI_COLUMN or path.startswith(cnf.JAPANESE_MANUAL)
+                              and path.endswith(".md")
+                              for f in cnf.key_wording_checks(path, (ROOT / path).read_text(encoding="utf-8"))])
+
     def test_cnf016_table_positive(self):
         self.assertEqual([], cnf.ui_message_table_problems(self.ENUM, {"ja": self.COLUMN, "en": self.COLUMN}))
 
