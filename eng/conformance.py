@@ -755,6 +755,22 @@ TYPING_SOUND_KINDS = "src/core/TypingSoundKind.hpp"
 TYPING_SOUND_RESOURCES = "src/adapters/win32/TypingSounds.rc"
 TYPING_SOUND_NAMES = "src/adapters/win32/EmbeddedTypingSounds.cpp"
 PRODUCT_RESOURCES = "src/app/NeNeNib.rc"
+PRODUCT_ROOT = "src/app/Main.cpp"
+
+
+def compiled_text(text: str) -> str:
+    """The text without comments and without any `#if` block: what is in the product on every build."""
+    code = re.sub(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/',
+                  lambda match: match[0] if match[0].startswith('"') else " ", text, flags=re.S)
+    depth, kept = 0, []
+    for line in code.splitlines():
+        if re.match(r"\s*#\s*if", line):
+            depth += 1
+        if depth == 0:
+            kept.append(line)
+        if re.match(r"\s*#\s*endif", line):
+            depth -= 1
+    return "\n".join(kept)
 
 
 def typing_sound_checks(root: Path, paths: list[Path], rules: dict) -> list[Finding]:
@@ -763,10 +779,13 @@ def typing_sound_checks(root: Path, paths: list[Path], rules: dict) -> list[Find
     `typingSoundDigests` in eng/conformance-rules.json records the WAV files eng/render-typing-sounds.py
     made. As in CNF-013 the bytes compared are the git index blobs. The kinds come from the enum
     TypingSoundKind, and the table, the folder, the resource script and the C++ table of resource names
-    must hold exactly the same kinds and roles, in that order where there is one.
+    must hold exactly the same kinds and roles, in that order where there is one. The product must
+    include that resource script and hand its reader to the sound source on every build: a line in a
+    comment or in an `#if` block does not count (review of #2515).
     """
     digests = rules["typingSoundDigests"]
-    missing = [name for name in (TYPING_SOUND_KINDS, TYPING_SOUND_RESOURCES, TYPING_SOUND_NAMES, PRODUCT_RESOURCES)
+    missing = [name for name in (TYPING_SOUND_KINDS, TYPING_SOUND_RESOURCES, TYPING_SOUND_NAMES, PRODUCT_RESOURCES,
+                             PRODUCT_ROOT)
                if not (root / name).is_file()]
     if missing:
         return [Finding("CNF-018", name, "the file is missing") for name in missing]
@@ -790,7 +809,8 @@ def typing_sound_checks(root: Path, paths: list[Path], rules: dict) -> list[Find
         elif (digest := hashlib.sha256(content).hexdigest()) != expected:
             findings.append(Finding("CNF-018", name, f"SHA-256 {digest} is not the recorded {expected}"))
     names = ["TYPEWRITER_" + sound.upper().replace("-", "_") for sound in sounds]
-    lines = re.findall(r'^(\w+)\s+RCDATA\s+"([^"]*)"', (root / TYPING_SOUND_RESOURCES).read_text(encoding="utf-8"), re.M)
+    lines = re.findall(r'^(\w+)\s+RCDATA\s+"([^"]*)"',
+                       compiled_text((root / TYPING_SOUND_RESOURCES).read_text(encoding="utf-8")), re.M)
     if lines != [(name, f"sounds/{sound}.wav") for name, sound in zip(names, sounds)]:
         findings.append(Finding("CNF-018", TYPING_SOUND_RESOURCES, "the RCDATA lines are not every kind and role in order"))
     named = re.findall(r'TypingSoundKind::(\w+)|L"(TYPEWRITER_\w*)"',
@@ -799,8 +819,12 @@ def typing_sound_checks(root: Path, paths: list[Path], rules: dict) -> list[Find
     if [kind or name for kind, name in named] != [
             item for index, kind in enumerate(kinds) for item in (kind, *names[index * width:(index + 1) * width])]:
         findings.append(Finding("CNF-018", TYPING_SOUND_NAMES, "the resource names are not every kind and role in order"))
-    if not re.search(r'^#include "\.\./adapters/win32/TypingSounds\.rc"', (root / PRODUCT_RESOURCES).read_text(encoding="utf-8"), re.M):
+    if not re.search(r'^#include "\.\./adapters/win32/TypingSounds\.rc"',
+                     compiled_text((root / PRODUCT_RESOURCES).read_text(encoding="utf-8")), re.M):
         findings.append(Finding("CNF-018", PRODUCT_RESOURCES, f"{TYPING_SOUND_RESOURCES} is not included"))
+    if not re.search(r"\bsound_source\(&nib_adapters::embedded_typing_sounds\);",
+                     compiled_text((root / PRODUCT_ROOT).read_text(encoding="utf-8"))):
+        findings.append(Finding("CNF-018", PRODUCT_ROOT, "the sound source is not embedded_typing_sounds"))
     return findings
 
 

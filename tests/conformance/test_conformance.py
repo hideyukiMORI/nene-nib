@@ -978,7 +978,7 @@ class TypingSoundChecks(unittest.TestCase):
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=self.root, check=True)
         for name in (*self.digests, cnf.TYPING_SOUND_KINDS, cnf.TYPING_SOUND_RESOURCES, cnf.TYPING_SOUND_NAMES,
-                     cnf.PRODUCT_RESOURCES):
+                     cnf.PRODUCT_RESOURCES, cnf.PRODUCT_ROOT):
             self.write(name, (ROOT / name).read_bytes())
         self.stage()
 
@@ -1051,6 +1051,27 @@ class TypingSoundChecks(unittest.TestCase):
     def test_cnf018_a_product_without_the_sounds_is_refused(self):
         self.replace(cnf.PRODUCT_RESOURCES, b'#include "../adapters/win32/TypingSounds.rc"', b"")
         self.assert_only(f"{cnf.PRODUCT_RESOURCES}: {cnf.TYPING_SOUND_RESOURCES} is not included")
+
+    def test_cnf018_an_include_that_is_not_compiled_is_refused(self):
+        line = b'#include "../adapters/win32/TypingSounds.rc"'
+        original = (self.root / cnf.PRODUCT_RESOURCES).read_bytes()
+        for off in (b"/*\n" + line + b"\n*/", b"// " + line, b"#if 0\n" + line + b"\n#endif",
+                    b"#ifdef _DEBUG\n#if 1\n#endif\n" + line + b"\n#endif"):
+            with self.subTest(off=off):
+                self.write(cnf.PRODUCT_RESOURCES, original.replace(line, off))
+                self.assert_only(f"{cnf.PRODUCT_RESOURCES}: {cnf.TYPING_SOUND_RESOURCES} is not included")
+
+    def test_cnf018_resource_lines_that_are_not_compiled_are_refused(self):
+        original = (self.root / cnf.TYPING_SOUND_RESOURCES).read_bytes()
+        for before, after in ((b"/*\n", b"\n*/\n"), (b"#if 0\n", b"\n#endif\n")):
+            with self.subTest(before=before):
+                self.write(cnf.TYPING_SOUND_RESOURCES, before + original + after)
+                self.assert_only(f"{cnf.TYPING_SOUND_RESOURCES}: the RCDATA lines")
+
+    def test_cnf018_a_product_without_the_reader_is_refused(self):
+        self.replace(cnf.PRODUCT_ROOT, b"sound_source(&nib_adapters::embedded_typing_sounds);",
+                     b"sound_source = nib_adapters::TypingSoundSource::absent();")
+        self.assert_only(f"{cnf.PRODUCT_ROOT}: the sound source is not embedded_typing_sounds")
 
 
 class TranslationUnitSizeChecks(unittest.TestCase):

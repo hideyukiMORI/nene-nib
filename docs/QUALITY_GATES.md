@@ -334,7 +334,7 @@ core の `feature_costs` の表（`src/core/FeatureCosts.hpp`）の測った行�
 
 - 記録の各 path の **git の index の blob** の SHA-256 が記録と一致する（CNF-013 と同じく作業ツリーは読まない）
 - 記録・フォルダの中身・`TypingSounds.rc` の RCDATA の行・`EmbeddedTypingSounds.cpp` の名前の表が、`TypingSoundKind` の全部の値 × 6 つの音（打鍵 4・消し・改行）とちょうど同じ
-- 製品の `src/app/NeNeNib.rc` が `TypingSounds.rc` を取り込んでいる
+- 製品の `src/app/NeNeNib.rc` が `TypingSounds.rc` を取り込み、`src/app/Main.cpp` の `sound_source` が `embedded_typing_sounds` を渡している。コメントの中と `#if` の中の行は、無い物として数える
 
 音を作り直す `eng/render-typing-sounds.py` は numpy が要り、numpy の版が違うとバイト単位の一致を保証できないので、ゲートと CI では流さない。埋めた音が読めて形の条件に合う事は CTest `nib_adapters_typing_sound` が見る。
 

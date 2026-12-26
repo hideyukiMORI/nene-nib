@@ -148,7 +148,7 @@ Anyone can read the Issues page. When you paste document contents or screenshots
 
 - **Typewriter sounds** is not in **Settings**: this copy of NeNe Nib is older than 1.5.0. Update to a newer version.
 - **Typewriter sounds** is off: it is off by default. Turn it on in the **Editing** section of **Settings**.
-- "Could not open an audio device" appears: in Windows **Settings** > **System** > **Sound**, check that a speaker or headphones are selected for output. After you reconnect a device, the sounds come back about 30 seconds after you next type.
-- Nothing appears and nothing plays: in the Windows volume mixer, check that NeNe Nib is not muted and that its volume is not 0.
+- "Could not open an audio device" appears: in Windows **Settings** > **System** > **Sound**, check that a speaker or headphones are selected for output. After you reconnect a device, wait a little and type again.
+- Nothing appears and nothing plays: in the Windows volume mixer, check that NeNe Nib is not muted and that its volume is not 0. Also check that a speaker or headphones are connected.
 
 The table of contents for this manual is in the [NeNe Nib manual](README.md).
