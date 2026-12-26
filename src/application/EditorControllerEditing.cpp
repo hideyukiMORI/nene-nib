@@ -1577,12 +1577,18 @@ void EditorController::accept(const InsertDateTime &)
     std::unreachable();
 }
 
-void EditorController::accept(const ExpandAbbreviation &)
+void EditorController::accept(const ExpandAbbreviation &intent)
 {
     // 変換中は IME の確定を待つ。入力行が開いていれば本文に触れない（一覧から選んだ後は閉じてい
     // る）。
     if (state_.composition().has_value() || command_line_active())
     {
+        return;
+    }
+    // Vim のキー（#2507）は `Ctrl+Y ,` と同じ 1 本で、展開できなければ何も知らせない。
+    if (intent.origin == OperationOrigin::key && state_.mode() == core::EditMode::vim)
+    {
+        static_cast<void>(vim_emmet_expanded());
         return;
     }
     const auto refusal = emmet_refusal(state_);
@@ -1798,7 +1804,9 @@ bool EditorController::emmet_comes_first() const
 
 bool EditorController::takes_operation_key(core::EditorOperation operation) const noexcept
 {
-    return operation != core::EditorOperation::expand_abbreviation || emmet_key_language();
+    return operation != core::EditorOperation::expand_abbreviation ||
+           (emmet_key_language() &&
+            (state_.mode() == core::EditMode::ordinary || vim_emmet_ready()));
 }
 
 bool EditorController::emmet_key_language() const noexcept
@@ -1837,20 +1845,26 @@ bool EditorController::vim_emmet_leads(const core::VimKey &key) const
 // 左に無い `,` は字として入る（打った字を捨てない）。
 bool EditorController::vim_emmet_took(const core::VimKey &key, bool leader)
 {
+    return leader && is_comma(key) && vim_emmet_expanded();
+}
+
+bool EditorController::vim_emmet_ready() const noexcept
+{
     const core::VimState &vim = state_.vim();
-    if (!leader || !is_comma(key) || vim.mode != core::VimMode::insert ||
-        vim.block_insert.has_value() || state_.composition().has_value() ||
-        vim.insert_completion != nullptr || completion_active() ||
-        !state_.key_map_pending().empty() || vim_waits_for_key() || replay_depth_.has_value())
-    {
-        return false;
-    }
+    return vim.mode == core::VimMode::insert && !vim.block_insert.has_value() &&
+           !state_.composition().has_value() && vim.insert_completion == nullptr &&
+           !completion_active() && state_.key_map_pending().empty() && !vim_waits_for_key() &&
+           !replay_depth_.has_value();
+}
+
+bool EditorController::vim_emmet_expanded()
+{
     const auto syntax = emmet_syntax_of(state_);
-    if (!syntax.has_value() || !emmet_key_language())
+    if (!vim_emmet_ready() || !syntax.has_value() || !emmet_key_language())
     {
         return false;
     }
-    if (vim.macro_recording.has_value())
+    if (state_.vim().macro_recording.has_value())
     {
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_emmet_recording));
         return false;

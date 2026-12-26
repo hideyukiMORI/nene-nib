@@ -156,3 +156,7 @@
 ## 追補（2026-12-25・#2476）: 行のモードに `vim_windows` を足す
 
 決定 3 のモードに「Vim のモードで、重なる鍵を Windows に合わせると答えたときだけ」の `vim_windows` を足し、7 行を同じ操作の Vim の行より前に置いた。鍵を引く関数は答えを引数に取る。正本は [ADR 0210](0210-overlapping-vim-keys-follow-one-answer-through-the-key-table.md)。
+
+## 追補（2026-12-27・#2507）: INSERT だけの行と、キーか一覧かの出どころ
+
+行のモードに `vim_windows_insert`（ADR 0210 の 2026-12-27 の追補）を足した。キーで押した操作は `EditorWindow::run_operation_key` を通る。Emmet の展開だけ意図に出どころ `OperationOrigin::key` を添え（録画中の断り方が一覧と違う・ADR 0201 の 2026-12-27 の追補 4）、ほかは一覧と同じ `run_operation` の 1 本に渡す。

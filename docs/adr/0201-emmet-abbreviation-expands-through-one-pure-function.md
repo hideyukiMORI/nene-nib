@@ -168,3 +168,15 @@ hide の願い（2026-12-05）: 「emmet とかも」。HTML を書くときに 
 **試験。** `nib_tests --emmet` の `EmmetFormTests.cpp`（上流の出力 162 件 `EmmetFormCases.hpp`・残した違いのうち 10 件・出力の下限）。断る事を期待していた別名の行（`EmmetTests.cpp` の `refused_snippets` と `EmmetJsxTests.cpp` の `select:d`）は、上流の出力の行に置き換えた。仮の値と、`$#` を 27 か所 × 14 の形に置いて本文が残る事は `EmmetWrapTests.cpp`、`/` と `*` を挟む語の Tab は `EmmetTabTests.cpp` の表の 123〜131。道具は `D:/NeNeNib/scripts/20261225/emmet-forms-expectations.py`。
 
 限界: `lorem` と BEM は範囲の外のまま。
+
+## 追補（2026-12-27・#2507・「Windows に合わせる」の INSERT の Ctrl+E）
+
+施主決定 D189 の (1)。「Windows に合わせる」（ADR 0210）を選ぶと Ctrl+Y がやり直しになり、`Ctrl+Y ,` が打てない。その人だけ、D133 の 2 の例外として Vim の INSERT の `Ctrl+E` で展開する。「Vim に合わせる」と、まだ答えていない人のキーは変えない。
+
+1. **キーは操作の表の 1 行。** `{expand_abbreviation, vim_windows_insert, Ctrl+E}` をキーの無い行の前に置く。`vim_windows_insert`（Vim のモードで答えが `windows`・INSERT のときだけ効く）は ADR 0210 の 2026-12-27 の追補。NORMAL と VISUAL の Ctrl+E は表に当たらず、今までどおり画面の送り。F1 の一覧は、INSERT から開いたときだけ `Ctrl+E` を見せる（NORMAL から開いた一覧では働かないキーなので見せない）。
+2. **取る場面は `Ctrl+Y ,` と同じ 1 本。** 場面の条件は `vim_emmet_ready`（INSERT・矩形の INSERT でない・変換中でない・補完の面が無い・`map` の左辺とエンジンの待ちが無い・再生の中でない）、展開は `expanded_abbreviation`。`,` とキーの両方が `vim_emmet_expanded` を通る。REPLACE も同じ道なので `Ctrl+Y ,` と同じ結果になる。補完の面が見えている間の Ctrl+E は、窓が先に面へ渡して閉じる。
+3. **取らないとき・展開できないときは何もしない。** `Ctrl+Y ,` の `,` は字として残るので知らせを出さない。Ctrl+E も知らせを出さない。言語が表に無い・`no_emmet`・場面が違うときは `takes_operation_key` が偽を返し、窓は意図を送らない。
+4. **録画中は `Ctrl+Y ,` と同じ 1 行を知らせて広げない。** 一覧から選んだ展開（段 1 の決定 6）は録画中も広げるので、意図 `ExpandAbbreviation` に出どころ `OperationOrigin{list, key}` を足して分けた。窓は `run_operation_key` の 1 か所で `key` を付ける。Ctrl+E はエンジンを通らず録画にも載らないので、再生でも何も起きない。`.` と `u` は `Ctrl+Y ,` と同じ。
+5. **試験。** `nib_tests --emmet` の `EmmetVimKeyTests.cpp` の後半（展開・`u`・REPLACE・取らない 7 つの場面・`no_emmet`・ほかの答え・面・変換中・録画と再生・`.`）、`--vim-keys-question`（表の行が効くモードと答え・問いの 9 行に入らない・一覧のキー）、`nib_window_tests --vim-keys-question`（面が見えている間だけエンジンへ渡る）。
+
+限界: `imap <C-e>…` は、面の無い INSERT の Ctrl+E がもともと `map` の表に届かないので、今も効かない。キーを変える仕組みは #2511。

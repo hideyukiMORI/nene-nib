@@ -853,7 +853,8 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::settings_emmet_name, "Expand Emmet with Keys"},
     {UiMessage::settings_emmet_description,
      "In HTML, XML and PHP, expand the Emmet abbreviation left of the caret with a key (Tab and "
-     "Ctrl+E in ordinary mode, Ctrl+Y , in Vim INSERT mode). The F1 command still expands when "
+     "Ctrl+E in ordinary mode, Ctrl+Y , in Vim INSERT mode, or Ctrl+E there with Windows keys). "
+     "The F1 command still expands when "
      "this is off"},
     {UiMessage::settings_emmet_tab_name, "Expand Emmet with Tab"},
     {UiMessage::settings_emmet_tab_description,
@@ -968,7 +969,8 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Columns a Tab expands to on screen, in every mode (:set tabstop)"},
     {UiMessage::settings_vim_keys_name, "Vim Mode Keys"},
     {UiMessage::settings_vim_keys_description,
-     "Which way Ctrl+X, V, A, Y, F, O, W, Tab, and the IME work in Vim mode"},
+     "Which way Ctrl+X, V, A, Y, F, O, W, Tab, and the IME work in Vim mode. "
+     "With Windows keys, Ctrl+E in INSERT expands Emmet"},
     {UiMessage::settings_vim_keys_vim, "Use Vim keys"},
     {UiMessage::settings_vim_keys_windows, "Use Windows keys"},
     {UiMessage::settings_vim_keys_list_name, "Vim Mode Key List"},

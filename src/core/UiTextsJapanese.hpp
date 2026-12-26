@@ -800,7 +800,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::settings_emmet_description,
      "HTML・XML・PHP で、キャレットの左の Emmet の省略記法をキー（通常モードの Tab と Ctrl+E・Vim "
      "の "
-     "INSERT の Ctrl+Y ,）で展開する。切っても F1 の操作からは展開できる"},
+     "INSERT の Ctrl+Y ,、Windows に合わせるなら Ctrl+E）で展開する。切っても F1 "
+     "の操作からは展開できる"},
     {UiMessage::settings_emmet_tab_name, "Emmet を Tab で展開"},
     {UiMessage::settings_emmet_tab_description,
      "通常モードで、展開できる省略記法がキャレットの左にあるとき Tab でも展開する。切ると "
@@ -913,7 +914,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "Tab を何桁に広げて見せるか。どのモードでも効きます（:set tabstop）"},
     {UiMessage::settings_vim_keys_name, "Vim のモードのキー"},
     {UiMessage::settings_vim_keys_description,
-     "Ctrl+X・V・A・Y・F・O・W・Tab・日本語入力の 9 つを、どちらの動きにするか"},
+     "Ctrl+X・V・A・Y・F・O・W・Tab・日本語入力の 9 つを、どちらの動きにするか。"
+     "Windows に合わせると、INSERT の Ctrl+E で Emmet を展開する"},
     {UiMessage::settings_vim_keys_vim, "Vim に合わせる"},
     {UiMessage::settings_vim_keys_windows, "Windows に合わせる"},
     {UiMessage::settings_vim_keys_list_name, "Vim のモードのキーの一覧"},

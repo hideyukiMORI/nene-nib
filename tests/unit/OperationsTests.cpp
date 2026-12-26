@@ -18,6 +18,7 @@
 #include "TestSupport.hpp"
 #include "UiTexts.hpp"
 #include "VimKeysChoice.hpp"
+#include "VimMode.hpp"
 
 #include <algorithm>
 #include <array>
@@ -409,14 +410,16 @@ void verify_labels()
 {
     // 重なる鍵の答え（ADR 0210）はどちらでも、1 つの鍵は 1 つの操作。
     using nenenib::core::VimKeysChoice;
-    const auto both_cover = [&](EditMode mode, VimKeysChoice keys)
+    using nenenib::core::VimMode;
+    const auto both_cover = [&](EditMode mode, VimKeysChoice keys, VimMode vim = VimMode::normal)
     {
-        return nenenib::core::modes_cover(left.modes, mode, keys) &&
-               nenenib::core::modes_cover(right.modes, mode, keys);
+        return nenenib::core::modes_cover(left.modes, mode, keys, vim) &&
+               nenenib::core::modes_cover(right.modes, mode, keys, vim);
     };
     const bool shared_mode = both_cover(EditMode::ordinary, VimKeysChoice::vim) ||
                              both_cover(EditMode::vim, VimKeysChoice::vim) ||
-                             both_cover(EditMode::vim, VimKeysChoice::windows);
+                             both_cover(EditMode::vim, VimKeysChoice::windows) ||
+                             both_cover(EditMode::vim, VimKeysChoice::windows, VimMode::insert);
     return shared_mode && left.chord.has_value() && left.chord == right.chord;
 }
 
