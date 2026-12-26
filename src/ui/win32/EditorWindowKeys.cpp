@@ -190,7 +190,7 @@ LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
     switch (message)
     {
     case WM_KEYDOWN:
-        hold_pressed_key(controller_, word, data);
+        hold_pressed_key(controller_, word, data, GetMessageTime());
         // 面の幅のドラッグ中の Esc は押す前の幅へ戻すだけ（Issue #1413）。ミニマップのドラッグ中の
         // Esc はドラッグを終えるだけ（ADR 0171 の決定 5 の追補）。文字を掴んでいる間の Ctrl と
         // Shift は掴みを続ける（#2186 の段 1）。

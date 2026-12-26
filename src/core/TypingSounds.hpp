@@ -42,6 +42,14 @@ typewriter_sound_of(const EditorSettings &settings) noexcept;
 [[nodiscard]] std::uint8_t typing_sound_variant(TypingSoundCue cue, std::uint32_t serial,
                                                 std::optional<std::uint8_t> last) noexcept;
 
+// 押しっぱなしの打鍵と消しの音の間（ms・D191）。繰り返しが約 33 ms の PC では 2 回に 1 回になる。
+inline constexpr std::uint32_t held_typing_sound_gap = 50;
+// 押しっぱなしの繰り返しのキーが、時刻 pressed_at に合図を出してよいか。打鍵と消しは、前に打鍵か
+// 消しの合図を出したキーの時刻 sounded_at から held_typing_sound_gap 以上たっていれば出す（まだ
+// 出していなければ出す）。改行は出さない。時刻は 32 bit で巡る ms なので、符号なしの差で比べる。
+[[nodiscard]] bool held_typing_sound_due(TypingSoundCue cue, std::uint32_t pressed_at,
+                                         std::optional<std::uint32_t> sounded_at) noexcept;
+
 // Vim の INSERT で打った鍵が、本文を変えたら鳴らす合図（決定 4）。字と Tab は key、Enter と `<NL>`
 // は line_break、Backspace・Delete・`Ctrl-w`・`Ctrl-u` は erase。ほかの鍵（動くだけの鍵・字下げの
 // `Ctrl-t` `Ctrl-d`・補完・レジスタ）は値なし。

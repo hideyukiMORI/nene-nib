@@ -152,7 +152,7 @@ NeNe Nib can play a key sound each time you type, and a carriage and bell sound 
 
 - When the sounds are on, choosing a type plays it once.
 - Change the volume in the Windows volume mixer, where NeNe Nib has its own volume.
-- A sound plays only when a key you press changes the text or the text being composed. Pasting, undoing, confirming a completion, and commands in Vim NORMAL are silent. Holding a key down plays the sound only once.
+- A sound plays only when a key you press changes the text or the text being composed. Pasting, undoing, confirming a completion, and commands in Vim NORMAL are silent. Holding down a character key, `Backspace` or `Delete` keeps the sound going, spaced out so that the sounds do not pile up. Holding down `Enter` plays the sound only once.
 - The first keystroke right after you turn the sounds on, or after a while without typing, may be silent while the sounds get ready.
 
 ## Going further: Add your own themes and compare themes

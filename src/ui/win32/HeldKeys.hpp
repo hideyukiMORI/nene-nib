@@ -2,6 +2,7 @@
 
 #include "KeyPress.hpp"
 
+#include <cstdint>
 #include <windows.h>
 
 namespace nenenib::ui::win32
@@ -19,10 +20,11 @@ namespace nenenib::ui::win32
 }
 
 // WM_KEYDOWN の頭で、鍵を送る前に毎回置く。押し続けの Esc は Zen を出る数に入れず（ADR 0208 の
-// 決定 7）、押し続けの鍵はタイプライターの音を鳴らさない（ADR 0211 の決定 4）。
+// 決定 7）、押し続けの鍵はタイプライターの音を間引く（ADR 0211 の決定 4）。
+// message_time はその通知の時刻（GetMessageTime）。遅れて処理しても打った時の間隔のままで、処理の遅れに揺れない。
 template <typename Controller>
-void hold_pressed_key(Controller &controller, WPARAM word, LPARAM data) noexcept
+void hold_pressed_key(Controller &controller, WPARAM word, LPARAM data, LONG message_time) noexcept
 {
-    controller.hold_key(key_press_of(word, data));
+    controller.hold_key(key_press_of(word, data), static_cast<std::uint32_t>(message_time));
 }
 } // namespace nenenib::ui::win32

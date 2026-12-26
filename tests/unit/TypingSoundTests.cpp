@@ -471,24 +471,118 @@ void verify_expansions()
            "Tab that walks the fields is silent");
 }
 
-// 押しっぱなしの繰り返しは最初の 1 回だけ（3-7）。次に押し直せば鳴る。
+// 時刻 at の通知でキーを押し（続け）、意図を 1
+// つ流して鳴った音。時刻は値で与える（時計は読まない）。
+template <typename Intent>
+[[nodiscard]] std::string held_at(Editing &editing, app::KeyPress press, std::uint32_t at,
+                                  const Intent &intent)
+{
+    editing.controller().hold_key(press, at);
+    return heard_after(editing, intent);
+}
+
+// 1 度押し、500 ms 後から step ごとに count 回繰り返した間に鳴った音。
+template <typename Intent>
+[[nodiscard]] std::string held_down(Editing &editing, std::uint32_t step, std::uint32_t count,
+                                    const Intent &intent)
+{
+    constexpr std::uint32_t pressed_at = 1000;
+    constexpr std::uint32_t repeat_delay = 500;
+    std::string sounds = held_at(editing, app::KeyPress::first, pressed_at, intent);
+    for (std::uint32_t turn = 0; turn < count; ++turn)
+    {
+        const std::uint32_t at = pressed_at + repeat_delay + (turn * step);
+        sounds += held_at(editing, app::KeyPress::repeated, at, intent);
+    }
+    return sounds;
+}
+
+void verify_held_gap()
+{
+    constexpr std::uint32_t last = 0xFFFFFFF0U;
+    for (const auto cue : {TypingSoundCue::key, TypingSoundCue::erase})
+    {
+        expect(!core::held_typing_sound_due(cue, 1049, 1000U) &&
+                   core::held_typing_sound_due(cue, 1050, 1000U) &&
+                   core::held_typing_sound_due(cue, 1000, std::nullopt),
+               "a repeat sounds from 50 ms after the last sound");
+        expect(!core::held_typing_sound_due(cue, 33, last) &&
+                   core::held_typing_sound_due(cue, 34, last),
+               "the gap is counted across the end of the 32-bit time");
+    }
+    expect(!core::held_typing_sound_due(TypingSoundCue::line_break, 9000, 1000U) &&
+               !core::held_typing_sound_due(TypingSoundCue::line_break, 9000, std::nullopt),
+           "a held Enter never rings again");
+}
+
+// 押しっぱなしの間も鳴る（D191）。33 ms の繰り返しは 2 回に 1 回（1 秒に 15 回）。
 void verify_held_keys()
 {
+    const app::DeleteText erase{core::DeleteDirection::backward, core::DeleteUnit::character};
+    const app::DeleteText forward{core::DeleteDirection::forward, core::DeleteUnit::character};
     Editing editing(reading_of(sound_on()));
-    auto &controller = editing.controller();
-    controller.hold_key(app::KeyPress::first);
-    std::string sounds = heard_after(editing, app::InsertText{"a"});
-    controller.hold_key(app::KeyPress::repeated);
-    sounds += heard_after(editing, app::InsertText{"a"});
-    sounds += heard_after(editing, app::InsertText{"a"});
-    sounds += heard_after(editing, app::NewLine{});
-    sounds += heard_after(
-        editing, app::DeleteText{core::DeleteDirection::backward, core::DeleteUnit::character});
-    sounds += heard_after(editing, app::ComposeText{composed_of("あ", {}, 3)});
-    applied(controller, app::CancelComposition{});
-    expect(sounds == "k", "a held key sounds only the first time");
-    controller.hold_key(app::KeyPress::first);
-    expect(heard_after(editing, app::InsertText{"b"}) == "k", "a new press sounds again");
+    expect(held_down(editing, 33, 30, app::InsertText{"a"}) == std::string(16, 'k'),
+           "a key held for a second sounds 15 times after the press");
+    expect(held_down(editing, 33, 30, erase) == std::string(16, 'e'),
+           "a held Backspace sounds the same way");
+    expect(editing.controller().text().text().empty(), "the held Backspace erased every letter");
+    expect(held_down(editing, 33, 30, erase).empty(),
+           "a held Backspace that leaves the text unchanged is silent");
+    expect(held_down(editing, 100, 10, app::InsertText{"a"}) == std::string(11, 'k'),
+           "with slow repeats every repeat sounds");
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::line_start, core::SelectionAnchoring::collapse});
+    expect(held_down(editing, 33, 4, forward) == "eee", "a held Delete sounds the same way");
+    expect(held_down(editing, 100, 10, app::NewLine{}) == "n",
+           "a held Enter rings the bell only once");
+}
+
+// 押し直しは前の音から何 ms でも鳴る。間は打鍵と消しで 1 つで、鳴らなかった繰り返しは数えない。
+void verify_held_and_pressed()
+{
+    const app::DeleteText erase{core::DeleteDirection::backward, core::DeleteUnit::character};
+    const app::InsertText letter{"a"};
+    constexpr auto first = app::KeyPress::first;
+    constexpr auto repeated = app::KeyPress::repeated;
+    Editing editing(reading_of(sound_on()));
+    expect(held_at(editing, first, 100, letter) == "k" &&
+               held_at(editing, first, 101, letter) == "k" &&
+               held_at(editing, first, 102, erase) == "e",
+           "new presses sound however close they are");
+    expect(held_at(editing, repeated, 151, letter).empty() &&
+               held_at(editing, repeated, 152, letter) == "k" &&
+               held_at(editing, repeated, 185, erase).empty() &&
+               held_at(editing, repeated, 202, erase) == "e",
+           "a repeat waits 50 ms from the last key or erase that sounded");
+    expect(held_at(editing, first, 250, app::NewLine{}) == "n" &&
+               held_at(editing, repeated, 252, letter) == "k",
+           "the line break does not hold the repeats back");
+    editing.controller().hold_key(first, 1000);
+    expect(heard_after(editing, app::ComposeText{composed_of("あ", {}, 3)}) == "k" &&
+               held_at(editing, repeated, 1033, app::ComposeText{composed_of("ああ", {}, 6)})
+                   .empty() &&
+               held_at(editing, repeated, 1066, app::ComposeText{composed_of("あああ", {}, 9)}) ==
+                   "k",
+           "the repeats that change the composition are thinned out the same way");
+}
+
+// Vim の INSERT の繰り返しも同じ間引き。オフなら繰り返しでも port に触れない。
+void verify_held_in_vim_and_off()
+{
+    Editing editing(reading_of(sound_on()));
+    open_vim_document(editing, "abc\n");
+    editing.controller().hold_key(app::KeyPress::first, 0);
+    std::string sounds = struck(editing, "ix");
+    for (const std::uint32_t at : {500U, 533U, 566U, 599U, 632U})
+    {
+        editing.controller().hold_key(app::KeyPress::repeated, at);
+        sounds += struck(editing, "x");
+    }
+    expect(sounds == "kkkk", "a held letter in INSERT is thinned out");
+    Editing off(reading_of(core::default_editor_settings()));
+    expect(held_down(off, 100, 10, app::InsertText{"a"}).empty() &&
+               off.typing_sound().touches() == 0,
+           "with the sound off a held key never touches the port");
 }
 
 // ---------------------------------------------------------------- IME
@@ -865,7 +959,10 @@ void verify_typing_sound_contracts()
     verify_ordinary_completion();
     verify_closing_tag_sounds_once();
     verify_expansions();
+    verify_held_gap();
     verify_held_keys();
+    verify_held_and_pressed();
+    verify_held_in_vim_and_off();
     verify_composition();
     verify_vim_composition();
     verify_input_lines();

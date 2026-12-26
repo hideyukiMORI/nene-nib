@@ -44,7 +44,7 @@
 | `map` の左辺の待ちで止まっていた字 | 待ちを解いた打鍵と一緒に 1 回。待ちの時間切れで入った字は鳴らさない |
 | 貼り付け・切り取り・undo / redo・日時・補完の確定・スニペットと省略記法の展開・自動で入った閉じタグ | 鳴らさない |
 | 入力行（`:` `/`・Ctrl+P の面）の字と変換 | 鳴らさない |
-| 押しっぱなしの繰り返し | 最初の 1 回だけ |
+| 押しっぱなしの繰り返し | 打鍵と消しは、前に合図を出した打鍵か消しから 50 ms 以上たっていれば鳴らす（D191・下の「押しっぱなしの間引き」）。改行は最初の 1 回だけ |
 | 同じ文書の 2 枠 | 1 打鍵に 1 回 |
 
 `Ctrl-w` `Ctrl-u` を鳴らすのは通常モードの Ctrl+Backspace と揃えるため、`Ctrl-t` `Ctrl-d` を鳴らさないのは D170 の 3-8（INSERT で字が入るときだけ）のため。この 2 つと、変換の取り消し・`map` の時間切れは採用案に無く、段 S1 で採用案の考えに寄せて決めた。
@@ -56,9 +56,9 @@
 - 種類の 3 つ（`portable` `office` `electric`）と名前は仮。どこにも見せていないので、音を入れる前なら変えられる。
 - 製品の合成ルートは音なしの `MissingTypingSound` を結ぶ（段 S2 で `Win32TypingSound` と `TypingSoundSource::absent()` に替えた）。手で `features=typewriter` と書いても準備も再生も頼まない。
 - 打った字の入口が読む真偽は `typing_watched_`（粒か音のどちらかがオン）の 1 つで、`caret_sparks` の読みを置き換えた。値を決めるのは設定を状態に写した所の `sync_typing_sound` だけ。
-- 押しっぱなしの印は、`WM_KEYDOWN` ごとに ui が置いていた `hold_zen_escape` を `hold_key(KeyPress)` に広げて共用する。
+- 押しっぱなしの印は、`WM_KEYDOWN` ごとに ui が置いていた `hold_zen_escape` を `hold_key(KeyPress)` に広げて共用する（段 S3 の後にキーの時刻を足した・下の「押しっぱなしの間引き」）。
 
-オフのとき増える読み（打鍵の字の道は増えない）: Enter は改訂番号の比べと真偽 1 つ、Backspace / Delete・変換中・字下げの鍵は真偽 1 つ、`WM_KEYDOWN` は書き込み 1 つ、frame の後は真偽 1 つ（`key-to-frame` の区間の外）。Vim で言語サーバーなどの見張りが立っている間は、鍵ごとに空の値の片付けと真偽 1 つ。打鍵の道の外では、起動と設定の変更ごとに `features` の列の走査 1 回（`sync_typing_sound`）と、最初の frame の合図で真偽 1 つ。
+オフのとき増える読み（打鍵の字の道は増えない）: Enter は改訂番号の比べと真偽 1 つ、Backspace / Delete・変換中・字下げの鍵は真偽 1 つ、`WM_KEYDOWN` は書き込み 1 つ（間引きを足した後は、通知の時刻の読みと書き込みが 1 つずつ増える）、frame の後は真偽 1 つ（`key-to-frame` の区間の外）。Vim で言語サーバーなどの見張りが立っている間は、鍵ごとに空の値の片付けと真偽 1 つ。打鍵の道の外では、起動と設定の変更ごとに `features` の列の走査 1 回（`sync_typing_sound`）と、最初の frame の合図で真偽 1 つ。
 
 ## 段 S2 の実装（#2505）
 
@@ -87,12 +87,22 @@
 - **照合（CNF-018）**: 記録は `eng/conformance-rules.json` の `typingSoundDigests`。git の index の blob の SHA-256 と、`TypingSoundKind`・記録・フォルダ・rc・C++ の名前の表の過不足と並びと、製品の rc が音を取り込んでいる事を見る。
 - **試験**: `nib_adapters_typing_sound` が、埋めた 18 本を `typing_wave_pcm` で読み、長さ・頂点・頭の無音・終わりを確かめる。鳴らさない（engine に流すのは全部 0 の波形だけ）。
 
+### 押しっぱなしの間引き（2026-12-26・D191）
+
+段 S1 では「最初の 1 回だけ」だった。hide が試用で「押しっぱなしだと音が鳴らない」と言ったので変えた。
+
+- **決め**: 字を打つキー・Backspace・Delete の繰り返しは、前に打鍵か消しの合図を出したキーから 50 ms 以上たっていれば合図を出す（core の `held_typing_sound_due`・値は `held_typing_sound_gap` の 1 つ）。繰り返しが約 33 ms の PC では 2 回に 1 回、1 秒に約 15 回。100 ms の PC では毎回。本文か変換中の字が変わらなければ鳴らず、間も数え直さない。押し直したキーは間を見ずに毎回鳴る。改行の繰り返しは鳴らさず、間にも数えない。
+- **時刻**: ui が `WM_KEYDOWN` の通知の時刻（`GetMessageTime`・クリックの回数の数えと同じ読み方）を `hold_key` に添える。時計の port は足さない。core と application は時計を読まない。
+- **動きの時計（`MotionClockPort`）を使わない理由**: 処理した時の時刻なので、frame の待ちに揃うと 33 ms の間が 50 ms に見える事がある。通知の時刻は、刻みが約 16 ms でも 1 回の間が 31 か 47 ms、2 回の間が 62 ms 以上なので、2 回に 1 回のまま揺れない。処理が遅れて通知がたまっても、打った時の間で数える。
+- **一周**: 時刻は 32 bit の ms で約 49.7 日で巡るので、符号なしの差で比べる。
+- **却下**: 「何回に 1 回」や字の数で数える（繰り返しの遅い設定の PC で間が空きすぎる）。
+
 ## 強制
 
 - 契約 `nib_tests --typing-sound`: 上の表の行（スニペットの展開は、同じ道の省略記法の展開で見る）・名前の読み書き・番号の選び・frame の前は 0 回・準備は最初の frame の後の 1 回・オフと音の入っていないビルドで再生 0 回。既定のオフで起動・開く・切り替え・打鍵・保存が port を呼ばないことは `HistoryTests` の `verify_quiet_nibrc` でも数える。
 - 新しい合図・種類・Vim の鍵は `switch` を通る（`default` なし・CPP-002）。
 - 段 S3: CNF-018（音のバイト列と過不足）と、`nib_adapters_typing_sound` の埋めた 18 本の読み。
-- 段 S2: 契約 `--typing-sound` に、音なしのビルドで見せない事・知らせ・種類を選んだときの 1 回・休みと作り直しの頼み。`nib_adapters_typing_sound` が WAV の読み・voice の割り当て・答えの写しと、全部 0 の波形での準備 → 再生 → 休み → 再開 → 種類の変更 → 破棄（機器の無い機械は `no_device` を合格）と、結ぶ前に届いた結果を 1 回知らせる事と、オンのまま終わるときの 2 つの道（箱が手元・まだ走っていない仕事の中）で engine が残らない事と、音なしなら worker も DLL も起きない事。`nib_window --typing-sound` が ui のつなぎの 2 つの関数。CTest `nib_window_sound`（`tests/preview/WindowSoundTests.cpp`）が、本窓 `EditorWindow` がその 2 つを呼ぶ事: 使う人の画面に出ない別の desktop に本窓を作り、窓の手続きへ通知を直に送って、押したキーは frame の後に 1 回・押し続けは 0 回を数える（画面の切り替え・本物のキー入力・クリップボードは使わない）。CNF-017 が callback の名前を `src/` で拒む。
+- 段 S2: 契約 `--typing-sound` に、音なしのビルドで見せない事・知らせ・種類を選んだときの 1 回・休みと作り直しの頼み。`nib_adapters_typing_sound` が WAV の読み・voice の割り当て・答えの写しと、全部 0 の波形での準備 → 再生 → 休み → 再開 → 種類の変更 → 破棄（機器の無い機械は `no_device` を合格）と、結ぶ前に届いた結果を 1 回知らせる事と、オンのまま終わるときの 2 つの道（箱が手元・まだ走っていない仕事の中）で engine が残らない事と、音なしなら worker も DLL も起きない事。`nib_window --typing-sound` が ui のつなぎの 2 つの関数。CTest `nib_window_sound`（`tests/preview/WindowSoundTests.cpp`）が、本窓 `EditorWindow` がその 2 つを呼ぶ事: 使う人の画面に出ない別の desktop に本窓を作り、窓の手続きへ通知を直に送って、押したキーは frame の後に 1 回・同じ時刻の繰り返しは 0 回・時刻の進んだ繰り返しはまた鳴る事を見る（画面の切り替え・本物のキー入力・クリップボードは使わない）。CNF-017 が callback の名前を `src/` で拒む。
 - **不能**: XAudio2 の中のスレッドはシンボルの検査に見えない。音の聞こえ方。`nib_window_sound` は、本窓を描けない環境では `not measured (environment)` と言い、CTest では Skipped になる（窓の class の登録と窓の作成の失敗は落ちる）。
 
 ## 却下

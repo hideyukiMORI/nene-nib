@@ -19,6 +19,7 @@
 #include "VimMode.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
 
@@ -44,10 +45,11 @@ namespace
 }
 } // namespace
 
-void EditorController::hold_key(KeyPress press) noexcept
+void EditorController::hold_key(KeyPress press, std::uint32_t pressed_at) noexcept
 {
     zen_escape_repeated_ = press == KeyPress::repeated_escape;
     key_repeated_ = press != KeyPress::first;
+    key_pressed_at_ = pressed_at;
 }
 
 // 設定を状態に写した所（起動と adopt_settings）だけが呼ぶ。`features=` の名前の列を読むのはここだけ
@@ -66,6 +68,7 @@ void EditorController::sync_typing_sound()
     }
     typing_sound_ = wanted;
     typing_cues_ = TypingSoundCues{};
+    typing_sounded_at_.reset();
     typing_sound_introduced_.reset();
     if (!first_frame_presented_)
     {
@@ -148,8 +151,12 @@ void EditorController::rest_typing_sound()
 
 void EditorController::cue_typing_sound(core::TypingSoundCue cue) noexcept
 {
-    // 押しっぱなしは最初の 1 回だけ（D170 の (6) の 3-7）。
-    if (!typing_sound_.has_value() || key_repeated_)
+    if (!typing_sound_.has_value())
+    {
+        return;
+    }
+    // 押しっぱなしの繰り返しは、間を空けて鳴らす（D191）。
+    if (key_repeated_ && !core::held_typing_sound_due(cue, key_pressed_at_, typing_sounded_at_))
     {
         return;
     }
@@ -157,9 +164,11 @@ void EditorController::cue_typing_sound(core::TypingSoundCue cue) noexcept
     {
     case core::TypingSoundCue::key:
         typing_cues_.key = true;
+        typing_sounded_at_ = key_pressed_at_;
         return;
     case core::TypingSoundCue::erase:
         typing_cues_.erase = true;
+        typing_sounded_at_ = key_pressed_at_;
         return;
     case core::TypingSoundCue::line_break:
         typing_cues_.line_break = true;

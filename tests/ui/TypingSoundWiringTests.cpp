@@ -5,6 +5,7 @@
 #include "KeyPress.hpp"
 #include "WindowChecks.hpp"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 #include <windows.h>
@@ -24,9 +25,14 @@ class RecordingController final
     {
         order_ += 's';
     }
-    void hold_key(KeyPress press) noexcept
+    void hold_key(KeyPress press, std::uint32_t pressed_at) noexcept
     {
         held_ = press;
+        pressed_at_ = pressed_at;
+    }
+    [[nodiscard]] std::uint32_t pressed_at() const noexcept
+    {
+        return pressed_at_;
     }
     [[nodiscard]] KeyPress held() const noexcept
     {
@@ -36,6 +42,7 @@ class RecordingController final
   private:
     std::string &order_;
     KeyPress held_ = KeyPress::first;
+    std::uint32_t pressed_at_ = 0;
 };
 
 void verify_sound_after_frame()
@@ -53,7 +60,7 @@ void verify_held_key_wiring()
     RecordingController controller(order);
     const auto held = [&controller](WPARAM word, LPARAM data)
     {
-        nenenib::ui::win32::hold_pressed_key(controller, word, data);
+        nenenib::ui::win32::hold_pressed_key(controller, word, data, 0);
         return controller.held();
     };
     // 回数 1・走査符号・押す前の状態（bit 30）は OS が WM_KEYDOWN に載せる形。
@@ -68,6 +75,11 @@ void verify_held_key_wiring()
     expect(held(VK_ESCAPE, pressed) == KeyPress::first &&
                held(VK_ESCAPE, repeated) == KeyPress::repeated_escape,
            "a held Esc is told apart for leaving Zen");
+    nenenib::ui::win32::hold_pressed_key(controller, WPARAM{'A'}, repeated, LONG{1234});
+    expect(controller.pressed_at() == 1234U, "the time of the message goes with the key");
+    nenenib::ui::win32::hold_pressed_key(controller, WPARAM{'A'}, repeated, LONG{-1});
+    expect(controller.pressed_at() == 0xFFFFFFFFU,
+           "a time past 31 bits keeps its bits, so the differences go round");
 }
 } // namespace
 

@@ -100,6 +100,33 @@ sounds_of_key(HWND window, LPARAM state, ScrollProbeEditing &editing, const Pres
     return editing.typing_sound().take_played().size();
 }
 
+// 押し続けの通知を列に積んで受け取り、音が鳴るまで続ける。窓が通知の時刻（GetMessageTime）を渡して
+// いなければ 50 ms がたたず、鳴らないまま CTest の TIMEOUT で落ちる（時計は読まない）。
+// 鳴れば真、描けないか積めなければ偽。
+[[nodiscard]] bool sounds_while_held(HWND window, ScrollProbeEditing &editing,
+                                     const PresentedFrames &frames)
+{
+    for (;;)
+    {
+        MSG message{};
+        if (PostMessageW(window, WM_KEYDOWN, WPARAM{'A'}, repeated) == FALSE ||
+            PeekMessageW(&message, window, WM_KEYDOWN, WM_KEYDOWN, PM_REMOVE) == FALSE)
+        {
+            return false;
+        }
+        DispatchMessageW(&message);
+        static_cast<void>(SendMessageW(window, WM_CHAR, WPARAM{'a'}, repeated));
+        if (!paint(window, frames))
+        {
+            return false;
+        }
+        if (!editing.typing_sound().take_played().empty())
+        {
+            return true;
+        }
+    }
+}
+
 // CTest が Skipped と数える終了コード（CMakeLists.txt の SKIP_RETURN_CODE と同じ値）。
 constexpr int not_measured = 77;
 
@@ -148,10 +175,12 @@ constexpr int not_measured = 77;
     failures += expect(sounds_of_key(handle, pressed, editing, frames) == std::optional{1U},
                        "a pressed key sounds once, after the window presents its frame");
     failures += expect(sounds_of_key(handle, repeated, editing, frames) == std::optional{0U},
-                       "a held key is silent: the window marks the repeat before the key");
+                       "a repeat at the same time is silent: the window marks it before the key");
     failures += expect(sounds_of_key(handle, pressed, editing, frames) == std::optional{1U},
                        "the next press sounds again");
     failures += expect(editing.controller().text().text() == "aaa", "every key reached the text");
+    failures += expect(sounds_while_held(handle, editing, frames),
+                       "a held key sounds again: the window hands over the time of the message");
     return failures;
 }
 } // namespace

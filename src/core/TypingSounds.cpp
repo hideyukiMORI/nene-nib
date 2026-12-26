@@ -121,6 +121,20 @@ std::uint8_t typing_sound_variant(TypingSoundCue cue, std::uint32_t serial,
     return static_cast<std::uint8_t>(again ? (picked + 1U) % count : picked);
 }
 
+bool held_typing_sound_due(TypingSoundCue cue, std::uint32_t pressed_at,
+                           std::optional<std::uint32_t> sounded_at) noexcept
+{
+    switch (cue)
+    {
+    case TypingSoundCue::key:
+    case TypingSoundCue::erase:
+        return !sounded_at.has_value() || pressed_at - sounded_at.value() >= held_typing_sound_gap;
+    case TypingSoundCue::line_break:
+        return false;
+    }
+    std::unreachable();
+}
+
 std::optional<TypingSoundCue> vim_typing_cue(const VimKey &key) noexcept
 {
     if (const auto *special = std::get_if<VimSpecialKey>(&key); special != nullptr)

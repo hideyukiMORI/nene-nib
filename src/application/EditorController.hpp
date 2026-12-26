@@ -560,8 +560,9 @@ class EditorController final
     [[nodiscard]] core::ZenMode zen() const noexcept;
     // 押した鍵が押しっぱなしの自動の繰り返しか（WM_KEYDOWN の前の状態のビット）。ui が鍵を送る前に
     // 毎回置く。連打の Esc は Zen を出る数に入れず（次の意図の入口で読んで消す・ADR 0208 の決定
-    // 7）、繰り返しの鍵はタイプライターの音を鳴らさない（次の鍵まで残す・ADR 0211 の決定 4）。
-    void hold_key(KeyPress press) noexcept;
+    // 7）、繰り返しの鍵はタイプライターの音を間引く（次の鍵まで残す・ADR 0211 の決定 4）。
+    // pressed_at はそのキーの通知の時刻（32 bit で巡る ms・起点に意味は無く、差だけを使う）。
+    void hold_key(KeyPress press, std::uint32_t pressed_at) noexcept;
     // 覚えた打鍵の音を鳴らす（ADR 0211 の決定 4）。窓が frame を画面に出した直後に毎回呼ぶ。設定が
     // オフなら真偽 1 つを読むだけで、port を呼ばない。
     void play_typing_sounds();
@@ -648,7 +649,7 @@ class EditorController final
     // きの粒の通し番号は進めない（進めるのは accept(InsertText) だけ・#1979）。
     void insert_text(const std::string &utf8);
     // タイプライターの音（ADR 0211・EditorControllerTypingSound.cpp）。設定を写した後に鳴らす種類を
-    // 決め直す・準備を頼む・合図を 1 つ覚える（押しっぱなしの繰り返しは覚えない）。
+    // 決め直す・準備を頼む・合図を 1 つ覚える（押しっぱなしの繰り返しは間引く）。
     void sync_typing_sound();
     void prepare_typing_sound();
     void cue_typing_sound(core::TypingSoundCue cue) noexcept;
@@ -3571,10 +3572,13 @@ class EditorController final
     // typing_cues_ は次の frame の後で鳴らす合図。
     // typing_sound_serial_ と typing_variant_ は打鍵の音の番号の選び。
     // typed_sound_ は engine へ流している鍵。
-    // key_repeated_ は最後の鍵が押しっぱなしの繰り返しか。
+    // key_repeated_ と key_pressed_at_ は、最後の鍵が押しっぱなしの繰り返しかと、その時刻。
+    // typing_sounded_at_ は、打鍵か消しの合図を最後に出した鍵の時刻（D191 の間引き）。
     std::optional<core::TypingSoundKind> typing_sound_;
     bool typing_watched_ = false;
     bool key_repeated_ = false;
+    std::uint32_t key_pressed_at_ = 0;
+    std::optional<std::uint32_t> typing_sounded_at_;
     TypingSoundCues typing_cues_{};
     // typing_sound_answer_ は port の最後の答えで、typing_sound_asked_ は前の 30
     // 秒の合図の後に鳴らし たい打鍵があったか（どちらも作り直しを頼むかを決める）。
