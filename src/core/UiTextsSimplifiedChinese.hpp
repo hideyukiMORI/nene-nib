@@ -857,5 +857,15 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::vim_keys_ime_vim, "在 NORMAL 中自动关闭"},
     {UiMessage::vim_keys_ime_windows, "不关闭（保持原样）"},
     {UiMessage::notice_ime_ignored, "在 {0} 中无法输入输入法的文字。请关闭输入法"},
+    {UiMessage::settings_typewriter_name, "打字机声音"},
+    {UiMessage::settings_typewriter_description,
+     "每次按键播放打字声，按 Enter 播放走纸和铃声。音量在 Windows 音量合成器中调整"},
+    {UiMessage::settings_typing_sound_kind_name, "声音类型"},
+    {UiMessage::settings_typing_sound_kind_description, "声音打开时，选择后会播放一次"},
+    {UiMessage::settings_typing_sound_portable, "便携式"},
+    {UiMessage::settings_typing_sound_office, "办公型"},
+    {UiMessage::settings_typing_sound_electric, "电动"},
+    {UiMessage::notice_typing_sound_absent, "此版本不包含声音"},
+    {UiMessage::notice_typing_sound_unheard, "无法打开音频设备"},
 }};
 } // namespace nenenib::core

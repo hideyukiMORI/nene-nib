@@ -50,6 +50,8 @@
 #include "SubstituteQuestion.hpp"
 #include "SubstituteReply.hpp"
 #include "TextPosition.hpp"
+#include "TypingSoundMaterial.hpp"
+#include "TypingSounds.hpp"
 #include "UiMessage.hpp"
 #include "Utf8.hpp"
 #include "VimCharacter.hpp"
@@ -1614,6 +1616,7 @@ core::ExWindowState EditorController::ex_window_state() const
         state_.vim().wrapscan,  state_.settings().indent, given_fonts(),
         window_memory_.restore, state_.vim_whichwrap(),   state_.vim().joinspaces};
     window.local_indent = state_.document().indent_override;
+    window.typing_sounds = typing_sound_material_;
     return window;
 }
 
@@ -1681,11 +1684,13 @@ bool EditorController::placed_ex_values(const core::ExResult &result)
     const core::IndentOverride local = result.local_indent.value_or(before);
     state_ = state_.with_indent_override(local);
     const auto settings = saved_ex_settings(result);
+    const auto sounded = core::typewriter_sound_of(state_.settings());
     if (settings.has_value() && !persist_settings(settings.value()))
     {
         state_ = state_.with_indent_override(before);
         return false;
     }
+    introduce_typing_sound(sounded);
     if (!(local == before))
     {
         follow_after_settings(false);
@@ -1721,7 +1726,12 @@ EditorController::saved_ex_settings(const core::ExResult &result) const
 std::optional<core::VimRepeatFailure>
 EditorController::noted_ex_result(std::string_view text, const core::ExResult &result)
 {
-    state_ = state_.with_command_message(result.message);
+    // 音の入っていないビルドで音をオンにしたら、値は置いてその旨を知らせる（ADR 0211）。
+    const bool absent =
+        result.asks_typing_sound && typing_sound_material_ == core::TypingSoundMaterial::absent;
+    state_ = state_.with_command_message(
+        absent ? std::optional{ui_notice(core::UiMessage::notice_typing_sound_absent)}
+               : result.message);
     if (result.stopped.has_value())
     {
         reject(core::ex_failure_message(result.stopped.value(), text));

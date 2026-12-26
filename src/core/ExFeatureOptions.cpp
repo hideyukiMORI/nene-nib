@@ -13,6 +13,7 @@
 #include "IndentGuide.hpp"
 #include "IndentGuideStyle.hpp"
 #include "Invisibles.hpp"
+#include "TypingSoundMaterial.hpp"
 
 #include <array>
 #include <expected>
@@ -182,8 +183,11 @@ switch_request(std::string_view option, std::span<const std::string_view> names)
                             switch_message(row.name, feature_enabled(settings, row.feature))};
         }
         const bool wanted = request.value().value();
-        return ExResult{feature_set(settings, row.feature, wanted), std::nullopt, std::nullopt,
+        ExResult placed{feature_set(settings, row.feature, wanted), std::nullopt, std::nullopt,
                         switch_message(row.name, wanted)};
+        placed.asks_typing_sound =
+            wanted && !feature_offered(row.feature, TypingSoundMaterial::absent);
+        return placed;
     }
     return std::nullopt;
 }

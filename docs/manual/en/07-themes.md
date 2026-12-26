@@ -140,6 +140,21 @@ When the start screen is left untouched for about 5 minutes, an idle play appear
 - Sparks fade in about 0.4 seconds. They do not appear when you paste, undo, or move the caret.
 - Neither effect appears when Windows **Animation effects** is off, or while the input method (IME) is composing text.
 
+## Typewriter sounds
+
+NeNe Nib can play a key sound each time you type, and a carriage and bell sound when you press Enter (since 1.5.0). It is off by default.
+
+| To do this | Do this |
+|---|---|
+| Turn the sounds on | Turn on **Typewriter sounds** in the **Editing** section of **Settings**, or type `:set typewriter` |
+| Turn the sounds off | Turn off **Typewriter sounds**, or type `:set notypewriter` |
+| Change the type of sound | Choose **Portable**, **Office**, or **Electric** for **Sound type** in **Settings**. You can also type `:set typewriter_office` for **Office** or `:set typewriter_electric` for **Electric**. |
+
+- When the sounds are on, choosing a type plays it once.
+- Change the volume in the Windows volume mixer, where NeNe Nib has its own volume.
+- A sound plays only when a key you press changes the text or the text being composed. Pasting, undoing, confirming a completion, and commands in Vim NORMAL are silent. Holding down a character key, `Backspace` or `Delete` keeps the sound going, spaced out so that the sounds do not pile up. Holding down `Enter` plays the sound only once.
+- The first keystroke right after you turn the sounds on, or after a while without typing, may be silent while the sounds get ready.
+
 ## Going further: Add your own themes and compare themes
 
 You can add up to 128 themes of your own. Put a theme file named `<name>.v1.theme` in the `%LOCALAPPDATA%\NeNeNib\themes` folder and restart Nib. The theme then appears in `:colorscheme` and in the **Color Scheme** list. How to write the file is described in `docs/design/user-theme-format.md` in the GitHub repository.

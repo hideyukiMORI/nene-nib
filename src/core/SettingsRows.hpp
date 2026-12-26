@@ -8,6 +8,7 @@
 #include "SettingsSubject.hpp"
 #include "SettingsValue.hpp"
 #include "ThemeChoice.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "UiMessage.hpp"
 
 #include <array>
@@ -23,7 +24,7 @@ namespace nenenib::core
 // （#1835 のレビュー R4）。面の行はこの表の 1 つから作り、ui は frame の値を読むだけ。
 // 折り返しは「編集」の節、言語サーバーのオン・オフは「機能」の節（要約と組の下に印のある行が並ぶ・
 // #1836 の差し戻し）。「言語サーバー」の節は行を持たず、言語ごとのコマンド（読むだけ）だけが並ぶ。
-inline constexpr std::array<SettingsRow, 57> settings_rows{{
+inline constexpr std::array<SettingsRow, 59> settings_rows{{
     {SettingsSection::display, SettingsValue::theme},
     {SettingsSection::display, SettingsValue::ui_language},
     {SettingsSection::display, EditorFeature::guide},
@@ -49,6 +50,8 @@ inline constexpr std::array<SettingsRow, 57> settings_rows{{
     {SettingsSection::editing, EditorFeature::caret_motion},
     {SettingsSection::editing, SettingsValue::caret_motion_time},
     {SettingsSection::editing, EditorFeature::caret_sparks},
+    {SettingsSection::editing, EditorFeature::typewriter},
+    {SettingsSection::editing, SettingsValue::typing_sound_kind},
     {SettingsSection::editing, EditorFeature::ghost_text},
     {SettingsSection::editing, EditorFeature::quick_suggest},
     {SettingsSection::editing, EditorFeature::quick_suggest_vim},
@@ -85,6 +88,11 @@ inline constexpr std::array<SettingsRow, 57> settings_rows{{
     {SettingsSection::features, EditorFeature::minimap},
     {SettingsSection::features, EditorFeature::lsp},
 }};
+
+// 使う人に見せる行か。音の入っていないビルドでは、タイプライターの音の 2 行だけを出さない
+// （ADR 0211・機能の行は feature_offered の 1 本）。
+[[nodiscard]] bool settings_row_offered(const SettingsRow &row,
+                                        TypingSoundMaterial material) noexcept;
 
 // 節の見出しの文。
 [[nodiscard]] UiMessage settings_section_title(SettingsSection section) noexcept;

@@ -14,6 +14,7 @@
 #include "SessionEnd.hpp"
 #include "TestSupport.hpp"
 #include "ToggleRestoreWindow.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "WindowFit.hpp"
 #include "WindowMemory.hpp"
 #include "WindowPlacement.hpp"
@@ -291,7 +292,7 @@ controller_with(Editing &editing, ScriptedWindowPlacement &windows)
                          editing.stamps(),
                          editing.nibrc(),
                          editing.typing_sound()},
-        core::Distribution::unpackaged);
+        core::Distribution::unpackaged, core::TypingSoundMaterial::included);
 }
 
 void verify_start_reads_once()

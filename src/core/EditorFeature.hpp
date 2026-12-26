@@ -87,6 +87,13 @@ enum class EditorFeature : std::uint8_t
     // もオンのとき。
     emmet_jsx,
     emmet_vue,
-    emmet_svelte
+    emmet_svelte,
+    // タイプライターの音（ADR 0211・#2249・既定オフ）。`typewriter` がオン・オフで、
+    // `typewriter_office` `typewriter_electric` は 2 番目からの種類（どちらも無ければ 1 番目・1
+    // つを オンにするとほかの種類は消える）。音の入っていないビルドでは設定の行と候補に出さない
+    // （feature_offered）。
+    typewriter,
+    typewriter_office,
+    typewriter_electric
 };
 } // namespace nenenib::core

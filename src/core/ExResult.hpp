@@ -33,6 +33,7 @@
 #include "FontValueCandidates.hpp"
 #include "PaneSizing.hpp"
 #include "ThemeCatalog.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "VimSearchHighlight.hpp"
 
 #include <expected>
@@ -144,6 +145,9 @@ struct ExResult
     // controller。
     std::optional<bool> joinspaces = std::nullopt;
     std::optional<IndentOverride> local_indent = std::nullopt;
+    // `:set typewriter` かその種類の名前をオンにした（ADR 0211）。音の入っていないビルドなら
+    // controller がその旨を知らせる（値は settings に載って保存される）。
+    bool asks_typing_sound = false;
 };
 
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
@@ -157,10 +161,13 @@ evaluate_ex(std::string_view text, const EditorSettings &settings, const ExWindo
 // prefix が `set guifont=` で始まるときだけ、fonts の名前を `set guifont=<名前>`
 // の候補として後ろに足す （施主決定 D58）。`set fontsize=` で始まるときは段の格子（8〜40 の
 // 0.5 pt 刻み・D121）を `set fontsize=<値>` の形で足す（ADR 0150 の 2026-12-01 の追補）。`set
-// filetype=` `set ft=` で始まるときは言語の名前を 同じ形で足す（ADR 0154 の決定 4）。
+// filetype=` `set ft=` で始まるときは言語の名前を 同じ形で足す（ADR 0154 の決定 4）。material
+// は音が入っているビルドか（ADR 0211・入っていなければ `set typewriter` の族を並べない）。
 [[nodiscard]] std::vector<std::string>
 command_completions(std::string_view prefix, const ThemeCatalog &themes = ThemeCatalog::builtins(),
-                    const FontFamilies &fonts = FontFamilies::none());
+                    const FontFamilies &fonts = FontFamilies::none(),
+                    TypingSoundMaterial material = TypingSoundMaterial::absent);
 [[nodiscard]] std::vector<std::string>
-ex_command_candidates(const ThemeCatalog &themes = ThemeCatalog::builtins());
+ex_command_candidates(const ThemeCatalog &themes = ThemeCatalog::builtins(),
+                      TypingSoundMaterial material = TypingSoundMaterial::absent);
 } // namespace nenenib::core

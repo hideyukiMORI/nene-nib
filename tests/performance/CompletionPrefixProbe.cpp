@@ -3,6 +3,7 @@
 #include "CompletionPrefixSample.hpp"
 #include "ExCompletionProbe.hpp"
 #include "Milestone.hpp"
+#include "TypingSoundMaterial.hpp"
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -88,7 +89,9 @@ pure_probe(CompletionPrefixWorkload workload, const CompletionPrefixSample &samp
     const auto names = catalog.names();
     // 補完は打った文字列そのものを prefix とする（Ex の補完と同じ正本から期待を作る）。
     const auto expected = expected_ex_completions(sample.input, builtin_theme_names());
-    const auto inserted = core::CommandLine::empty(catalog).inserted(sample.input);
+    const auto inserted = core::CommandLine::empty(catalog)
+                              .with_typing_sounds(core::TypingSoundMaterial::included)
+                              .inserted(sample.input);
     if (!inserted.has_value())
     {
         return std::unexpected(ProbeFailure::wrong_result);

@@ -10,6 +10,7 @@
 #include "InputText.hpp"
 #include "Offset.hpp"
 #include "ThemeCatalog.hpp"
+#include "TypingSoundMaterial.hpp"
 
 #include <expected>
 #include <optional>
@@ -30,6 +31,9 @@ class CommandLine final
     const FontFamilies &fonts() const && = delete;
     // 同じ入力・キャレット・補完の位置で、字体の一覧だけを入れた行（#597・D58）。
     [[nodiscard]] CommandLine with_fonts(FontFamilies fonts) const;
+    // 音が入っているビルドか（ADR 0211・既定は入っていない）。補完と面の候補が読む。
+    [[nodiscard]] CommandLine with_typing_sounds(TypingSoundMaterial material) const;
+    [[nodiscard]] TypingSoundMaterial typing_sounds() const noexcept;
     // 今の字の大きさ。`set fontsize=` の最初の Tab が今の値を入れ、次の Tab から段を巡回する
     // （Vim の数の option の `=<Tab>` と同じ・ADR 0150 の 2026-12-01 の追補の決定 4）。編集の直前に
     // controller が置く。
@@ -67,7 +71,7 @@ class CommandLine final
 
   private:
     CommandLine(std::string text, Offset caret, ThemeCatalog themes, FontFamilies fonts,
-                DisplayLanguage language);
+                DisplayLanguage language, TypingSoundMaterial typing_sounds);
     // Tab / Shift+Tab（ADR 0150 の決定 3）。巡回していなければ候補の共通の接頭辞まで埋め、
     // これ以上埋まらなければ巡回に入る。巡回の端の次は打った元の文字（completion_seed_）。
     [[nodiscard]] CommandLine completed(CommandEdit direction) const;
@@ -93,6 +97,7 @@ class CommandLine final
     ThemeCatalog themes_;
     FontFamilies fonts_;
     DisplayLanguage language_;
+    TypingSoundMaterial typing_sounds_;
     std::optional<FontSize> font_size_;
 };
 } // namespace nenenib::core

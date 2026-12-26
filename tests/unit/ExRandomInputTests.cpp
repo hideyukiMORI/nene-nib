@@ -39,6 +39,7 @@
 #include "SelectEditMode.hpp"
 #include "SubmitCommand.hpp"
 #include "TestSupport.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "Utf8.hpp"
 #include "VimCharacter.hpp"
 #include "VimKeyPress.hpp"
@@ -691,7 +692,8 @@ void typed_steps(EditorController &controller, const std::vector<Step> &steps)
                                                  editing.stamps(),
                                                  editing.nibrc(),
                                                  editing.typing_sound()},
-                                nenenib::core::Distribution::unpackaged};
+                                nenenib::core::Distribution::unpackaged,
+                                nenenib::core::TypingSoundMaterial::included};
     open_document(controller, editing.files(), trial.first);
     for (std::size_t index = 0; index < trial.second.size(); ++index)
     {

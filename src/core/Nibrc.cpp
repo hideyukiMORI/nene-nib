@@ -551,7 +551,8 @@ void resolve_name(NibrcIssue &issue, std::string_view bytes, const Names &names)
 }
 
 // 知らない名前を名前の一覧と照らす。一覧は 1 回の重ねで 1 回だけ作る。
-void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes)
+void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes,
+                     TypingSoundMaterial material)
 {
     const bool unknown =
         std::ranges::any_of(issues, [](const NibrcIssue &issue)
@@ -560,7 +561,7 @@ void with_candidates(std::vector<NibrcIssue> &issues, std::string_view bytes)
     {
         return;
     }
-    const Names names = vim_option_suggestions();
+    const Names names = vim_option_suggestions(material);
     for (NibrcIssue &issue : issues)
     {
         if (issue.problem.kind == NibrcProblemKind::unknown_option)
@@ -636,7 +637,7 @@ NibrcOverlay nibrc_overlay(std::string_view bytes, const EditorSettings &setting
         noted_line(line, command, std::move(warnings).value(), {notes, warned});
     }
     auto &[kept, dropped, dropped_errors] = notes.second;
-    with_candidates(kept, bytes);
+    with_candidates(kept, bytes, window.typing_sounds);
     return NibrcOverlay{std::move(layer.first), std::move(layer.second), std::move(kept), dropped,
                         dropped_errors};
 }

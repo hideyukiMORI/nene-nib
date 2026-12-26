@@ -1,4 +1,4 @@
-// scope `--typing-sound`（ADR 0211・#2249 の段 S1）。タイプライターの音の純関数
+// scope `--typing-sound`（ADR 0211・#2249 ）。タイプライターの音の純関数
 // （`features=` の名前の読み書き・音の番号の選び・Vim の鍵の合図）と、
 // どの打鍵で鳴るか・鳴らないかの表（通常モード・Vim・IME・入力行・再生・枠）、鳴らす時（frame
 // の後）と port を呼ばない道。音は出さない（替え玉
@@ -9,24 +9,30 @@
 #include "CancelComposition.hpp"
 #include "CancelSelection.hpp"
 #include "CaretMotion.hpp"
+#include "ChangeSetting.hpp"
 #include "ChooseCompletion.hpp"
 #include "ClipboardAction.hpp"
 #include "ClipboardOperation.hpp"
+#include "CloseSettings.hpp"
 #include "CommandText.hpp"
 #include "CommitText.hpp"
 #include "ComposeText.hpp"
 #include "DeleteDirection.hpp"
 #include "DeleteText.hpp"
 #include "DeleteUnit.hpp"
+#include "DisplayLanguage.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFeature.hpp"
 #include "EditorSettings.hpp"
 #include "ExResult.hpp"
+#include "ExWindowState.hpp"
 #include "FeatureCosts.hpp"
 #include "FilePath.hpp"
+#include "FilterSettings.hpp"
 #include "FirstFramePresented.hpp"
+#include "FontFamilies.hpp"
 #include "FontSizeAdjustment.hpp"
 #include "HistoryAction.hpp"
 #include "HistoryDirection.hpp"
@@ -38,31 +44,48 @@
 #include "MapTimeout.hpp"
 #include "MoveCaret.hpp"
 #include "NewLine.hpp"
+#include "Nibrc.hpp"
 #include "OpenCommandPalette.hpp"
 #include "OpenCompletion.hpp"
 #include "OpenDocument.hpp"
+#include "OpenSettings.hpp"
 #include "PasteCommand.hpp"
 #include "Scopes.hpp"
 #include "SelectAll.hpp"
 #include "SelectEditMode.hpp"
 #include "SelectionAnchoring.hpp"
+#include "SettingsChoices.hpp"
+#include "SettingsPreset.hpp"
+#include "SettingsRow.hpp"
+#include "SettingsRows.hpp"
+#include "SettingsSubject.hpp"
+#include "SettingsValue.hpp"
+#include "SettingsView.hpp"
 #include "ShiftIndent.hpp"
 #include "SplitLayout.hpp"
 #include "SplitPane.hpp"
 #include "SwitchPane.hpp"
 #include "TestSupport.hpp"
+#include "ThemeCatalog.hpp"
+#include "TypingSound.hpp"
 #include "TypingSoundCue.hpp"
 #include "TypingSoundKind.hpp"
+#include "TypingSoundMaterial.hpp"
+#include "TypingSoundState.hpp"
 #include "TypingSounds.hpp"
+#include "UiMessage.hpp"
+#include "UiTexts.hpp"
 #include "UserSnippetRead.hpp"
 #include "VimCharacter.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
 #include "VimModeSet.hpp"
+#include "VimOptions.hpp"
 #include "VimSpecialKey.hpp"
 #include "VimTestSupport.hpp"
 #include "WorkCompleted.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -80,6 +103,7 @@ namespace
 namespace app = nenenib::application;
 using core::TypingSoundCue;
 using core::TypingSoundKind;
+using core::TypingSoundMaterial;
 
 [[nodiscard]] core::EditorSettings sound_on()
 {
@@ -147,7 +171,7 @@ void verify_sound_names()
     const auto electric = core::typewriter_kind_chosen(office, TypingSoundKind::electric);
     expect(core::typewriter_sound_of(office) == std::optional{TypingSoundKind::office} &&
                core::typewriter_sound_of(electric) == std::optional{TypingSoundKind::electric} &&
-               !core::feature_name_listed(electric, "typewriter_office"),
+               !core::feature_enabled(electric, core::EditorFeature::typewriter_office),
            "choosing a kind drops the names of the other kinds");
     expect(core::typewriter_kind_chosen(electric, TypingSoundKind::portable).features ==
                on.features,
@@ -175,16 +199,110 @@ void verify_sound_names_by_hand()
     expect(!core::typewriter_sound_of(settings).has_value(), "a kind name alone stays silent");
 }
 
-// 製品に音を鳴らす実装が無い間は、機能の表・`:set`・設定の画面に出さない（ADR 0211 の決定 6）。
-void verify_sound_stays_unoffered()
+[[nodiscard]] bool named_in(const std::vector<std::string> &names, std::string_view part)
 {
-    expect(!core::feature_named("typewriter").has_value() &&
-               !core::feature_named("typewriter_office").has_value(),
-           "the feature table (the settings panel) does not offer the sound yet");
-    expect(!core::evaluate_ex("set typewriter", core::default_editor_settings(),
-                              core::Appearance::dark)
-                .has_value(),
-           ":set typewriter is still an unknown option");
+    return std::ranges::any_of(names, [part](const std::string &name)
+                               { return name.find(part) != std::string::npos; });
+}
+
+// `:set` と機能の表。種類は 1 つだけオンになる。
+void verify_sound_options()
+{
+    const auto evaluated = [](std::string_view line, const core::EditorSettings &settings)
+    { return core::evaluate_ex(line, settings, core::Appearance::dark); };
+    const auto off = core::default_editor_settings();
+    const auto on = evaluated("set typewriter", off);
+    expect(on.has_value() && on.value().asks_typing_sound && on.value().settings.has_value() &&
+               core::typewriter_sound_of(on.value().settings.value_or(off)).has_value(),
+           ":set typewriter turns the sound on");
+    const auto electric =
+        evaluated("set typewriter_electric",
+                  core::typewriter_kind_chosen(sound_on(), TypingSoundKind::office));
+    expect(electric.has_value() && electric.value().asks_typing_sound &&
+               electric.value().settings.value_or(off).features ==
+                   std::vector<std::string>{"typewriter", "typewriter_electric"},
+           ":set of a kind drops the other kind");
+    const auto silent = evaluated("set notypewriter", sound_on());
+    expect(silent.has_value() && !silent.value().asks_typing_sound &&
+               silent.value().settings.value_or(sound_on()).features.empty(),
+           ":set notypewriter turns the sound off without a notice");
+    const auto asked = evaluated("set typewriter?", off);
+    expect(asked.has_value() && !asked.value().asks_typing_sound &&
+               !asked.value().settings.has_value(),
+           "asking the value changes nothing");
+    const auto several = evaluated("set typewriter nolist", off);
+    expect(several.has_value() && several.value().asks_typing_sound,
+           "the sound among several options is still told");
+    expect(core::same_settings(core::preset_applied(sound_on(), core::SettingsPreset::speed_first),
+                               core::preset_applied(sound_on(), core::SettingsPreset::all_on)) ==
+                   false &&
+               core::typewriter_sound_of(
+                   core::preset_applied(sound_on(), core::SettingsPreset::speed_first))
+                   .has_value() &&
+               !core::typewriter_sound_of(core::preset_applied(off, core::SettingsPreset::all_on))
+                    .has_value(),
+           "no preset switches the sound");
+}
+
+// 音の入っていないビルドでは、候補・「〜ですか」・設定の行に出さない（ADR 0211・採用案 §3.3）。
+void verify_sound_offers()
+{
+    const auto &themes = core::ThemeCatalog::builtins();
+    expect(!named_in(core::ex_command_candidates(), "typewriter") &&
+               !named_in(core::command_completions("set ty", themes), "typewriter") &&
+               !named_in(core::vim_option_suggestions(), "typewriter"),
+           "a build without sounds offers no typewriter name");
+    const auto completed = core::command_completions(
+        "set typewriter", themes, core::FontFamilies::none(), TypingSoundMaterial::included);
+    expect(completed == std::vector<std::string>{"set typewriter", "set typewriter_office",
+                                                 "set typewriter_electric"} &&
+               named_in(core::ex_command_candidates(themes, TypingSoundMaterial::included),
+                        "set notypewriter") &&
+               named_in(core::vim_option_suggestions(TypingSoundMaterial::included), "typewriter"),
+           "a build with sounds completes the typewriter names");
+    std::size_t hidden = 0;
+    bool every = true;
+    for (const auto &row : core::settings_rows)
+    {
+        hidden += core::settings_row_offered(row, TypingSoundMaterial::absent) ? 0U : 1U;
+        every = every && core::settings_row_offered(row, TypingSoundMaterial::included);
+    }
+    expect(every && hidden == 2, "a build without sounds hides exactly the two sound rows");
+}
+
+// 選ぶ欄と `.nibrc` の行の番号。
+void verify_sound_kind_row()
+{
+    using core::SettingsValue;
+    const auto value = SettingsValue::typing_sound_kind;
+    const auto on = sound_on();
+    const auto office = core::settings_value_stepped(on, value, true, std::nullopt);
+    expect(core::typewriter_kind_of(office) == TypingSoundKind::office &&
+               core::typewriter_kind_of(core::settings_value_stepped(
+                   on, value, false, std::nullopt)) == TypingSoundKind::electric &&
+               core::settings_choice_position(office, value, std::nullopt) ==
+                   std::optional<std::size_t>{1},
+           "the kind row walks the kinds and comes around");
+    const auto chosen = core::settings_choice_applied(office, value, 2, std::nullopt);
+    expect(core::typewriter_sound_of(chosen) == std::optional{TypingSoundKind::electric} &&
+               core::settings_value_text(chosen, value, core::DisplayLanguage::english) ==
+                   "Electric" &&
+               core::settings_choice_texts(chosen, value, std::nullopt,
+                                           core::DisplayLanguage::english) ==
+                   std::vector<std::string>{"Portable", "Office", "Electric"},
+           "a chosen kind is the only one and has its name");
+    const auto lines =
+        core::nibrc_settings_lines("set typewriter\nset typewriter_office\n"
+                                   "set typewriter_electric\n",
+                                   core::default_editor_settings(), core::ExWindowState{});
+    const auto line_of = [&lines](const core::SettingsSubject &subject)
+    {
+        const auto row =
+            std::ranges::find(core::settings_rows, subject, &core::SettingsRow::subject);
+        return lines.at(static_cast<std::size_t>(row - core::settings_rows.begin()));
+    };
+    expect(line_of(core::EditorFeature::typewriter) == 1 && line_of(value) == 3,
+           "the rows show the .nibrc line that decides them");
 }
 
 void verify_sound_variants()
@@ -353,24 +471,118 @@ void verify_expansions()
            "Tab that walks the fields is silent");
 }
 
-// 押しっぱなしの繰り返しは最初の 1 回だけ（3-7）。次に押し直せば鳴る。
+// 時刻 at の通知でキーを押し（続け）、意図を 1
+// つ流して鳴った音。時刻は値で与える（時計は読まない）。
+template <typename Intent>
+[[nodiscard]] std::string held_at(Editing &editing, app::KeyPress press, std::uint32_t at,
+                                  const Intent &intent)
+{
+    editing.controller().hold_key(press, at);
+    return heard_after(editing, intent);
+}
+
+// 1 度押し、500 ms 後から step ごとに count 回繰り返した間に鳴った音。
+template <typename Intent>
+[[nodiscard]] std::string held_down(Editing &editing, std::uint32_t step, std::uint32_t count,
+                                    const Intent &intent)
+{
+    constexpr std::uint32_t pressed_at = 1000;
+    constexpr std::uint32_t repeat_delay = 500;
+    std::string sounds = held_at(editing, app::KeyPress::first, pressed_at, intent);
+    for (std::uint32_t turn = 0; turn < count; ++turn)
+    {
+        const std::uint32_t at = pressed_at + repeat_delay + (turn * step);
+        sounds += held_at(editing, app::KeyPress::repeated, at, intent);
+    }
+    return sounds;
+}
+
+void verify_held_gap()
+{
+    constexpr std::uint32_t last = 0xFFFFFFF0U;
+    for (const auto cue : {TypingSoundCue::key, TypingSoundCue::erase})
+    {
+        expect(!core::held_typing_sound_due(cue, 1049, 1000U) &&
+                   core::held_typing_sound_due(cue, 1050, 1000U) &&
+                   core::held_typing_sound_due(cue, 1000, std::nullopt),
+               "a repeat sounds from 50 ms after the last sound");
+        expect(!core::held_typing_sound_due(cue, 33, last) &&
+                   core::held_typing_sound_due(cue, 34, last),
+               "the gap is counted across the end of the 32-bit time");
+    }
+    expect(!core::held_typing_sound_due(TypingSoundCue::line_break, 9000, 1000U) &&
+               !core::held_typing_sound_due(TypingSoundCue::line_break, 9000, std::nullopt),
+           "a held Enter never rings again");
+}
+
+// 押しっぱなしの間も鳴る（D191）。33 ms の繰り返しは 2 回に 1 回（1 秒に 15 回）。
 void verify_held_keys()
 {
+    const app::DeleteText erase{core::DeleteDirection::backward, core::DeleteUnit::character};
+    const app::DeleteText forward{core::DeleteDirection::forward, core::DeleteUnit::character};
     Editing editing(reading_of(sound_on()));
-    auto &controller = editing.controller();
-    controller.hold_key(app::KeyPress::first);
-    std::string sounds = heard_after(editing, app::InsertText{"a"});
-    controller.hold_key(app::KeyPress::repeated);
-    sounds += heard_after(editing, app::InsertText{"a"});
-    sounds += heard_after(editing, app::InsertText{"a"});
-    sounds += heard_after(editing, app::NewLine{});
-    sounds += heard_after(
-        editing, app::DeleteText{core::DeleteDirection::backward, core::DeleteUnit::character});
-    sounds += heard_after(editing, app::ComposeText{composed_of("あ", {}, 3)});
-    applied(controller, app::CancelComposition{});
-    expect(sounds == "k", "a held key sounds only the first time");
-    controller.hold_key(app::KeyPress::first);
-    expect(heard_after(editing, app::InsertText{"b"}) == "k", "a new press sounds again");
+    expect(held_down(editing, 33, 30, app::InsertText{"a"}) == std::string(16, 'k'),
+           "a key held for a second sounds 15 times after the press");
+    expect(held_down(editing, 33, 30, erase) == std::string(16, 'e'),
+           "a held Backspace sounds the same way");
+    expect(editing.controller().text().text().empty(), "the held Backspace erased every letter");
+    expect(held_down(editing, 33, 30, erase).empty(),
+           "a held Backspace that leaves the text unchanged is silent");
+    expect(held_down(editing, 100, 10, app::InsertText{"a"}) == std::string(11, 'k'),
+           "with slow repeats every repeat sounds");
+    applied(editing.controller(),
+            app::MoveCaret{core::CaretMotion::line_start, core::SelectionAnchoring::collapse});
+    expect(held_down(editing, 33, 4, forward) == "eee", "a held Delete sounds the same way");
+    expect(held_down(editing, 100, 10, app::NewLine{}) == "n",
+           "a held Enter rings the bell only once");
+}
+
+// 押し直しは前の音から何 ms でも鳴る。間は打鍵と消しで 1 つで、鳴らなかった繰り返しは数えない。
+void verify_held_and_pressed()
+{
+    const app::DeleteText erase{core::DeleteDirection::backward, core::DeleteUnit::character};
+    const app::InsertText letter{"a"};
+    constexpr auto first = app::KeyPress::first;
+    constexpr auto repeated = app::KeyPress::repeated;
+    Editing editing(reading_of(sound_on()));
+    expect(held_at(editing, first, 100, letter) == "k" &&
+               held_at(editing, first, 101, letter) == "k" &&
+               held_at(editing, first, 102, erase) == "e",
+           "new presses sound however close they are");
+    expect(held_at(editing, repeated, 151, letter).empty() &&
+               held_at(editing, repeated, 152, letter) == "k" &&
+               held_at(editing, repeated, 185, erase).empty() &&
+               held_at(editing, repeated, 202, erase) == "e",
+           "a repeat waits 50 ms from the last key or erase that sounded");
+    expect(held_at(editing, first, 250, app::NewLine{}) == "n" &&
+               held_at(editing, repeated, 252, letter) == "k",
+           "the line break does not hold the repeats back");
+    editing.controller().hold_key(first, 1000);
+    expect(heard_after(editing, app::ComposeText{composed_of("あ", {}, 3)}) == "k" &&
+               held_at(editing, repeated, 1033, app::ComposeText{composed_of("ああ", {}, 6)})
+                   .empty() &&
+               held_at(editing, repeated, 1066, app::ComposeText{composed_of("あああ", {}, 9)}) ==
+                   "k",
+           "the repeats that change the composition are thinned out the same way");
+}
+
+// Vim の INSERT の繰り返しも同じ間引き。オフなら繰り返しでも port に触れない。
+void verify_held_in_vim_and_off()
+{
+    Editing editing(reading_of(sound_on()));
+    open_vim_document(editing, "abc\n");
+    editing.controller().hold_key(app::KeyPress::first, 0);
+    std::string sounds = struck(editing, "ix");
+    for (const std::uint32_t at : {500U, 533U, 566U, 599U, 632U})
+    {
+        editing.controller().hold_key(app::KeyPress::repeated, at);
+        sounds += struck(editing, "x");
+    }
+    expect(sounds == "kkkk", "a held letter in INSERT is thinned out");
+    Editing off(reading_of(core::default_editor_settings()));
+    expect(held_down(off, 100, 10, app::InsertText{"a"}).empty() &&
+               off.typing_sound().touches() == 0,
+           "with the sound off a held key never touches the port");
 }
 
 // ---------------------------------------------------------------- IME
@@ -552,11 +764,10 @@ void verify_preparation()
     expect(editing.typing_sound().prepared() == std::vector{TypingSoundKind::office} &&
                editing.typing_sound().released() == 0,
            "the chosen kind is prepared once after the first frame and other settings leave it");
-    editing.typing_sound().take_material();
-    applied(editing.controller(), app::AdjustFontSize{core::FontSizeAdjustment::increase, 1});
+    static_cast<void>(run_ex(editing.controller(), "set notypewriter"));
     expect(editing.typing_sound().released() == 1 && heard(editing).empty() &&
                heard_after(editing, app::InsertText{"b"}).empty(),
-           "a sound that goes away is released with its waiting key");
+           "a sound that is turned off is released with its waiting key");
 }
 
 // 既定のオフと、名前はあるが音の入っていないビルド。
@@ -583,13 +794,163 @@ void verify_untouched_port()
     expect(heard_after(alone, app::InsertText{"a"}) == "k" && alone.controller().frame().typed == 0,
            "the sound alone does not count the sparks");
 }
+
+// ---------------------------------------------------------------- 段 S2 のつなぎ（#2505）
+
+using app::TypingSoundState;
+
+[[nodiscard]] std::string message_of(Editing &editing)
+{
+    const auto message = editing.controller().frame().command_message;
+    return message.has_value() ? std::string(message.value().text()) : std::string{};
+}
+
+void set_option(Editing &editing, std::string_view line)
+{
+    static_cast<void>(run_ex(editing.controller(), std::string(line)));
+}
+
+void sounds_arrive(Editing &editing, TypingSoundState state)
+{
+    editing.typing_sound().arrive(state);
+    applied(editing.controller(), app::WorkCompleted{});
+}
+
+void verify_absent_build()
+{
+    Editing editing(std::nullopt, TypingSoundMaterial::absent);
+    applied(editing.controller(), app::FirstFramePresented{});
+    const auto rows_with = [&editing](std::string_view query)
+    {
+        applied(editing.controller(), app::OpenSettings{});
+        applied(editing.controller(), app::FilterSettings{std::string(query)});
+        const auto frame = editing.controller().frame();
+        const auto count =
+            frame.settings_panel.has_value() ? frame.settings_panel.value().rows.size() : 99;
+        applied(editing.controller(), app::CloseSettings{});
+        return count;
+    };
+    expect(rows_with("typewriter") == 0 && rows_with("タイプライター") == 0 &&
+               rows_with("音の種類") == 0,
+           "a build without sounds shows no sound row");
+    set_option(editing, "set typewriter");
+    expect(message_of(editing) == core::ui_text(core::UiMessage::notice_typing_sound_absent,
+                                                core::DisplayLanguage::japanese) &&
+               editing.settings().writes() == 1 &&
+               core::typewriter_sound_of(editing.controller().frame().settings).has_value(),
+           "turning the sound on in a build without sounds saves it and says so");
+    applied(editing.controller(), app::InsertText{"a"});
+    applied(editing.controller(), app::AutosaveTick{});
+    applied(editing.controller(), app::WorkCompleted{});
+    expect(heard(editing).empty() && editing.typing_sound().touches() == 0,
+           "a build without sounds never touches the port even with the sound on");
+    set_option(editing, "set notypewriter");
+    expect(message_of(editing) == "typewriter=off", "turning it off is the plain answer");
+}
+
+void verify_introduction()
+{
+    Editing editing;
+    applied(editing.controller(), app::FirstFramePresented{});
+    set_option(editing, "set typewriter");
+    expect(message_of(editing) == "typewriter=on" &&
+               editing.typing_sound().prepared() == std::vector{TypingSoundKind::portable},
+           "turning the sound on prepares it");
+    sounds_arrive(editing, TypingSoundState::ready);
+    expect(editing.typing_sound().take_played().empty(), "turning the sound on is silent");
+    set_option(editing, "set typewriter_electric");
+    expect(editing.typing_sound().prepared().back() == TypingSoundKind::electric &&
+               editing.typing_sound().take_played().empty(),
+           "a new kind is prepared first");
+    sounds_arrive(editing, TypingSoundState::ready);
+    expect(editing.typing_sound().take_played().size() == 1, "the chosen kind sounds once");
+    sounds_arrive(editing, TypingSoundState::ready);
+    expect(editing.typing_sound().take_played().empty(), "a later answer is silent");
+    set_option(editing, "set typewriter_office");
+    sounds_arrive(editing, TypingSoundState::no_device);
+    expect(message_of(editing) == core::ui_text(core::UiMessage::notice_typing_sound_unheard,
+                                                core::DisplayLanguage::japanese) &&
+               editing.typing_sound().take_played().empty(),
+           "a kind that cannot sound says so in one line");
+}
+
+void verify_panel_introduction()
+{
+    Editing editing(reading_of(sound_on()));
+    applied(editing.controller(), app::FirstFramePresented{});
+    sounds_arrive(editing, TypingSoundState::ready);
+    applied(editing.controller(), app::OpenSettings{});
+    applied(editing.controller(), app::FilterSettings{"音の種類"});
+    applied(editing.controller(), app::ChangeSetting{true});
+    sounds_arrive(editing, TypingSoundState::ready);
+    expect(editing.typing_sound().prepared() ==
+                   std::vector{TypingSoundKind::portable, TypingSoundKind::office} &&
+               editing.typing_sound().take_played().size() == 1,
+           "a kind chosen in the settings panel sounds once");
+    Editing silent;
+    applied(silent.controller(), app::FirstFramePresented{});
+    applied(silent.controller(), app::OpenSettings{});
+    applied(silent.controller(), app::FilterSettings{"音の種類"});
+    applied(silent.controller(), app::ChangeSetting{true});
+    applied(silent.controller(), app::WorkCompleted{});
+    expect(
+        core::typewriter_kind_of(silent.controller().frame().settings) == TypingSoundKind::office &&
+            silent.typing_sound().prepared().empty() && silent.typing_sound().take_played().empty(),
+        "choosing a kind with the sound off neither prepares nor plays");
+}
+
+// 起動と打鍵の途中の失敗は知らせない。30 秒の合図は休みを頼み、鳴らせない間は、鳴らしたい打鍵が
+// あったときだけ 1 回作り直す（採用案 §1.6・§1.7）。
+void verify_rest_and_rebuild()
+{
+    Editing editing(reading_of(sound_on()));
+    auto &controller = editing.controller();
+    auto &sound = editing.typing_sound();
+    applied(controller, app::FirstFramePresented{});
+    sounds_arrive(editing, TypingSoundState::no_device);
+    expect(message_of(editing).empty(), "a missing device at the start is not told");
+    applied(controller, app::AutosaveTick{});
+    expect(sound.prepared().size() == 1 && sound.rested() == 0,
+           "without a wanted sound nothing is rebuilt");
+    sound.answer(TypingSoundState::no_device);
+    static_cast<void>(heard_after(editing, app::InsertText{"a"}));
+    applied(controller, app::AutosaveTick{});
+    applied(controller, app::AutosaveTick{});
+    expect(sound.prepared().size() == 2 && message_of(editing).empty(),
+           "a wanted sound asks for one rebuild at the next signal");
+    sound.answer(TypingSoundState::ready);
+    sounds_arrive(editing, TypingSoundState::ready);
+    static_cast<void>(heard_after(editing, app::InsertText{"b"}));
+    const auto rested = sound.rested();
+    applied(controller, app::AutosaveTick{});
+    expect(sound.prepared().size() == 2 && sound.rested() == rested + 1,
+           "a sounding engine is only offered a rest");
+    sound.answer(TypingSoundState::failed);
+    static_cast<void>(heard_after(editing, app::InsertText{"c"}));
+    applied(controller, app::AutosaveTick{});
+    expect(sound.prepared().size() == 3 && message_of(editing).empty(),
+           "a sound that failed while typing is rebuilt without a notice");
+}
+
+// INSERT の `Ctrl-v` は字を待たない（窓では貼り付け・ADR 0035 の決定 9）。後の字はただの字で鳴る。
+void verify_vim_control_v()
+{
+    Editing editing(reading_of(sound_on()));
+    open_vim_document(editing, "abc\n");
+    static_cast<void>(struck(editing, "i"));
+    expect(struck(editing, "<C-v>").empty() && struck(editing, "x") == "k" &&
+               struck(editing, "<C-v><CR>") == "n",
+           "the key after Ctrl-v in INSERT sounds as typed");
+}
 } // namespace
 
 void verify_typing_sound_contracts()
 {
     verify_sound_names();
     verify_sound_names_by_hand();
-    verify_sound_stays_unoffered();
+    verify_sound_options();
+    verify_sound_offers();
+    verify_sound_kind_row();
     verify_sound_variants();
     verify_vim_key_cues();
     verify_ordinary_typing();
@@ -598,7 +959,10 @@ void verify_typing_sound_contracts()
     verify_ordinary_completion();
     verify_closing_tag_sounds_once();
     verify_expansions();
+    verify_held_gap();
     verify_held_keys();
+    verify_held_and_pressed();
+    verify_held_in_vim_and_off();
     verify_composition();
     verify_vim_composition();
     verify_input_lines();
@@ -610,5 +974,10 @@ void verify_typing_sound_contracts()
     verify_panes();
     verify_preparation();
     verify_untouched_port();
+    verify_absent_build();
+    verify_introduction();
+    verify_panel_introduction();
+    verify_rest_and_rebuild();
+    verify_vim_control_v();
 }
 } // namespace nenenib::tests

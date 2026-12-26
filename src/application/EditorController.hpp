@@ -271,6 +271,8 @@
 #include "TypingSoundCue.hpp"
 #include "TypingSoundCues.hpp"
 #include "TypingSoundKind.hpp"
+#include "TypingSoundMaterial.hpp"
+#include "TypingSoundState.hpp"
 #include "UiMessage.hpp"
 #include "UnloadedDocument.hpp"
 #include "UserSnippet.hpp"
@@ -344,7 +346,10 @@ class EditorController final
   public:
     // 起動引数のファイルは順にタブで開く（ADR 0056 の決定 13）。どれも通常の OpenDocument を通る。
     // distribution は製品の形で、合成ルートが起動時に 1 回 OS に問うた値（ADR 0178 の追補 #1809）。
+    // typing_sounds はこのビルドにタイプライターの音が入っているかの、ビルドで決まる値（ADR 0211 の
+    // 決定 1）。
     EditorController(EditorPorts ports, core::Distribution distribution,
+                     core::TypingSoundMaterial typing_sounds,
                      const std::vector<OpenDocument> &initial = {});
     [[nodiscard]] EditorDelivery apply(const EditorIntent &intent);
     // 試験が意図を流して完全な描画値を読む薄い組み合わせ（ADR 0084）。
@@ -555,8 +560,9 @@ class EditorController final
     [[nodiscard]] core::ZenMode zen() const noexcept;
     // 押した鍵が押しっぱなしの自動の繰り返しか（WM_KEYDOWN の前の状態のビット）。ui が鍵を送る前に
     // 毎回置く。連打の Esc は Zen を出る数に入れず（次の意図の入口で読んで消す・ADR 0208 の決定
-    // 7）、繰り返しの鍵はタイプライターの音を鳴らさない（次の鍵まで残す・ADR 0211 の決定 4）。
-    void hold_key(KeyPress press) noexcept;
+    // 7）、繰り返しの鍵はタイプライターの音を間引く（次の鍵まで残す・ADR 0211 の決定 4）。
+    // pressed_at はそのキーの通知の時刻（32 bit で巡る ms・起点に意味は無く、差だけを使う）。
+    void hold_key(KeyPress press, std::uint32_t pressed_at) noexcept;
     // 覚えた打鍵の音を鳴らす（ADR 0211 の決定 4）。窓が frame を画面に出した直後に毎回呼ぶ。設定が
     // オフなら真偽 1 つを読むだけで、port を呼ばない。
     void play_typing_sounds();
@@ -643,11 +649,18 @@ class EditorController final
     // きの粒の通し番号は進めない（進めるのは accept(InsertText) だけ・#1979）。
     void insert_text(const std::string &utf8);
     // タイプライターの音（ADR 0211・EditorControllerTypingSound.cpp）。設定を写した後に鳴らす種類を
-    // 決め直す・準備を頼む・合図を 1 つ覚える（押しっぱなしの繰り返しは覚えない）。
+    // 決め直す・準備を頼む・合図を 1 つ覚える（押しっぱなしの繰り返しは間引く）。
     void sync_typing_sound();
     void prepare_typing_sound();
     void cue_typing_sound(core::TypingSoundCue cue) noexcept;
     void play_typing_sound(core::TypingSound sound);
+    // 使う人が設定の面か `:set` で今オンにしたか種類を選んだ（before
+    // は変える前に鳴らしていた種類）。 準備の答えを待って、種類を選んだときは打鍵の音を 1
+    // 回鳴らし、鳴らせなければ 1 行知らせる。
+    void introduce_typing_sound(std::optional<core::TypingSoundKind> before) noexcept;
+    // 裏の仕事の合図と 30 秒の合図（決定 3・休みと作り直し）。オフなら真偽 1 つの読みだけ。
+    void collect_typing_sound();
+    void rest_typing_sound();
     // Vim の INSERT で打った鍵の合図と流す前の本文の形（watched_vim_key だけが呼ぶ）と、流した後に
     // 本文が変わっていれば覚える片付け。
     [[nodiscard]] std::optional<TypedVimSound> watched_vim_sound(const core::VimKey &key) const;
@@ -3097,6 +3110,9 @@ class EditorController final
     EditorPorts ports_;
     // 製品の形（ADR 0178 の追補 #1809）。F1 の一覧と登録の 2 つの操作だけが読む。
     core::Distribution distribution_;
+    // このビルドに音が入っているか。設定の行・`:set` の候補・知らせと、設定を状態に写した所が読む
+    // （打鍵の道では読まない・port には問わない）。
+    core::TypingSoundMaterial typing_sound_material_;
     EditorState state_;
     core::TextViewGeometry view_geometry_{};
     // 窓の client の物理画素（ADR 0150 の決定 1）。0 は寸法が届く前。
@@ -3556,11 +3572,21 @@ class EditorController final
     // typing_cues_ は次の frame の後で鳴らす合図。
     // typing_sound_serial_ と typing_variant_ は打鍵の音の番号の選び。
     // typed_sound_ は engine へ流している鍵。
-    // key_repeated_ は最後の鍵が押しっぱなしの繰り返しか。
+    // key_repeated_ と key_pressed_at_ は、最後の鍵が押しっぱなしの繰り返しかと、その時刻。
+    // typing_sounded_at_ は、打鍵か消しの合図を最後に出した鍵の時刻（D191 の間引き）。
     std::optional<core::TypingSoundKind> typing_sound_;
     bool typing_watched_ = false;
     bool key_repeated_ = false;
+    std::uint32_t key_pressed_at_ = 0;
+    std::optional<std::uint32_t> typing_sounded_at_;
     TypingSoundCues typing_cues_{};
+    // typing_sound_answer_ は port の最後の答えで、typing_sound_asked_ は前の 30
+    // 秒の合図の後に鳴らし たい打鍵があったか（どちらも作り直しを頼むかを決める）。
+    // typing_sound_introduced_ は使う人が今オンにしたか種類を選んだ後の、準備の答えの待ち
+    // （値は鳴らして聞かせるか）。
+    TypingSoundState typing_sound_answer_ = TypingSoundState::preparing;
+    bool typing_sound_asked_ = false;
+    std::optional<bool> typing_sound_introduced_;
     std::uint32_t typing_sound_serial_ = 0;
     std::optional<std::uint8_t> typing_variant_;
     std::optional<TypedVimSound> typed_sound_;

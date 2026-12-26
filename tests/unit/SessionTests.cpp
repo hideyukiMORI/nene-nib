@@ -79,6 +79,7 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "ThemeCatalog.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "UnloadedDocument.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
@@ -583,7 +584,8 @@ void verify_recency_ranked()
                                             links,          language_roots, searches,
                                             windows,        file_entries,   snippets,
                                             stamps,         nibrc,          typing_sound},
-                                nenenib::core::Distribution::unpackaged, initial);
+                                nenenib::core::Distribution::unpackaged,
+                                nenenib::core::TypingSoundMaterial::included, initial);
     return controller.frame();
 }
 

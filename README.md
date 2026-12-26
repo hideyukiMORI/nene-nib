@@ -431,6 +431,11 @@ records in `docs/quality/`.
   motion) scatters a few small sparks from where each character is typed; they fade within about 420 ms and
   do not appear for pastes, replays, `.`, undo or caret moves, nor while Windows animation effects are off or
   the IME is composing (#1979).
+  *New in 1.5.0*: `:set typewriter` (off by default) plays a key sound for each typed character and a carriage and
+  bell for Enter, once the frame is on the screen; `:set typewriter_office` and `:set typewriter_electric` choose
+  another type. The sounds were made for Nib from scratch by waveform synthesis in Python
+  (`eng/render-typing-sounds.py`), with no recording and no outside material, and are
+  embedded in the exe (#2249, [ADR 0211](docs/adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md)).
 - **FR-012 Japanese IME** — IMM32; the composition is drawn in place and committed as one intent; Vim NORMAL turns the
   IME off, INSERT turns it back on. The Ctrl+P palette and the Vim `:` and search lines take a composition: they
   open with the IME off and leave it to the user (D32, D57). Done.
@@ -838,4 +843,5 @@ NeNe Nib collects and sends no personal information and makes no network connect
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The typewriter sounds in `src/adapters/win32/sounds` and the script that makes
+them are part of the project and under the same license; no outside sound material is used.

@@ -192,11 +192,12 @@ void EditorController::accept(const OpenDocumentFormatList &intent)
     palette_folder_ = PaletteFolder{++folder_tickets_, {}, 0, false};
     auto [entries, current] = format_choices(intent.kind);
     state_ = state_.with_command_input(
-        core::CommandPalette::opened(
-            entries, "",
-            core::PaletteMode{state_.mode(), context_menu_mode(), distribution_,
-                              state_.settings().vim_keys},
-            core::CommandLine::empty(state_.themes()).with_language(state_.display_language()))
+        core::CommandPalette::opened(entries, "",
+                                     core::PaletteMode{state_.mode(), context_menu_mode(),
+                                                       distribution_, state_.settings().vim_keys},
+                                     core::CommandLine::empty(state_.themes())
+                                         .with_language(state_.display_language())
+                                         .with_typing_sounds(typing_sound_material_))
             .selected_at(current));
 }
 
@@ -294,7 +295,8 @@ void EditorController::open_palette(std::string_view input, std::size_t selected
                                                        distribution_, state_.settings().vim_keys},
                                      core::CommandLine::empty(state_.themes())
                                          .with_fonts(given_fonts())
-                                         .with_language(state_.display_language()))
+                                         .with_language(state_.display_language())
+                                         .with_typing_sounds(typing_sound_material_))
             .selected_at(selected));
     if (!bookmarks || !folders)
     {

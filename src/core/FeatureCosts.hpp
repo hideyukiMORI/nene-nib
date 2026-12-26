@@ -8,6 +8,7 @@
 #include "FeatureStorage.hpp"
 #include "SettingsPreset.hpp"
 #include "SpeedSummary.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "UiMessage.hpp"
 
 #include <array>
@@ -27,7 +28,7 @@ inline constexpr std::uint16_t reference_single_key_us = 641;
 // 機能の表（ADR 0170 の決定 1・2・2026-11-18 の追補 1・3）。EditorFeature の宣言の順に 1 行ずつ。
 // 測った数字（single_key_delta_us・bench）は docs/quality/feature-costs.md の行を写したもので、
 // 文書の行と表の一致は試験 `--feature-costs` が見る。数字を変えるときは文書と同じ PR で変える。
-inline constexpr std::array<FeatureCost, 39> feature_costs{{
+inline constexpr std::array<FeatureCost, 42> feature_costs{{
     {EditorFeature::wrap, "wrap", true, FeatureStorage::own_key, 0, "", false,
      UiMessage::settings_wrap_name, UiMessage::settings_wrap_description},
     {EditorFeature::guide, "guide", true, FeatureStorage::own_key, 0, "", false,
@@ -149,6 +150,17 @@ inline constexpr std::array<FeatureCost, 39> feature_costs{{
      UiMessage::settings_emmet_vue_name, UiMessage::settings_emmet_vue_description},
     {EditorFeature::emmet_svelte, "emmetsvelte", true, FeatureStorage::listed, 0, "", false,
      UiMessage::settings_emmet_svelte_name, UiMessage::settings_emmet_svelte_description},
+    // タイプライターの音（ADR 0211・#2249）。既定オフで、入れるときは `typewriter`。種類の 2
+    // 行の名前 は選ぶ欄の値の字と同じ。打鍵の道に足す読みは
+    // docs/quality/feature-costs.md（測った数字は無い）。
+    {EditorFeature::typewriter, "typewriter", false, FeatureStorage::listed, 0, "", false,
+     UiMessage::settings_typewriter_name, UiMessage::settings_typewriter_description},
+    {EditorFeature::typewriter_office, "typewriter_office", false, FeatureStorage::listed, 0, "",
+     false, UiMessage::settings_typing_sound_office,
+     UiMessage::settings_typing_sound_kind_description},
+    {EditorFeature::typewriter_electric, "typewriter_electric", false, FeatureStorage::listed, 0,
+     "", false, UiMessage::settings_typing_sound_electric,
+     UiMessage::settings_typing_sound_kind_description},
 }};
 
 // 表の行が宣言の順に並んでいること（行が欠けた・入れ替わった表はここで落ちる）。
@@ -161,7 +173,7 @@ inline constexpr std::array<FeatureCost, 39> feature_costs{{
             return false;
         }
     }
-    return std::to_underlying(EditorFeature::emmet_svelte) + 1U == feature_costs.size();
+    return std::to_underlying(EditorFeature::typewriter_electric) + 1U == feature_costs.size();
 }
 static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature declaration");
 
@@ -189,13 +201,9 @@ static_assert(feature_costs_in_order(), "feature_costs follows the EditorFeature
 // オン・オフを置いた設定。listed は名前と `no_<名前>` を外し、既定と違うときだけ末尾に書く（表に
 // 無い名前とほかの名前の順は変えない）。切れない機能は設定をそのまま返す。
 [[nodiscard]] EditorSettings feature_set(EditorSettings settings, EditorFeature feature, bool on);
-// 機能の表に行の無い既定オフの名前（タイプライターの音・ADR 0211 の決定 6）が
-// `features=` に在るか、と、在る /
-// 無いを置いた設定。名前の列を解釈する所を増やさないための口で、行のある機能は上の 2 本。
-[[nodiscard]] bool feature_name_listed(const EditorSettings &settings,
-                                       std::string_view name) noexcept;
-[[nodiscard]] EditorSettings feature_name_placed(EditorSettings settings, std::string_view name,
-                                                 bool on);
+// 使う人に見せる機能か（設定の行・`:set` の候補・「〜ですか」）。音の入っていないビルドでは、
+// タイプライターの音の名前だけを出さない（ADR 0211・`:set` は受けて保存する）。
+[[nodiscard]] bool feature_offered(EditorFeature feature, TypingSoundMaterial material) noexcept;
 
 // 組を当てた設定（決定 5・追補 3）。段の印のある切れる機能だけを組の規則で置き、ほかは変えない。
 [[nodiscard]] EditorSettings preset_applied(EditorSettings settings, SettingsPreset preset);

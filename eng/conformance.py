@@ -113,6 +113,17 @@ def concurrency_and_simd(path: str, text: str, rules: dict) -> list[Finding]:
     return findings
 
 
+def audio_callback_checks(path: str, code: str, rules: dict) -> list[Finding]:
+    """CNF-017: src/ registers no XAudio2 callback, so no Nib code runs on the audio thread (ADR 0211).
+
+    The engine's thread lives inside an OS component, where eng/symbols.py cannot see it.
+    """
+    if not path.startswith("src/"):
+        return []
+    named = set(re.findall(r"\b[A-Za-z_]\w*\b", code)).intersection(rules["audioCallbackNames"])
+    return [Finding("CNF-017", path, "audio callback: " + ", ".join(sorted(named)))] if named else []
+
+
 SDK_ABI_MARK = re.compile(r"// SDK-ABI: ([A-Za-z_]\w*)::([A-Za-z_]\w*)")
 SDK_ABI_SUPPRESSION = "// NOLINTNEXTLINE(readability-function-size)"
 SDK_ABI_PATHS = ("src/ui/win32/", "src/adapters/win32/", "tests/ui/")
@@ -214,6 +225,7 @@ def source_checks(path: str, text: str, rules: dict, waivers: dict,
             if Path(include).name in rules["platformHeaders"]:
                 findings.append(Finding("ARC-003", path, f"platform header {include}"))
     findings.extend(concurrency_and_simd(path, text, rules))
+    findings.extend(audio_callback_checks(path, code, rules))
     findings.extend(ui_text_literal_checks(path, text, rules))
     sdk_findings, sdk_covered = sdk_abi_checks(path, text, signatures)
     findings.extend(sdk_findings)
@@ -736,6 +748,86 @@ def third_party_digest_checks(root: Path, paths: list[Path], rules: dict) -> lis
     return findings
 
 
+# タイプライターの音（CNF-018・ADR 0211）。1 種類の音の並びは TypingSoundWaves と同じ。
+TYPING_SOUND_FOLDER = "src/adapters/win32/sounds/"
+TYPING_SOUND_ROLES = ("key-1", "key-2", "key-3", "key-4", "erase", "break")
+TYPING_SOUND_KINDS = "src/core/TypingSoundKind.hpp"
+TYPING_SOUND_RESOURCES = "src/adapters/win32/TypingSounds.rc"
+TYPING_SOUND_NAMES = "src/adapters/win32/EmbeddedTypingSounds.cpp"
+PRODUCT_RESOURCES = "src/app/NeNeNib.rc"
+PRODUCT_ROOT = "src/app/Main.cpp"
+
+
+def compiled_text(text: str) -> str:
+    """The text without comments and without any `#if` block: what is in the product on every build."""
+    code = re.sub(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/',
+                  lambda match: match[0] if match[0].startswith('"') else " ", text, flags=re.S)
+    depth, kept = 0, []
+    for line in code.splitlines():
+        if re.match(r"\s*#\s*if", line):
+            depth += 1
+        if depth == 0:
+            kept.append(line)
+        if re.match(r"\s*#\s*endif", line):
+            depth -= 1
+    return "\n".join(kept)
+
+
+def typing_sound_checks(root: Path, paths: list[Path], rules: dict) -> list[Finding]:
+    """CNF-018: the typewriter sounds in the exe are the recorded bytes, one file per kind and role.
+
+    `typingSoundDigests` in eng/conformance-rules.json records the WAV files eng/render-typing-sounds.py
+    made. As in CNF-013 the bytes compared are the git index blobs. The kinds come from the enum
+    TypingSoundKind, and the table, the folder, the resource script and the C++ table of resource names
+    must hold exactly the same kinds and roles, in that order where there is one. The product must
+    include that resource script and hand its reader to the sound source on every build: a line in a
+    comment or in an `#if` block does not count (review of #2515).
+    """
+    digests = rules["typingSoundDigests"]
+    missing = [name for name in (TYPING_SOUND_KINDS, TYPING_SOUND_RESOURCES, TYPING_SOUND_NAMES, PRODUCT_RESOURCES,
+                             PRODUCT_ROOT)
+               if not (root / name).is_file()]
+    if missing:
+        return [Finding("CNF-018", name, "the file is missing") for name in missing]
+    kinds = enum_names((root / TYPING_SOUND_KINDS).read_text(encoding="utf-8"), "TypingSoundKind")
+    sounds = [f"{kind}-{role}" for kind in kinds for role in TYPING_SOUND_ROLES]
+    if not sounds:
+        return [Finding("CNF-018", TYPING_SOUND_KINDS, "no TypingSoundKind is read")]
+    findings = []
+    wanted = {f"{TYPING_SOUND_FOLDER}{sound}.wav" for sound in sounds}
+    for name in sorted(wanted ^ digests.keys()):
+        findings.append(Finding("CNF-018", name, "not in typingSoundDigests of eng/conformance-rules.json"
+                                if name in wanted else "in typingSoundDigests but no TypingSoundKind has it"))
+    for path in paths:
+        name = path.as_posix()
+        if name.startswith(TYPING_SOUND_FOLDER) and name not in wanted:
+            findings.append(Finding("CNF-018", name, "no TypingSoundKind has this file"))
+    for name, expected in sorted(digests.items()):
+        content = staged_blob(root, name)
+        if content is None:
+            findings.append(Finding("CNF-018", name, "listed in typingSoundDigests but not in the git index"))
+        elif (digest := hashlib.sha256(content).hexdigest()) != expected:
+            findings.append(Finding("CNF-018", name, f"SHA-256 {digest} is not the recorded {expected}"))
+    names = ["TYPEWRITER_" + sound.upper().replace("-", "_") for sound in sounds]
+    lines = re.findall(r'^(\w+)\s+RCDATA\s+"([^"]*)"',
+                       compiled_text((root / TYPING_SOUND_RESOURCES).read_text(encoding="utf-8")), re.M)
+    if lines != [(name, f"sounds/{sound}.wav") for name, sound in zip(names, sounds)]:
+        findings.append(Finding("CNF-018", TYPING_SOUND_RESOURCES, "the RCDATA lines are not every kind and role in order"))
+    named = re.findall(r'TypingSoundKind::(\w+)|L"(TYPEWRITER_\w*)"',
+                       (root / TYPING_SOUND_NAMES).read_text(encoding="utf-8"))
+    width = len(TYPING_SOUND_ROLES)
+    if [kind or name for kind, name in named] != [
+            item for index, kind in enumerate(kinds) for item in (kind, *names[index * width:(index + 1) * width])]:
+        findings.append(Finding("CNF-018", TYPING_SOUND_NAMES, "the resource names are not every kind and role in order"))
+    if not re.search(r'^#include "\.\./adapters/win32/TypingSounds\.rc"',
+                     compiled_text((root / PRODUCT_RESOURCES).read_text(encoding="utf-8")), re.M):
+        findings.append(Finding("CNF-018", PRODUCT_RESOURCES, f"{TYPING_SOUND_RESOURCES} is not included"))
+    if not re.search(r"\bsound_source\(&nib_adapters::embedded_typing_sounds\);",
+                     compiled_text((root / PRODUCT_ROOT).read_text(encoding="utf-8"))):
+        findings.append(Finding("CNF-018", PRODUCT_ROOT, "the sound source is not embedded_typing_sounds"))
+    return findings
+
+
 # 文字列リテラルとコメントの字句（CNF-016）。cpp_code と同じ形で、文字列は改行をまたがない。
 _STRING_TOKEN = re.compile(
     r'R"(?P<delimiter>[^ ()\\\t\r\n]{0,16})\((?P<raw>.*?)\)(?P=delimiter)"|//[^\n]*|/\*.*?\*/'
@@ -1056,6 +1148,7 @@ def check(root: Path, today: datetime.date, build_dir: Path | None = None) -> li
     findings.extend(heading_slug_table_checks(root))
     findings.extend(fixture_format_checks(root))
     findings.extend(third_party_digest_checks(root, paths, rules))
+    findings.extend(typing_sound_checks(root, paths, rules))
     findings.extend(translation_unit_size_checks(root, paths))
     findings.extend(feature_cost_checks(root))
     findings.extend(enum_table_checks(root, rules))

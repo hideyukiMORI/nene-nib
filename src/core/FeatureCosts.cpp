@@ -1,6 +1,5 @@
 // 機能の表の読み口と `features=` の読み書きと要約（ADR 0170 の決定 1・2・5・2026-11-18 の
 // 追補 1・3）。`features=` の名前の列を解釈するのはここの feature_enabled と feature_set
-// （と、表に行の無い名前の feature_name_listed と feature_name_placed）
 // だけ（ARC-012・ミニマップの minimap_shown / minimap_set もここへ寄せた）。
 #include "FeatureCosts.hpp"
 
@@ -13,6 +12,7 @@
 #include "LineWrapping.hpp"
 #include "SettingsPreset.hpp"
 #include "SpeedSummary.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 
@@ -110,6 +110,9 @@ constexpr std::string_view off_prefix = "no_";
     case EditorFeature::emmet_jsx:
     case EditorFeature::emmet_vue:
     case EditorFeature::emmet_svelte:
+    case EditorFeature::typewriter:
+    case EditorFeature::typewriter_office:
+    case EditorFeature::typewriter_electric:
         return feature_cost(feature).default_on;
     }
     std::unreachable();
@@ -165,6 +168,9 @@ constexpr std::string_view off_prefix = "no_";
     case EditorFeature::emmet_jsx:
     case EditorFeature::emmet_vue:
     case EditorFeature::emmet_svelte:
+    case EditorFeature::typewriter:
+    case EditorFeature::typewriter_office:
+    case EditorFeature::typewriter_electric:
         return nullptr;
     }
     std::unreachable();
@@ -196,6 +202,26 @@ void listed_set(EditorSettings &settings, const FeatureCost &row, bool on)
     if (on != row.default_on)
     {
         settings.features.push_back(on ? std::string(row.name) : off_name_of(row.feature));
+    }
+}
+
+// タイプライターの音の 2 番目からの種類（ADR 0211 の決定 6）。1 つだけ選ぶので、1 つをオンにしたら
+// ほかの種類の名前を消す（面・`:set`・`.nibrc` のどれから変えても同じ）。
+constexpr std::array<EditorFeature, 2> sound_kind_features{EditorFeature::typewriter_office,
+                                                           EditorFeature::typewriter_electric};
+
+void drop_other_sound_kinds(EditorSettings &settings, EditorFeature chosen)
+{
+    if (std::ranges::find(sound_kind_features, chosen) == sound_kind_features.end())
+    {
+        return;
+    }
+    for (const EditorFeature kind : sound_kind_features)
+    {
+        if (kind != chosen)
+        {
+            listed_set(settings, feature_cost(kind), false);
+        }
     }
 }
 
@@ -382,6 +408,10 @@ EditorSettings feature_set(EditorSettings settings, EditorFeature feature, bool 
     {
     case FeatureStorage::listed:
         listed_set(settings, row, on);
+        if (on)
+        {
+            drop_other_sound_kinds(settings, feature);
+        }
         return settings;
     case FeatureStorage::own_key:
         own_key_set(settings, feature, on);
@@ -393,20 +423,11 @@ EditorSettings feature_set(EditorSettings settings, EditorFeature feature, bool 
     std::unreachable();
 }
 
-bool feature_name_listed(const EditorSettings &settings, std::string_view name) noexcept
+bool feature_offered(EditorFeature feature, TypingSoundMaterial material) noexcept
 {
-    return listed(settings, name);
-}
-
-EditorSettings feature_name_placed(EditorSettings settings, std::string_view name, bool on)
-{
-    std::erase_if(settings.features, [name](std::string_view entry)
-                  { return entry == name || names_off(entry, name); });
-    if (on)
-    {
-        settings.features.emplace_back(name);
-    }
-    return settings;
+    return material == TypingSoundMaterial::included ||
+           (feature != EditorFeature::typewriter &&
+            std::ranges::find(sound_kind_features, feature) == sound_kind_features.end());
 }
 
 EditorSettings preset_applied(EditorSettings settings, SettingsPreset preset)

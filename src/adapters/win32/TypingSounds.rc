@@ -1,0 +1,21 @@
+// The typewriter sounds (ADR 0211, Issue #2515), made by eng/render-typing-sounds.py. The product's
+// NeNeNib.rc and the sound adapter's test include this one file. The names are the table in
+// EmbeddedTypingSounds.cpp and the files are typingSoundDigests in eng/conformance-rules.json (CNF-018).
+TYPEWRITER_PORTABLE_KEY_1 RCDATA "sounds/portable-key-1.wav"
+TYPEWRITER_PORTABLE_KEY_2 RCDATA "sounds/portable-key-2.wav"
+TYPEWRITER_PORTABLE_KEY_3 RCDATA "sounds/portable-key-3.wav"
+TYPEWRITER_PORTABLE_KEY_4 RCDATA "sounds/portable-key-4.wav"
+TYPEWRITER_PORTABLE_ERASE RCDATA "sounds/portable-erase.wav"
+TYPEWRITER_PORTABLE_BREAK RCDATA "sounds/portable-break.wav"
+TYPEWRITER_OFFICE_KEY_1 RCDATA "sounds/office-key-1.wav"
+TYPEWRITER_OFFICE_KEY_2 RCDATA "sounds/office-key-2.wav"
+TYPEWRITER_OFFICE_KEY_3 RCDATA "sounds/office-key-3.wav"
+TYPEWRITER_OFFICE_KEY_4 RCDATA "sounds/office-key-4.wav"
+TYPEWRITER_OFFICE_ERASE RCDATA "sounds/office-erase.wav"
+TYPEWRITER_OFFICE_BREAK RCDATA "sounds/office-break.wav"
+TYPEWRITER_ELECTRIC_KEY_1 RCDATA "sounds/electric-key-1.wav"
+TYPEWRITER_ELECTRIC_KEY_2 RCDATA "sounds/electric-key-2.wav"
+TYPEWRITER_ELECTRIC_KEY_3 RCDATA "sounds/electric-key-3.wav"
+TYPEWRITER_ELECTRIC_KEY_4 RCDATA "sounds/electric-key-4.wav"
+TYPEWRITER_ELECTRIC_ERASE RCDATA "sounds/electric-erase.wav"
+TYPEWRITER_ELECTRIC_BREAK RCDATA "sounds/electric-break.wav"

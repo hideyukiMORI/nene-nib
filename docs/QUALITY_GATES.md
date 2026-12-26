@@ -122,6 +122,7 @@ CI 成功は検証記録の代わりではなく、製品の動作も保証し�
 単体テストは表示サーバ・実機・実 GPU・実 OS 資源・実物の Vim を必要としない。単体テストが通ったことを「実機で動く」の証拠として扱わない。
 表示・DPI・IME・実 GPU の遅延・oracle の再生成を伴う確認は [quality/gate-proofs.md](quality/gate-proofs.md) に環境と手順を書いて別に記録する。
 ui/win32 の描画の保持の契約（CTest `nib_window`・`tests/ui`・ADR 0077）は窓・GPU を使わず、DirectWrite の factory と WIC のソフトウェアの描画先だけで回す。インストール済みのフォントに依る検査は環境依存と名付け、無い機械では `not measured (environment)` と 1 行言って数に入れない。
+本窓のつなぎの契約（CTest `nib_window_sound`・ADR 0211）だけは本窓と GPU を使う。使う人の画面に出ない別の desktop に作り、描けない環境では同じく 1 行言い、CTest には合格ではなく Skipped と出す（`SKIP_RETURN_CODE`）。窓の class の登録と窓の作成の失敗は環境と呼ばず、落とす。
 
 - 機械強制: **planned**
 
@@ -320,6 +321,26 @@ core の `feature_costs` の表（`src/core/FeatureCosts.hpp`）の測った行�
 
 - 機械強制: **active**（正例・反例は `tests/conformance` の `UiTextChecks` がゲートで回る。2026-11-13・Issue #1602）
 
+### CNF-017 — XAudio2 の callback を登録しない（ADR 0211）
+
+`src/` のコード（コメントと文字列を除く）に `RegisterForCallbacks` `IXAudio2EngineCallback` `IXAudio2VoiceCallback` の名前があれば CNF-017（正本は `eng/conformance-rules.json` の `audioCallbackNames`・[ADR 0211](adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) の決定 2）。callback は XAudio2 の処理スレッドで走るので、登録した時点で Nib のコードが 3 本目のスレッドに乗る。そのスレッドは OS の部品の中で作られ、`eng/symbols.py` には見えない。
+
+- 対応する規則: CPP-013 / ARC-003
+- 機械強制: **active**（正例・反例は `tests/conformance` がゲートで回る。#2505）。名前だけを見るので、別の OS の音の部品の callback は見ない（レビュー事項）
+
+### CNF-018 — exe に埋める音のバイト列と過不足（ADR 0211）
+
+タイプライターの音の WAV は `src/adapters/win32/sounds` に置き、記録は `eng/conformance-rules.json` の `typingSoundDigests`（path → SHA-256）の 1 つ（[ADR 0211](adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md) の決定 7）。`eng/conformance.py` の `typing_sound_checks` が次を確かめる。1 つでも外れたら CNF-018。
+
+- 記録の各 path の **git の index の blob** の SHA-256 が記録と一致する（CNF-013 と同じく作業ツリーは読まない）
+- 記録・フォルダの中身・`TypingSounds.rc` の RCDATA の行・`EmbeddedTypingSounds.cpp` の名前の表が、`TypingSoundKind` の全部の値 × 6 つの音（打鍵 4・消し・改行）とちょうど同じ
+- 製品の `src/app/NeNeNib.rc` が `TypingSounds.rc` を取り込み、`src/app/Main.cpp` の `sound_source` が `embedded_typing_sounds` を渡している。コメントの中と `#if` の中の行は、無い物として数える
+
+音を作り直す `eng/render-typing-sounds.py` は numpy が要り、numpy の版が違うとバイト単位の一致を保証できないので、ゲートと CI では流さない。埋めた音が読めて形の条件に合う事は CTest `nib_adapters_typing_sound` が見る。
+
+- 対応する規則: CNF-013 / CPP-002
+- 機械強制: **active**（正例・反例は `tests/conformance` の `TypingSoundChecks` がゲートで回る。#2515）
+
 ---
 
 ## 3. 強制マトリクス
@@ -394,6 +415,8 @@ CNF-006 が「本文に定義があるのにここに行が無い」を拒否す
 | CNF-014 | active | eng/conformance.py / tests/conformance（ADR 0158・3,000 行・PR #1053） |
 | CNF-015 | active | eng/conformance.py の `feature_cost_checks`（ADR 0170・`tests/conformance` の反例・#1828） |
 | CNF-016 | active | eng/conformance.py / tests/conformance（ADR 0123 の 2026-11-13 の追補・許した場所と表の在りかは eng/conformance-rules.json・#1602） |
+| CNF-017 | active | eng/conformance.py の `audio_callback_checks` / tests/conformance（ADR 0211・名前の表は eng/conformance-rules.json・#2505） |
+| CNF-018 | active | eng/conformance.py の `typing_sound_checks` / tests/conformance（ADR 0211・記録は eng/conformance-rules.json の `typingSoundDigests`・照合は git の index の blob・#2515） |
 
 ---
 

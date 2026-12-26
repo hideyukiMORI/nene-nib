@@ -166,7 +166,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 - `wrapscan`
 - `joinspaces`
 
-- 以下 19 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`emmet`、`emmettab`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`emmetjsx`、`emmetvue`、`emmetsvelte`、`closetag`、`autoimport`、`autoread`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim`、`snippettabvim`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`emmetjsx` 在开启时写入。
+- 以下 22 个设置（`showcmd`、`ghosttext`、`quicksuggest`、`quicksuggestvim`、`dragdrop`、`snippets`、`snippettab`、`snippettabvim`、`emmet`、`emmettab`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`emmetjsx`、`emmetvue`、`emmetsvelte`、`closetag`、`autoimport`、`autoread`、`typewriter`、`typewriter_office`、`typewriter_electric`）保存在设置文件的 `features=` 行中。只有与默认值不同时才会写入：默认开启的设置被关闭时，在名称前加 `no_`（如 `features=no_dragdrop`），`quicksuggestvim`、`snippettabvim`、`emmetmarkdown`、`emmetstrict`、`emmetfirst`、`emmetjsx`、`typewriter`、`typewriter_office`、`typewriter_electric` 在开启时写入。
 - `scrolloff` 是 0 到 999 的数字，在“标准”模式和“Vim”模式下都起作用。
 - `autoindent` 在“Vim”模式的 INSERT 中换行时，以及 `o`、`O`、`cc`、`S` 时起作用。
 - 主题、字号、字体、自动换行、行号和特效的设置，在“主题与外观”一章中说明。

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TypingSoundMaterial.hpp"
 #include "VimOptionRow.hpp"
 
 #include <optional>
@@ -18,6 +19,7 @@ namespace nenenib::core
 [[nodiscard]] bool vim_option_known(std::string_view name) noexcept;
 
 // 「〜ですか」の候補に並べる名前（効く物と予約の長い名前と短い名前、真偽の `no` の形、
-// `features=` の名前・#2336 の決め）。
-[[nodiscard]] std::vector<std::string> vim_option_suggestions();
+// `features=` の名前・#2336 の決め）。音の入っていないビルドでは音の名前を並べない（ADR 0211）。
+[[nodiscard]] std::vector<std::string>
+vim_option_suggestions(TypingSoundMaterial material = TypingSoundMaterial::absent);
 } // namespace nenenib::core

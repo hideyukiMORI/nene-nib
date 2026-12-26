@@ -1509,7 +1509,8 @@ void EditorController::perform(const core::VimOpenCommandLine &effect)
     }
     const auto line = core::CommandLine::empty(state_.themes())
                           .with_fonts(given_fonts())
-                          .with_language(state_.display_language());
+                          .with_language(state_.display_language())
+                          .with_typing_sounds(typing_sound_material_);
     state_ = state_
                  .with_command_input(
                      effect.range.empty() ? line : line.inserted(effect.range).value_or(line))
