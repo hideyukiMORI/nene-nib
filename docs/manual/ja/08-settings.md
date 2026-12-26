@@ -166,7 +166,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 - `wrapscan`
 - `joinspaces`
 
-- この 22 個（`showcmd`・`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`emmet`・`emmettab`・`emmetmarkdown`・`emmetstrict`・`emmetfirst`・`emmetjsx`・`emmetvue`・`emmetsvelte`・`closetag`・`autoimport`・`autoread`・`typewriter`・`typewriter_office`・`typewriter_electric`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim`・`snippettabvim`・`emmetmarkdown`・`emmetstrict`・`emmetfirst`・`emmetjsx` はオンにしたときに書かれます。
+- この 22 個（`showcmd`・`ghosttext`・`quicksuggest`・`quicksuggestvim`・`dragdrop`・`snippets`・`snippettab`・`snippettabvim`・`emmet`・`emmettab`・`emmetmarkdown`・`emmetstrict`・`emmetfirst`・`emmetjsx`・`emmetvue`・`emmetsvelte`・`closetag`・`autoimport`・`autoread`・`typewriter`・`typewriter_office`・`typewriter_electric`）は、設定のファイルの `features=` の行に保存されます。既定と違うときだけ書かれ、既定でオンのものを切ると名前の前に `no_` が付き（`features=no_dragdrop` など）、`quicksuggestvim`・`snippettabvim`・`emmetmarkdown`・`emmetstrict`・`emmetfirst`・`emmetjsx`・`typewriter`・`typewriter_office`・`typewriter_electric` はオンにしたときに書かれます。
 - `scrolloff` は 0〜999 の数で、「通常」モードと「Vim」モードの両方で働きます。
 - `autoindent` が働くのは、「Vim」モードの INSERT の改行と、`o`・`O`・`cc`・`S` です。
 - テーマ・文字の大きさ・フォント・折り返し・行番号・演出の設定は、「テーマと見た目」の章で説明しています。

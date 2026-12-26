@@ -21,7 +21,8 @@ namespace nenenib::adapters::win32
 // 音を鳴らせる状態の engine の箱（ADR 0211 の決定 2・5）。XAudio2 の engine 1 個・mastering voice 1
 // 本・source voice 4 本と、鳴らす PCM の範囲を持つ。callback は登録しない（OS の部品のスレッドに
 // Nib のコードを乗せない・CNF-017）。箱は 1 度に 1 つのスレッドだけが触る（Win32TypingSound が
-// unique_ptr で 受け渡す）。open・pause・resume・破棄は worker、play は UI スレッドが呼ぶ。
+// unique_ptr で 受け渡す）。open・pause・resume は worker、play は UI スレッドが呼ぶ。破棄は worker
+// で、オンのまま窓を閉じるときだけ UI スレッド（Win32TypingSound のデストラクタの注）。
 class TypingSoundDeck final
 {
   public:

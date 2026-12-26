@@ -17,8 +17,8 @@
 namespace nenenib::adapters::win32
 {
 // タイプライターの音を鳴らす本物（ADR 0211・#2249 の段 S2）。準備・休み・再開・破棄は worker
-// の仕事で、 鳴らす呼び出しだけを UI スレッドがする。engine
-// の箱はいつもどちらか一方のスレッドだけが持ち、仕事に
+// の仕事で（破棄だけは、オンのまま終わるとき UI スレッド）、鳴らす呼び出しだけを UI
+// スレッドがする。engine の箱はいつもどちらか一方のスレッドだけが持ち、仕事に
 // 渡している間の音は捨てる（待たない・ためない）。音の入っていないビルドでは、仕事も DLL
 // の読み込みも 1 つも起こさない。
 class Win32TypingSound final : public application::TypingSoundPort
@@ -31,7 +31,8 @@ class Win32TypingSound final : public application::TypingSoundPort
     Win32TypingSound &operator=(const Win32TypingSound &) = delete;
     Win32TypingSound &operator=(Win32TypingSound &&) = delete;
 
-    // 合図は worker のスレッドから、準備・休み・再開の結果が届くたびに呼ばれる。
+    // 合図は worker のスレッドから、準備・休み・再開の結果が届くたびに呼ばれる。結ぶ前に
+    // 届いていた結果があれば、bind の中から 1 回呼ぶ。
     void bind(std::function<void()> arrived);
     [[nodiscard]] application::TypingSoundState prepare(core::TypingSoundKind kind) override;
     [[nodiscard]] application::TypingSoundState play(core::TypingSound sound) override;

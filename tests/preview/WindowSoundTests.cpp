@@ -17,6 +17,7 @@
 #include "Win32IdleWatch.hpp"
 #include "Win32MotionClock.hpp"
 #include "Win32WslDistributions.hpp"
+#include "WindowFailure.hpp"
 
 #include <windows.h>
 
@@ -99,7 +100,28 @@ sounds_of_key(HWND window, LPARAM state, ScrollProbeEditing &editing, const Pres
     return editing.typing_sound().take_played().size();
 }
 
-[[nodiscard]] std::size_t verify_window()
+// CTest が Skipped と数える終了コード（CMakeLists.txt の SKIP_RETURN_CODE と同じ値）。
+constexpr int not_measured = 77;
+
+// 本窓を作れなかった理由を分ける。描けない機械だけが環境（値なし）で、class の登録と窓の作成の
+// 失敗は欠陥。
+[[nodiscard]] std::optional<std::size_t> without_window(ui::WindowFailure failure)
+{
+    switch (failure)
+    {
+    case ui::WindowFailure::render:
+        std::printf("not measured (environment): the editor window cannot draw here\n");
+        return std::nullopt;
+    case ui::WindowFailure::class_registration:
+        return expect(false, "the editor window class is registered");
+    case ui::WindowFailure::creation:
+        return expect(false, "the editor window is created");
+    }
+    return expect(false, "the window failure is a known one");
+}
+
+// 落ちた数。環境で測れなければ値なし。
+[[nodiscard]] std::optional<std::size_t> verify_window()
 {
     ScrollProbeEditing editing(std::optional<core::EditorSettings>{
         core::typewriter_switched(core::default_editor_settings(), true)});
@@ -114,8 +136,7 @@ sounds_of_key(HWND window, LPARAM state, ScrollProbeEditing &editing, const Pres
         {editing.layouts(), warmup, editing.controller().display_language(), std::nullopt});
     if (!window)
     {
-        std::printf("not measured (environment): the editor window cannot draw here\n");
-        return 0;
+        return without_window(window.error());
     }
     const HWND handle = window.value()->handle();
     std::size_t failures = 0;
@@ -147,8 +168,12 @@ int main()
         std::fprintf(stderr, "FAIL: COM is not initialized\n");
         return 1;
     }
-    const std::size_t failures = verify_window();
+    const std::optional<std::size_t> failures = verify_window();
     CoUninitialize();
-    std::printf("Window sound: %zu failures\n", failures);
-    return failures == 0 ? 0 : 1;
+    if (!failures.has_value())
+    {
+        return not_measured;
+    }
+    std::printf("Window sound: %zu failures\n", failures.value());
+    return failures.value() == 0 ? 0 : 1;
 }

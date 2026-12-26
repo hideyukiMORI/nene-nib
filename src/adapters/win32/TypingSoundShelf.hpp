@@ -20,6 +20,7 @@ class TypingSoundShelf final
   public:
     TypingSoundShelf() = default;
 
+    // 結ぶ前に届いていた結果があれば、ここで 1 回知らせる。
     void bind(std::function<void()> arrived);
     // 以後の結果を受けず、合図も呼ばない（adapter が壊れるとき）。
     void close();
@@ -32,8 +33,6 @@ class TypingSoundShelf final
     [[nodiscard]] std::optional<TypingSoundDeck::Opened> take();
 
   private:
-    [[nodiscard]] bool stored(std::uint64_t serial, TypingSoundDeck::Opened &result);
-
     std::mutex mutex_;
     bool closed_ = false;
     std::uint64_t serial_ = 0;

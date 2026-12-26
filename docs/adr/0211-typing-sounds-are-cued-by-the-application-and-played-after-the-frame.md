@@ -16,7 +16,7 @@
 
 1. **port `TypingSoundPort` を application に置く。** 口は `prepare(種類)`・`play(音)`・`release`。答えは閉じた enum `TypingSoundState`（`ready` `preparing` `no_device` `failed` `no_material`）。`EditorPorts` に借用を 1 つ足す。段 S2 で `rest`（30 秒の合図）と `collect`（裏の仕事の結果を 1 つ引く）を足した。音が入っているかはビルドで決まる値なので port に問わず、合成ルートが `core::TypingSoundMaterial` として controller の構築に渡す（2026-12-26・#2505）。
 2. **実装は `src/adapters/win32` の XAudio2 2.9 の engine 1 個**。callback を登録しない（CNF-017）。XAudio2 の処理スレッドは OS の部品のスレッドで、Nib のコードを乗せない。ADR 0004 の「スレッドは 2 本」は Nib のコードが走るスレッドの数と読む。ADR 0004 の 2026-12-25 の追補に書いた。
-3. **準備・休み・再開・破棄は `Win32Worker` の仕事、鳴らす呼び出しだけ UI スレッド。**準備を頼むのは、起動でオンなら最初の frame の合図の後、起動の後はオンにした時と種類を変えた時だけ。準備の前の音は捨て、ためない。30 秒の合図（`AutosaveTick`）で、前の合図の後に鳴らす頼みが無ければ休む。休んだ後の最初の 1 打は鳴らさずに起こす。鳴らせない状態（`no_device` `failed`）は、前の合図の後に鳴らしたい打鍵があった場合だけ、30 秒の合図で 1 回作り直す。
+3. **準備・休み・再開と、使っている途中の破棄（オフにした・種類を変えた・鳴らせなくなった）は `Win32Worker` の仕事、鳴らす呼び出しだけ UI スレッド。**オンのまま窓を閉じるときだけは、engine の箱を UI スレッドが放す（下の「終わりの順」）。準備を頼むのは、起動でオンなら最初の frame の合図の後、起動の後はオンにした時と種類を変えた時だけ。準備の前の音は捨て、ためない。30 秒の合図（`AutosaveTick`）で、前の合図の後に鳴らす頼みが無ければ休む。休んだ後の最初の 1 打は鳴らさずに起こす。鳴らせない状態（`no_device` `failed`）は、前の合図の後に鳴らしたい打鍵があった場合だけ、30 秒の合図で 1 回作り直す。
 4. **鳴らすのは「使う人が打った鍵で、本文か変換中の字が変わった」ときだけ。** 決めるのは core の純関数と application の入口で、窓が frame を画面に出した後に `play_typing_sounds` を呼ぶ（`key-to-frame` の区間に入れない）。1 枚の frame に畳まれた打鍵は種類ごとに 1 回。描けなかった frame の合図は次の frame まで残す。
 5. **同時の 4 音は「打鍵と消し 3＋改行 1」。**古い順に止める。打鍵の音は 4 つで、通し番号の整数の混ぜ（`mixed32`）で選び、直前と同じならずらす。乱数は使わない。
 6. **種類は `features=` の名前。`settings.v9` の鍵を足さない。** `typewriter`（既定オフ）と、2 番目からの種類の `typewriter_<種類>`。種類の名前が無ければ 1 番目、2 つ以上あれば表の順で先。1 つ選ぶとほかの種類の名前を消す。
@@ -63,6 +63,8 @@
 - **adapter `Win32TypingSound`**（`src/adapters/win32`）。engine・mastering voice・source voice 4 本・PCM の範囲を 1 つの箱 `TypingSoundDeck` に持つ。箱はいつも片方のスレッドだけが `unique_ptr` で持ち、準備・休み・再開・破棄の間は worker の仕事に渡す。UI スレッドは手元に箱が無ければその音を捨てる（待たない）。
   - 受け渡しは棚 `TypingSoundShelf`（`RevealShelf` と同じ形の `shared_ptr`・ロックは値の出し入れの間だけ）。頼みに通し番号を付け、種類を変えた後に届いた古い箱は受け取らずに worker で壊す。前の箱を壊す仕事を先に載せるので、engine は 1 度に 1 個。
   - 採用案 §1.8 の「箱を worker より先に宣言する」「mutex と `try_lock`」は使わない。`try_lock` は worker が engine を触る間ロックを持つ形で、値の受け渡しなら UI スレッドが engine の呼び出しと競わない。寿命は棚の `shared_ptr` が守るので、宣言の順に頼らない。
+  - **終わりの順（オンのまま窓を閉じるとき）。** 窓が先に隠れて壊れ、controller の後に `Win32TypingSound`、最後に worker が壊れる（合成ルートの宣言の逆）。`Win32TypingSound` のデストラクタは棚を閉じて（以後は結果を受けず、合図も呼ばない）、棚に残った箱と手元の箱を UI スレッドで放す。仕事に渡している箱は、その仕事が走っていれば worker が終わりに放し、まだ走っていなければ `~Win32Worker` が、スレッドの終わりを待った後に仕事の列と一緒に UI スレッドで放す。箱の中はどの道でも source voice → mastering voice → engine → MTA の順で、合成ルートの `CoUninitialize` より前に終わる。worker に載せないのは、終わりの worker は残った仕事を走らせずに止まるため。
+  - 合図を窓に結ぶのは最初の frame より後なので、起動の問いの箱で止まっている間に準備が済むことがある。棚は、結ぶ前に届いていた結果を `bind` で 1 回知らせる。
   - 休んでいるかは adapter が覚える。`Submit` の `0x88960001` はその音だけ捨てて `ready`、ほかの失敗は箱を worker で壊して `failed`。
 - **素材の口 `TypingSoundSource`**: 種類 → `TypingSoundWaves`（打鍵 4・消し 1・改行 1 の WAV のバイト列）を返す関数 1 つ。worker から呼ぶ。返すバイト列は process の終わりまで動かない場所に置く。形は PCM 16 bit・48 kHz・モノラルだけ（`typing_wave_pcm`）。製品の合成ルートは `TypingSoundSource::absent()` で、仕事と DLL の読み込みは 0。段 S3 は RCDATA を読む関数をここへ渡す。
 - **音が入っているかの値**: 合成ルートは同じ `TypingSoundSource` の `material()` を controller に渡すので、adapter の素材と食い違わない。段 S1 の port の `available()` は消した。`.nibrc` の行の評価と設定の面が port に問うと、「オフの間は port の呼び出しが 0」（決定 8）が破れるため。
@@ -79,8 +81,8 @@
 - 契約 `nib_tests --typing-sound`: 上の表の行（スニペットの展開は、同じ道の省略記法の展開で見る）・名前の読み書き・番号の選び・frame の前は 0 回・準備は最初の frame の後の 1 回・オフと音の入っていないビルドで再生 0 回。既定のオフで起動・開く・切り替え・打鍵・保存が port を呼ばないことは `HistoryTests` の `verify_quiet_nibrc` でも数える。
 - 新しい合図・種類・Vim の鍵は `switch` を通る（`default` なし・CPP-002）。
 - conformance（段 S3）: 音の拡張子が追跡されていない・記録の表。
-- 段 S2: 契約 `--typing-sound` に、音なしのビルドで見せない事・知らせ・種類を選んだときの 1 回・休みと作り直しの頼み。`nib_adapters_typing_sound` が WAV の読み・voice の割り当て・答えの写しと、全部 0 の波形での準備 → 再生 → 休み → 再開 → 種類の変更 → 破棄（機器の無い機械は `no_device` を合格）と、音なしなら worker も DLL も起きない事。`nib_window --typing-sound` が ui のつなぎの 2 つの関数。CTest `nib_window_sound`（`tests/preview/WindowSoundTests.cpp`）が、本窓 `EditorWindow` がその 2 つを呼ぶ事: 使う人の画面に出ない別の desktop に本窓を作り、窓の手続きへ通知を直に送って、押したキーは frame の後に 1 回・押し続けは 0 回を数える（画面の切り替え・本物のキー入力・クリップボードは使わない）。CNF-017 が callback の名前を `src/` で拒む。
-- **不能**: XAudio2 の中のスレッドはシンボルの検査に見えない。音の聞こえ方。`nib_window_sound` は、本窓を描けない環境では `not measured (environment)` と言って数えない。
+- 段 S2: 契約 `--typing-sound` に、音なしのビルドで見せない事・知らせ・種類を選んだときの 1 回・休みと作り直しの頼み。`nib_adapters_typing_sound` が WAV の読み・voice の割り当て・答えの写しと、全部 0 の波形での準備 → 再生 → 休み → 再開 → 種類の変更 → 破棄（機器の無い機械は `no_device` を合格）と、結ぶ前に届いた結果を 1 回知らせる事と、オンのまま終わるときの 2 つの道（箱が手元・まだ走っていない仕事の中）で engine が残らない事と、音なしなら worker も DLL も起きない事。`nib_window --typing-sound` が ui のつなぎの 2 つの関数。CTest `nib_window_sound`（`tests/preview/WindowSoundTests.cpp`）が、本窓 `EditorWindow` がその 2 つを呼ぶ事: 使う人の画面に出ない別の desktop に本窓を作り、窓の手続きへ通知を直に送って、押したキーは frame の後に 1 回・押し続けは 0 回を数える（画面の切り替え・本物のキー入力・クリップボードは使わない）。CNF-017 が callback の名前を `src/` で拒む。
+- **不能**: XAudio2 の中のスレッドはシンボルの検査に見えない。音の聞こえ方。`nib_window_sound` は、本窓を描けない環境では `not measured (environment)` と言い、CTest では Skipped になる（窓の class の登録と窓の作成の失敗は落ちる）。
 
 ## 却下
 

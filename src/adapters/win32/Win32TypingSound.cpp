@@ -17,7 +17,9 @@ Win32TypingSound::Win32TypingSound(Win32Worker &worker, TypingSoundSource source
 {
 }
 
-// 走っている仕事は棚を持ったまま終わり、持っている箱はその仕事が壊す。合図はもう呼ばない。
+// 合図はもう呼ばない。手元と棚の箱は、ここ（持ち主の UI スレッド）で壊れる。走っている仕事は棚を
+// 持ったまま終わり、持っている箱を worker で壊す。まだ走っていない仕事の箱は ~Win32Worker が
+// 壊す（ADR 0211 の決定 3）。
 Win32TypingSound::~Win32TypingSound()
 {
     shelf_->close();

@@ -735,7 +735,8 @@ target_link_options(nib_window_sound_tests PRIVATE /DELAYLOAD:comctl32.dll)
 target_link_libraries(nib_window_sound_tests PRIVATE delayimp)
 add_test(NAME nib_window_sound COMMAND nib_window_sound_tests)
 # 問いの箱が出ると、見えない desktop の上で答えを待ち続けるので、止まりは TIMEOUT で落とす。
-set_tests_properties(nib_window_sound PROPERTIES TIMEOUT 120)
+# 本窓を描けない環境では 77 を返し、合格ではなく Skipped と見せる（WindowSoundTests.cpp の not_measured）。
+set_tests_properties(nib_window_sound PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
 
 # ADR 0151 の決定 18（#784）: Markdown プレビューを offscreen（WIC の bitmap）に描いて PNG に落とす
 # 確かめの道具。製品の旗は足さず、CTest に登録しない（設計席が PNG を Read で見る）。

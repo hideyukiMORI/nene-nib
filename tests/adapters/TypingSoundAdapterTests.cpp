@@ -28,6 +28,8 @@
 #include <vector>
 #include <windows.h>
 
+#include <combaseapi.h>
+
 namespace
 {
 namespace win32 = nenenib::adapters::win32;
@@ -257,6 +259,23 @@ void verify_unreadable_material()
            "unreadable sounds never reach the audio engine");
 }
 
+// 窓に結ぶ前に準備が済む（起動の問いの箱で止まっている間など）。結んだときに 1 回だけ知らせる。
+void verify_late_bind()
+{
+    std::counting_semaphore<> signal(0);
+    win32::Win32Worker worker;
+    win32::Win32TypingSound sound(worker, win32::TypingSoundSource(&unread_waves));
+    static_cast<void>(sound.prepare(TypingSoundKind::portable));
+    settle(worker);
+    sound.bind([&signal] { signal.release(); });
+    expect(signal.try_acquire() && !signal.try_acquire(),
+           "a result that arrived before the window is bound is told once");
+    expect(sound.collect() == std::optional{TypingSoundState::failed},
+           "the result that arrived early is collected");
+    sound.bind([&signal] { signal.release(); });
+    expect(!signal.try_acquire(), "binding with nothing waiting tells nothing");
+}
+
 [[nodiscard]] bool plays_every_sound(win32::Win32TypingSound &sound)
 {
     bool ready = true;
@@ -362,7 +381,73 @@ void verify_silent_engine()
     verify_replacement(sound, signal, worker);
 }
 
-// 準備の途中と、engine が手元にある間に adapter が壊れる（窓を閉じた・ワーカーは後に壊れる）。
+// engine の箱が残っているか。このスレッドは COM を始めないので、箱が保つ MTA が無くなれば
+// 「初期化されていない」が返る。
+[[nodiscard]] bool engine_kept() noexcept
+{
+    APTTYPE type{};
+    APTTYPEQUALIFIER qualifier{};
+    return CoGetApartmentType(&type, &qualifier) != CO_E_NOTINITIALIZED;
+}
+
+// 終わりの合図が来るまでワーカーを塞ぐ仕事を載せ、走り始めるまで待つ。
+void hold_until_the_end(win32::Win32Worker &worker, std::binary_semaphore &gate)
+{
+    std::binary_semaphore holding(0);
+    worker.post(
+        [&holding, &gate](const std::stop_token &stop)
+        {
+            const std::stop_callback opened(stop, [&gate] { gate.release(); });
+            holding.release();
+            gate.acquire();
+        });
+    holding.acquire();
+}
+
+// 音を鳴らせる adapter を作り、ワーカーを塞いでから壊す。engine が無ければ偽。
+[[nodiscard]] bool end_adapter(win32::Win32Worker &worker, std::binary_semaphore &gate,
+                               std::counting_semaphore<> &signal, bool handed_to_worker)
+{
+    win32::Win32TypingSound sound(worker, win32::TypingSoundSource(&silent_waves));
+    sound.bind([&signal] { signal.release(); });
+    static_cast<void>(sound.prepare(TypingSoundKind::portable));
+    if (arrived(sound, signal) != std::optional{TypingSoundState::ready})
+    {
+        return false;
+    }
+    expect(plays_every_sound(sound) && engine_kept(), "the engine is held while it sounds");
+    hold_until_the_end(worker, gate);
+    if (handed_to_worker)
+    {
+        // 2 回目で休む仕事が塞いだ仕事の後ろに載り、箱はその仕事が持つ。
+        sound.rest();
+        sound.rest();
+    }
+    return true;
+}
+
+// オンのまま窓を閉じる普通の終わり方。箱が手元にあれば adapter を壊すスレッドが、まだ走っていない
+// 仕事にあればワーカーを壊すスレッドが放す（ADR 0211 の決定 3）。
+void verify_end_with_engine(bool handed_to_worker)
+{
+    expect(!engine_kept(), "no engine is left before the end is checked");
+    std::counting_semaphore<> signal(0);
+    std::binary_semaphore gate(0);
+    {
+        win32::Win32Worker worker;
+        if (!end_adapter(worker, gate, signal, handed_to_worker))
+        {
+            std::printf("not measured: this machine has no audio engine to end with\n");
+            return;
+        }
+        expect(engine_kept() == handed_to_worker,
+               "the adapter releases the engine it holds without the worker");
+    }
+    expect(!engine_kept(), "nothing of the engine is left after the worker ends");
+    expect(!signal.try_acquire(), "a closed adapter tells nothing");
+}
+
+// 準備の途中に adapter が壊れる（窓を閉じた・ワーカーは後に壊れる）。
 void verify_early_end()
 {
     win32::Win32Worker worker;
@@ -381,11 +466,14 @@ int main()
     verify_wave_refusals();
     verify_voice_turns();
     verify_answers();
-    // DLL を読み込まないことを見る 2 つは、実物より前。
+    // DLL を読み込まないことを見る 3 つは、実物より前。
     verify_absent_material();
     verify_unreadable_material();
+    verify_late_bind();
     verify_silent_engine();
     verify_early_end();
+    verify_end_with_engine(false);
+    verify_end_with_engine(true);
     std::printf("Typing sound: %zu checks, %zu failures\n", checks(), failures());
     return failures() == 0 ? 0 : 1;
 }
