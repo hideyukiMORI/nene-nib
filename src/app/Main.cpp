@@ -5,15 +5,16 @@
 #include "DeviceWarmup.hpp"
 #include "EditorController.hpp"
 #include "EditorWindow.hpp"
+#include "EmbeddedTypingSounds.hpp"
 #include "LastResortArming.hpp"
 #include "LocalSettingsPath.hpp"
 #include "Milestone.hpp"
-#include "MissingTypingSound.hpp"
 #include "OpenDocument.hpp"
 #include "ResolvedLanguage.hpp"
 #include "ServerSearch.hpp"
 #include "SystemFontFamilies.hpp"
 #include "TemporaryFiles.hpp"
+#include "TypingSoundSource.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "Utf16.hpp"
@@ -53,6 +54,7 @@
 #include "Win32StartListAdapter.hpp"
 #include "Win32ThemeAdapter.hpp"
 #include "Win32TimingAdapter.hpp"
+#include "Win32TypingSound.hpp"
 #include "Win32UiLanguage.hpp"
 #include "Win32WindowPlacementAdapter.hpp"
 #include "Win32Worker.hpp"
@@ -82,6 +84,10 @@ using nib_adapters::local_folder_bookmark_path;
 using nib_adapters::local_window_placement_path;
 
 constexpr wchar_t product_name[] = L"NeNe Nib";
+
+// タイプライターの音の素材（ADR 0211）。adapter と、controller に渡す値はどちらもここから取る。
+// exe に埋めた音で、読むのは音をオンにしたときの準備の仕事だけ。
+constexpr nib_adapters::TypingSoundSource sound_source(&nib_adapters::embedded_typing_sounds);
 
 nenenib::core::UiMessage reason_of(nenenib::ui::win32::WindowFailure failure) noexcept
 {
@@ -325,6 +331,8 @@ last_resort_for(nenenib::application::EditorController &controller)
 // 起動画面の履歴とブックマークの 1 回の読み（ADR 0172 の決定 3）も同じワーカーを借り、
 // 頼むのは最初の frame の合図のときだけ。履歴と明示登録（ADR 0063）の adapter はその仕事が
 // 借りるので、ワーカーより先に作って後に壊す。
+// タイプライターの音（ADR 0211）も同じワーカーを借りる。既定のオフの間は、仕事も
+// DLL の読み込みも、埋めた音の読みも起きない。
 // 表示言語の観測（ADR 0123 の追補 2026-11-13 の決定 2）は controller が起動の 1 回だけ呼ぶ。
 // 字体の一覧は ui/win32 が DirectWrite から読み、adapters が OS の照合順に並べる（#696）。
 // 起動の最初の節目 document_opened は、引数の解析・adapters の構築・
@@ -423,7 +431,7 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
     nib_adapters::Win32LanguageServerSearch servers(worker, nib_adapters::system_search_places);
     nib_adapters::Win32FileStampAdapter stamps(worker);
     nib_adapters::Win32NibrcAdapter nibrc(files, nib_adapters::home_nibrc_places(), nibrc_lock());
-    nib_adapters::MissingTypingSound typing_sound;
+    nib_adapters::Win32TypingSound typing_sound(worker, sound_source);
     nenenib::application::EditorController controller(
         nenenib::application::EditorPorts{appearance,     clipboard,      files,
                                           code_pages,     settings,       themes,
@@ -437,12 +445,12 @@ int run_measured(HINSTANCE instance, const std::vector<std::wstring> &given,
                                           links,          language_roots, servers,
                                           windows,        file_entries,   snippets,
                                           stamps,         nibrc,          typing_sound},
-        nib_adapters::current_distribution(), initial_documents(given));
+        nib_adapters::current_distribution(), sound_source.material(), initial_documents(given));
     const auto last_resort = last_resort_for(controller);
     return run_window(instance, controller,
                       {timing, text_layouts, warmup, clipboard, language_server}, folders, autosave,
                       markdown, reads, images, start_lists, project_search, previews, reveal, links,
-                      language_roots, servers, file_entries, snippets, stamps);
+                      language_roots, servers, file_entries, snippets, stamps, typing_sound);
 }
 
 int run(HINSTANCE instance)

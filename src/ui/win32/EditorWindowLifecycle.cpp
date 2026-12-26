@@ -9,6 +9,7 @@
 #include "ExitCause.hpp"
 #include "ExitPlan.hpp"
 #include "FirstFramePresented.hpp"
+#include "FrameSounds.hpp"
 #include "LayoutRect.hpp"
 #include "Milestone.hpp"
 #include "OpeningSteps.hpp"
@@ -791,23 +792,31 @@ std::expected<void, RenderFailure> EditorWindow::draw_frame(RepaintCause cause)
     if (drawn)
     {
         skipped_frames_ = 0;
-        presented_.presented(frame.display_pending, timing_);
-        if (application::composing(frame))
-        {
-            place_candidate_window();
-        }
-        signal_first_frame();
-        // 打鍵の音は frame を出した後（節目の外）に鳴らす（ADR 0211 の決定 4）。
-        controller_.play_typing_sounds();
-        follow_caret_motion();
-        // プレビューの送りを畳んで位置が変わったら 1 回だけ返す（#1894・変わらなければ送らない
-        // ので、この合図で frame を作り続けない）。
-        if (const auto settled = renderer_->preview_settled(); settled.has_value())
-        {
-            send(settled.value());
-        }
+        sound_after_frame(
+            controller_, [this, &frame] { mark_presented(frame); }, [this] { settle_presented(); });
     }
     return drawn;
+}
+
+void EditorWindow::mark_presented(const application::EditorFrame &frame)
+{
+    presented_.presented(frame.display_pending, timing_);
+    if (application::composing(frame))
+    {
+        place_candidate_window();
+    }
+    signal_first_frame();
+}
+
+void EditorWindow::settle_presented()
+{
+    follow_caret_motion();
+    // プレビューの送りを畳んで位置が変わったら 1 回だけ返す（#1894・変わらなければ送らないので、
+    // この合図で frame を作り続けない）。
+    if (const auto settled = renderer_->preview_settled(); settled.has_value())
+    {
+        send(settled.value());
+    }
 }
 
 void EditorWindow::signal_first_frame()

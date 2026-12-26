@@ -385,6 +385,11 @@ class EditorWindow final
     // body_presented も打つ（ADR 0011 の決定 1・ADR 0138 の決定 2）。cause は描き直しを積んだ理由
     // （動きの合図だけなら窓の絵の写しの上に描ける・ADR 0203 の 2026-12-09 の追補）。
     [[nodiscard]] std::expected<void, RenderFailure> draw_frame(RepaintCause cause);
+    // 描けた frame の後の 2
+    // 段（間にタイプライターの音が入る・sound_after_frame）。節目と候補の窓と最初の frame の合図 /
+    // キャレットの動きとプレビューの送りの後始末。
+    void mark_presented(const application::EditorFrame &frame);
+    void settle_presented();
     void paint();
     // 意図の適用で変わった見た目は、次の WM_PAINT でまとめて描く（決定 6）。cause は積む理由で、
     // 次の WM_PAINT までに積んだ全部が動きの合図のときだけ motion_signal のまま残る。

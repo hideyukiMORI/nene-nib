@@ -33,6 +33,7 @@
 #include "ThemeChoice.hpp"
 #include "ThemeDocument.hpp"
 #include "ThemeName.hpp"
+#include "TypingSounds.hpp"
 #include "UiMessage.hpp"
 
 #include <algorithm>
@@ -235,7 +236,11 @@ void verify_rows()
         const bool shown = cost.storage != core::FeatureStorage::per_document &&
                            (core::feature_switchable(cost.feature) ||
                             core::feature_tier(cost.feature).has_value());
-        expect(count == (shown ? 1 : 0),
+        // タイプライターの音の種類は、機能ごとの行ではなく 1 つの選ぶ欄に集まる（ADR 0211）。
+        const bool sound_kind =
+            std::ranges::any_of(core::typing_sound_kinds, [&cost](const auto &kind)
+                                { return kind.second == std::optional{cost.feature}; });
+        expect(count == (shown && !sound_kind ? 1 : 0),
                "a feature has one settings row when it can be switched or carries a tier");
     }
     expect(std::ranges::is_sorted(core::settings_rows, {}, [](const core::SettingsRow &row)

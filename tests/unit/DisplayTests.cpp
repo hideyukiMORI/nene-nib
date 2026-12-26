@@ -68,6 +68,7 @@
 #include "TabStep.hpp"
 #include "TestSupport.hpp"
 #include "TextEncoding.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "Utf8.hpp"
 #include "VimPattern.hpp"
 #include "VimSearch.hpp"
@@ -285,7 +286,8 @@ void verify_startup_question()
                          links,          language_roots, searches,
                          windows,        file_entries,   snippets,
                          stamps,         nibrc,          typing_sound},
-        nenenib::core::Distribution::unpackaged, {open_of(giant_path), open_of(small_path)});
+        nenenib::core::Distribution::unpackaged, nenenib::core::TypingSoundMaterial::included,
+        {open_of(giant_path), open_of(small_path)});
     expect(!controller.delivery().display_question,
            "starting with a small file last does not ask about the giant one yet");
     expect(!controller.apply(app::WalkRecentTab{core::TabStep::next}).display_question,
@@ -661,7 +663,8 @@ void verify_index_holders()
 
 void expect_small_start_waits_for_nothing(const app::EditorPorts &ports)
 {
-    app::EditorController plain(ports, core::Distribution::unpackaged, {open_of(small_path)});
+    app::EditorController plain(ports, core::Distribution::unpackaged,
+                                core::TypingSoundMaterial::included, {open_of(small_path)});
     expect(!plain.delivery().display_question && !plain.frame().display_pending,
            "starting with a small file neither asks nor waits");
 }
@@ -720,6 +723,7 @@ void verify_startup_before_layout()
                                  windows,        file_entries,   snippets,
                                  stamps,         nibrc,          typing_sound};
     app::EditorController started(ports, nenenib::core::Distribution::unpackaged,
+                                  nenenib::core::TypingSoundMaterial::included,
                                   {open_of(giant_path)});
     expect(started.delivery().display_question, "starting with a giant line asks");
     const auto first = started.apply(app::VisibleLines{10, grid_geometry});

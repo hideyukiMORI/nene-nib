@@ -345,7 +345,7 @@ nenenib_target(nenenib_adapters adapters_win32 STATIC
     src/adapters/win32/MarkdownShelf.cpp src/adapters/win32/Win32MarkdownAdapter.cpp
     src/adapters/win32/ImageShelf.cpp src/adapters/win32/ImageFileRead.cpp
     src/adapters/win32/ImageDecode.cpp src/adapters/win32/Win32ImageAdapter.cpp
-    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/FileEntryCalls.cpp src/adapters/win32/TrashCall.cpp src/adapters/win32/TrashProgressSink.cpp src/adapters/win32/TrashShelf.cpp src/adapters/win32/Win32FileEntryAdapter.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/Win32StartListAdapter.cpp src/adapters/win32/SnippetShelf.cpp src/adapters/win32/SnippetFolderCalls.cpp src/adapters/win32/Win32SnippetAdapter.cpp
+    src/adapters/win32/StartListShelf.cpp src/adapters/win32/RevealShelf.cpp src/adapters/win32/RevealCall.cpp src/adapters/win32/FileEntryCalls.cpp src/adapters/win32/TrashCall.cpp src/adapters/win32/TrashProgressSink.cpp src/adapters/win32/TrashShelf.cpp src/adapters/win32/Win32FileEntryAdapter.cpp src/adapters/win32/Win32RevealAdapter.cpp src/adapters/win32/TypingWave.cpp src/adapters/win32/EmbeddedTypingSounds.cpp src/adapters/win32/TypingSoundDeck.cpp src/adapters/win32/TypingSoundShelf.cpp src/adapters/win32/Win32TypingSound.cpp src/adapters/win32/Win32StartListAdapter.cpp src/adapters/win32/SnippetShelf.cpp src/adapters/win32/SnippetFolderCalls.cpp src/adapters/win32/Win32SnippetAdapter.cpp
     src/adapters/win32/LinkOpenShelf.cpp src/adapters/win32/LinkOpenCall.cpp src/adapters/win32/Win32LinkOpenAdapter.cpp src/adapters/win32/LanguageRootShelf.cpp src/adapters/win32/Win32LanguageRootAdapter.cpp
     src/adapters/win32/AutosaveCodec.cpp src/adapters/win32/AutosaveFolder.cpp
     src/adapters/win32/AutosaveShelf.cpp
@@ -366,6 +366,8 @@ nenenib_system_link(nenenib_adapters shell32)
 # 演出の最後の入力とリモートの見分け（ADR 0203 の決定 1・2）は user32。
 nenenib_system_link(nenenib_adapters user32)
 # プレビューの画像の WIC（CoInitializeEx / CoCreateInstance・ADR 0155 の追補 59・#1412）は ole32。
+# タイプライターの音の MTA の保ち（CoIncrementMTAUsage・ADR 0211）も ole32。XAudio2 は SDK の入口が
+# 最初の呼び出しで xaudio2_9.dll を読み込むので、結ぶ lib は増えない。
 # windowscodecs.lib は結ばない（CLSID は INITGUID で定義し、exe は windowscodecs.dll を import しない）。
 nenenib_system_link(nenenib_adapters ole32)
 
@@ -502,6 +504,23 @@ nenenib_link(nib_snippet_adapter_tests nenenib_application)
 nenenib_link(nib_snippet_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters_snippets COMMAND nib_snippet_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(nib_adapters_snippets PROPERTIES TIMEOUT 60)
+
+# 製品と試験の exe に埋める音（#2515・ADR 0211）。rc の依存の走査は RCDATA のファイルを拾わないので、
+# 差し替えたら rc を作り直すよう名指しする。ファイルの過不足とバイト列は CNF-018 が見る。
+file(GLOB NENENIB_TYPING_SOUNDS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/adapters/win32/sounds/*.wav")
+list(APPEND NENENIB_TYPING_SOUNDS "${CMAKE_SOURCE_DIR}/src/adapters/win32/TypingSounds.rc")
+
+# ADR 0211（#2505）: タイプライターの音の XAudio2 の adapter。波の読みと voice の割り当ては純関数で、実物は
+# 全部 0 の波形だけを流す（耳に聞こえない）。exe に埋めた本物の音は、バイト列を読むだけで鳴らさない。音の機器の
+# 無い機械では no_device を合格にする。待つのは合図のセマフォだけなので TIMEOUT を付ける。
+nenenib_target(nib_typing_sound_tests adapter_tests EXECUTABLE tests/adapters/TypingSoundAdapterTests.cpp
+    tests/adapters/TypingSoundAdapterTests.rc)
+set_source_files_properties(tests/adapters/TypingSoundAdapterTests.rc PROPERTIES OBJECT_DEPENDS "${NENENIB_TYPING_SOUNDS}")
+nenenib_link(nib_typing_sound_tests nenenib_core)
+nenenib_link(nib_typing_sound_tests nenenib_application)
+nenenib_link(nib_typing_sound_tests nenenib_adapters)
+add_test(NAME nib_adapters_typing_sound COMMAND nib_typing_sound_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(nib_adapters_typing_sound PROPERTIES TIMEOUT 60)
 
 # Issue #498: MAX_PATH を超える経路の書く・読む・置き換え・列挙・消すを本物のフォルダで測る。
 # 名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。列挙はワーカー 1 本の合図だけを待つ。
@@ -685,7 +704,7 @@ nenenib_target(nib_window_tests window_tests EXECUTABLE
     tests/ui/CaptionPressTests.cpp tests/ui/WindowHitTests.cpp
     tests/ui/PrintRenderTests.cpp tests/ui/MemoryXpsTarget.cpp tests/ui/MemoryPackageTarget.cpp
     tests/ui/MatchParenOutlineTests.cpp tests/ui/CaretMotionPaintTests.cpp tests/ui/CaretSparksPaintTests.cpp tests/ui/IdlePlayPaintTests.cpp tests/ui/IdlePlayBackdropTests.cpp tests/ui/IndentGuidePaintTests.cpp tests/ui/InvisibleMarkPaintTests.cpp tests/ui/BracketColorPaintTests.cpp tests/ui/GhostTextPaintTests.cpp tests/ui/MotionLabelPaintTests.cpp tests/ui/TabTipPaintTests.cpp tests/ui/TabDiskPaintTests.cpp tests/ui/HoverTipPaintTests.cpp tests/ui/LinkCardPaintTests.cpp tests/ui/SaveQuestionTests.cpp tests/ui/ClosingConfirmTests.cpp tests/ui/SubstituteConfirmPaintTests.cpp
-    tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp tests/ui/OpeningStepsTests.cpp
+    tests/ui/VimSpecialKeyTests.cpp tests/ui/ClosingStepsTests.cpp tests/ui/OpeningStepsTests.cpp tests/ui/TypingSoundWiringTests.cpp
     tests/ui/PreviewCycleKeyTests.cpp tests/ui/MinimapPaintTests.cpp tests/ui/MinimapPressTests.cpp
     tests/ui/StandardKeyTests.cpp
     tests/ui/WordDeletionKeyTests.cpp tests/ui/PreviewImagePaintTests.cpp
@@ -704,6 +723,27 @@ foreach(library IN ITEMS ole32 d2d1 dwrite windowscodecs)
     nenenib_system_link(nib_window_tests ${library})
 endforeach()
 add_test(NAME nib_window COMMAND nib_window_tests)
+
+# #2505: 本窓 EditorWindow が打鍵の音の 2 つの関数（sound_after_frame・hold_pressed_key）を呼ぶ事を、
+# 使う人の画面に出ない別の desktop に作った本窓で確かめる（ADR 0211）。替え玉のポートは tests/unit の
+# inline の足場を借りるので、nib_scroll_probe と同じ土台（preview_tests）に置く。
+nenenib_target(nib_window_sound_tests preview_tests EXECUTABLE tests/preview/WindowSoundTests.cpp)
+nenenib_link(nib_window_sound_tests nenenib_core)
+nenenib_link(nib_window_sound_tests nenenib_application)
+nenenib_link(nib_window_sound_tests nenenib_adapters)
+nenenib_link(nib_window_sound_tests nenenib_window)
+foreach(library IN ITEMS ole32 d2d1 dwrite)
+    nenenib_system_link(nib_window_sound_tests ${library})
+endforeach()
+target_include_directories(nib_window_sound_tests PRIVATE "${CMAKE_SOURCE_DIR}/tests/unit")
+# 本窓は comctl32 の v6（manifest の依存）の箱を結ぶ。この試験は箱を出さず manifest も持たないので、
+# 製品と同じ遅延読み込みにして起動で引かない。
+target_link_options(nib_window_sound_tests PRIVATE /DELAYLOAD:comctl32.dll)
+target_link_libraries(nib_window_sound_tests PRIVATE delayimp)
+add_test(NAME nib_window_sound COMMAND nib_window_sound_tests)
+# 問いの箱が出ると、見えない desktop の上で答えを待ち続けるので、止まりは TIMEOUT で落とす。
+# 本窓を描けない環境では 77 を返し、合格ではなく Skipped と見せる（WindowSoundTests.cpp の not_measured）。
+set_tests_properties(nib_window_sound PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 77)
 
 # ADR 0151 の決定 18（#784）: Markdown プレビューを offscreen（WIC の bitmap）に描いて PNG に落とす
 # 確かめの道具。製品の旗は足さず、CTest に登録しない（設計席が PNG を Read で見る）。
@@ -730,7 +770,7 @@ nenenib_target(NeNeNib app EXECUTABLE src/app/Main.cpp src/app/NeNeNib.rc)
 # rc の ICON が指す生成物（eng/render-app-icon.py・#1580・ADR 0185）。rc の依存の走査は ICON の
 # ファイルを拾わないので、差し替えたら rc を作り直すよう名指しする。
 set_source_files_properties(src/app/NeNeNib.rc PROPERTIES OBJECT_DEPENDS
-    "${CMAKE_SOURCE_DIR}/src/app/NeNeNib.ico;${CMAKE_SOURCE_DIR}/src/ui/win32/AppIconResource.hpp")
+    "${CMAKE_SOURCE_DIR}/src/app/NeNeNib.ico;${CMAKE_SOURCE_DIR}/src/ui/win32/AppIconResource.hpp;${NENENIB_TYPING_SOUNDS}")
 set_source_files_properties("${NENENIB_MANIFEST}" PROPERTIES GENERATED TRUE)
 target_sources(NeNeNib PRIVATE "${NENENIB_MANIFEST}")
 target_include_directories(NeNeNib PRIVATE "${NENENIB_GENERATED_DIR}")

@@ -1,4 +1,4 @@
-// タイプライターの音（ADR 0211・#2249 の段 S1）。使う人が打った鍵で本文か変換中の字が変わったときに
+// タイプライターの音（ADR 0211・#2249 ）。使う人が打った鍵で本文か変換中の字が変わったときに
 // 合図を覚え、窓が frame を出した後に play_typing_sounds が鳴らす。設定がオフか、このビルドに音が
 // 入っていなければ typing_sound_ は空で、どの入口も真偽 1 つの読みで抜けて port を呼ばない。
 #include "EditorController.hpp"
@@ -10,11 +10,16 @@
 #include "TypingSound.hpp"
 #include "TypingSoundCue.hpp"
 #include "TypingSoundCues.hpp"
+#include "TypingSoundKind.hpp"
+#include "TypingSoundMaterial.hpp"
+#include "TypingSoundState.hpp"
 #include "TypingSounds.hpp"
+#include "UiMessage.hpp"
 #include "VimKey.hpp"
 #include "VimMode.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <utility>
 
@@ -40,10 +45,11 @@ namespace
 }
 } // namespace
 
-void EditorController::hold_key(KeyPress press) noexcept
+void EditorController::hold_key(KeyPress press, std::uint32_t pressed_at) noexcept
 {
     zen_escape_repeated_ = press == KeyPress::repeated_escape;
     key_repeated_ = press != KeyPress::first;
+    key_pressed_at_ = pressed_at;
 }
 
 // 設定を状態に写した所（起動と adopt_settings）だけが呼ぶ。`features=` の名前の列を読むのはここだけ
@@ -51,7 +57,7 @@ void EditorController::hold_key(KeyPress press) noexcept
 void EditorController::sync_typing_sound()
 {
     auto wanted = core::typewriter_sound_of(state_.settings());
-    if (wanted.has_value() && !ports_.typing_sound.available())
+    if (typing_sound_material_ == core::TypingSoundMaterial::absent)
     {
         wanted.reset();
     }
@@ -62,6 +68,8 @@ void EditorController::sync_typing_sound()
     }
     typing_sound_ = wanted;
     typing_cues_ = TypingSoundCues{};
+    typing_sounded_at_.reset();
+    typing_sound_introduced_.reset();
     if (!first_frame_presented_)
     {
         return;
@@ -74,19 +82,81 @@ void EditorController::sync_typing_sound()
     prepare_typing_sound();
 }
 
-// 準備の答えは見ない（鳴らせない間の play が鳴らさずに捨てる）。
 void EditorController::prepare_typing_sound()
 {
     if (typing_sound_.has_value())
     {
-        static_cast<void>(ports_.typing_sound.prepare(typing_sound_.value()));
+        typing_sound_answer_ = ports_.typing_sound.prepare(typing_sound_.value());
+    }
+}
+
+// 設定を写した後に呼ぶ。準備は sync_typing_sound がもう頼んでいるので、答えの待ちを立てるだけ。
+void EditorController::introduce_typing_sound(std::optional<core::TypingSoundKind> before) noexcept
+{
+    if (typing_sound_.has_value() && first_frame_presented_ && before != typing_sound_)
+    {
+        typing_sound_introduced_ = before.has_value();
+    }
+}
+
+void EditorController::collect_typing_sound()
+{
+    if (!typing_sound_.has_value())
+    {
+        return;
+    }
+    const auto answer = ports_.typing_sound.collect();
+    if (!answer.has_value())
+    {
+        return;
+    }
+    typing_sound_answer_ = answer.value();
+    const auto introduced = std::exchange(typing_sound_introduced_, std::nullopt);
+    if (!introduced.has_value())
+    {
+        return;
+    }
+    if (typing_sound_answer_ != TypingSoundState::ready)
+    {
+        state_ =
+            state_.with_command_message(ui_notice(core::UiMessage::notice_typing_sound_unheard));
+        return;
+    }
+    if (introduced.value())
+    {
+        play_typing_sound({core::TypingSoundCue::key, 0});
+    }
+}
+
+// 鳴らせない状態のときは、前の合図の後に鳴らしたい打鍵があった場合だけ 1 回作り直す。
+void EditorController::rest_typing_sound()
+{
+    if (!typing_sound_.has_value())
+    {
+        return;
+    }
+    const bool asked = std::exchange(typing_sound_asked_, false);
+    const bool lost = typing_sound_answer_ == TypingSoundState::no_device ||
+                      typing_sound_answer_ == TypingSoundState::failed;
+    if (!lost)
+    {
+        ports_.typing_sound.rest();
+        return;
+    }
+    if (asked)
+    {
+        prepare_typing_sound();
     }
 }
 
 void EditorController::cue_typing_sound(core::TypingSoundCue cue) noexcept
 {
-    // 押しっぱなしは最初の 1 回だけ（D170 の (6) の 3-7）。
-    if (!typing_sound_.has_value() || key_repeated_)
+    if (!typing_sound_.has_value())
+    {
+        return;
+    }
+    // 押しっぱなしの繰り返しは、間を空けて鳴らす（D191）。
+    if (key_repeated_ && !core::held_typing_sound_due(cue, key_pressed_at_, typing_sounded_at_))
     {
         return;
     }
@@ -94,9 +164,11 @@ void EditorController::cue_typing_sound(core::TypingSoundCue cue) noexcept
     {
     case core::TypingSoundCue::key:
         typing_cues_.key = true;
+        typing_sounded_at_ = key_pressed_at_;
         return;
     case core::TypingSoundCue::erase:
         typing_cues_.erase = true;
+        typing_sounded_at_ = key_pressed_at_;
         return;
     case core::TypingSoundCue::line_break:
         typing_cues_.line_break = true;
@@ -152,6 +224,7 @@ void EditorController::play_typing_sounds()
 
 void EditorController::play_typing_sound(core::TypingSound sound)
 {
-    static_cast<void>(ports_.typing_sound.play(sound));
+    typing_sound_asked_ = true;
+    typing_sound_answer_ = ports_.typing_sound.play(sound);
 }
 } // namespace nenenib::application

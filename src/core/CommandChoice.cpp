@@ -80,8 +80,8 @@ namespace
                                   lsp, map, format, preview, print, rechecks_window, substitute,
                                   lines, global, display_language, wrapscan, stopped, indent,
                                   delmarks, restore_window, reads_restore_window, window_path,
-                                  whichwrap, view, unapplied, read, joinspaces, local_indent] =
-        result;
+                                  whichwrap, view, unapplied, read, joinspaces, local_indent,
+                                  asks_typing_sound] = result;
     return !tab.has_value() && !palette.has_value() && !document.has_value() &&
            !window.has_value() && !window_path.has_value() && !resize.has_value() &&
            !line.has_value() && !map.has_value() && !preview.has_value() && !print.has_value() &&
@@ -132,7 +132,8 @@ namespace
     // 後ろに持つので、並べて照らす（ADR 0150 の 2026-12-01 の追補の決定 3）。
     const auto generated = font_value_candidates(query, input.fonts());
     std::size_t next = 0;
-    for (auto &command : command_completions(query, input.catalog(), input.fonts()))
+    for (auto &command :
+         command_completions(query, input.catalog(), input.fonts(), input.typing_sounds()))
     {
         const bool previews = next < generated.size() && command == generated.at(next);
         next += previews ? 1 : 0;
@@ -406,11 +407,11 @@ template <std::ranges::sized_range Positions>
 
 // 点 0 の候補は表の順のまま先に並べ、ほかの候補だけを点と名前で並べる（#712）。
 [[nodiscard]] std::vector<CommandChoice> ranked_choices(std::string_view query,
-                                                        const ThemeCatalog &themes)
+                                                        const CommandLine &input)
 {
     std::vector<CommandChoice> choices;
     std::vector<CommandMatch> matches;
-    for (auto &command : ex_command_candidates(themes))
+    for (auto &command : ex_command_candidates(input.catalog(), input.typing_sounds()))
     {
         const auto score = command_score(query, command);
         if (score.has_value() && score.value() == 0)
@@ -470,7 +471,7 @@ std::vector<CommandChoice> palette_choices(const CommandLine &input)
     {
         return font_choices(query, input);
     }
-    auto choices = ranked_choices(query, input.catalog());
+    auto choices = ranked_choices(query, input);
     if (choices.empty() && query.starts_with("colorscheme "))
     {
         return {choice_of(std::string(query), query)};

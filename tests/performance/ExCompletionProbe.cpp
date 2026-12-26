@@ -3,8 +3,10 @@
 #include "BuiltinThemes.hpp"
 #include "ExCompletionFrameProbe.hpp"
 #include "ExResult.hpp"
+#include "FontFamilies.hpp"
 #include "Milestone.hpp"
 #include "ThemeCatalog.hpp"
+#include "TypingSoundMaterial.hpp"
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -203,6 +205,12 @@ constexpr auto fixed_candidates =
                                      "set noemmetvue",
                                      "set emmetsvelte",
                                      "set noemmetsvelte",
+                                     "set typewriter",
+                                     "set notypewriter",
+                                     "set typewriter_office",
+                                     "set notypewriter_office",
+                                     "set typewriter_electric",
+                                     "set notypewriter_electric",
                                      "edit",
                                      "buffer",
                                      "ls",
@@ -459,7 +467,7 @@ const std::array<ExCompletionSample, 12> samples{
     {
     case ExCompletionWorkload::all_builtins:
     case ExCompletionWorkload::all_custom:
-        return core::ex_command_candidates(catalog);
+        return core::ex_command_candidates(catalog, core::TypingSoundMaterial::included);
     case ExCompletionWorkload::option:
     case ExCompletionWorkload::miss:
     case ExCompletionWorkload::custom_narrow:
@@ -467,7 +475,8 @@ const std::array<ExCompletionSample, 12> samples{
     case ExCompletionWorkload::set_wide:
     case ExCompletionWorkload::theme_wide:
     case ExCompletionWorkload::custom_wide:
-        return core::command_completions(sample.prefix, catalog);
+        return core::command_completions(sample.prefix, catalog, core::FontFamilies::none(),
+                                         core::TypingSoundMaterial::included);
     case ExCompletionWorkload::frame_ex_option:
     case ExCompletionWorkload::frame_ex_empty:
     case ExCompletionWorkload::frame_palette:

@@ -10,10 +10,10 @@
 #include "EditMode.hpp"
 #include "EditorIntent.hpp"
 #include "EditorOperation.hpp"
+#include "HeldKeys.hpp"
 #include "IndentShiftKey.hpp"
 #include "KeyChord.hpp"
 #include "KeyMotion.hpp"
-#include "KeyPress.hpp"
 #include "Milestone.hpp"
 #include "NewTab.hpp"
 #include "Offset.hpp"
@@ -100,18 +100,6 @@ constexpr std::array<KeyMotion, 4> control_motions{{{VK_LEFT, core::CaretMotion:
         }
     }
     return std::nullopt;
-}
-
-// 押しっぱなしの自動の繰り返しか（WM_KEYDOWN の lParam の前の状態のビット）。
-[[nodiscard]] application::KeyPress key_press_of(WPARAM word, LPARAM data) noexcept
-{
-    constexpr LPARAM repeated_key_bit = LPARAM{1} << 30;
-    if ((data & repeated_key_bit) == 0)
-    {
-        return application::KeyPress::first;
-    }
-    return word == VK_ESCAPE ? application::KeyPress::repeated_escape
-                             : application::KeyPress::repeated;
 }
 
 [[nodiscard]] core::SelectionAnchoring anchoring_now() noexcept
@@ -202,9 +190,7 @@ LRESULT EditorWindow::key_message(UINT message, WPARAM word, LPARAM data)
     switch (message)
     {
     case WM_KEYDOWN:
-        // 押し続けの Esc は Zen を出る数に入れない（ADR 0208 の決定 7）。
-        // 押し続けの鍵はタイプライターの音を鳴らさない（ADR 0211 の決定 4）。
-        controller_.hold_key(key_press_of(word, data));
+        hold_pressed_key(controller_, word, data, GetMessageTime());
         // 面の幅のドラッグ中の Esc は押す前の幅へ戻すだけ（Issue #1413）。ミニマップのドラッグ中の
         // Esc はドラッグを終えるだけ（ADR 0171 の決定 5 の追補）。文字を掴んでいる間の Ctrl と
         // Shift は掴みを続ける（#2186 の段 1）。

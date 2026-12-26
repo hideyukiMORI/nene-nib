@@ -42,6 +42,7 @@
 #include "ScriptedUiLanguage.hpp"
 #include "ScriptedWindowPlacement.hpp"
 #include "ThemeCatalog.hpp"
+#include "TypingSoundMaterial.hpp"
 
 #include <functional>
 #include <optional>
@@ -59,20 +60,30 @@ class Editing final
     explicit Editing(SettingsReading reading = std::nullopt,
                      nenenib::core::ThemeCatalog themes = nenenib::core::ThemeCatalog::builtins())
         : settings_(std::move(reading)), themes_(std::move(themes)),
-          controller_(ports(), nenenib::core::Distribution::unpackaged)
+          controller_(ports(), nenenib::core::Distribution::unpackaged,
+                      nenenib::core::TypingSoundMaterial::included)
     {
     }
 
     // OS の表示言語の観測を置いてから controller を作る口（ADR 0123 の追補 2026-11-13・#1019）。
     Editing(SettingsReading reading, std::optional<nenenib::core::DisplayLanguage> observed)
         : settings_(std::move(reading)), ui_language_(observed),
-          controller_(ports(), nenenib::core::Distribution::unpackaged)
+          controller_(ports(), nenenib::core::Distribution::unpackaged,
+                      nenenib::core::TypingSoundMaterial::included)
     {
     }
 
     // 製品の形を名指しして controller を作る口（ADR 0178 の追補 #1809）。Store 版の試験は値を渡す
     // だけで、OS を偽装しない。
-    explicit Editing(nenenib::core::Distribution distribution) : controller_(ports(), distribution)
+    explicit Editing(nenenib::core::Distribution distribution)
+        : controller_(ports(), distribution, nenenib::core::TypingSoundMaterial::included)
+    {
+    }
+
+    // このビルドにタイプライターの音が入っているかを名指しする口（ADR 0211 の決定 1）。
+    Editing(SettingsReading reading, nenenib::core::TypingSoundMaterial typing_sounds)
+        : settings_(std::move(reading)),
+          controller_(ports(), nenenib::core::Distribution::unpackaged, typing_sounds)
     {
     }
 
@@ -80,7 +91,8 @@ class Editing final
     // 読むファイルを仕込んでから controller を作る。
     Editing(SessionReading listed, const std::function<void(ScriptedFiles &)> &prepare)
         : session_(std::move(listed)),
-          controller_(prepared_ports(prepare), nenenib::core::Distribution::unpackaged)
+          controller_(prepared_ports(prepare), nenenib::core::Distribution::unpackaged,
+                      nenenib::core::TypingSoundMaterial::included)
     {
     }
 
@@ -89,7 +101,8 @@ class Editing final
     Editing(SettingsReading reading, SessionReading listed,
             const std::function<void(ScriptedFiles &)> &prepare)
         : settings_(std::move(reading)), session_(std::move(listed)),
-          controller_(prepared_ports(prepare), nenenib::core::Distribution::unpackaged)
+          controller_(prepared_ports(prepare), nenenib::core::Distribution::unpackaged,
+                      nenenib::core::TypingSoundMaterial::included)
     {
     }
 
@@ -98,7 +111,8 @@ class Editing final
     Editing(SessionReading listed, const std::vector<nenenib::application::OpenDocument> &initial,
             const std::function<void(ScriptedFiles &, ScriptedDocumentReads &)> &prepare)
         : session_(std::move(listed)),
-          controller_(prepared_reads(prepare), nenenib::core::Distribution::unpackaged, initial)
+          controller_(prepared_reads(prepare), nenenib::core::Distribution::unpackaged,
+                      nenenib::core::TypingSoundMaterial::included, initial)
     {
     }
 

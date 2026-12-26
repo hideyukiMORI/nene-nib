@@ -46,6 +46,7 @@
 #include "TabTitle.hpp"
 #include "TextCaret.hpp"
 #include "TextPosition.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "UiMessage.hpp"
 #include "UiTexts.hpp"
 #include "Utf8.hpp"
@@ -441,8 +442,9 @@ shown_matches(const core::TextBuffer &text, const LineView &shown, const core::V
 } // namespace
 
 EditorController::EditorController(EditorPorts ports, core::Distribution distribution,
+                                   core::TypingSoundMaterial typing_sounds,
                                    const std::vector<OpenDocument> &initial)
-    : ports_(ports), distribution_(distribution),
+    : ports_(ports), distribution_(distribution), typing_sound_material_(typing_sounds),
       state_(EditorState::create(appearance_or_dark(ports.appearance), core::EditMode::ordinary))
 {
     const auto inventory = ports_.themes.read();
@@ -1001,6 +1003,8 @@ void EditorController::accept(const WorkCompleted &)
     collect_language_server_search();
     // 自分で登録するスニペットの読みとフォルダを開く頼み（ADR 0205）。頼んでいなければ呼ばない。
     collect_user_snippets();
+    // タイプライターの音の準備・休み・再開（ADR 0211）。オフなら呼ばない。
+    collect_typing_sound();
     append_palette_folders(batches);
 }
 

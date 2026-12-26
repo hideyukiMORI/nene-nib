@@ -69,6 +69,7 @@
 #include "ThemeFailure.hpp"
 #include "ThemeLookupFailure.hpp"
 #include "ThemeName.hpp"
+#include "TypingSoundMaterial.hpp"
 #include "VisibleLines.hpp"
 
 #include <algorithm>
@@ -302,6 +303,7 @@ void with_startup(ScriptedSettings &settings, ScriptedThemes &themes,
                                                  windows,        file_entries,   snippets,
                                                  stamps,         nibrc,          typing_sound},
                                 nenenib::core::Distribution::unpackaged,
+                                nenenib::core::TypingSoundMaterial::included,
                                 {app::OpenDocument{FilePath::parse("initial.txt").value()}}};
     check(controller);
 }

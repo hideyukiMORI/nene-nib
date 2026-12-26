@@ -1416,10 +1416,11 @@ void EditorController::typed_vim_key_with_language(const core::VimKey &key, bool
 
 // engine に流す鍵の 1 つ（deliver_vim_key の頭・typed_watch_ の間だけ）。打った文字として
 // 数えるのは、出どころが typed（map の右辺の単位は typed_unit が mapped にする・KeyMapEmit の
-// mapped）で再生の中でなく、流す前の engine が INSERT で 1 鍵の引数（Ctrl-r のレジスタ・
-// Ctrl-v の文字）を待っていない文字の鍵だけ。左辺の待ちの後に一度に流れた鍵
-// （`inoremap jk <Esc>` の `j.`）も、最後に流した `.` を、それを流す前のキャレットで数える。
-// タイプライターの音（ADR 0211）は同じ条件で、Enter と消しの鍵も見る。
+// mapped）で再生の中でなく、流す前の engine が INSERT で 1 鍵の引数（Ctrl-r のレジスタ）を
+// 待っていない文字の鍵だけ（INSERT の Ctrl-v は字を待たず、次の字はただの字・ADR 0035 の決定
+// 9）。左辺の待ちの後に一度に流れた鍵 （`inoremap jk <Esc>` の `j.`）も、最後に流した `.`
+// を、それを流す前のキャレットで数える。 タイプライターの音（ADR 0211）は同じ条件で、Enter
+// と消しの鍵も見る。
 void EditorController::watched_vim_key(const core::VimKey &key)
 {
     typed_insert_.reset();

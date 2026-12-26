@@ -81,7 +81,7 @@ bool vim_option_known(std::string_view name) noexcept
     return vim_option_named(name).has_value() || listed_feature(name);
 }
 
-std::vector<std::string> vim_option_suggestions()
+std::vector<std::string> vim_option_suggestions(TypingSoundMaterial material)
 {
     std::vector<std::string> names;
     for (const VimOptionRow &row : vim_option_table)
@@ -99,7 +99,8 @@ std::vector<std::string> vim_option_suggestions()
     }
     for (const FeatureCost &row : feature_costs)
     {
-        if (row.storage == FeatureStorage::listed && !vim_option_named(row.name).has_value())
+        if (row.storage == FeatureStorage::listed && feature_offered(row.feature, material) &&
+            !vim_option_named(row.name).has_value())
         {
             append_spellings(names, row.name, true);
         }

@@ -926,10 +926,22 @@ enum class UiMessage : std::uint16_t
     vim_keys_ime_vim,
     vim_keys_ime_windows,
     notice_ime_ignored,
+    // タイプライターの音（ADR 0211・#2249）。設定の「編集」の節の 2 行・種類の 3
+    // つの名前・音の入って いないビルドで `:set typewriter`
+    // を打ったときと、音を鳴らす機器を開けなかったときの知らせ。
+    settings_typewriter_name,
+    settings_typewriter_description,
+    settings_typing_sound_kind_name,
+    settings_typing_sound_kind_description,
+    settings_typing_sound_portable,
+    settings_typing_sound_office,
+    settings_typing_sound_electric,
+    notice_typing_sound_absent,
+    notice_typing_sound_unheard,
 };
 
 // 値の数（最後の値から数える・足し方の 1）。列の大きさはこの数で、static_assert
 // が埋まりを守る。
 inline constexpr std::size_t ui_message_count =
-    std::to_underlying(UiMessage::notice_ime_ignored) + 1U;
+    std::to_underlying(UiMessage::notice_typing_sound_unheard) + 1U;
 } // namespace nenenib::core

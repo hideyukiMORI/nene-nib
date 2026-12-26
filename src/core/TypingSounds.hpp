@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EditorFeature.hpp"
 #include "EditorSettings.hpp"
 #include "TypingSoundCue.hpp"
 #include "TypingSoundKind.hpp"
@@ -9,24 +10,20 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string_view>
 #include <utility>
 
 namespace nenenib::core
 {
-// タイプライターの音の純関数（ADR 0211・#2249 の段 S1）。時計と乱数を読まない（ARC-007）。
+// タイプライターの音の純関数（ADR 0211・#2249）。時計と乱数を読まない（ARC-007）。
 
-// `features=` の名前（決定 6・設定の鍵を足さない）。音のスイッチと、2 番目からの種類。
-// 1 番目の種類は名前を持たない（どの種類の名前も無ければ 1 番目）。
-// 製品に音を鳴らす実装が無い間（段 S2 まで）は機能の表 feature_costs に載せない（設定の画面と
-// `:set` に出さない）。
-inline constexpr std::string_view typewriter_name = "typewriter";
-inline constexpr std::array<std::pair<TypingSoundKind, std::string_view>, 3>
-    typing_sound_kind_names{{{TypingSoundKind::portable, ""},
-                             {TypingSoundKind::office, "typewriter_office"},
-                             {TypingSoundKind::electric, "typewriter_electric"}}};
-static_assert(std::to_underlying(TypingSoundKind::electric) + 1U == typing_sound_kind_names.size(),
-              "typing_sound_kind_names has one row per TypingSoundKind");
+// 種類と、それを選ぶ機能の行（決定 6・設定の鍵を足さない）。1
+// 番目の種類は名前を持たない（どの種類の 名前も無ければ 1 番目）。設定の面の選ぶ欄もこの順に並ぶ。
+inline constexpr std::array<std::pair<TypingSoundKind, std::optional<EditorFeature>>, 3>
+    typing_sound_kinds{{{TypingSoundKind::portable, std::nullopt},
+                        {TypingSoundKind::office, EditorFeature::typewriter_office},
+                        {TypingSoundKind::electric, EditorFeature::typewriter_electric}}};
+static_assert(std::to_underlying(TypingSoundKind::electric) + 1U == typing_sound_kinds.size(),
+              "typing_sound_kinds has one row per TypingSoundKind");
 
 // 選んでいる種類（オン・オフは見ない）。2 つ以上の名前が書いてあれば表の順で先の種類。
 [[nodiscard]] TypingSoundKind typewriter_kind_of(const EditorSettings &settings) noexcept;
@@ -44,6 +41,14 @@ typewriter_sound_of(const EditorSettings &settings) noexcept;
 // なら次の番号へずらす。
 [[nodiscard]] std::uint8_t typing_sound_variant(TypingSoundCue cue, std::uint32_t serial,
                                                 std::optional<std::uint8_t> last) noexcept;
+
+// 押しっぱなしの打鍵と消しの音の間（ms・D191）。繰り返しが約 33 ms の PC では 2 回に 1 回になる。
+inline constexpr std::uint32_t held_typing_sound_gap = 50;
+// 押しっぱなしの繰り返しのキーが、時刻 pressed_at に合図を出してよいか。打鍵と消しは、前に打鍵か
+// 消しの合図を出したキーの時刻 sounded_at から held_typing_sound_gap 以上たっていれば出す（まだ
+// 出していなければ出す）。改行は出さない。時刻は 32 bit で巡る ms なので、符号なしの差で比べる。
+[[nodiscard]] bool held_typing_sound_due(TypingSoundCue cue, std::uint32_t pressed_at,
+                                         std::optional<std::uint32_t> sounded_at) noexcept;
 
 // Vim の INSERT で打った鍵が、本文を変えたら鳴らす合図（決定 4）。字と Tab は key、Enter と `<NL>`
 // は line_break、Backspace・Delete・`Ctrl-w`・`Ctrl-u` は erase。ほかの鍵（動くだけの鍵・字下げの

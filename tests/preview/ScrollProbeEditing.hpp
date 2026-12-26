@@ -40,6 +40,7 @@
 #include "ScriptedTypingSound.hpp"
 #include "ScriptedUiLanguage.hpp"
 #include "ScriptedWindowPlacement.hpp"
+#include "TypingSoundMaterial.hpp"
 
 namespace nenenib::tests::preview
 {
@@ -49,7 +50,12 @@ namespace nenenib::tests::preview
 class ScrollProbeEditing final
 {
   public:
-    ScrollProbeEditing() : controller_(ports(), core::Distribution::unpackaged) {}
+    // 設定を仕込んで作る口は本窓のつなぎの試験（WindowSoundTests・#2505）が使う。
+    explicit ScrollProbeEditing(SettingsReading reading = std::nullopt)
+        : settings_(std::move(reading)),
+          controller_(ports(), core::Distribution::unpackaged, core::TypingSoundMaterial::included)
+    {
+    }
 
     [[nodiscard]] application::EditorController &controller() noexcept
     {
@@ -59,6 +65,11 @@ class ScrollProbeEditing final
     [[nodiscard]] ScriptedFiles &files() noexcept
     {
         return files_;
+    }
+
+    [[nodiscard]] ScriptedTypingSound &typing_sound() noexcept
+    {
+        return typing_sound_;
     }
 
     [[nodiscard]] ui::win32::BodyTextLayouts &layouts() noexcept

@@ -144,4 +144,11 @@ Anyone can read the Issues page. When you paste document contents or screenshots
 | "The file could not be saved. The original file has not been changed." | The file could not be saved, for example because writing to that location is not allowed. The original file stays as it was. |
 | "Some characters cannot be saved in this encoding. Do you want to save as UTF-8?" | Some characters cannot be written in the chosen encoding. Choose **Yes** to save as UTF-8. |
 
+## The typewriter sounds do not play
+
+- **Typewriter sounds** is not in **Settings**: this copy of NeNe Nib is older than 1.5.0. Update to a newer version.
+- **Typewriter sounds** is off: it is off by default. Turn it on in the **Editing** section of **Settings**.
+- "Could not open an audio device" appears: in Windows **Settings** > **System** > **Sound**, check that a speaker or headphones are selected for output. After you reconnect a device, wait a little and type again.
+- Nothing appears and nothing plays: in the Windows volume mixer, check that NeNe Nib is not muted and that its volume is not 0. Also check that a speaker or headphones are connected.
+
 The table of contents for this manual is in the [NeNe Nib manual](README.md).
