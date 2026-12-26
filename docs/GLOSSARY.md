@@ -24,6 +24,9 @@
 | 解決済みの値（表示言語の） | 希望値と OS の観測から `resolved_language` が決めた、いま画面に出す言語。状態が 1 つ持ち frame が運ぶ。列の無い言語と観測できない `system` は英語 | `EditorState::display_language()` / `EditorFrame.language`（application） |
 | 文の表 | 画面の文の名前ごとに 1 行ずつ文を持つ、言語ごとの列。読む口は `ui_text` の 1 本（CNF-016） | `UiMessage` / `UiTexts*.hpp` / `ui_text` / `ui_text_filled`（core） |
 | 編集履歴 | undo / redo の列。連続した文字入力は 1 単位 | `EditHistory`（core） |
+| キー | キーボードのキー。画面の文・手引き・これから書く文書では「鍵」と書かない（2026-12-26 より前の文書とコードのコメントの「鍵」は、キーか、表を引く key の意味・D187） | `VimKey` / `KeyChord`（core） |
+| ショートカット | アプリの機能を呼び出すキーの組み合わせ（`Ctrl+P` など）。Vim の命令（`dd` など）には使わない | `operation_bindings`（core・ADR 0078） |
+| キー割り当て | どのキーで何が動くかの設定（`map` など） | `KeyMap`（core・ADR 0176） |
 | 編集モード | 通常 / Vim の 2 つ。トグルで入れ替わるのはキー割り当てとマウス規則だけ | `EditMode`（core・閉じた集合） |
 | Vim エンジン | Vim の振る舞い（モード・カーソル・レジスタ・オペレータ・テキストオブジェクト・`.`・マクロ）を純関数で持つ自前実装 | `Vim*`（core） |
 | 行内文字検索 | `f/F/t/T`の次の対象文字を待ち、`;`/`,`で対象と種別を再利用する移動。待ちと記憶の寿命は別 | `VimCharacterSearchKind` / `VimCharacterSearch`、所有は `VimState`（core・ADR 0026） |

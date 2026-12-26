@@ -214,7 +214,8 @@ v9 は v8 の全部の鍵に、`clipboard` の後ろの Tab の幅 `tabstop`（1
 
 ### 画面の文は `ui_text` の表。直書きしない（CNF-016）
 
-画面に出る文は `core::UiMessage` の名前で `ui_text(message, language)`（差し込みは `ui_text_filled` の `{0}` `{1}`）から引く。足すのは `UiMessage` に 1 値と、3 列（`UiTextsJapanese.hpp` `UiTextsEnglish.hpp` `UiTextsSimplifiedChinese.hpp`）の同じ位置に 1 行ずつ。最後の値の後ろに足したら `ui_message_count` の名指しも移す（列挙子の数・最後の値・3 列の行の数と順は `eng/conformance.py` の CNF-016 が照合する）。`src/**` の文字列リテラルに日本語・中国語を書くと CNF-016 が落ちる（許した場所は `eng/conformance-rules.json` の `uiTextLiteralAllowedPaths`・`static_assert` の文は英語）。言語は状態の `display_language()` の 1 つで、frame は `EditorFrame.language`、ui の箱は `EditorController::display_language()`。OS を観測するのは起動と `:set language=system` / `&` だけ（ADR 0123 の 2026-11-13 の追補）。Vim の報せ・モード名・鍵の名前は訳さない。
+画面に出る文は `core::UiMessage` の名前で `ui_text(message, language)`（差し込みは `ui_text_filled` の `{0}` `{1}`）から引く。足すのは `UiMessage` に 1 値と、3 列（`UiTextsJapanese.hpp` `UiTextsEnglish.hpp` `UiTextsSimplifiedChinese.hpp`）の同じ位置に 1 行ずつ。最後の値の後ろに足したら `ui_message_count` の名指しも移す（列挙子の数・最後の値・3 列の行の数と順は `eng/conformance.py` の CNF-016 が照合する）。`src/**` の文字列リテラルに日本語・中国語を書くと CNF-016 が落ちる（許した場所は `eng/conformance-rules.json` の `uiTextLiteralAllowedPaths`・`static_assert` の文は英語）。言語は状態の `display_language()` の 1 つで、frame は `EditorFrame.language`、ui の箱は `EditorController::display_language()`。OS を観測するのは起動と `:set language=system` / `&` だけ（ADR 0123 の 2026-11-13 の追補）。Vim の報せ・モード名・キーの名前は訳さない。
+キーボードの key は「キー」と書き、「鍵」と書かない（画面の文と日本語の手引きは CNF-016 が落とす・これから書く文書と Issue と hide への説明も同じ・過去の記録と既存のコメントは一括で直さない・D187・用語集）。
 
 ### 2026-11-10 に 1 本にした所（足すときはここ）
 

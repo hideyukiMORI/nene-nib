@@ -31,7 +31,7 @@ NeNe Nib の設定は、2 つの方法で変えられます。1 つは `Ctrl+,` 
 |---|---|
 | 表示 | 配色・表示言語・操作の案内・インデントガイドとその色や幅・不可視文字と種類ごとの印・放置したときの演出とその案 |
 | 文字 | 字体（フォントの名前。表示だけ）・文字の大きさ |
-| 編集 | 折り返し・自動の字下げ・キャレット（文字を入れる位置を示す縦線。カーソルとも言います）の動き・キャレットの動きの時間・打ったときの粒・ゴーストテキスト・打ち始めで補完・打ち始めで補完（Vim）・選んだ文字のドラッグ・補完のスニペット・補完の自動の import・Vim のモードの鍵・Vim のモードの鍵の一覧（1.5.0 から）・編集の字下げの幅・字下げ（空白 / Tab）・Tab の幅・Vim のコピーと貼り付けで Windows のクリップボードを使う |
+| 編集 | 折り返し・自動の字下げ・キャレット（文字を入れる位置を示す縦線。カーソルとも言います）の動き・キャレットの動きの時間・打ったときの粒・ゴーストテキスト・打ち始めで補完・打ち始めで補完（Vim）・選んだ文字のドラッグ・補完のスニペット・補完の自動の import・Vim のモードのキー・Vim のモードのキーの一覧（1.5.0 から）・編集の字下げの幅・字下げ（空白 / Tab）・Tab の幅・Vim のコピーと貼り付けで Windows のクリップボードを使う |
 | パネル | エクスプローラー（画面の左に出る、ファイルをツリーで表示する欄。Windows のエクスプローラーとは別のもの）・`Ctrl+P` のプレビュー・枠を広げる・狭める量・「Vim の Ctrl-w の量」 |
 | 機能 | 括弧の相手の強調（いつもオン）・ミニマップ・言語サーバー（LSP） |
 | 言語サーバー | 言語ごとの言語サーバー（「言語サーバー」の章で説明します） |
@@ -138,7 +138,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 「Vim」モードで、INSERT の `Tab` と `Backspace` が止まる幅（0 は使わない・負は `shiftwidth`・1.4.0 から） | `:set softtabstop=4`（`sts`） | なし | `0` |
 | 「Vim」モードで、行頭・行末で隣の行へ移るキーを選ぶ（1.4.0 から） | `:set whichwrap=b,s`（`ww`） | なし | `b,s` |
 | 「Vim」モードのコピーと貼り付けで Windows のクリップボードを使う | `:set clipboard=unnamed`・`:set clipboard=`（オフ） | Vim のコピーと貼り付けで Windows のクリップボードを使う | オン（1.4.0 から） |
-| 「Vim」モードで、打ちかけの鍵と VISUAL の大きさをステータスバーの右に出す（*new in 1.5.0*） | `:set showcmd`（`sc`）・`:set noshowcmd` | 打ちかけの鍵の表示 | オン |
+| 「Vim」モードで、入力途中のキーと VISUAL の大きさをステータスバーの右に出す（*new in 1.5.0*） | `:set showcmd`（`sc`）・`:set noshowcmd` | 入力途中のキーの表示 | オン |
 | 「Vim」モードの `J` と `:j` で行をつなぐとき、文の終わり（`.` `!` `?`）の後に空白を 2 つ入れる。`nojoinspaces` では 1 つ（*new in 1.5.0*） | `:set joinspaces`（`js`）・`:set nojoinspaces` | なし | オン |
 | 補完の一覧で `Tab` を押すと入る字を、行末に薄く見せる（1.4.0 から） | `:set ghosttext`・`:set noghosttext` | ゴーストテキスト | オン |
 | 名前を打ち始めると補完の一覧を開く（「通常」モード・言語サーバーが動いている文書。コメントと文字列の中は開かない・1.4.0 から） | `:set quicksuggest`・`:set noquicksuggest` | 打ち始めで補完 | オン |
@@ -147,7 +147,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 言語サーバーの補完のスニペットを穴埋めとして入れ、`Tab` と `Shift+Tab` で場所を回る（1.4.0 から） | `:set snippets`・`:set nosnippets` | 補完のスニペット | オン |
 | 自分で登録したスニペットを、キャレットの前の語が prefix と同じときに `Tab` で展開する（「通常」モード・1.4.0 から） | `:set snippettab`・`:set nosnippettab` | スニペットを Tab で展開 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set snippettabvim`・`:set nosnippettabvim` | スニペットを Tab で展開（Vim） | オフ |
-| HTML・XML・PHP で Emmet の省略記法をキー（「通常」モードの `Tab` と `Ctrl+E`・「Vim」モードの INSERT の `Ctrl+Y ,`）で展開する。切っても `F1` の一覧からは展開できる（*new in 1.5.0*） | `:set emmet`・`:set noemmet` | Emmet を鍵で展開 | オン |
+| HTML・XML・PHP で Emmet の省略記法をキー（「通常」モードの `Tab` と `Ctrl+E`・「Vim」モードの INSERT の `Ctrl+Y ,`）で展開する。切っても `F1` の一覧からは展開できる（*new in 1.5.0*） | `:set emmet`・`:set noemmet` | Emmet をキーで展開 | オン |
 | 「通常」モードで `Tab` でも展開する。切るとキーは `Ctrl+E` だけ（*new in 1.5.0*） | `:set emmettab`・`:set noemmettab` | Emmet を Tab で展開 | オン |
 | Markdown の文書でもキーで展開する（*new in 1.5.0*） | `:set emmetmarkdown`・`:set noemmetmarkdown` | Markdown でも Emmet | オフ |
 | `Tab` で展開するのを、行の頭か `>` の直後の要素の名前・別名・記号を含む省略記法だけにする（*new in 1.5.0*） | `:set emmetstrict`・`:set noemmetstrict` | Emmet の Tab を厳しく | オフ |

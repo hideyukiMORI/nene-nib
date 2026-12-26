@@ -773,6 +773,30 @@ def ui_text_literal_checks(path: str, text: str, rules: dict) -> list[Finding]:
             for number in japanese_literal_lines(text)]
 
 
+# キーボードのキーの意味の「鍵」（#2508・D187）。「打鍵」は 1 語なので数えない。
+_KEY_WRITTEN_AS_LOCK = re.compile("(?<!打)鍵")
+JAPANESE_UI_COLUMN = "src/core/UiTextsJapanese.hpp"
+JAPANESE_MANUAL = "docs/manual/ja/"
+
+
+def key_wording_checks(path: str, text: str) -> list[Finding]:
+    """CNF-016: people read "キー", not "鍵" (a lock's key), for a key of the keyboard (#2508).
+
+    Read in the string literals of the Japanese column (comments are not screen text) and in the
+    whole Japanese manual. Other documents and code comments are not read.
+    """
+    if path == JAPANESE_UI_COLUMN:
+        lines = [text.count("\n", 0, match.start()) + 1 for match in _STRING_TOKEN.finditer(text)
+                 if any(_KEY_WRITTEN_AS_LOCK.search(group)
+                        for group in (match["raw"], match["quoted"], match["character"]) if group)]
+    elif path.startswith(JAPANESE_MANUAL) and path.endswith(".md"):
+        lines = [number for number, line in enumerate(text.splitlines(), 1) if _KEY_WRITTEN_AS_LOCK.search(line)]
+    else:
+        return []
+    return [Finding("CNF-016", path, f"line {number}: write キー, not 鍵, for a key of the keyboard")
+            for number in lines]
+
+
 def enum_names(enum_text: str, enum: str) -> list[str]:
     """The enumerators of `enum class <enum>`, in order (comments are skipped)."""
     code = cpp_code(enum_text)
@@ -1038,6 +1062,9 @@ def check(root: Path, today: datetime.date, build_dir: Path | None = None) -> li
     findings.extend(architecture_checks(root, paths, build_dir))
     signatures = sdk_abi_signatures(root)
     for path in paths:
+        if path.as_posix() == JAPANESE_UI_COLUMN or path.as_posix().startswith(JAPANESE_MANUAL):
+            if path.suffix in {".hpp", ".md"}:
+                findings.extend(key_wording_checks(path.as_posix(), (root / path).read_text(encoding="utf-8")))
         if path.suffix in rules["cppExtensions"]:
             findings.extend(source_checks(path.as_posix(), (root / path).read_text(encoding="utf-8"),
                                           rules, waivers, signatures))
