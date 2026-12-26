@@ -142,7 +142,7 @@ NORMAL で `:` を打つと、画面の下に命令を打つ行が出ます。�
 - 後から変えるときは、「設定」（`Ctrl+,`）の「Vim のモードのキー」を選びます。同じ表は「Vim のモードのキーの一覧」で見られます。
 - 答えは NORMAL・VISUAL・INSERT で効きます。`f` `d` `3` の後のように命令の続きを待っている間と、`:` や `/` の行の中では、いつも Vim の働きです。INSERT の `Tab` も今までどおりです。
 - Windows に合わせると、NORMAL や VISUAL でも日本語入力は閉じません。オンのままキーを打つと変換に入り、命令としては働かず、字も本文に入りません。ステータスバーに知らせが出たら、日本語入力をオフにしてください。
-- Windows に合わせると、次の Vim の働きはそのキーでは使えません: INSERT の `Ctrl+O`（命令を 1 つだけ）・`Ctrl+W`（語を消す）・`Ctrl+Y`（補完の確定・上の文字の写し・Emmet の `Ctrl+Y ,`）、NORMAL の `Tab`（ジャンプの次へ）、`Ctrl+W` で始まる枠の操作。補完は `Enter` か `Tab` で確定でき、枠は `:split` `:only` などの命令で動かせます。
+- Windows に合わせると、次の Vim の働きはそのキーでは使えません: INSERT の `Ctrl+O`（命令を 1 つだけ）・`Ctrl+W`（語を消す）・`Ctrl+Y`（補完の確定・上の文字の写し・Emmet の `Ctrl+Y ,`）、NORMAL の `Tab`（ジャンプの次へ）、`Ctrl+W` で始まる枠の操作。補完は `Enter` か `Tab` で確定でき、Emmet は INSERT の `Ctrl+E` で広げられ、枠は `:split` `:only` などの命令で動かせます。
 - `Ctrl+Q` は、どちらを選んでも NORMAL と VISUAL で矩形の選択を始めます。
 
 ## Vim を知っている人向けの対応表
@@ -181,7 +181,7 @@ NeNe Nib の Vim の操作は、Vim を組み込んだものではなく、一�
 | 数を増やす・減らす | `Ctrl+A` `Ctrl+X`、VISUAL の `g Ctrl+A` |
 | テキストオブジェクト | `iw` `aw` `iW` `aW`、引用符（`i"` `a"` など）、括弧（`i(` `a{` など。`b` `B` も使えます）、`ip` `ap` `is` `as` `it` `at` |
 | INSERT に入る | `i` `a` `I` `A` `gI` `o` `O`（回数を付けられます）、`gi` |
-| INSERT の中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {レジスタ}`、`Ctrl+O`（NORMAL の命令を 1 つ）、*new in 1.4.0* 字下げを 1 段深く・浅く `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`）、*new in 1.5.0* Emmet の省略記法を広げる `Ctrl+Y ,`（[基本の編集](02-basic-editing.md)） |
+| INSERT の中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {レジスタ}`、`Ctrl+O`（NORMAL の命令を 1 つ）、*new in 1.4.0* 字下げを 1 段深く・浅く `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`）、*new in 1.5.0* Emmet の省略記法を広げる `Ctrl+Y ,`（「Windows に合わせる」なら `Ctrl+E`・[基本の編集](02-basic-editing.md)） |
 | 繰り返し・取り消し | `.`（VISUAL でも）、`u`、`Ctrl+R`（*new in 1.5.0* 回数を付けられます: `3u` `3 Ctrl+R`） |
 | コメントの切り替え | *new in 1.4.0* `gc{移動}` `gcc`（回数は行数）、VISUAL の `gc` |
 

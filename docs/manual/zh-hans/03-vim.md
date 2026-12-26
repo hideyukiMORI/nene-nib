@@ -142,7 +142,7 @@
 - 以后要更改时，使用“设置”（`Ctrl+,`）中的“Vim 模式按键”。下面的“Vim 模式按键列表”可以查看同一张表。
 - 选择的结果在 NORMAL、VISUAL 和 INSERT 中生效。Vim 等待命令的后续部分时（例如按 `f`、`d` 或 `3` 之后），以及在 `:` 和 `/` 行中，始终按照 Vim。INSERT 中的 `Tab` 不变。
 - 选择“使用 Windows 按键”后，在 NORMAL 和 VISUAL 中输入法也不会关闭。输入法打开时，按键会进入输入法，不会作为命令执行，文字也不会输入到正文。状态栏出现提示时，请关闭输入法。
-- 选择“使用 Windows 按键”后，这些按键上的以下 Vim 功能无法使用：INSERT 中的 `Ctrl+O`（只执行一个命令）、`Ctrl+W`（删除一个词）、`Ctrl+Y`（确定补全、复制上一行的字符、Emmet 的 `Ctrl+Y ,`），NORMAL 中的 `Tab`（跳转到下一处），以及以 `Ctrl+W` 开头的窗格操作。补全可以用 `Enter` 或 `Tab` 确定，窗格可以用 `:split`、`:only` 等命令操作。
+- 选择“使用 Windows 按键”后，这些按键上的以下 Vim 功能无法使用：INSERT 中的 `Ctrl+O`（只执行一个命令）、`Ctrl+W`（删除一个词）、`Ctrl+Y`（确定补全、复制上一行的字符、Emmet 的 `Ctrl+Y ,`），NORMAL 中的 `Tab`（跳转到下一处），以及以 `Ctrl+W` 开头的窗格操作。补全可以用 `Enter` 或 `Tab` 确定，Emmet 缩写可以在 INSERT 中用 `Ctrl+E` 展开，窗格可以用 `:split`、`:only` 等命令操作。
 - 无论选择哪一方，`Ctrl+Q` 都会在 NORMAL 和 VISUAL 中开始矩形选择。
 
 ## Vim 用户参考
@@ -181,7 +181,7 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 | 增加或减少数字 | `Ctrl+A` `Ctrl+X`，VISUAL 中的 `g Ctrl+A` |
 | 文本对象 | `iw` `aw` `iW` `aW`，引号（如 `i"` `a"`），括号（如 `i(` `a{`，也可以使用 `b` `B`），`ip` `ap` `is` `as` `it` `at` |
 | 进入 INSERT | `i` `a` `I` `A` `gI` `o` `O`（可以加次数），`gi` |
-| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`），*new in 1.5.0* 展开 Emmet 缩写 `Ctrl+Y ,`（[基本编辑](02-basic-editing.md)） |
+| INSERT 中 | `Ctrl+W` `Ctrl+U` `Ctrl+R {寄存器}`，`Ctrl+O`（执行一个 NORMAL 命令），*new in 1.4.0* 缩进加深或减少一级 `Ctrl+T` `Ctrl+D`（`0 Ctrl+D` `^ Ctrl+D`），*new in 1.5.0* 展开 Emmet 缩写 `Ctrl+Y ,`（选择“使用 Windows 按键”时为 `Ctrl+E`；[基本编辑](02-basic-editing.md)） |
 | 重复与撤销 | `.`（VISUAL 中也可用），`u`，`Ctrl+R`（*new in 1.5.0* 可加次数：`3u` `3 Ctrl+R`） |
 | 切换注释 | *new in 1.4.0* `gc{移动}` `gcc`（次数为行数），VISUAL 中的 `gc` |
 

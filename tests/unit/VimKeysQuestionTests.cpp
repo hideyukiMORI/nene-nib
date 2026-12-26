@@ -10,12 +10,15 @@
 #include "ClipboardOperation.hpp"
 #include "CloseSettings.hpp"
 #include "CloseVimKeys.hpp"
+#include "CommandChoice.hpp"
 #include "CommitText.hpp"
 #include "ComposeText.hpp"
 #include "Composition.hpp"
 #include "ContextMenu.hpp"
+#include "ContextMenuMode.hpp"
 #include "DevicePixels.hpp"
 #include "DisplayLanguage.hpp"
+#include "Distribution.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
@@ -36,6 +39,7 @@
 #include "OperationBindings.hpp"
 #include "OperationKey.hpp"
 #include "OperationModes.hpp"
+#include "PaletteMode.hpp"
 #include "Scopes.hpp"
 #include "ScrollVimKeys.hpp"
 #include "SelectAll.hpp"
@@ -178,6 +182,68 @@ void verify_windows_rows_have_a_vim_row()
             !core::tab_command_for(core::TabKey::control_w, core::EditMode::vim, VimKeysChoice::ask)
                  .has_value(),
         "Ctrl+W closes the tab only on the Windows side");
+}
+
+// INSERT の Ctrl+E は Windows の側に合わせた人だけの Emmet の展開で、問いの 9
+// つには数えない（D189・ #2507）。NORMAL と VISUAL は窓の送りのまま、INSERT
+// でもほかの鍵は変わらない。
+constexpr core::KeyChord control_e{true, false, core::OperationKey::e};
+
+void expect_control_e(core::VimMode mode, VimKeysChoice choice, bool expands)
+{
+    expect(core::operation_for(control_e, core::EditMode::vim, choice, mode) ==
+               (expands ? std::optional{EditorOperation::expand_abbreviation} : std::nullopt),
+           "Ctrl+E expands only in INSERT on the Windows side");
+    expect(core::shown_chord(EditorOperation::expand_abbreviation, core::EditMode::vim, choice,
+                             mode) == (expands ? std::optional{control_e} : std::nullopt),
+           "the shown key is the key that works");
+}
+
+void verify_insert_only_key()
+{
+    for (const auto choice : every_choice)
+    {
+        expect_control_e(core::VimMode::insert, choice, choice == VimKeysChoice::windows);
+        for (const auto mode : {core::VimMode::normal, core::VimMode::visual,
+                                core::VimMode::visual_line, core::VimMode::visual_block})
+        {
+            expect_control_e(mode, choice, false);
+        }
+    }
+    expect(!overlapping(control_e), "the question keeps its nine rows");
+    const bool others_stay = std::ranges::all_of(
+        core::operation_bindings,
+        [](const core::OperationBinding &row)
+        {
+            const auto taken = [&row](core::VimMode mode)
+            {
+                return core::operation_for(row.chord.value(), core::EditMode::vim,
+                                           VimKeysChoice::windows, mode);
+            };
+            return !row.chord.has_value() || row.chord == control_e ||
+                   taken(core::VimMode::insert) == taken(core::VimMode::normal);
+        });
+    expect(others_stay, "no other key depends on INSERT");
+}
+
+// F1 の一覧の行の鍵。INSERT から開いた Windows の側の一覧だけが Ctrl+E を見せる。
+void verify_listed_emmet_key()
+{
+    using core::ContextMenuMode;
+    const auto listed = [](ContextMenuMode menu, VimKeysChoice keys)
+    {
+        const auto choices = core::operation_choices(
+            "Emmet の省略記法を展開",
+            core::PaletteMode{core::EditMode::vim, menu, core::Distribution::unpackaged, keys},
+            core::DisplayLanguage::japanese);
+        return choices.empty() ? std::string("-") : choices.front().key;
+    };
+    expect(listed(ContextMenuMode::vim_insert, VimKeysChoice::windows) == "Ctrl+E",
+           "the list opened from INSERT shows the key that works");
+    expect(listed(ContextMenuMode::vim_normal, VimKeysChoice::windows).empty() &&
+               listed(ContextMenuMode::vim_insert, VimKeysChoice::vim).empty() &&
+               listed(ContextMenuMode::vim_insert, VimKeysChoice::ask).empty(),
+           "the list shows no key where Ctrl+E does something else");
 }
 
 void verify_tab_and_ime_rules()
@@ -768,6 +834,8 @@ void verify_vim_keys_question_scope()
     verify_rows_are_the_bindings();
     verify_other_keys_do_not_change();
     verify_windows_rows_have_a_vim_row();
+    verify_insert_only_key();
+    verify_listed_emmet_key();
     verify_tab_and_ime_rules();
     verify_layouts();
     verify_asked_once();

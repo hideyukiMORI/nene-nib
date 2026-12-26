@@ -10,6 +10,7 @@
 #include "EditMode.hpp"
 #include "EditorIntent.hpp"
 #include "EditorOperation.hpp"
+#include "ExpandAbbreviation.hpp"
 #include "HeldKeys.hpp"
 #include "IndentShiftKey.hpp"
 #include "KeyChord.hpp"
@@ -423,15 +424,16 @@ void EditorWindow::press_key(WPARAM word)
     }
     // 操作の鍵は core の表の 1 本で引き、run_operation の 1 本で実行する（ADR 0078 の決定 13）。
     const auto chord = held_chord(word);
-    const auto operation = chord.has_value() ? core::operation_for(chord.value(), mode_,
-                                                                   controller_.vim_keys_in_effect())
-                                             : std::nullopt;
+    const auto operation =
+        chord.has_value()
+            ? core::operation_for(chord.value(), mode_, controller_.vim_keys_in_effect(), vim_mode_)
+            : std::nullopt;
     // 鍵の口で今は何もしない操作（対象でない言語の Ctrl+E・#2366）は表に無い鍵と同じに後ろへ流す。
     // 決めるのは controller の問いの 1 本。
     if (operation.has_value() && !keeps_block_key(operation.value()) &&
         controller_.takes_operation_key(operation.value()))
     {
-        run_operation(operation.value());
+        run_operation_key(operation.value());
         return;
     }
     // 面に焦点があれば、操作の鍵のほかは面の鍵の表だけを通す（Vim の表と `map` の表を通さない・
@@ -463,6 +465,18 @@ void EditorWindow::press_key(WPARAM word)
         break;
     }
     press_plain_key(word);
+}
+
+// キーで押した操作。Emmet の展開だけは、キーか一覧かで断り方が違う（D189）ので出どころを添える。
+// ほかは一覧から選んだときと同じ run_operation の 1 本。
+void EditorWindow::run_operation_key(core::EditorOperation operation)
+{
+    if (operation == core::EditorOperation::expand_abbreviation)
+    {
+        send(application::ExpandAbbreviation{application::OperationOrigin::key});
+        return;
+    }
+    run_operation(operation);
 }
 
 // Vim の INSERT の補完の鍵（#1845・ADR 0169 の決定 3）。どの鍵を engine へ渡すかは表の関数

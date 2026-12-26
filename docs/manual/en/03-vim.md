@@ -142,7 +142,7 @@ Commands that have no key are available from **All Commands** (`F1`) in both mod
 - To change the answer later, use **Vim Mode Keys** in **Settings** (`Ctrl+,`). **Vim Mode Key List** below it shows the same table.
 - The answer works in NORMAL, VISUAL, and INSERT. While Vim waits for the rest of a command (after `f`, `d`, or `3`, for example) and inside the `:` and `/` lines, the keys always follow Vim. `Tab` in INSERT does not change.
 - With **Use Windows keys**, the IME stays on in NORMAL and VISUAL. While it is on, the keys you type go to the IME: they do not work as commands, and the text is not entered. When the status bar tells you so, turn off the IME.
-- With **Use Windows keys**, these Vim functions are not available on those keys: `Ctrl+O` (one command), `Ctrl+W` (delete a word) and `Ctrl+Y` (accept a completion, copy the character above, Emmet `Ctrl+Y ,`) in INSERT, `Tab` (forward in the jump list) in NORMAL, and the window commands that start with `Ctrl+W`. You can accept a completion with `Enter` or `Tab`, and use commands such as `:split` and `:only` for the panes.
+- With **Use Windows keys**, these Vim functions are not available on those keys: `Ctrl+O` (one command), `Ctrl+W` (delete a word) and `Ctrl+Y` (accept a completion, copy the character above, Emmet `Ctrl+Y ,`) in INSERT, `Tab` (forward in the jump list) in NORMAL, and the window commands that start with `Ctrl+W`. You can accept a completion with `Enter` or `Tab`, expand an Emmet abbreviation with `Ctrl+E` in INSERT, and use commands such as `:split` and `:only` for the panes.
 - `Ctrl+Q` starts a block selection in NORMAL and VISUAL with either answer.
 
 ## Reference for Vim users
@@ -181,7 +181,7 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Increasing and decreasing numbers | `Ctrl+A` `Ctrl+X`, `g Ctrl+A` in VISUAL |
 | Text objects | `iw` `aw` `iW` `aW`, quotes (`i"`, `a"`, and so on), brackets (`i(`, `a{`, and so on; `b` and `B` also work), `ip` `ap` `is` `as` `it` `at` |
 | Entering INSERT | `i` `a` `I` `A` `gI` `o` `O` (a count can be added), `gi` |
-| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`), *new in 1.5.0* expand an Emmet abbreviation `Ctrl+Y ,` ([basic editing](02-basic-editing.md)) |
+| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`), *new in 1.5.0* expand an Emmet abbreviation `Ctrl+Y ,` (`Ctrl+E` with **Use Windows keys**; [basic editing](02-basic-editing.md)) |
 | Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` (*new in 1.5.0* with counts: `3u`, `3 Ctrl+R`) |
 | Toggling comments | *new in 1.4.0* `gc{motion}` `gcc` (a count is a number of lines), `gc` in VISUAL |
 

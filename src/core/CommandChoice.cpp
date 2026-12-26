@@ -18,6 +18,7 @@
 #include "SubsequenceScore.hpp"
 #include "ThemeCatalog.hpp"
 #include "UiTexts.hpp"
+#include "VimMode.hpp"
 
 #include <algorithm>
 #include <array>
@@ -499,7 +500,9 @@ namespace
         const auto keys = context_menu_key(operation, mode.menu, mode.keys);
         return keys.empty() ? std::nullopt : std::optional{keys};
     }
-    const auto chord = shown_chord(operation, mode.edit, mode.keys);
+    // INSERT だけで効く鍵は、INSERT から開いた一覧にだけ見せる（D189）。
+    const auto vim = mode.menu == ContextMenuMode::vim_insert ? VimMode::insert : VimMode::normal;
+    const auto chord = shown_chord(operation, mode.edit, mode.keys, vim);
     return chord.has_value() ? key_chord_label(chord.value()) : std::string{};
 }
 } // namespace

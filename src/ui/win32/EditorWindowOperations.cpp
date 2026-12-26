@@ -976,7 +976,7 @@ void EditorWindow::run_insert_date_time()
 // Emmet の省略記法の展開（#2138・ADR 0201 の決定 6）。断る理由と知らせは controller が決める。
 void EditorWindow::run_expand_abbreviation()
 {
-    send(application::ExpandAbbreviation{});
+    send(application::ExpandAbbreviation{application::OperationOrigin::list});
 }
 
 // Emmet で包む（#2473）。包めない理由と入力行は controller が決める。

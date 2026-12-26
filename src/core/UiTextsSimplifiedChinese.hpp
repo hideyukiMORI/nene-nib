@@ -723,7 +723,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::settings_emmet_name, "用按键展开 Emmet"},
     {UiMessage::settings_emmet_description,
      "在 HTML、XML、PHP 中，用按键（普通模式的 Tab 和 Ctrl+E、Vim INSERT 模式的 Ctrl+Y "
-     ",）展开光标左侧的 Emmet 缩写。关闭后仍可通过 F1 的操作展开"},
+     ",，使用 Windows 按键时为 Ctrl+E）展开光标左侧的 Emmet 缩写。关闭后仍可通过 F1 的操作展开"},
     {UiMessage::settings_emmet_tab_name, "用 Tab 展开 Emmet"},
     {UiMessage::settings_emmet_tab_description,
      "在普通模式下，光标左侧有可展开的缩写时 Tab 也会展开。关闭后按键只有 Ctrl+E"},
@@ -821,7 +821,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
      "制表符在屏幕上展开为多少列，所有模式都有效（:set tabstop）"},
     {UiMessage::settings_vim_keys_name, "Vim 模式按键"},
     {UiMessage::settings_vim_keys_description,
-     "Ctrl+X、V、A、Y、F、O、W、Tab 和输入法这 9 项按哪种方式工作"},
+     "Ctrl+X、V、A、Y、F、O、W、Tab 和输入法这 9 项按哪种方式工作。"
+     "使用 Windows 按键时，在 INSERT 中按 Ctrl+E 展开 Emmet"},
     {UiMessage::settings_vim_keys_vim, "使用 Vim 按键"},
     {UiMessage::settings_vim_keys_windows, "使用 Windows 按键"},
     {UiMessage::settings_vim_keys_list_name, "Vim 模式按键列表"},

@@ -444,6 +444,7 @@ class EditorWindow final
     void type_character(WPARAM word);
     void type_text(std::string utf8);
     void press_key(WPARAM word);
+    void run_operation_key(core::EditorOperation operation);
     [[nodiscard]] bool press_bookmark_key(WPARAM word, LPARAM data);
     // F1（操作の一覧・ADR 0078 の決定 9）と F5（日時の挿入・ADR 0175）。扱ったら true。
     [[nodiscard]] bool press_function_key(WPARAM word, LPARAM data);

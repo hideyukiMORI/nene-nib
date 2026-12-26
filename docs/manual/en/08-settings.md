@@ -147,7 +147,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Insert snippets from the language server with fields to fill, and move between them with `Tab` and `Shift+Tab` (version 1.4.0 and later) | `:set snippets`, `:set nosnippets` | **Completion Snippets** | On |
 | Expand your own snippet with `Tab` when the word before the caret is its prefix, in Basic mode (version 1.4.0 and later) | `:set snippettab`, `:set nosnippettab` | **Expand Snippets with Tab** | On |
 | The same in the INSERT mode of Vim mode (version 1.4.0 and later) | `:set snippettabvim`, `:set nosnippettabvim` | **Expand Snippets with Tab (Vim)** | Off |
-| In HTML, XML and PHP, expand Emmet abbreviations with keys (`Tab` and `Ctrl+E` in Basic mode, `Ctrl+Y ,` in the INSERT mode of Vim mode). The F1 list still expands when this is off (*new in 1.5.0*) | `:set emmet`, `:set noemmet` | **Expand Emmet with Keys** | On |
+| In HTML, XML and PHP, expand Emmet abbreviations with keys (`Tab` and `Ctrl+E` in Basic mode, `Ctrl+Y ,` in the INSERT mode of Vim mode, or `Ctrl+E` there with **Use Windows keys**). The F1 list still expands when this is off (*new in 1.5.0*) | `:set emmet`, `:set noemmet` | **Expand Emmet with Keys** | On |
 | Also expand with `Tab` in Basic mode. When off, the key is `Ctrl+E` only (*new in 1.5.0*) | `:set emmettab`, `:set noemmettab` | **Expand Emmet with Tab** | On |
 | Expand with keys in Markdown documents too (*new in 1.5.0*) | `:set emmetmarkdown`, `:set noemmetmarkdown` | **Emmet in Markdown** | Off |
 | `Tab` expands only element names, aliases and abbreviations with symbols at the start of a line or right after `>` (*new in 1.5.0*) | `:set emmetstrict`, `:set noemmetstrict` | **Strict Emmet Tab** | Off |

@@ -434,7 +434,7 @@ class EditorController final
     }
     // 操作の鍵をこの操作に渡すか（#2366）。偽は鍵の口で今は何もしない操作で、窓は表に無い鍵と
     // 同じに後ろへ流し、意図を送らない（Ctrl+E の Emmet は鍵で広げる言語でスイッチ emmet が
-    // オンのときだけ・F1 の一覧からはいつでも）。
+    // オンのときだけ・Vim の INSERT では `Ctrl+Y ,` と同じ場面だけ・F1 の一覧からはいつでも）。
     [[nodiscard]] bool takes_operation_key(core::EditorOperation operation) const noexcept;
     // Tab の Emmet（#2366）と閉じタグ（#2419）が場所を見るために本文を字句器へ通した回数（試験が
     // 「安い断りの後だけ・1 回」を数える）。
@@ -694,6 +694,10 @@ class EditorController final
     [[nodiscard]] bool emmet_key_language() const noexcept;
     [[nodiscard]] bool vim_emmet_leads(const core::VimKey &key) const;
     [[nodiscard]] bool vim_emmet_took(const core::VimKey &key, bool leader);
+    // INSERT のキー 2 つ（`Ctrl+Y ,` と「Windows に合わせる」の Ctrl+E・#2507）が共に通る、展開を
+    // 取る場面か（言語とスイッチは見ない）と、録画中は 1 行知らせて断る展開の 1 本。
+    [[nodiscard]] bool vim_emmet_ready() const noexcept;
+    [[nodiscard]] bool vim_emmet_expanded();
     void accept(const MoveCaret &intent);
     void accept(const PlaceCaret &intent);
     void accept(const DeleteText &intent);
@@ -2188,7 +2192,7 @@ class EditorController final
     // Emmet の省略記法の展開（#2138・ADR 0201 の決定 4〜7）。キャレットの左の省略記法を core の
     // emmet_expanded の 1 本で展開し、1 回の編集で置き換えて最初の跳び先へキャレットを置く。対象は
     // 通常モードと Vim の INSERT（F1 の一覧から選ぶ貼り付けと同じく engine を通さない）。
-    void accept(const ExpandAbbreviation &);
+    void accept(const ExpandAbbreviation &intent);
     // Emmet で包む（#2473・ADR 0201 の 2026-12-25 の追補）。包めるなら入力行「包む省略記法: 」を開
     // き、包めなければ 1 行知らせる。
     void accept(const WrapAbbreviation &);

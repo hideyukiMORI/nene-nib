@@ -85,3 +85,12 @@ Vim のモードでは、Ctrl+X / V / A / Y / F / O / W・Tab・IME の 9 つが
 
 `nib_tests --vim-keys-question`（表の 1 対 1・ほかの鍵が不変・いつ聞くか・保存と失敗・設定の面・3 つのモードの働き・配置）と
 `nib_window_tests --vim-keys-question`（鍵とマウスの写し・Ctrl の鍵と Tab の写し `vim_control_key` `vim_tab_intent`・3 言語 × DPI 96 / 144 / 192 × 3 つの窓で字が箱に収まる）。
+
+## 追補（2026-12-27・#2507）: INSERT だけで効く行 `vim_windows_insert` を足す
+
+施主決定 D189 の (1)。「Windows に合わせる」の人の Emmet のキーとして、INSERT の Ctrl+E を足した（働きの正本は [ADR 0201](0201-emmet-abbreviation-expands-through-one-pure-function.md) の 2026-12-27 の追補）。
+
+1. `OperationModes` に `vim_windows_insert`（Vim のモードで答えが `windows`、かつ INSERT）を足す。`operation_for` と `shown_chord` は Vim の中のモード `VimMode` も引数に取る。省けば NORMAL なので、ほかの引き方の結果は変わらない。
+2. この行は決定 1 の 7 行に数えない。Ctrl+E は Vim と Windows で重なるキーではなく、`Ctrl+Y ,` の代わりなので、**問いの面の 9 行の表には足さない**。設定の面の「Vim のモードのキー」の説明に 1 文で書く。
+3. 決定 2 の「命令が途中の間は Vim のキー」は `vim_keys_in_effect` の 1 本のままで、この行にも効く。
+4. 「結果」の限界のうち「`windows` では `Ctrl+Y ,`（Emmet）が使えない」は、Ctrl+E で補った。
