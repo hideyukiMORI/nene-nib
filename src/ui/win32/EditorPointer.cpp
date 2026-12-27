@@ -244,11 +244,17 @@ void EditorWindow::scroll_selection()
     extend_text(point);
 }
 
+// 掴んだ文字を落とせない帯（#2259）。描画と当たりが読む配置（Zen を含む）と同じ 1 本から引く。
+WindowBars EditorWindow::window_bars() const
+{
+    return {title_bar().band, status_bar().band};
+}
+
 // 落とす点（#2186 の段 1）。どこへ落とせるかは text_drop_inside の 1 本。
 std::optional<application::PointText> EditorWindow::drop_point(POINT point) const
 {
     const auto inside = text_drop_inside(body_panes(controller_.delivery().settings.font_size),
-                                         controller_.split().active_side, point);
+                                         controller_.split().active_side, window_bars(), point);
     if (!inside.has_value())
     {
         return std::nullopt;
