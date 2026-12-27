@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Offset.hpp"
 #include "OffsetRange.hpp"
 #include "TextBuffer.hpp"
 
@@ -15,6 +16,11 @@ namespace nenenib::core
 // 行目の字下 げは外す（空白だけの行はそのまま）。包む字が残らなければ値なし。
 [[nodiscard]] std::optional<OffsetRange> emmet_wrap_range(const TextBuffer &text,
                                                           OffsetRange selected);
+
+// 選択が無いときに包む区間（#2509・D188・ADR 0201 の 2026-12-27 の追補 2）。caret
+// の行の、行頭の字下げ と改行を除いた中身。空白だけの行は字下げの後ろの空の区間（VS Code
+// は行の全部）。
+[[nodiscard]] OffsetRange emmet_wrap_line(const TextBuffer &text, Offset caret);
 
 // 包む本文を行に分けた物（改行を除く）。2 行以上なら行の終わりの空白を落とし、2 行目からは 1 行目の
 // 行の字下げ base_indent と同じ頭を外す（深い字下げは残る・浅い行は同じ所まで）。

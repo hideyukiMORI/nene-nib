@@ -282,6 +282,71 @@ void verify_wrap_ranges()
     }
 }
 
+// 選択が無いときの区間（#2509）: 行頭の字下げと改行を除いた中身。空白だけの行は字下げの後ろの空の
+// 区間。省略記法の上限より長い字下げも最後まで外す。{行・外す字下げの長さ}。
+void verify_wrap_line_ranges()
+{
+    using Row = std::tuple<std::string, std::size_t>;
+    const std::array<Row, 6> rows{{
+        {"", 0U},
+        {"one  ", 0U},
+        {" \tone two", 2U},
+        {" \t ", 3U},
+        {std::string(core::emmet_abbreviation_limit + 5U, ' '),
+         core::emmet_abbreviation_limit + 5U},
+        {std::string(core::emmet_abbreviation_limit + 5U, ' ') + "x",
+         core::emmet_abbreviation_limit + 5U},
+    }};
+    for (const auto &[line, indent] : rows)
+    {
+        const auto text = core::TextBuffer::from_utf8("a\r\n" + line + "\r\nb").value();
+        for (const std::size_t caret : {std::size_t{0}, line.size()})
+        {
+            const auto range = core::emmet_wrap_line(text, core::Offset{3U + caret});
+            expect(range.begin.value == 3U + indent && range.end.value == 3U + line.size(),
+                   "the caret's line is wrapped without its indent and line break");
+        }
+    }
+}
+
+// 空の行を包んだときにキャレットが入る所（#2509・ADR 0201 の追補 2）:
+// 上流の出力に跳び先が無く、空の 要素が 1
+// つだけなら、その中。書いた跳び先があるとき、空の要素が無いか 2 つ以上のとき、空白を選んで
+// 包んだときは値なし。{省略記法・包む行・入る所を `|` で印した出力}。
+void verify_blank_line_place()
+{
+    using Row = std::tuple<std::string_view, std::string_view, std::string_view>;
+    constexpr std::array<Row, 10> rows{{
+        {"div", "", "<div>|</div>"},
+        {"ul>li", "", "<ul>\n\t<li>|</li>\n</ul>"},
+        {"ul>li*", "", "<ul>|</ul>"},
+        {"h1{x}+p", "", "<h1>x</h1>\n<p>|</p>"},
+        {"a", "", "<a href=\"\">|</a>"},
+        {"p[title]", "", "<p title=\"\"></p>"},
+        {"div*2", "", "<div></div>\n<div></div>"},
+        {"div{x}", "", "<div>x</div>"},
+        {"p{$#}*2", "", "<p></p>\n<p></p>"},
+        {"div", " ", "<div> </div>"},
+    }};
+    for (const auto &[abbreviation, wrapped, expected] : rows)
+    {
+        const std::vector<std::string> lines = lines_of(wrapped);
+        const auto expansion = core::emmet_expanded(
+            core::EmmetRequest{abbreviation, core::EmmetSyntax::html, "\t", "", "\n", lines});
+        std::string got = expansion.value().text;
+        const std::optional<std::size_t> blank = expansion.value().blank;
+        if (blank.has_value())
+        {
+            got.insert(blank.value(), "|");
+        }
+        if (got != expected)
+        {
+            std::cerr << abbreviation << "\n got: " << got << "\nwant: " << expected << '\n';
+        }
+        expect(got == expected, "an empty line's caret has a place in the one empty element");
+    }
+}
+
 // 行の分け方: 1 行はそのまま、複数行は行の終わりの空白（CR も）を落とし、2 行目から基準の字下げを
 // 外す。
 void verify_wrap_lines()
@@ -303,6 +368,8 @@ void verify_emmet_wrap()
     verify_placeholder_without_text();
     verify_wrap_failures();
     verify_wrap_ranges();
+    verify_wrap_line_ranges();
+    verify_blank_line_place();
     verify_wrap_lines();
 }
 } // namespace nenenib::tests

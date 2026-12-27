@@ -66,7 +66,7 @@ constexpr std::array<core::DisplayLanguage, core::display_language_count> langua
 
 // 表の件数の内訳（足した Issue ごと）。
 constexpr const char *message_tally =
-    "the table has 760 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+    "the table has 759 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
     "project search mark 1 of #1003, the project search face 8 of #1763, the "
     "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
     "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -93,7 +93,8 @@ constexpr const char *message_tally =
     "notice 1 #2320, zen 2+2 #2322, emmet recording 1 #2321, completion note 1 #2337, showcmd "
     "2 #2356, emmet keys 10 #2366, nibrc startup 6 #2373, same 1 #2352, repeated 1 #2383, "
     "closetag 2 #2419, customization 5 #2443, emmet languages 6 #2446, "
-    "tab width row 2 #2463, nibrc save 8 #2472, nibrc rewrite 3 #2483, emmet wrap 7 #2473, "
+    "tab width row 2 #2463, nibrc save 8 #2472, nibrc rewrite 3 #2483, emmet wrap 7 #2473 less 1 "
+    "#2509, "
     "the overlapping vim keys 34+1 #2476, refusals 2 #2496, "
     "typewriter sound 9 #2505)";
 
@@ -117,7 +118,7 @@ void verify_columns()
                    "every text is non-empty and has the Japanese placeholders");
         }
     }
-    expect(core::ui_message_count == 760, message_tally);
+    expect(core::ui_message_count == 759, message_tally);
     expect(placed == 136,
            "136 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

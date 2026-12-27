@@ -53,6 +53,25 @@ std::optional<OffsetRange> emmet_wrap_range(const TextBuffer &text, OffsetRange 
     return range.begin.value < range.end.value ? std::optional{range} : std::nullopt;
 }
 
+OffsetRange emmet_wrap_line(const TextBuffer &text, Offset caret)
+{
+    const LineNumber line = text.line_containing(caret);
+    const Offset end = text.line_end(line);
+    // 字下げが続く間だけ、emmet_abbreviation_limit バイトずつ読む（巨大な行を写さない）。
+    Offset begin = text.line_start(line);
+    while (begin.value < end.value)
+    {
+        const Offset read{std::min(end.value, begin.value + emmet_abbreviation_limit)};
+        const std::size_t indent = text.text_range(begin, read).find_first_not_of(line_blanks);
+        if (indent != std::string::npos)
+        {
+            return OffsetRange{Offset{begin.value + indent}, end};
+        }
+        begin = read;
+    }
+    return OffsetRange{end, end};
+}
+
 std::vector<std::string> emmet_wrap_lines(std::string_view wrapped, std::string_view base_indent)
 {
     if (!wrapped.contains('\n'))

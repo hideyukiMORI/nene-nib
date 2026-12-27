@@ -670,7 +670,9 @@ class EditorController final
     // 展開の本体（F1 と Vim の INSERT の `Ctrl+Y ,` の 1 本）。展開できる省略記法がキャレットの左に
     // 無ければ本文に触れず偽。
     [[nodiscard]] bool expanded_abbreviation(core::EmmetSyntax syntax);
-    // 選択を包めない理由（無ければ値なし・Vim のモードと矩形・選択の有無・言語の順）と、包む区間。
+    // 包めない理由（無ければ値なし・矩形・録画・包む字・言語・大きさの順）と、包む区間。選択が無い
+    // とき（wraps_line・Vim は NORMAL と INSERT）は今の行（#2509）。
+    [[nodiscard]] bool wraps_line() const noexcept;
     [[nodiscard]] std::optional<core::UiMessage> wrap_refusal() const;
     [[nodiscard]] std::optional<core::OffsetRange> wrapped_range() const;
     // 「包む省略記法: 」の確定。入力行を閉じ、今の選択を 1 回の編集で包む（undo 1 回）。空なら何も

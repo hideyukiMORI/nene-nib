@@ -3,6 +3,7 @@
 #include "LspSnippetStop.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,12 +16,14 @@ namespace nenenib::core
 // 場所）。最後の場所は VS Code の addFinalTabStop と同じで、最大の番号の跳び先が仮の値を持たな
 // ければその跳び先、持つなら text の終わり。同じ番号の跳び先は最初に書いた 1 つだけ（ほかは字の
 // まま・スニペットの穴埋めと同じ限界）。列が lsp_snippet_stop_limit を越えるなら空。最初の要素は
-// jump_begin と jump_end と同じ区間。
+// jump_begin と jump_end と同じ区間。blank は、空の行を包んだ（包む行が空の 1 行だけ）のに跳び先が
+// 無く、空の要素が 1 つだけのときの、その中の位置（#2509・上流は跳び先を置かないので別の欄）。
 struct EmmetExpansion
 {
     std::string text;
     std::size_t jump_begin;
     std::size_t jump_end;
     std::vector<LspSnippetStop> stops;
+    std::optional<std::size_t> blank = std::nullopt;
 };
 } // namespace nenenib::core
