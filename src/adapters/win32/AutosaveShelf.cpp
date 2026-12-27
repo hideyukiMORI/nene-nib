@@ -13,8 +13,17 @@ AutosaveShelf::AutosaveShelf()
 
 void AutosaveShelf::bind(std::function<void()> finished)
 {
-    const std::scoped_lock lock(mutex_);
-    finished_ = std::move(finished);
+    bool waiting = false;
+    {
+        const std::scoped_lock lock(mutex_);
+        finished_ = finished;
+        waiting = !outcomes_.empty();
+    }
+    // 結ぶ前に届いていた結果は、結んだときに知らせる（起動の箱で止まっている間に仕事が済む・#2514）。
+    if (waiting && finished)
+    {
+        finished();
+    }
 }
 
 bool AutosaveShelf::request()

@@ -7,8 +7,17 @@ namespace nenenib::adapters::win32
 void ImageShelf::bind(std::function<void()> arrived)
 {
     auto shared = std::make_shared<const std::function<void()>>(std::move(arrived));
-    const std::scoped_lock lock(mutex_);
-    arrived_ = std::move(shared);
+    bool waiting = false;
+    {
+        const std::scoped_lock lock(mutex_);
+        arrived_ = shared;
+        waiting = !outcomes_.empty();
+    }
+    // 結ぶ前に届いていた結果は、結んだときに知らせる（起動の箱で止まっている間に仕事が済む・#2514）。
+    if (waiting && *shared)
+    {
+        (*shared)();
+    }
 }
 
 void ImageShelf::reserve()

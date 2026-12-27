@@ -25,6 +25,7 @@ class FolderShelf final
     [[nodiscard]] std::size_t file_limit() const noexcept;
     // entries の要求の上限（ADR 0162 の決定 5）。
     [[nodiscard]] std::size_t entry_limit() const noexcept;
+    // 結ぶ前に届いていた結果があれば、結んだときに 1 回知らせる（ロックの外で・#2514）。
     void bind(std::function<void()> arrived);
     // 新しい列挙の世代を返す。前の世代の列挙は以後 batch を出さない。
     [[nodiscard]] std::uint64_t renew();

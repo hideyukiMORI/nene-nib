@@ -6,8 +6,17 @@ namespace nenenib::adapters::win32
 {
 void MarkdownShelf::bind(std::function<void()> arrived)
 {
-    const std::scoped_lock lock(mutex_);
-    arrived_ = std::move(arrived);
+    bool waiting = false;
+    {
+        const std::scoped_lock lock(mutex_);
+        arrived_ = arrived;
+        waiting = !outcomes_.empty();
+    }
+    // 結ぶ前に届いていた結果は、結んだときに知らせる（起動の箱で止まっている間に仕事が済む・#2514）。
+    if (waiting && arrived)
+    {
+        arrived();
+    }
 }
 
 void MarkdownShelf::renew(std::uint64_t ticket) noexcept

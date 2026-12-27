@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <optional>
 #include <semaphore>
+#include <stop_token>
 #include <string>
 #include <string_view>
 
@@ -159,6 +160,31 @@ void verify_no_location()
            "opening with no location fails without touching the shell");
 }
 
+// 先に頼んだ仕事が終わるまで待つ（ワーカーは 1 本で、頼んだ順に走る）。
+void settle(adapters::Win32Worker &worker)
+{
+    std::binary_semaphore done(0);
+    worker.post([&done](const std::stop_token &) { done.release(); });
+    done.acquire();
+}
+
+// 窓に結ぶ前に読みと開く頼みが済む（起動の途中の箱で止まっている間など・#2514）。結んだときに
+// 1 回だけ知らせる。
+void verify_late_bind()
+{
+    std::counting_semaphore<> arrived(0);
+    adapters::Win32Worker worker;
+    adapters::Win32SnippetAdapter snippets(worker, std::nullopt);
+    snippets.request();
+    snippets.open_folder();
+    settle(worker);
+    snippets.bind([&arrived] { arrived.release(); });
+    expect(arrived.try_acquire() && !arrived.try_acquire(),
+           "snippets read before the window is bound are told once");
+    expect(snippets.collect().has_value() && snippets.collect_opened().size() == 1,
+           "the results that arrived early are collected");
+}
+
 int run_tests()
 {
     const std::wstring base = adapters::full_path(L"nib-snippets");
@@ -169,6 +195,7 @@ int run_tests()
     verify_folder(root);
     verify_long_path(root);
     verify_no_location();
+    verify_late_bind();
     std::printf("Snippet adapter: %zu checks, %zu failures\n", checks(), failures());
     return failures() == 0 ? 0 : 1;
 }

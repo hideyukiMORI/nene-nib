@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <semaphore>
+#include <stop_token>
 #include <string_view>
 #include <utility>
 
@@ -103,6 +104,31 @@ void verify_missing_lists(adapters::Win32FileAdapter &files)
            "missing files read as empty sections");
 }
 
+// 先に頼んだ仕事が終わるまで待つ（ワーカーは 1 本で、頼んだ順に走る）。
+void settle(adapters::Win32Worker &worker)
+{
+    std::binary_semaphore done(0);
+    worker.post([&done](const std::stop_token &) { done.release(); });
+    done.acquire();
+}
+
+// 窓に結ぶ前に読みが済む（起動の途中の箱で止まっている間など・#2514）。結んだときに 1 回だけ
+// 知らせる。
+void verify_late_bind(adapters::Win32FileAdapter &files)
+{
+    adapters::Win32HistoryAdapter history(files, path_of("nib-start-lists/none/history.v1"));
+    adapters::Win32BookmarkAdapter bookmarks(files, path_of("nib-start-lists/none/bookmarks.v1"));
+    adapters::Win32Worker worker;
+    Arrivals arrived(0);
+    adapters::Win32StartListAdapter lists(worker, history, bookmarks);
+    lists.request();
+    settle(worker);
+    lists.bind([&arrived] { arrived.release(); });
+    expect(arrived.try_acquire() && !arrived.try_acquire(),
+           "lists read before the window is bound are told once");
+    expect(lists.collect().has_value(), "the lists that arrived early are collected");
+}
+
 int run_tests()
 {
     // adapter が作るのは置き場の最後の 1 段だけ（設定の親のフォルダは既にある）。
@@ -110,6 +136,7 @@ int run_tests()
     adapters::Win32FileAdapter files;
     verify_written_lists(files);
     verify_missing_lists(files);
+    verify_late_bind(files);
     std::fprintf(stdout, "%zu checks, %zu failures\n", checks(), failures());
     return failures() == 0 ? 0 : 1;
 }

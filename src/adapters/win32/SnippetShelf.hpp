@@ -23,6 +23,7 @@ class SnippetShelf final
 
     SnippetShelf() = default;
 
+    // 結ぶ前に届いていた結果があれば、結んだときに 1 回知らせる（ロックの外で・#2514）。
     void bind(std::function<void()> arrived);
     // 以後の結果を受けず、合図も呼ばない（adapter が壊れるとき）。
     void close();

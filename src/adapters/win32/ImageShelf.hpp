@@ -24,6 +24,7 @@ class ImageShelf final
   public:
     ImageShelf() = default;
 
+    // 結ぶ前に届いていた結果があれば、結んだときに 1 回知らせる（ロックの外で・#2514）。
     void bind(std::function<void()> arrived);
     // 要求 1 つ分の席を取る（UI スレッド・要求を仕事に載せる前）。
     void reserve();
