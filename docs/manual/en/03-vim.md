@@ -374,12 +374,12 @@ With the `c` flag, Nib asks at each match: `y` (replace), `n` (skip), `a` (repla
 
 ### Settings whose values cannot be changed
 
-`:set` accepts values that are the same as the current ones (`magic`), but rejects different values (such as `nomagic`). `:set all&` is also rejected. A rejected line stops a macro or a `.` repeat at that point.
+`:set` accepts values that are the same as the current ones (`magic`), but rejects different values (such as `nomagic`). A rejected line stops a macro or a `.` repeat at that point.
 
 *new in 1.5.0* `:set` knows every option name Vim has. Options that do nothing in NeNe Nib are accepted with a one-line notice instead of being rejected (no beep, and macros keep running; the form of the value and the values you can choose are still checked as in Vim).
 
 - Options with no effect (`termguicolors` `signcolumn` `shortmess` and others) say "No effect in Nib: name" and the value is not kept. `:set signcolumn?` answers Vim's default, as "No effect in Nib: signcolumn=auto".
-- Options not supported yet (`history` `undolevels` `textwidth` `startofline` `cursorline` and others) say "Not supported yet: name". A value NeNe Nib already behaves as (`:set number`, as line numbers are always shown, or `:set history=100`) is accepted silently.
+- Options not supported yet (`history` `undolevels` `textwidth` `startofline` `cursorline` and others) say "Not supported yet: name". A value NeNe Nib already behaves as (`:set number`, as line numbers are always shown, or `:set history=100`) is accepted silently. `:set all` and `:set` alone (the list of options) and `:set all&` (reset everything) only show the same notice.
 - Options NeNe Nib always has one value for (`laststatus=2` `ruler` `hidden` `nocompatible` `mouse=a` `backspace=indent,eol,start` and others) accept that value silently; other values are accepted too, with a notice such as "Nib always has laststatus=2".
 - Options that would change how the text is read or saved (`fileencodings` `binary` `bomb` `endofline`, an `encoding` other than `utf-8`, `ambiwidth=double` and others) are rejected with the reason.
 - A name Vim does not have is rejected with `E518: Unknown option: the name you typed`, as in Vim.

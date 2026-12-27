@@ -374,12 +374,12 @@ NeNe Nib 的 Vim 操作不是嵌入 Vim 实现的，而是从零开始编写的�
 
 ### 无法更改值的设置
 
-`:set` 接受与当前相同的值（`magic`），但拒绝不同的值（如 `nomagic`）。`:set all&` 也会拒绝。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
+`:set` 接受与当前相同的值（`magic`），但拒绝不同的值（如 `nomagic`）。在宏或 `.` 的重复中遇到遭到拒绝的行时，重复会在该处中止。
 
 *new in 1.5.0* `:set` 认识 Vim 的全部设置名。在 NeNe Nib 中不起作用的设置也不会拒绝，而是接受并显示一行提示（不响铃，宏也不会中止；值的写法和可选的值仍像 Vim 一样检查）。
 
 - 不起作用的设置（`termguicolors` `signcolumn` `shortmess` 等）显示“No effect in Nib: 名称”，并且不记住值。`:set signcolumn?` 会像“No effect in Nib: signcolumn=auto”这样回答 Vim 的默认值。
-- 尚不支持的设置（`history` `undolevels` `textwidth` `startofline` `cursorline` 等）显示“Not supported yet: 名称”。如果是 NeNe Nib 当前就按其运行的值（行号始终显示，所以 `:set number`，以及 `:set history=100` 等），则不显示提示直接接受。
+- 尚不支持的设置（`history` `undolevels` `textwidth` `startofline` `cursorline` 等）显示“Not supported yet: 名称”。如果是 NeNe Nib 当前就按其运行的值（行号始终显示，所以 `:set number`，以及 `:set history=100` 等），则不显示提示直接接受。列出设置的 `:set all` 和不带参数的 `:set`，以及全部恢复默认值的 `:set all&`，也只显示同样的提示。
 - NeNe Nib 始终只有一个值的设置（`laststatus=2` `ruler` `hidden` `nocompatible` `mouse=a` `backspace=indent,eol,start` 等），该值不显示提示直接接受；其他值也会接受，并像“Nib always has laststatus=2”这样提示 NeNe Nib 的值。
 - 会改变正文读取方式或保存格式的设置（`fileencodings` `binary` `bomb` `endofline`，以及不是 `utf-8` 的 `encoding`、`double` 的 `ambiwidth` 等）会附上理由拒绝。
 - Vim 中没有的名称会像 Vim 一样显示 `E518: Unknown option: 输入的名称` 并拒绝。
