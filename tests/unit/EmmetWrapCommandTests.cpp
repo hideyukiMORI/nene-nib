@@ -268,9 +268,10 @@ void verify_wrap_refusals()
 // 選択なし（#2509・D188）はキャレットの行の中身だけを包む。行頭の字下げと改行は残る。空の行は空の
 // タグ、空白だけの行も字下げを残して空のタグ（VS Code
 // は空白をタグの中に入れる）。キャレットがタグの中に あっても要素へは広げない（ここも VS Code
-// と違う）。改行の無い文書は CRLF。{本文・キャレット・省略記法・包んだ後}。
+// と違う）。改行の無い文書は
+// CRLF。全角の空白は字下げでなく中身。{本文・キャレット・省略記法・包んだ後}。
 using LineRow = std::tuple<std::string_view, Place, std::string_view, std::string_view>;
-constexpr std::array<LineRow, 12> line_rows{{
+constexpr std::array<LineRow, 14> line_rows{{
     {"one\n\ttwo words\nthree\n", {2, 5}, "div", "one\n\t<div>two words</div>\nthree\n"},
     {"one\n\ttwo\nthree\n", {2, 1}, "ul>li", "one\n\t<ul>\n\t\t<li>two</li>\n\t</ul>\nthree\n"},
     {"  one\r\ntwo\r\n", {1, 3}, "ul>li*", "  <ul>\r\n  \t<li>one</li>\r\n  </ul>\r\ntwo\r\n"},
@@ -281,6 +282,8 @@ constexpr std::array<LineRow, 12> line_rows{{
     {"\t\n", {1, 2}, "div", "\t<div></div>\n"},
     {"  \r\none\r\n", {1, 1}, "p", "  <p></p>\r\none\r\n"},
     {"\t\n", {1, 1}, "ul>li", "\t<ul>\n\t\t<li></li>\n\t</ul>\n"},
+    {"\t日本語の行 x\n次\n", {1, 4}, "div", "\t<div>日本語の行 x</div>\n次\n"},
+    {"  　全角\n", {1, 1}, "b", "  <b>　全角</b>\n"},
     {"see www.x.com\n", {1, 1}, "p", "<p>see www.x.com</p>\n"},
     {"<ul>\n\t<li>x</li>\n</ul>\n", {1, 2}, "div", "<div>\n\t<ul>\n</div>\n\t<li>x</li>\n</ul>\n"},
 }};

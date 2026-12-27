@@ -159,4 +159,4 @@
 
 ## 追補（2026-12-27・#2507）: INSERT だけの行と、キーか一覧かの出どころ
 
-行のモードに `vim_windows_insert`（ADR 0210 の 2026-12-27 の追補）を足した。キーで押した操作は `EditorWindow::run_operation_key` を通る。Emmet の展開だけ意図に出どころ `OperationOrigin::key` を添え（録画中の断り方が一覧と違う・ADR 0201 の 2026-12-27 の追補 4）、ほかは一覧と同じ `run_operation` の 1 本に渡す。
+行のモードに `vim_windows_insert`（ADR 0210 の 2026-12-27 の追補）を足した。`EditorWindow::press_key` が操作の表を引いて当たったキー（`takes_operation_key` が受けた物）は `EditorWindow::run_operation_key` を通る。Emmet の展開だけ意図に出どころ `OperationOrigin::key` を添え（録画中の断り方が一覧と違う・ADR 0201 の 2026-12-27 の追補 4）、ほかは一覧と同じ `run_operation` の 1 本に渡す。別の関数が受けるキーは `run_operation_key` を通らず、`run_operation` を直に呼ぶ: F1 / F5 / F11（`press_function_key`）・モードの切り替え（`press_mode_key`）・Ctrl+A / C / X / V（`press_control_key`）・通常モードの Delete（`press_plain_key`）・Ctrl+P の面の Ctrl+Shift+P（`press_command_control_p`）。どれも Emmet の展開ではないので、出どころは要らない。

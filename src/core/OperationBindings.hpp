@@ -215,7 +215,7 @@ inline constexpr std::array<OperationBinding, 124> operation_bindings{{
     // Emmet の省略記法を展開（#2138・ADR 0201 の決定 6）。通常モードは Ctrl+E（D133 の (1)・#2366）
     // で、鍵で広げる言語でスイッチ emmet がオンのときだけ広げる（ほかは何もしない・controller の
     // accept(ExpandAbbreviation) の 1 か所）。Vim の Ctrl+E は画面の送りのまま。
-    // INSERT だけは、重なる鍵を Windows の側に合わせた人の展開の鍵（D189・#2507・ADR 0210
+    // INSERT だけは、重なるキーを Windows の側に合わせた人の展開のキー（D189・#2507・ADR 0210
     // の追補）。
     {EditorOperation::expand_abbreviation, OperationModes::ordinary,
      KeyChord{true, false, OperationKey::e}},
@@ -262,8 +262,8 @@ inline constexpr std::array<OperationBinding, 124> operation_bindings{{
 }};
 
 // 鍵とモード → 操作。表を上から見て、鍵が同じでモードに効く最初の行。値なしは「割り当てが無い」。
-// keys は重なる鍵の答え（ADR 0210）。省くと今までの Vim の側なので、製品の鍵の道は必ず渡す。vim は
-// Vim のモードの中のモードで、INSERT だけの行（vim_windows_insert）を引く所が渡す。
+// keys は重なるキーの答え（ADR 0210）。省くと今までの Vim の側なので、製品のキーの道は必ず渡す。vim
+// は Vim のモードの中のモードで、INSERT だけの行（vim_windows_insert）を引く所が渡す。
 [[nodiscard]] std::optional<EditorOperation> operation_for(KeyChord chord, EditMode mode,
                                                            VimKeysChoice keys = VimKeysChoice::vim,
                                                            VimMode vim = VimMode::normal) noexcept;
