@@ -287,11 +287,13 @@ void verify_wrap_ranges()
 void verify_wrap_line_ranges()
 {
     using Row = std::tuple<std::string, std::size_t>;
-    const std::array<Row, 6> rows{{
+    const std::array<Row, 8> rows{{
         {"", 0U},
         {"one  ", 0U},
         {" \tone two", 2U},
         {" \t ", 3U},
+        {"\t日本語の行", 1U},
+        {"　全角", 0U},
         {std::string(core::emmet_abbreviation_limit + 5U, ' '),
          core::emmet_abbreviation_limit + 5U},
         {std::string(core::emmet_abbreviation_limit + 5U, ' ') + "x",

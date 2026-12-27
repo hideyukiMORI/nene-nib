@@ -186,7 +186,7 @@ void verify_windows_rows_have_a_vim_row()
 
 // INSERT の Ctrl+E は Windows の側に合わせた人だけの Emmet の展開で、問いの 9
 // つには数えない（D189・ #2507）。NORMAL と VISUAL は窓の送りのまま、INSERT
-// でもほかの鍵は変わらない。
+// でもほかのキーは変わらない。
 constexpr core::KeyChord control_e{true, false, core::OperationKey::e};
 
 void expect_control_e(core::VimMode mode, VimKeysChoice choice, bool expands)
@@ -226,7 +226,7 @@ void verify_insert_only_key()
     expect(others_stay, "no other key depends on INSERT");
 }
 
-// F1 の一覧の行の鍵。INSERT から開いた Windows の側の一覧だけが Ctrl+E を見せる。
+// F1 の一覧の行のキー。INSERT から開いた Windows の側の一覧だけが Ctrl+E を見せる。
 void verify_listed_emmet_key()
 {
     using core::ContextMenuMode;

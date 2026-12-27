@@ -338,7 +338,7 @@ void verify_insert_control_keys()
                    VimSpecialKey::control_y &&
                !vim_completion_control_key('Y', VimKeysChoice::windows, true, true).has_value(),
            "Ctrl+Y in INSERT is the engine key only on the Vim side");
-    // Ctrl+E（#2507）は、一覧が見えている間は engine の鍵、見えていなければ操作の表へ流れる。
+    // Ctrl+E（#2507）は、一覧が見えている間は engine のキー、見えていなければ操作の表へ流れる。
     for (const auto choice : {VimKeysChoice::ask, VimKeysChoice::vim, VimKeysChoice::windows})
     {
         expect(vim_completion_control_key('E', choice, true, true) == VimSpecialKey::control_e &&

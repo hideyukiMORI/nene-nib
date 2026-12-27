@@ -500,7 +500,7 @@ namespace
         const auto keys = context_menu_key(operation, mode.menu, mode.keys);
         return keys.empty() ? std::nullopt : std::optional{keys};
     }
-    // INSERT だけで効く鍵は、INSERT から開いた一覧にだけ見せる（D189）。
+    // INSERT だけで効くキーは、INSERT から開いた一覧にだけ見せる（D189）。
     const auto vim = mode.menu == ContextMenuMode::vim_insert ? VimMode::insert : VimMode::normal;
     const auto chord = shown_chord(operation, mode.edit, mode.keys, vim);
     return chord.has_value() ? key_chord_label(chord.value()) : std::string{};
