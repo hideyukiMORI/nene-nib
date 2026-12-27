@@ -443,6 +443,11 @@ void write_contents(EmmetOutput &out, const EmmetNode &node)
     if (node.text.has_value())
     {
         const std::string_view text = node.text.value();
+        if (text.empty() && node.children.empty())
+        {
+            ++out.blanks;
+            out.blank_at = out.text.size();
+        }
         write_inner(out, has_newline(text) || starts_with_block_tag(text),
                     [&out, text] { write_value(out, text); });
     }
@@ -566,6 +571,15 @@ std::size_t floor_of(const EmmetNode &node) noexcept
     return node.repeat > floor_cap / once ? floor_cap : std::min(once * node.repeat, floor_cap);
 }
 
+// 空の行を包んだときにキャレットが入る所（EmmetExpansion の blank・#2509・ADR 0201 の追補 2）。
+[[nodiscard]] std::optional<std::size_t> blank_place(const EmmetOutput &out)
+{
+    const auto wrapped = out.request.wrapped;
+    return out.blanks == 1 && wrapped.size() == 1 && wrapped.front().empty()
+               ? std::optional{out.blank_at}
+               : std::nullopt;
+}
+
 // 回る順の跳び先の列（番号の小さい順・最後は番号 0 の最後の場所）。最後の場所は上流の VS Code
 // （vscode-emmet-helper の addFinalTabStop）と同じで、最大の番号の跳び先が仮の値を持たなければ
 // それを最後の場所にし、持つなら本文の終わりに置く。上限を越えたなら空。
@@ -609,7 +623,9 @@ std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root
                     0,
                     0,
                     std::vector<LspSnippetStop>{},
-                    false};
+                    false,
+                    0,
+                    0};
     const Siblings items{root.children};
     for (std::size_t index = 0; index < items.size(); ++index)
     {
@@ -622,7 +638,8 @@ std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root
     std::vector<LspSnippetStop> stops = cycled_stops(out);
     if (out.jump_index == std::numeric_limits<std::size_t>::max())
     {
-        return EmmetExpansion{out.text, out.text.size(), out.text.size(), std::move(stops)};
+        return EmmetExpansion{out.text, out.text.size(), out.text.size(), std::move(stops),
+                              blank_place(out)};
     }
     return EmmetExpansion{out.text, out.jump_begin, out.jump_end, std::move(stops)};
 }

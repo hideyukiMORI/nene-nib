@@ -688,10 +688,9 @@ enum class UiMessage : std::uint16_t
     // 4）。
     notice_emmet_recording,
     // Emmet で包む（#2473・ADR 0201 の 2026-12-25 の追補）。入力行のプロンプトと、包めないときの 1
-    // 行 4 つ: 選択が無い・Vim の VISUAL でない・矩形・読めない省略記法か大きすぎる本文。
+    // 行 3 つ: 選んだ所に包む字が無い・矩形・読めない省略記法か大きすぎる本文。
     prompt_wrap_abbreviation,
     notice_wrap_selection,
-    notice_wrap_visual_only,
     notice_wrap_block,
     notice_wrap_unreadable,
     // 外で書き換わったファイル（#2166・ADR 0202 の決定 5・6）。保存の前の問い 2 つ（{0}

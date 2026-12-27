@@ -192,7 +192,7 @@ You can choose where `Tab` expands in the settings: turn off **Expand Emmet with
 
 ### Wrap the selection with an abbreviation
 
-*New in 1.5.0*: select some text and choose **Wrap with Emmet** from the `F1` list, and **Abbreviation to wrap with:** appears at the bottom of the window. Type an abbreviation and press `Enter`, and the selected text goes inside its tags. `Esc` changes nothing. One `Ctrl+Z` (`u` in Vim mode) brings the text back. It works in the same languages as expanding an abbreviation.
+*New in 1.5.0*: select some text and choose **Wrap with Emmet** from the `F1` list, and **Abbreviation to wrap with:** appears at the bottom of the window. Type an abbreviation and press `Enter`, and the selected text goes inside its tags. With nothing selected, the text of the line with the caret is wrapped and its indent stays (also in NORMAL and INSERT in Vim mode). `Esc` changes nothing. One `Ctrl+Z` (`u` in Vim mode) brings the text back. It works in the same languages as expanding an abbreviation.
 
 | Selected text | Abbreviation you type | Result |
 |---|---|---|
@@ -202,7 +202,7 @@ You can choose where `Tab` expands in the settings: turn off **Expand Emmet with
 | Three lines | `ul>li[title=$#]*>{$#}` | The line's text goes where `$#` is |
 | `www.example.com` | `a` | `<a href="http://www.example.com">www.example.com</a>` (`mailto:` for an email address) |
 
-The line breaks and the indent of the selected text are kept. In Vim mode, select in VISUAL or VISUAL LINE first; after wrapping you are back in NORMAL. A block selection (VISUAL BLOCK) cannot be wrapped, and nothing can be wrapped while a macro is being recorded.
+The line breaks and the indent of the selected text are kept. In Vim mode, wrapping a VISUAL or VISUAL LINE selection takes you back to NORMAL. A block selection (VISUAL BLOCK) cannot be wrapped, and nothing can be wrapped while a macro is being recorded.
 
 ## Close tags automatically
 

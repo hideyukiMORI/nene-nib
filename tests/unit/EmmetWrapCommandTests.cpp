@@ -1,6 +1,7 @@
 // scope `--emmet` の、操作「Emmet で包む」の controller の契約（#2473・#2321 の段 2d・ADR 0201 の
-// 2026-12-25 の追補）。選択の上で入力行「包む省略記法: 」を開き、Enter で 1
-// 回の編集で包む。Esc・読め ない省略記法・包めない選択・全面のプレビューの間は本文を変えない。
+// 2026-12-25 の追補と、選択なしで今の行を包む 2026-12-27 の追補 2）。入力行
+// 「包む省略記法: 」を開き、Enter で 1 回の編集で包む。Esc・読めない省略記法・包めない選択・全面の
+// プレビューの間は本文を変えない。
 #include "CancelCommand.hpp"
 #include "CaretMotion.hpp"
 #include "Column.hpp"
@@ -241,31 +242,156 @@ void verify_nothing_changes()
 // 包めない所では入力行を開かずに 1 行知らせる。
 void verify_wrap_refusals()
 {
-    Editing empty;
-    open_at(empty, html_path, "one\n");
-    expect(refused(empty, "包む文字を選択してから選んでください"), "an empty selection is refused");
+    Editing indent;
+    open_at(indent, html_path, "\tone\n");
+    select(indent, {1, 1}, {1, 2});
+    expect(refused(indent, "包む文字を選択してから選んでください"),
+           "a selection of the indent alone has nothing to wrap");
+    Editing unselected;
+    open_at(unselected, text_path, "one\n");
+    expect(refused(unselected, "この言語では Emmet の省略記法を展開できません"),
+           "without a selection the language is still checked");
     Editing plain;
     open_at(plain, text_path, "one\n");
     applied(plain.controller(), app::SelectAll{});
     expect(refused(plain, "この言語では Emmet の省略記法を展開できません"),
            "a language outside the table is refused");
-    using Row = std::tuple<std::string_view, std::string_view>;
-    constexpr std::array<Row, 4> rows{{
-        {"", "VISUAL モードで選んでください"},
-        {"d", "VISUAL モードで選んでください"},
-        {"i", "VISUAL モードで選んでください"},
-        {"<C-v>j", "矩形の選択は包めません"},
-    }};
-    for (const auto &[keys, message] : rows)
+    Editing block;
+    open_at(block, html_path, "one\ntwo\n");
+    applied(block.controller(), app::SelectEditMode{core::EditMode::vim});
+    vim_replay(block.controller(), "<C-v>j");
+    expect(refused(block, "矩形の選択は包めません") &&
+               vim_body(block.controller().frame()) == "one\ntwo\n",
+           "a block selection is not wrapped");
+}
+
+// 選択なし（#2509・D188）はキャレットの行の中身だけを包む。行頭の字下げと改行は残る。空の行は空の
+// タグ、空白だけの行も字下げを残して空のタグ（VS Code
+// は空白をタグの中に入れる）。キャレットがタグの中に あっても要素へは広げない（ここも VS Code
+// と違う）。改行の無い文書は CRLF。{本文・キャレット・省略記法・包んだ後}。
+using LineRow = std::tuple<std::string_view, Place, std::string_view, std::string_view>;
+constexpr std::array<LineRow, 12> line_rows{{
+    {"one\n\ttwo words\nthree\n", {2, 5}, "div", "one\n\t<div>two words</div>\nthree\n"},
+    {"one\n\ttwo\nthree\n", {2, 1}, "ul>li", "one\n\t<ul>\n\t\t<li>two</li>\n\t</ul>\nthree\n"},
+    {"  one\r\ntwo\r\n", {1, 3}, "ul>li*", "  <ul>\r\n  \t<li>one</li>\r\n  </ul>\r\ntwo\r\n"},
+    {"one  \n", {1, 1}, "b", "<b>one  </b>\n"},
+    {"one", {1, 4}, "b", "<b>one</b>"},
+    {"one\n\ntwo\n", {2, 1}, "div", "one\n<div></div>\ntwo\n"},
+    {"", {1, 1}, "ul>li", "<ul>\r\n\t<li></li>\r\n</ul>"},
+    {"\t\n", {1, 2}, "div", "\t<div></div>\n"},
+    {"  \r\none\r\n", {1, 1}, "p", "  <p></p>\r\none\r\n"},
+    {"\t\n", {1, 1}, "ul>li", "\t<ul>\n\t\t<li></li>\n\t</ul>\n"},
+    {"see www.x.com\n", {1, 1}, "p", "<p>see www.x.com</p>\n"},
+    {"<ul>\n\t<li>x</li>\n</ul>\n", {1, 2}, "div", "<div>\n\t<ul>\n</div>\n\t<li>x</li>\n</ul>\n"},
+}};
+
+void verify_line_wraps()
+{
+    for (const auto &[body, caret, abbreviation, expected] : line_rows)
     {
-        Editing vim;
-        open_at(vim, html_path, "one\ntwo\n");
-        applied(vim.controller(), app::SelectEditMode{core::EditMode::vim});
-        vim_replay(vim.controller(), keys);
-        expect(refused(vim, message) && vim_body(vim.controller().frame()) == "one\ntwo\n" &&
-                   !vim.controller().vim_state().pending.has_value(),
-               "Vim wraps only from VISUAL and VISUAL LINE");
+        Editing editing;
+        open_at(editing, html_path, body);
+        select(editing, caret, caret);
+        wrap(editing, abbreviation);
+        const std::string got = saved(editing);
+        if (got != expected)
+        {
+            std::cerr << abbreviation << "\n got: " << got << "\nwant: " << expected << '\n';
+        }
+        expect(got == expected, "without a selection the caret's line is wrapped");
+        applied(editing.controller(), app::HistoryAction{core::HistoryDirection::undo});
+        expect(saved(editing) == body, "one undo brings the line back");
     }
+}
+
+// 包む字の無い行で結果が空になる形（`li*`）は、VS Code と同じく本文を変えない。
+void verify_line_without_content()
+{
+    for (const std::string_view body : {"\n", "  \n"})
+    {
+        Editing editing;
+        open_at(editing, html_path, body);
+        wrap(editing, "li*");
+        expect(notice(editing) == "省略記法を読めないか、包んだ結果が大きすぎます" &&
+                   saved(editing) == body,
+               "a blank line is not replaced with nothing");
+    }
+}
+
+// 空の行と空白だけの行を包んだ後のキャレットは、開きタグと閉じタグの間（hide の決め・2026-12-27）。
+// Vim の NORMAL は字の上に乗るので閉じタグの `<` の上で、`i`
+// で中に打てる。中身のある行は終わりのまま。
+void verify_caret_after_blank_line()
+{
+    using Row = std::tuple<std::string_view, std::string_view, std::string_view>;
+    constexpr std::array<Row, 4> rows{{
+        {"\n", "div", "<div>x</div>\n"},
+        {"\t\n", "div", "\t<div>x</div>\n"},
+        {"\t\n", "ul>li", "\t<ul>\n\t\t<li>x</li>\n\t</ul>\n"},
+        {"one\n", "div", "<div>one</div>x\n"},
+    }};
+    for (const auto &[body, abbreviation, expected] : rows)
+    {
+        Editing editing;
+        open_at(editing, html_path, body);
+        wrap(editing, abbreviation);
+        applied(editing.controller(), app::InsertText{"x"});
+        expect(saved(editing) == expected, "the caret goes between the empty tags");
+    }
+    for (const std::string_view keys : {"", "A"})
+    {
+        Editing editing;
+        open_at(editing, html_path, "\t\n");
+        auto &controller = editing.controller();
+        applied(controller, app::SelectEditMode{core::EditMode::vim});
+        vim_replay(controller, keys);
+        wrap(editing, "div");
+        expect(controller.frame().caret.position.column.value == 7U,
+               "Vim's caret is on the < of the closing tag");
+        vim_replay(controller, keys.empty() ? "ix<Esc>" : "x<Esc>");
+        expect(saved(editing) == "\t<div>x</div>\n", "Vim types between the empty tags");
+        vim_replay(controller, "uu");
+        expect(saved(editing) == "\t\n", "undo brings the blank line back");
+    }
+}
+
+// Vim の NORMAL と INSERT も今の行。NORMAL は NORMAL のまま（`d` の待ちは取り消す）、INSERT は
+// INSERT のまま最初の跳び先で打てる。`u` 1 回で戻る。
+void verify_vim_line_wraps()
+{
+    for (const std::string_view keys : {"jw", "jd", "j3"})
+    {
+        Editing editing;
+        open_at(editing, html_path, "one\n\ttwo x\n");
+        applied(editing.controller(), app::SelectEditMode{core::EditMode::vim});
+        vim_replay(editing.controller(), keys);
+        wrap(editing, "a");
+        const auto &vim = editing.controller().vim_state();
+        expect(saved(editing) == "one\n\t<a href=\"\">two x</a>\n" &&
+                   vim.mode == core::VimMode::normal && !vim.pending.has_value() &&
+                   !vim.count.has_value(),
+               "NORMAL wraps the caret's line and stays in NORMAL");
+        vim_replay(editing.controller(), "u");
+        expect(saved(editing) == "one\n\ttwo x\n", "one u brings the line back");
+    }
+    Editing typing;
+    open_at(typing, html_path, "one\n\ttwo\n");
+    applied(typing.controller(), app::SelectEditMode{core::EditMode::vim});
+    vim_replay(typing.controller(), "jA");
+    wrap(typing, "p[title]");
+    expect(typing.controller().vim_state().mode == core::VimMode::insert, "INSERT stays INSERT");
+    vim_replay(typing.controller(), "x<Esc>");
+    expect(saved(typing) == "one\n\t<p title=\"x\">two</p>\n",
+           "INSERT wraps the caret's line and types at the first stop");
+    vim_replay(typing.controller(), "uu");
+    expect(saved(typing) == "one\n\ttwo\n", "undo brings the line back after the typed text");
+    Editing typed;
+    open_at(typed, html_path, "one\n");
+    applied(typed.controller(), app::SelectEditMode{core::EditMode::vim});
+    vim_replay(typed.controller(), "A two");
+    wrap(typed, "b");
+    vim_replay(typed.controller(), "<Esc>u");
+    expect(saved(typed) == "one two\n", "one u takes back the tags and keeps the typed text");
 }
 
 // マクロの録画中は `Ctrl+Y ,` と同じく 1 行知らせて断る（録った鍵の再生と食い違わない・#2479 のレ
@@ -281,7 +407,10 @@ void verify_wrap_while_recording()
                controller.vim_state().mode == core::VimMode::visual &&
                controller.vim_state().macro_recording.has_value(),
            "wrapping is refused while a macro is recorded");
-    vim_replay(controller, "q");
+    vim_replay(controller, "<Esc>");
+    expect(refused(editing, "マクロの記録中は Emmet の省略記法を展開しません"),
+           "wrapping the line in NORMAL is refused too");
+    vim_replay(controller, "0veq");
     wrap(editing, "b");
     expect(saved(editing) == "<b>one</b>\n", "the same selection wraps after the recording");
 }
@@ -311,6 +440,10 @@ void verify_emmet_wrap_command()
 {
     verify_ordinary_wraps();
     verify_vim_wraps();
+    verify_line_wraps();
+    verify_line_without_content();
+    verify_caret_after_blank_line();
+    verify_vim_line_wraps();
     verify_caret_after_wrap();
     verify_nothing_changes();
     verify_wrap_refusals();

@@ -267,7 +267,8 @@ inline constexpr UiTextColumn ui_texts_english{{
      "home folder when you save)"},
     {UiMessage::operation_wrap_abbreviation_name, "Wrap with Emmet"},
     {UiMessage::operation_wrap_abbreviation_description,
-     "Wrap the selection in the tags of the abbreviation you type (such as ul>li*)"},
+     "Wrap the selection, or the current line, in the tags of the abbreviation you type (such as "
+     "ul>li*)"},
     {UiMessage::app_error_window_class, "Could not register the window class."},
     {UiMessage::app_error_window_create, "Could not create the window."},
     {UiMessage::app_error_rendering_start, "Could not start drawing with Direct2D."},
@@ -766,7 +767,6 @@ inline constexpr UiTextColumn ui_texts_english{{
      "Emmet abbreviations are not expanded while recording a macro"},
     {UiMessage::prompt_wrap_abbreviation, "Abbreviation to wrap with: "},
     {UiMessage::notice_wrap_selection, "Select the text to wrap first"},
-    {UiMessage::notice_wrap_visual_only, "Choose it in VISUAL mode"},
     {UiMessage::notice_wrap_block, "A block selection cannot be wrapped"},
     {UiMessage::notice_wrap_unreadable,
      "The abbreviation cannot be read, or the result is too large"},

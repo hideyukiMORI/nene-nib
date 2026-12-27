@@ -38,6 +38,7 @@
 #include "LineEnding.hpp"
 #include "LineNumber.hpp"
 #include "LspLanguageId.hpp"
+#include "LspSnippetStop.hpp"
 #include "MarkupPlace.hpp"
 #include "OrdinaryCharacterBoundary.hpp"
 #include "OrdinaryWordBoundary.hpp"
@@ -403,7 +404,20 @@ wrapped_expansion(const EditorState &state, core::OffsetRange range, std::string
     const std::string unit = core::vim_indent_text(core::vim_shift_columns(indent), indent);
     auto expansion = core::emmet_expanded(core::EmmetRequest{
         abbreviation, syntax.value(), unit, base, core::newline_of(state.line_ending()), lines});
-    return expansion.has_value() ? std::optional{std::move(expansion).value()} : std::nullopt;
+    if (!expansion.has_value())
+    {
+        return std::nullopt;
+    }
+    core::EmmetExpansion wrapped = std::move(expansion).value();
+    // 空の行は空の要素の中へ（#2509）。選択は空にならないので blank を持たない。
+    if (wrapped.blank.has_value())
+    {
+        const std::size_t inside = wrapped.blank.value();
+        wrapped.jump_begin = inside;
+        wrapped.jump_end = inside;
+        wrapped.stops = {core::LspSnippetStop{0, inside, inside, 0}};
+    }
+    return wrapped;
 }
 
 // F1・Ctrl+E・`Ctrl+Y ,` の切り出し。窓の頭まで続く列（窓より長いかもしれない）は断る。
@@ -1650,22 +1664,23 @@ void EditorController::expand_emmet(core::OffsetRange range, const core::EmmetEx
 
 std::optional<core::OffsetRange> EditorController::wrapped_range() const
 {
-    return core::emmet_wrap_range(state_.text(), highlighted_range());
+    return wraps_line()
+               ? std::optional{core::emmet_wrap_line(state_.text(), state_.selection().caret)}
+               : core::emmet_wrap_range(state_.text(), highlighted_range());
+}
+
+bool EditorController::wraps_line() const noexcept
+{
+    return state_.mode() == core::EditMode::vim ? !core::is_visual_mode(state_.vim().mode)
+                                                : !core::has_selection(state_.selection());
 }
 
 std::optional<core::UiMessage> EditorController::wrap_refusal() const
 {
     const bool vim = state_.mode() == core::EditMode::vim;
-    switch (vim ? state_.vim().mode : core::VimMode::visual)
+    if (vim && state_.vim().mode == core::VimMode::visual_block)
     {
-    case core::VimMode::normal:
-    case core::VimMode::insert:
-        return core::UiMessage::notice_wrap_visual_only;
-    case core::VimMode::visual_block:
         return core::UiMessage::notice_wrap_block;
-    case core::VimMode::visual:
-    case core::VimMode::visual_line:
-        break;
     }
     // 包みは engine を通らず録画に載らないので、`Ctrl+Y ,` と同じく録画中は断る。
     if (vim && state_.vim().macro_recording.has_value())
@@ -1697,22 +1712,20 @@ void EditorController::accept(const WrapAbbreviation &)
         return;
     }
     const auto refusal = wrap_refusal();
-    if (!refusal.has_value())
-    {
-        state_ = state_.with_command_input(core::SearchLine::opened_wrap_abbreviation());
-        return;
-    }
-    // NORMAL の待ちの途中なら、展開と同じく Esc の道で待ちを取り消す。
+    // NORMAL の待ちの途中なら、包めても包めなくても、展開と同じく Esc の道で待ちを取り消す。
     if (state_.mode() == core::EditMode::vim && state_.vim().mode == core::VimMode::normal &&
         vim_waiting(state_.vim()))
     {
         static_cast<void>(step_vim(core::VimKey{core::VimSpecialKey::escape}));
     }
-    state_ = state_.with_command_message(ui_notice(refusal.value()));
+    state_ = refusal.has_value()
+                 ? state_.with_command_message(ui_notice(refusal.value()))
+                 : state_.with_command_input(core::SearchLine::opened_wrap_abbreviation());
 }
 
 // 選択は入力行を開いた後に動きうるので、断る理由と区間は今の状態から引き直す。Vim は VISUAL を
 // NORMAL に戻して（溜めた鍵と回数も捨てる）、穴埋めを始めずに最初の跳び先へ移る。
+// INSERT は通常モードと同じく跳び先を巡る（F1 の展開と同じ）。
 void EditorController::submit_wrap_abbreviation(const core::SearchLine &line)
 {
     const std::string typed(line.text());
@@ -1735,12 +1748,13 @@ void EditorController::submit_wrap_abbreviation(const core::SearchLine &line)
     const std::string_view abbreviation =
         std::string_view{typed}.substr(head, typed.find_last_not_of(" \t") + 1 - head);
     const auto expansion = wrapped_expansion(state_, range.value(), abbreviation);
-    if (!expansion.has_value())
+    // 包む字の無い行の `li*` は結果が空になる。行を消さずに断る（VS Code も本文を変えない）。
+    if (!expansion.has_value() || (wraps_line() && expansion.value().text.empty()))
     {
         state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_wrap_unreadable));
         return;
     }
-    if (state_.mode() == core::EditMode::ordinary)
+    if (state_.mode() == core::EditMode::ordinary || state_.vim().mode == core::VimMode::insert)
     {
         expand_emmet(range.value(), expansion.value());
         return;
