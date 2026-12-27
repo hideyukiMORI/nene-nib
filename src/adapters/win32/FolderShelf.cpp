@@ -29,8 +29,17 @@ std::size_t FolderShelf::entry_limit() const noexcept
 
 void FolderShelf::bind(std::function<void()> arrived)
 {
-    const std::scoped_lock lock(mutex_);
-    arrived_ = std::move(arrived);
+    bool waiting = false;
+    {
+        const std::scoped_lock lock(mutex_);
+        arrived_ = arrived;
+        waiting = !batches_.empty();
+    }
+    // 結ぶ前に届いていた結果は、結んだときに知らせる（起動の箱で止まっている間に仕事が済む・#2514）。
+    if (waiting && arrived)
+    {
+        arrived();
+    }
 }
 
 std::uint64_t FolderShelf::renew()

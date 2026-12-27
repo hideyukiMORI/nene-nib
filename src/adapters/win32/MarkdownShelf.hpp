@@ -22,6 +22,7 @@ class MarkdownShelf final
   public:
     MarkdownShelf() = default;
 
+    // 結ぶ前に届いていた結果があれば、結んだときに 1 回知らせる（ロックの外で・#2514）。
     void bind(std::function<void()> arrived);
     // 新しい要求の券を今の券にする。前の券の解析は次の問いで打ち切る。
     void renew(std::uint64_t ticket) noexcept;

@@ -23,6 +23,7 @@ class AutosaveShelf final
   public:
     AutosaveShelf();
 
+    // 結ぶ前に届いていた結果があれば、結んだときに 1 回知らせる（ロックの外で・#2514）。
     void bind(std::function<void()> finished);
     // 閉じる前なら頼まれた数を 1 増やして true（store と discard が仕事を載せる前に呼ぶ）。
     // true だった仕事は、走っても走らなくても最後に settle を 1 回呼ぶ。

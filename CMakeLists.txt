@@ -505,6 +505,15 @@ nenenib_link(nib_snippet_adapter_tests nenenib_adapters)
 add_test(NAME nib_adapters_snippets COMMAND nib_snippet_adapter_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(nib_adapters_snippets PROPERTIES TIMEOUT 60)
 
+# Issue #2514: 裏の仕事の結果を置く棚が、合図を結ぶ前に届いた結果を結んだときに 1 回知らせることを棚ごとに
+# 試す。名前は nib_adapters で始め、`ctest -R nib_adapters` に入る。
+nenenib_target(nib_shelf_bind_tests adapter_tests EXECUTABLE tests/adapters/ShelfBindTests.cpp)
+nenenib_link(nib_shelf_bind_tests nenenib_core)
+nenenib_link(nib_shelf_bind_tests nenenib_application)
+nenenib_link(nib_shelf_bind_tests nenenib_adapters)
+add_test(NAME nib_adapters_shelf_bind COMMAND nib_shelf_bind_tests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(nib_adapters_shelf_bind PROPERTIES TIMEOUT 60)
+
 # 製品と試験の exe に埋める音（#2515・ADR 0211）。rc の依存の走査は RCDATA のファイルを拾わないので、
 # 差し替えたら rc を作り直すよう名指しする。ファイルの過不足とバイト列は CNF-018 が見る。
 file(GLOB NENENIB_TYPING_SOUNDS CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/adapters/win32/sounds/*.wav")

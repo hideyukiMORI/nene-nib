@@ -17,6 +17,7 @@ namespace nenenib::adapters::win32
 class ProjectSearchShelf final
 {
   public:
+    // 結ぶ前に届いていた結果があれば、結んだときに 1 回知らせる（ロックの外で・#2514）。
     void bind(std::function<void()> arrived);
     // 券 ticket の新しい要求の世代を返す。前の世代の歩きは以後 batch を出さない。
     [[nodiscard]] std::uint64_t renew(std::uint64_t ticket);
