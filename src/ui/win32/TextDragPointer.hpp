@@ -34,7 +34,7 @@ namespace nenenib::ui::win32
 // タブの帯とステータスバーの矩形（描画と同じ core の配置から引く・順は問わない）。
 using WindowBars = std::array<core::LayoutRect, 2>;
 
-// 点がタブの帯かステータスバーの上か。掴んだ文字を落とせず、自動の送りもしない（#2259）。窓の外は偽。
+// 点がタブの帯かステータスバーの上か。掴んだ文字を落とせない（#2259）。窓の外は偽。
 [[nodiscard]] inline bool over_window_bars(const WindowBars &bars, POINT point) noexcept
 {
     return std::ranges::any_of(bars, [&point](const core::LayoutRect &bar)
@@ -42,7 +42,8 @@ using WindowBars = std::array<core::LayoutRect, 2>;
 }
 
 // 落とす点（client の座標）。もう 1 つの枠と、操作中の枠の横の外（面・エクスプローラー）は値なし
-// （段 2 まではそこへ落とさない・仮の決め 7）。タブの帯とステータスバーの上も値なし（#2259）。
+// （段 2 まではそこへ落とさない・仮の決め 7）。タブの帯とステータスバーの上も値なし
+// （自動の送りは続くが印は消える・#2259）。
 // ほかの縦の外（窓の外・枠の境界・Zen の空き）は枠の端の画素へ丸め、窓の端の自動の送りの間も印を
 // 出してそこへ落とせる（選択のドラッグと同じ・レビュー m3）。
 [[nodiscard]] inline std::optional<POINT> text_drop_inside(const core::PaneLayouts &panes,

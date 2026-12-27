@@ -214,23 +214,14 @@ void EditorWindow::drag_selection(LPARAM data)
     extend_text(point);
 }
 
-// 文字を掴んでいて自動の送りを止める所か。掴みかけの間と、落とせない帯（タブの帯・ステータスバー）の
-// 上（#2259）。掴んでいない選択のドラッグは偽。
-bool EditorWindow::rests_text_drag() const
-{
-    const auto grabbing = controller_.text_drag_phase();
-    return grabbing.has_value() && (grabbing == application::TextDragPhase::held ||
-                                    over_window_bars(window_bars(), selection_point_));
-}
-
 void EditorWindow::scroll_selection()
 {
-    // 掴んだ後は選択と同じ送りの 1 本（#1903・#2186 の段 1）。
-    if (!selecting_ || rests_text_drag())
+    // 掴みかけの間は送らない（掴んだ後は選択と同じ送りの 1 本・#1903・#2186 の段 1）。
+    const auto grabbing = controller_.text_drag_phase();
+    if (!selecting_ || grabbing == application::TextDragPhase::held)
     {
         return;
     }
-    const auto grabbing = controller_.text_drag_phase();
     const auto point = selection_point_;
     // ドラッグの選択は操作中の枠だけ（ADR 0148 の決定 11）。
     const auto body = active_body(controller_.delivery().settings);

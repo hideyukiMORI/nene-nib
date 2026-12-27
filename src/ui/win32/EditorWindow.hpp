@@ -340,7 +340,6 @@ class EditorWindow final
     void drag_text(POINT point);
     [[nodiscard]] bool drop_text(LPARAM data);
     [[nodiscard]] WindowBars window_bars() const;
-    [[nodiscard]] bool rests_text_drag() const;
     [[nodiscard]] std::optional<application::PointText> drop_point(POINT point) const;
     [[nodiscard]] bool keeps_text_drag(WPARAM word, LPARAM data);
     [[nodiscard]] bool take_text_drag_escape(LPARAM data);
