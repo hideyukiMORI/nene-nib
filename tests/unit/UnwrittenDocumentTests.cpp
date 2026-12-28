@@ -8,14 +8,19 @@
 #include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
+#include "EditorFeature.hpp"
 #include "EditorFrame.hpp"
+#include "EditorSettings.hpp"
 #include "EditorState.hpp"
 #include "EndSession.hpp"
+#include "FeatureCosts.hpp"
 #include "FileFailure.hpp"
 #include "FileHistory.hpp"
 #include "FilePath.hpp"
 #include "FileStamp.hpp"
 #include "FileWriteMode.hpp"
+#include "GiantLine.hpp"
+#include "IndentGuides.hpp"
 #include "InsertText.hpp"
 #include "NewTab.hpp"
 #include "OpenCustomization.hpp"
@@ -31,12 +36,16 @@
 #include "Session.hpp"
 #include "SessionEnd.hpp"
 #include "SessionTab.hpp"
+#include "SettleRecentTab.hpp"
 #include "SplitLayout.hpp"
 #include "SwitchTab.hpp"
+#include "TabStep.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 #include "TextEncoding.hpp"
 #include "VimTestSupport.hpp"
+#include "VisibleLines.hpp"
+#include "WalkRecentTab.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -466,6 +475,44 @@ void verify_landing_reads()
            "a file that cannot be read on landing is told in one line");
 }
 
+// 着地で読んだ文書にも、普通に開いたときの仕上げ（段の幅の推し当て・巨大な行の問い）が付く
+// （2 回目のレビュー m1）。
+void verify_landing_finishes_like_opening()
+{
+    Editing guided(SettingsReading{core::feature_set(core::default_editor_settings(),
+                                                     core::EditorFeature::indent_guides, true)});
+    applied(guided.controller(), app::VisibleLines{10});
+    leave_then_create(guided, false);
+    guided.files().hold_at(std::string(new_path), Bytes{"a\n  b\n    c\n  d\n"});
+    const auto stepped = guided.controller().apply_frame(app::OpenDocument{path_of(new_path)});
+    const auto line = std::ranges::find_if(stepped.lines, [](const app::LineView &shown)
+                                           { return shown.indent_guides.has_value(); });
+    expect(line != stepped.lines.end() &&
+               line->indent_guides.value_or(app::IndentGuides{0, 0, 0}).step == 2,
+           "the text read on landing guesses its indent unit");
+    Editing giant;
+    leave_then_create(giant, false);
+    giant.files().hold_at(std::string(new_path),
+                          Bytes{std::string(core::giant_line_threshold + 1, 'x')});
+    expect(giant.controller().apply(app::OpenDocument{path_of(new_path)}).display_question,
+           "a giant line read on landing raises the grid question");
+}
+
+// 外のファイルが 0 バイトなら、戻す物が無いので知らせず `agreed` へ移すだけ（同 n4）。
+void verify_landing_on_empty_file()
+{
+    Editing editing;
+    leave_then_create(editing, false);
+    constexpr app::FileStamp empty_stamp{0, 600};
+    create_outside(editing, "");
+    editing.files().hold_stamp(std::string(new_path), empty_stamp);
+    editing.reads().stamp_at(std::string(new_path), empty_stamp);
+    const auto landed = editing.controller().apply_frame(app::OpenDocument{path_of(new_path)});
+    expect(landed.active_tab == 1 && notice(landed) == "none" &&
+               active_disk(editing) == app::DiskState::agreed,
+           "landing on an empty file agrees with the disk and says nothing");
+}
+
 // 打った後なら本文に触れず 1 行知らせる。無いままなら何も言わない。
 void verify_landing_keeps_typed()
 {
@@ -513,6 +560,11 @@ void verify_switching_reads_nothing()
         {
             applied(controller, app::SwitchTab{1});
         }
+        applied(controller, app::SwitchTab{0});
+        const auto walked = controller.apply_frame(app::WalkRecentTab{core::TabStep::next});
+        expect(walked.active_tab == 1 && vim_body(walked).empty(),
+               "Ctrl+Tab shows the tab without reading it");
+        applied(controller, app::SettleRecentTab{});
         applied(controller, app::SwitchTab{0});
         static_cast<void>(run_ex(controller, "tabnext"));
         const auto shown = controller.frame();
@@ -576,6 +628,8 @@ void verify_unwritten_document_contracts()
     verify_customization_template();
     verify_trashed_folder();
     verify_landing_reads();
+    verify_landing_finishes_like_opening();
+    verify_landing_on_empty_file();
     verify_landing_keeps_typed();
     verify_switching_reads_nothing();
     verify_split_opens_existing();

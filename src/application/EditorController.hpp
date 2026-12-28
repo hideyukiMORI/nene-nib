@@ -920,6 +920,9 @@ class EditorController final
     // （未変更のとき）か 1 行知らせる（打った後）。無いままなら何もしない（ADR 0056 の 2026-12-28
     // の 追補の決定 10）。ただの切り替えはここを通らず、ファイルに触れない。
     void settle_unwritten_landing(AutosaveId landed);
+    // 着地で読んだ本文を読み直しの 1 本で当て、普通に開いたときと同じ仕上げ（段の幅の推し当て
+    // guessed_unit_of と巨大な行の問い ask_display）を付ける。
+    void adopt_landing(OpenedDocument opened);
     // 木の `a` で作った 0 バイトのファイルと同じ名前の、まだ書いていない文書を、作ったファイルに
     // 合わせる（同じ追補の決定 11）。
     void agree_created_file(const core::FilePath &path);

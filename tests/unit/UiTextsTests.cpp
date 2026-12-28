@@ -120,7 +120,7 @@ void verify_columns()
     }
     expect(core::ui_message_count == 760, message_tally);
     expect(placed == 137,
-           "136 messages take placeholders (T1a 26, the search progress 3, the "
+           "137 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
@@ -133,7 +133,7 @@ void verify_columns()
            "notices #2202, 15 nibrc problems #2326, 4 set table #2336, the zen line and count 2 "
            "#2322, the completion note 1 #2337, 4 nibrc startup notices #2373, same file 1 #2352, "
            "6 nibrc save notices #2472, 2 nibrc line notices #2483, "
-           "the ignored IME 1 #2476)");
+           "the ignored IME 1 #2476, created outside 1 #2251)");
 }
 
 // 言語ごとの列を、その言語で読む。

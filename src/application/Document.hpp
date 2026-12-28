@@ -196,7 +196,8 @@ struct Document
 
 // 段の幅の推し当ての入口（ADR 0193 の決定 7 と 2026-11-23 の追補）。名前のある文書だけが本文の
 // 先頭から推し当て、名前の無い文書は値なし（設定の indent_guide_width）。呼ぶのは開く道の
-// opened_record と、自動退避から戻す道（restored_bundle）の 2 か所で、推し当ての規則はここの 1 本
+// opened_record と、自動退避から戻す道（restored_bundle）と、まだ書いていないタブへの着地の読み
+// （adopt_landing・#2251）の 3 か所で、推し当ての規則はここの 1 本
 // （機能のオン・オフに依らず毎回・先頭の 64 KiB の 1 回の歩き）。
 [[nodiscard]] inline std::optional<core::IndentUnit>
 guessed_unit_of(const std::optional<core::FilePath> &path, const core::TextBuffer &text)

@@ -256,6 +256,29 @@ void verify_new_file_over_unwritten()
     }
 }
 
+// 作った直後の印が 0 バイトでなければ、間に外の道具が書いた物なので合わせない。次の `:w` は聞く。
+void verify_new_file_written_in_between()
+{
+    Editing editing(shown_at(project));
+    editing.files().hold_folder("C:\\proj");
+    static_cast<void>(run_ex(editing.controller(), "tabe C:\\proj\\a.txt"));
+    applied(editing.controller(), app::InsertText{"mine"});
+    loaded_project(editing);
+    select_row(editing, 1);
+    static_cast<void>(key(editing, ExplorerKeyKind::a));
+    static_cast<void>(typed(editing, "a.txt"));
+    editing.files().hold_at("C:\\proj\\a.txt", Bytes{"theirs"});
+    editing.files().hold_stamp("C:\\proj\\a.txt", app::FileStamp{6, 500});
+    const auto made = entered(editing);
+    expect(made.tabs.at(made.active_tab).disk == app::DiskState::unwritten &&
+               vim_body(made) == "mine",
+           "a file already written by another tool is not taken as the one made here");
+    static_cast<void>(run_ex(editing.controller(), "w"));
+    expect(editing.files().writes() == 0 &&
+               editing.controller().delivery().outside_question.has_value(),
+           "the next save asks about it");
+}
+
 // 面のクリックが、外で後から出来たファイルの未変更のタブへ着地したら読む（レビュー m1）。
 void verify_click_over_unwritten()
 {
@@ -1200,6 +1223,7 @@ void verify_explorer_files_contracts()
 {
     verify_new_file();
     verify_new_file_over_unwritten();
+    verify_new_file_written_in_between();
     verify_click_over_unwritten();
     verify_new_folder();
     verify_rename();

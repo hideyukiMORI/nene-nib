@@ -7,6 +7,7 @@
 
 #include "AutosaveId.hpp"
 #include "DiskState.hpp"
+#include "DisplayInquiry.hpp"
 #include "Document.hpp"
 #include "DocumentByteLimit.hpp"
 #include "DocumentReadFinished.hpp"
@@ -254,6 +255,24 @@ void EditorController::empty_unwritten(const core::FilePath &path)
     state_ = state_.with_document(std::move(emptied)).with_command_message(new_file_line(path));
 }
 
+void EditorController::adopt_landing(OpenedDocument opened)
+{
+    const bool empty = opened.text.size_bytes() == 0;
+    const auto told = state_.command_message();
+    state_ = state_.with_composition(std::nullopt);
+    reload_from(std::move(opened));
+    if (empty)
+    {
+        // 戻す物が無いので、読み直しの知らせは出さない。
+        state_ = state_.with_command_message(told);
+    }
+    Document document = state_.document();
+    document.indent_unit = guessed_unit_of(document.path, state_.text());
+    state_ =
+        state_.with_document(std::move(document)).with_display_inquiry(DisplayInquiry::unjudged);
+    ask_display();
+}
+
 void EditorController::settle_unwritten_landing(AutosaveId landed)
 {
     const Document &document = state_.document();
@@ -280,8 +299,7 @@ void EditorController::settle_unwritten_landing(AutosaveId landed)
     }
     if (read.value().has_value())
     {
-        state_ = state_.with_composition(std::nullopt);
-        reload_from(std::move(read.value()).value());
+        adopt_landing(std::move(read.value()).value());
         return;
     }
     if (read.value().error() != FileFailure::not_found)
