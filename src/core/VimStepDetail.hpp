@@ -5,6 +5,7 @@
 #include "EasyMotionKind.hpp"
 #include "ExLinesRequest.hpp"
 #include "ExRange.hpp"
+#include "ExRangeWalk.hpp"
 #include "ExReadRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "LanguageQueryKind.hpp"
@@ -168,10 +169,10 @@ using ExLineSpan = std::pair<std::size_t, std::size_t>;
 // 選択だけを selection に替えた view。選択は借用の欄なので、selection は返した view
 // より長く生きる。
 [[nodiscard]] VimEditorView view_selecting(const VimEditorView &view, const Selection &selection);
-// 検索か `;` を含む範囲（ex_range_walks）を歩いて、番地ごとの行と、直前の検索・カーソルの変化を値で
+// 範囲を番地の種類（walk.kind）で歩いて、番地ごとの行と、直前の検索・カーソルの変化を値で
 // 返す（ADR 0168 の追補・#2084 #2343・VimStepExLocation.cpp）。状態は書かない。
 [[nodiscard]] VimExLocation ex_range_located(const VimState &state, const VimEditorView &view,
-                                             const ExRange &range);
+                                             const ExRangeWalk &walk);
 // 歩いた答えの検索を書いた状態。
 [[nodiscard]] VimState ex_location_remembered(const VimState &state, const VimExLocation &located);
 // 歩いた後のカーソル（`;` が動かしていなければ view のキャレット）。
@@ -183,12 +184,13 @@ using ExLineSpan = std::pair<std::size_t, std::size_t>;
 [[nodiscard]] VimStep ex_located_operation(const VimState &state, const VimEditorView &view,
                                            const VimCommandMotion &motion, const ExRange &range);
 // 範囲を歩いてから、解いた範囲と `;` の後のカーソルで命令 run(状態, view, 範囲) を流す 1 本。歩く
-// 途中の失敗は命令を流さずに報せる。呼ぶのは ex_range_walks が真の範囲だけ。
+// 途中の失敗は命令を流さずに報せる。歩く番地の無い範囲（ex_range_walks が偽）は、状態を変えずに
+// 行の番号へ替わるだけ。
 template <typename Run>
 [[nodiscard]] VimStep ex_located_step(const VimState &state, const VimEditorView &view,
-                                      const ExRange &range, const Run &run)
+                                      const ExRangeWalk &walk, const Run &run)
 {
-    const VimExLocation located = ex_range_located(state, view, range);
+    const VimExLocation located = ex_range_located(state, view, walk);
     const VimState next = ex_location_remembered(state, located);
     if (located.failure.has_value())
     {
@@ -199,6 +201,13 @@ template <typename Run>
                                 ? collapsed_at(ex_location_caret(view, located))
                                 : view.selection;
     return ex_location_noted(run(next, view_selecting(view, moved), located.range), view, located);
+}
+// 番地が行の命令（`:go` のほか全部）。
+template <typename Run>
+[[nodiscard]] VimStep ex_located_step(const VimState &state, const VimEditorView &view,
+                                      const ExRange &range, const Run &run)
+{
+    return ex_located_step(state, view, ExRangeWalk{range, ExAddressKind::lines}, run);
 }
 // 範囲を行に解く 1 本（Vim の do_one_cmd の後半）。範囲が無ければキャレットの行。逆向きは E493、
 // 本文の外は E16、マークが無ければ E20。
@@ -214,7 +223,7 @@ ex_lines_resolved_from_zero(const VimEditorView &view, const std::optional<ExRan
 [[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
 ex_line_resolved(const VimEditorView &view, const ExRange &range);
 // 行でない数の番地（`:go` の ADDR_OTHER・#2320）。最後の番地の数を本文の行数で止めずに返す。負は
-// E16、逆向きは E493、マークが無ければ E20。
+// E16、逆向きは E493。マークと検索は歩きが先に断る（ExAddressKind::numbers）。
 [[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
 ex_count_resolved(const VimEditorView &view, const ExRange &range);
 // Ex の命令の後の状態（鍵を食べ終えた NORMAL・`.`
@@ -267,8 +276,6 @@ ex_address_base(const VimEditorView &view, const ExAddress &address, std::size_t
 [[nodiscard]] VimStep global_line_marked(const VimState &state, const VimEditorView &view,
                                          const ExLinesRequest &request,
                                          std::span<const std::size_t> marked);
-// マークか検索の番地を持つか。`:go` の番地は行でない数（ADDR_OTHER）なので、探さずに E16 で断る。
-[[nodiscard]] bool ex_names_lines(const ExRange &range) noexcept;
 [[nodiscard]] VimStep ex_byte_reached(const VimState &state, const VimEditorView &view,
                                       const ExLinesRequest &request);
 // `:ce` `:le` `:ri` の範囲の行と `:g` の当たった行（#2320・VimStepAlign.cpp）。

@@ -92,6 +92,20 @@ void verify_input_line_refusals()
 }
 
 // マクロの中の `:` の確定も同じ確定の道なので鳴る（ADR 0153 の結果）。`:` の入力は録られないので、
+// 範囲を歩けずに断った行も 1 回だけ鳴る（#2343）。
+void verify_refused_range_refusals()
+{
+    Editing editing;
+    prepare_vim(editing);
+    auto &controller = editing.controller();
+    vim_replay(controller, ":/zz/foo<CR>");
+    expect(notice(controller.frame()).starts_with("E486") && editing.bell().rings() == 1,
+           "a refused line whose range search fails (E486) rings once");
+    vim_replay(controller, ":/zz/noh<CR>");
+    expect(notice(controller.frame()).starts_with("E481") && editing.bell().rings() == 2,
+           "a line address before a command without a range (E481) rings once");
+}
+
 // `:let @a = ":nosuch<CR>"` に当たる意図でレジスタに置いてから再生する。
 void verify_replayed_refusals()
 {
@@ -199,6 +213,7 @@ void verify_bell_contracts()
     verify_replayed_refusals();
     verify_inconsistent_layout_is_quiet();
     verify_input_line_refusals();
+    verify_refused_range_refusals();
     verify_write_refusals();
     verify_file_refusals();
 }

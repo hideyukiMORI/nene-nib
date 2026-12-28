@@ -1,6 +1,7 @@
 #include "ExSplitCommand.hpp"
 
 #include "DisplayText.hpp"
+#include "ExCommandAddress.hpp"
 #include "ExDocumentPath.hpp"
 #include "ExFailure.hpp"
 #include "ExWindowCommand.hpp"
@@ -24,6 +25,8 @@ constexpr std::array<ExWindowName, 5> split_names{{{"split", 2, ExWindowCommand:
                                                    {"new", 3, ExWindowCommand::new_horizontal},
                                                    {"vnew", 3, ExWindowCommand::new_vertical},
                                                    {"close", 3, ExWindowCommand::close}}};
+static_assert(addresses_listed(split_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 using ExSplitResult = std::expected<ExResult, ExEvaluationFailure>;
 

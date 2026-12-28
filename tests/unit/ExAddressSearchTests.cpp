@@ -140,6 +140,71 @@ void verify_search_address_notices()
         "nowrapscan names the end it stopped at");
 }
 
+// 断られた行も先に範囲を歩く（#2343・報せの順は本物の Vim で測った）。キャレットの正本は fixture
+// `ex-address-semicolon-refused-`。
+void verify_refused_line_walks()
+{
+    Editing editing;
+    open_vim_document(editing, "a foo\nb\nc bar\nd foo\ne bar");
+    auto &controller = editing.controller();
+    expect(notice_of(controller, ":/bar/bogus<CR>") == "Unknown command" &&
+               caret_at(controller.frame(), 1U, 1U),
+           "an unknown command after a search is refused and stays");
+    vim_normal(controller, "n");
+    expect(caret_at(controller.frame(), 3U, 3U), "the search of a refused line is remembered");
+    expect(notice_of(controller, "gg:2;/zz/bogus<CR>") == "E486: Pattern not found: zz" &&
+               caret_at(controller.frame(), 2U, 1U),
+           "a range that cannot be walked is refused before the command");
+    expect(notice_of(controller, "gg:4;+1set nu<CR>").starts_with("E481") &&
+               caret_at(controller.frame(), 4U, 1U),
+           "a command without a range is refused after the walk");
+}
+
+// 行を番地に取らない命令は、マークと検索の番地を探さずに断る（Vim の ADDR_*・#2343）。
+void verify_refused_address_kinds()
+{
+    Editing editing;
+    open_vim_document(editing, "a foo\nb\nc bar\nd foo\ne bar");
+    auto &controller = editing.controller();
+    vim_normal(controller, "/foo<CR>gg");
+    for (const std::string_view command :
+         {"/bar/noh", "/zz/noh", "/zz/set nu", "/bar/map x y", "/bar/tabfirst", "$;+1noh",
+          "'x;+1set nu", "\\/;+1noh", "/zz/set nosuch"})
+    {
+        expect(notice_of(controller, ":" + std::string(command) + "<CR>") ==
+                       "E481: No range allowed" &&
+                   caret_at(controller.frame(), 1U, 1U),
+               "a command without a range refuses line addresses with E481 before searching");
+    }
+    for (const std::string_view command :
+         {"/bar/tabnext", "/zz/q", "'x;+1only", "%;+1tabclose", "/bar/bn", "/zz/sp", "/bar/b",
+          "/zz/;5go", "$;+1tabprevious"})
+    {
+        expect(notice_of(controller, ":" + std::string(command) + "<CR>") == "E16: Invalid range" &&
+                   caret_at(controller.frame(), 1U, 1U),
+               "a command that counts places refuses line addresses with E16 before searching");
+    }
+    vim_normal(controller, "n");
+    expect(caret_at(controller.frame(), 1U, 3U), "the refused addresses kept the last search");
+    expect(notice_of(controller, ":2;/bar/;8go zz<CR>") == "E16: Invalid range" &&
+               caret_at(controller.frame(), 2U, 1U),
+           ":go refuses the search before its trailing characters");
+    expect(notice_of(controller, ":4;+1;+1noh<CR>").starts_with("E481") &&
+               caret_at(controller.frame(), 1U, 1U),
+           "an omitted base counts from zero for a command without a range");
+}
+
+// 断られた行の `;` は欲しい列を変えない（Vim の curswant・#2343）。
+void verify_refused_line_keeps_the_column()
+{
+    Editing editing;
+    open_vim_document(editing, "a\nbb\nccc ccc\nd");
+    auto &controller = editing.controller();
+    vim_normal(controller, "2G$:1;+1bogus<CR>");
+    vim_normal(controller, "jj");
+    expect(caret_at(controller.frame(), 3U, 7U), "$ still wants the line end after a refusal");
+}
+
 // 検索の行を開いて上を ups だけ押したときの入力（履歴の新しい方から）。
 [[nodiscard]] std::string recalled(app::EditorController &controller, std::string_view ups)
 {
@@ -198,6 +263,9 @@ void verify_ex_address_search()
     verify_walking_ranges();
     verify_piled_offsets();
     verify_search_address_notices();
+    verify_refused_line_walks();
+    verify_refused_address_kinds();
+    verify_refused_line_keeps_the_column();
     verify_search_address_history();
     verify_searched_and_substituted();
 }

@@ -123,10 +123,22 @@ void verify_file_is_not_files()
     }
 }
 
+void verify_refused_ranges()
+{
+    for (const std::string_view input : {"2edit", "2ls"})
+    {
+        const auto result =
+            core::evaluate_ex(input, core::default_editor_settings(), Appearance::dark);
+        expect(!result &&
+                   result.error() == core::ExEvaluationFailure{core::ExFailure::no_range_allowed},
+               ":edit and :ls refuse a range like Vim");
+    }
+}
+
 void verify_rejections()
 {
     for (const std::string_view input :
-         {"edit! beta", "b! 2", "ls!", "2edit", "2b", "e +2 beta", "b#", "ls2", "e !x", "e !"})
+         {"edit! beta", "b! 2", "ls!", "2b", "e +2 beta", "b#", "ls2", "e !x", "e !"})
     {
         const auto result =
             core::evaluate_ex(input, core::default_editor_settings(), Appearance::dark);
@@ -300,6 +312,7 @@ void verify_ex_files_contracts()
 {
     verify_names_and_queries();
     verify_rejections();
+    verify_refused_ranges();
     verify_file_is_not_files();
     verify_palette_input();
     verify_lists();

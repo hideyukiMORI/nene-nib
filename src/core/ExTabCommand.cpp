@@ -1,6 +1,7 @@
 #include "ExTabCommand.hpp"
 
 #include "DisplayText.hpp"
+#include "ExCommandAddress.hpp"
 #include "ExDocumentPath.hpp"
 #include "ExFailure.hpp"
 #include "ExTabMove.hpp"
@@ -39,6 +40,8 @@ constexpr std::array<ExTabName, 12> tab_names{{{"tabnext", 4, ExTabVerb::next},
                                                {"tablast", 4, ExTabVerb::last},
                                                {"tabonly", 4, ExTabVerb::only},
                                                {"tabmove", 4, ExTabVerb::move}}};
+static_assert(addresses_listed(tab_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 // タブに写すバッファの命令の名前の表（#2191 の決め 3）。Nib は 1 文書 = 1 タブなので、バッファの
 // 次・前・最初・最後はタブの帯の順へ、`:bdelete` は今のタブを閉じる、`:enew` は無題の新しいタブ。
@@ -51,6 +54,8 @@ constexpr std::array<ExTabName, 8> buffer_names{{{"bnext", 2, ExTabVerb::next},
                                                  {"blast", 2, ExTabVerb::last},
                                                  {"bdelete", 2, ExTabVerb::delete_buffer},
                                                  {"enew", 3, ExTabVerb::open}}};
+static_assert(addresses_listed(buffer_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 using ExTabResult = std::expected<ExResult, ExEvaluationFailure>;
 
@@ -293,19 +298,5 @@ std::optional<std::expected<ExResult, ExEvaluationFailure>> tab_command(std::str
     const auto argument = trimmed_blanks(suffix);
     return tab.has_value() ? tab_result(tab.value(), bang, suffix, argument)
                            : buffer_result(buffer.value(), bang, argument);
-}
-
-bool ex_tab_takes_no_range(std::string_view text) noexcept
-{
-    const auto name = text.substr(0, letters_of(text));
-    const auto tab = row_in(tab_names, name);
-    if (tab.has_value())
-    {
-        return tab.value().verb == ExTabVerb::first || tab.value().verb == ExTabVerb::last;
-    }
-    const auto buffer = row_in(buffer_names, name);
-    return buffer.has_value() &&
-           (buffer.value().verb == ExTabVerb::first || buffer.value().verb == ExTabVerb::last ||
-            buffer.value().verb == ExTabVerb::open);
 }
 } // namespace nenenib::core

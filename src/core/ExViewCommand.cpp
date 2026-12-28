@@ -1,6 +1,7 @@
 #include "ExViewCommand.hpp"
 
 #include "DisplayText.hpp"
+#include "ExCommandAddress.hpp"
 #include "ExFailure.hpp"
 #include "ExViewName.hpp"
 #include "ExViewRequest.hpp"
@@ -28,6 +29,8 @@ constexpr std::array<ExViewName, 8> view_names{{
     {"ascii", 2, ExViewVerb::ascii, false},
     {"pwd", 2, ExViewVerb::working_folder, false},
 }};
+static_assert(addresses_listed(view_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 constexpr std::string_view clear_argument = "clear";
 

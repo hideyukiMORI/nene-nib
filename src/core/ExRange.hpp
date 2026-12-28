@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ExAddress.hpp"
+#include "ExAddressKind.hpp"
 
 #include <cstddef>
 #include <string_view>
@@ -25,9 +26,11 @@ struct ExRange
 // 命令を切り出す長さ（ExResult の ranged_command）もここから取る。
 [[nodiscard]] std::pair<ExRange, std::size_t> parsed_ex_range(std::string_view text);
 
-// 範囲が本文を歩いて解く番地を持つか（検索と `;`・#2084 #2343）。
+// 範囲が本文を歩いて解く番地を持つか（検索と `;`・#2084 #2343）。行でない種類では、断るために
+// 歩くマークも数える。
 // 偽なら番地は互いに独立で、engine は状態を変えずに行へ解く。
-[[nodiscard]] bool ex_range_walks(const ExRange &range) noexcept;
+[[nodiscard]] bool ex_range_walks(const ExRange &range,
+                                  ExAddressKind kind = ExAddressKind::lines) noexcept;
 
 // text の先頭の検索の番地の字の長さ（区切りとパターンと閉じる区切り・`\/` は 2・足しは数えない）。
 // 検索でなければ 0。

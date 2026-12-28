@@ -130,8 +130,10 @@ address_base(const VimEditorView &view, const ExAddress &address, std::size_t cu
     switch (address.base)
     {
     case ExAddressBase::current:
+    case ExAddressBase::omitted:
         return clamped_line(cursor);
     case ExAddressBase::last:
+    case ExAddressBase::whole_last:
         return clamped_line(view.text.line_count());
     case ExAddressBase::number:
         return clamped_line(address.number);

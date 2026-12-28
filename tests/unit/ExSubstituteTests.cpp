@@ -174,7 +174,7 @@ void verify_range_blanks()
     {
         const auto [whole, whole_length] = core::parsed_ex_range(text);
         expect(whole_length + 1 == text.size() && whole.addresses.size() == 2 &&
-                   whole.addresses.back().base == core::ExAddressBase::last &&
+                   whole.addresses.back().base == core::ExAddressBase::whole_last &&
                    whole.addresses.back().offset == 0,
                "what follows % up to the command is skipped and the range stays 1,$");
     }

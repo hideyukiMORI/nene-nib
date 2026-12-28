@@ -554,8 +554,11 @@ moving_command(std::string_view text, std::string_view name)
     switch (address.base)
     {
     case ExAddressBase::current:
+    case ExAddressBase::omitted:
     case ExAddressBase::last:
         return true;
+    case ExAddressBase::whole_last:
+        return false;
     case ExAddressBase::number:
         return address.number == 0;
     case ExAddressBase::mark:
