@@ -24,17 +24,21 @@ PROBE = ROOT / "tests/performance/ExCompletionProbe.cpp"
 STRING = re.compile(r'"([^"]*)"')
 
 # The names of the Ex commands Nib runs, as the parsers declare them (#2221): a row
-# `{"tabnext", 4, ExTabVerb::next}` of a name table, or `constexpr std::string_view sort_name = "sort"`.
+# `{"tabnext", 4, ExTabVerb::next}` of a name table, `constexpr std::string_view sort_name = "sort"`, or
+# `abbreviates(name, "setlocal", …)`. Not read: a name compared in place (`name == "t"`, `k`, `>`, `<`,
+# `colorscheme`) and a command parsed outside ExResult.cpp and Ex*Command.cpp.
 # ExSetCommand.cpp is left out because its names are options, not commands.
 COMMAND_FILES = [EX_RESULT, *sorted(path for path in (ROOT / "src/core").glob("Ex*Command.cpp")
                                     if path.name != "ExSetCommand.cpp")]
 COMMAND_ROW = re.compile(r'\{"([A-Za-z]+)", \d+, (?:Ex\w+|PaletteScope)::')
 COMMAND_NAME = re.compile(r'constexpr std::string_view \w+_name = "([A-Za-z]+)";')
+COMMAND_LITERAL = re.compile(r'\babbreviates\(\w+, "([A-Za-z]+)"')
 
 # Commands that run but are not offered, and why. A new command goes into a candidate table or here.
 SAME_AS_LISTED = "another name of a listed command"
 NEEDS_ARGUMENT = "always fails without an argument, and picking a candidate runs it"
-WORKS_ON_TEXT = "acts on the lines of the body; the palette never does that (ADR 0023 decision 10)"
+WORKS_ON_TEXT = "changes the body; the palette never does that (ADR 0023 decision 10)"
+TAKES_AN_ADDRESS = "leaves the body as it is, but works on a line or byte that picking cannot give"
 NOT_OFFERED = {
     "tabNext": SAME_AS_LISTED,
     "tabrewind": SAME_AS_LISTED,
@@ -48,13 +52,15 @@ NOT_OFFERED = {
     "copy": NEEDS_ARGUMENT,
     "mark": NEEDS_ARGUMENT,
     "read": NEEDS_ARGUMENT,
+    "setlocal": NEEDS_ARGUMENT,
+    "setglobal": NEEDS_ARGUMENT,
     "substitute": WORKS_ON_TEXT,
     "delete": WORKS_ON_TEXT,
-    "yank": WORKS_ON_TEXT,
+    "yank": TAKES_AN_ADDRESS,
     "join": WORKS_ON_TEXT,
     "put": WORKS_ON_TEXT,
     "retab": WORKS_ON_TEXT,
-    "goto": WORKS_ON_TEXT,
+    "goto": TAKES_AN_ADDRESS,
     "center": WORKS_ON_TEXT,
     "left": WORKS_ON_TEXT,
     "right": WORKS_ON_TEXT,
@@ -146,7 +152,8 @@ def product_candidates():
 
 
 def command_names(text):
-    return set(COMMAND_ROW.findall(text)) | set(COMMAND_NAME.findall(text))
+    return {name for shape in (COMMAND_ROW, COMMAND_NAME, COMMAND_LITERAL)
+            for name in shape.findall(text)}
 
 
 def probe_candidates():
@@ -208,9 +215,10 @@ class ProbeCandidateTests(unittest.TestCase):
                          "no command name was read from these files; teach COMMAND_ROW or "
                          "COMMAND_NAME their shape (#2221)")
         names = set().union(*found.values())
+        # After `set` come option names, not commands.
         offered = {word for candidate in product_candidates()
-                   for word in re.findall(r"[A-Za-z]+", candidate)
-                   if not candidate.startswith("set ")}
+                   for word in (["set"] if candidate.startswith("set ")
+                                else re.findall(r"[A-Za-z]+", candidate))}
         self.assertEqual([], sorted(names - offered - set(NOT_OFFERED)),
                          "these Ex commands run but are not candidates; add them to "
                          "command_name_candidates in src/core/ExResult.cpp, or to NOT_OFFERED with "
