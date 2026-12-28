@@ -35,6 +35,8 @@ enum class VimSearchNoticeKind : std::uint8_t
     no_previous_substitute,
     // E16: Invalid range（範囲が本文の外・ADR 0168 の決定 1）
     invalid_range,
+    // E481: No range allowed（範囲を取らない命令の番地・#2343）
+    no_range_allowed,
     // E20: Mark not set（範囲のマークが無い）
     mark_not_set,
     // E493: Backwards range given（範囲が逆向き・Vim の :normal の中の答え）

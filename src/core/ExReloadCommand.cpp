@@ -1,6 +1,7 @@
 #include "ExReloadCommand.hpp"
 
 #include "DisplayText.hpp"
+#include "ExCommandAddress.hpp"
 #include "ExDocumentRequest.hpp"
 #include "ExDocumentVerb.hpp"
 #include "ExFailure.hpp"
@@ -15,9 +16,13 @@ namespace nenenib::core
 namespace
 {
 constexpr std::string_view edit_name = "edit";
+static_assert(address_listed(edit_name, 1),
+              "every Ex command name needs a row in ex_command_addresses");
 // Vim の `:checkt[ime]`（短い形は 6 字）。
 constexpr std::string_view checktime_name = "checktime";
 constexpr std::size_t checktime_shortest = 6;
+static_assert(address_listed(checktime_name, checktime_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] bool is_letter(char letter) noexcept
 {

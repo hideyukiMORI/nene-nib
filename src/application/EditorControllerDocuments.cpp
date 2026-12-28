@@ -17,10 +17,13 @@
 #include "DocumentView.hpp"
 #include "EditorOperation.hpp"
 #include "EditorState.hpp"
+#include "ExAddressKind.hpp"
 #include "ExDocumentRequest.hpp"
 #include "ExDocumentVerb.hpp"
 #include "ExFormatRequest.hpp"
 #include "ExLanguageRequest.hpp"
+#include "ExRange.hpp"
+#include "ExRangeWalk.hpp"
 #include "ExReadRequest.hpp"
 #include "ExResult.hpp"
 #include "ExSyntaxRequest.hpp"
@@ -864,16 +867,19 @@ EditorController::read_lines_from(const core::ExReadRequest &request)
 {
     const auto resolved = ports_.files.resolve(request.path);
     const core::FilePath path = resolved.has_value() ? resolved.value() : request.path;
+    // 読めない断りも、範囲を歩いた後の断り（#2343）。
+    const auto walk =
+        request.range.has_value() && core::ex_range_walks(request.range.value())
+            ? std::optional{core::ExRangeWalk{request.range.value(), core::ExAddressKind::lines}}
+            : std::nullopt;
     auto read = read_now(path);
     if (!read.has_value())
     {
-        reject(ui_notice(core::UiMessage::notice_read_too_large));
-        return core::VimRepeatFailure::refused;
+        return refused_ex_line(walk, ui_notice(core::UiMessage::notice_read_too_large));
     }
     if (!read.value())
     {
-        reject(unreached_message(path, 0, state_.display_language()));
-        return core::VimRepeatFailure::refused;
+        return refused_ex_line(walk, unreached_message(path, 0, state_.display_language()));
     }
     const core::TextBuffer &text = read.value().value().text;
     std::string body = text.line_ending() == core::LineEnding::lf

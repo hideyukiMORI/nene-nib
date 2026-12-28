@@ -1629,8 +1629,8 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
 {
     if (!result)
     {
-        reject(core::ex_failure_message(result.error(), text));
-        return core::VimRepeatFailure::refused;
+        return refused_ex_line(core::ex_refused_range(text, result.error()),
+                               core::ex_failure_message(result.error(), text));
     }
     // `:r {file}`（#2320）は読んでから engine の 1 歩。読めなければ知らせて再生を打ち切る。
     if (const auto &read = result.value().read; read.has_value())
@@ -1674,6 +1674,23 @@ std::optional<core::VimRepeatFailure> EditorController::ran_ex_result(
     }
     apply_unsaved_ex(result.value());
     return noted_ex_result(text, result.value());
+}
+
+// Ex の行の断りの 1 本（#2343）。Vim は命令を断る前に範囲を歩くので、`;` のカーソルと番地の検索は
+// 残る（`:2;+1foo` は 2 行目で E492）。範囲を歩けなければその報せ（E486 E20）が先で、message は
+// 出さない。
+core::VimRepeatFailure
+EditorController::refused_ex_line(const std::optional<core::ExRangeWalk> &walk,
+                                  core::DisplayText message)
+{
+    if (walk.has_value() && stepped_vim(VimStepSource{walk.value()}).has_value())
+    {
+        // 歩けなかった報せは engine の 1 歩が置いた。入力行の確定の断りなので鳴らす（ADR 0153）。
+        // 範囲の歩きは文字組みも表示領域も求めないので、鳴らさない契約の破れはここへ来ない。
+        message = state_.command_message().value_or(std::move(message));
+    }
+    reject(std::move(message));
+    return core::VimRepeatFailure::refused;
 }
 
 // 答えが置く文書の字下げの上書きと、保存する設定を置く。文書の上書きを先に置き、設定の保存に

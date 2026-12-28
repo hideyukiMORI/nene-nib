@@ -1993,6 +1993,9 @@ class EditorController final
     [[nodiscard]] std::optional<core::VimRepeatFailure>
     ran_ex_result(std::string_view text,
                   const std::expected<core::ExResult, core::ExEvaluationFailure> &result);
+    // Ex の行の断り（#2343）。範囲を歩いてから message を知らせる。
+    [[nodiscard]] core::VimRepeatFailure
+    refused_ex_line(const std::optional<core::ExRangeWalk> &walk, core::DisplayText message);
     // 写した答えの知らせと、複数の引数の `:set` が途中で止まった断り（#1561）。
     [[nodiscard]] std::optional<core::VimRepeatFailure>
     noted_ex_result(std::string_view text, const core::ExResult &result);

@@ -251,6 +251,9 @@ void verify_read_sources()
     Editing folder;
     open_vim_document(folder, "a\nb");
     folder.files().hold_at("some-folder", Bytes{std::unexpected(app::FileFailure::unreadable)});
+    expect(!notice_of(folder.controller(), ":2;+1r some-folder<CR>").empty() &&
+               caret_at(folder.controller().frame(), 2U, 1U),
+           ":2;+1r of an unreadable name leaves the caret on the line of the ; (#2343)");
     expect(!notice_of(folder.controller(), ":r some-folder<CR>").empty() &&
                whole_vim_body(folder.controller()) == "a\nb",
            "a folder is refused with one notice and the text stays");

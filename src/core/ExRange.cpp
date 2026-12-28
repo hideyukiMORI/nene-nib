@@ -176,7 +176,7 @@ constexpr std::int64_t offset_limit = std::int64_t{1} << 62;
 }
 
 // text の先頭の `%` でない基点（`.` `$` マーク 番号）を address に読み、長さを返す。基点を
-// 省いた番地は current のままの 0。
+// 省いた番地は omitted のままの 0。
 [[nodiscard]] std::size_t base_read(std::string_view text, ExAddress &address)
 {
     if (text.starts_with('.') || text.starts_with('$'))
@@ -199,17 +199,17 @@ constexpr std::int64_t offset_limit = std::int64_t{1} << 62;
     return digits;
 }
 
-// 空白で始まらない番地 1 つ（`%` は 2 つ）を range へ足し、長さを返す。基点も足しも無ければ current
+// 空白で始まらない番地 1 つ（`%` は 2 つ）を range へ足し、長さを返す。基点も足しも無ければ omitted
 // の 0 バイト。
 [[nodiscard]] std::size_t based_address_read(std::string_view text, ExRange &range, bool semicolon)
 {
-    ExAddress address{ExAddressBase::current, 0, '\0', 0, semicolon};
+    ExAddress address{ExAddressBase::omitted, 0, '\0', 0, semicolon};
     if (text.starts_with('%'))
     {
         // `%` の後ろの足しは読まない（Vim の parse_cmd_range は `%` の直後で番地を終える・
         // `:%2y` `:%+1y` は全体・#2019）。`5;%` の `;` が動かすのは 1 つ目の前だけ。
         range.addresses.push_back(ExAddress{ExAddressBase::number, 1, '\0', 0, semicolon});
-        range.addresses.push_back(ExAddress{ExAddressBase::last, 0, '\0', 0, false});
+        range.addresses.push_back(ExAddress{ExAddressBase::whole_last, 0, '\0', 0, false});
         return 1;
     }
     std::size_t at = base_read(text, address);
@@ -313,10 +313,15 @@ std::pair<ExRange, std::size_t> parsed_ex_range(std::string_view text)
     return {at == 0 ? ExRange{} : std::move(range), at};
 }
 
-bool ex_range_walks(const ExRange &range) noexcept
+bool ex_range_walks(const ExRange &range, ExAddressKind kind) noexcept
 {
-    return std::ranges::any_of(range.addresses, [](const ExAddress &address)
-                               { return address.after_semicolon || !address.searches.empty(); });
+    return std::ranges::any_of(range.addresses,
+                               [kind](const ExAddress &address)
+                               {
+                                   return address.after_semicolon || !address.searches.empty() ||
+                                          (kind != ExAddressKind::lines &&
+                                           address.base == ExAddressBase::mark);
+                               });
 }
 
 std::size_t ex_address_search_length(std::string_view text) noexcept

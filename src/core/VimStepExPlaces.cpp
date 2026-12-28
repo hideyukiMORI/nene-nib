@@ -101,13 +101,6 @@ goto_count(const VimEditorView &view, const ExLinesRequest &request)
 
 namespace detail
 {
-bool ex_names_lines(const ExRange &range) noexcept
-{
-    return std::ranges::any_of(
-        range.addresses, [](const ExAddress &address)
-        { return address.base == ExAddressBase::mark || !address.searches.empty(); });
-}
-
 VimStep ex_line_marked(const VimState &state, const VimEditorView &view,
                        const ExLinesRequest &request, ExLineSpan span)
 {

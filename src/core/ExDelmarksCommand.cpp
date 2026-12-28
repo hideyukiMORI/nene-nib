@@ -1,6 +1,7 @@
 #include "ExDelmarksCommand.hpp"
 
 #include "DisplayText.hpp"
+#include "ExCommandAddress.hpp"
 #include "ExDelmarksRequest.hpp"
 #include "ExFailure.hpp"
 #include "VimMarkList.hpp"
@@ -19,6 +20,8 @@ namespace
 {
 constexpr std::string_view delmarks_name = "delmarks";
 constexpr std::size_t delmarks_shortest = 4;
+static_assert(address_listed(delmarks_name, delmarks_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 // 字の種類（Vim の ex_delmarks は範囲の両端に同じ種類を求める）。種類はその種類の最初の字（a〜z は
 // `a`・A〜Z は `A`・0〜9 は `0`）で表し、ほかの字は 0。

@@ -105,6 +105,14 @@ constexpr std::string_view global_every_line_prefix = "Pattern found in every li
     return message_of(text);
 }
 
+// 検索が端で折り返した報せ。
+[[nodiscard]] DisplayText wrapped_message(VimSearchNoticeKind kind)
+{
+    return message_of(kind == VimSearchNoticeKind::wrapped_to_top
+                          ? "search hit BOTTOM, continuing at TOP"
+                          : "search hit TOP, continuing at BOTTOM");
+}
+
 // 探すパターンが無いときの報せ（E35・E33・`;` の後ろに検索が無い E386）。
 [[nodiscard]] DisplayText unsearchable_message(VimSearchNoticeKind kind)
 {
@@ -117,12 +125,16 @@ constexpr std::string_view global_every_line_prefix = "Pattern found in every li
                           : "E33: No previous substitute regular expression");
 }
 
-// Ex の範囲と回数の誤り（E16・E20・E493・E939）。
+// Ex の範囲と回数の誤り（E16・E481・E20・E493・E939）。
 [[nodiscard]] DisplayText range_message(VimSearchNoticeKind kind)
 {
     if (kind == VimSearchNoticeKind::invalid_range)
     {
         return message_of("E16: Invalid range");
+    }
+    if (kind == VimSearchNoticeKind::no_range_allowed)
+    {
+        return message_of("E481: No range allowed");
     }
     if (kind == VimSearchNoticeKind::mark_not_set)
     {
@@ -172,9 +184,8 @@ DisplayText vim_search_message(const VimSearchNotice &notice)
     case VimSearchNoticeKind::no_word_under_cursor:
         return message_of("E348: No string under cursor");
     case VimSearchNoticeKind::wrapped_to_top:
-        return message_of("search hit BOTTOM, continuing at TOP");
     case VimSearchNoticeKind::wrapped_to_bottom:
-        return message_of("search hit TOP, continuing at BOTTOM");
+        return wrapped_message(notice.kind);
     case VimSearchNoticeKind::hit_bottom_without_match:
         return not_found_message(notice.pattern, hit_bottom_prefix);
     case VimSearchNoticeKind::hit_top_without_match:
@@ -186,6 +197,7 @@ DisplayText vim_search_message(const VimSearchNotice &notice)
     case VimSearchNoticeKind::matches:
         return counted_message(notice, true);
     case VimSearchNoticeKind::invalid_range:
+    case VimSearchNoticeKind::no_range_allowed:
     case VimSearchNoticeKind::mark_not_set:
     case VimSearchNoticeKind::backwards_range:
     case VimSearchNoticeKind::positive_count:

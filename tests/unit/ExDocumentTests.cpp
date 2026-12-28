@@ -644,9 +644,11 @@ std::optional<std::optional<std::size_t>> line_request(std::string_view text)
     {
     case core::ExAddressBase::number:
         return std::optional<std::size_t>{address.number};
+    case core::ExAddressBase::whole_last:
     case core::ExAddressBase::last:
         return std::optional<std::size_t>{};
     case core::ExAddressBase::current:
+    case core::ExAddressBase::omitted:
     case core::ExAddressBase::mark:
         break;
     }
@@ -680,12 +682,12 @@ void verify_line_numbers()
            "a number beyond size_t saturates (the engine clamps to the last line)");
     // 範囲だけの行は番地の列のまま engine へ渡す（#2048）。行に解くのは engine。
     expect(line_ends_with("3,5", 2, core::ExAddressBase::number, 0) &&
-               line_ends_with("+3", 1, core::ExAddressBase::current, 3) &&
-               line_ends_with("-3", 1, core::ExAddressBase::current, -3) &&
+               line_ends_with("+3", 1, core::ExAddressBase::omitted, 3) &&
+               line_ends_with("-3", 1, core::ExAddressBase::omitted, -3) &&
                line_ends_with("'a", 1, core::ExAddressBase::mark, 0) &&
                line_ends_with("3 4", 1, core::ExAddressBase::number, 4) &&
                line_ends_with("1,3,7", 3, core::ExAddressBase::number, 0) &&
-               line_ends_with("%", 2, core::ExAddressBase::last, 0) &&
+               line_ends_with("%", 2, core::ExAddressBase::whole_last, 0) &&
                line_ends_with("%,5", 3, core::ExAddressBase::number, 0),
            "a range-only line carries its addresses as written");
     // `3m` は #2193 から `:m` の行き先の無い形（engine が E16）なので、知らない命令は `3zq`
