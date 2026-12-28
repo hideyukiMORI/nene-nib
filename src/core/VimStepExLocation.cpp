@@ -302,14 +302,26 @@ searched_line(const Walked &walked, const ExAddressSearch &search, std::int64_t 
 // 同じ 1 番目に数える（限界・ADR 0168 の追補）。
 [[nodiscard]] ExAddress counted_address(ExAddressKind kind, const ExAddress &address)
 {
-    if (kind == ExAddressKind::lines || kind == ExAddressKind::numbers ||
-        address.base == ExAddressBase::number)
+    if (address.base == ExAddressBase::number)
     {
         return address;
     }
-    const std::size_t base = kind == ExAddressKind::none ? 0 : 1;
-    const std::int64_t offset = kind == ExAddressKind::buffers ? 0 : address.offset;
-    return ExAddress{ExAddressBase::number, base, '\0', offset, address.after_semicolon, {}};
+    const auto counted = [&address](std::size_t base, std::int64_t offset)
+    { return ExAddress{ExAddressBase::number, base, '\0', offset, address.after_semicolon, {}}; };
+    switch (kind)
+    {
+    case ExAddressKind::lines:
+    case ExAddressKind::numbers:
+        return address;
+    case ExAddressKind::none:
+        return counted(0, address.offset);
+    case ExAddressKind::places:
+    case ExAddressKind::relative_places:
+        return counted(1, address.offset);
+    case ExAddressKind::buffers:
+        return counted(1, 0);
+    }
+    std::unreachable();
 }
 } // namespace
 

@@ -1,5 +1,6 @@
 #include "ExMapCommand.hpp"
 
+#include "ExCommandAddress.hpp"
 #include "ExFailure.hpp"
 #include "ExMapName.hpp"
 #include "KeyMap.hpp"
@@ -54,8 +55,12 @@ constexpr std::array<ExMapName, 18> map_names{{
     {"xunmap", 2, ExMapVerb::remove, visual_only_modes, true},
     {"ounmap", 2, ExMapVerb::remove, pending_modes, true},
 }};
+static_assert(addresses_listed(map_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 constexpr std::string_view let_name = "let";
+static_assert(address_listed(let_name, let_name.size()),
+              "every Ex command name needs a row in ex_command_addresses");
 constexpr std::string_view leader_variable = "mapleader";
 constexpr std::string_view leader_spelling = "<Leader>";
 constexpr std::string_view leader_canonical = "<leader>";

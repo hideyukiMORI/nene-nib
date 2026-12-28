@@ -1686,6 +1686,7 @@ EditorController::refused_ex_line(const std::optional<core::ExRangeWalk> &walk,
     if (walk.has_value() && stepped_vim(VimStepSource{walk.value()}).has_value())
     {
         // 歩けなかった報せは engine の 1 歩が置いた。入力行の確定の断りなので鳴らす（ADR 0153）。
+        // 範囲の歩きは文字組みも表示領域も求めないので、鳴らさない契約の破れはここへ来ない。
         message = state_.command_message().value_or(std::move(message));
     }
     reject(std::move(message));

@@ -127,6 +127,10 @@ using detail::ex_trimmed;
 {
     constexpr std::size_t set_shortest = 2;
     constexpr std::size_t scoped_shortest = 4;
+    static_assert(address_listed("set", set_shortest) &&
+                      address_listed("setlocal", scoped_shortest) &&
+                      address_listed("setglobal", scoped_shortest),
+                  "every Ex command name needs a row in ex_command_addresses");
     if (abbreviates(name, "set", set_shortest))
     {
         return ExSetScope::both;
@@ -150,6 +154,8 @@ using detail::ex_trimmed;
 // `:noh[lsearch]`（最短は `noh`・`:no` は Vim では noremap）。
 constexpr std::string_view nohlsearch_name = "nohlsearch";
 constexpr std::size_t nohlsearch_shortest = 3;
+static_assert(address_listed(nohlsearch_name, nohlsearch_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] bool is_digit(char letter) noexcept
 {
@@ -173,6 +179,8 @@ constexpr std::size_t nohlsearch_shortest = 3;
 
 // 窓の命令の名前の表（ADR 0148 の決定 5）。`:on[ly]` は Vim と同じ最短の形。
 constexpr std::array<ExWindowName, 1> window_names{{{"only", 2, ExWindowCommand::only}}};
+static_assert(addresses_listed(window_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 // 窓の命令。名前が表に当たらなければ値なし（ほかの命令として扱う）。範囲の形（`:2only`）と
 // 引数（`!` を含む）は unsupported_argument。
@@ -205,8 +213,12 @@ window_command(std::string_view text)
 // 形（`:3resize`）は unsupported_argument、読めない引数は invalid_argument。
 constexpr std::string_view resize_name = "resize";
 constexpr std::size_t resize_shortest = 3;
+static_assert(address_listed(resize_name, resize_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 constexpr std::string_view vertical_name = "vertical";
 constexpr std::size_t vertical_shortest = 4;
+static_assert(address_listed(vertical_name, vertical_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] std::optional<PaneSizing> resize_sizing_of(std::string_view argument,
                                                          PaneDimension dimension)
@@ -266,6 +278,8 @@ resize_command(std::string_view text)
 // （決定 9 の後続）。名前が当たらなければ値なし（ほかの命令として扱う）。
 constexpr std::string_view hardcopy_name = "hardcopy";
 constexpr std::size_t hardcopy_shortest = 2;
+static_assert(address_listed(hardcopy_name, hardcopy_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 print_command(std::string_view text)
@@ -291,6 +305,8 @@ print_command(std::string_view text)
 // 命令は名前の全部で打つ）。引数・`!`・範囲の形は unsupported_argument。名前が当たらなければ
 // 値なし（ほかの命令として扱う）。
 constexpr std::string_view lsp_log_name = "LspLog";
+static_assert(address_listed(lsp_log_name, lsp_log_name.size()),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 lsp_log_command(std::string_view text)
@@ -318,6 +334,8 @@ lsp_log_command(std::string_view text)
 // 当たらなければ値なし（ほかの命令として扱う）。
 constexpr std::string_view version_name = "version";
 constexpr std::size_t version_shortest = 2;
+static_assert(address_listed(version_name, version_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 version_command(std::string_view text)
@@ -343,6 +361,8 @@ version_command(std::string_view text)
 // unsupported_argument。名前が当たらなければ値なし（ほかの命令として扱う）。
 constexpr std::string_view syntax_name = "syntax";
 constexpr std::size_t syntax_shortest = 2;
+static_assert(address_listed(syntax_name, syntax_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 syntax_command(std::string_view text)
@@ -383,6 +403,8 @@ syntax_command(std::string_view text)
 // は空。問いの文言は今の見せ方を知る controller が `preview=…` に書き換える。ほかの引数は
 // E474、範囲の形は unsupported_argument。名前が当たらなければ値なし（ほかの命令として扱う）。
 constexpr std::string_view preview_name = "preview";
+static_assert(address_listed(preview_name, preview_name.size()),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 preview_command(std::string_view text)
@@ -430,6 +452,8 @@ constexpr std::array<ExPaletteName, 6> palette_names{{
     // `:marks [字の列]`（#1932・ADR 0197 の決定 1）。引数は `'` の一覧の検索の文字。
     {"marks", 5, PaletteScope::marks},
 }};
+static_assert(addresses_listed(palette_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 // !・範囲・+cmd を普通の名前として消費しない。引数の直接実行はせず、共通の一覧へ渡す。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
@@ -463,6 +487,8 @@ palette_command(std::string_view text)
 // 文字は unsupported_argument。名前が当たらなければ値なし（ほかの命令として扱う）。
 constexpr std::string_view grep_name = "grep";
 constexpr std::size_t grep_shortest = 2;
+static_assert(address_listed(grep_name, grep_shortest),
+              "every Ex command name needs a row in ex_command_addresses");
 
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 grep_command(std::string_view text)
@@ -502,6 +528,8 @@ constexpr std::array<ExDocumentName, 12> document_names{{
     {"wqall", 3, ExDocumentVerb::write_quit_tabs, ExDocumentVerb::write_quit_tabs},
     {"xall", 2, ExDocumentVerb::write_quit_tabs, ExDocumentVerb::write_quit_tabs},
 }};
+static_assert(addresses_listed(document_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 // ファイル名の引数を受けない条件（`:q file` `:qa file` `:wa file` `:wqa file`）。`!` つきは
 // overwrites の側で断る。
@@ -717,6 +745,10 @@ unranged_command(std::string_view text, const EditorSettings &settings, const Ex
     const auto name = text.substr(0, space);
     const auto argument = detail::ex_uncommented(
         space == std::string_view::npos ? std::string_view{} : ex_trimmed(text.substr(space + 1)));
+    // 省略（`:colo`）は受けないが、範囲つきの `:2colo x` は Vim と同じ E481 にするので、番地の表は
+    // Vim の最短 4 を持つ（実測・#2343）。
+    static_assert(address_listed("colorscheme", 4),
+                  "every Ex command name needs a row in ex_command_addresses");
     if (name == "colorscheme")
     {
         return colorscheme(argument, settings, window.system_appearance, themes);

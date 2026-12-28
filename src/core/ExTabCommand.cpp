@@ -1,6 +1,7 @@
 #include "ExTabCommand.hpp"
 
 #include "DisplayText.hpp"
+#include "ExCommandAddress.hpp"
 #include "ExDocumentPath.hpp"
 #include "ExFailure.hpp"
 #include "ExTabMove.hpp"
@@ -39,6 +40,8 @@ constexpr std::array<ExTabName, 12> tab_names{{{"tabnext", 4, ExTabVerb::next},
                                                {"tablast", 4, ExTabVerb::last},
                                                {"tabonly", 4, ExTabVerb::only},
                                                {"tabmove", 4, ExTabVerb::move}}};
+static_assert(addresses_listed(tab_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 // タブに写すバッファの命令の名前の表（#2191 の決め 3）。Nib は 1 文書 = 1 タブなので、バッファの
 // 次・前・最初・最後はタブの帯の順へ、`:bdelete` は今のタブを閉じる、`:enew` は無題の新しいタブ。
@@ -51,6 +54,8 @@ constexpr std::array<ExTabName, 8> buffer_names{{{"bnext", 2, ExTabVerb::next},
                                                  {"blast", 2, ExTabVerb::last},
                                                  {"bdelete", 2, ExTabVerb::delete_buffer},
                                                  {"enew", 3, ExTabVerb::open}}};
+static_assert(addresses_listed(buffer_names),
+              "every Ex command name needs a row in ex_command_addresses");
 
 using ExTabResult = std::expected<ExResult, ExEvaluationFailure>;
 
