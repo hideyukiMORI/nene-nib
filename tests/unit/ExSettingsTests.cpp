@@ -1810,11 +1810,6 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "tabnext",
                                                           "tabprevious",
                                                           "tabclose",
-                                                          "tabedit",
-                                                          "tabfirst",
-                                                          "tablast",
-                                                          "tabonly",
-                                                          "tabmove",
                                                           "set wrap",
                                                           "set nowrap",
                                                           "set display=grid",
@@ -1883,7 +1878,6 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "preview off",
                                                           "hardcopy",
                                                           "version",
-                                                          "file",
                                                           "LspLog",
                                                           "set listeol",
                                                           "set nolisteol",
@@ -1948,6 +1942,7 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noemmetvue",
                                                           "set emmetsvelte",
                                                           "set noemmetsvelte",
+                                                          "file",
                                                           "edit",
                                                           "buffer",
                                                           "ls",
@@ -1973,6 +1968,11 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "xunmap",
                                                           "ounmap",
                                                           "let mapleader=",
+                                                          "tabedit",
+                                                          "tabfirst",
+                                                          "tablast",
+                                                          "tabonly",
+                                                          "tabmove",
                                                           "bnext",
                                                           "bprevious",
                                                           "bfirst",
@@ -2354,81 +2354,10 @@ void verify_ex_command_table()
            ":w reaches the document row");
 }
 
-// 面の `:` の最初の候補が command で、その動きが kind か（候補が無ければ偽）。
-[[nodiscard]] bool first_choice_is(std::string_view query, std::string_view command,
-                                   core::CommandChoiceKind kind)
-{
-    const auto choices = choices_for(query);
-    return !choices.empty() && choices.front().command == command && choices.front().kind == kind;
-}
-
-// タブ・バッファ・分割・一覧の命令の名前（#2221）は候補の表に在り、面から選ぶと引数なしの形が
-// そのまま実行される（評価が受け、差し込みではない）。
-constexpr std::array<std::string_view, 27> named_commands{
-    "tabedit",   "tabfirst", "tablast", "tabonly", "tabmove",  "bnext",    "bprevious",
-    "bfirst",    "blast",    "bdelete", "enew",    "split",    "vsplit",   "new",
-    "vnew",      "close",    "resize",  "grep",    "file",     "ascii",    "vertical resize",
-    "registers", "jumps",    "changes", "pwd",     "messages", "checktime"};
-
-void verify_ex_named_commands()
-{
-    for (const std::string_view name : named_commands)
-    {
-        expect(
-            core::evaluate_ex(name, core::default_editor_settings(), Appearance::dark).has_value(),
-            (std::string(name) + ": the bare name is a complete command (#2221)").c_str());
-        expect(first_choice_is(name, name, core::CommandChoiceKind::execute),
-               (std::string(name) + ": the palette lists it and runs it (#2221)").c_str());
-    }
-    // 前から在る候補は、短く打ったときの先頭のまま。`f` だけは Vim の `:f[ile]` と同じく `file`
-    // （`files` を先に置くと、`file` を全部打っても `files` が先頭になる）。
-    constexpr std::array<std::pair<std::string_view, std::string_view>, 8> kept{
-        {{"t", "tabs"},
-         {"b", "buffer"},
-         {"e", "edit"},
-         {"f", "file"},
-         {"m", "marks"},
-         {"n", "nohlsearch"},
-         {"v", "version"},
-         {"c", "colorscheme"}}};
-    for (const auto &[typed, first] : kept)
-    {
-        expect(first_choice_is(typed, first, core::CommandChoiceKind::execute),
-               (std::string(typed) + ": the first choice stays (#2221)").c_str());
-    }
-}
-
-// 面の `:` で名前を打って確定した後の frame。
-[[nodiscard]] app::EditorFrame palette_ran(app::EditorController &controller, std::string_view name)
-{
-    static_cast<void>(controller.apply_frame(app::OpenCommandPalette{}));
-    static_cast<void>(controller.apply_frame(app::CommandText{":" + std::string(name)}));
-    return controller.apply_frame(app::SubmitCommand{});
-}
-
-// 新しい名前の候補の確定は、Ex の入力行と同じ道で動く（#2221）。
-void verify_palette_runs_named_commands()
-{
-    Editing editor;
-    open_vim_document(editor, "one");
-    auto &controller = editor.controller();
-    const std::size_t tabs = controller.frame().tabs.size();
-    expect(palette_ran(controller, "tabedit").tabs.size() == tabs + 1 &&
-               palette_ran(controller, "enew").tabs.size() == tabs + 2,
-           ":tabedit and :enew picked in the palette open tabs (#2221)");
-    expect(palette_ran(controller, "bdelete").tabs.size() == tabs + 1,
-           ":bdelete picked in the palette closes the tab (#2221)");
-    const auto listed = palette_ran(controller, "registers");
-    expect(listed.command_palette.has_value() &&
-               listed.command_line.value_or(core::InputLineView{}).text == "\"",
-           ":registers picked in the palette opens the register list (#2221)");
-}
-
 void verify_ex_commands()
 {
     verify_ex_command_table();
-    verify_ex_named_commands();
-    verify_palette_runs_named_commands();
+    verify_ex_command_names();
 }
 
 // `:set` の形の表（#1561）。Vim 9.1 の実測で後ろの鍵が流れる形は受け（複数の引数は止まらずに

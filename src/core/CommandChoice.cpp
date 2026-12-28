@@ -412,7 +412,7 @@ template <std::ranges::sized_range Positions>
 {
     std::vector<CommandChoice> choices;
     std::vector<CommandMatch> matches;
-    for (auto &command : ex_command_candidates(input.catalog(), input.typing_sounds()))
+    for (auto &command : ex_command_candidates(input.catalog(), input.typing_sounds(), query))
     {
         const auto score = command_score(query, command);
         if (score.has_value() && score.value() == 0)

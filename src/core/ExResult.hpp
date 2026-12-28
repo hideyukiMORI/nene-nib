@@ -167,7 +167,10 @@ evaluate_ex(std::string_view text, const EditorSettings &settings, const ExWindo
 command_completions(std::string_view prefix, const ThemeCatalog &themes = ThemeCatalog::builtins(),
                     const FontFamilies &fonts = FontFamilies::none(),
                     TypingSoundMaterial material = TypingSoundMaterial::absent);
+// 候補の全件。typed は面で打った字で、前方一致のときだけ当てる命令の名前（ExCommandCandidate）を
+// ここで絞る。ほかの候補は絞らず、当てるのは面の部分列の照合（#2221）。
 [[nodiscard]] std::vector<std::string>
 ex_command_candidates(const ThemeCatalog &themes = ThemeCatalog::builtins(),
-                      TypingSoundMaterial material = TypingSoundMaterial::absent);
+                      TypingSoundMaterial material = TypingSoundMaterial::absent,
+                      std::string_view typed = {});
 } // namespace nenenib::core

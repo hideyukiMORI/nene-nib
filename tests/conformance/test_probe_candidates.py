@@ -141,14 +141,23 @@ def listed_feature_candidates():
     return candidates
 
 
+def command_candidates(text):
+    """The rows of command_name_candidates: those before the list commands, and the rest."""
+    split = {"true": [], "false": []}
+    for row in rows(block(text, "command_name_candidates{{")):
+        name, before_lists = (field.strip() for field in row.split(","))
+        split[before_lists].append(STRING.fullmatch(name).group(1))
+    return split["true"], split["false"]
+
+
 def product_candidates():
     result = read(EX_RESULT)
     names = named_strings(result, read(EX_RESULT_HEADER), read(FONT_VALUE_CANDIDATES))
     fixed = items(block(result, "fixed_candidates{"), names)
     mapped = items(block(read(EX_MAP), "candidates{"), {})
-    commands = items(block(result, "command_name_candidates{"), names)
-    return (fixed + listed_feature_candidates() + palette_candidates(result) + mapped + commands +
-            document_candidates(result))
+    before, after = command_candidates(result)
+    return (fixed + listed_feature_candidates() + before + palette_candidates(result) + mapped +
+            after + document_candidates(result))
 
 
 def command_names(text):
@@ -175,9 +184,10 @@ class ProbeCandidateTests(unittest.TestCase):
 
     def test_matching_candidates_keeps_the_order_the_probe_copies(self):
         body = function_body(read(EX_RESULT), "matching_candidates(const ThemeCatalog &themes,")
-        marks = ["fixed_candidates)", "append_listed_feature_candidates(", "palette_names)",
-                 "map_command_candidates())", "append_command_names(", "append_document_candidates(",
-                 "append_theme_candidates("]
+        marks = ["fixed_candidates)", "append_listed_feature_candidates(",
+                 "append_command_names(candidates, prefix, typed, true)", "palette_names)",
+                 "map_command_candidates())", "append_command_names(candidates, prefix, typed, false)",
+                 "append_document_candidates(", "append_theme_candidates("]
         positions = [body.find(mark) for mark in marks]
         self.assertNotIn(-1, positions, "matching_candidates no longer reads one of the tables")
         self.assertEqual(positions, sorted(positions),
@@ -185,11 +195,11 @@ class ProbeCandidateTests(unittest.TestCase):
                          "rewrite tests/performance/ExCompletionProbe.cpp to the same order")
         # A sixth source added between the marks would pass the order check above, so the places
         # that add candidates are counted too: 3 loops over the fixed / palette / map tables and
-        # 4 appends (listed features, command names, documents, themes). A change here means the probe's copy
-        # needs a look.
+        # 5 appends (listed features, command names twice, documents, themes). A change here means
+        # the probe's copy needs a look.
         added = len(re.findall(r"candidates\.(?:emplace_back|push_back)\(", body))
         appended = len(re.findall(r"\bappend_\w+\(", body))
-        self.assertEqual((added, appended), (3, 4),
+        self.assertEqual((added, appended), (3, 5),
                          "matching_candidates gained or lost a candidate source; rewrite "
                          "fixed_candidates in tests/performance/ExCompletionProbe.cpp and this "
                          "test to the new sources (#1182)")

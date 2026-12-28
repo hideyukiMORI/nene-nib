@@ -132,4 +132,10 @@ std::vector<core::CommandChoice> choices_for(std::string_view query)
 {
     return core::palette_choices(core::CommandLine::empty().inserted(query).value());
 }
+
+bool first_choice_is(std::string_view query, std::string_view command, core::CommandChoiceKind kind)
+{
+    const auto choices = choices_for(query);
+    return !choices.empty() && choices.front().command == command && choices.front().kind == kind;
+}
 } // namespace nenenib::tests
