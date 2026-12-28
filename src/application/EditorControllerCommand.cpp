@@ -1685,7 +1685,8 @@ EditorController::refused_ex_line(const std::optional<core::ExRangeWalk> &walk,
 {
     if (walk.has_value() && stepped_vim(VimStepSource{walk.value()}).has_value())
     {
-        return core::VimRepeatFailure::refused;
+        // 歩けなかった報せは engine の 1 歩が置いた。入力行の確定の断りなので鳴らす（ADR 0153）。
+        message = state_.command_message().value_or(std::move(message));
     }
     reject(std::move(message));
     return core::VimRepeatFailure::refused;

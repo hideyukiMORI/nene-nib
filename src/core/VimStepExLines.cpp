@@ -7,6 +7,7 @@
 #include "ExGlobalRequest.hpp"
 #include "ExLineVerb.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExRangeWalk.hpp"
 #include "LineNumber.hpp"
 #include "VimMarkPosition.hpp"
 #include "VimPattern.hpp"
@@ -419,15 +420,10 @@ global_pattern(const VimState &state, const ExGlobalRequest &request)
 VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
                          const ExLinesRequest &request)
 {
-    if (request.range.has_value() && request.verb == ExLineVerb::goto_byte &&
-        detail::ex_names_lines(request.range.value()))
-    {
-        return detail::ex_byte_refused(state, view, request.range.value());
-    }
-    if (request.range.has_value() && ex_range_walks(request.range.value()))
+    if (request.range.has_value() && ex_range_walks(request.range.value(), request.address_kind))
     {
         return detail::ex_located_step(
-            state, view, request.range.value(),
+            state, view, ExRangeWalk{request.range.value(), request.address_kind},
             [&request](const VimState &next, const VimEditorView &moved, const ExRange &lines)
             {
                 ExLinesRequest placed = request;

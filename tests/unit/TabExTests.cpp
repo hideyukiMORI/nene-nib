@@ -942,7 +942,8 @@ void verify_tab_move_while_restoring()
     return result.value().value().tab;
 }
 
-// 引数の前後の空白と Tab は捨て、名前の後ろの Tab も区切り。範囲は帯の端の命令が E481 で断る。
+// 引数の前後の空白と Tab は捨て、名前の後ろの Tab も区切り。範囲は `:tablast` が E481 で断り、
+// バッファの命令は Vim が受ける形なので、まだ持たない形として断る（Vim 9.1 の `:2bfirst` で実測）。
 void verify_tab_blank_forms()
 {
     expect(direct_tab_of("bN\t2").value_or(blank_request).number == std::optional<std::size_t>{2} &&
@@ -956,10 +957,10 @@ void verify_tab_blank_forms()
                edited.value().path.value().text() == "C:\\work\\a.txt",
            "a tab after :tabedit separates the file name");
     expect(failure_of("2tablast") == ExFailure::no_range_allowed &&
-               failure_of("2bfirst") == ExFailure::no_range_allowed &&
-               failure_of("2blast") == ExFailure::no_range_allowed &&
+               failure_of("2bfirst") == ExFailure::unsupported_argument &&
+               failure_of("2blast") == ExFailure::unsupported_argument &&
                failure_of("2bnext") == ExFailure::unsupported_argument,
-           "the band end commands refuse a range and :bnext with a range is not supported yet");
+           ":tablast refuses a range and the buffer commands with a range are not supported yet");
 }
 
 // `:tabedit` の名前が解けなくても、打った名前のまま開く道へ渡す。無題の最後の 1 本の `:bdelete` は

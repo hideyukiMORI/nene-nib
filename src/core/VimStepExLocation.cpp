@@ -4,8 +4,11 @@
 #include "VimStepDetail.hpp"
 
 #include "ExAddress.hpp"
+#include "ExAddressBase.hpp"
+#include "ExAddressKind.hpp"
 #include "ExAddressSearch.hpp"
 #include "ExAddressSearchKind.hpp"
+#include "ExRangeWalk.hpp"
 #include "LineNumber.hpp"
 #include "VimCharacterBoundary.hpp"
 #include "VimCommandMotion.hpp"
@@ -247,7 +250,7 @@ searched_line(const Walked &walked, const ExAddressSearch &search, std::int64_t 
 {
     const VimEditorView &view = walked.second;
     std::int64_t line = cursor;
-    if (address.base != ExAddressBase::current)
+    if (address.base != ExAddressBase::current && address.base != ExAddressBase::omitted)
     {
         const auto base = detail::ex_address_base(view, address, 1);
         if (!base)
@@ -270,18 +273,56 @@ searched_line(const Walked &walked, const ExAddressSearch &search, std::int64_t 
     }
     return line;
 }
+
+// 種類 kind の命令が番地 address を読めるか（Vim の get_address の addr_type の断り・#2343）。
+[[nodiscard]] bool readable(ExAddressKind kind, const ExAddress &address) noexcept
+{
+    const bool numbered = address.base == ExAddressBase::number;
+    const bool omitted = address.base == ExAddressBase::omitted;
+    const bool names_line = address.base == ExAddressBase::mark || !address.searches.empty();
+    switch (kind)
+    {
+    case ExAddressKind::lines:
+        return true;
+    case ExAddressKind::numbers:
+    case ExAddressKind::buffers:
+        return !names_line;
+    case ExAddressKind::places:
+        return !names_line && address.base != ExAddressBase::whole_last;
+    case ExAddressKind::none:
+        return !names_line && (numbered || omitted || address.base == ExAddressBase::whole_last);
+    case ExAddressKind::relative_places:
+        return !names_line && (numbered || (omitted && address.offset == 0));
+    }
+    std::unreachable();
+}
+
+// 読める番地を、種類 kind の数え方で解く番地に写す。行と数の種類は本文の行のまま数え、ほかは
+// 番号でない基点を番号に替える。engine はタブ・窓・バッファの数を知らないので、1 つだけの Vim と
+// 同じ 1 番目に数える（限界・ADR 0168 の追補）。
+[[nodiscard]] ExAddress counted_address(ExAddressKind kind, const ExAddress &address)
+{
+    if (kind == ExAddressKind::lines || kind == ExAddressKind::numbers ||
+        address.base == ExAddressBase::number)
+    {
+        return address;
+    }
+    const std::size_t base = kind == ExAddressKind::none ? 0 : 1;
+    const std::int64_t offset = kind == ExAddressKind::buffers ? 0 : address.offset;
+    return ExAddress{ExAddressBase::number, base, '\0', offset, address.after_semicolon, {}};
+}
 } // namespace
 
 namespace detail
 {
 VimExLocation ex_range_located(const VimState &state, const VimEditorView &view,
-                               const ExRange &range)
+                               const ExRangeWalk &walk)
 {
     VimExLocation located{};
     const auto last = static_cast<std::int64_t>(view.text.line_count());
     auto cursor = static_cast<std::int64_t>(view.text.position_of(view.selection.caret).line.value);
     std::int64_t line = cursor;
-    for (const ExAddress &address : range.addresses)
+    for (const ExAddress &address : walk.range.addresses)
     {
         if (address.after_semicolon)
         {
@@ -292,7 +333,15 @@ VimExLocation ex_range_located(const VimState &state, const VimEditorView &view,
                 view.text, static_cast<std::size_t>(std::max<std::int64_t>(cursor, 1)),
                 ex_location_caret(view, located));
         }
-        const auto found = address_line(Walked{state, view}, address, cursor, located);
+        if (!readable(walk.kind, address))
+        {
+            located.failure =
+                notice_of(walk.kind == ExAddressKind::none ? VimSearchNoticeKind::no_range_allowed
+                                                           : VimSearchNoticeKind::invalid_range);
+            return located;
+        }
+        const auto found =
+            address_line(Walked{state, view}, counted_address(walk.kind, address), cursor, located);
         if (!found)
         {
             located.failure = found.error();
@@ -337,7 +386,7 @@ VimStep ex_location_noted(VimStep step, const VimEditorView &view, const VimExLo
 VimStep ex_located_operation(const VimState &state, const VimEditorView &view,
                              const VimCommandMotion &motion, const ExRange &range)
 {
-    VimExLocation located = ex_range_located(state, view, range);
+    VimExLocation located = ex_range_located(state, view, ExRangeWalk{range, ExAddressKind::lines});
     const VimState next = ex_location_remembered(state, located);
     VimCommandMotion placed = motion;
     placed.line = ExLineRequest{located.range};
@@ -374,9 +423,12 @@ VimStep ex_located_operation(const VimState &state, const VimEditorView &view,
 
 VimStep vim_range_walked(const VimState &state, const VimEditorView &view, const ExRangeWalk &walk)
 {
-    return detail::ex_located_step(
-        state, view, walk.range,
+    VimStep step = detail::ex_located_step(
+        state, view, walk,
         [](const VimState &next, const VimEditorView & /*moved*/, const ExRange & /*lines*/)
         { return VimStep{detail::ex_rested(next), VimNoEffect{}}; });
+    // 断られた行は欲しい列を変えない（`4G$:2;+1foo` の後の `j` も行末へ・実測）。
+    step.next.wanted_column = detail::wanted_column_of(view.text, state, view.selection.caret);
+    return step;
 }
 } // namespace nenenib::core

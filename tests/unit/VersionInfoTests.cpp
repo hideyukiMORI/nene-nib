@@ -72,13 +72,17 @@ void verify_version_parse()
                    !result.value().window.has_value() && !result.value().document.has_value(),
                ":version and its abbreviations answer the About line without saving settings");
     }
-    for (const std::string_view input : {"version!", "version x", "2version", "ve 1"})
+    for (const std::string_view input : {"version!", "version x", "ve 1"})
     {
         const auto result = ex(input);
         expect(!result && result.error() ==
                               core::ExEvaluationFailure{core::ExFailure::unsupported_argument},
-               ":version arguments, the bang and ranges are refused");
+               ":version arguments and the bang are refused");
     }
+    const auto ranged = ex("2version");
+    expect(!ranged &&
+               ranged.error() == core::ExEvaluationFailure{core::ExFailure::no_range_allowed},
+           ":version refuses a range like Vim");
     const auto alone = ex("v");
     expect(!alone || alone.value().message.text() != expected_about(), "v alone is not :version");
 }

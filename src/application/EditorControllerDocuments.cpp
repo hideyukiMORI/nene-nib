@@ -16,6 +16,7 @@
 #include "DocumentView.hpp"
 #include "EditorOperation.hpp"
 #include "EditorState.hpp"
+#include "ExAddressKind.hpp"
 #include "ExDocumentRequest.hpp"
 #include "ExDocumentVerb.hpp"
 #include "ExFormatRequest.hpp"
@@ -854,9 +855,10 @@ EditorController::read_lines_from(const core::ExReadRequest &request)
     const auto resolved = ports_.files.resolve(request.path);
     const core::FilePath path = resolved.has_value() ? resolved.value() : request.path;
     // 読めない断りも、範囲を歩いた後の断り（#2343）。
-    const auto walk = request.range.has_value() && core::ex_range_walks(request.range.value())
-                          ? std::optional{core::ExRangeWalk{request.range.value()}}
-                          : std::nullopt;
+    const auto walk =
+        request.range.has_value() && core::ex_range_walks(request.range.value())
+            ? std::optional{core::ExRangeWalk{request.range.value(), core::ExAddressKind::lines}}
+            : std::nullopt;
     auto read = read_now(path);
     if (!read.has_value())
     {

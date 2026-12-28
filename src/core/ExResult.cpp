@@ -1,5 +1,7 @@
 #include "ExResult.hpp"
+#include "ExAddressKind.hpp"
 #include "ExArgumentRanges.hpp"
+#include "ExCommandAddress.hpp"
 #include "ExSetCommand.hpp"
 #include "ExSetText.hpp"
 #include "PaneDimension.hpp"
@@ -679,6 +681,7 @@ lines_result(std::string_view text, const std::optional<ExRange> &range)
     ExResult result = edit_command_result(text);
     result.lines = std::move(lines).value().value();
     result.lines.value().range = range;
+    result.lines.value().address_kind = ex_address_kind(text);
     return result;
 }
 
@@ -776,17 +779,10 @@ constexpr std::string_view visual_range = "'<,'>";
     return result;
 }
 
-// Vim で範囲を取らない命令の答えか（`:set` 系・`:colorscheme`・`:noh`・`map` 系・`:syntax`）。
-[[nodiscard]] bool takes_no_range(std::string_view name, const ExResult &result) noexcept
-{
-    return is_set_command(name) || name == "colorscheme" || result.highlight.has_value() ||
-           result.map.has_value() || result.syntax.has_value() || result.delmarks.has_value() ||
-           result.view.has_value() || (result.tab.has_value() && ex_tab_takes_no_range(name));
-}
-
 // 範囲つきの行（ADR 0022 の追補 #1526）。範囲が無ければ値なし。範囲だけなら range_only。
-// 範囲の後ろの命令は範囲なしで評価し、失敗ならその失敗、範囲を取らない命令なら
-// no_range_allowed、ほかは Nib がまだ範囲つきの形を持たないので unsupported_argument。
+// 範囲を取らない命令（ex_address_kind の none）は、引数を読む前に no_range_allowed（Vim と同じ順・
+// #2343）。ほかの命令は範囲なしで評価し、失敗ならその失敗、受けたら Nib がまだ範囲つきの形を
+// 持たないので unsupported_argument。
 [[nodiscard]] std::optional<std::expected<ExResult, ExEvaluationFailure>>
 ranged_command(std::string_view text, const EditorSettings &settings, const ExWindowState &window,
                const ThemeCatalog &themes)
@@ -801,6 +797,10 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
     {
         return range_only(text);
     }
+    if (ex_address_kind(command) == ExAddressKind::none)
+    {
+        return std::unexpected(ExFailure::no_range_allowed);
+    }
     if (auto edited = line_edit_result(command, parsed_ex_range(text).first))
     {
         return std::move(edited).value();
@@ -810,10 +810,7 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
     {
         return std::unexpected(evaluated.error());
     }
-    const auto name = command.substr(0, command.find(' '));
-    return std::unexpected(takes_no_range(name, evaluated.value())
-                               ? ExFailure::no_range_allowed
-                               : ExFailure::unsupported_argument);
+    return std::unexpected(ExFailure::unsupported_argument);
 }
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
@@ -1132,8 +1129,11 @@ std::optional<ExRangeWalk> ex_refused_range(std::string_view text,
     {
         return std::nullopt;
     }
-    ExRange range = parsed_ex_range(search_blanks_kept(text)).first;
-    return ex_range_walks(range) ? std::optional{ExRangeWalk{std::move(range)}} : std::nullopt;
+    const std::string_view line = search_blanks_kept(text);
+    auto [range, length] = parsed_ex_range(line);
+    const ExAddressKind kind = ex_address_kind(ex_trimmed(line.substr(length)));
+    return ex_range_walks(range, kind) ? std::optional{ExRangeWalk{std::move(range), kind}}
+                                       : std::nullopt;
 }
 
 namespace

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ExAddressKind.hpp"
 #include "ExLineVerb.hpp"
 #include "ExRange.hpp"
 #include "ExSortOptions.hpp"
@@ -44,5 +45,7 @@ struct ExLinesRequest
     std::size_t columns = 0;
     std::optional<ExSortOptions> sort = std::nullopt;
     std::optional<TabStop> tab_stop = std::nullopt;
+    // range の番地の種類（`:go` は数・#2343）。evaluate_ex が命令の表から写す。
+    ExAddressKind address_kind = ExAddressKind::lines;
 };
 } // namespace nenenib::core

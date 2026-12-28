@@ -294,18 +294,4 @@ std::optional<std::expected<ExResult, ExEvaluationFailure>> tab_command(std::str
     return tab.has_value() ? tab_result(tab.value(), bang, suffix, argument)
                            : buffer_result(buffer.value(), bang, argument);
 }
-
-bool ex_tab_takes_no_range(std::string_view text) noexcept
-{
-    const auto name = text.substr(0, letters_of(text));
-    const auto tab = row_in(tab_names, name);
-    if (tab.has_value())
-    {
-        return tab.value().verb == ExTabVerb::first || tab.value().verb == ExTabVerb::last;
-    }
-    const auto buffer = row_in(buffer_names, name);
-    return buffer.has_value() &&
-           (buffer.value().verb == ExTabVerb::first || buffer.value().verb == ExTabVerb::last ||
-            buffer.value().verb == ExTabVerb::open);
-}
 } // namespace nenenib::core
