@@ -148,6 +148,53 @@ void verify_typed_change()
            "i after Ctrl-o drops the restart, typed or not");
 }
 
+// 打ったキーの `<C-o>c…<Esc>` のキャレット（#2488）。期待値は Vim 9.1 の feedkeys(…, "xt") の実測。
+// 列は表示値の桁（コードポイントの数）で書く。
+void verify_typed_change_carets()
+{
+    constexpr std::string_view plain = "ab cde fg\nz";
+    constexpr std::string_view wide = "あい うえ";
+    constexpr std::array<std::tuple<std::string_view, std::string_view, std::size_t>, 12> cases{{
+        {plain, "A<C-o>cwQ<Esc>", 9},
+        {plain, "A<C-o>ccQ<Esc>", 1},
+        {plain, "A<C-o>ciwQ<Esc>", 8},
+        {plain, "A<C-o>CQ<Esc>", 9},
+        {plain, "A<C-o>sQ<Esc>", 9},
+        {plain, "A<C-o>SQ<Esc>", 1},
+        {plain, "A<C-o>cbQ<Esc>", 8},
+        {plain, "wi<C-o>cwQ<Esc>", 4},
+        {"a", "A<C-o>cwQ<Esc>", 1},
+        {"", "A<C-o>cwQ<Esc>", 1},
+        {wide, "A<C-o>cwQ<Esc>", 5},
+        {wide, "li<C-o>cwQ<Esc>", 2},
+    }};
+    for (const auto &[text, keys, column] : cases)
+    {
+        Editing editing;
+        open_vim_document(editing, std::string(text));
+        vim_replay(editing.controller(), keys);
+        const auto frame = editing.controller().frame();
+        expect(frame.vim_mode == core::VimMode::normal && caret_at(frame, 1, column),
+               (std::string(keys) + ": typed, the caret rests where Vim leaves it").c_str());
+    }
+}
+
+// :normal! はキーが尽きた INSERT を Esc で終える（#2488）。`c` の Esc の後に始め直した INSERT も、
+// キーの途中で終わった INSERT も、失敗（1 画面の文書の端の PageUp）で残りを捨てた INSERT も
+// NORMAL で残る。
+void verify_normal_closes_insert()
+{
+    for (const std::string_view keys :
+         {"A<C-o>cwQ<Esc>", "A<C-o>cwQ", "iX<C-o>l", "iX", "iX<C-r>", "A<C-o>cwQ<PageUp>"})
+    {
+        Editing editing;
+        open_vim_document(editing, std::string(words));
+        vim_normal(editing.controller(), keys);
+        expect(editing.controller().frame().vim_mode == core::VimMode::normal,
+               (std::string(keys) + ": :normal! ends in NORMAL").c_str());
+    }
+}
+
 [[nodiscard]] std::optional<std::string> register_a(const EditorController &controller)
 {
     const auto &value = controller.vim_state().registers.registers.at(0);
@@ -506,6 +553,8 @@ void verify_vim_insert_normal_scope()
 {
     verify_undo_units();
     verify_typed_change();
+    verify_typed_change_carets();
+    verify_normal_closes_insert();
     verify_recording();
     verify_label_and_ime();
     verify_input_lines();

@@ -102,6 +102,11 @@ using detail::with_document_newlines;
 
 namespace
 {
+// :normal! の口が、開いた INSERT を終えるために流す Esc の上限（#2488）。要るのは多くて 3 つ:
+// `Ctrl-r` の名前の待ちを消す・`<C-o>c` の INSERT を抜けて始め直す・始め直した INSERT を抜ける。
+// Esc が状態を変えずに断られ続けても止まるように数で切る。
+constexpr std::size_t closing_escape_limit = 3;
+
 // 1 鍵の失敗（Issue #983）。鍵が自分で失敗しなければ、その鍵が返した再生（`.` `@`）を打ち切った
 // 失敗を受け取って消す。Vim の :normal! は再生の中の失敗で `.` の後ろの鍵も捨てる（実測）。
 [[nodiscard]] std::optional<core::VimRepeatFailure>
@@ -618,17 +623,20 @@ EditorFrame EditorController::press_vim_keys(std::span<const core::VimKey> keys)
     };
     for (const core::VimKey &key : keys)
     {
-        if (!failed(key))
+        if (failed(key))
         {
-            continue;
+            break;
         }
-        // :normal! は鍵が尽きた INSERT を Esc で終える（Vim の vgetorpeek の ex_normal_busy・回数の
-        // 反復も効く）。失敗で残りを捨てた INSERT（端の PgUp / PgDn・#1246）も同じに終える。
-        if (state_.vim().mode == core::VimMode::insert)
-        {
-            static_cast<void>(failed(core::VimKey{core::VimSpecialKey::escape}));
-        }
-        break;
+    }
+    // :normal! はキーが尽きた INSERT を Esc で終える（Vim の vgetorpeek の ex_normal_busy・回数の
+    // 反復も効く）。失敗で残りを捨てた INSERT（端の PgUp / PgDn・#1246）も、`<C-o>c…<Esc>` の後に
+    // 始め直した INSERT（ADR 0182 の決定 4・#2488）も同じに終える。1 つの Esc で NORMAL にならない
+    // ことがある（closing_escape_limit）。Esc の失敗では抜けない（本文が上限を越える反復の Esc も
+    // 失敗を返す）。
+    for (std::size_t escapes = 0;
+         escapes < closing_escape_limit && state_.vim().mode == core::VimMode::insert; ++escapes)
+    {
+        static_cast<void>(failed(core::VimKey{core::VimSpecialKey::escape}));
     }
     return frame();
 }
