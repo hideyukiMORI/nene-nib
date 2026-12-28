@@ -608,7 +608,12 @@ void verify_tab_edit()
     const auto missing = run_ex(controller, "tabedit C:\\work\\missing.txt");
     expect(band(missing) == "● 無題 a 無題 無題 >1" && notice(missing) != "none" &&
                !missing.document.last_failure.has_value(),
-           "a file that cannot be read adds no tab and shows one line");
+           "a missing file in a missing folder adds no tab and shows one line");
+    editing.files().hold_folder("C:\\work");
+    const auto named = run_ex(controller, "tabedit C:\\work\\missing.txt");
+    expect(band(named) == "● 無題 a missing 無題 無題 >2" &&
+               notice(named) == "\"missing.txt\" [New]" && !named.document.last_failure.has_value(),
+           "a missing name in an existing folder opens an empty document of that name");
 }
 
 // ------------------------------------------------------------------ Ctrl-^ と g<Tab>
@@ -864,6 +869,7 @@ void verify_split_over_preview()
            "Ctrl-w x beside the preview does nothing");
     Editing split;
     previewed(split);
+    split.files().hold_folder("C:\\work");
     const auto opened = run_ex(split.controller(), "vs C:\\work\\a.txt");
     expect(opened.layout == nenenib::core::SplitLayout::vertical &&
                opened.document.title.text() == "a.txt" && other_title(opened) == "note.md",

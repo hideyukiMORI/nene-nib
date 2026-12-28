@@ -209,7 +209,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/OrdinaryWordTests.cpp
     tests/unit/VimVisualBlockTests.cpp
     tests/unit/TabsTests.cpp tests/unit/TabDragTests.cpp
-    tests/unit/TabExTests.cpp
+    tests/unit/TabExTests.cpp tests/unit/UnwrittenDocumentTests.cpp
     tests/unit/TabTipTests.cpp
     tests/unit/TabsPropertyTests.cpp
     tests/unit/TransientTabTests.cpp

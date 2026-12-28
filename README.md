@@ -304,7 +304,8 @@ records in `docs/quality/`.
   and `:tabnext` `:tabprevious` `:tabnew` `:tabclose` `:tabs`; *new in 1.4.0* `:tabedit {file}` `:tabfirst` `:tablast`
   `:tabonly` `:tabmove`, `:bnext` `:bprevious` `:bfirst` `:blast` `:bdelete` `:enew` read as tab commands, and
   `Ctrl-^` / `g<Tab>` for the tab used before; `:split` `:vsplit` `:new` `:vnew` `:close`, `Ctrl-W n` and
-  `Ctrl-W x` (#2191). *New in 1.1.0*: resting the pointer on a tab
+  `Ctrl-W x` (#2191). *New in 1.5.0*: `:tabedit` `:tabnew` `:split` `:vsplit` `:new` `:vnew` with a name that does
+  not exist yet open an empty document of that name, and `:w` creates the file (#2251). *New in 1.1.0*: resting the pointer on a tab
   shows its full path in a small tip under it after the Windows hover time (a long path is cut in the middle
   with …, and no tip while the window is inactive; decision D98). *New in 1.1.0*: a right-click on a tab
   (also on its ×) opens a menu with Reveal in File Explorer, Copy Path, Copy File Name, Save, Save As, Close Tab,

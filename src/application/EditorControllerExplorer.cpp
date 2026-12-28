@@ -1050,11 +1050,12 @@ void EditorController::requeue_stopped_explorer_folder()
 
 // 保存でファイルが新しく出来るか名前が変わるか（決め 2 の (a)）は、文書のパスと違う所へ書く（無題・
 // 名前を付けて・`:w
-// 名前`・`:saveas`）か、消されたファイルを書き直すとき。面が出ていて、親フォルダが
-// 見えていて読み込み済みのときだけ比べる（面が消えている・読むフォルダが無い保存は FilePort を
-// 呼ばない）。
+// 名前`・`:saveas`）か、消されたファイルを書き直すときか、名前だけの文書（#2251）を
+// 初めて書くとき。面が出ていて、親フォルダが見えていて読み込み済みのときだけ比べる（面が消えて
+// いる・読むフォルダが無い保存は FilePort を呼ばない）。
 std::optional<core::FilePath>
-EditorController::explorer_folder_saved_into(const SaveDocument &intent) const
+EditorController::explorer_folder_saved_into(const Document &document,
+                                             const SaveDocument &intent) const
 {
     if (!state_.settings().explorer)
     {
@@ -1063,21 +1064,30 @@ EditorController::explorer_folder_saved_into(const SaveDocument &intent) const
     const auto parent = core::folder_of(intent.path);
     const auto folder =
         parent.has_value() ? refreshable_explorer_folder(parent.value()) : std::nullopt;
-    return folder.has_value() && saves_new_file(intent) ? folder : std::nullopt;
+    return folder.has_value() && saves_new_file(document, intent) ? folder : std::nullopt;
 }
 
 // 面が消えていてルートがあり、保存で新しいファイルが出来るか（裁定 m2）。
-bool EditorController::explorer_stale_on_show(const SaveDocument &intent) const
+bool EditorController::explorer_stale_on_show(const Document &document,
+                                              const SaveDocument &intent) const
 {
     return !state_.settings().explorer && state_.settings().root.has_value() &&
-           saves_new_file(intent);
+           saves_new_file(document, intent);
 }
 
-bool EditorController::saves_new_file(const SaveDocument &intent) const
+bool EditorController::saves_new_file(const Document &document, const SaveDocument &intent) const
 {
-    const Document &document = state_.document();
-    return !document.path.has_value() || document.disk == DiskState::missing ||
+    return !document.path.has_value() || absent_from_disk(document.disk) ||
            !ports_.files.same_file(document.path.value(), intent.path);
+}
+
+void EditorController::follow_new_file(const std::optional<core::FilePath> &folder, bool stale)
+{
+    if (folder.has_value())
+    {
+        refresh_explorer_folder(folder.value());
+    }
+    explorer_stale_on_show_ = explorer_stale_on_show_ || stale;
 }
 
 // folder と同じフォルダ（core::same_folder の畳み方）の、見えていて読み込み済みの節の経路。

@@ -1656,7 +1656,9 @@ ParkedTab EditorState::moved_tab(const std::shared_ptr<const UnloadedDocument> &
 EditorState EditorState::with_paths_missing(const core::FilePath &gone) const
 {
     EditorState next(*this);
-    if (document_.path.has_value() && core::folder_contains(gone, document_.path.value()))
+    // 名前だけでまだ書いていない文書（unwritten・#2251）は、消えたファイルではないのでそのまま。
+    if (document_.path.has_value() && ever_on_disk(document_.disk) &&
+        core::folder_contains(gone, document_.path.value()))
     {
         next.document_.disk = DiskState::missing;
     }
@@ -1664,7 +1666,8 @@ EditorState EditorState::with_paths_missing(const core::FilePath &gone) const
     {
         const auto *loaded = std::get_if<std::shared_ptr<const DocumentState>>(&tab);
         const auto &path = loaded != nullptr ? (*loaded)->document.path : std::nullopt;
-        if (path.has_value() && core::folder_contains(gone, path.value()))
+        if (path.has_value() && ever_on_disk((*loaded)->document.disk) &&
+            core::folder_contains(gone, path.value()))
         {
             DocumentState missing = **loaded;
             missing.document.disk = DiskState::missing;

@@ -62,6 +62,7 @@
 #include "SettingsFailure.hpp"
 #include "SettleRecentTab.hpp"
 #include "SubmitCommand.hpp"
+#include "SwitchTab.hpp"
 #include "SyntaxRole.hpp"
 #include "TabStep.hpp"
 #include "TestSupport.hpp"
@@ -1715,6 +1716,38 @@ void verify_refresh_needs_new_file()
            "a hidden panel lists nothing after saving, activation or the refresh operation");
 }
 
+// 名前だけ決めた文書（#2251）は、最初の保存で初めてファイルが出来るので読み直す。2 回目の保存は
+// 上書きなので読まない。脇のタブを書く `:wa` も同じ。
+void verify_refresh_after_first_write()
+{
+    for (const std::string_view write : {"w", "wa"})
+    {
+        Editing editing(shown_at(project));
+        auto &controller = editing.controller();
+        static_cast<void>(loaded_project(editing));
+        editing.files().hold_folder(std::string(project));
+        static_cast<void>(run_ex(controller, "tabe C:\\proj\\named.txt"));
+        applied(controller, app::InsertText{"x"});
+        const auto listed = editing.folders().entry_requests();
+        if (write == "wa")
+        {
+            applied(controller, app::NewTab{});
+        }
+        static_cast<void>(run_ex(controller, std::string(write)));
+        expect(editing.files().written_at("C:\\proj\\named.txt") ==
+                       std::optional<std::string>{"x"} &&
+                   editing.folders().entry_requests() == listed + 1 &&
+                   editing.folders().requests().back().folder == path_of(project),
+               "the first write of a named new document lists its folder once");
+        static_cast<void>(
+            deliver(editing, {entry_of("C:\\proj\\named.txt", false)}, FolderProgress::complete));
+        applied(controller, app::SwitchTab{0});
+        static_cast<void>(run_ex(controller, "w"));
+        expect(editing.files().writes() == 2 && editing.folders().entry_requests() == listed + 1,
+               "the second write overwrites and lists nothing");
+    }
+}
+
 // 窓が前面に戻ったら、開いていて読み込み済みのフォルダを 1 つずつ読み直す（決め 2 の (b)・5）。
 // 閉じた枝とまだ読んでいない枝は読まない。届いていないフォルダには重ねて頼まない。起動の最初の
 // 前面は読み込み済みのフォルダが無いので何も足さない。
@@ -2123,6 +2156,7 @@ void verify_explorer_contracts()
     verify_search_apart_from_body();
     verify_refresh_after_save_as();
     verify_refresh_needs_new_file();
+    verify_refresh_after_first_write();
     verify_refresh_on_activation();
     verify_refresh_operation();
     verify_refresh_failure_is_quiet();

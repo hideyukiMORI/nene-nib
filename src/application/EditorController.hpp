@@ -95,6 +95,7 @@
 #include "FilePort.hpp"
 #include "FileStamp.hpp"
 #include "FileStampBatch.hpp"
+#include "FileWriteMode.hpp"
 #include "FindPhase.hpp"
 #include "FinderPreview.hpp"
 #include "FinderPreviews.hpp"
@@ -926,6 +927,12 @@ class EditorController final
     void pin_active_tab();
     // 開けなかったことを呼び手ごとの今の規則で告げる（ADR 0060 の決定 7・ADR 0159 の決定 6）。
     void answer_unopened(const core::FilePath &path, FileFailure failure, OpenFailureReply reply);
+    // 無いファイルの名前で空の文書を開けるか（ADR 0056 の 2026-12-28 の追補・#2251）。名前が
+    // core::entry_name_problem を通り、親のフォルダが在ること。
+    [[nodiscard]] bool names_new_document(const core::FilePath &path) const;
+    // まだ 1 度も書いていない空の文書を path の名前で開き、Vim の `"名前" [New]` を知らせる。
+    // ファイルは作らない（最初の保存で出来る）。
+    void open_unwritten(const core::FilePath &path);
     // 読み込み中の要求を取り消す（券の仕事をやめさせて要求と留めた結果を消す・決定 5）。
     // only_opens なら開く要求だけ、そうでなければタブの読みも。
     void cancel_readings(bool only_opens);
@@ -1166,8 +1173,11 @@ class EditorController final
     void refresh_explorer(bool by_hand);
     [[nodiscard]] bool mark_explorer_node(std::size_t node, bool by_hand);
     // 面を消している間に新しいファイルを保存したら、面を出したときに 1 回読み直す（裁定 m2）。
-    [[nodiscard]] bool explorer_stale_on_show(const SaveDocument &intent) const;
-    [[nodiscard]] bool saves_new_file(const SaveDocument &intent) const;
+    [[nodiscard]] bool explorer_stale_on_show(const Document &document,
+                                              const SaveDocument &intent) const;
+    [[nodiscard]] bool saves_new_file(const Document &document, const SaveDocument &intent) const;
+    // 書けた後の木の読み直し（folder と stale は書く前に決めた値・見ているタブも脇のタブも同じ）。
+    void follow_new_file(const std::optional<core::FilePath> &folder, bool stale);
     void refresh_explorer_on_show();
     // 読みの失敗（裁定 m1）。初めての読みは子の無い読み終えた扱いにして 1 行知らせ、読み直しは木を
     // 前のまま残して手の読み直しのときだけ知らせる。どちらも失敗したフォルダとして覚える。
@@ -1180,7 +1190,7 @@ class EditorController final
     // 消されたファイルを書き直す）の親フォルダ。面が出ていて、そのフォルダが見えていて読み込み済み
     // のときだけ値（決め 2 の (a)）。上書き保存は値なし。
     [[nodiscard]] std::optional<core::FilePath>
-    explorer_folder_saved_into(const SaveDocument &intent) const;
+    explorer_folder_saved_into(const Document &document, const SaveDocument &intent) const;
     [[nodiscard]] std::optional<core::FilePath>
     refreshable_explorer_folder(const core::FilePath &folder) const;
     // 書けた後に、そのフォルダ 1 つの読み直しを頼む（保存を待たせない・今読んでいても控える）。
@@ -2004,8 +2014,8 @@ class EditorController final
     // `:tabnext` `:tabprevious` `:tabfirst` `:tablast` とバッファの同じ命令（#2191）。行き先は
     // gt / gT と同じ tab_destination の 1 本（first は `:1tabnext`、last は本数の `:tabnext`）。
     void switch_tab_by(const core::ExTabRequest &request);
-    // `:tabnew` `:tabedit` `:enew`（#2191 の決め 1）。名前があれば解いて open_listed（失敗は 1 行の
-    // 知らせ）、無ければ NewTab。
+    // `:tabnew` `:tabedit` `:enew`（#2191 の決め 1）。名前があれば解いて開く（無い名前は
+    // その名前の空の文書・#2251・ほかの失敗は 1 行の知らせ）、無ければ NewTab。
     void open_ex_tab(const std::optional<core::FilePath> &path);
     // `:tabonly[!]`（#2191）。今のタブのほかを右から閉じる。`!` が無ければ未保存のタブは残し、
     // 残したら Vim の E37 で知らせる（Vim の文書: 変更のあるタブは閉じない）。
@@ -2026,6 +2036,9 @@ class EditorController final
     // 知らせだけで、開かない（Nib は 2 枠まで）。
     void split_pane_with(core::SplitLayout layout, const std::optional<core::FilePath> &path,
                          bool fresh);
+    // 分ける前に、開けないと分かる名前（フォルダ・無くて空の文書も作れない名前）を 1 行で断る
+    // （枠だけが残らない・#2251）。
+    [[nodiscard]] bool refused_before_split(const core::FilePath &path);
     // `Ctrl-w x`（#2191）。2 つの枠の中身を入れ替え、操作中の枠の側は変えない（枠を移ってから側
     // だけを戻す）。1 枠とプレビューの枠では何もしない。
     void exchange_panes();
@@ -2043,6 +2056,10 @@ class EditorController final
     // save_document の前に通す 1
     // か所。書いてよければ真、外の変更か消えたファイルの問いを立てたら偽。
     [[nodiscard]] bool guarded_save(const SaveDocument &intent);
+    // 外の様子を確かめる保存か（今の文書のファイルへ書き、問いの答えでも `:w!` でもない）。
+    [[nodiscard]] bool checks_outside(const SaveDocument &intent) const;
+    // まだ 1 度も書いていない文書の最初の保存の確かめ（#2251）。外で先に出来ていたら聞いて偽。
+    [[nodiscard]] bool guarded_first_write(const SaveDocument &intent);
     // 印が違ったときの中身の比べ（決定 6）。同じなら印を新しくして真、違えば偽（問いは
     // guarded_save が立てる）。
     [[nodiscard]] bool agreed_on_disk(const core::FilePath &path, FileStamp stamp);
@@ -2062,6 +2079,10 @@ class EditorController final
     read_now(const core::FilePath &path);
     // 読んだ本文を 1 回の編集で当てて、文書を読み直した値にする（決定 5）。
     void reload_from(OpenedDocument opened);
+    // 読み直せなかった後始末（書いていない文書なら空に戻す・ほかは失敗の箱）。
+    void fail_reload(const core::FilePath &path, FileFailure failure, bool answering);
+    // まだ 1 度も書いていない文書の `:e!`（#2251）。空に戻し、書いていないままにする。
+    void empty_unwritten(const core::FilePath &path);
     // ---- 外の変更に気付く（ADR 0202 の段 2・EditorControllerOutsideChecks.cpp）
     // `:checktime` と F1 の操作「外の変更を確かめる」（決定 8）。窓が前面に戻った合図と同じ確かめ。
     void accept(const CheckOutsideChanges &);
@@ -3104,6 +3125,10 @@ class EditorController final
     // タブの保存・#2202 が共用する）。
     [[nodiscard]] std::expected<WrittenFile, FileFailure>
     write_text(const core::TextBuffer &text, const Document &document, const SaveDocument &intent);
+    // 書き方。まだ 1 度も書いていない文書の最初の保存は、確かめと書きの間に出来たファイルも置き
+    // 換えない create_new（#2251）。問いの答えの上書きと `:w!`・ほかの名前へは intent のまま。
+    [[nodiscard]] FileWriteMode write_mode_of(const Document &document,
+                                              const SaveDocument &intent) const;
     // 本文を保存の符号化の断片にする 1 本（ADR 0010・ADR 0137 の決定 4・ADR 0149）。保存と
     // 自動退避が共用する。Shift_JIS と UTF-16 は変換した本文を held に持ち、断片はそれを指す。
     // ending は保存の改行の形で、本文の形と違うときだけ写す（ADR 0010 の追補 #1049 の決定 3）。

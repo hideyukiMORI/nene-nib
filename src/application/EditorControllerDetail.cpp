@@ -236,6 +236,11 @@ parked_identity(const std::shared_ptr<const UnloadedDocument> & /*tab*/)
     return core::DisplayText::parse(std::string(prefix) + name + std::string(suffix)).value();
 }
 
+[[nodiscard]] core::DisplayText new_file_line(const core::FilePath &path)
+{
+    return named_line("\"", std::string(path.file_name()), "\" [New]");
+}
+
 // Ex の保存の失敗の 1 行（Vim の報せの形・訳さない）。`:w` と `:wa` の族（#2202）が共用する。
 [[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept
 {
