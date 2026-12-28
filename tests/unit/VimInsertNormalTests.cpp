@@ -148,7 +148,7 @@ void verify_typed_change()
            "i after Ctrl-o drops the restart, typed or not");
 }
 
-// 打った鍵の `<C-o>c…<Esc>` のキャレット（#2488）。期待値は Vim 9.1 の feedkeys(…, "xt") の実測。
+// 打ったキーの `<C-o>c…<Esc>` のキャレット（#2488）。期待値は Vim 9.1 の feedkeys(…, "xt") の実測。
 // 列は表示値の桁（コードポイントの数）で書く。
 void verify_typed_change_carets()
 {
@@ -179,11 +179,13 @@ void verify_typed_change_carets()
     }
 }
 
-// :normal! は鍵が尽きた INSERT を Esc で終える（#2488）。`c` の Esc の後に始め直した INSERT も、
-// 鍵の途中で終わった INSERT も NORMAL で残る。
+// :normal! はキーが尽きた INSERT を Esc で終える（#2488）。`c` の Esc の後に始め直した INSERT も、
+// キーの途中で終わった INSERT も、失敗（1 画面の文書の端の PageUp）で残りを捨てた INSERT も
+// NORMAL で残る。
 void verify_normal_closes_insert()
 {
-    for (const std::string_view keys : {"A<C-o>cwQ<Esc>", "A<C-o>cwQ", "iX<C-o>l", "iX", "iX<C-r>"})
+    for (const std::string_view keys :
+         {"A<C-o>cwQ<Esc>", "A<C-o>cwQ", "iX<C-o>l", "iX", "iX<C-r>", "A<C-o>cwQ<PageUp>"})
     {
         Editing editing;
         open_vim_document(editing, std::string(words));

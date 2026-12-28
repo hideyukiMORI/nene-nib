@@ -32,10 +32,11 @@ Vim 9.1.0004 の作り（実測 133 形と source・`D:/NeNeNib/outputs/20261112
 
 ### 追補（2026-12-28・#2488）: `:normal!` の口は、始め直した INSERT も Esc で終える
 
-- `A<C-o>cwQ<Esc>` の後のキャレットが Vim より 1 つ右、という報告は、**fixture と fuzz の再生（`press_vim_keys`）だけの違い**だった。`:normal!` の `c` の Esc は INSERT を始め直す（決定 4）ので、鍵の列はそこで INSERT のまま尽きる。Vim の `:normal!` は尽きた INSERT を Esc で終える（getchar.c の vgetorpeek の ex_normal_busy）が、Nib の口は失敗で打ち切ったときにしか終えていなかった（#1246）。
-- **打った鍵は違わない。** `c` の Esc は NORMAL へ戻る（決定 4）。行末・行の途中・1 文字の行・空の文書・空の行・全角・結合文字と、`cw` `ce` `c$` `cc` `ciw` `C` `s` `S` `o` `O` `a` `i` `A` `I` などの 616 形を Vim の `feedkeys(…, "xt")` と比べ、本文とキャレットが全部一致した。
-- 直したのは `EditorController::press_vim_keys` の 1 か所で、鍵が尽きても失敗でも、INSERT なら NORMAL になるまで Esc を流す。engine の位置の規則は変えない。INSERT を開いたまま続きを見る試験は `vim_replay`（打った鍵）で書く。
-- fixture は `insert-ctrl-o-close-` の 33 件（直す前の再生器で 26 件が落ちる。通る 7 件は印を消す `o O a i A I` と行の途中の `cc`）。打った鍵のキャレットは契約 `--vim-insert-normal` が守る。
+- `A<C-o>cwQ<Esc>` の後のキャレットが Vim より 1 つ右、という報告は、**fixture と fuzz の再生（`press_vim_keys`）だけの違い**だった。`:normal!` の `c` の Esc は INSERT を始め直す（決定 4）ので、キーの列はそこで INSERT のまま尽きる。Vim の `:normal!` は尽きた INSERT を Esc で終える（getchar.c の vgetorpeek の ex_normal_busy）が、Nib の口は失敗で打ち切ったときにしか終えていなかった（#1246）。
+- **打ったキーは違わない。** `c` の Esc は NORMAL へ戻る（決定 4）。行末・行の途中・1 文字の行・空の文書・空の行・全角・結合文字と、`cw` `ce` `c$` `cc` `ciw` `C` `s` `S` `o` `O` `a` `i` `A` `I` などの 616 形を Vim の `feedkeys(…, "xt")` と比べ、本文とキャレットが全部一致した。
+- 直したのは `EditorController::press_vim_keys` の 1 か所で、キーが尽きても失敗でも、INSERT なら NORMAL になるまで Esc を流す（多くて 3 つ・`closing_escape_limit`）。engine の位置の規則は変えない。INSERT を開いたまま続きを見る試験は `vim_replay`（打ったキー）で書く。
+- fixture は `insert-ctrl-o-close-` の 33 件（直す前の再生器で 26 件が落ちる。通る 7 件は印を消す `o O a i A I` と行の途中の `cc`）。打ったキーのキャレットは契約 `--vim-insert-normal` が守る。
+- 残る違い: `<C-o>` の直後や命令の途中で尽きた列（`iX<C-o>`・`iX<C-o>d`）は、終わった後も印 `insert_restart` が残る（Vim は戻す・直す前からの違い・fixture には出ない）。
 
 ## 強制
 
