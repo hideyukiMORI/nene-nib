@@ -195,3 +195,7 @@ Vim の `'whichwrap'`（`ww`）を `:set` の族に足した。形と動きは V
 3. **既定は Vim の `b,s`。** 既定のままの動きは今までと同じ（`<BS>` `<Space>` だけが行をまたぐ）。`&` `&vim` は `b,s`、`&vi` は空。
 4. **値の書き方は Vim の stropt_get_newval の形。** `=` `+=` `-=` `^=` は閉じた enum の `switch` で分け、最後に重なった旗を消す（stropt_remove_dupflags の P_ONECOMMA の形）。入口は今の `:set` の 1 本（`canonical_option` → `read_set_option` → `unknown_fallback` → `which_wrap_option`）。名前の字の判定は `ex_option_letter` の 1 本を共用する。補完と Ctrl+P の `:` の候補には載せない（空の値も Vim が受けるので、#1527 の規則では選ぶとすぐ空の値で実行され、旗が全部消える。値を取る設定の候補を差し込むだけにする形は ADR 0023 の決定 10 の書き直しが要るので別の Issue・2 回目のレビュー m1）。打った行 `set ww=h,l` は今までどおり打った行の候補として実行される。
 5. **残る Vim との違い**: E539 は `E539: Illegal character` だけで、Vim の字と打った形（`<z>: ww=b,z`）を添えない（`ExFailure` は値を持たず、打った形は `canonical_option` で長い名前へ写した後にしか届かないので、添えるには失敗の和型と写しの両方を広げる。手引きの 03-vim に書いた）。`ww!` は Vim が値を表示してから E488、Nib は E488 だけ。REPLACE モードは Nib に無いので、`[` `]` の REPLACE の側は無い。Vim の `<C-h>` は Nib の Vim の鍵に無い（窓が Backspace として送る分は `b` で動く）。
+
+## 追補（2026-12-28・#2196）知らない option の扱いは ADR 0207
+
+Vim に在る option の名前を受ける・知らせる・断るの分けと、`E518: Unknown option: <引数>` の文は [ADR 0207](0207-set-takes-every-vim-option-name-from-one-measured-table.md)（#2336）の名前の表が決める。上の決定 3 と 2026-11-13 の追補（#1561）のうち「知らない option は断る」「`all&` を断る」「`tabstop` は 8 だけ」はその時の形の記録で、断った行がマクロと `.` を打ち切る決めは変わらない。
