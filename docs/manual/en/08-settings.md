@@ -9,7 +9,7 @@ You can change NeNe Nib's settings in two ways. You can use the **Settings** pan
 | To do this | Do this | What happens |
 |---|---|---|
 | Open **Settings** | `Ctrl+,` (or **Settings** in **All Commands** (`F1`)) | **Settings** opens on the right of the window. The text stays visible. |
-| Choose an item | `↑` / `↓` (or `Tab`) | The chosen item is outlined. *new in 1.5.0* Its full description appears below the list (not in a short window). |
+| Choose an item | `↑` / `↓` (or `Tab`) | The chosen item is outlined. *new in 1.5.0* Its description, up to three lines, appears below the list (not in a short window; in a narrow window, a long description may end with "…"). |
 | Turn an item on or off | Press `Space` or click the switch | The setting changes right away. |
 | Change a value one step at a time | `←`, `→` | Values such as the color scheme or the font size change to the previous or next value. |
 | Choose from a list of values | Click the value, or press `Enter`, `Space`, `Alt+↓`, or `F4` | A list opens. Choose a value with `↑` / `↓` and press `Enter` to apply it. |

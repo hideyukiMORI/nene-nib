@@ -16,6 +16,7 @@
 #include "SettingsLayoutRow.hpp"
 #include "SettingsPanelText.hpp"
 #include "SettingsRowView.hpp"
+#include "SettingsTextFold.hpp"
 #include "SettingsView.hpp"
 #include "UiMessage.hpp"
 
@@ -50,8 +51,8 @@ class SettingsPanelPainter final
     // 保持の上限。行ごとに名前・説明・`:set` の名前・値・段の語と、札・組・見出し・ボタン。言語
     // サーバーの節の行（表の 15 行と表に無い言語の行）は 1 行に名前・サーバー・状態・2
     // 行目・ボタン。選ぶ欄の一覧は全部の選択肢の幅を測る（配色の 126 前後・見える 10 行の文字組みは
-    // 測った文字組みと同じ鍵）ので、その分を足す（#1926）。説明の欄は焦点が通った行の数だけ増える（全部の行で約
-    // 80・#2523）。
+    // 測った文字組みと同じ鍵）ので、その分を足す（#1926）。説明の欄は焦点が通った行の数だけ増える
+    // （全部の行で約 80・#2523）。
     static constexpr std::size_t retained = 600;
 
     SettingsPanelPainter(ID2D1RenderTarget &target, ID2D1SolidColorBrush &brush,
@@ -80,6 +81,10 @@ class SettingsPanelPainter final
     [[nodiscard]] std::int32_t row_title_need(const application::SettingsRowView &row) const;
     [[nodiscard]] std::int32_t set_name_width(const application::SettingsRowView &row) const;
     [[nodiscard]] std::int32_t set_name_floor() const;
+    // 箱 area の幅で折り返し、area の高さに入り切らない末尾を「…」で切った文字組み（説明の欄・
+    // #2523）。呼ぶのは write_block と tests/ui だけ。
+    [[nodiscard]] PaletteRowLayouts::TextLayout
+    block(std::string_view text, IDWriteTextFormat *format, const core::LayoutRect &area) const;
 
   private:
     [[nodiscard]] core::SettingsLayoutRow
@@ -140,7 +145,7 @@ class SettingsPanelPainter final
     [[nodiscard]] PaletteRowLayouts::TextLayout composed(std::string_view text,
                                                          IDWriteTextFormat *format,
                                                          const core::LayoutRect &area,
-                                                         bool trim) const;
+                                                         SettingsTextFold fold) const;
     [[nodiscard]] std::int32_t width(std::string_view text, IDWriteTextFormat *format) const;
     // area の左端から描く。area に入り切らなければ末尾を「…」で切る。描いた文字の幅を返す。
     std::int32_t write(std::string_view text, IDWriteTextFormat *format,

@@ -817,6 +817,11 @@ void EditorWindow::settle_presented()
     {
         send(settled.value());
     }
+    // 設定の面の配置が変わって送りを寄せて描いたときも同じ（#2523）。
+    if (const auto settled = renderer_->take_settings_settled(); settled.has_value())
+    {
+        send(settled.value());
+    }
 }
 
 void EditorWindow::signal_first_frame()

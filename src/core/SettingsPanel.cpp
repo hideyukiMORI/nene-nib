@@ -555,6 +555,20 @@ std::int32_t settings_scroll_revealing(const SettingsLayout &layout, std::size_t
     return std::clamp(moved, 0, layout.scroll_limit);
 }
 
+std::int32_t settings_scroll_kept(const SettingsLayout &before, const SettingsLayout &after,
+                                  std::optional<std::size_t> focused) noexcept
+{
+    if (!focused.has_value() || (before.list == after.list && before.dpi == after.dpi))
+    {
+        return after.scroll;
+    }
+    const auto at = item_of_row(before, focused.value());
+    const bool seen = at < before.items.size() &&
+                      before.items.at(at).box.bottom > before.list.top &&
+                      before.items.at(at).box.top < before.list.bottom;
+    return seen ? settings_scroll_revealing(after, focused.value()) : after.scroll;
+}
+
 std::int32_t settings_scroll_revealing_section(const SettingsLayout &layout,
                                                SettingsSection section) noexcept
 {

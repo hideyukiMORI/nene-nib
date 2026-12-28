@@ -945,32 +945,35 @@ void SettingsPanelPainter::paint_button(std::string_view label, const core::Layo
 PaletteRowLayouts::TextLayout SettingsPanelPainter::line(std::string_view text,
                                                          IDWriteTextFormat *format) const
 {
-    return composed(text, format, core::LayoutRect{0, 0, line_width, line_height}, false);
+    return composed(text, format, core::LayoutRect{0, 0, line_width, line_height},
+                    SettingsTextFold::plain);
 }
 
 PaletteRowLayouts::TextLayout SettingsPanelPainter::wrapped(std::string_view text,
                                                             IDWriteTextFormat *format,
                                                             std::int32_t limit) const
 {
-    return composed(text, format, core::LayoutRect{0, 0, limit, line_height * 2}, true);
+    return composed(text, format, core::LayoutRect{0, 0, limit, line_height * 2},
+                    SettingsTextFold::folded);
 }
 
 PaletteRowLayouts::TextLayout SettingsPanelPainter::trimmed(std::string_view text,
                                                             IDWriteTextFormat *format,
                                                             std::int32_t limit) const
 {
-    return composed(text, format, core::LayoutRect{0, 0, limit, line_height}, true);
+    return composed(text, format, core::LayoutRect{0, 0, limit, line_height},
+                    SettingsTextFold::trimmed);
 }
 
-// 箱 area の文字組み。trim なら入り切らない末尾を「…」で切り、1 行の箱（line_height）でなければ幅で
-// 折り返す
-// （箱の幅と高さと役が保持の鍵に入るので、切った・折った文字組みと広い箱の文字組みは別の entry）。
+// 箱 area の文字組み。折るか切るかは fold が決める。箱の幅と高さと役が保持の鍵に入るので、切った・
+// 折った文字組みと広い箱の文字組みは別の entry。
 PaletteRowLayouts::TextLayout SettingsPanelPainter::composed(std::string_view text,
                                                              IDWriteTextFormat *format,
                                                              const core::LayoutRect &area,
-                                                             bool trim) const
+                                                             SettingsTextFold fold) const
 {
-    const bool folds = core::height_of(area) != line_height;
+    const bool folds = fold == SettingsTextFold::folded;
+    const bool trim = fold != SettingsTextFold::plain;
     return layouts_.obtain(
         PaletteRowKey{format, trim ? PaletteTextRole::trimmed : PaletteTextRole::plain, text, area,
                       text_.dpi},
@@ -1050,14 +1053,19 @@ void SettingsPanelPainter::write_wrapped(std::string_view text, IDWriteTextForma
     target_.PopAxisAlignedClip();
 }
 
+PaletteRowLayouts::TextLayout SettingsPanelPainter::block(std::string_view text,
+                                                          IDWriteTextFormat *format,
+                                                          const core::LayoutRect &area) const
+{
+    return composed(text, format,
+                    core::LayoutRect{0, 0, core::width_of(area), core::height_of(area)},
+                    SettingsTextFold::folded);
+}
+
 void SettingsPanelPainter::write_block(std::string_view text, IDWriteTextFormat *format,
                                        const core::LayoutRect &area, core::RgbColor color)
 {
-    const auto shown =
-        text.empty()
-            ? nullptr
-            : composed(text, format,
-                       core::LayoutRect{0, 0, core::width_of(area), core::height_of(area)}, true);
+    const auto shown = text.empty() ? nullptr : block(text, format, area);
     DWRITE_TEXT_METRICS metrics{};
     if (shown == nullptr || FAILED(shown->GetMetrics(&metrics)))
     {

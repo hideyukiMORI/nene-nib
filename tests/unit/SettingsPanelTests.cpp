@@ -329,6 +329,40 @@ void verify_description_reveal()
     expect(covered && quiet, "a row under the description is not hit through it");
 }
 
+// 開いている間に配置が変わっても、見えていた焦点の行は見える所に残る（#2523）。低い窓から欄の
+// 出る窓になったときと、窓を縮めたとき。ホイールで離れていた行へは戻さない。
+void verify_scroll_kept()
+{
+    const auto rows = every_row();
+    const core::LayoutRect low_area{0, 40, 1280, 476};
+    const core::LayoutRect edge_area{0, 40, 1280, 477};
+    const auto shown_after =
+        [&rows](const core::SettingsLayout &before, const core::LayoutRect &area, std::size_t row)
+    {
+        const auto kept = core::settings_scroll_kept(before, laid(rows, area, before.scroll), row);
+        const auto after = laid(rows, area, kept);
+        const auto &box = row_item(after, row).box;
+        return box.top >= after.list.top && box.bottom <= after.list.bottom;
+    };
+    bool kept = true;
+    for (std::size_t row = 0; row < rows.size(); ++row)
+    {
+        const auto low = laid(rows, low_area, 0);
+        const auto at_low = laid(rows, low_area, core::settings_scroll_revealing(low, row));
+        const auto wide = laid(rows, wide_area, 0);
+        const auto at_wide = laid(rows, wide_area, core::settings_scroll_revealing(wide, row));
+        kept = kept && shown_after(at_low, edge_area, row) && shown_after(at_wide, edge_area, row);
+    }
+    expect(kept, "a visible focused row stays visible when the description appears or the window "
+                 "shrinks");
+    const auto away = laid(rows, low_area, 1000);
+    const auto same = laid(rows, low_area, 0);
+    expect(core::settings_scroll_kept(away, laid(rows, edge_area, 1000), 0) == 1000 &&
+               core::settings_scroll_kept(same, laid(rows, edge_area, 0), std::nullopt) == 0 &&
+               core::settings_scroll_kept(same, same, rows.size() - 1) == 0,
+           "a row wheeled out of sight, no focus and an unchanged list keep the scroll");
+}
+
 // 当たりは描画と同じ矩形から引く。
 void verify_hit()
 {
@@ -518,6 +552,7 @@ void verify_settings_panel_scope()
     verify_scroll();
     verify_description();
     verify_description_reveal();
+    verify_scroll_kept();
     verify_hit();
     verify_empty_and_servers();
     verify_summary_height();

@@ -59,9 +59,11 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <dwrite.h>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <wrl/client.h>
@@ -775,12 +777,61 @@ void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &fact
            "languages at 96 and 120 dpi");
 }
 
-// 1 つの言語と dpi で、説明の全文が欄（引き出しの幅・3 行）に入らない行の数。
-[[nodiscard]] std::size_t descriptions_over(IDWriteFactory &factory, std::uint32_t scale_dpi,
+// 欄の大きさの箱に組んだ文の、見えている行の数と、その最後の行が切られたか（isTrimmed）。
+// DirectWrite は切って隠した行も高さ 0 で返すので、その行は数えない。
+[[nodiscard]] std::pair<UINT32, bool> last_line_of(const SettingsPanelPainter &painter,
+                                                   const SettingsPanelText &text,
+                                                   std::string_view said)
+{
+    constexpr core::LayoutRect box{
+        0, 0, 415, core::settings_description_lines * core::settings_description_line_dips};
+    const auto shown = painter.block(said, text.note, box);
+    std::array<DWRITE_LINE_METRICS, 64> lines{};
+    UINT32 count = 0;
+    if (shown == nullptr ||
+        FAILED(shown->GetLineMetrics(lines.data(), static_cast<UINT32>(lines.size()), &count)) ||
+        count == 0)
+    {
+        return {0, false};
+    }
+    const auto seen = static_cast<std::size_t>(std::ranges::count_if(
+        lines, [](const DWRITE_LINE_METRICS &line) { return line.height > 0.0F; }));
+    return {static_cast<UINT32>(seen), seen > 0 && lines.at(seen - 1).isTrimmed != FALSE};
+}
+
+// 欄に入り切らない文は 3 行目の末尾を「…」で切り、入る文は切らない（#2523）。画素は箱の切り抜きでも
+// 同じに見えるので、文字組みの行の数と切られた印を見る。
+void verify_description_trimmed(SoftwareTarget &target, const SettingsPanelText &text)
+{
+    std::string words;
+    for (std::size_t index = 0; index < 100; ++index)
+    {
+        words += "word ";
+    }
+    PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+    std::pair<UINT32, bool> overflowing{};
+    std::pair<UINT32, bool> fitting{};
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            const SettingsPanelPainter painter(surface, *brush, text, layouts);
+            overflowing = last_line_of(painter, text, words);
+            fitting = last_line_of(painter, text, "a short description");
+        }));
+    std::printf("settings description: %u lines, trimmed %d\n", overflowing.first,
+                overflowing.second ? 1 : 0);
+    expect(overflowing == std::pair<UINT32, bool>{3, true} &&
+               fitting == std::pair<UINT32, bool>{1, false},
+           "a description longer than three lines ends the third with an ellipsis");
+}
+
+// 1 つの字体と言語と dpi で、説明の全文が欄（引き出しの幅・3 行）に入らない行の数。
+[[nodiscard]] std::size_t descriptions_over(IDWriteFactory &factory, const wchar_t *face,
+                                            std::uint32_t scale_dpi,
                                             std::pair<core::DisplayLanguage, const wchar_t *> tag)
 {
     SettingsPanelFormats formats;
-    if (!formats.made(factory, {L"Segoe UI", L"Consolas"}, static_cast<float>(scale_dpi) / 96.0F,
+    if (!formats.made(factory, {face, L"Consolas"}, static_cast<float>(scale_dpi) / 96.0F,
                       tag.second))
     {
         return core::settings_rows.size();
@@ -809,8 +860,8 @@ void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &fact
     return over;
 }
 
-// #2523: 表の全部の行の説明が、引き出しの欄の 3 行に「…」無しで入る（3 言語 × 3 つの dpi）。
-void verify_descriptions_fit(IDWriteFactory &factory)
+// 1 つの字体で、説明の全文が欄に入らない行の数（3 言語 × 3 つの dpi の合計）。
+[[nodiscard]] std::size_t descriptions_over_in(IDWriteFactory &factory, const wchar_t *face)
 {
     using Tagged = std::pair<core::DisplayLanguage, const wchar_t *>;
     constexpr std::array<Tagged, 3> languages{
@@ -822,10 +873,25 @@ void verify_descriptions_fit(IDWriteFactory &factory)
     {
         for (const auto &language : languages)
         {
-            over += descriptions_over(factory, scale_dpi, language);
+            over += descriptions_over(factory, face, scale_dpi, language);
         }
     }
-    expect(over == 0, "every row description fits the three lines of the drawer's description box");
+    return over;
+}
+
+// #2523: 表の全部の行の説明が、引き出しの欄の 3 行に「…」無しで入る。製品の字体
+// Segoe UI Variable Text（Windows 11）と、無い機械で使う Segoe UI の両方。
+void verify_descriptions_fit(IDWriteFactory2 &factory)
+{
+    expect(descriptions_over_in(factory, L"Segoe UI") == 0,
+           "every row description fits the three lines of the drawer's description box");
+    if (!installed(factory, L"Segoe UI Variable Text"))
+    {
+        unmeasured("the descriptions in the product font need Segoe UI Variable Text");
+        return;
+    }
+    expect(descriptions_over_in(factory, L"Segoe UI Variable Text") == 0,
+           "every row description fits the description box in the product font too");
 }
 } // namespace
 
@@ -872,6 +938,7 @@ void verify_settings_panel_paint()
     verify_servers(PanelStrip(target, text, layouts, faint), faint);
     verify_largest_panel_fits(target, text);
     verify_titles_before_set_names(target, *factory.Get());
+    verify_description_trimmed(target, text);
     verify_descriptions_fit(*factory.Get());
 }
 } // namespace nenenib::tests::ui

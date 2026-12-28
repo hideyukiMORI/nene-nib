@@ -5,6 +5,7 @@
 #include "DevicePixels.hpp"
 #include "EditorFrame.hpp"
 #include "LayoutRect.hpp"
+#include "ScrollSettings.hpp"
 #include "SettingsChoices.hpp"
 #include "SettingsPanel.hpp"
 #include "SettingsPanelPainter.hpp"
@@ -16,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 namespace nenenib::ui::win32
 {
@@ -101,10 +103,28 @@ void Direct2DRenderer::draw_settings(const application::EditorFrame &frame,
         *context_.Get(), *brush_.Get(),
         settings_formats_.text(formats_.factory.Get(), dpi_, frame.language), settings_layouts_);
     settings_area_ = area;
-    settings_layout_ = painter.arranged(view, area);
+    auto layout = painter.arranged(view, area);
+    // 開いている間に配置が変わったら、見えていた焦点の行をこの frame から見える所に保つ（#2523）。
+    const auto kept =
+        settings_layout_.has_value()
+            ? core::settings_scroll_kept(settings_layout_.value(), layout, view.focused)
+            : layout.scroll;
+    if (kept != layout.scroll)
+    {
+        auto moved = view;
+        moved.scroll = kept;
+        layout = painter.arranged(moved, area);
+        settings_settled_ = application::ScrollSettings{kept};
+    }
+    settings_layout_ = std::move(layout);
     painter.paint(view, settings_layout_.value(), frame.palette, frame.body.error);
     // 一覧の配置は描いたときの 1 回を当たりにも使う（1 frame に 2 回作らない・レビューの軽い 2）。
     settings_choice_layout_ = painter.painted_choice();
+}
+
+std::optional<application::ScrollSettings> Direct2DRenderer::take_settings_settled() noexcept
+{
+    return std::exchange(settings_settled_, std::nullopt);
 }
 
 const std::optional<core::SettingsChoiceLayout> &

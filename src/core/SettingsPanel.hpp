@@ -95,6 +95,12 @@ inline constexpr std::array<SettingsPreset, 3> settings_presets{
 // 行が無ければ今の送り。
 [[nodiscard]] std::int32_t settings_scroll_revealing(const SettingsLayout &layout,
                                                      std::size_t row) noexcept;
+// 配置が before から after に変わった（窓の大きさ・DPI・札の折り返し・説明の欄の出入り）ときの送り
+// （#2523）。before で見えていた焦点の行が行の領域に入る送りで、行の領域が同じか、焦点の行が見えて
+// いなかった（ホイールで離れていた）か、焦点が無ければ after の送りのまま。
+[[nodiscard]] std::int32_t settings_scroll_kept(const SettingsLayout &before,
+                                                const SettingsLayout &after,
+                                                std::optional<std::size_t> focused) noexcept;
 // 節 section の見出しからその節の最後のものまでが行の領域に入る送り（最小の動き・入り切らなければ
 // 見出しを上端に）。節の札と Ctrl+1〜6 が使う。節が無ければ今の送り。
 [[nodiscard]] std::int32_t settings_scroll_revealing_section(const SettingsLayout &layout,
