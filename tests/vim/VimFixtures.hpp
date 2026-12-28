@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 bf26d41beb6f1adbe9d7d8ecc2666fae3299e941d5a5ff3a6fbced9ea638f747 / 8420 fixtures
+// fixtures.json: sha256 2acfbeb318540fbf502ac25806f739f7f281612907ec6afd5b4654815f0a49b7 / 8453 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 8420> vim_fixtures{{
+constexpr std::array<VimFixture, 8453> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -5263,6 +5263,39 @@ constexpr std::array<VimFixture, 8420> vim_fixtures{{
     {"insert-ctrl-o-mid-x", "abcd", "lli<C-o>xY<Esc>", "abYd", 1, 3, "c", "v", std::nullopt},
     {"insert-ctrl-o-start-x", "abc", "i<C-o>xY<Esc>", "Ybc", 1, 1, "a", "v", std::nullopt},
     {"insert-ctrl-o-empty-line-x", "ab\n\ncd", "ji<C-o>xY<Esc>", "ab\nY\ncd", 2, 1, "", "", std::nullopt},
+    {"insert-ctrl-o-close-eol-cw", "ab cde fg\nz", "A<C-o>cwQ<Esc>", "ab cde fQ\nz", 1, 9, "g", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-ce", "ab cde fg\nz", "A<C-o>ceQ<Esc>", "ab cde fQ", 1, 9, "g\nz", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-c-dollar", "ab cde fg\nz", "A<C-o>c$Q<Esc>", "ab cde fQ\nz", 1, 9, "g", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-cc", "ab cde fg\nz", "A<C-o>ccQ<Esc>", "Q\nz", 1, 1, "ab cde fg\n", "V", std::nullopt},
+    {"insert-ctrl-o-close-eol-ciw", "ab cde fg\nz", "A<C-o>ciwQ<Esc>", "ab cde Q\nz", 1, 8, "fg", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-C", "ab cde fg\nz", "A<C-o>CQ<Esc>", "ab cde fQ\nz", 1, 9, "g", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-s", "ab cde fg\nz", "A<C-o>sQ<Esc>", "ab cde fQ\nz", 1, 9, "g", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-S", "ab cde fg\nz", "A<C-o>SQ<Esc>", "Q\nz", 1, 1, "ab cde fg\n", "V", std::nullopt},
+    {"insert-ctrl-o-close-eol-cb", "ab cde fg\nz", "A<C-o>cbQ<Esc>", "ab cde Qg\nz", 1, 7, "f", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-vc", "ab cde fg\nz", "A<C-o>vcQ<Esc>", "ab cde fQ\nz", 1, 9, "g", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-cw-esc-only", "ab cde fg\nz", "A<C-o>cw<Esc>", "ab cde f\nz", 1, 8, "g", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-typed-cw", "ab cde fg\nz", "AX<C-o>cwQ<Esc>", "ab cde fgQ\nz", 1, 10, "X", "v", std::nullopt},
+    {"insert-ctrl-o-close-mid-cw", "ab cde fg\nz", "wi<C-o>cwQ<Esc>", "ab Q fg\nz", 1, 3, "cde", "v", std::nullopt},
+    {"insert-ctrl-o-close-mid-ce", "ab cde fg\nz", "wi<C-o>ceQ<Esc>", "ab Q fg\nz", 1, 3, "cde", "v", std::nullopt},
+    {"insert-ctrl-o-close-mid-c-dollar", "ab cde fg\nz", "wi<C-o>c$Q<Esc>", "ab Q\nz", 1, 3, "cde fg", "v", std::nullopt},
+    {"insert-ctrl-o-close-mid-cc", "ab cde fg\nz", "wi<C-o>ccQ<Esc>", "Q\nz", 1, 1, "ab cde fg\n", "V", std::nullopt},
+    {"insert-ctrl-o-close-mid-ciw", "ab cde fg\nz", "wi<C-o>ciwQ<Esc>", "ab Q fg\nz", 1, 3, "cde", "v", std::nullopt},
+    {"insert-ctrl-o-close-mid-C", "ab cde fg\nz", "wi<C-o>CQ<Esc>", "ab Q\nz", 1, 3, "cde fg", "v", std::nullopt},
+    {"insert-ctrl-o-close-mid-2s", "ab cde fg\nz", "wi<C-o>2sQ<Esc>", "ab Qe fg\nz", 1, 3, "cd", "v", std::nullopt},
+    {"insert-ctrl-o-close-one-cw", "a", "A<C-o>cwQ<Esc>", "Q", 1, 1, "a", "v", std::nullopt},
+    {"insert-ctrl-o-close-empty-line-cw", "ab\n\ncd", "jA<C-o>cwQ<Esc>", "ab\nQ\ncd", 2, 1, "\n", "V", std::nullopt},
+    {"insert-ctrl-o-close-wide-cw", "あい うえ", "A<C-o>cwQ<Esc>", "あい うQ", 1, 11, "え", "v", std::nullopt},
+    {"insert-ctrl-o-close-wide-mid-cw", "あい うえ", "li<C-o>cwQ<Esc>", "あQ うえ", 1, 1, "い", "v", std::nullopt},
+    {"insert-ctrl-o-close-wide-cb", "あい うえ", "A<C-o>cbか<Esc>", "あい かえ", 1, 7, "う", "v", std::nullopt},
+    {"insert-ctrl-o-close-combining-cw", "aé éô", "A<C-o>cwQ<Esc>", "aé éQ", 1, 9, "ô", "v", std::nullopt},
+    {"insert-ctrl-o-close-combining-cb", "aé éô", "A<C-o>cbôé<Esc>", "aé ôéô", 1, 6, "é", "v", std::nullopt},
+    {"insert-ctrl-o-close-eol-o", "ab cde fg\nz", "A<C-o>oQ<Esc>", "ab cde fg\nQ\nz", 2, 1, "", "", std::nullopt},
+    {"insert-ctrl-o-close-eol-O", "ab cde fg\nz", "A<C-o>OQ<Esc>", "Q\nab cde fg\nz", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-o-close-eol-a", "ab cde fg\nz", "A<C-o>aQ<Esc>", "ab cde fgQ\nz", 1, 10, "", "", std::nullopt},
+    {"insert-ctrl-o-close-eol-i", "ab cde fg\nz", "A<C-o>iQ<Esc>", "ab cde fQg\nz", 1, 9, "", "", std::nullopt},
+    {"insert-ctrl-o-close-eol-A", "ab cde fg\nz", "A<C-o>AQ<Esc>", "ab cde fgQ\nz", 1, 10, "", "", std::nullopt},
+    {"insert-ctrl-o-close-eol-I", "ab cde fg\nz", "A<C-o>IQ<Esc>", "Qab cde fg\nz", 1, 1, "", "", std::nullopt},
+    {"insert-ctrl-o-close-open-cw", "ab cde fg\nz", "A<C-o>cwQ", "ab cde fQ\nz", 1, 9, "g", "v", std::nullopt},
     {"visual-colon-set-has-no-range", "01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30", "Vj:set so=2<CR>j", "01\n02\n03\n04\n05\n06\n07\n08\n09\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30", 10, 1, "", "", VimViewportFixture{6, 10, 10, 1, 10, 3}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"visual-colon-set-charwise", "line01 abc\nline02 abc\nline03 abc\nline04 abc\nline05 abc\nline06 abc\nline07 abc\nline08 abc\nline09 abc\nline10 abc", "vj:set so=2<CR>j", "line01 abc\nline02 abc\nline03 abc\nline04 abc\nline05 abc\nline06 abc\nline07 abc\nline08 abc\nline09 abc\nline10 abc", 1, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},
     {"visual-colon-nohlsearch-has-no-range", "line01 abc\nline02 abc\nline03 abc\nline04 abc\nline05 abc\nline06 abc\nline07 abc\nline08 abc\nline09 abc\nline10 abc", "jv:noh<CR>x", "line01 abc\nline02 abc\nline03 abc\nline04 abc\nline05 abc\nline06 abc\nline07 abc\nline08 abc\nline09 abc\nline10 abc", 2, 1, "", "", VimViewportFixture{10, 1, 1, 1, 1, 5}, std::nullopt, std::nullopt, "set scrolloff=0"},

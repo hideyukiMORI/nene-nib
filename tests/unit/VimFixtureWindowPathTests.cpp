@@ -5,9 +5,10 @@
 // の鍵を、窓（src/ui/win32/EditorWindowKeys.cpp）が 送るのと同じ意図に写して 1 つずつ apply
 // し、窓の描画と同じく 1 鍵ごとに frame を読む。 期待は engine
 // の道の結果（本文・キャレット・無名レジスタと種類・窓の先頭と画面行・横位置・
-// 半画面の行数・モード）。鍵が途中で失敗しない fixture では engine の道の 2 本（:normal! の
-// press_vim_keys と打った鍵の press_vim_key）が一致し、その値は verify_vim_fixture が oracle と
-// 突き合わせている。失敗で残りを捨てる fixture（#230）は、窓では捨てないので打った鍵の道と比べる。
+// 半画面の行数・モード）。窓と比べるのはいつも打った鍵の道（press_vim_key）。それが
+// :normal! の道（press_vim_keys）とも一致する fixture では、値を verify_vim_fixture が oracle と
+// 突き合わせている。2 本が分かれるのは、失敗で残りを捨てる fixture（#230・窓では捨てない）と、
+// `<C-o>c…<Esc>` の後に :normal! だけが INSERT を始め直す fixture（ADR 0182 の決定 4・#2488）。
 // 窓が Vim の鍵として送らない鍵を含む fixture は飛ばす理由を持つが、今の fixture では 0 件
 // であることを断言する（理由ごとの飛ばしは小さな反例で 1 件ずつ踏む）。件数は fixture の数との
 // 関係で断言し、絶対の数を書かない（fixture を足しても古くならない・#1356 のレビュー M2）。
