@@ -439,6 +439,14 @@ void place_items(SettingsLayout &layout, const SettingsLayoutRequest &request)
     return at < layout.items.size() && layout.items.at(at).box.top >= layout.list.top &&
            layout.items.at(at).box.bottom <= layout.list.bottom;
 }
+
+// 行 row の矩形が行の領域に一部でも入っているか（行が無ければ偽）。
+[[nodiscard]] bool row_partly_seen(const SettingsLayout &layout, std::size_t row) noexcept
+{
+    const auto at = item_of_row(layout, row);
+    return at < layout.items.size() && layout.items.at(at).box.bottom > layout.list.top &&
+           layout.items.at(at).box.top < layout.list.bottom;
+}
 } // namespace
 
 SettingsControl settings_control_of(const SettingsSubject &subject, bool switchable) noexcept
@@ -558,7 +566,8 @@ std::int32_t settings_scroll_revealing(const SettingsLayout &layout, std::size_t
     }
     else if (bottom > layout.list.bottom)
     {
-        moved += bottom - layout.list.bottom;
+        // 入り切らない低い領域では上端にそろえる（下端にそろえると行の上が隠れる・#2523）。
+        moved += std::min(bottom - layout.list.bottom, top - layout.list.top);
     }
     return std::clamp(moved, 0, layout.scroll_limit);
 }
@@ -566,14 +575,16 @@ std::int32_t settings_scroll_revealing(const SettingsLayout &layout, std::size_t
 std::int32_t settings_scroll_kept(const SettingsLayout &before, const SettingsLayout &after,
                                   std::optional<std::size_t> focused) noexcept
 {
-    if (!focused.has_value() || (before.list == after.list && before.dpi == after.dpi))
+    const bool rescaled = before.dpi != after.dpi;
+    if (!focused.has_value() || (before.list == after.list && !rescaled))
     {
         return after.scroll;
     }
     const auto row = focused.value();
-    return row_wholly_seen(before, row) && !row_wholly_seen(after, row)
-               ? settings_scroll_revealing(after, row)
-               : after.scroll;
+    // 送りは物理画素のままなので、DPI が変わると見えかけの行も大きく外れる。
+    const bool seen = rescaled ? row_partly_seen(before, row) : row_wholly_seen(before, row);
+    return seen && !row_wholly_seen(after, row) ? settings_scroll_revealing(after, row)
+                                                : after.scroll;
 }
 
 std::int32_t settings_scroll_revealing_section(const SettingsLayout &layout,

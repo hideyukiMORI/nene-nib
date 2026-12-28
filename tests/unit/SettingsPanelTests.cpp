@@ -393,14 +393,9 @@ void verify_scroll_left_alone()
     expect(core::settings_scroll_revealing(laid(rows, wide_area, headless), first) != headless &&
                kept_at(wider, headless) == headless,
            "the first row of a section keeps its hidden heading when only the width changes");
-    auto denser = laid(rows, wide_area, half);
-    denser.dpi = dpi * 2;
-    expect(core::settings_scroll_kept(laid(rows, wide_area, half), denser, first) == half,
-           "a row half out of the list keeps the scroll when only the DPI changes");
 }
 
-// 行の領域が同じなら、離れたのはホイールの送りなので戻さない。同じ領域でも DPI が違えば配置の
-// 変化なので、全部見えていた行を見える所へ寄せる。
+// 行の領域が同じなら、離れたのはホイールの送りなので戻さない。
 void verify_scroll_same_list()
 {
     const auto rows = every_row();
@@ -413,10 +408,78 @@ void verify_scroll_same_list()
     expect(row_item(nudged, 0).box.top < nudged.list.top &&
                core::settings_scroll_kept(before, nudged, 0) == part,
            "wheeling the focused row half out in an unchanged list keeps the scroll");
-    auto denser = wheeled;
-    denser.dpi = dpi * 2;
-    expect(core::settings_scroll_kept(before, denser, 0) < 1000,
-           "a DPI change alone reveals the row that was wholly visible");
+}
+
+[[nodiscard]] bool wholly_seen(const core::SettingsLayout &layout, std::size_t row)
+{
+    const auto &box = row_item(layout, row).box;
+    return box.top >= layout.list.top && box.bottom <= layout.list.bottom;
+}
+
+// 拡大率の違う画面へ移ると、送りは物理画素のままなので中身が大きくずれる（#2523 のレビュー n1）。
+// その frame だけは、一部でも見えていた行を見える所へ寄せる。ホイールで離れていた行へは戻さない。
+void verify_scroll_dpi_change()
+{
+    const auto rows = every_row();
+    const auto laid_double = [&rows](std::int32_t scroll)
+    {
+        return core::settings_layout(core::SettingsLayoutRequest{
+            core::LayoutRect{0, 80, 2560, 1544}, dpi * 2, rows, short_widths, scroll});
+    };
+    const auto first = static_cast<std::size_t>(
+        std::ranges::find(rows, core::SettingsSection::editing, &core::SettingsLayoutRow::section) -
+        rows.begin());
+    const auto seen_after = [&](std::int32_t scroll)
+    {
+        const auto after = laid_double(scroll);
+        const auto kept = core::settings_scroll_kept(laid(rows, wide_area, scroll), after, first);
+        return !wholly_seen(after, first) && wholly_seen(laid_double(kept), first);
+    };
+    const auto top = laid(rows, wide_area, 0);
+    const auto &box = row_item(top, first).box;
+    const auto whole = box.top - top.list.top;
+    const auto half = whole + ((box.bottom - box.top) / 2);
+    expect(seen_after(whole), "a wholly visible row stays visible on a denser monitor");
+    expect(seen_after(half), "a row half out of the list is revealed on a denser monitor");
+    const auto dense = laid_double(0);
+    const auto &dense_box = row_item(dense, first).box;
+    const auto dense_half =
+        dense_box.top - dense.list.top + ((dense_box.bottom - dense_box.top) / 2);
+    const auto sparse = laid(rows, wide_area, dense_half);
+    const auto back = core::settings_scroll_kept(laid_double(dense_half), sparse, first);
+    expect(!wholly_seen(sparse, first) && wholly_seen(laid(rows, wide_area, back), first),
+           "a row half out of the list is revealed on a less dense monitor");
+    const auto away = whole + 400;
+    expect(core::settings_scroll_kept(laid(rows, wide_area, away), laid_double(away), first) ==
+               laid_double(away).scroll,
+           "a row wheeled out of sight is not revealed by a DPI change");
+}
+
+// 行 1 つが入らない低い窓まで縮めて戻しても、選んだ行は全部見える（#2523 のレビュー m1）。低い間は
+// 行の上端を行の領域の上端にそろえる。60 は行は入るが、最後の行の下の余白は入らない高さ。
+void verify_scroll_round_trip()
+{
+    const auto rows = every_row();
+    const core::LayoutRect low_area{0, 40, 1280, 476};
+    const auto low_height = core::height_of(laid(rows, low_area, 0).list);
+    for (const std::int32_t height : {0, 30, 60})
+    {
+        const core::LayoutRect tiny{0, 40, 1280, low_area.bottom - low_height + height};
+        expect(core::height_of(laid(rows, tiny, 0).list) == height,
+               "the tiny window leaves the list the asked height");
+        bool back = true;
+        for (std::size_t row = 0; row < rows.size(); ++row)
+        {
+            const auto from = laid(rows, wide_area,
+                                   core::settings_scroll_revealing(laid(rows, wide_area, 0), row));
+            const auto shrunk = laid(
+                rows, tiny, core::settings_scroll_kept(from, laid(rows, tiny, from.scroll), row));
+            const auto grown = laid(rows, wide_area, shrunk.scroll);
+            const auto kept = core::settings_scroll_kept(shrunk, grown, row);
+            back = back && wholly_seen(from, row) && wholly_seen(laid(rows, wide_area, kept), row);
+        }
+        expect(back, "the selected row is visible again after a window too low for one row");
+    }
 }
 
 // 描いた後の答えは送りを置くが、使う人の操作ではない（#2523 のレビュー m1）。面を開いている間に
@@ -636,6 +699,8 @@ void verify_settings_panel_scope()
     verify_scroll_kept();
     verify_scroll_left_alone();
     verify_scroll_same_list();
+    verify_scroll_dpi_change();
+    verify_scroll_round_trip();
     verify_scroll_settled();
     verify_hit();
     verify_empty_and_servers();

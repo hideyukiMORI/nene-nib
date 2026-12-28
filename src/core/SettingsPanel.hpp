@@ -92,13 +92,14 @@ inline constexpr std::array<SettingsPreset, 3> settings_presets{
                                            bool plus) noexcept;
 
 // 見えている行 row が行の領域に入る送り（最小の動き）。節の最初の行は見出し（と要約）も入れる。
-// 行が無ければ今の送り。
+// 行の領域に入り切らなければ上端をそろえる。行が無ければ今の送り。
 [[nodiscard]] std::int32_t settings_scroll_revealing(const SettingsLayout &layout,
                                                      std::size_t row) noexcept;
 // 配置が before から after に変わった（窓の大きさ・DPI・札の折り返し・説明の欄の出入り）ときの送り
 // （#2523）。before で全部見えていた焦点の行の矩形が after で行の領域から外れるときだけ、入る送りへ
 // 寄せる。行の領域も DPI も同じ（離れたのはホイール）・before で一部しか見えていなかった・after
-// でも全部見えている・焦点が無いときは after の送りのまま。
+// でも全部見えている・焦点が無いときは after の送りのまま。DPI が変わったときだけは、before で一部
+// でも見えていた行を寄せる（送りは物理画素で、中身が大きくずれるため）。
 [[nodiscard]] std::int32_t settings_scroll_kept(const SettingsLayout &before,
                                                 const SettingsLayout &after,
                                                 std::optional<std::size_t> focused) noexcept;
