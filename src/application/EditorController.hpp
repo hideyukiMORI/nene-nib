@@ -2960,6 +2960,8 @@ class EditorController final
     void pointed_in_vim(const PointText &intent, core::Offset pointed, core::TextCaret caret,
                         bool extends_visual);
     void leave_vim_visual_for_click();
+    // VISUAL の間のふつうのクリック（#2501）。キャレットをこの後に置くなら真、VISUAL に残るなら偽。
+    [[nodiscard]] bool click_leaves_visual(core::Offset pointed, const PointText &intent);
     [[nodiscard]] std::optional<VimPointerPress> held_vim_press() const;
     // origin は移動の起点（キャレットか、通常モードで選択があるときの選択の端・#1393）。
     [[nodiscard]] bool move_visual(const MoveCaret &intent, core::Offset origin);

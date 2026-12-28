@@ -3,6 +3,7 @@
 
 #include "CaretAffinity.hpp"
 #include "DisplayInquiry.hpp"
+#include "EasyMotionKind.hpp"
 #include "LineNumber.hpp"
 #include "Offset.hpp"
 #include "PlaceCaret.hpp"
@@ -17,13 +18,17 @@
 #include "TextPosition.hpp"
 #include "VimCaret.hpp"
 #include "VimCharacterBoundary.hpp"
+#include "VimCharacterSearchKind.hpp"
+#include "VimInputWait.hpp"
 #include "VimMode.hpp"
 #include "VimPointerPress.hpp"
+#include "VimPrefix.hpp"
 #include "VimTextObject.hpp"
 #include "VimTextObjectRange.hpp"
 #include "VimTextObjectRequest.hpp"
 #include "VimTextObjectScope.hpp"
 #include "VimTextObjectSpan.hpp"
+#include "VimVisualClick.hpp"
 #include "VimVisualRange.hpp"
 #include "VisualPosition.hpp"
 
@@ -111,6 +116,67 @@ drag_word_origin(const std::optional<VimPointerPress> &press)
         return core::VimMode::visual_block;
     }
     std::unreachable();
+}
+
+// 待ちの種類ごとのクリックの扱い（#2501・Vim 9.1 の測定）。Vim は次の 1 キーを待つ間の押しをその
+// 引数として読むので、失敗して待ちだけが消える。`g` の後の押しは `Ctrl-]`（タグへ跳ぶ）と同じで、
+// 押した字へ伸ばした後、1 行の選択ならタグ名にして VISUAL を抜け（Nib にタグは無い）、複数行なら
+// タグ名にできず VISUAL に残る。`[` `]` は押しの前に終わる。`\` は Vim に無い Nib
+// の待ちで、抜ける。
+[[nodiscard]] VimVisualClick click_awaited(core::VimCharacterSearchKind, bool) noexcept
+{
+    return VimVisualClick::keeps;
+}
+
+[[nodiscard]] VimVisualClick click_awaited(core::VimTextObjectScope, bool) noexcept
+{
+    return VimVisualClick::keeps;
+}
+
+[[nodiscard]] VimVisualClick click_awaited(core::EasyMotionKind, bool) noexcept
+{
+    return VimVisualClick::leaves;
+}
+
+[[nodiscard]] VimVisualClick click_awaited(core::VimPrefix prefix, bool on_anchor_line) noexcept
+{
+    switch (prefix)
+    {
+    case core::VimPrefix::g:
+        return on_anchor_line ? VimVisualClick::extends_and_leaves : VimVisualClick::extends;
+    case core::VimPrefix::r:
+    case core::VimPrefix::q:
+    case core::VimPrefix::at:
+    case core::VimPrefix::quote:
+    case core::VimPrefix::z:
+    case core::VimPrefix::window_command:
+    case core::VimPrefix::mark:
+    case core::VimPrefix::mark_line:
+    case core::VimPrefix::mark_exact:
+    case core::VimPrefix::g_references:
+    case core::VimPrefix::zet:
+        return VimVisualClick::keeps;
+    case core::VimPrefix::bracket_back:
+    case core::VimPrefix::bracket_forward:
+    case core::VimPrefix::leader:
+    case core::VimPrefix::leader_leader:
+    // INSERT の待ちなので VISUAL では来ない。
+    case core::VimPrefix::insert_register:
+    case core::VimPrefix::insert_control_g:
+        return VimVisualClick::leaves;
+    }
+    std::unreachable();
+}
+
+[[nodiscard]] VimVisualClick vim_visual_click(const std::optional<core::VimInputWait> &wait,
+                                              bool on_anchor_line)
+{
+    if (!wait.has_value())
+    {
+        return VimVisualClick::leaves;
+    }
+    return std::visit([on_anchor_line](auto kind) { return click_awaited(kind, on_anchor_line); },
+                      wait.value());
 }
 
 // 通常モードの語は VISUAL の選択を描く範囲（vim_visual_range）と同じ写しで半開区間にする。
@@ -528,7 +594,8 @@ void EditorController::accept(const PointText &intent)
 }
 
 // Vim のモードの押しと動き（#2188）。押しは点の下の字を覚え（後の動きの錨・レビュー 1）、
-// VISUAL の間のふつうのクリックは Vim と同じく VISUAL を抜けてから置く（D162・FR-003）。
+// VISUAL の間のふつうのクリックは Vim と同じく VISUAL を抜けてから置く（D162・FR-003・待ちの
+// 途中は click_leaves_visual・#2501）。
 void EditorController::pointed_in_vim(const PointText &intent, core::Offset pointed,
                                       core::TextCaret caret, bool extends_visual)
 {
@@ -537,6 +604,11 @@ void EditorController::pointed_in_vim(const PointText &intent, core::Offset poin
         vim_press_ = VimPointerPress{pointed, std::nullopt, state_.history().revision(),
                                      state_.tab_switches(), state_.split().active_side};
     }
+    // 待ちに食べられた押しの後の動きは、古い錨から伸ばさない（#2501）。
+    if (intent.reach == PointerReach::extends && vim_press_.has_value() && vim_press_.value().eaten)
+    {
+        return;
+    }
     if (extends_visual)
     {
         extend_pointed_visual(pointed, intent);
@@ -544,11 +616,46 @@ void EditorController::pointed_in_vim(const PointText &intent, core::Offset poin
     }
     if (intent.clicks == PointerClicks::single)
     {
-        leave_vim_visual_for_click();
-        accept(PlaceCaret{caret.position, intent.anchoring, caret.affinity});
+        if (click_leaves_visual(pointed, intent))
+        {
+            leave_vim_visual_for_click();
+            accept(PlaceCaret{caret.position, intent.anchoring, caret.affinity});
+        }
         return;
     }
     select_clicked(pointed, intent.clicks);
+}
+
+// VISUAL の次の 1 キーを待つ間のクリックは、待ちの種類で VISUAL に残るか伸ばすかが決まる（#2501）。
+// 残るときと伸ばすときは、待ち・回数・レジスタの名指しを捨てる（vim_operator_cleared の 1 本）。
+bool EditorController::click_leaves_visual(core::Offset pointed, const PointText &intent)
+{
+    if (!core::is_visual_mode(state_.vim().mode))
+    {
+        return true;
+    }
+    const auto &text = state_.vim_text();
+    const bool on_anchor_line =
+        text.position_of(pointed).line == text.position_of(state_.selection().anchor).line;
+    const auto click = vim_visual_click(state_.vim().input_wait, on_anchor_line);
+    if (vim_press_.has_value())
+    {
+        vim_press_.value().eaten = click != VimVisualClick::leaves;
+    }
+    switch (click)
+    {
+    case VimVisualClick::leaves:
+        return true;
+    case VimVisualClick::keeps:
+        state_ = state_.with_vim(core::vim_operator_cleared(state_.vim()));
+        return false;
+    case VimVisualClick::extends:
+    case VimVisualClick::extends_and_leaves:
+        state_ = state_.with_vim(core::vim_operator_cleared(state_.vim()));
+        extend_pointed_visual(pointed, intent);
+        return click == VimVisualClick::extends_and_leaves;
+    }
+    std::unreachable();
 }
 
 // VISUAL の間のふつうのクリック（とリンクの跳び）は VISUAL を抜ける（Vim の do_mouse の
