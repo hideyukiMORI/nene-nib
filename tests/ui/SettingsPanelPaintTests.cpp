@@ -39,9 +39,11 @@
 #include "SettingsPanelFormats.hpp"
 #include "SettingsPanelPainter.hpp"
 #include "SettingsPanelText.hpp"
+#include "SettingsPlacement.hpp"
 #include "SettingsRow.hpp"
 #include "SettingsRowView.hpp"
 #include "SettingsRows.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettingsSection.hpp"
 #include "SettingsSectionTab.hpp"
 #include "SettingsSubject.hpp"
@@ -79,6 +81,7 @@ using nenenib::ui::win32::SettingsKeyAction;
 using nenenib::ui::win32::SettingsPanelFormats;
 using nenenib::ui::win32::SettingsPanelPainter;
 using nenenib::ui::win32::SettingsPanelText;
+using nenenib::ui::win32::SettingsPlacement;
 using Pixels = SoftwareTarget::Pixels;
 
 constexpr std::uint32_t dpi = 96;
@@ -893,6 +896,55 @@ void verify_descriptions_fit(IDWriteFactory2 &factory)
     expect(descriptions_over_in(factory, L"Segoe UI Variable Text") == 0,
            "every row description fits the description box in the product font too");
 }
+
+// 描いた後の答えのつなぎ（#2523）: 配置が変わって寄せた frame だけが合図の意図を 1
+// つ持ち、取り出すと 空になる。その送りを application が置いた次の frame は動かない（frame
+// を作り続けない）。
+void verify_placement_settles_once(SoftwareTarget &target, const SettingsPanelText &text)
+{
+    auto view = largest_view();
+    view.choice.reset();
+    view.focused = 0;
+    PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+    SettingsPlacement placement;
+    const auto place = [&](std::int32_t bottom)
+    {
+        static_cast<void>(target.painted(
+            [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+            {
+                const SettingsPanelPainter painter(surface, *brush, text, layouts);
+                static_cast<void>(
+                    placement.place(painter, view, core::LayoutRect{0, 0, wide_width, bottom}));
+            }));
+        return placement.layout().value();
+    };
+    const auto tall = place(band_height);
+    expect(!placement.take_settled().has_value(), "the first placement has nothing to settle");
+    // 高い窓の行の領域のいちばん下に全部見えている行へ焦点を移し、窓を縮める。
+    for (const auto &item : tall.items)
+    {
+        if (item.kind == core::SettingsItemKind::row && item.box.bottom <= tall.list.bottom)
+        {
+            view.focused = item.index;
+        }
+    }
+    static_cast<void>(place(band_height));
+    const bool quiet = !placement.take_settled().has_value();
+    const auto drawn = place(700);
+    const auto settled = placement.take_settled();
+    expect(quiet && settled.has_value() &&
+               settled.value_or(app::SettingsScrollSettled{}).top == drawn.scroll &&
+               drawn.scroll > 0,
+           "shrinking the window settles the scroll that was drawn");
+    expect(!placement.take_settled().has_value(), "the settled scroll is handed over once");
+    view.scroll = drawn.scroll;
+    const auto next = place(700);
+    expect(next.scroll == drawn.scroll && !placement.take_settled().has_value(),
+           "the frame after the settled scroll does not move again");
+    placement.reset();
+    expect(!placement.layout().has_value() && !placement.take_settled().has_value(),
+           "closing the panel forgets the placement");
+}
 } // namespace
 
 void verify_settings_panel_paint()
@@ -939,6 +991,7 @@ void verify_settings_panel_paint()
     verify_largest_panel_fits(target, text);
     verify_titles_before_set_names(target, *factory.Get());
     verify_description_trimmed(target, text);
+    verify_placement_settles_once(target, text);
     verify_descriptions_fit(*factory.Get());
 }
 } // namespace nenenib::tests::ui

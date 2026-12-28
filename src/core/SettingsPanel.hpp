@@ -96,8 +96,9 @@ inline constexpr std::array<SettingsPreset, 3> settings_presets{
 [[nodiscard]] std::int32_t settings_scroll_revealing(const SettingsLayout &layout,
                                                      std::size_t row) noexcept;
 // 配置が before から after に変わった（窓の大きさ・DPI・札の折り返し・説明の欄の出入り）ときの送り
-// （#2523）。before で見えていた焦点の行が行の領域に入る送りで、行の領域が同じか、焦点の行が見えて
-// いなかった（ホイールで離れていた）か、焦点が無ければ after の送りのまま。
+// （#2523）。before で全部見えていた焦点の行の矩形が after で行の領域から外れるときだけ、入る送りへ
+// 寄せる。行の領域も DPI も同じ（離れたのはホイール）・before で一部しか見えていなかった・after
+// でも全部見えている・焦点が無いときは after の送りのまま。
 [[nodiscard]] std::int32_t settings_scroll_kept(const SettingsLayout &before,
                                                 const SettingsLayout &after,
                                                 std::optional<std::size_t> focused) noexcept;

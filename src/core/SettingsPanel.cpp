@@ -431,6 +431,14 @@ void place_items(SettingsLayout &layout, const SettingsLayoutRequest &request)
     }
     std::unreachable();
 }
+
+// 行 row の矩形が行の領域に全部入っているか（見出しは数えない・行が無ければ偽）。
+[[nodiscard]] bool row_wholly_seen(const SettingsLayout &layout, std::size_t row) noexcept
+{
+    const auto at = item_of_row(layout, row);
+    return at < layout.items.size() && layout.items.at(at).box.top >= layout.list.top &&
+           layout.items.at(at).box.bottom <= layout.list.bottom;
+}
 } // namespace
 
 SettingsControl settings_control_of(const SettingsSubject &subject, bool switchable) noexcept
@@ -562,11 +570,10 @@ std::int32_t settings_scroll_kept(const SettingsLayout &before, const SettingsLa
     {
         return after.scroll;
     }
-    const auto at = item_of_row(before, focused.value());
-    const bool seen = at < before.items.size() &&
-                      before.items.at(at).box.bottom > before.list.top &&
-                      before.items.at(at).box.top < before.list.bottom;
-    return seen ? settings_scroll_revealing(after, focused.value()) : after.scroll;
+    const auto row = focused.value();
+    return row_wholly_seen(before, row) && !row_wholly_seen(after, row)
+               ? settings_scroll_revealing(after, row)
+               : after.scroll;
 }
 
 std::int32_t settings_scroll_revealing_section(const SettingsLayout &layout,

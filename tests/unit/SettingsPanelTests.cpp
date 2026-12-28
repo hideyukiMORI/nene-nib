@@ -17,8 +17,10 @@
 #include "KeyChord.hpp"
 #include "LayoutRect.hpp"
 #include "OpenSettings.hpp"
+#include "OpenSettingsChoice.hpp"
 #include "OperationBindings.hpp"
 #include "OperationKey.hpp"
+#include "ReadNibrc.hpp"
 #include "Scopes.hpp"
 #include "ScrollSettings.hpp"
 #include "SettingsControl.hpp"
@@ -30,6 +32,7 @@
 #include "SettingsPanel.hpp"
 #include "SettingsPart.hpp"
 #include "SettingsRows.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettingsSection.hpp"
 #include "SettingsTarget.hpp"
 #include "SettingsTextWidths.hpp"
@@ -363,6 +366,84 @@ void verify_scroll_kept()
            "a row wheeled out of sight, no focus and an unchanged list keep the scroll");
 }
 
+// 寄せるのは、前の配置で全部見えていた行が、後の配置で外れるときだけ（#2523 のレビュー m2）。
+// 見えかけの行・見出しだけ隠した行・外れない変化では、使う人が置いた送りを動かさない。
+void verify_scroll_left_alone()
+{
+    const auto rows = every_row();
+    const core::LayoutRect wider{0, 40, 1281, 772};
+    const auto top = laid(rows, wide_area, 0);
+    const auto first = static_cast<std::size_t>(
+        std::ranges::find(rows, core::SettingsSection::editing, &core::SettingsLayoutRow::section) -
+        rows.begin());
+    const auto &box = row_item(top, first).box;
+    const auto half = box.top - top.list.top + ((box.bottom - box.top) / 2);
+    const auto kept_at = [&rows, first](const core::LayoutRect &area, std::int32_t scroll)
+    {
+        return core::settings_scroll_kept(laid(rows, wide_area, scroll), laid(rows, area, scroll),
+                                          first);
+    };
+    expect(laid(rows, wide_area, half).scroll == half,
+           "the first row of the editing section can be scrolled half out of the list");
+    expect(kept_at(wider, half) == half,
+           "a row half out of the list keeps the scroll when only the width changes");
+    expect(kept_at(core::LayoutRect{0, 40, 1280, 700}, half) == half,
+           "a row half out of the list keeps the scroll when the window shrinks");
+    const auto headless = box.top - top.list.top;
+    expect(core::settings_scroll_revealing(laid(rows, wide_area, headless), first) != headless &&
+               kept_at(wider, headless) == headless,
+           "the first row of a section keeps its hidden heading when only the width changes");
+    auto denser = laid(rows, wide_area, half);
+    denser.dpi = dpi * 2;
+    expect(core::settings_scroll_kept(laid(rows, wide_area, half), denser, first) == half,
+           "a row half out of the list keeps the scroll when only the DPI changes");
+}
+
+// 行の領域が同じなら、離れたのはホイールの送りなので戻さない。同じ領域でも DPI が違えば配置の
+// 変化なので、全部見えていた行を見える所へ寄せる。
+void verify_scroll_same_list()
+{
+    const auto rows = every_row();
+    const auto before = laid(rows, wide_area, 0);
+    const auto wheeled = laid(rows, wide_area, 1000);
+    expect(before.list == wheeled.list && core::settings_scroll_kept(before, wheeled, 0) == 1000,
+           "wheeling the focused row away in an unchanged list keeps the scroll");
+    const auto part = row_item(before, 0).box.top - before.list.top + 10;
+    const auto nudged = laid(rows, wide_area, part);
+    expect(row_item(nudged, 0).box.top < nudged.list.top &&
+               core::settings_scroll_kept(before, nudged, 0) == part,
+           "wheeling the focused row half out in an unchanged list keeps the scroll");
+    auto denser = wheeled;
+    denser.dpi = dpi * 2;
+    expect(core::settings_scroll_kept(before, denser, 0) < 1000,
+           "a DPI change alone reveals the row that was wholly visible");
+}
+
+// 描いた後の答えは送りを置くが、使う人の操作ではない（#2523 のレビュー m1）。面を開いている間に
+// 裏の合図で出た知らせも、開いている選ぶ欄の一覧も残る。面が閉じていれば何もしない。
+void verify_scroll_settled()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    static_cast<void>(controller.apply(app::OpenSettings{}));
+    static_cast<void>(controller.apply(app::FocusSettingsRow{0}));
+    static_cast<void>(controller.apply(app::OpenSettingsChoice{}));
+    editing.nibrc().serve("set wrp\n");
+    const auto noticed = controller.apply_frame(app::ReadNibrc{});
+    const auto settled = controller.apply_frame(app::SettingsScrollSettled{120});
+    expect(noticed.command_message.has_value() && settled.command_message.has_value(),
+           "the settled scroll keeps the notice raised while the settings are open");
+    expect(settled.settings_panel.has_value() && settled.settings_panel.value().scroll == 120 &&
+               settled.settings_panel.value().choice.has_value(),
+           "the settled scroll is placed and keeps the open choice list");
+    const auto clamped = controller.apply_frame(app::SettingsScrollSettled{-5});
+    expect(clamped.settings_panel.has_value() && clamped.settings_panel.value().scroll == 0,
+           "a negative settled scroll is the top");
+    static_cast<void>(controller.apply(app::CloseSettings{}));
+    expect(!controller.apply_frame(app::SettingsScrollSettled{40}).settings_panel.has_value(),
+           "the settled scroll does nothing after the panel closed");
+}
+
 // 当たりは描画と同じ矩形から引く。
 void verify_hit()
 {
@@ -553,6 +634,9 @@ void verify_settings_panel_scope()
     verify_description();
     verify_description_reveal();
     verify_scroll_kept();
+    verify_scroll_left_alone();
+    verify_scroll_same_list();
+    verify_scroll_settled();
     verify_hit();
     verify_empty_and_servers();
     verify_summary_height();

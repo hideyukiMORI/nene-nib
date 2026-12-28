@@ -5,11 +5,12 @@
 #include "DevicePixels.hpp"
 #include "EditorFrame.hpp"
 #include "LayoutRect.hpp"
-#include "ScrollSettings.hpp"
 #include "SettingsChoices.hpp"
 #include "SettingsPanel.hpp"
 #include "SettingsPanelPainter.hpp"
 #include "SettingsPart.hpp"
+#include "SettingsPlacement.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettingsSection.hpp"
 #include "UiLocale.hpp"
 
@@ -17,36 +18,37 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <utility>
 
 namespace nenenib::ui::win32
 {
 core::SettingsTarget Direct2DRenderer::settings_target_at(std::int32_t x, std::int32_t y) const
 {
-    return settings_layout_.has_value() ? core::settings_hit(settings_layout_.value(), x, y)
-                                        : core::SettingsTarget{core::SettingsPart::outside, 0};
+    const auto &layout = settings_placement_.layout();
+    return layout.has_value() ? core::settings_hit(layout.value(), x, y)
+                              : core::SettingsTarget{core::SettingsPart::outside, 0};
 }
 
 const std::optional<core::SettingsLayout> &Direct2DRenderer::settings_layout() const noexcept
 {
-    return settings_layout_;
+    return settings_placement_.layout();
 }
 
 std::optional<std::int32_t> Direct2DRenderer::settings_scrolled(std::int32_t from,
                                                                 std::int32_t lines) const
 {
-    if (!settings_layout_.has_value())
+    const auto &layout = settings_placement_.layout();
+    if (!layout.has_value())
     {
         return std::nullopt;
     }
-    const auto moved = core::settings_scroll_by(settings_layout_.value(), from, lines);
+    const auto moved = core::settings_scroll_by(layout.value(), from, lines);
     return moved == from ? std::nullopt : std::optional{moved};
 }
 
 std::optional<core::LayoutRect> Direct2DRenderer::settings_search_rectangle() const
 {
-    return settings_layout_.transform([](const core::SettingsLayout &layout)
-                                      { return layout.search; });
+    return settings_placement_.layout().transform([](const core::SettingsLayout &layout)
+                                                  { return layout.search; });
 }
 
 // 書式は面を最初に描くときに作る（開いていない間は持たない）。
@@ -66,7 +68,7 @@ Direct2DRenderer::settings_revealed(const application::SettingsView &view,
 {
     // 面をまだ描いていなければ帯が分からない（開いた直後は焦点が最初の行なので送りは要らない）。
     const bool aimed = section.has_value() || view.focused.has_value();
-    if (!settings_layout_.has_value() || !aimed || !settings_formats_made())
+    if (!settings_placement_.layout().has_value() || !aimed || !settings_formats_made())
     {
         return std::nullopt;
     }
@@ -86,10 +88,10 @@ void Direct2DRenderer::draw_settings(const application::EditorFrame &frame,
     if (!frame.settings_panel.has_value())
     {
         // 閉じたら文字組みと配置を捨てる。開くたびに作り直す（右クリックのメニューと同じ）。
-        if (settings_layout_.has_value())
+        if (settings_placement_.layout().has_value())
         {
             settings_layouts_.clear();
-            settings_layout_.reset();
+            settings_placement_.reset();
         }
         settings_choice_layout_.reset();
         return;
@@ -103,28 +105,16 @@ void Direct2DRenderer::draw_settings(const application::EditorFrame &frame,
         *context_.Get(), *brush_.Get(),
         settings_formats_.text(formats_.factory.Get(), dpi_, frame.language), settings_layouts_);
     settings_area_ = area;
-    auto layout = painter.arranged(view, area);
     // 開いている間に配置が変わったら、見えていた焦点の行をこの frame から見える所に保つ（#2523）。
-    const auto kept =
-        settings_layout_.has_value()
-            ? core::settings_scroll_kept(settings_layout_.value(), layout, view.focused)
-            : layout.scroll;
-    if (kept != layout.scroll)
-    {
-        auto moved = view;
-        moved.scroll = kept;
-        layout = painter.arranged(moved, area);
-        settings_settled_ = application::ScrollSettings{kept};
-    }
-    settings_layout_ = std::move(layout);
-    painter.paint(view, settings_layout_.value(), frame.palette, frame.body.error);
+    const auto &layout = settings_placement_.place(painter, view, area);
+    painter.paint(view, layout, frame.palette, frame.body.error);
     // 一覧の配置は描いたときの 1 回を当たりにも使う（1 frame に 2 回作らない・レビューの軽い 2）。
     settings_choice_layout_ = painter.painted_choice();
 }
 
-std::optional<application::ScrollSettings> Direct2DRenderer::take_settings_settled() noexcept
+std::optional<application::SettingsScrollSettled> Direct2DRenderer::take_settings_settled() noexcept
 {
-    return std::exchange(settings_settled_, std::nullopt);
+    return settings_placement_.take_settled();
 }
 
 const std::optional<core::SettingsChoiceLayout> &
@@ -138,7 +128,8 @@ std::optional<core::SettingsChoiceLayout>
 Direct2DRenderer::settings_choice_arranged(const application::SettingsView &view,
                                            core::DisplayLanguage language)
 {
-    if (!settings_layout_.has_value() || !view.choice.has_value() || !settings_formats_made())
+    if (!settings_placement_.layout().has_value() || !view.choice.has_value() ||
+        !settings_formats_made())
     {
         return std::nullopt;
     }

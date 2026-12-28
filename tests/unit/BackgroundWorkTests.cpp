@@ -43,6 +43,7 @@
 #include "ScriptedFolders.hpp"
 #include "SelectEditMode.hpp"
 #include "SessionEnd.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettleRecentTab.hpp"
 #include "SubmitCommand.hpp"
 #include "SwitchTab.hpp"
@@ -173,6 +174,7 @@ constexpr std::string_view vim_text = "one two three four";
 // ことを見る（レビュー n4・知らせ・変換・Vim の待ちと録画・`.`・undo の単位を同じ行で縛る）。
 // 窓が前面に戻った合図 WindowActivated（#2226 の段 1）も同じ（面が消えているので list も 0 回）。
 // 補完の説明の落ち着きの合図 CompletionNoteTick（#2347）も同じ（補完の面が無いので何も頼まない）。
+// 設定の面を描いた後の答え SettingsScrollSettled（#2523）も同じ（面が無いので置く所が無い）。
 void expect_unmoved(Editing &editing, const char *description)
 {
     const std::string before = printed(editing.controller().frame());
@@ -184,8 +186,10 @@ void expect_unmoved(Editing &editing, const char *description)
     const std::string activated = printed(editing.controller().apply_frame(app::WindowActivated{}));
     const std::string settled =
         printed(editing.controller().apply_frame(app::CompletionNoteTick{}));
+    const std::string placed =
+        printed(editing.controller().apply_frame(app::SettingsScrollSettled{12}));
     expect(before == after && after == idle && idle == activated && activated == settled &&
-               editing.folders().requests().size() == requests &&
+               settled == placed && editing.folders().requests().size() == requests &&
                editing.folders().collects() == collects + 1,
            description);
 }

@@ -972,8 +972,20 @@ PaletteRowLayouts::TextLayout SettingsPanelPainter::composed(std::string_view te
                                                              const core::LayoutRect &area,
                                                              SettingsTextFold fold) const
 {
-    const bool folds = fold == SettingsTextFold::folded;
-    const bool trim = fold != SettingsTextFold::plain;
+    bool folds = false;
+    bool trim = false;
+    switch (fold)
+    {
+    case SettingsTextFold::plain:
+        break;
+    case SettingsTextFold::trimmed:
+        trim = true;
+        break;
+    case SettingsTextFold::folded:
+        folds = true;
+        trim = true;
+        break;
+    }
     return layouts_.obtain(
         PaletteRowKey{format, trim ? PaletteTextRole::trimmed : PaletteTextRole::plain, text, area,
                       text_.dpi},

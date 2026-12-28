@@ -45,6 +45,7 @@
 #include "SettingsPanel.hpp"
 #include "SettingsRowView.hpp"
 #include "SettingsRows.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettingsSection.hpp"
 #include "SettingsSectionTab.hpp"
 #include "SettingsValue.hpp"
@@ -342,6 +343,15 @@ void EditorController::accept(const FocusSettingsRow &intent)
 
 // 行の領域の送り（ホイールと焦点の追従・#1836）。値は ui が配置から求める。
 void EditorController::accept(const ScrollSettings &intent)
+{
+    if (settings_.has_value())
+    {
+        settings_.value().scroll = std::max(intent.top, 0);
+    }
+}
+
+// 配置の変わり目に ui が寄せて描いた送り（#2523・合図）。
+void EditorController::accept(const SettingsScrollSettled &intent)
 {
     if (settings_.has_value())
     {
