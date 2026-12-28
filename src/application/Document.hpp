@@ -37,8 +37,8 @@ struct Document
     // 未保存の印はこの 2 つで決まり、保存が成功すると両方とも値なしに戻る。
     std::optional<core::TextEncoding> saved_encoding = std::nullopt;
     std::optional<core::LineEnding> saved_line_ending = std::nullopt;
-    // インデントガイドの段の幅（ADR 0193 の決定 7）。入口 guessed_unit_of（開く道と自動退避からの
-    // 復元）が本文の先頭から推し当てた値で、値なしは「当たらなかった・名前の無い文書」（設定の
+    // インデントガイドの段の幅（ADR 0193 の決定 7）。入口 guessed_unit_of（開く道・読み直し・
+    // 自動退避からの復元）が本文の先頭から推し当てた値で、値なしは「当たらなかった・名前の無い文書」（設定の
     // indent_guide_width を使う）。表示だけの値で、編集・保存では推し当て直さず、設定にもタブの
     // 一覧にも入れない。
     std::optional<core::IndentUnit> indent_unit = std::nullopt;
@@ -196,8 +196,8 @@ struct Document
 
 // 段の幅の推し当ての入口（ADR 0193 の決定 7 と 2026-11-23 の追補）。名前のある文書だけが本文の
 // 先頭から推し当て、名前の無い文書は値なし（設定の indent_guide_width）。呼ぶのは開く道の
-// opened_record と、自動退避から戻す道（restored_bundle）と、まだ書いていないタブへの着地の読み
-// （adopt_landing・#2251）の 3 か所で、推し当ての規則はここの 1 本
+// opened_record と、自動退避から戻す道（restored_bundle）と、読み直しの 1 本（reload_from・
+// #2537）の 3 か所で、推し当ての規則はここの 1 本
 // （機能のオン・オフに依らず毎回・先頭の 64 KiB の 1 回の歩き）。
 [[nodiscard]] inline std::optional<core::IndentUnit>
 guessed_unit_of(const std::optional<core::FilePath> &path, const core::TextBuffer &text)

@@ -920,8 +920,7 @@ class EditorController final
     // （未変更のとき）か 1 行知らせる（打った後）。無いままなら何もしない（ADR 0056 の 2026-12-28
     // の 追補の決定 10）。ただの切り替えはここを通らず、ファイルに触れない。
     void settle_unwritten_landing(AutosaveId landed);
-    // 着地で読んだ本文を読み直しの 1 本で当て、普通に開いたときと同じ仕上げ（段の幅の推し当て
-    // guessed_unit_of と巨大な行の問い ask_display）を付ける。
+    // 着地で読んだ本文を読み直しの 1 本 reload_from で当てる。空のファイルなら知らせない。
     void adopt_landing(OpenedDocument opened);
     // 木の `a` で作った 0 バイトのファイルと同じ名前の、まだ書いていない文書を、作ったファイルに
     // 合わせる（同じ追補の決定 11）。
@@ -1370,6 +1369,10 @@ class EditorController final
     // アクティブになった直後（開く・enter_document）と apply の終わりと起動の終わりから呼ぶ。
     // Ctrl+Tab で歩いている間は判定だけして聞かない（確定で聞く）。
     void ask_display();
+    // 読み直した本文で格子表示の問いを判定し直す（ADR 0202 の追補 6・呼ぶのは reload_from だけ）。
+    void rejudge_display();
+    // 表示形式を替え、窓の寸法が届いていれば先頭行を収めてキャレットを追う。
+    void change_display(core::DisplayForm display);
     // 言語サーバー（ADR 0160 の決定 1・5〜7・9・追補）。本体は EditorControllerLanguageServer.cpp。
     // reconcile は apply と起動の終わりで、設定とアクティブな文書の言語から起きているべき子に
     // 合わせる（オフで子が居なければ分岐 1 つ）。tick は古さの合図で使う人の操作ではない。
@@ -2090,7 +2093,8 @@ class EditorController final
     // 値なし。
     [[nodiscard]] std::optional<std::expected<OpenedDocument, FileFailure>>
     read_now(const core::FilePath &path);
-    // 読んだ本文を 1 回の編集で当てて、文書を読み直した値にする（決定 5）。
+    // 読んだ本文を 1 回の編集で当てて、文書を読み直した値にする（決定 5）。普通に開いたときと同じ
+    // 仕上げ（guessed_unit_of と巨大な行の問い）もここで付ける（追補 6・#2537）。
     void reload_from(OpenedDocument opened);
     // 読み直せなかった後始末（書いていない文書なら空に戻す・ほかは失敗の箱）。
     void fail_reload(const core::FilePath &path, FileFailure failure, bool answering);
