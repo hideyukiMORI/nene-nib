@@ -41,6 +41,7 @@ constexpr std::int32_t summary_padding_dips = 11;
 constexpr std::int32_t preset_height_dips = 30;
 constexpr std::int32_t preset_padding_dips = 12;
 constexpr std::int32_t empty_height_dips = 96;
+constexpr std::int32_t description_padding_dips = 10;
 constexpr std::int32_t footer_height_dips = 58;
 constexpr std::int32_t footer_padding_dips = 12;
 constexpr std::int32_t button_height_dips = 34;
@@ -160,6 +161,33 @@ void place_footer(SettingsLayout &layout, const SettingsTextWidths &widths)
         LayoutRect{layout.border.right, band - to_pixels(1, dpi), panel.right, band};
     layout.note = LayoutRect{layout.search.left, top,
                              layout.revert.left - to_pixels(button_gap_dips, dpi), bottom};
+}
+
+// 行の領域（札の下の線から下の帯の線まで）と、その下の説明の欄（#2523）。欄を置くと行の領域が
+// settings_description_list_rows 行ぶんに満たなければ、欄を置かない（この 1 か所だけが決める）。
+void place_list(SettingsLayout &layout)
+{
+    const auto dpi = layout.dpi;
+    const auto &panel = layout.panel;
+    layout.list = LayoutRect{layout.border.right, layout.divider.bottom, panel.right,
+                             std::max(layout.divider.bottom, layout.footer_line.top)};
+    layout.description_line = nowhere;
+    layout.description = nowhere;
+    const auto padding = to_pixels(description_padding_dips, dpi);
+    const auto bottom = layout.footer_line.top - padding;
+    const auto top =
+        bottom - to_pixels(settings_description_lines * settings_description_line_dips, dpi);
+    const auto line = top - padding - to_pixels(1, dpi);
+    if (line - layout.list.top <
+        to_pixels(settings_description_list_rows * settings_row_height_dips, dpi))
+    {
+        return;
+    }
+    // 左右は行の名前の左と、行の部品の右にそろえる。
+    const auto side = to_pixels(row_side_dips, dpi) + to_pixels(settings_row_padding_dips, dpi);
+    layout.description_line = LayoutRect{layout.list.left, line, panel.right, top - padding};
+    layout.description = LayoutRect{layout.list.left + side, top, panel.right - side, bottom};
+    layout.list.bottom = line;
 }
 
 // 行の領域に 1 つ積む。y は次の上端へ進む。
@@ -422,8 +450,7 @@ SettingsLayout settings_layout(const SettingsLayoutRequest &request)
     const auto line = chips_bottom + to_pixels(block_gap_dips, layout.dpi);
     layout.divider =
         LayoutRect{layout.border.right, line, layout.panel.right, line + to_pixels(1, layout.dpi)};
-    layout.list = LayoutRect{layout.border.right, layout.divider.bottom, layout.panel.right,
-                             std::max(layout.divider.bottom, layout.footer_line.top)};
+    place_list(layout);
     place_items(layout, request);
     return layout;
 }

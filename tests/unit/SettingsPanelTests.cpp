@@ -148,8 +148,8 @@ void verify_drawer()
            "the header holds the close mark and the search field sits under it");
     expect(layout.chips.at(0) == core::LayoutRect{839, 144, 901, 170} &&
                layout.chips.at(5).top == 144 && layout.divider.top == 180 &&
-               layout.list.top == 181 && layout.list.bottom == 713,
-           "the six chips fit one line and the list runs from the divider to the footer line");
+               layout.list.top == 181 && layout.list.bottom == 644,
+           "the six chips fit one line and the list runs from the divider to the description");
     expect(layout.footer_line == core::LayoutRect{821, 713, 1280, 714} &&
                layout.close_button == core::LayoutRect{1178, 726, 1262, 760} &&
                layout.revert.right == 1170 && core::width_of(layout.revert) == 84,
@@ -262,6 +262,71 @@ void verify_scroll()
                    std::optional<std::size_t>{0} &&
                core::settings_paged_row(top, std::nullopt, true) == std::optional<std::size_t>{0},
            "paging moves the focus by a list height and stops at the ends");
+}
+
+// 説明の欄（#2523）: 行の領域と下の帯の間に、3 行 ＋ 上下 10 DIP の高さで固定。左右は行の名前の左と
+// 部品の右。欄を置いた後の行の領域が 3 行（168 DIP）に満たない窓では出さない。
+void verify_description()
+{
+    const auto rows = every_row();
+    const auto layout = laid(rows, wide_area, 0);
+    const auto &first = row_item(layout, 0);
+    expect(layout.description_line == core::LayoutRect{821, 644, 1280, 645} &&
+               layout.description == core::LayoutRect{843, 655, 1258, 703} &&
+               layout.description.left == first.box.left + 12 &&
+               layout.description.right == core::settings_control_box(layout, first).right &&
+               layout.footer_line.top == 713 && layout.list.bottom == layout.description_line.top,
+           "the description sits between the list and the footer, three lines high");
+    const auto none = laid({}, wide_area, 0);
+    expect(none.description == layout.description && none.list == layout.list,
+           "the description keeps its place when no row is visible");
+    // 行の領域がちょうど 3 行ぶん残る高さが境。
+    const auto edge = laid(rows, core::LayoutRect{0, 40, 1280, 477}, 0);
+    const auto low = laid(rows, core::LayoutRect{0, 40, 1280, 476}, 0);
+    expect(core::height_of(edge.list) == 168 && core::height_of(edge.description) == 48 &&
+               low.description == core::LayoutRect{0, 0, 0, 0} &&
+               low.description_line == core::LayoutRect{0, 0, 0, 0} &&
+               low.list.bottom == low.footer_line.top && core::height_of(low.list) == 236,
+           "a window that would leave less than three rows keeps the list without a description");
+    const auto scaled = core::settings_layout(core::SettingsLayoutRequest{
+        core::LayoutRect{0, 60, 1920, 1158}, 144, rows, short_widths, 0});
+    expect(core::height_of(scaled.description) == 72 &&
+               core::height_of(scaled.description_line) == core::height_of(scaled.footer_line),
+           "the description scales with the DPI");
+}
+
+// 選んだ行は、欄のぶん低くなった行の領域に入る。欄の上は面の何も無い所で、下に隠れた行は当たらない。
+void verify_description_reveal()
+{
+    const auto rows = every_row();
+    const auto top = laid(rows, wide_area, 0);
+    const auto inside = [&](std::size_t row)
+    {
+        const auto shown = laid(rows, wide_area, core::settings_scroll_revealing(top, row));
+        const auto &box = row_item(shown, row).box;
+        return box.top >= shown.list.top && box.bottom <= shown.description_line.top;
+    };
+    bool revealed = true;
+    for (std::size_t row = 0; row < rows.size(); ++row)
+    {
+        revealed = revealed && inside(row);
+    }
+    expect(revealed, "every focused row is revealed above the description");
+    const auto covered = std::ranges::any_of(top.items,
+                                             [&](const core::SettingsLayoutItem &item)
+                                             {
+                                                 return item.kind == core::SettingsItemKind::row &&
+                                                        item.box.top < top.footer_line.top &&
+                                                        item.box.bottom > top.description_line.top;
+                                             });
+    const auto left = top.description.left + 20;
+    bool quiet = true;
+    for (auto y = top.description_line.top; y < top.footer_line.top; ++y)
+    {
+        quiet = quiet && core::settings_hit(top, left, y) ==
+                             core::SettingsTarget{core::SettingsPart::panel, 0};
+    }
+    expect(covered && quiet, "a row under the description is not hit through it");
 }
 
 // 当たりは描画と同じ矩形から引く。
@@ -451,6 +516,8 @@ void verify_settings_panel_scope()
     verify_narrow();
     verify_chip_wrap();
     verify_scroll();
+    verify_description();
+    verify_description_reveal();
     verify_hit();
     verify_empty_and_servers();
     verify_summary_height();

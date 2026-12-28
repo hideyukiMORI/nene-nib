@@ -39,6 +39,7 @@ namespace nenenib::ui::win32
 // current_line の面 ＋ text の 1 DIP の枠（#1929）。選ぶ欄の一覧（#1926）は面のほかの全部の上に
 // 描く（地 background・枠 panel_border・今の値に ✓・選ぼうとしている行は selection の面 ＋ text の
 // 枠・値の箱の枠は text）。
+// 行の領域の下の説明の欄（#2523）は、焦点の行の説明の全文を行の説明と同じ書式と色で折り返す。
 // 配置は core::settings_layout の 1 本（窓の当たりと同じ矩形）で、札・組・ボタンの文字の幅は
 // arranged が測って渡す。文字組みは PaletteRowLayouts の保持から引く（1 行ぶんの広い箱で作り、
 // 中央と右寄せは幅を測って置く）。欄に入り切らない文は末尾を「…」で切る。target は製品では Direct2D
@@ -49,8 +50,9 @@ class SettingsPanelPainter final
     // 保持の上限。行ごとに名前・説明・`:set` の名前・値・段の語と、札・組・見出し・ボタン。言語
     // サーバーの節の行（表の 15 行と表に無い言語の行）は 1 行に名前・サーバー・状態・2
     // 行目・ボタン。選ぶ欄の一覧は全部の選択肢の幅を測る（配色の 126 前後・見える 10 行の文字組みは
-    // 測った文字組みと同じ鍵）ので、その分を足す（#1926）。
-    static constexpr std::size_t retained = 480;
+    // 測った文字組みと同じ鍵）ので、その分を足す（#1926）。説明の欄は焦点が通った行の数だけ増える（全部の行で約
+    // 80・#2523）。
+    static constexpr std::size_t retained = 600;
 
     SettingsPanelPainter(ID2D1RenderTarget &target, ID2D1SolidColorBrush &brush,
                          const SettingsPanelText &text, PaletteRowLayouts &layouts) noexcept;
@@ -118,6 +120,8 @@ class SettingsPanelPainter final
     [[nodiscard]] static bool tail_matters(application::LanguageServerRowState state) noexcept;
     void paint_fold(const application::SettingsView &view, const core::LayoutRect &box);
     void paint_note(core::UiMessage message, const core::LayoutRect &box);
+    void paint_description(const application::SettingsView &view,
+                           const core::SettingsLayout &layout);
     void paint_footer(const application::SettingsView &view, const core::SettingsLayout &layout);
     void paint_button(std::string_view label, const core::LayoutRect &box, bool filled,
                       core::RgbColor ink);
@@ -144,6 +148,10 @@ class SettingsPanelPainter final
     // area の幅で折り返して描く（2 行まで・縦は area の中央）。
     void write_wrapped(std::string_view text, IDWriteTextFormat *format,
                        const core::LayoutRect &area, core::RgbColor color);
+    // area の幅で折り返し、area の上端から描く。area の高さに入り切らない末尾は「…」で切る（説明の
+    // 欄・#2523）。
+    void write_block(std::string_view text, IDWriteTextFormat *format, const core::LayoutRect &area,
+                     core::RgbColor color);
     // area に入り切らなければ先頭側を「…」で省いて末尾を残す（パスの実行ファイルの名前・#1945）。
     void write_tail(std::string_view text, IDWriteTextFormat *format, const core::LayoutRect &area,
                     core::RgbColor color);

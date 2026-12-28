@@ -205,6 +205,7 @@ void SettingsPanelPainter::paint(const application::SettingsView &view,
     target_.PushAxisAlignedClip(to_rect(layout.list), D2D1_ANTIALIAS_MODE_ALIASED);
     paint_items(view, layout);
     target_.PopAxisAlignedClip();
+    paint_description(view, layout);
     paint_footer(view, layout);
     // 選ぶ欄の一覧は面のほかの全部の上に描く（行の領域の切り抜きの外・#1926）。
     painted_choice_ = arranged_choice(view, layout);
@@ -887,6 +888,36 @@ void SettingsPanelPainter::paint_note(core::UiMessage message, const core::Layou
     write(said(message), text_.note, box, palette_.muted);
 }
 
+// 説明の欄（#2523）。配置が欄を置かない低い窓では何も描かない。焦点の行が無いときと畳みの行では線
+// だけを描く。言語サーバーの行は 2 行目の全文。
+void SettingsPanelPainter::paint_description(const application::SettingsView &view,
+                                             const core::SettingsLayout &layout)
+{
+    if (core::width_of(layout.description) <= 0)
+    {
+        return;
+    }
+    fill(layout.description_line, palette_.panel_border);
+    if (!view.focused.has_value())
+    {
+        return;
+    }
+    const auto row = view.focused.value();
+    if (row < view.rows.size())
+    {
+        write_block(said(view.rows.at(row).description), text_.note, layout.description,
+                    palette_.muted);
+        return;
+    }
+    const auto server = row - view.rows.size();
+    if (server < view.servers.size())
+    {
+        const auto &shown = view.servers.at(server);
+        write_block(shown.detail, shown.code ? text_.mono : text_.note, layout.description,
+                    palette_.muted);
+    }
+}
+
 void SettingsPanelPainter::paint_footer(const application::SettingsView &view,
                                         const core::SettingsLayout &layout)
 {
@@ -931,14 +962,15 @@ PaletteRowLayouts::TextLayout SettingsPanelPainter::trimmed(std::string_view tex
     return composed(text, format, core::LayoutRect{0, 0, limit, line_height}, true);
 }
 
-// 箱 area の文字組み。trim なら入り切らない末尾を「…」で切り、2 行ぶんの高さの箱なら幅で折り返す
+// 箱 area の文字組み。trim なら入り切らない末尾を「…」で切り、1 行の箱（line_height）でなければ幅で
+// 折り返す
 // （箱の幅と高さと役が保持の鍵に入るので、切った・折った文字組みと広い箱の文字組みは別の entry）。
 PaletteRowLayouts::TextLayout SettingsPanelPainter::composed(std::string_view text,
                                                              IDWriteTextFormat *format,
                                                              const core::LayoutRect &area,
                                                              bool trim) const
 {
-    const bool folds = core::height_of(area) > line_height;
+    const bool folds = core::height_of(area) != line_height;
     return layouts_.obtain(
         PaletteRowKey{format, trim ? PaletteTextRole::trimmed : PaletteTextRole::plain, text, area,
                       text_.dpi},
@@ -1014,6 +1046,27 @@ void SettingsPanelPainter::write_wrapped(std::string_view text, IDWriteTextForma
     target_.PushAxisAlignedClip(to_rect(area), D2D1_ANTIALIAS_MODE_ALIASED);
     const float top = static_cast<float>(area.top) +
                       (static_cast<float>(core::height_of(area) - (line_height * 2)) / 2.0F);
+    target_.DrawTextLayout(D2D1::Point2F(static_cast<float>(area.left), top), shown.Get(), &brush_);
+    target_.PopAxisAlignedClip();
+}
+
+void SettingsPanelPainter::write_block(std::string_view text, IDWriteTextFormat *format,
+                                       const core::LayoutRect &area, core::RgbColor color)
+{
+    const auto shown =
+        text.empty()
+            ? nullptr
+            : composed(text, format,
+                       core::LayoutRect{0, 0, core::width_of(area), core::height_of(area)}, true);
+    DWRITE_TEXT_METRICS metrics{};
+    if (shown == nullptr || FAILED(shown->GetMetrics(&metrics)))
+    {
+        return;
+    }
+    brush_.SetColor(to_color(color));
+    target_.PushAxisAlignedClip(to_rect(area), D2D1_ANTIALIAS_MODE_ALIASED);
+    // 書式は段落の中央なので、組んだ文の上端のぶんを引いて箱の上端から始める。
+    const float top = static_cast<float>(area.top) - metrics.top;
     target_.DrawTextLayout(D2D1::Point2F(static_cast<float>(area.left), top), shown.Get(), &brush_);
     target_.PopAxisAlignedClip();
 }

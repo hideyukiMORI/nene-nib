@@ -49,6 +49,11 @@ inline constexpr std::int32_t settings_title_gap_dips = 8;
 inline constexpr std::int32_t settings_summary_height_dips = 96;
 inline constexpr std::int32_t settings_summary_inset_dips = 12;
 inline constexpr std::int32_t settings_summary_line_dips = 17;
+// 説明の欄（選んだ行の説明の全文・#2523）の行の数と 1 行の高さ（DIP）。欄を置いた後の行の領域が
+// settings_description_list_rows 行ぶんに満たない低い窓では、欄を出さない。
+inline constexpr std::int32_t settings_description_lines = 3;
+inline constexpr std::int32_t settings_description_line_dips = 16;
+inline constexpr std::int32_t settings_description_list_rows = 3;
 // ホイールの 1 行の送り（DIP）。
 inline constexpr std::int32_t settings_wheel_line_dips = 20;
 
@@ -67,7 +72,7 @@ inline constexpr std::array<SettingsPreset, 3> settings_presets{
 
 // 面の矩形。area の右端に幅 460 DIP で置き、area の幅が 700 DIP 未満なら全幅。行の領域は見出し・
 // 探す欄・札と下の帯の間で、行が入り切らなければ request.scroll だけ上へ送る（0 から上限へ
-// 切り詰める）。
+// 切り詰める）。行の領域と下の帯の間に説明の欄を置く（低い窓では置かない・#2523）。
 [[nodiscard]] SettingsLayout settings_layout(const SettingsLayoutRequest &request);
 
 // 点の下の部品。行の領域の中の部品（組・行）は領域に見えている所だけ当たる。
