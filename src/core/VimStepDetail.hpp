@@ -269,6 +269,10 @@ ex_address_base(const VimEditorView &view, const ExAddress &address, std::size_t
                                          std::span<const std::size_t> marked);
 // マークか検索の番地を持つか。`:go` の番地は行でない数（ADDR_OTHER）なので、探さずに E16 で断る。
 [[nodiscard]] bool ex_names_lines(const ExRange &range) noexcept;
+// その断り。Vim は番地を順に読んで最初のマークか検索で止まるので、その前の `;` のカーソルは残る
+// （`:4;'xgo` は 4 行目・#2343）。
+[[nodiscard]] VimStep ex_byte_refused(const VimState &state, const VimEditorView &view,
+                                      const ExRange &range);
 [[nodiscard]] VimStep ex_byte_reached(const VimState &state, const VimEditorView &view,
                                       const ExLinesRequest &request);
 // `:ce` `:le` `:ri` の範囲の行と `:g` の当たった行（#2320・VimStepAlign.cpp）。

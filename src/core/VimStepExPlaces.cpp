@@ -2,7 +2,10 @@
 // （#2320・#2193 の段 3）。マークを置くのは `m` と同じ vim_mark_set の 1 本で、本文は変えない。
 #include "VimStepDetail.hpp"
 
+#include "ExAddress.hpp"
+#include "ExAddressBase.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExRange.hpp"
 #include "LineNumber.hpp"
 #include "VimCharacterBoundary.hpp"
 #include "VimColumnWish.hpp"
@@ -79,6 +82,12 @@ using detail::ex_rested;
     return Offset{start + head};
 }
 
+// 行を名指す番地か（マークと検索）。
+[[nodiscard]] bool names_line(const ExAddress &address) noexcept
+{
+    return address.base == ExAddressBase::mark || !address.searches.empty();
+}
+
 // `:go` の数（打った回数・無ければ範囲の最後の番地・どちらも無ければ 1）。
 [[nodiscard]] std::expected<std::size_t, VimSearchNoticeKind>
 goto_count(const VimEditorView &view, const ExLinesRequest &request)
@@ -103,9 +112,27 @@ namespace detail
 {
 bool ex_names_lines(const ExRange &range) noexcept
 {
-    return std::ranges::any_of(
-        range.addresses, [](const ExAddress &address)
-        { return address.base == ExAddressBase::mark || !address.searches.empty(); });
+    return std::ranges::any_of(range.addresses, names_line);
+}
+
+VimStep ex_byte_refused(const VimState &state, const VimEditorView &view, const ExRange &range)
+{
+    ExRange reached;
+    for (const ExAddress &address : range.addresses)
+    {
+        if (names_line(address))
+        {
+            // 番地は解かず、その前の `;` だけを効かせる。
+            reached.addresses.push_back(
+                ExAddress{ExAddressBase::current, 0, '\0', 0, address.after_semicolon, {}});
+            break;
+        }
+        reached.addresses.push_back(address);
+    }
+    return ex_located_step(
+        state, view, reached,
+        [](const VimState &next, const VimEditorView & /*moved*/, const ExRange & /*lines*/)
+        { return refused(next, VimSearchNoticeKind::invalid_range); });
 }
 
 VimStep ex_line_marked(const VimState &state, const VimEditorView &view,

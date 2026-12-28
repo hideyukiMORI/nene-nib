@@ -1124,6 +1124,18 @@ std::expected<ExResult, ExEvaluationFailure> evaluate_ex(std::string_view text,
     return unranged_command(text, settings, window, themes);
 }
 
+std::optional<ExRangeWalk> ex_refused_range(std::string_view text,
+                                            const ExEvaluationFailure &failure)
+{
+    if (failure == ExEvaluationFailure{ExFailure::invalid_text} ||
+        failure == ExEvaluationFailure{ExFailure::too_long})
+    {
+        return std::nullopt;
+    }
+    ExRange range = parsed_ex_range(search_blanks_kept(text)).first;
+    return ex_range_walks(range) ? std::optional{ExRangeWalk{std::move(range)}} : std::nullopt;
+}
+
 namespace
 {
 // text の中の部分 part の範囲（part は text の部分列・#2326）。

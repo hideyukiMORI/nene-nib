@@ -422,8 +422,7 @@ VimStep vim_lines_edited(const VimState &state, const VimEditorView &view,
     if (request.range.has_value() && request.verb == ExLineVerb::goto_byte &&
         detail::ex_names_lines(request.range.value()))
     {
-        return ex_noticed(state, notice_of(VimSearchNoticeKind::invalid_range),
-                          VimRepeatFailure::refused);
+        return detail::ex_byte_refused(state, view, request.range.value());
     }
     if (request.range.has_value() && ex_range_walks(request.range.value()))
     {

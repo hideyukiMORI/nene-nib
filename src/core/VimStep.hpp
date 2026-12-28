@@ -4,6 +4,7 @@
 #include "ExGlobalRequest.hpp"
 #include "ExLineRequest.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExRangeWalk.hpp"
 #include "ExReadRequest.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "Offset.hpp"
@@ -274,6 +275,12 @@ vim_completion_reoffered(const VimState &state,
 // とマクロの記録には積まない。controller は鍵と同じ写しの道で結果を写す。
 [[nodiscard]] VimStep vim_line_jumped(const VimState &state, const VimEditorView &view,
                                       const ExLineRequest &request);
+
+// 断られた Ex の行（知らない命令・範囲を取らない命令・引数の余り・読めないファイル）の範囲だけを
+// 歩く 1 歩（#2343・Vim の do_one_cmd は parse_cmd_range の後で命令を断る）。歩けたら失敗なしで、
+// 断りを知らせるのは controller。歩けなければ E486 E20 などの報せと refused。
+[[nodiscard]] VimStep vim_range_walked(const VimState &state, const VimEditorView &view,
+                                       const ExRangeWalk &walk);
 
 // オペレータ待ちの `:` の確定（ADR 0022 の追補 #1549・Vim の nv_colon）。Ex
 // の命令が動かしたキャレット までを文字単位の exclusive

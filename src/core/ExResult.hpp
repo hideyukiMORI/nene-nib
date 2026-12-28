@@ -19,6 +19,7 @@
 #include "ExPaletteRequest.hpp"
 #include "ExPreviewRequest.hpp"
 #include "ExPrintRequest.hpp"
+#include "ExRangeWalk.hpp"
 #include "ExReadRequest.hpp"
 #include "ExRootRequest.hpp"
 #include "ExSubstituteRequest.hpp"
@@ -158,6 +159,10 @@ evaluate_ex(std::string_view text, const EditorSettings &settings, Appearance sy
 [[nodiscard]] std::expected<ExResult, ExEvaluationFailure>
 evaluate_ex(std::string_view text, const EditorSettings &settings, const ExWindowState &window,
             const ThemeCatalog &themes = ThemeCatalog::builtins());
+// 評価が failure で断った行 text の、断る前に歩く範囲（#2343・Vim は命令を調べる前に範囲を歩く）。
+// 検索も `;` も無い範囲・行として読めない文（invalid_text・too_long）は値なし。
+[[nodiscard]] std::optional<ExRangeWalk> ex_refused_range(std::string_view text,
+                                                          const ExEvaluationFailure &failure);
 // prefix が `set guifont=` で始まるときだけ、fonts の名前を `set guifont=<名前>`
 // の候補として後ろに足す （施主決定 D58）。`set fontsize=` で始まるときは段の格子（8〜40 の
 // 0.5 pt 刻み・D121）を `set fontsize=<値>` の形で足す（ADR 0150 の 2026-12-01 の追補）。`set

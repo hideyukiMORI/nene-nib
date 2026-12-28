@@ -140,6 +140,26 @@ void verify_search_address_notices()
         "nowrapscan names the end it stopped at");
 }
 
+// 断られた行も先に範囲を歩く（#2343・報せの順は本物の Vim で測った）。キャレットの正本は fixture
+// `ex-address-semicolon-refused-`。
+void verify_refused_line_walks()
+{
+    Editing editing;
+    open_vim_document(editing, "a foo\nb\nc bar\nd foo\ne bar");
+    auto &controller = editing.controller();
+    expect(notice_of(controller, ":/bar/bogus<CR>") == "Unknown command" &&
+               caret_at(controller.frame(), 1U, 1U),
+           "an unknown command after a search is refused and stays");
+    vim_normal(controller, "n");
+    expect(caret_at(controller.frame(), 3U, 3U), "the search of a refused line is remembered");
+    expect(notice_of(controller, "gg:2;/zz/bogus<CR>") == "E486: Pattern not found: zz" &&
+               caret_at(controller.frame(), 2U, 1U),
+           "a range that cannot be walked is refused before the command");
+    expect(notice_of(controller, "gg:4;+1set nu<CR>").starts_with("E481") &&
+               caret_at(controller.frame(), 4U, 1U),
+           "a command without a range is refused after the walk");
+}
+
 // 検索の行を開いて上を ups だけ押したときの入力（履歴の新しい方から）。
 [[nodiscard]] std::string recalled(app::EditorController &controller, std::string_view ups)
 {
@@ -198,6 +218,7 @@ void verify_ex_address_search()
     verify_walking_ranges();
     verify_piled_offsets();
     verify_search_address_notices();
+    verify_refused_line_walks();
     verify_search_address_history();
     verify_searched_and_substituted();
 }

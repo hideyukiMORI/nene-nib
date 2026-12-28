@@ -371,4 +371,12 @@ VimStep ex_located_operation(const VimState &state, const VimEditorView &view,
     return Offset{text.line_start(LineNumber{line}).value + at};
 }
 } // namespace detail
+
+VimStep vim_range_walked(const VimState &state, const VimEditorView &view, const ExRangeWalk &walk)
+{
+    return detail::ex_located_step(
+        state, view, walk.range,
+        [](const VimState &next, const VimEditorView & /*moved*/, const ExRange & /*lines*/)
+        { return VimStep{detail::ex_rested(next), VimNoEffect{}}; });
+}
 } // namespace nenenib::core

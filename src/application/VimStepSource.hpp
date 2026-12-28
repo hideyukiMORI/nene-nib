@@ -4,6 +4,7 @@
 #include "ExGlobalRequest.hpp"
 #include "ExLineRequest.hpp"
 #include "ExLinesRequest.hpp"
+#include "ExRangeWalk.hpp"
 #include "ExSubstituteRequest.hpp"
 #include "InsertRestartRequest.hpp"
 #include "PointerSelection.hpp"
@@ -24,7 +25,7 @@ namespace nenenib::application
 // vim_substitute_answered（ADR 0168 の決定 6）・`:d` `:y` なら vim_lines_edited・`:g` なら
 // vim_global（ADR 0168 の段 3a）・補完の面の行のクリックなら
 // vim_completion_chosen（#1845）・穴埋めの既定の字 を消すなら vim_snippet_field_cleared（#2258）・
-// `:r {file}` なら vim_lines_read（#2320）。
+// `:r {file}` なら vim_lines_read（#2320）・断られた Ex の行の範囲なら vim_range_walked（#2343）。
 // engine を呼ぶ 1 か所が std::visit で写す。閉じた和型なので、出どころが増えたらコンパイルが
 // 落ちる（CPP-002）。
 // std::function は空の呼び出しの _Xbad_function_call を application の外へ出す（ARC-003）。
@@ -32,5 +33,5 @@ using VimStepSource =
     std::variant<core::VimKey, core::ExLineRequest, PointerSelection, InsertRestartRequest,
                  core::VimCommandMotion, core::ExSubstituteRequest, core::SubstituteAnswer,
                  core::ExLinesRequest, core::ExGlobalRequest, CompletionChoice, SnippetFieldClear,
-                 ReadLines>;
+                 ReadLines, core::ExRangeWalk>;
 } // namespace nenenib::application
