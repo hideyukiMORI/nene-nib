@@ -52,6 +52,12 @@ namespace
             std::string(path.file_name())};
 }
 
+// まだ 1 度も書いていない文書の名前のファイルが、外で先に出来ていたか。
+[[nodiscard]] std::optional<TabMissReason> created_outside(bool exists) noexcept
+{
+    return exists ? std::optional{TabMissReason::outside_changed} : std::nullopt;
+}
+
 // 理由 → ui_text の文（F1 とタブのメニュー・外の変更と読み直しの理由は `:wa` でも同じ文）。
 [[nodiscard]] core::UiMessage miss_message(TabMissReason reason) noexcept
 {
@@ -253,11 +259,15 @@ EditorController::write_parked_tab(std::size_t position)
     {
         return std::unexpected(TabMiss{changed.value(), std::string(path.file_name())});
     }
+    // 名前だけの文書（#2251）は脇のタブでもここで初めてファイルが出来るので、木を読み直す（D137）。
+    const auto refreshed = explorer_folder_saved_into(bundle->document, intent);
+    const bool stale_on_show = explorer_stale_on_show(bundle->document, intent);
     const auto written = write_text(bundle->text, bundle->document, intent);
     if (!written)
     {
         return std::unexpected(write_miss(path, written.error()));
     }
+    follow_new_file(refreshed, stale_on_show);
     // 履歴は置くときに封じてあるので、保存時点は束の履歴の今の位置（決定 6）。
     state_ = state_.with_parked_saved(
         position, stamped_as(saved_document(bundle->document, path, intent.encoding,
@@ -273,11 +283,17 @@ std::optional<TabMissReason> EditorController::outside_change_now(const Document
                                                                   const core::EditHistory &history,
                                                                   const core::FilePath &path)
 {
-    if (!document.stamp.has_value())
+    const bool unwritten = document.disk == DiskState::unwritten;
+    if (!document.stamp.has_value() && !unwritten)
     {
         return std::nullopt;
     }
     const auto stamp = ports_.files.stamp(path);
+    if (unwritten)
+    {
+        // 外で先に出来ていたら、中身を比べずに残す（#2251）。
+        return created_outside(stamp.has_value());
+    }
     if (!stamp)
     {
         // 読めない（拒否など）は書きに進み、書けなければ書けなかった理由を知らせる。

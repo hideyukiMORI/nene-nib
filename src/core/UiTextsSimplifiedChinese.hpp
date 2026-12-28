@@ -676,6 +676,7 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::notice_outside_diverged, "文件在外部也已更改。保存时可以选择保留哪一方"},
     {UiMessage::notice_outside_missing, "“{0}”已在外部被删除或重命名"},
     {UiMessage::notice_outside_returned, "“{0}”已回到原来的位置"},
+    {UiMessage::notice_outside_created, "“{0}”已在外部创建。保存时可以选择保留哪一方"},
     {UiMessage::notice_tabs_written, "已保存 {0} 个标签页"},
     {UiMessage::notice_tabs_none_unsaved, "没有未保存的标签页"},
     {UiMessage::notice_tab_outside_kept, "“{0}”已在外部更改，因此未保存"},

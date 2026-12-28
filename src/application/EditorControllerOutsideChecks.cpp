@@ -360,6 +360,28 @@ void EditorController::mark_disk(AutosaveId tab, std::optional<FileStamp> stamp,
     state_ = state_.with_document(std::move(document));
 }
 
+// 大きさが 0 でなければ、作った後に外の道具が書いた物なので合わせない（着地の読みか保存の前の
+// 確かめに任せる）。
+void EditorController::agree_created_file(const core::FilePath &path)
+{
+    const auto position = open_tab_of(path);
+    if (!position.has_value())
+    {
+        return;
+    }
+    const AutosaveId tab = state_.autosave_ids().at(position.value());
+    const Document *const document = outside_document(tab);
+    if (document == nullptr || document->disk != DiskState::unwritten)
+    {
+        return;
+    }
+    const auto stamp = ports_.files.stamp(path);
+    if (stamp.has_value() && stamp.value().size == 0)
+    {
+        mark_disk(tab, stamp.value(), DiskState::agreed);
+    }
+}
+
 // 消えた・戻ったの文はファイル名を差し込むので、脇のタブのことでも分かる。外でも変わっているの文は
 // 名前を持たないので、アクティブなタブのことだけ知らせる（脇のタブは帯の印で見せる）。
 void EditorController::tell_outside(AutosaveId tab, core::UiMessage message)

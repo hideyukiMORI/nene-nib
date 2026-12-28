@@ -66,10 +66,13 @@ class FilePort
     [[nodiscard]] virtual bool same_file(const core::FilePath &left,
                                          const core::FilePath &right) const = 0;
     // 経路がいまフォルダとして在るか（ADR 0198 の決定 5）。root のブックマークを選んだときの 1 回
-    // だけが呼ぶ（一覧を作るとき・起動・開く・打鍵の道では呼ばない）。見えない・拒まれたも「無い」。
+    // と、Ex の `:tabedit {file}` の族と分ける命令が無い名前を開くとき（#2251）だけが呼ぶ（一覧を
+    // 作るとき・起動・ほかの開く道・打鍵の道では呼ばない）。長い経路（260
+    // 字以上）は「無い」。見えない・拒まれたも「無い」。
     [[nodiscard]] virtual bool folder_exists(const core::FilePath &folder) const = 0;
     // 今のファイルの印（ADR 0202 の決定 2）。中身を開かずに属性を 1 回読む。無いファイルは
-    // not_found、ほかの失敗は unreadable。呼ぶのは保存の前の確かめ（guarded_save）の 1 か所だけで、
+    // not_found、ほかの失敗は unreadable。呼ぶのは保存の前の確かめと、分ける命令が開けない名前か
+    // を見るとき（refused_before_split・#2251）だけで、
     // 起動・開く・切り替え・打鍵・自動退避では呼ばない（決定 9・verify_quiet_paths が数える）。
     [[nodiscard]] virtual std::expected<FileStamp, FileFailure>
     stamp(const core::FilePath &path) const = 0;

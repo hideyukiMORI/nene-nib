@@ -744,6 +744,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "外でも変わっています。保存する時に、どちらを残すか選べます"},
     {UiMessage::notice_outside_missing, "「{0}」は外で消されたか、名前が変わりました"},
     {UiMessage::notice_outside_returned, "「{0}」が元の場所に戻りました"},
+    {UiMessage::notice_outside_created,
+     "「{0}」は外で先に作られています。保存する時に、どちらを残すか選べます"},
     {UiMessage::notice_tabs_written, "{0} 個のタブを保存しました"},
     {UiMessage::notice_tabs_none_unsaved, "保存していないタブはありません"},
     {UiMessage::notice_tab_outside_kept, "「{0}」は外で変わったので保存しませんでした"},

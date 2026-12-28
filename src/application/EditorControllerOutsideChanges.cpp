@@ -1,9 +1,13 @@
 // 外で書き換わったファイル（ADR 0202・段 1）。保存の前の確かめ（決定 6）と読み直し（決定 5）。
-// 確かめは保存の入口の guarded_save の 1 か所で、FilePort::stamp を呼ぶのもここだけ（決定 9）。
+// 保存の前の確かめは入口の guarded_save の 1 か所。FilePort::stamp を呼ぶ道は、ここのほかに
+// 追補 5（#2251）の 2 つ（分ける前の refused_before_split・木の `a` の agree_created_file）と、
+// すべてのタブを書く道の outside_change_now。
 #include "EditorController.hpp"
 #include "EditorControllerDetail.hpp"
 
+#include "AutosaveId.hpp"
 #include "DiskState.hpp"
+#include "DisplayInquiry.hpp"
 #include "Document.hpp"
 #include "DocumentByteLimit.hpp"
 #include "DocumentReadFinished.hpp"
@@ -12,12 +16,14 @@
 #include "FileFailure.hpp"
 #include "LineEnding.hpp"
 #include "LineEndingConversion.hpp"
+#include "OpenFailureReply.hpp"
 #include "OutsideChange.hpp"
 #include "OutsideQuestion.hpp"
 #include "ReloadSpan.hpp"
 #include "ReloadedBytes.hpp"
 #include "SaveGuard.hpp"
 #include "SaveIdentity.hpp"
+#include "SaveState.hpp"
 #include "SavedText.hpp"
 #include "Selection.hpp"
 #include "TabMissReason.hpp"
@@ -57,17 +63,40 @@ bool detail::matches_saved(const OpenedDocument &disk, const core::TextBuffer &t
     return saved.has_value() && as_written(saved.value()) == after;
 }
 using detail::matches_saved;
+using detail::new_file_line;
+
+// 確かめるのは、今の文書のファイルへ書き、印を覚えているか 1 度も書いていない文書で、問いの答えでも
+// `:w!` でもない保存だけ（名前を付けて別のファイルへ・`:w 名前` は確かめない）。
+bool EditorController::checks_outside(const SaveDocument &intent) const
+{
+    const Document &document = state_.document();
+    return intent.guard != SaveGuard::overwrite &&
+           intent.identity == SaveIdentity::update_document && document.path.has_value() &&
+           (document.stamp.has_value() || document.disk == DiskState::unwritten) &&
+           ports_.files.same_file(document.path.value(), intent.path);
+}
+
+// 無ければ書く。外で先に出来ていたら、中身を比べずに聞く（#2251・Vim の E13）。
+bool EditorController::guarded_first_write(const SaveDocument &intent)
+{
+    if (!ports_.files.stamp(intent.path).has_value())
+    {
+        return true;
+    }
+    ask_outside(OutsideChange::changed, intent);
+    return false;
+}
 
 bool EditorController::guarded_save(const SaveDocument &intent)
 {
-    const Document &document = state_.document();
-    // 確かめるのは、今の文書のファイルへ書き、印を覚えていて、問いの答えでも `:w!` でもない保存
-    // だけ（名前を付けて別のファイルへ・`:w 名前` は確かめない）。
-    if (intent.guard == SaveGuard::overwrite || intent.identity != SaveIdentity::update_document ||
-        !document.path.has_value() || !document.stamp.has_value() ||
-        !ports_.files.same_file(document.path.value(), intent.path))
+    if (!checks_outside(intent))
     {
         return true;
+    }
+    const Document &document = state_.document();
+    if (document.disk == DiskState::unwritten)
+    {
+        return guarded_first_write(intent);
     }
     const auto stamp = ports_.files.stamp(intent.path);
     if (!stamp)
@@ -198,13 +227,85 @@ void EditorController::accept(const ReloadDocument &intent)
     }
     if (!read.value())
     {
-        // 読めなかった理由は、すべてのタブを書く続きの文にも使う（#2202 のレビュー 3）。
-        answer_miss_ = intent.answering.has_value() ? std::optional{TabMissReason::reload_unread}
-                                                    : std::nullopt;
-        fail(read.value().error());
+        fail_reload(path.value(), read.value().error(), intent.answering.has_value());
         return;
     }
     reload_from(std::move(read.value()).value());
+}
+
+void EditorController::fail_reload(const core::FilePath &path, FileFailure failure, bool answering)
+{
+    if (failure == FileFailure::not_found && state_.document().disk == DiskState::unwritten)
+    {
+        empty_unwritten(path);
+        return;
+    }
+    // 読めなかった理由は、すべてのタブを書く続きの文にも使う（#2202 のレビュー 3）。
+    answer_miss_ = answering ? std::optional{TabMissReason::reload_unread} : std::nullopt;
+    fail(failure);
+}
+
+// まだ 1 度も書いていない文書の `:e!` は空に戻す（Vim と同じ・#2251）。当て方は読み直しの 1 本で、
+// undo の 1 歩で戻せる。
+void EditorController::empty_unwritten(const core::FilePath &path)
+{
+    reload_from(OpenedDocument{core::TextBuffer::empty(), state_.document().encoding});
+    Document emptied = state_.document();
+    emptied.disk = DiskState::unwritten;
+    state_ = state_.with_document(std::move(emptied)).with_command_message(new_file_line(path));
+}
+
+void EditorController::adopt_landing(OpenedDocument opened)
+{
+    const bool empty = opened.text.size_bytes() == 0;
+    const auto told = state_.command_message();
+    state_ = state_.with_composition(std::nullopt);
+    reload_from(std::move(opened));
+    if (empty)
+    {
+        // 戻す物が無いので、読み直しの知らせは出さない。
+        state_ = state_.with_command_message(told);
+    }
+    Document document = state_.document();
+    document.indent_unit = guessed_unit_of(document.path, state_.text());
+    state_ =
+        state_.with_document(std::move(document)).with_display_inquiry(DisplayInquiry::unjudged);
+    ask_display();
+}
+
+void EditorController::settle_unwritten_landing(AutosaveId landed)
+{
+    const Document &document = state_.document();
+    if (document.disk != DiskState::unwritten || !document.path.has_value() ||
+        state_.autosave_ids().at(state_.active_tab()) != landed)
+    {
+        return;
+    }
+    const core::FilePath path = document.path.value();
+    if (save_state_of(document, state_.history().content_position()) != core::SaveState::saved)
+    {
+        if (ports_.files.stamp(path).has_value())
+        {
+            state_ = state_.with_command_message(
+                ui_notice(core::UiMessage::notice_outside_created, {path.file_name()}));
+        }
+        return;
+    }
+    auto read = read_now(path);
+    if (!read.has_value())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reload_too_large));
+        return;
+    }
+    if (read.value().has_value())
+    {
+        adopt_landing(std::move(read.value()).value());
+        return;
+    }
+    if (read.value().error() != FileFailure::not_found)
+    {
+        answer_unopened(path, read.value().error(), OpenFailureReply::notice);
+    }
 }
 
 // 差分は頭と尻の共通の部分を除いた 1 区間で、replace の 1 回の編集（undo の 1 歩・言語サーバーへ

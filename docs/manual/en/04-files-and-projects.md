@@ -269,6 +269,7 @@ In Vim mode, besides the keys above, you can do the same things with the same co
 | Open the file list | `:e` (the same list as **Files and Tabs**) |
 | Search the whole project | `:grep` followed by the text to find |
 | Split, move between, or close panes | `Ctrl+W` `s`, `Ctrl+W` `v`, `Ctrl+W` `w`, `Ctrl+W` `c`, `Ctrl+W` `o`, `:only`, and so on; *new in 1.4.0* `:split [name]`, `:vsplit [name]`, `:new`, `:vnew`, `:close`, `Ctrl+W` `n` (split and open a new tab), `Ctrl+W` `x` (exchange the two panes), `Ctrl+W` `Ctrl+O` `Ctrl+X`; *new in 1.5.0* you can keep `Ctrl` held for the second key (`Ctrl+W` `Ctrl+S` splits, `Ctrl+W` `Ctrl+H` moves, and so on; `Ctrl+W` `Ctrl+C` only cancels) |
+| Start a new file from its name | *new in 1.5.0* Give `:tabedit name`, `:tabnew name`, `:split name`, `:vsplit name`, `:new name`, or `:vnew name` the name of a file that does not exist yet, and an empty tab with that name opens. The file is created when you save with `:w` or `Ctrl+S`. If you close the tab without saving, nothing is left behind. If the folder does not exist or the name cannot be used for a file, Nib tells you instead of opening it |
 | Resize the panes | `Ctrl+W` `>`, `Ctrl+W` `<`, `Ctrl+W` `+`, `Ctrl+W` `-`, `Ctrl+W` `=`, `:resize` / `:vertical resize` |
 
 ## Not available yet

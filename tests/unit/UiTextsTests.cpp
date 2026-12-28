@@ -96,7 +96,7 @@ constexpr const char *message_tally =
     "tab width row 2 #2463, nibrc save 8 #2472, nibrc rewrite 3 #2483, emmet wrap 7 #2473 less 1 "
     "#2509, "
     "the overlapping vim keys 34+1 #2476, refusals 2 #2496, "
-    "typewriter sound 9 #2505)";
+    "typewriter sound 9 #2505, created outside 1 #2251)";
 
 void verify_columns()
 {
@@ -118,9 +118,9 @@ void verify_columns()
                    "every text is non-empty and has the Japanese placeholders");
         }
     }
-    expect(core::ui_message_count == 759, message_tally);
-    expect(placed == 136,
-           "136 messages take placeholders (T1a 26, the search progress 3, the "
+    expect(core::ui_message_count == 760, message_tally);
+    expect(placed == 137,
+           "137 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
@@ -133,7 +133,7 @@ void verify_columns()
            "notices #2202, 15 nibrc problems #2326, 4 set table #2336, the zen line and count 2 "
            "#2322, the completion note 1 #2337, 4 nibrc startup notices #2373, same file 1 #2352, "
            "6 nibrc save notices #2472, 2 nibrc line notices #2483, "
-           "the ignored IME 1 #2476)");
+           "the ignored IME 1 #2476, created outside 1 #2251)");
 }
 
 // 言語ごとの列を、その言語で読む。

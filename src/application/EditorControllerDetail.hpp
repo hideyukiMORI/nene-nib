@@ -106,6 +106,10 @@ parked_identity(const std::shared_ptr<const UnloadedDocument> &tab);
 // EditorControllerTabs.cpp から公開した）。
 [[nodiscard]] std::optional<core::FilePath> tab_path_at(const EditorState &state,
                                                         std::size_t position);
+// 帯の位置 position のタブの、履歴に覚える経路（remembered_path_of・無題とまだ書いていない文書は
+// 無し・まだ読んでいないタブは在るファイル）。
+[[nodiscard]] std::optional<core::FilePath> remembered_path_at(const EditorState &state,
+                                                               std::size_t position);
 [[nodiscard]] core::LineNumber line_within(const core::TextBuffer &text, core::LineNumber line);
 inline constexpr std::string_view clipped_mark = "…";
 // 名前を 1 つ載せる 1 行。名前は prefix と suffix の残りに収まるよう末尾をコードポイントの境目で
@@ -116,6 +120,8 @@ inline constexpr std::string_view clipped_mark = "…";
 // （notice_others）を付ける。
 [[nodiscard]] core::DisplayText named_line(core::UiMessage message, core::DisplayLanguage language,
                                            std::string name, std::string_view suffix);
+// まだ無いファイルの名前で開いた報せ `"名前" [New]`（Vim の文・訳さない・#2251）。
+[[nodiscard]] core::DisplayText new_file_line(const core::FilePath &path);
 [[nodiscard]] std::string_view ex_write_failure(FileFailure failure) noexcept;
 // ディスクの本文が保存時点（か開いた時点）の本文と文字コードと同じか（ADR 0202 の決定 4 の
 // 比べ方・定義は EditorControllerOutsideChanges.cpp）。アクティブと脇の束（#2202）が共用する。

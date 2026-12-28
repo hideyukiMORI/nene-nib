@@ -38,8 +38,8 @@ namespace nenenib::application
 {
 using detail::not_user_operation;
 using detail::parked_path;
+using detail::remembered_path_at;
 using detail::scroll_extent_for;
-using detail::tab_path_at;
 
 namespace detail
 {
@@ -53,6 +53,16 @@ std::optional<core::FilePath> tab_path_at(const EditorState &state, std::size_t 
     const std::size_t parked = position < state.active_tab() ? position : position - 1;
     return std::visit([](const auto &value) { return std::optional{parked_path(value)}; },
                       state.parked().at(parked));
+}
+
+std::optional<core::FilePath> remembered_path_at(const EditorState &state, std::size_t position)
+{
+    if (position == state.active_tab())
+    {
+        return remembered_path_of(state.document());
+    }
+    const DocumentState *const bundle = state.parked_bundle_at(position);
+    return bundle != nullptr ? remembered_path_of(bundle->document) : tab_path_at(state, position);
 }
 } // namespace detail
 
@@ -110,6 +120,10 @@ void EditorController::split_pane_with(core::SplitLayout layout,
 {
     const bool refused =
         state_.preview() == nullptr && state_.split().layout != core::SplitLayout::none;
+    if (!refused && path.has_value() && refused_before_split(path.value()))
+    {
+        return;
+    }
     accept(SplitPane{layout});
     if (!refused && (path.has_value() || fresh))
     {
@@ -243,10 +257,11 @@ void EditorController::accept(const CloseTab &intent)
     {
         state_ = state_.with_hovered(std::nullopt);
     }
-    // 閉じるタブにパスがあれば、閉じた後に履歴へ記録する（ADR 0060 の決定 8）。最後の 1 本は上で
-    // 窓を閉じる印だけを立て、窓が閉じるとき（EndSession）に記録する。隣が読めずに外れたタブは
-    // 記録しない（使う人が閉じたのは 1 本だけ）。
-    const std::optional<core::FilePath> closed = tab_path_at(state_, intent.index);
+    // 閉じるタブに在るファイルのパスがあれば、閉じた後に履歴へ記録する（ADR 0060 の決定
+    // 8・名前だけの 文書は残さない・#2251）。最後の 1
+    // 本は上で窓を閉じる印だけを立て、窓が閉じるとき（EndSession）
+    // に記録する。隣が読めずに外れたタブは記録しない（使う人が閉じたのは 1 本だけ）。
+    const std::optional<core::FilePath> closed = remembered_path_at(state_, intent.index);
     // 脇のタブを閉じてもアクティブな文書は動かないので、一時の値も閉じない。
     if (intent.index != state_.active_tab())
     {
