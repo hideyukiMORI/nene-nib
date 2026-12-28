@@ -793,6 +793,8 @@ inline constexpr UiTextColumn ui_texts_english{{
      "The file also changed outside. When you save, you can choose which to keep"},
     {UiMessage::notice_outside_missing, "\"{0}\" was deleted or renamed outside"},
     {UiMessage::notice_outside_returned, "\"{0}\" is back where it was"},
+    {UiMessage::notice_outside_created,
+     "\"{0}\" was already created outside. When you save, you can choose which to keep"},
     {UiMessage::notice_tabs_written, "Saved tabs: {0}"},
     {UiMessage::notice_tabs_none_unsaved, "No tab has unsaved changes"},
     {UiMessage::notice_tab_outside_kept, "\"{0}\" changed outside, so it was not saved"},

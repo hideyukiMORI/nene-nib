@@ -916,6 +916,13 @@ class EditorController final
     // 既に開いているタブ position へ切り替える（決定 3-1）。pinned ならそのタブの印を消す
     // （決定 3 の pinned・4-3・4-5）。transient なら印は変えない。
     void reach_open_tab(std::size_t position, OpenedAs opened_as);
+    // 開く道が着地したタブ landed が、まだ 1 度も書いていない文書なら、外で出来たファイルを読む
+    // （未変更のとき）か 1 行知らせる（打った後）。無いままなら何もしない（ADR 0056 の 2026-12-28
+    // の 追補の決定 10）。ただの切り替えはここを通らず、ファイルに触れない。
+    void settle_unwritten_landing(AutosaveId landed);
+    // 木の `a` で作った 0 バイトのファイルと同じ名前の、まだ書いていない文書を、作ったファイルに
+    // 合わせる（同じ追補の決定 11）。
+    void agree_created_file(const core::FilePath &path);
     // 同じファイルを読み込み中の開く要求があれば、pinned の要求でその開き方を pinned に改める
     // （揃ったときにプレビューのタブにしない・決定 4-3）。あれば真。
     [[nodiscard]] bool joined_reading(const core::FilePath &path, OpenedAs opened_as);

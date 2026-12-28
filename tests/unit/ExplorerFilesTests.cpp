@@ -16,6 +16,7 @@
 #include "ContextMenu.hpp"
 #include "ContextMenuKind.hpp"
 #include "ContextMenuView.hpp"
+#include "DiskState.hpp"
 #include "DisplayLanguage.hpp"
 #include "EditCommand.hpp"
 #include "EditMode.hpp"
@@ -70,6 +71,7 @@
 #include "UiTexts.hpp"
 #include "VimKey.hpp"
 #include "VimKeyPress.hpp"
+#include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WindowActivated.hpp"
 #include "WorkCompleted.hpp"
@@ -218,6 +220,58 @@ void verify_new_file()
                   entry_of("C:\\proj\\README.md", false), entry_of("C:\\proj\\notes.txt", false)});
     expect(selected_of(arrived) == std::optional<std::size_t>{1},
            "the new row is selected when the listing arrives");
+}
+
+// 同じ名前の、まだ 1 度も書いていないタブが在るときの a（#2251 のレビュー m1）。自分で作った
+// 0 バイトのファイルなので、続く `:w` は「外で書き換わった」と聞かず、知らせも出さない。
+void verify_new_file_over_unwritten()
+{
+    for (const std::string_view typed_text : {"", "mine"})
+    {
+        Editing editing(shown_at(project));
+        editing.files().hold_folder("C:\\proj");
+        static_cast<void>(run_ex(editing.controller(), "tabe C:\\proj\\a.txt"));
+        if (!typed_text.empty())
+        {
+            applied(editing.controller(), app::InsertText{std::string(typed_text)});
+        }
+        loaded_project(editing);
+        select_row(editing, 1);
+        static_cast<void>(key(editing, ExplorerKeyKind::a));
+        static_cast<void>(typed(editing, "a.txt"));
+        constexpr app::FileStamp made_stamp{0, 500};
+        editing.files().hold_at("C:\\proj\\a.txt", Bytes{""});
+        editing.files().hold_stamp("C:\\proj\\a.txt", made_stamp);
+        editing.reads().stamp_at("C:\\proj\\a.txt", made_stamp);
+        const auto made = entered(editing);
+        expect(made.document.path == std::optional{path_of("C:\\proj\\a.txt")} &&
+                   vim_body(made) == typed_text &&
+                   made.tabs.at(made.active_tab).disk == app::DiskState::agreed &&
+                   message_of(made) == "-",
+               "a file made here over its unwritten tab agrees with the disk and says nothing");
+        static_cast<void>(run_ex(editing.controller(), "w"));
+        expect(editing.files().writes() == 1 &&
+                   !editing.controller().delivery().outside_question.has_value(),
+               "the next save of a file made here does not ask");
+    }
+}
+
+// 面のクリックが、外で後から出来たファイルの未変更のタブへ着地したら読む（レビュー m1）。
+void verify_click_over_unwritten()
+{
+    Editing editing(shown_at(project));
+    editing.files().hold_folder("C:\\proj");
+    static_cast<void>(run_ex(editing.controller(), "tabe C:\\proj\\notes.txt"));
+    applied(editing.controller(), app::NewTab{});
+    loaded_project(editing);
+    editing.files().hold_at("C:\\proj\\notes.txt", Bytes{"theirs"});
+    editing.files().hold_stamp("C:\\proj\\notes.txt", app::FileStamp{6, 500});
+    applied(editing.controller(), app::PointExplorer{1, app::ExplorerPointing::pressed});
+    const auto clicked =
+        editing.controller().apply_frame(app::PointExplorer{1, app::ExplorerPointing::released});
+    expect(clicked.document.title.text() == "notes.txt" && vim_body(clicked) == "theirs" &&
+               clicked.tabs.at(clicked.active_tab).disk == app::DiskState::agreed,
+           "a click on a file that appeared outside reads it into its unchanged tab");
 }
 
 // A はフォルダの行ならその中に作る。何も選んでいなければ設定のルート。作った後は 1 行。
@@ -1145,6 +1199,8 @@ void verify_menu_refused()
 void verify_explorer_files_contracts()
 {
     verify_new_file();
+    verify_new_file_over_unwritten();
+    verify_click_over_unwritten();
     verify_new_folder();
     verify_rename();
     verify_rename_keeps_identity();

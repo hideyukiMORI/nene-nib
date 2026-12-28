@@ -403,6 +403,7 @@ void EditorController::create_explorer_file(const core::FilePath &folder, const 
         notify_entry_failure(made.error(), name);
         return;
     }
+    agree_created_file(made.value());
     follow_explorer_change(folder, made.value());
     focus_explorer(false);
     open_listed(made.value(), std::nullopt, OpenedAs::pinned);

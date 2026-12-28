@@ -1191,17 +1191,18 @@ void EditorController::mark_opened(OpenedAs opened_as)
 
 void EditorController::reach_open_tab(std::size_t position, OpenedAs opened_as)
 {
+    const AutosaveId pointed = state_.autosave_ids().at(position);
     switch (opened_as)
     {
     case OpenedAs::pinned:
         // 切り替えと固定を 1 つにする（切り替えが読めないタブを外したら隣を固定しない・#1427 L1）。
         accept(PinTab{position});
-        return;
+        break;
     case OpenedAs::transient:
         accept(SwitchTab{position});
-        return;
+        break;
     }
-    std::unreachable();
+    settle_unwritten_landing(pointed);
 }
 
 bool EditorController::opening(const core::FilePath &path) const

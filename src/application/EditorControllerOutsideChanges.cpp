@@ -1,8 +1,11 @@
 // 外で書き換わったファイル（ADR 0202・段 1）。保存の前の確かめ（決定 6）と読み直し（決定 5）。
-// 確かめは保存の入口の guarded_save の 1 か所で、FilePort::stamp を呼ぶのもここだけ（決定 9）。
+// 保存の前の確かめは入口の guarded_save の 1 か所。FilePort::stamp を呼ぶ道は、ここのほかに
+// 追補 5（#2251）の 2 つ（分ける前の refused_before_split・木の `a` の agree_created_file）と、
+// すべてのタブを書く道の outside_change_now。
 #include "EditorController.hpp"
 #include "EditorControllerDetail.hpp"
 
+#include "AutosaveId.hpp"
 #include "DiskState.hpp"
 #include "Document.hpp"
 #include "DocumentByteLimit.hpp"
@@ -12,12 +15,14 @@
 #include "FileFailure.hpp"
 #include "LineEnding.hpp"
 #include "LineEndingConversion.hpp"
+#include "OpenFailureReply.hpp"
 #include "OutsideChange.hpp"
 #include "OutsideQuestion.hpp"
 #include "ReloadSpan.hpp"
 #include "ReloadedBytes.hpp"
 #include "SaveGuard.hpp"
 #include "SaveIdentity.hpp"
+#include "SaveState.hpp"
 #include "SavedText.hpp"
 #include "Selection.hpp"
 #include "TabMissReason.hpp"
@@ -247,6 +252,42 @@ void EditorController::empty_unwritten(const core::FilePath &path)
     Document emptied = state_.document();
     emptied.disk = DiskState::unwritten;
     state_ = state_.with_document(std::move(emptied)).with_command_message(new_file_line(path));
+}
+
+void EditorController::settle_unwritten_landing(AutosaveId landed)
+{
+    const Document &document = state_.document();
+    if (document.disk != DiskState::unwritten || !document.path.has_value() ||
+        state_.autosave_ids().at(state_.active_tab()) != landed)
+    {
+        return;
+    }
+    const core::FilePath path = document.path.value();
+    if (save_state_of(document, state_.history().content_position()) != core::SaveState::saved)
+    {
+        if (ports_.files.stamp(path).has_value())
+        {
+            state_ = state_.with_command_message(
+                ui_notice(core::UiMessage::notice_outside_created, {path.file_name()}));
+        }
+        return;
+    }
+    auto read = read_now(path);
+    if (!read.has_value())
+    {
+        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reload_too_large));
+        return;
+    }
+    if (read.value().has_value())
+    {
+        state_ = state_.with_composition(std::nullopt);
+        reload_from(std::move(read.value()).value());
+        return;
+    }
+    if (read.value().error() != FileFailure::not_found)
+    {
+        answer_unopened(path, read.value().error(), OpenFailureReply::notice);
+    }
 }
 
 // 差分は頭と尻の共通の部分を除いた 1 区間で、replace の 1 回の編集（undo の 1 歩・言語サーバーへ

@@ -22,6 +22,7 @@
 #include "OpenDocument.hpp"
 #include "OutsideChange.hpp"
 #include "OutsideQuestion.hpp"
+#include "PinTab.hpp"
 #include "ReloadDocument.hpp"
 #include "SaveDocument.hpp"
 #include "SaveGuard.hpp"
@@ -421,6 +422,142 @@ void verify_trashed_folder()
             "a document never written does not become a missing file");
     }
 }
+
+// 指した後の new.txt のタブ（1 番目）を残し、a.txt に戻ってから外でファイルが出来た形。
+void leave_then_create(Editing &editing, bool typed)
+{
+    prepare(editing);
+    auto &controller = editing.controller();
+    static_cast<void>(run_ex(controller, "tabe C:\\work\\new.txt"));
+    if (typed)
+    {
+        applied(controller, app::InsertText{"mine"});
+    }
+    applied(controller, app::SwitchTab{0});
+    create_outside(editing, "theirs");
+    editing.reads().stamp_at(std::string(new_path), outside_stamp);
+}
+
+// 外で出来た後に開く道が着地したら、未変更なら読む（#2251 のレビュー m1）。続く保存は聞かない。
+void verify_landing_reads()
+{
+    Editing editing;
+    leave_then_create(editing, false);
+    auto &controller = editing.controller();
+    const auto landed = controller.apply_frame(app::OpenDocument{path_of(new_path)});
+    expect(landed.tabs.size() == 2 && landed.active_tab == 1 && vim_body(landed) == "theirs" &&
+               active_disk(editing) == app::DiskState::agreed &&
+               landed.document.save_state == core::SaveState::saved,
+           "opening a file that appeared outside reads it into its unchanged tab");
+    applied(controller, app::InsertText{"x"});
+    static_cast<void>(run_ex(controller, "w"));
+    expect(editing.files().writes() == 1 && !question_of(editing).has_value(),
+           "the text read on landing agrees with the disk");
+    Editing command;
+    leave_then_create(command, false);
+    const auto by_command = run_ex(command.controller(), "tabe C:\\work\\new.txt");
+    expect(vim_body(by_command) == "theirs", ":tabedit lands with the same reading");
+    Editing denied;
+    leave_then_create(denied, false);
+    denied.files().hold_at(std::string(new_path), std::unexpected(app::FileFailure::access_denied));
+    const auto refused = denied.controller().apply_frame(app::OpenDocument{path_of(new_path)});
+    expect(refused.active_tab == 1 && notice(refused).find("new.txt") != std::string::npos &&
+               active_disk(denied) == app::DiskState::unwritten,
+           "a file that cannot be read on landing is told in one line");
+}
+
+// 打った後なら本文に触れず 1 行知らせる。無いままなら何も言わない。
+void verify_landing_keeps_typed()
+{
+    Editing editing;
+    leave_then_create(editing, true);
+    auto &controller = editing.controller();
+    const auto landed = controller.apply_frame(app::OpenDocument{path_of(new_path)});
+    expect(landed.active_tab == 1 && vim_body(landed) == "mine" &&
+               active_disk(editing) == app::DiskState::unwritten &&
+               notice(landed) == "「new.txt」は外で先に作られています。保存する時に、どちらを残すか"
+                                 "選べます",
+           "a typed document keeps its text and says the file appeared outside");
+    static_cast<void>(run_ex(controller, "w"));
+    expect(editing.files().writes() == 0 && question_of(editing).has_value(),
+           "saving it still asks");
+    for (const bool typed : {false, true})
+    {
+        Editing absent;
+        leave_then_create(absent, typed);
+        absent.files().hold_at(std::string(new_path), std::unexpected(app::FileFailure::not_found));
+        absent.files().hold_stamp(std::string(new_path),
+                                  std::unexpected(app::FileFailure::not_found));
+        const auto same = absent.controller().apply_frame(app::OpenDocument{path_of(new_path)});
+        expect(same.active_tab == 1 && vim_body(same) == (typed ? "mine" : "") &&
+                   active_disk(absent) == app::DiskState::unwritten && notice(same) == "none",
+               "landing while the file is still missing changes nothing and says nothing");
+    }
+}
+
+// ただの切り替え（帯のクリック・題名のダブルクリック・`gt`）はファイルに触れない。
+void verify_switching_reads_nothing()
+{
+    for (const bool pinned : {false, true})
+    {
+        Editing editing;
+        leave_then_create(editing, false);
+        auto &controller = editing.controller();
+        const std::size_t reads = editing.reads().requests().size();
+        const std::size_t stamps = editing.files().stamp_checks();
+        if (pinned)
+        {
+            applied(controller, app::PinTab{1});
+        }
+        else
+        {
+            applied(controller, app::SwitchTab{1});
+        }
+        applied(controller, app::SwitchTab{0});
+        static_cast<void>(run_ex(controller, "tabnext"));
+        const auto shown = controller.frame();
+        expect(shown.active_tab == 1 && vim_body(shown).empty() &&
+                   editing.reads().requests().size() == reads &&
+                   editing.files().stamp_checks() == stamps,
+               "switching tabs reads neither the file nor its stamp");
+    }
+}
+
+// 名前の検査か親のフォルダに掛かっても、在るファイルなら分けて開く（レビュー m2）。
+void verify_split_opens_existing()
+{
+    Editing editing;
+    prepare(editing);
+    editing.files().hold_at("C:\\deep\\old.txt", Bytes{"old"});
+    editing.files().hold_stamp("C:\\deep\\old.txt", outside_stamp);
+    const auto opened = run_ex(editing.controller(), "vs C:\\deep\\old.txt");
+    expect(opened.layout == core::SplitLayout::vertical && opened.tabs.size() == 2 &&
+               vim_body(opened) == "old",
+           "a file that exists is opened in the split even when its folder is not seen");
+}
+
+// `:wq` `:x` と、閉じるときの「保存する」（ui が送る SaveDocument）。問いが立ち、タブは閉じず
+// 未保存のまま残る（レビュー n5）。
+void verify_closing_asks()
+{
+    for (const std::string_view command : {"wq", "x", ""})
+    {
+        Editing editing;
+        prepare(editing);
+        auto &controller = editing.controller();
+        static_cast<void>(run_ex(controller, "tabe C:\\work\\new.txt"));
+        applied(controller, app::InsertText{"mine"});
+        create_outside(editing, "theirs");
+        const auto stopped = command.empty() ? controller.apply_frame(app::SaveDocument{
+                                                   path_of(new_path), core::TextEncoding::utf8})
+                                             : run_ex(controller, std::string(command));
+        expect(editing.files().writes() == 0 &&
+                   question_of(editing) == std::optional{app::OutsideChange::changed} &&
+                   stopped.tabs.size() == 2 && !stopped.close_request.has_value() &&
+                   stopped.document.save_state == core::SaveState::modified,
+               "saving to close stops with the question and keeps the tab");
+    }
+}
 } // namespace
 
 void verify_unwritten_document_contracts()
@@ -438,5 +575,10 @@ void verify_unwritten_document_contracts()
     verify_reload();
     verify_customization_template();
     verify_trashed_folder();
+    verify_landing_reads();
+    verify_landing_keeps_typed();
+    verify_switching_reads_nothing();
+    verify_split_opens_existing();
+    verify_closing_asks();
 }
 } // namespace nenenib::tests
