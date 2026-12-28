@@ -616,19 +616,15 @@ EditorFrame EditorController::press_vim_keys(std::span<const core::VimKey> keys)
         settle_follow();
         return result;
     };
-    for (const core::VimKey &key : keys)
+    static_cast<void>(std::ranges::find_if(keys, failed));
+    // :normal! は鍵が尽きた INSERT を Esc で終える（Vim の vgetorpeek の ex_normal_busy・回数の
+    // 反復も効く）。失敗で残りを捨てた INSERT（端の PgUp / PgDn・#1246）も、`<C-o>c…<Esc>` の後に
+    // 始め直した INSERT（ADR 0182 の決定 4・#2488）も同じに終える。1 つの Esc で NORMAL にならない
+    // のは、Esc が待ち（`Ctrl-r` の名前）だけを消したときと、`<C-o>c` の INSERT を抜けて始め直した
+    // ときで、どちらも次の Esc で抜ける。
+    while (state_.vim().mode == core::VimMode::insert)
     {
-        if (!failed(key))
-        {
-            continue;
-        }
-        // :normal! は鍵が尽きた INSERT を Esc で終える（Vim の vgetorpeek の ex_normal_busy・回数の
-        // 反復も効く）。失敗で残りを捨てた INSERT（端の PgUp / PgDn・#1246）も同じに終える。
-        if (state_.vim().mode == core::VimMode::insert)
-        {
-            static_cast<void>(failed(core::VimKey{core::VimSpecialKey::escape}));
-        }
-        break;
+        static_cast<void>(failed(core::VimKey{core::VimSpecialKey::escape}));
     }
     return frame();
 }

@@ -174,7 +174,7 @@ void verify_window_walks_across_a_window_end()
            "character");
     Editing inserted;
     open_unwrapped_line(inserted, "xa\xCC\x81" + enclosing_marks(25) + std::string(100, 'x'));
-    vim_normal(inserted.controller(), "a<Right>");
+    vim_replay(inserted.controller(), "a<Right>");
     expect(inserted.controller().frame().caret.position.column.value == 29,
            "<Right> in INSERT steps over a long run of marks across the window end");
 }

@@ -842,8 +842,8 @@ void verify_records_and_replay()
     open_vim_document(replay, "abc\n");
     vim_normal(replay.controller(), "ijj");
     expect(whole_vim_body(replay.controller()) == "jjabc\n" &&
-               replay.controller().vim_state().mode == core::VimMode::insert,
-           "press_vim_keys does not look up the table");
+               replay.controller().vim_state().mode == core::VimMode::normal,
+           "press_vim_keys does not look up the table, and ends the INSERT it left open");
 }
 
 // Vim の 100 行の本文で start（1 行目からの移動・空なら 1 行目）の後に keys を打った後の

@@ -30,6 +30,13 @@ Vim 9.1.0004 の作り（実測 133 形と source・`D:/NeNeNib/outputs/20261112
 10. **測り方**: oracle の測定コード（`records_a_macro`）は変えない（全件の再生成をしない）。fixture（接頭辞 `insert-ctrl-o-`）は oracle で測れる形だけ: 移動・オペレータ・Esc の待ち・2 回続け・行末・空の行と空の文書・全角と結合文字・`3o`・`<C-o>v…`・`.`・`@a` の再生（register 欄）・`` `^ `` と `gi`・`<C-u>` の止まり・`<C-o>c` 系の再生の側。打った鍵の側（決定 4 と 5・録画・表示・IME・`/pat<Esc>`）は単体の契約 `--vim-insert-normal` で守る。
 11. **fuzz**: 語は次の版（生成器 7）に足す。今の `WORDS` には足さない。
 
+### 追補（2026-12-28・#2488）: `:normal!` の口は、始め直した INSERT も Esc で終える
+
+- `A<C-o>cwQ<Esc>` の後のキャレットが Vim より 1 つ右、という報告は、**fixture と fuzz の再生（`press_vim_keys`）だけの違い**だった。`:normal!` の `c` の Esc は INSERT を始め直す（決定 4）ので、鍵の列はそこで INSERT のまま尽きる。Vim の `:normal!` は尽きた INSERT を Esc で終える（getchar.c の vgetorpeek の ex_normal_busy）が、Nib の口は失敗で打ち切ったときにしか終えていなかった（#1246）。
+- **打った鍵は違わない。** `c` の Esc は NORMAL へ戻る（決定 4）。行末・行の途中・1 文字の行・空の文書・空の行・全角・結合文字と、`cw` `ce` `c$` `cc` `ciw` `C` `s` `S` `o` `O` `a` `i` `A` `I` などの 616 形を Vim の `feedkeys(…, "xt")` と比べ、本文とキャレットが全部一致した。
+- 直したのは `EditorController::press_vim_keys` の 1 か所で、鍵が尽きても失敗でも、INSERT なら NORMAL になるまで Esc を流す。engine の位置の規則は変えない。INSERT を開いたまま続きを見る試験は `vim_replay`（打った鍵）で書く。
+- fixture は `insert-ctrl-o-close-` の 33 件（直す前の再生器で 26 件が落ちる。通る 7 件は印を消す `o O a i A I` と行の途中の `cc`）。打った鍵のキャレットは契約 `--vim-insert-normal` が守る。
+
 ## 強制
 
 - fixture `insert-ctrl-o-`（oracle・直す前に落ちること）と契約 `--vim-insert-normal`（打った鍵の 3 単位の undo・`<C-o>c…<Esc>` が NORMAL・録画・`(insert)` の表示・IME の構え・Ex と検索の後の始め直し・クリック・タブの切り替え）。

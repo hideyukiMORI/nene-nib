@@ -868,7 +868,7 @@ void verify_grid_composition_shifts()
     static_cast<void>(grid_frame_of(editing, "aXYZ\x01", 10));
     auto &controller = editing.controller();
     applied(controller, app::SelectEditMode{core::EditMode::vim});
-    vim_normal(controller, "gg/XYZ<CR>0a");
+    vim_replay(controller, "gg/XYZ<CR>0a");
     const EditorFrame found = controller.apply_frame(app::ComposeText{composed_of("に", {}, 3)});
     expect(!found.grid.empty() && row_is(found.grid.at(0), "aにXYZ^A", {0, 1, 3, 4, 5, 6, 7, 8}),
            "the composition is put at the caret and the cells behind it move by its width");
@@ -887,7 +887,7 @@ void verify_grid_composition_cluster()
     static_cast<void>(grid_frame_of(editing, "e\xCC\x81X", 10));
     auto &controller = editing.controller();
     applied(controller, app::SelectEditMode{core::EditMode::vim});
-    vim_normal(controller, "0a");
+    vim_replay(controller, "0a");
     const EditorFrame joined = controller.apply_frame(app::ComposeText{composed_of("に", {}, 3)});
     expect(!joined.grid.empty() &&
                row_is(joined.grid.at(0), "e\xCC\x81\xE3\x81\xABX", {0, 1, 1, 3, 4}),
