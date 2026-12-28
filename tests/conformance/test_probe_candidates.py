@@ -23,6 +23,44 @@ PROBE = ROOT / "tests/performance/ExCompletionProbe.cpp"
 
 STRING = re.compile(r'"([^"]*)"')
 
+# The names of the Ex commands Nib runs, as the parsers declare them (#2221): a row
+# `{"tabnext", 4, ExTabVerb::next}` of a name table, or `constexpr std::string_view sort_name = "sort"`.
+# ExSetCommand.cpp is left out because its names are options, not commands.
+COMMAND_FILES = [EX_RESULT, *sorted(path for path in (ROOT / "src/core").glob("Ex*Command.cpp")
+                                    if path.name != "ExSetCommand.cpp")]
+COMMAND_ROW = re.compile(r'\{"([A-Za-z]+)", \d+, (?:Ex\w+|PaletteScope)::')
+COMMAND_NAME = re.compile(r'constexpr std::string_view \w+_name = "([A-Za-z]+)";')
+
+# Commands that run but are not offered, and why. A new command goes into a candidate table or here.
+SAME_AS_LISTED = "another name of a listed command"
+NEEDS_ARGUMENT = "always fails without an argument, and picking a candidate runs it"
+WORKS_ON_TEXT = "acts on the lines of the body; the palette never does that (ADR 0023 decision 10)"
+NOT_OFFERED = {
+    "tabNext": SAME_AS_LISTED,
+    "tabrewind": SAME_AS_LISTED,
+    "bNext": SAME_AS_LISTED,
+    "brewind": SAME_AS_LISTED,
+    "display": SAME_AS_LISTED,
+    "delmarks": NEEDS_ARGUMENT,
+    "global": NEEDS_ARGUMENT,
+    "vglobal": NEEDS_ARGUMENT,
+    "move": NEEDS_ARGUMENT,
+    "copy": NEEDS_ARGUMENT,
+    "mark": NEEDS_ARGUMENT,
+    "read": NEEDS_ARGUMENT,
+    "substitute": WORKS_ON_TEXT,
+    "delete": WORKS_ON_TEXT,
+    "yank": WORKS_ON_TEXT,
+    "join": WORKS_ON_TEXT,
+    "put": WORKS_ON_TEXT,
+    "retab": WORKS_ON_TEXT,
+    "goto": WORKS_ON_TEXT,
+    "center": WORKS_ON_TEXT,
+    "left": WORKS_ON_TEXT,
+    "right": WORKS_ON_TEXT,
+    "sort": WORKS_ON_TEXT,
+}
+
 
 def read(path):
     return path.read_text(encoding="utf-8")
@@ -102,8 +140,13 @@ def product_candidates():
     names = named_strings(result, read(EX_RESULT_HEADER), read(FONT_VALUE_CANDIDATES))
     fixed = items(block(result, "fixed_candidates{"), names)
     mapped = items(block(read(EX_MAP), "candidates{"), {})
-    return (fixed + listed_feature_candidates() + palette_candidates(result) + mapped +
+    commands = items(block(result, "command_name_candidates{"), names)
+    return (fixed + listed_feature_candidates() + palette_candidates(result) + mapped + commands +
             document_candidates(result))
+
+
+def command_names(text):
+    return set(COMMAND_ROW.findall(text)) | set(COMMAND_NAME.findall(text))
 
 
 def probe_candidates():
@@ -126,7 +169,7 @@ class ProbeCandidateTests(unittest.TestCase):
     def test_matching_candidates_keeps_the_order_the_probe_copies(self):
         body = function_body(read(EX_RESULT), "matching_candidates(const ThemeCatalog &themes,")
         marks = ["fixed_candidates)", "append_listed_feature_candidates(", "palette_names)",
-                 "map_command_candidates())", "append_document_candidates(",
+                 "map_command_candidates())", "append_command_names(", "append_document_candidates(",
                  "append_theme_candidates("]
         positions = [body.find(mark) for mark in marks]
         self.assertNotIn(-1, positions, "matching_candidates no longer reads one of the tables")
@@ -135,11 +178,11 @@ class ProbeCandidateTests(unittest.TestCase):
                          "rewrite tests/performance/ExCompletionProbe.cpp to the same order")
         # A sixth source added between the marks would pass the order check above, so the places
         # that add candidates are counted too: 3 loops over the fixed / palette / map tables and
-        # 3 appends (listed features, documents, themes). A change here means the probe's copy
+        # 4 appends (listed features, command names, documents, themes). A change here means the probe's copy
         # needs a look.
         added = len(re.findall(r"candidates\.(?:emplace_back|push_back)\(", body))
         appended = len(re.findall(r"\bappend_\w+\(", body))
-        self.assertEqual((added, appended), (3, 3),
+        self.assertEqual((added, appended), (3, 4),
                          "matching_candidates gained or lost a candidate source; rewrite "
                          "fixed_candidates in tests/performance/ExCompletionProbe.cpp and this "
                          "test to the new sources (#1182)")
@@ -157,6 +200,23 @@ class ProbeCandidateTests(unittest.TestCase):
                          "tests/performance/ExCompletionProbe.cpp to the same list (#1182). "
                          f"missing from the probe: {missing}; not in the product: {extra}; "
                          f"first difference at index {first}")
+
+    def test_every_command_name_is_offered_or_has_a_reason(self):
+        found = {path.name: command_names(read(path)) for path in COMMAND_FILES}
+        # A file whose names are declared in another shape would be skipped silently.
+        self.assertEqual([], [name for name, names in found.items() if not names],
+                         "no command name was read from these files; teach COMMAND_ROW or "
+                         "COMMAND_NAME their shape (#2221)")
+        names = set().union(*found.values())
+        offered = {word for candidate in product_candidates()
+                   for word in re.findall(r"[A-Za-z]+", candidate)
+                   if not candidate.startswith("set ")}
+        self.assertEqual([], sorted(names - offered - set(NOT_OFFERED)),
+                         "these Ex commands run but are not candidates; add them to "
+                         "command_name_candidates in src/core/ExResult.cpp, or to NOT_OFFERED with "
+                         "the reason (#2221)")
+        self.assertEqual([], sorted(set(NOT_OFFERED) - (names - offered)),
+                         "NOT_OFFERED names a command that is gone or is offered now (#2221)")
 
 
 if __name__ == "__main__":

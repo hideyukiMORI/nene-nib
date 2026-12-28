@@ -195,3 +195,13 @@ Vim の `'whichwrap'`（`ww`）を `:set` の族に足した。形と動きは V
 3. **既定は Vim の `b,s`。** 既定のままの動きは今までと同じ（`<BS>` `<Space>` だけが行をまたぐ）。`&` `&vim` は `b,s`、`&vi` は空。
 4. **値の書き方は Vim の stropt_get_newval の形。** `=` `+=` `-=` `^=` は閉じた enum の `switch` で分け、最後に重なった旗を消す（stropt_remove_dupflags の P_ONECOMMA の形）。入口は今の `:set` の 1 本（`canonical_option` → `read_set_option` → `unknown_fallback` → `which_wrap_option`）。名前の字の判定は `ex_option_letter` の 1 本を共用する。補完と Ctrl+P の `:` の候補には載せない（空の値も Vim が受けるので、#1527 の規則では選ぶとすぐ空の値で実行され、旗が全部消える。値を取る設定の候補を差し込むだけにする形は ADR 0023 の決定 10 の書き直しが要るので別の Issue・2 回目のレビュー m1）。打った行 `set ww=h,l` は今までどおり打った行の候補として実行される。
 5. **残る Vim との違い**: E539 は `E539: Illegal character` だけで、Vim の字と打った形（`<z>: ww=b,z`）を添えない（`ExFailure` は値を持たず、打った形は `canonical_option` で長い名前へ写した後にしか届かないので、添えるには失敗の和型と写しの両方を広げる。手引きの 03-vim に書いた）。`ww!` は Vim が値を表示してから E488、Nib は E488 だけ。REPLACE モードは Nib に無いので、`[` `]` の REPLACE の側は無い。Vim の `<C-h>` は Nib の Vim の鍵に無い（窓が Backspace として送る分は `b` で動く）。
+
+## 追補（2026-12-28・#2221）Ex の候補に、Nib が実行できる命令の名前を足す
+
+`:` の補完と Ctrl+P の `:` の候補に、#2191 以降に足した命令の名前が無かった。
+
+1. **足した名前**: `tabedit` `tabfirst` `tablast` `tabonly` `tabmove` `file`（表 `fixed_candidates`）と、`bnext` `bprevious` `bfirst` `blast` `bdelete` `enew` `split` `vsplit` `new` `vnew` `close` `resize` `vertical resize` `grep` `registers` `jumps` `changes` `messages` `ascii` `pwd` `checktime`（表 `command_name_candidates`）。どれも引数なしで完結する命令で、面から選ぶと今の候補と同じく実行する（値を待つのは `=` で終わる候補だけ・ADR 0023 の決定 11）。
+2. **並び**: `command_name_candidates` は `map` の後・文書の命令の前に読む。`b` `e` `m` を打ったときの先頭（`buffer` `edit` `marks`）は変わらない。`file` だけは `files` より前に置く（後ろに置くと `file` を全部打っても先頭が `files` になる。Vim の `:f` も `:file`）。
+3. **足さなかった名前**: 同じ命令の別名（`tabNext` `tabrewind` `bNext` `brewind` `display`）、引数が無いと必ず断られる命令（`delmarks` `global` `vglobal` `move` `copy` `mark` `read`・選ぶと実行するので失敗しか出ない）、本文の行に働く命令（`substitute` `delete` `yank` `join` `put` `retab` `goto` `center` `left` `right` `sort`・候補の列は Ctrl+P の面と共用で、面から本文を変えない決定 10 に当たる）。`edit!` `delmarks!` も載せない。
+4. **守り**: `tests/conformance/test_probe_candidates.py` が、解析関数のファイルにある命令の名前を字面で集め、候補にも `NOT_OFFERED`（理由つき）にも無い名前があれば落とす。候補が解析関数のどれかに当たることは `verify_ex_command_table`、引数なしで受けることは `verify_ex_named_commands` が守る。
+5. **測る道具**: 候補の無い入力の費用を測る `command-input-ex-short-1024` `command-input-palette-short-1024` `command-input-controller-ex-64` は、入力を `a`（`ascii` に当たるようになった）から、どの候補にも当たらない `z` に替えた（字数と測る操作は同じ）。

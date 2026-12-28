@@ -47,8 +47,9 @@ constexpr std::array<CommandInputSample, 12> cases{{
      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa日🖋",
      247U, 242U, 505856U, 1U},
     {"a", "a日🖋", 8U, 3U, 16384U, 2U},
-    {"a", "a日🖋", 8U, 3U, 16384U, 0U},
-    {"a", "a日🖋", 8U, 3U, 16384U, 1U},
+    // 候補の無い字（`a` は `ascii` に当たる・#2221）。入力行の費用だけを測る。
+    {"z", "z日🖋", 8U, 3U, 16384U, 0U},
+    {"z", "z日🖋", 8U, 3U, 16384U, 1U},
     {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa🖋",
@@ -64,7 +65,7 @@ constexpr std::array<CommandInputSample, 12> cases{{
      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
      241U, 241U, 493568U, 1U},
     {"a", "a", 1U, 1U, 1152U, 2U},
-    {"a", "a", 1U, 1U, 1152U, 0U},
+    {"z", "z", 1U, 1U, 1152U, 0U},
     {"a", "a", 1U, 1U, 1152U, 1U},
     {":fz", ":fz", 3U, 3U, 2304U, 1U},
 }};

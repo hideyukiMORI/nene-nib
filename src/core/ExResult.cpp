@@ -818,7 +818,8 @@ ranged_command(std::string_view text, const EditorSettings &settings, const ExWi
 // 候補は命令の完全な形だけで、省略の形を並べない（`nohlsearch` は 1 つ・Issue #501）。
 // 問いの形（`set clipboard?` `set explorer?` `set root?` `set lsp?`）は並べない（`?`
 // は操作の一覧の印と重なる）。
-constexpr std::array<std::string_view, 92> fixed_candidates{"colorscheme",
+// `file` は一覧の `files` より前（後ろだと `file` を全部打っても `files` が先頭になる・#2221）。
+constexpr std::array<std::string_view, 98> fixed_candidates{"colorscheme",
                                                             fontsize_command,
                                                             guifont_command,
                                                             "set incsearch",
@@ -832,6 +833,11 @@ constexpr std::array<std::string_view, 92> fixed_candidates{"colorscheme",
                                                             "tabnext",
                                                             "tabprevious",
                                                             "tabclose",
+                                                            "tabedit",
+                                                            "tabfirst",
+                                                            "tablast",
+                                                            "tabonly",
+                                                            "tabmove",
                                                             "set wrap",
                                                             "set nowrap",
                                                             "set display=grid",
@@ -900,6 +906,7 @@ constexpr std::array<std::string_view, 92> fixed_candidates{"colorscheme",
                                                             "preview off",
                                                             hardcopy_name,
                                                             version_name,
+                                                            "file",
                                                             lsp_log_name,
                                                             "set listeol",
                                                             "set nolisteol",
@@ -910,6 +917,14 @@ constexpr std::array<std::string_view, 92> fixed_candidates{"colorscheme",
                                                             "set listspace=none",
                                                             "set listspace=trail",
                                                             "set listspace=all"};
+
+// 引数なしで完結する命令の名前（#2221）。`map` の後・文書の命令の前に読む（`b` `e` `m` の先頭の
+// 候補 `buffer` `edit` `marks` を変えない）。命令を足したらここか、候補にしない理由の表
+// （tests/conformance/test_probe_candidates.py の NOT_OFFERED）に足す。
+constexpr std::array<std::string_view, 21> command_name_candidates{
+    "bnext",   "bprevious", "bfirst", "blast",  "bdelete",         "enew", "split",     "vsplit",
+    "new",     "vnew",      "close",  "resize", "vertical resize", "grep", "registers", "jumps",
+    "changes", "messages",  "ascii",  "pwd",    "checktime"};
 
 [[nodiscard]] bool prefix_matches(std::optional<std::string_view> prefix, std::string_view stem,
                                   std::string_view suffix = {})
@@ -941,6 +956,18 @@ constexpr std::array<std::string_view, 92> fixed_candidates{"colorscheme",
         return stem.starts_with(text);
     }
     return text.starts_with(stem) && ascii_prefix_ignoring_case(argument, text.substr(stem.size()));
+}
+
+void append_command_names(std::vector<std::string> &candidates,
+                          std::optional<std::string_view> prefix)
+{
+    for (const auto name : command_name_candidates)
+    {
+        if (prefix_matches(prefix, name))
+        {
+            candidates.emplace_back(name);
+        }
+    }
 }
 
 void append_document_candidates(std::vector<std::string> &candidates,
@@ -1058,6 +1085,7 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
             candidates.emplace_back(name);
         }
     }
+    append_command_names(candidates, prefix);
     append_document_candidates(candidates, prefix);
     append_theme_candidates(candidates, themes, prefix);
     return candidates;
