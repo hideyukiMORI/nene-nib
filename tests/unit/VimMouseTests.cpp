@@ -342,34 +342,46 @@ void compare_awaited_click(std::string_view keys, std::string_view wait, std::in
 }
 
 // 待ちがあっても VISUAL を抜けるクリック。`[` `]` は Vim 9.1 の測定、`\` の族は Vim に無い Nib の
-// 決め（#2501）。Esc と同じ選択を残す。
+// 決め（#2501）。矩形の `i` `a` は Nib では待ちにならない今の形（ADR 0035 の決定 5・Vim は残る）。
+// Esc と同じ選択を残す。
+void compare_leaving_click(std::string_view keys, std::string_view wait)
+{
+    Editing by_keys;
+    prepare(by_keys.controller());
+    vim_replay(by_keys.controller(), keys);
+    vim_replay(by_keys.controller(), "<Esc>gvy");
+    Editing by_mouse;
+    prepare(by_mouse.controller());
+    vim_replay(by_mouse.controller(), keys);
+    vim_replay(by_mouse.controller(), wait);
+    press(by_mouse.controller(), 0, 5);
+    const auto clicked = by_mouse.controller().frame();
+    vim_replay(by_mouse.controller(), "gvy");
+    const std::string message =
+        "a click after " + std::string(keys) + std::string(wait) +
+        " leaves VISUAL for the clicked character: " + observed(by_mouse.controller());
+    expect(clicked.vim_mode == VimMode::normal &&
+               clicked.caret.position == TextPosition{LineNumber{1}, Column{6}} &&
+               observed(by_mouse.controller()) == observed(by_keys.controller()),
+           message.c_str());
+}
+
 void verify_click_leaves_waiting()
 {
     constexpr std::array<std::string_view, 5> waits{{"[", "]", "\\", "\\\\", "\\\\f"}};
     for (const std::string_view keys : {"lve", "lV", "l<C-v>3jl"})
     {
-        Editing by_keys;
-        prepare(by_keys.controller());
-        vim_replay(by_keys.controller(), keys);
-        vim_replay(by_keys.controller(), "<Esc>gvy");
         for (const std::string_view wait : waits)
         {
-            Editing by_mouse;
-            prepare(by_mouse.controller());
-            vim_replay(by_mouse.controller(), keys);
-            vim_replay(by_mouse.controller(), wait);
-            press(by_mouse.controller(), 0, 5);
-            const auto clicked = by_mouse.controller().frame();
-            vim_replay(by_mouse.controller(), "gvy");
-            const std::string message =
-                "a click after " + std::string(keys) + std::string(wait) +
-                " leaves VISUAL for the clicked character: " + observed(by_mouse.controller());
-            expect(clicked.vim_mode == VimMode::normal &&
-                       clicked.caret.position == TextPosition{LineNumber{1}, Column{6}} &&
-                       observed(by_mouse.controller()) == observed(by_keys.controller()),
-                   message.c_str());
+            compare_leaving_click(keys, wait);
         }
     }
+}
+
+void verify_block_object_click()
+{
+    compare_leaving_click("l<C-v>3jl", "i");
+    compare_leaving_click("l<C-v>3jl", "a");
 }
 
 // `g` の待ちのクリック（#2501・Vim 9.1 の測定）。same は押した字まで選ぶキーの列、mode は
@@ -433,6 +445,72 @@ void verify_click_after_g()
         {
             compare_prefix_click(line, wait);
         }
+    }
+}
+
+// 待ちに食べられた押しからのドラッグは何も伸ばさず、次の押しからのドラッグはふつうに選ぶ（#2501）。
+void compare_eaten_drag(std::string_view keys, std::int64_t row, std::int64_t cell)
+{
+    Editing still;
+    prepare(still.controller());
+    vim_replay(still.controller(), keys);
+    press(still.controller(), row, cell);
+    Editing editing;
+    auto &controller = editing.controller();
+    prepare(controller);
+    vim_replay(controller, keys);
+    press(controller, row, cell);
+    drag(controller, 0, 8);
+    drag(controller, 4, 3);
+    const auto dragged = controller.frame();
+    const auto kept = still.controller().frame();
+    vim_replay(still.controller(), "<Esc>gvy");
+    vim_replay(controller, "<Esc>gvy");
+    const std::string message =
+        "a drag from a press the wait took selects nothing: " + std::string(keys) + " " +
+        observed(controller) + " vs " + observed(still.controller());
+    expect(dragged.vim_mode == kept.vim_mode && dragged.caret.position == kept.caret.position &&
+               observed(controller) == observed(still.controller()),
+           message.c_str());
+    static_cast<void>(controller.apply(VisibleLines{8, TextViewGeometry{400, 20, 96}}));
+    press(controller, 0, 4);
+    drag(controller, 0, 6);
+    vim_replay(controller, "y");
+    expect(controller.vim_state().unnamed_register.value().text == "bar",
+           "the next press drags a selection as usual");
+}
+
+void verify_eaten_drag()
+{
+    for (const std::string_view keys : {"lvef", "lVf", "l<C-v>3jlf", "lveg", "lVg", "l<C-v>3jlg"})
+    {
+        compare_eaten_drag(keys, 0, 5);
+        compare_eaten_drag(keys, 4, 8);
+    }
+}
+
+// 待ちに食べられた押しの後の `d` と `.`、矩形の `$` は、押しが無かったときと同じ（#2501）。
+void verify_eaten_click_then_keys()
+{
+    constexpr std::array<std::pair<std::string_view, std::string_view>, 4> edits{
+        {{"lve", "d"}, {"lve", "dj0."}, {"lV", "d."}, {"l<C-v>3j$", "d"}}};
+    for (const auto &[keys, after] : edits)
+    {
+        Editing by_keys;
+        prepare(by_keys.controller());
+        vim_replay(by_keys.controller(), keys);
+        vim_replay(by_keys.controller(), after);
+        Editing by_mouse;
+        prepare(by_mouse.controller());
+        vim_replay(by_mouse.controller(), keys);
+        vim_replay(by_mouse.controller(), "f");
+        press(by_mouse.controller(), 0, 5);
+        vim_replay(by_mouse.controller(), after);
+        const std::string message =
+            "keys after a press the wait took act as without it: " + std::string(keys) +
+            std::string(after) + " " + observed(by_mouse.controller()) + " vs " +
+            observed(by_keys.controller());
+        expect(observed(by_mouse.controller()) == observed(by_keys.controller()), message.c_str());
     }
 }
 
@@ -735,6 +813,9 @@ void verify_vim_mouse_scope()
     verify_click_while_waiting();
     verify_click_leaves_waiting();
     verify_click_after_g();
+    verify_block_object_click();
+    verify_eaten_drag();
+    verify_eaten_click_then_keys();
     verify_click_in_insert_visual();
     verify_press_jitter();
     verify_shift_double_and_stale_word();

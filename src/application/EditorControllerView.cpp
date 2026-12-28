@@ -604,6 +604,11 @@ void EditorController::pointed_in_vim(const PointText &intent, core::Offset poin
         vim_press_ = VimPointerPress{pointed, std::nullopt, state_.history().revision(),
                                      state_.tab_switches(), state_.split().active_side};
     }
+    // 待ちに食べられた押しの後の動きは、古い錨から伸ばさない（#2501）。
+    if (intent.reach == PointerReach::extends && vim_press_.has_value() && vim_press_.value().eaten)
+    {
+        return;
+    }
     if (extends_visual)
     {
         extend_pointed_visual(pointed, intent);
@@ -633,6 +638,10 @@ bool EditorController::click_leaves_visual(core::Offset pointed, const PointText
     const bool on_anchor_line =
         text.position_of(pointed).line == text.position_of(state_.selection().anchor).line;
     const auto click = vim_visual_click(state_.vim().input_wait, on_anchor_line);
+    if (vim_press_.has_value())
+    {
+        vim_press_.value().eaten = click != VimVisualClick::leaves;
+    }
     switch (click)
     {
     case VimVisualClick::leaves:
