@@ -717,6 +717,9 @@ enum class UiMessage : std::uint16_t
     notice_outside_diverged,
     notice_outside_missing,
     notice_outside_returned,
+    // 名前だけの文書（1 度も書いていない）へ開く道が着地したとき、外で先にファイルが出来ていて、
+    // 打った後なので読まなかった（{0} はファイル名・#2251）。
+    notice_outside_created,
     // すべてのタブを書く道（#2202・ADR 0056 の 2026-12-08 の追補）の知らせ。書いたタブの数（{0}・F1
     // の操作「すべて保存」の成功）・書くタブが無い・外で変わったので書かなかったタブ（{0} は
     // ファイル名・書けなかった最初のタブの文で、後ろに notice_others が付く）。F1 とタブのメニュー

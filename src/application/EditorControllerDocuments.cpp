@@ -3,6 +3,7 @@
 
 #include "AutosavePlan.hpp"
 #include "ByteOrder.hpp"
+#include "DiskState.hpp"
 #include "DisplayInquiry.hpp"
 #include "DisplayQuestion.hpp"
 #include "DisplayText.hpp"
@@ -93,17 +94,19 @@ namespace
 // 開く本文の上限（ADR 0159 の決定 7）。値の正本は core の 1 か所。
 constexpr std::size_t maximum_file_bytes = core::maximum_document_bytes;
 
-// 帯の 1 本ぶんの覚える値（ADR 0059 の決定 1）。パスの無いタブ（無題）は値なし（D9）。未保存の
-// 変更があってもパスがあれば入る。カーソルは行と桁、画面の位置は先頭の行。
+// 帯の 1 本ぶんの覚える値（ADR 0059 の決定 1）。パスの無いタブ（無題）と、名前だけでまだ書いて
+// いない文書（#2251）は値なし（D9）。未保存の変更があっても在るファイルなら入る。カーソルは行と桁、
+// 画面の位置は先頭の行。
 [[nodiscard]] std::optional<SessionTab>
 session_tab_of(const Document &document, core::TextCaret caret, const ScrollState &scroll)
 {
-    if (!document.path.has_value())
+    const auto path = remembered_path_of(document);
+    if (!path.has_value())
     {
         return std::nullopt;
     }
-    return SessionTab{document.path.value(), caret.position,    scroll.first_visible, 0,
-                      scroll.first_row,      scroll.horizontal, caret.affinity};
+    return SessionTab{path.value(),     caret.position,    scroll.first_visible, 0,
+                      scroll.first_row, scroll.horizontal, caret.affinity};
 }
 
 // 脇のタブの覚える値。読み込み済みは束から、まだ読んでいない文書は覚えていた位置のまま
@@ -353,7 +356,7 @@ utf16_parts(std::string_view source, std::string_view mark, core::ByteOrder orde
         return oldest_first_paths(state);
     case SessionEnd::last_tab_closed:
     {
-        const auto &path = state.document().path;
+        const auto path = remembered_path_of(state.document());
         return path.has_value() ? std::vector{path.value()} : std::vector<core::FilePath>{};
     }
     }
@@ -774,7 +777,17 @@ std::expected<WrittenFile, FileFailure> EditorController::write_text(const core:
     {
         return std::unexpected(parts.error());
     }
-    return ports_.files.write(intent.path, parts.value(), intent.mode, WriteNaming::wanted);
+    return ports_.files.write(intent.path, parts.value(), write_mode_of(document, intent),
+                              WriteNaming::wanted);
+}
+
+FileWriteMode EditorController::write_mode_of(const Document &document,
+                                              const SaveDocument &intent) const
+{
+    const bool first = document.disk == DiskState::unwritten && intent.guard == SaveGuard::check &&
+                       document.path.has_value() &&
+                       ports_.files.same_file(document.path.value(), intent.path);
+    return first ? FileWriteMode::create_new : intent.mode;
 }
 
 // 同じファイルを開いているタブの帯の位置（決定 5 の (a)）。経路の文字列だけで比べる（読む前の
@@ -1184,17 +1197,18 @@ void EditorController::mark_opened(OpenedAs opened_as)
 
 void EditorController::reach_open_tab(std::size_t position, OpenedAs opened_as)
 {
+    const AutosaveId pointed = state_.autosave_ids().at(position);
     switch (opened_as)
     {
     case OpenedAs::pinned:
         // 切り替えと固定を 1 つにする（切り替えが読めないタブを外したら隣を固定しない・#1427 L1）。
         accept(PinTab{position});
-        return;
+        break;
     case OpenedAs::transient:
         accept(SwitchTab{position});
-        return;
+        break;
     }
-    std::unreachable();
+    settle_unwritten_landing(pointed);
 }
 
 bool EditorController::opening(const core::FilePath &path) const
@@ -1244,6 +1258,14 @@ void EditorController::answer_unopened(const core::FilePath &path, FileFailure f
         {
             forget(path);
         }
+        return;
+    case OpenFailureReply::new_document:
+        if (failure == FileFailure::not_found && names_new_document(path))
+        {
+            open_unwritten(path);
+            return;
+        }
+        reject(unreached_message(path, 0, state_.display_language()));
         return;
     }
     std::unreachable();
@@ -1430,8 +1452,8 @@ void EditorController::accept(const SaveDocument &intent)
 std::expected<void, FileFailure> EditorController::save_document(const SaveDocument &intent)
 {
     // 新しく出来るファイルの親フォルダは書く前の文書のパスで決める（#2226 の段 1）。
-    const auto refreshed = explorer_folder_saved_into(intent);
-    const bool stale_on_show = explorer_stale_on_show(intent);
+    const auto refreshed = explorer_folder_saved_into(state_.document(), intent);
+    const bool stale_on_show = explorer_stale_on_show(state_.document(), intent);
     // 書けなかったときは本文も文書も変えない。元のファイルも adapters が守る（決定 6）。
     const auto written = write_document(intent);
     if (!written)
@@ -1441,11 +1463,7 @@ std::expected<void, FileFailure> EditorController::save_document(const SaveDocum
     // 保存したプレビューのタブは固定する（ADR 0179 の決定 4-2）。保存の成功はこの 1 か所。
     pin_active_tab();
     // 書けた後に、そのフォルダ 1 つの読み直しを頼む（待たない・上書き保存では値なし）。
-    if (refreshed.has_value())
-    {
-        refresh_explorer_folder(refreshed.value());
-    }
-    explorer_stale_on_show_ = explorer_stale_on_show_ || stale_on_show;
+    follow_new_file(refreshed, stale_on_show);
     if (intent.identity == SaveIdentity::retain_document)
     {
         adopt_saved_nibrc(intent.path);

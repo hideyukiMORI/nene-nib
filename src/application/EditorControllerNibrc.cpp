@@ -8,6 +8,7 @@
 #include "Column.hpp"
 #include "DiagnosticsCount.hpp"
 #include "DiagnosticsOrigin.hpp"
+#include "DiskState.hpp"
 #include "DisplayText.hpp"
 #include "Document.hpp"
 #include "EditorSettings.hpp"
@@ -181,7 +182,10 @@ void EditorController::accept(const OpenCustomization &)
     }
     interrupt_vim_wait_for_open();
     state_ = state_.with_composition(std::nullopt);
-    place_opened(std::move(text).value(), Document{direct, core::TextEncoding::utf8, std::nullopt});
+    Document document{direct, core::TextEncoding::utf8, std::nullopt};
+    // 外で先に出来ていたら、保存の前の確かめが聞く（#2251）。
+    document.disk = DiskState::unwritten;
+    place_opened(std::move(text).value(), std::move(document));
     mark_opened(OpenedAs::pinned);
 }
 

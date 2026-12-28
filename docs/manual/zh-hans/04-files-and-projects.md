@@ -269,6 +269,7 @@
 | 打开文件列表 | `:e`（与 `Ctrl+P` 相同的列表） |
 | 在整个项目中查找 | 在 `:grep` 后接要查找的文字 |
 | 拆分、切换或关闭窗格 | `Ctrl+W` `s`、`Ctrl+W` `v`、`Ctrl+W` `w`、`Ctrl+W` `c`、`Ctrl+W` `o`、`:only` 等；*new in 1.4.0* `:split [文件名]`、`:vsplit [文件名]`、`:new`、`:vnew`、`:close`，`Ctrl+W` `n`（拆分并打开新标签页）、`Ctrl+W` `x`（交换两个窗格的内容）、`Ctrl+W` `Ctrl+O` `Ctrl+X`；*new in 1.5.0* 第二个键也可以按住 `Ctrl` 输入（`Ctrl+W` `Ctrl+S` 拆分、`Ctrl+W` `Ctrl+H` 切换等；`Ctrl+W` `Ctrl+C` 只是取消） |
+| 用文件名新建文件 | *new in 1.5.0* 在 `:tabedit 文件名`、`:tabnew 文件名`、`:split 文件名`、`:vsplit 文件名`、`:new 文件名`、`:vnew 文件名` 中输入尚不存在的文件名，会打开一个使用该名称的空标签页。用 `:w` 或 `Ctrl+S` 保存时才会创建文件。不保存就关闭，则不会留下任何内容。如果文件夹不存在，或名称不能用作文件名，则不打开并显示提示 |
 | 更改窗格大小 | `Ctrl+W` `>`、`Ctrl+W` `<`、`Ctrl+W` `+`、`Ctrl+W` `-`、`Ctrl+W` `=`，`:resize`、`:vertical resize` |
 
 ## 尚不支持的功能

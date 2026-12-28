@@ -1,11 +1,18 @@
 #include "EditorController.hpp"
 
 #include "CloseTab.hpp"
+#include "DiskState.hpp"
 #include "DisplayText.hpp"
+#include "Document.hpp"
+#include "EditorControllerDetail.hpp"
+#include "EntryName.hpp"
 #include "ExTabRequest.hpp"
 #include "ExTabVerb.hpp"
+#include "FileFailure.hpp"
+#include "FileFolder.hpp"
 #include "FilePath.hpp"
 #include "NewTab.hpp"
+#include "OpenFailureReply.hpp"
 #include "OpenedAs.hpp"
 #include "SaveState.hpp"
 #include "SwitchTab.hpp"
@@ -13,15 +20,20 @@
 #include "TabJump.hpp"
 #include "TabJumpDirection.hpp"
 #include "TabMove.hpp"
+#include "TextBuffer.hpp"
+#include "TextEncoding.hpp"
 #include "UnsavedTab.hpp"
 
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace nenenib::application
 {
+using detail::new_file_line;
+
 namespace
 {
 // 帯の位置の行き先の頼み。next / previous は数のまま（`:tabnext N` は N 番目・`:tabprevious N` は
@@ -64,9 +76,9 @@ void EditorController::switch_tab_by(const core::ExTabRequest &request)
     accept(SwitchTab{destination.value()});
 }
 
-// 名前つきは `:w {file}` と同じく解いて、一覧から開くのと同じ open_listed の 1 本（同じファイルの
-// タブへ切り替える・何も書いていない無題に開く・右に足す・失敗は 1 行の知らせ）。解けない名前は
-// そのまま渡し、読みの失敗として知らせる。
+// 名前つきは `:w {file}` と同じく解いて、ほかの入口と同じ open_document の 1 本（同じファイルの
+// タブへ切り替える・何も書いていない無題に開く・右に足す）。無いファイルはその名前の空の文書を
+// 開き（#2251）、ほかの失敗は 1 行の知らせ。解けない名前はそのまま渡し、読みの失敗として知らせる。
 void EditorController::open_ex_tab(const std::optional<core::FilePath> &path)
 {
     if (!path.has_value())
@@ -75,7 +87,57 @@ void EditorController::open_ex_tab(const std::optional<core::FilePath> &path)
         return;
     }
     const auto target = ports_.files.resolve(path.value());
-    open_listed(target.has_value() ? target.value() : path.value(), std::nullopt, OpenedAs::pinned);
+    if (!target)
+    {
+        open_listed(path.value(), std::nullopt, OpenedAs::pinned);
+        return;
+    }
+    open_document(target.value(), OpenFailureReply::new_document, OpenedAs::pinned);
+}
+
+bool EditorController::names_new_document(const core::FilePath &path) const
+{
+    if (core::entry_name_problem(path.file_name()).has_value())
+    {
+        return false;
+    }
+    const auto folder = core::folder_of(path);
+    return folder.has_value() && ports_.files.folder_exists(folder.value());
+}
+
+// Vim と違い、書けないと分かる名前は開くときに断る（ADR 0056 の 2026-12-28 の追補の決定 3）。在る
+// ファイルは名前の検査に掛かっても開く（印を読めたら断らない）。
+bool EditorController::refused_before_split(const core::FilePath &path)
+{
+    const auto target = ports_.files.resolve(path);
+    if (!target || open_tab_of(target.value()).has_value())
+    {
+        return false;
+    }
+    const bool openable =
+        !ports_.files.folder_exists(target.value()) &&
+        (names_new_document(target.value()) || ports_.files.stamp(target.value()).has_value());
+    if (!openable)
+    {
+        answer_unopened(target.value(), FileFailure::unreadable, OpenFailureReply::notice);
+    }
+    return !openable;
+}
+
+// 未保存ではない（Vim の `&modified` = 0）。報せは Vim の文のまま（訳さない）。
+void EditorController::open_unwritten(const core::FilePath &path)
+{
+    // 裏の読みを待つ間に同じ名前のタブが出来ていれば、そこへ移る（open_read と同じ）。
+    if (const auto open = open_tab_of(path); open.has_value())
+    {
+        reach_open_tab(open.value(), OpenedAs::pinned);
+        return;
+    }
+    state_ = state_.with_composition(std::nullopt);
+    Document document{path, core::TextEncoding::utf8, std::size_t{0}};
+    document.disk = DiskState::unwritten;
+    place_opened(core::TextBuffer::empty(), std::move(document));
+    state_ = state_.with_command_message(new_file_line(path));
 }
 
 // 閉じるのは × と同じ CloseTab の道（脇のタブなのでアクティブな文書は動かず、まだ読んでいない
@@ -140,7 +202,7 @@ void EditorController::delete_active_buffer(bool forced)
         accept(CloseTab{active});
         return;
     }
-    const auto closed = state_.document().path;
+    const auto closed = remembered_path_of(state_.document());
     leave_document();
     state_ = state_.with_new_tab().with_closed(active);
     enter_document();
