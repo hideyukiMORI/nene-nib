@@ -46,7 +46,7 @@ struct Document
     // 読めなかった・自動退避から戻した文書）で、保存の前の確かめをしない。書くのは opened_record・
     // saved_document・reloaded_document と、保存の前の確かめで中身が同じだったときの 4 か所だけ。
     std::optional<FileStamp> stamp = std::nullopt;
-    // 外の様子（決定 1）。段 1 で立てるのは agreed と missing（保存の直前にファイルが無かった）。
+    // 外の様子（決定 1）。まだ 1 度も書いていない名前つきの文書は unwritten（#2251・印は値なし）。
     DiskState disk = DiskState::agreed;
     // 実体の名前（ADR 0056 の 2026-12-18 の追補・#2352）。値なしは「知らない」（無題・取れ
     // なかった・自動退避から戻した文書・まだ読んでいない文書）で、同じファイルかは経路の文字列の
@@ -75,6 +75,13 @@ struct Document
         return core::SaveState::saved;
     }
     return core::SaveState::modified;
+}
+
+// タブの一覧と閉じたファイルの履歴に覚える経路（ADR 0056 の 2026-12-28 の追補・#2251）。無題と、
+// まだ 1 度も書いていない文書は値なし。
+[[nodiscard]] inline std::optional<core::FilePath> remembered_path_of(const Document &document)
+{
+    return ever_on_disk(document.disk) ? document.path : std::nullopt;
 }
 
 // 保存の改行の形（決定 1）。本文の形は TextBuffer が持つので、呼び手が渡す。
@@ -189,7 +196,8 @@ struct Document
 
 // 段の幅の推し当ての入口（ADR 0193 の決定 7 と 2026-11-23 の追補）。名前のある文書だけが本文の
 // 先頭から推し当て、名前の無い文書は値なし（設定の indent_guide_width）。呼ぶのは開く道の
-// opened_record と、自動退避から戻す道（restored_bundle）の 2 か所で、推し当ての規則はここの 1 本
+// opened_record と、自動退避から戻す道（restored_bundle）と、まだ書いていないタブへの着地の読み
+// （adopt_landing・#2251）の 3 か所で、推し当ての規則はここの 1 本
 // （機能のオン・オフに依らず毎回・先頭の 64 KiB の 1 回の歩き）。
 [[nodiscard]] inline std::optional<core::IndentUnit>
 guessed_unit_of(const std::optional<core::FilePath> &path, const core::TextBuffer &text)
