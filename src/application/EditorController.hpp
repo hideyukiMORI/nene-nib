@@ -2712,6 +2712,8 @@ class EditorController final
     void accept(const JumpSettingsSection &intent);
     void accept(const FocusSettingsRow &intent);
     void accept(const ScrollSettings &intent);
+    // ui が配置の変わり目に寄せて描いた送り（#2523）。合図で、使う人の操作ではない（is_signal）。
+    void accept(const SettingsScrollSettled &intent);
     // 選ぶ欄の一覧（#1926・同じ群）。
     void accept(const OpenSettingsChoice &);
     void accept(const PointSettingsChoice &intent);

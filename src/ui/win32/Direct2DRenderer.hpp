@@ -69,6 +69,8 @@
 #include "SettingsLayout.hpp"
 #include "SettingsPanelFormats.hpp"
 #include "SettingsPanelPainter.hpp"
+#include "SettingsPlacement.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettingsSection.hpp"
 #include "SettingsTarget.hpp"
 #include "SettingsView.hpp"
@@ -190,6 +192,10 @@ class Direct2DRenderer final
     settings_revealed(const application::SettingsView &view, core::DisplayLanguage language,
                       std::optional<core::SettingsSection> section);
     [[nodiscard]] std::optional<core::LayoutRect> settings_search_rectangle() const;
+    // 配置が変わって焦点の行へ送りを寄せて描いたら、その送りの答え（#2523）。合図の意図をそのまま
+    // 返すのは preview_settled と同じで、こちらは取り出すと空になる（読むのは描いた後の 1 か所）。
+    [[nodiscard]] std::optional<application::SettingsScrollSettled>
+    take_settings_settled() noexcept;
     // 最後に描いた鍵の問いの面の配置（描いていなければ値なし・当たりと送り・ADR 0210）。
     [[nodiscard]] const std::optional<core::VimKeysLayout> &vim_keys_layout() const noexcept;
     // 設定の面の選ぶ欄の一覧（#1926）。
@@ -772,7 +778,7 @@ class Direct2DRenderer final
     LinkCardFormats link_card_formats_;
     std::optional<LinkCardPaint> link_card_paint_;
     PaletteRowLayouts settings_layouts_{SettingsPanelPainter::retained};
-    std::optional<core::SettingsLayout> settings_layout_;
+    SettingsPlacement settings_placement_;
     // 最後に描いた選ぶ欄の一覧の配置（#1926・一覧が閉じているか面を閉じたら値なし）。
     std::optional<core::SettingsChoiceLayout> settings_choice_layout_;
     core::LayoutRect settings_area_{};

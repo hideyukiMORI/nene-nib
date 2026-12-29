@@ -130,6 +130,7 @@
 #include "SelectSyntax.hpp"
 #include "SetPreviewPlacement.hpp"
 #include "SettingsChoiceTimeout.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettleRecentTab.hpp"
 #include "ShiftIndent.hpp"
 #include "ShowVersion.hpp"
@@ -197,5 +198,5 @@ using EditorIntent = std::variant<
     ToggleComment, RetabIndent, HoldText, DragText, DropText, CancelTextDrag, ShiftIndent,
     OpenSnippetFolder, ReloadSnippets, CheckOutsideChanges, SaveEveryTab, ToggleZen,
     CompletionNoteTick, ReadNibrc, DragTab, OpenCustomization, NibrcCheckTick, OpenNibrcLine,
-    AnswerVimKeys, FocusVimKeysAnswer, ScrollVimKeys, CloseVimKeys>;
+    AnswerVimKeys, FocusVimKeysAnswer, ScrollVimKeys, CloseVimKeys, SettingsScrollSettled>;
 } // namespace nenenib::application

@@ -49,6 +49,11 @@ inline constexpr std::int32_t settings_title_gap_dips = 8;
 inline constexpr std::int32_t settings_summary_height_dips = 96;
 inline constexpr std::int32_t settings_summary_inset_dips = 12;
 inline constexpr std::int32_t settings_summary_line_dips = 17;
+// 説明の欄（選んだ行の説明の全文・#2523）の行の数と 1 行の高さ（DIP）。欄を置いた後の行の領域が
+// settings_description_list_rows 行ぶんに満たない低い窓では、欄を出さない。
+inline constexpr std::int32_t settings_description_lines = 3;
+inline constexpr std::int32_t settings_description_line_dips = 16;
+inline constexpr std::int32_t settings_description_list_rows = 3;
 // ホイールの 1 行の送り（DIP）。
 inline constexpr std::int32_t settings_wheel_line_dips = 20;
 
@@ -67,7 +72,7 @@ inline constexpr std::array<SettingsPreset, 3> settings_presets{
 
 // 面の矩形。area の右端に幅 460 DIP で置き、area の幅が 700 DIP 未満なら全幅。行の領域は見出し・
 // 探す欄・札と下の帯の間で、行が入り切らなければ request.scroll だけ上へ送る（0 から上限へ
-// 切り詰める）。
+// 切り詰める）。行の領域と下の帯の間に説明の欄を置く（低い窓では置かない・#2523）。
 [[nodiscard]] SettingsLayout settings_layout(const SettingsLayoutRequest &request);
 
 // 点の下の部品。行の領域の中の部品（組・行）は領域に見えている所だけ当たる。
@@ -87,9 +92,17 @@ inline constexpr std::array<SettingsPreset, 3> settings_presets{
                                            bool plus) noexcept;
 
 // 見えている行 row が行の領域に入る送り（最小の動き）。節の最初の行は見出し（と要約）も入れる。
-// 行が無ければ今の送り。
+// 行の領域に入り切らなければ上端をそろえる。行が無ければ今の送り。
 [[nodiscard]] std::int32_t settings_scroll_revealing(const SettingsLayout &layout,
                                                      std::size_t row) noexcept;
+// 配置が before から after に変わった（窓の大きさ・DPI・札の折り返し・説明の欄の出入り）ときの送り
+// （#2523）。before で全部見えていた焦点の行の矩形が after で行の領域から外れるときだけ、入る送りへ
+// 寄せる。行の領域も DPI も同じ（離れたのはホイール）・before で一部しか見えていなかった・after
+// でも全部見えている・焦点が無いときは after の送りのまま。DPI が変わったときだけは、before で一部
+// でも見えていた行を寄せる（送りは物理画素で、中身が大きくずれるため）。
+[[nodiscard]] std::int32_t settings_scroll_kept(const SettingsLayout &before,
+                                                const SettingsLayout &after,
+                                                std::optional<std::size_t> focused) noexcept;
 // 節 section の見出しからその節の最後のものまでが行の領域に入る送り（最小の動き・入り切らなければ
 // 見出しを上端に）。節の札と Ctrl+1〜6 が使う。節が無ければ今の送り。
 [[nodiscard]] std::int32_t settings_scroll_revealing_section(const SettingsLayout &layout,

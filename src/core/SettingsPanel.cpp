@@ -41,6 +41,7 @@ constexpr std::int32_t summary_padding_dips = 11;
 constexpr std::int32_t preset_height_dips = 30;
 constexpr std::int32_t preset_padding_dips = 12;
 constexpr std::int32_t empty_height_dips = 96;
+constexpr std::int32_t description_padding_dips = 10;
 constexpr std::int32_t footer_height_dips = 58;
 constexpr std::int32_t footer_padding_dips = 12;
 constexpr std::int32_t button_height_dips = 34;
@@ -160,6 +161,33 @@ void place_footer(SettingsLayout &layout, const SettingsTextWidths &widths)
         LayoutRect{layout.border.right, band - to_pixels(1, dpi), panel.right, band};
     layout.note = LayoutRect{layout.search.left, top,
                              layout.revert.left - to_pixels(button_gap_dips, dpi), bottom};
+}
+
+// 行の領域（札の下の線から下の帯の線まで）と、その下の説明の欄（#2523）。欄を置くと行の領域が
+// settings_description_list_rows 行ぶんに満たなければ、欄を置かない（この 1 か所だけが決める）。
+void place_list(SettingsLayout &layout)
+{
+    const auto dpi = layout.dpi;
+    const auto &panel = layout.panel;
+    layout.list = LayoutRect{layout.border.right, layout.divider.bottom, panel.right,
+                             std::max(layout.divider.bottom, layout.footer_line.top)};
+    layout.description_line = nowhere;
+    layout.description = nowhere;
+    const auto padding = to_pixels(description_padding_dips, dpi);
+    const auto bottom = layout.footer_line.top - padding;
+    const auto top =
+        bottom - to_pixels(settings_description_lines * settings_description_line_dips, dpi);
+    const auto line = top - padding - to_pixels(1, dpi);
+    if (line - layout.list.top <
+        to_pixels(settings_description_list_rows * settings_row_height_dips, dpi))
+    {
+        return;
+    }
+    // 左右は行の名前の左と、行の部品の右にそろえる。
+    const auto side = to_pixels(row_side_dips, dpi) + to_pixels(settings_row_padding_dips, dpi);
+    layout.description_line = LayoutRect{layout.list.left, line, panel.right, top - padding};
+    layout.description = LayoutRect{layout.list.left + side, top, panel.right - side, bottom};
+    layout.list.bottom = line;
 }
 
 // 行の領域に 1 つ積む。y は次の上端へ進む。
@@ -403,6 +431,22 @@ void place_items(SettingsLayout &layout, const SettingsLayoutRequest &request)
     }
     std::unreachable();
 }
+
+// 行 row の矩形が行の領域に全部入っているか（見出しは数えない・行が無ければ偽）。
+[[nodiscard]] bool row_wholly_seen(const SettingsLayout &layout, std::size_t row) noexcept
+{
+    const auto at = item_of_row(layout, row);
+    return at < layout.items.size() && layout.items.at(at).box.top >= layout.list.top &&
+           layout.items.at(at).box.bottom <= layout.list.bottom;
+}
+
+// 行 row の矩形が行の領域に一部でも入っているか（行が無ければ偽）。
+[[nodiscard]] bool row_partly_seen(const SettingsLayout &layout, std::size_t row) noexcept
+{
+    const auto at = item_of_row(layout, row);
+    return at < layout.items.size() && layout.items.at(at).box.bottom > layout.list.top &&
+           layout.items.at(at).box.top < layout.list.bottom;
+}
 } // namespace
 
 SettingsControl settings_control_of(const SettingsSubject &subject, bool switchable) noexcept
@@ -422,8 +466,7 @@ SettingsLayout settings_layout(const SettingsLayoutRequest &request)
     const auto line = chips_bottom + to_pixels(block_gap_dips, layout.dpi);
     layout.divider =
         LayoutRect{layout.border.right, line, layout.panel.right, line + to_pixels(1, layout.dpi)};
-    layout.list = LayoutRect{layout.border.right, layout.divider.bottom, layout.panel.right,
-                             std::max(layout.divider.bottom, layout.footer_line.top)};
+    place_list(layout);
     place_items(layout, request);
     return layout;
 }
@@ -523,9 +566,25 @@ std::int32_t settings_scroll_revealing(const SettingsLayout &layout, std::size_t
     }
     else if (bottom > layout.list.bottom)
     {
-        moved += bottom - layout.list.bottom;
+        // 入り切らない低い領域では上端にそろえる（下端にそろえると行の上が隠れる・#2523）。
+        moved += std::min(bottom - layout.list.bottom, top - layout.list.top);
     }
     return std::clamp(moved, 0, layout.scroll_limit);
+}
+
+std::int32_t settings_scroll_kept(const SettingsLayout &before, const SettingsLayout &after,
+                                  std::optional<std::size_t> focused) noexcept
+{
+    const bool rescaled = before.dpi != after.dpi;
+    if (!focused.has_value() || (before.list == after.list && !rescaled))
+    {
+        return after.scroll;
+    }
+    const auto row = focused.value();
+    // 送りは物理画素のままなので、DPI が変わると見えかけの行も大きく外れる。
+    const bool seen = rescaled ? row_partly_seen(before, row) : row_wholly_seen(before, row);
+    return seen && !row_wholly_seen(after, row) ? settings_scroll_revealing(after, row)
+                                                : after.scroll;
 }
 
 std::int32_t settings_scroll_revealing_section(const SettingsLayout &layout,
