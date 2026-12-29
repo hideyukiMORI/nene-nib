@@ -26,6 +26,7 @@
 #include "DisplayLanguageNames.hpp"
 #include "DocumentFormat.hpp"
 #include "DocumentFormatKind.hpp"
+#include "ExCommandCandidate.hpp"
 #include "ExDelmarksCommand.hpp"
 #include "ExLineCommand.hpp"
 #include "ExLineRequest.hpp"
@@ -940,6 +941,41 @@ constexpr std::array<std::string_view, 92> fixed_candidates{"colorscheme",
                                                             "set listspace=trail",
                                                             "set listspace=all"};
 
+// 引数なしで完結する命令の名前（#2221）。`file` は一覧の `files` より前（後ろだと `file` を全部
+// 打っても `files` が先頭になる）。ほかは `map` の後・文書の命令の前に読み、`b` `e` `m` の先頭の
+// 候補を変えない。面では前方一致のときだけ当てる（部分列で当てると `:delete` の先頭が
+// `bdelete` になり、Enter でタブが閉じる）。命令を足したらここか、候補にしない理由の表
+// （tests/conformance/test_probe_candidates.py の NOT_OFFERED）に足す。
+constexpr std::array<ExCommandCandidate, 27> command_name_candidates{{
+    {"file", true},
+    {"tabedit", false},
+    {"tabfirst", false},
+    {"tablast", false},
+    {"tabonly", false},
+    {"tabmove", false},
+    {"bnext", false},
+    {"bprevious", false},
+    {"bfirst", false},
+    {"blast", false},
+    {"bdelete", false},
+    {"enew", false},
+    {"split", false},
+    {"vsplit", false},
+    {"new", false},
+    {"vnew", false},
+    {"close", false},
+    {"resize", false},
+    {"vertical resize", false},
+    {"grep", false},
+    {"registers", false},
+    {"jumps", false},
+    {"changes", false},
+    {"messages", false},
+    {"ascii", false},
+    {"pwd", false},
+    {"checktime", false},
+}};
+
 [[nodiscard]] bool prefix_matches(std::optional<std::string_view> prefix, std::string_view stem,
                                   std::string_view suffix = {})
 {
@@ -970,6 +1006,21 @@ constexpr std::array<std::string_view, 92> fixed_candidates{"colorscheme",
         return stem.starts_with(text);
     }
     return text.starts_with(stem) && ascii_prefix_ignoring_case(argument, text.substr(stem.size()));
+}
+
+// typed は面で打った字（Ex の補完と全件の一覧では空）。
+void append_command_names(std::vector<std::string> &candidates,
+                          std::optional<std::string_view> prefix, std::string_view typed,
+                          bool before_lists)
+{
+    for (const ExCommandCandidate &row : command_name_candidates)
+    {
+        if (row.before_lists == before_lists && prefix_matches(prefix, row.name) &&
+            ascii_prefix_ignoring_case(row.name, typed))
+        {
+            candidates.emplace_back(row.name);
+        }
+    }
 }
 
 void append_document_candidates(std::vector<std::string> &candidates,
@@ -1061,7 +1112,8 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
 
 [[nodiscard]] std::vector<std::string> matching_candidates(const ThemeCatalog &themes,
                                                            std::optional<std::string_view> prefix,
-                                                           TypingSoundMaterial material)
+                                                           TypingSoundMaterial material,
+                                                           std::string_view typed)
 {
     std::vector<std::string> candidates;
     candidates.reserve(fixed_candidates.size());
@@ -1073,6 +1125,7 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
         }
     }
     append_listed_feature_candidates(candidates, prefix, material);
+    append_command_names(candidates, prefix, typed, true);
     for (const ExPaletteName &name : palette_names)
     {
         if (prefix_matches(prefix, name.name))
@@ -1087,6 +1140,7 @@ void append_listed_feature_candidates(std::vector<std::string> &candidates,
             candidates.emplace_back(name);
         }
     }
+    append_command_names(candidates, prefix, typed, false);
     append_document_candidates(candidates, prefix);
     append_theme_candidates(candidates, themes, prefix);
     return candidates;
@@ -1218,16 +1272,16 @@ std::optional<OffsetRange> ex_colorscheme_argument_range(std::string_view text)
 }
 
 std::vector<std::string> ex_command_candidates(const ThemeCatalog &themes,
-                                               TypingSoundMaterial material)
+                                               TypingSoundMaterial material, std::string_view typed)
 {
-    return matching_candidates(themes, std::nullopt, material);
+    return matching_candidates(themes, std::nullopt, material, typed);
 }
 
 std::vector<std::string> command_completions(std::string_view prefix, const ThemeCatalog &themes,
                                              const FontFamilies &fonts,
                                              TypingSoundMaterial material)
 {
-    auto candidates = matching_candidates(themes, prefix, material);
+    auto candidates = matching_candidates(themes, prefix, material, {});
     // 字体と字の大きさの値は FontValueCandidates の 1 本（ADR 0150 の 2026-12-01 の追補の決定 4）。
     auto values = font_value_candidates(prefix, fonts);
     candidates.insert(candidates.end(), std::make_move_iterator(values.begin()),

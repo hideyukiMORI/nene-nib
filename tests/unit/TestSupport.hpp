@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CommandChoice.hpp"
+#include "CommandChoiceKind.hpp"
 #include "Composition.hpp"
 #include "CompositionClause.hpp"
 #include "DisplayText.hpp"
@@ -35,4 +36,7 @@ composed_of(std::string utf8, std::vector<nenenib::core::CompositionClause> clau
 nenenib::application::EditorFrame run_ex(nenenib::application::EditorController &controller,
                                          std::string text);
 std::vector<nenenib::core::CommandChoice> choices_for(std::string_view query);
+// 面の `:` の最初の候補が command で、その動きが kind か（候補が無ければ偽）。
+[[nodiscard]] bool first_choice_is(std::string_view query, std::string_view command,
+                                   nenenib::core::CommandChoiceKind kind);
 } // namespace nenenib::tests
