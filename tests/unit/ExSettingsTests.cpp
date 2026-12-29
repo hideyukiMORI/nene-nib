@@ -1942,6 +1942,7 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "set noemmetvue",
                                                           "set emmetsvelte",
                                                           "set noemmetsvelte",
+                                                          "file",
                                                           "edit",
                                                           "buffer",
                                                           "ls",
@@ -1967,6 +1968,32 @@ const auto completion_ordinary = std::vector<std::string>{"colorscheme",
                                                           "xunmap",
                                                           "ounmap",
                                                           "let mapleader=",
+                                                          "tabedit",
+                                                          "tabfirst",
+                                                          "tablast",
+                                                          "tabonly",
+                                                          "tabmove",
+                                                          "bnext",
+                                                          "bprevious",
+                                                          "bfirst",
+                                                          "blast",
+                                                          "bdelete",
+                                                          "enew",
+                                                          "split",
+                                                          "vsplit",
+                                                          "new",
+                                                          "vnew",
+                                                          "close",
+                                                          "resize",
+                                                          "vertical resize",
+                                                          "grep",
+                                                          "registers",
+                                                          "jumps",
+                                                          "changes",
+                                                          "messages",
+                                                          "ascii",
+                                                          "pwd",
+                                                          "checktime",
                                                           "write",
                                                           "quit",
                                                           "quit!",
@@ -2327,6 +2354,12 @@ void verify_ex_command_table()
            ":w reaches the document row");
 }
 
+void verify_ex_commands()
+{
+    verify_ex_command_table();
+    verify_ex_command_names();
+}
+
 // `:set` の形の表（#1561）。Vim 9.1 の実測で後ろの鍵が流れる形は受け（複数の引数は止まらずに
 // 最後まで）、流れない形は断る。Nib が方針として断る形は nib_refused_set_forms の表だけ。
 [[nodiscard]] bool nib_accepts_set(std::string_view text)
@@ -2387,14 +2420,6 @@ void verify_palette_set_forms()
                    set_outcome(line) == set_outcome(palette),
                (std::string(text) + ": the palette sets it as the Ex line does (#1527)").c_str());
     }
-}
-
-// 面の `:` の最初の候補が command で、その動きが kind か（候補が無ければ偽）。
-[[nodiscard]] bool first_choice_is(std::string_view query, std::string_view command,
-                                   core::CommandChoiceKind kind)
-{
-    const auto choices = choices_for(query);
-    return !choices.empty() && choices.front().command == command && choices.front().kind == kind;
 }
 
 // 値の無い候補（`set scrolloff=`）を選ぶと、`set fontsize=` と同じに入力欄をその文字に置き換えて
@@ -2871,7 +2896,7 @@ void verify_ex_settings()
     verify_ex_set_default_values();
     verify_ex_set_toggle();
     verify_ex_set_refused();
-    verify_ex_command_table();
+    verify_ex_commands();
     verify_ex_window_recheck();
     verify_ex_ranges();
     verify_ex_range_only_requests();

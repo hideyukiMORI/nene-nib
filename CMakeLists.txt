@@ -198,6 +198,7 @@ nenenib_target(nib_tests unit_tests EXECUTABLE
     tests/unit/UserThemeValuesTests.cpp
     tests/unit/CommandPaletteTests.cpp
     tests/unit/ExSettingsTests.cpp
+    tests/unit/ExCommandNameTests.cpp
     tests/unit/ExSoftTabTests.cpp
     tests/unit/ExWindowRecheckTests.cpp
     tests/unit/ExWhichWrapTests.cpp
