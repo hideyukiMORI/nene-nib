@@ -1706,10 +1706,10 @@ void EditorController::accept(const SelectSyntax &intent)
     }
 }
 
-// 判定は文書ごとに 1 回（読み直しは rejudge_display
-// が戻す）で、改行の索引と巨大な行の数えだけ（文字組みに触れない）。巨大な行の
-// 文書は答えに依らず索引を持つ（いいえの窓の文字組みも使う・決定 4）。問いを出すのは歩きの途中
-// でも起動の途中でもないときだけで、出したら答えが来るまで本文の文字組みを止める。
+// 判定は文書ごとに 1 回（読み直しは rejudge_display が戻す）で、改行の索引と巨大な行の
+// 数えだけ（文字組みに触れない）。巨大な行の文書は答えに依らず索引を持つ（いいえの窓の
+// 文字組みも使う・決定 4）。問いを出すのは歩きの途中でも起動の途中でもないときだけで、
+// 出したら答えが来るまで本文の文字組みを止める。
 void EditorController::ask_display()
 {
     if (starting_)
@@ -1730,17 +1730,24 @@ void EditorController::ask_display()
 
 // 答えた文書は、巨大な行が残る間は答えを保つ。無くなったら答えも表示も開いた直後の形に戻す。
 // 使う人が問いに依らず選んだ格子（:set display=grid）は、もう格子なので聞かずに保つ。
+// 問いがもう立っているときは、その答えを待つ（2 回は立てない）。
 void EditorController::rejudge_display()
 {
-    if (state_.display_inquiry() == DisplayInquiry::answered)
+    switch (state_.display_inquiry())
     {
-        if (asks_grid(state_.text()))
-        {
-            return;
-        }
-        state_ = state_.with_display_inquiry(DisplayInquiry::unneeded);
-        change_display(core::DisplayForm::text);
+    case DisplayInquiry::waiting:
+    case DisplayInquiry::raised:
         return;
+    case DisplayInquiry::answered:
+        if (!asks_grid(state_.text()))
+        {
+            state_ = state_.with_display_inquiry(DisplayInquiry::unneeded);
+            change_display(core::DisplayForm::text);
+        }
+        return;
+    case DisplayInquiry::unjudged:
+    case DisplayInquiry::unneeded:
+        break;
     }
     if (state_.display() == core::DisplayForm::grid)
     {

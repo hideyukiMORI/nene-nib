@@ -1,6 +1,8 @@
 // 読み直し（`:e!`・聞かずの読み直し）の仕上げ（#2537・ADR 0202 の追補 6）。段の幅の推し当て直しと、
 // 巨大な行の問いの判定し直し（答えを保つ・無くなったらふつうの表示・使う人が選んだ格子は保つ）。
+#include "CancelCommand.hpp"
 #include "DisplayForm.hpp"
+#include "EditMode.hpp"
 #include "Editing.hpp"
 #include "EditorController.hpp"
 #include "EditorFeature.hpp"
@@ -13,12 +15,15 @@
 #include "GiantLine.hpp"
 #include "IndentGuides.hpp"
 #include "InsertText.hpp"
+#include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
 #include "ReloadDocument.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
 #include "SelectDisplay.hpp"
+#include "SelectEditMode.hpp"
 #include "TestSupport.hpp"
+#include "VimKeyPress.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WindowActivated.hpp"
@@ -166,6 +171,49 @@ void verify_noticed_reload_asks_grid()
            "the next signal neither asks again nor answers");
 }
 
+// 留めている間（Vim の待ち・入力行の面）に届いた読みは採らず、問いも出さない。留めを終えた
+// 使う人の意図の出口で採り、その frame で 1 回だけ聞く。
+void verify_held_reload_asks_after()
+{
+    Editing waiting;
+    open_note(waiting, "small\nfile");
+    applied(waiting.controller(), app::SelectEditMode{core::EditMode::vim});
+    const core::VimKey key = vim_keys_of("g").front();
+    applied(waiting.controller(), app::VimKeyPress{key});
+    const auto held = noticed(waiting, giant_text("head"));
+    expect(!held.display_question && !held.display_pending &&
+               waiting.controller().text().text() == "small\nfile",
+           "a read that lands while Vim waits for a key neither reloads nor asks");
+    const auto ended = waiting.controller().apply_frame(app::VimKeyPress{key});
+    expect(ended.display_question && ended.display_pending &&
+               waiting.controller().text().text() == giant_text("head"),
+           "the key that ends the wait takes the read and raises the question");
+    Editing typing;
+    open_note(typing, "small\nfile");
+    applied(typing.controller(), app::OpenCommandPalette{});
+    expect(!noticed(typing, giant_text("head")).display_question,
+           "a read that lands under the input line does not ask");
+    const auto closed = typing.controller().apply_frame(app::CancelCommand{});
+    expect(closed.display_question && closed.display_pending,
+           "closing the input line takes the read and raises the question");
+}
+
+// 問いが立っている間の読み直しは、本文を替えても問いを立て直さない（箱は 1 回だけ）。
+void verify_raised_question_is_not_repeated()
+{
+    Editing editing;
+    open_note(editing, giant_text("head"));
+    expect(editing.controller().frame().display_pending, "the opened giant line waits for answer");
+    const auto again = reloaded(editing, giant_text("other"));
+    expect(editing.controller().text().text() == giant_text("other") && !again.display_question &&
+               again.display_pending,
+           "a reload under a raised question does not raise it twice");
+    const auto answered = editing.controller().apply_frame(SelectDisplay{DisplayForm::grid});
+    expect(!answered.display_pending && answered.display == DisplayForm::grid &&
+               !answered.grid.empty(),
+           "the one answer settles the reloaded text");
+}
+
 // 答えた文書は、読み直した後も巨大な行が在れば答えを保って聞かない。
 void verify_reload_keeps_answer()
 {
@@ -223,6 +271,8 @@ void verify_reload_finish()
     verify_reload_keeps_local_indent();
     verify_reload_asks_grid();
     verify_noticed_reload_asks_grid();
+    verify_held_reload_asks_after();
+    verify_raised_question_is_not_repeated();
     verify_reload_keeps_answer();
     verify_reload_forgets_answer();
     verify_reload_keeps_chosen_grid();
