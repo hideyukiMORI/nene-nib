@@ -17,8 +17,10 @@
 #include "KeyChord.hpp"
 #include "LayoutRect.hpp"
 #include "OpenSettings.hpp"
+#include "OpenSettingsChoice.hpp"
 #include "OperationBindings.hpp"
 #include "OperationKey.hpp"
+#include "ReadNibrc.hpp"
 #include "Scopes.hpp"
 #include "ScrollSettings.hpp"
 #include "SettingsControl.hpp"
@@ -30,6 +32,7 @@
 #include "SettingsPanel.hpp"
 #include "SettingsPart.hpp"
 #include "SettingsRows.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettingsSection.hpp"
 #include "SettingsTarget.hpp"
 #include "SettingsTextWidths.hpp"
@@ -148,8 +151,8 @@ void verify_drawer()
            "the header holds the close mark and the search field sits under it");
     expect(layout.chips.at(0) == core::LayoutRect{839, 144, 901, 170} &&
                layout.chips.at(5).top == 144 && layout.divider.top == 180 &&
-               layout.list.top == 181 && layout.list.bottom == 713,
-           "the six chips fit one line and the list runs from the divider to the footer line");
+               layout.list.top == 181 && layout.list.bottom == 644,
+           "the six chips fit one line and the list runs from the divider to the description");
     expect(layout.footer_line == core::LayoutRect{821, 713, 1280, 714} &&
                layout.close_button == core::LayoutRect{1178, 726, 1262, 760} &&
                layout.revert.right == 1170 && core::width_of(layout.revert) == 84,
@@ -262,6 +265,246 @@ void verify_scroll()
                    std::optional<std::size_t>{0} &&
                core::settings_paged_row(top, std::nullopt, true) == std::optional<std::size_t>{0},
            "paging moves the focus by a list height and stops at the ends");
+}
+
+// 説明の欄（#2523）: 行の領域と下の帯の間に、3 行 ＋ 上下 10 DIP の高さで固定。左右は行の名前の左と
+// 部品の右。欄を置いた後の行の領域が 3 行（168 DIP）に満たない窓では出さない。
+void verify_description()
+{
+    const auto rows = every_row();
+    const auto layout = laid(rows, wide_area, 0);
+    const auto &first = row_item(layout, 0);
+    expect(layout.description_line == core::LayoutRect{821, 644, 1280, 645} &&
+               layout.description == core::LayoutRect{843, 655, 1258, 703} &&
+               layout.description.left == first.box.left + 12 &&
+               layout.description.right == core::settings_control_box(layout, first).right &&
+               layout.footer_line.top == 713 && layout.list.bottom == layout.description_line.top,
+           "the description sits between the list and the footer, three lines high");
+    const auto none = laid({}, wide_area, 0);
+    expect(none.description == layout.description && none.list == layout.list,
+           "the description keeps its place when no row is visible");
+    // 行の領域がちょうど 3 行ぶん残る高さが境。
+    const auto edge = laid(rows, core::LayoutRect{0, 40, 1280, 477}, 0);
+    const auto low = laid(rows, core::LayoutRect{0, 40, 1280, 476}, 0);
+    expect(core::height_of(edge.list) == 168 && core::height_of(edge.description) == 48 &&
+               low.description == core::LayoutRect{0, 0, 0, 0} &&
+               low.description_line == core::LayoutRect{0, 0, 0, 0} &&
+               low.list.bottom == low.footer_line.top && core::height_of(low.list) == 236,
+           "a window that would leave less than three rows keeps the list without a description");
+    const auto scaled = core::settings_layout(core::SettingsLayoutRequest{
+        core::LayoutRect{0, 60, 1920, 1158}, 144, rows, short_widths, 0});
+    expect(core::height_of(scaled.description) == 72 &&
+               core::height_of(scaled.description_line) == core::height_of(scaled.footer_line),
+           "the description scales with the DPI");
+}
+
+// 選んだ行は、欄のぶん低くなった行の領域に入る。欄の上は面の何も無い所で、下に隠れた行は当たらない。
+void verify_description_reveal()
+{
+    const auto rows = every_row();
+    const auto top = laid(rows, wide_area, 0);
+    const auto inside = [&](std::size_t row)
+    {
+        const auto shown = laid(rows, wide_area, core::settings_scroll_revealing(top, row));
+        const auto &box = row_item(shown, row).box;
+        return box.top >= shown.list.top && box.bottom <= shown.description_line.top;
+    };
+    bool revealed = true;
+    for (std::size_t row = 0; row < rows.size(); ++row)
+    {
+        revealed = revealed && inside(row);
+    }
+    expect(revealed, "every focused row is revealed above the description");
+    const auto covered = std::ranges::any_of(top.items,
+                                             [&](const core::SettingsLayoutItem &item)
+                                             {
+                                                 return item.kind == core::SettingsItemKind::row &&
+                                                        item.box.top < top.footer_line.top &&
+                                                        item.box.bottom > top.description_line.top;
+                                             });
+    const auto left = top.description.left + 20;
+    bool quiet = true;
+    for (auto y = top.description_line.top; y < top.footer_line.top; ++y)
+    {
+        quiet = quiet && core::settings_hit(top, left, y) ==
+                             core::SettingsTarget{core::SettingsPart::panel, 0};
+    }
+    expect(covered && quiet, "a row under the description is not hit through it");
+}
+
+// 開いている間に配置が変わっても、見えていた焦点の行は見える所に残る（#2523）。低い窓から欄の
+// 出る窓になったときと、窓を縮めたとき。ホイールで離れていた行へは戻さない。
+void verify_scroll_kept()
+{
+    const auto rows = every_row();
+    const core::LayoutRect low_area{0, 40, 1280, 476};
+    const core::LayoutRect edge_area{0, 40, 1280, 477};
+    const auto shown_after =
+        [&rows](const core::SettingsLayout &before, const core::LayoutRect &area, std::size_t row)
+    {
+        const auto kept = core::settings_scroll_kept(before, laid(rows, area, before.scroll), row);
+        const auto after = laid(rows, area, kept);
+        const auto &box = row_item(after, row).box;
+        return box.top >= after.list.top && box.bottom <= after.list.bottom;
+    };
+    bool kept = true;
+    for (std::size_t row = 0; row < rows.size(); ++row)
+    {
+        const auto low = laid(rows, low_area, 0);
+        const auto at_low = laid(rows, low_area, core::settings_scroll_revealing(low, row));
+        const auto wide = laid(rows, wide_area, 0);
+        const auto at_wide = laid(rows, wide_area, core::settings_scroll_revealing(wide, row));
+        kept = kept && shown_after(at_low, edge_area, row) && shown_after(at_wide, edge_area, row);
+    }
+    expect(kept, "a visible focused row stays visible when the description appears or the window "
+                 "shrinks");
+    const auto away = laid(rows, low_area, 1000);
+    const auto same = laid(rows, low_area, 0);
+    expect(core::settings_scroll_kept(away, laid(rows, edge_area, 1000), 0) == 1000 &&
+               core::settings_scroll_kept(same, laid(rows, edge_area, 0), std::nullopt) == 0 &&
+               core::settings_scroll_kept(same, same, rows.size() - 1) == 0,
+           "a row wheeled out of sight, no focus and an unchanged list keep the scroll");
+}
+
+// 寄せるのは、前の配置で全部見えていた行が、後の配置で外れるときだけ（#2523 のレビュー m2）。
+// 見えかけの行・見出しだけ隠した行・外れない変化では、使う人が置いた送りを動かさない。
+void verify_scroll_left_alone()
+{
+    const auto rows = every_row();
+    const core::LayoutRect wider{0, 40, 1281, 772};
+    const auto top = laid(rows, wide_area, 0);
+    const auto first = static_cast<std::size_t>(
+        std::ranges::find(rows, core::SettingsSection::editing, &core::SettingsLayoutRow::section) -
+        rows.begin());
+    const auto &box = row_item(top, first).box;
+    const auto half = box.top - top.list.top + ((box.bottom - box.top) / 2);
+    const auto kept_at = [&rows, first](const core::LayoutRect &area, std::int32_t scroll)
+    {
+        return core::settings_scroll_kept(laid(rows, wide_area, scroll), laid(rows, area, scroll),
+                                          first);
+    };
+    expect(laid(rows, wide_area, half).scroll == half,
+           "the first row of the editing section can be scrolled half out of the list");
+    expect(kept_at(wider, half) == half,
+           "a row half out of the list keeps the scroll when only the width changes");
+    expect(kept_at(core::LayoutRect{0, 40, 1280, 700}, half) == half,
+           "a row half out of the list keeps the scroll when the window shrinks");
+    const auto headless = box.top - top.list.top;
+    expect(core::settings_scroll_revealing(laid(rows, wide_area, headless), first) != headless &&
+               kept_at(wider, headless) == headless,
+           "the first row of a section keeps its hidden heading when only the width changes");
+}
+
+// 行の領域が同じなら、離れたのはホイールの送りなので戻さない。
+void verify_scroll_same_list()
+{
+    const auto rows = every_row();
+    const auto before = laid(rows, wide_area, 0);
+    const auto wheeled = laid(rows, wide_area, 1000);
+    expect(before.list == wheeled.list && core::settings_scroll_kept(before, wheeled, 0) == 1000,
+           "wheeling the focused row away in an unchanged list keeps the scroll");
+    const auto part = row_item(before, 0).box.top - before.list.top + 10;
+    const auto nudged = laid(rows, wide_area, part);
+    expect(row_item(nudged, 0).box.top < nudged.list.top &&
+               core::settings_scroll_kept(before, nudged, 0) == part,
+           "wheeling the focused row half out in an unchanged list keeps the scroll");
+}
+
+[[nodiscard]] bool wholly_seen(const core::SettingsLayout &layout, std::size_t row)
+{
+    const auto &box = row_item(layout, row).box;
+    return box.top >= layout.list.top && box.bottom <= layout.list.bottom;
+}
+
+// 拡大率の違う画面へ移ると、送りは物理画素のままなので中身が大きくずれる（#2523 のレビュー n1）。
+// その frame だけは、一部でも見えていた行を見える所へ寄せる。ホイールで離れていた行へは戻さない。
+void verify_scroll_dpi_change()
+{
+    const auto rows = every_row();
+    const auto laid_double = [&rows](std::int32_t scroll)
+    {
+        return core::settings_layout(core::SettingsLayoutRequest{
+            core::LayoutRect{0, 80, 2560, 1544}, dpi * 2, rows, short_widths, scroll});
+    };
+    const auto first = static_cast<std::size_t>(
+        std::ranges::find(rows, core::SettingsSection::editing, &core::SettingsLayoutRow::section) -
+        rows.begin());
+    const auto seen_after = [&](std::int32_t scroll)
+    {
+        const auto after = laid_double(scroll);
+        const auto kept = core::settings_scroll_kept(laid(rows, wide_area, scroll), after, first);
+        return !wholly_seen(after, first) && wholly_seen(laid_double(kept), first);
+    };
+    const auto top = laid(rows, wide_area, 0);
+    const auto &box = row_item(top, first).box;
+    const auto whole = box.top - top.list.top;
+    const auto half = whole + ((box.bottom - box.top) / 2);
+    expect(seen_after(whole), "a wholly visible row stays visible on a denser monitor");
+    expect(seen_after(half), "a row half out of the list is revealed on a denser monitor");
+    const auto dense = laid_double(0);
+    const auto &dense_box = row_item(dense, first).box;
+    const auto dense_half =
+        dense_box.top - dense.list.top + ((dense_box.bottom - dense_box.top) / 2);
+    const auto sparse = laid(rows, wide_area, dense_half);
+    const auto back = core::settings_scroll_kept(laid_double(dense_half), sparse, first);
+    expect(!wholly_seen(sparse, first) && wholly_seen(laid(rows, wide_area, back), first),
+           "a row half out of the list is revealed on a less dense monitor");
+    const auto away = whole + 400;
+    expect(core::settings_scroll_kept(laid(rows, wide_area, away), laid_double(away), first) ==
+               laid_double(away).scroll,
+           "a row wheeled out of sight is not revealed by a DPI change");
+}
+
+// 行 1 つが入らない低い窓まで縮めて戻しても、選んだ行は全部見える（#2523 のレビュー m1）。低い間は
+// 行の上端を行の領域の上端にそろえる。60 は行は入るが、最後の行の下の余白は入らない高さ。
+void verify_scroll_round_trip()
+{
+    const auto rows = every_row();
+    const core::LayoutRect low_area{0, 40, 1280, 476};
+    const auto low_height = core::height_of(laid(rows, low_area, 0).list);
+    for (const std::int32_t height : {0, 30, 60})
+    {
+        const core::LayoutRect tiny{0, 40, 1280, low_area.bottom - low_height + height};
+        expect(core::height_of(laid(rows, tiny, 0).list) == height,
+               "the tiny window leaves the list the asked height");
+        bool back = true;
+        for (std::size_t row = 0; row < rows.size(); ++row)
+        {
+            const auto from = laid(rows, wide_area,
+                                   core::settings_scroll_revealing(laid(rows, wide_area, 0), row));
+            const auto shrunk = laid(
+                rows, tiny, core::settings_scroll_kept(from, laid(rows, tiny, from.scroll), row));
+            const auto grown = laid(rows, wide_area, shrunk.scroll);
+            const auto kept = core::settings_scroll_kept(shrunk, grown, row);
+            back = back && wholly_seen(from, row) && wholly_seen(laid(rows, wide_area, kept), row);
+        }
+        expect(back, "the selected row is visible again after a window too low for one row");
+    }
+}
+
+// 描いた後の答えは送りを置くが、使う人の操作ではない（#2523 のレビュー m1）。面を開いている間に
+// 裏の合図で出た知らせも、開いている選ぶ欄の一覧も残る。面が閉じていれば何もしない。
+void verify_scroll_settled()
+{
+    Editing editing;
+    auto &controller = editing.controller();
+    static_cast<void>(controller.apply(app::OpenSettings{}));
+    static_cast<void>(controller.apply(app::FocusSettingsRow{0}));
+    static_cast<void>(controller.apply(app::OpenSettingsChoice{}));
+    editing.nibrc().serve("set wrp\n");
+    const auto noticed = controller.apply_frame(app::ReadNibrc{});
+    const auto settled = controller.apply_frame(app::SettingsScrollSettled{120});
+    expect(noticed.command_message.has_value() && settled.command_message.has_value(),
+           "the settled scroll keeps the notice raised while the settings are open");
+    expect(settled.settings_panel.has_value() && settled.settings_panel.value().scroll == 120 &&
+               settled.settings_panel.value().choice.has_value(),
+           "the settled scroll is placed and keeps the open choice list");
+    const auto clamped = controller.apply_frame(app::SettingsScrollSettled{-5});
+    expect(clamped.settings_panel.has_value() && clamped.settings_panel.value().scroll == 0,
+           "a negative settled scroll is the top");
+    static_cast<void>(controller.apply(app::CloseSettings{}));
+    expect(!controller.apply_frame(app::SettingsScrollSettled{40}).settings_panel.has_value(),
+           "the settled scroll does nothing after the panel closed");
 }
 
 // 当たりは描画と同じ矩形から引く。
@@ -451,6 +694,14 @@ void verify_settings_panel_scope()
     verify_narrow();
     verify_chip_wrap();
     verify_scroll();
+    verify_description();
+    verify_description_reveal();
+    verify_scroll_kept();
+    verify_scroll_left_alone();
+    verify_scroll_same_list();
+    verify_scroll_dpi_change();
+    verify_scroll_round_trip();
+    verify_scroll_settled();
     verify_hit();
     verify_empty_and_servers();
     verify_summary_height();

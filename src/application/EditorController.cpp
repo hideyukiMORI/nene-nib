@@ -268,7 +268,8 @@ drawing_failure(std::optional<TextLayoutFailure> failure) noexcept
 // #2200 の段 4）も同じ側。`.nibrc` のタブの本文が落ち着いた合図（NibrcCheckTick・#2443）は
 // is_signal の 1 本を経る。起動で `.nibrc` を 1 回読む合図（ReadNibrc・ADR 0206 の決定 3・
 // #2373）は使う人の操作ではないので、is_signal の 1 本を経て歩きを続け、begin_intent でも知らせを
-// 消さない（読んだ知らせはこの意図が立てる）。
+// 消さない（読んだ知らせはこの意図が立てる）。設定の面を描いた後の答え（SettingsScrollSettled・
+// #2523）も合図で、is_signal の 1 本を経る（ホイールの ScrollSettings は使う人の操作のまま）。
 [[nodiscard]] bool keeps_tab_walk(const EditorIntent &intent) noexcept
 {
     return not_user_operation(intent) || std::holds_alternative<WalkRecentTab>(intent) ||

@@ -810,10 +810,25 @@ void EditorWindow::mark_presented(const application::EditorFrame &frame)
 
 void EditorWindow::settle_presented()
 {
+    // この前と途中の send は、文字組みの失敗の作り直しにも失敗すると renderer_ を手放して終わりへ
+    // 進む（abandon・ADR 0133）。読む前に毎回確かめる。
+    if (renderer_ == nullptr)
+    {
+        return;
+    }
     follow_caret_motion();
     // プレビューの送りを畳んで位置が変わったら 1 回だけ返す（#1894・変わらなければ送らないので、
     // この合図で frame を作り続けない）。
     if (const auto settled = renderer_->preview_settled(); settled.has_value())
+    {
+        send(settled.value());
+    }
+    if (renderer_ == nullptr)
+    {
+        return;
+    }
+    // 設定の面の配置が変わって送りを寄せて描いたときも同じ（#2523）。
+    if (const auto settled = renderer_->take_settings_settled(); settled.has_value())
     {
         send(settled.value());
     }

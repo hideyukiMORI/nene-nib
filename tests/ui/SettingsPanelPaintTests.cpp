@@ -34,19 +34,25 @@
 #include "SettingsKeys.hpp"
 #include "SettingsLayout.hpp"
 #include "SettingsLayoutItem.hpp"
+#include "SettingsLayoutRequest.hpp"
 #include "SettingsPanel.hpp"
 #include "SettingsPanelFormats.hpp"
 #include "SettingsPanelPainter.hpp"
 #include "SettingsPanelText.hpp"
+#include "SettingsPlacement.hpp"
 #include "SettingsRow.hpp"
 #include "SettingsRowView.hpp"
 #include "SettingsRows.hpp"
+#include "SettingsScrollSettled.hpp"
 #include "SettingsSection.hpp"
 #include "SettingsSectionTab.hpp"
 #include "SettingsSubject.hpp"
+#include "SettingsTextWidths.hpp"
 #include "SettingsValue.hpp"
 #include "SettingsView.hpp"
 #include "SoftwareTarget.hpp"
+#include "UiTexts.hpp"
+#include "Utf16.hpp"
 #include "WindowChecks.hpp"
 
 #include <windows.h>
@@ -55,10 +61,14 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
+#include <dwrite.h>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
+#include <wrl/client.h>
 
 namespace nenenib::tests::ui
 {
@@ -71,6 +81,7 @@ using nenenib::ui::win32::SettingsKeyAction;
 using nenenib::ui::win32::SettingsPanelFormats;
 using nenenib::ui::win32::SettingsPanelPainter;
 using nenenib::ui::win32::SettingsPanelText;
+using nenenib::ui::win32::SettingsPlacement;
 using Pixels = SoftwareTarget::Pixels;
 
 constexpr std::uint32_t dpi = 96;
@@ -444,6 +455,55 @@ void verify_choice_list(const PanelStrip &strip, const core::Palette &palette)
            "a list longer than ten rows has a scroll bar");
 }
 
+// 説明の欄（#2523）: 境は下の帯の上と同じ panel_border の線・地は一覧と同じ panel・焦点の行の説明の
+// 全文を muted で折り返して書く（言語サーバーの行は 2 行目の全文）。焦点が無ければ空のまま高さを
+// 保ち、入り切らない文も箱の外へ出ない。帯をずらして欄の境の線を bitmap の y = 5 に置く。
+void verify_description(const PanelStrip &strip, PaletteRowLayouts &layouts,
+                        const core::Palette &palette)
+{
+    auto view = sample_view(std::nullopt);
+    view.servers = {{"C / C++", "clangd", app::LanguageServerRowState::running,
+                     "C:\\" + std::string(400, 'm') + "\\clangd.exe", true,
+                     app::LanguageServerRowAction::remove, "cpp"}};
+    view.servers_hidden = 2;
+    const auto top = 5 - strip.layout_of(view, wide_width, 0).description_line.top;
+    const auto layout = strip.layout_of(view, wide_width, top);
+    const auto &box = layout.description;
+    const auto third = core::height_of(box) / 3;
+    // 欄の n 行目（0 から）の帯。
+    const auto line = [&box, third](std::int32_t row)
+    {
+        return core::LayoutRect{box.left, box.top + (third * row), box.right,
+                                box.top + (third * (row + 1))};
+    };
+    const auto empty = strip(view, wide_width, top);
+    expect(layout.description_line.top == 5 && core::height_of(box) == 48 &&
+               pixel_is(empty, box.left + 40, 5, palette.panel_border) &&
+               pixel_is(empty, box.left + 40, layout.footer_line.top, palette.panel_border) &&
+               painted_with(empty, box, palette.panel) ==
+                   static_cast<std::size_t>(core::width_of(box) * core::height_of(box)),
+           "without a focused row the description keeps its place and stays empty");
+    view.focused = wrap_row;
+    const auto brief = strip(view, wide_width, top);
+    expect(painted_with(brief, line(0), palette.muted) > 0 &&
+               painted_with(brief, line(2), palette.muted) == 0,
+           "a short description starts at the first line of the box");
+    const auto held = layouts.size();
+    static_cast<void>(strip(view, wide_width, top));
+    expect(layouts.size() == held, "drawing the same description again makes no new layouts");
+    view.focused = view.rows.size();
+    const auto path = strip(view, wide_width, top);
+    const core::LayoutRect below{box.left, box.bottom, box.right, layout.footer_line.top};
+    expect(painted_with(path, line(0), palette.muted) > 0 &&
+               painted_with(path, line(2), palette.muted) > 0 &&
+               painted_with(path, below, palette.panel) ==
+                   static_cast<std::size_t>(core::width_of(below) * core::height_of(below)),
+           "a language server row shows its second line folded into three lines and no more");
+    view.focused = view.rows.size() + 1;
+    expect(painted_with(strip(view, wide_width, top), box, palette.muted) == 0,
+           "the fold row has no description");
+}
+
 // 細い窓（700 DIP 未満）は全幅で、`:set` の名前を描かない。
 void verify_narrow(const PanelStrip &strip, const core::Palette &palette)
 {
@@ -573,7 +633,7 @@ namespace
 
 void verify_largest_panel_fits(SoftwareTarget &target, const SettingsPanelText &text)
 {
-    const auto view = largest_view();
+    auto view = largest_view();
     const auto palette = core::palette_for(core::Appearance::dark);
     PaletteRowLayouts layouts{SettingsPanelPainter::retained};
     const auto paint = [&]
@@ -593,6 +653,16 @@ void verify_largest_panel_fits(SoftwareTarget &target, const SettingsPanelText &
     expect(view.choice.has_value() && view.choice.value().choices.size() > 100 && held > 0 &&
                held < SettingsPanelPainter::retained && layouts.size() == held,
            "the largest panel with the color scheme list fits the layout cache without evictions");
+    // 焦点が全部の行を通ると、説明の欄の文字組みが行の数だけ増える（#2523）。それでも上限に届かない。
+    const auto rows = view.rows.size() + view.servers.size();
+    for (std::size_t row = 0; row < rows; ++row)
+    {
+        view.focused = row;
+        paint();
+    }
+    std::printf("settings panel layouts: %zu, after every focus %zu\n", held, layouts.size());
+    expect(layouts.size() > held && layouts.size() < SettingsPanelPainter::retained,
+           "walking the focus over every row still fits the layout cache");
 }
 // #2262: 行の名前は `:set` の名前に押されて切れない（名前を先に取り、`:set` の名前の側を切る）。
 // 1 行の箱の決まり: 名前と段の印の箱は要る幅以上・2 つの箱は重ならない・`:set` の名前は入り切れば
@@ -709,6 +779,172 @@ void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &fact
            "every row name fits before the :set name, which is whole when it fits, in three "
            "languages at 96 and 120 dpi");
 }
+
+// 欄の大きさの箱に組んだ文の、見えている行の数と、その最後の行が切られたか（isTrimmed）。
+// DirectWrite は切って隠した行も高さ 0 で返すので、その行は数えない。
+[[nodiscard]] std::pair<UINT32, bool> last_line_of(const SettingsPanelPainter &painter,
+                                                   const SettingsPanelText &text,
+                                                   std::string_view said)
+{
+    constexpr core::LayoutRect box{
+        0, 0, 415, core::settings_description_lines * core::settings_description_line_dips};
+    const auto shown = painter.block(said, text.note, box);
+    std::array<DWRITE_LINE_METRICS, 64> lines{};
+    UINT32 count = 0;
+    if (shown == nullptr ||
+        FAILED(shown->GetLineMetrics(lines.data(), static_cast<UINT32>(lines.size()), &count)) ||
+        count == 0)
+    {
+        return {0, false};
+    }
+    const auto seen = static_cast<std::size_t>(std::ranges::count_if(
+        lines, [](const DWRITE_LINE_METRICS &line) { return line.height > 0.0F; }));
+    return {static_cast<UINT32>(seen), seen > 0 && lines.at(seen - 1).isTrimmed != FALSE};
+}
+
+// 欄に入り切らない文は 3 行目の末尾を「…」で切り、入る文は切らない（#2523）。画素は箱の切り抜きでも
+// 同じに見えるので、文字組みの行の数と切られた印を見る。
+void verify_description_trimmed(SoftwareTarget &target, const SettingsPanelText &text)
+{
+    std::string words;
+    for (std::size_t index = 0; index < 100; ++index)
+    {
+        words += "word ";
+    }
+    PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+    std::pair<UINT32, bool> overflowing{};
+    std::pair<UINT32, bool> fitting{};
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            const SettingsPanelPainter painter(surface, *brush, text, layouts);
+            overflowing = last_line_of(painter, text, words);
+            fitting = last_line_of(painter, text, "a short description");
+        }));
+    std::printf("settings description: %u lines, trimmed %d\n", overflowing.first,
+                overflowing.second ? 1 : 0);
+    expect(overflowing == std::pair<UINT32, bool>{3, true} &&
+               fitting == std::pair<UINT32, bool>{1, false},
+           "a description longer than three lines ends the third with an ellipsis");
+}
+
+// 1 つの字体と言語と dpi で、説明の全文が欄（引き出しの幅・3 行）に入らない行の数。
+[[nodiscard]] std::size_t descriptions_over(IDWriteFactory &factory, const wchar_t *face,
+                                            std::uint32_t scale_dpi,
+                                            std::pair<core::DisplayLanguage, const wchar_t *> tag)
+{
+    SettingsPanelFormats formats;
+    if (!formats.made(factory, {face, L"Consolas"}, static_cast<float>(scale_dpi) / 96.0F,
+                      tag.second))
+    {
+        return core::settings_rows.size();
+    }
+    const auto side = core::to_pixels(1000, scale_dpi);
+    const auto layout = core::settings_layout(core::SettingsLayoutRequest{
+        core::LayoutRect{0, 0, side, side}, scale_dpi, {}, core::SettingsTextWidths{}, 0});
+    std::size_t over = 0;
+    for (const auto &row : core::settings_rows)
+    {
+        const auto wide =
+            core::to_utf16(core::ui_text(core::settings_row_description(row.subject), tag.first))
+                .value_or(std::wstring{});
+        Microsoft::WRL::ComPtr<IDWriteTextLayout> shown;
+        DWRITE_TEXT_METRICS metrics{};
+        const bool fits =
+            SUCCEEDED(factory.CreateTextLayout(
+                wide.c_str(), static_cast<UINT32>(wide.size()),
+                formats.text(&factory, scale_dpi, tag.first).note,
+                static_cast<float>(core::width_of(layout.description)), 4096.0F, &shown)) &&
+            SUCCEEDED(shown->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP)) &&
+            SUCCEEDED(shown->GetMetrics(&metrics)) && metrics.height > 0.0F &&
+            metrics.height <= static_cast<float>(core::height_of(layout.description));
+        over += fits ? 0U : 1U;
+    }
+    return over;
+}
+
+// 1 つの字体で、説明の全文が欄に入らない行の数（3 言語 × 3 つの dpi の合計）。
+[[nodiscard]] std::size_t descriptions_over_in(IDWriteFactory &factory, const wchar_t *face)
+{
+    using Tagged = std::pair<core::DisplayLanguage, const wchar_t *>;
+    constexpr std::array<Tagged, 3> languages{
+        {{core::DisplayLanguage::japanese, L"ja-jp"},
+         {core::DisplayLanguage::english, L"en-us"},
+         {core::DisplayLanguage::simplified_chinese, L"zh-cn"}}};
+    std::size_t over = 0;
+    for (const std::uint32_t scale_dpi : {96U, 120U, 144U})
+    {
+        for (const auto &language : languages)
+        {
+            over += descriptions_over(factory, face, scale_dpi, language);
+        }
+    }
+    return over;
+}
+
+// #2523: 表の全部の行の説明が、引き出しの欄の 3 行に「…」無しで入る。製品の字体
+// Segoe UI Variable Text（Windows 11）と、無い機械で使う Segoe UI の両方。
+void verify_descriptions_fit(IDWriteFactory2 &factory)
+{
+    expect(descriptions_over_in(factory, L"Segoe UI") == 0,
+           "every row description fits the three lines of the drawer's description box");
+    if (!installed(factory, L"Segoe UI Variable Text"))
+    {
+        unmeasured("the descriptions in the product font need Segoe UI Variable Text");
+        return;
+    }
+    expect(descriptions_over_in(factory, L"Segoe UI Variable Text") == 0,
+           "every row description fits the description box in the product font too");
+}
+
+// 描いた後の答えのつなぎ（#2523）: 配置が変わって寄せた frame だけが合図の意図を 1
+// つ持ち、取り出すと 空になる。その送りを application が置いた次の frame は動かない（frame
+// を作り続けない）。
+void verify_placement_settles_once(SoftwareTarget &target, const SettingsPanelText &text)
+{
+    auto view = largest_view();
+    view.choice.reset();
+    view.focused = 0;
+    PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+    SettingsPlacement placement;
+    const auto place = [&](std::int32_t bottom)
+    {
+        static_cast<void>(target.painted(
+            [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+            {
+                const SettingsPanelPainter painter(surface, *brush, text, layouts);
+                static_cast<void>(
+                    placement.place(painter, view, core::LayoutRect{0, 0, wide_width, bottom}));
+            }));
+        return placement.layout().value();
+    };
+    const auto tall = place(band_height);
+    expect(!placement.take_settled().has_value(), "the first placement has nothing to settle");
+    // 高い窓の行の領域のいちばん下に全部見えている行へ焦点を移し、窓を縮める。
+    for (const auto &item : tall.items)
+    {
+        if (item.kind == core::SettingsItemKind::row && item.box.bottom <= tall.list.bottom)
+        {
+            view.focused = item.index;
+        }
+    }
+    static_cast<void>(place(band_height));
+    const bool quiet = !placement.take_settled().has_value();
+    const auto drawn = place(700);
+    const auto settled = placement.take_settled();
+    expect(quiet && settled.has_value() &&
+               settled.value_or(app::SettingsScrollSettled{}).top == drawn.scroll &&
+               drawn.scroll > 0,
+           "shrinking the window settles the scroll that was drawn");
+    expect(!placement.take_settled().has_value(), "the settled scroll is handed over once");
+    view.scroll = drawn.scroll;
+    const auto next = place(700);
+    expect(next.scroll == drawn.scroll && !placement.take_settled().has_value(),
+           "the frame after the settled scroll does not move again");
+    placement.reset();
+    expect(!placement.layout().has_value() && !placement.take_settled().has_value(),
+           "closing the panel forgets the placement");
+}
 } // namespace
 
 void verify_settings_panel_paint()
@@ -743,6 +979,7 @@ void verify_settings_panel_paint()
         verify_tiers(strip, palette);
         verify_badge(strip, palette);
         verify_narrow(strip, palette);
+        verify_description(strip, layouts, palette);
         verify_servers(strip, palette);
         verify_choice_list(strip, palette);
     }
@@ -753,5 +990,8 @@ void verify_settings_panel_paint()
     verify_servers(PanelStrip(target, text, layouts, faint), faint);
     verify_largest_panel_fits(target, text);
     verify_titles_before_set_names(target, *factory.Get());
+    verify_description_trimmed(target, text);
+    verify_placement_settles_once(target, text);
+    verify_descriptions_fit(*factory.Get());
 }
 } // namespace nenenib::tests::ui
