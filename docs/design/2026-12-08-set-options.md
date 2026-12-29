@@ -5,6 +5,7 @@
 - 表の事実（名前・短い名前・型・既定・閉じた値）は `eng/vim-options.py --measure` が Vim 9.1 から読んで `eng/vim-options.json` に置き、`--header` が 2 つの JSON から `src/core/VimOptionTable.hpp` を作る。CNF-010 が照合する。
 - 起案の材料（リポジトリの外）: 棚卸し `D:/NeNeNib/outputs/20261206/vim-gap-inventory.md`、既定値の実測 `D:/NeNeNib/scripts/20261208/2196/measure_defaults.py` と `D:/NeNeNib/temp/2196/measure/defaults.tsv`、専門家の役 3 人の意見 `D:/NeNeNib/outputs/20261210/notes.md` の「13 件目」。
 
+> **決着（2026-12-29・施主決定 D196）: hide は main の形（断らずに受けて知らせる）を選んだ。下は確かめ待ちだった間の記録。**
 > **hide に確かめ待ち: Nib がいつもその値で動く設定に、違う値を置いたとき**（`:set laststatus=0` `:set noshowmode` など）。
 > hide の問い 1 の答え（2026-12-10）は「逆の値は断る」。main は断らずに受け、`Nib always has laststatus=2` と Nib の値を 1 行知らせ、マクロも止めない。
 > この形は 2026-12-17 に設計席が選んだ物で、hide の答えと違う。理由は、vimrc の定番の行を書いただけで `.nibrc` が誤りになり保存できなくなると、D143（カスタマイズのファイル）の狙いに反すること（ADR 0207 の決定 1・6）。ADR 0207 の決定 1 は根拠に D158 も挙げるが、D158 の文はこの場合に触れていない。hide の答えが出るまで main の形のままにする。
