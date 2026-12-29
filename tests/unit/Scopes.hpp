@@ -210,6 +210,8 @@ void verify_write_tabs_scope();
 void verify_same_file_scope();
 // 段 2（#2327）。--outside-changes の中から呼ぶ。
 void verify_outside_checks();
+// 読み直しの仕上げ（#2537）。--outside-changes の中から呼ぶ。
+void verify_reload_finish();
 void verify_reload_span_property_scope();
 // IdlePlayTests.cpp（ADR 0203 の段 1・#2205・起動画面を放置したときの遊びの演出）
 void verify_idle_play_gate_scope();

@@ -7,7 +7,6 @@
 
 #include "AutosaveId.hpp"
 #include "DiskState.hpp"
-#include "DisplayInquiry.hpp"
 #include "Document.hpp"
 #include "DocumentByteLimit.hpp"
 #include "DocumentReadFinished.hpp"
@@ -266,11 +265,6 @@ void EditorController::adopt_landing(OpenedDocument opened)
         // 戻す物が無いので、読み直しの知らせは出さない。
         state_ = state_.with_command_message(told);
     }
-    Document document = state_.document();
-    document.indent_unit = guessed_unit_of(document.path, state_.text());
-    state_ =
-        state_.with_document(std::move(document)).with_display_inquiry(DisplayInquiry::unjudged);
-    ask_display();
 }
 
 void EditorController::settle_unwritten_landing(AutosaveId landed)
@@ -315,6 +309,7 @@ void EditorController::settle_unwritten_landing(AutosaveId landed)
 // に載せない・2026-12-07 の追補 2）。保存時点・文字コード・印は reloaded_document の 1
 // 本で、当てた後の本文が読んだ本文と
 // バイトで同じときだけ置く（違えば未保存のまま・印は古いままで、次の保存がもう一度聞く）。
+// 開いたときの仕上げ（段の幅の推し当て・巨大な行の問い）もここで付ける（追補 6・#2537）。
 void EditorController::reload_from(OpenedDocument opened)
 {
     leave_visual_for_formatting();
@@ -335,10 +330,12 @@ void EditorController::reload_from(OpenedDocument opened)
                                                           history.content_position(), opened.stamp)
                                       : state_.document(),
                                 opened.identity);
+    document.indent_unit = guessed_unit_of(document.path, text);
     state_ = state_.with_edit(std::move(text), state_.selection(), history, std::move(document))
                  .with_vim_end_of_line_redecided();
     // 再生の前の単位を戻した後の読み直しも、保存と同じく保存時点を確かでないと覚える（#1672）。
     replay_save_unsure_ = replay_undone_;
     state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reloaded));
+    rejudge_display();
 }
 } // namespace nenenib::application

@@ -222,7 +222,7 @@ class EditorState final
     [[nodiscard]] bool syntax_enabled() const noexcept;
     [[nodiscard]] EditorState with_syntax_enabled(bool enabled) const;
     // 開いたときの問いの段階（決定 2）。アクティブな文書のもの。進めるのは controller の
-    // ask_display と accept(SelectDisplay) の 2 か所。
+    // ask_display と rejudge_display と accept(SelectDisplay) の 3 か所。
     [[nodiscard]] DisplayInquiry display_inquiry() const noexcept;
     // Vim のマーク（ADR 0152 の決定 2）。アクティブな文書のもので、置くのは controller の step_vim
     // （engine の値）と編集の 3 か所（replace・undo・redo）だけ。開いた文書は空。
