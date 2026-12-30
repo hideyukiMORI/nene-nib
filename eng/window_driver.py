@@ -804,10 +804,12 @@ def dismiss_dialog(process, button: int, seconds: float = 2.5) -> bool:
 
 
 def answer_question(process, yes: bool, seconds: float = 2.5) -> bool:
-    """Answer a yes / no MessageBoxW of that process (the grid question of ADR 0140 decision 2).
+    """Answer the grid question of that process (a TaskDialog, ADR 0140 addendum 2026-12-30).
 
     The question is found by its class and process (owned_window) and answered with a posted
-    IDYES or IDNO; the real keyboard is never touched. Returns whether a question came up.
+    IDYES or IDNO; the real keyboard is never touched. Its buttons take no key or mouse for the
+    first half second, but TDM_CLICK_BUTTON answers even then, so the tool does not wait for them.
+    Returns whether a question came up.
     """
     return dismiss_dialog(process, IDYES if yes else IDNO, seconds)
 

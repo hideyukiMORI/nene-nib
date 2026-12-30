@@ -131,7 +131,7 @@ SDK_ABI_BODY_LINES = 6
 
 
 def sdk_abi_signatures(root: Path) -> frozenset[str]:
-    """The one table of COM methods whose parameter count the Windows SDK fixes (CPP-019)."""
+    """The one table of COM methods and callbacks whose parameter count the Windows SDK fixes (CPP-019)."""
     table = json.loads((root / "eng/sdk-abi-signatures.json").read_text(encoding="utf-8"))
     return frozenset(f"{row['interface']}::{row['method']}" for row in table["signatures"])
 

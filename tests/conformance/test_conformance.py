@@ -269,6 +269,27 @@ class SdkAbiChecks(unittest.TestCase):
             with self.subTest(path=path):
                 self.assert_cnf012(source, "allowed only under", path)
 
+    def test_cnf012_callback_in_table_passes(self):
+        source = sdk_abi_source(mark="// SDK-ABI: TASKDIALOGCONFIG::pfCallback", name="pfCallback")
+        self.assertEqual([], self.findings(source, "src/ui/win32/DisplayQuestionBox.cpp"))
+
+    def test_cnf012_callback_not_in_table(self):
+        path = "src/ui/win32/DisplayQuestionBox.cpp"
+        for mark in ["PROPSHEETPAGEW::pfnCallback", "TASKDIALOGCONFIG::pfnCallback",
+                     "DisplayQuestionBox::pfCallback"]:
+            source = sdk_abi_source(mark="// SDK-ABI: " + mark, name=mark.split("::")[1])
+            with self.subTest(mark=mark):
+                self.assert_cnf012(source, "is not in eng/sdk-abi-signatures.json", path)
+                self.assertIn("CNF-003", {f.split(":")[0] for f in self.findings(source, path)})
+
+    def test_cnf012_callback_keeps_the_other_limits(self):
+        mark = "// SDK-ABI: TASKDIALOGCONFIG::pfCallback"
+        self.assert_cnf012(sdk_abi_source(mark=mark, name="pfCallback", body_lines=7),
+                           "body has 7 lines; at most 6")
+        self.assert_cnf012(sdk_abi_source(mark=mark, name="box_event"), "<Class>::pfCallback(")
+        self.assert_cnf012(sdk_abi_source(mark=mark, name="pfCallback"), "allowed only under",
+                           "src/application/Box.cpp")
+
     def test_cnf012_loose_mark_grammar(self):
         for mark in ["// SDK-ABI:  IDWriteTextRenderer::DrawUnderline",
                      "// SDK-ABI: IDWriteTextRenderer::DrawUnderline ",

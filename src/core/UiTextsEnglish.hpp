@@ -424,6 +424,8 @@ inline constexpr UiTextColumn ui_texts_english{{
      "There are unsaved edits from last time. Do you want to restore them?"},
     {UiMessage::dialog_giant_line_question,
      "This file has a very long line with no line breaks. Do you want to open it in grid view?"},
+    {UiMessage::dialog_giant_line_button_grid, "Show as Grid"},
+    {UiMessage::dialog_giant_line_button_text, "Show as Is"},
     {UiMessage::dialog_file_not_found, "The file could not be found."},
     {UiMessage::dialog_file_access_denied, "You do not have permission to open the file."},
     {UiMessage::dialog_file_unreadable, "The file could not be read."},

@@ -369,6 +369,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
     {UiMessage::dialog_save_button_cancel, "取消"},
     {UiMessage::dialog_autosave_restore_question, "上次有未保存的编辑。是否恢复？"},
     {UiMessage::dialog_giant_line_question, "文件中有不含换行符的超长行。是否以网格视图打开？"},
+    {UiMessage::dialog_giant_line_button_grid, "以网格视图显示"},
+    {UiMessage::dialog_giant_line_button_text, "按原样显示"},
     {UiMessage::dialog_file_not_found, "找不到文件。"},
     {UiMessage::dialog_file_access_denied, "没有打开该文件的权限。"},
     {UiMessage::dialog_file_unreadable, "无法读取文件。"},

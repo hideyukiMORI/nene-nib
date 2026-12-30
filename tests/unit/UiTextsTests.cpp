@@ -96,7 +96,8 @@ constexpr const char *message_tally =
     "tab width row 2 #2463, nibrc save 8 #2472, nibrc rewrite 3 #2483, emmet wrap 7 #2473 less 1 "
     "#2509, "
     "the overlapping vim keys 34+1 #2476, refusals 2 #2496, "
-    "typewriter sound 9 #2505, created outside 1 #2251, new file row and question 2 #2538)";
+    "typewriter sound 9 #2505, created outside 1 #2251, new file row and question 2 #2538, "
+    "grid buttons 2 #2553)";
 
 void verify_columns()
 {
@@ -118,7 +119,7 @@ void verify_columns()
                    "every text is non-empty and has the Japanese placeholders");
         }
     }
-    expect(core::ui_message_count == 762, message_tally);
+    expect(core::ui_message_count == 764, message_tally);
     expect(placed == 138,
            "138 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "

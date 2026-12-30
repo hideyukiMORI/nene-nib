@@ -9,6 +9,7 @@
     {"interface": "IFileOperationProgressSink", "method": "PostRenameItem", "parameters": 5, "header": "shobjidl_core.h"},
     {"interface": "IFileOperationProgressSink", "method": "PostMoveItem", "parameters": 6, "header": "shobjidl_core.h"},
     {"interface": "IFileOperationProgressSink", "method": "PostCopyItem", "parameters": 6, "header": "shobjidl_core.h"},
-    {"interface": "IFileOperationProgressSink", "method": "PostNewItem", "parameters": 7, "header": "shobjidl_core.h"}
+    {"interface": "IFileOperationProgressSink", "method": "PostNewItem", "parameters": 7, "header": "shobjidl_core.h"},
+    {"interface": "TASKDIALOGCONFIG", "method": "pfCallback", "parameters": 5, "header": "commctrl.h"}
   ]
 }

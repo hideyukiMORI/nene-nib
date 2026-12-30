@@ -396,6 +396,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::dialog_save_button_cancel, "キャンセル"},
     {UiMessage::dialog_autosave_restore_question, "前回の未保存の編集が残っています。戻しますか。"},
     {UiMessage::dialog_giant_line_question, "改行の無い巨大な行があります。格子表示で開きますか。"},
+    {UiMessage::dialog_giant_line_button_grid, "格子で表示する"},
+    {UiMessage::dialog_giant_line_button_text, "そのまま表示する"},
     {UiMessage::dialog_file_not_found, "ファイルが見つかりませんでした。"},
     {UiMessage::dialog_file_access_denied, "ファイルを開く権限がありません。"},
     {UiMessage::dialog_file_unreadable, "ファイルを読み取れませんでした。"},

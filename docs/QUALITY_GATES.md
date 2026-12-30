@@ -267,13 +267,13 @@ fixture の `settings` は生成物の行の最後の欄に載り、再生が窓
 - 対応する規則: QLT-013
 - 機械強制: **active**（`eng/conformance.py` の `fixture_format_checks`。正例・反例は `tests/conformance` がゲートで回る。正例は oracle の `canonical_fixtures_json` が書いたバイト列をそのまま読ませる）
 
-### CNF-012 — SDK が固定した COM の署名の印
+### CNF-012 — SDK が固定した署名（COM と callback）の印
 
 C++ のソースの `// SDK-ABI:` を含む行ごとに次を確かめ、1 つでも外れたら CNF-012（CPP-019・[ADR 0076](adr/0076-sdk-fixed-com-signatures-are-a-permanent-boundary-rule.md)・Issue #299）。
 
 - 行が `// SDK-ABI: <Interface>::<Method>` ちょうど（行頭から・空白 1 つ・末尾に何も無い）
 - ファイルが `src/ui/win32/` か `src/adapters/win32/` か `tests/ui/` の下（`src/adapters/win32/` は 2026-12-08 に足した・ADR 0076 の追補・#1014）
-- `<Interface>::<Method>` が `eng/sdk-abi-signatures.json` の表にある
+- `<Interface>::<Method>` が `eng/sdk-abi-signatures.json` の表にある（callback は「SDK の構造体::関数ポインタの欄」の名前で載せる。2026-12-30 に `TASKDIALOGCONFIG::pfCallback` を足した・ADR 0076 の追補・#2553）
 - 次の行が `// NOLINTNEXTLINE(readability-function-size)` ちょうど（ほかの check を混ぜない）
 - その次の行で始まる定義が `<Class>::<Method>(` の形で、関数名が印の `Method` と同じ
 - 本体が 6 行以内。定義の `{` の行の次から対応する `}` の行の前までを数え、空行とコメントも 1 行に数える。`{` と `}` の対応は字下げではなく、コメントと文字列を除いた括弧の数で取る

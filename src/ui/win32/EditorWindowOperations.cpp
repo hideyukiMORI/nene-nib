@@ -7,6 +7,7 @@
 #include "PaneSizing.hpp"
 #include "ResizePane.hpp"
 
+#include "AskDisplayForm.hpp"
 #include "AutosaveId.hpp"
 #include "BeginFind.hpp"
 #include "BeginGoToLine.hpp"
@@ -231,21 +232,17 @@ void EditorWindow::finish_display_question(bool question)
     }
 }
 
-// 開いた文書に格子表示を聞く（ADR 0140 の決定 2）。答えは必ず意図で返す: 「はい」は grid、
-// 「いいえ」と問いを出せなかったとき（0）は text。答えが届くまで controller は本文の文字組みを
-// 止めている。その中の send は印が立たないので再入は 1 段で止まる。
+// 開いた文書に格子表示を聞く（ADR 0140 の決定 2 と 2026-12-30 の追補）。答えは必ず意図で返す
+// （箱を出せなかったときは text）。答えが届くまで controller は本文の文字組みを止めている。
+// その中の send は印が立たないので再入は 1 段で止まる。
 // 前後の節目は答えを待つ時間を計測器が開くの値から引くため（#689）。
 void EditorWindow::ask_display()
 {
     timing_.mark(core::Milestone::question_shown);
-    // 格子表示の問いの文言（ADR 0140 の決定 2）は表の 1 行。
-    const std::wstring question =
-        wide_ui_text(core::UiMessage::dialog_giant_line_question, controller_.display_language());
-    const int answer =
-        MessageBoxW(window_, question.c_str(), product_name, MB_YESNO | MB_ICONQUESTION);
+    const core::DisplayForm answer =
+        ask_display_form(window_, product_name, controller_.display_language());
     timing_.mark(core::Milestone::question_answered);
-    send(application::SelectDisplay{answer == IDYES ? core::DisplayForm::grid
-                                                    : core::DisplayForm::text});
+    send(application::SelectDisplay{answer});
 }
 
 // 一覧から頼まれた操作は鍵と同じ run_operation へ。その中の send は operation_request が空なので
