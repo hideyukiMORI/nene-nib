@@ -312,13 +312,13 @@ void verify_wrap_line_ranges()
 }
 
 // 空の行を包んだときにキャレットが入る所（#2509・ADR 0201 の追補 2）:
-// 上流の出力に跳び先が無く、空の 要素が 1
-// つだけなら、その中。書いた跳び先があるとき、空の要素が無いか 2 つ以上のとき、空白を選んで
-// 包んだときは値なし。{省略記法・包む行・入る所を `|` で印した出力}。
+// 上流の出力に跳び先が無いか後ろの空の要素の中なら、最初の空の要素の中（D200・#2551）。跳び先が
+// 手前か属性にあるとき、空の要素が無いとき、空白を選んで包んだときは値なし。{省略記法・包む行・入る所を
+// `|` で印した出力}。
 void verify_blank_line_place()
 {
     using Row = std::tuple<std::string_view, std::string_view, std::string_view>;
-    constexpr std::array<Row, 10> rows{{
+    constexpr std::array<Row, 17> rows{{
         {"div", "", "<div>|</div>"},
         {"ul>li", "", "<ul>\n\t<li>|</li>\n</ul>"},
         {"ul>li*", "", "<ul>|</ul>"},
@@ -327,7 +327,14 @@ void verify_blank_line_place()
         {"p[title]", "", "<p title=\"\"></p>"},
         {"div*2", "", "<div></div>\n<div></div>"},
         {"div{x}", "", "<div>x</div>"},
-        {"p{$#}*2", "", "<p></p>\n<p></p>"},
+        {"p{$#}*2", "", "<p>|</p>\n<p></p>"},
+        {"ul>li{$#}*2", "", "<ul>\n\t<li>|</li>\n\t<li></li>\n</ul>"},
+        {"p*2", "", "<p></p>\n<p></p>"},
+        {"p+p{$#}", "", "<p></p>\n<p></p>"},
+        {"p{$#}+p", "", "<p>|</p>\n<p></p>"},
+        {"p{$#}+img", "", "<p></p>\n<img src=\"\" alt=\"\">"},
+        {"p{$#}+a", "", "<p></p>\n<a href=\"\"></a>"},
+        {"p{$#}*2", "x", "<p>x</p>\n<p>x</p>"},
         {"div", " ", "<div> </div>"},
     }};
     for (const auto &[abbreviation, wrapped, expected] : rows)
@@ -345,7 +352,7 @@ void verify_blank_line_place()
         {
             std::cerr << abbreviation << "\n got: " << got << "\nwant: " << expected << '\n';
         }
-        expect(got == expected, "an empty line's caret has a place in the one empty element");
+        expect(got == expected, "an empty line's caret has a place in the first empty element");
     }
 }
 
