@@ -305,7 +305,8 @@ records in `docs/quality/`.
   `:tabonly` `:tabmove`, `:bnext` `:bprevious` `:bfirst` `:blast` `:bdelete` `:enew` read as tab commands, and
   `Ctrl-^` / `g<Tab>` for the tab used before; `:split` `:vsplit` `:new` `:vnew` `:close`, `Ctrl-W n` and
   `Ctrl-W x` (#2191). *New in 1.5.0*: `:tabedit` `:tabnew` `:split` `:vsplit` `:new` `:vnew` with a name that does
-  not exist yet open an empty document of that name, and `:w` creates the file (#2251). *New in 1.1.0*: resting the pointer on a tab
+  not exist yet open an empty document of that name, and `:w` creates the file (#2251); `:e {name}` offers it as a
+  **New file** row at the end of the palette, and `NeNeNib.exe new.txt` starts with it (#2538). *New in 1.1.0*: resting the pointer on a tab
   shows its full path in a small tip under it after the Windows hover time (a long path is cut in the middle
   with …, and no tip while the window is inactive; decision D98). *New in 1.1.0*: a right-click on a tab
   (also on its ×) opens a menu with Reveal in File Explorer, Copy Path, Copy File Name, Save, Save As, Close Tab,
@@ -339,7 +340,7 @@ records in `docs/quality/`.
   inside the bytes of another. Files in the current folder arrive in the background. Open tabs, bookmarks and
   history entries are not repeated, and hidden, system and known non-text files are excluded. Unknown
   extensions and extensionless names remain available. After 8192 files have been read, a notice stays visible
-  until the palette closes. Vim `:e` / `:edit` opens the same all-files palette; `:b` / `:buffer` and
+  until the palette closes. Vim `:e` / `:edit` opens the same all-files palette (*new in 1.5.0*: with a **New file** row for a name that does not exist yet); `:b` / `:buffer` and
   `:ls` / `:files` / `:buffers` show open tabs. Arguments seed the search (`:b memo` filters tabs); press Enter
   to choose a result. See [ADR 0064](docs/adr/0064-ex-file-commands-open-the-shared-palette.md).
   *New in 1.1.0*: a `:set` line typed with its value in the `:` list (`set so=2`, `set ft=python`) works as on the

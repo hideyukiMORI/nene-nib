@@ -66,7 +66,7 @@ constexpr std::array<core::DisplayLanguage, core::display_language_count> langua
 
 // 表の件数の内訳（足した Issue ごと）。
 constexpr const char *message_tally =
-    "the table has 759 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
+    "the table has 762 messages (T1a 197, T1b 4, the About operation 2 of D90, the "
     "project search mark 1 of #1003, the project search face 8 of #1763, the "
     "easymotion prompt of ADR 0163, the 5 context menu operations 10 of #1051, the finder "
     "preview 4 of #1785, the preview failures 3 more of #1793, the packaged "
@@ -96,7 +96,7 @@ constexpr const char *message_tally =
     "tab width row 2 #2463, nibrc save 8 #2472, nibrc rewrite 3 #2483, emmet wrap 7 #2473 less 1 "
     "#2509, "
     "the overlapping vim keys 34+1 #2476, refusals 2 #2496, "
-    "typewriter sound 9 #2505, created outside 1 #2251)";
+    "typewriter sound 9 #2505, created outside 1 #2251, new file row and question 2 #2538)";
 
 void verify_columns()
 {
@@ -118,9 +118,9 @@ void verify_columns()
                    "every text is non-empty and has the Japanese placeholders");
         }
     }
-    expect(core::ui_message_count == 760, message_tally);
-    expect(placed == 137,
-           "137 messages take placeholders (T1a 26, the search progress 3, the "
+    expect(core::ui_message_count == 762, message_tally);
+    expect(placed == 138,
+           "138 messages take placeholders (T1a 26, the search progress 3, the "
            "preview line 1, the definition count 1, the settings summary 4, "
            "the settings no-match line 1, the link card hints 2 and the language "
            "server start notices 3, the language server rows 2, the language "
@@ -133,7 +133,7 @@ void verify_columns()
            "notices #2202, 15 nibrc problems #2326, 4 set table #2336, the zen line and count 2 "
            "#2322, the completion note 1 #2337, 4 nibrc startup notices #2373, same file 1 #2352, "
            "6 nibrc save notices #2472, 2 nibrc line notices #2483, "
-           "the ignored IME 1 #2476, created outside 1 #2251)");
+           "the ignored IME 1 #2476, created outside 1 #2251, its question 1 #2538)");
 }
 
 // 言語ごとの列を、その言語で読む。
@@ -229,7 +229,7 @@ void verify_japanese_save_and_palette()
                "the Japanese save question is the product text");
     }
     using Origin = core::PaletteOrigin;
-    constexpr std::array<std::pair<Origin, Message>, 7> origins{{
+    constexpr std::array<std::pair<Origin, Message>, 8> origins{{
         {Origin::tab, Message::palette_origin_tab},
         {Origin::bookmarked_tab, Message::palette_origin_bookmarked_tab},
         {Origin::bookmark, Message::label_bookmarks},
@@ -237,6 +237,7 @@ void verify_japanese_save_and_palette()
         {Origin::folder, Message::palette_origin_folder},
         {Origin::document_format, Message::palette_origin_document_format},
         {Origin::project_hit, Message::palette_mark_project},
+        {Origin::new_file, Message::palette_origin_new_file},
     }};
     for (const auto &[origin, message] : origins)
     {

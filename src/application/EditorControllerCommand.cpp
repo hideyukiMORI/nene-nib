@@ -1879,6 +1879,15 @@ void EditorController::run_palette_request(const core::ExPaletteRequest &request
     const bool active = request.scope == core::PaletteScope::tabs && request.query.empty();
     open_palette(core::palette_input_for(core::PaletteQuery{request.scope, request.query}),
                  active ? state_.active_tab() : 0);
+    // `:e {無い名前}` は、候補の後ろにその名前の「新しいファイル」の行を足す（D197・#2538）。
+    if (request.scope != core::PaletteScope::files)
+    {
+        return;
+    }
+    if (const auto fresh = new_file_choice(request.query); fresh.has_value())
+    {
+        extend_palette({fresh.value()});
+    }
 }
 
 // `map` の要求は設定の行を書き換えて v4 へ保存し、表は persist_settings が作り直す（ADR 0176 の

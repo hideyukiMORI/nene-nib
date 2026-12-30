@@ -12,6 +12,7 @@
 #include "ExEvaluationFailure.hpp"
 #include "ExResult.hpp"
 #include "FileBookmarkEdit.hpp"
+#include "FileFailure.hpp"
 #include "FileFolder.hpp"
 #include "FinderPreview.hpp"
 #include "FolderRequest.hpp"
@@ -485,6 +486,52 @@ EditorController::palette_entries(const FileBookmarks &bookmarks,
     return entries;
 }
 
+// 名前は打ったまま（どの綴りでも検索の文字に当たる）、場所は解いた先のフォルダ、確定は解いた経路。
+std::optional<core::CommandChoice> EditorController::new_file_choice(std::string_view typed) const
+{
+    const auto named = core::FilePath::parse(typed);
+    auto label = core::DisplayText::parse(typed);
+    if (!named.has_value() || !label.has_value())
+    {
+        return std::nullopt;
+    }
+    const auto target = ports_.files.resolve(named.value());
+    if (!target || open_tab_of(target.value()).has_value() || !names_new_document(target.value()))
+    {
+        return std::nullopt;
+    }
+    const auto stamp = ports_.files.stamp(target.value());
+    if (stamp.has_value() || stamp.error() != FileFailure::not_found)
+    {
+        return std::nullopt;
+    }
+    return core::CommandChoice{std::move(label).value(),
+                               std::string(target.value().text()),
+                               core::CommandChoiceKind::open,
+                               core::tab_folder_for(target.value()),
+                               core::PaletteOrigin::new_file,
+                               std::nullopt,
+                               {}};
+}
+
+namespace
+{
+// 面の行が指すブックマークの種類。まだ無いファイルの行（#2538）と、ファイルでもフォルダでもない行は
+// 値が無い。
+[[nodiscard]] std::optional<BookmarkPlace> bookmark_place_of(const core::CommandChoice &choice)
+{
+    if (choice.kind == core::CommandChoiceKind::open)
+    {
+        return choice.origin == std::optional{core::PaletteOrigin::new_file}
+                   ? std::nullopt
+                   : std::optional{BookmarkPlace::file};
+    }
+    const bool folder = choice.kind == core::CommandChoiceKind::land &&
+                        choice.origin == std::optional{core::PaletteOrigin::folder_bookmark};
+    return folder ? std::optional{BookmarkPlace::folder} : std::nullopt;
+}
+} // namespace
+
 // 保存済みの文書か、面で選んだファイルかフォルダだけ。設定/Ex/検索の文字列をパスとして解釈
 // しない。フォルダは `*` のフォルダの候補（ADR 0198 の決定 3）。
 std::optional<BookmarkTarget> EditorController::bookmark_target() const
@@ -506,10 +553,8 @@ std::optional<BookmarkTarget> EditorController::bookmark_target() const
     {
         return std::nullopt;
     }
-    const bool folder =
-        choice.value().kind == core::CommandChoiceKind::land &&
-        choice.value().origin == std::optional{core::PaletteOrigin::folder_bookmark};
-    if (choice.value().kind != core::CommandChoiceKind::open && !folder)
+    const auto place = bookmark_place_of(choice.value());
+    if (!place.has_value())
     {
         return std::nullopt;
     }
@@ -518,7 +563,7 @@ std::optional<BookmarkTarget> EditorController::bookmark_target() const
     {
         return std::nullopt;
     }
-    return BookmarkTarget{path.value(), folder ? BookmarkPlace::folder : BookmarkPlace::file};
+    return BookmarkTarget{path.value(), place.value()};
 }
 
 bool EditorController::bookmark_toggle_allowed() const

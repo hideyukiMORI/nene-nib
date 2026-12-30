@@ -87,6 +87,7 @@ void verify_buttons()
         case SaveQuestionText::rendering_lost_question:
         case SaveQuestionText::outside_changed_question:
         case SaveQuestionText::outside_missing_question:
+        case SaveQuestionText::outside_created_question:
         case SaveQuestionText::nibrc_errors_question:
         case SaveQuestionText::nibrc_lost_question:
             return false;
@@ -99,6 +100,9 @@ void verify_buttons()
                std::ranges::all_of(save_buttons(SaveQuestion::changed_outside_closing),
                                    answers_match) &&
                std::ranges::all_of(save_buttons(SaveQuestion::missing_outside), answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::created_outside), answers_match) &&
+               std::ranges::all_of(save_buttons(SaveQuestion::created_outside_closing),
+                                   answers_match) &&
                std::ranges::all_of(save_buttons(SaveQuestion::nibrc_errors), answers_match) &&
                std::ranges::all_of(save_buttons(SaveQuestion::nibrc_errors_lost), answers_match),
            "every button's id answers what its label says");
@@ -162,6 +166,36 @@ void verify_outside_steps()
                save_step(SaveQuestion::rendering_lost, SaveAnswer::reload) ==
                    SaveStep::close_keeping,
            "the closing questions treat the outside answers as cancel");
+}
+
+// まだ書いていない名前で外に先に出来ていた問い（D198・#2538）。文だけが違い、ボタンと一歩は外で
+// 書き換わった問いと同じ。
+void verify_created_outside_question()
+{
+    using nenenib::application::OutsideChange;
+    using nenenib::ui::win32::outside_question_shown;
+    using nenenib::ui::win32::outside_step;
+    using nenenib::ui::win32::OutsideStep;
+    expect(outside_question_shown(OutsideChange::created, false) == SaveQuestion::created_outside &&
+               outside_question_shown(OutsideChange::created, true) ==
+                   SaveQuestion::created_outside_closing,
+           "a file created outside first asks its own question");
+    expect(std::ranges::equal(save_buttons(SaveQuestion::created_outside),
+                              save_buttons(SaveQuestion::changed_outside)) &&
+               std::ranges::equal(save_buttons(SaveQuestion::created_outside_closing),
+                                  save_buttons(SaveQuestion::changed_outside_closing)),
+           "the buttons stay those of the changed file");
+    expect(save_message(SaveQuestion::created_outside) ==
+                   SaveQuestionText::outside_created_question &&
+               save_message(SaveQuestion::created_outside_closing) ==
+                   SaveQuestionText::outside_created_question,
+           "both forms say that the file was created outside");
+    expect(outside_step(SaveQuestion::created_outside, SaveAnswer::reload) == OutsideStep::reload &&
+               outside_step(SaveQuestion::created_outside_closing, SaveAnswer::reload) ==
+                   OutsideStep::stay &&
+               outside_step(SaveQuestion::created_outside, SaveAnswer::save) ==
+                   OutsideStep::overwrite,
+           "the answers lead to the same steps");
 }
 
 // どの形で聞くか（#2166 のレビュー m4）。閉じる確認の中から入った保存の問いに読み直すは出ない
@@ -268,6 +302,7 @@ void verify_save_question()
     verify_outside_buttons();
     verify_outside_steps();
     verify_outside_wiring();
+    verify_created_outside_question();
     verify_nibrc_question();
 }
 } // namespace nenenib::tests::ui

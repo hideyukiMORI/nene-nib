@@ -21,6 +21,8 @@ enum class SaveQuestionText
     // （閉じる確認の中からも同じ文）・外で消えた。
     outside_changed_question,
     outside_missing_question,
+    // まだ書いていない名前で、外に先に同じ名前のファイルが出来ていた（D198・#2538）。
+    outside_created_question,
     save_elsewhere_button,
     overwrite_button,
     reload_button,

@@ -1,7 +1,7 @@
 // 外で書き換わったファイル（ADR 0202・段 1）。保存の前の確かめ（決定 6）と読み直し（決定 5）。
 // 保存の前の確かめは入口の guarded_save の 1 か所。FilePort::stamp を呼ぶ道は、ここのほかに
 // 追補 5（#2251）の 2 つ（分ける前の refused_before_split・木の `a` の agree_created_file）と、
-// すべてのタブを書く道の outside_change_now。
+// すべてのタブを書く道の outside_change_now と、`:e {名前}` の面の new_file_choice（#2538）。
 #include "EditorController.hpp"
 #include "EditorControllerDetail.hpp"
 
@@ -82,7 +82,7 @@ bool EditorController::guarded_first_write(const SaveDocument &intent)
     {
         return true;
     }
-    ask_outside(OutsideChange::changed, intent);
+    ask_outside(OutsideChange::created, intent);
     return false;
 }
 

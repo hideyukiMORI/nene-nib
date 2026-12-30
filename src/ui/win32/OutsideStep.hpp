@@ -27,7 +27,8 @@ enum class OutsideStep
 
 // 答え → 一歩（SaveStep.hpp の save_step の隣の純関数）。discard はこの問いでは出ないので stay、
 // cancel は「キャンセルを押した」と「箱を出せなかった・知らない id」の両方で stay。読み直すは
-// 読み直すのボタンを持つ形（changed_outside）でだけ一歩になる（閉じる確認の中の形は持たない）。
+// 読み直すのボタンを持つ形（changed_outside と
+// created_outside）でだけ一歩になる（閉じる確認の中の形は持たない）。
 [[nodiscard]] constexpr OutsideStep outside_step(SaveQuestion question, SaveAnswer answer) noexcept
 {
     switch (answer)
@@ -37,7 +38,10 @@ enum class OutsideStep
     case SaveAnswer::save_elsewhere:
         return OutsideStep::save_elsewhere;
     case SaveAnswer::reload:
-        return question == SaveQuestion::changed_outside ? OutsideStep::reload : OutsideStep::stay;
+        return question == SaveQuestion::changed_outside ||
+                       question == SaveQuestion::created_outside
+                   ? OutsideStep::reload
+                   : OutsideStep::stay;
     case SaveAnswer::discard:
     case SaveAnswer::cancel:
         return OutsideStep::stay;
@@ -55,6 +59,8 @@ enum class OutsideStep
     {
     case application::OutsideChange::missing:
         return SaveQuestion::missing_outside;
+    case application::OutsideChange::created:
+        return closing ? SaveQuestion::created_outside_closing : SaveQuestion::created_outside;
     case application::OutsideChange::changed:
         return closing ? SaveQuestion::changed_outside_closing : SaveQuestion::changed_outside;
     }

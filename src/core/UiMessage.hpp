@@ -671,6 +671,8 @@ enum class UiMessage : std::uint16_t
     // 補足・root が空・付けた・外した・無いフォルダ（{0} はフォルダ）。操作の名前と説明は
     // 操作の群（operation_quick_fix_description の後ろ）。
     palette_origin_folder_bookmark,
+    // `:e` に渡した、まだ無い名前の候補の補足（#2538・ADR 0064 の 2026-12-29 の追補）。
+    palette_origin_new_file,
     notice_root_bookmark_needs_root,
     notice_folder_bookmark_added,
     notice_folder_bookmark_removed,
@@ -698,6 +700,8 @@ enum class UiMessage : std::uint16_t
     // の変更を捨てる問い・読み直しの 知らせ 3 つ・操作「読み直す」の名前と説明。
     dialog_outside_changed_question,
     dialog_outside_missing_question,
+    // まだ書いていない名前で、外に先に同じ名前のファイルが出来ていた（{0} はファイル名・D198）。
+    dialog_outside_created_question,
     dialog_outside_button_save_elsewhere,
     dialog_outside_button_overwrite,
     dialog_outside_button_reload,

@@ -44,6 +44,10 @@ Right-click a tab (or the × on it) to open the following menu. It is the same i
 
 When you start Nib without specifying a file, the tabs from your last session (saved files only) are restored, with their order, the tab you were viewing, and the caret and scroll positions. For details, see the [Installing and first start](01-install.md) chapter.
 
+### Start with the name of a new file *new in 1.5.0*
+
+Start Nib with the name of a file that does not exist yet, as in `NeNeNib.exe new.txt`, and an empty tab with that name opens. The file is created when you save. If you close the tab without saving, nothing is left behind. If the folder does not exist or the name cannot be used for a file, Nib tells you that it could not open it.
+
 ### Files changed by another app *new in 1.4.0*
 
 If another app changes or deletes a file you have open, Nib asks before it saves (the same for `Ctrl+S`, `:w`, `ZZ` and Save when closing). It never silently overwrites the other changes or silently recreates a deleted file.
@@ -52,6 +56,7 @@ If another app changes or deletes a file you have open, Nib asks before it saves
 |---|---|
 | Changed after you opened it | Save As... (default), Overwrite, Reload the Outside Version, Cancel |
 | Deleted or renamed | Recreate It Where It Was (default), Save As..., Cancel |
+| *new in 1.5.0* Created first, with the same name as your new file that is not saved yet | Save As... (default), Overwrite, Reload the Outside Version, Cancel |
 
 - Reload the Outside Version gives you what the file holds now. `Ctrl+Z` (`u` in Vim mode) brings back your own text from before the reload.
 - When the question comes from Save while closing a tab or the window, Reload the Outside Version is not offered.
@@ -266,7 +271,7 @@ In Vim mode, besides the keys above, you can do the same things with the same co
 | Move between tabs | `gt` / `gT`, `:tabnext` / `:tabprevious` |
 | Open or close a tab | `:tabnew` / `:tabclose` |
 | See the open tabs in a list | `:tabs`, `:ls` / `:files` / `:buffers`, `:b` (type more after it, as in `:b memo`, to narrow the list) |
-| Open the file list | `:e` (the same list as **Files and Tabs**) |
+| Open the file list | `:e` (the same list as **Files and Tabs**). *new in 1.5.0* Give `:e name` the name of a file that does not exist yet, and a **New file** row appears at the end of the list. Choose it to open an empty tab with that name |
 | Search the whole project | `:grep` followed by the text to find |
 | Split, move between, or close panes | `Ctrl+W` `s`, `Ctrl+W` `v`, `Ctrl+W` `w`, `Ctrl+W` `c`, `Ctrl+W` `o`, `:only`, and so on; *new in 1.4.0* `:split [name]`, `:vsplit [name]`, `:new`, `:vnew`, `:close`, `Ctrl+W` `n` (split and open a new tab), `Ctrl+W` `x` (exchange the two panes), `Ctrl+W` `Ctrl+O` `Ctrl+X`; *new in 1.5.0* you can keep `Ctrl` held for the second key (`Ctrl+W` `Ctrl+S` splits, `Ctrl+W` `Ctrl+H` moves, and so on; `Ctrl+W` `Ctrl+C` only cancels) |
 | Start a new file from its name | *new in 1.5.0* Give `:tabedit name`, `:tabnew name`, `:split name`, `:vsplit name`, `:new name`, or `:vnew name` the name of a file that does not exist yet, and an empty tab with that name opens. The file is created when you save with `:w` or `Ctrl+S`. If you close the tab without saving, nothing is left behind. If the folder does not exist or the name cannot be used for a file, Nib tells you instead of opening it |

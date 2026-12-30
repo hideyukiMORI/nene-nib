@@ -398,6 +398,11 @@ CommandPalette CommandPalette::with_fonts(FontFamilies fonts) const
     return filtered(input_.with_fonts(std::move(fonts)), visible_, mode_, entries_);
 }
 
+bool CommandPalette::lists_only_new_file() const
+{
+    return count() == 1 && row(0).origin == std::optional{PaletteOrigin::new_file};
+}
+
 CommandPalette CommandPalette::extended(const std::vector<CommandChoice> &more) const
 {
     if (more.empty())
@@ -408,8 +413,10 @@ CommandPalette CommandPalette::extended(const std::vector<CommandChoice> &more) 
     grown->reserve(entries_->size() + more.size());
     grown->insert(grown->end(), entries_->begin(), entries_->end());
     grown->insert(grown->end(), more.begin(), more.end());
-    const auto kept = std::visit([this](const auto &result)
-                                 { return entry_position(result, selected_); }, *result_);
+    const auto kept = lists_only_new_file()
+                          ? std::nullopt
+                          : std::visit([this](const auto &result)
+                                       { return entry_position(result, selected_); }, *result_);
     const CommandPalette next = filtered(input_, visible_, mode_, std::move(grown));
     const auto index =
         std::visit([this, kept](const auto &result)

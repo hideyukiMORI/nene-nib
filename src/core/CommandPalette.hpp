@@ -67,7 +67,8 @@ class CommandPalette final
     [[nodiscard]] CommandPalette with_fonts(FontFamilies fonts) const;
     // 候補の列の後ろへ more を足した面（ADR 0062 の決定 16）。前の列の順と位置は変えず、結果は
     // filtered の 1 本で作り直す。選択は伸ばす前に選んでいた候補と同じ候補（列の中の位置で探す）、
-    // 伸ばす前の結果が空なら先頭、設定のコマンド（commands）は番号のまま。入力は変えない。
+    // 伸ばす前の結果が空か「新しいファイル」の行だけなら先頭（#2538）、設定のコマンド（commands）は
+    // 番号のまま。入力は変えない。
     // more が空なら同じ面を返す。新しい生の候補は一度防御コピーする（ADR 0091）。
     [[nodiscard]] CommandPalette extended(const std::vector<CommandChoice> &more) const;
     // 候補の列から出どころが origin の候補を外した面（ADR 0167 の決定 1・全文検索の検索語が変わった
@@ -101,6 +102,9 @@ class CommandPalette final
     [[nodiscard]] CommandPalette moved(CommandEdit direction) const;
     // 1 画面ぶん（visible 行）・先頭・末尾は端で止まる。
     [[nodiscard]] CommandPalette paged(CommandEdit direction) const;
+    // 結果が「新しいファイル」の行 1 つだけか。使う人が選んだ行ではないので、後から届いた候補に
+    // 選択を譲る（ADR 0064 の 2026-12-29 の追補の決定 4）。
+    [[nodiscard]] bool lists_only_new_file() const;
     // 結果の index 番目（範囲の中であること）。
     [[nodiscard]] const CommandChoice &row(std::size_t index) const;
     CommandLine input_;

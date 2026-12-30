@@ -2,7 +2,11 @@
 // 2026-12-28 の追補）。開く形と報せは Vim 9.1 の実測（`"new.txt" [New]`・`&modified` =
 // 0・ディスクに 出来ない）。開くときに断る名前と、外で先に出来ていたときの箱は Vim との意図した差。
 #include "Appearance.hpp"
+#include "CancelCommand.hpp"
 #include "CloseTab.hpp"
+#include "CommandChoice.hpp"
+#include "CommandPaletteView.hpp"
+#include "CommandText.hpp"
 #include "DiskState.hpp"
 #include "Document.hpp"
 #include "EditMode.hpp"
@@ -23,26 +27,33 @@
 #include "IndentGuides.hpp"
 #include "InsertText.hpp"
 #include "NewTab.hpp"
+#include "OpenCommandPalette.hpp"
 #include "OpenCustomization.hpp"
 #include "OpenDocument.hpp"
 #include "OutsideChange.hpp"
 #include "OutsideQuestion.hpp"
+#include "PaletteOrigin.hpp"
 #include "PinTab.hpp"
 #include "ReloadDocument.hpp"
 #include "SaveDocument.hpp"
 #include "SaveGuard.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
+#include "ScriptedDocumentReads.hpp"
+#include "ScriptedFiles.hpp"
+#include "ScriptedSession.hpp"
 #include "Session.hpp"
 #include "SessionEnd.hpp"
 #include "SessionTab.hpp"
 #include "SettleRecentTab.hpp"
 #include "SplitLayout.hpp"
+#include "SubmitCommand.hpp"
 #include "SwitchTab.hpp"
 #include "TabStep.hpp"
 #include "TestSupport.hpp"
 #include "TextBuffer.hpp"
 #include "TextEncoding.hpp"
+#include "ToggleBookmark.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
@@ -54,6 +65,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace nenenib::tests
 {
@@ -182,7 +194,7 @@ void verify_refused_names()
     }
 }
 
-// ほかの入口は今のまま: Ctrl+O・起動引数・ドロップの OpenDocument は失敗の箱。読めない在る
+// ほかの入口は今のまま: Ctrl+O・ドロップの OpenDocument は失敗の箱（起動引数は下）。読めない在る
 // ファイルは空の文書にしない。
 void verify_other_ways_unchanged()
 {
@@ -314,11 +326,11 @@ void verify_created_outside()
         create_outside(editing, std::string(body));
         static_cast<void>(run_ex(controller, "w"));
         expect(editing.files().writes() == 0 &&
-                   question_of(editing) == std::optional{app::OutsideChange::changed},
+                   question_of(editing) == std::optional{app::OutsideChange::created},
                ":w stops when the file appeared outside");
         applied(controller, app::SaveDocument{path_of(new_path), core::TextEncoding::utf8});
         expect(editing.files().writes() == 0 &&
-                   question_of(editing) == std::optional{app::OutsideChange::changed},
+                   question_of(editing) == std::optional{app::OutsideChange::created},
                "Ctrl+S stops with the same question");
         static_cast<void>(run_ex(controller, "w!"));
         expect(editing.files().writes() == 1 &&
@@ -401,7 +413,7 @@ void verify_customization_template()
     editing.files().hold_stamp(std::string(path.text()), outside_stamp);
     applied(editing.controller(), app::SaveDocument{path, core::TextEncoding::utf8});
     expect(editing.files().writes() == 0 &&
-               question_of(editing) == std::optional{app::OutsideChange::changed},
+               question_of(editing) == std::optional{app::OutsideChange::created},
            "saving the template stops when a .nibrc appeared outside");
     editing.files().hold_stamp(std::string(path.text()),
                                std::unexpected(app::FileFailure::not_found));
@@ -604,11 +616,197 @@ void verify_closing_asks()
                                                    path_of(new_path), core::TextEncoding::utf8})
                                              : run_ex(controller, std::string(command));
         expect(editing.files().writes() == 0 &&
-                   question_of(editing) == std::optional{app::OutsideChange::changed} &&
+                   question_of(editing) == std::optional{app::OutsideChange::created} &&
                    stopped.tabs.size() == 2 && !stopped.close_request.has_value() &&
                    stopped.document.save_state == core::SaveState::modified,
                "saving to close stops with the question and keeps the tab");
     }
+}
+
+// 面の最後の行の出どころ。
+[[nodiscard]] std::optional<core::PaletteOrigin> last_origin(const app::EditorFrame &frame)
+{
+    return frame.command_palette.has_value() && !frame.command_palette.value().rows.empty()
+               ? frame.command_palette.value().rows.back().origin
+               : std::nullopt;
+}
+
+// 選んでいる行の出どころ（窓の先頭は 0 の形だけで使う）。
+[[nodiscard]] std::optional<core::PaletteOrigin> selected_origin(const app::EditorFrame &frame)
+{
+    if (!frame.command_palette.has_value())
+    {
+        return std::nullopt;
+    }
+    const auto &shown = frame.command_palette.value();
+    return shown.selected < shown.rows.size() ? shown.rows.at(shown.selected).origin : std::nullopt;
+}
+
+[[nodiscard]] std::size_t listed_total(const app::EditorFrame &frame)
+{
+    return frame.command_palette.has_value() ? frame.command_palette.value().total : 0;
+}
+
+// 段 2（D197・#2538）: `:e {無い名前}` の面に「新しいファイル」の行。Enter でその名前の空の文書。
+void verify_edit_lists_new_file()
+{
+    Editing editing;
+    prepare(editing);
+    auto &controller = editing.controller();
+    const auto stamps = editing.files().stamp_checks();
+    const auto listed = run_ex(controller, "e C:\\work\\new.txt");
+    expect(listed_total(listed) == 1 && listed.tabs.size() == 1 &&
+               last_origin(listed) == std::optional{core::PaletteOrigin::new_file} &&
+               editing.files().stamp_checks() == stamps + 1 && editing.files().writes() == 0 &&
+               editing.previews().touches() == 0,
+           ":e with a missing name lists one new file row and opens nothing yet");
+    const auto opened = controller.apply_frame(app::SubmitCommand{});
+    expect(shows_new(opened) && opened.tabs.size() == 2 && notice(opened) == new_notice &&
+               !opened.command_palette.has_value() && editing.files().writes() == 0,
+           "choosing the row opens an empty document of that name");
+    applied(controller, app::SwitchTab{0});
+    const auto again = run_ex(controller, "e C:\\work\\new.txt");
+    expect(listed_total(again) == 1 &&
+               last_origin(again) == std::optional{core::PaletteOrigin::tab},
+           "a name that has a tab lists the tab, not a new file");
+}
+
+// 行は候補の後ろ。打ち足すと絞り込みの文字として照合し、ファイルには触れない。
+void verify_edit_new_file_place()
+{
+    Editing editing;
+    prepare(editing);
+    editing.history().serve(app::FileHistory{{path_of("D:\\old\\new.txt")}});
+    auto &controller = editing.controller();
+    const auto listed = run_ex(controller, "e C:\\work\\new.txt");
+    applied(controller, app::CancelCommand{});
+    expect(listed_total(listed) == 1, "the full path matches only the new file");
+    editing.files().resolve_to(path_of(new_path));
+    const auto named = run_ex(controller, "e new.txt");
+    expect(listed_total(named) == 2 &&
+               selected_origin(named) == std::optional{core::PaletteOrigin::history} &&
+               last_origin(named) == std::optional{core::PaletteOrigin::new_file},
+           "the row follows the other hits and the first hit stays selected");
+    const auto stamps = editing.files().stamp_checks();
+    const auto folders = editing.files().folder_checks();
+    const auto typed = controller.apply_frame(app::CommandText{"x"});
+    expect(listed_total(typed) == 0 && editing.files().stamp_checks() == stamps &&
+               editing.files().folder_checks() == folders,
+           "typing on filters the row like any other and touches no file");
+}
+
+// 行を出さない形: 在るファイル・分からない（読めない）・親が無い・使えない名前・フォルダ・引数
+// なし・タブの一覧。Ctrl+P を打って開いた面も今のまま。
+void verify_edit_without_new_file()
+{
+    for (const std::string_view command :
+         {"e C:\\work\\a.txt", "e C:\\work\\unknown.txt", "e C:\\gone\\new.txt",
+          "e C:\\work\\a<b.txt", "e C:\\work\\sub", "e", "b C:\\work\\new.txt"})
+    {
+        Editing editing;
+        prepare(editing);
+        editing.files().hold_folder("C:\\work\\sub");
+        editing.files().hold_stamp("C:\\gone\\new.txt",
+                                   std::unexpected(app::FileFailure::not_found));
+        editing.files().hold_stamp("C:\\work\\a<b.txt",
+                                   std::unexpected(app::FileFailure::not_found));
+        const auto frame = run_ex(editing.controller(), std::string(command));
+        expect(frame.command_palette.has_value() &&
+                   last_origin(frame) != std::optional{core::PaletteOrigin::new_file},
+               "a name that exists or cannot be written has no new file row");
+    }
+    Editing present;
+    prepare(present);
+    present.files().hold_stamp(std::string(new_path), outside_stamp);
+    expect(listed_total(run_ex(present.controller(), "e C:\\work\\new.txt")) == 0,
+           "a file that exists has no new file row");
+    Editing typed;
+    prepare(typed);
+    applied(typed.controller(), app::OpenCommandPalette{});
+    const auto searched = typed.controller().apply_frame(app::CommandText{"C:\\work\\new.txt"});
+    expect(listed_total(searched) == 0, "the search typed in Ctrl+P is not a file to create");
+}
+
+// 行の上のブックマークは断る（無いファイルを登録しない）。選ぶ前に外で出来ていたら読む。
+void verify_edit_new_file_row_edges()
+{
+    Editing editing;
+    prepare(editing);
+    auto &controller = editing.controller();
+    static_cast<void>(run_ex(controller, "e C:\\work\\new.txt"));
+    const auto refused = controller.apply_frame(app::ToggleBookmark{});
+    expect(editing.bookmarks().writes() == 0 && notice(refused) != "none",
+           "a file that does not exist yet cannot be bookmarked");
+    create_outside(editing, "theirs");
+    const auto opened = controller.apply_frame(app::SubmitCommand{});
+    expect(vim_body(opened) == "theirs" && active_disk(editing) == app::DiskState::agreed,
+           "a file created before Enter is read like any other");
+}
+
+// 起動引数で controller を作る。C:\\work は在り、a.txt のほかは無い。
+[[nodiscard]] std::vector<app::OpenDocument>
+arguments_of(const std::vector<std::string_view> &names)
+{
+    std::vector<app::OpenDocument> documents;
+    documents.reserve(names.size());
+    for (const std::string_view name : names)
+    {
+        documents.push_back(app::OpenDocument{path_of(name)});
+    }
+    return documents;
+}
+
+void prepare_start(ScriptedFiles &files, ScriptedDocumentReads & /*reads*/)
+{
+    files.hold_at("C:\\work\\a.txt", Bytes{"a"});
+    files.hold_at("C:\\work\\b.txt", Bytes{"b"});
+    files.hold_at("C:\\work\\denied.txt", std::unexpected(app::FileFailure::access_denied));
+    files.hold_folder("C:\\work");
+}
+
+// 段 3（D197・#2538）: 起動引数の無い名前は聞かずに空の文書。在る物は今までどおり。
+void verify_start_with_new_file()
+{
+    Editing one(SessionReading{}, arguments_of({new_path}), prepare_start);
+    const auto alone = one.controller().frame();
+    expect(shows_new(alone) && alone.tabs.size() == 1 && notice(alone) == new_notice &&
+               one.files().writes() == 0 && one.files().stamp_checks() == 0 &&
+               one.files().folder_checks() == 1,
+           "a missing argument starts with an empty document of that name");
+    Editing mixed(
+        SessionReading{},
+        arguments_of({"C:\\work\\a.txt", new_path, "C:\\work\\b.txt", "C:\\work\\last.txt"}),
+        prepare_start);
+    const auto all = mixed.controller().frame();
+    expect(all.tabs.size() == 4 && all.active_tab == 3 && all.tabs.at(0).title.text() == "a.txt" &&
+               all.tabs.at(1).title.text() == "new.txt" &&
+               all.tabs.at(1).disk == app::DiskState::unwritten &&
+               all.tabs.at(2).title.text() == "b.txt" &&
+               all.tabs.at(3).title.text() == "last.txt" &&
+               !all.document.last_failure.has_value() && mixed.files().folder_checks() == 2,
+           "each missing argument gets its own empty document in the order given");
+}
+
+// 見つからない以外の失敗と、書けない名前は今までどおり失敗の箱。起動の後の OpenDocument も同じ。
+void verify_start_failures()
+{
+    for (const auto &[name, failure] :
+         {std::pair{std::string_view{"C:\\work\\denied.txt"}, app::FileFailure::access_denied},
+          std::pair{std::string_view{"C:\\gone\\new.txt"}, app::FileFailure::not_found},
+          std::pair{std::string_view{"C:\\work\\a<b.txt"}, app::FileFailure::not_found}})
+    {
+        Editing editing(SessionReading{}, arguments_of({name}), prepare_start);
+        const auto frame = editing.controller().frame();
+        expect(frame.tabs.size() == 1 && !frame.document.path.has_value() &&
+                   frame.document.last_failure == std::optional{failure},
+               "an argument that cannot become a new document still fails with the dialog");
+    }
+    Editing started(SessionReading{}, arguments_of({"C:\\work\\a.txt"}), prepare_start);
+    applied(started.controller(), app::OpenDocument{path_of(new_path)});
+    const auto later = started.controller().frame();
+    expect(later.tabs.size() == 1 &&
+               later.document.last_failure == std::optional{app::FileFailure::not_found},
+           "opening a missing file after the start is still a failure");
 }
 } // namespace
 
@@ -634,5 +832,11 @@ void verify_unwritten_document_contracts()
     verify_switching_reads_nothing();
     verify_split_opens_existing();
     verify_closing_asks();
+    verify_edit_lists_new_file();
+    verify_edit_new_file_place();
+    verify_edit_without_new_file();
+    verify_edit_new_file_row_edges();
+    verify_start_with_new_file();
+    verify_start_failures();
 }
 } // namespace nenenib::tests

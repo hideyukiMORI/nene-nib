@@ -707,6 +707,7 @@ inline constexpr UiTextColumn ui_texts_japanese{{
     {UiMessage::palette_mark_marks, "マーク"},
     {UiMessage::notice_mark_deleted, "マーク {0} を消しました"},
     {UiMessage::palette_origin_folder_bookmark, "フォルダ"},
+    {UiMessage::palette_origin_new_file, "新しいファイル"},
     {UiMessage::notice_root_bookmark_needs_root,
      "ルートのフォルダがありません。:set root= で決めてください"},
     {UiMessage::notice_folder_bookmark_added, "フォルダをブックマークに追加しました"},
@@ -727,6 +728,9 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "「{0}」は、開いた後に外で書き換えられています。\n保存すると、外の変更は失われます。"},
     {UiMessage::dialog_outside_missing_question,
      "「{0}」は、外で消されたか、名前が変わりました。\nどこに保存するかを選んでください。"},
+    {UiMessage::dialog_outside_created_question,
+     "「{0}」と同じ名前のファイルが、外で作られています。\n保存すると、"
+     "そのファイルの中身は失われます。"},
     {UiMessage::dialog_outside_button_save_elsewhere, "別の名前で保存(&A)..."},
     {UiMessage::dialog_outside_button_overwrite, "上書きして保存(&O)"},
     {UiMessage::dialog_outside_button_reload, "外の版を読み直す(&R)"},

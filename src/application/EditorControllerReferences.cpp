@@ -701,6 +701,7 @@ EditorController::listed_references_of(core::PaletteOrigin origin) const noexcep
     case core::PaletteOrigin::jump_line:
     case core::PaletteOrigin::change_line:
     case core::PaletteOrigin::message_line:
+    case core::PaletteOrigin::new_file:
         return nullptr;
     }
     std::unreachable();
@@ -750,6 +751,7 @@ void EditorController::land_palette_choice(const core::CommandChoice &choice)
     case core::PaletteOrigin::folder:
     case core::PaletteOrigin::document_format:
     case core::PaletteOrigin::project_hit:
+    case core::PaletteOrigin::new_file:
         return;
     }
 }

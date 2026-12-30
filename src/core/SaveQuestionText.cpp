@@ -27,6 +27,8 @@ namespace
         return UiMessage::dialog_outside_changed_question;
     case SaveQuestionText::outside_missing_question:
         return UiMessage::dialog_outside_missing_question;
+    case SaveQuestionText::outside_created_question:
+        return UiMessage::dialog_outside_created_question;
     case SaveQuestionText::save_elsewhere_button:
         return UiMessage::dialog_outside_button_save_elsewhere;
     case SaveQuestionText::overwrite_button:

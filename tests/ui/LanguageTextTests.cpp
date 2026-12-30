@@ -437,7 +437,7 @@ void verify_palette_notes_at(const Pen &pen, const Pen &bold, const core::Palett
                                   core::PaletteOrigin::reference, core::PaletteOrigin::symbol,
                                   core::PaletteOrigin::mark, core::PaletteOrigin::register_line,
                                   core::PaletteOrigin::jump_line, core::PaletteOrigin::change_line,
-                                  core::PaletteOrigin::message_line})
+                                  core::PaletteOrigin::message_line, core::PaletteOrigin::new_file})
         {
             expect_fits_in(pen, note, Said{language, core::palette_origin_label(origin, language)},
                            "the palette row note fits its 112 DIP frame");
