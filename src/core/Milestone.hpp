@@ -16,7 +16,7 @@ namespace nenenib::core
 // （ADR 0138 の決定 2）。
 // device_adopted は最初の frame を WARP で子窓に出した後、本窓に本物の device で同じ frame を
 // 出し終えた所（ADR 0132 の決定 3）。input_received と同じく起動の正典順の外。
-// question_shown と question_answered は表示形式の問い（ADR 0140 の決定 2）の MessageBoxW の
+// question_shown と question_answered は表示形式の問い（ADR 0140 の決定 2）の箱の
 // 直前と返った直後。計測器は開くの値からこの間（答えを待つ時間）を引く（#689）。
 // frame_built と frame_drawn は打鍵の道の input_received -> frame_presented の間の段（#844）。
 // frame_built は窓が controller の frame を作り終えた直後（描く前）、frame_drawn は

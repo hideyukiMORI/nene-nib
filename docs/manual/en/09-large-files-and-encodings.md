@@ -33,9 +33,10 @@ Some files have a single line of more than 16,384 characters with no line breaks
 
 | Answer | What happens |
 |---|---|
-| **Yes** | The file opens in grid view. Grid view arranges characters in cells of equal width and uses a monospaced font. Long lines also wrap at the window width. `grid` appears on the right side of the status bar. |
-| **No** | The file opens in the normal view. Only the long lines are not wrapped, and a mark appears next to their line numbers. Only the area around the caret is laid out and displayed, so even long lines do not slow things down. |
+| **Show as Grid** | The file opens in grid view. Grid view arranges characters in cells of equal width and uses a monospaced font. Long lines also wrap at the window width. `grid` appears on the right side of the status bar. |
+| **Show as Is** | The file opens in the normal view. Only the long lines are not wrapped, and a mark appears next to their line numbers. Only the area around the caret is laid out and displayed, so even long lines do not slow things down. |
 
+- For about half a second after the question appears, the buttons cannot be pressed, so keys you are still typing do not answer it. After that, answer with the mouse, or with the arrow keys and `Enter`.
 - You are asked only once for each document.
 - To change the view after opening the file, press `Ctrl+P`, type `:`, and choose `set display=grid` (grid view) or `set display=text` (normal view). In Vim mode, you can also type a command such as `:set display=grid` in NORMAL.
 - You can use grid view for documents without long lines too. It is useful when you want to see characters lined up at the same width.

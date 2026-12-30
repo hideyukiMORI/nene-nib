@@ -59,3 +59,10 @@ Windows SDK が決めた COM の署名を実装する。引数の数は `MapChar
 - **理由**: CPP-019 の根拠は「SDK が固定した COM の署名は割れない」で、COM を書いてよい場所は `src/ui/win32/` と `src/adapters/win32/` の 2 つ（ARC-007）。決定 4 で置き場を `src/ui/win32/` と `tests/ui/` に限ったのは、その時 COM の受け口（SDK が呼ぶ側の interface の実装）がそこにしか無かったから。ADR 0204 のごみ箱へ送る道は、完全に消すことを断るために `IFileOperationProgressSink` を adapters で実装する。そのうち `PostRenameItem`（5）・`PostMoveItem`（6）・`PostCopyItem`（6）・`PostNewItem`（7）は引数の上限 4 を超える。設計席の裁定（2026-12-08・案 A）。hide の了承 2026-12-08（設計席の裁定を伝え、『許可』）。
 - **表に足した行**: 上の 4 つだけ（`shobjidl_core.h`）。引数が 4 以下のメソッドは載せない。
 - **緩めていない事**: 表に在る署名だけ・次の行の抑制がちょうど 1 check・定義の関数名・本体 6 行の検査は変えていない。`src/core/`・`src/application/`・`src/adapters/` の直下・`tests/adapters/`・`tests/unit/` の印は今も拒む（`tests/conformance` の `test_cnf012_other_places_still_refused`）。`src/adapters/win32/` でも表に無い署名は拒む（`test_cnf012_adapters_win32_method_not_in_table`）。`.clang-tidy` は変えていない（QLT-010）。
+
+## 追補（2026-12-30・#2553）: 対象を「SDK が固定した署名（COM と callback）」へ広げる
+
+- **広げた範囲**: CPP-019 の対象に、SDK が関数ポインタの型で決めた callback を足す。表 `eng/sdk-abi-signatures.json` に足した行は `TASKDIALOGCONFIG::pfCallback`（`PFTASKDIALOGCALLBACK`・5 引数・`commctrl.h`）の 1 つだけ。hide の了承 2026-12-30（施主決定 D205）。
+- **理由**: 「SDK が決めた署名は減らせない」は callback でも同じで、期限つきの例外（waiver）にしない理由も上の文脈のまま。きっかけは「格子で表示しますか」の箱（ADR 0140 の同日の追補）で、箱が出た直後にボタンを無効にする合図は TaskDialog の callback でしか受けられない。持ち主の窓への posted message とタイマーで代える形は、post が箱の見える前に配られて箱を見つけられなかった（実測）。
+- **書き方**: 印は今までと同じ 2 行。`<Interface>` に関数ポインタを持つ SDK の構造体、`<Method>` に欄の名前を書き、受ける関数は欄と同じ名前の静的メンバにする。無名の lambda や別の名前の関数で受けない。
+- **緩めていない事**: 検査のコード（`eng/conformance.py` の `sdk_abi_mark_problem`）と `.clang-tidy` は変えていない。表に無い callback・本体 7 行以上・欄と違う関数名・ほかの置き場は今も CNF-012 が落とし、抑制は CNF-003 が落とす（`tests/conformance` の `test_cnf012_callback_*`）。引数が 4 以下の callback（窓の手続き・`WNDENUMPROC` など）は印が要らず、表に載せない。

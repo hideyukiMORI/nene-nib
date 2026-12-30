@@ -364,6 +364,9 @@ enum class UiMessage : std::uint16_t
     dialog_save_button_cancel,
     dialog_autosave_restore_question,
     dialog_giant_line_question,
+    // 格子表示の問いの 2 つのボタン（D204・#2553）。アクセスキーの `&` を付けない。
+    dialog_giant_line_button_grid,
+    dialog_giant_line_button_text,
     dialog_file_not_found,
     dialog_file_access_denied,
     dialog_file_unreadable,

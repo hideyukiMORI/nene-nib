@@ -71,6 +71,8 @@ void verify_substitute_confirm_paint();
 void verify_minimap_paint();
 void verify_minimap_presses();
 void verify_save_question();
+// DisplayQuestionTests.cpp（#2553・D204・格子の問いの箱が答えを受け始める時）
+void verify_display_question();
 // 閉じる確認がどの問いをどの順で出すか（#2472・ClosingConfirm.hpp）。
 void verify_closing_confirm();
 // Vim モードの仮想キー → 特別な鍵の表（#1325・Delete は `<Del>`）。
