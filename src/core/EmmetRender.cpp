@@ -411,6 +411,26 @@ void write_children(EmmetOutput &out, const EmmetNode &node)
     }
 }
 
+// 包む文字を置いても空だった要素を数え、最初の中の位置を残す（#2509・#2551）。
+void note_blank(EmmetOutput &out)
+{
+    if (out.blanks++ == 0)
+    {
+        out.blank_at = out.text.size();
+    }
+}
+
+// 空の要素の中は跳び先。`body` だけは中に空の行を置く（output.formatForce）。
+void write_hollow(EmmetOutput &out, bool lined)
+{
+    write_inner(out, lined,
+                [&out]
+                {
+                    out.hollow_at = out.hollow_at.value_or(out.text.size());
+                    write_value(out, "${0}");
+                });
+}
+
 // 子を、文字の最初の跳び先の所に書く（`p{a ${1} b}>b`・上流の pushSnippet）。跳び先の仮の値は書かな
 // い。子が行を変えたら、跳び先の後ろの字の頭の空白を落とす。文字に跳び先が無いか子が無ければ、何も
 // 書かずに偽。
@@ -445,8 +465,7 @@ void write_contents(EmmetOutput &out, const EmmetNode &node)
         const std::string_view text = node.text.value();
         if (text.empty() && node.children.empty())
         {
-            ++out.blanks;
-            out.blank_at = out.text.size();
+            note_blank(out);
         }
         write_inner(out, has_newline(text) || starts_with_block_tag(text),
                     [&out, text] { write_value(out, text); });
@@ -454,8 +473,7 @@ void write_contents(EmmetOutput &out, const EmmetNode &node)
     write_children(out, node);
     if (!node.text.has_value() && node.children.empty())
     {
-        // 空の要素の中は跳び先。`body` だけは中に空の行を置く（output.formatForce）。
-        write_inner(out, node.name == "body", [&out] { write_value(out, "${0}"); });
+        write_hollow(out, node.name == "body");
     }
 }
 
@@ -572,10 +590,14 @@ std::size_t floor_of(const EmmetNode &node) noexcept
 }
 
 // 空の行を包んだときにキャレットが入る所（EmmetExpansion の blank・#2509・ADR 0201 の追補 2）。
+// 最初の空の要素の中（D200・#2551）。跳び先が後ろの空の要素の中なら手前へ、属性などの跳び先は残す。
 [[nodiscard]] std::optional<std::size_t> blank_place(const EmmetOutput &out)
 {
     const auto wrapped = out.request.wrapped;
-    return out.blanks == 1 && wrapped.size() == 1 && wrapped.front().empty()
+    const bool jumps = out.jump_index != std::numeric_limits<std::size_t>::max();
+    const bool earlier =
+        !jumps || (out.hollow_at == out.jump_begin && out.blank_at < out.jump_begin);
+    return out.blanks > 0 && earlier && wrapped.size() == 1 && wrapped.front().empty()
                ? std::optional{out.blank_at}
                : std::nullopt;
 }
@@ -625,7 +647,8 @@ std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root
                     std::vector<LspSnippetStop>{},
                     false,
                     0,
-                    0};
+                    0,
+                    std::nullopt};
     const Siblings items{root.children};
     for (std::size_t index = 0; index < items.size(); ++index)
     {
@@ -641,6 +664,7 @@ std::expected<EmmetExpansion, EmmetFailure> emmet_rendered(const EmmetNode &root
         return EmmetExpansion{out.text, out.text.size(), out.text.size(), std::move(stops),
                               blank_place(out)};
     }
-    return EmmetExpansion{out.text, out.jump_begin, out.jump_end, std::move(stops)};
+    return EmmetExpansion{out.text, out.jump_begin, out.jump_end, std::move(stops),
+                          blank_place(out)};
 }
 } // namespace nenenib::core

@@ -327,11 +327,18 @@ void verify_line_without_content()
 void verify_caret_after_blank_line()
 {
     using Row = std::tuple<std::string_view, std::string_view, std::string_view>;
-    constexpr std::array<Row, 4> rows{{
+    constexpr std::array<Row, 11> rows{{
         {"\n", "div", "<div>x</div>\n"},
         {"\t\n", "div", "\t<div>x</div>\n"},
         {"\t\n", "ul>li", "\t<ul>\n\t\t<li>x</li>\n\t</ul>\n"},
         {"one\n", "div", "<div>one</div>x\n"},
+        {"\n", "p{$#}+p", "<p>x</p>\n<p></p>\n"},
+        {"\n", "p*2", "<p>x</p>\n<p></p>\n"},
+        {"\t\n", "p*2", "\t<p>x</p>\n\t<p></p>\n"},
+        {"\n", "ul>li*2", "<ul>\n\t<li>x</li>\n\t<li></li>\n</ul>\n"},
+        {"\n", "p{$#}*2", "<p>x</p>\n<p></p>\n"},
+        {"\t\n", "p{$#}*2", "\t<p>x</p>\n\t<p></p>\n"},
+        {"\n", "ul>li{$#}*2", "<ul>\n\t<li>x</li>\n\t<li></li>\n</ul>\n"},
     }};
     for (const auto &[body, abbreviation, expected] : rows)
     {
@@ -355,6 +362,28 @@ void verify_caret_after_blank_line()
         expect(saved(editing) == "\t<div>x</div>\n", "Vim types between the empty tags");
         vim_replay(controller, "uu");
         expect(saved(editing) == "\t\n", "undo brings the blank line back");
+    }
+}
+
+// 空の要素が 2 つできる形（#2551）も、包みは通常モードの Ctrl+Z と Vim の `u` の 1 回で戻る。
+void verify_undo_after_blank_wrap()
+{
+    for (const auto mode : {core::EditMode::ordinary, core::EditMode::vim})
+    {
+        Editing editing;
+        open_at(editing, html_path, "\t\n");
+        auto &controller = editing.controller();
+        applied(controller, app::SelectEditMode{mode});
+        wrap(editing, "p{$#}*2");
+        if (mode == core::EditMode::vim)
+        {
+            vim_replay(controller, "u");
+        }
+        else
+        {
+            applied(controller, app::HistoryAction{core::HistoryDirection::undo});
+        }
+        expect(saved(editing) == "\t\n", "one undo takes both empty elements back");
     }
 }
 
@@ -446,6 +475,7 @@ void verify_emmet_wrap_command()
     verify_line_wraps();
     verify_line_without_content();
     verify_caret_after_blank_line();
+    verify_undo_after_blank_wrap();
     verify_vim_line_wraps();
     verify_caret_after_wrap();
     verify_nothing_changes();
