@@ -576,6 +576,17 @@ void verify_quit_leaves_full()
     expect(controller.preview_placement() == PreviewPlacement::off &&
                only.layout == core::SplitLayout::vertical,
            ":only in full leaves full and keeps the hidden body panes");
+    applied(controller, app::SetPreviewPlacement{PreviewPlacement::full});
+    const EditorFrame hidden = run_ex(controller, "close");
+    expect(controller.preview_placement() == PreviewPlacement::off &&
+               hidden.layout == core::SplitLayout::vertical,
+           ":close in full leaves full and keeps the hidden body panes");
+    applied(controller, app::ClosePane{});
+    applied(controller, app::SetPreviewPlacement{PreviewPlacement::full});
+    const EditorFrame single = run_ex(controller, "close");
+    expect(controller.preview_placement() == PreviewPlacement::off && single.tabs.size() == 1 &&
+               !single.close_request.has_value() && !single.command_message.has_value(),
+           ":close in full over one pane leaves full and closes no tab");
 }
 
 // 11. 本文の 2 枠は全面の間も保ったまま隠し、Esc で戻る（改訂 15）。右の側から入った側の

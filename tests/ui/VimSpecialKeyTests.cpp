@@ -44,7 +44,7 @@ constexpr std::array<SentCommand, 11> sent_commands{{
     {'L', VimWindowCommand::right},
     {'N', VimWindowCommand::new_pane},
     {'O', VimWindowCommand::only},
-    {'Q', VimWindowCommand::close},
+    {'Q', VimWindowCommand::quit},
     {'S', VimWindowCommand::split_horizontal},
     {'V', VimWindowCommand::split_vertical},
     {'W', VimWindowCommand::next},

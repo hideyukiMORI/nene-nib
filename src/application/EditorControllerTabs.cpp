@@ -5,6 +5,8 @@
 #include "DisplayInquiry.hpp"
 #include "DisplayText.hpp"
 #include "Edit.hpp"
+#include "ExTabRequest.hpp"
+#include "ExTabVerb.hpp"
 #include "ExWindowCommand.hpp"
 #include "FilePath.hpp"
 #include "GutterDigits.hpp"
@@ -14,6 +16,7 @@
 #include "PaneSizing.hpp"
 #include "PaneView.hpp"
 #include "PinTab.hpp"
+#include "PreviewPlacement.hpp"
 #include "PreviewView.hpp"
 #include "SplitLayout.hpp"
 #include "TabReach.hpp"
@@ -77,14 +80,36 @@ void EditorController::close_operated_pane()
     state_ = state_.without_split();
 }
 
-// `:close` と `Ctrl-w c` `Ctrl-w q` の 1 本（#2191 のレビュー m1）。1 枠では何もしない（Vim の
-// E444 は出さない）。
+// `Ctrl-w q`。2 枠なら操作中の枠を閉じ、1 枠では何もしない（`:close` は次の 1 本）。
 void EditorController::close_operated_pane_if_split()
 {
     if (state_.split().other.has_value())
     {
         close_operated_pane();
     }
+}
+
+// `:close` と `Ctrl-w c`（D199・ADR 0148 の追補・#2535）。1 枠では `:tabclose` と同じ頼みで
+// タブを閉じ、最後のタブの最後の枠は Vim の E444 で断る。全面プレビューの間は `:q` と同じく
+// 全面を抜けるだけ（ADR 0155 の追補 33）。
+void EditorController::close_operated_pane_or_tab()
+{
+    if (state_.full_preview() != nullptr)
+    {
+        leave_full_preview(PreviewPlacement::off);
+        return;
+    }
+    if (state_.split().other.has_value())
+    {
+        close_operated_pane();
+        return;
+    }
+    if (state_.tab_count() > 1)
+    {
+        run_tab_request(core::ExTabRequest{core::ExTabVerb::close, std::nullopt});
+        return;
+    }
+    reject(core::DisplayText::parse("E444: Cannot close last window").value());
 }
 
 // `:only` はもう 1 つの枠を閉じる（ADR 0148 の決定 5）。分ける命令と `:close` は #2191 の追補。
@@ -109,7 +134,7 @@ void EditorController::run_window_command(core::ExWindowCommand command,
         split_pane_with(core::SplitLayout::vertical, path, true);
         return;
     case core::ExWindowCommand::close:
-        close_operated_pane_if_split();
+        close_operated_pane_or_tab();
         return;
     }
     std::unreachable();

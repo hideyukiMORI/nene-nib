@@ -1354,8 +1354,13 @@ class EditorController final
     [[nodiscard]] ScrollState framed_scroll();
     // 2 枠で操作中の枠を閉じる（`:q` 系と `Ctrl-w c`・ADR 0148 の決定 5・ADR 0155 の決定 4）。
     void close_operated_pane();
-    // 2 枠のときだけ close_operated_pane（`:close` と `Ctrl-w c` の 1 本・1 枠では何もしない）。
+    // 2 枠のときだけ close_operated_pane（`Ctrl-w q`・1 枠では何もしない）。
     void close_operated_pane_if_split();
+    // `:close` と `Ctrl-w c` の 1 本。1 枠ではタブを閉じる頼みを立て、最後のタブなら
+    // E444 で断る（D199・#2535）。
+    void close_operated_pane_or_tab();
+    // `Ctrl-w c`。上の 1 本の断りと頼みを、キーの失敗（再生の打ち切り）に読み替える。
+    void close_by_window_key();
     // 操作中の枠の編集を、同じ文書を出しているもう 1 つの枠に写す（決定 9）。
     void adjust_other_by(const core::Edit &edit, const EditLines &lines,
                          const core::TextBuffer &after);

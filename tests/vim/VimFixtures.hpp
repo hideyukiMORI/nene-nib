@@ -2,7 +2,7 @@
 // 生成物。手で編集しない。python eng/vim-oracle.py --regenerate（Vim 9.1）
 // oracle: C:\Program Files\Vim\vim91\vim.exe — VIM - Vi IMproved 9.1 (2024 Jan 02, compiled Jan  3 2024 23:53:58)
 // 既定の設定（ADR 0012 の決定 8）: set nocompatible / set backspace=indent,eol,start
-// fixtures.json: sha256 d4afeb22820a212a20aa90f5ec6e1ee5e5d5380b2366bf4ee7467bfcec8be49b / 8490 fixtures
+// fixtures.json: sha256 40571749651f3693a3a82503fb2daa01e0a607ae45f1eda5c30d89909c26a1d8 / 8502 fixtures
 #pragma once
 
 #include "VimFixture.hpp"
@@ -11,7 +11,7 @@
 
 namespace nenenib::tests
 {
-constexpr std::array<VimFixture, 8490> vim_fixtures{{
+constexpr std::array<VimFixture, 8502> vim_fixtures{{
     {"h-at-the-line-start-stays", "alpha", "h", "alpha", 1, 1, "", "", std::nullopt},
     {"h-with-a-count", "alpha", "$3h", "alpha", 1, 2, "", "", std::nullopt},
     {"l-does-not-pass-the-last-character", "abc", "lll", "abc", 1, 3, "", "", std::nullopt},
@@ -8502,6 +8502,18 @@ constexpr std::array<VimFixture, 8490> vim_fixtures{{
     {"search-offset-kept-by-ex-substitute-address", "a foo b foo c\nx foo y\nfoo z", "/foo/e<CR>:s/foo/Q/<CR>:\\&<CR>nx", "a Q b foo c\nx fo y\nfoo z", 2, 5, "o", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
     {"search-offset-kept-by-global", "a foo b foo c\nx foo y\nfoo z", "/foo/e<CR>:g/foo/s//Q/<CR>uggnx", "a fo b foo c\nx foo y\nfoo z", 1, 5, "o", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
     {"search-offset-end-column-is-kept", "a foo b foo c\nx foo y\nfoo z", "/foo/e<CR>jx", "a foo b foo c\nx fo y\nfoo z", 2, 5, "o", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"ex-close-last-window-stops-the-keys", "abc def\nghi jkl\nmno", ":close<CR>x", "abc def\nghi jkl\nmno", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
+    {"ex-close-bang-last-window-stops-the-keys", "abc def\nghi jkl\nmno", ":close!<CR>x", "abc def\nghi jkl\nmno", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
+    {"ex-close-last-window-drops-the-operator", "abc def\nghi jkl\nmno", "jd:close<CR>x", "abc def\nghi jkl\nmno", 2, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
+    {"ex-close-last-window-after-a-change", "abc def\nghi jkl\nmno", "x:close<CR>jx", "bc def\nghi jkl\nmno", 1, 1, "a", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"ex-resize-one-window-is-silent", "abc def\nghi jkl\nmno", "j:resize 10<CR>x", "abc def\nhi jkl\nmno", 2, 1, "g", "v", std::nullopt},
+    {"ex-vertical-resize-one-window-is-silent", "abc def\nghi jkl\nmno", "j:vertical resize 10<CR>x", "abc def\nhi jkl\nmno", 2, 1, "g", "v", std::nullopt},
+    {"ctrl-w-c-last-window-stops-the-keys", "abc def\nghi jkl\nmno", "<C-w>cx", "abc def\nghi jkl\nmno", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
+    {"ctrl-w-c-last-window-after-a-change", "abc def\nghi jkl\nmno", "x<C-w>cjx", "bc def\nghi jkl\nmno", 1, 1, "a", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"ctrl-w-c-last-window-leaves-visual", "abc def\nghi jkl\nmno", "jvl<C-w>c", "abc def\nghi jkl\nmno", 2, 2, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
+    {"ctrl-w-c-last-window-with-a-count", "abc def\nghi jkl\nmno", "2<C-w>cx", "abc def\nghi jkl\nmno", 1, 1, "", "", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{false, false, false}, "set scrolloff=0"},
+    {"ctrl-w-c-two-windows-closes-the-pane", "abc def\nghi jkl\nmno", "<C-w>vx<C-w>cx", "c def\nghi jkl\nmno", 1, 1, "b", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
+    {"ctrl-w-c-two-windows-leaves-visual", "abc def\nghi jkl\nmno", "<C-w>vjvl<C-w>cx", "bc def\nghi jkl\nmno", 1, 1, "a", "v", VimViewportFixture{20, 1, 1, 1, 1, 10}, std::nullopt, VimChangeFixture{true, true, true}, "set scrolloff=0"},
 }};
 } // namespace nenenib::tests
 // clang-format on

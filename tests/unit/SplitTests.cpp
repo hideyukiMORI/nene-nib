@@ -980,7 +980,7 @@ void verify_vim_window_commands()
            "Ctrl-w w on one pane does nothing");
     const EditorFrame kept = window_command(controller, "c");
     expect(kept.layout == SplitLayout::none && !kept.closing && kept.tabs.size() == 1,
-           "Ctrl-w c on one pane does nothing (the window stays)");
+           "Ctrl-w c on the last window of the last tab keeps the window");
     const EditorFrame vertical = window_command(controller, "v");
     expect(vertical.layout == SplitLayout::vertical && vertical.active_side == PaneSide::first &&
                vertical.other.has_value(),

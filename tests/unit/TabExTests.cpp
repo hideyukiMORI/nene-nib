@@ -57,7 +57,10 @@
 #include "TextEncoding.hpp"
 #include "TextPosition.hpp"
 #include "TogglePreview.hpp"
+#include "VimCharacter.hpp"
+#include "VimKeyPress.hpp"
 #include "VimMode.hpp"
+#include "VimSpecialKey.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
 #include "WalkRecentTab.hpp"
@@ -775,8 +778,10 @@ void verify_split_commands()
     const auto closed = run_ex(controller, "close");
     expect(closed.layout == SplitLayout::none && band(closed) == "a b c d >3",
            ":close closes the operated pane");
-    expect(run_ex(controller, "clo").layout == SplitLayout::none,
-           ":close with one pane does nothing");
+    const auto asked = run_ex(controller, "clo");
+    expect(asked.layout == SplitLayout::none &&
+               asked.close_request == std::optional<std::size_t>{3},
+           ":close with one pane asks to close the tab");
     const auto opened = run_ex(controller, "vs C:\\work\\b.txt");
     expect(opened.layout == SplitLayout::vertical && opened.document.title.text() == "b.txt" &&
                other_title(opened) == "d.txt" && band(opened) == "a b c d >1",
@@ -791,6 +796,110 @@ void verify_split_commands()
     expect(vertical.layout == SplitLayout::vertical && vertical.document.title.text() == "c.txt" &&
                other_title(vertical) == "無題",
            ":vnew {file} opens the file like :vsplit {file}");
+}
+
+constexpr std::string_view last_window_notice = "E444: Cannot close last window";
+
+// 1 枠の `:close`（D199・ADR 0148 の追補・#2535）。タブが 2 つ以上なら `:tabclose` と同じ頼みを
+// 1 意図だけ立て（未保存も断らず、窓の「保存しますか」へ）、最後のタブなら E444 で断る。
+void verify_close_one_pane()
+{
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    applied(controller, SwitchTab{1});
+    for (const std::string_view command : {"tabclose", "close", "close!", "clo"})
+    {
+        const auto asked = run_ex(controller, std::string(command));
+        expect(asked.close_request == std::optional<std::size_t>{1} && !asked.closing &&
+                   band(asked) == "a b c d >1" && notice(asked) == "none",
+               ":close with one pane asks for the same tab as :tabclose");
+    }
+    expect(!controller.apply_frame(VisibleLines{10}).close_request.has_value(),
+           "the request of :close lasts one intent");
+    applied(controller, InsertText{"z"});
+    const auto unsaved = run_ex(controller, "close");
+    expect(unsaved.close_request == std::optional<std::size_t>{1} && notice(unsaved) == "none" &&
+               unsaved.document.save_state == nenenib::core::SaveState::modified,
+           ":close on an unsaved tab leaves the question to the window like :tabclose");
+    // 再生の中では頼みだけを残し、後ろの x は閉じる前の文書に効かせない（#1569 と同じ限界）。
+    applied(controller, SelectEditMode{nenenib::core::EditMode::vim});
+    const std::string before = vim_body(controller.frame());
+    vim_normal(controller, ":close<CR>x");
+    expect(vim_body(controller.frame()) == before && controller.frame().tabs.size() == 4,
+           "the keys after a replayed :close do not touch the tab to close");
+}
+
+void verify_close_last_window()
+{
+    Editing editing;
+    EditorController &controller = editing.controller();
+    applied(controller, VisibleLines{10});
+    applied(controller, InsertText{"z"});
+    for (const std::string_view command : {"close", "close!"})
+    {
+        const std::size_t rung = editing.bell().rings();
+        const auto refused = run_ex(controller, std::string(command));
+        expect(notice(refused) == last_window_notice && editing.bell().rings() == rung + 1 &&
+                   !refused.close_request.has_value() && !refused.closing &&
+                   refused.tabs.size() == 1 && vim_body(refused) == "z",
+               ":close on the last window of the last tab shows E444, rings and closes nothing");
+    }
+    for (const std::string_view command : {"resize 10", "resize", "vertical resize 10"})
+    {
+        const std::size_t rung = editing.bell().rings();
+        const auto resized = run_ex(controller, std::string(command));
+        expect(notice(resized) == "none" && editing.bell().rings() == rung &&
+                   resized.layout == nenenib::core::SplitLayout::none,
+               ":resize with one pane stays silent like Vim");
+    }
+}
+
+// `Ctrl-w c` は `:close` と同じ 1 本（#2535）。`Ctrl-w q` は 1 枠では今までどおり何もしない。
+void verify_window_close_key()
+{
+    Editing editing;
+    open_four(editing);
+    EditorController &controller = editing.controller();
+    applied(controller, SelectEditMode{nenenib::core::EditMode::vim});
+    applied(controller, SwitchTab{1});
+    vim_normal(controller, "<C-w>q");
+    expect(!controller.frame().close_request.has_value() && controller.frame().tabs.size() == 4 &&
+               notice(controller.frame()) == "none",
+           "Ctrl-w q with one pane still does nothing");
+    vim_normal(controller, "<C-w>s");
+    vim_normal(controller, "<C-w>c");
+    expect(controller.frame().layout == nenenib::core::SplitLayout::none &&
+               !controller.frame().close_request.has_value() &&
+               band(controller.frame()) == "a b c d >1",
+           "Ctrl-w c with two panes closes the operated pane and no tab");
+    applied(controller, nenenib::application::VimKeyPress{nenenib::core::VimSpecialKey::control_w});
+    const auto asked = controller.apply_frame(
+        nenenib::application::VimKeyPress{nenenib::core::VimCharacter{U'c'}});
+    expect(asked.close_request == std::optional<std::size_t>{1} && notice(asked) == "none" &&
+               band(asked) == "a b c d >1",
+           "Ctrl-w c with one pane asks to close the tab like :close");
+    // 再生の中では `:close` と同じく頼みだけを残し、後ろの x は流さない。
+    const std::string before = vim_body(controller.frame());
+    vim_normal(controller, "<C-w>cx");
+    expect(vim_body(controller.frame()) == before,
+           "the keys after a replayed Ctrl-w c do not touch the tab to close");
+}
+
+void verify_window_close_key_last()
+{
+    using nenenib::core::VimMode;
+    Editing editing;
+    open_vim_document(editing, "abc\ndef");
+    EditorController &controller = editing.controller();
+    const std::size_t rung = editing.bell().rings();
+    vim_normal(controller, "jvl<C-w>c");
+    const auto refused = controller.frame();
+    expect(notice(refused) == last_window_notice && editing.bell().rings() == rung + 1 &&
+               !refused.close_request.has_value() && !refused.closing && refused.tabs.size() == 1,
+           "Ctrl-w c on the last window of the last tab shows E444 and closes nothing");
+    expect(refused.vim_mode == VimMode::normal && caret_at(refused, 2, 2),
+           "and leaves VISUAL like Vim");
 }
 
 // `Ctrl-w n` は `:new`、`Ctrl-w x` は中身を入れ替えて側を保つ。Ctrl 付きの別名も同じ行。
@@ -1012,6 +1121,10 @@ void verify_tab_ex_contracts()
     verify_alternate_tab_unloaded();
     verify_split_names();
     verify_split_commands();
+    verify_close_one_pane();
+    verify_close_last_window();
+    verify_window_close_key();
+    verify_window_close_key_last();
     verify_split_keys();
     verify_exchange_then_edit();
     verify_tab_move_split();
