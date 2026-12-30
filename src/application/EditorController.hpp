@@ -1720,6 +1720,10 @@ class EditorController final
     void show_held_symbols(bool listing);
     void reset_listed_answers();
     void extend_palette(const std::vector<core::CommandChoice> &more);
+    // `:e {名前}` の「新しいファイル」の候補（#2538・ADR 0064 の 2026-12-29 の追補）。解いた先に
+    // タブもファイルも無く、その名前で空の文書を開けるときだけ値がある。印を読むのは面を開くときの
+    // この 1 回だけで、打鍵では作り直さない。
+    [[nodiscard]] std::optional<core::CommandChoice> new_file_choice(std::string_view typed) const;
     [[nodiscard]] bool palette_scope_is(core::PaletteScope scope) const;
     [[nodiscard]] bool held_symbols_current() const;
     [[nodiscard]] const std::vector<PaletteReference> *

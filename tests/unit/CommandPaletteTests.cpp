@@ -1715,6 +1715,46 @@ void verify_palette_extended_edges()
 
 // 窓の規則（ADR 0150 の決定 1）。見えている行数 1〜上限・件数 1〜20・先頭・選択のすべての組で、
 // 選択は窓 [先頭, 先頭 + 行数) に入り、窓は件数の末尾を越えず、選択が窓の中なら先頭は動かない。
+// 「新しいファイル」の行（#2538・ADR 0064 の 2026-12-29 の追補）。記号なしの検索にだけ、場所だけに
+// 当たった候補とフォルダのブックマークよりも後ろに出る。
+void verify_palette_new_file_row()
+{
+    auto located = tab_choice("other.md", 1);
+    located.detail = fixed_text("C:\\new.txt");
+    const std::vector<core::CommandChoice> entries{
+        origin_choice("new.txt", 9, core::PaletteOrigin::new_file),
+        origin_choice("new.txt", 3, core::PaletteOrigin::folder_bookmark), located,
+        origin_choice("a-new.txt", 2, core::PaletteOrigin::history)};
+    const auto opened = core::CommandPalette::opened(entries, "new.txt", core::EditMode::ordinary);
+    expect(commands_of(rows_of(opened)) ==
+                   std::vector<std::string>{"tabnext 2", "tabnext 1", "tabnext 3", "tabnext 9"} &&
+               opened.selected() == 0,
+           "the new file row follows every other hit");
+    for (const std::string_view mark : {"#new", "*new", "@new", "/new"})
+    {
+        const auto rows = commands_of(
+            rows_of(core::CommandPalette::opened(entries, mark, core::EditMode::ordinary)));
+        expect(std::ranges::find(rows, "tabnext 9") == rows.end(),
+               "the new file row belongs to no marked source");
+    }
+}
+
+// 裏で届いた候補: 「新しいファイル」の行だけだったなら、当たりが無かったときと同じく先頭を選ぶ
+// （`:e read` の Enter が届いた README を選ぶ）。使う人が選んだ行なら選んだまま。
+void verify_palette_new_file_gives_way()
+{
+    const auto alone = core::CommandPalette::opened({}, "read", core::EditMode::ordinary)
+                           .extended({origin_choice("read", 9, core::PaletteOrigin::new_file)});
+    expect(alone.count() == 1 && selects_command(alone, "tabnext 9"),
+           "the new file row alone is selected");
+    const auto arrived = alone.extended({folder_choice("readme.md", 1)});
+    expect(arrived.count() == 2 && arrived.selected() == 0 && selects_command(arrived, "tabnext 1"),
+           "a file that arrives later takes the selection from the lone new file row");
+    const auto chosen = arrived.selected_at(1).extended({folder_choice("a-readme.md", 2)});
+    expect(chosen.count() == 3 && chosen.selected() == 2 && selects_command(chosen, "tabnext 9"),
+           "the new file row the user moved to stays selected");
+}
+
 [[nodiscard]] bool window_rule_holds_at(std::size_t first, std::size_t visible, std::size_t total)
 {
     bool holds = true;
@@ -2320,6 +2360,8 @@ void verify_command_palette()
     verify_palette_extended_tail();
     verify_palette_extended_keeps_choice();
     verify_palette_extended_edges();
+    verify_palette_new_file_row();
+    verify_palette_new_file_gives_way();
     verify_operation_list_opens();
     verify_operation_request();
     verify_font_family_choices();

@@ -164,6 +164,20 @@ EditorController::tab_text_at(std::size_t position) const
     return std::pair{&bundle->text, bundle->language};
 }
 
+namespace
+{
+// 開く候補のファイル。まだ無いファイルの行は見せる中身が無いので値が無い（#2538）。
+[[nodiscard]] std::optional<core::FilePath> previewed_file(const core::CommandChoice &choice)
+{
+    if (choice.origin == std::optional{core::PaletteOrigin::new_file})
+    {
+        return std::nullopt;
+    }
+    auto parsed = core::FilePath::parse(choice.command);
+    return parsed.has_value() ? std::optional{std::move(parsed).value()} : std::nullopt;
+}
+} // namespace
+
 // 候補が指すファイルと帯の位置。ファイルの候補（タブ・履歴・同じフォルダ・全文検索の当たり）は
 // パスと、同じファイルを開いているタブの位置。無題のタブは `tabnext N` の位置だけ。ほかは両方なし。
 std::pair<std::optional<core::FilePath>, std::optional<std::size_t>>
@@ -172,7 +186,7 @@ EditorController::preview_target(const core::CommandChoice &choice) const
     switch (choice.kind)
     {
     case core::CommandChoiceKind::open:
-        if (auto parsed = core::FilePath::parse(choice.command); parsed.has_value())
+        if (auto parsed = previewed_file(choice); parsed.has_value())
         {
             const auto position = open_tab_of(parsed.value());
             return {std::move(parsed).value(), position};

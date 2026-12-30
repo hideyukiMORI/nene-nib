@@ -204,6 +204,9 @@ namespace
         return PaletteScope::changes;
     case PaletteOrigin::message_line:
         return PaletteScope::messages;
+    case PaletteOrigin::new_file:
+        // 記号で開く出どころではなく、記号なしの検索にだけ出る（#2538）。
+        return PaletteScope::files;
     }
     std::unreachable();
 }
@@ -264,9 +267,17 @@ constexpr std::size_t location_only_penalty = std::numeric_limits<std::size_t>::
 // ので段が先に効き、同じ段の中は今までの点と列の順。並べ替えは in_score_order の 1 回のまま。
 constexpr std::size_t origin_tier_penalty = std::numeric_limits<std::size_t>::max() / 2;
 
+// 「新しいファイル」の行の段（#2538・ADR 0064 の 2026-12-29 の追補の決定 3）。フォルダの段に場所
+// だけの罰点を足した点より大きいので、必ず最後の行になる。
+constexpr std::size_t new_file_tier_penalty = origin_tier_penalty + (origin_tier_penalty / 4 * 3);
+
 [[nodiscard]] std::size_t origin_tier(const std::optional<PaletteOrigin> &origin,
                                       PaletteScope scope) noexcept
 {
+    if (origin == std::optional{PaletteOrigin::new_file})
+    {
+        return new_file_tier_penalty;
+    }
     const bool folder = origin == std::optional{PaletteOrigin::folder_bookmark};
     if (scope == PaletteScope::bookmarks)
     {
@@ -584,6 +595,8 @@ namespace
         return UiMessage::palette_mark_changes;
     case PaletteOrigin::message_line:
         return UiMessage::palette_mark_messages;
+    case PaletteOrigin::new_file:
+        return UiMessage::palette_origin_new_file;
     }
     std::unreachable();
 }

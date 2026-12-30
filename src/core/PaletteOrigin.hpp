@@ -39,7 +39,10 @@ enum class PaletteOrigin : std::uint8_t
     register_line,
     jump_line,
     change_line,
-    message_line
+    message_line,
+    // `:e` に渡した、まだ無いファイルの名前（#2538・ADR 0064 の 2026-12-29 の追補）。files に
+    // だけ、ほかの候補の後ろに出す。選ぶとその名前の空の文書を開く。
+    new_file
 };
 
 // 行の右に添える補足の文言（ADR 0060 の決定 3）。文は表示言語の文の表（#1019）。

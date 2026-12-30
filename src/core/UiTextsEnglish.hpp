@@ -753,6 +753,7 @@ inline constexpr UiTextColumn ui_texts_english{{
     {UiMessage::palette_mark_marks, "Marks"},
     {UiMessage::notice_mark_deleted, "Deleted mark {0}"},
     {UiMessage::palette_origin_folder_bookmark, "Folder"},
+    {UiMessage::palette_origin_new_file, "New file"},
     {UiMessage::notice_root_bookmark_needs_root, "There is no root folder. Set it with :set root="},
     {UiMessage::notice_folder_bookmark_added, "Folder bookmark added"},
     {UiMessage::notice_folder_bookmark_removed, "Folder bookmark removed"},
@@ -775,6 +776,9 @@ inline constexpr UiTextColumn ui_texts_english{{
      "be lost."},
     {UiMessage::dialog_outside_missing_question,
      "\"{0}\" was deleted or renamed outside Nib.\nChoose where to save it."},
+    {UiMessage::dialog_outside_created_question,
+     "A file named \"{0}\" was created outside Nib.\nIf you save, the contents of that file will "
+     "be lost."},
     {UiMessage::dialog_outside_button_save_elsewhere, "Save &As..."},
     {UiMessage::dialog_outside_button_overwrite, "&Overwrite"},
     {UiMessage::dialog_outside_button_reload, "&Reload the Outside Version"},

@@ -1238,7 +1238,8 @@ bool EditorController::joined_reading(const core::FilePath &path, OpenedAs opene
     return true;
 }
 
-// Ctrl+O と起動引数は失敗をダイアログで（ADR 0010 の決定 9）。一覧から選んだファイルは 1 行の
+// Ctrl+O と起動引数は失敗をダイアログで（ADR 0010 の決定 9）。起動引数の無い名前は、聞かずにその
+// 名前の空の文書を開く（D197・#2538）。一覧から選んだファイルは 1 行の
 // 知らせで、無くなっていたファイル（not_found）だけ出どころが履歴の候補なら履歴から外す（D30・
 // ADR 0062 の決定 18）。ほかの失敗は履歴に残す。
 void EditorController::answer_unopened(const core::FilePath &path, FileFailure failure,
@@ -1247,6 +1248,14 @@ void EditorController::answer_unopened(const core::FilePath &path, FileFailure f
     switch (reply)
     {
     case OpenFailureReply::dialog:
+        fail(failure);
+        return;
+    case OpenFailureReply::dialog_or_new_document:
+        if (failure == FileFailure::not_found && names_new_document(path))
+        {
+            open_unwritten(path);
+            return;
+        }
         fail(failure);
         return;
     case OpenFailureReply::notice:
@@ -1373,11 +1382,29 @@ std::optional<core::DisplayText> EditorController::reading_message() const
                       " " + std::to_string(percent) + "%");
 }
 
-// Ctrl+O と起動引数の開く。失敗はダイアログ（ADR 0010 の決定 9）。
+// Ctrl+O・ドロップと起動引数の開く。失敗はダイアログ（ADR 0010 の決定 9）で、起動引数だけは無い
+// 名前で空の文書を開く（ADR 0056 の 2026-12-29 の追補）。
 void EditorController::accept(const OpenDocument &intent)
 {
-    open_document(intent.path, OpenFailureReply::dialog, OpenedAs::pinned);
+    open_document(intent.path,
+                  starting_ ? OpenFailureReply::dialog_or_new_document : OpenFailureReply::dialog,
+                  OpenedAs::pinned);
 }
+
+namespace
+{
+// 一覧の行の出どころごとの告げ方。無いファイルを空の文書で開くのは「新しいファイル」の行だけ
+// （D26 / D30・ADR 0064 の 2026-12-29 の追補の決定 5）。
+[[nodiscard]] OpenFailureReply listed_reply(std::optional<core::PaletteOrigin> origin) noexcept
+{
+    if (origin == core::PaletteOrigin::history)
+    {
+        return OpenFailureReply::notice_forgetting;
+    }
+    return origin == core::PaletteOrigin::new_file ? OpenFailureReply::new_document
+                                                   : OpenFailureReply::notice;
+}
+} // namespace
 
 // 一覧から選んだファイルを開く（ADR 0060 の決定 7）。失敗はダイアログではなく 1 行の知らせ
 // （answer_unopened）。履歴から外すのは出どころが履歴の候補のときだけで、同じフォルダの候補では
@@ -1385,10 +1412,7 @@ void EditorController::accept(const OpenDocument &intent)
 void EditorController::open_listed(const core::FilePath &path,
                                    std::optional<core::PaletteOrigin> origin, OpenedAs opened_as)
 {
-    open_document(path,
-                  origin == core::PaletteOrigin::history ? OpenFailureReply::notice_forgetting
-                                                         : OpenFailureReply::notice,
-                  opened_as);
+    open_document(path, listed_reply(origin), opened_as);
 }
 
 // 履歴に記録する 1 本（ADR 0060 の決定 8）。書くたびに読んで足す（ほかの窓の分を失わない）。
