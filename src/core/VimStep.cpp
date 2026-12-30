@@ -2236,11 +2236,10 @@ namespace
     return VimStep{std::move(next), VimNoEffect{}};
 }
 
-// `Ctrl-w` の後ろの鍵（ADR 0148 の決定 7）。窓の命令を効果として返すだけで、モードと選択は
-// 変えない（VISUAL のままで、枠を移るときに畳むのは controller）。回数は `Ctrl-w`
-// の前と後ろの積で、 大きさの鍵（2026-11-22 の追補の決定
-// 4）だけが升の数として読み、移る・分ける・閉じるは捨てる。 Esc
-// は待ちを消すだけ。表に無い鍵は失敗して後ろを打ち切る。
+// `Ctrl-w` の後ろの鍵（ADR 0148 の決定 7）。窓の命令を効果として返すだけで、`c` のほかは
+// モードと選択を変えない（VISUAL のままで、枠を移るときに畳むのは controller）。回数は `Ctrl-w`
+// の前と後ろの積で、大きさの鍵（2026-11-22 の追補の決定 4）だけが升の数として読み、移る・分ける・
+// 閉じるは捨てる。Esc は待ちを消すだけ。表に無い鍵は失敗して後ろを打ち切る。
 [[nodiscard]] VimStep window_step(const VimState &state, const VimEditorView &view, VimKey key)
 {
     if (const auto *const special = std::get_if<VimSpecialKey>(&key);
@@ -2262,6 +2261,10 @@ namespace
     {
         return failed(VimStep{finished_input_wait(state), VimNoEffect{}},
                       VimRepeatFailure::refused);
+    }
+    if (command.value() == VimWindowCommand::close)
+    {
+        return detail::window_closed(state);
     }
     return VimStep{finished_input_wait(state), command.value()};
 }

@@ -8488,5 +8488,17 @@
   {"name":"search-offset-kept-by-substitute","text":"a foo b foo c\nx foo y\nfoo z","keys":"/foo/e<CR>:s/foo/Q/<CR>nx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
   {"name":"search-offset-kept-by-ex-substitute-address","text":"a foo b foo c\nx foo y\nfoo z","keys":"/foo/e<CR>:s/foo/Q/<CR>:\\&<CR>nx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
   {"name":"search-offset-kept-by-global","text":"a foo b foo c\nx foo y\nfoo z","keys":"/foo/e<CR>:g/foo/s//Q/<CR>uggnx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
-  {"name":"search-offset-end-column-is-kept","text":"a foo b foo c\nx foo y\nfoo z","keys":"/foo/e<CR>jx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true}
+  {"name":"search-offset-end-column-is-kept","text":"a foo b foo c\nx foo y\nfoo z","keys":"/foo/e<CR>jx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ex-close-last-window-stops-the-keys","text":"abc def\nghi jkl\nmno","keys":":close<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ex-close-bang-last-window-stops-the-keys","text":"abc def\nghi jkl\nmno","keys":":close!<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ex-close-last-window-drops-the-operator","text":"abc def\nghi jkl\nmno","keys":"jd:close<CR>x","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ex-close-last-window-after-a-change","text":"abc def\nghi jkl\nmno","keys":"x:close<CR>jx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ex-resize-one-window-is-silent","text":"abc def\nghi jkl\nmno","keys":"j:resize 10<CR>x"},
+  {"name":"ex-vertical-resize-one-window-is-silent","text":"abc def\nghi jkl\nmno","keys":"j:vertical resize 10<CR>x"},
+  {"name":"ctrl-w-c-last-window-stops-the-keys","text":"abc def\nghi jkl\nmno","keys":"<C-w>cx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ctrl-w-c-last-window-after-a-change","text":"abc def\nghi jkl\nmno","keys":"x<C-w>cjx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ctrl-w-c-last-window-leaves-visual","text":"abc def\nghi jkl\nmno","keys":"jvl<C-w>c","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ctrl-w-c-last-window-with-a-count","text":"abc def\nghi jkl\nmno","keys":"2<C-w>cx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ctrl-w-c-two-windows-closes-the-pane","text":"abc def\nghi jkl\nmno","keys":"<C-w>vx<C-w>cx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true},
+  {"name":"ctrl-w-c-two-windows-leaves-visual","text":"abc def\nghi jkl\nmno","keys":"<C-w>vjvl<C-w>cx","settings":["set scrolloff=0"],"viewport":{"visible_lines":20,"first_visible":1,"line":1,"column":1},"change":true}
 ]

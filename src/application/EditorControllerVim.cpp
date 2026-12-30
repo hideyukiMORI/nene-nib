@@ -2375,10 +2375,20 @@ void EditorController::perform(const core::VimSwitchTab &effect)
     accept(SwitchTab{effect.index});
 }
 
+// `Ctrl-w c`。engine の歩は失敗のまま返り、断らず、再生の中でタブを閉じる頼みも立てなかった
+// ときだけ成功に読み替える（`ZZ` と同じ・`:close` の行を流したときと同じ打ち切り・#2535）。
+void EditorController::close_by_window_key()
+{
+    const std::size_t refusals = refusals_;
+    const bool requested = window_request_pending();
+    close_operated_pane_or_tab();
+    vim_effect_landed_ = !request_cuts_replay(refusals, requested);
+}
+
 // Vim の `Ctrl-w` は枠の鍵と同じ意図へ（ADR 0148 の決定 6・7）。2 枠なので隣は 1 つで、
 // `h j k l` も `w` と同じく隣へ移る。`c` `q` は操作中の枠を閉じる（移ってからもう 1 つの枠を
-// 閉じる）。1 枠では移る・閉じるは何もしない（Vim は最後の窓の `Ctrl-w c` を失敗にするが、Nib は
-// 何もしない）。`o` はもう 1 つの枠を閉じる。
+// 閉じる）。1 枠では移る・`q` は何もせず、`c` は `:close` と同じくタブを閉じるか E444 で断る
+// （#2535）。`o` はもう 1 つの枠を閉じる。
 void EditorController::perform(const core::VimWindowCommand &command)
 {
     switch (command)
@@ -2397,6 +2407,9 @@ void EditorController::perform(const core::VimWindowCommand &command)
         accept(SwitchPane{});
         return;
     case core::VimWindowCommand::close:
+        close_by_window_key();
+        return;
+    case core::VimWindowCommand::quit:
         close_operated_pane_if_split();
         return;
     case core::VimWindowCommand::only:

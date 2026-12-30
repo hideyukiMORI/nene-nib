@@ -369,7 +369,7 @@ void verify_macro_replays_ex_line()
 // `exe "normal! :{行}<CR>j"` の両方を測った行をそのまま置く: 本文 abc/def/ghi の 1 行目から、
 // エラーは 1 行目に残り、成功は `j` で 2 行目へ。
 using ExReplayCase = std::pair<std::string_view, std::size_t>;
-constexpr std::array<ExReplayCase, 32> ex_replay_cases{{
+constexpr std::array<ExReplayCase, 36> ex_replay_cases{{
     {"set so!", 1},                 // E488
     {"set invso", 1},               // E474
     {"set noso", 1},                // E474
@@ -399,9 +399,13 @@ constexpr std::array<ExReplayCase, 32> ex_replay_cases{{
     // Vim 9.1 の `-u NONE -es` の `normal! @a`・D:/NeNeNib/scripts/20261112/1563-chain/e/e.py）。
     // 最後のタブの `:tabclose`（Vim は E784）と無題の `:w`（Vim は E32）は Nib では断りではない
     // （窓を閉じる流れと保存の面・施主決定 D22）ので表に置かない。
-    {"tabnext 9", 1},     // E475
-    {"tabnext 0", 1},     // E475
-    {"3tabnext", 1},      // E16
+    {"tabnext 9", 1}, // E475
+    {"tabnext 0", 1}, // E475
+    {"3tabnext", 1},  // E16
+    {"close", 1},     // E444（1 枠・最後のタブ・#2535）
+    {"close!", 1},    // E444
+    {"resize 10", 2}, // 1 枠の大きさは黙って流す（#2535）
+    {"vertical resize 10", 2},
     {"tabprevious 9", 2}, // 折り返す
     {"tabnext 1", 2},
     // 名前の表の効かない物・予約・変えられない値・断る物の Nib の値は受けて流す（#2336・ADR 0207・
@@ -446,8 +450,9 @@ void verify_ex_failure_stops_replay()
 void verify_ex_failure_stops_operator_replay()
 {
     using Case = std::pair<std::string_view, std::size_t>;
-    for (const auto &[keys, line] : {Case{"c:tabnext 9<CR>XY<Esc>", 1},
-                                     Case{"jd:tabnext 9<CR>x", 2}, Case{"jd:3tabnext<CR>x", 2}})
+    for (const auto &[keys, line] :
+         {Case{"c:tabnext 9<CR>XY<Esc>", 1}, Case{"jd:tabnext 9<CR>x", 2},
+          Case{"jd:3tabnext<CR>x", 2}, Case{"jd:close<CR>x", 2}})
     {
         Editing normal;
         open_vim_document(normal, std::string(ex_replay_text));
@@ -465,9 +470,10 @@ void verify_ex_failure_stops_operator_replay()
 // その場で行う命令（`:tabnext` `:only` は同じ文書のまま・`:tabnew` は新しいタブへ移る）は
 // 今までどおり後ろの鍵を流す（Vim の `normal! @a` も流す・e/m2.py）。
 using WindowRequestCase = std::pair<std::string_view, std::string_view>;
-constexpr std::array<WindowRequestCase, 7> window_request_cases{{
+constexpr std::array<WindowRequestCase, 8> window_request_cases{{
     {":tabclose<CR>x", "abc\ndef\nghi"},   // close_request（窓の閉じる流れ）
     {"jd:tabclose<CR>x", "abc\ndef\nghi"}, // オペレータ待ちの形も同じ
+    {"<C-w>cx", "abc\ndef\nghi"},          // `:close` と同じ E444 の断り（#2535）
     {":q<CR>x", "abc\ndef\nghi"},          // 最後のタブは窓を閉じる印（closing）
     {":hardcopy<CR>x", "abc\ndef\nghi"},   // operation_request（印刷の面は窓が出す）
     {":tabnext<CR>x", "bc\ndef\nghi"},     // その場（タブ 1 つ）

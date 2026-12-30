@@ -114,7 +114,7 @@ hide の指示（2026-11-22）「ペインの境界線の位置、つまり幅�
 
 1. **Ex。** `:sp[lit] [file]` `:vs[plit] [file]` `:new [file]` `:vne[w] [file]` `:clo[se][!]` の読みは `src/core/ExSplitCommand.cpp` の 1 か所（名前の表 5 行・`ExResult.cpp` を太らせない）。答えは `ExResult.window`（`ExWindowCommand` に 5 値）と `ExResult.window_path`。`:on[ly]` は今の読みのまま。範囲の形（Vim の高さ・幅）と `:sp!` と展開の字は受けない。
 2. **分けてから開く。** controller の `split_pane_with` が `SplitPane` を通してから、ファイルがあれば `open_ex_tab`（`:tabedit {file}` と同じ `open_document` の 1 本）、`:new` `:vne` と `Ctrl-w n` なら無題の新しいタブを操作中の枠に出す。もう 1 つの枠は分ける前の文書のまま。既に 2 枠なら `SplitPane` の知らせだけで、開かない。
-3. **`:close`** は `Ctrl-w c` と同じく操作中の枠を閉じ、1 枠では何もしない（Vim の E444 は出さない・決定 7 の `Ctrl-w c` と揃える）。
+3. **`:close`** は `Ctrl-w c` と同じく操作中の枠を閉じ、1 枠では何もしない（Vim の E444 は出さない・決定 7 の `Ctrl-w c` と揃える）。 → 1 枠の `:close` と `Ctrl-w c` は 2026-12-29 の追補（#2535・D199）で置き換えた。
 4. **`Ctrl-w x`**（`VimWindowCommand::exchange`）は 2 つの枠の中身を入れ替え、操作中の枠の側は変えない。`SwitchPane` の 1 本で枠を移ってから、`EditorState::with_side_flipped` で側だけを戻す（Vim は同じ画面の位置の窓にカーソルが残る）。1 枠とプレビューの枠では何もしない。
 5. **`Ctrl-w n`**（`VimWindowCommand::new_pane`）は `:new`。
 6. **Ctrl 付きの別名**は `window_bindings` の同じ命令の行（`Ctrl-s` `Ctrl-h` `Ctrl-j`（`<NL>`）`Ctrl-k` `Ctrl-l` `Ctrl-q` `Ctrl-o` `Ctrl-n` `Ctrl-x`）。特別な鍵で届く `Ctrl-o` `Ctrl-n` `Ctrl-x` は `vim_window_control_character` が同じ値に写す。窓が今 Vim の NORMAL で engine へ送る Ctrl の鍵は `Ctrl-o` `Ctrl-x` だけなので、`Ctrl-w Ctrl-o` と `Ctrl-w Ctrl-x` は窓で効き、`Ctrl-h` `Ctrl-j` `Ctrl-k` `Ctrl-l` `Ctrl-n` `Ctrl-q` は engine の表にだけある（窓から送ると、`Ctrl-w` の後ろでない NORMAL の同じ鍵も engine へ行き、`Ctrl-j` `Ctrl-n` の下へ・`Ctrl-q` の矩形などの振る舞いが変わるので、送るかは後で決める）。`Ctrl-s` は保存の操作、`Ctrl-c` はコピーの操作が先に取るので届かない（Vim の `CTRL-W CTRL-C` は何もしない）。 → 窓からの届き方は 2026-12-25 の追補（#2219）で改めた。
@@ -196,3 +196,25 @@ hide の感想（2026-12-09）「ペインが分割されているときに、�
 限界: Shift か Alt を組んだ鍵（Ctrl+Shift+S など）と、文字でない鍵（Ctrl+Tab・Ctrl+F4）は、待ちの間も今までの操作のまま。録画した `Ctrl-w Ctrl-h` は再生で枠を移らない（レジスタの 0x08 は `<BS>` として読み戻り、`Ctrl-w <BS>` は窓の命令でないので断られる。本物の Vim 9.1 では `Ctrl-w <BS>` も左の枠へ移る・実測。特別な鍵の表の契約を変える話なので、この追補では変えない）。
 
 強制: 契約 **active**（`tests/unit/VimWindowTests.cpp` の `verify_window_waits` `verify_window_control_keys`・`tests/ui/VimSpecialKeyTests.cpp` の `verify_window_wait_keys`）。窓のメッセージから届く道（`press_key` の順）は試験で縛っていない。
+
+## 追補（2026-12-29・#2535・D199）枠が 1 つのときの `:close` と `Ctrl-w c` は Vim に合わせる
+
+2026-12-08 の追補の 3 の「1 枠では何もしない（Vim の E444 は出さない）」を、施主決定 D199 で置き換える。候補から `close` を選んでも無言なのが目に付いた。
+
+本物の Vim 9.1 の実測（`-u NONE -i NONE -N -n -es`・`set hidden`・道具 `D:/NeNeNib/temp/2535-close/probe.py`。後ろのキーが流れるかは、`silent!` を付けない oracle の viewport の形で測った・`m.py`）:
+
+| 枠 1 つで | タブ 1 つ | タブ 2 つ以上 |
+|---|---|---|
+| `:close` `:close!` `Ctrl-w c` | `E444: Cannot close last window`。`:normal!` と `@a` の後ろのキーは流れない | そのタブを閉じて右隣（無ければ左隣）へ。未保存でも `hidden` なので黙って閉じる |
+| `:2close` | `E16: Invalid range` | 同じ |
+| `:resize 10` `:resize` `:vertical resize 10` | 知らせなし（`:resize` は窓の高さだけが変わる）。後ろのキーは流れる | 同じ |
+
+1. **タブが 2 つ以上なら、そのタブを閉じる。** controller の `close_operated_pane_or_tab` が `run_tab_request` の `ExTabVerb::close` を呼ぶ。`:tabclose` と同じ `close_request` の 1 本で、窓の `close_tab` が閉じる（隣のタブ・`reach_tab`・再生の中の打ち切りも同じ）。
+2. **最後のタブの最後の枠は `E444: Cannot close last window` で断る。** ほかの断りの Ex と同じ `reject` で、鐘が鳴り、再生を打ち切り、待っているオペレータを捨てる。窓は閉じない（`:q` と `:tabclose` は閉じる・D22）。Vim の報せなので訳さない。
+3. **Vim と違う所**: 未保存のタブは黙って隠さず、`:tabclose` と同じ「保存しますか」を聞く（`!` でも聞く・Nib には帯に出ない文書が無い）。再生の中の `:close` は、タブを閉じる頼みを残して後ろのキーを捨てる（ADR 0022 の #1569 の追補 2 と同じ限界）。`:2close` などの範囲は今までどおり受けない。
+4. **全面のプレビューの間の `:close` は全面を抜けるだけ。** ADR 0155 の追補 33（全面の間の `:q`・`:only`・「枠を閉じる」）と同じ。タブも隠した枠も閉じない。横のプレビューと並ぶ間は、今までどおりプレビューだけを閉じる。
+5. **1 枠の `:resize` `:vertical resize` は黙ったまま。** Vim も知らせない。Nib の 1 枠は窓いっぱいなので、大きさは変えない。
+6. **`Ctrl-w c` は `:close` と同じ動き（設計席の裁定・2026-12-30）。** 本物の Vim の `Ctrl-w c` は 1 枠で `:close` と同じ（E444・後ろのキーは流れない・タブが 2 つ以上ならタブを閉じる）と実測したので、同じ `close_operated_pane_or_tab` を通す。engine は `ZZ` と同じく失敗の歩に効果を添えて返し、controller が断らず閉じられたときだけ成功に読み替える（2 枠を閉じた後のキーは今までどおり流れる）。`Ctrl-w c` は VISUAL も抜ける（Vim の実測・1 枠でも 2 枠でも）。
+7. **`Ctrl-w q` `Ctrl-w Ctrl-q` は変えない。** 1 枠では何もしない（`VimWindowCommand::quit` に分けた）。本物の Vim では `:q` と同じで、最後の枠なら終わる。
+
+強制: 契約 **active**（`tests/unit/TabExTests.cpp` の `verify_close_one_pane` `verify_close_last_window` `verify_window_close_key` `verify_window_close_key_last`・`tests/unit/VimMacroTests.cpp` の `ex_replay_cases` `window_request_cases`・`tests/unit/PreviewFullTests.cpp` の `verify_quit_leaves_full`・fixture `ex-close-*` `ctrl-w-c-*` `ex-resize-one-window-is-silent` `ex-vertical-resize-one-window-is-silent`）。

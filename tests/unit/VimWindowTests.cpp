@@ -122,7 +122,7 @@ constexpr char32_t control_w_mark = U'|';
 
 using WindowCase = std::pair<std::string_view, VimWindowCommand>;
 
-constexpr std::array<WindowCase, 29> window_cases{{
+constexpr std::array<WindowCase, 28> window_cases{{
     {"|s", VimWindowCommand::split_horizontal},
     {"|S", VimWindowCommand::split_horizontal},
     {"|v", VimWindowCommand::split_vertical},
@@ -135,8 +135,7 @@ constexpr std::array<WindowCase, 29> window_cases{{
     {"|j", VimWindowCommand::down},
     {"|k", VimWindowCommand::up},
     {"|l", VimWindowCommand::right},
-    {"|c", VimWindowCommand::close},
-    {"|q", VimWindowCommand::close},
+    {"|q", VimWindowCommand::quit},
     {"|o", VimWindowCommand::only},
     // Ctrl 付きの別名は素の鍵と同じ行（#2191）。特別な鍵で届く形と文字で届く形の両方。
     {"|\x13", VimWindowCommand::split_horizontal},
@@ -144,7 +143,7 @@ constexpr std::array<WindowCase, 29> window_cases{{
     {"|<NL>", VimWindowCommand::down},
     {"|\x0b", VimWindowCommand::up},
     {"|\x0c", VimWindowCommand::right},
-    {"|\x11", VimWindowCommand::close},
+    {"|\x11", VimWindowCommand::quit},
     {"|<C-o>", VimWindowCommand::only},
     {"|\x0f", VimWindowCommand::only},
     {"|n", VimWindowCommand::new_pane},
@@ -169,6 +168,16 @@ void verify_window_table()
     }
     expect(commands(window_step_of("3|w"), VimWindowCommand::next, VimMode::normal),
            "a count before control-w is dropped");
+    // `c` は失敗の歩に効果を添え（成功へ読み替えるのは controller）、VISUAL を抜ける（#2535）。
+    for (const std::string_view keys : {"|c", "3|c", "v|c", "V|c", "<C-v>|c"})
+    {
+        const VimStep closed = window_step_of(keys);
+        const auto *const effect = std::get_if<VimWindowCommand>(&closed.effect);
+        expect(effect != nullptr && *effect == VimWindowCommand::close &&
+                   closed.failure.has_value() && closed.next.mode == VimMode::normal &&
+                   !closed.next.count.has_value() && !closed.next.input_wait.has_value(),
+               (std::string(keys) + ": control-w c asks to close and leaves VISUAL").c_str());
+    }
 }
 
 // 表に無い 2 打鍵目は失敗し、Esc は待ちを消すだけ。オペレータの後ろの Ctrl-w は失敗する。

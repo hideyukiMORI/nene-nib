@@ -21,6 +21,7 @@
 #include "VimScreenLine.hpp"
 #include "VimScreenPosition.hpp"
 #include "VimSentenceObject.hpp"
+#include "VimWindowCommand.hpp"
 #include "VimWordEndStop.hpp"
 #include "VimWordMotion.hpp"
 #include "VimWordStop.hpp"
@@ -1008,6 +1009,16 @@ namespace
         unbound.effect = VimDocumentCommand{verb.value()};
     }
     return unbound;
+}
+
+// `Ctrl-w c`（#2535）。`ZZ` と同じく失敗の歩に効果を添え、controller が断らず閉じたときだけ成功に
+// 読み替える（E444 は後ろのキーを打ち切る）。Vim と同じく VISUAL を抜ける。
+[[nodiscard]] VimStep window_closed(const VimState &state)
+{
+    VimStep step = failed(VimStep{finished_input_wait(state), VimWindowCommand::close},
+                          VimRepeatFailure::refused);
+    step.next.mode = VimMode::normal;
+    return step;
 }
 } // namespace detail
 

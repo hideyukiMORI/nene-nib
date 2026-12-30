@@ -16,7 +16,10 @@ enum class VimWindowCommand : std::uint8_t
     down,
     up,
     right,
+    // `Ctrl-w c`（`:close` と同じ・1 枠ならタブを閉じるか E444・#2535）。
     close,
+    // `Ctrl-w q` `Ctrl-w Ctrl-q`（操作中の枠を閉じ、1 枠では何もしない）。
+    quit,
     only,
     // `Ctrl-w n` `Ctrl-w Ctrl-n`（上下に分けて無題の新しいタブ・Vim の `:new`・#2191）。
     new_pane,
