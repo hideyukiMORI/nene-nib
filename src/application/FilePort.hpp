@@ -72,8 +72,9 @@ class FilePort
     [[nodiscard]] virtual bool folder_exists(const core::FilePath &folder) const = 0;
     // 今のファイルの印（ADR 0202 の決定 2）。中身を開かずに属性を 1 回読む。無いファイルは
     // not_found、ほかの失敗は unreadable。呼ぶのは保存の前の確かめと、分ける命令が開けない名前か
-    // を見るとき（refused_before_split・#2251）だけで、
-    // 起動・開く・切り替え・打鍵・自動退避では呼ばない（決定 9・verify_quiet_paths が数える）。
+    // を見るとき（refused_before_split・#2251）と、自動退避から戻すとき（restored_disk・#2533）だけ
+    // で、起動・開く・切り替え・打鍵・自動退避の合図では呼ばない（決定 9・verify_quiet_paths が
+    // 数える）。
     [[nodiscard]] virtual std::expected<FileStamp, FileFailure>
     stamp(const core::FilePath &path) const = 0;
 };
