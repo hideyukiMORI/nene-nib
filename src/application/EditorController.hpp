@@ -36,6 +36,7 @@
 #include "Diagnostic.hpp"
 #include "DiagnosticCommand.hpp"
 #include "DiagnosticsCount.hpp"
+#include "DiskState.hpp"
 #include "DisplayInquiry.hpp"
 #include "DisplayInquiryCause.hpp"
 #include "DisplayLanguage.hpp"
@@ -1818,6 +1819,8 @@ class EditorController final
     void accept(const DiscardAutosave &);
     // 1 本の残骸を読んで復号した束。読めない・復号できなければ値なし。
     [[nodiscard]] std::optional<DocumentState> restored_bundle(const AutosaveRemnant &remnant);
+    // 戻す文書とディスクの様子。名前が在ってファイルが無ければ「まだ書いていない」（#2533）。
+    [[nodiscard]] DiskState restored_disk(const std::optional<core::FilePath> &path) const;
     // 計画が store にした 1 タブを帯から探して頼む。まだ読んでいない文書は計画が store にしない。
     void store_planned(AutosaveId id);
     // 1 タブの本文を保存と同じ符号化で写して頼む（決定 4）。頼めたら真で、呼び手が帳面に

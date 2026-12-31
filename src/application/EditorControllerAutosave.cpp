@@ -7,9 +7,12 @@
 #include "AutosavePlan.hpp"
 #include "AutosaveSnapshot.hpp"
 #include "AutosaveStep.hpp"
+#include "DiskState.hpp"
 #include "DisplayText.hpp"
 #include "DocumentByteLimit.hpp"
 #include "DocumentState.hpp"
+#include "FileFailure.hpp"
+#include "FilePath.hpp"
 #include "Language.hpp"
 #include "LastResortPlan.hpp"
 #include "QuantityText.hpp"
@@ -266,6 +269,7 @@ std::optional<DocumentState> EditorController::restored_bundle(const AutosaveRem
         core::TextBuffer body_text = std::move(text).value();
         Document document{remnant.path, form.encoding, std::nullopt, form.save};
         document.indent_unit = guessed_unit_of(remnant.path, body_text);
+        document.disk = restored_disk(remnant.path);
         return restored_document(std::move(body_text), std::move(document), remnant.caret,
                                  state_.display_language());
     }
@@ -283,8 +287,22 @@ std::optional<DocumentState> EditorController::restored_bundle(const AutosaveRem
     core::TextBuffer body_text = std::move(text).value();
     Document document{remnant.path, encoding, std::nullopt};
     document.indent_unit = guessed_unit_of(remnant.path, body_text);
+    document.disk = restored_disk(remnant.path);
     return restored_document(std::move(body_text), std::move(document), remnant.caret,
                              state_.display_language());
+}
+
+// 退避の一覧は「まだ書いていない」を持たないので、戻すときのディスクで決める（追補 2026-12-31・
+// #2533）。無いと分かったときだけ unwritten で、読めない（拒否など）は今までどおり agreed。
+DiskState EditorController::restored_disk(const std::optional<core::FilePath> &path) const
+{
+    if (!path.has_value())
+    {
+        return DiskState::agreed;
+    }
+    const auto stamp = ports_.files.stamp(path.value());
+    return !stamp.has_value() && stamp.error() == FileFailure::not_found ? DiskState::unwritten
+                                                                         : DiskState::agreed;
 }
 
 void EditorController::store_planned(AutosaveId id)

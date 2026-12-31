@@ -2,6 +2,9 @@
 // 2026-12-28 の追補）。開く形と報せは Vim 9.1 の実測（`"new.txt" [New]`・`&modified` =
 // 0・ディスクに 出来ない）。開くときに断る名前と、外で先に出来ていたときの箱は Vim との意図した差。
 #include "Appearance.hpp"
+#include "AutosaveRemnant.hpp"
+#include "AutosaveSnapshot.hpp"
+#include "AutosaveTick.hpp"
 #include "CancelCommand.hpp"
 #include "CloseTab.hpp"
 #include "CommandChoice.hpp"
@@ -35,10 +38,12 @@
 #include "PaletteOrigin.hpp"
 #include "PinTab.hpp"
 #include "ReloadDocument.hpp"
+#include "RestoreAutosave.hpp"
 #include "SaveDocument.hpp"
 #include "SaveGuard.hpp"
 #include "SaveState.hpp"
 #include "Scopes.hpp"
+#include "ScriptedAutosave.hpp"
 #include "ScriptedDocumentReads.hpp"
 #include "ScriptedFiles.hpp"
 #include "ScriptedSession.hpp"
@@ -808,6 +813,123 @@ void verify_start_failures()
                later.document.last_failure == std::optional{app::FileFailure::not_found},
            "opening a missing file after the start is still a failure");
 }
+
+// new.txt に打った本文を合図で退避した写し。
+[[nodiscard]] app::AutosaveSnapshot drafted()
+{
+    Editing editing;
+    prepare(editing);
+    static_cast<void>(run_ex(editing.controller(), "tabe C:\\work\\new.txt"));
+    applied(editing.controller(), app::InsertText{"draft"});
+    applied(editing.controller(), app::AutosaveTick{});
+    return editing.autosave().stored().back();
+}
+
+// 次の起動の残骸として戻す。戻す前に問うだけでは印を読まない。
+void restore(Editing &editing, const app::AutosaveRemnant &remnant)
+{
+    editing.autosave().remain(remnant, "draft");
+    static_cast<void>(editing.controller().autosave_remnants());
+    expect(editing.files().stamp_checks() == 0, "listing the remnants reads no stamp");
+    applied(editing.controller(), app::RestoreAutosave{});
+}
+
+[[nodiscard]] app::AutosaveRemnant remnant_of(const app::AutosaveSnapshot &snapshot)
+{
+    return app::AutosaveRemnant{"2533/0",       snapshot.id,    snapshot.path,
+                                snapshot.title, snapshot.caret, snapshot.form};
+}
+
+// 退避から戻しても「まだ書いていない」のまま（#2533）。形の無い前の版の残骸も同じ。最初の保存は
+// 新しく作る。
+void verify_restored_unwritten()
+{
+    for (const bool formed : {true, false})
+    {
+        Editing editing;
+        prepare(editing);
+        auto remnant = remnant_of(drafted());
+        if (!formed)
+        {
+            remnant.form.reset();
+        }
+        restore(editing, remnant);
+        const auto shown = editing.controller().frame();
+        expect(shown.document.path == std::optional{path_of(new_path)} &&
+                   vim_body(shown) == "draft" &&
+                   shown.document.save_state == core::SaveState::modified &&
+                   active_disk(editing) == app::DiskState::unwritten &&
+                   editing.files().stamp_checks() == 1,
+               "a draft whose file does not exist comes back as never written, with one check");
+        static_cast<void>(run_ex(editing.controller(), "w"));
+        expect(editing.files().written_at(new_path) == std::optional{std::string("draft")} &&
+                   editing.files().write_mode() == app::FileWriteMode::create_new &&
+                   active_disk(editing) == app::DiskState::agreed,
+               "its first write creates the file");
+    }
+}
+
+// 戻した後に外で同じ名前が出来たら、書かずに聞く。
+void verify_restored_created_outside()
+{
+    Editing editing;
+    prepare(editing);
+    restore(editing, remnant_of(drafted()));
+    create_outside(editing, "theirs");
+    static_cast<void>(run_ex(editing.controller(), "w"));
+    expect(question_of(editing) == std::optional{app::OutsideChange::created} &&
+               editing.files().writes() == 0,
+           "a file made outside after the restore is not overwritten without asking");
+}
+
+// 戻して書かずに窓を閉じても、一覧にも履歴にも名前を残さない（a.txt は載る）。
+void verify_restored_not_remembered()
+{
+    for (const std::size_t shown : {0U, 1U})
+    {
+        Editing editing;
+        prepare(editing);
+        restore(editing, remnant_of(drafted()));
+        applied(editing.controller(), app::SwitchTab{shown});
+        applied(editing.controller(), app::EndSession{app::SessionEnd::window_closed});
+        const auto session = editing.session().written().value_or(app::Session{{}, 0});
+        const auto history = editing.history().written().value_or(app::FileHistory{});
+        expect(session.tabs.size() == 1 && session.tabs.front().path.text() == "C:\\work\\a.txt" &&
+                   history.files == std::vector{path_of("C:\\work\\a.txt")},
+               "a restored draft never written is remembered nowhere");
+    }
+    Editing closed;
+    prepare(closed);
+    restore(closed, remnant_of(drafted()));
+    static_cast<void>(run_ex(closed.controller(), "bd!"));
+    expect(closed.controller().frame().tabs.size() == 1 && closed.history().writes() == 0,
+           "closing the restored draft records nothing");
+}
+
+// ファイルが在る・読めない・無題は今までどおり。無題は印を読まない。
+void verify_restored_others_agree()
+{
+    using Stamp = std::expected<app::FileStamp, app::FileFailure>;
+    const auto snapshot = drafted();
+    for (const Stamp stamp :
+         {Stamp{outside_stamp}, Stamp{std::unexpected(app::FileFailure::unreadable)}})
+    {
+        Editing editing;
+        prepare(editing);
+        editing.files().hold_stamp(std::string(new_path), stamp);
+        restore(editing, remnant_of(snapshot));
+        expect(active_disk(editing) == app::DiskState::agreed &&
+                   editing.files().stamp_checks() == 1,
+               "a file that exists or cannot be looked at is restored as before");
+    }
+    Editing untitled;
+    prepare(untitled);
+    auto remnant = remnant_of(snapshot);
+    remnant.path.reset();
+    restore(untitled, remnant);
+    expect(active_disk(untitled) == app::DiskState::agreed && untitled.files().stamp_checks() == 0,
+           "an untitled draft is restored as before without looking at any file");
+}
 } // namespace
 
 void verify_unwritten_document_contracts()
@@ -838,5 +960,9 @@ void verify_unwritten_document_contracts()
     verify_edit_new_file_row_edges();
     verify_start_with_new_file();
     verify_start_failures();
+    verify_restored_unwritten();
+    verify_restored_created_outside();
+    verify_restored_not_remembered();
+    verify_restored_others_agree();
 }
 } // namespace nenenib::tests
