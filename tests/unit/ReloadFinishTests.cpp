@@ -1,6 +1,8 @@
 // 読み直し（`:e!`・聞かずの読み直し）の仕上げ（#2537・ADR 0202 の追補 6）。段の幅の推し当て直しと、
 // 巨大な行の問いの判定し直し（答えを保つ・無くなったらふつうの表示・使う人が選んだ格子は保つ）。
 #include "CancelCommand.hpp"
+#include "CommandPaletteView.hpp"
+#include "CommandText.hpp"
 #include "DisplayForm.hpp"
 #include "EditMode.hpp"
 #include "Editing.hpp"
@@ -15,6 +17,7 @@
 #include "GiantLine.hpp"
 #include "IndentGuides.hpp"
 #include "InsertText.hpp"
+#include "NewTab.hpp"
 #include "OpenCommandPalette.hpp"
 #include "OpenDocument.hpp"
 #include "ReloadDocument.hpp"
@@ -22,10 +25,14 @@
 #include "Scopes.hpp"
 #include "SelectDisplay.hpp"
 #include "SelectEditMode.hpp"
+#include "SettleRecentTab.hpp"
+#include "SwitchTab.hpp"
+#include "TabStep.hpp"
 #include "TestSupport.hpp"
 #include "VimKeyPress.hpp"
 #include "VimTestSupport.hpp"
 #include "VisibleLines.hpp"
+#include "WalkRecentTab.hpp"
 #include "WindowActivated.hpp"
 #include "WorkCompleted.hpp"
 
@@ -263,6 +270,145 @@ void verify_reload_keeps_chosen_grid()
     expect(reloaded(editing, "small\n").display == DisplayForm::grid,
            "the chosen grid stays after the giant line is gone");
 }
+
+[[nodiscard]] std::string notice(const app::EditorFrame &frame)
+{
+    return frame.command_message.has_value() ? std::string(frame.command_message.value().text())
+                                             : std::string("none");
+}
+
+constexpr std::string_view reloaded_notice =
+    "ファイルから読み直しました（Ctrl+Z か u で前の本文に戻せます）";
+constexpr std::string_view noticed_notice =
+    "外で変わったので読み直しました（Ctrl+Z か u で前の本文に戻せます）";
+
+// 読み直しで立った問い（raised）に答える。
+void verify_answer_after_reload(Editing &editing, const app::EditorFrame &raised,
+                                std::string_view told, DisplayForm answer)
+{
+    expect(raised.display_question && notice(raised) == told,
+           "a reload that asks says it reloaded");
+    const auto answered = editing.controller().apply_frame(SelectDisplay{answer});
+    expect(!answered.display_pending && answered.display == answer && notice(answered) == told,
+           "the answer keeps the reload notice");
+    expect(notice(editing.controller().apply_frame(SelectDisplay{answer})) == "none",
+           "the next operation clears the notice and choosing again never says it");
+}
+
+// 読み直しから立った問いは、答えた後に答える前と同じ知らせを置き直す（追補 8・#2554）。`:e!` と
+// 聞かずの読み直しは文が違う。はい・いいえのどちらも。
+void verify_answer_keeps_reload_notice()
+{
+    for (const DisplayForm answer : {DisplayForm::grid, DisplayForm::text})
+    {
+        Editing asked;
+        open_note(asked, "small\nfile");
+        verify_answer_after_reload(asked, reloaded(asked, giant_text("head")), reloaded_notice,
+                                   answer);
+        Editing quiet;
+        open_note(quiet, "small\nfile");
+        verify_answer_after_reload(quiet, noticed(quiet, giant_text("head")), noticed_notice,
+                                   answer);
+    }
+}
+
+// 答えた後の `:mes` の行数。
+[[nodiscard]] std::size_t recorded_after_answer(Editing &editing)
+{
+    applied(editing.controller(), SelectDisplay{DisplayForm::text});
+    const auto listed = run_ex(editing.controller(), "mes");
+    return listed.command_palette.has_value() ? listed.command_palette.value().total : 0;
+}
+
+// 置き直した 1 行は新しい知らせではないので、`:mes` には 1 回だけ載る。
+void verify_reload_notice_recorded_once()
+{
+    Editing asked;
+    open_note(asked, "small\nfile");
+    applied(asked.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(reloaded(asked, giant_text("head")));
+    expect(recorded_after_answer(asked) == 1, "the reload notice is recorded once");
+    Editing quiet;
+    open_note(quiet, "small\nfile");
+    applied(quiet.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(noticed(quiet, giant_text("head")));
+    expect(recorded_after_answer(quiet) == 1, "the notice of a reload unasked is recorded once");
+}
+
+// 答える前にもう一度読み直したら、答えた後の知らせは新しい方（答える前に出ていた文）。
+void verify_last_reload_names_the_notice()
+{
+    Editing editing;
+    open_note(editing, "small\nfile");
+    static_cast<void>(noticed(editing, giant_text("head")));
+    expect(notice(reloaded(editing, giant_text("other"))) == reloaded_notice,
+           "the second reload says its own notice");
+    expect(notice(editing.controller().apply_frame(SelectDisplay{DisplayForm::text})) ==
+               reloaded_notice,
+           "the answer keeps the notice of the last reload");
+}
+
+// 開いたときの問い・問いの無い `:set display=grid`・答えた後の選び直しでは出さない。
+void verify_other_answers_stay_quiet()
+{
+    Editing opened;
+    open_note(opened, giant_text("head"));
+    expect(notice(opened.controller().apply_frame(SelectDisplay{DisplayForm::grid})) == "none",
+           "answering the question of opening says nothing");
+    Editing chosen;
+    open_note(chosen, "small\nfile");
+    applied(chosen.controller(), app::SelectEditMode{core::EditMode::vim});
+    static_cast<void>(reloaded(chosen, "small\nother"));
+    const auto grid = run_ex(chosen.controller(), "set display=grid");
+    expect(grid.display == DisplayForm::grid && notice(grid) != reloaded_notice,
+           "choosing the grid without a question never says it reloaded");
+    Editing answered;
+    open_note(answered, "small\nfile");
+    static_cast<void>(reloaded(answered, giant_text("head")));
+    applied(answered.controller(), SelectDisplay{DisplayForm::text});
+    expect(notice(answered.controller().apply_frame(SelectDisplay{DisplayForm::grid})) == "none",
+           "choosing again after the answer says nothing");
+}
+
+// 印は文書の値: 答える前にほかのタブへ移っても付いていかず、戻って答えれば出る。
+void verify_reload_cause_stays_with_document()
+{
+    Editing editing;
+    open_note(editing, "small\nfile");
+    static_cast<void>(reloaded(editing, giant_text("head")));
+    applied(editing.controller(), app::NewTab{});
+    expect(notice(editing.controller().apply_frame(SelectDisplay{DisplayForm::grid})) == "none",
+           "another tab does not take the cause of the question");
+    applied(editing.controller(), app::SwitchTab{0});
+    expect(notice(editing.controller().apply_frame(SelectDisplay{DisplayForm::grid})) ==
+               reloaded_notice,
+           "the question answered after coming back still says it reloaded");
+}
+
+// Ctrl+Tab の歩きの途中に読みが届いても、問いは歩きの確定で立ち、答えの後に 1 行が出る。
+void verify_walked_reload_says_after_answer()
+{
+    Editing editing;
+    open_note(editing, "small\nfile");
+    applied(editing.controller(), app::NewTab{});
+    hold(editing, giant_text("head"), outside_stamp);
+    applied(editing.controller(), app::WindowActivated{});
+    editing.stamps().finish();
+    applied(editing.controller(), app::WorkCompleted{});
+    applied(editing.controller(), app::WalkRecentTab{core::TabStep::next});
+    editing.reads().finish_all();
+    expect(!editing.controller().apply_frame(app::WorkCompleted{}).display_question,
+           "nothing is asked while walking");
+    applied(editing.controller(), app::SettleRecentTab{});
+    editing.reads().finish_all();
+    applied(editing.controller(), app::WorkCompleted{});
+    expect(editing.controller().frame().display_pending &&
+               editing.controller().text().text() == giant_text("head"),
+           "the settled tab reloads and waits for the answer");
+    expect(notice(editing.controller().apply_frame(SelectDisplay{DisplayForm::text})) ==
+               noticed_notice,
+           "the answer after the walk says it reloaded");
+}
 } // namespace
 
 void verify_reload_finish()
@@ -276,5 +422,11 @@ void verify_reload_finish()
     verify_reload_keeps_answer();
     verify_reload_forgets_answer();
     verify_reload_keeps_chosen_grid();
+    verify_answer_keeps_reload_notice();
+    verify_reload_notice_recorded_once();
+    verify_last_reload_names_the_notice();
+    verify_other_answers_stay_quiet();
+    verify_reload_cause_stays_with_document();
+    verify_walked_reload_says_after_answer();
 }
 } // namespace nenenib::tests

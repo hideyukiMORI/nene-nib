@@ -5,6 +5,7 @@
 #include "ByteOrder.hpp"
 #include "DiskState.hpp"
 #include "DisplayInquiry.hpp"
+#include "DisplayInquiryCause.hpp"
 #include "DisplayQuestion.hpp"
 #include "DisplayText.hpp"
 #include "DocumentByteLimit.hpp"
@@ -1667,10 +1668,12 @@ void EditorController::accept(const EndSession &intent)
 // 表示形式を替えると画面行の数が替わるので、窓の寸法が届いていれば先頭行を収めてキャレットを
 // 追う（設定の折り返しを替えたときと同じ・persist_settings）。問いの答え（はい・いいえ・出せな
 // かった）もここを通り、止めていた本文の文字組みを始める（ADR 0140 の決定 2）。格子にする文書が
-// 索引を持たなければここで持たせる（決定 4）。
+// 索引を持たなければここで持たせる（決定 4）。読み直しから立った問いの答えは、入口が消した
+// 読み直しの知らせを、写した後に同じ文で置き直す（ADR 0202 の追補 8・#2554）。
 void EditorController::accept(const SelectDisplay &intent)
 {
     const bool answering = display_pending(state_.display_inquiry());
+    const auto reloaded = reload_notice_of(state_.display_inquiry_cause());
     if (answering)
     {
         state_ = state_.with_display_inquiry(DisplayInquiry::answered);
@@ -1680,6 +1683,12 @@ void EditorController::accept(const SelectDisplay &intent)
         return;
     }
     change_display(intent.display);
+    if (reloaded.has_value())
+    {
+        // 新しい知らせではないので、`:mes` の履歴に 2 回数えない。
+        message_seen_ = ui_notice(reloaded.value());
+        state_ = state_.with_command_message(message_seen_);
+    }
 }
 
 void EditorController::change_display(core::DisplayForm display)
@@ -1755,12 +1764,17 @@ void EditorController::ask_display()
 // 答えた文書は、巨大な行が残る間は答えを保つ。無くなったら答えも表示も開いた直後の形に戻す。
 // 使う人が問いに依らず選んだ格子（:set display=grid）は、もう格子なので聞かずに保つ。
 // 問いがもう立っているときは、その答えを待つ（2 回は立てない）。
-void EditorController::rejudge_display()
+void EditorController::rejudge_display(DisplayInquiryCause cause)
 {
     switch (state_.display_inquiry())
     {
     case DisplayInquiry::waiting:
     case DisplayInquiry::raised:
+        // 読み直しから立った問いの間にまた読み直したら、答えた後に出すのは新しい方の知らせ。
+        if (state_.display_inquiry_cause() != DisplayInquiryCause::opening)
+        {
+            state_ = state_.with_display_inquiry_cause(cause);
+        }
         return;
     case DisplayInquiry::answered:
         if (!asks_grid(state_.text()))
@@ -1779,6 +1793,10 @@ void EditorController::rejudge_display()
     }
     state_ = state_.with_display_inquiry(DisplayInquiry::unjudged);
     ask_display();
+    if (display_pending(state_.display_inquiry()))
+    {
+        state_ = state_.with_display_inquiry_cause(cause);
+    }
 }
 
 // 隣を裏で読んでいる間は空の無題に移り、揃ったら隣へ切り替える（追補 1・6）。

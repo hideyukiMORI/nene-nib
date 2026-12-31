@@ -813,6 +813,7 @@ EditorState EditorState::with_opened(core::TextBuffer text, Document document) c
     next.diagnostics_count_ = core::DiagnosticsCount::complete;
     next.diagnostics_origin_ = DiagnosticsOrigin::language_server;
     next.display_inquiry_ = DisplayInquiry::unjudged;
+    next.inquiry_cause_ = DisplayInquiryCause::opening;
     // 本文が丸ごと替わるので、同じ文書を見るもう 1 つの枠は先頭に戻す（ADR 0148 の決定 5）。
     next.restart_other_showing(autosave_ids_.at(active_));
     // 開いた位置（1 行目）をジャンプの列に 1 項持って始める（ADR 0152 の追補 #1116）。
@@ -982,6 +983,22 @@ EditorState EditorState::with_display_inquiry(DisplayInquiry inquiry) const
 {
     EditorState next(*this);
     next.display_inquiry_ = inquiry;
+    if (!display_pending(inquiry))
+    {
+        next.inquiry_cause_ = DisplayInquiryCause::opening;
+    }
+    return next;
+}
+
+DisplayInquiryCause EditorState::display_inquiry_cause() const noexcept
+{
+    return inquiry_cause_;
+}
+
+EditorState EditorState::with_display_inquiry_cause(DisplayInquiryCause cause) const
+{
+    EditorState next(*this);
+    next.inquiry_cause_ = cause;
     return next;
 }
 
@@ -1353,7 +1370,8 @@ std::shared_ptr<const DocumentState> EditorState::parked_active() const
                                                                diagnostics_origin_,
                                                                vim_eol_,
                                                                words_,
-                                                               table_scrolls_});
+                                                               table_scrolls_,
+                                                               inquiry_cause_});
 }
 
 // 広げる（決定 1・4）。見えている行数は窓全体の値なので保ち、先頭行だけを文書から取る。
@@ -1368,6 +1386,7 @@ void EditorState::spread(const DocumentState &tab)
     caret_affinity_ = tab.affinity;
     display_ = tab.display;
     display_inquiry_ = tab.inquiry;
+    inquiry_cause_ = tab.inquiry_cause;
     vim_marks_ = tab.marks;
     language_ = tab.language;
     syntax_enabled_ = tab.syntax_enabled;

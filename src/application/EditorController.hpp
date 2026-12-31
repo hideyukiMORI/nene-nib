@@ -37,6 +37,7 @@
 #include "DiagnosticCommand.hpp"
 #include "DiagnosticsCount.hpp"
 #include "DisplayInquiry.hpp"
+#include "DisplayInquiryCause.hpp"
 #include "DisplayLanguage.hpp"
 #include "Distribution.hpp"
 #include "Document.hpp"
@@ -1375,7 +1376,7 @@ class EditorController final
     // Ctrl+Tab で歩いている間は判定だけして聞かない（確定で聞く）。
     void ask_display();
     // 読み直した本文で格子表示の問いを判定し直す（ADR 0202 の追補 6・呼ぶのは reload_from だけ）。
-    void rejudge_display();
+    void rejudge_display(DisplayInquiryCause cause);
     // 表示形式を替え、窓の寸法が届いていれば先頭行を収めてキャレットを追う。
     void change_display(core::DisplayForm display);
     // 言語サーバー（ADR 0160 の決定 1・5〜7・9・追補）。本体は EditorControllerLanguageServer.cpp。
@@ -2104,7 +2105,7 @@ class EditorController final
     read_now(const core::FilePath &path);
     // 読んだ本文を 1 回の編集で当てて、文書を読み直した値にする（決定 5）。普通に開いたときと同じ
     // 仕上げ（guessed_unit_of と巨大な行の問い）もここで付ける（追補 6・#2537）。
-    void reload_from(OpenedDocument opened);
+    void reload_from(OpenedDocument opened, DisplayInquiryCause cause);
     // 読み直せなかった後始末（書いていない文書なら空に戻す・ほかは失敗の箱）。
     void fail_reload(const core::FilePath &path, FileFailure failure, bool answering);
     // まだ 1 度も書いていない文書の `:e!`（#2251）。空に戻し、書いていないままにする。

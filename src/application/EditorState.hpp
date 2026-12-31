@@ -8,6 +8,7 @@
 #include "DiskState.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
+#include "DisplayInquiryCause.hpp"
 #include "DisplayLanguage.hpp"
 #include "Document.hpp"
 #include "DocumentReading.hpp"
@@ -224,6 +225,9 @@ class EditorState final
     // 開いたときの問いの段階（決定 2）。アクティブな文書のもの。進めるのは controller の
     // ask_display と rejudge_display と accept(SelectDisplay) の 3 か所。
     [[nodiscard]] DisplayInquiry display_inquiry() const noexcept;
+    // 答えを待つ問いが何から立ったか（ADR 0202 の追補 8・#2554）。待っていない段階へ進める
+    // with_display_inquiry が opening に戻すので、答えた後・要らなくなった後には残らない。
+    [[nodiscard]] DisplayInquiryCause display_inquiry_cause() const noexcept;
     // Vim のマーク（ADR 0152 の決定 2）。アクティブな文書のもので、置くのは controller の step_vim
     // （engine の値）と編集の 3 か所（replace・undo・redo）だけ。開いた文書は空。
     [[nodiscard]] const core::VimMarks &vim_marks() const noexcept;
@@ -260,6 +264,8 @@ class EditorState final
     // まだ読んでいない文書なら何も変えない（アクティブは保存の道の with_document）。
     [[nodiscard]] EditorState with_parked_saved(std::size_t position, Document saved) const;
     [[nodiscard]] EditorState with_display_inquiry(DisplayInquiry inquiry) const;
+    // 置くのは controller の rejudge_display の 1 か所（問いが立った直後）。
+    [[nodiscard]] EditorState with_display_inquiry_cause(DisplayInquiryCause cause) const;
     // 本文を仮想桁の索引を持つ写しに置き換える（ADR 0140 の決定 4）。本文の中身・履歴・選択は
     // 変えない。持たせるのは巨大な行の文書を開いたときと、格子にするときだけ。
     [[nodiscard]] EditorState with_virtual_columns() const;
@@ -547,6 +553,7 @@ class EditorState final
     core::Language language_ = core::Language::plain;
     bool syntax_enabled_ = true;
     DisplayInquiry display_inquiry_ = DisplayInquiry::unjudged;
+    DisplayInquiryCause inquiry_cause_ = DisplayInquiryCause::opening;
     bool display_question_ = false;
     std::optional<OutsideQuestion> outside_question_;
     core::Appearance appearance_;

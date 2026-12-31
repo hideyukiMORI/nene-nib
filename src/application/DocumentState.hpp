@@ -6,6 +6,7 @@
 #include "DiagnosticsOrigin.hpp"
 #include "DisplayForm.hpp"
 #include "DisplayInquiry.hpp"
+#include "DisplayInquiryCause.hpp"
 #include "Document.hpp"
 #include "DocumentView.hpp"
 #include "EditHistory.hpp"
@@ -78,5 +79,8 @@ struct DocumentState
     // プレビューの表の横の送りの量（#1883・施主決定 D107）。文書の値で、脇に置いても保ち、タブを
     // 替えて戻ったら残る。開いた文書・新しいタブは空。
     PreviewTableScrolls table_scrolls{};
+    // 答えを待つ格子表示の問いが何から立ったか（ADR 0202 の追補 8・#2554）。問いの段階と同じく
+    // 文書の値で、脇に置いても保つ。
+    DisplayInquiryCause inquiry_cause = DisplayInquiryCause::opening;
 };
 } // namespace nenenib::application
