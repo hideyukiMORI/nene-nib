@@ -10,6 +10,7 @@
 #include "DiskState.hpp"
 #include "DiskVerdict.hpp"
 #include "DiskVerdictRule.hpp"
+#include "DisplayInquiryCause.hpp"
 #include "Document.hpp"
 #include "DocumentByteLimit.hpp"
 #include "DocumentReadFinished.hpp"
@@ -250,8 +251,7 @@ void EditorController::settle_outside_read(const OutsideRead &read,
     if (!unsaved && !emptied && !opened.writer_open &&
         core::feature_enabled(state_.settings(), core::EditorFeature::autoread))
     {
-        reload_from(std::move(opened));
-        state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_outside_reloaded));
+        reload_from(std::move(opened), DisplayInquiryCause::outside_reload);
         return;
     }
     const bool told = state_.document().disk == DiskState::diverged;

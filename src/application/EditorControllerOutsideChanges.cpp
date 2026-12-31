@@ -7,6 +7,7 @@
 
 #include "AutosaveId.hpp"
 #include "DiskState.hpp"
+#include "DisplayInquiryCause.hpp"
 #include "Document.hpp"
 #include "DocumentByteLimit.hpp"
 #include "DocumentReadFinished.hpp"
@@ -229,7 +230,7 @@ void EditorController::accept(const ReloadDocument &intent)
         fail_reload(path.value(), read.value().error(), intent.answering.has_value());
         return;
     }
-    reload_from(std::move(read.value()).value());
+    reload_from(std::move(read.value()).value(), DisplayInquiryCause::reload);
 }
 
 void EditorController::fail_reload(const core::FilePath &path, FileFailure failure, bool answering)
@@ -248,7 +249,8 @@ void EditorController::fail_reload(const core::FilePath &path, FileFailure failu
 // undo の 1 歩で戻せる。
 void EditorController::empty_unwritten(const core::FilePath &path)
 {
-    reload_from(OpenedDocument{core::TextBuffer::empty(), state_.document().encoding});
+    reload_from(OpenedDocument{core::TextBuffer::empty(), state_.document().encoding},
+                DisplayInquiryCause::reload);
     Document emptied = state_.document();
     emptied.disk = DiskState::unwritten;
     state_ = state_.with_document(std::move(emptied)).with_command_message(new_file_line(path));
@@ -259,7 +261,7 @@ void EditorController::adopt_landing(OpenedDocument opened)
     const bool empty = opened.text.size_bytes() == 0;
     const auto told = state_.command_message();
     state_ = state_.with_composition(std::nullopt);
-    reload_from(std::move(opened));
+    reload_from(std::move(opened), DisplayInquiryCause::reload);
     if (empty)
     {
         // 戻す物が無いので、読み直しの知らせは出さない。
@@ -310,7 +312,8 @@ void EditorController::settle_unwritten_landing(AutosaveId landed)
 // 本で、当てた後の本文が読んだ本文と
 // バイトで同じときだけ置く（違えば未保存のまま・印は古いままで、次の保存がもう一度聞く）。
 // 開いたときの仕上げ（段の幅の推し当て・巨大な行の問い）もここで付ける（追補 6・#2537）。
-void EditorController::reload_from(OpenedDocument opened)
+// 知らせは cause（使う人が頼んだか、聞かずか）が決める（追補 8・#2554）。
+void EditorController::reload_from(OpenedDocument opened, DisplayInquiryCause cause)
 {
     leave_visual_for_formatting();
     const auto span =
@@ -335,7 +338,10 @@ void EditorController::reload_from(OpenedDocument opened)
                  .with_vim_end_of_line_redecided();
     // 再生の前の単位を戻した後の読み直しも、保存と同じく保存時点を確かでないと覚える（#1672）。
     replay_save_unsure_ = replay_undone_;
-    state_ = state_.with_command_message(ui_notice(core::UiMessage::notice_reloaded));
-    rejudge_display();
+    if (const auto told = reload_notice_of(cause); told.has_value())
+    {
+        state_ = state_.with_command_message(ui_notice(told.value()));
+    }
+    rejudge_display(cause);
 }
 } // namespace nenenib::application
