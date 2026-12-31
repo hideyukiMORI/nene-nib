@@ -622,6 +622,9 @@ PaletteRowLayouts::TextLayout CompletionPainter::made(std::string_view text, Tex
     {
     case PaletteTextRole::plain:
     case PaletteTextRole::trimmed:
+    case PaletteTextRole::folded:
+    case PaletteTextRole::words:
+    case PaletteTextRole::characters:
         return layout;
     case PaletteTextRole::trailing:
         return trailing_trimmed(*text_.dwrite, *style.first, *layout.Get(), area) ? layout

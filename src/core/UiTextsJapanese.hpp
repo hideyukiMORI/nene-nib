@@ -805,10 +805,8 @@ inline constexpr UiTextColumn ui_texts_japanese{{
      "Vim のモードで、入力途中のキー（2d・\"a など）と VISUAL の大きさをステータスバーの右に出す"},
     {UiMessage::settings_emmet_name, "Emmet をキーで展開"},
     {UiMessage::settings_emmet_description,
-     "HTML・XML・PHP で、キャレットの左の Emmet の省略記法をキー（通常モードの Tab と Ctrl+E・Vim "
-     "の "
-     "INSERT の Ctrl+Y ,、Windows に合わせるなら Ctrl+E）で展開する。切っても F1 "
-     "の操作からは展開できる"},
+     "HTML・XML・PHP で、キャレットの左の省略記法をキーで展開する（通常モードは Tab と Ctrl+E・Vim "
+     "の INSERT は Ctrl+Y ,・Windows のキーなら Ctrl+E）。切っても F1 の操作からは展開できる"},
     {UiMessage::settings_emmet_tab_name, "Emmet を Tab で展開"},
     {UiMessage::settings_emmet_tab_description,
      "通常モードで、展開できる省略記法がキャレットの左にあるとき Tab でも展開する。切ると "

@@ -727,8 +727,8 @@ inline constexpr UiTextColumn ui_texts_simplified_chinese{{
      "在 Vim 模式下，在状态栏右侧显示已输入但未完成的按键（2d、\"a 等）和 VISUAL 选区的大小"},
     {UiMessage::settings_emmet_name, "用按键展开 Emmet"},
     {UiMessage::settings_emmet_description,
-     "在 HTML、XML、PHP 中，用按键（普通模式的 Tab 和 Ctrl+E、Vim INSERT 模式的 Ctrl+Y "
-     ",，使用 Windows 按键时为 Ctrl+E）展开光标左侧的 Emmet 缩写。关闭后仍可通过 F1 的操作展开"},
+     "在 HTML、XML、PHP 中，用按键展开光标左侧的缩写（普通模式为 Tab 和 Ctrl+E，Vim INSERT 模式为 "
+     "Ctrl+Y ,，使用 Windows 按键时为 Ctrl+E）。关闭后仍可通过 F1 的操作展开"},
     {UiMessage::settings_emmet_tab_name, "用 Tab 展开 Emmet"},
     {UiMessage::settings_emmet_tab_description,
      "在普通模式下，光标左侧有可展开的缩写时 Tab 也会展开。关闭后按键只有 Ctrl+E"},

@@ -835,7 +835,6 @@ bool SettingsPanelPainter::tail_matters(application::LanguageServerRowState stat
 void SettingsPanelPainter::write_tail(std::string_view text, IDWriteTextFormat *format,
                                       const core::LayoutRect &area, core::RgbColor color)
 {
-    constexpr std::string_view ellipsis = ellipsis_sign;
     const auto full = width(text, format);
     const auto room = core::width_of(area);
     const auto shown = text.empty() ? nullptr : line(text, format);
@@ -844,23 +843,84 @@ void SettingsPanelPainter::write_tail(std::string_view text, IDWriteTextFormat *
         write(text, format, area, color);
         return;
     }
+    // 幅は切り上げなので 1 画素の余りを見込む。
+    const auto cut = static_cast<float>(full - room + width(ellipsis_sign, format) + 1);
+    write(tail_from(*shown.Get(), text, cut, 0.0F).value_or(std::string{text}), format, area,
+          color);
+}
+
+std::optional<std::string> SettingsPanelPainter::tail_from(IDWriteTextLayout &shown,
+                                                           std::string_view text, float x, float y)
+{
     BOOL trailing = FALSE;
     BOOL inside = FALSE;
     DWRITE_HIT_TEST_METRICS hit{};
-    // 幅は切り上げなので 1 画素の余りを見込む。
-    const auto cut = static_cast<float>(full - room + width(ellipsis, format) + 1);
-    const std::wstring wide = core::to_utf16(text).value_or(std::wstring{});
-    if (FAILED(shown->HitTestPoint(cut, 0.0F, &trailing, &inside, &hit)))
+    if (FAILED(shown.HitTestPoint(x, y, &trailing, &inside, &hit)))
     {
-        write(text, format, area, color);
-        return;
+        return std::nullopt;
     }
-    // 当たった字が cut より左から始まるなら、その字ごと省く。
+    const std::wstring wide = core::to_utf16(text).value_or(std::wstring{});
+    // 当たった字が x より左から始まるなら、その字ごと省く。
     const std::size_t from =
-        std::min<std::size_t>(wide.size(), hit.textPosition + (hit.left < cut ? hit.length : 0U));
-    std::string kept{ellipsis};
+        std::min<std::size_t>(wide.size(), hit.textPosition + (hit.left < x ? hit.length : 0U));
+    std::string kept{ellipsis_sign};
     kept += core::to_utf8(std::wstring_view{wide}.substr(from)).value_or(std::string{});
-    write(kept, format, area, color);
+    return kept;
+}
+
+PaletteRowLayouts::TextLayout SettingsPanelPainter::block_tail(std::string_view text,
+                                                               IDWriteTextFormat *format,
+                                                               const core::LayoutRect &area) const
+{
+    const core::LayoutRect box{0, 0, core::width_of(area), core::height_of(area)};
+    auto whole = text.empty() ? nullptr : composed(text, format, box, SettingsTextFold::words);
+    DWRITE_TEXT_METRICS metrics{};
+    if (whole == nullptr || FAILED(whole->GetMetrics(&metrics)) ||
+        metrics.height <= static_cast<float>(core::height_of(box)))
+    {
+        return whole;
+    }
+    return composed(tail_lines(text, format, area), format, box, SettingsTextFold::characters);
+}
+
+// 字の間で折り返した行は頭から詰めて決まるので、残した行の頭から組み直しても行は増えない。残す
+// 最初の行は「…」の幅だけ字を省くので、元の行の幅を超えない。
+std::string SettingsPanelPainter::tail_lines(std::string_view text, IDWriteTextFormat *format,
+                                             const core::LayoutRect &area) const
+{
+    const auto shown =
+        composed(text, format, core::LayoutRect{0, 0, core::width_of(area), line_width},
+                 SettingsTextFold::characters);
+    DWRITE_TEXT_METRICS metrics{};
+    if (shown == nullptr || FAILED(shown->GetMetrics(&metrics)))
+    {
+        return std::string{text};
+    }
+    std::vector<DWRITE_LINE_METRICS> lines(metrics.lineCount);
+    UINT32 count = metrics.lineCount;
+    if (FAILED(shown->GetLineMetrics(lines.data(), count, &count)))
+    {
+        return std::string{text};
+    }
+    // 上から省く行の高さの和。残りが area に入るまで進める。
+    const auto room = static_cast<float>(core::height_of(area));
+    float above = 0.0F;
+    for (const DWRITE_LINE_METRICS &row : lines)
+    {
+        if (metrics.height - above <= room)
+        {
+            break;
+        }
+        above += row.height;
+    }
+    if (above <= 0.0F)
+    {
+        return std::string{text};
+    }
+    // 書式は段落の中央なので、組んだ文の上端のぶんを足す。1 は行の境の丸めの余り。
+    return tail_from(*shown.Get(), text, static_cast<float>(width(ellipsis_sign, format) + 1),
+                     metrics.top + above + 1.0F)
+        .value_or(std::string{text});
 }
 
 // 「ほかの N 言語を見る」と下向きの印（行のどこを押しても開く）。
@@ -889,7 +949,7 @@ void SettingsPanelPainter::paint_note(core::UiMessage message, const core::Layou
 }
 
 // 説明の欄（#2523）。配置が欄を置かない低い窓では何も描かない。焦点の行が無いときと畳みの行では線
-// だけを描く。言語サーバーの行は 2 行目の全文。
+// だけを描く。言語サーバーの行は 2 行目の全文で、入り切らないパスと命令は行と同じく先頭側を省く。
 void SettingsPanelPainter::paint_description(const application::SettingsView &view,
                                              const core::SettingsLayout &layout)
 {
@@ -913,6 +973,12 @@ void SettingsPanelPainter::paint_description(const application::SettingsView &vi
     if (server < view.servers.size())
     {
         const auto &shown = view.servers.at(server);
+        if (shown.code && tail_matters(shown.state))
+        {
+            draw_block(block_tail(shown.detail, text_.mono, layout.description), layout.description,
+                       palette_.muted);
+            return;
+        }
         write_block(shown.detail, shown.code ? text_.mono : text_.note, layout.description,
                     palette_.muted);
     }
@@ -972,23 +1038,34 @@ PaletteRowLayouts::TextLayout SettingsPanelPainter::composed(std::string_view te
                                                              const core::LayoutRect &area,
                                                              SettingsTextFold fold) const
 {
-    bool folds = false;
+    // 折り方ごとに別の役で引く（同じ文と箱を 2 通りに折ることがある・block_tail）。
+    auto role = PaletteTextRole::plain;
+    auto wrapping = DWRITE_WORD_WRAPPING_NO_WRAP;
     bool trim = false;
     switch (fold)
     {
     case SettingsTextFold::plain:
         break;
     case SettingsTextFold::trimmed:
+        role = PaletteTextRole::trimmed;
         trim = true;
         break;
     case SettingsTextFold::folded:
-        folds = true;
+        role = PaletteTextRole::folded;
+        wrapping = DWRITE_WORD_WRAPPING_WRAP;
         trim = true;
+        break;
+    case SettingsTextFold::words:
+        role = PaletteTextRole::words;
+        wrapping = DWRITE_WORD_WRAPPING_WRAP;
+        break;
+    case SettingsTextFold::characters:
+        role = PaletteTextRole::characters;
+        wrapping = DWRITE_WORD_WRAPPING_CHARACTER;
         break;
     }
     return layouts_.obtain(
-        PaletteRowKey{format, trim ? PaletteTextRole::trimmed : PaletteTextRole::plain, text, area,
-                      text_.dpi},
+        PaletteRowKey{format, role, text, area, text_.dpi},
         [&]() -> PaletteRowLayouts::TextLayout
         {
             const std::wstring wide = core::to_utf16(text).value_or(std::wstring{});
@@ -998,7 +1075,7 @@ PaletteRowLayouts::TextLayout SettingsPanelPainter::composed(std::string_view te
                     wide.c_str(), static_cast<UINT32>(wide.size()), format,
                     static_cast<float>(core::width_of(area)),
                     static_cast<float>(core::height_of(area)), made.GetAddressOf())) ||
-                (folds && FAILED(made->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP))))
+                FAILED(made->SetWordWrapping(wrapping)))
             {
                 return nullptr;
             }
@@ -1077,7 +1154,12 @@ PaletteRowLayouts::TextLayout SettingsPanelPainter::block(std::string_view text,
 void SettingsPanelPainter::write_block(std::string_view text, IDWriteTextFormat *format,
                                        const core::LayoutRect &area, core::RgbColor color)
 {
-    const auto shown = text.empty() ? nullptr : block(text, format, area);
+    draw_block(text.empty() ? nullptr : block(text, format, area), area, color);
+}
+
+void SettingsPanelPainter::draw_block(const PaletteRowLayouts::TextLayout &shown,
+                                      const core::LayoutRect &area, core::RgbColor color)
+{
     DWRITE_TEXT_METRICS metrics{};
     if (shown == nullptr || FAILED(shown->GetMetrics(&metrics)))
     {
