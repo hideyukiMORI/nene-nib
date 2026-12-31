@@ -860,10 +860,8 @@ inline constexpr UiTextColumn ui_texts_english{{
      "at the right of the status bar"},
     {UiMessage::settings_emmet_name, "Expand Emmet with Keys"},
     {UiMessage::settings_emmet_description,
-     "In HTML, XML and PHP, expand the Emmet abbreviation left of the caret with a key (Tab and "
-     "Ctrl+E in ordinary mode, Ctrl+Y , in Vim INSERT mode, or Ctrl+E there with Windows keys). "
-     "The F1 command still expands when "
-     "this is off"},
+     "In HTML, XML and PHP, keys expand the abbreviation left of the caret: Tab or Ctrl+E in "
+     "ordinary mode, Ctrl+Y , in Vim INSERT (Ctrl+E with Windows keys). F1 still expands when off"},
     {UiMessage::settings_emmet_tab_name, "Expand Emmet with Tab"},
     {UiMessage::settings_emmet_tab_description,
      "In ordinary mode, Tab also expands an abbreviation left of the caret. When off, the key is "

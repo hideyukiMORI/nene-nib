@@ -164,6 +164,9 @@ PaletteRowLayouts::TextLayout ContextMenuPainter::made(std::string_view text,
     {
     case PaletteTextRole::plain:
     case PaletteTextRole::trimmed:
+    case PaletteTextRole::folded:
+    case PaletteTextRole::words:
+    case PaletteTextRole::characters:
         return layout;
     case PaletteTextRole::trailing:
         return SUCCEEDED(layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING)) ? layout

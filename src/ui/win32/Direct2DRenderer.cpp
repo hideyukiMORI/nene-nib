@@ -2365,6 +2365,9 @@ Direct2DRenderer::TextLayout Direct2DRenderer::made_palette_text(std::string_vie
     switch (role)
     {
     case PaletteTextRole::plain:
+    case PaletteTextRole::folded:
+    case PaletteTextRole::words:
+    case PaletteTextRole::characters:
         return made;
     case PaletteTextRole::trimmed:
         return SUCCEEDED(trim_by_character(made.Get())) ? made : nullptr;

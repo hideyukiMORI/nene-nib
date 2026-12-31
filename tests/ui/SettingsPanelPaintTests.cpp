@@ -783,12 +783,12 @@ void verify_titles_before_set_names(SoftwareTarget &target, IDWriteFactory &fact
 // 欄の大きさの箱に組んだ文の、見えている行の数と、その最後の行が切られたか（isTrimmed）。
 // DirectWrite は切って隠した行も高さ 0 で返すので、その行は数えない。
 [[nodiscard]] std::pair<UINT32, bool> last_line_of(const SettingsPanelPainter &painter,
-                                                   const SettingsPanelText &text,
-                                                   std::string_view said)
+                                                   IDWriteTextFormat *format, std::string_view said,
+                                                   std::int32_t width)
 {
-    constexpr core::LayoutRect box{
-        0, 0, 415, core::settings_description_lines * core::settings_description_line_dips};
-    const auto shown = painter.block(said, text.note, box);
+    const core::LayoutRect box{
+        0, 0, width, core::settings_description_lines * core::settings_description_line_dips};
+    const auto shown = painter.block(said, format, box);
     std::array<DWRITE_LINE_METRICS, 64> lines{};
     UINT32 count = 0;
     if (shown == nullptr ||
@@ -818,8 +818,8 @@ void verify_description_trimmed(SoftwareTarget &target, const SettingsPanelText 
         [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
         {
             const SettingsPanelPainter painter(surface, *brush, text, layouts);
-            overflowing = last_line_of(painter, text, words);
-            fitting = last_line_of(painter, text, "a short description");
+            overflowing = last_line_of(painter, text.note, words, 415);
+            fitting = last_line_of(painter, text.note, "a short description", 415);
         }));
     std::printf("settings description: %u lines, trimmed %d\n", overflowing.first,
                 overflowing.second ? 1 : 0);
@@ -828,43 +828,197 @@ void verify_description_trimmed(SoftwareTarget &target, const SettingsPanelText 
            "a description longer than three lines ends the third with an ellipsis");
 }
 
-// 1 つの字体と言語と dpi で、説明の全文が欄（引き出しの幅・3 行）に入らない行の数。
+// 欄に入り切らないパス: 区切りの多い物・区切りの無い長い名前の物・日本語の入る物。
+[[nodiscard]] std::array<std::string, 3> long_server_paths()
+{
+    std::string deep = "C:";
+    for (std::size_t index = 0; index < 40; ++index)
+    {
+        deep += "\\folder" + std::to_string(index);
+    }
+    return {deep + "\\clangd.exe", "C:\\" + std::string(400, 'm') + "\\clangd.exe",
+            deep + "\\道具の置き場" + deep + "\\clangd.exe"};
+}
+
+// 幅 width の欄で、先頭側を「…」で省いた 3 行に実行ファイルの名前が残り、末尾は切られない。
+[[nodiscard]] bool keeps_server_names(const SettingsPanelPainter &painter,
+                                      IDWriteTextFormat *format, std::int32_t width)
+{
+    return std::ranges::all_of(long_server_paths(),
+                               [&painter, format, width](const std::string &path)
+                               {
+                                   const core::LayoutRect box{0, 0, width, 48};
+                                   const auto tail = painter.tail_lines(path, format, box);
+                                   const auto shown = painter.block_tail(path, format, box);
+                                   DWRITE_TEXT_METRICS metrics{};
+                                   return tail.starts_with("…") && tail.ends_with("\\clangd.exe") &&
+                                          shown != nullptr &&
+                                          SUCCEEDED(shown->GetMetrics(&metrics)) &&
+                                          metrics.lineCount == 3 && metrics.height <= 48.0F &&
+                                          metrics.width <= static_cast<float>(width);
+                               });
+}
+
+// 幅 width で折り返した全文の高さ（切らない）。組めなければ値なし。
+[[nodiscard]] std::optional<float> folded_height(IDWriteFactory &factory, IDWriteTextFormat *format,
+                                                 std::string_view said, std::int32_t width)
+{
+    const auto wide = core::to_utf16(said).value_or(std::wstring{});
+    Microsoft::WRL::ComPtr<IDWriteTextLayout> shown;
+    DWRITE_TEXT_METRICS metrics{};
+    if (FAILED(factory.CreateTextLayout(wide.c_str(), static_cast<UINT32>(wide.size()), format,
+                                        static_cast<float>(width), 4096.0F, &shown)) ||
+        FAILED(shown->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP)) ||
+        FAILED(shown->GetMetrics(&metrics)) || metrics.height <= 0.0F)
+    {
+        return std::nullopt;
+    }
+    return metrics.height;
+}
+
+// 語の境で折ると 3 行を超え、字の間で折ると 3 行に入るパス（空白のある物）。入り方は字体で変わる
+// ので、語の長さと数を変えて探す。
+[[nodiscard]] std::vector<std::string>
+paths_fitting_by_characters(const SettingsPanelPainter &painter, const SettingsPanelText &text,
+                            const core::LayoutRect &box)
+{
+    std::vector<std::string> found;
+    for (std::size_t index = 0; index < 400; ++index)
+    {
+        std::string path = "C:";
+        for (std::size_t word = 0; word < 2 + index % 20; ++word)
+        {
+            path += " " + std::string(8 + index / 20, 'm');
+        }
+        path += "\\clangd.exe";
+        const auto height = folded_height(*text.dwrite, text.mono, path, core::width_of(box));
+        if (height.value_or(0.0F) > static_cast<float>(core::height_of(box)) &&
+            painter.tail_lines(path, text.mono, box) == path)
+        {
+            found.push_back(path);
+        }
+    }
+    return found;
+}
+
+// 省かずに字の間で折り直す道: 同じ文と箱を 2 通りに折るので、保持の鍵が折り方を分けないと、先に
+// 語の境で折った高い文字組みが返って欄からはみ出す。
+void verify_description_path_refolded(SoftwareTarget &target, const SettingsPanelText &text)
+{
+    constexpr core::LayoutRect box{0, 0, 316, 48};
+    PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+    std::size_t tried = 0;
+    std::ptrdiff_t over = 0;
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            const SettingsPanelPainter painter(surface, *brush, text, layouts);
+            const auto paths = paths_fitting_by_characters(painter, text, box);
+            tried = paths.size();
+            over = std::ranges::count_if(
+                paths,
+                [&painter, &text, &box](const std::string &path)
+                {
+                    const auto shown = painter.block_tail(path, text.mono, box);
+                    DWRITE_TEXT_METRICS metrics{};
+                    return shown == nullptr || FAILED(shown->GetMetrics(&metrics)) ||
+                           metrics.height > static_cast<float>(core::height_of(box));
+                });
+        }));
+    std::printf("settings paths refolded: %zu tried, %td over the box\n", tried, over);
+    expect(tried > 0 && over == 0, "a path refolded between characters stays inside the box");
+}
+
+// 言語サーバーの長いパスは、欄でも先頭側を省いて実行ファイルの名前を残す（#2532・D206）。引き出しの
+// 欄（415 DIP）と細い窓の欄（316 DIP）で見る。
+void verify_description_path_tail(SoftwareTarget &target, const SettingsPanelText &text)
+{
+    const std::string brief = "C:\\tools\\clangd.exe";
+    PaletteRowLayouts layouts{SettingsPanelPainter::retained};
+    bool kept = false;
+    bool whole = false;
+    static_cast<void>(target.painted(
+        [&](ID2D1RenderTarget &surface, ID2D1SolidColorBrush *brush)
+        {
+            const SettingsPanelPainter painter(surface, *brush, text, layouts);
+            kept = keeps_server_names(painter, text.mono, 415) &&
+                   keeps_server_names(painter, text.mono, 316);
+            whole = painter.tail_lines(brief, text.mono, core::LayoutRect{0, 0, 316, 48}) == brief;
+        }));
+    expect(kept, "a long server path keeps its file name in three lines, cut at the head");
+    expect(whole, "a server path that fits the description is left whole");
+}
+
+// 描いた欄でも同じ: 頭だけ違う長いパスは同じ画素、名前の違うパスは違う画素になる。入れ方の命令
+// （見つからない行）は今までどおり頭を残し、末尾を切る。
+void verify_description_path_painted(const PanelStrip &strip)
+{
+    using State = app::LanguageServerRowState;
+    const auto painted = [&strip](State state, const std::string &detail)
+    {
+        auto view = sample_view(std::nullopt);
+        view.servers = {
+            {"C / C++", "clangd", state, detail, true, app::LanguageServerRowAction::none, "cpp"}};
+        view.focused = view.rows.size();
+        const auto top = 5 - strip.layout_of(view, wide_width, 0).description_line.top;
+        return strip(view, wide_width, top);
+    };
+    const std::string deep(400, 'm');
+    const auto found = painted(State::found, "C:\\a" + deep + "\\clangd.exe");
+    expect(found == painted(State::found, "D:\\b" + deep + "\\clangd.exe") &&
+               found != painted(State::found, "C:\\a" + deep + "\\server.exe"),
+           "the description of a found server shows the tail of its path");
+    std::string words;
+    for (std::size_t index = 0; index < 100; ++index)
+    {
+        words += " word";
+    }
+    const auto missing = painted(State::missing, "npm" + words + " clangd");
+    expect(missing != painted(State::missing, "pip" + words + " clangd") &&
+               missing == painted(State::missing, "npm" + words + " server"),
+           "the description of a missing server still shows the head of its command");
+}
+
+// 1 つの字体と言語と dpi で、窓の幅と dpi の組 window のとき、説明の全文が欄（3 行）に入らない行の
+// 数。入らない行は高さを出す。
 [[nodiscard]] std::size_t descriptions_over(IDWriteFactory &factory, const wchar_t *face,
-                                            std::uint32_t scale_dpi,
+                                            std::pair<std::int32_t, std::uint32_t> window,
                                             std::pair<core::DisplayLanguage, const wchar_t *> tag)
 {
+    const auto [window_dips, scale_dpi] = window;
     SettingsPanelFormats formats;
     if (!formats.made(factory, {face, L"Consolas"}, static_cast<float>(scale_dpi) / 96.0F,
                       tag.second))
     {
         return core::settings_rows.size();
     }
-    const auto side = core::to_pixels(1000, scale_dpi);
-    const auto layout = core::settings_layout(core::SettingsLayoutRequest{
-        core::LayoutRect{0, 0, side, side}, scale_dpi, {}, core::SettingsTextWidths{}, 0});
+    const core::LayoutRect area{0, 0, core::to_pixels(window_dips, scale_dpi),
+                                core::to_pixels(1000, scale_dpi)};
+    const auto box = core::settings_layout(core::SettingsLayoutRequest{
+                                               area, scale_dpi, {}, core::SettingsTextWidths{}, 0})
+                         .description;
+    auto *const note = formats.text(&factory, scale_dpi, tag.first).note;
+    const auto room = static_cast<float>(core::height_of(box));
     std::size_t over = 0;
     for (const auto &row : core::settings_rows)
     {
-        const auto wide =
-            core::to_utf16(core::ui_text(core::settings_row_description(row.subject), tag.first))
-                .value_or(std::wstring{});
-        Microsoft::WRL::ComPtr<IDWriteTextLayout> shown;
-        DWRITE_TEXT_METRICS metrics{};
-        const bool fits =
-            SUCCEEDED(factory.CreateTextLayout(
-                wide.c_str(), static_cast<UINT32>(wide.size()),
-                formats.text(&factory, scale_dpi, tag.first).note,
-                static_cast<float>(core::width_of(layout.description)), 4096.0F, &shown)) &&
-            SUCCEEDED(shown->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP)) &&
-            SUCCEEDED(shown->GetMetrics(&metrics)) && metrics.height > 0.0F &&
-            metrics.height <= static_cast<float>(core::height_of(layout.description));
-        over += fits ? 0U : 1U;
+        const std::string said{
+            core::ui_text(core::settings_row_description(row.subject), tag.first)};
+        const auto height = folded_height(factory, note, said, core::width_of(box));
+        if (height.value_or(room + 1.0F) > room)
+        {
+            std::printf("description over three lines: box %d x %.0f, height %.1f: %s\n",
+                        core::width_of(box), static_cast<double>(room),
+                        static_cast<double>(height.value_or(0.0F)), said.c_str());
+            ++over;
+        }
     }
     return over;
 }
 
-// 1 つの字体で、説明の全文が欄に入らない行の数（3 言語 × 3 つの dpi の合計）。
-[[nodiscard]] std::size_t descriptions_over_in(IDWriteFactory &factory, const wchar_t *face)
+// 1 つの字体と窓の幅で、説明の全文が欄に入らない行の数（3 言語 × 3 つの dpi の合計）。
+[[nodiscard]] std::size_t descriptions_over_in(IDWriteFactory &factory, const wchar_t *face,
+                                               std::int32_t window_dips)
 {
     using Tagged = std::pair<core::DisplayLanguage, const wchar_t *>;
     constexpr std::array<Tagged, 3> languages{
@@ -876,25 +1030,30 @@ void verify_description_trimmed(SoftwareTarget &target, const SettingsPanelText 
     {
         for (const auto &language : languages)
         {
-            over += descriptions_over(factory, face, scale_dpi, language);
+            over += descriptions_over(factory, face, {window_dips, scale_dpi}, language);
         }
     }
     return over;
 }
 
-// #2523: 表の全部の行の説明が、引き出しの欄の 3 行に「…」無しで入る。製品の字体
+// #2523 / #2532: 表の全部の行の説明が、引き出しの欄（415 DIP）でも、いちばん細い窓（幅 360 DIP・
+// 欄 316 DIP・D206）でも、3 行に「…」無しで入る。製品の字体
 // Segoe UI Variable Text（Windows 11）と、無い機械で使う Segoe UI の両方。
 void verify_descriptions_fit(IDWriteFactory2 &factory)
 {
-    expect(descriptions_over_in(factory, L"Segoe UI") == 0,
+    expect(descriptions_over_in(factory, L"Segoe UI", 1000) == 0,
            "every row description fits the three lines of the drawer's description box");
+    expect(descriptions_over_in(factory, L"Segoe UI", 360) == 0,
+           "every row description fits three lines in the narrowest window");
     if (!installed(factory, L"Segoe UI Variable Text"))
     {
         unmeasured("the descriptions in the product font need Segoe UI Variable Text");
         return;
     }
-    expect(descriptions_over_in(factory, L"Segoe UI Variable Text") == 0,
+    expect(descriptions_over_in(factory, L"Segoe UI Variable Text", 1000) == 0,
            "every row description fits the description box in the product font too");
+    expect(descriptions_over_in(factory, L"Segoe UI Variable Text", 360) == 0,
+           "every row description fits three lines in the narrowest window in the product font");
 }
 
 // 描いた後の答えのつなぎ（#2523）: 配置が変わって寄せた frame だけが合図の意図を 1
@@ -980,6 +1139,7 @@ void verify_settings_panel_paint()
         verify_badge(strip, palette);
         verify_narrow(strip, palette);
         verify_description(strip, layouts, palette);
+        verify_description_path_painted(strip);
         verify_servers(strip, palette);
         verify_choice_list(strip, palette);
     }
@@ -991,6 +1151,8 @@ void verify_settings_panel_paint()
     verify_largest_panel_fits(target, text);
     verify_titles_before_set_names(target, *factory.Get());
     verify_description_trimmed(target, text);
+    verify_description_path_tail(target, text);
+    verify_description_path_refolded(target, text);
     verify_placement_settles_once(target, text);
     verify_descriptions_fit(*factory.Get());
 }

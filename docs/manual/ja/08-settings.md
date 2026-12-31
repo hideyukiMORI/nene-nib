@@ -147,7 +147,7 @@ NORMAL で `:set ignorecase`（短く `:set ic`）と打って `Enter` を押し
 | 言語サーバーの補完のスニペットを穴埋めとして入れ、`Tab` と `Shift+Tab` で場所を回る（1.4.0 から） | `:set snippets`・`:set nosnippets` | 補完のスニペット | オン |
 | 自分で登録したスニペットを、キャレットの前の語が prefix と同じときに `Tab` で展開する（「通常」モード・1.4.0 から） | `:set snippettab`・`:set nosnippettab` | スニペットを Tab で展開 | オン |
 | 同じことを「Vim」モードの INSERT で行う（1.4.0 から） | `:set snippettabvim`・`:set nosnippettabvim` | スニペットを Tab で展開（Vim） | オフ |
-| HTML・XML・PHP で Emmet の省略記法をキー（「通常」モードの `Tab` と `Ctrl+E`・「Vim」モードの INSERT の `Ctrl+Y ,`、「Windows に合わせる」なら `Ctrl+E`）で展開する。切っても `F1` の一覧からは展開できる（*new in 1.5.0*） | `:set emmet`・`:set noemmet` | Emmet をキーで展開 | オン |
+| HTML・XML・PHP で、キャレットの左の Emmet の省略記法をキーで展開する（「通常」モードは `Tab` と `Ctrl+E`・「Vim」モードの INSERT は `Ctrl+Y ,`・「Windows に合わせる」なら `Ctrl+E`）。切っても `F1` の一覧からは展開できる（*new in 1.5.0*） | `:set emmet`・`:set noemmet` | Emmet をキーで展開 | オン |
 | 「通常」モードで `Tab` でも展開する。切るとキーは `Ctrl+E` だけ（*new in 1.5.0*） | `:set emmettab`・`:set noemmettab` | Emmet を Tab で展開 | オン |
 | Markdown の文書でもキーで展開する（*new in 1.5.0*） | `:set emmetmarkdown`・`:set noemmetmarkdown` | Markdown でも Emmet | オフ |
 | `Tab` で展開するのを、行の頭か `>` の直後の要素の名前・別名・記号を含む省略記法だけにする（*new in 1.5.0*） | `:set emmetstrict`・`:set noemmetstrict` | Emmet の Tab を厳しく | オフ |

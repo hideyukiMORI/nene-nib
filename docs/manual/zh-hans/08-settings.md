@@ -147,7 +147,7 @@ NeNe Nib 的设置可以通过两种方法更改。一种是按 `Ctrl+,` 打开�
 | 将语言服务器补全的代码片段作为待填位置插入，用 `Tab` 和 `Shift+Tab` 在位置之间移动（1.4.0 起） | `:set snippets`、`:set nosnippets` | 补全代码片段 | 开启 |
 | 光标前的词与自定义代码片段的 prefix 相同时，按 `Tab` 展开（“标准”模式，1.4.0 起） | `:set snippettab`、`:set nosnippettab` | 用 Tab 展开代码片段 | 开启 |
 | 在“Vim”模式的 INSERT 中做同样的事（1.4.0 起） | `:set snippettabvim`、`:set nosnippettabvim` | 用 Tab 展开代码片段（Vim） | 关闭 |
-| 在 HTML、XML、PHP 中用按键（“标准”模式的 `Tab` 和 `Ctrl+E`、“Vim”模式 INSERT 中的 `Ctrl+Y ,`，选择“使用 Windows 按键”时为 `Ctrl+E`）展开 Emmet 缩写。关闭后仍可从 `F1` 列表展开（*new in 1.5.0*） | `:set emmet`、`:set noemmet` | 用按键展开 Emmet | 开启 |
+| 在 HTML、XML、PHP 中，用按键展开光标左侧的 Emmet 缩写（“标准”模式为 `Tab` 和 `Ctrl+E`，“Vim”模式的 INSERT 为 `Ctrl+Y ,`，选择“使用 Windows 按键”时为 `Ctrl+E`）。关闭后仍可从 `F1` 列表展开（*new in 1.5.0*） | `:set emmet`、`:set noemmet` | 用按键展开 Emmet | 开启 |
 | 在“标准”模式下也用 `Tab` 展开。关闭后按键只有 `Ctrl+E`（*new in 1.5.0*） | `:set emmettab`、`:set noemmettab` | 用 Tab 展开 Emmet | 开启 |
 | 在 Markdown 文档中也用按键展开（*new in 1.5.0*） | `:set emmetmarkdown`、`:set noemmetmarkdown` | 在 Markdown 中使用 Emmet | 关闭 |
 | `Tab` 只展开行首或 `>` 之后的元素名、别名和含符号的缩写（*new in 1.5.0*） | `:set emmetstrict`、`:set noemmetstrict` | 严格的 Emmet Tab | 关闭 |

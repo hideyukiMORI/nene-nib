@@ -85,6 +85,13 @@ class SettingsPanelPainter final
     // #2523）。呼ぶのは write_block と tests/ui だけ。
     [[nodiscard]] PaletteRowLayouts::TextLayout
     block(std::string_view text, IDWriteTextFormat *format, const core::LayoutRect &area) const;
+    // area の幅で折り返し、入り切らなければ先頭側を「…」で省いて末尾を残した文字組み（説明の欄の
+    // パス・#2532）と、その省いた文。呼ぶのは paint_description と tests/ui だけ。
+    [[nodiscard]] PaletteRowLayouts::TextLayout block_tail(std::string_view text,
+                                                           IDWriteTextFormat *format,
+                                                           const core::LayoutRect &area) const;
+    [[nodiscard]] std::string tail_lines(std::string_view text, IDWriteTextFormat *format,
+                                         const core::LayoutRect &area) const;
 
   private:
     [[nodiscard]] core::SettingsLayoutRow
@@ -157,6 +164,12 @@ class SettingsPanelPainter final
     // 欄・#2523）。
     void write_block(std::string_view text, IDWriteTextFormat *format, const core::LayoutRect &area,
                      core::RgbColor color);
+    // 折り返した文字組みを area の上端から描く（組めなければ何も描かない）。
+    void draw_block(const PaletteRowLayouts::TextLayout &shown, const core::LayoutRect &area,
+                    core::RgbColor color);
+    // 文字組み shown の (x, y) より左の字と前の行を「…」に替えた残り。当たりを引けなければ値なし。
+    [[nodiscard]] static std::optional<std::string>
+    tail_from(IDWriteTextLayout &shown, std::string_view text, float x, float y);
     // area に入り切らなければ先頭側を「…」で省いて末尾を残す（パスの実行ファイルの名前・#1945）。
     void write_tail(std::string_view text, IDWriteTextFormat *format, const core::LayoutRect &area,
                     core::RgbColor color);
