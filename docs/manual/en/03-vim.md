@@ -78,7 +78,7 @@ In Vim mode, **Copy** and **Paste** in the right-click menu still use the Window
 | Delete or copy the selected range | `d` / `y` | Deletes or copies the selected range and goes back to NORMAL. |
 | Stop selecting | `Esc` | Clears the selection and goes back to NORMAL. |
 
-If you select a word with a double-click or a line with a triple-click, you enter VISUAL. You can also select by dragging the mouse. A drag enters VISUAL from the character you pressed; dragging with `Alt` held makes a block VISUAL, and a drag after a double-click or a triple-click grows by whole words or whole lines. `Shift`+click selects from the caret to the clicked character (in VISUAL, only the caret end moves). If you drag while in INSERT, you return to INSERT after acting on the selection (for example, deleting it). A plain click while in VISUAL ends VISUAL and moves there (back in INSERT if the selection came from a drag in INSERT). A press that only moves a little is still a plain click.
+If you select a word with a double-click or a line with a triple-click, you enter VISUAL. *new in 1.5.0* You can also select by dragging the mouse. A drag enters VISUAL from the character you pressed; dragging with `Alt` held makes a block VISUAL, and a drag after a double-click or a triple-click grows by whole words or whole lines. `Shift`+click selects from the caret to the clicked character (in VISUAL, only the caret end moves). If you drag while in INSERT, you return to INSERT after acting on the selection (for example, deleting it). A plain click while in VISUAL ends VISUAL and moves there (back in INSERT if the selection came from a drag in INSERT). A press that only moves a little is still a plain click.
 
 ### Save and close
 
@@ -95,7 +95,7 @@ In NORMAL, type `:` to show a line at the bottom of the screen where you type co
 | Save only if changed | `:up` | Saves like `:w`, but only when there are changes. *new in 1.4.0* |
 | Overwrite even if changed outside | `:w!` `:wq!` `:x!` `:up!` | Saves over the file without asking, even if another app changed it. *new in 1.4.0* |
 | Reload from the file | `:e!` | Discards the changes and reads the file again. `u` brings back the text from before the reload. *new in 1.4.0* |
-| Check for outside changes | `:checktime` | Checks whether another app changed the open files. *new in 1.4.0* |
+| Check for outside changes | `:checktime` | Checks whether another app changed the open files. *new in 1.5.0* |
 | Close every tab | `:qa` | Closes every tab and the window. If any tab has unsaved changes, nothing closes, Nib switches to that tab and shows its name. *new in 1.4.0* *new in 1.5.0* As when you close the window with ×, the tabs come back the next time you start Nib without a file. |
 | Close every tab without saving | `:qa!` | Discards the changes and closes every tab and the window. *new in 1.4.0* |
 | Save every tab | `:wa` | Saves every named tab with unsaved changes, without switching tabs. A tab that cannot be saved (no name, cannot be written, or changed by another app) is left unsaved, and Nib shows the first one and how many are left. If the current tab was changed by another app, Nib asks first, as with `:w`. *new in 1.5.0* |
@@ -113,7 +113,7 @@ Vim mode gives priority to Vim keys, so some keys work differently from Basic mo
 | To do this | Basic mode | Vim mode |
 |---|---|---|
 | Save | `Ctrl+S` | `Ctrl+S` (the same) or `:w` |
-| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R`, or `Ctrl+Z` / `Ctrl+Shift+Z` (these also work in INSERT and keep you in INSERT; `Ctrl+Y` is the Vim key that scrolls the view) |
+| Undo and redo | `Ctrl+Z` / `Ctrl+Y` | `u` / `Ctrl+R`, *new in 1.5.0* or `Ctrl+Z` / `Ctrl+Shift+Z` (these also work in INSERT and keep you in INSERT; `Ctrl+Y` is the Vim key that scrolls the view) |
 | Open a file | `Ctrl+O` | `Ctrl+Shift+O` (`Ctrl+O` is the Vim key that goes back to where you were before) |
 | Close a tab | `Ctrl+W` | `Ctrl+F4` or `:q` (`Ctrl+W` is the Vim key for split windows) |
 | New tab | `Ctrl+T` / `Ctrl+N` | `Ctrl+T` (in INSERT it is the Vim indent key; `Ctrl+N` is a Vim key) |
@@ -149,7 +149,7 @@ Commands that have no key are available from **All Commands** (`F1`) in both mod
 
 From here on, this chapter is for people who have used Vim. If you do not know Vim, the first half is enough to use Nib.
 
-Nib's Vim editing is not an embedded copy of Vim; it was built from scratch. It is verified by 6,892 tests (plus 402 for wrapped display) that compare its output with real Vim 9.1 for the same keystrokes.
+Nib's Vim editing is not an embedded copy of Vim; it was built from scratch. It is verified by 8,502 tests (plus 428 for wrapped display) that compare its output with real Vim 9.1 for the same keystrokes.
 
 ### Motions
 
@@ -181,7 +181,7 @@ Operators (commands such as `d` that act on the motion or range that follows) ca
 | Increasing and decreasing numbers | `Ctrl+A` `Ctrl+X`, `g Ctrl+A` in VISUAL |
 | Text objects | `iw` `aw` `iW` `aW`, quotes (`i"`, `a"`, and so on), brackets (`i(`, `a{`, and so on; `b` and `B` also work), `ip` `ap` `is` `as` `it` `at` |
 | Entering INSERT | `i` `a` `I` `A` `gI` `o` `O` (a count can be added), `gi` |
-| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`), *new in 1.5.0* expand an Emmet abbreviation `Ctrl+Y ,` (`Ctrl+E` with **Use Windows keys**; [basic editing](02-basic-editing.md)) |
+| Inside INSERT | `Ctrl+W` `Ctrl+U` `Ctrl+R {register}`, `Ctrl+O` (one NORMAL command), *new in 1.5.0* `Ctrl+G U` (the next `←` or `→`, if it stays within the line, does not break the insert: one `u` takes it all back and `.` repeats it), *new in 1.4.0* one indent level deeper or shallower `Ctrl+T` `Ctrl+D` (`0 Ctrl+D` `^ Ctrl+D`), *new in 1.5.0* expand an Emmet abbreviation `Ctrl+Y ,` (`Ctrl+E` with **Use Windows keys**; [basic editing](02-basic-editing.md)) |
 | Repeat and undo | `.` (also in VISUAL), `u`, `Ctrl+R` (*new in 1.5.0* with counts: `3u`, `3 Ctrl+R`) |
 | Toggling comments | *new in 1.4.0* `gc{motion}` `gcc` (a count is a number of lines), `gc` in VISUAL |
 
@@ -333,10 +333,9 @@ Mappings you make with `:map` are saved in the settings file, and you can use th
 The following are not available in the current version.
 
 - Uppercase marks (`'A` to `'Z`)
-- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `"#` `"=` registers in `:reg`, the digraph (`Digr`) in `:as` `ga`, VISUAL `Ctrl+G` (Vim's Select mode; it does nothing), and showing the previous command in `":` of `:reg` (Nib shows the current `:reg` line), and INSERT `Ctrl+G j` `Ctrl+G k` (they do nothing on the right side of a `map`; `Ctrl+G u` works, and so does `Ctrl+G U`, which keeps the next left or right arrow within the line from breaking the insert)
+- `:f {name}` (renaming the file), jumping by choosing a row of the `:ju` `:changes` lists, the full-path form of `{N}Ctrl+G`, `:{N}mes`, the `"#` `"=` registers in `:reg`, the digraph (`Digr`) in `:as` `ga`, VISUAL `Ctrl+G` (Vim's Select mode; it does nothing), and showing the previous command in `":` of `:reg` (Nib shows the current `:reg` line), and INSERT `Ctrl+G j` `Ctrl+G k` (they do nothing on the right side of a `map`; `Ctrl+G u` and `Ctrl+G U` work)
 - `:delmarks <` and `:delmarks >` (Nib keeps the previous selection as one value, so one end cannot be deleted alone)
-- `:sort`
-- `:y` and `:pu` inside `:g` `:v`, `:m` and `:t` there with a destination other than `0` `$` `.` (such as `:g/find/m'a`), and commands other than `d` `s` `m` `t` `j` `>` `<`
+- `:y` and `:pu` inside `:g` `:v`, `:m` and `:t` there with a destination other than `0` `$` `.` (such as `:g/find/m'a`), and commands other than `d` `s` `m` `t` `j` `>` `<` `k` `ma` `ce` `ri` `le`
 - A search as the destination of `:m` and `:t` (`:m /find/`), and the print flags (`l` `p` `#`) after `:j` `:>` `:<`
 - The registers `".` `"#` `"=` for `:pu`
 - The read-only registers `"#` `"=`

@@ -36,7 +36,7 @@ Some files have a single line of more than 16,384 characters with no line breaks
 | **Show as Grid** | The file opens in grid view. Grid view arranges characters in cells of equal width and uses a monospaced font. Long lines also wrap at the window width. `grid` appears on the right side of the status bar. |
 | **Show as Is** | The file opens in the normal view. Only the long lines are not wrapped, and a mark appears next to their line numbers. Only the area around the caret is laid out and displayed, so even long lines do not slow things down. |
 
-- For about half a second after the question appears, the buttons cannot be pressed, so keys you are still typing do not answer it. After that, answer with the mouse, or with the arrow keys and `Enter`.
+- *new in 1.5.0* For about half a second after the question appears, the buttons cannot be pressed, so keys you are still typing do not answer it. After that, answer with the mouse, or with the arrow keys and `Enter`.
 - You are asked only once for each document.
 - To change the view after opening the file, press `Ctrl+P`, type `:`, and choose `set display=grid` (grid view) or `set display=text` (normal view). In Vim mode, you can also type a command such as `:set display=grid` in NORMAL.
 - You can use grid view for documents without long lines too. It is useful when you want to see characters lined up at the same width.
@@ -102,7 +102,7 @@ There are two line ending formats: `CRLF`, the standard on Windows, and `LF`, th
 
 ## Going further: Compare how fast files open
 
-These are the results of comparing NeNe Nib and Notepad (Notepad 11.2609 on Windows 11) under the same conditions on the developer's PC. The version measured was NeNe Nib 1.1.0, not the current 1.4.0.
+These are the results of comparing NeNe Nib and Notepad (Notepad 11.2609 on Windows 11) under the same conditions on the developer's PC. The version measured was NeNe Nib 1.1.0, not the current 1.5.0.
 
 | Measurement | NeNe Nib 1.1.0 | Notepad |
 |---|---:|---:|

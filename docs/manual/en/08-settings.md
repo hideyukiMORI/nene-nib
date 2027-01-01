@@ -59,7 +59,7 @@ Where you type a command depends on the mode.
 
 The `:` list in **Files and Tabs** works in Vim mode too. You do not have to remember every command: type `:set` and the available commands are listed. You can also type a command with a value, such as `:set scrolloff=3`, and press `Enter` to run it. A candidate that ends with `=` (a setting that takes a value, such as `:set root=` or `:set clipboard=`) is not run when you only pick it from the list. It puts that text in the input line and waits after the `=`; type the value and press `Enter`. To leave the value empty, press `Enter` once more.
 
-- On the `:` line in Vim mode, you can complete command and theme names with `Tab` and `Shift+Tab`. Press `Esc` to stop typing.
+- On the `:` line in Vim mode, you can complete command and theme names with `Tab` and `Shift+Tab`. *new in 1.5.0* The names of commands that work without an argument, such as `tabedit`, `split` and `registers`, are candidates too (also in the `:` list of `Ctrl+P`, when you type a name from its start). The names of commands that change the text, such as `:sort`, are not. Press `Esc` to stop typing.
 - Add `?` at the end, as in `:set ignorecase?`, to see the current value.
 - Add `&` at the end, as in `:set ignorecase&`, to restore the default value.
 - You can put two or more settings on one line, as in `:set ic scs`.
@@ -157,7 +157,7 @@ Settings that have a name in the "Settings item" column can also be changed in *
 | Expand with keys in the markup of `.svelte` files too (the same) (*new in 1.5.0*) | `:set emmetsvelte`, `:set noemmetsvelte` | **Emmet in Svelte** | On |
 | In HTML, XML and PHP, typing `>` at the end of an opening tag adds its closing tag, and `</` fills in the name of the open tag, in Basic mode and Vim mode's INSERT (*new in 1.5.0*) | `:set closetag`, `:set noclosetag` | **Close Tags Automatically** | On |
 | Apply the extra edits a completion brings (such as an import at the top of the file) together with it; one undo takes them back together. While it is off, completions with extra edits are left out of the list (version 1.4.0 and later) | `:set autoimport`, `:set noautoimport` | **Completion Auto Import** | On |
-| Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (version 1.4.0 and later) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
+| Reload a file another app changed when it has no unsaved changes, without asking; saving still asks while it is off (*new in 1.5.0*) | `:set autoread`, `:set noautoread` | **Reload Outside Changes** | On |
 
 The settings listed here are saved and are still in effect when you start Nib again. However, these four are not saved. They return to their defaults when you start Nib again.
 
@@ -190,7 +190,7 @@ The settings listed here are saved and are still in effect when you start Nib ag
 - If the earlier position and size no longer fit on a screen when you go back (for example, you unplugged that monitor or lowered the resolution while the window was full screen), the window goes back to the default size in the middle of the current screen.
 - If you close the window while it is full screen, NeNe Nib remembers the position and size from before full screen. The next start does not begin in full screen.
 
-## Zen mode
+## Zen mode *new in 1.5.0*
 
 - **Toggle Zen Mode** in **All Commands** (`F1`, in both Basic mode and Vim mode) hides the tab bar, the status bar, the line numbers, the explorer, and the minimap, and shows the text in the middle of the window, 80 columns wide. In a narrow window it takes the width minus a small margin on each side.
 - Only a small line stays at the bottom: the mode in Vim mode, the caret line ("Line 5"), and the mark while a macro is recorded. The character count of the document ("2,184 chars", line breaks not counted) follows the line; it is not shown for a document over 1 MiB. Notices such as a save or a search hit, and the `:` and `/` input lines, appear in the same place.
@@ -240,7 +240,7 @@ nnoremap <leader>w :w<CR>
 
 ## Going further: Use settings files from older versions
 
-- If there is no `settings.v9`, Nib reads the settings file of an older version, in this order: `settings.v8` from 1.4.0, then `settings.v7` from 1.3.0, then `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v9` the first time you change a setting. In that case the four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" (when the file read is `settings.v6` or older), the Vim indent, `whichwrap` and clipboard settings start at `shiftwidth=8`, spaces off, `smartindent` off, `whichwrap=b,s` and the Windows clipboard **on** (when the file read is `settings.v7` or older), and the Tab width and the answer to the first question of Vim mode start at 8 and "not asked yet" (the answer is only stored for now).
+- If there is no `settings.v9`, Nib reads the settings file of an older version, in this order: `settings.v8` from 1.4.0, then `settings.v7` from 1.3.0, then `settings.v6` from 1.2.0, then `settings.v5` from 1.1.0, then `settings.v4` from 1.0.0. It does not rewrite the older file it read, and it creates `settings.v9` the first time you change a setting. In that case the four invisible character marks (line breaks, Tabs, ideographic spaces and spaces) start on, on, on and "line end only" (when the file read is `settings.v6` or older), the Vim indent, `whichwrap` and clipboard settings start at `shiftwidth=8`, spaces off, `smartindent` off, `whichwrap=b,s` and the Windows clipboard **on** (when the file read is `settings.v7` or older), and the Tab width and the answer to the first question of Vim mode start at 8 and "not asked yet" (Nib asks the next time you switch to Vim mode).
 - If you change settings in 1.4.0 after `settings.v9` has been created, the change goes into `settings.v8` and does not reach 1.5.0. The same is true the other way around, and likewise between 1.3.0 and the later versions, between 1.2.0 and the later versions, and between 1.1.0 and the later versions.
 - The settings file can be up to 16 KiB.
 - If the settings file is broken, Nib shows a message and starts with the settings left unchanged, and it does not save settings until you fix the file and restart.

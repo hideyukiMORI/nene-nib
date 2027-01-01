@@ -26,7 +26,7 @@ The Store updates Nib to new versions automatically.
 
 ### Use the ZIP from GitHub
 
-1. Download `NeNeNib-1.4.0-windows-x64.zip` from the [Release page on GitHub](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.4.0).
+1. Download `NeNeNib-1.5.0-windows-x64.zip` from the [Release page on GitHub](https://github.com/hideyukiMORI/nene-nib/releases/tag/v1.5.0).
 2. Extract it to any folder you like.
 3. Run `NeNeNib.exe`.
 
@@ -69,7 +69,7 @@ When you start Nib again, the tabs you had open (saved files only) are restored,
 | Save with a new name | `Ctrl+Shift+S` | The **Save As** dialog box appears every time, even if the document already has a name. |
 | Close a tab | `Ctrl+W` or `Ctrl+F4` | Closes the current tab. |
 
-- You can also open a file by dragging it from File Explorer and dropping it on the window. If you drag and drop several files at once, each opens in its own tab. If a file is already open, Nib switches to that tab. This also happens when you open the same file under another name (a junction, a symbolic link, or a short 8.3 name); the status bar then says "This file is already open as …" (another name of a hard link opens as a separate file). A UNC path or a network drive name and a local name open in separate tabs, even for the same file.
+- You can also open a file by dragging it from File Explorer and dropping it on the window. If you drag and drop several files at once, each opens in its own tab. If a file is already open, Nib switches to that tab. *new in 1.5.0* This also happens when you open the same file under another name (a junction, a symbolic link, or a short 8.3 name); the status bar then says "This file is already open as …" (another name of a hard link opens as a separate file). A UNC path or a network drive name and a local name open in separate tabs, even for the same file.
 - A tab with unsaved changes shows "● " before its name.
 - If you try to close a tab or the window while there are unsaved changes, Nib asks "Your changes have not been saved. Do you want to save them?" Choose **Save**, **Don't Save**, or **Cancel**.
 - Pressing `Esc` does not close the Nib window. In Basic mode, `Esc` only clears the selection.

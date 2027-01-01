@@ -135,7 +135,7 @@ All 125 themes are included in the published v1.0.0.
 Each line is one requirement of [SPECIFICATION.md](SPECIFICATION.md) (FR-NNN); the decisions behind it are in
 [`docs/adr/`](docs/adr/README.md). Everything below is in the published v1.0.0 unless it says
 *new in 1.1.0* (in version 1.1.0 and not in 1.0.0), *new in 1.2.0* (in version 1.2.0 and not in 1.1.0), *new in 1.3.0* (in version 1.3.0 and not in 1.2.0),
-*new in 1.4.0* (in version 1.4.0 and not in 1.3.0), *new in 1.5.0* (on main for the next version 1.5.0, not in 1.4.0) or *in review* (an open pull request, not on main). The current
+*new in 1.4.0* (in version 1.4.0 and not in 1.3.0), *new in 1.5.0* (in version 1.5.0 and not in 1.4.0) or *in review* (an open pull request, not on main). The current
 tasks are in `docs/todo/current.md`; the measurements are in `docs/quality/gate-proofs.md` and the dated
 records in `docs/quality/`.
 
@@ -157,8 +157,8 @@ records in `docs/quality/`.
   Ctrl+Backspace / Ctrl+Delete remove a word (or the selection). With a selection, an arrow without Shift moves
   from the selection's edge: ← collapses to its start and → to its end. The `:`, search and Ctrl+P lines do not
   yet move or delete by word.
-- **FR-003 Vim editing** — NORMAL / INSERT / VISUAL from scratch, replayed against real Vim 9.1: 6892
-  oracle-generated fixtures in `tests/vim/fixtures.json` and 402 wrapped-viewport fixtures in
+- **FR-003 Vim editing** — NORMAL / INSERT / VISUAL from scratch, replayed against real Vim 9.1: 8502
+  oracle-generated fixtures in `tests/vim/fixtures.json` and 428 wrapped-viewport fixtures in
   `tests/vim/wrap-fixtures.json` are checked by CTest, and a differential fuzzer (`eng/vim-fuzz.py`, fixed seeds)
   compares generated key sequences with Vim. Implemented:
   - motions `h j k l 0 $ ^ _ w b e W B E ge gE gg G {N}|`, `f F t T ; ,`, `%` and `{N}%`, `H M L`, Home / End
@@ -171,7 +171,9 @@ records in `docs/quality/`.
     `p P`, `Ctrl-a Ctrl-x` and VISUAL `g Ctrl-a`; counts multiply
     (operator × motion);
   - text objects `iw aw iW aW`, quotes, brackets (with the `b` / `B` aliases), `ip ap is as` and `it at`;
-  - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}`, `gi`, `u` / Ctrl-r (*new in 1.5.0* also Ctrl+Z / Ctrl+Shift+Z in any mode · #2188), `.` (also in VISUAL);
+  - `i a I A gI o O` with counts, INSERT `Ctrl-w Ctrl-u Ctrl-r {register}` (*new in 1.5.0* also `Ctrl-g U`, which keeps the next
+    left or right arrow within the line from breaking the insert, #2414), `gi`, `u` / Ctrl-r (*new in 1.5.0* with counts such as `3u`, #2474,
+    and also Ctrl+Z / Ctrl+Shift+Z in any mode · #2188), `.` (also in VISUAL);
     *new in 1.1.0* `:set autoindent` (`ai`, off by default) copies the indent of the current line on Enter in INSERT
     and on `o` `O` `cc` `S`; *new in 1.4.0* INSERT `Ctrl-t` `Ctrl-d` (`0 Ctrl-d` `^ Ctrl-d`) indent the line one
     `shiftwidth` deeper or shallower, and `:set smartindent` (`si`, off by default, saved) indents after a line
@@ -208,7 +210,7 @@ records in `docs/quality/`.
     (`:>>` stacks) and `:[line]pu[!] [x]` (line `0`, character and block registers put as lines, `:pu +` reads
     the clipboard), each one undo step, and `:g/pat/m0` `m$` `m.` `t.` `t0` `t$` `j` `>` `<` inside `:g` `:v`
     (#2193), and `:[range]ret[ab][!]` rebuilds indentation and runs of blanks with Tabs or spaces as Vim does
-    (#2231; *new in 1.5.0*: `:retab 4` rebuilds them for that Tab width and sets the file's `tabstop`, #2463); the typing preview, the other `:g` commands and `:sort`
+    (#2231; *new in 1.5.0*: `:retab 4` rebuilds them for that Tab width and sets the file's `tabstop`, #2463); the typing preview and the other `:g` commands
     are planned;
   - a line with only a range moves the caret to that line like Vim: `:N` `:$` `:+2` `:-1` `:.+1` `:'a`
     `:1,3` `:1 2` `:%` (the last address wins, a line past the end lands on the last line, the caret goes
@@ -226,7 +228,7 @@ records in `docs/quality/`.
     and `:f` / `Ctrl-G`, `:as` / `ga` and `:pw` show one line (#2193); `:k` `:ma` set a mark on a line, `:go` goes
     to a byte, `:ce` `:ri` `:le` align lines (also inside `:g`) and `:r {file}` reads a file in below a line (#2320);
     `:[range]sort[!]` sorts lines with `i` `u` `n` `x` `o` `b` `f`, `/pattern/` and `r` like Vim (#2435);
-  - `:set relativenumber`, `:set scrolloff=`, virtual columns (Tab = 8, wide = 2), literal CR in LF files,
+  - `:set relativenumber`, `:set scrolloff=`, virtual columns (Tab = `tabstop`, 8 by default; wide = 2), literal CR in LF files,
     Esc everywhere;
   - *new in 1.1.0* easymotion (FR-023, [ADR 0163](docs/adr/0163-easymotion-labels-visible-jump-targets-through-the-engine.md)):
     in NORMAL and VISUAL, `\\` (backslash twice) and then `w` `b` `e` (word starts and ends after or before the
@@ -265,6 +267,14 @@ records in `docs/quality/`.
     `2-6` for 2 characters in 6 bytes, `3` lines, `3x5` for a block) at the right of the status bar, left of the
     line and column; the status bar guide steps aside while it shows. `:set noshowcmd` or **Show Pending Keys**
     in **Settings** turns it off (`features=no_showcmd`) (#2356).
+  - *new in 1.5.0*: nine keys work differently in Vim and in Windows (`Ctrl+X` `Ctrl+V` `Ctrl+A` `Ctrl+Y` `Ctrl+F`
+    `Ctrl+O` `Ctrl+W`, `Tab` and the IME). The first time you switch to Vim mode, Nib asks which way they should work;
+    until you answer they work as in Vim (Esc keeps Vim and Nib asks again after the next start). The answer applies
+    in NORMAL, VISUAL and INSERT, is saved (`vim_keys`) and can be changed with **Vim Mode Keys** in **Settings**.
+    With **Use Windows keys**, those keys cut, paste, select all and so on, the Vim functions on them are not
+    available (such as the `Ctrl-w` pane commands) and NORMAL does not turn the IME off; `Ctrl+Q` starts a block
+    VISUAL with either answer (#2476,
+    [ADR 0210](docs/adr/0210-overlapping-vim-keys-follow-one-answer-through-the-key-table.md)).
 
   Basic Ex `:w`, `:q`, `:q!`, `:wq`, `:x` and `:{N}` work on the current tab. `:q` refuses unsaved changes;
   `:wq` always writes, while `:x` writes only changes. These saves accept filenames: `:w name` names an
@@ -287,12 +297,12 @@ records in `docs/quality/`.
   Cancel for a deleted file. `:e!` and **Reload** in the F1 list read the file again as one undo step, and a
   bare `:w!` (and `:wq!`, `:x!`, `:up!`) overwrites without asking (#2166,
   [ADR 0202](docs/adr/0202-outside-file-changes-are-checked-by-stamp-and-reloaded-as-one-edit.md) stage 1).
-  Coming back to the window from another app (and `:checktime`, or **Check for Outside Changes** in the F1 list)
+  *new in 1.5.0*: coming back to the window from another app (and `:checktime`, or **Check for Outside Changes** in the F1 list)
   checks the open files too: a tab without unsaved changes is reloaded as one undo step with a one-line notice,
   a tab with unsaved changes keeps its text and shows `△` before its title, a deleted file's title is struck
   through, and other tabs are compared when you switch to them. `:set noautoread` (`features=no_autoread`) turns
   off the reload without asking; saving still asks (#2327, stage 2).
-  Not yet: uppercase marks `'A`-`'Z`, `:sort` and the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
+  Not yet: uppercase marks `'A`-`'Z`, the other `:g` `:v` commands (FR-027; `:y` `:pu` and `:m` `:t`
   with a destination other than `0` `$` `.` inside `:g`), a search as the `:m` `:t` destination, the print
   flags after `:j` `:>` `:<`, Vim's `'[` `']` marks, the registers `"#` `"=`,
   NORMAL `R` and VISUAL `S` (reserved for surround; Vim changes the lines),
@@ -308,6 +318,8 @@ records in `docs/quality/`.
   not exist yet open an empty document of that name, and `:w` creates the file (#2251); `:e {name}` offers it as a
   **New file** row at the end of the palette, and `NeNeNib.exe new.txt` starts with it (#2538). `:close` or
   `Ctrl-W c` with one pane closes the tab, and on the last tab it reports E444 like Vim (D199, #2535).
+  *New in 1.5.0*: opening a file that is already open under another name (a junction, a symbolic link or a short 8.3
+  name) goes to its tab and says so in one line (#2352).
   *New in 1.1.0*: resting the pointer on a tab
   shows its full path in a small tip under it after the Windows hover time (a long path is cut in the middle
   with …, and no tip while the window is inactive; decision D98). *New in 1.1.0*: a right-click on a tab
@@ -386,10 +398,11 @@ records in `docs/quality/`.
   button labels. Unsaved edits are autosaved every 30 seconds and offered back once on the next start after the
   process ends abnormally ([ADR 0137](docs/adr/0137-autosave-every-30-seconds.md)). If an uncaught C++ exception
   is about to end the process on the window thread, Nib backs up the unsaved edits once more and then ends the
-  default way, so the next start offers them back (the last resort, #1625). Done.
+  default way, so the next start offers them back (the last resort, #1625). *New in 1.5.0*: saving a file opened
+  through a symbolic link writes to the file the link points to and keeps the link (#2329). Done.
 - **FR-009 tab restore** — starting without a file argument brings back the previous tabs (saved files only): their
   order, the tab in view, caret and scroll position. Only the tab in view is read at startup; the others are read
-  when first viewed, and a missing file is dropped with a one-line notice. Done; window position and size are planned.
+  when first viewed, and a missing file is dropped with a one-line notice. Done; the window position and size are under FR-011.
 - **FR-010 bookmarks and jump list** — `Ctrl+D` in ordinary mode and `Ctrl+Shift+D` in Vim mode toggle a
   bookmark for the current named file or the file selected in Ctrl+P. Vim `Ctrl+D` keeps its half-page motion.
   `*` in Ctrl+P shows bookmarks, including open tabs, without duplicate rows. Up to 1024 registrations are
@@ -441,14 +454,16 @@ records in `docs/quality/`.
   (`eng/render-typing-sounds.py`), with no recording and no outside material, and are
   embedded in the exe (#2249, [ADR 0211](docs/adr/0211-typing-sounds-are-cued-by-the-application-and-played-after-the-frame.md)).
 - **FR-012 Japanese IME** — IMM32; the composition is drawn in place and committed as one intent; Vim NORMAL turns the
-  IME off, INSERT turns it back on. The Ctrl+P palette and the Vim `:` and search lines take a composition: they
+  IME off, INSERT turns it back on (*new in 1.5.0*: not with **Use Windows keys**, under FR-003). The Ctrl+P palette and the Vim `:` and search lines take a composition: they
   open with the IME off and leave it to the user (D32, D57). Done.
 - **FR-013 1 GB files** — UTF-8 files up to 1 GiB are read on the background worker with a one-line "loading"
   notice, so other tabs stay usable; Shift_JIS and UTF-16 open up to 64 MiB
   ([ADR 0159](docs/adr/0159-documents-open-through-one-read-port-that-completes-on-the-worker.md)). Saving and
   whole-document search are still synchronous, and documents above 64 MiB are not autosaved.
   Lines longer than 16,384 characters ask whether to use a grid display (`:set display=grid` / `:set display=text`,
-  [ADR 0140](docs/adr/0140-giant-lines-open-as-grid-after-asking.md)).
+  [ADR 0140](docs/adr/0140-giant-lines-open-as-grid-after-asking.md)). *New in 1.5.0*: the buttons of the question
+  are **Show as Grid** and **Show as Is**, and they take no answer for about half a second after it appears, so keys
+  you are still typing do not answer it (#2553).
 - **FR-014 Per-Monitor v2 DPI** — declared in the manifest; DIP to pixel conversion is integer-only in the core.
 - **FR-015 speed** — targets on the owner's machine (decision D51, 2026-10-16): startup 50 ms, window visible
   40 ms, one keystroke 1 ms, 200 keystrokes 3 ms, open a 16 MiB file 60 ms, 200 keystrokes in 16 MiB 3 ms.
@@ -479,7 +494,7 @@ records in `docs/quality/`.
   from the keys, the wheel, F1 and the settings drawer), `:set fontsize=` and `:set guifont=`
   (`:set guifont=<name>` without `:h<pt>` keeps the current size for an installed font name; in Ctrl+P and on the `:` line the focused size or font
   previews in the text before `Enter`; `set fontsize=` lists the 0.5 pt steps; [ADR 0150](docs/adr/0150-palette-selection-scrolls-at-the-edge-and-previews-colorschemes.md)),
-  persisted in `%LOCALAPPDATA%/NeNeNib/settings.v9` (v4 added `ui_language`, `lsp`, `explorer`, `root`, `features` and optional `lsp.<language>.command` lines; *new in 1.1.0*, v5 keeps every v4 key and adds `autoindent` and `finder_preview`; *new in 1.2.0*, v6 keeps every v5 key and adds `caret_motion`, `caret_motion_time`, `caret_sparks`, `pane_resize_step`, `pane_resize_step_vim` and the indent guide keys `indent_guide_style`, `indent_guide_color_count`, `indent_guide_highlight_current` and `indent_guide_width`; *new in 1.3.0*, v7 keeps every v6 key and adds the invisible character keys `list_eol`, `list_tab`, `list_wide_space` and `list_space`; *new in 1.4.0*, v8 keeps every v7 key and adds `shiftwidth`, `expandtab`, `shiftround`, `softtabstop`, `smartindent`, `whichwrap` and `clipboard`; *new in 1.5.0*, v9 keeps every v8 key and adds `tabstop` and `vim_keys`, which are only stored so far; limit 16 KiB). The previous v8/v7/v6/v5/v4/v3/v2/v1 files are read only when newer versions are absent and are preserved; `settings.v8` is the file 1.4.0 reads and writes, `settings.v7` is the file 1.3.0 reads and writes, `settings.v6` is the file 1.2.0 reads and writes, `settings.v5` the file 1.1.0 reads and writes, `settings.v4` the file 1.0.0 reads and writes. Done.
+  persisted in `%LOCALAPPDATA%/NeNeNib/settings.v9` (v4 added `ui_language`, `lsp`, `explorer`, `root`, `features` and optional `lsp.<language>.command` lines; *new in 1.1.0*, v5 keeps every v4 key and adds `autoindent` and `finder_preview`; *new in 1.2.0*, v6 keeps every v5 key and adds `caret_motion`, `caret_motion_time`, `caret_sparks`, `pane_resize_step`, `pane_resize_step_vim` and the indent guide keys `indent_guide_style`, `indent_guide_color_count`, `indent_guide_highlight_current` and `indent_guide_width`; *new in 1.3.0*, v7 keeps every v6 key and adds the invisible character keys `list_eol`, `list_tab`, `list_wide_space` and `list_space`; *new in 1.4.0*, v8 keeps every v7 key and adds `shiftwidth`, `expandtab`, `shiftround`, `softtabstop`, `smartindent`, `whichwrap` and `clipboard`; *new in 1.5.0*, v9 keeps every v8 key and adds `tabstop` and `vim_keys`; limit 16 KiB). The previous v8/v7/v6/v5/v4/v3/v2/v1 files are read only when newer versions are absent and are preserved; `settings.v8` is the file 1.4.0 reads and writes, `settings.v7` is the file 1.3.0 reads and writes, `settings.v6` is the file 1.2.0 reads and writes, `settings.v5` the file 1.1.0 reads and writes, `settings.v4` the file 1.0.0 reads and writes. Done.
 - **FR-018 operation list and hints** — F1 (or `?` in Ctrl+P) lists available operations with their names,
   descriptions and shortcuts; type to filter, then press Enter to run one. Operations without a key in a mode,
   such as find and replace in Vim mode or printing, run from here. An untouched untitled document
@@ -579,7 +594,7 @@ records in `docs/quality/`.
   *New in 1.4.0*: completion auto import (#2266, on by default, ADR 0200 stage 3): the
   `additionalTextEdits` of a completion (an import at the top of the file, the receiver removed by a postfix
   completion such as rust-analyzer's `x.if`) are applied with the accepted text as one undo unit (whether
-  imports are added depends on the server: gopls does; rust-analyzer and the TypeScript server do for the
+  imports are added depends on the server: gopls does; *new in 1.5.0* (#2270), rust-analyzer and the TypeScript server do for the
   accepts below, which ask the server with `completionItem/resolve` and wait up to 150 ms, inserting the
   accepted text only when the answer is late, in Vim INSERT too; a fully typed name does not ask yet); an answer
   against the LSP rules (overlapping or outside the document) inserts the accepted text only. A fully typed name still
@@ -654,7 +669,7 @@ records in `docs/quality/`.
   the grid display are not colored. Bracket pair guides are planned (#1976).
   Planned: the rest of commentary (`gcgc`, `gcu`, the `gc` text object), surround and autopairs (FR-024), changed-line markers
   and a yank flash (FR-025), replacing in search results and `.gitignore` (FR-026) and the rest of the `:s`
-  family (FR-027: the typing preview, the other `:g` `:v` commands and `:sort`; `:s` itself is under FR-003,
+  family (FR-027: the typing preview and the other `:g` `:v` commands; `:s` itself is under FR-003,
   and the `c` flag, `:d` `:y` and `:g` `:v` with `d` and `s` are *new in 1.1.0*).
 - **FR-029 display language** — the screen text is shown in Japanese, English or Simplified Chinese
   (Korean, Spanish and German come in a later version, decision D100, and show English until then). The default follows the Windows
@@ -675,7 +690,8 @@ records in `docs/quality/`.
   first letters, and closes with Esc, Alt+↑ or F4 (Tab chooses and closes); the value applies when chosen.
   The focused row of the drawer and the chosen row of the completion list are outlined with a 1 DIP frame in
   the text color, checked to stand out in all 125 themes
-  ([look](docs/design/2026-11-24-settings-select-and-focus.md)). A first
+  ([look](docs/design/2026-11-24-settings-select-and-focus.md)). *New in 1.5.0*: a longer description of the focused
+  row, up to three lines, shows below the list (not in a short window) (#2523). A first
   minimap (a retained bitmap at the right edge, `:set minimap`, off by default) shows the document with its
   visible range shaded and edged in the accent color; a click on it scrolls that line to the middle of the
   screen and a drag follows the pointer, without moving the caret
@@ -696,7 +712,7 @@ records in `docs/quality/`.
   F5 inserts the date and time. *New in 1.4.0*: in HTML, XML, PHP and Markdown documents, **Expand Emmet
   Abbreviation** in the F1 list expands the Emmet abbreviation left of the caret (`ul>li.item*3`, `a`, `!` and
   so on, including every upstream HTML snippet name) with the same output as upstream Emmet 2.4.11, in one
-  undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key yet;
+  undo step ([ADR 0201](docs/adr/0201-emmet-abbreviation-expands-through-one-pure-function.md); no key in 1.4.0;
   the limits, such as the nine `…:d` snippets with `[disabled.]` that are refused, are in ADR 0201).
   *New in 1.5.0*: when the expansion has two or more places to stop, `Tab` and `Shift+Tab` walk them through the
   same snippet walk as completion, ending at the last place as VS Code does (#2321). In Vim mode's INSERT,
@@ -762,7 +778,8 @@ records in `docs/quality/`.
 ## Using the settings commands
 
 In Vim NORMAL, press `:` and enter `colorscheme` to see the current theme, `colorscheme dracula`
-to switch, or `colorscheme system` to follow Windows. `Tab` / `Shift+Tab` cycle completions.
+to switch, or `colorscheme system` to follow Windows. `Tab` / `Shift+Tab` cycle completions (*new in 1.5.0*: also
+the names of commands that work without an argument, such as `tabedit`, `split` and `registers`, #2221).
 Use `set fontsize=18` or `set guifont=Cascadia Code:h18` for the body font. `Enter` applies;
 `Esc` cancels. Left/Right, Home/End, Backspace/Delete and single-line `Ctrl+V` edit the command.
 Press `Ctrl+P` in either editing mode and type `:` to choose the same commands from a filtered list,
