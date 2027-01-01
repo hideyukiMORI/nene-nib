@@ -1,6 +1,6 @@
 # Privacy Policy — NeNe Nib
 
-Last updated: 2026-12-16 · Publisher: Hideyuki Mori
+Last updated: 2027-01-01 · Publisher: Hideyuki Mori
 
 **NeNe Nib does not collect or transmit any personal information. The application itself makes no network
 connections. Everything it saves stays on your device.**
@@ -17,6 +17,7 @@ connections. Everything it saves stays on your device.**
 | Tabs, history and bookmarks | The paths of the tabs open when the window closed (with caret and scroll positions), up to 100 recently closed files, up to 1024 bookmarked files and up to 1024 bookmarked folders. | `session.v2`, `history.v1`, `bookmarks.v1` and `folders.v1` in `%LOCALAPPDATA%\NeNeNib\`. |
 | Window position | The position, size, DPI and maximized state of the last window closed, and whether to remember them. No file names. | `window.v1` in `%LOCALAPPDATA%\NeNeNib\`. |
 | Your own snippets | Snippet files you put in the snippets folder yourself are read to offer them as completions. The application only creates the empty folder (with "Open Snippets Folder" in the operation list, F1) and does not write into the files. | `%LOCALAPPDATA%\NeNeNib\snippets\` on your device. |
+| Your `.nibrc` | From version 1.5.0, if you put a hand-written customization file in your user folder, the application reads it at startup, when you save it inside the application, and when you open the settings panel or change a setting. When you change a setting that a line of the file sets, the application rewrites the value on that line; it does not add lines. It creates the file only when you save it yourself (for example after "Open Customization" in the operation list, F1). | `%USERPROFILE%\.nibrc`, or `%USERPROFILE%\.config\nib\nibrc` when the first does not exist, on your device. Nothing is sent anywhere. |
 | Clipboard | The clipboard is read or written only when you copy, cut or paste (including Vim's `"+` and `"*` registers). In Vim mode, with `clipboard=unnamed` (on by default from version 1.4.0), yanking and deleting without a register (`y`, `d`, `x`, `c`) also write it and `p` reads it; `:set clipboard=` stops this. | Your clipboard, on your device. |
 | Windows settings | The application reads the Windows light/dark setting, the Windows display language (to choose the language of its own screen text when the setting says to follow Windows) and the list of installed WSL distributions (to offer them as folders). At startup it asks Windows whether it is running as the Microsoft Store package (to leave out the Explorer registration, below). It does not change them. | Not stored. |
 | Explorer registration | Only when you choose "Add to Windows Right-Click Menu" from the operation list (F1), the application adds itself to the File Explorer right-click menu under `HKEY_CURRENT_USER`. "Remove from Windows Right-Click Menu" removes it. Nothing is written at startup. This is the ZIP version only: in the Microsoft Store version, the entry does not appear in File Explorer (checked on a real machine with version 1.0.0; most likely because Windows keeps such a write inside the application's package), so from version 1.1.0 the Store version does not show these two operations in the list. | The Windows registry of your user account. |
@@ -28,6 +29,7 @@ update check of its own, and no third-party services.
 
 These files contain only what is listed above: settings, file paths with positions, (for autosave) the text
 of your unsaved tabs, and the snippet files you put there yourself. They stay on your device until you delete them; deleting the folder resets the application.
+Your `.nibrc` is not in this folder: it stays in your user folder and keeps applying until you delete it.
 
 If you install the application from the Microsoft Store, Windows may keep this folder inside the application's own
 package storage instead, and removes it when you uninstall the application. If the folder already exists from the
@@ -77,7 +79,7 @@ Questions: open an issue at <https://github.com/hideyukiMORI/nene-nib/issues>.
 
 # プライバシーポリシー（日本語）
 
-最終更新: 2026-12-16 · 発行者: Hideyuki Mori
+最終更新: 2027-01-01 · 発行者: Hideyuki Mori
 
 **NeNe Nib は個人情報を収集・送信しません。アプリ自身はネットワークに接続しません。保存するものはすべてお使いの端末の中に
 残ります。**
@@ -92,6 +94,7 @@ Questions: open an issue at <https://github.com/hideyukiMORI/nene-nib/issues>.
 | タブ・履歴・ブックマーク | 窓を閉じたときに開いていたタブのパス（キャレットとスクロールの位置つき）、閉じたファイル最大 100 件、ファイルのブックマーク最大 1024 件、フォルダのブックマーク最大 1024 件。 | `%LOCALAPPDATA%\NeNeNib\` の `session.v2`・`history.v1`・`bookmarks.v1`・`folders.v1`。 |
 | 窓の位置 | 最後に閉じた窓の位置・大きさ・DPI・最大化と、それを覚えるかの選択。ファイル名は含まない。 | `%LOCALAPPDATA%\NeNeNib\` の `window.v1`。 |
 | 自分のスニペット | 使う人がスニペットのフォルダに置いたファイルを、補完の候補に出すために読みます。アプリは空のフォルダを作るだけで（操作の一覧（F1）の「スニペットのフォルダを開く」）、ファイルには書きません。 | 端末の `%LOCALAPPDATA%\NeNeNib\snippets\`。 |
+| 自分の `.nibrc` | 1.5.0 から、手で書いたカスタマイズのファイルをユーザーのフォルダに置くと、起動のとき、アプリの中でそのファイルを保存したとき、設定を開いたときと変えたときに読みます。ファイルの行で決めている設定を変えると、その行の値を書き直します（行は足しません）。ファイルを作るのは、使う人が保存したときだけです（操作の一覧（F1）の「カスタマイズを開く」から始めたときなど）。 | 端末の `%USERPROFILE%\.nibrc`。無ければ `%USERPROFILE%\.config\nib\nibrc`。どこにも送りません。 |
 | クリップボード | コピー・切り取り・貼り付け（Vim の `"+` `"*` レジスタを含む）の操作をしたときだけ読み書きします。Vim のモードでは `clipboard=unnamed`（1.4.0 から既定でオン）のとき、レジスタを指定しないヤンクと削除（`y`・`d`・`x`・`c`）も書き、`p` が読みます。`:set clipboard=` で止められます。 | お使いの端末のクリップボード。 |
 | Windows の設定 | Windows のライト／ダークの設定と、Windows の表示言語（設定が「Windows に合わせる」のとき画面の文の言語を決めるため）と、入っている WSL の一覧（フォルダとして選べるようにするため）を読みます。起動のときに、Microsoft Store 版のパッケージとして動いているかを Windows に問います（下のエクスプローラーへの登録の操作を出さないため）。変更はしません。 | 保存しません。 |
 | エクスプローラーへの登録 | 操作の一覧（F1）から「Windows の右クリックに登録する」を選んだときだけ、`HKEY_CURRENT_USER` の下にエクスプローラーの右クリックの項目を書きます。「登録を外す」で消します。起動では書きません。これは ZIP 版だけの動きです。Microsoft Store 版では、エクスプローラーに項目が出ません（1.0.0 で実機で確かめました。Windows がこの書き込みをアプリ専用の場所に写すためと見ています）。そのため 1.1.0 から、Store 版では操作の一覧にこの 2 つの操作を出しません。 | お使いのユーザーのレジストリ。 |
@@ -102,6 +105,7 @@ Questions: open an issue at <https://github.com/hideyukiMORI/nene-nib/issues>.
 
 入るのは上の表のものだけです（設定、位置つきのファイルのパス、自動退避では未保存のタブの本文、自分で置いたスニペットのファイル）。削除するまで端末に残ります。
 フォルダを消すとアプリは初期の状態に戻ります。
+`.nibrc` はこのフォルダではなくユーザーのフォルダにあるので、消すまで残り、起動のたびに効きます。
 
 Microsoft Store 版では、Windows がこのフォルダをアプリ専用の保存場所に置くことがあり、その場合はアンインストールすると消えます。
 ZIP 版のフォルダがすでにあれば、Windows がそのフォルダをそのまま使わせることがあります。

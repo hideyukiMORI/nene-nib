@@ -12,7 +12,7 @@ Tabs appear in the title bar at the top of the window.
 |---|---|---|
 | Open a new tab | `Ctrl+T` (also `Ctrl+N` in Basic mode), or `+` on the tab strip | An empty **Untitled** tab opens. |
 | Switch tabs | Click a tab | Switches to the document in that tab. |
-| Change the order of tabs | Drag a tab sideways | The tab swaps places each time the pointer passes the middle of the next tab, and stays where you release it. Press `Esc` during the drag to put it back. When the tabs do not fit on the strip, drag past the end of the strip to scroll it. The order you last used them in (`Ctrl+Tab`) does not change. |
+| Change the order of tabs | Drag a tab sideways | *new in 1.5.0* The tab swaps places each time the pointer passes the middle of the next tab, and stays where you release it. Press `Esc` during the drag to put it back. When the tabs do not fit on the strip, drag past the end of the strip to scroll it. The order you last used them in (`Ctrl+Tab`) does not change. |
 | Switch in the order you last used them | `Ctrl+Tab` (`Ctrl+Shift+Tab` for the reverse order) | Each time you press `Tab` while holding down `Ctrl`, Nib moves to the next tab in the order you last used them. The tab is chosen when you release `Ctrl`. |
 | Close a tab | `Ctrl+F4` (also `Ctrl+W` in Basic mode), the × on the tab, or middle-click the tab | Closes that tab. |
 | Choose from the list of tabs | `∨`, which appears when the tabs do not fit on the strip | A list of the open tabs appears. |
@@ -62,14 +62,21 @@ If another app changes or deletes a file you have open, Nib asks before it saves
 - When the question comes from Save while closing a tab or the window, Reload the Outside Version is not offered.
 - To reload yourself, choose Reload in the `F1` list, or type `:e!` in Vim mode. If there are unsaved changes, Nib first asks whether to discard them.
 - To overwrite without being asked, type `:w!` (or `:wq!`, `:x!`, `:up!`) in Vim mode.
-- Nib also checks when you come back to its window from another app. A tab with no unsaved changes is reloaded without asking, with a one-line notice (`Ctrl+Z` or `u` brings the old text back). A tab with unsaved changes keeps its text, shows `△` before its title and a one-line notice (saving then asks as in the table above). The tab of a deleted file has its title struck through.
-- Other tabs are compared when you switch to them. If only the date changed and the text is the same, Nib says nothing.
-- To check yourself, choose **Check for Outside Changes** in the `F1` list, or type `:checktime` in Vim mode.
-- `:set noautoread` (**Reload Outside Changes** in the settings drawer) turns off the reload without asking. Saving still asks.
+- *new in 1.5.0* Nib also checks when you come back to its window from another app. A tab with no unsaved changes is reloaded without asking, with a one-line notice (`Ctrl+Z` or `u` brings the old text back). A tab with unsaved changes keeps its text, shows `△` before its title and a one-line notice (saving then asks as in the table above). The tab of a deleted file has its title struck through.
+- *new in 1.5.0* Other tabs are compared when you switch to them. If only the date changed and the text is the same, Nib says nothing.
+- *new in 1.5.0* To check yourself, choose **Check for Outside Changes** in the `F1` list, or type `:checktime` in Vim mode.
+- *new in 1.5.0* `:set noautoread` (**Reload Outside Changes** in the settings drawer) turns off the reload without asking. Saving still asks.
 - Nib does not watch the files yet while its window is in the background.
 - Files larger than 64 MiB cannot be reloaded yet; Nib shows a one-line notice instead.
 - A document restored from autosave after a crash is not checked yet; its first save overwrites without asking (a later version will check it).
 - If `:wq`, `:x` or `ZZ` asks and you choose Overwrite, Nib saves but keeps the tab open. Close it again.
+
+### Save a file opened through a symbolic link *new in 1.5.0*
+
+When you open a symbolic link (a name that points to a file somewhere else) and save, Nib writes to the file the link points to. The link stays a link.
+
+- If that file is gone but its folder exists, Nib creates the file there. If the folder is gone too, the file cannot be saved.
+- Saving breaks a hard link (a second name for the same file): the other name keeps the old contents.
 
 ## Find files and tabs with `Ctrl+P`
 
