@@ -146,6 +146,7 @@ using nenenib::core::TextEncoding;
 using nenenib::core::TextFailure;
 using nenenib::core::TextPosition;
 using nenenib::core::Theme;
+using nenenib::core::theme_for;
 using nenenib::core::theme_named;
 using nenenib::core::theme_of;
 using nenenib::core::title_bar_layout;
@@ -1421,8 +1422,6 @@ void verify_body_layout()
 void verify_dark_palette_tokens()
 {
     const auto dark = theme_of(BuiltinTheme::ubuntu_aubergine).ui;
-    expect(palette_for(Appearance::dark).background == dark.background,
-           "dark maps to the aubergine theme");
     expect(dark.muted == RgbColor{0xB8, 0xA9, 0xB3}, "dark muted");
     expect(dark.gutter == RgbColor{0x8B, 0x79, 0x86}, "dark gutter");
     expect(dark.current_line == RgbColor{0x3E, 0x1A, 0x32}, "dark current line");
@@ -1440,6 +1439,24 @@ void verify_dark_palette_tokens()
     expect(dark.search == RgbaColor{RgbColor{0xF0, 0xA4, 0x7A}, 89},
            "dark search hit is pale orange at 35 percent");
     expect(dark.ime == RgbColor{0xD7, 0xC4, 0xE5}, "dark IME underline is the pale violet");
+}
+
+// OS が暗いモードのときの既定は alloy-core（D208・#2569）。UI の値は導出（derive_ui）なので、
+// eng/verify-window.py が照らす値をここでも名指しで見る。
+void verify_default_dark_palette_tokens()
+{
+    expect(theme_for(Appearance::dark) == BuiltinTheme::alloy_core, "dark maps to alloy-core");
+    expect(theme_for(Appearance::light) == BuiltinTheme::neutral_light, "light stays neutral");
+    const auto dark = palette_for(Appearance::dark);
+    expect(dark.background == RgbColor{0x19, 0x15, 0x1B}, "default dark background");
+    expect(dark.tab_active == dark.background, "default dark active tab carries the body ground");
+    expect(dark.title_bar == RgbColor{0x10, 0x0E, 0x11}, "default dark title bar band");
+    expect(dark.accent == RgbColor{0xE4, 0xAF, 0x55}, "default dark accent");
+    expect(dark.toggle == RgbColor{0x37, 0x32, 0x36}, "default dark toggle ground");
+    expect(dark.current_line == RgbColor{0x28, 0x23, 0x28}, "default dark current line");
+    expect(dark.status == RgbColor{0x14, 0x11, 0x16}, "default dark status band");
+    expect(dark.ime == RgbColor{0xF0, 0xDB, 0xBB}, "default dark IME underline");
+    expect(dark.panel_border == RgbColor{0x48, 0x43, 0x45}, "default dark panel border");
 }
 
 // マウスを載せたタブの面は帯とアクティブなタブの各成分の平均（切り捨て・ADR 0056 の決定 12）。
@@ -2688,11 +2705,11 @@ void verify_palette()
     const auto dark = palette_for(Appearance::dark);
     expect(light.background == RgbColor{0xF4, 0xF5, 0xF7}, "light background");
     expect(light.text == RgbColor{0x1B, 0x1F, 0x24}, "light text");
-    expect(dark.background == RgbColor{0x30, 0x0A, 0x24}, "dark background is the aubergine");
-    expect(dark.text == RgbColor{0xEE, 0xEE, 0xEC}, "dark text is the pale grey");
+    expect(dark.background == RgbColor{0x19, 0x15, 0x1B}, "dark background is alloy-core");
+    expect(dark.text == RgbColor{0xF3, 0xE9, 0xDC}, "dark text is the pale cream");
     expect(!(light.background == dark.background), "the two appearances differ");
-    expect(light.accent == dark.accent && dark.accent == RgbColor{0xE9, 0x54, 0x20},
-           "the Ubuntu orange accent is the same in both appearances");
+    expect(light.accent == RgbColor{0xE9, 0x54, 0x20}, "the light accent is the Ubuntu orange");
+    expect(dark.accent == RgbColor{0xE4, 0xAF, 0x55}, "the dark accent is the alloy-core amber");
 }
 
 namespace
@@ -2868,6 +2885,7 @@ void verify_theme_scope()
     verify_color_equality();
     verify_rgba_equality();
     verify_dark_palette_tokens();
+    verify_default_dark_palette_tokens();
     verify_light_palette_tokens();
     verify_tab_hover_tokens();
     verify_theme_contrast();

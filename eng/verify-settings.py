@@ -65,7 +65,7 @@ def geometry(window, points: float, appearance: str, output: Path, name: str) ->
     assert all(VIEW.pixel(pixels, width, width - 4, y) == expected for y in range(top, bottom)), \
         f"the highlighted row does not match {points} pt geometry"
     assert VIEW.pixel(pixels, width, width - 4, bottom) == list(VIEW.PALETTE[appearance])
-    assert VIEW.caret_pixel(pixels, width, body, 0) == list(VIEW.ACCENT), "caret/gutter mismatch"
+    assert VIEW.caret_pixel(pixels, width, body, 0) == list(VIEW.ACCENTS[appearance]), "caret/gutter mismatch"
     VIEW.write_bitmap(output / f"{name}.bmp", pixels, width, height)
     return {"points": points, "dpi": dpi, "clientSize": [width, height], **body}
 
