@@ -9,6 +9,7 @@
 #include "SettingsCodec.hpp"
 #include "SettingsFailure.hpp"
 #include "SettingsReleasedEightTests.hpp"
+#include "SettingsReleasedNineTests.hpp"
 #include "SettingsReleasedSevenTests.hpp"
 #include "SettingsVersion.hpp"
 #include "VimKeysChoice.hpp"
@@ -172,6 +173,8 @@ void verify_settings_v9_codec(Expect expect)
     verify_older_written_as_v9(expect);
     verify_v9_round_trip(expect);
     verify_v9_refusals(expect);
+    // 1.5.0 が書く v9 の見本（#2593・SettingsReleasedNineTests.cpp）。
+    verify_released_v9_codec(expect);
 }
 
 void verify_settings_v9_files(Expect expect, Win32FileAdapter &files, const SettingsPaths &paths)
