@@ -1527,7 +1527,7 @@ inline constexpr std::array<Theme, 125> builtin_themes{{
     return builtin_themes[static_cast<std::size_t>(theme)];
 }
 
-// OS の外観から既定テーマへ写す唯一の経路（ADR 0020）。
+// OS の外観から既定テーマへ写す唯一の経路（ADR 0020・暗い側は D208 で alloy-core）。
 [[nodiscard]] constexpr BuiltinTheme theme_for(Appearance appearance) noexcept
 {
     switch (appearance)
@@ -1535,10 +1535,13 @@ inline constexpr std::array<Theme, 125> builtin_themes{{
     case Appearance::light:
         return BuiltinTheme::neutral_light;
     case Appearance::dark:
-        return BuiltinTheme::ubuntu_aubergine;
+        return BuiltinTheme::alloy_core;
     }
     std::unreachable();
 }
+
+static_assert(theme_of(theme_for(Appearance::light)).name == "neutral-light");
+static_assert(theme_of(theme_for(Appearance::dark)).name == "alloy-core");
 
 static_assert(theme_of(BuiltinTheme::ubuntu_aubergine).name == "ubuntu-aubergine");
 static_assert(theme_of(BuiltinTheme::neutral_light).name == "neutral-light");

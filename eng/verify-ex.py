@@ -128,10 +128,10 @@ def verify_input(window, settings, output):
     # The list is sorted by name (the catalog of #419), so Tab on an empty prefix takes whichever
     # theme sorts first. Tab on a prefix that only one theme has names the theme to expect.
     press(window, 0x1B)
-    write_text(window, ":colorscheme ubuntu-a")
+    write_text(window, ":colorscheme alloy-c")
     press(window, 0x09)
     press(window, 0x0D)
-    assert saved(settings, "colorscheme", "ubuntu-aubergine") == "ubuntu-aubergine", "Tab did not select a theme"
+    assert saved(settings, "colorscheme", "alloy-core") == "alloy-core", "Tab did not select a theme"
     write_text(window, ":xset fontsize=18x")
     for key in (0x24, 0x2E, 0x23, 0x08, 0x0D):  # Home, Delete, End, Backspace, Enter
         press(window, key)
@@ -163,7 +163,7 @@ def verify_input(window, settings, output):
     assert crop(before, width, right_status) == crop(long_line, width, right_status), \
         "long command escaped its clipping rectangle"
     left_box = (round(12 * scale), height - round(28 * scale), right_status[0], height)
-    assert VIEW.colour_count(long_line, width, left_box, VIEW.ACCENT) > 0, \
+    assert VIEW.colour_count(long_line, width, left_box, VIEW.ACCENTS["light"]) > 0, \
         "horizontal tracking hid the command caret"
     assert press_chord(window, VK_CONTROL, ord('C')), "Ctrl+C stimulus was unavailable"
     time.sleep(0.2)

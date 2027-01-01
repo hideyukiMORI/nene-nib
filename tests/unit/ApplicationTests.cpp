@@ -9,6 +9,7 @@
 #include "Appearance.hpp"
 #include "AppearanceReadFailure.hpp"
 #include "BodyLayout.hpp"
+#include "BuiltinTheme.hpp"
 #include "CancelCommand.hpp"
 #include "CancelComposition.hpp"
 #include "CancelSelection.hpp"
@@ -43,6 +44,7 @@
 #include "EditorController.hpp"
 #include "EditorFrame.hpp"
 #include "EditorPorts.hpp"
+#include "EditorSettings.hpp"
 #include "EditorState.hpp"
 #include "FileFailure.hpp"
 #include "FilePath.hpp"
@@ -113,6 +115,7 @@
 #include "TextLayoutFailure.hpp"
 #include "TextPosition.hpp"
 #include "TextViewGeometry.hpp"
+#include "ThemeChoice.hpp"
 #include "TypingSoundMaterial.hpp"
 #include "VimCharacter.hpp"
 #include "VimKey.hpp"
@@ -423,6 +426,10 @@ void verify_font_geometry()
 class AppearanceFakes final
 {
   public:
+    explicit AppearanceFakes(SettingsReading reading = std::nullopt) : settings(std::move(reading))
+    {
+    }
+
     [[nodiscard]] nenenib::application::EditorPorts
     ports(const nenenib::application::AppearancePort &appearance)
     {
@@ -513,8 +520,21 @@ void verify_controller_initial_appearance()
     ScriptedAppearance dark{Reading{Appearance::dark}};
     EditorController from_dark(fakes.ports(dark), nenenib::core::Distribution::unpackaged,
                                nenenib::core::TypingSoundMaterial::included);
-    expect(from_dark.frame().palette.background == RgbColor{0x30, 0x0A, 0x24},
-           "a readable dark setting is used");
+    expect(from_dark.frame().palette.background == RgbColor{0x19, 0x15, 0x1B},
+           "a readable dark setting opens alloy-core without a settings file (D208)");
+}
+
+// 設定に配色の名前があれば、既定を替えた後もその配色で開く（D208・#2569）。
+void verify_controller_named_theme_survives_default()
+{
+    auto named = nenenib::core::default_editor_settings();
+    named.theme = nenenib::core::ThemeChoice::from(nenenib::core::BuiltinTheme::ubuntu_aubergine);
+    AppearanceFakes fakes{SettingsReading{named}};
+    ScriptedAppearance dark{Reading{Appearance::dark}};
+    EditorController controller(fakes.ports(dark), nenenib::core::Distribution::unpackaged,
+                                nenenib::core::TypingSoundMaterial::included);
+    expect(controller.frame().palette.background == RgbColor{0x30, 0x0A, 0x24},
+           "a named ubuntu-aubergine stays aubergine in the dark mode");
 }
 
 void verify_controller_read_failures()
@@ -540,7 +560,7 @@ void verify_controller_refresh()
                                 nenenib::core::TypingSoundMaterial::included);
     port.script(Reading{Appearance::dark});
     const auto frame = controller.apply_frame(RefreshAppearance{});
-    expect(frame.palette.background == RgbColor{0x30, 0x0A, 0x24},
+    expect(frame.palette.background == RgbColor{0x19, 0x15, 0x1B},
            "RefreshAppearance re-reads the port");
     expect(frame.appearance == Appearance::dark, "the frame carries the appearance for DWM");
     expect(controller.frame().palette.background == frame.palette.background,
@@ -2029,7 +2049,7 @@ void verify_controller_mode_selection()
     expect(again.mode == EditMode::vim, "selecting the mode already in force changes nothing");
     const auto ordinary = controller.apply_frame(SelectEditMode{EditMode::ordinary});
     expect(ordinary.mode == EditMode::ordinary, "select ordinary returns to ordinary");
-    expect(ordinary.palette.background == RgbColor{0x30, 0x0A, 0x24},
+    expect(ordinary.palette.background == RgbColor{0x19, 0x15, 0x1B},
            "the palette survives the mode change");
 }
 
@@ -2882,6 +2902,7 @@ void verify_controller_intents()
     verify_delivery_contracts();
     verify_font_geometry();
     verify_controller_initial_appearance();
+    verify_controller_named_theme_survives_default();
     verify_controller_read_failures();
     verify_controller_refresh();
     verify_controller_typing();

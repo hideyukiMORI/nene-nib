@@ -309,8 +309,7 @@ void verify_ex_evaluation()
 {
     const auto settings = core::default_editor_settings();
     const auto query = core::evaluate_ex("colorscheme", settings, Appearance::dark).value();
-    expect(!query.settings.has_value() &&
-               query.message.text() == "colorscheme=ubuntu-aubergine (system)",
+    expect(!query.settings.has_value() && query.message.text() == "colorscheme=alloy-core (system)",
            "query resolves the system theme without saving");
     for (const auto &theme : core::builtin_themes)
     {

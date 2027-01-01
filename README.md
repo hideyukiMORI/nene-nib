@@ -412,8 +412,9 @@ records in `docs/quality/`.
   choosing one switches the root; a missing folder stays registered with a one-line notice (#1978 stage R1,
   [ADR 0198](docs/adr/0198-root-folder-bookmarks-in-palette-with-folder-listing-preview.md)). The taskbar jump
   list is planned.
-- **FR-011 look** — frameless window with an opaque tab band as its title bar, follows the OS light / dark theme (aubergine dark, orange
-  accent), one paint per frame. The window asks for square corners and no Mica backdrop is applied (decision D86; a rounding of about 4 px
+- **FR-011 look** — frameless window with an opaque tab band as its title bar, follows the OS light / dark theme (Alloy Core
+  in dark mode, a neutral gray with an orange accent in light mode),
+  one paint per frame. The window asks for square corners and no Mica backdrop is applied (decision D86; a rounding of about 4 px
   remains, #1496); a
   window that is not maximized resizes from all edges and corners, including the top-right corner and a 4 DIP
   strip along the top of × □ ＿, while a maximized window and edges touching the monitor's edge leave those

@@ -220,14 +220,15 @@ FIRST_PAINT_STEP = 32
 BLACK = [0, 0, 0]
 WHITE = [255, 255, 255]
 # src/core/BuiltinTheme.hpp の正本と同じ値。ここが食い違ったら、どちらかが間違っている。
-PALETTE = {"light": (0xF4, 0xF5, 0xF7), "dark": (0x30, 0x0A, 0x24)}
+# dark は OS が暗いモードのときの既定の alloy-core、light は neutral-light（D208・theme_for）。
+PALETTE = {"light": (0xF4, 0xF5, 0xF7), "dark": (0x19, 0x15, 0x1B)}
 # タブの帯は不透明の title_bar で塗り、アクティブなタブは本文の地と同じ tab_active（D16）。
-TITLE_BAR = {"light": (0xE1, 0xE4, 0xE9), "dark": (0x1E, 0x05, 0x16)}
-TAB_ACTIVE = {"light": (0xF4, 0xF5, 0xF7), "dark": (0x30, 0x0A, 0x24)}
-ACCENT = (0xE9, 0x54, 0x20)
-TOGGLE = {"light": (0xDF, 0xE3, 0xE8), "dark": (0x4A, 0x1E, 0x3D)}
-CURRENT_LINE = {"light": (0xE6, 0xE8, 0xEC), "dark": (0x3E, 0x1A, 0x32)}
-STATUS_BAND = {"light": (0xE9, 0xEB, 0xEF), "dark": (0x26, 0x07, 0x1D)}
+TITLE_BAR = {"light": (0xE1, 0xE4, 0xE9), "dark": (0x10, 0x0E, 0x11)}
+TAB_ACTIVE = {"light": (0xF4, 0xF5, 0xF7), "dark": (0x19, 0x15, 0x1B)}
+ACCENTS = {"light": (0xE9, 0x54, 0x20), "dark": (0xE4, 0xAF, 0x55)}
+TOGGLE = {"light": (0xDF, 0xE3, 0xE8), "dark": (0x37, 0x32, 0x36)}
+CURRENT_LINE = {"light": (0xE6, 0xE8, 0xEC), "dark": (0x28, 0x23, 0x28)}
+STATUS_BAND = {"light": (0xE9, 0xEB, 0xEF), "dark": (0x14, 0x11, 0x16)}
 # src/core/TitleBarLayout.cpp / StatusBarLayout.cpp の DIP。同じ整数丸めで物理画素へ直す。
 TITLE_BAR_DIPS = 40
 CAPTION_BUTTON_DIPS = 46
@@ -270,7 +271,7 @@ BODY_LEFT_PADDING_DIPS = 8
 TYPED_LINES = 200
 PAGE_KEYS = 30
 # IME（ADR 0014）。ime トークンは src/core/BuiltinTheme.hpp の正本と同じ値。
-IME_TOKEN = {"light": (0x5E, 0x27, 0x50), "dark": (0xD7, 0xC4, 0xE5)}
+IME_TOKEN = {"light": (0x5E, 0x27, 0x50), "dark": (0xF0, 0xDB, 0xBB)}
 WM_IME_CONTROL = 0x0283
 IMC_GETOPENSTATUS = 0x0005
 IMC_SETOPENSTATUS = 0x0006
@@ -290,6 +291,10 @@ def expected_appearance() -> str:
     if kind != winreg.REG_DWORD:
         return "dark"
     return "dark" if value == 0 else "light"
+
+
+# 配色を選ばずに起こした窓の accent（明暗で違う・D208）。配色を名前で選んだ窓は ACCENTS を引く。
+ACCENT = ACCENTS[expected_appearance()]
 
 
 def capture(window, width: int, height: int, region: tuple | None = None) -> bytes:
@@ -2043,7 +2048,7 @@ def grid_moves(window, opened: bytes, size: tuple, frames: Path | None) -> dict:
 # split（Issue #683・ADR 0148）。境界の幅は src/core/PaneLayouts.cpp の divider_dips、色は core の
 # 既定のテーマの panel_border（src/core/BuiltinTheme.hpp・採用案の境界の案 A）。
 DIVIDER_DIPS = 1
-PANEL_BORDER = {"light": (0xD5, 0xD9, 0xE0), "dark": (0x5A, 0x2A, 0x4C)}
+PANEL_BORDER = {"light": (0xD5, 0xD9, 0xE0), "dark": (0x48, 0x43, 0x45)}
 # 操作中の枠の印（#2233・ADR 0148 の 2026-12-10 の追補）。値は src/core/PaneEmphasis.hpp の
 # pane_line_dips（操作中の枠の帯の上端に accent で引く線の太さ）と pane_veil_alpha（受け身の本文の枠の
 # 帯に background を重ねる濃さ・255 分の 64）。重ねた色は Direct2D の丸めで各成分 ±1 ずれる。
