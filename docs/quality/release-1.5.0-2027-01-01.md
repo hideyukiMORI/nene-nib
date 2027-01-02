@@ -178,13 +178,13 @@ Vim の fixture は `tests/vim/fixtures.json` が 8,502 件（1.4.0 の公開元
 
 ## 残るリスク（公開の前）
 
-- **Store 版の形（packaged）での起動・音・`.nibrc` の置き場は、まだ見ていない**。hide が WACK と自己署名での導入を回すと決めた（2027-01-02・上の「決め」）。結果は「Microsoft Store の提出」の節に書く。1.4.0 は回さず、1.3.0 は WACK `PASS`。
+- （解けた・2027-01-02）Store 版の形での起動・音・`.nibrc` の置き場は確かめ、WACK は `PASS`（「Microsoft Store の提出」の節）。
 - （解けた・2027-01-01）梱包の import の検査は、音を足した exe でも 1 回で通った（import は 1.4.0 と同じ 16 個・「梱包」の節）。
 - **上げた人が驚く物**: 9 つのキーの問い・Tab の Emmet・閉じタグ・外の変更の読み直し・暗い既定の配色。公開の文の「変わった所」に書く。下書き `release-notes.md` には、暗い既定の配色（D208）の行も 3 言語に足してある（#2599 の席・設計席が現物で確かめた）。
 - 起動の余裕は小さい（中央値 46.987 ms・上限 52.357 ms）。基準の採用時（41.9 ms）より遅い件は #2301 が開いたまま。
 - exe と ZIP の大きさは梱包の後に見る。音の WAV で約 435 KB 増えた（PR #2516 の Release は 7,294,464 bytes・1.4.0 は 5,903,872 bytes）ので、README などの「5 MB」は公開の後に直す。
 - 手引き 01 章の ZIP のリンクは `v1.5.0` を指し、GitHub の Release を出すまで開けない（PR #2597）。Store を先に公開すると、その間は切れている。
-- 1.4.0 の申請の持ち越し（`runFullTrust` の問いが空で出るか・Partner Center の画面の字数の数え方・Store 版のスニペットの置き場）は、申請と認定の後に見る。
+- 1.4.0 の申請の持ち越しのうち、`runFullTrust` の問いは今回は前の文が入って出た。en の「新機能」（改行を 2 文字に数えて 1,495 文字）は画面でそのまま保存できた。Store 版のスニペットの置き場は直接は見ていない。
 
 ## 梱包
 
@@ -207,7 +207,31 @@ Vim の fixture は `tests/vim/fixtures.json` が 8,502 件（1.4.0 の公開元
 
 ## Microsoft Store の提出
 
-未実施（更新の申請は、梱包の照合が通った後に出す。申請の日と Submission の番号はまだ無い）。
+**更新の申請（Submission 7）を 2027-01-02 16:59 JST ごろ提出した**（hide の了承「送信して。通ったら即時公開で。」・入力と提出は設計席が Partner Center で行った）。提出の後の状態は「更新プログラムの認定中」（申請: 前処理中）。公開は「認定に合格するとすぐ」。認定と公開の時刻は「公開の結果」に書く。
+
+**申請に入れた物**（どれも保存の後に画面から読み直し、`D:/NeNeNib/evidence/v1.5.0-release/store-listing/` の欄ごとのファイルと SHA-256 が一致）:
+
+- パッケージ: `NeNeNib-1.5.0.0-windows-x64-store.msix`（梱包の節の物・署名なし）。`v1.5.0.0`・X64 で「Validated」。1.4.0.0 は置き換えた。`runFullTrust` の警告は想定どおり。
+- ストア登録情報（日本語・英語・簡体中文）: 説明・このバージョンの新機能・製品の機能の 9 番目（25 → 26 言語）。ほかの欄とスクリーンショットは 1.4.0 のまま。
+- 認定の注意書き: 9 つのキーの問いと、タイプライターの音が既定でオフである事の 2 文を足した。
+- `runFullTrust` の理由: **今回は前の申請の文が入った状態で出た**（1.3.0 では空で出た）。文は `common/runfulltrust-reason.txt` と同じだったので変えていない。
+- 価格と提供・プロパティ・年齢区分（「完了」）は触っていない。新しい申請を作るボタンの名前は「更新の開始」。
+
+**提出の前の確かめ**（2027-01-02・hide の決め・記録と絵は `D:/NeNeNib/evidence/v1.5.0-packaged-20270102/`）。設計席が回し、hide の手は管理者の確認の「はい」だけだった（1 回目の WACK は確認の窓が取り消しで終わり、やり直した）。
+
+| 項目 | 結果 |
+| --- | --- |
+| 自己署名で入れる | 本番の MSIX の写しに試し用の印を付け、Store の `1.4.0.0` の上に外さずに入った（`1.5.0.0`・`SignatureKind Developer`・`Status Ok`） |
+| Store 版の形での起動と版 | スタートの入口（AppsFolder）から起動。process は `WindowsApps` の下の exe。hide のふだんの設定（`settings.v9`）のまま起き、`NeNe Nib 1.5.0 · © 2026 Hideyuki Mori · github.com/hideyukiMORI/nene-nib` |
+| 起動しただけで設定を書かない | `settings.v9` と `settings.v8` の SHA-256 は起動の前と同じ |
+| F1 の一覧 | 「Windows」で候補なし（右クリックへの登録と登録を外すは Store 版に出ない） |
+| **`.nibrc` の置き場** | F1「カスタマイズを開く」→ 1 行足して Ctrl+S → **本物の `%USERPROFILE%\.nibrc` に出来た**（package の中へ写し替えられない）。確かめの後に消した |
+| **音** | 鳴った。既定の再生の機器の peak を 50 ms ごとに読み、打つ前は 0、4 文字で 4 回（0.2 前後）、Enter で 1 回（0.4 前後と約 0.8 秒の余韻）振れた（`peak-typing.txt`）。耳では聞いていない（音色は見ていない） |
+| 1.4.0 と 1.5.0 の設定の行き来 | 写しのフォルダで（`6D-result.json`）: 1.5.0 は `settings.v8` を読み `settings.v9` を作らない → `:set tabstop=4` で `settings.v9`（`version=9`・`tabstop=4`・`vim_keys=ask`）が出来る → 1.4.0 は落ちずに `1.4.0` で起き、`settings.v8` の SHA-256 は最後まで同じ → もう一度 1.5.0 でも同じ値 |
+| 外して戻す | 1.5.0 を外し、`winget install --id 9NCLGDTFQ529 --source msstore` で Store の `1.4.0.0` を入れ直せた。試し用の印は両方の置き場から消した |
+| **WACK** | `OVERALL_RESULT="PASS"`（報告の生成 2027/01/02 15:55:28・`APP_NAME="HideyukiMori.NeNeNib"`・`APP_VERSION="1.5.0.0"`・`APP_TYPE="Centennial"`・`PARTIAL_RUN="FALSE"`・WACK `10.0.26100.7705`・OS `10.0.26300.0`・報告 `D:/NeNeNib/releases/v1.5.0/wack/report.xml`）。24 本のうち 23 本が PASS で、FAIL の 1 本は任意の検査「ブロック済みの実行可能ファイル」（1.3.0 の報告でも同じ 1 本が FAIL で、総合は PASS） |
+
+見ていない物: 保存のダイアログと印刷（保存そのものは `.nibrc` で通った）・音色・自分のスニペットのフォルダを Store 版が読む所（設定は本物の `%LOCALAPPDATA%\NeNeNib` から読んだので同じ置き場の見込み・直接は見ていない）。hide のふだんの履歴に、確かめで開いた `.nibrc` が 1 行残った。
 
 ## 公開の結果
 
