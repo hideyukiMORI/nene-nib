@@ -17,7 +17,8 @@
   - 掲載の「ご注意」に、9 つのキーの問いと、Tab・閉じタグの行を足した（#2599）。
   - `runFullTrust` の理由は変えない。認定の注意書きに 9 つのキーの問いの 1 文を足した。
   - リリースノートの既知の制限は 1.4.0 の形を引き継ぐ。
-- **まだ決めていない事**: WACK（Windows App Certification Kit）と自己署名での導入を回すか（**未定**・1.4.0 は hide の決めで回さなかった）。GitHub の Release を出す時期（**未定**・前回は Store の認定の後）。
+- **hide の決め（2027-01-02）**: 梱包した exe の短い起動の確かめ（窓を最前面に出す）を回す。**WACK（Windows App Certification Kit）と自己署名での導入を回す**（1.4.0 は回さなかった。1.5.0 は XAudio2 の音とホームの `.nibrc` が新しく、Store 版の形でまだ誰も動かしていない）。手順書は `D:/NeNeNib/evidence/v1.5.0-release/hide-checklist.md`（Store 版の形でしか見られない物・1.4.0 と 1.5.0 の設定の行き来・WACK に絞った。新しい機能の通しはまとめ枝 62〜68 の試用で済んでいるので入れない・設計席の決め）。Store の更新の申請は、前回と同じく hide の了承の後に設計席が Partner Center で行う。
+- **まだ決めていない事**: GitHub の Release を出す時期（**未定**・前回は Store の認定の後）。
 
 **範囲**: 1.4.0 の公開元 `1b699c862dc4976801a96040c8e5c3698643c33b` から、公開元＝この文書 PR（#2602）の merge の commit（この記録を載せた main の commit そのものなので、SHA はここに書けない。梱包の節と `docs/todo/current.md` に書く）までの main。この PR の起点 main `d71a024ee9099aeac49f15870437d2829f6c127f` で数えると、`git log --oneline 1b699c86..d71a024e` は 155 本（first-parent も同じ 155 本）。うち 75 本がまとめ枝 59〜68 の PR 10 本（rebase merge）、80 本が 1 本ずつの squash merge で、その 80 本は製品・試験・道具・CI が 32 本、文書が 48 本（件名の `docs` で分けた）。公開元ではこの PR の 1 本を足して 156 本。`git diff --shortstat 1b699c86 d71a024e -- src` は 719 ファイル（+38,979 / −5,618）・`-- tests` は 233 ファイル（+33,853 / −1,317）・`-- eng` は 26 ファイル（+2,743 / −145）・`-- third_party` は空。
 
@@ -72,7 +73,8 @@ Vim の fixture は `tests/vim/fixtures.json` が 8,502 件（1.4.0 の公開元
 | 公開元の中身 | main `d71a024ee9099aeac49f15870437d2829f6c127f`（まとめ枝 68・PR #2601）。この PR は文書だけなので、`src` `third_party` `eng` `tests` `CMakeLists.txt` は `d71a024e` と同じ（`git diff d71a024e <公開元> -- src third_party eng tests CMakeLists.txt` が空であることを梱包の照合で確かめる） |
 | 前の公開 | `v1.4.0`（`1b699c862dc4976801a96040c8e5c3698643c33b`・GitHub 2026-12-18 08:57 JST・Store で公開済み・[記録](release-1.4.0-2026-12-16.md)） |
 | 版（`project()`） | `1.5.0`（#2593・main `41c6dce9`） |
-| 梱包の作業木 | 未実施 |
+| 公開元の commit（確定） | main `d8488479d5b1f1ca48e78a98cd59ffbb50459831`（PR #2603 の merge の commit） |
+| 梱包の作業木 | `D:/NeNeNib/worktrees/v1.5.0`（detached・HEAD = 公開元） |
 
 ## 根拠（再利用する検証）
 
@@ -176,8 +178,8 @@ Vim の fixture は `tests/vim/fixtures.json` が 8,502 件（1.4.0 の公開元
 
 ## 残るリスク（公開の前）
 
-- **WACK と自己署名での導入の確かめを回すかは未定**。1.4.0 は回さず、1.3.0 は WACK `PASS`。回さないなら、packaged の形での起動は 2 版続けて見ない事になる。1.5.0 は XAudio2 の音とホームの `.nibrc` の読み書きが新しく、**Store 版での `.nibrc` の置き場と音は未確認**（日報 2026-12-22 に「Store 版の `.nibrc` も読み込まれた」とあるが、その時点の Store の公開版は `.nibrc` を読まない 1.4.0 で、何の exe で見たのかが書かれていない）。
-- **梱包の import の検査が、音を足した exe で通るかは未確認**。XAudio2 は実行中に `xaudio2_9.dll` を読む形で、結ぶ library は増えない（`CMakeLists.txt` の注）が、1.4.0 はこの検査で 1 回止まった（#2303）。
+- **Store 版の形（packaged）での起動・音・`.nibrc` の置き場は、まだ見ていない**。hide が WACK と自己署名での導入を回すと決めた（2027-01-02・上の「決め」）。結果は「Microsoft Store の提出」の節に書く。1.4.0 は回さず、1.3.0 は WACK `PASS`。
+- （解けた・2027-01-01）梱包の import の検査は、音を足した exe でも 1 回で通った（import は 1.4.0 と同じ 16 個・「梱包」の節）。
 - **上げた人が驚く物**: 9 つのキーの問い・Tab の Emmet・閉じタグ・外の変更の読み直し・暗い既定の配色。公開の文の「変わった所」に書く。下書き `release-notes.md` には、暗い既定の配色（D208）の行も 3 言語に足してある（#2599 の席・設計席が現物で確かめた）。
 - 起動の余裕は小さい（中央値 46.987 ms・上限 52.357 ms）。基準の採用時（41.9 ms）より遅い件は #2301 が開いたまま。
 - exe と ZIP の大きさは梱包の後に見る。音の WAV で約 435 KB 増えた（PR #2516 の Release は 7,294,464 bytes・1.4.0 は 5,903,872 bytes）ので、README などの「5 MB」は公開の後に直す。
@@ -186,7 +188,18 @@ Vim の fixture は `tests/vim/fixtures.json` が 8,502 件（1.4.0 の公開元
 
 ## 梱包
 
-未実施（設計席が公開元の Release の exe で梱包した後に、物・bytes・SHA-256 と照合の欄を埋める）。
+1 回で通った（2027-01-01 夜・公開元 `d8488479d5b1f1ca48e78a98cd59ffbb50459831`・作業木 `D:/NeNeNib/worktrees/v1.5.0`・置き場 `D:/NeNeNib/releases/v1.5.0/`）。
+
+| 物 | 名前 | bytes | SHA-256 |
+| --- | --- | --- | --- |
+| exe | `NeNeNib.exe` | 7,344,128 | `ca8f9631e236254b54fb1a3385bb2da53b2d41f1f957f6308ca5a643f4efc3ad` |
+| ZIP | `NeNeNib-1.5.0-windows-x64.zip` | 3,028,412 | `921338732d0f642a1404247a3e0c5d10a2c02653b84396758fbd87a6722917aa` |
+| MSIX（Store 用・署名なし） | `NeNeNib-1.5.0.0-windows-x64-store.msix` | 3,194,737 | `a09f839c83232dc53ed7c58379790e2ecd71a83ad285c04f0635ca0050673a79` |
+
+- 照合（`D:/NeNeNib/outputs/20270101/verify-package-150.log`・道具 `D:/NeNeNib/scripts/20270101/verify-package-150.py`）: commit が公開元と一致・ZIP と MSIX の中の exe が同じ SHA-256・warning 0・import は 1.4.0 と同じ 16 個（音の XAudio2 で増えなかった。「残るリスク」の import の検査の件はここで解けた）・`src` `third_party` `eng` `tests` `CMakeLists.txt` は `d71a024e` と差が無い・MSIX の中の 32 個は 1.4.0 と同じ集合・`AppxManifest.xml` の差は版の 1 行。
+- 3 つの SHA-256 は 2027-01-02 に設計席がもう一度読み、上の表と同じだった。
+- 短い起動の確かめ（hide の了承 2027-01-02・`D:/NeNeNib/evidence/v1.5.0-release/release-smoke.py`・ZIP を展開した exe・キーは送らない）: 2027-01-02 15:30 JST に `pass`（終了コード 0・開いた文書は不変・題名 `release-launch.txt - NeNe Nib`・120 dpi・記録と絵は `D:/NeNeNib/evidence/v1.5.0-smoke-d8488479/`）。
+- exe は 1.4.0 の 5,903,872 bytes から 7,344,128 bytes になった（音の素材）。README などの「約 5 MB」は公開の後に直す。
 
 ## GitHub の公開
 
