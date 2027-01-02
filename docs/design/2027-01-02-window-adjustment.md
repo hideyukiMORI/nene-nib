@@ -1,6 +1,6 @@
 # 窓の調整のモード（2027-01-02・#2610）
 
-**状態: hide が 6 問とも設計席のおすすめのとおりに決めた（2027-01-02・D211）。** 下絵は `D:/NeNeNib/evidence/2610-window-adjust/mock.png`（製品の絵ではない）。ADR は実装の前に書く。
+**状態: hide が 6 問とも設計席のおすすめのとおりに決めた（2027-01-02・D211）。** 下絵は `D:/NeNeNib/evidence/2610-window-adjust/mock.png`（製品の絵ではない）。設計の記録は [ADR 0212](../adr/0212-window-adjustment-is-planned-by-one-pure-function-and-applied-once-by-the-window.md)。
 
 ## 手本
 
@@ -75,7 +75,7 @@ Commander は Ctrl+W。Nib の Ctrl+W は、通常モードでは「タブを閉
 
 ## 段
 
-1. ADR（実装の前に NeNe Commander の枝を読み直す）。
+1. [ADR 0212](../adr/0212-window-adjustment-is-planned-by-one-pure-function-and-applied-once-by-the-window.md)（実装の前に NeNe Commander の枝を読み直す）。
 2. 動かす・大きさ（一緒に・幅だけ・高さだけ）・中央・最大化と戻す、と面。
 3. 配置の図 9 種類（キーとクリック）。
 4. ディスプレイの間の移動。
